@@ -73,7 +73,7 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
 ## 4. The E-rules under the switch (`energy-overhaul.md`)
 
 - **E7, never out of range:** replaced by §2's pillar 3. The 45-tick arrival goes. Every shot still reaches him from any range in view and still closes the gap, but a timed move can beat it.
-- **E20, the bolt:** 60 units a tick, seeking at 3° a tick, aimed along the stick or the solved lead.
+- **E20, the bolt:** 73 units a tick at level 0 (§9; it was 60), times the flight growth for each power level, seeking at 3° a tick, aimed along the stick or the solved lead.
 - **E24, a bolt on a guard:** unchanged.
 - **E30, E33, E34, E36, the lob:** as §3.
 - **E41, the heavy blast:** one big seeker at 2° a tick, with gravity share 0.15, cratering where it meets the ground. Its worth, knock-back and trade power are unchanged.
@@ -89,13 +89,14 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
   "_note": "Game Design, docs/design/ballistic-shots.md (2026-11-28): brief 4 of the combat overhaul, steps 1 to 3. While enabled, every shot is a body: each tick gravity (a share of the launched fighter's 1,000), then drag (share of speed lost a second), then a seeker turns toward its target by at most turnDeg, then it moves; touch is a body within touchR + bodyR of the swept path. Off, shots travel as before",
   "seekEndsAtPass": true,
   "leadShare": 0.7,
+  "speedByLevel": true,
   "stoppedByGround": true,
   "stoppedByWater": true,
   "lob": { "apexBh": 3, "apexAbove": "higherEnd" },
   "crater": { "kinds": ["charged"], "fullBh": 2, "byEnergy": true, "atFeetWithinBh": 1 },
   "kinds": {
-    "bolt":    { "gravity": 0,    "drag": 0, "turnDeg": 3, "touchR": 14 },
-    "arc":     { "gravity": 0,    "drag": 0, "turnDeg": 3, "touchR": 20 },
+    "bolt":    { "gravity": 0,    "drag": 0, "turnDeg": 3, "touchR": 14, "speed": 73 },
+    "arc":     { "gravity": 0,    "drag": 0, "turnDeg": 3, "touchR": 20, "speed": 73 },
     "charged": { "gravity": 0.15, "drag": 0, "turnDeg": 2, "touchR": 30 },
     "lob":     { "gravity": 1.0,  "drag": 0, "turnDeg": 0, "touchR": 24 },
     "shard":   { "gravity": 0,    "drag": 0, "turnDeg": 0, "touchR": 10 },
@@ -112,7 +113,7 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
 ## 6. Acceptance (Simulation's check, switch on unless it says off)
 
 1. **Off:** the golden is unchanged.
-2. **Seekers hit what doesn't dodge:** a bolt, an arc shot and a charged shot each hit a target that stands still or flies a straight line at any speed below the shot's, from 600 to 6,000 units: 10 of 10 each.
+2. **Seekers hit what doesn't dodge** (§9: "any speed" means up to flat out at his level): a bolt, an arc shot and a charged shot each hit a target that stands still or flies a straight line at any speed below the shot's, from 600 to 6,000 units: 10 of 10 each.
 3. **The timed sidestep, from 2,400 units, with LT held 15 ticks** (restated in §8; the lines below are the first ruling):
    - **A bolt is dodged** when the dash begins 4 to 18 ticks before arrival: 10 of 10 at each tick. The window is at least 10 ticks wide and inside the last 25.
    - **A charged shot is dodged** when the dash begins 5 to 20 ticks before arrival: 10 of 10. The window is at least 14 ticks wide.
@@ -170,3 +171,47 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
 - a charged shot is dodged for every start in a run of at least 12 ticks inside the last 20;
 - a dash begun earlier is dodged only if it stops inside those last ticks. Held to arrival, it's hit (row 2);
 - slips: at most 12 of 240 dodge a bolt, all in the last 6 ticks.
+
+## 9. The held dash and the runner (2026-11-28, Simulation's re-cut at `leadShare` 0.7: 28 of 30)
+
+**What Simulation found:**
+- **Passing:** row 2, fast crossers included. The bolt is dodged 4 to 15 ticks before arrival (a run of 12) and the charged shot 4 to 16 (a run of 13). Slips 0 of 240.
+- **Failing, row 3's "held to arrival, it's hit":** a dash begun 19 to 30 ticks before a bolt arrives, and held, dodges it. LT flat out is 97% of a bolt's speed (58 against 60 units a tick), so crossing at 90° the bolt closes at about 843 units a second and runs out of life first. A charged shot's held dash begun 21 to 25 ticks out dodges too.
+- **Simulation proposed:** a dash pressed before the shot leaves and held is a straight flyer; the charged shot hits it; a bolt doesn't catch a flat-out flyer.
+- **The EP's concern** is Orb's flee note ("a lot of room... for a player to simply flee combat constantly"). A bolt that a flat-out flyer always outruns is the same hole.
+
+**Ruling: the charged shot, as Simulation proposes. The bolt, no: brief 4 changes instead.**
+
+1. **The charged shot: Simulation's restatement is accepted.**
+   - A dash pressed before it leaves and held is a straight flyer, and it's hit (it's aimed on the lead, at 1.5 times flat out).
+   - A dash begun after it leaves dodges it.
+   - That's the role §1 gave it: the heavy is the readable shot you sidestep, and its miss craters.
+2. **The bolt flies at 73 units a tick at level 0 (it was 60),** 1.25 times LT flat out. The `arc` kind goes to 73 too: every seeker outpaces flat-out flight.
+   - **Same model, with the shot's life added:**
+     - **A held dash** is now caught unless it begins in the last 11 or so ticks before arrival, which is the late change of course.
+     - **The LT window** is 5 to 14 ticks from 2,400 (a run of 10) and 4 to 13 from 1,200. That's still inside row 3 as restated in §8.
+     - **A runner flying straight away** is caught from up to about 1,600 units back, beyond the mid band's edge (937), before the bolt's 120-tick life runs out.
+   - **Why speed, not life:** with a 3% edge, a longer life only makes a slow tail chase, which reads like the old homing. A 25% edge makes the bolt catch a held course in a few ticks, and the dodge stays a late change of course.
+   - **The cost:** a bolt arrives sooner (from 2,400, in 33 ticks instead of 40), so it's a little harder to react to from close range. Up close, the guard was already the answer (E24).
+3. **Shots keep pace with power levels: `speedByLevel`.**
+   - A shot's speed is its kind's speed times the flight growth (`power.json` `flight.growth`, 2.305) for each level of its shooter, the same factor flat-out flight grows by.
+   - With the power model on (main since A1), flat out at level 1 is about 8,070 units a second. Without this, at level 1 and up every shot, the charged shot included, is outrun by a flat-out flyer.
+   - **Power has weight both ways:** against an equal rival, a bolt always outpaces his flight by 25%; against a stronger rival, a weaker fighter's bolts can be outrun.
+   - Turn rates stay in degrees a tick. The turning circle grows with the speed, so the dodge windows in ticks stay about the same at proportionally larger ranges.
+   - Lobs aren't touched: their speed comes from the solved arc. Mines and shards aren't touched.
+
+**Does brief 5 close the runner's hole on its own? No. Brief 4 and brief 5 close it together.**
+- **F1 (wind):** flat-out flight costs wind within 60 bh of a rival in any direction, and at any distance while opening the gap. LT empties a full meter in about 17 s, and winded flight is 20% slower (2,800 units a second). So even at 60 a bolt-proof run lasted at most about 17 s, and that's too long.
+- **F4 (a turned back is open):** after 90 ticks of opening the gap, the next blow or shot that reaches him can't be guarded. That only bites if shots reach him. With bolts at 73 times his level's growth, the cheapest shot in the game reaches a runner who holds his course, and F4 makes it unguardable.
+- **Together:** running costs wind (F1) and energy regen (F3), and it takes unguarded chip damage in the back (F4 plus a bolt that catches him). That's Orb's flee note answered without a cap.
+- **What still escapes a bolt:** a late change of course (row 3), cover (§2), and a stronger fighter's flight.
+
+**Row 2 restated:** "any speed below the shot's" becomes **any speed up to flat out at his level.** A fighter can't fly faster, and a 90% crosser that's moving away outlives a bolt's 120 ticks, which is the runner case above, not a dodge.
+
+**Row 3's held-dash line restated:**
+- **the bolt:** a dash begun more than 12 ticks before arrival and held to arrival is hit, from 1,200 and from 2,400;
+- **the charged shot:** a dash pressed before it leaves and held is hit, and one begun after it leaves may dodge.
+
+**New rows:**
+- **The runner:** a fighter flying flat out straight away from 900 units back is caught by a bolt, 10 of 10. Crossing at 90° from 2,400, a flat-out flyer who held his course from before the fire is hit, 10 of 10.
+- **By level:** at levels 0, 1 and 2, the same two rows pass with both fighters at that level.
