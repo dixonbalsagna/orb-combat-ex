@@ -86,7 +86,7 @@ export function report(j, line = TAKE_DOWN_LINE, warning = null) {
   const verdict = { 0: j.baseline ? 'every clip equals or beats its recorded value' : 'flash reading clean', 1: `TAKE-DOWN LINE (${line}) CROSSED`, 2: 'A CLIP WAS NOT READ (never a pass)', 3: `FINDING: over our gate of ${OUR_GATE}, within the line`, 4: 'A CLIP READS WORSE THAN ITS RECORDED VALUE', 5: 'A CLIP HAS NO RECORDED VALUE (a new clip)' }[j.code];
   // `warning`: the baseline file's invalid_note, said above the table and again beside the verdict, so a night's page cannot be read without it. It changes no verdict.
   const w = warning ? [`WARNING: ${warning}`, ''] : [];
-  return [...w, head, ...body, ...j.lines, ...j.problems, `nightly flash reading: ${verdict}${warning ? ' (see the WARNING above: readings of buildings are invalid)' : ''}`].join('\n');
+  return [...w, head, ...body, ...j.lines, ...j.problems, `nightly flash reading: ${verdict}${warning ? ' (see the WARNING above)' : ''}`].join('\n');
 }
 
 /** Every run-pixels summary.json under `where` (a folder, searched one level down too, or a file), the rows concatenated. */

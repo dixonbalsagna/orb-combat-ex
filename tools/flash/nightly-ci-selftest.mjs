@@ -100,17 +100,19 @@ check('the report is a table with a verdict line', /^clip +primary +red +area-15
   const worseReal = atReal.map((r) => ({ ...r })); worseReal[0] = row(EXPECTED[0], real[EXPECTED[0]].primary + 0.5, real[EXPECTED[0]].red, real[EXPECTED[0]].area15, real[EXPECTED[0]].twoSec);
   check('the real baseline: half a step worse on one clip is red', judge(worseReal, { baseline: real }).code === 4);
   const cn = real['collapse-normal'];
-  check('the real baseline records collapse-normal at what it reads (2 primary and area, 1.5 memory, re-recorded 2026-11-26), so a slip to 2.5 is red (the EP, 2026-11-21: no allowance)', cn.primary === 2 && cn.area15 === 2 && cn.twoSec === 1.5 && judge([row('collapse-normal', 2.5, 0, 2, 1.5)], { baseline: real, expected: ['collapse-normal'] }).code === 4);
-  check('the real baseline keeps collapse-reduced at 3 and under: its reading of 4 is not recorded, so the nightly stays red on it', real['collapse-reduced'].primary === 3 && judge([row('collapse-reduced', 4, 0, 4, 3)], { baseline: real, expected: ['collapse-reduced'] }).code === 4);
+  check('the real baseline records collapse-normal at what it reads with buildings drawn (1 on every reading, re-recorded 2026-11-28), so a slip to 1.5 is red (the EP, 2026-11-21: no allowance)', cn.primary === 1 && cn.area15 === 1 && cn.twoSec === 1 && judge([row('collapse-normal', 1.5, 0, 1, 1)], { baseline: real, expected: ['collapse-normal'] }).code === 4);
+  check('the real baseline records collapse-reduced at 1 (it read 4 only on a picture with no buildings), so a slip to 1.5 is red', real['collapse-reduced'].primary === 1 && judge([row('collapse-reduced', 1.5, 0, 1, 0.5)], { baseline: real, expected: ['collapse-reduced'] }).code === 4);
+  check('the real baseline keeps rushcity at 3: what it reads with buildings drawn (area-15% 4) is not recorded, so the nightly stays red on it (the EP, 2026-11-28)', ['rushcity-normal', 'rushcity-reduced'].every((id) => real[id].primary === 3 && real[id].area15 === 3 && judge([row(id, 3, 0, 4, 1.5)], { baseline: real, expected: [id] }).code === 4));
 }
 
 {
-  // the baseline's invalid_note is said on the night's page and changes no verdict
+  // a baseline's invalid_note (a figure is of something other than the game) is said on the night's page and changes no verdict; the real file carries none since the buildings are drawn (2026-11-28)
   const real = JSON.parse(readFileSync(join(here, 'nightly-baseline.json'), 'utf8'));
   const night = EXPECTED.map((id) => row(id, real.clips[id].primary, real.clips[id].red, real.clips[id].area15, real.clips[id].twoSec));
   const j = judge(night, { baseline: real.clips });
-  const text = report(j, 3, real.invalid_note || null);
-  check('the baseline says which readings are invalid, the page says it above the table and beside the verdict, and the verdict code is the same', typeof real.invalid_note === 'string' && /no building/.test(real.invalid_note) && text.startsWith('WARNING: SOFTWARE READINGS OF BUILDINGS ARE INVALID') && /readings of buildings are invalid\)$/.test(text) && j.code === 0 && !/WARNING/.test(report(j, 3)));
+  const text = report(j, 3, 'READINGS OF X ARE INVALID');
+  check('a note of invalid readings is said above the table and beside the verdict, and the verdict code is the same', text.startsWith('WARNING: READINGS OF X ARE INVALID') && /see the WARNING above[^)]*\)$/.test(text) && j.code === 0 && !/WARNING/.test(report(j, 3)));
+  check('the real baseline carries no such note', real.invalid_note === undefined && !/WARNING/.test(report(j, 3, real.invalid_note || null)));
 }
 
 // the command, end to end, on a folder of summary files
