@@ -1,0 +1,38 @@
+== kit_trial
+ easy: 100 matches; struggles 47 (0.47 a match); A (who opened the meet / the struggle's A) player 0 computer 47; winner player 0 computer 47 draw 0; how {'time': 26, 'overwhelmed': 21}
+   player beams: fired 1717, damage 104540, per beam 60.9; outcomes {'HIT': 416, 'PART': 1007, 'PASS': 29, 'DODGE': 75, 'GUARD': 183, 'MISS': 24}; no-damage outcomes 128 of 1734 (7%)
+   computer beams: fired 424, damage 75512, per beam 178.1; outcomes {'HIT': 351, 'CLASH': 47, 'PART': 25, 'PASS': 5, 'MISS': 3, 'GUARD': 1}; no-damage outcomes 8 of 432 (2%)
+   full charges let go: 697; {'guarded': 117, 'landed': 520, 'missed': 60}
+     answer "nothing of the rival's seen": {'guarded': 117, 'landed': 446, 'missed': 52}
+     answer "light/light": {'landed': 69, 'missed': 8}
+     answer "blast": {'landed': 5}
+     missed: far after 12 ticks median 0.00 bh, max 0.66
+   grab tries 84 (computer 84); past 0.6 bh: [(60, 11614, 0.63, 0.55, 'computer')]
+ medium: 100 matches; struggles 35 (0.35 a match); A (who opened the meet / the struggle's A) player 0 computer 35; winner player 0 computer 35 draw 0; how {'time': 4, 'overwhelmed': 31}
+   player beams: fired 1940, damage 103737, per beam 53.5; outcomes {'GUARD': 283, 'PART': 1276, 'HIT': 242, 'DODGE': 99, 'MISS': 33, 'PASS': 12}; no-damage outcomes 144 of 1945 (7%)
+   computer beams: fired 354, damage 64326, per beam 181.7; outcomes {'MISS': 3, 'HIT': 291, 'PART': 29, 'PASS': 15, 'CLASH': 35, 'DODGE': 1}; no-damage outcomes 19 of 374 (5%)
+   full charges let go: 869; {'missed': 299, 'guarded': 88, 'landed': 482}
+     answer "nothing of the rival's seen": {'guarded': 88, 'landed': 437, 'missed': 274}
+     answer "light/light": {'missed': 22, 'landed': 42}
+     answer "blast": {'landed': 3, 'missed': 3}
+     missed: far after 12 ticks median 0.00 bh, max 0.49
+   grab tries 86 (computer 86); past 0.6 bh: []
+== kit_base
+ easy: 100 matches; struggles 381 (3.81 a match); A (who opened the meet / the struggle's A) player 304 computer 77; winner player 1 computer 375 draw 5; how {'overwhelmed': 213, 'time': 163, 'detonate': 5}
+   player beams: fired 1743, damage 100886, per beam 57.9; outcomes {'CLASH': 304, 'HIT': 1050, 'GUARD': 219, 'DEFLECT': 126, 'ESCAPE': 4, 'DODGE': 7}; no-damage outcomes 11 of 1710 (1%)
+   computer beams: fired 409, damage 147102, per beam 359.7; outcomes {'CLASH': 77, 'HIT': 336}; no-damage outcomes 0 of 413 (0%)
+   full charges let go: 542; {'landed': 421, 'missed': 28, 'guarded': 93}
+     answer "nothing of the rival's seen": {'landed': 364, 'missed': 26, 'guarded': 93}
+     answer "light/light": {'landed': 55, 'missed': 2}
+     answer "blast": {'landed': 2}
+     missed: far after 12 ticks median 0.00 bh, max 0.00
+   grab tries 194 (computer 194); past 0.6 bh: [(19, 9037, 0.64, 0.64, 'computer')]
+ medium: 100 matches; struggles 579 (5.79 a match); A (who opened the meet / the struggle's A) player 537 computer 42; winner player 0 computer 579 draw 0; how {'overwhelmed': 540, 'time': 39}
+   player beams: fired 1937, damage 92679, per beam 47.8; outcomes {'GUARD': 245, 'HIT': 893, 'CLASH': 537, 'DEFLECT': 177, 'DODGE': 18, 'ESCAPE': 4}; no-damage outcomes 22 of 1874 (1%)
+   computer beams: fired 262, damage 195052, per beam 744.5; outcomes {'HIT': 216, 'CLASH': 42}; no-damage outcomes 0 of 258 (0%)
+   full charges let go: 591; {'landed': 350, 'missed': 180, 'guarded': 61}
+     answer "nothing of the rival's seen": {'landed': 327, 'missed': 163, 'guarded': 61}
+     answer "light/light": {'missed': 17, 'landed': 19}
+     answer "blast": {'landed': 4}
+     missed: far after 12 ticks median 0.00 bh, max 0.00
+   grab tries 87 (computer 87); past 0.6 bh: [(72, 18328, 0.73, 0.65, 'computer')]

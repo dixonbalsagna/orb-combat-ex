@@ -1,0 +1,22 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    the switch is off on main (swing.json landmark.enabled false)
+      seed 1 at x 120510 facing +1: city#8 -77 deg off, 11011 away (needs 1.88 s); chose UPPERCUT; swing -76.9 deg, at rest true; city#8 -77 deg, needs 1.9 s; UPPERCUT flies 2.2 s; takes city#8; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 2 at x 20030 facing -1: city#0 +112 deg off, 15337 away (needs 2.47 s); chose DRIVE DOWN; swing 0.0 deg, at rest false; city#0 +112 deg, needs 2.5 s; DRIVE DOWN flies 0.6 s; doesn't fit: no swing; the city ends 112.4 deg off the line, 14178 units from it (radius 6500): NOT in the plane
+      seed 3 at x 121150 facing +1: city#8 -80 deg off, 10883 away (needs 1.93 s); chose UPPERCUT; swing -80.0 deg, at rest true; city#8 -80 deg, needs 1.9 s; UPPERCUT flies 2.2 s; takes city#8; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 4 at x 122430 facing +1: city#8 -86 deg off, 10730 away (needs 2.04 s); chose UPPERCUT; swing -86.3 deg, at rest true; city#8 -86 deg, needs 2.0 s; UPPERCUT flies 2.3 s; takes city#8; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 5 at x 121790 facing +1: city#8 -83 deg off, 10789 away (needs 1.99 s); chose UPPERCUT; swing -83.1 deg, at rest true; city#8 -83 deg, needs 2.0 s; UPPERCUT flies 2.3 s; takes city#8; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 6 at x 122430 facing +1: city#8 -86 deg off, 10730 away (needs 2.04 s); chose UPPERCUT; swing -86.3 deg, at rest true; city#8 -86 deg, needs 2.0 s; UPPERCUT flies 2.3 s; takes city#8; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 7 at x 120510 facing +1: city#8 -77 deg off, 11011 away (needs 1.88 s); chose UPPERCUT; swing -76.9 deg, at rest true; city#8 -77 deg, needs 1.9 s; UPPERCUT flies 2.2 s; takes city#8; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 8 at x 121790 facing +1: city#8 -83 deg off, 10789 away (needs 1.99 s); chose UPPERCUT; swing -83.1 deg, at rest true; city#8 -83 deg, needs 2.0 s; UPPERCUT flies 2.3 s; takes city#8; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 9 at x 122430 facing +1: city#8 -86 deg off, 10730 away (needs 2.04 s); chose UPPERCUT; swing -86.3 deg, at rest true; city#8 -86 deg, needs 2.0 s; UPPERCUT flies 2.3 s; takes city#8; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 10 at x 19390 facing -1: city#0 +114 deg off, 15591 away (needs 2.50 s); chose DRIVE DOWN; swing 0.0 deg, at rest false; city#0 +114 deg, needs 2.5 s; DRIVE DOWN flies 0.5 s; doesn't fit: no swing; the city ends 114.3 deg off the line, 14210 units from it (radius 6500): NOT in the plane
+ok    with a city behind the fight in view and nothing to aim at, a launch ends with the city in the fight's plane in 8 of 10 seeded tries (at least 8 of 10); chosen: { "UPPERCUT": 8, "DRIVE DOWN": 2 }
+      reported: with a standing building in the blow's cone too, the city ends in the plane in 9 of 10 tries; chosen { "UPPERCUT": 9, "BUILDING SMASH": 1 }
+ok    the stick held down keeps the fight here: no landmark swing in 10 tries (0 swung)
+      24 computer matches of up to 18000 ticks, the switch on: 176 swings (the least 20.1 deg); launches with a landmark in view: 48 swung to it, 12 aimed (no swing), 17 didn't fit (no swing); launch kinds { "UPPERCUT": 32, "SMASH ACROSS": 21, "DRIVE DOWN": 20, "SKIM ASHORE": 2, "PROP SMASH": 5, "BUILDING SMASH": 4, "CLIFFSIDE": 7, "CRATER SLAM": 1 }
+ok    no swing under 20 degrees (the least 20.1 of 176)
+ok    no launch kind is over half of the launches (32 of 92)
+SWING LANDMARK: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

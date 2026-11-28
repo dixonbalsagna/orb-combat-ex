@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+FIREBACK(stage1) gap 1500: D fired 20/20, touched first 20, struggles 20 (start from A's hands, mean 0.97: [0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97]), D holding only wins 17, draws 0
+FIREBACK(stage1) gap 3000: D fired 20/20, touched first 20, struggles 20 (start from A's hands, mean 0.97: [0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97]), D holding only wins 17, draws 0
+FIREBACK(stage1) gap 4000: D fired 20/20, touched first 0, struggles 20 (start from A's hands, mean 0.92: [0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92, 0.92]), D holding only wins 15, draws 0
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

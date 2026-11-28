@@ -1,0 +1,7 @@
+ok    the switch is off on main (swing.json landmark.enabled false)
+ok    with a city behind the fight in view and nothing to aim at, a launch ends with the city in the fight's plane in 8 of 10 seeded tries (at least 8 of 10); chosen: { "UPPERCUT": 8, "DRIVE DOWN": 2 }
+ok    the stick held down keeps the fight here: no landmark swing in 10 tries (0 swung)
+ok    no swing under 20 degrees (the least 20.2 of 22)
+ok    no launch kind is over half of the launches (4 of 9) (too few here to judge: the batch reads it)
+SWING LANDMARK: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).

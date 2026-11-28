@@ -1,0 +1,17 @@
+11:32:17 trial easy chunk 0 start
+11:45:59 trial easy chunk 0 exit 0
+11:45:59 trial easy chunk 1 start
+12:01:48 trial easy chunk 1 exit 0
+12:01:48 trial easy chunk 2 start
+12:16:48 trial easy chunk 2 exit 0
+12:16:48 trial easy chunk 3 start
+12:32:20 trial easy chunk 3 exit 0
+12:32:20 trial medium chunk 0 start
+12:48:01 trial medium chunk 0 exit 0
+12:48:01 trial medium chunk 1 start
+13:03:25 trial medium chunk 1 exit 0
+13:03:25 trial medium chunk 2 start
+13:19:49 trial medium chunk 2 exit 0
+13:19:49 trial medium chunk 3 start
+13:35:57 trial medium chunk 3 exit 0
+13:35:57 batch done

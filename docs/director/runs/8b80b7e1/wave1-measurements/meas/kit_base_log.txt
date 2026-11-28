@@ -1,0 +1,17 @@
+11:45:33 base easy chunk 0 start
+11:59:33 base easy chunk 0 exit 0
+11:59:33 base easy chunk 1 start
+12:11:08 base easy chunk 1 exit 0
+12:11:08 base easy chunk 2 start
+12:23:28 base easy chunk 2 exit 0
+12:23:28 base easy chunk 3 start
+12:35:59 base easy chunk 3 exit 0
+12:35:59 base medium chunk 0 start
+12:50:20 base medium chunk 0 exit 0
+12:50:20 base medium chunk 1 start
+13:05:30 base medium chunk 1 exit 0
+13:05:30 base medium chunk 2 start
+13:19:35 base medium chunk 2 exit 0
+13:19:35 base medium chunk 3 start
+13:34:15 base medium chunk 3 exit 0
+13:34:15 batch done

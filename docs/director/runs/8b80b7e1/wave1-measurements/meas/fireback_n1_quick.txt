@@ -1,0 +1,4 @@
+      firing back 15 ticks after the warning (or at stage 1, if later) from 1500: a struggle in 34 of 34, the point after the slide [0.43, 0.43, 0.43, 0.43, 0.43, 0.43, 0.43, 0.43], holding alone wins 27
+      firing back 15 ticks after the warning (or at stage 1, if later) from 3000: a struggle in 32 of 32, the point after the slide [0.43, 0.43, 0.43, 0.43, 0.43, 0.43, 0.43, 0.43], holding alone wins 28
+      firing back 15 ticks after the warning (or at stage 1, if later) from 4000: a struggle in 34 of 34, the point after the slide [0.43, 0.43, 0.53, 0.43, 0.43, 0.43, 0.43, 0.53], holding alone wins 29
+ok    N1: firing back 15 ticks after beam_coming from 1,500, 3,000 and 4,000 starts a struggle each time, at the middle plus power's head start, and holding alone beats Easy 84 times in 100 (at least 70 in 100)
