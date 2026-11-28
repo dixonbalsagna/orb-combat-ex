@@ -1,6 +1,6 @@
 # Checking the Linux version from a USB stick, on the older PC
 
-Owner: Tools. Written 2026-11-28. **Not ready to use yet.** It needs the testers' package (which cannot be built until the borrowed shader code with unknown terms is replaced), it has not yet run through on a real Linux computer, and as it stands it records **one short trial match, not the reading that counts** (see "What a counted reading still needs"). The EP decides when to ask Orb.
+Owner: Tools. Written 2026-11-28. **Not ready to use yet.** It needs the testers' package (which cannot be built until the borrowed shader code with unknown terms is replaced), it has not yet run through on a real Linux computer, and the picture check that goes with it is not built. How long it takes and how much space it needs are **not measured yet** and may be large. The EP decides when to ask Orb.
 
 ## What this is for
 
@@ -15,8 +15,8 @@ A USB stick lets the older PC run Linux **without installing anything**. Windows
 
 - The older PC, with its screen, plugged into the internet (cable or Wi-Fi).
 - **A USB stick of 8 GB or more** to become the Linux stick. **Everything on it is erased.**
-- **A second USB stick or drive with about 10 GB free,** for the game and the recording.
-- Time: allow an evening. How long the recording takes is not known yet.
+- **A second drive with about 50 GB free** (an external disk rather than a stick), for the game and the recording. This figure is a first guess.
+- Time: **probably overnight, maybe longer.** The game is drawn by software on a hidden screen, which is slow; the real speed is not measured yet.
 
 **Before you start:** if Windows on that PC is encrypted (BitLocker, or "device encryption"), have its recovery key to hand. Do not change any settings in the PC's start-up (BIOS) screens.
 
@@ -52,7 +52,7 @@ sh RUN-READING.sh
 ```
 
 - **Part 1:** press Enter when it asks. The game opens at its flashing warning. **Press nothing** (no keys, no mouse button, no controller). It closes itself after 20 seconds. Answer whether the warning appeared.
-- **Part 2:** it fetches three small programs (a hidden screen and what drives it, held in memory only). Then the game plays **where nobody can see it** and writes every frame to the second drive. The game waits at its warning there too, so the script presses "I understand, start" itself, **only on that hidden screen**, closes the How to Play card and hands your fighter to the computer. Wait for "Done"; it takes a while and shows little.
+- **Part 2:** it fetches three small programs (a hidden screen and what drives it, held in memory only). Then the game plays **three matches where nobody can see them** and writes every frame to the second drive. The game waits at its warning there too, so the script presses "I understand, start" itself, **only on that hidden screen**, closes the How to Play card and hands your fighter to the computer. At the end of each match it saves the match file with the game's own "Save this match". Wait for "Done"; it takes many hours and shows little.
 
 Then shut down, take both sticks out, and the PC starts Windows as before. Bring the second drive to your main PC.
 
@@ -73,17 +73,17 @@ No name, computer name or folder path is recorded, and nothing is sent anywhere 
 - It is not a Steam Deck check.
 - A picture check goes with it (the same scenes beside the Windows or browser version; a missing building or effect voids the reading). It is designed (`linux-picture-check.md`), **not built**.
 
-## What a counted reading still needs (RL-303)
+## What a counted reading holds (RL-303)
 
-- At least three matches, each to its end card, with both fighters fighting; between them a beam, a clash or struggle, a signature, a building coming down and a knockout, shown from the saved match files.
-- The script does one match of a set length, saves no match file yet, and cannot choose which match the game plays (the menu picks it).
+- Three matches or more, each to its end card, with both fighters computer-driven, and between them a beam, a clash or struggle, a signature, a building coming down and a knockout.
+- The script records the three matches and saves their files. **Which moments they show is read afterwards** on the main PC; if one is missing, rename the `reading` folder and run again.
+- The game's menu picks each match, so a particular one cannot be asked for.
 
 ## For sessions
 
 ```
 node tools/first-run/linux-usb-kit.mjs --record <testers build record> --archive <that Linux .tar.gz> --out <folder on the second drive>
-node tools/flash/motion.mjs <drive>/reading/match-1/frames
-node tools/flash/analyse-frames.js <drive>/reading/match-1/frames --scale 1
+node tools/flash/counted-reading.mjs <drive>/reading --out docs/tools/runs/<sha>/linux-reading.md
 ```
 
-The kit refuses a package that is not the record's. The lock check for that same checksum is in the build record. The script's steps are tried on real Linux by `.github/workflows/linux-reading.yml` (by hand; nothing kept) and with a stand-in by `node tools/first-run/linux-usb-kit-selftest.mjs` (CI). A reading is read only after `motion.mjs` says it moved. Frame `warningFrame` of `clip.json` must show the flashing warning (a recording that does not begin on it is a finding). More matches: `ORB_READING_MATCHES=3 sh RUN-READING.sh`. Rulings: RL-298 to RL-303; background: `linux-reading-options.md`.
+The kit refuses a package that is not the record's. The lock check for that same checksum is in the build record. The script's steps are tried on real Linux by `.github/workflows/linux-reading.yml` (by hand; nothing kept) and with a stand-in by `node tools/first-run/linux-usb-kit-selftest.mjs` (CI). Run the read in a checkout of the package's commit (match files replay only there). It checks movement, runs the analyser over each whole recording, reads the moments from the match files and writes numbers only. Frame `warningFrame` of each `clip.json` must show the flashing warning (a recording that does not begin on it is a finding). More matches: `ORB_READING_MATCHES=5 sh RUN-READING.sh`; the runner trial uses `ORB_READING_MODE=trial` (one match of a set length, no match file). Rulings: RL-298 to RL-303; background: `linux-reading-options.md`.

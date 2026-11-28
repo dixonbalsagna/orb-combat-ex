@@ -4,6 +4,8 @@
 #   1. the first start (FIRST-START.sh beside it): the file's checksum, the headless test, the warning screen, closed by itself. No key is pressed there;
 #   2. the game, unchanged and started with no skip word, plays on a HIDDEN screen this script makes, so nobody sees it, and writes every frame onto this drive. The game waits at its flashing warning
 #      until someone presses the button, so the script presses it THERE AND ONLY THERE (RL-302): Up, Enter ("I understand, start"), Escape (the How to Play card), y (both fighters computer-driven).
+# Two modes. "counted" (the default, RL-303): three matches or more, each to its end card, where "Save this match" writes the match file (Down, Enter; tried every few seconds, and the keys do nothing
+# during a computer match, so the saved file's appearing is how the end card is known). "trial" (the method trial): one match of a set number of frames, no match file.
 # The frames are read later on Orb's main PC. NOTHING IS SENT ANYWHERE; frames never go into the repository. It installs three small programs (a hidden screen, a window keeper, a key presser) into the
 # live system's memory, which is gone at power off. It deletes nothing.
 set -u
@@ -12,8 +14,13 @@ ARCHIVE_NAME="@ARCHIVE@"
 WANT_SUM="@SUM@"
 WANT_HASH="@HASH@"
 TICKS="@TICKS@"
-FRAMES="${ORB_READING_FRAMES:-1500}"
-MATCHES="${ORB_READING_MATCHES:-1}"
+MODE="${ORB_READING_MODE:-counted}"
+FRAMES="${ORB_READING_FRAMES:-1500}"                  # trial: the frames of the match to record
+if [ "$MODE" = "trial" ]; then MATCHES="${ORB_READING_MATCHES:-1}"; else MATCHES="${ORB_READING_MATCHES:-3}"; fi
+MAX_FRAMES="${ORB_READING_MAX_FRAMES:-72000}"          # counted: a match that has not reached its end card in this many frames (20 minutes of play) is given up
+END_FRAMES="${ORB_READING_END_FRAMES:-240}"            # counted: frames of the end card recorded after the save
+SAVE_EVERY="${ORB_READING_SAVE_EVERY:-5}"              # counted: seconds between tries of "Save this match"
+GB_PER_MATCH="${ORB_READING_GB_PER_MATCH:-15}"         # counted: free space asked per match (a first figure, to be measured)
 MIN_DISTINCT="${ORB_READING_MIN_DISTINCT:-300}"
 POLL="${ORB_READING_POLL:-1}"
 LIMIT="${ORB_READING_LIMIT:-3600}"
@@ -49,8 +56,11 @@ case "$(cat "$here/first-start-result.txt" 2>/dev/null)" in
   *) stop "the game's own test did not give the build's result, so a reading of it would not count." ;;
 esac
 
+case "$MODE" in counted | trial) ;; *) stop "ORB_READING_MODE is counted or trial, not $MODE." ;; esac
+if [ "$MODE" = "counted" ] && [ "$MATCHES" -lt 3 ] && [ "${ORB_READING_ANY_COUNT:-}" != "1" ]; then stop "a counted reading is at least three matches (RL-303)."; fi
+
 say ""
-say "PART 2: recording, on a hidden screen. You will see nothing of the game. It can take a long time."
+say "PART 2: recording, on a hidden screen. You will see nothing of the game. It can take many hours."
 for need in Xvfb xdotool openbox; do
   if ! command -v "$need" >/dev/null 2>&1; then
     say "    Fetching the hidden screen's programs into the live system. This needs the internet."
@@ -60,7 +70,7 @@ for need in Xvfb xdotool openbox; do
   fi
 done
 
-gb=$(( (FRAMES + 600) * MATCHES * 2 / 1000 + 2 ))
+if [ "$MODE" = "trial" ]; then gb=$(( (FRAMES + 600) * MATCHES * 2 / 1000 + 2 )); else gb=$(( GB_PER_MATCH * MATCHES )); fi
 free=$(df -Pk "$here" | awk 'NR==2 { print int($4 / 1048576) }')
 [ "${free:-0}" -ge "$gb" ] || [ "${ORB_READING_ANY_SPACE:-}" = "1" ] || stop "this drive has ${free:-0} GB free; the recording needs about $gb GB."
 
@@ -82,8 +92,9 @@ done
 press() {
   { [ -n "$xvfb" ] && kill -0 "$xvfb" 2>/dev/null; } || stop "the hidden screen is gone, so nothing is pressed."
   [ "${DISPLAY:-}" != ":$screen" ] || stop "that screen is a person's, so nothing is pressed."
-  DISPLAY=":$screen" WAYLAND_DISPLAY= xdotool key --clearmodifiers "$1" || stop "the key $1 could not be pressed on the hidden screen."
+  DISPLAY=":$screen" WAYLAND_DISPLAY= xdotool key --clearmodifiers "$@" || stop "the key $* could not be pressed on the hidden screen."
 }
+saved_file() { find "$work/data-$m" -name 'solo-*-save.json' 2>/dev/null | head -n 1; }
 # the pictures so far, in order. The newest may be half written, so it is left out wherever pictures are compared
 all_frames() { find "$frames" -name 'frame*.png' | sort; }
 count() { find "$frames" -name 'frame*.png' | wc -l | tr -d ' '; }
@@ -108,6 +119,7 @@ has_enough() { [ "$(count)" -ge $(( from + FRAMES + 1 )) ]; }
   say "archive sha256 $WANT_SUM"
   say "headless result $WANT_HASH at tick $TICKS (the build's, and this machine's)"
   say "setup: a Linux live system; the matches drawn on a hidden screen"
+  say "mode: $MODE"
   say "the program was started unchanged, with no skip word; the flashing warning was in the first frames and its button was pressed by this script, on the hidden screen only"
 } >"$out/record.txt" 2>/dev/null || true
 
@@ -135,7 +147,25 @@ while [ "$m" -le "$MATCHES" ]; do
   wait_for "the match moving" is_moving
   press y
   from=$(count)
-  wait_for "$FRAMES frames of the match" has_enough
+  note=""
+  if [ "$MODE" = "trial" ]; then
+    wait_for "$FRAMES frames of the match" has_enough
+  else
+    found=""; since=0
+    while [ -z "$found" ]; do
+      kill -0 "$game" 2>/dev/null || stop "the game closed before match $m reached its end card (see its game.log)."
+      [ $(( $(count) - from )) -lt "$MAX_FRAMES" ] || stop "match $m did not reach its end card in $MAX_FRAMES frames: its recording is not a match to a result."
+      sleep "$POLL"; since=$(( since + 1 ))
+      if [ "$since" -ge "$SAVE_EVERY" ]; then press Down Return; since=0; sleep "$POLL"; found=$(saved_file); fi
+    done
+    ended=$(count)
+    cp "$found" "$dir/match.json" || stop "match $m: the saved match file could not be copied onto the drive."
+    seed=$(grep -o '"seed": *[0-9]*' "$dir/match.json" | head -n 1 | grep -o '[0-9]*$')
+    while [ "$(count)" -lt $(( ended + END_FRAMES )) ]; do kill -0 "$game" 2>/dev/null || break; sleep "$POLL"; done
+    note="; to its end card (saved at frame $ended), seed ${seed:-not read}"
+    case " ${seeds:-} " in *" ${seed:-none} "*) note="$note, THE SAME SEED AS AN EARLIER MATCH: run another" ;; esac
+    seeds="${seeds:-} ${seed:-none}"
+  fi
   shut
   n=$(count)
   after=$(( n - from - 1 ))
@@ -143,7 +173,7 @@ while [ "$m" -le "$MATCHES" ]; do
   distinct=$(all_frames | tail -n "+$(( from + 1 ))" | head -n "$after" | sums | sort -u | wc -l | tr -d ' ')
   printf '{ "scenario": "linux-program-match-%s", "reduced": true, "fps": 60, "warningFrame": %s, "matchFrom": %s }\n' "$m" "$warning_at" "$from" >"$frames/clip.json"
   renderer=$(grep -m 1 -iE 'OpenGL API' "$dir/game.log" || true)
-  say "match $m: frames $n; the warning is in frame $warning_at; the match from frame $from, $after frames, $distinct different pictures; ${renderer:-renderer not reported}" >>"$out/record.txt"
+  say "match $m: frames $n; the warning is in frame $warning_at; the match from frame $from, $after frames, $distinct different pictures$note; ${renderer:-renderer not reported}" >>"$out/record.txt"
   if [ $(( distinct * 2 )) -lt "$after" ] || [ "$distinct" -lt "$MIN_DISTINCT" ]; then
     say "    match $m recorded a STILL PICTURE ($distinct different pictures in $after): that is not a match."
     say "match $m: VOID, the picture did not move: this is no reading of anything" >>"$out/record.txt"
@@ -156,6 +186,10 @@ done
 say ""
 say "What is written in reading/record.txt:"
 cat "$out/record.txt"
+if [ "$MODE" = "counted" ]; then
+  say "seeds: the game's menu picks them, so a chosen seed (such as the worst of another reading) cannot be asked for" >>"$out/record.txt"
+  say "not yet checked: which moments the matches show (read on the main PC from the match files)"
+fi
 say ""
 say "Done. Shut the computer down, take this drive to the main PC, and say it is ready."
 say "The frames stay on your own computers. This script sent nothing."

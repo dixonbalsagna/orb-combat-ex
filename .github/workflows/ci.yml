@@ -196,6 +196,8 @@ jobs:
         run: node tools/first-run/linux-usb-kit-selftest.mjs
       - name: 'A recording must move (a waiting screen, or one blinking mark, is not a recording of a match)'
         run: node tools/flash/motion-selftest.mjs
+      - name: 'A counted desktop reading is judged (what is still missing is named; never a clearance)'
+        run: node tools/flash/counted-reading-selftest.mjs
       - name: 'Game launches (no new script starts the game outside tools/godot-run.sh, so no run reaches a real data folder; the launcher self-test)'
         run: node tools/lint-godot-launch-selftest.mjs && node tools/lint-godot-launch.mjs
       - name: 'Data-folder guard (runs from the project keep to the dev folder; a built program keeps the folder players have)'

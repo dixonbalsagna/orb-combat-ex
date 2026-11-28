@@ -94,7 +94,7 @@ jobs:
           sleep 3
           start=$(date +%s)
           code=0
-          printf '\ny\n' | DISPLAY=:99 ORB_READING_FRAMES="${TICKS}" timeout 4800 sh "${RUNNER_TEMP}/drive/RUN-READING.sh" > "${RUNNER_TEMP}/out/kit.txt" 2>&1 || code=$?
+          printf '\ny\n' | DISPLAY=:99 ORB_READING_MODE=trial ORB_READING_FRAMES="${TICKS}" timeout 4800 sh "${RUNNER_TEMP}/drive/RUN-READING.sh" > "${RUNNER_TEMP}/out/kit.txt" 2>&1 || code=$?
           kill "${desk_pid}" 2>/dev/null || true
           cat "${RUNNER_TEMP}/out/kit.txt"
           echo "the kit ended with ${code} after $(( $(date +%s) - start )) s" | tee -a "${RUNNER_TEMP}/out/run.txt"
@@ -107,6 +107,8 @@ jobs:
           grep -m1 'Movie Maker mode enabled' "${RUNNER_TEMP}/out/game.txt" | tee -a "${RUNNER_TEMP}/out/run.txt" || true
           cat "${frames}/clip.json" | tee -a "${RUNNER_TEMP}/out/run.txt"
           node tools/flash/motion.mjs "${frames}" | tee -a "${RUNNER_TEMP}/out/run.txt"
+          # what a counted reading will cost in space: the whole recording's size a frame
+          echo "recording: $(find "${frames}" -name 'frame*.png' | wc -l) frames, $(du -sk "${frames}" | cut -f1) KB" | tee -a "${RUNNER_TEMP}/out/run.txt"
           # sizes and colour counts of five pictures of the match. Numbers only: no picture is kept.
           mapfile -t all < <(find "${frames}" -name 'frame*.png' | sort)
           n=${#all[@]}

@@ -34,9 +34,16 @@ movie=""; prev=""
 for a in "$@"; do case "$prev" in --write-movie) movie=$a ;; esac; prev=$a; done
 case "$*" in
   *--write-movie*)
-    echo "OpenGL API 4.5 stand-in - Compatibility"; echo "args: $*"; echo "display=$DISPLAY"; d=$(dirname "$movie"); i=0
+    echo "OpenGL API 4.5 stand-in - Compatibility"; echo "args: $*"; echo "display=$DISPLAY"; d=$(dirname "$movie"); i=0; after=0; mark=""; began=0; [ -f "$KEYS" ] && began=$(wc -l < "$KEYS" | tr -d ' ') 
     while [ "$i" -lt 4000 ]; do
-      keys=$(cat "$KEYS" 2>/dev/null | tr '\\n' ' ')
+      keys=$(tail -n +$((began+1)) "$KEYS" 2>/dev/null | tr '\\n' ' ')   # this run's presses only
+      # the end card: some frames after the hand-over the match is over, and Down then Enter there saves it (before that they do nothing)
+      case "$keys" in *" y "*) after=$((after+1)) ;; esac
+      if [ -z "\${STAND_NO_END:-}" ] && [ "$after" -ge 40 ]; then
+        presses=$(tail -n +$((began+1)) "$KEYS" 2>/dev/null | grep -c "^Down$" || true)
+        [ -z "$mark" ] && mark=$presses
+        if [ "$presses" -gt "$mark" ]; then r="$XDG_DATA_HOME/godot/app_userdata/Orb Combat EX/reports"; mkdir -p "$r"; [ -f "$r/solo-x-main-1-save.json" ] || printf '{"kind":"orb-solo-match","replay":{"seed": %s,"ticks":1}}' "\${STAND_SEED:-$$}" > "$r/solo-x-main-1-save.json"; fi
+      fi
       case "$keys" in
         *"Up Return Escape"*) if [ -n "\${STAND_STILL:-}" ] && case "$keys" in *" y "*) true ;; *) false ;; esac; then pic=stuck; else pic="match $i"; fi ;;
         *"Up Return"*) pic=card ;;
@@ -63,14 +70,14 @@ esac
   if (!sh) console.log('note: no sh found: the script itself was not run');
   else {
     const bin = join(dir, 'bin'); mkdirSync(bin);
-    const stand = { Xvfb: '#!/bin/sh\n[ -n "${STAND_XVFB_DIES:-}" ] && exit 1\nexec sleep 120\n', openbox: '#!/bin/sh\nexec sleep 120\n', xdotool: '#!/bin/sh\n# stand-in presser: writes the key and the screen it was aimed at\nfor k in "$@"; do last=$k; done\necho "$last" >> "$KEYS"\necho "$last $DISPLAY" >> "$KEYS.where"\n' };
+    const stand = { Xvfb: '#!/bin/sh\n[ -n "${STAND_XVFB_DIES:-}" ] && exit 1\nexec sleep 120\n', openbox: '#!/bin/sh\nexec sleep 120\n', xdotool: '#!/bin/sh\n# stand-in presser: writes each key and the screen it was aimed at\nfor k in "$@"; do case "$k" in key|--clearmodifiers) continue ;; esac; echo "$k" >> "$KEYS"; echo "$k $DISPLAY" >> "$KEYS.where"; done\n' };
     for (const [n, body] of Object.entries(stand)) { writeFileSync(join(bin, n), body); try { chmodSync(join(bin, n), 0o755); } catch { /* windows */ } }
     const run = (name, env = {}) => {
       const at = join(dir, name);
       makeDrive({ record, archive, out: at });
       const keys = fwd(join(dir, `${name}.keys`));
       const r = spawnSync(sh, [fwd(join(at, READING_NAME))], { encoding: 'utf8', input: '\ny\n', timeout: 300000,
-        env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, KEYS: keys, ORB_FIRST_START_ANY_SYSTEM: '1', ORB_FIRST_START_WAIT: '2', ORB_READING_SCREEN_WAIT: '1', ORB_READING_ANY_SPACE: '1', ORB_READING_FRAMES: '40', ORB_READING_MIN_DISTINCT: '10', ORB_READING_POLL: '0.5', ORB_READING_LIMIT: '90', DISPLAY: ':0', ...env } });
+        env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, KEYS: keys, ORB_FIRST_START_ANY_SYSTEM: '1', ORB_FIRST_START_WAIT: '2', ORB_READING_SCREEN_WAIT: '1', ORB_READING_ANY_SPACE: '1', ORB_READING_MODE: 'trial', ORB_READING_FRAMES: '40', ORB_READING_MIN_DISTINCT: '10', ORB_READING_POLL: '0.5', ORB_READING_LIMIT: '90', DISPLAY: ':0', ...env } });
       const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
       return { r, at, out: `${r.stdout}${r.stderr}`, rec: read(join(at, 'reading', 'record.txt')), keys: read(keys).split('\n').filter(Boolean), where: read(`${keys}.where`).split('\n').filter(Boolean), log: read(join(at, 'reading', 'match-1', 'game.log')) };
     };
@@ -83,6 +90,16 @@ esac
     check('the record names no folder or computer', a.rec !== '' && !a.rec.includes(a.at) && !a.rec.includes(fwd(a.at)), a.rec);
     const t = run('still', { STAND_STILL: '1', ORB_READING_LIMIT: '15' });
     check('a game that stays on one picture after the presses is refused, and no reading comes of it', t.r.status === 1 && /never saw the match moving|recorded a STILL PICTURE/.test(t.out) && !/Done\. Shut the computer down/.test(t.out), t.out);
+    const c = run('counted', { ORB_READING_MODE: 'counted', ORB_READING_SAVE_EVERY: '1', ORB_READING_END_FRAMES: '10' });
+    const kept = [1, 2, 3].map((n) => (existsSync(join(c.at, 'reading', `match-${n}`, 'match.json')) ? JSON.parse(readFileSync(join(c.at, 'reading', `match-${n}`, 'match.json'), 'utf8')) : null));
+    check('counted: three matches, each to its end card, its saved match file on the drive and its seed in the record', c.r.status === 0 && kept.every((k) => k && k.replay) && (c.rec.match(/to its end card \(saved at frame \d+\), seed \d+/g) || []).length === 3 && /mode: counted/.test(c.rec) && /cannot be asked for/.test(c.rec), `${c.r.status} ${c.out.slice(-900)}\n${c.rec}`);
+    check('counted: Down and Return are pressed only after the hand-over, and only on the hidden screen', c.keys.slice(0, 4).join() === 'Up,Return,Escape,y' && c.keys.slice(4, 6).join() === 'Down,Return' && c.where.every((l) => / :9\d$/.test(l)), c.keys.slice(0, 12).join());
+    const same = run('sameseed', { ORB_READING_MODE: 'counted', ORB_READING_SAVE_EVERY: '1', ORB_READING_END_FRAMES: '5', STAND_SEED: '777' });
+    check('counted: a seed that comes twice is said', /THE SAME SEED AS AN EARLIER MATCH/.test(same.rec), same.rec);
+    const noend = run('noend', { ORB_READING_MODE: 'counted', ORB_READING_SAVE_EVERY: '1', ORB_READING_MAX_FRAMES: '150', STAND_NO_END: '1' });
+    check('counted: a match that never reaches its end card is given up and said, with no reading made of it', noend.r.status === 1 && /did not reach its end card/.test(noend.out) && !/Done\. Shut the computer down/.test(noend.out), noend.out.slice(-600));
+    const two = run('two', { ORB_READING_MODE: 'counted', ORB_READING_MATCHES: '2' });
+    check('counted: fewer than three matches is refused before anything is recorded', two.r.status === 1 && /at least three matches/.test(two.out) && two.keys.length === 0, two.out.slice(-300));
     const gone = run('gone', { STAND_XVFB_DIES: '1' });
     check('with no hidden screen of its own it presses nothing', gone.r.status === 1 && gone.keys.length === 0, `${gone.keys.join()} ${gone.out}`);
   }
