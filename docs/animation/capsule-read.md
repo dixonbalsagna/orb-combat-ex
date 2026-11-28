@@ -1,6 +1,6 @@
 # The skeleton capsule read (Animation, 2026-11-28; for VFX's L3 aura trial)
 
-Ten capsules round the body a pane is drawing, so the energy shader can hang its outline on the moving figure. The Look Profile spec asks for it (`docs/ep/proposals/look-profile-spec.md`, section 6). It is `render/anim/anim_capsules.gd` (`AnimCapsules`), in `docs/animation/pending/capsule-read/` until the EP lands it.
+Ten capsules round the body a pane is drawing, so the energy shader can hang its outline on the moving figure. The Look Profile spec asks for it (`docs/ep/proposals/look-profile-spec.md`, section 6). It is `render/anim/anim_capsules.gd` (`AnimCapsules`).
 
 ## How to call it (VFX)
 
@@ -21,7 +21,7 @@ else:
     pass   # no body to wrap (the slot is missing, or the view is hidden, as before an intro): draw nothing
 ```
 
-- **A staged match's other bodies** have views of their own: `AnimCapsules.read(pane.other_views[j], pane.cam_rig.global_transform.basis, pane.mats._globe_r, caps)`. `read` takes any `FighterView`.
+- **A staged match's other bodies** have views of their own: `AnimCapsules.read(pane.other_views[j], pane.cam_rig.global_transform.basis, pane.mats.globe_r(), caps)`. `read` takes any `FighterView`.
 - **`f.hidden` is not looked at.** Whether an aura shows stays your rule (`render/vfx/aura.gd`).
 - **The order of the ten** is `AnimCapsules.HEAD, TORSO, UPPER_ARM_L, FOREARM_L, UPPER_ARM_R, FOREARM_R, THIGH_L, SHIN_L, THIGH_R, SHIN_R`. "L" and "R" are the rig's own sides; a mirrored fighter keeps them.
 

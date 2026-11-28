@@ -197,7 +197,7 @@ func _pane() -> void:
 		for i in range(AnimCapsules.N):
 			nan = nan or is_nan(caps.seg[i].x) or is_nan(caps.seg[i].w) or not (caps.rad[i] > 1.0)
 		_expect(not nan, "pane, slot %d: a capsule is NaN or has no radius" % slot)
-		line.append("slot %d box %s at %s, globe_r %.0f" % [slot, str(size.round()), str(mid.round()), pane.mats._globe_r])
+		line.append("slot %d box %s at %s, globe_r %.0f" % [slot, str(size.round()), str(mid.round()), pane.mats.globe_r()])
 	_expect(str(SimHash.stateHash(S).gameplay) == h0, "pane: reading changed the sim hash")
 	_expect(not AnimCapsules.read_slot(pane, 9, caps) and not caps.ok, "pane: a slot that is not there reads as ok")
 	var t0: int = Time.get_ticks_usec()

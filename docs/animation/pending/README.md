@@ -1,5 +1,7 @@
 # Animation's parked patches
 
+- `capsule-globe-r.patch` (2026-11-28, sha1 e36c7b07, on HEAD eeb227bd; independent of everything else): `AnimCapsules.read_slot` and `capsule_check.gd` read `pane.mats.globe_r()` (Rendering's getter) instead of `_globe_r`. Two lines, no grant. `capsule_check` 153 checks passed. (`capsule-read` itself is landed.)
+
 **Parked (2026-10-30), apply in order; each stacks on the one before.** Everything else Animation has parked is on main; the patch files are in git history.
 
 - `lead-in-all.patch` (park 1 of 4): the lead-in for every blow of the split's Y and B pools (49 rows; the double hammer and the heel's last tick are the two exceptions, said in the account) on the three blows already reported, with a row's `arm`, `legs` and `solve` lists. Stacks on the EP's lead-in commit and on nothing else. Account: `docs/animation/lead-in.md`. Needs Tools' schema (`docs/animation/schema-drafts/anim-lead-in.schema.json`).

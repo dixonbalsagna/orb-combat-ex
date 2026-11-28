@@ -71,7 +71,7 @@ static func read_slot(pane: PaneWorld, slot: int, out: Caps) -> bool:
 	if pane == null or slot < 0 or slot >= pane.fighter_views.size():
 		out.ok = false
 		return false
-	return read(pane.fighter_views[slot], pane.cam_rig.global_transform.basis, pane.mats._globe_r, out)
+	return read(pane.fighter_views[slot], pane.cam_rig.global_transform.basis, pane.mats.globe_r(), out)
 
 
 ## The capsules of one view (a staged match's other bodies have views too). `cam_basis` is the camera's, `globe_r` the tile ground's radius (0 on the strip ground).
