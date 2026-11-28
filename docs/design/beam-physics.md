@@ -198,3 +198,11 @@ Orb picked A on 9 November ("A sounds good"). These settle the trial's five depa
 - **Never** a tap window, and never the assist past 15°.
 
 **G1 (of full charges let go, how many land, by the computer's answer)** stays the acceptance it already is in `grab-and-charges.md` §5. QA takes the timing table after landing. Nothing new to rule.
+
+**N1's middle start covers every fire-back (2026-11-28, Encounter's `docs/director/runs/8b80b7e1/wave1-measurements/`):** all 82 struggles in the batch began the old way, the player firing back at the computer's travelling beam. They started at 0.5 + the power lead (mostly its 0.15 cap) + the late-answer shift (up to 0.3), leaving the player 0.19 of room on Easy, and the computer won all 82.
+- **Ruling: yes. Under the trial switch, `startAt "middle"` covers any struggle a fire-back starts,** whichever way the beams met. **The late-answer shift is dropped there; the power lead stays.** The worst start leaves 0.35 of room.
+- **Why:** it's ruling N1.1's own reason. The answerer is the one who makes a struggle on purpose, and the late-answer shift starts him lost. A late answer still costs him what he took before the lock (the front's 40% and the ticks he charged, ruling 2), so his timing still counts.
+- **The heavy blast into a beam** keeps the directive's disadvantage, as before.
+- **The row:** M4 from that start (hold-only beats Easy at least 70 in 100). If it misses, the lever is M4's own: Easy `aiHit` −0.05, never below 0.10.
+- **N2 is met** on the current cut (damage per beam 60.9 against 57.9 on Easy, 53.5 against 47.8 on Medium; no-damage beams 7%). No lever is pulled.
+- **G1 holds:** full charges landed 75% against 78 on Easy and 55% against 59 on Medium. Medium's misses met no blow at touching range, as on the baseline, so the trial didn't cause them. Nothing to change.
