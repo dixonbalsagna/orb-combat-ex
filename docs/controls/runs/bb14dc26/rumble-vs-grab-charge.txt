@@ -1,0 +1,18 @@
+Controls: the rumble park against Encounter's grab-charge re-cut (docs/director/pending/grab-charge, 11:16) on main bb14dc26. 2026-11-28.
+Scratch copy: grab-charge.diff, grant-tools-schemas.patch and beam-struggle-rumble.patch applied. Headless through tools/godot-run.sh, one at a time.
+
+grab_charge_rumble_test (switch off in the data, as the gate has it): 32 checks, 0 failed
+
+Then grabCharge.enabled set true in the copy's data, a scratch probe: a pad through the hub, real fights at 6 bh. Ticks from the press.
+PAD: is a pulse the pad got; no PAD:hold_short anywhere is "Hold longer" staying silent.
+grabCharge on: director true, hub true
+stick held  8: moved@8  lunge_light(lunge,6)@0  release@7(level 0)  stick_start(toward,0)@15
+stick held  9: moved@9  lunge_light(lunge,6)@0  release@8(level 0)  stick_start(toward,0)@16
+stick held 11: moved@11  lunge_light(lunge,6)@0  release@10(level 0)  stick_start(toward,0)@18
+stick held 13: moved@13  lunge_light(lunge,6)@0  release@12(level 1)  stick_start(toward,0)@20
+stick held 14: moved@14  lunge_light(lunge,6)@0  charge_plant(stick,0)@12  release@13(level 1)  lunge_light(lunge,0)@13  stick_start(toward,0)@20
+stick held 20: moved@20  lunge_light(lunge,6)@0  charge_plant(stick,0)@12  PAD:charge_plant@16  release@19(level 1)  lunge_light(lunge,0)@19  stick_start(toward,0)@26
+stick held 40: moved@40  lunge_light(lunge,6)@0  charge_plant(stick,0)@12  PAD:charge_plant@16  release@39(level 2)  lunge_light(lunge,0)@39  stick_start(toward,0)@42
+b     held  6: moved@10  lunge_heavy(lunge,10)@0
+b     held 12: moved@13  lunge_heavy(lunge,10)@0  charge_plant(b,0)@9  lunge_heavy(lunge,0)@12
+b     held 40: moved@41  lunge_heavy(lunge,10)@0  charge_plant(b,0)@9  PAD:charge_plant@13  lunge_heavy(lunge,0)@40
