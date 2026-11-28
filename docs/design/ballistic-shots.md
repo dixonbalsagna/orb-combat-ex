@@ -295,3 +295,8 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
 - The margin row was there to protect that outcome, not as a goal of its own. A form's speed is that fighter's identity, and power having weight includes the shape of a form.
 - Raising every share to 1.31 would narrow every dodge window to cover one pairing at one tier. Taking forms out of the share would make a form's speed count against its own shots' standing.
 - **Row 5, restated:** every fighter's bolt is at least 1.15 times an equal rival's flat out at levels 0 and 0.5, and at least 1.05 at the top tier with forms. **The real runner row (§10, row 1) is what binds.**
+
+**Correction to B (the same day, from Simulation):** the top tier's gap wasn't forms. It was a leak in Simulation's own B1 rule: `SimKick._kept` held the traversal share against a base that still carried the stance factor, which added 8%. It's fixed in the s10 re-cut (53 of 53), and every bolt is now at least 1.188 times an equal rival's flat out at every tier.
+- **The top-tier exception is dropped.** Row 5 is again at least 1.15 at every tier. A looser line at the top would only hide the next leak like this one.
+- Ruling B's reasoning (forms are identity; the runner row binds) stands, if a real form ever does narrow it.
+- Slips: 64 of 188 dodge a bolt, all 1 to 9 ticks out, inside the restated line.
