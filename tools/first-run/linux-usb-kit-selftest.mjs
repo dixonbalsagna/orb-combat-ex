@@ -1,5 +1,5 @@
-// Self-test of the USB-stick reading kit (tools/first-run/linux-usb-kit.mjs, linux-usb-reading.sh): the drive's folder is made, and the script is RUN with a stand-in program and a stand-in hidden screen.
-//   node tools/first-run/linux-usb-kit-selftest.mjs
+// Self-test of the USB-stick reading kit (tools/first-run/linux-usb-kit.mjs, linux-usb-reading.sh): the drive's folder is made, and the script is RUN with a stand-in program that waits at a "warning" until
+// keys are pressed, and stand-ins for the hidden screen, its window keeper and the key presser.   node tools/first-run/linux-usb-kit-selftest.mjs
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -12,22 +12,38 @@ import { targz } from '../lib/targz.mjs';
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`FAIL ${name}${extra ? ': ' + extra : ''}`); } };
 const H = '0123456789abcdef', ARCHIVE = 'orb-combat-ex-linux-x86_64.tar.gz';
+const fwd = (p) => p.split('\\').join('/');
 
 const text = readFileSync(READING_TEMPLATE, 'utf8').split('\r').join('');
 const code = text.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
-check('the script deletes nothing and sends nothing (the one network use is apt, for the hidden screen)', !/(^|[;&|\s])(rm|curl|wget|nc|ssh|scp|sftp)\s/.test(code) && !/https?:\/\//.test(code));
-check('the matches are drawn only on the hidden screen (its own display, X11 asked for, no Wayland)', /DISPLAY=":\$screen" WAYLAND_DISPLAY= "\$bin" --display-driver x11 /.test(code) && (code.match(/--write-movie/g) || []).length === 1);
+check('the script deletes nothing and sends nothing (the one network use is apt, for the hidden screen\'s programs)', !/(^|[;&|\s])(rm|curl|wget|nc|ssh|scp|sftp)\s/.test(code) && !/https?:\/\//.test(code));
+const presses = code.split('\n').filter((l) => /xdotool key/.test(l));
+check('keys are pressed in one place only, on the script\'s own hidden screen, after it checks that screen is still its own (RL-302)', presses.length === 1 && /^\s*DISPLAY=":\$screen" WAYLAND_DISPLAY= xdotool key /.test(presses[0]) && /press\(\) \{\s*\n\s*\{ \[ -n "\$xvfb" \] && kill -0 "\$xvfb"/.test(code) && /that screen is a person's/.test(code));
+const launch = code.split('\n').filter((l) => /--write-movie/.test(l) || /"\$bin" --display-driver/.test(l)).join(' ');
+check('the program is started unchanged and with no skip word: engine words only (RL-302 condition 2)', /--write-movie/.test(launch) && !/--(bench|frames|shot|nonotice|flashcap|study|seed|nointro)\b/.test(code.split('\n').filter((l) => /--write-movie|"\$bin" --display-driver/.test(l)).join('\n')) && !/ -- /.test(launch));
+check('the first-start script holds no key press and no recording (RL-302 condition 3)', !/xdotool|--write-movie/.test(readFileSync(join(dirname(READING_TEMPLATE), 'linux-first-start.sh'), 'utf8')));
 
 const win = process.platform === 'win32';
 const sh = win ? ['C:/Program Files/Git/usr/bin/sh.exe', 'C:/Program Files/Git/bin/sh.exe'].find((p) => existsSync(p)) : '/bin/sh';
 const dir = mkdtempSync(join(tmpdir(), 'usb-kit-'));
 try {
-  // a stand-in program: the headless test prints the result; asked for a movie it writes N tiny "frames" (STAND_FRAMES overrides how many) and a renderer line
+  // a stand-in program: the headless test prints the result; asked for a movie it writes "frames" all the time: the same picture at its warning, another at the card after Up and Return, a new one each
+  // frame after Escape (STAND_STILL: even then the same one). The keys reach it through a file the stand-in presser writes.
   const program = Buffer.from(`#!/bin/sh
-movie=""; frames=0; prev=""
-for a in "$@"; do case "$prev" in --write-movie) movie=$a ;; esac; case "$a" in --frames=*) frames=\${a#--frames=} ;; esac; prev=$a; done
+movie=""; prev=""
+for a in "$@"; do case "$prev" in --write-movie) movie=$a ;; esac; prev=$a; done
 case "$*" in
-  *--write-movie*) echo "OpenGL API 4.5 stand-in - Compatibility"; n=\${STAND_FRAMES:-$frames}; i=0; d=$(dirname "$movie"); while [ "$i" -lt "$n" ]; do if [ -n "\${STAND_STILL:-}" ]; then echo same; else echo "$i"; fi > "$d/frame$(printf '%08d' "$i").png"; i=$((i+1)); done; echo "display=$DISPLAY" ;;
+  *--write-movie*)
+    echo "OpenGL API 4.5 stand-in - Compatibility"; echo "args: $*"; echo "display=$DISPLAY"; d=$(dirname "$movie"); i=0
+    while [ "$i" -lt 4000 ]; do
+      keys=$(cat "$KEYS" 2>/dev/null | tr '\\n' ' ')
+      case "$keys" in
+        *"Up Return Escape"*) if [ -n "\${STAND_STILL:-}" ] && case "$keys" in *" y "*) true ;; *) false ;; esac; then pic=stuck; else pic="match $i"; fi ;;
+        *"Up Return"*) pic=card ;;
+        *) pic=warning ;;
+      esac
+      printf '%s\\n' "$pic" > "$d/frame$(printf '%08d' "$i").png"; i=$((i+1)); sleep 0.02
+    done ;;
   *--bench*) echo "gameplay hash at tick 2400: ${H}" ;;
   *) exec sleep 30 ;;
 esac
@@ -46,28 +62,29 @@ esac
   check('a folder that holds a kit or a reading already is not written over', /nothing is overwritten/.test(refuses({ record, archive, out: drive })));
   if (!sh) console.log('note: no sh found: the script itself was not run');
   else {
-    // a stand-in for the hidden screen, first on the PATH, so no real one is needed and nothing is fetched
     const bin = join(dir, 'bin'); mkdirSync(bin);
-    writeFileSync(join(bin, 'Xvfb'), '#!/bin/sh\nexec sleep 60\n');
-    try { chmodSync(join(bin, 'Xvfb'), 0o755); } catch { /* windows */ }
+    const stand = { Xvfb: '#!/bin/sh\n[ -n "${STAND_XVFB_DIES:-}" ] && exit 1\nexec sleep 120\n', openbox: '#!/bin/sh\nexec sleep 120\n', xdotool: '#!/bin/sh\n# stand-in presser: writes the key and the screen it was aimed at\nfor k in "$@"; do last=$k; done\necho "$last" >> "$KEYS"\necho "$last $DISPLAY" >> "$KEYS.where"\n' };
+    for (const [n, body] of Object.entries(stand)) { writeFileSync(join(bin, n), body); try { chmodSync(join(bin, n), 0o755); } catch { /* windows */ } }
     const run = (name, env = {}) => {
       const at = join(dir, name);
       makeDrive({ record, archive, out: at });
-      const r = spawnSync(sh, [join(at, READING_NAME).split('\\').join('/')], { encoding: 'utf8', input: '\ny\n', timeout: 180000,
-        env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, ORB_FIRST_START_ANY_SYSTEM: '1', ORB_FIRST_START_WAIT: '2', ORB_READING_SCREEN_WAIT: '1', ORB_READING_ANY_SPACE: '1', ORB_READING_FRAMES: '12', ORB_READING_SEEDS: '5 6', DISPLAY: ':0', ...env } });
-      const rec = existsSync(join(at, 'reading', 'record.txt')) ? readFileSync(join(at, 'reading', 'record.txt'), 'utf8') : '';
-      return { r, at, out: `${r.stdout}${r.stderr}`, rec };
+      const keys = fwd(join(dir, `${name}.keys`));
+      const r = spawnSync(sh, [fwd(join(at, READING_NAME))], { encoding: 'utf8', input: '\ny\n', timeout: 300000,
+        env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, KEYS: keys, ORB_FIRST_START_ANY_SYSTEM: '1', ORB_FIRST_START_WAIT: '2', ORB_READING_SCREEN_WAIT: '1', ORB_READING_ANY_SPACE: '1', ORB_READING_FRAMES: '40', ORB_READING_MIN_DISTINCT: '10', ORB_READING_POLL: '0.5', ORB_READING_LIMIT: '90', DISPLAY: ':0', ...env } });
+      const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
+      return { r, at, out: `${r.stdout}${r.stderr}`, rec: read(join(at, 'reading', 'record.txt')), keys: read(keys).split('\n').filter(Boolean), where: read(`${keys}.where`).split('\n').filter(Boolean), log: read(join(at, 'reading', 'match-1', 'game.log')) };
     };
     const a = run('good');
-    check('a whole run: first start, two matches recorded, the record says each', a.r.status === 0 && /match 5: ended 0; frames 12 of 12 asked; 12 different pictures; OpenGL API 4\.5/.test(a.rec) && /match 6: ended 0; frames 12 of 12/.test(a.rec) && a.rec.includes(sum) && a.rec.includes(H) && existsSync(join(a.at, 'first-start-result.txt')), `${a.r.status} ${a.out}\n${a.rec}`);
-    const frames = existsSync(join(a.at, 'reading', 'seed-5', 'frames')) ? readdirSync(join(a.at, 'reading', 'seed-5', 'frames')) : [];
-    const log = existsSync(join(a.at, 'reading', 'seed-5', 'game.log')) ? readFileSync(join(a.at, 'reading', 'seed-5', 'game.log'), 'utf8') : '';
-    check('the frames are on the drive with their clip file, drawn on the hidden screen and not the real one', frames.length === 13 && frames.includes('clip.json') && /display=:97/.test(log), `${frames.length} ${log}`);
-    check('the record names no folder or computer', a.rec !== '' && !a.rec.includes(a.at) && !a.rec.includes(a.at.split('\\').join('/')), a.rec);
-    const t = run('still', { STAND_STILL: '1' });
-    check('a recording that does not move (a game waiting at its warning) is refused as no reading, and the record says VOID', t.r.status === 1 && /recorded a STILL PICTURE \(1 different pictures in 12/.test(t.out) && /VOID/.test(t.rec) && /it is no reading/.test(t.out), t.out);
-    const s = run('short', { STAND_FRAMES: '9' });
-    check('a match that did not write every frame stops with a plain reason and keeps what there is', s.r.status === 1 && /did NOT write every frame \(9 of 12/.test(s.out) && /at least one match is short/.test(s.out) && /frames 9 of 12/.test(s.rec), s.out);
+    check('a whole run: first start, the warning waited for and pressed, the match recorded, the record says so', a.r.status === 0 && /match 1: frames \d+; the warning is in frame \d+; the match from frame \d+, \d+ frames, \d+ different pictures; OpenGL API 4\.5/.test(a.rec) && /pressed by this script, on the hidden screen only/.test(a.rec) && a.rec.includes(sum) && a.rec.includes(H), `${a.r.status} ${a.out}\n${a.rec}`);
+    check('the keys are Up, Return, Escape, y, in that order, every one aimed at the hidden screen and none at the person\'s', a.keys.join() === 'Up,Return,Escape,y' && a.where.length === 4 && a.where.every((l) => / :9\d$/.test(l)), `${a.keys.join()} | ${a.where.join(';')}`);
+    const frames = existsSync(join(a.at, 'reading', 'match-1', 'frames')) ? readdirSync(join(a.at, 'reading', 'match-1', 'frames')) : [];
+    const clip = frames.includes('clip.json') ? JSON.parse(readFileSync(join(a.at, 'reading', 'match-1', 'frames', 'clip.json'), 'utf8')) : {};
+    check('the frames are on the drive with their clip file; the game was on the hidden screen with engine words only', frames.length > 60 && clip.matchFrom > clip.warningFrame && /display=:9\d/.test(a.log) && /args: --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy --write-movie \S+ --fixed-fps 60\s*$/m.test(a.log), `${frames.length} ${JSON.stringify(clip)} ${a.log}`);
+    check('the record names no folder or computer', a.rec !== '' && !a.rec.includes(a.at) && !a.rec.includes(fwd(a.at)), a.rec);
+    const t = run('still', { STAND_STILL: '1', ORB_READING_LIMIT: '15' });
+    check('a game that stays on one picture after the presses is refused, and no reading comes of it', t.r.status === 1 && /never saw the match moving|recorded a STILL PICTURE/.test(t.out) && !/Done\. Shut the computer down/.test(t.out), t.out);
+    const gone = run('gone', { STAND_XVFB_DIES: '1' });
+    check('with no hidden screen of its own it presses nothing', gone.r.status === 1 && gone.keys.length === 0, `${gone.keys.join()} ${gone.out}`);
   }
 } finally { rmSync(dir, { recursive: true, force: true }); }
 console.log(failed ? `linux usb kit self-test FAILED: ${failed} of ${ran}` : `linux usb kit self-test ok: ${ran} checks`);

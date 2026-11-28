@@ -1,6 +1,6 @@
 # Checking the Linux version from a USB stick, on the older PC
 
-Owner: Tools. Written 2026-11-28. **Not ready to use, and part 2 does not work yet:** the testers' game waits at its flashing warning until someone presses the button, so the recording would be of the warning screen only (found in the first trial; the script now refuses such a recording). Whether a script may press it on the hidden screen is not decided. It also needs the testers' package (which cannot be built until the borrowed shader code with unknown terms is replaced). The EP decides when to ask Orb.
+Owner: Tools. Written 2026-11-28. **Not ready to use yet.** It needs the testers' package (which cannot be built until the borrowed shader code with unknown terms is replaced), it has not yet run through on a real Linux computer, and as it stands it records **one short trial match, not the reading that counts** (see "What a counted reading still needs"). The EP decides when to ask Orb.
 
 ## What this is for
 
@@ -52,7 +52,7 @@ sh RUN-READING.sh
 ```
 
 - **Part 1:** press Enter when it asks. The game opens at its flashing warning. **Press nothing** (no keys, no mouse button, no controller). It closes itself after 20 seconds. Answer whether the warning appeared.
-- **Part 2:** it fetches one small program (a hidden screen, held in memory only), then the game plays by itself **where nobody can see it** and writes every frame to the second drive. Text scrolls; wait for "Done".
+- **Part 2:** it fetches three small programs (a hidden screen and what drives it, held in memory only). Then the game plays **where nobody can see it** and writes every frame to the second drive. The game waits at its warning there too, so the script presses "I understand, start" itself, **only on that hidden screen**, closes the How to Play card and hands your fighter to the computer. Wait for "Done"; it takes a while and shows little.
 
 Then shut down, take both sticks out, and the PC starts Windows as before. Bring the second drive to your main PC.
 
@@ -71,14 +71,19 @@ No name, computer name or folder path is recorded, and nothing is sent anywhere 
 
 - The recording is drawn by software on the hidden screen, not by the older PC's graphics hardware.
 - It is not a Steam Deck check.
-- A picture check goes with it (the same scenes beside the Windows or browser version; a missing building or effect voids the reading). **How that is done is not designed yet.**
-- Which matches must be recorded is decided after the first trial. The script records one for now.
+- A picture check goes with it (the same scenes beside the Windows or browser version; a missing building or effect voids the reading). It is designed (`linux-picture-check.md`), **not built**.
+
+## What a counted reading still needs (RL-303)
+
+- At least three matches, each to its end card, with both fighters fighting; between them a beam, a clash or struggle, a signature, a building coming down and a knockout, shown from the saved match files.
+- The script does one match of a set length, saves no match file yet, and cannot choose which match the game plays (the menu picks it).
 
 ## For sessions
 
 ```
 node tools/first-run/linux-usb-kit.mjs --record <testers build record> --archive <that Linux .tar.gz> --out <folder on the second drive>
-node tools/flash/analyse-frames.js <drive>/reading/seed-12345/frames --scale 1
+node tools/flash/motion.mjs <drive>/reading/match-1/frames
+node tools/flash/analyse-frames.js <drive>/reading/match-1/frames --scale 1
 ```
 
-The kit refuses a package that is not the record's. The lock check for that same checksum is in the build record. The script's steps are tried on real Linux by `.github/workflows/linux-reading.yml` (by hand; nothing kept) and with a stand-in by `node tools/first-run/linux-usb-kit-selftest.mjs` (CI). More seeds: `ORB_READING_SEEDS="1 2 3" sh RUN-READING.sh`. Rulings: RL-298 to RL-301; background: `linux-reading-options.md`.
+The kit refuses a package that is not the record's. The lock check for that same checksum is in the build record. The script's steps are tried on real Linux by `.github/workflows/linux-reading.yml` (by hand; nothing kept) and with a stand-in by `node tools/first-run/linux-usb-kit-selftest.mjs` (CI). A reading is read only after `motion.mjs` says it moved. Frame `warningFrame` of `clip.json` must show the flashing warning (a recording that does not begin on it is a finding). More matches: `ORB_READING_MATCHES=3 sh RUN-READING.sh`. Rulings: RL-298 to RL-303; background: `linux-reading-options.md`.
