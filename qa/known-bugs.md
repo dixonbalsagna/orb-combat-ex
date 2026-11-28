@@ -255,6 +255,12 @@ QA has no band for any of the three yet. For GB-005 the harness already counts b
 **Verdict:** **confirmed as a pattern** with scripted players on 0afd8f05 (`docs/qa/readings/combat-baseline.md`): every computer grab try (5,230 in 640 matches) began while the player was winding or charging a heavy; a player who keeps charging is tried 6.6 times a minute, and three heavies in a row are grabbed at least once 72.5% of the time on Easy.
 **Owner:** Encounter (the EP, 2026-11-28); rules from Game Design (the `grabCharge` switch). **Horizon:** web. **Closing step:** the grab and charge retune (brief 1) judged against the baseline, then Orb's play.
 
+### GB-016: A flat grey slab floats above the city
+
+**Reported by:** Rendering, 2026-11-28 (through the EP): seen once on Orb's replay, at tick 9,780. Not reported by Orb.
+**Verdict:** **seen once on Orb's replay; cause unknown.** Open. A flat grey box, its top and front faces showing, hangs clear above the skyline between tall towers, over water, with nothing under it. It is not water. QA looked at Rendering's picture (kept out of the repo, git-ignored) and made no run of its own; which build the replay was drawn on was not stated.
+**Owner:** Rendering. **Horizon:** web. **Closing step:** Rendering finds what is drawn there at that tick, then fixes it or says why it belongs.
+
 ## Problems Orb reported in play, 2026-11-01 to 2026-11-09 (the 52 of `docs/ep/alpha/audit-2026-11-13/reads/RR-08.md`)
 
 Added 2026-11-14 (A-QA-03). Numbers `PR-001` to `PR-052` are RR-08's rows 1 to 52. Statuses are QA's reading from the records named; "not re-read at HEAD" means QA has not opened the thing since the report, so the status is the report's. **Severity** (A-QA-07): **S1 Blocker** a tester cannot start, finish, leave or report (a menu or pause that does not show, a crash, a lost save); **S2 Major** a fight moment the game promises fails or misleads, or control is taken from the player; **S3 Minor** looks or feels wrong and play goes on; **S4 Polish**. The proposed criterion X-35 reads S1 as "no open one on the candidate" and S2 as "every open one seen by Orb and carried by name". **Horizon** is the earliest release the bug blocks (private: Orb's own PC and LAN; web: a public page or pin; store: a store page). **Closing step** for every row: open it at its pin and at HEAD (read the code, data or a replay), mark it fixed with the commit, or leave it open with what is left.
