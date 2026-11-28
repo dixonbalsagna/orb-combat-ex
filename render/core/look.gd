@@ -613,6 +613,14 @@ const SCAR_SLICE: int = 600
 const SCAR_MIN: float = 0.27
 ## Ice's ground on the tile ground: its brightest channel, after the world's light (0 to 1).
 const TILE_ICE_CAP: float = 0.68
+## The near ground keeps its relief (Orb's 0.1.1 notes, 2026-11-27: the foreground "too flat ... like its being culled for the camera", craters "split
+## in half", destruction in "jagged triangles"). On: the sight-line cap's profile is blended between its window rows by depth (no teeth where
+## neighbouring rows read different rows), held ground is lit flatter the more it is held (FORE_FLAT_SPAN), and the one tone in front of the
+## fighter plane comes in over FORE_TONE_RAMP of depth at FORE_TONE_K of the colour. Off (or the word noforerelief): the rule as it was.
+const FORE_RELIEF: bool = true
+const FORE_TONE_K: float = 0.55
+const FORE_TONE_RAMP: float = 240.0
+const FORE_FLAT_SPAN: float = 60.0
 ## A building's foot on the tile ground. TILE_FOOT_CAP: the deepest its body goes under its base (World: docs/world/lot-gap.md). TILE_FOOT_READS: footings read a frame; TILE_FOOT_SCAN: buildings looked at a frame; TILE_FOOT_NEAR: after the first pass, only those this near the camera on the planet (the cosine of the angle).
 const TILE_FOOT_CAP: float = 320.0
 const TILE_FOOT_READS: int = 6

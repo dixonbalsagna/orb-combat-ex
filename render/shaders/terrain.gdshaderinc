@@ -338,7 +338,13 @@ void fragment() {
 #endif
 #ifdef TILE_GROUND
 	// One tone in front of the plane: its big facets, close to the lens, are a swing's flash (docs/camera/swing-view.md). Marks keep their colours.
-	if (fore_tone > 0.5 && v_pv.y > 0.0 && abs(v_dent) < dent_min && v_rubble <= 0.01 && v_crack <= 0.01) {
+	if (fore_relief > 0.5) {
+		// Coming in over fore_tone_ramp of depth, at fore_tone_k of the colour, a mark's spare fading in: no line across a crater at the plane.
+		if (fore_tone > 0.5 && v_pv.y > 0.0 && v_rubble <= 0.01 && v_crack <= 0.01) {
+			float fore_w = fore_tone_k * smoothstep(0.0, fore_tone_ramp, v_pv.y) * (1.0 - smoothstep(0.5 * dent_min, dent_min, abs(v_dent)));
+			c = mix(c, mix(biome_tone(v_ba, 2), biome_tone(v_bb, 2), zf), fore_w);
+		}
+	} else if (fore_tone > 0.5 && v_pv.y > 0.0 && abs(v_dent) < dent_min && v_rubble <= 0.01 && v_crack <= 0.01) {
 		c = mix(biome_tone(v_ba, 2), biome_tone(v_bb, 2), zf);   // the biome's shade colour (Art: docs/art/tile-ground-look.md)
 	}
 #endif

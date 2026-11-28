@@ -165,6 +165,12 @@ func sag(x: float, z: float) -> float:
 	return _bend * x * x * k
 
 
+## The tile ground's globe radius this pane places on (0 on the strip ground), read only: for other layers' readers
+## (Animation's AnimCapsules.read_slot), so they need not reach into _globe_r.
+func globe_r() -> float:
+	return _globe_r
+
+
 ## The tile ground's placement for this pane (bend.gdshaderinc globe_place): the camera's strip x, the lift's table.
 func set_globe(r: float, sx: float, off: Texture2D) -> void:
 	_globe_r = r

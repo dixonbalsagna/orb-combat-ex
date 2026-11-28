@@ -27,6 +27,10 @@ uniform vec4 crater_steps = vec4(0.74, 0.68, 0.08, 1.6);   // the inner ring's s
 uniform sampler2D scar_tex : filter_nearest, repeat_enable;   // per column: how much of a scar's width is left, 0 at its ends (RenderTileGround._scar_slice)
 uniform vec4 scar_look = vec4(0.27, 0.1, 1.0, 0.33);   // RenderLook.SCAR_LOOK: the width as a share of the burn alone, the outline's variation, its rate along the line, the fringe past the core
 uniform float scar_fringe = 0.72;   // RenderLook.SCAR_FRINGE: the ground under the singe, by multiply
+uniform float fore_relief = 1.0;       // the near ground keeps its relief (RenderLook.FORE_RELIEF): the cap's rows blended, held ground lit by how far, the tone ramped
+uniform float fore_tone_k = 0.55;      // RenderLook.FORE_TONE_K: the share of the one tone in front of the plane
+uniform float fore_tone_ramp = 240.0;  // RenderLook.FORE_TONE_RAMP: the depth over which it comes in
+uniform float fore_flat_span = 60.0;   // RenderLook.FORE_FLAT_SPAN: held this far under its own height, the ground is lit flat
 uniform float fore_tone = 1.0;   // one tone in front of the plane (RenderTileGround.fore_tone)
 
 vec2 tile_chart(vec3 d, vec3 h, vec3 s, vec3 p) {
@@ -142,6 +146,15 @@ float tile_fore(float y, vec2 p) {
 	// grows with that spread (rows 1 to 4: 1, 2, 4, 8 points either side; RenderTileGround._profile), so neighbours agree and nothing folds
 	int pr = clamp(int(floor(log2(1.0 / (1.0 - t)) + 0.5)), 0, 4);
 	float pl = mix(texelFetch(plane_tex, ivec2(ua, pr), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, 63), pr), 0).r, pu - float(ua));
+	if (fore_relief > 0.5) {
+		// the window rows blended by depth, not one chosen: a mesh row and the next read one line, and the cap's edge doesn't fold into teeth
+		float lv = clamp(log2(1.0 / (1.0 - t)), 0.0, 4.0);
+		int r0 = int(floor(lv));
+		int r1 = min(r0 + 1, 4);
+		float a0 = mix(texelFetch(plane_tex, ivec2(ua, r0), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, 63), r0), 0).r, pu - float(ua));
+		float a1 = mix(texelFetch(plane_tex, ivec2(ua, r1), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, 63), r1), 0).r, pu - float(ua));
+		pl = mix(a0, a1, lv - float(r0));
+	}
 	// past where t stops (0.95 of the way to the lens) the line stops dropping too: the mesh runs on past the camera, and a vertex there held ever
 	// lower pulled the triangles reaching it into steep teeth along the frame's bottom edge
 	return min(y, mix(pl, fore_cam.y, t) - fore_drop * min(p.y, 0.95 * fore_cam.z));
