@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { linger, loadClips, problemsOf, seenIn } from './trial-clips.mjs';
+import { landsAfter, linger, loadClips, problemsOf, seenIn } from './trial-clips.mjs';
 import { patchClipHook, parkPatches, HOOK_FILE } from './trial-web.mjs';
 import { linkTemplates } from '../lib/userdata.mjs';
 
@@ -34,6 +34,10 @@ ok(refused, 'a changed hook is refused, never patched by guess');
 
 const seen = seenIn('Godot Engine\nev  108 blow \'release\' a0 att-1 vic-1 109.0\nev  199 beam_outcome \'PART\' a1 att-1 vic-1 0.0\nhp 1 p0 1\nPROBE done ticks=5\n');
 ok(seen.has('blow') && seen.has('blow:release@0') && seen.has('beam_outcome:PART@1') && !seen.has('blow@1'), 'the probe\'s lines are read as name, name:text and name@actor');
+
+const said = ['ev   50 damage \'x\' a-1 att0 vic1 3.0', 'ev  111 damage \'x\' a-1 att0 vic1 9.0', 'PROBE done'].join('\n');
+ok(landsAfter(said, { event: 'damage', after: 60 }) === 51 && landsAfter(said, { event: 'damage', after: 0 }) === 50 && landsAfter(said, { event: 'ko', after: 0 }) === null, 'how long after a press the blow lands is read from the probe\'s lines (the first such event from that tick)');
+ok(broken((c) => { c.segments[0].lands = { event: 'damage', after: 60, min: 9, max: 3 }; }) && broken((c) => { c.segments[0].lands = { after: 60, min: 1, max: 2 }; }) && !broken((c) => { c.segments[0].lands = { event: 'damage', after: 60, min: 48, max: 56 }; }), 'a landing window needs an event, a start and an ordered range');
 
 const press = [{ B: 'tap', X: null, RS: { g: null } }, { B: null, X: null, RS: { g: 'tap' } }, { B: null, X: 'hold', RS: { g: null } }, { B: null, X: null, RS: { g: null } }, { B: null, X: null, RS: { g: null } }];
 const kept = linger(press, 3);

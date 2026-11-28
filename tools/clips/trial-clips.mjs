@@ -5,7 +5,7 @@
 //   node tools/clips/trial-clips.mjs record --build <trial folder> --out <folder> [clip ...]     the clips (GIF and WebM), Reduce flashing ON (--normal for off), one browser, below normal
 //
 // A clip is a file of tools/clips/trial/: { "name", "title", "switches": [rows of tools/trial-switches.json], "labels": { "0": "YOU", "1": "RIVAL" }, "segments": [ { "caption", "from", "to", "scene": {a
-// script, see script_driver.gd}, "expect": ["name or name:text or name@actor"], "never": [...] } ] }. Segments are cut together (a hard cut, the last picture of each held for half a second).
+// script, see script_driver.gd}, "expect": ["name or name:text or name@actor"], "never": [...], "lands": { "event", "after", "min", "max" } (the first such event from tick "after" comes min to max ticks later) } ] }. Segments are cut together (a hard cut, the last picture of each held for half a second).
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -47,6 +47,8 @@ export function problemsOf(c) {
       if (!['b', 'trig', 'ls', 'rs', 'computer'].some((op) => op in e)) out.push(`${w} event ${k}: no b, trig, ls, rs or computer`);
     });
     if (!(s.expect || []).length) out.push(`${w}: needs "expect" (what the probe must see, or the clip may show something else than its caption)`);
+    const l = s.lands;
+    if (l && !(typeof l.event === 'string' && l.event && [l.after, l.min, l.max].every(Number.isInteger) && l.min <= l.max)) out.push(`${w}: "lands" needs an event, and whole numbers after, min and max (min not above max)`);
   });
   return out;
 }
@@ -63,6 +65,15 @@ export function seenIn(text) {
   return seen;
 }
 
+/** Ticks from `rule.after` to the first `rule.event` at or after it in a probe's output; null when there is none. Pure. */
+export function landsAfter(text, rule) {
+  for (const l of text.split(/\r?\n/)) {
+    const m = /^ev +(\d+) (\S+) /.exec(l);
+    if (m && m[2] === rule.event && Number(m[1]) >= rule.after) return Number(m[1]) - rule.after;
+  }
+  return null;
+}
+
 async function probe(build, clips) {
   const tree = join(build, 'tree'), userdata = join(build, 'userdata'), exe = godotExe();
   for (const f of ['script_driver.gd', 'script_probe.gd']) copyFileSync(join(HERE, f), join(tree, 'tools', 'clips', f));
@@ -77,9 +88,11 @@ async function probe(build, clips) {
       const text = readFileSync(out, 'utf8'), seen = seenIn(text);
       const missing = (s.expect || []).filter((k) => !seen.has(k)), present = (s.never || []).filter((k) => seen.has(k));
       const err = /SCRIPT ERROR|Parse Error/.test(text) || code !== 0 || !text.includes('PROBE done');
-      const ok = !err && !missing.length && !present.length;
+      const took = s.lands ? landsAfter(text, s.lands) : null;
+      const late = s.lands && (took === null || took < s.lands.min || took > s.lands.max);
+      const ok = !err && !missing.length && !present.length && !late;
       if (!ok) bad++;
-      log(`${ok ? 'ok  ' : 'FAIL'} ${c.name} ${i + 1} (${s.caption})${missing.length ? `: never saw ${missing.join(', ')}` : ''}${present.length ? `: saw ${present.join(', ')}` : ''}${err ? `: the probe did not finish (exit ${code})` : ''} -> ${out}`);
+      log(`${ok ? 'ok  ' : 'FAIL'} ${c.name} ${i + 1} (${s.caption})${missing.length ? `: never saw ${missing.join(', ')}` : ''}${present.length ? `: saw ${present.join(', ')}` : ''}${err ? `: the probe did not finish (exit ${code})` : ''}${s.lands ? `: ${s.lands.event} ${took === null ? 'never came' : `${took} ticks after tick ${s.lands.after}`} (wanted ${s.lands.min} to ${s.lands.max})` : ''} -> ${out}`);
     }
   }
   return bad;

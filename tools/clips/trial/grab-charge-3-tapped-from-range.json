@@ -1,0 +1,53 @@
+{
+ "name": "grab-charge-3-tapped-from-range",
+ "title": "Tapped B from range: the lunge, then the heavy",
+ "switches": [
+  "grab_charge"
+ ],
+ "labels": {
+  "0": "YOU"
+ },
+ "segments": [
+  {
+   "caption": "TAP B from mid range. You lunge in; the heavy lands later than it used to.",
+   "from": 40,
+   "to": 170,
+   "scene": {
+    "seed": 11,
+    "level": "easy",
+    "computer": [
+     false,
+     false
+    ],
+    "ticks": 180,
+    "place": {
+     "gapBh": 8,
+     "ki": 100
+    },
+    "events": [
+     {
+      "pad": 0,
+      "b": "east",
+      "down": true,
+      "at": 60
+     },
+     {
+      "pad": 0,
+      "b": "east",
+      "down": false,
+      "at": 63
+     }
+    ]
+   },
+   "expect": [
+    "damage@-1"
+   ],
+   "lands": {
+    "event": "damage",
+    "after": 60,
+    "min": 48,
+    "max": 56
+   }
+  }
+ ]
+}
