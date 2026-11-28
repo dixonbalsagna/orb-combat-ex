@@ -1,0 +1,50 @@
+Controls: the two-pad checklist's headless pre-check (X-07) on main 1f326e5e. 2026-11-28.
+Run through tools/godot-run.sh on a scratch export, below normal priority, one process: --headless --fixed-fps 60 --resolution 1280x800 --script res://two_pad_precheck.gd
+The script is two-pad-precheck.gd.txt beside this file (copy it to the tree's root as two_pad_precheck.gd). Simulated: the menu's count of plugged pads, the two slots' pads after Start, and the pull and plug-in calls.
+
+ok    [menu]  pad 1 moves the lit row (solo to versus) and pad 0 moves it back
+ok    [pick]  'versus' opens the setup for two
+ok    [pick]  both rows read Controller
+ok    [pick]  player 2's pad changes the fighters, never the same two: ["PROTAGONIST", "RIVAL"] to ["RIVAL", "PROTAGONIST"]
+ok    [pick]  the match runs with two people and the picked fighters
+ok    [drive]  player 1 starts on the left (player 2 is 900 units to the right, in the sim)
+ok    [drive]  pad 0 moves fighter 1 only (moved 180, the other 0)
+ok    [drive]  pad 1 moves fighter 2 only (moved 190, the other 0)
+ok    [drive]  each fighter's rumble goes to its own pad: { "kind": "pad", "id": 0 } { "kind": "pad", "id": 1 }
+ok    [pause]  player 1's pad: Start opens (true), the match holds (true), Start closes and it runs on (true)
+ok    [pause]  player 2's pad: Start opens (true), the match holds (true), Start closes and it runs on (true)
+ok    [pause]  one pad's pause is closed by the other's B
+ok    [unplug]  player 2 pulled: paused and held, the card says 'Player 2's controller disconnected, reconnect to carry on'
+ok    [unplug]  player 2 plugged back (device 1): the card stays and says 'Controller connected, press any button on it to carry on'
+ok    [unplug]  player 2 presses A: the card closes, the match runs, devices ["pad", "pad"] pads [0, 1] claimed [true, true], humans true true
+ok    [unplug]  player 2: the press that carried on made no taunt
+ok    [unplug]  player 2 drives their own fighter again (moved 190, the other 0)
+ok    [unplug]  player 1 pulled: paused and held, the card says 'Player 1's controller disconnected, reconnect to carry on'
+ok    [unplug]  player 1 plugged back (device 0): the card stays and says 'Controller connected, press any button on it to carry on'
+ok    [unplug]  player 1 presses A: the card closes, the match runs, devices ["pad", "pad"] pads [0, 1] claimed [true, true], humans true true
+ok    [unplug]  player 1: the press that carried on made no taunt
+ok    [unplug]  player 1 drives their own fighter again (moved 180, the other 0)
+ok    [unplug]  player 2 pulled: paused and held, the card says 'Player 2's controller disconnected, reconnect to carry on'
+ok    [unplug]  player 2 plugged back (device 2): the card stays and says 'Controller connected, press any button on it to carry on'
+ok    [unplug]  player 2 presses A: the card closes, the match runs, devices ["pad", "pad"] pads [0, 2] claimed [true, true], humans true true
+ok    [unplug]  player 2: the press that carried on made no taunt
+ok    [unplug]  player 2 drives their own fighter again (moved 190, the other 0)
+ok    [unplug]  player 2 pulled: paused and held, the card says 'Player 2's controller disconnected, reconnect to carry on'
+ok    [unplug]  player 2 plugged back (device 1): the card stays and says 'Controller connected, press any button on it to carry on'
+ok    [unplug]  player 2 presses A: the card closes, the match runs, devices ["pad", "pad"] pads [0, 1] claimed [true, true], humans true true
+ok    [unplug]  player 2: the press that carried on made no taunt
+ok    [unplug]  player 2 drives their own fighter again (moved 190, the other 0)
+ok    [both]  both pulled: 'Both controllers disconnected, reconnect to carry on'
+note  [both]  one back: 'Player 2's controller disconnected, reconnect to carry on'; both back: 'Controller connected, press any button on it to carry on'
+note  [both]  pad 0 presses A first: card open false, devices ["pad", "kb"] pads [0, -1] claimed [true, false], humans true false
+note  [both]  then pad 1 presses A: card open false, devices ["pad", "pad"] pads [0, 1] claimed [true, true], humans true true; taunts: false / false
+ok    [both]  whoever presses first is player 1 (0), the second is player 2 (1)
+ok    [both]  both pulled: 'Both controllers disconnected, reconnect to carry on'
+note  [both]  one back: 'Player 2's controller disconnected, reconnect to carry on'; both back: 'Controller connected, press any button on it to carry on'
+note  [both]  pad 1 presses A first: card open false, devices ["pad", "kb"] pads [1, -1] claimed [true, false], humans true false
+note  [both]  then pad 0 presses A: card open false, devices ["pad", "pad"] pads [1, 0] claimed [true, true], humans true true; taunts: false / false
+ok    [both]  whoever presses first is player 1 (1), the second is player 2 (0)
+ok    [quit]  Quit asks first: ["quit_yes", "quit_no"]
+ok    [quit]  B stays in the game
+ok    [quit]  'Close the game' with the pad: the game is told to close
+two_pad_precheck: 39 steps, 0 failed

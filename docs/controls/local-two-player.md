@@ -50,6 +50,8 @@ Consequences you can rely on:
 
 ## Manual checks for Orb, two real controllers
 
+For the A2 sign-off use [two-pad-checklist.md](two-pad-checklist.md) (one page, under 15 minutes). The list below is the longer version.
+
 Do these in order, in one sitting, with the build open on the title or in a match.
 
 1. **One pad.** Plug in pad A. Press any button: you are P1 and the match runs. The screen says "P2: press any button to join".
