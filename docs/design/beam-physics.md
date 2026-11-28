@@ -153,3 +153,48 @@ Orb picked A on 9 November ("A sounds good"). These settle the trial's five depa
   - a stage-2 beam let go in a brawl, the rival standing still: the front touches, every tick counts, and standing in all of it launches;
   - the same with the rival in a brawl blow's stun: the front passes, ticks count from the tick he can act, no launch;
   - a rival who dashes out the tick he can act: he takes only the ticks before it.
+
+## Struggles that happen, and reliable beams (2026-11-28, the stand-in's `docs/ep/reviews/wave1-recut-check.md`, N1 and N2)
+
+**N1, what the check found:**
+- With both switches on, struggles fell to 0.47 a match on Easy and 0.35 on Medium, against the baseline's 3.81 and 5.64, with a player firing 17 beams a match.
+- Two fronts must both be in flight at once, and a beam crosses its reach in about 0.7 s.
+- A fire-back a quarter of a second after the warning meets about three quarters of the way toward the answerer, held at 0.75 by `clash.startMin`. From there, holding alone ends on his side: a loss to Easy about 82 times in 100.
+- The computer never fires back, so the answerer is nearly always the player.
+- Orb: "I believe players will rely on these abilities and create these encounters on purpose."
+
+**Ruling N1, three parts (the trial's switch only):**
+1. **The push starts in the middle.**
+   - The struggle's point starts at 0.5 plus power's head start (today's struggle rule), wherever the fronts met. `startMin` 0.25 still holds it off a fighter.
+   - The knot starts where the fronts met and slides to that start over the count-in (its 2 pulses, about 1 s), while nothing else moves it.
+   - **Why:** the one who makes a struggle on purpose is the one who answers. A rule that starts the answerer lost punishes exactly what Orb wants players to do, and it undoes M4 (holding beats Easy at least 70 in 100) for the struggles players actually get.
+   - The directive's disadvantage for **a heavy blast into a beam** stays. That's not an answer with your own beam.
+   - **Data:** `beamPlays.space.clash.startAt` `"middle"`, `easeToStart` `"countIn"`.
+   - **Fallback if the line isn't in this cut:** `startMin` 0.5. Everyone starts dead centre, power's head start waits, and the knot may jump once at the banner.
+2. **A front that meets the other beam anywhere along its lit length starts the struggle there,** within the two half-widths (M2's test), not only when it meets the other front.
+   - Firing back into a beam that's already on you is the genre's moment. It's what a player does on purpose: hit, he answers with his own and the beams lock.
+   - **What it costs him:** he takes the front's 40% and the ticks he spends charging his answer. Dashing out with LT stays the other way out.
+   - **Data:** `clash.litMeets` true.
+3. **The computer fires back at its level's rate.**
+   - When a beam is coming at it, within its reaction time, and it can pay for a stick beam, it answers along the incoming beam first, by a keyed draw.
+   - Its step out (`aiStepOut`) then applies to the rest.
+   - **Data:** `beamPlays.space.aiFireBack`: Easy 0.3, Medium 0.35, Hard 0.4, with `reactTicks` 18, 12 and 8.
+   - So struggles happen with the player ahead too.
+
+**The target and the rows:**
+- **The stand-in's row:** fire back 15 ticks after `beam_coming` from 1,500, 3,000 and 4,000 units. A struggle starts each time, it starts at the middle plus the head start, and holding alone beats Easy at least 70 in 100 from there.
+- **The rate:** struggles a match with both switches on, for the kit player, **between 2.5 and 6** on Easy and on Medium (the baseline's 3.81 and 5.64). If it's under, the lever is the computer's `aiFireBack`, up 0.05 at a time.
+- **Who started it:** the player is the answerer in at most 70 of 100 struggles.
+- **Until the look lands,** Orb's play page says how to make one: "when a beam comes at you, or is on you, fire yours back into it".
+
+**N2, what the check found:** the player's full hits fell from 61.5% to 24% of beams on Easy, and from 49.2% to 12.4% on Medium. Part hits are now 58 to 66%. Whether that's more damage a beam or less isn't counted.
+
+**Ruling N2: the target is "a beam you fire does at least what it did".** Orb offered "make beams more reliable" as the price of a real dodge, so the dodge must not make beams worse on average.
+- **Damage dealt for each beam fired,** with the trial on, is **at least the baseline's** on Easy and on Medium. Struggles are counted by their outcome.
+- **Beams that deal no damage at all** (struggles left out) are **at most 15 in 100 on Easy and 25 in 100 on Medium.**
+- **If it's under, the levers in order:**
+  1. the front's share, `touch.frontShare`, from 0.4 to 0.5. The front's touch is what lands on anyone in the path, so it's the reliable part. It keeps the directive's 40 to 75% for leaving halfway.
+  2. Easy's `aiStepOut` down 0.1.
+- **Never** a tap window, and never the assist past 15°.
+
+**G1 (of full charges let go, how many land, by the computer's answer)** stays the acceptance it already is in `grab-and-charges.md` §5. QA takes the timing table after landing. Nothing new to rule.
