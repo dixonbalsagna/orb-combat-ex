@@ -1,6 +1,6 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-11-28)
 
-293 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **213 run in CI**, 23 more run in the landing gate only, 2 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+296 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **215 run in CI**, 23 more run in the landing gate only, 3 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -12,11 +12,11 @@
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
 | sim/core/tools | 17 | 13 | 0 | 0 | 4 |
 | sim/director/tools | 48 | 10 | 1 | 0 | 37 |
-| sim/input/test | 46 | 45 | 1 | 0 | 0 |
-| sim/world/tools | 96 | 96 | 0 | 0 | 0 |
+| sim/input/test | 47 | 46 | 1 | 0 | 0 |
+| sim/world/tools | 97 | 97 | 0 | 0 | 0 |
 | tools/l10n | 1 | 0 | 0 | 0 | 1 |
 | tools/userdata | 1 | 1 | 0 | 0 | 0 |
-| ui/tools | 7 | 0 | 1 | 0 | 6 |
+| ui/tools | 8 | 0 | 1 | 1 | 6 |
 
 ## Every script
 
@@ -188,6 +188,7 @@
 | sim/input/test/left_hand_test.gd | CI + gate |  |
 | sim/input/test/mode_test.gd | CI + gate |  |
 | sim/input/test/pad_first_press_test.gd | CI + gate |  |
+| sim/input/test/pad_return_test.gd | CI + gate |  |
 | sim/input/test/params_cache_test.gd | CI + gate |  |
 | sim/input/test/press_read_test.gd | CI + gate |  |
 | sim/input/test/push_stick_test.gd | CI + gate |  |
@@ -266,6 +267,7 @@
 | sim/world/tools/lakes_check.gd | CI + gate |  |
 | sim/world/tools/land_check.gd | CI + gate |  |
 | sim/world/tools/landmark_spare_check.gd | CI |  |
+| sim/world/tools/landmarks_check.gd | CI |  |
 | sim/world/tools/lane_check.gd | CI + gate |  |
 | sim/world/tools/lot_reach_check.gd | CI |  |
 | sim/world/tools/memory_model_check.gd | CI |  |
@@ -314,4 +316,5 @@
 | ui/tools/load_check.gd | UNREVIEWED |  |
 | ui/tools/pseudo_switch_check.gd | UNREVIEWED |  |
 | ui/tools/read_ahead_check.gd | UNREVIEWED |  |
+| ui/tools/restart_check.gd | NOT RUN | UI's restart proof (A2 job 7, 2026-11-28): two processes, one saves and quits, the next relaunches and checks; UI runs it per park until it is wired into CI (EP's interim reason). |
 | ui/tools/text_size_check.gd | UNREVIEWED |  |
