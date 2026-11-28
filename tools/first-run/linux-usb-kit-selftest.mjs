@@ -34,20 +34,30 @@ movie=""; prev=""
 for a in "$@"; do case "$prev" in --write-movie) movie=$a ;; esac; prev=$a; done
 case "$*" in
   *--write-movie*)
-    echo "OpenGL API 4.5 stand-in - Compatibility"; echo "args: $*"; echo "display=$DISPLAY"; d=$(dirname "$movie"); i=0; after=0; mark=""; began=0; [ -f "$KEYS" ] && began=$(wc -l < "$KEYS" | tr -d ' ') 
-    while [ "$i" -lt 4000 ]; do
-      keys=$(tail -n +$((began+1)) "$KEYS" 2>/dev/null | tr '\\n' ' ')   # this run's presses only
-      # the end card: some frames after the hand-over the match is over, and Down then Enter there saves it (before that they do nothing)
-      case "$keys" in *" y "*) after=$((after+1)) ;; esac
-      if [ -z "\${STAND_NO_END:-}" ] && [ "$after" -ge 40 ]; then
-        presses=$(tail -n +$((began+1)) "$KEYS" 2>/dev/null | grep -c "^Down$" || true)
-        [ -z "$mark" ] && mark=$presses
-        if [ "$presses" -gt "$mark" ]; then r="$XDG_DATA_HOME/godot/app_userdata/Orb Combat EX/reports"; mkdir -p "$r"; [ -f "$r/solo-x-main-1-save.json" ] || printf '{"kind":"orb-solo-match","replay":{"seed": %s,"ticks":1}}' "\${STAND_SEED:-$$}" > "$r/solo-x-main-1-save.json"; fi
-      fi
-      case "$keys" in
-        *"Up Return Escape"*) if [ -n "\${STAND_STILL:-}" ] && case "$keys" in *" y "*) true ;; *) false ;; esac; then pic=stuck; else pic="match $i"; fi ;;
-        *"Up Return"*) pic=card ;;
-        *) pic=warning ;;
+    echo "OpenGL API 4.5 stand-in - Compatibility"; echo "args: $*"; echo "display=$DISPLAY"; d=$(dirname "$movie"); i=0; after=0; deaf=""; lit=""; began=0; [ -f "$KEYS" ] && began=$(wc -l < "$KEYS" | tr -d ' ') 
+    state=loading; read=$began
+    while [ "$i" -lt 6000 ]; do
+      total=0; [ -f "$KEYS" ] && total=$(wc -l < "$KEYS" | tr -d ' ')
+      while [ "$read" -lt "$total" ]; do
+        read=$((read+1)); k=$(sed -n "\${read}p" "$KEYS")
+        case "$state:$k" in
+          loading:*) ;;
+          warning:Up) if [ -n "\${STAND_DEAF:-}" ] && [ -z "$deaf" ]; then deaf=1; else state=lit; fi ;;
+          lit:Return) state=card ;;
+          card:Escape) state=match ;;
+          match:y) state=computer ;;
+          end:Down) lit=save ;;
+          end:Return) if [ "$lit" = "save" ]; then r="$XDG_DATA_HOME/godot/app_userdata/Orb Combat EX/reports"; mkdir -p "$r"; printf '{"kind":"orb-solo-match","replay":{"seed": %s,"ticks":1}}' "\${STAND_SEED:-$$}" > "$r/solo-x-main-1-save.json"; fi ;;
+        esac
+      done
+      case "$state" in
+        loading) pic="loading $i"; [ "$i" -ge 25 ] && state=warning ;;
+        warning) pic=warning ;;
+        lit) pic=lit ;;
+        card) pic=card ;;
+        match) pic="match $i" ;;
+        computer) if [ -n "\${STAND_STILL:-}" ]; then pic=stuck; else pic="match $i"; fi; after=$((after+1)); if [ -z "\${STAND_NO_END:-}" ] && [ "$after" -ge 40 ]; then state=end; fi ;;
+        end) pic="end card" ;;
       esac
       printf '%s\\n' "$pic" > "$d/frame$(printf '%08d' "$i").png"; i=$((i+1)); sleep 0.02
     done ;;
@@ -77,7 +87,7 @@ esac
       makeDrive({ record, archive, out: at });
       const keys = fwd(join(dir, `${name}.keys`));
       const r = spawnSync(sh, [fwd(join(at, READING_NAME))], { encoding: 'utf8', input: '\ny\n', timeout: 300000,
-        env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, KEYS: keys, ORB_FIRST_START_ANY_SYSTEM: '1', ORB_FIRST_START_WAIT: '2', ORB_READING_SCREEN_WAIT: '1', ORB_READING_ANY_SPACE: '1', ORB_READING_MODE: 'trial', ORB_READING_FRAMES: '40', ORB_READING_MIN_DISTINCT: '10', ORB_READING_POLL: '0.5', ORB_READING_LIMIT: '90', DISPLAY: ':0', ...env } });
+        env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, KEYS: keys, ORB_FIRST_START_ANY_SYSTEM: '1', ORB_FIRST_START_WAIT: '2', ORB_READING_SCREEN_WAIT: '1', ORB_READING_ANY_SPACE: '1', ORB_READING_MODE: 'trial', ORB_READING_FRAMES: '40', ORB_READING_SETTLE: '3', ORB_READING_KEY_WAIT: '8', ORB_READING_MIN_DISTINCT: '10', ORB_READING_POLL: '0.5', ORB_READING_LIMIT: '90', DISPLAY: ':0', ...env } });
       const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
       return { r, at, out: `${r.stdout}${r.stderr}`, rec: read(join(at, 'reading', 'record.txt')), keys: read(keys).split('\n').filter(Boolean), where: read(`${keys}.where`).split('\n').filter(Boolean), log: read(join(at, 'reading', 'match-1', 'game.log')) };
     };
@@ -100,6 +110,9 @@ esac
     check('counted: a match that never reaches its end card is given up and said, with no reading made of it', noend.r.status === 1 && /did not reach its end card/.test(noend.out) && !/Done\. Shut the computer down/.test(noend.out), noend.out.slice(-600));
     const two = run('two', { ORB_READING_MODE: 'counted', ORB_READING_MATCHES: '2' });
     check('counted: fewer than three matches is refused before anything is recorded', two.r.status === 1 && /at least three matches/.test(two.out) && two.keys.length === 0, two.out.slice(-300));
+    const deaf = run('deaf', { STAND_DEAF: '1' });
+    check('a key the game missed is sent again, only because the picture did not change, and the log says so', deaf.r.status === 0 && /Up changed the picture \(sent 2 time\(s\)\)/.test(deaf.out) && deaf.keys.filter((k) => k === 'Up').length === 2 && deaf.keys.filter((k) => k === 'Return').length === 1, `${deaf.keys.join()} ${deaf.out.slice(-500)}`);
+    check('every step is logged with its frame and second, on the drive too', /step: the first screen held still \(the flashing warning\) \(frame \d+, second \d+\)/.test(a.out) && /step: the match is moving/.test(a.out) && existsSync(join(a.at, 'reading', 'steps.txt')), a.out.slice(-700));
     const gone = run('gone', { STAND_XVFB_DIES: '1' });
     check('with no hidden screen of its own it presses nothing', gone.r.status === 1 && gone.keys.length === 0, `${gone.keys.join()} ${gone.out}`);
   }

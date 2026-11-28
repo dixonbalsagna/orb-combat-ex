@@ -23,7 +23,8 @@ SAVE_EVERY="${ORB_READING_SAVE_EVERY:-5}"              # counted: seconds betwee
 GB_PER_MATCH="${ORB_READING_GB_PER_MATCH:-15}"         # counted: free space asked per match (a first figure, to be measured)
 MIN_DISTINCT="${ORB_READING_MIN_DISTINCT:-300}"
 POLL="${ORB_READING_POLL:-1}"
-LIMIT="${ORB_READING_LIMIT:-3600}"
+LIMIT="${ORB_READING_LIMIT:-900}"                      # polls a step may wait
+SETTLE="${ORB_READING_SETTLE:-45}"                     # polls the first screen must stay unchanged before a key is pressed (the loading screen ignores keys)
 
 say() { printf '%s\n' "$*"; }
 game=""
@@ -106,14 +107,40 @@ wait_for() {
   what=$1; shift; waited=0
   while ! "$@"; do
     kill -0 "$game" 2>/dev/null || stop "the game closed while I waited for $what (see the game.log of this match)."
-    [ "$waited" -lt "$LIMIT" ] || stop "I waited a long time and never saw $what."
+    [ "$waited" -lt "${WAIT_LIMIT:-$LIMIT}" ] || stop "I waited a long time and never saw $what."
     sleep "$POLL"; waited=$((waited + 1))
   done
 }
-is_still() { [ "$(count)" -ge 30 ] && [ "$(recent)" = "1" ]; }
-is_other_still() { is_still && [ "$(newest)" != "$warning" ]; }
 is_moving() { [ "$(recent)" -ge 6 ]; }
 has_enough() { [ "$(count)" -ge $(( from + FRAMES + 1 )) ]; }
+# one line a step, with the frame and the seconds since the match's program started: what happened, and how fast frames are written
+log_step() { say "    match $m step: $1 (frame $(count), second $(( $(date +%s) - started )))" | tee -a "$out/steps.txt"; }
+# settle <polls>: until the finished picture has been the same for that many polls in a row, and at least 30 frames exist. Returns 1 if it never holds that long
+settle() {
+  same=0; last=""; waited=0
+  while [ "$same" -lt "$1" ]; do
+    kill -0 "$game" 2>/dev/null || stop "the game closed while the screen was settling (see the game.log of this match)."
+    [ "$waited" -lt "$LIMIT" ] || return 1
+    sleep "$POLL"; waited=$(( waited + 1 ))
+    now=""; [ "$(count)" -ge 30 ] && [ "$(recent)" = "1" ] && now=$(newest)
+    if [ -n "$now" ] && [ "$now" = "$last" ]; then same=$(( same + 1 )); else same=0; fi
+    last=$now
+  done
+}
+# key <name> <times>: press one key and wait for the picture to change. Sent again only while the picture has not changed at all, so a key that arrived is never sent twice
+key() {
+  before=$(newest); sent=0
+  while [ "$sent" -lt "$2" ]; do
+    press "$1"; sent=$(( sent + 1 )); waited=0
+    while [ "$waited" -lt "${ORB_READING_KEY_WAIT:-60}" ]; do
+      kill -0 "$game" 2>/dev/null || stop "the game closed after the key $1 (see the game.log of this match)."
+      sleep "$POLL"; waited=$(( waited + 1 ))
+      if [ "$(newest)" != "$before" ]; then log_step "$1 changed the picture (sent $sent time(s))"; return 0; fi
+    done
+  done
+  log_step "$1 did NOT change the picture after $sent time(s)"
+  return 1
+}
 
 {
   say "archive sha256 $WANT_SUM"
@@ -137,19 +164,26 @@ while [ "$m" -le "$MATCHES" ]; do
   # the game's own folders are new for each match, so every run begins as a first run does: the warning, then the How to Play card
   DISPLAY=":$screen" WAYLAND_DISPLAY= XDG_DATA_HOME="$work/data-$m" XDG_CONFIG_HOME="$work/config-$m" "$bin" --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy --write-movie "$frames/frame.png" --fixed-fps 60 >"$dir/game.log" 2>&1 &
   game=$!
-  wait_for "a still screen (the flashing warning)" is_still
-  warning=$(newest)
+  started=$(date +%s)
+  settle "$SETTLE" || stop "no screen ever held still: there was no warning to answer."
+  log_step "the first screen held still (the flashing warning)"
   warning_at=$(( $(count) - 2 ))
-  press Up
-  press Return
-  wait_for "the card after the warning" is_other_still
-  press Escape
+  key Up 4 || stop "the first screen never answered a key: it is not the warning, or the keys do not reach the game."
+  settle 5 || true
+  key Return 3 || stop "the button under the warning did not answer."
+  settle 5 || true
+  key Escape 3 || stop "the card after the warning did not close."
   wait_for "the match moving" is_moving
+  log_step "the match is moving"
   press y
+  log_step "player one handed to the computer"
   from=$(count)
   note=""
   if [ "$MODE" = "trial" ]; then
+    WAIT_LIMIT=14400   # the recording itself: slow drawing, not a stuck game
     wait_for "$FRAMES frames of the match" has_enough
+    log_step "the match frames are recorded"
+    WAIT_LIMIT=""
   else
     found=""; since=0
     while [ -z "$found" ]; do

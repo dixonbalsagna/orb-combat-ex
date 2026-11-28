@@ -98,7 +98,11 @@ jobs:
           kill "${desk_pid}" 2>/dev/null || true
           cat "${RUNNER_TEMP}/out/kit.txt"
           echo "the kit ended with ${code} after $(( $(date +%s) - start )) s" | tee -a "${RUNNER_TEMP}/out/run.txt"
-          cat "${RUNNER_TEMP}/drive/first-start-result.txt" "${RUNNER_TEMP}/drive/reading/record.txt" >> "${RUNNER_TEMP}/out/run.txt" 2>/dev/null || true
+          cat "${RUNNER_TEMP}/drive/first-start-result.txt" "${RUNNER_TEMP}/drive/reading/record.txt" "${RUNNER_TEMP}/drive/reading/steps.txt" >> "${RUNNER_TEMP}/out/run.txt" 2>/dev/null || true
+          # the rate and the size, said even when the run failed: what a counted reading will cost
+          d="${RUNNER_TEMP}/drive/reading/match-1/frames"
+          if [ -d "$d" ]; then echo "recorded: $(find "$d" -name 'frame*.png' | wc -l) frames, $(du -sk "$d" | cut -f1) KB" | tee -a "${RUNNER_TEMP}/out/run.txt"; fi
+          echo "--- the game's own last lines"; tail -n 8 "${RUNNER_TEMP}/drive/reading/match-1/game.log" || true
           cp "${RUNNER_TEMP}/drive/reading/match-1/game.log" "${RUNNER_TEMP}/out/game.txt" 2>/dev/null || true
           test "${code}" = "0"
       - name: The recording moves (different pictures, and a scene that changes); the warning screen is not a match
