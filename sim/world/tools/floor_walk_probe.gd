@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # (with the rise: a body under his floor rises at most wade.below / riseTicks a tick, rulings 2026-10-30 row 9)
 # The floor of a lake or the sea as a fighter meets it (docs/world/lake-floor.md; the grant lines in sim/core/fighter.gd): a free fighter holds the stick toward a lake, and down, and swims in; with the floor off he sinks to the bed.
 #   godot --headless --path . --script res://sim/world/tools/floor_walk_probe.gd
@@ -152,7 +152,7 @@ func _init() -> void:
 	var pick: Array = find()
 	ok(not pick.is_empty(), "a ring with a lake at least 100 deep and 14 columns wide: %s" % str(pick))
 	if pick.is_empty():
-		quit(1)
+		end_check(1)
 		return
 	var sd: int = pick[0]
 	var touch: int = pick[1]
@@ -249,4 +249,4 @@ func _init() -> void:
 	var lastOff: Array = off[off.size() - 1]
 	ok(true, "(floor off, end of the walk: x %.0f y %.1f ground %.1f)" % [float(lastOff[0]), float(lastOff[1]), float(lastOff[3])])
 	print("FLOORWALK: %d check(s) failed" % fails)
-	quit(1 if fails > 0 else 0)
+	end_check(1 if fails > 0 else 0)

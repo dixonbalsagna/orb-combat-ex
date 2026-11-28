@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Planet generation 2, window 5: lakes (WorldLakes, data/biomes/lakes.json): the valleys of a gen 2 match's ring that hold water.
 #   godot --headless --path . --script res://sim/world/tools/lakes_check.gd
 var fails: int = 0
@@ -155,4 +155,4 @@ func _init() -> void:
 	ok(int(T.epoch.n) == 1 and treesDry and turnStrip == 0, "after a turn the new ring's trees stand out of the water and off the strip (epoch %d, %d on a strip)" % [int(T.epoch.n), turnStrip])
 	WorldClimate.useGen(0)
 	print("LAKES: %d check(s) failed" % fails)
-	quit()
+	end_check()

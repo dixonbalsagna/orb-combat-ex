@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # WorldCrater.deepen, WorldContact.slideObstacle and WorldContact.bump: the checks (docs/world/ground-contact.md section 25)
 var fails: int = 0
 func ok(c: bool, w: String) -> void:
@@ -71,4 +71,4 @@ func _init() -> void:
 	_run(false)
 	_run(true)
 	print("DEEPEN: %d check(s) failed" % fails)
-	quit(1 if fails > 0 else 0)
+	end_check(1 if fails > 0 else 0)

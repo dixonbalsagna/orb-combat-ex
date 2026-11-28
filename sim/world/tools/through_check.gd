@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # WorldBrunt.through (World, sim/world/brunt.gd; docs/world/building-pass-through.md): a body on a curve goes through a building and stays on it. The building takes the ladder's damage capped at the cap share of its
 # hit points, is marked, and the event and the splash happen; the body's velocity and place, the chain, the lodge, the hit stop and his hit points are not touched.
 #   godot --headless --path . --script res://sim/world/tools/through_check.gd
@@ -55,4 +55,4 @@ func _init() -> void:
 	WorldBrunt.through(S, f, b, 600.0, b.x - b.w * 0.5, 1.0, 0.6)
 	ok(f.vx == vx0 and f.vy == vy0, "a second building changes nothing of him either")
 	print("THROUGH: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

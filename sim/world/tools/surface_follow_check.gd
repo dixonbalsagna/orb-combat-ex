@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The contact surface on a field world follows the line (World, sim/world/contact.gd _fcol; docs/world/pending/contact-surf-derive): the surface class and the gen 2/3 ground numbers of a column are read through the
 # frame, memoised on SimField's serial, so a swing changes them, a recomputed read gives the same, and no process-wide table is read. On any other world the table is built at match build.
 #   godot --headless --path . --script res://sim/world/tools/surface_follow_check.gd
@@ -75,4 +75,4 @@ func _init() -> void:
 	ok(H.frame == null and WorldContact._colSurfKey == WorldBiomes.worldId, "a world with no frame has its table built at match build")
 	SimCore.dispose(H)
 	print("SURFFOLLOW: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

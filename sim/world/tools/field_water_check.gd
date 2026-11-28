@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Lakes and rivers as planet records on the field (World, sim/world/waterrec.gd): the records the ring's plan implies hold the same water on the line, hold it in two dimensions off the line, are pure functions of
 # the point, and a river's channel is continuous. Needs the state's fieldRecs (sim/core/state.gd).
 #   godot --headless --path . --script res://sim/world/tools/field_water_check.gd
@@ -40,7 +40,7 @@ func _init() -> void:
 	ok(S != null, "a gen 3 ring with lakes was found (planet %d touch %d)" % [pl, tc])
 	if S == null:
 		print("FIELDWATER: %d check(s) failed" % fails)
-		quit(1)
+		end_check(1)
 		return
 	var P := WorldPlanet.make(pl)
 	var circ: Dictionary = WorldRingPick.ringFrom(S.planetRing.c, int(S.planetRing.cols), S.planetRing.t)
@@ -161,4 +161,4 @@ func _init() -> void:
 		print("  info no river segments near the rings tried: the river half is not exercised on these planets")
 	WorldRivers.setOn(false)
 	print("FIELDWATER: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

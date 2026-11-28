@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # L1 + D1 layout checks on the generated world
 const BH: float = 75.0
 func _init() -> void:
@@ -58,4 +58,4 @@ func _init() -> void:
 	SimCore.dispose(S)
 	var fails: int = (1 if out_of_lane > 0 else 0) + (1 if street_hits > 0 else 0) + (1 if overlap > 0 else 0) + (1 if bad > 0 else 0)   # the four counts the report prints are checks: each must be 0
 	print("LANES: %d check(s) failed" % fails)
-	quit(1 if fails > 0 else 0)
+	end_check(1 if fails > 0 else 0)

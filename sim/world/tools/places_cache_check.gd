@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The far places in the cache (World, sim/world/plan.gd placesLoad/placesStore, planet_world.gd settleFree): a warm match start lays the same buildings, lots and state as the cold one that filled the cache, a new ring
 # that holds other places fills the rest, and with the cache off or rivers on nothing is kept.
 #   godot --headless --path . --script res://sim/world/tools/places_cache_check.gd
@@ -65,4 +65,4 @@ func _init() -> void:
 	WorldFieldCache.enabledOverride = -1
 	WorldPlan.everywhereOverride = -1
 	print("PLACESCACHE: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

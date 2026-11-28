@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Repeats escalate (Orb, homework 30; docs/design/buildings.md section 6.1; brunt.json repeatMarks, repeatCraterGrow):
 #   godot --headless --path . --script res://sim/world/tools/repeat_check.gd
 # A send into a building already marked meets it one tier higher for each mark, at most two; a send into ground already cratered deepens and widens that crater.
@@ -146,4 +146,4 @@ func _init() -> void:
 	_run(false)
 	_run(true)
 	print("REPEAT: %d check(s) failed" % fails)
-	quit()
+	end_check()

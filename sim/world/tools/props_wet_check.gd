@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Props and water (World, 2026-10-30; Rendering's finding): no prop of WorldGround.matchProps stands where a river or a lake is drawn: in a column with its water, or on the strip of dry land the water shader floods beside it
 # (RenderLook.SHORE_FLOOD under the level, within RenderLook.SHORE_COLS columns of the water: GroundField.flooded's rule, read here from the sim's own water).
 #   godot --headless --path . --script res://sim/world/tools/props_wet_check.gd
@@ -93,7 +93,7 @@ func _init() -> void:
 	ok(inLake == 0 and inStrip == 0, "no prop stands in a lake's or a river's water or on its flood strip: %d in the water, %d on the strip (%d of them trees) of %d props   [per ring: wet/all %s]" % [inLake, inStrip, trees, total, seen])
 	ok(control > 0, "control: laid without the lakes, planet 21 puts %d props in the water or on its strip" % control)
 	print("PROPSWET: %d check(s) failed" % fails)
-	quit(1 if fails > 0 else 0)
+	end_check(1 if fails > 0 else 0)
 
 
 ## Is column c within the strip of one of the ring's lakes or rivers (the lake's columns and SHORE_COLS either side)?

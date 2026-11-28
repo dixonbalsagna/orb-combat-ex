@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # WorldLanes.intersections, streets, limits: the grid's crossings are clear air from the ground to the sky
 var fails: int = 0
 func ok(c: bool, w: String) -> void:
@@ -62,4 +62,4 @@ func _init() -> void:
 				inside += 1
 	ok(inside == 0, "%d avenues across the planet hold no block-row footprint (%d overlaps)" % [nav, inside])
 	print("ISECT: %d check(s) failed" % fails)
-	quit()
+	end_check()

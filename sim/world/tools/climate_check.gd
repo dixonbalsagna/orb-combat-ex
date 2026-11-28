@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Planet generation 2, climate (docs/world/planet-gen2.md; WorldClimate; data/biomes/climate.json):  godot --headless --path . --script res://sim/world/tools/climate_check.gd
 var fails: int = 0
 
@@ -136,4 +136,4 @@ func _init() -> void:
 	ok(Pb.n >= 20 and Pb.gen == 2 and Pa.gen == 1 and (Pb.n != na or Pb.px[3] != xa), "a gen 2 planet has places of its own (window 3's landforms moved them: %d against %d), and a planet knows its generation" % [Pb.n, na])
 	WorldClimate.useGen(0)
 	print("CLIMATE: %d check(s) failed" % fails)
-	quit()
+	end_check()

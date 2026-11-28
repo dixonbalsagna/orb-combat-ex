@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The chain inside a tower (docs/design/buildings.md section 7.3; world/interior.gd; data/biomes/brunt.json interior*):
 #   godot --headless --path . --script res://sim/world/tools/interior_check.gd [-- --show]
 # A launch is made by hand (the tower, the angle, the speed, the tier) so the angle is the check's; the events are read in order.
@@ -296,4 +296,4 @@ func _init() -> void:
 	_run(false)
 	_run(true)
 	print("INTERIOR: %d check(s) failed" % fails)
-	quit()
+	end_check()

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Gen 2 matches played through (World, window 4): AI against AI on gen 2 planets (the whole of gen 2: climate, profiles, trees, landforms, sites), some with the calm-moment turn on, a few ticks each, to
 # see that nothing errors and that a match is the same twice. Prints a line a match.
 #   godot --headless --path . --script res://sim/world/tools/gen2_soak.gd -- --ticks=900     (--b: with land.json's b switch on for the run, window 12; --rivers: with rivers.json on, window 14; --fire: with fire.json on, window 18; --floor: with the floor of a lake or the sea on, and the surfacing rule it needs; --hand: the hand-made world, six seeds, instead of the planets)
@@ -95,7 +95,7 @@ func _init() -> void:
 				over += 1
 			n += 1
 		print("GEN2 SOAK: %d match(es), %d not the same twice%s" % [n, bad, (", %d with a fighter below his floor more than %d ticks in a row" % [over, LONGEST]) if WorldFill.floorOn() else ""])
-		quit()
+		end_check()
 		return
 	for sd in [7, 3, 11, 25]:
 		for touch in [0, 1, 2]:
@@ -116,4 +116,4 @@ func _init() -> void:
 				over += 1
 			n += 1
 	print("GEN2 SOAK: %d match(es), %d not the same twice%s" % [n, bad, (", %d with a fighter below his floor more than %d ticks in a row" % [over, LONGEST]) if WorldFill.floorOn() else ""])
-	quit()
+	end_check()

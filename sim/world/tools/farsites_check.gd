@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The far land's two follow-ups: the match's ring in unhashed state (S.planetRing) and the settlements in the far map (WorldPlanet.farPlaces, WorldFarMap.sites):
 #   godot --headless --path . --script res://sim/world/tools/farsites_check.gd
 var fails: int = 0
@@ -135,4 +135,4 @@ func _init() -> void:
 			moved = false
 	ok(moved, "after a turn S.planetRing is the new ring (the epoch's)")
 	print("FARSITES: %d check(s) failed" % fails)
-	quit()
+	end_check()

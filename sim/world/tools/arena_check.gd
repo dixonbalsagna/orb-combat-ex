@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The arena as a plane (docs/world/shifting-arena-design.md section 3): the arena's length is a static set by each match; a ring of the planet's is read like the great circle.
 #   godot --headless --path . --script res://sim/world/tools/arena_check.gd [-- --ticks=3600]
 var fails: int = 0
@@ -169,4 +169,4 @@ func _init() -> void:
 		SimCore.step(SB2)
 	ok(ha == str(SimHash.stateHash(SA2).gameplay) and hb == str(SimHash.stateHash(SB2).gameplay) and SA.arenaCols == 2400 and SB.arenaCols == 4800, "a 2,400-column match and a default one stepped alternately 100 ticks at a time play as each plays alone (%s, %s)" % [ha.substr(0, 8), hb.substr(0, 8)])
 	print("ARENA: %d check(s) failed" % fails)
-	quit()
+	end_check()

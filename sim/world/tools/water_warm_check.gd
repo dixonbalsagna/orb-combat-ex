@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A new flow window reads its span in chunks (World, sim/world/water.gd flowWarm, data/biomes/water.json flowWarm.cols; docs/world/water-window-warm.md): off (cols 0) a window starts at age 0 and reads all its span in its first step,
 # as it always did; on, it starts at minus the steps its span needs, no water moves in it until that is read, and then it flows as a window does; the same setup gives the same state twice. Prints the worst tick of each (informational).
 #   godot --headless --path . --script res://sim/world/tools/water_warm_check.gd -- [--cols=48]
@@ -133,4 +133,4 @@ func _init() -> void:
 	ok(done, "a coast with a window was found to test on")
 	WorldFill.data()["flowWarm"] = {"cols": 0}
 	print("WATERWARM: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

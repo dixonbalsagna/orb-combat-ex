@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Nodes read ahead (World, sim/world/field.gd warmNear, data/biomes/field.json warm.radius 10,000; docs/world/node-warm.md): it reads every canonical node within a radius of a point, a slice at a time if asked; a node it reads
 # is the node a cold read gives (bit for bit); a read of that ground afterwards finds them all; and a match with it on is the same match, to the hash.
 #   godot --headless --path . --script res://sim/world/tools/node_warm_check.gd -- [--planet=12] [--touch=1]
@@ -88,4 +88,4 @@ func _init() -> void:
 	WorldField.data()["warm"] = {"radius": 10000.0}
 	ok(h_on == h_off, "a match with warm.radius 10,000 is the same match: the same state hash")
 	print("NODEWARM: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

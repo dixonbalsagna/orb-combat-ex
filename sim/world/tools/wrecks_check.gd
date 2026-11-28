@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The liftable wreck (Game Design 23d section 8 item 20, Legal RL-183; WorldWrecks, data/biomes/wrecks.json): the query Encounter calls for the Cyborg's Wreck Toss and the scrap's burst.
 #   godot --headless --path . --script res://sim/world/tools/wrecks_check.gd
 var fails: int = 0
@@ -159,4 +159,4 @@ func _init() -> void:
 	_run(false)
 	_run(true)
 	print("WRECKS: %d check(s) failed" % fails)
-	quit()
+	end_check()

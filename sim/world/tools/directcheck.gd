@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Shots meeting buildings in flight, the chip pool, an air burst, mines (docs/world/ground-contact.md section 27).
 var fails: int = 0
 func ok(c: bool, w: String) -> void:
@@ -167,4 +167,4 @@ func _init() -> void:
 	WorldBlast.mineBlast(Sh, 0, mh2.x, WorldTerrain.groundY(Sh, mh2.x), 0.0)
 	print("  and at a house: %s (%.0f of %.0f hp)" % ["levelled" if not mh2.alive else "stands", maxf(mh2.hp, 0.0), mh2.maxhp])
 	print("DIRECT: %d check(s) failed" % fails)
-	quit()
+	end_check()

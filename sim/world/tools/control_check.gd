@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Game Design's ruling 12 (docs/design/rulings-2026-10-23b.md item 12): control returns at the stop on reference ground (the surface's own braking, grip and rough 1), whatever the ground's grip; lower grip only
 # lengthens the slide, as a skate after control is back; higher grip and rough ground stop sooner and return control sooner. WorldContact.journeyControl is the lookahead that says where.
 #   godot --headless --path . --script res://sim/world/tools/control_check.gd
@@ -90,4 +90,4 @@ func _init() -> void:
 	var h: Dictionary = WorldContact.journeyControl(S1, WorldContact.launchBody(30000.0, 400.0, 3000.0, -800.0, 1.0, 2.0))
 	ok(h.ctrl == h.ticks and absf(float(h.skate)) < 1.0e-9, "on a gen 1 world control returns at the stop, no skate (the same two runs)")
 	print("CONTROL: %d check(s) failed" % fails)
-	quit()
+	end_check()

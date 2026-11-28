@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The wall slam without ping-pong (World, sim/world/brunt.gd, data/biomes/brunt.json wallRebound, wallStop, wallDepthHold with lodgeHold body and repeatMarks; docs/world/wall-hold.md): Orb, 2026-11-06,
 # "the fighter that collided with a building bounced back into the plane like a ping pong ball". Today a face that holds him freezes the whole fight (the hit-stop and the lodge's seconds), throws him back at a quarter of his
 # speed and eases his depth home in a third of a second. Set on, only he is held, he stays at the face for the hold and his depth with him, and the building remembers, so repeats break it. Defaults are today's behaviour.
@@ -234,4 +234,4 @@ func _init() -> void:
 	_run(true)
 	_shipped()
 	print("WALLHOLD: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

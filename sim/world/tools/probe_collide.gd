@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # L3 checks: the swept test, the lanes helpers, flights in the streets, plan equals outcome at depth, blasts by plan distance.
 var fails: int = 0
 const BH: float = 75.0
@@ -218,4 +218,4 @@ func _init() -> void:
 	WorldStructures.damageArea(S4, 30000.0, WorldTerrain.groundY(S4, 30000.0) + 50.0, 100.0, 400.0, F)
 	ok(bb.hp < hp0, "a blast at the block's own depth reaches it (the fighter's depth is the blast's)")
 	print("L3: %d check(s) failed" % fails)
-	quit(1 if fails > 0 else 0)
+	end_check(1 if fails > 0 else 0)

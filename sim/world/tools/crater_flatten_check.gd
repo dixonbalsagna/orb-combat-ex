@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A crater is cut on a level floor (World, A1 clipping F-RENDER-03; sim/world/store.gd, data/biomes/craters.json globe.flatten; docs/world/crater-flatten.md). From the repo root:
 #   godot --headless --path . --script res://sim/world/tools/crater_flatten_check.gd -- [--negative-control]
 # Orb's 16:46 play (9 November): a crater 1,992 across on uneven ground crossed three hills, because a crater is added on top of the terrain. Proves, on a hilly place of planet 7: with the switch off the bowl has
@@ -113,7 +113,7 @@ func _init() -> void:
 	_peers(x)
 	WorldCraters.setFlatten(false)
 	print("CRATERFLATTEN: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
-	quit(0)
+	end_check(0)
 
 
 func _measure(x: float) -> Dictionary:

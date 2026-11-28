@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Slice 1 of docs/world/staged-destruction.md: the stage function, its data, the building_stage event.
 var fails: int = 0
 func ok(c: bool, w: String) -> void:
@@ -146,4 +146,4 @@ func _init() -> void:
 				r0 += 1
 		ok(r0 == 0, "the foreground row is empty while settlements.json foreground is false (%d buildings in row 0)" % r0)
 	print("STAGE: %d check(s) failed" % fails)
-	quit()
+	end_check()

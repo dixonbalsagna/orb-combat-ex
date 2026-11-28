@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A fighter moving along a rising lake floor follows it (World, sim/core/fighter.gd floorFor's xo, zo; docs/world/floor-rise-dash.md; Simulation's finding in docs/architecture/pending/energy-on): with the lake floor on, a free fighter flying low
 # over a floor that climbs along his path used to sit inside it for a tick or two at a dash's speed, because the floor's ease (WorldWater.riseMax a tick, for a floor that changes in time at his own place) also met a floor that only climbs
 # along his path. The rise is now riseMax plus the floor's climb between where his tick began and where it ends.
@@ -98,4 +98,4 @@ func _init() -> void:
 		ok(fails >= 1, "negative control (no start place): the rule rows fail (%d did)" % fails)
 		fails = 0 if fails >= 1 else 1
 	print("FLOORRISE: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

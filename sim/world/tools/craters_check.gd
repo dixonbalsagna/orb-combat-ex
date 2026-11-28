@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A slam's crater by material (docs/world/craters-by-material.md, data/biomes/craters.json, off by default) and W4's props (ground.json provisionalProps, off): each piece staged on a flat gen 2 world and shown
 # applied (the bowl's factors and wall, the refill job, the water in a mud and a shingle bowl, a floe broken through, the embed threshold and sink, the crater event's material and eventFor, the props rows);
 # the switch off and touchBuilt off leave the hand-made world, a gen 1 planet and a gen 2 match as they were (the switch on adds only after.gd's two zeros); the same slam twice is the same state.
@@ -304,4 +304,4 @@ func _init() -> void:
 	_run(false)
 	_run(true)
 	print("CRATERS CHECK: %d failed" % fails)
-	quit(1 if fails > 0 else 0)
+	end_check(1 if fails > 0 else 0)

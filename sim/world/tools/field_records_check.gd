@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The field's records (World, sim/world/field.gd, data/biomes/field.json refine): a creased cell (a wall, a shoreline) is read at 32 units, exactly as the planet's function gives it, its neighbours carry the
 # difference along the shared edge, and nothing cracks. Compares a gen 3 ring with the records on and off against gen 2's exact ring.
 #   godot --headless --path . --script res://sim/world/tools/field_records_check.gd -- [--planet=7] [--touch=1]
@@ -169,4 +169,4 @@ func _init() -> void:
 	ok(fw == rv, "300 reads give the same ground in either order")
 	WorldField.refineOverride = -1
 	print("FIELDRECORDS: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

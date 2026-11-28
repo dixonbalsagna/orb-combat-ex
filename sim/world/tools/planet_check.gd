@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # WorldPlanet's checks (window 1): the data, our own inverse trig, determinism and the caches, picture A's planet, the ice, the picker, the slice, the wear list.
 #   godot --headless --path . --script res://sim/world/tools/planet_check.gd [-- --write]     (--write regenerates sim/world/tools/planet_vectors.json)
 const VECTORS := "res://sim/world/tools/planet_vectors.json"
@@ -392,4 +392,4 @@ func _init() -> void:
 	else:
 		ok(false, "planet_vectors.json is missing (run with -- --write)")
 	print("PLANET: %d check(s) failed" % fails)
-	quit()
+	end_check()

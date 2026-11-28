@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The sub-node tables are a bounded cache (World, 2026-11-26; sim/world/field.gd, _turnSubs). From the repo root:
 #   godot --headless --path . --script res://sim/world/tools/field_subcap_check.gd -- [--negative-control]
 # QA's hour run found Field.sh and Field.sb growing without end (19 MiB each after one 600 s match): every sub-node ever read stayed. They are now held in two generations of at most SUB_GEN entries, the older
@@ -127,4 +127,4 @@ func _init() -> void:
 	ok(m1[0] == m2[0] and m1[1] == 0 and m2[1] > 0, "900 ticks with nothing dropped and with a generation of 50 end in the same state (%d turns; %d sub-node reads against %d)" % [m2[1], m2[2], m1[2]])
 	WorldField.subGenOverride = 0
 	print("SUBCAP: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
-	quit(0)
+	end_check(0)

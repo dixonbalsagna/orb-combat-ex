@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Planet window 2 (draft): a match on a slice. A smoke run, determinism, and the golden keys a regeneration would add.
 #   godot --headless --path . --script res://sim/world/tools/planet_world_check.gd [-- <ticks>]
 var fails: int = 0
@@ -87,4 +87,4 @@ func _init() -> void:
 		print("  tick 0 of %d/%d: gameplay hash %s" % [pt[0], pt[1], SimHash.stateHash(St).gameplay])
 	print("  AI match 7/3 seed 1 after %d ticks: %s" % [n, h1])
 	print("PLANETWORLD: %d check(s) failed" % fails)
-	quit()
+	end_check()

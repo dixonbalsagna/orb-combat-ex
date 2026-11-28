@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A world read back from the field cache is bit for bit the world a fresh bake makes (World, sim/world/plan.gd geometry; docs/world/field-cache-determinism.md). With plans.everywhere on, the far places are kept in
 # user://field-cache (the places blob) and a later match restores them; a swing re-lays part of the planet. This plays one match twice, the second time from the cache the first filled, and compares every building's
 # position and size and every ground column of the strip after the swing, bit for bit. Fault it guards: the layout memo's key rounded the shift to 8 units, so a layout made for one shift answered a call for another (whichever
@@ -100,4 +100,4 @@ func _init() -> void:
 		ok(cold.size() == warm.size() and cold.size() > 3000, "both runs read the same number of values (%d)" % cold.size())
 		ok(diffs == 0, "the warm run, read back from the cache, is bit for bit the cold run's: every building's position and size and every ground column after the swing (%d differ)" % diffs)
 	print("CACHEWARM: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

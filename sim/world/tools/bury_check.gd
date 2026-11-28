@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A refused dig still buries (World, GW1c; docs/world/pending/globe-step2/bury-refused.md). From the repo root:
 #   godot --headless --path . --script res://sim/world/tools/bury_check.gd -- [--negative-control]
 # The shaft cap (globe-step2) refuses a dig on ground already as dented as the blow can dig. A refused dig returns no crater, and the contact buries a fighter only against a crater it dug, so a hard slam onto an old
@@ -120,4 +120,4 @@ func _init() -> void:
 	ok(same2.hash == same.hash and _n(same2, "embed") == _n(same, "embed"), "the same run twice is the same state (hash %s)" % same.hash.substr(0, 12))
 	WorldContact.buryRefused = true
 	print("BURY: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
-	quit(0)
+	end_check(0)

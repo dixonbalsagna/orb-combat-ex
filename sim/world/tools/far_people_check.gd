@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A far town's people (World, sim/world/collateral.gd farInfo/wakeFar/kill; docs/world/places-everywhere.md; Game Design ring-any-angle/game-design.md 15): with plans.farPeople the far places' buildings hold
 # people, asleep until the place is posed; with plans.farAnguish they count toward the hero's anguish by their place's share and feed nothing else. Off, a far building has no people.
 #   godot --headless --path . --script res://sim/world/tools/far_people_check.gd
@@ -113,4 +113,4 @@ func _init() -> void:
 	WorldField.data()["plans"]["farAnguish"] = false
 	WorldPlan.everywhereOverride = -1
 	print("FARPEOPLE: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

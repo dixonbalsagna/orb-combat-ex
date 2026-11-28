@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Planet generation 2, window 12: Research's B plates (WorldPlateB, data/biomes/plates-b.json) against the JS reference (b_vectors.json, made by b_vectors.mjs from research/planet-gen/gen/plates.mjs), and the ground's own properties.
 #   godot --headless --path . --script res://sim/world/tools/b_check.gd
 var fails: int = 0
@@ -120,4 +120,4 @@ func _init() -> void:
 			break
 	ok(seen >= 20 and vol + cold == seen and vol >= seen / 2, "window 13: where B's volcanic score is over %.2f on land (%d points on planet 7) the fine biome is volcanic (%d), or too cold or a beach for it (%d)" % [thr, seen, vol, cold])
 	print("B: %d check(s) failed" % fails)
-	quit()
+	end_check()

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The wall slam and the lodge event (docs/design/buildings.md section 2; data/biomes/brunt.json wallSlamMul, wallStaggerTicks, lodgeHold):
 #   godot --headless --path . --script res://sim/world/tools/wall_check.gd
 var fails: int = 0
@@ -122,4 +122,4 @@ func _init() -> void:
 		ok(D5.state != "launched" and D5.stunTicks >= int(c.wallStaggerTicks), "and he is staggered at least %d ticks after the rebound (%d left when he is down)" % [int(c.wallStaggerTicks), D5.stunTicks])
 	WorldPin.launchTravelOld()
 	print("WALL: %d check(s) failed" % fails)
-	quit()
+	end_check()

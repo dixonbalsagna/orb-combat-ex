@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A building remembers under the energy model (World, sim/world/brunt.gd _memory, _outcomePower; Orb, homework 30: a send into a building already marked meets it one tier higher for each mark, up to repeatMarks; Game Design,
 # docs/design/buildings.md sections 6.1 and 9). With the model on there is no tier to raise (the check of checks-gw1a found `repeatMarks` inert on Orb's path), so a mark is one tier of the model's own step and shows as the building's
 # weakening: it takes energyTop ^ (-tierShare / 3) of its mass per mark (about 0.51, then 0.26) of the body's energy.
@@ -160,7 +160,7 @@ func _init() -> void:
 		ok(fails >= 3, "negative control (no memory): the memory rows fail (%d did)" % fails)
 		fails = 0 if fails >= 3 else 1
 	print("MEMORYMODEL: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)
 
 
 ## n sends of energy E at tower b in turn, each a real WorldBrunt.hit at the covered floors (the middle of the tower); returns the standing floors after each.

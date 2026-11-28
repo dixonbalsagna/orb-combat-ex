@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The street's axes against the fight's line (World, sim/world/structures.gd streetAxis; docs/world/street-axis.md): for Encounter's turn on impact, the signed sine of the across-street axis (lineSin) and the along-street axis
 # (alongSin) to the line at a building, and which side of the line the street lies. At the start every front-street building lies on the line (a street along it); with the frame turned by an angle phi the sines are the
 # street's turn, equal to a second way of reading it (the street's own two points carried into the strip, SimField.stripIn); a pure read: no hash moves, no scratch changes; a world with no frame answers as a street along the line.
@@ -174,4 +174,4 @@ func _init() -> void:
 	SimCore.dispose(P)
 	SimCore.dispose(S)
 	print("STREETAXIS: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

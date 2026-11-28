@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The planet's load in steps (window 20 add-on, docs/world/gen2-readiness.md): the climate grid and its carry, the flow field, the places' tries and a touch-down's ring read a slice at a time are the
 # whole ones, bit for bit; no call is a whole piece; the memos evict the oldest.
 #   godot --headless --path . --script res://sim/world/tools/step_check.gd
@@ -147,4 +147,4 @@ func _init() -> void:
 	ok(not have[0] and have.slice(1).all(func(x): return x) and WorldPlanet._planets.size() == 7, "an eighth planet evicts the oldest only: seed 1 is gone, seeds 2 to 8 stay (%d kept)" % WorldPlanet._planets.size())
 	WorldPlanet.forget()
 	print("STEP: %d check(s) failed" % fails)
-	quit()
+	end_check()

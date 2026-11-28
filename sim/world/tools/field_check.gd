@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Planet generation 3's field (World, docs/world/ring-any-angle/research.md T6 stage 3; sim/world/field.gd): that the lattice, the nodes, the bake and the gen 3 ring read are what they say, and that gen 2 does not move.
 #   godot --headless --path . --script res://sim/world/tools/field_check.gd -- [--planet=7] [--ticks=300] [--quick]
 # Prints a line a check and FIELD_CHECK PASS or FAIL. The cost lines are for the report, not a gate (this machine is shared).
@@ -127,7 +127,7 @@ func _init() -> void:
 	ok(edge < 0.05, "an edge node read from its two faces differs by %.4f units at most" % edge)
 	if quick:
 		print("FIELD: %d check(s) failed" % fails)
-		quit(0 if fails == 0 else 1)
+		end_check(0 if fails == 0 else 1)
 		return
 	# the bake: whole, hashed, the same in any order and after other reads
 	var t0: int = Time.get_ticks_usec()
@@ -236,4 +236,4 @@ func _init() -> void:
 	ok(ha == hb, "a gen 3 match played %d ticks twice has one state (%s)" % [ticks, ha])
 	ok(Sa.buildings.size() > 0 and Sa.world != null, "a gen 3 match stands %d buildings and %d trees" % [Sa.buildings.size(), Sa.trees.size()])
 	print("FIELD: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

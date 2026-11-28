@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The throwable objects' hold points (docs/world/prop-hold-points.md; data/biomes/props.json; WorldProps):
 #   godot --headless --path . --script res://sim/world/tools/props_check.gd
 var fails: int = 0
@@ -73,4 +73,4 @@ func _init() -> void:
 	ok(all1.size() == 6 and str(all1) == str(all2), "holdPoints gives the six by name, the same every call")
 	ok(WorldProps.dataHash().length() == 16, "the data has a hash (%s)" % WorldProps.dataHash())
 	print("PROPS: %d check(s) failed" % fails)
-	quit()
+	end_check()

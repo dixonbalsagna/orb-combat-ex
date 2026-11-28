@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Scorch as planet records (World, sim/world/store.gd KIND_SCORCH, sim/world/crater.gd): a beam sample is a burn and a groove at a planet point; a sample a recent one covers is not added; the groove is never
 # deeper than its target however often a beam crosses it; under a frame the strip's groove is not dug (the store holds it); after the line turns layScorch puts the burn where it was made. Needs the state's store fields.
 #   godot --headless --path . --script res://sim/world/tools/field_scorch_check.gd -- [--planet=7]
@@ -86,7 +86,7 @@ func _init() -> void:
 	WorldCrater.scorch(G, 1000.0, 3.0, "plain", G.fighters[0], 0.0)
 	ok(G.storeN == 0, "a gen 2 beam never touches the store")
 	print("FIELDSCORCH: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)
 
 
 ## A great circle through the store's first point: Simulation's frame, as a match on a whole ring has one (a stand-in object has none of its fields).

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The default world and the host's load gate (World, docs/world/pending/a-world-01; GW1b review B-13): a set-up that names no planet passes SimPlanetLoad.mayStart, and the default planet is added after it, so a start that is
 # refused in the game (a planet not made) makes it cold inside the start. With the host applying WorldDefault before its gate (grant-rendering-host.patch) the gate sees the planet. The rows are the gate's, not the host's:
 #   godot --headless --path . --script res://sim/world/tools/default_gate_check.gd
@@ -27,4 +27,4 @@ func _init() -> void:
 	WorldDefault.setForTest("arena", false)
 	ok(WorldDefault.apply({}, 5, true).is_empty() and SimPlanetLoad.mayStart(WorldDefault.apply({}, 5, true)), "mode arena: nothing is added and the gate lets it through, as today")
 	print("DEFAULTGATE: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

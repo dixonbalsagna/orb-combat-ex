@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A beam that plays is sampled once at each point of a fixed grid (World, sim/director/beam.gd beamStep, docs/world/beam-grid.md): with the fronts on, a beam crawls (about 18 units a tick at 750 range), and sampled at its front
 # every tick the ground by the shooter's hand took about 15 hits, so a small building beside him fell before the struggle began (Camera's beamduel). Staged on planet 7, seed 12345: the shooter 200 up, the rival 750 east, a
 # building beside him on either side; the beam crosses unanswered for 70 ticks. With the grid the buildings near him lose less and fewer fall; with the beam not playing nothing changes; the same run twice gives one hash.
@@ -130,4 +130,4 @@ func _init() -> void:
 	if S != null:
 		SimCore.dispose(S)
 	print("BEAMGRID: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 ## World's meeting point through the real director (docs/world/struggle-meet.md, grant-encounter-beam.patch): AI-vs-AI matches played until beam struggles end, with the struggle
 ## on (beamStruggle.enabled and endEvent set here, as the page's "struggle" switch does) and WorldStruggleMeet off and then on.
 ## Off: nothing of the meeting point happens: no ring cue, no shape on the end cue, no beam stopped. On: every struggle's beams stop at their fronts when it starts, rings come at most
@@ -129,4 +129,4 @@ func _init() -> void:
 	ok(ended_on >= 1, "at least one struggle ended on the seeds tried (a count of 0 proves nothing: raise the seeds)")
 	ok(overwhelm_beams == overwhelms, "every overwhelm's winner has a beam that starts at the point")
 	print("STRUGGLEDIR: %d check(s) failed" % _fails)
-	quit(1 if _fails > 0 else 0)
+	end_check(1 if _fails > 0 else 0)

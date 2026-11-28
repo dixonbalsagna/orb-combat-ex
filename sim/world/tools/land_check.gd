@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Planet generation 2, window 3: the landforms (WorldLand, data/biomes/land.json): plates, ranges where they close, rifts where they part, a moved shoreline, plateaus and canyons.
 #   godot --headless --path . --script res://sim/world/tools/land_check.gd
 var fails: int = 0
@@ -226,4 +226,4 @@ func _init() -> void:
 	ok(us2 < us1 * 3.5, "a gen 2 point costs under 3.5x a gen 1 point (%.2fx; the whole of gen 2, climate included, once the grid is made)" % [us2 / us1])
 	WorldClimate.useGen(0)
 	print("LAND: %d check(s) failed" % fails)
-	quit()
+	end_check()

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The planet store's craters (World, sim/world/store.gd) on a state-shaped stand-in (S.store, S.storeN, S.storeHash): a crater is at a planet point, so every line through it reads the same bowl; the sum is independent of the
 # order of adds; a restored state reads its own records whatever the index last held; the cap refuses.
 #   godot --headless --path . --script res://sim/world/tools/store_check.gd
@@ -100,4 +100,4 @@ func _init() -> void:
 			refused += 1
 	ok(big.storeN == WorldStore.MAX and refused == 5, "the store holds %d and refuses the rest (%d refused)" % [WorldStore.MAX, refused])
 	print("STORE: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The meteor's crater (World, sim/world/crater.gd dig's meteor argument, data/biomes/craters.json meteor; docs/world/meteor-crater.md): the same landing energy digs an ordinary bowl (capped at 8 bh) or, with
 # meteor on, a bowl of its own size from the data; the size is data; the ground follows the bowl; nothing else about the dig changes.
 #   godot --headless --path . --script res://sim/world/tools/meteor_crater_check.gd -- [--planet=7] [--touch=1]
@@ -84,4 +84,4 @@ func _init() -> void:
 	_run(false)
 	_run(true)
 	print("METEORCRATER: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

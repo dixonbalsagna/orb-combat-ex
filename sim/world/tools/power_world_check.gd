@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The power model, World's half (docs/world/power-world.md; docs/design/power-scale.md; sim/core/power.gd is Simulation's): with a match's power switch on, a crater is the energy of the send with no tier term and no
 # ordinary cap, a building takes its mass of the body's energy (house 1, low tower 5, tall tower 15) and a send goes through while it has it, and a send bounces off the terrain at most once. With the switch off nothing changes.
 #   godot --headless --path . --script res://sim/world/tools/power_world_check.gd -- [--planet=7] [--touch=1]
@@ -121,7 +121,7 @@ func _init() -> void:
 		max_c_off = maxi(max_c_off, int(jf.n))
 	ok(worst_on <= 1 and max_c_on <= 3 + 6, "on: no journey of eight shallow tier-4 sends bounces off the ground more than once (%d; off: %d), and the contacts of the worst are %d (off: %d)" % [worst_on, worst_off, max_c_on, max_c_off])
 	print("POWERWORLD: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)
 
 
 func _count(j: Dictionary, kind: String) -> int:

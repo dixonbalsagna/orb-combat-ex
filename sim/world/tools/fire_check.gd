@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Fires in the forests (docs/world/forest-fire.md; WorldFire, data/biomes/fire.json): the trees just beyond a blast's felled ring catch by the ground's flammability, burn, spread a little, burn out, and go out in
 # water; never a harm to a fighter, a building or a person; nothing with the switch off.
 #   godot --headless --path . --script res://sim/world/tools/fire_check.gd
@@ -185,4 +185,4 @@ func _init() -> void:
 	ok(int(litBy.area) > 0 and int(litBy.burn) > 0 and int(litBy.fell) == 0 and int(litBy.snap) == 0 and int(litBy.none) == 0, "the fire follows the tree mode: area %d, burn %d, fell %d, snap %d, none %d tree(s) catch" % [litBy.area, litBy.burn, litBy.fell, litBy.snap, litBy.none])
 	WorldFire.setOn(false)
 	print("FIRE: %d check(s) failed" % fails)
-	quit()
+	end_check()

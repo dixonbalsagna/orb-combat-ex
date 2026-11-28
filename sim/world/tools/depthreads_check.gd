@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # the reads Game Design asked World for (docs/design/depth.md): home, depthRoom, nearestFace, crossingNear. Costs and agreement with brute force.
 var fails: int = 0
 
@@ -104,4 +104,4 @@ func _init() -> void:
 		WorldStructures.standingAt(S, c0[0] + float(i % 97) * 30.0, 300.0, rng.range_(lim[1], lim[0]), 20.0)
 	print("  cost: standingAt %.1f us a call" % (float(Time.get_ticks_usec() - t0) / n))
 	print("DEPTHREADS: %d check(s) failed" % fails)
-	quit()
+	end_check()

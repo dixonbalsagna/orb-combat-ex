@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The made-planet cache (World, sim/world/planet_cache.gd): a hit gives the grid and the places bit for bit, a fault is a miss that builds as before, the job finishes at once on a hit, and the code that makes a
 # planet has not changed under the cache's CODE_REV (the digests below are the made planet's, held in planet_cache_vectors.json under the rev).
 #   godot --headless --path . --script res://sim/world/tools/planet_cache_check.gd -- [--write]     (--write prints the vectors for the file; update them and bump WorldPlanetCache.CODE_REV together)
@@ -102,4 +102,4 @@ func _init() -> void:
 	WorldFieldCache.dirOverride = ""
 	WorldFieldCache.enabledOverride = -1
 	print("PLANETCACHE: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

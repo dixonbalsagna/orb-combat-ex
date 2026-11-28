@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # How densely a gen 2 ring's places are built (docs/world/density.md, data/biomes/density.json): the archetype made denser for a gen 2 ring and never for gen 1; a gen 2 ring stands more structures with it on than off,
 # the same twice; Half rings meet Game Design's target (at least 60 on average, aiming for 80); the other lengths scale with their columns.
 #   godot --headless --path . --script res://sim/world/tools/density_check.gd
@@ -96,4 +96,4 @@ func _init() -> void:
 	WorldClimate.useGen(keep)
 	ok(p1 != p2 and p2n == p2 and p1g == p1 and WorldPlanet.dataHash(2) == p2, "WorldPlanet.dataHash(gen) follows the generation given, and 0 the one in force (gen 1 %s, gen 2 %s)" % [p1.substr(0, 10), p2.substr(0, 16)])
 	print("DENSITY: %d check(s) failed" % fails)
-	quit()
+	end_check()

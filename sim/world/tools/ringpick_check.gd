@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The ring picker (docs/world/shifting-arena-design.md window 4; data/biomes/rings.json; WorldRingPick) with Narrative's four claims (docs/narrative/pending/opponent_grounds.json):
 #   godot --headless --path . --script res://sim/world/tools/ringpick_check.gd [-- --planets=12]
 var fails: int = 0
@@ -264,4 +264,4 @@ func _init() -> void:
 		SimCore.step(S3)
 	ok(S3.arenaCols == 1200 and S3.fighters.size() == 2, "the turned first ring plays: a match on its arena, 120 ticks")
 	print("RINGPICK: %d check(s) failed" % fails)
-	quit()
+	end_check()

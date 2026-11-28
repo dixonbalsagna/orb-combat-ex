@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Water v2 (docs/world/water-v2.md, data/biomes/water.json, off by default): holes the fight digs fill with water where water would plausibly come from; the skim stays; shallow water is waded; the three payoffs.
 #   godot --headless --path . --script res://sim/world/tools/fill_check.gd
 var fails: int = 0
@@ -227,4 +227,4 @@ func _init() -> void:
 	ok(fillUs < flowUs and idleUs < 2.0, "the cost: four open fills cost %.0f us a step against today's worst of %.0f, and a tick with nothing open costs %.2f us" % [fillUs, flowUs, idleUs])
 	WorldFill.K_ON = false
 	print("FILL: %d check(s) failed" % fails)
-	quit()
+	end_check()

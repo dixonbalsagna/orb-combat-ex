@@ -1,19 +1,10 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 ## Headless checks of the crater, scorch and water rules (World and Environment). From the repo root:
 ##   godot --headless --path . --script res://sim/world/tools/probe.gd
 ## Prints the crater size table, the repeated-hit and furrow tests, the scorch table, the coastal-bay fill time and the
 ## random-crater flood test. Exit code 1 if a hard check fails (the "FAIL" lines). It never changes any sim file.
 
 var fails: int = 0
-var _done: bool = false
-
-
-## A script error stops _init before it reaches quit, and a SceneTree that nobody quits runs for ever (this probe did on 2026-11-28 and held every gate). So the first frame ends a run that didn't finish, as a failure.
-func _process(_delta: float) -> bool:
-	if not _done:
-		print("probe: 1 check(s) failed (a script error stopped it before the end)")
-		quit(1)
-	return true
 
 
 ## World coordinates of the original planet, on the scaled one.
@@ -950,5 +941,4 @@ func _init() -> void:
 
 	print("")
 	print("probe: %d check(s) failed" % fails)
-	_done = true
-	quit(1 if fails > 0 else 0)
+	end_check(1 if fails > 0 else 0)

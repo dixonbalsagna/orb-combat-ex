@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Planet generation 2, window 7: what the EP's review found, as checks. A gen 2 match must not change a gen 1 match in the same process (the ring-slice memo's key, the statics a step restores), and a lake
 # stands flat, is carried by a turn and is water to land in.
 #   godot --headless --path . --script res://sim/world/tools/gen2_state_check.gd
@@ -240,4 +240,4 @@ func _init() -> void:
 		ok(same and not memoEarly and WorldPlanet.make(11) == job.P, "gen %d: makeJob in %d steps of 4,000 units makes the planet make makes (%d places), memoised only when whole, and make then returns it" % [g, steps + 1, Pm.n])
 	WorldClimate.useGen(0)
 	print("STATE: %d check(s) failed" % fails)
-	quit()
+	end_check()

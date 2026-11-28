@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The ground's record lookup (World, sim/world/waterrec.gd near: the box's records and the big ones, made once a box; the big ones in a coarse grid; docs/world/water-read.md): for every point, near() lists every record
 # whose reach contains it (a record it leaves out could change the ground), in the order the records were planned, the same list twice, and a record the planet is too big for (past BIG_MAX) is still listed.
 #   godot --headless --path . --script res://sim/world/tools/water_read_check.gd -- [--planet=7] [--touch=1]
@@ -95,4 +95,4 @@ func _init() -> void:
 	avg /= float(ceili(float(recs.size()) / float(step)))
 	print("  info records a lookup lists at a record's centre: %.1f on average (of %d)" % [avg, recs.size()])
 	print("WATERREAD: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The campaign's route on the ring (docs/design/campaign.md; docs/world/campaign-route.md; WorldCampaign, data/biomes/campaign.json): the places of each column within the flight band, the ring turn between
 # columns, the climax's ring through the boss's home, the side story's place, and the planet's wounds as place state only.
 #   godot --headless --path . --script res://sim/world/tools/campaign_check.gd
@@ -332,4 +332,4 @@ func _init() -> void:
 	var wantDrift: float = 2.0 * WorldPlanet.asinf(float(ring0.st) * SimDetMath.sin(40.0 * SimMathx.PI / 180.0 * 0.5)) * 180.0 / SimMathx.PI   # the centre of a ring of angular radius theta moves this far when its heading at the pivot turns by 40 degrees
 	ok(S.epoch.next == null and int(S.epoch.n) == 0 and vclose(q0, q1, 1.0e-6) and absf(drift - wantDrift) < 0.5, "the turn happened on a calm tick: the ring's heading turned 40 degrees about the pair's point (its axis %.1f, as geometry says %.1f), the point did not move, and it is not counted among the fight's four (n %d)" % [drift, wantDrift, int(S.epoch.n)])
 	print("CAMPAIGN: %d check(s) failed" % fails)
-	quit()
+	end_check()

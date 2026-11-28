@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The floor of a lake or the sea (Game Design rulings 2026-10-30 rows 1, 4, 5, 7; data/biomes/water.json floor; docs/world/lake-floor.md; WorldWater.floorAt, WorldFill.floorOn).
 #   godot --headless --path . --script res://sim/world/tools/floor_check.gd
 var fails: int = 0
@@ -396,4 +396,4 @@ func _init() -> void:
 	ok(dryOnly, "dry ground: the floor is the ground with the switch on")
 
 	print("FLOOR: %d check(s) failed" % fails)
-	quit(1 if fails > 0 else 0)
+	end_check(1 if fails > 0 else 0)

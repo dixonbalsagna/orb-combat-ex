@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Terrain step 2, "no shafts, and water where it could come from" (World, docs/world/globe-step2.md; terrain-globe-plan.md 4.3). From the repo root:
 #   godot --headless --path . --script res://sim/world/tools/globe_check.gd -- [--negative-control]
 # Proves on a gen 3 match with a frame: the planet store's slots (material, repeat count, water, supersedes) are in the hash; a crater's depth is held to 0.26 of its radius less the relief (20 hits on one spot never go
@@ -63,7 +63,7 @@ func _init() -> void:
 	_water()
 	_peers()
 	print("GLOBE: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
-	quit(0)
+	end_check(0)
 
 
 ## The slots: a crater's record carries its numbers in the last four; a segment's too; they are folded into the hash.

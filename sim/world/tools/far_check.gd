@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # WorldPlanet.farColumn (shifting-arena-design.md window 2): the ground beside a ring.
 #   godot --headless --path . --script res://sim/world/tools/far_check.gd
 var fails: int = 0
@@ -48,4 +48,4 @@ func _init() -> void:
 	ok(seen.size() >= 2, "a column's far ground out to 12,000 units each side changes with distance (%d kinds of ground)" % seen.size())
 	SimConst.setArena(SimConst.PLANET_NC)
 	print("FAR: %d check(s) failed" % fails)
-	quit()
+	end_check()

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # WorldStructures.blockedAt: the point test for the zip's exit (docs/world/point-clear.md).
 var fails: int = 0
 const BH: float = 75.0
@@ -115,4 +115,4 @@ func _init() -> void:
 			n += 1
 	print("  cost: %.1f us a probe in the city, %.1f us over open ground; 24 probes %.0f and %.0f us" % [float(t_city) / n, float(t_open) / n, float(t_city) / n * 24.0, float(t_open) / n * 24.0])
 	print("BLOCK: %d check(s) failed" % fails)
-	quit()
+	end_check()

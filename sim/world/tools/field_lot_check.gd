@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A street block's lot (World, sim/world/field.gd lotRecords): the buildings of one row of a place that stand together share one flat lot, centred where they are LAID (after the lane snap); every building of a lot
 # stands at the lot's one height; a lone building has a lone lot; the lots' blends stay out of neighbours' footprints; and the strip's line ground differs from a building's own ground for many buildings (the buried
 # and floating ones). Needs the state's fieldRecs and bDir (sim/core/state.gd).
@@ -150,4 +150,4 @@ func _init() -> void:
 	var a0: float = WorldField.applyRecords(S, q0[0], q0[1], q0[2], WorldField.height(P, q0[0], q0[1], q0[2]))
 	ok(a0 == WorldField.applyRecords(S, q0[0], q0[1], q0[2], WorldField.height(P, q0[0], q0[1], q0[2])), "a lot read is a pure function of the point")
 	print("FIELDLOT: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

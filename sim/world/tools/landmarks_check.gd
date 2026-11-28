@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The landmarks a point can see (World, 2026-11-28; sim/world/landmarks.gd, data/biomes/landmarks.json; Encounter's docs/director/launch-swing-world-needs.md). From the repo root:
 #   godot --headless --path . --script res://sim/world/tools/landmarks_check.gd -- [--negative-control]
 # On every planet of data/biomes/world.json's pool at medium, and the default planet at small and big (the fixed touch-down):
@@ -229,4 +229,4 @@ func _init() -> void:
 		SimCore.dispose(S)
 	_pure(int(w.fixed.planet), touch)
 	print("LANDMARKS: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
-	quit(0)
+	end_check(0)

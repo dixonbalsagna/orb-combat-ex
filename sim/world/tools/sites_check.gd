@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Planet generation 2, window 4: placement by climate and coast, and the ragged biome borders (WorldSites, data/biomes/sites.json).
 #   godot --headless --path . --script res://sim/world/tools/sites_check.gd
 var fails: int = 0
@@ -154,4 +154,4 @@ func _init() -> void:
 	ok(picked * 4 >= tried * 3, "the ring picker finds a ring on %d of %d tries in gen 2" % [picked, tried])
 	WorldClimate.useGen(0)
 	print("SITES: %d check(s) failed" % fails)
-	quit()
+	end_check()

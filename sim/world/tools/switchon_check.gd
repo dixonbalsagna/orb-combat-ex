@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Every World switch on (interiorChain 1, repeatMarks 2): AI matches play, the events are well formed, and the same seed plays the same twice.
 #   godot --headless --path . --script res://sim/world/tools/switchon_check.gd -- [--seeds=6] [--ticks=7200]
 var fails: int = 0
@@ -66,4 +66,4 @@ func _init() -> void:
 	c.interiorChain = 0
 	c.repeatMarks = 0
 	print("SWITCHON: %d check(s) failed" % fails)
-	quit()
+	end_check()

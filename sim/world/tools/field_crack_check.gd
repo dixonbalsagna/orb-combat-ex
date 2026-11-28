@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Cracks as planet records (World, sim/world/store.gd KIND_CRACK, sim/world/crater.gd): a slide's paved path is a segment of the planet in the store; the strip's S.crack is written as ever; after the line turns
 # layCracks gives the strip the crack where it really is, and none where it hung in the air. Needs the state's store fields (sim/core/state.gd).
 #   godot --headless --path . --script res://sim/world/tools/field_crack_check.gd -- [--planet=7]
@@ -73,7 +73,7 @@ func _init() -> void:
 	WorldCrater.carveSegment(G, 1000.0, 1300.0, 6.0, true, 0.8)
 	ok(G.storeN == 0, "a gen 2 slide never touches the store")
 	print("FIELDCRACK: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)
 
 
 func ringTangentOf(circ: Dictionary, q: Array) -> Array:

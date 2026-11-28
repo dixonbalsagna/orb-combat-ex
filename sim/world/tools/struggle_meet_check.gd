@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The beam struggle's meeting point (World, sim/world/struggle_meet.gd, data/biomes/craters.json struggleMeet; docs/world/struggle-meet.md; Game Design's block in docs/design/power-scale.md; Legal RL-232, RL-242, RL-243, RL-246):
 # off, nothing moves; on, the sizes are Game Design's table (by each beam's stage), the bowl is dug once under the point and what stands in it falls by falling off from the centre, a barred landmark stands, an air burst shatters
 # tower glass and fells nothing, a scorch ending digs nothing, a ring wears the buildings inside it and finishes none, and the same setup gives the same state twice.
@@ -365,4 +365,4 @@ func _init() -> void:
 	d["struggleMeet"]["enabled"] = false
 	SimCore.dispose(S)
 	print("STRUGGLEMEET: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A-WORLD-06: the crater's width at the top tier is about three times the base (X-14; Game Design's numbers, docs/design/buildings.md section 6.2; docs/world/crater-tiers.md).
 #   godot --headless --path . --script res://sim/world/tools/tier_ratio_check.gd
 # With the energy model on, the model decides: from a fresh base fighter to the top tier at full power at least 3 times, and tier for tier at equal power between 2.5 and 3.5.
@@ -138,4 +138,4 @@ func _init() -> void:
 	print("      blast.json shotModel in the shipped data: %s (absent or false: the shot rule is off)" % ("present, " + str(Dk.shotModel) if shipped_key else "absent"))
 	WorldCraters.setTier(was_on, was_tab)
 	print("TIERRATIO: %d check(s) failed" % fails)
-	quit()
+	end_check()

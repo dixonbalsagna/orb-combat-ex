@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # WorldPlanet.farField and WorldFarMap (render-only far reads): godot --headless --path . --script res://sim/world/tools/farmap_check.gd
 var fails: int = 0
 
@@ -122,4 +122,4 @@ func _init() -> void:
 		cont = maxf(cont, absf(fm1.height(d[0], d[1], d[2]) - fm1.height(e[0] / l, e[1] / l, e[2] / l)))
 	ok(cont < 700.0, "the lookup is continuous over the whole sphere, fold and edge included: the largest step over 3,000 pairs 0.0016 radians apart is %.0f units" % cont)
 	print("FARMAP: %d check(s) failed" % fails)
-	quit()
+	end_check()

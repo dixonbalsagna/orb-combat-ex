@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 ## Nobody dies, and no meter reads a person (Orb, 2026-11-07, CD-05; docs/design/bystanders.md; Legal RL-257): the proof Legal reads.
 ##   1. scatter by each fighter and by nobody: people ran (so it is not vacuous), the count is 0, the population is conserved, and no menace, power, anguish or Witness rose;
 ##   2. a thrown set's speed and bounces are keyed (the same twice), in the data's range;
@@ -149,7 +149,7 @@ func _init() -> void:
 	_pass("the world players get (the data as shipped, no pin)", false)
 	_pass("the older world (WorldPin.shipped(true))", true)
 	print("BYSTANDERS: %d check(s) failed" % _fails)
-	quit(1 if _fails > 0 else 0)
+	end_check(1 if _fails > 0 else 0)
 
 
 func _pass(label: String, pinned: bool) -> void:

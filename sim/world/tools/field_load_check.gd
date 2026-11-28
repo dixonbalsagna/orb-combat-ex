@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A gen 3 planet's load in steps (World, sim/world/field.gd, sim/core/planet_load.gd): the bake is a phase of the host's load, the match starts only when it is whole, and the stepped load is the planet the whole one makes.
 #   godot --headless --path . --script res://sim/world/tools/field_load_check.gd -- [--planet=4246]
 var fails: int = 0
@@ -91,4 +91,4 @@ func _init() -> void:
 	WorldFieldCache.enabledOverride = -1
 	SimPlanetLoad.strict = was_strict
 	print("FIELDLOAD: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

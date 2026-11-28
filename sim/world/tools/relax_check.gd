@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The relaxation to the angle of repose (World, sim/world/crater.gd relax; docs/world/water-read.md): it reads the ground under its window once and keeps each pair's allowed step, where it read both four times a pair every pass (up to
 # 64 passes: 12 ms in one tick of Orb's play when a tower fell). The result must be the same, bit for bit: here the original is kept as `_relax_ref` and run beside it on the same terrain, over many windows with steps that
 # need relaxing, with and without a frozen side, and the deform, the rubble and the lowest ground returned are compared.
@@ -151,4 +151,4 @@ func _init() -> void:
 	print("  info the original took %d microseconds over the windows, the new one %d" % [t_old, t_new])
 	ok(worst == 0, "the new relax and the original give the same deform, rubble and lowest ground, bit for bit (%d of %d differ)" % [worst, trials])
 	print("RELAX: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

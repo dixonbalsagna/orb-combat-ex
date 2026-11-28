@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Buildings at every place (World, sim/world/plan.gd layFree and freeLots, planet_world.gd settleFree; docs/world/places-everywhere.md): with plans.everywhere on, every place the first ring does not hold stands as the whole of
 # its plan, planet-fixed; the first ring is laid exactly as it is with the switch off; the far places hold no people; each building is a pose of its planet point; each is in a lot; the same setup lays the same state twice.
 #   godot --headless --path . --script res://sim/world/tools/everywhere_check.gd -- [--planet=7] [--touch=1]
@@ -175,4 +175,4 @@ func _init() -> void:
 	ok(again.buildings.size() == nb and str(SimHash.stateHash(again).gameplay) == str(SimHash.stateHash(on).gameplay), "the same setup lays the same state twice")
 	WorldPlan.everywhereOverride = -1
 	print("EVERYWHERE: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # What a beam leaves in the ground (docs/world/after.md, data/biomes/after.json, off by default): each of Combat's nine aftermath kinds and the ocean's parted sea, staged on a flat gen 2 world and shown applied;
 # the switch off and on with nothing laid is the state it was; the same beam twice is the same state.
 #   godot --headless --path . --script res://sim/world/tools/after_check.gd
@@ -343,7 +343,7 @@ func _init() -> void:
 		same = same and off[k] == on[k]
 	ok(same, "a 900-tick match with the switch on and nothing laid is the match with it off: the same hash vector, and two zeros more")
 	print("AFTER: %d check(s) failed" % fails)
-	quit(1 if fails > 0 else 0)
+	end_check(1 if fails > 0 else 0)
 
 
 func _fire_hash() -> String:

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # a demo start at a crossing: the pair stands astride a crossing in downtown; the default start is unchanged; the match plays on
 var fails: int = 0
 
@@ -40,4 +40,4 @@ func _init() -> void:
 	for f in S.fighters:
 		ok(not is_nan(f.x) and not is_nan(f.y), "no NaN in a fighter's position")
 	print("DEMOSTART: %d check(s) failed" % fails)
-	quit()
+	end_check()

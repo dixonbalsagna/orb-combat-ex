@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Planet generation 2's rivers (docs/world/rivers.md; WorldRivers, data/biomes/rivers.json): the flow field on the climate grid, a ring's crossings snapped to its valley and cut and planted as narrow shallow
 # lakes, Game Design's row 13 spacing, never deep enough to hide in, nothing changed with the switch off.
 #   godot --headless --path . --script res://sim/world/tools/rivers_check.gd
@@ -243,4 +243,4 @@ func _init() -> void:
 	WorldPlanet.forget()
 	WorldRivers.setOn(false)
 	print("RIVERS: %d check(s) failed" % fails)
-	quit()
+	end_check()

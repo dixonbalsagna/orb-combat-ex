@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The collateral window's checks: the tables in data are today's numbers, present and peopleLeft, a building's place and plan, the owner lint.
 #   godot --headless --path . --script res://sim/world/tools/collateral_check.gd
 var fails: int = 0
@@ -115,4 +115,4 @@ func _init() -> void:
 		total += n
 	ok(hits.is_empty() and total > 15, "no call of damageBuilding, damageArea, explode, collapse or startFail passes a literal null owner (%d calls scanned; %s)" % [total, str(hits)])
 	print("COLLATERAL: %d check(s) failed" % fails)
-	quit()
+	end_check()

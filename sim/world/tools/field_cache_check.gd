@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The bake cache (World, sim/world/field_cache.gd): a hit gives the bits an uncached bake gives, any fault is a miss that bakes as before, the key is whole, the files are bounded.
 #   godot --headless --path . --script res://sim/world/tools/field_cache_check.gd -- [--planet=7]
 var fails: int = 0
@@ -149,7 +149,7 @@ func _init() -> void:
 	WorldFieldCache.dirOverride = ""
 	WorldFieldCache.enabledOverride = -1
 	print("FIELDCACHE: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)
 
 
 ## A bake made quickly for the bound test: a few nodes read, the rest zero, marked whole (only its file count matters there).

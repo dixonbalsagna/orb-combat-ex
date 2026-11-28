@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 var fails: int = 0
 func ok(c: bool, w: String) -> void:
 	print("  %s  %s" % ["ok  " if c else "FAIL", w])
@@ -66,4 +66,4 @@ func _init() -> void:
 		S5.out.fx.clear()
 	print("  a charged shot's end %.0f us" % (float(Time.get_ticks_usec() - t1) / 100.0))
 	print("BLAST: %d check(s) failed" % fails)
-	quit(1 if fails > 0 else 0)
+	end_check(1 if fails > 0 else 0)

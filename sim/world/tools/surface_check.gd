@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The surfacing rule (Game Design rulings 2026-10-23b item 7; data/biomes/water.json surface; sim/world/contact.gd): a launched body that goes into water surfaces set within 30 ticks, with no down state beyond.
 #   godot --headless --path . --script res://sim/world/tools/surface_check.gd
 var fails: int = 0
@@ -98,4 +98,4 @@ func _init() -> void:
 	ok(str(SimHash.stateHash(Sa).gameplay) != h0, "a fighter who is under (wetT 5) is not the same state as a dry one")
 	WorldFill.setSurface(false)
 	print("SURFACE: %d check(s) failed" % fails)
-	quit()
+	end_check()

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The ladder and the lodge (docs/design/buildings.md sections 1 and 4; data/biomes/brunt.json): what a body does to a house and to a tower by tier,
 # the building that remembers its walls, a chain's links (a house half), and that every flight ends held or lodged.
 #   godot --headless --path . --script res://sim/world/tools/brunt_check.gd
@@ -206,4 +206,4 @@ func _init() -> void:
 	_run(false)
 	_run(true)
 	print("BRUNT: %d check(s) failed" % fails)
-	quit()
+	end_check()

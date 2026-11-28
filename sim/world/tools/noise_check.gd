@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The planet's value noise against its reference (the lattice hashed corner by corner, no memo):
 #   godot --headless --path . --script res://sim/world/tools/noise_check.gd
 # WorldPlanet._vn keeps the corners of the cell it read last at each seed and hashes the shared parts once; both are exact, so every answer must match the reference bit for bit, in any order.
@@ -97,4 +97,4 @@ func _init() -> void:
 			bad += 1
 	ok(bad == 0, "3 octaves of it (_fbm, 4000 points): the same")
 	print("NOISE: %d check(s) failed" % fails)
-	quit()
+	end_check()

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Window 11: the sea's rules measure from the water's surface, not from absolute zero, so a deep lake at altitude follows them (Game Design 23b rows 13 and 15) and the sea is exactly as it was.
 #   godot --headless --path . --script res://sim/world/tools/sea_rules_check.gd
 var fails: int = 0
@@ -70,4 +70,4 @@ func _init() -> void:
 	var pf: Dictionary = DirLaunch.predictFlight(S2, xl, 900.0, 0.0, -200.0, 1.0)
 	ok(bool(pf.water), "a launch that falls into a deep lake is predicted to end in water, as one into the sea is")
 	print("SEARULES: %d check(s) failed" % fails)
-	quit()
+	end_check()

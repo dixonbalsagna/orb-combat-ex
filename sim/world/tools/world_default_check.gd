@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The world a match plays on when its setup names none (World, A-WORLD-01 and A-WORLD-14; sim/world/default.gd, data/biomes/world.json). From the repo root:
 #   godot --headless --path . --script res://sim/world/tools/world_default_check.gd -- [--negative-control]
 # Proves: shipped, a setup with no planet key plays the hand-made arena as it did; with the mode on planet it plays the round planet (a generated planet, not the arena); an explicit planet key and the key world: "arena"
@@ -94,4 +94,4 @@ func _init() -> void:
 	ok(bad == 0, "%d planets at %d touches each: all generate and play 90 ticks" % [pool.size(), WorldDefault.K_TOUCHES.size()])
 	WorldDefault.setForTest(shipped, false)
 	print("WORLDDEFAULT: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
-	quit(0)
+	end_check(0)

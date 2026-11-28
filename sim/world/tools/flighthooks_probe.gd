@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 ## Biomes W6 (docs/world/flight-hooks-w6.md): World's flight hooks, each played by a real launch on gen 2 planets with
 ## Combat's biome switch on (DirLaunch.forceBiome, tools only). Each part a PASS or FAIL line:
 ##   spots   gen 2 planets are searched for spots where MARSH SWALLOW, TREE LINE, PROP SMASH and ICE SKID are offered
@@ -50,7 +50,7 @@ func _init() -> void:
 	DirLaunch.forceBiome = -1
 	WorldContact.hookLogOn = false
 	print("flighthooks probe " + ("passed" if fails == 0 else "FAILED (%d)" % fails))
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)
 
 
 func _setup(sd: int, touch: int) -> Dictionary:

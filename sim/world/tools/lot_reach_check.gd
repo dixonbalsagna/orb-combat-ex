@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A lot answers only near itself (World, sim/world/field.gd applyRecords, docs/world/lot-reach.md): a lot's flat is a footprint on its street's plane, and the tests along and across the street say nothing of the distance
 # off that plane, so a big lot also answered in a tube through the planet (Simulation: on planet 11 it raised the ground to its own height at points 28,000 to 49,000 units from its centre). Each lot is read alone, with the
 # record index out of the way (a lot is handed to the state by itself and then by a record list that lists it for every point): nothing it does beyond its own reach (its half diagonal, its blends, and what the sphere's curve
@@ -92,4 +92,4 @@ func _init() -> void:
 	probe.fieldRecs = [big]
 	ok(absf(WorldField.applyRecords(probe, big.c[0], big.c[1], big.c[2], 5000.0) - 5000.0) > 1.0e-6, "and it still sets the ground at its own centre")
 	print("LOTREACH: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

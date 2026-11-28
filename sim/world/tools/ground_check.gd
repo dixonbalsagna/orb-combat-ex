@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Planet generation 2, window 2: the ground profiles (WorldGround, data/biomes/ground.json), trees, cover, props, and the turn carrying them. Generation 1 is proved bit for bit against
 # match hashes recorded before this window (base_hash.gd, on HEAD plus window 1).
 #   godot --headless --path . --script res://sim/world/tools/ground_check.gd
@@ -111,7 +111,7 @@ func _init() -> void:
 	ok(S2 != null, "a gen 2 planet match (seed 7, touch %d, 2400 columns) grows trees (%d) and was built in %.0f ms with the tries before it" % [pick, S2.trees.size() if S2 != null else 0, build_ms])
 	if S2 == null:
 		print("GROUND: %d check(s) failed" % fails)
-		quit()
+		end_check()
 		return
 	var NC: int = SimConst.NC
 	var fc: PackedByteArray = WorldBiomes.fineCols
@@ -364,7 +364,7 @@ func _init() -> void:
 	ok(aliasT and trees_on_treed_ground(Tg), "after the turn the stored columns are still the fine ones' aliases and every tree stands on dry, treed ground of the new fine biomes (%d trees)" % Tg.trees.size())
 	ok(str(SimHash.stateHash(Tg).gameplay) == str(SimHash.stateHash(Tg2).gameplay), "the gen 2 turn is a pure function of the setup (the same hash twice, %s)" % str(SimHash.stateHash(Tg).gameplay))
 	print("GROUND: %d check(s) failed" % fails)
-	quit()
+	end_check()
 
 
 func WorldBiomes_alias_name(k: int) -> String:

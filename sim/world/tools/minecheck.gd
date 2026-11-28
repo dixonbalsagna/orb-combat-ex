@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Mines and the air burst through Simulation's shot modes and World's blast.
 var fails: int = 0
 func ok(c: bool, w: String) -> void:
@@ -52,4 +52,4 @@ func _init() -> void:
 	ok(sh.dead and "life" in ends(S3), "a bolt that runs out of life ends (%s)" % ends(S3))
 	ok(S3.craters.size() == n3, "high up it digs nothing")
 	print("MINE: %d check(s) failed" % fails)
-	quit()
+	end_check()

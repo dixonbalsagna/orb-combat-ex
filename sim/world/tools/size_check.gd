@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The planet sizes (World, A1; sim/world/size.gd, data/biomes/sizes.json; docs/world/planet-sizes.md). From the repo root:
 #   godot --headless --path . --script res://sim/world/tools/size_check.gd -- [--negative-control]
 # Proves, for each of the five sizes (tiny, small, medium, big, huge; the held ones through WorldPlanetSize.heldOverride) on planet 7: the match is bound to the size (the planet's columns, the arena, the radius), plays on a field world (a frame, fighters on finite
@@ -332,4 +332,4 @@ func _init() -> void:
 	WorldField.forget()
 	WorldPlanet.forget()
 	print("SIZES: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
-	quit(0)
+	end_check(0)

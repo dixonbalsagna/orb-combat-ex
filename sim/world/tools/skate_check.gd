@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Game Design's ruling 12 at runtime (window 8, data/biomes/skate.json, off by default): control returns at the stop on reference ground, the body skating on after the get-up begins.
 #   godot --headless --path . --script res://sim/world/tools/skate_check.gd
 var fails: int = 0
@@ -149,4 +149,4 @@ func _init() -> void:
 		def1 += v
 	ok(guard < 600 and rt > 10 and str(SimHash.stateHash(Sr).gameplay) == hb and Sr.rng.state_i32() == rng0 and def1 == def0 and Sr.craters.size() == cr0 and Sr.slides.size() == sl0, "the reference run (%d ticks) writes nothing to the state: the same hash, random stream, terrain, craters and slides with it and without" % rt)
 	print("SKATE: %d check(s) failed" % fails)
-	quit()
+	end_check()

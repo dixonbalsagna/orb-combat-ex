@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The calm-moment turn (docs/world/calm-turn-world.md; world/epoch.gd; data/biomes/rings.json turn):
 #   godot --headless --path . --script res://sim/world/tools/epoch_check.gd [-- --ticks=600]
 var fails: int = 0
@@ -548,7 +548,7 @@ func _init() -> void:
 			SimCore.dispose(Sk)
 			ok(kept and not WorldEpoch._plans.has(oldWid) and _jobsOf(oldWid) == 0 and _retiredOf(Sk) == 0 and not WorldEpoch._owners.has(oldWid), "a sim disposed inside the term leaves no job, preparation, retirement or owner behind")
 	print("EPOCH: %d check(s) failed" % fails)
-	quit()
+	end_check()
 
 
 ## The retirements World still holds for sim S.

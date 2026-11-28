@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The calm turn's read for Simulation's K (window 20, third add-on; docs/world/gen2-read-speed.md section 4): the turn data's warmTotal shares k among the rings, a host's read-ahead changes nothing in the state,
 # and a ring's blend and held places made in steps are the whole read's.
 #   godot --headless --path . --script res://sim/world/tools/calm_read_check.gd
@@ -76,4 +76,4 @@ func _init() -> void:
 	ok(allSame, "a lazy ring's blend and held places made at several budgets a call are readSlice's, bit for bit (steps of%s)" % [line])
 	WorldRingPick.cfg().turn["warmTotal"] = 0
 	print("CALMREAD: %d check(s) failed" % fails)
-	quit()
+	end_check()

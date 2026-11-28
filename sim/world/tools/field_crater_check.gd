@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A crater is a record at a planet point on gen 3 (World, sim/world/crater.gd with sim/world/store.gd): dug on a gen 3 state it joins the store; with Simulation's frame on the state the strip's S.deform is not written
 # (the ground is the field plus the store); a gen 2 state never touches the store. Needs the state's store fields (sim/core/state.gd).
 #   godot --headless --path . --script res://sim/world/tools/field_crater_check.gd -- [--planet=7]
@@ -87,4 +87,4 @@ func _init() -> void:
 	WorldCrater.dig(G, gx, 8.0, G.fighters[0], "impact")
 	ok(G.storeN == 0 and G.store.size() == 0 and _deform_sum(G, gx, 500.0) > gb + 1.0, "a gen 2 crater writes the strip and never the store")
 	print("FIELDCRATER: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

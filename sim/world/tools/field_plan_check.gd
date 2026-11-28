@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Towns by plan (World, sim/world/plan.gd): the same town on rings of different bearing has the same buildings at the same planet points; every building stands in a lane, no two of a row overlap, the people add up,
 # and a gen 3 match with plans on runs and is deterministic.
 #   godot --headless --path . --script res://sim/world/tools/field_plan_check.gd -- [--planet=7]
@@ -144,4 +144,4 @@ func _init() -> void:
 	ok(hashes[0] == hashes[1], "a gen 3 match with plans, 120 ticks, is one state twice (%s, %d buildings)" % [hashes[0], counts[0]])
 	WorldField.refineOverride = -1
 	print("FIELDPLAN: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

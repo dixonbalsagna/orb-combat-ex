@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # W5, the provisional props on gen 2 planets (docs/world/props-w5.md; data/biomes/ground.json provisionalProps, off): bergs on the planet's berg cells, on the floes and in open water near the pack; lone
 # trees on savanna and beach keeping their gap; WorldGround.propsNear for PROP SMASH. Each kind staged on a gen 2 world and shown placed, pure (twice, any split of the ring, across the seam, across a turn's
 # kept columns) and read by nothing in the sim:
@@ -382,4 +382,4 @@ func _init() -> void:
 	var pk: Array = [{"x": 100.0, "kind": "scrub", "size": 0.9, "col": 3}, {"x": 110.0, "kind": "boulder", "size": 1.4, "col": 3}, {"x": 112.0, "kind": "scrub", "size": 1.2, "col": 3}, {"x": 140.0, "kind": "boulder", "size": 1.1, "col": 4}]
 	ok(WorldGround.smashIn(pk) == 1 and WorldGround.smashIn([pk[0], pk[2]]) == -1 and WorldGround.smashIn([pk[3], {"x": 1.0, "kind": "lichen_rock", "size": 1.1, "col": 4}]) == 0, "smashIn picks the biggest smashable prop of a column, the first of two as big, and none where nothing is smashable (a scrub is never the target)")
 	print("GROUNDPROPS: %d check(s) failed" % fails)
-	quit(1 if fails > 0 else 0)
+	end_check(1 if fails > 0 else 0)

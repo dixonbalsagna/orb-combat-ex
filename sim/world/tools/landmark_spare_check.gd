@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A landmark barred by c09 (WorldSettle.noTarget: today the hill chapel; a school, hospital or place of worship if one is ever added) is out of every blast and fall (Legal RL-242; World, docs/world/landmark-spare.md): the meteor's
 # blast (DirArc._blast), area damage (WorldStructures.damageArea: a beam, a power-up, a blast), the splash of a brunt and the crater's block fall (WorldStructures.levelIn) leave it standing with its hp, and take every other
 # building in reach as they did. Nothing visible: it is a data fact on the landmark.
@@ -156,4 +156,4 @@ func _init() -> void:
 	DirArc._blast(S5, cl5[0], cl5[1], 600.0, null, {"blastKeep": 0.2})
 	ok(not u.alive, "control: the same blast takes the building when it is not barred")
 	print("LANDMARKSPARE: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

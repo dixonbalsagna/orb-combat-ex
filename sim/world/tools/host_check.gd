@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # Window 12: SimRun.beginGround's planet made in steps (WorldPlanet.makeJob): a cold gen 2 planet is made over the reads, a frame at a time, and the ground it picks is the one a warm call picks.
 #   godot --headless --path . --script res://sim/world/tools/host_check.gd
 var fails: int = 0
@@ -36,4 +36,4 @@ func _init() -> void:
 	c2.finishNow()
 	ok(JSON.stringify(c2.result) == cold, "finishNow on a cold job: the same ground")
 	print("HOST: %d check(s) failed" % fails)
-	quit()
+	end_check()

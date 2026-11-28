@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A burial needs water under half of wade.below at his column (Game Design rulings 2026-10-30 row 11): WorldWater.burialOK, the embed's condition in WorldContact. MARSH SWALLOW's always-embed holds only where a burial can start.
 # Read here: on gen 2 rings, whether any wetland column (where a MARSH SWALLOW lands) holds the ring's own water as deep as that, so that the rule would take its embed away.
 #   godot --headless --path . --script res://sim/world/tools/burial_check.gd
@@ -187,4 +187,4 @@ func _init() -> void:
 		var deepOn: Dictionary = slam(xo, true)
 		ok(absf(float(deepOn.end) - float(deepOn.floor)) < 1.0e-3 and String(deepOn.state) != "down", "slammed into the open sea he comes up to the sheet, standing (ends %.3f on the floor %.3f, %s)" % [float(deepOn.end), float(deepOn.floor), String(deepOn.state)])
 	print("BURIAL: %d check(s) failed" % fails)
-	quit(1 if fails > 0 else 0)
+	end_check(1 if fails > 0 else 0)

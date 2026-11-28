@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # The relief cap of the small planet sizes (World, GW1c; sim/world/size.gd reliefCap, reliefClamp, reliefKey, sim/world/planet.gd surfAt and the gen 2 fast path, sim/world/field.gd _read; data/biomes/sizes.json maxReliefShare,
 # reliefKnee, reliefRef; docs/world/pending/relief-cap-gw1c). The relief is the same height at every size, so on tiny the tallest point was 1.03 of the planet's radius and small's 0.52. The keys ship OFF; this check
 # turns them on in memory (0.3 and 0.6, 11,000) so it tests the code whether or not the data row has landed. Proves, on planet 7: no point the field holds and no column of a gen 2 or gen 3 ring on tiny or small is over the
@@ -243,4 +243,4 @@ func _init() -> void:
 	WorldField.forget()
 	WorldPlanet.forget()
 	print("RELIEFCAP: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)

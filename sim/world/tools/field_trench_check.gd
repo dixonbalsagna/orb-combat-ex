@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://sim/world/tools/check_base.gd"
 # A slide's trench as a planet record (World, sim/world/store.gd KIND_TRENCH, crater.gd carveSegment): the groove along the path is a record; the ground is the lower of it and the craters; with a frame the strip's
 # groove is not dug. Needs the state's store fields.
 #   godot --headless --path . --script res://sim/world/tools/field_trench_check.gd -- [--planet=7]
@@ -57,7 +57,7 @@ func _init() -> void:
 	WorldCrater.carveSegment(G, 1000.0, 1300.0, 9.0, true, 0.8)
 	ok(G.storeN == 0, "a gen 2 slide never touches the store")
 	print("FIELDTRENCH: %d check(s) failed" % fails)
-	quit(0 if fails == 0 else 1)
+	end_check(0 if fails == 0 else 1)
 
 
 ## A great circle through the store's first point: Simulation's frame, as a match on a whole ring has one (a stand-in object has none of its fields).
