@@ -142,6 +142,11 @@ static func blastHit(S: SimState, sh, f) -> bool:
 	return _d("blast.gd").hit(S, sh, f)
 
 
+## DirBrawl.shotScale: what the director's blasts multiply a kind's damage by (melee-press-feel.md 9d), so a shot's share of a full one can be read.
+static func shotScale() -> float:
+	return float(_d("brawl.gd").shotScale())
+
+
 ## DirCalm.atReady: a form's ready tell, for the calm turn's warm.
 static func calmAtReady(S: SimState, f) -> void:
 	_d("calm.gd").atReady(S, f)

@@ -1,0 +1,68 @@
+import sys, json
+# ballistic3_lead.py <tree>: Game Design's ruling A (docs/design/ballistic-shots.md section 8): a seeker steers each tick for his place plus
+# leadShare (0.7) of the intercept lead for his current velocity (0 is pursuit, 1 the full lead). The pass is still read against his place now.
+# data/fight/shots.json gains "leadShare": 0.7 (mine); the schema gains the key (Tools' grant).
+t = sys.argv[1]
+p = t + "/sim/core/shots.gd"
+s = open(p, encoding="utf-8", newline="").read()
+def sub(old, new):
+    global s
+    assert s.count(old) == 1, old[:80]
+    s = s.replace(old, new)
+sub('''static var balPass: bool = true     # ... seekEndsAtPass: a seeker stops seeking once he is behind it
+''', '''static var balPass: bool = true     # ... seekEndsAtPass: a seeker stops seeking once he is behind it
+static var balLead: float = 0.0     # ... leadShare: a seeker steers for his place plus this share of the intercept lead (0 pursuit, 1 the full lead)
+''')
+sub('''	balPass = bj.get("seekEndsAtPass", true) == true
+''', '''	balPass = bj.get("seekEndsAtPass", true) == true
+	balLead = clampf(_num("ballistic.leadShare", bj.get("leadShare", 0.0), 0.0), 0.0, 1.0)
+''')
+sub('''		if (dot <= 0.0 and balPass) or vl <= 0.0 or dl <= 0.0:
+			release(S, sh)   # he is behind it (more than 90 degrees off its heading): it stops seeking, and never comes back
+		elif dot >= float(row.tc) * vl * dl:
+			vx = dx / dl * vl   # within this tick's turn: straight at him
+			vy = dy / dl * vl
+''', '''		if (dot <= 0.0 and balPass) or vl <= 0.0 or dl <= 0.0:
+			release(S, sh)   # he is behind it (more than 90 degrees off its heading): it stops seeking, and never comes back
+		else:
+			if balLead > 0.0:   # it steers for his place plus leadShare of the lead for his velocity now (Game Design's ruling A)
+				var ld: Array = _lead(dx, dy, float(t.vx), float(t.vy), vl)
+				dx += (float(ld[0]) - dx) * balLead
+				dy += (float(ld[1]) - dy) * balLead
+				dl = SimDetMath.hypot(dx, dy)
+				dot = vx * dx + vy * dy
+		if sh.mode != SEEK or dl <= 0.0:
+			pass
+		elif dot >= float(row.tc) * vl * dl:
+			vx = dx / dl * vl   # within this tick's turn: straight for it
+			vy = dy / dl * vl
+''')
+s = s.replace("##         Each tick it turns toward him (his place now). Its `left` is the ticks to arrival, worked out each tick (the director's block windows\n##         read it); its life is `life`.",
+              "##         Each tick it turns toward his place plus leadShare of the intercept lead for his velocity now (0.7: a target who holds his course is\n##         found, one who changes it late is missed). Its `left` is the ticks to arrival, worked out each tick (the director's block windows read it);\n##         its life is `life`.")
+open(p, "w", encoding="utf-8", newline="").write(s)
+
+# the data: leadShare after seekEndsAtPass
+d = t + "/data/fight/shots.json"
+ds = open(d, encoding="utf-8", newline="").read()
+old = '''    "seekEndsAtPass": true,
+'''
+assert ds.count(old) == 1
+ds = ds.replace(old, '''    "seekEndsAtPass": true,
+    "leadShare": 0.7,
+''')
+ds = ds.replace("then a seeker turns toward its target by at most turnDeg, then it moves;", "then a seeker turns by at most turnDeg toward his place plus leadShare of the intercept lead for his velocity (section 8), then it moves;")
+json.loads(ds)
+open(d, "w", encoding="utf-8", newline="").write(ds)
+
+# the schema (Tools' grant)
+sc = t + "/tools/schemas/fight-shots.schema.json"
+j = json.loads(open(sc, encoding="utf-8").read())
+props = j["properties"]["ballistic"]["properties"]
+new = {}
+for k, v in props.items():
+    new[k] = v
+    if k == "seekEndsAtPass":
+        new["leadShare"] = {"type": "number", "minimum": 0, "maximum": 1, "description": "A seeker steers for his place plus this share of the intercept lead for his velocity now: 0 is pursuit, 1 the full lead (docs/design/ballistic-shots.md section 8)."}
+j["properties"]["ballistic"]["properties"] = new
+open(sc, "w", encoding="utf-8", newline="").write(json.dumps(j, indent=2, ensure_ascii=False) + "\n")
+print("leadShare in: code, data, schema")

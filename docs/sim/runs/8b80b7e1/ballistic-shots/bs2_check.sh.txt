@@ -1,0 +1,12 @@
+#!/bin/sh
+# bs2_check.sh <scratchpad>: import bs2 (first time) and run the ballistic check through tools/godot-run.sh, own data folder, below normal.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; O="$NS/bs2o"; mkdir -p "$O"
+cd "$NS/bs2" || exit 1
+case "$(pwd -P)" in */scratchpad/bs2) ;; *) echo refusing; exit 1 ;; esac
+export ORB_RUN_DATA="$NS/bs2data"
+cp "$NS/kick/ballistic_check.gd" sim/core/tools/ballistic_check.gd
+[ -d .godot ] || { timeout 900 bash tools/godot-run.sh --path . --import > "$O/import.txt" 2>&1; echo "import $?; parse errors $(grep -c 'Parse Error' "$O/import.txt")"; }
+s=$(date +%s); timeout 900 bash tools/godot-run.sh --path . --script res://sim/core/tools/ballistic_check.gd > "$O/check.txt" 2>&1; echo "check exit $? in $(( $(date +%s) - s )) s"
+grep -E "^ok|^FAIL|^  |^ballistic|^BALLISTIC|SCRIPT ERROR|Parse Error|ERROR: .*res://" "$O/check.txt" | head -60 | cut -c1-260

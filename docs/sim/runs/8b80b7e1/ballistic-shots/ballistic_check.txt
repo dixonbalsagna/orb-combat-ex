@@ -1,0 +1,44 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ballistic model forced on; turn rates: bolt 3, arc 3, charged 2 degrees a tick; lob apex 225; crater full energy 0.8789
+  bolt at 2400 units, flying (-720, 1620 a second): ended 'life' after 161 ticks
+FAIL  2: a bolt hits a still or straight-flying target from 600 to 6,000 units: 9 of 10 (2400 units, flying: ended 'life' after 161 ticks)
+  arc at 2400 units, flying (-540, 1215 a second): ended 'life' after 175 ticks
+FAIL  2: a arc hits a still or straight-flying target from 600 to 6,000 units: 9 of 10 (2400 units, flying: ended 'life' after 175 ticks)
+  charged at 1200 units, flying (1080, 2430 a second): ended 'life' after 135 ticks
+  charged at 2400 units, flying (-1080, 2430 a second): ended 'life' after 148 ticks
+FAIL  2: a charged hits a still or straight-flying target from 600 to 6,000 units: 8 of 10 (1200 units, flying: ended 'life' after 135 ticks)
+  bolt: reaches a still target on tick 40 after its fire, from 2,400; dodged 10 of 10 when the dash is pressed [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] ticks before that
+ok    3: a bolt is dodged 10 of 10 when LT's dash begins 4 to 18 ticks before it arrives (dodged at [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
+ok    3: the bolt's window is at least 10 ticks wide and inside the last 25 (15 wide)
+ok    3: a dash begun 25 or more ticks before a bolt arrives is followed and hit
+  charged: reaches a still target on tick 26 after its fire, from 2,400; dodged 10 of 10 when the dash is pressed [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] ticks before that
+FAIL  3: a charged is dodged 10 of 10 when LT's dash begins 5 to 20 ticks before it arrives (dodged at [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19])
+ok    3: the charged's window is at least 14 ticks wide and inside the last 25 (16 wide)
+ok    3: a dash begun 25 or more ticks before a charged arrives is followed and hit
+ok    3: a slip (1.5 bh) or a brawl step (0.75 bh) alone never dodges a bolt: hit 240 of 240
+ok    4: one pass: 435 dodged seekers whose target flew back into the line, 0 hit after the pass
+ok    5: a target behind a ridge is not hit through it (the bolt ended 'ground')
+ok    5: a target under the water is not hit through it (the bolt ended 'water')
+ok    6: a lob lands within its burst of a still or straight-flying target from 600 to 6,000 units: 10 of 10
+ok    6: every lob peaks lob.apexBh (225) above the higher end
+ok    6: a lob misses a target that stops after the release, 2846 units (more than 2 bh) from the solved point (it ended 'ground')
+ok    6: a lob clears a 2 bh wall standing midway and lands on him (it ended 'hit')
+ok    7: a full heavy blast that meets the ground digs a crater 2 bh across in radius (150.00; it ended 'ground')
+ok    7: a tapped one (0.4 of the damage) digs a smaller one, by World's law (94.87, the law 94.87)
+ok    7: a bolt that meets the ground digs no crater (ended 'ground', 0 craters)
+ok    7: a arc that meets the ground digs no crater (ended 'ground', 0 craters)
+ok    7: a lob that meets the ground digs no crater (ended 'ground', 0 craters)
+ok    7: a charged shot that hits a fighter on the ground digs a crater at his feet (ended 'hit', 1 craters)
+ok    7: a charged shot that hits a fighter 4 bh up digs no crater (ended 'hit', 0 craters)
+ok    5: 200 shots aimed down into the land and the sea: 196 stopped on the ground or the water, 4 burst at the end of their life in the air, 0 went through
+ok    7: every charged shot of them that met the ground dug a crater (27 of 27)
+  three computer matches: 404 shot-ticks flown, 0 shots stopped by the ground or the water, 0 charged shots met the ground
+ok    5: no shot passes through the ground or the water in three computer matches (404 shot-ticks; 0 through)
+ok    7: every charged shot that met the ground in the matches dug a crater (0 of 0)
+ok    8: a computer match with the model on replays bit for bit through text (17 shots ended in it)
+ok    8: a dodged bolt that flies on draws nothing from S.rng (the same draw as the scene with no shot)
+ok    8: the same scene twice ends in the same state
+
+ballistic_check: 4 failed (31 checks)
+BALLISTIC: 4 check(s) failed

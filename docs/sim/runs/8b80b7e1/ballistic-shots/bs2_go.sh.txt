@@ -1,0 +1,24 @@
+#!/bin/sh
+# bs2_go.sh <scratchpad>: the full gate on bs2 (HEAD 8b80b7e1 + brief 4 to Game Design's ruling): data checks, lint, ratchets, parity (the golden with
+# the switch off), Rendering's 15. A fresh data folder; every run through tools/godot-run.sh; ONE Godot, below normal.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; O="$NS/bs2g"
+rm -rf "${NS:?}/bs2g"; mkdir -p "$O"
+cd "$NS/bs2" || exit 1
+case "$(pwd -P)" in */scratchpad/bs2) ;; *) echo refusing; exit 1 ;; esac
+export ORB_RUN_DATA="$NS/bs2gdata"
+rm -rf "${NS:?}/bs2gdata"
+node tools/validate.js > "$O/validate.txt" 2>&1; echo "validate: exit $?; $(tail -1 "$O/validate.txt")"
+node tools/trial-switches.mjs --check > "$O/trial.txt" 2>&1; echo "trial switches: exit $?; $(tail -1 "$O/trial.txt")"
+node tools/lint-determinism.mjs > "$O/lint.txt" 2>&1; echo "determinism lint: exit $?; $(tail -1 "$O/lint.txt" | cut -c1-120)"
+node tools/lint-godot-launch.mjs > "$O/launch.txt" 2>&1; echo "launch ratchet: exit $?; $(tail -1 "$O/launch.txt" | cut -c1-120)"
+node tools/ratchet-two-fighter.mjs > "$O/r2.txt" 2>&1; echo "two-fighter ratchet: exit $?; $(tail -1 "$O/r2.txt" | cut -c1-100)"
+node tools/ratchet-fighter-specific.mjs > "$O/rf.txt" 2>&1; echo "fighter-specific ratchet: exit $?; $(tail -1 "$O/rf.txt" | cut -c1-100)"
+timeout 900 bash tools/godot-run.sh --path . --import > "$O/import.txt" 2>&1; echo "import $?; parse errors $(grep -c 'Parse Error' "$O/import.txt")"
+s=$(date +%s); node tools/gate.mjs -- bash tools/godot-run.sh --path . --script res://sim/core/tools/parity.gd > "$O/parity.txt" 2>&1; echo "parity: exit $? in $(( $(date +%s) - s )) s; $(grep 'golden check\|SCRIPT ERROR lines' "$O/parity.txt" | tail -2 | tr '\n' ' ' | cut -c1-200)"
+grep -n "^FAIL" "$O/parity.txt" | head -8 | cut -c1-240
+echo "rows ok $(grep -c '^ok' "$O/parity.txt"), FAIL $(grep -c '^FAIL' "$O/parity.txt")"
+echo "== Rendering's 15"
+sh "$NS/rgates2.sh" "$NS/bs2" "$O/rg"
+echo bs2 gate done

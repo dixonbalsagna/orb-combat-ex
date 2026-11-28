@@ -19,6 +19,24 @@ class_name SimShots
 ## and where a wild shot goes.
 ## Timers are whole live ticks. A shot fired this tick sits at its start until the next tick, then moves.
 ## Nothing here draws from S.rng. Speeds and sizes are data/fight/shots.json.
+##
+## The ballistic model (the combat overhaul directive, section 2, steps 1 to 3, as Game Design ruled it: docs/design/ballistic-shots.md; shots.json
+## "ballistic".enabled, off on main). A shot whose kind has a row there is a body. Each live tick: gravity (a share of a launched fighter's,
+## SimFighter.DROP_GRAV), then drag, then a seeker turns toward its target by at most its turnDeg, then it moves; the ground and the water stop it where
+## its tick's path first meets them, and the fighters, the buildings and other shots meet it by touch (touchR, plus bodyR for a fighter) only on
+## the part of that path before. No new draws.
+##   SEEK  leaves on the solved lead for its target's velocity (or along the stick's line, given, with 15 degrees of help), at its row's speed (by
+##         its shooter's level with speedByLevel),
+##         and turns. One pass: once he is more than 90 degrees off its heading it stops seeking and flies on along its line under its gravity.
+##         Each tick it turns toward his place plus leadShare of the intercept lead for his velocity now (0.7: a target who holds his course is
+##         found, one who changes it late is missed). Its `left` is the ticks to arrival, worked out each tick (the director's block windows read it);
+##         its life is `life`.
+##   LOB   a solved arc peaking lob.apexBh body heights above the higher end, to a point, or to where a fighter will be if he keeps his velocity
+##         ("lobAt"). It lands where it meets the ground or the water.
+##   LINE  straight, with its row's gravity and drag.
+## Only crater.kinds crater (the charged shot): where it meets the ground, hit or miss, and at a fighter's feet when it hits him within
+## crater.atFeetWithinBh of the ground; a full one is crater.fullBh across in radius, others by their energy through World's law. A hit in the
+## air, a burst at the end of its life and every other kind's landing dig none. A mine and a wild deflected shot keep their old rules (step 5).
 
 const PATH: String = "res://data/fight/shots.json"
 const LINE: int = 0
@@ -40,6 +58,17 @@ static var scatter: bool = false    # a deflect sends the shot wild (else back a
 static var defl: Dictionary = {}    # ... nearMin, nearMax, farMin, farMax, farChance, awayChance, speedMul, minTicks, arcNear, arcFar, safeTicks, backCos
 static var mineCap: int = 0         # mines one fighter may have laid at once (one more fizzles his oldest)
 static var mineGap: float = 0.0     # a mine cannot be laid within this of another
+static var balOn: bool = false      # the ballistic model (shots.json "ballistic".enabled); off on main
+static var bal: Dictionary = {}     # ... kind -> {gravity (share), drag (share of speed lost a second), turn (degrees a tick), touch, tc, ts (cos, sin of turn)}
+static var balPass: bool = true     # ... seekEndsAtPass: a seeker stops seeking once he is behind it
+static var balLead: float = 0.0     # ... leadShare: a seeker steers for his place plus this share of the intercept lead (0 pursuit, 1 the full lead)
+static var balByLevel: bool = false # ... speedByLevel: a seeker's speed grows with its shooter's level as flat-out flight does
+static var balGround: bool = true   # ... stoppedByGround
+static var balWater: bool = true    # ... stoppedByWater
+static var balApex: float = 225.0   # ... lob.apexBh, in units
+static var balCrater: Dictionary = {}   # ... crater: {kinds: {kind: true}, fullE (the energy of a fullBh crater), byEnergy, atFeet (units)}
+static var ballisticOverride: int = -1  # tests only: -1 the data's switch, 0 off, 1 on
+const BAL_HELP_DEG: float = 15.0        # the stick's help toward the solved lead (the beam's)
 
 
 # ---------------------------------------------------------------- data
@@ -55,7 +84,12 @@ static func _ensure() -> void:
 		j = {}
 	var h := SimHash.Hasher.new()
 	h.text("shots")
-	FighterData._canon(h, j)
+	var hj = j
+	var bj = j.get("ballistic") if j is Dictionary else null
+	if bj is Dictionary and not (bj.get("enabled", false) == true):
+		hj = j.duplicate()
+		hj.erase("ballistic")   # an off switch's numbers play no part, so they stamp nothing (the golden's fightHash, a replay's data hash); on, they join the hash
+	FighterData._canon(h, hj)
 	_hash = h.hex()
 	cap = int(_num("cap", j.get("cap"), 1.0))
 	arriveTicks = int(_num("arriveTicks", j.get("arriveTicks"), 1.0))
@@ -109,6 +143,79 @@ static func _ensure() -> void:
 		_err("deflect: the distance bands must be ordered and above 0")
 	mineCap = int(_num("mineCap", j.get("mineCap", 0), 0.0))
 	mineGap = _num("mineGap", j.get("mineGap", 0.0), 0.0)
+	_loadBallistic(j.get("ballistic", {}))
+
+
+## shots.json "ballistic" (Game Design's, docs/design/ballistic-shots.md section 5). touchR falls back to the kind's r.
+static func _loadBallistic(bj) -> void:
+	bal = {}
+	balOn = false
+	balCrater = {"kinds": {}, "fullE": 0.0, "byEnergy": true, "atFeet": 0.0}
+	if not (bj is Dictionary):
+		return
+	balOn = bj.get("enabled", false) == true
+	balPass = bj.get("seekEndsAtPass", true) == true
+	balLead = clampf(_num("ballistic.leadShare", bj.get("leadShare", 0.0), 0.0), 0.0, 1.0)
+	balByLevel = bj.get("speedByLevel", false) == true
+	balGround = bj.get("stoppedByGround", true) == true
+	balWater = bj.get("stoppedByWater", true) == true
+	var lj = bj.get("lob", {})
+	balApex = _num("ballistic.lob.apexBh", lj.get("apexBh", 3.0) if lj is Dictionary else 3.0, 0.0) * 75.0
+	if lj is Dictionary and String(lj.get("apexAbove", "higherEnd")) != "higherEnd":
+		_err("ballistic.lob.apexAbove: only \"higherEnd\" is known")
+	var cj = bj.get("crater", {})
+	if cj is Dictionary:
+		for k in cj.get("kinds", []):
+			balCrater.kinds[String(k)] = true
+		var full: float = _num("ballistic.crater.fullBh", cj.get("fullBh", 2.0), 0.0) * 75.0
+		balCrater.fullE = (full / WorldCrater.R_BASE) * (full / WorldCrater.R_BASE)   # World's law: R = R_BASE * sqrt(E)
+		balCrater.byEnergy = cj.get("byEnergy", true) == true
+		balCrater.atFeet = _num("ballistic.crater.atFeetWithinBh", cj.get("atFeetWithinBh", 1.0), 0.0) * 75.0
+	var rows = bj.get("kinds", {})
+	if not (rows is Dictionary):
+		_err("ballistic.kinds: an object of kind rows is needed")
+		return
+	for name in rows:
+		if String(name).begins_with("_"):
+			continue
+		var where: String = "ballistic.kinds." + name + "."
+		if not kinds.has(name):
+			_err(where + " names no shot kind")
+			continue
+		var r: Dictionary = rows[name]
+		var turn: float = _num(where + "turnDeg", r.get("turnDeg", 0.0), 0.0)
+		var rad: float = turn * SimMathx.PI / 180.0
+		bal[name] = {"gravity": _num(where + "gravity", r.get("gravity", 0.0), 0.0), "drag": _num(where + "drag", r.get("drag", 0.0), 0.0),
+			"turn": turn, "touch": _num(where + "touchR", r.get("touchR", kinds[name].r), 0.0), "tc": SimDetMath.cos(rad), "ts": SimDetMath.sin(rad),
+			"speed": _num(where + "speed", r.get("speed", kinds[name].speed), 0.0)}   # (its own speed while the switch is on; the kind's otherwise)
+		if bal[name].drag >= 1.0 or turn >= 90.0:
+			_err(where + "drag must be below 1 and turnDeg below 90")
+	for k in balCrater.kinds:
+		if not kinds.has(k):
+			_err("ballistic.crater.kinds: " + k + " is no shot kind")
+
+
+## The ballistic model is on (the data's switch, or a test's override).
+static func ballistic() -> bool:
+	_ensure()
+	if ballisticOverride >= 0:
+		return ballisticOverride == 1
+	return balOn
+
+
+## Ballistic: a kind's speed (units a tick) for shooter f: its row's speed, and for a seeker (a row that turns) with speedByLevel and the power model on,
+## times flight.growth to f's level, as flat-out flight grows (Game Design, section 9: a bolt always outpaces an equal rival's flight by a quarter).
+static func balSpeed(S: SimState, kind: String, f) -> float:
+	var row: Dictionary = bal[kind]
+	var sp: float = float(row.speed)
+	if balByLevel and float(row.turn) > 0.0 and f != null and S != null and S.powerOn:
+		sp *= SimDetMath.pow(SimPower.flatGrowth, SimPower.level(f))
+	return sp
+
+
+## This shot flies by the ballistic model: the model on, its kind has a row, and it is not a mine or a wild deflected shot (step 5).
+static func _bal(sh) -> bool:
+	return ballistic() and bal.has(sh.kind) and sh.mode != MINE and not sh.wild
 
 
 static func dataHash() -> String:
@@ -178,6 +285,8 @@ static func fire(S: SimState, owner: int, kind: String, o: Dictionary = {}):
 	sh.group = int(o.get("group", 0))
 	sh.fresh = true
 	var sps: float = kd.speed * TPS   # units a second
+	if ballistic() and bal.has(kind) and kd.mine == null:
+		sps = balSpeed(S, kind, f) * TPS   # ballistic: its row's speed, by its shooter's level
 	# the spray: a seeded draw in [-1, 1) times the slope, from the match seed and the shot's id (no stream is read)
 	var off: float = 0.0
 	if o.has("spread"):
@@ -218,15 +327,22 @@ static func fire(S: SimState, owner: int, kind: String, o: Dictionary = {}):
 		sh.total = sh.left
 		sh.vx = (tdx + sh.ax) / (float(sh.left) / TPS)
 		sh.vy = (tdy + sh.ay) / (float(sh.left) / TPS)
-	elif o.has("px"):
+		if _bal(sh):
+			_aimSeek(sh, t, tdx + sh.ax, tdy + sh.ay, sps, o.get("stick"))
+	elif o.has("px") or (o.has("lobAt") and ballistic() and bal.has(kind)):
 		sh.mode = LOB
 		sh.x0 = sh.x
 		sh.y0 = sh.y
-		sh.px = SimWrap.wrap(float(o.px))
-		sh.py = float(o.get("py", sh.y))
+		if o.has("px"):
+			sh.px = SimWrap.wrap(float(o.px))
+			sh.py = float(o.get("py", sh.y))
 		sh.arc = kd.lobArc
 		sh.left = int(kd.lobTicks)
 		sh.total = sh.left
+		if _bal(sh):
+			if not o.has("px"):
+				_aimLob(sh, S.fighters[int(o.lobAt)], float(o.get("landDx", 0.0)))
+			_solveLob(sh)
 	else:
 		sh.mode = LINE
 		var ux0: float = float(o.get("ux", f.face))
@@ -249,6 +365,95 @@ static func fire(S: SimState, owner: int, kind: String, o: Dictionary = {}):
 	S.shots.append(sh)
 	SimFx.shotFire(S, sh)
 	return sh
+
+
+## Ballistic: a seeker's launch. Along the solved lead for its target's velocity (where a shot at this speed meets him if he keeps it; his place now
+## when it cannot catch him), or along the stick's line when one is given, helped onto the lead by up to 15 degrees. dx, dy: from the shot to its
+## aim point on him (the spray's offset in). Its `left` is the ticks to arrival; its life is that plus its kind's lifeTicks.
+static func _aimSeek(sh, t, dx: float, dy: float, sps: float, stick) -> void:
+	var ld: Array = _lead(dx, dy, float(t.vx), float(t.vy), sps)
+	var lx: float = float(ld[0])
+	var ly: float = float(ld[1])
+	var ll: float = SimDetMath.hypot(lx, ly)
+	var ux: float = lx / ll if ll > 0.0 else float(sh.vx)
+	var uy: float = ly / ll if ll > 0.0 else float(sh.vy)
+	if stick is Array and stick.size() == 2 and SimDetMath.hypot(float(stick[0]), float(stick[1])) > 0.0:
+		var sl: float = SimDetMath.hypot(float(stick[0]), float(stick[1]))
+		var sx: float = float(stick[0]) / sl
+		var sy: float = float(stick[1]) / sl
+		var hr: float = BAL_HELP_DEG * SimMathx.PI / 180.0
+		if sx * ux + sy * uy < SimDetMath.cos(hr):   # outside the help: the stick's line, turned 15 degrees toward the lead
+			var sg: float = 1.0 if sx * uy - sy * ux > 0.0 else -1.0
+			var cs: float = SimDetMath.cos(hr)
+			var sn: float = SimDetMath.sin(hr) * sg
+			ux = sx * cs - sy * sn
+			uy = sx * sn + sy * cs
+	var ul: float = SimDetMath.hypot(ux, uy)
+	if ul > 0.0:
+		sh.vx = ux / ul * sps
+		sh.vy = uy / ul * sps
+	sh.left = maxi(1, int(ceil(SimDetMath.hypot(dx, dy) / (sps / TPS))))
+	sh.total = sh.left
+	sh.life = int(kinds[sh.kind].lifeTicks) + sh.left   # it reaches him from any range in view (E7 under the switch), then has its kind's life to spare
+
+
+## The solved lead: from a shot at speed sps (units a second) to a point (dx, dy) away that moves at (tvx, tvy), the offset to where they meet if
+## both keep on; the point itself when the shot cannot catch it.
+static func _lead(dx: float, dy: float, tvx: float, tvy: float, sps: float) -> Array:
+	var a: float = tvx * tvx + tvy * tvy - sps * sps
+	var b: float = 2.0 * (dx * tvx + dy * tvy)
+	var c: float = dx * dx + dy * dy
+	var tt: float = -1.0
+	if absf(a) < 1e-9:
+		if b < 0.0:
+			tt = -c / b
+	else:
+		var disc: float = b * b - 4.0 * a * c
+		if disc >= 0.0:
+			var q: float = sqrt(disc)
+			var t1: float = (-b - q) / (2.0 * a)
+			var t2: float = (-b + q) / (2.0 * a)
+			tt = minf(t1, t2) if minf(t1, t2) > 0.0 else maxf(t1, t2)
+	if tt > 0.0:
+		return [dx + tvx * tt, dy + tvy * tt]
+	return [dx, dy]
+
+
+## Ballistic: a lob at fighter t lands where he will be at its landing if he keeps his velocity (his chest), landDx further along x (a lean).
+## The flight's time depends on the heights only, so a few rounds settle it.
+static func _aimLob(sh, t, landDx: float) -> void:
+	var g: float = SimFighter.DROP_GRAV * float(bal[sh.kind].gravity)
+	var tt: float = 0.0
+	for k in range(8):
+		var py: float = float(t.y) + chest + float(t.vy) * tt
+		if g <= 0.0:
+			break
+		var top: float = maxf(sh.y, py) + maxf(balApex, 1.0)
+		tt = sqrt(2.0 * (top - sh.y) / g) + sqrt(2.0 * (top - py) / g)
+	sh.px = SimWrap.wrap(float(t.x) + float(t.vx) * tt + landDx)
+	sh.py = float(t.y) + chest + float(t.vy) * tt
+
+
+## Ballistic: a lob's launch, solved so the arc under its gravity peaks lob.apexBh above the higher of its two ends and comes down on its point.
+## The flight's ticks go in `left` (and `total`); it lands where it meets the ground or the water; its life runs out at twice that, plus its kind's.
+static func _solveLob(sh) -> void:
+	var g: float = SimFighter.DROP_GRAV * float(bal[sh.kind].gravity)
+	var dx: float = SimWrap.sdx(sh.x, sh.px)
+	if g <= 0.0:   # no gravity: a straight line at its kind's speed
+		var d: float = SimDetMath.hypot(dx, sh.py - sh.y)
+		var sps: float = kinds[sh.kind].speed * TPS
+		sh.vx = dx / d * sps if d > 0.0 else 0.0
+		sh.vy = (sh.py - sh.y) / d * sps if d > 0.0 else 0.0
+		sh.left = maxi(1, int(ceil(d / kinds[sh.kind].speed))) if d > 0.0 else 1
+	else:
+		var top: float = maxf(sh.y, sh.py) + maxf(balApex, 1.0)
+		var up: float = sqrt(2.0 * g * (top - sh.y))
+		var tt: float = up / g + sqrt(2.0 * (top - sh.py) / g)   # up to the top, then down to the point
+		sh.vx = dx / tt
+		sh.vy = up
+		sh.left = maxi(1, int(ceil(tt * TPS)))
+	sh.total = sh.left
+	sh.life = sh.left * 2 + int(kinds[sh.kind].lifeTicks)
 
 
 ## Whole ticks for a shot to reach fighter t at the given speed (units a tick): at least 1, at most arriveTicks.
@@ -333,12 +538,22 @@ static func deflect(S: SimState, sh, newOwner: int) -> void:
 	sh.total = sh.left
 	sh.deflected += 1
 	sh.passed = 0
+	if _bal(sh):   # ballistic: sent back the way it came, it seeks its old owner by its turn rate, with a fresh life (step 5 reflects it properly)
+		sh.vx = -sh.vx
+		sh.vy = -sh.vy
+		sh.life = int(kinds[sh.kind].lifeTicks)
 
 
 ## A seeking shot loses its target (a dodge, or the director's call): it flies on as a straight shot at its last
 ## velocity, for the kind's life, and from then on the ground and the water stop it like any straight shot.
 static func release(_S: SimState, sh) -> void:
 	var kd: Dictionary = kinds[sh.kind]
+	if _bal(sh):   # ballistic: it flies on along its line, for what is left of its life (a straight shot's `left` is its life)
+		sh.mode = LINE
+		sh.tgt = -1
+		sh.left = maxi(sh.life, 1)
+		sh.total = maxi(sh.total, sh.left)
+		return
 	if SimDetMath.hypot(sh.vx, sh.vy) <= 0.0:   # released before it moved: straight ahead of its owner
 		sh.vx = (_S.fighters[sh.owner] if sh.owner >= 0 else SimCross.shooter(_S, sh)).face * kd.speed * TPS
 		sh.vy = 0.0
@@ -529,7 +744,24 @@ static func hitWorld(S: SimState, sh, cause: String) -> void:
 	if cause == "mine":
 		WorldBlast.mineBlast(S, sh.owner, sh.x, sh.y, sh.z)   # a mine's blast, on the ground or hanging in the air (the bowl fades with the height)
 		return
-	WorldBlast.shotHit(S, sh.owner, sh.kind, sh.x, sh.y, sh.z, sh.vx, sh.vy, cause, WorldBlast.chargeOf(sh), 1, outsider(S, sh))   # World's blast on the ground, the structures and the water; cause "air" for a burst where the shot's life ran out
+	WorldBlast.shotHit(S, sh.owner, sh.kind, sh.x, sh.y, sh.z, sh.vx, sh.vy, cause, WorldBlast.chargeOf(sh), 1, outsider(S, sh), craterOf(S, sh, cause) if _bal(sh) else -1.0)   # World's blast on the ground, the structures and the water; cause "air" for a burst where the shot's life ran out
+
+
+## Ballistic: the energy of the crater this shot digs where it ends (World's shotHit digs by it; 0 digs none). Only crater.kinds dig, and only on
+## the ground. A full one's radius is crater.fullBh; byEnergy, the shot's share of a full one's damage scales the energy (a tapped heavy, a Driver
+## level), and World's own tier and level factor stays on top (its craterEnergy at full charge over the kind's craterE).
+static func craterOf(S: SimState, sh, cause: String) -> float:
+	if cause != "ground" or not balCrater.kinds.has(sh.kind):
+		return 0.0
+	var share: float = 1.0
+	if balCrater.byEnergy:
+		share = clampf(sh.dmg / maxf(float(kinds[sh.kind].dmg) * SimDir.shotScale(), 0.000001), 0.0, 4.0)
+	var f = S.fighters[sh.owner] if sh.owner >= 0 else SimCross.shooter(S, sh)
+	var k: Dictionary = WorldBlast.data().get("kinds", {}).get(sh.kind, {})
+	var lift: float = 1.0
+	if not k.is_empty() and float(k.get("craterE", 0.0)) > 0.0 and f != null:
+		lift = WorldBlast.craterEnergy(S, f, k, 1.0) / float(k.craterE)
+	return float(balCrater.fullE) * share * lift
 
 
 # ---------------------------------------------------------------- the step
@@ -555,12 +787,15 @@ static func _stepRead(S: SimState, dt: float) -> void:
 	rad.resize(n)
 	var arrived: Array = []
 	arrived.resize(n)
+	var cut := PackedInt32Array()   # ballistic: what stopped the tick's path (1 the ground, 2 the water; 0 nothing)
+	cut.resize(n)
 	for i in range(n):
 		var sh = S.shots[i]
 		arrived[i] = false
 		mx[i] = 0.0
 		my[i] = 0.0
-		rad[i] = kinds[sh.kind].r
+		rad[i] = kinds[sh.kind].r if not _bal(sh) else float(bal[sh.kind].touch)
+		cut[i] = 0
 		if sh.inT == S.tick:   # 2v2: come over from another fight this tick: it starts on the next
 			continue
 		if sh.fresh or sh.dead:   # fired this tick: it starts to move on the next
@@ -578,6 +813,17 @@ static func _stepRead(S: SimState, dt: float) -> void:
 			continue
 		var ox: float = sh.x
 		var oy: float = sh.y
+		if _bal(sh):
+			var fl: Array = _fly(S, sh, dt)
+			arrived[i] = bool(fl[1])
+			var cu: Array = _cutPath(S, ox, oy, float(fl[0]), sh.y - oy, sh.z)   # where the tick's path first meets the ground or the water
+			cut[i] = int(cu[0])
+			if cut[i] != 0:
+				sh.x = SimWrap.wrap(ox + float(fl[0]) * float(cu[1]))
+				sh.y = oy + (sh.y - oy) * float(cu[1])
+			mx[i] = SimWrap.sdx(ox, sh.x) if cut[i] != 0 else float(fl[0])
+			my[i] = sh.y - oy
+			continue
 		if sh.mode == LINE:
 			sh.x = SimWrap.wrap(sh.x + sh.vx * dt)
 			sh.y += sh.vy * dt
@@ -736,7 +982,7 @@ static func _stepRead(S: SimState, dt: float) -> void:
 				var f = S.fighters[k]
 				if f.state == "intro" or f.out:
 					continue
-				var met: bool = arrived[i] and sh.mode == SEEK and sh.tgt == k and sh.ax * sh.ax + sh.ay * sh.ay <= r * r
+				var met: bool = arrived[i] and sh.mode == SEEK and sh.tgt == k and sh.ax * sh.ax + sh.ay * sh.ay <= r * r and not _bal(sh)   # (ballistic: only by touch)
 				if not met:
 					# the fighter's centre against the tick's segment, from the segment's start
 					var fy: float = f.y + chest - (sh.y - my[i])
@@ -753,6 +999,8 @@ static func _stepRead(S: SimState, dt: float) -> void:
 					hitOne = true
 					var dn: int = sh.deflected
 					if hitFighter(S, sh, f):
+						if _bal(sh) and balCrater.kinds.has(sh.kind) and f.y - WorldTerrain.groundY(S, f.x) <= float(balCrater.atFeet):   # a crater at his feet
+							WorldBlast.shotHit(S, sh.owner, sh.kind, f.x, WorldTerrain.groundY(S, f.x), sh.z, sh.vx, sh.vy, "ground", WorldBlast.chargeOf(sh), 1, outsider(S, sh), craterOf(S, sh, "ground"))
 						end(S, sh, "hit")
 					elif sh.deflected == dn:   # (not if he deflected it: it is already on its way, back or wild)
 						sh.passed |= 1 << k   # he let it pass: it flies on, and is not offered to him again
@@ -768,14 +1016,26 @@ static func _stepRead(S: SimState, dt: float) -> void:
 			if SimCross.shot(S, sh, mx[i], my[i], r):
 				gone.append(sh)   # it's gone over to the fight of the enemy it met
 				continue
-		if structures and (sh.mode == LINE or sh.mode == LOB):
+		if structures and (sh.mode == LINE or sh.mode == LOB or _bal(sh)):
 			var hb: int = _building(S, sh, mx[i], my[i], rad[i])
 			if hb >= 0:
 				if hitStructure(S, sh, S.buildings[hb]):
 					end(S, sh, "building")
 					continue
 				sh.lastB = hb   # let through: it is not offered to this building again
-		if sh.mode == LOB and sh.wild:
+		if _bal(sh):
+			# ballistic: the ground and the water stop it where its path met them; the end of its life bursts it in the air (no crater)
+			if cut[i] == 1:
+				sh.y = WorldTerrain.groundY(S, sh.x)
+				hitWorld(S, sh, "ground")
+				end(S, sh, "ground")
+			elif cut[i] == 2:
+				hitWorld(S, sh, "water")
+				end(S, sh, "water")
+			elif arrived[i]:
+				hitWorld(S, sh, "air")
+				end(S, sh, "life")
+		elif sh.mode == LOB and sh.wild:
 			# a wild shot lands where it meets the ground or the water, at its spot or before it
 			var gy: float = WorldTerrain.groundY(S, sh.x)
 			var wy: float = WorldWater.surfaceAt(S, sh.x)
@@ -805,6 +1065,106 @@ static func _stepRead(S: SimState, dt: float) -> void:
 		if not sh.dead and (gone.is_empty() or not gone.has(sh)):
 			live.append(sh)
 	S.shots = live
+
+
+## Ballistic: one live tick of a shot's flight (gravity, drag, a seeker's turn, then the move). Returns [this tick's movement in x (unwrapped), whether
+## its time is up]. One pass: a seeker whose target is more than 90 degrees off its heading stops seeking and flies on (release).
+static func _fly(S: SimState, sh, dt: float) -> Array:
+	var row: Dictionary = bal[sh.kind]
+	var g: float = SimFighter.DROP_GRAV * float(row.gravity)
+	var vx: float = sh.vx
+	var vy: float = sh.vy - g * dt
+	if float(row.drag) > 0.0:
+		var keep: float = SimDetMath.pow(1.0 - float(row.drag), dt)
+		vx *= keep
+		vy *= keep
+	if sh.mode == SEEK and sh.tgt >= 0 and float(row.turn) > 0.0:
+		var t = S.fighters[sh.tgt]
+		var dx: float = SimWrap.sdx(sh.x, t.x) + sh.ax
+		var dy: float = t.y + chest + sh.ay - sh.y
+		var dot: float = vx * dx + vy * dy
+		var vl: float = SimDetMath.hypot(vx, vy)
+		var dl: float = SimDetMath.hypot(dx, dy)
+		if (dot <= 0.0 and balPass) or vl <= 0.0 or dl <= 0.0:
+			release(S, sh)   # he is behind it (more than 90 degrees off its heading): it stops seeking, and never comes back
+		else:
+			if balLead > 0.0:   # it steers for his place plus leadShare of the lead for his velocity now (Game Design's ruling A)
+				var ld: Array = _lead(dx, dy, float(t.vx), float(t.vy), vl)
+				dx += (float(ld[0]) - dx) * balLead
+				dy += (float(ld[1]) - dy) * balLead
+				dl = SimDetMath.hypot(dx, dy)
+				dot = vx * dx + vy * dy
+		if sh.mode != SEEK or dl <= 0.0:
+			pass
+		elif dot >= float(row.tc) * vl * dl:
+			vx = dx / dl * vl   # within this tick's turn: straight for it
+			vy = dy / dl * vl
+		else:
+			var sg: float = 1.0 if vx * dy - vy * dx > 0.0 else -1.0
+			var c: float = float(row.tc)
+			var s: float = float(row.ts) * sg
+			var nx: float = vx * c - vy * s
+			vy = vx * s + vy * c
+			vx = nx
+	elif sh.mode == SEEK and sh.tgt >= 0:
+		release(S, sh)   # a kind that cannot turn does not seek
+	var mvx: float = vx * dt
+	var mvy: float = vy * dt + 0.5 * g * dt * dt   # with the velocity at the tick's end, the half-step of gravity back: a constant fall is exact
+	sh.vx = vx
+	sh.vy = vy
+	sh.x = SimWrap.wrap(sh.x + mvx)
+	sh.y += mvy
+	var up: bool = false
+	if sh.mode == LINE:
+		up = sh.left <= 1
+		sh.left -= 1
+	else:
+		up = sh.life <= 1
+		sh.life -= 1
+		if sh.mode == SEEK and sh.tgt >= 0:
+			var t2 = S.fighters[sh.tgt]
+			var sp: float = SimDetMath.hypot(vx, vy) * dt
+			var rd: float = SimDetMath.hypot(SimWrap.sdx(sh.x, t2.x) + sh.ax, t2.y + chest + sh.ay - sh.y)
+			sh.left = maxi(1, int(ceil(rd / sp))) if sp > 0.0 else sh.left
+		else:
+			sh.left = maxi(sh.left - 1, 0)   # a lob: the solved flight's ticks still to go
+	return [mvx, up]
+
+
+## Ballistic: where the tick's path from (ox, oy) by (mvx, mvy) first meets the ground (stoppedByGround) or the water (stoppedByWater). The ground
+## is a straight line between strip columns, so the path is tested at each column boundary it crosses and at its end, and the meeting is put where the
+## line between the last sample above and the first below crosses. Returns [0 nothing, 1 the ground, 2 the water; the share of the path there].
+static func _cutPath(S: SimState, ox: float, oy: float, mvx: float, mvy: float, z: float) -> Array:
+	if not balGround and not balWater:
+		return [0, 1.0]
+	var ps: Array = []
+	if mvx != 0.0:
+		var c0: int = int(floor(ox / SimConst.COL))
+		var c1: int = int(floor((ox + mvx) / SimConst.COL))
+		if mvx > 0.0:
+			for c in range(c0 + 1, c1 + 1):
+				ps.append((float(c) * SimConst.COL - ox) / mvx)
+		else:
+			for c in range(c0, c1, -1):
+				ps.append((float(c) * SimConst.COL - ox) / mvx)
+	ps.append(1.0)
+	var pp: float = 0.0
+	var gp: float = oy - WorldTerrain.groundY(S, ox, z)
+	var wp: float = oy - WorldWater.surfaceAt(S, ox)
+	for q in ps:
+		var pq: float = float(q)
+		var x: float = SimWrap.wrap(ox + mvx * pq)
+		var y: float = oy + mvy * pq
+		var gq: float = y - WorldTerrain.groundY(S, x, z)
+		var wq: float = y - WorldWater.surfaceAt(S, x)
+		if balGround and gq <= 0.0:
+			return [1, pp + (pq - pp) * gp / (gp - gq) if gp > 0.0 else pp]
+		if balWater and wq < 0.0:
+			return [2, pp + (pq - pp) * wp / (wp - wq) if wp >= 0.0 else pp]
+		pp = pq
+		gp = gq
+		wp = wq
+	return [0, 1.0]
 
 
 ## The time s in [0, 1] at which the point (rx, ry) + s (vx, vy) is nearest the origin.

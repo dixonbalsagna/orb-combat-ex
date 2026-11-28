@@ -57,9 +57,9 @@ static func _load() -> void:
 ## A shot of the given kind, fired by slot, ended at (x, y, z) moving at (vx, vy) units a second, against the ground (cause "ground") or the
 ## water (cause "water"). Returns {"crater": the record or null, "levelled": buildings levelled}. shooter: the body that
 ## fired a shot from outside (Simulation's cross-fights, slot -1), read in place of slot's.
-static func shotHit(S: SimState, slot: int, kind: String, x: float, y: float, z: float, vx: float, vy: float, cause: String, charge: float = 1.0, capLeft: int = 1, shooter = null) -> Dictionary:
+static func shotHit(S: SimState, slot: int, kind: String, x: float, y: float, z: float, vx: float, vy: float, cause: String, charge: float = 1.0, capLeft: int = 1, shooter = null, craterE: float = -1.0) -> Dictionary:
 	SimField.far()
-	var r: Dictionary = _shotHitRead(S, slot, kind, x, y, z, vx, vy, cause, charge, capLeft, shooter)
+	var r: Dictionary = _shotHitRead(S, slot, kind, x, y, z, vx, vy, cause, charge, capLeft, shooter, craterE)
 	SimField.near()
 	return r
 
@@ -86,7 +86,9 @@ static func craterEnergy(S: SimState, f, k: Dictionary, charge: float) -> float:
 	return e * float(data().tierEnergy[clampi(int(f.tier), 1, 4) - 1])
 
 
-static func _shotHitRead(S: SimState, slot: int, kind: String, x: float, y: float, z: float, vx: float, vy: float, cause: String, charge: float = 1.0, capLeft: int = 1, shooter = null) -> Dictionary:
+## craterE: the crater's energy when the caller sets it (Simulation's ballistic shots: only the charged shot digs, sized by its energy; 0 digs none),
+## -1 for the kind's own (craterEnergy). The rest of the blast is the same either way.
+static func _shotHitRead(S: SimState, slot: int, kind: String, x: float, y: float, z: float, vx: float, vy: float, cause: String, charge: float = 1.0, capLeft: int = 1, shooter = null, craterE: float = -1.0) -> Dictionary:
 	var res := {"crater": null, "levelled": 0}
 	var D: Dictionary = data()
 	if D.is_empty() or not D.kinds.has(kind) or (shooter == null and (slot < 0 or slot >= S.fighters.size())):
@@ -100,7 +102,7 @@ static func _shotHitRead(S: SimState, slot: int, kind: String, x: float, y: floa
 		return res
 	var g: float = WorldTerrain.groundY(S, x, z)
 	var sp: float = maxf(SimDetMath.hypot(vx, vy), 0.000001)
-	var E: float = craterEnergy(S, f, k, charge)
+	var E: float = craterEnergy(S, f, k, charge) if craterE < 0.0 else craterE
 	var air: float = maxf(0.0, y - g)   # a burst above the ground (a mine in the air, a shot that ran out of life): the bowl fades with the height
 	if air > 0.0:
 		E *= maxf(0.0, 1.0 - air / (float(k.get("airReach", 6.0)) * 75.0))

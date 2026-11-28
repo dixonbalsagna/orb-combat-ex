@@ -1,0 +1,60 @@
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8", newline="").read()
+new3 = open(sys.argv[2], encoding="utf-8").read()
+a = s.index("func _row3and4() -> void:")
+b = s.index("# ================================================================ 5 and 7 (batch): three computer matches")
+s = s[:a] + new3 + s[b:]
+def sub(old, new, count=1):
+    global s
+    assert s.count(old) == count, (old[:80], s.count(old))
+    s = s.replace(old, new)
+# _sidestep takes the distance
+sub('''func _sidestep(kind: String, v: int, move: Callable) -> Dictionary:
+	var S := _sim()
+	var x0: float = _dryX(S, 3200.0, 0.0)
+	var y: float = _top(S, x0, 3000.0) + 3000.0 + 37.0 * float(v)   # high enough that a dash held downward to the end stays clear of the ground
+	var dir: float = 1.0 if v % 2 == 0 else -1.0
+	var x1: float = x0 + 2400.0''', '''func _sidestep(kind: String, v: int, move: Callable, dist: float = 2400.0) -> Dictionary:
+	var S := _sim()
+	var x0: float = _dryX(S, 3200.0, 0.0)
+	var y: float = _top(S, x0, 3000.0) + 6000.0 + 37.0 * float(v)   # high enough that a dash held downward to the end stays clear of the ground
+	var dir: float = 1.0 if v % 2 == 0 else -1.0
+	var x1: float = x0 + dist''')
+# row 2: flyers up to flat out at his level (level 0 here), crossing, toward and partly away
+sub('''			# still, or flying a straight line clear of the ground: up and away, up and toward, level away, level toward, steeply up
+			var dirs: Array = [[0.2, 0.45], [-0.2, 0.45], [0.45, 0.0], [-0.45, 0.0], [0.0, 0.5]]
+			var dv: Array = dirs[(i / 2) % dirs.size()]
+			var vx1: float = 0.0 if i % 2 == 0 else float(dv[0]) * sps
+			var vy1: float = 0.0 if i % 2 == 0 else float(dv[1]) * sps''', '''			# still, or flying a straight line at up to flat out (section 9: any speed up to flat out at his level; level 0 here): [angle from straight
+			# away, share of flat out]: across at 90, toward at 120, partly away at 60, across at half speed, toward at three quarters
+			var dirs: Array = [[90.0, 1.0], [120.0, 1.0], [60.0, 0.5], [90.0, 0.5], [120.0, 0.75]]
+			var dv: Array = dirs[(i / 2) % dirs.size()]
+			var ang: float = float(dv[0]) * SimMathx.PI / 180.0
+			var sp1: float = float(dv[1]) * _flatOut(0.0)
+			var vx1: float = 0.0 if i % 2 == 0 else SimDetMath.cos(ang) * sp1
+			var vy1: float = 0.0 if i % 2 == 0 else SimDetMath.sin(ang) * sp1''')
+sub('''			var y: float = _top(S, x0, d + 600.0) + 600.0''', '''			var y: float = _top(S, x0, d + 600.0) + 1500.0''')
+sub('''		_ok(hits == 10, "2: a %s hits a still or straight-flying target from 600 to 6,000 units: %d of 10%s" % [kind, hits, why])''',
+    '''		_ok(hits == 10, "2: a %s hits a still target, or one flying straight at up to flat out, from 600 to 6,000 units: %d of 10%s" % [kind, hits, why])''')
+# the runner rows after row 3
+sub('''	_row3and4()
+	_row5()''', '''	_row3and4()
+	_rowRunner()
+	_row5()''')
+sub('''	_measureK()
+	_row2()''', '''	var P := _sim()
+	print("the power model is %s on the arena; flight growth %.3f; bolt and arc fly %.0f units a tick at level 0" % ["on" if P.powerOn else "OFF", SimPower.flatGrowth, float(SimShots.bal.bolt.speed)])
+	SimCore.dispose(P)
+	_measureK()
+	_row2()''')
+# the header: rows by section 9
+sub('''##   3  the late change of course (section 8), from 2,400 units with LT's ramp held 15 ticks: the bolt is dodged for a run of 10 or more starts in
+##      its last 18 ticks, the charged shot 12 in its last 20; a dash begun earlier is hit when held to arrival or stopped before those ticks; slips
+##      and brawl steps: at most 12 of 240 dodge a bolt, all in its last 6 ticks''', '''##   3  the late change of course (sections 8 and 9), LT's ramp held 15 ticks: from 2,400 the bolt is dodged for a run of 10 or more starts in its last
+##      18 ticks, the charged shot 12 in its last 20; from 1,200 and 2,400 a dash begun more than 12 ticks before a bolt arrives and held to arrival
+##      is hit; a dash pressed before a charged shot leaves and held is hit; slips and brawl steps: at most 12 of 240 dodge a bolt, all in its last 6
+##   runner (section 9), at levels 0, about 0.53 and 1, both fighters at that level: flat out straight away from 900 back is caught by a bolt, and
+##      flat out across at 90 degrees from 2,400, held from before the fire, is hit, 10 of 10 each''')
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("check: section 9 rows in")

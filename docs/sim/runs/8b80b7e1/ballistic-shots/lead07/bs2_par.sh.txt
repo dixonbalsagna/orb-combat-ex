@@ -1,0 +1,21 @@
+#!/bin/sh
+# bs2_par.sh <scratchpad>: after the leadShare re-cut: data checks, lint, ratchets and parity (the golden with the switch off) on bs2. Fresh data folder,
+# through tools/godot-run.sh, ONE Godot, below normal.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; O="$NS/bs2p"
+rm -rf "${NS:?}/bs2p"; mkdir -p "$O"
+cd "$NS/bs2" || exit 1
+case "$(pwd -P)" in */scratchpad/bs2) ;; *) echo refusing; exit 1 ;; esac
+export ORB_RUN_DATA="$NS/bs2pdata"
+rm -rf "${NS:?}/bs2pdata"
+node tools/validate.js > "$O/validate.txt" 2>&1; echo "validate: exit $?; $(tail -1 "$O/validate.txt")"
+node tools/trial-switches.mjs --check > "$O/trial.txt" 2>&1; echo "trial switches: exit $?; $(tail -1 "$O/trial.txt")"
+node tools/lint-determinism.mjs > "$O/lint.txt" 2>&1; echo "determinism lint: exit $?; $(tail -1 "$O/lint.txt" | cut -c1-100)"
+node tools/lint-godot-launch.mjs > "$O/launch.txt" 2>&1; echo "launch ratchet: exit $?; $(tail -1 "$O/launch.txt" | cut -c1-100)"
+node tools/ratchet-two-fighter.mjs > "$O/r2.txt" 2>&1; echo "two-fighter ratchet: exit $?"
+node tools/ratchet-fighter-specific.mjs > "$O/rf.txt" 2>&1; echo "fighter-specific ratchet: exit $?"
+timeout 900 bash tools/godot-run.sh --path . --import > "$O/import.txt" 2>&1; echo "import $?; parse errors $(grep -c 'Parse Error' "$O/import.txt")"
+s=$(date +%s); node tools/gate.mjs -- bash tools/godot-run.sh --path . --script res://sim/core/tools/parity.gd > "$O/parity.txt" 2>&1; echo "parity: exit $? in $(( $(date +%s) - s )) s; $(grep 'golden check\|SCRIPT ERROR lines' "$O/parity.txt" | tail -2 | tr '\n' ' ' | cut -c1-200)"
+echo "rows ok $(grep -c '^ok' "$O/parity.txt"), FAIL $(grep -c '^FAIL' "$O/parity.txt")"
+echo par done

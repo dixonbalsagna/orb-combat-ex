@@ -1,0 +1,56 @@
+import sys
+# ballistic2_cut.py <tree>: the tick's path against the ground and the water, exactly: at every column boundary it crosses and at its end
+# (the ground is a straight line between columns, so a contact can only first show there), the crossing interpolated between samples.
+t = sys.argv[1]
+p = t + "/sim/core/shots.gd"
+s = open(p, encoding="utf-8", newline="").read()
+def sub(old, new):
+    global s
+    assert s.count(old) == 1, old[:70]
+    s = s.replace(old, new)
+sub('''const BAL_STEP: float = 16.0            # units between the samples of a tick's path against the ground and the water
+''', '')
+sub('''			var cu: Array = _cutPath(S, ox, oy, float(fl[0]), sh.y - oy)   # where the tick's path first meets the ground or the water
+''', '''			var cu: Array = _cutPath(S, ox, oy, float(fl[0]), sh.y - oy, sh.z)   # where the tick's path first meets the ground or the water
+''')
+start = s.index("## Ballistic: where the tick's path from (ox, oy) by (mvx, mvy) first meets the ground")
+end_ = s.index("## The time s in [0, 1] at which the point (rx, ry) + s (vx, vy) is nearest the origin.")
+s = s[:start] + '''## Ballistic: where the tick's path from (ox, oy) by (mvx, mvy) first meets the ground (stoppedByGround) or the water (stoppedByWater). The ground
+## is a straight line between strip columns, so the path is tested at each column boundary it crosses and at its end, and the meeting is put where the
+## line between the last sample above and the first below crosses. Returns [0 nothing, 1 the ground, 2 the water; the share of the path there].
+static func _cutPath(S: SimState, ox: float, oy: float, mvx: float, mvy: float, z: float) -> Array:
+	if not balGround and not balWater:
+		return [0, 1.0]
+	var ps: Array = []
+	if mvx != 0.0:
+		var c0: int = int(floor(ox / SimConst.COL))
+		var c1: int = int(floor((ox + mvx) / SimConst.COL))
+		if mvx > 0.0:
+			for c in range(c0 + 1, c1 + 1):
+				ps.append((float(c) * SimConst.COL - ox) / mvx)
+		else:
+			for c in range(c0, c1, -1):
+				ps.append((float(c) * SimConst.COL - ox) / mvx)
+	ps.append(1.0)
+	var pp: float = 0.0
+	var gp: float = oy - WorldTerrain.groundY(S, ox, z)
+	var wp: float = oy - WorldWater.surfaceAt(S, ox)
+	for q in ps:
+		var pq: float = float(q)
+		var x: float = SimWrap.wrap(ox + mvx * pq)
+		var y: float = oy + mvy * pq
+		var gq: float = y - WorldTerrain.groundY(S, x, z)
+		var wq: float = y - WorldWater.surfaceAt(S, x)
+		if balGround and gq <= 0.0:
+			return [1, pp + (pq - pp) * gp / (gp - gq) if gp > 0.0 else pp]
+		if balWater and wq < 0.0:
+			return [2, pp + (pq - pp) * wp / (wp - wq) if wp >= 0.0 else pp]
+		pp = pq
+		gp = gq
+		wp = wq
+	return [0, 1.0]
+
+
+''' + s[end_:]
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("cut path: exact by columns")

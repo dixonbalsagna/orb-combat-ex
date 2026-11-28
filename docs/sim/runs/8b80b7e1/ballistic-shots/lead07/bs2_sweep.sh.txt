@@ -1,0 +1,15 @@
+#!/bin/sh
+# bs2_sweep.sh <scratchpad>: the ballistic check at leadShare 0.7, 0.8, 0.9 and 1.0 (Game Design's lever), one run at a time, below normal.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; O="$NS/bs2o"; mkdir -p "$O"
+cd "$NS/bs2" || exit 1
+case "$(pwd -P)" in */scratchpad/bs2) ;; *) echo refusing; exit 1 ;; esac
+export ORB_RUN_DATA="$NS/bs2data"
+cp "$NS/kick/ballistic_check.gd" sim/core/tools/ballistic_check.gd
+for L in 0.7 0.8 0.9 1.0; do
+  timeout 900 bash tools/godot-run.sh --path . --script res://sim/core/tools/ballistic_check.gd -- --lead=$L > "$O/sweep_$L.txt" 2>&1
+  echo "== leadShare $L: exit $?"
+  grep -E "^FAIL|^  bolt:|^  charged:|slips|^ok    2|SCRIPT ERROR" "$O/sweep_$L.txt" | cut -c1-420
+done
+echo sweep done

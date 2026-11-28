@@ -186,6 +186,8 @@ static func fireAt(S: SimState, A, kind: String, D, o: Dictionary = {}):
 	sh.total = sh.left
 	sh.vx = SimWrap.sdx(sh.x, D.x) / (float(sh.left) / SimShots.TPS)
 	sh.vy = (D.y + SimShots.chest - sh.y) / (float(sh.left) / SimShots.TPS)
+	if SimShots._bal(sh):   # ballistic: on the solved lead at its kind's speed, with its kind's life (SimShots.fire's rule)
+		SimShots._aimSeek(sh, D, SimWrap.sdx(sh.x, D.x), D.y + SimShots.chest - sh.y, SimShots.balSpeed(r, kind, A) * SimShots.TPS, null)
 	sh.fresh = false
 	sh.inT = S.tick   # it starts on its fight's next tick, whichever order the fights step in
 	r.shots.append(sh)

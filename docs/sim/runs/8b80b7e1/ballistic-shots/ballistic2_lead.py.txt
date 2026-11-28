@@ -1,0 +1,94 @@
+import sys
+# ballistic2_lead.py <tree>: a seeker steers toward the solved lead each tick (where it meets him if he keeps his velocity), not his place now:
+# a straight-flying target is then a collision course with no turn, and a change of course is what it has to turn for.
+t = sys.argv[1]
+p = t + "/sim/core/shots.gd"
+s = open(p, encoding="utf-8", newline="").read()
+def sub(old, new):
+    global s
+    assert s.count(old) == 1, old[:70]
+    s = s.replace(old, new)
+# a shared lead helper, and _aimSeek uses it
+sub('''static func _aimSeek(sh, t, dx: float, dy: float, sps: float, stick) -> void:
+	var tvx: float = float(t.vx)
+	var tvy: float = float(t.vy)
+	var a: float = tvx * tvx + tvy * tvy - sps * sps
+	var b: float = 2.0 * (dx * tvx + dy * tvy)
+	var c: float = dx * dx + dy * dy
+	var tt: float = -1.0
+	if absf(a) < 1e-9:
+		if b < 0.0:
+			tt = -c / b
+	else:
+		var disc: float = b * b - 4.0 * a * c
+		if disc >= 0.0:
+			var q: float = sqrt(disc)
+			var t1: float = (-b - q) / (2.0 * a)
+			var t2: float = (-b + q) / (2.0 * a)
+			tt = minf(t1, t2) if minf(t1, t2) > 0.0 else maxf(t1, t2)
+	var lx: float = dx + tvx * tt if tt > 0.0 else dx
+	var ly: float = dy + tvy * tt if tt > 0.0 else dy
+	var ll: float = SimDetMath.hypot(lx, ly)
+''', '''static func _aimSeek(sh, t, dx: float, dy: float, sps: float, stick) -> void:
+	var ld: Array = _lead(dx, dy, float(t.vx), float(t.vy), sps)
+	var lx: float = float(ld[0])
+	var ly: float = float(ld[1])
+	var ll: float = SimDetMath.hypot(lx, ly)
+''')
+sub('''## Ballistic: a lob at fighter t lands where he will be''', '''## The solved lead: from a shot at speed sps (units a second) to a point (dx, dy) away that moves at (tvx, tvy), the offset to where they meet if
+## both keep on; the point itself when the shot cannot catch it.
+static func _lead(dx: float, dy: float, tvx: float, tvy: float, sps: float) -> Array:
+	var a: float = tvx * tvx + tvy * tvy - sps * sps
+	var b: float = 2.0 * (dx * tvx + dy * tvy)
+	var c: float = dx * dx + dy * dy
+	var tt: float = -1.0
+	if absf(a) < 1e-9:
+		if b < 0.0:
+			tt = -c / b
+	else:
+		var disc: float = b * b - 4.0 * a * c
+		if disc >= 0.0:
+			var q: float = sqrt(disc)
+			var t1: float = (-b - q) / (2.0 * a)
+			var t2: float = (-b + q) / (2.0 * a)
+			tt = minf(t1, t2) if minf(t1, t2) > 0.0 else maxf(t1, t2)
+	if tt > 0.0:
+		return [dx + tvx * tt, dy + tvy * tt]
+	return [dx, dy]
+
+
+## Ballistic: a lob at fighter t lands where he will be''')
+# _fly: the pass is read against his place now; the turn goes toward the lead
+sub('''		var dot: float = vx * dx + vy * dy
+		var vl: float = SimDetMath.hypot(vx, vy)
+		var dl: float = SimDetMath.hypot(dx, dy)
+		if (dot <= 0.0 and balPass) or vl <= 0.0 or dl <= 0.0:
+			release(S, sh)   # he is behind it: it stops seeking, and never comes back
+		elif dot >= float(row.tc) * vl * dl:
+			vx = dx / dl * vl   # within this tick's turn: straight at him
+			vy = dy / dl * vl
+		else:
+			var sg: float = 1.0 if vx * dy - vy * dx > 0.0 else -1.0
+''', '''		var dot: float = vx * dx + vy * dy
+		var vl: float = SimDetMath.hypot(vx, vy)
+		var dl: float = SimDetMath.hypot(dx, dy)
+		if (dot <= 0.0 and balPass) or vl <= 0.0 or dl <= 0.0:
+			release(S, sh)   # he is behind it (more than 90 degrees off its heading): it stops seeking, and never comes back
+		else:
+			var ld: Array = _lead(dx, dy, float(t.vx), float(t.vy), vl)   # it steers for where it meets him if he keeps his velocity
+			dx = float(ld[0])
+			dy = float(ld[1])
+			dl = SimDetMath.hypot(dx, dy)
+			dot = vx * dx + vy * dy
+		if sh.mode != SEEK or dl <= 0.0:
+			pass
+		elif dot >= float(row.tc) * vl * dl:
+			vx = dx / dl * vl   # within this tick's turn: straight on
+			vy = dy / dl * vl
+		else:
+			var sg: float = 1.0 if vx * dy - vy * dx > 0.0 else -1.0
+''')
+s = s.replace("##         Its `left` is the ticks to arrival, worked out each tick (the director's block windows read it); its life is `life`.",
+              "##         Each tick it steers for the solved lead (a straight-flying target is a collision course). Its `left` is the ticks to arrival, worked out\n##         each tick (the director's block windows read it); its life is `life`.")
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("lead steering in")

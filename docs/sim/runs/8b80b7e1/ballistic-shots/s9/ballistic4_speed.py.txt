@@ -1,0 +1,78 @@
+import sys, json
+# ballistic4_speed.py <tree>: Game Design's section 9. A kind's row may carry its own speed while the switch is on (bolt and arc 73 units a tick),
+# and speedByLevel: a seeker's speed (a kind whose row turns: bolt, arc, charged) is its speed times flight.growth (SimPower.flatGrowth, 2.305)
+# to its shooter's level (SimPower.level), the factor flat-out flight grows by, with the power model on. Lobs, mines and shards keep their speed.
+t = sys.argv[1]
+p = t + "/sim/core/shots.gd"
+s = open(p, encoding="utf-8", newline="").read()
+def sub(old, new, count=1):
+    global s
+    assert s.count(old) == count, (old[:80], s.count(old))
+    s = s.replace(old, new)
+sub('''static var balLead: float = 0.0     # ... leadShare: a seeker steers for his place plus this share of the intercept lead (0 pursuit, 1 the full lead)
+''', '''static var balLead: float = 0.0     # ... leadShare: a seeker steers for his place plus this share of the intercept lead (0 pursuit, 1 the full lead)
+static var balByLevel: bool = false # ... speedByLevel: a seeker's speed grows with its shooter's level as flat-out flight does
+''')
+sub('''	balLead = clampf(_num("ballistic.leadShare", bj.get("leadShare", 0.0), 0.0), 0.0, 1.0)
+''', '''	balLead = clampf(_num("ballistic.leadShare", bj.get("leadShare", 0.0), 0.0), 0.0, 1.0)
+	balByLevel = bj.get("speedByLevel", false) == true
+''')
+sub('''			"turn": turn, "touch": _num(where + "touchR", r.get("touchR", kinds[name].r), 0.0), "tc": SimDetMath.cos(rad), "ts": SimDetMath.sin(rad)}
+''', '''			"turn": turn, "touch": _num(where + "touchR", r.get("touchR", kinds[name].r), 0.0), "tc": SimDetMath.cos(rad), "ts": SimDetMath.sin(rad),
+			"speed": _num(where + "speed", r.get("speed", kinds[name].speed), 0.0)}   # (its own speed while the switch is on; the kind's otherwise)
+''')
+sub('''## This shot flies by the ballistic model: the model on, its kind has a row, and it is not a mine or a wild deflected shot (step 5).
+''', '''## Ballistic: a kind's speed (units a tick) for shooter f: its row's speed, and for a seeker (a row that turns) with speedByLevel and the power model on,
+## times flight.growth to f's level, as flat-out flight grows (Game Design, section 9: a bolt always outpaces an equal rival's flight by a quarter).
+static func balSpeed(S: SimState, kind: String, f) -> float:
+	var row: Dictionary = bal[kind]
+	var sp: float = float(row.speed)
+	if balByLevel and float(row.turn) > 0.0 and f != null and S != null and S.powerOn:
+		sp *= SimDetMath.pow(SimPower.flatGrowth, SimPower.level(f))
+	return sp
+
+
+## This shot flies by the ballistic model: the model on, its kind has a row, and it is not a mine or a wild deflected shot (step 5).
+''')
+sub('''	var sps: float = kd.speed * TPS   # units a second
+''', '''	var sps: float = kd.speed * TPS   # units a second
+	if ballistic() and bal.has(kind) and kd.mine == null:
+		sps = balSpeed(S, kind, f) * TPS   # ballistic: its row's speed, by its shooter's level
+''')
+s = s.replace("##   SEEK  leaves on the solved lead for its target's velocity (or along the stick's line, given, with 15 degrees of help), at its kind's speed,",
+              "##   SEEK  leaves on the solved lead for its target's velocity (or along the stick's line, given, with 15 degrees of help), at its row's speed (by\n##         its shooter's level with speedByLevel),")
+open(p, "w", encoding="utf-8", newline="").write(s)
+
+c = t + "/sim/core/cross.gd"
+cs = open(c, encoding="utf-8", newline="").read()
+old = '''		SimShots._aimSeek(sh, D, SimWrap.sdx(sh.x, D.x), D.y + SimShots.chest - sh.y, kd.speed * SimShots.TPS, null)'''
+assert cs.count(old) == 1
+cs = cs.replace(old, '''		SimShots._aimSeek(sh, D, SimWrap.sdx(sh.x, D.x), D.y + SimShots.chest - sh.y, SimShots.balSpeed(r, kind, A) * SimShots.TPS, null)''')
+open(c, "w", encoding="utf-8", newline="").write(cs)
+
+d = t + "/data/fight/shots.json"
+ds = open(d, encoding="utf-8", newline="").read()
+for old, new in [('''    "leadShare": 0.7,
+''', '''    "leadShare": 0.7,
+    "speedByLevel": true,
+'''), ('''      "bolt": {"gravity": 0, "drag": 0, "turnDeg": 3, "touchR": 14},''', '''      "bolt": {"gravity": 0, "drag": 0, "turnDeg": 3, "touchR": 14, "speed": 73},'''),
+     ('''      "arc": {"gravity": 0, "drag": 0, "turnDeg": 3, "touchR": 20},''', '''      "arc": {"gravity": 0, "drag": 0, "turnDeg": 3, "touchR": 20, "speed": 73},''')]:
+    assert ds.count(old) == 1, old
+    ds = ds.replace(old, new)
+ds = ds.replace("Off, shots travel as before.", "speed (units a tick) is a kind's own while enabled (section 9: bolt and arc 73, 1.25 times LT flat out); speedByLevel multiplies a seeker's speed by flight.growth to its shooter's level, as flat-out flight grows. Off, shots travel as before.")
+json.loads(ds)
+open(d, "w", encoding="utf-8", newline="").write(ds)
+
+sc = t + "/tools/schemas/fight-shots.schema.json"
+j = json.loads(open(sc, encoding="utf-8").read())
+bp = j["properties"]["ballistic"]["properties"]
+new = {}
+for k, v in bp.items():
+    new[k] = v
+    if k == "leadShare":
+        new["speedByLevel"] = {"type": "boolean", "description": "A seeker's speed is its speed times flight.growth (power.json) to its shooter's level, as flat-out flight grows (docs/design/ballistic-shots.md section 9)."}
+j["properties"]["ballistic"]["properties"] = new
+row = j["properties"]["ballistic"]["properties"]["kinds"]["additionalProperties"]
+row["properties"]["speed"] = {"type": "number", "exclusiveMinimum": 0, "description": "Units a tick while the switch is on (the kind's own speed otherwise)."}
+open(sc, "w", encoding="utf-8", newline="").write(json.dumps(j, indent=2, ensure_ascii=False) + "\n")
+print("speed and speedByLevel in: code, cross, data, schema")

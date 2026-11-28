@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "meridian/fight-shots",
   "title": "fight.shots/1 (docs/architecture/shots.md)",
-  "description": "data/fight/shots.json: energy blasts in flight (sim/core/shots.gd): the cap on live shots, the arrival bound of a seeking shot, the fighter's contact size, what a deflect does (the share of its kind's speed, the arc by band), whether shots stop at buildings, the mine limits, and each kind's speed (units a tick), radius, trade power, plain damage and flight times. Version field: schema. Policy: closed except keys starting with an underscore; the kinds are an open table of closed records.",
+  "description": "data/fight/shots.json: energy blasts in flight (sim/core/shots.gd): the cap on live shots, the arrival bound of a seeking shot, the fighter's contact size, what a deflect does (the share of its kind's speed, the arc by band), whether shots stop at buildings, the mine limits, the ballistic model (off on main), and each kind's speed (units a tick), radius, trade power, plain damage and flight times. Version field: schema. Policy: closed except keys starting with an underscore; the kinds are an open table of closed records.",
   "type": "object",
   "required": [
     "schema",
@@ -269,6 +269,151 @@
       "type": "number",
       "minimum": 0,
       "description": "A mine cannot be laid within this of another."
+    },
+    "ballistic": {
+      "type": "object",
+      "description": "The ballistic model (docs/design/ballistic-shots.md; the combat overhaul directive, section 2, steps 1 to 3): off on main. Left out of the data hash while enabled is false.",
+      "required": [
+        "enabled",
+        "kinds"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "The switch: false on main, true in Orb's trial build."
+        },
+        "seekEndsAtPass": {
+          "type": "boolean",
+          "description": "A seeker stops seeking once its target is more than 90 degrees off its heading."
+        },
+        "leadShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A seeker steers for his place plus this share of the intercept lead for his velocity now: 0 is pursuit, 1 the full lead (docs/design/ballistic-shots.md section 8)."
+        },
+        "speedByLevel": {
+          "type": "boolean",
+          "description": "A seeker's speed is its speed times flight.growth (power.json) to its shooter's level, as flat-out flight grows (docs/design/ballistic-shots.md section 9)."
+        },
+        "stoppedByGround": {
+          "type": "boolean"
+        },
+        "stoppedByWater": {
+          "type": "boolean"
+        },
+        "lob": {
+          "type": "object",
+          "required": [
+            "apexBh"
+          ],
+          "properties": {
+            "apexBh": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "The solved arc's peak, in body heights, above the higher end."
+            },
+            "apexAbove": {
+              "enum": [
+                "higherEnd"
+              ]
+            }
+          },
+          "patternProperties": {
+            "^_": true
+          },
+          "additionalProperties": false
+        },
+        "crater": {
+          "type": "object",
+          "required": [
+            "kinds",
+            "fullBh"
+          ],
+          "properties": {
+            "kinds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The kinds that crater (where they meet the ground, and at a grounded fighter's feet)."
+            },
+            "fullBh": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "A full shot's crater radius, in body heights."
+            },
+            "byEnergy": {
+              "type": "boolean",
+              "description": "Others scale by their share of a full shot's energy, through the crater code's law."
+            },
+            "atFeetWithinBh": {
+              "type": "number",
+              "minimum": 0,
+              "description": "A hit on a fighter this near the ground craters at his feet."
+            }
+          },
+          "patternProperties": {
+            "^_": true
+          },
+          "additionalProperties": false
+        },
+        "kinds": {
+          "type": "object",
+          "description": "The rows, by shot kind.",
+          "patternProperties": {
+            "^_": true
+          },
+          "additionalProperties": {
+            "type": "object",
+            "description": "A kind's ballistic numbers.",
+            "required": [
+              "gravity",
+              "drag",
+              "turnDeg",
+              "touchR"
+            ],
+            "properties": {
+              "gravity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Its share of a launched fighter's gravity (1,000 units a second squared): 0 for pure energy, 1 for a fighter's fall."
+              },
+              "drag": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMaximum": 1,
+                "description": "The share of its speed lost a second."
+              },
+              "turnDeg": {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMaximum": 90,
+                "description": "Degrees a tick a seeker may turn toward its target (0: it does not seek)."
+              },
+              "touchR": {
+                "type": "number",
+                "minimum": 0,
+                "description": "Its radius for contact (a fighter is met within touchR + bodyR of its swept path)."
+              },
+              "speed": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Units a tick while the switch is on (the kind's own speed otherwise)."
+              }
+            },
+            "patternProperties": {
+              "^_": true
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "patternProperties": {
+        "^_": true
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false,

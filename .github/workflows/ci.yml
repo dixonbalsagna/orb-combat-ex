@@ -497,6 +497,8 @@ jobs:
       # Moved from godot-sim (2 of 3) on 2026-11-26: that job was cancelled at its 45-minute limit on run 45784210995.
       - name: "Hold answer check (X-06: the computer answers a visible hold by repetition, a grab or a slip; the exploit of a charge-only pad is closed; negative control inside; Game Design gauntlet-plan section 10)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/hold_answer_check.gd'
+      - name: 'Ballistic shots (behind its switch: seekers, lobs, the charged crater, cover; the golden unmoved with it off; Simulation brief 4, about 4 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/ballistic_check.gd'
 
   godot-roll-render-b:
     name: Godot headless checks 3 of 3, b (render determinism, sweeps, mode smoke)

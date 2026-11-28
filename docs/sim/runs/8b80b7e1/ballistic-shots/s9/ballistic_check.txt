@@ -1,0 +1,48 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ballistic model forced on; turn rates: bolt 3, arc 3, charged 2 degrees a tick; leadShare 0.70; lob apex 225; crater full energy 0.8789
+the power model is on on the arena; flight growth 2.305; bolt and arc fly 73 units a tick at level 0
+ok    0: a placed target is where the script puts him, at its velocity, when the shots step (step damping 0.88794, 0.88794; worst error 0.000000)
+ok    2: a bolt hits a still target, or one flying straight at up to flat out, from 600 to 6,000 units: 10 of 10
+ok    2: a arc hits a still target, or one flying straight at up to flat out, from 600 to 6,000 units: 10 of 10
+ok    2: a charged hits a still target, or one flying straight at up to flat out, from 600 to 6,000 units: 10 of 10
+  bolt from 2400: reaches a still target on tick 33 after its fire; LT held 15 ticks dodges it 10 of 10 when pressed [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30] ticks before
+ok    3: a bolt is dodged for every start in a run of 10 ticks inside its last 18 (the longest run: 10)
+ok    3: from 2400, a dash begun more than 12 ticks before a bolt arrives is hit when held to arrival, or let go before its last 18 ticks
+  bolt from 1200: reaches a still target on tick 16 after its fire; LT held 15 ticks dodges it 10 of 10 when pressed [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] ticks before
+ok    3: from 1200, a dash begun more than 12 ticks before a bolt arrives is hit when held to arrival, or let go before its last 18 ticks
+  charged from 2400: reaches a still target on tick 26 after its fire; LT held 15 ticks dodges it 10 of 10 when pressed [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] ticks before
+ok    3: a charged is dodged for every start in a run of 12 ticks inside its last 20 (the longest run: 13)
+ok    3: a dash pressed 12 to 30 ticks before a charged shot leaves and held is hit: 10 of 10
+ok    3: slips (1.5 bh) and brawl steps (0.75 bh): 0 of 240 dodge a bolt (at most 12, all in its last 6 ticks; dodged when begun [] ticks before)
+ok    4: one pass: 440 dodged seekers whose target flew back into the line, 0 hit after the pass
+ok    runner, level 0.00 (flat out 3500, bolt 4380 a second): flat out straight away from 900 units, held from before the fire: hit 10 of 10
+ok    runner, level 0.00 (flat out 3500, bolt 4380 a second): flat out across at 90 degrees from 2400 units, held from before the fire: hit 10 of 10
+ok    runner, level 0.53 (flat out 5464, bolt 6838 a second): flat out straight away from 900 units, held from before the fire: hit 10 of 10
+ok    runner, level 0.53 (flat out 5464, bolt 6838 a second): flat out across at 90 degrees from 2400 units, held from before the fire: hit 10 of 10
+ok    runner, level 1.00 (flat out 8068, bolt 10096 a second): flat out straight away from 900 units, held from before the fire: hit 10 of 10
+ok    runner, level 1.00 (flat out 8068, bolt 10096 a second): flat out across at 90 degrees from 2400 units, held from before the fire: hit 10 of 10
+ok    5: a target behind a ridge is not hit through it (the bolt ended 'ground')
+ok    5: a target under the water is not hit through it (the bolt ended 'water')
+ok    6: a lob lands within its burst of a still or straight-flying target from 600 to 6,000 units: 10 of 10
+ok    6: every lob peaks lob.apexBh (225) above the higher end
+ok    6: a lob misses a target that stops after the release, 2846 units (more than 2 bh) from the solved point (it ended 'ground')
+ok    6: a lob clears a 2 bh wall standing midway and lands on him (it ended 'hit')
+ok    7: a full heavy blast that meets the ground digs a crater 2 bh across in radius (150.00; it ended 'ground')
+ok    7: a tapped one (0.4 of the damage) digs a smaller one, by World's law (94.87, the law 94.87)
+ok    7: a bolt that meets the ground digs no crater (ended 'ground', 0 craters)
+ok    7: a arc that meets the ground digs no crater (ended 'ground', 0 craters)
+ok    7: a lob that meets the ground digs no crater (ended 'ground', 0 craters)
+ok    7: a charged shot that hits a fighter on the ground digs a crater at his feet (ended 'hit', 1 craters)
+ok    7: a charged shot that hits a fighter 4 bh up digs no crater (ended 'hit', 0 craters)
+ok    5: 200 shots aimed down into the land and the sea: 196 stopped on the ground or the water, 4 burst at the end of their life in the air, 0 went through
+ok    7: every charged shot of them that met the ground dug a crater (27 of 27)
+  three computer matches: 390 shot-ticks flown, 0 shots stopped by the ground or the water, 0 charged shots met the ground
+ok    5: no shot passes through the ground or the water in three computer matches (390 shot-ticks; 0 through)
+ok    7: every charged shot that met the ground in the matches dug a crater (0 of 0)
+ok    8: a computer match with the model on replays bit for bit through text (9 shots ended in it)
+ok    8: a dodged bolt that flies on draws nothing from S.rng (the same draw as the scene with no shot)
+ok    8: the same scene twice ends in the same state
+
+ballistic_check: passed (37 checks)
+BALLISTIC: 0 check(s) failed

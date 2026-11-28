@@ -1,0 +1,31 @@
+import sys
+# ballistic2_pursuit.py <tree>: the seeker turns toward him (his place now), as the ruling says; the solved lead stays its launch.
+t = sys.argv[1]
+p = t + "/sim/core/shots.gd"
+s = open(p, encoding="utf-8", newline="").read()
+old = '''		if (dot <= 0.0 and balPass) or vl <= 0.0 or dl <= 0.0:
+			release(S, sh)   # he is behind it (more than 90 degrees off its heading): it stops seeking, and never comes back
+		else:
+			var ld: Array = _lead(dx, dy, float(t.vx), float(t.vy), vl)   # it steers for where it meets him if he keeps his velocity
+			dx = float(ld[0])
+			dy = float(ld[1])
+			dl = SimDetMath.hypot(dx, dy)
+			dot = vx * dx + vy * dy
+		if sh.mode != SEEK or dl <= 0.0:
+			pass
+		elif dot >= float(row.tc) * vl * dl:
+			vx = dx / dl * vl   # within this tick's turn: straight on
+			vy = dy / dl * vl
+'''
+new = '''		if (dot <= 0.0 and balPass) or vl <= 0.0 or dl <= 0.0:
+			release(S, sh)   # he is behind it (more than 90 degrees off its heading): it stops seeking, and never comes back
+		elif dot >= float(row.tc) * vl * dl:
+			vx = dx / dl * vl   # within this tick's turn: straight at him
+			vy = dy / dl * vl
+'''
+assert s.count(old) == 1
+s = s.replace(old, new)
+s = s.replace("##         Each tick it steers for the solved lead (a straight-flying target is a collision course). Its `left` is the ticks to arrival, worked out\n##         each tick (the director's block windows read it); its life is `life`.",
+              "##         Each tick it turns toward him (his place now). Its `left` is the ticks to arrival, worked out each tick (the director's block windows\n##         read it); its life is `life`.")
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("pursuit")

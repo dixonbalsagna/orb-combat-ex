@@ -813,6 +813,7 @@ class Shot:
 	var arm: int = 0          # MINE: ticks until it is armed
 	var fuse: int = -1        # MINE: ticks until it blows, -1 while it is not set off
 	var ground: bool = false  # MINE: it rests on the ground (else it hovers where it was laid)
+	var life: int = 0         # ballistic (SimShots, shots.json "ballistic" enabled): live ticks left of a seeking or lobbed shot, whose `left` counts its arrival. 0 with the switch off; not in SimHash.SHOT until the switch's golden window
 	var fresh: bool = true    # fired this tick: it moves from the next
 	var dead: bool = false    # ended this tick: removed at the end of the shots' step
 	var from: String = ""     # 2v2 (sim/core/cross.gd): a shot from outside, owner -1: its shooter's keys, in another fight

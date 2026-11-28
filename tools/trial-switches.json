@@ -9,6 +9,15 @@
       "path": ["features", "split_line_choice"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "ballistic_shots",
+      "what": "shots that fly: shots that fly (docs/design/ballistic-shots.md): a seeker is aimed and turns at most 3 degrees a tick (the charged shot 2), so a timed sidestep makes it miss and a dodged shot never comes back; a lob flies a real arc; the ground and the water stop every shot; the charged shot craters where it lands",
+      "owner": "Simulation",
+      "file": "data/fight/shots.json",
+      "path": ["ballistic", "enabled"],
+      "from": false,
+      "to": true
     }
   ]
 }
