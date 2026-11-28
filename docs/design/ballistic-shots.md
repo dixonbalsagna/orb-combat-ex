@@ -40,7 +40,7 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
 ## 2. The rules every shot keeps
 
 - **Aimed, always** (the directive's model): a shot leaves along the right stick's line. With the stick at rest it leaves on the solved lead for his current velocity, with the beam's 15° of help.
-- **A seeker turns toward him by at most its turn rate each tick,** after gravity and drag, and then moves.
+- **A seeker turns by at most its turn rate each tick,** after gravity and drag, and then moves. **It steers for the lead, not for where he is now** (re-ruled the same day on Simulation's build, §8): it aims at his place plus `leadShare` 0.7 of the lead his current velocity calls for.
 - **One pass.** Once he falls behind the seeker (more than 90° off its heading), it stops seeking. It flies on along its line under its gravity and hits whatever it meets. **A dodged shot never comes back.**
 - **Ground, water and standing buildings stop every shot,** seekers included. Cover is real: a ridge or the sea between them takes the shot. World's rule still says what a building takes.
 - **In reach, the brawl's energy blows are blows** (E16's point-blank bolt, E35's blast). The switch doesn't touch them.
@@ -88,6 +88,7 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
   "enabled": false,
   "_note": "Game Design, docs/design/ballistic-shots.md (2026-11-28): brief 4 of the combat overhaul, steps 1 to 3. While enabled, every shot is a body: each tick gravity (a share of the launched fighter's 1,000), then drag (share of speed lost a second), then a seeker turns toward its target by at most turnDeg, then it moves; touch is a body within touchR + bodyR of the swept path. Off, shots travel as before",
   "seekEndsAtPass": true,
+  "leadShare": 0.7,
   "stoppedByGround": true,
   "stoppedByWater": true,
   "lob": { "apexBh": 3, "apexAbove": "higherEnd" },
@@ -103,6 +104,7 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
 }
 ```
 - `seekEndsAtPass`: a seeker stops turning once he is more than 90° off its heading.
+- `leadShare` (§8): each tick a seeker steers for his place plus this share of the intercept lead for his current velocity. 0 is pure pursuit, 1 the full lead.
 - `lob.apexBh`: the solved arc's peak above the higher end. The lob's burst stays E30's 1.5 bh.
 - `crater.fullBh`: a full heavy blast's crater. `byEnergy` scales the others through the existing crater code.
 - `touchR` repeats each kind's `r` so that the switch owns its numbers. Simulation may read `r` instead if they must stay equal.
@@ -111,7 +113,7 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
 
 1. **Off:** the golden is unchanged.
 2. **Seekers hit what doesn't dodge:** a bolt, an arc shot and a charged shot each hit a target that stands still or flies a straight line at any speed below the shot's, from 600 to 6,000 units: 10 of 10 each.
-3. **The timed sidestep, from 2,400 units, with LT held 15 ticks:**
+3. **The timed sidestep, from 2,400 units, with LT held 15 ticks** (restated in §8; the lines below are the first ruling):
    - **A bolt is dodged** when the dash begins 4 to 18 ticks before arrival: 10 of 10 at each tick. The window is at least 10 ticks wide and inside the last 25.
    - **A charged shot is dodged** when the dash begins 5 to 20 ticks before arrival: 10 of 10. The window is at least 14 ticks wide.
    - **Begun 25 or more ticks before arrival,** the dash is followed and the bolt hits.
@@ -139,3 +141,32 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
 - **The computer doesn't dodge by moving yet** (the stand-in's M3 on the beam trial says the same). Against it, every seeker in reach of its window lands unless it happens to be moving. It needs a timed LT sidestep at its level's rate. That's Encounter's, and it's asked of the EP; until then Orb's play page says so.
 - **Bolts against a fighter fleeing flat out:** 60 against 58 units a tick, so a runner outpaces them, and at higher power levels by far. Brief 5's flee rules (F1 to F4) are what make running costly. Shots aren't meant to catch a runner.
 - **The lob is slower than E30's 36 ticks.** If Orb finds it too slow in play, the lever is `lob.apexBh` (2 bh is about 1.1 s), never a gravity other than a fighter's.
+
+## 8. Re-ruled on Simulation's build (2026-11-28, `docs/architecture/pending/ballistic-shots/`)
+
+**What Simulation found** (27 of 31 rows passing):
+- **Steering for his place now** gives the sidestep windows exactly, and slips never dodge (240 of 240 hit). But it misses straight flyers crossing at about half the shot's speed. It pulls off the lead's collision course and can't turn back at 2 to 3° a tick. That breaks row 2, and pillar 3 with it: a fighter could escape a seeker just by flying across it.
+- **Steering for the full lead** hits every straight flyer. But a trial cut moved the bolt's window to about 2 to 14 ticks, and 12 of 240 slips dodged.
+
+**Ruling A: steer for the lead, at `leadShare` 0.7.** Row 2 stands as written, and row 3 is restated as a late change of course.
+- **Why the lead:** it's the directive's own model. A target that holds his course is hit; one that changes it after the shot leaves is missed. And a straight flyer can't escape a seeker by crossing it.
+- **Why 0.7, not 1:** I worked it through with the same model as §1. Steering for 0.7 of the lead still hits every straight flyer I tried (a quarter to nine tenths of the shot's speed, crossing at 60°, 90° and 120°, from 1,200 to 4,800 units). It over-reacts a little less than the full lead to a short burst of speed. At 0.5, fast crossers at 120° escape again.
+- **What the dodge becomes: change course in the shot's last 15 or so ticks,** by starting a dash or by stopping one.
+  - An LT dash begun 4 to 15 ticks before arrival dodges a bolt.
+  - A dash begun earlier that stops in those last ticks dodges too. The stop is the change of course.
+  - A dash begun early and held is a straight flyer, and row 2 hits it.
+  - That's one rule a player can feel: hold your line and it finds you; break it late and it misses.
+- **Slips:** in the model, whether a slip dodges depends on how far it moves, not on the steering.
+  - A 120-unit slip never dodges.
+  - One of 150 to 160 units dodges in the last 4 to 7 ticks, whichever way the seeker steers.
+  - **Accepted: at most 12 of 240 slips dodge a bolt, all in the last 6 ticks before arrival.** A frame-tight graze is honest movement, not a free dodge, and the guard stays the everyday answer to bolts.
+  - **If slips dodge more,** `leadShare` comes down 0.1 at a time while row 2 still holds.
+  - **If both can't hold, row 2 wins (pillar 3)** and the slip cap goes.
+
+**Ruling B: accepted, the charged shot's 4 to 19.** It's the same 16 ticks, one earlier. The rows hold the window's width and place, not my estimated ends. Steering for the lead will move it again, and that's fine inside the restated row.
+
+**Row 3, restated:** from 2,400 units, LT held 15 ticks:
+- a bolt is dodged for every start in a run of at least 10 ticks inside the last 18 before arrival;
+- a charged shot is dodged for every start in a run of at least 12 ticks inside the last 20;
+- a dash begun earlier is dodged only if it stops inside those last ticks. Held to arrival, it's hit (row 2);
+- slips: at most 12 of 240 dodge a bolt, all in the last 6 ticks.
