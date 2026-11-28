@@ -1,0 +1,94 @@
+// WHERE a reading's events are: reads the analyser's JSON (analyse-frames.js --json, or a clip's analysis.json from run-pixels.mjs) and prints, as plain numbers, every stretch of the recording that is
+// over the gate on the primary reading: its frames, the second into the recording, the match tick where one can be worked out, and each change the analyser counted there. Reads no picture, keeps none.
+//   node tools/flash/events.mjs <analysis.json> [more.json ...] [--anchor FRAME:TICK] [--max 40]
+// A clip run-pixels.mjs read has one report a size and scale (<clip>/analysis-s*.json): give it those. Its <clip>/analysis.json is the worst of them, with the events of ONE, and says so.
+// --anchor: a frame of the recording at which the match was at TICK (a Linux reading: the frame where player one was handed to the computer, and the tick the match file gives it). Ticks printed from it
+// are ABOUT: they drift wherever the game held the match still (a pause, the end card).
+// The analyser's report lists the events of the primary reading only. A reading over only with the lower area threshold or the longer memory is named, with where its worst second starts if known.
+import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+/** Same-sign neighbours are one change (the analyser's rule, wcag.js worstWindow). */
+export function changes(events) {
+  const out = [];
+  for (const e of events) if (!out.length || out[out.length - 1].sign !== e.sign) out.push(e);
+  return out;
+}
+
+/** Every run of changes where some second holds more than `gate` flashes (changes / 2), overlapping seconds joined: [{ list, most }]. */
+export function stretches(events, fps, gate) {
+  const ch = changes(events);
+  const spans = [];
+  for (let i = 0, j = 0; i < ch.length; i++) {
+    if (j < i) j = i;
+    while (j + 1 < ch.length && ch[j + 1].tick < ch[i].tick + fps) j++;
+    const flashes = (j - i + 1) / 2;
+    if (flashes <= gate) continue;
+    const last = spans[spans.length - 1];
+    if (last && i <= last.to) { last.to = Math.max(last.to, j); last.most = Math.max(last.most, flashes); } else spans.push({ from: i, to: j, most: flashes });
+  }
+  return spans.map((s) => ({ list: ch.slice(s.from, s.to + 1), most: s.most }));
+}
+
+/** The lines for one entry of the analyser's report. `anchor`: { frame, tick } or null. */
+export function describe(entry, { anchor = null, max = 40 } = {}) {
+  const r = entry.result, meta = entry.meta || {};
+  const fps = r.fps, gate = r.params && typeof r.params.gate === 'number' ? r.params.gate : 2.5;
+  const px = r.width * r.height;
+  const matchFrom = Number.isFinite(meta.matchFrom) ? meta.matchFrom : null;
+  const sec = (f) => ((f - 1) / fps).toFixed(2);
+  const off = anchor ? anchor.frame - anchor.tick : 0;   // the frame at which the match was at tick 0
+  const tick = (f) => (!anchor ? '' : f < off ? ', before the match' : `, tick about ${f - off}`);
+  const where = (f) => (matchFrom !== null && f < matchFrom ? ' (before the match: warning, menus or loading)' : '');
+  const c = r.combined || {};
+  const lines = [`flash events: ${basename(String(entry.clip))}${meta.reduced ? ' (reduced)' : ''}, ${r.width}x${r.height}, ${r.frames} frames at ${fps} a second; ${c.verdict} (primary ${c.primary}, area threshold 15% lower ${c.lower}, longer memory ${c.stricter === null || c.stricter === undefined ? 'not read' : c.stricter}; the gate is ${gate})`];
+  if (typeof entry.scale === 'number') lines[0] += `, read at scale ${entry.scale}`;
+  if (Array.isArray(r.readings) && r.readings.length > 1) lines.push(`NOTE: this report is the worst of ${r.readings.length} readings; the counts above are the largest of them, the events below are ONE reading's (${r.worst.size} at scale ${r.worst.scale}). List the others from <clip>/analysis-s*.json: ${r.readings.map((x) => `${x.size} s${x.scale}: ${x.primary}`).join(', ')}`);
+  if (anchor) lines.push(`match tick = frame - ${off} (ABOUT: the match was at tick ${anchor.tick} at frame ${anchor.frame}; it drifts wherever the game held the match still)`);
+  let over = 0;
+  for (const [kind, section] of [['general', r.general], ['red', r.red]]) {
+    const all = stretches(section.events, fps, gate);
+    over += all.length;
+    lines.push(`${kind}: ${changes(section.events).length} changes counted in all; ${all.length} stretch(es) over the gate on the primary reading`);
+    // the worst first when there are more than can be listed; then back into the order they happen
+    const shown = all.length > max ? [...all].sort((a, b) => b.most - a.most).slice(0, max).sort((a, b) => a.list[0].tick - b.list[0].tick) : all;
+    if (shown.length < all.length) lines.push(`  (the ${max} worst are listed; ${all.length - max} more are not)`);
+    for (const [n, s] of shown.entries()) {
+      const a = s.list[0].tick, b = s.list[s.list.length - 1].tick;
+      const span = !anchor ? '' : a < off ? ', begins before the match' : `, tick about ${a - off} to ${b - off}`;
+      lines.push(`  ${kind} stretch ${n + 1}: frames ${a}-${b}, second ${sec(a)}-${sec(b)} of the recording${span}; most in one second: ${s.most}${where(a)}`);
+      for (const e of s.list) lines.push(`    frame ${e.tick}, second ${sec(e.tick)}${tick(e.tick)}: ${e.sign > 0 ? 'brighter' : 'darker'}, ${e.runMaxOfThreshold.toFixed(2)}x the area threshold${e.marginal ? ' (marginal)' : ''}, ${(100 * e.pooledPx / px).toFixed(0)}% of the frame by then`);
+    }
+  }
+  // the two sensitivity runs count other events, which the report does not list: say so, never leave a silent gap
+  const limit = r.params && typeof r.params.maxFlashes === 'number' ? r.params.maxFlashes : 3;
+  if (c.lower > limit) lines.push(`also over with the area threshold 15% lower (${c.lower}): those events are not in the report${over ? '' : '; re-read these frames with --area-share to list them'}`);
+  if (c.stricter !== null && c.stricter !== undefined && c.stricter > limit) lines.push(`also over with the longer memory (${c.stricter}): its worst second starts at frame ${c.stricterAtTick}, second ${sec(c.stricterAtTick)}${tick(c.stricterAtTick)}; its events are not in the report`);
+  return lines;
+}
+
+export function parseAnchor(text) {
+  const m = /^(\d+):(\d+)$/.exec(String(text));
+  return m ? { frame: Number(m[1]), tick: Number(m[2]) } : null;
+}
+
+function main(argv) {
+  const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
+  const files = argv.filter((a, i) => !a.startsWith('--') && !['--anchor', '--max'].includes(argv[i - 1]));
+  if (!files.length) { console.error('usage: node tools/flash/events.mjs <analysis.json> [more.json ...] [--anchor FRAME:TICK] [--max 40]'); return 2; }
+  let anchor = null;
+  if (argv.includes('--anchor')) {
+    anchor = parseAnchor(opt('--anchor'));
+    if (!anchor) { console.error('events: --anchor takes FRAME:TICK, two whole numbers'); return 2; }
+  }
+  for (const file of files) {
+    let report;
+    try { report = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { console.error(`events: cannot read the analyser's report (${e.code || e.message})`); return 2; }
+    if (!Array.isArray(report) || !report.length || !report[0].result) { console.error('events: not an analyser report'); return 2; }
+    for (const entry of report) console.log(describe(entry, { anchor, max: Number(opt('--max', 40)) }).join('\n'));
+  }
+  return 0;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exit(main(process.argv.slice(2)));

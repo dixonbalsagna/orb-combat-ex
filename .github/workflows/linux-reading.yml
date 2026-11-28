@@ -146,6 +146,16 @@ jobs:
           test "${code}" = "0" || test "${code}" = "1"
           test -s "${RUNNER_TEMP}/out/analysis.json"
           if [ "${code}" = "1" ]; then echo "::warning::the reading of this build's own match is NOT PASS: see the summary"; fi
+      - name: Where the analyser's events are (frames, seconds into the recording and, for a saved match, about which tick)
+        run: |
+          anchor=()
+          if [ "${MODE}" = "counted-one" ]; then
+            frame=$(sed -nE 's/.*step: player one handed to the computer \(frame ([0-9]+),.*/\1/p' "${RUNNER_TEMP}/out/kit.txt" | sed -n 1p)
+            tick=$(sed -nE 's/.*both computer-driven from tick ([0-9]+),.*/\1/p' "${RUNNER_TEMP}/out/events.txt" | sed -n 1p)
+            if [ -n "${frame}" ] && [ -n "${tick}" ]; then anchor=(--anchor "${frame}:${tick}"); fi
+          fi
+          # numbers only, into the log and the summary: no frame, clip or program is kept (RL-299)
+          node tools/flash/events.mjs "${RUNNER_TEMP}/out/analysis.json" "${anchor[@]}" | tee "${RUNNER_TEMP}/out/where.txt"
       - name: Summary
         if: always()
         run: |
@@ -158,6 +168,8 @@ jobs:
             echo
             echo '```'
             cat "${RUNNER_TEMP}/out/analysis.txt" 2>/dev/null || echo 'the analyser did not run'
+            echo
+            cat "${RUNNER_TEMP}/out/where.txt" 2>/dev/null || true
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY" "${RUNNER_TEMP}/out/summary.md" > /dev/null || true
       - name: Keep the numbers and the program's lines (one day; no frame, clip or program)
@@ -173,6 +185,7 @@ jobs:
             ${{ runner.temp }}/out/bench.txt
             ${{ runner.temp }}/out/kit.txt
             ${{ runner.temp }}/out/events.txt
+            ${{ runner.temp }}/out/where.txt
             ${{ runner.temp }}/out/xvfb.txt
           retention-days: 1
           if-no-files-found: warn
