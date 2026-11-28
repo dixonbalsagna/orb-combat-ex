@@ -19,6 +19,7 @@ FRAMES="${ORB_READING_FRAMES:-1500}"                  # trial: the frames of the
 if [ "$MODE" = "trial" ]; then MATCHES="${ORB_READING_MATCHES:-1}"; else MATCHES="${ORB_READING_MATCHES:-3}"; fi
 MAX_FRAMES="${ORB_READING_MAX_FRAMES:-72000}"          # counted: a match that has not reached its end card in this many frames (20 minutes of play) is given up
 END_FRAMES="${ORB_READING_END_FRAMES:-240}"            # counted: frames of the end card recorded after the save
+CARD_MOST=$(( END_FRAMES + ${ORB_READING_CARD_SLACK:-1200} ))   # counted: the longest still run at the end that can be the card (the wait for the save, and the frames after it)
 SAVE_EVERY="${ORB_READING_SAVE_EVERY:-5}"              # counted: seconds between tries of "Save this match"
 GB_PER_MATCH="${ORB_READING_GB_PER_MATCH:-4}"          # counted: free space asked per match (measured 2026-11-28: about 84 KB a frame; a match of 10 minutes is about 3 GB)
 # the game's own lines (the graphics it reports, which a reading's record must name) are written as they come, so they are still there when the game is stopped
@@ -101,7 +102,7 @@ saved_file() { find "$work/data-$m" -name 'solo-*-save.json' 2>/dev/null | head 
 # the pictures so far, in order. The newest may be half written, so it is left out wherever pictures are compared
 all_frames() { find "$frames" -name 'frame*.png' | sort; }
 count() { find "$frames" -name 'frame*.png' | wc -l | tr -d ' '; }
-sums() { while IFS= read -r f; do sha256sum "$f" | cut -c1-64; done; }
+sums() { tr '\n' '\0' | xargs -0 -r sha256sum | cut -c1-64; }   # one line a picture, in order
 recent() { all_frames | tail -n 13 | head -n 12 | sums | sort -u | wc -l | tr -d ' '; }
 newest() { all_frames | tail -n 2 | head -n 1 | sums; }
 # wait_for <what> <test>: until the test holds; the game must stay running
@@ -206,12 +207,23 @@ while [ "$m" -le "$MATCHES" ]; do
   n=$(count)
   after=$(( n - from - 1 ))
   # THE PICTURE MUST MOVE: a recording of a screen that waits is hundreds of the same picture, and a reading would find "no flashes" in it
-  distinct=$(all_frames | tail -n "+$(( from + 1 ))" | head -n "$after" | sums | sort -u | wc -l | tr -d ' ')
+  list=$(all_frames | tail -n "+$(( from + 1 ))" | head -n "$after" | sums)
+  judged=$after
+  if [ "$MODE" = "counted" ]; then
+    # the saved match file shows the match reached its end card, and the card holds still: that last run of one picture is not the match, so movement is judged without it. A run too long to be the card stays in
+    still=$(printf '%s\n' "$list" | awk '{ a[NR] = $0 } END { n = NR; while (n > 0 && a[n] == a[NR]) n--; print NR - n }')
+    if [ "$still" -gt 1 ] && [ "$still" -le "$CARD_MOST" ]; then
+      judged=$(( after - still ))
+      list=$(printf '%s\n' "$list" | head -n "$judged")
+      note="$note; movement judged on $judged frames (the still card at the end, $still frames, left out)"
+    fi
+  fi
+  distinct=$(printf '%s\n' "$list" | grep . | sort -u | wc -l | tr -d ' ')
   printf '{ "scenario": "linux-program-match-%s", "reduced": true, "fps": 60, "warningFrame": %s, "matchFrom": %s }\n' "$m" "$warning_at" "$from" >"$frames/clip.json"
   renderer=$(grep -m 1 -iE 'OpenGL API' "$dir/game.log" || true)
   say "match $m: frames $n; the warning is in frame $warning_at; the match from frame $from, $after frames, $distinct different pictures$note; ${renderer:-renderer not reported}" >>"$out/record.txt"
-  if [ $(( distinct * 2 )) -lt "$after" ] || [ "$distinct" -lt "$MIN_DISTINCT" ]; then
-    say "    match $m recorded a STILL PICTURE ($distinct different pictures in $after): that is not a match."
+  if [ $(( distinct * 2 )) -lt "$judged" ] || [ "$distinct" -lt "$MIN_DISTINCT" ]; then
+    say "    match $m recorded a STILL PICTURE ($distinct different pictures in $judged): that is not a match."
     say "match $m: VOID, the picture did not move: this is no reading of anything" >>"$out/record.txt"
     cat "$out/record.txt"
     stop "the recording did not move, so it is no reading. Keep the folder: it says what happened."

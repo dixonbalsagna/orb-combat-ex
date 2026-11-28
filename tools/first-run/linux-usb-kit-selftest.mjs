@@ -24,11 +24,12 @@ check('the program is started unchanged and with no skip word: engine words only
 check('the first-start script holds no key press and no recording (RL-302 condition 3)', !/xdotool|--write-movie/.test(readFileSync(join(dirname(READING_TEMPLATE), 'linux-first-start.sh'), 'utf8')));
 
 const win = process.platform === 'win32';
-const sh = win ? ['C:/Program Files/Git/usr/bin/sh.exe', 'C:/Program Files/Git/bin/sh.exe'].find((p) => existsSync(p)) : '/bin/sh';
+const sh = process.env.ORB_SELFTEST_SH || (win ? ['C:/Program Files/Git/usr/bin/sh.exe', 'C:/Program Files/Git/bin/sh.exe'].find((p) => existsSync(p)) : '/bin/sh');
 const dir = mkdtempSync(join(tmpdir(), 'usb-kit-'));
 try {
   // a stand-in program: the headless test prints the result; asked for a movie it writes "frames" all the time: the same picture at its warning, another at the card after Up and Return, a new one each
-  // frame after Escape (STAND_STILL: even then the same one). The keys reach it through a file the stand-in presser writes.
+  // frame after Escape (STAND_STILL: even then the same one). STAND_END_AFTER: that many frames after the hand-over it shows a still end card, whose "save" answers Down, Return. The keys reach it
+  // through a file the stand-in presser writes. NOTHING HERE MAY DEPEND ON HOW FAST THE STAND-IN WRITES: a Linux runner writes frames several times as fast as Git's shell on Windows.
   const program = Buffer.from(`#!/bin/sh
 movie=""; prev=""
 for a in "$@"; do case "$prev" in --write-movie) movie=$a ;; esac; prev=$a; done
@@ -56,7 +57,7 @@ case "$*" in
         lit) pic=lit ;;
         card) pic=card ;;
         match) pic="match $i" ;;
-        computer) if [ -n "\${STAND_STILL:-}" ]; then pic=stuck; else pic="match $i"; fi; after=$((after+1)); if [ -z "\${STAND_NO_END:-}" ] && [ "$after" -ge 40 ]; then state=end; fi ;;
+        computer) if [ -n "\${STAND_STILL:-}" ]; then pic=stuck; else pic="match $i"; fi; after=$((after+1)); if [ -n "\${STAND_END_AFTER:-}" ] && [ "$after" -ge "$STAND_END_AFTER" ]; then state=end; fi ;;
         end) pic="end card" ;;
       esac
       printf '%s\\n' "$pic" > "$d/frame$(printf '%08d' "$i").png"; i=$((i+1)); sleep 0.02
@@ -100,13 +101,21 @@ esac
     check('the record names no folder or computer', a.rec !== '' && !a.rec.includes(a.at) && !a.rec.includes(fwd(a.at)), a.rec);
     const t = run('still', { STAND_STILL: '1', ORB_READING_LIMIT: '15' });
     check('a game that stays on one picture after the presses is refused, and no reading comes of it', t.r.status === 1 && /never saw the match moving|recorded a STILL PICTURE/.test(t.out) && !/Done\. Shut the computer down/.test(t.out), t.out);
-    const c = run('counted', { ORB_READING_MODE: 'counted', ORB_READING_SAVE_EVERY: '1', ORB_READING_END_FRAMES: '10' });
+    // the card after the save is 100 frames against a match of 40, so the card outnumbers the match at any speed (as it did on the Linux runner)
+    const counted = { ORB_READING_MODE: 'counted', ORB_READING_SAVE_EVERY: '1', ORB_READING_END_FRAMES: '100', STAND_END_AFTER: '40' };
+    const c = run('counted', counted);
     const kept = [1, 2, 3].map((n) => (existsSync(join(c.at, 'reading', `match-${n}`, 'match.json')) ? JSON.parse(readFileSync(join(c.at, 'reading', `match-${n}`, 'match.json'), 'utf8')) : null));
     check('counted: three matches, each to its end card, its saved match file on the drive and its seed in the record', c.r.status === 0 && kept.every((k) => k && k.replay) && (c.rec.match(/to its end card \(saved at frame \d+\), seed \d+/g) || []).length === 3 && /mode: counted/.test(c.rec) && /cannot be asked for/.test(c.rec), `${c.r.status} ${c.out.slice(-900)}\n${c.rec}`);
     check('counted: Down and Return are pressed only after the hand-over, and only on the hidden screen', c.keys.slice(0, 4).join() === 'Up,Return,Escape,y' && c.keys.slice(4, 6).join() === 'Down,Return' && c.where.every((l) => / :9\d$/.test(l)), c.keys.slice(0, 12).join());
-    const same = run('sameseed', { ORB_READING_MODE: 'counted', ORB_READING_SAVE_EVERY: '1', ORB_READING_END_FRAMES: '5', STAND_SEED: '777' });
+    const left = [...c.rec.matchAll(/(\d+) frames, \d+ different pictures; to its end card [^\n]*; movement judged on (\d+) frames \(the still card at the end, (\d+) frames, left out\)/g)];
+    check('counted: the still card at the end is left out of the movement check, and the record says how many frames', left.length === 3 && left.every((l) => Number(l[1]) === Number(l[2]) + Number(l[3]) && Number(l[3]) >= 90 && Number(l[3]) > Number(l[2])), c.rec);
+    const same = run('sameseed', { ...counted, STAND_SEED: '777' });
     check('counted: a seed that comes twice is said', /THE SAME SEED AS AN EARLIER MATCH/.test(same.rec), same.rec);
-    const noend = run('noend', { ORB_READING_MODE: 'counted', ORB_READING_SAVE_EVERY: '1', ORB_READING_MAX_FRAMES: '150', STAND_NO_END: '1' });
+    const frozen = run('countedstill', { ...counted, STAND_STILL: '1' });
+    check('counted: a match that never moved is refused even though it reached its card and was saved', frozen.r.status === 1 && /recorded a STILL PICTURE/.test(frozen.out) && /VOID/.test(frozen.rec) && !/Done\. Shut the computer down/.test(frozen.out), `${frozen.out.slice(-600)}\n${frozen.rec}`);
+    const long = run('longstill', { ...counted, STAND_END_AFTER: '20', ORB_READING_CARD_SLACK: '0' });
+    check('counted: a still run too long to be the card stays in the movement check', long.r.status === 1 && /recorded a STILL PICTURE/.test(long.out) && !/left out/.test(long.rec), `${long.out.slice(-600)}\n${long.rec}`);
+    const noend = run('noend', { ORB_READING_MODE: 'counted', ORB_READING_SAVE_EVERY: '1', ORB_READING_MAX_FRAMES: '150' });
     check('counted: a match that never reaches its end card is given up and said, with no reading made of it', noend.r.status === 1 && /did not reach its end card/.test(noend.out) && !/Done\. Shut the computer down/.test(noend.out), noend.out.slice(-600));
     const two = run('two', { ORB_READING_MODE: 'counted', ORB_READING_MATCHES: '2' });
     check('counted: fewer than three matches is refused before anything is recorded', two.r.status === 1 && /at least three matches/.test(two.out) && two.keys.length === 0, two.out.slice(-300));
