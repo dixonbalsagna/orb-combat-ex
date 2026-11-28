@@ -240,8 +240,8 @@ QA has no band for any of the three yet. For GB-005 the harness already counts b
 ### GB-013: Craters seem split in half
 
 **Reported by:** Orb, 2026-11-27, after playing 0.1.1 (5dbd89ca): "craters seem split in half" (`docs/ep/vision.md`).
-**Verdict:** **fixed in eeb227bd** (Rendering's fore-relief, 2026-11-28): seen on Orb's replay; Orb to confirm in play. Reproduced and checked on that replay by others (the EP's word, 2026-11-28); QA made no run of its own. The 0.1.1 build has the bug.
-**Owner:** Rendering. **Horizon:** web. **Closing step:** Orb confirms it in play.
+**Verdict:** **partly fixed in eeb227bd; the remaining dark band is Rendering's follow-up (lift the darkest near step).** The split is softened, not gone: a dark band still crosses the crater at the cap's edge at tick 3,360 of Orb's play (Rendering's re-taken look gate, as the EP reported it, 2026-11-28; QA made no run of its own). The 0.1.1 build has the bug in full. Open.
+**Owner:** Rendering. **Horizon:** web. **Closing step:** Rendering's follow-up on the dark band, then Orb confirms it in play.
 
 ### GB-014: Terrain destruction leaves jagged triangles
 
