@@ -26,7 +26,6 @@
       "brace_style_p2",
       "touch_preset",
       "left_handed",
-      "hotseat_alt_layout",
       "control_hints",
       "show_prompts",
       "energy_style",
@@ -53,12 +52,12 @@
     { "id": "camera", "title": "Camera", "items": ["camera_zoom", "camera_shake", "camera_launch_follow", "world_turning", "camera_panels", "split_solo", "camera_split_line"] },
     { "id": "display", "title": "Display", "items": ["vfx_quality", "hud_sides", "you_marker", "info_flashes", "brink_cue", "silhouette", "planet_map", "region_label"] },
     { "id": "sound", "title": "Sound", "items": ["volume_master", "volume_effects", "volume_voice", "mono_audio"] },
-    { "id": "access", "title": "Accessibility", "items": ["colour_vision", "text_size", "reduced_motion", "reduce_flashing", { "action": "photo_notice", "label": "Flashing effects notice", "value": "Read", "help": "The notice shown when the game starts: it contains flashing effects, what Reduced motion does and does not change, and that no independent photosensitivity analyzer has been run." }, "captions", "edge_captions", "crown_always", "thickness", "hitstop_scale", "keep_hints", "haptics"] },
+    { "id": "access", "title": "Accessibility", "items": ["colour_vision", "text_size", "reduced_motion", "reduce_flashing", { "action": "photo_notice", "label": "Flashing effects notice", "value": "Read", "help": "The notice shown when the game starts: it contains flashing effects, what Reduced motion does and does not change, and that no independent photosensitivity analyzer has been run." }, "captions", "edge_captions", "crown_always", "thickness", "keep_hints", "haptics"] },
     { "id": "cosmetics", "title": "Cosmetics", "items": ["unlock_all"] }
   ],
   "needs": { "touch_preset": "touch_full", "camera_split_line": "split_line_choice" },
-  "hidden": ["glyph_style"],
-  "hidden_note": "glyph_style has one choice.",
+  "hidden": ["glyph_style", "hitstop_scale", "hotseat_alt_layout"],
+  "hidden_note": "glyph_style has one choice. hitstop_scale (Hit pause) and hotseat_alt_layout are saved options that nothing in the game reads yet (2026-11-28): they come back to their rows when something does.",
   "labels": {
     "pad_preset": { "arena": "Arena", "simple-pad": "Simple" },
     "struggle_push": { "stick": "Right stick", "face": "Face buttons" },

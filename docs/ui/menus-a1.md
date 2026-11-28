@@ -52,3 +52,11 @@ A cycle row "Planet size" in "Set up the match", after the fighters: the sizes W
 ## 12. Keyboard or controller (decision 20, second half)
 
 Both work. The first visit to the list of modes (only) carries one quiet line under the list, in the help text's ink, with no box, icon or button: "You can play with a keyboard or a controller. A controller feels best." It is not shown with a controller plugged in, goes once the player goes on (and as soon as a controller is used), is remembered (`pad_tip_seen`), and is left out where the screen has no room for it (it never makes the list stop fitting). It is not on the flashing-effects warning. The start menu's button hints now follow the device last used (a key: keys; a button or a stick push: controller), and a menu opened with a controller plugged in starts with the controller's hints. In a match the unplug pause is the controller side (docs/ui/unplug-pause.md).
+
+## 13. The AI line on the first screen (2026-11-28; the EP, A2)
+
+Legal's fixed AI line (`docs/legal/page-fixed-lines.md`) with RL-305's addition of sound and music, word for word (`prompt.ai_line`; `hud_check` compares the two), in the help text's ink, on whichever screen is first:
+- **the list of modes** (a window from about 1280 by 700 up): bottom right, under the card;
+- **the single start card** (a shorter window, such as the 1152 by 648 the desktop build opens): under the Reduce flashing line.
+
+Not on the setup page, nor mid-match. A window under 1000 by 600 uses the old centred card, which does not carry it (How to play, About does).

@@ -4,9 +4,11 @@ extends SceneTree
 ## engine and the match setup got them too. Run both through the launcher (never on a player's folder), with the same ORB_RUN_DATA:
 ##   ORB_RUN_DATA=<folder> bash tools/godot-run.sh --path . --script res://ui/tools/restart_check.gd -- --phase=save
 ##   ORB_RUN_DATA=<folder> bash tools/godot-run.sh --path . --script res://ui/tools/restart_check.gd -- --phase=check
-## Exits 0 when every line passed; 2 when it refuses to run (the data folder is not a run's own).
+## Exits 0 when every line passed; 2 when it refuses to run (the data folder is not a run's own). Each run ends on a verdict line ("RESTART SAVE: 0 failed"), which tools/gate.mjs --verdict
+## reads in CI. It waits for the game by the clock, not by frames: a headless frame is very short, and a slower runner needs longer to build the planet.
 
 const EXPECT := "user://restart_check_expect.json"
+const WAIT_MS := 180000   # the longest it waits for the game to be ready
 ## Each setting and which way the first run steps it from its default.
 const STEPS := [["camera_zoom", "left"], ["camera_shake", "right"], ["camera_launch_follow", "right"], ["camera_panels", "right"], ["split_solo", "accept"], ["vfx_quality", "left"],
 	["info_flashes", "accept"], ["volume_master", "left"], ["volume_effects", "left"], ["volume_voice", "left"], ["mono_audio", "accept"], ["colour_vision", "right"], ["text_size", "right"],
@@ -51,8 +53,11 @@ func _frames(n: int) -> void:
 func _ready_game() -> bool:
 	await process_frame
 	root.size = Vector2i(1280, 800)   # again once the tree is up: a headless window is otherwise 64 by 64
-	for i in range(900):
+	var t0: int = Time.get_ticks_msec()
+	var i := 0
+	while Time.get_ticks_msec() - t0 < WAIT_MS:
 		await process_frame
+		i += 1
 		hud = main.get("ui_hud")
 		if hud != null and main.get("host") != null and not main.host.loading() and i > 30:
 			return true
@@ -132,7 +137,8 @@ func _save() -> void:
 	hud._menu_cfg["intros"] = false
 	hud._menu_activate("start")
 	await _frames(5)
-	for i in range(1200):
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < WAIT_MS:
 		if not main.host.loading() and not hud.is_start_menu_open():
 			break
 		await process_frame
@@ -144,6 +150,7 @@ func _save() -> void:
 	f.store_string(JSON.stringify({"options": changed, "light": light1, "ai_level": "hard", "intros": false, "engine": engine, "process": OS.get_process_id()}))
 	f.close()
 	print("restart_check (save): %d checks, %d failed; closing the game with the pause menu's Quit" % [checks, fails])
+	_verdict()
 	if fails > 0:
 		quit(1)
 		return
@@ -193,4 +200,10 @@ func _check() -> void:
 
 func _end() -> void:
 	print("restart_check (%s): %d checks, %d failed" % [phase, checks, fails])
+	_verdict()
 	quit(1 if fails > 0 else 0)
+
+
+## The line tools/gate.mjs --verdict reads.
+func _verdict() -> void:
+	print("RESTART %s: %d failed" % [phase.to_upper(), fails])

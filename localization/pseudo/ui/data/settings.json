@@ -29,7 +29,6 @@
         "brace_style_p2",
         "touch_preset",
         "left_handed",
-        "hotseat_alt_layout",
         "control_hints",
         "show_prompts",
         "energy_style",
@@ -154,7 +153,6 @@
         "edge_captions",
         "crown_always",
         "thickness",
-        "hitstop_scale",
         "keep_hints",
         "haptics"
       ]
@@ -172,9 +170,11 @@
     "camera_split_line": "split_line_choice"
   },
   "hidden": [
-    "glyph_style"
+    "glyph_style",
+    "hitstop_scale",
+    "hotseat_alt_layout"
   ],
-  "hidden_note": "glyph_style has one choice.",
+  "hidden_note": "glyph_style has one choice. hitstop_scale (Hit pause) and hotseat_alt_layout are saved options that nothing in the game reads yet (2026-11-28): they come back to their rows when something does.",
   "labels": {
     "pad_preset": {
       "arena": "[Åŕéñá]",

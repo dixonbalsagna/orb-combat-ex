@@ -77,6 +77,7 @@ func _run() -> void:
 	await _report_pad_rules()
 	await _ai_line_rules()
 	await _menu_keeps_settings_rules()
+	_dead_settings_rules()
 	await _first_run_rules()
 	await _rename_rules()
 	await _press_mark_rules()
@@ -6028,8 +6029,8 @@ func _settings_rules() -> void:
 			"pad_preset": rpad = r
 			"left_handed": rtog = r
 			"thickness": rthick = r
-			"hitstop_scale": rhit = r
-	var vo := {"camera_zoom": 7.0, "pad_preset": "arena", "left_handed": false, "thickness": 1.0, "hitstop_scale": 0.5}
+			"volume_master": rhit = r
+	var vo := {"camera_zoom": 7.0, "pad_preset": "arena", "left_handed": false, "thickness": 1.0, "volume_master": 0.5}
 	_ok(UiSettings.value_word(rzoom, vo) == "7" and UiSettings.value_word(rpad, vo) == "Arena" and UiSettings.value_word(rtog, vo) == "Off" and UiSettings.value_word(rthick, vo) == "Normal" and UiSettings.value_word(rhit, vo) == "50%", "settings: values read as words (7, Arena, Off, Normal, 50%)")
 	_ok(UiSettings.stepped(rzoom, vo, 1) == 8.0 and UiSettings.stepped(rzoom, {"camera_zoom": 10.0}, 1) == 10.0 and UiSettings.stepped(rzoom, {"camera_zoom": 0.0}, -1) == 0.0, "settings: a slider steps by one and stops at its ends")
 	_ok(UiSettings.stepped(rpad, vo, 1) == "simple-pad" and UiSettings.stepped(rpad, {"pad_preset": "simple-pad"}, 1) == "arena" and UiSettings.stepped(rpad, vo, -1) == "simple-pad", "settings: a choice cycles round its list in both directions")
@@ -6181,13 +6182,13 @@ func _settings_rules() -> void:
 	jm.axis_value = 0.9
 	hud._unhandled_input(jm)
 	hud._unhandled_input(jm)
-	_ok(hud.settings_focus() == idx_of.call("hotseat_alt_layout"), "settings pad: a stick push is one step, not a stream")
+	_ok(hud.settings_focus() == idx_of.call("control_hints"), "settings pad: a stick push is one step, not a stream")
 	var jr := InputEventJoypadMotion.new()
 	jr.axis = JOY_AXIS_LEFT_Y
 	jr.axis_value = 0.0
 	hud._unhandled_input(jr)
 	hud._unhandled_input(jm)
-	_ok(hud.settings_focus() == idx_of.call("control_hints"), "settings pad: and after the stick returns, the next push is another step")
+	_ok(hud.settings_focus() == idx_of.call("show_prompts"), "settings pad: and after the stick returns, the next push is another step")
 	hud._unhandled_input(jr)
 	# The mouse and a finger: a tap on a control, a drag on a track, a drag elsewhere to scroll, the wheel.
 	var mouse := func(pos: Vector2, pressed: bool) -> InputEventMouseButton:
@@ -10065,6 +10066,14 @@ func _menu_keeps_settings_rules() -> void:
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
 	UiPrefs.path = "user://ui_prefs.json"
+
+
+# --- No row for a setting nothing reads (2026-11-28) -------------------------------------------------------------------------------------
+
+func _dead_settings_rules() -> void:
+	var keys: Array = UiSettings.rows().map(func(r): return str(r["key"]))
+	var od: Dictionary = UiData.option_defaults()
+	_ok(not keys.has("hitstop_scale") and not keys.has("hotseat_alt_layout") and od.has("hitstop_scale") and od.has("hotseat_alt_layout"), "settings: Hit pause and the alternate hot-seat layout have no row while nothing reads them; their saved values stay")
 
 
 # --- Shader code by other people on the licences page (docs/ui/third-party-notices.md; Legal RL-289, RL-295) -----------------------------
