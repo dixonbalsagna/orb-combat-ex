@@ -268,3 +268,30 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
 - **What it changes:** a bolt fired at a runner from 900 back lives about 132 ticks, not §9's 120. So it now catches a straight-away runner from up to about 2,200 units back, not 1,600. After its pass a missed shot flies on along its line for the rest of its life, and that's where it lands (§2).
 - **The state stays bounded:** the shot cap (32) is unchanged, and a shot's life is fixed at the fire.
 - **New row:** a bolt and a charged shot fired at a still target from 20,000 units reach him, 10 of 10 (no fizzle short).
+
+## 11. The real slip, and forms at the top tier (2026-11-28, Simulation's §10 follow-up: 49 of 51, every new row through the real input path)
+
+**Passing:** the real runner is caught 10 of 10 at three levels for all four pairs. The real sidestep dodges a bolt 1 to 15 ticks out and a charged shot 1 to 20. The dodge window no longer passes shots.
+
+**A. A real slip goes much further than §8 modelled.**
+- A real LT tap of 2 or 4 ticks carries him 328 to 416 units (4.4 to 5.6 bh), not 1.5 bh: the dash while it's held, then the slip's ease and coast.
+- So 64 of 188 real slips dodge a bolt, all 1 to 9 ticks out.
+- Nothing holds a tap to `power.json` `slipMaxBh` today.
+
+**Ruling A: accept the slip as a real dodge, and restate §8's cap.** Don't hold it to `slipMaxBh` for the shots' sake.
+- **Why:** §8's cap was against a dodge that costs nothing. A tap that carries him 5 bh is honest movement, timed inside the last 10 ticks. That's "change course late", the rule every shot already keeps.
+- **The slip's distance is the slip's feel across the whole game** (the brawl, movement, the brake ruled on 2026-11-09). Shrinking it to tune bolts would change a control Orb has played and kept. If its distance ever needs a cap, that's a feel decision with its own clip.
+- **The guard stays the everyday answer:** a slip dodges only inside about a sixth of a second before the hit, and a slip that doesn't move dodges nothing (§10, B2).
+- **§8's slip line, restated:** a real slip dodges a bolt only when begun 1 to 10 ticks before arrival. None begun earlier dodges. A tap with the body held still never dodges.
+- **The row:** that line over 188 or more real slips from 1,200 and 2,400, plus the charged shot's slip map, reported.
+- **For Orb's play page:** "tap LT just before it lands, or dash with room to spare."
+
+**B. At the top tier, forms split equal-level flat outs.**
+- At level 1, the Protagonist's form flies 8,713 against the level's 8,068, and the Rival's 7,664.
+- So the Rival's bolt is only 1.10 of her flight, against the 1.15 asked. It holds at levels 0 and 0.53.
+
+**Ruling B: accept it as a top-tier exception. `overFlat` stays a share of the shooter's own flat out, forms included, as built.**
+- **Why:** the outcome row passes. The real runner is caught 10 of 10 at every level for every pair.
+- The margin row was there to protect that outcome, not as a goal of its own. A form's speed is that fighter's identity, and power having weight includes the shape of a form.
+- Raising every share to 1.31 would narrow every dodge window to cover one pairing at one tier. Taking forms out of the share would make a form's speed count against its own shots' standing.
+- **Row 5, restated:** every fighter's bolt is at least 1.15 times an equal rival's flat out at levels 0 and 0.5, and at least 1.05 at the top tier with forms. **The real runner row (§10, row 1) is what binds.**
