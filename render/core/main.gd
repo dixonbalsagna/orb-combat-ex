@@ -1197,7 +1197,12 @@ func _sync_split_options() -> void:
 ## the first player's pad layout, and what they hold with it. The two charge settings of the three strengths go to the
 ## hub the same way, for the player who set them.
 func _on_option_changed(key: String, value) -> void:
-	if key == "pad_preset":
+	if key == "vfx_quality" and not args.has("vfx-quality"):
+		# The Settings screen's Effects quality (UI's row; X-20): "auto" leaves VFX to step the level by frame rate; the others fix it. A tool's --vfx-quality wins.
+		host.vfx.auto_quality = str(value) == "auto"
+		if str(value) != "auto":
+			host.vfx.quality = {"low": VfxLook.Q_LOW, "medium": VfxLook.Q_MED, "high": VfxLook.Q_HIGH}.get(str(value), VfxLook.Q_HIGH)
+	elif key == "pad_preset":
 		host.hub.set_pad_preset(str(value), 0)
 	elif key == "pad_preset_p2":
 		host.hub.set_pad_preset(str(value), 1)

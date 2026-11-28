@@ -348,7 +348,7 @@ static func sig(p: Dictionary) -> Array:
 	if p.has("rail"):
 		var rc: Dictionary = p["cfg"]
 		return ["rail", str(p.get("page", "")), str(rc.get("p1_fighter", "")), str(rc.get("p2_fighter", "")), str(p.get("version", "")), int((p["rail_rect"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(p["focus"]), int(p["fs"]), int(rc.get("players", 1)), str(rc.get("p1", "")), str(rc.get("p2", "")), str(rc.get("ai_level", "")),
-			bool(rc.get("intros", true)), bool(rc.get("reduce_flashing", true)), bool(rc.get("shake", true)), bool(rc.get("captions", true)), bool(rc.get("guide", true)), str(p["note_text"]), str(p.get("tip_lines", PackedStringArray())), p["device"], p["style"],
+			bool(rc.get("intros", true)), bool(rc.get("reduce_flashing", true)), bool(rc.get("shake", true)), bool(rc.get("captions", true)), bool(rc.get("guide", true)), str(p["note_text"]), str(p.get("ai_lines", [])), str(p.get("tip_lines", PackedStringArray())), p["device"], p["style"],
 			int(float(p["slide"]) * 40.0), int(float(p["bar_t"]) * 40.0), int(float(p["bar_y"])), bool(p["bar_vis"])]
 	var c: Rect2 = p["card"]
 	var cfg: Dictionary = p["cfg"]
@@ -603,6 +603,11 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 		note_text = (note_text + " " if note_text != "" else "") + UiData.t("prompt.no_mirror")
 	var sub_lines: PackedStringArray = UiText.wrap(rf_line(cfg), fs_small, cw)
 	var lh_s: float = UiText.height(fs_small) * 1.2
+	# Legal's AI line, where this card is the first screen (a window too short for the list of modes): under Reduce flashing's line, in the type floor's size. It steps the cards' type down like the rest.
+	var ai_text: String = str(st.get("ai_line", "")) if (page == "" and not mid) else ""
+	var ai_fs: int = floor_px
+	var ai_lines: PackedStringArray = UiText.wrap(ai_text, ai_fs, cw) if ai_text != "" else PackedStringArray()
+	var ai_h: float = (UiText.height(ai_fs) * 1.2 * float(ai_lines.size()) + gap) if not ai_lines.is_empty() else 0.0
 	var fs_n_used: int = fs_n
 	var cards_fit: bool = false
 	var notice_lines := PackedStringArray()
@@ -619,7 +624,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 		notice_h = 0.0 if mid else (cp * 2.0 + UiText.height(fs_kicker) * 1.5 + lh_n * float(notice_lines.size()))
 		note_lines = UiText.wrap(note_text, fs_small, inner) if note_text != "" else PackedStringArray()
 		sum_h = cp * 2.0 + UiText.height(fs_kicker) * 1.5 + kv_lh * float(kv.size()) + (lh_s * float(note_lines.size()) + gap if note_text != "" else 0.0)
-		var total: float = top + (0.0 if mid else notice_h + gap * 2.0) + sum_h + gap * 1.5 + lh_s * float(sub_lines.size())
+		var total: float = top + (0.0 if mid else notice_h + gap * 2.0) + sum_h + gap * 1.5 + lh_s * float(sub_lines.size()) + ai_h
 		if total <= by - gap:
 			cards_fit = true
 			break
@@ -627,6 +632,11 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var sum_top: float = top + (0.0 if mid else notice_h + gap * 2.0)
 	var sum_card := Rect2(cx, sum_top, cw, sum_h)
 	var sub_pos := Vector2(cx, sum_top + sum_h + gap * 1.5 + UiText.ascent(fs_small))
+	var ai_rect := Rect2()
+	var ai_pos := Vector2()
+	if not ai_lines.is_empty():
+		ai_rect = Rect2(cx, sum_top + sum_h + gap * 1.5 + lh_s * float(sub_lines.size()) + gap, cw, ai_h - gap)
+		ai_pos = Vector2(cx, ai_rect.position.y + UiText.ascent(ai_fs))
 	# The buttons: Start in gold at the right end, the quiet ones to its left.
 	var fs_b: int = maxi(fs_r, floor_px)
 	var bpad: float = maxf(28.0 * cs, 16.0)
@@ -669,7 +679,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	return {"rail": true, "page": page, "card": screen, "rail_rect": rail, "title": title, "title_lines": title_lines, "title_pos": title_pos, "kicker": UiData.t("prompt.rail_kicker"), "kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "lh_title": lh_title,
 		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": rail_ids, "radio_rows": radio_rows, "fs": fs_r, "fs_o": fs_o2, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n_used, "fs_b": fs_b,
 		"fits": fits, "tm": tm, "pad": cp, "gap": gap, "cs": cs, "focus": focus, "touch": false, "cfg": cfg, "stack": false, "total_h": vp.y, "area_h": vp.y, "x0": x0, "tog": Vector2(tog_w, tog_h),
-		"notice_card": notice_card, "notice_lines": notice_lines, "notice_pos": notice_card.position, "lh": lh_n, "mid": mid, "sum_card": sum_card, "kv": kv, "kv_lh": kv_lh, "note_text": note_text, "note_lines": note_lines, "note_pos": Vector2(), "note_w": inner, "lh_s": lh_s,
+		"notice_card": notice_card, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "notice_lines": notice_lines, "notice_pos": notice_card.position, "lh": lh_n, "mid": mid, "sum_card": sum_card, "kv": kv, "kv_lh": kv_lh, "note_text": note_text, "note_lines": note_lines, "note_pos": Vector2(), "note_w": inner, "lh_s": lh_s,
 		"sub_lines": sub_lines, "sub_pos": sub_pos, "version": version, "version_pos": ver["pos"], "hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,
 		"slide": UiRail.slide(float(st.get("since", 99.0)), reduced), "bar_t": 1.0 if (reduced or prev < 0) else clampf(bar_since / UiRail.BAR_SECS, 0.0, 1.0),
 		"bar_y": UiRail.bar_y(row_ys, focus, prev, bar_since, reduced) if bar_vis else 0.0, "bar_vis": bar_vis}
@@ -823,6 +833,10 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 	for sln in p["sub_lines"]:
 		UiText.draw(ci, str(sln), Vector2((p["sub_pos"] as Vector2).x + coff, sy), int(p["fs_s"]), Color(dim, 0.95), -1)
 		sy += float(p["lh_s"])
+	var aiy: Vector2 = (p.get("ai_pos", Vector2()) as Vector2) + Vector2(coff, 0.0)
+	for aln in p.get("ai_lines", PackedStringArray()):
+		UiText.draw(ci, str(aln), aiy, int(p["ai_fs"]), Color(dim, 0.95), -1)
+		aiy.y += UiText.height(int(p["ai_fs"])) * 1.2
 	for it2 in p["items"]:
 		if str(it2["kind"]) != "button":
 			continue
@@ -982,6 +996,23 @@ static func rail_list_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> 
 				card_lines.append({"t": str(wl2), "dim": true})
 		var lh_n: float = UiText.height(fs_n) * 1.25
 		card = Rect2(cx, top, cw, cp * 2.0 + UiText.height(fs_kicker) * 1.5 + lh_n * float(card_lines.size()))
+	# Legal's AI line, on the first screen: bottom right, under the card, in the help text's ink. The type steps down toward the floor before it would meet the card.
+	var ai: String = str(st.get("ai_line", ""))
+	var ai_lines := PackedStringArray()
+	var ai_pos := Vector2()
+	var ai_fs: int = fs_small
+	var ai_rect := Rect2()
+	if page == PAGE_MODES and ai != "" and cw >= 200.0:
+		var bottom: float = vp.y - maxf(vp.y * 0.05, 16.0)
+		var over: float = (card.end.y if card.size.x > 0.0 else top) + gap * 2.0
+		for fs_try in range(fs_small, floori(UiLook.text_floor) - 1, -1):
+			ai_fs = fs_try
+			ai_lines = UiText.wrap(ai, fs_try, cw)
+			if bottom - UiText.height(fs_try) * 1.25 * float(ai_lines.size()) >= over:
+				break
+		var ai_h: float = UiText.height(ai_fs) * 1.25 * float(ai_lines.size())
+		ai_rect = Rect2(cx, bottom - ai_h, cw, ai_h)
+		ai_pos = Vector2(cx, ai_rect.position.y + UiText.ascent(ai_fs))
 	var version_pos: Vector2 = ver["pos"]
 	var fits: bool = rows_fit and rows_end + gap <= hint_top and title_lines.size() <= 2
 	for tl in title_lines:
@@ -998,7 +1029,7 @@ static func rail_list_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> 
 	return {"rail": true, "page": page, "card": Rect2(Vector2.ZERO, vp), "rail_rect": rail, "title": title, "title_lines": title_lines, "title_pos": title_pos, "kicker": UiData.t("prompt.rail_kicker"), "kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "lh_title": lh_title,
 		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": list, "radio_rows": [], "fs": fs_r, "fs_o": fs_val, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n, "fs_b": fs_r,
 		"fits": fits, "tm": tm, "pad": cp, "gap": gap, "cs": cs, "focus": focus, "touch": false, "cfg": cfg, "stack": false, "total_h": vp.y, "area_h": vp.y, "x0": x0, "tog": Vector2.ZERO,
-		"labels": labels, "values": values, "enabled": enabled, "card_rect": card, "card_kicker": card_kicker, "card_lines": card_lines, "mid": mid, "note_text": "", "version": version, "version_pos": version_pos, "tip_lines": tip_lines, "tip_pos": tip_pos, "tip_lh": tip_lh,
+		"labels": labels, "values": values, "enabled": enabled, "card_rect": card, "card_kicker": card_kicker, "card_lines": card_lines, "mid": mid, "note_text": "", "version": version, "version_pos": version_pos, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "tip_lines": tip_lines, "tip_pos": tip_pos, "tip_lh": tip_lh,
 		"hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,
 		"slide": UiRail.slide(float(st.get("since", 99.0)), reduced), "bar_t": 1.0 if (reduced or prev < 0) else clampf(bar_since / UiRail.BAR_SECS, 0.0, 1.0),
 		"bar_y": UiRail.bar_y(row_ys, focus, prev, bar_since, reduced), "bar_vis": true}
@@ -1040,6 +1071,10 @@ static func draw_list_rail(ci: CanvasItem, p: Dictionary) -> void:
 	for line in p.get("tip_lines", PackedStringArray()):
 		UiText.draw(ci, str(line), tp2, int(p["fs_s"]), dim, -1)
 		tp2.y += float(p["tip_lh"])
+	var ai_at: Vector2 = (p.get("ai_pos", Vector2()) as Vector2) + Vector2(coff, 0.0)
+	for line in p.get("ai_lines", PackedStringArray()):
+		UiText.draw(ci, str(line), ai_at, int(p.get("ai_fs", p["fs_s"])), dim, -1)
+		ai_at.y += UiText.height(int(p.get("ai_fs", p["fs_s"]))) * 1.25
 	var cr: Rect2 = p["card_rect"]
 	if cr.size.x > 0.0:
 		UiRail.draw_card(ci, Rect2(cr.position + Vector2(coff, 0.0), cr.size), str(p["card_kicker"]), p["card_lines"], int(p["fs_kicker"]), int(p["fs_n"]), cs)

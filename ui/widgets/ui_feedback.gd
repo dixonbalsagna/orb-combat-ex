@@ -496,7 +496,7 @@ static func sig(vp: Vector2, state: String, selected: Dictionary, status_ok: boo
 	return [int(vp.x), int(vp.y), state, bits, status_ok, int(dp * 100.0), int(s * 100.0), touch, extra]
 
 
-static func draw(ci: CanvasItem, p: Dictionary, selected: Dictionary) -> void:
+static func draw(ci: CanvasItem, p: Dictionary, selected: Dictionary, focus: Rect2 = Rect2()) -> void:
 	var d: Dictionary = data()
 	var vp: Vector2 = ci.size if ci is Control else Vector2(1920, 1080)
 	var card: Rect2 = p["card"]
@@ -557,6 +557,11 @@ static func draw(ci: CanvasItem, p: Dictionary, selected: Dictionary) -> void:
 			_button(ci, p["again"], str(btns.get("copy_again", "COPY AGAIN")), fs_body, false)
 			_button(ci, p["back"], str(btns.get("back", "BACK")), fs_body, false)
 			_button(ci, p["done"], str(btns.get("close", "CLOSE")), fs_body, true)
+	if focus.size.x > 0.0:
+		# The controller's ring: set off from the choice, dark under light, so it reads on a filled button as on a hollow one (its shape, not only its colour).
+		var ring: Rect2 = focus.grow(maxf(4.0, focus.size.y * 0.1))
+		UiIcons.rrect(ci, ring, ring.size.y * 0.3, Color(0, 0, 0, 0), Color(0, 0, 0, 0.9), maxf(6.0, focus.size.y * 0.14))
+		UiIcons.rrect(ci, ring, ring.size.y * 0.3, Color(0, 0, 0, 0), Color(UiLook.col(UiLook.WARN)), maxf(3.0, focus.size.y * 0.07))
 	UiText.no_outline = false
 
 

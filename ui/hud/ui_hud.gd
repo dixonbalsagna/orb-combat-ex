@@ -207,6 +207,9 @@ var _fb_open := false
 var _fb_state := "write"
 var _fb_context := "pause"
 var _fb_tags: Dictionary = {}
+var _fb_focus := 0                      # the panel on a controller: which of its choices is lit (_fb_targets)
+var _fb_pad := false                    # the last press in the panel came from a controller: the ring shows
+var _fb_axis: Dictionary = {}           # the left stick's last step per axis, for the panel
 var _fb_status_ok := false
 var _fb_issue: Dictionary = {}          # the prefilled GitHub link the review state offers: {url, fallback, body}
 var _fb_opened := false                 # OPEN ISSUE was pressed in this review
@@ -982,7 +985,7 @@ func _update_layers() -> void:
 	_update_launch()
 	_update_teach()
 	_l_fbpill.update_sig([layout.feedback_btn, layout.touch_ui] if _pill_visible() else null)
-	_l_fb.update_sig(UiFeedback.sig(layout.vp, _fb_state, _fb_tags, _fb_status_ok, dp, layout.s, bool(opts["touch_ui"]), "%s|%s" % [_fb_opened, bool(_fb_issue.get("fallback", false))]) if _fb_open else null)
+	_l_fb.update_sig(UiFeedback.sig(layout.vp, _fb_state, _fb_tags, _fb_status_ok, dp, layout.s, bool(opts["touch_ui"]), "%s|%s|%d" % [_fb_opened, bool(_fb_issue.get("fallback", false)), _fb_focus if _fb_pad else -1]) if _fb_open else null)
 	_l_tele.update_sig(UiReads.telegraph_sig(hub, bool(opts["show_prompts"]), reduced))
 	_l_hint.update_sig(UiReads.hint_sig(hub))
 	_l_caption.update_sig([caption_text(), caption_rect().position.y] if (bool(opts["edge_captions"]) and caption_text() != "" and not hub.sim_paused and not hub.intro_active and _lb < 0.5) else null)
@@ -1435,9 +1438,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 				hide_feedback()
 			get_viewport().set_input_as_handled()
-		elif event is InputEventJoypadButton:
-			if event.pressed and (event.button_index == JOY_BUTTON_B or event.button_index == JOY_BUTTON_START):
-				hide_feedback()
+		elif event is InputEventJoypadButton or event is InputEventJoypadMotion:
+			if _fb_pad_input(event):
+				pass   # reached here only when it was sent straight to _unhandled_input (a check, the demo); in the game _input takes it first
 			get_viewport().set_input_as_handled()
 		elif event is InputEventMouseButton:
 			if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -1656,9 +1659,10 @@ func _menu_load() -> void:
 		"p2": str(s.get("p2", "pad" if pads > 1 else "kb")),
 		"intros": bool(s.get("intros", true)),
 		"reduce_flashing": true if UiData.rf_locked() else (bool(s["reduce_flashing"]) if s.has("reduce_flashing") else true),
-		"shake": bool(s["shake"]) if s.has("shake") else float(opts["camera_shake"]) > 0.0,
-		"captions": bool(s["captions"]) if s.has("captions") else bool(opts["captions"]),
-		"guide": bool(s["guide"]) if s.has("guide") else str(opts["control_hints"]) != "off",
+		# These three boxes are the Settings screen's own options, so they show what is set now (not what the menu last saved): else Start would put back what the player has since changed there.
+		"shake": float(opts["camera_shake"]) > 0.0,
+		"captions": bool(opts["captions"]),
+		"guide": str(opts["control_hints"]) != "off",
 		"ai_level": UiMenu.level_of(s.get("ai_level", UiMenu.DEFAULT_LEVEL)),
 	}
 	for k in ["p1", "p2"]:
@@ -1738,7 +1742,7 @@ func menu_plan() -> Dictionary:
 		_menu_prev = _menu_seen
 		_menu_seen = _menu_focus
 		_menu_bar_t0 = _ut
-	return UiMenu.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"tip": UiData.t("prompt.pad_tip") if (_menu_tip and _menu_page == UiMenu.PAGE_MODES and _pads_connected() == 0) else "", "focus": _menu_focus, "cfg": _menu_cfg, "mid_match": _menu_mid, "safe": layout.safe, "pad_missing": missing, "not_now": _menu_not_now_allowed(), "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "prev": _menu_prev, "bar_since": _ut - _menu_bar_t0, "reduced": bool(opts["reduced_motion"]), "page": _menu_page, "version": _menu_version})
+	return UiMenu.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"tip": UiData.t("prompt.pad_tip") if (_menu_tip and _menu_page == UiMenu.PAGE_MODES and _pads_connected() == 0) else "", "ai_line": UiData.t("prompt.ai_line"), "focus": _menu_focus, "cfg": _menu_cfg, "mid_match": _menu_mid, "safe": layout.safe, "pad_missing": missing, "not_now": _menu_not_now_allowed(), "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "prev": _menu_prev, "bar_since": _ut - _menu_bar_t0, "reduced": bool(opts["reduced_motion"]), "page": _menu_page, "version": _menu_version})
 
 
 func _menu_rows() -> Array:
@@ -2004,7 +2008,8 @@ func _menu_start() -> void:
 	var shake_now: float = float(opts["camera_shake"])
 	settings_set("camera_shake", (shake_now if shake_now > 0.0 else 2.0) if bool(cfg["shake"]) else 0.0)
 	settings_set("captions", bool(cfg["captions"]))
-	settings_set("control_hints", "auto" if bool(cfg["guide"]) else "off")
+	var hints_now: String = str(opts["control_hints"])
+	settings_set("control_hints", (hints_now if hints_now != "off" else "auto") if bool(cfg["guide"]) else "off")   # the box is on or off: a player's "always" stays
 	UiPrefs.set_value("menu", cfg)
 	_menu_last_cfg = cfg.duplicate()
 	_over_shown = false
@@ -3756,6 +3761,9 @@ func show_feedback(context: String = "pause") -> void:
 	_fb_issue = {}
 	_fb_opened = false
 	_fb_tags = {}
+	_fb_focus = 0
+	_fb_pad = _set_device == "pad"
+	_fb_axis = {}
 	_fb_text.text = ""
 	UiWebClip.install(hide_feedback)
 	_fb_place()
@@ -4040,6 +4048,137 @@ func feedback_plan() -> Dictionary:
 	return UiFeedback.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), _fb_state, str(t[0]), str(t[1]), lan_report_fn.is_valid())
 
 
+# The report panel on a controller (docs/ui/report-pad.md): the d-pad or the left stick moves a ring over the panel's choices, A takes one, B goes back (or closes), Start closes.
+
+## The panel's choices in this state, in order: [{id, rect}]. A tag's id is "tag:<id>".
+func _fb_targets() -> Array:
+	var p: Dictionary = feedback_plan()
+	var out: Array = []
+	var ids: Array = ["copy", "save", "send", "done"]
+	if _fb_state == UiFeedback.STATE_WRITE:
+		for chip in p["tags"]:
+			out.append({"id": "tag:" + str(chip["id"]), "rect": chip["rect"]})
+	elif _fb_state == UiFeedback.STATE_REVIEW:
+		ids = ["issue", "again", "back"]
+	else:
+		ids = ["again", "back", "done"]
+	for id in ids:
+		var r: Rect2 = p.get(id, Rect2())
+		if r.size.x > 0.0 and r.size.y > 0.0:
+			out.append({"id": id, "rect": r})
+	return out
+
+
+func _fb_focus_rect() -> Rect2:
+	if not _fb_pad:
+		return Rect2()
+	var t: Array = _fb_targets()
+	return Rect2() if t.is_empty() else (t[clampi(_fb_focus, 0, t.size() - 1)]["rect"] as Rect2)
+
+
+## The lit choice's id ("" when there is none): for checks and the demo.
+func feedback_focus_id() -> String:
+	var t: Array = _fb_targets() if _fb_open else []
+	return "" if t.is_empty() else str(t[clampi(_fb_focus, 0, t.size() - 1)]["id"])
+
+
+## Left and right walk the list; up and down go to the nearest choice in the row above or below.
+func _fb_move(dx: int, dy: int) -> void:
+	var t: Array = _fb_targets()
+	if t.is_empty():
+		return
+	_fb_focus = clampi(_fb_focus, 0, t.size() - 1)
+	if dx != 0:
+		_fb_focus = posmod(_fb_focus + dx, t.size())
+	else:
+		var at: Rect2 = t[_fb_focus]["rect"]
+		var best: int = -1
+		var best_row: float = 1.0e9
+		var best_x: float = 1.0e9
+		for i in range(t.size()):
+			var r: Rect2 = t[i]["rect"]
+			var d: float = (r.position.y - at.position.y) * float(dy)
+			if d <= 1.0:
+				continue
+			var x: float = absf(r.get_center().x - at.get_center().x)
+			if d < best_row - 1.0 or (d < best_row + 1.0 and x < best_x):
+				best = i
+				best_row = d
+				best_x = x
+		if best >= 0:
+			_fb_focus = best
+	_l_fb.invalidate()
+
+
+## A takes the lit choice. After a change of state the ring goes to the choice that leaves things as they are (Close after a copy or a save, Back on the review).
+func _fb_accept() -> void:
+	var id: String = feedback_focus_id()
+	var was: String = _fb_state
+	if id.begins_with("tag:"):
+		toggle_feedback_tag(id.trim_prefix("tag:"))
+	elif id != "":
+		feedback_action("close" if id == "done" else id)
+	if _fb_open and _fb_state != was:
+		_fb_rest()
+
+
+func _fb_rest() -> void:
+	var want: String = "done" if _fb_state == UiFeedback.STATE_COPIED else ("back" if _fb_state == UiFeedback.STATE_REVIEW else "")
+	_fb_focus = 0
+	var t: Array = _fb_targets()
+	for i in range(t.size()):
+		if str(t[i]["id"]) == want:
+			_fb_focus = i
+	_l_fb.invalidate()
+
+
+## A controller's press or stick push while the panel is open. True when the panel took it (a release is left to pass as before).
+func _fb_pad_input(event: InputEvent) -> bool:
+	var button: int = -1
+	if event is InputEventJoypadMotion:
+		var ax: int = event.axis
+		if ax != JOY_AXIS_LEFT_X and ax != JOY_AXIS_LEFT_Y:
+			return true
+		var v: float = event.axis_value
+		var was: int = int(_fb_axis.get(ax, 0))
+		var now: int = 1 if v > 0.6 else (-1 if v < -0.6 else (was if absf(v) > 0.3 else 0))
+		_fb_axis[ax] = now
+		if now == was or now == 0:
+			return true
+		button = (JOY_BUTTON_DPAD_RIGHT if now > 0 else JOY_BUTTON_DPAD_LEFT) if ax == JOY_AXIS_LEFT_X else (JOY_BUTTON_DPAD_DOWN if now > 0 else JOY_BUTTON_DPAD_UP)
+	elif event is InputEventJoypadButton:
+		if not event.pressed:
+			return false
+		button = event.button_index
+	else:
+		return false
+	_set_device = "pad"
+	if not _fb_pad:
+		_fb_pad = true
+		_l_fb.invalidate()
+	_fb_text.release_focus()
+	match button:
+		JOY_BUTTON_DPAD_LEFT:
+			_fb_move(-1, 0)
+		JOY_BUTTON_DPAD_RIGHT:
+			_fb_move(1, 0)
+		JOY_BUTTON_DPAD_UP:
+			_fb_move(0, -1)
+		JOY_BUTTON_DPAD_DOWN:
+			_fb_move(0, 1)
+		JOY_BUTTON_A:
+			_fb_accept()
+		JOY_BUTTON_B:
+			if _fb_state == UiFeedback.STATE_WRITE:
+				hide_feedback()
+			else:
+				feedback_action("back")
+				_fb_rest()
+		JOY_BUTTON_START:
+			hide_feedback()
+	return true
+
+
 ## Keep the web page's copy of the report current, so its pointer listener can copy it inside the user's gesture.
 func _fb_sync() -> void:
 	if _fb_open and UiWebClip.available():
@@ -4067,8 +4206,8 @@ func _fb_place() -> void:
 	var box2: TextEdit = _fb_text if write else _fb_prev
 	box2.position = r.position
 	box2.size = r.size
-	if write and _fb_open and not bool(opts["touch_ui"]):
-		_fb_text.grab_focus()   # a touch screen waits for a tap, so its keyboard does not jump up on its own
+	if write and _fb_open and not bool(opts["touch_ui"]) and not _fb_pad:
+		_fb_text.grab_focus()   # a touch screen waits for a tap, so its keyboard does not jump up on its own; with a controller the box would swallow the d-pad (typing is by keyboard or click)
 
 
 func _pill_visible() -> bool:
@@ -4111,7 +4250,7 @@ func _fb_click(pos: Vector2) -> void:
 
 func _paint_fb(ci: CanvasItem) -> void:
 	if _fb_open:
-		UiFeedback.draw(ci, feedback_plan(), _fb_tags)
+		UiFeedback.draw(ci, feedback_plan(), _fb_tags, _fb_focus_rect())
 
 
 func _paint_fbpill(ci: CanvasItem) -> void:
@@ -4305,6 +4444,14 @@ func _touch_button_at(pos: Vector2) -> String:
 ## Watches the fingers on the touch buttons, only to draw them (the sim's own touch layer still owns the input): the press shows on the frame it lands.
 func _input(event: InputEvent) -> void:
 	_report_input(event)
+	if _fb_open:
+		if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and not unplug_waiting():   # a dropped controller's first press back is the host's
+			if _fb_pad_input(event):
+				get_viewport().set_input_as_handled()
+			return
+		if (event is InputEventKey or event is InputEventMouseButton) and event.is_pressed() and _fb_pad:
+			_fb_pad = false   # back to the keyboard or the mouse: no ring
+			_l_fb.invalidate()
 	if is_loading() or not bool(opts["touch_ui"]) or not (event is InputEventScreenTouch):
 		return
 	if event.pressed:

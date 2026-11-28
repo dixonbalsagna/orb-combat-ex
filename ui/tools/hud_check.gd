@@ -74,6 +74,9 @@ func _run() -> void:
 	await _about_rules()
 	await _licences_rules()
 	_third_party_rules()
+	await _report_pad_rules()
+	await _ai_line_rules()
+	await _menu_keeps_settings_rules()
 	await _first_run_rules()
 	await _rename_rules()
 	await _press_mark_rules()
@@ -6665,6 +6668,8 @@ func _ai_in_value(v, path: String, re: RegEx, out: PackedStringArray) -> void:
 		for i in range((v as Array).size()):
 			_ai_in_value(v[i], path + "/" + str(i), re, out)
 	elif v is String and re.search(str(v)) != null:
+		if path == "terms.json/prompt/ai_line":
+			return   # Legal's fixed AI line on the first screen, the same kind of statement as the About pages'; _ai_line_rules holds it to Legal's words exactly
 		out.append("%s: %s" % [path, str(v)])
 
 
@@ -9827,6 +9832,239 @@ func _first_run_rules() -> void:
 	hud.hide_howto()
 	hud.queue_free()
 	await process_frame
+
+
+# --- The report panel on a controller (docs/ui/report-pad.md) ---------------------------------------------------------------------------
+
+func _rp_hud(sz: Vector2, save: bool = true) -> UiHud:
+	root.size = Vector2i(sz)
+	var hud := UiHud.new()
+	hud.size = sz
+	if save:
+		hud.lan_report_fn = func(_tags: String, _note: String, _reason: String = ""): return "user://reports/pad-walk.json"
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	return hud
+
+
+func _rp_press(hud: UiHud, button: int) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = button
+		e.pressed = down
+		hud._input(e)
+		if not (hud.is_feedback_open() and down):
+			hud._unhandled_input(e)
+
+
+## The ids the d-pad can reach from the lit choice, by every direction from every choice it finds.
+func _rp_reach(hud: UiHud) -> Array:
+	var seen: Array = [hud.feedback_focus_id()]
+	var todo: Array = [hud._fb_focus]
+	while not todo.is_empty():
+		var from: int = todo.pop_back()
+		for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+			hud._fb_focus = from
+			hud._fb_move(d.x, d.y)
+			var id: String = hud.feedback_focus_id()
+			if not seen.has(id):
+				seen.append(id)
+				todo.append(hud._fb_focus)
+	return seen
+
+
+func _report_pad_rules() -> void:
+	var keep_target: String = UiFeedback.target_override
+	UiFeedback.target_override = ""
+	var hud: UiHud = await _rp_hud(Vector2(1280, 800))
+	# Reached with the pad alone: from the pause menu.
+	hud.show_pause_menu()
+	hud._set_device = "pad"
+	var list: Array = UiPause.ids(false, false)
+	for i in range(list.find("feedback") + 8):
+		if str(list[clampi(hud._pm_focus, 0, list.size() - 1)]) == "feedback":
+			break
+		_rp_press(hud, JOY_BUTTON_DPAD_DOWN)
+		if str(list[clampi(hud._pm_focus, 0, list.size() - 1)]) != "feedback":
+			_rp_press(hud, JOY_BUTTON_DPAD_RIGHT)
+	var lit: String = str(list[clampi(hud._pm_focus, 0, list.size() - 1)])
+	_rp_press(hud, JOY_BUTTON_A)
+	hud.advance(0.05)
+	_ok(lit == "feedback" and hud.is_feedback_open() and hud._fb_pad and hud._fb_focus_rect().size.x > 0.0 and not hud._fb_text.has_focus(), "report pad: from the pause menu, Send feedback opens the panel with a lit choice and the text box not holding the d-pad (lit %s, ring %s)" % [lit, str(hud._fb_focus_rect().size)])
+	var tags: Array = UiFeedback.tag_list().map(func(t): return "tag:" + str(t["id"]))
+	var want: Array = tags + ["save", "done"]
+	var reach: Array = _rp_reach(hud)
+	var missing: Array = want.filter(func(w): return not reach.has(w))
+	_ok(missing.is_empty() and reach.has("copy"), "report pad: the d-pad reaches every tag, SAVE REPORT, COPY REPORT and CLOSE (%s; missing %s)" % [str(reach), str(missing)])
+	hud._fb_focus = 0
+	_rp_press(hud, JOY_BUTTON_A)
+	var picked: Array = hud.feedback_selected_tags()
+	_rp_press(hud, JOY_BUTTON_DPAD_DOWN)
+	var below: String = hud.feedback_focus_id()
+	var guard := 0
+	while hud.feedback_focus_id() != "save" and guard < 12:
+		_rp_press(hud, JOY_BUTTON_DPAD_RIGHT)
+		guard += 1
+	_rp_press(hud, JOY_BUTTON_A)
+	var after_save: String = hud._fb_state
+	var rest: String = hud.feedback_focus_id()
+	_ok(picked.size() == 1 and not below.begins_with("tag:") and after_save == UiFeedback.STATE_COPIED and rest == "done", "report pad: A picks a tag, Down leaves the tags, A on SAVE REPORT saves, and the ring rests on CLOSE (tags %s, below %s, state %s, rest %s)" % [str(picked), below, after_save, rest])
+	var reach2: Array = _rp_reach(hud)
+	_ok(["again", "back", "done"].all(func(w): return reach2.has(w)), "report pad: after saving, the d-pad reaches each choice (%s)" % str(reach2))
+	hud._fb_rest()
+	_rp_press(hud, JOY_BUTTON_B)
+	var back_state: String = hud._fb_state
+	_rp_press(hud, JOY_BUTTON_B)
+	_ok(back_state == UiFeedback.STATE_WRITE and not hud.is_feedback_open(), "report pad: B goes back to the tags, then closes")
+	hud.show_feedback("pause")
+	_rp_press(hud, JOY_BUTTON_START)
+	_ok(not hud.is_feedback_open(), "report pad: Start closes it too")
+	# The stick: one step a push.
+	hud._set_device = "pad"
+	hud.show_feedback("pause")
+	var stick := func(v: float):
+		var m := InputEventJoypadMotion.new()
+		m.axis = JOY_AXIS_LEFT_X
+		m.axis_value = v
+		hud._input(m)
+	var start: int = hud._fb_focus
+	for v in [0.9, 0.95, 0.5, 0.7]:
+		stick.call(v)
+	var one: int = hud._fb_focus
+	stick.call(0.0)
+	stick.call(0.9)
+	_ok(one == start + 1 and hud._fb_focus == start + 2, "report pad: the left stick moves the ring one choice a push (%d, %d, %d)" % [start, one, hud._fb_focus])
+	# A key or a click takes the ring away; the panel still works by mouse.
+	var key := InputEventKey.new()
+	key.keycode = KEY_SHIFT
+	key.pressed = true
+	hud._input(key)
+	var gone: bool = hud._fb_focus_rect().size.x == 0.0
+	_rp_press(hud, JOY_BUTTON_DPAD_LEFT)
+	_ok(gone and hud._fb_focus_rect().size.x > 0.0, "report pad: a key takes the ring away and a controller press brings it back")
+	hud.hide_feedback()
+	hud.queue_free()
+	await process_frame
+	# The match-over card reaches it too; with an issue link the review is walkable.
+	var over: UiHud = await _rp_hud(Vector2(1920, 1080), false)
+	UiFeedback.target_override = "github"
+	over._set_device = "pad"
+	over.show_feedback("match_end")
+	var guard2 := 0
+	while over.feedback_focus_id() != "send" and guard2 < 12:
+		_rp_press(over, JOY_BUTTON_DPAD_RIGHT)
+		guard2 += 1
+	_rp_press(over, JOY_BUTTON_A)
+	var rv: Array = _rp_reach(over) if over._fb_state == UiFeedback.STATE_REVIEW else []
+	_ok(over._fb_state == UiFeedback.STATE_REVIEW and ["issue", "again", "back"].all(func(w): return rv.has(w)), "report pad: SEND's review is walkable (%s %s)" % [over._fb_state, str(rv)])
+	UiFeedback.target_override = ""
+	over.queue_free()
+	await process_frame
+	var bad := PackedStringArray()
+	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1024, 576), Vector2(3840, 2160)]:
+		var h: UiHud = await _rp_hud(sz)
+		h._set_device = "pad"
+		h.show_feedback("pause")
+		var r: Array = _rp_reach(h)
+		if not ["save", "copy", "done"].all(func(w): return r.has(w)) or r.size() < UiFeedback.tag_list().size() + 3:
+			bad.append("%s %s" % [str(sz), str(r)])
+		h.hide_feedback()
+		h.queue_free()
+		await process_frame
+	_ok(bad.is_empty(), "report pad: every choice is reachable at 720p, 800p (the Deck), 1080p, 1024x576 and 4K (%s)" % str(bad))
+	UiFeedback.target_override = keep_target
+	root.size = Vector2i(1280, 720)
+
+
+# --- The AI line on the first screen (Legal's fixed words, docs/legal/page-fixed-lines.md) -----------------------------------------------
+
+func _ai_line_rules() -> void:
+	var doc: String = FileAccess.get_file_as_string("res://docs/legal/page-fixed-lines.md")
+	var at: int = doc.find("**AI line:** \"")
+	var fixed: String = doc.substr(at + 14, doc.find("\"", at + 14) - at - 14) if at >= 0 else ""
+	# RL-305: sound and music are named too. Legal's fixed-lines page may still carry the older sentence; once it is changed, the two are equal.
+	var ruled: String = fixed.replace("animation, dialogue and design documents", "animation, sound, music, dialogue and design documents")
+	_ok(fixed.length() > 100 and UiData.t("prompt.ai_line") == ruled, "ai line: the game's words are Legal's fixed AI line with RL-305's sound and music, word for word")
+	fixed = ruled
+	UiData.set_feature("menus_rail", true)
+	UiData.set_feature("menu_modes", true)
+	var missing := PackedStringArray()
+	var clash := PackedStringArray()
+	var forms := {}
+	# 1152x648 is the window the desktop build opens; the shorter ones get the single start card, the others the list of modes.
+	for sz in [Vector2(1000, 600), Vector2(1152, 648), Vector2(1280, 680), Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 705), Vector2(1920, 1009), Vector2(1920, 1080), Vector2(2560, 1440), Vector2(3840, 2160)]:
+		root.size = Vector2i(sz)
+		var hud := UiHud.new()
+		hud.size = sz
+		root.add_child(hud)
+		await process_frame
+		hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+		hud.show_start_menu(false)
+		for row in range((hud._menu_rows() as Array).size()):
+			hud._menu_focus = row
+			var p: Dictionary = hud.menu_plan()
+			var r: Rect2 = p.get("ai_rect", Rect2())
+			var said: String = " ".join(PackedStringArray(p.get("ai_lines", PackedStringArray())))
+			forms["%dx%d" % [int(sz.x), int(sz.y)]] = "modes" if str(p.get("page", "")) == "modes" else ("card" if bool(p.get("rail", false)) else "old")
+			if not bool(p.get("rail", false)) or not bool(p.get("fits", false)) or said != fixed or not Rect2(Vector2.ZERO, sz).encloses(r) or float(p.get("ai_fs", 0)) < UiLook.text_floor - 0.5:
+				missing.append("%s row %d fits %s" % [str(sz), row, str(p.get("fits", false))])
+				continue
+			var taken: Array = [p["rail_rect"], p.get("card_rect", Rect2()), p.get("notice_card", Rect2()), p.get("sum_card", Rect2())]
+			for it in p["items"]:
+				taken.append(it["rect"])
+			for other in taken:
+				if (other as Rect2).size.x > 0.0 and (other as Rect2).intersects(r):
+					clash.append("%s row %d %s" % [str(sz), row, str(other)])
+		if str(forms.get("%dx%d" % [int(sz.x), int(sz.y)], "")) == "modes" and sz == Vector2(1280, 800):
+			hud._menu_activate("solo")
+			_ok((hud.menu_plan().get("ai_lines", PackedStringArray()) as PackedStringArray).is_empty(), "ai line: with the list of modes it is on that first screen, not on the setup page")
+		hud.queue_free()
+		await process_frame
+	_ok(missing.is_empty() and clash.is_empty(), "ai line: whole and readable on the first screen from 1000x600 to 4K, whichever row is lit, clear of everything else (missing %s; overlapping %s)" % [str(missing.slice(0, 3)), str(clash.slice(0, 3))])
+	_ok(str(forms.get("1152x648", "")) == "card" and str(forms.get("1280x800", "")) == "modes", "ai line: both first screens are covered, the single card (the 1152x648 window) and the list of modes (%s)" % str(forms))
+	UiData.set_feature("menus_rail", false)
+	UiData.set_feature("menu_modes", false)
+	root.size = Vector2i(1280, 720)
+
+
+# --- Start does not put back what was changed in Settings (X-20; docs/ui/restart-check.md) ---------------------------------------------------
+
+func _menu_keeps_settings_rules() -> void:
+	UiPrefs.path = "user://ui_prefs_test_menukeep.json"
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 800)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	# A first match started from the menu saves the menu's choices; the player then changes the three in Settings.
+	hud.show_start_menu(false)
+	hud._menu_start()
+	hud.hide_photo_notice(false)
+	hud.settings_set("control_hints", "always")
+	hud.settings_set("captions", false)
+	hud.settings_set("camera_shake", 0.0)
+	hud.show_start_menu(false)
+	var cfg: Dictionary = hud.menu_config()
+	var shown: bool = bool(cfg.get("guide", false)) and not bool(cfg.get("captions", true)) and not bool(cfg.get("shake", true))
+	hud._menu_start()
+	_ok(shown and str(hud.opts["control_hints"]) == "always" and not bool(hud.opts["captions"]) and float(hud.opts["camera_shake"]) == 0.0, "menu keeps settings: the boxes show what Settings holds, and Start leaves Control hints Always, captions off and shake at none (%s, %s, %s)" % [str(hud.opts["control_hints"]), str(hud.opts["captions"]), str(hud.opts["camera_shake"])])
+	# The box still does its own job: off turns the guide off, on again brings it back.
+	hud.show_start_menu(false)
+	hud._menu_cfg["guide"] = false
+	hud._menu_start()
+	var off: String = str(hud.opts["control_hints"])
+	hud.show_start_menu(false)
+	hud._menu_cfg["guide"] = true
+	hud._menu_start()
+	_ok(off == "off" and str(hud.opts["control_hints"]) == "auto", "menu keeps settings: the Move guide box still turns the guide off and back on (%s, %s)" % [off, str(hud.opts["control_hints"])])
+	hud.queue_free()
+	await process_frame
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = "user://ui_prefs.json"
 
 
 # --- Shader code by other people on the licences page (docs/ui/third-party-notices.md; Legal RL-289, RL-295) -----------------------------
