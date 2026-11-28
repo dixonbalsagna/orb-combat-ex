@@ -1,6 +1,6 @@
 # Checking the Linux version from a USB stick, on the older PC
 
-Owner: Tools. Written 2026-11-28. **Not ready to use yet.** It needs the testers' package (which cannot be built until the borrowed shader code with unknown terms is replaced), it has not yet run through on a real Linux computer, and the picture check that goes with it is not built. How long it takes and how much space it needs are **not measured yet** and may be large. The EP decides when to ask Orb.
+Owner: Tools. Written 2026-11-28. **Not ready to use yet.** It needs the testers' package (which cannot be built until the borrowed shader code with unknown terms is replaced), it has not yet run through on a real Linux computer, and the picture check that goes with it is not built. On the team's online build machine one short match recorded correctly; a whole counted reading has not been run. The EP decides when to ask Orb.
 
 ## What this is for
 
@@ -15,8 +15,8 @@ A USB stick lets the older PC run Linux **without installing anything**. Windows
 
 - The older PC, with its screen, plugged into the internet (cable or Wi-Fi).
 - **A USB stick of 8 GB or more** to become the Linux stick. **Everything on it is erased.**
-- **A second drive with about 50 GB free** (an external disk rather than a stick), for the game and the recording. This figure is a first guess.
-- Time: **probably overnight, maybe longer.** The game is drawn by software on a hidden screen, which is slow; the real speed is not measured yet.
+- **A second drive with about 20 GB free,** for the game and the recording.
+- Time: **leave it overnight.** Drawing on the hidden screen is slow: measured on the online machine, one second of play takes about seven, so three matches of ten minutes are about three and a half hours of recording, and reading them takes about two more.
 
 **Before you start:** if Windows on that PC is encrypted (BitLocker, or "device encryption"), have its recovery key to hand. Do not change any settings in the PC's start-up (BIOS) screens.
 

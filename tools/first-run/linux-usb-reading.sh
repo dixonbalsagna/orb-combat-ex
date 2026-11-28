@@ -20,7 +20,9 @@ if [ "$MODE" = "trial" ]; then MATCHES="${ORB_READING_MATCHES:-1}"; else MATCHES
 MAX_FRAMES="${ORB_READING_MAX_FRAMES:-72000}"          # counted: a match that has not reached its end card in this many frames (20 minutes of play) is given up
 END_FRAMES="${ORB_READING_END_FRAMES:-240}"            # counted: frames of the end card recorded after the save
 SAVE_EVERY="${ORB_READING_SAVE_EVERY:-5}"              # counted: seconds between tries of "Save this match"
-GB_PER_MATCH="${ORB_READING_GB_PER_MATCH:-15}"         # counted: free space asked per match (a first figure, to be measured)
+GB_PER_MATCH="${ORB_READING_GB_PER_MATCH:-4}"          # counted: free space asked per match (measured 2026-11-28: about 84 KB a frame; a match of 10 minutes is about 3 GB)
+# the game's own lines (the graphics it reports, which a reading's record must name) are written as they come, so they are still there when the game is stopped
+if command -v stdbuf >/dev/null 2>&1; then lines="stdbuf -oL -eL"; else lines=""; fi
 MIN_DISTINCT="${ORB_READING_MIN_DISTINCT:-300}"
 POLL="${ORB_READING_POLL:-1}"
 LIMIT="${ORB_READING_LIMIT:-900}"                      # polls a step may wait
@@ -162,7 +164,7 @@ while [ "$m" -le "$MATCHES" ]; do
   DISPLAY=":$screen" WAYLAND_DISPLAY= openbox >"$dir/keeper.log" 2>&1 &
   keeper=$!
   # the game's own folders are new for each match, so every run begins as a first run does: the warning, then the How to Play card
-  DISPLAY=":$screen" WAYLAND_DISPLAY= XDG_DATA_HOME="$work/data-$m" XDG_CONFIG_HOME="$work/config-$m" "$bin" --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy --write-movie "$frames/frame.png" --fixed-fps 60 >"$dir/game.log" 2>&1 &
+  DISPLAY=":$screen" WAYLAND_DISPLAY= XDG_DATA_HOME="$work/data-$m" XDG_CONFIG_HOME="$work/config-$m" $lines "$bin" --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy --write-movie "$frames/frame.png" --fixed-fps 60 >"$dir/game.log" 2>&1 &
   game=$!
   started=$(date +%s)
   settle "$SETTLE" || stop "no screen ever held still: there was no warning to answer."

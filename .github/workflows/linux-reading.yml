@@ -15,8 +15,14 @@ on:
         description: 'Commit, branch or tag to build (empty: the commit this workflow was started on)'
         required: false
         default: ''
+      mode:
+        description: 'trial (a set number of frames) or counted-one (ONE whole match to its end card, saved: proves the end-card save; one to two hours). Neither counts for G21'
+        required: false
+        type: choice
+        options: [trial, counted-one]
+        default: trial
       ticks:
-        description: 'Frames of the match to record, 60 a second (the warning and the cards before it are recorded too)'
+        description: 'trial only: frames of the match to record, 60 a second (the warning and the cards before it are recorded too)'
         required: false
         default: '1500'
 
@@ -31,9 +37,10 @@ jobs:
   reading:
     name: Frames from the Linux program, read by the analyser
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 240
     env:
       TICKS: ${{ inputs.ticks || '1500' }}
+      MODE: ${{ inputs.mode || 'trial' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,7 +101,8 @@ jobs:
           sleep 3
           start=$(date +%s)
           code=0
-          printf '\ny\n' | DISPLAY=:99 ORB_READING_MODE=trial ORB_READING_FRAMES="${TICKS}" timeout 4800 sh "${RUNNER_TEMP}/drive/RUN-READING.sh" > "${RUNNER_TEMP}/out/kit.txt" 2>&1 || code=$?
+          if [ "${MODE}" = "counted-one" ]; then export ORB_READING_MODE=counted ORB_READING_MATCHES=1 ORB_READING_ANY_COUNT=1; else export ORB_READING_MODE=trial; fi
+          printf '\ny\n' | DISPLAY=:99 ORB_READING_FRAMES="${TICKS}" timeout 11000 sh "${RUNNER_TEMP}/drive/RUN-READING.sh" > "${RUNNER_TEMP}/out/kit.txt" 2>&1 || code=$?
           kill "${desk_pid}" 2>/dev/null || true
           cat "${RUNNER_TEMP}/out/kit.txt"
           echo "the kit ended with ${code} after $(( $(date +%s) - start )) s" | tee -a "${RUNNER_TEMP}/out/run.txt"
@@ -119,6 +127,14 @@ jobs:
           for i in 3 5 6 7 9; do
             echo "frame at $(( i * 10 ))%: $(identify -format '%wx%h, %k colours, mean %[fx:mean]' "${all[$(( n * i / 10 ))]}")" | tee -a "${RUNNER_TEMP}/out/run.txt"
           done
+      - name: The saved match is read back (counted-one only; one match need not show all five moments)
+        if: ${{ env.MODE == 'counted-one' }}
+        run: |
+          code=0
+          "$GODOT" --headless --path . --script res://tools/flash/match_events.gd -- --file="${RUNNER_TEMP}/drive/reading/match-1/match.json" > "${RUNNER_TEMP}/out/events.txt" 2>&1 || code=$?
+          grep -E '^(match [0-9]|seen across|MATCH EVENTS)' "${RUNNER_TEMP}/out/events.txt" | tee -a "${RUNNER_TEMP}/out/run.txt"
+          # 0: all five seen. 1: some missing (expected with one match). 2: the file would not replay: the method failed.
+          test "${code}" = "0" || test "${code}" = "1"
       - name: The analyser reads the frames (the whole recording, the warning and cards included)
         run: |
           start=$(date +%s)
@@ -156,6 +172,7 @@ jobs:
             ${{ runner.temp }}/out/game.txt
             ${{ runner.temp }}/out/bench.txt
             ${{ runner.temp }}/out/kit.txt
+            ${{ runner.temp }}/out/events.txt
             ${{ runner.temp }}/out/xvfb.txt
           retention-days: 1
           if-no-files-found: warn

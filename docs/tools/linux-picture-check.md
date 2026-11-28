@@ -1,6 +1,6 @@
 # The picture check beside a desktop reading (design; Tools, 2026-11-28; Legal RL-298 condition 3)
 
-**Not built.** It needs a recording of a real match run through on real Linux, which does not exist yet.
+**Designed, not built.** The recording method now works on real Linux: the third trial (run 46170702239) waited out the loading, pressed past the warning and recorded 1,505 frames of a moving match.
 
 ## What it must catch
 
@@ -22,7 +22,21 @@ The testers' program waits at its flashing warning until the button is pressed; 
 
 A small effect lost in one tile for a few frames; anything that is also missing from the reference build; a difference of timing shorter than the one-second sampling. The sampling can be tightened around the analyser's worst second, which is where it matters.
 
+## Building it
+
+| Step | What is made | Uses what already exists |
+|---|---|---|
+| 1. Reference build | a web export of the package's commit with the testers' own edits (lock, testers' menu), plus a replay driver and the capture hook, **in a scratch copy only** | `tools/clips/trial-web.mjs` (scratch export), the preview's replay patch (`tools/preview/switches.mjs`, `blackbox.mjs`) |
+| 2. Reference pictures | the match file replayed in it, one picture each second of play at 1152 by 648, Reduce flashing on; the replay's checkpoints must all match, else "could not compare" | the clip kit's capture (`tools/clips/make.mjs` from a match), Tools' browser launcher |
+| 3. Recording pictures | the same seconds out of the recorded frames. Frame = start + tick; the start is searched around `matchFrom` on twelve seconds spread over the match, and must be clearly best | `clip.json` of the reading |
+| 4. Compare and verdict | `tools/flash/picture-check.mjs`: both at 64 by 36, tile by tile; a second differs when a connected patch of tiles differs beyond the threshold; the worst three pairs kept on this PC | the PNG reader in `tools/flash/wcag.js`, `motion.mjs`'s shrinking |
+| 5. Controls | must pass: two captures of the reference. Must fail: a reference with buildings hidden, one with the beam's effect off (scratch edits), and a recording with a building-sized block painted out. A self-test in CI holds the compare itself on made pictures | |
+
+**One thing that cannot be done early:** setting the threshold between a browser's graphics-card drawing and the program's software drawing needs real desktop frames kept on this PC. The online runs keep none (RL-262), so the final threshold is set on the first local recording (WSL or the stick), with the controls above; until then the verdict says "not calibrated".
+
+**Size of the job:** about one working session of Tools' time, no installs and nothing downloaded. A ten-minute match gives about 600 reference pictures; replaying it in a browser takes some tens of minutes, at below-normal priority.
+
 ## Open
 
-- How the script knows from outside that the end card is up (the pictures stop moving much; to be tried), before it presses Down and Enter for "Save this match".
+- The end card is found without reading the picture: Down and Enter are tried every few seconds (they do nothing during a computer match) until "Save this match" writes its file. Proven with no window; **not yet on real Linux** (the trial's `counted-one` mode).
 - Ruled (RL-303): 1152 by 648 is accepted and recorded, and the whole recording from the warning on is read, menus and loading included.
