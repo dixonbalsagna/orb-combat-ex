@@ -90,19 +90,19 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-ACCESS-04 | A2 | ep | S | minor | not started | CD-14 | Corrective item CD-14 has an empty progress cell and no commit or record names it since 2026-11-07, although… |
 | A-AUDIO-03 | A2 | audio-music | S | major | not started |  | Nothing in the area is proved by ear: Audio's pages say nobody has listened, and Orb's latest word… |
 | A-AUDIO-04 | A2 | audio-music | S | major | not started |  | Sound on the Alpha's platforms (a Windows desktop build, Linux, the Steam Deck) is not evidenced: every proof… |
-| A-CAMERA-02 † | A2 | camera | S | major | reported | CD-04 | (see the full table) |
+| A-CAMERA-02 † | A2 | camera | S | major | landed | CD-04 | (see the full table) |
 | A-CAMERA-03 | A2 | camera | S | major | not started |  | No camera test or saved record runs at the Steam Deck's 1280 by 800: every camera test fixes 1280 by 720, and… |
 | A-CONTROLS-03 | A2 | controls-feel | S | major | landed |  | A pad unplugged mid-match does not pause or show a notice: player two's fighter is handed to the computer and… |
 | A-CONTROLS-07 | A2 | controls-feel | S | major | not started |  | The Steam Deck's built-in controls have never been tried: no run on a Deck or through Steam's pad layer is on… |
 | A-CONTROLS-08 | A2 | performance-platform | S | minor | not started |  | The press-to-picture latency record is not current: it measures the browser build with keyboard presses on 22… |
 | A-LEGAL-01 † | A2 | camera | XL | blocker | reported | CD-04 | (see the full table) |
 | A-LEGAL-03 | A2 | legal-ip | S | major | briefed |  | The list of gates that must be green before an outside tester plays did not exist before this audit, and… |
-| A-LEGAL-05 | A2 | legal-ip | S | major | not started |  | The tester note is a draft for the owner to send, its review row is still open on two conditions, and nothing… |
-| A-LEGAL-06 | A2 | tools-pipeline | M | major | not started |  | Legal asked that report files be checked for account names and file paths before a tester sends them, and no… |
+| A-LEGAL-05 | A2 | legal-ip | S | major | reported |  | The tester note is a draft for the owner to send, its review row is still open on two conditions, and nothing… |
+| A-LEGAL-06 | A2 | tools-pipeline | M | major | reported |  | Legal asked that report files be checked for account names and file paths before a tester sends them, and no… |
 | A-LEGAL-07 | A2 | orb | S | major | not started |  | The report channel is undecided: the owner's words were to convert an existing server, Legal's first flag… |
 | A-LEGAL-08 † | A2 | tools-pipeline | M | major | briefed | CD-09 | (see the full table) |
 | A-LEGAL-12 | A2 | legal-ip | S | minor | not started |  | The privacy words differ between the package README, the in-game About page and the tester note, and none of… |
-| A-LEGAL-13 | A2 | ui-ux | S | minor | not started |  | (see the full table) |
+| A-LEGAL-13 | A2 | ui-ux | S | minor | reported |  | (see the full table) |
 | A-MARKET-01 | A2 | tools-pipeline | S | major | not started |  | There is no fixed shot list: the recipe file covers three of the six named shots and has no recipe for a… |
 | A-MARKET-02 | A2 | tools-pipeline | S | major | not started |  | No job renders the shots at a milestone and no archive exists: clips land in a git-ignored folder with no… |
 | A-MARKET-03 | A2 | tools-pipeline | M | major | not started |  | The capture hook exists only in a browser build, so the Alpha candidate's own Windows and Linux programs… |
@@ -122,10 +122,10 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-TOOLS-03 | A2 | tools-pipeline | S | blocker | not started |  | No rollback procedure or release checklist exists, so nothing says how testers are returned to the previous… |
 | A-TOOLS-04 | A2 | tools-pipeline | M | blocker | landed |  | Nothing captures a crash or a hang: no game code writes a file when the game dies, the project sets no… |
 | A-TOOLS-05 | A2 | tools-pipeline | M | blocker | not started |  | The one-press report folder works only on Orb's PC: its launcher is a Windows command file that runs Node… |
-| A-TOOLS-06 | A2 | legal-ip | S | major | not started |  | The desktop package rules were written for private test builds and conflict with an Alpha on itch.io: files… |
+| A-TOOLS-06 | A2 | legal-ip | S | major | landed |  | The desktop package rules were written for private test builds and conflict with an Alpha on itch.io: files… |
 | A-UI-03 † | A2 | rendering-techart | S | major | not started |  | (see the full table) |
-| A-UI-07 | A2 | ui-ux | S | major | not started |  | The feedback panel cannot be worked with a pad: a pad's only actions there are B or Start to close, so tags,… |
-| A-UI-10 | A2 | ui-ux | S | major | not started |  | Settings and remapped controls surviving a restart has never been tested across a real restart on Windows or… |
+| A-UI-07 | A2 | ui-ux | S | major | reported |  | The feedback panel cannot be worked with a pad: a pad's only actions there are B or Start to close, so tags,… |
+| A-UI-10 | A2 | ui-ux | S | major | reported |  | Settings and remapped controls surviving a restart has never been tested across a real restart on Windows or… |
 | A-AI-07 | A3 | encounter-systems | S | major | not started |  | No standing check proves the computer uses only inputs a player has: on main its signature is still the old B… |
 | A-CAMERA-05 | A3 | camera | M | major | not started |  | The rig has no input naming this PC's player: the large pane goes to the one fighter of slots 0 and 1 with no… |
 | A-COMBAT-01 | A3 | encounter-systems | L | blocker | not started |  | Beam option A is not built: a beam is still an exchange that always reaches its target and is decided by a… |
@@ -323,4 +323,4 @@ From the corrective plan: none. Every item without a closing entry, or with an o
 
 **From QA's bug list** (qa/known-bugs.md; the register's row A-QA-03 says it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09, so it is not the whole bug list). Entries: KB-001 to KB-006 (the pinned prototype, open as coded, no release blocked) and GB-001 to GB-009. Not closed: GB-003 camera jolt on a knock-away (with Camera), GB-004 a design call, GB-005 mountain tumbles (with World), GB-007 rocks round a fast fighter (not reproduced), GB-009 the blaster's balance. Fixed but not re-verified in play: GB-002, GB-006. None has a register row; they are listed apart until QA's rows A-QA-03 and A-QA-07 re-read the list against the played build.
 
-**From the parked folders** (docs/*/pending, file counts read 2026-11-28): accessibility 0, animation 30, architecture 33, art 6, audio 66, camera 99, combat 151, controls 55, director 189, legal 2, narrative 20, net 6, perf 0, qa 5, rendering 142, tools 173, ui 42, vfx 65, world 60 (1144 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
+**From the parked folders** (docs/*/pending, file counts read 2026-11-28): accessibility 0, animation 30, architecture 33, art 6, audio 81, camera 99, combat 151, controls 57, director 189, narrative 20, net 6, perf 0, qa 5, rendering 136, tools 175, ui 42, vfx 73, world 60 (1163 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.

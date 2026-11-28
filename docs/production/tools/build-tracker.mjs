@@ -265,7 +265,7 @@ check('Orb\'s page lists every row except the held ones (counts add up)', MILEST
 check('no held word appears on the page for Orb', !HELD.test(orbPage), (orbPage.match(HELD) || [''])[0]);
 check('the full table marks every held row', rows.A2.filter(x => heldRows(x.id)).every(x => new RegExp(`^\\| ${x.id}[^|]*†`, 'm').test(fullPage)), '');
 
-check('three lanes: 16 package jobs, briefs 1 to 6 and GB-011 to GB-015, L1 to L15', status.lanes.list.map(l => l.rows.length).join() === '16,11,15', status.lanes.list.map(l => l.rows.length).join());
+check('three lanes: 16 package jobs, briefs 1 to 6 and GB-011 to GB-017 (no row for GB-018 on), L1 to L15', status.lanes.list.map(l => l.rows.length).join() === '16,13,15', status.lanes.list.map(l => l.rows.length).join());
 check('every lane row has an owner and a state', status.lanes.list.every(l => l.rows.every(r => r[2] && r[3] && r[4])), '');
 check('every lane row not held is on both pages', status.lanes.list.every(l => l.rows.every(r => fullPage.includes('| ' + r[0]) && (r[5] || orbPage.includes('| ' + r[0] + ' |')))), '');
 

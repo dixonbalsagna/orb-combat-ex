@@ -44,6 +44,8 @@
 
 **An extra reset (Orb, Sat 28 Nov 01:00):** Orb has a free weekly reset to use before 10 December, the day it expires. Not yet used on any record. Orb presses it.
 
+**Reading, EP (Sat 28 Nov 10:34):** all-models 20% (week from Fri 27 Nov 19:00). Fable meter, tokens briefed and rows landed: not given.
+
 ## The rate basis the EP gave (to convert tokens to meter points)
 
 - About **1.6 all-models points per 1M tokens on the largest (Fable) model**; about **1 point per 1M on the smaller models** most directors run on. (The audit measured the first: 11 points for 7.0M tokens.)

@@ -165,9 +165,9 @@
       "note": "Reported, part of the reading (EP status 4, Sat 14 Nov 04:50)."
     },
     "A-CAMERA-02": {
-      "status": "reported",
-      "ref": "148f4e16, 63d62abd, b3bfa8e7, f1f91f45 (clash attribution plus launch parks)",
-      "note": "Reported (EP status 4, Sat 14 Nov 04:50)."
+      "status": "landed",
+      "ref": "0e3b7db3",
+      "note": "Carries the parked safeguards (cd04). EP confirmed, 28 November."
     },
     "A-NET-05": {
       "status": "landed",
@@ -418,6 +418,32 @@
       "status": "landed",
       "ref": "68d5b9f3",
       "note": "Desktop memory and its growth over two hours are measured and saved on both platforms (Windows 15.5 MiB an hour against 130 before). From git, 28 Nov."
+    },
+    "A-LEGAL-06": {
+      "status": "reported",
+      "ref": "a4f98516",
+      "note": "closed for testers' reports (a4f98516, dc6079b3); open: the LAN report script (lan-report.mjs), which blocks no tester gate; G13 red"
+    },
+    "A-TOOLS-06": {
+      "status": "landed",
+      "ref": "ad216a12",
+      "note": "Legal kept, changed or retired table committed (docs/legal/desktop-build-rulings.md section 5, RL-291); closed in substance by RL-261 to 263 and RL-277. EP, 28 November."
+    },
+    "A-UI-07": {
+      "status": "reported",
+      "ref": "9742bb85 (UI: report panel by pad)"
+    },
+    "A-UI-10": {
+      "status": "reported",
+      "ref": "9742bb85, e3f6abbe (UI: settings survive a restart; restart_check)"
+    },
+    "A-LEGAL-13": {
+      "status": "reported",
+      "ref": "9742bb85 (UI: AI line on the first screen)"
+    },
+    "A-LEGAL-05": {
+      "status": "reported",
+      "ref": "3e4d977a (Legal: tester note and sheet)"
     }
   },
   "added": [
@@ -533,7 +559,7 @@
     "CD-05": "6eec6a75: bystanders scatter and the meters read destruction; the audit counts it closed in practice (EP, 2026-11-13). No register row needed."
   },
   "budget": {
-    "line": "The week reset Fri 27 Nov 19:00. All-models meter 8% at 04:30 Sat 28 Nov (EP). Orb has a free extra weekly reset to use before 10 December. Weekly figures: token-record.md."
+    "line": "The week reset Fri 27 Nov 19:00. All-models meter 20% at 10:34 Sat 28 Nov (EP). Orb has a free extra weekly reset to use before 10 December. Weekly figures: token-record.md."
   },
   "waves": {
     "wave1": "Wave 1 from Sat 28 Nov: combat directive briefs 1 to 3, GB-011, the picture faults, build 0.1.2 and QA's baseline, with the stand-in on the Look Profile.",
@@ -644,7 +670,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of 28 November, from git (HEAD c3d703cb), the park folders and the Executive Producer's two messages of that day. A park is finished work waiting outside main; it lands as code and its folder is then deleted. \"Gate\" and \"in build\" are the EP's words; \"not seen\" means no commit or park was found, not that no work exists.",
+    "note": "As of Saturday 28 November, late morning, from git (HEAD 622f7c09), the park folders and the Executive Producer's message. A park is finished work waiting outside main; it lands as code and its folder is then deleted. \"Not seen\" means no commit or park was found, not that no work exists. Also parked outside the lanes: Audio's music system and brawl pass, and UI's full-screen start (it waits for a long check set).",
     "list": [
       {
         "id": "package",
@@ -670,7 +696,7 @@
             "The tester-safety readings (gates G4, G5, G21)",
             "Tools; Camera, VFX, Rendering; Legal",
             "in progress",
-            "G5 recorded green (b181b934). No passing reading on a candidate. The longest job on this lane.",
+            "G5 recorded green (b181b934). Linux reading kit built; its method trial worked end to end (bbcae764); counted runs are for overnight. No counted reading yet. The longest job on this lane.",
             true
           ],
           [
@@ -698,15 +724,15 @@
             "A2-7",
             "UI's package batch: report panel on the pad, settings survive a restart, AI line, the lines for Orb to mark",
             "UI; Legal",
-            "part landed",
-            "the controller line (b46730eb) and the licence line (34868086) landed. No commit seen for the other four pieces."
+            "landed, words with Orb",
+            "report panel by pad, settings survive a restart, AI line on the first screen (9742bb85, e3f6abbe); controller and licence lines (b46730eb, 34868086). The words sheet is on Orb's homework."
           ],
           [
             "A2-8",
             "The tester guide, one-page sheet and final note",
             "QA, Legal",
-            "draft",
-            "testers' words and the permission page are drafts until Orb reads them (43de88fe, cee7d108)."
+            "draft, with Orb",
+            "Legal's tester note and sheet (3e4d977a). The friends' note, three questions, is on Orb's homework."
           ],
           [
             "A2-9",
@@ -734,14 +760,14 @@
             "Legal's gate page current and the candidate's record folder",
             "Legal, EP",
             "part landed",
-            "gate page current (b181b934), G23 added (cb748e09). No record folder seen."
+            "gate page current, 23 gates dated 28 November (4af99c1e). No record folder seen."
           ],
           [
             "A2-13",
             "The two-pad checklist run and signed",
             "Controls; Orb and Orb 2",
-            "not seen",
-            "Needs two people at pads."
+            "ready, waiting on Orb and Orb 2",
+            "checklist written, headless pre-check 39 of 39 (f9cf7911); a pad that dropped out takes its own fighter back (40840515). Not yet run by two people at pads."
           ],
           [
             "A2-14",
@@ -775,71 +801,71 @@
             "Brief 1",
             "Grab and charge retune",
             "Game Design, Encounter; Combat reviews",
-            "parked, in the EP's gate",
-            "rules landed (876fe030, 566d1481, d90932b9), review (193891f0); Encounter's park docs/director/pending/grab-charge; off on main. Then Orb judges the clip."
+            "re-cut, parked",
+            "Encounter's re-cut of grab and charge (docs/director/pending/grab-charge); full runs going. Off on main, on in the trial build. Then Orb judges the clip."
           ],
           [
             "Brief 2",
             "The beam you can read (a trial)",
             "Encounter; Game Design, VFX, UI, Audio",
-            "parked, in the EP's gate",
-            "park docs/director/pending/beam-trial, applies on top of brief 1; off on main. VFX, UI and Audio parts: no park seen. Orb must see it before it is adopted."
+            "re-cut, parked",
+            "Encounter's beam trial (docs/director/pending/beam-trial), on top of brief 1; full runs going. The beam batch is parked with it: UI HUD, Audio sounds, Controls rumble, VFX look. Orb must see it before it is adopted."
           ],
           [
             "Brief 3",
             "Which turn ran, then the visible swing and the never-lost camera rules",
             "Encounter, World, Camera",
-            "in build",
-            "which turn ran is answered (b15eaa15): 0.1.1 ran the turntable, swings mostly 4.5 to 8 degrees. In build: camera rules (rule 1 to about 8 body heights; rule 3 parked) and the landmark swing (Encounter, with World's landmark function; spec 96c3ba97)."
+            "part landed, in build",
+            "World's landmark list landed (33980acd), with launch flight times (5f4c9500) and the long-kind bias (5fbd69e9). Encounter's swing and the camera rules: in build, no park or commit seen."
           ],
           [
             "Brief 4",
             "Ballistic shots, steps 1 to 3 (lands off)",
             "Simulation, Game Design",
-            "not started",
-            "No commit or park seen."
+            "landed, switched off",
+            "ballistic shots (622f7c09; ballistic_check 37 of 37, golden unchanged with it off). B1 and B2 are with Game Design (EP)."
           ],
           [
             "Brief 5",
             "Wind and the flee rules",
             "Simulation, Game Design",
             "ruled, not built",
-            "flee rules ruled (876fe030). Waits on: brief 1 judged."
+            "flee rules ruled (876fe030); briefs 4 and 5 close the flee hole together (a28d3d42). Waits on: brief 1 judged."
           ],
           [
             "Brief 6",
             "The beam as a stream of segments",
             "Simulation, Encounter",
             "not started",
-            "Waits on: briefs 2 and 4."
+            "Waits on: brief 2 (brief 4 has landed, off)."
           ],
           [
             "GB-011",
             "Lakes end in walls of water, with houses under them",
             "World; Rendering, Tools",
-            "parked, waiting for a re-record window",
-            "docs/world/pending/gb011-lakes; look views (f07ecf33). QA: the fault is in the world data; that it is what Orb saw is likely, not proven."
+            "parked, in the gate",
+            "docs/world/pending/gb011-lakes; gate run s451 going, then a re-record window."
           ],
           [
             "GB-012",
             "The ground looks too flat in the foreground",
             "Rendering",
-            "open",
-            "Not yet reproduced by QA (d0d08177)."
+            "fixed, Orb to confirm",
+            "fore-relief (eeb227bd), seen on Orb's replay (44028ec0)."
           ],
           [
             "GB-013",
             "Craters seem split in half",
             "Rendering",
-            "open",
-            "Not yet reproduced by QA (d0d08177)."
+            "partly fixed",
+            "fore-relief softens the split; a dark band at the cap's edge remains (0bb9cc96). Rendering's follow-up."
           ],
           [
             "GB-014",
             "Destroyed terrain leaves jagged triangles",
             "Rendering",
-            "open",
-            "Not yet reproduced by QA (d0d08177)."
+            "fixed, Orb to confirm",
+            "fore-relief (eeb227bd), seen on Orb's replay (44028ec0)."
           ],
           [
             "GB-015",
@@ -847,6 +873,20 @@
             "Encounter; Game Design",
             "open, answered by brief 1",
             "Confirmed as a pattern by QA's scripted baseline (d0d08177). Closes when brief 1 is judged and Orb has played it."
+          ],
+          [
+            "GB-016",
+            "A flat grey slab floating above the city",
+            "not named",
+            "open",
+            "seen once on Orb's replay (82d6c126)."
+          ],
+          [
+            "GB-017",
+            "Pale zigzags on the small planet's near ground",
+            "Rendering",
+            "open, fix queued",
+            "QA (9d5492ac)."
           ]
         ]
       },
@@ -866,15 +906,15 @@
             "L2",
             "The look carried in a replay",
             "Simulation, VFX, Tools",
-            "not started",
-            "Waits on: Orb keeping L3."
+            "one piece landed",
+            "owner tag on five aura-coloured effects, drawing only (74155a9e). The rest waits on Orb keeping L3."
           ],
           [
             "L3",
             "The trial: one aura",
             "VFX; Animation, Rendering",
-            "briefed",
-            "EP, 28 Nov. No park seen yet."
+            "parked, being fixed",
+            "VFX's aura trial re-cut after the stand-in's review (16cf8a82), docs/vfx/pending/look-l3; Animation's capsule read landed (fb9c153a). Off on main. The review asks for fixes and readings before Orb's build."
           ],
           [
             "L4",
@@ -1004,6 +1044,11 @@
       "28 Nov",
       "Grab, charge and flee rules; 0.1.2 one-command trial build; the Look Profile spec; the game launcher that keeps Orb's data safe; QA's combat baseline and GB-012 to GB-015; the three lanes on this tracker; Art's creative rulebook page 1; QA runners keep their own data folder",
       "876fe030, d90932b9, b154aea2, a82fdb64, 0f08eb9a, d0d08177, c3d703cb, 4fe64b97, e50fd39e"
+    ],
+    [
+      "28 Nov late morning",
+      "Launcher and data-folder guard; Tools' clips, notices and Linux reading kit; the three picture faults' fix; owner tag and capsule read; UI's package batch; two-pad checklist and pad return; Legal's tester note and sheet; landmarks; ballistic shots, switched off",
+      "ce5eacd0, 10a3f4f2, 8b80b7e1, eeb227bd, 74155a9e, fb9c153a, 9742bb85, e3f6abbe, f9cf7911, 40840515, 3e4d977a, 33980acd, 622f7c09"
     ]
   ],
   "history": [

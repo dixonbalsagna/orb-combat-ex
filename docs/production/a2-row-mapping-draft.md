@@ -1,6 +1,6 @@
 # A2: draft mapping from register rows to commits
 
-**Status: draft, nothing new applied.** Written 2026-11-28 by Production Operations at HEAD c3d703cb, from commit subjects since 13 November (read-only git log; no diffs read, nothing run) and the register's row texts. Confidence as in the GW1a and GW1b drafts: **placed** (a commit plainly does what the row says), **likely** (it matches by subject). † marks a row kept off Orb's page.
+**Status: ruled by the EP on 2026-11-28 and applied.** A-CAMERA-02 landed; A-LEGAL-06 and A-TOOLS-06 reported, not landed (the LAN folder report script is open; the itch.io rules wait on Legal and Tools). Section B rows are left as they stand unless a director report exists. The tables below are the draft as sent. Written 2026-11-28 by Production Operations at HEAD c3d703cb, from commit subjects since 13 November (read-only git log; no diffs read, nothing run) and the register's row texts. Confidence as in the GW1a and GW1b drafts: **placed** (a commit plainly does what the row says), **likely** (it matches by subject). † marks a row kept off Orb's page.
 
 ## A. Rows the commits close
 
@@ -13,9 +13,9 @@
 | A-LEGAL-06 | landed | a4f98516 | report scan: size limits, no folder paths, account or PC names, emails, addresses; dc6079b3 cleans the logs | likely |
 | A-TOOLS-06 | landed | 186aa252 | testers' packages made on Orb's PC with refusals; Legal RL-278 (cb748e09) | likely: whether every conflicting rule is rewritten is not checked |
 
-Confirming this section would add three landed A2 rows (A-CAMERA-02, A-LEGAL-06, A-TOOLS-06).
+Of the three new rows, only A-CAMERA-02 was confirmed as landed.
 
-## B. Rows with part of the work in (proposed "reported", not landed)
+## B. Rows with part of the work in (part done; not changed)
 
 | Row | Commits | What is still missing |
 | --- | --- | --- |
@@ -35,3 +35,17 @@ Confirming this section would add three landed A2 rows (A-CAMERA-02, A-LEGAL-06,
 A-ACCESS-01, A-ACCESS-02, A-ACCESS-04, A-AUDIO-03, A-CAMERA-03, A-CONTROLS-07, A-CONTROLS-08, A-LEGAL-07, A-LEGAL-13, A-MARKET-01, A-MARKET-02, A-MARKET-03, A-MARKET-04, A-MARKET-07, A-PERF-03, A-PERF-05, A-QA-11, A-RENDER-02, A-RENDER-03, A-RENDER-08, A-SAVES-02, A-TEXT-01, A-UI-03, A-UI-07, A-UI-10.
 
 No commit subject matched them. That is not proof of no work: a commit may carry a row without naming it.
+
+## D. New since the ruling (HEAD 622f7c09, 28 November): waiting on the EP
+
+On the tracker these read "reported" (a director's batch with a commit). Nothing here is marked landed until the EP says.
+
+| Row | On the tracker | Proposed | Commit | Basis | Confidence |
+| --- | --- | --- | --- | --- | --- |
+| A-UI-07 | reported | landed | 9742bb85 | the report panel works by pad; report_pad_walk added | placed |
+| A-LEGAL-13 | reported | landed | 9742bb85 | the AI line is on the first screen. An exported desktop build was not checked | likely |
+| A-UI-10 | reported | stays reported | 9742bb85, e3f6abbe | restart_check restarts headless; no real restart of the Windows or Linux program seen | placed |
+| A-LEGAL-05 | reported | stays reported | 3e4d977a | tester note and sheet written; waiting on Orb, and no adult confirmation or terms agreement seen | placed |
+
+Related, no row changed: A-TEXT-01 (the words sheet is with Orb, who has not yet answered); A-PERF-01 (the Linux reading trial ran on a runner, not a Deck, bbcae764); A-UI-03 (no commit says the developer keys are switched off). The picture fixes for GB-012 to GB-014 (eeb227bd) match no A2 row: A-RENDER-02 describes other faults.
+
