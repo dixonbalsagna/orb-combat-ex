@@ -430,8 +430,8 @@
       "note": "Legal kept, changed or retired table committed (docs/legal/desktop-build-rulings.md section 5, RL-291); closed in substance by RL-261 to 263 and RL-277. EP, 28 November."
     },
     "A-UI-07": {
-      "status": "reported",
-      "ref": "9742bb85 (UI: report panel by pad)"
+      "status": "landed",
+      "ref": "9742bb85"
     },
     "A-UI-10": {
       "status": "reported",
@@ -877,7 +877,7 @@
           [
             "GB-016",
             "A flat grey slab floating above the city",
-            "not named",
+            "Rendering",
             "open",
             "seen once on Orb's replay (82d6c126)."
           ],

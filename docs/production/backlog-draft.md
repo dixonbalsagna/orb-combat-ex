@@ -124,7 +124,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-TOOLS-05 | A2 | tools-pipeline | M | blocker | not started |  | The one-press report folder works only on Orb's PC: its launcher is a Windows command file that runs Node… |
 | A-TOOLS-06 | A2 | legal-ip | S | major | landed |  | The desktop package rules were written for private test builds and conflict with an Alpha on itch.io: files… |
 | A-UI-03 † | A2 | rendering-techart | S | major | not started |  | (see the full table) |
-| A-UI-07 | A2 | ui-ux | S | major | reported |  | The feedback panel cannot be worked with a pad: a pad's only actions there are B or Start to close, so tags,… |
+| A-UI-07 | A2 | ui-ux | S | major | landed |  | The feedback panel cannot be worked with a pad: a pad's only actions there are B or Start to close, so tags,… |
 | A-UI-10 | A2 | ui-ux | S | major | reported |  | Settings and remapped controls surviving a restart has never been tested across a real restart on Windows or… |
 | A-AI-07 | A3 | encounter-systems | S | major | not started |  | No standing check proves the computer uses only inputs a player has: on main its signature is still the old B… |
 | A-CAMERA-05 | A3 | camera | M | major | not started |  | The rig has no input naming this PC's player: the large pane goes to the one fighter of slots 0 and 1 with no… |

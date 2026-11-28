@@ -46,7 +46,7 @@ _Source: docs/ep/proposals/combat-overhaul-directive.md, section 6; qa/known-bug
 | GB-013 | Craters seem split in half | Rendering | partly fixed | fore-relief softens the split; a dark band at the cap's edge remains (0bb9cc96). Rendering's follow-up. |
 | GB-014 | Destroyed terrain leaves jagged triangles | Rendering | fixed, Orb to confirm | fore-relief (eeb227bd), seen on Orb's replay (44028ec0). |
 | GB-015 | The computer spams the grab while the player charges | Encounter; Game Design | open, answered by brief 1 | Confirmed as a pattern by QA's scripted baseline (d0d08177). Closes when brief 1 is judged and Orb has played it. |
-| GB-016 | A flat grey slab floating above the city | not named | open | seen once on Orb's replay (82d6c126). |
+| GB-016 | A flat grey slab floating above the city | Rendering | open | seen once on Orb's replay (82d6c126). |
 | GB-017 | Pale zigzags on the small planet's near ground | Rendering | open, fix queued | QA (9d5492ac). |
 
 ### The look lane (the Look Profile: auras and energy you can shape)
@@ -359,7 +359,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | A-LEGAL-13 (nice) | S | minor |  |  | reported | 9742bb85 (UI: AI line on the first screen) | In a desktop build the AI disclosure is not on the first screen: the start notice carries only the flashing words, and the AI line sits in README.txt and on the About… |
 | A-SAVES-02 † | S | minor |  |  | not started |  | On main the lock that keeps Reduce flashing on is switched off, so a saved Off is read back at start-up, and every build shares one settings folder, so an Off saved in… |
 | A-TEXT-01 | S | major |  |  | not started |  | No record shows that Orb has seen the menu, how-to, hint, notice or settings text: the strings list made for Orb's marks holds 1115 strings and its Mark column is empty… |
-| A-UI-07 | S | major |  |  | reported | 9742bb85 (UI: report panel by pad) | The feedback panel cannot be worked with a pad: a pad's only actions there are B or Start to close, so tags, Copy and Save need a mouse or a touch and the note needs a… |
+| A-UI-07 | S | major |  |  | landed | 9742bb85 | The feedback panel cannot be worked with a pad: a pad's only actions there are B or Start to close, so tags, Copy and Save need a mouse or a touch and the note needs a… |
 | A-UI-10 | S | major |  |  | reported | 9742bb85, e3f6abbe (UI: settings survive a restart; restart_check) | Settings and remapped controls surviving a restart has never been tested across a real restart on Windows or Linux: the only tests rebuild the screen inside one process,… |
 
 ## A3. The fight's new rules, and LAN inside the game — 27 rows

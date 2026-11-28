@@ -36,9 +36,9 @@ A-ACCESS-01, A-ACCESS-02, A-ACCESS-04, A-AUDIO-03, A-CAMERA-03, A-CONTROLS-07, A
 
 No commit subject matched them. That is not proof of no work: a commit may carry a row without naming it.
 
-## D. New since the ruling (HEAD 622f7c09, 28 November): waiting on the EP
+## D. New since the ruling (HEAD 622f7c09, 28 November): ruled by the EP the same day
 
-On the tracker these read "reported" (a director's batch with a commit). Nothing here is marked landed until the EP says.
+Ruled by the EP: A-UI-07 landed (9742bb85); A-LEGAL-13 stays reported until an exported desktop build is checked; A-UI-10 stays reported. The table below is the draft as sent.
 
 | Row | On the tracker | Proposed | Commit | Basis | Confidence |
 | --- | --- | --- | --- | --- | --- |

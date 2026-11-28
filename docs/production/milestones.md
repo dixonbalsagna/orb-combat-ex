@@ -19,7 +19,7 @@ _Live page. Last built from status.json for **2026-11-28**. It is rebuilt every 
 | Milestone | What it proves | Rows | Not started | Briefed | Reported | Landed | Tokens (path) | Weeks (path) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | A1 (now) | Main is the game Orb plays | 77 | 13 | 5 | 11 | 48 | 55M | 2 to 4 |
-| A2 | Safe to hand out; two real Steam Decks have run it | 41 | 28 | 2 | 6 | 5 | 34M | 2 to 4 |
+| A2 | Safe to hand out; two real Steam Decks have run it | 41 | 28 | 2 | 5 | 6 | 34M | 2 to 4 |
 | A3 | The fight's new rules, and LAN inside the game | 27 | 25 | 0 | 2 | 0 | 53M | 3 to 5 |
 | A4 | Horde, teams, your own planet, the whole fighter | 19 | 19 | 0 | 0 | 0 | 57M | 2 to 3 |
 | A5 | A newcomer on a Deck, alone; the last numbers settle | 16 | 16 | 0 | 0 | 0 | 16M | 1.5 to 3 |
@@ -72,7 +72,7 @@ _Source: docs/ep/proposals/combat-overhaul-directive.md, section 6; qa/known-bug
 | GB-013 | Craters seem split in half | Rendering | partly fixed | fore-relief softens the split; a dark band at the cap's edge remains (0bb9cc96). Rendering's follow-up. |
 | GB-014 | Destroyed terrain leaves jagged triangles | Rendering | fixed, Orb to confirm | fore-relief (eeb227bd), seen on Orb's replay (44028ec0). |
 | GB-015 | The computer spams the grab while the player charges | Encounter; Game Design | open, answered by brief 1 | Confirmed as a pattern by QA's scripted baseline (d0d08177). Closes when brief 1 is judged and Orb has played it. |
-| GB-016 | A flat grey slab floating above the city | not named | open | seen once on Orb's replay (82d6c126). |
+| GB-016 | A flat grey slab floating above the city | Rendering | open | seen once on Orb's replay (82d6c126). |
 | GB-017 | Pale zigzags on the small planet's near ground | Rendering | open, fix queued | QA (9d5492ac). |
 
 ### The look lane (the Look Profile: auras and energy you can shape)
@@ -403,7 +403,7 @@ _None open that this milestone needs._
 
 **What Orb can play.** The same game as A1 (no rule changes, so A1 replays still play), now as the package a tester would get: a notice before play, the AI disclosure on the first screen, a report that saves from the pad on any PC, and a crash file if the game dies. Orb also does the ten-minute listening pass.
 
-**Size (the path's estimate).** 34M (includes a 6M fix reserve for what the first tester round finds); 2 to 4 (the top of the range is the wait for Orb's account actions and two friends' evenings) weeks. **Rows:** 41: 28 not started, 2 briefed, 6 reported, 5 landed.
+**Size (the path's estimate).** 34M (includes a 6M fix reserve for what the first tester round finds); 2 to 4 (the top of the range is the wait for Orb's account actions and two friends' evenings) weeks. **Rows:** 41: 28 not started, 2 briefed, 5 reported, 6 landed.
 
 **Golden window.** none. No rule changes: a replay saved on the A1 build still plays on A2's.
 
@@ -442,7 +442,7 @@ _None open that this milestone needs._
 - **qa-balance** (2): A-QA-02 [landed], A-QA-11
 - **rendering-techart** (4): A-PERF-05, A-RENDER-02, A-RENDER-03, A-RENDER-08
 - **tools-pipeline** (9): A-LEGAL-06 [reported], A-MARKET-01, A-MARKET-02, A-MARKET-03, A-MARKET-07, A-TOOLS-02, A-TOOLS-03, A-TOOLS-04 [landed], A-TOOLS-05
-- **ui-ux** (5): A-ACCESS-02, A-LEGAL-13 [reported], A-TEXT-01, A-UI-07 [reported], A-UI-10 [reported]
+- **ui-ux** (5): A-ACCESS-02, A-LEGAL-13 [reported], A-TEXT-01, A-UI-07 [landed], A-UI-10 [reported]
 
 _6 more rows of this milestone are listed only on the full table (milestone-rows.md); they carry no question for Orb._
 
