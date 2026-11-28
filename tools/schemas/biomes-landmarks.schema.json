@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/biomes-landmarks",
+  "title": "biomes.landmarks/1",
+  "description": "data/biomes/landmarks.json: what WorldLandmarks.inView counts as a landmark and how far it is seen (sim/world/landmarks.gd; docs/director/launch-swing-world-needs.md). Version field: schema. Policy: every key required, objects closed except keys starting with an underscore.",
+  "type": "object",
+  "required": [
+    "schema",
+    "_about",
+    "peaks",
+    "sight"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "biomes.landmarks/1"
+    },
+    "_about": {
+      "type": "string"
+    },
+    "peaks": {
+      "type": "object",
+      "required": [
+        "minHeight",
+        "apart",
+        "max",
+        "footprint"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "minHeight": {
+          "type": "number",
+          "minimum": 0
+        },
+        "apart": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 64
+        },
+        "footprint": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "sight": {
+      "type": "object",
+      "required": [
+        "farDraw",
+        "topBound"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "farDraw": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "topBound": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    }
+  }
+}
