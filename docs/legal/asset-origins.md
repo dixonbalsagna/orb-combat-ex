@@ -32,6 +32,7 @@ Owner: Legal and IP Compliance. The single origin log for every shipped asset (a
 | AUD-GEN-001 | `audio/synth/impact_synth.gd`, `dsp.gd`, `data/impacts.json` | audio generator (code and recipes) | procedural, code written with AI assistance | none (no audio model, no audio input) | logged |
 | AUD-GEN-002 | `audio/synth/grunt_synth.gd`, `data/grunts.json` | audio generator | procedural. Vowel formants are published averages (Peterson and Barney, 1952): facts, not a recording | none | logged |
 | AUD-GEN-003 | `audio/synth/music_sketch.gd`, `data/sketch_*.json` | music sketch generator | procedural. Not in `audio/README.md`'s table: mapped from its text, **Audio to confirm** | none | logged, to confirm |
+| AUD-GEN-004 | `audio/tools/render_music_placeholders.gd`, `audio/music/placeholder/*.wav` | placeholder music (five short tracks) | procedural, code written with AI assistance; the project's own tune; nothing sampled; no person played or recorded it | none (no audio model, no audio input) | parked 2026-11-28; not yet heard (RL-304) |
 | AUD-PREV-001 | `audio/preview/*.wav` (sounds) | derived audio | procedural, output of GEN-001 and 002 | none | logged (not a source) |
 | AUD-PREV-002 | `audio/preview/sketch-*.wav` | derived audio | procedural, output of GEN-003. **Audio to confirm** | none | logged (not a source) |
 
@@ -51,7 +52,7 @@ The file-by-file log above stopped at 2026-09-29 while the project kept shipping
 | Art and animation data (concepts, rigs, poses, keysets, VFX data) | `art/`, `data/anim/`, `render/` | AI-written as code and data; procedural | Claude Code | Direction and review only | Undecided |
 | Dialogue, taunts, move names, UI text | `docs/narrative/`, `data/`, `ui/data/` | AI-drafted | Claude Code | **Orb edits batches by hand in the voice lab.** Record: the voice-lab diffs under `docs/narrative/voice-lab/` (Narrative and the EP to name each batch). "Edited by Orb" only; "written by Orb" only for lines the diff shows Orb wrote | Undecided |
 | Sound effects and grunts | `audio/synth/`, `data/impacts.json`, `data/grunts.json` | Procedural (code), no audio model | Claude Code (the generators) | none | Undecided |
-| Music | none shipped | none yet. Suno is the plan (`suno-music.md`, RL-071) | Suno, paid plan | A melody by Orb only if supplied as the input | Separate audio notice; never the project licence |
+| Music | `audio/music/` | Placeholders from our own code (AUD-GEN-004, parked); Orb's Suno tracks later (`suno-music.md`, RL-071, RL-306) | Claude Code; Suno, paid plan | A melody by Orb only if supplied as the input | Separate audio notice; never the project licence |
 | Fonts | see `licence-register.md` (Open Sans, OFL-1.1) | Third party | n/a | n/a | Own licence, keep the notice |
 | Engine | Godot 4.x | Third party (MIT) | n/a | n/a | Keep the notice in the About screen |
 | Design documents and plans | `docs/` | AI-written, Orb directing | Claude Code | Orb's verbatim answers in `docs/ep/vision.md` are Orb's own words | Undecided |

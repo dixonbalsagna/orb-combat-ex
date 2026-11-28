@@ -40,7 +40,7 @@ Stays generated from `tools/site-licences.json`, as `noticesText()` does today (
 
 "This file holds the license and copyright text for the third-party software this game contains. They apply to those parts only. The game's own code, art, writing, sound and name are not under any of these licenses: all rights in them are reserved by their owner."
 
-Rules: (1) no music file ships in a tester package until it has its own row in `asset-origins.md` and a separate notice under `suno-music.md`; until then the package says nothing about music. (2) Any new third-party component in a build needs a `licence-register.md` row first, and Tools regenerates the file from the licences list. (3) The text is American English, with official spellings for licence names ("MIT License", "SIL Open Font License 1.1").
+Rules: (1) no music file ships in a tester package until it has its own row in `asset-origins.md`; our own placeholder music needs the AI line to name sound and music (RL-305) and nothing in NOTICES.txt; a Suno track also needs the notices under `suno-music.md` (RL-306). (2) Any new third-party component in a build needs a `licence-register.md` row first, and Tools regenerates the file from the licences list. (3) The text is American English, with official spellings for licence names ("MIT License", "SIL Open Font License 1.1").
 
 ## What Tools' package check should keep checking
 
