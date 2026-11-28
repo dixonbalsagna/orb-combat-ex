@@ -122,6 +122,10 @@ jobs:
           if [ "${n}" -ge "${TICKS}" ]; then echo "every frame written: yes"; else echo "every frame written: NO, $(( TICKS - n )) missing"; fi | tee -a "${RUNNER_TEMP}/out/run.txt"
           grep -m1 'Movie Maker mode enabled' "${RUNNER_TEMP}/out/game.txt" | tee -a "${RUNNER_TEMP}/out/run.txt" || true
           test "${n}" -ge $(( TICKS * 9 / 10 ))
+          # THE RECORDING MUST MOVE. The first run of this job (46158187599) wrote 1,515 copies of the flashing warning, which the locked build waits at, and the analyser found "no flashes" in them. A still recording is void.
+          distinct=$(find "${frames}" -name 'frame*.png' -exec sha256sum {} + | cut -c1-64 | sort -u | wc -l)
+          echo "different pictures: ${distinct} of ${n}" | tee -a "${RUNNER_TEMP}/out/run.txt"
+          [ $(( distinct * 2 )) -ge "${n}" ] || { echo "VOID: the picture did not move, so there is no reading to take" | tee -a "${RUNNER_TEMP}/out/run.txt"; exit 1; }
           # five frames spread over the run: size and colour count (a program that draws nothing writes flat pictures). Numbers only: no picture is kept.
           mapfile -t all < <(find "${frames}" -name 'frame*.png' | sort)
           most=0

@@ -1,6 +1,6 @@
 # Checking the Linux version from a USB stick, on the older PC
 
-Owner: Tools. Written 2026-11-28. **Not ready to use yet:** it needs the testers' package (which cannot be built until the borrowed shader code with unknown terms is replaced), and none of it has been tried on a real Linux computer. The EP decides when to ask Orb.
+Owner: Tools. Written 2026-11-28. **Not ready to use, and part 2 does not work yet:** the testers' game waits at its flashing warning until someone presses the button, so the recording would be of the warning screen only (found in the first trial; the script now refuses such a recording). Whether a script may press it on the hidden screen is not decided. It also needs the testers' package (which cannot be built until the borrowed shader code with unknown terms is replaced). The EP decides when to ask Orb.
 
 ## What this is for
 

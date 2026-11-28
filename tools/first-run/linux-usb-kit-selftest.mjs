@@ -27,7 +27,7 @@ try {
 movie=""; frames=0; prev=""
 for a in "$@"; do case "$prev" in --write-movie) movie=$a ;; esac; case "$a" in --frames=*) frames=\${a#--frames=} ;; esac; prev=$a; done
 case "$*" in
-  *--write-movie*) echo "OpenGL API 4.5 stand-in - Compatibility"; n=\${STAND_FRAMES:-$frames}; i=0; d=$(dirname "$movie"); while [ "$i" -lt "$n" ]; do : > "$d/frame$(printf '%08d' "$i").png"; i=$((i+1)); done; echo "display=$DISPLAY" ;;
+  *--write-movie*) echo "OpenGL API 4.5 stand-in - Compatibility"; n=\${STAND_FRAMES:-$frames}; i=0; d=$(dirname "$movie"); while [ "$i" -lt "$n" ]; do if [ -n "\${STAND_STILL:-}" ]; then echo same; else echo "$i"; fi > "$d/frame$(printf '%08d' "$i").png"; i=$((i+1)); done; echo "display=$DISPLAY" ;;
   *--bench*) echo "gameplay hash at tick 2400: ${H}" ;;
   *) exec sleep 30 ;;
 esac
@@ -59,11 +59,13 @@ esac
       return { r, at, out: `${r.stdout}${r.stderr}`, rec };
     };
     const a = run('good');
-    check('a whole run: first start, two matches recorded, the record says each', a.r.status === 0 && /match 5: ended 0; frames 12 of 12 asked; OpenGL API 4\.5/.test(a.rec) && /match 6: ended 0; frames 12 of 12/.test(a.rec) && a.rec.includes(sum) && a.rec.includes(H) && existsSync(join(a.at, 'first-start-result.txt')), `${a.r.status} ${a.out}\n${a.rec}`);
+    check('a whole run: first start, two matches recorded, the record says each', a.r.status === 0 && /match 5: ended 0; frames 12 of 12 asked; 12 different pictures; OpenGL API 4\.5/.test(a.rec) && /match 6: ended 0; frames 12 of 12/.test(a.rec) && a.rec.includes(sum) && a.rec.includes(H) && existsSync(join(a.at, 'first-start-result.txt')), `${a.r.status} ${a.out}\n${a.rec}`);
     const frames = existsSync(join(a.at, 'reading', 'seed-5', 'frames')) ? readdirSync(join(a.at, 'reading', 'seed-5', 'frames')) : [];
     const log = existsSync(join(a.at, 'reading', 'seed-5', 'game.log')) ? readFileSync(join(a.at, 'reading', 'seed-5', 'game.log'), 'utf8') : '';
     check('the frames are on the drive with their clip file, drawn on the hidden screen and not the real one', frames.length === 13 && frames.includes('clip.json') && /display=:97/.test(log), `${frames.length} ${log}`);
     check('the record names no folder or computer', a.rec !== '' && !a.rec.includes(a.at) && !a.rec.includes(a.at.split('\\').join('/')), a.rec);
+    const t = run('still', { STAND_STILL: '1' });
+    check('a recording that does not move (a game waiting at its warning) is refused as no reading, and the record says VOID', t.r.status === 1 && /recorded a STILL PICTURE \(1 different pictures in 12/.test(t.out) && /VOID/.test(t.rec) && /it is no reading/.test(t.out), t.out);
     const s = run('short', { STAND_FRAMES: '9' });
     check('a match that did not write every frame stops with a plain reason and keeps what there is', s.r.status === 1 && /did NOT write every frame \(9 of 12/.test(s.out) && /at least one match is short/.test(s.out) && /frames 9 of 12/.test(s.rec), s.out);
   }

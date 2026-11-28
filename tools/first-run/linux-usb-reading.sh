@@ -76,8 +76,15 @@ for seed in $SEEDS; do
   code=$?
   n=$(find "$dir/frames" -name 'frame*.png' | wc -l | tr -d ' ')
   printf '{ "scenario": "linux-program-ai-%s", "reduced": true, "fps": 60 }\n' "$seed" >"$dir/frames/clip.json"
+  # how many of the pictures differ from each other. A recording of a screen that waits (the flashing warning, a menu) is hundreds of the same picture, and the reading would find "no flashes" in it: never a reading
+  distinct=$(find "$dir/frames" -name 'frame*.png' -exec sha256sum {} + | cut -c1-64 | sort -u | wc -l | tr -d ' ')
   renderer=$(grep -m 1 -iE 'OpenGL API' "$dir/game.log" || true)
-  say "match $seed: ended $code; frames $n of $FRAMES asked; ${renderer:-renderer not reported}" >>"$out/record.txt"
+  say "match $seed: ended $code; frames $n of $FRAMES asked; $distinct different pictures; ${renderer:-renderer not reported}" >>"$out/record.txt"
+  if [ $(( distinct * 2 )) -lt "$n" ]; then
+    say "    match $seed recorded a STILL PICTURE ($distinct different pictures in $n). That is not a match: the game was waiting at a screen."
+    say "match $seed: VOID, the picture did not move: this is no reading of anything" >>"$out/record.txt"
+    still=1
+  fi
   if [ "$code" != "0" ] || [ "$n" -lt "$FRAMES" ]; then
     say "    match $seed did NOT write every frame ($n of $FRAMES, ended $code). A reading needs every one."
     bad=1
@@ -90,6 +97,7 @@ say ""
 say "What is written in reading/record.txt:"
 cat "$out/record.txt"
 say ""
+[ "${still:-0}" = "0" ] || stop "the recording did not move, so it is no reading. Keep the folder: it says what happened."
 [ "${bad:-0}" = "0" ] || stop "at least one match is short. Keep the folder: it says what happened."
 say "Done. Shut the computer down, take this drive to the main PC, and say it is ready."
 say "The frames stay on your own computers. This script sent nothing."
