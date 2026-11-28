@@ -1,0 +1,68 @@
+# Can a runner with no graphics card draw the buildings? (Tools, 2026-11-28; the EP's ask after the flash nightly was found to read pictures with no buildings in them: SwiftShader draws none.)
+# By hand only (workflow_dispatch): `gh workflow run flash-gl-try.yml`. A TRY: nothing gates on it and nothing is published. It exports the web build, takes the same single frame with SwiftShader and with
+# Mesa's software routes (tools/flash/gl-try.mjs), and prints in numbers and a coarse map how each differs. Kept for a day: those lines and ONE still (a public repository's artifacts can be downloaded by others).
+name: Flash renderer try
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  try:
+    name: One frame, SwiftShader against Mesa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - name: The comparison's self-test
+        run: node tools/flash/gl-try.mjs --self-test
+      - name: A virtual display and Mesa's software drivers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libegl-mesa0 libgbm1 mesa-vulkan-drivers libvulkan1
+      - uses: ./.github/actions/setup-godot
+        with:
+          web-templates: 'true'
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Write build_info.json
+        run: node tools/write-build-info.mjs --commit "${GITHUB_SHA}"
+      - name: Export Web (Compatibility, single-threaded)
+        run: |
+          mkdir -p "${RUNNER_TEMP}/web"
+          "$GODOT" --headless --path . --export-release "Web" "${RUNNER_TEMP}/web/index.html"
+      - name: The same frame with each software renderer
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          MERIDIAN_SESSION: tools
+        run: |
+          echo "runner: $(nproc) vCPUs; $(google-chrome --version)"
+          xvfb-run -a -s "-screen 0 1280x800x24" node tools/flash/gl-try.mjs --dir "${RUNNER_TEMP}/web" --out "${RUNNER_TEMP}/gltry"
+          {
+            echo '### Flash renderer try'
+            echo
+            echo '```'
+            cat "${RUNNER_TEMP}/gltry/result.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the lines and one still (one day)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: flash-gl-try
+          path: |
+            ${{ runner.temp }}/gltry/result.txt
+            ${{ runner.temp }}/gltry/keep.png
+          retention-days: 1
+          if-no-files-found: warn
