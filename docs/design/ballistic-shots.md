@@ -89,15 +89,16 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
   "_note": "Game Design, docs/design/ballistic-shots.md (2026-11-28): brief 4 of the combat overhaul, steps 1 to 3. While enabled, every shot is a body: each tick gravity (a share of the launched fighter's 1,000), then drag (share of speed lost a second), then a seeker turns toward its target by at most turnDeg, then it moves; touch is a body within touchR + bodyR of the swept path. Off, shots travel as before",
   "seekEndsAtPass": true,
   "leadShare": 0.7,
-  "speedByLevel": true,
+  "stanceIntoFlatOut": false,
+  "dodgeWindowPasses": false,
   "stoppedByGround": true,
   "stoppedByWater": true,
   "lob": { "apexBh": 3, "apexAbove": "higherEnd" },
   "crater": { "kinds": ["charged"], "fullBh": 2, "byEnergy": true, "atFeetWithinBh": 1 },
   "kinds": {
-    "bolt":    { "gravity": 0,    "drag": 0, "turnDeg": 3, "touchR": 14, "speed": 73 },
-    "arc":     { "gravity": 0,    "drag": 0, "turnDeg": 3, "touchR": 20, "speed": 73 },
-    "charged": { "gravity": 0.15, "drag": 0, "turnDeg": 2, "touchR": 30 },
+    "bolt":    { "gravity": 0,    "drag": 0, "turnDeg": 3, "touchR": 14, "overFlat": 1.25 },
+    "arc":     { "gravity": 0,    "drag": 0, "turnDeg": 3, "touchR": 20, "overFlat": 1.25 },
+    "charged": { "gravity": 0.15, "drag": 0, "turnDeg": 2, "touchR": 30, "overFlat": 1.55 },
     "lob":     { "gravity": 1.0,  "drag": 0, "turnDeg": 0, "touchR": 24 },
     "shard":   { "gravity": 0,    "drag": 0, "turnDeg": 0, "touchR": 10 },
     "mine":    { "gravity": 0,    "drag": 0, "turnDeg": 0, "touchR": 30 }
@@ -215,3 +216,47 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
 **New rows:**
 - **The runner:** a fighter flying flat out straight away from 900 units back is caught by a bolt, 10 of 10. Crossing at 90° from 2,400, a flat-out flyer who held his course from before the fire is hit, 10 of 10.
 - **By level:** at levels 0, 1 and 2, the same two rows pass with both fighters at that level.
+- *(§10 replaces `speedByLevel` and the per-kind `speed` 73 with `overFlat`, and adds `stanceIntoFlatOut` and `dodgeWindowPasses`.)*
+
+## 10. Two rules outside the patch (2026-11-28, the stand-in's `docs/ep/reviews/ballistic-shots-check.md`; landed off in 622f7c09)
+
+**B1. The runner still outran every bolt.** LT held with the stick away is the Escape stance (`act.gd` 77 to 81), which flies 1.35 times (`fighter.gd` 626), and the factor carries into flat out (`power.gd` 247 to 250). A real runner flies 4,725 units a second at level 0 (the Rival 4,489) against the bolt's 4,380, at every level. My sums in §9 used 3,500.
+
+**Ruling B1: (a), in this form.** Under the switch, **flat out is the level's top speed for every stance:** the stance factor doesn't carry into flat out (`stanceIntoFlatOut` false).
+- **What it does:** LT plus away flies 3,500 × the flight growth per level × the fighter's own `spd`, like LT in any other direction. The Escape stance's 1.35 stays on close flight. With LT's dash on at any range, flat out is what LT flies, so in practice the stance's speed edge goes while LT is held.
+- **Why (a) and not (b):** seekers at 98 a tick would narrow every dodge window. The real dodge is up or down at 0.85 (below), so they'd become a parry, and Orb dodges "usually up". Running away is fleeing, and brief 5 makes fleeing cost. A stance that turns fleeing bolt-proof is the hole Orb named. The Escape stance stays what the director reads at an exchange's start (the pursuit templates), and pillar 3 calls it "a real gamble", which a speed edge over every shot isn't.
+- **Not (c):** a runner outrunning every bolt is the flee hole, at every level.
+- **Brief 5 inherits it** when the `flee` switch lands.
+
+**Held by rule, not by hand: `overFlat`.** A seeker's speed is a share of its shooter's own flat out: his level, his `spd`, plain stance, and the setup's flat-out slider included. This replaces `speedByLevel` and the per-kind `speed` 73.
+- **bolt and arc 1.25, charged 1.55.** That's 72.9 and 90.4 units a tick at level 0, today's numbers.
+- If Orb's page moves flat out, the shots move with it.
+- **E26's per-fighter bolt speed** ("within 20% either way") varies this share, held within 1.15 to 1.35, so every fighter's bolt outpaces an equal rival's flat out.
+- **Unequal levels: power has weight.** A stronger fighter can outfly a weaker one's bolts, and a stronger shooter's bolts catch a weaker runner. That's accepted and reported, not a fault.
+
+**B2. The dodge window still passed shots.** Any LT tap in the last 12 ticks made any shot pass without moving (`blast.gd` 403; set by the press at `act.gd` 66 and by the brawl's slip at `brawl.gd` 2606). The check's "slips 0 of 240" moved the target by script, so the window never ran.
+
+**Ruling B2: no. Under the switch, the dodge window doesn't pass shots** (`dodgeWindowPasses` false).
+- A shot that touches a body hits it, whatever was pressed. A dodge beats a shot only by where it moves the body. That's "touch is damage" and the beam trial's "no tap window", and it's the directive's first complaint: "a dodge that costs nothing".
+- It covers bolts, the charged shot and lobs (E34's slip becomes movement, as §3 already says).
+- **Unchanged:** the perfect block (a guard press), the bury's rules, and the dodge window's other readers (the Dodge stance at an exchange's start).
+- **"DODGED"** is said only when a shot passes without touching, as in the beam trial.
+- **The risk:** the computer's dodge taps stop passing shots too. Its timed LT sidestep (§7) matters more now.
+
+**What the real dodge feels like** (same model as §1 to §9, with real vertical flight, which is 0.85 of top (`fighter.gd` 749), from 2,400):
+- **A bolt:**
+  - LT plus up begun 7 to 13 ticks before arrival and held dodges it.
+  - An LT of about 15 ticks begun anywhere from 16 to 30 ticks out also dodges it, because letting go is a late change of course.
+  - **In words: dash when you see it, and let go or break off before it lands.** Holding a straight line to the end is what gets hit.
+- **The charged shot:** LT plus up begun 6 to 15 ticks before arrival dodges it, and so does any held dash begun after it leaves (§9).
+- **Turn rates stay** (3° and 2°). At 2.5° the bolt's held window widens to 6 to 15, but slips begin to graze through at close range (1 of 9 from 600). That's the free dodge again, through the back door.
+
+**Rows (replacing §9's runner and by-level rows; levels run 0 to 1, so "level 2" is gone):**
+1. **The real runner:** real LT plus away (the Escape stance), flat out straight away from 900 units back, is caught by a bolt 10 of 10 at levels 0, 0.5 and 1, both fighters at that level, for each pair of fighters on the roster.
+2. **Unequal levels:** shooter at 1 and runner at 0, caught 10 of 10. Shooter at 0 and runner at 1, reported, with no band.
+3. **The real sidestep:** real LT plus up held 15 ticks, from 2,400:
+   - a bolt is dodged for every start in a run of at least 6 ticks inside the last 15 before arrival;
+   - the charged shot, a run of at least 8 inside the last 18;
+   - the full map of which starts dodge is reported for Orb's play page.
+4. **The dodge window:** an LT tap 0 to 12 ticks before a shot touches, with the body scripted not to move, is hit, 10 of 10 per kind. A real slip (the brawl's slip and LT's tap) against a bolt from 1,200 and 2,400: at most 12 of 240 dodge, all in the last 6 ticks (§8).
+5. **`overFlat` holds the margin:** at levels 0, 0.5 and 1, and with flat out at 3,500 and 7,000 on the setup's slider, every fighter's bolt is at least 1.15 times an equal rival's flat out.
