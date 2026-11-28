@@ -14,7 +14,7 @@ export const LIST_FILE = 'tools/trial-switches.json';
 /** Never a trial switch: they keep a build safe or say who it is for. */
 export const FIXED = ['lock_reduce_flashing', 'reduce_flashing', 'capture_hook', 'testers_package'];
 
-const dataFile = (f) => typeof f === 'string' && /^(data|ui\/data)\/[A-Za-z0-9_./-]+\.json$/.test(f) && !f.includes('..');
+const dataFile = (f) => typeof f === 'string' && /^(data|ui\/data|audio\/data)\/[A-Za-z0-9_./-]+\.json$/.test(f) && !f.includes('..');
 
 /** The rows of the list's text: { rows, problems }. Pure. */
 export function loadList(text) {
@@ -32,7 +32,7 @@ export function loadList(text) {
     if (typeof r.what !== 'string' || !r.what.trim() || typeof r.owner !== 'string' || !r.owner.trim()) problems.push(`${at}: needs "what" and "owner"`);
     for (const k of [r, ...(r.more || [])]) {
       const file = k.file || r.file;
-      if (!dataFile(file)) problems.push(`${at}: "file" must be a .json under data/ or ui/data/ (got ${file})`);
+      if (!dataFile(file)) problems.push(`${at}: "file" must be a .json under data/, ui/data/ or audio/data/ (got ${file})`);
       if (!Array.isArray(k.path) || !k.path.length || !('from' in k) || !('to' in k) || JSON.stringify(k.from) === JSON.stringify(k.to)) problems.push(`${at}: each key needs a path, a from and a different to`);
       else if (FIXED.includes(k.path[k.path.length - 1])) problems.push(`${at}: ${k.path[k.path.length - 1]} is a fixed switch (${FIXED.join(', ')}): never a trial`);
     }

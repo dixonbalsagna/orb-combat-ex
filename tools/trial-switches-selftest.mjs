@@ -14,6 +14,7 @@ const L = (...rows) => loadList(JSON.stringify({ rows }));
 const real = readList();
 check('the list in the tree has no problem and every row fits the tree', real.problems.length === 0 && fits(join(HERE, '..'), real.rows).problems.length === 0, [...real.problems, ...fits(join(HERE, '..'), real.rows).problems].join('; '));
 check('a good row passes; no id, a double id, no owner, a file outside data, no from and to, and the same from and to are named', L(row()).problems.length === 0 && [[row({ id: 'A B' })], [row(), row()], [row({ owner: '' })], [row({ file: 'project.godot' })], [row({ file: 'data/../tools/x.json' })], [row({ from: undefined, to: undefined })], [row({ to: false })]].every((r) => L(...r).problems.length >= 1));
+check('a row may name a data file of data/, ui/data/ or audio/data/ (Audio\'s music), and nothing beside them', ['data/x.json', 'ui/data/x.json', 'audio/data/music.json'].every((f) => L(row({ file: f })).problems.length === 0) && ['audio/x.json', 'audio/tools/x.json', 'sim/data/x.json', 'audio/data/../x.json', 'audio/data/x.gd'].every((f) => L(row({ file: f })).problems.length >= 1));
 check('the fixed switches are never rows', FIXED.every((f) => L(row({ file: 'ui/data/features.json', path: ['features', f] })).problems.some((p) => /fixed switch/.test(p))));
 const two = L(row(), row({ id: 'b_switch', path: ['b'], needs: ['a_switch'] })).rows;
 const throws = (fn, re) => { try { fn(); return false; } catch (e) { return re.test(e.message); } };
