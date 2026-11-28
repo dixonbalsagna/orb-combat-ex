@@ -91,6 +91,7 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
   "leadShare": 0.7,
   "stanceIntoFlatOut": false,
   "dodgeWindowPasses": false,
+  "seekLife": "arrivalPlusLife",
   "stoppedByGround": true,
   "stoppedByWater": true,
   "lob": { "apexBh": 3, "apexAbove": "higherEnd" },
@@ -260,3 +261,10 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
    - the full map of which starts dodge is reported for Orb's play page.
 4. **The dodge window:** an LT tap 0 to 12 ticks before a shot touches, with the body scripted not to move, is hit, 10 of 10 per kind. A real slip (the brawl's slip and LT's tap) against a bolt from 1,200 and 2,400: at most 12 of 240 dodge, all in the last 6 ticks (§8).
 5. **`overFlat` holds the margin:** at levels 0, 0.5 and 1, and with flat out at 3,500 and 7,000 on the setup's slider, every fighter's bolt is at least 1.15 times an equal rival's flat out.
+
+**A seeker's life: its arrival plus 120 ticks** (`seekLife` `"arrivalPlusLife"`; Simulation's reading of E7, confirmed the same day).
+- **The rule:** a seeker lives its solved flight time at the fire (the lead's intercept time, or the straight distance over its speed when there's no intercept), plus its kind's `lifeTicks` (120). The shard keeps its flat 24. A lob ends when it lands.
+- **Why not a flat 120:** a flat life is a range limit. At level 0 a bolt would die 8,760 units out, and a shot that fizzles before it reaches him is the range check pillar 3 forbids. §4 restated E7 as "every shot still reaches him from any range in view", and this is what keeps it true.
+- **What it changes:** a bolt fired at a runner from 900 back lives about 132 ticks, not §9's 120. So it now catches a straight-away runner from up to about 2,200 units back, not 1,600. After its pass a missed shot flies on along its line for the rest of its life, and that's where it lands (§2).
+- **The state stays bounded:** the shot cap (32) is unchanged, and a shot's life is fixed at the fire.
+- **New row:** a bolt and a charged shot fired at a still target from 20,000 units reach him, 10 of 10 (no fizzle short).
