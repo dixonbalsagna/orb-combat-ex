@@ -47,6 +47,11 @@ var sent_pref: Array = [false, false]
 var charges_off_pref: Array = [false, false]
 var _was: Array = [false, false]
 var _pad_used: Dictionary = {}    # device id -> true once that pad has pressed a button, pulled a trigger or pushed a stick past 0.5: the start menu's guess at player one's pad is only a guess until then
+## A pad that dropped out comes back to the fighter it had (pad_disconnected, _home_of). Godot gives a plugged-in pad the lowest free number, so the number alone does not say which pad this is.
+var pad_identity: Callable = _joy_identity   # device id -> what tells this pad from another, "" when nothing does; a test sets its own
+var _pad_key: Dictionary = {}                # device id -> its identity, read while it is plugged in (a pulled pad can't be asked)
+var _away: Array = [null, null]              # per slot, the pad a person lost: {dev, key}, until a device takes the slot
+var _came_back: bool = false                 # the last _pad_slot gave a lost pad its slot back: that press is spent on coming back
 ## Each player's hold styles (accessibility, layout only; docs/controls/hold-toggles.md): action ("guard", "dodge", "power", "transform") ->
 ## "hold" (the default) or "toggle". Energy has its own, `mode_styles`.
 const HOLD_ACTIONS: Array = ["guard", "dodge", "power", "transform"]
@@ -152,6 +157,7 @@ func _claim(slot: int, device: String) -> void:
 		_claim_release(slot)
 		slot_device[slot] = device
 	claimed[slot] = true
+	_away[slot] = null
 
 
 ## Which slot a device that drives none should take (the order in the header), or -1. May start a join.
@@ -210,6 +216,7 @@ func leave(slot: int) -> bool:
 	if slot != 1 or not (humans[1] or claimed[1]):
 		return false
 	var dev: String = str(slot_device[1])
+	_away[1] = null
 	_free(1)
 	_leaves.append(1)
 	notes.append({"kind": "left", "slot": 1, "device": dev})
@@ -257,16 +264,60 @@ func _kb_input(c: String) -> void:
 
 
 func _pad(dev: int, slot: int) -> SimLayout:
+	if not _pad_key.has(dev):
+		_pad_key[dev] = str(pad_identity.call(dev))
 	if not pads.has(dev):
 		pads[dev] = SimLayout.new(SimInputData.preset(_hand_preset(pad_preset_of(slot), slot), slot))
 	return pads[dev]
 
 
-## The slot a pad drives, or -1: the one it has, else a new assignment.
+## What tells one pad from another: its serial number where the system gives one, else its make and model. Held only in memory, as a digest: it is never written, sent or shown.
+static func _joy_identity(dev: int) -> String:
+	if not Input.get_connected_joypads().has(dev):
+		return ""   # no such pad (a test, or one just pulled): asking the engine about it is an error
+	var info: Dictionary = Input.get_joy_info(dev)
+	var serial: String = str(info.get("serial_number", ""))
+	if serial != "":
+		return ("serial:" + serial).md5_text()
+	var make: String = "%s:%s:%s" % [str(info.get("vendor_id", "")), str(info.get("product_id", "")), str(info.get("raw_name", ""))]
+	return "" if make == "::" else ("model:" + make).md5_text()
+
+
+## The slot a pad that was lost goes back to, or -1 for the usual rule. Among the slots still waiting: the one whose pad it matches (serial or model); where two match (two of a model, no serial) or nothing is known,
+## the one that had this device number, which is right when player one's is plugged back first; and when only one is waiting, that one.
+func _home_of(dev: int) -> int:
+	var open: Array = []
+	for s in range(2):
+		if _away[s] != null and not claimed[s]:
+			open.append(s)
+	if open.is_empty():
+		return -1
+	var key: String = str(pad_identity.call(dev))
+	var same: Array = open.filter(func(s): return key != "" and str(_away[s]["key"]) == key)
+	if same.size() == 1:
+		return int(same[0])
+	var among: Array = open if same.is_empty() else same
+	for s in among:
+		if int(_away[s]["dev"]) == dev:
+			return int(s)
+	return int(among[0]) if among.size() == 1 else -1
+
+
+## The slot a pad drives, or -1: the one it has, else the one it lost, else a new assignment.
 func _pad_slot(dev: int) -> int:
+	_came_back = false
 	for s in range(2):
 		if slot_pad[s] == dev and claimed[s]:
 			return s
+	var home: int = _home_of(dev)
+	if home >= 0:
+		if home == 1 and not humans[1] and not _joins.has(1):   # player two went to the computer at the drop: this is a join, as any other
+			_joins.append(1)
+			notes.append({"kind": "joined", "slot": 1, "device": "pad"})
+		slot_pad[home] = dev
+		_claim(home, "pad")
+		_came_back = true
+		return home
 	# One person's first press takes player one. The start menu puts player one on "the first connected pad", which on a PC with a phantom or a second device (a virtual pad, a headset
 	# dongle) is not the pad in the person's hands; if that pad has never been used, a different pad's first press is the person, not a second player, and takes the slot.
 	if slot_device[0] == "pad" and claimed[0] and slot_pad[0] != dev and not _pad_used.get(slot_pad[0], false) and not (slot_device[1] == "pad" and slot_pad[1] == dev):
@@ -297,11 +348,16 @@ func pad_disconnected(dev: int) -> void:
 		pads.erase(dev)
 	for s in range(2):
 		if slot_pad[s] == dev:
+			var had: bool = claimed[s]
+			var key: String = str(_pad_key.get(dev, ""))
 			if s == 1:
 				leave(1)
 			else:
 				_free(0)
 			slot_pad[s] = -1
+			if had:
+				_away[s] = {"dev": dev, "key": key}
+	_pad_key.erase(dev)
 
 
 ## The right stick, x right and y up (the strike stick; with the left-handed swap it is the one that moves). Like the left stick, it does not join on its own.
@@ -321,6 +377,9 @@ func pad_button(dev: int, name: String, down: bool) -> void:
 		var s: int = _pad_slot(dev)
 		if s < 0:
 			return
+		if _came_back:
+			_pad_used[dev] = true
+			return   # the press that brings a lost pad back is not a move (its release finds nothing held)
 		_pad(dev, s).press("pad:" + name)
 		_pad_used[dev] = true
 		_claim(s, "pad")
@@ -473,6 +532,8 @@ func reset_claims() -> void:
 	slot_pad = [-1, -1]
 	pads.clear()
 	_pad_used.clear()
+	_pad_key.clear()
+	_away = [null, null]
 	_joins.clear()
 	_leaves.clear()
 	notes.clear()

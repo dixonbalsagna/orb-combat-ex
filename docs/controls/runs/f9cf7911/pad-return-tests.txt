@@ -1,0 +1,28 @@
+Controls: the pad-return park (a pad that dropped out gets its own fighter back) on main f9cf7911 plus the patch. 2026-11-28.
+Headless through tools/godot-run.sh, one at a time, below normal priority.
+
+hub_test : hub_test: 60 checks, 0 failed (no error lines)
+join_test : join_test: 53 checks, 0 failed (no error lines)
+pad_first_press_test : pad_first_press_test: 23 checks, 0 failed (no error lines)
+pad_return_test: 31 checks, 0 failed
+Control: _home_of switched off: pad_return_test 31 checks, 8 failed. The return press not spent: 31 checks, 1 failed.
+Determinism lint ok.
+
+The two-pad pre-check (two-pad-precheck.gd.txt beside this file; two scripted pads on the real main scene):
+ok    [both]  both pulled: 'Both controllers disconnected, reconnect to carry on'
+note  [both]  player two presses A first: card open false, devices ["kb", "pad"] pads [-1, 1] claimed [false, true], humans true true
+ok    [both]  player two presses A first: each pad has its own fighter back: devices ["pad", "pad"] pads [0, 1] claimed [true, true], humans true true
+ok    [both]  player two presses A first: neither press taunted
+ok    [both]  player two presses A first: player 1 still drives their own fighter (moved 180, the other 0)
+ok    [both]  player two presses A first: player 2 still drives their own fighter (moved 190, the other 0)
+ok    [both]  both pulled: 'Both controllers disconnected, reconnect to carry on'
+note  [both]  player one presses A first: card open false, devices ["pad", "kb"] pads [0, -1] claimed [true, false], humans true false
+ok    [both]  player one presses A first: each pad has its own fighter back: devices ["pad", "pad"] pads [0, 1] claimed [true, true], humans true true
+ok    [both]  player one presses A first: neither press taunted
+ok    [both]  player one presses A first: player 1 still drives their own fighter (moved 180, the other 0)
+ok    [both]  player one presses A first: player 2 still drives their own fighter (moved 190, the other 0)
+two_pad_precheck: 45 steps, 0 failed
+
+First cut: the pre-check failed one row (player two presses A first: neither press taunted): player one's return press
+landed in the running match as a taunt. Fixed: the press that brings a pad back is not a move.
+With beam-struggle-rumble applied too (both parks on one tree): pad_return 31, grab_charge_rumble 32, beam_trial_rumble 25, charge_lost 45, join 53: 0 failed.

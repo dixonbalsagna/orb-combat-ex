@@ -1,0 +1,309 @@
+extends SceneTree
+## Pre-check for the two-pad checklist (X-07; docs/controls/two-pad-checklist.md): the real main scene, headless at 1280x800, driven by TWO scripted pads (device 0 and 1) through Input.parse_input_event.
+##   godot --headless --fixed-fps 60 --resolution 1280x800 --path <tree> --script res://two_pad_precheck.gd
+## What is SIMULATED, because a headless run has no real pad: the menu is told two pads are plugged in (UiHud._pads_test); after Start the two slots are given pads 0 and 1 as main._on_menu_started does with two
+## connected pads; a pull and a plug-in are main._on_joy_connection called by hand. Everything else is the game's own path.
+
+var main: Node
+var hud: Node
+var fails: int = 0
+var steps: int = 0
+var cues: Array = []   # [tick, kind, actor] since the last _mark
+
+
+func _initialize() -> void:
+	root.size = Vector2i(1280, 800)
+	main = load("res://render/main.tscn").instantiate()
+	root.add_child(main)
+	_run.call_deferred()
+
+
+func _step(row: String, ok: bool, detail: String = "") -> void:
+	steps += 1
+	if not ok:
+		fails += 1
+	print("%s  [%s]%s" % ["ok  " if ok else "FAIL", row, ("  " + detail) if detail != "" else ""])
+
+
+func _note(row: String, detail: String) -> void:
+	print("note  [%s]  %s" % [row, detail])
+
+
+func _frames(n: int) -> void:
+	for _i in range(n):
+		await process_frame
+
+
+func _btn(dev: int, button: int, down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = dev
+	e.button_index = button
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _pad(dev: int, button: int) -> void:
+	_btn(dev, button, true)
+	await _frames(2)
+	_btn(dev, button, false)
+	await _frames(2)
+
+
+func _stick(dev: int, x: float, y: float) -> void:
+	var a := InputEventJoypadMotion.new()
+	a.device = dev
+	a.axis = JOY_AXIS_LEFT_X
+	a.axis_value = x
+	Input.parse_input_event(a)
+	var b := InputEventJoypadMotion.new()
+	b.device = dev
+	b.axis = JOY_AXIS_LEFT_Y
+	b.axis_value = y
+	Input.parse_input_event(b)
+
+
+func _rows() -> Array:
+	return hud.menu_plan()["rows"]
+
+
+func _lit() -> String:
+	var p: Dictionary = hud.menu_plan()
+	var r: Array = p["rows"]
+	return str(r[clampi(int(p["focus"]), 0, r.size() - 1)])
+
+
+func _menu_to(dev: int, id: String) -> bool:
+	for _i in range(_rows().size() + 2):
+		if _lit() == id:
+			return true
+		await _pad(dev, JOY_BUTTON_DPAD_DOWN)
+	return _lit() == id
+
+
+func _pause_ids() -> Array:
+	var ids: Array = []
+	for it in hud.pause_menu_plan()["items"]:
+		ids.append(str(it["id"]))
+	return ids
+
+
+func _pause_to(dev: int, id: String) -> bool:
+	for d in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP]:
+		for _i in range(_pause_ids().size() + 1):
+			var ids: Array = _pause_ids()
+			if str(ids[clampi(hud.pause_menu_focus(), 0, ids.size() - 1)]) == id:
+				return true
+			await _pad(dev, d)
+	return false
+
+
+func _on_drained(events: Array, _lines: Array) -> void:
+	for e in events:
+		if String(e.type) == "cue":
+			cues.append([int(main.host.ticks), String(e.kind), int(e.actor)])
+
+
+func _taunted(slot: int) -> bool:
+	for c in cues:
+		if String(c[1]).begins_with("taunt") and int(c[2]) == slot:
+			return true
+	return false
+
+
+func _human(k: int) -> bool:
+	return main.host.S.fighters[k].ai == null
+
+
+func _slots_text() -> String:
+	var h = main.host.hub
+	return "devices %s pads %s claimed %s, humans %s %s" % [str(h.slot_device), str(h.slot_pad), str(h.claimed), str(_human(0)), str(_human(1))]
+
+
+func _claim_two() -> void:
+	var h = main.host.hub
+	h.release_all()
+	h.pads.clear()
+	for s in range(2):
+		h.slot_device[s] = "pad"
+		h.slot_pad[s] = s
+		h.claimed[s] = true
+
+
+## Each pad's left stick, up for 40 frames: how far each body moved.
+func _drive_one(dev: int) -> Array:
+	await _frames(60)
+	var S = main.host.S
+	var a: Vector2 = Vector2(S.fighters[0].x, S.fighters[0].y)
+	var b: Vector2 = Vector2(S.fighters[1].x, S.fighters[1].y)
+	_stick(dev, 0.0, -1.0)
+	await _frames(40)
+	var d0: float = Vector2(SimWrap.sdx(a.x, S.fighters[0].x), S.fighters[0].y - a.y).length()
+	var d1: float = Vector2(SimWrap.sdx(b.x, S.fighters[1].x), S.fighters[1].y - b.y).length()
+	_stick(dev, 0.0, 0.0)
+	return [d0, d1]
+
+
+func _pause_by(dev: int, label: String) -> void:
+	await _pad(dev, JOY_BUTTON_START)
+	var opened: bool = hud.is_pause_menu_open()
+	var t0: int = int(main.host.ticks)
+	await _frames(20)
+	var held: bool = int(main.host.ticks) == t0
+	await _pad(dev, JOY_BUTTON_START)
+	await _frames(20)
+	_step("pause", opened and held and not hud.is_pause_menu_open() and int(main.host.ticks) > t0, "%s: Start opens (%s), the match holds (%s), Start closes and it runs on (%s)" % [label, str(opened), str(held), str(not hud.is_pause_menu_open() and int(main.host.ticks) > t0)])
+
+
+## Pull player `slot`'s pad, plug it back as device `back`, press A on it.
+func _pull(slot: int, back: int) -> void:
+	var who: String = "player %d" % (slot + 1)
+	var dev: int = int(main.host.hub.slot_pad[slot])
+	await _frames(30)
+	_stick(dev, 1.0, 0.0)
+	await _frames(10)
+	main._on_joy_connection(dev, false)
+	await _frames(5)
+	var t0: int = int(main.host.ticks)
+	await _frames(40)
+	var line: String = hud.unplug_notice()
+	_step("unplug", hud.is_pause_menu_open() and int(main.host.ticks) == t0 and line == UiData.t("prompt.pad_dropped_p%d" % (slot + 1)), "%s pulled: paused and held, the card says '%s'" % [who, line])
+	main._on_joy_connection(back, true)
+	await _frames(5)
+	_step("unplug", hud.is_pause_menu_open() and hud.unplug_notice() == UiData.t("prompt.pad_back"), "%s plugged back (device %d): the card stays and says '%s'" % [who, back, hud.unplug_notice()])
+	cues.clear()
+	await _pad(back, JOY_BUTTON_A)
+	await _frames(60)
+	_step("unplug", not hud.is_pause_menu_open() and int(main.host.ticks) > t0 and _human(0) and _human(1) and int(main.host.hub.slot_pad[slot]) == back and int(main.host.hub.slot_pad[1 - slot]) != back, "%s presses A: the card closes, the match runs, %s" % [who, _slots_text()])
+	_step("unplug", not _taunted(slot), "%s: the press that carried on made no taunt" % who)
+	var d: Array = await _drive_one(back)
+	_step("unplug", float(d[slot]) > 60.0 and float(d[slot]) > 3.0 * float(d[1 - slot]), "%s drives their own fighter again (moved %.0f, the other %.0f)" % [who, d[slot], d[1 - slot]])
+
+
+## Pull both, plug both, and press A on one pad then the other: `p2_first` says whose. Each pad must keep the fighter it had and drive it.
+func _pull_both(p2_first: bool) -> void:
+	await _frames(30)
+	var was: Array = [int(main.host.hub.slot_pad[0]), int(main.host.hub.slot_pad[1])]
+	main._on_joy_connection(was[1], false)
+	await _frames(3)
+	main._on_joy_connection(was[0], false)
+	await _frames(5)
+	_step("both", hud.is_pause_menu_open() and hud.unplug_notice() == UiData.t("prompt.pad_dropped_both"), "both pulled: '%s'" % hud.unplug_notice())
+	main._on_joy_connection(was[0], true)
+	await _frames(3)
+	main._on_joy_connection(was[1], true)
+	await _frames(3)
+	cues.clear()
+	var order: Array = [was[1], was[0]] if p2_first else [was[0], was[1]]
+	var who: String = "player two presses A first" if p2_first else "player one presses A first"
+	await _pad(order[0], JOY_BUTTON_A)
+	await _frames(30)
+	_note("both", "%s: card open %s, %s" % [who, str(hud.is_pause_menu_open()), _slots_text()])
+	await _pad(order[1], JOY_BUTTON_A)
+	await _frames(60)
+	_step("both", not hud.is_pause_menu_open() and _human(0) and _human(1) and int(main.host.hub.slot_pad[0]) == was[0] and int(main.host.hub.slot_pad[1]) == was[1], "%s: each pad has its own fighter back: %s" % [who, _slots_text()])
+	_step("both", not _taunted(0) and not _taunted(1), "%s: neither press taunted" % who)
+	for k in range(2):
+		var d: Array = await _drive_one(was[k])
+		_step("both", float(d[k]) > 60.0 and float(d[k]) > 3.0 * float(d[1 - k]), "%s: player %d still drives their own fighter (moved %.0f, the other %.0f)" % [who, k + 1, d[k], d[1 - k]])
+
+
+func _run() -> void:
+	await _frames(5)
+	root.size = Vector2i(1280, 800)
+	await _frames(40)
+	hud = main.ui_hud
+	var load_t0: int = Time.get_ticks_msec()
+	while hud != null and hud.is_loading() and Time.get_ticks_msec() - load_t0 < 300000:
+		await _frames(10)
+	if hud.is_howto_open():
+		hud.hide_howto()
+		await _frames(5)
+	hud._pads_test = 2
+	hud.show_start_menu(false)
+	await _frames(5)
+	# 1: either pad steers the menu
+	var l0: String = _lit()
+	await _pad(1, JOY_BUTTON_DPAD_DOWN)
+	var l1: String = _lit()
+	await _pad(0, JOY_BUTTON_DPAD_UP)
+	_step("menu", l1 != l0 and _lit() == l0, "pad 1 moves the lit row (%s to %s) and pad 0 moves it back" % [l0, l1])
+	# 2: two players, both on controllers, two fighters
+	var mode_id: String = UiModes.mode_for_players(2)
+	await _menu_to(0, mode_id)
+	await _pad(0, JOY_BUTTON_A)
+	var cfg: Dictionary = hud.menu_config()
+	_step("pick", int(cfg.get("players", 1)) == 2, "'%s' opens the setup for two" % mode_id)
+	for row in ["p1", "p2"]:
+		await _menu_to(0, row)
+		if str(hud.menu_config().get(row, "")) != "pad":
+			await _pad(0, JOY_BUTTON_DPAD_RIGHT)
+	_step("pick", str(hud.menu_config().get("p1", "")) == "pad" and str(hud.menu_config().get("p2", "")) == "pad", "both rows read Controller")
+	var before: Array = [str(hud.menu_config().get("p1_fighter", "")), str(hud.menu_config().get("p2_fighter", ""))]
+	await _menu_to(1, "f2")
+	await _pad(1, JOY_BUTTON_DPAD_RIGHT)
+	var after: Array = [str(hud.menu_config().get("p1_fighter", "")), str(hud.menu_config().get("p2_fighter", ""))]
+	_step("pick", after != before and after[0] != after[1], "player 2's pad changes the fighters, never the same two: %s to %s" % [str(before), str(after)])
+	if await _menu_to(0, "intros"):
+		if bool(hud.menu_config().get("intros", true)):
+			await _pad(0, JOY_BUTTON_A)
+	await _menu_to(1, "start")
+	await _pad(1, JOY_BUTTON_A)
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 300000 and not (main.host.S != null and int(main.host.ticks) > 30 and not hud.is_start_menu_open()):
+		await _frames(2)
+	_step("pick", main.host.S != null and int(main.host.ticks) > 30 and _human(0) and _human(1) and [str(main.host.S.fighters[0].id), str(main.host.S.fighters[1].id)] == after, "the match runs with two people and the picked fighters")
+	main.host.drained.connect(_on_drained)
+	var dx: float = SimWrap.sdx(main.host.S.fighters[0].x, main.host.S.fighters[1].x)
+	_step("drive", dx > 0.0, "player 1 starts on the left (player 2 is %.0f units to the right, in the sim)" % dx)
+	_claim_two()
+	await _frames(10)
+	# 3: each pad drives its own
+	for k in range(2):
+		var d: Array = await _drive_one(k)
+		_step("drive", float(d[k]) > 60.0 and float(d[k]) > 3.0 * float(d[1 - k]), "pad %d moves fighter %d only (moved %.0f, the other %.0f)" % [k, k + 1, d[k], d[1 - k]])
+	var r0: Dictionary = main.host.hub.rumble_target(0)
+	var r1: Dictionary = main.host.hub.rumble_target(1)
+	_step("drive", str(r0.get("kind", "")) == "pad" and int(r0.get("id", -1)) == 0 and int(r1.get("id", -1)) == 1, "each fighter's rumble goes to its own pad: %s %s" % [str(r0), str(r1)])
+	# 4: pause by either pad
+	await _pause_by(0, "player 1's pad")
+	await _pause_by(1, "player 2's pad")
+	await _pad(0, JOY_BUTTON_START)
+	await _pad(1, JOY_BUTTON_B)
+	_step("pause", not hud.is_pause_menu_open(), "one pad's pause is closed by the other's B")
+	# 5: pulls
+	await _pull(1, 1)
+	await _pull(0, 0)
+	await _pull(1, 2)   # it comes back under a new device number, as some pads do
+	await _pull(1, 1)
+	# 6: both at once
+	await _pull_both(true)
+	await _pull_both(false)
+	# 7: the quit, from player 2's pad
+	await _frames(30)
+	await _pad(1, JOY_BUTTON_START)
+	var at: bool = hud.is_pause_menu_open() and await _pause_to(1, "quit")
+	if at:
+		await _pad(1, JOY_BUTTON_A)
+	_step("quit", at and _pause_ids() == ["quit_yes", "quit_no"], "Quit asks first: %s" % str(_pause_ids()))
+	await _pad(1, JOY_BUTTON_B)
+	_step("quit", hud.is_pause_menu_open() and _pause_ids().has("quit"), "B stays in the game")
+	var ok_q: bool = await _pause_to(1, "quit")
+	if ok_q:
+		await _pad(1, JOY_BUTTON_A)
+	ok_q = ok_q and await _pause_to(1, "quit_yes")
+	hud.quit_requested.connect(_on_quit)
+	if ok_q:
+		await _pad(1, JOY_BUTTON_A)
+	await _frames(180)
+	_step("quit", false, "the program did not close")
+	_finish()
+
+
+func _on_quit() -> void:
+	_step("quit", true, "'Close the game' with the pad: the game is told to close")
+	_finish()
+
+
+func _finish() -> void:
+	print("two_pad_precheck: %d steps, %d failed" % [steps, fails])
+	quit(1 if fails > 0 else 0)
