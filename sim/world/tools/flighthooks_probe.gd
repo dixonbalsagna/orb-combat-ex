@@ -325,6 +325,7 @@ func _prop(plays: Array) -> void:
 	var gone: int = 0
 	var short: int = 0
 	var over: int = 0
+	var thrown: int = 0
 	var shown: String = ""
 	for p in plays:
 		var r: Dictionary = p.r
@@ -340,14 +341,21 @@ func _prop(plays: Array) -> void:
 			continue
 		broke += 1
 		var d: float = absf(SimWrap.sdx(float(e[0].x), float(r.ctrlX)))
-		if absf(SimWrap.sdx(float(e[0].x), float(e[0].stopX))) <= WorldContact.PROP_STOP + 1.0e-6 and d <= 2.0 * WorldContact.PROP_STOP + SimConst.COL:
+		# The hook's rule: he is put a body's radius short of the prop; on the ground the journey ends there, in the air he DROPS from there, with his fall, and a slope under him can throw him on (it did, 538 units,
+		# under the energy model: World 2026-11-28). So where he comes to rest is asked of a ground hit only.
+		var near_it: bool = d <= 2.0 * WorldContact.PROP_STOP + SimConst.COL
+		if absf(SimWrap.sdx(float(e[0].x), float(e[0].stopX))) <= WorldContact.PROP_STOP + 1.0e-6 and (bool(e[0].air) or near_it):
 			stopOk += 1
+		if bool(e[0].air) and not near_it:
+			thrown += 1
 		if r.after == r.raw - 1 and (r.broken as PackedInt32Array).has(int(e[0].col)):
 			gone += 1
 		if shown == "":
 			shown = "planet %d: a %s at x %.0f broke at speed %.0f (%s); he stopped at %.0f and came to rest at %.0f, %.1f damage; the ring's props %d, after %d" % [
 				int(p.sp[0]), String(e[0].kind), float(e[0].x), float(e[0].speed), "in the air" if e[0].air else "on the ground", float(e[0].stopX), float(r.ctrlX), float(e[0].dmg), int(r.raw), int(r.after)]
 	ok(n > 0 and broke == n and stopOk == n and gone == n, "prop: PROP SMASH in %d launches that reached the prop broke it %d times, he stopped at it %d times, and the prop query left it out after %d times (%d more stopped short of the prop and %d passed over its top: NEEDS FROM EP)" % [n, broke, stopOk, gone, short, over])
+	if thrown > 0:
+		print("      %d hit in the air came to rest away from the prop (dropped, then thrown on by the ground)" % thrown)
 	if shown != "":
 		print("      " + shown)
 

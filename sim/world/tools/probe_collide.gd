@@ -23,6 +23,7 @@ func setb(b, x: float, w: float, d: float, z: float, h: float) -> void:
 
 
 func _init() -> void:
+	WorldPin.arena()   # GW1b: this probe tests the hand-made arena (data/biomes/world.json mode is planet now: no planet in a set-up plays planet 7); WorldPin sets it in memory
 	print("== L3: true collisions (depth forced on) ==")
 	var S := fresh(true)
 	var body: Array = WorldLanes.body()
@@ -163,7 +164,7 @@ func _init() -> void:
 		Db.x = SimWrap.wrap(bc.x - side * rgb.range_(1200.0, 7000.0))
 		Db.y = WorldTerrain.groundY(Sb, Db.x) + rgb.range_(40.0, 300.0)
 		var force: float = rgb.range_(1500.0, 2600.0)
-		var tierF: float = 1.0 + Ab.ld.launch * (Ab.tier - 1.0)
+		var tierF: float = SimForms.launchMul(Sb, Ab)   # as the director passes it (under the energy model a tier adds no speed: the old formula aimed a faster flight than was flown)
 		var cands: Array = WorldBrunt.candidates(Sb, Db)
 		if cands.is_empty():
 			continue
