@@ -1,6 +1,6 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-11-28)
 
-297 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **216 run in CI**, 23 more run in the landing gate only, 3 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+297 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **217 run in CI**, 23 more run in the landing gate only, 2 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -16,7 +16,7 @@
 | sim/world/tools | 97 | 97 | 0 | 0 | 0 |
 | tools/l10n | 1 | 0 | 0 | 0 | 1 |
 | tools/userdata | 1 | 1 | 0 | 0 | 0 |
-| ui/tools | 8 | 0 | 1 | 1 | 6 |
+| ui/tools | 8 | 1 | 1 | 0 | 6 |
 
 ## Every script
 
@@ -317,5 +317,5 @@
 | ui/tools/load_check.gd | UNREVIEWED |  |
 | ui/tools/pseudo_switch_check.gd | UNREVIEWED |  |
 | ui/tools/read_ahead_check.gd | UNREVIEWED |  |
-| ui/tools/restart_check.gd | NOT RUN | UI's restart proof (A2 job 7, 2026-11-28): two processes, one saves and quits, the next relaunches and checks; UI runs it per park until it is wired into CI (EP's interim reason). |
+| ui/tools/restart_check.gd | CI |  |
 | ui/tools/text_size_check.gd | UNREVIEWED |  |

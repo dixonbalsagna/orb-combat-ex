@@ -609,6 +609,12 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/audio_proof_main.gd'
       - name: VFX effects check (the effects that have no picture test)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd'
+      - name: 'Settings survive a real restart (the game run twice on one data folder; UI)'
+        timeout-minutes: 10
+        run: |
+          export ORB_RUN_DATA="$RUNNER_TEMP/orb-run-data/restart"
+          node tools/gate.mjs --verdict -- bash tools/godot-run.sh --path . --script res://ui/tools/restart_check.gd -- --phase=save
+          node tools/gate.mjs --verdict -- bash tools/godot-run.sh --path . --script res://ui/tools/restart_check.gd -- --phase=check
 
   # The VFX hash check alone (render/vfx/tools/hash_check.gd: four seeds, each the sim alone and five scene runs, then the split screen). One process, one aggregate verdict (the effects must have run in at least one seed), so it cannot be cut by seed here without a change in the check itself (VFX's). Run 45053322332: 18.2 minutes on d168a518 (the last green run), still running at 21.0 on bce578a7 (GW1b) when its old job hit 30. Its measured time is to be recorded from the first run of this job; local, on the planet: 590 to 847 s.
   godot-vfx-hash:
