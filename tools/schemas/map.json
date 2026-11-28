@@ -476,6 +476,10 @@
       "schema": "biomes-contact.schema.json"
     },
     {
+      "match": "data/biomes/landmarks.json",
+      "schema": "biomes-landmarks.schema.json"
+    },
+    {
       "match": "data/biomes/sizes.json",
       "schema": "biomes-sizes.schema.json"
     },

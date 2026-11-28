@@ -314905,6 +314905,70 @@
       }
     },
     {
+      "id": "biomes-landmarks-unknown-key",
+      "schema": "biomes-landmarks.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/biomes/landmarks.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "biomes-landmarks-too-many-peaks",
+      "schema": "biomes-landmarks.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/peaks/max": 65
+          },
+          "file": "data/biomes/landmarks.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/peaks/max"
+      }
+    },
+    {
+      "id": "biomes-landmarks-missing-fardraw",
+      "schema": "biomes-landmarks.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/sight/farDraw"
+          ],
+          "file": "data/biomes/landmarks.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/sight"
+      }
+    },
+    {
+      "id": "biomes-landmarks-footprint-zero",
+      "schema": "biomes-landmarks.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/peaks/footprint": 0
+          },
+          "file": "data/biomes/landmarks.json"
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/peaks/footprint"
+      }
+    },
+    {
       "id": "biomes-sizes-unknown-key",
       "schema": "biomes-sizes.schema.json",
       "mutate": [

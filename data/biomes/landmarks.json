@@ -1,0 +1,14 @@
+{
+  "schema": "biomes.landmarks/1",
+  "_about": "What WorldLandmarks.inView counts as a landmark and how far it can be seen (sim/world/landmarks.gd; Encounter's docs/director/launch-swing-world-needs.md). Heights and distances in world units. peaks: minHeight the least height above sea level of a summit (the swing's terrain.highAt), apart the least distance between two peaks, max the most on a planet (tallest first), footprint the radius reported for a peak. sight: farDraw the farthest the renderer draws scenery (render/core/look.gd FOG_FAR), topBound a height no ground plus building passes (places farther than the sight of it are not read). Not read by the simulation's step: nothing here moves a match.",
+  "peaks": {
+    "minHeight": 1500.0,
+    "apart": 4000.0,
+    "max": 32,
+    "footprint": 1500.0
+  },
+  "sight": {
+    "farDraw": 120000.0,
+    "topBound": 12000.0
+  }
+}
