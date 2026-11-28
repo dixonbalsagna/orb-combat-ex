@@ -106,6 +106,7 @@ The toy's recipe, with what the audit found fixed. **The toy changes with it in 
 - **Files in the repo** (presets, fighters' defaults, the catalogue) are validated closed, like every other data family: an unknown key is an error, so a typo is caught. `parts` allows `energy` and the eight reserved keys only.
 - **Files from outside** (a player's store, a replay, another player's look) are read by the tolerant loader of LP7.
 - Both are tested on the same set of awkward profiles: an unknown id, an unknown part, a higher version, six layers, a bad `colourMix`.
+- **What "a higher version" must do** (corrected 2026-11-28 after the L3 review): in a repo file it is an error. In the tolerant loader it is LP7's case: the profile is **drawn as far as it is understood** (the layers and fields this game knows), never dropped and never written back in an older shape. A check that expects nothing to be drawn has the rule backwards.
 
 ### Versions and migration
 
@@ -230,7 +231,7 @@ All in `data/look/energy-limits.json`, applied after the profile.
 | A whole look's brightness swelling and settling | within 10% | Today's pulse rule |
 | "Stop and go" steps | 1.5 a second, eased | The toy |
 | Vibrate | at most 12 a second, by position only, never brightness | New. The toy shakes at about 50 a second |
-| Colour drift | 0.05 turns a second | The toy |
+| Colour drift | 0.05 a second, on the palette's own input (see the note on drift) | The toy |
 | Reach beyond the outline | 1 body height for an aura; a beam's and blast's decoration within 1.5 times the game-drawn part | New |
 | Decoration | at most 40% as bright as the game-drawn core, and the only part that may be soft | New |
 | Darkening | at most 0.93, never over a fighter's body | The toy |
@@ -240,6 +241,8 @@ All in `data/look/energy-limits.json`, applied after the profile.
 **Overlap.** The toy compresses and caps the light of the whole picture at once. On rectangles, each emitter is capped alone, and two that overlap (a beam leaving a hand inside an aura, two beams at a clash, two auras in a brawl) add up past the cap. So each emitter also gets a share of brightness, and the door test below includes those three overlaps. Whether that is enough is *to verify* in L3.
 
 **The white core.** Today's rule says a beam's core is never white; the toy's best looks have a white-hot centre. I have kept today's rule. It is one of Art's look rules under Orb, not a gate; the EP should note Legal has an interest in it for another reason (`docs/legal/energy-overhaul-screen.md:116`).
+
+**Drift** (corrected 2026-11-28 after the L3 review). The limit is the toy's: the number fed to a palette moves at most 0.05 a second. A palette whose colour channels turn at different rates moves a channel that many times faster; the toy's "anomaly" turns one channel three times as fast as another. So this is not a limit on how fast the colour on screen turns. A stricter one would be a new rule, and "the toy wins" does not ask for it.
 
 **How they are enforced:**
 1. **In the shader,** as fixed arithmetic the profile's numbers pass through.
@@ -336,7 +339,10 @@ No machine is a target (ADR 0013). The readings that mean something are Orb's PC
 
 The first layers are the ones kept, so a player puts what matters first. A profile always stores all its layers. The game changes level by itself when the frame rate drops, so a layer can leave mid-fight; whether that reads as a pop is for Orb to judge in L3. Each level needs its own picture readings, in both looks (RL-208).
 
-**Start-up.** `energy.gdshader` joins Rendering's warm-up list twice (it is drawn both as a single rectangle and as a batch) and its slowest-to-compile list, in the same change that adds it (`render/core/warmup.gd:18-38`; `render/core/boot.gd:23`).
+**Start-up** (corrected 2026-11-28 after the L3 review).
+- **A single rectangle needs no list row.** The boot scene walks every pane and compiles the program of each mesh it finds, hidden ones included (`render/core/boot.gd:158-176`). So a look's rectangle must **exist at boot, hidden,** whenever the switch is on, as L3's view does. A view that builds its rectangle only when first needed would bring the first-use stutter back.
+- **A batch does need one.** When the shader is first drawn as a batch (L4), it joins Rendering's warm-up list as a batch in that same change (`render/core/warmup.gd:18-38`), unless the batch also exists at boot.
+- **The slowest-to-compile list** (`render/core/boot.gd:23`) is Rendering's call, from a first-use reading on the web build. L3's acceptance asks for that reading either way.
 
 ### What is replaced, wrapped and left
 
