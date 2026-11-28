@@ -1,0 +1,50 @@
+# near-floor (Rendering, 2026-11-28) on main 0bb9cc96: nf0 = main, nf1 = main + the change (scratch near_floor.py, sha1 cec51a81); or2 = 5dbd89ca + replay entry + fore-relief + the change + the scratch K word
+near floor applied
+the diff: 113 lines, sha1 39612e53
+near floor applied
+nfk word added
+nf0 import errors 0, export errors 0; pck yes
+nf1 import errors 0, export errors 0; pck yes
+or2 import errors 0, export errors 0; pck yes
+golden.json: nf1 byte-identical to nf0 (both re-made)
+render gates on nf1 (the EP's runs through the launcher): exit 0 in 24 of 24
+seam_sweep exit 0 ground_check exit 0 feet_check exit 0 flight_check exit 0 feet_check_small exit 0 flash_check exit 0 determinism exit 0 pane_check exit 0 lane_check exit 0 determinism_intro exit 0 drawn_check exit 0 ground_link_check exit 0 feet_check_big exit 0 cue_check exit 0 patch_check exit 0 shape_check exit 0 sky_check exit 0 flash_reg_check exit 0 depth_check exit 0 open_check exit 0 after_check exit 0 hud_words_check exit 0 stage_check exit 0 validate exit 0 DONE 
+  g_nf1/feet_check.log:ok   10 seeds: 3542 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 5.3 (at most 25)
+  g_nf1/feet_check_big.log:ok   10 seeds: 3623 standing samples, 21 over 8 units (0.6%, at most 3%), the worst 10.0 (at most 25)
+  g_nf1/feet_check_small.log:ok   10 seeds: 2070 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.2 (at most 25)
+built and gated; waiting for the GB-011 stills
+nf1 page console (card): shader errors 0, never ready 0
+or2 page console (card): shader errors 0, never ready 0
+# Orb's replay (solo-5dbd89c-main-20261127-172458), ticks 3,300 to 3,400, a picture every 60
+  before (nonearfloor=1): f-000001.jpg f-000002.jpg f-000003.jpg ; [blackbox-clip] done: 3 pictures; checkpoints compared 0, none to compare
+  k070 (): f-000001.jpg f-000002.jpg f-000003.jpg ; [blackbox-clip] done: 3 pictures; checkpoints compared 0, none to compare
+  k055 (nfk=0.55): f-000001.jpg f-000002.jpg f-000003.jpg ; [blackbox-clip] done: 3 pictures; checkpoints compared 0, none to compare
+  k085 (nfk=0.85): f-000001.jpg f-000002.jpg f-000003.jpg ; [blackbox-clip] done: 3 pictures; checkpoints compared 0, none to compare
+# the default-look reels (reduced), medium, 960x540, every frame
+## nf0 (reel0)
+collapse-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1.5, 0 dips, 330s, worst of 2 readings (960x540 at scale 2)
+## nf1 (reel1)
+collapse-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1.5, 0 dips, 341s, worst of 2 readings (960x540 at scale 2)
+# collapse, worst of 4 readings (960x540 and 1024x768, scale 1 and 2), both modes
+## nf0 (medium0)
+collapse-normal: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 737s, worst of 4 readings (960x540 at scale 1)
+collapse-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1.5, 0 dips, 890s, worst of 4 readings (960x540 at scale 2)
+## nf1 (medium1)
+collapse-normal: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 716s, worst of 4 readings (960x540 at scale 1)
+collapse-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1.5, 0 dips, 677s, worst of 4 readings (960x540 at scale 2)
+## nf0 (small0)
+collapse-normal: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 2, 0 dips, 765s, worst of 4 readings (960x540 at scale 1)
+collapse-reduced: PASS, primary 2.5 general 0 red, area-15% 2.5, 2 s memory 1.5, 0 dips, 817s, worst of 4 readings (960x540 at scale 1)
+## nf1 (small1)
+collapse-normal: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 2, 0 dips, 792s, worst of 4 readings (960x540 at scale 1)
+collapse-reduced: PASS, primary 2.5 general 0 red, area-15% 2.5, 2 s memory 1, 0 dips, 734s, worst of 4 readings (960x540 at scale 1)
+# t01081 debug (zz3 = nf1 + scratch tg/zz3_debug.py, sha1 6765524b): medium collapse reduced, ticks 1078 to 1085, frame 4 = the reel's t01081 (mean difference 0.00)
+import errors 0, export errors 0; pck yes
+built; waiting for near-floor's captures
+page console (card): shader errors 0, never ready 0
+plain (dbgz 0): 8 frames; 
+floor (dbgz 3): 8 frames; 
+tone (dbgz 1): 8 frames; 
+band (dbgz 4): 8 frames; 
+before (dbgz 0&nonearfloor=1): 8 frames; 
+reading: every ground pixel in view has near-floor's reach 0 (all more than 400 behind the fighter plane, none in front); the dark floor is a crater (Art's crater look, on): subsoil shade x CRATER_STEPS.y 0.68, at 0.35 to 0.5 of the subsoil's mid

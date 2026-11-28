@@ -621,6 +621,13 @@ const FORE_RELIEF: bool = true
 const FORE_TONE_K: float = 0.55
 const FORE_TONE_RAMP: float = 240.0
 const FORE_FLAT_SPAN: float = 60.0
+## The near ground's darkest step lifted (Art and the EP, 2026-11-28, after fore-relief): over the near ground (in front of the fighter plane
+## and NEAR_FLOOR_BAND behind it, ramped) no pixel is darker than NEAR_FLOOR_K of its own mid tone's value (the surface's, or the subsoil's
+## inside a crater), hue kept. It removes the dark band a crater keeps at the cap's edge and the near-black band under dark legs. Off (or
+## the word nonearfloor): as before.
+const NEAR_FLOOR: bool = true
+const NEAR_FLOOR_K: float = 0.7
+const NEAR_FLOOR_BAND: float = 400.0
 ## A building's foot on the tile ground. TILE_FOOT_CAP: the deepest its body goes under its base (World: docs/world/lot-gap.md). TILE_FOOT_READS: footings read a frame; TILE_FOOT_SCAN: buildings looked at a frame; TILE_FOOT_NEAR: after the first pass, only those this near the camera on the planet (the cosine of the angle).
 const TILE_FOOT_CAP: float = 320.0
 const TILE_FOOT_READS: int = 6

@@ -30,6 +30,9 @@ uniform float scar_fringe = 0.72;   // RenderLook.SCAR_FRINGE: the ground under 
 uniform float fore_relief = 1.0;       // the near ground keeps its relief (RenderLook.FORE_RELIEF): the cap's rows blended, held ground lit by how far, the tone ramped
 uniform float fore_tone_k = 0.55;      // RenderLook.FORE_TONE_K: the share of the one tone in front of the plane
 uniform float fore_tone_ramp = 240.0;  // RenderLook.FORE_TONE_RAMP: the depth over which it comes in
+uniform float near_floor = 1.0;        // the near ground's darkest step lifted (RenderLook.NEAR_FLOOR)
+uniform float near_floor_k = 0.7;      // RenderLook.NEAR_FLOOR_K: the floor, as a share of the pixel's own mid tone's value
+uniform float near_floor_band = 400.0; // RenderLook.NEAR_FLOOR_BAND: how far behind the fighter plane it reaches, ramped
 uniform float fore_flat_span = 60.0;   // RenderLook.FORE_FLAT_SPAN: held this far under its own height, the ground is lit flat
 uniform float fore_tone = 1.0;   // one tone in front of the plane (RenderTileGround.fore_tone)
 

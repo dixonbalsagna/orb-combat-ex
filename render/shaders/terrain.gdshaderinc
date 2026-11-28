@@ -348,6 +348,22 @@ void fragment() {
 		c = mix(biome_tone(v_ba, 2), biome_tone(v_bb, 2), zf);   // the biome's shade colour (Art: docs/art/tile-ground-look.md)
 	}
 #endif
+#ifdef TILE_GROUND
+	if (near_floor > 0.5) {
+		// The near ground's darkest step lifted (RenderLook.NEAR_FLOOR): no darker than near_floor_k of its own mid tone's value, the
+		// subsoil's inside a crater, hue kept. In front of the fighter plane, ramped out over near_floor_band behind it.
+		float nf_w = smoothstep(-near_floor_band, 0.0, v_pv.y);
+		if (nf_w > 0.0) {
+			int nf_t = v_dent < -dent_min ? 7 : 1;
+			vec3 nf_mid = mix(biome_tone(v_ba, nf_t), biome_tone(v_bb, nf_t), zf);
+			float nf_lm = dot(nf_mid, vec3(0.2126, 0.7152, 0.0722)) * near_floor_k;
+			float nf_lc = dot(c, vec3(0.2126, 0.7152, 0.0722));
+			if (nf_lc < nf_lm) {
+				c = mix(c, clamp(c * (nf_lm / max(nf_lc, 0.004)), vec3(0.0), vec3(1.0)), nf_w);
+			}
+		}
+	}
+#endif
 	c = c * wl_mul + wl_add;   // the world's light; the lane cue, the pair's mark and a groove's glow below are never dimmed
 #ifdef TILE_GROUND
 	// Ice above the water (World's fine ids 5 and 6): a low sun would clip Art's warm white to the brightest thing in the frame, above a beam. Its hue stays.

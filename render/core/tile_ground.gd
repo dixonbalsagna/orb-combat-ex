@@ -29,6 +29,7 @@ var _scar_was := PackedByteArray()     # the last whole scan: the table is made 
 var _scar_i: int = 0
 var _scar_img: Image
 var _scar_tex: ImageTexture
+static var near_floor: bool = RenderLook.NEAR_FLOOR   # the near ground's darkest step lifted (RenderLook.NEAR_FLOOR). --nonearfloor to compare
 static var fore_relief: bool = RenderLook.FORE_RELIEF   # the near ground keeps its relief (RenderLook.FORE_RELIEF). --noforerelief to compare
 static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
 static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
@@ -473,6 +474,9 @@ func _make_tiles() -> void:
 	mat.set_shader_parameter("fore_tone_k", RenderLook.FORE_TONE_K)
 	mat.set_shader_parameter("fore_tone_ramp", RenderLook.FORE_TONE_RAMP)
 	mat.set_shader_parameter("fore_flat_span", RenderLook.FORE_FLAT_SPAN)
+	mat.set_shader_parameter("near_floor", 1.0 if near_floor else 0.0)
+	mat.set_shader_parameter("near_floor_k", RenderLook.NEAR_FLOOR_K)
+	mat.set_shader_parameter("near_floor_band", RenderLook.NEAR_FLOOR_BAND)
 	mat.set_shader_parameter("crater_look", 1.0 if crater_look else 0.0)
 	mat.set_shader_parameter("scar_look", RenderLook.SCAR_LOOK)
 	mat.set_shader_parameter("scar_fringe", RenderLook.SCAR_FRINGE)
@@ -545,7 +549,7 @@ func _copy_ground(src: ShaderMaterial) -> void:
 func _copy_to(to: ShaderMaterial, src: ShaderMaterial) -> void:
 	for u in src.shader.get_shader_uniform_list():
 		var nm: String = u.name
-		if nm in ["ww_n", "ww_a", "ww_b", "wf_n", "wf_a", "wf_b", "wf_c", "fore_tone", "fore_relief", "fore_tone_k", "fore_tone_ramp", "fore_flat_span", "hts", "ids", "plane_tex", "pv", "pv0", "pvp", "hdp", "sdp", "hd", "sd", "hd0", "sd0", "strip_x", "plane_span", "globe_sx", "globe_off", "globe_lift_on", "globe_m"]:
+		if nm in ["ww_n", "ww_a", "ww_b", "wf_n", "wf_a", "wf_b", "wf_c", "fore_tone", "fore_relief", "fore_tone_k", "fore_tone_ramp", "fore_flat_span", "near_floor", "near_floor_k", "near_floor_band", "hts", "ids", "plane_tex", "pv", "pv0", "pvp", "hdp", "sdp", "hd", "sd", "hd0", "sd0", "strip_x", "plane_span", "globe_sx", "globe_off", "globe_lift_on", "globe_m"]:
 			continue
 		var v: Variant = src.get_shader_parameter(nm)
 		if v != null:
