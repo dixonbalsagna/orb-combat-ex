@@ -5,6 +5,15 @@ extends SceneTree
 ## random-crater flood test. Exit code 1 if a hard check fails (the "FAIL" lines). It never changes any sim file.
 
 var fails: int = 0
+var _done: bool = false
+
+
+## A script error stops _init before it reaches quit, and a SceneTree that nobody quits runs for ever (this probe did on 2026-11-28 and held every gate). So the first frame ends a run that didn't finish, as a failure.
+func _process(_delta: float) -> bool:
+	if not _done:
+		print("probe: 1 check(s) failed (a script error stopped it before the end)")
+		quit(1)
+	return true
 
 
 ## World coordinates of the original planet, on the scaled one.
@@ -119,6 +128,8 @@ func wet_dynamic(S: SimState) -> int:
 
 
 func _init() -> void:
+	WorldPin.arena()   # GW1b: this probe tests the hand-made arena (data/biomes/world.json mode is planet now: no planet in a set-up plays planet 7); WorldPin sets it in memory
+	WorldPin.shipped()   # GW1a: and it tests the rules from before that window (water, contact, energy, dash), which its rows were written for; the checks of those windows test the new ones
 	print("== crater size by energy (straight-down hits on flat ground, x = 3000) ==")
 	print("  E      R    depth   rim   depth/diam   bowl area   rim+apron area   rim/bowl")
 	for E in [0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 30.0]:
@@ -755,20 +766,22 @@ func _init() -> void:
 	var under_t: float = 0.0
 	var cf_t: int = int(f1_t.x / SimConst.COL)
 	for k in range(-80, 80):
-		var i2: int = cf_t + k
+		var i2: int = posmod(cf_t + k, SimConst.NC)
+		var j2: int = posmod(i2 + 1, SimConst.NC)
 		heap_max = maxf(heap_max, Sr_t.deform[i2] - d1_t[i2])
 		var at_wall: bool = false
 		for b2 in Sr_t.buildings:
-			if b2.alive and b2 != f1_t and absf(float(i2) * SimConst.COL - b2.x) < b2.w * 0.5 + 2.0 * SimConst.COL:
+			if b2.alive and b2 != f1_t and absf(SimWrap.sdx(float(i2) * SimConst.COL, b2.x)) < b2.w * 0.5 + 2.0 * SimConst.COL:
 				at_wall = true
 		if not at_wall:
-			heap_step = maxf(heap_step, absf((Sr_t.deform[i2 + 1] - d1_t[i2 + 1]) - (Sr_t.deform[i2] - d1_t[i2])))   # the heap's own step: the terrain's relief is not the heap's
+			heap_step = maxf(heap_step, absf((Sr_t.deform[j2] - d1_t[j2]) - (Sr_t.deform[i2] - d1_t[i2])))   # the heap's own step: the terrain's relief is not the heap's
 	for b in Sr_t.buildings:
 		if b.alive and b != f1_t:
 			var c0f: int = int(floor((b.x - b.w * 0.5) / SimConst.COL)) - 1
 			var c1f: int = int(floor((b.x + b.w * 0.5) / SimConst.COL)) + 1
 			for c in range(c0f, c1f + 1):
-				under_t += absf(Sr_t.deform[c] - d1_t[c])
+				var cw_f: int = posmod(c, SimConst.NC)   # a footprint at the strip's end runs on from its start
+				under_t += absf(Sr_t.deform[cw_f] - d1_t[cw_f])
 	print("  a tower of %.0f units in row 3 leaves %.0f of heap on the ground; one in row 1 leaves a crest of %.0f, largest step %.1f, change under standing footings %.1f" % [f2_t.h, changed2, heap_max, heap_step, under_t])
 	check(changed2 == 0.0, "a back-row building leaves no heap on the fighter plane's ground")
 	check(heap_max > 0.0 and heap_step <= lim_t + WorldCrater.REPOSE_EPS + 0.5, "a front-row building leaves a heap no steeper than the angle of repose")
@@ -776,7 +789,7 @@ func _init() -> void:
 	# T4: a building stands on the highest ground under its footprint
 	var Sf2_t := fresh()
 	var tb_t = Sf2_t.buildings[40]
-	var cc_t: int = int(floor((tb_t.x + tb_t.w * 0.5) / SimConst.COL))
+	var cc_t: int = posmod(int(floor((tb_t.x + tb_t.w * 0.5) / SimConst.COL)), SimConst.NC)
 	Sf2_t.deform[cc_t] = 150.0
 	check(WorldStructures.baseY(Sf2_t, tb_t) >= Sf2_t.base[cc_t] + 150.0 - 0.01, "a building's footing is the highest ground under its footprint (%.0f)" % WorldStructures.baseY(Sf2_t, tb_t))
 
@@ -937,4 +950,5 @@ func _init() -> void:
 
 	print("")
 	print("probe: %d check(s) failed" % fails)
+	_done = true
 	quit(1 if fails > 0 else 0)
