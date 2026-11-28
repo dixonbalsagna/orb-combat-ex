@@ -1,0 +1,55 @@
+# GB-011 framed look gate (Rendering, 2026-11-28) on main ad216a12: lk0 = main, lk1 = main + World's four patches; both + the scratch scene lakeview (sha1 fb116482)
+lk1: grant-tools-gb011.patch applied
+lk1: gb011-lakes.diff applied
+lk1: gb011-lakes-data.diff applied
+lk1: grant-rendering-gb011-tile-water.patch applied
+lakeview added
+lk0 import errors 0, export errors 0
+lakeview added
+lk1 import errors 0, export errors 0
+built; waiting for the fore-relief proof's captures
+lk0 x21900_near (x 21900, z 0, over 250, apart 600): 2 frames; 
+lk1 x21900_near (x 21900, z 0, over 250, apart 600): 2 frames; 
+lk0 x21900_wide (x 21900, z 0, over 250, apart 2400): 2 frames; 
+lk1 x21900_wide (x 21900, z 0, over 250, apart 2400): 2 frames; 
+lk0 x21900_split (x 21900, z 0, over 250, apart 9000): 2 frames; 
+lk1 x21900_split (x 21900, z 0, over 250, apart 9000): 2 frames; 
+lk0 x24000_near (x 24000, z 0, over 250, apart 600): 2 frames; 
+lk1 x24000_near (x 24000, z 0, over 250, apart 600): 2 frames; 
+lk0 x24000_wide (x 24000, z 0, over 250, apart 2400): 2 frames; 
+lk1 x24000_wide (x 24000, z 0, over 250, apart 2400): 2 frames; 
+lk0 x24000_split (x 24000, z 0, over 250, apart 9000): 2 frames; 
+lk1 x24000_split (x 24000, z 0, over 250, apart 9000): 2 frames; 
+lk0 x22800_near (x 22800, z 0, over 250, apart 600): 2 frames; 
+lk1 x22800_near (x 22800, z 0, over 250, apart 600): 2 frames; 
+lk0 x22800_wide (x 22800, z 0, over 250, apart 2400): 2 frames; 
+lk1 x22800_wide (x 22800, z 0, over 250, apart 2400): 2 frames; 
+lk0 x22800_split (x 22800, z 0, over 250, apart 9000): 2 frames; 
+lk1 x22800_split (x 22800, z 0, over 250, apart 9000): 2 frames; 
+lk0 x50800_near (x 50800, z 0, over 250, apart 600): 2 frames; 
+lk1 x50800_near (x 50800, z 0, over 250, apart 600): 2 frames; 
+lk0 x50800_wide (x 50800, z 0, over 250, apart 2400): 2 frames; 
+lk1 x50800_wide (x 50800, z 0, over 250, apart 2400): 2 frames; 
+lk0 x50800_split (x 50800, z 0, over 250, apart 9000): 2 frames; 
+lk1 x50800_split (x 50800, z 0, over 250, apart 9000): 2 frames; 
+lk0 x54600_near (x 54600, z 0, over 250, apart 600): 2 frames; 
+lk1 x54600_near (x 54600, z 0, over 250, apart 600): 2 frames; 
+lk0 x54600_wide (x 54600, z 0, over 250, apart 2400): 2 frames; 
+lk1 x54600_wide (x 54600, z 0, over 250, apart 2400): 2 frames; 
+lk0 x54600_split (x 54600, z 0, over 250, apart 9000): 2 frames; 
+lk1 x54600_split (x 54600, z 0, over 250, apart 9000): 2 frames; 
+lk0 x89400_near (x 89400, z 0, over 250, apart 600): 2 frames; 
+lk1 x89400_near (x 89400, z 0, over 250, apart 600): 2 frames; 
+lk0 x89400_wide (x 89400, z 0, over 250, apart 2400): 2 frames; 
+lk1 x89400_wide (x 89400, z 0, over 250, apart 2400): 2 frames; 
+lk0 x89400_split (x 89400, z 0, over 250, apart 9000): 2 frames; 
+lk1 x89400_split (x 89400, z 0, over 250, apart 9000): 2 frames; 
+lk0 siteA_house (x 22406, z -850, over 0, apart 600): 2 frames; 
+lk1 siteA_house (x 22406, z -850, over 0, apart 600): 2 frames; 
+lk0 siteB_house (x 50780, z 5200, over 0, apart 600): 2 frames; 
+lk1 siteB_house (x 50780, z 5200, over 0, apart 600): 2 frames; 
+1 capture browser; 140 registry entries in C:\Users\<user>\AppData\Local\Temp\meridian-captures
+lkdone
+# Read by hand (Rendering, 2026-11-28), pictures git-ignored in docs/rendering/img/sizes/gb011/: on main no view shows standing water: main draws
+# no lake water near the towns (the tiles' town cut). The park draws lake C flat (stepped, see-through shore edges) and a thin new strip of water
+# in the foreground at x 50,800 (stills x50800_* and siteB_house). Site B's houses are dry in both.
