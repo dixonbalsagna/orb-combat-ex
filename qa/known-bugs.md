@@ -261,6 +261,12 @@ QA has no band for any of the three yet. For GB-005 the harness already counts b
 **Verdict:** **seen once on Orb's replay; cause unknown.** Open. A flat grey box, its top and front faces showing, hangs clear above the skyline between tall towers, over water, with nothing under it. It is not water. QA looked at Rendering's picture (kept out of the repo, git-ignored) and made no run of its own; which build the replay was drawn on was not stated.
 **Owner:** Rendering. **Horizon:** web. **Closing step:** Rendering finds what is drawn there at that tick, then fixes it or says why it belongs.
 
+### GB-017: Pale zigzag marks across the near ground on the small planet
+
+**Reported by:** Rendering, 2026-11-28 (through the EP): the small planet, the collapse scene, tick 395. Not reported by Orb.
+**Verdict:** **fix queued (tone from the hold amount, own switch).** Open. Pale W-shaped zigzags run across the near ground and the crater wall. They are on main before fore-relief (0c346c01) and, on heat-lit ground, slightly stronger with it. Rendering reads it as the same family as GB-014: band edges following the triangles where the cap holds the ground. QA looked at Rendering's before-and-after picture (kept out of the repo, git-ignored), where the zigzags show in both halves, and made no run of its own.
+**Owner:** Rendering. **Horizon:** web. **Closing step:** Rendering's fix, with a before-and-after at the same scene and tick.
+
 ## Problems Orb reported in play, 2026-11-01 to 2026-11-09 (the 52 of `docs/ep/alpha/audit-2026-11-13/reads/RR-08.md`)
 
 Added 2026-11-14 (A-QA-03). Numbers `PR-001` to `PR-052` are RR-08's rows 1 to 52. Statuses are QA's reading from the records named; "not re-read at HEAD" means QA has not opened the thing since the report, so the status is the report's. **Severity** (A-QA-07): **S1 Blocker** a tester cannot start, finish, leave or report (a menu or pause that does not show, a crash, a lost save); **S2 Major** a fight moment the game promises fails or misleads, or control is taken from the player; **S3 Minor** looks or feels wrong and play goes on; **S4 Polish**. The proposed criterion X-35 reads S1 as "no open one on the candidate" and S2 as "every open one seen by Orb and carried by name". **Horizon** is the earliest release the bug blocks (private: Orb's own PC and LAN; web: a public page or pin; store: a store page). **Closing step** for every row: open it at its pin and at HEAD (read the code, data or a replay), mark it fixed with the commit, or leave it open with what is left.
