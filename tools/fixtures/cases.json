@@ -254188,6 +254188,51 @@
       }
     },
     {
+      "id": "biomes-brunt-uppermass-valid-1",
+      "schema": "biomes-brunt.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/brunt.json",
+          "set": {
+            "/upperMass": 1
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "biomes-brunt-uppermass-two",
+      "schema": "biomes-brunt.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/brunt.json",
+          "set": {
+            "/upperMass": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/upperMass"
+      }
+    },
+    {
+      "id": "biomes-brunt-uppermass-not-a-number",
+      "schema": "biomes-brunt.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/brunt.json",
+          "set": {
+            "/upperMass": true
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/upperMass"
+      }
+    },
+    {
       "id": "biomes-brunt-heldmul-valid-1",
       "schema": "biomes-brunt.schema.json",
       "mutate": [

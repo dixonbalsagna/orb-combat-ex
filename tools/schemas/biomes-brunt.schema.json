@@ -35,6 +35,12 @@
     "_about": {
       "type": "string"
     },
+    "upperMass": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "The energy model: 1, a tower with floors asks only the mass from the struck floors up (its share of standing floors from the lowest struck one to the top); 0 or absent, the whole building (Game Design, buildings.md, 2026-11-28)."
+    },
     "heldMul": {
       "type": "number",
       "minimum": 1,

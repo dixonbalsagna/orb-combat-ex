@@ -408,6 +408,23 @@ static func _memory(b) -> float:
 	return SimDetMath.pow(SimPower.energyTop, -(SimPower.tierShare / 3.0) * float(n))
 
 
+## Upper floors stay weaker under the energy model (Game Design, buildings.md, 2026-11-28; data brunt.json upperMass, off until it lands): the mass a send has to beat in a tower with floors is the building from the
+## struck floors up, its share of standing floors from the lowest floor the body covers to the top, over all its floors. At the base of a whole tower that is the whole mass; near the top, a small part of it.
+static var _upper: int = -1   # tests only: 0 or 1 forces the switch (upper_floor_check)
+static var _noCrown: bool = false   # tests only: without the crown's floor (upper_floor_check --negative-crown)
+
+
+static func _upperMass(b, hit: Array) -> float:
+	var on: int = _upper if _upper >= 0 else int(cfg().get("upperMass", 0))
+	if on == 0 or b.floors < FLOORS_MIN:
+		return 1.0
+	var n: int = 0
+	for j in range(int(hit.min()), b.floors):
+		if isStanding(b, j):
+			n += 1
+	return float(n) / float(b.floors)
+
+
 ## The ladder under the power model: a building takes its mass of the body's energy, (spN / speedUnit) squared. A body with at least that much goes through (a house collapses, a tower is punched through) and keeps the root of what is
 ## left; with less it is held, a crack or a dent by how much of the mass it had. No tier, link or punch table is read: the energy is the whole budget, so a send can only go through what it can pay for.
 static func _outcomePower(S: SimState, b, y: float, spN: float) -> Dictionary:
@@ -427,6 +444,13 @@ static func _outcomePower(S: SimState, b, y: float, spN: float) -> Dictionary:
 		return w
 	if probe.hit.is_empty():
 		return probe   # its floors there are gone: nothing to hold him
+	var share: float = _upperMass(b, probe.hit)
+	if share < 1.0:   # the mass to beat, and what going through costs him, is from the struck floors up; a held hit's damage below is still read against the whole mass, as before
+		var mu: float = m * share
+		if not _noCrown:   # the crown's floor (Game Design, buildings.md): never less than a house's, weakened by the tower's own marks as a house would be
+			mu = maxf(mu, float(_absorb().house) * _memory(b))
+		through = E >= mu
+		keep = keepAfter(E, mu) if through else 0.0
 	var hm: float = float(cfg().heldMul)
 	var oc: Dictionary = outcomeDmg(S, b, y, 2.0 * probe.sumS if through else (E / m * hm * probe.sumS0 if hm > 1.0 else E / m * probe.sumS))   # a held body stops in the building: all its energy goes into the few floors it covers, by what they were (heldMul 2: twice E over the mass of their undamaged strength, so each hit weakens them for the next; 1: as before)
 	if through:

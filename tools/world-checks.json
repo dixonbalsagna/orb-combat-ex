@@ -18,6 +18,7 @@
     "landmarks_check",
     "crater_flatten_check",
     "tier_ratio_check",
+    "upper_floor_check",
     "water_warm_check", "water_read_check", "landmark_spare_check", "lot_reach_check", "relax_check", "node_warm_check",
     "wall_hold_check",
     "world_default_check",
