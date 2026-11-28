@@ -234,20 +234,20 @@ QA has no band for any of the three yet. For GB-005 the harness already counts b
 ### GB-012: The ground looks too flat in the foreground
 
 **Reported by:** Orb, 2026-11-27, after playing 0.1.1 (build 5dbd89ca): "ground looks strange, like too flat in the foreground, like its being culled for the camera or something" (`docs/ep/vision.md`).
-**Verdict:** **not yet reproduced by QA** (no still or seed with the note). Open.
-**Owner:** Rendering (the EP, 2026-11-28: Rendering is on it). **Horizon:** web. **Closing step:** Rendering's fix with a side-by-side against the reference build; Orb's look.
+**Verdict:** **fixed in eeb227bd** (Rendering's fore-relief, 2026-11-28): seen on Orb's replay; Orb to confirm in play. Reproduced and checked on that replay by others (the EP's word, 2026-11-28); QA made no run of its own. The 0.1.1 build has the bug.
+**Owner:** Rendering. **Horizon:** web. **Closing step:** Orb confirms it in play.
 
 ### GB-013: Craters seem split in half
 
 **Reported by:** Orb, 2026-11-27, after playing 0.1.1 (5dbd89ca): "craters seem split in half" (`docs/ep/vision.md`).
-**Verdict:** **not yet reproduced by QA**. Open.
-**Owner:** Rendering. **Horizon:** web. **Closing step:** Rendering's fix; a still of a crater on the tile ground before and after.
+**Verdict:** **fixed in eeb227bd** (Rendering's fore-relief, 2026-11-28): seen on Orb's replay; Orb to confirm in play. Reproduced and checked on that replay by others (the EP's word, 2026-11-28); QA made no run of its own. The 0.1.1 build has the bug.
+**Owner:** Rendering. **Horizon:** web. **Closing step:** Orb confirms it in play.
 
 ### GB-014: Terrain destruction leaves jagged triangles
 
 **Reported by:** Orb, 2026-11-27, after playing 0.1.1 (5dbd89ca): "terrain destruction results in jagged triangles, i want these fixed" (`docs/ep/vision.md`). Orb offered more screenshots.
-**Verdict:** **not yet reproduced by QA**. Open.
-**Owner:** Rendering. **Horizon:** web. **Closing step:** Rendering's fix; stills of dug ground before and after.
+**Verdict:** **fixed in eeb227bd** (Rendering's fore-relief, 2026-11-28): seen on Orb's replay; Orb to confirm in play. Reproduced and checked on that replay by others (the EP's word, 2026-11-28); QA made no run of its own. The 0.1.1 build has the bug.
+**Owner:** Rendering. **Horizon:** web. **Closing step:** Orb confirms it in play.
 
 ### GB-015: The computer spams the grab while the player charges
 
