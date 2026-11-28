@@ -3,6 +3,7 @@
 #include "res://render/shaders/color.gdshaderinc"
 #include "res://render/shaders/bend.gdshaderinc"
 #include "res://render/shaders/ortho.gdshaderinc"
+#include "res://render/shaders/own_hash.gdshaderinc"
 
 uniform vec3 wl_mul = vec3(1.0);   // the world's light (SkyDrive.world_at), this layer's multiply in linear light
 uniform vec3 wl_add = vec3(0.0);   // ... and its night lift
@@ -45,10 +46,8 @@ void vertex() {
 #endif
 }
 
-float hash31(vec3 p) {
-	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-	p += dot(p, p.yxz + 33.33);
-	return fract((p.x + p.y) * p.z);
+float hash31(vec3 p) {   // our own hash (own_hash.gdshaderinc; RL-289)
+	return own_hash3(p);
 }
 
 // Value noise in 3D, 0 to 1.

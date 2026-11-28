@@ -24,6 +24,7 @@
 shader_type sky;
 
 #include "res://render/shaders/skycol.gdshaderinc"
+#include "res://render/shaders/own_hash.gdshaderinc"
 
 uniform float cloud_on = 1.0;
 uniform float cloud_part = 1.0;
@@ -45,10 +46,8 @@ uniform float glow_mix = 0.35;       // RenderLook.SKY_GLOW_MIX
 uniform vec3 glow_shape = vec3(0.39, 0.015, 0.04);   // RenderLook.SKY_GLOW_SHAPE
 uniform vec4 sky_react_col[2] : source_color;
 
-float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+float hash21(vec2 p) {   // our own hash (own_hash.gdshaderinc; RL-292 to RL-296)
+	return own_hash2(p);
 }
 
 // Value noise, 0 to 1, repeating every `period` cells across.

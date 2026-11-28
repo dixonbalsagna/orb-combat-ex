@@ -92,6 +92,7 @@ render_mode unshaded, cull_disabled;
 #include "res://render/shaders/color.gdshaderinc"
 #include "res://render/shaders/bend.gdshaderinc"
 #include "res://render/shaders/skycol.gdshaderinc"
+#include "res://render/shaders/own_hash.gdshaderinc"
 
 uniform sampler2D stub_tex : filter_nearest, repeat_disable;
 uniform sampler2D cut_tex : filter_nearest, repeat_disable;
@@ -354,10 +355,8 @@ vec3 at_lum(vec3 c, float l) {
 	return min(c * (l / max(lum(c), 0.0001)), vec3(1.0));
 }
 
-float win_hash(vec3 p) {
-	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-	p += dot(p, p.yxz + 33.33);
-	return fract((p.x + p.y) * p.z);
+float win_hash(vec3 p) {   // our own hash (own_hash.gdshaderinc; RL-289)
+	return own_hash3(p);
 }
 
 // The frame's columns along a wall: open_col.y of them, the two corners and those between, evenly, each open_col.x of
