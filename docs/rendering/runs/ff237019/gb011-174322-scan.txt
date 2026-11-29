@@ -1,0 +1,23 @@
+# GB-011: Orb's second match of 2026-11-27 (save 17:43, build 5dbd89c), scanned for walls of water (Rendering, 2026-11-28)
+# Replayed with tools/preview/blackbox-clip.mjs on 5dbd89ca + Tools' replay entry, a picture every 60 ticks (409 pictures, 24,532 ticks).
+# Water-coloured share per picture (scratch water_scan.py: the tiles' lake colour, lit and unlit); pictures over 1%: 70.
+17:43 clip: [blackbox-clip] done: 409 pictures; checkpoints compared 0, none to compare
+frames: 409
+frames scanned 409
+  f-000339.jpg water-like share 0.367
+  f-000341.jpg water-like share 0.342
+  f-000348.jpg water-like share 0.292
+  f-000344.jpg water-like share 0.258
+  f-000343.jpg water-like share 0.243
+  f-000345.jpg water-like share 0.243
+  f-000342.jpg water-like share 0.231
+  f-000347.jpg water-like share 0.220
+runs over 1% (picture n is tick n x 60): 5 (300), 272-276 (16,320-16,560), 325-328 (19,500-19,680), 337 (20,220), 339-375 (20,340-22,500), 378 (22,680), 385-406 (23,100-24,360)
+read by eye:
+  - 300: a house wall at the start, not water. 16,320-16,560: the beam struggle's blue.
+  - 19,500-19,680 and 23,100-24,300: the sea's shore by a village. 20,220-22,500: a fight on the open bay off the harbour village.
+  - 24,360 and later: the end card's replay inset.
+  - No wall of water and no houses under water anywhere in the match.
+seen on the way (not GB-011):
+  - Pale sawtooth teeth on the near ground at medium: the shore at 19,560-19,680, and a dune's crest at 24,420. This is the zigzag item, which was chased at small until now.
+  - Lighter stepped slabs in the bay's water at 20,640-21,000.

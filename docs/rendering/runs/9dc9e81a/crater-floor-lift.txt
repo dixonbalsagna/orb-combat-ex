@@ -1,0 +1,36 @@
+# crater-floor-lift (Rendering, 2026-11-29): CRATER_STEPS.y 0.68 -> 0.88 (Art), the run record
+Built on main 9dc9e81a: c0 = main, c1 = main + crater-floor-lift.diff (sha1 77a536b8); cw = main + a scratch page word for the step; or11 = 0.1.1 + replay entry + fore-relief + the same word.
+# crater-floor builds (Rendering, 2026-11-28) on main 9dc9e81a: c0 = main, c1 = + crater_floor.py (sha1 477155fc), cw = + cfy.py (scratch), or11 = or1 + cfy.py
+crater floor 0.88
+crater_floor.diff: 28 lines, sha1 77a536b8
+cfy word added
+cfy word added
+cw import errors 0, export errors 0; pck yes
+or11 import errors 0, export errors 0; pck yes
+c0 import errors 0, export errors 0; pck yes
+c1 import errors 0, export errors 0; pck yes
+pairs trees built
+golden.json: c1 byte-identical to c0 (both re-made)
+render gates on c1: exit 0 in 24 of 24; shader errors in the logs 0
+seam_sweep exit 0 ground_check exit 0 feet_check exit 0 flight_check exit 0 feet_check_small exit 0 flash_check exit 0 determinism exit 0 pane_check exit 0 lane_check exit 0 determinism_intro exit 0 drawn_check exit 0 ground_link_check exit 0 feet_check_big exit 0 cue_check exit 0 patch_check exit 0 shape_check exit 0 sky_check exit 0 flash_reg_check exit 0 depth_check exit 0 open_check exit 0 after_check exit 0 hud_words_check exit 0 stage_check exit 0 validate exit 0 DONE 
+cfbuilt
+
+== collapse t01081 (medium, reduced, frames t1078-1085), share of pixels differing by more than 2:
+0.68 vs 0.80: 23.39% 23.30% 23.33% 23.29% 23.30% 23.32% 23.27% 23.28%
+0.68 vs 0.88: 23.39% 23.30% 23.34% 23.31% 23.32% 23.33% 23.28% 23.29%
+frame 4, the 120,815 floor pixels (those 0.68->0.88 changes), mean luma: 0.68 42.2, 0.80 50.8, 0.88 55.9 (walls about 99)
+Orb 17:43 beach 19,540-19,620 every 20 (or11): 0.68 vs 0.80 and vs 0.88: 0.00% in all 5 pictures
+
+  cf_t1081_0.68 (cw&cfy=0.68): 8 frames
+  cf_t1081_0.80 (cw&cfy=0.80): 8 frames
+  cf_t1081_0.88 (cw&cfy=0.88): 8 frames
+  cf_beach_0.68 (or11 cfy=0.68): 5 pictures; [blackbox-clip] done: 5 pictures; checkpoints compared 0, none to compare
+  cf_beach_0.80 (or11 cfy=0.80): 5 pictures; [blackbox-clip] done: 5 pictures; checkpoints compared 0, none to compare
+  cf_beach_0.88 (or11 cfy=0.88): 5 pictures; [blackbox-clip] done: 5 pictures; checkpoints compared 0, none to compare
+c1 page console (card): shader errors 0, never ready 0
+## c0 (col_c0)
+collapse-normal: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 754s, worst of 4 readings (960x540 at scale 1)
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 695s, worst of 4 readings (1024x768 at scale 1)
+## c1 (col_c1)
+collapse-normal: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 726s, worst of 4 readings (960x540 at scale 1)
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 670s, worst of 4 readings (1024x768 at scale 1)
