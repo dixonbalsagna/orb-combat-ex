@@ -1952,3 +1952,6 @@ Still open: the sound question (the ten-minute listen), the deletion promise, Or
 - May looks do what the older look rules said no to (a ring circling the fighter, a twisting beam, flame-like shapes, white-hot colours)? "Toy wins (Recommended)": everything the toy makes is allowed within the readability and safety limits.
 - What stays the fighter's own? "Fighter keeps beam shape (Recommended)": looks change texture, colour and movement; each fighter's beam shape, width and struggle stay theirs.
 - How are looks earned before a campaign? "All unlocked for alpha": everything available in the alpha; tiers are only shown.
+
+**Orb (2026-11-29, the stand-in's character-creator question, docs/ep/proposals/look-profile-spec.md section 13):**
+- When you say "character creator", which do you mean: restyle the game's fighters, make your own fighter on a base fighter's moves and beam, or own moves too? "Own moves too": your own fighter with their own moves as well. (Offered as a much larger job that touches the fight itself.)
