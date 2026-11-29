@@ -3604,13 +3604,22 @@ func _test_grip_throw_run() -> void:
 	print("grip throws: %s" % " | ".join(seen))
 
 
-## The per-tick work (docs/animation/tick-cost.md): the ragdoll step and the cloth and follow-through springs worked out once a tick give the same bodies, bit for bit, as the versions before (`--no-tick-fast`). One seeded match (seed 1: a launch, a flail) drawn both ways, a hash of every bone rotation, the hips, the ragdoll's angles and speeds and the springs after every frame.
+## The per-tick work (docs/animation/tick-cost.md): the ragdoll step and the cloth and follow-through springs worked out once a tick give the same bodies, bit for bit, as the versions before (`--no-tick-fast`). One seeded match (seed 1), each fighter launched by hand in it (the sim's own `doLaunch`, so the flail is in the comparison whatever the seeded fight does), drawn both ways, a hash of every bone rotation, the hips, the ragdoll's angles and speeds and the springs after every frame.
+const TICK_SENDS: Array = [300, 700]   # the tick each fighter is launched at (0 first): a seeded fight alone launched nobody once the game moved (2026-11-28)
+
+
 func _tick_hash(fast: bool, ticks: int) -> Array:
 	RenderAnim.tick_fast = fast
 	main.start_match(1, {"p1": true, "p2": true})
 	var h: int = 7
 	var launched: int = 0
+	var sent: int = 0
 	while main.host.ticks < ticks:
+		if sent < TICK_SENDS.size() and main.host.ticks >= int(TICK_SENDS[sent]):
+			var s: SimState = main.host.S
+			s.dirS.ex = null
+			SimDir.doLaunch(s, s.fighters[1 - sent], s.fighters[sent], {"name": "KNOCK BACK", "ux": 0.6, "uy": 0.8}, 1400.0)
+			sent += 1
 		main.frame(1.0 / 60.0)
 		var S: SimState = main.host.S
 		for f in S.fighters:
@@ -3741,7 +3750,7 @@ func _test_tick_fast() -> void:
 	var fast: Array = _tick_hash(true, 1200)
 	var before: Array = _tick_hash(false, 1200)
 	_expect(int(fast[0]) == int(before[0]), "per-tick work: the poses with the work worked out once a tick are the poses before it, bit for bit (hash %d against %d)" % [int(fast[0]), int(before[0])])
-	_expect(int(fast[1]) > 0, "per-tick work: the match used to compare them launches a fighter (%d launched samples), so the ragdoll's flail is in the comparison" % int(fast[1]))
+	_expect(int(fast[1]) >= 40, "per-tick work: the match used to compare them holds launched fighters (%d launched samples, 40 wanted), so the ragdoll's flail is in the comparison" % int(fast[1]))
 	print("per-tick work: seed 1, 1200 ticks, hash %d both ways, %d launched samples" % [int(fast[0]), int(fast[1])])
 
 
