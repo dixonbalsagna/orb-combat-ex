@@ -169,6 +169,31 @@ Controls measured how long Orb's own presses lasted in five saved plays (7 to 9 
 - **That's not a hole.** 430 is giving ground with a little extra. No line between 375 and 430 spares a brawl's step back and catches the drift. Any attack closes at about 4,000, nine times faster, so a drifting player hands his rival the initiative and pays no other price. Fleeing is LT flat out (3,500 and up), and that trips the rules at once.
 - **QA reads the flee rows with LT held.** The stick-only runner is a giving-ground row, not a flee row.
 
+**The stand-in's flee check (2026-11-28, `docs/ep/reviews/flee-check.md`): three rulings.**
+
+**F5. A turned back or a winded fighter can still slip a pursuit, at worse odds.**
+- **Why the gamble stays:** pillar 3 makes the Escape stance a real gamble, not a range check, and a soft cost beats a refusal. But today's slip chance (`templates.json` `pursuit`: 0.5 + 0.07 a tier ahead + 0.12 past 800, clamp 0.05 to 0.88) reads neither rule. So a runner at equal tier slips 62 presses in 100, and that's the real hole the stand-in names.
+- **The price:**
+  - his back is turned (F4's test): **−0.25** on the slip chance;
+  - he's winded: **−0.10**, the same as battered legs (`LEGS_SLIP`).
+  - They stack with the wounds' penalties, on the same path (`DirData._penalties`, the escape rolls: pursuit and beam escape). The clamp's floor of 0.05 stays.
+- **What it gives at equal tier, past 800:** fresh 0.62; turned back 0.37; turned back and winded 0.27. Inside 800: 0.50, 0.25 and 0.15. Within three presses a turned-back runner is caught about 95 times in 100 at range.
+- **A slip's own flight never counts** toward opening the gap: it's the director's beat, like a send.
+- **The row** (B1's batch, LT runner, flee on against off, same seeds, Easy and Medium):
+  - presses that reach a turned-back runner catch him at least 60 in 100;
+  - he loses more health a minute with flee on than off.
+  - **Lever:** the turned-back penalty up 0.05 at a time, to 0.35 at most.
+
+**M1. The count drains; it doesn't clear.**
+- **Ruling:** a tick of not opening the gap takes 3 off the count (`turnedBack.drainPerTick` 3). The count stops at `afterTicks` (90), so turning to fight still gives the guard back `turnTicks` (12) after he stops. It holds, neither rising nor draining, while he isn't free (an exchange, a send, a slip).
+- **What it gives:** letting go for a tick a second no longer resets anything; he's turned again three ticks later. To keep his guard while running he has to stop opening for 12 ticks each time, which throws away real ground. Thirty ticks of standing or closing clears the count.
+
+**M2. What a fighter who doesn't flee pays: the stamina page's target.**
+- **The trailing fighter is winded at most 15% of the match** (`energy-stamina-body.md`'s own band). Read it for the kit player and for the computer in B1's batch, with the lowest wind and the share of ticks winded.
+- **If over:** row 4's lever, `restInExchange` 0.25. Re-read after Encounter's plain-blow refill lands, and take the 0.25 back off if the refill brings it under.
+- **The sidestep flown winded** narrows its window. That's intended, since stamina is your armour (row 3). The row records it, and no lever is pulled.
+- **Chasing inside 60 bh still costs wind** (row 13 as ruled). A chaser gains on a runner through F4, F5 and the shots, not by flight.
+
 ## 4. The data (one switch per brief; Encounter's files, so they're listed under NEEDS FROM EP)
 
 **Brief 1: `interrupts.json` `grabCharge`.** While `enabled`, each dotted path replaces the value it names; off, nothing changes.
@@ -229,9 +254,12 @@ Controls measured how long Orb's own presses lasted in five saved plays (7 to 9 
   "flatOutWhenOpening": true,
   "restWhenOpening": false,
   "energy": { "beyondBh": 12.5, "regenWhenOpening": 0 },
-  "turnedBack": { "afterTicks": 90, "turnTicks": 12 }
+  "turnedBack": { "afterTicks": 90, "turnTicks": 12, "drainPerTick": 3 },
+  "escape": { "turnedBack": 0.25, "winded": 0.10 }
 }
 ```
+- `drainPerTick` (M1): a tick not opening the gap takes 3 off the count, which stops at `afterTicks` and holds while he isn't free.
+- `escape` (F5): taken off the escape rolls' slip chance (pursuit and beam escape), with the wounds' penalties.
 
 ## 5. What QA reads with `grabCharge` on, against off, on the same seeds
 
