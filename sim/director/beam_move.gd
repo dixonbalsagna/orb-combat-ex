@@ -171,6 +171,7 @@ static func aiStart(S: SimState, f, i) -> bool:
 	if DirBeamSpace.on() and absf(SimWrap.sdx(f.x, DirBrawl.rivalOf(S, f).x)) > DirBeamSpace.reach(_g(f, M_AIT)):
 		_s(f, M_AIT, 0)
 		return false   # the trial: the computer doesn't fire past its stage's reach
+	DirBeamSpace.aiStarted(f)   # (the trial: a signature that waited is spent)
 	_aiStick(S, f, i)
 	i.rsStart = true
 	return true

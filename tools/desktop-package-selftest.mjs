@@ -200,16 +200,19 @@ try {
     check('the licence-text bodies may say "compliant" (the MPL does); the words we wrote around them may not', /compliant/i.test(noticesText(lic)) && !verifyDir('linux', winLike('linux'), MIN).some((m) => /NOTICES.txt uses/.test(m)));
     // other people's code the program holds (RL-289, RL-292): the notice must be in NOTICES.txt, and code with no known terms keeps a testers' package back
     {
-      const snippets = loadSnippets(), mit = snippets.filter((r) => r.license), none = snippets.filter((r) => !r.license);
+      // the real list may hold no credited code at all (it holds none once every copy is replaced): the rules are still proven, on a fixture row
+      const real = loadSnippets(), snippets = real.some((r) => r.license) ? real : [...real, { id: 'fixture-snippet', title: 'A fixture shader snippet', author: 'A. Fixture', source: 'https://example.invalid/', license: 'MIT', copyright: 'Copyright (c) A. Fixture.', marker: 'a fixture line of code', files: [] }];
+      const mit = snippets.filter((r) => r.license), none = snippets.filter((r) => !r.license);
+      const VS = (p, d, o = {}) => V(p, d, { snippets, ...o });
       const holding = (r) => ` ${r.map((x) => x.marker).join(' ')} `;
       const withNotice = noticesText(lic, null, noticeSection(mit));
       check('NOTICES.txt carries each credit, its copyright line and the MIT words', mit.length >= 1 && mit.every((r) => withNotice.includes(r.author) && withNotice.includes(r.copyright)) && withNotice.includes(MIT_TEXT) && !noticesText(lic).includes(mit[0].author));
       for (const p of ['windows', 'linux', 'macos']) {
         const mk = (over) => (p === 'macos' ? mac(over) : winLike(p, over));
-        check(`${p}: a program holding the code, with its notice, passes`, !has(V(p, mk({ extra: holding(mit), notices: withNotice })), /RL-289/));
-        check(`${p}: a program holding the code without its notice is refused, each snippet by name`, mit.every((r) => has(V(p, mk({ extra: holding([r]) })), new RegExp(`does not carry the notice for the .* by ${r.author}`))));
-        check(`${p}: a program holding none of it needs no notice`, !has(V(p, mk({})), /RL-289/));
-        if (none.length) check(`${p}: code with no known terms keeps a testers' package back, and not an owner's`, has(V(p, mk({ extra: holding(none), notices: withNotice }), { testers: true }), /no known terms/) && !has(V(p, mk({ extra: holding(none), notices: withNotice }), { testers: false }), /no known terms/));
+        check(`${p}: a program holding the code, with its notice, passes`, !has(VS(p, mk({ extra: holding(mit), notices: withNotice })), /RL-289/));
+        check(`${p}: a program holding the code without its notice is refused, each snippet by name`, mit.every((r) => has(VS(p, mk({ extra: holding([r]) })), new RegExp(`does not carry the notice for the .* by ${r.author}`))));
+        check(`${p}: a program holding none of it needs no notice`, !has(VS(p, mk({})), /RL-289/));
+        if (none.length) check(`${p}: code with no known terms keeps a testers' package back, and not an owner's`, has(VS(p, mk({ extra: holding(none), notices: withNotice }), { testers: true }), /no known terms/) && !has(VS(p, mk({ extra: holding(none), notices: withNotice }), { testers: false }), /no known terms/));
       }
       check('a notice that names the code without the licence words is not enough', noticeProblems(mit, mit.map((r) => `${r.title} ${r.author} ${r.copyright}`).join('\n')).length === mit.length);
     }

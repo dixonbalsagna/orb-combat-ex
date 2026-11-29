@@ -82,6 +82,19 @@
       "minimum": 0,
       "maximum": 180
     },
+    "landmark": {
+      "type": "object",
+      "description": "Brief 3's landmark swing (ring-any-angle/game-design.md section 16), off on main.",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "viewHalfDeg": {"type": "number", "minimum": 0, "maximum": 90},
+        "minDeg": {"type": "number", "minimum": 0, "maximum": 180},
+        "order": {"type": "array", "items": {"enum": ["city", "town", "peak"]}, "uniqueItems": true}
+      },
+      "required": ["enabled", "viewHalfDeg", "minDeg", "order"],
+      "patternProperties": {"^_": {}},
+      "additionalProperties": false
+    },
     "causeMax": {
       "type": "object",
       "additionalProperties": {

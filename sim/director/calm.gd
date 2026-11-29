@@ -30,7 +30,7 @@ static func cfg() -> Dictionary:
 
 
 static func on(S: SimState) -> bool:
-	return bool(cfg().get("enabled", false)) and S.epoch != null
+	return bool(cfg().get("enabled", false)) and S.epoch != null and not (DirSwing.lmOn() and DirSwing.on(S))   # (brief 3: one system where the turntable runs)
 
 
 ## A gen 2 planet's slower read (Game Design's rulings-2026-10-26 item 28; docs/architecture/calm-turn-read.md): a

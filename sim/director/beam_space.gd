@@ -10,9 +10,10 @@ extends RefCounted
 ## and "DODGED" is said only when no damage at all was taken. A body that can't act is passed through (a launched one takes one beam's
 ## touch a launch); a fresh guard press before the front is the powerful block's stop. Two fronts that meet, aimed within clash.meetDeg
 ## of each other, where the beams themselves meet, start the struggle where they met (DirBeam's, with the trial's struggle numbers).
-## State: five integers after grab-charge's on f.act.dirI (LT: a beam touched him in this launch; GP: his last fresh guard press, tick
-## plus 1; PL: the tick his plant ends, plus 1; RL: his last real lock, live tick plus 1; AW: the computer's step out of a beam, the fire
-## tick plus 1 times 2, plus 1 when it steps), and the beam's own fields (SimState.Beam: sv, hw, stage, touched, dealt, whole, holdT,
+## State: six integers after grab-charge's on f.act.dirI (LT: a beam touched him in this launch; GP: his last fresh guard press, tick
+## plus 1; PL: the tick his plant ends, plus 1; RL: his last real lock, live tick plus 1; AW: the computer's answer to a beam coming at
+## it, the fire tick plus 1 times 4, plus 1 when it steps out, plus 2 when it fires back; AI: 1 while the computer's signature waits to
+## start its hold, aiLater), and the beam's own fields (SimState.Beam: sv, hw, stage, touched, dealt, whole, holdT,
 ## hitAny, passed, clashing, off, reachS).
 
 const CHEST: float = 36.0
@@ -21,7 +22,8 @@ const GP: int = 1
 const PL: int = 2
 const RL: int = 3
 const AW: int = 4
-const N: int = 5
+const AI: int = 5
+const N: int = 6
 static var _force: int = -1
 static var meetMid: float = -1.0   # a clash in space: where the fronts met (0 at A's hands), read by DirBeam._startStruggle
 
@@ -160,8 +162,37 @@ static func fire(S: SimState, A, st: int) -> void:
 		SimFx.cue(S, D, "beam_coming", str(int(ceil(s / b.sv))), "space")   # ticks until the front reaches him (beam_warn stays the two-against-two warning's)
 		if D.ai != null:
 			var lv: String = DirAI.level if DirAI.level != "" else String(DirAI.skill().get("level", "medium"))   # the run's level, as beam.gd reads it
-			var goes: bool = SimRng.keyed(int(S.game.seed), "beam.space.stepOut", S.tick * 8 + S.fighters.find(D)) < float(cfg().get("aiStepOut", {}).get(lv, 0.0))
-			_s(D, AW, (S.tick + 1) * 2 + (1 if goes else 0))
+			var fb: Dictionary = cfg().get("aiFireBack", {})
+			var back: bool = SimRng.keyed(int(S.game.seed), "beam.space.fireBack", S.tick * 8 + S.fighters.find(D)) < float(fb.get(lv, 0.0)) and D.ki >= float((DirBeamMove.cfg().get("price", [0.0]) as Array)[0])
+			var goes: bool = not back and SimRng.keyed(int(S.game.seed), "beam.space.stepOut", S.tick * 8 + S.fighters.find(D)) < float(cfg().get("aiStepOut", {}).get(lv, 0.0))
+			_s(D, AW, (S.tick + 1) * 4 + (1 if goes else 0) + (2 if back else 0))   # N1: it fires back first by its draw; the step out is for the rest
+
+
+## The computer's signature under the trial (Game Design, beam-physics.md, 2026-11-28): it never falls back on the old travelling beam.
+## Where its signature can't start its hold (DirBeamMove.aiStart: locked in a brawl, stunned, past its stage's reach), the caller asks
+## here: with the trial on the signature is marked and its choice goes on (in a brawl, a blow), and aiWaits starts the hold as soon as
+## it can, as a player has to. True when marked; false with the trial off, where the old press goes as before.
+static func aiLater(S: SimState, f) -> bool:
+	if not on():
+		return false
+	if _g(f, AI) == 0:
+		_s(f, AI, 1)
+		SimEvents.feed(S, f.name + " HOLDS ITS BEAM", "it can't start its beam's hold now: it fights on and starts it once it can")
+	return true
+
+
+## Each tick of the computer's input, after its hold (DirAI.aiInput): a signature that waits (aiLater) starts its hold once it can,
+## out of a brawl. True when the hold starts this tick.
+static func aiWaits(S: SimState, f, i) -> bool:
+	if not on() or _g(f, AI) == 0 or DirBrawl.inBrawl(S, f):
+		return false
+	return DirBeamMove.aiStart(S, f, i)   # (its hold starting clears the mark: aiStarted)
+
+
+## A hold the computer starts (its signature's, or a fire-back's) spends a signature that was waiting.
+static func aiStarted(f) -> void:
+	if _g(f, AI) != 0:
+		_s(f, AI, 0)
 
 
 ## Each tick a beam in space moves its front from s0 to s1 (DirBeam.beamStep). The front's touch, then every tick inside the lit column.
@@ -202,7 +233,10 @@ static func touch(S: SimState, b, s0: float, s1: float) -> void:
 		var cur = DirBrawl.exOf(S)
 		if cur != null and DirBrawl.isBrawl(cur) and (cur.A == f or cur.D == f):
 			DirBrawl.end(S, cur, "beam")
+		var stun0: int = f.stunTicks
 		var got: float = SimDamage.hit(S, null, b.A, f, dmg, {"kind": "beam", "ignoreStance": not guard, "stop": 0.14, "shake": 16.0, "big": true})
+		if bool(cfg().get("clash", {}).get("litMeets", false)) and DirStick._g(f, DirStick.ST_ON) == 3 and f.beamCharge != null:
+			f.stunTicks = stun0   # N1: a beam he is charging isn't taken by the touch, so he can fire into the lit beam (its damage stands)
 		b.whole = _total(b.A, false) * (got / dmg / (_guardMul(f) if guard else 1.0) if dmg > 0.0 else 1.0)   # the unguarded whole as the blow's own scaling makes it (today's HIT for this pair); a tick's guard is read on its tick
 		if DirBrawl.inPlace(f):
 			DirBrawl._ipEnd(f)   # grabCharge C5: a beam's touch ends a charge
@@ -279,16 +313,32 @@ static func aiStepOut(S: SimState, f, i) -> bool:
 	if not on():
 		return false
 	var w: int = _g(f, AW)
-	if w == 0 or (w & 1) == 0:
+	if w == 0 or (w & 3) == 0:
 		return false
+	if (w & 2) != 0:
+		# N1: the fire-back. It waits its reaction time, then starts a stage 1 aimed at the shooter (DirBeamMove's own hold lets it go).
+		var lv2: String = DirAI.level if DirAI.level != "" else String(DirAI.skill().get("level", "medium"))
+		var react: int = int(cfg().get("aiFireBack", {}).get("reactTicks", {}).get(lv2, 12))
+		var since: int = S.tick - ((w >> 2) - 1)
+		if since < react:
+			return true   # it reacts: nothing else this tick
+		_s(f, AW, 0)
+		if DirStick._g(f, DirStick.ST_ON) != 0 or (f.state != "free" and f.state != "charging") or f.stunTicks > 0 or f.ki < float((DirBeamMove.cfg().get("price", [0.0]) as Array)[0]):
+			return false   # it can't now: its own plan goes on
+		DirBeamMove._s(f, DirBeamMove.M_AIT, 1)
+		aiStarted(f)   # (a fire-back starts a hold: a signature that was waiting is spent)
+		DirBeamMove._aiStick(S, f, i)
+		i.rsStart = true
+		SimEvents.feed(S, f.name + " FIRES BACK", "along the beam coming at it")
+		return true
 	var b = null
 	for x in S.beams:
-		if x.A != f and x.sv > 0.0 and not x.clashing and x.p < 1.0:
+		if x.A != f and x.sv > 0.0 and not x.clashing and x.t < x.life:   # while it is lit, its front out or not
 			b = x
 	var dx: float = SimWrap.sdx(b.ox, f.x) if b != null else 0.0
 	var dy: float = ((f.y + CHEST) - b.oy) if b != null else 0.0
 	var side: float = dx * b.uy - dy * b.ux if b != null else 0.0
-	if b == null or S.tick - ((w >> 1) - 1) > 90:
+	if b == null or S.tick - ((w >> 2) - 1) > 90:
 		_s(f, AW, 0)
 		return false
 	if absf(side) > b.hw + float(cfg().bodyR) + 80.0:
@@ -347,9 +397,10 @@ static func _clashCheck(S: SimState) -> void:
 		return
 	var bA = null
 	var bD = null
+	var lit: bool = bool(cfg().get("clash", {}).get("litMeets", false))
 	for b in S.beams:
-		if b.sv <= 0.0 or b.clashing or b.p >= 1.0 or b.hitAny:
-			continue
+		if b.sv <= 0.0 or b.clashing or ((b.p >= 1.0 or b.hitAny) and not lit) or (lit and b.t >= b.life):
+			continue   # (N1 litMeets: a beam still lit can be met along its length)
 		if bA == null:
 			bA = b
 		elif bD == null and b.A != bA.A and b.A == DirBrawl.rivalOf(S, bA.A):
@@ -364,7 +415,9 @@ static func _clashCheck(S: SimState) -> void:
 	var L: float = SimDetMath.hypot(gx, gy)
 	var sA: float = bA.p * bA.len
 	var sD: float = bD.p * bD.len
-	if L <= 0.0 or sA + sD < L or (bA.stopAt >= 0.0 and bA.stopAt < sA) or (bD.stopAt >= 0.0 and bD.stopAt < sD):
+	if lit and bA.p >= 1.0 and bD.p >= 1.0:
+		return   # two beams both fully out: no front is travelling to meet anything
+	if L <= 0.0 or sA + sD < L or (bA.stopAt >= 0.0 and bA.stopAt < sA and not lit) or (bD.stopAt >= 0.0 and bD.stopAt < sD and not lit):
 		return
 	if _apart(bA, bD, gx, gy, sA, sD) > bA.hw + bD.hw:
 		return   # M2: the fronts have passed each other, but the beams never touch (two lines apart)

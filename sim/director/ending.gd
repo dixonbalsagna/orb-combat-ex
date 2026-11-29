@@ -113,8 +113,8 @@ static func tick(S: SimState) -> void:
 	for k in [0, 1]:
 		var f = pair[k]
 		var o = pair[1 - k]
-		if pushed(f) and f.brink and not f.brinkOpen and not idle(o):
-			DirExchange._openBrink(S, o, f)
+		if (pushed(f) or SimFlee.brinkOpensOnTurn(S, f)) and f.brink and not f.brinkOpen and not idle(o):
+			DirExchange._openBrink(S, o, f)   # ... and F6 (the flee rules): running on the brink, his back turned, opens it as idling does
 	if not S.game.timeCap:
 		return
 	for f in pair:

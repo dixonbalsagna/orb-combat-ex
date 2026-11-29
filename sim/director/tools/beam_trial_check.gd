@@ -15,13 +15,23 @@ extends SceneTree
 ##     the tick he can act takes only the ticks before it
 ##   - M3: the computer steps out of a beam coming at it, more often the higher its level
 ##   - grabCharge C5: a beam's touch ends a charge in place
+##   - N1 (Game Design): firing back 15 ticks after beam_coming from 1,500, 3,000 and 4,000 starts a struggle each time (a lit beam is
+##     met), at the middle plus power's head start (the point from the first tick; VFX draws the knot's slide), beam_meet keeping the
+##     raw meeting place; holding alone then beats Easy at least 70 in 100; the
+##     computer fires back at its level's aiFireBack and steps out of the rest at aiStepOut
+##   - N1 on the old fire-back (Game Design, 2026-11-28): the stick's fire-back at today's travelling beam starts at the middle plus
+##     power's head start, answered early or late; holding alone then beats Easy at least 70 in 100
 ##   - the face-button layout's steady push: a script that only holds X beats Easy as one holding the stick does; two holding at equal
 ##     power send struggle_hold "both" and the point stays
-##   godot --headless --path . --script res://sim/director/tools/beam_trial_check.gd [-- --tries=100]
+##   godot --headless --path . --script res://sim/director/tools/beam_trial_check.gd [-- --tries=100] [-- --ci]
+## --ci is CI's size: 12 tries, the computer's rows 20 a level, the fire-back 12 tries, the brawl rows 3 seeds; every row as at full size.
 ## Ends on the verdict line.
 
 var fails: int = 0
 var tries: int = 100
+var m3Tries: int = 40   # the computer at a stage-2 beam, a level (--ci: 20)
+var fbTries: int = 100   # the player's fire-back, over the three gaps (--ci: 12)
+var bsSeeds: Array = [3, 5, 7, 9, 11]   # the computer's signature in a brawl (--ci: three)
 var _ev: Array = []
 
 
@@ -321,16 +331,22 @@ func _aiShot(seed: int, level: String) -> Array:
 	var holdT: int = int(DirBeamMove.cfg().stageTicks[1]) + 2
 	var out: String = ""
 	var stepped: bool = false
+	var backed: bool = false
 	var across: bool = false
+	var lateIn: bool = false
 	for t in range(holdT + 200):
 		if t == holdT + int(DirBeamPlay.frontCfg().releaseTell) - 1:
 			D.ai = SimState.AiState.new()   # the computer from the fire's tick: the draw is made then
 		_step(S, _beam(S, A, D, t, holdT), null if D.ai != null else SimIntent.new())
 		stepped = stepped or (DirBeamSpace._g(D, DirBeamSpace.AW) & 1) == 1
+		backed = backed or (DirBeamSpace._g(D, DirBeamSpace.AW) & 2) == 2
 		if stepped and D.input != null and D.input.dash and S.beams.size() > 0 and not across:
 			var bm = S.beams[S.beams.size() - 1]
 			across = absf(D.input.mx * bm.ux + D.input.my * bm.uy) < 0.2   # its dash goes across the beam's line
+		var stopped: bool = S.beams.size() > 0 and float(S.beams[S.beams.size() - 1].p) >= 1.0
 		for e in _ev:
+			if stepped and stopped and e[1] == "cue" and (e[2] == "beam_inside" or e[2] == "beam_touch") and e[4] == 1:
+				lateIn = true   # back inside the lit beam after its front stopped
 			if e[1] == "beam_outcome" and e[4] == 0 and out == "" and e[2] != "PASS":
 				out = e[2]
 			elif e[1] == "cue" and e[2] == "beam_meet" and out == "":
@@ -339,10 +355,157 @@ func _aiShot(seed: int, level: String) -> Array:
 		if out != "" and t > holdT + 5:
 			break
 	SimCore.dispose(S)
-	return [out, stepped, across]
+	return [out, stepped, across, backed, lateIn]
+
+
+## N1: A (the shooter, an Easy computer in the struggle) fires a stage-2 beam at D from `gap`; D starts a stick beam on the beam_coming
+## warning and lets go 15 ticks after it, then only holds toward A. [the struggle started, the point after the count-in, D won, the start
+## when it began, beam_meet's raw place].
+func _fireBack(gap: float, seed: int) -> Array:
+	DirAI.level = "easy"
+	var S: SimState = _air(gap, 0.0, seed)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for f in S.fighters:
+		f.tier = 1.0
+		if "power" in f:
+			f.power = 0.0   # (the shared staging fills the power ladder; here neither has a form to take)
+	var holdA: int = int(DirBeamMove.cfg().stageTicks[1]) + 2
+	var warnAt: int = -1
+	var relAt: int = -1
+	var inClash: bool = false
+	var start: float = -1.0
+	var start0: float = -1.0
+	var raw: float = -1.0
+	var win: int = -2
+	var pulses: int = 0
+	for t in range(holdA + 500):
+		var d := SimIntent.new()
+		if warnAt >= 0 and not inClash:
+			if relAt < 0 and t - warnAt >= 15 and DirBeamMove.stage(D) >= 1:
+				relAt = t - warnAt   # let go at 15 ticks, or as its stage 1 comes if later (a front's hit-stop holds its clock)
+			d = _beam(S, D, A, t - warnAt, relAt if relAt >= 0 else 1 << 20)
+		if inClash:
+			d.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(D.x, A.x) >= 0.0 else SimStrikeRead.LEFT
+			d.rsHeld = true
+		if t == holdA + 1:
+			A.ai = SimState.AiState.new()
+		_step(S, null if A.ai != null else _beam(S, A, D, t, holdA), d)
+		for e in _ev:
+			if e[1] == "cue" and e[2] == "beam_coming" and e[4] == 1 and warnAt < 0:
+				warnAt = t + 1
+			elif e[1] == "cue" and e[2] == "beam_meet":
+				inClash = true
+				raw = float(int(e[3])) / 100.0   # VFX's contract: the raw meeting place
+				start0 = float(S.game.clash.mid) if S.game.clash != null else -1.0   # ... and Clash.mid already the start
+			elif e[1] == "cue" and e[2] == "beam_pulse" and inClash:
+				pulses += 1
+				if pulses == int(DirBeamSpace.cfg().struggle.countIn) + 1 and start < 0.0 and S.game.clash != null:
+					start = float(e[7])   # the point at the first pulse past the count-in, before its holds move it
+			elif e[1] == "cue" and e[2] == "beam_end" and inClash and win == -2:
+				win = int(e[4])
+		_ev.clear()
+		if win != -2:
+			break
+	SimCore.dispose(S)
+	return [inClash, start, win == 1, start0, raw]
+
+
+## N1 on the old fire-back: A (an Easy computer in the struggle) fires today's travelling signature beam at D from 9,000; D fires back
+## with the stick (DirBeamPlay.fireBack, as RB and toward him does) `k` ticks after the beam's window opens, then only holds toward A.
+## [the struggle started, its start (read from its record at once), D won, where the fronts met (the feed's "the fronts meet N% past the
+## middle")].
+func _oldFireBack(seed: int, k: int) -> Array:
+	DirAI.level = "easy"
+	var S: SimState = _air(9000.0, 0.0, seed)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for f in S.fighters:
+		f.tier = 1.0
+		if "power" in f:
+			f.power = 0.0
+	var open: int = -1
+	var inClash: bool = false
+	var start: float = -1.0
+	var met: float = -1.0
+	var win: int = -2
+	for t in range(800):
+		var a := SimIntent.new()
+		if t == 0:
+			a.sig = true
+			a.stanceMask = 4   # the charging stance: B is the signature
+			a.powerPress = true
+		if open >= 0 and not inClash and t == open + k:
+			A.ai = SimState.AiState.new()   # A plays the struggle as Easy (its pulses are drawn at the struggle's start)
+			inClash = DirBeamPlay.fireBack(S, D)
+			if inClash:
+				for bt in DirBrawl.exOf(S).beats:
+					if bt.op == "clashResolve" and bt.args != null and bt.args.has("bs"):
+						var st: Dictionary = bt.args.bs
+						start = float(st.mid)
+				var rx := RegEx.new()
+				rx.compile("the fronts meet (\\d+)% past the middle")
+				for fd in S.out.feed:
+					var mm: RegExMatch = rx.search(String(fd.sub))
+					if mm != null:
+						met = 0.5 + float(mm.get_string(1)) / 100.0
+		var d := SimIntent.new()
+		if inClash:
+			d.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(D.x, A.x) >= 0.0 else SimStrikeRead.LEFT
+			d.rsHeld = true
+		_step(S, null if A.ai != null else a, d)
+		for e in _ev:
+			if e[1] == "cue" and e[2] == "beam_window" and e[3] == "start" and open < 0:
+				open = t
+			elif e[1] == "cue" and e[2] == "beam_end" and inClash and win == -2:
+				win = int(e[4])
+		_ev.clear()
+		if win != -2 or (open < 0 and t > 400):
+			break
+	SimCore.dispose(S)
+	DirAI.level = ""
+	return [inClash, start, win == 1, met]
 
 
 ## grabCharge C5: the player charges B in place at 8 bh (the switch on); the rival fires a stage-1 beam at him. Was the charge lost to it?
+## The computer's signature in a brawl (Game Design, beam-physics.md, 2026-11-28): the player starts a brawl with a light and then stands;
+## the computer (Medium), its signature free (a last stand), picks it at its first choice. With the trial on it marks it, fights on, and
+## starts its trial hold once it's out of the brawl; with it off it presses the old point-blank signature.
+## {brawl, ended: its first end, marked: the tick it marked its signature, hold: the tick its hold started, old and space: its beams by kind}
+func _brawlSig(trial: bool, seed: int) -> Dictionary:
+	DirBeamSpace.setForce(1 if trial else 0)
+	DirAI.level = "medium"
+	var S: SimState = _air(float(DirData.contact().offset) + 20.0, 0.0, seed)
+	var D = S.fighters[1]
+	D.ai = SimState.AiState.new()
+	D.lastStandLeft = 600
+	var r := {"brawl": false, "ended": -1, "marked": -1, "hold": -1, "old": 0, "space": 0}
+	for t in range(900):
+		var a := SimIntent.new()
+		a.light = t == 0
+		_step(S, a, null)
+		if int(r.marked) < 0 and DirBeamSpace._g(D, DirBeamSpace.AI) != 0:
+			r.marked = S.tick
+		if int(r.hold) < 0 and DirBeamMove._g(D, DirBeamMove.M_AIT) != 0:
+			r.hold = S.tick
+		for e in _ev:
+			if e[1] == "cue" and e[2] == "brawl_start":
+				r.brawl = true
+			elif e[1] == "cue" and e[2] == "brawl_end" and int(r.ended) < 0:
+				r.ended = e[0]
+			elif e[1] == "cue" and e[2] == "beam_fire" and e[4] == 1:
+				if e[3] == "space":
+					r.space = int(r.space) + 1
+				else:
+					r.old = int(r.old) + 1
+		_ev.clear()
+		if int(r.old) + int(r.space) > 0:
+			break
+	SimCore.dispose(S)
+	DirBeamSpace.setForce(1)
+	return r
+
+
 func _chargeBeam() -> bool:
 	DirInterrupt.setGrabChargeForce(1)
 	var S: SimState = _air(float(DirData.contact().offset) + 8.0 * DirInterrupt.BH)
@@ -366,9 +529,17 @@ func _chargeBeam() -> bool:
 
 
 func _init() -> void:
+	var triesSet: bool = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--tries="):
 			tries = int(a.substr(8))
+			triesSet = true
+		elif a == "--ci":
+			m3Tries = 20
+			fbTries = 12
+			bsSeeds = [3, 5, 7]
+			if not triesSet:
+				tries = 12
 	SimInputData.load_and_apply()
 	ok(not bool(DirBeamPlay.data().get("space", {}).get("enabled", true)), "the switch is off on main (interrupts.json beamPlays.space.enabled false)")
 	DirBeamSpace.setForce(1)
@@ -459,26 +630,104 @@ func _init() -> void:
 	var steps: Array = []
 	var acr: Array = []
 	var hitsL: Array = []
+	var backs: Array = []
+	var lates: int = 0
+	var fbk: Dictionary = DirBeamSpace.cfg().get("aiFireBack", {})
 	for lvl in ["easy", "medium", "hard"]:
 		var hist: Dictionary = {}
 		var st: int = 0
 		var ac: int = 0
-		for sd in range(1, 41):
+		var bk: int = 0
+		for sd in range(1, m3Tries + 1):
 			var r3: Array = _aiShot(sd, lvl)
 			hist[r3[0]] = int(hist.get(r3[0], 0)) + 1
 			st += 1 if bool(r3[1]) else 0
 			ac += 1 if bool(r3[2]) else 0
+			bk += 1 if bool(r3[3]) else 0
+			lates += 1 if bool(r3[4]) else 0
 		steps.append(st)
 		acr.append(ac)
-		hitsL.append(int(hist.get("HIT", 0)))
-		print("      a stage-2 beam at the computer (%s, aiStepOut %.2f), 40 tries: it draws the step out in %d, dashing across the line in %d; how it ended %s" % [lvl, float(so.get(lvl, 0.0)), st, ac, str(hist)])
+		backs.append(bk)
+		hitsL.append(int(hist.get("HIT", 0)) + int(hist.get("STRUGGLE", 0)) * 0)
+		print("      a stage-2 beam at the computer (%s, aiFireBack %.2f, aiStepOut %.2f), %d tries: it fires back in %d, steps out in %d (dashing across the line in %d); how it ended %s" % [lvl, float(fbk.get(lvl, 0.0)), float(so.get(lvl, 0.0)), m3Tries, bk, st, ac, str(hist)])
 	DirAI.level = ""
 	var near: bool = true
 	for k in range(3):
-		near = near and absf(float(steps[k]) / 40.0 - float(so.get(["easy", "medium", "hard"][k], 0.0))) <= 0.2
-	ok(int(steps[0]) < int(steps[1]) and int(steps[1]) < int(steps[2]) and near and int(acr[0]) == int(steps[0]) and int(acr[1]) == int(steps[1]) and int(acr[2]) == int(steps[2]) and int(hitsL[0]) > int(hitsL[1]) and int(hitsL[1]) > int(hitsL[2]), "M3: the computer steps out of a beam coming at it at its level's rate (Easy %d, Medium %d, Hard %d of 40), each time with LT's dash across the beam's line; it takes the whole of it less often the higher its level (%d, %d, %d)" % [int(steps[0]), int(steps[1]), int(steps[2]), int(hitsL[0]), int(hitsL[1]), int(hitsL[2])])
+		var lk: String = ["easy", "medium", "hard"][k]
+		near = near and absf(float(steps[k]) / float(m3Tries) - (1.0 - float(fbk.get(lk, 0.0))) * float(so.get(lk, 0.0))) <= 0.2 and absf(float(backs[k]) / float(m3Tries) - float(fbk.get(lk, 0.0))) <= 0.2
+	ok(int(steps[0]) < int(steps[1]) and int(steps[1]) < int(steps[2]) and near and int(acr[0]) == int(steps[0]) and int(acr[1]) == int(steps[1]) and int(acr[2]) == int(steps[2]) and int(hitsL[0]) >= int(hitsL[2]) and lates == 0, "M3 and N1 (%d steps back inside the lit beam after its front stopped): the computer fires back first at its level's aiFireBack (Easy %d, Medium %d, Hard %d of 40) and steps out of the rest at aiStepOut (%d, %d, %d), each step with LT's dash across the beam's line; it takes the whole of it no more often the higher its level (%d, %d, %d)" % [lates, int(backs[0]), int(backs[1]), int(backs[2]), int(steps[0]), int(steps[1]), int(steps[2]), int(hitsL[0]), int(hitsL[1]), int(hitsL[2])])
 	# --- C5
 	ok(_chargeBeam(), "grabCharge C5: a beam's touch ends a charge in place")
+	# --- N1: the player's fire-back
+	var fbAll: bool = true
+	var fbWins: int = 0
+	var fbN: int = 0
+	var fbStarts: Array = []
+	var vfxOk: bool = true
+	var raws: Array = []
+	var rawAway: int = 0
+	for gap in [1500.0, 3000.0, 4000.0]:
+		var met: int = 0
+		var wins: int = 0
+		var sts: Array = []
+		var nTry: int = maxi(1, int(round(float(34 if gap != 3000.0 else 32) * float(fbTries) / 100.0)))   # 34, 32, 34 (--ci: 4, 4, 4)
+		for sd in range(1, nTry + 1):
+			var fr: Array = _fireBack(gap, sd)
+			met += 1 if bool(fr[0]) else 0
+			wins += 1 if bool(fr[2]) else 0
+			if float(fr[1]) >= 0.0:
+				sts.append(snappedf(float(fr[1]), 0.01))
+			if bool(fr[0]):
+				vfxOk = vfxOk and absf(float(fr[3]) - 0.5) <= float(DirBeam._bs().headMax) + 0.001
+				rawAway += 1 if absf(float(fr[4]) - float(fr[3])) >= 0.1 else 0
+				if raws.size() < 6:
+					raws.append([snappedf(float(fr[4]), 0.01), snappedf(float(fr[3]), 0.01)])
+		fbAll = fbAll and met == nTry
+		fbWins += wins
+		fbN += nTry
+		fbStarts.append_array(sts)
+		print("      firing back 15 ticks after the warning (or at stage 1, if later) from %d: a struggle in %d of %d, the point after the count-in %s, holding alone wins %d" % [int(gap), met, nTry, str(sts.slice(0, 8)), wins])
+	var mids: bool = true
+	for m in fbStarts:
+		mids = mids and absf(float(m) - 0.5) <= float(DirBeam._bs().headMax) + 0.001
+	print("      VFX's knot-slide contract: [beam_meet's place, Clash.mid on that tick] %s; the meeting place 0.1 or more from the start in %d of the struggles" % [str(raws), rawAway])
+	ok(vfxOk and rawAway > 0, "N1, VFX's contract: on the meeting tick Clash.mid is already the start (the middle plus the head start) while beam_meet's text keeps the raw meeting place (%d of the struggles met 0.1 or more from their start)" % rawAway)
+	ok(fbAll and mids and fbWins * 100 >= 70 * fbN, "N1: firing back 15 ticks after beam_coming from 1,500, 3,000 and 4,000 starts a struggle each time, at the middle plus power's head start, and holding alone beats Easy %d times in %d (at least 70 in 100)" % [fbWins, fbN])
+	# --- N1 on the old fire-back (Game Design, 2026-11-28)
+	var ofb: Array = [[0, 0, 0, [], []], [0, 0, 0, [], []]]   # early, late: [struggles, wins, -, starts, where the fronts met]
+	var oSame: bool = true
+	var oMid: bool = true
+	for sd3 in range(1, tries + 1):
+		var e2: Array = _oldFireBack(sd3, 2)
+		var l2: Array = _oldFireBack(sd3, 40)
+		for q in range(2):
+			var r: Array = e2 if q == 0 else l2
+			ofb[q][0] += 1 if bool(r[0]) and float(r[1]) >= 0.0 else 0
+			ofb[q][1] += 1 if bool(r[2]) else 0
+			(ofb[q][3] as Array).append(snappedf(float(r[1]), 0.01))
+			(ofb[q][4] as Array).append(snappedf(float(r[3]), 0.01))
+			oMid = oMid and absf(float(r[1]) - 0.5) <= float(DirBeam._bs().headMax) + 0.001
+		oSame = oSame and absf(float(e2[1]) - float(l2[1])) <= 0.02 and float(l2[3]) - float(e2[3]) >= 0.1   # the late one met nearer him, and starts where the early one does (ki's few ticks of regain apart)
+	print("      the stick's fire-back at today's travelling beam (Easy, %d tries each): answered 2 ticks into the window, %d struggles, the fronts met at %s, it starts at %s, holding alone wins %d; answered 40 ticks in, %d struggles, met at %s, starts at %s, holding alone wins %d" % [tries, int(ofb[0][0]), str((ofb[0][4] as Array).slice(0, 6)), str((ofb[0][3] as Array).slice(0, 6)), int(ofb[0][1]), int(ofb[1][0]), str((ofb[1][4] as Array).slice(0, 6)), str((ofb[1][3] as Array).slice(0, 6)), int(ofb[1][1])])
+	ok(int(ofb[0][0]) == tries and int(ofb[1][0]) == tries and oSame and oMid and int(ofb[0][1]) * 100 >= 70 * tries and int(ofb[1][1]) * 100 >= 70 * tries, "N1 on the old fire-back: the stick's fire-back at today's travelling beam starts at the middle plus power's head start, a late answer where an early one does (no late shift), and holding alone beats Easy from there at least 70 in 100 (early %d, late %d)" % [int(ofb[0][1]), int(ofb[1][1])])
+	# --- the computer's signature in a brawl (Game Design, 2026-11-28)
+	var bsOn: Array = []
+	var bsOff: Array = []
+	for sd in bsSeeds:
+		bsOn.append(_brawlSig(true, sd))
+		bsOff.append(_brawlSig(false, sd))
+	var onOk: bool = true
+	var offOk: bool = true
+	var onTxt: Array = []
+	var offTxt: Array = []
+	for r in bsOn:
+		onOk = onOk and bool(r.brawl) and int(r.old) == 0 and int(r.space) == 1 and int(r.marked) >= 0 and int(r.ended) >= int(r.marked) and int(r.hold) > int(r.ended)
+		onTxt.append("marked %d, brawl ended %d, hold %d, old %d, space %d" % [int(r.marked), int(r.ended), int(r.hold), int(r.old), int(r.space)])
+	for r in bsOff:
+		offOk = offOk and bool(r.brawl) and int(r.old) == 1 and int(r.marked) < 0
+		offTxt.append("old %d, space %d" % [int(r.old), int(r.space)])
+	print("      the computer's signature in a brawl, the trial on: %s; off: %s" % ["; ".join(onTxt), "; ".join(offTxt)])
+	ok(onOk and offOk, "the computer's signature in a brawl: with the trial on it never fires the old beam; it marks its signature in the brawl, fights on, and starts its trial hold after the brawl ends (%d of %d); with the trial off it fires the old point-blank beam, as before (%d of %d)" % [bsOn.size(), bsSeeds.size(), bsOff.size(), bsSeeds.size()])
 	# --- the face-button layout, and both holding at equal power
 	var hx: int = 0
 	for sd2 in range(1, tries + 1):

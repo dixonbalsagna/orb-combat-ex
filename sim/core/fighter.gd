@@ -610,6 +610,17 @@ static func formBreak(S: SimState, f) -> void:
 	SimDir.formBreak(S, f)   # the rival in reach is pushed back at the break
 
 
+## A stance's factor on free flight: Dodge 1.25, Escape 1.35, Guard 0.8, else 1.
+static func stanceMul(f) -> float:
+	if f.stance == 2.0:
+		return 1.25
+	if f.stance == 3.0:
+		return 1.35
+	if f.stance == 1.0:
+		return 0.8
+	return 1.0
+
+
 ## The speed f flies at in free flight now, in units a second: his own speed and tier, his legs, his stance, the dash
 ## (dash: he holds it; far from the rival it is the traversal dash) and the sea. The free branch of stepFighter steers his
 ## velocity toward the stick times this (the vertical toward 0.85 of it). One read for the director and the view.
@@ -621,12 +632,9 @@ static func flightSpeed(S: SimState, f, dash: bool) -> float:
 		dash = false
 	if SimWounds.battered(f, SimWounds.LEGS):
 		sp *= f.wd.legsSpeed
-	if f.stance == 2.0:
-		sp *= 1.25
-	if f.stance == 3.0:
-		sp *= 1.35
-	if f.stance == 1.0:
-		sp *= 0.8
+	var stanceMul: float = stanceMul(f)
+	if stanceMul != 1.0:
+		sp *= stanceMul
 	if dash:
 		sp *= 2.4
 		# Traversal: flat out and far from the opponent, the dash is TRAV_FREE times faster (a lap of the planet in about
@@ -636,9 +644,11 @@ static func flightSpeed(S: SimState, f, dash: bool) -> float:
 		if SimPower.dashAnyRangeOn(S):
 			ramp = 1.0   # LT held, the dash on: his level's flat out at any range (Game Design's overnight-2026-11-08.md (c))
 		if S.powerOn:
-			sp = SimPower.flatSpeed(S, f, sp, ramp)   # one energy model: the same closeness, the far end by his level
+			sp = SimPower.flatSpeed(S, f, sp, ramp, 1.0 if SimShots.stanceIntoFlatOut() else stanceMul)   # one energy model: the same closeness, the far end by his level (ballistic shots: by his level alone, section 10)
 		else:
 			sp *= 1.0 + (SimConst.TRAV_FREE - 1.0) * ramp
+		if S.fleeOn:
+			sp *= SimFlee.flightMul(f)   # the flee rules (F1): winded, flat-out flight is slower
 	if f.y < WorldWater.seaTop(S, f.x) and not WorldFill.floorOn():   # in the sea or a deep lake: below its surface (with the floor on a fighter under his own control is never below it: rulings 2026-10-30 row 2)
 		sp *= 0.55
 	return sp
@@ -666,6 +676,8 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 	var i: SimIntent = f.input
 	if S.brakeOn:
 		SimBrake.tick(S, f, dt)   # the air brake: a sent fighter who holds it slows, and has control back under a third of the send's speed
+	if S.fleeOn:
+		SimFlee.tick(S, f, dt)   # the flee rules: opening the gap, the turned back, the wind's spend and rest
 	f.power = SimMathx.jmin(100.0, f.power + f.ld.fill * dt)
 	var nt: float = tierByPower(f)
 	var steps: bool = SimForms.has(S, f)   # forms: his own steps (sim/core/forms.gd) in place of the ladder's thresholds
@@ -715,6 +727,8 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 		regen *= f.wd.coreKiRegen
 	if steps:
 		regen *= SimForms.regenMul(f)   # forms: his steps' regen gain
+	if S.fleeOn:
+		regen = SimFlee.regen(f, regen)   # the flee rules (F3): no free regen while he opens the gap beyond mid range
 	if (f.state == "free" or f.state == "locked" or f.state == "down") and not SimDir.refillHeld(f):   # a held charge doesn't refill (the director's stick beam move)
 		f.ki = SimMathx.jmin(100.0, f.ki + regen * dt)
 	if f.skateV > 0.0:

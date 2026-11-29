@@ -2,6 +2,24 @@
   "_about": "The trial switches of Orb's trial build: switches that are off on main and on in the build Orb plays (node tools/desktop-local-build.mjs --trial). Owner-private only; a testers' package is always exactly main. One row a switch: id, what it is in plain words, owner, and the data key it flips: file (under data/, ui/data/ or audio/data/), path, from (main's value), to (the trial's value); `more` for further keys of the same switch ({path, from, to, file?}); `needs` for rows that must be on with it. A switch has to be a value in a data file: the build reads it back out of the built program, and a constant inside a script cannot be read there. Add a row in the same change that lands the switch; take it out when main turns it on (tools/trial-switches.mjs --check says so). Check: node tools/trial-switches.mjs --check.",
   "rows": [
     {
+      "id": "landmark_swing",
+      "what": "taking the fight to the city (brief 3): a launch with no target of its own swings the world toward the biggest landmark you can see behind the fight, a city first, so the fight lands there; never a swing under 20 degrees; holding the stick down keeps the fight where it is",
+      "owner": "Encounter (the combat-overhaul directive, section 5)",
+      "file": "data/director/swing.json",
+      "path": ["landmark", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "look_profiles",
+      "what": "the one-aura trial: the Protagonist wears a look from the energy toy as his aura (Orb's first find)",
+      "owner": "VFX",
+      "file": "data/look/look.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "beam_trial",
       "what": "the beam you can read (brief 2, a trial): the stick beam flies at a speed you can see and hurts for every moment you are inside it (step out early and it misses, late and you take part); LT's dash is the way out; two beams that meet start a struggle you push by holding the stick toward your rival and flicking on the pulse, with a two-pulse count-in",
       "owner": "Encounter (the combat-overhaul directive, section 1)",
@@ -36,6 +54,16 @@
       "path": ["ballistic", "enabled"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "flee_rules",
+      "what": "running away costs (docs/design/grab-and-charges.md section 3): flying flat out with LT tires you (a full wind lasts about 17 s, and out of wind flat out is 20% slower); your wind comes back only when you stop running; no energy comes back while you fly away beyond mid range; and after a second and a half of running your guard doesn't hold until you have turned round (only with shots that fly: without them a winded runner, 3,780 a second, still outflies a fresh chaser's 3,500)",
+      "owner": "Simulation",
+      "file": "data/fight/vitals.json",
+      "path": ["flee", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["ballistic_shots"]
     }
   ]
 }

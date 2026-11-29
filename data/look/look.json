@@ -1,0 +1,7 @@
+{
+ "version": 1,
+ "_note": "L3, the one-aura trial (docs/vfx/look-l3.md): the switch look_profiles, off on main. fighter: the roster id that wears the look; look: the preset in data/look/presets/ he wears (a page word ?look=<id> overrides it for comparisons).",
+ "enabled": false,
+ "fighter": "PROTAGONIST",
+ "look": "orb_first_find"
+}

@@ -37,6 +37,13 @@
   "minDeg": 2.0,
   "bigMin": 16.0,
   "maxDeg": 180.0,
+  "landmark": {
+    "enabled": false,
+    "viewHalfDeg": 25.5,
+    "minDeg": 20.0,
+    "order": ["city", "town", "peak"],
+    "_note": "Brief 3 (combat-overhaul directive section 5; Game Design, ring-any-angle/game-design.md sections 16 and 16a), off on main. On: a launch with a neutral or raised stick looks for the landmarks World can see from the fight (WorldLandmarks.inView) behind it and inside Camera's lens (viewHalfDeg either side of straight behind: tan 15 degrees x 16/9), at least minDeg off the line; the planner gives a candidate with no target whose own flight fits a landmark's turn launch.json landmarkFit's bonus; if the pick has no target and fits, the world swings onto the first landmark it fits in order (a city, then a town, then a peak; the bigger skyline, then the taller, first), uncapped by the launch cone, at the rate law. No other swing under minDeg runs: no jolt, no nudge, and the chase, form, flee, brawl and slam asks need minDeg. A launch the planner aimed at a target keeps the cone's cap, which the floor leaves no room for: it doesn't swing."
+  },
   "causeMax": {
     "form": 90.0,
     "brawl": 60.0

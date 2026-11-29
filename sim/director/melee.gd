@@ -410,6 +410,13 @@ static func _powerShare(ex, args, lpow: float, force: float) -> float:
 	return SimPower.templateShare(String(ex.tpl), String(ex.kind), force)
 
 
+## F6 (Game Design, grab-and-charges.md section 3, the flee rules): a caught pursuit's launch beat whose catch was decisive against
+## the runner (SimFlee.caughtIsDecisive at the catch: his back turned, by flee.brink.caughtIsDecisive). DirData.planMelee marks it
+## then, since a caught runner stops and his back turns round before the beat. Never marked with the rules off.
+static func _runDown(args) -> bool:
+	return args is Dictionary and bool(args.get("runDown", false))
+
+
 static func launchBeat(S: SimState, ex, att, tgt, force: float, longOnly: bool = false, args = null) -> void:
 	var authored: float = force   # what the move says, ahead of any multiplier: a share reads this
 	if ex.cancel or S.game.ko != null:
@@ -424,6 +431,8 @@ static func launchBeat(S: SimState, ex, att, tgt, force: float, longOnly: bool =
 		# The earned launch (agency-pass.md section 3): not earned, a heavy gives the knock-back and a light leaves both
 		# fighters in reach, so the brawl goes on.
 		why = String(args.get("why", "forced")) if forced else (DirLaunch.earned(S, ex, att, tgt) if ends != "level" else "")
+		if why == "" and _runDown(args):
+			why = "run down"   # F6 (the flee rules): a caught pursuit of a turned back is decisive, whatever its launch's force reads
 		if why == "":
 			var heavy: bool = DirLaunch.heavyBlow(S, ex, att) and ends != "level"
 			if heavy and DirBrawl.oneRule() and not forced:
@@ -465,7 +474,7 @@ static func launchBeat(S: SimState, ex, att, tgt, force: float, longOnly: bool =
 		if "launchPower" in tgt:
 			tgt.launchPower = lpow * (DirBrawl.freshMul(S, tgt, 4) if DirBrawl.freshHurts() else 1.0)   # for World's building aim (when granted)
 	DirRally.openNoDown(S, att, tgt, lpow, longOnly, tilt)   # 10-26 item 22(b): a rally's opening send is never down on a neutral stick
-	DirSwing.atLaunch(S, att, tgt, force)   # the swing is decided first, on one line; the plan runs on the line it ends on
+	DirSwing.atLaunch(S, att, tgt, force, tilt)   # the swing is decided first, on one line; the plan runs on the line it ends on (brief 3: the stick held down keeps it here)
 	var r: Dictionary = DirLaunch.chooseLaunch(S, att, tgt, force, longOnly, String(args.get("sends", "")) if args != null else "", tilt, forced or (gate.get("enabled", false) and not DirData.contact().is_empty()), lpow >= 0.0, args != null and bool(args.get("crater", false)))
 	DirRally.clearNoDown()
 	DirSwing.atPlanned(S, r.best)
@@ -499,6 +508,8 @@ static func launchBeat(S: SimState, ex, att, tgt, force: float, longOnly: bool =
 			_knockDecisive(S, ex, att, tgt)
 		# In the old profiles a shove is decisive only when the exchange meets another clause: a heavy clash won, a
 		# GUARD BREAK, or a CHARGE INTERRUPT (it stops a fill).
+		elif _runDown(args):
+			DirExchange.decisive(S, ex, att, tgt, "knockback")   # F6: run down with his back turned, the shove is decisive too
 		elif ex.tag.begins_with("HEAVY CLASH") or ex.tag == "GUARD BREAK" or ex.tag == "CHARGE INTERRUPT":
 			DirExchange.decisive(S, ex, att, tgt, "clash" if ex.tag.begins_with("HEAVY CLASH") else ("guard_break" if ex.tag == "GUARD BREAK" else "interrupt"))
 		return

@@ -24,13 +24,17 @@ extends SceneTree
 ##   - Combat's grapple moments, the switch on: the shape (catch, clinch, throw); blows beat grabs in the tell; a grab beats a guard, one
 ##     ahead; the throws by stick (down buries, up, across); the reversal; the tech; a stray voids the next pummel; the computer's throw pick
 ##     the same on as off; an A in the lockout is refused. (The perfect catch isn't built, grapple.gd's header.)
-##   godot --headless --path . --script res://sim/director/tools/grab_charge_check.gd [-- --matches=6 --ticks=3600]
+##   godot --headless --path . --script res://sim/director/tools/grab_charge_check.gd [-- --matches=6 --ticks=3600] [-- --ci]
+## --ci is CI's size: the computer's three holds 100 tries on Easy (G7's own row) and 20 on Medium, the switch-off comparison not run,
+## the computer matches as at full size; every row as at full size, its counts scaled.
 ## Ends on the verdict line.
 
 var fails: int = 0
 var matches: int = 6
 var mticks: int = 3600
 var quick: bool = false   # --quick: skip the computer's rows and the matches
+var g7Tries: int = 100   # the computer's three holds on Medium (--ci: 20); Easy keeps 100, its G7 row being "fewer than 15 in 100"
+var g7Off: bool = true   # the switch-off comparison, printed beside it (--ci: not run)
 
 
 func ok(c: bool, what: String) -> void:
@@ -548,6 +552,9 @@ func _init() -> void:
 			mticks = int(a.substr(8))
 		elif a == "--quick":
 			quick = true
+		elif a == "--ci":
+			g7Tries = 20
+			g7Off = false
 	DirInterrupt.setGrabChargeForce(0)
 	var gc: Dictionary = DirInterrupt.data().get("grabCharge", {})
 	var aigc: Dictionary = DirAI.skill().get("grabCharge", {})
@@ -725,16 +732,19 @@ func _init() -> void:
 	# --- the computer
 	for lvl in ([] if quick else ["easy", "medium"]):
 		var res: Array = []
-		for on in [1, 0]:
+		var nT: int = 100 if lvl == "easy" else g7Tries
+		for on in ([1, 0] if g7Off else [1]):
 			var acc: Array = [0, 0, 0, 0, 0, 0]
-			for sd in range(1, 101):
+			for sd in range(1, nT + 1):
 				var x: Array = _threeHolds(sd, lvl, on)
 				acc[0] += 1 if bool(x[0]) else 0
 				for k in range(1, 5):
 					acc[k] += int(x[k])
 				acc[5] += 1 if bool(x[5]) else 0
 			res.append(acc)
-		print("      %s, three holds in a row, 100 tries: grabbed %d (switch off %d); its grabs %d, slips %d, guards %d, gives ground %d (off: %d, %d, %d, %d); a grab answering two holds running in %d tries (off %d)" % [lvl, int(res[0][0]), int(res[1][0]), int(res[0][1]), int(res[0][2]), int(res[0][3]), int(res[0][4]), int(res[1][1]), int(res[1][2]), int(res[1][3]), int(res[1][4]), int(res[0][5]), int(res[1][5])])
+		if not g7Off:
+			res.append([-1, -1, -1, -1, -1, -1])   # (--ci: the switch-off comparison isn't run; -1 in the line)
+		print("      %s, three holds in a row, %d tries: grabbed %d (switch off %d); its grabs %d, slips %d, guards %d, gives ground %d (off: %d, %d, %d, %d); a grab answering two holds running in %d tries (off %d)" % [lvl, nT, int(res[0][0]), int(res[1][0]), int(res[0][1]), int(res[0][2]), int(res[0][3]), int(res[0][4]), int(res[1][1]), int(res[1][2]), int(res[1][3]), int(res[1][4]), int(res[0][5]), int(res[1][5])])
 		if lvl == "easy":
 			ok(int(res[0][0]) < 15, "G7: on Easy three heavies held in a row are grabbed in fewer than 15 of 100 tries (%d; %d with the switch off)" % [int(res[0][0]), int(res[1][0])])
 		ok(int(res[0][1]) < int(res[0][2]) + int(res[0][3]) + int(res[0][4]) and int(res[0][5]) == 0, "... at %s grabs are fewer than its other answers (%d against %d), and it never grabs answering two holds running" % [lvl, int(res[0][1]), int(res[0][2]) + int(res[0][3]) + int(res[0][4])])

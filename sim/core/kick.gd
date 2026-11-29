@@ -173,9 +173,15 @@ static func _kept(S: SimState, f, flying: bool, sp: float) -> float:
 		k.boost = 0.0
 		return sp
 	var base: float = SimFighter.flightSpeed(S, f, false) * 2.4
+	if not SimShots.stanceIntoFlatOut():
+		base /= SimFighter.stanceMul(f)   # (ballistic shots, section 10: the share is kept without the stance, so a stance change does not grow the kept speed)
 	var b: float = sp / base
+	var w: float = 1.0
+	if S.fleeOn:
+		w = SimFlee.flightMul(f)   # (the flee rules: winded flight's factor stays out of the kept share and goes on its output, so being winded slows a kept top speed too)
+		b /= w
 	k.boost = maxf(k.boost, b)
-	return base * k.boost
+	return base * k.boost * w
 
 
 ## A kick begins: the third inside repeatTicks has no overspeed.

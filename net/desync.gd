@@ -169,6 +169,8 @@ static func _fighterRest(v: PackedFloat64Array, md: HashingContext, S: SimState,
 	_fields(v, md, f.act, ACT_HASHED)
 	if S.brakeOn and f.brk != null:
 		_fields(v, md, f.brk, SimBrake.HASHED)
+	if S.fleeOn and f.fle != null:
+		_fields(v, md, f.fle, SimFlee.HASHED)
 	if S.formsOn and f.form != null:
 		_fields(v, md, f.form, SimForms.HASHED)
 	if S.flightOn and f.flt != null:

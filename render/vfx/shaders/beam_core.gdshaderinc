@@ -49,10 +49,10 @@ uniform float pat_scale = 90.0;     // units between two scallops or cells
 uniform vec4 press = vec4(0.0, 0.0, 110.0, 0.0);
 uniform vec4 press2 = vec4(0.0, 170.0, 300.0, 0.5);
 
+#include "res://render/shaders/own_hash.gdshaderinc"      // the project's one hash (it replaced a copied one: Legal RL-292)
+
 float h21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+	return own_hash2(p);
 }
 
 float vn(vec2 p) {

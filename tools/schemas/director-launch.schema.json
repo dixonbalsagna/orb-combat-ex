@@ -18,6 +18,14 @@
     "schema": {
       "const": "director.launch/1"
     },
+    "landmarkFit": {
+      "type": "object",
+      "description": "Game Design, ring-any-angle/game-design.md section 16a: read only while swing.json landmark.enabled.",
+      "properties": {"bonus": {"type": "object", "properties": {"city": {"type": "number"}, "town": {"type": "number"}, "peak": {"type": "number"}}, "required": ["city", "town", "peak"], "additionalProperties": false}},
+      "required": ["bonus"],
+      "patternProperties": {"^_": {}},
+      "additionalProperties": false
+    },
     "sideFromBlowOnly": {
       "type": "boolean",
       "description": "A launch goes the way of the blow: only the stick picks the far side (DirLaunch.sideFromBlowOnly; Game Design overnight-2026-11-08.md (a))."

@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/vfx-look-profile",
+  "title": "Look Profile (version 1, energy part)",
+  "description": "data/look/presets/*.json: a look as the spec's profile (docs/ep/proposals/look-profile-spec.md section 2): ids and numbers only. The reserved parts are accepted and not read. Drawing only. Version field: schema. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "parts"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  },
+  "properties": {
+    "schema": {
+      "const": "look.profile/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^lp_[0-9a-f]{8}$"
+    },
+    "label": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,40}$"
+      }
+    },
+    "fighter": {
+      "type": "string"
+    },
+    "parts": {
+      "type": "object",
+      "required": [
+        "energy"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "properties": {
+        "energy": {
+          "type": "object",
+          "required": [
+            "v",
+            "layers"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          },
+          "properties": {
+            "v": {
+              "const": 1
+            },
+            "trail": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "layers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "shape",
+                  "behaviour",
+                  "material",
+                  "palette",
+                  "seed"
+                ],
+                "additionalProperties": false,
+                "patternProperties": {
+                  "^_": true
+                },
+                "properties": {
+                  "shape": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,40}$"
+                  },
+                  "behaviour": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,40}$"
+                  },
+                  "material": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,40}$"
+                  },
+                  "palette": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,40}$"
+                  },
+                  "seed": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "sliders": {
+                    "type": "object",
+                    "required": [],
+                    "additionalProperties": false,
+                    "patternProperties": {
+                      "^_": true
+                    },
+                    "properties": {
+                      "power": {
+                        "type": "number"
+                      },
+                      "size": {
+                        "type": "number"
+                      },
+                      "speed": {
+                        "type": "number"
+                      },
+                      "density": {
+                        "type": "number"
+                      },
+                      "reach": {
+                        "type": "number"
+                      },
+                      "erratic": {
+                        "type": "number"
+                      },
+                      "vibrate": {
+                        "type": "number"
+                      },
+                      "detail": {
+                        "type": "number"
+                      },
+                      "form": {
+                        "type": "number"
+                      },
+                      "spin": {
+                        "type": "number"
+                      },
+                      "hue": {
+                        "type": "number"
+                      },
+                      "spread": {
+                        "type": "number"
+                      },
+                      "cycle": {
+                        "type": "number"
+                      },
+                      "twist": {
+                        "type": "number"
+                      },
+                      "warp": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                }
+              },
+              "minItems": 1,
+              "maxItems": 5
+            }
+          }
+        },
+        "body": true,
+        "colours": true,
+        "face": true,
+        "hair": true,
+        "outfit": true,
+        "accessories": true,
+        "voice": true,
+        "poses": true
+      }
+    }
+  }
+}

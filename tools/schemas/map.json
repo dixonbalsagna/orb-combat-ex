@@ -624,6 +624,18 @@
       "schema": "vfx-energy.schema.json"
     },
     {
+      "match": "data/look/look.json",
+      "schema": "vfx-look-switch.schema.json"
+    },
+    {
+      "match": "data/look/energy-catalogue.json",
+      "schema": "vfx-look-catalogue.schema.json"
+    },
+    {
+      "match": "data/look/presets/*.json",
+      "schema": "vfx-look-profile.schema.json"
+    },
+    {
       "match": "data/vfx/clash.json",
       "schema": "vfx-clash.schema.json"
     },
@@ -754,6 +766,10 @@
     {
       "match": "data/fight/brake.json",
       "schema": "fight-brake.schema.json"
+    },
+    {
+      "match": "data/fight/vitals.json",
+      "schema": "fight-vitals.schema.json"
     },
     {
       "match": "data/fight/kick.json",

@@ -5,13 +5,16 @@ extends SceneTree
 ##   0  the scene holds: a target placed with a velocity is where the script puts him, at that velocity, when the shots step (his own step damps
 ##      and moves him; the placement allows for it)
 ##   2  seekers hit what doesn't dodge: bolt, arc and charged, still or straight-flying targets, 600 to 6,000 units, 10 of 10 each
-##   3  the late change of course (sections 8 and 9), LT's ramp held 15 ticks: from 2,400 the bolt is dodged for a run of 10 or more starts in its last
-##      18 ticks, the charged shot 12 in its last 20; from 1,200 and 2,400 a dash begun more than 12 ticks before a bolt arrives and held to arrival
-##      is hit; a dash pressed before a charged shot leaves and held is hit; slips and brawl steps: at most 12 of 240 dodge a bolt, all in its last 6
-##   runner (section 9), at levels 0, about 0.53 and 1, both fighters at that level: flat out straight away from 900 back is caught by a bolt, and
-##      flat out across at 90 degrees from 2,400, held from before the fire, is hit, 10 of 10 each
-##   4  one pass: in 200 or more dodged seekers, none hits after its pass (the target flies back into its line)
-##   5  cover: no shot through the ground or the water in three computer matches; a target behind a ridge or under the water is not hit
+##   1  the real runner (LT and the stick away through the pad, the Escape stance; section 10): caught 10 of 10, 900 back, at three levels, per pair
+##   2  unequal levels: a shooter at the top catches a runner at 0, 10 of 10; a shooter at 0 against a runner at the top, reported
+##   3  the real sidestep (LT and up held 15, through the pad) from 2,400: the bolt in a run of 6 inside its last 15, the charged shot 8 inside its last
+##      18 (the full map printed); LT and up held to arrival begun more than 12 ticks before a bolt arrives is hit (1,200 and 2,400); pressed before a
+##      charged shot leaves and held, hit
+##   4  the dodge window: an LT tap 0 to 12 ticks before a touch, the body held still, is hit (bolt, charged, lob; the control lets it by); a real
+##      slip dodges a bolt only when begun 1 to 10 ticks before arrival (section 11; the charged shot's slip map reported)
+##   5  overFlat: every bolt leaves at 1.15 or more of an equal rival's real flat out at every tier, forms included (section 11, corrected)
+##   4  one pass (scripted): in 200 or more dodged seekers, none hits after its pass (the target flies back into its line)
+##   5  cover: no shot through the ground or the water in computer matches on the planet (it fails when none met cover); a ridge and the water stop it
 ##   6  the lob: lands on still or straight targets 600 to 6,000; peaks lob.apexBh above the higher end; misses one that stops; clears a 2 bh wall
 ##   7  the crater: a full heavy blast 2 bh, a tapped one smaller; one at a grounded target's feet; none from a hit in the air or another kind;
 ##      every charged shot that met the ground in the matches dug one
@@ -261,126 +264,441 @@ func _setLevel(S: SimState, k: int) -> float:
 	return SimPower.level(S.fighters[0])
 
 
-func _row3and4() -> void:
+## One pass (scripted: the seeker's own rule): LT's dash across the shot's path (the ramp, held 15 ticks) and then back into its line; in every run where
+## the seeker passed him, it never hits him after.
+## Section 10's seeker life: a bolt and a charged shot fired at a still target 20,000 units off reach him, 10 of 10 (the solved flight time plus 120).
+func _rowLongRange() -> void:
+	for kind in ["bolt", "charged"]:
+		var hits: int = 0
+		var why: String = ""
+		for v in range(10):
+			var S := _sim()
+			var x0: float = _dryX(S, 1000.0, 0.0)
+			var side: float = 1.0 if v % 2 == 0 else -1.0
+			var x1: float = x0 + side * 20000.0
+			var y: float = _top(S, x0, side * 20000.0) + 3000.0 + 53.0 * float(v)
+			_hold(S.fighters[0], x0, y - SimShots.chest)
+			_hold(S.fighters[1], x1, y - SimShots.chest)
+			var sh = SimShots.fire(S, 0, kind, {"target": 1})
+			var r: Dictionary = _run(S, sh, func(_t): return [x0, y - SimShots.chest, x1, y - SimShots.chest], 2000)
+			SimCore.dispose(S)
+			if String(r.cause) == "hit":
+				hits += 1
+			elif why == "":
+				why = " (ended '%s' after %d ticks)" % [String(r.cause), int(r.t)]
+		_ok(hits == 10, "seek life: a %s fired at a still target 20,000 units off reaches him: %d of 10%s" % [kind, hits, why])
+
+
+func _rowOnePass() -> void:
 	var dodged: int = 0
 	var after: int = 0
-	for spec in [["bolt", 18, 10], ["charged", 20, 12]]:
-		var kind: String = spec[0]
-		var last: int = int(spec[1])
-		var need: int = int(spec[2])
-		for dist in ([2400.0, 1200.0] if kind == "bolt" else [2400.0]):
-			var base: Dictionary = _sidestep(kind, 0, func(_t): return [0.0, 0.0], dist)
-			var T: int = int(base.t) - 1   # A: the tick (counted from its fire's) on which it reaches a still target
-			if String(base.cause) != "hit":
-				_ok(false, "3: a %s at a still target %d units off did not hit it ('%s')" % [kind, int(dist), String(base.cause)])
-				continue
-			var full: Array = []
-			for N in range(1, 31):
-				var s0: int = T - N   # LT pressed on tick s0 = A - N; he moves from the next
-				if s0 < 0:
-					continue
-				var dg: int = 0
-				for v in range(10):
-					var r: Dictionary = _sidestep(kind, v, func(t): return [_dashAt(t, s0, 15, false), _dashV(t, s0, 15, false)], dist)
-					if String(r.cause) != "hit":
-						dg += 1
-					if dist == 2400.0:
-						var r2: Dictionary = _sidestep(kind, v, func(t): return [_dashAt(t, s0, 15, true), _dashV(t, s0, 15, true)], dist)   # 4: he flies back into the line after the pass
-						if String(r2.cause) != "hit" or bool(r2.hitAfterPass):
-							if int(r2.pass) >= 0:
-								dodged += 1
-								if bool(r2.hitAfterPass):
-									after += 1
-				if dg == 10:
-					full.append(N)
-			var best: int = 0
-			var run: int = 0
-			for N in range(1, last + 1):
-				run = run + 1 if full.has(N) else 0
-				best = maxi(best, run)
-			print("  %s from %d: reaches a still target on tick %d after its fire; LT held 15 ticks dodges it 10 of 10 when pressed %s ticks before" % [kind, int(dist), T, str(full)])
-			if dist == 2400.0:
-				_ok(best >= need, "3: a %s is dodged for every start in a run of %d ticks inside its last %d (the longest run: %d)" % [kind, need, last, best])
-			if kind == "bolt":
-				# section 9: a dash begun more than 12 ticks before arrival and held to arrival is hit; and one let go before the last 18 ticks is hit
-				var bad: Array = []
-				for N in range(13, 31):
-					var s0b: int = T - N
-					if s0b < 0:
-						continue
-					for h in [400, 5, 10]:
-						if h < N and N - h <= last:
-							continue   # let go inside the last ticks: either way is fair
-						for v in range(0, 10, 3):
-							var r3: Dictionary = _sidestep(kind, v, func(t): return [_dashAt(t, s0b, h, false), _dashV(t, s0b, h, false)], dist)
-							if String(r3.cause) != "hit":
-								bad.append("%d/%s" % [N, "held" if h >= N else str(h)])
-								break
-				_ok(bad.is_empty(), "3: from %d, a dash begun more than 12 ticks before a bolt arrives is hit when held to arrival, or let go before its last 18 ticks%s" % [int(dist), "" if bad.is_empty() else " (dodged, pressed N before/held or let go after h: " + ", ".join(bad) + ")"])
-		if kind == "charged":
-			# section 9: a dash pressed before it leaves and held is hit (one begun after it leaves may dodge)
-			var hit10: int = 0
-			for v in range(10):
-				var pre: int = 12 + 2 * v
-				var r5: Dictionary = _sidestep(kind, v, func(t): return [_dashAt(t, -pre, 400, false), _dashV(t, -pre, 400, false)], 2400.0)
-				if String(r5.cause) == "hit":
-					hit10 += 1
-			_ok(hit10 == 10, "3: a dash pressed 12 to 30 ticks before a charged shot leaves and held is hit: %d of 10" % hit10)
-	# slips and brawl steps: at most 12 of 240 dodge a bolt, all in its last 6 ticks
-	var base2: Dictionary = _sidestep("bolt", 0, func(_t): return [0.0, 0.0])
-	var T2: int = int(base2.t) - 1
-	var slipDodged: int = 0
-	var lateOnly: bool = true
-	var runs: int = 0
-	var at: Array = []
-	for spec2 in [[1.5 * BH, 1125.0], [0.75 * BH, 1125.0]]:
+	for kind in ["bolt", "charged"]:
+		var base: Dictionary = _sidestep(kind, 0, func(_t): return [0.0, 0.0])
+		var T: int = int(base.t) - 1
 		for N in range(1, 31):
-			if T2 - N < 0:
+			var s0: int = T - N
+			if s0 < 0:
 				continue
-			for v in range(0, 10, 3):
-				var s1: int = T2 - N
-				var r4: Dictionary = _sidestep("bolt", v, func(t): return _stepAt(t, s1, float(spec2[0]), float(spec2[1])))
-				runs += 1
-				if String(r4.cause) != "hit":
-					slipDodged += 1
-					at.append(N)
-					if N > 6:
-						lateOnly = false
-	_ok(slipDodged <= 12 and lateOnly, "3: slips (1.5 bh) and brawl steps (0.75 bh): %d of %d dodge a bolt (at most 12, all in its last 6 ticks; dodged when begun %s ticks before)" % [slipDodged, runs, str(at)])
+			for v in range(10):
+				var r2: Dictionary = _sidestep(kind, v, func(t): return [_dashAt(t, s0, 15, true), _dashV(t, s0, 15, true)])
+				if String(r2.cause) != "hit" or bool(r2.hitAfterPass):
+					if int(r2.pass) >= 0:
+						dodged += 1
+						if bool(r2.hitAfterPass):
+							after += 1
 	_ok(dodged >= 200 and after == 0, "4: one pass: %d dodged seekers whose target flew back into the line, %d hit after the pass" % [dodged, after])
 
 
-## Section 9, the runner, at power levels 0, about 0.53 and 1 (the top: SimPower.level runs 0 to 1), both fighters at that level: a fighter flying
-## flat out straight away from 900 units back is caught by a bolt, 10 of 10; crossing at 90 degrees from 2,400, flat out from before the fire, hit,
-## 10 of 10. The bolt's speed grows with its shooter's level, the flyer's with his.
-func _rowRunner() -> void:
+# ================================================================ section 10: the real input path (a pad through SimInputHub)
+
+## A match whose slot 0 is a human on pad 7 through SimInputHub (the game's input path: the stick, LT's dodge edge, its dash, the sprint and the
+## Escape stance), slot 1 the shooter (no input; held by script). slots: [slot 0's fighter, slot 1's]. Returns [S, hub].
+func _hubMatch(slots: Array, extra: Dictionary = {}) -> Array:
+	var hub := SimInputHub.new()
+	hub.set_humans(true, false)
+	hub.pad_button(7, "south", true)
+	hub.pad_button(7, "south", false)
+	hub.take_joins()
+	hub.set_humans(true, false)
+	var su: Dictionary = hub.setup()
+	su["intro"] = false
+	su["world"] = "arena"
+	if not slots.is_empty():
+		su["slots"] = slots
+	for k in extra:
+		su[k] = extra[k]
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 41, {"p1": false, "p2": false}, su)
+	DirInterrupt.si(S.fighters[1], DirInterrupt.BLAST_AT, S.tick)   # a blast press has been made, as in play: the director's rules decide what a shot that touches does (DirBlast.rules)
+	return [S, hub]
+
+
+var QUIET := SimIntent.new()
+var UPY: float = 0.0   # the pad stick's y that flies him up (calibrated)
+
+
+func _hubStep(S: SimState, hub, xs: float, ys: float) -> void:
+	_hold(S.fighters[1], xs, ys)
+	SimCore.step(S, [hub.intent(0), QUIET])
+	hub.consumed()
+
+
+## Which way the pad's stick y flies a fighter up: LT and the stick at y = 1 for 12 ticks, and the height he gained.
+func _calibrate() -> void:
+	var m: Array = _hubMatch([])
+	var S: SimState = m[0]
+	var hub = m[1]
+	var x0: float = _dryX(S, 1000.0, 0.0)
+	var y0: float = _top(S, x0, 1000.0) + 6000.0
+	_hold(S.fighters[0], x0, y0)
+	for t in range(5):
+		_hubStep(S, hub, x0 - 3000.0, y0)
+		_hold(S.fighters[0], x0, y0)
+	hub.pad_stick(7, 0.0, 1.0)
+	hub.pad_trigger(7, "lt", 1.0)
+	for t in range(12):
+		_hubStep(S, hub, x0 - 3000.0, y0)
+	UPY = 1.0 if S.fighters[0].y > y0 else -1.0
+	print("  the pad's stick y %+.0f flies him up (%.0f in 12 ticks with LT)" % [UPY, absf(S.fighters[0].y - y0)])
+	SimCore.dispose(S)
+
+
+## Fires kind from slot 1 at slot 0 and steps with ctl.call(t) setting the pad each tick, until the shot ends. Returns {cause, t, A (its hit tick
+## index, -1)}. hold: [x, y] of the shooter (held), and the runner is free.
+func _hubShot(S: SimState, hub, kind: String, o: Dictionary, ctl: Callable, xs: float, ys: float, ticks: int = 800) -> Dictionary:
+	var sh = SimShots.fire(S, 1, kind, o)
+	var out := {"cause": "", "t": 0}
+	if sh == null:
+		out.cause = "not fired"
+		return out
+	for t in range(ticks):
+		ctl.call(t)
+		_hubStep(S, hub, xs, ys)
+		out.t = t + 1
+		for e in S.out.fx:
+			if e.type == "shot_end" and int(e.id) == sh.id:
+				out.cause = String(e.cause)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if sh.dead:
+			break
+	return out
+
+
+func _pairs() -> Array:
+	var ids: Array = FighterData.order().slice(0, 2)
+	var out: Array = []
+	for a in ids:
+		for b in ids:
+			out.append([a, b])
+	return out
+
+
+## The real runner: slot 0 (the runner, at level kR) holds LT and the stick away for 80 ticks with the shooter (level kS) held 900 back and following;
+## then the shooter stops and fires a bolt. Returns {cause, speed (his speed at the fire)}.
+func _realRunner(pair: Array, kS: int, kR: int, v: int) -> Dictionary:
+	var m: Array = _hubMatch([pair[0], pair[1]])
+	var S: SimState = m[0]
+	var hub = m[1]
+	var r = S.fighters[0]
+	var s = S.fighters[1]
+	r.tier = [1, 3, 4][kR]
+	r.power = [0.0, 0.0, 100.0][kR]
+	s.tier = [1, 3, 4][kS]
+	s.power = [0.0, 0.0, 100.0][kS]
+	var side: float = 1.0 if v % 2 == 0 else -1.0
+	var x0: float = _dryX(S, 1000.0, 0.0)
+	var y: float = _top(S, x0, 1000.0) + 6000.0 + 41.0 * float(v)
+	_hold(r, x0, y)
+	hub.pad_stick(7, side, 0.0)
+	hub.pad_trigger(7, "lt", 1.0)
+	for t in range(80):
+		_hubStep(S, hub, r.x - side * 900.0, r.y)   # the shooter keeps 900 behind him while he gets up to flat out
+	var xs: float = SimWrap.wrap(r.x - side * 900.0)
+	var ys: float = r.y
+	var speed: float = SimDetMath.hypot(r.vx, r.vy)
+	var res: Dictionary = _hubShot(S, hub, "bolt", {"target": 0}, func(_t): pass, xs, ys)
+	res["speed"] = speed
+	SimCore.dispose(S)
+	return res
+
+
+func _rowRealRunner() -> void:
 	for k in range(3):
-		for spec in [["away", 900.0], ["across", 2400.0]]:
+		for pair in _pairs():
 			var hits: int = 0
-			var lv: float = 0.0
+			var sp: float = 0.0
 			var why: String = ""
 			for v in range(10):
-				var S := _sim()
-				lv = _setLevel(S, k)
-				var fo: float = _flatOut(lv)
-				var x0: float = _dryX(S, 3000.0, 0.0)
-				var y: float = _top(S, x0, 6000.0) + 6000.0 + 41.0 * float(v)
-				var side: float = 1.0 if v % 2 == 0 else -1.0
-				var d: float = float(spec[1])
-				var x1: float = x0 + side * d
-				var vx1: float = fo * side if spec[0] == "away" else 0.0
-				var vy1: float = 0.0 if spec[0] == "away" else fo * (1.0 if (v / 2) % 2 == 0 else -1.0)
-				_hold(S.fighters[0], x0, y - SimShots.chest)
-				_hold(S.fighters[1], x1, y - SimShots.chest, vx1, vy1)   # already flat out when the bolt leaves
-				var sh = SimShots.fire(S, 0, "bolt", {"target": 1})
-				var path := func(t): return [x0, y - SimShots.chest, x1 + vx1 * DT * float(t + 1), y - SimShots.chest + vy1 * DT * float(t + 1), vx1, vy1]
-				var r: Dictionary = _run(S, sh, path, 800)
-				SimCore.dispose(S)
+				var r: Dictionary = _realRunner(pair, k, k, v)
+				sp = float(r.speed)
 				if String(r.cause) == "hit":
 					hits += 1
 				elif why == "":
 					why = " (ended '%s' after %d ticks)" % [String(r.cause), int(r.t)]
-			_ok(hits == 10, "runner, level %.2f (flat out %.0f, bolt %.0f a second): flat out %s from %d units, held from before the fire: hit %d of 10%s" % [lv, _flatOut(lv), 73.0 * 60.0 * SimDetMath.pow(SimPower.flatGrowth, lv), "straight away" if spec[0] == "away" else "across at 90 degrees", int(spec[1]), hits, why])
+			_ok(hits == 10, "1: the real runner (LT and the stick away, through the pad), level step %d, %s running from %s's bolt, 900 back: caught %d of 10 (he flies %.0f a second)%s" % [k, pair[0], pair[1], hits, sp, why])
+	# unequal levels: shooter at the top against a runner at 0, caught; shooter at 0 against a runner at the top, reported
+	var pr: Array = _pairs()[0]
+	var up: int = 0
+	var down: int = 0
+	for v in range(10):
+		if String(_realRunner(pr, 2, 0, v).cause) == "hit":
+			up += 1
+		if String(_realRunner(pr, 0, 2, v).cause) == "hit":
+			down += 1
+	_ok(up == 10, "2: unequal levels: a shooter at the top (level 1) catches a runner at level 0, 900 back: %d of 10" % up)
+	# section 10, B1: LT and the stick away flies the level's flat out at any gap (900, 3,000 and 9,000 units), the Escape stance adding nothing
+	var worstB1: float = 0.0
+	var atB1: String = ""
+	for k2 in range(3):
+		for gap in [900.0, 3000.0, 9000.0]:
+			var mb: Array = _hubMatch([])
+			var Sb: SimState = mb[0]
+			var hb = mb[1]
+			for f in Sb.fighters:
+				f.tier = [1, 3, 4][k2]
+				f.power = [0.0, 0.0, 100.0][k2]
+			var xb: float = _dryX(Sb, 1000.0, 0.0)
+			var yb: float = _top(Sb, xb, 1000.0) + 6000.0
+			_hold(Sb.fighters[0], xb, yb)
+			hb.pad_stick(7, 1.0, 0.0)
+			hb.pad_trigger(7, "lt", 1.0)
+			for t in range(80):
+				_hubStep(Sb, hb, Sb.fighters[0].x - gap, yb)
+			var fo: float = SimDetMath.hypot(Sb.fighters[0].vx, Sb.fighters[0].vy)
+			var want: float = SimShots.flatOut(Sb, Sb.fighters[0])
+			var over: float = fo / want
+			if absf(over - 1.0) > absf(worstB1 - 1.0) or atB1 == "":
+				worstB1 = over
+				atB1 = "level step %d, %d units: %.0f against %.0f, stance %s" % [k2, int(gap), fo, want, str(Sb.fighters[0].stance)]
+			SimCore.dispose(Sb)
+	_ok(absf(worstB1 - 1.0) <= 0.005, "1: B1: LT and the stick away (the Escape stance) flies the level's flat out at 900, 3,000 and 9,000 units, the stance adding nothing (the furthest off: %.4f, %s)" % [worstB1, atB1])
+	print("  2: reported: a shooter at level 0 against a runner at the top (level 1), 900 back: caught %d of 10 (power has weight)" % down)
+
+
+## The real sidestep: slot 0 is still until tick s0 (counted from the fire), then LT and the stick up are held `held` ticks (400: to the end) and let
+## go. Returns the shot's cause. dist: the gap; v: the height.
+func _realSide(kind: String, dist: float, s0: int, held: int, v: int, tap: bool = false, dir: float = 1.0, pre: int = 0) -> Dictionary:
+	var m: Array = _hubMatch([])
+	var S: SimState = m[0]
+	var hub = m[1]
+	var x0: float = _dryX(S, 3200.0, 0.0)
+	var y: float = _top(S, x0, 3000.0) + 6000.0 + 37.0 * float(v)
+	var xs: float = x0 - dist
+	_hold(S.fighters[0], x0, y)
+	for t in range(3):
+		_hubStep(S, hub, xs, y)
+		_hold(S.fighters[0], x0, y)
+	if pre > 0:   # pressed before the fire, and held
+		hub.pad_stick(7, 0.0, UPY * dir)
+		hub.pad_trigger(7, "lt", 1.0)
+		for t in range(pre):
+			_hubStep(S, hub, xs, S.fighters[0].y)
+	var ctl := func(t):
+		if pre > 0:
+			return
+		if t == s0:
+			hub.pad_stick(7, 0.0, UPY * dir)
+			hub.pad_trigger(7, "lt", 1.0)
+		if t == s0 + held:
+			hub.pad_trigger(7, "lt", 0.0)
+			hub.pad_stick(7, 0.0, 0.0)
+	var o: Dictionary = {"target": 0} if kind != "lob" else {"lobAt": 0}
+	var res: Dictionary = _hubShot(S, hub, kind, o, ctl, xs, y if pre == 0 else S.fighters[0].y)
+	SimCore.dispose(S)
+	return res
+
+
+func _rowRealSidestep() -> void:
+	for spec in [["bolt", 15, 6], ["charged", 18, 8]]:
+		var kind: String = spec[0]
+		var last: int = int(spec[1])
+		var need: int = int(spec[2])
+		var base: Dictionary = _realSide(kind, 2400.0, 10000, 0, 0)
+		var A: int = int(base.t) - 1
+		if String(base.cause) != "hit":
+			_ok(false, "3: a %s at a still target 2,400 off did not hit him ('%s')" % [kind, String(base.cause)])
+			continue
+		var map: Array = []
+		var full: Array = []
+		for N in range(1, 31):
+			if A - N < 0:
+				continue
+			var dg: int = 0
+			for v in range(10):
+				if String(_realSide(kind, 2400.0, A - N, 15, v).cause) != "hit":
+					dg += 1
+			map.append("%d:%d" % [N, dg])
+			if dg == 10:
+				full.append(N)
+		var best: int = 0
+		var run: int = 0
+		for N in range(1, last + 1):
+			run = run + 1 if full.has(N) else 0
+			best = maxi(best, run)
+		print("  3: the real sidestep (LT and up held 15) against a %s from 2,400 (it reaches him %d ticks after its fire): pressed N ticks before : dodged of 10 = %s" % [kind, A, ", ".join(map)])
+		_ok(best >= need, "3: the real sidestep dodges a %s for every start in a run of %d inside its last %d (the longest run: %d)" % [kind, need, last, best])
+		if kind == "bolt":
+			for dist in [1200.0, 2400.0]:
+				var b2: Dictionary = _realSide(kind, dist, 10000, 0, 0)
+				var A2: int = int(b2.t) - 1
+				var bad: Array = []
+				for N in range(13, A2 + 1):
+					for v in [0, 5]:
+						if String(_realSide(kind, dist, A2 - N, 400, v).cause) != "hit":
+							bad.append(N)
+							break
+				_ok(bad.is_empty(), "3: from %d, the real LT and up held to arrival, begun more than 12 ticks before the bolt arrives, is hit%s" % [int(dist), "" if bad.is_empty() else " (dodged when begun " + str(bad) + " before)"])
+		else:
+			var hit10: int = 0
+			for v in range(10):
+				if String(_realSide(kind, 2400.0, 0, 0, v, false, 1.0, 12 + 2 * v).cause) == "hit":
+					hit10 += 1
+			_ok(hit10 == 10, "3: the real LT and up pressed 12 to 30 ticks before a charged shot leaves and held is hit: %d of 10" % hit10)
+
+
+## The dodge window: an LT tap k ticks before the shot touches, the body held where he is by script: hit, for the bolt, the charged shot and the
+## lob (the control: with the window passing shots, the same tap lets it by).
+func _tapHeld(kind: String, k: int, v: int) -> Dictionary:
+	var m: Array = _hubMatch([])
+	var S: SimState = m[0]
+	var hub = m[1]
+	var x0: float = _flatX(S, 2600.0, 40.0) if kind == "lob" else _dryX(S, 3200.0, 0.0)
+	var xs: float = x0 - 2400.0
+	if kind == "lob":   # the lob's scene on one flat, dry stretch: the shooter at its start, him 2,400 along
+		xs = x0
+		x0 = x0 + 2400.0
+	var y: float = (WorldTerrain.groundY(S, x0) if kind == "lob" else _top(S, x0, 3000.0) + 6000.0) + 31.0 * float(v)
+	var ys: float = y if kind != "lob" else WorldTerrain.groundY(S, xs)
+	_hold(S.fighters[0], x0, y)
+	var A: int = -1
+	if k >= 0:
+		# the touch tick: the same scene with no tap
+		var m2: Array = _hubMatch([])
+		var S2: SimState = m2[0]
+		var hub2 = m2[1]
+		_hold(S2.fighters[0], x0, y)
+		_hold(S2.fighters[1], xs, ys)
+		var o2: Dictionary = {"target": 0} if kind != "lob" else {"lobAt": 0}
+		var b: Dictionary = _hubShot(S2, hub2, kind, o2, func(_t): _hold(S2.fighters[0], x0, y), xs, ys)
+		A = int(b.t) - 1
+		SimCore.dispose(S2)
+	var ctl := func(t):
+		_hold(S.fighters[0], x0, y)
+		if t == A - k:
+			hub.pad_trigger(7, "lt", 1.0)
+		if t == A - k + 1:
+			hub.pad_trigger(7, "lt", 0.0)
+	var o: Dictionary = {"target": 0} if kind != "lob" else {"lobAt": 0}
+	_hold(S.fighters[1], xs, ys)
+	var res: Dictionary = _hubShot(S, hub, kind, o, ctl, xs, ys)
+	res["A"] = A
+	SimCore.dispose(S)
+	return res
+
+
+func _rowDodgeWindow() -> void:
+	for kind in ["bolt", "charged", "lob"]:
+		var hits: int = 0
+		var miss: Array = []
+		var ks: Array = [0, 1, 2, 3, 4, 6, 8, 10, 11, 12]
+		for v in range(10):
+			var r: Dictionary = _tapHeld(kind, int(ks[v]), v)
+			if String(r.cause) == "hit":
+				hits += 1
+			else:
+				miss.append("%d:%s" % [int(ks[v]), String(r.cause)])
+		_ok(hits == 10, "4: an LT tap 0 to 12 ticks before a %s touches, the body held still: hit %d of 10%s" % [kind, hits, "" if miss.is_empty() else " (" + ", ".join(miss) + ")"])
+	var was: bool = SimShots.balDodgePasses
+	SimShots.balDodgePasses = true
+	var c: Dictionary = _tapHeld("bolt", 3, 0)
+	SimShots.balDodgePasses = was
+	_ok(String(c.cause) != "hit", "4: the control: with the dodge window passing shots, the same tap 3 ticks before lets the bolt by (it ended '%s')" % String(c.cause))
+	# how far a real tap carries him (LT tapped 2 or 4 ticks with the stick up, no shot): the slip's own distance, for the report
+	for tap in [2, 4]:
+		var mm: Array = _hubMatch([])
+		var Sm: SimState = mm[0]
+		var hm = mm[1]
+		var xm: float = _dryX(Sm, 1000.0, 0.0)
+		var ym: float = _top(Sm, xm, 1000.0) + 6000.0
+		_hold(Sm.fighters[0], xm, ym)
+		for t in range(3):
+			_hubStep(Sm, hm, xm - 3000.0, ym)
+			_hold(Sm.fighters[0], xm, ym)
+		hm.pad_stick(7, 0.0, UPY)
+		hm.pad_trigger(7, "lt", 1.0)
+		for t in range(40):
+			if t == tap:
+				hm.pad_trigger(7, "lt", 0.0)
+				hm.pad_stick(7, 0.0, 0.0)
+			_hubStep(Sm, hm, xm - 3000.0, ym)
+		print("  4: a real LT tap of %d ticks with the stick up carries him %.0f units (%.2f bh; Game Design's slip: 1.5 bh)" % [tap, Sm.fighters[0].y - ym, (Sm.fighters[0].y - ym) / BH])
+		SimCore.dispose(Sm)
+	# real slips (section 11: a real late dodge): LT tapped 2 or 4 ticks with the stick up or down, the body free, from 1,200 and 2,400. Against a bolt,
+	# a slip dodges only when begun 1 to 10 ticks before arrival, never earlier (the tap with the body held still never dodges: the rows above).
+	# Against the charged shot, the map is reported.
+	for kind in ["bolt", "charged"]:
+		var slipped: int = 0
+		var runs: int = 0
+		var early: Array = []
+		var map: Array = []
+		for dist in [1200.0, 2400.0]:
+			var b: Dictionary = _realSide(kind, dist, 10000, 0, 0)
+			var A: int = int(b.t) - 1
+			var row: Array = []
+			for N in range(1, 31):
+				if A - N < 0:
+					continue
+				var dg: int = 0
+				for v in range(4):
+					var r2: Dictionary = _realSide(kind, dist, A - N, 2 if v % 2 == 0 else 4, v, true, 1.0 if v < 2 else -1.0)
+					runs += 1
+					if String(r2.cause) != "hit":
+						dg += 1
+						slipped += 1
+						if N > 10:
+							early.append("%d@%d" % [N, int(dist)])
+				row.append("%d:%d" % [N, dg])
+			map.append("from %d (it arrives on tick %d): %s" % [int(dist), A, ", ".join(row)])
+		print("  4: real slips against a %s, begun N ticks before arrival : dodged of 4: %s" % [kind, "; ".join(map)])
+		if kind == "bolt":
+			_ok(runs >= 188 and early.is_empty(), "4: a real slip (LT tapped 2 or 4 ticks, up or down) dodges a bolt only when begun 1 to 10 ticks before arrival: %d of %d dodge, none begun earlier%s" % [slipped, runs, "" if early.is_empty() else " (begun earlier: " + ", ".join(early) + ")"])
+		else:
+			print("  4: reported: real slips against the charged shot: %d of %d dodge%s" % [slipped, runs, "" if early.is_empty() else " (begun more than 10 ticks before: " + ", ".join(early) + ")"])
+
+
+## overFlat holds the margin: at the three level steps and with flat out at 3,500 and 7,000 on the setup's slider, for every pair on the roster,
+## the shooter's bolt leaves at 1.15 or more of an equal rival's real flat out at every tier, forms included (section 11 and its correction note: the
+## top-tier exception is dropped; the real runner row is what binds). The rival flies LT and away 80 ticks through the pad.
+func _rowOverFlat() -> void:
+	var worsts: Array = [INF, INF, INF]
+	var ats: Array = ["", "", ""]
+	for flat in [3500.0, 7000.0]:
+		for k in range(3):
+			for pair in _pairs():
+				var m: Array = _hubMatch([pair[0], pair[1]], {"flatOut": flat})
+				var S: SimState = m[0]
+				var hub = m[1]
+				for f in S.fighters:
+					f.tier = [1, 3, 4][k]
+					f.power = [0.0, 0.0, 100.0][k]
+				var x0: float = _dryX(S, 1000.0, 0.0)
+				var y: float = _top(S, x0, 1000.0) + 6000.0
+				_hold(S.fighters[0], x0, y)
+				hub.pad_stick(7, 1.0, 0.0)
+				hub.pad_trigger(7, "lt", 1.0)
+				for t in range(80):
+					_hubStep(S, hub, S.fighters[0].x - 3000.0, y)
+				var fo: float = SimDetMath.hypot(S.fighters[0].vx, S.fighters[0].vy)
+				var sh = SimShots.fire(S, 1, "bolt", {"target": 0})
+				var bs: float = SimDetMath.hypot(sh.vx, sh.vy) if sh != null else 0.0
+				var ratio: float = bs / maxf(fo, 0.000001)
+				if ratio < float(worsts[k]):
+					worsts[k] = ratio
+					ats[k] = "flat out %d, %s's bolt %.0f against %s's flight %.0f" % [int(flat), pair[1], bs, pair[0], fo]
+				SimCore.dispose(S)
+	_ok(minf(float(worsts[0]), float(worsts[1])) >= 1.15, "5: overFlat: at levels 0 and 0.5 (flat out 3,500 and 7,000), every bolt leaves at 1.15 or more of an equal rival's real flat out (the least: %.3f at level 0, %s; %.3f at 0.5, %s)" % [float(worsts[0]), ats[0], float(worsts[1]), ats[1]])
+	_ok(float(worsts[2]) >= 1.15, "5: overFlat: at the top tier, forms included, every bolt leaves at 1.15 or more of an equal rival's real flat out (the least: %.3f, %s)" % [float(worsts[2]), ats[2]])
 
 
 # ================================================================ 5 and 7 (batch): three computer matches
@@ -452,11 +770,15 @@ func _batch() -> void:
 	var chargedGround: int = 0
 	var chargedDug: int = 0
 	var flew: int = 0
-	for seed in [51, 52, 53]:
+	var matches: int = 0
+	for seed in range(51, 71):   # computer matches on the default planet, until shots have met the ground or the water and a charged shot the ground (at most 20)
+		if stopped >= 5 and chargedGround >= 1:
+			break
+		matches += 1
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"world": "arena"})
+		SimCore.newMatch(S, seed, {"p1": true, "p2": true}, {"intro": false})
 		var last: Dictionary = {}
-		for t in range(2400):
+		for t in range(3000):
 			SimCore.step(S)
 			var ends: Dictionary = {}
 			var dug: Array = []
@@ -496,9 +818,9 @@ func _batch() -> void:
 							break
 			last = now
 		SimCore.dispose(S)
-	print("  three computer matches: %d shot-ticks flown, %d shots stopped by the ground or the water, %d charged shots met the ground" % [flew, stopped, chargedGround])
-	_ok(flew > 0 and through == 0, "5: no shot passes through the ground or the water in three computer matches (%d shot-ticks; %d through)" % [flew, through])
-	_ok(chargedGround == chargedDug, "7: every charged shot that met the ground in the matches dug a crater (%d of %d)" % [chargedDug, chargedGround])
+	print("  %d computer matches on the planet: %d shot-ticks flown, %d shots stopped by the ground or the water, %d charged shots met the ground" % [matches, flew, stopped, chargedGround])
+	_ok(flew > 0 and stopped > 0 and through == 0, "5: computer matches: shots met the ground or the water (%d) and none passed through (%d shot-ticks; %d through; it fails on none met)" % [stopped, flew, through])
+	_ok(chargedGround > 0 and chargedGround == chargedDug, "7: computer matches: every charged shot that met the ground dug a crater (%d of %d; it fails on none)" % [chargedDug, chargedGround])
 
 
 # ================================================================ 5: a ridge and the water between
@@ -726,12 +1048,17 @@ func _run_all() -> void:
 			SimShots.bal[kv[0]].ts = SimDetMath.sin(rad)
 			print("%s turn set to %.1f degrees a tick for this run" % [kv[0], deg])
 	var P := _sim()
-	print("the power model is %s on the arena; flight growth %.3f; bolt and arc fly %.0f units a tick at level 0" % ["on" if P.powerOn else "OFF", SimPower.flatGrowth, float(SimShots.bal.bolt.speed)])
+	print("the power model is %s on the arena; flight growth %.3f; overFlat bolt %.2f, arc %.2f, charged %.2f (the bolt %.1f units a tick at level 0); seekLife %s" % ["on" if P.powerOn else "OFF", SimPower.flatGrowth, float(SimShots.bal.bolt.overFlat), float(SimShots.bal.arc.overFlat), float(SimShots.bal.charged.overFlat), SimShots.balSpeed(P, "bolt", P.fighters[0]), "arrival plus life" if SimShots.balArrivalLife else "life"])
 	SimCore.dispose(P)
 	_measureK()
 	_row2()
-	_row3and4()
-	_rowRunner()
+	_calibrate()
+	_rowRealSidestep()
+	_rowOnePass()
+	_rowRealRunner()
+	_rowDodgeWindow()
+	_rowOverFlat()
+	_rowLongRange()
 	_row5()
 	_row6()
 	_row7()

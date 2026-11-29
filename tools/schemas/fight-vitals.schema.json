@@ -1,0 +1,269 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/fight-vitals",
+  "title": "fight-vitals (schema \"fight.vitals/1\")",
+  "description": "data/fight/vitals.json: the vitals (Game Design, docs/design/energy-stamina-body.md). So far the flight piece of stamina (the wind) and the flee rules (docs/design/grab-and-charges.md section 3), behind flee.enabled; sim/core/flee.gd. The rest of the stamina loop adds its keys with A-ENERGY-01. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "required": [
+    "schema",
+    "stamina",
+    "flee"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fight.vitals/1"
+    },
+    "stamina": {
+      "type": "object",
+      "required": [
+        "max",
+        "regenPerSec",
+        "bodyRegen",
+        "legsBatteredMul",
+        "restInExchange",
+        "flatOutPerSec",
+        "flatOutWithin",
+        "flatOutStick",
+        "winded"
+      ],
+      "properties": {
+        "max": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "regenPerSec": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "bodyRegen": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "legsBatteredMul": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "restInExchange": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "flatOutPerSec": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "flatOutWithin": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "flatOutStick": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "winded": {
+          "type": "object",
+          "required": [
+            "flightMul",
+            "recoverAt"
+          ],
+          "properties": {
+            "flightMul": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "recoverAt": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
+    "flee": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "minOpenSpeed",
+        "flatOutWhenOpening",
+        "restWhenOpening",
+        "energy",
+        "turnedBack",
+        "escape",
+        "brink",
+        "wounds"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minOpenSpeed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "flatOutWhenOpening": {
+          "type": "boolean"
+        },
+        "restWhenOpening": {
+          "type": "boolean"
+        },
+        "energy": {
+          "type": "object",
+          "required": [
+            "beyondBh",
+            "regenWhenOpening"
+          ],
+          "properties": {
+            "beyondBh": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "regenWhenOpening": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "turnedBack": {
+          "type": "object",
+          "required": [
+            "afterTicks",
+            "turnTicks",
+            "drainPerTick"
+          ],
+          "properties": {
+            "afterTicks": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "turnTicks": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "drainPerTick": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "escape": {
+          "type": "object",
+          "required": [
+            "turnedBack",
+            "winded",
+            "floor"
+          ],
+          "properties": {
+            "turnedBack": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "winded": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "floor": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "brink": {
+          "type": "object",
+          "required": [
+            "turnedBackOpens",
+            "caughtIsDecisive"
+          ],
+          "properties": {
+            "turnedBackOpens": {
+              "type": "boolean"
+            },
+            "caughtIsDecisive": {
+              "enum": [
+                "turnedBack",
+                "brink",
+                "none"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "wounds": {
+          "type": "object",
+          "required": [
+            "fadeWhenTurned",
+            "turnedBackToCore",
+            "turnedBackWearMul"
+          ],
+          "properties": {
+            "fadeWhenTurned": {
+              "type": "boolean"
+            },
+            "turnedBackToCore": {
+              "type": "boolean"
+            },
+            "turnedBackWearMul": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    }
+  },
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  }
+}

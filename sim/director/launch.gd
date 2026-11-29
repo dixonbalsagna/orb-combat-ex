@@ -353,6 +353,7 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
 			k.s -= REPEAT_2
 		k.s += DirRally.variety(S, A, k)   # 23d 13: a rally's variety (0 outside one)
 		k.s += DirOutside.joinScore(S, A, D, lx)   # 2v2: after a while apart, the way of the other fight scores
+		k.s += DirSwing.landmarkFit(S, k)   # brief 3 (ring-any-angle section 16a): no target, and its flight fits a landmark's turn
 	# Stable sort by score, highest first: an insertion sort keeps equal scores in candidate order.
 	for i in range(1, c.size()):
 		var key = c[i]

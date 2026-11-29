@@ -64,6 +64,8 @@ static func aiInput(S: SimState, f) -> void:
 		return   # 2v2: its partner in the other fight is on the brink: it comes
 	if DirBeamMove.aiHolding(S, f, i):
 		return   # its beam's hold (the stick beam's own move): it charges, then lets go
+	if DirBeamSpace.aiWaits(S, f, i):
+		return   # the beam trial: the signature it couldn't start (in a brawl, say) starts its hold now
 	if f.act.formReady and not _formHold(S, f, o):
 		i.transform = true
 	if DirBrawl.inBrawl(S, f):
@@ -260,7 +262,7 @@ static func aiInput(S: SimState, f) -> void:
 	var ready: bool = S.dirS.cool <= 0.0 and o.state != "launched" and o.state != "locked" and DirBands.who(S) < 0 and not DirBands.taunting(o)
 	var blind: bool = a.atk <= 0.0 and ready and o.hidden and st == 0.0 and S.dirS.ex == null and S.rng.next() < BLIND_SWING
 	if S.dirS.ex == null and DirBands.who(S) < 0 and sigDue(S, f, o):
-		if not DirBeamMove.aiStart(S, f, i):   # (the stick beam's own move: a hold, as a player's)
+		if not DirBeamMove.aiStart(S, f, i) and not DirBeamSpace.aiLater(S, f):   # (the stick beam's own move: a hold, as a player's; the trial: never the old beam)
 			i.sig = true   # its first beam, on time: no beat of its own holds it back
 			i.stanceMask |= 4
 	elif a.atk <= 0.0 and ready and (not o.hidden or blind) and st != 3.0 and S.dirS.ex == null:
@@ -273,10 +275,15 @@ static func aiInput(S: SimState, f) -> void:
 		if r < pa:
 			var q: float = r / pa
 			var sigPick: float = sigPickFor(S, f, o)
-			if SimFighter.sigFree(f) or sigDue(S, f, o) or (f.ki >= 50.0 and q < sigPick and S.T >= f.sigReadyT):   # the signature cooldown (fighter.json sigCooldown); the AI takes its last stand
-				if not DirBeamMove.aiStart(S, f, i):   # (the stick beam's own move: a hold, as a player's)
+			var sigNow: bool = SimFighter.sigFree(f) or sigDue(S, f, o) or (f.ki >= 50.0 and q < sigPick and S.T >= f.sigReadyT)   # the signature cooldown (fighter.json sigCooldown); the AI takes its last stand
+			if sigNow and not DirBeamMove.aiStart(S, f, i):   # (the stick beam's own move: a hold, as a player's)
+				if DirBeamSpace.aiLater(S, f):
+					sigNow = false   # the trial: never the old beam; its hold waits till it can start (aiWaits), and this beat is a blow
+				else:
 					i.sig = true
 					i.stanceMask |= 4   # the charging stance: with no stance held, B is the heavy
+			if sigNow:
+				pass
 			elif q < sigPick + (1.0 - sigPick) * (maxf(HEAVY_SHARE, float(lv().breakGuard)) if DirInterrupt.on() and DirInterrupt.gi(o, DirInterrupt.GUARDED) >= 2 else HEAVY_SHARE):
 				i.heavy = true   # step 3: a rival that only guards gets the guard-breaker (a heavy) at the level's rate
 			else:

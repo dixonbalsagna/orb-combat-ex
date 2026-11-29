@@ -20,6 +20,11 @@ static func _d(file: String):
 	return s
 
 
+## The running exchange, from the director's one place for it (DirBrawl.exOf, for the 2v2 restructure: tools/ratchet-two-fighter.mjs). Read only.
+static func exOf(S: SimState):
+	return _d("brawl.gd").exOf(S)
+
+
 ## Whether f is in a struggle: one of a live beam clash's two fighters (DirBeam.inClash), or the fighter on the brink while a finisher's contest takes his presses (DirExchange._contestBeat with its
 ## struggle open). Read only. The host tells the input hub each tick while the right-hand attacks are on (hub.set_struggle, docs/controls/right-hand-attacks.md), from the sim's state before the intent is built.
 static func inStruggle(S: SimState, f) -> bool:

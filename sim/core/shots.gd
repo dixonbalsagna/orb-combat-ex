@@ -62,7 +62,9 @@ static var balOn: bool = false      # the ballistic model (shots.json "ballistic
 static var bal: Dictionary = {}     # ... kind -> {gravity (share), drag (share of speed lost a second), turn (degrees a tick), touch, tc, ts (cos, sin of turn)}
 static var balPass: bool = true     # ... seekEndsAtPass: a seeker stops seeking once he is behind it
 static var balLead: float = 0.0     # ... leadShare: a seeker steers for his place plus this share of the intercept lead (0 pursuit, 1 the full lead)
-static var balByLevel: bool = false # ... speedByLevel: a seeker's speed grows with its shooter's level as flat-out flight does
+static var balStanceFlat: bool = true   # ... stanceIntoFlatOut: a stance's speed factor carries into flat out (section 10: false)
+static var balArrivalLife: bool = true  # ... seekLife "arrivalPlusLife": a seeker lives its solved flight time at the fire plus its kind's lifeTicks ("life": lifeTicks alone)
+static var balDodgePasses: bool = true  # ... dodgeWindowPasses: the director's dodge window lets a touching shot pass (section 10: false)
 static var balGround: bool = true   # ... stoppedByGround
 static var balWater: bool = true    # ... stoppedByWater
 static var balApex: float = 225.0   # ... lob.apexBh, in units
@@ -156,7 +158,12 @@ static func _loadBallistic(bj) -> void:
 	balOn = bj.get("enabled", false) == true
 	balPass = bj.get("seekEndsAtPass", true) == true
 	balLead = clampf(_num("ballistic.leadShare", bj.get("leadShare", 0.0), 0.0), 0.0, 1.0)
-	balByLevel = bj.get("speedByLevel", false) == true
+	balStanceFlat = bj.get("stanceIntoFlatOut", true) == true
+	balDodgePasses = bj.get("dodgeWindowPasses", true) == true
+	var sl: String = String(bj.get("seekLife", "arrivalPlusLife"))
+	if sl != "arrivalPlusLife" and sl != "life":
+		_err("ballistic.seekLife: \"arrivalPlusLife\" or \"life\"")
+	balArrivalLife = sl != "life"
 	balGround = bj.get("stoppedByGround", true) == true
 	balWater = bj.get("stoppedByWater", true) == true
 	var lj = bj.get("lob", {})
@@ -187,7 +194,7 @@ static func _loadBallistic(bj) -> void:
 		var rad: float = turn * SimMathx.PI / 180.0
 		bal[name] = {"gravity": _num(where + "gravity", r.get("gravity", 0.0), 0.0), "drag": _num(where + "drag", r.get("drag", 0.0), 0.0),
 			"turn": turn, "touch": _num(where + "touchR", r.get("touchR", kinds[name].r), 0.0), "tc": SimDetMath.cos(rad), "ts": SimDetMath.sin(rad),
-			"speed": _num(where + "speed", r.get("speed", kinds[name].speed), 0.0)}   # (its own speed while the switch is on; the kind's otherwise)
+			"overFlat": _num(where + "overFlat", r.get("overFlat", 0.0), 0.0)}   # a seeker's speed as a share of its shooter's flat out (0: the kind's own speed)
 		if bal[name].drag >= 1.0 or turn >= 90.0:
 			_err(where + "drag must be below 1 and turnDeg below 90")
 	for k in balCrater.kinds:
@@ -203,14 +210,29 @@ static func ballistic() -> bool:
 	return balOn
 
 
-## Ballistic: a kind's speed (units a tick) for shooter f: its row's speed, and for a seeker (a row that turns) with speedByLevel and the power model on,
-## times flight.growth to f's level, as flat-out flight grows (Game Design, section 9: a bolt always outpaces an equal rival's flight by a quarter).
+## Ballistic: a kind's speed (units a tick) for shooter f. A row with overFlat flies that share of f's own flat out: the match's flat-out base
+## (S.powerFlat, the setup's slider), the growth to his level, his spd, in plain stance (Game Design, section 10: bolt and arc 1.25, charged 1.55, so a
+## bolt outpaces an equal rival's flat out by a quarter at every level and setting). A row without one (lob, mine, shard) keeps its kind's speed.
 static func balSpeed(S: SimState, kind: String, f) -> float:
 	var row: Dictionary = bal[kind]
-	var sp: float = float(row.speed)
-	if balByLevel and float(row.turn) > 0.0 and f != null and S != null and S.powerOn:
-		sp *= SimDetMath.pow(SimPower.flatGrowth, SimPower.level(f))
-	return sp
+	if float(row.overFlat) > 0.0 and f != null and S != null:
+		return float(row.overFlat) * flatOut(S, f) / TPS
+	return float(kinds[kind].speed)
+
+
+## A fighter's own flat out, units a second: the level's top speed in plain stance (section 10), whatever stance he holds.
+static func flatOut(S: SimState, f) -> float:
+	return float(S.powerFlat) * SimDetMath.pow(SimPower.flatGrowth, SimPower.level(f)) * float(f.spd)
+
+
+## Section 10's two rules outside the shot, read by power.gd, fighter.gd and the director: both hold as before unless the model is on and its
+## data turns them off.
+static func stanceIntoFlatOut() -> bool:
+	return not ballistic() or balStanceFlat
+
+
+static func dodgeWindowPasses() -> bool:
+	return not ballistic() or balDodgePasses
 
 
 ## This shot flies by the ballistic model: the model on, its kind has a row, and it is not a mine or a wild deflected shot (step 5).
@@ -369,7 +391,8 @@ static func fire(S: SimState, owner: int, kind: String, o: Dictionary = {}):
 
 ## Ballistic: a seeker's launch. Along the solved lead for its target's velocity (where a shot at this speed meets him if he keeps it; his place now
 ## when it cannot catch him), or along the stick's line when one is given, helped onto the lead by up to 15 degrees. dx, dy: from the shot to its
-## aim point on him (the spray's offset in). Its `left` is the ticks to arrival; its life is that plus its kind's lifeTicks.
+## aim point on him (the spray's offset in). Its `left` is the solved flight time in ticks; its life is that plus its kind's lifeTicks (seekLife
+## "arrivalPlusLife"), or lifeTicks alone ("life").
 static func _aimSeek(sh, t, dx: float, dy: float, sps: float, stick) -> void:
 	var ld: Array = _lead(dx, dy, float(t.vx), float(t.vy), sps)
 	var lx: float = float(ld[0])
@@ -392,9 +415,9 @@ static func _aimSeek(sh, t, dx: float, dy: float, sps: float, stick) -> void:
 	if ul > 0.0:
 		sh.vx = ux / ul * sps
 		sh.vy = uy / ul * sps
-	sh.left = maxi(1, int(ceil(SimDetMath.hypot(dx, dy) / (sps / TPS))))
+	sh.left = maxi(1, int(ceil(ll / (sps / TPS)))) if ll > 0.0 else 1   # the solved flight time at the fire, in ticks
 	sh.total = sh.left
-	sh.life = int(kinds[sh.kind].lifeTicks) + sh.left   # it reaches him from any range in view (E7 under the switch), then has its kind's life to spare
+	sh.life = int(kinds[sh.kind].lifeTicks) + (sh.left if balArrivalLife else 0)   # seekLife: it reaches him from any range in view (E7 under the switch), then has its kind's life to spare
 
 
 ## The solved lead: from a shot at speed sps (units a second) to a point (dx, dy) away that moves at (tvx, tvy), the offset to where they meet if
@@ -1086,6 +1109,8 @@ static func _fly(S: SimState, sh, dt: float) -> Array:
 		var vl: float = SimDetMath.hypot(vx, vy)
 		var dl: float = SimDetMath.hypot(dx, dy)
 		if (dot <= 0.0 and balPass) or vl <= 0.0 or dl <= 0.0:
+			if dot <= 0.0 and dl > 0.0 and (sh.passed & (1 << sh.tgt)) == 0:
+				SimFx.shotHit(S, sh, t, "dodge")   # it passed him without touching: the dodge (section 10: only then)
 			release(S, sh)   # he is behind it (more than 90 degrees off its heading): it stops seeking, and never comes back
 		else:
 			if balLead > 0.0:   # it steers for his place plus leadShare of the lead for his velocity now (Game Design's ruling A)

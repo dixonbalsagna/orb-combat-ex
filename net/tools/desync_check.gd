@@ -89,6 +89,9 @@ func _coverage(seed: int, setup: Dictionary) -> Dictionary:
 	if S.brakeOn and f.brk != null:
 		for k in SimBrake.HASHED:
 			tryField.call("brk." + k, f.brk, k)
+	if S.fleeOn and f.fle != null:
+		for k in SimFlee.HASHED:
+			tryField.call("fle." + k, f.fle, k)
 	if S.formsOn and f.form != null:
 		for k in SimForms.HASHED:
 			tryField.call("form." + k, f.form, k)

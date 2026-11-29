@@ -162,6 +162,10 @@ static func planMelee(S: SimState, ex) -> String:
 	if tp.has("shared"):
 		_scheduleList(ex, tp.shared[key], ctx, 0.0, "")
 	_scheduleList(ex, br[key], ctx, 0.0, "")
+	if String(tp.id) == "pursuit" and String(br.id) == "caught" and SimFlee.caughtIsDecisive(S, D):
+		for b in ex.beats:
+			if b.op == "launch" and b.args is Dictionary:
+				b.args["runDown"] = true   # F6 (the flee rules): caught with his back turned, the catch is decisive (DirMelee.launchBeat)
 	return String(br.favours)
 
 
@@ -316,6 +320,9 @@ static func _pick(e, ctx: Dictionary) -> String:
 static func _penalties(ctx: Dictionary, D) -> void:
 	ctx.defPen = SimWounds.HEAD_DEFENCE if SimWounds.broken(D, SimWounds.HEAD) else 0.0
 	ctx.slipPen = SimWounds.LEGS_SLIP if SimWounds.battered(D, SimWounds.LEGS) else 0.0
+	if D.fle != null:
+		ctx.slipPen = float(ctx.slipPen) + SimFlee.slipPenalty(D)   # the flee rules (F5): a turned back and the wind, with the wounds' (Game Design, grab-and-charges.md section 3)
+		ctx.slipFloor = SimFlee.escFloor   # ... and the escape's floor is kept (_adjust)
 
 
 ## The favours of a branch of the plan's template; the pursuit's slip is the defender's escape.
@@ -340,8 +347,12 @@ static func _adjust(p: float, ctx: Dictionary, fav: String) -> float:
 		return p
 	match fav:
 		"defender", "escape":
+			if fav == "escape" and ctx.has("slipFloor"):
+				return SimMathx.jclamp(p - pen, minf(p, float(ctx.slipFloor)), 1.0)   # the flee rules (F5): the penalties never take the escape under its floor
 			return SimMathx.jclamp(p - pen, 0.0, 1.0)
 		"attacker", "attacker_escape":
+			if fav == "attacker_escape" and ctx.has("slipFloor"):
+				return SimMathx.jclamp(p + pen, 0.0, maxf(p, 1.0 - float(ctx.slipFloor)))   # ... nor the attacker's side over its mirror
 			return SimMathx.jclamp(p + pen, 0.0, 1.0)
 	return p
 

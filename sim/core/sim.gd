@@ -47,6 +47,7 @@ static func dispose(S: SimState, keepWorld: bool = false) -> void:
 ## "names": [name, name] renames them (the mirror arms), "flip": true swaps the spawn sides. {} is the default match.
 ## Fight lanes: "depth": true makes depth physical for this match (S.depthOn).
 ## The air brake: "brake": true turns it on for this match (S.brakeOn).
+## The flee rules and the wind: "flee": true turns them on for this match (S.fleeOn).
 ## One energy model: "power" turns it on or off for this match (S.powerOn); "flatOut" tries another base for flat-out flight, in the data's range, and "travel" another
 ## factor along the line for a send (S.powerTravel, the page's ?travel= slider), in the data's range; "dash" makes LT held fast at
 ## any range (S.dashOn, power.json's dash; only with the model on); "slip" makes a dash let go before tick 6 ease to the slip's speed
@@ -266,6 +267,8 @@ static func _mSetupsA(J: MatchJob) -> void:
 	S.depthOn = setup.get("depth", SimDepth.enabled()) == true   # fighters in depth: the data's switch (data/combat/depth.json), or the setup's own for this match
 	S.brakeOn = setup.get("brake", SimBrake.enabled()) == true   # the air brake: the data's switch (data/fight/brake.json), or the setup's own for this match
 	SimBrake.setup(S)   # each fighter's brake state while the brake is on
+	S.fleeOn = setup.get("flee", SimFlee.enabled()) == true   # the flee rules and the wind: the data's switch (data/fight/vitals.json flee), or the setup's own for this match
+	SimFlee.setup(S)   # each fighter's wind while they are on
 	SimPower.setup(S, setup)   # one energy model: the data's switch (data/fight/power.json), or the setup's "power"; "flatOut" tries another base, "travel" another factor along the line
 	S.kickOn = setup.get("kick", SimKick.enabled()) == true   # the kick and the coin turn: the data's switch (data/fight/kick.json), or the setup's
 	SimKick.setup(S, setup)

@@ -244,7 +244,13 @@ static func fm(S: SimState, m: float) -> float:
 
 
 ## Flat out, far from the rival: the base by level, for his build and with what his stance and wounds do to his speed. Close to the rival the dash is what it always was.
-static func flatSpeed(S: SimState, f, close: float, ramp: float) -> float:
+## stanceMul: the stance's factor in `close`, which flat out leaves out when SimShots.stanceIntoFlatOut() is false (ballistic shots, section 10: flat
+## out is the level's top speed for every stance; the stance keeps its factor on close flight).
+static func flatSpeed(S: SimState, f, close: float, ramp: float, stanceMul: float = 1.0) -> float:
 	var plain: float = 430.0 * f.spd * SimForms.speedMul(S, f) * 2.4
 	var far: float = S.powerFlat * SimDetMath.pow(flatGrowth, level(f)) * f.spd * close / plain
-	return close + (maxf(far, close) - close) * ramp
+	var top: float = close
+	if stanceMul != 1.0:
+		far /= stanceMul
+		top = close / stanceMul   # (the close flight his forms give him counts, without the stance: flat out is the same in every stance)
+	return close + (maxf(far, top) - close) * ramp

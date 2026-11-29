@@ -64,6 +64,10 @@ static var _stSeen := PackedInt32Array()
 static var _stD := PackedFloat64Array()
 static var _stP := PackedFloat64Array()
 static var memoOff: bool = false          # tools: _standing whole on every call, the launch's look over its whole list (launch_cost_check)
+static var _lm: Array = []      # brief 3: this launch's landmarks (atLaunch to atPlanned, one call stack); the planner reads it (landmarkFit)
+static var _lmPv: float = 0.0   # ... the launcher's x as it was asked
+static var _lmPick = null       # ... the landmark the plan fits (atPlanned to atSend)
+static var _lmForce: int = -1   # tools: -1 the data's landmark switch, 0 off, 1 on
 static var _joltDue: Dictionary = {}   # one tick (jolt.yieldToLaunch): a jolt atBlow asked, sent at tick's end; never kept past it
 
 
@@ -93,6 +97,90 @@ static func enabled() -> bool:
 ## Tools: force the switch. -1 goes back to the data's.
 static func setForce(v: int) -> void:
 	_force = v
+
+
+## Brief 3's landmark swing (swing.json landmark.enabled; Game Design, ring-any-angle/game-design.md sections 16 and 16a).
+static func lmOn() -> bool:
+	_ensure()
+	return bool(_d.get("landmark", {}).get("enabled", false)) if _lmForce < 0 else _lmForce == 1
+
+
+static var _warmed: int = 0   # the match World's landmark work was done for (its instance id), so it's done once
+## Brief 3: World's one-off landmark work (WorldLandmarks.warm: the peaks, the building lists) on the first live tick after the load, never in
+## a launch. It changes no answer and no state.
+static func _warm(S: SimState) -> void:
+	if _warmed == S.get_instance_id():
+		return
+	_warmed = S.get_instance_id()
+	WorldLandmarks.warm(S)
+
+
+## Tools: force the landmark switch. -1 goes back to the data's.
+static func setLmForce(v: int) -> void:
+	_lmForce = v
+
+
+## The least swing that runs: the landmark's floor while it is on (the directive: a swing is never subtle), else the data's.
+static func _minDeg() -> float:
+	return float(cfg().landmark.minDeg) if lmOn() else float(cfg().minDeg)
+
+
+## The flight a launch needs for its swing to turn deg under the rate law and be at rest restTicks before contact: SimSwing.mostFor turned round.
+static func _needFor(deg: float) -> float:
+	var d: Dictionary = SimSwing.data()
+	var lc: Dictionary = d.causes.launch
+	var ptick: float = minf(float(lc.peak), float(d.flashRate)) / 60.0
+	var both: float = float(lc["in"]) + float(lc["out"])
+	var tk: float = deg / ptick + 0.5 * both
+	if tk <= both:
+		tk = sqrt(2.0 * deg * both / ptick)
+	return tk / 60.0 + _restSec()
+
+
+## The landmarks a launch can swing to: World's in view from the launcher's point at the pair's height, behind the fight inside Camera's
+## lens (viewHalfDeg either side of straight behind), each with its turn for the way he'll fly (at least the floor) and the flight it needs.
+## In order: the kinds as landmark.order has them, then the bigger skyline, the taller, the smaller turn.
+static func _landmarks(S: SimState, A, D) -> Array:
+	var c: Dictionary = cfg().landmark
+	var fr: Dictionary = _frame(S, float(A.x))
+	var M: Array = fr.M
+	var T: Array = fr.T
+	var N: Array = fr.N
+	var side: int = 1 if float(A.face) >= 0.0 else -1
+	var order: Array = c.get("order", ["city", "town", "peak"])
+	var out: Array = []
+	for L in WorldLandmarks.inView(S, M, maxf(0.0, maxf(float(A.y), float(D.y)))):
+		var q: Array = L.q
+		var phi: float = WorldPlanet.atan2f(float(q[0]) * N[0] + float(q[1]) * N[1] + float(q[2]) * N[2], float(q[0]) * T[0] + float(q[1]) * T[1] + float(q[2]) * T[2]) * 180.0 / SimMathx.PI
+		if phi >= 0.0 or absf(phi + 90.0) > float(c.viewHalfDeg):
+			continue   # in front of the fight (the camera's side), or outside the lens
+		var turn: float = _turnFor(phi, side)
+		var k: int = order.find(String(L.kind))
+		if k < 0 or absf(turn) < float(c.minDeg) or absf(turn) > float(cfg().maxDeg):
+			continue
+		var d: float = WorldPlanet.acosf(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R
+		out.append({"id": int(L.id), "kind": String(L.kind), "turn": turn, "d": d, "rad": float(L.rad), "count": int(L.count), "top": float(L.top), "need": _needFor(absf(turn)), "k": k, "s": 100.0})
+	out.sort_custom(func(a, b): return int(a.k) < int(b.k) or (int(a.k) == int(b.k) and (int(a.count) > int(b.count) or (int(a.count) == int(b.count) and (float(a.top) > float(b.top) or (float(a.top) == float(b.top) and absf(float(a.turn)) < absf(float(b.turn))))))))
+	return out
+
+
+## A launch candidate with no target of its own (Game Design section 16): the base kinds the planner offers anywhere, not a place it arrives
+## at (DirVisit), a building it's aimed into, or ground it lands on by name.
+static func _noTarget(k: Dictionary) -> bool:
+	return ["UPPERCUT", "DRIVE DOWN", "CRATER SLAM", "SMASH ACROSS"].has(String(k.get("name", ""))) and not k.has("arrive") and not k.has("brunt") and not k.has("land")
+
+
+## The planner's fit term (section 16a; launch.json landmarkFit): a candidate with no target whose planned flight lasts at least a landmark's
+## needed time gets that landmark's kind's bonus, the best landmark it fits, once. 0 with the switch off, with no landmark, or for any other.
+static func landmarkFit(_S: SimState, k: Dictionary) -> float:
+	if _lm.is_empty() or not lmOn() or not (k.get("p") is Dictionary) or not _noTarget(k):
+		return 0.0
+	var t: float = float(k.p.get("t", 0.0))
+	var bonus: Dictionary = DirLaunch.data().get("landmarkFit", {}).get("bonus", {})
+	for L in _lm:
+		if t >= float(L.need):
+			return float(bonus.get(String(L.kind), 0.0))
+	return 0.0
 
 
 ## A field world, the switch on. Nothing else has a line to turn.
@@ -373,7 +461,7 @@ static func candidates(S: SimState, pv: float, side: int, cap: float, reach: flo
 	var P = _planet(S)
 	var fr: Dictionary = _frame(S, pv)
 	var out: Array = []
-	var minDeg: float = float(c.minDeg)
+	var minDeg: float = _minDeg()
 	var kinds: Dictionary = c.get("kindScore", {})
 	for pl in places(S, P, fr, reach * float(c.fit.window)):
 		var t: float = _turnFor(float(pl.phi), side)
@@ -730,9 +818,19 @@ static func _launchPick(S: SimState, A, D, force: float):
 
 ## A launch, before chooseLaunch (DirMelee.launchBeat, chase's catch): pick the line; the plan runs on it. With no pick and a
 ## swing running, the plan runs on the line that one ends on.
-static func atLaunch(S: SimState, A, D, force: float) -> void:
+static func atLaunch(S: SimState, A, D, force: float, tilt: int = 0) -> void:
 	_plan = null
+	_lm = []
+	_lmPick = null
 	if not on(S):
+		return
+	if lmOn():
+		# brief 3: the landmarks behind the fight go to the planner; the swing is decided by its pick (atPlanned). A stick held down keeps it here.
+		if restRule(S) == "" and _flyingByChoice(S) == null and tilt != 4 and tilt != 5 and tilt != 6:   # (no force floor: the planned flight decides what fits)
+			_lm = _landmarks(S, A, D)
+			_lmPv = float(A.x)
+		if S.swing.active:
+			_planOn(S, SimSwing.frameAt(S, int(ceil(float(S.swing.ticks) - float(S.swing.tau)))), float(D.x))
 		return
 	if restRule(S) == "" and _flyingByChoice(S) == null and force >= float(cfg().fit.minForce):
 		_plan = _launchPick(S, A, D, force)
@@ -747,6 +845,18 @@ static func atLaunch(S: SimState, A, D, force: float) -> void:
 ## The plan is made. A knock-back or no flight sends him nowhere: the pick is dropped.
 static func atPlanned(S: SimState, best: Dictionary) -> void:
 	_planOff(S)
+	if lmOn():
+		_lmPick = null
+		if not _lm.is_empty() and best.get("p") is Dictionary and _noTarget(best):
+			var t: float = float(best.p.get("t", 0.0))
+			for L in _lm:
+				if t >= float(L.need):
+					_lmPick = {"top": L, "t": t, "pv": _lmPv}   # the first in order whose turn its flight fits
+					break
+		if not _lm.is_empty():
+			var L0: Dictionary = _lm[0]
+			SimEvents.feed(S, "SWING landmark", (String(L0.kind) + "#" + str(int(L0.id)) + " " + _sign(float(L0.turn)) + str(int(round(float(L0.turn)))) + " deg, needs " + _n(float(L0.need)) + " s") + "; " + String(best.get("name", "")) + (" flies " + _n(float(best.p.get("t", 0.0))) + " s" if best.get("p") is Dictionary else "") + ("; takes " + String(_lmPick.top.kind) + "#" + str(int(_lmPick.top.id)) if _lmPick != null else ("; aimed: no swing" if not _noTarget(best) else "; doesn't fit: no swing")))
+		_lm = []
 	if _plan == null:
 		return
 	if String(best.get("name", "")) == "KNOCK BACK" or not (best.get("p") is Dictionary):
@@ -755,6 +865,21 @@ static func atPlanned(S: SimState, best: Dictionary) -> void:
 
 ## The send: the core starts it as the hit-stop ends, and it's at rest before contact, by the plan's own time.
 static func atSend(S: SimState, A, D, best: Dictionary) -> void:
+	if lmOn():
+		if on(S) and String(best.get("name", "")) == "BUILDING SMASH":
+			_s(S, W_SENDS, _g(S, W_SENDS) + 1)
+			_s(S, W_SENT, DirBrawl._now(S) + 1)
+		var lp = _lmPick
+		_lmPick = null
+		_plan = null
+		if lp == null or not on(S):
+			return   # brief 3: no landmark the pick fits: no swing (never one under the floor, never a jolt)
+		var top: Dictionary = lp.top
+		var p = best.get("p")
+		var t: float = float(p.get("t", lp.t)) if p is Dictionary else float(lp.t)
+		var restBy: int = int(round(t * DirData.TICKS_PER_SEC)) - int(cfg().restTicks)
+		_take(S, "launch", A, top, {"deg": float(top.turn), "cause": "launch", "pivotX": float(lp.pv), "restBy": maxi(1, restBy), "later": true}, "launcher")
+		return
 	if on(S) and String(best.get("name", "")) == "BUILDING SMASH":
 		_s(S, W_SENDS, _g(S, W_SENDS) + 1)
 		_s(S, W_SENT, DirBrawl._now(S) + 1)
@@ -820,7 +945,7 @@ static func _offer(S: SimState, cause: String, A, D, t: float, reach: float, fix
 ## A heavy landing (a charged blow, a launcher, a knock-back; never a light or a medium): the small class (section 10). Its
 ## sign is the score's, its size the blow's weight, 0 to 1. It starts on the hit-stop's release.
 static func atBlow(S: SimState, A, D, weight: float) -> void:
-	if not on(S) or restRule(S) != "" or _flyingByChoice(S) != null or S.swing.active:
+	if not on(S) or restRule(S) != "" or _flyingByChoice(S) != null or S.swing.active or lmOn():   # (brief 3: no swing under the floor, so no jolt)
 		return
 	var c: Dictionary = cfg()
 	var j: Dictionary = c.jolt
@@ -877,7 +1002,7 @@ static func atImpact(S: SimState, A, D, bi: int) -> void:
 		return
 	var sn: float = clampf(float(ax.alongSin), -1.0, 1.0)
 	var deg: float = clampf(WorldPlanet.atan2f(sn, sqrt(maxf(0.0, 1.0 - sn * sn))) * 180.0 / SimMathx.PI, -float(c.maxDeg), float(c.maxDeg))
-	if absf(deg) < float(cfg().minDeg) or not _beats(S, float(c.score), deg):
+	if absf(deg) < _minDeg() or not _beats(S, float(c.score), deg):
 		return
 	_take(S, "slam", A, {"turn": deg, "id": -1, "kind": "street", "s": float(c.score)}, {"deg": deg, "cause": "slam", "pivotX": float(D.x), "rate": float(c.rate)}, "contact")
 
@@ -1041,7 +1166,7 @@ static func _nudgeEnd(S: SimState, offList: bool) -> void:
 ## Once a live tick.
 static func _nudgeTick(S: SimState) -> void:
 	var c: Dictionary = cfg().get("nudge", {})
-	if not bool(c.get("enabled", false)):
+	if not bool(c.get("enabled", false)) or lmOn():   # (brief 3: no swing under the floor, so no nudge)
 		return
 	var now: int = DirBrawl._now(S)
 	var f = _flyer(S)
@@ -1128,6 +1253,8 @@ static func tick(S: SimState, dt: float) -> void:
 	_joltDue = {}
 	if dt <= 0.0 or not on(S):
 		return
+	if lmOn():
+		_warm(S)
 	var sw = S.swing
 	var waiting: int = _g(S, W_PDEG)
 	if waiting != 0:

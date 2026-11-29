@@ -1,0 +1,52 @@
+{
+  "schema": "fight.vitals/1",
+  "_note": "Simulation, 2026-11-28: the vitals (Game Design, docs/design/energy-stamina-body.md). Built so far: the flight piece of stamina (the wind: flat-out flight spends it, resting refills it, winded flat-out flight is slower) and the flee rules (docs/design/grab-and-charges.md section 3; energy-stamina-body.md section 13), all behind flee.enabled, off. The rest of the stamina loop (the 0.7 rule, the slip, the guard's cost, the plain blows' refill, the ceiling by tier, a form's refill) and its own switch come with A-ENERGY-01, and their keys join this file then. sim/core/flee.gd.",
+  "stamina": {
+    "_note": "The wind. max: a full meter. Flat-out flight (LT held, the stick past flatOutStick) spends flatOutPerSec within flatOutWithin units of the rival (row 13), and at any distance while opening the gap (flee.flatOutWhenOpening). Resting refills regenPerSec x (bodyRegen[0] + bodyRegen[1] x the body share), x legsBatteredMul with the legs battered, x restInExchange inside the running exchange (row 4). At 0 he is winded: flat-out flight x winded.flightMul, until the wind is back to winded.recoverAt (row 5). Flight stops spending at 0 and owes no energy (row 20).",
+    "max": 100,
+    "regenPerSec": 12,
+    "bodyRegen": [
+      0.6,
+      0.6
+    ],
+    "legsBatteredMul": 0.85,
+    "restInExchange": 0,
+    "flatOutPerSec": 6,
+    "flatOutWithin": 4500,
+    "flatOutStick": 0.5,
+    "winded": {
+      "flightMul": 0.8,
+      "recoverAt": 15
+    }
+  },
+  "flee": {
+    "_note": "Game Design's flee rules F1 to F4 (grab-and-charges.md section 3). Opening the gap: free and under his own control, his stick away, with at least minOpenSpeed units a second of his velocity along the shortest arc away from the rival; sends never count. F1 flat out spends the wind at any distance while opening the gap (flatOutWhenOpening). F2 the wind doesn't rest while opening the gap (restWhenOpening false). F3 his energy's free regen is energy.regenWhenOpening while opening the gap beyond energy.beyondBh. F4 his guard doesn't hold from turnedBack.afterTicks ticks of opening the gap and for turnTicks after he stops; the count stops at afterTicks, a free tick not opening drains drainPerTick off it (M1), and it holds while he isn't under his own control. F5 the escape rolls (the pursuit's slip, the beam's escape) take escape.turnedBack off his chance while his back is turned and escape.winded while he is winded, with the wounds' penalties, and the stack never takes a chance under escape.floor (the pursuit's own 0.05). A slip's own flight never counts as opening the gap. Needs the ballistic follow-up (s10) in the tree; works with shots.json ballistic on or off. F6 (Game Design 22a1f0af; Encounter builds it, reading SimFlee.brinkOpensOnTurn and SimFlee.caughtIsDecisive): brink.turnedBackOpens, a fighter on the brink whose back is turned is opened at once; brink.caughtIsDecisive, a caught pursuit is decisive against a turned back (\"turnedBack\"), against anyone on the brink (\"brink\", the lever) or never (\"none\"). F7 (Game Design a6d89a8f): wounds.fadeWhenTurned false, no wear fades (out, breath) while his back is turned; wounds.turnedBackToCore, a blow or shot that lands in a turned back wears the core where it would have gone to another part, its wear x wounds.turnedBackWearMul (the lever: 1.5).",
+    "enabled": false,
+    "minOpenSpeed": 600,
+    "flatOutWhenOpening": true,
+    "restWhenOpening": false,
+    "energy": {
+      "beyondBh": 12.5,
+      "regenWhenOpening": 0
+    },
+    "turnedBack": {
+      "afterTicks": 90,
+      "turnTicks": 12,
+      "drainPerTick": 3
+    },
+    "escape": {
+      "turnedBack": 0.25,
+      "winded": 0.1,
+      "floor": 0.05
+    },
+    "brink": {
+      "turnedBackOpens": true,
+      "caughtIsDecisive": "turnedBack"
+    },
+    "wounds": {
+      "fadeWhenTurned": false,
+      "turnedBackToCore": true,
+      "turnedBackWearMul": 1.0
+    }
+  }
+}

@@ -400,8 +400,9 @@ static func hit(S: SimState, sh, f) -> bool:
 		SimDamage.hit(S, null, by, f, sh.dmg, {"kind": "blast", "weight": "medium", "ignoreStance": true, "stop": float(c.stopTicks) / DirData.TICKS_PER_SEC, "shake": 7.0})
 		SimFx.shotHit(S, sh, f, "buried")
 		return true
-	# The dodge: inside his dodge window he lets it pass, and it flies on.
-	if f.state != "launched" and f.state != "down" and f.stunTicks <= 0 and S.tick - f.act.dodgeTick < SimAct.dodgeWindow:
+	# The dodge: inside his dodge window he lets it pass, and it flies on. (Ballistic shots, section 10: not with dodgeWindowPasses off: a shot
+	# that touches him hits, and a dodge beats it only by where it moved him.)
+	if SimShots.dodgeWindowPasses() and f.state != "launched" and f.state != "down" and f.stunTicks <= 0 and S.tick - f.act.dodgeTick < SimAct.dodgeWindow:
 		SimFx.shotHit(S, sh, f, "dodge")
 		return false
 	# The perfect block: the guard press that marked it. The shot turns round and seeks the one who fired it.

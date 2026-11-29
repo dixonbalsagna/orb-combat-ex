@@ -93,6 +93,7 @@ var kickOn: bool = false              # the kick and the coin turn (sim/core/kic
 var kickInstant: float = 0.8          # ... its share of top speed on the first tick: the data's, or the setup's "instant"
 var kickClimb: int = 8                # ... and its ticks to top speed: the data's, or the setup's "climbTicks"
 var brakeOn: bool = false             # the air brake (sim/core/brake.gd): data/fight/brake.json's switch, or the setup's "brake"; off
+var fleeOn: bool = false              # the flee rules and the wind (sim/core/flee.gd): data/fight/vitals.json's flee switch, or the setup's "flee"; off
 var formsOn: bool = false             # forms (sim/core/forms.gd): the Protagonist's five steps and the slingshot (data/fight/forms.json, or the setup's "forms"); off
 var flightOn: bool = false            # the launch's curve (sim/core/flight.gd): data/fight/flight.json's switch, or the setup's "flight"; off
 var hitstopOn: bool = false           # hit-stop by weight (sim/core/hitstop.gd): data/fight/hitstop.json's switch, or the setup's "hitstop"; off
@@ -1071,6 +1072,18 @@ class BrakeState:
 	var told: bool = false     # this send's "ready" was told (the first tick he could brake: Controls' brake_ready)
 
 
+## A fighter's wind and flee state while S.fleeOn (sim/core/flee.gd).
+class FleeState:
+	var wind: float = 100.0    # the wind (stamina's flight piece), 0 to stamina.max
+	var winded: bool = false   # at 0 until it is back to recoverAt: flat-out flight is slower
+	var openT: int = 0         # the count of opening the gap: +1 a tick opening, up to turnedBack.afterTicks; -drainPerTick a free tick not opening
+	var backLeft: int = 0      # ticks his back stays turned after he stops
+	var back: bool = false     # his back is turned: the guard doesn't hold (read at the next tick's intent gate)
+	var opening: bool = false  # this tick: opening the gap by his own flight
+	var far: bool = false      # this tick: beyond energy.beyondBh of the rival
+	var spent: bool = false    # this tick: flat-out flight spent wind
+
+
 class Fighter:
 	var name: String = ""
 	var role: String = ""
@@ -1125,6 +1138,7 @@ class Fighter:
 	var style = null                 # M1: StyleState (sim/core/mood.gd)
 	var kik = null                   # the kick: KickState while S.kickOn (sim/core/kick.gd), null otherwise
 	var brk = null                   # the air brake: BrakeState while S.brakeOn (sim/core/brake.gd), null otherwise
+	var fle = null                   # the flee rules and the wind: FleeState while S.fleeOn (sim/core/flee.gd), null otherwise
 	var form = null                  # forms: FormState while S.formsOn (sim/core/forms.gd), null otherwise
 	var flt = null                   # the launch's curve: FlightState while S.flightOn (sim/core/flight.gd), null otherwise
 	var rics: int = 0                # ricochets (glances and plants) in this send's row (sim/core/ricochet.gd); hashed only while S.ricOn

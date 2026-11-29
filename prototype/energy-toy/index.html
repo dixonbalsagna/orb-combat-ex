@@ -242,23 +242,27 @@ void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)
 const COMMON = `#version 300 es
 precision highp float;
 uniform vec2 uRes;
-float h11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
-float h21(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-vec2 h22(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.xx + p3.yz) * p3.zy); }
+// the project's own hash, as the game's (render/shaders/own_hash.gdshaderinc): the float's bits folded by a multiply and xor-shifts; multipliers and seed are words of sha1("Meridian rendering hash")
+uint ownMix(uint h){ h ^= h >> 16u; h *= 0x76f3ff6fu; h ^= h >> 13u; h *= 0xd173d7a9u; h ^= h >> 16u; return h; }
+float h11(float p){ return float(ownMix(floatBitsToUint(p) + 0xc0c2d6afu) >> 8u) / 16777216.0; }
+float h21(vec2 p){ uvec2 b = floatBitsToUint(p); return float(ownMix(ownMix(b.x + 0xc0c2d6afu) ^ b.y) >> 8u) / 16777216.0; }
+vec2 h22(vec2 p){ return vec2(h21(p), h21(p + vec2(37.25, 11.75))); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
 float fbm(vec2 p){ float a = .5, s = 0.; for(int i = 0; i < 4; i++){ s += a * vnoise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= .5; } return s; }
 float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h11(i), h11(i + 1.), f); }
 float fbm1(float x){ return .5 * n1(x) + .25 * n1(x * 2.03 + 7.) + .125 * n1(x * 4.01 + 3.) + .0625 * n1(x * 8.1 + 1.); }
-float sdCap(vec2 p, vec2 a, vec2 b, float r){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0., 1.); return length(pa - ba * h) - r; }
-float smin(float a, float b, float k){ float h = clamp(.5 + .5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
+// the distance to a thick segment: project the point onto it, then measure (our own)
+float capsuleDist(vec2 p, vec2 a, vec2 b, float r){ vec2 ab = b - a; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0., 1.); return distance(p, a + ab * t) - r; }
+// a soft minimum through the exponentials (our own): dips k / 4 where the two are equal
+float softMin(float a, float b, float k){ float s = k * .3607; return min(a, b) - s * log(1. + exp(-abs(a - b) / s)); }
 // the plain stand-in figure: a head, a body, two arms, two legs
 float figure(vec2 p){
   float d = length(p - vec2(0., .44)) - .105;
-  d = smin(d, sdCap(p, vec2(0., .27), vec2(0., -.02), .115), .05);
+  d = softMin(d, capsuleDist(p, vec2(0., .27), vec2(0., -.02), .115), .05);
   p.x = abs(p.x);
-  d = smin(d, sdCap(p, vec2(.15, .27), vec2(.26, -.03), .045), .04);
-  d = smin(d, sdCap(p, vec2(.065, -.08), vec2(.11, -.52), .055), .04);
+  d = softMin(d, capsuleDist(p, vec2(.15, .27), vec2(.26, -.03), .045), .04);
+  d = softMin(d, capsuleDist(p, vec2(.065, -.08), vec2(.11, -.52), .055), .04);
   return d;
 }
 // three panels in one picture: 0 the aura (left half), 1 the beam (top right), 2 the blast (bottom right)
@@ -312,7 +316,7 @@ Geo geoOf(vec2 p, int pn){
     float an = atan(p.x, p.y - g.c.y);
     g.al = (abs(an) + .22 * sin(an)) * g.R;   // mirrored, then skewed: no seam under the body, and the two sides still differ
   } else if(pn == 1){
-    g.d = min(length(p - BEAM0) - .15, sdCap(p, BEAM0, vec2(2.2, BEAM0.y), .075));
+    g.d = min(length(p - BEAM0) - .15, capsuleDist(p, BEAM0, vec2(2.2, BEAM0.y), .075));
     g.c = vec2(.2, BEAM0.y);
     g.cp = vec2(clamp(p.x, BEAM0.x, 2.2), BEAM0.y);
     g.top = vec2(.2, .28); g.R = .32;
@@ -445,7 +449,7 @@ float glyph(vec2 r, float form, float h, float T){
     for(int k = 0; k < 3; k++){
       vec2 a = (floor(h22(vec2(h * 91. + float(k), 1.)) * 3.) - 1.) * .2;
       vec2 b = (floor(h22(vec2(h * 57. + float(k), 2.)) * 3.) - 1.) * .2;
-      v = max(v, smoothstep(.04, .005, sdCap(r, a, b, 0.)));
+      v = max(v, smoothstep(.04, .005, capsuleDist(r, a, b, 0.)));
     }
     v = max(v, .5 * smoothstep(.03, 0., abs(length(r) - .36)));
   }
@@ -699,7 +703,7 @@ void main(){
   vec3 c = backdrop(p, pn);
   float fd = 9.;
   if(pn == 0) fd = figure((p - FIG0) / FIGS) * FIGS;
-  else if(pn == 1){ fd = figure((p - FIG1) / .8) * .8; fd = smin(fd, sdCap(p, FIG1 + vec2(.12, .21), BEAM0 - vec2(.1, 0.), .034), .03); }
+  else if(pn == 1){ fd = figure((p - FIG1) / .8) * .8; fd = softMin(fd, capsuleDist(p, FIG1 + vec2(.12, .21), BEAM0 - vec2(.1, 0.), .034), .03); }
   float fm = smoothstep(.006, -.006, fd);
   vec4 Lt = texture(uL, uv);
   vec3 L = Lt.rgb * uLim;

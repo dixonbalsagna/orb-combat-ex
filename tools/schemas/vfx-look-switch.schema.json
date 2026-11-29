@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/vfx-look-switch",
+  "title": "L3 look switch (version 1)",
+  "description": "data/look/look.json: the look_profiles switch of the one-aura trial, the fighter who wears a look and which preset (docs/vfx/look-l3.md). Drawing only. Version field: version. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "required": [
+    "version",
+    "enabled",
+    "fighter",
+    "look"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  },
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "fighter": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z_]*$"
+    },
+    "look": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,40}$"
+    }
+  }
+}

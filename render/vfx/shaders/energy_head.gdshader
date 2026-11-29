@@ -17,10 +17,10 @@ const float HALO_W = 1.7;            // and its width
 varying vec4 v_custom;
 varying vec4 v_col;
 
+#include "res://render/shaders/own_hash.gdshaderinc"      // the project's one hash (it replaced a copied one: Legal RL-292)
+
 float h21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+	return own_hash2(p);
 }
 
 float vn(vec2 p) {
@@ -30,19 +30,32 @@ float vn(vec2 p) {
 	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// Hue, saturation and value from red, green and blue, and back, written from the definitions (Legal RL-294: our own in place of a copied pair).
 vec3 rgb2hsv(vec3 c) {
-	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
-	vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
-	vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
-	float d = q.x - min(q.w, q.y);
-	float e = 1.0e-10;
-	return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+	float high = max(c.r, max(c.g, c.b));
+	float span = high - min(c.r, min(c.g, c.b));
+	float turn = 0.0;
+	if (span > 1.0e-6) {
+		if (high == c.r) {
+			turn = (c.g - c.b) / span;              // between magenta and yellow
+		} else if (high == c.g) {
+			turn = 2.0 + (c.b - c.r) / span;        // between yellow and cyan
+		} else {
+			turn = 4.0 + (c.r - c.g) / span;        // between cyan and magenta
+		}
+		turn = fract(turn / 6.0);
+	}
+	return vec3(turn, high > 1.0e-6 ? span / high : 0.0, high);
+}
+
+// one channel of the colour: n is the channel's place on the wheel of six (red 5, green 3, blue 1)
+float hsv_channel(float n, vec3 c) {
+	float k = mod(n + c.x * 6.0, 6.0);
+	return c.z - c.z * c.y * clamp(min(k, 4.0 - k), 0.0, 1.0);
 }
 
 vec3 hsv2rgb(vec3 c) {
-	vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
-	vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
-	return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+	return vec3(hsv_channel(5.0, c), hsv_channel(3.0, c), hsv_channel(1.0, c));
 }
 
 void vertex() {

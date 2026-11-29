@@ -277,6 +277,13 @@ static func _beamStopped(S: SimState) -> void:
 			return
 
 
+## The warned computer's dodge rate: aiDodge for the run's level (DirAI.level, as the director reads the level elsewhere; the data's own
+## level when the run sets none). It read the data's level only, so every run dodged at Medium's rate.
+static func aiDodgeRate() -> float:
+	var lv: String = DirAI.level if DirAI.level != "" else String(DirAI.skill().get("level", "medium"))
+	return float(cfg().get("aiDodge", {}).get(lv, 0.0))
+
+
 ## Whoever is first on a beam's line from the other fight is told, once, from that moment (Game Design: diving onto the line gives you
 ## less time). The AI answers with a dodge at its level's aiDodge rate, drawn once a warning.
 static func _warn(S: SimState, f) -> void:
@@ -290,8 +297,7 @@ static func _warn(S: SimState, f) -> void:
 	SimFx.cue(S, f, "beam_warn", String(b.A.keys) if b.A != null else "", "")
 	var answers: bool = false
 	if f.ai != null:
-		var rates: Dictionary = cfg().get("aiDodge", {})
-		var rate: float = float(rates.get(String(DirAI.skill().get("level", "medium")), 0.0))
+		var rate: float = aiDodgeRate()
 		answers = SimRng.keyed(int(S.game.seed), "outside.warn", S.tick * 8 + S.fighters.find(f)) < rate
 	_s(f, O_WARN, 2 if answers else 1)
 

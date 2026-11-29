@@ -280,9 +280,15 @@ static func _startStruggle(S: SimState, ex, variant: String, dAdd: float) -> voi
 	c.dur = float(endTicks) / DirData.TICKS_PER_SEC
 	c.aw = head >= 0.0
 	c.mid = clampf(0.5 + head + DirBeamPlay.meetShift(), 0.0, 1.0)   # a fire-back starts where the fronts meet
+	var cc: Dictionary = DirBeamSpace.cfg().get("clash", {})
+	var sm: float = float(cc.get("startMin", 0.25))
 	if DirBeamSpace.meetMid >= 0.0:
-		var sm: float = float(DirBeamSpace.cfg().get("clash", {}).get("startMin", 0.25))
 		c.mid = clampf(DirBeamSpace.meetMid + head, sm, 1.0 - sm)   # in space: where the fronts met, plus power's head start, never so near a fighter that it's over before he can push
+	if DirBeamSpace.on() and String(cc.get("startAt", "meet")) == "middle":
+		# N1, and Game Design's ruling on the old fire-back (2026-11-28): under the trial every struggle starts at the middle plus power's
+		# head start, wherever the fronts met; a late answer's shift toward the answerer is dropped. The point is the start from the first
+		# tick: VFX draws the knot from beam_meet's raw place to it over the count-in (clash.easeToStart "countIn", docs/vfx knot-slide)
+		c.mid = clampf(0.5 + head, sm, 1.0 - sm)
 	S.game.clash = c
 	DirCalm.atSetPiece(S, ex, S.tick + endTicks + int(round(DirData.TICKS_PER_SEC)))   # (rulings-2026-10-23 3: its end is a calm moment; ask now)
 	SimFx.banner(S, "BEAM STRUGGLE", "#ffffff", 1.2)

@@ -501,6 +501,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/hold_answer_check.gd'
       - name: 'Ballistic shots (behind its switch: seekers, lobs, the charged crater, cover; the golden unmoved with it off; Simulation brief 4, about 4 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/ballistic_check.gd'
+      - name: 'Beam trial (behind its switch: the beam plays in the space between the fighters, struggles, fire-back, the computer fires its own; CI size, about 3 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/beam_trial_check.gd -- --ci'
+      - name: 'Grab and charges (behind its switch: grab-charge, the answers to a hold, runners and the brink; CI size, about 3 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/grab_charge_check.gd -- --ci'
 
   godot-roll-render-b:
     name: Godot headless checks 3 of 3, b (render determinism, sweeps, mode smoke)

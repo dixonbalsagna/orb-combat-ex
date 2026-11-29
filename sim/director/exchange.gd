@@ -1081,12 +1081,21 @@ static func flowCut(chance: float, W) -> float:
 	return minf(chance, maxf(float(fl.get("contestFloor", 0.0)), chance - flowEdge(W) / 100.0))
 
 
+## F6 (Game Design, grab-and-charges.md section 3, behind the flee switch): the finisher keeps its contest, and the chance to survive
+## it takes F5's penalties (a turned back, the wind: SimFlee.slipPenalty) and never goes under the escape's floor (flee.escape.floor,
+## 0.05), a chance already under it staying as it is. The rules off, or no flee state: the chance as it was, bit for bit.
+static func fleeCut(S: SimState, L, chance: float) -> float:
+	if not S.fleeOn or L.fle == null:
+		return chance
+	return SimMathx.jclamp(chance - SimFlee.slipPenalty(L), minf(chance, SimFlee.escFloor), 1.0)
+
+
 ## The contest roll (one S.rng draw): survive with CONTEST_BASE, less CONTEST_TILT per minute past CONTEST_TILT_AT.
 static func _opContest(S: SimState, ex, a) -> void:
 	var W = ex.A if a.w == "A" else ex.D
 	var L = ex.D if a.w == "A" else ex.A
 	var late: float = SimMathx.jmax(0.0, (S.T - CONTEST_TILT_AT) / 60.0)
-	var chance: float = flowCut(SimMathx.jmax(0.0, CONTEST_BASE - CONTEST_TILT * late), W)
+	var chance: float = fleeCut(S, L, flowCut(SimMathx.jmax(0.0, CONTEST_BASE - CONTEST_TILT * late), W))   # (F6: the flee rules' penalties)
 	if S.game.timeCap:
 		chance = 0.0   # Q10 (granted; spec-wounds.md section 5): no survival from the time cap; the draw is kept
 	var survived: bool = S.rng.next() < chance
@@ -1206,6 +1215,7 @@ static func _opContestBranch(S: SimState, ex, a) -> void:
 	chance -= float(cs.get("rallyPenalty", 0.0)) * float(L.rallies)
 	chance = flowCut(chance, W)   # sections 22 and 23: the flow the winner held as his finisher started
 	chance = SimMathx.jmax(float(cs.floor), chance)
+	chance = fleeCut(S, L, chance)   # F6: the flee rules' penalties, to the escape's floor
 	if S.game.timeCap:
 		chance = 0.0   # Q10 (granted; spec-wounds.md section 5): no survival from the time cap; the draw is kept
 	var survived: bool = S.rng.next() < chance

@@ -1,0 +1,246 @@
+{
+ "version": 1,
+ "_note": "L3's subset of the energy toy's catalogue (prototype/energy-toy/index.html), only what the four trial looks use; L1 brings the rest. code is the shader's number (the toy's). Slider ranges are the widest any tier opens (all unlocked for the alpha).",
+ "maxLayers": 5,
+ "shapes": [
+  {
+   "id": "shell",
+   "tier": "common",
+   "code": 0
+  },
+  {
+   "id": "sparks",
+   "tier": "common",
+   "code": 1
+  },
+  {
+   "id": "rings",
+   "tier": "common",
+   "code": 3
+  },
+  {
+   "id": "cloud",
+   "tier": "common",
+   "code": 4
+  },
+  {
+   "id": "arcs",
+   "tier": "rare",
+   "code": 2
+  },
+  {
+   "id": "forms",
+   "tier": "rare",
+   "code": 6
+  },
+  {
+   "id": "filaments",
+   "tier": "exotic",
+   "code": 7
+  }
+ ],
+ "behaviours": [
+  {
+   "id": "jump",
+   "tier": "common",
+   "code": 0
+  },
+  {
+   "id": "ripple",
+   "tier": "common",
+   "code": 2
+  },
+  {
+   "id": "float",
+   "tier": "common",
+   "code": 3
+  },
+  {
+   "id": "rain",
+   "tier": "common",
+   "code": 4
+  },
+  {
+   "id": "hug",
+   "tier": "common",
+   "code": 6
+  },
+  {
+   "id": "arc",
+   "tier": "rare",
+   "code": 1
+  }
+ ],
+ "materials": [
+  {
+   "id": "glow",
+   "tier": "common",
+   "code": 0
+  },
+  {
+   "id": "smoke",
+   "tier": "common",
+   "code": 1
+  },
+  {
+   "id": "plasma",
+   "tier": "rare",
+   "code": 2
+  },
+  {
+   "id": "ink",
+   "tier": "rare",
+   "code": 8
+  },
+  {
+   "id": "dark",
+   "tier": "exotic",
+   "code": 4
+  },
+  {
+   "id": "prism",
+   "tier": "exotic",
+   "code": 5
+  }
+ ],
+ "palettes": [
+  {
+   "id": "azure",
+   "tier": "common",
+   "a": [0.45, 0.65, 0.9],
+   "b": [0.45, 0.33, 0.1],
+   "c": [1, 1, 1],
+   "d": [0.5, 0.5, 0.5]
+  },
+  {
+   "id": "gold",
+   "tier": "common",
+   "a": [0.95, 0.75, 0.3],
+   "b": [0.05, 0.2, 0.25],
+   "c": [1, 1, 1],
+   "d": [0.5, 0.5, 0.5]
+  },
+  {
+   "id": "viridian",
+   "tier": "common",
+   "a": [0.3, 0.8, 0.4],
+   "b": [0.3, 0.2, 0.3],
+   "c": [1, 1, 1],
+   "d": [0.5, 0.5, 0.5]
+  },
+  {
+   "id": "violet",
+   "tier": "common",
+   "a": [0.6, 0.3, 0.85],
+   "b": [0.35, 0.3, 0.15],
+   "c": [1, 1, 1],
+   "d": [0.5, 0.5, 0.5]
+  },
+  {
+   "id": "anomaly",
+   "tier": "mythic",
+   "a": [0.5, 0.5, 0.5],
+   "b": [0.5, 0.5, 0.5],
+   "c": [2, 3, 1],
+   "d": [0.1, 0.5, 0.9]
+  }
+ ],
+ "sliders": [
+  {
+   "id": "power",
+   "def": 0.7,
+   "min": 0.1,
+   "max": 1
+  },
+  {
+   "id": "size",
+   "def": 1.0,
+   "min": 0.3,
+   "max": 3
+  },
+  {
+   "id": "speed",
+   "def": 0.8,
+   "min": 0,
+   "max": 3
+  },
+  {
+   "id": "density",
+   "def": 0.8,
+   "min": 0.2,
+   "max": 2
+  },
+  {
+   "id": "reach",
+   "def": 0.8,
+   "min": 0.3,
+   "max": 2
+  },
+  {
+   "id": "erratic",
+   "def": 0.0,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "vibrate",
+   "def": 0.0,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "detail",
+   "def": 0.5,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "form",
+   "def": 0.1,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "spin",
+   "def": 0.0,
+   "min": -2,
+   "max": 2
+  },
+  {
+   "id": "hue",
+   "def": 0.0,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "spread",
+   "def": 0.4,
+   "min": 0,
+   "max": 2
+  },
+  {
+   "id": "cycle",
+   "def": 0.0,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "twist",
+   "def": 0.0,
+   "min": -1.5,
+   "max": 1.5
+  },
+  {
+   "id": "warp",
+   "def": 0.0,
+   "min": 0,
+   "max": 1
+  }
+ ],
+ "defaults": {
+  "shape": "shell",
+  "behaviour": "jump",
+  "material": "glow",
+  "palette": "azure"
+ }
+}

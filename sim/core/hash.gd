@@ -198,6 +198,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 		_obj(out, act, ["v2", "guardSince", "dodgeTick", "dodgeCool", "burstCool", "mode", "assist", "formReady", "burstFired", "breakIn", "flow"])
 		if S.brakeOn:   # the air brake: only when on, so a match without it hashes as before
 			_obj(out, f.brk, SimBrake.HASHED)
+		if S.fleeOn:   # the flee rules and the wind: only when on, so a match without them hashes as before
+			_obj(out, f.fle, SimFlee.HASHED)
 		if S.kickOn:   # the kick: only when on, so a match without it hashes as before
 			_obj(out, f.kik, SimKick.HASHED)
 			out.append(S.kickInstant); out.append(float(S.kickClimb))

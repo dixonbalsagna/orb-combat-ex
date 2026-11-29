@@ -234,6 +234,7 @@ func _run() -> void:
 	_other_fights()
 	_shared_register()
 	_crater_refused()
+	_look_l3()
 	_beam_trial()
 	_ghost_from_parts()
 	_clash_wave()
@@ -7970,6 +7971,70 @@ func _beam_trial() -> void:
 		_check(int(got["none"]["n"]) == 0 and int(got["light"]["n"]) > 0 and int(got["heavy"]["n"]) > int(got["light"]["n"]) and got["heavy"]["finite"] and got["light"]["finite"], "a body in a beam sheds slivers every tick, more when it hurts more (%d, then %d), none otherwise, all with finite paths" % [int(got["light"]["n"]), int(got["heavy"]["n"])])
 	else:
 		_check(int(got["heavy"]["n"]) == 0, "with no beams in space nothing is shed")
+	SimCore.dispose(S)
+
+## L3, the one-aura trial (docs/vfx/look-l3.md): the switch, the tolerant loader, the four looks, and the game's signals on the looked aura.
+func _look_l3() -> void:
+	print("the look trial (L3)")
+	VfxLookProfile.reset_for_test()
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4)
+	var off := VfxEnergyView.new()
+	_check(not VfxLookProfile.on() and off.get_child_count() == 0 and not VfxLookProfile.looked(S, 0), "the switch is off on main: the view makes nothing and no fighter is looked")
+	off.free()
+	var counts: Array = []
+	for id in ["blue_jump_sparks", "black_plasma_waves", "golden_cloud_atom_rain", "orb_first_find"]:
+		VfxLookProfile.set_for_test(id, String(S.fighters[0].id))
+		var raw: Dictionary = VfxLookProfile._json("res://data/look/presets/%s.json" % id)
+		counts.append(int(VfxLookProfile.packed().get("count", 0)) == (raw["parts"]["energy"]["layers"] as Array).size())
+	_check(counts == [true, true, true, true], "all four looks load with every layer they name")
+	_check(VfxLookProfile.looked(S, 0) and not VfxLookProfile.looked(S, 1) and not VfxLookProfile.looked(S, 7), "only the fighter the switch names wears it")
+	var cat: Dictionary = VfxLookProfile._json("res://data/look/energy-catalogue.json")
+	var layer: Dictionary = {"shape": "no_such_shape", "behaviour": "jump", "material": "glow", "palette": "azure", "seed": -3.7, "sliders": {"power": 99.0, "size": -4.0, "unknown_one": 1.0}}
+	var odd: Dictionary = {"parts": {"energy": {"v": 1, "layers": [layer, layer, layer, layer, layer, layer], "trail": 7}, "hair": {"v": 9}}}
+	var pk: Dictionary = VfxLookProfile.pack(cat, odd)
+	var pmax: float = 0.0
+	var smin: float = 0.0
+	for sl in cat["sliders"]:
+		if sl["id"] == "power":
+			pmax = float(sl["max"])
+		if sl["id"] == "size":
+			smin = float(sl["min"])
+	_check(int(pk["count"]) == 5 and is_equal_approx(pk["B"][0].x, pmax) and is_equal_approx(pk["B"][0].y, smin) and is_equal_approx(pk["A"][0].w, 3.0) and is_equal_approx(pk["A"][0].x, 0.0) and is_equal_approx(float(pk["trail"]), 1.0),
+		"a stranger's file is read tolerantly: five layers drawn of six, sliders clamped, the seed made a whole positive number, an unknown shape the default")
+	VfxLookProfile.set_for_test("orb_first_find", String(S.fighters[0].id))
+	var v := VfxEnergyView.new()
+	var mats_ok: bool = v.get_child_count() == 2
+	for q in v.get_children():
+		mats_ok = mats_ok and q.material_override.shader != null and not q.visible
+	_check(mats_ok, "with it on the view holds one rectangle a slot, hidden until a body needs it, so the boot warm-up finds its program")
+	v.free()
+	var h := VfxHub.new()
+	h.reset(S, 4)
+	var rest: Dictionary = VfxEnergyView.signals(h, S, 0, 0.0)
+	h.aura.level[0] = 1.0
+	h.aura.prev[0] = 1.0
+	var up: Dictionary = VfxEnergyView.signals(h, S, 0, 0.0)
+	S.fighters[0].tier = 3.0
+	var high: Dictionary = VfxEnergyView.signals(h, S, 0, 0.0)
+	_check(float(rest["level"]) == 0.0 and is_equal_approx(float(up["level"]), 1.0) and is_equal_approx(float(up["grow"]), 1.0) and float(high["grow"]) > float(up["grow"]), "it shows when the game's aura does and not at rest, at full strength from the first tier; a higher tier swells it (%.2f, then %.2f)" % [float(up["grow"]), float(high["grow"])])
+	S.fighters[0].tier = 2.0
+	var fm := VfxTransform.Form.new()
+	fm.slot = 0
+	fm.old_tier = 1
+	fm.tier = 2
+	h.xform.forms.append(fm)
+	fm.age = float(fm.g) - 1.0
+	var gather: Dictionary = VfxEnergyView.signals(h, S, 0, 0.0)
+	fm.age = float(fm.g)
+	var brk: Dictionary = VfxEnergyView.signals(h, S, 0, 0.0)
+	h.xform.forms.clear()
+	_check(int(gather["tier"]) == 1 and float(gather["grow"]) < 1.0 and int(brk["tier"]) == 2 and float(brk["grow"]) >= 1.09 - 1e-6 and is_equal_approx(float(gather["level"]), 1.0), "through a transformation: the old tier drawn in through the gather (%.2f), the new tier in one frame at the break (%.2f)" % [float(gather["grow"]), float(brk["grow"])])
+	_check(VfxEnergyView.deeper(0.0, -15.0) and not VfxEnergyView.deeper(0.0, -14.0) and not VfxEnergyView.deeper(0.0, 5.0) and VfxEnergyView.deeper(-100.0, -130.0), "a rival more than %.0f units deeper than the looked fighter is cut out of the aura; nearer ones are in front of it by depth" % VfxEnergyView.BEHIND)
+	var src: String = FileAccess.get_file_as_string("res://render/vfx/look/look_profile.gd")
+	var word_fn: String = src.substr(src.find("static func _word()"), 200)
+	_check(word_fn.contains("UiHud.bypass_allowed()"), "the ?look= and --look= words are read only where the game honours its bypass words (never a public page or a build players get)")
+	VfxLookProfile.reset_for_test()
 	SimCore.dispose(S)
 
 ## The front of a beam that travels (docs/vfx/beam-front.md; Game Design row 40): while a beam's head is on its way out (`Beam.p` under 1) the head is drawn as the fighter's own energy head in the beam's language, on the tip of the body; a finished one draws none.

@@ -56,10 +56,10 @@ void place(float g, float u, float sd, float jt, out vec2 c, out vec2 sz, out fl
 	}
 }
 
+#include "res://render/shaders/own_hash.gdshaderinc"      // the project's one hash (it replaced a copied one: Legal RL-292)
+
 float h21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+	return own_hash2(p);
 }
 
 float vnoise(vec2 p) {

@@ -1,0 +1,61 @@
+{
+ "schema": "look.profile/1",
+ "id": "lp_1a000001",
+ "fighter": "*",
+ "parts": {
+  "energy": {
+   "v": 1,
+   "trail": 0.25,
+   "layers": [
+    {
+     "shape": "sparks",
+     "behaviour": "jump",
+     "material": "glow",
+     "palette": "azure",
+     "seed": 3,
+     "sliders": {
+      "power": 0.95,
+      "size": 0.8,
+      "speed": 1.1,
+      "density": 1.0,
+      "reach": 1.0,
+      "erratic": 0.2,
+      "vibrate": 0.0,
+      "detail": 0.6,
+      "form": 0.1,
+      "spin": 0.0,
+      "hue": 0.0,
+      "spread": 0.6,
+      "cycle": 0.0,
+      "twist": 0.0,
+      "warp": 0.0
+     }
+    },
+    {
+     "shape": "shell",
+     "behaviour": "hug",
+     "material": "glow",
+     "palette": "azure",
+     "seed": 8,
+     "sliders": {
+      "power": 0.3,
+      "size": 0.7,
+      "speed": 0.6,
+      "density": 0.8,
+      "reach": 0.8,
+      "erratic": 0.0,
+      "vibrate": 0.1,
+      "detail": 0.5,
+      "form": 0.1,
+      "spin": 0.0,
+      "hue": 0.0,
+      "spread": 0.2,
+      "cycle": 0.0,
+      "twist": 0.0,
+      "warp": 0.0
+     }
+    }
+   ]
+  }
+ }
+}

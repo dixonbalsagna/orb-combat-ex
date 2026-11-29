@@ -296290,6 +296290,245 @@
       }
     },
     {
+      "id": "fight-vitals-valid",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/schema": "fight.vitals/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "fight-vitals-key-required-schema",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "del": [
+            "/schema"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "fight-vitals-key-required-flee",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "del": [
+            "/flee"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "fight-vitals-version",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/schema": "fight.vitals/2"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "const",
+        "pointer": "/schema"
+      }
+    },
+    {
+      "id": "fight-vitals-type-flee-enabled",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/flee/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/flee/enabled"
+      }
+    },
+    {
+      "id": "fight-vitals-stick-range",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/stamina/flatOutStick": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/stamina/flatOutStick"
+      }
+    },
+    {
+      "id": "fight-vitals-negative-open-speed",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/flee/minOpenSpeed": -1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/flee/minOpenSpeed"
+      }
+    },
+    {
+      "id": "fight-vitals-unknown-key",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/flee/extra": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/flee/extra"
+      }
+    },
+    {
+      "id": "fight-vitals-caught-decisive-enum",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/flee/brink/caughtIsDecisive": "sometimes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/flee/brink/caughtIsDecisive"
+      }
+    },
+    {
+      "id": "fight-vitals-body-regen-pair",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/stamina/bodyRegen": [
+              0.6
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/stamina/bodyRegen"
+      }
+    },
+    {
+      "id": "fight-vitals-after-ticks-integer",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/flee/turnedBack/afterTicks": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/flee/turnedBack/afterTicks"
+      }
+    },
+    {
+      "id": "fight-vitals-escape-floor-range",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/flee/escape/floor": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/flee/escape/floor"
+      }
+    },
+    {
+      "id": "fight-vitals-key-required-wounds",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "del": [
+            "/flee/wounds"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/flee"
+      }
+    },
+    {
+      "id": "fight-vitals-type-fade-when-turned",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/flee/wounds/fadeWhenTurned": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/flee/wounds/fadeWhenTurned"
+      }
+    },
+    {
+      "id": "fight-vitals-wear-mul-range",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/flee/wounds/turnedBackWearMul": -1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/flee/wounds/turnedBackWearMul"
+      }
+    },
+    {
       "id": "vfx-catastrophe-blast-valid",
       "schema": "vfx-catastrophe.schema.json",
       "mutate": [
@@ -314096,6 +314335,150 @@
         }
       ],
       "expect": null
+    },
+    {
+      "id": "look-switch-enabled-not-boolean",
+      "schema": "vfx-look-switch.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/look.json",
+          "set": {
+            "/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "look-switch-look-not-an-id",
+      "schema": "vfx-look-switch.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/look.json",
+          "set": {
+            "/look": "Not A Look"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "pattern",
+        "pointer": "/look"
+      }
+    },
+    {
+      "id": "look-switch-unknown-key",
+      "schema": "vfx-look-switch.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/look.json",
+          "set": {
+            "/colour": "red"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/colour"
+      }
+    },
+    {
+      "id": "look-catalogue-too-many-layers",
+      "schema": "vfx-look-catalogue.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-catalogue.json",
+          "set": {
+            "/maxLayers": 9
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/maxLayers"
+      }
+    },
+    {
+      "id": "look-catalogue-unknown-tier",
+      "schema": "vfx-look-catalogue.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-catalogue.json",
+          "set": {
+            "/shapes/0/tier": "legendary"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/shapes/0/tier"
+      }
+    },
+    {
+      "id": "look-catalogue-unknown-key",
+      "schema": "vfx-look-catalogue.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-catalogue.json",
+          "set": {
+            "/trails": []
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/trails"
+      }
+    },
+    {
+      "id": "look-profile-id-not-an-id",
+      "schema": "vfx-look-profile.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/presets/orb_first_find.json",
+          "set": {
+            "/id": "my look"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "pattern",
+        "pointer": "/id"
+      }
+    },
+    {
+      "id": "look-profile-no-layers",
+      "schema": "vfx-look-profile.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/presets/orb_first_find.json",
+          "set": {
+            "/parts/energy/layers": []
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/parts/energy/layers"
+      }
+    },
+    {
+      "id": "look-profile-unknown-part",
+      "schema": "vfx-look-profile.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/presets/orb_first_find.json",
+          "set": {
+            "/parts/cape": {}
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/parts/cape"
+      }
     },
     {
       "id": "anim-lead-in-bad-schema",

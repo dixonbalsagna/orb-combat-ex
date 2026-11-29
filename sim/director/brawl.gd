@@ -4708,11 +4708,15 @@ static func aiInput(S: SimState, f) -> void:
 		return   # a new choice waits for its blow to land
 	# A new choice.
 	if SimFighter.sigFree(f) or DirAI.sigDue(S, f, o) or (f.ki >= 50.0 and S.T >= f.sigReadyT and S.rng.next() < DirAI.sigPickFor(S, f, o)):
+		var later: bool = false
 		if not DirBeamMove.aiStart(S, f, i):   # (the stick beam's own move: a hold, as a player's; the brawl gives way at its release)
-			i.sig = true
-			i.stanceMask |= 4   # the charging stance: with no stance held, B is the heavy
-		_s(f, AI_NEXT, S.tick + gap)
-		return
+			later = DirBeamSpace.aiLater(S, f)   # the trial: never the old point-blank signature; a blow now, its hold once it's free (Game Design)
+			if not later:
+				i.sig = true
+				i.stanceMask |= 4   # the charging stance: with no stance held, B is the heavy
+		if not later:
+			_s(f, AI_NEXT, S.tick + gap)
+			return
 	if o.stance == 1.0 and f.ki >= float(c.heavy.ki) and S.rng.next() < float(bl.get("breakGuard", lv.get("breakGuard", 0.0))):
 		_aiPress(S, f, i, 2, bl)   # a heavy at a guard
 		_aiNudge(S, ex, f, true)

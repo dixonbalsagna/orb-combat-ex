@@ -1,0 +1,155 @@
+class_name VfxLookProfile
+extends RefCounted
+## L3, the Look Profile's trial (docs/vfx/look-l3.md; docs/ep/proposals/look-profile-spec.md): the switch, the catalogue, one look, and the uniform arrays the energy shader reads. Drawing only: nothing here is read by the sim or enters a
+## hash. A tolerant reader (LP7): an id it does not know draws the kind's default, a slider out of range is clamped, a sixth layer is not drawn. The switch is data/look/look.json `enabled` (off on main); `?look=<id>` in the web page's address
+## or `--look=<id>` on the command line turns it on with that preset, for comparisons.
+
+const DIR: String = "res://data/look/"
+const MAX_LAYERS: int = 5
+## Which slider fills which place: B (power, size, speed, amount), C (reach, erratic, vibrate, detail), D (form, spin, colour shift, colour range), E (colour drift, weight, twist, warp).
+const IN_B: Array = ["power", "size", "speed", "density"]
+const IN_C: Array = ["reach", "erratic", "vibrate", "detail"]
+const IN_D: Array = ["form", "spin", "hue", "spread"]
+
+static var _loaded: bool = false
+static var _on: bool = false
+static var _fighter: String = ""
+static var _worn: String = ""
+static var _packed: Dictionary = {}
+
+
+static func warm() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	var cfg: Dictionary = _json(DIR + "look.json")
+	_on = bool(cfg.get("enabled", false))
+	_fighter = String(cfg.get("fighter", "PROTAGONIST"))
+	_worn = String(cfg.get("look", ""))
+	var word: String = _word()
+	if word != "":
+		_on = true
+		_worn = word
+	if _on:
+		_packed = pack(_json(DIR + "energy-catalogue.json"), _json(DIR + "presets/%s.json" % _worn))
+		_on = int(_packed.get("count", 0)) > 0
+
+
+## For the checks: forget what was read, or force a look (`id` "" turns it off).
+static func set_for_test(id: String, fighter: String = "PROTAGONIST") -> void:
+	_loaded = true
+	_fighter = fighter
+	_worn = id
+	_packed = pack(_json(DIR + "energy-catalogue.json"), _json(DIR + "presets/%s.json" % id)) if id != "" else {}
+	_on = int(_packed.get("count", 0)) > 0
+
+
+static func reset_for_test() -> void:
+	_loaded = false
+
+
+static func on() -> bool:
+	warm()
+	return _on
+
+
+static func worn() -> String:
+	warm()
+	return _worn
+
+
+static func packed() -> Dictionary:
+	warm()
+	return _packed
+
+
+## Whether the fighter in `slot` wears the look (so the old aura is not drawn for him and the energy view is).
+static func looked(S: SimState, slot: int) -> bool:
+	return on() and slot >= 0 and slot < S.fighters.size() and String(S.fighters[slot].id) == _fighter
+
+
+## The address word (?look=) or command-line word (--look=), only where the game honours its bypass words (UiHud.bypass_allowed, as the blast heads' word does): never on a public page or in a build players get.
+static func _word() -> String:
+	if not UiHud.bypass_allowed():
+		return ""
+	if OS.has_feature("web"):
+		var v = JavaScriptBridge.eval("new URLSearchParams(location.search).get('look') || ''", true)
+		return _clean_id(str(v))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--look="):
+			return _clean_id(a.substr(7))
+	return ""
+
+
+static func _clean_id(s: String) -> String:
+	var out: String = ""
+	for ch in s:
+		if "abcdefghijklmnopqrstuvwxyz0123456789_".contains(ch):
+			out += ch
+	return out.substr(0, 40)
+
+
+static func _json(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var v = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return v if v is Dictionary else {}
+
+
+## A profile and the catalogue to the shader's arrays: {count, A, B, C, D, E (PackedVector4Array), pa, pb, pc, pd (PackedVector3Array), trail}.
+static func pack(cat: Dictionary, profile: Dictionary) -> Dictionary:
+	var energy: Dictionary = {}
+	var parts = profile.get("parts")
+	if parts is Dictionary and parts.get("energy") is Dictionary:
+		energy = parts["energy"]
+	var layers: Array = energy.get("layers", []) if energy.get("layers") is Array else []
+	var sliders: Dictionary = {}
+	for s in cat.get("sliders", []):
+		sliders[String(s["id"])] = s
+	var out: Dictionary = {"count": 0, "A": PackedVector4Array(), "B": PackedVector4Array(), "C": PackedVector4Array(), "D": PackedVector4Array(), "E": PackedVector4Array(),
+		"pa": PackedVector3Array(), "pb": PackedVector3Array(), "pc": PackedVector3Array(), "pd": PackedVector3Array(), "trail": clampf(float(energy.get("trail", 0.0)), 0.0, 1.0)}
+	for k in ["A", "B", "C", "D", "E"]:
+		out[k].resize(MAX_LAYERS)
+	for k in ["pa", "pb", "pc", "pd"]:
+		out[k].resize(MAX_LAYERS)
+	var n: int = 0
+	for layer in layers:
+		if n >= MAX_LAYERS or not (layer is Dictionary):
+			continue
+		var sl: Dictionary = layer.get("sliders", {}) if layer.get("sliders") is Dictionary else {}
+		var shape: Dictionary = _entry(cat, "shapes", String(layer.get("shape", "")), "shape")
+		var move: Dictionary = _entry(cat, "behaviours", String(layer.get("behaviour", "")), "behaviour")
+		var finish: Dictionary = _entry(cat, "materials", String(layer.get("material", "")), "material")
+		var pal: Dictionary = _entry(cat, "palettes", String(layer.get("palette", "")), "palette")
+		if shape.is_empty() or move.is_empty() or finish.is_empty() or pal.is_empty():
+			continue
+		var seed_v: int = clampi(int(floor(absf(float(layer.get("seed", 1))))), 1, 65535)
+		out["A"][n] = Vector4(float(shape["code"]), float(move["code"]), float(finish["code"]), float(seed_v))
+		out["B"][n] = _four(IN_B, sl, sliders)
+		out["C"][n] = _four(IN_C, sl, sliders)
+		out["D"][n] = _four(IN_D, sl, sliders)
+		out["E"][n] = Vector4(_value("cycle", sl, sliders), 1.0, _value("twist", sl, sliders), _value("warp", sl, sliders))
+		for pair in [["pa", "a"], ["pb", "b"], ["pc", "c"], ["pd", "d"]]:
+			var v: Array = pal[pair[1]]
+			out[pair[0]][n] = Vector3(float(v[0]), float(v[1]), float(v[2]))
+		n += 1
+	out["count"] = n
+	return out
+
+
+static func _entry(cat: Dictionary, kind: String, id: String, default_key: String) -> Dictionary:
+	var want: Array = [id, String(cat.get("defaults", {}).get(default_key, ""))]
+	for w in want:
+		for e in cat.get(kind, []):
+			if String(e.get("id", "")) == w:
+				return e
+	return {}
+
+
+static func _value(id: String, sl: Dictionary, sliders: Dictionary) -> float:
+	var d: Dictionary = sliders.get(id, {})
+	return clampf(float(sl.get(id, d.get("def", 0.0))), float(d.get("min", 0.0)), float(d.get("max", 0.0)))
+
+
+static func _four(ids: Array, sl: Dictionary, sliders: Dictionary) -> Vector4:
+	return Vector4(_value(ids[0], sl, sliders), _value(ids[1], sl, sliders), _value(ids[2], sl, sliders), _value(ids[3], sl, sliders))

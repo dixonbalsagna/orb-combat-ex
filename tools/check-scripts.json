@@ -3,9 +3,7 @@
   "unreviewedMax": 55,
   "reasons": {
     "audio/tools/warm_async_check.gd": "Audio's answer (2026-11-14): its timing rows fail under load, so a shared runner would give false failures; run by hand on a quiet machine when the warm-up changes.",
-    "render/anim/tools/water_tile_check.gd": "Animation's (docs/animation/water-tile-check.md, the EP's brief of 2026-11-20): on the GW1b stack its `dry` row fails by itself (4 of 161 places up to 31.9 units from the drawn ground) and its `lake` and `shore` rows are findings of World's open lake and shore faults (GW2), so a CI line would be red from the first run. Run by hand with --strict; wire it when Animation and World have cleared the dry row (Tools, 2026-11-21).",
-    "sim/director/tools/grab_charge_check.gd": "Encounter's trial check (combat overhaul wave 1, 2026-11-29): runs 100 to 200 computer matches, too long for a CI job as is; run per park in the EP's gate until a CI-sized mode exists (EP's interim reason).",
-    "sim/director/tools/beam_trial_check.gd": "Encounter's trial check (combat overhaul wave 1, 2026-11-29): runs 100 to 200 computer matches, too long for a CI job as is; run per park in the EP's gate until a CI-sized mode exists (EP's interim reason)."
+    "render/anim/tools/water_tile_check.gd": "Animation's (docs/animation/water-tile-check.md, the EP's brief of 2026-11-20): on the GW1b stack its `dry` row fails by itself (4 of 161 places up to 31.9 units from the drawn ground) and its `lake` and `shore` rows are findings of World's open lake and shore faults (GW2), so a CI line would be red from the first run. Run by hand with --strict; wire it when Animation and World have cleared the dry row (Tools, 2026-11-21)."
   },
   "ciGlobs": [
     {

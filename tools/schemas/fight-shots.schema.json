@@ -292,9 +292,20 @@
           "maximum": 1,
           "description": "A seeker steers for his place plus this share of the intercept lead for his velocity now: 0 is pursuit, 1 the full lead (docs/design/ballistic-shots.md section 8)."
         },
-        "speedByLevel": {
+        "seekLife": {
+          "enum": [
+            "arrivalPlusLife",
+            "life"
+          ],
+          "description": "A seeker's life: its solved flight time at the fire plus its kind's lifeTicks (arrivalPlusLife), or lifeTicks alone (life). docs/design/ballistic-shots.md section 10."
+        },
+        "stanceIntoFlatOut": {
           "type": "boolean",
-          "description": "A seeker's speed is its speed times flight.growth (power.json) to its shooter's level, as flat-out flight grows (docs/design/ballistic-shots.md section 9)."
+          "description": "A stance's speed factor carries into flat out (false: flat out is the level's top speed for every stance; docs/design/ballistic-shots.md section 10)."
+        },
+        "dodgeWindowPasses": {
+          "type": "boolean",
+          "description": "The director's dodge window lets a touching shot pass (false: a shot that touches hits; section 10)."
         },
         "stoppedByGround": {
           "type": "boolean"
@@ -397,10 +408,10 @@
                 "minimum": 0,
                 "description": "Its radius for contact (a fighter is met within touchR + bodyR of its swept path)."
               },
-              "speed": {
+              "overFlat": {
                 "type": "number",
-                "exclusiveMinimum": 0,
-                "description": "Units a tick while the switch is on (the kind's own speed otherwise)."
+                "minimum": 0,
+                "description": "A seeker's speed as a share of its shooter's own flat out (0 or absent: the kind's own speed; section 10)."
               }
             },
             "patternProperties": {

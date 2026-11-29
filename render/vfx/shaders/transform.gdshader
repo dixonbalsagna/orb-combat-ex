@@ -16,9 +16,10 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
 varying vec4 v_custom;
 
-float smin(float a, float b, float k) {
-	float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
-	return mix(b, a, h) - k * h * (1.0 - h);
+// A soft minimum of two distances, from the sum of their exponentials (our own, Legal RL-295). Where they are equal it dips k / 4 below them, and far apart it is the nearer one.
+float soft_min(float a, float b, float k) {
+	float s = k * 0.3607;        // k / (4 ln 2)
+	return min(a, b) - s * log(1.0 + exp(-abs(a - b) / s));
 }
 
 void vertex() {
@@ -65,15 +66,15 @@ void fragment() {
 		d *= 0.62;
 		if (v_custom.x > 0.5) {
 			float ds = length(q - vec2(0.62, 0.22)) - 0.22;
-			d = smin(d, ds, 0.10);
+			d = soft_min(d, ds, 0.10);
 		}
 		if (v_custom.x > 1.5) {
 			float dc = length(p - vec2(0.0, 0.76)) - 0.16;
-			d = smin(d, dc, 0.09);
+			d = soft_min(d, dc, 0.09);
 		}
 		if (v_custom.x > 2.5) {
 			float dh = length(q - vec2(0.52, -0.46)) - 0.20;
-			d = smin(d, dh, 0.10);
+			d = soft_min(d, dh, 0.10);
 		}
 		float aa = max(fwidth(d), 0.002);
 		float inside = 1.0 - smoothstep(-aa, aa, d);

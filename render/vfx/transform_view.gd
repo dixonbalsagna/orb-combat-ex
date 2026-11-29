@@ -61,7 +61,7 @@ func update(hub: VfxHub, host: SimHost, a: float, cam_x: float, zoom: float, hal
 			for fm: VfxTransform.Form in xf.forms:
 				if fm.slot == i:
 					in_form = true
-			if lvl < 0.01 or in_form or n >= CAP - 8:
+			if lvl < 0.01 or in_form or n >= CAP - 8 or VfxLookProfile.looked(host.S, i):      # a looked fighter's aura is the look's (look/energy_view.gd)
 				continue
 			var fxs: float = host.fighter_x(i, a)
 			var rels: float = SimWrap.sdx(cam_x, fxs)
@@ -185,9 +185,10 @@ func update(hub: VfxHub, host: SimHost, a: float, cam_x: float, zoom: float, hal
 			var cy_full: float = pose.y + ah * 0.5 - 0.1 * bh
 			var cy: float = sy + (cy_full - sy) * sc
 			var ac: Color = col
-			n = _put(n, Vector2(sx, cy), Vector2(1.0, 0.0), aw * sc, ah * sc, fz + Z_AURA, Color(ac, al), float(ad["lobes"]), float(ad["fill"]), SHAPE_AURA)
+			if not VfxLookProfile.looked(host.S, f.slot):      # a looked fighter's aura through his transformation is his own look, grown
+				n = _put(n, Vector2(sx, cy), Vector2(1.0, 0.0), aw * sc, ah * sc, fz + Z_AURA, Color(ac, al), float(ad["lobes"]), float(ad["fill"]), SHAPE_AURA)
 		# The gather: streaks of aura and loose dust, drawn inward to the sigil.
-		if beat == 0:
+		if beat == 0 and not VfxLookProfile.looked(host.S, f.slot):
 			n = _motes(n, f, t, sx, sy, fz, col, hub, qshare, q, minpx, fx)
 		# The break: a flash in his own colour (not with reduced motion) and one ring leaving the body.
 		if t >= float(f.g):

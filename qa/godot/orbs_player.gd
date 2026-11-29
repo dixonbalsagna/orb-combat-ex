@@ -10,6 +10,9 @@ const QaPlanet = preload("res://qa/godot/qa_planet.gd")
 const Chk = preload("res://qa/godot/checklist_core.gd")
 const Combat = preload("res://qa/godot/combat_core.gd")
 var combat = null   # --combat: the combat-overhaul baselines (combat_core.gd)
+const FleeRead = preload("res://qa/godot/flee_read.gd")
+var fread = null   # --fleeread: the flee rules' reading (flee_read.gd)
+var flee_set: String = ""   # --flee=on|off: the setup's "flee" for every match (the data's switch otherwise)
 var ai_level: String = ""   # --level=easy|medium|hard: setup.aiLevel as the start menu sets it, on the game's own default world (no QA_PLANET needed)
 
 var hub: SimInputHub
@@ -57,6 +60,12 @@ func _init() -> void:
 			ai_level = a.substr(8)
 		elif a == "--combat":
 			combat = Combat.new()
+		elif a == "--fleeread":
+			fread = FleeRead.new()
+		elif a.begins_with("--flee="):
+			flee_set = a.substr(7)
+		elif a == "--ballistic":
+			SimShots.ballisticOverride = 1
 		elif a.begins_with("--trace="):
 			if combat != null:
 				combat.trace_every = int(a.substr(8))
@@ -97,6 +106,8 @@ func _init() -> void:
 		pbpend.clear()
 		if combat != null:
 			combat.start()
+		if fread != null:
+			fread.start(S)
 		var st: Array = []
 		for i in range(2):
 			st.append({"next": 20 + 7 * i, "rsTo": -1, "aim": Vector2.ZERO, "lbTo": -1, "foeOpen": false, "foeT": -100, "bAt": (every + rng.randi_range(-every / 5, every / 5)) if every > 0 else -1, "bPhase": 0, "bUntil": -1})
@@ -123,6 +134,10 @@ func _init() -> void:
 		if combat != null:
 			combat.end(S, result)
 			print("CMB " + JSON.stringify(combat.matches[-1]))   # one line a match: the engine cuts a printed line at 64 KB
+		if fread != null:
+			var fm: Dictionary = fread.end(S, result)
+			fm["seed"] = seed_
+			print("FLEE " + JSON.stringify(fm))
 		var cr: Dictionary = chk.result()
 		for ck in cr:
 			var cs: Dictionary = chk_seen.get(ck, {"seen": 0, "ticks": []})
@@ -157,6 +172,8 @@ func _make(seed_: int, arm: String, solo: bool = false) -> SimState:
 	su["intro"] = false
 	if ai_level != "":
 		su["aiLevel"] = ai_level
+	if flee_set != "":
+		su["flee"] = flee_set == "on"
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, seed_, {"p1": false, "p2": solo}, su)
 	SimGolden.applyArm(arm, S.fighters)
@@ -181,9 +198,11 @@ func _btn(i: int, name: String, down: bool) -> void:
 
 
 func _drive(i: int, S: SimState, t: int, st: Dictionary, rng: RandomNumberGenerator, every: int, hold: int) -> void:
-	if mode == "flee" or mode == "idle":   # validation of the flying-away count: fly straight away from the rival, or press nothing at all
+	if mode == "flee" or mode == "idle" or mode == "ltflee":   # validation of the flying-away count: fly straight away from the rival, or press nothing at all; ltflee: the flee pad with LT held (Simulation's B1)
 		var away: float = -signf(SimWrap.sdx(S.fighters[i].x, S.fighters[1 - i].x))
-		hub.pad_stick(i, away if mode == "flee" else 0.0, 0.0)
+		hub.pad_stick(i, away if mode != "idle" else 0.0, 0.0)
+		if mode == "ltflee" and t == 0:
+			hub.pad_trigger(i, "lt", 1.0)
 		return
 	if mode == "charge" or mode == "tap" or mode == "masher":
 		_drive_attack(i, S, t, st, rng)
@@ -318,6 +337,8 @@ func _step(S: SimState, t: int, st: Array, beams: Array, flicks: Array, hits: Ar
 	if combat != null:
 		combat.holding = held[0].has("east") or (solo and int(st[0].bPhase) != 0)
 		combat.feed(S)
+	if fread != null:
+		fread.feed(S)
 	if pace_probe and solo and t % 10 == 0:
 		_pace_sample(S)
 	for e in S.out.fx:

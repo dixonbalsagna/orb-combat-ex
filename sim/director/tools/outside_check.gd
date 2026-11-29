@@ -18,6 +18,7 @@ func _init() -> void:
 	_ownFirst()
 	_string()
 	_beamStop()
+	_dodgeLevel()
 	_shotAcross()
 	_teamStun()
 	_join()
@@ -223,6 +224,18 @@ func _off() -> void:
 		_step(S)
 	_expect(hp - D.hp == 0.0 and not _said(_cues, "outside:start"), "off: nothing crosses")
 	SimCore.dispose(S)
+
+
+## The warned computer dodges at its run's level's aiDodge: Easy's on an Easy run (it read the data's level, Medium, on every run).
+func _dodgeLevel() -> void:
+	var rates: Dictionary = DirOutside.cfg().get("aiDodge", {})
+	var keep: String = DirAI.level
+	var got: Array = []
+	for lv in ["easy", "medium", "hard"]:
+		DirAI.level = lv
+		got.append(DirOutside.aiDodgeRate())
+	DirAI.level = keep
+	_expect(float(got[0]) == float(rates.easy) and float(got[1]) == float(rates.medium) and float(got[2]) == float(rates.hard) and float(got[0]) != float(got[1]), "the warned computer dodges at its run's level's aiDodge: Easy %.2f on an Easy run, Medium %.2f, Hard %.2f" % [float(got[0]), float(got[1]), float(got[2])])
 
 
 ## A beam whose line meets an enemy of the other fight first: he's warned, it stops on him, and the beam's own target is spared its

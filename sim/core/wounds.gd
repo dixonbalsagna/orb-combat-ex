@@ -178,6 +178,8 @@ static func step(S: SimState, f) -> void:
 	var ex = S.dirS.ex
 	if ex != null and (ex.A == f or ex.D == f):
 		return
+	if SimFlee.fadeHeld(f):
+		return   # the flee rules (F7): no wear fades while his back is turned
 	var changed: bool = false
 	var wd = f.wd
 	for r in range(4):
@@ -307,6 +309,8 @@ static func gateIntent(f, i: SimIntent) -> void:
 	if broken(f, LEGS):
 		i.dash = false
 		i.sprint = false
+	if f.fle != null:
+		SimFlee.gate(f, i)   # the flee rules (F4): while his back is turned his guard doesn't hold
 
 
 # ---------------------------------------------------------------- Rally (S4; spec-wounds.md §2)

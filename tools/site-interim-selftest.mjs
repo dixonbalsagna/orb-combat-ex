@@ -637,8 +637,10 @@ try {
     const lic = JSON.parse(readFileSync(join(here, 'site-licences.json'), 'utf8'));
     const html = aboutPage(words, lic, { play: '../play/', privacy: null });
     {   // RL-289: other people's code the published build holds is credited on the About page, from the build's own pack
-      const mit = loadSnippets().filter((r) => r.license);
-      const withThird = aboutPage(words, lic, { play: '../play/', privacy: null }, noticeSection(inProgram(Buffer.from(mit.map((r) => r.marker).join(' ')), loadSnippets())));
+      // the real list may hold no credited code at all: the page's rule is still proven, on a fixture row
+      const real = loadSnippets(), snippets = real.some((r) => r.license) ? real : [...real, { id: 'fixture-snippet', title: 'A fixture shader snippet', author: 'A. Fixture', source: 'https://example.invalid/', license: 'MIT', copyright: 'Copyright (c) A. Fixture.', marker: 'a fixture line of code', files: [] }];
+      const mit = snippets.filter((r) => r.license);
+      const withThird = aboutPage(words, lic, { play: '../play/', privacy: null }, noticeSection(inProgram(Buffer.from(mit.map((r) => r.marker).join(' ')), snippets)));
       check('the About page credits each snippet the build holds, with the MIT words, and says nothing of it when it holds none', mit.length >= 1 && mit.every((r) => withThird.includes(r.author) && withThird.includes('Shader code by other people')) && /Permission is hereby granted/.test(withThird) && !html.includes('Shader code by other people'));
     }
     const offlineWords = JSON.stringify(JSON.parse(readFileSync(join(here, 'site-notice-offline.json'), 'utf8')).blocks);

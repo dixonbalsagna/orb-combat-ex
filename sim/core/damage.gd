@@ -30,10 +30,14 @@ static func hurt(S: SimState, f, amt: float, by, fam: String = "spread", kind: S
 	var region: int = -1
 	if amt > 0.0:
 		region = named if (named >= 0 and named < 4 and fam != "guard") else SimWounds.pickRegion(S, f, fam)
+		if region >= 0 and region != SimWounds.CORE and SimFlee.backToCore and SimFlee.backHit(f, number, fam):
+			region = SimWounds.CORE   # the flee rules (F7): a blow or shot in a turned back wears the core (the part's draw is still made)
 	SimFx.damage(S, f, by, amt, SimWounds.REGIONS[region] if region >= 0 else "", kind, col, number, form, weight)
 	if region >= 0:
 		if fam == "guard":
 			SimWounds.addGuardWear(S, f, amt, block)   # by what was blocked: a heavy blow, a light one, a bolt or a heavy shot
+		elif SimFlee.backHit(f, number, fam):
+			SimWounds.addWear(S, f, region, amt * SimFlee.backWearMul)   # ... at wounds.turnedBackWearMul
 		else:
 			SimWounds.addWear(S, f, region, amt)
 	# The Wounds hook (wounds-plan.md S1/S2): the HP bar ends the match until Encounter's S2 flips HP_ENDS_MATCH; then
