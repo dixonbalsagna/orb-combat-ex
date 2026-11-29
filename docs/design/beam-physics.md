@@ -206,3 +206,7 @@ Orb picked A on 9 November ("A sounds good"). These settle the trial's five depa
 - **The row:** M4 from that start (hold-only beats Easy at least 70 in 100). If it misses, the lever is M4's own: Easy `aiHit` −0.05, never below 0.10.
 - **N2 is met** on the current cut (damage per beam 60.9 against 57.9 on Easy, 53.5 against 47.8 on Medium; no-damage beams 7%). No lever is pulled.
 - **G1 holds:** full charges landed 75% against 78 on Easy and 55% against 59 on Medium. Medium's misses met no blow at touching range, as on the baseline, so the trial didn't cause them. Nothing to change.
+
+**The computer's signature in a brawl, under the trial (2026-11-28, Encounter's `beam-trial-n1`): yes, it picks a blow and starts its trial hold once it's free, as a player must.** The old point-blank signature was its fallback when the held stick couldn't climb a stage in a brawl, and that's why every struggle so far was the old fire-back.
+- **Why:** one rule for both sides. The computer plays by the player's stick and price, and the trial is judged on its own beams.
+- **What it costs:** the old-beam struggles go, and struggles then come only from air meets and lit meets. The rate row (2.5 to 6 a match, the player the answerer in at most 70 in 100) is read on its own batch. If the rate is under, the lever is N1's: `aiFireBack` up 0.05 at a time.
