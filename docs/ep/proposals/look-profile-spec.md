@@ -514,3 +514,86 @@ What I would tell the EP, weighing the package plan (`docs/ep/reviews/A2-sprint.
 1. **The toy wins.** Everything the toy makes is allowed, within the limits of section 5.
 2. **The fighter keeps their beam's shape, width and struggle.** Looks change texture, colour and movement.
 3. **Everything is unlocked for the alpha.** Tiers are only shown. The earn-by-playing rules (3, 10 and 25 matches) are not built for the alpha; the reward file's shape stays, so the campaign can use it later.
+
+## 13. Addendum: from look profile to character creator (2026-11-29)
+
+For the EP. Design only; nothing here is built or run. Read against what L3 landed (31e7813d): `data/look/` and the three schemas `tools/schemas/vfx-look-*.schema.json` (the landed names stand; section 4's `look-*` names are retired).
+
+**Every brief below waits on Orb's L3 answer** ("keep, keep only if the trails come back, or stop"). I find no answer recorded yet.
+
+### The one idea
+
+**A fighter's whole look is one profile, and every part of it has the same small shape.** The envelope (`look.profile/1`) doesn't change again. A later brief adds a part by adding catalogue entries and switching its key on: no new file family, store, replay field or network message.
+
+### What a creator owns
+
+| What the player sees | Key in the profile | Today (as landed) | Stays the game's |
+| :--- | :--- | :--- | :--- |
+| Aura and energy style | `parts.energy` v1 | **Covered:** schema, catalogue (L3's subset), four presets. Drawn on one aura | Size by power, the low-energy flicker, the tells (LP3) |
+| Beam shape | none, by rule | **Never in the profile.** Orb ruled the fighter keeps it (LP11); the closed schema refuses such a field | All of it. Energy dresses it |
+| Energy colours | a layer's `palette`, `colourMix` | Palette covered; `colourMix` isn't in the landed schema | The game's core and edge |
+| Body colours | `parts.colours` | Reserved: accepted, not read | The hashed `col`, `aura`, `hair` fields |
+| Hair, face | `parts.hair`, `parts.face` | Reserved | Where the head sits on the rig |
+| Silhouette parts | `parts.body`, `outfit`, `accessories` | Reserved | The body the fight hits; the outline at fight distance |
+| Transformation looks | `parts.energy.forms` | Reserved, ignored; the tier step file isn't landed | Each tier reads as a step up (LP3) |
+
+Voice and poses stay reserved and are not in the creator's first cut.
+
+### The one versioned extension: "parts v1"
+
+Every part other than energy takes one shape:
+
+```json
+"colours": { "v": 1, "picks": { "primary": "c_azure", "trim": "c_ash" } },
+"hair":    { "v": 1, "picks": { "style": "hair_swept_02", "colour": "primary" } }
+```
+
+- **`picks` maps a slot to an id.** Ids and whole numbers only (LP6). A colour is picked by slot name, so hair follows the body's colours unless the player says otherwise.
+- **One catalogue for all of them,** `data/look/parts-catalogue.json`: each part's slots and entries. An entry has the energy catalogue's fields (`id`, `tier`, `since`, `fallback`, `fighters`), so retiring, unlocking and per-fighter fit work as they already do. Art's seven colour slots and fourteen attachment points (section 2) are the first slot lists.
+- **It costs one schema change:** each reserved key goes from "anything" to this shape, with its own `v`. The envelope's version doesn't move, and an older game keeps a part it doesn't know (LP7).
+- **Transformation looks** are the same idea inside energy: `forms`, keyed by tier, holding only what differs. A body that changes per form waits on decision 17.
+
+**Three rules it adds:**
+- **LP12. Parts are drawn only.** No piece changes what the fight hits, how far a blow reaches, or any number under `sim/` or `data/fighters/`. Hair colour is laid over on the drawing side, as energy colour is.
+- **LP13. The outline stays the fighter's.** Art sets, per fighter, the space a piece may fill, so a fighter is still known by their outline in a fight.
+- **LP14. Authored pieces only.** Every piece is Art's own and screened by Legal, with nothing taken from an existing character. No mask as a general face choice: Orb parked masks for a later fighter (`docs/ep/vision.md:476`).
+
+**What the landed files need, inside L1:**
+- `colourMix` in the profile schema (optional, no version rise);
+- `since`, `fallback`, `fighters`, `cost` and the `retired` list in the catalogue schema, which has none of them yet;
+- **who wears what leaves `look.json`.** It names one fighter and one preset, which was right for a trial. It becomes the switch alone; a fighter's default moves to `data/look/fighters/<ID>.json`, and a player's choice to their own setting (section 7).
+
+### Unlocks, saves and online play
+
+- **Unlocks.** One function answers "may this player edit with this entry?". For the alpha it says yes to everything and the tier is shown as a word (Orb's answer 3). Later it reads the collection and the reward table. **It is never asked when drawing** (LP9), nor about another player's look.
+- **Saves.** One store, `user://looks.json`, eight whole profiles. A part or version this game doesn't know is written back as it was.
+- **Online and replays.** The look travels beside the match setup, never in it, so no hash and no match key can see it (LP1; section 3). Both screens draw the same look because a look is ids, numbers, a seed and the simulation's clock (LP4). Where two games' catalogues differ, each draws its own stand-in. Nothing is hashed, so nothing can disagree.
+- **One change to L2 before it's built: the travelling form is keyed by part** (`{"energy": ..., "colours": ...}`), not "the energy part only". Energy stays under 1,000 bytes; the other parts together should fit a second packet (first value: 400 bytes).
+- **Same fighter twice** stays off until `parts.colours` exists.
+
+### The next three briefs after L3
+
+L13 (Performance) and the L3 warm-up (Rendering) are already out. L4 (shots and the beam's colour, VFX) runs beside these as section 9 has it.
+
+| # | Brief | Owner | Size | Done when |
+| ---: | :--- | :--- | :--- | :--- |
+| 1 | **L1, the data foundation.** Section 9's L1, plus the three fixes above and the parts catalogue's schema and loader with **no real pieces**, proved on one fixture part | VFX (data), Tools (schemas, validator, CI), Game Design (tiers, shown only) | M, about 1.5M | The data job is green. Orb's first find converts and validates. A fixture look with `colours` v1 loads in both readers, is kept by a reader that doesn't know it, and changes no picture. Switch off: pictures unchanged |
+| 2 | **L2, how a look travels.** Section 9's L2, with the form keyed by part | Simulation (owner tag; reviews the writers), VFX and Tools (the writers), Tools (CI) | M, about 1.2M | Section 3's proof passes and its control fails. A match with no looks writes today's file byte for byte. A look with the fixture part survives a replay's round trip. The heaviest energy look packs under 1,000 bytes |
+| 3 | **L5, the store and the Style screen, energy tab only.** Tabs are data; the others say "Coming". Everything editable | UI; Rendering (the preview); Narrative (label words) | L, about 4M | Section 7's UI gates. A look saved, the game reopened, still worn. Pad alone from the main menu to a saved look. A look holding the fixture part survives saving another. A tab for the fixture part needs a data row and no screen code |
+
+**Not in these three:** any real body, hair or outfit piece. Those are L15, colours first, after Art's second body colour and Orb's answer below.
+
+### The one question for Orb
+
+**When you say "character creator", which do you mean?**
+1. **Restyle the game's fighters:** change their aura, colours, hair and outfit.
+2. **Make your own fighter,** with their own face, build and look, who fights with the moves and beam of a fighter you pick as their base.
+3. **Make your own fighter with their own moves as well.**
+
+*I think you'd want 2 in the end and 1 first. This design reaches both with nothing new under the fight: a made fighter is a base fighter plus a full look. 3 is a different and much larger job (a move editor, and balance for every made fighter), and nothing here builds toward it.*
+
+### Risks
+
+- **Look-alikes.** A creator lets players build an existing character out of clean pieces, and screening single pieces can't rule that out. Legal should say what the creator must refuse before L15.
+- **Art's load and the rig.** Hair, face and outfit pieces for every fighter are the real cost of a creator, unsized here, and nobody has drawn a swapped piece on a moving fighter. L15 should start as L3 did: one piece on one fighter.
+- **L3 may still be stopped.** Then only the data shape survives, and it costs nothing to keep.
