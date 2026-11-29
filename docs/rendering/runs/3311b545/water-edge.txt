@@ -1,0 +1,31 @@
+# water-edge (Rendering, 2026-11-28): the tile water sheet keeps no skirt. p0 = main 3311b545, p4 = p0 + water_edge.py; or10 = 0.1.1 (5dbd89ca) + Tools' replay entry + fore-relief + scratch debug words + street_dry + water_edge, for Orb's 17:43 replay
+# water_edge builds (Rendering, 2026-11-28): p4 = p0 (main 3311b545) + water_edge.py (sha1 eaceaf6e); or10 = or9 + water_edge.py
+water edge applied
+water edge applied
+water_edge.diff: 80 lines, sha1 c1903578
+or10 import errors 0, export errors 0; pck yes
+or10built
+p4 import errors 0, export errors 0; pck yes
+golden.json: p4 byte-identical to p0 (both re-made)
+render gates on p4: exit 0 in 24 of 24; shader errors in the logs 0
+seam_sweep exit 0 ground_check exit 0 feet_check exit 0 flight_check exit 0 feet_check_small exit 0 flash_check exit 0 determinism exit 0 pane_check exit 0 lane_check exit 0 determinism_intro exit 0 drawn_check exit 0 ground_link_check exit 0 feet_check_big exit 0 cue_check exit 0 patch_check exit 0 shape_check exit 0 sky_check exit 0 flash_reg_check exit 0 depth_check exit 0 open_check exit 0 after_check exit 0 hud_words_check exit 0 stage_check exit 0 validate exit 0 DONE 
+webuilt
+# Orb's 17:43 replay on or10 (blackbox-clip --max 25000), TILE_WATER_EDGE on vs ?nowateredge=1
+  bay_we_after (or10 plain): 12 pictures; [blackbox-clip] done: 12 pictures; checkpoints compared 0, none to compare
+  bay_we_before (or10 nowateredge=1): 12 pictures; [blackbox-clip] done: 12 pictures; checkpoints compared 0, none to compare
+  bay_we_white (or10 dbgw=5): 12 pictures; [blackbox-clip] done: 12 pictures; checkpoints compared 0, none to compare
+  bay_we_all_after (or10 plain): 20 pictures; [blackbox-clip] done: 20 pictures; checkpoints compared 0, none to compare
+  bay_we_all_before (or10 nowateredge=1): 20 pictures; [blackbox-clip] done: 20 pictures; checkpoints compared 0, none to compare
+  beach_we_after (or10 plain): 13 pictures; [blackbox-clip] done: 13 pictures; checkpoints compared 0, none to compare
+  beach_we_before (or10 nowateredge=1): 13 pictures; [blackbox-clip] done: 13 pictures; checkpoints compared 0, none to compare
+  the bay 20,400-21,060 every 60: % of pixels differing by more than 12, per picture: 1.5 2.8 3.9 5.2 4.0 5.1 2.4 4.1 1.5 1.1 0.8 0.9
+  the whole bay fight 20,220-22,500 every 120: % of pixels differing by more than 12, per picture: 1.1 3.1 3.8 4.0 2.5 1.5 0.8 0.6 0.6 1.0 1.1 0.4 0.2 0.2 0.1 0.5 0.2 0.2 0.1 0.3
+  the beach 19,460-19,700 every 20 (its band is ground): % of pixels differing by more than 12, per picture: 0.5 0.3 0.2 0.3 0.3 0.4 0.4 0.4 0.1 0.2 0.2 0.2 0.3
+# card console and collapse (worst of 4 readings: 960x540 and 1024x768, scale 1 and 2), medium
+p4 page console (card): shader errors 0, never ready 0
+## p0 (col_p0)
+collapse-normal: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 736s, worst of 4 readings (960x540 at scale 1)
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 710s, worst of 4 readings (1024x768 at scale 1)
+## p4 (col_p4)
+collapse-normal: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 738s, worst of 4 readings (960x540 at scale 1)
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 679s, worst of 4 readings (1024x768 at scale 1)

@@ -31,6 +31,7 @@ var _scar_img: Image
 var _scar_tex: ImageTexture
 static var near_floor: bool = RenderLook.NEAR_FLOOR   # the near ground's darkest step lifted (RenderLook.NEAR_FLOOR). --nonearfloor to compare
 static var fore_relief: bool = RenderLook.FORE_RELIEF   # the near ground keeps its relief (RenderLook.FORE_RELIEF). --noforerelief to compare
+static var water_edge: bool = RenderLook.TILE_WATER_EDGE   # the water's tiles end at their edge (RenderLook.TILE_WATER_EDGE); --nowateredge
 static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
 static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
 static var gen: int = 3                 # the world it draws: 3 a field world, on the sim's frame; --tilegen=2 the gen 2 ring, to compare
@@ -468,6 +469,7 @@ func _make_tiles() -> void:
 	water_mat.set_shader_parameter("hts", field.hts)
 	water_mat.set_shader_parameter("ids", field.ids)
 	water_mat.set_shader_parameter("plane_tex", _prof_tex)
+	water_mat.set_shader_parameter("water_skirt", 0.0 if water_edge else 1.0)
 	pane.mats.track(water_mat)
 	mat.set_shader_parameter("fore_tone", 1.0 if fore_tone else 0.0)
 	mat.set_shader_parameter("fore_relief", 1.0 if fore_relief else 0.0)

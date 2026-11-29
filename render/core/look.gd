@@ -572,6 +572,9 @@ const TILE_LINE_NEAR: float = 96.0         # the strip's own height holds within
 const TILE_LINE_FAR: float = 480.0
 const TILE_PLACE_MARGIN: float = 200.0     # a place's band: this past its buildings along the line
 const TILE_PLACE_EASE: float = 1500.0      # ... easing out over this
+## The tile water sheet's tiles end at their edge, with no skirt: the ground's skirt (hung down to hide cracks) lay under the sea's translucent
+## surface as a second layer of water, and read as lighter tile-shaped slabs (Orb's "large cubes of water", the 17:43 match's harbour bay).
+const TILE_WATER_EDGE: bool = true
 const TILE_PLACE_DEPTH: float = 3400.0     # ... and this deep
 const TILE_LIFT_FROM: float = 75.0         # the lift fades with height over the sim's ground (bend.gdshaderinc globe_place keeps the same numbers)
 const TILE_LIFT_TO: float = 150.0

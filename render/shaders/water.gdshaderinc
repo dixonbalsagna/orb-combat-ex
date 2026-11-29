@@ -34,7 +34,8 @@
 #include "res://render/shaders/tile_read.gdshaderinc"
 varying vec2 v_pv;
 uniform int wk_n = 0;      // the short V wakes (RenderTileGround._water_marks), at most 2
-uniform vec4 wk_a[2];      // x, y (the surface), the way it's going (1 or -1), its length
+uniform vec4 wk_a[2];
+uniform float water_skirt = 0.0;   // 1: the tiles' skirts hang down as the ground's do (RenderLook.TILE_WATER_EDGE off)      // x, y (the surface), the way it's going (1 or -1), its length
 #endif
 
 uniform vec3 wl_mul = vec3(1.0);   // the world's light (SkyDrive.world_at), this layer's multiply in linear light
@@ -164,7 +165,7 @@ void vertex() {
 		surf = max(surf, ground + 1.0);
 		v_depth = max(surf - ground, surf0 - ground0);
 	}
-	float rr = globe_r + surf - skirt * mod(INSTANCE_CUSTOM.a, 16.0) * 1000.0 * 0.05;
+	float rr = globe_r + surf - water_skirt * skirt * mod(INSTANCE_CUSTOM.a, 16.0) * 1000.0 * 0.05;   // no skirt under the surface (TILE_WATER_EDGE)
 	vec4 bw = vec4(rr * dot(dir, hd), rr * dot(dir, pv) - globe_r, rr * dot(dir, sd), 1.0);
 	v_view = bw.xyz - INV_VIEW_MATRIX[3].xyz;
 	v_wz = bw.z;
