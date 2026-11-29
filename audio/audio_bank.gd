@@ -16,6 +16,7 @@ const CUES_PATH := "res://audio/data/cues.json"
 const CARRY_PATH := "res://audio/data/carry_cues.json"
 const WORLD_PATH := "res://audio/data/world_cues.json"
 const SCENE_PATH := "res://audio/data/scene_cues.json"
+const BEAM_PATH := "res://audio/data/beam_trial_cues.json"
 
 var impacts: Dictionary = {}
 var grunts: Dictionary = {}
@@ -25,6 +26,7 @@ var _tug_on: bool = false       # tug_cues.json `enabled`: the drones are warmed
 var world: Dictionary = {}         # world_cues.json: the ambience beds (ids amb.<name>) and the surface sounds (ids surf.<surface>.hit and .slide)
 var flashes: Dictionary = {}      # flash_cues.json: the 12 head-flash cues and the four sound families
 var scene: Dictionary = {}        # scene_cues.json: the building and menu sounds (impact recipes) and the wind bed (amb.wind)
+var beam: Dictionary = {}         # beam_trial_cues.json: the beam trial's sounds and its two loops (amb.drain, amb.press)
 var _cache: Dictionary = {}       # "id#variant" -> AudioStreamWAV
 var render_ms: Dictionary = {}    # "id#variant" -> milliseconds it took to render
 var _queue: Array = []            # [id, variant] pairs still to render for warm_step()
@@ -64,6 +66,7 @@ func _init() -> void:
 	drones.merge(load_json(CARRY_PATH).get("drones", {}))
 	world = load_json(WORLD_PATH)
 	scene = load_json(SCENE_PATH)
+	beam = load_json(BEAM_PATH)
 
 
 static func load_json(path: String) -> Dictionary:
@@ -214,6 +217,11 @@ func extra_ids() -> Array:
 			out.append(String(k))      # the surfaces; the beds are warmed by the host for the ring (AudioWorld.warm_beds)
 	elif bool(scene.get("wind", {}).get("enabled", false)):
 		out.append(String(scene.wind.sound))      # the one wind bed (AudioScene); it stands down when the biome beds are on
+	if bool(beam.get("enabled", false)) and AudioBeamTrial.sim_on():      # only with the beam trial on: off, nothing of it is rendered
+		for k in beam.get("sounds", {}):
+			out.append(String(k))
+		for k in beam.get("beds", {}):
+			out.append("amb." + String(k))
 	return out
 
 
@@ -468,6 +476,8 @@ func _warm_run() -> void:
 func _recipe(id: String) -> Dictionary:
 	if id.begins_with("amb."):
 		var bed: String = id.substr(4)
+		if beam.get("beds", {}).has(bed):
+			return beam.beds[bed]
 		return scene.get("beds", {}).get(bed, world.get("beds", {}).get(bed, {}))
 	if id.begins_with("surf."):
 		return world.get("sounds", {}).get(id, {})
@@ -501,4 +511,4 @@ func _recipe(id: String) -> Dictionary:
 		var voice: String = parts[1]
 		var gesture: String = ".".join(parts.slice(2))
 		return grunts.get("voices", {}).get(voice, {}).get("gestures", {}).get(gesture, {})
-	return impacts.get("sounds", {}).get(id, scene.get("sounds", {}).get(id, {}))
+	return impacts.get("sounds", {}).get(id, scene.get("sounds", {}).get(id, beam.get("sounds", {}).get(id, {})))

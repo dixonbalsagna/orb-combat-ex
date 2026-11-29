@@ -209,6 +209,12 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 		sig_show = false   # a plate has room for one chip beside the pips: while the weight chip, OPEN, the run or a bolt's land is up, SIGNATURE's chip waits (the legend still says it)
 	var tier_rh: float = float(pm["tier_h"])
 	var sig_w: float = UiText.width(sig_label, tfs) + tier_rh * 0.9 + 16.0 * s if sig_show else 0.0
+	# The beam trial: IN THE BEAM while this fighter is taking a beam's damage (in the minimal HUD too: it is the one sign of it on the HUD). It takes SIGNATURE's place at the far end of the pips' row.
+	var beam_on: bool = m.in_beam_left > 0.0
+	var beam_chip: Dictionary = in_beam_chip(inner_w - pips_w - 8.0 * s, tier_rh, s, tfs) if beam_on else {}
+	if beam_on:
+		sig_show = false
+		sig_w = float(beam_chip["w"])
 
 	if not minimal:
 		# Row 2: the stance chip (far side of the name's row in landscape), then state chips in the inward direction.
@@ -237,7 +243,7 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 			ry = rect.position.y + float(pm["tier_y"])
 			rh = tier_rh
 			cur = pips_w + 10.0 * s
-			chip_limit = inner_w - (sig_w + 8.0 * s if sig_show else 0.0)
+			chip_limit = inner_w - (sig_w + 8.0 * s if (sig_show or beam_on) else 0.0)
 		else:
 			cur += cw + 8.0 * s
 		var chips: Array = []
@@ -384,7 +390,7 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 			_pip_right(ci, pc, psize, fill, pcol, pedge)
 	var tname: String = UiData.tier_name(m.tier)
 	var name_w: float = UiText.width(tname, tfs)
-	if not combined and pips_w + 12.0 * s + name_w + (sig_w + 8.0 * s if sig_show else 0.0) <= inner_w:
+	if not combined and pips_w + 12.0 * s + name_w + (sig_w + 8.0 * s if (sig_show or beam_on) else 0.0) <= inner_w:
 		var nx: float = (x0 + pips_w + 12.0 * s) if left else (x1 - pips_w - 12.0 * s)
 		UiText.draw(ci, tname, Vector2(nx, _base(ry, rh, tfs)), tfs, dim, -1 if left else 1)
 	if m.brink and minimal and UiData.feature("brink_read") and (not bool(r1["brink"]) or brink_word_late):
@@ -392,7 +398,7 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 		var kfs: int = int(pm["fs_state"])
 		var kword: String = UiData.t("state.brink")
 		var kisz: float = rh * 0.86
-		var kroom: float = inner_w - pips_w - 10.0 * s - (sig_w + 8.0 * s if sig_show else 0.0)
+		var kroom: float = inner_w - pips_w - 10.0 * s - (sig_w + 8.0 * s if (sig_show or beam_on) else 0.0)
 		var kfull: float = kisz + 6.0 * s + UiText.width(kword, kfs)
 		var kcol: Color = _c(Color(UiLook.col(UiLook.STAGE_BROKEN), 1.0))
 		var kword_only: float = UiText.width(kword, kfs)
@@ -406,6 +412,17 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 			UiIcons.brink(ci, Vector2(kx + kisz * 0.5, ry + rh * 0.5), kisz, kcol)
 			if kfull <= kroom:
 				UiText.draw(ci, kword, Vector2(kx + kisz + 6.0 * s, _base(ry, rh, kfs)), kfs, kcol, -1, 1.5)
+	if beam_on and float(beam_chip["w"]) > 0.0:
+		var bw3: float = float(beam_chip["w"])
+		var bx3: float = (x1 - bw3) if left else x0
+		var warn: Color = _c(UiLook.col(UiLook.WARN))
+		UiIcons.rrect(ci, Rect2(bx3, ry, bw3, rh), 6.0 * s, _c(UiLook.alpha(UiLook.SCRIM, 0.92)), warn, maxf(2.0, 2.4 * s))   # steady: no blink, no pulse
+		# Its shape, so it is not told by colour or words alone: two level bars (a beam).
+		var mx: float = bx3 + rh * 0.55
+		for dy in [-0.16, 0.16]:
+			ci.draw_line(Vector2(mx - rh * 0.28, ry + rh * (0.5 + dy)), Vector2(mx + rh * 0.28, ry + rh * (0.5 + dy)), warn, maxf(2.0, rh * 0.12), true)
+		if str(beam_chip["label"]) != "":
+			UiText.draw(ci, str(beam_chip["label"]), Vector2(bx3 + rh * 1.0 + 4.0 * s, _base(ry, rh, tfs)), tfs, ink, -1, 1.5)
 	if sig_show:
 		var chh: float = rh
 		# On a narrow plate (a phone) the chip shrinks to its star, so it never covers the pips.
@@ -478,6 +495,17 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 	_bar(ci, Rect2(bx if left else bx - shame_w, by, bw2 + shame_w, bar_h), m.charge / 100.0, _c(ccol), left, m.sig_cost / 100.0, s, sig_ready)
 	UiText.flush(ci)
 	UiText.no_outline = false
+
+
+## The IN THE BEAM chip's width and words for the room there is: the mark and the words, else the mark alone, else nothing.
+static func in_beam_chip(avail: float, h: float, s: float, fs: int) -> Dictionary:
+	var label: String = UiData.t("state.in_beam")
+	var w: float = h * 1.0 + 4.0 * s + UiText.width(label, fs) + 10.0 * s
+	if w <= avail:
+		return {"w": w, "label": label}
+	if h * 1.1 <= avail:
+		return {"w": h * 1.1, "label": ""}
+	return {"w": 0.0, "label": ""}
 
 
 static func _chip(ci: CanvasItem, rect: Rect2, left: bool, pad: float, cur: float, w: float, y: float, h: float, fill: Color, edge: Color, edge_w: float) -> void:

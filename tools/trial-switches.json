@@ -2,6 +2,24 @@
   "_about": "The trial switches of Orb's trial build: switches that are off on main and on in the build Orb plays (node tools/desktop-local-build.mjs --trial). Owner-private only; a testers' package is always exactly main. One row a switch: id, what it is in plain words, owner, and the data key it flips: file (under data/, ui/data/ or audio/data/), path, from (main's value), to (the trial's value); `more` for further keys of the same switch ({path, from, to, file?}); `needs` for rows that must be on with it. A switch has to be a value in a data file: the build reads it back out of the built program, and a constant inside a script cannot be read there. Add a row in the same change that lands the switch; take it out when main turns it on (tools/trial-switches.mjs --check says so). Check: node tools/trial-switches.mjs --check.",
   "rows": [
     {
+      "id": "beam_trial",
+      "what": "the beam you can read (brief 2, a trial): the stick beam flies at a speed you can see and hurts for every moment you are inside it (step out early and it misses, late and you take part); LT's dash is the way out; two beams that meet start a struggle you push by holding the stick toward your rival and flicking on the pulse, with a two-pulse count-in",
+      "owner": "Encounter (the combat-overhaul directive, section 1)",
+      "file": "data/director/interrupts.json",
+      "path": ["beamPlays", "space", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "grab_charge",
+      "what": "grab and charges (brief 1): no grab from outside reach, a full charge is grab-proof, the computer slips, gives ground or guards more than it grabs, a shorter clinch and longer gaps between grabs, and B held at range charges in place",
+      "owner": "Encounter (Game Design's grab-and-charges.md)",
+      "file": "data/director/interrupts.json",
+      "path": ["grabCharge", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "split_line_choice",
       "what": "the Settings row Split screen (Later, Standard, Sooner): how soon the screen splits",
       "owner": "Camera and UI",

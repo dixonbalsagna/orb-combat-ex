@@ -2154,6 +2154,18 @@
       "patternProperties": {"^_": true},
       "additionalProperties": false
     },
+    "grabCharge": {
+      "type": "object",
+      "description": "Brief 1's computer side (grab-and-charges.md G7), read only while interrupts.json grabCharge.enabled is on: set's dotted paths replace the values they name (DirAI.skill); holdGrab and holdOther shape the hold answer (brawl.gd _aiHoldGC).",
+      "properties": {
+        "set": {"type": "object", "propertyNames": {"pattern": "^(_.*|[A-Za-z0-9]+(\\.[A-Za-z0-9]+)+)$"}},
+        "holdGrab": {"type": "object", "properties": {"closeIn": {"type": "boolean"}, "share": {"type": "number", "minimum": 0, "maximum": 1}, "notTwiceRunning": {"type": "boolean"}}, "required": ["closeIn", "share", "notTwiceRunning"], "patternProperties": {"^_": true}, "additionalProperties": false},
+        "holdOther": {"type": "object", "properties": {"easy": {"$ref": "#/$defs/three"}, "medium": {"$ref": "#/$defs/three"}, "hard": {"$ref": "#/$defs/three"}}, "required": ["easy", "medium", "hard"], "patternProperties": {"^_": true}, "additionalProperties": false}
+      },
+      "required": ["set", "holdGrab", "holdOther"],
+      "patternProperties": {"^_": true},
+      "additionalProperties": false
+    },
     "idleDummy": {
       "type": "object",
       "description": "The idle training dummy (brawl.gd idleDummy): a computer body whose fighter role is listed, against a player, skips the answers listed (holdAnswer, perfectVsHeavy). The roles are the ones FighterData accepts (sim/core/fighter_data.gd).",
@@ -2513,5 +2525,6 @@
   "additionalProperties": false,
   "patternProperties": {
     "^_": true
-  }
+  },
+  "$defs": {"three": {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 3, "maxItems": 3}}
 }

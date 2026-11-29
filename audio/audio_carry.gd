@@ -24,7 +24,7 @@ var cfg: Dictionary = {}
 var cues                                  # AudioCues
 var _due: Array = []                      # {tick, cue}: sounds that fall due on a later tick (the groove)
 var _armed: Array = []                    # per proximity threshold: may it crack again
-var _coil: Dictionary = {}                # actor slot -> true while its hum plays
+var _coil: Dictionary = {}                # actor slot -> {db, pitch, sent} while its hum plays
 
 
 func _init(p_cues) -> void:
@@ -114,6 +114,7 @@ func after(S: SimState, out: Array) -> void:
 		else:
 			keep.append(d)
 	_due = keep
+	_coil_keep(S, out)
 	if not cues.tug.is_on():
 		_armed.clear()
 		return
@@ -149,7 +150,7 @@ func _groove(S: SimState, e, out: Array) -> void:
 
 
 func _surge_crack(S: SimState, e, out: Array) -> void:
-	if not cues.tug.is_on():
+	if not cues.tug.is_on() or String(e.text) == "countin":      # a count-in press pushes nothing (the beam trial)
 		return
 	var a: int = int(e.actor)
 	if a < 0 or a >= S.fighters.size():
@@ -216,8 +217,27 @@ func _coil_hold(S: SimState, e, out: Array) -> void:
 	c.loop = true
 	c.update = _coil.has(a)
 	c.ramp_ms = int(C.ramp_ms)
-	_coil[a] = true
+	c.ttl_ms = AudioCues.LOOP_TTL_MS
+	_coil[a] = {"db": c.gain_db, "pitch": c.pitch, "sent": S.tick}
 	out.append(c)
+
+
+## The sim says form_hold only at its thresholds: between them the hum is told it is still on (a drone nobody feeds is silenced).
+func _coil_keep(S: SimState, out: Array) -> void:
+	for a in _coil:
+		var h: Dictionary = _coil[a]
+		if a >= S.fighters.size() or S.tick - int(h.sent) < AudioCues.LOOP_KEEP_TICKS:
+			continue
+		h.sent = S.tick
+		var C: Dictionary = cfg.forms.coil
+		var c = _fixed("drone." + String(C.drone), _pos(S, a), float(h.db), float(h.pitch), int(C.priority), String(C.cls), int(C.cap))
+		c.group = "coil.%d" % a
+		c.loop = true
+		c.update = true
+		c.feed = true
+		c.ramp_ms = int(C.ramp_ms)
+		c.ttl_ms = AudioCues.LOOP_TTL_MS
+		out.append(c)
 
 
 func _coil_release(S: SimState, e, out: Array) -> void:

@@ -1,0 +1,24 @@
+ok    the switch is off on main (interrupts.json beamPlays.space.enabled false)
+ok    a fighter who never enters the beam takes nothing, and is told DODGED (0.0, DODGE)
+ok    one who stands in all of it takes today's hit to within 2% (166.8 of 166.5) and is launched (HIT, launched true)
+ok    one who leaves halfway takes between 40% and 75% (59%), keeps it and isn't launched (PART, launched false)
+ok    health falls on each tick he is inside (55 ticks in a row, after the front's touch)
+ok    two beams aimed within 15 degrees of each other always start a struggle and never pass through: 1500 at 0 deg: meet, 1500 at 7 deg: meet, 1500 at 11 deg: meet, 3000 at 0 deg: meet, 3000 at 7 deg: meet, 3000 at 11 deg: meet, 4500 at 0 
+ok    M2: two level beams 700 apart, whose fronts pass each other, never start a struggle (meet false)
+ok    a script that only holds the stick beats Easy at least 70 times in 100 with at most 10 draws (85, 0 draws)
+ok    holding and flicking on every pulse wins at least 90 against Easy (100), and beats only holding against Medium (100 against 2)
+ok    flooding presses does no better than holding (0 against 85), and doing nothing wins none (0)
+ok    B1: the trial's 5 slots start at 684, after grab-charge's (RT's window from 674, the hold record, the slips and grab-charge's four end at 684); writing them all leaves those as they were
+      a stage-2 beam let go in a brawl, the rival standing still: brawl true (ended 84), fired 84, front touched true, passed false, can act from 85, 37 ticks inside (from 94), took 122.1, HIT, launched true
+      a stage-2 beam let go in a brawl, the rival in a blow's stun: brawl true (ended 84), fired 84, front touched false, passed true, can act from 103, 54 ticks inside (from 102), took 111.0, PART, launched false
+      a stage-2 beam let go in a brawl, ... who dashes out the tick he can act: brawl true (ended 84), fired 84, front touched false, passed true, can act from 103, 2 ticks inside (from 102), took 14.6, PART, launched false
+ok    M1: a stage-2 beam let go in a brawl touches the rival standing still, every tick counts (37), and all of it launches (HIT)
+ok    ... with the rival in a blow's stun the front passes, his ticks count from when he can act (103, the first at 102), and there's no launch (PART)
+ok    ... and dashing out the tick he can act he takes only the ticks before it (2, 14.6)
+ok    M3: the computer steps out of a beam coming at it at its level's rate (Easy 7, Medium 22, Hard 32 of 40), each time with LT's dash across the beam's line; it takes the whole of it less often the higher its level (25, 10, 6)
+ok    grabCharge C5: a beam's touch ends a charge in place
+ok    the face-button layout's steady push: only holding X beats Easy at least 70 in 100, as holding the stick does (85 against 85)
+ok    both holding at equal power: struggle_hold "both" on 8 pulses, and the point stays at the middle ([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
+ok    the same inputs give the same struggle (replays reproduce): [1, "time"], [1, "time"]
+BEAM TRIAL: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).

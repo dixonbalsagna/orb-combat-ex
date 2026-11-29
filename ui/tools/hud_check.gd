@@ -109,6 +109,8 @@ func _run() -> void:
 	await _launch_marks_rules()
 	await _tug_rules()
 	await _struggle_record_rules()
+	await _beam_trial_hud_rules()
+	await _in_beam_rules()
 	await _cut_rules()
 	await _loading_rules()
 	await _minimal_hud_rules()
@@ -8687,7 +8689,7 @@ func _struggle_record_rules() -> void:
 	await process_frame
 	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
 	var made := PackedStringArray()
-	for kind in ["beam_fire", "beam_stage", "beam_aim", "beam_arrive", "beam_late", "beam_shove", "beam_stopped", "beam_wide", "beam_clash_end", "beam_miss", "beam_touch", "beam_inside", "beam_meet"]:
+	for kind in ["beam_fire", "beam_stage", "beam_aim", "beam_arrive", "beam_late", "beam_shove", "beam_stopped", "beam_wide", "beam_clash_end", "beam_miss", "beam_touch", "beam_inside", "beam_meet", "beam_coming"]:
 		hud.hub.tug = {}
 		hud.consume({"type": "cue", "kind": kind, "actor": 0, "target": 1, "text": ""})
 		if not hud.hub.tug.is_empty() or hud._struggle_holds_chips():
@@ -8706,6 +8708,175 @@ func _struggle_record_rules() -> void:
 	_ok(not hud.hub.tug.is_empty() and int(hud.hub.tug["a"]) == 0 and str(hud.hub.tug["end"]) == "" and hud._struggle_holds_chips(), "struggle record: another beam's cue during a struggle leaves it as it is")
 	hud.queue_free()
 	await process_frame
+
+
+# --- The beam trial's HUD (docs/ui/beam-trial-hud.md): no widget between the fighters, the practice rows at the edge -------------------------
+
+func _bt_hud(trial: bool, face: bool = false) -> UiHud:
+	UiData.beam_trial_override = trial
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	hud.anchor_fn = func(slot: int): return {"pos": Vector2(320.0 + 640.0 * slot, 360.0), "h": 90.0, "visible": true}
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = true
+	if face:
+		hud.hub.model(0).push_mode = "face"
+	hud.consume({"type": "cue", "kind": "beam_struggle", "actor": 0, "target": 1, "text": "start", "n": 400})
+	if face:
+		hud.hub.model(0).push_mode = "face"
+	return hud
+
+
+func _bt_labels(hud: UiHud, slot: int = 0) -> Array:
+	return hud.hub.model(slot).beat_rows.map(func(r): return str(r["label"]))
+
+
+func _beam_trial_hud_rules() -> void:
+	UiData.beam_trial_override = null
+	_ok(not UiData.beam_trial(), "beam trial: off on main (the data key is absent or false)")
+	var was_min: bool = UiData.feature("minimal_hud")
+	UiData.set_feature("minimal_hud", false)
+	UiData.set_feature("struggle_teach", true)
+	var off: UiHud = await _bt_hud(false)
+	off.advance(0.05)
+	_ok(off._l_tug.sig != null and _bt_labels(off) == [UiData.t("prompt.struggle_stick")], "beam trial off: the HUD is as before (the tug where the minimal HUD is off, the one row on the beat)")
+	off.queue_free()
+	await process_frame
+	for minimal in [false, true]:
+		UiData.set_feature("minimal_hud", minimal)
+		var on: UiHud = await _bt_hud(true)
+		var drew := false
+		for k in range(1, 9):
+			on.consume({"type": "cue", "kind": "beam_pulse", "actor": 0, "k": k, "text": "countin" if k <= 2 else ""})
+			on.consume({"type": "cue", "kind": "beam_surge", "actor": 0, "k": k, "text": "surge" if k > 2 else "countin"})
+			on.advance(0.5)
+			drew = drew or on._l_tug.sig != null or not on._tug_plan.is_empty()
+		_ok(not drew, "beam trial on (minimal HUD %s): the tug draws nothing between the fighters at any pulse" % str(minimal))
+		on.queue_free()
+		await process_frame
+	var h: UiHud = await _bt_hud(true)
+	_ok(_bt_labels(h) == [UiData.t("prompt.struggle_hold"), UiData.t("prompt.struggle_flick_practice")] and _bt_labels(h, 1).is_empty(), "beam trial: the player's own edge says hold to push and names the count-in as practice; the computer is told nothing (%s)" % str(_bt_labels(h)))
+	h.advance(0.05)
+	var sig0 = h._l_hints[0].sig
+	h.consume({"type": "cue", "kind": "beam_pulse", "actor": 0, "k": 1, "text": "countin"})
+	h.consume({"type": "cue", "kind": "beam_surge", "actor": 0, "k": 1, "text": "countin"})
+	var told_on: String = h.hub.model(0).teach
+	h.consume({"type": "cue", "kind": "beam_surge", "actor": 0, "k": 0, "text": "countin"})
+	var told_off: String = h.hub.model(0).teach
+	h.consume({"type": "cue", "kind": "beam_surge", "actor": 1, "k": 2, "text": "countin"})
+	_ok(told_on == UiData.t("prompt.struggle_on_time") and told_off == UiData.t("prompt.refuse_off_beat") and h.hub.model(1).teach == "" and (h.hub.tug["marks"] as Array).is_empty(), "beam trial: a press in the count-in is told On time or Off the beat (%s, %s), the computer's is not, and nothing is marked" % [told_on, told_off])
+	h.consume({"type": "cue", "kind": "beam_pulse", "actor": 0, "k": 3, "text": ""})
+	h.advance(0.05)
+	_ok(_bt_labels(h) == [UiData.t("prompt.struggle_hold"), UiData.t("prompt.struggle_flick")] and h._l_hints[0].sig != sig0, "beam trial: after the count-in the row says Flick on the pulse, and the legend redraws")
+	h.consume({"type": "cue", "kind": "beam_end", "actor": 0, "text": "time", "x": 0.5})
+	_ok(_bt_labels(h).is_empty(), "beam trial: the rows go with the struggle")
+	var later: Array = []
+	for n in range(2, 6):
+		h.hub.model(0).push_mode = "stick"
+		h.consume({"type": "cue", "kind": "beam_struggle", "actor": 0, "target": 1, "text": "start", "n": 400})
+		var at_start: int = _bt_labels(h).size()
+		h.consume({"type": "cue", "kind": "beam_pulse", "actor": 0, "k": 3, "text": ""})
+		later.append([n, at_start, _bt_labels(h).size()])
+		h.consume({"type": "cue", "kind": "beam_end", "actor": 0, "text": "time", "x": 0.5})
+	_ok(later == [[2, 2, 2], [3, 2, 2], [4, 2, 0], [5, 2, 0]], "beam trial: every struggle shows the practice prompt through its count-in; from the fourth it goes when the count-in ends (struggle, rows at start, rows after: %s)" % str(later))
+	h.queue_free()
+	await process_frame
+	var f: UiHud = await _bt_hud(true, true)
+	f.hub._struggle_teach_on(0, 1)
+	_ok(_bt_labels(f) == [UiData.t("prompt.struggle_hold_button"), UiData.t("prompt.struggle_press_practice")], "beam trial: a face-button player is told to hold the button and to press, the count-in named as practice (%s)" % str(_bt_labels(f)))
+	f.consume({"type": "cue", "kind": "beam_pulse", "actor": 0, "k": 3, "text": ""})
+	_ok(_bt_labels(f) == [UiData.t("prompt.struggle_hold_button"), UiData.t("prompt.struggle_press")], "beam trial: and after the count-in, Press on the pulse")
+	f.queue_free()
+	await process_frame
+	# The push_mode cue says which hold to ask for, whatever the option says, before or after the struggle's own cue.
+	var c: UiHud = await _bt_hud(true)
+	c.anchor_fn = func(slot: int): return {"pos": Vector2(600.0 + 80.0 * slot, 300.0), "h": 90.0, "visible": true}   # clear of both legends (a body under one hides it)
+	c.advance(0.05)
+	c.consume({"type": "cue", "kind": "beam_end", "actor": 0, "text": "time", "x": 0.5})
+	c.hub.model(0).push_mode = "stick"
+	c.consume({"type": "cue", "kind": "push_mode", "actor": 0, "text": "face"})
+	c.consume({"type": "cue", "kind": "beam_struggle", "actor": 0, "target": 1, "text": "start", "n": 400})
+	var before_cue: Array = _bt_labels(c)
+	c.advance(0.5)
+	var sig_face = c._l_hints[0].sig
+	c.consume({"type": "cue", "kind": "push_mode", "actor": 0, "text": "stick"})
+	c.advance(0.5)
+	var after_cue: Array = _bt_labels(c)
+	_ok(before_cue[0] == UiData.t("prompt.struggle_hold_button") and after_cue == [UiData.t("prompt.struggle_hold"), UiData.t("prompt.struggle_flick_practice")] and sig_face != null and c._l_hints[0].sig != sig_face, "beam trial: the push_mode cue picks Hold the button or Hold toward them, sent before the struggle or after, and the legend redraws (%s, %s)" % [str(before_cue), str(after_cue)])
+	c.consume({"type": "cue", "kind": "beam_pulse", "actor": 0, "k": 3, "text": ""})
+	c.consume({"type": "cue", "kind": "push_mode", "actor": 0, "text": "face"})
+	_ok(_bt_labels(c) == [UiData.t("prompt.struggle_hold_button"), UiData.t("prompt.struggle_press")], "beam trial: a push_mode cue after the count-in keeps the plain wording (%s)" % str(_bt_labels(c)))
+	c.consume({"type": "cue", "kind": "beam_end", "actor": 0, "text": "time", "x": 0.5})
+	c.consume({"type": "cue", "kind": "push_mode", "actor": 1, "text": "face"})
+	_ok(c.hub.model(0).trial_push == "" and _bt_labels(c, 1).is_empty(), "beam trial: the cue is forgotten when the struggle ends, and the computer is told nothing")
+	c.queue_free()
+	await process_frame
+	var words_ok := true
+	for key in ["struggle_hold_button", "struggle_hold", "struggle_flick", "struggle_flick_practice", "struggle_press", "struggle_press_practice", "struggle_on_time", "cap_struggle_pulse"]:
+		words_ok = words_ok and UiData.has_term("prompt." + key)
+	_ok(words_ok, "beam trial: every word it says is in the data")
+	UiData.beam_trial_override = null
+	UiData.set_feature("minimal_hud", was_min)
+	UiData.set_feature("struggle_teach", null)
+
+
+# --- The beam trial: IN THE BEAM on the player's own plate (docs/ui/beam-trial-hud.md) -----------------------------------------------------
+
+func _in_beam_rules() -> void:
+	var was_min: bool = UiData.feature("minimal_hud")
+	var cue := func(h: UiHud, slot: int, kind: String): h.consume({"type": "cue", "kind": kind, "actor": slot, "target": 1 - slot, "text": "hit"})
+	var off: UiHud = await _bt_hud(false)
+	cue.call(off, 0, "beam_inside")
+	cue.call(off, 0, "beam_touch")
+	off.advance(0.05)
+	_ok(off.hub.model(0).in_beam_left == 0.0, "in the beam: with the trial off the cues set nothing")
+	off.queue_free()
+	await process_frame
+	for minimal in [true, false]:
+		UiData.set_feature("minimal_hud", minimal)
+		var h: UiHud = await _bt_hud(true)
+		h.consume({"type": "cue", "kind": "beam_end", "actor": 0, "text": "time", "x": 0.5})
+		h.advance(0.05)
+		var before = h._l_plate[0].sig.duplicate()
+		var cpu_before = h._l_plate[1].sig.duplicate()
+		cue.call(h, 0, "beam_touch")
+		cue.call(h, 1, "beam_inside")
+		h.advance(0.05)
+		_ok(h.hub.model(0).in_beam_left > 0.0 and h._l_plate[0].sig != before and h.hub.model(1).in_beam_left == 0.0 and h._l_plate[1].sig == cpu_before, "in the beam (minimal HUD %s): the touch puts it on the player's own plate; the computer's plate never says it" % str(minimal))
+		var steady := true
+		for i in range(60):
+			cue.call(h, 0, "beam_inside")
+			h.advance(1.0 / 60.0)
+			steady = steady and h.hub.model(0).in_beam_left > 0.0
+		for i in range(24):
+			h.advance(1.0 / 60.0)
+		var held: bool = h.hub.model(0).in_beam_left > 0.0
+		for i in range(12):
+			h.advance(1.0 / 60.0)
+		_ok(steady and held and h.hub.model(0).in_beam_left == 0.0, "in the beam (minimal HUD %s): up without a break for every tick inside, and gone %.1f s after the last" % [str(minimal), UiEventHub.IN_BEAM_HOLD])
+		_ok(h._tug_plan.is_empty(), "in the beam (minimal HUD %s): nothing is drawn between the fighters" % str(minimal))
+		h.queue_free()
+		await process_frame
+	var bad := PackedStringArray()
+	var wordy := PackedStringArray()
+	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(3840, 2160), Vector2(1024, 576), Vector2(844, 390), Vector2(390, 844), Vector2(360, 640)]:
+		var lay := UiLayout.new()
+		lay.compute(sz, false)
+		var pm: Dictionary = lay.pm
+		var pips_w: float = float(pm["pip"]) * 1.4 * 3.0 + float(pm["pip"])
+		var avail: float = (lay.plate[0] as Rect2).size.x - float(pm["pad"]) * 2.0 - pips_w - 8.0 * lay.s
+		var c: Dictionary = UiPlate.in_beam_chip(avail, float(pm["tier_h"]), lay.s, int(pm["fs_tier"]))
+		if float(c["w"]) <= 0.0 or float(c["w"]) > avail + 0.5:
+			bad.append("%dx%d" % [int(sz.x), int(sz.y)])
+		if str(c["label"]) != "":
+			wordy.append("%dx%d" % [int(sz.x), int(sz.y)])
+	_ok(bad.is_empty() and wordy.has("1280x720") and wordy.has("1280x800") and wordy.has("1920x1080"), "in the beam: the chip fits beside the pips at every size, with its words at 720p, 800p and 1080p (words at %s; none at %s)" % [str(wordy), str(bad)])
+	_ok(UiData.has_term("state.in_beam"), "in the beam: the words are in the data")
+	UiData.beam_trial_override = null
+	UiData.set_feature("minimal_hud", was_min)
 
 
 func _tug_rules() -> void:

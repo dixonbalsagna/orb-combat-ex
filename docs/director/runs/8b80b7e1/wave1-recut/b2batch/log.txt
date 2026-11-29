@@ -1,0 +1,17 @@
+06:59:20 kit easy chunk 0 start (seeds 1+)
+07:13:48 kit easy chunk 0 exit 0
+07:13:48 kit easy chunk 1 start (seeds 26+)
+07:29:36 kit easy chunk 1 exit 0
+07:29:36 kit easy chunk 2 start (seeds 51+)
+07:44:24 kit easy chunk 2 exit 0
+07:44:24 kit easy chunk 3 start (seeds 76+)
+08:01:01 kit easy chunk 3 exit 0
+08:01:01 kit medium chunk 0 start (seeds 1+)
+08:15:17 kit medium chunk 0 exit 0
+08:15:17 kit medium chunk 1 start (seeds 26+)
+08:27:15 kit medium chunk 1 exit 0
+08:27:15 kit medium chunk 2 start (seeds 51+)
+08:41:27 kit medium chunk 2 exit 0
+08:41:27 kit medium chunk 3 start (seeds 76+)
+08:56:07 kit medium chunk 3 exit 0
+08:56:07 batch done

@@ -161,6 +161,25 @@ const DEFAULTS: Dictionary = {
 		"handheld": [{"at": 0, "ms": 40}],
 		"gapMs": 300,
 	},
+	# The beam-trial struggle (docs/controls/beam-struggle-rumble.md; read only while DirBeamPlay data space.enabled): the pulse is a thud on both pads, a caught surge is the strongest thing in the struggle,
+	# and holding the stick toward him is a low hum between the pulses (the one kind longer than 160 ms: it sustains; it starts 120 ms in, after the pulse's thud, and overrides the slot gap it shares with it).
+	"struggle_beat": {
+		"pad": [{"at": 0, "weak": 0.1, "strong": 0.5, "ms": 45}],
+		"handheld": [{"at": 0, "ms": 27}],
+		"gapMs": 300,
+	},
+	"struggle_catch": {
+		"pad": [{"at": 0, "weak": 0.35, "strong": 0.85, "ms": 55}, {"at": 70, "weak": 0.0, "strong": 0.4, "ms": 30}],
+		"handheld": [{"at": 0, "ms": 45}, {"at": 70, "ms": 14}],
+		"gapMs": 200,
+		"overrides": true,
+	},
+	"struggle_hold": {
+		"pad": [{"at": 120, "weak": 0.0, "strong": 0.2, "ms": 240}],
+		"handheld": [{"at": 120, "ms": 240}],
+		"gapMs": 480,
+		"overrides": true,
+	},
 	# A charge lost (docs/controls/charge-lost.md; switches.chargeLostCue). Low and chunky, no brighter than a thud (Orb), and none a flash of anything: the charger's pad only.
 	# The foe's blow took it: the thud of being hit, cut short, then two dying echoes (a held breath let out). `overrides`: it plays even inside the slot-wide gap of the hit_taken that came with it, and replaces it.
 	"charge_broken": {
@@ -175,6 +194,12 @@ const DEFAULTS: Dictionary = {
 		"handheld": [{"at": 0, "ms": 30}, {"at": 80, "ms": 25}],
 		"gapMs": 300,
 		"overrides": true,
+	},
+	# A charge in place has planted (the grab-and-charges trial, Encounter's charge_plant cue): one light low tick, the charger's pad only, played by the hub when the charge's look starts (PLANT_LOOK_TICKS).
+	"charge_plant": {
+		"pad": [{"at": 0, "weak": 0.0, "strong": 0.3, "ms": 35}],
+		"handheld": [{"at": 0, "ms": 16}],
+		"gapMs": 200,
 	},
 	# A right-stick hold let go of before its first stage: one faint low tap, the least thing the pad says.
 	"hold_short": {
@@ -192,6 +217,30 @@ const GRIP_STEPS: int = 5
 const SHARP_BOOST: float = 0.25
 const MAX_STEPS: int = 4
 const MAX_AT_MS: int = 1000
+
+
+## The beam trial's switch (Encounter, brief 2: data/director/interrupts.json beamPlays.space.enabled, read through DirBeamPlay). Off on main: every mapping below stays as it was.
+static func beam_trial_on() -> bool:
+	return bool(DirBeamPlay.data().get("space", {}).get("enabled", false))
+
+
+## The grab-and-charges trial (Encounter, brief 1: data/director/interrupts.json grabCharge.enabled). Off on main.
+static func grab_charge_on() -> bool:
+	return bool(DirInterrupt.data().get("grabCharge", {}).get("enabled", false))
+
+
+## What the hub needs from the director's cues (it reads no sim events itself). requests() notes it as the host hands it each tick's cues, and the hub takes it with the slot's next intent:
+## lunge: a lunge started for the slot; plant: "" or the charge that planted ("b" or "stick", Encounter's charge_plant). View side only: nothing here is read by the sim.
+const PLANT_LOOK_TICKS: int = 4   # a planted charge's look starts this many ticks after the plant (Game Design, grab-and-charges.md 2d): the pulse waits with it
+static var _heard_lunge: Array = [false, false]
+static var _heard_plant: Array = ["", ""]
+
+
+static func take_heard(slot: int) -> Dictionary:
+	var out: Dictionary = {"lunge": bool(_heard_lunge[slot]), "plant": String(_heard_plant[slot])}
+	_heard_lunge[slot] = false
+	_heard_plant[slot] = ""
+	return out
 
 
 ## The beam-answer window (row 40). Encounter's cue `beam_window` (UI's contract): text "start" or "end", actor = the shooter, target = the receiver, `n` = the ticks from
@@ -324,6 +373,11 @@ static func event_requests(e) -> Array:
 		return full_send_requests(e)
 	if String(e.type) == "cue" and String(e.kind) == "windup":
 		return charge_lost_requests(e)
+	if String(e.type) == "cue" and String(e.kind) == "beam_surge" and String(e.text) == "countin":
+		# the trial's count-in teaches the timing: a press on the pulse (k 1 or more) is told with a light tick, one off it with nothing; it moves nothing, so nothing is felt on the other pad
+		if beam_trial_on() and int(e.k) > 0 and int(e.actor) >= 0 and int(e.actor) <= 1:
+			return [{"slot": int(e.actor), "kind": "struggle_push", "scale": 0.4}]
+		return []
 	if not SimInputData.haptic_impact_on():
 		return []
 	match String(e.type):
@@ -565,6 +619,14 @@ static func requests(name: String, actor: int, target: int, text: String, amount
 			if not SimInputData.refusal_cues_on() or actor < 0 or actor > 1:
 				return []
 			return [{"slot": actor, "kind": "stick_refused", "scale": 1.0, "reason": refusal_code(source if source != "" else text)}]
+		"lunge_light", "lunge_heavy":
+			if actor >= 0 and actor <= 1:
+				_heard_lunge[actor] = true   # no pulse of its own here (the close's surge is event_requests'): the hub needs to know the press lunged
+			return []
+		"charge_plant":
+			if actor >= 0 and actor <= 1:
+				_heard_plant[actor] = "b" if text == "b" else "stick"
+			return []   # the hub plays the pulse PLANT_LOOK_TICKS later, and only if the charge is still held
 		"stick_start":
 			# Encounter's cue when a stick strike's request begins: actor = the striker, text = its direction as the defender faces it. The defender feels it (switches.hapticIncoming).
 			if not SimInputData.haptic_incoming_on() or actor < 0 or actor > 1:
@@ -592,14 +654,34 @@ static func requests(name: String, actor: int, target: int, text: String, amount
 			if target >= 0 and target != actor:
 				out.append({"slot": target, "kind": "clinch_pulse", "scale": sc})
 			return out
+		"beam_pulse":
+			# the struggle's beat (trial only): both fighters' pads; a count-in pulse is softer
+			if not beam_trial_on():
+				return []
+			var beats: Array = []
+			for sl in [actor, target]:
+				if sl >= 0 and sl <= 1 and (beats.is_empty() or int(beats[0]["slot"]) != sl):
+					beats.append({"slot": sl, "kind": "struggle_beat", "scale": 0.6 if text == "countin" else 1.0})
+			return beats
+		"struggle_hold":
+			# Encounter's cue at each pulse for whoever's held stick toward the rival moved the line (trial only): the holder's hum; both pads when both hold
+			if not beam_trial_on() or actor < 0 or actor > 1:
+				return []
+			var hums: Array = [{"slot": actor, "kind": "struggle_hold", "scale": 1.0}]
+			if text == "both" and target >= 0 and target <= 1 and target != actor:
+				hums.append({"slot": target, "kind": "struggle_hold", "scale": 1.0})
+			return hums
 		"beam_surge":
 			if actor < 0:
 				return []
+			if beam_trial_on() and text == "countin":
+				return []   # the count-in moves nothing; whether the press was on the pulse is the cue's k, read by event_requests
 			var other: int = target if target >= 0 and target != actor else 1 - actor
 			var share: float = push_share(amount, actor == firer or firer < 0)
 			if text == "sharp":
 				share = minf(1.0, share + SimInputData.tf(["haptics", "sharpBoost"], SHARP_BOOST))
-			var res: Array = [{"slot": actor, "kind": "struggle_push", "scale": share}]
+			# the trial: a caught surge is the strongest pulse of the struggle (never under 0.7); the pusher's share still scales it
+			var res: Array = [{"slot": actor, "kind": "struggle_catch" if beam_trial_on() else "struggle_push", "scale": maxf(share, 0.7) if beam_trial_on() else share}]
 			if other >= 0 and other != actor:
 				res.append({"slot": other, "kind": "struggle_pushed", "scale": share})
 			return res

@@ -72,6 +72,8 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 					all.append([b, float(S.stage.fights[fk].T), false])
 	for bt in all:
 		var b = bt[0]
+		if b.get("clashing") == true and S.game.clash != null:
+			continue      # a beam in space whose front met another's: the struggle's own two beams are drawn below, from the hands to the knot (the beam trial)
 		var bright: bool = bool(bt[2]) and (host == null or host.beam_flash(b))
 		var k: float = strength(b.t, b.life, 0.0 if bright else VfxBeamLook.calm_rise())
 		# 2v2: a beam that stopped on an enemy of the other fight goes no further than him (SimCross.beams)

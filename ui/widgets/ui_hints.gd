@@ -522,7 +522,7 @@ static func lit_b(m: UiFighterModel) -> bool:
 static func sig(m: UiFighterModel, alpha: float, preset: String, energy: String = "hold", reduced: bool = false, compact: bool = false, styles: Dictionary = {}) -> Array:
 	var ack_step: int = 0 if m.press_ack_kind == "" or m.press_ack_t >= ACK_SECONDS else (1 if reduced else 1 + int(m.press_ack_t / ACK_SECONDS * 6.0))
 	var cf: float = charge_frac(m, reduced)
-	return [m.teach, m.teach_acts.size(), m.beat_rows.size(), int(m.beat_ring * 10.0), m.out, m.cstage, m.device, m.slot, int(alpha * 10.0), preset, m.avail["transform"], m.left_side, m.form_shown, energy, m.stance_kind, m.press_ack_kind, m.press_ack_cell, ack_step,
+	return [m.teach, m.teach_acts.size(), m.beat_rows.size() + 100 * m.beat_stage, m.trial_push, int(m.beat_ring * 10.0), m.out, m.cstage, m.device, m.slot, int(alpha * 10.0), preset, m.avail["transform"], m.left_side, m.form_shown, energy, m.stance_kind, m.press_ack_kind, m.press_ack_cell, ack_step,
 		int(cf * 8.0) if cf >= 0.0 else -1, m.charge_cell if m.charge_on else "", lit_b(m), UiStance.three(), m.punish_left > 0.0, m.flurry_dots, UiStance.launch_marks() and m.gauge_full, compact, str(styles.get("guard", "hold")) + str(styles.get("dodge", "hold")) + str(styles.get("power", "hold")) + str(styles.get("strike", "")) + str(styles.get("_mirror", ""))]
 
 

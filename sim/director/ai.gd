@@ -58,6 +58,8 @@ static func aiInput(S: SimState, f) -> void:
 	i.mode = 0   # the physical family, unless this tick's press is a blast (below)
 	if DirOutside.aiAnswer(S, f, i):
 		return   # 2v2: a beam of the other fight has it first on its line: it dodges
+	if DirBeamSpace.aiStepOut(S, f, i):
+		return   # the beam trial (M3): a beam coming at it, and it steps out
 	if DirOutside.aiRescue(S, f, i):
 		return   # 2v2: its partner in the other fight is on the brink: it comes
 	if DirBeamMove.aiHolding(S, f, i):
@@ -345,6 +347,8 @@ static func _healing(f) -> bool:
 ## as a player's are made by hand: the outcome still goes through the same rules.
 const SKILL_PATH: String = "res://data/director/ai.json"
 static var _skill = null
+static var _skillOn = null   # with grabCharge on: the merge of ai.json's grabCharge.set
+static var _skillOnOf = null
 static var _skillText: String = ""
 
 
@@ -384,6 +388,12 @@ static func skill() -> Dictionary:
 		for jk in j.keys():
 			if not _skill.has(jk):
 				_skill[jk] = j[jk]
+	if DirInterrupt.grabChargeOn():   # brief 1's switch: ai.json grabCharge.set merged in (DirInterrupt.data)
+		if _skillOn == null or not is_same(_skillOnOf, _skill):
+			_skillOn = (_skill as Dictionary).duplicate(true)
+			DirInterrupt.applySet(_skillOn, _skill.get("grabCharge", {}).get("set", {}))
+			_skillOnOf = _skill
+		return _skillOn
 	return _skill
 
 

@@ -168,7 +168,7 @@ func _stage_up(S: SimState, e, fighters: Array, out: Array) -> void:
 ## adds the token's plain form to the other good pushes, so every push on the beat has a sharp sound.
 func _push(S: SimState, e, fighters: Array, out: Array) -> void:
 	var f = _body(fighters, e.actor)
-	if f == null or String(e.text) == "sharp":
+	if f == null or String(e.text) == "sharp" or String(e.text) == "countin":
 		return
 	var P: Dictionary = cfg.clash.push
 	out.append(cues.make_cue(String(P.sound), f.x, f.y, float(P.gain_db), float(P.pitch), int(P.priority), "Sfx", String(P.cls), int(P.cap), "", S))

@@ -1679,8 +1679,8 @@ func _beamplay(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: flo
 	for b in ([] if hub.energy_heads_enabled else S.beams):
 		if n >= CAP - 30:
 			break
-		if not VfxBeamPlay.crossing(b):
-			continue
+		if not VfxBeamPlay.crossing(b) or b.get("clashing") == true:
+			continue      # (a beam in space that met another is drawn by the struggle, to its knot)
 		var slot: int = S.fighters.find(b.A)
 		var lane: Color = VfxBeamPlay.lane_of(S, slot)
 		var s0: float = float(b.p) * float(b.len)

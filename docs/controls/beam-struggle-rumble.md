@@ -20,6 +20,24 @@ Owner: Controls. Park: `docs/controls/pending/beam-struggle-rumble/`. Switch: th
 - `struggle_hold` is sent once a pulse for whoever's hold moved the line, so "holding" is felt once a beat, not continuously; a continuous hum would need a per-tick cue.
 - A pad holding the stick but winning nothing (both hold, the other stronger) gets no cue and no hum: Encounter's cue says who moved the line. When both hold, both hum (text `both`).
 
+## The grab-and-charges trial's pad (folded into this park, 2026-11-28)
+
+The same park carries the pad half of Game Design's `grab-and-charges.md` §2d. Switch: that trial's own, `data/director/interrupts.json` `grabCharge.enabled` (`SimHaptics.grab_charge_on()`), off on main.
+
+| What happens | Pad |
+|---|---|
+| A charge in place plants (Encounter's `charge_plant`: `b` at 10 ticks, `stick` at 12) | One light low tick (`charge_plant`: strong 0.3, 35 ms) on the charger's pad, **4 ticks after the plant**, with the charge's look |
+| The button is let go, or a guard or dodge drops the charge, inside those 4 ticks | Nothing: a slow tap never buzzes a charge that vanishes |
+| A stick press from the middle band let go before it planted (a flick that lunges and hits) | No "Hold longer": neither the buzz nor UI's word |
+| A stick charge that planted and was let go before stage 1 | "Hold longer", as before |
+| A stick press with no lunge (in reach, or far) | "Hold longer", as before |
+
+**How it works.** The hub reads no sim events. `SimHaptics.requests`, which the host already calls for every cue, notes a lunge cue and a plant for the actor's slot, and the hub takes the note with that slot's next intent. The hub holds the pulse for the 4 ticks and drops it if the button is no longer held. No host change and no new data.
+
+**The assumption.** The lunge's cue (`lunge_light`, or `lunge_heavy` with the stick's light lunge off) comes out at the press, before the release; the test checks it against the live director on main. If a press waits (the fighter is still recovering) and its lunge starts only after the release, "Hold longer" still plays for it.
+
 ## Tested, and not
 
 `sim/input/test/beam_trial_rumble_test.gd` (switch off is the old mapping; every row above; the gap rules). `haptics_test` knows the three kinds and the one that sustains. **Not tried on a pad by hand; the feel is unproven** until Orb plays the trial.
+
+The grab-and-charges half: `sim/input/test/grab_charge_rumble_test.gd` (every row above through a pad on the hub, plus real 8 and 10 tick stick presses at 6 bh on the live director, switch off and on). `charge_plant` doesn't exist on main, so the plant rows hand the cue in by the shape Encounter gave; **not run against Encounter's re-cut.**

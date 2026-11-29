@@ -778,6 +778,18 @@ class Beam:
 	var cross: int = 0           # 2v2 (sim/core/cross.gd): the bodies of the other fight it has met, a bit each by starting slot
 	var first: String = ""       # ... the keys of the other fight's enemy first on its line now: his warning
 	var stopAt: float = -1.0     # ... how far along it stopped on one, -1 while it hasn't
+	var sv: float = 0.0          # the beam in space (Encounter's brief 2 trial, DirBeamSpace): its front's speed, units a tick (0: today's beam)
+	var hw: float = 0.0          # ... the half-width that hits
+	var stage: int = 0           # ... its stage
+	var touched: int = 0         # ... bodies its front has crossed, a bit each
+	var dealt: float = 0.0       # ... damage given to its rival so far (the front's share and the hold's)
+	var whole: float = 0.0       # ... the whole hit on him, as the front's blow scaled it (today's HIT for the pair)
+	var holdT: int = 0           # ... the hold its holdShare is spread over, in ticks
+	var hitAny: bool = false     # ... it touched someone (hit, guard, block)
+	var passed: bool = false     # ... it passed through a body that couldn't act
+	var clashing: bool = false   # ... its front met the rival's: the struggle has it
+	var off: float = -1.0        # ... the target's distance from its line as the front passed him (-1: never passed)
+	var reachS: float = 0.0      # ... its reach, before the ground stopped it
 
 
 ## An energy blast in flight (sim/core/shots.gd). Timers are whole live ticks.

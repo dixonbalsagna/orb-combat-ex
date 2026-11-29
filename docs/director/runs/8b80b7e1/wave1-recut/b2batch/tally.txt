@@ -1,0 +1,7 @@
+B2 batch: QA's kit player (qa/godot/orbs_player.gd --solo --combat --mode=kit) against the computer, BOTH trial switches on (grabCharge, beamPlays.space), main 8b80b7e1 + grab-charge + beam-trial; 100 matches a level, seeds 1-100
+easy: matches 100, script errors 0, timeouts (never ending) 0, results by side {'1': 22, '0': 78}, length median 336 s, max 727 s
+  player's beams: fired 1717, ended 1734: PART 1007 (58.1%), HIT 416 (24.0%), GUARD 183 (10.6%), DODGE 75 (4.3%), PASS 29 (1.7%), MISS 24 (1.4%)
+  computer's beams: fired 424, ended 432: HIT 351 (81.2%), CLASH 47 (10.9%), PART 25 (5.8%), PASS 5 (1.2%), MISS 3 (0.7%), GUARD 1 (0.2%)
+medium: matches 100, script errors 0, timeouts (never ending) 0, results by side {'1': 86, '0': 14}, length median 337 s, max 727 s
+  player's beams: fired 1940, ended 1945: PART 1276 (65.6%), GUARD 283 (14.6%), HIT 242 (12.4%), DODGE 99 (5.1%), MISS 33 (1.7%), PASS 12 (0.6%)
+  computer's beams: fired 354, ended 374: HIT 291 (77.8%), CLASH 35 (9.4%), PART 29 (7.8%), PASS 15 (4.0%), MISS 3 (0.8%), DODGE 1 (0.3%)

@@ -822,7 +822,7 @@ func _update_layers() -> void:
 		var full: bool = m.charge >= m.sig_cost
 		var pulse: int = int(_t * 8.0) if (not reduced and m.brink and not UiData.feature("brink_read")) else 0   # brink_read: the mark is steady, so the plate does not redraw to pulse it
 		_l_plate[m.slot].update_sig([m.name, m.ai, m.stance, m.tier, int(m.momentum), int(m.charge), int(m.ego), m.hidden, m.lost_trail,
-			m.charging, m.chain_n if m.chain_t >= 0.0 else 0, m.brink, m.shame, full, _plate_alpha(m), pulse, m.you_label,
+			m.charging, m.chain_n if m.chain_t >= 0.0 else 0, m.brink, m.shame, full, _plate_alpha(m), pulse, m.you_label, m.in_beam_left > 0.0,
 			m.weight, (m.blow_kind if (UiStance.three() and m.blow_t < UiPlate.BLOW_HOLD) else ""), m.open_left > 0.0, (m.land_kind if m.land_t < UiPlate.LAND_HOLD else ""),
 			(m.run_n if m.run_t < UiPlate.RUN_HOLD else 0), m.launcher_known and m.launcher_ready, m.launcher_known and UiStance.launch_marks(), m.weight_fallback_t < 1.5, m.run_n >= m.run_to, (int(m.launcher_rest_left) if (m.launcher_known and not m.launcher_ready and UiStance.launch_marks()) else -1), m.sig_queued, m.sig_funded, int(m.sig_cap_t * 6.0) if m.sig_funded else 0, m.sig_note if m.sig_note_t < 1.4 else "",
 			0 if reduced else int(clampf(1.0 - m.stance_flash_t / 0.8, 0.0, 1.0) * 5.0), int(m.last_stand_left * 6.0), int(m.last_stand_dur), m.energy, m.stance_kind, int(clampf(m.stance_armed, 0.0, 1.0) * 12.0) if (m.stance_armed > 0.0 and not reduced) else (1 if m.stance_armed > 0.0 else 0)])
@@ -887,7 +887,7 @@ func _update_layers() -> void:
 		_many_marks = UiMany.held([], _many_keep, _t) if not _many_keep.is_empty() else []
 	_l_many.update_sig(UiMany.sig(_many_marks, hub) if (not _many_marks.is_empty() and _lb < 0.5) else null)
 	# The beam struggle's tug of war: between the two fighters' hands while one is on (UiTug); nothing otherwise.
-	if not UiData.feature("minimal_hud") and not hub.tug.is_empty() and anchor_fn.is_valid() and _lb < 0.5:
+	if not UiData.feature("minimal_hud") and not UiData.beam_trial() and not hub.tug.is_empty() and anchor_fn.is_valid() and _lb < 0.5:   # the beam trial: nothing of UI's between the fighters; the knot on the beams is the reading (VFX)
 		_tug_plan = UiTug.plan(layout, hub.tug, [_anchor(int(hub.tug["a"])), _anchor(int(hub.tug["d"]))], layout.s, bool(opts["reduced_motion"]) or bool(opts["reduce_flashing"]))
 	else:
 		_tug_plan = {}

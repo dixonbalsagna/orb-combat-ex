@@ -165,6 +165,12 @@ static var planMeetEdge: float = 0.0   # ... and the edge of a rival met while h
 static var planCharge: bool = false   # ... and whether the approach was a held charge: it keeps its template (DirBrawl.starts)
 
 
+## ex becomes the running exchange, numbered for keyed draws (D1a): a zip's (startZip) and the beam trial's struggle (DirBeamSpace).
+static func install(S: SimState, ex) -> void:
+	S.dirS.ex = ex
+	S.dirS.exN += 1; ex.n = S.dirS.exN
+
+
 ## A zip's arrival (DirZip): the exchange its ticks in reach run in. It is made as _start makes one, with no approach,
 ## no cooldown and no template; the zip fills it (DirBrawl.beginQuiet). A zipper has no guard in reach.
 static func startZip(S: SimState, A, D, kind: String):
@@ -179,8 +185,7 @@ static func startZip(S: SimState, A, D, kind: String):
 	A.state = "locked"
 	D.state = "locked"
 	D.dPrev = dState
-	S.dirS.ex = ex
-	S.dirS.exN += 1; ex.n = S.dirS.exN
+	install(S, ex)
 	SimWounds.onExchangeStart(S, ex)
 	DirAlchemy.markFlow(A)
 	DirAlchemy.markFlow(D)
@@ -734,6 +739,7 @@ static func _update(S: SimState, dt: float) -> void:
 	_transforms(S)
 	DirRefuse.presses(S)   # every press answered: the power press and the transform, after the director's own
 	DirPace.note(S)   # paceMatch: the player's own pace, for easy's strings
+	DirBeamSpace.tick(S)   # the beam trial (brief 2): guard presses, launches, fronts that meet
 	DirBrawl.noteRt(S)   # bNoBeamKeepRt: RT's window for RT + B, after this tick's presses
 	if S.dirS.cool > 0.0:
 		S.dirS.cool -= dt

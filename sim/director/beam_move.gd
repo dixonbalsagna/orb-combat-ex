@@ -132,6 +132,19 @@ static func stage(f) -> int:
 	return _g(f, M_STAGE) & (CAPPED - 1)
 
 
+## grabCharge C3 (Game Design, grab-and-charges.md): a staged hold is full at the last stage he can reach at that moment: its top stage,
+## or the one past which he can't pay (the beam's prices for a beam's hold, the plain blow's for the stick's).
+static func fullNow(f) -> bool:
+	var n: int = _g(f, M_COUNT)
+	var st: int = stage(f)
+	if n <= 0 or st <= 0:
+		return false
+	if st >= n:
+		return true
+	var prices: Array = cfg().price if DirStick._g(f, DirStick.ST_ON) == 3 else _strikePrices()
+	return st < prices.size() and f.ki < float(prices[st])
+
+
 # ---- the computer through this move (beams-own-move-plan.md step 3; beams-third-play.md section 2) ---------------------------
 
 static func setAiForce(v: int) -> void:
@@ -155,6 +168,9 @@ static func aiStart(S: SimState, f, i) -> bool:
 	var n: int = stageCount(f)
 	var share: float = float(cfg().get("aiStage", {}).get(lvName, 1.0))
 	_s(f, M_AIT, clampi(int(SimMathx.jround(float(n) * share)), 1, n))
+	if DirBeamSpace.on() and absf(SimWrap.sdx(f.x, DirBrawl.rivalOf(S, f).x)) > DirBeamSpace.reach(_g(f, M_AIT)):
+		_s(f, M_AIT, 0)
+		return false   # the trial: the computer doesn't fire past its stage's reach
 	_aiStick(S, f, i)
 	i.rsStart = true
 	return true
@@ -177,6 +193,8 @@ static func aiHolding(S: SimState, f, i) -> bool:
 		i.rsRelease = true
 		i.rsMask = DirStick.RB
 		i.stanceMask |= DirStick.RB
+		if DirBeamSpace.on():
+			i.rsAim = DirBeamSpace.sectorTo(S, f, DirBrawl.rivalOf(S, f))   # the trial: it points like a player
 		return true
 	_aiStick(S, f, i)
 	return true
@@ -188,6 +206,8 @@ static func _aiStick(S: SimState, f, i) -> void:
 	i.rsMask = DirStick.RB
 	i.stanceMask |= DirStick.RB
 	i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(f.x, o.x) >= 0.0 else SimStrikeRead.LEFT
+	if DirBeamSpace.on():
+		i.rsAim = DirBeamSpace.sectorTo(S, f, o)   # the trial: it points its stick at its rival
 
 
 # ---- the plain hold's stages (beams-own-move-plan.md step 2; stick.json strikeStages) -------------------------------------
@@ -249,7 +269,7 @@ static func released(S: SimState, f, held: int) -> bool:
 	_s(f, M_PEND, st)
 	_s(f, M_PAT, DirBrawl._now(S) + 1)
 	_s(f, M_HELD, held)
-	if not freeLong(S, DirBrawl.rivalOf(S, f)):
+	if not DirBeamSpace.on() and not freeLong(S, DirBrawl.rivalOf(S, f)):
 		SimFx.cue(S, f, "stick_refused", "beam", "soon")   # his target hasn't been free 0.3 s: the lit hand holds, and UI says why (hud-spec section 84)
 	return true
 
@@ -264,6 +284,8 @@ static func tryFire(S: SimState, f) -> bool:
 	var st: int = _g(f, M_PEND)
 	if st <= 0:
 		return true
+	if DirBeamSpace.on():
+		return _spaceFire(S, f, st)   # the beam in space fires after the tell, never later
 	if dropsOnPress(S, f):
 		SimFx.cue(S, f, "stick_refused", "beam", "replaced")   # he has pressed for something else since letting go: that press is his, and the beam is dropped
 		f.beamCharge = null
@@ -285,7 +307,9 @@ static func tryFire(S: SimState, f) -> bool:
 	var ex = DirBrawl.exOf(S)
 	if ex != null:
 		if DirBrawl.isBrawl(ex) and ex.branch == "" and not ex.cancel and (ex.A == f or ex.D == f) and not DirBrawl._setPiece(ex):
+			DirBrawl.gcBy(S, f)
 			DirBrawl.end(S, ex, "beam")   # point blank: the brawl gives way now, at the release, not as the charge began
+			DirBrawl.gcClear()
 		else:
 			return false   # something else is playing: the lit hand waits for it
 	DirExchange.ownBeam = true
@@ -318,6 +342,38 @@ static func dropsOnPress(S: SimState, f) -> bool:
 		return false
 	var i = f.input
 	return i.light or i.heavy or i.sig or i.special > 0 or i.guardPress or i.dodge or i.powerPress or i.rsStart or i.context or i.transform or i.escape
+
+
+## The beam in space (brief 2 trial): the release fires after releaseTell from the release, or is refused at once with a word. No wait.
+static func _spaceFire(S: SimState, f, st: int) -> bool:
+	if DirBrawl._now(S) - (_g(f, M_PAT) - 1) < int(DirBeamPlay.frontCfg().releaseTell):
+		return false   # the lit hand: the tell
+	if S.game.ko != null or f.ki < float(cfg().price[st - 1]):
+		SimFx.cue(S, f, "stick_refused", "beam", "ki")
+		f.beamCharge = null
+		lost(f)
+		return true
+	var ex = DirBrawl.exOf(S)
+	if ex != null:
+		if DirBrawl.isBrawl(ex) and ex.branch == "" and not ex.cancel and (ex.A == f or ex.D == f) and not DirBrawl._setPiece(ex):
+			DirBrawl.end(S, ex, "beam")
+		else:
+			SimFx.cue(S, f, "stick_refused", "beam", "busy")
+			f.beamCharge = null
+			lost(f)
+			return true
+	f.ki = maxf(0.0, f.ki - float(cfg().price[st - 1]))
+	_s(f, M_FIRED, st)
+	_s(f, M_PEND, 0)
+	_s(f, M_COUNT, 0)
+	_s(f, M_STAGE, 0)
+	if f.ai != null:
+		f.sigReadyT = S.T + DirBeam.sigCooldown(f)
+	SimFx.cue(S, f, "beam_stage", str(st), "")
+	f.beamCharge = null
+	DirBeamSpace.plant(S, f, st)
+	DirBeamSpace.fire(S, f, st)
+	return true
 
 
 ## The hold is over without a beam: lost, cancelled or refused.

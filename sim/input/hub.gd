@@ -63,6 +63,10 @@ var brace_style_pref: Array = ["", ""]            # the brace's assist: "" the d
 var strike_style_pref: Array = ["", ""]
 var mirror_pref: Array = ["auto", "auto"]
 var _hold_age: Array = [0, 0]               # the ticks each slot's right-stick hold has lasted (chargeLostCue: a hold let go of before stage 1 is told)
+var _hold_lunged: Array = [false, false]     # the director started a lunge since this stick hold began (SimHaptics.take_heard)
+var _hold_planted: Array = [false, false]    # and the charge in place planted (Encounter's charge_plant "stick")
+var _plant_wait: Array = [-1, -1]            # the ticks left before a planted charge's pulse; -1 none
+var _plant_kind: Array = ["", ""]            # "b" or "stick": which button has to be held still
 var _ladder_prev: Array = [0, 0]             # the strike charge's rung each slot's pad last felt (take_haptics)
 var _haptic_pending: Array = []
 var _refusals: Array = []                  # every press the game let go of with no sign, for UI: [{slot, code, tick, button}] (take_refusals)
@@ -483,6 +487,7 @@ func intent(slot: int) -> SimIntent:
 			drops = kl.take_dropped()
 	var out: SimIntent = SimIntent.canon(i)
 	_note_ladder(slot, out)
+	_note_plant(slot, out)
 	_note_short_hold(slot, out)
 	_note_refusal(slot, out)
 	_note_drops(slot, drops)
@@ -542,6 +547,11 @@ func reset_claims() -> void:
 
 ## Let everything go (focus lost, an overlay opened, a new match).
 func release_all() -> void:
+	for s in range(2):
+		_plant_wait[s] = -1
+		_hold_lunged[s] = false
+		_hold_planted[s] = false
+		SimHaptics.take_heard(s)   # nothing heard before this carries over
 	for l in layouts.values():
 		l.release_all()
 	for l in pads.values():
@@ -958,12 +968,39 @@ func _note_short_hold(slot: int, i: SimIntent) -> void:
 	if i.rsHeld:
 		_hold_age[slot] += 1
 	if i.rsRelease:
-		if i.rsLevel == 0 and int(_hold_age[slot]) >= SimInputData.short_hold_ticks():
+		# the grab-and-charges trial: a stick let go from the middle band before it planted is a flick that lunges and hits, not a charge let go early: nothing to tell
+		var lunged: bool = bool(_hold_lunged[slot]) and not bool(_hold_planted[slot]) and SimHaptics.grab_charge_on()
+		if i.rsLevel == 0 and int(_hold_age[slot]) >= SimInputData.short_hold_ticks() and not lunged:
 			_haptic_pending.append({"slot": slot, "kind": "hold_short", "scale": 1.0, "reason": "hold_short"})
 			_refusals.append({"slot": slot, "code": "hold_short", "tick": 0, "button": "stick"})
 		_hold_age[slot] = 0
 	elif not i.rsHeld:
 		_hold_age[slot] = 0
+
+
+## What the director's cues said since this slot's last intent (SimHaptics.take_heard): whether this stick hold has lunged or planted, and the plant's pulse.
+## The pulse comes with the charge's look, SimHaptics.PLANT_LOOK_TICKS after the plant, and only if its button is still held and nothing dropped it: a slow tap never buzzes a charge that vanishes.
+func _note_plant(slot: int, i: SimIntent) -> void:
+	var heard: Dictionary = SimHaptics.take_heard(slot)
+	if i.rsStart:
+		_hold_lunged[slot] = false   # what was heard is from before this press: its own cues come after this tick's step
+		_hold_planted[slot] = false
+	else:
+		_hold_lunged[slot] = bool(_hold_lunged[slot]) or bool(heard["lunge"])
+		_hold_planted[slot] = bool(_hold_planted[slot]) or String(heard["plant"]) == "stick"
+	if String(heard["plant"]) != "":
+		_plant_kind[slot] = String(heard["plant"])
+		_plant_wait[slot] = SimHaptics.PLANT_LOOK_TICKS
+	if int(_plant_wait[slot]) < 0:
+		return
+	var held: bool = i.sigHeld if String(_plant_kind[slot]) == "b" else i.rsHeld and not i.rsRelease and not i.rsCancel
+	if not held or i.dodge or i.guardPress:
+		_plant_wait[slot] = -1
+		return
+	_plant_wait[slot] -= 1
+	if int(_plant_wait[slot]) == 0:
+		_haptic_pending.append({"slot": slot, "kind": "charge_plant", "scale": 1.0, "reason": "charge_plant"})
+		_plant_wait[slot] = -1
 
 
 func _note_ladder(slot: int, i: SimIntent) -> void:

@@ -191,7 +191,7 @@ static func _weightName(weight: int) -> String:
 ## A's press from outside the close band: his move toward D starts and nothing else is decided. It ends engageBh from
 ## D, on A's own side and at D's height, after the band's ticks: the lunge's, the far flight's, or the charge's for
 ## his weight. opn is the opening the press held (a riposte, a reversal, a punish): it is kept for the engage.
-static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, opn: int = 0, charge: bool = false) -> void:
+static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, opn: int = 0, charge: bool = false, flight: Dictionary = {}, noCrouch: bool = false) -> void:
 	var c: Dictionary = data()
 	var d: float = dist(A, D)
 	var b: int = band(A, D)
@@ -202,9 +202,13 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
 	var cr: bool = not charge and (DirRecoil.counter(S, A) or DirWallKick.rushBlow(S, A))   # out of his recoil flip (or his wall kick's push toward the rival, 5c): the counter-rush, at its own speed
 	if cr:
 		m = DirRecoil.cfg().counterRush
+	if not flight.is_empty():
+		m = flight   # grabCharge R4: a charge in place let go full flies over its own keys
 	var n: int = clampi(int(ceil(maxf(0.0, d - eng) / float(m.speed) * DirData.TICKS_PER_SEC)), int(m.minTicks), int(m.maxTicks))
 	# The mid-band lunge winds up before it moves (melee-press-feel.md section 2b): a crouch the defender can read.
-	var wind: int = int(c.lunge.get("windupTicks", {}).get("light" if DirStick.pending(A) else _weightName(weight), 0)) if (b == MID and not charge and not cr) else 0   # (the counter-rush has no crouch)
+	var wind: int = int(c.lunge.get("windupTicks", {}).get("light" if DirStick.pending(A) else _weightName(weight), 0)) if (b == MID and not charge and not cr and not noCrouch) else 0   # (the counter-rush has no crouch; nor a charge in place's release)
+	if b == MID and weight == SimAct.HEAVY and not charge and not cr and not noCrouch and bool(DirInterrupt.gcCharge().get("heavyWindOnArrival", false)) and DirBrawl.bigLunge(A, pressTick):
+		DirBrawl._gcS(A, DirBrawl.GC_LM, pressTick + 1)   # grabCharge R7: its wind-up starts as it arrives (DirBrawl.begin)
 	var ret: bool = DirBrawl.returning(S, A) and not cr
 	if ret:
 		# His approach back from a send (bands.return): long enough to read, and a crouch before it moves.
@@ -438,6 +442,8 @@ static func tick(S: SimState) -> void:
 			DirInterrupt.si(f, DirInterrupt.REACT_AT, ra - 1)
 		_tauntTick(S, f)
 	for f in S.fighters:
+		if DirInterrupt.grabChargeOn():
+			DirBrawl.inPlaceTick(S, f)   # grabCharge 2b: the charge in place
 		var left: int = DirInterrupt.gi(f, DirInterrupt.APPR_LEFT)
 		if left <= 0:
 			continue
@@ -462,6 +468,12 @@ static func tick(S: SimState) -> void:
 			f.vx = 0.0
 			f.vy = 0.0
 			if wind == 0:
+				if DirInterrupt.grabChargeOn() and DirBrawl.stickWaits(S, f):
+					DirInterrupt.si(f, DirInterrupt.APPR_WIND, 1)   # grabCharge 2d: a stick under its dwell holds the crouch
+					DirInterrupt.si(f, DirInterrupt.APPR_LEFT, left + 1)
+					continue
+				if DirInterrupt.grabChargeOn() and DirBrawl.inPlaceStart(S, f):
+					continue   # grabCharge R1: held past the crouch, he charges where he stands
 				_startRush(S, f, SimRoster.opp(S, f), left)
 			continue
 		if left == 0:

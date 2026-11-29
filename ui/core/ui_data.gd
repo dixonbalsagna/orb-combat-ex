@@ -27,7 +27,24 @@ static func ensure() -> void:
 	_profiles = _read(PROFILES_PATH)
 
 
+## The beam trial (Orb's trial build; docs/ui/beam-trial-hud.md): the same data key the sim reads (data/director/interrupts.json beamPlays.space.enabled), absent or false on main.
+## Read once. `beam_trial_override` is for checks: null reads the file.
+const BEAM_PLAYS := "res://data/director/interrupts.json"
+static var beam_trial_override = null
+static var _beam_trial_read: int = -1
+
+
+static func beam_trial() -> bool:
+	if beam_trial_override != null:
+		return bool(beam_trial_override)
+	if _beam_trial_read < 0:
+		var space = ((_read(BEAM_PLAYS).get("beamPlays", {}) as Dictionary).get("space", {}))
+		_beam_trial_read = 1 if (space is Dictionary and bool((space as Dictionary).get("enabled", false))) else 0
+	return _beam_trial_read == 1
+
+
 static func reload() -> void:
+	_beam_trial_read = -1
 	_feature_memo.clear()
 	_loaded = false
 	_names_built = false

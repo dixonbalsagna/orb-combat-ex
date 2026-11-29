@@ -1,0 +1,45 @@
+extends SceneTree
+## Scratch probe for Controls: a mid-band stick press (8 bh) held 4, 9 and 30 ticks with grabCharge on: every lunge_ / charge_ cue of the
+## presser, with its tick from the press, its text, amount (the crouch's ticks) and n (the move's ticks); and when he starts to move.
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	DirInterrupt.setGrabChargeForce(1)
+	for holdTo in [4, 9, 30]:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 11, {"p1": false, "p2": true}, {"intro": false, "v2": [true, true]})
+		var P = S.fighters[0]
+		var C = S.fighters[1]
+		C.ai = null
+		for f in S.fighters:
+			f.hp = 100000.0
+			f.ki = 100.0
+		C.x = SimWrap.wrap(P.x + float(DirData.contact().offset) + 8.0 * DirInterrupt.BH)
+		C.y = P.y
+		for _t in range(5):
+			SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+		S.out.fx.clear()
+		S.out.feed.clear()
+		var x0: float = P.x
+		var moved: int = -1
+		var lines: Array = []
+		for t in range(60):
+			var i := SimIntent.new()
+			i.rsStart = t == 0
+			i.rsHeld = t < holdTo
+			i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(P.x, C.x) >= 0.0 else SimStrikeRead.LEFT
+			i.rsRelease = t == holdTo
+			i.rsLevel = 1 if t >= 12 else 0
+			SimCore.step(S, [i, SimIntent.new()])
+			for e in S.out.fx:
+				var k: String = String(e.kind) if "kind" in e else ""
+				if String(e.type) == "cue" and int(e.actor) == 0 and (k.begins_with("lunge_") or k.begins_with("charge_")):
+					lines.append("t%d %s text '%s' amount %s n %s" % [t, k, String(e.text), str(e.amount), str(e.n)])
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if moved < 0 and absf(SimWrap.sdx(x0, P.x)) > 8.0:
+				moved = t
+		print("HOLD %d: moves at t%d; cues: %s" % [holdTo, moved, " | ".join(lines)])
+		SimCore.dispose(S)
+	DirInterrupt.setGrabChargeForce(-1)
+	quit(0)

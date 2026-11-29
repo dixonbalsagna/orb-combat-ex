@@ -45,11 +45,11 @@ func _with(block, f: Callable) -> void:
 
 func _data() -> void:
 	var ks: Array = SimHaptics.kinds()
-	var want: Array = ["launch_open", "form_prompt", "brake_ready", "charge_full", "clinch_pulse", "struggle_push", "struggle_pushed", "struggle_lose", "ladder_1", "ladder_2", "ladder_3", "incoming_high", "incoming_low", "incoming_beam", "stick_refused", "release_thump", "full_send", "blow_land", "hit_taken", "close_surge", "launch_felt", "landing_thud", "building_break", "charge_broken", "charge_lapsed", "hold_short"]
+	var want: Array = ["launch_open", "form_prompt", "brake_ready", "charge_full", "clinch_pulse", "struggle_push", "struggle_pushed", "struggle_lose", "ladder_1", "ladder_2", "ladder_3", "incoming_high", "incoming_low", "incoming_beam", "stick_refused", "release_thump", "full_send", "blow_land", "hit_taken", "close_surge", "launch_felt", "landing_thud", "building_break", "charge_broken", "charge_lapsed", "hold_short", "struggle_beat", "struggle_catch", "struggle_hold", "charge_plant"]
 	var has_all: bool = ks.size() == want.size()
 	for w in want:
 		has_all = has_all and ks.has(w)
-	ok(has_all, "data: the twenty-six kinds (the eight, and the strike stick's three ladder rungs and two incoming cues, and the beam window's, switches.hapticLadder, hapticIncoming and hapticIncomingBeam, and the three lost-charge kinds, switches.chargeLostCue)")
+	ok(has_all, "data: the thirty kinds (the eight, and the strike stick's three ladder rungs and two incoming cues, and the beam window's, switches.hapticLadder, hapticIncoming and hapticIncomingBeam, and the three lost-charge kinds, switches.chargeLostCue, and the beam trial's three struggle kinds, and the grab-and-charges trial's plant tick)")
 	ok(not ks.has("struggle_pulse") and not ks.has("struggle_surge"), "data: the beat-aligned struggle kinds are retired (Orb: not on the beat)")
 	ok(SimHaptics.min_gap_ms() == 80, "data: requests for one slot are at least 80 ms apart")
 	# The data file and the code defaults agree.
@@ -220,11 +220,11 @@ func _signatures() -> void:
 			floor_ok = floor_ok and int(s["ms"]) >= 20
 		distinct = distinct and not seen.has(sig)
 		seen[sig] = k
-		short = short and span <= 160
+		short = short and (span <= 160 or k == "struggle_hold")   # struggle_hold sustains between the struggle's pulses, 500 ms apart: the one kind longer
 		# the most one slot can be shaken: motor-on time over the kind's own least gap
 		duty_ok = duty_ok and float(total) / float(SimHaptics.kind_gap_ms(k)) <= 0.5
 	ok(distinct, "signature: no two kinds have the same pad steps")
-	ok(short, "signature: every kind is over within 160 ms")
+	ok(short, "signature: every kind but the struggle's hum is over within 160 ms")
 	ok(duty_ok, "signature: the motor is on at most half the time even if a kind is asked for as fast as its gap allows")
 	ok(floor_ok, "signature: no pad step is under the 20 ms floor")
 	# the brake's tick is the one kind that is the high motor alone
@@ -248,7 +248,7 @@ func _signatures() -> void:
 			hspan = maxi(hspan, int(s["at"]) + int(s["ms"]))
 		hdistinct = hdistinct and not hseen.has(sig2)
 		hseen[sig2] = k
-		hshort = hshort and hspan <= 160
+		hshort = hshort and (hspan <= 160 or k == "struggle_hold")
 	ok(hdistinct and hshort, "signature: no two kinds buzz a phone alike, and each is over within 160 ms")
 	# a mash: a button pressed every 40 ms for two seconds is asked for 50 times and plays far fewer, the motor off more than on
 	var last: int = -100000

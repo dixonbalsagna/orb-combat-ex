@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "note": "The sound of the beam trial (docs/audio/beam-trial.md; audio/audio_beam_trial.gd). Plays only while `enabled` is true AND the trial itself is on (data/director/interrupts.json beamPlays.space.enabled); with either off nothing here is read into a match and audio is what it was. `winning`: how the struggle's bed and pulse say who is ahead, from the listener's side (the one human in the struggle, else the lower slot). `drain`: the continuous layer while a body is inside a beam. `pressure`: the layer while a stick is held toward the rival. `beds` are AmbienceSynth loops, `sounds` ImpactSynth recipes. All our own synthesis, low and chunky (Orb, 2026-10-16).",
+  "enabled": true,
+  "winning": {
+    "bed_pitch_st": 7.0,
+    "pulse_st": 7.0,
+    "danger_below": -0.5,
+    "danger": {"sound": "beam.danger", "gain_db": -6.0, "priority": 77}
+  },
+  "count": {
+    "sound": "beam.count",
+    "gain_db": -5.0,
+    "priority": 75,
+    "on": {"sound": "beam.count", "gain_db": -9.0, "pitch": 1.335},
+    "off": {"sound": "grip.refuse", "gain_db": -9.0, "pitch": 1.0}
+  },
+  "surge": {
+    "mine": {"sound": "beam.up", "gain_db": -4.0},
+    "theirs": {"sound": "beam.down", "gain_db": -4.0},
+    "sharp_db": 2.0,
+    "priority": 77
+  },
+  "pressure": {
+    "sound": "amb.press",
+    "gain_db": -11.0,
+    "both_db": 2.0,
+    "pitch_mine": 1.19,
+    "pitch_theirs": 0.8,
+    "start_db": -30.0,
+    "ramp_ms": 90,
+    "keep_ticks": 40,
+    "refresh_ticks": 6,
+    "fade_ms": 220,
+    "ttl_ms": 600,
+    "priority": 84
+  },
+  "drain": {
+    "sound": "amb.drain",
+    "gain_db": -13.0,
+    "gain_db_min": -18.0,
+    "gain_db_max": -4.0,
+    "ref_amount": 2.0,
+    "gain_db_per_ln": 4.0,
+    "swell_db": 6.0,
+    "swell_full": 80.0,
+    "pitch_low": 0.9,
+    "pitch_high": 1.2,
+    "guard_db": -5.0,
+    "guard_pitch": 0.85,
+    "start_db": -30.0,
+    "ramp_ms": 60,
+    "hold_ticks": 12,
+    "update_every": 3,
+    "fade_ms": 150,
+    "ttl_ms": 600,
+    "priority": 83,
+    "caption": "[burning]"
+  },
+  "beds": {
+    "drain": {
+      "rate": 12000,
+      "seconds": 2,
+      "seed": 311,
+      "peak_db": -8,
+      "layers": [
+        {"type": "flutter", "filter": "lp", "f": 620, "q": 0.8, "rate_hz": 24, "depth": 0.75, "gain": 1.0},
+        {"type": "hum", "f": 58, "partials": [[1, 1], [2, 0.7], [3, 0.5], [5, 0.25]], "beat": 12, "beat_depth": 0.3, "gain": 0.9}
+      ]
+    },
+    "press": {
+      "rate": 12000,
+      "seconds": 2,
+      "seed": 312,
+      "peak_db": -9,
+      "layers": [
+        {"type": "hum", "f": 73, "partials": [[1, 1], [2, 0.6], [3, 0.45], [4, 0.2]], "beat": 16, "beat_depth": 0.6, "gain": 1.0},
+        {"type": "flutter", "filter": "lp", "f": 330, "q": 0.7, "rate_hz": 12, "depth": 0.5, "gain": 0.45}
+      ]
+    }
+  },
+  "sounds": {
+    "beam.count": {"rate": 24000, "variants": 1, "drive": 0.2, "peak_db": -8, "layers": [
+      {"type": "tone", "f": 260, "f_to": 205, "tau": 0.015, "attack": 0.001, "t60": 0.09, "gain": 1.0, "h2": 0.3},
+      {"type": "noise", "filter": "lp", "f": 800, "q": 0.7, "attack": 0.001, "t60": 0.03, "gain": 0.35}
+    ]},
+    "beam.up": {"rate": 24000, "variants": 2, "drive": 0.3, "peak_db": -6, "jitter": {"f": 0.05, "t60": 0.08, "gain": 0.08}, "layers": [
+      {"type": "tone", "f": 130, "f_to": 240, "tau": 0.09, "attack": 0.004, "t60": 0.3, "gain": 1.0, "h2": 0.35, "drive": 0.4},
+      {"type": "noise", "filter": "lp", "f": 300, "f_to": 750, "tau": 0.08, "q": 0.7, "attack": 0.01, "t60": 0.18, "gain": 0.4},
+      {"type": "tone", "f": 95, "f_to": 70, "tau": 0.03, "attack": 0.001, "t60": 0.12, "gain": 0.8}
+    ]},
+    "beam.down": {"rate": 24000, "variants": 2, "drive": 0.3, "peak_db": -6, "jitter": {"f": 0.05, "t60": 0.08, "gain": 0.08}, "layers": [
+      {"type": "tone", "f": 220, "f_to": 82, "tau": 0.1, "attack": 0.004, "t60": 0.36, "gain": 1.0, "h2": 0.35, "drive": 0.4},
+      {"type": "noise", "filter": "lp", "f": 650, "f_to": 200, "tau": 0.09, "q": 0.7, "attack": 0.01, "t60": 0.2, "gain": 0.4},
+      {"type": "tone", "f": 80, "f_to": 52, "tau": 0.03, "attack": 0.001, "t60": 0.14, "gain": 0.8}
+    ]},
+    "beam.danger": {"rate": 24000, "variants": 1, "drive": 0.2, "peak_db": -7, "layers": [
+      {"type": "tone", "f": 170, "f_to": 78, "tau": 0.03, "attack": 0.002, "t60": 0.14, "gain": 1.0, "h2": 0.35, "drive": 0.35},
+      {"type": "tone", "f": 158, "f_to": 72, "tau": 0.03, "attack": 0.002, "t60": 0.18, "gain": 0.85, "at": 0.14, "h2": 0.35, "drive": 0.35}
+    ]}
+  }
+}

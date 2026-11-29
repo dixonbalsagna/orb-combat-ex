@@ -21,6 +21,7 @@ var _d: int = -1
 var _mid: float = 0.5
 var _sent_mid: float = -1.0               # the point the bed was last told about
 var _sent_tick: int = -999
+var _fed_tick: int = -999                 # the last time the bed was told it is still on
 var _t0: int = 0
 var _stray: Dictionary = {}               # slot -> the tick of its last droop
 
@@ -37,6 +38,7 @@ func reset() -> void:
 	_mid = 0.5
 	_sent_mid = -1.0
 	_sent_tick = -999
+	_fed_tick = -999
 	_stray.clear()
 
 
@@ -91,6 +93,22 @@ func after(S: SimState, out: Array) -> void:
 		return
 	if absf(_mid - _sent_mid) >= float(cfg.bed.min_mid_step) and S.tick - _sent_tick >= int(cfg.bed.min_ticks_between_updates):
 		_bed(S, out, true)
+	elif S.tick - maxi(_sent_tick, _fed_tick) >= AudioCues.LOOP_KEEP_TICKS:
+		_feed(S, out)      # nothing moved: say it is still on (a drone nobody feeds is silenced)
+
+
+## The bed is still on, unchanged: the same two cues flagged `feed`, leaving what was last sent as it was.
+func _feed(S: SimState, out: Array) -> void:
+	var mid: float = _sent_mid
+	var at: int = _sent_tick
+	var same: Array = []
+	_bed(S, same, true)
+	_sent_mid = mid
+	_sent_tick = at
+	_fed_tick = S.tick
+	for c in same:
+		c.feed = true
+		out.append(c)
 
 
 func _slot_of(S: SimState, v) -> int:
@@ -149,6 +167,8 @@ func _bed(S: SimState, out: Array, update: bool) -> void:
 	var d: float = _dist()
 	var p: Vector2 = _point(S)
 	var pitch: float = pow(2.0, float(B.pitch_st_at_end) * d / 12.0)
+	if cues.beamtrial.on():      # the beam trial: the bed says who is ahead, up as the listener gains, down as it loses
+		pitch = pow(2.0, float(cues.beamtrial.cfg.winning.bed_pitch_st) * cues.beamtrial.advantage(S, _a, _d, _mid) / 12.0)
 	var lo_g: Array = B.lo.gain_db
 	var hi_g: Array = B.hi.gain_db
 	var det: Array = B.hi.detune
@@ -160,6 +180,7 @@ func _bed(S: SimState, out: Array, update: bool) -> void:
 		c.loop = true
 		c.update = update
 		c.ramp_ms = int(B.ramp_ms)
+		c.ttl_ms = AudioCues.LOOP_TTL_MS
 		out.append(c)
 	_sent_mid = _mid
 	_sent_tick = S.tick
@@ -207,13 +228,17 @@ func _pulse(S: SimState, e, out: Array) -> void:
 	_read_mid(S, e)
 	var P: Dictionary = cfg.pulse
 	var step: float = roundf(float(P.steps_st) * _dist())
+	if cues.beamtrial.on():
+		if String(e.text) == "countin":
+			return      # the count-in's knock is AudioBeamTrial's
+		step = roundf(float(cues.beamtrial.cfg.winning.pulse_st) * cues.beamtrial.advantage(S, _a, _d, _mid))      # the beat's note: where the listener stands
 	var c = _fixed(String(P.sound), _point(S), float(P.gain_db), pow(2.0, step / 12.0), int(P.priority), String(P.cls), int(P.cap))
 	_duck(c)
 	out.append(c)
 
 
 func _surge(S: SimState, e, out: Array) -> void:
-	if not _on:
+	if not _on or String(e.text) == "countin":      # a count-in press pushes nothing (the beam trial)
 		return
 	var a: int = int(e.actor)
 	if a < 0 or a >= S.fighters.size():

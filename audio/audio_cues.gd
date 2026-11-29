@@ -12,6 +12,10 @@ extends RefCounted
 ##   * Every threshold and scale is in data/cues.json.
 
 const CUES_PATH := "res://audio/data/cues.json"
+## A looped voice that follows the fight is silenced when nothing feeds it for LOOP_TTL_MS (a pause, a held card, a rematch), so
+## its mapper sends a feed at least every LOOP_KEEP_TICKS while it should be heard. Safety numbers, not mix ones.
+const LOOP_TTL_MS := 600
+const LOOP_KEEP_TICKS := 15
 
 
 class Cue:
@@ -33,6 +37,8 @@ class Cue:
 	var stop_group: String = ""  # a stop request, not a sound: fade out the voice in this group
 	var fade_ms: int = 40
 	var loop: bool = false       # a looped voice (the beam struggle's bed): it keeps sounding until a stop request
+	var ttl_ms: int = 0          # a looped voice that must keep being fed: with no update for this long it is silenced until fed again (0: never)
+	var feed: bool = false        # an update that only says the loop in `group` should still be heard: nothing about it changes
 	var update: bool = false     # not a new sound: move the looped voice in `group` to this gain, pitch and place over ramp_ms
 	var ramp_ms: int = 100
 	var ambient: bool = false    # an ambience bed (AudioWorld): at the listener, no distance and no pan
@@ -50,6 +56,7 @@ var tug: AudioTug                     # the beam struggle's (audio_tug.gd), park
 var coop: AudioCoop                   # the brink's call, the clash push, the pad's refusal knock, the charge stages (audio_coop.gd), parked behind data/coop_cues.json `enabled`
 var moments: AudioMoments             # a beam's charge and fire, the KO, the big blows, a launch, the meteor's landing (audio_moments.gd), parked behind data/moment_cues.json `enabled`
 var scene: AudioScene                 # the wind bed and the buildings (audio_scene.gd), switches in data/scene_cues.json
+var beamtrial: AudioBeamTrial         # the beam trial's drain, pressure, count-in and surges (audio_beam_trial.gd), on only while the trial is
 
 
 func _init(p_bank: AudioBank = null) -> void:
@@ -62,6 +69,7 @@ func _init(p_bank: AudioBank = null) -> void:
 	moments = AudioMoments.new(self)
 	coop = AudioCoop.new(self)
 	scene = AudioScene.new(self)
+	beamtrial = AudioBeamTrial.new(self)
 	reset(1)
 
 
@@ -77,18 +85,21 @@ func reset(p_seed: int) -> void:
 	moments.reset()
 	coop.reset()
 	scene.reset()
+	beamtrial.reset()
 
 
 ## One tick's events, in order. Returns the cues to play.
 func consume(S: SimState, events: Array) -> Array:
 	var out: Array = []
 	out.append_array(brawl.begin(S, events))
+	beamtrial.begin(events)
 	for e in events:
 		match e.type:
 			"damage":
 				_damage(S, e, out)
 			"cue":
 				brawl.on_cue(S, e, out)
+				beamtrial.on_cue(S, e, out)
 				tug.on_cue(S, e, out)
 				carry.on_cue(S, e, out)
 				coop.on_cue(S, e, out)
@@ -107,6 +118,7 @@ func consume(S: SimState, events: Array) -> Array:
 		for e in events:
 			moments.on_event(S, e, out)
 	tug.after(S, out)
+	beamtrial.after(S, out)
 	carry.after(S, out)
 	world.consume(S, events, out)
 	scene.consume(S, events, out)
@@ -148,6 +160,8 @@ func flash(S: SimState, actor: int, flash_id: String) -> Cue:
 
 
 func _damage(S: SimState, e, out: Array) -> void:
+	if beamtrial.covers(e):
+		return      # a tick inside a beam (the trial): the drain's layer carries it, never a hit sound a tick
 	var d: Dictionary = cfg.damage
 	if brawl.handles(e) or brawl.covers(S, e):
 		if brawl.handles(e):

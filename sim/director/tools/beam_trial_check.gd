@@ -1,0 +1,499 @@
+extends SceneTree
+## Brief 2 of the combat overhaul, the beam you can read (docs/ep/proposals/combat-overhaul-directive.md section 1, brief 2's acceptance),
+## a TRIAL behind interrupts.json beamPlays.space.enabled (DirBeamSpace). Rows:
+##   - the switch is off on main
+##   - a fighter who never enters the beam takes nothing (and is told DODGED); one who stands in all of it takes today's hit to within 2%
+##     and is launched along its line; one who leaves halfway takes between 40% and 75%; health falls on each tick he is inside
+##   - two beams aimed within 15 degrees of each other always start a struggle and never pass through (gaps and angles)
+##   - M2: two level beams at different heights, whose fronts pass each other, never start a struggle
+##   - the struggle (Game Design's re-target, beam-physics.md): a script that only holds beats Easy at least 70 in 100 with at most 10 draws;
+##     one that holds and flicks on every pulse (good, not sharp) wins at least 90 against Easy and beats only holding against Medium;
+##     flooding presses does no better than holding; doing nothing wins none; the draws are reported; replays reproduce
+##   - B1: the trial's slots sit after grab-charge's: a write of all of them leaves RT's window, the hold record and grab-charge's as they were
+##   - M1 (S1 ruling 2 amended): a stage-2 beam let go in a brawl touches a rival standing still, every tick counts, and all of it launches;
+##     a rival in a blow's stun is passed by the front, his ticks count from when he can act, and there is no launch; one who dashes out
+##     the tick he can act takes only the ticks before it
+##   - M3: the computer steps out of a beam coming at it, more often the higher its level
+##   - grabCharge C5: a beam's touch ends a charge in place
+##   - the face-button layout's steady push: a script that only holds X beats Easy as one holding the stick does; two holding at equal
+##     power send struggle_hold "both" and the point stays
+##   godot --headless --path . --script res://sim/director/tools/beam_trial_check.gd [-- --tries=100]
+## Ends on the verdict line.
+
+var fails: int = 0
+var tries: int = 100
+var _ev: Array = []
+
+
+func ok(c: bool, what: String) -> void:
+	if not c:
+		fails += 1
+	print(("ok    " if c else "FAIL  ") + what)
+
+
+func _step(S: SimState, a, b) -> void:
+	SimCore.step(S, [a, b])
+	for e in S.out.fx:
+		_ev.append([S.tick, String(e.type), String(e.kind), String(e.text) if "text" in e else "", int(e.actor) if "actor" in e else -1, int(e.attacker) if "attacker" in e else -1, int(e.victim) if "victim" in e else -1, float(e.amount) if "amount" in e else 0.0])
+	S.out.fx.clear()
+	S.out.feed.clear()
+
+
+## The two in the air, gap apart (dy: the rival that much higher), free long enough to act; both scripted.
+func _air(gap: float, dy: float = 0.0, seed: int = 11) -> SimState:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"intro": false})
+	for f in S.fighters:
+		f.ai = null
+		f.act.v2 = true
+		f.hp = 100000.0
+		f.ki = 100.0
+		f.tier = 4.0
+		if "power" in f:
+			f.power = 100.0
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for _k in range(5):
+		_step(S, SimIntent.new(), SimIntent.new())
+	A.y = WorldTerrain.groundY(S, A.x, A.z) + 600.0
+	D.x = SimWrap.wrap(A.x + gap)
+	D.y = A.y + dy
+	for f in S.fighters:
+		f.vx = 0.0
+		f.vy = 0.0
+	for _k in range(40):
+		_step(S, SimIntent.new(), SimIntent.new())
+		A.y = WorldTerrain.groundY(S, A.x, A.z) + 600.0
+		D.y = A.y + dy
+	_ev.clear()
+	return S
+
+
+## A stick beam's intent at tick t of its hold (holdT ticks, then released), aimed at the rival.
+func _beam(S: SimState, f, o, t: int, holdT: int, level: bool = false) -> SimIntent:
+	var a := SimIntent.new()
+	a.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(f.x, o.x) >= 0.0 else SimStrikeRead.LEFT
+	a.rsMask = DirStick.RB
+	a.stanceMask = DirStick.RB
+	a.rsAim = (0 if SimWrap.sdx(f.x, o.x) >= 0.0 else 16) if level else DirBeamSpace.sectorTo(S, f, o)
+	if t == 0:
+		a.rsStart = true
+		a.rsHeld = true
+	elif t < holdT:
+		a.rsHeld = true
+	elif t == holdT:
+		a.rsRelease = true
+	else:
+		a = SimIntent.new()
+	return a
+
+
+## A fires a stage-`stage` beam at D; D stands, dashes up from the start, or dashes up `leaveAt` ticks after the front's touch.
+func _shot(stage: int, gap: float, how: String, leaveAt: int = -1) -> Dictionary:
+	var S: SimState = _air(gap)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	var holdT: int = int(DirBeamMove.cfg().stageTicks[stage - 1]) + 2
+	var r := {"dmg": 0.0, "touch": -1, "fire": -1, "out": "", "ticks": [], "insideTicks": 0, "total": 0.0, "launched": false}
+	var ref: SimState = _air(gap)
+	var hpR: float = ref.fighters[1].hp
+	SimDamage.hit(ref, null, ref.fighters[0], ref.fighters[1], DirBeamSpace._total(ref.fighters[0], false), {"kind": "beam", "ignoreStance": true, "stop": 0.14, "shake": 16.0, "big": true})
+	r.total = hpR - ref.fighters[1].hp   # today's HIT for this pair, its blow's own scaling included
+	SimCore.dispose(ref)
+	var hp0: float = D.hp
+	for t in range(holdT + 300):
+		var d := SimIntent.new()
+		var leave: bool = (how == "dashing" and int(r.fire) >= 0) or (how == "leave" and int(r.touch) >= 0 and S.tick >= int(r.touch) + leaveAt)
+		if leave:
+			d.my = 1.0
+			d.dash = true
+			d.sprint = true
+		_step(S, _beam(S, A, D, t, holdT), d)
+		for e in _ev:
+			if e[1] == "cue" and e[2] == "beam_fire" and e[4] == 0 and int(r.fire) < 0:
+				r.fire = e[0]
+			elif e[1] == "cue" and e[2] == "beam_touch" and e[4] == 1 and int(r.touch) < 0:
+				r.touch = e[0]
+			elif e[1] == "cue" and e[2] == "beam_inside" and e[4] == 1:
+				r.insideTicks = int(r.insideTicks) + 1
+				(r.ticks as Array).append(e[0])
+			elif e[1] == "beam_outcome" and e[4] == 0 and r.out == "":
+				r.out = e[2]
+			elif e[1] == "cue" and e[2] == "launch":
+				r.launched = true
+		_ev.clear()
+		if D.state == "launched":
+			r.launched = true   # read before the loop can end: the launch and the outcome come on the same tick
+		if r.out != "" and t > holdT + 5:
+			break
+	r.dmg = hp0 - D.hp
+	SimCore.dispose(S)
+	return r
+
+
+## Both fire a stage-`stage` beam at each other on the same tick, D dy higher: did a struggle start, and did either beam touch anyone?
+func _meet(gap: float, dy: float, stage: int, level: bool = false) -> Dictionary:
+	var S: SimState = _air(gap, dy)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	var holdT: int = int(DirBeamMove.cfg().stageTicks[stage - 1]) + 2
+	var r := {"meet": false, "touch": false, "deg": 0.0}
+	r.deg = absf(atan2(dy, gap)) * 180.0 / PI
+	for t in range(holdT + 200):
+		_step(S, _beam(S, A, D, t, holdT, level), _beam(S, D, A, t, holdT, level))
+		for e in _ev:
+			if e[1] == "cue" and e[2] == "beam_meet":
+				r.meet = true
+			elif e[1] == "cue" and (e[2] == "beam_touch" or e[2] == "beam_inside"):
+				r.touch = true
+		_ev.clear()
+		if bool(r.meet) or (t > holdT + 120):
+			break
+	SimCore.dispose(S)
+	return r
+
+
+## A struggle from fronts meeting in the middle, the player (slot 0) scripted against the computer at the level: "hold" (the stick held
+## toward him), "flood" (a flick toward every 4 ticks, never held), "none". Returns [the winner's slot, or -1 a draw, the end].
+func _struggle(seed: int, script: String, level: String) -> Array:
+	DirAI.level = level
+	var S := SimCore.createSim()
+	var su: Dictionary = {"intro": false, "v2": [true, true]}
+	if script == "holdX":
+		su["pushMode"] = ["face", "stick"]   # the player on the face-button layout (the setup names it, as a match does)
+	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for f in S.fighters:
+		f.hp = 100000.0
+		f.ki = 100.0
+	D.x = SimWrap.wrap(A.x + 1500.0)
+	D.y = A.y
+	for _k in range(5):
+		_step(S, SimIntent.new(), null)
+	_ev.clear()
+	var ex = DirExchange.newEx(A, D, "sig")
+	A.state = "locked"
+	D.state = "locked"
+	S.dirS.ex = ex
+	S.dirS.exN += 1
+	ex.n = S.dirS.exN
+	DirBeamSpace.meetMid = 0.5
+	DirBeam.startClash(S, ex, "", 0.0)
+	DirBeamSpace.meetMid = -1.0
+	var toward: int = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.LEFT
+	var win: int = -2
+	var how: String = ""
+	var flick: Array = []
+	for t in range(500):
+		var a := SimIntent.new()
+		a.rsDir = toward
+		if script == "hold":
+			a.rsStart = t == 0
+			a.rsHeld = true
+		elif script == "flood":
+			a.rsStart = t % 4 == 0
+			a.rsHeld = t % 4 == 0
+		elif script == "holdX":
+			a.light = t == 0
+			a.lightHeld = true   # the face-button layout: X held is the steady push
+		elif script == "pulse":
+			a.rsStart = t == 0 or flick.has(S.tick + 1)
+			a.rsHeld = true
+		_step(S, a, null)
+		for e in _ev:
+			if e[1] == "cue" and e[2] == "beam_pulse" and e[4] == 0:
+				flick.append(int(e[0]) + 4)   # a flick 4 ticks after the pulse: inside the good window, outside the sharp one
+			if e[1] == "cue" and e[2] == "beam_end" and win == -2:
+				win = int(e[4])
+				how = e[3]
+		_ev.clear()
+		if win != -2:
+			break
+	SimCore.dispose(S)
+	return [win if win != -2 else -3, how]
+
+
+## Two players both holding the stick toward each other from the start, at equal power: the struggle_hold cues ("both") and where the point is.
+func _bothHold() -> Dictionary:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 3, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true]})
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for f in S.fighters:
+		f.ai = null
+		f.hp = 100000.0
+		f.ki = 100.0
+		f.tier = 1.0
+	D.x = SimWrap.wrap(A.x + 1500.0)
+	D.y = A.y
+	for _k in range(5):
+		_step(S, SimIntent.new(), SimIntent.new())
+	_ev.clear()
+	var ex = DirExchange.newEx(A, D, "sig")
+	A.state = "locked"
+	D.state = "locked"
+	DirExchange.install(S, ex)
+	DirBeamSpace.meetMid = 0.5
+	DirBeam.startClash(S, ex, "", 0.0)
+	DirBeamSpace.meetMid = -1.0
+	var r := {"both": 0, "mids": [], "even": DirBeam._power(A) == DirBeam._power(D)}
+	for t in range(300):
+		var a := SimIntent.new()
+		a.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.LEFT
+		a.rsStart = t == 0
+		a.rsHeld = true
+		var d := SimIntent.new()
+		d.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(D.x, A.x) >= 0.0 else SimStrikeRead.LEFT
+		d.rsStart = t == 0
+		d.rsHeld = true
+		_step(S, a, d)
+		for e in _ev:
+			if e[1] == "cue" and e[2] == "struggle_hold" and e[3] == "both":
+				r.both = int(r.both) + 1
+				(r.mids as Array).append(snappedf(float(S.game.clash.mid) if S.game.clash != null else -1.0, 0.001))
+		_ev.clear()
+		if S.game.clash == null:
+			break
+	SimCore.dispose(S)
+	return r
+
+
+## M1: the player starts a brawl with a light, then holds a stage-2 stick beam in reach and lets it go; the rival stands still. stun: the
+## rival is put in a blow's stun that long at the release; dash: he dashes out the tick he can act. What he took, and how it ended.
+func _brawlBeam(stun: int, dash: bool) -> Dictionary:
+	var S: SimState = _air(float(DirData.contact().offset) + 20.0)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	var holdT: int = int(DirBeamMove.cfg().stageTicks[1]) + 2
+	var r := {"brawl": false, "ended": -1, "fire": -1, "touch": false, "pass": false, "out": "", "ticks": [], "launched": false, "can": -1, "dashAt": -1}
+	var hp0: float = D.hp
+	var dashing: bool = false
+	for t in range(240):
+		var a: SimIntent = _beam(S, A, D, t - 2, holdT) if t >= 2 else SimIntent.new()
+		a.light = t == 0
+		var d := SimIntent.new()
+		if t == 2 + holdT and stun > 0:
+			D.stunTicks = stun
+		if int(r.fire) >= 0 and int(r.can) < 0 and DirBeamSpace._canAct(S, D):
+			r.can = S.tick + 1
+			if dash:
+				dashing = true
+				r.dashAt = S.tick + 1
+		if dashing:
+			d.my = 1.0
+			d.dash = true
+			d.sprint = true
+		_step(S, a, d)
+		for e in _ev:
+			if e[1] == "cue" and e[2] == "brawl_start":
+				r.brawl = true
+			elif e[1] == "cue" and e[2] == "brawl_end" and int(r.ended) < 0:
+				r.ended = e[0]
+			elif e[1] == "cue" and e[2] == "beam_fire" and e[4] == 0 and int(r.fire) < 0:
+				r.fire = e[0]
+			elif e[1] == "cue" and e[2] == "beam_touch" and e[4] == 1:
+				r.touch = true
+			elif e[1] == "cue" and e[2] == "beam_inside" and e[4] == 1:
+				(r.ticks as Array).append(e[0])
+			elif e[1] == "beam_outcome" and e[4] == 0:
+				if e[2] == "PASS":
+					r.pass = true
+				elif r.out == "":
+					r.out = e[2]
+		_ev.clear()
+		if D.state == "launched":
+			r.launched = true
+		if r.out != "" and t > 2 + holdT + 10:
+			break
+	r["dmg"] = hp0 - D.hp
+	SimCore.dispose(S)
+	return r
+
+
+## M3: the player fires a stage-2 beam at a computer of the level from 1,500 units, the computer given its brain just before the release.
+## [how the beam ended for it ("" for none: a struggle, the beam still out), whether it drew the step out].
+func _aiShot(seed: int, level: String) -> Array:
+	DirAI.level = level
+	var S: SimState = _air(1500.0, 0.0, seed)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	var holdT: int = int(DirBeamMove.cfg().stageTicks[1]) + 2
+	var out: String = ""
+	var stepped: bool = false
+	var across: bool = false
+	for t in range(holdT + 200):
+		if t == holdT + int(DirBeamPlay.frontCfg().releaseTell) - 1:
+			D.ai = SimState.AiState.new()   # the computer from the fire's tick: the draw is made then
+		_step(S, _beam(S, A, D, t, holdT), null if D.ai != null else SimIntent.new())
+		stepped = stepped or (DirBeamSpace._g(D, DirBeamSpace.AW) & 1) == 1
+		if stepped and D.input != null and D.input.dash and S.beams.size() > 0 and not across:
+			var bm = S.beams[S.beams.size() - 1]
+			across = absf(D.input.mx * bm.ux + D.input.my * bm.uy) < 0.2   # its dash goes across the beam's line
+		for e in _ev:
+			if e[1] == "beam_outcome" and e[4] == 0 and out == "" and e[2] != "PASS":
+				out = e[2]
+			elif e[1] == "cue" and e[2] == "beam_meet" and out == "":
+				out = "STRUGGLE"
+		_ev.clear()
+		if out != "" and t > holdT + 5:
+			break
+	SimCore.dispose(S)
+	return [out, stepped, across]
+
+
+## grabCharge C5: the player charges B in place at 8 bh (the switch on); the rival fires a stage-1 beam at him. Was the charge lost to it?
+func _chargeBeam() -> bool:
+	DirInterrupt.setGrabChargeForce(1)
+	var S: SimState = _air(float(DirData.contact().offset) + 8.0 * DirInterrupt.BH)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	var holdT: int = int(DirBeamMove.cfg().stageTicks[0]) + 2
+	var lost: bool = false
+	for t in range(120):
+		var a := SimIntent.new()
+		a.sig = t == 0
+		a.sigHeld = true
+		SimCore.step(S, [a, _beam(S, D, A, t - 10, holdT) if t >= 10 else SimIntent.new()])
+		for fd in S.out.feed:
+			if String(fd.sub).contains("a beam's touch"):
+				lost = true
+		S.out.fx.clear()
+		S.out.feed.clear()
+	SimCore.dispose(S)
+	DirInterrupt.setGrabChargeForce(-1)
+	return lost
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--tries="):
+			tries = int(a.substr(8))
+	SimInputData.load_and_apply()
+	ok(not bool(DirBeamPlay.data().get("space", {}).get("enabled", true)), "the switch is off on main (interrupts.json beamPlays.space.enabled false)")
+	DirBeamSpace.setForce(1)
+	# --- touch is damage
+	var never: Dictionary = _shot(1, 4000.0, "dashing")
+	var stand: Dictionary = _shot(3, 1500.0, "stands")
+	var half: Dictionary = _shot(3, 1500.0, "leave", 25)
+	print("      never in it: %.1f (%s); stands in it: %.1f of %.1f (%s, launched %s, inside %d ticks); leaves 25 ticks after the touch: %.1f (%s)" % [float(never.dmg), never.out, float(stand.dmg), float(stand.total), stand.out, str(stand.launched), int(stand.insideTicks), float(half.dmg), half.out])
+	ok(float(never.dmg) == 0.0 and never.out == "DODGE", "a fighter who never enters the beam takes nothing, and is told DODGED (%.1f, %s)" % [float(never.dmg), never.out])
+	ok(absf(float(stand.dmg) - float(stand.total)) <= 0.02 * float(stand.total) and stand.out == "HIT" and bool(stand.launched), "one who stands in all of it takes today's hit to within 2%% (%.1f of %.1f) and is launched (%s, launched %s)" % [float(stand.dmg), float(stand.total), stand.out, str(stand.launched)])
+	ok(float(half.dmg) >= 0.4 * float(half.total) and float(half.dmg) <= 0.75 * float(half.total) and half.out == "PART" and not bool(half.launched), "one who leaves halfway takes between 40%% and 75%% (%.0f%%), keeps it and isn't launched (%s, launched %s)" % [100.0 * float(half.dmg) / maxf(1.0, float(half.total)), half.out, str(half.launched)])
+	var tk: Array = stand.ticks
+	var gapless: bool = tk.size() > 5
+	for k in range(1, tk.size()):
+		gapless = gapless and int(tk[k]) - int(tk[k - 1]) <= 1
+	ok(gapless, "health falls on each tick he is inside (%d ticks in a row, after the front's touch)" % tk.size())
+	# --- fronts that meet
+	var meets: Array = []
+	var allMeet: bool = true
+	for gap in [1500.0, 3000.0, 4500.0]:
+		for dy in [0.0, 0.12, -0.2]:
+			var m: Dictionary = _meet(gap, gap * dy, 3)
+			meets.append("%d at %.0f deg: %s" % [int(gap), float(m.deg), "meet" if bool(m.meet) else ("TOUCH" if bool(m.touch) else "none")])
+			allMeet = allMeet and bool(m.meet) and not bool(m.touch)
+	ok(allMeet, "two beams aimed within 15 degrees of each other always start a struggle and never pass through: %s" % ", ".join(meets))
+	var lv: Dictionary = _meet(1500.0, 700.0, 3, true)
+	ok(not bool(lv.meet), "M2: two level beams 700 apart, whose fronts pass each other, never start a struggle (meet %s)" % str(lv.meet))
+	# --- the struggle
+	var holdW: int = 0
+	var floodW: int = 0
+	var noneW: int = 0
+	var pulseW: int = 0
+	var draws: int = 0
+	var pDraws: int = 0
+	var mHold: int = 0
+	var mPulse: int = 0
+	var mDraws: Array = [0, 0]
+	for sd in range(1, tries + 1):
+		var h: Array = _struggle(sd, "hold", "easy")
+		var f: Array = _struggle(sd, "flood", "easy")
+		var n: Array = _struggle(sd, "none", "easy")
+		var pl: Array = _struggle(sd, "pulse", "easy")
+		var mh: Array = _struggle(sd, "hold", "medium")
+		var mp: Array = _struggle(sd, "pulse", "medium")
+		holdW += 1 if int(h[0]) == 0 else 0
+		floodW += 1 if int(f[0]) == 0 else 0
+		noneW += 1 if int(n[0]) == 0 else 0
+		pulseW += 1 if int(pl[0]) == 0 else 0
+		draws += 1 if int(h[0]) == -1 else 0
+		pDraws += 1 if int(pl[0]) == -1 else 0
+		mHold += 1 if int(mh[0]) == 0 else 0
+		mPulse += 1 if int(mp[0]) == 0 else 0
+		mDraws[0] += 1 if int(mh[0]) == -1 else 0
+		mDraws[1] += 1 if int(mp[0]) == -1 else 0
+	var ea: float = float(DirBeamSpace.cfg().struggle.aiHit.easy)
+	print("      against Easy (aiHit %.2f, drawBand %.3f), %d struggles: only holding wins %d (draws %d); holding and a flick on every pulse wins %d (draws %d); flooding presses wins %d; doing nothing wins %d" % [ea, float(DirBeamSpace.cfg().struggle.drawBand), tries, holdW, draws, pulseW, pDraws, floodW, noneW])
+	print("      against Medium: only holding wins %d (draws %d); holding and flicking wins %d (draws %d)" % [mHold, int(mDraws[0]), mPulse, int(mDraws[1])])
+	ok(holdW * 100 >= 70 * tries and draws * 100 <= 10 * tries, "a script that only holds the stick beats Easy at least 70 times in 100 with at most 10 draws (%d, %d draws)" % [holdW, draws])
+	ok(pulseW * 100 >= 90 * tries and mPulse > mHold, "holding and flicking on every pulse wins at least 90 against Easy (%d), and beats only holding against Medium (%d against %d)" % [pulseW, mPulse, mHold])
+	ok(floodW <= holdW and noneW == 0, "flooding presses does no better than holding (%d against %d), and doing nothing wins none (%d)" % [floodW, holdW, noneW])
+	# --- B1: the trial's slots
+	var S1: SimState = _air(1500.0)
+	var F = S1.fighters[0]
+	DirBrawl._gcS(F, DirBrawl.GC_LM, 0)   # sizes the record through grab-charge's four
+	var lo: int = DirBrawl._rtB()
+	var hi: int = DirBrawl._hvB() + DirBrawl.HV_N + DirBrawl.SL_N + DirBrawl.GC_N
+	for k in range(lo, hi):
+		F.act.dirI[k] = 1000 + k
+	for k in range(DirBeamSpace.N):
+		DirBeamSpace._s(F, k, 77)
+	var kept: bool = DirBeamSpace._b() >= hi
+	for k in range(lo, hi):
+		kept = kept and F.act.dirI[k] == 1000 + k
+	SimCore.dispose(S1)
+	ok(kept, "B1: the trial's %d slots start at %d, after grab-charge's (RT's window from %d, the hold record, the slips and grab-charge's four end at %d); writing them all leaves those as they were" % [DirBeamSpace.N, DirBeamSpace._b(), lo, hi])
+	# --- M1: a beam let go in a brawl
+	var bStand: Dictionary = _brawlBeam(0, false)
+	var bStun: Dictionary = _brawlBeam(8, false)
+	var bDash: Dictionary = _brawlBeam(8, true)
+	for pr in [["the rival standing still", bStand], ["the rival in a blow's stun", bStun], ["... who dashes out the tick he can act", bDash]]:
+		var rr: Dictionary = pr[1]
+		print("      a stage-2 beam let go in a brawl, %s: brawl %s (ended %d), fired %d, front touched %s, passed %s, can act from %d, %d ticks inside (from %d), took %.1f, %s, launched %s" % [pr[0], str(rr.brawl), int(rr.ended), int(rr.fire), str(rr.touch), str(rr.pass), int(rr.can), (rr.ticks as Array).size(), int(rr.ticks[0]) if not (rr.ticks as Array).is_empty() else -1, float(rr.dmg), rr.out, str(rr.launched)])
+	ok(bool(bStand.brawl) and bool(bStand.touch) and not bool(bStand.pass) and (bStand.ticks as Array).size() > 5 and bStand.out == "HIT" and bool(bStand.launched), "M1: a stage-2 beam let go in a brawl touches the rival standing still, every tick counts (%d), and all of it launches (%s)" % [(bStand.ticks as Array).size(), bStand.out])
+	ok(bool(bStun.pass) and not bool(bStun.touch) and (bStun.ticks as Array).size() > 0 and int(bStun.ticks[0]) >= int(bStun.can) - 1 and bStun.out == "PART" and not bool(bStun.launched), "... with the rival in a blow's stun the front passes, his ticks count from when he can act (%d, the first at %d), and there's no launch (%s)" % [int(bStun.can), int(bStun.ticks[0]) if not (bStun.ticks as Array).is_empty() else -1, bStun.out])
+	ok(bool(bDash.pass) and (bDash.ticks as Array).size() <= 2 and float(bDash.dmg) < 0.25 * float(bStun.dmg) + 1.0, "... and dashing out the tick he can act he takes only the ticks before it (%d, %.1f)" % [(bDash.ticks as Array).size(), float(bDash.dmg)])
+	# --- M3: the computer steps out
+	var so: Dictionary = DirBeamSpace.cfg().get("aiStepOut", {})
+	var steps: Array = []
+	var acr: Array = []
+	var hitsL: Array = []
+	for lvl in ["easy", "medium", "hard"]:
+		var hist: Dictionary = {}
+		var st: int = 0
+		var ac: int = 0
+		for sd in range(1, 41):
+			var r3: Array = _aiShot(sd, lvl)
+			hist[r3[0]] = int(hist.get(r3[0], 0)) + 1
+			st += 1 if bool(r3[1]) else 0
+			ac += 1 if bool(r3[2]) else 0
+		steps.append(st)
+		acr.append(ac)
+		hitsL.append(int(hist.get("HIT", 0)))
+		print("      a stage-2 beam at the computer (%s, aiStepOut %.2f), 40 tries: it draws the step out in %d, dashing across the line in %d; how it ended %s" % [lvl, float(so.get(lvl, 0.0)), st, ac, str(hist)])
+	DirAI.level = ""
+	var near: bool = true
+	for k in range(3):
+		near = near and absf(float(steps[k]) / 40.0 - float(so.get(["easy", "medium", "hard"][k], 0.0))) <= 0.2
+	ok(int(steps[0]) < int(steps[1]) and int(steps[1]) < int(steps[2]) and near and int(acr[0]) == int(steps[0]) and int(acr[1]) == int(steps[1]) and int(acr[2]) == int(steps[2]) and int(hitsL[0]) > int(hitsL[1]) and int(hitsL[1]) > int(hitsL[2]), "M3: the computer steps out of a beam coming at it at its level's rate (Easy %d, Medium %d, Hard %d of 40), each time with LT's dash across the beam's line; it takes the whole of it less often the higher its level (%d, %d, %d)" % [int(steps[0]), int(steps[1]), int(steps[2]), int(hitsL[0]), int(hitsL[1]), int(hitsL[2])])
+	# --- C5
+	ok(_chargeBeam(), "grabCharge C5: a beam's touch ends a charge in place")
+	# --- the face-button layout, and both holding at equal power
+	var hx: int = 0
+	for sd2 in range(1, tries + 1):
+		hx += 1 if int(_struggle(sd2, "holdX", "easy")[0]) == 0 else 0
+	print("      a script that only holds X (the face-button layout) beats Easy %d times in %d (holding the stick: %d)" % [hx, tries, holdW])
+	ok(hx * 100 >= 70 * tries, "the face-button layout's steady push: only holding X beats Easy at least 70 in 100, as holding the stick does (%d against %d)" % [hx, holdW])
+	var bh: Dictionary = _bothHold()
+	var still: bool = true
+	for m in bh.mids:
+		still = still and absf(float(m) - 0.5) < 0.0015
+	ok(bool(bh.even) and int(bh.both) >= 4 and still, "both holding at equal power: struggle_hold \"both\" on %d pulses, and the point stays at the middle (%s)" % [int(bh.both), str(bh.mids)])
+	var r1: Array = _struggle(7, "hold", "medium")
+	var r2: Array = _struggle(7, "hold", "medium")
+	ok(r1 == r2, "the same inputs give the same struggle (replays reproduce): %s, %s" % [str(r1), str(r2)])
+	DirBeamSpace.setForce(-1)
+	DirAI.level = ""
+	print("BEAM TRIAL: %d check(s) failed" % fails)
+	quit(1 if fails > 0 else 0)

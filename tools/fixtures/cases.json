@@ -301803,6 +301803,83 @@
       }
     },
     {
+      "id": "audio-beam-trial-cues-valid",
+      "schema": "audio-beam-trial-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/beam_trial_cues.json",
+          "set": {
+            "/schema": 1
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "audio-beam-trial-cues-drain-required",
+      "schema": "audio-beam-trial-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/beam_trial_cues.json",
+          "del": [
+            "/drain"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "audio-beam-trial-cues-unknown-key",
+      "schema": "audio-beam-trial-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/beam_trial_cues.json",
+          "set": {
+            "/drain/loudness": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/drain/loudness"
+      }
+    },
+    {
+      "id": "audio-beam-trial-cues-enabled-type",
+      "schema": "audio-beam-trial-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/beam_trial_cues.json",
+          "set": {
+            "/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "audio-beam-trial-cues-drain-above-zero",
+      "schema": "audio-beam-trial-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/beam_trial_cues.json",
+          "set": {
+            "/drain/gain_db_max": 3
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/drain/gain_db_max"
+      }
+    },
+    {
       "id": "audio-scene-cues-valid",
       "schema": "audio-scene-cues.schema.json",
       "mutate": [

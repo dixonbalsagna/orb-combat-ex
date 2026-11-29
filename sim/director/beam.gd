@@ -232,8 +232,23 @@ static func startClash(S: SimState, ex, variant: String, dAdd: float = 0.0) -> v
 
 # ---------------------------------------------------------------- the beam struggle (rule-of-cool.md section 2, 2026-10-16)
 
+static var _bsOn = null
+static var _bsOnOf = null
+
+
+## beamStruggle; with the beam trial on (DirBeamSpace), the trial's struggle numbers over it (interrupts.json beamPlays.space.struggle).
 static func _bs() -> Dictionary:
-	return DirInterrupt.data().get("beamStruggle", {})
+	var b: Dictionary = DirInterrupt.data().get("beamStruggle", {})
+	if not DirBeamSpace.on():
+		return b
+	if _bsOn == null or not is_same(_bsOnOf, b):
+		_bsOn = b.duplicate(true)
+		var tr: Dictionary = DirBeamSpace.cfg().get("struggle", {})
+		for k in tr.keys():
+			if not String(k).begins_with("_"):
+				_bsOn[k] = tr[k]
+		_bsOnOf = b
+	return _bsOn
 
 
 static func struggleOn() -> bool:
@@ -265,6 +280,9 @@ static func _startStruggle(S: SimState, ex, variant: String, dAdd: float) -> voi
 	c.dur = float(endTicks) / DirData.TICKS_PER_SEC
 	c.aw = head >= 0.0
 	c.mid = clampf(0.5 + head + DirBeamPlay.meetShift(), 0.0, 1.0)   # a fire-back starts where the fronts meet
+	if DirBeamSpace.meetMid >= 0.0:
+		var sm: float = float(DirBeamSpace.cfg().get("clash", {}).get("startMin", 0.25))
+		c.mid = clampf(DirBeamSpace.meetMid + head, sm, 1.0 - sm)   # in space: where the fronts met, plus power's head start, never so near a fighter that it's over before he can push
 	S.game.clash = c
 	DirCalm.atSetPiece(S, ex, S.tick + endTicks + int(round(DirData.TICKS_PER_SEC)))   # (rulings-2026-10-23 3: its end is a calm moment; ask now)
 	SimFx.banner(S, "BEAM STRUGGLE", "#ffffff", 1.2)
@@ -278,6 +296,8 @@ static func _startStruggle(S: SimState, ex, variant: String, dAdd: float) -> voi
 		var at: Array = []
 		for k in range(1, n + 1):
 			var key: int = (S.tick * 32 + k) * 2 + (0 if side == "A" else 1)
+			if bs.has("aiHold") and SimRng.keyed(int(S.game.seed), "beam.struggle.hold", key) < float(bs.aiHold.get(DirAI.level if DirAI.level != "" else String(DirAI.skill().level), 0.0)):
+				st["aiHold" + side] = (st.get("aiHold" + side, []) as Array) + [k]   # the trial: the pulses it holds its stick toward him
 			if SimRng.keyed(int(S.game.seed), "beam.struggle.hit", key) < hit:
 				var j: int = mini(offs.size() - 1, int(SimRng.keyed(int(S.game.seed), "beam.struggle.at", key) * float(offs.size())))
 				at.append(k * pt + int(offs[j]))
@@ -434,9 +454,11 @@ static func clashTick(S: SimState, ex) -> void:
 	var rel: int = int(round((ex.t - float(st.t0)) * DirData.TICKS_PER_SEC))
 	var pt: int = int(bs.pulseTicks)
 	if rel > 0 and rel % pt == 0 and rel / pt <= int(bs.pulses):
-		var e = _cue(S, ex.A, ex.D, "beam_pulse", "", float(st.mid))
+		var e = _cue(S, ex.A, ex.D, "beam_pulse", "countin" if (bs.has("countIn") and rel / pt <= int(bs.countIn)) else "", float(st.mid))
 		e.k = rel / pt   # the pulse, 1 to pulses
 		e.n = S.tick
+		if bs.has("hold"):
+			_holdStep(S, ex, st, bs, rel / pt)   # the trial: a stick held toward him pushes at each pulse
 	for side in ["A", "D"]:
 		var f = ex.A if side == "A" else ex.D
 		if f.ai != null:
@@ -469,6 +491,38 @@ static func clashTick(S: SimState, ex) -> void:
 		rb.t = ex.t   # it ends: the resolve beat runs on the next tick
 
 
+## The beam trial's steady pressure, at each pulse: a stick held toward the rival (on the face-button layout, X, Y or B held too) pushes
+## bs.hold of the line; both holding, power decides (even, the point stays); letting go, he slides back.
+static func _holdStep(S: SimState, ex, st: Dictionary, bs: Dictionary, k: int) -> void:
+	var ha: bool = _holding(S, ex.A, st, "A", k)
+	var hd: bool = _holding(S, ex.D, st, "D", k)
+	var step: float = 0.0
+	if ha and hd:
+		step = signf(_power(ex.A) - _power(ex.D)) * float(bs.hold)
+	elif ha:
+		step = float(bs.hold)
+	elif hd:
+		step = -float(bs.hold)
+	if step == 0.0:
+		if ha and hd:
+			_cue(S, ex.A, ex.D, "struggle_hold", "both", float(st.mid)).k = k   # both hold at equal power: the point stays, and the grind sounds (Audio)
+		return
+	var mid: float = clampf(float(st.mid) + step, 0.0, 1.0)
+	st.mid = mid
+	S.game.clash.mid = mid
+	_cue(S, ex.A if step > 0.0 else ex.D, ex.D if step > 0.0 else ex.A, "struggle_hold", "both" if (ha and hd) else "one", mid).k = k
+
+
+static func _holding(S: SimState, f, st: Dictionary, side: String, k: int) -> bool:
+	if f.ai != null:
+		return (st.get("aiHold" + side, []) as Array).has(k)
+	if f.input == null:
+		return false
+	if pushModeOf(S, f) == "face" and (f.input.lightHeld or f.input.heavyHeld or f.input.sigHeld):
+		return true   # the face-button layout's steady push: X, Y or B held (UI)
+	return f.input.rsHeld and DirStick.relative(S, f, int(f.input.rsDir)) == DirStick.TOWARD
+
+
 ## The pulse a press at rel answers, or 0: the nearest, if it is within surgeTicks.
 static func _pulseOf(rel: int, bs: Dictionary) -> int:
 	var pt: int = int(bs.pulseTicks)
@@ -484,6 +538,9 @@ static func _press(S: SimState, ex, f, side: String, rel: int, st: Dictionary, b
 	var k: int = _pulseOf(rel, bs)
 	var claim: Array = st["claim" + side]
 	var was: float = float(st.mid)
+	if bs.has("countIn") and rel <= int(bs.countIn) * int(bs.pulseTicks) + int(bs.surgeTicks):
+		_cue(S, f, o, "beam_surge", "countin", was).k = k   # the trial's count-in: told whether it was on the pulse (k 0: it wasn't); it moves nothing and costs nothing
+		return
 	if k == 0 or claim.has(k):
 		st["void" + side] = true
 		st["strays" + side] = int(st["strays" + side]) + 1
@@ -718,6 +775,10 @@ static func beamStep(S: SimState, dt: float) -> void:
 		var tv: int = DirBeamPlay.travel(S, b)
 		if tv > 0:
 			np = DirBeamPlay.front(b, tv)   # the beam plays: it reaches the defender at a set tick, at any distance
+		if b.sv > 0.0:
+			tv = 0
+			np = SimMathx.jmin(1.0, b.p + b.sv / maxf(1.0, b.len))   # the beam in space (brief 2 trial): its front at its own speed
+			DirBeamSpace.touch(S, b, b.p * b.len, np * b.len)   # its touch: the front, then every tick inside it
 		var s0: float = b.p * b.len
 		var s1: float = np * b.len
 		if b.stopAt >= 0.0:
@@ -735,5 +796,7 @@ static func beamStep(S: SimState, dt: float) -> void:
 		if b.t > b.life:
 			if tv > 0:
 				DirInterrupt.si(b.A, DirInterrupt.BEAM_TRAVEL, 0)
+			if b.sv > 0.0:
+				DirBeamSpace.ended(S, b)   # the beam in space: its launch, DODGED or MISS
 			S.beams.remove_at(i)
 	DirSigAfter.craterShapes(S)   # biomes W2: crater_shape for the shaped craters dug this tick

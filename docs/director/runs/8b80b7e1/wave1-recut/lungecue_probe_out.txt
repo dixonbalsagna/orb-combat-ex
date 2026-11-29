@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+HOLD 4: moves at t7; cues: t0 lunge_light text 'lunge' amount 6.0 n 11
+HOLD 9: moves at t10; cues: t0 lunge_light text 'lunge' amount 6.0 n 11
+HOLD 30: moves at t31; cues: t0 lunge_light text 'lunge' amount 6.0 n 11 | t12 charge_plant text 'stick' amount 0.0 n 0 | t30 lunge_light text 'lunge' amount 0.0 n 8
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

@@ -394,6 +394,47 @@
         "^_": true
       }
     },
+    "grabCharge": {
+      "type": "object",
+      "description": "Brief 1 of the combat overhaul, grab and charges (Game Design, docs/design/grab-and-charges.md): one switch; while enabled, set's dotted paths replace the values they name (DirInterrupt.data), and grab and charge name the new rules.",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "set": {"type": "object", "propertyNames": {"pattern": "^(_.*|[A-Za-z0-9]+(\\.[A-Za-z0-9]+)+)$"}},
+        "grab": {
+          "type": "object",
+          "properties": {"reachAtPress": {"enum": ["catchOnly", "off"]}, "missLockout": {"type": "boolean"}, "fullChargeProof": {"type": "boolean"}},
+          "required": ["reachAtPress", "missLockout", "fullChargeProof"], "patternProperties": {"^_": true}, "additionalProperties": false
+        },
+        "charge": {
+          "type": "object",
+          "properties": {
+            "full": {"enum": ["lastReachableStage"]},
+            "fullStoppedBy": {"type": "array", "items": {"enum": ["heavy", "launcher", "beam"]}, "uniqueItems": true},
+            "sweetTicks": {"type": "integer", "minimum": 0},
+            "sweetReachBh": {"type": "number", "minimum": 0},
+            "inPlace": {
+              "type": "object",
+              "properties": {
+                "bands": {"type": "array", "items": {"enum": ["mid"]}},
+                "holdPastCrouch": {"type": "boolean"},
+                "moveMul": {"type": "number", "minimum": 0, "maximum": 1},
+                "fullFlight": {"type": "object", "properties": {"reachBh": {"type": "number", "exclusiveMinimum": 0}, "maxTicks": {"type": "integer", "minimum": 1}}, "required": ["reachBh", "maxTicks"], "additionalProperties": false},
+                "beforeFull": {"enum": ["lunge"]},
+                "pastBand": {"enum": ["farCharge"]},
+                "stickPlantAtDwell": {"type": "boolean"}
+              },
+              "required": ["bands", "holdPastCrouch", "moveMul", "fullFlight", "beforeFull", "pastBand"], "patternProperties": {"^_": true}, "additionalProperties": false
+            },
+            "heavyWindOnArrival": {"type": "boolean"},
+            "outlivesBrawl": {"type": "boolean"}
+          },
+          "required": ["full", "fullStoppedBy", "sweetTicks", "sweetReachBh", "inPlace", "heavyWindOnArrival", "outlivesBrawl"], "patternProperties": {"^_": true}, "additionalProperties": false
+        }
+      },
+      "required": ["enabled", "set", "grab", "charge"],
+      "patternProperties": {"^_": true},
+      "additionalProperties": false
+    },
     "bands": {
       "type": "object",
       "required": [
@@ -1390,6 +1431,36 @@
         "swat"
       ],
       "properties": {
+        "space": {
+          "type": "object",
+          "description": "Brief 2's trial, the beam in space (sim/director/beam_space.gd): off on main, on in Orb's trial build.",
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "frontSpeed": {"$ref": "#/$defs/spaceStage"},
+            "hitHalfWidth": {"$ref": "#/$defs/spaceStage"},
+            "length": {"$ref": "#/$defs/spaceStage"},
+            "bodyR": {"type": "number", "minimum": 0},
+            "assistDeg": {"type": "number", "minimum": 0, "maximum": 90},
+            "perfectTicks": {"type": "integer", "minimum": 0},
+            "touch": {"type": "object", "properties": {"frontShare": {"type": "number", "minimum": 0, "maximum": 1}, "holdShare": {"type": "number", "minimum": 0, "maximum": 1}}, "required": ["frontShare", "holdShare"], "additionalProperties": false},
+            "clash": {"type": "object", "properties": {"meetDeg": {"type": "number", "minimum": 0, "maximum": 90}, "startMin": {"type": "number", "minimum": 0, "maximum": 0.5}}, "required": ["meetDeg", "startMin"], "additionalProperties": false},
+            "aiStepOut": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}},
+            "struggle": {
+              "type": "object",
+              "properties": {
+                "pulses": {"type": "integer", "minimum": 1}, "pulseTicks": {"type": "integer", "minimum": 1}, "surgeTicks": {"type": "integer", "minimum": 0}, "sharpTicks": {"type": "integer", "minimum": 0},
+                "countIn": {"type": "integer", "minimum": 0}, "hold": {"type": "number", "minimum": 0}, "drawBand": {"type": "number", "minimum": 0},
+                "aiHit": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}},
+                "aiOffsets": {"type": "array", "items": {"type": "integer"}},
+                "aiHold": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}}
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": ["enabled", "frontSpeed", "hitHalfWidth", "length", "bodyR", "assistDeg", "perfectTicks", "touch", "clash", "struggle"],
+          "patternProperties": {"^_": true},
+          "additionalProperties": false
+        },
         "enabled": {
           "type": "boolean",
           "description": "false: a beam is decided at its fire beat, as before."
@@ -5723,5 +5794,6 @@
   "additionalProperties": false,
   "patternProperties": {
     "^_": true
-  }
+  },
+  "$defs": {"spaceStage": {"type": "object", "properties": {"base": {"type": "number", "minimum": 0}, "perStage": {"type": "number", "minimum": 0}}, "required": ["base", "perStage"], "additionalProperties": false}}
 }

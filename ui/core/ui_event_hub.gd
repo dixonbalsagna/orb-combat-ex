@@ -85,6 +85,7 @@ func _cap(text: String, secs: float) -> void:
 
 
 const TUG_END_HOLD := 1.0        # seconds the end of a struggle stays drawn
+const IN_BEAM_HOLD := 0.5        # seconds IN THE BEAM stays after the last tick inside: continuous through a beam, and never more than two changes a second
 const STRUGGLE_CUES: Array = ["beam_struggle", "beam_pulse", "beam_surge", "beam_stray", "beam_end"]   # the cues that belong to a beam struggle; every other beam_ cue is not one
 var hint: Dictionary = {}        # the tutorial's hint line: {id, key, text, kind (hint, nudge, done), age}
 var beats: Dictionary = {}       # tutorial beat id to state (start, done, skipped)
@@ -500,6 +501,11 @@ func consume(e) -> void:
 					match_over = true   # there is no KO, so the match-over card is the next screen: it opens at once (UiHud), with no winner
 			elif ck == "beam_charge" or ck == "beam_window":
 				_on_alert_cue(ck, d)
+			elif ck == "push_mode" and UiData.beam_trial():
+				_on_push_mode(m, str(d.get("text", "")))   # the trial, at a struggle's start: the stick or the face buttons
+			elif (ck == "beam_inside" or ck == "beam_touch") and UiData.beam_trial():
+				if m != null and not m.ai:
+					m.in_beam_left = IN_BEAM_HOLD   # the trial: this fighter (a person's) is taking beam damage now
 			elif STRUGGLE_CUES.has(ck):
 				_on_tug_cue(ck, d)   # only the struggle's own cues: a plain beam's (beam_fire, beam_stage, beam_aim and the rest) must not open a struggle record
 			elif ck == "miss":
@@ -1060,7 +1066,7 @@ func _on_tug_cue(kind: String, d: Dictionary) -> void:
 	if kind == "beam_struggle":
 		struggle_n += 1
 		_struggle_teach_on(int(d.get("actor", 0)), int(d.get("target", 1)))
-		_cap(UiData.t("prompt.cap_struggle"), -1.0)
+		_cap(UiData.t("prompt.cap_struggle_pulse" if UiData.beam_trial() else "prompt.cap_struggle"), -1.0)
 		tug = {"a": int(d.get("actor", 0)), "d": int(d.get("target", 1)), "end_n": int(d.get("n", 0)), "k": 0, "pulse_t": 99.0, "age": 0.0, "mid": 0.5, "marks": [], "end": "", "end_t": 0.0}
 		return
 	if tug.is_empty():
@@ -1069,11 +1075,16 @@ func _on_tug_cue(kind: String, d: Dictionary) -> void:
 		"beam_pulse":
 			tug["k"] = int(d.get("k", 0))
 			tug["pulse_t"] = 0.0
+			if UiData.beam_trial() and str(d.get("text", "")) != "countin":
+				_struggle_practice_over()
 			for bm in models:
 				if not bm.beat_rows.is_empty():
 					bm.beat_hold = BEAT_HOLD_NEAR if bm.beat_gap_t < BEAT_NEAR else BEAT_LIT   # the beat: the glyphs are ringed; with the last beat under 0.5 s ago the ring stays lit across beats (no more than two changes a second)
 					bm.beat_gap_t = 0.0
 		"beam_surge", "beam_stray":
+			if kind == "beam_surge" and str(d.get("text", "")) == "countin":
+				_struggle_count_in(int(d.get("actor", 0)), int(d.get("k", 0)))   # the trial's practice pulses: told whether the press was on one; no mark, no knock
+				return
 			if kind == "beam_stray":
 				var sm: UiFighterModel = model(int(d.get("actor", 0)))
 				if sm != null and not sm.beat_rows.is_empty() and UiData.feature("struggle_teach"):
@@ -1085,6 +1096,7 @@ func _on_tug_cue(kind: String, d: Dictionary) -> void:
 		"beam_end":
 			for bm in models:
 				bm.beat_rows = []
+				bm.trial_push = ""
 			_cap("", 0.0)
 			tug["end"] = str(d.get("text", "time"))
 			tug["end_t"] = 0.0
@@ -1101,20 +1113,69 @@ const BEAT_HOLD_NEAR := 0.6   # and is held this long after each, past the next 
 
 
 func _struggle_teach_on(a: int, d: int) -> void:
-	if not UiData.feature("struggle_teach") or struggle_n > STRUGGLE_TEACH_N:
+	if not UiData.feature("struggle_teach") or (struggle_n > STRUGGLE_TEACH_N and not UiData.beam_trial()):   # the beam trial: every struggle has the count-in practice prompt
 		return
 	for s in [a, d]:
 		var m: UiFighterModel = model(int(s))
 		if m == null or m.ai:
 			continue
 		var rows: Array = []
-		if m.push_mode == "face":
+		m.beat_stage = 0
+		if UiData.beam_trial():
+			rows = _struggle_trial_rows(m.trial_push if m.trial_push != "" else m.push_mode)
+		elif m.push_mode == "face":
 			rows.append({"acts": ["light", "heavy", "signature"], "label": UiData.t("prompt.struggle_buttons")})
 		else:
 			rows.append({"acts": ["strike"], "label": UiData.t("prompt.struggle_stick")})   # the right stick (the default)
 		m.beat_rows = rows
 		m.beat_gap_t = 99.0
 		m.beat_hold = 0.0
+
+
+## The beam trial's practice prompt (the legend, at each person's own edge): what to hold, and what to do on a pulse, with the first two pulses named as practice.
+## A face-button player holds X, Y or B to push and presses on the pulse.
+func _struggle_trial_rows(push_mode: String) -> Array:
+	if push_mode == "face":
+		return [{"acts": ["light", "heavy", "signature"], "label": UiData.t("prompt.struggle_hold_button")},
+			{"acts": ["light", "heavy", "signature"], "label": UiData.t("prompt.struggle_press_practice"), "after": UiData.t("prompt.struggle_press")}]
+	return [{"acts": ["strike"], "label": UiData.t("prompt.struggle_hold")},
+		{"acts": ["strike"], "label": UiData.t("prompt.struggle_flick_practice"), "after": UiData.t("prompt.struggle_flick")}]
+
+
+## The push_mode cue: how this fighter pushes in this struggle. It may come before the struggle's own cue or just after; rows already up are redone, keeping the count-in's stage.
+func _on_push_mode(m: UiFighterModel, mode: String) -> void:
+	if m == null or (mode != "stick" and mode != "face"):
+		return
+	m.trial_push = mode
+	if m.ai or m.beat_rows.is_empty():
+		return
+	var rows: Array = _struggle_trial_rows(mode)
+	if m.beat_stage == 1:
+		for row in rows:
+			if row.has("after"):
+				row["label"] = row["after"]
+	m.beat_rows = rows
+
+
+## The count-in is over: in the match's first three struggles the practice wording gives way to the plain one; after those the prompt goes with the count-in.
+func _struggle_practice_over() -> void:
+	for m in models:
+		if m.beat_stage == 0 and not m.beat_rows.is_empty():
+			if struggle_n > STRUGGLE_TEACH_N:
+				m.beat_rows = []
+				continue
+			for row in m.beat_rows:
+				if row.has("after"):
+					row["label"] = row["after"]
+			m.beat_stage = 1
+
+
+## A press during the count-in (beam_surge, text countin; k the pulse it was on, 0 for none): the person is told, in the legend's teaching line.
+func _struggle_count_in(slot: int, k: int) -> void:
+	var m: UiFighterModel = model(slot)
+	if m == null or m.ai or not UiData.beam_trial():
+		return
+	_teach(m, UiData.t("prompt.struggle_on_time" if k > 0 else "prompt.refuse_off_beat"), [], REFUSE_SECONDS)
 
 
 ## The meeting point of the beams, 0 at the first fighter's hands to 1 at the second's, from the bridge each tick (-1: none).

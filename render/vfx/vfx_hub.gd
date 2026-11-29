@@ -94,6 +94,7 @@ var tremor := VfxTremor.new()                  # the catastrophe tier's tremor: 
 var blastcloud := VfxBlastCloud.new()          # the catastrophe tier's blast cloud: stem, cap, dust wall and the one fireball light (blast_cloud.gd, cloud_view.gd), on its cue
 var struggle := VfxBeamStruggle.new()           # the beam struggle carried by the beams themselves: who pushes, the beat, the surges (beam_struggle.gd; BeamView draws it)
 var struggle_enabled: bool = true
+var struggle_trial := VfxStruggleTrial.new()      # the beam trial's look (struggle_trial.gd; docs/vfx/beam-trial-look.md): only with the sim's beam-in-space switch on, which is what raises its cues and marks its beams
 var scars := VfxBeamScar.new()                    # the scar each beam leaves in the air as its tail draws back (beam_scar.gd, scar_view.gd; Orb 2026-10-19), behind the same flags as the beams
 var scar_enabled: bool = true
 var energy_heads_enabled: bool = VfxLook.HEADS_DEFAULT or VfxEnergyHeads.page_on()   # the blasts' heads and impacts in the beam's language (energy_head.gd; docs/vfx/energy-language.md): off by default (a local preview page can turn it on with ?heads=1)
@@ -191,6 +192,7 @@ func reset(S: SimState, p_seed: int) -> void:
 	scars.reset()
 	meteor.reset()
 	struggle.reset()
+	struggle_trial.reset()
 	ghosts.reset()
 	_vision_sig = ""
 	if not shares_register:
@@ -463,9 +465,12 @@ func _consume(S: SimState, events: Array) -> void:
 		inreach.on_events(S, events, reduced_motion, debris, press)
 		inreach.struggle_marks = not struggle_enabled          # the beams carry the struggle: the old rings are off while they do
 		if struggle_enabled:
+			struggle_trial.step(S, events, reduced_motion or reduced_flashing, dt, debris)
+			struggle.trial = struggle_trial.active
 			struggle.step(S, events, reduced_motion or reduced_flashing, dt)
 		else:
 			struggle.reset()
+			struggle_trial.reset()
 		press.regrant()
 		ghosts.fx_src = fx_view
 		ghosts.step(S, events, press, zip, frozen, reduced_motion)

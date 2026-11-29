@@ -15,6 +15,7 @@ var _air: MeshInstance3D
 var _glow_mat: ShaderMaterial
 var _air_full: ShaderMaterial
 var _air_lite: ShaderMaterial
+var _trial := VfxStruggleTrialView.new()      # the beam trial's knot, beads and pushing strokes (struggle_trial_view.gd); shows only in a struggle between two beams in space
 var _clash = null
 var _bursts: Array = []
 var _seen: Dictionary = {}
@@ -43,12 +44,13 @@ func _init() -> void:
 	_glow.material_override = _glow_mat
 	_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_glow)
+	add_child(_trial)
 	visible = false
 
 
 ## Both materials built and their shaders compiled once, hidden, at boot: the first clash's frame would otherwise pay for three shader compiles.
 func warm_materials() -> Array:
-	return [_glow_mat, _air_full, _air_lite]
+	return [_glow_mat, _air_full, _air_lite, _trial.warm_material()]
 
 
 ## Whether the distortion (the screen read) is in use for this hub quality.
@@ -160,4 +162,9 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
 	VfxBeamStruggle.press_calm = soft
 	VfxBeamStruggle.press_quality = quality
 	VfxBeamStruggle.press_seed = [seed_v, seed_v + 7.3]
+	# the beam trial: the knot, the beads and the strokes, in the beams' own space (this node stands at the meeting point, scaled by R, so the batch undoes that)
+	_trial.transform = Transform3D(Basis().scaled(Vector3.ONE / R), -position / R)
+	var wa: float = VfxBeamLook.thickness(c.A, (26.0 + c.A.tier * 8.0) * (sk.width_k(0) if on_struggle else 1.0), 1, z, false, a_pos.distance_to(m)) * 0.5
+	var wd: float = VfxBeamLook.thickness(c.D, (26.0 + c.D.tier * 8.0) * (sk.width_k(1) if on_struggle else 1.0), 1, z, false, d_pos.distance_to(m)) * 0.5
+	_trial.draw_trial(hub.struggle_trial if hub != null else null, a_pos, d_pos, m, mz, wa, wd, sa, sd, lead, S.T, soft, z)
 	last = {"a": sa, "d": sd, "lead": lead, "knot": knot, "radius": R, "screen": screen, "bursts": live.size(), "soft": soft, "strength": strength, "ring_hz": ring_hz, "front_hz": front_hz}

@@ -405,6 +405,40 @@
         "^_": true
       }
     },
+    "trial": {
+      "type": "object",
+      "description": "The beam trial's struggle (knot, beads, pushing strokes) and its in-beam spray (docs/vfx/beam-trial-look.md). dash_speed / dash_gap is the rate a point sees a stroke pass, in Hz: 2 at most (checked in effects_check).",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "properties": {
+        "pop_surge": {"type": "number", "minimum": 0, "maximum": 1},
+        "pop_countin": {"type": "number", "minimum": 0, "maximum": 1},
+        "pop_arrive": {"type": "number", "minimum": 0, "maximum": 0.5},
+        "pop_s": {"type": "number", "minimum": 0.05, "maximum": 1},
+        "knot_k": {"type": "number", "minimum": 0.5, "maximum": 3},
+        "knot_min_px": {"type": "number", "minimum": 8, "maximum": 80},
+        "bead_k": {"type": "number", "minimum": 0.2, "maximum": 2},
+        "bead_len": {"type": "number", "minimum": 1, "maximum": 4},
+        "hand_gap": {"type": "number", "minimum": 0, "maximum": 200},
+        "dash_gap": {"type": "number", "minimum": 150, "maximum": 1200},
+        "dash_speed": {"type": "number", "minimum": 0, "maximum": 1200},
+        "dash_len": {"type": "number", "minimum": 20, "maximum": 300},
+        "dash_k": {"type": "number", "minimum": 0.05, "maximum": 1},
+        "hold_ease_s": {"type": "number", "minimum": 0.02, "maximum": 1},
+        "lean_k": {"type": "number", "minimum": 0, "maximum": 1},
+        "spray_n": {"type": "number", "minimum": 0, "maximum": 8},
+        "spray_n_calm": {"type": "number", "minimum": 0, "maximum": 8},
+        "spray_speed": {"type": "number", "minimum": 200, "maximum": 2500},
+        "spray_len": {"type": "number", "minimum": 10, "maximum": 120},
+        "spray_life": {"type": "number", "minimum": 0.05, "maximum": 0.6},
+        "touch_n": {"type": "number", "minimum": 0, "maximum": 30},
+        "body_r": {"type": "number", "minimum": 10, "maximum": 80},
+        "body_mid": {"type": "number", "minimum": 0, "maximum": 80},
+        "full_amount": {"type": "number", "minimum": 0.1, "maximum": 50}
+      }
+    },
     "press": {
       "type": "object",
       "description": "The press: each clash beam's head flares, bells out into a flat sheet and sheds eddies that roll back along it (docs/vfx/clash-look.md). eddy_v / eddy_wl is the rate a point of the beam sees an eddy go by, in Hz: 0.9 or slower (checked in effects_check).",

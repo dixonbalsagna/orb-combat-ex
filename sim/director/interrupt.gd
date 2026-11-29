@@ -93,6 +93,66 @@ static var _text: String = ""
 
 ## data/director/interrupts.json (costs, cooldowns, windows by strike class, staleness), plus Controls' perfect-block
 ## timing as data().timing (data/input/timing.json perfectBlock: the lockout and the assist factor).
+## Brief 1 of the combat overhaul, grab and charges (Game Design, docs/design/grab-and-charges.md): one switch, interrupts.json
+## grabCharge.enabled (off on main). While it is on, data() is the file with grabCharge.set merged in (each dotted path replaces the
+## value it names; DirAI.skill() does the same with ai.json's grabCharge.set), and grabCharge.grab and .charge name the new rules
+## (gcGrab, gcCharge). Off, data() is the file as it stands and a match is the same to the bit. A test forces it (setGrabChargeForce:
+## 1 on, 0 off, -1 the data); the file's own switch is read once, at load.
+static var _gcForce: int = -1
+static var _gcFile: int = 0
+static var _dataOn = null
+static var _dataOnOf = null
+
+
+static func setGrabChargeForce(v: int) -> void:
+	_gcForce = v
+
+
+static func grabChargeOn() -> bool:
+	data()
+	return _gcRaw()
+
+
+static func _gcRaw() -> bool:
+	return _gcFile == 1 if _gcForce < 0 else _gcForce == 1
+
+
+## grabCharge.grab and .charge while the switch is on; {} while it is off.
+static func gcGrab() -> Dictionary:
+	return data().get("grabCharge", {}).get("grab", {}) if grabChargeOn() else {}
+
+
+static func gcCharge() -> Dictionary:
+	return data().get("grabCharge", {}).get("charge", {}) if grabChargeOn() else {}
+
+
+## grabCharge C5 (charge.outlivesBrawl): a brawl's end doesn't end a held charge (DirBrawl._gcCarry).
+static func gcOutlives() -> bool:
+	return bool(gcCharge().get("outlivesBrawl", false))
+
+
+## The merge: each dotted path of `set` replaces the value it names in `into`. A path whose parents don't all exist is skipped, and
+## returned (the check reads them: none, as the data ships).
+static func applySet(into: Dictionary, set: Dictionary) -> Array:
+	var missed: Array = []
+	for path in set.keys():
+		if String(path).begins_with("_"):
+			continue
+		var ks: PackedStringArray = String(path).split(".")
+		var d = into
+		for k in range(ks.size() - 1):
+			if not (d is Dictionary) or not d.has(ks[k]):
+				d = null
+				break
+			d = d[ks[k]]
+		if not (d is Dictionary) or not d.has(ks[ks.size() - 1]):
+			missed.append(path)
+			continue
+		var v = set[path]
+		d[ks[ks.size() - 1]] = v.duplicate(true) if (v is Dictionary or v is Array) else v
+	return missed
+
+
 static func data() -> Dictionary:
 	if _data == null:
 		_text = FileAccess.get_file_as_string(DATA_PATH)
@@ -105,6 +165,13 @@ static func data() -> Dictionary:
 			return _data
 		_data["timing"] = tj.perfectBlock
 		_text += JSON.stringify(tj.perfectBlock)
+		_gcFile = 1 if bool(_data.get("grabCharge", {}).get("enabled", false)) else 0
+	if _gcRaw():
+		if _dataOn == null or not is_same(_dataOnOf, _data):
+			_dataOn = (_data as Dictionary).duplicate(true)
+			applySet(_dataOn, _data.get("grabCharge", {}).get("set", {}))
+			_dataOnOf = _data
+		return _dataOn
 	return _data
 
 
@@ -459,7 +526,9 @@ static func dodgeCancel(S: SimState, ex, f) -> bool:
 		f.ki -= float(c.ki)
 		f.act.dodgeCool = int(c.cooldownTicks)
 	_takeOver(ex)
+	DirBrawl.gcBy(S, f)   # grabCharge C5: his own boost-away ends his charge
 	DirBrawl.over(S, ex, "left")
+	DirBrawl.gcClear()
 	ex.loser = -1
 	ex.A.rush = null
 	ex.D.rush = null
@@ -509,6 +578,7 @@ static func burst(S: SimState, f) -> bool:
 	var o = SimRoster.opp(S, f)
 	f.ki -= float(c.ki)
 	f.act.burstCool = int(c.cooldownTicks)
+	DirBrawl.gcOwnAction(S, f, "a burst")   # grabCharge C5: his own burst ends a charge he holds outside a brawl
 	DirBury.burstOut(S, f)   # a buried fighter's burst throws him out of his crater
 	DirRally.burstOut(S, f)   # 23d: it breaks his daze, and ends a rally's flight
 	SimFx.ring(S, f.x, f.y + 34.0, float(c.rangeBh) * BH * 2.0, f.aura, 0.5, 14.0, 0.0, SimFx.slotOf(S, f))
@@ -516,6 +586,7 @@ static func burst(S: SimState, f) -> bool:
 		f.stunTicks = maxi(f.stunTicks, int(c.baitStaggerTicks))
 		SimFx.cue(S, f, "burst_absorbed", "", "")
 		SimEvents.feed(S, f.name + " BURST", o.name + " was guarding and absorbs it; " + f.name + " staggers")
+		DirBrawl.gcClear()   # (no brawl end read the burst's mark)
 		return false
 	var dx: float = SimWrap.sdx(f.x, o.x)
 	if absf(dx) <= float(c.rangeBh) * BH and absf(o.y - f.y) <= float(c.rangeBh) * BH and o.state != "launched":
@@ -527,6 +598,7 @@ static func burst(S: SimState, f) -> bool:
 		ex.loser = -1
 		ex.A.rush = null
 		ex.D.rush = null
+	DirBrawl.gcClear()   # grabCharge C5: the burst's mark (gcOwnAction) was read by the brawl's end, or there was none
 	SimFx.cue(S, f, "burst", "", "")
 	SimEvents.feed(S, f.name + " BURST", "a shove; no damage, no winner")
 	return true

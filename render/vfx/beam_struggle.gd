@@ -26,6 +26,7 @@ const DEFAULTS: Dictionary = {
 }
 
 var active: bool = false
+var trial: bool = false             # a struggle of two beams in space (the beam trial): the pulses and the presses are struggle_trial.gd's beads and knot, so no beat or surge swells here
 var push: float = 0.0              # eased, -1 (D has the point at A's hands) to +1 (A has it at D's)
 var knot: float = 0.0              # 0 to 1
 var waves: Array = []              # Wave
@@ -100,9 +101,13 @@ func step(S: SimState, events: Array, calm: bool, dt: float = 1.0 / 60.0) -> voi
 			continue
 		match String(e.kind):
 			"beam_pulse":
-				_pulse(S, e)
+				if not trial:
+					_pulse(S, e)
 			"beam_surge":
-				_surge(S, e)
+				if not trial:
+					_surge(S, e)
+				elif String(e.text) == "countin" and int(float(VfxHub._g(e, "k", 0.0))) <= 0:
+					_stray(S, e)      # the count-in: a press off the pulse is told by the same pinch as a stray, and costs nothing
 			"beam_stray":
 				_stray(S, e)
 			"beam_end":

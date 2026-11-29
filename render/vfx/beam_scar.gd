@@ -56,8 +56,8 @@ func step(S: SimState) -> void:
 	clock = S.T
 	var seen: Dictionary = {}
 	for b in S.beams:
-		if float(b.len) < 1.0:
-			continue
+		if float(b.len) < 1.0 or b.get("clashing") == true:
+			continue      # a beam in space whose front met another's is not drawn as itself (the struggle draws it to the knot), so it leaves no scar of its own
 		var id: int = b.get_instance_id()
 		seen[id] = true
 		var sc: Scar = _by_id.get(id)

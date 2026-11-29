@@ -1,0 +1,473 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/audio-beam-trial-cues",
+  "title": "audio beam trial cues (schema 1)",
+  "description": "audio/data/beam_trial_cues.json: the beam trial's drain, pressure, count-in, surge and who-is-winning sounds (audio/audio_beam_trial.gd; docs/audio/beam-trial.md). Version field: schema. Policy: closed.",
+  "type": "object",
+  "required": [
+    "schema",
+    "note",
+    "enabled",
+    "winning",
+    "count",
+    "surge",
+    "pressure",
+    "drain",
+    "beds",
+    "sounds"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "winning": {
+      "type": "object",
+      "required": [
+        "bed_pitch_st",
+        "pulse_st",
+        "danger_below",
+        "danger"
+      ],
+      "properties": {
+        "bed_pitch_st": {
+          "type": "number"
+        },
+        "pulse_st": {
+          "type": "number"
+        },
+        "danger_below": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "danger": {
+          "type": "object",
+          "required": [
+            "sound",
+            "gain_db",
+            "priority"
+          ],
+          "properties": {
+            "sound": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gain_db": {
+              "type": "number"
+            },
+            "priority": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "count": {
+      "type": "object",
+      "required": [
+        "sound",
+        "gain_db",
+        "priority",
+        "on",
+        "off"
+      ],
+      "properties": {
+        "sound": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gain_db": {
+          "type": "number"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "on": {
+          "type": "object",
+          "required": [
+            "sound",
+            "gain_db",
+            "pitch"
+          ],
+          "properties": {
+            "sound": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gain_db": {
+              "type": "number"
+            },
+            "pitch": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "off": {
+          "type": "object",
+          "required": [
+            "sound",
+            "gain_db",
+            "pitch"
+          ],
+          "properties": {
+            "sound": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gain_db": {
+              "type": "number"
+            },
+            "pitch": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "surge": {
+      "type": "object",
+      "required": [
+        "mine",
+        "theirs",
+        "sharp_db",
+        "priority"
+      ],
+      "properties": {
+        "mine": {
+          "type": "object",
+          "required": [
+            "sound",
+            "gain_db"
+          ],
+          "properties": {
+            "sound": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gain_db": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "theirs": {
+          "type": "object",
+          "required": [
+            "sound",
+            "gain_db"
+          ],
+          "properties": {
+            "sound": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gain_db": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "sharp_db": {
+          "type": "number"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "pressure": {
+      "type": "object",
+      "required": [
+        "sound",
+        "gain_db",
+        "both_db",
+        "pitch_mine",
+        "pitch_theirs",
+        "start_db",
+        "ramp_ms",
+        "keep_ticks",
+        "refresh_ticks",
+        "fade_ms",
+        "ttl_ms",
+        "priority"
+      ],
+      "properties": {
+        "sound": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gain_db": {
+          "type": "number"
+        },
+        "both_db": {
+          "type": "number"
+        },
+        "pitch_mine": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pitch_theirs": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "start_db": {
+          "type": "number",
+          "maximum": 0
+        },
+        "ramp_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "keep_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "refresh_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fade_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ttl_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "drain": {
+      "type": "object",
+      "required": [
+        "sound",
+        "gain_db",
+        "gain_db_min",
+        "gain_db_max",
+        "ref_amount",
+        "gain_db_per_ln",
+        "swell_db",
+        "swell_full",
+        "pitch_low",
+        "pitch_high",
+        "guard_db",
+        "guard_pitch",
+        "start_db",
+        "ramp_ms",
+        "hold_ticks",
+        "update_every",
+        "fade_ms",
+        "ttl_ms",
+        "priority",
+        "caption"
+      ],
+      "properties": {
+        "sound": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gain_db": {
+          "type": "number"
+        },
+        "gain_db_min": {
+          "type": "number"
+        },
+        "gain_db_max": {
+          "type": "number",
+          "maximum": 0
+        },
+        "ref_amount": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "gain_db_per_ln": {
+          "type": "number"
+        },
+        "swell_db": {
+          "type": "number"
+        },
+        "swell_full": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pitch_low": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pitch_high": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "guard_db": {
+          "type": "number",
+          "maximum": 0
+        },
+        "guard_pitch": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "start_db": {
+          "type": "number",
+          "maximum": 0
+        },
+        "ramp_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hold_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "update_every": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fade_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ttl_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "caption": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "beds": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "rate",
+          "seconds",
+          "seed",
+          "peak_db",
+          "layers"
+        ],
+        "properties": {
+          "rate": {
+            "type": "integer",
+            "minimum": 4000
+          },
+          "seconds": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "peak_db": {
+            "type": "number",
+            "maximum": 0
+          },
+          "layers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "type",
+                "gain"
+              ]
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "sounds": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z]+([.][a-z]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "rate",
+          "variants",
+          "peak_db",
+          "layers"
+        ],
+        "properties": {
+          "rate": {
+            "type": "integer",
+            "minimum": 8000
+          },
+          "variants": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "drive": {
+            "type": "number",
+            "minimum": 0
+          },
+          "peak_db": {
+            "type": "number",
+            "maximum": 0
+          },
+          "jitter": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "layers": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "noise",
+                    "tone",
+                    "rumble",
+                    "grains"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

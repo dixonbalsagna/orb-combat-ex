@@ -234,6 +234,7 @@ func _run() -> void:
 	_other_fights()
 	_shared_register()
 	_crater_refused()
+	_beam_trial()
 	_ghost_from_parts()
 	_clash_wave()
 	_shot_from_outside()
@@ -7862,6 +7863,114 @@ func _hard_cuts_and_forms() -> void:
 	feeder.reduced_flashing = true
 	_check(not main_h.flashes.reduced, "a feeder hub's setting never changes the screen's register: that is the main hub's")
 	SimCore.dispose(Sv)
+
+## The beam trial's look (docs/vfx/beam-trial-look.md; struggle_trial.gd, struggle_trial_view.gd): the knot, the beads, the pushing strokes and the slivers off a body in a beam. A struggle of any other kind is as it was.
+func _beam_trial() -> void:
+	print("the beam trial's struggle")
+	_check(VfxStruggleTrial.p("dash_speed") / VfxStruggleTrial.p("dash_gap") <= 2.0, "a point of a beam sees a pushing stroke pass %.2f times a second at most 2" % (VfxStruggleTrial.p("dash_speed") / VfxStruggleTrial.p("dash_gap")))
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for f in S.fighters:
+		f.ai = null
+	D.x = SimWrap.wrap(A.x + 1800.0)
+	var c := SimState.Clash.new()
+	c.A = A
+	c.D = D
+	c.t0 = S.T
+	c.dur = 4.1
+	c.mid = 0.5
+	S.game.clash = c
+	var m := VfxStruggleTrial.new()
+	m.step(S, [], false)
+	_check(not m.active and m.bead_u() < 0.0, "a struggle with no beams in space (every struggle with the trial off) leaves the trial's look off")
+	var trial_field: bool = SimState.Beam.new().get("clashing") != null
+	if trial_field:
+		for f in [A, D]:
+			var b := SimState.Beam.new()
+			b.A = f
+			b.set("clashing", true)
+			b.set("sv", 120.0)
+			b.ux = 1.0 if f == A else -1.0
+			b.len = 900.0
+			b.col = f.aura
+			S.beams.append(b)
+		var bs: Dictionary = VfxStruggleTrial._trial_struggle()
+		var pt: int = int(bs.get("pulseTicks", 30))
+		m.step(S, [], true)
+		_check(m.active and m.pt == pt and m.countin == int(bs.get("countIn", 0)) and m.bead_u() < 0.05, "two beams in space: the model is on, a bead leaves the hands at once (pulse every %d ticks, %d count-in)" % [m.pt, m.countin])
+		var us: Array = []
+		var knocks: int = 0
+		var before: float = 0.0
+		for i in range(1, pt * 3 + 1):
+			S.T += SimConst.DT
+			m.step(S, [], true)
+			us.append(m.bead_u())
+			if m.pop > before + 0.05:
+				knocks += 1
+			before = m.pop
+		_check(float(us[pt - 2]) > 0.9 and float(us[pt - 1]) < 0.05 and float(us[pt / 2 - 1]) > 0.4 and float(us[pt / 2 - 1]) < 0.6 and knocks == 3, "a bead moves at one speed, is at the knot on the pulse and the next leaves as it arrives; each arrival knocks the knot (%d)" % knocks)
+		var cue := {"type": "cue", "kind": "beam_surge", "text": "countin", "actor": 0.0, "k": 0}
+		m.pop = 0.0
+		m.step(S, [cue], true)
+		var off_pop: float = m.pop
+		cue = {"type": "cue", "kind": "beam_surge", "text": "sharp", "actor": 0.0, "k": 3}
+		m.step(S, [cue], true)
+		_check(off_pop <= 0.001 and m.pop > 0.25, "a count-in press off the pulse does not knock the knot, a flick on the pulse does (%.2f)" % m.pop)
+		# the push: a player's stick is read at once; let go and the strokes die away
+		A.input.rsHeld = true
+		A.input.rsDir = SimStrikeRead.RIGHT
+		for i in range(20):
+			m.step(S, [], true)
+		var h0: float = float(m.hold[0])
+		var h1: float = float(m.hold[1])
+		A.input.rsHeld = false
+		for i in range(40):
+			m.step(S, [], true)
+		_check(h0 > 0.9 and h1 < 0.01 and float(m.hold[0]) < 0.05, "the strokes run on the side whose stick is toward the rival and stop when he lets go (%.2f, then %.2f; the other %.2f)" % [h0, float(m.hold[0]), h1])
+		# the view: one knot, one bead a side, strokes only for a pusher; the knot where the sim's point is
+		var v := VfxStruggleTrialView.new()
+		m.hold = [1.0, 0.0]
+		var side: Dictionary = {"tint_a": Color(0.4, 0.8, 1.0), "tint_b": Color(0.4, 0.6, 1.0)}
+		v.draw_trial(m, Vector2(0.0, 100.0), Vector2(1800.0, 100.0), Vector2(900.0, 100.0), 0.0, 30.0, 30.0, side, side, 0.4, S.T, true, 1.0)
+		var with_push: int = int(v.last["n"])
+		var strokes: int = int(v.last["dashes"])
+		m.hold = [0.0, 0.0]
+		v.draw_trial(m, Vector2(0.0, 100.0), Vector2(1800.0, 100.0), Vector2(900.0, 100.0), 0.0, 30.0, 30.0, side, side, 0.4, S.T, true, 1.0)
+		_check(v.visible and int(v.last["n"]) == 3 and strokes >= 1 and with_push == 3 + strokes and v.last["knot"] == Vector2(900.0, 100.0) and v.multimesh.visible_instance_count == 3, "the batch is the knot and a bead a side (%d), with %d strokes more while one pushes; the knot stands on the sim's point" % [int(v.last["n"]), strokes])
+		v.draw_trial(null, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, 1.0, 1.0, side, side, 0.0, S.T, true, 1.0)
+		_check(not v.visible, "no struggle, nothing drawn")
+		v.free()
+	# inside a beam: slivers torn off him, more for more damage, finite after the pool has moved them
+	S.game.clash = null
+	S.beams.clear()
+	var b2 := SimState.Beam.new()
+	b2.A = A
+	b2.ux = 1.0
+	b2.len = 900.0
+	b2.col = A.aura
+	S.beams.append(b2)
+	var got: Dictionary = {}
+	for kind in ["none", "light", "heavy"]:
+		var deb := VfxDebris.new()
+		deb.reset(4)
+		var mm := VfxStruggleTrial.new()
+		var cue2 := {"type": "cue", "kind": "beam_inside", "text": "hit", "actor": 1.0, "amount": 0.2 if kind == "light" else 3.0}
+		for i in range(12):
+			if trial_field:
+				S.beams[0].set("sv", 100.0)
+			mm.step(S, [cue2] if kind != "none" else [], false, SimConst.DT, deb)
+			deb.step(S, SimConst.DT)
+		var finite: bool = true
+		for bit in deb.bits:
+			finite = finite and not is_nan(bit.x) and not is_nan(bit.y) and not is_nan(bit.vx)
+		got[kind] = {"n": int(mm.made.get("slivers", 0)), "finite": finite}
+	if trial_field:
+		_check(int(got["none"]["n"]) == 0 and int(got["light"]["n"]) > 0 and int(got["heavy"]["n"]) > int(got["light"]["n"]) and got["heavy"]["finite"] and got["light"]["finite"], "a body in a beam sheds slivers every tick, more when it hurts more (%d, then %d), none otherwise, all with finite paths" % [int(got["light"]["n"]), int(got["heavy"]["n"])])
+	else:
+		_check(int(got["heavy"]["n"]) == 0, "with no beams in space nothing is shed")
+	SimCore.dispose(S)
 
 ## The front of a beam that travels (docs/vfx/beam-front.md; Game Design row 40): while a beam's head is on its way out (`Beam.p` under 1) the head is drawn as the fighter's own energy head in the beam's language, on the tip of the body; a finished one draws none.
 func _beam_front() -> void:

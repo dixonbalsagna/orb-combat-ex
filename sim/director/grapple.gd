@@ -32,6 +32,11 @@ class_name DirGrapple
 ## interjection. A latched A's release is no press here: the sim can't see the latch.
 ## State: the fighter's director integers after DirZip's. A read never sizes them, so with the grapple off nothing moves.
 ## Numbers: data/director/interrupts.json `grapple`, and the level's brawl.grapple block in data/director/ai.json.
+## Behind grabCharge (DirInterrupt.grabChargeOn; Game Design's grab-and-charges.md, G1 to G7): where A is the catch (a brawl, or the
+## close band) an A out of reach starts no tell (G1: a miss at once, open catch.whiffOpen, a lockout only with grab.missLockout); a
+## full charge is grab-proof (G2: the catch lands as a miss); the lockout, noRegrab, the clinch and the hold-break come from the merge
+## (G3, G5, G6); the computer's catch never reaches from afar, never takes a full charge, and never grabs answering two holds running
+## (G7, with the hold answer's own grab, DirBrawl._aiHoldGC).
 
 const BASE: int = DirZip.END
 const MODE: int = BASE          # 0 none, 1 his catch's tell, 2 in a clinch (on both)
@@ -98,6 +103,27 @@ static func _cue(S: SimState, f, o, name: String, text: String = ""):
 
 # ---------------------------------------------------------------- for the brawl and the interrupts
 
+## True when o is inside f's catch reach (a light's, past striking distance): what _land reads as it lands.
+static func inReach(f, o) -> bool:
+	return DirBands.dist(f, o) - float(DirData.contact().offset) <= float(DirBrawl.cfg().give.get("lightReachBh", 0.6)) * DirInterrupt.BH
+
+
+## grabCharge G1: where A is the catch, an A out of reach (read at the press) starts no tell.
+static func _reachMisses(f, o) -> bool:
+	return String(DirInterrupt.gcGrab().get("reachAtPress", "")) == "catchOnly" and not inReach(f, o)
+
+
+## ... it misses at once: open catch.whiffOpen ticks, and the lockout only with grab.missLockout (a tell that began is the attempt).
+static func _pressMiss(S: SimState, f, o) -> void:
+	var c: Dictionary = cfg()
+	DirBrawl._s(f, DirBrawl.OPEN_UNTIL, DirBrawl._now(S) + int(c.catch.whiffOpen))
+	if bool(DirInterrupt.gcGrab().get("missLockout", false)):
+		_s(f, LOCK, S.tick + int(c.lockout))
+	var e = _cue(S, f, o, "grapple_catch", "miss")
+	e.n = -1   # at the press: no tell
+	SimEvents.feed(S, f.name + " REACHES FROM TOO FAR", "out of the catch's reach at the press: a miss, open " + str(int(c.catch.whiffOpen)) + " ticks")
+
+
 ## True while f is in a catch's tell or a clinch: his presses are the grapple's.
 static func holds(f) -> bool:
 	return _g(f, MODE) != 0
@@ -147,6 +173,9 @@ static func press(S: SimState, f) -> bool:
 	if o.state == "launched" or o.state == "down" or o.state == "dropped":
 		return false
 	if DirBands.band(f, o) == DirBands.CLOSE:
+		if _reachMisses(f, o) and S.tick >= _g(f, LOCK):
+			_pressMiss(S, f, o)   # grabCharge G1: a grab never flies in
+			return true
 		var ex = DirExchange.startZip(S, f, o, "light")
 		DirBrawl.beginQuiet(S, ex)
 		DirBrawl.announce(S, ex, f, "catch")
@@ -196,6 +225,8 @@ static func tick(S: SimState, ex) -> void:
 			if _g(o, MODE) == 1:
 				_s(f, VOID, 1)   # an A in the rival's tell is early: it voids his tech
 				_cue(S, f, o, "grapple_stray", "early")
+			elif _reachMisses(f, o) and S.tick >= _g(f, LOCK):
+				_pressMiss(S, f, o)   # grabCharge G1: no tell from outside the catch's reach
 			else:
 				_catch(S, ex, f, o)
 	for f in [ex.A, ex.D]:
@@ -262,6 +293,14 @@ static func _land(S: SimState, ex, f, o) -> void:
 	_s(f, MODE, 0)
 	DirBrawl._s(f, DirBrawl.FREE_AT, S.tick)
 	var far: float = DirBands.dist(f, o) - float(DirData.contact().offset)
+	if bool(DirInterrupt.gcGrab().get("fullChargeProof", false)) and DirBrawl.chargeFull(S, o):
+		# grabCharge G2: a full charge is grab-proof. The hand lands as a miss: he is open catch.whiffOpen, and the charge goes on.
+		DirBrawl._s(f, DirBrawl.OPEN_UNTIL, DirBrawl._now(S) + int(c.catch.whiffOpen))
+		_end(S, f, o)
+		var ef = _cue(S, f, o, "grapple_catch", "miss")
+		ef.n = -2   # on a full charge
+		SimEvents.feed(S, o.name + "'S FULL CHARGE IS GRAB-PROOF", f.name + "'s hand misses: open " + str(int(c.catch.whiffOpen)) + " ticks")
+		return
 	if far > float(DirBrawl.cfg().give.get("lightReachBh", 0.6)) * DirInterrupt.BH or o.state != "locked":
 		DirBrawl._s(f, DirBrawl.OPEN_UNTIL, DirBrawl._now(S) + int(c.catch.whiffOpen))
 		_end(S, f, o)
@@ -641,10 +680,15 @@ static func aiInput(S: SimState, ex, f, o, i: SimIntent) -> bool:
 		return true   # its tell, or the clinch: its pummels and its tech are drawn
 	if _g(o, MODE) != 0 or f.stunTicks > 0 or not DirBrawl._free(S, f) or S.tick < _g(f, LOCK) or S.tick < _g(o, NOGRAB):
 		return false
+	var gcOn: bool = DirInterrupt.grabChargeOn()
+	if gcOn and not inReach(f, o):
+		return false   # grabCharge G7: it never presses out of reach (not weighed: it may come into reach)
 	var key: int = 0
 	if DirBrawl._windOn(o) and DirBrawl._g(o, DirBrawl.FLAV) != 2 and DirBrawl._g(o, DirBrawl.KIND) == DirBrawl.BIG:
 		if DirBrawl._now(S) - DirBrawl._g(o, DirBrawl.HOLD_AT) < int(DirAI.skill().get("reactTicks", 14)):
 			return false
+		if gcOn and (DirBrawl.chargeFull(S, o) or DirBrawl.grabbedLastHold(f, o, DirBrawl._g(o, DirBrawl.HOLD_AT))):
+			return false   # grabCharge G7: never on a full charge, never a grab answering two holds running
 		key = DirBrawl._g(o, DirBrawl.HOLD_AT) * 2 + 1
 	elif o.input.guard:
 		key = (S.tick / 30) * 2
@@ -655,5 +699,7 @@ static func aiInput(S: SimState, ex, f, o, i: SimIntent) -> bool:
 	_s(f, AI_CSAW, key + 1)
 	if SimRng.keyed(int(S.game.seed), "grapple.catch", key * 2 + S.fighters.find(f)) >= float(_alv().get("catch", 0.0)):
 		return false
+	if gcOn and (key & 1) == 1:
+		DirBrawl._hvGrab(f, DirBrawl._g(o, DirBrawl.HOLD_AT) + 1)   # grabCharge G7: a grab on his heavy counts for notTwiceRunning
 	i.context = true
 	return true

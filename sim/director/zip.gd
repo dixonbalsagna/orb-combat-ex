@@ -140,6 +140,11 @@ static func zipping(f) -> bool:
 	return _g(f, PH) != 0
 
 
+## The weight his blow meets a charge with (grabCharge C5): X a light, Y a medium, B a heavy (DirBrawl's kinds).
+static func blowWeight(f) -> int:
+	return [DirBrawl.LIGHT, DirBrawl.LIGHT, DirBrawl.MEDIUM, DirBrawl.BIG][clampi(_g(f, KIND), 0, 3)]
+
+
 ## True on his way out: no strike reaches him there.
 static func untouchable(f) -> bool:
 	return _g(f, PH) == 4
@@ -1093,9 +1098,15 @@ static func onBlow(S: SimState, ex, f, o, a, how: int) -> void:
 			gb.target = float(S.fighters.find(f))
 			gb.n = int(bc.heavy.staggerTicks)
 		return
+	if bool(a.get("gcArmour", false)):
+		SimEvents.feed(S, o.name + "'S CHARGE HOLDS", "a flight strike's " + ["X", "X", "Y", "B"][clampi(_g(f, KIND), 0, 3)] + " does its damage through the armour")
+		return   # grabCharge C5 and E45: a blow its weight doesn't let stop the charge: no reel, no stagger, no knock-back
 	if not heavy:
 		DirBrawl._reel(S, o, int(c.reel[["speed", "tech", "held"][rd]]))
 		return
+	if _g(f, KIND) != BIGK and DirInterrupt.grabChargeOn() and DirBrawl.chargeFull(S, o):
+		SimEvents.feed(S, o.name + "'S FULL CHARGE HOLDS", "a zip's Y does its damage through the armour")
+		return   # grabCharge C3: once full only a heavy, a launcher or a beam stops it: no stagger, no knock-back
 	if _g(f, KIND) == BIGK:
 		# B in a flight strike: a tapped B's stagger, by the one rule for B. Never a send.
 		var nb: int = int(bc.heavy.staggerTicks)

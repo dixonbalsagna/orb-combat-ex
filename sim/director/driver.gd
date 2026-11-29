@@ -60,7 +60,9 @@ static func takes(S: SimState, f, kind: String) -> bool:
 		if not DirBrawl.isBrawl(ex) or ex.branch != "" or DirBrawl._setPiece(ex):
 			SimFx.cue(S, f, "driver_refused", "", "")
 			return true
+		DirBrawl.gcBy(S, f)   # grabCharge C5: his own Driver ends his charge
 		DirBrawl.end(S, ex, "signature")   # the brawl gives way, as it does for a signature
+		DirBrawl.gcClear()
 	if f.ki < float(cfg().ki[0]):
 		SimFx.cue(S, f, "driver_refused", "ki", "")
 		return true

@@ -72,6 +72,7 @@ func _process(delta: float) -> void:
 	if web != null:
 		_sync_web(false)
 	_run_deferred()
+	_expire()
 	for bus in _duck.keys():
 		var d: Dictionary = _duck[bus]
 		var idx: int = AudioServer.get_bus_index(bus)
@@ -83,6 +84,45 @@ func _process(delta: float) -> void:
 		elif idx != -1:
 			var k: float = clampf(left / DUCK_RELEASE, 0.0, 1.0)     # 1 while held, then a short ramp back up
 			AudioServer.set_bus_volume_db(idx, float(_base_db.get(bus, 0.0)) + user_db(bus) + float(d.db) * k)
+
+
+## A looped voice that asked to be kept fed (Cue.ttl_ms) and has not been is silenced: faded down, still held, its priority
+## dropped so anything may take the slot. So a pause, a held card or a rematch leaves no drone; fed again (the pause over),
+## it comes back where it was.
+func _expire() -> void:
+	for i in range(_pool.size()):
+		var ttl: float = float(_meta[i].get("ttl", 0.0))
+		if ttl > 0.0 and not bool(_meta[i].get("silenced", false)) and _pool[i].playing and _clock - float(_meta[i].get("fed", _clock)) > ttl:
+			_meta[i]["silenced"] = true
+			_meta[i]["was_priority"] = _meta[i].priority
+			_meta[i].priority = -1
+			_kill_tween(i)
+			var tw: Tween = create_tween()
+			tw.tween_property(_pool[i], "volume_db", -80.0, 0.2)
+			_tweens[i] = tw
+
+
+func _unsilence(i: int) -> void:
+	if bool(_meta[i].get("silenced", false)):
+		_meta[i]["silenced"] = false
+		_meta[i].priority = _meta[i].was_priority
+
+
+## The loop in a group is still wanted: nothing about it changes, unless it had been silenced (a pause now over), when it comes
+## back to the level it had. True if one was playing.
+func feed_group(group: String) -> bool:
+	var found: bool = false
+	for i in range(_pool.size()):
+		if _pool[i].playing and _meta[i].group == group:
+			found = true
+			_meta[i]["fed"] = maxf(float(_meta[i].get("fed", _clock)), _clock)
+			if bool(_meta[i].get("silenced", false)):
+				_unsilence(i)
+				_kill_tween(i)
+				var tw: Tween = create_tween()
+				tw.tween_property(_pool[i], "volume_db", float(_meta[i].get("level", -12.0)), 0.12)
+				_tweens[i] = tw
+	return found
 
 
 ## Whether a pool slot is sounding: its Godot player is playing, or the page is playing its one-shot (until the time it was started for).
@@ -328,6 +368,8 @@ func play(cue: AudioCues.Cue, cam_x: float, zoom: float = 1.0) -> bool:
 		held += 1      # the page's context is not running: a Godot player would start on the engine's frozen context and stay "playing" until it wakes, filling the pool (the 29% drops of 2026-11-07) and then sounding all at once
 		return false
 	var dx: float = 0.0 if cue.ambient else SimWrap.sdx(cam_x, cue.x)
+	if cue.feed:
+		return feed_group(cue.group)
 	if cue.update:
 		return update_group(cue.group, cue.gain_db + distance_db(absf(dx)), cue.pitch, cue.ramp_ms, dx * zoom)
 	var dist: float = absf(dx)
@@ -378,6 +420,10 @@ func play(cue: AudioCues.Cue, cam_x: float, zoom: float = 1.0) -> bool:
 	p.position = Vector2(dx * zoom, 0.0)
 	p.play()
 	_meta[slot] = {"priority": cue.priority, "group": cue.group, "t": _clock, "cls": cue.cls}
+	if cue.loop and cue.ttl_ms > 0:
+		_meta[slot]["ttl"] = float(cue.ttl_ms) * 0.001
+		_meta[slot]["fed"] = _clock
+		_meta[slot]["level"] = p.volume_db
 	for d in cue.duck:
 		_hold_down(String(d.bus), float(d.db), int(d.ms))
 	played += 1
@@ -406,6 +452,9 @@ func update_group(group: String, volume_db: float, pitch: float, ramp_ms: int, x
 	for i in range(_pool.size()):
 		if _pool[i].playing and _meta[i].group == group:
 			found = true
+			_meta[i]["fed"] = _clock + float(ramp_ms) * 0.001      # a ramp still running counts as fed: silencing must not cut it
+			_meta[i]["level"] = volume_db
+			_unsilence(i)
 			var p: AudioStreamPlayer2D = _pool[i]
 			_kill_tween(i)
 			if ramp_ms <= 0:

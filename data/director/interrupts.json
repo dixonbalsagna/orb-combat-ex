@@ -74,6 +74,25 @@
     "overShare": 0.6,
     "_note": "The attacker's arrival side: with the stick up or down past tiltDead as he presses, his approach passes over (or under) the rival and lands on the far side. riseBh: how far over, in body heights. overShare: the share of the approach spent reaching the point above him"
   },
+  "grabCharge": {
+    "enabled": false,
+    "_note": "Game Design, docs/design/grab-and-charges.md (2026-11-28): brief 1 of the combat overhaul. While enabled, each dotted path below replaces the value it names, in this file and in ai.json's grabCharge block; off, nothing changes. grab: reachAtPress catchOnly (G1: where A is the catch, a brawl or the close band, an A out of reach starts no tell: a miss at once, open catch.whiffOpen; the middle and far bands' taunt and the kits' energy grabs never read it), missLockout (a miss at the press starts grapple.lockout too), fullChargeProof (G2: a catch landing on a full charge fails as a miss, open catch.whiffOpen, the charge goes on; a thrown energy grab breaks on it, as on a dodge). charge: full (what full means for a staged charge: its last reachable stage), fullStoppedBy (C3: the only blows that stop a full charge; all else does its damage through the armour), sweetTicks and sweetReachBh (C4: a release within sweetTicks of full reaches sweetReachBh further), inPlace (2b, R1 to R6: in the mid band, B or the stick still held when the lunge's crouch ends charges where he stands; moveMul his speed meanwhile; fullFlight the full (or 70-tick) release's flight to him; beforeFull lunge: an earlier release lunges at bands.lunge.speed with no second crouch; pastBand farCharge: in the far band by the release it flies as bands.charge.heavy), heavyWindOnArrival (R7: a heavy pressed from the mid band starts its wind-up when its lunge arrives). C2's brawl.give.leashBh isn't in the set until the timing table names it",
+    "set": {
+      "grapple.clinch.max": 45,
+      "grapple.lockout": 180,
+      "grapple.noRegrab": 240,
+      "grapple.throw.holdBreak": {},
+      "bands.lunge.speed": 2600,
+      "bands.lunge.minTicks": 8
+    },
+    "grab": {"reachAtPress": "catchOnly", "missLockout": false, "fullChargeProof": true},
+    "charge": {
+      "full": "lastReachableStage", "fullStoppedBy": ["heavy", "launcher", "beam"], "sweetTicks": 6, "sweetReachBh": 0.5,
+      "inPlace": {"bands": ["mid"], "holdPastCrouch": true, "moveMul": 0.5, "fullFlight": {"reachBh": 12.5, "maxTicks": 14}, "beforeFull": "lunge", "pastBand": "farCharge", "stickPlantAtDwell": true},
+      "heavyWindOnArrival": true,
+      "outlivesBrawl": true
+    }
+  },
   "bands": {
     "enabled": true,
     "closeBh": 3,
@@ -273,6 +292,11 @@
   "beamStruggle": {"enabled": true, "endEvent": false, "pulseTicks": 20, "pulses": 15, "surgeTicks": 4, "sharpTicks": 2, "surge": 0.10, "sharp": 0.15, "comebackZone": 0.25, "comebackMul": 1.5, "headPerPoint": 0.005, "headMax": 0.15, "drawBand": 0.10, "aiHit": {"easy": 0.40, "medium": 0.65, "hard": 0.85}, "aiOffsets": [-4, -3, 3, 4], "overwhelm": {"winnerBeam": 1.0, "ownBeam": 0.5, "stickUy": 0.25}, "detonate": {"otherBeam": 0.25}, "timeLoss": {"share": 0.5}, "pushMode": {"enabled": true, "default": "stick", "values": ["stick", "face"], "reserved": ["third"], "perPlayer": true, "_note": "What a player presses to push (playable-build.md section 3), his own option, carried in the match setup per slot (setup.pushMode: a list by slot, or one word for all). stick: a flick of the right stick toward the rival on the beat pushes, away lets go, and the face buttons do nothing. face: X, Y or B, and A lets go, as below. The same window and push for both. third is reserved. enabled false: face for everyone, as before."}, "_note": "The beam struggle as a tug of war on the pulse (rule-of-cool.md section 2, 2026-10-16; energy-overhaul.md section 9; sim/director/beam.gd). The meeting point starts in the middle, moved toward the weaker side by state: headPerPoint of the line for each point of power (tier x 10, ki x 0.35, menace, flow), headMax at most. Every pulseTicks a pulse, pulses of them. X, Y or B within surgeTicks of a pulse is a surge, the point moving surge of the line toward the rival (sharp within sharpTicks). A press off the pulse, or a second press in a window, is a stray: it moves nothing and voids his next surge. Within comebackZone of his own hands a surge is times comebackMul. A on the pulse lets go: the rival's beam carries on past him, and he takes timeLoss.share of it with no launch; A off the pulse: he is caught and overwhelmed. The AI hits aiHit of the pulses by level, pressing aiOffsets ticks off it (never within sharpTicks), and never lets go. The point at a fighter: he is overwhelmed (overwhelm: shares of the winner's beam and his own; launched, the winner's stick moving the launch's rise by stickUy). On time within drawBand of the middle: the beams detonate (detonate.otherBeam each). On time further over: the side it is on takes timeLoss.share, no launch. enabled false: the clash as before."},
   "beamPlays": {
     "enabled": true,
+    "space": {"enabled": false, "frontSpeed": {"base": 6000, "perStage": 2400}, "hitHalfWidth": {"base": 45, "perStage": 25}, "length": {"base": 4200, "perStage": 1200}, "bodyR": 40, "assistDeg": 15, "perfectTicks": 12,
+      "touch": {"frontShare": 0.4, "holdShare": 0.6}, "clash": {"meetDeg": 15, "startMin": 0.25}, "aiStepOut": {"easy": 0.3, "medium": 0.6, "hard": 0.85},
+      "_aiStepOut": "M3 (the stand-in's review): the computer told of a beam coming at it (beam_coming) steps out of it with LT's dash at this chance by level, one keyed draw a beam (beam.space.stepOut). First values: the two-against-two warning's aiDodge",
+      "struggle": {"pulses": 8, "pulseTicks": 30, "surgeTicks": 6, "sharpTicks": 3, "countIn": 2, "hold": 0.03, "drawBand": 0.015, "aiHit": {"easy": 0.25, "medium": 0.65, "hard": 0.85}, "aiOffsets": [-6, -5, -4, 4, 5, 6], "aiHold": {"easy": 0.0, "medium": 0.5, "hard": 1.0}},
+      "_note": "Brief 2 of the combat overhaul, the beam you can read (docs/ep/proposals/combat-overhaul-directive.md section 1; Game Design's spike S1 rulings, docs/design/beam-physics.md): a TRIAL, off on main and on in Orb's trial build (sim/director/beam_space.gd). The stick beam is a thing in space: frontSpeed, hitHalfWidth and length by stage, bodyR the body it hits, assistDeg the snap onto the rival, perfectTicks the fresh guard press that is the powerful block. touch: its front's touch is frontShare of today's hit (with its stop), each tick inside after it a share of holdShare spread over the hold; all of it is today's hit and its launch. No tap window: LT's dash is the way out. clash: two fronts aimed within meetDeg of each other that meet start the struggle there, never nearer a fighter than startMin of the line. struggle: the trial's numbers over beamStruggle's (the first countIn pulses are a count-in where a wrong press costs nothing; hold is how far a stick held toward the rival pushes at each pulse, power deciding when both hold; aiHit and aiHold the computer's shares by level; aiOffsets never inside sharpTicks). The directive's values, for Orb to judge in play"},
     "front": {
       "enabled": true,
       "rows": {

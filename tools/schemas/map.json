@@ -776,6 +776,10 @@
       "schema": "audio-scene-cues.schema.json"
     },
     {
+      "match": "audio/data/beam_trial_cues.json",
+      "schema": "audio-beam-trial-cues.schema.json"
+    },
+    {
       "match": "data/fight/catastrophe.json",
       "schema": "fight-catastrophe.schema.json"
     },

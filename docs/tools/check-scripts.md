@@ -1,19 +1,19 @@
-# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-11-28)
+# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-11-29)
 
-297 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **217 run in CI**, 23 more run in the landing gate only, 2 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+303 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **221 run in CI**, 23 more run in the landing gate only, 4 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| audio/tools | 16 | 14 | 1 | 1 | 0 |
+| audio/tools | 17 | 15 | 1 | 1 | 0 |
 | net/tools | 10 | 10 | 0 | 0 | 0 |
 | render/anim/tools | 5 | 1 | 1 | 1 | 2 |
 | render/camera/tests | 16 | 16 | 0 | 0 | 0 |
 | render/tools | 28 | 5 | 18 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
 | sim/core/tools | 18 | 14 | 0 | 0 | 4 |
-| sim/director/tools | 48 | 10 | 1 | 0 | 37 |
-| sim/input/test | 47 | 46 | 1 | 0 | 0 |
-| sim/world/tools | 97 | 97 | 0 | 0 | 0 |
+| sim/director/tools | 50 | 10 | 1 | 2 | 37 |
+| sim/input/test | 49 | 48 | 1 | 0 | 0 |
+| sim/world/tools | 98 | 98 | 0 | 0 | 0 |
 | tools/l10n | 1 | 0 | 0 | 0 | 1 |
 | tools/userdata | 1 | 1 | 0 | 0 | 0 |
 | ui/tools | 8 | 1 | 1 | 0 | 6 |
@@ -23,6 +23,7 @@
 | Script | Status | Reason |
 | :--- | :--- | :--- |
 | audio/tools/babble_check.gd | CI |  |
+| audio/tools/beam_sound_check.gd | CI |  |
 | audio/tools/beat_check.gd | CI |  |
 | audio/tools/brawl_check.gd | CI |  |
 | audio/tools/carry_check.gd | CI |  |
@@ -125,6 +126,7 @@
 | sim/director/tools/beam_ai_check.gd | UNREVIEWED |  |
 | sim/director/tools/beam_front_check.gd | UNREVIEWED |  |
 | sim/director/tools/beam_move_check.gd | UNREVIEWED |  |
+| sim/director/tools/beam_trial_check.gd | NOT RUN | Encounter's trial check (combat overhaul wave 1, 2026-11-29): runs 100 to 200 computer matches, too long for a CI job as is; run per park in the EP's gate until a CI-sized mode exists (EP's interim reason). |
 | sim/director/tools/carry_round_check.gd | UNREVIEWED |  |
 | sim/director/tools/chase_tap_check.gd | CI |  |
 | sim/director/tools/city_push_check.gd | UNREVIEWED |  |
@@ -136,6 +138,7 @@
 | sim/director/tools/floorlift_check.gd | CI + gate |  |
 | sim/director/tools/follow_check.gd | UNREVIEWED |  |
 | sim/director/tools/full_send_check.gd | UNREVIEWED |  |
+| sim/director/tools/grab_charge_check.gd | NOT RUN | Encounter's trial check (combat overhaul wave 1, 2026-11-29): runs 100 to 200 computer matches, too long for a CI job as is; run per park in the EP's gate until a CI-sized mode exists (EP's interim reason). |
 | sim/director/tools/hold_answer_check.gd | CI |  |
 | sim/director/tools/knock_wall_check.gd | UNREVIEWED |  |
 | sim/director/tools/launch_cone_check.gd | CI |  |
@@ -170,6 +173,7 @@
 | sim/input/test/b_no_beam_layouts_test.gd | GATE |  |
 | sim/input/test/b_no_beam_test.gd | CI + gate |  |
 | sim/input/test/beam_aim_test.gd | CI + gate |  |
+| sim/input/test/beam_trial_rumble_test.gd | CI + gate |  |
 | sim/input/test/brake_grapple_test.gd | CI + gate |  |
 | sim/input/test/brake_ready_test.gd | CI + gate |  |
 | sim/input/test/charge_lost_test.gd | CI + gate |  |
@@ -179,6 +183,7 @@
 | sim/input/test/dodge_held_test.gd | CI + gate |  |
 | sim/input/test/flight_strike_b_test.gd | CI + gate |  |
 | sim/input/test/full_send_haptic_test.gd | CI + gate |  |
+| sim/input/test/grab_charge_rumble_test.gd | CI + gate |  |
 | sim/input/test/haptics_test.gd | CI + gate |  |
 | sim/input/test/hold_toggle_test.gd | CI + gate |  |
 | sim/input/test/hub_test.gd | CI + gate |  |
@@ -303,6 +308,7 @@
 | sim/world/tools/switchon_check.gd | CI + gate |  |
 | sim/world/tools/through_check.gd | CI |  |
 | sim/world/tools/tier_ratio_check.gd | CI |  |
+| sim/world/tools/upper_floor_check.gd | CI |  |
 | sim/world/tools/wall_check.gd | CI + gate |  |
 | sim/world/tools/wall_hold_check.gd | CI |  |
 | sim/world/tools/water_read_check.gd | CI |  |
