@@ -1,4 +1,4 @@
-// Self-test of tools/world-checks.mjs --shard (Tools, 2026-11-22): the world job runs three shards, and a check lost between them would never run. Node built-ins only; no Godot.
+// Self-test of tools/world-checks.mjs --shard (Tools, 2026-11-22): the world job runs several shards, and a check lost between them would never run. Node built-ins only; no Godot.
 //   node tools/world-checks-selftest.mjs
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -27,6 +27,11 @@ const got = [s1, s2, s3].flatMap((r) => r.stdout.split('\n').filter(Boolean));
 check('the command prints the three shards, which together are the list', [s1, s2, s3].every((r) => r.status === 0) && got.length === list.length && new Set(got).size === list.length);
 check('the command refuses a bad shard (exit 2, a message)', cli(['--list', '--shard', '4/3']).status === 2 && cli(['--run', '--shard', 'x']).status === 2 && /K\/N/.test(cli(['--list', '--shard', '0/3']).stderr));
 check('--list without --shard is still the whole list', cli(['--list']).stdout.split('\n').filter(Boolean).length === list.length);
+// the workflow runs every shard it splits into: a matrix of 1..N and --shard K/N with the same N (a shard missing from the matrix is checks that never run)
+const ci = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const job = ci.slice(ci.indexOf('\n  world:\n'), ci.indexOf('\n  site:\n'));
+const matrix = (/shard: \[([\d, ]+)\]/.exec(job) || [])[1], of = (/--shard \$\{\{ matrix\.shard \}\}\/(\d+)/.exec(job) || [])[1];
+check('the workflow\'s matrix runs every shard it splits into', Boolean(matrix && of) && matrix.split(',').map(Number).join() === Array.from({ length: Number(of) }, (_, i) => i + 1).join(), `matrix [${matrix}], --shard K/${of}`);
 
 console.log(bad ? `world-checks self-test FAILED: ${bad} of ${n}` : `world-checks self-test ok: ${n} checks`);
 process.exit(bad ? 1 : 0);
