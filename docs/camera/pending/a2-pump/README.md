@@ -2,7 +2,11 @@
 
 Camera, 2026-11-26. This fixes Orb's "zoom jumps" (A2 issue c) and helps "splits or joins abruptly". The EP's go covers parts 1 and 2 as one park.
 
-**HELD (the EP, 2026-11-26): out of the small-and-big window.**
+**OFF HOLD (the EP, 2026-11-28).** Re-read on main 16cf8a82 with this patch, both clips pass in full, worst of 4: small reduced reads 2 / 2 / 1.5 (tick 165), and big normal 1 / 1 / 1. VFX's effect-off controls found neither failure on today's main; the old big readings drew no buildings, which has been fixed since. Record: `docs/camera/runs/16cf8a82/a2-pump-reread/readings.txt`. It lands with its own gate (camera checks, split_sweep, render gates).
+
+**Apply on main** (checked on ff237019): `git -c core.autocrlf=false apply a2-pump.patch` (sha1 f319fd15). The landing order below has all landed.
+
+**Was held (the EP, 2026-11-26): out of the small-and-big window.**
 - On the window's tree it tips two collapse clips over the gate: small reduced reads 3 / 3 / 1.5 at tick 354, and big normal 3 / 3 / 3 at tick 530. Without it, both pass at exactly 2.5. The record is `docs/camera/runs/d9bc2f07/window-gate/readings.txt`.
 - **Rule 2** (the shared view's ordinary zoom-out) does all the pump work and alone moves both clips. It shifts a split's timing by a tick or two where those clips have no headroom.
 - **Rule 1** (the lookahead) does nothing measurable.

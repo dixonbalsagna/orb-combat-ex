@@ -1,0 +1,51 @@
+chase_rush_check       chase_rush_check: 130 checks passed 
+cross_ko_check         cross_ko_check: 21 checks passed 
+cut_register_check     cut_register_check: 73 checks passed 
+flight_shots_check     flight_shots_check: 662 checks passed 
+launch_shots_check     launch_shots_check: 937 checks passed 
+own_pane_check         own_pane_check: 12 checks passed 
+peak_retry_check       peak_retry_check: 1 check passed 
+peak_shot_check        peak_shot_check: 24 checks passed 
+reset_frame_check      reset_frame_check: 8 checks passed 
+split_share_check      split_share_check: 26 checks passed 
+split_vision_check     split_vision_check: 13 checks passed 
+swing_fight_check      swing_fight_check: 10 checks passed 
+swing_places_check     swing_places_check: 33 checks passed 
+swing_read_check       swing_read_check: 14420 checks passed 
+swing_real_check       swing_real_check: 48 checks passed 
+swing_shot_check       swing_shot_check: 164 checks passed 
+split_sweep            split sweep passed 
+q-done
+split_sweep shipped    FAIL  fold: fighter 1 moved 0.021 of the width against its anchor while it barely moved FAIL  many bodies tag: the camera travelled 0.0541 of the width in a tick (bound 0.045) FAIL  real match 17 full: fighter 0 moved 0.094 of the width against its anchor while it barely moved split sweep FAILED (4) 
+split_sweep sooner     split sweep passed 
+split_sweep later      split sweep passed 
+own_pane_check sooner  own_pane_check: 12 checks passed 
+own_pane_check later   own_pane_check: 12 checks passed 
+pane      pane check passed  | script errors 0
+seam      seam sweep passed  | script errors 0
+det       determinism passed  | script errors 0
+== main vs r1
+ai:1                       normal   same over 3600 ticks
+ai:1                       reduced  same over 3600 ticks
+ai:4                       normal   same over 3600 ticks
+ai:4                       reduced  same over 3600 ticks
+collapse                   normal   same over 1500 ticks
+collapse                   reduced  same over 1500 ticks
+mashcity                   normal   same over 1800 ticks
+mashcity                   reduced  same over 1800 ticks
+ring:12345:PROTAGONIST+RIVAL+RIVAL normal   DIFFERS on 766 of 3600 ticks, first 125, last 3047
+ring:12345:PROTAGONIST+RIVAL+RIVAL reduced  DIFFERS on 766 of 3600 ticks, first 125, last 3047
+ring:12345:PROTAGONIST+RIVAL+RIVAL+RIVAL+RIVAL normal   DIFFERS on 1607 of 3600 ticks, first 125, last 3076
+ring:12345:PROTAGONIST+RIVAL+RIVAL+RIVAL+RIVAL reduced  DIFFERS on 1642 of 3600 ticks, first 95, last 3112
+signaturecity              normal   same over 1500 ticks
+signaturecity              reduced  same over 1500 ticks
+r1-gates-done
+r1 export: 9 files
+START ring5 ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced 22:08:13
+END ring5 ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced rc=1 22:31:27
+START ring5 ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-normal 22:31:27
+END ring5 ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-normal rc=0 22:56:00
+caps-done
+ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced  3600        3  0.5         3        3     0/7     0  OVER GATE: the primary reading counts 3 (over our gate of 2.5)  n/a <-- NOT PASS
+ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-normal  3600      2.5  0.5         3        2     1/5     0  PASS  n/a
+r1-done

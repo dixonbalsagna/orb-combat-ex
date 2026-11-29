@@ -1439,8 +1439,8 @@ func _update_lunge(S: SimState) -> void:
 	var klg: float = 1.0 - exp(-DT / CamParams.ZIP_FRAME_TAU)
 	var tgt: Array = []
 	if _lg_slot >= 0:
-		for f in S.fighters:
-			_lg_extend(f.x, f.y)
+		for k in [_lg_slot, _lg_tgt]:   # the zip's own pair: in a match of more bodies a far one isn't in its frame (the ring of five swung across town to him)
+			_lg_extend(S.fighters[k].x, S.fighters[k].y)
 		tgt = [0.5 * (float(_lg_box[0]) + float(_lg_box[1])), float(_lg_box[1]) - float(_lg_box[0]), 0.5 * (float(_lg_box[2]) + float(_lg_box[3])), float(_lg_box[3]) - float(_lg_box[2])]
 	else:
 		var A = S.fighters[0]
