@@ -515,85 +515,145 @@ What I would tell the EP, weighing the package plan (`docs/ep/reviews/A2-sprint.
 2. **The fighter keeps their beam's shape, width and struggle.** Looks change texture, colour and movement.
 3. **Everything is unlocked for the alpha.** Tiers are only shown. The earn-by-playing rules (3, 10 and 25 matches) are not built for the alpha; the reward file's shape stays, so the campaign can use it later.
 
-## 13. Addendum: from look profile to character creator (2026-11-29)
+## 13. Addendum: the road from look profile to character creator (2026-11-29, revised)
 
-For the EP. Design only; nothing here is built or run. Read against what L3 landed (31e7813d): `data/look/` and the three schemas `tools/schemas/vfx-look-*.schema.json` (the landed names stand; section 4's `look-*` names are retired).
+For the EP. Design only; nothing here is built or run. **Revised the same day for Orb's answer, "Own moves too"** (`docs/ep/vision.md:1957`). The first cut stopped at a made fighter on a base fighter's moves. That is now stages 1 and 2, and the moves are stage 3.
 
-**Every brief below waits on Orb's L3 answer** ("keep, keep only if the trails come back, or stop"). I find no answer recorded yet.
+Read for it: what L3 landed (31e7813d; the `vfx-look-*` schema names stand), `data/fighters/`, `sim/core/fighter_data.gd`, `data/combat/`, `net/handshake.gd`, Combat's `fighter-onboarding.md` and parked generator (`docs/combat/pending/movegen/`), and Game Design's kit sheet (`docs/design/energy-overhaul.md` section 14).
 
-### The one idea
+**Stage 1's briefs still wait on Orb's L3 answer** ("keep, keep only if the trails come back, or stop"). I find none recorded.
 
-**A fighter's whole look is one profile, and every part of it has the same small shape.** The envelope (`look.profile/1`) doesn't change again. A later brief adds a part by adding catalogue entries and switching its key on: no new file family, store, replay field or network message.
+### The one idea: two files under one name
 
-### What a creator owns
+A made fighter is a **look** and a **build**. They share one shape for a choice (`picks`: a slot mapped to a catalogue id; ids and whole numbers only, LP6) and they never merge.
 
-| What the player sees | Key in the profile | Today (as landed) | Stays the game's |
+| | The look | The build |
+| :--- | :--- | :--- |
+| Holds | What is drawn: aura, colours, hair, outfit | What fights: the moves picked, the tuning |
+| Schema | `look.profile/1` (landed for energy) | `fighter.build/1` (new, stage 3) |
+| In the match setup and its hash | **Never** (LP1) | **Always** |
+| The other game doesn't know an entry | It draws a stand-in | **It refuses the match** |
+| Can change who wins | No (LP12) | Yes, inside ruled bounds |
+
+One record ties them, `fighter.made/1` in `user://fighters.json`: `{ "id", "name", "base", "look", "build" }`. Stage 1 needs none of it. Stage 2 uses it with `build` empty, so the fighter fights as their `base`. Stage 3 fills `build`. **Each stage adds a field, and nothing from the stage before is redone.**
+
+### Stage 1: restyle the game's fighters (the look)
+
+| What the player sees | Key in the look | Today (as landed) | Stays the game's |
 | :--- | :--- | :--- | :--- |
-| Aura and energy style | `parts.energy` v1 | **Covered:** schema, catalogue (L3's subset), four presets. Drawn on one aura | Size by power, the low-energy flicker, the tells (LP3) |
-| Beam shape | none, by rule | **Never in the profile.** Orb ruled the fighter keeps it (LP11); the closed schema refuses such a field | All of it. Energy dresses it |
-| Energy colours | a layer's `palette`, `colourMix` | Palette covered; `colourMix` isn't in the landed schema | The game's core and edge |
-| Body colours | `parts.colours` | Reserved: accepted, not read | The hashed `col`, `aura`, `hair` fields |
-| Hair, face | `parts.hair`, `parts.face` | Reserved | Where the head sits on the rig |
-| Silhouette parts | `parts.body`, `outfit`, `accessories` | Reserved | The body the fight hits; the outline at fight distance |
-| Transformation looks | `parts.energy.forms` | Reserved, ignored; the tier step file isn't landed | Each tier reads as a step up (LP3) |
+| Aura and energy style | `parts.energy` v1 | **Covered**, drawn on one aura | Size by power, the tells (LP3) |
+| Energy colours | a layer's `palette`, `colourMix` | Palette yes; `colourMix` isn't in the landed schema | The core and edge |
+| Body colours | `parts.colours` | Reserved | The hashed `col`, `aura`, `hair` |
+| Hair, face, silhouette parts | `parts.hair`, `face`, `body`, `outfit`, `accessories` | Reserved | Where the head sits; the body the fight hits |
+| Transformation looks | `parts.energy.forms`, by tier | Reserved, ignored | Each tier reads as a step up |
+| Beam shape | none, by rule (LP11) | Refused by the closed schema | It is a move: see stage 3 |
 
-Voice and poses stay reserved and are not in the creator's first cut.
-
-### The one versioned extension: "parts v1"
-
-Every part other than energy takes one shape:
+**"Parts v1", the one extension.** Every part other than energy takes this shape, and each reserved key goes from "anything" to it with its own `v`. The envelope's version doesn't move.
 
 ```json
 "colours": { "v": 1, "picks": { "primary": "c_azure", "trim": "c_ash" } },
 "hair":    { "v": 1, "picks": { "style": "hair_swept_02", "colour": "primary" } }
 ```
 
-- **`picks` maps a slot to an id.** Ids and whole numbers only (LP6). A colour is picked by slot name, so hair follows the body's colours unless the player says otherwise.
-- **One catalogue for all of them,** `data/look/parts-catalogue.json`: each part's slots and entries. An entry has the energy catalogue's fields (`id`, `tier`, `since`, `fallback`, `fighters`), so retiring, unlocking and per-fighter fit work as they already do. Art's seven colour slots and fourteen attachment points (section 2) are the first slot lists.
-- **It costs one schema change:** each reserved key goes from "anything" to this shape, with its own `v`. The envelope's version doesn't move, and an older game keeps a part it doesn't know (LP7).
-- **Transformation looks** are the same idea inside energy: `forms`, keyed by tier, holding only what differs. A body that changes per form waits on decision 17.
+- **One catalogue,** `data/look/parts-catalogue.json`, with the energy catalogue's entry fields (`id`, `tier`, `since`, `fallback`, `fighters`).
+- **LP12. Parts are drawn only.** No piece changes what the fight hits or any number under `sim/` or `data/fighters/`.
+- **LP13. The outline stays the body's.** Art sets, per body, the space a piece may fill.
+- **LP14. Authored pieces only,** Art's own and screened by Legal. No mask as a general face choice (`docs/ep/vision.md:476`).
+- **What the landed files need, inside L1:** `colourMix` in the profile schema; `since`, `fallback`, `fighters`, `cost` and `retired` in the catalogue schema; and who-wears-what leaves `look.json`, which becomes the switch alone (a fighter's default goes to `data/look/fighters/<ID>.json`).
+- **Unlocks, saves, online:** as the first cut had them (05c68e60). One "may this player edit with this entry?" function, yes to everything for the alpha, never asked when drawing. One store of eight looks. The look travels beside the setup, keyed by part, and nothing is hashed, so nothing can disagree.
 
-**Three rules it adds:**
-- **LP12. Parts are drawn only.** No piece changes what the fight hits, how far a blow reaches, or any number under `sim/` or `data/fighters/`. Hair colour is laid over on the drawing side, as energy colour is.
-- **LP13. The outline stays the fighter's.** Art sets, per fighter, the space a piece may fill, so a fighter is still known by their outline in a fight.
-- **LP14. Authored pieces only.** Every piece is Art's own and screened by Legal, with nothing taken from an existing character. No mask as a general face choice: Orb parked masks for a later fighter (`docs/ep/vision.md:476`).
+**The three briefs after L3** (L13 and the warm-up are out; L4 runs beside):
 
-**What the landed files need, inside L1:**
-- `colourMix` in the profile schema (optional, no version rise);
-- `since`, `fallback`, `fighters`, `cost` and the `retired` list in the catalogue schema, which has none of them yet;
-- **who wears what leaves `look.json`.** It names one fighter and one preset, which was right for a trial. It becomes the switch alone; a fighter's default moves to `data/look/fighters/<ID>.json`, and a player's choice to their own setting (section 7).
+| Brief | Owner | Size | Done when |
+| :--- | :--- | :--- | :--- |
+| **L1, the data foundation:** section 9's L1, the fixes above, the parts catalogue's schema and loader on one fixture part, and the `fighter.made/1` schema, read by nothing | VFX, Tools, Game Design | M, about 1.5M | The data job is green. Orb's first find validates. A fixture look with `colours` v1 loads, is kept by a reader that doesn't know it, and changes no picture |
+| **L2, how a look travels,** keyed by part | Simulation, VFX, Tools | M, about 1.2M | Section 3's proof passes and its control fails. A match with no looks writes today's file byte for byte |
+| **L5, the store and the Style screen,** energy tab only; tabs are data | UI, Rendering, Narrative | L, about 4M | Section 7's gates. A look saved, the game reopened, still worn. A new tab needs a data row and no screen code |
 
-### Unlocks, saves and online play
+### Stage 2: your own fighter on a base
 
-- **Unlocks.** One function answers "may this player edit with this entry?". For the alpha it says yes to everything and the tier is shown as a word (Orb's answer 3). Later it reads the collection and the reward table. **It is never asked when drawing** (LP9), nor about another player's look.
-- **Saves.** One store, `user://looks.json`, eight whole profiles. A part or version this game doesn't know is written back as it was.
-- **Online and replays.** The look travels beside the match setup, never in it, so no hash and no match key can see it (LP1; section 3). Both screens draw the same look because a look is ids, numbers, a seed and the simulation's clock (LP4). Where two games' catalogues differ, each draws its own stand-in. Nothing is hashed, so nothing can disagree.
-- **One change to L2 before it's built: the travelling form is keyed by part** (`{"energy": ..., "colours": ...}`), not "the energy part only". Energy stays under 1,000 bytes; the other parts together should fit a second packet (first value: 400 bytes).
-- **Same fighter twice** stays off until `parts.colours` exists.
+- **A made-fighter record** with a name, a base and a look. The match setup names the base's id, so the fight, its hash and the netcode see a game fighter. The name and look travel beside.
+- **New work:** a slot on the select screen, the name (see Legal), the same fighter on both sides (needs `parts.colours`), and body and face pieces deep enough that the fighter isn't the base in a wig. That last is Art's and Animation's, and it's the real cost.
 
-### The next three briefs after L3
+### Stage 3: own moves
 
-L13 (Performance) and the L3 warm-up (Rendering) are already out. L4 (shots and the beam's colour, VFX) runs beside these as section 9 has it.
+**What "own moves" means here.** Pillar 2 stands: the player chooses intent and the director composes the exchange. So the maker **chooses what their fighter can do, never the order it is done in.** No combo editor, no move editor, no typed number. The game already builds its own fighters this way:
 
-| # | Brief | Owner | Size | Done when |
-| ---: | :--- | :--- | :--- | :--- |
-| 1 | **L1, the data foundation.** Section 9's L1, plus the three fixes above and the parts catalogue's schema and loader with **no real pieces**, proved on one fixture part | VFX (data), Tools (schemas, validator, CI), Game Design (tiers, shown only) | M, about 1.5M | The data job is green. Orb's first find converts and validates. A fixture look with `colours` v1 loads in both readers, is kept by a reader that doesn't know it, and changes no picture. Switch off: pictures unchanged |
-| 2 | **L2, how a look travels.** Section 9's L2, with the form keyed by part | Simulation (owner tag; reviews the writers), VFX and Tools (the writers), Tools (CI) | M, about 1.2M | Section 3's proof passes and its control fails. A match with no looks writes today's file byte for byte. A look with the fixture part survives a replay's round trip. The heaviest energy look packs under 1,000 bytes |
-| 3 | **L5, the store and the Style screen, energy tab only.** Tabs are data; the others say "Coming". Everything editable | UI; Rendering (the preview); Narrative (label words) | L, about 4M | Section 7's UI gates. A look saved, the game reopened, still worn. Pad alone from the main menu to a saved look. A look holding the fixture part survives saving another. A tab for the fixture part needs a data row and no screen code |
+- **Melee** is "one row of weights and bans over the same parts" (Combat). The parked generator fills 128 rows from it, refuses Legal's rows and locks every id.
+- **Energy** is one sheet, each cell a pick from a short list inside Game Design's bands (E81: damage within 15% of the reference fighter, timing within 4 ticks, reach and speed within 20%).
+- **A fighter's own files hold only differences** laid over the game's, and an unknown key is refused (`FighterData._over`).
+- **The sim names a fighter in two places,** both a default for who the player is (`campaign.gd`, `run.gd`).
 
-**Not in these three:** any real body, hair or outfit piece. Those are L15, colours first, after Art's second body colour and Orb's answer below.
+| Layer | Picked (a catalogue id) | Tuned (whole steps in a band) | Stays the director's or the game's |
+| :--- | :--- | :--- | :--- |
+| Melee | A fighting style: an authored row of weights and bans. Later, your own leanings (favoured limbs, paths, hands; "never" rows) | Nothing: damage and speed come from the cell, never the piece | Which blow plays, strings, chains, parries, launches; how many moves a cell holds |
+| Energy cells | One authored form a cell: the lob's level-2 form, the grab's look and payoff, the trap's kind | Speed, arc and damage, inside E81 | Which press does what, wind-ups, the energy table, collateral |
+| Beam | A shape, as one entry that carries its width, sweep, end and struggle trait together | None | The struggle's rules and push; the variant by biome |
+| Signature, finisher | One authored frame each | None | How it plays by biome, altitude and stance (pillar 7); the finisher's beats and contest |
+| Body | The rally rule (one of five) | Health, speed, damage: steps that must sum to zero | The wounds model, the power ladder, the meters |
 
-### The one question for Orb
+**How a made fighter stays fair and deterministic online:**
 
-**When you say "character creator", which do you mean?**
-1. **Restyle the game's fighters:** change their aura, colours, hair and outfit.
-2. **Make your own fighter,** with their own face, build and look, who fights with the moves and beam of a fighter you pick as their base.
-3. **Make your own fighter with their own moves as well.**
+```json
+{ "schema": "fighter.build/1", "base": "PROTAGONIST",
+  "picks": { "melee": "style_open_arcs", "lob": "lob_bounce", "beam": "beam_wall", "rally": "second_wind" },
+  "tune":  { "health": -1, "speed": 1, "damage": 0 } }
+```
 
-*I think you'd want 2 in the end and 1 first. This design reaches both with nothing new under the fight: a made fighter is a base fighter plus a full look. 3 is a different and much larger job (a move editor, and balance for every made fighter), and nothing here builds toward it.*
+- **Data only, and no decimals.** A step is a whole number; Game Design's bounds file turns it into the real value. A slot left out is the base's.
+- **One validator, in the game.** Today's schema checks run in CI only; this one runs on the player's machine: closed schema, every id in the catalogue and posed for the base body, every step inside its band, the steps' sum, Legal's refuse rows. It runs in the creator, at match start on both machines for both builds, and when a replay loads.
+- **Resolved before the first tick** to the same read-only record an authored fighter has. The tick, rollback and the state hash see nothing new.
+- **Hashed into the setup.** The handshake's key already covers the setup and the data hash (`NetHandshake.keyOf`). Each side sends its build first (first value: under 600 bytes) and validates the other's. Out of bounds or unknown: **refused with a plain reason, never a stand-in.** Replays carry both builds in the header.
+- **The proof: the game's own fighters written as builds.** Each must resolve to today's data hash with the golden unchanged. One step over a band, an unknown id and a decimal must each be refused.
+- **Balance.** Bounds are Game Design's data. QA runs every entry alone, and every band's corners, against the reference fighter. **Nobody can run every combination,** so the catalogue's `retired` list is the valve. Combat measured in October that which melee piece plays "changes its look and nothing else"; pieces now carry sends and paths, so that needs measuring again before own leanings.
+- **I think Orb would want every build entry open to every player from the start.** Earning may gate a look, never a move.
+
+**For Legal to rule (flagged, not ruled):**
+1. **Look-alikes by assembly.** Clean pieces plus clean moves can add up to an existing character, and screening single entries can't see it. Is a list of refused combinations needed, and can one be kept?
+2. **Typed names,** for the fighter and any move. A name makes a look-alike explicit. Word lists only, typed names offline only, or free?
+3. **Legal's move rows at run time.** The parked generator refuses Legal's rows offline (14 strike shapes, 9 sequences, and the motion, energy, grab and held groups). On a player's picks they must be enforced in the game.
+4. **Looks against moves.** Rules that read both, such as the charging-hand rules, when the look and the build are chosen separately.
+5. **Sharing.** Codes or files for made fighters, who answers for what players make, and what is shown publicly.
+6. **Real people** through face pieces.
+
+### The staged order
+
+| Stage | What the player gets | Owners | Size | When |
+| :--- | :--- | :--- | :--- | :--- |
+| 1a | The energy tab: make, save and wear an aura (L1, L2, L5) | As above | About 6.7M | Alpha, after Orb's L3 answer |
+| 1b | Shots and the beam take the look (L4); body colours (L15) | VFX; Art, Rendering | L; M | Alpha if Art's second body colour lands |
+| 1c | Hair, face and outfit pieces, one piece on one fighter first | Art, Animation, Rendering | Unsized, a piece at a time | After the alpha |
+| 2 | A named fighter of your own on a base's moves | UI, Narrative, Legal, Netcode; Art for the pieces | M, about 2M, plus pieces | After the alpha |
+| 3.0 | Nothing to play: the build's schema, bounds, validator, loader and handshake, with the proof above | Simulation, Tools, Game Design, Netcode | M, about 2.5M | After the alpha, first |
+| 3a | Whole sets: one fighter's style, another's energy kit, a third's beam, signature and finisher | Combat, Game Design, UI, QA, Legal | L, about 5M | When four fighters and the energy kits are in the build |
+| 3b | Cell by cell, and the tuning | Game Design, Combat, QA | L | After 3a |
+| 3c | Your own melee leanings: the generator in the game | Combat, Animation, Tools, Legal | XL | Last |
+
+**Stage 3 is after the alpha, and I can't show a small version that fits.** 3.0 is the right first brief, but not now:
+- it gives Orb nothing to play;
+- most of what there is to pick is still parked (the four energy kits) or behind trial switches (wave 1), so a catalogue cut now would be cut again;
+- it opens a second door into fight data while the alpha is being made stable;
+- with two fighters in the build, 3a is one swap a slot. A strike is posed per body, so a made fighter throws only what is posed for their base.
+
+**What does fit the alpha, at no new brief,** as rules on work already going:
+- the energy kits land with each cell's form as a named id, not prose;
+- nothing new keys on which fighter it is outside `data/fighters/` and the catalogues;
+- L1 writes the made-fighter record's schema.
+
+### The one question for Orb: beam shape
+
+Orb ruled "Fighter keeps beam shape" for looks, and LP11 stands: a look never changes it. But a beam's shape is a fight fact (its width is what it hits), so for a made fighter it is one of the moves.
+
+**On a fighter you make, where does the beam's shape come from?**
+1. **You pick it from the game's shapes** (straight, wide, lance, twin and so on) when you make the fighter. The game's own fighters keep theirs.
+2. **Always the base fighter's.** A made fighter never chooses a beam.
+3. **Anyone may change any fighter's beam shape,** the game's fighters included.
+
+*I think Orb would want 1. It is "own moves" and keeps the earlier ruling whole. 3 reverses it.*
 
 ### Risks
 
-- **Look-alikes.** A creator lets players build an existing character out of clean pieces, and screening single pieces can't rule that out. Legal should say what the creator must refuse before L15.
-- **Art's load and the rig.** Hair, face and outfit pieces for every fighter are the real cost of a creator, unsized here, and nobody has drawn a swapped piece on a moving fighter. L15 should start as L3 did: one piece on one fighter.
+- **A made fighter stronger than any authored one.** Bounds and retiring are the answer; they aren't proof.
+- **Art's and Animation's load** decides how "own" a made fighter looks and moves, and it's unsized. Nobody has drawn a swapped piece on a moving fighter.
+- **The combat under it is still moving.** Stage 3 built before the kits settle is built twice.
 - **L3 may still be stopped.** Then only the data shape survives, and it costs nothing to keep.
