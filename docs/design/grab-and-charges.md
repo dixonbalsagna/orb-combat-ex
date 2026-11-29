@@ -205,7 +205,7 @@ Controls measured how long Orb's own presses lasted in five saved plays (7 to 9 
 - **Ruling, two parts, behind the `flee` switch:**
   1. **Running on the brink opens it.** A fighter on the brink whose back is turned (F4's test) is opened at once, as the idle push does (`DirExchange._openBrink`: "IS OPEN", the call-out, the stagger). The set-up win is skipped, so the chaser's next decisive win is the finisher. Idling and running are both refusing the fight, and they're treated alike.
   2. **A caught pursuit against a turned back is decisive.** `PURSUIT — CAUGHT` counts as a decisive win when the runner's back is turned, whatever its launch's force reads. Being run down is the chase's decisive moment. Against anyone else a caught pursuit stays as it is, so the pacing of fights that aren't flights doesn't move.
-- **The finisher keeps its contest.** Its escape odds take F5's penalties and the 0.05 floor, so a runner on the brink can still slip the finisher itself, about one time in four to one in ten. Win that roll and the match goes on, as `damage-model.md` already says.
+- **The finisher keeps its contest.** Its escape odds take F5's penalties and the 0.05 floor. The contest's base is 0.30, so a runner who keeps his back turned slips it one time in twenty (corrected 2026-11-29; it said one in four to one in ten). Win that roll and the match goes on, as `damage-model.md` already says.
 - **Why this way:** it keeps "KO only by finisher" and "a brink call-out before every finisher". The chaser runs him down, which is the picture the genre wants, and nothing new goes on screen.
 - **Builds it:** Encounter (the decisive rule and the opening, in the director), reading Simulation's turned-back test.
 - **The row** (B1's batch again, the LT runner against Easy and Medium, flee on):
@@ -214,6 +214,23 @@ Controls measured how long Orb's own presses lasted in five saved plays (7 to 9 
   - with flee off, nothing changes.
   - **If he never reaches the brink,** the batch says so, and that's a separate finding: the brink comes from wear, not health.
   - **Lever:** part 2 for every caught pursuit of a fighter on the brink, not only a turned back.
+
+**Encounter's F6 build (2026-11-29, `docs/director/pending/flee-brink-f6/`): two rulings.** Once the runner is on the brink, F6 finishes him: 12 of 12 within 60 s, every finisher after the opening. But no runner reaches the brink before the time cap.
+
+**F7. Running doesn't heal wounds, and a turned back takes blows on the body.**
+- **The finding:** wear fades out of an exchange (`wounds.json` `fade.out`, 0.25 a second, and `breath` after 240 quiet ticks). A runner is almost never in an exchange, so his core peaked at 3 to 6 of the 90 that break it, and the brink came only from the cap. "Health 0" means nothing here: everyone's hit points are gone a minute in.
+- **Ruling, two parts, behind the `flee` switch (Simulation's wounds):**
+  1. **No wear fades while his back is turned** (F4's test, with M1's count), neither `out` nor `breath`. That's F2's rule for wind applied to wounds: you recover by standing your ground, not by getting away.
+  2. **A blow or shot that lands in a turned back puts its wear on the core,** where it would have gone to a limb. A turned back shows his back. It doesn't change the crippling rules for anyone facing his rival.
+- **Why both:** by my sums, part 1 alone leaves the core short. A runner's wear spreads over four regions at about half a point a second, so about an eighth of a point reaches the core, and 90 is twelve minutes away. With both parts, his core takes all of it: about three minutes of being run down.
+- **The row** (the LT runner, Easy and Medium, flee on):
+  - he reaches the brink before the time cap in at least 9 matches of 10;
+  - he's finished before 480 s (the end of the length band's median);
+  - flee off changes nothing, and a fighter who never turns his back loses no fade.
+  - **Lever:** the wear of a blow in a turned back ×1.5.
+
+**The finisher contest for a turned back stays at 0.05 (one in twenty).** The page's "one in four to one in ten" came from the pursuit slip's base, not the contest's 0.30. It's corrected above.
+- **Why keep it:** turning round is his way out. Once he stops opening the gap, his back is no longer turned 12 ticks later, and the contest is back to 0.30 (0.20 winded). A cornered runner who turns and faces his rival is the better story and the better odds. One who keeps running gets a long shot.
 
 ## 4. The data (one switch per brief; Encounter's files, so they're listed under NEEDS FROM EP)
 
@@ -277,9 +294,11 @@ Controls measured how long Orb's own presses lasted in five saved plays (7 to 9 
   "energy": { "beyondBh": 12.5, "regenWhenOpening": 0 },
   "turnedBack": { "afterTicks": 90, "turnTicks": 12, "drainPerTick": 3 },
   "escape": { "turnedBack": 0.25, "winded": 0.10, "floor": 0.05 },
-  "brink": { "turnedBackOpens": true, "caughtIsDecisive": "turnedBack" }
+  "brink": { "turnedBackOpens": true, "caughtIsDecisive": "turnedBack" },
+  "wounds": { "fadeWhenTurned": false, "turnedBackToCore": true, "turnedBackWearMul": 1.0 }
 }
 ```
+- `wounds` (F7): no fade (`out` or `breath`) while his back is turned; a blow or shot landing in a turned back wears the core. `turnedBackWearMul` is the lever (1.5).
 - `escape.floor` (F5's floor): no escape roll goes below it with the penalties stacked.
 - `brink` (F6): a turned back on the brink opens it; a caught pursuit against a turned back is a decisive win. The lever's value is `"brink"` (any caught pursuit of a fighter on the brink).
 - `drainPerTick` (M1): a tick not opening the gap takes 3 off the count, which stops at `afterTicks` and holds while he isn't free.
