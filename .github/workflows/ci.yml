@@ -422,7 +422,7 @@ jobs:
   godot-sim:
     name: Godot headless checks 2 of 3 (power, press, records, cross-fight, field)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; measured 14-18 (two thirds of the limit): A-TOOLS-08, 2026-11-14; the one job it came from ran 43 to 63 minutes under a limit of 75
+    timeout-minutes: 45   # budget 30 min; measured 14-18 (two thirds of the limit): A-TOOLS-08, 2026-11-14, plus about 4 for the three wave 1 checks (2026-11-29); the one job it came from ran 43 to 63 minutes under a limit of 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -459,6 +459,12 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/aim_throw_check.gd'
       - name: "Launch cone check (computer against computer on planet 7: no launch aimed at a building more than 20 degrees off the blow's line; Game Design's QA row, B-17)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/launch_cone_check.gd'
+      - name: 'Flee (behind its switch: a fighter who keeps running is followed and worn down; about 2.5 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/flee_check.gd'
+      - name: 'Flee brink (behind its switch: the runner is caught at the brink, F6 and F7; under 1 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/flee_brink_check.gd'
+      - name: 'Landmark swing (behind its switch: a launch with a city in view swings the fight into its plane; about 1.5 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/swing_landmark_check.gd'
       # Controls' input tests (docs/controls/check-scripts-answers.md): all of sim/input/test except b_no_beam_layouts_test (245 s: the landing gate and a nightly), 44 scripts, 3 at a time; each through tools/gate.mjs so a
       # SCRIPT ERROR under exit 0 fails it. xargs exits non-zero when any one fails. tools/check-scripts.json's ciGlobs makes the table count them.
       - name: Controls input tests (44 of 45, 3 at a time; the 245 s layout scan stays in the landing gate)

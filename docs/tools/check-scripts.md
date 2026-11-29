@@ -1,6 +1,6 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-11-29)
 
-303 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **223 run in CI**, 23 more run in the landing gate only, 2 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+306 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **226 run in CI**, 23 more run in the landing gate only, 2 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -10,8 +10,8 @@
 | render/camera/tests | 16 | 16 | 0 | 0 | 0 |
 | render/tools | 28 | 5 | 18 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
-| sim/core/tools | 18 | 14 | 0 | 0 | 4 |
-| sim/director/tools | 50 | 12 | 1 | 0 | 37 |
+| sim/core/tools | 19 | 15 | 0 | 0 | 4 |
+| sim/director/tools | 52 | 14 | 1 | 0 | 37 |
 | sim/input/test | 49 | 48 | 1 | 0 | 0 |
 | sim/world/tools | 98 | 98 | 0 | 0 | 0 |
 | tools/l10n | 1 | 0 | 0 | 0 | 1 |
@@ -107,6 +107,7 @@
 | sim/core/tools/cross_end_check.gd | CI |  |
 | sim/core/tools/field_static_check.gd | CI |  |
 | sim/core/tools/fights_check.gd | UNREVIEWED |  |
+| sim/core/tools/flee_check.gd | CI |  |
 | sim/core/tools/fork_check.gd | CI |  |
 | sim/core/tools/frame_check.gd | CI |  |
 | sim/core/tools/kick_check.gd | CI |  |
@@ -133,6 +134,7 @@
 | sim/director/tools/driver_check.gd | UNREVIEWED |  |
 | sim/director/tools/ending_check.gd | UNREVIEWED |  |
 | sim/director/tools/ending_team_check.gd | UNREVIEWED |  |
+| sim/director/tools/flee_brink_check.gd | CI |  |
 | sim/director/tools/flick_keep_check.gd | UNREVIEWED |  |
 | sim/director/tools/flight_strike_check.gd | UNREVIEWED |  |
 | sim/director/tools/floorlift_check.gd | CI + gate |  |
@@ -166,6 +168,7 @@
 | sim/director/tools/strike_stages_check.gd | UNREVIEWED |  |
 | sim/director/tools/sure_reach_check.gd | UNREVIEWED |  |
 | sim/director/tools/swing_check.gd | UNREVIEWED |  |
+| sim/director/tools/swing_landmark_check.gd | CI |  |
 | sim/director/tools/swing_legal_check.gd | UNREVIEWED |  |
 | sim/director/tools/walk_check.gd | UNREVIEWED |  |
 | sim/input/test/agency_input_test.gd | CI + gate |  |
