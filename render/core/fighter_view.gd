@@ -73,6 +73,11 @@ var _guard_full: bool = true       # ... and whether the shared flash register g
 ## The hurtT of the last hit whose white body the shared flash register granted (SimHost.hit_flash_T; the pane sets
 ## it every frame). A hit it did not grant lights the outline instead.
 var hit_white_T: float = -INF
+## The beam trial (SimHost._ask_hits): the hurtT of a hold tick, whose hit lights nothing, and the sim time of the end-of-hold launch, lit
+## as a hit (with the tint when beam_lit_white).
+var hit_quiet_T: float = -INF
+var beam_lit_T: float = -INF
+var beam_lit_white: bool = false
 var _edge: bool = false            # the outline is lit for a refused hit
 var _faded: bool = false
 var _flash: bool = false
@@ -424,8 +429,11 @@ func update(S: SimState, f, pose: Vector3, vx: float, z: float) -> void:
 	var front: Vector2 = Vector2(30, 12) if punch else Vector2(22, 0)
 	# A hit just landed: the outline lights, a thin line and not a flash. If the host granted it (the shared flash
 	# register's budget and Legal's ceilings: SimHost._ask_hits) the body also takes a light tint of its own colours.
-	var hit: bool = T - f.hurtT < RenderLook.HIT_FLASH_S and T >= f.hurtT
+	var hit: bool = T - f.hurtT < RenderLook.HIT_FLASH_S and T >= f.hurtT and not is_equal_approx(f.hurtT, hit_quiet_T)
 	var flash: bool = hit and is_equal_approx(f.hurtT, hit_white_T)
+	if T - beam_lit_T < RenderLook.HIT_FLASH_S and T >= beam_lit_T:   # the beam trial's end-of-hold launch
+		hit = true
+		flash = flash or beam_lit_white
 	var edge: bool = hit
 	if edge != _edge and anim_body != null:
 		_edge = edge

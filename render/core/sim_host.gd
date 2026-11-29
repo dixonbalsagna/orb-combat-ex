@@ -56,6 +56,9 @@ const INTRO_AVOID: int = 5      # Narrative's rule: the last five scenarios a pa
 ## Rendering's flashes under VFX's shared flash register (hub.flashes; docs/rendering/flash-sources.md): what the
 ## register granted, for the views.
 var hit_flash_T: Array = [-INF, -INF]   # per slot: the hurtT of the last hit whose white body the register granted
+var hit_quiet_T: Array = [-INF, -INF]   # per slot: the hurtT of a beam trial hold tick, which lights nothing (_ask_hits)
+var beam_lit_T: Array = [-INF, -INF]    # per slot: the sim time of the beam trial's end-of-hold launch, lit as a hit (_ask_hits)
+var beam_lit_white: Array = [false, false]   # ... and whether the register granted its tint
 var clash_flash: bool = true         # the running beam clash's flare was granted
 var _hit_T: Array = [NAN, NAN]       # per slot: the hurtT last asked for
 var _hit_grants: Array = [[], []]    # per slot: the ticks of the body tints granted in the last second (Legal's ceilings)
@@ -119,6 +122,9 @@ func new_match(p_seed: int, ai: Dictionary = {}, setup: Dictionary = {}, remembe
 func _started(su: Dictionary, remember: bool) -> void:
 	sky.reset(S)
 	hit_flash_T = [-INF, -INF]
+	hit_quiet_T = [-INF, -INF]
+	beam_lit_T = [-INF, -INF]
+	beam_lit_white = [false, false]
 	_hit_T = [NAN, NAN]
 	_hit_grants = [[], []]
 	_beam_ok.clear()
@@ -390,9 +396,18 @@ func _ask_beams() -> void:
 func _ask_hits() -> void:
 	for i in range(mini(2, S.fighters.size())):
 		var ht: float = S.fighters[i].hurtT
+		var bm: Vector3i = _beam_marks(i)
+		if bm.z != 0:
+			if bm.z == 1 and hit_quiet_T[i] > -INF:
+				beam_lit_T[i] = S.T   # the hold ends in his launch: lit as a hit, though the launch moved no hurtT
+				beam_lit_white[i] = _ask_body(i)
+			hit_quiet_T[i] = -INF   # any outcome on him ends the hold
 		if not is_equal_approx(ht, _hit_T[i]) or is_nan(_hit_T[i]):
 			_hit_T[i] = ht
 			if not (ht <= S.T and S.T - ht < RenderLook.HIT_FLASH_S):
+				continue
+			if bm.x == 1 and bm.y == 0:
+				hit_quiet_T[i] = ht   # a beam trial hold tick: no tint, no outline (VFX's slivers, UI's chip and Audio's roar read the hold)
 				continue
 			var all: int = 0
 			for g in _hit_grants:
@@ -404,6 +419,38 @@ func _ask_hits() -> void:
 			if ask_flash("body_hit", Color.WHITE, flash_px(RenderLook.FLASH_BODY_AREA * FighterView.HEIGHT * FighterView.HEIGHT, S.fighters[i].z), RenderLook.FLASH_STEP.body_hit):
 				hit_flash_T[i] = ht
 				_hit_grants[i].append(ticks)
+
+
+## The beam trial's hold (Encounter's DirBeamSpace, behind interrupts.json beamPlays.space.enabled), read from this tick's events: x 1 when
+## player i has the trial's beam_inside cue, y 1 when he has its beam_touch cue, z 1 when a beam's outcome on him is HIT or GUARD (he is
+## launched along it) and 2 for any other outcome on him. A tick with x and not y is a hold tick: every tick inside a beam moves his hurtT,
+## and a hit's light on each read as a body lit white for the whole hold (VFX, 2026-11-28). The cue exists only under the trial.
+func _beam_marks(i: int) -> Vector3i:
+	var m := Vector3i.ZERO
+	for e in S.out.fx:
+		if e.type == "cue" and int(e.actor) == i:
+			if e.kind == "beam_inside":
+				m.x = 1
+			elif e.kind == "beam_touch":
+				m.y = 1
+		elif e.type == "beam_outcome" and int(e.target) == i:
+			m.z = 1 if (e.kind == "HIT" or e.kind == "GUARD") else maxi(m.z, 2)
+	return m
+
+
+## The body's tint for the beam trial's end-of-hold launch, under the same ceilings as a hit's (_ask_hits).
+func _ask_body(i: int) -> bool:
+	var all: int = 0
+	for g in _hit_grants:
+		while not g.is_empty() and int(g[0]) <= ticks - 60:
+			g.pop_front()
+		all += g.size()
+	if _hit_grants[i].size() >= RenderLook.HIT_TINT_BODY or all >= RenderLook.HIT_TINT_ALL:
+		return false
+	if ask_flash("body_hit", Color.WHITE, flash_px(RenderLook.FLASH_BODY_AREA * FighterView.HEIGHT * FighterView.HEIGHT, S.fighters[i].z), RenderLook.FLASH_STEP.body_hit):
+		_hit_grants[i].append(ticks)
+		return true
+	return false
 
 
 ## Whether fighter i has yet to start his fall in the running intro. The sim holds him high above his start spot

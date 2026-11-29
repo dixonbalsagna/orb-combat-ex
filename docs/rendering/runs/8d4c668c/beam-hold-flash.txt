@@ -1,0 +1,33 @@
+# beam-hold-flash (Rendering, 2026-11-29): the run record
+# beam-hold-flash on main 8d4c668c (wave 1 landed, the trial off): bhm = main, bhg = main + bt_flash.diff (sha1 83888476); bh0 = main + trialbeam + the trial on; bh1 = bh0 + the change
+bt_flash.diff applied on main
+trialbeam added
+trial switch on in the data
+bt_flash.diff applied on bh1
+bhm import errors 0
+bhg import errors 0
+bh0 (trial on) import errors 0, export errors 0; pck yes
+bh1 (trial on) import errors 0, export errors 0; pck yes
+golden.json: bhg byte-identical to bhm (both re-made)
+render gates on bhg, the trial off as it ships: exit 0 in 24 of 24; shader errors in the logs 0
+seam_sweep exit 0 ground_check exit 0 feet_check exit 0 flight_check exit 0 feet_check_small exit 0 flash_check exit 0 determinism exit 0 pane_check exit 0 lane_check exit 0 determinism_intro exit 0 drawn_check exit 0 ground_link_check exit 0 feet_check_big exit 0 cue_check exit 0 patch_check exit 0 shape_check exit 0 sky_check exit 0 flash_reg_check exit 0 depth_check exit 0 open_check exit 0 after_check exit 0 hud_words_check exit 0 stage_check exit 0 validate exit 0 DONE 
+built; waiting for m8's captures
+# (bh.sh stopped in its wait by hand; its captures run here, after the zigzag re-diagnosis)
+# the trialbeam clip: a stage-1 stick beam stood in all the way and its launch, 200 ticks, 960x540
+bh0 reduced: 200 frames; tb_bh0_reduced (reduced)      200   480x270        1    0         1      0.5     0/2     0  PASS
+bh1 reduced: 200 frames; tb_bh1_reduced (reduced)      200   480x270        1    0         1      0.5     0/2     0  PASS
+  side-by-side (reduced): beam-hold-flash-reduced-clips.json beam-hold-flash-reduced-t00082.png beam-hold-flash-reduced-t00100.png beam-hold-flash-reduced-t00120.png beam-hold-flash-reduced-t00137.png beam-hold-flash-reduced-t00175.png beam-hold-flash-reduced.gif 
+bh0 normal: 200 frames; tb_bh0_normal                 200   480x270        1    0         1      0.5     0/2     0  PASS
+bh1 normal: 200 frames; tb_bh1_normal                 200   480x270        1    0         1      0.5     0/2     0  PASS
+  side-by-side (normal): beam-hold-flash-normal-clips.json beam-hold-flash-normal-t00082.png beam-hold-flash-normal-t00100.png beam-hold-flash-normal-t00120.png beam-hold-flash-normal-t00137.png beam-hold-flash-normal-t00175.png beam-hold-flash-normal.gif 
+# collapse, worst of 4 readings (960x540 and 1024x768, scale 1 and 2), both modes, the trial on
+## bh0 (col0)
+collapse-normal: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 795s, worst of 4 readings (960x540 at scale 1)
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 621s, worst of 4 readings (1024x768 at scale 1)
+## bh1 (col1)
+collapse-normal: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 633s, worst of 4 readings (960x540 at scale 1)
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 641s, worst of 4 readings (1024x768 at scale 1)
+3 capture browsers; 152 registry entries in C:\Users\<user>\AppData\Local\Temp\meridian-captures
+bhdone
+
+== frames differing (more than 2) between bh0 and bh1 on the trialbeam clip: normal 36 of 200 (ticks 91-118 and 136-143), reduced 36 of 200 (the same ticks)

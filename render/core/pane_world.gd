@@ -253,6 +253,9 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 		# then), and so is his shadow on the ground he will land on.
 		v.visible = not host.intro_held(i)
 		v.hit_white_T = host.hit_flash_T[i] if i < host.hit_flash_T.size() else -INF
+		v.hit_quiet_T = host.hit_quiet_T[i] if i < host.hit_quiet_T.size() else -INF
+		v.beam_lit_T = host.beam_lit_T[i] if i < host.beam_lit_T.size() else -INF
+		v.beam_lit_white = i < host.beam_lit_white.size() and bool(host.beam_lit_white[i])
 		v.update(S, S.fighters[i], pose, vx, cam.z)
 		_place_shadow(S, i, wx, vx, pose.y, v.depth, v.visible)
 	if SimHost.draw_others:
