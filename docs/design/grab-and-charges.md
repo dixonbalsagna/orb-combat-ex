@@ -194,6 +194,27 @@ Controls measured how long Orb's own presses lasted in five saved plays (7 to 9 
 - **The sidestep flown winded** narrows its window. That's intended, since stamina is your armour (row 3). The row records it, and no lever is pulled.
 - **Chasing inside 60 bh still costs wind** (row 13 as ruled). A chaser gains on a runner through F4, F5 and the shots, not by flight.
 
+**Simulation's follow-up (2026-11-28, `pending/flee-follow/`): B1 passes F5's rows.** Turned backs were caught on 89 to 91% of the pursuits that reached them, and health lost a minute rises with flee on. Two more rulings.
+
+**F5's floor: 0.05 on the escape rolls.** On the wounds' path the stack clamps at 0, so two tiers down inside 800 slips 0.01 and three tiers down never does.
+- **Ruling:** an escape roll never goes below its template's own floor (0.05), whatever stacks on it. Encounter makes it one line in `DirData._adjust`, for the escape rolls only.
+- **Why:** pillar 3 makes escape a real gamble. One in twenty is a long shot, not a sure thing, and a desperate slip is a story.
+
+**F6. A runner on the brink is finished.**
+- **The finding:** in all 48 matches, flee on or off, a pure runner ran out of health at 100 to 160 s and was KO'd only by the time cap (632 to 720 s). A KO needs a finisher, and the chaser never got one on him.
+- **Ruling, two parts, behind the `flee` switch:**
+  1. **Running on the brink opens it.** A fighter on the brink whose back is turned (F4's test) is opened at once, as the idle push does (`DirExchange._openBrink`: "IS OPEN", the call-out, the stagger). The set-up win is skipped, so the chaser's next decisive win is the finisher. Idling and running are both refusing the fight, and they're treated alike.
+  2. **A caught pursuit against a turned back is decisive.** `PURSUIT — CAUGHT` counts as a decisive win when the runner's back is turned, whatever its launch's force reads. Being run down is the chase's decisive moment. Against anyone else a caught pursuit stays as it is, so the pacing of fights that aren't flights doesn't move.
+- **The finisher keeps its contest.** Its escape odds take F5's penalties and the 0.05 floor, so a runner on the brink can still slip the finisher itself, about one time in four to one in ten. Win that roll and the match goes on, as `damage-model.md` already says.
+- **Why this way:** it keeps "KO only by finisher" and "a brink call-out before every finisher". The chaser runs him down, which is the picture the genre wants, and nothing new goes on screen.
+- **Builds it:** Encounter (the decisive rule and the opening, in the director), reading Simulation's turned-back test.
+- **The row** (B1's batch again, the LT runner against Easy and Medium, flee on):
+  - he's finished within 60 s of the brink in at least 9 matches of 10;
+  - every finisher follows a brink call-out (the existing QA check);
+  - with flee off, nothing changes.
+  - **If he never reaches the brink,** the batch says so, and that's a separate finding: the brink comes from wear, not health.
+  - **Lever:** part 2 for every caught pursuit of a fighter on the brink, not only a turned back.
+
 ## 4. The data (one switch per brief; Encounter's files, so they're listed under NEEDS FROM EP)
 
 **Brief 1: `interrupts.json` `grabCharge`.** While `enabled`, each dotted path replaces the value it names; off, nothing changes.
@@ -255,9 +276,12 @@ Controls measured how long Orb's own presses lasted in five saved plays (7 to 9 
   "restWhenOpening": false,
   "energy": { "beyondBh": 12.5, "regenWhenOpening": 0 },
   "turnedBack": { "afterTicks": 90, "turnTicks": 12, "drainPerTick": 3 },
-  "escape": { "turnedBack": 0.25, "winded": 0.10 }
+  "escape": { "turnedBack": 0.25, "winded": 0.10, "floor": 0.05 },
+  "brink": { "turnedBackOpens": true, "caughtIsDecisive": "turnedBack" }
 }
 ```
+- `escape.floor` (F5's floor): no escape roll goes below it with the penalties stacked.
+- `brink` (F6): a turned back on the brink opens it; a caught pursuit against a turned back is a decisive win. The lever's value is `"brink"` (any caught pursuit of a fighter on the brink).
 - `drainPerTick` (M1): a tick not opening the gap takes 3 off the count, which stops at `afterTicks` and holds while he isn't free.
 - `escape` (F5): taken off the escape rolls' slip chance (pursuit and beam escape), with the wounds' penalties.
 
