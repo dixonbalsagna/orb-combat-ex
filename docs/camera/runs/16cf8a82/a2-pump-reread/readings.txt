@@ -1,0 +1,15 @@
+# a2-pump re-read (EP, 2026-11-28): main 16cf8a82 + docs/camera/pending/a2-pump/a2-pump.patch (f319fd15). The collapse clip in full, worst of 4 (960x540 and 1024x768 at scale 1 and 2), Tools' run-pixels (guarded launcher, below normal, one capture at a time). Built through tools/godot-run.sh.
+START a2psm collapse-reduced 11:52:19
+END a2psm collapse-reduced rc=0 12:04:20
+  collapse-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1.5, 0 dips, 721s, worst of 4 readings (960x540 at scale 2)
+START a2pbg collapse-normal 12:04:21
+END a2pbg collapse-normal rc=0 12:16:08
+  collapse-normal: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 707s, worst of 4 readings (960x540 at scale 1)
+a2psm_collapse-reduced {"size": "960x540", "scale": 1, "primary": 1, "red": 0, "area15": 1.5, "twoSec": 1.5, "atTick": 546, "verdict": "PASS"}
+a2psm_collapse-reduced {"size": "960x540", "scale": 2, "primary": 2, "red": 0, "area15": 2, "twoSec": 1.5, "atTick": 165, "verdict": "PASS"}
+a2psm_collapse-reduced {"size": "1024x768", "scale": 1, "primary": 1, "red": 0, "area15": 1, "twoSec": 1.5, "atTick": 547, "verdict": "PASS"}
+a2psm_collapse-reduced {"size": "1024x768", "scale": 2, "primary": 1, "red": 0, "area15": 1.5, "twoSec": 1.5, "atTick": 547, "verdict": "PASS"}
+a2pbg_collapse-normal {"size": "960x540", "scale": 1, "primary": 1, "red": 0, "area15": 1, "twoSec": 1, "atTick": 164, "verdict": "PASS"}
+a2pbg_collapse-normal {"size": "960x540", "scale": 2, "primary": 1, "red": 0, "area15": 1, "twoSec": 1, "atTick": 163, "verdict": "PASS"}
+a2pbg_collapse-normal {"size": "1024x768", "scale": 1, "primary": 1, "red": 0, "area15": 1, "twoSec": 1, "atTick": 247, "verdict": "PASS"}
+a2pbg_collapse-normal {"size": "1024x768", "scale": 2, "primary": 1, "red": 0, "area15": 1, "twoSec": 1, "atTick": 182, "verdict": "PASS"}
