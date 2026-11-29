@@ -32,6 +32,7 @@ Taken out: the two-PC sentence (the testers' build has no network code; G10, G19
 | L4 pause, then close | RL-297 | X-19 |
 | L5 files checked | RL-273, RL-276 | G13 |
 | L6 nothing public | RL-264, RL-265 | privacy of the test |
+| L7 no stray key (sits before L5) | RL-308 | G7, G20 |
 
 **L4 on a Deck** passes only when a person does it on a real Steam Deck, with the testers' package and the built-in controls. No other machine stands in. Record "a Steam Deck", the archive's checksum and pass or fail under `docs/legal/runs/<sha>/`; the filled sheet stays in `.private/testers/`. A fail stops further Deck matches until fixed. L4 needs a match, so it waits on G21's Linux reading (RL-280); L2 and L3 need none. The code has these routes; none has been seen on a Deck.
 

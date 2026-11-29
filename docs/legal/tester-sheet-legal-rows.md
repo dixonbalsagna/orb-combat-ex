@@ -34,6 +34,14 @@
 
 **If No: do not start another match, and tell Orb what happened.**
 
+### While you play
+
+| | Tick | Yes | No |
+|---|---|---|---|
+| L7 | No key I pressed by accident restarted the match, took my fighter away or changed the effects. (Please don't try keys on purpose.) | ☐ | ☐ |
+
+**If No: stop, and tell Orb which key, if you know it.**
+
 ### When you send things
 
 | | Tick | Yes | No |
