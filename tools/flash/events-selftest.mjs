@@ -39,17 +39,41 @@ check('a stretch gives frames, seconds into the recording and ticks', /general s
 check('each change gives its frame, second, tick, direction and size', /\n {4}frame 201, second 3\.33, tick about 93: brighter, [\d.]+x the area threshold, 100% of the frame by then\n/.test(text), text);
 check('with no anchor no tick is printed', !/tick/.test(describe(entry).join('\n')));
 check('a change before the match is marked on its stretch', /before the match: warning, menus or loading/.test(describe({ ...entry, meta: { matchFrom: 400 } }).join('\n')));
-const longer = describe({ ...entry, result: { ...result, combined: { ...result.combined, lower: 5, stricter: 4, stricterAtTick: 207 } } }).join('\n');
+// a report from before the analyser kept the sensitivity runs' events
+const old = { ...result, general: { ...result.general, eventsLower: undefined }, red: { ...result.red, eventsLower: undefined }, cross: undefined };
+const longer = describe({ ...entry, result: { ...old, combined: { ...result.combined, lower: 5, stricter: 4, stricterAtTick: 207 } } }).join('\n');
 check('a sensitivity run over the limit is named, and said to be missing from the list', /also over with the area threshold 15% lower \(5\): those events are not in the report/.test(longer) && /also over with the longer memory \(4\): its worst second starts at frame 207, second 3\.43; its events are not in the report/.test(longer), longer);
 const capped = describe({ ...entry, result: { ...result, general: { ...result.general, events: two } } }, { max: 1 }).join('\n');
 check('a limit on the list says how many are left out', /\(the 1 worst are listed; 1 more are not\)/.test(capped), capped);
 const merged = describe({ ...entry, result: { ...result, worst: { size: '960x540', scale: 2 }, readings: [{ size: '960x540', scale: 1, primary: 3 }, { size: '960x540', scale: 2, primary: 2.5 }] } }).join('\n');
 check('a worst-of report says its events are one reading\'s and names the others', /NOTE: this report is the worst of 2 readings; [^\n]*ONE reading's \(960x540 at scale 2\)[^\n]*960x540 s1: 3, 960x540 s2: 2\.5/.test(merged), merged);
 check('a single reading carries no such note', !/NOTE:/.test(text));
-const asked = tickRanges({ ...entry, result: { ...result, combined: { ...result.combined, stricter: 4, stricterAtTick: 410 } } }, { frame: 120, tick: 12 });
+const asked = tickRanges({ ...entry, result: { ...old, combined: { ...result.combined, stricter: 4, stricterAtTick: 410 } } }, { frame: 120, tick: 12 });
 check('the ticks to ask the game about: the stretch, then the longer memory\'s worst second', asked.length === 2 && asked[0][0] === 93 && asked[0][1] > asked[0][0] && asked[1][0] === 302 && asked[1][1] === 362, JSON.stringify(asked));
-const joined = tickRanges({ ...entry, result: { ...result, combined: { ...result.combined, stricter: 4, stricterAtTick: 210 } } }, { frame: 120, tick: 12 });
+const joined = tickRanges({ ...entry, result: { ...old, combined: { ...result.combined, stricter: 4, stricterAtTick: 210 } } }, { frame: 120, tick: 12 });
 check('ranges that overlap are one', joined.length === 1 && joined[0][0] === 93, JSON.stringify(joined));
+// the analyser keeps the events of both sensitivity runs, and they give the counts it reports
+const counted = (list) => W.worstWindow(list.map((e) => ({ f: e.tick, s: e.sign })), 60).flashes;
+check('the analyser keeps what the lower area threshold counted', Array.isArray(result.general.eventsLower) && counted(result.general.eventsLower) === result.general.flashesIfThresholdLower && Array.isArray(result.red.eventsLower), JSON.stringify([result.general.flashesIfThresholdLower, result.general.eventsLower && result.general.eventsLower.length]));
+check('and what the longer memory counted', Array.isArray(result.cross.general.events) && counted(result.cross.general.events) === result.cross.general.flashes && Array.isArray(result.cross.red.events), JSON.stringify(result.cross.general.flashes));
+// a strobing patch just under the area threshold: only the lower-area run counts it
+const patch = (v) => { const f = solid(0); for (let y = 4; y < 7; y++) for (let x = 4; x < 23; x++) f.data.set([v, v, v, 255], (y * w + x) * 4); return f; };
+const small = W.analyse(strobe.map((f) => (f === light ? patch(255) : dark)), { fps: 60 });
+check('a patch of 57 pixels is under the threshold and over the lower one (else the next checks test nothing)', result.thresholdPx === 63 && small.combined.primary <= 2.5 && small.combined.lower > 3, `${small.thresholdPx} px, ${JSON.stringify(small.combined)}`);
+const smallEntry = { clip: 'patch', meta: {}, result: small };
+const smallText = describe(smallEntry, { anchor: { frame: 120, tick: 12 } }).join('\n');
+check('its stretch of the lower-area run is listed, change by change', /also over with the area threshold 15% lower \([\d.]+\): general frames 201-\d+, second 3\.33-[\d.]+ of the recording, tick about 93 to \d+; most in one second: [\d.]+\n {4}frame 201, second 3\.33, tick about 93: brighter, 0\.9\dx the area threshold/.test(smallText), smallText);
+const smallAsk = tickRanges(smallEntry, { frame: 120, tick: 12 });
+check('and the game is asked about it', smallAsk.length === 1 && smallAsk[0][0] === 93 && smallAsk[0][1] > 150, JSON.stringify(smallAsk));
+// the longer memory alone over, somewhere else than the primary stretch (events made up: the listing is what is tested)
+const burst = Array.from({ length: 10 }, (_, k) => ({ tick: 340 + k * 5, sign: k % 2 ? -1 : 1, runMaxOfThreshold: 1.5, marginal: false, pooledPx: 500 }));
+const slow = { ...entry, result: { ...result, combined: { ...result.combined, lower: 3, stricter: 5, stricterAtTick: 340 }, cross: { ...result.cross, general: { ...result.cross.general, events: burst }, red: { ...result.cross.red, events: [] } } } };
+const slowText = describe(slow).join('\n');
+check('a longer-memory stretch is listed with its changes', /also over with the longer memory \(5\): general frames 340-385, [^\n]*most in one second: 5\n {4}frame 340, /.test(slowText) && !/also over with the area threshold/.test(slowText), slowText);
+const slowAsk = tickRanges(slow, { frame: 120, tick: 12 });
+check('and asked about after the primary one', slowAsk.length === 2 && slowAsk[1][0] === 232 && slowAsk[1][1] === 277, JSON.stringify(slowAsk));
+const elsewhere = describe({ ...slow, result: { ...slow.result, cross: { ...slow.result.cross, general: { ...slow.result.cross.general, events: two } } } }).join('\n');
+check('events that hold no stretch over the limit are said, not left blank', /also over with the longer memory \(5\): no stretch of it is in this report's lists/.test(describe({ ...slow, result: { ...slow.result, cross: { ...slow.result.cross, general: { ...slow.result.cross.general, events: [] } } } }).join('\n')) && elsewhere.length > 0, elsewhere.slice(-300));
 check('--anchor takes two whole numbers only', parseAnchor('873:12').frame === 873 && parseAnchor('873:12').tick === 12 && parseAnchor('873') === null && parseAnchor('a:1') === null);
 
 const dir = mkdtempSync(join(tmpdir(), 'events-selftest-'));

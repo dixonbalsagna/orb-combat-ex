@@ -5,7 +5,8 @@
 // A clip run-pixels.mjs read has one report a size and scale (<clip>/analysis-s*.json): give it those. Its <clip>/analysis.json is the worst of them, with the events of ONE, and says so.
 // --anchor: a frame of the recording at which the match was at TICK (a Linux reading: the frame where player one was handed to the computer, and the tick the match file gives it). Ticks printed from it
 // are ABOUT: they drift wherever the game held the match still (a pause, the end card).
-// The analyser's report lists the events of the primary reading only. A reading over only with the lower area threshold or the longer memory is named, with where its worst second starts if known.
+// Stretches of the primary reading come first. A sensitivity run over the failing limit (lower area threshold, longer memory) has its stretches listed after, those lying on a primary stretch by name only.
+// A report from before the analyser kept those events (2026-11-29) names the run, with where its worst second starts if known.
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -59,17 +60,36 @@ export function describe(entry, { anchor = null, max = 40 } = {}) {
       const a = s.list[0].tick, b = s.list[s.list.length - 1].tick;
       const span = !anchor ? '' : a < off ? ', begins before the match' : `, tick about ${a - off} to ${b - off}`;
       lines.push(`  ${kind} stretch ${n + 1}: frames ${a}-${b}, second ${sec(a)}-${sec(b)} of the recording${span}; most in one second: ${s.most}${where(a)}`);
-      for (const e of s.list) lines.push(`    frame ${e.tick}, second ${sec(e.tick)}${tick(e.tick)}: ${e.sign > 0 ? 'brighter' : 'darker'}, ${e.runMaxOfThreshold.toFixed(2)}x the area threshold${e.marginal ? ' (marginal)' : ''}, ${(100 * e.pooledPx / px).toFixed(0)}% of the frame by then`);
+      for (const e of s.list) lines.push(change(e));
     }
   }
-  // the two sensitivity runs count other events, which the report does not list: say so, never leave a silent gap
+  // the two sensitivity runs count other events: list their stretches over the failing limit; where one lies on a stretch listed above, name that one and repeat nothing.
+  // A report from before the analyser kept those events (2026-11-29) says so instead of leaving a silent gap.
   const limit = r.params && typeof r.params.maxFlashes === 'number' ? r.params.maxFlashes : 3;
-  if (c.lower > limit) lines.push(`also over with the area threshold 15% lower (${c.lower}): those events are not in the report${over ? '' : '; re-read these frames with --area-share to list them'}`);
-  if (c.stricter !== null && c.stricter !== undefined && c.stricter > limit) lines.push(`also over with the longer memory (${c.stricter}): its worst second starts at frame ${c.stricterAtTick}, second ${sec(c.stricterAtTick)}${tick(c.stricterAtTick)}; its events are not in the report`);
+  function change(e) { return `    frame ${e.tick}, second ${sec(e.tick)}${tick(e.tick)}: ${e.sign > 0 ? 'brighter' : 'darker'}, ${e.runMaxOfThreshold.toFixed(2)}x the area threshold${e.marginal ? ' (marginal)' : ''}, ${(100 * e.pooledPx / px).toFixed(0)}% of the frame by then`; }
+  const other = (name, count, lists, missing) => {
+    if (!lists) { lines.push(`also over ${name} (${count}): ${missing}`); return; }
+    let found = 0;
+    for (const [kind, events] of lists) {
+      const primary = stretches((kind === 'general' ? r.general : r.red).events, fps, gate);
+      for (const s of stretches(events, fps, limit)) {
+        const a = s.list[0].tick, b = s.list[s.list.length - 1].tick;
+        const span = !anchor ? '' : a < off ? ', begins before the match' : `, tick about ${a - off} to ${b - off}`;
+        const same = primary.findIndex((p) => p.list[0].tick <= b && p.list[p.list.length - 1].tick >= a);
+        lines.push(`also over ${name} (${count}): ${kind} frames ${a}-${b}, second ${sec(a)}-${sec(b)} of the recording${span}; most in one second: ${s.most}${where(a)}${same < 0 ? '' : `; overlaps ${kind} stretch ${same + 1} above`}`);
+        if (same < 0) for (const e of s.list) lines.push(change(e));
+        found++;
+      }
+    }
+    if (!found) lines.push(`also over ${name} (${count}): no stretch of it is in this report's lists (a worst-of report carries one reading's events: list the others)`);
+  };
+  if (c.lower > limit) other('with the area threshold 15% lower', c.lower, r.general.eventsLower ? [['general', r.general.eventsLower], ['red', r.red.eventsLower || []]] : null, `those events are not in the report${over ? '' : '; re-read these frames with --area-share to list them'}`);
+  if (c.stricter !== null && c.stricter !== undefined && c.stricter > limit) other('with the longer memory', c.stricter, r.cross && r.cross.general && r.cross.general.events ? [['general', r.cross.general.events], ['red', (r.cross.red && r.cross.red.events) || []]] : null, `its worst second starts at frame ${c.stricterAtTick}, second ${sec(c.stricterAtTick)}${tick(c.stricterAtTick)}; its events are not in the report`);
   return lines;
 }
 
-/** The match ticks worth asking the game about (tools/flash/stretch_causes.gd): every stretch over the gate on the primary reading, and the worst second of the longer memory when that is over the limit; joined where they overlap, in order. */
+/** The match ticks worth asking the game about (tools/flash/stretch_causes.gd): every stretch over the gate on the primary reading, and every stretch of a sensitivity run that is over the limit
+ * (an older report without those events: the longer memory's worst second); joined where they overlap, in order. */
 export function tickRanges(entry, anchor) {
   const r = entry.result, c = r.combined || {};
   const off = anchor.frame - anchor.tick;
@@ -77,7 +97,12 @@ export function tickRanges(entry, anchor) {
   const limit = r.params && typeof r.params.maxFlashes === 'number' ? r.params.maxFlashes : 3;
   const found = [];
   for (const section of [r.general, r.red]) for (const s of stretches(section.events, r.fps, gate)) found.push([s.list[0].tick - off, s.list[s.list.length - 1].tick - off]);
-  if (typeof c.stricter === 'number' && c.stricter > limit && Number.isFinite(c.stricterAtTick)) found.push([c.stricterAtTick - off, c.stricterAtTick - off + r.fps]);
+  const add = (events) => { for (const s of stretches(events || [], r.fps, limit)) found.push([s.list[0].tick - off, s.list[s.list.length - 1].tick - off]); };
+  if (typeof c.lower === 'number' && c.lower > limit) { add(r.general.eventsLower); add(r.red.eventsLower); }
+  if (typeof c.stricter === 'number' && c.stricter > limit) {
+    if (r.cross && r.cross.general && r.cross.general.events) { add(r.cross.general.events); add(r.cross.red && r.cross.red.events); }
+    else if (Number.isFinite(c.stricterAtTick)) found.push([c.stricterAtTick - off, c.stricterAtTick - off + r.fps]);
+  }
   const out = [];
   for (const [a, b] of found.filter(([, to]) => to >= 0).map(([a, to]) => [Math.max(0, a), to]).sort((x, y) => x[0] - y[0])) {
     const last = out[out.length - 1];

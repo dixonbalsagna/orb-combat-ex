@@ -346,6 +346,7 @@ function analyse(frames, opts = {}) {
   const gaps = dips.slice(1).map((d, i) => d.frame - dips[i].frame);
   const section = (pool, lv, w) => ({
     events: pool.events[mid].map(evView), flashes: w.flashes, atFrame: w.atFrame, atTick: w.atFrame + 1, qualifyingChanges: w.changes,
+    ...(mid > 0 ? { eventsLower: pool.events[0].map(evView) } : {}),   // what the lower area threshold counts, so a failure of that run alone can be placed (events.mjs)
     levels: Object.fromEntries(o.levels.map((x, li) => [String(x), lv[li].flashes])), flashesIfThresholdLower: lv[0].flashes, flashesIfThresholdHigher: lv[lv.length - 1].flashes,
     worstSecond: w.inWorst.map(evView), marginal: w.inWorst.filter((e) => e.run.max < o.levels[o.levels.length - 1] * thr).length,
     largestWindowPx: pool.best, largestWindowOfThreshold: pool.best / thr, largestChangePx: pool.bestDirPx, largestChangeOfFrame: pool.bestDirPx / n, largestAtFrame: pool.bestAt,
@@ -364,7 +365,7 @@ function analyse(frames, opts = {}) {
   if (verdict === 'OVER GATE') reasons.push(`the primary reading counts ${primary} (over our gate of ${o.gate})`);
   const combined = { verdict, reasons, primary, lower, higher, stricter, stricterAtTick: cross ? (cross.general.flashes >= cross.red.flashes ? cross.general.atFrame : cross.red.atFrame) + 1 : null, crossChecked: crossOn };
   return {
-    cross: cross && { memoryFrames: H2, warmupFrames: H2, general: { flashes: cross.general.flashes, atTick: cross.general.atFrame + 1, qualifyingChanges: cross.general.changes }, red: { flashes: cross.red.flashes, atTick: cross.red.atFrame + 1, qualifyingChanges: cross.red.changes } },
+    cross: cross && { memoryFrames: H2, warmupFrames: H2, general: { flashes: cross.general.flashes, atTick: cross.general.atFrame + 1, qualifyingChanges: cross.general.changes, events: pg2.events[0].map(evView) }, red: { flashes: cross.red.flashes, atTick: cross.red.atFrame + 1, qualifyingChanges: cross.red.changes, events: pr2.events[0].map(evView) } },
     combined,
     frames: count, width: f0.w, height: f0.h, fps: o.fps, memoryFrames: H, warmupFrames: H, windowPx: [ww, wh], thresholdPx: thr, thresholdOfWindow: o.areaShare,
     general: gs, red: rs,
