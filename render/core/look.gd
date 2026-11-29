@@ -614,7 +614,9 @@ const WET_DEEP: bool = true
 ## Art's crater (docs/art/crater-look.md). CRATER_RINGS: depth of the lip, the outer wall's end, the inner wall's end; below .w of slope it's floor.
 ## CRATER_STEPS: the inner ring's step on the outer's tone, the floor's on the subsoil's shade, a floor stripe's half-step, a stripe's width in nodes.
 const CRATER_RINGS := Vector4(6.0, 40.0, 120.0, 0.12)
-const CRATER_STEPS := Vector4(0.74, 0.68, 0.08, 1.6)
+## The floor's step was 0.68 until 2026-11-28 (about 0.4 of the subsoil's mid, darker than the fighters' dark legs at collapse t01081); Art lifted it
+## to 0.88 (docs/art/crater-look.md), the subsoil's shade row left alone.
+const CRATER_STEPS := Vector4(0.74, 0.88, 0.08, 1.6)
 ## Art's scar (docs/art/crater-look.md). SCAR_LOOK: the width's share of the sim's groove, the outline's variation, its rate along the line, the singe fringe past the core as a share of the width. SCAR_FRINGE: the ground under the singe, by multiply. SCAR_SLICE: columns read a frame for the taper table. SCAR_MIN: the scorch that counts as scar.
 const SCAR_LOOK := Vector4(0.27, 0.1, 1.0, 0.33)
 const SCAR_FRINGE: float = 0.72

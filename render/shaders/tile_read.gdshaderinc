@@ -23,7 +23,7 @@ uniform float cb_now = 0.0;
 uniform float cb_open = 0.25;      // the seconds a new bowl takes to open
 uniform float crater_look = 0.0;   // Art's crater (RenderTileGround.crater_look): the rest of its numbers are RenderLook.CRATER_*
 uniform vec4 crater_rings = vec4(6.0, 40.0, 120.0, 0.12);   // depth of the lip, the outer wall's end, the inner wall's end; below .w of slope it's floor
-uniform vec4 crater_steps = vec4(0.74, 0.68, 0.08, 1.6);   // the inner ring's step, the floor's, a floor stripe's half-step, its width in nodes
+uniform vec4 crater_steps = vec4(0.74, 0.88, 0.08, 1.6);   // the inner ring's step, the floor's, a floor stripe's half-step, its width in nodes
 uniform sampler2D scar_tex : filter_nearest, repeat_enable;   // per column: how much of a scar's width is left, 0 at its ends (RenderTileGround._scar_slice)
 uniform vec4 scar_look = vec4(0.27, 0.1, 1.0, 0.33);   // RenderLook.SCAR_LOOK: the width as a share of the burn alone, the outline's variation, its rate along the line, the fringe past the core
 uniform float scar_fringe = 0.72;   // RenderLook.SCAR_FRINGE: the ground under the singe, by multiply
