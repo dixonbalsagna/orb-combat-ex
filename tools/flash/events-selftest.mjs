@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { changes, stretches, describe, parseAnchor } from './events.mjs';
+import { changes, stretches, describe, parseAnchor, tickRanges } from './events.mjs';
 
 const W = createRequire(import.meta.url)('./wcag.js');
 const here = dirname(fileURLToPath(import.meta.url));
@@ -46,6 +46,10 @@ check('a limit on the list says how many are left out', /\(the 1 worst are liste
 const merged = describe({ ...entry, result: { ...result, worst: { size: '960x540', scale: 2 }, readings: [{ size: '960x540', scale: 1, primary: 3 }, { size: '960x540', scale: 2, primary: 2.5 }] } }).join('\n');
 check('a worst-of report says its events are one reading\'s and names the others', /NOTE: this report is the worst of 2 readings; [^\n]*ONE reading's \(960x540 at scale 2\)[^\n]*960x540 s1: 3, 960x540 s2: 2\.5/.test(merged), merged);
 check('a single reading carries no such note', !/NOTE:/.test(text));
+const asked = tickRanges({ ...entry, result: { ...result, combined: { ...result.combined, stricter: 4, stricterAtTick: 410 } } }, { frame: 120, tick: 12 });
+check('the ticks to ask the game about: the stretch, then the longer memory\'s worst second', asked.length === 2 && asked[0][0] === 93 && asked[0][1] > asked[0][0] && asked[1][0] === 302 && asked[1][1] === 362, JSON.stringify(asked));
+const joined = tickRanges({ ...entry, result: { ...result, combined: { ...result.combined, stricter: 4, stricterAtTick: 210 } } }, { frame: 120, tick: 12 });
+check('ranges that overlap are one', joined.length === 1 && joined[0][0] === 93, JSON.stringify(joined));
 check('--anchor takes two whole numbers only', parseAnchor('873:12').frame === 873 && parseAnchor('873:12').tick === 12 && parseAnchor('873') === null && parseAnchor('a:1') === null);
 
 const dir = mkdtempSync(join(tmpdir(), 'events-selftest-'));
@@ -55,6 +59,8 @@ const run = (...args) => spawnSync(process.execPath, [join(here, 'events.mjs'), 
 const ok = run(file, '--anchor', '120:12');
 check('run from the command line it prints the same lines', ok.status === 0 && ok.stdout.trim() === text, `${ok.status}\n${ok.stdout}\n${ok.stderr}`);
 check('several reports are printed in turn', run(file, file).stdout.split('flash events: ').length === 3);
+const line = run(file, '--anchor', '120:12', '--ranges');
+check('--ranges prints one line of ticks, and needs the anchor', line.status === 0 && /^93-\d+\n$/.test(line.stdout.replace(/\r/g, '')) && run(file, '--ranges').status === 2, `${line.status} ${line.stdout}`);
 check('a bad anchor is refused', run(file, '--anchor', 'x').status === 2);
 check('a missing report is refused', run(join(dir, 'none.json')).status === 2);
 writeFileSync(join(dir, 'other.json'), '{"a":1}');

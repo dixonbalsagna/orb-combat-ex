@@ -1,6 +1,7 @@
 // WHERE a reading's events are: reads the analyser's JSON (analyse-frames.js --json, or a clip's analysis.json from run-pixels.mjs) and prints, as plain numbers, every stretch of the recording that is
 // over the gate on the primary reading: its frames, the second into the recording, the match tick where one can be worked out, and each change the analyser counted there. Reads no picture, keeps none.
 //   node tools/flash/events.mjs <analysis.json> [more.json ...] [--anchor FRAME:TICK] [--max 40]
+//   node tools/flash/events.mjs <analysis.json> --anchor FRAME:TICK --ranges      one line, "a-b,c-d": the match ticks to ask the game about (tools/flash/stretch_causes.gd)
 // A clip run-pixels.mjs read has one report a size and scale (<clip>/analysis-s*.json): give it those. Its <clip>/analysis.json is the worst of them, with the events of ONE, and says so.
 // --anchor: a frame of the recording at which the match was at TICK (a Linux reading: the frame where player one was handed to the computer, and the tick the match file gives it). Ticks printed from it
 // are ABOUT: they drift wherever the game held the match still (a pause, the end card).
@@ -68,6 +69,23 @@ export function describe(entry, { anchor = null, max = 40 } = {}) {
   return lines;
 }
 
+/** The match ticks worth asking the game about (tools/flash/stretch_causes.gd): every stretch over the gate on the primary reading, and the worst second of the longer memory when that is over the limit; joined where they overlap, in order. */
+export function tickRanges(entry, anchor) {
+  const r = entry.result, c = r.combined || {};
+  const off = anchor.frame - anchor.tick;
+  const gate = r.params && typeof r.params.gate === 'number' ? r.params.gate : 2.5;
+  const limit = r.params && typeof r.params.maxFlashes === 'number' ? r.params.maxFlashes : 3;
+  const found = [];
+  for (const section of [r.general, r.red]) for (const s of stretches(section.events, r.fps, gate)) found.push([s.list[0].tick - off, s.list[s.list.length - 1].tick - off]);
+  if (typeof c.stricter === 'number' && c.stricter > limit && Number.isFinite(c.stricterAtTick)) found.push([c.stricterAtTick - off, c.stricterAtTick - off + r.fps]);
+  const out = [];
+  for (const [a, b] of found.filter(([, to]) => to >= 0).map(([a, to]) => [Math.max(0, a), to]).sort((x, y) => x[0] - y[0])) {
+    const last = out[out.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b); else out.push([a, b]);
+  }
+  return out;
+}
+
 export function parseAnchor(text) {
   const m = /^(\d+):(\d+)$/.exec(String(text));
   return m ? { frame: Number(m[1]), tick: Number(m[2]) } : null;
@@ -82,11 +100,13 @@ function main(argv) {
     anchor = parseAnchor(opt('--anchor'));
     if (!anchor) { console.error('events: --anchor takes FRAME:TICK, two whole numbers'); return 2; }
   }
+  const asRanges = argv.includes('--ranges');
+  if (asRanges && !anchor) { console.error('events: --ranges gives match ticks, so it needs --anchor'); return 2; }
   for (const file of files) {
     let report;
     try { report = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { console.error(`events: cannot read the analyser's report (${e.code || e.message})`); return 2; }
     if (!Array.isArray(report) || !report.length || !report[0].result) { console.error('events: not an analyser report'); return 2; }
-    for (const entry of report) console.log(describe(entry, { anchor, max: Number(opt('--max', 40)) }).join('\n'));
+    for (const entry of report) console.log(asRanges ? tickRanges(entry, anchor).map(([a, b]) => `${a}-${b}`).join(',') : describe(entry, { anchor, max: Number(opt('--max', 40)) }).join('\n'));
   }
   return 0;
 }
