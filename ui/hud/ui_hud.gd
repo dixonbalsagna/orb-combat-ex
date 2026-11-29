@@ -84,6 +84,7 @@ var opts: Dictionary = {
 	"touch_preset": "touch-simple",  # touch-simple (attack, guard, power) or touch-full (nine buttons); the host sets SimInputHub.set_touch_preset from option_changed
 	"left_handed": false,      # touch: the buttons on the left, the stick on the right (SimTouch mirrors its layout)
 	"touch_ui": false,         # touch is the last input device (the host sets it; on by default on a phone): a stance ring, a pause button, 48 dp targets
+	"window_mode": "fullscreen",   # the desktop game's window: "fullscreen" (the default) or "windowed"; the host applies it (render/core/main.gd _apply_display); no row on the web
 	"vfx_quality": "auto",     # auto, high, medium or low; VFX reads it (docs/vfx/plan.md), the HUD only carries it
 	"force_redraw": false,     # bench only: redraw every layer every frame, to measure what the caching saves
 }

@@ -12,7 +12,7 @@ const WAIT_MS := 180000   # the longest it waits for the game to be ready
 ## Each setting and which way the first run steps it from its default.
 const STEPS := [["camera_zoom", "left"], ["camera_shake", "right"], ["camera_launch_follow", "right"], ["camera_panels", "right"], ["split_solo", "accept"], ["vfx_quality", "left"],
 	["info_flashes", "accept"], ["volume_master", "left"], ["volume_effects", "left"], ["volume_voice", "left"], ["mono_audio", "accept"], ["colour_vision", "right"], ["text_size", "right"],
-	["reduced_motion", "accept"], ["captions", "accept"], ["control_hints", "right"], ["pad_preset", "right"], ["haptics", "accept"]]
+	["window_mode", "right"], ["reduced_motion", "accept"], ["captions", "accept"], ["control_hints", "right"], ["pad_preset", "right"], ["haptics", "accept"]]
 
 var phase := "check"
 var fails := 0

@@ -115,6 +115,7 @@
       "id": "display",
       "title": "[Ďííšpĺáý]",
       "items": [
+        "window_mode",
         "vfx_quality",
         "hud_sides",
         "you_marker",
@@ -416,6 +417,10 @@
       "full": "[Füĺĺ]",
       "still": "[Šţíĺĺ]",
       "off": "[Öff]"
+    },
+    "window_mode": {
+      "fullscreen": "[Füüĺĺ šçŕéééñ]",
+      "windowed": "[Ŵííñďöŵéď]"
     },
     "camera_split_line": {
       "later": "[Ĺáţéŕ]",

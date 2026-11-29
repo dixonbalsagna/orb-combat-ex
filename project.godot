@@ -17,6 +17,13 @@ config/features=PackedStringArray("4.7")
 
 general/default_playback_type.web=0
 
+[display]
+
+; A desktop build starts full screen at the screen's own size, so a 1280 by 800 screen is filled; the web page keeps its canvas.
+; The Display row's Window changes it (render/core/main.gd _apply_display; A-PERF-08). Vertical sync stays on, Godot's default.
+window/size/mode=3
+window/size/mode.web=0
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
