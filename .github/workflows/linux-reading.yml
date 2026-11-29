@@ -162,7 +162,7 @@ jobs:
             if [ -n "${ranges}" ]; then
               code=0
               ORB_RUN_DATA="${RUNNER_TEMP}/orb-run-data/causes" timeout 3600 bash tools/godot-run.sh --path . --script res://tools/flash/stretch_causes.gd -- --file="${RUNNER_TEMP}/drive/reading/match-1/match.json" --ranges="${ranges}" > "${RUNNER_TEMP}/out/causes.txt" 2>&1 || code=$?
-              grep -E '^(stretch causes:|  stretch [0-9]|    (game|camera|asked)|stretch_causes:)' "${RUNNER_TEMP}/out/causes.txt" | tee -a "${RUNNER_TEMP}/out/where.txt"
+              grep -E '^(match record:|stretch causes:|  stretch [0-9]|    (game|camera|asked)|stretch_causes:)' "${RUNNER_TEMP}/out/causes.txt" | tee -a "${RUNNER_TEMP}/out/where.txt"
               test "${code}" = "0"
             fi
           fi

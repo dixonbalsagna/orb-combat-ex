@@ -35,6 +35,24 @@ static func name_of(e) -> String:
 	return "%s:%s" % [String(e.type), kind] if kind != "" else String(e.type)
 
 
+## The match's record as one line of JSON, whole numbers written as whole numbers (a file read back gives every number as a fraction). Data only: no picture, nothing of a person's.
+static func record_line(record: Dictionary) -> String:
+	return JSON.stringify(_whole(record))
+
+
+static func _whole(v):
+	if v is float and v == floor(v) and absf(v) < 9.0e15:
+		return int(v)
+	if v is Array:
+		return v.map(func(x): return _whole(x))
+	if v is Dictionary:
+		var out: Dictionary = {}
+		for k in v:
+			out[k] = _whole(v[k])
+		return out
+	return v
+
+
 ## The lines of one range: each group's names, how many, and the ticks of the first few. `rows` is [tick, group, name]. Pure.
 static func lines_for(rows: Array, from: int, to: int, pad: int) -> Array:
 	var by: Dictionary = {}
@@ -180,6 +198,8 @@ func _run() -> void:
 	var final: String = SimHash.stateHash(host.S).gameplay
 	var same: bool = host.ticks >= total and final == want_final
 	host.drained.disconnect(cb)
+	# the match itself, one line, so that any stretch can be made again on another PC (the seed, the set-up, the hand-overs, the little a person's slot did, and the final state): put the text after "match record: " in a file and give it as --file
+	print("match record: %s" % record_line(rp))
 	print("stretch causes: seed %d, %d ticks; replayed through the game scene to tick %d, %s" % [int(rp.seed), total, host.ticks, "the same state as the plain replay" if same else "NOT the same state: what follows is of another match"])
 	for n in range(ranges.size()):
 		print("  stretch %d, ticks %d-%d (looked from %d to %d):" % [n + 1, ranges[n][0], ranges[n][1], ranges[n][0] - margin, ranges[n][1] + margin])
@@ -210,12 +230,22 @@ func _make_match() -> String:
 	return path
 
 
+## The final state of a printed record read back and replayed ("" when it does not replay).
+func _reread(line: String) -> String:
+	var j = JSON.parse_string(line)
+	if not (j is Dictionary):
+		return ""
+	var played: Dictionary = SimReplay.play(j, str(j.get("build", "")) if j.has("build") else null)
+	return String(played.final) if bool(played.get("ok", false)) else ""
+
+
 func _checks(same: bool) -> int:
 	var fails: int = 0
 	var checks: Array = [
 		["the replay through the game scene ends on the plain replay's state", same],
 		["the game's events were collected", seen.any(func(r): return r[1] == "game")],
 		["what asked the flash register was collected", seen.any(func(r): return r[1] == "asked the flash register")],
+		["the printed match record replays to the same final state", _reread(record_line(rp)) == want_final],
 		["ranges are read, and a backwards or odd one is refused", parse_ranges("1-2,5-9").size() == 2 and parse_ranges("9-5").is_empty() and parse_ranges("x").is_empty()],
 		["a range lists only what is within its margin, in tick order, counting the frequent ones", "\n".join(PackedStringArray(lines_for([[50, "game", "damage:x"], [51, "game", "damage:x"], [60, "game", "tier_up"], [55, "game", "ko"], [99, "game", "ko"], [56, "camera", "split screen opens"]], 50, 60, 5))) == "    game: damage:x x2; ko at 55; tier_up at 60\n    camera: split screen opens at 56\n    asked the flash register: nothing"],
 	]
