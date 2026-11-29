@@ -119,6 +119,7 @@ var _crowd_mats: Array = []          # this pane's crowd material for each chunk
 var _bld0: MultiMesh                 # row 0, in front of the fighter plane: its own MultiMesh (bodies by row-0 index, then the other parts)
 var _parts: Array = []               # per building: its parts as it stands whole (RenderShapes.parts), the body first; shared by panes
 var _inst: Array = []                # per building: each part's instance in its MultiMesh (PackedInt32Array, the body's first)
+var _back := PackedFloat32Array()    # per building: how far back of its sim place it is drawn (_find_back; 0 for nearly all), shared by panes
 var _look := PackedInt32Array()      # per building: its district's look
 var _city := PackedFloat32Array()    # per building: its city look for building.gdshader (RenderShapes.city_code; 0: none)
 var _n_inst: int = 1                 # instances in _bld
@@ -348,6 +349,7 @@ func _bs_share(S: SimState) -> bool:
 	if source == null:
 		ground.rebuild(S)
 		_make_props(S)
+		_find_back(S)
 		water_fill.clear()
 		_water_cues.clear()
 		if cover_on:
@@ -359,6 +361,7 @@ func _bs_share(S: SimState) -> bool:
 		_bld = source._bld
 		_parts = source._parts
 		_inst = source._inst
+		_back = source._back
 		_look = source._look
 		_city = source._city
 		_n_inst = source._n_inst
@@ -1510,6 +1513,67 @@ static func _foot_dirty(dirty: PackedByteArray, b) -> bool:
 	return false
 
 
+## Two footprints that overlap with their front walls on one line fight for the same depth: which of the two is drawn turns as the camera creeps, and the whole
+## shared wall strobes (the town plan stands a building it found no room for on top of another: VFX, 2026-11-28, 14 flashes a second in the signature scene).
+## The smaller one (by frontage, width times height) is drawn COPLANAR_BACK units behind the bigger one's front. A draw rule only: the sim's box stays where it is.
+const COPLANAR_NEAR: float = 4.0      # fronts nearer than this fight (every wall of a row is on one line, so such a pair is usually exactly 0 apart)
+const COPLANAR_BACK: float = 8.0      # ... and this is enough to tell apart at the farthest row and the widest zoom
+
+
+func _find_back(S: SimState) -> void:
+	var n: int = S.buildings.size()
+	_back = PackedFloat32Array()
+	_back.resize(n)
+	var x := PackedFloat64Array()
+	var front := PackedFloat64Array()
+	x.resize(n)
+	front.resize(n)
+	var wmax: float = 0.0
+	for bi in range(n):
+		var b = S.buildings[bi]
+		var zd: Vector2 = _depth(b)
+		x[bi] = float(b.g.x) if RenderTileGround.on else b.x   # where _set_building draws it
+		front[bi] = (float(b.g.z) if RenderTileGround.on else zd.x) + 0.5 * zd.y
+		wmax = maxf(wmax, b.w)
+	var by_x: Array = range(n)
+	by_x.sort_custom(func(i, j): return x[i] < x[j] or (x[i] == x[j] and i < j))
+	# Each building's neighbours whose walls overlap its own along the line by more than a unit.
+	var near: Dictionary = {}
+	for ii in range(n):
+		var i: int = by_x[ii]
+		for k in range(1, n):
+			var j: int = by_x[(ii + k) % n]
+			var dx: float = absf(SimWrap.sdx(x[i], x[j]))
+			if dx > wmax:
+				break
+			if dx < 0.5 * (S.buildings[i].w + S.buildings[j].w) - 1.0 and absf(front[i] - front[j]) < COPLANAR_BACK * 3.0:
+				if not near.has(i):
+					near[i] = []
+				if not near.has(j):
+					near[j] = []
+				near[i].append(j)
+				near[j].append(i)
+	# The biggest first; each one after it steps back from any bigger neighbour already placed on its line.
+	var order: Array = near.keys()
+	order.sort_custom(func(i, j):
+		var a: float = S.buildings[i].w * S.buildings[i].h
+		var c: float = S.buildings[j].w * S.buildings[j].h
+		return a > c or (a == c and i < j))
+	var placed: Dictionary = {}
+	for i in order:
+		var f: float = front[i]
+		for _try in range(4):
+			var moved: bool = false
+			for j in near[i]:
+				if placed.has(j) and absf(f - float(placed[j])) < COPLANAR_NEAR:
+					f = float(placed[j]) - COPLANAR_BACK
+					moved = true
+			if not moved:
+				break
+		placed[i] = f
+		_back[i] = front[i] - f
+
+
 ## A building's depth: [centre z, footprint depth] from the sim (B1), or the old render-side place if it has none.
 static func _depth(b) -> Vector2:
 	if b.d > 0.0:
@@ -1615,6 +1679,8 @@ func _set_building(S: SimState, bi: int, b, h: float) -> int:
 	var zd: Vector2 = _depth(b)
 	# The tile ground turns a building with the planet from its plan's place (globe_m), x and depth both; b.z is the sim's pose, which has already swung.
 	var zc: float = float(b.g.z) if RenderTileGround.on else zd.x
+	if bi < _back.size():
+		zc -= _back[bi]   # a wall on another's line stands back (_find_back)
 	var d: float = zd.y
 	var foot: Vector2 = _foot[bi]
 	var standing: bool = b.alive
