@@ -575,6 +575,9 @@ const TILE_PLACE_EASE: float = 1500.0      # ... easing out over this
 ## The tile water sheet's tiles end at their edge, with no skirt: the ground's skirt (hung down to hide cracks) lay under the sea's translucent
 ## surface as a second layer of water, and read as lighter tile-shaped slabs (Orb's "large cubes of water", the 17:43 match's harbour bay).
 const TILE_WATER_EDGE: bool = true
+## No street paint on the tile ground under the sea: a district's lanes and paved lots reached the bay's bed in the near ladder rows, and
+## through the water they read as stepped slabs (Orb's 17:43 match, the harbour bay).
+const TILE_STREET_DRY: bool = true
 const TILE_PLACE_DEPTH: float = 3400.0     # ... and this deep
 const TILE_LIFT_FROM: float = 75.0         # the lift fades with height over the sim's ground (bend.gdshaderinc globe_place keeps the same numbers)
 const TILE_LIFT_TO: float = 150.0
@@ -605,6 +608,9 @@ const BOWL_FEET_REACH: float = 300.0    # a bowl this far past its reach from a 
 const BOWL_FEET_LIFT: float = 30.0      # a body this near the ground stands in a bowl dug under it: drawn open at once
 const TILE_BOWL_FRAMES: int = 15
 const TILE_BOWL_OPEN: float = 0.25
+## The tile water sheet's depth in two bytes of the ids texture (RenderTileField.WET_STEP steps, to 262,140), not one (to 1,020): a crater in a sea
+## bed deeper than 1,020 holds water at the sea's level, and in one byte its sheet stood under the sea in node-sized steps (Orb's "cubes of water").
+const WET_DEEP: bool = true
 ## Art's crater (docs/art/crater-look.md). CRATER_RINGS: depth of the lip, the outer wall's end, the inner wall's end; below .w of slope it's floor.
 ## CRATER_STEPS: the inner ring's step on the outer's tone, the floor's on the subsoil's shade, a floor stripe's half-step, a stripe's width in nodes.
 const CRATER_RINGS := Vector4(6.0, 40.0, 120.0, 0.12)

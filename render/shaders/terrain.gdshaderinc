@@ -227,7 +227,7 @@ void fragment() {
 	if (lk < 0 && v_base < sea_base && v_h < sea_base) {
 		c = mix(sea_floor.rgb * tk, c, v_s);
 #ifdef TILE_GROUND
-	} else if (v_street > 0.001 && length(v_grad) < rock_slope.x) {   // no paint on a slope it would streak down
+	} else if (v_street > 0.001 && length(v_grad) < rock_slope.x && (street_dry < 0.5 || v_base >= 0.0)) {   // no paint on a slope it would streak down, nor under the sea (TILE_STREET_DRY)
 #else
 	} else if (v_street > 0.001) {
 #endif

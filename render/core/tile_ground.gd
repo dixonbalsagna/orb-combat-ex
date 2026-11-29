@@ -32,6 +32,7 @@ var _scar_tex: ImageTexture
 static var near_floor: bool = RenderLook.NEAR_FLOOR   # the near ground's darkest step lifted (RenderLook.NEAR_FLOOR). --nonearfloor to compare
 static var fore_relief: bool = RenderLook.FORE_RELIEF   # the near ground keeps its relief (RenderLook.FORE_RELIEF). --noforerelief to compare
 static var water_edge: bool = RenderLook.TILE_WATER_EDGE   # the water's tiles end at their edge (RenderLook.TILE_WATER_EDGE); --nowateredge
+static var street_dry: bool = RenderLook.TILE_STREET_DRY   # no street paint under the sea (RenderLook.TILE_STREET_DRY); --nostreetdry
 static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
 static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
 static var gen: int = 3                 # the world it draws: 3 a field world, on the sim's frame; --tilegen=2 the gen 2 ring, to compare
@@ -480,6 +481,7 @@ func _make_tiles() -> void:
 	mat.set_shader_parameter("near_floor_k", RenderLook.NEAR_FLOOR_K)
 	mat.set_shader_parameter("near_floor_band", RenderLook.NEAR_FLOOR_BAND)
 	mat.set_shader_parameter("crater_look", 1.0 if crater_look else 0.0)
+	mat.set_shader_parameter("street_dry", 1.0 if street_dry else 0.0)
 	mat.set_shader_parameter("scar_look", RenderLook.SCAR_LOOK)
 	mat.set_shader_parameter("scar_fringe", RenderLook.SCAR_FRINGE)
 	mat.set_shader_parameter("ice_cap", RenderLook.TILE_ICE_CAP)

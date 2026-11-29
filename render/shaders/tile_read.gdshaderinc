@@ -33,6 +33,7 @@ uniform float fore_tone_ramp = 240.0;  // RenderLook.FORE_TONE_RAMP: the depth o
 uniform float near_floor = 1.0;        // the near ground's darkest step lifted (RenderLook.NEAR_FLOOR)
 uniform float near_floor_k = 0.7;      // RenderLook.NEAR_FLOOR_K: the floor, as a share of the pixel's own mid tone's value
 uniform float near_floor_band = 400.0; // RenderLook.NEAR_FLOOR_BAND: how far behind the fighter plane it reaches, ramped
+uniform float street_dry = 1.0;   // RenderLook.TILE_STREET_DRY: no street paint on ground under the sea
 uniform float fore_flat_span = 60.0;   // RenderLook.FORE_FLAT_SPAN: held this far under its own height, the ground is lit flat
 uniform float fore_tone = 1.0;   // one tone in front of the plane (RenderTileGround.fore_tone)
 
@@ -85,7 +86,8 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
 	float h11 = tile_h(i0 + ivec2(1, 1), layer);
 	h = f.x + f.y <= 1.0 ? h00 + f.x * (h10 - h00) + f.y * (h01 - h00) : h11 + (1.0 - f.x) * (h01 - h11) + (1.0 - f.y) * (h10 - h11);
 	ic = ivec2(floor(dg + 0.5));
-	wet = texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).g * 255.0 * 4.0;
+	vec2 wq = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).gb * 255.0 + 0.5);
+	wet = (wq.x + 256.0 * wq.y) * 4.0;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
 }
 
 // The ground's change from the bowls at a planet direction: WorldCrater.profile, the sim's own shape.

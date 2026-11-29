@@ -55,6 +55,7 @@ var _stamp := PackedInt32Array()     # layer -> the frame it was last wanted
 var _hs: Array = []                  # layer -> its heights (PackedFloat32Array)
 var _wanted: Dictionary = {}         # tile key -> distance, this frame's
 static var _vclock: int = 0             # a capture's clock (steady_fill): it runs by the work done, so a reel's fill is the same every run
+static var wet_deep: bool = RenderLook.WET_DEEP   # the depth in two bytes (RenderLook.WET_DEEP); --nowetdeep for one
 static var steady_fill: bool = false   # a capture's frames are slow by nature: its fill doesn't lean on the frame time, so a reel shows what play shows
 var frame_room: bool = true          # the frame is under its target: the fill may take its urgent budget
 var _off_stale_at: int = -1000000
@@ -534,7 +535,9 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 			_job_any_wet = true
 		var o: int = _job_at * 4
 		_job_c[o] = r[1]
-		_job_c[o + 1] = clampi(int(wet / WET_STEP + 0.5), 0, 255)
+		var wq: int = clampi(int(wet / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
+		_job_c[o + 1] = wq & 255
+		_job_c[o + 2] = wq >> 8   # the depth's high byte (WET_DEEP): 0 under 1,020
 		_job_c[o + 3] = 255
 		_job_at += 1
 		spend(RenderLook.TILE_STEADY_NODE_US)

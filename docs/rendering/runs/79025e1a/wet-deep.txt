@@ -1,0 +1,17 @@
+# deep water (Rendering, 2026-11-28) on main 79025e1a: w0 = main, w1 = main + the change (scratch wet_deep.py, sha1 7b3f991e); or4 = or1 + the change; wr = w1 + Tools' replay entry
+wet deep applied
+the diff: 74 lines, sha1 9e00bc07
+patched C:/Users/<user>/AppData/Local/Temp/claude/C--Users-<user>-Documents-Claude-Proj-Breakers-Like/60bff52c-aca9-42c4-84d7-962a03e56ad3/scratchpad/ln/wr/render/core/main.gd
+wet deep applied
+or4 import errors 0, export errors 0; pck yes
+w0 import errors 0, export errors 0; pck yes
+w1 import errors 0, export errors 0; pck yes
+wr import errors 0, export errors 0; pck yes
+golden.json: w1 byte-identical to w0 (both re-made)
+render gates on w1 (the EP's runs through the launcher): exit 0 in 24 of 24
+seam_sweep exit 0 ground_check exit 0 feet_check exit 0 flight_check exit 0 feet_check_small exit 0 flash_check exit 0 determinism exit 0 pane_check exit 0 lane_check exit 0 determinism_intro exit 0 drawn_check exit 0 ground_link_check exit 0 feet_check_big exit 0 cue_check exit 0 patch_check exit 0 shape_check exit 0 sky_check exit 0 flash_reg_check exit 0 depth_check exit 0 open_check exit 0 after_check exit 0 hud_words_check exit 0 stage_check exit 0 validate exit 0 DONE 
+shader errors in the gate logs: 0
+w1 page console (card): shader errors 0, never ready 0
+# Orb's 17:43 replay, the bay, 20,400 to 21,060 every 60 (blackbox-clip --max 25000), on or4 = 0.1.1 + replay entry + fore-relief + the change:
+  with WET_DEEP and with ?nowetdeep=1: 12 pictures each, 0 pixels differing by more than 12 in all 12 (the bay's slabs are not the cap)
+  or5 (0.1.1 + scratch water debug dbgw=2: red = depth at the cap, yellow = water over a unit above the sea): no red, no yellow node in the 12

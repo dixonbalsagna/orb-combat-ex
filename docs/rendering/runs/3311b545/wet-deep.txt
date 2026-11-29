@@ -1,0 +1,14 @@
+# wet-deep (Rendering, 2026-11-28): the tile water sheet's depth in two bytes. p0 = main 3311b545, p2 = p0 + wet_deep.py (the bay replays are in runs/79025e1a/wet-deep.txt)
+place_dry.diff: 76 lines, sha1 7cf5bf47; wet_deep2.diff: 74 lines, sha1 9e00bc07
+p0 import errors 0, export errors 0; pck yes
+p2 import errors 0, export errors 0; pck yes
+golden.json: p2 byte-identical to p0
+render gates on p2: exit 0 in 24 of 24; shader errors in the logs 0
+# card console and collapse (worst of 4 readings, 960x540 and 1024x768, scale 1 and 2), medium
+p2 page console (card): shader errors 0, never ready 0
+## p0 (col_p0)
+collapse-normal: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 736s, worst of 4 readings (960x540 at scale 1)
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 710s, worst of 4 readings (1024x768 at scale 1)
+## p2 (col_p2)
+collapse-normal: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 738s, worst of 4 readings (960x540 at scale 1)
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 709s, worst of 4 readings (1024x768 at scale 1)
