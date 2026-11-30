@@ -137,7 +137,7 @@ The runner draws in software (SwiftShader). Until Rendering's `building-swiftsha
 
 **A lead if the nightly times out again** (it did on collapse-normal on 11-27): Mesa's software drivers on the same runner (Chrome with `--use-angle=vulkan` or `gl-egl`) took 53 to 70 s where SwiftShader took 178 s for the same one-frame job, boot and skipped ticks included, and drew a frame within 0.9% of SwiftShader's (run 46198189178; per-tick speed not measured).
 
-## Read and passing are two facts (2026-11-30)
+## Read and result are two facts (2026-11-30)
 
 The daily player watch used to ask for the last **successful** run. One known red clip therefore made it say that no reading was being kept current, which was false. Now:
 
