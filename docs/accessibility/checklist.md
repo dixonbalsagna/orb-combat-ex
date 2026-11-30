@@ -4,7 +4,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 
 ## How to mark it
 
-- **main** column: what main does. **Read from the code and data only: no script was run and nothing was played.** First marked at 31e7813d. On 2026-11-30, at 23aa0098, rows C6, C14, C15, P4, V8, V9, M3, H1 and U3 were marked again; the rest stand as first read.
+- **main** column: what main does. **Read from the code and data only: no script was run and nothing was played.** First marked at 31e7813d. On 2026-11-30, at 23aa0098, rows C6, C14, C15, P4, V8, V9, M3, H1 and U3 were marked again, and at c7fe144f rows C5, C14, V1, V2, V8 and H4; the rest stand as first read.
   - **PASS** = built, and found in the code.
   - **FAIL** = something is there and it does not do the job.
   - **MISSING** = not there.
@@ -12,7 +12,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
   - **UNPROVEN** = only a screen, ears or a person can tell. It counts as not passed until the candidate record says otherwise.
 - **cand.** column: filled in on the candidate, with the record's folder.
 - **Settings** means: pause (**P**, or **Start** on a pad) then Settings, or Settings from the start menu. Rows named below are the words on screen.
-- **Scripts** run as `bash tools/godot-run.sh --headless --path . --script res://<path>`. `restart_check` and `report_pad_walk` run as their file headers say. Of the scripts named here only `restart_check` runs in CI, so the others need a run for the candidate record.
+- **Scripts** run as `bash tools/godot-run.sh --headless --path . --script res://<path>`. `restart_check` and `report_pad_walk` run as their file headers say. Of the scripts named here only `restart_check` and `text_size_check` run in CI, so the others need a run for the candidate record. I have not read CI's results.
 - Not covered here: the flashing readings (gates G4, G5, G21), phones (parked, ADR 0011), languages (`l10n-plan.md`), screen reading aloud (not planned for this package).
 
 ## 1. Controls
@@ -23,7 +23,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 | C2 | Remap a pad | Same, with the pad | Rebind Light to another button; same result. `remap_test.gd` | PASS | |
 | C3 | Remap player two separately | Remap player 2's controls (shown with two players) | Change P2's Light; P1's is unchanged | PASS | |
 | C4 | Choices survive closing the game | `user://` saves | `ui/tools/restart_check.gd`, both phases | PASS | |
-| C5 | Prompts show the player's real buttons | Hints, how to play (`docs/controls/prompt-glyphs.md`) | After C1, press F1: the new key is shown | PASS | |
+| C5 | Prompts show the player's real buttons and keys | Hints, how to play, the teaching line (`docs/controls/prompt-glyphs.md`, `docs/ui/keyboard-words.md`) | After C1, press F1: the new key is shown. On a keyboard the beam teaching line and the legend name keys, not pad buttons | PASS | |
 | C6 | Hold or toggle: guard, energy, power, manoeuvre, charging | Settings → Controls, the "hold or toggle" rows. Transform's row is not listed while forms are off | Set Guard to Toggle, tap guard: he stays guarding until a second tap. `sim/input/test/hold_toggle_test.gd` | PASS | |
 | C7 | Strike stick: hold or toggle | Controls → Strike style | Toggle: push the strike stick to charge, push again to throw. `strike_hub_test.gd` | PASS | |
 | C8 | Charged face-button blows without holding | Latched charge, Charges off (written, but hidden while `three_strengths` is off) | Look for the rows in Settings → Controls: they are not listed | FAIL | |
@@ -32,7 +32,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 | C11 | A simpler layout | Controls → Controller layout: Simple | The legend shows the short set; the game picks heavy, mode and specials | PASS | |
 | C12 | A whole match with one hand | Any mix of C9 to C11 | A person finishes a match one-handed, each hand in turn | UNPROVEN | |
 | C13 | No outcome needs fast mashing | Beam struggle (Beam struggle push), flurries | A person wins and loses a struggle tapping at about three a second | UNPROVEN | |
-| C14 | No setting is listed that does nothing | `docs/ui/settings-hidden-rows.md` | Open every Settings section: Captions, Brace style, the ring rows, Place names, Info flashes, Transform hold or toggle, Show recipe, Keep tutorial hints up, Unlock all cosmetics and (on PC) the touch rows are not listed | PASS | |
+| C14 | No setting is listed that does nothing | `docs/ui/settings-hidden-rows.md` | Open every Settings section: Captions, Brace style, the ring rows, Place names, Info flashes, Transform hold or toggle, Show recipe, Keep tutorial hints up, Unlock all cosmetics, Music volume (while music is off) and (on PC) the touch rows are not listed | PASS | |
 | C15 | One slip of a key cannot restart or change the match | `render/core/main.gd` `dev_keys_on`; `dev_keys` is false on main | In a release export press **N**, **T**, **Y**, **F2 to F4**, **F6 to F11** and **Alt** combinations: nothing happens. `render/tools/dev_keys_check.gd`. A debug export, or a build with `dev_keys` on, still has them | PASS | |
 
 ## 2. Pausing
@@ -50,14 +50,14 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 
 | ID | Item | Where | How to test | main | cand. |
 | :-- | :-- | :-- | :-- | :-- | :-- |
-| V1 | Bigger text | Settings → Accessibility → Text size: Normal, Large, Larger | Choose Larger: menus and HUD grow, nothing ends in "...". `ui/tools/text_size_check.gd` | PASS | |
-| V2 | Menus readable at 1280x720 | All menus | `text_size_check.gd` (includes 720); `screen_sweep.gd -- --size=1280x720`; a still of each menu | UNPROVEN | |
+| V1 | Bigger text | Settings → Accessibility → Text size: Normal, Large, Larger | Choose Larger: menus and HUD grow, nothing ends in "...", Launch camera's help included. `ui/tools/text_size_check.gd` (in CI) | PASS | |
+| V2 | Menus readable at 1280x720 | All menus | `text_size_check.gd` (Settings and the start menu fit at every step, 720 included); `screen_sweep.gd -- --size=1280x720`; a still of each menu, read by eye | UNPROVEN | |
 | V3 | Menus readable on a Deck (1280x800) | All menus | `screen_sweep.gd -- --size=1280x800`: no text under 12 px. UI reports none, on the demo build, not the game (`docs/ui/screen-sweep.md`) | UNPROVEN | |
 | V4 | Readable on the real Deck screen | A friend's Deck | They read the start menu, Settings and the HUD at arm's length | UNPROVEN | |
 | V5 | Text contrast over the 3D | HUD and menus | A measured ratio of 4.5:1 or better for each text role, on the brightest and darkest scenery. No measure or target exists | MISSING | |
 | V6 | Colour-blind presets | Accessibility → Color-blind mode: off, protan, deutan, tritan | Choose each: wear, stance, mood and fighter colours change. `ui/tools/hud_check.gd` | PASS | |
 | V7 | No cue by colour alone | Every HUD mark | Stills in grey: stances, wear and the two fighters still tell apart | UNPROVEN | |
-| V8 | Find your own fighter | Display → Mark my fighter (default Always) | With `minimal_hud` on, no marker is drawn over your fighter; the setting only decides the arrow at the screen's edge. The row's help still promises a marker over the fighter | FAIL | |
+| V8 | Find your own fighter when off screen | Display → Mark my fighter (default Always) | Fly far apart: an arrow in your color at the edge points to your fighter, and the help says so. No marker is drawn over a fighter (ADR 0010); telling the two apart on screen is V7 | PASS | |
 | V9 | Thicker damage rings | Damage ring thickness; Always show damage rings (not listed while `minimal_hud` is on) | No damage ring is drawn, so there is nothing to thicken. How well damage reads without rings is part of V7 | N/A | |
 
 ## 4. Motion and flashing
@@ -79,7 +79,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 | H1 | Spoken or shouted lines are shown as text | `data/narrative/live_barks.json` has `enabled: false`; the Captions row is not listed while it is | Play a match: no line ever appears. There is no voice acting either | MISSING | |
 | H2 | Grunts and effort sounds captioned | Audio's cues | With sound off, a heavy hit shows no caption | MISSING | |
 | H3 | Named captions for key moments | Accessibility → Cue captions (default off) | On: a beam struggle and an opening are named at the bottom edge | PASS | |
-| H4 | Volume controls | Sound → Master, Effects, Voice | Set each to 0%: it is silent. `restart_check.gd` covers that volume stays | PASS | |
+| H4 | Volume controls | Sound → Master, Effects, Voice (Music volume appears when music is on) | Set each to 0%: it is silent. `restart_check.gd` covers that volume stays | PASS | |
 | H5 | Mono sound | Sound → Mono sound | On: a sound from one side is in both ears (with headphones) | UNPROVEN | |
 | H6 | Play with the sound off | The whole match | A person plays muted and misses nothing they need, an incoming beam included | UNPROVEN | |
 | H7 | A visual warning for an incoming beam | Beam alerts section (hidden: `answer_alert` is off) | Settings shows no Beam alerts rows | MISSING | |
@@ -96,11 +96,10 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 
 ## What to route: every FAIL and MISSING
 
-Sizes as in the A2 page: S about 0.25M tokens, M 1.2M, L 4M. "First" marks what I would do before the friends' package.
+Sizes as in the A2 page: S about 0.25M tokens, M 1.2M, L 4M.
 
 | ID | Line | Owner | Size |
 | :-- | :-- | :-- | :-- |
-| V8 | **First.** Make the Mark my fighter help say what it now does (the arrow at the screen's edge), or draw something that ADR 0010 allows | UI | S |
 | C8 | Bring back Latched charge and Charges off if a held button charges in this build; if none does, say so and close the row | Controls, then UI | S to M |
 | H1 | Turn the fighters' lines on, shown as text, or accept that the package has none | Narrative, Encounter | M |
 | H2 | A caption tag for the grunts and the heavy sounds | Audio, UI | M |
@@ -110,6 +109,8 @@ Sizes as in the A2 page: S about 0.25M tokens, M 1.2M, L 4M. "First" marks what 
 | U4 | Practice mode (already on the start menu as "coming") | UI, Encounter, Game Design | L |
 
 Small wording fix with no row of its own: the Vibration help still says it buzzes only for "you can transform"; it now switches off every rumble (UI, S).
+
+Also small: How to play shows a keyboard player no Beam row (`docs/ui/keyboard-words.md`, rows 7 and 8; the wording is ready) (UI, S).
 
 To keep for later: when brace goes live, a pad needs a default brace button before "Button only" is offered (`swing-motion.md`).
 
