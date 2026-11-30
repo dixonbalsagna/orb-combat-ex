@@ -95,7 +95,19 @@
       "desc": "An event window: the end of the first beam struggle (needs Encounter's clash-end park, beamStruggle.endEvent on).",
       "scene": "clash", "event": { "name": "beam_clash_end", "nth": 1, "before": 240, "after": 90 }, "needs": "Encounter's clash-end park with its switch on"
     },
-    "flight-zip": { "desc": "Flight strike, the zip: hold LT with the left stick at nothing, press a face button; straight in, the blow, straight back.", "pending": true, "needs": "Controller vision section 2: the flight strike dispatcher (Encounter) and a scene that holds LT and presses X, Y or B up close" },
+    "transformation": {
+      "desc": "Shot list: a fighter changes form during a fight (computer against computer, forms made ready by the scene).",
+      "scene": "transform", "strip": false, "event": { "name": "transform", "nth": 1, "before": 45, "after": 120 }
+    },
+    "crater": {
+      "desc": "Shot list, still: a beam leaves a crater. One picture, 45 ticks after the crater event (a before of -45 starts the window there).",
+      "scene": "signature", "strip": false, "format": "png", "step": 1, "event": { "name": "crater", "nth": 1, "before": -45, "after": 45 }
+    },
+    "exchange-with-hud": {
+      "desc": "Shot list, still: a close exchange of two players with the HUD on, so a viewer sees what the player reads. The HUD shows the placeholder names.",
+      "scene": "mash", "words": "planet=7&meteor=loud&tiles=1&blackbox=off", "strip": false, "format": "png", "step": 1, "event": { "name": "cue:blow", "nth": 12, "before": 0, "after": 0 }
+    },
+    "flight-zip":{ "desc": "Flight strike, the zip: hold LT with the left stick at nothing, press a face button; straight in, the blow, straight back.", "pending": true, "needs": "Controller vision section 2: the flight strike dispatcher (Encounter) and a scene that holds LT and presses X, Y or B up close" },
     "flight-line": { "desc": "Flight strike, the line: LT held, left stick toward them, a face button; through them, striking as you pass, landing on their other side.", "pending": true, "needs": "Controller vision section 2: the flight strike dispatcher and the line path" },
     "flight-arc": { "desc": "Flight strike, the arc: LT held, left stick up or down, a face button; a real loop round them, over or under, striking at the top or bottom.", "pending": true, "needs": "Controller vision section 2: the loop path (Simulation grant) and the dispatcher" },
     "flight-parting-shot": { "desc": "Flight strike, the parting shot: LT held, left stick away, a face button; the blow, then out further than the start.", "pending": true, "needs": "Controller vision section 2: the dispatcher and the parting-shot path" },
