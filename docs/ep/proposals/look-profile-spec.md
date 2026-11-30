@@ -590,7 +590,7 @@ One record ties them, `fighter.made/1` in `user://fighters.json`: `{ "id", "name
 | Energy cells | One authored form a cell: the lob's level-2 form, the grab's look and payoff, the trap's kind | Speed, arc and damage, inside E81 | Which press does what, wind-ups, the energy table, collateral |
 | Beam | A shape, as one entry that carries its width, sweep, end and struggle trait together. **On a made fighter the aura grows it** and the maker may pin it (see "The beam on a made fighter") | Width, reach and sweep: whole steps that sum to zero | The struggle's rules and push; the variant by biome |
 | Signature, finisher | One authored frame each | None | How it plays by biome, altitude and stance (pillar 7); the finisher's beats and contest |
-| Body | The rally rule (one of five) | Health, speed, damage: steps that must sum to zero | The wounds model, the power ladder, the meters |
+| Body | The rally rule (one of five) | Health, speed, damage: steps that must sum to zero. Size: a table per form (see "Size on a made fighter") | The wounds model, the power ladder, the meters |
 
 **How a made fighter stays fair and deterministic online:**
 
@@ -699,6 +699,20 @@ Read together: the beam is one of the game's shape families, the aura grows it b
 - **Rolling the aura** changes how a fighter the player has learned fights. The preview and the pin are the guards.
 
 **No question in this section is open for Orb.** Their L3 answer is still owed.
+
+### Size on a made fighter: build, once it touches the fight
+
+**Orb's question** (2026-11-30, `docs/ep/vision.md`): "can changing the size of the character model be reliably implemented? with diminishing returns on the upper limit I think it would be cool if a player could seek out upgrades to their character size that each transformation attains."
+
+**Yes, and it belongs to the build.** From Simulation's `docs/sim/size-feasibility.md` and Animation's `docs/animation/size-scale-note.md`, both paper notes with nothing run.
+- **Why build and not look.** Size that only changed the picture would be look. Size that changes reach and how big a target you are can change who wins, so it sits in the build: inside the setup and its hash, checked, and refused out of bounds.
+- **The data is a table, one number per form, written out in full.** The creator works out the shrinking steps when a size upgrade is taken; a match only looks the number up. The toy's curve is size = 1 + cap x (1 - 0.5 ^ steps), so each step adds half as much as the one before.
+- **Bounds.** Simulation's schema bounds are 0.85 to 1.3, with 1.0 to 1.2 recommended across a ladder. Animation says to start the top at 1.15: past about 10% difference between two fighters the tie-up is the first thing to break, then throws, then head-height strikes near 25%. The toy's top is 1.15.
+- **The game's own fighters stay at 1.0** and play bit for bit as today.
+- **What follows size:** 15 to 20 body sites (hit area, chest height, how close bodies stand, melee and grab reach). The world's scale and the distances between fighters do not.
+- **Uniform only.** Longer limbs are out for now (Animation).
+- **Balance is unpriced.** Bigger means longer reach and a bigger target. Game Design prices a step when the build is designed.
+- **When.** After the alpha: two or three windows across five or six owners, as one more field in stage 3.0's build. Until then the character toy shows size on screen only, and says so on its sheet.
 
 ### Risks
 
