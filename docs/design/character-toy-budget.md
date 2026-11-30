@@ -17,7 +17,7 @@ For the stand-in's character toy (directive item 7, outline sections 3 and 4) an
 | 4 | a second effect, a reach the move didn't have, or a new slot | tether, ankle wheel, seeker, chain |
 | 5 | a change of the move's job | none on the list yet; keep 5 rare |
 
-- **A stiff trade-off takes a step off:** scatter, twin lay and guard crack are 2, not 3.
+- **A stiff trade-off takes a step off:** scatter, twin mines and guard crack are 2, not 3.
 - **A grab is its three parts added up,** so a grab runs from 3 to 11.
 - **Frames and generated parts aren't on Combat's list.** A signature or finisher frame counts 3, and all frames are alike, so a frame swap is free on the bar. Locking a generated part costs 1; re-rolling one is free (G).
 - **These steps are the rule.** Combat's list sets each part's number on them.
@@ -39,8 +39,8 @@ That's 35 points of room. At about six takes a run averaging 3 points, a first r
 - **Price: the plain sum,** with nothing extra for stacking. The budget is the limit. Spark mine, seeker, heavy charge and scatter come to 1 + 4 + 3 + 2 = 10, the whole budget. Orb's three mine wishes fit on one mine, and nothing else does.
 - **Limit: three techniques a move,** each once.
 - **Some don't share a move (G, Combat to confirm):**
-  - One way of moving: seeker, ground runner or hanging lay.
-  - One way of multiplying: scatter, chain or twin lay. Every blast still counts toward the shared flare count, and a screen of small blasts stops reading.
+  - One way of moving: seeker, ground runner or hanging mine.
+  - One way of multiplying: scatter, chain or twin mines. Every blast still counts toward the shared flare count, and a screen of small blasts stops reading.
 - **Trade-offs stack too.** Damage factors multiply. The total on an open fighter stays between 0.5 and 1.5 of the base's, and arming never takes more than twice the base's time (G for both). A card that would break either isn't offered. For example, low glow, wide trip and chain come to 0.42, so the third of them isn't offered.
 - **Grabs don't stack.** Each grab has one catch, one hold and one release. More grabs means more slots.
 
