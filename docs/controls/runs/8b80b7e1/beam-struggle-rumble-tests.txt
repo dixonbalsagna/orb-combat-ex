@@ -1,0 +1,23 @@
+Controls: the beam-struggle-rumble park with the grab-and-charges fold, on main 8b80b7e1 plus the patch. 2026-11-28.
+Headless through tools/godot-run.sh, one at a time, below normal priority.
+
+charge_lost_test : charge_lost_test: 45 checks, 0 failed
+beam_trial_rumble_test : beam_trial_rumble_test: 25 checks, 0 failed
+impact_haptics_test : impact_haptics_test: 58 checks, 0 failed
+stage_haptics_test : stage_haptics_test: 30 checks, 0 failed
+stage_cue_test : stage_cue_test: 25 checks, 0 failed
+full_send_haptic_test : full_send_haptic_test: 14 checks, 0 failed
+refusals_test : refusals_test: 97 checks, 0 failed
+refusal_cue_test : refusal_cue_test: 52 checks, 0 failed
+brake_ready_test : brake_ready_test: 15 checks, 0 failed
+push_stick_test : push_stick_test: 34 checks, 0 failed
+inert_knock_test : inert_knock_test: 11 checks, 0 failed
+stick_feel_test : stick_feel_test: 142 checks, 0 failed
+strike_hub_test : strike_hub_test: 63 checks, 0 failed
+Re-run after the last two edits (the plant's phone length; the live-director rows added):
+haptics_test: 80 checks, 0 failed
+grab_charge_rumble_test: 32 checks, 0 failed
+
+Control: the hub broken on purpose (the lunge condition removed, the pulse's 4 ticks cut to 1): grab_charge_rumble_test 28 checks, 10 failed (before the live-director rows were added).
+First run of haptics_test: 80 checks, 1 failed (the plant tick buzzed a phone like another kind: 22 ms, now 16).
+determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read.gd, sim/world/campaign.gd, sim/world/settlements.gd)

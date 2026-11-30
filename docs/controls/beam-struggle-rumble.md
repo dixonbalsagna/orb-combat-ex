@@ -29,7 +29,7 @@ The same park carries the pad half of Game Design's `grab-and-charges.md` §2d. 
 | A charge in place plants (Encounter's `charge_plant`: `b` at 10 ticks, `stick` at 12) | One light low tick (`charge_plant`: strong 0.3, 35 ms) on the charger's pad, **4 ticks after the plant**, with the charge's look |
 | The button is let go, or a guard or dodge drops the charge, inside those 4 ticks | Nothing: a slow tap never buzzes a charge that vanishes |
 | A stick press from the middle band let go before it planted (a flick that lunges and hits) | No "Hold longer": neither the buzz nor UI's word |
-| A stick charge that planted and was let go before stage 1 | "Hold longer", as before |
+| A stick charge that planted | Nothing new: the stick reaches stage 1 on the tick it plants, so "Hold longer" never follows a plant |
 | A stick press with no lunge (in reach, or far) | "Hold longer", as before |
 
 **How it works.** The hub reads no sim events. `SimHaptics.requests`, which the host already calls for every cue, notes a lunge cue and a plant for the actor's slot, and the hub takes the note with that slot's next intent. The hub holds the pulse for the 4 ticks and drops it if the button is no longer held. No host change and no new data.
@@ -40,4 +40,4 @@ The same park carries the pad half of Game Design's `grab-and-charges.md` §2d. 
 
 `sim/input/test/beam_trial_rumble_test.gd` (switch off is the old mapping; every row above; the gap rules). `haptics_test` knows the three kinds and the one that sustains. **Not tried on a pad by hand; the feel is unproven** until Orb plays the trial.
 
-The grab-and-charges half: `sim/input/test/grab_charge_rumble_test.gd` (every row above through a pad on the hub, plus real 8 and 10 tick stick presses at 6 bh on the live director, switch off and on). `charge_plant` doesn't exist on main, so the plant rows hand the cue in by the shape Encounter gave; **not run against Encounter's re-cut.**
+The grab-and-charges half: `sim/input/test/grab_charge_rumble_test.gd` (every row above through a pad on the hub, plus real 8 and 10 tick stick presses at 6 bh on the live director, switch off and on). The plant rows hand `charge_plant` in by hand. Checked against Encounter's re-cut with real holds on the live director: `runs/bb14dc26/rumble-vs-grab-charge.txt`.

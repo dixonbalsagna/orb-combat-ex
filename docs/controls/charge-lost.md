@@ -18,7 +18,7 @@ Three new pad pulses, **the charger's pad only, nothing on screen, nothing that 
 |---|---|---|---|---|
 | The foe's blow took the charge (a heavy's, a stick strike's, a beam hold's) | `windup` end, source `b`, k 2; `stick_refused` source `hit` or `taken` | `charge_broken` | the thud cut short, then two dying echoes (45, 30, 30 ms) | "Charge broken" |
 | Lost with nobody's blow on it: a stagger, or the brawl's end | `windup` end, source `b`, k 3 | `charge_lapsed` | no punch: a slow sag in two steps (60, 60 ms) | "Charge lost" |
-| A right-stick hold let go of before stage 1, held at least `strike.shortHoldTicks` (6) | the hub's own intent (`rsRelease` at level 0) | `hold_short` | one faint low tap (25 ms) | "Hold longer" |
+| A right-stick hold let go of before stage 1, held at least `strike.shortHoldTicks` (6) (under the grab-and-charges trial, not a press from the middle band that lunged before it planted: `beam-struggle-rumble.md`) | the hub's own intent (`rsRelease` at level 0) | `hold_short` | one faint low tap (25 ms) | "Hold longer" |
 
 "Who took it" is the pair: the foe's blow (`charge_broken`) or nobody's (`charge_lapsed`). A thrown charge (k 1) and a miss (k 4) are the player's own and say nothing; so does a Y (it has no charge), the guard or dodge cancelling a charge (the player's own, `cancel`), and the wait for a free target (`soon`).
 
