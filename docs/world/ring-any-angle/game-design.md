@@ -737,3 +737,13 @@ On `docs/qa/cloud-reports/2026-11-06-city-step-one.md`. First values, unplayed. 
 - the stick held down at a catch gives a down send.
 
 With the rule in, the chain row no longer needs the swing pinned off.
+
+**Follow-up (2026-11-30, Encounter's `docs/director/pending/chase-keep-up/README.md`): a B or a held-down stick always sends him down.**
+- **What Encounter found:** in 5 of 16 probe chains (UPPERCUT sends, swing off), an aimed PROP SMASH that goes up outscored the down send after the player pressed B or held the stick down.
+- **The ruling:** the player's ask wins over the planner's aim. At a tap chase's catch, with B or the stick leaning down, a candidate that doesn't go down is struck, aimed or not. Use the same test as the keep-up strike (`uy` under −0.3 is down), and the same scope (a player's tap chase).
+- **An aimed candidate that goes down keeps its score:** a building or a prop below him is still a fine place to put him, and it's what was asked.
+- Together with the keep-up rule: a neutral stick never goes down, B or a stick held down always does, and the landscape picks the place within that.
+
+**After an UPPERCUT send, chains end at 2 on an aimed catch (X taps): within section 4's base aim of 2 or 3. Accepted.**
+- A prop that answers back is a fair end.
+- QA's re-read counts chain length by send kind across the batch's scenes, not only the probe's. With the swing on, every chain there ending at exactly 2 would be sameness, and that comes back to me.
