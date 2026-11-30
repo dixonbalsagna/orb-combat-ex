@@ -1,0 +1,125 @@
+# The reduced-mode tone compression trial (Rendering, 2026-11-30; the EP's brief). Not proposed: no strength helps across the board, and the trial's table turns near-blacks blue.
+# What was tried: a static tone compression of the world's picture under Reduce flashing only (the HUD and menus are a canvas layer, outside it; normal
+# mode untouched). Every colour's linear luminance Y goes to P + (Y - P)(1 - s), P = 0.18, s = 0.15, 0.25 or 0.35; its RGB scaled by the same ratio
+# (a channel past 1 eased toward the grey of its luminance). A 33-point 3D table (Environment.adjustment_color_correction) on the world pane's
+# WorldEnvironment, chosen by a scratch URL switch (?tonecomp=0..3). Built on main b9aee1ad (tone_comp.py, scratch only, not kept in the repo).
+# Captures 13:07-14:45 on the EP's "PC free", one at a time, after near-sink take 2; the EP's gate s464 ran headless at below normal alongside; no
+# clip was voided as starved. Windows: the cause table's worst reduced clips, rushcity, and the nightly's collapse and clash (clash-night and the
+# signature dropped, the EP's word: they read 0.5 to 1 already), at strength 0 (the trial's own control) and the three strengths.
+
+## The mapping is applied as designed (collapse frame 120, strength 0 against 35%: each pixel's luminance, median by band of its strength-0 luminance)
+Y0 0.00-0.02:  7037 px, observed median 0.065, expected 0.070 (identity 0.010)
+Y0 0.02-0.06:  4941 px, observed median 0.089, expected 0.089 (identity 0.040)
+Y0 0.06-0.12:  8086 px, observed median 0.126, expected 0.121 (identity 0.090)
+Y0 0.12-0.20: 10815 px, observed median 0.143, expected 0.167 (identity 0.160)
+Y0 0.20-0.35: 24719 px, observed median 0.219, expected 0.242 (identity 0.275)
+Y0 0.35-0.60:   721 px, observed median 0.357, expected 0.372 (identity 0.475)
+Y0 0.60-1.01:  1281 px, observed median 0.652, expected 0.586 (identity 0.805)
+# (The top band is mostly the HUD's light text, which is not compressed, so its median sits above the expected value; "expected" is taken at each
+# band's middle, not its median, so the middle bands sit a little under it.)
+
+## Readings, run-pixels worst of 4 (primary / area -15%)
+reduced window (primary / area -15%)               ticks      main (0%)   15%         25%         35%        
+collapse-reduced                                   1-300      1.5 / 1.5   1 / 1.5     2 / 2       3 / 3      
+ai-RIVAL-REFERENCE-107-reduced                     2941-3100  4.5 / 4.5   4 / 5       2 / 4*      2 / 2*     
+clash-reduced                                      1-240      1 / 1       1 / 1       1 / 1       1 / 1      
+ai-104-reduced                                     3481-3620  5 / 5       5 / 5       5.5 / 5.5   5.5 / 5.5  
+ai-PROTAGONIST-REFERENCE-100-reduced               1961-2100  1.5 / 1.5*  1.5 / 1.5*  2 / 2*      1.5 / 1.5* 
+rushcity-reduced                                   641-880    4 / 4       4 / 4       3 / 4       3 / 4      
+signaturedummy-RIVAL-REFERENCE-reduced             4901-5040  3.5 / 4.5   3.5 / 4.5   2.5 / 3.5   4.5 / 4.5  
+ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced   1681-1840  2 / 2       2 / 2       2 / 2.5     1.5 / 2    
+* one reading only: Tools' staged rule reads an AI-seed clip once when its first (960x540, scale 1) primary is under 2.5.
+
+## The three kept clips read alike at every strength (the 960x540 capture at scale 1 and 2: primary / area -15%, and the events)
+ai-RIVAL-REFERENCE-107-reduced   0%  scale 1: 4.5 / 4.5 (69+4.0x, 78-1.7x, 81+1.3x, 85+2.8x, 94-3.3x, 99+2.4x, 104-1.1x, 113+2.7x, 120-3.3x, 128+1.0x, 131-1.0x) | scale 2: 4 / 4.5 (69+4.0x, 78-1.4x, 85+2.0x, 97-3.0x, 101+2.2x, 109-1.9x, 113+3.4x, 119-3.3x, 131-1.0x)
+ai-RIVAL-REFERENCE-107-reduced   15%  scale 1: 4 / 5 (65+1.1x, 71+4.0x, 78-1.3x, 85+2.0x, 97-2.8x, 101+2.2x, 110-1.2x, 113+3.9x, 122-2.9x, 131-1.8x) | scale 2: 4 / 5 (65+1.1x, 71+4.0x, 78-1.3x, 85+2.0x, 97-2.9x, 101+2.3x, 110-1.6x, 113+4.0x, 121-3.1x, 131-1.8x)
+ai-RIVAL-REFERENCE-107-reduced   25%  scale 1: 2 / 4 (65+1.0x, 72+2.0x, 81+1.0x, 85+3.3x, 97-2.8x, 101+1.3x, 113+3.3x, 119-3.4x, 131-1.8x) | scale 2: -
+ai-RIVAL-REFERENCE-107-reduced   35%  scale 1: 2 / 2 (65+1.0x, 81+1.0x, 85+3.2x, 97-2.9x, 104-1.9x, 113+1.9x, 120-3.6x) | scale 2: -
+collapse-reduced                 0%  scale 1: 1.5 / 1.5 (63+4.0x, 95-1.7x, 98+4.0x, 183+4.0x, 239+3.5x, 298-1.3x) | scale 2: 0.5 / 1.5 (63+4.0x, 96+4.0x, 176+4.0x, 238+3.8x, 298-1.3x)
+collapse-reduced                 15%  scale 1: 1 / 1.5 (63+4.0x, 96+4.0x, 175-1.1x, 177+4.0x, 247+3.5x) | scale 2: 1 / 1.5 (63+4.0x, 96+4.0x, 170+2.1x, 175-1.2x, 177+4.0x, 247+3.6x)
+collapse-reduced                 25%  scale 1: 2 / 2 (63+4.0x, 96+4.0x, 170+2.3x, 176-1.2x, 180+2.6x, 184-2.2x, 187+4.0x, 239+1.9x, 247+3.6x) | scale 2: 1 / 2 (63+4.0x, 96+4.0x, 166+1.2x, 170+2.3x, 176-2.1x, 183-2.5x, 187+3.6x, 206+4.0x, 239+1.9x, 247+3.6x)
+collapse-reduced                 35%  scale 1: 3 / 3 (63+4.0x, 96+4.0x, 176-1.3x, 178+3.2x, 185-1.5x, 187+1.6x, 189-3.3x, 203+1.1x, 206+4.0x, 240+3.8x) | scale 2: 3 / 3 (63+4.0x, 96+4.0x, 176-1.3x, 178+3.2x, 185-1.5x, 187+1.6x, 189-3.3x, 203+1.1x, 206+4.0x, 240+3.8x)
+clash-reduced                    0%  scale 1: 1 / 1 (143+1.5x, 152+1.3x, 191-1.3x) | scale 2: 1 / 1 (143+1.4x, 151+1.3x, 191-1.3x)
+clash-reduced                    15%  scale 1: 1 / 1 (143+1.4x, 191-1.2x) | scale 2: 1 / 1 (143+1.3x, 154+1.1x, 191-1.2x)
+clash-reduced                    25%  scale 1: 1 / 1 (143+1.3x, 154+1.2x, 191-1.2x) | scale 2: 1 / 1 (143+1.2x, 153+1.3x, 192-1.2x)
+clash-reduced                    35%  scale 1: 1 / 1 (143+1.3x, 153+1.3x, 192-1.1x) | scale 2: 1 / 1 (143+1.2x, 192-1.1x)
+
+## Why compression can add counts (collapse, 35%): the pixels that change are nearly the same, but a change shrunk by a third crosses the 0.1 line
+# later, and the up changes (the dust brightening the ground) lose more than the down ones. The analyser's runs follow the direction most pixels turned
+# each frame; at strength 0 up leads every frame of 176-190, at 35% down leads at 176, 184-185 and 188-190, so one up run becomes four runs.
+# Tools' detector, both clips in lockstep, pixels that began an up and a down change (s = 35%, 0 = main):
+t176: s up 23670 down 24075 | 0 up 27642 down 21631
+t177: s up 29200 down 25452 | 0 up 31919 down 23221
+t178: s up 30522 down 25488 | 0 up 31842 down 24522
+t179: s up 31782 down 25998 | 0 up 32279 down 26546
+t180: s up 33300 down 28470 | 0 up 31441 down 29749
+t181: s up 38571 down 31451 | 0 up 36241 down 30524
+t182: s up 36614 down 30978 | 0 up 33875 down 30505
+t183: s up 34269 down 33013 | 0 up 30760 down 28135
+t184: s up 31159 down 34109 | 0 up 29170 down 27313
+t185: s up 28406 down 31923 | 0 up 30287 down 24538
+t186: s up 28306 down 26507 | 0 up 30298 down 22220
+t187: s up 27078 down 25399 | 0 up 31324 down 21668
+t188: s up 23487 down 26908 | 0 up 29293 down 20594
+t189: s up 21620 down 25422 | 0 up 27001 down 19539
+t190: s up 20891 down 24098 | 0 up 25672 down 17722
+
+## The look
+# Labelled 2x2 sheets (main, 15, 25, 35 %), Reduce flashing on, in docs/rendering/img/sizes/tone-trial/ (git-ignored; to the EP only): a city at
+# sunset (ai-RIVAL-107 frame 115), a bright day (collapse frame 188), a beam struggle (clash frame 174).
+# A fault in the trial's table: a near-black with any tint is scaled by Y'/Y, which is in the hundreds for a dark grid point (0, 0, 1/32: Y about
+# 0.0002), so it saturates. The fighters' black outlines and dark clothes, (4, 8, 16), are drawn (0, 0, 164) at 15% and (0, 0, 240) at 35%; the
+# navy night sky turns royal blue. Luminance is as designed, so the readings stand; a neutral lift for the darks (add grey rather than scale) would
+# fix the look, but the readings do not justify a second round.
+
+## Verdict
+# 15% is close to neutral (aiR107 4.5 to 4 on the primary but 5 on area -15%; collapse 1.5 to 1). 25% and 35% help aiR107 (2 / 2 at 35%), rushcity's
+# primary (4 to 3) and signaturedummy at 25% only (2.5 / 3.5; 4.5 at 35%), and make collapse (2, then 3: over the gate at 35%), ai-104 (5 to 5.5) and
+# rushcity's 2 s memory (1.5 to 3) worse. A uniform compression moves where the analyser's runs split, not how much the scene changes, so its effect
+# is per scene and not monotone. No strength to propose, so no BEFORE | AFTER pair.
+
+## The trial's own record
+# tone compression trial (Rendering, 2026-11-30): tck = main b9aee1ad (built at the first staging) + tone_comp.py (sha1 605a8d08); reduced, worst of 4
+tck: the build of the first staging (tgst/tc/record.txt), reused; pck yes
+waiting for tgst/tc_go (set by hand once Tools' reduced baseline has run: the EP's order)
+s0 collapse-reduced (from 1, 300 ticks): collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 165s, worst of 4 readings (1024x768 at scale 1)
+s3 collapse-reduced (from 1, 300 ticks): collapse-reduced: OVER GATE, primary 3 general 0 red, area-15% 3, 2 s memory 1, 0 dips, 171s, worst of 4 readings (960x540 at scale 2)
+Y0 0.00-0.02:  7037 px, observed median 0.065, expected 0.070 (identity 0.010)
+Y0 0.02-0.06:  4941 px, observed median 0.089, expected 0.089 (identity 0.040)
+Y0 0.06-0.12:  8086 px, observed median 0.126, expected 0.121 (identity 0.090)
+Y0 0.12-0.20: 10815 px, observed median 0.143, expected 0.167 (identity 0.160)
+Y0 0.20-0.35: 24719 px, observed median 0.219, expected 0.242 (identity 0.275)
+Y0 0.35-0.60:   721 px, observed median 0.357, expected 0.372 (identity 0.475)
+Y0 0.60-1.01:  1281 px, observed median 0.652, expected 0.586 (identity 0.805)
+s0 ai-RIVAL-REFERENCE-107-reduced (from 2941, 160 ticks): ai-RIVAL-REFERENCE-107-reduced: FAIL, primary 4.5 general 0 red, area-15% 4.5, 2 s memory 1, 0 dips, 202s, worst of 4 readings (1024x768 at scale 1)
+s0 clash-reduced (from 1, 240 ticks): clash-reduced: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 155s, worst of 4 readings (960x540 at scale 1)
+s0 ai-104-reduced (from 3481, 140 ticks): ai-104-reduced: FAIL, primary 5 general 0 red, area-15% 5, 2 s memory 1.5, 0 dips, 223s, worst of 4 readings (1024x768 at scale 1)
+s0 ai-PROTAGONIST-REFERENCE-100-reduced (from 1961, 140 ticks): ai-PROTAGONIST-REFERENCE-100-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 0, 0 dips, 86s
+s0 rushcity-reduced (from 641, 240 ticks): rushcity-reduced: FAIL, primary 4 general 0 red, area-15% 4, 2 s memory 1.5, 0 dips, 173s, worst of 4 readings (1024x768 at scale 2)
+s0 signaturedummy-RIVAL-REFERENCE-reduced (from 4901, 140 ticks): signaturedummy-RIVAL-REFERENCE-reduced: FAIL, primary 3.5 general 0 red, area-15% 4.5, 2 s memory 0.5, 0 dips, 290s, worst of 4 readings (1024x768 at scale 2)
+s0 ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced (from 1681, 160 ticks): ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1, 0 dips, 193s, worst of 4 readings (960x540 at scale 1)
+s1 ai-RIVAL-REFERENCE-107-reduced (from 2941, 160 ticks): ai-RIVAL-REFERENCE-107-reduced: FAIL, primary 4 general 0 red, area-15% 5, 2 s memory 1.5, 0 dips, 215s, worst of 4 readings (960x540 at scale 1)
+s1 collapse-reduced (from 1, 300 ticks): collapse-reduced: PASS, primary 1 general 0 red, area-15% 1.5, 2 s memory 1, 0 dips, 186s, worst of 4 readings (960x540 at scale 1)
+s1 clash-reduced (from 1, 240 ticks): clash-reduced: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 157s, worst of 4 readings (960x540 at scale 1)
+s1 ai-104-reduced (from 3481, 140 ticks): ai-104-reduced: FAIL, primary 5 general 0 red, area-15% 5, 2 s memory 1.5, 0 dips, 230s, worst of 4 readings (1024x768 at scale 1)
+s1 ai-PROTAGONIST-REFERENCE-100-reduced (from 1961, 140 ticks): ai-PROTAGONIST-REFERENCE-100-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 0, 0 dips, 91s
+s1 rushcity-reduced (from 641, 240 ticks): rushcity-reduced: FAIL, primary 4 general 0 red, area-15% 4, 2 s memory 1.5, 0 dips, 174s, worst of 4 readings (1024x768 at scale 1)
+s1 signaturedummy-RIVAL-REFERENCE-reduced (from 4901, 140 ticks): signaturedummy-RIVAL-REFERENCE-reduced: FAIL, primary 3.5 general 0 red, area-15% 4.5, 2 s memory 0.5, 0 dips, 289s, worst of 4 readings (1024x768 at scale 1)
+s1 ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced (from 1681, 160 ticks): ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1, 0 dips, 194s, worst of 4 readings (1024x768 at scale 2)
+s2 ai-RIVAL-REFERENCE-107-reduced (from 2941, 160 ticks): ai-RIVAL-REFERENCE-107-reduced: FAIL, primary 2 general 0 red, area-15% 4, 2 s memory 1, 0 dips, 103s
+s2 collapse-reduced (from 1, 300 ticks): collapse-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1, 0 dips, 181s, worst of 4 readings (960x540 at scale 1)
+s2 clash-reduced (from 1, 240 ticks): clash-reduced: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 158s, worst of 4 readings (960x540 at scale 1)
+s2 ai-104-reduced (from 3481, 140 ticks): ai-104-reduced: FAIL, primary 5.5 general 0 red, area-15% 5.5, 2 s memory 2, 0 dips, 242s, worst of 4 readings (1024x768 at scale 2)
+s2 ai-PROTAGONIST-REFERENCE-100-reduced (from 1961, 140 ticks): ai-PROTAGONIST-REFERENCE-100-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 0, 0 dips, 95s
+s2 rushcity-reduced (from 641, 240 ticks): rushcity-reduced: FAIL, primary 3 general 0 red, area-15% 4, 2 s memory 2.5, 0 dips, 182s, worst of 4 readings (1024x768 at scale 1)
+s2 signaturedummy-RIVAL-REFERENCE-reduced (from 4901, 140 ticks): signaturedummy-RIVAL-REFERENCE-reduced: FAIL, primary 2.5 general 0 red, area-15% 3.5, 2 s memory 0.5, 0 dips, 278s, worst of 4 readings (1024x768 at scale 1)
+s2 ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced (from 1681, 160 ticks): ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced: PASS, primary 2 general 0 red, area-15% 2.5, 2 s memory 1, 0 dips, 195s, worst of 4 readings (1024x768 at scale 2)
+s3 ai-RIVAL-REFERENCE-107-reduced (from 2941, 160 ticks): ai-RIVAL-REFERENCE-107-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1, 0 dips, 104s
+s3 clash-reduced (from 1, 240 ticks): clash-reduced: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 158s, worst of 4 readings (960x540 at scale 1)
+s3 ai-104-reduced (from 3481, 140 ticks): ai-104-reduced: FAIL, primary 5.5 general 0 red, area-15% 5.5, 2 s memory 1.5, 0 dips, 231s, worst of 4 readings (1024x768 at scale 1)
+s3 ai-PROTAGONIST-REFERENCE-100-reduced (from 1961, 140 ticks): ai-PROTAGONIST-REFERENCE-100-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 0, 0 dips, 92s
+s3 rushcity-reduced (from 641, 240 ticks): rushcity-reduced: FAIL, primary 3 general 0 red, area-15% 4, 2 s memory 3, 0 dips, 190s, worst of 4 readings (1024x768 at scale 2)
+s3 signaturedummy-RIVAL-REFERENCE-reduced (from 4901, 140 ticks): signaturedummy-RIVAL-REFERENCE-reduced: FAIL, primary 4.5 general 0 red, area-15% 4.5, 2 s memory 1, 0 dips, 271s, worst of 4 readings (960x540 at scale 2)
+s3 ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced (from 1681, 160 ticks): ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced: PASS, primary 1.5 general 0 red, area-15% 2, 2 s memory 1, 0 dips, 191s, worst of 4 readings (1024x768 at scale 1)
+0 capture browsers; 151 registry entries in C:\Users\<user>\AppData\Local\Temp\meridian-captures
+tc2done
