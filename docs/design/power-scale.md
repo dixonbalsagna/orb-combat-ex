@@ -304,6 +304,8 @@ The AI treats it as it treats a B winding up. This should also open the meteor's
 
 **The hang's floor (2026-11-02): `chase.tap.hangMinPace` 0.25.** The 40-tick hang must never be a near-still float: that's what Orb disliked. With the floor, the bodies always move at least a quarter of the send's own pace, so a low catch whose send would land at once hangs only about 5 ticks and lands. Then the next tap is the blow as he rises. The 40 ticks still holds for any catch with real air under it.
 
+**A catch keeps him up (2026-11-30).** On a neutral stick, a tap chase's catch never sends him down. B, or the stick leaning down, is how a player ends a chase in a crater. Without this rule the planner drove him down at a high first catch, and the chain ended at one catch (`docs/world/ring-any-angle/game-design.md` section 16b).
+
 **The meteor's peak shot, with the fighter 3 to 4 pixels high at 720p: acceptable for that moment.** The picture is the planet and the trail. **The conditions:** under 6 pixels for no longer than about 2 s around the top, the trail unbroken and in frame, and the view back in before he lands, with the fighter easy to see in the last second. Orb's eye decides, from the clip.
 
 **Teaching it.** The game has no hint for this yet: I meant the line in Orb's first-play sheet, in the homework folder, which isn't in `ui/`. So it's a new panel line, in the small left panel, with the chase switch on: "Tap an attack to chase. It lands as you catch them." It shows after your own launch, for as long as a tap would chase, the first three times in a match. Then it stops until the next match. The sheet's line gains the same words.

@@ -714,3 +714,26 @@ On `docs/qa/cloud-reports/2026-11-06-city-step-one.md`. First values, unplayed. 
   - Never a forced pick, and never the cone.
 
 **"By tier and row":** one row per kind with its tiers is what I meant. Tier 4 not coming up is fine: a higher tier's launch flies further, so it can only fit more.
+
+### 16b. The landmark send and the chase (2026-11-30, Encounter's `docs/director/runs/9c2cce86/chase-chain/README.md`)
+
+**What Encounter found.** With `landmark.enabled` on, 16a's bonus makes nearly every heavy send that opens a chase an UPPERCUT (all 8 of seeds 1 to 8). At the chase's first catch, high up, the planner picks DRIVE DOWN on its own (44 against UPPERCUT's 17). He lands before the next tap and the chain ends at one catch. With the swing off, five of the eight seeds already do the same; only a PROP SMASH send chains all four taps.
+
+**Ruling: keep both. The catch keeps him up, and the swing's bonus stays.**
+- **On a neutral stick, a tap chase's catch never sends him down.** Driving him down is the player's choice: B at the catch (`power-scale.md` section 4, "B drives him down"), or the stick leaning down. That's the rally's rule (10-26 item 32, `DirRally.linkNoDown`: "on a neutral stick no link's send is down, the spike aside") extended to `chase.tap`. It's the same family rule as 16a's "the stick's lean still picks the family".
+- **Aimed candidates keep their scores** at a catch (BUILDING SMASH, MOUNTAINSIDE and the rest): a building that answers back can still end a chain. QA counts how often.
+- **Not the other lever (no landmark bonus on a send that opens a chase):**
+  - For a player, a send is planned before any chase press exists (the tap comes inside `nextTicks` after it), so the planner can't know it opens a chase.
+  - It would also take the city swing away from heavy sends, which are the ones Orb asked to carry the fight to the city.
+  - With the catch keeping him up, an UPPERCUT send chains as well as any other.
+- **One catch is not fine.** Section 4's aim is 2 or 3 catches at base and 3 or 4 at the top, as ki allows, and each press is a blow.
+- **What it plays like:** he's sent up as the town swings round into the fight's plane, the chase keeps him in the air, and the player's B brings him down toward it.
+
+**Data and code (Encounter's):** `DirRally.linkNoDown`'s condition also holds while `chase.tap` is on, for a chase's catch. No new number.
+
+**QA's rows** (Camera's `chase_rush_check`, with `landmark.enabled` on and off, seeds 1 to 8):
+- a neutral stick with X or Y taps inside the window: catches ≥ taps − 1 after any send kind, aimed catches excepted and counted;
+- a B at catch k sends him down, and the chain ends there;
+- the stick held down at a catch gives a down send.
+
+With the rule in, the chain row no longer needs the swing pinned off.
