@@ -218,3 +218,12 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
 - **Lever: `beamPlays.space.carve.structMul` becomes one value a tier,** Encounter's. It's set from Encounter's falls-by-source count, split by tier, so each tier comes back where it was lost. That's the same rule as before: the beam wins its own falls back.
 - **Rows:** each tier at 80 to 120% of off at every level, still rising with tier, and under the collateral ceilings.
 - **Read with `beam_segments` on,** after Simulation's fix, since Orb's build turns it on. A segmented beam has to carve like the one it replaces.
+- **A turned stream carves on along its newest line only: option (b), ruled 2026-11-30 on Simulation's stream-carve.**
+  - **What it sweeps on screen, it carves** (Simulation's "every segment carves its own flight"). That's the sweep, and it stays.
+  - **Beyond where the stream stops, one line carries on, not a fan.** When a newer segment is spent, it takes over the carry-on, and the older one stops where it got to. A held stream is unchanged. A turning stream scorches what it crosses, and the line it ends on blasts through to the old beam's length.
+  - **Why not the wedge:**
+    - At 24° a second, its far end is about 8,000 units across, out of sight. Falls the player never sees tell nothing, and they'd spend the fall cap the visible ones need.
+    - Waving the beam would then multiply destruction. That breaks the per-tier rows above, and at low tiers P3's "no fight destroys the planet".
+    - Unmerged carve lines in the air also cost Performance for nothing seen.
+  - **If Orb wants a bigger sweep,** the lever is the visible sweep (a wider carve along the stream's own path), never the unseen fan.
+  - **Encounter's carve-tiers read** reports turned beams' falls against held ones, with no band. If turned beams fell fewer than held ones, the carry-on hand-over is the place to look.
