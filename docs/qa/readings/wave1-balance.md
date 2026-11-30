@@ -67,9 +67,24 @@ Game Design's rows (`docs/design/wave1-balance-read.md`) read on this build, the
 | E: sharp on every beat from slightly behind (up to 0.10) | wins 96.5% (94 to 98); with X held and B tapped, 97.8% | 90% or more |
 | E: doing nothing | wins 0.0% | about 0 |
 | F: old struggle (switches off), sharp surges / nothing | 99.9% / 0.0% | unchanged |
+| D: a charged beam against a small one, released together, neither a fire-back (two scripted pads, 110 struggles; `row-d-pair.md`) | the charged beam **starts ahead in 5.5%** (3 to 11) and wins **22%** (16 to 31) | starts ahead every time; wins 55% or more |
 | A: computer against computer, from a level start | too few level starts to judge today (9 to 37 a cell in the main runs) | no slot or fighter over 60% |
 
 The computer's beam in these struggles is nearly always stage 1; the script's is usually 2, so the script starts behind (median start 0.38) for having charged more.
+
+## The Protagonist: who opens the gap and turns his back (flag 5, before the builds)
+
+All five switches on, 96 matches on the main run's own seeds, now counted by fighter and cause (`docs/qa/runs/b359275d/wave1/flag5-by-fighter.md`). The 48 Medium matches replayed the main run's exactly. "Dash, not escaping" is a dash away outside the escape stance: the lure's mark (a beam step-out counts there too).
+
+| | Easy | Medium | Hard |
+| :--- | :--- | :--- | :--- |
+| PROTAGONIST, seconds a match opening the gap: dash, not escaping / escape | 24.3 / 9.4 | 23.5 / 15.4 | 26.9 / 10.0 |
+| PROTAGONIST, seconds with his back turned: from the dash / from escape | 6.2 / 2.2 | 6.2 / 3.8 | 6.3 / 2.1 |
+| RIVAL, seconds with his back turned (from escape) | 0.8 | 2.5 | 1.0 |
+| PROTAGONIST brink openings from his turned back, a match (share from escape) | 0.50 (100%) | 1.13 (83%) | 0.42 (90%) |
+| RIVAL brink openings from his turned back, a match (share from escape) | 0.17 (100%) | 0.63 (100%) | 0.29 (100%) |
+
+**Game Design's guess is half right.** The lure is where most of the Protagonist's turned-back **time** comes from, and the Rival has nothing like it. But the **brink openings** come mostly from the **escape stance** (83 to 100%), which R1 changes, not from the lure (at most 15%). On Medium he had a turned-back brink opening in 24 of his 32 losses.
 
 ## Limits
 
