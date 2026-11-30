@@ -4,6 +4,21 @@ Owner: Simulation and Engine. Nothing in this folder is run by CI, the validator
 
 **Landed in the Sunday batch (4890bdd9), their folders deleted:** `power-travel/` (a setup's `"travel"`, with Netcode's and Tools' grants and the stance-freeze doc lines) and `power-page/` (Tools' page lines: the model on for the page, and the travel slider).
 
+**Landed in 23f4848b (wave 1 balance, gate s462), with Tools' grant:** flee-wind's R2 (`stamina.openPerSec` 4) and R3 (`restDelaySec` 1.5), behind the flee switch; the golden didn't move.
+- **Still parked in `flee-wind/`:** `length-proposed.patch` (L1: overtime from 6:00 at 0.40; L3: breath 60). It's Game Design's call. It applies on 23f4848b and is part of golden window 2's certified target.
+
+**Landed in c7fe144f, their folders deleted:** `beam-hash/` (the beam trial's 12 fields hashed when `sv > 0`) and `shots-field/` (ballistic shots read the near ground).
+
+**Landed in 23aa0098 (the beam struggle and stream batch), its folder deleted:** `beam-segments/` (brief 6, the beam as a stream of segments behind `data/fight/beamseg.json`, off), with Encounter's hooks and Tools' fresh grant (890b1172). `beam_segments_check -- --ci` runs in CI job 2.
+
+**Landed in 31e7813d (combat overhaul wave 1), their folders deleted:** `ballistic-s10/` (with Encounter's and Tools' grants), `flee/`, `flee-follow/`, `flee-brink/` (with the vitals self-test grant) and `flee-f7/`, all behind their switches.
+
+**Landed 2026-11-28:** `ballistic-shots/` (622f7c09, switched off) and `owner-tag/` (74155a9e).
+
+**Parked, 2026-11-26, for the small-and-big window:** `size-host/`. The planet made ahead is keyed by its size, and New match keeps the size picked at Start. This is item 1 of World's un-hide list: Rendering's grant (`sim_host.gd`, `main.gd`) and my `size_host_check` (15 rows; 7 fail without the grant). The golden doesn't move.
+
+**Parked, 2026-11-22, main red after GW1b:** `xplat-text/`. The swing planner's feed numbers go through `SimMathx.fixed`, which rounds an exact half the same way on every platform (Windows' printf rounded -22.25 to "-22.3", Linux and the web to "-22.2"). Web parity's probe runs each match and replay with its recorded setup, and the planet slices name their generation. The golden moves in two per-tick digests only, to CI's Linux values. One-line grant to Encounter's `swing.gd`, approved by the EP.
+
 **Parked, sprint A1:** `gw1b-golden/` (GW1b's one re-record, step 20): the plan, and the recipes and arena pins patch (two matches and the replays on the arena, the planet match on generation 3 with a crater and a slide). Applies after steps 1 to 4.
 
 **Parked, sprint A1:** `intro-store/` (GW1b, before the flip; with a grant to World's `store.gd`): a played intro and a skipped one leave the planet store's entrance craters in the same order. Golden byte for byte on the arena.
