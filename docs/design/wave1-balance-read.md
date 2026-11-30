@@ -88,7 +88,21 @@ Today's wear grows faster from 8:00 (`overtime`), and the finisher's contest til
 
 ## 4. Destruction (down 60 to 80% on Easy and Medium with the switches on)
 
-I'm waiting for QA's isolation. My guess, untested, is flag 1:
+**QA isolated it: the beam trial alone.** Easy's falls go from 136 a match to 37 with the trial alone, and 22 with all five switches on. The other switches overlap all-off. Encounter is counting falls by source, trial off and on.
+
+**Target:**
+- With the trial on, falls a match are within 20% of trial off, at each level and each tier.
+- They still rise with tier as they do with the trial off (pillar 4).
+- They never pass the collateral ceilings (`balance-targets.md` §4b).
+- **The rule for the fix:** win the falls back where they were lost. If the trial's beams carve less, the beams carve more. No other source (launches, throws, mines) is raised to make up the number, because the signature's carve across the land is part of how it reads (pillar 7).
+
+**Should S2 to S5 restore it? Partly at best, and I wouldn't count on them.**
+- They change only how struggles end. More overwhelms (the carving ending) win back that one share.
+- A drop of three quarters on Easy is likely more than struggles. Under the trial a held beam stops where its front is, and the computer never fires the old travelling beam that carved its whole length (2026-11-28 ruling).
+- Read Encounter's count by source first.
+- Then read falls again after S2 to S5, before any destruction number moves.
+
+My earlier guess, before QA's isolation, was flag 1:
 - With 87 to 95% of struggles ending on time, almost no struggle ends in an overwhelm. An overwhelm is the ending that launches the loser along the beam and carves (`beam.gd:634-644`).
 - A time-out does a share of damage with no launch and no carve.
 - World's meeting point (`struggle-meet`) stops both beams at their fronts.
