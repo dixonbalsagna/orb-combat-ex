@@ -2,7 +2,7 @@
 // Per-frame counters for a WHOLE recorded match on the page (Performance and Platform, 2026-11-01): the engine's tick, effects, view-update and render times and the view-update timers of hook-viewtimers.mjs, one row per
 // animation frame, from tick 0 to --until, in auto mode (one tick a frame). Scratch export with hook-perf.mjs and hook-viewtimers.mjs applied. One browser, one job; real GPU, fresh profile, below-normal; INVALID above 60% load.
 //   node docs/perf/tools/preplay/perf-run.mjs --file <orb json> --dir <scratch web export> --until 24000 --out <rows.json> [--query "planet=7&meteor=loud&tiles=1"]
-// rows: [rAF ms, tick, tick ms, fx ms, view ms, render CPU ms, draw calls, pane._tiles.apply, planet.update, vfx_layer.update, audio cues, hud, v.update]
+// rows: [rAF ms, tick, tick ms, fx ms, view ms, render CPU ms, draw calls, pane._tiles.apply, planet.update, vfx_layer.update, audio cues, hud, v.update, particles.update, beams.update, the whole pv dictionary when planet.update is over 8 ms]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Cdp, launchBrowser, serve, browserExe, cpuLoad } from '../../../../tools/machine/browser.mjs';
@@ -30,7 +30,7 @@ try {
   if (!ready) throw new Error('the page offers no window.__flashcap that becomes ready');
   await page.eval(`window.__flashcap.start("ai", { reduced: false, seed: ${Number(rp.seed)} })`, true);
   // the page keeps the rows; they are read in slices so no single call is huge
-  await page.eval(`(() => { const fc = window.__flashcap; window.__rows = []; fc.auto = true; let last = performance.now(); const f = (t) => { const p = fc.perf || {}, pv = p.pv || {}; window.__rows.push([+(t - last).toFixed(2), fc.tick, p.tick_ms, p.fx_ms, p.view_ms, p.rcpu, p.draws, pv['pane._tiles.apply'] || 0, pv['pane.planet.update'] || 0, pv['pane.vfx_layer.update'] || 0, pv['m.audio'] || 0, pv['m.hud'] || 0, pv['pane.v.update'] || 0]); last = t; if (fc.tick < ${UNTIL}) requestAnimationFrame(f); else fc.auto = false; }; requestAnimationFrame(f); })()`, true);
+  await page.eval(`(() => { const fc = window.__flashcap; window.__rows = []; fc.auto = true; let last = performance.now(); const f = (t) => { const p = fc.perf || {}, pv = p.pv || {}; window.__rows.push([+(t - last).toFixed(2), fc.tick, p.tick_ms, p.fx_ms, p.view_ms, p.rcpu, p.draws, pv['pane._tiles.apply'] || 0, pv['pane.planet.update'] || 0, pv['pane.vfx_layer.update'] || 0, pv['m.audio'] || 0, pv['m.hud'] || 0, pv['pane.v.update'] || 0, pv['pane.particles.update'] || 0, pv['pane.beams.update'] || 0, (pv['pane.planet.update'] || 0) > 8 ? pv : null]); last = t; if (fc.tick < ${UNTIL}) requestAnimationFrame(f); else fc.auto = false; }; requestAnimationFrame(f); })()`, true);
   const t0 = Date.now();
   let stuck = 0;
   for (;;) { await sleep(5000); const tk = await page.eval('window.__flashcap.tick').catch(() => -1); if (tk >= UNTIL || Date.now() - t0 > 1300 * 1000) break; if (tk <= 0 && ++stuck > 12) throw new Error('the page never ran a tick in 60 s (it may have refused the replay: its data hash differs from this build: window.__pr = ' + (await page.eval('JSON.stringify(window.__pr || null)').catch(() => '?')) + ')'); }

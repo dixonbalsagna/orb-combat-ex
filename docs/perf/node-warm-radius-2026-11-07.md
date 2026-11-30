@@ -20,3 +20,5 @@ The question (World, `docs/world/surface-memo.md`): a landing candidate is 20,00
 **If an earlier warm is still wanted for the memo,** it would be a warm of the `_fcol` columns along the swing line (a strip, not a disc), read a few ticks before the offer. Not measured and not recommended without a quiet-window measurement of the launch tick: it would need the first-launch 23 ms (cold) against the later launches (11 ms) split into column-memo cost and the rest.
 
 **Limits:** one match, one planet (7), 12 launches; counts only, no timing (the machine was at about 88% load). Nothing in the repo or World's files was changed.
+
+**Evidence (CD-22):** the counts above came from `replay_reads.gd` runs whose output files were deleted at the quiet-time clean-up, so the figures are **unverified** until re-run (the script and its recipe are in `docs/perf/tools/preplay/`).

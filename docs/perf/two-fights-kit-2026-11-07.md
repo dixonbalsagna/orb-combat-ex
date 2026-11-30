@@ -22,3 +22,5 @@
 **Reading it:** a second fight doubles the sim's mean tick (about 0.5 ms more) but adds almost nothing to the frame, because the second fight is stepped and cued but not drawn, and the sim is a small part of a frame (the page's render side is the big part, `docs/perf/impact-stutter.md`). On this PC two fights cost no measurable frame time. What the old PC does with it is what the file will say.
 
 **Not covered:** a human in the second fight (the kit's players are idle and the computer plays three), drawing the partner's fight (RL-249 keeps it private until its clips pass), LAN traffic, the full-length 2v2 (A6's 8 to 12 minute match: the trial's matches are 2 to 3 minutes of ticks), and a quiet-machine measurement of this PC (the loads above were 24 to 56%).
+
+**Evidence (CD-22):** the table comes from kit result files of 2026-11-07 that were deleted with the scratch copies, so its figures are **unverified** until the kit is run again (Orb's old-PC file will be the saved output).
