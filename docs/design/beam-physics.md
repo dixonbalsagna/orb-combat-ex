@@ -232,7 +232,9 @@ Orb picked A on 9 November ("A sounds good"). These settle the trial's five depa
 4. **If the stage changes while the beam is lit,** the drawing reaches the new width within 4 ticks: an ease, with no pop and no dissolve.
 5. **In the struggle,** each beam is drawn at the width of the stage it counts, by the same formula.
    - A fire-back counted at its rival's stage (`fireBackMatches`) swells from its own stage's width to the counted one over the count-in, so a level start looks level.
+   - **A fire-back never narrows (follow-up, 2026-11-30, from VFX's build).** It counts the higher of its own stage and its rival's, and is drawn at that width. A stage-6 answer to a stage-1 beam stays stage-6 wide and starts ahead, as it would if the two beams met unanswered. `fireBackMatches` is there to lift a quick answer that couldn't charge in time, never to cut a charged one.
    - The push factor stays on top (never below 1). It's a struggle-only look, with no hit behind it.
+   - **The hit doesn't change.** In a struggle no hit reads width: the ending deals its damage directly (`DirBeam._resolveStruggle`), and each beam's own hit reach (`b.hw`) is set at its fire from its own stage. The counted stage only sets the head start.
 
 **The look gate (VFX):**
 - side-by-side stills at stages 1, 3 and 6 in flight;
