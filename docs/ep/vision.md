@@ -1955,3 +1955,4 @@ Still open: the sound question (the ten-minute listen), the deletion promise, Or
 
 **Orb (2026-11-29, the stand-in's character-creator question, docs/ep/proposals/look-profile-spec.md section 13):**
 - When you say "character creator", which do you mean: restyle the game's fighters, make your own fighter on a base fighter's moves and beam, or own moves too? "Own moves too": your own fighter with their own moves as well. (Offered as a much larger job that touches the fight itself.)
+- On a fighter you make yourself, where does the beam's shape come from (you pick it from the game's shapes and the game's fighters keep theirs; always the base's; or anyone may change any fighter's)? "as generative and emergent as possible, likely the recommended, look for hybrid solution where effective"
