@@ -588,7 +588,7 @@ One record ties them, `fighter.made/1` in `user://fighters.json`: `{ "id", "name
 | :--- | :--- | :--- | :--- |
 | Melee | A fighting style: an authored row of weights and bans. Later, your own leanings (favoured limbs, paths, hands; "never" rows) | Nothing: damage and speed come from the cell, never the piece | Which blow plays, strings, chains, parries, launches; how many moves a cell holds |
 | Energy cells | One authored form a cell: the lob's level-2 form, the grab's look and payoff, the trap's kind | Speed, arc and damage, inside E81 | Which press does what, wind-ups, the energy table, collateral |
-| Beam | A shape, as one entry that carries its width, sweep, end and struggle trait together | None | The struggle's rules and push; the variant by biome |
+| Beam | A shape, as one entry that carries its width, sweep, end and struggle trait together. **On a made fighter the aura grows it** and the maker may pin it (see "The beam on a made fighter") | Width, reach and sweep: whole steps that sum to zero | The struggle's rules and push; the variant by biome |
 | Signature, finisher | One authored frame each | None | How it plays by biome, altitude and stance (pillar 7); the finisher's beats and contest |
 | Body | The rally rule (one of five) | Health, speed, damage: steps that must sum to zero | The wounds model, the power ladder, the meters |
 
@@ -596,8 +596,8 @@ One record ties them, `fighter.made/1` in `user://fighters.json`: `{ "id", "name
 
 ```json
 { "schema": "fighter.build/1", "base": "PROTAGONIST",
-  "picks": { "melee": "style_open_arcs", "lob": "lob_bounce", "beam": "beam_wall", "rally": "second_wind" },
-  "tune":  { "health": -1, "speed": 1, "damage": 0 } }
+  "picks": { "melee": "style_open_arcs", "lob": "lob_bounce", "beam": "beam_wide", "rally": "second_wind" },
+  "tune":  { "health": -1, "speed": 1, "damage": 0, "beam": { "width": 1, "reach": -1, "sweep": 0 } } }
 ```
 
 - **Data only, and no decimals.** A step is a whole number; Game Design's bounds file turns it into the real value. A slot left out is the base's.
@@ -640,16 +640,65 @@ One record ties them, `fighter.made/1` in `user://fighters.json`: `{ "id", "name
 - nothing new keys on which fighter it is outside `data/fighters/` and the catalogues;
 - L1 writes the made-fighter record's schema.
 
-### The one question for Orb: beam shape
+### The beam on a made fighter: grown from the aura, shaped by the maker
 
-Orb ruled "Fighter keeps beam shape" for looks, and LP11 stands: a look never changes it. But a beam's shape is a fight fact (its width is what it hits), so for a made fighter it is one of the moves.
+**Orb's two answers** (both 2026-11-29). I had asked where a made fighter's beam shape comes from.
+- To the EP's question, recorded in `docs/ep/vision.md`: **"as generative and emergent as possible, likely the recommended, look for hybrid solution where effective"**. The recommended option was: you pick from the game's shapes, and the game's fighters keep theirs.
+- To the stand-in, about 17:30, passed to the EP for the vision file: "can the beam shape be determined generatively in the aura customization?" and then **"rerolling the aura should update the beam"**.
 
-**On a fighter you make, where does the beam's shape come from?**
-1. **You pick it from the game's shapes** (straight, wide, lance, twin and so on) when you make the fighter. The game's own fighters keep theirs.
-2. **Always the base fighter's.** A made fighter never chooses a beam.
-3. **Anyone may change any fighter's beam shape,** the game's fighters included.
+Read together: the beam is one of the game's shape families, the aura grows it by default, and the maker may take it over.
 
-*I think Orb would want 1. It is "own moves" and keeps the earlier ruling whole. 3 reverses it.*
+**Three layers, and where each lives:**
+
+| Layer | What it is | File | Set by |
+| :--- | :--- | :--- | :--- |
+| Family | One of the game's beam shapes (straight, wide, lance, twin, split, sweeping). It carries its end and its struggle trait with it | Build: `picks.beam` | The aura; the maker may pin it |
+| Shaping | Whole steps that sum to zero. First set: width, reach, sweep | Build: `tune.beam` | The aura; the maker may set them |
+| Drawing | Taper, how much is core and how much glow, the pulse pattern, how the head reads, the edge, colours and material | Look: the energy part | The aura, always |
+
+**Build: bounded, checked, inside the setup and its hash.**
+- The family, and the three steps. Each step sits inside Game Design's bands (E81), and the steps sum to zero, so a wider beam gives up reach or sweep. It is a budget of its own, apart from the body's.
+- The end and the struggle trait come with the family and are never chosen apart from it.
+- **Struggle width is the build's width.** The band on width bounds how unlike two beams can be when they meet. The struggle's rules and push stay the game's and read no step.
+
+**Look: drawn only, free inside section 5's limits.**
+- Taper, core against glow, pulses, the head, the edge, colours, material. None is read by a match (LP1, LP12).
+- **The picture can't lie either way.** The drawn beam is never wider than the build's width, and nowhere along its reach thinner than a set share of it (first value: two thirds). A tapered look still shows what hits.
+- Pulses are drawn. They move no damage and no timing.
+
+**The generative part: one recipe, as in the toy.**
+- **Drawing** comes straight from the energy recipe, the way the toy draws an aura, a beam and a blast from one. Every change to the aura shows in the beam.
+- **Family and shaping** come from a table of leans (a first design; Game Design's and Combat's, as data). Each energy shape and behaviour in the catalogue leans toward families and toward steps: thin arcing filaments toward a lance with reach, a shell toward a wide beam, split layers toward a twin. The leans of the recipe's layers are added, the highest wins, ties in a fixed order. No random draw; same recipe, same beam on every machine.
+- **Colours, materials and brightness move the drawing only,** never the family or the steps. That is my choice, not Orb's words.
+- So a small change to an aura always changes how the beam looks, sometimes its shaping, and now and then its family.
+
+**Where the hybrid is effective:**
+- **Follow the aura (the default).** Family and shaping are derived each time the aura is saved. This is "rerolling the aura should update the beam".
+- **Pin.** The maker may hold the family, or the family and the steps, and set them by hand. A pinned beam keeps its build through a reroll and still takes the new drawing. Unpinning returns it to the aura's beam. The pin is my reading of "hybrid"; it is off unless the maker turns it on, and it is kept in the made-fighter record, which no match reads.
+- **Not offered:** drawing the beam apart from the aura. One recipe for aura, beam and blasts is what makes a fighter's energy read as theirs.
+
+**How it stays fair: the creator derives; a match never does.**
+- The derivation runs when the aura is saved and writes `picks.beam` and `tune.beam` into the build. The match reads the build, hashed and checked as before, and never the look.
+- A hand-edited build gains nothing: the check accepts any family and any steps inside the bands, and every such beam is one the creator could have made.
+- The creator shows the beam before saving, by name and in plain words, so a new aura never changes a fight by surprise.
+- A change to the table moves no saved fighter until their aura is saved again.
+
+**LP11 is kept.**
+- **The game's own fighters keep their beams.** No look, and no aura worn over them, changes their family, width, struggle look or where they fire from. The derivation runs only for a made fighter.
+- **A made fighter's kit is their build,** and LP11 holds for it the same way: the look worn over it never changes it. The aura reaches the beam only through the creator writing the build.
+- **Families are shared; a fighter's own struggle look is not.** Those entries name their fighter in the catalogue (`fighters`), so a made fighter's struggle is drawn from the family's plain one in their own colours.
+
+**When, and what it costs:**
+- **It arrives with the build, stage 3.** Until then a made fighter fights with the base's beam. In the alpha the aura changes how every beam looks (L4), not what it hits.
+- **Sizes:** the bands and the check for the steps sit inside 3.0. The table of leans is small and belongs to 3a.
+- **Two no-cost rules for the alpha:** L1's energy catalogue schema lets an entry carry leans, read by nothing; L4 draws the beam through named drawing values (taper, core, pulse, head) so stage 3 adds none.
+
+**Risks:**
+- **Players will choose auras for the beam they want.** All beams sit in one band, so they differ in kind, not strength, and the pin lets a player keep both a liked look and a liked beam. Each family must still be reachable from many auras; QA can count that from the table alone.
+- **More corners to measure.** Six families by the steps' corners, each against the reference fighter, and the widest against the narrowest in a struggle.
+- **Rolling the aura** changes how a fighter the player has learned fights. The preview and the pin are the guards.
+
+**No question in this section is open for Orb.** Their L3 answer is still owed.
 
 ### Risks
 
