@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/vfx-look-quality",
+  "title": "Look energy quality ladder (version 1)",
+  "description": "data/look/energy-quality.json: what each of the three quality levels draws of a Look Profile's energy: the layers, the noise detail, the earlier-moment trail and the pattern's jitter (docs/vfx/look-l3.md). Drawing only. Version field: version. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "required": [
+    "version",
+    "levels"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  },
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "levels": {
+      "type": "object",
+      "required": [
+        "high",
+        "medium",
+        "low"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "high": {
+          "$ref": "#/$defs/level"
+        },
+        "medium": {
+          "$ref": "#/$defs/level"
+        },
+        "low": {
+          "$ref": "#/$defs/level"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "level": {
+      "type": "object",
+      "required": [
+        "layers",
+        "octaves",
+        "trail",
+        "jitter"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "layers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "octaves": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 4
+        },
+        "trail": {
+          "type": "boolean"
+        },
+        "jitter": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

@@ -22,7 +22,7 @@ extends SceneTree
 ##   - N1 on the old fire-back (Game Design, 2026-11-28): the stick's fire-back at today's travelling beam starts at the middle plus
 ##     power's head start, answered early or late; holding alone then beats Easy at least 70 in 100
 ##   - struggle-balance (Game Design's wave 1 balance read, S1 to S5, and the rulings of 2026-11-30): the bigger beam starts ahead whatever ki is left,
-##     a tier adds, capped at headMax, and a fire-back counts its rival's stage; both holding, the point stays; the hold pushes on the count-in
+##     a tier adds, capped at headMax, and a fire-back counts the higher of its own stage and its rival's (it never narrows); both holding, the point stays; the hold pushes on the count-in
 ##     (S3 withdrawn); a sliver lead at time-out detonates; the old struggle unchanged
 ##   - the face-button layout's steady push: a script that only holds X beats Easy as one holding the stick does; two holding at equal
 ##     power send struggle_hold "both" and the point stays
@@ -611,6 +611,13 @@ func _sbRows() -> void:
 	var ansT: Dictionary = _sb(3, 1, 1.0, 2.0, 50.0, 50.0, "none", true)
 	print("      a stage 1 answering a stage 3 (a fire-back): starts %.4f; a tier more on the answer: %.4f; the same beams met unanswered: %.4f" % [float(ans.start), float(ansT.start), float(big.start)])
 	ok(bool(pw.get("fireBackMatches", false)) and absf(float(ans.start) - 0.5) < 0.0005 and absf(float(ansT.start) - (1.0 - w2)) < 0.0005, "a fire-back counts its rival's stage: a stage 1 answering a stage 3 starts level (%.3f), where the same beams met unanswered start at %.3f; its tier still counts (%.3f)" % [float(ans.start), float(big.start), float(ansT.start)])
+	# Game Design's follow-up (2026-11-30, beam-physics.md width rule 5): a fire-back never narrows; it counts the higher of the two stages
+	var big6: Dictionary = _sb(1, 6, 1.0, 1.0, 50.0, 50.0, "none", true)
+	var un6: Dictionary = _sb(1, 6, 1.0, 1.0, 50.0, 50.0, "none")
+	var big3: Dictionary = _sb(1, 3, 1.0, 1.0, 50.0, 50.0, "none", true)
+	var un3: Dictionary = _sb(1, 3, 1.0, 1.0, 50.0, 50.0, "none")
+	print("      a stage 6 answering a stage 1: starts %.4f (unanswered %.4f); a stage 3 answering a stage 1: %.4f (unanswered %.4f)" % [float(big6.start), float(un6.start), float(big3.start), float(un3.start)])
+	ok(float(big6.start) < 0.5 and absf(float(big6.start) - float(un6.start)) < 0.0005 and float(big3.start) < 0.5 and absf(float(big3.start) - float(un3.start)) < 0.0005, "a fire-back never narrows: a stage 6 answering a stage 1 starts on the answer's side (%.3f), by the same head start as unanswered beams (%.3f); a stage 3 answering a stage 1 too (%.3f, %.3f)" % [float(big6.start), float(un6.start), float(big3.start), float(un3.start)])
 	# S2: both holding, the point stays where power put it
 	var both: Dictionary = _sb(3, 1, 1.0, 1.0, 50.0, 50.0, "both")
 	var still: bool = (both.mids as Array).size() >= 6

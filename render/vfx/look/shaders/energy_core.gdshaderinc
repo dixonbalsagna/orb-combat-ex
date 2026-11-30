@@ -1,11 +1,15 @@
 // L3: the Look Profile's energy, wrapped round a fighter's body (docs/vfx/look-l3.md). The energy toy's layer pass (prototype/energy-toy/, the team's own page) written for the game: movement (where the pattern lives and travels),
 // shape (how much energy is at a point), finish (what it is made of). The hash, the distances and the smooth join are this project's own code.
+// A look with trails also shows one earlier moment, faintly. It is worked out in the SAME pass (L13 found the second pass cost as much as the first): each layer's earlier amount comes from what the layer has already
+// worked out now (the noise, the bolt's path), plus a few sums. `data/look/energy-quality.json` says what each quality level draws.
 // Space: toy units (about the figure's height = 1.2), y up, the figure's middle at (0, -0.14).
 
 uniform int uCount = 0;
 // Loop lengths are uniforms ON PURPOSE: with a fixed length the web build's shader compiler (through D3D) unrolls every loop into one huge program and takes tens of seconds; with a length it only learns at run time it keeps them
 // as loops. Nothing sets these: their values here are the shader's.
-uniform int uOctaves = 4;
+uniform int uOctaves = 4;    // the noise detail: 4, 3 or 2 (data/look/energy-quality.json)
+uniform float uFill = 0.0;   // the mean of the detail left out, added back so a cloud covers as much as it did (0 at full detail)
+uniform float uJitter = 1.0; // 0: no jitter (the `erratic` slider's noise, under a pixel at fight size): the lowest quality level
 uniform int uNear = 1;       // a particle's grid neighbours looked at each side
 uniform int uTwo = 2;
 uniform int uThree = 3;
@@ -21,6 +25,8 @@ uniform vec3 uPc[5];
 uniform vec3 uPd[5];
 uniform float uTime = 0.0;     // the sim's clock, seconds: frozen when the sim is
 uniform float uLinger = 0.0;   // the look's trail slider: streaks stretch (version 1 keeps no last frame)
+uniform float uEcho = 0.0;     // how strong the one earlier moment is (0: none)
+uniform float uEchoS = 0.18;   // how long before now it is, seconds
 
 // --------------------------------------------------------------------------------------------------- noise (our own)
 float h21(vec2 p) {
@@ -57,7 +63,7 @@ float fbm(vec2 p) {
 		p = vec2(p.x * 1.7 - p.y * 1.1, p.x * 1.1 + p.y * 1.7) + vec2(5.31, 2.17);
 		amp *= 0.5;
 	}
-	return sum;
+	return sum + uFill;
 }
 
 float n1(float x) {
@@ -68,7 +74,10 @@ float n1(float x) {
 }
 
 float fbm1(float x) {
-	return 0.5 * n1(x) + 0.25 * n1(x * 2.07 + 7.0) + 0.125 * n1(x * 4.11 + 3.0) + 0.0625 * n1(x * 8.3 + 1.0);
+	if (uOctaves >= 4) {
+		return 0.5 * n1(x) + 0.25 * n1(x * 2.07 + 7.0) + 0.125 * n1(x * 4.11 + 3.0) + 0.0625 * n1(x * 8.3 + 1.0);
+	}
+	return 0.5 * n1(x) + 0.25 * n1(x * 2.07 + 7.0) + (uOctaves >= 3 ? 0.125 * n1(x * 4.11 + 3.0) : 0.0625) + 0.03125;      // fewer octaves, the same mean
 }
 
 // the distance from p to the segment a to b
@@ -134,8 +143,12 @@ float parts(vec2 q, vec2 off, vec2 mv, float cs, float prob, float streak, float
 	vec2 dir = length(mv) > 0.001 ? normalize(mv) : vec2(0.0, 1.0);
 	float m = 0.0;
 	hsh = 0.5;
-	for (int y = -uNear; y <= uNear; y++) {
-		for (int x = -uNear; x <= uNear; x++) {
+	// only the cells whose bodies can reach this point: the nearer two each way unless a body is long enough (or jittery enough) to reach from further
+	bool wide = streak + rad + 0.55 * err > 0.79;
+	ivec2 lo = wide ? ivec2(-uNear) : ivec2(f.x < 0.5 ? -uNear : 0, f.y < 0.5 ? -uNear : 0);
+	ivec2 hi = wide ? ivec2(uNear) : lo + ivec2(uNear);
+	for (int y = lo.y; y <= hi.y; y++) {
+		for (int x = lo.x; x <= hi.x; x++) {
 			vec2 o = vec2(float(x), float(y));
 			vec2 cid = id + o;
 			vec2 h = h22(cid + vec2(seed * 17.0));
@@ -143,7 +156,9 @@ float parts(vec2 q, vec2 off, vec2 mv, float cs, float prob, float streak, float
 				continue;
 			}
 			vec2 c = o + vec2(0.5) + 0.4 * (h22(cid + vec2(3.1 + seed)) - vec2(0.5));
-			c += err * 1.1 * vec2(vnoise(vec2(h.x * 40.0, T * 2.6)) - 0.5, vnoise(vec2(h.y * 40.0, T * 2.6 + 5.0)) - 0.5);
+			if (err > 0.0) {
+				c += err * 1.1 * vec2(vnoise(vec2(h.x * 40.0, T * 2.6)) - 0.5, vnoise(vec2(h.y * 40.0, T * 2.6 + 5.0)) - 0.5);
+			}
 			vec2 r = f - c;
 			float along = dot(r, dir);
 			float side = dot(r, vec2(-dir.y, dir.x));
@@ -197,7 +212,9 @@ float forms(vec2 q, vec2 off, float cs, float prob, float form, float err, float
 		return 0.0;
 	}
 	vec2 c = vec2(0.5) + 0.16 * (h22(id + vec2(7.7)) - vec2(0.5));
-	c += err * 0.12 * vec2(vnoise(vec2(h.x * 40.0, T * 2.6)) - 0.5, vnoise(vec2(h.y * 40.0, T * 2.6 + 5.0)) - 0.5);
+	if (err > 0.0) {
+		c += err * 0.12 * vec2(vnoise(vec2(h.x * 40.0, T * 2.6)) - 0.5, vnoise(vec2(h.y * 40.0, T * 2.6 + 5.0)) - 0.5);
+	}
 	c += vib * 0.035 * vec2(sin(T * 55.0 + h.x * 40.0), cos(T * 49.0 + h.y * 40.0));     // position only, about 9 a second
 	vec2 r = f - c;
 	float a = T * (h.x - 0.5);
@@ -206,21 +223,24 @@ float forms(vec2 q, vec2 off, float cs, float prob, float form, float err, float
 }
 
 // lightning: a path with a fractal sideways wobble, redrawn at most twice a second with a cross-fade (never a hard blink)
-float bolts(vec2 q, float T, float spd, float size, float reach, float dens, float det, float seed, bool leap, float err, out float hsh) {
+// `qe` is the same point in the earlier moment's frame: its line is drawn from the path already worked out.
+float bolts(vec2 q, vec2 qe, float T, float spd, float size, float reach, float dens, float det, float seed, bool leap, float err, out float hsh, out float echo, out float echo_h) {
 	float st = T * min(1.2 + spd * 0.6, 2.0);
 	float k0 = floor(st);
 	float fr = st - k0;
 	float m = 0.0;
 	hsh = 0.5;
+	echo = 0.0;
+	echo_h = 0.5;
 	for (int e = 0; e < uTwo; e++) {
 		float kk = k0 + float(e);
 		float w = (e == 0) ? cos(fr * 1.5708) : sin(fr * 1.5708);
 		w *= w;
 		for (int j = 0; j < uFour; j++) {
-			vec2 h = h22(vec2(kk * 7.0 + float(j) * 13.0, seed * 31.0 + float(j)));
 			if (float(j) > dens * 2.0) {
 				continue;
 			}
+			vec2 h = h22(vec2(kk * 7.0 + float(j) * 13.0, seed * 31.0 + float(j)));
 			float x0 = (h.x * 2.0 - 1.0) * 1.6;
 			float t;
 			float hgt;
@@ -238,19 +258,50 @@ float bolts(vec2 q, float T, float spd, float size, float reach, float dens, flo
 				continue;
 			}
 			float disp = (fbm1(t * 5.0 + kk * 3.0 + float(j) * 9.0 + seed) - 0.47) * 0.5 * size * (0.4 + det) * envl;
-			disp += err * 0.25 * (vnoise(vec2(t * 14.0, kk + T * 3.0)) - 0.5) * envl;
+			if (err > 0.0) {
+				disp += err * 0.25 * (vnoise(vec2(t * 14.0, kk + T * 3.0)) - 0.5) * envl;
+			}
 			float v = w * clamp(0.010 / (abs(hgt - disp) + 0.004), 0.0, 1.0) * (leap ? (1.0 - t) : 1.0);
 			if (v > m) {
 				m = v;
 				hsh = h.y;
+			}
+			if (uEcho > 0.001) {
+				float te = leap ? qe.y / (reach * 0.9 * (0.5 + h.y)) : (qe.x - x0) / ((0.35 + 0.5 * h.y) * size);
+				if (te >= 0.0 && te <= 1.0) {
+					float hge = leap ? qe.x - x0 : qe.y - reach * 0.45 * sin(3.14159 * te);
+					float ev = w * clamp(0.010 / (abs(hge - disp) + 0.004), 0.0, 1.0) * (leap ? (1.0 - te) : 1.0);
+					if (ev > echo) {
+						echo = ev;
+						echo_h = h.y;
+					}
+				}
 			}
 		}
 	}
 	return m;
 }
 
-// SHAPE: how much energy is at this point, 0 to about 1
-float shape_of(int sh, vec2 q, vec2 mv, float T, vec4 B, vec4 C, vec4 D, float seed, float g_d, int bh, float err, float vib, float px, out float hsh) {
+// bands travelling over the body. `kink` is the bending noise (worked out once, used for both moments).
+float rings(vec2 q, vec2 mv, float T, float spd, float size, float reach, float dens, float det, int bh, float kink, out float hsh) {
+	float k = 6.0 * dens / size;                                   // bands per unit
+	vec2 dn = abs(mv.y) >= abs(mv.x) ? vec2(0.0, 1.0) : vec2(0.45, 1.0);
+	float wob = bh == 1 ? 0.105 * reach : 0.0;                      // what the arc movement's own wobble moves the pattern, units a second at its fastest
+	float lim = max(0.0, 2.0 / k - wob);
+	float vel = clamp(dot(mv, dn) * spd, -lim, lim);                // never more than 2 bands a second past one spot, the wobble counted
+	float ph = (dot(q, dn) + vel * T) * k * 6.2831853 + kink;
+	hsh = fract(ph / 6.2831853);
+	return pow(0.5 + 0.5 * sin(ph), 1.0 + det * 6.0) * (0.7 + 0.3 * sin(q.x * k * 4.0 + ph * 0.37));
+}
+
+// fine lines. `wv` is their bending noise and `body_n` their unevenness: the earlier moment moves only the stripes through them.
+float lines_at(vec2 q, vec2 slow, float k, float det, float wv) {
+	return pow(abs(sin(q.x * k + 4.0 * wv + slow.x * k)), 18.0 - det * 9.0);
+}
+
+// SHAPE: how much energy is at this point, 0 to about 1; and in `echo` how much was there a moment ago (`qe`, `mve`, `Te`: the same point then), for a look with trails. The soft shapes (shell, cloud, forms) answer with what is
+// there now: their earlier moment shows through the movement's own fade, which the caller works out for both.
+float shape_of(int sh, vec2 q, vec2 mv, vec2 qe, vec2 mve, float T, float Te, vec4 B, vec4 C, vec4 D, float seed, float g_d, int bh, float err, float vib, float px, out float hsh, out float echo, out float echo_h) {
 	float size = B.y;
 	float spd = B.z;
 	float dens = B.w;
@@ -258,56 +309,112 @@ float shape_of(int sh, vec2 q, vec2 mv, float T, vec4 B, vec4 C, vec4 D, float s
 	float det = C.w;
 	vec2 off = mv * T * spd;
 	hsh = 0.5;
+	echo_h = 0.5;
+	echo = 0.0;
 	bool body = !(bh == 3 || bh == 4);
+	float now = 0.0;
 	if (sh == 1) {
-		return 1.5 * parts(q, off, mv, 0.06 * size, dens * 0.42, (0.14 + det * 0.22) * (1.0 + 2.0 * uLinger), err, T, seed, max(0.11, px / (0.06 * size)), hsh);     // never thinner than the screen can show
+		float cs = 0.06 * size;
+		float streak = (0.14 + det * 0.22) * (1.0 + 2.0 * uLinger);
+		float rad = max(0.11, px / cs);                              // never thinner than the screen can show
+		// now; and with a trail, the one thing looked for twice (where the sparks were is somewhere else in the grid), without their jitter, which makes it the cheaper search. One search in a loop whose length is only
+		// known as it runs, so the program holds it once and compiles no slower
+		int looks = uEcho > 0.001 ? uTwo : 1;
+		for (int k = 0; k < looks; k++) {
+			bool was = k > 0;
+			float h;
+			float v = 1.5 * parts(was ? qe : q, was ? mve * Te * spd : off, was ? mve : mv, cs, dens * 0.42, streak, was ? 0.0 : err, was ? Te : T, seed, rad, h);
+			if (was) {
+				echo = v;
+				echo_h = h;
+			} else {
+				now = v;
+				hsh = h;
+			}
+		}
+		return now;
 	}
 	if (sh == 2) {
 		bool leap = !(bh == 1 || bh == 6);
 		vec2 qb = q;
+		vec2 qbe = qe;
 		if (bh == 3 || bh == 4) {
 			qb.y = -qb.y;
+			qbe.y = -qbe.y;
 		}
-		return bolts(qb, T, spd, size, reach, dens, det, seed, leap, err, hsh);
+		return bolts(qb, qbe, T, spd, size, reach, dens, det, seed, leap, err, hsh, echo, echo_h);
 	}
 	if (sh == 3) {
-		float k = 6.0 * dens / size;                                   // bands per unit
-		vec2 dn = abs(mv.y) >= abs(mv.x) ? vec2(0.0, 1.0) : vec2(0.45, 1.0);
-		float wob = bh == 1 ? 0.105 * reach : 0.0;                      // what the arc movement's own wobble moves the pattern, units a second at its fastest
-		float lim = max(0.0, 2.0 / k - wob);
-		float vel = clamp(dot(mv, dn) * spd, -lim, lim);                // never more than 2 bands a second past one spot, the wobble counted
-		float ph = (dot(q, dn) + vel * T) * k * 6.2831853 + err * 4.0 * vnoise(q * 3.0 + vec2(T * 0.5));
-		hsh = fract(ph / 6.2831853);
-		return pow(0.5 + 0.5 * sin(ph), 1.0 + det * 6.0) * (0.7 + 0.3 * sin(q.x * k * 4.0 + ph * 0.37));
+		float kink = err > 0.0 ? err * 4.0 * vnoise(q * 3.0 + vec2(T * 0.5)) : 0.0;
+		now = rings(q, mv, T, spd, size, reach, dens, det, bh, kink, hsh);
+		if (uEcho > 0.001) {
+			echo = rings(qe, mve, Te, spd, size, reach, dens, det, bh, kink, echo_h);
+		}
+		return now;
 	}
 	if (sh == 4) {
 		vec2 u = (q + off * 0.5) * 2.4 / size + vec2(seed);
 		float f = fbm(u + 1.5 * vec2(fbm(u + vec2(0.0, T * 0.15)), fbm(u + vec2(5.2, -T * 0.12))));
 		hsh = f;
-		return smoothstep(0.42 - 0.16 * dens - (bh == 3 ? 0.14 : 0.0), 0.8, f) * 1.3;      // the cloud over the head is a fuller one: it is small, and must read as a cloud
-	}
-	if (sh == 6) {
-		return forms(q, off, 0.2 * size, dens * 0.6, D.x, err, vib, T, seed, px, hsh);
-	}
-	if (sh == 7) {
+		now = smoothstep(0.42 - 0.16 * dens - (bh == 3 ? 0.14 : 0.0), 0.8, f) * 1.3;      // the cloud over the head is a fuller one: it is small, and must read as a cloud
+	} else if (sh == 6) {
+		now = forms(q, off, 0.2 * size, dens * 0.6, D.x, err, vib, T, seed, px, hsh);
+	} else if (sh == 7) {
 		float k = 40.0 * dens / size;
 		float wob = bh == 1 ? 0.25 * reach : 0.0;                              // lines a second the arc's wobble adds through the bending noise
 		float lim = max(0.0, 2.0 - wob) * 3.14159265 / max(k, 0.001);
 		vec2 slow = vec2(clamp(mv.x * spd, -lim, lim), clamp(mv.y * spd, -lim, lim)) * T;      // never more than 2 lines a second past one spot (spec section 5)
 		float wv = fbm(vec2(q.x * 3.0, (q.y + slow.y) * 1.2) + slow * 0.3 + vec2(seed));
+		float body_n = 0.4 + 0.6 * fbm(vec2(q.x * 8.0, q.y * 2.0) + slow);
 		hsh = wv;
-		return pow(abs(sin(q.x * k + 4.0 * wv + slow.x * k)), 18.0 - det * 9.0) * (0.4 + 0.6 * fbm(vec2(q.x * 8.0, q.y * 2.0) + slow));
+		echo_h = wv;
+		if (uEcho > 0.001) {
+			vec2 slow_e = vec2(clamp(mve.x * spd, -lim, lim), clamp(mve.y * spd, -lim, lim)) * Te;
+			echo = lines_at(qe, slow_e, k, det, wv) * body_n;
+		}
+		return lines_at(q, slow, k, det, wv) * body_n;
+	} else {
+		// shell (and any shape this version does not draw)
+		float n = fbm((q + off) * vec2(3.0, 5.0) / size + vec2(seed));
+		hsh = n;
+		now = (body ? exp(-max(g_d, 0.0) / (0.11 * size)) * step(-0.05, g_d) : 1.0) * (0.45 + 0.75 * n);
 	}
-	// shell (and any shape this version does not draw)
-	float n = fbm((q + off) * vec2(3.0, 5.0) / size + vec2(seed));
-	hsh = n;
-	return (body ? exp(-max(g_d, 0.0) / (0.11 * size)) * step(-0.05, g_d) : 1.0) * (0.45 + 0.75 * n);
+	echo = now;
+	echo_h = hsh;
+	return now;
 }
 
-// All the layers at a point: light (rgb) and darkness (a), before the limits.
+// FINISH: what that energy is made of. `aux` is the finish's own noise (smoke's and plasma's), worked out once for both moments.
+void finish(int mt, float m, float aux, vec3 col, float pw, float tc, inout vec3 L, inout float Dk) {
+	if (mt == 1) {            // smoky fluid
+		float ms = m * smoothstep(0.2, 0.65, aux);
+		L += col * ms * 1.5 * pw;
+		Dk = max(Dk, ms * 0.3 * pw);
+	} else if (mt == 2) {     // plasma
+		L += (col * m * (0.35 + 1.1 * aux) + vec3(0.84) * pow(m, 3.0) * 0.45 * aux) * pw;      // a pale heart, never white
+	} else if (mt == 4) {     // dark energy: takes light away, with a bright rim at one level of density
+		Dk = max(Dk, smoothstep(0.15, 0.5, m) * 0.97 * pw);
+		L += col * (1.0 - smoothstep(0.0, 0.22, abs(m - 0.3))) * 0.9 * pw;
+	} else if (mt == 5) {     // prism
+		vec3 irid = vec3(0.5) + 0.5 * cos(6.2831853 * (vec3(m * 1.5 + tc) + vec3(0.0, 0.33, 0.67)));
+		L += mix(col, irid, 0.7) * m * pw;
+	} else if (mt == 8) {     // inked
+		L += col * (floor(m * 4.0 + 0.5) / 4.0) * 0.9 * pw;
+		Dk = max(Dk, smoothstep(0.06, 0.12, m) * (1.0 - smoothstep(0.16, 0.24, m)) * 0.75 * pw);
+	} else {                  // soft glow (and any finish this version does not draw)
+		L += col * pow(m, 1.3) * pw;
+	}
+}
+
+// All the layers at a point: light (rgb) and darkness (a), before the limits. With uEcho, each is the larger of now and the faint earlier moment.
 vec4 energy_at(vec2 p0, float g_d, float layers_max, float grain_all, float px_all, float now) {
 	vec3 L = vec3(0.0);
 	float Dk = 0.0;
+	vec3 Le = vec3(0.0);
+	float Dke = 0.0;
+	bool trail = uEcho > 0.001;
+	float then = now - uEchoS;
+	vec2 pe0 = p0 - vec2(0.0, 0.2 * uEchoS);      // a little lower: the toy's lingering light drifts upward
 	int layers = min(uCount, int(layers_max));
 	for (int i = 0; i < layers; i++) {
 		vec4 A = uA[i];
@@ -324,7 +431,7 @@ vec4 energy_at(vec2 p0, float g_d, float layers_max, float grain_all, float px_a
 			continue;
 		}
 		float vib = max(C.z, bh == 6 ? 0.5 : 0.0);
-		float err = C.y;
+		float err = C.y * uJitter;
 		vec2 p = p0 + vib * 0.010 * vec2(sin(now * 57.0 + seed * 3.0), cos(now * 51.0 + seed * 5.0));
 		float al = along_of(p);
 		float T = now;
@@ -333,49 +440,57 @@ vec4 energy_at(vec2 p0, float g_d, float layers_max, float grain_all, float px_a
 		float env;
 		behave(bh, p, g_d, al, T, C.x, seed, D.y, q, mv, env);
 		q.x += Ev.z * q.y * 4.0;                                                                       // twist
-		q += Ev.w * 0.22 * (vec2(vnoise(q * 3.0 + vec2(T * 0.3)), vnoise(q * 3.0 + vec2(7.0 - T * 0.3))) - vec2(0.5));   // warp
-		if (env < 0.004) {
+		vec2 bent = vec2(0.0);
+		if (Ev.w > 0.0) {                                                                              // warp
+			bent = Ev.w * 0.22 * (vec2(vnoise(q * 3.0 + vec2(T * 0.3)), vnoise(q * 3.0 + vec2(7.0 - T * 0.3))) - vec2(0.5));
+			q += bent;
+		}
+		vec2 qe = q;
+		vec2 mve = mv;
+		float enve = 0.0;
+		if (trail) {
+			vec2 pe = pe0 + vib * 0.010 * vec2(sin(then * 57.0 + seed * 3.0), cos(then * 51.0 + seed * 5.0));
+			behave(bh, pe, g_d, along_of(pe), then, C.x, seed, D.y, qe, mve, enve);
+			qe.x += Ev.z * qe.y * 4.0;
+			qe += bent;
+		}
+		if (env < 0.004 && enve < 0.004) {
 			continue;
 		}
 		float hsh;
+		float echo;
+		float hsh_e;
 		// the fine shapes only: their features are made a little bigger on a small figure (sparks and forms least, or they thin out); clouds and bands are broad already
 		float gk = sh == 1 ? 0.2 : (sh == 6 ? 0.06 : ((sh == 2 || sh == 7) ? 0.6 : 0.0));
 		float grain = 1.0 + (grain_all - 1.0) * gk;
-		float m = clamp(shape_of(sh, q / grain, mv / grain, T, B, C, D, seed, g_d, bh, err, vib, 1.4 * px_all / grain, hsh) * env, 0.0, 1.5);
-		if (m < 0.004) {
+		float raw = shape_of(sh, q / grain, mv / grain, qe / grain, mve / grain, T, then, B, C, D, seed, g_d, bh, err, vib, 1.4 * px_all / grain, hsh, echo, hsh_e);
+		float m = env < 0.004 ? 0.0 : clamp(raw * env, 0.0, 1.5);
+		float me = enve < 0.004 ? 0.0 : clamp(echo * enve, 0.0, 1.5);
+		if (m < 0.004 && me < 0.004) {
 			continue;
 		}
 		vec2 off = mv * T * B.z;
 		q /= grain;
 		off /= grain;
-		float tc = D.z + D.w * (m * 0.6 + hsh * 0.4) + Ev.x * now * 0.05;
-		vec3 col = pal(i, tc);
 		// seen small, soft light is lifted a little so a thin cloud or a few forms still read (viewing only, LP9; the dark finishes are strong already)
 		if (mt == 0 || mt == 1) {
 			pw *= 1.0 + (mt == 1 ? 0.8 : 0.4) * (grain_all - 1.0);
 		}
-		// FINISH: what that energy is made of
-		if (mt == 1) {            // smoky fluid
-			float s = fbm((q + off * 0.6) * 3.2 + 1.3 * vec2(fbm(q * 2.0 + vec2(0.0, now * 0.12)), fbm(q * 2.0 + vec2(7.0))));
-			float ms = m * smoothstep(0.2, 0.65, s);
-			L += col * ms * 1.5 * pw;
-			Dk = max(Dk, ms * 0.3 * pw);
-		} else if (mt == 2) {     // plasma
+		float aux = 0.0;
+		if (mt == 1) {
+			aux = fbm((q + off * 0.6) * 3.2 + 1.3 * vec2(fbm(q * 2.0 + vec2(0.0, now * 0.12)), fbm(q * 2.0 + vec2(7.0))));
+		} else if (mt == 2) {
 			float r = 1.0 - abs(2.0 * fbm((q + off) * 4.0 + vec2(now * 0.1)) - 1.0);
-			r *= r;
-			L += (col * m * (0.35 + 1.1 * r) + vec3(0.84) * pow(m, 3.0) * 0.45 * r) * pw;      // a pale heart, never white
-		} else if (mt == 4) {     // dark energy: takes light away, with a bright rim at one level of density
-			Dk = max(Dk, smoothstep(0.15, 0.5, m) * 0.97 * pw);
-			L += col * (1.0 - smoothstep(0.0, 0.22, abs(m - 0.3))) * 0.9 * pw;
-		} else if (mt == 5) {     // prism
-			vec3 irid = vec3(0.5) + 0.5 * cos(6.2831853 * (vec3(m * 1.5 + tc) + vec3(0.0, 0.33, 0.67)));
-			L += mix(col, irid, 0.7) * m * pw;
-		} else if (mt == 8) {     // inked
-			L += col * (floor(m * 4.0 + 0.5) / 4.0) * 0.9 * pw;
-			Dk = max(Dk, smoothstep(0.06, 0.12, m) * (1.0 - smoothstep(0.16, 0.24, m)) * 0.75 * pw);
-		} else {                  // soft glow (and any finish this version does not draw)
-			L += col * pow(m, 1.3) * pw;
+			aux = r * r;
+		}
+		if (m >= 0.004) {
+			float tc = D.z + D.w * (m * 0.6 + hsh * 0.4) + Ev.x * now * 0.05;
+			finish(mt, m, aux, pal(i, tc), pw, tc, L, Dk);
+		}
+		if (me >= 0.004) {
+			float tce = D.z + D.w * (me * 0.6 + hsh_e * 0.4) + Ev.x * then * 0.05;
+			finish(mt, me, aux, pal(i, tce), pw, tce, Le, Dke);
 		}
 	}
-	return vec4(L, Dk);
+	return trail ? max(vec4(L, Dk), vec4(Le, Dke) * uEcho) : vec4(L, Dk);
 }

@@ -267,16 +267,21 @@ static func _power(f, st: int = -1) -> float:
 	return f.tier * 10.0 + f.ki * 0.35 + (f.menace * f.md.menaceBeam if f.hasMenace else 0.0) + DirExchange.flowEdge(f)
 
 
-## Game Design's ruling (2026-11-30, power.fireBackMatches): a fire-back counts its rival's stage. D answered A: the struggle's other side
-## where it came from an answer (the old fire-back, the stick's answer to a travelling beam), or, where two trial beams met, the later one
-## if his hold began after A's beam had left (DirBeamSpace.firedBack). -1: his own stage.
+## Game Design's ruling (2026-11-30, power.fireBackMatches): a fire-back counts the higher of its own stage and its rival's, so it never narrows
+## (beam-physics.md, width rule 5): a stage 1 answering a stage 3 starts level, a stage 6 answering a stage 1 keeps its own and starts ahead,
+## as unanswered beams would. Each is read as _power reads it (0 as power.noStage). D answered A: the struggle's other side where it came
+## from an answer (the old fire-back, the stick's answer to a travelling beam), or, where two trial beams met, the later one if his hold
+## began after A's beam had left (DirBeamSpace.firedBack). -1: his own stage.
 static func _answerStage(A, D) -> int:
 	var pw = _bs().get("power", null)
 	if not (pw is Dictionary) or not bool(pw.get("fireBackMatches", false)):
 		return -1
 	if DirBeamSpace.meetMid >= 0.0 and not DirBeamSpace.firedBack(D):
 		return -1
-	return DirBeamMove.fired(A)
+	var ns: int = int(pw.get("noStage", 3))
+	var riv: int = DirBeamMove.fired(A)
+	var own: int = DirBeamMove.fired(D)
+	return riv if (riv if riv > 0 else ns) > (own if own > 0 else ns) else -1
 
 
 ## The beam struggle: a tug of war on the pulse. The meeting point (S.game.clash.mid, 0 at A's hands, 1 at D's) starts in

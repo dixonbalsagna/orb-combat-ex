@@ -314648,6 +314648,67 @@
       "expect": null
     },
     {
+      "id": "look-quality-note-ok",
+      "schema": "vfx-look-quality.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-quality.json",
+          "set": {
+            "/_note": "x"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "look-quality-one-octave",
+      "schema": "vfx-look-quality.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-quality.json",
+          "set": {
+            "/levels/low/octaves": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/levels/low/octaves"
+      }
+    },
+    {
+      "id": "look-quality-trail-not-boolean",
+      "schema": "vfx-look-quality.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-quality.json",
+          "set": {
+            "/levels/high/trail": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/levels/high/trail"
+      }
+    },
+    {
+      "id": "look-quality-unknown-key",
+      "schema": "vfx-look-quality.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-quality.json",
+          "set": {
+            "/levels/medium/resolution": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/levels/medium/resolution"
+      }
+    },
+    {
       "id": "look-switch-enabled-not-boolean",
       "schema": "vfx-look-switch.schema.json",
       "mutate": [

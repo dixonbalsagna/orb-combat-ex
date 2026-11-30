@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "_note": "What each quality level draws of a Look Profile's energy (docs/vfx/look-l3.md; look-profile-spec section 6). layers: how many of a look's layers, the first ones kept. octaves: the noise detail, 2 to 4. trail: whether a look with trails shows its faint earlier moment. jitter: whether the pattern shakes by its `erratic` slider (under a pixel at fight size).",
+ "levels": {
+  "high": {"layers": 5, "octaves": 4, "trail": true, "jitter": true},
+  "medium": {"layers": 4, "octaves": 3, "trail": false, "jitter": true},
+  "low": {"layers": 3, "octaves": 2, "trail": false, "jitter": false}
+ }
+}

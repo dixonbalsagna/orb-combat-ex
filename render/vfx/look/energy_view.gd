@@ -7,7 +7,7 @@ const SLOTS: int = 2
 const REACH: float = 80.0        # one body height past the outline, the furthest anything of a look goes
 const UNIT: float = 65.6
 const BEHIND: float = 14.0       # how far behind its fighter the aura lies (the shader's depth)
-const ECHO_S: float = 0.18       # the earlier moment drawn faintly behind a look with trails, at the top quality level
+const ECHO_S: float = 0.18       # how long before now the faint earlier moment of a look with trails is
 
 var last: Array = [{}, {}]       # what each slot last drew, for the checks
 var _quads: Array = []
@@ -104,10 +104,13 @@ func update(host: SimHost, a: float, pane) -> void:
 		mat.set_shader_parameter("level", float(sg["level"]))
 		mat.set_shader_parameter("grow", float(sg["grow"]))
 		mat.set_shader_parameter("uTime", fmod(float(S.T), 3600.0))      # the sim's own clock (LP4): frozen when it is, slowed with it, so a still reproduces
-		# the trail's stand-in: one earlier moment, faint, at the top quality level, for the looks that have trails
-		var echo: float = minf(0.7, float(VfxLookProfile.packed().get("trail", 0.0)) * 1.4) if hub.quality >= VfxLook.Q_HIGH else 0.0
+		# the quality level's share (data/look/energy-quality.json): the noise detail, the layers, and the trail's stand-in (one earlier moment, faint, drawn in the same pass) for the looks that have trails
+		var q: Dictionary = VfxLookProfile.detail(hub.quality)
+		var echo: float = minf(0.7, float(VfxLookProfile.packed().get("trail", 0.0)) * 1.4) if bool(q["trail"]) else 0.0
+		mat.set_shader_parameter("uOctaves", int(q["octaves"]))
+		mat.set_shader_parameter("uFill", float(q["fill"]))
+		mat.set_shader_parameter("uJitter", 1.0 if bool(q["jitter"]) else 0.0)
 		mat.set_shader_parameter("uEcho", echo)
-		mat.set_shader_parameter("uMoments", 2 if echo > 0.001 else 1)
 		mat.set_shader_parameter("uEchoS", ECHO_S)
 		# a rival standing deeper than this aura is cut out of it: nothing darkens or lights another fighter's body
 		var cut: bool = false
@@ -118,5 +121,5 @@ func update(host: SimHost, a: float, pane) -> void:
 				mat.set_shader_parameter("seg2", _rival.seg)
 				mat.set_shader_parameter("rad2", _rival.rad)
 		mat.set_shader_parameter("uCut", 1.0 if cut else 0.0)
-		mat.set_shader_parameter("layers_max", 5.0 if hub.quality >= VfxLook.Q_HIGH else (4.0 if hub.quality > VfxLook.Q_LOW else 3.0))
-		last[i] = {"level": float(sg["level"]), "grow": float(sg["grow"]), "box": box, "tier": sg["tier"], "cut": cut, "t": fmod(float(S.T), 3600.0)}
+		mat.set_shader_parameter("layers_max", float(q["layers"]))
+		last[i] = {"level": float(sg["level"]), "grow": float(sg["grow"]), "echo": echo, "octaves": int(q["octaves"]), "box": box, "tier": sg["tier"], "cut": cut, "t": fmod(float(S.T), 3600.0)}

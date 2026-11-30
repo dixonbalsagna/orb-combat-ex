@@ -16,6 +16,9 @@ static var _on: bool = false
 static var _fighter: String = ""
 static var _worn: String = ""
 static var _packed: Dictionary = {}
+static var _ladder: Array = []
+## What each quality level draws when the data file does not say (or cannot be read): low, medium, high.
+const LADDER: Array = [{"layers": 3, "octaves": 2, "trail": false, "jitter": false}, {"layers": 4, "octaves": 3, "trail": false, "jitter": true}, {"layers": 5, "octaves": 4, "trail": true, "jitter": true}]
 
 
 static func warm() -> void:
@@ -46,6 +49,7 @@ static func set_for_test(id: String, fighter: String = "PROTAGONIST") -> void:
 
 static func reset_for_test() -> void:
 	_loaded = false
+	_ladder = []
 
 
 static func on() -> bool:
@@ -94,6 +98,24 @@ static func _json(path: String) -> Dictionary:
 		return {}
 	var v = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return v if v is Dictionary else {}
+
+
+## What a quality level (VfxLook.Q_LOW to Q_HIGH) draws: {layers, octaves, trail, jitter, fill}. `fill` is the mean of the noise detail left out, which the shader adds back so a cloud covers as much with less detail.
+static func detail(quality: int) -> Dictionary:
+	if _ladder.is_empty():
+		var levels = _json(DIR + "energy-quality.json").get("levels")
+		for i in range(3):
+			var d: Dictionary = (LADDER[i] as Dictionary).duplicate()
+			var name: String = ["low", "medium", "high"][i]
+			if levels is Dictionary and levels.get(name) is Dictionary:
+				d.merge(levels[name], true)
+			d["layers"] = clampi(int(d["layers"]), 1, MAX_LAYERS)
+			d["octaves"] = clampi(int(d["octaves"]), 2, 4)
+			d["trail"] = bool(d["trail"])
+			d["jitter"] = bool(d["jitter"])
+			d["fill"] = (pow(0.5, float(d["octaves"])) - 0.0625) * 0.5
+			_ladder.append(d)
+	return _ladder[clampi(quality, 0, 2)]
 
 
 ## A profile and the catalogue to the shader's arrays: {count, A, B, C, D, E (PackedVector4Array), pa, pb, pc, pd (PackedVector3Array), trail}.

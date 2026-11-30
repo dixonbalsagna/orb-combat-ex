@@ -8086,6 +8086,21 @@ func _look_l3() -> void:
 	var src: String = FileAccess.get_file_as_string("res://render/vfx/look/look_profile.gd")
 	var word_fn: String = src.substr(src.find("static func _word()"), 200)
 	_check(word_fn.contains("UiHud.bypass_allowed()"), "the ?look= and --look= words are read only where the game honours its bypass words (never a public page or a build players get)")
+	# what each quality level draws (data/look/energy-quality.json), and the trail in one pass (L13)
+	VfxLookProfile.reset_for_test()
+	var hi: Dictionary = VfxLookProfile.detail(VfxLook.Q_HIGH)
+	var med: Dictionary = VfxLookProfile.detail(VfxLook.Q_MED)
+	var low: Dictionary = VfxLookProfile.detail(VfxLook.Q_LOW)
+	_check([hi["layers"], hi["octaves"], hi["trail"], hi["jitter"]] == [5, 4, true, true] and float(hi["fill"]) == 0.0, "High draws five layers at full noise detail with the trail and the jitter")
+	_check([med["layers"], med["octaves"], med["trail"], med["jitter"]] == [4, 3, false, true] and is_equal_approx(float(med["fill"]), 0.03125), "Medium: four layers, one octave less, no trail; the mean of the lost detail added back (%.5f)" % float(med["fill"]))
+	_check([low["layers"], low["octaves"], low["trail"], low["jitter"]] == [3, 2, false, false] and is_equal_approx(float(low["fill"]), 0.09375), "Low: three layers, two octaves, no trail, no jitter, so it saves something on every look (%.5f added back)" % float(low["fill"]))
+	var pane_src: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/energy.gdshader")
+	var core_src: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/energy_core.gdshaderinc")
+	_check(pane_src.count("energy_at(") == 1 and core_src.count("energy_at(") == 1, "the layers are walked once a pixel: the trail is no second pass")
+	var code: Array = []
+	for u in (load("res://render/vfx/look/shaders/energy.gdshader") as Shader).get_shader_uniform_list():
+		code.append(String(u["name"]))
+	_check(code.has("uOctaves") and code.has("uFill") and code.has("uJitter") and code.has("uEcho") and not code.has("uMoments"), "the shader parses and takes the ladder's uniforms (%d in all)" % code.size())
 	VfxLookProfile.reset_for_test()
 	SimCore.dispose(S)
 

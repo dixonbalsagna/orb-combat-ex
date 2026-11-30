@@ -632,6 +632,10 @@
       "schema": "vfx-look-catalogue.schema.json"
     },
     {
+      "match": "data/look/energy-quality.json",
+      "schema": "vfx-look-quality.schema.json"
+    },
+    {
       "match": "data/look/presets/*.json",
       "schema": "vfx-look-profile.schema.json"
     },

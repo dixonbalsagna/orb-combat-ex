@@ -18,9 +18,6 @@ uniform float layers_max = 5.0;             // the quality level's layers
 uniform float grain_px = 130.0;            // pixels to a toy unit under which the pattern's features are made bigger, so a small figure's energy does not fall below a pixel
 uniform float grain_max = 3.0;
 uniform float cover = 0.8;                  // how much of the scene the brightest light hides
-uniform float uEcho = 0.0;                  // how strong the one earlier moment is (0: none)
-uniform float uEchoS = 0.18;                // how long before now it is, seconds
-uniform int uMoments = 1;                   // 1, or 2 with the earlier moment
 uniform float uCut = 0.0;                   // 1: another body stands deeper than this aura, and is cut out of it
 uniform vec3 anchor2 = vec3(0.0);
 uniform vec4 seg2[10];
@@ -74,13 +71,8 @@ void fragment() {
 	vec2 p = (at - middle) / unit / grow + vec2(0.0, -0.14);
 	float px = pixel / unit / grow;
 	float grain = clamp(grain_px * px, 1.0, grain_max);
-	// now, and for a look with trails one earlier moment: faint and a little lower (the toy's lingering light drifts upward). One call in one loop, so the program holds it once.
-	vec4 e = vec4(0.0);
-	for (int m = 0; m < uMoments; m++) {
-		float back = uEchoS * float(m);
-		vec4 v = energy_at(p - vec2(0.0, 0.2 * back), d / unit / grow, layers_max, grain, px, uTime - back);
-		e = m == 0 ? v : max(e, v * uEcho);
-	}
+	// now, and for a look with trails its faint earlier moment, in one pass (energy_core)
+	vec4 e = energy_at(p, d / unit / grow, layers_max, grain, px, uTime);
 	// the limits (spec section 5), after the look: light compressed and capped, no red, darkness short of black, fading out before the reach limit
 	vec3 L = e.rgb * level * (1.0 - smoothstep(reach_limit * 0.75, reach_limit, d));
 	L.r = min(L.r, (L.g + L.b) * 3.4);
