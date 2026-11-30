@@ -1,0 +1,32 @@
+FAIL  the switch is off on main (interrupts.json beamPlays.space.enabled false)
+ok    a fighter who never enters the beam takes nothing, and is told DODGED (0.0, DODGE)
+ok    one who stands in all of it takes today's hit to within 2% (166.8 of 166.5) and is launched (HIT, launched true)
+ok    one who leaves halfway takes between 40% and 75% (59%), keeps it and isn't launched (PART, launched false)
+ok    health falls on each tick he is inside (55 ticks in a row, after the front's touch)
+ok    two beams aimed within 15 degrees of each other always start a struggle and never pass through: 1500 at 0 deg: meet, 1500 at 7 deg: meet, 1500 at 11 deg: meet, 3000 at 0 deg: meet, 3000 at 7 deg: meet, 3000 at 11 deg: meet, 4500 at 0 deg: meet, 4500 at 7 deg: meet, 4500 at 11 deg: meet
+ok    M2: two level beams 700 apart, whose fronts pass each other, never start a struggle (meet false)
+ok    the rule (Game Design, 2026-11-30), equal beams: a script that only holds the stick beats Easy at least 70 times in 100, with at most 10 draws (10, 0 draws)
+ok    holding and flicking on every pulse wins at least 90 against Easy (12), and beats only holding against Medium (12 against 0)
+ok    flooding presses does no better than holding (0 against 10), and doing nothing wins none (0)
+ok    B1: the trial's 7 slots start at 684, after grab-charge's (RT's window from 674, the hold record, the slips and grab-charge's four end at 684); writing them all leaves those as they were
+ok    M1: a stage-2 beam let go in a brawl touches the rival standing still, every tick counts (37), and all of it launches (HIT)
+ok    ... with the rival in a blow's stun the front passes, his ticks count from when he can act (103, the first at 102), and there's no launch (PART)
+ok    ... and dashing out the tick he can act he takes only the ticks before it (2, 14.6)
+ok    M3 and N1 (0 steps back inside the lit beam after its front stopped): the computer fires back first at its level's aiFireBack (Easy 5, Medium 6, Hard 8, of 20 each) and steps out of the rest at its level's dashOut (3, 6, 10), each step with LT's dash across the beam's line; it takes the whole of it no more often the higher its level (8, 6, 2)
+ok    grabCharge C5: a beam's touch ends a charge in place
+ok    N1, VFX's contract: on the meeting tick Clash.mid is already the start (the middle plus the head start) while beam_meet's text keeps the raw meeting place (12 of the struggles met 0.1 or more from their start)
+ok    the rule (Game Design, 2026-11-30), after a fire-back: firing back 15 ticks after beam_coming from 1,500, 3,000 and 4,000 starts a struggle each time, at the middle plus power's head start with its rival's stage counted (power.fireBackMatches), and holding alone beats Easy 11 times in 12 (at least 70 in 100)
+ok    the old fire-back (Game Design, 2026-11-30): the stick's fire-back at today's travelling beam starts at the middle plus power's head start with its rival's stage counted, a late answer where an early one does (no late shift); an early answer held alone beats Easy at least 70 in 100 (9); the late one's 5 is accepted: its start is the attacker's real edge, and the rule covers the trial's own fire-back
+ok    the computer's signature in a brawl: with the trial on it never fires the old beam; it marks its signature in the brawl, fights on, and starts its trial hold after the brawl ends (3 of 3); with the trial off it fires the old point-blank beam, as before (3 of 3)
+ok    the rule (Game Design, 2026-11-30) on the face-button layout: only holding X beats Easy at least 70 in 100, as holding the stick does (10 against 10)
+ok    both holding at equal power: struggle_hold "both" on 8 pulses, and the point stays at the middle ([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
+ok    the same inputs give the same struggle (replays reproduce): [1, "time"], [1, "time"]
+ok    S1: power reads what was fired: the bigger beam starts ahead (0.580) though it has less ki left, mirrored for the other side (0.420), and a tier more adds (0.550)
+ok    S4 and S1: the head start is capped at headMax (0.600), and a beam from no staged hold counts as stage 3 (0.500 against a stage 3)
+ok    a fire-back counts its rival's stage: a stage 1 answering a stage 3 starts level (0.500), where the same beams met unanswered start at 0.580; its tier still counts (0.450)
+ok    a fire-back never narrows: a stage 6 answering a stage 1 starts on the answer's side (0.400), by the same head start as unanswered beams (0.400); a stage 3 answering a stage 1 too (0.420, 0.420)
+ok    S2: both holding, the point stays where it started (0.580, 8 pulses): the bigger beam's power had its say at the start
+ok    S3 withdrawn (holdInCountIn true): one holding alone pushes 0.03 a pulse from the first, the count-in's 2 included, as before
+ok    S5: a sliver lead at time-out (0.524, within drawBand 0.03) detonates, and nobody wins it; a lead past it (0.580) is decisive on time
+ok    the old struggle (the trial off) is unchanged: none of S1 to S3's keys, headMax 0.15 and drawBand 0.1 from beamStruggle
+BEAM TRIAL: 1 check(s) failed

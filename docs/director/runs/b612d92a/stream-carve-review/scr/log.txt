@@ -1,0 +1,7 @@
+13:55:48 import sc0 exit 0: 0 script errors
+13:58:03 ident sc0 exit 0: 277 lines
+13:58:03 import sc1 exit 0: 0 script errors
+14:00:17 ident sc1 exit 0: 277 lines
+14:04:19 beam_trial_check sc0 exit 0: BEAM TRIAL: 1 check(s) failed
+14:08:27 beam_trial_check sc1 exit 0: BEAM TRIAL: 1 check(s) failed
+14:08:27 done

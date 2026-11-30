@@ -1,0 +1,47 @@
+extends SceneTree
+## Scratch probe (Encounter, the stream-carve review, 2026-11-30): computer against computer at Medium, the hub's setup, as QA's wave_read runs a
+## match. Every 300 ticks the gameplay hash; at the end, how many ticks a straight trial beam stood at its full length with its carve on open
+## (sv > 0, no segments, p 1, not stopped on a body), so a run proves _carveOn ran. Read-only.
+##   -- <matches> <baseSeed> [--capsec=300]
+
+
+func _init() -> void:
+	var pos: Array = []
+	var capsec: float = 300.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--capsec="):
+			capsec = float(a.substr(9))
+		else:
+			pos.append(a)
+	var n: int = int(pos[0]) if pos.size() > 0 else 2
+	var base: int = int(pos[1]) if pos.size() > 1 else 1
+	SimInputData.load_and_apply()
+	for i in range(n):
+		_match(base + i, capsec)
+	print("IDENT done trial=%s segments=%s through=%s" % [str(DirBeamSpace.on()), str(SimBeamSeg.enabled()), str(DirBeamSpace.carveCfg().get("through", false))])
+	quit()
+
+
+func _match(sd: int, capsec: float) -> void:
+	var hub := SimInputHub.new()
+	var su: Dictionary = hub.setup().duplicate()
+	su["intro"] = false
+	su["aiLevel"] = "medium"
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, sd, {"p1": true, "p2": true}, su)
+	var t: int = 0
+	var onT: int = 0
+	var segT: int = 0
+	while (S.T < capsec or S.game.ko != null) and not (S.game.ko != null and S.game.koT > 3.0) and t < 200000:
+		SimCore.step(S)
+		t += 1
+		for b in S.beams:
+			if b.sv > 0.0 and not b.segOn and b.p >= 1.0 and b.stopAt < 0.0:
+				onT += 1
+			if b.segOn:
+				segT += 1
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if t % 300 == 0:
+			print("IDENT seed %d tick %d %s" % [sd, t, SimHash.stateHash(S).gameplay])
+	print("IDENT seed %d end tick %d carveOnTicks %d segTicks %d hash %s ko %s" % [sd, t, onT, segT, SimHash.stateHash(S).gameplay, str(S.game.ko != null)])
