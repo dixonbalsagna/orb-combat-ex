@@ -210,3 +210,32 @@ Orb picked A on 9 November ("A sounds good"). These settle the trial's five depa
 **The computer's signature in a brawl, under the trial (2026-11-28, Encounter's `beam-trial-n1`): yes, it picks a blow and starts its trial hold once it's free, as a player must.** The old point-blank signature was its fallback when the held stick couldn't climb a stage in a brawl, and that's why every struggle so far was the old fire-back.
 - **Why:** one rule for both sides. The computer plays by the player's stick and price, and the trial is judged on its own beams.
 - **What it costs:** the old-beam struggles go, and struggles then come only from air meets and lit meets. The rate row (2.5 to 6 a match, the player the answerer in at most 70 in 100) is read on its own batch. If the rate is under, the lever is N1's: `aiFireBack` up 0.05 at a time.
+
+## A beam's width reads its stage, drawn to its hit (2026-11-30)
+
+**Why:** VFX measured on 23f4848b (`docs/vfx/runs/23f4848b/answer-swell-premise.txt`) that, under the trial, a beam hits further than it's drawn.
+- **The hit:** the sim hits a body within its hit half-width plus the body's radius: `beamPlays.space.hitHalfWidth` 45 + 25 × (stage − 1), plus `bodyR` 40. That's 85 at stage 1, 135 at stage 3 and 210 at stage 6.
+- **The drawing:** the drawn body is 33 to 49 half-wide, set by tier and flavour, never by stage. A body is seen to touch it within about 68 to 83.
+- **So:** from stage 3 a player can be hurt by a beam that visibly missed, a bigger beam looks no bigger, and in a struggle width ignores stage too.
+
+**Ruling: option (a). The drawing follows the hit; the hit doesn't change.**
+- **Not (b), shrinking the hit:** it would break N2 ("a beam you fire does at least what it did"), take away what a long charge buys, and move the golden.
+- **Not (c):** nothing in the hit needs to move to fix this.
+
+**The width rule VFX matches:**
+1. **In flight, the beam's outer edge is drawn where the hit ends.** That's the outside of the crisp edge band, not a glow.
+   - Drawn half-width = hit half-width + (`beamPlays.space.bodyR` − the drawn body's radius, `data/vfx/clash.json` `trial.body_r`). Today that's 45 + 25 × (stage − 1) + 6: **51 at stage 1, 101 at stage 3, 176 at stage 6.**
+   - So a body seen touching the edge is hit, and a body seen clear of it never is. Both are read from data, so the drawing follows if either number moves.
+2. **The fighter's flavour shapes the core, never the outer edge.** `width_k`, and a thin look like the Empress's, set how wide the bright core is inside that edge: 0.4 to 1.0 of it. This amends `energy-overhaul.md` §20 ruling 1: her ×0.4 is now her core, and her edge still shows where she hits.
+3. **Tier no longer sets the width,** because the hit doesn't read tier. Tier shows in brightness, the aura and the pulse.
+   - If Orb misses tier in the width, the change is a tier term in the hit itself, in a golden window. Never in the drawing alone.
+4. **If the stage changes while the beam is lit,** the drawing reaches the new width within 4 ticks: an ease, with no pop and no dissolve.
+5. **In the struggle,** each beam is drawn at the width of the stage it counts, by the same formula.
+   - A fire-back counted at its rival's stage (`fireBackMatches`) swells from its own stage's width to the counted one over the count-in, so a level start looks level.
+   - The push factor stays on top (never below 1). It's a struggle-only look, with no hit behind it.
+
+**The look gate (VFX):**
+- side-by-side stills at stages 1, 3 and 6 in flight;
+- a stage-1 answer swelling against a stage 3 in a struggle;
+- both flash modes, since a wider beam lights more of the screen;
+- Performance's reading for the extra fill.

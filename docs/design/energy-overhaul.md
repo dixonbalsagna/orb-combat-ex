@@ -459,6 +459,8 @@ Combat's kits are in `docs/combat/energy-movesets.md` and `docs/combat/pending/e
 | 11 | **A siphon payoff** as a future template (a payoff that moves ki) | **Yes, as a template, and never for the Cyborg.** His identity is appetite on wreckage and metal only, never people (Legal ln02, ln04), and draining a fighter would cross that. For a future fighter, a siphon may move at most 20 ki over the catch's remaining ticks, the caught fighter keeps his way out (E64), and Legal screens it first |
 | 12 | **TRAP LANDING** as a launch-planner term | **Accepted:** a send of the foe onto the launcher's own armed trap scores 12 plus the trap's bonus. It never outweighs a held stick (`stickWins`), freshness by kind applies by the send's direction, and the carer's planner doesn't score it while a person is inside the trap's burst (E79). It sets the trap off at once with no flare (E74), and it counts toward QA's row of a send through a mine. Mines may join it after QA's first read |
 
+**Ruling 1 amended (2026-11-30, `beam-physics.md`, "A beam's width reads its stage"):** a beam's outer edge is drawn where its hit ends, so the ×0.4 to ×1.6 drawn band now applies to the bright core inside that edge. The Empress's ×0.4 is her core.
+
 **The Protagonist's parked ideas** (his kit's question 3):
 - **Bolts that wear a guard open ("the read"):** kept as a template for a future fighter. A guard already leaks shots (`brawl-second-pass.md` §5b).
 - **His beam capped at level 2 near people at high anguish:** not wanted. It would take a choice from the player, and his narrowing near people (E113) is his answer there.
