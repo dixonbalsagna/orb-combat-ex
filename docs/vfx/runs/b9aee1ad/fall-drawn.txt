@@ -1,0 +1,11 @@
+fall-drawn (VFX, 2026-11-30), main b9aee1ad. The EP's brief from Rendering's pan-side note section 3: NOT BUILT. The block in ai-104 reduced is not a falling building.
+
+Web export of main, Tools' capture-web.mjs, scenario ai, seed 104, reduced, 960x540, skip 3480, 140 ticks: primary 4 / area-15% 4 / 2 s 1 (FAIL) on this window.
+Two one-tick swaps in the left pane (docs/vfx/img/fall-drawn/as-shipped.png, frames 69-76 = ticks 3549-3556):
+  tick 3551: a tall dark tower is cut to nothing but the lower block behind it;
+  tick 3553: that low block goes, leaving a pale roof slab for two ticks, then nothing.
+No building_* or floors_* event fires between ticks 3501 and 3590 (scratch on-screen log in the web build): nothing was removed by the sim, so there is no fall and no building to keep a copy of.
+Scratch readout (left pane): the buildings there are alive, not stubbed, not falling; their depth (z) in the view comes toward the fight line in steps of about 130 units every second tick (the swing): b498 -455 -> -324 -> -190, b80 -263 -> -133 -> -1.
+Cause: render/shaders/bend.gdshaderinc, near-line rule (globe_near_mode 3, RenderLook.TILE_NEAR_DEFAULT): a building comes down as its front face goes from -150 to -30 of depth, and past -30 it is gone outright (`return v.y - 1.0e6`). A 130-unit step crosses the whole 120-unit band, so the "coming down" happens in one tick; the pale slab is the leading roof of the same rule.
+Confirmed: same ticks with ?nearmode=9 (no such rule): neither swap happens; the towers come in front of the fight with the see-through hole (docs/vfx/img/fall-drawn/near-line-rule-off.png).
+Note: headless flash_worst.gd with --seeds=104 does not play the web build's match (no building events, other positions): don't use it to find this.
