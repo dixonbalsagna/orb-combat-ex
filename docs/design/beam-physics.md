@@ -177,7 +177,7 @@ Orb picked A on 9 November ("A sounds good"). These settle the trial's five depa
    - **Data:** `clash.litMeets` true.
 3. **The computer fires back at its level's rate.**
    - When a beam is coming at it, within its reaction time, and it can pay for a stick beam, it answers along the incoming beam first, by a keyed draw.
-   - Its step out (`aiStepOut`) then applies to the rest.
+   - Its step out (`ai.json` `levels.*.dashOut`, which was `aiStepOut` until the seeker sidestep landed, c7fe144f) then applies to the rest.
    - **Data:** `beamPlays.space.aiFireBack`: Easy 0.3, Medium 0.35, Hard 0.4, with `reactTicks` 18, 12 and 8.
    - So struggles happen with the player ahead too.
 
@@ -194,7 +194,7 @@ Orb picked A on 9 November ("A sounds good"). These settle the trial's five depa
 - **Beams that deal no damage at all** (struggles left out) are **at most 15 in 100 on Easy and 25 in 100 on Medium.**
 - **If it's under, the levers in order:**
   1. the front's share, `touch.frontShare`, from 0.4 to 0.5. The front's touch is what lands on anyone in the path, so it's the reliable part. It keeps the directive's 40 to 75% for leaving halfway.
-  2. Easy's `aiStepOut` down 0.1.
+  2. Easy's `dashOut` (`ai.json` `levels.easy.dashOut`) down 0.1. It's shared with the seeker sidestep, so this lever also makes Easy step out of seekers less often. Read the seeker rows (`ballistic-shots.md`) with it.
 - **Never** a tap window, and never the assist past 15°.
 
 **G1 (of full charges let go, how many land, by the computer's answer)** stays the acceptance it already is in `grab-and-charges.md` §5. QA takes the timing table after landing. Nothing new to rule.
