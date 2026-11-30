@@ -200,6 +200,14 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
   - This lever is the AI's, not a fighter number. A person playing him never lures.
 - **Easy accepted.** It makes few openings of any other kind (72 a batch), so the share runs high. Its runner is opened at once and finished: 83% inside 60 s. That's the punishable panic R1 meant Easy to keep.
 - My 30 / 20 / 10% were guesses. The row now reads: Medium and Hard fall again after the lure lever.
+- **Encounter's lure-brink read (2026-11-30, `docs/director/runs/9822a08f/lure-brink/`, n 24): accepted. Wait for QA's window-3 re-read.**
+  - The lure's share went to 0 on Medium and Hard. His brink openings fell 43% on Medium (0.58 → 0.33 a match) and to 0 on Hard.
+  - Medium's remainder is all escape stance (8 of 8), which this lever doesn't reach.
+  - The side effects (Medium F6 70.8 → 58.3%, the Protagonist's Medium wins 37.5 → 25%) are within noise at 24 matches. No lever is pulled on them.
+  - **Levers set now, so the re-read can act without another round:**
+    - Medium's turned-back share still over 20%: `brinkEscape` Medium 0.8 → 0.6 (Encounter).
+    - Medium F6 still under 60% after L3 (window 2) is in: it comes back to me with the brink split by what extended it.
+    - The Protagonist: item 5's next step.
 
 **3. Brink wind: accepted.**
 - The wind prices long runs, and it's seen: 20 to 26% of matches have a winded fighter. That's its job. R1 took the running off the brink, so few windings happen there. "Tires at the brink" was my guess at the result, not a rule.
