@@ -1,0 +1,1688 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Character Toy</title>
+<style>
+  :root { --bg:#0e1118; --panel:#161b26; --line:#2a3242; --text:#dfe6f3; --dim:#8a96ad; --acc:#7fc4ff;
+          --look:#c58bff; --build:#5fb0ff; --camp:#ffcf5a; --warn:#ffb86b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, Segoe UI, sans-serif; }
+  #app { display:grid; grid-template-columns:minmax(0,1fr) 440px; gap:12px; padding:12px; height:100vh; }
+  #left { display:flex; flex-direction:column; gap:8px; min-width:0; overflow-y:auto; }
+  #stage { position:relative; width:min(100%, calc(50vh * 16 / 9)); align-self:center; aspect-ratio:16/9; background:#000; border:1px solid var(--line); border-radius:8px; overflow:hidden; flex:none; }
+  #stage canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  #body { pointer-events:none; }
+  .tag { position:absolute; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#c9d4e8; background:rgba(10,13,20,.55); padding:2px 8px; border-radius:4px; pointer-events:none; }
+  #cap { position:absolute; left:8px; bottom:8px; font-size:13px; color:#fff; background:rgba(10,13,20,.7); border:1px solid var(--line); padding:3px 10px; border-radius:4px; display:none; }
+  button, select, input[type=file]::file-selector-button { background:#222a3a; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font:inherit; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--acc); }
+  button:disabled { opacity:.45; cursor:default; }
+  button.on { background:#2f4a6b; border-color:var(--acc); }
+  button.on:disabled { opacity:1; }
+  input[type=text], input[type=number] { background:#0c0f16; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px; font:inherit; }
+  #venues { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  #venues button { text-align:left; padding:10px 12px; }
+  #venues b { display:block; font-size:15px; } #venues span { color:var(--dim); font-size:12px; }
+  #offer { display:none; border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:10px; }
+  #offer header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+  #cards { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .card { border:1px solid var(--line); border-radius:8px; background:#131824; padding:10px; display:flex; flex-direction:column; gap:6px; min-height:170px; }
+  .card:hover, .card:focus-within { border-color:var(--acc); }
+  .card h3 { margin:0; font-size:15px; }
+  .card ul { margin:0; padding-left:16px; color:#c5cfe2; font-size:13px; flex:1; }
+  .card .note { color:var(--warn); font-size:12px; }
+  .pill { display:inline-block; font-size:11px; letter-spacing:.06em; text-transform:uppercase; padding:1px 7px; border-radius:10px; border:1px solid currentColor; margin-right:4px; }
+  .pill.look { color:var(--look); } .pill.build { color:var(--build); } .pill.campaign { color:var(--camp); } .pill.wild { color:var(--warn); }
+  #side { overflow-y:auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  h1 { font-size:16px; margin:0 0 2px; } h2 { font-size:13px; margin:16px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; }
+  .hint { color:var(--dim); font-size:12px; }
+  .row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+  .trk { border-top:1px solid var(--line); padding:6px 0; }
+  .trk .tn { display:flex; justify-content:space-between; align-items:center; font-weight:600; font-size:13px; }
+  .trk .tx { font-size:13px; color:#cdd6e8; }
+  .trk .use { color:var(--dim); font-size:12px; font-weight:400; }
+  .trk.chg { background:rgba(127,196,255,.10); box-shadow:inset 3px 0 var(--acc); padding-left:8px; }
+  .trk.locked .tx { color:var(--dim); }
+  .bars { display:grid; grid-template-columns:1fr 1fr; gap:2px 14px; margin-top:4px; }
+  .bar { display:grid; grid-template-columns:86px 1fr; gap:6px; align-items:center; font-size:11px; color:var(--dim); }
+  .bar i { display:block; height:6px; border-radius:3px; background:var(--build); }
+  .bar.never { text-decoration:line-through; }
+  #ladder { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  #ending { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  textarea { width:100%; height:130px; background:#0c0f16; color:#cfe0ff; border:1px solid var(--line); border-radius:6px; font:12px/1.35 ui-monospace, Consolas, monospace; padding:6px; }
+  ol#taken { margin:4px 0; padding-left:20px; font-size:12px; color:#c5cfe2; max-height:120px; overflow-y:auto; }
+  #toast { position:absolute; left:50%; top:10px; transform:translateX(-50%); background:rgba(14,17,24,.92); border:1px solid var(--line); border-radius:6px; padding:6px 12px; font-size:13px; display:none; max-width:80%; }
+  #fail { position:absolute; inset:0; display:none; padding:20px; background:#111; color:#ffb4b4; white-space:pre-wrap; font:12px ui-monospace, Consolas, monospace; overflow:auto; }
+  footer { margin-top:14px; color:var(--dim); font-size:11px; }
+  @media (max-width: 1100px) { #app { grid-template-columns:1fr; height:auto; } #cards, #venues { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="left">
+    <div id="stage">
+      <canvas id="c"></canvas>
+      <canvas id="body"></canvas>
+      <div class="tag" style="left:8px;top:8px">Aura</div>
+      <div class="tag" style="left:calc(50% + 8px);top:8px">Beam</div>
+      <div class="tag" style="left:calc(50% + 8px);top:calc(50% + 8px)">Blast</div>
+      <div id="cap"></div>
+      <div id="toast"></div>
+      <div id="fail"></div>
+    </div>
+    <div class="hint">Visit a place to be offered three changes. Point at a card to see it on your fighter before you take it. Every name, price and number here is a placeholder, not balance.</div>
+    <div id="venues"></div>
+    <div id="offer">
+      <header><b id="offerTitle"></b><span class="row" style="margin:0"><button id="bDismiss" title="Turn all three down and be shown three new ones">Dismiss all three</button><button id="bLeave" title="Leave without taking anything">Leave</button></span></header>
+      <div id="cards"></div>
+    </div>
+  </div>
+  <div id="side">
+    <h1>Character Toy</h1>
+    <div class="hint">A rough preview of a fighter that grows across campaign runs. Nothing here is the fight.</div>
+    <div class="row"><input id="name" type="text" maxlength="40" placeholder="Name your fighter" style="flex:1"></div>
+
+    <h2>The run <span class="pill campaign">campaign</span></h2>
+    <div class="row">Playthrough <button id="bPtDown">&minus;</button><b id="pt"></b><button id="bPtUp">+</button>
+      <label style="margin-left:10px"><input id="feat" type="checkbox"> Feat done</label></div>
+    <div class="row">Seed <input id="seed" type="number" min="1" max="999999" style="width:90px"><button id="bNew" title="Start again with this seed">New run</button><button id="bUndo">Undo</button></div>
+    <div class="hint" id="runHint"></div>
+    <ol id="taken"></ol>
+
+    <h2>Transformations</h2>
+    <div id="ladder"></div>
+    <div class="hint" id="ladderHint"></div>
+
+    <h2>The sheet</h2>
+    <div class="hint"><span class="pill look">look</span>drawn only, never changes a fight. <span class="pill build">build</span>what the fighter can do, inside a budget.</div>
+    <div id="sheet"></div>
+    <div class="row"><label><input id="pin" type="checkbox"> Pin the beam</label><select id="family" disabled></select></div>
+    <div class="hint">Unpinned, the aura picks the beam: a new aura can mean a new beam. Pinned, the beam keeps its shape and only takes the new look.</div>
+
+    <h2>End the fight with</h2>
+    <div id="ending"></div>
+    <div class="hint" id="endingText"></div>
+
+    <h2>Save and load</h2>
+    <div class="row"><button id="bSave">Save file</button><input id="file" type="file" accept=".json,application/json"></div>
+    <textarea id="json" spellcheck="false"></textarea>
+    <div class="row"><button id="bApply">Use this text</button><button id="bCopy">Copy</button></div>
+    <footer>Prices, budgets, gates and names are placeholders, not balance. A prototype: it reads and writes no game file. Made with AI assistance (Claude).</footer>
+  </div>
+</div>
+
+<!-- The energy catalogue, copied unchanged from the energy toy (prototype/energy-toy/index.html). Data, not code. -->
+<script type="application/json" id="catalog">
+{
+  "format": "orb-energy-catalog", "version": 1,
+  "tiers": ["common", "rare", "exotic", "mythic"],
+  "maxLayers": 5,
+  "shapes": [
+    {"id":"glints","code":13,"name":"Glints","tier":"common","about":"four-pointed stars"},
+    {"id":"chevrons","code":11,"name":"Chevrons","tier":"rare","about":"rows of arrowheads"},
+    {"id":"honeycomb","code":12,"name":"Honeycomb","tier":"exotic","about":"a six-sided mesh"},
+    {"id":"shell","code":0,"name":"Shell","tier":"common","about":"a glowing skin"},
+    {"id":"sparks","code":1,"name":"Sparks","tier":"common","about":"short bright streaks"},
+    {"id":"rings","code":3,"name":"Waves and rings","tier":"common","about":"bands that travel"},
+    {"id":"cloud","code":4,"name":"Cloud","tier":"common","about":"a billowing mass"},
+    {"id":"drops","code":5,"name":"Falling particles","tier":"common","about":"soft round motes"},
+    {"id":"arcs","code":2,"name":"Lightning arcs","tier":"rare","about":"jagged bolts"},
+    {"id":"forms","code":6,"name":"Little forms","tier":"rare","about":"atoms, crystals, glyphs"},
+    {"id":"shards","code":9,"name":"Shards","tier":"rare","about":"flat angular facets"},
+    {"id":"filaments","code":7,"name":"Filaments","tier":"exotic","about":"fine combed strands"},
+    {"id":"lattice","code":8,"name":"Ghost lattice","tier":"exotic","about":"two ring sets that beat against each other"},
+    {"id":"helix","code":10,"name":"Twin helix","tier":"mythic","about":"two strands winding round each other"}
+  ],
+  "behaviours": [
+    {"id":"breathe","code":12,"name":"Breathe in and out","tier":"common"},
+    {"id":"spiral","code":11,"name":"Spiral arms","tier":"rare"},
+    {"id":"swarm","code":13,"name":"Swarm that circles you","tier":"exotic"},
+    {"id":"stopgo","code":14,"name":"Stop and go","tier":"mythic"},
+    {"id":"jump","code":0,"name":"Jump off the body","tier":"common"},
+    {"id":"ripple","code":2,"name":"Ripple out","tier":"common"},
+    {"id":"float","code":3,"name":"Float above the head","tier":"common"},
+    {"id":"rain","code":4,"name":"Rain down","tier":"common"},
+    {"id":"hug","code":6,"name":"Cling and vibrate","tier":"common"},
+    {"id":"arc","code":1,"name":"Arc between points","tier":"rare"},
+    {"id":"orbit","code":5,"name":"Orbit","tier":"rare"},
+    {"id":"wander","code":7,"name":"Erratic","tier":"exotic"},
+    {"id":"ascend","code":8,"name":"Inverted: rise instead of fall","tier":"exotic"},
+    {"id":"implode","code":9,"name":"Inverted: pulled inward","tier":"exotic"},
+    {"id":"rewind","code":10,"name":"Inverted: runs backward, with echoes","tier":"mythic"}
+  ],
+  "materials": [
+    {"id":"ember","code":9,"name":"Ember","tier":"common"},
+    {"id":"frost","code":10,"name":"Frost","tier":"rare"},
+    {"id":"neon","code":11,"name":"Neon outline","tier":"rare"},
+    {"id":"void","code":12,"name":"Starry void","tier":"mythic"},
+    {"id":"glow","code":0,"name":"Soft glow","tier":"common"},
+    {"id":"smoke","code":1,"name":"Smoky fluid","tier":"common"},
+    {"id":"crackle","code":3,"name":"Crackle","tier":"common"},
+    {"id":"plasma","code":2,"name":"Plasma","tier":"rare"},
+    {"id":"ink","code":8,"name":"Inked","tier":"rare"},
+    {"id":"dark","code":4,"name":"Dark energy","tier":"exotic"},
+    {"id":"prism","code":5,"name":"Prism","tier":"exotic"},
+    {"id":"shimmer","code":6,"name":"Heat shimmer","tier":"exotic"},
+    {"id":"negative","code":7,"name":"Negative","tier":"mythic"}
+  ],
+  "palettes": [
+    {"id":"coral","name":"Coral","tier":"common","a":[0.95,0.5,0.45],"b":[0.05,0.35,0.3],"c":[1,1,1],"d":[0.5,0.5,0.5]},
+    {"id":"glacier","name":"Glacier","tier":"common","a":[0.65,0.85,0.95],"b":[0.3,0.15,0.05],"c":[1,1,1],"d":[0.5,0.5,0.5]},
+    {"id":"venom","name":"Venom","tier":"rare","a":[0.55,0.75,0.2],"b":[0.35,0.25,0.2],"c":[1,1,2],"d":[0.5,0.5,0.3]},
+    {"id":"molten","name":"Molten","tier":"rare","a":[0.8,0.35,0.1],"b":[0.2,0.35,0.1],"c":[1,1,1],"d":[0.5,0.55,0.6]},
+    {"id":"aurora","name":"Aurora","tier":"exotic","a":[0.3,0.7,0.6],"b":[0.3,0.3,0.4],"c":[1,1,2],"d":[0.6,0.5,0.2]},
+    {"id":"eclipse","name":"Eclipse","tier":"mythic","a":[0.5,0.3,0.2],"b":[0.5,0.3,0.2],"c":[1,1.5,2],"d":[0.5,0.5,0.5]},
+    {"id":"azure","name":"Azure","tier":"common","a":[0.45,0.65,0.9],"b":[0.45,0.33,0.1],"c":[1,1,1],"d":[0.5,0.5,0.5]},
+    {"id":"ember","name":"Ember","tier":"common","a":[0.9,0.5,0.2],"b":[0.1,0.4,0.2],"c":[1,1,1],"d":[0.5,0.5,0.5]},
+    {"id":"gold","name":"Gold","tier":"common","a":[0.95,0.75,0.3],"b":[0.05,0.2,0.25],"c":[1,1,1],"d":[0.5,0.5,0.5]},
+    {"id":"viridian","name":"Viridian","tier":"common","a":[0.3,0.8,0.4],"b":[0.3,0.2,0.3],"c":[1,1,1],"d":[0.5,0.5,0.5]},
+    {"id":"violet","name":"Violet","tier":"common","a":[0.6,0.3,0.85],"b":[0.35,0.3,0.15],"c":[1,1,1],"d":[0.5,0.5,0.5]},
+    {"id":"rose","name":"Rose","tier":"common","a":[0.9,0.4,0.6],"b":[0.1,0.4,0.3],"c":[1,1,1],"d":[0.5,0.5,0.5]},
+    {"id":"moon","name":"Moonlight","tier":"common","a":[0.8,0.85,0.9],"b":[0.2,0.15,0.1],"c":[1,1,1],"d":[0.5,0.5,0.5]},
+    {"id":"riptide","name":"Riptide","tier":"rare","a":[0.5,0.5,0.6],"b":[0.5,0.5,0.4],"c":[1,1,1],"d":[0.5,0.1,0.0]},
+    {"id":"dusk","name":"Dusk","tier":"rare","a":[0.6,0.4,0.5],"b":[0.4,0.3,0.4],"c":[1,1,0.5],"d":[0.0,0.6,0.5]},
+    {"id":"spectrum","name":"Spectrum","tier":"exotic","a":[0.5,0.5,0.5],"b":[0.5,0.5,0.5],"c":[1,1,1],"d":[0.0,0.33,0.67]},
+    {"id":"blacklight","name":"Blacklight","tier":"exotic","a":[0.3,0.1,0.6],"b":[0.3,0.1,0.4],"c":[1,2,1],"d":[0.5,0.5,0.5]},
+    {"id":"anomaly","name":"Anomaly","tier":"mythic","a":[0.5,0.5,0.5],"b":[0.5,0.5,0.5],"c":[2,3,1],"d":[0.1,0.5,0.9]}
+  ],
+  "sliders": [
+    {"id":"power","name":"Power","def":0.7,"step":0.01,"ranges":[{"tier":"common","min":0.1,"max":1}]},
+    {"id":"size","name":"Size","def":1,"step":0.01,"ranges":[{"tier":"common","min":0.5,"max":1.5},{"tier":"rare","min":0.3,"max":2},{"tier":"exotic","min":0.3,"max":3}]},
+    {"id":"speed","name":"Speed","def":0.8,"step":0.01,"ranges":[{"tier":"common","min":0,"max":1.2},{"tier":"rare","min":0,"max":2},{"tier":"exotic","min":0,"max":3}]},
+    {"id":"density","name":"Amount","def":0.8,"step":0.01,"ranges":[{"tier":"common","min":0.2,"max":1},{"tier":"rare","min":0.2,"max":1.6},{"tier":"exotic","min":0.2,"max":2}]},
+    {"id":"reach","name":"Reach","def":0.8,"step":0.01,"ranges":[{"tier":"common","min":0.3,"max":1},{"tier":"rare","min":0.3,"max":1.5},{"tier":"exotic","min":0.3,"max":2}]},
+    {"id":"erratic","name":"Erratic","def":0,"step":0.01,"ranges":[{"tier":"common","min":0,"max":0.25},{"tier":"rare","min":0,"max":0.5},{"tier":"exotic","min":0,"max":1}]},
+    {"id":"vibrate","name":"Vibrate","def":0,"step":0.01,"ranges":[{"tier":"common","min":0,"max":0.3},{"tier":"rare","min":0,"max":1}]},
+    {"id":"detail","name":"Detail","def":0.5,"step":0.01,"ranges":[{"tier":"common","min":0,"max":1}]},
+    {"id":"form","name":"Form","def":0.1,"step":0.01,"ranges":[{"tier":"common","min":0,"max":0.33},{"tier":"rare","min":0,"max":0.66},{"tier":"exotic","min":0,"max":1}],"about":"for Little forms: atoms, then crystals, then glyphs"},
+    {"id":"spin","name":"Spin","def":0,"step":0.01,"ranges":[{"tier":"common","min":-0.3,"max":0.3},{"tier":"rare","min":-1,"max":1},{"tier":"exotic","min":-2,"max":2}]},
+    {"id":"hue","name":"Colour shift","def":0,"step":0.01,"ranges":[{"tier":"common","min":0,"max":1}]},
+    {"id":"spread","name":"Colour range","def":0.4,"step":0.01,"ranges":[{"tier":"common","min":0,"max":0.6},{"tier":"rare","min":0,"max":1},{"tier":"exotic","min":0,"max":2}]},
+    {"id":"cycle","name":"Colour drift","def":0,"step":0.01,"ranges":[{"tier":"common","min":0,"max":0},{"tier":"mythic","min":0,"max":1}]},
+    {"id":"twist","name":"Twist","def":0,"step":0.01,"ranges":[{"tier":"common","min":-0.2,"max":0.2},{"tier":"rare","min":-0.6,"max":0.6},{"tier":"exotic","min":-1.5,"max":1.5}]},
+    {"id":"warp","name":"Warp","def":0,"step":0.01,"ranges":[{"tier":"common","min":0,"max":0.3},{"tier":"rare","min":0,"max":0.6},{"tier":"exotic","min":0,"max":1}]}
+  ],
+  "globals": [
+    {"id":"trail","name":"Trails","def":0.3,"step":0.01,"ranges":[{"tier":"common","min":0,"max":0.4},{"tier":"rare","min":0,"max":0.8},{"tier":"exotic","min":0,"max":1}]}
+  ],
+  "presets": [
+    {"format":"orb-energy-recipe","version":1,"name":"Blue jump-sparks","trail":0.25,"layers":[
+      {"shape":"sparks","behaviour":"jump","material":"glow","palette":"azure","seed":3,"sliders":{"power":0.95,"size":0.8,"speed":1.1,"density":1,"reach":1,"erratic":0.2,"vibrate":0,"detail":0.6,"form":0.1,"spin":0,"hue":0,"spread":0.6,"cycle":0}},
+      {"shape":"shell","behaviour":"hug","material":"glow","palette":"azure","seed":8,"sliders":{"power":0.3,"size":0.7,"speed":0.6,"density":0.8,"reach":0.8,"erratic":0,"vibrate":0.1,"detail":0.5,"form":0.1,"spin":0,"hue":0,"spread":0.2,"cycle":0}}]},
+    {"format":"orb-energy-recipe","version":1,"name":"Black plasma waves","trail":0.45,"layers":[
+      {"shape":"rings","behaviour":"arc","material":"dark","palette":"violet","seed":5,"sliders":{"power":1,"size":1.3,"speed":0.8,"density":0.7,"reach":1.5,"erratic":0.1,"vibrate":0,"detail":0.35,"form":0.1,"spin":0.3,"hue":0.1,"spread":0.5,"cycle":0}},
+      {"shape":"arcs","behaviour":"arc","material":"plasma","palette":"violet","seed":11,"sliders":{"power":0.75,"size":1.2,"speed":0.8,"density":1,"reach":1.2,"erratic":0.3,"vibrate":0,"detail":0.7,"form":0.1,"spin":0,"hue":0.15,"spread":0.5,"cycle":0}},
+      {"shape":"cloud","behaviour":"ripple","material":"dark","palette":"violet","seed":2,"sliders":{"power":0.6,"size":1.1,"speed":0.5,"density":0.8,"reach":0.9,"erratic":0,"vibrate":0,"detail":0.5,"form":0.1,"spin":0,"hue":0,"spread":0.3,"cycle":0}}]},
+    {"format":"orb-energy-recipe","version":1,"name":"Golden cloud, green atom rain","trail":0.08,"layers":[
+      {"shape":"cloud","behaviour":"float","material":"smoke","palette":"gold","seed":4,"sliders":{"power":1,"size":0.8,"speed":0.5,"density":1,"reach":0.9,"erratic":0,"vibrate":0,"detail":0.5,"form":0.1,"spin":0,"hue":0.3,"spread":0.5,"cycle":0}},
+      {"shape":"forms","behaviour":"rain","material":"glow","palette":"viridian","seed":9,"sliders":{"power":0.9,"size":0.9,"speed":0.45,"density":1.1,"reach":0.9,"erratic":0,"vibrate":0.8,"detail":0.5,"form":0.1,"spin":0.2,"hue":0.2,"spread":0.5,"cycle":0}}]},
+    {"format":"orb-energy-recipe","version":1,"name":"Corona","trail":0.3,"layers":[
+      {"shape":"filaments","behaviour":"ripple","material":"plasma","palette":"ember","seed":6,"sliders":{"power":0.9,"size":1,"speed":0.7,"density":0.9,"reach":0.75,"erratic":0.1,"vibrate":0,"detail":0.5,"form":0.1,"spin":0.2,"hue":0.2,"spread":0.6,"cycle":0}},
+      {"shape":"drops","behaviour":"ascend","material":"glow","palette":"gold","seed":1,"sliders":{"power":0.7,"size":0.8,"speed":0.8,"density":0.8,"reach":1,"erratic":0.3,"vibrate":0,"detail":0.5,"form":0.1,"spin":0,"hue":0.3,"spread":0.4,"cycle":0}}]},
+    {"format":"orb-energy-recipe","version":1,"name":"Halo script","trail":0.15,"layers":[
+      {"shape":"forms","behaviour":"orbit","material":"glow","palette":"moon","seed":7,"sliders":{"power":0.9,"size":0.9,"speed":0.5,"density":1.6,"reach":0.8,"erratic":0,"vibrate":0,"detail":0.5,"form":0.9,"spin":0.2,"hue":0.3,"spread":0.3,"cycle":0}},
+      {"shape":"rings","behaviour":"hug","material":"prism","palette":"spectrum","seed":2,"sliders":{"power":0.6,"size":1.2,"speed":0.4,"density":0.6,"reach":1.2,"erratic":0,"vibrate":0,"detail":0.3,"form":0.1,"spin":0,"hue":0,"spread":1,"cycle":0}}]},
+    {"format":"orb-energy-recipe","version":1,"name":"Backward helix","trail":0.6,"layers":[
+      {"shape":"helix","behaviour":"rewind","material":"prism","palette":"anomaly","seed":5,"sliders":{"power":0.9,"size":1,"speed":0.8,"density":1,"reach":1.2,"erratic":0.2,"vibrate":0,"detail":0.5,"form":0.1,"spin":0.5,"hue":0,"spread":1,"cycle":0.4}},
+      {"shape":"drops","behaviour":"implode","material":"glow","palette":"moon","seed":3,"sliders":{"power":0.7,"size":0.9,"speed":0.7,"density":0.9,"reach":1.2,"erratic":0.3,"vibrate":0,"detail":0.5,"form":0.1,"spin":0,"hue":0.2,"spread":0.4,"cycle":0}}]},
+    {"format":"orb-energy-recipe","version":1,"name":"Ghost lattice","trail":0.2,"layers":[
+      {"shape":"lattice","behaviour":"hug","material":"negative","palette":"moon","seed":3,"sliders":{"power":0.8,"size":1,"speed":0.6,"density":1,"reach":1.6,"erratic":0,"vibrate":0,"detail":0.5,"form":0.1,"spin":0,"hue":0,"spread":0.4,"cycle":0}},
+      {"shape":"shards","behaviour":"orbit","material":"ink","palette":"riptide","seed":6,"sliders":{"power":0.7,"size":1,"speed":0.5,"density":1.2,"reach":0.9,"erratic":0,"vibrate":0,"detail":0.5,"form":0.1,"spin":0.4,"hue":0.1,"spread":0.8,"cycle":0}}]},
+    {"format":"orb-energy-recipe","version":1,"name":"Frost crown","trail":0.15,"layers":[
+      {"shape":"glints","behaviour":"float","material":"frost","palette":"glacier","seed":4,"sliders":{"power":1,"size":1,"speed":0.6,"density":1.5,"reach":1.1,"spread":0.5,"hue":0.1}},
+      {"shape":"shell","behaviour":"breathe","material":"frost","palette":"glacier","seed":7,"sliders":{"power":0.6,"size":0.9,"speed":0.5,"density":0.8,"reach":1,"spread":0.5,"hue":0.1}}]},
+    {"format":"orb-energy-recipe","version":1,"name":"Neon honeycomb","trail":0.2,"layers":[
+      {"shape":"honeycomb","behaviour":"hug","material":"neon","palette":"aurora","seed":3,"sliders":{"power":0.95,"size":1.2,"speed":0.5,"density":0.8,"reach":1.6,"spread":0.9,"hue":0.1}},
+      {"shape":"chevrons","behaviour":"spiral","material":"neon","palette":"coral","seed":6,"sliders":{"power":0.7,"size":1,"speed":0.8,"density":0.8,"reach":1.2,"spread":0.5,"hue":0.1}}]},
+    {"format":"orb-energy-recipe","version":1,"name":"Void swarm","trail":0.4,"layers":[
+      {"shape":"cloud","behaviour":"swarm","material":"void","palette":"eclipse","seed":5,"sliders":{"power":1,"size":1,"speed":0.6,"density":1,"reach":1.5,"spread":0.8,"hue":0.1}},
+      {"shape":"glints","behaviour":"stopgo","material":"ember","palette":"molten","seed":2,"sliders":{"power":0.85,"size":0.9,"speed":0.9,"density":1.2,"reach":1.2,"spread":0.5,"hue":0.1}}]}
+  ]
+}
+</script>
+
+<!-- The character toy's own catalogue: venues, tracks, parts, techniques, prices, gates and the aura-to-beam table. Data, not code. -->
+<script type="application/json" id="toy">
+{
+  "format": "orb-character-toy-catalogue", "version": 1,
+  "note": "Every name, price, budget and gate in this block is a placeholder for Orb to react to. None of it is balance, and none of it is in the game.",
+  "base": "PROTAGONIST",
+  "maxGrow": 3,
+  "starters": [0, 2, 3, 7],
+  "venues": [
+    {"id":"dojo","name":"Dojo","place":"Chalkline Hall","teaches":"Martial arts and transformations","tracks":["style","grabs","finisherMelee","formLooks","formLevel"]},
+    {"id":"temple","name":"Ancient temple","place":"The Still Terrace","teaches":"Auras and ranged abilities","tracks":["energy","special","signature","finisherEnergy"]},
+    {"id":"lab","name":"High-tech training laboratory","place":"The Gauge House","teaches":"Martial arts, ranged abilities and a wildcard","tracks":["style","grabs","special","signature","finisherEnergy","finisherMelee"],"wildcard":true}
+  ],
+  "wildTracks": ["energy","style","grabs","special","signature","finisherEnergy","finisherMelee","formLooks"],
+  "tracks": {
+    "energy": {"name":"Energy look","file":"look","about":"Aura, beam and blasts, all drawn from one recipe"},
+    "style": {"name":"Fighting style","file":"build","maxLean":4,"maxNever":2,
+      "groups": [
+        {"id":"limb","name":"What you hit with","items":[
+          {"id":"hand","name":"Hands","one":"hand"},{"id":"foot","name":"Feet","one":"foot"},{"id":"elbow","name":"Elbows","one":"elbow"},
+          {"id":"knee","name":"Knees","one":"knee"},{"id":"shoulder","name":"Shoulders","one":"shoulder"},{"id":"head","name":"Headbutts","one":"head"}]},
+        {"id":"path","name":"How the blow travels","items":[
+          {"id":"line","name":"Straight lines","one":"straight"},{"id":"drop","name":"Dropping blows","one":"dropping"},{"id":"rise","name":"Rising blows","one":"rising"},
+          {"id":"arc_in","name":"Inward arcs","one":"arcing-in"},{"id":"arc_out","name":"Outward arcs","one":"arcing-out"},{"id":"spin","name":"Spins","one":"spinning"}]}
+      ],
+      "styles": [
+        {"id":"style_open_arcs","name":"Open arcs","about":"Open hands and feet in wide arcs and spins",
+          "lean":{"hand":3,"foot":3,"elbow":1,"knee":1,"shoulder":1,"head":0,"line":1,"drop":1,"rise":2,"arc_in":3,"arc_out":3,"spin":2}},
+        {"id":"style_straight_heavy","name":"Straight and heavy","about":"Short straight blows and drops with weight behind them",
+          "lean":{"hand":3,"foot":2,"elbow":2,"knee":1,"shoulder":1,"head":0,"line":4,"drop":3,"rise":2,"arc_in":1,"arc_out":1,"spin":1}},
+        {"id":"style_low_sweep","name":"Low and sweeping","about":"Feet and knees, rising from below",
+          "lean":{"hand":1,"foot":4,"elbow":0,"knee":3,"shoulder":1,"head":0,"line":1,"drop":2,"rise":3,"arc_in":2,"arc_out":2,"spin":2}},
+        {"id":"style_close_bones","name":"Close and bony","about":"Elbows, knees and shoulders at arm's length",
+          "lean":{"hand":2,"foot":1,"elbow":3,"knee":2,"shoulder":1,"head":0,"line":3,"drop":2,"rise":2,"arc_in":2,"arc_out":1,"spin":2}}
+      ]},
+    "grabs": {"name":"Grabs","file":"build","budget":6,"multi":{"min":1,"max":3,"label":"Grab"},
+      "slots": [
+        {"id":"catch","name":"Catch","parts":[
+          {"id":"catch_collar","name":"Collar grip","price":1,"about":"A fast grab at the neck of their clothes"},
+          {"id":"catch_wrist","name":"Wrist lock","price":1,"about":"Catches the arm they attack with"},
+          {"id":"catch_ankle","name":"Ankle grip","price":1,"about":"Catches them by the ankle as they pass"},
+          {"id":"catch_body","name":"Arms round the body","price":2,"about":"A bearhug from the front"},
+          {"id":"catch_tether","name":"Energy tether","price":3,"about":"A line of your own energy that catches from range"}]},
+        {"id":"hold","name":"Hold","parts":[
+          {"id":"hold_none","name":"No hold","price":0,"about":"Straight from the catch to the release"},
+          {"id":"hold_pin","name":"Pin in place","price":1,"about":"Holds them still for a moment"},
+          {"id":"hold_squeeze","name":"Squeeze","price":2,"about":"Stays put and wears down the core"},
+          {"id":"hold_spin","name":"Spin","price":2,"about":"Swings them in a circle, building speed"},
+          {"id":"hold_carry","name":"Carry and climb","price":2,"about":"Flies upward with them"}]},
+        {"id":"release","name":"Release","parts":[
+          {"id":"release_drop","name":"Dropped","price":0,"about":"Lets go where you are"},
+          {"id":"release_rise","name":"Thrown straight up","price":2,"about":"Straight up into the air, fast"},
+          {"id":"release_slam","name":"Slammed into the ground","price":2,"about":"Straight down; craters the terrain"},
+          {"id":"release_far","name":"Thrown far across the sky","price":2,"about":"Opens the distance"},
+          {"id":"release_landmark","name":"Thrown at the nearest building","price":3,"about":"The game picks the nearest thing worth hitting: a building, a ridge, the water"}]}
+      ],
+      "tune": [
+        {"id":"force","name":"Throw force","min":-1,"max":2,"up":"a harder throw","down":"a softer throw"},
+        {"id":"grip","name":"Grip time","min":-1,"max":2,"up":"a longer hold","down":"a shorter hold"}
+      ]},
+    "special": {"name":"Special energy attack","file":"build","budget":7,
+      "slots": [
+        {"id":"base","name":"Base","parts":[
+          {"id":"special_spark_mine","name":"Spark mine","price":1,"about":"Small, quick to lay"},
+          {"id":"special_blast_mine","name":"Blast mine","price":2,"about":"Big, slow to lay"},
+          {"id":"special_line_trap","name":"Line trap","price":2,"about":"A line across the sky that goes off when crossed"},
+          {"id":"special_pillar_trap","name":"Pillar trap","price":2,"about":"A column from the ground up"},
+          {"id":"special_field_trap","name":"Field trap","price":3,"about":"A patch of sky that slows and stings"}]}
+      ],
+      "tech": {"max":3,"word":"technique","list":[
+        {"id":"tech_cling","name":"Clings","price":1,"about":"Sticks to what it touches","cost":"it does less damage"},
+        {"id":"tech_delay","name":"Delayed fuse","price":1,"about":"Goes off a moment after it is tripped","cost":"easier to fly out of"},
+        {"id":"tech_bounce","name":"Bounces once","price":1,"about":"Skips off the ground before settling","cost":"harder to place"},
+        {"id":"tech_big","name":"Bigger blast","price":2,"about":"A wider explosion","cost":"slower to lay, and it wrecks more of the town"},
+        {"id":"tech_split","name":"Breaks into smaller blasts","price":2,"about":"Scatters into several small ones","cost":"the same damage, shared between the pieces"},
+        {"id":"tech_chain","name":"Chains to your other mines","price":2,"about":"One going off sets off its neighbours","cost":"one mistake spends them all"},
+        {"id":"tech_homing","name":"Homing","price":3,"about":"Follows the opposing fighter, and nobody else","cost":"it flies slower and hits softer"}]},
+      "tune": [
+        {"id":"count","name":"How many out at once","min":-1,"max":2,"up":"one more out at once","down":"one fewer out at once"},
+        {"id":"power","name":"Blast strength","min":-1,"max":2,"up":"a stronger blast","down":"a weaker blast"}
+      ]},
+    "signature": {"name":"Signature","file":"build","budget":6,
+      "slots": [
+        {"id":"frame","name":"Frame","parts":[
+          {"id":"sig_great_beam","name":"Great beam","price":2,"about":"One long beam; the place still decides how it plays"},
+          {"id":"sig_barrage","name":"Barrage of bolts","price":2,"about":"Many small shots that fill the sky"},
+          {"id":"sig_dive","name":"Falling-star dive","price":2,"about":"You are the shot: a dive from height"},
+          {"id":"sig_closing_ring","name":"Closing ring","price":3,"about":"A ring that tightens round the opponent"}]}
+      ],
+      "tech": {"max":2,"word":"technique","list":[
+        {"id":"sigt_long_charge","name":"Longer charge","price":1,"about":"A bigger hit for a longer wind-up","cost":"easier to interrupt"},
+        {"id":"sigt_follow","name":"You fly in behind it","price":1,"about":"Ends next to the opponent","cost":"you are open if it misses"},
+        {"id":"sigt_carve","name":"Carves the ground deeper","price":2,"about":"Leaves a bigger mark on the land","cost":"it is narrower"},
+        {"id":"sigt_fan","name":"Fans into three","price":2,"about":"Covers more sky","cost":"each third is weaker"},
+        {"id":"sigt_echo","name":"A smaller second one follows","price":2,"about":"Catches a late dodge","cost":"a longer recovery"}]},
+      "tune": []},
+    "finisherEnergy": {"name":"Energy finisher","file":"build","budget":5,
+      "slots": [
+        {"id":"frame","name":"Frame","parts":[
+          {"id":"fine_all_out","name":"All-out blast","price":1,"about":"Everything you have left, in one shot"},
+          {"id":"fine_single_lance","name":"One clean lance","price":1,"about":"Thin, fast and exact"},
+          {"id":"fine_sky_rain","name":"Rain from the sky","price":2,"about":"It comes down from above"}]}
+      ],
+      "tech": {"max":2,"word":"part","list":[
+        {"id":"finp_draw_in","name":"Draws in your whole aura first","price":1,"about":"The aura collapses into the shot","cost":"a longer wind-up the loser can struggle against"},
+        {"id":"finp_swell","name":"Swells before it lands","price":1,"about":"Grows as it travels","cost":"it travels slower"},
+        {"id":"finp_second_beam","name":"A second beam joins it","price":2,"about":"Two become one","cost":"a longer wind-up"},
+        {"id":"finp_scar","name":"Leaves a scar across the land","price":2,"about":"The world remembers it","cost":"more collateral"}]},
+      "tune": []},
+    "finisherMelee": {"name":"Melee finisher","file":"build","budget":5,
+      "slots": [
+        {"id":"frame","name":"Frame","parts":[
+          {"id":"finm_flurry_blow","name":"Flurry, then one last blow","price":1,"about":"A run of blows and a clean ending"},
+          {"id":"finm_single_blow","name":"One blow","price":1,"about":"A single strike with everything in it"},
+          {"id":"finm_last_throw","name":"Grab and a last throw","price":2,"about":"Ends with your own grab"}]}
+      ],
+      "tech": {"max":2,"word":"part","list":[
+        {"id":"finmp_more_steps","name":"More steps in the flurry","price":1,"about":"A longer run of blows","cost":"more chances for the loser to struggle out"},
+        {"id":"finmp_ground","name":"Ends on the ground","price":1,"about":"Finishes in a crater","cost":"more collateral"},
+        {"id":"finmp_held_beat","name":"A held beat before the last blow","price":1,"about":"A pause, then the hit","cost":"a longer opening"},
+        {"id":"finmp_skyline","name":"Sends them through the skyline","price":2,"about":"The last blow launches them a long way","cost":"more collateral"}]},
+      "tune": []},
+    "formLooks": {"name":"Transformation looks","file":"look",
+      "slots": [
+        {"id":"aura","name":"Aura","parts":[
+          {"id":"form_aura_swell","name":"The aura swells","ops":{"mul":{"size":1.25,"reach":1.3,"power":1.1}}},
+          {"id":"form_aura_storm","name":"The aura turns stormy","ops":{"add":{"erratic":0.3,"speed":0.4},"layer":{"shape":"arcs","behaviour":"arc","material":"plasma"}}},
+          {"id":"form_aura_still","name":"The aura goes tight and still","ops":{"mul":{"reach":0.7,"speed":0.5},"add":{"detail":0.2,"power":0.15}}},
+          {"id":"form_aura_turn","name":"The colours turn","ops":{"add":{"hue":0.35,"spread":0.3}}},
+          {"id":"form_aura_crown","name":"A crown of light above the head","ops":{"layer":{"shape":"glints","behaviour":"float","material":"glow"}}},
+          {"id":"form_aura_trails","name":"It leaves long trails","ops":{"trail":0.35,"mul":{"speed":1.2}}}]},
+        {"id":"body","name":"Body","parts":[
+          {"id":"form_body_marks","name":"Glowing marks on the chest and arms"},
+          {"id":"form_body_plates","name":"Plates of light on the forearms and shins"},
+          {"id":"form_body_eyes","name":"Eyes that shine"},
+          {"id":"form_body_mantle","name":"A mantle of light across the shoulders"},
+          {"id":"form_body_halo","name":"A broken ring behind the head"},
+          {"id":"form_body_none","name":"No change to the body"}]}
+      ]},
+    "formLevel": {"name":"Transformation level","file":"campaign","max":3,
+      "gates": [{"playthrough":2,"feat":true},{"playthrough":3},{"playthrough":4}]}
+  },
+  "beam": {
+    "note": "The aura picks the beam: each shape and behaviour leans toward beam families and toward steps. Leans are added up over the recipe's layers; the highest family wins, ties in the order below. Colours and materials do not count.",
+    "dials": [{"id":"width","name":"width"},{"id":"reach","name":"reach"},{"id":"sweep","name":"sweep"}],
+    "families": [
+      {"id":"beam_straight","name":"Straight","code":0,"width":1,"about":"plain and direct"},
+      {"id":"beam_wide","name":"Wide","code":1,"width":1.6,"about":"a broad front"},
+      {"id":"beam_lance","name":"Lance","code":2,"width":0.85,"about":"thin, tapering to a point"},
+      {"id":"beam_twin","name":"Twin","code":3,"width":1,"about":"two side by side"},
+      {"id":"beam_split","name":"Split","code":4,"width":1,"about":"forks in two partway"},
+      {"id":"beam_sweeping","name":"Sweeping","code":5,"width":1,"about":"bends as it travels"}
+    ],
+    "leans": {
+      "shape": {
+        "shell":{"family":{"beam_wide":2},"step":{"width":1}},
+        "sparks":{"family":{"beam_split":2},"step":{"sweep":1}},
+        "rings":{"family":{"beam_wide":1,"beam_sweeping":1},"step":{"width":1}},
+        "cloud":{"family":{"beam_wide":2},"step":{"width":1}},
+        "drops":{"family":{"beam_split":1,"beam_straight":1},"step":{}},
+        "arcs":{"family":{"beam_sweeping":2,"beam_lance":1},"step":{"sweep":1}},
+        "forms":{"family":{"beam_twin":1,"beam_split":1},"step":{}},
+        "shards":{"family":{"beam_lance":2},"step":{"reach":1}},
+        "filaments":{"family":{"beam_lance":2},"step":{"reach":1}},
+        "lattice":{"family":{"beam_twin":2},"step":{"width":1}},
+        "helix":{"family":{"beam_twin":3},"step":{"reach":1}},
+        "glints":{"family":{"beam_straight":2},"step":{"reach":1}},
+        "chevrons":{"family":{"beam_lance":1,"beam_straight":1},"step":{"reach":1}},
+        "honeycomb":{"family":{"beam_wide":1,"beam_twin":1},"step":{"width":1}}
+      },
+      "behaviour": {
+        "breathe":{"family":{"beam_wide":1},"step":{"width":1}},
+        "spiral":{"family":{"beam_sweeping":2},"step":{"sweep":1}},
+        "swarm":{"family":{"beam_split":2},"step":{"sweep":1}},
+        "stopgo":{"family":{"beam_straight":1},"step":{}},
+        "jump":{"family":{"beam_split":1},"step":{"reach":1}},
+        "ripple":{"family":{"beam_wide":1},"step":{"width":1}},
+        "float":{"family":{"beam_straight":1},"step":{}},
+        "rain":{"family":{"beam_split":1},"step":{}},
+        "hug":{"family":{"beam_straight":2},"step":{}},
+        "arc":{"family":{"beam_sweeping":2},"step":{"sweep":1}},
+        "orbit":{"family":{"beam_sweeping":1,"beam_twin":1},"step":{"sweep":1}},
+        "wander":{"family":{"beam_sweeping":1},"step":{"sweep":1}},
+        "ascend":{"family":{"beam_lance":1},"step":{"reach":1}},
+        "implode":{"family":{"beam_lance":2},"step":{"reach":1}},
+        "rewind":{"family":{"beam_twin":1},"step":{}}
+      }
+    }
+  },
+  "endings": [
+    {"id":"energy","name":"Energy finisher"},
+    {"id":"melee","name":"Melee finisher"},
+    {"id":"plain","name":"A plain last hit","text":"No finisher. The fight ends on whatever attack lands last."}
+  ]
+}
+</script>
+
+<script id="engine">
+// ---------------------------------------------------------------------------------------------------------------------
+// The engine: everything that is not a picture or a button. It takes the two data blocks and touches no page element,
+// so the same code is run by the page and by a plain script that checks it (same seed, same clicks, same offers).
+// ---------------------------------------------------------------------------------------------------------------------
+const ENGINE = function (CAT, TOY) {
+  'use strict';
+  const TIERS = CAT.tiers, MAXL = CAT.maxLayers, T = TOY.tracks;
+  const tierIx = (t) => Math.max(0, TIERS.indexOf(t));
+  const byId = (list, id) => list.find((e) => e.id === id) || list[0];
+  const known = (list, id) => list.some((e) => e.id === id);
+  const MENUS = { shape: CAT.shapes, behaviour: CAT.behaviours, material: CAT.materials, palette: CAT.palettes };
+  const MENU_WORD = { shape: 'shape', behaviour: 'behaviour', material: 'material', palette: 'colour' };
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const copy = (o) => JSON.parse(JSON.stringify(o));
+  const whole = (v) => typeof v === 'number' && Number.isInteger(v);
+  const low = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+  const signed = (v) => (v > 0 ? '+' + v : v < 0 ? '−' + (-v) : '0');
+  const PART_TRACKS = Object.keys(T).filter((k) => T[k].budget !== undefined);
+
+  // --- The one seeded stream. Every random choice in a run draws from it, in order, so a run repeats exactly. ---
+  const seedOf = (seed) => ((Math.imul((seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) || 1);
+  function draw(run) { let x = run.rng >>> 0; x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; run.rng = x; run.draws++; return x / 4294967296; }
+  const one = (R, list) => list[Math.min(list.length - 1, Math.floor(R() * list.length))];
+  const between = (R, a, b) => a + R() * (b - a);
+
+  // --- Energy recipes. Copied from the energy toy and changed in one way: Math.random became the seeded stream. ---
+  function rangeOf(def, tier) {     // the widest range among the unlocked tiers
+    let lo = null, hi = null;
+    for (const r of def.ranges) if (tierIx(r.tier) <= tier) { lo = lo === null ? r.min : Math.min(lo, r.min); hi = hi === null ? r.max : Math.max(hi, r.max); }
+    return [lo, hi];
+  }
+  const fullRange = (def) => rangeOf(def, TIERS.length - 1);
+  const allowed = (list, tier) => list.filter((e) => tierIx(e.tier) <= tier);
+  function pick(list, tier, R) {    // random, leaning toward the rarer things that are unlocked
+    const ok = allowed(list, tier); const w = ok.map((e) => 1 + tierIx(e.tier) * 1.2); let r = R() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < ok.length; i++) { r -= w[i]; if (r <= 0) return ok[i].id; } return ok[ok.length - 1].id;
+  }
+  function newLayer(seed) {
+    const sliders = {}; for (const s of CAT.sliders) sliders[s.id] = s.def;
+    return { shape: 'shell', behaviour: 'hug', material: 'glow', palette: 'azure', seed: seed || 7, sliders };
+  }
+  function randomLayer(tier, R) {
+    const L = newLayer(1 + Math.floor(R() * 98));
+    for (const k of Object.keys(MENUS)) L[k] = pick(MENUS[k], tier, R);
+    for (const s of CAT.sliders) { const [lo, hi] = rangeOf(s, tier); L.sliders[s.id] = +between(R, lo, hi).toFixed(2); }
+    L.sliders.power = +between(R, 0.55, 1).toFixed(2);
+    if (R() < 0.6) L.sliders.erratic = +(L.sliders.erratic * 0.3).toFixed(2);
+    if (R() < 0.6) L.sliders.vibrate = +(L.sliders.vibrate * 0.3).toFixed(2);
+    return L;
+  }
+  function mutate(r, tier, R, info) {
+    const m = copy(r);
+    for (const L of m.layers) for (const s of CAT.sliders) {
+      const [lo, hi] = rangeOf(s, tier); if (hi <= lo) continue;
+      L.sliders[s.id] = +clamp(L.sliders[s.id] + (R() - 0.5) * 0.3 * (hi - lo), lo, hi).toFixed(2);
+    }
+    if (R() < 0.4) { const L = one(R, m.layers); const k = one(R, Object.keys(MENUS)); L[k] = pick(MENUS[k], tier, R); }
+    if (R() < 0.12 && m.layers.length < 4) m.layers.push(randomLayer(tier, R));
+    else if (R() < 0.08 && m.layers.length > 1) { const ix = Math.floor(R() * m.layers.length); m.layers.splice(ix, 1); if (info) info.removed = ix; }
+    return m;
+  }
+  function clean(obj) {             // accept a recipe: fill gaps, drop what the catalogue does not know (a look falls back, it is never refused)
+    if (!obj || !Array.isArray(obj.layers) || !obj.layers.length) throw new Error('the energy look has no layers');
+    const r = { trail: clamp(Number(obj.trail) || 0, 0, 1), layers: [] };
+    for (const src of obj.layers.slice(0, MAXL)) {
+      const L = newLayer(7);
+      for (const k of Object.keys(MENUS)) if (known(MENUS[k], src[k])) L[k] = src[k];
+      const sd = Math.floor(Number(src.seed)); if (sd >= 1 && sd <= 65535) L.seed = sd;
+      for (const s of CAT.sliders) { const v = Number(src.sliders && src.sliders[s.id]); const [lo, hi] = fullRange(s); if (Number.isFinite(v)) L.sliders[s.id] = clamp(v, lo, hi); }
+      r.layers.push(L);
+    }
+    return r;
+  }
+  // The look is kept in the landed look profile's shape (tools/schemas/vfx-look-profile.schema.json): parts.energy holds v, trail and layers.
+  // Transformation looks have no place in that schema yet, so they sit under an underscore key, which it lets through.
+  const energyOf = (f) => f.look.parts.energy;
+  const recipeOf = (f) => ({ trail: energyOf(f).trail, layers: energyOf(f).layers });
+  const setRecipe = (f, r) => { const e = energyOf(f); e.trail = r.trail; e.layers = r.layers; };
+  const levelsOf = (f) => energyOf(f)._forms.levels;
+  const layerWords = (L) => `${byId(CAT.shapes, L.shape).name}, ${low(byId(CAT.behaviours, L.behaviour).name)}, ${low(byId(CAT.materials, L.material).name)}, ${byId(CAT.palettes, L.palette).name}`;
+  function recipeDiff(a, b, removed) {
+    const out = [], A = a.layers.slice(); let nudged = 0;
+    if (removed !== undefined) { A.splice(removed, 1); out.push(`Layer ${removed + 1} fades out`); }
+    for (let i = 0; i < Math.max(A.length, b.layers.length); i++) {
+      const la = A[i], lb = b.layers[i];
+      if (la && lb) {
+        for (const k of Object.keys(MENUS)) if (la[k] !== lb[k]) out.push(`Layer ${i + 1} ${MENU_WORD[k]}: ${byId(MENUS[k], la[k]).name} → ${byId(MENUS[k], lb[k]).name}`);
+        for (const s of CAT.sliders) if (la.sliders[s.id] !== lb.sliders[s.id]) nudged++;
+      } else if (lb) out.push(`New layer: ${layerWords(lb)}`);
+      else out.push(`Layer ${i + 1} fades out`);
+    }
+    if (nudged) out.push('Small changes to its size, speed and colour');
+    return out.slice(0, 4);
+  }
+
+  // --- The beam on a made fighter: grown from the aura (look spec, section 13). Aura in, beam out, no random draw. ---
+  function zeroSum(st) {            // whole steps from -2 to 2 that sum to zero, from the leans' totals
+    const ids = TOY.beam.dials.map((d) => d.id), raw = ids.map((k) => st[k] || 0), sum = raw[0] + raw[1] + raw[2];
+    const want = raw.map((v) => (3 * v - sum) / 3), s = want.map((v) => clamp(Math.round(v), -2, 2));
+    let tot = s[0] + s[1] + s[2], guard = 0;
+    while (tot !== 0 && guard++ < 12) {
+      const dir = tot > 0 ? -1 : 1; let best = -1, bv = -1e9;
+      for (let i = 0; i < 3; i++) { if (s[i] + dir < -2 || s[i] + dir > 2) continue; const v = dir * (want[i] - s[i]); if (v > bv) { bv = v; best = i; } }
+      if (best < 0) break; s[best] += dir; tot += dir;
+    }
+    const out = {}; ids.forEach((k, i) => { out[k] = s[i]; }); return out;
+  }
+  function beamOf(recipe) {
+    const fam = {}, st = {};
+    for (const L of recipe.layers) for (const k of ['shape', 'behaviour']) {
+      const row = TOY.beam.leans[k][L[k]]; if (!row) continue;
+      for (const id in (row.family || {})) fam[id] = (fam[id] || 0) + row.family[id];
+      for (const d in (row.step || {})) st[d] = (st[d] || 0) + row.step[d];
+    }
+    let best = TOY.beam.families[0].id, bv = -1;
+    for (const F of TOY.beam.families) { const v = fam[F.id] || 0; if (v > bv) { bv = v; best = F.id; } }
+    return { family: best, steps: zeroSum(st) };
+  }
+  function deriveBeam(f) {          // the creator's step: runs when the aura is saved, writes the build. A pinned beam is left alone.
+    if (f.beamFrom !== 'aura') return;
+    const b = beamOf(recipeOf(f)); f.build.picks.beam = b.family; f.build.tune.beam = b.steps;
+  }
+  function beamWords(f) {
+    const F = byId(TOY.beam.families, f.build.picks.beam), s = f.build.tune.beam;
+    const bits = TOY.beam.dials.filter((d) => s[d.id] !== 0).map((d) => `${d.name} ${signed(s[d.id])}`);
+    return F.name + (bits.length ? ` (${bits.join(', ')})` : '');
+  }
+
+  // --- Tracks made of parts: grabs, the special energy attack, the signature and the two finishers. ---
+  const budgetOf = (run, tid) => T[tid].budget + (run.grown[tid] || 0);
+  function cost(def, inst) {
+    let c = 0;
+    for (const slot of def.slots) c += byId(slot.parts, inst[slot.id]).price;
+    if (def.tech) for (const id of inst.tech) c += byId(def.tech.list, id).price;
+    for (const d of (def.tune || [])) c += inst.tune[d.id];
+    return c;
+  }
+  const instancesOf = (f, tid) => (T[tid].multi ? f.build.picks[tid] : [f.build.picks[tid]]);
+  function instWords(def, inst) {
+    const bits = def.slots.map((s) => byId(s.parts, inst[s.id]).name);
+    let out = bits.map((b, i) => (i ? low(b) : b)).join(', ');
+    if (def.tech && inst.tech.length) out += '. ' + (def.tech.word === 'part' ? 'Parts' : 'Techniques') + ': ' + inst.tech.map((id) => low(byId(def.tech.list, id).name)).join('; ');
+    const tuned = (def.tune || []).filter((d) => inst.tune[d.id] !== 0).map((d) => `${low(d.name)} ${signed(inst.tune[d.id])}`);
+    if (tuned.length) out += '. ' + tuned.map((t, i) => (i ? t : t.charAt(0).toUpperCase() + t.slice(1))).join(', ');
+    return out;
+  }
+  function blankInst(def, pickPart) {
+    const inst = {}; for (const s of def.slots) inst[s.id] = pickPart(s).id;
+    if (def.tech) inst.tech = [];
+    inst.tune = {}; for (const d of (def.tune || [])) inst.tune[d.id] = 0;
+    return inst;
+  }
+  const cheapest = (slot) => slot.parts.reduce((a, b) => (b.price < a.price ? b : a));
+  const priceLine = (a, b) => (a === b ? `Price: ${b}, the same as before` : `Price: ${a} → ${b}`);
+  const KIND_W = { swap: 4, tech: 4, swapTech: 2, tune: 2, grow: 1, add: 2 };
+  function genParts(tid, N, R) {
+    const def = T[tid], f = N.fighter, budget = budgetOf(N.run, tid), list = instancesOf(f, tid), opts = [];
+    const techWord = def.tech ? def.tech.word : '';
+    list.forEach((inst, ix) => {
+      const label = def.multi ? `${def.multi.label} ${ix + 1}` : def.name, room = budget - cost(def, inst);
+      for (const slot of def.slots) {
+        const cur = byId(slot.parts, inst[slot.id]);
+        for (const part of slot.parts) if (part.id !== cur.id && part.price - cur.price <= room)
+          opts.push({ kind: 'swap', go: () => { inst[slot.id] = part.id; return { title: `${label}: ${low(part.name)}`, lines: [`${slot.name}: ${cur.name} → ${part.name}`, part.about, priceLine(cur.price, part.price)], flag: part.flag, ix }; } });
+      }
+      if (def.tech) for (const t of def.tech.list) {
+        if (inst.tech.includes(t.id)) continue;
+        if (inst.tech.length < def.tech.max && t.price <= room)
+          opts.push({ kind: 'tech', go: () => { inst.tech.push(t.id); return { title: `${label}: ${low(t.name)}`, lines: [`New ${techWord}: ${t.name}. ${t.about}`, `What it gives up: ${t.cost}`, `Price: ${t.price}`], flag: t.flag, ix }; } });
+        inst.tech.forEach((old, hi) => {
+          const o = byId(def.tech.list, old);
+          if (t.price - o.price <= room) opts.push({ kind: 'swapTech', go: () => { inst.tech[hi] = t.id; return { title: `${label}: ${low(t.name)}`, lines: [`${o.name} → ${t.name}. ${t.about}`, `What it gives up: ${t.cost}`, priceLine(o.price, t.price)], flag: t.flag, ix }; } });
+        });
+      }
+      for (const d of (def.tune || [])) {
+        const v = inst.tune[d.id];
+        if (v < d.max && room >= 1) opts.push({ kind: 'tune', go: () => { inst.tune[d.id] = v + 1; return { title: `${label}: ${d.up}`, lines: [`${d.name}: ${signed(v)} → ${signed(v + 1)}`, 'Price: 1'], ix }; } });
+        if (v > d.min) opts.push({ kind: 'tune', go: () => { inst.tune[d.id] = v - 1; return { title: `${label}: ${d.down}`, lines: [`${d.name}: ${signed(v)} → ${signed(v - 1)}`, 'Frees a point for something else'], ix }; } });
+      }
+    });
+    if ((N.run.grown[tid] || 0) < TOY.maxGrow)
+      opts.push({ kind: 'grow', go: () => { N.run.grown[tid] = (N.run.grown[tid] || 0) + 1; return { title: `${def.name}: deeper training`, lines: [`Budget: ${budget} → ${budget + 1}`, 'More room for parts and techniques'], note: 'Campaign power: whether it carries into versus is an open question' }; } });
+    if (def.multi && list.length < def.multi.max)
+      opts.push({ kind: 'add', go: () => {
+        let inst = null;
+        for (let i = 0; i < 20 && !inst; i++) { const c = blankInst(def, (s) => one(R, s.parts)); if (cost(def, c) <= budget) inst = c; }
+        if (!inst) inst = blankInst(def, cheapest);
+        list.push(inst);
+        return { title: `A new ${low(def.multi.label)}`, lines: [`${def.multi.label} ${list.length}: ${instWords(def, inst)}`, `You now have ${list.length}`], ix: list.length - 1 };
+      } });
+    if (!opts.length) return null;
+    const kinds = [...new Set(opts.map((o) => o.kind))]; let r = R() * kinds.reduce((a, k) => a + KIND_W[k], 0), kind = kinds[kinds.length - 1];
+    for (const k of kinds) { r -= KIND_W[k]; if (r <= 0) { kind = k; break; } }
+    const d = one(R, opts.filter((o) => o.kind === kind)).go();
+    const lines = d.lines.slice();
+    if (d.ix !== undefined) lines.push(`Uses ${cost(def, instancesOf(f, tid)[d.ix])} of ${budgetOf(N.run, tid)}`);
+    return { track: tid, kind, title: d.title, lines, note: d.flag === 'legal' ? 'Pending Legal: a placeholder until Legal has looked' : (d.note || '') };
+  }
+
+  // --- The fighting style: leanings over the shared strikes. A style changes which blows are thrown, never how hard. ---
+  const styleItems = () => T.style.groups.flatMap((g) => g.items.map((it) => ({ g, it })));
+  function genStyle(N, R) {
+    const def = T.style, s = N.fighter.build.picks.style, cur = byId(def.styles, s.base), opts = [];
+    for (const g of def.groups) for (const up of g.items) for (const dn of g.items)
+      if (up.id !== dn.id && s.lean[up.id] < def.maxLean && s.lean[dn.id] > 0 && !s.never.includes(up.id))
+        opts.push({ kind: 'lean', go: () => { s.lean[up.id]++; s.lean[dn.id]--; return { title: `Fighting style: more ${low(up.name)}`, lines: [`${g.name}: more ${low(up.name)}, fewer ${low(dn.name)}`, 'It changes which blows you throw, not how hard they land'] }; } });
+    for (const st of def.styles) if (st.id !== cur.id)
+      opts.push({ kind: 'base', go: () => { s.base = st.id; s.lean = copy(st.lean); s.never = []; return { title: `A new base style: ${low(st.name)}`, lines: [`${cur.name} → ${st.name}. ${st.about}`, 'Your own leanings start again from this style'] }; } });
+    for (const { it } of styleItems()) {
+      if (s.never.includes(it.id)) opts.push({ kind: 'allow', go: () => { s.never.splice(s.never.indexOf(it.id), 1); return { title: `Fighting style: ${low(it.name)} allowed again`, lines: [`"Never" is lifted from ${low(it.name)}`] }; } });
+      else if (s.lean[it.id] === 0 && s.never.length < def.maxNever) opts.push({ kind: 'never', go: () => { s.never.push(it.id); return { title: `Fighting style: never ${low(it.name)}`, lines: [`${it.name} are ruled out for good, not just unlikely`] }; } });
+    }
+    if (!opts.length) return null;
+    const W = { lean: 6, base: 2, never: 1, allow: 1 }, kinds = [...new Set(opts.map((o) => o.kind))];
+    let r = R() * kinds.reduce((a, k) => a + W[k], 0), kind = kinds[kinds.length - 1];
+    for (const k of kinds) { r -= W[k]; if (r <= 0) { kind = k; break; } }
+    const d = one(R, opts.filter((o) => o.kind === kind)).go();
+    return { track: 'style', kind, title: d.title, lines: d.lines, note: '' };
+  }
+  function styleWords(s) {
+    const def = T.style, top = (g) => g.items.slice().sort((a, b) => s.lean[b.id] - s.lean[a.id]).slice(0, 2).map((i) => low(i.name)).join(' and ');
+    let out = `${byId(def.styles, s.base).name}. Favours ${top(def.groups[0])}; ${top(def.groups[1])}`;
+    if (s.never.length) out += '. Never: ' + s.never.map((id) => low(styleItems().find((x) => x.it.id === id).it.name)).join(', ');
+    return out;
+  }
+  function styleString(s, n) {       // a sample run of blows from the leanings. Its own small stream, so reading the sheet draws nothing from the run.
+    const def = T.style, me = { rng: 1, draws: 0 };
+    let h = 2166136261; for (const ch of JSON.stringify(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+    me.rng = h || 1; const R = () => draw(me), out = [];
+    const from = (g) => { const items = g.items.filter((i) => !s.never.includes(i.id)); let r = R() * items.reduce((a, i) => a + s.lean[i.id], 0); for (const i of items) { r -= s.lean[i.id]; if (r <= 0) return i; } return items[0]; };
+    for (let i = 0; i < n; i++) out.push(`${from(def.groups[1]).one} ${from(def.groups[0]).one}`);
+    return out;
+  }
+
+  // --- Energy look, transformation looks and the transformation level. ---
+  const tierOf = (run) => Math.min(TIERS.length - 1, run.playthrough);     // later playthroughs reach rarer energy pieces
+  function genEnergy(N, R) {
+    const f = N.fighter, tier = tierOf(N.run), before = copy(recipeOf(f)), r = recipeOf(f), info = {};
+    const kinds = ['mutate', 'mutate', 'swap', 'swap', 'swap']; if (r.layers.length < 4) kinds.push('layer');
+    const kind = one(R, kinds); let title;
+    if (kind === 'mutate') { setRecipe(f, mutate(r, tier, R, info)); title = 'A small mutation of your energy'; }
+    else if (kind === 'swap') {
+      const L = one(R, r.layers), k = one(R, Object.keys(MENUS)), e = one(R, allowed(MENUS[k], tier).filter((x) => x.id !== L[k]));
+      L[k] = e.id; title = `A new ${MENU_WORD[k]} for your energy: ${low(e.name)}`;
+    } else { r.layers.push(randomLayer(tier, R)); title = 'A new layer of energy'; }
+    const lines = recipeDiff(before, recipeOf(f), info.removed); if (!lines.length) return null;
+    const b0 = beamWords(f); deriveBeam(f); const b1 = beamWords(f);
+    lines.push(f.beamFrom !== 'aura' ? 'Beam: pinned, so only its look changes' : b0 !== b1 ? `Beam: ${b0} → ${b1}` : 'Beam: the same shape, with the new look');
+    return { track: 'energy', kind, title, lines, note: '' };
+  }
+  function openLevels(run) {         // how many levels the run's playthrough and feat allow, in order
+    let n = 0; for (const g of T.formLevel.gates) { if (run.playthrough >= g.playthrough && (!g.feat || run.feat)) n++; else break; }
+    return n;
+  }
+  const canUnlock = (run) => run.level < T.formLevel.max && openLevels(run) > run.level;
+  const settle = (run) => { run.level = Math.min(run.level, openLevels(run)); };     // a level is held only while its gate is
+  function whyLocked(run, level) {
+    if (level <= run.level) return '';
+    const g = T.formLevel.gates[level - 1];
+    if (level > run.level + 1) return `Level ${level - 1} comes first`;
+    if (run.playthrough < g.playthrough) return g.playthrough === 2 ? 'No transformation on a first playthrough' : `Opens on playthrough ${g.playthrough}`;
+    if (g.feat && !run.feat) return 'Needs the feat';
+    return 'Ready: the dojo will offer it';
+  }
+  function genFormLooks(N, R) {
+    if (N.run.level < 1) return null;
+    const lv = 1 + Math.floor(R() * N.run.level), slot = one(R, T.formLooks.slots), row = levelsOf(N.fighter)[lv - 1];
+    const cur = byId(slot.parts, row.picks[slot.id]), part = one(R, slot.parts.filter((p) => p.id !== cur.id));
+    row.picks[slot.id] = part.id;
+    return { track: 'formLooks', kind: 'swap', title: `Level ${lv} look: ${low(part.name)}`, lines: [`${slot.name}: ${cur.name} → ${part.name}`, 'A look only: it changes nothing in a fight'], note: '', viewLevel: lv };
+  }
+  function genFormLevel(N) {
+    if (!canUnlock(N.run)) return null;
+    const n = ++N.run.level, row = levelsOf(N.fighter)[n - 1], S = T.formLooks.slots;
+    return { track: 'formLevel', kind: 'unlock', title: `Transformation level ${n} unlocked`, lines: [`You can now transform to level ${n} in a fight`, `Its look: ${low(byId(S[0].parts, row.picks.aura).name)}; ${low(byId(S[1].parts, row.picks.body).name)}`],
+      note: 'When this opens is not settled: Orb has not made the final call', viewLevel: n };
+  }
+  function gen(tid, N, R) {
+    if (tid === 'energy') return genEnergy(N, R);
+    if (tid === 'style') return genStyle(N, R);
+    if (tid === 'formLooks') return genFormLooks(N, R);
+    if (tid === 'formLevel') return genFormLevel(N);
+    return genParts(tid, N, R);
+  }
+  function recipeAt(f, level) {      // the look worn at a transformation level: each level's aura change laid over the base look, in order
+    const r = copy(recipeOf(f)), slot = T.formLooks.slots[0];
+    for (let lv = 1; lv <= level; lv++) {
+      const ops = byId(slot.parts, levelsOf(f)[lv - 1].picks.aura).ops || {};
+      for (const L of r.layers) for (const s of CAT.sliders) {
+        const [lo, hi] = fullRange(s); let v = L.sliders[s.id];
+        if (ops.mul && ops.mul[s.id] !== undefined) v *= ops.mul[s.id];
+        if (ops.add && ops.add[s.id] !== undefined) v += ops.add[s.id];
+        L.sliders[s.id] = +clamp(v, lo, hi).toFixed(3);
+      }
+      if (ops.trail) r.trail = clamp(r.trail + ops.trail, 0, 1);
+      if (ops.layer) { if (r.layers.length >= MAXL) r.layers.pop();      // a full look gives up its last layer for the level's own
+        const L = newLayer(11 + lv); Object.assign(L, ops.layer); L.palette = r.layers[0].palette; L.sliders.power = 0.85; L.sliders.reach = 1.2; r.layers.push(L); }
+    }
+    return r;
+  }
+
+  // --- A run: the fighter, and the campaign's own record of it (kept apart: the level and the budgets are not the fighter's). ---
+  function newRun(seed) {
+    const run = { seed: seed >>> 0, rng: seedOf(seed), draws: 0, playthrough: 1, feat: false, level: 0, grown: {}, dismissals: 0, taken: [] };
+    const R = () => draw(run); for (let i = 0; i < 4; i++) R();
+    const S = T.formLooks.slots, levels = [];
+    const recipe = clean(CAT.presets[one(R, TOY.starters)]);
+    for (let lv = 1; lv <= T.formLevel.max; lv++) {
+      const free = (slot, key) => slot.parts.filter((p) => !levels.some((l) => l.picks[key] === p.id) && p.id !== 'form_body_none');
+      levels.push({ level: lv, picks: { aura: one(R, free(S[0], 'aura')).id, body: one(R, free(S[1], 'body')).id } });
+    }
+    const picks = { style: null, grabs: [], beam: TOY.beam.families[0].id, rally: 'second_wind' };
+    const st = one(R, T.style.styles); picks.style = { base: st.id, lean: copy(st.lean), never: [] };
+    for (const tid of PART_TRACKS) { const inst = blankInst(T[tid], cheapest); if (T[tid].multi) picks[tid] = [inst]; else picks[tid] = inst; }
+    const fighter = { schema: 'fighter.made/1', id: 'made_' + String(run.seed % 100000).padStart(5, '0'), name: 'Unnamed fighter', base: TOY.base, beamFrom: 'aura',
+      look: { schema: 'look.profile/1', id: 'lp_' + seedOf(seed).toString(16).padStart(8, '0'), parts: { energy: { v: 1, trail: recipe.trail, layers: recipe.layers, _forms: { v: 1, levels } } } },
+      build: { schema: 'fighter.build/1', base: TOY.base, picks, tune: { health: 0, speed: 0, damage: 0, beam: { width: 0, reach: 0, sweep: 0 } } } };
+    deriveBeam(fighter);
+    return { run, fighter };
+  }
+  function offer(S, venueId) {       // three cards from a venue. Draws from the run's stream; a dismiss simply calls it again.
+    const v = byId(TOY.venues, venueId), R = () => draw(S.run), cards = [];
+    for (let i = TOY.venues.indexOf(v); i > 0; i--) R();      // each place starts from its own point in the stream, so two places never open on the same cards
+    const fresh = () => ({ fighter: copy(S.fighter), run: copy(S.run) });
+    const done = (N, d, extra) => Object.assign({ venue: v.id, next: { fighter: N.fighter, level: N.run.level, grown: N.run.grown } }, d, extra || {});
+    if (v.tracks.includes('formLevel') && canUnlock(S.run)) { const N = fresh(); cards.push(done(N, genFormLevel(N))); }
+    const pool = v.tracks.filter((t) => t !== 'formLevel');
+    for (let guard = 0; cards.length < 3 && guard < 80; guard++) {
+      const N = fresh(); let d = null, extra = null;
+      if (v.wildcard && cards.length === 2) {
+        if (R() < 0.5) { d = gen(one(R, TOY.wildTracks), N, R); extra = { wild: 'Wildcard: from any track' }; }
+        else {
+          const a = one(R, TOY.wildTracks), b = one(R, TOY.wildTracks.filter((t) => t !== a)), da = gen(a, N, R), db = da && gen(b, N, R);
+          if (da && db) { d = { track: a, track2: b, kind: 'double', title: 'Two changes at once', lines: ['First: ' + low(da.title)].concat(da.lines, ['Second: ' + low(db.title)], db.lines), note: [...new Set([da.note, db.note].filter(Boolean))].join('. '), viewLevel: da.viewLevel || db.viewLevel }; extra = { wild: 'Wildcard: two changes on one card' }; }
+        }
+      } else {
+        const unused = pool.filter((t) => !cards.some((c) => c.track === t));
+        d = gen(one(R, unused.length && guard < 40 ? unused : pool), N, R);
+      }
+      if (!d) continue;
+      const key = d.title + '|' + d.lines.join('|'); if (cards.some((c) => c.key === key)) continue;
+      cards.push(done(N, d, Object.assign({ key }, extra)));
+    }
+    return cards;
+  }
+  function take(S, card) {
+    const name = S.fighter.name; S.fighter = copy(card.next.fighter); S.fighter.name = name; S.run.level = card.next.level; S.run.grown = copy(card.next.grown);
+    S.run.taken.push({ venue: card.venue, title: card.title });
+  }
+  const dismiss = (S) => { S.run.dismissals++; };
+
+  // --- The sheet: the fighter in plain words, one row a track. ---
+  function sheet(S, f) {
+    f = f || S.fighter; const rows = [], r = recipeOf(f), run = S.run;
+    rows.push({ id: 'energy', name: T.energy.name, file: 'look', key: JSON.stringify(r), text: r.layers.map((L, i) => `${i + 1}. ${layerWords(L)}`).join(' · ') });
+    rows.push({ id: 'beam', name: 'Beam', file: 'build', text: `${beamWords(f)}: ${byId(TOY.beam.families, f.build.picks.beam).about}. ${f.beamFrom === 'aura' ? 'Follows the aura' : 'Pinned'}` });
+    rows.push({ id: 'style', name: T.style.name, file: 'build', key: JSON.stringify(f.build.picks.style), text: styleWords(f.build.picks.style), sample: styleString(f.build.picks.style, 5) });
+    for (const tid of PART_TRACKS) instancesOf(f, tid).forEach((inst, ix) => rows.push({ id: tid + ix, name: T[tid].multi ? `${T[tid].multi.label} ${ix + 1}` : T[tid].name, file: 'build', text: instWords(T[tid], inst), use: `${cost(T[tid], inst)} of ${budgetOf(run, tid)}` }));
+    const SL = T.formLooks.slots;
+    levelsOf(f).forEach((row) => rows.push({ id: 'form' + row.level, name: `Level ${row.level} look`, file: 'look', locked: row.level > run.level,
+      text: `${byId(SL[0].parts, row.picks.aura).name}; ${low(byId(SL[1].parts, row.picks.body).name)}` }));
+    return rows;
+  }
+  function endingWords(f, id) {
+    const e = byId(TOY.endings, id); if (e.text) return e.text;
+    const tid = id === 'energy' ? 'finisherEnergy' : 'finisherMelee';
+    return instWords(T[tid], f.build.picks[tid]) + '. The loser keeps their last-chance struggle.';
+  }
+
+  // --- Save and load, in the look spec's made-fighter shape: a look and a build under one name. The build is checked
+  //     and refused with a plain reason; the look falls back. The run's own record travels in a block of its own. ---
+  function exportState(S) {
+    const f = copy(S.fighter);
+    return { schema: f.schema, id: f.id, name: f.name, base: f.base, beamFrom: f.beamFrom, look: f.look, build: f.build,
+      toy: Object.assign({ note: "The toy's own record of the run and the campaign. Not part of the fighter." }, copy(S.run)) };
+  }
+  function validateBuild(b, run) {
+    const bad = []; if (!b || b.schema !== 'fighter.build/1') return ['the build is missing or is not fighter.build/1'];
+    const p = b.picks || {}, tn = b.tune || {};
+    const sameKeys = (o, keys) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length === keys.length && keys.every((k) => k in o);
+    if (!sameKeys(b, ['schema', 'base', 'picks', 'tune'])) bad.push('the build has a key this toy does not know, or lacks one');
+    if (!sameKeys(p, ['style', 'beam', 'rally'].concat(PART_TRACKS))) bad.push('the build picks something this toy does not know, or lacks a pick');
+    if (!sameKeys(tn, ['health', 'speed', 'damage', 'beam'])) bad.push('the build tunes something this toy does not know, or lacks a step');
+    if (p.rally !== 'second_wind') bad.push(`the rally rule "${p.rally}" is not the base's`);
+    if (b.base !== TOY.base) bad.push(`the base "${b.base}" is not one this toy knows`);
+    for (const k of ['health', 'speed', 'damage']) if (!whole(tn[k]) || tn[k] !== 0) bad.push(`the body's ${k} step must be 0 in this toy`);
+    if (!known(TOY.beam.families, p.beam)) bad.push(`the beam "${p.beam}" is not in the catalogue`);
+    const bs = tn.beam || {}, ids = TOY.beam.dials.map((d) => d.id);
+    if (!sameKeys(bs, ids) || !ids.every((k) => whole(bs[k]) && bs[k] >= -2 && bs[k] <= 2)) bad.push('each beam step must be a whole number from -2 to 2');
+    else if (ids.reduce((a, k) => a + bs[k], 0) !== 0) bad.push('the beam steps must sum to zero');
+    const s = p.style, def = T.style;
+    if (!sameKeys(s, ['base', 'lean', 'never']) || !known(def.styles, s.base) || !s.lean || !Array.isArray(s.never)) bad.push('the fighting style is missing or unknown');
+    else {
+      const row = byId(def.styles, s.base).lean;
+      for (const g of def.groups) {
+        if (!g.items.every((i) => whole(s.lean[i.id]) && s.lean[i.id] >= 0 && s.lean[i.id] <= def.maxLean)) bad.push(`a leaning in "${g.name}" is not a whole number from 0 to ${def.maxLean}`);
+        else if (g.items.reduce((a, i) => a + s.lean[i.id], 0) !== g.items.reduce((a, i) => a + row[i.id], 0)) bad.push(`the leanings in "${g.name}" do not add up to the base style's total`);
+      }
+      if (Object.keys(s.lean).length !== styleItems().length) bad.push('the fighting style has a leaning the catalogue does not know');
+      if (s.never.length > def.maxNever || !s.never.every((id) => styleItems().some((x) => x.it.id === id) && s.lean[id] === 0)) bad.push('a "never" is unknown, or is on something the style still leans toward');
+    }
+    for (const tid of PART_TRACKS) {
+      const d = T[tid], list = d.multi ? p[tid] : [p[tid]], name = low(d.name);
+      if (!Array.isArray(list) || list.some((i) => !i) || (d.multi && (list.length < d.multi.min || list.length > d.multi.max))) { bad.push(`${name}: missing, or the wrong number of them`); continue; }
+      list.forEach((inst) => {
+        let ok = true;
+        if (!sameKeys(inst, d.slots.map((x) => x.id).concat(d.tech ? ['tech'] : [], ['tune'])) || !sameKeys(inst.tune, (d.tune || []).map((x) => x.id))) { bad.push(`${name}: it has a part or a step this toy does not know, or lacks one`); return; }
+        for (const slot of d.slots) if (!known(slot.parts, inst[slot.id])) { bad.push(`${name}: "${inst[slot.id]}" is not in the catalogue`); ok = false; }
+        if (d.tech && (!Array.isArray(inst.tech) || inst.tech.length > d.tech.max || new Set(inst.tech).size !== inst.tech.length || !inst.tech.every((id) => known(d.tech.list, id)))) { bad.push(`${name}: a ${d.tech.word} is unknown, repeated, or there are too many`); ok = false; }
+        for (const dl of (d.tune || [])) if (!inst.tune || !whole(inst.tune[dl.id]) || inst.tune[dl.id] < dl.min || inst.tune[dl.id] > dl.max) { bad.push(`${name}: ${low(dl.name)} is outside its band`); ok = false; }
+        if (ok && cost(d, inst) > budgetOf(run, tid)) bad.push(`${name}: costs ${cost(d, inst)}, over its budget of ${budgetOf(run, tid)}`);
+      });
+    }
+    return bad;
+  }
+  function importState(obj) {        // returns { ok, state } or { ok: false, reasons }
+    try {
+      if (!obj || obj.schema !== 'fighter.made/1') return { ok: false, reasons: ['this is not a made fighter (fighter.made/1)'] };
+      const t = obj.toy || {}, base = newRun(Number(t.seed) || 1), run = base.run;
+      for (const k of ['rng', 'draws', 'playthrough', 'level', 'dismissals']) if (whole(t[k]) && t[k] >= 0) run[k] = t[k];
+      run.rng = (run.rng >>> 0) || 1; run.playthrough = clamp(run.playthrough, 1, 9); run.level = clamp(run.level, 0, T.formLevel.max); run.feat = !!t.feat;
+      for (const tid of PART_TRACKS) if (t.grown && whole(t.grown[tid]) && t.grown[tid] > 0) run.grown[tid] = Math.min(TOY.maxGrow, t.grown[tid]);
+      if (Array.isArray(t.taken)) run.taken = t.taken.map((x) => ({ venue: String(x.venue), title: String(x.title).slice(0, 120) }));
+      settle(run);
+      const reasons = validateBuild(obj.build, run); if (obj.build && obj.base !== obj.build.base) reasons.push('the fighter and their build name different bases');
+      if (reasons.length) return { ok: false, reasons };
+      const f = base.fighter, SL = T.formLooks.slots, lk = obj.look || {};
+      f.id = String(obj.id || f.id).slice(0, 40); f.name = String(obj.name || f.name).slice(0, 40); f.beamFrom = obj.beamFrom === 'pinned' ? 'pinned' : 'aura';
+      const en = (lk.parts && lk.parts.energy) || {};
+      if (typeof lk.id === 'string' && /^lp_[0-9a-f]{8}$/.test(lk.id)) f.look.id = lk.id;
+      try { setRecipe(f, clean(en)); } catch (e) { /* a look falls back: the run's own starter stays */ }
+      const lv = (en._forms && en._forms.levels) || [];
+      levelsOf(f).forEach((row, i) => { const src = (lv[i] && lv[i].picks) || {}; SL.forEach((slot) => { if (known(slot.parts, src[slot.id])) row.picks[slot.id] = src[slot.id]; }); });
+      f.build = copy(obj.build); deriveBeam(f);
+      return { ok: true, state: { run, fighter: f } };
+    } catch (e) { return { ok: false, reasons: ['it could not be read: ' + e.message] }; }
+  }
+
+  return { TOY, CAT, T, PART_TRACKS, byId, copy, newRun, offer, take, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked, cost, budgetOf,
+    exportState, importState, validateBuild, styleString, clean, draw, recipeOf, levelsOf, settle, openLevels };
+};
+</script>
+
+<script>
+'use strict';
+// ---------------------------------------------------------------------------------------------------------------------
+// Shaders. Copied from the energy toy (prototype/energy-toy/index.html), with one marked change: the beam's outline
+// takes its family, width and reach from a uniform (uBeam), so the beam the aura picked can be seen.
+// ---------------------------------------------------------------------------------------------------------------------
+const VERT = `#version 300 es
+out vec2 vUv;
+void main(){ vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); vUv = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+
+const COMMON = `#version 300 es
+precision highp float;
+uniform vec2 uRes;
+// the project's own hash, as the game's (render/shaders/own_hash.gdshaderinc): the float's bits folded by a multiply and xor-shifts; multipliers and seed are words of sha1("Meridian rendering hash")
+uint ownMix(uint h){ h ^= h >> 16u; h *= 0x76f3ff6fu; h ^= h >> 13u; h *= 0xd173d7a9u; h ^= h >> 16u; return h; }
+float h11(float p){ return float(ownMix(floatBitsToUint(p) + 0xc0c2d6afu) >> 8u) / 16777216.0; }
+float h21(vec2 p){ uvec2 b = floatBitsToUint(p); return float(ownMix(ownMix(b.x + 0xc0c2d6afu) ^ b.y) >> 8u) / 16777216.0; }
+vec2 h22(vec2 p){ return vec2(h21(p), h21(p + vec2(37.25, 11.75))); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + vec2(1., 1.)), f.x), f.y); }
+float fbm(vec2 p){ float a = .5, s = 0.; for(int i = 0; i < 4; i++){ s += a * vnoise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= .5; } return s; }
+float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h11(i), h11(i + 1.), f); }
+float fbm1(float x){ return .5 * n1(x) + .25 * n1(x * 2.03 + 7.) + .125 * n1(x * 4.01 + 3.) + .0625 * n1(x * 8.1 + 1.); }
+// the distance to a thick segment: project the point onto it, then measure (our own)
+float capsuleDist(vec2 p, vec2 a, vec2 b, float r){ vec2 ab = b - a; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0., 1.); return distance(p, a + ab * t) - r; }
+// a soft minimum through the exponentials (our own): dips k / 4 where the two are equal
+float softMin(float a, float b, float k){ float s = k * .3607; return min(a, b) - s * log(1. + exp(-abs(a - b) / s)); }
+// the plain stand-in figure: a head, a body, two arms, two legs
+float figure(vec2 p){
+  float d = length(p - vec2(0., .44)) - .105;
+  d = softMin(d, capsuleDist(p, vec2(0., .27), vec2(0., -.02), .115), .05);
+  p.x = abs(p.x);
+  d = softMin(d, capsuleDist(p, vec2(.15, .27), vec2(.26, -.03), .045), .04);
+  d = softMin(d, capsuleDist(p, vec2(.065, -.08), vec2(.11, -.52), .055), .04);
+  return d;
+}
+// three panels in one picture: 0 the aura (left half), 1 the beam (top right), 2 the blast (bottom right)
+int panelOf(vec2 uv){ return uv.x < .5 ? 0 : (uv.y >= .5 ? 1 : 2); }
+vec2 localOf(vec2 uv, int pn){
+  float asp = uRes.x / uRes.y;
+  if(pn == 0) return vec2((uv.x - .25) * asp, uv.y - .5) * 2.;
+  if(pn == 1) return vec2((uv.x - .75) * asp, uv.y - .75) * 4.;
+  return vec2((uv.x - .75) * asp, uv.y - .25) * 4.;
+}
+float panelMask(vec2 uv, int pn){
+  vec2 a = vec2(0.), b = vec2(.5, 1.);
+  if(pn == 1){ a = vec2(.5, .5); b = vec2(1., 1.); } else if(pn == 2){ a = vec2(.5, 0.); b = vec2(1., .5); }
+  vec2 e = min(uv - a, b - uv);
+  return smoothstep(0., .014, min(e.x, e.y));
+}
+const vec2 FIG0 = vec2(0., -.12);      // the aura panel's figure: where, and how big
+const float FIGS = 1.15;
+const vec2 BEAM0 = vec2(-.9, .1);      // the beam's start
+const vec2 FIG1 = vec2(-1.36, -.22);   // the small figure firing it
+const vec2 BALL0 = vec2(0., -.05);
+`;
+
+const LAYERS = COMMON + `
+in vec2 vUv;
+layout(location = 0) out vec4 o0;   // rgb light, a darkness
+layout(location = 1) out vec4 o1;   // xy bend of the backdrop, z negative
+uniform sampler2D uPrev;
+uniform float uTime, uDt, uTrail;
+uniform int uCount;
+uniform vec4 uA[5];   // shape, behaviour, material, seed
+uniform vec4 uB[5];   // power, size, speed, amount
+uniform vec4 uC[5];   // reach, erratic, vibrate, detail
+uniform vec4 uD[5];   // form, spin, colour shift, colour range
+uniform vec4 uE[5];   // colour drift, blend weight, twist, warp
+uniform vec3 uPa[5], uPb[5], uPc[5], uPd[5];   // cosine palette: a + b * cos(2 pi (c t + d))
+
+struct Geo { float d; vec2 c; vec2 cp; vec2 top; float R; float al; float flow; };
+
+vec3 pal(int i, float t){ return clamp(uPa[i] + uPb[i] * cos(6.2831853 * (uPc[i] * t + uPd[i])), 0., 1.); }
+
+// CHARACTER TOY CHANGE: the beam's outline by family. uBeam = family, width, where it ends, how far a sweeping beam bends.
+uniform vec4 uBeam;
+float beamBody(vec2 p){
+  float fam = uBeam.x, r = .075 * uBeam.y, ex = uBeam.z; vec2 q = p;
+  if(abs(fam - 5.) < .5) q.y -= uBeam.w * sin((p.x - BEAM0.x) * 1.7) * smoothstep(BEAM0.x, BEAM0.x + .5, p.x);
+  if(abs(fam - 2.) < .5) r *= mix(1., .3, smoothstep(BEAM0.x, ex, p.x));
+  float d = capsuleDist(q, BEAM0, vec2(ex, BEAM0.y), r);
+  if(abs(fam - 3.) < .5) d = min(capsuleDist(q, BEAM0 + vec2(.1, .11), vec2(ex, BEAM0.y + .11), r * .7), capsuleDist(q, BEAM0 + vec2(.1, -.11), vec2(ex, BEAM0.y - .11), r * .7));
+  if(abs(fam - 4.) < .5){ float mx = mix(BEAM0.x, ex, .45); vec2 m = vec2(mx, BEAM0.y);
+    d = min(capsuleDist(q, BEAM0, m, r), min(capsuleDist(q, m, vec2(ex, BEAM0.y + .3), r * .7), capsuleDist(q, m, vec2(ex, BEAM0.y - .3), r * .7))); }
+  return d;
+}
+
+// what the layers wrap round in each panel: the figure, the beam, the ball
+Geo geoOf(vec2 p, int pn){
+  Geo g; g.flow = 0.;
+  if(pn == 0){
+    g.d = figure((p - FIG0) / FIGS) * FIGS;
+    g.c = vec2(0., -.1);
+    vec2 a = vec2(0., -.45), b = vec2(0., .35); vec2 pa = p - a, ba = b - a;
+    g.cp = a + ba * clamp(dot(pa, ba) / dot(ba, ba), 0., 1.);
+    g.top = vec2(0., .52); g.R = .55;
+    float an = atan(p.x, p.y - g.c.y);
+    g.al = (abs(an) + .22 * sin(an)) * g.R;   // mirrored, then skewed: no seam under the body, and the two sides still differ
+  } else if(pn == 1){
+    g.d = min(length(p - BEAM0) - .15, beamBody(p));
+    g.c = vec2(.2, BEAM0.y);
+    g.cp = vec2(clamp(p.x, BEAM0.x, uBeam.z), BEAM0.y);
+    g.top = vec2(.2, .28); g.R = .32;
+    g.al = p.x; g.flow = 1.;
+  } else {
+    g.d = length(p - BALL0) - .32;
+    g.c = BALL0; g.cp = BALL0; g.top = BALL0 + vec2(0., .36); g.R = .34;
+    float an = atan(p.x - BALL0.x, p.y - BALL0.y);
+    g.al = (abs(an) + .22 * sin(an)) * g.R;
+  }
+  return g;
+}
+
+// BEHAVIOUR: where the pattern lives (q), which way it travels (mv) and where it fades (env)
+void behave(int bh, vec2 p, Geo g, float T, float reach, float seed, float spin, out vec2 q, out vec2 mv, out float env){
+  float d = g.d, dd = max(g.d, 0.);
+  q = vec2(g.al, d); mv = vec2(0.); env = 1.;
+  if(bh == 0){            // jump off the body
+    mv = vec2(0., -.55);
+    float gate = smoothstep(.3, .7, vnoise(vec2(g.al * 2.5 + seed, T * .6)));
+    env = exp(-dd / (.2 * reach)) * step(-.04, d) * (.35 + .65 * gate);
+  } else if(bh == 1){     // arc between points
+    q.y = d - .07 * reach * sin(g.al * 7. + T * 1.5 + seed);
+    mv = vec2(-.45, 0.);
+    env = smoothstep(.26 * reach, 0., abs(q.y - .08 * reach)) * step(-.06, d);
+  } else if(bh == 2){     // ripple out
+    mv = vec2(0., -.4);
+    env = exp(-dd / (.27 * reach)) * step(-.02, d);
+  } else if(bh == 3){     // float above the head; on a beam it rides the top as a crest, on a blast it sits as a crown
+    if(g.flow > .5){
+      q = vec2(p.x, p.y - BEAM0.y - .2 - .04 * sin(p.x * 3. - T * 2.)); mv = vec2(-.5, 0.);
+      env = smoothstep(1., .2, abs(q.y) / (.17 * reach)) * smoothstep(BEAM0.x - .05, BEAM0.x + .35, p.x);
+    } else if(g.R < .4){
+      q = vec2(g.al, d - .09); mv = vec2(-.12, 0.);
+      env = smoothstep(.17 * reach, 0., abs(q.y)) * smoothstep(-.05, .55, (p.y - g.c.y) / max(length(p - g.c), .001));
+    } else {
+      vec2 A = g.top + vec2(.04 * sin(T * .6 + seed), .2 + .03 * sin(T * .9));
+      q = p - A; mv = vec2(-.08, 0.);
+      env = smoothstep(1., .25, length(q * vec2(1., 1.7)) / (.42 * reach));
+    }
+  } else if(bh == 4){     // rain down; a beam sheds it all along its length, a blast drips it from underneath
+    if(g.flow > .5){
+      q = vec2(p.x, p.y - BEAM0.y - .2); mv = vec2(0., .6);
+      env = smoothstep(.06, -.1, q.y) * smoothstep(-1.2 * reach, -.35 * reach, q.y) * smoothstep(BEAM0.x - .05, BEAM0.x + .35, p.x);
+    } else if(g.R < .4){
+      q = p - g.c - vec2(0., .1); mv = vec2(0., .6);
+      env = smoothstep(.42 * reach, .08 * reach, abs(q.x)) * smoothstep(.06, -.1, q.y) * smoothstep(-1.1 * reach, -.45 * reach, q.y);
+    } else {
+      vec2 A = g.top + vec2(0., .2);
+      q = p - A; mv = vec2(0., .6);
+      env = smoothstep(.5 * reach, .1 * reach, abs(q.x)) * smoothstep(.06, -.1, q.y) * smoothstep(-1.7 * reach, -.7 * reach, q.y);
+    }
+  } else if(bh == 8){     // inverted: rise instead of fall
+    q = p - g.top; mv = vec2(0., -.6);
+    env = smoothstep(.75 * reach, .12 * reach, abs(q.x)) * smoothstep(.6 * reach, 0., q.y) * smoothstep(-1.6, -1.1, q.y);
+  } else if(bh == 5){     // orbit, seen at a tilt, passing behind the body
+    float a = spin * .5; vec2 r = mat2(cos(a), -sin(a), sin(a), cos(a)) * (p - g.c); r.y *= 2.6;
+    float rad = length(r), oR = g.R * (.8 + .6 * reach);
+    q = vec2(atan(r.y, r.x) * oR, rad - oR); mv = vec2(-1.1, 0.);
+    env = smoothstep(.24, 0., abs(q.y));
+    if(r.y > 0.) env *= smoothstep(-.01, .03, d) * .6;
+  } else if(bh == 6){     // cling and vibrate
+    env = smoothstep(.34 * reach, 0., abs(d - .03));
+  } else if(bh == 7){     // erratic: the whole pattern wanders
+    q = p + .35 * vec2(vnoise(p * 1.3 + vec2(T * .7, seed)) - .5, vnoise(p * 1.3 + vec2(seed, -T * .6) + 9.) - .5);
+    mv = vec2(.25 * sin(seed * 7.), .2 * cos(seed * 5.));
+    env = exp(-dd / (.28 * reach));
+  } else if(bh == 9){     // inverted: pulled inward
+    mv = vec2(0., .55);
+    env = exp(-dd / (.26 * reach)) * step(-.02, d) * smoothstep(0., .05, dd + .02);
+  } else if(bh == 11){    // spiral arms
+    q = vec2(g.al + d * 2.2, d); mv = vec2(-.35, -.25);
+    env = exp(-dd / (.3 * reach)) * step(-.03, d);
+  } else if(bh == 12){    // breathe: a band that swells and settles
+    q = vec2(g.al, d - reach * (.12 + .09 * sin(T * 2.2 + seed)));
+    env = smoothstep(.12 * reach, 0., abs(q.y)) * step(-.03, d);
+  } else if(bh == 13){    // swarm: gathers into a knot that circles the body
+    vec2 A = g.c + g.R * 1.25 * vec2(cos(T * .9 + seed), .7 * sin(T * 1.3 + seed));
+    q = p - A; mv = vec2(.2, .15);
+    env = smoothstep(1., .2, length(q) / (.34 * reach));
+  } else if(bh == 14){    // stop and go (T arrives already stepped)
+    mv = vec2(-.3, -.45);
+    env = exp(-dd / (.3 * reach)) * step(-.03, d);
+  } else {                // inverted: runs backward (T is negative here), with echoes
+    q.y = d - .05 * reach * sin(g.al * 5. + T * 1.2 + seed);
+    mv = vec2(.3, -.4);
+    env = exp(-dd / (.28 * reach)) * step(-.03, d);
+  }
+  mv.x += spin * .5 - .6 * g.flow;   // along the beam everything also streams away from the hand
+}
+
+// small moving bodies: sparks (streak > 0) and round motes (streak == 0)
+float parts(vec2 q, vec2 off, vec2 mv, float cs, float prob, float streak, float err, float vib, float T, float seed, float rad, out float hsh){
+  vec2 u = (q + off) / cs; vec2 id = floor(u), f = fract(u);
+  vec2 dir = length(mv) > .001 ? normalize(mv) : vec2(0., 1.);
+  float m = 0.; hsh = .5;
+  for(int y = -1; y <= 1; y++) for(int x = -1; x <= 1; x++){
+    vec2 o = vec2(float(x), float(y)); vec2 cid = id + o;
+    vec2 h = h22(cid + seed * 17.);
+    if(h.x > prob) continue;
+    vec2 c = o + .5 + .4 * (h22(cid + 3.1 + seed) - .5);
+    c += err * 1.1 * vec2(vnoise(vec2(h.x * 40., T * 2.6)) - .5, vnoise(vec2(h.y * 40., T * 2.6 + 5.)) - .5);
+    c += vib * .09 * vec2(sin(T * 55. + h.x * 40.), cos(T * 49. + h.y * 40.));
+    vec2 r = f - c;
+    float along = dot(r, dir), side = dot(r, vec2(-dir.y, dir.x));
+    float dl = length(vec2(max(abs(along) - streak, 0.), side));
+    float v = smoothstep(rad, 0., dl) * (.55 + .45 * sin(h.y * 6.283 + T * (1.5 + h.x * 2.)));
+    if(v > m){ m = v; hsh = h.y; }
+  }
+  return m;
+}
+
+// little forms: an atom with electrons, a crystal, a glyph
+float glyph(vec2 r, float form, float h, float T){
+  float v = 0.;
+  if(form < .34){
+    v = smoothstep(.075, .03, length(r));
+    for(int k = 0; k < 3; k++){
+      float a = float(k) * 1.0472 + h * 3.; mat2 R = mat2(cos(a), -sin(a), sin(a), cos(a)); vec2 e = R * r;
+      v = max(v, smoothstep(.04, 0., abs(length(e * vec2(1., 2.8)) - .29)) * .65);
+      float ea = T * (3. + float(k)) + h * 10.;
+      v = max(v, smoothstep(.07, .02, length(e - vec2(cos(ea), sin(ea) / 2.8) * .29)));
+    }
+  } else if(form < .67){
+    float di = abs(r.x) * 1.4 + abs(r.y) - .3;
+    v = smoothstep(.04, 0., abs(di));
+    v = max(v, smoothstep(.025, 0., abs(r.x)) * step(di, 0.) * .6);
+    v = max(v, smoothstep(.025, 0., abs(r.y + .06)) * step(di, 0.) * .6);
+  } else {
+    for(int k = 0; k < 3; k++){
+      vec2 a = (floor(h22(vec2(h * 91. + float(k), 1.)) * 3.) - 1.) * .2;
+      vec2 b = (floor(h22(vec2(h * 57. + float(k), 2.)) * 3.) - 1.) * .2;
+      v = max(v, smoothstep(.04, .005, capsuleDist(r, a, b, 0.)));
+    }
+    v = max(v, .5 * smoothstep(.03, 0., abs(length(r) - .36)));
+  }
+  return v;
+}
+float forms(vec2 q, vec2 off, float cs, float prob, float form, float err, float vib, float T, float seed, out float hsh){
+  vec2 u = (q + off) / cs; vec2 id = floor(u), f = fract(u);
+  vec2 h = h22(id + seed * 13.); hsh = h.y;
+  if(h.x > prob) return 0.;
+  vec2 c = .5 + .16 * (h22(id + 7.7) - .5);
+  c += err * .12 * vec2(vnoise(vec2(h.x * 40., T * 2.6)) - .5, vnoise(vec2(h.y * 40., T * 2.6 + 5.)) - .5);
+  c += vib * .035 * vec2(sin(T * 55. + h.x * 40.), cos(T * 49. + h.y * 40.));
+  vec2 r = f - c; float a = T * (h.x - .5);
+  r = mat2(cos(a), -sin(a), sin(a), cos(a)) * r;
+  return glyph(r, form, h.y, T);
+}
+
+// lightning: a path with a fractal sideways wobble, re-drawn a little over twice a second with a cross-fade (never a hard blink)
+float bolts(vec2 q, float T, float spd, float size, float reach, float dens, float det, float seed, bool leap, float err, out float hsh){
+  float st = T * min(1.2 + spd * .6, 2.6); float k0 = floor(st), fr = fract(st);
+  float m = 0.; hsh = .5;
+  for(int e = 0; e < 2; e++){
+    float kk = k0 + float(e);
+    float w = (e == 0) ? cos(fr * 1.5708) : sin(fr * 1.5708); w *= w;
+    for(int j = 0; j < 4; j++){
+      vec2 h = h22(vec2(kk * 7. + float(j) * 13., seed * 31. + float(j)));
+      if(float(j) > dens * 2.) continue;
+      float x0 = (h.x * 2. - 1.) * 1.6, t, hgt, envl;
+      if(leap){ t = q.y / (reach * .9 * (.5 + h.y)); hgt = q.x - x0; envl = t * 1.2 + .1; }
+      else { t = (q.x - x0) / ((.35 + .5 * h.y) * size); hgt = q.y - reach * .45 * sin(3.14159 * clamp(t, 0., 1.)); envl = sin(3.14159 * clamp(t, 0., 1.)); }
+      if(t < 0. || t > 1.) continue;
+      float disp = (fbm1(t * 5. + kk * 3. + float(j) * 9. + seed) - .47) * .5 * size * (.4 + det) * envl;
+      disp += err * .25 * (vnoise(vec2(t * 14., kk + T * 3.)) - .5) * envl;
+      float dist = abs(hgt - disp);
+      float v = w * clamp(.010 / (dist + .004), 0., 1.) * (leap ? (1. - t) : 1.);
+      if(v > m){ m = v; hsh = h.y; }
+    }
+  }
+  return m;
+}
+
+vec3 voro(vec2 x){
+  vec2 n = floor(x), f = fract(x); float f1 = 8., f2 = 8., hid = 0.;
+  for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){
+    vec2 g = vec2(float(i), float(j)); vec2 r = g + h22(n + g) - f; float d = dot(r, r);
+    if(d < f1){ f2 = f1; f1 = d; hid = h21(n + g + .5); } else if(d < f2){ f2 = d; }
+  }
+  return vec3(sqrt(f1), sqrt(f2), hid);
+}
+
+// SHAPE: how much energy is at this point, 0 to about 1
+float shapeF(int sh, vec2 q, vec2 mv, float T, vec4 B, vec4 C, vec4 D, float seed, Geo g, vec2 p, int bh, float err, float vib, out float hsh){
+  float size = B.y, spd = B.z, dens = B.w, reach = C.x, det = C.w;
+  vec2 off = mv * T * spd;
+  hsh = .5;
+  bool body = !(bh == 3 || bh == 4 || bh == 8 || bh == 7 || bh == 13);
+  if(sh == 0){
+    float n = fbm((q + off) * vec2(3., 5.) / size + seed);
+    hsh = n;
+    return (body ? exp(-max(g.d, 0.) / (.11 * size)) * step(-.05, g.d) : 1.) * (.45 + .75 * n);
+  }
+  if(sh == 1) return 1.5 * parts(q, off, mv, .06 * size, dens * .42, .14 + det * .22, err, vib, T, seed, .11, hsh);
+  if(sh == 5) return parts(q, off, mv, .055 * size, dens * .45, 0., err, vib, T, seed, .2, hsh);
+  if(sh == 2){
+    bool leap = !(bh == 1 || bh == 5 || bh == 6 || bh == 10);
+    vec2 qb = q; if(bh == 3 || bh == 4) qb.y = -qb.y;
+    return bolts(qb, T, spd, size, reach, dens, det, seed, leap, err, hsh);
+  }
+  if(sh == 3){
+    float k = 6. * dens / size;                                  // bands per unit
+    vec2 dn = abs(mv.y) >= abs(mv.x) ? vec2(0., 1.) : vec2(.45, 1.);
+    float vel = clamp(dot(mv, dn) * spd, -2.5 / k, 2.5 / k);     // never more than 2.5 bands a second past one spot
+    float ph = (dot(q, dn) + vel * T) * k * 6.2831853 + err * 4. * vnoise(q * 3. + T * .5);
+    hsh = fract(ph / 6.2831853);
+    return pow(.5 + .5 * sin(ph), 1. + det * 6.) * (.7 + .3 * sin(q.x * k * 4. + ph * .37));
+  }
+  if(sh == 4){
+    vec2 u = (q + off * .5) * 2.4 / size + seed;
+    float f = fbm(u + 1.5 * vec2(fbm(u + vec2(0., T * .15)), fbm(u + vec2(5.2, -T * .12))));
+    hsh = f;
+    return smoothstep(.42 - .16 * dens, .8, f) * 1.3;
+  }
+  if(sh == 6) return forms(q, off, .2 * size, dens * .6, D.x, err, vib, T, seed, hsh);
+  if(sh == 7){
+    float k = 40. * dens / size;
+    float wv = fbm(vec2(q.x * 3., (q.y + off.y) * 1.2) + off * .3 + seed);
+    hsh = wv;
+    return pow(abs(sin(q.x * k + 4. * wv + off.x * k)), 18. - det * 9.) * (.4 + .6 * fbm(vec2(q.x * 8., q.y * 2.) + off));
+  }
+  if(sh == 8){
+    float k = 24. * dens / size, sp = min(spd * .12, .25);        // the offset drifts slowly: the wide beat it makes must not pulse fast
+    vec2 c2 = g.c + .1 * size * vec2(cos(T * sp + seed), sin(T * sp * 1.3 + seed));
+    float g1 = .5 + .5 * sin(length(p - g.c) * k * 6.2831853), g2 = .5 + .5 * sin(length(p - c2) * k * 1.06 * 6.2831853);
+    hsh = g1;
+    return pow(g1 * g2, 2.6 - det);
+  }
+  if(sh == 9){
+    vec3 v = voro((q + off) * 7. / size + seed);
+    hsh = v.z;
+    return step(v.z, dens * .5) * (.35 + .65 * fract(v.z * 7.3)) * smoothstep(0., .07, v.y - v.x);
+  }
+  if(sh == 11){           // chevrons
+    vec2 u = (q + off) * 9. * dens / size;
+    float c = abs(fract(u.y + abs(fract(u.x * .5) - .5) * 1.4) - .5);
+    hsh = fract(floor(u.y) * .37);
+    return smoothstep(.16 + det * .1, .04, c);
+  }
+  if(sh == 12){           // honeycomb
+    vec2 u = (q + off * .4) * 9. / size; vec2 r = vec2(1., 1.732), hh = r * .5;
+    vec2 a = mod(u, r) - hh, b = mod(u - hh, r) - hh;
+    vec2 gq = dot(a, a) < dot(b, b) ? a : b;
+    float e = .5 - max(abs(gq.x), dot(abs(gq), normalize(r)));
+    hsh = h21(floor((u - gq) * 2. + .5));
+    return smoothstep(.05 + .04 * det, 0., e) + step(hsh, dens * .25) * .5;
+  }
+  if(sh == 13){           // glints: four-pointed stars
+    vec2 u = (q + off) / (.11 * size); vec2 id = floor(u), f = fract(u) - .5;
+    vec2 h = h22(id + seed * 11.); hsh = h.y;
+    if(h.x > dens * .5) return 0.;
+    f -= .25 * (h - .5);
+    f += err * .2 * vec2(vnoise(vec2(h.x * 40., T * 2.6)) - .5, vnoise(vec2(h.y * 40., T * 2.6 + 5.)) - .5);
+    float tw = .5 + .5 * sin(T * (2. + h.x * 2.) + h.y * 6.283);
+    return clamp(.012 / (abs(f.x * f.y) + .012) * smoothstep(.45, .1, length(f)) * tw, 0., 1.2);
+  }
+  // twin helix
+  float k = 9. / size, A = .09 * reach, y0 = body ? .1 * reach : 0.;
+  float s = sin((q.x + off.x) * k + off.y * 3.);
+  float m = smoothstep(.022, 0., abs(q.y - y0 - A * s)) + smoothstep(.022, 0., abs(q.y - y0 + A * s));
+  float rung = smoothstep(.07, 0., abs(fract((q.x + off.x) * k / 6.2831853 * 4.) - .5)) * step(abs(q.y - y0), A * abs(s));
+  hsh = .5 + .5 * s;
+  return min(m, 1.) + rung * .45 * dens;
+}
+
+void main(){
+  vec2 uv = vUv; int pn = panelOf(uv); vec2 p0 = localOf(uv, pn);
+  vec3 L = vec3(0.); float Dk = 0.; vec2 Rf = vec2(0.); float Ng = 0.;
+  for(int i = 0; i < 5; i++){
+    if(i >= uCount) break;
+    vec4 A = uA[i], B = uB[i], C = uC[i], D = uD[i], E = uE[i];
+    int sh = int(A.x + .5), bh = int(A.y + .5), mt = int(A.z + .5); float seed = A.w;
+    float pw0 = B.x * E.y; if(pw0 < .003) continue;
+    float vib = max(C.z, bh == 6 ? .5 : 0.), err = max(C.y, bh == 7 ? .6 : 0.);
+    vec2 p = p0 + vib * .010 * vec2(sin(uTime * 57. + seed * 3.), cos(uTime * 51. + seed * 5.));
+    Geo g = geoOf(p, pn);
+    float T = (bh == 10) ? -uTime : uTime;
+    if(bh == 14){ float sx = uTime * 1.5; T = (floor(sx) + smoothstep(0., .4, fract(sx))) / 1.5; }
+    int reps = (bh == 10) ? 2 : 1;
+    for(int e = 0; e < 2; e++){
+      if(e >= reps) break;
+      float Te = T + float(e) * .28, pw = pw0 * ((e == 0) ? 1. : .45);
+      vec2 q, mv; float env;
+      behave(bh, p, g, Te, C.x, seed, D.y, q, mv, env);
+      q.x += E.z * q.y * 4.;                                                                  // twist
+      q += E.w * .22 * (vec2(vnoise(q * 3. + Te * .3), vnoise(q * 3. + 7. - Te * .3)) - .5);   // warp
+      if(env < .004) continue;
+      float hsh;
+      float m = clamp(shapeF(sh, q, mv, Te, B, C, D, seed, g, p, bh, err, vib, hsh) * env, 0., 1.5);
+      if(m < .004) continue;
+      vec2 off = mv * Te * B.z;
+      float tc = D.z + D.w * (m * .6 + hsh * .4) + E.x * uTime * .05;
+      vec3 col = pal(i, tc);
+      // MATERIAL: what that energy is made of
+      if(mt == 0){ L += col * pow(m, 1.3) * pw; }
+      else if(mt == 1){
+        float s = fbm((q + off * .6) * 3.2 + 1.3 * vec2(fbm(q * 2. + vec2(0., uTime * .12)), fbm(q * 2. + 7.)));
+        float ms = m * smoothstep(.2, .65, s);
+        L += col * ms * 1.5 * pw; Dk = max(Dk, ms * .3 * pw);
+      }
+      else if(mt == 2){
+        float r = 1. - abs(2. * fbm((q + off) * 4. + uTime * .1) - 1.); r *= r;
+        L += (col * m * (.35 + 1.1 * r) + vec3(1.) * pow(m, 3.) * .45 * r) * pw;
+      }
+      else if(mt == 3){
+        vec3 v = voro((q + off * .5) * (7. + C.w * 8.));
+        L += col * (smoothstep(.09, 0., v.y - v.x) * smoothstep(.05, .4, m) * 1.4 + m * .12) * pw;
+      }
+      else if(mt == 4){
+        Dk = max(Dk, smoothstep(.15, .5, m) * .97 * pw);
+        L += col * smoothstep(.22, 0., abs(m - .3)) * .9 * pw;
+      }
+      else if(mt == 5){
+        vec3 irid = .5 + .5 * cos(6.2831853 * (m * 1.5 + tc + vec3(0., .33, .67)));
+        L += mix(col, irid, .7) * m * pw;
+      }
+      else if(mt == 6){
+        Rf += vec2(sin(q.y * 38. + uTime * 5.), cos(q.x * 38. - uTime * 4.)) * m * pw;
+        L += col * m * .2 * pw;
+      }
+      else if(mt == 7){
+        Ng = max(Ng, smoothstep(.2, .45, m) * pw);
+        L += col * smoothstep(.15, 0., abs(m - .3)) * .6 * pw;
+      }
+      else if(mt == 9){    // ember: a hot core that cools outward
+        L += mix(col * .7, vec3(1., .85, .6), smoothstep(.45, 1., m)) * m * 1.1 * pw;
+      }
+      else if(mt == 10){   // frost: pale facets
+        vec3 v = voro((q + off * .3) * 9.);
+        L += mix(col, vec3(.85, .95, 1.), .55) * m * (.35 + .65 * v.z) * smoothstep(0., .08, v.y - v.x) * pw;
+      }
+      else if(mt == 11){   // neon: only the outline
+        L += col * (smoothstep(.12, 0., abs(m - .45)) * 1.3 + m * .06) * pw;
+      }
+      else if(mt == 12){   // void: darkness with points of light in it
+        Dk = max(Dk, smoothstep(.1, .45, m) * .9 * pw);
+        vec2 sq = (q + off * .2) * 30.;
+        float st = step(.965, h21(floor(sq))) * smoothstep(.35, .05, length(fract(sq) - .5));
+        L += (col * st * 1.6 * smoothstep(.2, .5, m) + col * smoothstep(.2, 0., abs(m - .25)) * .5) * pw;
+      }
+      else {
+        L += col * (floor(m * 4. + .5) / 4.) * .9 * pw;
+        Dk = max(Dk, smoothstep(.06, .12, m) * smoothstep(.24, .16, m) * .75 * pw);
+      }
+    }
+  }
+  // the beam's and the blast's own core takes the first layer's colour (or goes black for dark energy)
+  if(pn != 0 && uCount > 0){
+    Geo g = geoOf(p0, pn);
+    float core = smoothstep(.02, -.05, g.d) * uE[0].y;
+    if(int(uA[0].z + .5) == 4 || int(uA[0].z + .5) == 7 || int(uA[0].z + .5) == 12) Dk = max(Dk, core * .95);
+    else L += mix(pal(0, uD[0].z + .3), vec3(1.), .45) * core * .85;
+  }
+  // trails: last frame drifts upward (along the beam in its panel), bends a little and fades
+  vec2 fl = vec2(0., .035) + .02 * vec2(vnoise(uv * 6. + uTime * .2) - .5, vnoise(uv * 6. + 9. - uTime * .2) - .5);
+  if(pn == 1) fl = vec2(.06, .008);
+  vec4 prev = texture(uPrev, uv - fl * uDt * 3.);
+  float decay = uTrail < .01 ? 0. : exp(-uDt / (.04 + uTrail * 1.2)) * .99;
+  float pm = panelMask(uv, pn);
+  o0 = vec4(max(L, prev.rgb * decay), max(Dk, prev.a * decay)) * pm;
+  o1 = vec4(clamp(Rf, -1., 1.) * .5 + .5, Ng * pm, 1.);
+}`;
+
+const COMPOSITE = COMMON + `
+in vec2 vUv;
+out vec4 o;
+uniform sampler2D uL, uX;
+uniform float uLim;
+vec3 backdrop(vec2 p, int pn){
+  vec3 c = mix(vec3(.10, .12, .17), vec3(.21, .25, .34), smoothstep(-1., 1., p.y));
+  float gy = -.82;
+  float hl = gy + .2 + .1 * sin(p.x * 2.3 + float(pn) * 2.) + .05 * sin(p.x * 5.1 + 1.);
+  c = mix(c, vec3(.15, .18, .25), smoothstep(hl + .01, hl - .01, p.y) * .8);
+  c = mix(c, vec3(.12, .13, .16), smoothstep(gy + .01, gy - .01, p.y));
+  vec2 gq = abs(fract(p * 4.) - .5);
+  c += smoothstep(.47, .5, max(gq.x, gq.y)) * .03;
+  return c;
+}
+void main(){
+  vec2 uv = vUv; int pn = panelOf(uv);
+  vec4 X = texture(uX, uv);
+  vec2 p = localOf(uv + (X.xy - .5) * .05, pn);
+  vec3 c = backdrop(p, pn);
+  float fd = 9.;
+  if(pn == 0) fd = figure((p - FIG0) / FIGS) * FIGS;
+  else if(pn == 1){ fd = figure((p - FIG1) / .8) * .8; fd = softMin(fd, capsuleDist(p, FIG1 + vec2(.12, .21), BEAM0 - vec2(.1, 0.), .034), .03); }
+  float fm = smoothstep(.006, -.006, fd);
+  vec4 Lt = texture(uL, uv);
+  vec3 L = Lt.rgb * uLim;
+  vec3 fc = mix(vec3(.17, .18, .22), vec3(.31, .33, .38), smoothstep(-.7, .6, p.y));
+  fc += (L / (1. + L)) * .5 * smoothstep(-.045, 0., fd);        // the aura lights the figure's edge
+  c = mix(c, fc, fm);
+  c *= 1. - Lt.a * .93 * (1. - .6 * fm);                       // dark energy takes light away
+  c += (L / (1. + L)) * (1. - .88 * fm);
+  c = mix(c, vec3(.62) - c * .9, X.z * .9 * uLim * (1. - fm));              // negative: a gentle inversion, never a white field
+  c = min(c, vec3(.94));
+  c *= mix(.55, 1., panelMask(uv, pn));
+  o = vec4(c, 1.);
+}`;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The page
+// ---------------------------------------------------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+const CAT = JSON.parse($('catalog').textContent), TOY = JSON.parse($('toy').textContent);
+const E = ENGINE(CAT, TOY);
+window.__status = { ok: false, err: '', fps: 0, frames: 0 };
+window.addEventListener('error', (e) => { window.__status.err = String(e.message || e); });
+
+let S = null;                 // the run and the fighter
+let cards = null, venueNow = null;
+let hover = -1;               // the card being pointed at: its change is shown on the stage and the sheet
+let viewLevel = 0;            // the transformation level being looked at
+let ending = 'plain';
+const undo = [];
+let recipe = null, beamU = [0, 1, 1.45, 0], bodyDirty = true;
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const k in (attrs || {})) { if (k === 'class') el.className = attrs[k]; else if (k.startsWith('on')) el.addEventListener(k.slice(2), attrs[k]); else if (attrs[k] !== false && attrs[k] !== undefined) el.setAttribute(k, attrs[k] === true ? '' : attrs[k]); }
+  for (const kid of kids) if (kid !== null && kid !== undefined && kid !== false) el.append(kid);
+  return el;
+}
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.display = 'none'; }, 4200); }
+const snapshot = () => undo.push(JSON.stringify({ S, viewLevel, cards, venueNow })) > 60 && undo.shift();
+const closeOffer = () => { cards = null; venueNow = null; hover = -1; };
+
+// What is on the stage: the card being pointed at, or the fighter as they are.
+function shown() {
+  const c = cards && hover >= 0 ? cards[hover] : null;
+  if (!c) return { fighter: S.fighter, level: Math.min(viewLevel, S.run.level), card: null };
+  return { fighter: c.next.fighter, level: c.viewLevel ? c.viewLevel : Math.min(viewLevel, c.next.level), card: c };
+}
+function refreshStage() {
+  const v = shown(); recipe = E.recipeAt(v.fighter, v.level);
+  const F = E.byId(TOY.beam.families, v.fighter.build.picks.beam), st = v.fighter.build.tune.beam;
+  beamU = [F.code, F.width * (1 + 0.22 * st.width), 1.45 + 0.15 * st.reach, 0.13 * (1 + 0.5 * st.sweep)];
+  const cap = $('cap'); cap.style.display = v.card || v.level ? 'block' : 'none';
+  cap.textContent = v.card ? `Previewing: ${v.card.title}${v.level ? ` (level ${v.level})` : ''}` : `Transformed: level ${v.level}`;
+  bodyDirty = true;
+}
+
+function fileOf(tid) { return (E.T[tid] && E.T[tid].file) || 'build'; }
+function renderSheet() {
+  const v = shown(), now = E.sheet(S), rows = v.card ? E.sheet({ run: Object.assign({}, S.run, { level: v.card.next.level, grown: v.card.next.grown }), fighter: v.fighter }) : now;
+  const box = $('sheet'); box.textContent = '';
+  rows.forEach((r) => {
+    const was = now.find((x) => x.id === r.id), changed = !was || was.text !== r.text || was.use !== r.use || was.locked !== r.locked || was.key !== r.key;
+    const el = h('div', { class: 'trk' + (changed ? ' chg' : '') + (r.locked ? ' locked' : '') },
+      h('div', { class: 'tn' }, h('span', null, h('span', { class: 'pill ' + r.file }, r.file), r.name + (r.locked ? ' (locked)' : '')), r.use ? h('span', { class: 'use' }, 'uses ' + r.use) : null),
+      h('div', { class: 'tx' }, r.text));
+    if (r.id === 'style') {
+      const s = v.fighter.build.picks.style, bars = h('div', { class: 'bars' });
+      for (const g of E.T.style.groups) { const col = h('div'); for (const it of g.items) col.append(h('div', { class: 'bar' + (s.never.includes(it.id) ? ' never' : '') }, it.name, h('i', { style: `width:${s.lean[it.id] * 25}%` }))); bars.append(col); }
+      el.append(bars, h('div', { class: 'hint' }, 'A sample run of blows: ' + r.sample.join(', ')));
+    }
+    box.append(el);
+  });
+}
+function renderLadder() {
+  const box = $('ladder'); box.textContent = '';
+  for (let lv = 0; lv <= E.T.formLevel.max; lv++) {
+    const locked = lv > S.run.level, why = E.whyLocked(S.run, lv);
+    box.append(h('button', { class: !locked && Math.min(viewLevel, S.run.level) === lv ? 'on' : '', disabled: locked, title: locked ? why : 'Show this level on the stage',
+      onclick: () => { viewLevel = lv; render(); } }, lv ? `Level ${lv}${locked ? ' \u{1F512}' : ''}` : 'Base'));
+  }
+  const next = S.run.level + 1;
+  $('ladderHint').textContent = next > E.T.formLevel.max ? 'Every level is unlocked.' : `Level ${next}: ${E.whyLocked(S.run, next)}. Levels come in order, and each has its own look.`;
+}
+function renderRun() {
+  $('pt').textContent = S.run.playthrough; $('feat').checked = S.run.feat; $('seed').value = S.run.seed; $('bUndo').disabled = !undo.length;
+  $('runHint').textContent = `Taken ${S.run.taken.length}, dismissed ${S.run.dismissals}. The same seed and the same clicks give the same offers.`;
+  const ol = $('taken'); ol.textContent = ''; for (const t of S.run.taken) ol.append(h('li', null, `${E.byId(TOY.venues, t.venue).name}: ${t.title}`));
+  $('name').value = S.fighter.name === 'Unnamed fighter' ? '' : S.fighter.name;
+  $('pin').checked = S.fighter.beamFrom !== 'aura'; const fam = $('family'); fam.disabled = S.fighter.beamFrom === 'aura'; fam.value = S.fighter.build.picks.beam;
+}
+function renderEnding() {
+  const box = $('ending'); box.textContent = '';
+  for (const e of TOY.endings) box.append(h('button', { class: ending === e.id ? 'on' : '', onclick: () => { ending = e.id; renderEnding(); } }, e.name));
+  $('endingText').textContent = E.endingWords(S.fighter, ending) + ' The player chooses this at the end of the fight; any attack may end it.';
+}
+function renderVenues() {
+  const box = $('venues'); box.textContent = '';
+  for (const v of TOY.venues) box.append(h('button', { class: venueNow === v.id ? 'on' : '', disabled: !!cards, title: cards ? 'Take a card, dismiss all three or leave first' : '', onclick: () => visit(v.id) }, h('b', null, v.name), h('span', null, `${v.place}. ${v.teaches}`)));
+}
+function renderOffer() {
+  const box = $('offer'); box.style.display = cards ? 'block' : 'none'; if (!cards) return;
+  $('offerTitle').textContent = `${E.byId(TOY.venues, venueNow).name} offers:`;
+  const list = $('cards'); list.textContent = '';
+  cards.forEach((c, i) => {
+    const pills = [c.track, c.track2].filter(Boolean).map((t) => h('span', { class: 'pill ' + fileOf(t) }, E.T[t].name));
+    const card = h('div', { class: 'card', onmouseenter: () => point(i), onmouseleave: () => point(-1), onfocusin: () => point(i), onfocusout: () => point(-1) },
+      h('div', null, ...pills, c.wild ? h('span', { class: 'pill wild' }, 'wildcard') : null),
+      h('h3', null, c.title), h('ul', null, ...c.lines.map((l) => h('li', null, l))),
+      c.note ? h('div', { class: 'note' }, c.note) : null,
+      h('button', { onclick: () => takeCard(i) }, 'Take'));
+    list.append(card);
+  });
+  if (cards.length < 3) list.append(h('div', { class: 'hint' }, 'This place has nothing more to offer right now.'));
+}
+function syncJson() { $('json').value = JSON.stringify(E.exportState(S), null, 1); }
+function render() { renderVenues(); renderOffer(); renderSheet(); renderLadder(); renderRun(); renderEnding(); refreshStage(); syncJson(); }
+function point(i) { if (hover === i) return; hover = i; renderSheet(); refreshStage(); }
+
+function visit(id) { snapshot(); venueNow = id; cards = E.offer(S, id); hover = -1; render(); }
+function takeCard(i) {
+  const c = cards[i]; snapshot(); E.take(S, c);
+  if (c.viewLevel) viewLevel = c.viewLevel;
+  cards = null; venueNow = null; hover = -1; render(); toast('Taken: ' + c.title);
+}
+function dismissAll() { snapshot(); E.dismiss(S); cards = E.offer(S, venueNow); hover = -1; render(); }
+function leave() { snapshot(); E.dismiss(S); closeOffer(); render(); }      // walking away turns the three down, so it is counted like a dismiss
+function newRun(seed) { if (S) snapshot(); S = E.newRun(seed); cards = null; venueNow = null; hover = -1; viewLevel = 0; ending = 'plain'; render(); }
+function loadText(txt) {
+  let obj; try { obj = JSON.parse(txt); } catch (e) { toast('Could not read that: ' + e.message); return false; }
+  const r = E.importState(obj); if (!r.ok) { toast('Refused: ' + r.reasons.join('; ')); return false; }
+  snapshot(); S = r.state; cards = null; venueNow = null; hover = -1; viewLevel = Math.min(viewLevel, S.run.level); render(); toast('Loaded.'); return true;
+}
+
+$('bDismiss').onclick = dismissAll; $('bLeave').onclick = leave;
+const gateMoved = () => { E.settle(S.run); viewLevel = Math.min(viewLevel, S.run.level); closeOffer(); render(); };      // an open offer was dealt for the old gate, so it closes
+$('bPtDown').onclick = () => { if (S.run.playthrough > 1) { snapshot(); S.run.playthrough--; gateMoved(); } };
+$('bPtUp').onclick = () => { if (S.run.playthrough < 9) { snapshot(); S.run.playthrough++; gateMoved(); } };
+$('feat').onchange = () => { snapshot(); S.run.feat = $('feat').checked; gateMoved(); };
+$('bNew').onclick = () => newRun(Math.max(1, Math.min(999999, parseInt($('seed').value, 10) || 1)));
+$('bUndo').onclick = () => { if (!undo.length) return; const o = JSON.parse(undo.pop()); S = o.S; viewLevel = o.viewLevel; cards = o.cards || null; venueNow = o.venueNow || null; hover = -1; render(); };
+$('name').onchange = () => { snapshot(); S.fighter.name = $('name').value.trim().slice(0, 40) || 'Unnamed fighter'; renderRun(); syncJson(); };
+$('pin').onchange = () => { snapshot(); S.fighter.beamFrom = $('pin').checked ? 'pinned' : 'aura'; E.deriveBeam(S.fighter); closeOffer(); render(); };
+for (const F of TOY.beam.families) $('family').append(h('option', { value: F.id }, F.name));
+$('family').onchange = () => { if (S.fighter.beamFrom === 'aura') return; snapshot(); S.fighter.build.picks.beam = $('family').value; closeOffer(); render(); };
+$('bSave').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(E.exportState(S), null, 1)], { type: 'application/json' }));
+  a.download = (S.fighter.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'fighter') + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$('file').onchange = (e) => { const f = e.target.files[0]; if (!f) return; f.text().then(loadText); e.target.value = ''; };
+$('bApply').onclick = () => loadText($('json').value);
+$('bCopy').onclick = () => { const t = $('json'); t.select(); if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(() => toast('Copied.'), () => toast('Select the text and copy it by hand.')); else toast('Select the text and copy it by hand.'); };
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The body pieces a transformation adds: plain shapes drawn over the stand-in figure in the aura panel.
+// ---------------------------------------------------------------------------------------------------------------------
+const FIG = { x: 0, y: -0.12, s: 1.15 };       // the figure's place in the aura panel: the shaders' FIG0 and FIGS
+function drawBody() {
+  const cv = $('body'), cw = cv.clientWidth, ch = cv.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, ch);
+  const v = shown(); if (!v.level) return;
+  const asp = cw / ch, X = (fx) => ((FIG.x + fx * FIG.s) / (2 * asp) + 0.25) * cw, Y = (fy) => (1 - ((FIG.y + fy * FIG.s) / 2 + 0.5)) * ch, U = ch * FIG.s / 2;
+  const pal = E.byId(CAT.palettes, E.recipeOf(v.fighter).layers[0].palette);
+  const col = (t, a) => `rgba(${[0, 1, 2].map((i) => Math.round(255 * Math.min(1, Math.max(0, pal.a[i] + pal.b[i] * Math.cos(6.2831853 * (pal.c[i] * t + pal.d[i])))))).join(',')},${a})`;
+  const line = (pts, w) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.lineWidth = w * U; g.stroke(); };
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowBlur = 0.03 * U;
+  const slot = E.T.formLooks.slots[1];
+  for (let lv = 1; lv <= v.level; lv++) {
+    const id = E.byId(slot.parts, E.levelsOf(v.fighter)[lv - 1].picks.body).id, c = col(0.1 + 0.2 * lv, 0.6);
+    g.strokeStyle = c; g.fillStyle = c; g.shadowColor = c;
+    if (id === 'form_body_marks') { line([[-0.07, 0.24], [0, 0.13], [0.07, 0.24]], 0.014); line([[0, 0.13], [0, 0.03]], 0.012); for (const sx of [-1, 1]) line([[sx * 0.17, 0.2], [sx * 0.2, 0.16]], 0.014); }
+    else if (id === 'form_body_plates') { for (const sx of [-1, 1]) { line([[sx * 0.215, 0.1], [sx * 0.25, 0.0]], 0.034); line([[sx * 0.085, -0.3], [sx * 0.105, -0.46]], 0.04); } }
+    else if (id === 'form_body_eyes') { for (const sx of [-1, 1]) { g.beginPath(); g.arc(X(sx * 0.036), Y(0.45), 0.013 * U, 0, 6.2832); g.fill(); } }
+    else if (id === 'form_body_mantle') { g.beginPath(); g.moveTo(X(-0.25), Y(0.17)); g.quadraticCurveTo(X(-0.2), Y(0.33), X(0), Y(0.34)); g.quadraticCurveTo(X(0.2), Y(0.33), X(0.25), Y(0.17)); g.lineWidth = 0.035 * U; g.stroke(); }
+    else if (id === 'form_body_halo') { for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(X(0), Y(0.47), 0.2 * U, -2.9 + k * 0.56, -2.9 + k * 0.56 + 0.4); g.lineWidth = 0.02 * U; g.stroke(); } }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Drawing the energy. Copied from the energy toy; the changes are the uBeam uniform and where the recipe comes from.
+// ---------------------------------------------------------------------------------------------------------------------
+const canvas = $('c');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+function fail(msg) { window.__status.err = msg; const f = $('fail'); f.style.display = 'block'; f.textContent = 'The picture could not start, but the rest of the toy still works.\n\n' + msg; }
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function program(fs) {
+  const p = gl.createProgram(); gl.attachShader(p, compile(gl.VERTEX_SHADER, VERT)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(p, i); u[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, info.name); }
+  return { p, u };
+}
+let progL, progC, bufs = null, small = null, W = 0, H = 0, flip = 0, lim = 1, floatOK = false, quality = 0.75;
+function tex(w, h2, half) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  if (half) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h2, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+function makeBuffers() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = Math.max(320, Math.round(canvas.clientWidth * dpr)), ch = Math.max(180, Math.round(canvas.clientHeight * dpr));
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; bodyDirty = true; }
+  const w = Math.min(1600, Math.round(cw * quality)), h2 = Math.round(w * ch / cw);
+  if (bufs && w === W && h2 === H) return;
+  if (bufs) for (const b of bufs) { gl.deleteTexture(b.light); gl.deleteTexture(b.aux); gl.deleteFramebuffer(b.fbo); }
+  W = w; H = h2; bufs = [];
+  for (let i = 0; i < 2; i++) {
+    const b = { light: tex(w, h2, floatOK), aux: tex(w, h2, false), fbo: gl.createFramebuffer() };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, b.fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, b.light, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, b.aux, 0);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('the drawing buffer could not be made');
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    bufs.push(b);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+const N = 5, fA = new Float32Array(N * 4), fB = new Float32Array(N * 4), fC = new Float32Array(N * 4), fD = new Float32Array(N * 4), fE = new Float32Array(N * 4);
+const fPa = new Float32Array(N * 3), fPb = new Float32Array(N * 3), fPc = new Float32Array(N * 3), fPd = new Float32Array(N * 3);
+function pack() {
+  const n = Math.min(recipe.layers.length, N);
+  for (let i = 0; i < n; i++) {
+    const L = recipe.layers[i], s = L.sliders, pal = E.byId(CAT.palettes, L.palette);
+    fA.set([E.byId(CAT.shapes, L.shape).code, E.byId(CAT.behaviours, L.behaviour).code, E.byId(CAT.materials, L.material).code, L.seed % 97], i * 4);
+    fB.set([s.power, s.size, s.speed, s.density], i * 4);
+    fC.set([s.reach, s.erratic, s.vibrate, s.detail], i * 4);
+    fD.set([s.form, s.spin, s.hue, s.spread], i * 4);
+    fE.set([s.cycle, 1, s.twist, s.warp], i * 4);
+    fPa.set(pal.a, i * 3); fPb.set(pal.b, i * 3); fPc.set(pal.c, i * 3); fPd.set(pal.d, i * 3);
+  }
+  return n;
+}
+let time = 0, last = 0, frames = 0, fpsT = 0, fpsN = 0, slow = 0;
+const px = new Uint8Array(32 * 18 * 4);
+function drawComposite() {
+  gl.useProgram(progC.p);
+  gl.uniform2f(progC.u.uRes, W, H); gl.uniform1f(progC.u.uLim, lim);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bufs[flip].light); gl.uniform1i(progC.u.uL, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bufs[flip].aux); gl.uniform1i(progC.u.uX, 1);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
+  if (!recipe) return;
+  try { makeBuffers(); } catch (e) { fail(e.message); return; }
+  if (bodyDirty) { bodyDirty = false; drawBody(); }
+  time += dt;
+  const src = bufs[flip], dst = bufs[1 - flip];
+  gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fbo); gl.viewport(0, 0, W, H);
+  gl.useProgram(progL.p);
+  const n = pack(), u = progL.u;
+  gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uDt, dt); gl.uniform1f(u.uTrail, recipe.trail); gl.uniform1i(u.uCount, n);
+  gl.uniform4f(u.uBeam, beamU[0], beamU[1], beamU[2], beamU[3]);
+  gl.uniform4fv(u.uA, fA); gl.uniform4fv(u.uB, fB); gl.uniform4fv(u.uC, fC); gl.uniform4fv(u.uD, fD); gl.uniform4fv(u.uE, fE);
+  gl.uniform3fv(u.uPa, fPa); gl.uniform3fv(u.uPb, fPb); gl.uniform3fv(u.uPc, fPc); gl.uniform3fv(u.uPd, fPd);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.light); gl.uniform1i(u.uPrev, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  flip = 1 - flip;
+  // The brightness limiter, as in the energy toy: a few times a second, read a thumbnail; if more than a quarter of the
+  // picture is bright, ease the energy's light down, slowly, and ease it back when the picture calms. It never snaps.
+  if (frames % 12 === 0) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, small.fbo); gl.viewport(0, 0, 32, 18); drawComposite();
+    gl.readPixels(0, 0, 32, 18, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let bright = 0; for (let i = 0; i < px.length; i += 4) if (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2] > 150) bright++;
+    const frac = bright / (32 * 18);
+    lim = frac > 0.25 ? Math.max(0.25, lim * Math.max(0.8, 0.25 / frac)) : Math.min(1, lim + 0.04);
+    window.__status.bright = +frac.toFixed(3); window.__status.lim = +lim.toFixed(2);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); drawComposite();
+  frames++; fpsN++; window.__status.frames = frames;
+  if (now - fpsT > 1000) {
+    const f = Math.round(fpsN * 1000 / (now - fpsT)); window.__status.fps = f; fpsT = now; fpsN = 0;
+    slow = (f < 45 && !document.hidden) ? slow + 1 : 0;
+    if (slow >= 3 && quality > 0.5) { quality -= 0.25; W = 0; slow = 0; }
+  }
+}
+function startPicture() {
+  if (!gl) { fail('This browser has no WebGL 2. Chrome on a PC from the last several years has it; check that hardware acceleration is on.'); return; }
+  try {
+    floatOK = !!gl.getExtension('EXT_color_buffer_float');
+    progL = program(LAYERS); progC = program(COMPOSITE);
+    gl.bindVertexArray(gl.createVertexArray());
+    small = { tex: tex(32, 18, false), fbo: gl.createFramebuffer() };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, small.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, small.tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+  } catch (e) { fail(String(e.message || e)); return; }
+  requestAnimationFrame((t) => { last = t; fpsT = t; frame(t); });
+}
+
+// Start. ?seed=7 opens on that seed.
+const qs = new URLSearchParams(location.search);
+newRun(Math.max(1, Math.min(999999, parseInt(qs.get('seed') || '1', 10) || 1)));
+undo.length = 0; renderRun();
+window.addEventListener('resize', () => { bodyDirty = true; });
+// Hooks for stills and checks: the same moves the buttons make.
+window.__toy = { visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText,
+  set: (o) => { if (o.playthrough) S.run.playthrough = o.playthrough; if (o.feat !== undefined) S.run.feat = !!o.feat; gateMoved(); },
+  level: (n) => { viewLevel = n; render(); }, end: (id) => { ending = id; renderEnding(); },
+  get state() { return S; }, get cards() { return cards; }, export: () => E.exportState(S) };
+startPicture();
+window.__status.ok = true;
+</script>
+</body>
+</html>
