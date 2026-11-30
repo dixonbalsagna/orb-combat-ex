@@ -1,0 +1,6 @@
+signaturedummy-RIVAL-REFERENCE-normal: FAIL, primary 3.5 general 0 red, area-15% 4.5, 2 s memory 3, 0 dips, 2275s, worst of 4 readings (960x540 at scale 2)
+
+clip                     ticks  general  red  area-15%  2 s mem  margin  dips  verdict  register web/headless max 
+signaturedummy-RIVAL-REFERENCE-normal  5400      3.5    0       4.5        3     0/7     0  FAIL: the primary reading counts 3.5 (over 3); with the area threshold 15% lower it counts 4.5 (over 3)  n/a <-- NOT PASS
+
+pixel run: 1 of 1 clips are not PASS by the combined rule (Legal's RL-119 and RL-120: PASS is 2.5 or below on the primary reading and no sensitivity run over 3; frames kept in ${SP:?}/gcc_sd23_signaturedummy-RIVAL-REFERENCE-normal for them)
