@@ -1,0 +1,6 @@
+== main 23aa0098 (game code unchanged to 4b58ae42)
+signaturedummy-RIVAL-REFERENCE-normal: FAIL, primary 3.5 general 0 red, area-15% 4.5, 2 s memory 3, 0 dips, 2275s, worst of 4 readings (960x540 at scale 2)
+== the try (4b58ae42 + split-open-ease, e4)
+signaturedummy-RIVAL-REFERENCE-normal: FAIL, primary 3.5 general 0 red, area-15% 4.5, 2 s memory 3, 0 dips, 1935s, worst of 4 readings (960x540 at scale 2)
+main: counted changes 4950-5040: 4959u x1.24, 4987u x2.77, 4997d x1.34, 4999u x1.21, 5001d x2.40, 5007u x2.58, 5012d x1.91, 5013u x4.00
+try: counted changes 4950-5040: 4959u x1.24, 4987u x2.77, 4997d x1.34, 4999u x1.21, 5001d x2.40, 5007u x2.57, 5012d x2.33, 5014u x4.00

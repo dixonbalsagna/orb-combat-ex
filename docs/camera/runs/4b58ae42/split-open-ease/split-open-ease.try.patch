@@ -1,0 +1,210 @@
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -113,6 +113,11 @@
+ const TRAVEL_MAX: float = 0.045          # the pane's displayed camera: its step at its zoom, in widths, plus half its zoom's change, a tick
+ const TRAVEL_MAX_REDUCED: float = 0.03   # under reduced flashing or reduced motion
+ const TRAVEL_CATCH: float = 0.01         # catching up with a target goes no faster than this (of the width a tick) more than the target itself moves
++const SOE_ACC: float = 0.0015           # the split's opening (split-open-ease): a pane catching up from the shared view to its own camera speeds up by at most this travel a tick (of the width; the travel budget's measure): from the one view's pace, about 0.5 s to SOE_CAP ...
++const SOE_CAP: float = 0.045            # ... beyond which it speeds up no more while it is still catching up (a pace it already had above this is kept, never braked)
++const SOE_CAP_REDUCED: float = 0.03     # (under reduced flashing or reduced motion)
++const SOE_CAP0: float = 0.004           # (the least it may travel while catching up)
++const SOE_PAD: float = 0.04             # the catch-up never leaves the pane's fighter nearer than this (of the width, and of the height) to his pane's edge: it gives way to the plain opening
+ const TRAVEL_PAD: float = 0.04           # a subject is leaving his pane when the limited camera puts him within this (of the width) of its edge
+ const TRAVEL_WAIT: float = 0.6           # a subject outside his pane's picture (the budget held its camera back) is waited for this long before the pane cuts to him
+ const TRAVEL_COOL: float = 1.0           # a pane cuts for the budget at most once in this many seconds (a cut and its dip are a flash)
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -116,6 +116,13 @@
+ var _lg_box: Array = [0.0, 0.0, 0.0, 0.0]   # the zip's frame: x0, x1 (from _lg_mid), y0, y1: the pair at the cue, widened by what the zip will do
+ var _lg_cap: float = -1.0e9              # the hold never runs past this time
+ var _sv_hold: bool = false                  # this tick: the trial's struggle holds one view (set in _merged_target; read by _zoom_ease)
++var split_open_ease: bool = true         # the new pane's catch-up from the shared view to its own camera eases in over its first SOE_T (CamParams.SOE_*), never losing its fighter (docs/camera/pending/split-open-ease)
++var _soe_w: Array = [1.0, 1.0]           # each pane's blend toward the shared camera as eased (1 the shared view, 0 its own): the opening's w, or behind it while the catch-up is held
++var _soe_v: Array = [0.0, 0.0]           # each pane's aim's travel last tick (CamParams.SOE_ACC grows it from there)
++var _soe_last: Array = [null, null]      # each pane's aim last tick (the camera the follow's later stages draw from)
++var _soe_held: Array = [false, false]    # the pane's catch-up is being held this opening (it lets go for good once it has caught up)
++var soe_eased: int = 0                   # pane-ticks the opening's catch-up was held back
++var soe_gave: int = 0                    # pane-ticks it gave way to keep the fighter in his pane
+ var _zpre: Array = [0.0, 0.0]               # each pane's zoom before this tick's comfort cap (the zoom it is going to), for _zoom_ease's brake in the struggle's hold
+ var struggle_one_view: bool = true          # with the beam trial on (interrupts.json beamPlays.space.enabled): one view through a beam struggle, so VFX's knot is never on the divider (docs/camera/pending/a3-struggle-view). Off, or the trial off: as before
+ var eased_merge: bool = true              # the panes open and close with a hard edge and a whole line, no blend between two pictures (Orb, 2026-10-18; docs/camera/split-vision.md). Off: the old soft seam
+@@ -4326,21 +4333,25 @@
+ 	var d_push: float = log(bm_now) - log(maxf(_bm_drawn, 1.0e-6))
+ 	_bm_drawn = bm_now
+ 	for i in range(2):
++		var wi: float = w
+ 		var o: Vector3 = _blend_cam(_owns[i], shared, w)
++		if split_open_ease:
++			o = _soe_aim(S, i, w, o, shared, fz_sh)
++			wi = float(_soe_w[i])
+ 		var sv_pt: Vector2 = Vector2(-1.0e9, 0.0)   # (the struggle's join: where fighter i is placed on the screen, kept at the drawn zoom below)
+-		var fzo_i: float = lerpf(float(_fz[i]), fz_sh, w)   # the depth the displayed camera is defined at
++		var fzo_i: float = lerpf(float(_fz[i]), fz_sh, wi)   # the depth the displayed camera is defined at
+ 		_fzo[i] = fzo_i
+ 		var fz_i: float = float(S.fighters[i].z) - fzo_i
+-		if w > 0.0 and w < 1.0 and (_pitch_now != 0.0 or absf(fz_i) > 1.0 or absf(float(_fz[i]) - fz_sh) > 1.0 or _sv_hold) and solo_kind == "" and _ov_kind == "":   # (_sv_hold: the trial's struggle joins a pair up to the ring apart, and a camera blend slid both out of their panes mid-join)
++		if wi > 0.0 and wi < 1.0 and (_pitch_now != 0.0 or absf(fz_i) > 1.0 or absf(float(_fz[i]) - fz_sh) > 1.0 or _sv_hold) and solo_kind == "" and _ov_kind == "":   # (_sv_hold: the trial's struggle joins a pair up to the ring apart, and a camera blend slid both out of their panes mid-join)
+ 			# At a pitch or in depth the screen is not linear in the camera's y: blending the cameras let the fighter
+ 			# leave the screen mid-blend (a pair 2,600 units apart in depth at 49 degrees: fighter 0 190 px below the
+ 			# bottom while the split opened). Blend where he is on the screen instead: the camera that puts him at
+ 			# the mix of his place in the shared view and his anchor, at the blended zoom.
+ 			var f_i = S.fighters[i]
+ 			var ps: Vector2 = SplitFrame.project(shared.x, shared.y, shared.z, _pitch_now, vw, vh, f_i.x, f_i.y + CamParams.CHEST, float(f_i.z) - fz_sh)
+-			o = _cam_at(f_i.x, f_i.y + CamParams.CHEST, fz_i, o.z, ps.lerp(_anchors[i], 1.0 - w))
++			o = _cam_at(f_i.x, f_i.y + CamParams.CHEST, fz_i, o.z, ps.lerp(_anchors[i], 1.0 - wi))
+ 			if _sv_hold:
+-				sv_pt = ps.lerp(_anchors[i], 1.0 - w)
++				sv_pt = ps.lerp(_anchors[i], 1.0 - wi)
+ 		# Whatever the blends do, the drawn zoom never changes faster than the comfort limit; the slam's door gets the
+ 		# higher SLAM_ZOOM_RATE (it was exempt: 0.2 of a log unit in one tick, the largest jolt in the sweep's scan).
+ 		if _oz_valid:
+@@ -4375,7 +4386,7 @@
+ 							z_held = maxf(CamParams.K_FACTOR * vh / d_need, z_held * 0.98)
+ 							dolly_near_caps += 1
+ 			var z_mis: float = absf(log(z_held) - log(o.z))
+-			if w <= 0.0 and z_mis > 0.02 and _ov_kind == "":
++			if wi <= 0.0 and z_mis > 0.02 and _ov_kind == "":
+ 				# The comfort limit held the drawn zoom back from the pane's own: aim the camera for the zoom that is drawn, so the
+ 				# focus still lands on his anchor. (Aimed for the target zoom, a pane zooming out for a fighter at 12,000 units a
+ 				# second put him 620 px off his anchor, 1.5 widths past the pane's edge, for the second the zoom took: seed 17.)
+@@ -4383,7 +4394,7 @@
+ 				var aimed: Vector3 = _cam_from_focus(i, z_held, _anchors[i], fz_i)
+ 				var k_aim: float = smoothstep(0.02, 0.15, z_mis)
+ 				o = Vector3(SimWrap.wrap(o.x + SimWrap.sdx(o.x, aimed.x) * k_aim), lerpf(o.y, aimed.y, k_aim), z_held)
+-			elif w >= 0.999 and z_mis > 0.02 and _ov_kind == "" and solo_kind == "" and keep_human:
++			elif wi >= 0.999 and z_mis > 0.02 and _ov_kind == "" and solo_kind == "" and keep_human:
+ 				# The one view's half of it: the drawn zoom is narrower than the view it aimed for, so a pair flying apart faster than the
+ 				# zoom may come out slides past both edges. Aim for the one human: his chest is kept KEEP_HUMAN_IN of the width inside
+ 				# the frame at the drawn zoom, taken in as the mismatch grows (2% to 15%), so nothing pops. No human, or two: as before.
+@@ -4441,6 +4452,88 @@
+ 	_travel_budget(S)
+ 
+ 
++## The split's opening, eased (split-open-ease; the EP, 2026-11-30, after signaturedummy's worst second): the opening blends each pane from the
++## shared camera to its own (w = 1 - smootherstep(sep)), and the swing to a fighter flying off jumped from 0.039 to 0.085 of the width a tick
++## at the blend's middle. Here the pane's aim heads straight for the opening's own (`target`) from last tick's, its step growing by at most
++## SOE_ACC a tick, to SOE_CAP or the pace it already had if that was faster (it never brakes): the catch-up grows from the one view's pace
++## instead of stepping; once the layout is fully open it runs on only until it has caught up, then lets go for good. It never holds the
++## fighter back from his pane: when the held aim would put his chest within SOE_PAD of his pane's edge (the screen's or the divider), it
++## goes the least further toward the target that keeps him in. Only an opening (the split wanted and opening or just open) with no shot,
++## slam, cut-in, swing or fold; anything else is the plain blend. Sets _soe_w[i], the blend weight the held aim stands for.
++func _soe_aim(S: SimState, i: int, w: float, target: Vector3, shared: Vector3, fz_sh: float) -> Vector3:
++	var open_now: bool = sep > 0.001 and split_wanted and not fold_active and _slam_slot < 0 and solo_kind == "" and _ov_kind == "" and swing_t < 0.0 and e_slot < 0 and not _cut_now
++	var had: bool = _soe_last[i] != null
++	var last: Vector3 = _soe_last[i] if had else target
++	if not open_now or not had or (sep >= 0.999 and not bool(_soe_held[i])):
++		_soe_held[i] = false
++		_soe_w[i] = w
++		_soe_v[i] = _soe_step(last, target) if had else 0.0
++		_soe_last[i] = target
++		return target
++	var cap_max: float = CamParams.SOE_CAP_REDUCED if (reduced_motion or flash_reduced) else CamParams.SOE_CAP
++	var cap: float = clampf(float(_soe_v[i]) + CamParams.SOE_ACC, CamParams.SOE_CAP0, maxf(cap_max, float(_soe_v[i])))
++	var full: float = _soe_step(last, target)
++	var k: float = 1.0
++	if full > cap:
++		k = cap / full   # (the step is close to linear in the fraction of the way)
++	var aim: Vector3 = _soe_toward(last, target, k)
++	var w_was: float = float(_soe_w[i])
++	var w_aim: float = lerpf(w_was, w, k)
++	if k < 1.0 and not _soe_in(S, i, aim, w_aim, shared, fz_sh):
++		var lo: float = k
++		var hi: float = 1.0
++		for _n in range(10):
++			var mid: float = 0.5 * (lo + hi)
++			if _soe_in(S, i, _soe_toward(last, target, mid), lerpf(w_was, w, mid), shared, fz_sh):
++				hi = mid
++			else:
++				lo = mid
++		k = hi
++		aim = _soe_toward(last, target, k)
++		w_aim = lerpf(w_was, w, k)
++		soe_gave += 1
++	if k < 1.0:
++		soe_eased += 1
++		_soe_held[i] = true
++	else:
++		_soe_held[i] = false   # caught up: the plain opening from here
++		w_aim = w
++	_soe_w[i] = w_aim
++	_soe_v[i] = _soe_step(last, aim)
++	_soe_last[i] = aim
++	return aim
++
++
++## The camera a fraction k of the way from a to b (x along the shorter arc, the zoom in log).
++static func _soe_toward(a: Vector3, b: Vector3, k: float) -> Vector3:
++	return Vector3(SimWrap.wrap(a.x + SimWrap.sdx(a.x, b.x) * k), lerpf(a.y, b.y, k), exp(lerpf(log(maxf(a.z, 1.0e-6)), log(maxf(b.z, 1.0e-6)), k)))
++
++
++## A pane's step from `a` (last tick's blended aim) to `b`, measured as the travel budget measures (_travel), with the zoom's change
++## taken as the comfort limit lets it through (the blend's own zoom races ahead of the drawn one at an opening).
++func _soe_step(a: Vector3, b: Vector3) -> float:
++	var dz: float = minf(absf(log(maxf(b.z, 1.0e-6) / maxf(a.z, 1.0e-6))), CamParams.ZOOM_RATE_TRANS * DT)
++	return Vector2(SimWrap.sdx(a.x, b.x), b.y - a.y).length() * a.z / maxf(vw, 1.0) + 0.5 * dz
++
++
++## Whether pane i's fighter, drawn by camera oc (standing for blend weight wb), has his chest SOE_PAD inside the screen and on his own side of the divider.
++func _soe_in(S: SimState, i: int, oc: Vector3, wb: float, shared: Vector3, fz_sh: float) -> bool:
++	var f = S.fighters[i]
++	var fzo: float = lerpf(float(_fz[i]), fz_sh, wb)
++	var p: Vector2 = SplitFrame.project(oc.x, oc.y, oc.z, _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - fzo)
++	if _pitch_now != 0.0 or absf(float(f.z) - fzo) > 1.0 or absf(float(_fz[i]) - fz_sh) > 1.0:
++		# (the opening's screen-place blend: he is drawn at the mix of his place in the shared view and his anchor)
++		var ps: Vector2 = SplitFrame.project(shared.x, shared.y, shared.z, _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - fz_sh)
++		p = ps.lerp(_anchors[i], 1.0 - wb)
++	var mx: float = CamParams.SOE_PAD * vw
++	var my: float = CamParams.SOE_PAD * vh
++	if p.x < mx or p.x > vw - mx or p.y < my or p.y > vh - my:
++		return false
++	var n: Vector2 = Vector2(cos(theta), sin(theta))
++	var side: float = (p - _divider_c(n)).dot(n)
++	return side <= -mx if i == 0 else side > mx
++
++
+ ## The pane's displayed travel in a tick, in widths of the screen: the camera's step at the new zoom, in x and y together, and
+ ## half of the zoom's change (the scenery at the screen's edge moves by that much when the picture scales about its centre).
+ func _travel(a: Vector3, b: Vector3) -> float:
+@@ -4882,18 +4975,7 @@
+ 	f.many_off = _many_marks.duplicate(true)
+ 	f.theta = theta
+ 	f.n = Vector2(cos(theta), sin(theta))
+-	var hn: float = _half_extent_along_n(f.n)
+-	var delta: float = 0.0
+-	if e_slot >= 0:
+-		# Split grace (2026-10-23): the divider sweeps by smoothstep(e), as the panes' anchors move (`_anchor`), so it starts and
+-		# lands with them instead of crossing the screen at one speed while they ease. The slam's door keeps its own shape (e = p^3).
+-		var ev: float = e if _slam_slot >= 0 else smoothstep(0.0, 1.0, e)
+-		delta = ev * hn * (1.0 - 2.0 * sliver) * (1.0 if e_slot == 0 else -1.0)
+-		if split_share > 0.0:
+-			delta += _share_delta(f.n) * (1.0 - ev)   # a shot's or the slam's divider takes over from the share
+-	elif split_share > 0.0:
+-		delta = _share_delta(f.n)
+-	f.c = Vector2(vw * 0.5, vh * 0.5) + f.n * delta
++	f.c = _divider_c(f.n)
+ 	var ss: float = _smootherstep(sep)
+ 	f.gap = maxf(CamParams.GAP_MIN_PX, CamParams.GAP_FRAC * vw)
+ 	f.feather = CamParams.FEATHER_FRAC * vw * (1.0 - ss) if swing_t < 0.0 else 0.0
+@@ -4989,6 +5071,22 @@
+ 	return f
+ 
+ 
++## The divider's centre on the screen this tick (the frame's `c`): the screen's centre, moved along n by a shot's or the slam's sweep and the share.
++func _divider_c(n: Vector2) -> Vector2:
++	var hn: float = _half_extent_along_n(n)
++	var delta: float = 0.0
++	if e_slot >= 0:
++		# Split grace (2026-10-23): the divider sweeps by smoothstep(e), as the panes' anchors move (`_anchor`), so it starts and
++		# lands with them instead of crossing the screen at one speed while they ease. The slam's door keeps its own shape (e = p^3).
++		var ev: float = e if _slam_slot >= 0 else smoothstep(0.0, 1.0, e)
++		delta = ev * hn * (1.0 - 2.0 * sliver) * (1.0 if e_slot == 0 else -1.0)
++		if split_share > 0.0:
++			delta += _share_delta(n) * (1.0 - ev)   # a shot's or the slam's divider takes over from the share
++	elif split_share > 0.0:
++		delta = _share_delta(n)
++	return Vector2(vw * 0.5, vh * 0.5) + n * delta
++
++
+ ## The one view's lead (docs/camera/feel.md step 4): eased once a tick toward the pair's shared speed times MERGED_LEAD_T, capped at
+ ## MERGED_LEAD_X of the width at the merged zoom, faded in with the speed; none when they move apart, in a launch, a zip, the fold or
+ ## the struggle, or in reduced motion. _merged_target applies it, kept inside the frame.
