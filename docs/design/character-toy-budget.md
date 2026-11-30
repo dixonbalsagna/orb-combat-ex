@@ -24,14 +24,14 @@ For the stand-in's character toy (directive item 7, outline sections 3 and 4) an
 
 | Track | Budget (G) | The base fighter spends (G) | Room |
 | :--- | ---: | ---: | ---: |
-| Fighting style | 8 | 4 | 4 |
+| Fighting style (and size, below) | 10 | 4 | 6 |
 | Grabs (one plain grab to start; a new grab is a card at 3, at most three) | 14 | 3 | 11 |
 | Special energy attack (a base and up to three techniques) | 10 | 1, the spark mine | 9 |
 | Signature (a frame, and locks) | 8 | 3 | 5 |
 | Energy finisher | 6 | 3 | 3 |
 | Melee finisher | 6 | 3 | 3 |
 
-That's 35 points of room. At about six takes a run averaging 3 points, a first run fills about half of it (G). The fighter is still growing on the second and third runs, and swaps keep the venues worth a stop after that.
+That's 37 points of room. At about six takes a run averaging 3 points, a first run fills about half of it (G). The fighter is still growing on the second and third runs, and swaps keep the venues worth a stop after that.
 
 ## Techniques on one move
 
@@ -43,6 +43,14 @@ That's 35 points of room. At about six takes a run averaging 3 points, a first r
   - One way of multiplying: scatter, chain or twin mines. Every blast still counts toward the shared flare count, and a screen of small blasts stops reading.
 - **Trade-offs stack too.** Damage factors multiply. The total on an open fighter stays between 0.5 and 1.5 of the base's, and arming never takes more than twice the base's time (G for both). A card that would break either isn't offered. For example, low glow, wide trip and chain come to 0.42, so the third of them isn't offered.
 - **Grabs don't stack.** Each grab has one catch, one hold and one release. More grabs means more slots.
+
+## Size, on the transformation ladder
+
+- **What's bought:** how big the fighter's last form gets, in steps of 0.05. The choices are no step (1.0 throughout), 1.05, 1.10 or 1.15. The table's shape is fixed: form 1 is 1.0, and each rise is half the one before, so the last form reaches the top (`docs/sim/size-feasibility.md`, `docs/animation/size-scale-note.md`). The player never picks a form's own number.
+- **Price: 1 a step (G),** a tune on the scale, so the full 1.15 costs 3. The trade-off comes with it: reach grows, and so does the area that shots and beams hit.
+- **Home: the fighting style track,** since reach by hand and in a grab is what size buys. Style's budget rises from 8 to 10 (G) so the full size and two style changes fit. Size competes with the leanings rather than coming free.
+- **Offered only once the ladder's level 1 is open, at the dojo.** Form 1 is always 1.0, so a step does nothing before the first transformation.
+- **If being bigger reads as a net loss in QA,** Simulation's lever comes before any price change: hit areas follow size at half rate.
 
 ## Combat's prices against this page
 
@@ -73,6 +81,7 @@ That's 35 points of room. At about six takes a run averaging 3 points, a first r
 **Guesses, all of them:**
 - every budget and base spend;
 - a frame at 3 and a lock at 1;
+- a size step at 1, and style's budget of 10;
 - the 2-point strain and its 10%;
 - the four cards after walking on;
 - the take-rate sums;
