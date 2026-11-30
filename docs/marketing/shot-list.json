@@ -1,5 +1,5 @@
 {
-  "about": "The one list of the stills and clips we would ever show of the game (Alpha audit X-34, A2 job 14). Owner: Community and Marketing. A shot is added here once and re-made at each milestone from its script, not from a saved replay. Recipes live in tools/clips/clips.json; seed and from are copied here for the reader and the check fails if they drift. Stills come from the same recipe with --format png. Captures follow the PC rules (Tools' launcher, one at a time). Records of shots already taken are in shot-archive.json. Check: node docs/marketing/pending/shot-list-check/check-shot-list.mjs (to move to tools/).",
+  "about": "The one list of the stills and clips we would ever show of the game (Alpha audit X-34, A2 job 14). Owner: Community and Marketing. A shot is added here once and re-made at each milestone from its script, not from a saved replay. Recipes live in tools/clips/clips.json; seed and from are copied here for the reader and the check fails if they drift. Stills come from the same recipe with --format png. Captures follow the PC rules (Tools' launcher, one at a time). Records of shots already taken are in shot-archive.json. Check (runs in CI): node tools/marketing/check-shot-list.mjs",
   "version": 1,
   "disclosure": {
     "id": "ai-line",
