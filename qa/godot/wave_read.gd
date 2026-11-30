@@ -67,7 +67,7 @@ func _init() -> void:
 		_match(base + i, capsec, int(wall * 1000.0))
 		done += 1
 	# what the sim itself says is on, after a match has loaded the data: the run's own proof of its arm
-	print("WAVE_RUN " + JSON.stringify({"level": level, "arm": arm, "script": script_mode, "n": n, "done": done, "dataHash": str(SimReplay.dataHash({"aiLevel": level})),
+	print("WAVE_RUN " + JSON.stringify({"level": level, "arm": arm, "script": script_mode, "segments": SimBeamSeg.enabled(), "n": n, "done": done, "dataHash": str(SimReplay.dataHash({"aiLevel": level})),
 		"on": {"beam_trial": DirBeamSpace.on(), "grab_charge": DirInterrupt.grabChargeOn(), "ballistic_shots": SimShots.ballistic(), "flee_rules": SimFlee.enabled(), "landmark_swing": DirSwing.lmOn()}}))
 	quit()
 
@@ -102,7 +102,7 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 	var fs: Array = S.fighters
 	r = {"seed": seed_, "arm": arm, "level": level, "names": [fs[0].name, fs[1].name], "T": 0.0, "ticks": 0, "winner": -1, "ko": null, "timeCap": false, "walled": false,
 		"tier": [1, 1], "away": [0, 0], "far": 0, "spells": [], "pursuits": [], "turned": [0, 0], "winded": [0, 0], "brinkOpens": [], "grabs": [], "grabRefused": {},
-		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "back": [{}, {}], "opening": [{}, {}], "script": script_mode}
+		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "back": [{}, {}], "opening": [{}, {}], "script": script_mode, "windedTicks": [0, 0], "minWind": [100.0, 100.0], "windedAt": [], "fallsByTier": {}}
 	_grab = {}
 	_spell = [null, null]
 	_prev = [null, null]
@@ -370,6 +370,7 @@ func _feed(S, t: int) -> void:
 				r.turned[who] += 1
 			elif k == "winded" and x == "on":
 				r.winded[who] += 1
+				r.windedAt.append([who, bool(fs[who].brink), snappedf(float(S.T), 0.01)])   # R3: does the computer tire while on the brink
 		elif type == "beam_outcome":
 			r.beamOut.append([int(e.actor), str(e.kind)])
 		elif type == "damage":
@@ -445,6 +446,7 @@ func _feed(S, t: int) -> void:
 			r.buildingHits += 1
 		elif type == "building_fall":
 			r.falls += 1
+			_inc(r.fallsByTier, str(maxi(int(fs[0].tier), int(fs[1].tier))))   # destruction by the fight's tier (the higher fighter's) at the fall
 		elif type == "swing_start":
 			r.swings.append([str(e.kind), snappedf(float(e.amount), 1.0)])
 	# the pursuit exchanges: the director's "slips away or caught"
@@ -489,6 +491,13 @@ func _feed(S, t: int) -> void:
 				_spell[i] = null
 			elif t - int(s.last) >= AFTER:
 				_closeSpell(S, i, "got away" if gap > CLOSE else "came back, no blow")
+	# the wind (R2, R3): how long each fighter is winded, and how low it gets
+	for i in range(2):
+		var fw = fs[i]
+		if fw.fle != null and S.game.ko == null:
+			if fw.fle.winded:
+				r.windedTicks[i] += 1
+			r.minWind[i] = minf(float(r.minWind[i]), snappedf(float(fw.fle.wind), 0.1))
 	# flag 5 (Game Design): who opens the gap and turns his back, and why (read from the flee state, the computer's own stance and the dash he holds; nothing is called that could move the sim)
 	for i in range(2):
 		var f = fs[i]
