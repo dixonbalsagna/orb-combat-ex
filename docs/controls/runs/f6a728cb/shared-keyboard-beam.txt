@@ -1,0 +1,12 @@
+Controls: a beam held on the shared keyboard halves, on main f6a728cb. Scratch probe (kb-beam-probe.gd.txt beside this file), headless through tools/godot-run.sh.
+Two people on one keyboard, real sim, rival 12 bh away: hold Energy, hold the strike key 50 ticks, let go. beam_wide = it went where it was aimed and missed him.
+
+beam aim on: true, stationary true
+left half (E, B), rival left, movement held none: start(dir 0)@11  stick_start  release(aim 0, level 3)@60  beam_fire  beam_wide
+left half (E, B), rival right, movement held none: start(dir 0)@11  stick_start  release(aim 0, level 3)@60  beam_window  beam_fire
+left half (E, B), rival left, movement held toward: start(dir 3)@11  stick_start  release(aim 16, level 3)@60  beam_window  beam_fire
+left half (E, B), rival left, movement held away: start(dir 4)@11  stick_start  release(aim 0, level 3)@60  beam_fire  beam_wide
+right half (O, [), rival left, movement held none: start(dir 0)@11  stick_start  release(aim 0, level 3)@60  beam_fire  beam_wide
+right half (O, [), rival right, movement held none: start(dir 0)@11  stick_start  release(aim 0, level 3)@60  beam_window  beam_fire
+right half (O, [), rival left, movement held toward: start(dir 3)@11  stick_start  release(aim 16, level 3)@60  beam_window  beam_fire
+right half (O, [), rival left, movement held away: start(dir 4)@11  stick_start  release(aim 0, level 3)@60  beam_fire  beam_wide

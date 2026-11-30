@@ -1,0 +1,71 @@
+extends SceneTree
+## Scratch probe: on the shared keyboard halves, hold Energy and the strike key and let go; where does the beam go? Two people on one keyboard through the hub, a real sim.
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	DirStick.setForce(1)
+	print("beam aim on: %s, stationary %s" % [str(DirBeamAim.on()), str(DirBeamPlay.stationary())])
+	for half in [0, 1]:
+		for rival_left in [true, false]:
+			_run(half, rival_left, "none")
+		_run(half, true, "toward")
+		_run(half, true, "away")
+	quit(0)
+
+
+func _run(half: int, rival_left: bool, dir: String) -> void:
+	var keys: Array = [{"mode": "KeyE", "strike": "KeyB", "left": "KeyA", "right": "KeyD"}, {"mode": "KeyO", "strike": "BracketLeft", "left": "KeyJ", "right": "KeyL"}]
+	var k: Dictionary = keys[half]
+	var hub := SimInputHub.new()
+	hub.set_humans(true, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false})
+	for _t in range(5):
+		SimCore.step(S, [null, null])
+	var A = S.fighters[half]
+	var D = S.fighters[1 - half]
+	var off: float = -12.0 * 75.0 if rival_left else 12.0 * 75.0
+	var x1: float = SimWrap.wrap(A.x + off)
+	A.y = maxf(WorldTerrain.groundY(S, A.x), WorldTerrain.groundY(S, x1)) + 600.0
+	D.y = A.y
+	D.x = x1
+	for f in [A, D]:
+		f.ki = 100.0
+		f.vx = 0.0
+		f.vy = 0.0
+	S.out.fx.clear()
+	var log: Array = []
+	var move: String = ""
+	if dir != "none":
+		var toward_key: String = k["left"] if rival_left else k["right"]
+		var away_key: String = k["right"] if rival_left else k["left"]
+		move = toward_key if dir == "toward" else away_key
+	for t in range(150):
+		if t == 4:
+			hub.key(k["mode"], true)
+		if t == 10:
+			if move != "":
+				hub.key(move, true)
+			hub.key(k["strike"], true)
+		if t == 60:
+			hub.key(k["strike"], false)
+		if t == 64 and move != "":
+			hub.key(move, false)
+		var i0: SimIntent = hub.intent(0)
+		var i1: SimIntent = hub.intent(1)
+		var mine: SimIntent = i0 if half == 0 else i1
+		if mine.rsStart:
+			log.append("start(dir %d)@%d" % [mine.rsDir, t])
+		if mine.rsRelease:
+			log.append("release(aim %d, level %d)@%d" % [mine.rsAim, mine.rsLevel, t])
+		if SimCore.step(S, [i0, i1]):
+			hub.consumed()
+		for e in S.out.fx:
+			if String(e.type) == "cue" and String(e.kind) in ["stick_start", "beam_wide", "stick_refused", "beam_fire", "beam_window"]:
+				if not log.has(String(e.kind)):
+					log.append(String(e.kind))
+			elif String(e.type) == "beam_fire" and not log.has("beam_fire"):
+				log.append("beam_fire")
+		S.out.fx.clear()
+	SimCore.dispose(S)
+	print("%s, rival %s, movement held %s: %s" % ["left half (E, B)" if half == 0 else "right half (O, [)", "left" if rival_left else "right", dir, "  ".join(PackedStringArray(log))])
