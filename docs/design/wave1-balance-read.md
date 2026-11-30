@@ -181,3 +181,40 @@ From `docs/director/pending/struggle-balance/README.md` (computer against comput
   - **So R1 (fewer brink escapes) aims at the right thing, and a lure-only fix wouldn't.** The lure stays as it is for now: its turned-back time costs guard and wear but rarely the brink.
   - Row D before the struggle-balance park: the charged beam started ahead only 5.5% of the time and won 22%.
   - No action until the re-read.
+
+## 6. Rulings on QA's re-read (2026-11-30; `docs/qa/readings/wave1-reread.md`, main 23f4848b)
+
+What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt from 6:00). **L1 and L3 aren't in it:** they're in golden window 2's certified target (Simulation's `length-proposed.patch` 0c6e23bb), not landed. The new levers below need a golden window too, so they go in one after window 2, together, and QA re-reads once.
+
+**1. Length (673 / 602 / 671 s; the cap at 84 / 28 / 78%): pull L4 now.**
+- Simulation's read already showed L1 and L3 falling short (Medium 559, Hard 563 with the switches off), and the switches on add 50 to 60 s. So "only if L1 to L3 fall short" is met.
+- **L4: `wounds.json` `wearPerDamage` 225 → 250 (G),** Simulation's data, in the window after window 2.
+- **Rows:** median in 360 to 480 s at Medium and Hard, both ways; and **the 10th percentile at 300 s or more** (Orb's "five minutes or more", and the floor that 10-05's 330 nearly broke at 293).
+- **Lever:** 275 if the medians are still over the band and the floor holds.
+- **Easy:** accepted as computer play (two weak computers). QA reads Easy's length with the scripted player, as flag 3 asked. It wasn't in this re-read.
+
+**2. Openings from a turned back (92 / 41 / 26%): one lever, on the lure. Easy is accepted.**
+- **Medium and Hard halved.** What's left grew in one place: the Protagonist's own dash. His turned-back openings come 36% from the dash on Medium and 70% on Hard, and the Rival has none. That's the lure (`ai.gd:184-190`): he leads the fight away from people with the dash held, and on the brink that opens him at once (F6).
+- **Lever: the lure yields while he's on the brink** (as F6 reads it), with the flee rules on or off. Encounter builds it, in the window after window 2.
+  - At the end, a hurt hero fights where he stands. It still leads the fight away whenever he can afford to, so the personality stays.
+  - This lever is the AI's, not a fighter number. A person playing him never lures.
+- **Easy accepted.** It makes few openings of any other kind (72 a batch), so the share runs high. Its runner is opened at once and finished: 83% inside 60 s. That's the punishable panic R1 meant Easy to keep.
+- My 30 / 20 / 10% were guesses. The row now reads: Medium and Hard fall again after the lure lever.
+
+**3. Brink wind: accepted.**
+- The wind prices long runs, and it's seen: 20 to 26% of matches have a winded fighter. That's its job. R1 took the running off the brink, so few windings happen there. "Tires at the brink" was my guess at the result, not a rule.
+- **M2's 15%:** 5 of 576 fighter-matches are over, the worst at 16.6%. That's accepted. The lever stays `openPerSec` 3 if it grows.
+- **F6 (83 / 56 / 91% against 90):** the switches beat off at every level (60 / 47 / 68%). Medium's long brinks are a lull letting the brink fighter breathe back out. That's L3's target (`fade.breath` 60, in window 2). Re-read F6 after window 2, with no other lever.
+
+**4. Row B (61.9%, 57 to 66, against 30 to 60): accepted.** It's just over, and the error favours the player. That's the side Orb asked for ("I still don't think I've won any beam struggles"). The lever if it ever must come down is `power.stage` 8 → 10, not pulled.
+
+**5. The Protagonist (42.7% pooled, switches off): yes, the rule asks for a lever. It's item 2's.**
+- Two reads in a row put him under 45 with the switches off (43.8, then 42.7), so it's a lean, not one draw.
+- The lean is computer play, and only his computer carries a cost the Rival's doesn't: the lure (5 to 8 s a match spent flying away, and on the brink). So the first lever is item 2's, on the AI, not his numbers.
+- **If he's still under 45% with the switches off after it:** QA splits his switches-off losses by how they opened, from the records, Combat proposes one number on his kit, and I rule.
+
+**6. Destruction (tiers 1 to 3 under off; Easy 60%; Medium tier 4 at 127%): a carve factor by tier.**
+- One factor for every tier can't reach both: 1.3 would lift tiers 1 to 3 and push Medium's tier 4 further past 120%. The trial's carve climbs more steeply with tier than the old beam's.
+- **Lever: `beamPlays.space.carve.structMul` becomes one value a tier,** Encounter's. It's set from Encounter's falls-by-source count, split by tier, so each tier comes back where it was lost. That's the same rule as before: the beam wins its own falls back.
+- **Rows:** each tier at 80 to 120% of off at every level, still rising with tier, and under the collateral ceilings.
+- **Read with `beam_segments` on,** after Simulation's fix, since Orb's build turns it on. A segmented beam has to carve like the one it replaces.
