@@ -1,0 +1,8 @@
+keyboard-gaps (re-cut) on c7fe144f plus the patch, headless, below normal priority
+(restart_check run with a fresh data folder: a folder a previous run had used already held the rebound key)
+text_size_check: 2450 checks, 0 failed
+hud_check: 8828 checks, 0 failed
+restart_check (save): 4 checks, 0 failed; closing the game with the pause menu's Quit
+RESTART SAVE: 0 failed
+restart_check (check): 7 checks, 0 failed
+RESTART CHECK: 0 failed

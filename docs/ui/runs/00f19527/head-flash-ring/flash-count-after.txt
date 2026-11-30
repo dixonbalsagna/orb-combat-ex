@@ -1,0 +1,144 @@
+== collapse (after)
+collapse   normal   seed 12345  1500 ticks: 108 asks,  66 granted, worst 6 in 60 ticks (the register's own figure), events damage 91, beam_outcome 1, transform 0, building_fall 31, tier_up 0, shot_hit 1, shot_clash 0
+collapse   reduced  seed 12345  1500 ticks: 133 asks,   7 granted, worst 1 in 60 ticks (the register's own figure), events damage 91, beam_outcome 1, transform 0, building_fall 31, tier_up 0, shot_hit 1, shot_clash 0
+-- check-log.js
+scenario    mode       seed  ticks  asks  granted  weight/budget  big/cap  count/cap  result
+collapse    normal    12345   1500   108       66       2.48/2.5      2/3        6/6  ok
+collapse    reduced   12345   1500   133        7         1.00/1      1/1        1/3  ok
+
+flashes asked in these runs, by source (granted, refused): hard_cut 7/1, biome_star 5/8, shot_hit 1/1, explosion 2/0, block 17/35, body_hit 33/119, energy 2/3, guard_flash 3/1, beam_clash 1/0, cut_in_panel 2/0
+
+NOT COUNTED TODAY (no ask in any log; the register cannot see them): head_flash, cue_flare, beam
+  counted  body_hit: Rendering: the whole body white for 0.12 s on every hit (fighter_view.gd); the largest strobe risk at a mash's hit rate. Counted here by proxy from the sim's hurt time, and by the pixel analyser.
+  UNCOUNTED head_flash: Rendering: 2 or 3 icon pulses at the head (flash_view.gd); one pulse in reduced motion. Pixels only.
+  counted  guard_flash: Rendering: the guard arc flaring on a perfect block. Pixels only.
+  UNCOUNTED cue_flare: Rendering: a soft glow at the chest on four of Combat's cue poses. Pixels only.
+  UNCOUNTED beam: Rendering: a signature beam's white core (beam_view.gd): one bright step up and one down. Pixels only.
+  counted  beam_clash: Rendering: the flare where two beams meet (beam_view.gd). Pixels only.
+  OUTSIDE   divider_slam: Camera's and UI's: the split divider's slam flash. Not Rendering's or VFX's; no register ask; pixels only.
+  OUTSIDE   glare: VFX's glare on the rival's glasses: steady for its hold, not a flash; listed so a reader knows it was considered.
+  OUTSIDE   recharge_ring: UI's launch marks (Legal RL-143, fx04): the plate's recharging ring, one step a second (1 Hz), a stroke with no brightness change. In every frame of the pixel set; the analyser reads it. Not a register ask.
+  OUTSIDE   tug_ring: UI's beam struggle tug ring (Legal RL-143, fx04): closes on the 20-tick pulse (3 Hz), strokes only, steady under Reduce flashing and Reduced motion. In every frame of the pixel set; the analyser reads it. Not a register ask.
+
+body hit flash (Rendering's, white whole body for 0.12 s a hit), counted by proxy from the sim's hurt time, not from the register: worst 4 flash starts on one body in any 60 ticks over these runs
+  collapse    normal   body flashes starting in 60 ticks: fighter 0 3, fighter 1 4
+  collapse    reduced  body flashes starting in 60 ticks: fighter 0 3, fighter 1 4
+  (advisory: a body is a small part of the frame, and whether a flash that size counts is what the pixel analyser, half 2, decides)
+
+flash count passed: in no window of 60 ticks does the weighted register grant more than 2.5 of weight (1 under reduced flashing), more than 3 flashes of weight 0.5 or more (1 reduced) or more than 6 flashes (3 reduced) in 2 runs. This is the register's count of the sources that ask it; it is not a luminance measurement and not a clearance.
+
+== ai104 (after)
+ai         normal   seed 104    3600 ticks: 296 asks, 208 granted, worst 6 in 60 ticks (the register's own figure), events damage 278, beam_outcome 2, transform 4, building_fall 22, tier_up 4, shot_hit 7, shot_clash 0
+ai         reduced  seed 104    3600 ticks: 378 asks,  16 granted, worst 3 in 60 ticks (the register's own figure), events damage 278, beam_outcome 2, transform 4, building_fall 22, tier_up 4, shot_hit 7, shot_clash 0
+-- check-log.js
+scenario    mode       seed  ticks  asks  granted  weight/budget  big/cap  count/cap  result
+ai          normal      104   3600   296      208       2.04/2.5      2/3        6/6  ok
+ai          reduced     104   3600   378       16         1.00/1      1/1        3/3  ok
+
+flashes asked in these runs, by source (granted, refused): explosion 10/0, body_hit 122/334, energy 13/3, block 46/76, beam 3/0, cut_in_panel 2/2, hard_cut 6/1, transform 6/2, head_flash 11/29, guard_flash 4/2, biome_star 1/1
+
+NOT COUNTED TODAY (no ask in any log; the register cannot see them): cue_flare, beam_clash
+  counted  body_hit: Rendering: the whole body white for 0.12 s on every hit (fighter_view.gd); the largest strobe risk at a mash's hit rate. Counted here by proxy from the sim's hurt time, and by the pixel analyser.
+  counted  head_flash: Rendering: 2 or 3 icon pulses at the head (flash_view.gd); one pulse in reduced motion. Pixels only.
+  counted  guard_flash: Rendering: the guard arc flaring on a perfect block. Pixels only.
+  UNCOUNTED cue_flare: Rendering: a soft glow at the chest on four of Combat's cue poses. Pixels only.
+  counted  beam: Rendering: a signature beam's white core (beam_view.gd): one bright step up and one down. Pixels only.
+  UNCOUNTED beam_clash: Rendering: the flare where two beams meet (beam_view.gd). Pixels only.
+  OUTSIDE   divider_slam: Camera's and UI's: the split divider's slam flash. Not Rendering's or VFX's; no register ask; pixels only.
+  OUTSIDE   glare: VFX's glare on the rival's glasses: steady for its hold, not a flash; listed so a reader knows it was considered.
+  OUTSIDE   recharge_ring: UI's launch marks (Legal RL-143, fx04): the plate's recharging ring, one step a second (1 Hz), a stroke with no brightness change. In every frame of the pixel set; the analyser reads it. Not a register ask.
+  OUTSIDE   tug_ring: UI's beam struggle tug ring (Legal RL-143, fx04): closes on the 20-tick pulse (3 Hz), strokes only, steady under Reduce flashing and Reduced motion. In every frame of the pixel set; the analyser reads it. Not a register ask.
+
+body hit flash (Rendering's, white whole body for 0.12 s a hit), counted by proxy from the sim's hurt time, not from the register: worst 5 flash starts on one body in any 60 ticks over these runs
+  ai          normal   body flashes starting in 60 ticks: fighter 0 5, fighter 1 4
+  ai          reduced  body flashes starting in 60 ticks: fighter 0 5, fighter 1 4
+  (advisory: a body is a small part of the frame, and whether a flash that size counts is what the pixel analyser, half 2, decides)
+
+flash count passed: in no window of 60 ticks does the weighted register grant more than 2.5 of weight (1 under reduced flashing), more than 3 flashes of weight 0.5 or more (1 reduced) or more than 6 flashes (3 reduced) in 2 runs. This is the register's count of the sources that ask it; it is not a luminance measurement and not a clearance.
+
+== dummy100 (after)
+ai         normal   seed 100    3600 ticks: 185 asks, 148 granted, worst 6 in 60 ticks (the register's own figure), events damage 146, beam_outcome 1, transform 4, building_fall 63, tier_up 4, shot_hit 19, shot_clash 0
+ai         reduced  seed 100    3600 ticks: 232 asks,  18 granted, worst 3 in 60 ticks (the register's own figure), events damage 146, beam_outcome 1, transform 4, building_fall 63, tier_up 4, shot_hit 19, shot_clash 0
+-- check-log.js
+scenario    mode       seed  ticks  asks  granted  weight/budget  big/cap  count/cap  result
+ai          normal      100   3600   185      148       2.39/2.5      2/3        6/6  ok
+ai          reduced     100   3600   232       18         1.00/1      1/1        3/3  ok
+
+flashes asked in these runs, by source (granted, refused): body_hit 81/150, block 19/37, energy 3/0, guard_flash 6/0, head_flash 10/30, hard_cut 5/0, transform 4/4, biome_star 5/14, explosion 24/8, beam 4/0, cut_in_panel 3/5, mine 1/1, shot_hit 0/2, beam_clash 1/0
+
+NOT COUNTED TODAY (no ask in any log; the register cannot see them): cue_flare
+  counted  body_hit: Rendering: the whole body white for 0.12 s on every hit (fighter_view.gd); the largest strobe risk at a mash's hit rate. Counted here by proxy from the sim's hurt time, and by the pixel analyser.
+  counted  head_flash: Rendering: 2 or 3 icon pulses at the head (flash_view.gd); one pulse in reduced motion. Pixels only.
+  counted  guard_flash: Rendering: the guard arc flaring on a perfect block. Pixels only.
+  UNCOUNTED cue_flare: Rendering: a soft glow at the chest on four of Combat's cue poses. Pixels only.
+  counted  beam: Rendering: a signature beam's white core (beam_view.gd): one bright step up and one down. Pixels only.
+  counted  beam_clash: Rendering: the flare where two beams meet (beam_view.gd). Pixels only.
+  OUTSIDE   divider_slam: Camera's and UI's: the split divider's slam flash. Not Rendering's or VFX's; no register ask; pixels only.
+  OUTSIDE   glare: VFX's glare on the rival's glasses: steady for its hold, not a flash; listed so a reader knows it was considered.
+  OUTSIDE   recharge_ring: UI's launch marks (Legal RL-143, fx04): the plate's recharging ring, one step a second (1 Hz), a stroke with no brightness change. In every frame of the pixel set; the analyser reads it. Not a register ask.
+  OUTSIDE   tug_ring: UI's beam struggle tug ring (Legal RL-143, fx04): closes on the 20-tick pulse (3 Hz), strokes only, steady under Reduce flashing and Reduced motion. In every frame of the pixel set; the analyser reads it. Not a register ask.
+
+body hit flash (Rendering's, white whole body for 0.12 s a hit), counted by proxy from the sim's hurt time, not from the register: worst 3 flash starts on one body in any 60 ticks over these runs
+  ai          normal   body flashes starting in 60 ticks: fighter 0 3, fighter 1 3
+  ai          reduced  body flashes starting in 60 ticks: fighter 0 3, fighter 1 3
+  (advisory: a body is a small part of the frame, and whether a flash that size counts is what the pixel analyser, half 2, decides)
+
+flash count passed: in no window of 60 ticks does the weighted register grant more than 2.5 of weight (1 under reduced flashing), more than 3 flashes of weight 0.5 or more (1 reduced) or more than 6 flashes (3 reduced) in 2 runs. This is the register's count of the sources that ask it; it is not a luminance measurement and not a clearance.
+
+== ai4long (after)
+ai         normal   seed 4      18000 ticks: 1269 asks, 941 granted, worst 6 in 60 ticks (the register's own figure), events damage 1191, beam_outcome 7, transform 4, building_fall 115, tier_up 4, shot_hit 80, shot_clash 9
+ai         reduced  seed 4      18000 ticks: 1609 asks,  84 granted, worst 3 in 60 ticks (the register's own figure), events damage 1191, beam_outcome 7, transform 4, building_fall 115, tier_up 4, shot_hit 80, shot_clash 9
+-- check-log.js
+scenario    mode       seed  ticks  asks  granted  weight/budget  big/cap  count/cap  result
+ai          normal        4  18000  1269      941       2.42/2.5      2/3        6/6  ok
+ai          reduced       4  18000  1609       84         1.00/1      1/1        3/3  ok
+
+flashes asked in these runs, by source (granted, refused): hard_cut 23/3, transform 6/2, biome_star 7/14, head_flash 36/56, beam 9/0, beam_clash 1/1, body_hit 548/1393, block 194/318, guard_flash 49/11, energy 42/19, cut_in_panel 15/3, explosion 86/14, shot_hit 5/17, cue_flare 2/2, charge_full 2/0
+
+NOT COUNTED TODAY (no ask in any log; the register cannot see them): none: every reserved source now asks
+  counted  body_hit: Rendering: the whole body white for 0.12 s on every hit (fighter_view.gd); the largest strobe risk at a mash's hit rate. Counted here by proxy from the sim's hurt time, and by the pixel analyser.
+  counted  head_flash: Rendering: 2 or 3 icon pulses at the head (flash_view.gd); one pulse in reduced motion. Pixels only.
+  counted  guard_flash: Rendering: the guard arc flaring on a perfect block. Pixels only.
+  counted  cue_flare: Rendering: a soft glow at the chest on four of Combat's cue poses. Pixels only.
+  counted  beam: Rendering: a signature beam's white core (beam_view.gd): one bright step up and one down. Pixels only.
+  counted  beam_clash: Rendering: the flare where two beams meet (beam_view.gd). Pixels only.
+  OUTSIDE   divider_slam: Camera's and UI's: the split divider's slam flash. Not Rendering's or VFX's; no register ask; pixels only.
+  OUTSIDE   glare: VFX's glare on the rival's glasses: steady for its hold, not a flash; listed so a reader knows it was considered.
+  OUTSIDE   recharge_ring: UI's launch marks (Legal RL-143, fx04): the plate's recharging ring, one step a second (1 Hz), a stroke with no brightness change. In every frame of the pixel set; the analyser reads it. Not a register ask.
+  OUTSIDE   tug_ring: UI's beam struggle tug ring (Legal RL-143, fx04): closes on the 20-tick pulse (3 Hz), strokes only, steady under Reduce flashing and Reduced motion. In every frame of the pixel set; the analyser reads it. Not a register ask.
+
+body hit flash (Rendering's, white whole body for 0.12 s a hit), counted by proxy from the sim's hurt time, not from the register: worst 5 flash starts on one body in any 60 ticks over these runs
+  ai          normal   body flashes starting in 60 ticks: fighter 0 5, fighter 1 5
+  ai          reduced  body flashes starting in 60 ticks: fighter 0 5, fighter 1 5
+  (advisory: a body is a small part of the frame, and whether a flash that size counts is what the pixel analyser, half 2, decides)
+
+flash count passed: in no window of 60 ticks does the weighted register grant more than 2.5 of weight (1 under reduced flashing), more than 3 flashes of weight 0.5 or more (1 reduced) or more than 6 flashes (3 reduced) in 2 runs. This is the register's count of the sources that ask it; it is not a luminance measurement and not a clearance.
+
+== dummy100long (after)
+ai         normal   seed 100    15000 ticks: 1048 asks, 794 granted, worst 6 in 60 ticks (the register's own figure), events damage 1087, beam_outcome 3, transform 4, building_fall 64, tier_up 4, shot_hit 36, shot_clash 6
+ai         reduced  seed 100    15000 ticks: 1435 asks,  53 granted, worst 3 in 60 ticks (the register's own figure), events damage 1087, beam_outcome 3, transform 4, building_fall 64, tier_up 4, shot_hit 36, shot_clash 6
+-- check-log.js
+scenario    mode       seed  ticks  asks  granted  weight/budget  big/cap  count/cap  result
+ai          normal      100  15000  1048      794       2.39/2.5      2/3        6/6  ok
+ai          reduced     100  15000  1435       53         1.00/1      1/1        3/3  ok
+
+flashes asked in these runs, by source (granted, refused): body_hit 482/1233, block 158/262, energy 27/12, guard_flash 41/5, head_flash 40/72, hard_cut 18/3, transform 4/4, biome_star 10/20, explosion 43/9, beam 5/0, cut_in_panel 10/10, mine 1/1, shot_hit 3/5, beam_clash 3/0, charge_full 2/0
+
+NOT COUNTED TODAY (no ask in any log; the register cannot see them): cue_flare
+  counted  body_hit: Rendering: the whole body white for 0.12 s on every hit (fighter_view.gd); the largest strobe risk at a mash's hit rate. Counted here by proxy from the sim's hurt time, and by the pixel analyser.
+  counted  head_flash: Rendering: 2 or 3 icon pulses at the head (flash_view.gd); one pulse in reduced motion. Pixels only.
+  counted  guard_flash: Rendering: the guard arc flaring on a perfect block. Pixels only.
+  UNCOUNTED cue_flare: Rendering: a soft glow at the chest on four of Combat's cue poses. Pixels only.
+  counted  beam: Rendering: a signature beam's white core (beam_view.gd): one bright step up and one down. Pixels only.
+  counted  beam_clash: Rendering: the flare where two beams meet (beam_view.gd). Pixels only.
+  OUTSIDE   divider_slam: Camera's and UI's: the split divider's slam flash. Not Rendering's or VFX's; no register ask; pixels only.
+  OUTSIDE   glare: VFX's glare on the rival's glasses: steady for its hold, not a flash; listed so a reader knows it was considered.
+  OUTSIDE   recharge_ring: UI's launch marks (Legal RL-143, fx04): the plate's recharging ring, one step a second (1 Hz), a stroke with no brightness change. In every frame of the pixel set; the analyser reads it. Not a register ask.
+  OUTSIDE   tug_ring: UI's beam struggle tug ring (Legal RL-143, fx04): closes on the 20-tick pulse (3 Hz), strokes only, steady under Reduce flashing and Reduced motion. In every frame of the pixel set; the analyser reads it. Not a register ask.
+
+body hit flash (Rendering's, white whole body for 0.12 s a hit), counted by proxy from the sim's hurt time, not from the register: worst 6 flash starts on one body in any 60 ticks over these runs
+  ai          normal   body flashes starting in 60 ticks: fighter 0 6, fighter 1 6
+  ai          reduced  body flashes starting in 60 ticks: fighter 0 6, fighter 1 6
+  (advisory: a body is a small part of the frame, and whether a flash that size counts is what the pixel analyser, half 2, decides)
+
+flash count passed: in no window of 60 ticks does the weighted register grant more than 2.5 of weight (1 under reduced flashing), more than 3 flashes of weight 0.5 or more (1 reduced) or more than 6 flashes (3 reduced) in 2 runs. This is the register's count of the sources that ask it; it is not a luminance measurement and not a clearance.

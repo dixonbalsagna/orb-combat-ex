@@ -1,0 +1,11 @@
+Partial run of hud_check (the keyboard words rules only) with two things broken on purpose in a scratch copy:
+the choice "Key only" respelled, and How to play dropping the keyboard's Beam line again. Both restored after.
+
+FAIL  keyboard words: the other choices on kb-solo are Attack keys, Tap and Key only
+FAIL  keyboard words: the other choices on kb-solo-swapped are Attack keys, Tap and Key only
+FAIL  keyboard words: the other choices on kb-shared-p1 are Attack keys, Tap and Key only
+FAIL  keyboard words: the other choices on kb-shared-p2 are Attack keys, Tap and Key only
+FAIL  keyboard words: How to play has the beam line in keys, and no Brace line about a stick
+FAIL  keyboard words: How to play on the shared keyboard names the strike key held toward them
+FAIL  keyboard words: on the shared keyboard the brace rows and the choices are in keys
+hud_check: 753 checks, 7 failed

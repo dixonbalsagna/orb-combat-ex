@@ -1,0 +1,98 @@
+extends SceneTree
+## Scratch probe (UI): which head flashes show, tick by tick, in Tools' staged clips. Same scene setup as tools/flash/flash_worst.gd, the inputs from FlashCapture.drive.
+## Args: -- --clips=collapse:12345:0,ai:104:0,ai:100:1  (scenario:seed:dummy, dummy 1 = PROTAGONIST against REFERENCE)  [--reduced]
+
+var main: Node
+var clips: Array = []
+var reduced: bool = false
+var ticks_arg: int = 0
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--clips="):
+			for c in a.trim_prefix("--clips=").split(",", false):
+				clips.append(c.split(":"))
+		elif a.begins_with("--ticks="):
+			ticks_arg = int(a.trim_prefix("--ticks="))
+		elif a == "--reduced":
+			reduced = true
+	var vpn := SubViewport.new()
+	vpn.size = Vector2i(1280, 720)
+	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vpn)
+	main = load("res://render/main.tscn").instantiate()
+	main.manual = true
+	vpn.add_child(main)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	await process_frame
+	var sv := SplitView.new()
+	main.split_view = sv
+	main.add_child(sv)
+	main._sync_split_options()
+	sv.attach(main)
+	main.host.vfx.auto_quality = false
+	main.host.vfx.destruction_enabled = true
+	var cap = FlashCapture.new(main)
+	for c in clips:
+		var sc: String = c[0]
+		var ai: Array = FlashCapture.AI_SLOTS[sc]
+		var su = {"slots": ["PROTAGONIST", "REFERENCE"]} if int(c[2]) == 1 else null
+		main.start_match(int(c[1]), {"p1": ai[0], "p2": ai[1]}, su)
+		var host: SimHost = main.host
+		host.vfx.force_reduced = reduced
+		main.ui_hud.opts["reduce_flashing"] = reduced
+		cap.scenario = sc
+		cap._held.clear()
+		host.release_all()
+		var total: int = ticks_arg if ticks_arg > 0 else (1500 if sc == "collapse" else 3600)
+		var prev: Array = ["", ""]
+		var since: Array = [0, 0]
+		var shown: Array = [{}, {}]   # id -> [times started, ticks on screen]
+		var pops: int = 0
+		var evs: Dictionary = {}
+		var cb := func(es: Array, _l):
+			for e in es:
+				if str(e.type) in ["region_stage", "region_broken", "brink_enter", "brink_exit", "rally", "boil_over", "damage", "facade_crack"]:
+					evs[str(e.type)] = int(evs.get(str(e.type), 0)) + 1
+		host.drained.connect(cb)
+		var was_up: Array = [false, false]
+		var guard: int = 0
+		while host.ticks < total and guard < total * 4 and not SimCore.ended(host.S):
+			cap.drive(sc, host.ticks, host.S)
+			main.frame(SimConst.DT)
+			guard += 1
+			for i in range(2):
+				var fv = main.fighter_views[i].flash_view
+				var cur: String = fv.cur
+				var up: bool = main.ui_hud.hub.crown_up(i)
+				if up and not was_up[i]:
+					pops += 1
+					print("POP %s %d  p%d tick %d (flash showing: %s)" % [sc, int(c[1]), i + 1, host.ticks, fv.cur])
+				was_up[i] = up
+				if cur != "":
+					if not shown[i].has(cur):
+						shown[i][cur] = [0, 0]
+					shown[i][cur][1] += 1
+				if cur != prev[i]:
+					if prev[i] != "":
+						print("EV %s %d  p%d %s %d..%d (%d ticks)" % [sc, int(c[1]), i + 1, prev[i], since[i], host.ticks - 1, host.ticks - since[i]])
+					if cur != "":
+						shown[i][cur][0] += 1
+						since[i] = host.ticks
+					prev[i] = cur
+		var line: String = "SUM %s %d%s%s: ticks %d, ring pops %d;" % [sc, int(c[1]), " dummy" if int(c[2]) == 1 else "", " reduced" if reduced else "", host.ticks, pops]
+		for i in range(2):
+			var parts: Array = []
+			var keys: Array = shown[i].keys()
+			keys.sort()
+			for k in keys:
+				parts.append("%s %dx %dt" % [k, shown[i][k][0], shown[i][k][1]])
+			line += "  p%d[%s]" % [i + 1, ", ".join(PackedStringArray(parts))]
+		host.drained.disconnect(cb)
+		print(line)
+		print("EVS ", sc, " ", c[1], " ", evs, " models ", main.ui_hud.hub.models.size())
+	quit(0)

@@ -1,0 +1,26 @@
+head-flash-ring: pixel windows (UI & UX, 2026-11-30)
+Web builds on f1f884fb: before = HEAD, after = HEAD plus the patch. Seed 4, AI against AI, 180 frames a window, 960x540.
+Tick below = ticks skipped (12540 or 17660) plus the frame number. One capture at a time, each started with fewer than 4 Godot jobs, load 50% or less and no other flash set.
+
+node tools/flash/analyse-frames.js <window>   (analysed at 480x270)
+window  mode     build   general  red  area-15%  2s-mem  dips  verdict | frames/s  load% before/after
+w12628  normal   before        0    0         0       0     0  PASS   |     0.87  41/50
+w12628  normal   after         0    0         0       0     0  PASS   |     0.88  28/29
+w12628  reduced  before        0    0         0       0     0  PASS   |     0.95  25/29
+w12628  reduced  after         0    0         0       0     0  PASS   |     0.93  27/44
+w17748  normal   before        0    0         0       0     0  PASS   |     0.71  17/20
+w17748  normal   after         0    0         0       0     0  PASS   |     0.72  10/28
+w17748  reduced  before        0    0         0       0     0  PASS   |     0.78  23/13
+w17748  reduced  after         0    0         0       0     0  PASS   |     0.84  9/15
+
+Before against after, every frame (a pixel differs when a channel differs by more than 8 of 255; 518400 pixels a frame). All other frames are byte-identical.
+window  mode     frames differing  ticks                                              most pixels in a frame
+w12628  normal   44                12635-12671, 12696-12701, 12704-12708              1500
+w12628  reduced  16                12635-12650                                        147
+w17748  normal   45                17755-17759, 17764-17777, 17786-17802, 17812-17820 818
+w17748  reduced  14                17755-17768                                        150
+
+What differs (read from crops):
+- reduced: only the three "hurt" marks over the head.
+- normal, 12635-12654 and 17755-17777: only the three "hurt" marks.
+- normal, later: other flash effects fall on different ticks (white body washes on a fighter, some now shown that were not and some the other way, and a faint ring), at 12655-12671, 12696-12708, 17786-17802 and 17812-17820.
