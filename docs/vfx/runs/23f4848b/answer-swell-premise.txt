@@ -1,0 +1,30 @@
+VFX, 2026-11-30: answer-swell, the premise checked before building. NOT BUILT.
+
+The brief: a stage-1 answer to a stage-3 beam looks thin, because "the beam's width reads its own stage"; swell it to its rival's over the count-in.
+
+Finding: no drawing reads a beam's stage. Widths come from the fighter's tier (in flight b.w = 24 + 9 x tier, sim/director/beam.gd fireBeam;
+in the struggle 26 + 8 x tier, render/core/beam_view.gd) times the fighter's own flavour (data/vfx/energy.json width_k) and, in a struggle,
+the push (never below 1). So there is nothing to swell: at equal tier the answer is already as wide.
+
+Measured: main 23f4848b, beam trial on (scratch tree), headless, the real fire-back (D holds from A's beam_fire), BeamView's body layer, world units.
+--- gap 3000, tier 2, ids PROTAGONIST v RIVAL
+in flight: slot 0 stage 3, sim w 42.0, drawn body 69.6 (len 1440, life 1.51)
+struggle: slot 0 stage 3, slot 1 stage 1; clash A slot 0, mid 0.500; drawn body A 69.6, D 66.7
+--- gap 3000, tier 4, ids PROTAGONIST v RIVAL
+in flight: slot 0 stage 3, sim w 60.0, drawn body 98.6 (len 1440, life 1.51)
+struggle: slot 0 stage 3, slot 1 stage 1; clash A slot 0, mid 0.500; drawn body A 95.4, D 91.3
+--- gap 6000, tier 2, ids PROTAGONIST v RIVAL
+in flight: slot 0 stage 3, sim w 42.0, drawn body 69.6 (len 1440, life 1.51)
+in flight: slot 1 stage 1, sim w 42.0, drawn body 66.7 (len 800, life 1.03)
+struggle: slot 0 stage 3, slot 1 stage 1; clash A slot 0, mid 0.500; drawn body A 69.6, D 66.7
+--- gap 6000, tier 4, ids PROTAGONIST v RIVAL
+in flight: slot 0 stage 3, sim w 60.0, drawn body 98.6 (len 1440, life 1.51)
+in flight: slot 1 stage 1, sim w 60.0, drawn body 94.4 (len 800, life 1.03)
+struggle: slot 0 stage 3, slot 1 stage 1; clash A slot 0, mid 0.500; drawn body A 95.4, D 91.3
+
+The 4% left between A and D is the flavour (protagonist 1.15, rival 1.1), not the stage.
+
+Found on the way, not changed: the hit reaches further than the beam is drawn at higher stages.
+The sim touches a body whose centre is within hw + 40 of the line (hw = 45 + 25 x (stage - 1): data/director/interrupts.json beamPlays.space).
+Drawn body half-width: 33 to 35 at tier 2, 46 to 49 at tier 4, whatever the stage. With a body about 34 across its middle (data/vfx/clash.json trial.body_r),
+a body is seen to meet the beam within about 68 to 83 of the line; the sim hits within 85 (stage 1), 135 (stage 3), 210 (stage 6).
