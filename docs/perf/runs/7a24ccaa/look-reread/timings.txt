@@ -1,0 +1,75 @@
+UNTRUSTED, marked afterwards: a Tools capture ran beside these from about 09:40 to 09:49 local (17:40 to 17:49 UTC). In "Graphics card" below, do not use: golden_cloud_atom_rain, orb_first_find, the second look-off figure (1.95) at High, and the Medium look-off figure (2.00).
+
+Look re-read: old aura (prev) against new aura (head) on one commit. Web build, headless Chrome 1280x720, vsync off; clash scene, seed 12345, the Protagonist looked.
+Paused = the same picture (tick 301) drawn 359 times. Added = look minus the mean of the two look-off runs of the same block. ms. Two rounds listed as r1 / r2.
+
+Built-in graphics: ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 vs_5_0 ps_5_0, D3D11)
+High: look off 13.28 13.29 / 13.26 13.24 mean; old build off 13.33; draws off 226 (old build 226)
+look                      added mean old | added mean new | new - old, mean | added p95 old | added p95 new | p99 old     | p99 new     | draws o/n | script o/n ms
+blue_jump_sparks          +1.0 / +0.9    | +0.6 / +0.6    | -0.4 / -0.3     | +0.8 / +1.3   | +0.4 / +1.1   | 16.8 / 31.1 | 30.4 / 30.7 | 227/227   | 0.074/0.070
+black_plasma_waves        +0.8 / +0.8    | +0.5 / +0.5    | -0.3 / -0.3     | +1.7 / +0.9   | +0.9 / +0.0   | 31.1 / 31.0 | 30.2 / 30.5 | 227/227   | 0.060/0.065
+golden_cloud_atom_rain    +0.2 / +0.2    | +0.2 / +0.2    | -0.1 / -0.1     | +0.0 / +0.3   | -0.2 / +0.4   | 16.6 / 16.6 | 14.3 / 29.9 | 227/227   | 0.055/0.062
+orb_first_find            +0.1 / +0.2    | +0.2 / +0.2    | +0.0 / -0.0     | -0.1 / -1.2   | +1.3 / -1.2   | 16.1 / 14.3 | 16.6 / 14.7 | 227/227   | 0.056/0.059
+Medium: look off 13.29 13.24 / 13.23 13.25 mean; old build off 13.25; draws off 226 (old build 226)
+look                      added mean old | added mean new | new - old, mean | added p95 old | added p95 new | p99 old     | p99 new     | draws o/n | script o/n ms
+blue_jump_sparks          +0.4 / +0.5    | +0.5 / +0.5    | +0.1 / +0.0     | -0.7 / -0.2   | -1.1 / +1.7   | 16.3 / 15.7 | 14.9 / 30.3 | 227/227   | 0.053/0.058
+black_plasma_waves        +0.4 / +0.4    | +0.4 / +0.4    | -0.0 / -0.1     | -1.1 / +1.3   | +0.6 / +0.8   | 16.2 / 16.6 | 30.3 / 16.4 | 227/227   | 0.053/0.064
+golden_cloud_atom_rain    +0.2 / +0.2    | +0.2 / +0.2    | -0.0 / -0.1     | -0.6 / +1.3   | +1.4 / +1.2   | 28.6 / 29.4 | 30.7 / 16.5 | 227/227   | 0.057/0.065
+orb_first_find            +0.2 / +0.2    | +0.2 / +0.2    | +0.0 / -0.0     | +0.3 / +1.1   | +0.4 / +0.7   | 29.2 / 16.7 | 16.8 / 16.3 | 227/227   | 0.060/0.068
+Low: look off 12.83 12.81 / 12.88 12.80 mean; old build off 12.81; draws off 226 (old build 226)
+look                      added mean old | added mean new | new - old, mean | added p95 old | added p95 new | p99 old     | p99 new     | draws o/n | script o/n ms
+blue_jump_sparks          +0.4 / +0.3    | +0.2 / +0.2    | -0.2 / -0.2     | -1.0 / -1.2   | +0.3 / +0.0   | 16.1 / 13.8 | 16.4 / 15.8 | 227/227   | 0.050/0.055
+black_plasma_waves        +0.4 / +0.4    | +0.3 / +0.2    | -0.1 / -0.1     | +0.0 / -1.0   | -0.1 / -1.3   | 16.6 / 15.9 | 16.7 / 14.0 | 227/227   | 0.050/0.047
+golden_cloud_atom_rain    +0.1 / +0.2    | +0.1 / +0.1    | -0.0 / -0.1     | +0.1 / -0.2   | +0.1 / -1.5   | 16.5 / 15.8 | 29.8 / 13.6 | 227/227   | 0.050/0.047
+orb_first_find            +0.1 / +0.1    | +0.1 / +0.1    | -0.0 / -0.0     | -0.2 / -1.4   | -0.2 / +0.2   | 16.0 / 14.6 | 16.0 / 16.2 | 227/227   | 0.047/0.050
+
+Graphics card: ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)
+High: look off 1.84 1.95 mean; old build off 1.71; draws off 226 (old build 226)
+look                      added mean old | added mean new | new - old, mean | added p95 old | added p95 new | p99 old     | p99 new     | draws o/n | script o/n ms
+blue_jump_sparks          -0.1           | -0.2           | -0.0            | -0.3          | -0.4          | 2.1         | 2.0         | 227/227   | 0.057/0.055
+black_plasma_waves        -0.2           | -0.1           | +0.0            | -0.3          | -0.3          | 2.0         | 2.2         | 227/227   | 0.051/0.056
+golden_cloud_atom_rain    -0.2           | -0.0           | +0.1            | -0.4          | -0.1          | 2.1         | 2.3         | 227/227   | 0.054/0.052
+orb_first_find            +0.0           | -0.1           | -0.1            | -0.0          | -0.1          | 2.7         | 2.3         | 227/227   | 0.060/0.062
+Medium: look off 2.00 mean; old build off -; draws off 226 (old build -)
+look                      added mean old | added mean new | new - old, mean | added p95 old | added p95 new | p99 old     | p99 new     | draws o/n | script o/n ms
+blue_jump_sparks          -              | -              | -               | -             | -             | -           | -           | -/-   | -/-
+black_plasma_waves        -              | -              | -               | -             | -             | -           | -           | -/-   | -/-
+golden_cloud_atom_rain    -              | -              | -               | -             | -             | -           | -           | -/-   | -/-
+orb_first_find            -              | -              | -               | -             | -             | -           | -           | -/-   | -/-
+
+Boot link on the player's own start (black_plasma_waves; the look's programs: asked at, built in, seconds / ms):
+igpu old 24 s: 1158 ms (blocked 1158) [all programs blocked 6304 ms of 52] | 23.9 s: 1172 ms (blocked 1172) [all programs blocked 6380 ms of 52] | 23.9 s: 1167 ms (blocked 1167) [all programs blocked 6360 ms of 52]
+igpu new 23.8 s: 1397 ms (blocked 1396) [all programs blocked 6570 ms of 52] | 24.3 s: 1406 ms (blocked 1406) [all programs blocked 6610 ms of 52] | 24.2 s: 1415 ms (blocked 1415) [all programs blocked 6605 ms of 52]
+dgpu old 22.4 s: 1109 ms (blocked 1109) [all programs blocked 6157 ms of 52] | 22.4 s: 1120 ms (blocked 1120) [all programs blocked 6268 ms of 52] | 22.3 s: 1121 ms (blocked 1121) [all programs blocked 6168 ms of 52]
+dgpu new 22.5 s: 1357 ms (blocked 1357) [all programs blocked 6454 ms of 52] | 22.7 s: 1391 ms (blocked 1391) [all programs blocked 6460 ms of 52] | 22.4 s: 1375 ms (blocked 1375) [all programs blocked 6418 ms of 52]
+
+First use on the player's own start (vsync on):
+run                                      first draw frame | worst in 2 s after | over 33 ms | look programs linked at | match start
+igpu-first-old-blue_jump_sparks                   19.8 ms |            29.3 ms |          0 |                  23.6 s | 29.0 s
+igpu-first-new-blue_jump_sparks                    9.7 ms |            28.5 ms |          0 |                  24.1 s | 29.9 s
+igpu-first-old-black_plasma_waves                 10.5 ms |            29.3 ms |          0 |                  24.2 s | 29.6 s
+igpu-first-new-black_plasma_waves                 15.6 ms |            27.4 ms |          0 |                  24.0 s | 29.7 s
+igpu-first-old-golden_cloud_atom_rain             18.1 ms |            27.4 ms |          0 |                  24.2 s | 29.8 s
+igpu-first-new-golden_cloud_atom_rain             17.9 ms |            27.4 ms |          0 |                  24.0 s | 29.6 s
+igpu-first-old-orb_first_find                     18.5 ms |            32.1 ms |          0 |                  24.0 s | 29.5 s
+igpu-first-new-orb_first_find                     15.6 ms |            29.9 ms |          0 |                  24.2 s | 29.6 s
+dgpu-first-old-blue_jump_sparks                   16.7 ms |            25.0 ms |          0 |                  22.3 s | 27.3 s
+dgpu-first-new-blue_jump_sparks                   12.5 ms |            20.9 ms |          0 |                  22.8 s | 28.1 s
+dgpu-first-old-black_plasma_waves                 16.7 ms |            25.1 ms |          0 |                  22.3 s | 27.5 s
+dgpu-first-new-black_plasma_waves                 16.7 ms |            25.1 ms |          0 |                  22.2 s | 27.5 s
+dgpu-first-old-golden_cloud_atom_rain             16.7 ms |            25.1 ms |          0 |                  22.5 s | 27.6 s
+dgpu-first-new-golden_cloud_atom_rain             12.5 ms |            25.0 ms |          0 |                  22.2 s | 27.5 s
+dgpu-first-old-orb_first_find                     12.6 ms |            25.0 ms |          0 |                  22.9 s | 27.9 s
+dgpu-first-new-orb_first_find                     16.6 ms |            25.1 ms |          0 |                  22.6 s | 27.9 s
+
+Capture hook start, programs linked before ready / after ready (first valid High run of round 1):
+new off                           all 32 / 19; the look's 0 / 0; moving first-draw worst - ms
+old off                           all 32 / 19; the look's 0 / 0; moving first-draw worst - ms
+old blue_jump_sparks              all 33 / 19; the look's 1 / 0; moving first-draw worst 515.8 ms
+new blue_jump_sparks              all 33 / 19; the look's 1 / 0; moving first-draw worst 498.3 ms
+old black_plasma_waves            all 33 / 19; the look's 1 / 0; moving first-draw worst 498.1 ms
+new black_plasma_waves            all 33 / 19; the look's 1 / 0; moving first-draw worst 531.1 ms
+old golden_cloud_atom_rain        all 33 / 19; the look's 1 / 0; moving first-draw worst 483.3 ms
+new golden_cloud_atom_rain        all 33 / 19; the look's 1 / 0; moving first-draw worst 498.5 ms
+old orb_first_find                all 33 / 19; the look's 1 / 0; moving first-draw worst 476.3 ms
+new orb_first_find                all 33 / 19; the look's 1 / 0; moving first-draw worst 482.3 ms

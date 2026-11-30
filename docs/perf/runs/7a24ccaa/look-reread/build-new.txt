@@ -1,0 +1,4 @@
+7a24ccaa36fbadb7df2dc6689c5afcb567ec3009
+docs/vfx/pending/look-cost/apply.patch (blob 92ea0c3e)
+docs/vfx/pending/look-cost/grant-tools-look-quality.patch (blob 1a539f88)
+docs/rendering/pending/look-warm/look-warm.diff (blob 6dc86ba6)

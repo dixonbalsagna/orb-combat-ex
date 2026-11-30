@@ -1,0 +1,81 @@
+L13: cost of the Look Profile trial (L3), web build of 31e7813d, headless Chrome 1280x720, vsync off; the clash scene, seed 12345, one fighter looked (the Protagonist).
+Paused = the same picture (tick 301) drawn 359 times. Added = look minus the mean of the two look-off runs beside it. ms.
+
+Built-in graphics: ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 vs_5_0 ps_5_0, D3D11)
+level   look                      mean   added | p95    added | p99   | draws (paused) | moving p50 | view script p50
+High    off-a                     13.30         |  14.1        |  14.7 |            226 |       26.7 | 14.9
+High    off-b                     13.28         |  13.8        |  16.4 |            226 |       26.4 | 15.0
+High    blue_jump_sparks          14.12   +0.84 |  15.3  +1.35 |  31.7 |            227 |       28.3 | 15.4
+High    black_plasma_waves        14.12   +0.83 |  15.1  +1.15 |  27.6 |            227 |       25.8 | 15.1
+High    golden_cloud_atom_rain    13.54   +0.25 |  16.0  +2.05 |  30.8 |            227 |       26.5 | 14.4
+High    orb_first_find            13.47   +0.19 |  14.1  +0.15 |  14.7 |            227 |       28.0 | 15.2
+Medium  off-a                     13.30         |  14.0        |  16.6 |            226 |       27.3 | 14.8
+Medium  off-b                     13.26         |  13.8        |  14.2 |            226 |       25.1 | 13.7
+Medium  blue_jump_sparks          13.74   +0.46 |  14.4  +0.50 |  14.9 |            227 |       26.5 | 14.6
+Medium  black_plasma_waves        13.77   +0.48 |  14.4  +0.50 |  15.6 |            227 |       25.5 | 14.3
+Medium  golden_cloud_atom_rain    13.39   +0.11 |  13.9  +0.00 |  14.4 |            227 |       22.8 | 13.3
+Medium  orb_first_find            13.44   +0.16 |  14.1  +0.20 |  15.7 |            227 |       23.4 | 13.6
+Low     off-a                     12.81         |  13.2        |  13.5 |            226 |       22.3 | 13.8
+Low     off-b                     12.81         |  14.7        |  16.4 |            226 |       22.5 | 13.6
+Low     blue_jump_sparks          13.20   +0.38 |  13.7  -0.25 |  13.8 |            227 |       24.6 | 14.7
+Low     black_plasma_waves        13.23   +0.42 |  13.7  -0.25 |  14.2 |            227 |       22.8 | 14.7
+Low     golden_cloud_atom_rain    12.99   +0.17 |  13.6  -0.35 |  30.5 |            227 |       22.9 | 14.1
+Low     orb_first_find            13.01   +0.20 |  14.0  +0.05 |  16.2 |            227 |       23.6 | 14.5
+
+Graphics card: ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)
+level   look                      mean   added | p95    added | p99   | draws (paused) | moving p50 | view script p50
+High    off-a                      1.82         |   2.2        |   2.6 |            226 |       19.0 | 11.4
+High    off-b                      1.97         |   2.4        |   2.7 |            226 |       19.0 | 11.3
+High    blue_jump_sparks           1.77   -0.12 |   2.0  -0.30 |   2.1 |            227 |       17.7 | 11.0
+High    black_plasma_waves         1.87   -0.03 |   2.4  +0.10 |   2.9 |            227 |       17.8 | 11.1
+High    golden_cloud_atom_rain     1.94   +0.04 |   2.5  +0.20 |   3.3 |            227 |       18.0 | 11.1
+High    orb_first_find             1.86   -0.03 |   2.2  -0.10 |   2.3 |            227 |       18.4 | 11.2
+Medium  off-a                      1.97         |   2.4        |   2.9 |            226 |       21.0 | 12.2
+Medium  off-b                      1.92         |   2.3        |   2.4 |            226 |       18.9 | 11.5
+Medium  blue_jump_sparks           1.88   -0.07 |   2.2  -0.15 |   2.3 |            227 |       21.1 | 12.4
+Medium  black_plasma_waves         1.99   +0.04 |   2.3  -0.05 |   2.5 |            227 |       18.8 | 11.5
+Medium  golden_cloud_atom_rain     2.11   +0.17 |   2.7  +0.35 |   2.9 |            227 |       18.9 | 11.5
+Medium  orb_first_find             1.84   -0.11 |   2.1  -0.25 |   2.4 |            227 |       19.0 | 11.7
+Low     off-a                      1.66         |   2.0        |   2.4 |            226 |       17.3 | 11.0
+Low     off-b                      1.60         |   1.8        |   2.1 |            226 |       18.9 | 11.4
+Low     blue_jump_sparks           1.60   -0.03 |   1.8  -0.10 |   1.9 |            227 |       16.8 | 11.0
+Low     black_plasma_waves         1.60   -0.03 |   1.8  -0.10 |   1.9 |            227 |       18.0 | 11.2
+Low     golden_cloud_atom_rain     1.61   -0.03 |   1.8  -0.10 |   2.1 |            227 |       18.0 | 11.1
+Low     orb_first_find             1.61   -0.02 |   1.8  -0.10 |   1.9 |            227 |       16.6 | 10.8
+
+Built-in graphics, High, two more rounds (follow-up; added = against that round's own look-off run):
+look                      added mean r1 / r2 | added p95 r1 / r2 | p99 r1 / r2
+off                       +0.00 / +0.00      | +0.00 / +0.00     | 16.2 / 16.3
+blue_jump_sparks          +0.85 / +0.86      | +0.90 / +1.00     | 31.0 / 31.1
+black_plasma_waves        +0.80 / +0.81      | +1.00 / +0.60     | 30.7 / 30.6
+golden_cloud_atom_rain    +0.19 / +0.24      | +0.50 / +0.50     | 16.6 / 30.0
+orb_first_find            +0.15 / +0.17      | +0.00 / +0.50     | 16.4 / 16.5
+prev                      -0.62 / -0.63      | -0.30 / -0.70     | 15.8 / 15.8
+
+The look's own script (a stopwatch round its per-pane update, 599 frames):
+script-igpu-blue_jump_sparks      0.052 ms a frame (652 calls in 599 frames; 460 frames drew it)
+script-igpu-black_plasma_waves    0.050 ms a frame (652 calls in 599 frames; 460 frames drew it)
+script-dgpu-black_plasma_waves    0.052 ms a frame (652 calls in 599 frames; 460 frames drew it)
+
+First use on the player's own start (vsync on; staged boot, then a match with the computer on both slots):
+run                                   look program linked | match start | first draw frame | worst in 2 s after | over 33 ms
+igpu-first-blue_jump_sparks                        21.8 s |      26.7 s |          16.7 ms |            25.1 ms | 0
+igpu-first-black_plasma_waves                      21.6 s |      26.4 s |          12.5 ms |            29.4 ms | 0
+igpu-first-golden_cloud_atom_rain                  21.5 s |      26.2 s |          16.7 ms |            25.1 ms | 0
+igpu-first-orb_first_find                          21.5 s |      26.2 s |          12.5 ms |            25.1 ms | 0
+dgpu-first-blue_jump_sparks                        21.6 s |      26.4 s |          12.4 ms |            25.0 ms | 0
+dgpu-first-black_plasma_waves                      21.5 s |      26.1 s |          16.7 ms |            29.2 ms | 0
+dgpu-first-golden_cloud_atom_rain                  21.2 s |      25.9 s |          12.5 ms |            29.2 ms | 0
+dgpu-first-orb_first_find                          21.0 s |      25.8 s |          16.5 ms |            29.2 ms | 0
+start-igpu-off                                       none |      24.0 s |                - |                  - | -   (the match's first 120 frames, worst 1792 ms at tick 0)
+start-igpu-blue_jump_sparks                        21.3 s |      26.1 s |          12.1 ms |            24.1 ms | 0   (the match's first 120 frames, worst 1873.1 ms at tick 0)
+start-dgpu-off                                       none |      24.8 s |                - |                  - | -   (the match's first 120 frames, worst 1885.6 ms at tick 0)
+start-dgpu-blue_jump_sparks                        21.1 s |      25.7 s |          17.9 ms |            30.0 ms | 0   (the match's first 120 frames, worst 1802.7 ms at tick 0)
+
+Look switch OFF: this build, this build with only the effect shaders as they were before, and the commit before L3 (paused mean ms, two rounds):
+igpu  head        13.23 / 13.26
+igpu  oldshaders  12.62 / 12.60
+igpu  prev        12.61 / 12.61
+dgpu  head        1.68 / 1.68
+dgpu  oldshaders  1.71 / 1.68
+dgpu  prev        1.67 / 1.68

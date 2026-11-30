@@ -1,0 +1,14 @@
+L13 counts (exact, load-independent). build 31e7813d vs 45edc1d3 (before L3), scene clash seed 12345, quality High, 1280x720, two panes; docs/perf/tools/look-cost/measure.mjs
+prev-off                       paused tick 301: look rects 0 draws 226 primitives 287686 | moving draws p50 283 mean 283.8 | look programs 0 of 48 linked
+head-off                       paused tick 301: look rects 0 draws 226 primitives 287686 | moving draws p50 283 mean 283.8 | look programs 0 of 48 linked
+head-orb_first_find            paused tick 301: look rects 2 draws 227 primitives 287686 | moving draws p50 283 mean 284.5 | look programs 1 of 49 linked
+head-blue_jump_sparks          paused tick 301: look rects 2 draws 227 primitives 287686 | moving draws p50 283 mean 284.5 | look programs 1 of 49 linked
+head-black_plasma_waves        paused tick 301: look rects 2 draws 227 primitives 287686 | moving draws p50 283 mean 284.5 | look programs 1 of 49 linked
+head-golden_cloud_atom_rain    paused tick 301: look rects 2 draws 227 primitives 287686 | moving draws p50 283 mean 284.5 | look programs 1 of 49 linked
+before-L3 vs switch off, same 60 ticks: draw difference [0]
+head-orb_first_find minus switch off, per sampled tick (draw difference, look rects): mean +0.70, max +2
+head-blue_jump_sparks minus switch off, per sampled tick (draw difference, look rects): mean +0.70, max +2
+head-black_plasma_waves minus switch off, per sampled tick (draw difference, look rects): mean +0.70, max +2
+head-golden_cloud_atom_rain minus switch off, per sampled tick (draw difference, look rects): mean +0.70, max +2
+player's own start, boot-on, 60 s untouched: 52 programs linked, look programs [{'t': 29672, 'look': True}]
+player's own start, boot-off, 60 s untouched: 51 programs linked, look programs []
