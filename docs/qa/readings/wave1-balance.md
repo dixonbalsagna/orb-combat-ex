@@ -6,33 +6,55 @@
 
 Tools: `qa/godot/wave_read.gd`, tabulated by `qa/wave-read.js`.
 
-## Interim (24 matches a cell)
+## Final (96 matches a cell, 576 matches; no errors, none cut off by the clock)
 
-Full table with every row and interval: `docs/qa/runs/b359275d/wave1/interim-table.md`. **Treat a gap under about 20 points as noise at this size.** The final table replaces it when the blocks are full (96 a cell).
+Full table with every row and interval: `docs/qa/runs/b359275d/wave1/final-table.md` (the first block alone: `interim-table.md`). At this size a gap under about 10 points is noise.
 
 | Measure (off -> on) | Easy | Medium | Hard |
 | :--- | :--- | :--- | :--- |
-| Match length median, s (band 360 to 480) | 670 -> 671 | 576 -> 569 | 598 -> 665 |
-| Reached the 660 s time cap | 71 -> 75% | 21 -> 13% | 33 -> 54% |
-| Share of match time running | 7.1 -> 4.8% | 9.9 -> 8.3% | 7.8 -> 7.2% |
-| Running spells that get away | 30 -> 20% | 30 -> 25% | 26 -> 24% |
-| Grabs a minute | 0.37 -> 0.41 | 1.44 -> 1.25 | 3.25 -> 2.09 |
-| Struggles a match | 2.8 -> 3.3 | 5.7 -> 4.4 | 7.5 -> 4.0 |
-| Struggles ending on time | 68 -> 87% | 52 -> 92% | 59 -> 95% |
-| Struggle won by the side ahead at the start | 57 -> 59% | 63 -> 76% | 76 -> 99% |
-| Beams left part-way or dodged, a match | 0.3 -> 6.7 | 0.2 -> 7.5 | 0.1 -> 8.3 |
-| Shots reaching a fighter that he dodges | 21 -> 5% | 18 -> 5% | 16 -> 5% |
-| Buildings fallen a match | 144 -> 27 | 123 -> 45 | 116 -> 93 |
+| Match length median, s (band 360 to 480) | 667 -> 671 | 559 -> 555 | 646 -> 665 |
+| Reached the 660 s time cap | 73 -> 79% | 17 -> 14% | 44 -> 60% |
+| Share of match time running | 6.8 -> 4.9% | 10.0 -> 7.8% | 7.8 -> 7.0% |
+| Running spells that get away | 26 -> 23% | 27 -> 25% | 25 -> 25% |
+| Grabs a minute | 0.41 -> 0.39 | 1.49 -> 1.33 | 3.22 -> 2.03 |
+| Struggles a match | 2.9 -> 3.4 | 5.1 -> 4.0 | 7.8 -> 3.7 |
+| Struggles ending on time | 61 -> 90% | 56 -> 92% | 54 -> 95% |
+| Struggle won by the side ahead at the start (row A) | 65 -> 60% | 61 -> 75% | 72 -> 97% |
+| The bigger beam stage starts ahead (row D) | 32% | 32% | 32% |
+| The bigger beam stage wins (row D) | 43% | 41% | 33% |
+| Beams left part-way or dodged, a match | 0.4 -> 6.0 | 0.3 -> 7.5 | 0.1 -> 7.6 |
+| Shots reaching a fighter that he dodges | 21 -> 4% | 17 -> 4% | 16 -> 4% |
+| Finisher openings from a turned back (flee rules on) | 88% | 77% | 51% |
+| Buildings fallen a match | 141 -> 30 | 121 -> 51 | 122 -> 89 |
+| Slot 0 wins (fair is 50) | 49 -> 55% | 49 -> 50% | 48 -> 54% |
+| PROTAGONIST wins (band 45 to 55) | 43 -> 39% | 47 -> 31% | 42 -> 44% |
 
-## What stood out (interim)
+## What stood out
 
-1. **Hard struggles are settled before they start:** the side ahead at the start won 91 of 92. Where the two beams' stages differ, the **bigger beam usually loses** (it wins 27% on Hard, 43 to 44% on Easy and Medium).
-2. **The computer on the brink runs.** With the flee rules on, 76 to 77% of finisher openings on Easy and Medium (52% on Hard) come from a brink fighter running with his back turned; it is the first opening of 83% of Medium matches. No KO landed on a turned back. The computer was never winded in 72 matches.
-3. **Destruction falls** by 60 to 80% on Easy and Medium. Which switch does it is being isolated.
-4. **The computer does not sidestep the ballistic shots.** To re-read after Encounter's seeker sidestep lands.
-5. **Length is over the band at every level, both ways.** Easy was already 670 s on 2026-11-20 (`cityhold-city-read.md`), so that is not new.
+1. **Hard struggles are settled before they start:** with the beam trial on, the side ahead at the start wins 97% on Hard (346 struggles). Where the beams' stages differ, **the bigger beam starts ahead only about 32% of the time** and usually loses.
+2. **The computer on the brink runs.** With the flee rules on, 88% (Easy), 77% (Medium) and 51% (Hard) of finisher openings come from a turned back, almost always while running; it is the first brink opening of 74% of Medium matches. The computer was never winded in 288 matches.
+3. **Destruction falls** by about 80% on Easy, 60% on Medium and 27% on Hard. The beam trial does it (below).
+4. **The computer does not sidestep the ballistic shots** (dodges 16 to 21% -> 4%). To re-read after Encounter's seeker sidestep lands.
+5. **Length is over the band at every level, both ways.** Easy was already 670 s on 2026-11-20 (`cityhold-city-read.md`), so that is not new. Hard reaches the time cap more often with the switches on (44 -> 60%).
+6. **The Protagonist loses more often than the Rival:** pooled over levels 43.8% (38 to 50) off and **37.8% (32 to 44) on**, under the 45 to 55 band; Medium on is 31%. The intervals off and on overlap, so that the switches cause it is not shown.
 
-**Not seen:** the computer never reaches for a grab from too far or into a full charge, so those protections do not show against it. The win split by slot and by fighter is too noisy to read at this size.
+No slot skew: slot 0 wins 48 to 55% in every cell. **Not seen:** the computer never reaches for a grab from too far or into a full charge, so those protections do not show against it. The brink-to-finish time (F6) was not recorded in these runs.
+
+## Destruction, one switch at a time
+
+Computer against computer, the same 12 seeds with each switch alone (`docs/qa/runs/b359275d/wave1/destruction-isolation.md`). **The drop is the beam trial.**
+
+| Buildings fallen a match (95%) | Easy | Medium |
+| :--- | :--- | :--- |
+| All off | 136 (115-160) | 118 (91-149) |
+| `beam_trial` alone | **37 (27-46)** | **61 (46-79)** |
+| `grab_charge` alone | 122 (90-157) | 127 (96-158) |
+| `ballistic_shots` alone | 122 (99-145) | 117 (83-156) |
+| `flee_rules` (with `ballistic_shots`, which it needs) | 118 (94-142) | 103 (72-140) |
+| `landmark_swing` alone | 141 (113-167) | 118 (82-159) |
+| All five on | 22 (15-31) | 47 (34-60) |
+
+Not isolated: what inside the beam trial does it (struggles ending on time, so no carve, is Game Design's guess; the computer also no longer fires the old travelling beam).
 
 ## Limits
 

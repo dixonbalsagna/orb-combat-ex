@@ -1,5 +1,6 @@
 // Tabulates qa/godot/wave_read.gd's runs (combat overhaul wave 1, EP 2026-11-30): every level with the trial switches off and on, side by side.
 //   node qa/wave-read.js <folder of chunk files named b<block>_<level>_<off|on>_<default|swap>_<k>.out> [--blocks=1,2] > table.md
+//   ... --scripts=<folder of files named <script>_<scr|scr-off>_hard_<arm>_<k>.out> : after it, the struggle rows for the scripted player in slot 0 (wave_read.gd --script)
 //   ... --iso=<folder of files named <switch>_<level>_default_<k>.out> : after it, buildings fallen with one switch on at a time, beside block 1's off and on runs of the same seeds (default arm)
 // Shares carry Wilson 95% intervals; medians and per-minute rates a bootstrap 95% over matches. A match the wall clock ended is dropped and counted as invalid.
 const fs = require('fs'), path = require('path');
@@ -61,6 +62,7 @@ row('back turned / winded a match (flee rules)', ms => `${per(ms, m => m.turned[
 row('brink openings that came from a turned back (flee rules)', ms => { const b = ms.flatMap(m => m.brinkOpens); return pct(b.filter(x => x.turned).length, b.length); });
 row('... of those, he was running at the time', ms => { const b = ms.flatMap(m => m.brinkOpens).filter(x => x.turned); return pct(b.filter(x => x.ran).length, b.length); });
 row('matches whose first brink opening was a turned back', ms => pct(ms.filter(m => m.brinkOpens[0] && m.brinkOpens[0].turned).length, ms.length));
+row("KO within 60 s of the loser's last entry to the brink (F6: at least 90%; only runs that record it)",ms => { const k = ms.filter(m => m.ko && m.brinkIn); const t = k.map(m => { const e = m.brinkIn.filter(b => b[0] === m.ko.loser && b[1] === 'enter').pop(); return e ? m.T - e[2] : null; }).filter(x => x !== null); return t.length ? `${pct(t.filter(x => x <= 60).length, t.length)}; median ${q(t, 0.5).toFixed(0)} s` : '-'; });
 row('**GRABS** tries a minute (both)', ms => rate(ms, m => m.grabs.length));
 row('... how a try ends', ms => top(tally(ms.flatMap(m => m.grabs.map(g => g[2]))), 8));
 row('**BEAMS** fired a match (both)', ms => per(ms, m => m.beamFire[0] + m.beamFire[1]));
@@ -72,6 +74,7 @@ row('... ends', ms => top(tally(ms.flatMap(m => m.struggles.map(s => s.how))), 5
 row('... starting point, share toward the favoured side: median / most one-sided', ms => { const s = ms.flatMap(m => m.struggles).map(x => Math.abs(x.mid - 0.5) + 0.5); return s.length ? `${q(s, 0.5).toFixed(3)} / ${Math.max(...s).toFixed(3)}` : '-'; });
 row('... won by the side favoured at the start (draws and even starts apart)', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.winner >= 0 && Math.abs(x.mid - 0.5) > 0.0005); return pct(s.filter(x => x.winner === (x.mid > 0.5 ? x.a : 1 - x.a)).length, s.length); });
 row('... won by the bigger beam stage (where the stages differ)', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.winner >= 0 && x.stage[0] !== x.stage[1] && x.stage[0] > 0 && x.stage[1] > 0); return pct(s.filter(x => (x.winner === x.a) === (x.stage[0] > x.stage[1])).length, s.length); });
+row('... the bigger beam stage starts ahead (row D\'s check: every one after the build)', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.stage[0] !== x.stage[1] && x.stage[0] > 0 && x.stage[1] > 0); return s.length ? pct(s.filter(x => Math.abs(x.mid - 0.5) > 0.0005 && (x.mid > 0.5) === (x.stage[0] > x.stage[1])).length, s.length) : '-'; });
 row('... won by the one who fired first', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.winner >= 0); return pct(s.filter(x => x.winner === x.a).length, s.length); });
 row('... won by the higher tier (where tiers differ)', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.winner >= 0 && x.tier[0] !== x.tier[1]); return pct(s.filter(x => (x.winner === x.a) === (x.tier[0] > x.tier[1])).length, s.length); });
 row('**SHOTS** fired a match (both)', ms => per(ms, m => sum(m.shots, s => sum(Object.entries(s).filter(([k]) => k.endsWith('.fire')), e => e[1]))));
@@ -87,7 +90,7 @@ row('world swings a match; of them from a launch', ms => `${per(ms, m => m.swing
 console.log(`Runs: ${runs.length}; data hashes: ${Object.entries(hashes).map(([k, v]) => `${k} (${v})`).join(', ')}. Matches the wall clock ended (dropped): ${invalid}.\n`);
 console.log('| Measure | ' + order.map(k => k.replace('_', ' ')).join(' | ') + ' |');
 console.log('| :--- |' + order.map(() => ' :--- |').join(''));
-for (const r of rows) console.log('| ' + r.join(' | ') + ' |');
+for (const r of rows) if (!r.slice(1).every(v => v === '-')) console.log('| ' + r.join(' | ') + ' |');   // a row no run records is left out
 
 const iso = (process.argv.find(a => a.startsWith('--iso=')) || '').slice(6);
 if (iso) {
@@ -109,9 +112,34 @@ if (iso) {
     for (const [label, all, want] of sets) {
       for (const x of all.filter(a => a.run)) { const on = Object.entries(x.run.on).filter(([, v]) => v).map(([k]) => k).sort().join(); if (on !== [...want].sort().join()) throw new Error(`${label} ${level}: the run read on = ${on}`); }
       const ms = all.filter(a => !a.run && !a.walled);
+      if (!ms.length) continue;
       const f = s => sum(s, m => m.falls) / s.length; const [a, b] = boot(ms, f);
       let end = 0, bld = 0; for (const m of ms) for (const s of m.shots) for (const [k, v] of Object.entries(s)) if (k.includes('.end.')) { end += v; if (k.endsWith('.end.building')) bld += v; }
       console.log(`| ${label} | ${ms.length} | ${f(ms).toFixed(0)} (${a.toFixed(0)}-${b.toFixed(0)}) | ${(sum(ms, m => m.buildingHits) / ms.length).toFixed(1)} | ${share(bld, end)} | ${q(ms.map(m => m.T), 0.5).toFixed(0)} |`);
     }
+  }
+}
+
+const sc = (process.argv.find(a => a.startsWith('--scripts=')) || '').slice(10);
+if (sc && fs.existsSync(sc)) {
+  const groups = {};
+  for (const f of fs.readdirSync(sc).sort()) {
+    const m = /^(surge|surgehold|still|human|hold)_(scr|scr-off|scr-hold)_hard_(default|swap)_(\d+)\.out$/.exec(f);
+    if (!m) continue;
+    const g = groups[m[1] + ' ' + m[2]] || (groups[m[1] + ' ' + m[2]] = []);
+    for (const l of fs.readFileSync(path.join(sc, f), 'utf8').split('\n')) if (l.startsWith('WAVE ')) g.push(JSON.parse(l.slice(5)));
+    else if (l.startsWith('WAVE_RUN ')) { const r = JSON.parse(l.slice(9)); if (Object.values(r.on).some(v => v !== (m[2] !== 'scr-off'))) throw new Error(f + ': switches read the other way'); }
+  }
+  console.log('\n**Scripted player (slot 0) against Hard, struggles only** (rows B, C, E, F of docs/design/wave1-balance-read.md; presses are the sim\'s own surge cues: sharp / plain / stray a struggle)\n\n| Script, switches | matches | struggles | presses | script wins, all (draws apart) | wins, starting behind by up to 0.10 | wins, starting behind at all | draws | equal beams (same stage and tier) |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |');
+  for (const [k, ms] of Object.entries(groups)) {
+    const s = ms.flatMap(m => m.struggles).filter(x => x.winner !== -2);
+    const d = s.filter(x => x.winner >= 0);
+    const share0 = x => (x.a === 0 ? x.mid : 1 - x.mid);
+    const win = list => pct(list.filter(x => x.winner === 0).length, list.length);
+    const name = k.replace(' scr-off', ', switches off').replace(' scr-hold', ', on, computer never surges').replace(' scr', ', on');
+    const per = key => (sum(s, x => x.press[0][key] || 0) / Math.max(1, s.length)).toFixed(1);
+    const eq = s.filter(x => x.stage[0] === x.stage[1] && x.tier[0] === x.tier[1]);
+    const behind10 = d.filter(x => share0(x) < 0.5 && share0(x) >= 0.4);
+    console.log(`| ${name} | ${ms.length} | ${s.length} | ${per('sharp')} / ${per('surge')} / ${per('stray')} | ${win(d)} | ${win(behind10)} | ${win(d.filter(x => share0(x) < 0.5))} | ${s.length - d.length} | ${eq.length ? `script ${eq.filter(x => x.winner === 0).length}, computer ${eq.filter(x => x.winner === 1).length}, drawn ${eq.filter(x => x.winner === -1).length}` : '-'} |`);
   }
 }
