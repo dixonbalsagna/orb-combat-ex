@@ -1,0 +1,20 @@
+VFX, 2026-11-30, main 3b566948: Tools capture-web.mjs, signaturedummy RIVAL v REFERENCE, seed 12345, 960x540, ticks 4841-5040 (frame N = tick 4840+N). w-slow: a new groove heat grown in over 12 ticks (scratch); w-off: no heat glow (scratch).
+nopanel-nor exit 0
+done
+w-main capture exit 0 frames 200
+frames 200  verdict FAIL  primary 2.5  area-15% 2.5  2s-memory 3.5  general 2.5  red 0
+general: worst 2.5 at tick 119; 8 counted-area changes; worst second ticks +119 -161 +167 -172 +173
+  -85(6%,x1.3) +119(6%,x1.2) +147(25%,x2.5) +159(12%,x1.5) -161(10%,x2.3) +167(15%,x2.6) -172(18%,x1.9) +173(10%,x4.0)
+w-slow capture exit 0 frames 200
+frames 200  verdict FAIL  primary 3.5  area-15% 3.5  2s-memory 3  general 3.5  red 0
+general: worst 3.5 at tick 119; 9 counted-area changes; worst second ticks +119 -147 +154 -162 +169 -171 +173
+  +69(6%,x1.0) -90(6%,x1.0) +119(6%,x1.2) -147(10%,x2.1) +154(11%,x3.5) -162(15%,x2.3) +169(14%,x1.3) -171(17%,x2.3) +173(10%,x4.0)
+w-off capture exit 0 frames 200
+frames 200  verdict PASS  primary 2.5  area-15% 2.5  2s-memory 1  general 2.5  red 0
+general: worst 2.5 at tick 119; 7 counted-area changes; worst second ticks +119 -147 +159 -162 +173
+  -85(6%,x1.4) +119(6%,x1.2) -147(10%,x2.2) +159(10%,x1.3) -162(11%,x2.1) -169(22%,x3.1) +173(9%,x4.0)
+w-main-red capture exit 0 frames 200
+frames 200  verdict PASS  primary 1.5  area-15% 1.5  2s-memory 1.5  general 1.5  red 0
+general: worst 1.5 at tick 147; 7 counted-area changes; worst second ticks +147 -158 +173
+  -90(6%,x1.0) +147(11%,x1.8) -158(14%,x1.2) -162(8%,x1.2) -169(19%,x3.1) +173(9%,x3.3) +182(11%,x3.7)
+done
