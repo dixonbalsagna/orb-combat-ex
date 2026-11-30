@@ -2,140 +2,151 @@
 
 A one-page toy that gives a rough preview of a fighter who grows across campaign runs. Open `index.html` in Chrome by double-click. Nothing to install, nothing leaves the PC, and it reads and writes no game file.
 
-Built for Orb's asks of 2026-11-29 and 2026-11-30 (`docs/ep/vision.md`: the grown-fighter words, and hair, transformation cosmetics and size), to the EP's directive `docs/ep/briefs/character-toy-directive.md` and the outline `docs/ep/proposals/custom-character-toy-outline.md`. Made with AI assistance (Claude). This is sitting 1 of 3.
+Built for Orb's asks of 2026-11-29 and 2026-11-30 (`docs/ep/vision.md`: the grown-fighter words; hair, transformation cosmetics and size; the campaign map and progression), to the EP's directive `docs/ep/briefs/character-toy-directive.md` and the outline `docs/ep/proposals/custom-character-toy-outline.md`. Made with AI assistance (Claude).
 
-**Every name, price, budget and gate in it is a placeholder for Orb to react to. None of it is balance, and none of it is in the game.**
+**Every name, price, budget, gate and fight result in it is a placeholder for Orb to react to. None of it is balance, and none of it is in the game.** Where it would live in the game is in `docs/ep/proposals/character-toy-to-game.md`.
 
-## What you do with it
+## The three tabs
 
-1. **Visit a place.** Three buttons under the picture: the Dojo, the Ancient temple and the High-tech training laboratory. Each offers three cards.
-2. **Point at a card.** The picture and the sheet show your fighter as they would be with that change. On the card, what you have now is struck through and what you would get is in bold. Rows that would change are marked on the sheet.
-3. **Take one,** or press **Dismiss all three** to be shown three new ones, or **Leave**. Leaving counts as a dismiss, because coming back shows three new cards. While cards are open the three places are greyed out.
-4. **Watch the sheet.** It lists the fighter in plain words, one row a system.
+| Tab | What it shows | What you do there |
+| :--- | :--- | :--- |
+| **Campaign** | A branching route from the first mission to the boss, and a table of every playthrough so far | Click a lit place to go there, or let the toy play by its rule |
+| **Fighter** | Your fighter with their aura, a beam and a blast; the hair controls; three places to try freely | Change the hair; try cards outside the campaign; step through the transformation levels |
+| **Moves** | Two stick figures and two buildings | Press a move to see it acted out on a dummy |
 
-| Place | Offers changes to |
-| :--- | :--- |
-| Dojo (Chalkline Hall) | Fighting style, grabs, the melee finisher, each transformation level's look and size, the next transformation level |
-| Ancient temple (The Still Terrace) | The energy look (aura, beam and blast), the special energy attack, the signature, the energy finisher |
-| High-tech training laboratory (The Gauge House) | Fighting style, grabs, the special energy attack, the signature, both finishers. Its third card is always a wildcard |
+The right-hand side is always there: the run, the transformation ladder, the sheet (the fighter in plain words), how you end a fight, and save and load.
 
-The names in brackets are Narrative's placeholders, not canon.
+## Playing the campaign
 
-**The wildcard** is either a card from any system at all (including ones the laboratory doesn't teach), or one card that makes two changes at once. That is the stand-in's reading, not Orb's ruling.
+1. **Click the first mission.** A fight is settled at once by one roll: the more your fighter has grown, the better the chance. The toy says what the chance was.
+2. **A win gives a reward:** a choice of two cards for one system. Take one, or take nothing.
+3. **Then choose where to go next.** Each place leads to the ones beside it in the next column. Point at any place to see what it may give.
+   - **A fight (F):** two cards for the system it names, if you win.
+   - **The Dojo (D):** fighting style, grabs, the melee finisher, each transformation level's look, size, and the next transformation level.
+   - **The Ancient temple (T):** the energy look, the special energy attack, the signature, the energy finisher.
+   - **The High-tech training laboratory (L):** style, grabs, the special attack, the signature, both finishers, and a wildcard as its third card.
+4. **At a place, three cards.** Point at one to see it on your fighter. Take one, press **Dismiss all three** for three new ones, or **Leave**.
+5. **The boss (B)** ends the playthrough, won or lost. A win gives three cards from any system. The next playthrough then starts on a new route, harder than the last for the first nine playthroughs.
 
-## The other controls
+**Automatic play.** "Auto: one step", "Auto: finish this playthrough" and "Auto: play N more" let the toy play by a stated rule: go where there is most room to grow; take a transformation level when it is offered; otherwise take the card that adds most to a budget without straining it; otherwise a look; otherwise nothing. It is seeded, so the same seed plays out the same way.
 
-- **Hair** (under the three places, while no cards are open): pick a style, then that style's own options. Each of the six styles has a different set: length, volume, spikes or curl, and which partings it allows. Colour and highlight are open to all.
-- **Playthrough** and **Feat done:** pretend how far the player is. On playthrough 1 no place offers anything to do with transforming. From playthrough 2, with the feat ticked, the Dojo always offers level 1. Levels 2 and 3 open on playthroughs 3 and 4. Turning the playthrough back, or unticking the feat, locks the levels again and closes any open cards. When each level opens is a placeholder: Orb's words were "not my final call".
-- **Transformations:** the ladder. Press an unlocked level to see it on the fighter.
-- **Seed, New run, Undo:** the same seed and the same clicks always give the same offers. Undo steps back one click at a time, and brings back the cards that were open.
-- **Pin the beam:** unticked, the aura picks the beam, so a new aura can mean a new beam. Ticked, the beam keeps its shape and takes only the new look, and you may choose the shape yourself. Changing either closes any open cards.
-- **End the fight with:** energy finisher, melee finisher, or a plain last hit. The player chooses; any attack may end a fight.
-- **Save and load** (closed until you click it): Save file, the file chooser, Use this text and Copy. The fighter is a small text file.
+**The table under the map** has one row a playthrough: the route taken, what was taken at each stop (point at a mark), whether the boss was beaten, the transformation level, and how much of the budget is used. **See the fighter** shows that playthrough's fighter as they stood at the boss; **Back to now** returns.
 
-Adding `?seed=7` to the address opens on that seed.
+**Transformations and the campaign.** Nothing to do with transforming is offered on a first playthrough. Beating the boss is the toy's stand-in for the feat. After that, the Dojo offers level 1 from playthrough 2, level 2 from playthrough 3 and level 3 from playthrough 4. Orb's words on the gate were "not my final call".
 
-## What a transformation level changes
+## The build: budgets, strain and the shelf
 
-Each of the three levels has its own look, and the Dojo's cards change it once the level is unlocked:
+Game Design's rules (`docs/design/character-toy-budget.md`) and Combat's parts and prices (`docs/combat/character-toy-lists.md`):
 
-- **Aura:** one change (it swells, turns stormy, goes still, gains a crown of light, and so on).
-- **Hair:** one change of shape (stands up, grows longer, thickens, highlights light up, smooths down) and, if you take it, a change of colour.
-- **Body pieces:** up to three a level, from nine: glowing ki armour on the chest, ki armour on the forearms and shins, crystals growing from the shoulders, along the forearms or at the brow, glowing marks, shining eyes, a mantle of light, a broken ring behind the head.
-- **Size:** each "stands bigger" card is one step for that level and the levels above it. Each step adds half as much as the one before, and the top is 15% bigger than base.
+- **One budget a build track:** fighting style and size 10, grabs 14, special energy attack 10, signature 8, each finisher 6. Every part has a price from 1 to 4. The sheet shows "uses 7 of 14" on each row.
+- **A card is never hidden for costing too much.** It says "over by 1".
+- **Up to two points over is carried strained:** that track's moves would cost 10% more energy a point. The sheet says so, and offers ways to ease it.
+- **More than two over: make room first.** The card lists what can be shelved in that track. A part or technique you shelve is kept on **the shelf** (a row on the sheet) and can be put back later if it fits inside the budget; the sheet then also offers what to shelve to free its place. A size step, a leaning or a lock is given up, not shelved.
+- **Grabs** are one catch, one hold and one release. The ankle wheel needs the leg catch or the dive catch; the building send needs the wheel. Up to three grabs.
+- **The special energy attack** is a base (two mines, four traps, four thrown shots) and up to three techniques. One way of moving and one way of multiplying at most, and the techniques' trade-offs may not stack past Game Design's bounds.
+- **The signature and the finishers** are a kind and a few parts. A re-roll of a part is free; locking a part costs 1; every kind costs the same.
+- **The fighting style** costs a point for each leaning moved away from its base style. **Size** shares its budget: a step is 1, and it is offered only at the Dojo, once level 1 is open.
 
-Levels stack: level 2 wears level 1's changes too.
+## The look
 
-**Size is on screen only.** The sheet says so. Size in the fight (reach, how big a target you are) is possible and comes after the alpha; see the look spec, section 13.
+- **Energy:** one recipe draws the aura, the beam and the blast. A new aura can mean a new beam, unless you tick **Pin the beam**.
+- **Hair:** four styles as a proof of concept (Spiked, Curls, Tied tail, Long and loose). Each has its own options at base. At each transformation level it has its own shape from that style's list (spikes fan out or gather into a crest; the tail splits or comes loose; curls bloom; long hair gathers into a crown), its own motion, colour, glow, and a step or two either way on its own sliders. The strip of four heads shows base to level 3 side by side; click one to change that level.
+- **Each transformation level** also has one change to the aura and up to three body pieces: glowing ki armour, crystals growing from the shoulders, forearms or brow, marks, shining eyes, a mantle, a broken ring behind the head.
+- **Size** is how big the last form gets: up to 15% bigger, with each rise from level to level half the one before. **On screen only.** Size in the fight is possible and comes after the alpha.
 
 ## The look that is never made
 
-Legal's rule (RL-310), judged on the whole look at every transformation level: **gold, white or silver hair, standing up or grown longer, with a matching flame-like aura.** Any two are fine. All three together are never offered and can't be reached.
+Legal's rule (RL-310, with RL-317), judged on the whole look **at base and at every transformation level**: **gold, white or silver hair, standing up or grown longer, with a matching flame-like aura.** Any two are fine. All three together are never offered and can't be reached.
+
+- **Standing up counts however it got there:** the Spiked style at any setting, three spikes or more, or a level that raises the hair (a shape that lifts it, a motion that lifts or floats it, or more spikes at that level).
+- **Grown longer** is a level whose shape or length slider makes the hair longer than at base.
+- **The aura's colour is judged as it is drawn,** not by its name: a rainbow or a shifted colour that comes out gold in places counts as gold. Legal accepted the lists of what is flame-like and what matches; they are data (`guard` in the catalogue).
+- **Highlights don't count** while they are thin streaks. A glow keeps the hair's own colour.
+
+How the toy enforces it:
 
 - **Cards:** one that would complete it is held back and another is dealt. A line under the cards says which and why.
-- **Hair controls:** a pick that would complete it is greyed out and marked "never with this look".
-- **A loaded file** that has it is changed on loading (the hair's colour change is dropped first, then its rise), and the toy says so.
-- **The sheet's last row, "Never made",** says which levels already have two of the three.
+- **Hair controls:** a choice that would complete it is greyed out and marked "never with this look". A slider that would complete it goes back where it was, and the toy says why.
+- **A new fighter** never starts with it: if the first draw has it, the hair's colour is drawn again.
+- **A loaded file** that has it is changed on loading, and the toy says so.
+- **The sheet's last row, "Never made",** says whether the base look or any level already has two of the three.
 
-What counts as "flame-like" and as "matching" is the stand-in's reading, kept as data (`guard` in the catalogue) for Legal to correct: a shell, cloud, filaments or sparks that jump, rise, ripple, breathe or cling; gold hair matches gold, ember, molten and coral auras; white and silver hair match moonlight, glacier and azure.
+## The Moves tab
 
-## What sitting 1 does not have
+Each button plays one move, put together from the parts the sheet lists: the fighting style (five blows drawn from its leanings), each grab (its catch, its hold, its release), the special energy attack with its techniques, the signature, and the two finishers. Change a part and the same button plays differently. The caption says what each beat is. The poses are the toy's own stand-ins, a few numbers each; they are not the game's animation.
 
-- **No Play buttons.** Grabs, the special attack, the signature, the finishers and the fighting style are shown in words and bars. Acting them out on a dummy is sitting 2.
-- **No dummy and no buildings on the stage** yet, for the same reason.
-- **The directors' lists are not in yet.** Combat's parts and prices, Game Design's budgets, make-room step and shelf, and Animation's poses arrive in sitting 2. Narrative's venue names and Legal's rulings on the homing mine and the look above are in.
-- **No preview on a route map.** The toy has three buttons, not a map.
+## Other controls
 
-## How it is put together
+- **Playthrough and Feat done** can be set by hand, to skip ahead. Turning them back locks the levels again.
+- **Seed, New run, Undo:** the same seed and the same clicks give the same cards and the same fights. Undo steps back one click.
+- **End the fight with:** energy finisher, melee finisher or a plain last hit. The player chooses; any attack may end a fight. The next fight you win on the map ends that way.
+- **Save and load** (closed until you click it): Save file, the file chooser, Use this text and Copy. The file carries the fighter, the route, the shelf and every finished playthrough.
 
-- **One shape for every system.** A track is a base, a few parts and a few technique slots, saved as catalogue ids and whole numbers. The Dojo's cards and the temple's cards are made by the same code from different tracks.
-- **The catalogue is data.** The block marked `id="toy"` in `index.html` holds the venues, tracks, parts, techniques, prices, budgets, gates, hair styles and colours, the size curve, the guard and the aura-to-beam table. Changing a price or adding a part is an edit to that block only.
-- **Look and build are kept apart** (look spec, section 13). The look is drawn only: energy, hair and each level's look. The build is what the fighter can do, inside a budget. The transformation level and any extra budget belong to the campaign's record, not the fighter.
-- **Offers are seeded.** One stream of random numbers per run; every card, and every random choice inside a card, draws from it in order.
-- **A card holds the whole fighter as they would be.** Pointing at it shows that fighter; taking it swaps them in.
-- **The beam follows the aura.** Each energy shape and behaviour leans toward beam families and toward steps of width, reach and sweep. The leans of the recipe's layers are added up, the highest family wins, and the steps are made to sum to zero. No random draw. Colours and materials don't count.
-- **Budgets.** Each grab, the special attack, the signature and each finisher has a budget. A part or technique has a price, a tuned step up costs a point, a step down frees one. A "deeper training" card adds a point of budget; it is marked as campaign power, because whether that carries into versus is an open question.
-- **The fighting style costs nothing.** A lean toward one thing is a lean away from another.
-- **Size is a table per level, written out in full** in thousandths (for example 1000, 1075, 1113, 1131), worked out from the steps when a card is taken. That is the shape Simulation asked for.
-- **The picture eases** toward a new look over a fraction of a second. Sizes, speeds and colours slide; a change of shape or material is at once.
+Adding `?seed=7` to the address opens on that seed; `?tab=fighter` or `?tab=play` opens on that tab.
 
 ## The save format
 
-The file is the look spec's made fighter (a look and a build under one name), plus a block of the toy's own:
+The look spec's made fighter (a look and a build under one name), plus the campaign's own record:
 
 ```json
 {
   "schema": "fighter.made/1", "id": "made_00001", "name": "Unnamed fighter", "base": "PROTAGONIST", "beamFrom": "aura",
   "look":  { "schema": "look.profile/1", "id": "lp_0a1b2c3d", "parts": {
                "energy": { "v": 1, "trail": 0.25, "layers": [ ] },
-               "hair":   { "v": 1, "picks": { "style": "hair_spiked", "parting": "part_none", "colour": "hc_black", "highlight": "none" }, "tune": { "length": 1, "volume": 2, "spikes": 3 } },
-               "_forms": { "v": 1, "levels": [ { "level": 1, "aura": "form_aura_swell", "hair": "form_hair_rise", "hairColour": "none", "layers": [ "form_layer_ki_chest" ] } ] } } },
-  "build": { "schema": "fighter.build/1", "base": "PROTAGONIST", "picks": { }, "tune": { "size": { "steps": [1, 0, 0], "table": [1000, 1075, 1075, 1075] } } },
-  "toy":   { "seed": 1, "playthrough": 1, "feat": false, "level": 0, "grown": { }, "taken": [ ] }
+               "hair":   { "v": 1, "picks": { "style": "hair_spiked", "parting": "part_none", "colour": "hc_black", "highlight": "none" }, "tune": { "length": 1, "volume": 2, "spikes": 3 },
+                           "forms": [ { "level": 1, "shape": "spiked_fan", "tune": { "length": 0, "volume": 1, "spikes": 0 }, "colour": "same", "glow": 1, "motion": "motion_flicker" } ] },
+               "_forms": { "v": 1, "levels": [ { "level": 1, "aura": "form_aura_swell", "layers": [ "form_layer_ki_chest" ] } ] } } },
+  "build": { "schema": "fighter.build/1", "base": "PROTAGONIST",
+             "picks": { "style": { }, "grabs": [ { "catch": "catch_leg", "hold": "hold_wheel", "release": "release_building" } ],
+                        "special": { "base": "special_spark_mine", "tech": [ "tech_seeker" ] },
+                        "signature": { "frame": "sig_held_line", "parts": { "path": { "v": "path_level", "lock": false } } },
+                        "finisherEnergy": { }, "finisherMelee": { }, "beam": "beam_lance", "rally": "second_wind" },
+             "tune": { "health": 0, "speed": 0, "damage": 0, "beam": { "width": -1, "reach": 1, "sweep": 0 }, "size": { "steps": 1, "table": [1000, 1029, 1043, 1050] } } },
+  "toy":   { "seed": 1, "playthrough": 2, "feat": true, "level": 1, "shelf": [ ], "map": { }, "history": [ ] }
 }
 ```
 
-- **Loading checks the build and refuses it with a plain reason** if an id or a key is unknown, a number is a decimal or outside its band, the beam's steps don't sum to zero, the size table doesn't match its steps, or a track is over budget. **A look is never refused:** an unknown piece falls back.
-- **The look is in the landed look profile's shape** (`tools/schemas/vfx-look-profile.schema.json`): an id, and `parts.energy` with `v`, `trail` and `layers`. Hair sits in the reserved `parts.hair`.
-- **A level the file claims but the playthrough and feat don't allow is lowered on loading.**
-- **Where it differs from section 13's sketch**, as findings for the real format:
-  - Section 13's `picks` is flat (one id a slot). Several grabs, and a list of techniques on one attack, don't fit that; the toy nests them.
-  - The toy keeps each attack's tuned steps beside its parts, not in one `tune` block.
-  - The landed look schema has no place for transformation looks, so the toy keeps them at `parts._forms` (an underscore key, which the schema lets through). They now hold hair and body pieces as well as the aura, so they belong beside the parts, not inside the energy part where the spec reserved them.
-  - Hair's own options are whole steps under `tune`, and which ones exist depends on the style.
-  - Size is in the build, because it will touch the fight. In the toy nothing reads it but the picture.
-  - The look's layers carry decimals, as the landed schema allows; only the build is ids and whole numbers.
-  - The transformation level and the extra budgets are in `toy`, standing in for the campaign's record.
+- **Loading checks the build and refuses it with a plain reason:** an unknown id or key, a decimal, a number outside its band, a part without the part it needs, techniques that can't share a move, a size table that doesn't match its step, or a track more than two over its budget.
+- **A look is never refused:** an unknown piece falls back, and the look that is never made is changed.
+- **The look fits the landed look profile's shape** (`tools/schemas/vfx-look-profile.schema.json`).
+- **Saved while cards are open at a place on the route,** the file steps back to before that place.
+- What the toy found out about the format is in `docs/ep/proposals/character-toy-to-game.md`.
+
+## How it is put together
+
+- **One file, three data blocks.** `id="catalog"` is the energy toy's catalogue, unchanged. `id="toy"` is this toy's catalogue: places, tracks, parts, prices, budgets, hair, the size curve, the guard, the campaign's numbers and the aura-to-beam table. Changing a price or adding a part is an edit to that block only.
+- **The engine (`id="engine"`) touches no page element,** so the same code runs in the page and in a plain script that checks it.
+- **Seeded.** One stream of random numbers a run. Every card, every fight roll and every choice of the automatic rule draws from it in order.
+- **A card holds the whole fighter as they would be.** Pointing at it shows that fighter; taking it swaps them in.
+- **Nothing is worked out in a fight.** The beam from the aura, the size table, the budget sums and the guard all run when a fighter changes or a file is loaded.
 
 ## Copied from the energy toy
 
 From `prototype/energy-toy/index.html` at commit 31e7813d (VFX's; not edited):
 
-- **The energy catalogue** (`id="catalog"`): unchanged.
+- **The energy catalogue:** unchanged.
 - **The shaders** (`VERT`, `COMMON`, `LAYERS`, `COMPOSITE`): unchanged except for two marked additions. `uBeam` and `beamBody` let the beam's outline show the family, width and reach the aura picked. `uFig` and `figBig` let the large figure grow with its feet on the ground.
-- **The recipe code** (`rangeOf`, `pick`, `newLayer`, `randomLayer`, `mutate`, `clean`): `Math.random` became the run's seeded stream; `mutate` no longer renames the look and reports which layer it removed; `clean` returns the look profile's `trail` and `layers` and no name.
-- **The drawing code** (buffers, `pack`, `frame`, the brightness limiter): unchanged except for the two uniforms, the easing toward a new look, and where the recipe comes from.
-
-The energy toy's own README describes the recipe, the catalogue's tiers and how the picture is drawn.
+- **The recipe code** (`rangeOf`, `pick`, `newLayer`, `randomLayer`, `mutate`, `clean`): `Math.random` became the run's seeded stream; `mutate` no longer renames the look and reports which layer it removed; `clean` returns the look profile's `trail` and `layers`.
+- **The drawing code** (buffers, `pack`, the brightness limiter): unchanged except for the two uniforms, the easing toward a new look, and a loop that keeps the rest of the page alive if the picture can't start.
 
 ## Checked
 
-- The engine was run with no browser: seven seeds, 160 clicks each, twice over. The same clicks gave the same offers and the same fighter; every card gave a build that passes the check; export then import gave the same fighter at every step; no transformation card appeared on playthrough 1, or after the levels were locked again; tampered files were refused; the saved look fits the landed schema's keys.
-- The look that is never made: sixty more seeds, sixty clicks each, with hair picks tried between them. No card, no hair pick and no loaded file reached it. The guard did fire (cards held back, picks refused), so it was exercised.
-- Size: the table for one step a level is 1000, 1075, 1113, 1131; nine steps reach the top and no further.
-- Opened from disk in headless Chrome through the team's capture tool: no errors; a venue visit, a take, a hair change and a save and load all ran.
-- One review by eight readers against the directive and the outline (2026-11-30): 23 points confirmed, all fixed except the word "Frame" on signature and finisher cards, left for sitting 2. Hair, the body pieces, size and the layout pass came after that review and have had the engine checks and the stills, not a second review.
-- Stills are in `img/`. They are procedural shapes only, and are not for publishing.
+- **The engine, with no browser:** six seeds of 150 clicks at the three places, run twice: the same clicks gave the same cards and fighter; every card that can be taken gives a build that passes the check; making room always worked; export then import gave the same fighter and run at every step.
+- **Combat's and Game Design's sums:** the base fighter spends what Game Design says; the ankle swing is 10; with the bearhug it is 15, one over, carried strained; all three of Orb's grabs (19) are refused; Orb's three mine wishes on a spark mine are 10 of 10; two ways of moving, two ways of multiplying, and low glow with wide trip and chain are refused.
+- **The campaign:** four seeds of twelve playthroughs by the automatic rule, run twice, identical; three playthroughs by hand; every playthrough runs from the first mission to the boss; nothing to do with transforming on playthrough 1; every stored fighter is valid; a save made with cards open steps back.
+- **The look that is never made:** forty seeds with hair picks at base and at every level between cards, and 3,000 fresh fighters. Never reached; the guard did fire. One check for each of Legal's three points (RL-317): standing up however it got there, the base look, and the colour as drawn.
+- **Sloppy and hostile files:** refused with a reason, or loaded into a state that works.
+- **In headless Chrome through the team's capture tool:** no errors; a fight, a reward, automatic playthroughs, a move played, a look back and a save and load all ran.
+- **Three reviews by readers** (2026-11-30): the first sitting (eight readers, 23 points confirmed), the hair, guard, size and save code (six readers, 12 points), and the campaign, budgets, Moves and stricter guard (eight readers, 26 points). All confirmed points were fixed. The fixes after the third review have had the engine checks and the stills, not a fourth review.
+- Stills are in `img/` on Orb's PC only (git-ignored). They are procedural shapes, and are not for publishing.
 
 ## Known rough edges
 
-- The hair is plain shapes on a front-facing stand-in figure: a cap, side locks, spikes, curls, a tail, a parting line and highlight strokes. It shows that the options do something; it is not a hair design.
-- The figure grows on screen but the aura's own reach does not grow with it.
-- Some energy behaviours (a crest that floats over the beam, rain shed from it) still run the beam's old full length, past where a shorter beam ends.
-- A sweeping beam's sweep step shows as how far it bends. On other families the sweep step is on the sheet and not in the picture.
-- Across forty seeds every beam family turned up, but unevenly: straight and split often, twin and sweeping seldom. The table is a first guess.
+- **A fight is one roll.** It stands in for a fight so the route can be played; it says nothing about the game's balance.
+- **The stick figures are rough.** Spinning blows flip the figure; a held or thrown body is one limp pose.
+- **The hair is procedural:** tapered locks with a lit and a shaded side on a plain front-facing stand-in body. It shows four styles that read apart and change by level; it is a proof of concept, not a hair design.
+- **The techniques' damage and arming factors** are the stand-in's reading of Combat's words.
+- Some energy behaviours (a crest that floats over the beam, rain shed from it) still run the beam's old full length.
 - Hair, body pieces and size are drawn on the large figure only, not on the small one firing the beam.
-- A level's look that adds a layer to a look already holding five takes the place of the last layer.
-- A two-change wildcard card can be long; the left side scrolls.
-- Highlights are not counted by the guard, only the hair's main colour.
 - Typed fighter names are not screened. The toy never leaves the PC; in the game, typed names are one of the flags with Legal.
+- The game's real pose names and catalogue ids are not in yet (the directive's third sitting).
