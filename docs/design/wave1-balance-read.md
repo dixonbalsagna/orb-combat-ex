@@ -160,3 +160,17 @@ From `docs/director/pending/struggle-balance/README.md` (computer against comput
   - Putting ki left back (even at 0.1) would bring back the rule that made the bigger beam lose.
   - The holding-alone rule covers the trial's own fire-back, which passes. Under the trial, the computer never fires the old travelling beam (2026-11-28).
 - **VFX** will make the answering beam swell to its rival's width over the count-in, so a start that is now level looks level.
+
+## 5. The Protagonist under band (QA's final read, `docs/qa/readings/wave1-balance.md`, 96 matches a cell)
+
+- **The numbers:** wins off to on: Easy 43 to 39%, Medium 47 to 31%, Hard 42 to 44%; pooled 43.8% (38 to 50) off and 37.8% (32 to 44) on. The band is 45 to 55, and at this size a gap under about 10 points is noise.
+- **Ruling: no fighter lever now. Wait for QA's re-read after struggle-balance and flee-wind land.**
+  - The drop with the switches on sits in one cell, Medium (31%). Medium is also where brink running was heaviest (77% of openings) and where the struggle rules were broken; both are being changed.
+  - Tuning a fighter against those would aim at a moving target.
+- **A guess to check in the re-read, untested:**
+  - The Protagonist's lure (`ai.gd:184-190`) leads the fight away from people with the dash held, flying away from the rival.
+  - Under the flee rules that opens the gap: after 1.5 s his back turns, his guard drops, and on the brink it opens his own brink.
+  - R1 changes only the escape stance, not the lure.
+  - **Ask QA to split turned-back time and brink openings by fighter, and by cause (the lure or the escape).**
+  - If the lure is it, the fix is in the lure (giving ground facing the rival under the flee rules), not in the fighter's numbers. The rules read movement, not intent, so a player who leads a fight away faces them too.
+- **If the Protagonist is still under 45% with the switches off after the re-read:** that gap was already there before wave 1, and a fighter lever is wanted then. Which one is picked from the re-read's rows.
