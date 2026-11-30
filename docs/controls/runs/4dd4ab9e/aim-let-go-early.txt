@@ -1,0 +1,9 @@
+Controls: a direction let go before the strike key, on main 4dd4ab9e with Encounter's neutral-aim.diff. Scratch probe (aim-let-go-early.gd.txt), headless through tools/godot-run.sh.
+Left half of the shared keyboard, rival 12 bh to the left. Held aim is the beam_aim cue as sector@tick (0 right, 8 up, 16 left, 24 down).
+
+up    let go  0 ticks before B: held aim ["8@11", "0@60", "release@61"], aim on the release 8, fired true, wide true
+up    let go  1 ticks before B: held aim ["8@11", "0@59", "release@60"], aim on the release 8, fired true, wide true
+up    let go 30 ticks before B: held aim ["8@11", "0@30", "release@60"], aim on the release 8, fired true, wide true
+left  let go  1 ticks before B: held aim ["16@11", "0@59", "release@60"], aim on the release 16, fired true, wide false
+left  let go 30 ticks before B: held aim ["16@11", "0@30", "release@60"], aim on the release 16, fired true, wide false
+down  let go 30 ticks before B: held aim ["24@11", "0@30", "release@60"], aim on the release 24, fired true, wide true

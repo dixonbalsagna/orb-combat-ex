@@ -1,0 +1,64 @@
+extends SceneTree
+## Scratch probe (with Encounter's neutral-aim.diff applied): a beam on the shared keyboard's left half, a direction held with the strike key and let go before it. What is the held aim, and where does it throw?
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	DirStick.setForce(1)
+	for row in [["KeyW", "up", 0], ["KeyW", "up", 1], ["KeyW", "up", 30], ["KeyA", "left", 1], ["KeyA", "left", 30], ["KeyS", "down", 30]]:
+		_run(String(row[0]), String(row[1]), int(row[2]))
+	quit(0)
+
+
+## Rival 12 bh to the LEFT. E at 4, the direction and B at 10, the direction up at 60 - early, B up at 60.
+func _run(key: String, name: String, early: int) -> void:
+	var hub := SimInputHub.new()
+	hub.set_humans(true, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false})
+	for _t in range(5):
+		SimCore.step(S, [null, null])
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	var x1: float = SimWrap.wrap(A.x - 12.0 * 75.0)
+	A.y = maxf(WorldTerrain.groundY(S, A.x), WorldTerrain.groundY(S, x1)) + 600.0
+	D.y = A.y
+	D.x = x1
+	for f in [A, D]:
+		f.ki = 100.0
+		f.vx = 0.0
+		f.vy = 0.0
+	S.out.fx.clear()
+	var held: Array = []   # the director's aim cues while he holds: the sector, in order
+	var rel: int = -1
+	var wide: bool = false
+	var fired: bool = false
+	for t in range(150):
+		if t == 4:
+			hub.key("KeyE", true)
+		if t == 10:
+			hub.key(key, true)
+			hub.key("KeyB", true)
+		if t == 60 - early:
+			hub.key(key, false)
+		if t == 60:
+			hub.key("KeyB", false)
+		var i0: SimIntent = hub.intent(0)
+		var i1: SimIntent = hub.intent(1)
+		if i0.rsRelease and rel < 0:
+			held.append("release@%d" % t)
+			rel = i0.rsAim
+		if SimCore.step(S, [i0, i1]):
+			hub.consumed()
+		for e in S.out.fx:
+			if String(e.type) == "cue" and int(e.actor) == 0:
+				if String(e.kind) == "beam_aim":
+					held.append("%s@%d" % [String(e.source), t])
+				elif String(e.kind) == "beam_wide":
+					wide = true
+				elif String(e.kind) == "beam_fire":
+					fired = true
+			elif String(e.type) == "beam_fire":
+				fired = true
+		S.out.fx.clear()
+	SimCore.dispose(S)
+	print("%-5s let go %2d ticks before B: held aim %s, aim on the release %d, fired %s, wide %s" % [name, early, str(held), rel, str(fired), str(wide)])
