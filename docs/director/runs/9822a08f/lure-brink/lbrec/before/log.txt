@@ -1,0 +1,6 @@
+13:27:22 import lb0on exit 0: 0 script errors
+13:37:31 medium default exit 0: 12 matches
+13:47:10 medium swap exit 0: 12 matches
+13:57:47 hard default exit 0: 12 matches
+14:07:58 hard swap exit 0: 12 matches
+14:07:58 done

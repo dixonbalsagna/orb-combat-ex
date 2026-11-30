@@ -1,0 +1,4 @@
+14:50:02 import lb exit 0: 0 script errors
+15:04:52 parity exit 1 in 888 s (load 17%/10%): golden check FAILED
+15:05:23 d_ending_check exit 0 in 30 s (load 40%/27%): ENDING: 0 check(s) failed
+15:05:44 d_flee_brink_check exit 0 in 20 s (load 17%/15%): FLEE BRINK: 0 check(s) failed

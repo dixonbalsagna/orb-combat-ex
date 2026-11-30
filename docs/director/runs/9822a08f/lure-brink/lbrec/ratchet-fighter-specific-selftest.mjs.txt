@@ -1,0 +1,1 @@
+ratchet-fighter-specific self-test ok: 11 checks
