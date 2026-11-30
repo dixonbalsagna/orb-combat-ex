@@ -6,7 +6,7 @@
 
 ## Read first
 
-1. **The beam stream takes destruction away again.** Medium, the same 48 seeds: buildings fallen a match 121 with everything off, 121 with the five switches on, **55 with `beam_segments` added** (47 to 64). Orb's trial build turns on every switch in the list unless told otherwise, this one included. `sim/core/beam_seg.gd` names no carve (read, not tested).
+1. **The beam stream takes destruction away again.** Medium, the same 48 matches (seeds 1001 to 1012 and 2001 to 2012, both arms): buildings fallen a match 121 with everything off, 121 with the five switches on, **55 with `beam_segments` added** (47 to 64). Orb's trial build turns on every switch in the list unless told otherwise, this one included. `sim/core/beam_seg.gd` names no carve (read, not tested).
 2. **Hard and Medium run longer with the switches on:** Hard reaches the 660 s time cap in 78% of matches (before 60%, off 41%), and 72% of its finishers are the cap's. Medium on: 602 s median (before 555), cap 28% (before 14%).
 3. **Wind: it happens, but not at the brink.** 20 to 26% of matches have a winded fighter (before none), but 1 of 82 windings came while the fighter was on the brink.
 

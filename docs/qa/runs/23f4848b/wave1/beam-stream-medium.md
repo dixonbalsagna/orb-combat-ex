@@ -1,6 +1,27 @@
-# Wave 1 re-read: the beam-stream switch added (main 23f4848b; Medium, 48 matches, the first 48 seeds of the main run; QA 2026-11-30)
+# Wave 1 re-read: the beam-stream switch added (main 23f4848b; Medium, 48 matches: seeds 1001 to 1012 and 2001 to 2012, each in both arms; QA 2026-11-30)
 
-The five trial switches of the main run plus `beam_segments`. Compare with the same seeds of the five-switch run: buildings fallen a match 121 (105 to 139) without the stream, **55 (47 to 64) with it**; everything off, 121 (108 to 135).
+The five trial switches of the main run plus `beam_segments`. Compare with the same seeds and arms of the five-switch run: buildings fallen a match 121 (105 to 139) without the stream, **55 (47 to 64) with it**; everything off, 121 (108 to 135).
+
+## Seeds, arms and command lines
+
+**Tree:** `git archive 23f4848b`, then `tools/trial-switches.mjs` `applyRows` with `landmark_swing`, `beam_trial`, `grab_charge`, `ballistic_shots`, `flee_rules`, `beam_segments`, then `--import`. Data hash at Medium `5f034e0ef1494a66`; every run reads back `segments: true`. The five-switch and all-off runs compared with it are the main run's blocks 1 and 2 at Medium (same seeds, same arms, without `beam_segments`, and with no switch).
+
+**One batch** (four of them: base 1001 and 2001, each with arm `default` and `swap`):
+
+    node qa/godot/run-chunks.js --root=<tree> --script=res://qa/godot/wave_read.gd --total=12 --chunks=3 --base=1001 --out=<dir>/b1_medium_on_default -- --level=medium --arm=default --wall=900
+
+which starts three chunks, each `bash tools/godot-run.sh --path <tree> --script res://qa/godot/wave_read.gd -- 4 <first seed> --level=medium --arm=<arm> --wall=900`:
+
+| Chunk files | Arm | Seeds (chunk 0 / 1 / 2) |
+| :--- | :--- | :--- |
+| `b1_medium_on_default_0..2` | default | 1001-1004 / 1005-1008 / 1009-1012 |
+| `b1_medium_on_swap_0..2` | swap | 1001-1004 / 1005-1008 / 1009-1012 |
+| `b2_medium_on_default_0..2` | default | 2001-2004 / 2005-2008 / 2009-2012 |
+| `b2_medium_on_swap_0..2` | swap | 2001-2004 / 2005-2008 / 2009-2012 |
+
+`swap` puts each fighter in the other's starting slot (`SimGolden.applyArm`). Each match is the computer in both slots, set up from the input hub's setup with `intro` off and `aiLevel` medium, on the default planet; the run ends 3 s after the KO or at 900 sim s.
+
+## The table
 
 Runs: 12; data hashes: on medium 5f034e0ef1494a66 (12). Matches the wall clock ended (dropped): 0.
 
