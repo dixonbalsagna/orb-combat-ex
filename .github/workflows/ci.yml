@@ -818,6 +818,20 @@ jobs:
       - name: Desync check with the kick on, negative control
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control'
 
+  net-7:
+    name: Network checks 7 (the trial setup's desync negative control)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75   # budget 50 min; the control alone ran past 25 min (twelve blind digests at about 3 min each) and was cancelled inside net-4 on run of c7fe144f, so it has its own job
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Desync check, the trial setup, negative control
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=2 --ticks=900 --profiles=lan,p120 --negative-control'
+
   net-4:
     name: Network checks 5 of 6 (field desync, two-process ENet)
     runs-on: ubuntu-24.04
@@ -851,8 +865,6 @@ jobs:
   # (floorlift, plane) run in shard 1 only. Measured per check from that run's log: shard 1 = 12.6 minutes, shard 2 = 10.6, shard 3 = 8.9 (in list order).
   # Four shards since 2026-11-28: 99 checks added up to 41.6 minutes (run 46207041160) and shard 1 of 3 had grown to 17.4, so one slow runner (2.3 times slower on every check of identical code, run 46210441996) cut it off at 30.
   # With four: 11.8, 7.1, 10.7 and 12.0 minutes; the two director checks moved to shard 2, the lightest.
-      - name: Desync check, the trial setup, negative control
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=2 --ticks=900 --profiles=lan,p120 --negative-control'
   world:
     name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 4
     runs-on: ubuntu-24.04
