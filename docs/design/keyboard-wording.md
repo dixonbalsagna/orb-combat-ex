@@ -64,7 +64,7 @@ The rows with an `action` already draw the player's own key, so they're fine. Th
 | 16 | `stances.manoeuvre._remap_help` and `_toggle` | …boost, and the face buttons zip in and out. | **…boost, and the attack keys zip in and out.** |
 
 - Rows 13 to 16 show on the Remap screen, which knows which layout it's editing. Their keys should come from that layout, so templates suit them best (`{special1}`, `{special2}`, `{special3}`; `{light}`, `{heavy}`, `{signature}`, `{context}`).
-- **Row 11 on a shared keyboard:** worded in gap 3 from the code, and Controls confirms it.
+- **Row 11 on a shared keyboard:** worded in gap 3, confirmed by Controls.
 
 ## The same lines on the other keyboard layouts (what the templates print)
 
@@ -97,11 +97,14 @@ So line 1 reads "Q + a W A S D key: fire back" swapped, "E + B toward them: fire
    - hud_check's "legend beam" check (`not beam_kbd`, line 1003) flips with it.
 2. **Row 9 shows only on Full touch.** That's right: tap-to-arm is on only for Full touch, and no setting turns it on for a keyboard. No keyboard line, and row 9 is withdrawn (now under "Touch only").
 3. **Player two's push help names none of their keys.** Replace "The same for player two when two people play…" with player two's own line, from their layout and device:
-   - **Shared keyboard, right half:** "How player two pushes in a beam struggle, on the beat. Strike key: hold the direction toward them and press [ (the easiest). Attack keys: press H, M or U (harder). A change takes effect at the start of the next match. Player one's is the row above."
+   - **Shared keyboard, right half:** "How player two pushes in a beam struggle, on the beat. Strike key: tap [ on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press H, M or U (harder); the comma lets go. A change takes effect at the start of the next match. Player one's is the row above."
    - **Player two on a controller:** player one's controller text, ending "Player one's is the row above."
-   - **Template:** `{strike}` for the easy push and `{light}, {heavy} or {signature}` for the hard one. Player one on the shared left half gets the same shape, with B and F, G or R.
+   - **Template:** the strike key alone for the easy push, and `{light}, {heavy} or {signature}` for the hard one, with `{context}` letting go. Player one on the shared left half gets the same shape: B, then F, G or R, with V letting go.
    - **Brace style, player 2 (`brace_style_p2.help`):** the same change, so that line names player two's keys too (gap 5's text with their keys).
-   - The strike-key push is my reading of the code: the strike key with a direction held is a flick that way (`layout.gd:1160-1162`), and in a struggle a flick toward them is the push. Controls' record (`f6a728cb`) covers the beam hold, not the push. **The push is still Controls' to confirm.**
+   - **Confirmed by Controls, from the code:**
+     - The default push is a tap of the strike key on the beat. With no movement key held it counts as toward them; with the key away held it lets go; up or down does nothing. Let go of the key between beats.
+     - On "Attack keys" the push is light, heavy or Big blow, and the action key lets go.
+     - Refs: `data/input/layouts.json:639` and `:766`, `sim/input/layout.gd:1153`, `sim/director/beam.gd:436` and `:474-479`, `sim/director/stick.gd:115-124`.
 4. **The push choices on a keyboard** (`settings.labels.struggle_push` and `_p2`):
    - "Face buttons" becomes **"Attack keys"** on every keyboard.
    - "Right stick" becomes the strike control's own name: **"Arrow keys"** (one player), **"W A S D"** (one player, swapped), **"Strike key"** (shared).
