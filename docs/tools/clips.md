@@ -52,7 +52,7 @@ Every GIF and WebM has a **strip under the picture** (never over it, nothing cov
 
 - **Which builds:** the film scenes and the event log are in the capture hook from 2026-11-06; a kept build made before then has the older scenes only (`clash`, `collapse`, `signaturedummy` and the other 15). Asking such a build for a film scene or an event window gives a plain message saying so. `selftest` uses an old scene on purpose, so it runs on any kept build.
 - **The mockups** (`planet-today-vs-plates`, `megastructures-pan`) are made from pictures in the project (World's planet maps, Art's sheet), not from the game, and say so in their recipes. The globes are drawn by the kit from the flat maps, so the shading is simple.
-- **Camera's three beam-clash clips** need Camera's park (`docs/camera/pending/clip-scenes`, its `main.gd` and `sim_host.gd` hunks) in the build, as well as the hook.
+- **Camera's three beam-clash clips** use the hook's `beamduel` scene. Since 2026-11-30 it fires with the right stick (RB held, the stick at the rival): from the move of beams off B until then it fired the signature button, which no longer throws a beam, and those clips showed the two walking in to brawl. A build made before that date shows no struggle.
 - **A clip is only fit to send** when it is a moment of the game as it plays: no concept sheets of fighters, no dissolves or fades, and no launch-swing or meteor wide shots (those pan fast).
 
 ## The self-test

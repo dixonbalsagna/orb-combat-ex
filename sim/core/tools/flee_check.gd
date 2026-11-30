@@ -6,8 +6,14 @@ extends SceneTree
 ##   F1  the wind: LT and the stick away spends 6 a second and a full meter is empty in about 17 s; winded, flat out is x0.8 at 900, 3,000 and
 ##       9,000 units, at level 0 and the top, and when the wind runs out mid-run; winded until the wind is back to 15; flat out toward a rival
 ##       beyond 4,500 spends nothing (row 13 kept), within 4,500 it spends, and away beyond 4,500 it spends (F1's change; off, it doesn't)
+##   R2  opening the gap without flat-out flight (LT, the stick at 0.45) spends openPerSec (4 a second) on every opening tick, and a low wind
+##       is empty when the rate says; with flatOutWhenOpening off a flat-out run away spends the plain rate; a held beam that plants him spends
+##       nothing (row S); openPerSec 0 spends nothing, as before (Game Design's wave 1 balance read)
+##   R3  the wind rests only restDelaySec (1.5 s) after the last spend: it holds 90 ticks after a run and rises on the next; runs of 0.75 s with
+##       stops of 1 s never rest between them and the wind keeps falling (with restDelaySec 0 it rises in every stop); a run followed by a real
+##       stop (10 s) is back to full
 ##   F2  the wind rests at 12 x (0.6 + 0.6 x body), x0.85 with the legs battered, standing, circling or closing; not while opening the gap
-##       (restWhenOpening true rests); never inside the running exchange (the computer matches)
+##       (restWhenOpening true rests, with openPerSec 0: a spend comes first); never inside the running exchange (the computer matches)
 ##   F3  opening the gap beyond 12.5 bh, no free energy regen; inside 12.5 bh it is untouched; the rules off, untouched everywhere
 ##   F4  the guard holds through 90 ticks of opening the gap and not after; back on the 13th tick after he stops (12 of turning); a run of 60
 ##       never drops it; a bolt that reaches a guarding runner after 90 ticks hits (off, or after 50 ticks, it is guarded); the real pad's LB
@@ -31,7 +37,11 @@ extends SceneTree
 ##       part's draw still made), at x1.5 with the lever; not turned, the same part and wear as with the rules off
 ##   F6  flee.brink loads (turnedBackOpens true, caughtIsDecisive "turnedBack"); the accessors Encounter reads follow the brink and the turned back,
 ##       and are false with the rules off
-## Run from the repo root (import once first):  godot --headless --path . --script res://sim/core/tools/flee_check.gd [--ballistic]
+##   BATCH  (-- --batch only, not CI's size: 24 full matches, 8 at each level) the computer against the computer on the default planet, the
+##       rules on by the setup (R3's rows): a computer is winded in more than 0 of the 24, and no fighter, the chaser included, is winded more
+##       than 15% of a match's live time. --open=N and --delay=S override openPerSec and restDelaySec for the batch (Game Design's levers);
+##       --levels=easy,hard runs a subset (the first row then reads "more than 0 of those")
+## Run from the repo root (import once first):  godot --headless --path . --script res://sim/core/tools/flee_check.gd [-- --ballistic] [--batch [--open=N] [--delay=S] [--levels=L,...]]
 ## Ends on the verdict line "FLEE: N check(s) failed" (tools/gate.mjs --verdict).
 
 const BH: float = 75.0
@@ -270,7 +280,7 @@ func _rowRecover() -> void:
 
 
 ## LT and the stick (dir: 1 away, -1 toward) for 120 ticks with the rival held gap from him on his line (positive: behind him). Returns
-## [spent ticks, wind at the end] from a start of 50.
+## [spent ticks, wind at the end, ticks spent at the flat-out rate, ticks spent at the opening rate] from a start of 50.
 func _flatToward(gap: float, dir: float) -> Array:
 	var m: Array = _padMatch()
 	var S: SimState = m[0]
@@ -282,11 +292,18 @@ func _flatToward(gap: float, dir: float) -> Array:
 	hub.pad_stick(7, 1.0, 0.0)
 	hub.pad_trigger(7, "lt", 1.0)
 	var spent: int = 0
+	var atFlat: int = 0
+	var atOpen: int = 0
 	for t in range(120):
+		var wb: float = r.fle.wind
 		_step0(S, hub, r.x - dir * gap, r.y)
 		if r.fle.spent:
 			spent += 1
-	var out: Array = [spent, r.fle.wind]
+			if absf(r.fle.wind - (wb - SimFlee.flatPerSec * DT)) <= 1e-9:
+				atFlat += 1
+			elif absf(r.fle.wind - (wb - SimFlee.openPerSec * DT)) <= 1e-9:
+				atOpen += 1
+	var out: Array = [spent, r.fle.wind, atFlat, atOpen]
 	SimCore.dispose(S)
 	return out
 
@@ -298,24 +315,107 @@ func _rowRow13() -> void:
 	_ok(int(chase[0]) >= 115, "F1, row 13 kept: flat out toward a rival within 4,500 spends (chasing tires: %d of 120 ticks; the wind %.2f)" % [int(chase[0]), float(chase[1])])
 	var away: Array = _flatToward(9000.0, 1.0)
 	var keep: bool = SimFlee.flatWhenOpening
+	var keepOpen: float = SimFlee.openPerSec
 	SimFlee.flatWhenOpening = false
+	var plain: Array = _flatToward(9000.0, 1.0)
+	SimFlee.openPerSec = 0.0
 	var before: Array = _flatToward(9000.0, 1.0)
 	SimFlee.flatWhenOpening = keep
-	_ok(int(away[0]) >= 110 and int(before[0]) == 0, "F1's change: flat out away from a rival 9,000 units off spends while it opens the gap (%d of 120 ticks; with flatOutWhenOpening off, %d)" % [int(away[0]), int(before[0])])
+	SimFlee.openPerSec = keepOpen
+	_ok(int(away[0]) >= 110 and int(away[2]) == int(away[0]) and int(before[0]) == 0, "F1's change: flat out away from a rival 9,000 units off spends the flat-out rate while it opens the gap (%d of 120 ticks, all at 6 a second); with flatOutWhenOpening off and openPerSec 0, as before, %d" % [int(away[0]), int(before[0])])
+	_ok(SimFlee.openPerSec > 0.0 and int(plain[0]) >= 110 and int(plain[3]) == int(plain[0]), "R2: with flatOutWhenOpening off, the same run away spends the plain opening rate instead (%d of 120 ticks, %d at %.0f a second)" % [int(plain[0]), int(plain[3]), SimFlee.openPerSec])
 
 
-# ================================================================ F2: resting
+# ================================================================ R3: the rest waits after a spend
 
-## The stick (sx, sy) with LT (lt) for n ticks, the rival held 900 behind on his line at the start's height; from a wind of 50, the body share
-## and the legs as given. Returns {rest (ticks the wind rose), still (ticks it held), off (ticks off the rate when it rose), opening}.
-func _rest(sx: float, sy: float, lt: float, body: float = 1.0, legs: bool = false, n: int = 60) -> Dictionary:
+## The pad through phases [[ticks, flat out away or standing], ...] with the rival held 900 behind on his line from the start; from wind0.
+## Returns [{tick, wind, spent}] per tick.
+func _windPhases(phases: Array, wind0: float) -> Array:
 	var m: Array = _padMatch()
 	var S: SimState = m[0]
 	var hub = m[1]
 	var r = S.fighters[0]
 	var at: Array = _start(S)
 	_hold(r, at[0], at[1])
-	r.fle.wind = 50.0
+	r.fle.wind = wind0
+	var x1: float = at[0] - 900.0
+	var out: Array = []
+	var t: int = 0
+	for ph in phases:
+		var run: bool = bool(ph[1])
+		hub.pad_stick(7, 1.0 if run else 0.0, 0.0)
+		hub.pad_trigger(7, "lt", 1.0 if run else 0.0)
+		for k in range(int(ph[0])):
+			_step0(S, hub, x1, at[1])
+			out.append({"t": t, "wind": r.fle.wind, "spent": r.fle.spent})
+			t += 1
+	SimCore.dispose(S)
+	return out
+
+
+## Ticks from the last spend to the first rise after it (0: no rise), in a trace.
+func _waitAfter(tr: Array) -> int:
+	var last: int = -1
+	for e in tr:
+		if bool(e.spent):
+			last = int(e.t)
+	if last < 0:
+		return -1
+	for i in range(last + 1, tr.size()):
+		if float(tr[i].wind) > float(tr[i - 1].wind):
+			return i - last
+	return 0
+
+
+func _rowDelay() -> void:
+	var D: int = SimFlee.restDelayTicks
+	var one: Array = _windPhases([[60, true], [300, false]], 100.0)
+	var gap: int = _waitAfter(one)
+	_ok(D == 90 and gap == D + 1, "R3: after a run the wind holds for restDelaySec (%.1f s, %d ticks) and rests from the next tick (first rise %d ticks after the last spend)" % [SimFlee.restDelaySec, D, gap])
+	# repeated short runs: 45 ticks flat out, 60 ticks stopped (1 s, under the delay), six times
+	var cyc: Array = []
+	for k in range(6):
+		cyc.append([45, true])
+		cyc.append([60, false])
+	var rep: Array = _windPhases(cyc, 100.0)
+	var rises: int = 0
+	for i in range(1, rep.size()):
+		if float(rep[i].wind) > float(rep[i - 1].wind):
+			rises += 1
+	var keep: float = SimFlee.restDelaySec
+	var keepT: int = SimFlee.restDelayTicks
+	SimFlee.restDelaySec = 0.0
+	SimFlee.restDelayTicks = 0
+	var rep0: Array = _windPhases(cyc, 100.0)
+	var gap0: int = _waitAfter(_windPhases([[60, true], [300, false]], 100.0))
+	SimFlee.restDelaySec = keep
+	SimFlee.restDelayTicks = keepT
+	var rises0: int = 0
+	for i in range(1, rep0.size()):
+		if float(rep0[i].wind) > float(rep0[i - 1].wind):
+			rises0 += 1
+	print("  R3: six runs of 45 ticks with 60-tick stops: the wind %.2f at the end, rose on %d ticks; with restDelaySec 0: %.2f, rose on %d" % [float(rep[rep.size() - 1].wind), rises, float(rep0[rep0.size() - 1].wind), rises0])
+	_ok(rises == 0 and float(rep[rep.size() - 1].wind) < float(rep0[rep0.size() - 1].wind), "R3: repeated short runs add up: runs of 0.75 s with 1 s stops never rest between them (rose on %d ticks; the wind %.2f, against %.2f with no delay)" % [rises, float(rep[rep.size() - 1].wind), float(rep0[rep0.size() - 1].wind)])
+	_ok(rises0 > 0 and gap0 == 1, "R3: with restDelaySec 0 the wind rests the tick after the last spend, as before (first rise %d tick after; it rose on %d ticks of the same cycles)" % [gap0, rises0])
+	var full: Array = _windPhases([[120, true], [600, false]], 100.0)
+	var low: float = 100.0
+	for e in full:
+		low = minf(low, float(e.wind))
+	_ok(low < 90.0 and float(full[full.size() - 1].wind) >= SimFlee.windMax, "R3: one run followed by a real stop still recovers in full (down to %.2f, back to %.2f after 10 s)" % [low, float(full[full.size() - 1].wind)])
+
+
+# ================================================================ F2: resting
+
+## The stick (sx, sy) with LT (lt) for n ticks, the rival held 900 behind on his line at the start's height; from a wind of 50, the body share
+## and the legs as given. Returns {rest (ticks the wind rose), still (ticks it held), off (ticks off the rate when it rose), opening}.
+func _rest(sx: float, sy: float, lt: float, body: float = 1.0, legs: bool = false, n: int = 60, wind0: float = 50.0) -> Dictionary:
+	var m: Array = _padMatch()
+	var S: SimState = m[0]
+	var hub = m[1]
+	var r = S.fighters[0]
+	var at: Array = _start(S)
+	_hold(r, at[0], at[1])
+	r.fle.wind = wind0
 	r.hp = r.maxhp * body
 	if legs:
 		r.wear[SimWounds.LEGS] = int((r.wd.stageAt[1] + r.wd.stageAt[2]) / 2)
@@ -324,13 +424,24 @@ func _rest(sx: float, sy: float, lt: float, body: float = 1.0, legs: bool = fals
 	var rate: float = SimFlee.restPerSec * (SimFlee.bodyRegen0 + SimFlee.bodyRegen1 * body) * (SimFlee.legsMul if legs else 1.0)
 	hub.pad_stick(7, sx, sy)
 	hub.pad_trigger(7, "lt", lt)
-	var out := {"rest": 0, "still": 0, "off": 0, "opening": 0, "rate": rate, "restOpen": 0}
+	var out := {"rest": 0, "still": 0, "off": 0, "opening": 0, "rate": rate, "restOpen": 0, "openSpent": 0, "openOff": 0, "empty": -1, "windedBad": 0, "firstOpen": -1, "windOpen": 0.0}
 	var x1: float = at[0] - 900.0
 	for t in range(n):
 		var wb: float = r.fle.wind
 		_step0(S, hub, x1, at[1])
 		if r.fle.opening:
 			out.opening += 1
+			if out.firstOpen < 0:
+				out.firstOpen = t
+				out.windOpen = wb
+			if r.fle.spent:
+				out.openSpent += 1
+				if absf(r.fle.wind - maxf(0.0, wb - SimFlee.openPerSec * DT)) > 1e-9:
+					out.openOff += 1
+		if out.empty < 0 and r.fle.wind <= 0.0:
+			out.empty = t + 1
+		if out.empty >= 0 and r.fle.wind < SimFlee.recoverAt and not r.fle.winded:
+			out.windedBad += 1
 		if r.fle.wind > wb:
 			out.rest += 1
 			if r.fle.opening:
@@ -352,14 +463,26 @@ func _rowRest() -> void:
 	var close: Dictionary = _rest(-1.0, 0.0, 0.0)   # the stick toward the rival (he is held 900 behind: toward is -1)
 	var circ: Dictionary = _rest(0.0, 1.0, 0.0)
 	_ok(close.rest == 60 and close.off == 0 and circ.rest == 60 and circ.off == 0, "F2: closing in or circling (the stick toward him, or up), the wind rests at the same rate (%d and %d of 60 ticks)" % [close.rest, circ.rest])
-	# opening the gap without spending: LT with the stick at 0.45 (flat out needs it past 0.5)
+	# opening the gap without flat-out flight: LT with the stick at 0.45 (flat out needs it past 0.5)
 	var open: Dictionary = _rest(0.45, 0.0, 1.0, 1.0, false, 120)
+	_ok(open.opening >= 100 and open.restOpen == 0 and open.openSpent == open.opening and open.openOff == 0,
+		"R2: opening the gap without flat-out flight (LT, the stick at 0.45) spends %.0f a second on every opening tick and never rests (%d ticks opening, spent on %d, %d off the rate, rose on %d; it rested on the %d ramp-up ticks before)" % [SimFlee.openPerSec, open.opening, open.openSpent, open.openOff, open.restOpen, open.rest])
+	var low: Dictionary = _rest(0.45, 0.0, 1.0, 1.0, false, 240, 10.0)
+	var lowAfter: int = int(low.empty) - int(low.firstOpen)
+	var lowWant: int = int(ceil(float(low.windOpen) / (SimFlee.openPerSec * DT) - 1e-9))
+	print("  R2: from a wind of 10, LT and the stick at 0.45: the gap opens on tick %d with the wind at %.2f (it rested on the way up), empty on tick %d: %d ticks of opening (%.2f s; the rate's own %d)" % [low.firstOpen, low.windOpen, low.empty, lowAfter, float(lowAfter) / 60.0, lowWant])
+	_ok(low.firstOpen >= 0 and absi(lowAfter - lowWant) <= 1 and low.windedBad == 0, "R2: the wind is spent at 4 a second from the tick the gap opens: %.2f is empty in %d ticks (%.2f s; the rate's own %d), winded from that tick" % [low.windOpen, lowAfter, float(lowAfter) / 60.0, lowWant])
 	var keep: bool = SimFlee.restWhenOpening
+	var keepOpen: float = SimFlee.openPerSec
 	SimFlee.restWhenOpening = true
+	var spendsFirst: Dictionary = _rest(0.45, 0.0, 1.0, 1.0, false, 120)
+	SimFlee.openPerSec = 0.0
 	var lever: Dictionary = _rest(0.45, 0.0, 1.0, 1.0, false, 120)
 	SimFlee.restWhenOpening = keep
-	_ok(open.opening >= 100 and open.restOpen == 0, "F2: opening the gap and spending nothing (LT, the stick at 0.45), the wind doesn't rest (%d ticks opening, rose on %d of them; it rested on the %d ramp-up ticks before)" % [open.opening, open.restOpen, open.rest])
-	_ok(lever.restOpen >= 100, "F2: with restWhenOpening true, the same run rests while it opens the gap (%d of 120 ticks)" % lever.restOpen)
+	var asWas: Dictionary = _rest(0.45, 0.0, 1.0, 1.0, false, 120)
+	SimFlee.openPerSec = keepOpen
+	_ok(lever.restOpen >= 100 and spendsFirst.restOpen == 0 and spendsFirst.openSpent >= 100, "F2: with restWhenOpening true and openPerSec 0, the same run rests while it opens the gap (%d of 120 ticks); with openPerSec above 0 the spend comes first (rested %d, spent %d)" % [lever.restOpen, spendsFirst.restOpen, spendsFirst.openSpent])
+	_ok(asWas.opening >= 100 and asWas.openSpent == 0 and asWas.restOpen == 0, "R2: with openPerSec 0 the same run spends nothing and doesn't rest while it opens the gap, as before (%d ticks opening, spent %d, rose %d)" % [asWas.opening, asWas.openSpent, asWas.restOpen])
 
 
 # ================================================================ F3: energy
@@ -1051,6 +1174,7 @@ func _qaRunner(seed: int, lt: bool, n: int) -> Dictionary:
 		"cOpen": 0, "cBack": 0, "ticks": 0, "ko": false, "maxOpen": 0}
 	var wasBack: bool = false
 	var run: int = 0
+	var wait: int = 0   # R3: ticks left before the wind may rest, as the rule counts them
 	if lt:
 		hub.pad_trigger(7, "lt", 1.0)
 	for t in range(n):
@@ -1092,8 +1216,14 @@ func _qaRunner(seed: int, lt: bool, n: int) -> Dictionary:
 		# the wind: spent at 6 a second, or rested at the rule's rate (none in the exchange), or held while opening
 		if fl.spent:
 			out.spent += 1
-			if absf(fl.wind - maxf(0.0, wb - SimFlee.flatPerSec * DT)) > 1e-9:
+			var spendRate: float = SimFlee.flatPerSec if lt else SimFlee.openPerSec   # LT and the stick all the way: flat out; the stick alone opens the gap at the plain rate (R2)
+			if absf(fl.wind - maxf(0.0, wb - spendRate * DT)) > 1e-9:
 				out.windOff += 1
+			wait = SimFlee.restDelayTicks
+		elif wait > 0:
+			wait -= 1
+			if fl.wind != wb:
+				out.windOff += 1   # R3: no rest inside the delay
 		elif fl.opening and not SimFlee.restWhenOpening:
 			if fl.wind != wb:
 				out.windOff += 1
@@ -1141,6 +1271,91 @@ func _rowQA() -> void:
 		_ok(sum.windOff == 0 and sum.regenSeen == 0 and sum.guardWhileBack == 0, "QA: %s: every tick as ruled (wind off the rule %d, free regen while opening beyond mid range %d, guard while turned back %d)" % [who, sum.windOff, sum.regenSeen, sum.guardWhileBack])
 		if lt:
 			_ok(sum.spent > 0 and sum.minWind < 100.0 and sum.farOpen > 0 and sum.back > 0, "QA: %s loses wind (lowest %.1f), energy regen (%d ticks) and the guard (%d ticks turned)" % [who, sum.minWind, sum.farOpen, sum.back])
+
+
+# ================================================================ BATCH: the computer against the computer
+
+## One match, the computer at level against the computer on the default planet as the game sets it up, the rules on, to KO or 660 s. Each
+## fighter's winded spells split by the tick that emptied the wind (opening the gap: runner; not: chaser), his longest run and lowest wind.
+func _cpuMatch(seed: int, level: String) -> Dictionary:
+	var hub := SimInputHub.new()
+	var su: Dictionary = hub.setup().duplicate()
+	su["intro"] = false
+	su["aiLevel"] = level
+	su["flee"] = true
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": true, "p2": true}, su)
+	var fs: Array = S.fighters
+	var out := {"T": 0.0, "runW": 0, "chaseW": 0, "maxRun": 0, "minWind": 100.0, "live": 0, "windedT": [0, 0]}
+	var run: Array = [0, 0]
+	var was: Array = [false, false]
+	for t in range(80000):
+		var live: bool = SimCore.step(S, [null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if live:
+			out.live += 1
+			for k in range(2):
+				var fl = fs[k].fle
+				if fl.winded:
+					out.windedT[k] += 1
+				run[k] = run[k] + 1 if fl.opening else 0
+				out.maxRun = maxi(out.maxRun, run[k])
+				out.minWind = minf(out.minWind, fl.wind)
+				if fl.winded and not was[k]:
+					if fl.opening:
+						out.runW += 1
+					else:
+						out.chaseW += 1
+				was[k] = fl.winded
+		if (S.game.ko != null and S.game.koT > 3.0) or S.T >= 660.0:
+			break
+	out.T = S.T
+	SimCore.dispose(S)
+	return out
+
+
+func _rowBatch(openSet: float, delaySet: float, levels: Array) -> void:
+	var keep: float = SimFlee.openPerSec
+	var keepD: float = SimFlee.restDelaySec
+	var keepT: int = SimFlee.restDelayTicks
+	if openSet >= 0.0:
+		SimFlee.openPerSec = openSet
+	if delaySet >= 0.0:
+		SimFlee.restDelaySec = delaySet
+		SimFlee.restDelayTicks = int(floor(delaySet / SimConst.DT + 0.5))
+	var n: int = 0
+	var windedM: int = 0
+	var runW: int = 0
+	var chaseW: int = 0
+	var worst: float = 0.0
+	var worstAt: String = "none"
+	for lv in levels:
+		var lows: Array = []
+		var shares: Array = []
+		var lvW: int = 0
+		for seed in [1, 2, 3, 4, 5, 6, 7, 8]:
+			var m: Dictionary = _cpuMatch(seed, String(lv))
+			n += 1
+			if int(m.runW) + int(m.chaseW) > 0:
+				windedM += 1
+				lvW += 1
+			runW += int(m.runW)
+			chaseW += int(m.chaseW)
+			lows.append(snappedf(float(m.minWind), 0.1))
+			for k in range(2):
+				var sh: float = float(m.windedT[k]) / maxf(1.0, float(m.live))
+				shares.append(snappedf(100.0 * sh, 0.1))
+				if sh > worst:
+					worst = sh
+					worstAt = "%s seed %d slot %d" % [lv, seed, k]
+		print("  BATCH %s: winded in %d of 8; lowest wind by match %s; winded share of live time by fighter, %% %s" % [lv, lvW, str(lows), str(shares)])
+	print("  BATCH: %d computer matches, openPerSec %.1f, restDelaySec %.2f: winded in %d (runner spells %d, chaser spells %d); the most winded fighter %.1f%% of a match (%s)" % [n, SimFlee.openPerSec, SimFlee.restDelaySec, windedM, runW, chaseW, 100.0 * worst, worstAt])
+	_ok(windedM > 0, "BATCH, R3: the computer is winded in some matches (%d of %d, openPerSec %.1f, restDelaySec %.2f)" % [windedM, n, SimFlee.openPerSec, SimFlee.restDelaySec])
+	_ok(worst <= 0.15, "BATCH, R3: no fighter is winded more than 15%% of a match, the chaser included (the most %.1f%%, %s)" % [100.0 * worst, worstAt])
+	SimFlee.openPerSec = keep
+	SimFlee.restDelaySec = keepD
+	SimFlee.restDelayTicks = keepT
 
 
 # ================================================================ ST: standing and fighting
@@ -1297,9 +1512,21 @@ func _initialize() -> void:
 
 func _run_all() -> void:
 	var was: int = SimShots.ballisticOverride
+	var batch: bool = false
+	var openSet: float = -1.0
+	var delaySet: float = -1.0
+	var levels: Array = ["easy", "medium", "hard"]
 	for a in OS.get_cmdline_user_args():
 		if String(a) == "--ballistic":
 			SimShots.ballisticOverride = 1
+		elif String(a) == "--batch":
+			batch = true
+		elif String(a).begins_with("--open="):
+			openSet = float(String(a).substr(7))
+		elif String(a).begins_with("--delay="):
+			delaySet = float(String(a).substr(8))
+		elif String(a).begins_with("--levels="):
+			levels = Array(String(a).substr(9).split(","))
 	SimShots.ballistic()
 	if not SimFlee.errors().is_empty():
 		print("FAIL  vitals.json did not load: %s" % "; ".join(SimFlee.errors()))
@@ -1314,6 +1541,7 @@ func _run_all() -> void:
 	_rowWinded()
 	_rowRecover()
 	_rowRow13()
+	_rowDelay()
 	_rowRest()
 	_rowEnergy()
 	_rowGuard()
@@ -1331,6 +1559,8 @@ func _run_all() -> void:
 	_rowF7Core()
 	_rowSlipFlight()
 	_rowQA()
+	if batch:
+		_rowBatch(openSet, delaySet, levels)
 	SimShots.ballisticOverride = was
 	print("\nflee_check: %s (%d checks)" % ["passed" if fails == 0 else "%d failed" % fails, checks])
 	print("FLEE: %d check(s) failed" % fails)

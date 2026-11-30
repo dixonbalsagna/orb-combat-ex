@@ -296524,6 +296524,38 @@
       }
     },
     {
+      "id": "fight-vitals-negative-open-spend",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/stamina/openPerSec": -1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/stamina/openPerSec"
+      }
+    },
+    {
+      "id": "fight-vitals-rest-delay-range",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/stamina/restDelaySec": 61
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/stamina/restDelaySec"
+      }
+    },
+    {
       "id": "fight-vitals-unknown-key",
       "schema": "fight-vitals.schema.json",
       "mutate": [

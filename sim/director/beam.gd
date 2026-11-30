@@ -255,9 +255,28 @@ static func struggleOn() -> bool:
 	return bool(_bs().get("enabled", false))
 
 
-## A fighter's power for the head start: tier, ki, menace and flow, as the old score had them, with no draw.
-static func _power(f) -> float:
+## A fighter's power for the head start: tier, ki, menace and flow, as the old score had them, with no draw. Under the beam trial with its
+## struggle's power (S1, Game Design's wave 1 balance read, 2026-11-30) it reads what was fired, not what is left: tier x power.tier, the
+## beam's stage x power.stage (DirBeamMove.fired; power.noStage for a beam that came from no staged hold) and ki left x power.kiLeft, menace
+## and flow as before. st: the stage to count in place of his own (a fire-back counts its rival's: _answerStage; 0 counts as noStage).
+static func _power(f, st: int = -1) -> float:
+	var pw = _bs().get("power", null)
+	if pw is Dictionary:
+		var stg: int = st if st >= 0 else DirBeamMove.fired(f)
+		return f.tier * float(pw.tier) + float(stg if stg > 0 else int(pw.get("noStage", 3))) * float(pw.stage) + f.ki * float(pw.kiLeft) + (f.menace * f.md.menaceBeam if f.hasMenace else 0.0) + DirExchange.flowEdge(f)
 	return f.tier * 10.0 + f.ki * 0.35 + (f.menace * f.md.menaceBeam if f.hasMenace else 0.0) + DirExchange.flowEdge(f)
+
+
+## Game Design's ruling (2026-11-30, power.fireBackMatches): a fire-back counts its rival's stage. D answered A: the struggle's other side
+## where it came from an answer (the old fire-back, the stick's answer to a travelling beam), or, where two trial beams met, the later one
+## if his hold began after A's beam had left (DirBeamSpace.firedBack). -1: his own stage.
+static func _answerStage(A, D) -> int:
+	var pw = _bs().get("power", null)
+	if not (pw is Dictionary) or not bool(pw.get("fireBackMatches", false)):
+		return -1
+	if DirBeamSpace.meetMid >= 0.0 and not DirBeamSpace.firedBack(D):
+		return -1
+	return DirBeamMove.fired(A)
 
 
 ## The beam struggle: a tug of war on the pulse. The meeting point (S.game.clash.mid, 0 at A's hands, 1 at D's) starts in
@@ -269,7 +288,7 @@ static func _startStruggle(S: SimState, ex, variant: String, dAdd: float) -> voi
 	var bs: Dictionary = _bs()
 	var A = ex.A
 	var D = ex.D
-	var head: float = clampf((_power(A) - _power(D) - dAdd) * float(bs.headPerPoint), -float(bs.headMax), float(bs.headMax))
+	var head: float = clampf((_power(A) - _power(D, _answerStage(A, D)) - dAdd) * float(bs.headPerPoint), -float(bs.headMax), float(bs.headMax))
 	var n: int = int(bs.pulses)
 	var pt: int = int(bs.pulseTicks)
 	var endTicks: int = n * pt + int(bs.surgeTicks) + 1
@@ -463,8 +482,8 @@ static func clashTick(S: SimState, ex) -> void:
 		var e = _cue(S, ex.A, ex.D, "beam_pulse", "countin" if (bs.has("countIn") and rel / pt <= int(bs.countIn)) else "", float(st.mid))
 		e.k = rel / pt   # the pulse, 1 to pulses
 		e.n = S.tick
-		if bs.has("hold"):
-			_holdStep(S, ex, st, bs, rel / pt)   # the trial: a stick held toward him pushes at each pulse
+		if bs.has("hold") and (bool(bs.get("holdInCountIn", true)) or not bs.has("countIn") or rel / pt > int(bs.countIn)):
+			_holdStep(S, ex, st, bs, rel / pt)   # the trial: a stick held toward him pushes at each pulse (holdInCountIn false: not on the count-in's, S3)
 	for side in ["A", "D"]:
 		var f = ex.A if side == "A" else ex.D
 		if f.ai != null:
@@ -498,20 +517,21 @@ static func clashTick(S: SimState, ex) -> void:
 
 
 ## The beam trial's steady pressure, at each pulse: a stick held toward the rival (on the face-button layout, X, Y or B held too) pushes
-## bs.hold of the line; both holding, power decides (even, the point stays); letting go, he slides back.
+## bs.hold of the line; both holding, power decides by holdBoth (bs.hold without it; even power or holdBoth 0, the point stays: S2, power
+## had its say at the start); letting go, he slides back.
 static func _holdStep(S: SimState, ex, st: Dictionary, bs: Dictionary, k: int) -> void:
 	var ha: bool = _holding(S, ex.A, st, "A", k)
 	var hd: bool = _holding(S, ex.D, st, "D", k)
 	var step: float = 0.0
 	if ha and hd:
-		step = signf(_power(ex.A) - _power(ex.D)) * float(bs.hold)
+		step = signf(_power(ex.A) - _power(ex.D)) * float(bs.get("holdBoth", bs.hold))
 	elif ha:
 		step = float(bs.hold)
 	elif hd:
 		step = -float(bs.hold)
 	if step == 0.0:
 		if ha and hd:
-			_cue(S, ex.A, ex.D, "struggle_hold", "both", float(st.mid)).k = k   # both hold at equal power: the point stays, and the grind sounds (Audio)
+			_cue(S, ex.A, ex.D, "struggle_hold", "both", float(st.mid)).k = k   # both hold at equal power (or holdBoth 0): the point stays, and the grind sounds (Audio)
 		return
 	var mid: float = clampf(float(st.mid) + step, 0.0, 1.0)
 	st.mid = mid
@@ -782,6 +802,25 @@ static func _sampleRead(S: SimState, b, x: float, y: float, uy: float) -> void:
 static var gridOff: bool = false
 
 
+## The trial beam's carve once its front has stopped, at the ground or its reach (beamPlays.space.carve.through): along its line to the old
+## beam's length, the distance to him plus the tier's overshoot (ladder.json beam.overshoot, x WS; the 4,200 x WS cap), at the old beam's pace
+## (its whole line in 0.22 s), from the tick the front stopped. The beam and its touch don't change; only the ground and what stands on it.
+static func _carveOn(S: SimState, b, dt: float) -> void:
+	var o = DirBrawl.rivalOf(S, b.A)
+	if o == null:
+		return
+	var lo: float = SimMathx.jmin(4200.0 * SimConst.WS, SimDetMath.hypot(SimWrap.sdx(b.ox, o.x), (o.y + 36.0) - b.oy) + float(b.A.ld.beamOvershoot[_tierIx(b.A)]) * SimConst.WS)
+	if lo <= b.len:
+		return
+	var t0: float = ceil(b.len / b.sv) * dt   # the tick its front stopped
+	var gg: float = 36.0 * SimConst.WS
+	var sc: float = ceil((b.len + (lo - b.len) * clampf((b.t - dt - t0) / 0.22, 0.0, 1.0)) / gg) * gg
+	var ce: float = b.len + (lo - b.len) * clampf((b.t - t0) / 0.22, 0.0, 1.0)
+	while sc < ce:
+		sampleBeam(S, b, sc)
+		sc += gg
+
+
 static func beamStep(S: SimState, dt: float) -> void:
 	for i in range(S.beams.size() - 1, -1, -1):
 		var b = S.beams[i]
@@ -818,6 +857,8 @@ static func beamStep(S: SimState, dt: float) -> void:
 		while s < s1:
 			sampleBeam(S, b, s)
 			s += 36.0 * SimConst.WS
+		if b.sv > 0.0 and not b.segOn and np >= 1.0 and b.stopAt < 0.0 and bool(DirBeamSpace.carveCfg().get("through", false)):
+			_carveOn(S, b, dt)
 		if was < 1.0 and np >= 1.0:
 			DirSigAfter.carved(S, b)   # biomes W2: the path is carved; its row's aftermath is laid on the groove
 		if b.t > b.life:

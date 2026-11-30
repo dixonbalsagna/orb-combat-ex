@@ -106,7 +106,7 @@ static func aiInput(S: SimState, f) -> void:
 		var wp: Dictionary = stn.get("press", {})
 		var wg: Dictionary = stn.get("guard", {})
 		var we: Dictionary = stn.get("escape", {})
-		var w: Array = [float(wp.get("fresh", 2.4)) if hpF > float(wp.get("hurtBelow", 0.35)) else float(wp.get("hurt", 1.0)), float(wg.get("hurt", 1.6)) if hpF < float(wg.get("hurtBelow", 0.55)) else float(wg.get("fresh", 0.7)), float(stn.get("evade", 1.2)), float(we.get("hurt", 3.2)) if hpF < float(we.get("hurtBelow", 0.3)) else (float(we.get("lowKi", 1.2)) if f.ki < float(we.get("lowKiBelow", 25.0)) else float(we.get("rest", 0.25)))]
+		var w: Array = [float(wp.get("fresh", 2.4)) if hpF > float(wp.get("hurtBelow", 0.35)) else float(wp.get("hurt", 1.0)), float(wg.get("hurt", 1.6)) if hpF < float(wg.get("hurtBelow", 0.55)) else float(wg.get("fresh", 0.7)), float(stn.get("evade", 1.2)), escapeHurt(S, f, we) if hpF < float(we.get("hurtBelow", 0.3)) else (float(we.get("lowKi", 1.2)) if f.ki < float(we.get("lowKiBelow", 25.0)) else float(we.get("rest", 0.25)))]
 		# Step 3: against a rival that has opened three exchanges running with one weight, the AI guards more (its level's weight): the guard, the perfect
 		# block and the punish window are the answers to a masher.
 		if DirInterrupt.on() and DirInterrupt.gi(o, DirInterrupt.WEIGHT_RUN) >= 3:
@@ -451,6 +451,14 @@ static func sigDue(S: SimState, f, o) -> bool:
 static func lv() -> Dictionary:
 	var sk: Dictionary = skill()
 	return sk.levels[level if level != "" else sk.level]
+
+
+## The escape stance's weight while it's hurt (stance.escape.hurt). On the brink with the flee rules on, its level's brinkEscape in its
+## place (R1, Game Design's wave 1 balance read): a fighter on the brink fights for it, and running is a rare panic, likeliest on Easy.
+static func escapeHurt(S: SimState, f, we: Dictionary) -> float:
+	if S.fleeOn and f.brink and lv().has("brinkEscape"):
+		return float(lv().brinkEscape)
+	return float(we.get("hurt", 3.2))
 
 
 ## The data file's text, for DirData.dataHash() (the replay header). Not the level: DirData hashes once per process, so a level in it would be whichever the process's first match ran at; the

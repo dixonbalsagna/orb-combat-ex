@@ -291,6 +291,7 @@ func _ready() -> void:
 	PlanetView.cull_on = RenderLook.SPLIT_CULL_ON and not args.has("nocull")   # the split's culling: on; --nocull for the A/B (2026-10-23)
 	PlanetView.view_fast = not args.has("noviewfast")   # the view update's short cuts (the same look): on; --noviewfast for the A/B (2026-10-27)
 	PlanetView.pane_sweep = RenderLook.PANE_SWEEP_ON and not args.has("nopanesweep")   # the building sweep by view (the same look): on; --nopanesweep for the A/B (2026-10-29)
+	SimHost.clash_sparks_at_knot = RenderLook.CLASH_SPARKS_AT_KNOT and not args.has("noclashsparks")   # the clash's sparks where the knot is drawn; --noclashsparks as before
 	PlanetView.cover_on = RenderLook.COVER_ON and not args.has("nocover")   # the biomes' cover: on; --nocover for the A/B (2026-10-23)
 	PlanetView.fill_on = RenderLook.WATER_FILL_ON and not args.has("nofill")   # the water fill's drama: on; --nofill for the A/B
 	PlanetView.ladder_on = RenderLook.FAR_LADDER_ON and not args.has("noladder")   # the far land's ridges: on; --noladder for the A/B

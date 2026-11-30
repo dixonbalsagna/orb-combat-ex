@@ -821,8 +821,7 @@ const FIN_LAUNCH: Array = [0.8, 2600.0]   # [time, force] of the break launch (l
 const FIN_CONTEST: float = 1.6       # the contest resolves while the loser flies
 const FIN_END: float = 2.1
 const CONTEST_BASE: float = 0.30     # survival chance
-const CONTEST_TILT_AT: float = 480.0 # ... minus CONTEST_TILT per minute past 8:00 of match time, floor 0
-const CONTEST_TILT: float = 0.10
+const CONTEST_TILT: float = 0.10     # ... minus this per minute past the contest's tiltAfter (finishers.json contest.tiltAfter, the authored contest's own), floor 0
 
 
 ## W won a decisive exchange against L (why: launch, clash, guard_break, beam, beam_clash).
@@ -1090,11 +1089,12 @@ static func fleeCut(S: SimState, L, chance: float) -> float:
 	return SimMathx.jclamp(chance - SimFlee.slipPenalty(L), minf(chance, SimFlee.escFloor), 1.0)
 
 
-## The contest roll (one S.rng draw): survive with CONTEST_BASE, less CONTEST_TILT per minute past CONTEST_TILT_AT.
+## The contest roll (one S.rng draw): survive with CONTEST_BASE, less CONTEST_TILT per minute past the contest's tiltAfter (L2, Game Design's
+## wave 1 balance read: one key for both contests, finishers.json contest.tiltAfter).
 static func _opContest(S: SimState, ex, a) -> void:
 	var W = ex.A if a.w == "A" else ex.D
 	var L = ex.D if a.w == "A" else ex.A
-	var late: float = SimMathx.jmax(0.0, (S.T - CONTEST_TILT_AT) / 60.0)
+	var late: float = SimMathx.jmax(0.0, (S.T - float(DirData.contest().tiltAfter)) / 60.0)
 	var chance: float = fleeCut(S, L, flowCut(SimMathx.jmax(0.0, CONTEST_BASE - CONTEST_TILT * late), W))   # (F6: the flee rules' penalties)
 	if S.game.timeCap:
 		chance = 0.0   # Q10 (granted; spec-wounds.md section 5): no survival from the time cap; the draw is kept

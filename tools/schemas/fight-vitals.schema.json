@@ -22,6 +22,8 @@
         "legsBatteredMul",
         "restInExchange",
         "flatOutPerSec",
+        "openPerSec",
+        "restDelaySec",
         "flatOutWithin",
         "flatOutStick",
         "winded"
@@ -61,6 +63,18 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1000
+        },
+        "openPerSec": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "R2 (Game Design's wave 1 balance read): opening the gap without flat-out flight spends this a second; 0 spends nothing"
+        },
+        "restDelaySec": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "R3 (Game Design's wave 1 balance read): the wind rests only this many seconds after the last spend; 0 rests the tick after"
         },
         "flatOutWithin": {
           "type": "number",

@@ -10,10 +10,10 @@ extends RefCounted
 ## and "DODGED" is said only when no damage at all was taken. A body that can't act is passed through (a launched one takes one beam's
 ## touch a launch); a fresh guard press before the front is the powerful block's stop. Two fronts that meet, aimed within clash.meetDeg
 ## of each other, where the beams themselves meet, start the struggle where they met (DirBeam's, with the trial's struggle numbers).
-## State: six integers after grab-charge's on f.act.dirI (LT: a beam touched him in this launch; GP: his last fresh guard press, tick
+## State: seven integers after grab-charge's on f.act.dirI (LT: a beam touched him in this launch; GP: his last fresh guard press, tick
 ## plus 1; PL: the tick his plant ends, plus 1; RL: his last real lock, live tick plus 1; AW: the computer's answer to a beam coming at
 ## it, the fire tick plus 1 times 4, plus 1 when it steps out, plus 2 when it fires back; AI: 1 while the computer's signature waits to
-## start its hold, aiLater), and the beam's own fields (SimState.Beam: sv, hw, stage, touched, dealt, whole, holdT,
+## start its hold, aiLater; FB: 1 when his last trial beam answered one of his rival's, power.fireBackMatches), and the beam's own fields (SimState.Beam: sv, hw, stage, touched, dealt, whole, holdT,
 ## hitAny, passed, clashing, off, reachS).
 
 const CHEST: float = 36.0
@@ -23,7 +23,8 @@ const PL: int = 2
 const RL: int = 3
 const AW: int = 4
 const AI: int = 5
-const N: int = 6
+const FB: int = 6   # his last trial beam answered one of his rival's (fired back): 1
+const N: int = 7
 static var _force: int = -1
 static var meetMid: float = -1.0   # a clash in space: where the fronts met (0 at A's hands), read by DirBeam._startStruggle
 
@@ -46,6 +47,31 @@ static func speed(st: int) -> float:
 
 static func half(st: int) -> float:
 	return float(cfg().hitHalfWidth.base) + float(cfg().hitHalfWidth.perStage) * float(st - 1)
+
+
+## The trial beam's carve (the EP's destruction read, 2026-11-30: with the trial on, Easy's falls went from 127 a match to 40, 82 of the 87 lost from
+## the beam's own carve: the trial beam stops at the ground and reaches 4,200 to 10,200 whatever the tier, where the old beam's carve ran on
+## its whole line, the distance to him plus its tier's overshoot x WS). through: once its front has stopped, at the ground or its reach, its
+## carve runs on along its line to the old beam's length, at the old beam's pace (DirBeam.beamStep); the beam itself and its touch are as they
+## were. variant: the biome under the rival picks its signature variant (sigvariants.json: its groove, its structure factor, its trees and its
+## looks), as the old signature's did.
+static func carveCfg() -> Dictionary:
+	return cfg().get("carve", {})
+
+
+## His trial beam answers one of his rival's (Game Design's ruling, 2026-11-30: power.fireBackMatches): a trial beam of his rival's was out
+## when his hold began (DirStick's start tick against that beam's fire). Written at the fire (FB), read by the struggle (DirBeam._answerStage).
+static func _firesBack(S: SimState, A, mine) -> bool:
+	var at: int = DirStick._g(A, DirStick.ST_AT) - 1
+	var o = DirBrawl.rivalOf(S, A)
+	for x in S.beams:
+		if x != mine and x.A == o and x.sv > 0.0 and x.t < x.life and at >= DirBrawl._now(S) - int(round(x.t * DirData.TICKS_PER_SEC)):
+			return true
+	return false
+
+
+static func firedBack(f) -> bool:
+	return _g(f, FB) == 1
 
 
 static func reach(st: int) -> float:
@@ -148,8 +174,10 @@ static func fire(S: SimState, A, st: int) -> void:
 	var d: Array = _line(S, A, D, ox, oy)
 	var full: float = reach(st)
 	var stop: float = _groundStop(S, ox, oy, float(d[0]), float(d[1]), full)
-	DirBeam.fireBeam(S, A, ox, oy, float(d[0]), float(d[1]), stop, "")
+	DirBeam.fireBeam(S, A, ox, oy, float(d[0]), float(d[1]), stop, String(DirData.sigRow(DirData.sigKeyAt(D.x)).name) if bool(carveCfg().get("variant", false)) else "")   # (carve.variant: the biome under him picks it, as the old signature's)
 	var b = S.beams[S.beams.size() - 1]
+	b.sf *= float(carveCfg().get("structMul", 1.0))   # carve.structMul: the trial beam bites structures this much harder, times its variant's own (Game Design, 2026-11-30)
+	_s(A, FB, 1 if _firesBack(S, A, b) else 0)   # power.fireBackMatches: this beam answers one of his rival's
 	b.sv = speed(st) * SimConst.DT
 	b.hw = half(st)
 	b.stage = st

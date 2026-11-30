@@ -1092,7 +1092,8 @@ class FleeState:
 	var back: bool = false     # his back is turned: the guard doesn't hold (read at the next tick's intent gate)
 	var opening: bool = false  # this tick: opening the gap by his own flight
 	var far: bool = false      # this tick: beyond energy.beyondBh of the rival
-	var spent: bool = false    # this tick: flat-out flight spent wind
+	var spent: bool = false    # this tick: flight spent wind (flat out, or opening the gap: R2)
+	var restWait: int = 0      # R3: ticks left before the wind may rest (stamina.restDelaySec from the last spend)
 
 
 class Fighter:

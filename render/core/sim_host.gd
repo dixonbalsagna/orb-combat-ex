@@ -39,6 +39,7 @@ var feed: Array = []            # recent SimState.FeedLine, oldest first
 var jitter := Vector2.ZERO      # screen shake offset in pixels for the current tick
 var film_in: Array = [null, null]   # the capture hook's film scenes only (render/tools/flash_capture.gd): each slot's intent for the next tick, or null; null in play
 var tick_usec: int = 0          # cost of the last SimCore.step
+static var clash_sparks_at_knot: bool = RenderLook.CLASH_SPARKS_AT_KNOT   # the clash's sparks where the knot is drawn (_clash_sparks); --noclashsparks off
 static var draw_others: bool = false   # 2v2: the other fights' bodies are captured and drawn (--others, ?others=1 on a local page)
 const OTHER_JUMP: float = 2000.0   # a body that moved further than this in a tick changed places (a trade): drawn where it is, not crossing
 var _others: Array = []          # the other fights' bodies at the last tick, fight by fight past the one in S
@@ -521,7 +522,7 @@ func tick(vw: float, vh: float) -> void:
 	# VFX draws some of the reference consumer's effects itself; those events are kept from the consumer so nothing
 	# is drawn twice: a fall's debris while its collapses are on, and debris, fire and dust while its earth effects
 	# are on (VfxHub.reference_events).
-	fxv.consume(S, vfx.reference_events(_without_fall_debris(S, S.out.fx) if vfx.enabled and vfx.destruction_enabled else S.out.fx))
+	fxv.consume(S, _clash_sparks(S, vfx.reference_events(_without_fall_debris(S, S.out.fx) if vfx.enabled and vfx.destruction_enabled else S.out.fx)))
 	impact.scorch_sparks = not (vfx.enabled and vfx.embers_enabled)
 	impact.water_marks = not (vfx.enabled and vfx.water_enabled)
 	impact.ejecta_marks = not (vfx.enabled and vfx.earth_enabled)
@@ -556,6 +557,39 @@ func tick(vw: float, vh: float) -> void:
 	_oprev = _ocur
 	_ocur = _ocapture()
 	ticked.emit(ticks)
+
+
+## The clash's white sparks, which the sim throws 3 a tick at Clash.mid (sim/core/sim.gd), made where the knot is drawn: over a struggle's count-in
+## VFX slides the knot from where the fronts met to the sim's point (struggle_trial.gd drawn_mid, as beam_view.gd asks it), and the sparks go with
+## it, along the same line between the fighters. Copies: the sim's own events are never touched, and outside a slide the list goes through as it
+## came. Positions only, so the spark stream draws the same numbers as before. The trial steps after the consumer (vfx.consume), so the sparks
+## follow the knot a tick behind (at most 0.006 of the line), and a struggle's first tick, before the trial has taken it, keeps its three at the
+## sim's point.
+func _clash_sparks(S: SimState, events: Array) -> Array:
+	var c = S.game.clash
+	if not clash_sparks_at_knot or c == null or float(c.mid) < 0.0 or not vfx.struggle_enabled:
+		return events
+	var mid: float = float(c.mid)
+	var d: float = vfx.struggle_trial.drawn_mid(mid) - mid
+	if absf(d) < 1.0e-9:
+		return events
+	var dx: float = SimWrap.sdx(c.A.x, c.D.x)
+	var sx: float = SimWrap.wrap(c.A.x + dx * mid)   # where the sim threw them (sim.gd's own sum)
+	var sz: float = c.A.z + (c.D.z - c.A.z) * mid
+	var out: Array = []
+	for e in events:
+		if e.type == "spark" and int(e.n) == 3 and e.col == "#ffffff" and e.spd == 700.0 and absf(SimWrap.sdx(sx, e.x)) < 0.5 and absf(e.z - sz) < 0.5:
+			var m := SimState.FxEvent.new()
+			for pr in e.get_property_list():
+				if int(pr["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+					m.set(pr["name"], e.get(pr["name"]))
+			m.x = SimWrap.wrap(e.x + dx * d)
+			m.y = e.y + (c.D.y - c.A.y) * d
+			m.z = e.z + (c.D.z - c.A.z) * d
+			out.append(m)
+		else:
+			out.append(e)
+	return out
 
 
 ## A tick's events less the dust and debris of the buildings that fell in it, for the particle consumer while VFX

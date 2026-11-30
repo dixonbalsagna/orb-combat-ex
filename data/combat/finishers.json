@@ -9,7 +9,7 @@
   },
 
   "contest": {
-    "base": 0.30, "tiltAfter": 480, "tiltPerMinute": 0.10, "floor": 0.0,
+    "base": 0.30, "tiltAfter": 360, "tiltPerMinute": 0.10, "floor": 0.0,
     "rallyPenalty": 0.10,
     "brinkSetups": 1,
     "timeCapAt": 660,

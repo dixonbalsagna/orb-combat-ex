@@ -598,12 +598,16 @@ func _stage_collapse(S: SimState, t: int) -> void:
 
 
 # ------------------------------------------------------------------ film scene: the beam duel (Camera; docs/camera/pending/clip-scenes)
-# Both charge, P1 fires the signature, P2's answer is put in his queue as the beam leaves (a write into the sim, like the
-# other scenes' ki and set-downs), and the real beam struggle runs. Words: bdshot=1|2|3 the film camera's framing (absent
-# or 0: the game's own camera), bdgap the pair's distance (1000), bdalt their height over the ground (0), bdx P1's x
+# Both charge, P1 fires a right-stick beam (RB held, the stick at the rival for BD_HOLD ticks, let go: the way a player fires since beams moved off B), P2 answers
+# and the real beam struggle runs. The answer: as main stands, a fire-back put in P2's queue as the beam leaves (a write into the sim, like the other scenes' ki and
+# set-downs); with the beam trial on (DirBeamSpace), P2's own stick beam four ticks after P1's, the only answer the trial takes. Both are held at one height until
+# both have let go, so two level beams are on one line. Words: bdshot=1|2|3 the film camera's framing (absent
+# or 0: the game's own camera), bdgap the pair's distance (1000), bdalt their height over the higher of the two grounds (300), bdx P1's x
 # (the seed's start), bdcity=1 set down beside the tallest tower first. The HUD is hidden for the scene.
 
-const BD_CHARGE_TO: int = 70   # both charge from the start; P1 fires on this tick
+const BD_CHARGE_TO: int = 70   # both charge from the start; P1 presses on this tick
+const BD_HOLD: int = 14         # ticks the stick is held before it is let go (stage 1, as beam_trial_check holds it)
+const BD_ANSWER: int = 4        # P2 answers this many ticks after: after the beam leaves (queued), or after P1's press (the trial)
 var _bd_tb: int = -1           # the tick P1's beam left
 var _bd_shot: int = 1
 var _bd_t0: float = -1.0
@@ -627,27 +631,42 @@ func _duel(t: int, S: SimState) -> void:
 			A.x = SimWrap.wrap(_kvf("bdx", 0.0))
 		D.x = SimWrap.wrap(A.x + _kvf("bdgap", 1000.0))
 		for f in [A, D]:
-			f.y = WorldTerrain.groundY(S, f.x) + _kvf("bdalt", 0.0)
+			f.y = maxf(WorldTerrain.groundY(S, A.x), WorldTerrain.groundY(S, D.x)) + _kvf("bdalt", 300.0)
 			f.vx = 0.0
 			f.vy = 0.0
 			f.ki = 100.0
+			f.act.v2 = true   # the stick's act path
 		main.get_node("HUD").visible = false
 		if _bd_shot > 0:
 			main.set("film_cam", _film)   # a dynamic set: with Camera's main.gd and sim_host.gd hunks (docs/camera/pending/clip-scenes) it takes, without them it is a no-op and the hook still compiles
 		_bd_tb = -1
 		_bd_t0 = -1.0
+	var trial: bool = DirBeamSpace.on()
+	if t <= BD_CHARGE_TO + BD_ANSWER + BD_HOLD:
+		var yc: float = maxf(WorldTerrain.groundY(S, A.x), WorldTerrain.groundY(S, D.x)) + _kvf("bdalt", 300.0)
+		for g in [A, D]:
+			g.y = yc
+			g.vy = 0.0
 	if _bd_tb < 0 and S.beams.size() > 0:
 		_bd_tb = t
-	if _bd_tb >= 0 and t == _bd_tb + 4:
+	if not trial and _bd_tb >= 0 and t == _bd_tb + BD_ANSWER:
 		SimAct.push(D, SimAct.SIG, 0, 0, S.tick)   # P2 fires back as the beam leaves: the fronts meet, the struggle starts
 	var ins: Array = []
 	for k in range(2):
+		var f = A if k == 0 else D
+		var o = D if k == 0 else A
 		var i := SimIntent.new()
 		i.charge = t < BD_CHARGE_TO
-		if k == 0 and (t == BD_CHARGE_TO or t == BD_CHARGE_TO + 1):
-			i.sig = t == BD_CHARGE_TO
-			i.sigHeld = true
-			i.stanceMask = 4
+		var r: int = t - (BD_CHARGE_TO + BD_ANSWER * k)
+		if (k == 0 or trial) and r >= 0 and r <= BD_HOLD:
+			i.charge = false
+			i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(f.x, o.x) >= 0.0 else SimStrikeRead.LEFT
+			i.rsMask = DirStick.RB
+			i.stanceMask = DirStick.RB
+			i.rsAim = DirBeamSpace.sectorTo(S, f, o)
+			i.rsStart = r == 0
+			i.rsHeld = r < BD_HOLD
+			i.rsRelease = r == BD_HOLD
 		ins.append(i)
 	host.set("film_in", ins)
 

@@ -1,6 +1,6 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-11-30)
 
-320 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **240 run in CI**, 24 more run in the landing gate only, 2 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+321 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **241 run in CI**, 24 more run in the landing gate only, 2 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -11,7 +11,7 @@
 | render/tools | 29 | 5 | 19 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
 | sim/core/tools | 20 | 16 | 0 | 0 | 4 |
-| sim/director/tools | 54 | 16 | 1 | 0 | 37 |
+| sim/director/tools | 55 | 17 | 1 | 0 | 37 |
 | sim/input/test | 49 | 48 | 1 | 0 | 0 |
 | sim/world/tools | 104 | 104 | 0 | 0 | 0 |
 | tools/l10n | 1 | 0 | 0 | 0 | 1 |
@@ -179,6 +179,7 @@
 | sim/director/tools/swing_landmark_check.gd | CI |  |
 | sim/director/tools/swing_legal_check.gd | UNREVIEWED |  |
 | sim/director/tools/walk_check.gd | UNREVIEWED |  |
+| sim/director/tools/wave1_levers_check.gd | CI |  |
 | sim/input/test/agency_input_test.gd | CI + gate |  |
 | sim/input/test/aim_test.gd | CI + gate |  |
 | sim/input/test/b_no_beam_layouts_test.gd | GATE |  |

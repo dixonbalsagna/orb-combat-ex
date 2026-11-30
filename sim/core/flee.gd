@@ -9,11 +9,15 @@ extends RefCounted
 ## a sent fighter isn't free, a slip is the director's beat inside the exchange, and a send's tail after control comes back
 ## counts only while his own stick carries it on.
 ##   F1  the wind: flat-out flight (LT held, the stick past flatOutStick, not planted by a held beam) spends flatOutPerSec within flatOutWithin of the
-##       rival, and at any distance while it is opening the gap. At zero he is winded: flat-out flight is x flightMul, until
-##       the wind is back to recoverAt. Nothing else spends it yet, and no press is refused.
+##       rival, and at any distance while it is opening the gap. Opening the gap at any other speed spends openPerSec (R2,
+##       Game Design's wave 1 balance read: the computer's escape opens it without the dash), but not while a held beam plants
+##       him (row S: a planted beam-holder spends nothing). At zero he is winded: flat-out
+##       flight is x flightMul, until the wind is back to recoverAt. Nothing else spends it yet, and no press is refused.
 ##   F2  the wind rests (regenPerSec x (bodyRegen[0] + bodyRegen[1] x his body share), x legsBatteredMul with the legs
 ##       battered) only when he is out of the running exchange (x restInExchange inside it), spending nothing, and not opening
-##       the gap (restWhenOpening).
+##       the gap (restWhenOpening; a spend comes first, so with openPerSec above 0 an opening tick never rests), and only
+##       restDelaySec after his last spend (R3: short pauses between runs don't rest, so repeated short runs add up; a real stop
+##       still rests in full).
 ##   F3  no energy back: while opening the gap beyond energy.beyondBh, his energy's free regen is energy.regenWhenOpening.
 ##   F4  a turned back is open: from turnedBack.afterTicks ticks of opening the gap, and for turnTicks after he stops, his
 ##       guard doesn't hold (the guard press is gated out of his intent, so every guard the director reads is down). The
@@ -38,7 +42,7 @@ extends RefCounted
 const FILE: String = "res://data/fight/vitals.json"
 const BH: float = 75.0   # a body height in units (DirInterrupt.BH)
 ## The flee state the gameplay hash reads, only while S.fleeOn (hash.gd).
-const HASHED: Array = ["wind", "winded", "openT", "backLeft", "back", "opening", "far", "spent"]
+const HASHED: Array = ["wind", "winded", "openT", "backLeft", "back", "opening", "far", "spent", "restWait"]
 
 static var _d = null
 static var _hash: String = ""
@@ -52,6 +56,9 @@ static var bodyRegen1: float = 0.6
 static var legsMul: float = 0.85
 static var restInEx: float = 0.0
 static var flatPerSec: float = 6.0
+static var openPerSec: float = 0.0   # R2: opening the gap without flat-out flight (stamina.openPerSec; 0: it spends nothing, as before)
+static var restDelaySec: float = 0.0   # R3: the wind rests only this long after the last spend (stamina.restDelaySec; 0: the tick after, as before)
+static var restDelayTicks: int = 0     # ... in whole ticks
 static var flatWithin: float = 4500.0
 static var flatStick: float = 0.5
 static var windedFlight: float = 0.8
@@ -105,6 +112,9 @@ static func _ensure() -> void:
 	legsMul = _num("stamina.legsBatteredMul", st.get("legsBatteredMul"), 0.0, 1.0)
 	restInEx = _num("stamina.restInExchange", st.get("restInExchange"), 0.0, 1.0)
 	flatPerSec = _num("stamina.flatOutPerSec", st.get("flatOutPerSec"), 0.0, 1000.0)
+	openPerSec = _num("stamina.openPerSec", st.get("openPerSec"), 0.0, 1000.0)
+	restDelaySec = _num("stamina.restDelaySec", st.get("restDelaySec"), 0.0, 60.0)
+	restDelayTicks = int(floor(restDelaySec / SimConst.DT + 0.5))
 	flatWithin = _num("stamina.flatOutWithin", st.get("flatOutWithin"), 0.0, 1000000.0)
 	flatStick = _num("stamina.flatOutStick", st.get("flatOutStick"), 0.0, 1.0)
 	var w = st.get("winded", {})
@@ -254,11 +264,16 @@ static func tick(S: SimState, f, dt: float) -> void:
 		fl.back = fl.backLeft > 0
 		if fl.backLeft > 0:
 			fl.backLeft -= 1
-	# F1: flat-out flight spends the wind near the rival, and anywhere while it opens the gap
+	# F1: flat-out flight spends the wind near the rival, and anywhere while it opens the gap; R2: opening the gap at any speed spends openPerSec
 	var flat: bool = mine and i.dash and SimDetMath.hypot(i.mx, i.my) > flatStick and SimDir.holdMove(S, f) == 1.0   # (a held beam plants him and drops the dash: SimFighter.flightSpeed's own test)
-	fl.spent = flat and (d <= flatWithin or (flatWhenOpening and fl.opening))
+	var flatSpend: bool = flat and (d <= flatWithin or (flatWhenOpening and fl.opening))
+	var openSpend: bool = not flatSpend and fl.opening and openPerSec > 0.0 and SimDir.holdMove(S, f) == 1.0   # (row S: a held beam plants him and he spends nothing)
+	fl.spent = flatSpend or openSpend
 	if fl.spent:
-		fl.wind = maxf(0.0, fl.wind - flatPerSec * dt)
+		fl.wind = maxf(0.0, fl.wind - (flatPerSec if flatSpend else openPerSec) * dt)
+		fl.restWait = restDelayTicks
+	elif fl.restWait > 0:
+		fl.restWait -= 1   # R3: no rest until restDelaySec after the last spend
 	elif restWhenOpening or not fl.opening:
 		# F2: resting, out of the running exchange, spending nothing, not opening the gap
 		var ex = SimDir.exOf(S)

@@ -906,6 +906,9 @@ const FLASH_GUARD_FILL: float = 0.55    # the guard arc's fill, as a share of GU
 const FLASH_GLOW_R: float = 0.7         # the share of a soft glow's radius bright enough to count
 const FLASH_CUE_R: float = 70.0         # a cue flare's largest radius (fighter_view.gd)
 const FLASH_CLASH_R: float = 70.0       # a clash flare's radius, before the 20 pixels it adds (beam_view.gd)
+## The clash's white sparks (sim/core/sim.gd, 3 a tick at Clash.mid) are made where the knot is drawn, so they slide with it over the struggle's
+## count-in (VFX's knot-slide) instead of spraying in the middle while it arrives (SimHost._clash_sparks). --noclashsparks as before.
+const CLASH_SPARKS_AT_KNOT: bool = true
 const FLASH_WINDOW_DIAG: float = 426.0  # px: the longest strip one 341 by 256 window holds, so a beam's length counts up to this
 const FLASH_STEP: Dictionary = {"body_hit": 0.7, "head_flash": 0.5, "guard_flash": 0.25, "cue_flare": 0.5, "beam": 0.6, "beam_clash": 0.7}
 ## A beam comes and goes once (docs/rendering/flash-sources.md): its strength rises over BEAM_RISE_S, holds, and falls

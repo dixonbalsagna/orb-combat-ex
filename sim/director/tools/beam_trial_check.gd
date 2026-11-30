@@ -21,6 +21,9 @@ extends SceneTree
 ##     computer fires back at its level's aiFireBack and steps out of the rest at its level's dashOut (ai.json)
 ##   - N1 on the old fire-back (Game Design, 2026-11-28): the stick's fire-back at today's travelling beam starts at the middle plus
 ##     power's head start, answered early or late; holding alone then beats Easy at least 70 in 100
+##   - struggle-balance (Game Design's wave 1 balance read, S1 to S5, and the rulings of 2026-11-30): the bigger beam starts ahead whatever ki is left,
+##     a tier adds, capped at headMax, and a fire-back counts its rival's stage; both holding, the point stays; the hold pushes on the count-in
+##     (S3 withdrawn); a sliver lead at time-out detonates; the old struggle unchanged
 ##   - the face-button layout's steady push: a script that only holds X beats Easy as one holding the stick does; two holding at equal
 ##     power send struggle_hold "both" and the point stays
 ##   godot --headless --path . --script res://sim/director/tools/beam_trial_check.gd [-- --tries=100] [-- --ci]
@@ -528,6 +531,118 @@ func _chargeBeam() -> bool:
 	return lost
 
 
+## Struggle-balance (Game Design's wave 1 balance read, S1 to S5, under the trial's struggle): two players (no computer), from the middle (the
+## fronts met at 0.5), their fired stages (DirBeamMove.fired), tiers and ki set. hold: "both", "A" or "none". {start, mids: the point after
+## each pulse, how: the ending (beam_end), win: its winner, -1 none}.
+func _sb(stA: int, stD: int, tierA: float, tierD: float, kiA: float, kiD: float, hold: String, answered: bool = false) -> Dictionary:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 3, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true]})
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for f in S.fighters:
+		f.ai = null
+		f.hp = 100000.0
+	D.x = SimWrap.wrap(A.x + 1500.0)
+	D.y = A.y
+	for _k in range(5):
+		_step(S, SimIntent.new(), SimIntent.new())
+	A.tier = tierA
+	D.tier = tierD
+	A.ki = kiA
+	D.ki = kiD
+	DirBeamMove._s(A, DirBeamMove.M_FIRED, stA)
+	DirBeamMove._s(D, DirBeamMove.M_FIRED, stD)
+	if answered:
+		DirBeamSpace._s(D, DirBeamSpace.FB, 1)   # D's beam answered A's (a fire-back)
+	_ev.clear()
+	var ex = DirExchange.newEx(A, D, "sig")
+	A.state = "locked"
+	D.state = "locked"
+	DirExchange.install(S, ex)
+	DirBeamSpace.meetMid = 0.5
+	DirBeam.startClash(S, ex, "", 0.0)
+	DirBeamSpace.meetMid = -1.0
+	var r := {"start": snappedf(float(S.game.clash.mid), 0.0001) if S.game.clash != null else -1.0, "mids": [], "how": "", "win": -2}
+	for t in range(400):
+		var a := SimIntent.new()
+		var d := SimIntent.new()
+		if hold == "both" or hold == "A":
+			a.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.LEFT
+			a.rsStart = t == 0
+			a.rsHeld = true
+		if hold == "both":
+			d.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(D.x, A.x) >= 0.0 else SimStrikeRead.LEFT
+			d.rsStart = t == 0
+			d.rsHeld = true
+		_step(S, a, d)
+		for e in _ev:
+			if e[1] == "cue" and e[2] == "beam_pulse":
+				(r.mids as Array).append(snappedf(float(S.game.clash.mid) if S.game.clash != null else -1.0, 0.0001))
+			if e[1] == "cue" and e[2] == "beam_end" and int(r.win) == -2:
+				r.win = int(e[4])
+				r.how = e[3]
+		_ev.clear()
+		if int(r.win) != -2:
+			break
+	SimCore.dispose(S)
+	return r
+
+
+## The struggle-balance rows (S1 to S5) and the old struggle unchanged with the trial off.
+func _sbRows() -> void:
+	var bs: Dictionary = DirBeam._bs()
+	var pw: Dictionary = bs.get("power", {})
+	print("      struggle-balance keys: power %s, holdBoth %s, holdInCountIn %s, headMax %s, drawBand %s, headPerPoint %s" % [str(pw), str(bs.get("holdBoth")), str(bs.get("holdInCountIn")), str(bs.get("headMax")), str(bs.get("drawBand")), str(bs.get("headPerPoint"))])
+	var hp: float = float(bs.headPerPoint)
+	var hm: float = float(bs.headMax)
+	# S1 and S4: the bigger beam starts ahead, whatever ki is left; a tier more adds; the head start is capped at headMax
+	var big: Dictionary = _sb(3, 1, 1.0, 1.0, 10.0, 100.0, "none")
+	var small: Dictionary = _sb(1, 3, 1.0, 1.0, 100.0, 10.0, "none")
+	var tier2: Dictionary = _sb(1, 1, 2.0, 1.0, 50.0, 50.0, "none")
+	var most: Dictionary = _sb(3, 1, 3.0, 1.0, 50.0, 50.0, "none")
+	var noSt: Dictionary = _sb(0, 3, 1.0, 1.0, 50.0, 50.0, "none")
+	var w1: float = 0.5 + minf(hm, 2.0 * float(pw.get("stage", 0.0)) * hp)
+	var w2: float = 0.5 + minf(hm, float(pw.get("tier", 0.0)) * hp)
+	print("      starts: stage 3 with 10 ki left against stage 1 with 100: %.4f (want %.4f); mirrored %.4f; a tier more at the same stage %.4f (want %.4f); tier 3 stage 3 against tier 1 stage 1 %.4f (headMax %.2f); no staged hold against stage 3 %.4f" % [float(big.start), w1, float(small.start), float(tier2.start), w2, float(most.start), hm, float(noSt.start)])
+	ok(absf(float(big.start) - w1) < 0.0005 and absf(float(small.start) - (1.0 - w1)) < 0.0005 and absf(float(tier2.start) - w2) < 0.0005, "S1: power reads what was fired: the bigger beam starts ahead (%.3f) though it has less ki left, mirrored for the other side (%.3f), and a tier more adds (%.3f)" % [float(big.start), float(small.start), float(tier2.start)])
+	ok(absf(float(most.start) - (0.5 + hm)) < 0.0005 and absf(float(noSt.start) - 0.5) < 0.0005, "S4 and S1: the head start is capped at headMax (%.3f), and a beam from no staged hold counts as stage %d (%.3f against a stage 3)" % [float(most.start), int(pw.get("noStage", 3)), float(noSt.start)])
+	# Game Design's ruling (2026-11-30): a fire-back counts its rival's stage (power.fireBackMatches)
+	var ans: Dictionary = _sb(3, 1, 1.0, 1.0, 50.0, 50.0, "none", true)
+	var ansT: Dictionary = _sb(3, 1, 1.0, 2.0, 50.0, 50.0, "none", true)
+	print("      a stage 1 answering a stage 3 (a fire-back): starts %.4f; a tier more on the answer: %.4f; the same beams met unanswered: %.4f" % [float(ans.start), float(ansT.start), float(big.start)])
+	ok(bool(pw.get("fireBackMatches", false)) and absf(float(ans.start) - 0.5) < 0.0005 and absf(float(ansT.start) - (1.0 - w2)) < 0.0005, "a fire-back counts its rival's stage: a stage 1 answering a stage 3 starts level (%.3f), where the same beams met unanswered start at %.3f; its tier still counts (%.3f)" % [float(ans.start), float(big.start), float(ansT.start)])
+	# S2: both holding, the point stays where power put it
+	var both: Dictionary = _sb(3, 1, 1.0, 1.0, 50.0, 50.0, "both")
+	var still: bool = (both.mids as Array).size() >= 6
+	for m in both.mids:
+		still = still and absf(float(m) - float(both.start)) < 0.0005
+	print("      both holding, stage 3 against stage 1: start %.4f, after each pulse %s, ended %s (winner %d)" % [float(both.start), str(both.mids), both.how, int(both.win)])
+	ok(still, "S2: both holding, the point stays where it started (%.3f, %d pulses): the bigger beam's power had its say at the start" % [float(both.start), (both.mids as Array).size()])
+	# S3, withdrawn (Game Design, 2026-11-30: holdInCountIn true): the hold pushes on the count-in as before
+	var one: Dictionary = _sb(2, 2, 1.0, 1.0, 50.0, 50.0, "A")
+	var ci: int = int(bs.get("countIn", 0))
+	var ms: Array = one.mids
+	var inCi: bool = bool(bs.get("holdInCountIn", true))
+	var s3: bool = ms.size() > ci + 1
+	for k in range(mini(ms.size(), ci + 1)):
+		s3 = s3 and absf(float(ms[k]) - (0.5 + float(bs.hold) * float((k + 1) if inCi else maxi(0, k - ci + 1)))) < 0.0005
+	print("      one holding at equal power: after each pulse %s (count-in %d pulses)" % [str(ms), ci])
+	ok(s3 and inCi, "S3 withdrawn (holdInCountIn true): one holding alone pushes %.2f a pulse from the first, the count-in's %d included, as before" % [float(bs.hold), ci])
+	# S5: a sliver lead at time-out detonates; more than drawBand is decisive
+	var sliverTier: float = 1.0 + 0.8 * float(bs.drawBand) / (float(bs.headPerPoint) * float(pw.get("tier", 10.0)))   # a lead of 0.8 of the band, from a share of a tier
+	var sliver: Dictionary = _sb(2, 2, sliverTier, 1.0, 50.0, 50.0, "none")
+	var clear: Dictionary = _sb(3, 1, 1.0, 1.0, 50.0, 50.0, "none")
+	print("      nobody pushes: from %.4f it ends %s (winner %d); from %.4f it ends %s (winner %d); drawBand %.3f" % [float(sliver.start), sliver.how, int(sliver.win), float(clear.start), clear.how, int(clear.win), float(bs.drawBand)])
+	ok(sliver.how == "detonate" and absf(float(sliver.start) - 0.5) <= float(bs.drawBand) and clear.how == "time" and int(clear.win) == 0, "S5: a sliver lead at time-out (%.3f, within drawBand %.2f) detonates, and nobody wins it; a lead past it (%.3f) is decisive on time" % [float(sliver.start), float(bs.drawBand), float(clear.start)])
+	# F: the old struggle stays as it was with the trial off
+	DirBeamSpace.setForce(0)
+	var old: Dictionary = DirBeam._bs()
+	var oldOk: bool = not old.has("power") and not old.has("holdBoth") and not old.has("holdInCountIn") and float(old.headMax) == float(DirInterrupt.data().beamStruggle.headMax) and float(old.drawBand) == float(DirInterrupt.data().beamStruggle.drawBand)
+	DirBeamSpace.setForce(1)
+	DirBeam._bsOn = null
+	ok(oldOk, "the old struggle (the trial off) is unchanged: none of S1 to S3's keys, headMax %s and drawBand %s from beamStruggle" % [str(old.get("headMax")), str(old.get("drawBand"))])
+
+
 func _init() -> void:
 	var triesSet: bool = false
 	for a in OS.get_cmdline_user_args():
@@ -597,7 +712,7 @@ func _init() -> void:
 	var ea: float = float(DirBeamSpace.cfg().struggle.aiHit.easy)
 	print("      against Easy (aiHit %.2f, drawBand %.3f), %d struggles: only holding wins %d (draws %d); holding and a flick on every pulse wins %d (draws %d); flooding presses wins %d; doing nothing wins %d" % [ea, float(DirBeamSpace.cfg().struggle.drawBand), tries, holdW, draws, pulseW, pDraws, floodW, noneW])
 	print("      against Medium: only holding wins %d (draws %d); holding and flicking wins %d (draws %d)" % [mHold, int(mDraws[0]), mPulse, int(mDraws[1])])
-	ok(holdW * 100 >= 70 * tries and draws * 100 <= 10 * tries, "a script that only holds the stick beats Easy at least 70 times in 100 with at most 10 draws (%d, %d draws)" % [holdW, draws])
+	ok(holdW * 100 >= 70 * tries and draws * 100 <= 10 * tries, "the rule (Game Design, 2026-11-30), equal beams: a script that only holds the stick beats Easy at least 70 times in 100, with at most 10 draws (%d, %d draws)" % [holdW, draws])
 	ok(pulseW * 100 >= 90 * tries and mPulse > mHold, "holding and flicking on every pulse wins at least 90 against Easy (%d), and beats only holding against Medium (%d against %d)" % [pulseW, mPulse, mHold])
 	ok(floodW <= holdW and noneW == 0, "flooding presses does no better than holding (%d against %d), and doing nothing wins none (%d)" % [floodW, holdW, noneW])
 	# --- B1: the trial's slots
@@ -694,7 +809,7 @@ func _init() -> void:
 		mids = mids and absf(float(m) - 0.5) <= float(DirBeam._bs().headMax) + 0.001
 	print("      VFX's knot-slide contract: [beam_meet's place, Clash.mid on that tick] %s; the meeting place 0.1 or more from the start in %d of the struggles" % [str(raws), rawAway])
 	ok(vfxOk and rawAway > 0, "N1, VFX's contract: on the meeting tick Clash.mid is already the start (the middle plus the head start) while beam_meet's text keeps the raw meeting place (%d of the struggles met 0.1 or more from their start)" % rawAway)
-	ok(fbAll and mids and fbWins * 100 >= 70 * fbN, "N1: firing back 15 ticks after beam_coming from 1,500, 3,000 and 4,000 starts a struggle each time, at the middle plus power's head start, and holding alone beats Easy %d times in %d (at least 70 in 100)" % [fbWins, fbN])
+	ok(fbAll and mids and fbWins * 100 >= 70 * fbN, "the rule (Game Design, 2026-11-30), after a fire-back: firing back 15 ticks after beam_coming from 1,500, 3,000 and 4,000 starts a struggle each time, at the middle plus power's head start with its rival's stage counted (power.fireBackMatches), and holding alone beats Easy %d times in %d (at least 70 in 100)" % [fbWins, fbN])
 	# --- N1 on the old fire-back (Game Design, 2026-11-28)
 	var ofb: Array = [[0, 0, 0, [], []], [0, 0, 0, [], []]]   # early, late: [struggles, wins, -, starts, where the fronts met]
 	var oSame: bool = true
@@ -711,7 +826,7 @@ func _init() -> void:
 			oMid = oMid and absf(float(r[1]) - 0.5) <= float(DirBeam._bs().headMax) + 0.001
 		oSame = oSame and absf(float(e2[1]) - float(l2[1])) <= 0.02 and float(l2[3]) - float(e2[3]) >= 0.1   # the late one met nearer him, and starts where the early one does (ki's few ticks of regain apart)
 	print("      the stick's fire-back at today's travelling beam (Easy, %d tries each): answered 2 ticks into the window, %d struggles, the fronts met at %s, it starts at %s, holding alone wins %d; answered 40 ticks in, %d struggles, met at %s, starts at %s, holding alone wins %d" % [tries, int(ofb[0][0]), str((ofb[0][4] as Array).slice(0, 6)), str((ofb[0][3] as Array).slice(0, 6)), int(ofb[0][1]), int(ofb[1][0]), str((ofb[1][4] as Array).slice(0, 6)), str((ofb[1][3] as Array).slice(0, 6)), int(ofb[1][1])])
-	ok(int(ofb[0][0]) == tries and int(ofb[1][0]) == tries and oSame and oMid and int(ofb[0][1]) * 100 >= 70 * tries and int(ofb[1][1]) * 100 >= 70 * tries, "N1 on the old fire-back: the stick's fire-back at today's travelling beam starts at the middle plus power's head start, a late answer where an early one does (no late shift), and holding alone beats Easy from there at least 70 in 100 (early %d, late %d)" % [int(ofb[0][1]), int(ofb[1][1])])
+	ok(int(ofb[0][0]) == tries and int(ofb[1][0]) == tries and oSame and oMid and int(ofb[0][1]) * 100 >= 70 * tries, "the old fire-back (Game Design, 2026-11-30): the stick's fire-back at today's travelling beam starts at the middle plus power's head start with its rival's stage counted, a late answer where an early one does (no late shift); an early answer held alone beats Easy at least 70 in 100 (%d); the late one's %d is accepted: its start is the attacker's real edge, and the rule covers the trial's own fire-back" % [int(ofb[0][1]), int(ofb[1][1])])
 	# --- the computer's signature in a brawl (Game Design, 2026-11-28)
 	var bsOn: Array = []
 	var bsOff: Array = []
@@ -735,7 +850,7 @@ func _init() -> void:
 	for sd2 in range(1, tries + 1):
 		hx += 1 if int(_struggle(sd2, "holdX", "easy")[0]) == 0 else 0
 	print("      a script that only holds X (the face-button layout) beats Easy %d times in %d (holding the stick: %d)" % [hx, tries, holdW])
-	ok(hx * 100 >= 70 * tries, "the face-button layout's steady push: only holding X beats Easy at least 70 in 100, as holding the stick does (%d against %d)" % [hx, holdW])
+	ok(hx * 100 >= 70 * tries, "the rule (Game Design, 2026-11-30) on the face-button layout: only holding X beats Easy at least 70 in 100, as holding the stick does (%d against %d)" % [hx, holdW])
 	var bh: Dictionary = _bothHold()
 	var still: bool = true
 	for m in bh.mids:
@@ -744,6 +859,7 @@ func _init() -> void:
 	var r1: Array = _struggle(7, "hold", "medium")
 	var r2: Array = _struggle(7, "hold", "medium")
 	ok(r1 == r2, "the same inputs give the same struggle (replays reproduce): %s, %s" % [str(r1), str(r2)])
+	_sbRows()
 	DirBeamSpace.setForce(-1)
 	DirAI.level = ""
 	print("BEAM TRIAL: %d check(s) failed" % fails)

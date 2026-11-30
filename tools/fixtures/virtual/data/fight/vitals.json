@@ -2,7 +2,7 @@
   "schema": "fight.vitals/1",
   "_note": "Simulation, 2026-11-28: the vitals (Game Design, docs/design/energy-stamina-body.md). Built so far: the flight piece of stamina (the wind: flat-out flight spends it, resting refills it, winded flat-out flight is slower) and the flee rules (docs/design/grab-and-charges.md section 3; energy-stamina-body.md section 13), all behind flee.enabled, off. The rest of the stamina loop (the 0.7 rule, the slip, the guard's cost, the plain blows' refill, the ceiling by tier, a form's refill) and its own switch come with A-ENERGY-01, and their keys join this file then. sim/core/flee.gd.",
   "stamina": {
-    "_note": "The wind. max: a full meter. Flat-out flight (LT held, the stick past flatOutStick) spends flatOutPerSec within flatOutWithin units of the rival (row 13), and at any distance while opening the gap (flee.flatOutWhenOpening). Resting refills regenPerSec x (bodyRegen[0] + bodyRegen[1] x the body share), x legsBatteredMul with the legs battered, x restInExchange inside the running exchange (row 4). At 0 he is winded: flat-out flight x winded.flightMul, until the wind is back to winded.recoverAt (row 5). Flight stops spending at 0 and owes no energy (row 20).",
+    "_note": "The wind. max: a full meter. Flat-out flight (LT held, the stick past flatOutStick) spends flatOutPerSec within flatOutWithin units of the rival (row 13), and at any distance while opening the gap (flee.flatOutWhenOpening). Opening the gap at any other speed spends openPerSec (R2, Game Design's wave 1 balance read, docs/design/wave1-balance-read.md: the computer's escape backs away without the dash; 4 a second winds him in about 25 s of running; 0 spends nothing). A spend comes first: an opening tick that spends never rests. The wind rests only restDelaySec after the last spend (R3, ruled 2026-11-30: pauses shorter than that, about a stance re-pick, count as one long run, so repeated short runs add up; one run followed by a real stop still rests in full; 0 rests the tick after, as before). Resting refills regenPerSec x (bodyRegen[0] + bodyRegen[1] x the body share), x legsBatteredMul with the legs battered, x restInExchange inside the running exchange (row 4). At 0 he is winded: flat-out flight x winded.flightMul, until the wind is back to winded.recoverAt (row 5). Flight stops spending at 0 and owes no energy (row 20).",
     "max": 100,
     "regenPerSec": 12,
     "bodyRegen": [
@@ -12,6 +12,8 @@
     "legsBatteredMul": 0.85,
     "restInExchange": 0,
     "flatOutPerSec": 6,
+    "openPerSec": 4,
+    "restDelaySec": 1.5,
     "flatOutWithin": 4500,
     "flatOutStick": 0.5,
     "winded": {

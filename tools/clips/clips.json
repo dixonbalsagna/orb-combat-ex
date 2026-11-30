@@ -77,15 +77,15 @@
     },
     "beam-clash-1-low-side-on": {
       "desc": "Camera's film shot 1: low and side on, a push in and a drift as he fires; the struggle held still.",
-      "scene": "beamduel", "words": "planet=7&meteor=loud&tiles=1&nohud=1&bdshot=1&bdgap=750&bdalt=220&blackbox=off", "from": 12, "frames": 49, "step": 5, "tol": 10, "needs": "Camera's clip-scenes park (main.gd and sim_host.gd hunks) landed"
+      "scene": "beamduel", "words": "planet=7&meteor=loud&tiles=1&nohud=1&bdshot=1&bdgap=750&bdalt=220&blackbox=off", "from": 12, "frames": 49, "step": 5, "tol": 10, "needs": "a build whose beamduel fires with the right stick (2026-11-30)"
     },
     "beam-clash-2-high-wide-over-town": {
       "desc": "Camera's film shot 2: high and wide over the town, craning down and easing in.",
-      "scene": "beamduel", "words": "planet=7&meteor=loud&tiles=1&nohud=1&bdshot=2&bdgap=900&bdalt=450&blackbox=off", "from": 12, "frames": 49, "step": 5, "tol": 10, "needs": "Camera's clip-scenes park landed"
+      "scene": "beamduel", "words": "planet=7&meteor=loud&tiles=1&nohud=1&bdshot=2&bdgap=900&bdalt=450&blackbox=off", "from": 12, "frames": 49, "step": 5, "tol": 10, "needs": "a build whose beamduel fires with the right stick (2026-11-30)"
     },
     "beam-clash-3-tight-then-pull-back": {
       "desc": "Camera's film shot 3: tight on P1 charging, across to P2, then a pull back as the beams meet.",
-      "scene": "beamduel", "words": "planet=7&meteor=loud&tiles=1&nohud=1&bdshot=3&bdgap=750&bdalt=200&blackbox=off", "from": 12, "frames": 49, "step": 5, "tol": 10, "needs": "Camera's clip-scenes park landed"
+      "scene": "beamduel", "words": "planet=7&meteor=loud&tiles=1&nohud=1&bdshot=3&bdgap=750&bdalt=200&blackbox=off", "from": 12, "frames": 49, "step": 5, "tol": 10, "needs": "a build whose beamduel fires with the right stick (2026-11-30)"
     },
     "first-launch": {
       "desc": "An event window, as an example: the first launch of an AI match, 60 ticks before to 90 after.",
