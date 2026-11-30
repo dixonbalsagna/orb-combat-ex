@@ -22,7 +22,9 @@
 
 **On-screen words (ocx_bench.gd):**
 
-- Before Start: `BENCH: read the warning, then choose Start (A). Then put the Deck down:` / `it runs about 8 minutes and closes by itself. Close any how-to card first.` (unchanged)
+- Before Start: `BENCH: choose Against the computer, read the warning, then choose I understand, start (A).` / `Then put the Deck down: it runs about 8 minutes and closes by itself. Close any how-to card first.`
 - While running, in place of "Please don't press anything": `BENCH: running. Press nothing unless you want to stop.`
 
-Button names must match what the game shows; if a name differs, use the game's.
+Button names are the game's: the warning is on the screen after **Against the computer**, and its button is **I understand, start** (corrected 2026-11-30; the first draft said "Start").
+
+**The friend runs it in Game Mode only,** so the Steam button can always stop it.
