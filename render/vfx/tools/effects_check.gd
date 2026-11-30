@@ -7930,6 +7930,7 @@ func _beam_trial() -> void:
 		for i in range(40):
 			m.step(S, [], true)
 		_check(h0 > 0.9 and h1 < 0.01 and float(m.hold[0]) < 0.05, "the strokes run on the side whose stick is toward the rival and stop when he lets go (%.2f, then %.2f; the other %.2f)" % [h0, float(m.hold[0]), h1])
+		_knot_slide(S, c, pt)
 		# the view: one knot, one bead a side, strokes only for a pusher; the knot where the sim's point is
 		var v := VfxStruggleTrialView.new()
 		m.hold = [1.0, 0.0]
@@ -8036,6 +8037,43 @@ func _look_l3() -> void:
 	_check(word_fn.contains("UiHud.bypass_allowed()"), "the ?look= and --look= words are read only where the game honours its bypass words (never a public page or a build players get)")
 	VfxLookProfile.reset_for_test()
 	SimCore.dispose(S)
+
+## The knot's slide (Game Design N1): from where the fronts met to the sim's point over the count-in, only where the data asks it.
+func _knot_slide(S: SimState, c: SimState.Clash, pt: int) -> void:
+	var was: float = S.T
+	var t0: float = c.t0
+	var mid0: float = c.mid
+	c.t0 = S.T
+	c.mid = 0.5
+	var m := VfxStruggleTrial.new()
+	m.step(S, [{"type": "cue", "kind": "beam_meet", "text": "75", "actor": 0.0}], false)
+	var span: int = m.countin * pt
+	var asked: bool = String(DirInterrupt.data().get("beamPlays", {}).get("space", {}).get("clash", {}).get("easeToStart", "")) == "countIn"
+	_check(m.active and is_equal_approx(m.met, 0.75) and m.slides == (asked and m.countin > 0), "the meet cue says where the fronts met (%.2f); the knot slides only where the data asks (%s)" % [m.met, str(asked)])
+	m.slides = false
+	_check(is_equal_approx(m.drawn_mid(c.mid), 0.5), "without the slide the knot is drawn on the sim's point")
+	m.slides = true
+	var seen: Array = [m.drawn_mid(c.mid)]
+	for i in range(span + 10):
+		S.T += SimConst.DT
+		m.step(S, [], false)
+		seen.append(m.drawn_mid(c.mid))
+	var step_max: float = 0.0
+	var one_way: bool = true
+	for i in range(1, seen.size()):
+		step_max = maxf(step_max, absf(float(seen[i]) - float(seen[i - 1])))
+		one_way = one_way and float(seen[i]) <= float(seen[i - 1]) + 1.0e-6
+	_check(m.countin > 0 and is_equal_approx(float(seen[0]), 0.75) and absf(float(seen[span / 2]) - 0.625) < 0.01 and absf(float(seen[span]) - 0.5) < 0.001 and is_equal_approx(float(seen[-1]), 0.5), "the knot starts where the fronts met, is half way at half the count-in and on the sim's point at its end (%d ticks)" % span)
+	_check(one_way and step_max < 0.25 * 1.6 / float(maxi(span, 1)), "it moves one way, never more than %.4f of the line in a tick: a slide, not a jump" % step_max)
+	m.step(S, [{"type": "cue", "kind": "beam_meet", "text": "99", "actor": 0.0}], false)
+	_check(is_equal_approx(m.met, 1.0 - VfxStruggleTrial.p("met_in")), "a meeting at a fighter's hands is drawn no nearer him than %.2f of the line" % VfxStruggleTrial.p("met_in"))
+	S.game.clash = null
+	m.step(S, [], false)
+	_check(not m.active and m.met < 0.0 and is_equal_approx(m.drawn_mid(0.3), 0.3), "when the struggle is over nothing of it is kept")
+	S.game.clash = c
+	c.t0 = t0
+	c.mid = mid0
+	S.T = was
 
 ## The front of a beam that travels (docs/vfx/beam-front.md; Game Design row 40): while a beam's head is on its way out (`Beam.p` under 1) the head is drawn as the fighter's own energy head in the beam's language, on the tip of the body; a finished one draws none.
 func _beam_front() -> void:

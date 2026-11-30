@@ -115,6 +115,9 @@ var _lg_sep: float = 0.0                 # the separation when the cue came (the
 var _lg_mid: float = 0.0                 # the pair's midpoint when the cue came (the box's x is counted from it)
 var _lg_box: Array = [0.0, 0.0, 0.0, 0.0]   # the zip's frame: x0, x1 (from _lg_mid), y0, y1: the pair at the cue, widened by what the zip will do
 var _lg_cap: float = -1.0e9              # the hold never runs past this time
+var _sv_hold: bool = false                  # this tick: the trial's struggle holds one view (set in _merged_target; read by _zoom_ease)
+var _zpre: Array = [0.0, 0.0]               # each pane's zoom before this tick's comfort cap (the zoom it is going to), for _zoom_ease's brake in the struggle's hold
+var struggle_one_view: bool = true          # with the beam trial on (interrupts.json beamPlays.space.enabled): one view through a beam struggle, so VFX's knot is never on the divider (docs/camera/pending/a3-struggle-view). Off, or the trial off: as before
 var eased_merge: bool = true              # the panes open and close with a hard edge and a whole line, no blend between two pictures (Orb, 2026-10-18; docs/camera/split-vision.md). Off: the old soft seam
 var split_ignores_power: bool = false      # the view splits at the same distance at any power: power widens the shot but doesn't bring the split sooner (docs/camera/split-vision.md). Off: none of it runs
 static var split_line_default: String = "standard"   # what a new rig starts with (the checks' --split-line=; the game sets split_line from UI's option)
@@ -883,6 +886,14 @@ func _update_trigger(S: SimState) -> void:
 	if _lg_slot >= 0:
 		return   # a lunge out and back: the layout holds (lunge-framing.md)
 	if _slam_slot >= 0 or _slam_step(S):
+		return
+	if struggle_one_view and S.game.clash != null and _beam_trial_on():
+		# The beam trial's struggle (the EP, 2026-11-28): one view while it lasts. No split opens, an open split joins, eased as always (the
+		# one view goes as wide as it must: z_min holds most of the ring; the join waits until it holds both). After it the ordinary rules, the dwell counted afresh.
+		_below_t = 0.0
+		if split_wanted and _outside_one_view(S):
+			return   # (the one view, aimed to hold them, isn't there yet: the join waits for it, so it never ends on one off its edge)
+		_set_split(false, "struggle")
 		return
 	_view_lost = _outside_one_view(S) if sep < 0.5 else false
 	if not split_wanted:
@@ -2991,7 +3002,9 @@ func _merged_target(S: SimState) -> Vector3:
 		y_mid = float(ms["y_mid"])
 		my = clampf(y_mid + 40.0, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
 		many_z = CamParams.MANY_PIX_FLOOR / CamParams.BODY_H
-	var z: float = zoom_u(vw, vh, ahead, dy_pair, maxf(A.tier, B.tier), _m(), true)
+	var sv_hold: bool = struggle_one_view and S.game.clash != null and _beam_trial_on()   # (the trial's struggle: one view, as wide as it must be, so no pixel floor)
+	_sv_hold = sv_hold
+	var z: float = zoom_u(vw, vh, ahead, dy_pair, maxf(A.tier, B.tier), _m(), not sv_hold)
 	var mult: float = maxf(_push_mult(0), _push_mult(1)) * _intro_mult()
 	if _st_w > 0.0:
 		# the struggle: the focus leans toward the meeting point, and the view tightens as the decision nears (all of it eased in and out by _st_w)
@@ -3037,7 +3050,7 @@ func _merged_target(S: SimState) -> Vector3:
 	if A.state != "launched" and B.state != "launched":
 		gov_m = _scroll_gov(maxf(_vsm_m, _gov_armed()), z * pz)   # the picture's scale is the zoom times the pitch's: that is what the scenery crosses at
 	_gov_bind_m = gov_m < 0.999
-	z = clampf(z * mult * pz * _wide_mult() * _scape_mult() * _turn_mult() * gov_m, maxf(z_min(vw), maxf(CamParams.R_FLOOR * vh / CamParams.BODY_H, many_z) * pz), _zcap() * pz * (1.0 + CamParams.TIER_PUSH))
+	z = clampf(z * mult * pz * _wide_mult() * _scape_mult() * _turn_mult() * gov_m, z_min(vw) if sv_hold else maxf(z_min(vw), maxf(CamParams.R_FLOOR * vh / CamParams.BODY_H, many_z) * pz), _zcap() * pz * (1.0 + CamParams.TIER_PUSH))
 	if _ant_w > 0.001 and _st_w <= 0.0 and not fold_active and _lg_slot < 0 and not _lg_rel:
 		# anticipation: toward the coming contact, both fighters kept inside 0.42 of the width
 		var sh_a: float = CamParams.ANT_SHIFT * _ant_w * SimWrap.sdx(mx, _ant_x)
@@ -3059,7 +3072,7 @@ func _merged_target(S: SimState) -> Vector3:
 			var r_to: float = CamParams.CLOSE_R * m_close() * tier_k
 			if r_to > r_here:
 				z *= exp(log(r_to / r_here) * smoothstep(0.0, 1.0, _cb_w))
-	if _rd_on(0) and _rd_on(1):
+	if _rd_on(0) and _rd_on(1) and not sv_hold:
 		z = maxf(z, _read_z(ahead, dy_pair))
 	if _scape_t >= 0.0 and _scape_w > 0.0:
 		# the landscape shot leans toward the new ground or the landmark, both fighters kept inside 0.42 of the width
@@ -3113,6 +3126,10 @@ func _merged_target(S: SimState) -> Vector3:
 				break
 			cy += (vh * CamParams.PLANE_Y - s0) / slope
 		my = clampf(cy, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
+	if sv_hold:
+		# the trial's struggle: the shot's push as it asks, but never so far that a fighter leaves the one view (its own edge rule, FRAME_MARGIN, 3% in)
+		var d_sv: float = maxf(absf(SimWrap.sdx(mx, float(A.x))), absf(SimWrap.sdx(mx, float(B.x))))
+		z = clampf(minf(z, 0.97 * CamParams.FRAME_MARGIN * vw / maxf(d_sv, 1.0)), z_min(vw), z)
 	return Vector3(SimWrap.wrap(mx), my, z)
 
 
@@ -4310,10 +4327,11 @@ func _outputs(S: SimState) -> void:
 	_bm_drawn = bm_now
 	for i in range(2):
 		var o: Vector3 = _blend_cam(_owns[i], shared, w)
+		var sv_pt: Vector2 = Vector2(-1.0e9, 0.0)   # (the struggle's join: where fighter i is placed on the screen, kept at the drawn zoom below)
 		var fzo_i: float = lerpf(float(_fz[i]), fz_sh, w)   # the depth the displayed camera is defined at
 		_fzo[i] = fzo_i
 		var fz_i: float = float(S.fighters[i].z) - fzo_i
-		if w > 0.0 and w < 1.0 and (_pitch_now != 0.0 or absf(fz_i) > 1.0 or absf(float(_fz[i]) - fz_sh) > 1.0) and solo_kind == "" and _ov_kind == "":
+		if w > 0.0 and w < 1.0 and (_pitch_now != 0.0 or absf(fz_i) > 1.0 or absf(float(_fz[i]) - fz_sh) > 1.0 or _sv_hold) and solo_kind == "" and _ov_kind == "":   # (_sv_hold: the trial's struggle joins a pair up to the ring apart, and a camera blend slid both out of their panes mid-join)
 			# At a pitch or in depth the screen is not linear in the camera's y: blending the cameras let the fighter
 			# leave the screen mid-blend (a pair 2,600 units apart in depth at 49 degrees: fighter 0 190 px below the
 			# bottom while the split opened). Blend where he is on the screen instead: the camera that puts him at
@@ -4321,6 +4339,8 @@ func _outputs(S: SimState) -> void:
 			var f_i = S.fighters[i]
 			var ps: Vector2 = SplitFrame.project(shared.x, shared.y, shared.z, _pitch_now, vw, vh, f_i.x, f_i.y + CamParams.CHEST, float(f_i.z) - fz_sh)
 			o = _cam_at(f_i.x, f_i.y + CamParams.CHEST, fz_i, o.z, ps.lerp(_anchors[i], 1.0 - w))
+			if _sv_hold:
+				sv_pt = ps.lerp(_anchors[i], 1.0 - w)
 		# Whatever the blends do, the drawn zoom never changes faster than the comfort limit; the slam's door gets the
 		# higher SLAM_ZOOM_RATE (it was exempt: 0.2 of a log unit in one tick, the largest jolt in the sweep's scan).
 		if _oz_valid:
@@ -4333,7 +4353,13 @@ func _outputs(S: SimState) -> void:
 			var cap_dn: float = 0.0 if (_sw_tall and _sw_ticks > 0 and solo_kind == "") else cap   # tall land near: no pull out either
 			cap_up = maxf(0.0, cap_up - maxf(0.0, d_push))   # (the push's share of this frame's change, see above)
 			cap_dn = maxf(0.0, cap_dn - maxf(0.0, -d_push))
+			_zpre[i] = o.z
 			var z_held: float = exp(log(_oz[i]) + clampf(log(o.z) - log(_oz[i]), -cap_dn, cap_up))
+			if sv_pt.x > -1.0e8 and absf(log(z_held) - log(o.z)) > 1.0e-6:
+				# the struggle's join: the comfort cap holds the zoom narrower than the blend's, so aim for the zoom that is drawn with fighter i
+				# on the same screen point (at the blend's zoom and aim he slid out of his pane for 6 ticks from 3,000 apart)
+				var f_sv = S.fighters[i]
+				o = _cam_at(f_sv.x, f_sv.y + CamParams.CHEST, fz_i, z_held, sv_pt)
 			# The approach cap's other half: the lens (the focus depth plus the camera's distance to it) is the same whatever moves
 			# it, so a zoom that comes in while the focus goes deeper is held when the lens would close on the face ahead faster
 			# than DOLLY_NEAR_RATE of its distance a second (by at most 2% a tick: never a pop).
@@ -4453,6 +4479,12 @@ func _point_rush_end(S: SimState, i: int) -> Vector2:
 	if rp == null or rp.tgt != null or float(rp.end) <= S.T:
 		return Vector2(NAN, NAN)
 	return Vector2(SimWrap.wrap(rp.px), rp.py)
+
+
+## The beam trial's switch (interrupts.json beamPlays.space.enabled; Encounter's docs/director/pending/beam-trial): off when the data has no such block.
+func _beam_trial_on() -> bool:
+	var sp = DirBeamPlay.data().get("space", {})
+	return sp is Dictionary and bool(sp.get("enabled", false))
 
 
 func _pane_shown(i: int) -> bool:
@@ -5711,8 +5743,16 @@ func _zoom_ease() -> void:
 		st += clampf(want - st, -CamParams.ZOOM_ACC, CamParams.ZOOM_ACC)
 		# it may not overshoot the zoom it's aiming at, and it comes to rest on it
 		var remain: float = absf(want)
+		var z_to: float = float(_zpre[i])
+		if _sv_hold and z_to > 0.0 and (log(z_to / prev_z) > 0.0) == (want > 0.0):
+			# The trial's struggle (a3-struggle-view): brake against the zoom it is going to, not against the comfort cap's next step. Braked
+			# against the cap's 0.04, the step never passed sqrt(2 x ZOOM_ACC x 0.04) = 0.018, under half the transition's comfort rate, so from
+			# 3,000 apart the one view was still zooming out 18 ticks after the join, both fighters past its edges. The cap still holds (below).
+			remain = maxf(remain, absf(log(z_to / prev_z)))
 		var brake: float = sqrt(2.0 * CamParams.ZOOM_ACC * remain)
 		st = clampf(st, -brake, brake)
+		if _sv_hold:
+			st = clampf(st, -absf(want), absf(want))   # (never past this tick's capped zoom: the comfort rate holds)
 		if want == 0.0 or (st > 0.0) != (want > 0.0):
 			st = clampf(want, -CamParams.ZOOM_ACC, CamParams.ZOOM_ACC)
 		var nz: float = prev_z * exp(st)

@@ -921,6 +921,12 @@ const BEAM_TAIL_PX: float = 1000.0
 ## A clash's flare and its two beams rise over CLASH_RISE_S and fall over the clash's last CLASH_FALL_S.
 const CLASH_RISE_S: float = 0.15
 const CLASH_FALL_S: float = 0.25
+## The beam born of a clash (the winner's, at the tick the clash ends) takes over the clash's strength instead of rising again from nothing: the
+## sim's hold after the loser's launch freezes the new beam's age, and it sat at 7% for 11 ticks between the struggle's beams and its own rise, a
+## beam cutting out over lit ground and coming back (signaturedummy RIVAL v REFERENCE, normal, ticks 3,786 to 3,796; 2026-11-29). The carried
+## strength falls with the beam's own fall, so the beam ends as it did. Only a beam the flash register grants bright: a calm one (refused,
+## and always under reduced flashing) keeps its slow rise, which is what calm means.
+const BEAM_CLASH_CARRY: bool = true
 ## The pan haze: while a pane's camera travels along the ground faster than PAN_HAZE_FROM screen widths a second, the
 ## buildings lose their windows and marks and melt toward the sky behind them, complete at PAN_HAZE_FULL, as far as
 ## PAN_HAZE_MIX. It comes in over PAN_HAZE_IN_S and clears over PAN_HAZE_OUT_S. A facade's window grid and its edge

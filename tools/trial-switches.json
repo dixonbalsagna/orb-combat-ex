@@ -73,6 +73,16 @@
       "path": ["features", "dev_keys"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "beam_segments",
+      "what": "the beam as a stream (docs/ep/proposals/combat-overhaul-directive.md section 2): the beam in space is made of pieces that fly out one after another, so it bends when you turn it with the right stick (slowly: 24 degrees a second, 12 at the top stage) and anyone it touches takes damage",
+      "owner": "Simulation",
+      "file": "data/fight/beamseg.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["beam_trial"]
     }
   ]
 }

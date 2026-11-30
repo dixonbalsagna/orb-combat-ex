@@ -400,6 +400,10 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/launch_shots_check.gd'
       - name: Camera own pane check (the player always sees himself, in the real scenes, both modes)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/own_pane_check.gd'
+      - name: 'Struggle view (a beam struggle joins the split and keeps the knot in one view; Camera a3)'
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/struggle_view_check.gd'
+      - name: 'Struggle far (a struggle 3,000 and 1,500 apart: no fighter outside his pane, the knot in view after the join)'
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/struggle_far_check.gd'
       - name: Camera peak retry check (the peak shot retry)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/peak_retry_check.gd'
       - name: Camera peak shot check (the peak launch shot)
@@ -467,6 +471,8 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/flee_brink_check.gd'
       - name: 'Landmark swing (behind its switch: a launch with a city in view swings the fight into its plane; about 1.5 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/swing_landmark_check.gd'
+      - name: 'Beam segments (behind its switch: the beam as a stream that bends, touch is damage; CI size, under 1 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/beam_segments_check.gd -- --ci'
       # Controls' input tests (docs/controls/check-scripts-answers.md): all of sim/input/test except b_no_beam_layouts_test (245 s: the landing gate and a nightly), 44 scripts, 3 at a time; each through tools/gate.mjs so a
       # SCRIPT ERROR under exit 0 fails it. xargs exits non-zero when any one fails. tools/check-scripts.json's ciGlobs makes the table count them.
       - name: Controls input tests (44 of 45, 3 at a time; the 245 s layout scan stays in the landing gate)

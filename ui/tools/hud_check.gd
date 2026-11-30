@@ -4187,6 +4187,8 @@ func _energy_rules() -> void:
 	var sd: Dictionary = UiData.settings()
 	_ok(sd["labels"]["energy_style"]["hold"] == "Hold" and sd["labels"]["energy_style"]["toggle"] == "Toggle" and sd["labels"]["energy_style_p2"].size() == 2, "energy: the choices have their words")
 	UiSettings.two_humans = false
+	var recipe_was = UiData._feature_override.get("recipe_live")
+	UiData.set_feature("recipe_live", true)
 	var keys1 := []
 	for r in UiSettings.rows():
 		keys1.append(r["key"])
@@ -4195,6 +4197,7 @@ func _energy_rules() -> void:
 	for r in UiSettings.rows():
 		keys2.append(r["key"])
 	UiSettings.two_humans = false
+	UiData.set_feature("recipe_live", recipe_was)
 	_ok(keys1.has("energy_style") and keys1.has("show_recipe") and not keys1.has("energy_style_p2") and keys2.has("energy_style_p2"), "energy: Settings lists player one's style and Show recipe, and player two's style only while two people play")
 	var hub := _hub()
 	var m: UiFighterModel = hub.model(0)
@@ -5965,6 +5968,9 @@ func _settings_access_rules() -> void:
 
 
 func _settings_rules() -> void:
+	# The rows the shipped build does not list (they would change nothing there; _dead_row_rules) are looked at here: a player on touch, and cosmetics.
+	UiSettings.touch_forced = true
+	UiData.set_feature("cosmetics", true)
 	var od: Dictionary = UiData.options()
 	var sd: Dictionary = UiData.settings()
 	# The data: every option is on the screen or on its hidden list, every item exists, every shown choice has a word.
@@ -6315,6 +6321,8 @@ func _settings_rules() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://ui_prefs_test_settings.json"))
 	UiData.set_feature("touch_full", null)
 	UiData.set_feature("remap", null)
+	UiData.set_feature("cosmetics", null)
+	UiSettings.touch_forced = false
 
 
 # --- The Remap controls screen (docs/ui/hud-spec.md section 27) -------------------------------------------------------------------
@@ -9923,7 +9931,9 @@ func _notice_rules() -> void:
 	_ok(tap_set and not hud.is_notice_open(), "gate: on a touch screen a tap on Open Settings opens it over the gate and a tap on I understand, start begins")
 	hud.set_option("touch_ui", false)
 	# The same text read again from Settings: one Close button; Esc and B close it; it does not hold the match twice.
-	var rws2: Array = UiSettings.rows()
+	var opened_before: int = held["opened"]
+	hud.show_settings()
+	var rws2: Array = UiSettings.rows()   # read once Settings is open: the rows listed are the ones decided as it opens
 	var ri := -1
 	var rm := -1
 	for i in range(rws2.size()):
@@ -9932,8 +9942,6 @@ func _notice_rules() -> void:
 		if str(rws2[i]["key"]) == "reduce_flashing":
 			rm = i
 	_ok(ri >= 0 and rm >= 0 and ri == rm + 1 and str(rws2[ri]["label"]) == "Flashing effects notice", "gate: Settings has a Flashing effects notice row right after Reduce flashing")
-	var opened_before: int = held["opened"]
-	hud.show_settings()
 	hud._set_focus = ri
 	hud.settings_action("accept")
 	var read_ok: bool = hud.is_notice_open() and not hud.is_notice_gate() and hud.is_settings_open() and held["opened"] == opened_before and (hud.notice_plan()["items"] as Array).size() == 1
@@ -12250,7 +12258,7 @@ func _focus_pause_rules() -> void:
 	UiPrefs.path = "user://ui_prefs.json"
 
 
-# --- No setting that does nothing: Captions while the live barks are off, Brace style while the brace is not live (G20, C14 and H1) ---------
+# --- No setting that does nothing (G20): each hidden row, off as shipped and back when what it controls is on ----------------------------
 
 func _dead_row_rules() -> void:
 	var keys := func() -> Array: return UiSettings.rows().map(func(r): return str(r["key"]))
@@ -12271,6 +12279,68 @@ func _dead_row_rules() -> void:
 	_ok(on.has("brace_style") and on.has("brace_style_p2"), "brace: live, both rows are back")
 	UiData.set_feature("brace_live", was)
 	_rh_switch(false)
+	_dead_flag_rows()
+	await _dead_touch_rows()
+
+
+## Whether Settings lists an option's row (two people playing, so a player-two row can show).
+func _listed(key: String) -> bool:
+	return _rh_keys(true).has(key)
+
+
+func _dead_flag_rows() -> void:
+	# [row, its feature, the value the feature ships with, the value that lists the row]
+	for c in [["crown_always", "minimal_hud", true, false], ["thickness", "minimal_hud", true, false], ["brink_cue", "minimal_hud", true, false], ["beat_ring", "minimal_hud", true, false],
+			["region_label", "minimal_hud", true, false], ["unlock_all", "cosmetics", false, true], ["show_recipe", "recipe_live", false, true], ["info_flashes", "hiding", false, true],
+			["transform_style", "forms_live", false, true], ["transform_style_p2", "forms_live", false, true], ["keep_hints", "tutorial_live", false, true]]:
+		var key: String = c[0]
+		var flag: String = c[1]
+		var kept = UiData._feature_override.get(flag)
+		UiData.set_feature(flag, null)
+		var as_shipped: bool = UiData.feature(flag)
+		var hidden: bool = not _listed(key)
+		UiData.set_feature(flag, c[3])
+		var back: bool = _listed(key)
+		UiData.set_feature(flag, kept)
+		_ok(as_shipped == bool(c[2]) and hidden and back, "dead rows: %s is not listed as shipped (%s %s) and is back with %s %s" % [key, flag, c[2], flag, c[3]])
+	var cos = UiData._feature_override.get("cosmetics")
+	UiData.set_feature("cosmetics", null)
+	_ok(not UiSettings.rows().any(func(r): return str(r.get("section", "")) == "cosmetics"), "dead rows: with its one row hidden, the Cosmetics heading goes too")
+	UiData.set_feature("cosmetics", cos)
+
+
+func _dead_touch_rows() -> void:
+	UiSettings.touch_forced = false
+	UiPrefs.path = "user://ui_prefs_test_dead.json"
+	var hud: UiHud = await _unplug_hud(false)
+	var shown := func() -> Array: return [_listed("touch_preset"), _listed("left_handed")]
+	hud.show_settings()
+	_ok(shown.call() == [false, false], "dead rows: on a PC with a keyboard or a pad, neither touch layout row is listed")
+	hud.hide_settings()
+	hud.touch_ui_min_gap = 0.0
+	hud.set_option("touch_ui", true)
+	hud.show_settings()
+	_ok(shown.call() == [true, true], "dead rows: opened by a player on touch, both touch layout rows are listed")
+	hud.set_option("touch_ui", false)
+	_ok(shown.call() == [true, true], "dead rows: a change of device while Settings is open does not move its rows")
+	hud.hide_settings()
+	hud.show_settings()
+	_ok(shown.call() == [false, false], "dead rows: opened again on a keyboard, they are gone")
+	hud.hide_settings()
+	# A tap within a second of the last change of device is still pending when it opens Settings: it counts.
+	hud.touch_ui_min_gap = 1000.0
+	hud._t = 10.0
+	hud._touch_ui_t = 10.0
+	hud.set_option("touch_ui", true)
+	hud.show_settings()
+	_ok(not bool(hud.opts["touch_ui"]) and shown.call() == [true, true], "dead rows: a tap that is still pending counts when it opens Settings")
+	hud.hide_settings()
+	UiSettings.touch_in_use = false
+	hud.queue_free()
+	await process_frame
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = "user://ui_prefs.json"
 
 
 func _unplug_hud(two: bool) -> UiHud:

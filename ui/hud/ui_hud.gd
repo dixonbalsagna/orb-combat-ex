@@ -2742,6 +2742,7 @@ func show_settings(focus_key: String = "") -> void:
 	if _set_open or _howto_open or _fb_open or _turn_open or (_notice_open and not _notice_allow_settings):
 		return
 	UiSettings.two_humans = _humans() >= 2
+	UiSettings.touch_in_use = bool(_touch_pending if _touch_pending != null else opts["touch_ui"])   # a tap that opened it counts, even while the change of device is still pending
 	_set_open = true
 	_set_t0 = _ut
 	_set_scroll = 0.0

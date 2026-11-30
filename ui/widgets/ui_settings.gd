@@ -35,7 +35,14 @@ static func data() -> Dictionary:
 ## Options with no row in the browser (it has its own full screen): the window row. `web_forced` is a test's stand-in for the web feature tag; the game never sets it.
 const WEB_HIDDEN := ["window_mode"]
 static var web_forced: bool = false
-const HIDE_UNTIL := {"latch_charge": "three_strengths", "latch_charge_p2": "three_strengths", "charges_off": "three_strengths", "charges_off_p2": "three_strengths", "reduce_flashing": "reduce_flashing", "planet_map": "planet_map", "world_turning": "swing", "camera_split_line": "split_line_choice", "brace_style": "brace_live", "brace_style_p2": "brace_live"}
+const HIDE_UNTIL := {"latch_charge": "three_strengths", "latch_charge_p2": "three_strengths", "charges_off": "three_strengths", "charges_off_p2": "three_strengths", "reduce_flashing": "reduce_flashing", "planet_map": "planet_map", "world_turning": "swing", "camera_split_line": "split_line_choice", "brace_style": "brace_live", "brace_style_p2": "brace_live", "unlock_all": "cosmetics", "show_recipe": "recipe_live", "info_flashes": "hiding", "transform_style": "forms_live", "transform_style_p2": "forms_live", "keep_hints": "tutorial_live"}
+## Rows for what a feature stops the HUD drawing: minimal_hud draws no damage ring, no beat ring and no planet strip, so their settings are not listed while it is on, and are back when it is off.
+const HIDE_WHILE := {"crown_always": "minimal_hud", "thickness": "minimal_hud", "brink_cue": "minimal_hud", "beat_ring": "minimal_hud", "region_label": "minimal_hud"}
+## The touch controls' rows: listed only while the player is on touch (a phone, or a PC's touch screen once it has been touched). The HUD sets `touch_in_use` as Settings opens, so a change of
+## device while the screen is open does not move the rows under the focus. `touch_forced` is a test's stand-in; the game never sets it.
+const TOUCH_ONLY := ["touch_preset", "left_handed"]
+static var touch_in_use: bool = false
+static var touch_forced: bool = false
 ## The right-hand attacks' settings (Controls' hand_layout, D-pad mirror, strike style, brace style, the pad's second stick and the beam struggle push): listed only while Controls' switch is on (the feature "right_hand"). Each has a player-two row.
 const RIGHT_HAND := ["hand_layout", "dpad_mirror", "strike_style", "brace_style", "pad_right_stick", "struggle_push"]
 ## Player two's hold-or-toggle rows (Controls' hold_style: guard, manoeuvre, charging, transform): listed only while two people play, like energy_style_p2.
@@ -92,6 +99,10 @@ static func rows() -> Array:
 				continue   # no spoken line is ever shown while the live barks are off: the switch would change nothing
 			if HIDE_UNTIL.has(key) and not UiData.feature(str(HIDE_UNTIL[key])):
 				continue   # a row for something that is not live yet is not listed
+			if HIDE_WHILE.has(key) and UiData.feature(str(HIDE_WHILE[key])):
+				continue
+			if TOUCH_ONLY.has(key) and not (touch_in_use or touch_forced):
+				continue
 			if key == "reduce_flashing" and UiData.rf_locked():
 				continue   # locked on (Legal's addendum 10): the toggle is not offered
 			var kind: String = TOGGLE if o["default"] is bool else (SLIDER if o.has("min") else CHOICE)

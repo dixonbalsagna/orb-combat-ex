@@ -273,6 +273,7 @@ func _ready() -> void:
 	RenderTileGround.fore_tone = not args.has("nofore")
 	dev_keys = dev_keys_on() and not args.has("nodevkeys")   # the developer keys (G20 C15, M3): a dev run or a dev_keys build; --nodevkeys, ?nodevkeys=1 off
 	RenderTileGround.near_floor = RenderLook.NEAR_FLOOR and not args.has("nonearfloor")   # the near ground's darkest step lifted; --nonearfloor, ?nonearfloor=1 as before
+	BeamView.clash_carry = RenderLook.BEAM_CLASH_CARRY and not args.has("nobeamcarry")   # the beam born of a clash takes over its strength; --nobeamcarry, ?nobeamcarry=1 as before
 	RenderTileGround.fore_relief = RenderLook.FORE_RELIEF and not args.has("noforerelief")   # the near ground keeps its relief; --noforerelief, ?noforerelief=1 the old rule
 	RenderTileGround.water_edge = RenderLook.TILE_WATER_EDGE and not args.has("nowateredge")   # the water's tiles without a skirt; --nowateredge, ?nowateredge=1 as before
 	RenderTileGround.street_dry = RenderLook.TILE_STREET_DRY and not args.has("nostreetdry")   # no street paint under the sea; --nostreetdry, ?nostreetdry=1 as before
@@ -1821,8 +1822,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
 ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
 ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
 ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
-const LOCAL_ONLY_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
-const URL_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const LOCAL_ONLY_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const URL_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
 
 
 ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of

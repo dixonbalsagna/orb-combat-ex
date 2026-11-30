@@ -94,6 +94,7 @@ var kickInstant: float = 0.8          # ... its share of top speed on the first 
 var kickClimb: int = 8                # ... and its ticks to top speed: the data's, or the setup's "climbTicks"
 var brakeOn: bool = false             # the air brake (sim/core/brake.gd): data/fight/brake.json's switch, or the setup's "brake"; off
 var fleeOn: bool = false              # the flee rules and the wind (sim/core/flee.gd): data/fight/vitals.json's flee switch, or the setup's "flee"; off
+var beamSegOn: bool = false           # the beam as a stream of segments (sim/core/beam_seg.gd): data/fight/beamseg.json's switch, or the setup's "beamSeg"; off
 var formsOn: bool = false             # forms (sim/core/forms.gd): the Protagonist's five steps and the slingshot (data/fight/forms.json, or the setup's "forms"); off
 var flightOn: bool = false            # the launch's curve (sim/core/flight.gd): data/fight/flight.json's switch, or the setup's "flight"; off
 var hitstopOn: bool = false           # hit-stop by weight (sim/core/hitstop.gd): data/fight/hitstop.json's switch, or the setup's "hitstop"; off
@@ -791,6 +792,16 @@ class Beam:
 	var clashing: bool = false   # ... its front met the rival's: the struggle has it
 	var off: float = -1.0        # ... the target's distance from its line as the front passed him (-1: never passed)
 	var reachS: float = 0.0      # ... its reach, before the ground stopped it
+	var segOn: bool = false      # the beam stream (sim/core/beam_seg.gd, brief 6): this beam is a chain of segments
+	var seg := PackedFloat64Array()   # ... its segments, oldest (the front) first: x, y from the origin, velocity a tick, emission step
+	var segK: int = 0            # ... segments emitted so far
+	var segT: int = 0            # ... steps taken
+	var aimX: float = 0.0        # ... the aim now (a unit vector), turned at its stage's rate
+	var aimY: float = 0.0
+	var emitLeft: int = 0        # ... emissions to come (the hold)
+	var segTop: bool = false     # ... the move's top stage (the slower turn)
+	var fpx: float = 0.0         # ... the front where the last step found it (the meeting test's sweep)
+	var fpy: float = 0.0
 
 
 ## An energy blast in flight (sim/core/shots.gd). Timers are whole live ticks.

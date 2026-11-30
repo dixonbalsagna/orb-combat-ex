@@ -172,7 +172,7 @@
     "smoke_puffs": 4
   },
   "trial": {
-    "_note": "The beam trial's struggle and its in-beam read (docs/vfx/beam-trial-look.md; used only with the sim's beamPlays.space switch on). knot_k: the knot's half size as a share of the wider beam's half width, never under knot_min_px pixels; pop_*: how much the knot swells when a bead arrives, on a good flick and on a count-in press on time, settling over pop_s seconds; bead_k/bead_len: a bead's half width (share of the beam's) and its length over it; hand_gap: units from the hand a bead starts; dash_*: the pushing strokes (one every dash_gap units, moving at dash_speed units a second: dash_speed / dash_gap is the rate a point sees one pass, 2 a second at most), their length and half width (share of the beam's); hold_ease_s: how fast strokes grow and shrink; lean_k: how far the winner's colour takes the knot; spray_*: the slivers torn off a body in a beam each tick (spray_n, spray_n_calm under Reduce flashing), their speed, length and life; touch_n: the burst when the front hits; body_r and body_mid: the body's size and middle in units; full_amount: the damage a tick that gets the whole spray.",
+    "_note": "The beam trial's struggle and its in-beam read (docs/vfx/beam-trial-look.md; used only with the sim's beamPlays.space switch on). knot_k: the knot's half size as a share of the wider beam's half width, never under knot_min_px pixels; pop_*: how much the knot swells when a bead arrives, on a good flick and on a count-in press on time, settling over pop_s seconds; bead_k/bead_len: a bead's half width (share of the beam's) and its length over it; hand_gap: units from the hand a bead starts; dash_*: the pushing strokes (one every dash_gap units, moving at dash_speed units a second: dash_speed / dash_gap is the rate a point sees one pass, 2 a second at most), their length and half width (share of the beam's); hold_ease_s: how fast strokes grow and shrink; lean_k: how far the winner's colour takes the knot; spray_*: the slivers torn off a body in a beam each tick (spray_n, spray_n_calm under Reduce flashing), their speed, length and life; touch_n: the burst when the front hits; body_r and body_mid: the body's size and middle in units; full_amount: the damage a tick that gets the whole spray. met_in: where the knot slides from (where the fronts met), it is drawn no nearer either fighter than this share of the line.",
     "pop_surge": 0.34,
     "pop_countin": 0.18,
     "pop_arrive": 0.09,
@@ -196,6 +196,6 @@
     "touch_n": 18,
     "body_r": 34,
     "body_mid": 36,
-    "full_amount": 2
+    "full_amount": 2, "met_in": 0.08
   }
 }

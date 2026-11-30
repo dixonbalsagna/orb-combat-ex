@@ -436,7 +436,8 @@
         "touch_n": {"type": "number", "minimum": 0, "maximum": 30},
         "body_r": {"type": "number", "minimum": 10, "maximum": 80},
         "body_mid": {"type": "number", "minimum": 0, "maximum": 80},
-        "full_amount": {"type": "number", "minimum": 0.1, "maximum": 50}
+        "full_amount": {"type": "number", "minimum": 0.1, "maximum": 50},
+        "met_in": {"type": "number", "minimum": 0, "maximum": 0.4}
       }
     },
     "press": {

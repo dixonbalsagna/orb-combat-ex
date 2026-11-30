@@ -741,10 +741,19 @@ static func sampleBeam(S: SimState, b, s: float) -> void:
 
 
 static func _sampleBeamRead(S: SimState, b, s: float) -> void:
+	_sampleRead(S, b, SimWrap.wrap(b.ox + b.ux * s), b.oy + b.uy * s, b.uy)
+
+
+## The beam stream (brief 6, SimBeamSeg): a sample where its front went this tick, at (x, y), the front's slope uy.
+static func sampleAt(S: SimState, b, x: float, y: float, uy: float) -> void:
+	SimField.far()
+	_sampleRead(S, b, x, y, uy)
+	SimField.near()
+
+
+static func _sampleRead(S: SimState, b, x: float, y: float, uy: float) -> void:
 	var A = b.A
 	var P: float = b.pw   # the beam-power scalar (world/crater.gd): tier and charge; it equals the tier mid-band
-	var x: float = SimWrap.wrap(b.ox + b.ux * s)
-	var y: float = b.oy + b.uy * s
 	var g: float = WorldTerrain.groundY(S, x)
 	# The variant's row (data/combat/sigvariants.json): its groove factors, structure radius, trees and looks.
 	var vr: Dictionary = DirData.sigByName(b.variant)
@@ -756,7 +765,7 @@ static func _sampleBeamRead(S: SimState, b, s: float) -> void:
 	if y < g + WorldCrater.beamReach(P):
 		# Scorch: a groove carved to a target depth along the ground, not a crater per sample (sim quirk 7 is gone).
 		WorldCrater.scorch(S, x, P, b.variant, A, NAN, sc)
-		if not b.struck and b.uy <= -WorldCrater.BEAM_STRIKE_SLOPE:
+		if not b.struck and uy <= -WorldCrater.BEAM_STRIKE_SLOPE:
 			b.struck = true   # a steep beam digs one strike crater where it first meets the ground
 			WorldCrater.dig(S, x, WorldCrater.beamStrikeEnergy(P), A, "beam", 0.0, 1.0, true)
 		SimFx.dust(S, x, g + 8.0, 1, String(fx.get("dust", "#9b8f7e")))
@@ -781,10 +790,18 @@ static func beamStep(S: SimState, dt: float) -> void:
 		var tv: int = DirBeamPlay.travel(S, b)
 		if tv > 0:
 			np = DirBeamPlay.front(b, tv)   # the beam plays: it reaches the defender at a set tick, at any distance
+		var path: Array = []
 		if b.sv > 0.0:
 			tv = 0
-			np = SimMathx.jmin(1.0, b.p + b.sv / maxf(1.0, b.len))   # the beam in space (brief 2 trial): its front at its own speed
-			DirBeamSpace.touch(S, b, b.p * b.len, np * b.len)   # its touch: the front, then every tick inside it
+			if b.segOn:
+				var p0: float = b.p
+				path = SimBeamSeg.step(S, b)   # brief 6: the stream turns, flies, spends and pours (Simulation's SimBeamSeg)
+				np = b.p
+				b.p = p0
+				DirBeamSpace.touch(S, b, 0.0, 0.0)   # its touch, by the chain of segments
+			else:
+				np = SimMathx.jmin(1.0, b.p + b.sv / maxf(1.0, b.len))   # the beam in space (brief 2 trial): its front at its own speed
+				DirBeamSpace.touch(S, b, b.p * b.len, np * b.len)   # its touch: the front, then every tick inside it
 		var s0: float = b.p * b.len
 		var s1: float = np * b.len
 		if b.stopAt >= 0.0:
@@ -792,6 +809,10 @@ static func beamStep(S: SimState, dt: float) -> void:
 		var was: float = b.p
 		b.p = np
 		var s: float = s0
+		if b.segOn:
+			s = s1   # the stream carves where its front went (below), not along a line
+			for q in SimBeamSeg.along(path, 36.0 * SimConst.WS):
+				sampleAt(S, b, float(q[0]), float(q[1]), float(path[4]))
 		if tv > 0 and not gridOff:
 			s = ceil(s0 / (36.0 * SimConst.WS)) * (36.0 * SimConst.WS)   # a beam that plays crawls (a few units a tick near him): sampled once at each point of a fixed grid, not at its front every tick, or the ground by his hand takes a dozen hits
 		while s < s1:

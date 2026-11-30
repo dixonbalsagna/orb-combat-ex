@@ -19,6 +19,14 @@ var _flare: MeshInstance3D
 var _front := VfxBeamFront.new()   # the head of a beam that is still travelling out from the hand, in the beam's language (render/vfx/beam_front.gd; docs/vfx/beam-front.md)
 var _clash: VfxClashView      # the meeting point of a clash: rippling glowing air (render/vfx/clash_view.gd, data/vfx/clash.json); the white flare below is the fallback when its switch is off
 var _cyl: CylinderMesh
+## The beam born of a clash takes over the clash's strength (RenderLook.BEAM_CLASH_CARRY; --nobeamcarry to compare).
+static var clash_carry: bool = RenderLook.BEAM_CLASH_CARRY
+var _carry: Dictionary = {}   # beam -> the clash's strength at the tick before it was born (it falls with the beam's own fall)
+var _seen: Dictionary = {}    # the beams at the last tick
+var _ck_last: float = 0.0     # the clash's strength at the last tick it was on, its two fighters, and that tick's sim time
+var _ck_who: Array = []
+var _ck_T: float = -INF
+var _tick_T: float = -INF     # the sim time of the last tick looked at (update runs every frame, more often than the sim ticks)
 
 
 ## A beam layer's prism: a unit cylinder of 16 sides with 24 rings along it (the width swells and thins along it:
@@ -70,12 +78,26 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 			if fk != S.stage.cur:
 				for b in S.stage.fights[fk].beams:
 					all.append([b, float(S.stage.fights[fk].T), false])
+	if clash_carry and S.T != _tick_T:
+		# a new tick: a beam new since the last, by a fighter of the clash that was on at the tick before, takes over the clash's strength
+		_tick_T = S.T
+		var now: Dictionary = {}
+		for b in S.beams:
+			now[b] = true
+			if not _seen.has(b) and S.T - _ck_T <= 1.5 * SimConst.DT and _ck_who.has(b.A):
+				_carry[b] = _ck_last
+		for b in _carry.keys():
+			if not now.has(b):
+				_carry.erase(b)
+		_seen = now
 	for bt in all:
 		var b = bt[0]
 		if b.get("clashing") == true and S.game.clash != null:
 			continue      # a beam in space whose front met another's: the struggle's own two beams are drawn below, from the hands to the knot (the beam trial)
 		var bright: bool = bool(bt[2]) and (host == null or host.beam_flash(b))
 		var k: float = strength(b.t, b.life, 0.0 if bright else VfxBeamLook.calm_rise())
+		if bright and _carry.has(b):
+			k = maxf(k, float(_carry[b]) * fall(b.t, b.life))   # the clash's strength carried on, falling as the beam falls (BEAM_CLASH_CARRY); a calm beam keeps its slow rise
 		# 2v2: a beam that stopped on an enemy of the other fight goes no further than him (SimCross.beams)
 		var s: float = b.p * b.len if b.stopAt < 0.0 else minf(b.p * b.len, b.stopAt)
 		var tail: float = minf(tail_at(b, ppu if bright else 0.0), s)
@@ -93,10 +115,15 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 	if c != null:
 		var p: float = clampf((S.T - c.t0) / c.dur, 0.0, 1.0)
 		var ck: float = clash_strength(S.T - c.t0, c.dur)
+		_ck_last = ck
+		_ck_who = [c.A, c.D]
+		_ck_T = S.T
 		var mid: float = 0.5 + (1.0 if c.aw else -1.0) * 0.35 * p
 		var mid_v = c.get("mid")                  # Encounter's beam struggle: the meeting point it holds, 0 at A's hands to 1 at D's (Clash.mid; absent or -1: the glide above)
 		if mid_v != null and float(mid_v) >= 0.0:
 			mid = float(mid_v)
+		if host != null and host.vfx.struggle_enabled:
+			mid = host.vfx.struggle_trial.drawn_mid(mid)   # the beam trial (VFX): over the count-in the knot slides from where the fronts met to the sim's point
 		var ax: float = SimWrap.sdx(cam_x, c.A.x)
 		var dx: float = SimWrap.sdx(c.A.x, c.D.x)
 		var m := Vector2(ax + dx * mid, c.A.y + 38.0 + (c.D.y - c.A.y) * mid)
@@ -143,8 +170,12 @@ static func tail_at(b, ppu: float = 0.0) -> float:
 
 ## A beam's strength at age t of its life: one rise, a hold, one fall.
 static func strength(t: float, life: float, rise: float = 0.0) -> float:
-	var fall: float = 1.0 if t < 0.3 else maxf(0.0, 1.0 - (t - 0.3) / (life - 0.3))
-	return smoothstep(0.0, maxf(RenderLook.BEAM_RISE_S, rise), t) * fall
+	return smoothstep(0.0, maxf(RenderLook.BEAM_RISE_S, rise), t) * fall(t, life)
+
+
+## A beam's fall at age t of its life: whole until 0.3 s, then down to nothing at its end.
+static func fall(t: float, life: float) -> float:
+	return 1.0 if t < 0.3 else maxf(0.0, 1.0 - (t - 0.3) / (life - 0.3))
 
 
 ## A clash's strength t seconds into its dur: up over CLASH_RISE_S, down over its last CLASH_FALL_S.

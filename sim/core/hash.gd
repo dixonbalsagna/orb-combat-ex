@@ -298,6 +298,11 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 	for b in S.beams:
 		out.append(_idx(fs, b.A))
 		_obj(out, b, BEAM)
+		if b.segOn:   # the beam stream (sim/core/beam_seg.gd): only on a beam with segments, so a match without them hashes as before
+			_obj(out, b, SimBeamSeg.HASHED)
+			out.append(float(b.seg.size()))
+			for v in b.seg:
+				out.append(v)
 		if b.cross != 0 or b.first != "" or b.stopAt >= 0.0:   # 2v2: the other fight's bodies it has met (none in any other match)
 			out.append(float(b.cross))
 			out.append(b.first)

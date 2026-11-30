@@ -166,6 +166,8 @@ static func fire(S: SimState, A, st: int) -> void:
 			var back: bool = SimRng.keyed(int(S.game.seed), "beam.space.fireBack", S.tick * 8 + S.fighters.find(D)) < float(fb.get(lv, 0.0)) and D.ki >= float((DirBeamMove.cfg().get("price", [0.0]) as Array)[0])
 			var goes: bool = not back and SimRng.keyed(int(S.game.seed), "beam.space.stepOut", S.tick * 8 + S.fighters.find(D)) < float(cfg().get("aiStepOut", {}).get(lv, 0.0))
 			_s(D, AW, (S.tick + 1) * 4 + (1 if goes else 0) + (2 if back else 0))   # N1: it fires back first by its draw; the step out is for the rest
+	if S.beamSegOn:
+		SimBeamSeg.start(S, b, float(d[0]), float(d[1]), st >= (DirBeamMove.cfg().stageTicks as Array).size())   # brief 6: the beam as a stream of segments (Simulation's SimBeamSeg)
 
 
 ## The computer's signature under the trial (Game Design, beam-physics.md, 2026-11-28): it never falls back on the old travelling beam.
@@ -207,8 +209,13 @@ static func touch(S: SimState, b, s0: float, s1: float) -> void:
 	var off: float = absf(dx * b.uy - dy * b.ux)
 	var lit: float = s1 if b.stopAt < 0.0 else minf(s1, b.stopAt)
 	var inside: bool = s > 0.0 and s <= lit and off <= b.hw + float(cfg().bodyR)
+	var reached: bool = s > s0 and s <= s1
+	if b.segOn:   # brief 6: the body against the chain of segments (SimBeamSeg)
+		off = SimBeamSeg.dist(b, dx, dy)
+		inside = off <= b.hw + float(cfg().bodyR)
+		reached = SimBeamSeg.reached(b, dx, dy)
 	if (b.touched & bt) == 0:
-		if s <= s0 or s > s1:
+		if not reached:
 			return   # the front hasn't reached him yet (or he is behind the shooter)
 		b.touched |= bt
 		b.off = off
@@ -413,15 +420,23 @@ static func _clashCheck(S: SimState) -> void:
 	var gx: float = SimWrap.sdx(bA.ox, bD.ox)
 	var gy: float = bD.oy - bA.oy
 	var L: float = SimDetMath.hypot(gx, gy)
-	var sA: float = bA.p * bA.len
-	var sD: float = bD.p * bD.len
-	if lit and bA.p >= 1.0 and bD.p >= 1.0:
-		return   # two beams both fully out: no front is travelling to meet anything
-	if L <= 0.0 or sA + sD < L or (bA.stopAt >= 0.0 and bA.stopAt < sA and not lit) or (bD.stopAt >= 0.0 and bD.stopAt < sD and not lit):
-		return
-	if _apart(bA, bD, gx, gy, sA, sD) > bA.hw + bD.hw:
-		return   # M2: the fronts have passed each other, but the beams never touch (two lines apart)
-	var mid: float = sA / maxf(1.0, sA + sD)
+	var mid: float = -1.0
+	if bA.segOn and bD.segOn:   # brief 6: the fronts of two streams, swept over the tick (SimBeamSeg)
+		if L <= 0.0:
+			return
+		mid = SimBeamSeg.meetMid(bA, bD, gx, gy, bA.hw + bD.hw, lit)
+		if mid < 0.0:
+			return
+	else:
+		var sA: float = bA.p * bA.len
+		var sD: float = bD.p * bD.len
+		if lit and bA.p >= 1.0 and bD.p >= 1.0:
+			return   # two beams both fully out: no front is travelling to meet anything
+		if L <= 0.0 or sA + sD < L or (bA.stopAt >= 0.0 and bA.stopAt < sA and not lit) or (bD.stopAt >= 0.0 and bD.stopAt < sD and not lit):
+			return
+		if _apart(bA, bD, gx, gy, sA, sD) > bA.hw + bD.hw:
+			return   # M2: the fronts have passed each other, but the beams never touch (two lines apart)
+		mid = sA / maxf(1.0, sA + sD)
 	var A = bA.A
 	var D = bD.A
 	var cur = DirBrawl.exOf(S)
@@ -434,6 +449,9 @@ static func _clashCheck(S: SimState) -> void:
 	bD.clashing = true
 	bA.stopAt = mid * L
 	bD.stopAt = (1.0 - mid) * L
+	if bA.segOn and bD.segOn:
+		SimBeamSeg.clip(bA, bA.stopAt)   # the struggle holds both streams still, cut where they met
+		SimBeamSeg.clip(bD, bD.stopAt)
 	var ex = DirExchange.newEx(A, D, "sig")
 	A.exT = S.T
 	D.exT = S.T

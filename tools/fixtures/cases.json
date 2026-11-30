@@ -296290,6 +296290,131 @@
       }
     },
     {
+      "id": "fight-beamseg-valid",
+      "schema": "fight-beamseg.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/beamseg.json",
+          "set": {
+            "/schema": "fight.beamseg/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "fight-beamseg-key-required-enabled",
+      "schema": "fight-beamseg.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/beamseg.json",
+          "del": [
+            "/enabled"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "fight-beamseg-version",
+      "schema": "fight-beamseg.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/beamseg.json",
+          "set": {
+            "/schema": "fight.beamseg/2"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "const",
+        "pointer": "/schema"
+      }
+    },
+    {
+      "id": "fight-beamseg-type-enabled",
+      "schema": "fight-beamseg.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/beamseg.json",
+          "set": {
+            "/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "fight-beamseg-cap-range",
+      "schema": "fight-beamseg.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/beamseg.json",
+          "set": {
+            "/maxSegments": 61
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/maxSegments"
+      }
+    },
+    {
+      "id": "fight-beamseg-cap-integer",
+      "schema": "fight-beamseg.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/beamseg.json",
+          "set": {
+            "/maxSegments": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/maxSegments"
+      }
+    },
+    {
+      "id": "fight-beamseg-negative-turn",
+      "schema": "fight-beamseg.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/beamseg.json",
+          "set": {
+            "/turnDegPerSec/plain": -1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/turnDegPerSec/plain"
+      }
+    },
+    {
+      "id": "fight-beamseg-unknown-key",
+      "schema": "fight-beamseg.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/beamseg.json",
+          "set": {
+            "/turnDegPerSec/fast": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/turnDegPerSec/fast"
+      }
+    },
+    {
       "id": "fight-vitals-valid",
       "schema": "fight-vitals.schema.json",
       "mutate": [

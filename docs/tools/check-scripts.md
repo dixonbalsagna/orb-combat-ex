@@ -1,16 +1,16 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-11-30)
 
-313 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **232 run in CI**, 24 more run in the landing gate only, 2 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+316 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **235 run in CI**, 24 more run in the landing gate only, 2 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | audio/tools | 17 | 15 | 1 | 1 | 0 |
 | net/tools | 10 | 10 | 0 | 0 | 0 |
 | render/anim/tools | 5 | 1 | 1 | 1 | 2 |
-| render/camera/tests | 16 | 16 | 0 | 0 | 0 |
+| render/camera/tests | 18 | 18 | 0 | 0 | 0 |
 | render/tools | 29 | 5 | 19 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
-| sim/core/tools | 19 | 15 | 0 | 0 | 4 |
+| sim/core/tools | 20 | 16 | 0 | 0 | 4 |
 | sim/director/tools | 52 | 14 | 1 | 0 | 37 |
 | sim/input/test | 49 | 48 | 1 | 0 | 0 |
 | sim/world/tools | 104 | 104 | 0 | 0 | 0 |
@@ -65,6 +65,8 @@
 | render/camera/tests/reset_frame_check.gd | CI |  |
 | render/camera/tests/split_share_check.gd | CI |  |
 | render/camera/tests/split_vision_check.gd | CI |  |
+| render/camera/tests/struggle_far_check.gd | CI |  |
+| render/camera/tests/struggle_view_check.gd | CI |  |
 | render/camera/tests/swing_fight_check.gd | CI |  |
 | render/camera/tests/swing_places_check.gd | CI |  |
 | render/camera/tests/swing_read_check.gd | CI |  |
@@ -102,6 +104,7 @@
 | render/vfx/tools/effects_check.gd | CI |  |
 | render/vfx/tools/hash_check.gd | CI |  |
 | sim/core/tools/ballistic_check.gd | CI |  |
+| sim/core/tools/beam_segments_check.gd | CI |  |
 | sim/core/tools/ceil_check.gd | UNREVIEWED |  |
 | sim/core/tools/coop_check.gd | UNREVIEWED |  |
 | sim/core/tools/cross_check.gd | CI |  |

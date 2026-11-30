@@ -769,7 +769,7 @@ static func tick(S: SimState, dt: float) -> void:
 		_carry(S, f)
 		if i.rsCancel:
 			_cancel(S, f)
-		if i.rsStart:
+		if i.rsStart and not SimBeamSeg.steers(S, f):   # brief 6: while his stream pours, the right stick turns it (SimBeamSeg), it doesn't ask for a blow
 			_start(S, f, i)
 		else:
 			_waiting(S, f)

@@ -5,6 +5,7 @@ extends RefCounted
 ##   the pulses    one bead of the fighter's own energy leaves each hand and runs down his beam, arriving at the knot ON the pulse; the next leaves as it arrives. It is read by its motion, never by a change of light
 ##   the push      while a fighter holds his stick toward his rival, short strokes of energy run along his beam into the knot; let go and they stop
 ##   the press     a push on the beat (or, in the count-in, a press on time) knocks the knot: it swells for an instant and settles
+##   the slide     where the sim starts the struggle away from where the fronts met (Game Design N1: `clash.easeToStart` "countIn"), the knot is drawn where they met and slides to the sim's point over the count-in
 ##   inside        while a body stands in a beam, energy is torn off it every tick and carried on down the beam (a guard splits it above and below): as much as it is hurting, no number, nothing drawn on him
 ## Only for a struggle between two beams in space (their `clashing` is set) and for the trial's own cues; every other struggle keeps today's look. Presentation only: it reads the clash, the cues and the two players' sticks, draws no random
 ## number and writes nothing of the sim. Numbers: data/vfx/clash.json `trial`.
@@ -12,7 +13,7 @@ extends RefCounted
 const DEFAULTS: Dictionary = {
 	"pop_surge": 0.34, "pop_countin": 0.18, "pop_arrive": 0.09, "pop_s": 0.22, "knot_k": 1.35, "knot_min_px": 30.0, "bead_k": 0.82, "bead_len": 1.9, "hand_gap": 62.0,
 	"dash_gap": 330.0, "dash_speed": 620.0, "dash_len": 130.0, "dash_k": 0.6, "hold_ease_s": 0.12, "lean_k": 1.0,
-	"spray_n": 5.0, "spray_n_calm": 4.0, "spray_speed": 950.0, "spray_len": 64.0, "spray_life": 0.28, "touch_n": 18.0, "body_r": 34.0, "body_mid": 36.0, "full_amount": 2.0,
+	"spray_n": 5.0, "spray_n_calm": 4.0, "spray_speed": 950.0, "spray_len": 64.0, "spray_life": 0.28, "touch_n": 18.0, "body_r": 34.0, "body_mid": 36.0, "full_amount": 2.0, "met_in": 0.08,
 }
 
 var active: bool = false           # a beam-in-space struggle is on
@@ -20,6 +21,8 @@ var rel: float = 0.0               # ticks since it started, on the pulses' own 
 var pt: int = 30                   # ticks between two pulses
 var pulses: int = 8
 var countin: int = 2
+var met: float = -1.0              # where the fronts met, 0 at A's hands to 1 at D's (the beam_meet cue), or -1
+var slides: bool = false           # the data says the knot slides from there to the sim's point over the count-in
 var hold: Array = [0.0, 0.0]       # eased, 0 to 1: side 0 (A) and side 1 (D) is pushing
 var flow: Array = [0.0, 0.0]       # world units each side's strokes have travelled (they keep their places when he lets go)
 var pop: float = 0.0               # the knot's knock, 0 and up, decaying
@@ -56,6 +59,8 @@ func _end() -> void:
 	pop = 0.0
 	_off = 0.0
 	_arrived = 0
+	met = -1.0
+	slides = false
 	_A = null
 	_D = null
 
@@ -103,6 +108,7 @@ func step(S: SimState, events: Array, calm: bool, dt: float = 1.0 / 60.0, debris
 		pt = maxi(1, int(bs.get("pulseTicks", 30)))
 		pulses = int(bs.get("pulses", 8))
 		countin = int(bs.get("countIn", 0))
+		slides = String(DirInterrupt.data().get("beamPlays", {}).get("space", {}).get("clash", {}).get("easeToStart", "")) == "countIn" and countin > 0
 		made["struggle"] = int(made.get("struggle", 0)) + 1
 	rel = (S.T - float(c.t0)) / SimConst.DT + _off
 	if absf(rel - roundf(rel)) < 0.01:
@@ -111,6 +117,9 @@ func step(S: SimState, events: Array, calm: bool, dt: float = 1.0 / 60.0, debris
 		if String(e.type) != "cue":
 			continue
 		match String(e.kind):
+			"beam_meet":
+				if String(e.text).is_valid_int():      # the cue says where the fronts met, in hundredths; the knot is never drawn inside a fighter
+					met = clampf(float(String(e.text).to_int()) / 100.0, p("met_in"), 1.0 - p("met_in"))
 			"beam_pulse":
 				var k: int = int(float(VfxHub._g(e, "k", 0.0)))
 				if k > 0:
@@ -157,6 +166,15 @@ func _side(S: SimState, slot: int) -> int:
 	if S.fighters[slot] == _D:
 		return 1
 	return -1
+
+
+## Where the meeting point is drawn, given the sim's own (`mid`, 0 at A's hands to 1 at D's). Over the count-in it slides from where the fronts met, eased at both ends, while the sim holds the point still; after it, and in any
+## struggle without the slide, it is the sim's point. Rendering's beam view asks this once a frame, so the beams, the knot and the head effects move as one.
+func drawn_mid(mid: float) -> float:
+	if not active or not slides or met < 0.0:
+		return mid
+	var u: float = clampf(rel / float(countin * pt), 0.0, 1.0)
+	return lerpf(met, mid, u * u * (3.0 - 2.0 * u))
 
 
 ## How far a side's bead has come, 0 at the hand to 1 at the knot, or -1 with none on its way (the struggle's last pulse has landed).

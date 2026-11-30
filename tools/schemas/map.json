@@ -772,6 +772,10 @@
       "schema": "fight-vitals.schema.json"
     },
     {
+      "match": "data/fight/beamseg.json",
+      "schema": "fight-beamseg.schema.json"
+    },
+    {
       "match": "data/fight/kick.json",
       "schema": "fight-kick.schema.json"
     },

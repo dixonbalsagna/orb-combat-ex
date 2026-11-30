@@ -36,6 +36,10 @@ const SHADERS: Array = [
 	["res://render/camera/panel_mask.gdshader", "canvas"],       # Camera: the inset panel (ring tick 279)
 	["res://render/camera/split_mask.gdshader", "canvas"],       # Camera: the split
 ]
+## VFX's look (the Look Profile's trial, L3), drawn only while its switch is on (VfxLookProfile.on()): with it off the warm-up is as it was. The
+## player's start compiles it in the staged boot; this covers the starts that skip the boot (the capture hook, a bench, a scripted or headless run),
+## where its program linked at the first draw of a look (Performance's L13 counts, 2026-11-29: a 2.3 s frame).
+const LOOK_SHADER: Array = ["res://render/vfx/look/shaders/energy.gdshader", "mesh"]
 const WARM_DEPTH: float = -1.0e6
 const WARM_FRAMES: int = 3
 
@@ -61,8 +65,11 @@ func start(world: World3D) -> void:
 	cam.current = true
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1.0, 1.0)
-	var x: float = -4.0
-	for e in SHADERS + ([["res://render/shaders/terrain_tile.gdshader", "multimesh"], ["res://render/shaders/water_tile.gdshader", "multimesh"]] if RenderTileGround.on else []):
+	var k: int = 0   # its place in a grid the camera sees whole (_place); a row half a unit apart ran out of the view past the 17th entry
+	var list: Array = SHADERS + ([["res://render/shaders/terrain_tile.gdshader", "multimesh"], ["res://render/shaders/water_tile.gdshader", "multimesh"]] if RenderTileGround.on else [])
+	if VfxLookProfile.on():
+		list.append(LOOK_SHADER)   # the look's program, only while the look is on
+	for e in list:
 		if not ResourceLoader.exists(str(e[0])):
 			continue
 		var sh: Shader = load(str(e[0]))
@@ -76,7 +83,7 @@ func start(world: World3D) -> void:
 				mi.mesh = quad
 				mi.material_override = mat
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				mi.position = Vector3(x, WARM_DEPTH, -5.0)
+				mi.position = _place(k)
 				_vp.add_child(mi)
 			"multimesh":
 				for flags in [[false, false], [true, false], [false, true], [true, true]]:
@@ -91,7 +98,7 @@ func start(world: World3D) -> void:
 					mmi.multimesh = mm
 					mmi.material_override = mat
 					mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					mmi.position = Vector3(x, WARM_DEPTH, -5.0)
+					mmi.position = _place(k)
 					_vp.add_child(mmi)
 			"canvas":
 				var r := ColorRect.new()
@@ -99,7 +106,13 @@ func start(world: World3D) -> void:
 				r.material = mat
 				_vp.add_child(r)
 		drawn.append(str(e[0]))
-		x += 0.5
+		k += 1
+
+
+## Where the k-th warm-up quad stands: seven a row, a unit apart, 5 units in front of the camera, which sees 3.8 units either side at that depth (75
+## degrees), so 28 entries fit and every one is drawn.
+static func _place(k: int) -> Vector3:
+	return Vector3(-3.0 + float(k % 7), WARM_DEPTH - 1.5 + floorf(float(k) / 7.0), -5.0)
 
 
 func _process(_delta: float) -> void:

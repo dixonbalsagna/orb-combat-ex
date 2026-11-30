@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/fight-beamseg",
+  "title": "fight-beamseg (schema \"fight.beamseg/1\")",
+  "description": "data/fight/beamseg.json: the beam in space as a stream of segments (brief 6; sim/core/beam_seg.gd), behind enabled. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "required": [
+    "schema",
+    "enabled",
+    "maxSegments",
+    "turnDegPerSec"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fight.beamseg/1"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "maxSegments": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+    },
+    "turnDegPerSec": {
+      "type": "object",
+      "required": [
+        "plain",
+        "top"
+      ],
+      "properties": {
+        "plain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "top": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 360
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    }
+  },
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  }
+}

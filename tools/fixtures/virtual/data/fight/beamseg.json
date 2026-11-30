@@ -1,0 +1,10 @@
+{
+  "schema": "fight.beamseg/1",
+  "_note": "Simulation, brief 6 of the combat overhaul (docs/ep/proposals/combat-overhaul-directive.md section 2 row 4, section 1): the beam in space as a stream of segments. Each tick the muzzle emits a segment that flies straight at the front's speed; the beam is the chain, at most maxSegments and the hold; a body within the beam's half-width of the chain is inside. The shooter turns the aim at turnDegPerSec (plain, top stage), so a turned beam bends. Only for the beam in space (interrupts.json beamPlays.space). sim/core/beam_seg.gd.",
+  "enabled": false,
+  "maxSegments": 60,
+  "turnDegPerSec": {
+    "plain": 24,
+    "top": 12
+  }
+}
