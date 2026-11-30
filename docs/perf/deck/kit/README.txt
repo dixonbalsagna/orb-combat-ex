@@ -29,6 +29,13 @@ What is in the file: the game's version, the Deck's system, processor and graphi
 size, loading times and frame times. No names, no account, no folder paths. You can read it before
 you send it.
 
+How the file judges the frame rate (PROVISIONAL: the real minimum is set before launch)
+  - "30 held: YES" means: at most 1 frame in 100 took longer than 34 ms, no whole second had
+    fewer than 29 frames, and the match ran at 0.97 of real speed or more.
+  - "40 within reach: YES" means: 99 frames in 100 took 25.5 ms or less.
+  - "CAN'T TELL" means the screen kept its own timing, so 40 could not be measured.
+Either answer is useful. A NO is not something you did wrong.
+
 What it does not touch: your installed game, your settings and your saves. It works from its own
 folder and removes that working folder afterwards.
 

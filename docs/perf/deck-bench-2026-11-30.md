@@ -22,7 +22,7 @@ Build, day, system, processor, graphics and screen; loading times (first start a
 
 **Yes for 30, mostly yes for 40,** from one Deck and one match.
 
-| Question | Read from | Rule written in the file (a proposal) |
+| Question | Read from | Rule written in the file (provisional, EP 2026-11-30; ADR 0013 sets the real minimum before launch) |
 | :-- | :-- | :-- |
 | 30 held | the as-played pass | at most 1 frame in 100 over 34 ms, no whole second under 29 frames, game speed 0.97 or more |
 | 40 within reach | the uncapped pass | 99 frames in 100 cost 25.5 ms or less |
