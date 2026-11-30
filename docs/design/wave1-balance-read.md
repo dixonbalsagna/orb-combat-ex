@@ -17,7 +17,7 @@ From QA's interim read of wave 1 (computer against computer, switches off agains
 | S2 | `holdBoth` (new) | both holding, the point slides `hold` toward the power leader | `0`: both holding, the point stays | Power has had its say at the start. Holding still pushes 0.03 a pulse against a rival who doesn't hold, so the hold is the steady push and the pulses are the swing |
 | S3 | `holdInCountIn` (new) | the hold moves the point on the count-in pulses | ~~`false`~~ **withdrawn: `true`** (ruling 2 below) | Was: nothing moves before anyone can surge. With S2 in, the count-in hold helps only a lone holder, the accessible path |
 | S4 | `headMax` | 0.15 (from `beamStruggle`) | `0.10` | The biggest head start is one plain surge, so one pulse won more than the rival undoes it |
-| S5 | `drawBand` | 0.015 | `0.05` | A time-out within 0.05 of the middle detonates: both are thrown back, and nothing is decisive. Half a surge clears it, so pushing still decides close ones; a sliver of head start doesn't |
+| S5 | `drawBand` | 0.015 | ~~`0.05`~~ **`0.03`** (Encounter's re-cut, below) | A time-out within the band of the middle detonates: both are thrown back, and nothing is decisive. Pushing still decides close ones; a sliver of head start doesn't. At 0.05 the holding-alone rule failed |
 
 **What this should read as (G):**
 - the side ahead at the start wins 60 to 70% on Hard, and 55 to 65% elsewhere;
@@ -148,3 +148,15 @@ From `docs/director/pending/struggle-balance/README.md` (computer against comput
   - still rising with tier;
   - under the collateral ceilings.
 - **Lever:** 1.3 if Easy stays under 80% and the others stay under 120%.
+
+**Follow-ups from Encounter's re-cut (2026-11-30; Easy, `beam_trial_check -- --ci`, 12 each, with `holdInCountIn` true and `fireBackMatches` on):**
+- **`drawBand` 0.03, taken (S5 is now 0.03).**
+  - At 0.05 the holding-alone rule fails: equal beams won 8 with 2 draws, after a trial fire-back 6, and holding X 8.
+  - At 0.03 it passes: 10, 11 and 10, with no draws.
+  - The cost is fewer detonations. Those end nothing, so it also trims match length (flag 3). A lead at time-out still has to beat about one pulse of hold.
+- **The late fire-back at the old travelling beam: accepted at 5 of 12.**
+  - It starts at 0.55 because the attacker's tier, menace or flow edge now shows. Before S1, the answerer's ki left hid that edge.
+  - That's power reading what's really there, not a fault.
+  - Putting ki left back (even at 0.1) would bring back the rule that made the bigger beam lose.
+  - The holding-alone rule covers the trial's own fire-back, which passes. Under the trial, the computer never fires the old travelling beam (2026-11-28).
+- **VFX** will make the answering beam swell to its rival's width over the count-in, so a start that is now level looks level.
