@@ -160,7 +160,7 @@
       <div id="venues"></div>
     </div>
     <div id="playBox" class="box">
-      <header><span><b>Play a move</b> <span class="hint">Stick figures and a dummy act out what the sheet says. A change to a part changes what plays.</span></span></header>
+      <header><span><b>Play a move</b> <span class="hint">Stick figures and a dummy act out what the sheet says. A change to a part changes what plays.</span></span><label class="hint"><input id="playSlow" type="checkbox"> Slow, to read each beat</label></header>
       <div id="playBtns"></div>
     </div>
   </div>
@@ -172,6 +172,7 @@
     <details open><summary>The run <span class="pill campaign">campaign</span></summary>
       <div class="row">Playthrough <button id="bPtDown">&minus;</button><b id="pt"></b><button id="bPtUp">+</button>
         <label style="margin-left:10px"><input id="feat" type="checkbox"> Feat done</label></div>
+      <div class="row">The feat is <select id="featRule" title="Two candidates for the feat that opens transformation level 1"></select></div>
       <div class="row">Seed <input id="seed" type="number" min="1" max="999999" style="width:90px"><button id="bNew" title="Start again with this seed">New run</button><button id="bUndo">Undo</button></div>
       <div class="hint" id="runHint"></div>
       <ol id="taken"></ol>
@@ -405,7 +406,7 @@
         {"id":"special_clamp_pit","name":"Clamp pit","price":2,"about":"A trap: holds a fighter who lands in it"},
         {"id":"special_lob_bounce","name":"Bouncing lob","price":1,"about":"A thrown shot that skips off the ground"},
         {"id":"special_lob_split","name":"Splitting lob","price":1,"about":"A thrown shot that splits in three"},
-        {"id":"special_lob_cling","name":"Clinging lob","price":1,"about":"A thrown shot that sticks where it lands"},
+        {"id":"special_lob_cling","name":"Clinging lob","price":1,"about":"A thrown shot that clings to the fighter it hits and goes off a moment later"},
         {"id":"special_lob_roll","name":"Rolling lob","price":1,"about":"A thrown shot that rolls along the ground"}],
       "tech": [
         {"id":"tech_seeker","name":"Seeker","price":4,"group":"move","about":"Homes on the opposing fighter, and nobody else","cost":"it moves at a little over half speed"},
@@ -598,7 +599,9 @@
     "fightRewards": ["style","grabs","special","signature","finisherEnergy","finisherMelee","energy"],
     "first": "First mission", "boss": "The boss",
     "foe": {"base": 12, "col": 2, "play": 4, "playCap": 8, "boss": 3}, "levelWorth": 3, "spread": 30, "pMin": 0.15, "pMax": 0.95,
-    "feat": "Beating the boss is the feat that opens level 1 (a stand-in: Orb has not chosen the feat)"
+    "feat": "Two candidate feats for Orb to weigh. Either way level 1 is never offered on a first playthrough.",
+    "featRules": [{"id":"boss","name":"Beat the boss"},{"id":"brink","name":"Beat the boss, and win a fight from the brink"}],
+    "brink": {"base": 0.08, "slope": 0.5, "note": "The chance that a won fight was won from the brink: base, plus slope times the chance the fight had of being lost. A stand-in for a comeback."}
   },
   "endings": [
     {"id":"energy","name":"Energy finisher"},
@@ -918,7 +921,7 @@ const ENGINE = function (CAT, TOY) {
     const g = T.formLevel.gates[level - 1];
     if (level > run.level + 1) return `Level ${level - 1} comes first`;
     if (run.playthrough < g.playthrough) return g.playthrough === 2 ? 'No transformation on a first playthrough' : `Opens on playthrough ${g.playthrough}`;
-    if (g.feat && !run.feat) return 'Needs the feat';
+    if (g.feat && !run.feat) return 'Needs the feat: ' + featWords(run);
     return 'Ready: the dojo will offer it';
   }
   // --- Hair: a look track. Each style has its own options, and its own look at every transformation level. ---
@@ -1089,7 +1092,7 @@ const ENGINE = function (CAT, TOY) {
   // --- A run: the fighter, and the campaign's own record of it (kept apart: the level, the shelf, the route and the history are not the fighter's). ---
   const CP = TOY.campaign;
   function newRun(seed) {
-    const run = { seed: seed >>> 0, rng: seedOf(seed), draws: 0, playthrough: 1, feat: false, level: 0, dismissals: 0, taken: [], shelf: [], history: [], map: null };
+    const run = { seed: seed >>> 0, rng: seedOf(seed), draws: 0, playthrough: 1, feat: false, featRule: CP.featRules[0].id, bossWon: false, brinkWon: false, level: 0, dismissals: 0, taken: [], shelf: [], history: [], map: null };
     const R = () => draw(run); for (let i = 0; i < 4; i++) R();
     const levels = [];
     const recipe = clean(CAT.presets[one(R, TOY.starters)]);
@@ -1179,13 +1182,19 @@ const ENGINE = function (CAT, TOY) {
     const v = byId(TOY.venues, nd.type); return `${v.name} (${v.place}): three cards from ${trackNames(v.tracks.filter((x) => run.level > 0 || (x !== 'formLooks' && x !== 'size')))}` + (v.wildcard ? ', and a wildcard' : '') + (v.tracks.includes('formLevel') && canUnlock(run) ? '. It will offer the next transformation level' : '');
   }
   const strengthOf = (S) => spendOf(S.fighter) + CP.levelWorth * S.run.level;
+  // The feat that opens level 1: one of two rules, chosen on the page. It is earned by play, or ticked by hand.
+  const featMet = (run) => run.bossWon && (run.featRule === 'boss' || run.brinkWon);
+  const syncFeat = (run) => { if (!run.feat && featMet(run)) run.feat = true; };
+  const featWords = (run) => (run.featRule === 'boss' ? `beat the boss${run.bossWon ? ' (done)' : ''}` : `beat the boss${run.bossWon ? ' (done)' : ''}, and win a fight from the brink${run.brinkWon ? ' (done)' : ''}`);
   function enter(S, id, ending, heldOut) {    // step onto a node: a place deals three cards; a fight is settled, and a win deals its reward
     const run = S.run, m = run.map, nd = nodeOf(run, id), R = () => draw(run); if (!nd || !reachable(run).includes(id)) return null;
     m.at = id; m.col = nd.col; const step = { id: nd.id, col: nd.col, type: nd.type, name: nd.name || byId(TOY.venues, nd.type).name, result: 'visited', took: null, closed: false }; m.steps.push(step);
     if (nd.type !== 'fight' && nd.type !== 'boss') return { node: nd, fight: null, cards: offer(S, nd.type, heldOut) };
     const p = clamp(0.5 + (strengthOf(S) - nd.foe) / CP.spread, CP.pMin, CP.pMax), won = R() < p, odds = Math.round(p * 100);
     step.result = won ? 'won' : 'lost'; step.odds = odds; step.ending = byId(TOY.endings, ending).id;
-    const end = byId(TOY.endings, ending), text = won ? `${nd.name}: your chance was ${odds} in 100. You ended it with ${end.text ? '' : 'your '}${low(end.name)}` : `${nd.name}: your chance was ${odds} in 100. No reward, and ${nd.type === 'boss' ? 'the playthrough ends here' : 'the route goes on'}`;
+    const brink = won && R() < CP.brink.base + CP.brink.slope * (1 - p);      // a win that was a comeback
+    if (brink) { step.brink = true; run.brinkWon = true; } if (won && nd.type === 'boss') run.bossWon = true; syncFeat(run);
+    const end = byId(TOY.endings, ending), text = won ? `${nd.name}: your chance was ${odds} in 100. You ended it with ${end.text ? '' : 'your '}${low(end.name)}${brink ? '. You won it from the brink' : ''}` : `${nd.name}: your chance was ${odds} in 100. No reward, and ${nd.type === 'boss' ? 'the playthrough ends here' : 'the route goes on'}`;
     const cards = !won ? [] : nd.type === 'boss' ? deal(S, 'boss', TOY.wildTracks, 3, heldOut) : deal(S, 'fight', [nd.reward], 2, heldOut);
     return { node: nd, fight: { won, text }, cards };
   }
@@ -1194,8 +1203,8 @@ const ENGINE = function (CAT, TOY) {
     step.took = took || null; step.closed = true;
     if (m.col < m.cols.length - 1) return null;
     const won = step.result === 'won', spend = {}; BUILD.forEach((tid) => { spend[tid] = costOf(S.fighter, tid); });
-    const entry = { playthrough: run.playthrough, steps: m.steps, boss: won ? 'won' : 'lost', level: run.level, feat: run.feat || won, spend, fighter: copy(S.fighter) };
-    run.history.push(entry); if (won) run.feat = true;
+    const entry = { playthrough: run.playthrough, steps: m.steps, boss: won ? 'won' : 'lost', level: run.level, feat: run.feat, spend, fighter: copy(S.fighter) };
+    run.history.push(entry);
     run.playthrough = Math.min(CP.maxPlaythrough, run.playthrough + 1); run.map = newMap(run);
     return entry;
   }
@@ -1329,7 +1338,7 @@ const ENGINE = function (CAT, TOY) {
   function readSteps(list) {
     if (!Array.isArray(list)) return [];
     return list.slice(0, 12).filter((x) => x && typeof x === 'object').map((x) => { const o = { id: String(x.id || '').slice(0, 24), col: whole(x.col) ? x.col : 0, type: TYPES.includes(x.type) ? x.type : 'fight', name: String(x.name || '').slice(0, 60), result: ['won', 'lost', 'visited'].includes(x.result) ? x.result : 'visited', took: x.took ? String(x.took).slice(0, 120) : null, closed: !!x.closed };
-      if (whole(x.odds)) o.odds = x.odds; if (known(TOY.endings, x.ending)) o.ending = x.ending; return o; });
+      if (whole(x.odds)) o.odds = x.odds; if (known(TOY.endings, x.ending)) o.ending = x.ending; if (x.brink === true) o.brink = true; return o; });
   }
   function readMap(m, run) {         // a loaded route is checked piece by piece; anything odd and a fresh one is drawn
     try {
@@ -1359,7 +1368,7 @@ const ENGINE = function (CAT, TOY) {
       if (!obj || obj.schema !== 'fighter.made/1') return { ok: false, reasons: ['this is not a made fighter (fighter.made/1)'] };
       const t = (obj.toy && typeof obj.toy === 'object') ? obj.toy : {}, base = newRun(whole(t.seed) && t.seed > 0 ? t.seed : 1), run = base.run, notes = [];
       for (const k of ['rng', 'draws', 'playthrough', 'level', 'dismissals']) if (whole(t[k]) && t[k] >= 0) run[k] = t[k];
-      run.rng = (run.rng >>> 0) || 1; run.playthrough = clamp(run.playthrough, 1, CP.maxPlaythrough); run.level = clamp(run.level, 0, T.formLevel.max); run.feat = !!t.feat;
+      run.rng = (run.rng >>> 0) || 1; run.playthrough = clamp(run.playthrough, 1, CP.maxPlaythrough); run.level = clamp(run.level, 0, T.formLevel.max); run.feat = !!t.feat; run.featRule = known(CP.featRules, t.featRule) ? t.featRule : CP.featRules[0].id; run.bossWon = !!t.bossWon; run.brinkWon = !!t.brinkWon;
       if (Array.isArray(t.taken)) run.taken = t.taken.filter((x) => x && typeof x === 'object' && typeof x.venue === 'string' && typeof x.title === 'string').map((x) => ({ venue: x.venue.slice(0, 24), title: x.title.slice(0, 120) }));
       settle(run);
       const reasons = validateBuild(obj.build); if (obj.build && obj.base !== obj.build.base) reasons.push('the fighter and their build name different bases');
@@ -1387,7 +1396,7 @@ const ENGINE = function (CAT, TOY) {
   return { TOY, CAT, T, BUILD, FRAMED, byId, copy, newRun, offer, deal, take, canTake, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked,
     costOf, budgetOf, overOf, spendOf, fits, roomOptions, makeRoom, putBack, shelfWords, exportState, importState, validateBuild, styleString, clean, draw, recipeOf, levelsOf, settle, openLevels,
     hairOf, hairAt, tryHair, setHair, trio, refused, sizeTable, levelWords, hairLevelWords, placeName,
-    newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, scoreCard, autoStep, autoPlaythrough, linked };
+    newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
 };
 </script>
 
@@ -2041,7 +2050,8 @@ function renderRun() {
   const ol = $('taken'); ol.textContent = ''; for (const t of S.run.taken.slice(-40)) ol.append(h('li', null, `${E.placeName(t.venue)}: ${t.title}`));
   $('name').value = S.fighter.name === 'Unnamed fighter' ? '' : S.fighter.name;
   $('pin').checked = S.fighter.beamFrom !== 'aura'; const fam = $('family'); fam.disabled = S.fighter.beamFrom === 'aura'; fam.value = S.fighter.build.picks.beam;
-  for (const id of ['bPtDown', 'bPtUp', 'feat', 'bNew', 'pin']) $(id).disabled = busy();
+  $('featRule').value = S.run.featRule;
+  for (const id of ['bPtDown', 'bPtUp', 'feat', 'featRule', 'bNew', 'pin']) $(id).disabled = busy();
 }
 function renderEnding() {
   const box = $('ending'); box.textContent = '';
@@ -2060,7 +2070,7 @@ function lineEl(l) {
 function renderOffer() {
   const box = $('offer'), note = $('fightNote'); box.style.display = cards ? 'block' : 'none';
   note.style.display = pending && pending.fight ? 'block' : 'none'; note.textContent = '';
-  if (pending && pending.fight) { note.append(h('b', null, pending.fight.won ? 'A win. ' : 'A loss. '), pending.fight.text + '. '); if (!cards) note.append(h('button', { class: 'mini', onclick: () => leave() }, 'Carry on')); }
+  if (pending && pending.fight) { note.append(h('b', null, pending.fight.won ? 'A win. ' : 'A loss. '), pending.fight.text + '. '); if (pending.feat) note.append(h('b', null, 'That completes the feat: the Dojo will offer transformation level 1 from playthrough 2 on. ')); if (!cards) note.append(h('button', { class: 'mini', onclick: () => leave() }, 'Carry on')); }
   if (!cards) return;
   $('offerTitle').textContent = pending && pending.fight ? `Your reward from ${pending.name}: choose one` : `${E.placeName(venueNow)} offers:`;
   $('bDismiss').style.display = pending && pending.fight ? 'none' : ''; $('bLeave').textContent = pending && pending.fight ? 'Take nothing' : 'Leave';
@@ -2115,13 +2125,13 @@ function mapNote() {
 }
 function enterNode(id) {
   if (busy()) return; snapshot(); snap = -1; held = [];
-  const r = E.enter(S, id, ending, held); if (!r) { undo.pop(); return; }
-  pending = { id, type: r.node.type, name: r.node.name || E.byId(TOY.venues, r.node.type).name, fight: r.fight };
+  const had = S.run.feat, r = E.enter(S, id, ending, held); if (!r) { undo.pop(); return; }
+  pending = { id, type: r.node.type, name: r.node.name || E.byId(TOY.venues, r.node.type).name, fight: r.fight, feat: !had && S.run.feat };
   venueNow = r.fight ? r.node.type : r.node.type; cards = r.cards.length ? r.cards : null; hover = -1; render();
 }
 function closeNode(took) {            // leave the node of the route; after the boss, say how the playthrough ended
-  if (!pending) return false; pending = null; const had = S.run.feat, e = E.finish(S, took);
-  if (e) { viewLevel = Math.min(viewLevel, S.run.level); toast(`Playthrough ${e.playthrough} is over: the boss was ${e.boss === 'won' ? 'beaten' : 'not beaten'}.` + (e.boss === 'won' && !had ? ' That is the feat: the Dojo will now offer transformation level 1.' : '') + ` Playthrough ${S.run.playthrough} begins.`); }
+  if (!pending) return false; pending = null; const e = E.finish(S, took);
+  if (e) { viewLevel = Math.min(viewLevel, S.run.level); toast(`Playthrough ${e.playthrough} is over: the boss was ${e.boss === 'won' ? 'beaten' : 'not beaten'}.` + (e.boss === 'won' && !S.run.feat ? ' The feat still needs a fight won from the brink.' : '') + ` Playthrough ${S.run.playthrough} begins.`); }
   return !!e;
 }
 function autoRun(kind) {
@@ -2136,7 +2146,7 @@ function renderCampaign() {
   const tb = $('timeline'); tb.textContent = '';
   tb.append(h('tr', null, h('th', null, 'Playthrough'), h('th', null, 'The route, and what was taken'), h('th', null, 'Boss'), h('th', null, 'Level'), h('th', null, 'Budget used'), h('th', null, '')));
   const total = E.BUILD.reduce((a, t) => a + E.budgetOf(t), 0);
-  const chips = (steps) => steps.map((s) => h('span', { class: 'chip ' + (s.result === 'visited' ? '' : s.result) + (s.took ? ' took' : ''), title: `${s.name}${s.result === 'visited' ? '' : ': ' + s.result}${s.took ? '. Took: ' + s.took : '. Took nothing'}` }, MARK[s.type] + (s.took ? '+' : '')));
+  const chips = (steps) => steps.map((s) => h('span', { class: 'chip ' + (s.result === 'visited' ? '' : s.result) + (s.took ? ' took' : ''), title: `${s.name}${s.result === 'visited' ? '' : ': ' + s.result}${s.brink ? ' from the brink' : ''}${s.took ? '. Took: ' + s.took : '. Took nothing'}` }, MARK[s.type] + (s.took ? '+' : '')));
   const row = (label, steps, boss, level, spend, btn, cls) => h('tr', { class: cls || '' }, h('td', null, label), h('td', null, ...chips(steps)), h('td', null, boss), h('td', null, String(level)), h('td', null, h('span', { class: 'meter' }, h('i', { style: `width:${Math.min(100, spend / total * 100)}%` })), `${spend} of ${total}`), h('td', null, btn));
   tb.append(row(`${S.run.playthrough} (now)`, S.run.map.steps, '', S.run.level, E.spendOf(S.fighter), null, 'now'));
   S.run.history.slice().reverse().forEach((e, k) => { const ix = S.run.history.length - 1 - k;
@@ -2178,7 +2188,9 @@ $('bDismiss').onclick = dismissAll; $('bLeave').onclick = leave;
 const gateMoved = () => { E.settle(S.run); viewLevel = Math.min(viewLevel, S.run.level); closeOffer(); render(); };      // an open offer was dealt for the old gate, so it closes
 $('bPtDown').onclick = () => { if (S.run.playthrough > 1 && !busy()) { snapshot(); S.run.playthrough--; gateMoved(); } };
 $('bPtUp').onclick = () => { if (S.run.playthrough < TOY.campaign.maxPlaythrough && !busy()) { snapshot(); S.run.playthrough++; gateMoved(); } };
-$('feat').onchange = () => { if (busy()) { $('feat').checked = S.run.feat; return; } snapshot(); S.run.feat = $('feat').checked; gateMoved(); };
+$('feat').onchange = () => { if (busy()) { $('feat').checked = S.run.feat; return; } snapshot(); S.run.feat = $('feat').checked; if (!S.run.feat) { S.run.bossWon = false; S.run.brinkWon = false; } gateMoved(); };      // unticked by hand, it has to be earned again
+for (const r of TOY.campaign.featRules) $('featRule').append(h('option', { value: r.id }, r.name));
+$('featRule').onchange = () => { if (busy()) { $('featRule').value = S.run.featRule; return; } snapshot(); S.run.featRule = $('featRule').value; E.syncFeat(S.run); gateMoved(); };
 $('bNew').onclick = () => newRun(Math.max(1, Math.min(999999, parseInt($('seed').value, 10) || 1)));
 $('bUndo').onclick = () => { if (!undo.length) return; const o = JSON.parse(undo.pop()); S = o.S; viewLevel = o.viewLevel; cards = o.cards || null; venueNow = o.venueNow || null; held = o.held || []; pending = o.pending || null; hover = -1; snap = -1; render(); };
 $('name').onchange = () => { snapshot(); S.fighter.name = $('name').value.trim().slice(0, 40) || 'Unnamed fighter'; renderRun(); syncJson(); };
@@ -2373,6 +2385,7 @@ const POSE = {
   limp: { lean: 0.3, cr: 0, hr: [-8, -20], hl: [9, -23], fr: [10, 5], fl: [-7, 2] },
   rock: { lean: -0.5, cr: 0.1, hr: [-4, -14], hl: [-10, -18], fr: [4, 0], fl: [-12, 0] },
   dive: { lean: 1.0, cr: 0, hr: [26, 10], hl: [22, 4], fr: [-6, 8], fl: [-14, 2] },
+  sprawl: { lean: 0.15, cr: 0, hr: [16, 6], hl: [-18, 2], fr: [15, 3], fl: [-13, 6] },
 };
 const withPose = (base, o) => Object.assign({}, base, o);
 function strike(limb, path) {        // three key poses for a blow: the chamber, the contact, the follow
@@ -2384,36 +2397,45 @@ function strike(limb, path) {        // three key poses for a blow: the chamber,
   if (limb === 'shoulder') return [withPose(g, { lean: -0.2, cr: 0.5 }), withPose(g, { lean: 1.0, cr: 0.5, hr: [6, -14], hl: [2, -16] }), withPose(g, { lean: 0.6 })];
   return [withPose(g, { lean: -0.4 }), withPose(g, { lean: 1.2, hr: [-6, -16], hl: [-8, -18] }), withPose(g, { lean: 0.5 })];
 }
-function figPoint(f, dx, dy) { const c = Math.cos(f.rot || 0), s = Math.sin(f.rot || 0), z = f.size || 1; return [f.x + (dx * c - dy * s) * z, f.y + (dx * s + dy * c) * z]; }
+function figPoint(f, dx, dy) { dx *= Math.cos(f.turn || 0);      // a figure part-way through a turn is seen narrower, edge on at a quarter turn
+  const c = Math.cos(f.rot || 0), s = Math.sin(f.rot || 0), z = f.size || 1; return [f.x + (dx * c - dy * s) * z, f.y + (dx * s + dy * c) * z]; }
 const hipY = (f) => -38 + (f.pose.cr || 0) * 10;
 const chest = (f) => figPoint(f, f.face * f.pose.lean * 10, hipY(f) - 20);
 const handOf = (f) => figPoint(f, f.face * (f.pose.lean * 14 + f.pose.hr[0]), hipY(f) - 30 - f.pose.hr[1]);
-function drawFig(g, f, colour) {
+function drawFig(g, f, colour, shade) {     // a figure in two tones, so limbs read apart; the fighter's own figure wears their hair's colour
   const p = f.pose, hy = hipY(f), sx = f.face * p.lean * 14, z = f.size || 1;
   const hip = figPoint(f, 0, hy), sh = figPoint(f, sx, hy - 30), head = figPoint(f, sx + f.face * p.lean * 4, hy - 43);
-  const limb = (a, b, bend) => { const mx = (a[0] + b[0]) / 2 + (b[1] - a[1]) * bend, my = (a[1] + b[1]) / 2 - (b[0] - a[0]) * bend; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(mx, my); g.lineTo(b[0], b[1]); g.stroke(); };
-  g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 5 * z; g.strokeStyle = colour; g.fillStyle = colour;
-  g.globalAlpha = 0.6; limb(sh, figPoint(f, sx + f.face * p.hl[0], hy - 30 - p.hl[1]), -0.18 * f.face); limb(hip, figPoint(f, f.face * p.fl[0], -p.fl[1]), 0.16 * f.face);
-  g.globalAlpha = 1; g.beginPath(); g.moveTo(hip[0], hip[1]); g.lineTo(sh[0], sh[1]); g.stroke();
-  limb(hip, figPoint(f, f.face * p.fr[0], -p.fr[1]), 0.16 * f.face); limb(sh, figPoint(f, sx + f.face * p.hr[0], hy - 30 - p.hr[1]), -0.18 * f.face);
-  g.beginPath(); g.arc(head[0], head[1], 9 * z, 0, 6.2832); g.fill();
+  const limb = (a, b, bend, col, w) => { const mx = (a[0] + b[0]) / 2 + (b[1] - a[1]) * bend, my = (a[1] + b[1]) / 2 - (b[0] - a[0]) * bend; g.strokeStyle = col; g.lineWidth = w * z; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(mx, my); g.lineTo(b[0], b[1]); g.stroke(); };
+  const both = (a, b, bend, col) => { limb(a, b, bend, '#0d1119', 8.5); limb(a, b, bend, col, 5.5); };
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  both(sh, figPoint(f, sx + f.face * p.hl[0], hy - 30 - p.hl[1]), -0.18 * f.face, shade); both(hip, figPoint(f, f.face * p.fl[0], -p.fl[1]), 0.16 * f.face, shade);
+  both(hip, sh, 0, colour); g.lineWidth = 9 * z; g.strokeStyle = colour; g.beginPath(); g.moveTo(hip[0], hip[1]); g.lineTo(sh[0], sh[1]); g.stroke();
+  both(hip, figPoint(f, f.face * p.fr[0], -p.fr[1]), 0.16 * f.face, colour); both(sh, figPoint(f, sx + f.face * p.hr[0], hy - 30 - p.hr[1]), -0.18 * f.face, colour);
+  g.fillStyle = '#0d1119'; g.beginPath(); g.arc(head[0], head[1], 10.5 * z, 0, 6.2832); g.fill();
+  g.fillStyle = colour; g.beginPath(); g.arc(head[0], head[1], 9 * z, 0, 6.2832); g.fill();
+  if (f.hair) { const a = (f.rot || 0) - Math.PI / 2; g.fillStyle = f.hair; g.beginPath(); g.arc(head[0], head[1], 10.5 * z, a - 1.75, a + 1.75); g.closePath(); g.fill(); }
 }
 const mixN = (a, b, k) => a + (b - a) * k;
 function mixPose(a, b, k) { const o = {}; for (const key in a) o[key] = Array.isArray(a[key]) ? [mixN(a[key][0], b[key][0], k), mixN(a[key][1], b[key][1], k)] : mixN(a[key], b[key] === undefined ? a[key] : b[key], k); return o; }
-function mixFig(a, b, k) { return { x: mixN(a.x, b.x === undefined ? a.x : b.x, k), y: mixN(a.y, b.y === undefined ? a.y : b.y, k), rot: mixN(a.rot, b.rot === undefined ? a.rot : b.rot, k), face: b.face === undefined ? a.face : b.face, size: a.size, pose: b.pose ? mixPose(a.pose, b.pose, k) : a.pose }; }
+function mixFig(a, b, k) { return { hair: a.hair, turn: mixN(a.turn || 0, b.turn === undefined ? (a.turn || 0) : b.turn, k), x: mixN(a.x, b.x === undefined ? a.x : b.x, k), y: mixN(a.y, b.y === undefined ? a.y : b.y, k), rot: mixN(a.rot, b.rot === undefined ? a.rot : b.rot, k), face: b.face === undefined ? a.face : b.face, size: a.size, pose: b.pose ? mixPose(a.pose, b.pose, k) : a.pose }; }
 const SG = (d, cap, F, D, more) => Object.assign({ d, cap, F: F || {}, D: D || {} }, more || {});
 let play = null;
 function freshArena() {
-  const v = shown(), size = v.fighter.build.tune.size.table[v.level] / 1000;
-  return { F: { x: 400, y: GY, face: 1, rot: 0, size, pose: POSE.guard }, D: { x: 520, y: GY, face: -1, rot: 0, size: 1, pose: POSE.guard }, things: [], craters: [], fx: [], hit: [0, 0], shake: 0 };
+  const v = shown(), size = v.fighter.build.tune.size.table[v.level] / 1000, hc = E.byId(E.T.hair.colours, E.hairAt(v.fighter, v.level).colour).rgb;
+  return { F: { x: 400, y: GY, face: 1, rot: 0, turn: 0, size, hair: `rgb(${hc[0]},${hc[1]},${hc[2]})`, pose: POSE.guard }, D: { x: 520, y: GY, face: -1, rot: 0, turn: 0, size: 1, pose: POSE.guard }, things: [], craters: [], puffs: [], fx: [], hit: [0, 0], shake: 0 };
 }
-function startPlay(title, segs) { play = { title, segs, i: -1, t: 0, st: freshArena(), from: null, cap: title, done: false }; }
+const playWho = () => { const v = shown(); return JSON.stringify([v.fighter.build, v.level, E.hairAt(v.fighter, v.level).colour]); };
+function startPlay(title, segs) { play = { title, segs, i: -1, t: 0, st: freshArena(), from: null, cap: title, done: false, who: playWho() }; }
 function stepPlay(dt) {
-  const pl = play; if (!pl || pl.done) return;
+  const pl = play; if (!pl) return;
+  if ($('playSlow').checked) dt *= 0.4;
+  for (const q of pl.st.puffs) q.age += dt; pl.st.puffs = pl.st.puffs.filter((q) => q.age < 0.7);      // dust settles even after the move is over
+  if (pl.done) return;
   pl.st.fx = []; pl.st.shake *= 0.9;
   if (pl.i < 0 || pl.t >= pl.segs[pl.i].d) {
     if (pl.i >= 0 && pl.segs[pl.i].end) pl.segs[pl.i].end(pl.st);
     pl.i++; pl.t = 0; if (pl.i >= pl.segs.length) { pl.done = true; pl.cap = pl.title + ': done. Press a move to play it again.'; return; }
+    pl.st.F.turn = (pl.st.F.turn || 0) % 6.283185307179586; pl.st.D.rot %= 6.283185307179586;      // a full turn is the same as none
     const sg = pl.segs[pl.i]; pl.from = { F: pl.st.F, D: pl.st.D };
     pl.to = { F: typeof sg.F === 'function' ? sg.F(pl.st) : sg.F, D: typeof sg.D === 'function' ? sg.D(pl.st) : sg.D };
     if (sg.start) sg.start(pl.st); if (sg.cap) pl.cap = sg.cap;
@@ -2443,6 +2465,7 @@ function drawArena(dt) {
     if (o.t === 'mine' || o.t === 'shot') { g.beginPath(); g.arc(o.x, o.y, o.r, 0, 6.2832); g.fill(); if (!o.dim && o.t === 'mine') { g.strokeStyle = en(0.3); g.beginPath(); g.arc(o.x, o.y, o.r + 5, 0, 6.2832); g.stroke(); } }
     else if (o.t === 'ring') { g.strokeStyle = en(o.a === undefined ? 0.7 : o.a); g.lineWidth = o.w || 4; g.beginPath(); g.ellipse(o.x, o.y, o.r, o.r * (o.flat || 1), 0, 0, 6.2832); g.stroke(); }
     else if (o.t === 'line') { g.beginPath(); g.moveTo(o.a[0], o.a[1]); g.lineTo(o.b[0], o.b[1]); g.stroke(); }
+    else if (o.t === 'tick') { g.strokeStyle = `rgba(230,236,248,${0.85 * (1 - o.k)})`; g.lineWidth = 2.5; for (let i = 0; i < 5; i++) { const a = -1.2 + i * 0.6, r0 = 6 + 10 * o.k, r1 = r0 + 9; g.beginPath(); g.moveTo(o.x + Math.cos(a) * r0 * o.dir, o.y + Math.sin(a) * r0); g.lineTo(o.x + Math.cos(a) * r1 * o.dir, o.y + Math.sin(a) * r1); g.stroke(); } }      // short lines where a blow lands
     else if (o.t === 'beam') { g.save(); g.translate(o.x, o.y); g.rotate(o.ang); g.fillStyle = en(0.55); g.fillRect(0, -o.w / 2, o.len, o.w); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(0, -o.w / 6, o.len, o.w / 3); g.restore(); }
     else if (o.t === 'patch') { g.fillStyle = en(0.3); g.beginPath(); g.ellipse(o.x, GY + 2, o.r || 40, 7, 0, 0, 6.2832); g.fill(); }
     else if (o.t === 'special_rising_pillar' || o.t === 'pillar') { g.fillStyle = en(0.5); g.fillRect(o.x - 12, GY - (o.h || 8), 24, o.h || 8); }
@@ -2450,10 +2473,16 @@ function drawArena(dt) {
     else if (o.t === 'special_snap_line') { g.beginPath(); g.moveTo(o.x - 60, o.y); g.lineTo(o.x + 60, o.y); g.stroke(); }
     else if (o.t === 'special_clamp_pit') { g.strokeStyle = en(0.8); g.beginPath(); g.ellipse(o.x, GY, 30, 8, 0, 0, 6.2832); g.stroke(); }
   }
-  drawFig(g, st.D, '#8a96ad'); drawFig(g, st.F, '#eef3fb');
+  for (const f of [st.D, st.F]) { const up = Math.min(0.75, Math.max(0, (GY - f.y) / 380)); g.fillStyle = `rgba(6,8,14,${0.42 * (1 - up)})`; g.beginPath(); g.ellipse(f.x, GY + 4, 24 * (f.size || 1) * (1 - up * 0.5), 5, 0, 0, 6.2832); g.fill(); }      // a shadow, fainter the higher they are
+  for (const q of st.puffs) { const k = q.age / 0.7; g.strokeStyle = `rgba(170,180,200,${0.5 * (1 - k)})`; g.lineWidth = 3; for (const sx of [-1, 1]) { g.beginPath(); g.arc(q.x + sx * (10 + 34 * k), GY - 2 - 8 * k, 7 + 9 * k, Math.PI, 2 * Math.PI); g.stroke(); } }      // dust where a body lands
+  drawFig(g, st.D, '#8a96ad', '#667086'); drawFig(g, st.F, '#eef3fb', '#b4bdd0');
   $('arenaCap').textContent = play ? play.cap : 'Press a move below to see it acted out. The pale figure is yours; the grey one is a practice dummy.';
 }
 const partName = (slot, id) => E.byId(E.byId(E.T.grabs.slots, slot).parts, id).name;
+const hitMark = (k, st) => { const c = chest(st.D), dir = st.F.x <= st.D.x ? 1 : -1; st.fx.push({ t: 'tick', x: c[0] - dir * 4, y: c[1], k, dir }); };
+const puff = (st, x) => st.puffs.push({ x, age: 0 });
+const TURN = 6.283185307179586, lying = (st, side) => Math.round((st.D.rot - side * 1.5) / TURN) * TURN + side * 1.5;      // the lying-down angle nearest to how they are tumbling
+const landed = (cap, side) => SG(0.3, cap, {}, (st) => ({ y: GY - 6, rot: lying(st, side), pose: POSE.sprawl }), { start: (st) => puff(st, st.D.x) });
 function grabSegs(gr, segs) {
   const C = gr.catch, Hd = gr.hold, Rl = gr.release, beside = (st, d) => st.F.x + (d || 34), hit = strike('hand', 'line');
   if (C === 'catch_tether') segs.push(SG(0.5, partName('catch', C) + ': a line of your own energy, from range', { pose: POSE.palms }, {}, { tick: (k, st) => { const a = handOf(st.F), b = chest(st.D); st.fx.push({ t: 'line', a, b: [mixN(a[0], b[0], k), mixN(a[1], b[1], k)] }); } }), SG(0.45, 'It pulls them in', { pose: POSE.hold }, (st) => ({ x: beside(st, 40), pose: POSE.rock }), { tick: (k, st) => st.fx.push({ t: 'line', a: handOf(st.F), b: chest(st.D) }) }));
@@ -2466,80 +2495,97 @@ function grabSegs(gr, segs) {
   else if (Hd === 'hold_carry') segs.push(SG(0.9, 'Carry: walks them at half speed', (st) => ({ x: st.F.x + 110, pose: POSE.hold }), {}, { lin: true, tick: (k, st) => { st.D.x = beside(st, 30); st.D.pose = POSE.rock; } }));
   else if (Hd === 'hold_lift') segs.push(SG(0.5, 'Overhead lift: hoisted high', { pose: POSE.up }, (st) => ({ x: st.F.x + 4, y: st.F.y - 84, rot: -1.5708, pose: POSE.limp })));
   else if (Hd === 'hold_barrel') { segs.push(SG(0.35, 'Barrel hold: a bearhug, standing still', { pose: withPose(POSE.hold, { hr: [18, -10], hl: [18, -14] }) }, (st) => ({ x: beside(st, 24), pose: POSE.rock }))); for (let i = 0; i < 2; i++) segs.push(SG(0.55, `Pulse ${i + 1} of 2: it wears the core`, {}, {}, { tick: (k, st) => { const c = chest(st.D); st.fx.push({ t: 'ring', x: c[0], y: c[1], r: 8 + 20 * k, a: 0.7 * (1 - k) }); } })); }
-  else if (Hd === 'hold_ring') segs.push(SG(0.45, 'Arm ring: a ring of energy holds the arms', { pose: POSE.palms }, (st) => ({ x: beside(st, 44), pose: withPose(POSE.guard, { hr: [4, 8], hl: [-4, 8] }) }), { tick: (k, st) => { const c = chest(st.D); st.fx.push({ t: 'ring', x: c[0], y: c[1] - 12, r: 22, flat: 0.35, a: 0.4 + 0.5 * k }); } }), SG(0.25, '', { pose: POSE.wind }, {}, { tick: (k, st) => { const c = chest(st.D); st.fx.push({ t: 'ring', x: c[0], y: c[1] - 12, r: 22, flat: 0.35 }); } }), SG(0.14, 'You get one heavy blow', { x: 496, pose: hit[1] }, (st) => ({ x: st.D.x + 14, pose: POSE.rock })));
-  else segs.push(SG(0.3, 'Ankle wheel: grips an ankle', { pose: POSE.low }, (st) => ({ x: beside(st, 40), y: GY - 8, rot: -1.45, pose: POSE.limp })), SG(1.6, 'Two to four turns, faster each turn', { pose: withPose(POSE.hold, { lean: -0.2 }) }, {}, { lin: true, tick: (k, st) => { const a = 6.2832 * 3 * k * k; st.D.x = st.F.x + Math.cos(a) * 76; st.D.y = GY - 36 - Math.sin(a) * 12; st.D.rot = -1.45; st.D.face = Math.cos(a) >= 0 ? -1 : 1; st.fx.push({ t: 'ring', x: st.F.x, y: GY - 34, r: 76, flat: 0.16, a: 0.25 }); } }));
-  if (Rl === 'release_across') segs.push(SG(0.2, '', { pose: POSE.wind }, {}), SG(0.6, 'Across: thrown across the sky', { pose: POSE.thrown }, (st) => ({ x: Math.min(730, st.F.x + 250), y: GY, rot: 3.3, pose: POSE.limp }), { arc: 90 }));
-  else if (Rl === 'release_turn') segs.push(SG(0.2, '', { pose: POSE.wind }, {}), SG(0.6, 'Turn throw: behind you; you swap sides', { face: -1, pose: POSE.thrown }, (st) => ({ x: Math.max(280, st.F.x - 220), y: GY, rot: -3.3, pose: POSE.limp }), { arc: 80 }));
+  else if (Hd === 'hold_ring') segs.push(SG(0.45, 'Arm ring: a ring of energy holds the arms', { pose: POSE.palms }, (st) => ({ x: beside(st, 44), pose: withPose(POSE.guard, { hr: [5, -14], hl: [-3, -14] }) }), { tick: (k, st) => { const c = chest(st.D); st.fx.push({ t: 'ring', x: c[0], y: c[1] + 2, r: 22, flat: 0.35, a: 0.4 + 0.5 * k }); } }), SG(0.25, '', { pose: POSE.wind }, {}, { tick: (k, st) => { const c = chest(st.D); st.fx.push({ t: 'ring', x: c[0], y: c[1] + 2, r: 22, flat: 0.35 }); } }), SG(0.14, 'You get one heavy blow', (st) => ({ x: st.D.x - 34, pose: hit[1] }), (st) => ({ x: st.D.x + 14, pose: POSE.rock }), { tick: hitMark }));
+  else segs.push(SG(0.3, 'Ankle wheel: grips an ankle', { pose: POSE.low }, (st) => ({ x: beside(st, 39), y: GY - 28, rot: 1.45, pose: POSE.limp })), SG(1.6, 'Two to four turns, faster each turn', { pose: POSE.low }, {}, { lin: true, tick: (k, st) => { const a = TURN * 3 * k * k; st.F.turn = a; const hn = handOf(st.F); st.D.x = hn[0]; st.D.y = hn[1]; st.D.rot = Math.cos(a) >= 0 ? 1.45 : -1.45; st.fx.push({ t: 'ring', x: st.F.x, y: GY - 34, r: 76, flat: 0.16, a: 0.25 }); } }));
+  if (Rl === 'release_across') segs.push(SG(0.2, '', { pose: POSE.wind }, {}), SG(0.6, 'Across: thrown across the sky', { pose: POSE.thrown }, (st) => ({ x: Math.min(730, st.F.x + 250), y: GY - 6, rot: TURN + 1.2, pose: POSE.limp }), { arc: 90 }), landed('They land in a heap', 1));
+  else if (Rl === 'release_turn') segs.push(SG(0.2, '', { pose: POSE.wind }, {}), SG(0.6, 'Turn throw: behind you; you swap sides', { face: -1, pose: POSE.thrown }, (st) => ({ x: Math.max(280, st.F.x - 220), y: GY - 6, rot: -TURN - 1.2, pose: POSE.limp }), { arc: 80 }), landed('They land in a heap', -1));
   else if (Rl === 'release_setdown') segs.push(SG(0.45, 'Set down: at your feet. You start the next exchange ahead', { pose: POSE.guard }, (st) => ({ x: beside(st, 32), y: GY - 4, rot: -1.45, pose: POSE.limp })));
-  else if (Rl === 'release_drive') segs.push(SG(0.2, '', { pose: POSE.up }, {}), SG(0.22, 'Drive down: buried for a moment', { pose: POSE.low }, (st) => ({ x: beside(st, 30), y: GY + 12, rot: -1.5, pose: POSE.limp }), { end: (st) => { st.craters.push({ x: st.D.x, r: 34 }); } }), SG(0.5, 'The opening that starts a chain', { pose: POSE.guard }, {}));
-  else if (Rl === 'release_sky') segs.push(SG(0.2, '', { pose: POSE.low }, {}), SG(0.4, 'Sky toss: straight up, fast', { pose: POSE.up }, { y: 110, rot: 0.7, pose: POSE.limp }), SG(0.6, 'You have to chase', { pose: POSE.guard }, { y: 140, rot: 2.4 }));
-  else if (Rl === 'release_yank') segs.push(SG(0.3, 'Yank in: pulled into reach', { pose: POSE.wind }, (st) => ({ x: beside(st, 28), y: GY, rot: 0, pose: POSE.rock })), SG(0.14, 'Your next blow lands as a counter', { pose: hit[1] }, (st) => ({ x: st.D.x + 30, pose: POSE.rock })));
-  else segs.push(SG(0.2, '', { pose: POSE.wind }, {}), SG(0.55, 'Building send: at the nearest standing building in reach', { pose: POSE.thrown }, { x: BLD[1].x - 4, y: GY - 120, rot: 2.6, pose: POSE.limp }, { arc: 30, end: (st) => { st.hit[1] = 1; st.shake = 1; } }), SG(0.6, 'The building takes the hit, and so do they. The game picks by distance alone', { pose: POSE.guard }, { x: BLD[1].x - 28, y: GY - 4, rot: 1.5 }));
+  else if (Rl === 'release_drive') segs.push(SG(0.2, '', { pose: POSE.up }, {}), SG(0.22, 'Drive down: buried for a moment', { pose: POSE.low }, (st) => ({ x: beside(st, 30), y: GY + 12, rot: -1.5, pose: POSE.limp }), { end: (st) => { st.craters.push({ x: st.D.x, r: 34 }); puff(st, st.D.x); } }), SG(0.5, 'The opening that starts a chain', { pose: POSE.guard }, {}));
+  else if (Rl === 'release_sky') segs.push(SG(0.2, '', { pose: POSE.low }, {}), SG(0.4, 'Sky toss: straight up, fast', { pose: POSE.up }, { y: 130, rot: 2.2, pose: POSE.limp }), SG(0.6, 'You have to chase', { pose: POSE.guard }, { y: 150, rot: 5.2 }));
+  else if (Rl === 'release_yank') segs.push(SG(0.3, 'Yank in: pulled into reach', { pose: POSE.wind }, (st) => ({ x: beside(st, 28), y: GY, rot: 0, pose: POSE.rock })), SG(0.14, 'Your next blow lands as a counter', { pose: hit[1] }, (st) => ({ x: st.D.x + 30, pose: POSE.rock }), { tick: hitMark }));
+  else segs.push(SG(0.2, '', { pose: POSE.wind }, {}), SG(0.55, 'Building send: at the nearest standing building in reach', { pose: POSE.thrown }, { x: BLD[1].x - 4, y: GY - 120, rot: 2.6, pose: POSE.limp }, { arc: 30, end: (st) => { st.hit[1] = 1; st.shake = 1; } }), SG(0.6, 'The building takes the hit, and so do they. The game picks by distance alone', { pose: POSE.guard }, (st) => ({ x: BLD[1].x - 30, y: GY - 6, rot: lying(st, 1), pose: POSE.sprawl }), { end: (st) => puff(st, st.D.x) }));
 }
 function specialSegs(sp, segs) {
-  const B = sp.base, has = (id) => sp.tech.includes(id), bn = E.byId(E.T.special.bases, B).name, lob = B.startsWith('special_lob'), trap = /pillar|plate|line|pit/.test(B);
+  const B = sp.base, has = (id) => sp.tech.includes(id), bn = E.byId(E.T.special.bases, B).name, lob = B.startsWith('special_lob'), trap = /pillar|plate|line|pit/.test(B), cling = B === 'special_lob_cling';
   const air = has('tech_hanging') || B === 'special_snap_line', mx = 480, my = air ? 330 : GY - 6, rad = B === 'special_blast_mine' ? 10 : 6, big = (has('tech_heavy') ? 1.5 : 1) * (B === 'special_blast_mine' ? 1.5 : 1);
   const put = (st, x, y) => st.things.push({ t: trap ? B : 'mine', x, y: y === undefined ? my : y, r: rad, dim: has('tech_low') });
-  segs.push(SG(0.02, '', { x: 330 }, { x: 720, y: air ? 330 : GY, rot: air ? 0.2 : 0, pose: air ? POSE.dive : POSE.guard }));
+  const onBody = (k, st) => { const m = st.things[0]; if (m && m.on) { const c = chest(st.D); m.x = c[0]; m.y = c[1]; } };      // a clinging shot stays on the body it hit
+  const second = (has('tech_twin') || has('tech_chain')) && !cling;      // two are on show: laid together (Twin), or one from earlier (Chain)
+  segs.push(SG(0.02, '', { x: 330 }, { x: has('tech_lure') ? 570 : 720, y: air ? 330 : GY, rot: air ? 0.2 : 0, pose: air ? POSE.dive : POSE.guard }));
   if (lob) {
-    const cling = B === 'special_lob_cling', bx = cling ? 700 : mx;
-    segs.push(SG(0.55, `${bn}: thrown`, { pose: POSE.thrown }, {}, { lin: true, tick: (k, st) => { const a = handOf(st.F); st.fx.push({ t: 'shot', x: mixN(a[0], bx, k), y: mixN(a[1], cling ? 420 : my, k) - Math.sin(Math.PI * k) * 110, r: 7 }); }, end: (st) => { if (B === 'special_lob_split') for (const d of [-30, 0, 30]) put(st, mx + d); else if (!cling) put(st, mx); else st.things.push({ t: 'mine', x: 700, y: 420, r: 6, on: 'D' }); } }));
+    segs.push(SG(0.55, `${bn}: thrown`, { pose: POSE.thrown }, {}, { lin: true, tick: (k, st) => { const a = handOf(st.F), c = chest(st.D); st.fx.push({ t: 'shot', x: mixN(a[0], cling ? c[0] : mx, k), y: mixN(a[1], cling ? c[1] : my, k) - Math.sin(Math.PI * k) * 110, r: 7 }); },
+      end: (st) => { if (cling) { const c = chest(st.D); st.things.push({ t: 'mine', x: c[0], y: c[1], r: 6, on: 'D', dim: has('tech_low') }); } else if (B === 'special_lob_split') for (const d of [-30, 0, 30]) put(st, mx + d); else { put(st, mx); if (second) put(st, mx + 50); } } }));
     if (B === 'special_lob_bounce') segs.push(SG(0.35, 'It skips off the ground once', {}, {}, { lin: true, tick: (k, st) => { st.things[0].x = mx + 70 * k; st.things[0].y = my - Math.sin(Math.PI * k) * 46; } }));
     if (B === 'special_lob_roll') segs.push(SG(0.45, 'It rolls along the ground', {}, {}, { lin: true, tick: (k, st) => { st.things[0].x = mx + 110 * k; } }));
-    if (cling) segs.push(SG(0.4, 'It sticks where it lands', {}, {}, { tick: (k, st) => { const c = chest(st.D); st.things[0].x = c[0]; st.things[0].y = c[1]; } }));
-  } else segs.push(SG(0.4, `${bn}: laid`, { pose: POSE.palms }, {}, { end: (st) => { put(st, mx); if (has('tech_twin')) put(st, mx + 50); } }));
-  if (has('tech_twin')) segs.push(SG(0.3, 'Twin mines: two at once, each at half power', {}, {}));
-  if (has('tech_runner')) segs.push(SG(0.5, 'Ground runner: it runs along the ground where you point', { pose: POSE.reach }, {}, { lin: true, tick: (k, st) => { st.things[0].x = mx + 80 * k; } }));
-  if (has('tech_hanging')) segs.push(SG(0.3, 'Hanging mine: it stays in the air where it is laid', {}, {}));
-  segs.push(SG(0.4, has('tech_low') ? 'Low glow: a dimmer tell while it waits' : 'Armed: a steady glow', { pose: POSE.guard }, {}));
+    if (cling) segs.push(SG(0.5, 'It clings to the fighter it hits, and waits a moment', {}, { pose: POSE.rock }, { tick: onBody }));
+  } else segs.push(SG(0.4, `${bn}: laid`, { pose: POSE.palms }, {}, { end: (st) => { put(st, mx); if (second) put(st, mx + 50); } }));
+  if (has('tech_twin')) segs.push(SG(0.3, cling ? 'Twin mines: two are thrown at once, each at half power (one is shown)' : 'Twin mines: two at once, each at half power', {}, {}, { tick: onBody }));
+  if (has('tech_chain')) segs.push(SG(0.3, cling ? 'Chain: it will set off any of your mines near it' : B === 'special_lob_split' ? 'Chain: each piece will set off the next' : 'Chain: one you laid earlier waits beside it', {}, {}, { tick: onBody }));
+  if (has('tech_runner')) segs.push(SG(0.5, cling ? 'Ground runner: this one rides on them, so it has no ground to run on' : 'Ground runner: it runs along the ground where you point', { pose: POSE.reach }, {}, { lin: true, start: (st) => { st.run0 = st.things[0] ? st.things[0].x : mx; }, tick: (k, st) => { const m = st.things[0]; if (m && !m.on) m.x = st.run0 + 80 * k; onBody(k, st); } }));
+  if (has('tech_hanging')) segs.push(SG(0.3, 'Hanging mine: it stays in the air where it is laid', {}, {}, { tick: onBody }));
   const first = (st) => st.things[0] || { x: mx, y: my }, stop = has('tech_early') ? 96 : has('tech_wide') ? 60 : 24;
-  segs.push(SG(0.8, has('tech_seeker') ? 'Seeker: it follows the opposing fighter, slowly' : has('tech_lure') ? 'Lure: it draws them a step toward it' : 'The opposing fighter comes in', {}, (st) => ({ x: first(st).x + stop }), { lin: true, tick: (k, st) => { const m = st.things[0]; if (!m) return; if (m.on === 'D') { const c = chest(st.D); m.x = c[0]; m.y = c[1]; } else if (has('tech_seeker')) m.x += (st.D.x - m.x) * 0.015; if (has('tech_wide')) st.fx.push({ t: 'ring', x: m.x, y: m.y, r: 60, flat: 0.4, a: 0.25, w: 2 }); } }));
-  if (has('tech_early')) segs.push(SG(0.3, 'Early spark: you press again and set it off at once', { pose: POSE.palms }, {}));
-  const off = ['It goes off']; if (has('tech_scatter')) off.push('in several small blasts together'); if (has('tech_chain')) off.push('and sets off the next, one after the other'); if (has('tech_heavy')) off.push('with a wider blast and a deeper crater'); if (has('tech_crack')) off.push('hard on a guard');
-  const react = has('tech_updraft') ? { y: 180, rot: 0.8, pose: POSE.limp } : has('tech_crack') ? { pose: POSE.rock } : B === 'special_blast_mine' ? { x: 730, rot: 3.2, pose: POSE.limp } : B === 'special_clamp_pit' ? { pose: POSE.low } : { rot: 0.5, pose: POSE.rock };
-  segs.push(SG(0.6, trap ? `${bn} goes off` + (off.length > 1 ? ' ' + off.slice(1).join(', ') : '') : off.join(' '), {}, (st) => Object.assign({ x: st.D.x + (react.x ? 0 : 36) }, react), { arc: has('tech_updraft') ? 0 : trap ? 20 : B === 'special_blast_mine' ? 70 : 36,
-    start: (st) => { st.boom = st.things.map((m) => ({ x: m.x, y: m.y, t: m.t })); st.things = has('tech_smolder') ? st.boom.map((m) => ({ t: 'patch', x: m.x, r: 44 })) : []; if (big > 1 && !air) st.craters.push({ x: st.boom[0].x, r: 26 * big }); },
-    tick: (k, st) => st.boom.forEach((m, i) => { const kk = has('tech_chain') ? Math.max(0, Math.min(1, k * 2 - i * 0.9)) : k; if (kk <= 0) return;
+  const near = (k, st) => { const m = st.things[0]; if (!m) return; if (m.on) onBody(k, st); else if (has('tech_seeker')) m.x += (st.D.x - m.x) * 0.015; if (has('tech_wide')) st.fx.push({ t: 'ring', x: m.x, y: m.y, r: 60, flat: 0.4, a: 0.25, w: 2 }); };
+  const comeIn = (st) => ({ x: Math.min(st.D.x, first(st).x + stop) });      // toward the mine, never past where they already stand
+  if (!cling) {
+    segs.push(SG(0.4, has('tech_low') ? 'Low glow: a dimmer tell while it waits' : 'Armed: a steady glow', { pose: POSE.guard }, {}));
+    if (has('tech_lure')) segs.push(SG(0.5, has('tech_seeker') ? 'Seeker: it follows the opposing fighter, slowly' : 'The opposing fighter keeps their distance', {}, {}, { lin: true, tick: near }), SG(0.5, 'Lure: it draws them a step toward it', {}, comeIn, { lin: true, tick: near }));
+    else segs.push(SG(0.8, has('tech_seeker') ? 'Seeker: it follows the opposing fighter, slowly' : 'The opposing fighter comes in', {}, comeIn, { lin: true, tick: near }));
+  } else if (has('tech_seeker') || has('tech_lure') || has('tech_wide')) segs.push(SG(0.3, 'It is already on them, so it has no need to seek or draw them in', {}, {}, { tick: near }));
+  if (has('tech_early')) segs.push(SG(0.3, 'Early spark: you press again and set it off at once', { pose: POSE.palms }, {}, { tick: onBody }));
+  const extra = []; if (has('tech_scatter')) extra.push('in several small blasts together'); if (has('tech_chain') && !cling) extra.push('setting off the next, one after the other'); if (has('tech_heavy')) extra.push('with a wider blast and a deeper crater'); if (has('tech_crack')) extra.push('hard on a guard');
+  const held = B === 'special_clamp_pit' && !has('tech_updraft') && !has('tech_crack'), sent = B === 'special_blast_mine' && !has('tech_updraft') && !has('tech_crack');
+  const react = has('tech_updraft') ? { y: 180, rot: 0.8, pose: POSE.limp } : has('tech_crack') ? { pose: POSE.rock } : sent ? { x: 730, y: GY - 6, rot: TURN + 1.2, pose: POSE.limp } : held ? { pose: POSE.low } : { rot: 0.5, pose: POSE.rock };
+  segs.push(SG(0.6, (cling ? 'It goes off on them a moment later' : trap ? `${bn} goes off` : 'It goes off') + (extra.length ? ', ' + extra.join(', ') : '') + (held ? ', and holds them where they landed' : ''), {}, (st) => Object.assign({ x: held ? first(st).x : st.D.x + (react.x ? 0 : 36) }, react), { arc: has('tech_updraft') || held ? 0 : trap ? 20 : sent ? 70 : 36,
+    start: (st) => { st.boom = st.things.map((m) => ({ x: m.x, y: m.y, t: m.t })); st.things = has('tech_smolder') ? st.boom.map((m) => ({ t: 'patch', x: m.x, r: 44 })) : []; if (big > 1 && !air && st.boom.length) st.craters.push({ x: st.boom[0].x, r: 26 * big }); },
+    tick: (k, st) => st.boom.forEach((m, i) => { const kk = has('tech_chain') ? Math.max(0, Math.min(1, k * (1 + 0.9 * (st.boom.length - 1)) - i * 0.9)) : k; if (kk <= 0) return;
+      const shaped = m.t === 'special_rising_pillar' || m.t === 'special_needle_plate' || m.t === 'special_clamp_pit';
       if (m.t === 'special_rising_pillar') st.fx.push({ t: 'pillar', x: m.x, h: 150 * kk }); else if (m.t === 'special_needle_plate') st.fx.push({ t: 'special_needle_plate', x: m.x, h: 30 * kk }); else if (m.t === 'special_clamp_pit') st.fx.push({ t: 'ring', x: m.x, y: GY - 10, r: 30 - 8 * kk, flat: 0.5 });
-      else if (has('tech_scatter')) for (let j = 0; j < 4; j++) st.fx.push({ t: 'ring', x: m.x + (j - 1.5) * 30 * kk, y: m.y - 14 * Math.sin(j * 2.1) * kk, r: 12 * kk * big, a: 0.8 * (1 - kk) });
-      else st.fx.push({ t: 'ring', x: m.x, y: m.y, r: 34 * kk * big, a: 0.8 * (1 - kk) }); }) }));
+      if (has('tech_scatter')) for (let j = 0; j < 4; j++) st.fx.push({ t: 'ring', x: m.x + (j - 1.5) * 30 * kk, y: m.y - 14 * Math.sin(j * 2.1) * kk, r: 12 * kk * big, a: 0.8 * (1 - kk) });
+      else if (!shaped) st.fx.push({ t: 'ring', x: m.x, y: m.y, r: 34 * kk * big, a: 0.8 * (1 - kk) }); }) }));
+  if (sent) segs.push(landed('', 1));
   if (has('tech_updraft')) segs.push(SG(0.4, 'Updraft: thrown up, ready for a chase', { pose: POSE.up }, {}));
   if (has('tech_smolder')) segs.push(SG(0.5, 'Smolder: it leaves a patch that slows for a moment', {}, {}));
 }
 function beamFx(st, ang, len, w) { const a = handOf(st.F); st.fx.push({ t: 'beam', x: a[0], y: a[1], ang, len, w }); }
 function framedSegs(tid, inst, segs) {
   const val = (id) => inst.parts[id].v, fr = inst.frame, fn = E.byId(E.T[tid].frames, fr).name, vname = (id) => E.byId(E.byId(E.T[tid].parts, id).values, val(id)).name.toLowerCase();
-  const hit = strike('hand', 'line'), kick = strike('foot', 'arc_in');
-  const blows = (n, step, capf) => { for (let i = 0; i < n; i++) { const s = i % 2 ? kick : hit; segs.push(SG(0.1, '', (st) => ({ x: st.D.x - 40, pose: s[0] }), {}), SG(0.09, capf(i), { pose: s[1] }, (st) => ({ x: st.D.x + step, pose: POSE.rock }))); } };
+  const hit = strike('hand', 'line'), kick = strike('foot', 'arc_in'), flat = { x: 730, y: GY - 6, rot: TURN + 1.2, pose: POSE.limp };      // flat: sent across and down, clear of the buildings
+  const blows = (n, step, capf) => { for (let i = 0; i < n; i++) { const s = i % 2 ? kick : hit; segs.push(SG(0.1, '', (st) => ({ x: st.D.x - 40, pose: s[0] }), {}), SG(0.09, capf(i), { pose: s[1] }, (st) => ({ x: st.D.x + step, pose: POSE.rock }), { tick: hitMark })); } };
   if (tid === 'signature') {
     const ang = { path_level: 0, path_up: -0.42, path_ground: 0.2 }[val('path')], w = { width_narrow: 10, width_mid: 18, width_wide: 28 }[val('width')];
     segs.push(SG(0.02, '', { x: 300 }, { x: 640 }), SG(0.5, `${fn}: you ${vname('release')} to let it go`, { pose: POSE.palms }, {}));
-    if (fr === 'sig_held_line') segs.push(SG(1.1, `One straight beam, ${vname('path')}, ${vname('width')}`, {}, (st) => (ang ? {} : { x: 760, pose: POSE.rock }), { tick: (k, st) => beamFx(st, ang, 640 * Math.min(1, k * 3), w) }));
-    else if (fr === 'sig_turning_line') segs.push(SG(1.6, 'A line that turns slowly, at a fixed rate', {}, { x: 700, pose: POSE.rock }, { lin: true, tick: (k, st) => beamFx(st, -0.5 + 0.55 * k, 640, w) }));
-    else if (fr === 'sig_volley_walk') { for (let v = 0; v < 3; v++) segs.push(SG(0.45, `Volley ${v + 1} of 3, walking forward`, (st) => ({ x: st.F.x + 40, pose: POSE.palms }), (st) => ({ x: st.D.x + 14, pose: POSE.rock }), { lin: true, tick: (k, st) => { const a = handOf(st.F); for (let j = 0; j < 3; j++) { const kk = (k + j / 3) % 1; st.fx.push({ t: 'shot', x: mixN(a[0], st.D.x, kk), y: a[1] + Math.sin(ang) * (st.D.x - a[0]) * kk - 10 + j * 10, r: 5 }); } } })); segs.push(SG(0.6, 'Then the close', {}, { x: 800, rot: 3.1, pose: POSE.limp }, { arc: 60, tick: (k, st) => beamFx(st, ang, 400 * Math.min(1, k * 3), w) })); }
-    else segs.push(SG(1.2, 'It bursts up along the ground', { pose: POSE.low }, { y: 300, rot: 0.9, pose: POSE.limp }, { lin: true, tick: (k, st) => { for (let j = 0; j < 5; j++) { const kk = Math.max(0, Math.min(1, k * 5 - j)); if (kk > 0) st.fx.push({ t: 'pillar', x: 370 + j * 68, h: (60 + w * 3) * Math.sin(Math.PI * Math.min(1, kk)) }); } } }));
+    if (fr === 'sig_held_line') segs.push(SG(1.1, `One straight beam, ${vname('path')}, ${vname('width')}`, {}, (st) => (ang ? {} : { x: 730, pose: POSE.rock }), { tick: (k, st) => beamFx(st, ang, 640 * Math.min(1, k * 3), w) }));
+    else if (fr === 'sig_turning_line') segs.push(SG(1.6, `A ${vname('width')} line that turns slowly, at a fixed rate, ending ${vname('path')}`, {}, { x: 700, pose: POSE.rock }, { lin: true, tick: (k, st) => beamFx(st, ang - 0.55 * (1 - k), 640, w) }));
+    else if (fr === 'sig_volley_walk') { for (let v = 0; v < 3; v++) segs.push(SG(0.45, `Volley ${v + 1} of 3, walking forward`, (st) => ({ x: st.F.x + 40, pose: POSE.palms }), (st) => ({ x: st.D.x + 14, pose: POSE.rock }), { lin: true, tick: (k, st) => { const a = handOf(st.F); for (let j = 0; j < 3; j++) { const kk = (k + j / 3) % 1; st.fx.push({ t: 'shot', x: mixN(a[0], st.D.x, kk), y: a[1] + Math.sin(ang) * (st.D.x - a[0]) * kk - 10 + j * 10, r: 5 }); } } })); segs.push(SG(0.6, 'Then the close', {}, flat, { arc: 60, tick: (k, st) => beamFx(st, ang, 400 * Math.min(1, k * 3), w) }), landed('', 1)); }
+    else segs.push(SG(1.2, `It bursts up along the ground, ${vname('width')} (this kind always runs along the ground)`, { pose: POSE.low }, { y: 300, rot: 0.9, pose: POSE.limp }, { lin: true, tick: (k, st) => { for (let j = 0; j < 5; j++) { const kk = Math.max(0, Math.min(1, k * 5 - j)); if (kk > 0) st.fx.push({ t: 'pillar', x: 370 + j * 68, h: (60 + w * 3) * Math.sin(Math.PI * Math.min(1, kk)) }); } } }));
   } else if (tid === 'finisherEnergy') {
     const n = { steps_3: 3, steps_4: 4, steps_5: 5 }[val('steps')], ang = { blast_sky: -1.35, blast_ground: 0.25, blast_level: 0 }[val('blast')], w = { bsize_tight: 16, bsize_full: 30, bsize_vast: 48 }[val('size')];
     segs.push(SG(0.5, `${fn}. The loser may still struggle out, once`, { pose: POSE.guard }, {}));
-    if (fr === 'fine_rise_release') { segs.push(SG(0.3, 'The catch', { x: 486, pose: POSE.reach }, {})); blows(n, 6, (i) => `Flurry: step ${i + 1} of ${n}`); segs.push(SG(0.5, 'The rise', (st) => ({ y: 300, pose: POSE.hold }), (st) => ({ y: 286, x: st.D.x, rot: 0.3, pose: POSE.limp })), SG(1.0, `A point-blank blast, ${vname('blast')}`, { pose: POSE.palms }, (st) => (ang < -1 ? { y: 60, rot: 1.2 } : { x: 800, rot: 2.8 }), { tick: (k, st) => beamFx(st, ang, 520 * Math.min(1, k * 3), w) })); }
-    else if (fr === 'fine_long_trench') { blows(Math.min(n, 3), 6, (i) => `Step ${i + 1}`); segs.push(SG(0.25, 'Sent down', { pose: POSE.up }, (st) => ({ y: GY + 10, rot: -1.5, pose: POSE.limp }), { end: (st) => st.craters.push({ x: st.D.x, r: 30 }) }), SG(1.1, 'The blast runs along the ground in a line', { pose: POSE.palms }, {}, { lin: true, tick: (k, st) => { st.fx.push({ t: 'beam', x: st.F.x + 30, y: GY - 4, ang: 0, len: 560 * k, w: w * 0.8 }); }, end: (st) => { for (let x = st.F.x + 60; x < 900; x += 70) st.craters.push({ x, r: 22 }); } })); }
-    else { for (let v = 0; v < 3; v++) segs.push(SG(0.4, `Volley ${v + 1} of 3`, { pose: POSE.palms }, (st) => ({ x: st.D.x + 16, pose: POSE.rock }), { lin: true, tick: (k, st) => { const a = handOf(st.F); for (let j = 0; j < 3; j++) { const kk = (k + j / 3) % 1; st.fx.push({ t: 'shot', x: mixN(a[0], st.D.x, kk), y: a[1] - 8 + j * 8, r: 5 }); } } })); segs.push(SG(0.9, `Then one large blast, ${vname('size')}`, {}, { x: 790, rot: 3, pose: POSE.limp }, { arc: 70, tick: (k, st) => { const c = chest(st.D); st.fx.push({ t: 'ring', x: c[0], y: c[1], r: w * 2.2 * k, a: 0.8 * (1 - k), w: 6 }); } })); }
+    if (fr === 'fine_rise_release') { segs.push(SG(0.3, 'The catch', { x: 486, pose: POSE.reach }, {})); blows(n, 6, (i) => `Flurry: step ${i + 1} of ${n}`); segs.push(SG(0.5, 'The rise', (st) => ({ y: 300, pose: POSE.hold }), (st) => ({ y: 286, x: st.D.x, rot: 0.3, pose: POSE.limp })), SG(1.0, `A point-blank blast, ${vname('blast')}`, { pose: POSE.palms }, (st) => (ang < -1 ? { y: 60, rot: 1.2 } : { x: 730, rot: 2.8 }), { tick: (k, st) => beamFx(st, ang, 520 * Math.min(1, k * 3), w) })); }
+    else if (fr === 'fine_long_trench') { blows(n, 6, (i) => `Step ${i + 1} of ${n}`); segs.push(SG(0.25, 'Sent down', { pose: POSE.up }, (st) => ({ y: GY + 10, rot: -1.5, pose: POSE.limp }), { end: (st) => st.craters.push({ x: st.D.x, r: 30 }) }), SG(1.1, 'The blast runs along the ground in a line (this kind always does, whatever the sheet says of where it goes)', { pose: POSE.palms }, {}, { lin: true, tick: (k, st) => { st.fx.push({ t: 'beam', x: st.F.x + 30, y: GY - 4, ang: 0, len: 560 * k, w: w * 0.8 }); }, end: (st) => { for (let x = st.F.x + 60; x < 760; x += 70) st.craters.push({ x, r: 22 }); } })); }
+    else { for (let v = 0; v < 3; v++) segs.push(SG(0.4, `Volley ${v + 1} of 3 (this kind has volleys, not a flurry)`, { pose: POSE.palms }, (st) => ({ x: st.D.x + 16, pose: POSE.rock }), { lin: true, tick: (k, st) => { const a = handOf(st.F); for (let j = 0; j < 3; j++) { const kk = (k + j / 3) % 1; st.fx.push({ t: 'shot', x: mixN(a[0], st.D.x, kk), y: a[1] - 8 + j * 8, r: 5 }); } } })); segs.push(SG(0.9, `Then one large blast where they stand, ${vname('size')}`, {}, flat, { arc: 70, tick: (k, st) => { const c = chest(st.D); st.fx.push({ t: 'ring', x: c[0], y: c[1], r: w * 2.2 * k, a: 0.8 * (1 - k), w: 6 }); } }), landed('', 1)); }
   } else {
-    const n = { blows_4: 4, blows_5: 5, blows_6: 6 }[val('blows')], air = val('route') === 'route_air', pause = { pause_none: 0, pause_short: 0.35, pause_long: 0.8 }[val('pause')];
-    const send = { send_away: { x: 330, y: GY, rot: -3.2 }, send_up: { y: 70, rot: 1 }, send_down: { y: GY + 10, rot: -1.5 } }[val('send')];
+    const n = { blows_4: 4, blows_5: 5, blows_6: 6 }[val('blows')], thrown = fr === 'finm_throw_follow', air = val('route') === 'route_air' && !thrown, pause = { pause_none: 0, pause_short: 0.35, pause_long: 0.8 }[val('pause')];
+    const how = val('send'), dig = how === 'send_down' || (val('route') === 'route_terrain' && how !== 'send_up');
+    const send = { send_away: { y: GY - 6 }, send_up: { y: 70, rot: 1 }, send_down: { y: GY + 10, rot: -1.5 } }[how];
     segs.push(SG(0.5, `${fn}. The loser may still struggle out, once`, { pose: POSE.guard }, {}));
     if (air) segs.push(SG(0.4, 'Through the air', { y: 300 }, { y: 300 }));
     if (fr === 'finm_walk_down') blows(n - 1, 22, (i) => `Pressure: blow ${i + 1}`);
     else if (fr === 'finm_long_rush') blows(n - 1, 46, (i) => `Blow ${i + 1} of ${n}, across the arena`);
-    else { const sub = []; grabSegs(shown().fighter.build.picks.grabs[0], sub); sub.forEach((x) => segs.push(x)); segs.push(SG(0.35, 'Then the chase', (st) => ({ x: Math.max(280, Math.min(730, st.D.x - 40 * (st.D.x > st.F.x ? 1 : -1))), y: Math.max(230, Math.min(GY, st.D.y)), face: st.D.x > st.F.x ? 1 : -1, pose: POSE.dive }), (st) => ({ y: Math.max(230, st.D.y) }))); }
+    else { const sub = []; grabSegs(shown().fighter.build.picks.grabs[0], sub); sub.forEach((x) => segs.push(x)); segs.push(SG(0.35, 'Then the chase (this kind is your grab and one blow, however many blows the sheet lists)', (st) => ({ x: Math.max(280, Math.min(730, st.D.x - 40 * (st.D.x > st.F.x ? 1 : -1))), y: Math.max(230, Math.min(GY, st.D.y)), face: st.D.x > st.F.x ? 1 : -1, pose: POSE.dive }), (st) => ({ y: Math.max(230, st.D.y) }))); }
     if (pause) segs.push(SG(pause, `${E.byId(E.byId(E.T[tid].parts, 'pause').values, val('pause')).name} before the last blow`, { pose: POSE.wind }, { pose: POSE.rock }));
-    segs.push(SG(0.1, '', (st) => ({ pose: hit[0] }), {}), SG(0.5, `The last blow sends them ${vname('send')}` + (val('route') === 'route_terrain' ? ', into the terrain' : ''), { pose: hit[1] }, Object.assign({ pose: POSE.limp }, send), { arc: val('send') === 'send_away' ? 70 : 0, end: (st) => { if (val('send') === 'send_down' || val('route') === 'route_terrain') st.craters.push({ x: st.D.x, r: 36 }); } }));
+    // the last blow sends them on the far side of you, never back through you; "away" lands clear of both buildings
+    const right = (st) => st.D.x >= st.F.x;
+    segs.push(SG(0.1, '', (st) => ({ pose: hit[0] }), {}), SG(0.5, `The last blow sends them ${vname('send')}` + (val('route') === 'route_terrain' && how !== 'send_up' ? ', into the terrain' : ''), { pose: hit[1] },
+      (st) => Object.assign({ pose: POSE.limp }, send, how !== 'send_away' ? {} : right(st) ? { x: Math.min(740, st.D.x + 240), rot: TURN + 1.2 } : { x: Math.max(300, st.D.x - 240), rot: -TURN - 1.2 }),
+      { arc: how === 'send_away' ? 70 : 0, tick: (k, st) => { if (k < 0.3) hitMark(k / 0.3, st); }, end: (st) => { if (dig) st.craters.push({ x: st.D.x, r: 36 }); if (how !== 'send_up') puff(st, st.D.x); } }));
+    if (how === 'send_away') segs.push(SG(0.3, '', {}, (st) => ({ y: GY - 6, rot: lying(st, st.D.rot >= 0 ? 1 : -1), pose: POSE.sprawl }), { start: (st) => puff(st, st.D.x) }));
   }
 }
 function styleSegs(s, segs) {
   const items = E.T.style.groups.flatMap((g) => g.items), blows = E.styleString(s, 5);
   blows.forEach((words, i) => { const w = words.split(' '), path = items.find((x) => x.one === w[0]).id, limb = items.find((x) => x.one === w[1]).id, k = strike(limb, path), spin = path === 'spin';
-    segs.push(SG(0.2, `Blow ${i + 1} of 5: ${words}`, (st) => ({ x: st.D.x - 44, face: spin ? -1 : 1, pose: k[0] }), {}), SG(0.1, '', { face: 1, pose: k[1] }, (st) => ({ x: Math.min(760, st.D.x + 16), pose: POSE.rock })), SG(0.18, '', { pose: k[2] }, { pose: POSE.guard })); });
+    segs.push(SG(spin ? 0.28 : 0.2, `Blow ${i + 1} of 5: ${words}`, (st) => ({ x: st.D.x - 44, face: 1, turn: spin ? Math.PI * 1.5 : 0, pose: k[0] }), {}, { lin: spin }), SG(0.1, '', { turn: spin ? TURN : 0, pose: k[1] }, (st) => ({ x: Math.min(730, st.D.x + 16), pose: POSE.rock }), { tick: hitMark }), SG(0.18, '', { pose: k[2] }, { pose: POSE.guard })); });
   segs.push(SG(0.3, 'Which blows are thrown comes from the leanings; the game still chooses their order', { pose: POSE.guard }, {}));
 }
 function renderPlay() {
@@ -2549,7 +2595,7 @@ function renderPlay() {
   pk.grabs.forEach((gr, i) => add(`Grab ${i + 1}`, (s) => grabSegs(gr, s)));
   add('Special energy attack', (s) => specialSegs(pk.special, s));
   for (const tid of E.FRAMED) add(E.T[tid].name, (s) => framedSegs(tid, pk[tid], s));
-  if (play && !play.done) return; play = null;
+  if (play && !play.done && play.who === playWho()) return; play = null;      // a move still running is kept only while it is this fighter's
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

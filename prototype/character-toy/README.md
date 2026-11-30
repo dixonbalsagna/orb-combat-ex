@@ -32,7 +32,11 @@ The right-hand side is always there: the run, the transformation ladder, the she
 
 **The table under the map** has one row a playthrough: the route taken, what was taken at each stop (point at a mark), whether the boss was beaten, the transformation level, and how much of the budget is used. **See the fighter** shows that playthrough's fighter as they stood at the boss; **Back to now** returns.
 
-**Transformations and the campaign.** Nothing to do with transforming is offered on a first playthrough. Beating the boss is the toy's stand-in for the feat. After that, the Dojo offers level 1 from playthrough 2, level 2 from playthrough 3 and level 3 from playthrough 4. Orb's words on the gate were "not my final call".
+**Transformations and the campaign.** Nothing to do with transforming is offered on a first playthrough. Level 1 also needs **the feat**, and the toy has two candidates to try, chosen under "The feat is" in The run:
+- **Beat the boss.** The stand-in's first guess.
+- **Beat the boss, and win a fight from the brink.** Game Design's proposal: a comeback, which can be earned from the first playthrough. In the toy a won fight is sometimes "won from the brink", more often the worse its odds were, and the toy says so.
+
+With the feat done, the Dojo offers level 1 from playthrough 2, level 2 from playthrough 3 and level 3 from playthrough 4. Orb's words on the gate were "not my final call".
 
 ## The build: budgets, strain and the shelf
 
@@ -73,7 +77,7 @@ How the toy enforces it:
 
 ## The Moves tab
 
-Each button plays one move, put together from the parts the sheet lists: the fighting style (five blows drawn from its leanings), each grab (its catch, its hold, its release), the special energy attack with its techniques, the signature, and the two finishers. Change a part and the same button plays differently. The caption says what each beat is. The poses are the toy's own stand-ins, a few numbers each; they are not the game's animation.
+Tick **Slow** to read each beat. Each button plays one move, put together from the parts the sheet lists: the fighting style (five blows drawn from its leanings), each grab (its catch, its hold, its release), the special energy attack with its techniques, the signature, and the two finishers. Change a part and the same button plays differently. The caption says what each beat is, and says so where a kind of move has no use for one of its parts. The figures wear the fighter's hair colour and size. A thrown body tumbles and lands in a heap; a spinning blow turns. The poses are the toy's own stand-ins, a few numbers each; they are not the game's animation.
 
 ## Other controls
 
@@ -131,21 +135,23 @@ From `prototype/energy-toy/index.html` at commit 31e7813d (VFX's; not edited):
 
 ## Checked
 
+Run the checks yourself with `node prototype/character-toy/check.mjs` (plain Node, no dependencies, about a minute).
+
 - **The engine, with no browser:** six seeds of 150 clicks at the three places, run twice: the same clicks gave the same cards and fighter; every card that can be taken gives a build that passes the check; making room always worked; export then import gave the same fighter and run at every step.
 - **Combat's and Game Design's sums:** the base fighter spends what Game Design says; the ankle swing is 10; with the bearhug it is 15, one over, carried strained; all three of Orb's grabs (19) are refused; Orb's three mine wishes on a spark mine are 10 of 10; two ways of moving, two ways of multiplying, and low glow with wide trip and chain are refused.
 - **The campaign:** four seeds of twelve playthroughs by the automatic rule, run twice, identical; three playthroughs by hand; every playthrough runs from the first mission to the boss; nothing to do with transforming on playthrough 1; every stored fighter is valid; a save made with cards open steps back.
 - **The look that is never made:** forty seeds with hair picks at base and at every level between cards, and 3,000 fresh fighters. Never reached; the guard did fire. One check for each of Legal's three points (RL-317): standing up however it got there, the base look, and the colour as drawn.
 - **Sloppy and hostile files:** refused with a reason, or loaded into a state that works.
 - **In headless Chrome through the team's capture tool:** no errors; a fight, a reward, automatic playthroughs, a move played, a look back and a save and load all ran.
-- **Three reviews by readers** (2026-11-30): the first sitting (eight readers, 23 points confirmed), the hair, guard, size and save code (six readers, 12 points), and the campaign, budgets, Moves and stricter guard (eight readers, 26 points). All confirmed points were fixed. The fixes after the third review have had the engine checks and the stills, not a fourth review.
+- **Four reviews by readers** (2026-11-30): the first sitting (eight readers, 23 points confirmed), the hair, guard, size and save code (six readers, 12 points), the campaign, budgets, Moves and stricter guard (eight readers, 26 points), and the Moves tab after its polish (four readers, 11 points). All confirmed points were fixed. The fixes after the last review, the second feat and the clinging lob's correction have had the engine checks, every move played to its end on 36 fighters, and the stills, not a further review.
 - Stills are in `img/` on Orb's PC only (git-ignored). They are procedural shapes, and are not for publishing.
 
 ## Known rough edges
 
 - **A fight is one roll.** It stands in for a fight so the route can be played; it says nothing about the game's balance.
-- **The stick figures are rough.** Spinning blows flip the figure; a held or thrown body is one limp pose.
+- **The stick figures are rough.** A held body is one limp pose, and a body swung round a thrower swaps sides in one frame at each edge-on moment.
 - **The hair is procedural:** tapered locks with a lit and a shaded side on a plain front-facing stand-in body. It shows four styles that read apart and change by level; it is a proof of concept, not a hair design.
-- **The techniques' damage and arming factors** are the stand-in's reading of Combat's words.
+- **The techniques' damage and arming factors** were the stand-in's reading of Combat's words; Combat has since confirmed them.
 - Some energy behaviours (a crest that floats over the beam, rain shed from it) still run the beam's old full length.
 - Hair, body pieces and size are drawn on the large figure only, not on the small one firing the beam.
 - Typed fighter names are not screened. The toy never leaves the PC; in the game, typed names are one of the flags with Legal.
