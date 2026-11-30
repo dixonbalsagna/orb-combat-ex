@@ -1,0 +1,974 @@
+{
+  "schema": 1,
+  "note": "The brawl pass: chunkier hits with more variety (docs/audio/brawl-pass.md; Orb, 2026-10-16 'chunkier, not tinny', and alpha 2026-11). While `enabled`, a sound here replaces the one of the same id in impacts.json, and `launch` replaces the moments' launch layers; off, nothing here is used. A sound with `takes` has several different recipes: variant v is made from take v modulo the number of takes, with the usual jitter on top. All our own synthesis.",
+  "enabled": false,
+  "launch": {
+    "layers": [
+      {
+        "sound": "impact.launch",
+        "gain_db": 0.0,
+        "pitch": 1.0
+      }
+    ],
+    "priority": 62,
+    "cls": "moment.launch",
+    "cap": 2
+  },
+  "sounds": {
+    "impact.light": {
+      "rate": 32000,
+      "variants": 9,
+      "drive": 0.8,
+      "peak_db": -8,
+      "jitter": {
+        "f": 0.1,
+        "t60": 0.14,
+        "gain": 0.14
+      },
+      "takes": [
+        {
+          "layers": [
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 1215,
+              "f_to": 608,
+              "tau": 0.015,
+              "q": 0.8,
+              "attack": 0.0003,
+              "t60": 0.045,
+              "gain": 0.6
+            },
+            {
+              "type": "tone",
+              "f": 230,
+              "f_to": 105,
+              "tau": 0.022,
+              "attack": 0.0006,
+              "t60": 0.13,
+              "gain": 1.0,
+              "drive": 1.0,
+              "h2": 0.3,
+              "h3": 0.06
+            },
+            {
+              "type": "tone",
+              "f": 115,
+              "f_to": 55,
+              "tau": 0.03,
+              "attack": 0.001,
+              "t60": 0.17,
+              "gain": 0.75,
+              "drive": 0.9,
+              "h2": 0.25
+            },
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 650,
+              "q": 0.7,
+              "attack": 0.0003,
+              "t60": 0.06,
+              "gain": 0.5,
+              "at": 0.003
+            }
+          ]
+        },
+        {
+          "layers": [
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 1100,
+              "f_to": 350,
+              "tau": 0.02,
+              "q": 0.8,
+              "attack": 0.0003,
+              "t60": 0.07,
+              "gain": 0.75
+            },
+            {
+              "type": "tone",
+              "f": 190,
+              "f_to": 90,
+              "tau": 0.018,
+              "attack": 0.0006,
+              "t60": 0.11,
+              "gain": 1.0,
+              "drive": 1.2,
+              "h2": 0.35,
+              "h3": 0.1
+            },
+            {
+              "type": "tone",
+              "f": 95,
+              "f_to": 50,
+              "tau": 0.02,
+              "attack": 0.001,
+              "t60": 0.14,
+              "gain": 0.65,
+              "h2": 0.3
+            },
+            {
+              "type": "noise",
+              "filter": "hp",
+              "f": 1300,
+              "q": 0.7,
+              "attack": 0.0003,
+              "t60": 0.005,
+              "gain": 0.12
+            }
+          ]
+        },
+        {
+          "layers": [
+            {
+              "type": "tone",
+              "f": 300,
+              "f_to": 140,
+              "tau": 0.012,
+              "attack": 0.0005,
+              "t60": 0.07,
+              "gain": 0.8,
+              "drive": 0.9,
+              "h2": 0.2
+            },
+            {
+              "type": "tone",
+              "f": 150,
+              "f_to": 65,
+              "tau": 0.028,
+              "attack": 0.001,
+              "t60": 0.18,
+              "gain": 1.0,
+              "drive": 1.1,
+              "h2": 0.3
+            },
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 702,
+              "q": 0.8,
+              "attack": 0.0004,
+              "t60": 0.06,
+              "gain": 0.65
+            },
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 400,
+              "q": 0.7,
+              "attack": 0.002,
+              "t60": 0.09,
+              "gain": 0.4,
+              "at": 0.01
+            }
+          ]
+        }
+      ]
+    },
+    "impact.light.lite": {
+      "rate": 32000,
+      "variants": 9,
+      "drive": 0.8,
+      "peak_db": -10,
+      "jitter": {
+        "f": 0.1,
+        "t60": 0.14,
+        "gain": 0.14
+      },
+      "takes": [
+        {
+          "layers": [
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 1215,
+              "f_to": 608,
+              "tau": 0.012,
+              "q": 0.8,
+              "attack": 0.0003,
+              "t60": 0.03,
+              "gain": 0.6
+            },
+            {
+              "type": "tone",
+              "f": 230,
+              "f_to": 105,
+              "tau": 0.02,
+              "attack": 0.0006,
+              "t60": 0.065,
+              "gain": 1.0,
+              "drive": 1.0,
+              "h2": 0.3
+            },
+            {
+              "type": "tone",
+              "f": 110,
+              "f_to": 60,
+              "tau": 0.02,
+              "attack": 0.001,
+              "t60": 0.075,
+              "gain": 0.65,
+              "h2": 0.25
+            }
+          ]
+        },
+        {
+          "layers": [
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 1000,
+              "f_to": 400,
+              "tau": 0.012,
+              "q": 0.8,
+              "attack": 0.0003,
+              "t60": 0.04,
+              "gain": 0.7
+            },
+            {
+              "type": "tone",
+              "f": 185,
+              "f_to": 90,
+              "tau": 0.015,
+              "attack": 0.0006,
+              "t60": 0.06,
+              "gain": 1.0,
+              "drive": 1.2,
+              "h2": 0.35
+            }
+          ]
+        },
+        {
+          "layers": [
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 702,
+              "q": 0.8,
+              "attack": 0.0004,
+              "t60": 0.035,
+              "gain": 0.6
+            },
+            {
+              "type": "tone",
+              "f": 160,
+              "f_to": 75,
+              "tau": 0.02,
+              "attack": 0.0008,
+              "t60": 0.075,
+              "gain": 1.0,
+              "drive": 1.0,
+              "h2": 0.3
+            }
+          ]
+        }
+      ]
+    },
+    "impact.medium": {
+      "rate": 32000,
+      "variants": 6,
+      "drive": 0.85,
+      "peak_db": -5,
+      "jitter": {
+        "f": 0.08,
+        "t60": 0.12,
+        "gain": 0.12
+      },
+      "takes": [
+        {
+          "layers": [
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 475,
+              "f_to": 219,
+              "tau": 0.04,
+              "q": 0.8,
+              "attack": 0.0003,
+              "t60": 0.1,
+              "gain": 0.55
+            },
+            {
+              "type": "tone",
+              "f": 170,
+              "f_to": 66,
+              "tau": 0.045,
+              "attack": 0.0008,
+              "t60": 0.3,
+              "gain": 1.0,
+              "drive": 0.88,
+              "h2": 0.23,
+              "h3": 0.03
+            },
+            {
+              "type": "tone",
+              "f": 229,
+              "f_to": 104,
+              "tau": 0.025,
+              "attack": 0.0006,
+              "t60": 0.1,
+              "gain": 0.7,
+              "drive": 0.72,
+              "h2": 0.1
+            },
+            {
+              "type": "tone",
+              "f": 85,
+              "f_to": 42,
+              "tau": 0.05,
+              "attack": 0.002,
+              "t60": 0.29,
+              "gain": 0.7,
+              "h2": 0.2
+            },
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 595,
+              "f_to": 98,
+              "tau": 0.1,
+              "q": 0.7,
+              "attack": 0.0003,
+              "t60": 0.24,
+              "gain": 0.35,
+              "at": 0.008
+            }
+          ]
+        },
+        {
+          "layers": [
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 487,
+              "f_to": 135,
+              "tau": 0.05,
+              "q": 0.8,
+              "attack": 0.0003,
+              "t60": 0.13,
+              "gain": 0.7
+            },
+            {
+              "type": "tone",
+              "f": 135,
+              "f_to": 52,
+              "tau": 0.055,
+              "attack": 0.0008,
+              "t60": 0.36,
+              "gain": 1.0,
+              "drive": 1.04,
+              "h2": 0.26,
+              "h3": 0.05
+            },
+            {
+              "type": "tone",
+              "f": 177,
+              "f_to": 81,
+              "tau": 0.02,
+              "attack": 0.0006,
+              "t60": 0.09,
+              "gain": 0.65,
+              "h2": 0.13,
+              "at": 0.012
+            },
+            {
+              "type": "grains",
+              "rate0": 90,
+              "tau": 0.1,
+              "len": 0.22,
+              "f": [
+                140,
+                420
+              ],
+              "t60": 0.014,
+              "gain": 0.25,
+              "at": 0.03
+            }
+          ]
+        },
+        {
+          "layers": [
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 351,
+              "q": 0.8,
+              "attack": 0.0003,
+              "t60": 0.12,
+              "gain": 0.65
+            },
+            {
+              "type": "tone",
+              "f": 164,
+              "f_to": 61,
+              "tau": 0.04,
+              "attack": 0.0008,
+              "t60": 0.26,
+              "gain": 1.0,
+              "drive": 0.96,
+              "h2": 0.23
+            },
+            {
+              "type": "tone",
+              "f": 105,
+              "f_to": 48,
+              "tau": 0.03,
+              "attack": 0.001,
+              "t60": 0.27,
+              "gain": 0.85,
+              "drive": 0.8,
+              "h2": 0.2,
+              "at": 0.018
+            },
+            {
+              "type": "noise",
+              "filter": "hp",
+              "f": 1200,
+              "q": 0.7,
+              "attack": 0.0003,
+              "t60": 0.007,
+              "gain": 0.06
+            }
+          ]
+        }
+      ]
+    },
+    "impact.medium.grind": {
+      "rate": 32000,
+      "variants": 4,
+      "drive": 1.0,
+      "peak_db": -5,
+      "jitter": {
+        "f": 0.08,
+        "t60": 0.12,
+        "gain": 0.12
+      },
+      "layers": [
+        {
+          "type": "noise",
+          "filter": "lp",
+          "f": 878,
+          "f_to": 405,
+          "tau": 0.04,
+          "q": 0.8,
+          "attack": 0.0003,
+          "t60": 0.1,
+          "gain": 0.5
+        },
+        {
+          "type": "tone",
+          "f": 170,
+          "f_to": 66,
+          "tau": 0.045,
+          "attack": 0.0008,
+          "t60": 0.3,
+          "gain": 1.0,
+          "drive": 1.2,
+          "h2": 0.35,
+          "h3": 0.08
+        },
+        {
+          "type": "tone",
+          "f": 85,
+          "f_to": 42,
+          "tau": 0.05,
+          "attack": 0.002,
+          "t60": 0.3,
+          "gain": 0.7,
+          "h2": 0.3
+        },
+        {
+          "type": "grains",
+          "rate0": 80,
+          "tau": 0.14,
+          "len": 0.32,
+          "f": [
+            150,
+            480
+          ],
+          "t60": 0.012,
+          "gain": 0.28,
+          "at": 0.04
+        },
+        {
+          "type": "rumble",
+          "lp": 240,
+          "attack": 0.01,
+          "t60": 0.32,
+          "gain": 0.65,
+          "wobble": 0.65,
+          "wobble_hz": 17
+        }
+      ]
+    },
+    "impact.heavy": {
+      "rate": 32000,
+      "variants": 6,
+      "drive": 0.98,
+      "peak_db": -2.5,
+      "jitter": {
+        "f": 0.07,
+        "t60": 0.12,
+        "gain": 0.12
+      },
+      "takes": [
+        {
+          "layers": [
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 586,
+              "f_to": 235,
+              "tau": 0.05,
+              "q": 0.8,
+              "attack": 0.0003,
+              "t60": 0.12,
+              "gain": 0.5
+            },
+            {
+              "type": "tone",
+              "f": 130,
+              "f_to": 38,
+              "tau": 0.09,
+              "attack": 0.0008,
+              "t60": 0.96,
+              "gain": 1.0,
+              "drive": 1.05,
+              "h2": 0.4,
+              "h3": 0.04
+            },
+            {
+              "type": "tone",
+              "f": 208,
+              "f_to": 76,
+              "tau": 0.035,
+              "attack": 0.0008,
+              "t60": 0.17,
+              "gain": 0.85,
+              "drive": 0.75,
+              "h2": 0.2
+            },
+            {
+              "type": "tone",
+              "f": 72,
+              "f_to": 31,
+              "tau": 0.08,
+              "attack": 0.003,
+              "t60": 0.85,
+              "gain": 0.8,
+              "h2": 0.3
+            },
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 744,
+              "f_to": 93,
+              "tau": 0.18,
+              "q": 0.7,
+              "attack": 0.0003,
+              "t60": 0.6,
+              "gain": 0.3,
+              "at": 0.01
+            },
+            {
+              "type": "rumble",
+              "lp": 130,
+              "attack": 0.02,
+              "t60": 1.24,
+              "gain": 0.6
+            }
+          ]
+        },
+        {
+          "layers": [
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 620,
+              "f_to": 124,
+              "tau": 0.07,
+              "q": 0.8,
+              "attack": 0.0003,
+              "t60": 0.18,
+              "gain": 0.65
+            },
+            {
+              "type": "tone",
+              "f": 105,
+              "f_to": 34,
+              "tau": 0.08,
+              "attack": 0.0008,
+              "t60": 1.08,
+              "gain": 1.0,
+              "drive": 1.2,
+              "h2": 0.45,
+              "h3": 0.06
+            },
+            {
+              "type": "tone",
+              "f": 152,
+              "f_to": 56,
+              "tau": 0.03,
+              "attack": 0.0006,
+              "t60": 0.22,
+              "gain": 0.8,
+              "h2": 0.25,
+              "at": 0.02
+            },
+            {
+              "type": "grains",
+              "rate0": 150,
+              "tau": 0.2,
+              "len": 0.55,
+              "f": [
+                120,
+                420
+              ],
+              "t60": 0.016,
+              "gain": 0.3,
+              "at": 0.05
+            },
+            {
+              "type": "rumble",
+              "lp": 150,
+              "attack": 0.02,
+              "t60": 1.08,
+              "gain": 0.6,
+              "wobble": 0.35,
+              "wobble_hz": 9
+            }
+          ]
+        },
+        {
+          "layers": [
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 351,
+              "q": 0.8,
+              "attack": 0.0003,
+              "t60": 0.15,
+              "gain": 0.65
+            },
+            {
+              "type": "tone",
+              "f": 150,
+              "f_to": 44,
+              "tau": 0.065,
+              "attack": 0.0008,
+              "t60": 0.78,
+              "gain": 1.0,
+              "drive": 0.98,
+              "h2": 0.4
+            },
+            {
+              "type": "tone",
+              "f": 90,
+              "f_to": 36,
+              "tau": 0.06,
+              "attack": 0.002,
+              "t60": 0.93,
+              "gain": 0.9,
+              "drive": 0.75,
+              "h2": 0.3,
+              "at": 0.03
+            },
+            {
+              "type": "noise",
+              "filter": "hp",
+              "f": 1100,
+              "q": 0.7,
+              "attack": 0.0003,
+              "t60": 0.01,
+              "gain": 0.12
+            },
+            {
+              "type": "rumble",
+              "lp": 120,
+              "attack": 0.03,
+              "t60": 1.16,
+              "gain": 0.55
+            }
+          ]
+        }
+      ]
+    },
+    "impact.guard": {
+      "rate": 32000,
+      "variants": 6,
+      "drive": 0.72,
+      "peak_db": -7,
+      "jitter": {
+        "f": 0.09,
+        "t60": 0.12,
+        "gain": 0.12
+      },
+      "takes": [
+        {
+          "layers": [
+            {
+              "type": "tone",
+              "f": 170,
+              "f_to": 82,
+              "tau": 0.03,
+              "attack": 0.0008,
+              "t60": 0.17,
+              "gain": 1.0,
+              "drive": 0.85,
+              "h2": 0.19
+            },
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 310,
+              "q": 0.8,
+              "attack": 0.0003,
+              "t60": 0.07,
+              "gain": 0.6
+            },
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 279,
+              "q": 0.8,
+              "attack": 0.002,
+              "t60": 0.1,
+              "gain": 0.3,
+              "at": 0.022
+            }
+          ]
+        },
+        {
+          "layers": [
+            {
+              "type": "tone",
+              "f": 176,
+              "f_to": 92,
+              "tau": 0.012,
+              "attack": 0.0006,
+              "t60": 0.08,
+              "gain": 0.9,
+              "drive": 0.77,
+              "h2": 0.15
+            },
+            {
+              "type": "tone",
+              "f": 125,
+              "f_to": 70,
+              "tau": 0.03,
+              "attack": 0.001,
+              "t60": 0.16,
+              "gain": 1.0,
+              "h2": 0.22,
+              "at": 0.016
+            },
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 452,
+              "f_to": 168,
+              "tau": 0.02,
+              "q": 0.7,
+              "attack": 0.0003,
+              "t60": 0.06,
+              "gain": 0.55
+            }
+          ]
+        },
+        {
+          "layers": [
+            {
+              "type": "noise",
+              "filter": "lp",
+              "f": 332,
+              "q": 0.8,
+              "attack": 0.0005,
+              "t60": 0.09,
+              "gain": 0.85
+            },
+            {
+              "type": "tone",
+              "f": 140,
+              "f_to": 72,
+              "tau": 0.025,
+              "attack": 0.0008,
+              "t60": 0.15,
+              "gain": 1.0,
+              "drive": 0.94,
+              "h2": 0.22
+            },
+            {
+              "type": "grains",
+              "rate0": 70,
+              "tau": 0.05,
+              "len": 0.1,
+              "f": [
+                180,
+                380
+              ],
+              "t60": 0.02,
+              "gain": 0.25,
+              "at": 0.015
+            }
+          ]
+        }
+      ]
+    },
+    "impact.double": {
+      "rate": 32000,
+      "variants": 3,
+      "drive": 1.1,
+      "peak_db": -1.5,
+      "jitter": {
+        "f": 0.05,
+        "t60": 0.1,
+        "gain": 0.1
+      },
+      "layers": [
+        {
+          "type": "noise",
+          "filter": "lp",
+          "f": 713,
+          "f_to": 267,
+          "tau": 0.05,
+          "q": 0.8,
+          "attack": 0.0003,
+          "t60": 0.15,
+          "gain": 0.5
+        },
+        {
+          "type": "tone",
+          "f": 100,
+          "f_to": 32,
+          "tau": 0.09,
+          "attack": 0.0008,
+          "t60": 1.12,
+          "gain": 1.0,
+          "drive": 1.2,
+          "h2": 0.4,
+          "h3": 0.04
+        },
+        {
+          "type": "tone",
+          "f": 145,
+          "f_to": 46,
+          "tau": 0.07,
+          "attack": 0.0008,
+          "t60": 0.83,
+          "gain": 0.85,
+          "drive": 0.98,
+          "h2": 0.3,
+          "at": 0.014
+        },
+        {
+          "type": "tone",
+          "f": 208,
+          "f_to": 76,
+          "tau": 0.04,
+          "attack": 0.0008,
+          "t60": 0.18,
+          "gain": 0.7,
+          "h2": 0.15,
+          "at": 0.004
+        },
+        {
+          "type": "noise",
+          "filter": "lp",
+          "f": 924,
+          "f_to": 106,
+          "tau": 0.2,
+          "q": 0.7,
+          "attack": 0.0003,
+          "t60": 0.65,
+          "gain": 0.3,
+          "at": 0.01
+        },
+        {
+          "type": "rumble",
+          "lp": 120,
+          "attack": 0.02,
+          "t60": 1.35,
+          "gain": 0.65
+        }
+      ]
+    },
+    "impact.launch": {
+      "rate": 32000,
+      "variants": 4,
+      "drive": 1.1,
+      "peak_db": -3,
+      "jitter": {
+        "f": 0.07,
+        "t60": 0.1,
+        "gain": 0.1
+      },
+      "layers": [
+        {
+          "type": "noise",
+          "filter": "lp",
+          "f": 1013,
+          "f_to": 405,
+          "tau": 0.03,
+          "q": 0.8,
+          "attack": 0.0003,
+          "t60": 0.08,
+          "gain": 0.6
+        },
+        {
+          "type": "tone",
+          "f": 140,
+          "f_to": 40,
+          "tau": 0.07,
+          "attack": 0.0008,
+          "t60": 0.45,
+          "gain": 1.0,
+          "drive": 1.4,
+          "h2": 0.4,
+          "h3": 0.1
+        },
+        {
+          "type": "tone",
+          "f": 240,
+          "f_to": 100,
+          "tau": 0.03,
+          "attack": 0.0006,
+          "t60": 0.12,
+          "gain": 0.7,
+          "h2": 0.2
+        },
+        {
+          "type": "noise",
+          "filter": "lp",
+          "f": 240,
+          "f_to": 1100,
+          "tau": 0.22,
+          "q": 1.1,
+          "attack": 0.11,
+          "t60": 0.45,
+          "gain": 0.55,
+          "at": 0.04
+        },
+        {
+          "type": "tone",
+          "f": 70,
+          "f_to": 130,
+          "tau": 0.18,
+          "attack": 0.08,
+          "t60": 0.4,
+          "gain": 0.35,
+          "at": 0.05,
+          "h2": 0.3
+        },
+        {
+          "type": "rumble",
+          "lp": 140,
+          "attack": 0.03,
+          "t60": 0.55,
+          "gain": 0.45
+        }
+      ]
+    }
+  }
+}

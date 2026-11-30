@@ -132,6 +132,7 @@
       "items": [
         "volume_master",
         "volume_effects",
+        "volume_music",
         "volume_voice",
         "mono_audio"
       ]

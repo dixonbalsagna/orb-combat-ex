@@ -358,12 +358,12 @@ static func rows(m: UiFighterModel, scheme: String, energy: String = "hold", sty
 				continue
 			if m.stance_kind == UiStance.ENERGY:
 				var toggle_beam: bool = str(styles.get("strike", "hold")) == "toggle"
-				var beam_line: String = UiData.t("prompt.legend_beam_toggle") if toggle_beam else (UiData.t("prompt.teach_beam") if (UiData.feature("beam_teach") and m.device != "" and m.device != "kbd") else (UiData.t("prompt.teach_beam_keys") if UiData.feature("beam_teach") else UiData.t("prompt.legend_beam")))   # Game Design's words (power-scale.md section 5), for a controller or for keys
+				var beam_line: String = UiData.t("prompt.legend_beam_toggle") if toggle_beam else (UiData.t("prompt.teach_beam") if (UiData.feature("beam_teach") and m.device != "" and m.device != "kbd") else (UiKeyWords.fill("prompt.teach_beam_keys", scheme, m.slot) if UiData.feature("beam_teach") else UiData.t("prompt.legend_beam")))   # Game Design's words (power-scale.md section 5), for a controller or for keys
 				out.append({"acts": acts, "label": beam_line, "held": false, "dim": false, "note": "", "cell": "", "wrap": true})
 				out.append({"acts": acts, "label": UiData.t("prompt.legend_blast"), "held": false, "dim": false, "note": "", "cell": ""})
 				continue
 		out.append({"acts": acts, "label": label, "held": held, "dim": dim, "note": row_note, "cell": row_cell})
-	if UiData.feature("beam_teach") and m.teach != "" and not (m.stance_kind == UiStance.ENERGY and m.teach == UiData.t("prompt.teach_beam")):
+	if UiData.feature("beam_teach") and m.teach != "" and not (m.stance_kind == UiStance.ENERGY and (m.teach == UiData.t("prompt.teach_beam") or (UiKeyWords.is_keys(m.device) and m.teach == UiKeyWords.fill("prompt.teach_beam_keys", scheme, m.slot)))):
 		out.append({"acts": m.teach_acts, "label": m.teach, "held": false, "dim": false, "note": "", "cell": "", "teach": true})   # the teaching line, in its own row with the glyphs of the buttons it names
 	for br in m.beat_rows:
 		out.append({"acts": br["acts"], "label": br["label"], "held": false, "dim": false, "note": "", "cell": "", "teach": true, "beat": true})   # struggle_teach: what to press on the beat (its glyphs are ringed at each beat)

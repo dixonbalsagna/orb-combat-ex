@@ -792,10 +792,16 @@ static func craterOf(S: SimState, sh, cause: String) -> float:
 ## One live tick (SimCore.step, after the director and the beams): every shot moves, opposing shots that meet trade, a
 ## shot that hits a mine sets it off, and each shot is tested against the fighters, the buildings, the ground and the
 ## water, in the order they were fired. A mine's timers run, a rival near an armed one sets it off, and it blows.
+## Ballistic shots read the near field, the ground and water the view draws, so a shot obeys what the player sees (the far
+## field's coarse bake stood 30 to 40 units off it at a shore, and a bolt ran "through" water it was drawn passing over).
+## Today's shots keep the far read they always had, so the golden doesn't move while the switch is off.
 static func step(S: SimState, dt: float) -> void:
-	SimField.far()
+	var far: bool = not ballistic()
+	if far:
+		SimField.far()
 	_stepRead(S, dt)
-	SimField.near()
+	if far:
+		SimField.near()
 
 
 static func _stepRead(S: SimState, dt: float) -> void:

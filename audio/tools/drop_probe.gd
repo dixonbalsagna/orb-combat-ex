@@ -69,6 +69,8 @@ func _take(c) -> int:
 
 
 func _play(c, cam_x: float) -> void:
+	if not c.music.is_empty():
+		return      # a word to the music player, not a voice
 	if c.sound == "" and c.stop_group != "":
 		for i in range(n_voices):
 			if meta[i].group == c.stop_group:

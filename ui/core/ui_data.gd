@@ -58,7 +58,22 @@ static func barks_on() -> bool:
 	return _barks_read == 1
 
 
+## Whether the music system is switched on (Audio's audio/data/music.json `enabled`): its Settings row shows only then. `music_override` is for checks.
+const MUSIC_DATA := "res://audio/data/music.json"
+static var music_override = null
+static var _music_read: int = -1
+
+
+static func music_on() -> bool:
+	if music_override != null:
+		return bool(music_override)
+	if _music_read < 0:
+		_music_read = 1 if bool(_read(MUSIC_DATA).get("enabled", false)) else 0
+	return _music_read == 1
+
+
 static func reload() -> void:
+	_music_read = -1
 	_barks_read = -1
 	_beam_trial_read = -1
 	_feature_memo.clear()

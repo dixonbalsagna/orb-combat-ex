@@ -19,6 +19,7 @@ var _flare: MeshInstance3D
 var _front := VfxBeamFront.new()   # the head of a beam that is still travelling out from the hand, in the beam's language (render/vfx/beam_front.gd; docs/vfx/beam-front.md)
 var _clash: VfxClashView      # the meeting point of a clash: rippling glowing air (render/vfx/clash_view.gd, data/vfx/clash.json); the white flare below is the fallback when its switch is off
 var _cyl: CylinderMesh
+var _ran: Dictionary = {}   # the struggle's two beams at its last frame, so that one ending early runs out instead of going in one tick (_run_out)
 ## The beam born of a clash takes over the clash's strength (RenderLook.BEAM_CLASH_CARRY; --nobeamcarry to compare).
 static var clash_carry: bool = RenderLook.BEAM_CLASH_CARRY
 var _carry: Dictionary = {}   # beam -> the clash's strength at the tick before it was born (it falls with the beam's own fall)
@@ -98,6 +99,9 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 		var k: float = strength(b.t, b.life, 0.0 if bright else VfxBeamLook.calm_rise())
 		if bright and _carry.has(b):
 			k = maxf(k, float(_carry[b]) * fall(b.t, b.life))   # the clash's strength carried on, falling as the beam falls (BEAM_CLASH_CARRY); a calm beam keeps its slow rise
+		if VfxBeamStream.on(b):
+			n = VfxBeamStream.draw(self, n, b, cam_x, z, k, bright, float(bt[1]), host)   # the beam as a stream (VFX): the same three prisms, laid along the sim's chain of segments
+			continue
 		# 2v2: a beam that stopped on an enemy of the other fight goes no further than him (SimCross.beams)
 		var s: float = b.p * b.len if b.stopAt < 0.0 else minf(b.p * b.len, b.stopAt)
 		var tail: float = minf(tail_at(b, ppu if bright else 0.0), s)
@@ -111,6 +115,7 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 	var c = S.game.clash
 	var clash_ok: bool = host == null or host.clash_flash
 	var air: bool = VfxClashLook.on()
+	_clash.cam_x = cam_x   # (VFX) the glow's run-out keeps its place in the world by it
 	_flare.visible = c != null and clash_ok and not air
 	if c != null:
 		var p: float = clampf((S.T - c.t0) / c.dur, 0.0, 1.0)
@@ -141,13 +146,41 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 			_flare.scale = Vector3.ONE * 2.0 * (70.0 + 20.0 / z)
 		if host != null and host.vfx.energy_heads_enabled:
 			_front.meet(c, Vector2(ax, c.A.y + 38.0), Vector2(ax + dx, c.D.y + 38.0), m, mz, S.T - c.t0, z, ck)
+		var mx: float = SimWrap.wrap(c.A.x + SimWrap.sdx(c.A.x, c.D.x) * mid)
+		_ran = {"S": S, "T": S.T, "ck": ck, "bright": clash_ok, "x": mx, "y": m.y, "z": mz, "sides": [
+			{"who": c.A, "hex": String(c.A.aura), "w": (26.0 + c.A.tier * 8.0) * wa, "x": c.A.x, "y": c.A.y + 38.0, "z": c.A.z},
+			{"who": c.D, "hex": String(c.D.aura), "w": (26.0 + c.D.tier * 8.0) * wd, "x": c.D.x, "y": c.D.y + 38.0, "z": c.D.z}]}
 		n += 2
 	elif air:
 		_clash.update(S, null, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, 0.5, 0.0, false, z, host)
+	if c == null:
+		n = _run_out(n, S, cam_x, z)
 	_front.finish(S.T)
 	for i in range(n, _pool.size()):
 		for mi in _pool[i]:
 			mi.visible = false
+
+
+## A struggle that ends before its fall (a side overwhelmed, or letting go) leaves its two beams at strength in one tick. Instead each draws in from its hands to the point over CLASH_FALL_S on the sim's clock, at the
+## strength it had: a beam running out, not a fade. A side whose own new beam has taken the strength over (beam-carry) is not drawn again.
+func _run_out(n: int, S: SimState, cam_x: float, z: float) -> int:
+	if _ran.is_empty() or _ran["S"] != S or float(_ran["ck"]) <= VfxClashView.RUNOUT_MIN:
+		return n
+	var k: float = (S.T - float(_ran["T"])) / RenderLook.CLASH_FALL_S
+	if k < 0.0 or k >= 1.0:
+		_ran = {}
+		return n
+	var gone: float = smoothstep(0.0, 1.0, k)
+	for i in range(2):
+		var sd: Dictionary = _ran["sides"][i]
+		if _carry.keys().any(func(b): return b.A == sd["who"]):
+			continue
+		var hx: float = SimWrap.sdx(cam_x, float(sd["x"]))
+		var point := Vector2(hx + SimWrap.sdx(float(sd["x"]), float(_ran["x"])), float(_ran["y"]))
+		var a: Vector2 = Vector2(hx, float(sd["y"])).lerp(point, gone)
+		_beam(n, a, point, float(sd["w"]), RenderLook.col(sd["hex"]), float(_ran["ck"]), z, bool(_ran["bright"]), lerpf(float(sd["z"]), float(_ran["z"]), gone), float(_ran["z"]), sd["who"], String(sd["hex"]), S.T, false, false, i)
+		n += 1
+	return n
 
 
 ## How far along beam b its tail has drawn back from where it was fired, in world units. From 0.4 s the tail follows
@@ -205,6 +238,7 @@ func _beam(i: int, a: Vector2, e: Vector2, w: float, c: Color, k: float, z: floa
 	var l: float = d.length()
 	for j in range(LAYER_COUNT):
 		var mi: MeshInstance3D = _pool[i][j]
+		VfxBeamStream.straight(mi)      # a slot a stream last used is a straight prism again
 		mi.visible = l > 0.01
 		if not mi.visible:
 			continue

@@ -88,7 +88,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 	if status != "":
 		foot_texts.append(status)
 	elif p2_join:
-		foot_texts.append(UiData.t("prompt.pause_p2_join"))
+		foot_texts.append(UiData.t(_join_term(st)))
 	if where_text != "":
 		foot_texts.append(where_text)
 	for ft3 in foot_texts:
@@ -332,7 +332,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var card_top: float = maxf(vp.y * 0.34, 150.0 * cs)   # the middle of the right edge: clear of the player plates at the top corners and the legend at the foot
 	var card := Rect2(vp.x - margin - cw, card_top, cw, card_h) if has_card else Rect2(vp.x - margin, card_top, 0.0, 0.0)
 	# The join line as a chip above the card.
-	var chip_text: String = notice if notice != "" else (UiData.t("prompt.pause_p2_join") if p2_join else "")
+	var chip_text: String = notice if notice != "" else (UiData.t(_join_term(st)) if p2_join else "")
 	var chip_w: float = (UiText.width(chip_text, fs_small) + 32.0 * cs) if chip_text != "" else 0.0
 	var chip_h: float = maxf(UiText.height(fs_small) * 1.5, 34.0) if chip_text != "" else 0.0
 	var chip := Rect2(vp.x - margin - chip_w, card_top - chip_h - gap * 2.0, chip_w, chip_h) if chip_text != "" else Rect2()
@@ -420,3 +420,8 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 		UiIcons.rrect(ci, cr, cr.size.y * 0.5, Color(UiLook.col(UiLook.SCRIM), 0.95), Color(UiLook.col(UiLook.EDGE), 0.6), 1.5)
 		UiText.draw(ci, str(p["chip_text"]), Vector2(cr.get_center().x, cr.get_center().y + float(p["fs_small"]) * 0.35), int(p["fs_small"]), Color(ink, 0.95), 0)
 	UiText.no_outline = false
+
+
+## Player two's way in, as the join line picks it: the T key when the keyboard is the only device (Controls' joinable rule), else any button.
+static func _join_term(st: Dictionary) -> String:
+	return "prompt.pause_p2_join_key" if bool(st.get("join_kbd", false)) else "prompt.pause_p2_join"

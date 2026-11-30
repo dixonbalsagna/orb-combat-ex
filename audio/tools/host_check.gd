@@ -146,6 +146,8 @@ func _run(sd: int, cues) -> Array:
 
 func _validate(all: Array, bank: AudioBank, cfg: Dictionary) -> String:
 	for c in all:
+		if not c.music.is_empty():
+			continue      # a word to the music player, not a sound
 		if c.sound == "":
 			# a stop request (the launcher's ping, a wind-up or a charge's hum cut short) carries no sound, only the group to stop
 			if c.stop_group == "":

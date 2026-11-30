@@ -295,6 +295,7 @@
               "minimum": 0,
               "maximum": 1
             },
+            "dashOut": {"description": "The level-scaled dash-out chance: it steps out of a seeker coming at it with a timed LT sidestep (DirShotDodge; ballistic shots on), one keyed draw an arrival, and out of a beam coming at it with LT's dash (DirBeamSpace, the beam trial's M3), one keyed draw a beam.", "type": "number", "minimum": 0, "maximum": 1},
             "beamDodge": {
               "description": "The chance its dodge is in time when it is dodging a beam.",
               "type": "number",
@@ -967,6 +968,7 @@
               "minimum": 0,
               "maximum": 1
             },
+            "dashOut": {"description": "The level-scaled dash-out chance: it steps out of a seeker coming at it with a timed LT sidestep (DirShotDodge; ballistic shots on), one keyed draw an arrival, and out of a beam coming at it with LT's dash (DirBeamSpace, the beam trial's M3), one keyed draw a beam.", "type": "number", "minimum": 0, "maximum": 1},
             "beamDodge": {
               "description": "The chance its dodge is in time when it is dodging a beam.",
               "type": "number",
@@ -1639,6 +1641,7 @@
               "minimum": 0,
               "maximum": 1
             },
+            "dashOut": {"description": "The level-scaled dash-out chance: it steps out of a seeker coming at it with a timed LT sidestep (DirShotDodge; ballistic shots on), one keyed draw an arrival, and out of a beam coming at it with LT's dash (DirBeamSpace, the beam trial's M3), one keyed draw a beam.", "type": "number", "minimum": 0, "maximum": 1},
             "beamDodge": {
               "description": "The chance its dodge is in time when it is dodging a beam.",
               "type": "number",
@@ -2145,6 +2148,18 @@
       "patternProperties": {
         "^_": true
       }
+    },
+    "seekerDodge": {
+      "description": "The computer's timed sidestep against seekers (sim/director/shot_dodge.gd): window, by seeking kind, the ticks before the arrival its LT dash may start in [first, last]; holdTicks, how long it holds the dash; fastWindow: the same, by kind, when it is flying too fast for a fresh burst.",
+      "type": "object",
+      "required": ["window", "holdTicks"],
+      "properties": {
+        "window": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2, "maxItems": 2}},
+        "holdTicks": {"type": "integer", "minimum": 1},
+        "fastWindow": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "integer", "minimum": 0}, "minItems": 2, "maxItems": 2}}
+      },
+      "additionalProperties": false,
+      "patternProperties": {"^_": true}
     },
     "holdSlip": {
       "type": "object",

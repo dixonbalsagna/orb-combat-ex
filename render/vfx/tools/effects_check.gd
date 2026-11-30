@@ -242,6 +242,7 @@ func _run() -> void:
 	_crack_heights()
 	_beam_pattern()
 	_beam_scar()
+	_beam_stream()
 	_multi()
 	_ghosts()
 	_vision()
@@ -6136,6 +6137,56 @@ func _clash_look() -> void:
 		vs.update(S, c, ap, dp, m, 0.0, 0.7, 1.0, false, 1.0, host)
 	_check(int(vs.last["bursts"]) == 0, "and it has ended within a second")
 	S.game.clash = null
+	# a struggle that ends early runs out (docs/vfx/clash-look.md): the glow draws in to its point, on the sim's clock
+	var vr := VfxClashView.new()
+	vr.cam_x = 0.0
+	S.T = 1.0
+	vr.update(S, c, ap, dp, m, 0.0, 0.5, 1.0, false, 1.0)
+	var r_full: float = vr.scale.x
+	var s_full: float = float(vr._glow.material_override.get_shader_parameter("strength"))
+	vr.update(S, null, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, 0.5, 0.0, false, 1.0)
+	_check(vr.visible and is_equal_approx(vr.scale.x, r_full), "ended early: on the tick it ends the glow is as it was (a hit-stop holds it)")
+	S.T = 1.0 + VfxClashLook.fp("runout_s") * 0.5
+	vr.cam_x = 100.0
+	vr.update(S, null, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, 0.5, 0.0, false, 1.0)
+	_check(vr.visible and vr.scale.x < r_full * 0.75 and vr.scale.x > 0.0 and absf(vr.position.x - (float(m.x) - 100.0)) < 0.5 and is_equal_approx(float(vr._glow.material_override.get_shader_parameter("strength")), s_full), "half way it is smaller, at the same strength, on the same point of the world as the camera moves (%.0f of %.0f)" % [vr.scale.x, r_full])
+	D.x = 330.0      # the loser is thrown toward the point while the glow draws in
+	vr.update(S, null, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, 0.5, 0.0, false, 1.0)
+	var kd_run: Vector4 = vr._glow.material_override.get_shader_parameter("keep_d")
+	_check(absf(kd_run.x * vr.scale.x - (D.x - float(m.x))) < 1.0 and absf(kd_run.z * vr.scale.x - VfxClashLook.fp("keep_r")) < 1.0, "the patch kept clear of a body stays its size and follows him (%.0f from the point, %.0f wide)" % [kd_run.x * vr.scale.x, kd_run.z * vr.scale.x])
+	D.x = 500.0
+	S.T = 1.0 + VfxClashLook.fp("runout_s") + 0.01
+	vr.update(S, null, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, 0.5, 0.0, false, 1.0)
+	_check(not vr.visible, "and gone after %.2f s" % VfxClashLook.fp("runout_s"))
+	var vn := VfxClashView.new()
+	S.T = 1.0
+	vn.update(S, c, ap, dp, m, 0.0, 0.5, 1.0, false, 1.0)
+	vn.update(S, null, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, 0.5, 0.0, false, 1.0)
+	var no_cam: bool = not vn.visible
+	vr.cam_x = 0.0
+	S.T = c.dur - 0.002
+	vr.update(S, c, ap, dp, m, 0.0, 0.5, BeamView.clash_strength(S.T - c.t0, c.dur), false, 1.0)
+	vr.update(S, null, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, 0.5, 0.0, false, 1.0)
+	_check(no_cam and not vr.visible, "no run-out without the camera's place, or after a struggle that ran its whole course: both go as before")
+	if FileAccess.get_file_as_string("res://render/core/beam_view.gd").contains("func _run_out"):      # Rendering's half (grant): the two beams
+		var bv := BeamView.new()
+		root.add_child(bv)      # its _ready builds the beams' materials and the front's heads
+		var was_clash = S.game.clash
+		S.game.clash = c
+		S.T = 1.0
+		bv.update(S, 0.0, 1.0)
+		var long0: float = bv._pool[0][1].transform.basis.y.length()
+		S.game.clash = null
+		bv.update(S, 0.0, 1.0)
+		var held: bool = bv._pool[0][1].visible and bv._pool[1][1].visible
+		S.T = 1.0 + RenderLook.CLASH_FALL_S * 0.5
+		bv.update(S, 0.0, 1.0)
+		var long1: float = bv._pool[0][1].transform.basis.y.length()
+		S.T = 1.0 + RenderLook.CLASH_FALL_S + 0.01
+		bv.update(S, 0.0, 1.0)
+		_check(held and long1 < long0 * 0.75 and not bv._pool[0][1].visible and not bv._pool[1][1].visible, "the two beams draw in from the hands to the point and are gone after %.2f s (%.0f, %.0f half way)" % [RenderLook.CLASH_FALL_S, long0, long1])
+		S.game.clash = was_clash
+		bv.free()
 	# the switch: off, nothing is drawn here (BeamView keeps the old flare)
 	var was: bool = bool(VfxClashLook._data.get("enabled", true))
 	VfxClashLook._data["enabled"] = false
@@ -8221,6 +8272,76 @@ func _small_rings_check() -> void:
 	hub.rings_small_enabled = false
 	var off: Array = hub.reference_events(evs).filter(func(e): return e.type == "ring")
 	_check(float(off[0].gr) == 1300.0, "with the switch off the rings are as they were")
+
+
+## The beam drawn as a stream (render/vfx/beam_stream.gd; Simulation's brief 6): the chain read hand end first and cut where a segment is missing, equal steps along it, the three prisms laid along it and given back
+## to a straight beam, and the scar's line: nothing while it pours, the chain's own line burned from the hand once it stops.
+func _beam_stream() -> void:
+	print("the beam as a stream")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 6)
+	var b := SimState.Beam.new()
+	if b.get("segOn") == null:
+		print("  --   (the sim here has no beam segments)")
+		SimCore.dispose(S)
+		return
+	_check(not VfxBeamStream.on(b), "a beam without segments is not a stream")
+	b.segOn = true
+	b.A = S.fighters[0]
+	b.ox = 4000.0
+	b.oy = 600.0
+	b.ux = 1.0
+	b.w = 30.0
+	b.sv = 100.0
+	b.col = String(S.fighters[0].aura)
+	b.life = 5.0
+	b.p = 0.5
+	# front first, as the sim holds them: emission steps 0 to 6, the newest at the hand; step 3 is missing (the ground took it)
+	var seg := PackedFloat64Array()
+	for row in [[600.0, 60.0, 0.0], [500.0, 40.0, 1.0], [400.0, 24.0, 2.0], [200.0, 6.0, 4.0], [100.0, 0.0, 5.0], [0.0, 0.0, 6.0]]:
+		seg.append_array(PackedFloat64Array([row[0], row[1], 100.0, 0.0, row[2]]))
+	b.seg = seg
+	var ps: Array = VfxBeamStream.pieces(b)
+	_check(ps.size() == 2 and ps[0].size() == 3 and ps[0][0] == Vector2.ZERO and ps[1][ps[1].size() - 1] == Vector2(600.0, 60.0), "the chain is read from the hand end and cut where a segment is missing (%d pieces)" % ps.size())
+	_check(VfxBeamStream.drawn_pieces(b).size() == 2 and VfxBeamStream.pieces(b, 150.0).size() == 1, "two pieces at most are drawn, and nothing past where the beam is stopped")
+	var bent := PackedVector2Array([Vector2.ZERO, Vector2(100.0, 0.0), Vector2(100.0, 100.0)])
+	var rs: PackedVector2Array = VfxBeamStream.resample(bent)
+	var even: bool = rs.size() == VfxBeamStream.POINTS and rs[0] == Vector2.ZERO and rs[rs.size() - 1].distance_to(Vector2(100.0, 100.0)) < 0.01
+	for i in range(1, rs.size()):
+		even = even and absf(rs[i - 1].distance_to(rs[i]) - 8.0) < 2.5
+	_check(even and is_equal_approx(VfxBeamStream.length_of(bent), 200.0), "the chain is drawn through %d points at equal steps" % VfxBeamStream.POINTS)
+	var view := BeamView.new()
+	root.add_child(view)
+	var n: int = VfxBeamStream.draw(view, 0, b, 4000.0, 1.0, 1.0, true, 0.0, null)
+	var mi: MeshInstance3D = view._pool[0][1]
+	var m: ShaderMaterial = mi.material_override
+	_check(n == 2 and view._pool.size() == 2 and mi.mesh == view._cyl and float(m.get_shader_parameter("bent")) == 1.0 and (m.get_shader_parameter("pts") as PackedVector3Array).size() == VfxBeamStream.POINTS, "each piece takes the beam's own three prisms and materials, bent: no mesh of its own (%d slots)" % n)
+	_check(mi.custom_aabb.size.x > 0.0 and mi.transform.basis.is_equal_approx(Basis.IDENTITY), "a bent prism is placed by the shader, with its own bounds for culling")
+	view._beam(0, Vector2.ZERO, Vector2(400.0, 0.0), 30.0, Color.WHITE, 1.0, 1.0)
+	_check(float(m.get_shader_parameter("bent")) == 0.0 and not mi.has_meta("bent") and mi.custom_aabb.size == Vector3.ZERO, "the slot is a straight prism again for the next straight beam")
+	view.queue_free()
+	# the scar: nothing burned while it pours; the chain's line burned from the hand once it stops
+	var sc := VfxBeamScar.new()
+	b.seg = seg.slice(15)      # the unbroken piece at the hand
+	b.emitLeft = 10
+	S.beams.append(b)
+	S.T = 1.0
+	sc.step(S)
+	var s0: VfxBeamScar.Scar = sc.list[0]
+	_check(sc.list.size() == 1 and s0.path.size() == 3 and not s0.burning and VfxBeamScar.age_at(s0, 0.0, 5.0) < 0.0, "while the stream pours its scar follows the chain and nothing is burned")
+	b.emitLeft = 0
+	S.T = 1.2
+	sc.step(S)
+	var span: float = maxf(s0.len / (100.0 / SimConst.DT), 0.05)      # a very short line still takes 0.05 s to burn
+	_check(s0.burning and absf(VfxBeamScar.age_at(s0, 0.0, 1.2)) < 0.001 and absf(VfxBeamScar.age_at(s0, s0.len, 1.2 + span)) < 0.001, "when the pour ends the line is burned from the hand outward at the beam's speed (%.0f units in %.3f s)" % [s0.len, span])
+	var view2 := VfxScarView.new()
+	root.add_child(view2)
+	var hub := VfxHub.new()
+	hub.scars = sc
+	view2.update(hub, 4000.0, 1.0)
+	_check(view2.count == VfxScarView.PIECES, "its scar is %d strips along the line, in the one draw the scars share (%d)" % [VfxScarView.PIECES, view2.count])
+	view2.queue_free()
+	SimCore.dispose(S)
 
 
 func _beam_scar() -> void:

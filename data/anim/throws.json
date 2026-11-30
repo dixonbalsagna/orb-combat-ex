@@ -1,6 +1,6 @@
 {
   "schema": "anim.throws/1",
-  "_about": "The throws of the grapple on A, by the send (docs/combat/grapple-hybrid.md section 2): for each send (across toward, across away, down, up) the thrower's sequence for each fighter (the wave pair3, render/anim/tools/waves/pair3.mjs, prefix zq: the load, the release and the follow, the thrower's own side only; the held body is the sim's and the ragdoll's). Nothing plays them until the sim has a held state and the grip layer (docs/animation/clinch-sizing.md slice C2) puts the hands on the rival's body; the data is here so the layer, the scans and Combat's table agree. Render only, outside the sim's data hash.",
+  "_about": "The throws of the grapple on A, by the send (docs/combat/grapple-hybrid.md section 2): for each send (across toward, across away, down, up) the thrower's sequence for each fighter (the wave pair3, render/anim/tools/waves/pair3.mjs, prefix zq: the load, the release and the follow, the thrower's own side only; the held body is the sim's and the ragdoll's). They play: with the grapple on (data/director/interrupts.json grapple.enabled), Encounter's cue grapple_end names the send and AnimFighter.on_grip_throw plays the thrower's sequence from its release (across_away when the send went behind him, else across_toward; nothing picks across_none today). The hold before it is data/anim/grip_feed.json and clinch.json. Render only, outside the sim's data hash.",
   "sends": {
     "across_toward": {"protagonist": "zq.hurl", "antihero": "zq.sling"},
     "across_away": {"protagonist": "zq.turn_throw", "antihero": "zq.back_throw"},
@@ -9,7 +9,7 @@
     "up": {"protagonist": "zq.lift", "antihero": "zq.jolt"}
   },
   "grip": {
-    "_note": "where each throw's hands take hold on the rival (the regions in sockets.json); the clinch's grip layer will solve each hand onto its region",
+    "_note": "where each throw's hands take hold on the rival (the regions in sockets.json); read by anim_check's grip rows only: in play the hold lets go as the throw starts, and the throw's hands are solved onto nothing",
     "zq.hurl": {"hand_r": "collar_r", "hand_l": "waist"},
     "zq.sling": {"hand_r": "collar_r"},
     "zq.turn_throw": {"hand_r": "collar_r"},

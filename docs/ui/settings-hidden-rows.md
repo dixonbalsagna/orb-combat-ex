@@ -22,4 +22,4 @@ The flags are in `ui/data/features.json`. The lists are `HIDE_UNTIL`, `HIDE_WHIL
 
 **One that is not quite nothing.** "Always show damage rings" also tells the head flashes not to wait for a ring. With `minimal_hud` on, the head flashes still wait for a ring that is never drawn. That is a fault of its own, separate from the row.
 
-**Still listed, and only partly working.** "Mark my fighter" no longer draws a label over the fighter under `minimal_hud`; it still decides when the arrow at the screen's edge shows.
+**Still listed.** "Mark my fighter" no longer draws a label over the fighter under `minimal_hud`; it decides when the arrow at the screen's edge shows, and its help line says only that.

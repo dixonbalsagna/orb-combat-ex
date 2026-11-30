@@ -1,0 +1,55 @@
+# The net checks' trial setup (Netcode, 2026-11-29)
+
+`rollback_check --setup=trial` and `desync_check --setup=trial` play matches with every trial switch on, as Orb's trial build has them (`tools/trial-switches.json`). Before this, the net checks played main's matches only, so they never ran the trial's systems.
+
+## What is on, and how
+
+`net/tools/trial.gd` (`NetTrial`) reads the switch list.
+- **Per match.** A switch with a setup key goes in the setup, so it's in the match key: `flee` (flee_rules) and `beamSeg` (beam_segments, the stream).
+- **In the process.** The rest are switched on with their owners' tool forces, as a trial build's flipped data would be:
+  - `DirBeamSpace.setForce(1)` (beam_trial);
+  - `DirInterrupt.setGrabChargeForce(1)` (grab_charge);
+  - `DirSwing.setLmForce(1)` (landmark_swing);
+  - `SimShots.ballisticOverride = 1` (ballistic_shots).
+- **Not in a match:** look_profiles, split_line_choice and dev_keys (an aura look, a Settings row and the developer keys).
+- **A new sim switch fails the check** until `trial.gd` handles it, so a trial switch can't skip the net checks unnoticed.
+- **The input data** (`data/input/timing.json`) loads on first use. The right stick and the rest of main's input switches are on in these matches, as in the game.
+- **No intro**, so the ticks go to the fight. The world is main's default (the field world, planet 7).
+
+## The bots
+
+The bots don't read the state, and a grab is A in the close band (`DirGrapple.press`). At the plain bot's 1% of A presses, a run of 1,800 ticks had no grab on most seeds.
+
+With `NetBot.trial`, a bot also presses A about one tick in thirty, from a random stream of its own. Every other press, and every other setup's bots, are as before.
+
+## What the checks require
+
+- **Events.** Each check counts the trial's events in its straight runs and fails if a kind never happened:
+  - streams (beams with segments);
+  - grabs (a reach for a catch; clinches and throws are counted too);
+  - ballistic shots (a shot fired with the ballistic model on and a row for its kind).
+- **Desync injections.** `desync_check` plays only the trial's injections (the others are the other setups' rows):
+  - a ballistic shot turned back;
+  - a fighter's flee wind;
+  - with the digest's stream reading, a stream's newest segment.
+- **Injection timing.** All from tick 120, with a checkpoint still to come.
+  - A stream's change and flee's go in two ticks before the first checkpoint where what they change is there both then and at the checkpoint. Injected earlier, a stream can end before the checkpoint, and the change heals.
+  - The bots' ballistic shots are charged shots at close range that live 1 to 5 ticks, so none spans a checkpoint. That injection goes at a shot's first live tick and turns it back, and the change reaches the checkpoint through what the shot hits.
+
+## Seed 2, 900 ticks
+
+The CI rows play seed 2 for 900 ticks. The bots (delay 2, with the trial's A presses) produce, in order:
+- by tick 600: a stream, two reaches for a catch, a clinch, a throw and two ballistic shots;
+- by tick 900: two streams and three ballistic shots.
+
+The checkpoints that catch the desync injections are 180 (flee's wind), 240 (a ballistic shot) and 660 (a stream).
+
+## The stream and the digest
+
+Before PROTO 7 the digest read only how many beams there are. A change to a live stream that reached a checkpoint showed in `SimHash` there, but not in the digest. It was missed at that checkpoint on both profiles, and caught only once it spread to the fighters or the ground.
+
+Since PROTO 7 the digest reads a beam stream's state and segments, on a beam with segments only, so main's matches digest as before. `desync_check --setup=trial` injects a stream's newest segment, and its negative control's stream-blind digest must miss it.
+
+## Not covered: the beam trial's own fields
+
+`SimHash` doesn't hash the beam trial's fields on `Beam`: `sv`, `hw`, `stage`, `touched`, `dealt`, `whole`, `holdT`, `hitAny`, `passed`, `clashing`, `off`, `reachS`. Rollback copies them by reflection, so a restore keeps them. But a divergence that lives only in them shows nowhere until it reaches a hashed field. They belong in `SimHash`'s beam block, behind `sv > 0` so main's beams hash as before. The digest would then take them the same way.

@@ -8,6 +8,8 @@ extends RefCounted
 ## With switches.rightStick on, it also throws strikes and braces on a stream of its own, in `word` (SimIntent.pack2) after each next(): the
 ## first word's stream, and so every match with the switch off, is what it always was.
 ## With flyer set (a check's --setup=kick), it flies flat out and flips the stick on a stream of its own, and attacks far less: a plain bot's stream hardly ever kicks.
+## With trial set (a check's --setup=trial), it also presses A on a stream of its own, about one tick in thirty: a grab is A in the close band
+## (DirGrapple.press), and a plain bot's 1% hardly ever lands one there. Every other press is the plain bot's.
 
 var r: SimRng
 var mx: float = 0.0
@@ -28,9 +30,11 @@ var rsLevel: int = 0
 var rsMask: int = 0
 var rsAim: int = 0
 var r3: SimRng = null   # the flyer's stream
+var r4: SimRng = null   # the trial's stream (its A presses)
 var flyLeft: int = 0    # ticks before the next flip
 var flyWay: float = 1.0
 static var flyer: bool = false
+static var trial: bool = false   # a check's --setup=trial: more A presses, so grabs happen
 
 const STEER: Array = [-1.0, 0.0, 1.0]
 const MASKS: Array = [0, 1, 2, 4, 8]
@@ -42,6 +46,8 @@ func _init(seed: int, slot: int) -> void:
 		r2 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotword%d" % slot))
 	if flyer:
 		r3 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbotfly%d" % slot))
+	if trial:
+		r4 = SimRng.new(SimRng.deriveSeed(seed & 0xFFFFFFFF, "netbottrial%d" % slot))
 
 
 ## The right-hand switch in this process, in memory (a check's --right-stick; data/input/timing.json says off).
@@ -110,6 +116,8 @@ func next() -> int:
 	word = _word() if r2 != null else 0
 	if r3 != null:
 		_fly(i)
+	if r4 != null and r4.next() < 0.03:
+		i.context = true
 	return SimIntent.pack(i)
 
 

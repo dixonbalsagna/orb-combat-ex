@@ -13,6 +13,7 @@ var fails: int = 0
 
 func _initialize() -> void:
 	bank = AudioBank.new()
+	bank.chunk_force = 0      # this check is the moments' own set; the brawl pass's launch is chunk_check's
 	cues = AudioCues.new(bank)
 	cues.scene.cfg.wind["enabled"] = false      # this check counts its own set's cues; the wind loop is scene_check's
 	_run.call_deferred()

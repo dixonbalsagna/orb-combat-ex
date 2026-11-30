@@ -1040,6 +1040,8 @@ func say(m: UiFighterModel, text: String, secs: float) -> void:
 ## his hand; `n` is the ticks until the front arrives, `k` the beam's level (0 the snap, 1 to 3 the levels, 4 the signature), `amount` the ticks before arrival the dodge opens (14 by default; Encounter's cue has no `dodge_from` field). The window
 ## closes at arrival, so `end` clears it at once. Read only: nothing here writes the sim.
 const ALERT_DODGE_FROM := 14
+## The HUD's line for a term that names buttons, in a fighter's own words (the keyboard's keys): func(model, path) -> String. Unset, the controller line.
+var line_for: Callable = Callable()
 const ALERT_RAMP := 6.0 / 60.0   # RL-227: the screen-edge line ramps in and out over at least 6 ticks
 func _on_alert_cue(kind: String, d: Dictionary) -> void:
 	var start: bool = str(d.get("text", "start")).to_lower() != "end"
@@ -1053,7 +1055,7 @@ func _on_alert_cue(kind: String, d: Dictionary) -> void:
 		if shooter != null and not shooter.ai:
 			UiPrefs.set_bool("taught_beam", true)   # a beam has been fired by a person: the 45 s reminder is gone for good
 		elif shooter != null and shooter.ai and target != null and not target.ai and not UiPrefs.get_bool("taught_fire_back"):
-			_teach(target, UiData.t("prompt.teach_fire_back"), ["mode", "strike"], 4.0)   # the computer's first beam teaches the answer, once
+			_teach(target, str(line_for.call(target, "prompt.teach_fire_back")) if line_for.is_valid() else UiData.t("prompt.teach_fire_back"), ["mode", "strike"], 4.0)   # the computer's first beam teaches the answer, once
 			UiPrefs.set_bool("taught_fire_back", true)
 	alert = {"phase": "window" if kind == "beam_window" else "charge", "shooter": int(d.get("actor", 0)), "target": int(d.get("target", 1)), "level": int(d.get("k", 1)),
 		"dur": maxf(float(d.get("n", 30)), 1.0) / 60.0, "dodge_from": int(d.get("amount", ALERT_DODGE_FROM)) if float(d.get("amount", 0.0)) > 0.0 else ALERT_DODGE_FROM, "age": 0.0}

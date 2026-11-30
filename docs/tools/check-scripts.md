@@ -1,22 +1,22 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-11-30)
 
-316 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **235 run in CI**, 24 more run in the landing gate only, 2 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+320 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **240 run in CI**, 24 more run in the landing gate only, 2 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| audio/tools | 17 | 15 | 1 | 1 | 0 |
+| audio/tools | 19 | 17 | 1 | 1 | 0 |
 | net/tools | 10 | 10 | 0 | 0 | 0 |
 | render/anim/tools | 5 | 1 | 1 | 1 | 2 |
 | render/camera/tests | 18 | 18 | 0 | 0 | 0 |
 | render/tools | 29 | 5 | 19 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
 | sim/core/tools | 20 | 16 | 0 | 0 | 4 |
-| sim/director/tools | 52 | 14 | 1 | 0 | 37 |
+| sim/director/tools | 54 | 16 | 1 | 0 | 37 |
 | sim/input/test | 49 | 48 | 1 | 0 | 0 |
 | sim/world/tools | 104 | 104 | 0 | 0 | 0 |
 | tools/l10n | 1 | 0 | 0 | 0 | 1 |
 | tools/userdata | 1 | 1 | 0 | 0 | 0 |
-| ui/tools | 8 | 1 | 1 | 0 | 6 |
+| ui/tools | 8 | 2 | 1 | 0 | 5 |
 
 ## Every script
 
@@ -27,10 +27,12 @@
 | audio/tools/beat_check.gd | CI |  |
 | audio/tools/brawl_check.gd | CI |  |
 | audio/tools/carry_check.gd | CI |  |
+| audio/tools/chunk_check.gd | CI |  |
 | audio/tools/coop_check.gd | CI |  |
 | audio/tools/host_check.gd | GATE |  |
 | audio/tools/moments_check.gd | CI |  |
 | audio/tools/scene_check.gd | CI |  |
+| audio/tools/score_check.gd | CI |  |
 | audio/tools/sets_check.gd | CI |  |
 | audio/tools/status_check.gd | CI |  |
 | audio/tools/tone_check.gd | CI |  |
@@ -154,6 +156,7 @@
 | sim/director/tools/location_check.gd | UNREVIEWED |  |
 | sim/director/tools/match_end_check.gd | CI |  |
 | sim/director/tools/morning_fixes_check.gd | UNREVIEWED |  |
+| sim/director/tools/neutral_aim_check.gd | CI |  |
 | sim/director/tools/outside_check.gd | UNREVIEWED |  |
 | sim/director/tools/pace_check.gd | UNREVIEWED |  |
 | sim/director/tools/phrase_check.gd | UNREVIEWED |  |
@@ -164,6 +167,7 @@
 | sim/director/tools/reads_check.gd | UNREVIEWED |  |
 | sim/director/tools/refusal_reasons_check.gd | UNREVIEWED |  |
 | sim/director/tools/relief_check.gd | UNREVIEWED |  |
+| sim/director/tools/shot_dodge_check.gd | CI |  |
 | sim/director/tools/sigvariants_check.gd | GATE |  |
 | sim/director/tools/stance_check.gd | UNREVIEWED |  |
 | sim/director/tools/stick_check.gd | UNREVIEWED |  |
@@ -337,4 +341,4 @@
 | ui/tools/pseudo_switch_check.gd | UNREVIEWED |  |
 | ui/tools/read_ahead_check.gd | UNREVIEWED |  |
 | ui/tools/restart_check.gd | CI |  |
-| ui/tools/text_size_check.gd | UNREVIEWED |  |
+| ui/tools/text_size_check.gd | CI |  |

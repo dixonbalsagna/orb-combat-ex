@@ -164,7 +164,7 @@ static func fire(S: SimState, A, st: int) -> void:
 			var lv: String = DirAI.level if DirAI.level != "" else String(DirAI.skill().get("level", "medium"))   # the run's level, as beam.gd reads it
 			var fb: Dictionary = cfg().get("aiFireBack", {})
 			var back: bool = SimRng.keyed(int(S.game.seed), "beam.space.fireBack", S.tick * 8 + S.fighters.find(D)) < float(fb.get(lv, 0.0)) and D.ki >= float((DirBeamMove.cfg().get("price", [0.0]) as Array)[0])
-			var goes: bool = not back and SimRng.keyed(int(S.game.seed), "beam.space.stepOut", S.tick * 8 + S.fighters.find(D)) < float(cfg().get("aiStepOut", {}).get(lv, 0.0))
+			var goes: bool = not back and SimRng.keyed(int(S.game.seed), "beam.space.stepOut", S.tick * 8 + S.fighters.find(D)) < float(DirAI.lv().get("dashOut", 0.0))
 			_s(D, AW, (S.tick + 1) * 4 + (1 if goes else 0) + (2 if back else 0))   # N1: it fires back first by its draw; the step out is for the rest
 	if S.beamSegOn:
 		SimBeamSeg.start(S, b, float(d[0]), float(d[1]), st >= (DirBeamMove.cfg().stageTicks as Array).size())   # brief 6: the beam as a stream of segments (Simulation's SimBeamSeg)
@@ -314,8 +314,8 @@ static func _scale(S: SimState, A) -> float:
 	return m
 
 
-## M3: a computer told of a beam coming steps out of it when its draw said so: LT's dash across the beam's line, away from it, until it is
-## clear or the beam is gone.
+## M3: a computer told of a beam coming steps out of it when its draw said so (fire: its level's dashOut, ai.json levels, the one
+## dash-out chance, a seeker's sidestep's too): LT's dash across the beam's line, away from it, until it is clear or the beam is gone.
 static func aiStepOut(S: SimState, f, i) -> bool:
 	if not on():
 		return false

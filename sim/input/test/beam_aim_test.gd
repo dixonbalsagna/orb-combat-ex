@@ -29,6 +29,7 @@ func _init() -> void:
 	_flick()
 	_bounce()
 	_toggle_and_inert()
+	_strike_key_let_go()
 	_sw(true, false)
 	_off_is_the_old_stream()
 	print("beam_aim_test: %d checks, %d failed" % [checks, fails])
@@ -228,6 +229,81 @@ func _toggle_and_inert() -> void:
 	ok(not thrown, "cancel: a cancelled charge is not thrown")
 	var res: Dictionary = _play(_hold(180.0, 20))
 	ok(_sdist(res["rel_aim"], 16) <= 1, "next hold: a new direction after the old one is its own (got %d)" % res["rel_aim"])
+
+
+## A strike KEY (a press with no push: the shared keyboard's, a pad's strike button) with its direction let go before the key: the shown aim stays on that direction, not sector 0 (which is also "right").
+func _strike_key_let_go() -> void:
+	for row in [[0.0, 1.0, 8, "up"], [-1.0, 0.0, 16, "left"], [0.0, -1.0, 24, "down"]]:
+		var r: SimStrikeRead = SimStrikeRead.new()
+		var kept: bool = true
+		var rel: int = -1
+		for t in range(80):
+			var v: Vector2 = Vector2(row[0], row[1]) if t >= 2 and t < 30 else Vector2.ZERO
+			r.step(v.x, v.y, 0, t, t, 0, t >= 2 and t < 60)
+			if t >= 10 and t < 60 and r.aim != int(row[2]):
+				kept = false
+			if r.release:
+				rel = r.aim
+			r.clear_edges()
+		ok(kept and rel == int(row[2]), "strike key: %s held then let go 30 ticks early: the shown aim stays and the throw is %d (kept %s, got %d)" % [row[3], row[2], str(kept), rel])
+	# a new push with no direction starts with no aim: nothing is carried over from the last one
+	var r2: SimStrikeRead = SimStrikeRead.new()
+	var after: Array = []
+	for t in range(80):
+		var up: bool = t >= 2 and t < 20
+		var again: bool = t >= 40 and t < 70
+		r2.step(0.0, 1.0 if up else 0.0, 0, t, t, 0, up or again)
+		if again:
+			after.append(r2.aim)
+		r2.clear_edges()
+	ok(after.max() == 0, "strike key: the next push, with no direction, has no aim (%s)" % str(after.max()))
+	# through the hub and the director: the shared keyboard, up and B held, up let go early: the aim the director shows stays up
+	DirStick.setForce(1)
+	var hub := SimInputHub.new()
+	hub.set_humans(true, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false})
+	for _t in range(5):
+		SimCore.step(S, [null, null])
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	var x1: float = SimWrap.wrap(A.x - 900.0)
+	A.y = maxf(WorldTerrain.groundY(S, A.x), WorldTerrain.groundY(S, x1)) + 600.0
+	D.y = A.y
+	D.x = x1
+	A.ki = 100.0
+	var shown: Array = []
+	for t in range(60):
+		if t == 4:
+			hub.key("KeyE", true)
+		if t == 10:
+			hub.key("KeyW", true)
+			hub.key("KeyB", true)
+		if t == 30:
+			hub.key("KeyW", false)
+		var i0: SimIntent = hub.intent(0)
+		var i1: SimIntent = hub.intent(1)
+		if SimCore.step(S, [i0, i1]):
+			hub.consumed()
+		if t >= 34:
+			shown.append(DirBeamAim.aimDeg(A))
+		S.out.fx.clear()
+	SimCore.dispose(S)
+	DirStick.setForce(-1)
+	var all_up: bool = true
+	for d in shown:
+		all_up = all_up and not is_nan(d) and absf(d - 90.0) < 0.5
+	ok(DirBeamAim.on() and all_up, "strike key, live: the director's shown aim stays up (90 degrees) after the direction is let go: %s" % str(shown.slice(0, 3)))
+	# switch off: the old stream, a key held with no direction reads 0
+	_sw(true, false)
+	var r3: SimStrikeRead = SimStrikeRead.new()
+	var last: int = -1
+	for t in range(40):
+		r3.step(0.0, 1.0 if t < 20 else 0.0, 0, t, t, 0, true)
+		last = r3.aim
+		r3.clear_edges()
+	ok(last == 0, "strike key: with the switch off, as before (0) (%d)" % last)
+	_sw(true, true)
 
 
 func _off_is_the_old_stream() -> void:

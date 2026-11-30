@@ -18,7 +18,7 @@ extends SceneTree
 ##   - N1 (Game Design): firing back 15 ticks after beam_coming from 1,500, 3,000 and 4,000 starts a struggle each time (a lit beam is
 ##     met), at the middle plus power's head start (the point from the first tick; VFX draws the knot's slide), beam_meet keeping the
 ##     raw meeting place; holding alone then beats Easy at least 70 in 100; the
-##     computer fires back at its level's aiFireBack and steps out of the rest at aiStepOut
+##     computer fires back at its level's aiFireBack and steps out of the rest at its level's dashOut (ai.json)
 ##   - N1 on the old fire-back (Game Design, 2026-11-28): the stick's fire-back at today's travelling beam starts at the middle plus
 ##     power's head start, answered early or late; holding alone then beats Easy at least 70 in 100
 ##   - the face-button layout's steady push: a script that only holds X beats Easy as one holding the stick does; two holding at equal
@@ -626,7 +626,9 @@ func _init() -> void:
 	ok(bool(bStun.pass) and not bool(bStun.touch) and (bStun.ticks as Array).size() > 0 and int(bStun.ticks[0]) >= int(bStun.can) - 1 and bStun.out == "PART" and not bool(bStun.launched), "... with the rival in a blow's stun the front passes, his ticks count from when he can act (%d, the first at %d), and there's no launch (%s)" % [int(bStun.can), int(bStun.ticks[0]) if not (bStun.ticks as Array).is_empty() else -1, bStun.out])
 	ok(bool(bDash.pass) and (bDash.ticks as Array).size() <= 2 and float(bDash.dmg) < 0.25 * float(bStun.dmg) + 1.0, "... and dashing out the tick he can act he takes only the ticks before it (%d, %.1f)" % [(bDash.ticks as Array).size(), float(bDash.dmg)])
 	# --- M3: the computer steps out
-	var so: Dictionary = DirBeamSpace.cfg().get("aiStepOut", {})
+	var so: Dictionary = {}
+	for lk in ["easy", "medium", "hard"]:
+		so[lk] = float(DirAI.skill().levels[lk].get("dashOut", 0.0))   # the step out's chance: ai.json levels dashOut, the seeker sidestep's too
 	var steps: Array = []
 	var acr: Array = []
 	var hitsL: Array = []
@@ -649,13 +651,13 @@ func _init() -> void:
 		acr.append(ac)
 		backs.append(bk)
 		hitsL.append(int(hist.get("HIT", 0)) + int(hist.get("STRUGGLE", 0)) * 0)
-		print("      a stage-2 beam at the computer (%s, aiFireBack %.2f, aiStepOut %.2f), %d tries: it fires back in %d, steps out in %d (dashing across the line in %d); how it ended %s" % [lvl, float(fbk.get(lvl, 0.0)), float(so.get(lvl, 0.0)), m3Tries, bk, st, ac, str(hist)])
+		print("      a stage-2 beam at the computer (%s, aiFireBack %.2f, dashOut %.2f), %d tries: it fires back in %d, steps out in %d (dashing across the line in %d); how it ended %s" % [lvl, float(fbk.get(lvl, 0.0)), float(so.get(lvl, 0.0)), m3Tries, bk, st, ac, str(hist)])
 	DirAI.level = ""
 	var near: bool = true
 	for k in range(3):
 		var lk: String = ["easy", "medium", "hard"][k]
 		near = near and absf(float(steps[k]) / float(m3Tries) - (1.0 - float(fbk.get(lk, 0.0))) * float(so.get(lk, 0.0))) <= 0.2 and absf(float(backs[k]) / float(m3Tries) - float(fbk.get(lk, 0.0))) <= 0.2
-	ok(int(steps[0]) < int(steps[1]) and int(steps[1]) < int(steps[2]) and near and int(acr[0]) == int(steps[0]) and int(acr[1]) == int(steps[1]) and int(acr[2]) == int(steps[2]) and int(hitsL[0]) >= int(hitsL[2]) and lates == 0, "M3 and N1 (%d steps back inside the lit beam after its front stopped): the computer fires back first at its level's aiFireBack (Easy %d, Medium %d, Hard %d of 40) and steps out of the rest at aiStepOut (%d, %d, %d), each step with LT's dash across the beam's line; it takes the whole of it no more often the higher its level (%d, %d, %d)" % [lates, int(backs[0]), int(backs[1]), int(backs[2]), int(steps[0]), int(steps[1]), int(steps[2]), int(hitsL[0]), int(hitsL[1]), int(hitsL[2])])
+	ok(int(steps[0]) < int(steps[1]) and int(steps[1]) < int(steps[2]) and near and int(acr[0]) == int(steps[0]) and int(acr[1]) == int(steps[1]) and int(acr[2]) == int(steps[2]) and int(hitsL[0]) >= int(hitsL[2]) and lates == 0, "M3 and N1 (%d steps back inside the lit beam after its front stopped): the computer fires back first at its level's aiFireBack (Easy %d, Medium %d, Hard %d, of %d each) and steps out of the rest at its level's dashOut (%d, %d, %d), each step with LT's dash across the beam's line; it takes the whole of it no more often the higher its level (%d, %d, %d)" % [lates, int(backs[0]), int(backs[1]), int(backs[2]), m3Tries, int(steps[0]), int(steps[1]), int(steps[2]), int(hitsL[0]), int(hitsL[1]), int(hitsL[2])])
 	# --- C5
 	ok(_chargeBeam(), "grabCharge C5: a beam's touch ends a charge in place")
 	# --- N1: the player's fire-back

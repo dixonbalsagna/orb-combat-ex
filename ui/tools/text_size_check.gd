@@ -2,6 +2,7 @@ extends SceneTree
 ## The Text size option (Settings, Normal 1.0 / Large 1.25 / Larger 1.5; UiText.size_mult): at the PC sizes, at each step, every screen that plans its own text still fits, so nothing is cut and no line ends in "...".
 ## It plans each screen the way hud_check does (UiLayout.compute, then the widget's plan) and asks the plan's own `fits`, plus the screen-specific rules: the Settings help is whole, the start menu's controls
 ## stay 48 dp targets, every text is at or above the floor of the step. Also: a larger step never draws a text smaller than a smaller one, and the option round-trips through the saved options.
+## "Inside its card": a screen with one card keeps every line on it. The Rail's Settings is four places (the tab bar, the rows' panel, the help card, the button hints along the bottom): every line lies in one of them.
 ## Usage (repo root): godot --headless --path . --script res://ui/tools/text_size_check.gd
 
 const SIZES: Array = [[Vector2(1280, 720), 1.0], [Vector2(1280, 800), 1.0], [Vector2(1920, 1080), 1.0], [Vector2(3840, 2160), 1.0]]
@@ -79,8 +80,16 @@ func _match_lines(sz: Vector2i, scn: String, secs: float, step: float) -> Dictio
 	return out
 
 
-## Draw with `fn(canvas)` and check that every line it draws lies inside `card` (so none is cut off by the card's edge, and none is drawn over the edge).
-func _drawn(tag: String, card: Rect2, fn: Callable) -> void:
+## The places a Settings plan draws text in: its card, or for the Rail the tab bar, the rows' panel, the help card and the hint strip below them.
+func _settings_areas(p: Dictionary, vp: Vector2) -> Array:
+	var card: Rect2 = p["card"]
+	if not bool(p.get("rail", false)):
+		return [card]
+	return [card, p["bar"], p["help_card"], Rect2(0.0, card.end.y, vp.x, vp.y - card.end.y)]
+
+
+## Draw with `fn(canvas)` and check that every line it draws lies inside one of `areas` (so none is cut off by a card's edge, and none is drawn over the edge).
+func _drawn(tag: String, areas: Array, fn: Callable) -> void:
 	var pr := Probe.new()
 	pr.size = Vector2(4000, 2400)
 	pr.fn = fn
@@ -97,10 +106,10 @@ func _drawn(tag: String, card: Rect2, fn: Callable) -> void:
 	var first: String = ""
 	for b in seen:
 		var r: Rect2 = b["rect"]
-		if not card.grow(2.0).encloses(r):
+		if not areas.any(func(a): return (a as Rect2).grow(2.0).encloses(r)):
 			bad += 1
 			if first == "":
-				first = "'%s' %s outside the card %s" % [str(b["text"]).left(40), str(r), str(card)]
+				first = "'%s' %s outside %s" % [str(b["text"]).left(40), str(r), str(areas)]
 	_ok(seen.size() > 0 and bad == 0, "%s: every line drawn lies inside the card (%d lines, %d outside; %s)" % [tag, seen.size(), bad, first])
 
 
@@ -137,18 +146,27 @@ func _run() -> void:
 			for cfg2 in [{"players": 1, "p1": "kb", "p2": "kb", "ai_level": "medium"}, {"players": 2, "p1": "pad", "p2": "kb", "ai_level": "medium"}]:
 				for mid2 in [false, true]:
 					var mp2: Dictionary = UiMenu.plan(sz, lay.s, dpv, false, {"focus": 0, "cfg": cfg2, "mid_match": mid2, "safe": lay.safe, "pad_missing": false, "not_now": not mid2})
-					await _drawn("%s: start menu draw (%d players, mid %s)" % [tag, int(cfg2["players"]), str(mid2)], mp2["card"], func(ci): UiMenu.draw(ci, mp2))
+					await _drawn("%s: start menu draw (%d players, mid %s)" % [tag, int(cfg2["players"]), str(mid2)], [mp2["card"]], func(ci): UiMenu.draw(ci, mp2))
 			var dopts: Dictionary = UiData.option_defaults()
+			var longest: int = 0   # the row with the longest help is drawn as well
+			var all_rows: Array = UiSettings.rows()
+			for i in range(all_rows.size()):
+				if str(all_rows[i].get("help", "")).length() > str(all_rows[longest].get("help", "")).length():
+					longest = i
 			for dev2 in ["kbd", "pad"]:
-				for fi in [1, 9, 15, 20, 32]:
+				for fi in [1, 9, 15, 20, 32, longest]:
 					var sp2: Dictionary = UiSettings.plan(sz, lay.s, dpv, false, {"focus": fi, "scroll": 0.0, "device": dev2}, dopts)
-					await _drawn("%s: Settings draw (row %d, %s)" % [tag, fi, dev2], sp2["card"], func(ci): UiSettings.draw(ci, sp2, dopts))
+					await _drawn("%s: Settings draw (row %d, %s)" % [tag, fi, dev2], _settings_areas(sp2, sz), func(ci): UiSettings.draw(ci, sp2, dopts))
+					if bool(sp2.get("rail", false)):
+						var screen := Rect2(Vector2.ZERO, sz)
+						var hc: Rect2 = sp2["help_card"]
+						_ok(screen.encloses(sp2["bar"]) and screen.encloses(sp2["card"]) and screen.encloses(hc) and hc.end.y <= (sp2["card"] as Rect2).end.y + 0.5, "%s: Settings (row %d, %s): the bar, the panel and the help card are on screen and the help card ends no lower than the panel" % [tag, fi, dev2])
 			for ps2 in [{}, {"two": true}, {"confirm": true}, {"over": true}]:
 				var pp2: Dictionary = UiPause.plan(sz, lay.s, dpv, false, ps2)
-				await _drawn("%s: pause menu draw %s" % [tag, str(ps2)], pp2["card"], func(ci): UiPause.draw(ci, pp2))
+				await _drawn("%s: pause menu draw %s" % [tag, str(ps2)], [pp2["card"]], func(ci): UiPause.draw(ci, pp2))
 			for gate2 in [false, true]:
 				var np2: Dictionary = UiNotice.plan(sz, lay.s, dpv, false, {"focus": -1, "gate": gate2, "safe": lay.safe})
-				await _drawn("%s: notice draw (gate %s)" % [tag, str(gate2)], np2["card"], func(ci): UiNotice.draw(ci, np2))
+				await _drawn("%s: notice draw (gate %s)" % [tag, str(gate2)], [np2["card"]], func(ci): UiNotice.draw(ci, np2))
 			# Settings: every row focused, the foot follows its help.
 			var rws: Array = UiSettings.rows()
 			var worst_foot: int = 0
@@ -161,6 +179,17 @@ func _run() -> void:
 					if sz.y >= 720.0:
 						_ok(int(sp["help_lines"]) >= hl.size(), "%s: row %d (%s): the whole help shows in the foot, no '...' (%d lines needed, %d shown)" % [tag, i, str(rws[i].get("key", "")), hl.size(), int(sp["help_lines"])])
 					worst_foot = maxi(worst_foot, int(sp["help_lines"]))
+			# The keyboard's own words for the beam struggle push are longer than the controller's: the whole of them shows too.
+			for kl in ["kb-solo", "kb-shared-p1"]:
+				UiSettings.keys_for = [kl, ""]
+				var kr: Array = UiSettings.rows()
+				for i in range(kr.size()):
+					if str(kr[i].get("key", "")) != "struggle_push":
+						continue
+					var kp: Dictionary = UiSettings.plan(sz, lay.s, dpv, false, {"focus": i, "scroll": 0.0}, {})
+					var kh: PackedStringArray = UiText.wrap(str(kr[i]["help"]), int(kp["fs_small"]), (kp["footer"] as Rect2).size.x)
+					_ok(bool(kp["fits"]) and str(kr[i]["help"]).contains("press") and (sz.y < 720.0 or int(kp["help_lines"]) >= kh.size()), "%s: Settings shows the whole keyboard help for the struggle push on %s (%d lines needed, %d shown)" % [tag, kl, kh.size(), int(kp["help_lines"])])
+			UiSettings.keys_for = ["", ""]
 			# The pause menu, the match-over card, the confirm card, two players.
 			for ps in [{}, {"two": true}, {"confirm": true}, {"over": true}]:
 				var pp: Dictionary = UiPause.plan(sz, lay.s, dpv, false, ps)

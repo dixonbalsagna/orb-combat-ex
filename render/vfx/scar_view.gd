@@ -3,7 +3,8 @@ extends MultiMeshInstance3D
 ## The scars the beams leave in the air for one pane (render/vfx/beam_scar.gd, shaders/beam_scar.gdshader, docs/vfx/beam-scar.md): one quad along each beam's line, one MultiMesh and one draw call,
 ## in the world behind the fighters' plane (a scar never covers a fighter: Orb, nothing obscures the fighters). A child of the trail view, like the shots view. Reads only.
 
-const CAP: int = 12
+const CAP: int = 144                # a straight beam's scar is one strip; a stream's is PIECES of them along its line
+const PIECES: int = 12
 const STRIDE: int = 20
 const Z_BACK: float = -3.0          # behind the fighters' plane (0), in front of the dust and the terrain
 
@@ -47,6 +48,9 @@ func update(hub: VfxHub, cam_x: float, zoom: float) -> void:
 			break
 		if s.reach < 2.0 or s.keep < 0.1:
 			continue
+		if s.path.size() > 1:
+			n = _stream(n, s, sc.clock, cam_x, zoom)
+			continue
 		var hw: float = VfxBeamScar.half_width(s, zoom) * s.keep
 		var hwmax: float = hw / 0.8
 		var a := Vector2(SimWrap.sdx(cam_x, s.ox), s.oy)
@@ -69,6 +73,38 @@ func update(hub: VfxHub, cam_x: float, zoom: float) -> void:
 	multimesh.visible_instance_count = n
 	if n > 0:
 		multimesh.buffer = _buf
+
+
+## A stream's scar: strips along its line, the age running on from one to the next, so it burns and heals as one scar.
+func _stream(n: int, s, clock: float, cam_x: float, zoom: float) -> int:
+	var total: float = VfxBeamStream.length_of(s.path)
+	if total < 2.0:
+		return n
+	var pts: PackedVector2Array = VfxBeamStream.resample(s.path, PIECES + 1)
+	var hw: float = VfxBeamScar.half_width(s, zoom) * s.keep
+	var hwmax: float = hw / 0.8
+	var col: Color = VfxAura.lane_color(s.hex)
+	var rim: float = clampf(VfxBeamScar.p("rim_px") / maxf(zoom * hwmax, 0.05), 0.04, 0.6)
+	var age0: float = clock - VfxBeamScar.burn_time(s, 0.0)
+	var slope: float = maxf(s.life - 0.4, 0.05) / maxf(s.len, 1.0)
+	var base := Vector2(SimWrap.sdx(cam_x, s.ox), s.oy)
+	var run: float = 0.0
+	for k in range(PIECES):
+		var d: Vector2 = pts[k + 1] - pts[k]
+		var l: float = d.length()
+		if l < 0.5 or n >= CAP:
+			continue
+		var u: Vector2 = d / l
+		var side := Vector3(u.y, -u.x, 0.0)
+		var z0: float = s.zs * pts[k].length()
+		var dir := Vector3(d.x, d.y, s.zs * pts[k + 1].length() - z0)
+		var l3: float = dir.length()
+		var dn: Vector3 = dir / l3
+		var c := Vector3(base.x + pts[k].x + dir.x * 0.5, base.y + pts[k].y + dir.y * 0.5, Z_BACK + s.oz + z0 + dir.z * 0.5)
+		_put(n, dn * l3, side * (2.0 * hwmax), side.cross(dn), c, Color(col.r, col.g, col.b, rim), Color(age0 - run * slope, slope, s.seed, l3))
+		run += l
+		n += 1
+	return n
 
 
 func _put(i: int, bx: Vector3, by: Vector3, bz: Vector3, c: Vector3, col: Color, cu: Color) -> void:

@@ -28,6 +28,8 @@ var _pool: Array = []          # AudioStreamPlayer2D
 var _meta: Array = []          # per player: {priority, group, t}
 var _tweens: Array = []        # per player: the tween moving a looped voice, or null
 var _listener: AudioListener2D
+var music: AudioMusic = null      # the music player (audio_music.gd): only while data/music.json is enabled
+static var _screen: String = "menu"   # what music_screen last said, for a player made later
 var _clock: float = 0.0
 var _duck: Dictionary = {}     # bus name -> {db, until}: a bus held down for a moment by a cue
 var _base_db: Dictionary = {}  # bus name -> its level in mix.json
@@ -60,6 +62,8 @@ func _ready() -> void:
 		if b.has("lowpass_hz"):
 			_lowpass[String(b.name)] = float(b.lowpass_hz)
 	_inst = self
+	if bool(AudioBank.load_json(AudioMusic.PATH).get("enabled", false)):
+		add_music()
 	var w := AudioWeb.new()
 	if w.install():
 		web = w
@@ -123,6 +127,24 @@ func feed_group(group: String) -> bool:
 				tw.tween_property(_pool[i], "volume_db", float(_meta[i].get("level", -12.0)), 0.12)
 				_tweens[i] = tw
 	return found
+
+
+## Make the music player (once). _ready does it when the data says; a tool may ask for it.
+func add_music() -> void:
+	if music != null:
+		return
+	music = AudioMusic.new()
+	music.screen = _screen
+	add_child(music)
+
+
+## Which music the screen wants: "menu" (the start menu is up) or "fight". UI calls it; safe before there is any audio.
+static func music_screen(name: String) -> void:
+	if name != "menu" and name != "fight":
+		return
+	_screen = name
+	if _inst != null and is_instance_valid(_inst) and _inst.music != null:
+		_inst.music.set_screen(name)
 
 
 ## Whether a pool slot is sounding: its Godot player is playing, or the page is playing its one-shot (until the time it was started for).
@@ -212,8 +234,8 @@ func _hold_down(bus: String, db: float, ms: int) -> void:
 
 ## The player's volume (UI's Settings screen): a trim in dB per group of buses, on top of mix.json's levels and any
 ## ducking, so a duck's release comes back to the player's level. "master" is Godot's Master bus. Set before the buses
-## exist (saved settings load first), it applies when setup_buses makes them. Music has no group yet.
-const USER_GROUPS := {"master": ["Master"], "effects": ["Sfx", "SfxMuffled", "Alert", "Ambience"], "voice": ["Voice", "VoiceMuffled"]}
+## exist (saved settings load first), it applies when setup_buses makes them.
+const USER_GROUPS := {"master": ["Master"], "effects": ["Sfx", "SfxMuffled", "Alert", "Ambience"], "voice": ["Voice", "VoiceMuffled"], "music": ["Music"]}
 const MUTE_DB := -80.0
 static var _user_db: Dictionary = {}     # group -> dB (0 = mix.json's level)
 static var _mix_db: Dictionary = {}      # bus name -> its mix.json level, so a trim never compounds
@@ -327,6 +349,8 @@ func status_line() -> String:
 	for i in range(AudioServer.bus_count):
 		levels.append("%s %.0f%s" % [AudioServer.get_bus_name(i), AudioServer.get_bus_volume_db(i), " MUTED" if AudioServer.is_bus_mute(i) else ""])
 	s += " | buses " + ", ".join(levels)
+	if music != null:
+		s += " | " + music.status()
 	if OS.has_feature("web"):
 		# The engine's own context is not a global of the page; the page shell keeps a reference to every AudioContext it is made
 		# (docs/audio/pending/audio-resume/shell-snippet.js) and answers for them: the state, the clock, the rate and the output latency.
@@ -362,6 +386,13 @@ func distance_db(dist: float) -> float:
 ## Play a cue for a camera at cam_x with zoom pixels per world unit. Returns true if a voice took it.
 func play(cue: AudioCues.Cue, cam_x: float, zoom: float = 1.0) -> bool:
 	bank.last_ask_ms = Time.get_ticks_msec()      # the cue traffic: the warm-up's budget reads it when the host has not said
+	if not cue.music.is_empty():
+		if music == null:
+			return false
+		music.apply(cue.music)
+		if cue.music.has("duck_ms"):
+			_hold_down("Music", float(cue.music.duck_db), int(cue.music.duck_ms))
+		return true
 	if cue.sound == "" and cue.stop_group != "":
 		return stop_group(cue.stop_group, cue.fade_ms)
 	if web != null and web.blocked() and not cue.update and not cue.loop:

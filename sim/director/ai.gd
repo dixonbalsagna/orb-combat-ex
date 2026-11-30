@@ -60,6 +60,8 @@ static func aiInput(S: SimState, f) -> void:
 		return   # 2v2: a beam of the other fight has it first on its line: it dodges
 	if DirBeamSpace.aiStepOut(S, f, i):
 		return   # the beam trial (M3): a beam coming at it, and it steps out
+	if DirShotDodge.aiSidestep(S, f, i):
+		return   # ballistic shots: a seeker coming at it, and it sidesteps with LT (ai.json levels dashOut)
 	if DirOutside.aiRescue(S, f, i):
 		return   # 2v2: its partner in the other fight is on the brink: it comes
 	if DirBeamMove.aiHolding(S, f, i):

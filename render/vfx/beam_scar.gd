@@ -23,6 +23,8 @@ class Scar:
 	var seed: float = 0.0
 	var who = null             # the fighter whose beam it is
 	var keep: float = 1.0      # the ring's turn: the share of its width kept (VfxHub._arena_turn)
+	var path := PackedVector2Array()   # a stream's scar (beam_stream.gd): the line it left, from the hand, in units from the origin; empty for a straight beam's
+	var burning: bool = false  # ... its pour has ended, so the tail is leaving the hand and the line behind it is being burned
 
 var list: Array = []         # Scar, oldest first
 var made: int = 0            # counters, for the tests
@@ -56,6 +58,10 @@ func step(S: SimState) -> void:
 	clock = S.T
 	var seen: Dictionary = {}
 	for b in S.beams:
+		if VfxBeamStream.on(b):
+			seen[b.get_instance_id()] = true
+			_step_stream(S, b)
+			continue
 		if float(b.len) < 1.0 or b.get("clashing") == true:
 			continue      # a beam in space whose front met another's is not drawn as itself (the struggle draws it to the knot), so it leaves no scar of its own
 		var id: int = b.get_instance_id()
@@ -83,6 +89,8 @@ func step(S: SimState) -> void:
 	for id in _by_id.keys():
 		if not seen.has(id):
 			_by_id[id].ended = true
+			if not _by_id[id].path.is_empty() and not _by_id[id].burning:
+				_burn(_by_id[id])
 			if not list.has(_by_id[id]):
 				_by_id.erase(id)       # a scar the ring's turn dropped (or one already healed): its beam is gone, forget it
 	# healed all along: the oldest point of a scar is its firer's end, the newest its far end
@@ -104,6 +112,52 @@ func step(S: SimState) -> void:
 				_by_id.erase(id)
 				break
 		list.remove_at(0)
+
+
+## A stream's scar. While it pours its tail is at the hand and nothing is burned: the scar's line follows the chain. When the pour ends (or a struggle takes the beam) the line is set and the tail burns it from the
+## hand outward at the beam's speed; the front's later flight is added to the end of it.
+func _step_stream(S: SimState, b) -> void:
+	var id: int = b.get_instance_id()
+	var sc: Scar = _by_id.get(id)
+	var chain: Array = VfxBeamStream.drawn_pieces(b)
+	if sc == null:
+		if chain.is_empty():
+			return
+		sc = Scar.new()
+		sc.ox = float(b.ox)
+		sc.oy = float(b.oy)
+		sc.oz = float(b.oz)
+		sc.zs = float(b.zs)
+		sc.w = float(b.w)
+		sc.hex = String(b.col)
+		sc.seed = fposmod(float(made) * 0.6180339 + 0.17, 1.0)
+		sc.who = b.A
+		sc.t_fire = 1.0e12      # nothing is burned yet
+		_by_id[id] = sc
+		list.append(sc)
+		made += 1
+	var speed: float = maxf(float(b.sv) / SimConst.DT, 1.0)
+	if not sc.burning:
+		if not chain.is_empty():
+			sc.path = chain[0]
+		sc.len = VfxBeamStream.length_of(sc.path)
+		sc.reach = sc.len
+		sc.life = 0.4 + maxf(sc.len / speed, 0.05)
+		if int(b.emitLeft) <= 0 or b.clashing:
+			_burn(sc)
+	elif not b.clashing and b.seg.size() >= VfxBeamStream.STRIDE and not sc.path.is_empty():
+		var front := Vector2(b.seg[0], b.seg[1])
+		var last: Vector2 = sc.path[sc.path.size() - 1]
+		if front.length() > last.length() + 40.0:
+			sc.path.append(front)
+			sc.len += last.distance_to(front)
+			sc.reach = sc.len
+			sc.life = 0.4 + sc.len / speed       # the tail's pace is the same however long the line grows
+
+
+func _burn(sc: Scar) -> void:
+	sc.burning = true
+	sc.t_fire = clock - 0.4
 
 
 ## The sim clock at which the tail passes distance s along the scar's beam.

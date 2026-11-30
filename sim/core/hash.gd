@@ -13,6 +13,8 @@ const BUILDING: Array = ["x", "w", "h", "maxhp", "hp", "alive", "kind", "pop", "
 const SHOT: Array = ["id", "owner", "kind", "mode", "x", "y", "z", "vx", "vy", "tgt", "left", "total", "x0", "y0", "px", "py", "power", "dmg", "group", "deflected", "fresh", "dead", "passed", "ax", "ay", "arc", "lastB", "wild", "safe", "safeT", "arm", "fuse", "ground"]
 const TREE: Array = ["x", "h", "alive", "burn"]
 const BEAM: Array = ["ox", "oy", "ux", "uy", "len", "p", "t", "life", "w", "variant", "col", "pw", "struck", "sf", "cap", "levelled", "oz", "zs"]
+## The beam in space (Encounter's trial, DirBeamSpace): its front, its touch and its hold, hashed only on a trial beam (sv > 0).
+const BEAM_SPACE: Array = ["sv", "hw", "stage", "touched", "dealt", "whole", "holdT", "hitAny", "passed", "clashing", "off", "reachS"]
 const SLIDE: Array = ["x0", "x1", "hw", "depth", "energy", "t", "owner", "surface", "pop", "z0", "z1"]
 const CRATER: Array = ["x", "y", "r", "depth", "rim", "energy", "cause", "owner", "t", "skid", "sdepth", "special"]
 const PART: Array = ["type", "x", "y", "vx", "vy", "life", "age", "grav", "drag", "size", "col", "r", "gr", "face"]
@@ -307,6 +309,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 			out.append(float(b.cross))
 			out.append(b.first)
 			out.append(b.stopAt)
+		if b.sv > 0.0:   # the beam in space: only on a trial beam, so a match without the trial hashes as before
+			_obj(out, b, BEAM_SPACE)
 	for i in range(S.deform.size()):
 		out.append(S.deform[i])
 	if S.depthOn:   # T: the depth rows (their non-zero columns), only when depth is on, so a match without depth hashes as before

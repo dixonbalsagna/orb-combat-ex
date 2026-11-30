@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "note": "The music system (docs/audio/music-system.md; audio/audio_score.gd reads the match, audio/audio_music.gd plays). `enabled` false: nothing is loaded, made or heard. Each cue's file is looked for as <name>.ogg, .wav or .mp3 in user://music/ (a built game: drop a file there, no rebuild), then res://audio/music/tracks/ (the project), then the placeholder in res://audio/music/placeholder/ (our own, made by code written with AI; audio/tools/render_music_placeholders.gd). fight_intense is a second layer played in step with fight: it is used only if it comes from the same place as fight. gain_db is the track's level on the Music bus (mix.json); loop_start_s and loop_end_s (0 = the whole file) set a loop inside a longer take.",
+  "enabled": false,
+  "folders": {"user": "user://music/", "tracks": "res://audio/music/tracks/", "placeholder": "res://audio/music/placeholder/"},
+  "cues": {
+    "menu": {"gain_db": -5.0, "loop": true, "loop_start_s": 0.0, "loop_end_s": 0.0},
+    "fight": {"gain_db": -7.0, "loop": true, "loop_start_s": 0.0, "loop_end_s": 0.0},
+    "fight_intense": {"gain_db": -5.0, "loop": true, "loop_start_s": 0.0, "loop_end_s": 0.0},
+    "start": {"gain_db": -4.0, "loop": false, "loop_start_s": 0.0, "loop_end_s": 0.0},
+    "end": {"gain_db": -4.0, "loop": false, "loop_start_s": 0.0, "loop_end_s": 0.0}
+  },
+  "intensity": {
+    "struggle": 1.0,
+    "finisher": 1.0,
+    "transform": 0.9,
+    "transform_s": 6.0,
+    "brink": 0.85,
+    "low_health": 0.65,
+    "low_health_below": 0.35,
+    "step": 0.05,
+    "rise_s": 0.8,
+    "fall_s": 4.0,
+    "solo_boost_db": 2.0
+  },
+  "fade": {"screen_s": 0.8, "end_s": 1.2, "start_delay_s": 0.0},
+  "duck": {
+    "ko": {"db": -8.0, "ms": 1600},
+    "finisher": {"db": -6.0, "ms": 1500},
+    "transform": {"db": -6.0, "ms": 1200}
+  }
+}

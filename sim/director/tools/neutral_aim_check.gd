@@ -1,0 +1,146 @@
+extends SceneTree
+## A beam fired with no direction goes at the rival (DirBeamAim.holding; Controls' record docs/controls/runs/f6a728cb/). The stick's sector 0 is
+## both "right" and "no direction"; with no direction locked at the hold's start (rsDir 0) and the stick at rest (rsAim 0) it is no aim, a shot
+## at him, whichever side he's on. With beamPlays.front.aim on (main), through the real input hub, rival 12 bodies away in the air. Rows:
+##   - the shared keyboard's two halves, the strike key held with no direction: at him with the rival on either side (no beam_wide, the window
+##     opens), and the held aim stays none;
+##   - a pad (Arena, the strike button bound to R3 in Remap: Accessibility's one-stick form), the left stick at rest: the same;
+##   - the negative controls, a real aim still goes where it's aimed: the movement held away from a rival on the left (keyboard), and a pad's
+##     right stick pushed right (sector 0 with a direction) at a rival on the left, both wide; the right stick pushed toward him, at him;
+##   - front.aim off: nothing is aimed, nothing goes wide.
+##   godot --headless --path . --script res://sim/director/tools/neutral_aim_check.gd
+## Ends on the verdict line "NEUTRAL AIM: N check(s) failed".
+
+var fails: int = 0
+
+
+func ok(c: bool, what: String) -> void:
+	if not c:
+		fails += 1
+	print(("ok    " if c else "FAIL  ") + what)
+
+
+## One beam held 50 ticks and let go. dev: "kb0"/"kb1" (the shared keyboard's halves), "pad" (the strike button, R3), "padrs" (the right stick).
+## dir: "none", "toward", "away". {wide, window, fire, aims: the held aims seen (B_AIM), slot}.
+func _beam(dev: String, rivalLeft: bool, dir: String) -> Dictionary:
+	var hub := SimInputHub.new()
+	hub.set_humans(true, true)
+	var slot: int = 0
+	if dev == "kb1":
+		slot = 1
+	elif dev == "pad" or dev == "padrs":
+		hub.pad_button(0, "rb", true)   # the pad joins and holds the energy layer
+		slot = hub.slot_pad.find(0)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"v2": [true, true], "intro": false})
+	for _t in range(5):
+		SimCore.step(S, [null, null])
+	var A = S.fighters[slot]
+	var D = S.fighters[1 - slot]
+	var off: float = -12.0 * 75.0 if rivalLeft else 12.0 * 75.0
+	var x1: float = SimWrap.wrap(A.x + off)
+	A.y = maxf(WorldTerrain.groundY(S, A.x), WorldTerrain.groundY(S, x1)) + 600.0
+	D.y = A.y
+	D.x = x1
+	for f in [A, D]:
+		f.ki = 100.0
+		f.vx = 0.0
+		f.vy = 0.0
+	S.out.fx.clear()
+	var keys: Dictionary = {"kb0": {"mode": "KeyE", "strike": "KeyB", "left": "KeyA", "right": "KeyD"}, "kb1": {"mode": "KeyO", "strike": "BracketLeft", "left": "KeyJ", "right": "KeyL"}}
+	var sx: float = 0.0   # the direction held, on the screen: -1 left, 1 right
+	if dir != "none":
+		sx = (-1.0 if rivalLeft else 1.0) * (1.0 if dir == "toward" else -1.0)
+	var r := {"wide": false, "window": false, "fire": false, "aims": {}, "slot": slot}
+	for t in range(150):
+		if dev.begins_with("kb"):
+			var k: Dictionary = keys[dev]
+			if t == 4:
+				hub.key(k["mode"], true)
+			if t == 10:
+				if sx != 0.0:
+					hub.key(k["left"] if sx < 0.0 else k["right"], true)
+				hub.key(k["strike"], true)
+			if t == 60:
+				hub.key(k["strike"], false)
+			if t == 64 and sx != 0.0:
+				hub.key(k["left"] if sx < 0.0 else k["right"], false)
+		elif dev == "pad":
+			if t == 10:
+				hub.pad_stick(0, sx, 0.0)
+				hub.pad_button(0, "r3", true)
+			if t == 60:
+				hub.pad_button(0, "r3", false)
+			if t == 64:
+				hub.pad_stick(0, 0.0, 0.0)
+		else:
+			if t == 10:
+				hub.pad_stick_right(0, sx, 0.0)
+			if t == 60:
+				hub.pad_stick_right(0, 0.0, 0.0)
+		var i0: SimIntent = hub.intent(0)
+		var i1: SimIntent = hub.intent(1)
+		if SimCore.step(S, [i0, i1]):
+			hub.consumed()
+		if DirStick._g(A, DirStick.ST_ON) == 3:
+			r.aims[DirBeamAim._g(A, DirBeamAim.B_AIM)] = true
+		for e in S.out.fx:
+			if String(e.type) == "cue" and int(e.actor) == slot:
+				if String(e.kind) == "beam_wide":
+					r.wide = true
+				elif String(e.kind) == "beam_fire":
+					r.fire = true
+			if String(e.type) == "cue" and String(e.kind) == "beam_window":
+				r.window = true
+		S.out.fx.clear()
+	SimCore.dispose(S)
+	return r
+
+
+func _say(dev: String, rivalLeft: bool, dir: String, r: Dictionary) -> String:
+	var aims: Array = (r.aims as Dictionary).keys()
+	aims.sort()
+	return "%s (slot %d), rival %s, %s: fired %s, %s, held aims (sector+1, 0 none) %s" % [dev, int(r.slot), "left" if rivalLeft else "right", "no direction" if dir == "none" else dir, str(r.fire), "WIDE" if r.wide else ("at him (the window opens)" if r.window else "no window"), str(aims)]
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	DirStick.setForce(1)
+	ok(DirBeamAim.on() and DirBeamPlay.stationary(), "front.aim is on (main's data): the beam goes where the stick aims")
+	# The pad's strike button: unbound on Arena by default, bound to R3 in Remap (an optional row), for both slots.
+	SimInputData.clear_overrides()
+	var a: Dictionary = SimInputData.preset("arena")
+	var rb: Dictionary = SimInputRemap.rebind(a, "strike_key", null, 0, ["pad:r3"])
+	ok(bool(rb["ok"]), "Remap binds the pad's strike button to R3")
+	for s in [0, 1]:
+		SimInputData.set_overrides("arena", SimInputRemap.diff(a, rb["preset"]), s)
+	# --- no direction: at him, on either side
+	var allAt: bool = true
+	for dev in ["kb0", "kb1", "pad"]:
+		for left in [true, false]:
+			var r: Dictionary = _beam(dev, left, "none")
+			print("      " + _say(dev, left, "none", r))
+			allAt = allAt and bool(r.fire) and not bool(r.wide) and bool(r.window) and (r.aims as Dictionary).keys() == [0]
+	ok(allAt, "no direction held (the shared keyboard's two halves, the pad's strike button with the left stick at rest): the beam goes at him with the rival on either side, never wide, and the held aim stays none")
+	# --- the negative controls: a real aim still goes where it's aimed
+	var away0: Dictionary = _beam("kb0", true, "away")
+	var away1: Dictionary = _beam("kb1", true, "away")
+	var padAway: Dictionary = _beam("pad", true, "away")
+	var rsRight: Dictionary = _beam("padrs", true, "away")
+	var rsToward: Dictionary = _beam("padrs", true, "toward")
+	for pr in [["kb0", "away", away0], ["kb1", "away", away1], ["pad", "away", padAway], ["padrs", "away", rsRight], ["padrs", "toward", rsToward]]:
+		print("      " + _say(pr[0], true, pr[1], pr[2]))
+	ok(bool(away0.wide) and bool(away1.wide) and bool(padAway.wide), "negative control: the direction held away from a rival on the left (both keyboard halves, and the pad's strike button with the left stick) still aims right, and the beam goes wide")
+	ok(bool(rsRight.wide) and (rsRight.aims as Dictionary).has(1), "negative control: a pad's right stick pushed right (sector 0, with a direction) at a rival on the left is still a real right: it goes wide")
+	ok(bool(rsToward.fire) and not bool(rsToward.wide), "... and pushed toward him, it goes at him")
+	# --- front.aim off
+	DirBeamAim.setForce(0)
+	var offL: Dictionary = _beam("kb0", true, "none")
+	var offA: Dictionary = _beam("kb0", true, "away")
+	DirBeamAim.setForce(-1)
+	print("      front.aim off: " + _say("kb0", true, "none", offL) + "; " + _say("kb0", true, "away", offA))
+	ok(not bool(offL.wide) and not bool(offA.wide) and (offL.aims as Dictionary).keys() == [0] and (offA.aims as Dictionary).keys() == [0], "front.aim off: nothing is aimed and nothing goes wide")
+	SimInputData.clear_overrides()
+	DirStick.setForce(-1)
+	print("NEUTRAL AIM: %d check(s) failed" % fails)
+	quit(1 if fails > 0 else 0)

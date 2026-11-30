@@ -2,6 +2,24 @@
   "_about": "The trial switches of Orb's trial build: switches that are off on main and on in the build Orb plays (node tools/desktop-local-build.mjs --trial). Owner-private only; a testers' package is always exactly main. One row a switch: id, what it is in plain words, owner, and the data key it flips: file (under data/, ui/data/ or audio/data/), path, from (main's value), to (the trial's value); `more` for further keys of the same switch ({path, from, to, file?}); `needs` for rows that must be on with it. A switch has to be a value in a data file: the build reads it back out of the built program, and a constant inside a script cannot be read there. Add a row in the same change that lands the switch; take it out when main turns it on (tools/trial-switches.mjs --check says so). Check: node tools/trial-switches.mjs --check.",
   "rows": [
     {
+      "id": "brawl_hits",
+      "what": "the new hit sounds (heavier, more variety, a launch sound of its own); nobody has heard them yet",
+      "owner": "Audio and Music (docs/audio/brawl-pass.md)",
+      "file": "audio/data/chunk_cues.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "music",
+      "what": "the music (a first pass, nobody has heard it yet): a menu loop, the fight's music following the match, and any tracks dropped into the music folder",
+      "owner": "Audio and Music (docs/audio/music-system.md)",
+      "file": "audio/data/music.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "landmark_swing",
       "what": "taking the fight to the city (brief 3): a launch with no target of its own swings the world toward the biggest landmark you can see behind the fight, a city first, so the fight lands there; never a swing under 20 degrees; holding the stick down keeps the fight where it is",
       "owner": "Encounter (the combat-overhaul directive, section 5)",

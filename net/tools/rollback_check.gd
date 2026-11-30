@@ -13,6 +13,9 @@ extends SceneTree
 ##     [--hash-every=1] [--sparse=K] [--negative-control]
 ##     [--takeover=T [--slot=K] [--by=owner|other|both]] [--drop=F [--slot=K] [--timeout=N]]
 ##     [--ai-level=easy|medium|hard] [--right-stick]
+## --setup=trial plays with every trial switch on, as Orb's trial build has them (net/tools/trial.gd reads tools/trial-switches.json:
+## the beam in space and its stream, grab and charges, ballistic shots, flee, the landmark swing). It counts the streams, grabs and
+## ballistic shots in the straight runs and fails if a kind never happened.
 ## --right-stick turns switches.rightStick on in this process: the bots throw strikes, so the word is on the wire, in every hash, in the straight
 ## run's replay and in its playback.
 ## --delay=auto runs each profile at the delay its handshake agrees (NetLoopback.agree: both peers ping over links of
@@ -76,6 +79,7 @@ const SETUPS: Dictionary = {
 	"together": NetLan.SETUP2X,   # the same with hits across the fights on (--lan-2v2-together)
 	"power": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": true},   # one energy model (sim/core/power.gd)
 	"kick": {"kick": true},   # the kick and the coin turn (sim/core/kick.gd): six numbers a fighter, in the hash while on
+	"trial": NetTrial.SETUP,   # Orb's trial switches, all on (net/tools/trial.gd)
 }
 
 ## Containers the state reaches by two paths that are only read, never written in place (checked by reading the code,
@@ -96,6 +100,8 @@ var sparse: int = 0         # 0: verify mode; K: the game's saving, one save at 
 var devices: Array = [NetDelay.device(1.0), NetDelay.device(1.0)]
 var refs: Dictionary = {}   # [seed, delay, takeAt] -> the straight run
 var aiMode: bool = false    # --ai: the fighter AI drives every slot, to a KO
+var trialOn: bool = false   # --setup=trial
+var trialCount: Dictionary = {}   # its events in the straight runs (NetTrial.tally)
 var aiSim: bool = false     # --ai=sim: P2 is the sim's own AI (inside the tick, re-run by rollbacks); P1 the driver's
 var aiFlags: Dictionary = {"p1": false, "p2": false}
 var aiLevel: String = ""     # --ai-level: the computer's level, in the match setup as the start menu puts it
@@ -216,6 +222,14 @@ func _init() -> void:
 	if by == "":
 		by = "owner" if aiMode else "both"
 	var setup: Dictionary = SETUPS[setupName]
+	if setupName == "trial":   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
+		var why: String = NetTrial.apply(true)
+		if why != "":
+			print("FAIL  " + why)
+			quit(1)
+			return
+		trialOn = true
+		NetBot.trial = true   # more A presses, so grabs happen (the bots don't read the state)
 	if setupName == "kick":
 		NetBot.flyer = true
 		var kc: Array = NetBot.flyerCount(seeds[0], setup)
@@ -235,6 +249,8 @@ func _init() -> void:
 		quit(1)
 		return
 	print("Orb Combat EX rollback check   Godot %s   setup %s   %d ticks   delay %s   hash every %d   %s" % [Engine.get_version_info().string, setupName, ticks, str(delay) if delay >= 0 else "auto (handshake)", hashEvery, "verify mode" if sparse == 0 else "sparse saving, every %d" % sparse])
+	if trialOn:
+		print(NetTrial.line())
 	if aiMode:
 		print("fighter AI on every slot (%s), cap %d ticks, tail %d" % ["P1 NetAiDriver, P2 the sim's own AI" if aiSim else "NetAiDriver", ticks, tail])
 	if takeAt >= 0:
@@ -281,8 +297,21 @@ func _init() -> void:
 	if sessions == 0:
 		print("FAIL  no session ran")
 		failures += 1
+	failures += _trialVerdict()
 	print("%s  %d sessions, %d confirmed-tick hash comparisons, %d failure(s)" % ["PASS" if failures == 0 else "FAIL", sessions, hashed, failures])
 	quit(0 if failures == 0 else 1)
+
+
+## --setup=trial: the straight runs' trial events, and a failure if a kind never happened (it tested nothing of it).
+func _trialVerdict() -> int:
+	if not trialOn:
+		return 0
+	print(NetTrial.summary(trialCount))
+	var miss: Array = NetTrial.missing(trialCount)
+	if miss.is_empty():
+		return 0
+	print("FAIL  --setup=trial tested no %s: none happened in the straight runs" % ", ".join(miss))
+	return 1
 
 
 ## The peers that propose the takeover, one session each ([-1]: no takeover).
@@ -402,6 +431,8 @@ func _straight(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: 
 		rec.step(ins)
 		if inFights:
 			_countOutside(S)
+		if trialOn:
+			NetTrial.tally(S, trialCount)
 		var d: String = NetSession.outDigest(S)
 		if d != "":
 			outTicks += 1
@@ -580,6 +611,7 @@ func _logMain(seeds: Array, setupName: String, setup: Dictionary, cap: int, dela
 	if sessions == 0:
 		print("FAIL  no session ran")
 		failures += 1
+	failures += _trialVerdict()
 	if aiMode:
 		print("%s  %d AI sessions, %d reached a KO, %d also matched the AI's own straight run, %d confirmed-tick digest and %d SimHash comparisons (every %d ticks), %d failure(s)" % ["PASS" if failures == 0 else "FAIL", sessions, kos, own, digests, hashed, hashEvery, failures])
 	else:
@@ -970,6 +1002,8 @@ func _aiStraight(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery
 			_forceTurn(S, t)
 		if not rec.step(ins):
 			frozen[t] = true   # no control ran this tick (hit-stop, a pausing set piece, the intro)
+		if trialOn:
+			NetTrial.tally(S, trialCount)
 		outs.append(NetSession.outDigest(S))
 		S.out.feed.clear()
 		S.out.fx.clear()

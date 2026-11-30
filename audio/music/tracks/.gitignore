@@ -1,0 +1,5 @@
+# A track dropped here stays local: committing it would publish it, and that is Orb's yes (docs/legal/suno-music.md, RL-306).
+# After that yes: git add -f audio/music/tracks/<file>
+*.ogg
+*.wav
+*.mp3

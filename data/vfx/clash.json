@@ -29,6 +29,7 @@
     "burst_s": 0.9,
     "rise_s": 0.4,
     "fall_s": 0.5,
+    "runout_s": 0.25,
     "burst_gap": 45,
     "burst_gap_calm": 60,
     "burst_amp": 0.7,

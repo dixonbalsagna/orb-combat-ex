@@ -800,6 +800,14 @@
       "schema": "audio-beam-trial-cues.schema.json"
     },
     {
+      "match": "audio/data/music.json",
+      "schema": "audio-music.schema.json"
+    },
+    {
+      "match": "audio/data/chunk_cues.json",
+      "schema": "audio-chunk-cues.schema.json"
+    },
+    {
       "match": "data/fight/catastrophe.json",
       "schema": "fight-catastrophe.schema.json"
     },

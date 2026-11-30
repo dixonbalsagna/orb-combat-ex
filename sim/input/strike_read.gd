@@ -158,7 +158,12 @@ func step(x: float, y: float, mask: int, tick: int, live: int, floor_tick: int =
 	elif down and r < off_at:
 		down = false
 	var crossing: bool = down and not was_down
-	aim = sector(x, y) if (r > 0.0 and (x != 0.0 or y != 0.0)) else 0
+	# the aim is the sector of the vector. With no vector it is 0 when the stick is up or a push is just beginning; a strike KEY held with its direction let go (down, no vector) keeps the last aim
+	# instead of reading as sector 0, which is also "right" (switches.beamAim; docs/controls/aim-no-direction.md)
+	if r > 0.0 and (x != 0.0 or y != 0.0):
+		aim = sector(x, y)
+	elif crossing or not down or not SimInputData.beam_aim_on():
+		aim = 0
 	if SimInputData.beam_aim_on():
 		_aim_step(x, y, r, crossing)
 	if (phase == IDLE or phase == CROSSED) and r >= pre_at and r >= _prev_r and not inert:   # leaning in, not falling back

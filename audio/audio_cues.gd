@@ -39,6 +39,7 @@ class Cue:
 	var loop: bool = false       # a looped voice (the beam struggle's bed): it keeps sounding until a stop request
 	var ttl_ms: int = 0          # a looped voice that must keep being fed: with no update for this long it is silenced until fed again (0: never)
 	var feed: bool = false        # an update that only says the loop in `group` should still be heard: nothing about it changes
+	var music: Dictionary = {}     # a word to the music player (AudioScore), not a sound: screen, sting, intensity, duck_db and duck_ms
 	var update: bool = false     # not a new sound: move the looped voice in `group` to this gain, pitch and place over ramp_ms
 	var ramp_ms: int = 100
 	var ambient: bool = false    # an ambience bed (AudioWorld): at the listener, no distance and no pan
@@ -56,6 +57,7 @@ var tug: AudioTug                     # the beam struggle's (audio_tug.gd), park
 var coop: AudioCoop                   # the brink's call, the clash push, the pad's refusal knock, the charge stages (audio_coop.gd), parked behind data/coop_cues.json `enabled`
 var moments: AudioMoments             # a beam's charge and fire, the KO, the big blows, a launch, the meteor's landing (audio_moments.gd), parked behind data/moment_cues.json `enabled`
 var scene: AudioScene                 # the wind bed and the buildings (audio_scene.gd), switches in data/scene_cues.json
+var score: AudioScore                 # what the music should be doing (audio_score.gd), nothing while data/music.json is off
 var beamtrial: AudioBeamTrial         # the beam trial's drain, pressure, count-in and surges (audio_beam_trial.gd), on only while the trial is
 
 
@@ -70,6 +72,7 @@ func _init(p_bank: AudioBank = null) -> void:
 	coop = AudioCoop.new(self)
 	scene = AudioScene.new(self)
 	beamtrial = AudioBeamTrial.new(self)
+	score = AudioScore.new(self)
 	reset(1)
 
 
@@ -86,6 +89,7 @@ func reset(p_seed: int) -> void:
 	coop.reset()
 	scene.reset()
 	beamtrial.reset()
+	score.reset()
 
 
 ## One tick's events, in order. Returns the cues to play.
@@ -122,6 +126,7 @@ func consume(S: SimState, events: Array) -> Array:
 	carry.after(S, out)
 	world.consume(S, events, out)
 	scene.consume(S, events, out)
+	score.consume(S, events, out)
 	return out
 
 

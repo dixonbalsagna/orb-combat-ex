@@ -61,6 +61,10 @@ static func page_index(id: String) -> int:
 	return -1
 
 
+## How to play lines that name controller buttons in their text (no `action` to draw glyphs for): the item's icon, and its keyboard template (docs/design/keyboard-wording.md).
+const HOWTO_KEYS := {"stance5_0": "prompt.keys_howto_stance", "rh_brace": "prompt.keys_howto_brace", "rh_beam": "prompt.keys_howto_beam"}
+
+
 ## The geometry of page `page_i` for a viewport: {card, title, close, back, next, dots, items[], cs, fits, tm, ...}. `device` is the
 ## glyph family ("kbd", "xbox", ...), `slot` the player's slot (P1 or P2 keys), `touch` true for the touch controls page.
 static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, device: String = "kbd", slot: int = 0, preset: String = "", style: String = "neutral", extra: Dictionary = {}) -> Dictionary:
@@ -207,6 +211,8 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 			text = str(it["text_toggle"])
 		if it.has("action") and UiStance.three() and ["heavy", "signature"].has(str(it["action"])):
 			text = UiData.t("prompt.three_howto_" + str(it["action"]))   # Y is the medium and B the heavy; the signature is the power button held with B
+		if device == "kbd" and not touch and HOWTO_KEYS.has(icon_name):
+			text = UiKeyWords.fill(str(HOWTO_KEYS[icon_name]), preset, slot)   # the lines with fixed text that name controller buttons, in the player's own keys
 		if it.has("action") and UiHints.HOLD_STANCES.has(str(it["action"])):
 			var hw: String = UiStance.howto_word(int(UiHints.HOLD_STANCES[str(it["action"])]), is_toggle)   # the stance button's row, named for its stance once the stance is live
 			if hw != "":

@@ -17,6 +17,7 @@ const CARRY_PATH := "res://audio/data/carry_cues.json"
 const WORLD_PATH := "res://audio/data/world_cues.json"
 const SCENE_PATH := "res://audio/data/scene_cues.json"
 const BEAM_PATH := "res://audio/data/beam_trial_cues.json"
+const CHUNK_PATH := "res://audio/data/chunk_cues.json"
 
 var impacts: Dictionary = {}
 var grunts: Dictionary = {}
@@ -26,6 +27,8 @@ var _tug_on: bool = false       # tug_cues.json `enabled`: the drones are warmed
 var world: Dictionary = {}         # world_cues.json: the ambience beds (ids amb.<name>) and the surface sounds (ids surf.<surface>.hit and .slide)
 var flashes: Dictionary = {}      # flash_cues.json: the 12 head-flash cues and the four sound families
 var scene: Dictionary = {}        # scene_cues.json: the building and menu sounds (impact recipes) and the wind bed (amb.wind)
+var chunk: Dictionary = {}        # chunk_cues.json: the brawl pass's hits (replacing impacts.json ids while on) and its launch
+var chunk_force: int = -1         # a tool's switch for them: -1 as the data says, 0 off, 1 on (set before anything is rendered)
 var beam: Dictionary = {}         # beam_trial_cues.json: the beam trial's sounds and its two loops (amb.drain, amb.press)
 var _cache: Dictionary = {}       # "id#variant" -> AudioStreamWAV
 var render_ms: Dictionary = {}    # "id#variant" -> milliseconds it took to render
@@ -67,6 +70,7 @@ func _init() -> void:
 	world = load_json(WORLD_PATH)
 	scene = load_json(SCENE_PATH)
 	beam = load_json(BEAM_PATH)
+	chunk = load_json(CHUNK_PATH)
 
 
 static func load_json(path: String) -> Dictionary:
@@ -117,6 +121,22 @@ func flash_ids(voices: Array = []) -> Array:
 	return out
 
 
+## The brawl pass is on (data/chunk_cues.json).
+func chunk_on() -> bool:
+	return bool(chunk.get("enabled", false)) if chunk_force < 0 else chunk_force == 1
+
+
+## The recipe one variant is made from: a sound with `takes` uses take (variant modulo their number) over its own keys.
+static func take_of(r: Dictionary, v: int) -> Dictionary:
+	if not r.has("takes"):
+		return r
+	var out: Dictionary = r.duplicate()
+	var takes: Array = r.takes
+	out.merge(takes[v % takes.size()], true)
+	out.erase("takes")
+	return out
+
+
 ## Every sound id the bank can render.
 func ids() -> Array:
 	var out: Array = []
@@ -124,6 +144,10 @@ func ids() -> Array:
 		out.append(k)
 	for k in scene.get("sounds", {}):
 		out.append(k)
+	if chunk_on():
+		for k in chunk.get("sounds", {}):
+			if not out.has(k):
+				out.append(k)
 	for v in grunts.get("voices", {}):
 		for g in grunts.voices[v].gestures:
 			out.append("voice.%s.%s" % [v, g])
@@ -160,7 +184,7 @@ func buffer(id: String, variant: int) -> PackedFloat32Array:
 		return FlashSynth.render(r, flashes.families[p[2]], p[2], int(flashes.rate), int(flashes.bank_seed), p[1])
 	if id.begins_with("voice."):
 		return GruntSynth.render(r, int(grunts.get("bank_seed", 0)), id, v)
-	return ImpactSynth.render(r, int(impacts.get("bank_seed", 0)), id, v)
+	return ImpactSynth.render(take_of(r, v), int(impacts.get("bank_seed", 0)), id, v)
 
 
 func rate_of(id: String) -> int:
@@ -294,7 +318,7 @@ func buffer_a(id: String, variant: int) -> PackedFloat32Array:
 		return await FlashSynth.render_a(r, flashes.families[p[2]], p[2], int(flashes.rate), int(flashes.bank_seed), p[1])
 	if id.begins_with("voice."):
 		return await GruntSynth.render_a(r, int(grunts.get("bank_seed", 0)), id, v)
-	return await ImpactSynth.render_a(r, int(impacts.get("bank_seed", 0)), id, v)
+	return await ImpactSynth.render_a(take_of(r, v), int(impacts.get("bank_seed", 0)), id, v)
 
 
 ## The coroutine twin of stream(): the same stream, cached the same way.
@@ -511,4 +535,6 @@ func _recipe(id: String) -> Dictionary:
 		var voice: String = parts[1]
 		var gesture: String = ".".join(parts.slice(2))
 		return grunts.get("voices", {}).get(voice, {}).get("gestures", {}).get(gesture, {})
+	if chunk_on() and chunk.get("sounds", {}).has(id):
+		return chunk.sounds[id]
 	return impacts.get("sounds", {}).get(id, scene.get("sounds", {}).get(id, beam.get("sounds", {}).get(id, {})))

@@ -1,0 +1,87 @@
+class_name NetTrial
+extends RefCounted
+## The net checks' trial setup (--setup=trial; docs/net/trial-setup.md): the matches Orb's trial build plays, with every
+## trial switch in tools/trial-switches.json on. A switch with a setup key goes in SETUP, so it is on for that match and in
+## its match key; the others have no setup key, so apply() turns them on in this process with their owners' tool forces,
+## as a trial build's flipped data would. A sim switch this file doesn't know fails the check: a new trial switch must not
+## pass the net checks untried. tally() counts what a check needs to see happen (streams, grabs, ballistic shots).
+
+const LIST: String = "res://tools/trial-switches.json"
+const SETUP: Dictionary = {"flee": true, "beamSeg": true, "intro": false}   # flee_rules and beam_segments by their setup keys; no intro, so the ticks go to the fight
+const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg"}   # switch id -> its setup key (SimCore.newMatch reads it)
+const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits"]   # an aura look, a Settings row, the developer keys (ui/data/features.json) and two audio rows (audio/data): nothing a match runs
+const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
+
+
+## Turn the trial switches on (true) or back to the data's (false) in this process. "" when every row of the list is
+## handled, else why not.
+static func apply(on: bool) -> String:
+	var txt: String = FileAccess.get_file_as_string(LIST)
+	var doc = JSON.parse_string(txt) if txt != "" else null
+	if not (doc is Dictionary) or not (doc.get("rows") is Array):
+		return "the trial setup cannot read %s" % LIST
+	var unknown: Array = []
+	var v: int = 1 if on else -1
+	for r in doc.rows:
+		var id: String = String(r.get("id", ""))
+		match id:
+			"beam_trial":
+				DirBeamSpace.setForce(v)
+			"grab_charge":
+				DirInterrupt.setGrabChargeForce(v)
+			"landmark_swing":
+				DirSwing.setLmForce(v)
+			"ballistic_shots":
+				SimShots.ballistic()   # the data first, so a later load can't put the switch back
+				SimShots.ballisticOverride = v
+			_:
+				if PER_MATCH.has(id):
+					if SETUP.get(PER_MATCH[id]) != true:
+						unknown.append(id + " (its setup key isn't in SETUP)")
+				elif not NOT_SIM.has(id):
+					unknown.append(id)
+	if not unknown.is_empty():
+		return "the trial setup doesn't know trial switch(es) %s: add each to net/tools/trial.gd" % ", ".join(unknown)
+	return ""
+
+
+## What is on, for the check's log.
+static func line() -> String:
+	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, flee and stream by the setup %s; right stick %s (data/input/timing.json)" % [
+		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), JSON.stringify(SETUP), SimInputData.right_stick_on()]
+
+
+## Count one stepped tick's trial events into c (call before the tick's feed and fx are cleared): streams and trial beams
+## by beam (each once), grabs (a reach, a clinch, a throw) from the feed, ballistic shots from the fx.
+static func tally(S: SimState, c: Dictionary) -> void:
+	if not c.has("_seen"):
+		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0})
+	for b in S.beams:
+		var id: int = b.get_instance_id()
+		if c._seen.has(id):
+			continue
+		c._seen[id] = true
+		if b.get("segOn") == true:
+			c.streams += 1
+		if float(b.get("sv")) > 0.0:
+			c.trialBeams += 1
+	for e in S.out.fx:
+		if e.type == "shot_fire" and SimShots.ballistic() and SimShots.bal.has(e.kind):
+			c.ballistic += 1
+	for l in S.out.feed:
+		if l.tag.contains(" REACHES FOR "):
+			c.grabs += 1
+		elif l.tag == "CLINCH":
+			c.clinches += 1
+		elif l.tag.contains(" THROWS "):
+			c.throws += 1
+
+
+static func summary(c: Dictionary) -> String:
+	return "trial events in the straight runs: %d streams (%d beams in space), %d grabs (%d clinches, %d throws), %d ballistic shots" % [
+		int(c.get("streams", 0)), int(c.get("trialBeams", 0)), int(c.get("grabs", 0)), int(c.get("clinches", 0)), int(c.get("throws", 0)), int(c.get("ballistic", 0))]
+
+
+## The kinds of NEEDS the runs never had.
+static func missing(c: Dictionary) -> Array:
+	return NEEDS.filter(func(k): return int(c.get(k, 0)) == 0)

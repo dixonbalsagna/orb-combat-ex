@@ -1,0 +1,360 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/audio-music",
+  "title": "audio music (schema 1)",
+  "description": "audio/data/music.json: the music system (audio/audio_score.gd, audio_music.gd; docs/audio/music-system.md): the switch, where tracks are looked for, each cue's level and loop, what raises the intensity layer, fades and ducks. Version field: schema. Policy: closed.",
+  "type": "object",
+  "required": [
+    "schema",
+    "note",
+    "enabled",
+    "folders",
+    "cues",
+    "intensity",
+    "fade",
+    "duck"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "folders": {
+      "type": "object",
+      "required": [
+        "user",
+        "tracks",
+        "placeholder"
+      ],
+      "properties": {
+        "user": {
+          "type": "string",
+          "pattern": "^(res|user)://([A-Za-z0-9_-]+/)*$"
+        },
+        "tracks": {
+          "type": "string",
+          "pattern": "^(res|user)://([A-Za-z0-9_-]+/)*$"
+        },
+        "placeholder": {
+          "type": "string",
+          "pattern": "^(res|user)://([A-Za-z0-9_-]+/)*$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cues": {
+      "type": "object",
+      "required": [
+        "menu",
+        "fight",
+        "fight_intense",
+        "start",
+        "end"
+      ],
+      "properties": {
+        "menu": {
+          "type": "object",
+          "required": [
+            "gain_db",
+            "loop",
+            "loop_start_s",
+            "loop_end_s"
+          ],
+          "properties": {
+            "gain_db": {
+              "type": "number",
+              "maximum": 6
+            },
+            "loop": {
+              "type": "boolean"
+            },
+            "loop_start_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "loop_end_s": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "fight": {
+          "type": "object",
+          "required": [
+            "gain_db",
+            "loop",
+            "loop_start_s",
+            "loop_end_s"
+          ],
+          "properties": {
+            "gain_db": {
+              "type": "number",
+              "maximum": 6
+            },
+            "loop": {
+              "type": "boolean"
+            },
+            "loop_start_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "loop_end_s": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "fight_intense": {
+          "type": "object",
+          "required": [
+            "gain_db",
+            "loop",
+            "loop_start_s",
+            "loop_end_s"
+          ],
+          "properties": {
+            "gain_db": {
+              "type": "number",
+              "maximum": 6
+            },
+            "loop": {
+              "type": "boolean"
+            },
+            "loop_start_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "loop_end_s": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "start": {
+          "type": "object",
+          "required": [
+            "gain_db",
+            "loop",
+            "loop_start_s",
+            "loop_end_s"
+          ],
+          "properties": {
+            "gain_db": {
+              "type": "number",
+              "maximum": 6
+            },
+            "loop": {
+              "type": "boolean"
+            },
+            "loop_start_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "loop_end_s": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "end": {
+          "type": "object",
+          "required": [
+            "gain_db",
+            "loop",
+            "loop_start_s",
+            "loop_end_s"
+          ],
+          "properties": {
+            "gain_db": {
+              "type": "number",
+              "maximum": 6
+            },
+            "loop": {
+              "type": "boolean"
+            },
+            "loop_start_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "loop_end_s": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "intensity": {
+      "type": "object",
+      "required": [
+        "struggle",
+        "finisher",
+        "transform",
+        "transform_s",
+        "brink",
+        "low_health",
+        "low_health_below",
+        "step",
+        "rise_s",
+        "fall_s",
+        "solo_boost_db"
+      ],
+      "properties": {
+        "struggle": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "finisher": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "transform": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "transform_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "brink": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "low_health": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "low_health_below": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "step": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "rise_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "fall_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "solo_boost_db": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 6
+        }
+      },
+      "additionalProperties": false
+    },
+    "fade": {
+      "type": "object",
+      "required": [
+        "screen_s",
+        "end_s",
+        "start_delay_s"
+      ],
+      "properties": {
+        "screen_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "end_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "start_delay_s": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "duck": {
+      "type": "object",
+      "required": [
+        "ko",
+        "finisher",
+        "transform"
+      ],
+      "properties": {
+        "ko": {
+          "type": "object",
+          "required": [
+            "db",
+            "ms"
+          ],
+          "properties": {
+            "db": {
+              "type": "number",
+              "maximum": 0
+            },
+            "ms": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "finisher": {
+          "type": "object",
+          "required": [
+            "db",
+            "ms"
+          ],
+          "properties": {
+            "db": {
+              "type": "number",
+              "maximum": 0
+            },
+            "ms": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "transform": {
+          "type": "object",
+          "required": [
+            "db",
+            "ms"
+          ],
+          "properties": {
+            "db": {
+              "type": "number",
+              "maximum": 0
+            },
+            "ms": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

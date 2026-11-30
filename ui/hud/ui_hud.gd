@@ -199,6 +199,7 @@ var _lc_t: Array = [0.0, 0.0]
 var _legend_g: Array = [{"a": 0.0, "on": false, "t": -1.0e9}, {"a": 0.0, "on": false, "t": -1.0e9}]   # the legend's own gate (asked for only on a keyboard or a pad, upright)
 var _you_g: Array = [{"a": 0.0, "on": false, "t": -1.0e9}, {"a": 0.0, "on": false, "t": -1.0e9}]      # and the YOU pill's and the touch captions' (asked for on every screen)
 var _cap_open_left: float = 0.0        # seconds the "He is open" caption stays after the launch closes (so it cannot blink)
+var _cap_open_m: UiFighterModel = null  # the human whose launch the caption is about: it names that player's button
 var _match_no: int = 1                 # which match of the session this is (the full legend shows only at the start of the first, under minimal_hud)
 var _hint_t0: Array = [0.0, 0.0]       # when each fighter became a human (the legend shows for 12 s from then)
 var _prev_ai: Array = [true, true]
@@ -456,6 +457,7 @@ func redraw_count() -> int:
 
 ## Fighters: readout profile ids ("protagonist", "anti_hero", "empress", "cyborg", or a stand-in's alias such as "stand_in_protagonist") and names.
 func setup(ids: Array, names: Array) -> void:
+	hub.line_for = _line_for
 	hub.setup_fighters(ids, names)
 	_apply_vision()
 	_last_size = Vector2.ZERO
@@ -658,7 +660,7 @@ func _step_swap(dt: float) -> void:
 
 
 ## The Settings screen's sound rows -> the bus groups of AudioVoices.set_user_volume.
-const VOLUME_GROUPS := {"volume_master": "master", "volume_effects": "effects", "volume_voice": "voice"}
+const VOLUME_GROUPS := {"volume_master": "master", "volume_effects": "effects", "volume_voice": "voice", "volume_music": "music"}
 
 
 func set_option(key: String, value) -> void:
@@ -1330,6 +1332,25 @@ func _howto_slot() -> int:
 	return 0
 
 
+## A line that names buttons, in the player's own words: on a keyboard the template filled with their keys (docs/design/keyboard-wording.md), else the controller line as it was.
+func _line_for(m: UiFighterModel, path: String) -> String:
+	if m != null and UiKeyWords.is_keys(m.device) and not bool(opts["touch_ui"]):
+		return UiKeyWords.fill(path + "_keys", UiHints.preset_id(m, _o()), m.slot)
+	return UiData.t(path)
+
+
+## The keyboard layout a player's Settings rows name, "" when that player is on a pad or touch. A seat nobody holds goes by the last device that drove the screen.
+func _keys_layout(slot: int) -> String:
+	if bool(opts["touch_ui"]):
+		return ""
+	if slot < hub.models.size() and not (hub.models[slot] as UiFighterModel).ai:
+		var m: UiFighterModel = hub.models[slot]
+		return UiKeyWords.keyboard_layout(UiHints.preset_id(m, _o()), slot) if UiKeyWords.is_keys(m.device) else ""
+	if _set_device != "kbd":
+		return ""
+	return "kb-shared-p2" if slot == 1 else "kb-solo"
+
+
 ## The layout id the controls page describes: the first human's own (touch-simple on touch, kb-solo or a shared half, a pad preset).
 func _howto_preset() -> String:
 	for m in hub.models:
@@ -1626,6 +1647,8 @@ func hide_photo_notice(open_settings: bool = false) -> void:
 			_settings_focus_key(fk)
 		return
 	_notice_open = false
+	if _menu_kind:
+		AudioVoices.music_screen("fight")   # the start menu goes: the start sting and the fight's music
 	_menu_kind = false
 	_l_notice.update_sig(null)
 	_l_gate_back.update_sig(null)
@@ -1692,6 +1715,7 @@ func _menu_fix_pair() -> void:
 func show_start_menu(mid_match: bool = false) -> void:
 	if _notice_open:
 		return
+	AudioVoices.music_screen("menu")   # the menu's loop, mid-match too (docs/audio/music-system.md); silent while the music is off
 	_menu_load()
 	_menu_kind = true
 	_menu_mid = mid_match
@@ -2488,7 +2512,7 @@ func pause_menu_plan() -> Dictionary:
 		_pm_prev = _pm_seen
 		_pm_seen = _pm_focus
 		_pm_bar_t0 = _ut
-	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "two": _humans() >= 2, "join": join_due(), "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
+	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "two": _humans() >= 2, "join": join_due(), "join_kbd": _join_kbd, "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
 		"device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _pm_t0, "prev": _pm_prev, "bar_since": _ut - _pm_bar_t0, "reduced": bool(opts["reduced_motion"]), "win": _over_win_line() if _pm_over else "", "version": _version_line(_pm_over), "world": _pm_world})
 
 
@@ -2743,6 +2767,7 @@ func show_settings(focus_key: String = "") -> void:
 		return
 	UiSettings.two_humans = _humans() >= 2
 	UiSettings.touch_in_use = bool(_touch_pending if _touch_pending != null else opts["touch_ui"])   # a tap that opened it counts, even while the change of device is still pending
+	UiSettings.keys_for = [_keys_layout(0), _keys_layout(1)]
 	_set_open = true
 	_set_t0 = _ut
 	_set_scroll = 0.0
@@ -3274,6 +3299,11 @@ func _rm_rows() -> Array:
 			"enabled": not bool(e["fixed"]), "specs": specs})
 		if str(out.back()["help"]) == "":
 			out.back()["help"] = _rm_term(str(e["action"]), true)
+		if _rm_is_kb():   # a keyboard layout's own keys, where the line names controller buttons
+			var act: String = str(e["action"])
+			var keys_help: String = UiKeyWords.remap_help(act, _rm_toggle(act), str(UiStance.remap_words(act, _rm_toggle(act)).get("help", "")) != "", _rm_layout, _rm_slot)
+			if keys_help != "":
+				out.back()["help"] = keys_help
 	out.append({"kind": UiSettings.BUTTON, "key": "", "action": "reset", "label": str(w.get("reset", "Reset")), "value": str(w.get("reset_button", "Reset")),
 		"help": str(w.get("reset_help", "")), "enabled": true})
 	return out
@@ -4695,7 +4725,7 @@ func _update_teach() -> void:
 	if UiData.feature("beam_teach") and hub.t_now >= 45.0 and not UiPrefs.get_bool("taught_beam") and not UiPrefs.get_bool("taught_beam_nudge") and str(opts["control_hints"]) != "off":
 		for bm in hub.models:
 			if not bm.ai and bm.teach == "" and bm.stance_kind != UiStance.ENERGY:
-				bm.teach = UiData.t("prompt.teach_beam") if (bm.device != "" and bm.device != "kbd") else UiData.t("prompt.teach_beam_keys")
+				bm.teach = _line_for(bm, "prompt.teach_beam")
 				bm.teach_acts = ["strike"]
 				bm.teach_left = 6.0
 				UiPrefs.set_bool("taught_beam_nudge", true)   # said once on its own after 45 s with no beam, then not again
@@ -4703,6 +4733,7 @@ func _update_teach() -> void:
 	for hm in hub.models:
 		if hm.launcher_open and not hm.ai:
 			_cap_open_left = 0.8
+			_cap_open_m = hm
 	var overlay: bool = _notice_open or _howto_open or _set_open or _pm_open or _fb_open or _turn_open
 	if UiData.feature("minimal_hud"):
 		var demo: bool = _humans() == 0 and hub.models.size() >= 2 and not overlay and not hub.sim_paused and not hub.intro_active
@@ -4834,7 +4865,7 @@ func caption_text() -> String:
 	if not hub.caption.is_empty():
 		return str(hub.caption["text"])
 	if _cap_open_left > 0.0:
-		return UiData.t("prompt.cap_open")
+		return _line_for(_cap_open_m, "prompt.cap_open")
 	return ""
 
 

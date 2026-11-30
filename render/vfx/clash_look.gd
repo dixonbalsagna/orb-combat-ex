@@ -16,7 +16,7 @@ const DEFAULTS: Dictionary = {
 	"enabled": true,
 	"frame": {
 		"radius": 165.0, "radius_per_power": 130.0, "radius_max": 360.0, "ring_n": 3.6, "ring_n_per_power": 1.6, "ring_hz": 0.9, "ring_hz_calm": 0.55, "front_hz": 0.7, "distort": 0.07, "distort_calm": 0.035,
-		"lens": 0.3, "keep_r": 105.0, "keep_y": 55.0, "glow": 1.0, "glow_cap": 0.92, "lighten": 0.1, "z_off": -3.0, "strip_k": 0.7, "core_r": 0.14, "core_per_knot": 0.7, "lean": 0.55, "ease_s": 0.3, "burst_ticks": 14.0, "burst_s": 0.9, "rise_s": 0.4, "fall_s": 0.5,
+		"lens": 0.3, "keep_r": 105.0, "keep_y": 55.0, "glow": 1.0, "glow_cap": 0.92, "lighten": 0.1, "z_off": -3.0, "strip_k": 0.7, "core_r": 0.14, "core_per_knot": 0.7, "lean": 0.55, "ease_s": 0.3, "burst_ticks": 14.0, "burst_s": 0.9, "rise_s": 0.4, "fall_s": 0.5, "runout_s": 0.25,
 		"burst_gap": 45.0, "burst_gap_calm": 60.0, "burst_amp": 0.7, "calm_strength": 0.82, "calm_rise_s": 0.3, "spikes": 6.0, "spikes_per_power": 4.0,
 	},
 	"power": {"tier": 0.22, "step": 0.1, "max": 1.4},

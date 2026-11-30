@@ -3,8 +3,9 @@ extends RefCounted
 ## A beam fires where the stick aims (docs/controls/beam-aim-feel.md; behind beamPlays.front.aim.enabled, off). RB and the right stick only: the
 ## signature is aimed at him, always (beam-answers.md).
 ##  - While he charges, his aim is the stick's sector (rsAim, 0 to 31, 0 is right and counter-clockwise), for the arm and the beam's elevation in
-##    the view: aimDeg, and the cue beam_aim each time it moves.
-##  - The throw takes rsAim on the release edge; with nothing there (0 is also right), the last aim he held.
+##    the view: aimDeg, and the cue beam_aim each time it moves. With no direction locked at the hold's start (rsDir 0: the shared keyboard's
+##    strike key or a pad's strike button with nothing held) a stick at rest (0) is no direction, not right: no aim, a shot at him.
+##  - The throw takes rsAim on the release edge; with nothing there (0 is also right), the last aim he held (none for a hold at rest).
 ##  - Within assistDeg of the line to him it's a shot at him, as today: it can be answered, and it reaches him. Wider than that it goes where it
 ##    was aimed and misses him: it carves what it crosses, the exchange ends at once, and the cue beam_wide says so.
 ## State: integers on f.act.dirI after DirChaseTap's.
@@ -47,17 +48,22 @@ static func _s(f, k: int, v: int) -> void:
 	f.act.dirI[_b() + k] = v
 
 
-## Each live tick of a beam's hold (DirStick.tick): the aim follows the stick.
+## Each live tick of a beam's hold (DirStick.tick): the aim follows the stick. Sector 0 is both right and no direction: with no direction
+## locked at the hold's start (rsDir 0) and the stick at rest it is no aim, so the beam goes at him whichever side he's on (Controls' record
+## f6a728cb: on the shared keyboard a strike key held alone fired right, wide of a rival on the left). A direction locked at the start keeps 0 as
+## right: the right stick swept round to it.
 static func holding(S: SimState, f, i) -> void:
 	if not on() or not i.rsHeld or (int(i.rsMask) & DirStick.LT) != 0:
 		return
-	var a: int = int(i.rsAim) + 1
+	var a: int = 0 if (int(i.rsDir) == SimStrikeRead.NONE and int(i.rsAim) == 0) else int(i.rsAim) + 1
 	if a != _g(f, B_AIM):
 		_s(f, B_AIM, a)
-		SimFx.cue(S, f, "beam_aim", "", str(a - 1))
+		if a != 0:
+			SimFx.cue(S, f, "beam_aim", "", str(a - 1))
 
 
-## The hold's let go (DirStick._beamGo): the aim the throw takes.
+## The hold's let go (DirStick._beamGo): the aim the throw takes. 0 on the release edge is nothing there (a right stick let go is at rest
+## whatever it locked), so the held aim goes: none for a hold at rest (holding), a shot at him.
 static func thrown(f, i) -> void:
 	if not on():
 		return

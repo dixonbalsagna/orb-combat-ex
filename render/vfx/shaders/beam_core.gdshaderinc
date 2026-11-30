@@ -33,6 +33,13 @@ uniform vec4 wv2 = vec4(0.0, 1.0, 0.0, 0.0);
 uniform vec4 buck = vec4(0.0, 0.0, 0.0, 0.0);
 uniform vec4 buck2 = vec4(0.7, 1.6, 160.0, 1.0);
 
+// The beam as a stream (render/vfx/beam_stream.gd): with `bent` the prism is not placed by its transform but laid along `pts`, 26 points at equal steps along the chain from the hand end (x, y, depth in the
+// view's units): its width `bent_w` and length `bent_len` are the straight prism's, and everything else (the swells, the press, the wobble, the coordinates the fragment reads) is the straight beam's.
+uniform float bent = 0.0;
+uniform vec3 pts[26];
+uniform float bent_w = 1.0;
+uniform float bent_len = 1.0;
+
 float wbump(float s, vec4 w) {
 	float u = (s - w.x) / max(w.y, 1.0);
 	return exp(-2.0 * u * u);
@@ -89,6 +96,7 @@ vec3 worley2(vec2 p) {
 
 void vertex() {
 	vec3 v = VERTEX;
+	vec3 lift = vec3(0.0);      // the buckling, for a bent prism: added after it is laid along the chain
 	float s0 = (head_at_zero > 0.5 ? 1.0 - UV.y : UV.y) * len;
 	float wsum = wv0.z * wbump(s0, wv0) + wv1.z * wbump(s0, wv1) + wv2.z * wbump(s0, wv2);
 	float bu = clamp(s0 / max(len, 1.0), 0.0, 1.0);
@@ -115,11 +123,31 @@ void vertex() {
 		float lam = max(buck2.z, 1.0);
 		float q = buck.z * 0.625 * (sin(6.2831853 * (s0 / lam - buck2.y * time)) + 0.6 * sin(6.2831853 * (s0 / (0.57 * lam) + 0.7 * buck2.y * time) + 2.1));
 		vec3 up_m = inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0);
-		v += up_m * (buck2.w * buck.x * env * (bow + q));
+		if (bent > 0.5) {
+			lift = vec3(0.0, buck2.w * buck.x * env * (bow + q), 0.0);
+		} else {
+			v += up_m * (buck2.w * buck.x * env * (bow + q));
+		}
 	}
 	if (wob > 0.0) {
 		float sw = (vn(vec2(s0 * 0.011 - time * flow * 0.012, seed + 3.0)) - 0.5) * 2.0;
 		v.xz *= 1.0 + wob * sw;
+	}
+	if (bent > 0.5) {
+		// where this ring sits along the chain (the straight prism reaches a quarter of its width past each end), and the chain's point and heading there
+		float sb = (v.y + 0.5) * (bent_len + bent_w * 0.5) - bent_w * 0.25;
+		float fb = sb / max(bent_len, 0.001) * 25.0;
+		int i = int(clamp(floor(fb), 0.0, 24.0));
+		float u = fb - float(i);                        // under 0 or over 1 past an end: carried straight on
+		vec3 at = pts[i] + (pts[i + 1] - pts[i]) * u;
+		vec2 ta = pts[i + 1].xy - pts[max(i - 1, 0)].xy;
+		vec2 tb = pts[min(i + 2, 25)].xy - pts[i].xy;
+		vec2 head = mix(ta, tb, clamp(u, 0.0, 1.0));    // the heading, eased from point to point so the outline has no kinks
+		head = dot(head, head) > 1e-8 ? normalize(head) : vec2(1.0, 0.0);
+		vec2 side = vec2(head.y, -head.x);             // as the straight prism's x
+		NORMAL = normalize(vec3(side * NORMAL.x + head * NORMAL.y, NORMAL.z));
+		v = at + vec3(side * v.x * bent_w, v.z * bent_w) + lift;
+		VERTEX = v;                                     // the view's direction to this point (the fragment's edge) is from where it is drawn, not from the unit prism
 	}
 	if (ortho > 0.5) {
 		POSITION = ortho_clip(MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, v);

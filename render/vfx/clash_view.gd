@@ -9,6 +9,10 @@ extends Node3D
 ## form at Q_LOW), 0 forces the lite form (no screen read), 1 forces the distortion.
 
 var screen_read: int = -1
+## The pane camera's x, set by BeamView. A struggle that ends early runs out (the glow draws in to its point over `runout_s`, docs/vfx/clash-look.md) only where this is known: without it the view goes at once, as it did.
+var cam_x: float = NAN
+const RUNOUT_MIN: float = 0.05   # a struggle weaker than this at its last frame had already run its course: nothing is left to run out
+var _end: Dictionary = {}        # the last frame of the struggle: its sim, its time, its point in the world, its size and strength
 
 var _glow: MeshInstance3D
 var _air: MeshInstance3D
@@ -65,9 +69,11 @@ func uses_screen(quality: int) -> bool:
 ## and quality), null in a tool.
 func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: float, mid: float, ck: float, calm: bool, z: float, host = null) -> void:
 	if c == null or not VfxClashLook.on():
-		visible = false
 		_clash = null
 		VfxBeamStruggle.press_ck = 0.0
+		visible = c == null and VfxClashLook.on() and _run_out(S)
+		if not visible:
+			_end = {}
 		return
 	if c != _clash:
 		_clash = c
@@ -167,4 +173,29 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
 	var wa: float = VfxBeamLook.thickness(c.A, (26.0 + c.A.tier * 8.0) * (sk.width_k(0) if on_struggle else 1.0), 1, z, false, a_pos.distance_to(m)) * 0.5
 	var wd: float = VfxBeamLook.thickness(c.D, (26.0 + c.D.tier * 8.0) * (sk.width_k(1) if on_struggle else 1.0), 1, z, false, d_pos.distance_to(m)) * 0.5
 	_trial.draw_trial(hub.struggle_trial if hub != null else null, a_pos, d_pos, m, mz, wa, wd, sa, sd, lead, S.T, soft, z)
+	_end = {"S": S, "T": S.T, "x": SimWrap.wrap(c.A.x + SimWrap.sdx(c.A.x, c.D.x) * mid), "y": m.y, "z": position.z, "R": R, "strength": strength, "A": c.A, "D": c.D, "strip": strip_hw}
 	last = {"a": sa, "d": sd, "lead": lead, "knot": knot, "radius": R, "screen": screen, "bursts": live.size(), "soft": soft, "strength": strength, "ring_hz": ring_hz, "front_hz": front_hz}
+
+
+## The struggle that was on is gone: draw its glow and air in to the point they stood on, on the sim's clock (so it holds through a hit-stop, as the rest of the picture does). Size only: the strength is what it was, and
+## nothing fades or dissolves. False when there is nothing to run out: a struggle that ran its course (already near nothing), another match, or the time is up.
+func _run_out(S: SimState) -> bool:
+	if _end.is_empty() or is_nan(cam_x) or _end["S"] != S or float(_end["strength"]) <= RUNOUT_MIN:
+		return false
+	var k: float = (S.T - float(_end["T"])) / maxf(VfxClashLook.fp("runout_s"), 0.05)
+	if k < 0.0 or k >= 1.0:
+		return false
+	position = Vector3(SimWrap.sdx(cam_x, float(_end["x"])), float(_end["y"]), float(_end["z"]))
+	scale = Vector3.ONE * float(_end["R"]) * (1.0 - smoothstep(0.0, 1.0, k))
+	_trial.visible = false      # the struggle's own marks (the knot, the beads) go with the struggle
+	# the patches kept clear of the two bodies, and of the beam's strip, keep their size in the world and follow the fighters: the shrinking quad would otherwise draw them in with it, over a body the loser's launch moved
+	var unit: float = maxf(scale.x, 1.0)
+	var keeps: Array = []
+	for f in [_end["A"], _end["D"]]:
+		keeps.append(Vector4(SimWrap.sdx(float(_end["x"]), f.x) / unit, (f.y + VfxClashLook.fp("keep_y") - float(_end["y"])) / unit, VfxClashLook.fp("keep_r") / unit, 0.0))
+	for mat in [_glow_mat, _air.material_override]:
+		mat.set_shader_parameter("time", S.T)
+		mat.set_shader_parameter("keep_a", keeps[0])
+		mat.set_shader_parameter("keep_d", keeps[1])
+		mat.set_shader_parameter("strip", Vector4(float(_end["strip"]) * float(_end["R"]) / unit, 0.0, VfxClashLook.fp("strip_k"), 0.0))
+	return true

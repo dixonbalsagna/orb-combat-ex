@@ -21,6 +21,9 @@ extends SceneTree
 ##     [--profiles=lan,p80j,...|all] [--setup=default|features|planet|field|kick|fights2|together] [--delay=2] [--out=user://desync] [--negative-control]
 ## fights2 and together are two fights with a player in each (slots 0 and 2, the sim's AI in 1 and 3), hits across them off and on (NetLan's --lan-2v2 and --lan-2v2-together).
 ##     [--ai-timers] [--right-stick]
+## --setup=trial plays with every trial switch on, as Orb's trial build has them (net/tools/trial.gd). It counts the streams, grabs and
+## ballistic shots in the straight runs and fails if a kind never happened. Its injections are the trial's (TRIAL_INJECT; the others
+## are the other setups' rows), each two ticks before a checkpoint where what it changes is there then and at the checkpoint.
 ## --right-stick turns switches.rightStick on in this process: the bots throw strikes, the word is on the wire, in the hash and in the digest.
 
 const SETUPS: Dictionary = {
@@ -32,6 +35,7 @@ const SETUPS: Dictionary = {
 	"lan": NetLan.SETUP,   # the LAN 1v1 exactly as the folder plays it (the energy model on, travel 1.5)
 	"fights2": NetLan.SETUP2,
 	"together": NetLan.SETUP2X,
+	"trial": NetTrial.SETUP,   # Orb's trial switches, all on (net/tools/trial.gd)
 }
 
 ## name -> the change, made to the divergent peer's state after every run of the injection tick.
@@ -170,11 +174,20 @@ var AI_INJECT: Dictionary = {
 
 var failures: int = 0
 var outDir: String = "user://desync"
+var trialOn: bool = false   # --setup=trial
+const TRIAL_INJECT: Array = ["stream", "ballistic", "flee_wind"]   # --setup=trial's injections
+var trialCount: Dictionary = {}   # its events in the straight runs (NetTrial.tally)
 var aiFlags: Dictionary = {"p1": false, "p2": false}
 
 
 ## One more point of damage on a building's lowest floor, written as the world writes floors: a new array (a snapshot shares the old one),
 ## one value a floor.
+## The injections the main run plays: every one, or with --setup=trial only the trial's (the rest are the other setups' rows; the
+## negative control still reads building_marks and building_fdmg by name).
+func _injections() -> Array:
+	return INJECT.keys().filter(func(k): return not trialOn or TRIAL_INJECT.has(k))
+
+
 static func _floorHit(b) -> void:
 	var fd := PackedFloat32Array()
 	if b.fdmg.size() == int(b.floors):
@@ -184,6 +197,56 @@ static func _floorHit(b) -> void:
 		fd.fill(0.0)
 	fd[0] += 1.0
 	b.fdmg = fd
+
+
+## --setup=trial's injections: the first beam that is a stream with segments, and the first ballistic shot alive (null: none).
+static func _liveStream(S: SimState):
+	for b in S.beams:
+		if b.get("segOn") == true and b.seg.size() >= SimBeamSeg.STRIDE:
+			return b
+	return null
+
+
+static func _liveShot(S: SimState):
+	for s in S.shots:
+		if SimShots.ballistic() and SimShots.bal.has(s.kind) and not s.dead:
+			return s
+	return null
+
+
+## --setup=trial: each injection's tick, from tick 2 * every and with a checkpoint still to come. A stream or a fighter's flee state:
+## two ticks before the first checkpoint where it is there both then and at the checkpoint, so the change reaches the checkpoint
+## and a beam that ends first can't heal it. A ballistic shot lives a few ticks (the bots' charged shots 1 to 5), so none spans a
+## checkpoint: its first live tick, where the injection turns it back. t is the tick just run, as the session's perturb counts.
+static func _nearCheck(S: SimState, t: int, ticks: int, every: int, at: Dictionary, live: Dictionary) -> void:
+	var now: Dictionary = {}
+	for k in at:
+		now[k] = _trialThing(S, k)
+	live[t] = now
+	live.erase(t - 3)
+	if t < 2 * every or t >= ticks - every:
+		return
+	if at.has("ballistic") and int(at.ballistic) < 0 and int(now.ballistic) != 0 and (t + 1) % every != 0:
+		at.ballistic = t
+	if (t + 1) % every != 0 or not live.has(t - 2):
+		return
+	for k in at:
+		if k != "ballistic" and int(at[k]) < 0 and int(live[t - 2][k]) != 0 and int(live[t - 2][k]) == int(now[k]):
+			at[k] = t - 2
+
+
+## The instance id of what trial injection k changes now (0: nothing; 1 for a fighter's flee state).
+static func _trialThing(S: SimState, k: String) -> int:
+	match k:
+		"stream":
+			var b = _liveStream(S)
+			return b.get_instance_id() if b != null else 0
+		"ballistic":
+			var s = _liveShot(S)
+			return s.get_instance_id() if s != null else 0
+		"flee_wind":
+			return 1 if S.fleeOn and S.fighters[1].fle != null else 0
+	return 0
 
 
 static func _firstAlive(S: SimState):
@@ -225,6 +288,20 @@ func _init() -> void:
 			NetBot.setRightStick(true)
 	DirAccess.make_dir_recursive_absolute(outDir)
 	var setup: Dictionary = SETUPS[setupName]
+	if setupName == "trial":   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
+		var why: String = NetTrial.apply(true)
+		if why != "":
+			print("FAIL  " + why)
+			quit(1)
+			return
+		trialOn = true
+		NetBot.trial = true   # more A presses, so grabs happen (the bots don't read the state)
+		INJECT["stream"] = func(S: SimState) -> void: _liveStream(S).seg[_liveStream(S).seg.size() - SimBeamSeg.STRIDE] += 0.001   # the newest segment's x: the stream's own state, which the digest now reads
+		INJECT["ballistic"] = func(S: SimState) -> void:   # a ballistic shot turned back: it lives a few ticks, so the change reaches the checkpoint through what it hits
+			var sh = _liveShot(S)
+			sh.vx = -sh.vx
+			sh.vy = -sh.vy
+		INJECT["flee_wind"] = func(S: SimState) -> void: S.fighters[1].fle.wind -= 0.001   # flee's wind (SimFlee.HASHED, read with the flee rules on)
 	if setupName == "kick":   # its state is in the digest only while on, so its injection is only for this setup
 		INJECT["kick"] = func(S: SimState) -> void: S.fighters[1].kik.t1 += 1
 		INJECT.erase("fighter_x")   # flyers heal an ulp of x before the next checkpoint on every seed tried (four), so it would test nothing here; the default setup keeps it
@@ -247,6 +324,8 @@ func _init() -> void:
 		INJECT.erase("fighter_x")   # an ulp of fight 0's x heals here as on the field: the other fight's own stream stands in for a fighter's change
 		INJECT["other_fight"] = func(S: SimState) -> void: S.stage.fights[1].rng.a ^= 1
 	print("Orb Combat EX desync check   Godot %s   setup %s   %d ticks   checkpoint every %d   delay %d" % [Engine.get_version_info().string, setupName, ticks, every, delay])
+	if trialOn:
+		print(NetTrial.line())
 	if aiTimers:
 		_aiTimers(seeds, ticks, every, delay, profiles, negative)
 		return
@@ -272,8 +351,13 @@ func _init() -> void:
 			print("  %s clean   %-6s  checkpoints matched %3d  rollbacks %4d  %s" % ["ok  " if res.err == "" else "FAIL", pname, res.matched, res.rollbacks, res.err])
 			if res.err != "":
 				failures += 1
-		var x: int = ticks / 3 + 7   # not a checkpoint
-		for inj in INJECT:
+		var x0: int = ticks / 3 + 7   # not a checkpoint
+		for inj in _injections():
+			var x: int = int(ref.at.get(inj, x0))   # a trial injection: its own tick (_nearCheck)
+			if x < 0:
+				print("  FAIL %-11s seed %d: nothing for it to change in the straight run" % [inj, seed])
+				failures += 1
+				continue
 			for pname in profiles:
 				var res := _run(seed, setup, ticks, every, delay, pname, ref, inj, x, "")
 				runs += 1
@@ -282,7 +366,7 @@ func _init() -> void:
 				print("  %s %-11s %-6s  %s" % ["ok  " if res.err == "" else "FAIL", inj, pname, res.err if res.err != "" else res.note])
 				if res.err != "":
 					failures += 1
-	for inj in INJECT:
+	for inj in _injections():
 		if int(detected.get(inj, 0)) == 0:
 			print("FAIL  injection %s healed every time: it tested nothing" % inj)
 			failures += 1
@@ -295,6 +379,12 @@ func _init() -> void:
 		failures += 1
 	if runs == 0:
 		failures += 1
+	if trialOn:
+		print(NetTrial.summary(trialCount))
+		var miss: Array = NetTrial.missing(trialCount)
+		if not miss.is_empty():
+			print("FAIL  --setup=trial tested no %s: none happened in the straight runs" % ", ".join(miss))
+			failures += 1
 	print("%s  %d runs, %d checkpoints matched, %d failure(s)" % ["PASS" if failures == 0 else "FAIL", runs, checks, failures])
 	quit(0 if failures == 0 else 1)
 
@@ -354,6 +444,23 @@ func _negative(seeds: Array, setup: Dictionary, ticks: int, every: int, delay: i
 			else:
 				missed += 1
 	NetDesync.fdmgBlind = false
+	if trialOn:
+		NetDesync.streamBlind = true   # the digest without the beam stream, as it was: a stream-only divergence must pass it, and the check must say so
+		for seed in seeds:
+			var refS := _straight(seed, setup, ticks, every, delay)
+			var xs: int = int(refS.at.get("stream", -1))
+			if xs < 0:
+				print("  MISSED stream-blind digest: seed %d has no stream across a checkpoint" % seed)
+				missed += 1
+				continue
+			for pname in profiles:
+				var rs := _run(seed, setup, ticks, every, delay, pname, refS, "stream", xs, "")
+				print("  %s stream-blind digest %-6s  %s" % ["caught" if rs.err != "" else "MISSED", pname, rs.err])
+				if rs.err != "":
+					caught += 1
+				else:
+					missed += 1
+		NetDesync.streamBlind = false
 	print("%s  negative control: %d break(s) caught, %d missed" % ["PASS" if missed == 0 and caught > 0 else "FAIL", caught, missed])
 	quit(0 if missed == 0 and caught > 0 else 1)
 
@@ -400,6 +507,11 @@ func _straight(seed: int, setup: Dictionary, ticks: int, every: int, delay: int)
 	var dig: Dictionary = {}
 	var full: Dictionary = {}
 	var us: int = 0
+	var at: Dictionary = {}   # --setup=trial: injection -> its tick (_nearCheck; -1: none found)
+	var live: Dictionary = {}   # ... what each injection would change, over the last ticks
+	if trialOn:
+		for k in TRIAL_INJECT:
+			at[k] = -1
 	for t in range(ticks + 1):
 		if t > 0 and t % every == 0:
 			var t0: int = Time.get_ticks_usec()
@@ -413,13 +525,16 @@ func _straight(seed: int, setup: Dictionary, ticks: int, every: int, delay: int)
 		for k in range(2):
 			ins[slots[k]] = SimIntent.unpack(NetSession.NEUTRAL) if t < delay else NetSession.intentOf(bots[k].next(), bots[k].word)
 		SimCore.step(S, ins)
+		if trialOn:
+			NetTrial.tally(S, trialCount)
+			_nearCheck(S, t, ticks, every, at, live)
 		S.out.feed.clear()
 		S.out.fx.clear()
 	var t1: int = Time.get_ticks_usec()
 	SimHash.stateHash(S)
 	var usFull: int = Time.get_ticks_usec() - t1
 	SimCore.dispose(S)
-	return {"digest": dig, "full": full, "usDigest": float(us) / maxf(1.0, float(dig.size())), "usFull": float(usFull)}
+	return {"digest": dig, "full": full, "usDigest": float(us) / maxf(1.0, float(dig.size())), "usFull": float(usFull), "at": at}
 
 
 ## One loopback run. inj: an INJECT name (peer 1 diverges after tick x) or "". brk: "", "blind" or "stale".

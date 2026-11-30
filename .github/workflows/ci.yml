@@ -471,6 +471,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/flee_brink_check.gd'
       - name: 'Landmark swing (behind its switch: a launch with a city in view swings the fight into its plane; about 1.5 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/swing_landmark_check.gd'
+      - name: 'Neutral aim (a beam fired with no direction goes at the rival on either side; keyboard and pad; negative controls)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/neutral_aim_check.gd'
+      - name: 'Shot dodge (behind ballistic: the computer sidesteps seekers by level; forced on and off)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/shot_dodge_check.gd'
       - name: 'Beam segments (behind its switch: the beam as a stream that bends, touch is damage; CI size, under 1 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/beam_segments_check.gd -- --ci'
       # Controls' input tests (docs/controls/check-scripts-answers.md): all of sim/input/test except b_no_beam_layouts_test (245 s: the landing gate and a nightly), 44 scripts, 3 at a time; each through tools/gate.mjs so a
@@ -629,6 +633,10 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/scene_check.gd'
       - name: Audio beam sound check (the beam trial's drain, pressure and who-is-winning cues; staged, trial off and on)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/beam_sound_check.gd'
+      - name: Audio music check (the music system off, the placeholders, what the match tells the player, the player on the engine's mixer, a dropped-in file)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/score_check.gd'
+      - name: Audio chunk check (the brawl pass off and on, its takes, and that it is no brighter than before)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/chunk_check.gd'
       - name: Audio proof from the project (a fixed list of sounds comes out of the mixer, not silent, not clipped; A-AUDIO-04)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/audio_proof_main.gd'
       - name: VFX effects check (the effects that have no picture test)
@@ -639,6 +647,8 @@ jobs:
           export ORB_RUN_DATA="$RUNNER_TEMP/orb-run-data/restart"
           node tools/gate.mjs --verdict -- bash tools/godot-run.sh --path . --script res://ui/tools/restart_check.gd -- --phase=save
           node tools/gate.mjs --verdict -- bash tools/godot-run.sh --path . --script res://ui/tools/restart_check.gd -- --phase=check
+      - name: 'Text size (every Settings help and the start menu fit at each text size, the Rail''s four places; UI)'
+        run: 'node tools/gate.mjs -- bash tools/godot-run.sh --headless --path . --script res://ui/tools/text_size_check.gd'
 
   # The VFX hash check alone (render/vfx/tools/hash_check.gd: four seeds, each the sim alone and five scene runs, then the split screen). One process, one aggregate verdict (the effects must have run in at least one seed), so it cannot be cut by seed here without a change in the check itself (VFX's). Run 45053322332: 18.2 minutes on d168a518 (the last green run), still running at 21.0 on bce578a7 (GW1b) when its old job hit 30. Its measured time is to be recorded from the first run of this job; local, on the planet: 590 to 847 s.
   godot-vfx-hash:
@@ -717,6 +727,10 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
       - name: Rollback check, the calm turn under rollback (rollbacks across the swap)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=calm --turn-at=300 --seeds=1 --ticks=600 --profiles=lan,p120,far'
+      - name: Rollback check, the trial setup (Orb''s trial switches on; streams, grabs and ballistic shots must happen)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120'
+      - name: Rollback check, the trial setup, negative control
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control'
 
   net-5:
     name: Network checks 6 of 6 (swing)
@@ -738,6 +752,8 @@ jobs:
   # The second half of the network checks (split from the job above on 2026-11-14, when the one job took 49 minutes against its limit of 60): the second word, the two-PC compare, the LAN game side, the swing, the field world,
   # the kick, and the two-process ENet proofs (they open ports on 127.0.0.1, UDP 47100 and 47102, with no outside service: CI only, never on Orb's PC). The same steps as before, in the same order, none changed.
   # net-2 is three jobs since 2026-11-22 (net-2, net-3, net-4): on GW1b the one job needed about 57 minutes against its 45 (run 45053322332: cancelled in the kick check after 40 minutes of the first 14 steps; the last green run took 25).
+      - name: Desync check, the trial setup (the trial''s injections are caught at a checkpoint)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=2 --ticks=900 --profiles=lan,p120'
   net-2:
     name: Network checks 3 of 6 (second word, right stick, two-PC, rollback sim AI, depth, planet2)
     runs-on: ubuntu-24.04
@@ -835,6 +851,8 @@ jobs:
   # (floorlift, plane) run in shard 1 only. Measured per check from that run's log: shard 1 = 12.6 minutes, shard 2 = 10.6, shard 3 = 8.9 (in list order).
   # Four shards since 2026-11-28: 99 checks added up to 41.6 minutes (run 46207041160) and shard 1 of 3 had grown to 17.4, so one slow runner (2.3 times slower on every check of identical code, run 46210441996) cut it off at 30.
   # With four: 11.8, 7.1, 10.7 and 12.0 minutes; the two director checks moved to shard 2, the lightest.
+      - name: Desync check, the trial setup, negative control
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=2 --ticks=900 --profiles=lan,p120 --negative-control'
   world:
     name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 4
     runs-on: ubuntu-24.04

@@ -42,6 +42,7 @@ const HIDE_WHILE := {"crown_always": "minimal_hud", "thickness": "minimal_hud", 
 ## device while the screen is open does not move the rows under the focus. `touch_forced` is a test's stand-in; the game never sets it.
 const TOUCH_ONLY := ["touch_preset", "left_handed"]
 static var touch_in_use: bool = false
+static var keys_for: Array = ["", ""]   # per player, the keyboard layout their rows' words name; "" on a pad or touch (the HUD sets it as Settings opens)
 static var touch_forced: bool = false
 ## The right-hand attacks' settings (Controls' hand_layout, D-pad mirror, strike style, brace style, the pad's second stick and the beam struggle push): listed only while Controls' switch is on (the feature "right_hand"). Each has a player-two row.
 const RIGHT_HAND := ["hand_layout", "dpad_mirror", "strike_style", "brace_style", "pad_right_stick", "struggle_push"]
@@ -95,6 +96,8 @@ static func rows() -> Array:
 				continue
 			if WEB_HIDDEN.has(key) and (web_forced or OS.has_feature("web")):
 				continue   # the browser has its own full screen: no row for it there
+			if key == "volume_music" and not UiData.music_on():
+				continue   # the music is switched off: a volume for it would do nothing
 			if key == "captions" and not UiData.barks_on():
 				continue   # no spoken line is ever shown while the live barks are off: the switch would change nothing
 			if HIDE_UNTIL.has(key) and not UiData.feature(str(HIDE_UNTIL[key])):
@@ -107,7 +110,13 @@ static func rows() -> Array:
 				continue   # locked on (Legal's addendum 10): the toggle is not offered
 			var kind: String = TOGGLE if o["default"] is bool else (SLIDER if o.has("min") else CHOICE)
 			var need2: String = str(needs.get(key, ""))
-			out.append({"kind": kind, "key": key, "label": str(o.get("label", key)), "help": str(o.get("help", "")), "enabled": need2 == "" or UiData.feature(need2), "o": o})
+			var help: String = str(o.get("help", ""))
+			var seat: int = 1 if key.ends_with("_p2") else 0
+			if str(keys_for[seat]) != "":
+				var keys_help: String = UiKeyWords.setting_help(key, str(keys_for[seat]), seat)   # a help that names controller buttons, in this player's keys
+				if keys_help != "":
+					help = keys_help
+			out.append({"kind": kind, "key": key, "label": str(o.get("label", key)), "help": help, "enabled": need2 == "" or UiData.feature(need2), "o": o})
 		if out.size() == heading_at + 1:
 			out.pop_back()   # every row of the section is hidden for now: no heading over nothing
 	return out
@@ -142,6 +151,10 @@ static func row_word(row: Dictionary, value) -> String:
 
 ## A choice's word: the label from settings.json, else the value itself.
 static func choice_word(key: String, value) -> String:
+	if key.begins_with("struggle_push") and str(value) == "stick":
+		var seat: int = 1 if key.ends_with("_p2") else 0
+		if str(keys_for[seat]) != "":
+			return str(UiKeyWords.tokens(str(keys_for[seat]), seat)["strike_keys"])   # on a keyboard there is no right stick: the keys that strike
 	var lbl: Dictionary = (data().get("labels", {}) as Dictionary).get(key, {})
 	return str(lbl.get(str(value), str(value)))
 
@@ -735,6 +748,11 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary, opts: Di
 	var cpad: float = maxf(24.0 * cs, 14.0)
 	var kick_h: float = UiText.height(fs_kicker) * 1.5
 	var nd_h: float = lh_small * 2.0 + gap
+	# A help longer than the card (Larger text) makes the card taller, down to the panel's foot, so none of it is left below the card.
+	var long_at: int = int(st.get("focus", -1))
+	if long_at >= 0 and long_at < rws.size():
+		var need: int = UiText.wrap(str(rws[long_at].get("help", "")), fs_s, hw - cpad * 2.0).size()
+		card_h = clampf(cpad * 2.0 + kick_h + nd_h + float(need) * lh_small + 1.0, card_h, panel.size.y)
 	var cap: int = int(floor((card_h - cpad * 2.0 - kick_h - nd_h) / lh_small))
 	var help_card := Rect2(hx, top2, hw, card_h)
 	var footer := Rect2(hx + cpad, top2 + cpad + kick_h, hw - cpad * 2.0, float(maxi(cap, 1)) * lh_small)

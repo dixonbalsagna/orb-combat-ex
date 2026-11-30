@@ -119,6 +119,8 @@ func _run() -> void:
 				elif k == "launcher_open" and int(e.n) - S.tick >= 12:
 					tick_open += 1
 			for c in out:
+				if not c.music.is_empty():
+					continue
 				if c.sound == "":
 					if c.stop_group == "":
 						bad = "a cue with no sound and no group (seed %d, tick %d)" % [sd, t]

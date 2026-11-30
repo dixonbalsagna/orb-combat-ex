@@ -153,6 +153,10 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "runout_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "z_off": {
           "type": "number",
           "minimum": -20,

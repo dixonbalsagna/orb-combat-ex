@@ -29,7 +29,8 @@ Planned layout once files exist (nothing here yet):
 | :--- | :--- |
 | `incoming/` | Raw Suno downloads and their sidecar text files (not for git) |
 | `ogg/` | The encoded game files, one per cue and take, loudness-normalised to -16 LUFS |
-| `NOTICE.txt` | Legal's audio notice: the music is not under the project licence, was made with Suno, and its metadata must be kept |
+| `NOTICE.txt` | Legal's notice for this folder (RL-304): what is a placeholder, what is Orb's from Suno, and that nothing here is under an open licence |
+| `placeholder/`, `tracks/` | The game's music files and the stand-ins (`docs/audio/music-system.md`). Committing a track publishes it: Orb's yes first (RL-306) |
 | `sidecar-template.txt` | The record to fill in for each file |
 | `loops.json` | For each cue: file, tempo, loop start and end in samples, bars, gain. Needs a schema from Tools before the first file is added |
 

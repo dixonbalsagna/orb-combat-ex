@@ -77,6 +77,7 @@ func _run() -> void:
 	await _report_pad_rules()
 	await _ai_line_rules()
 	await _menu_keeps_settings_rules()
+	await _music_rules()
 	_dead_settings_rules()
 	await _window_row_rules()
 	await _first_run_rules()
@@ -150,6 +151,7 @@ func _run() -> void:
 	await _chip_clear_rules()
 	await _legend_beam_rules()
 	await _beam_teach_rules()
+	await _keyboard_words_rules()
 	await _cross_end_rules()
 	await _refusal_struggle_rules()
 	await _refusal_take_rules()
@@ -1164,6 +1166,152 @@ func _bark_timing() -> void:
 	_ok(chained_seen and dark_ticks == 0, "bark chain: the second line takes the first's place at once and is marked chained (no tick with no panel in between: %d)" % dark_ticks)
 
 
+# --- keyboard words (docs/design/keyboard-wording.md; Controls' answer for the shared keyboard's push): the lines that name controller buttons, in the player's own keys ----------------
+const KW_LAYOUTS := [["kb-solo", 0], ["kb-solo-swapped", 0], ["kb-shared-p1", 0], ["kb-shared-p2", 1]]
+
+
+## One template printed on the four keyboard layouts against the four expected sentences.
+func _kw_row(path: String, want: Array) -> void:
+	var got: Array = []
+	for l in KW_LAYOUTS:
+		got.append(UiKeyWords.fill(path, str(l[0]), int(l[1])))
+	_ok(got == want, "keyboard words: %s on one player, swapped, shared left and shared right: %s" % [path, str(got)])
+
+
+func _kw_howto_text(device: String, preset: String) -> String:
+	var all := PackedStringArray()
+	for i in range(UiHowto.page_count()):
+		var pl: Dictionary = UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, i, device, 0, preset)
+		for rec in pl["items"]:
+			if rec.has("lines"):
+				all.append(" ".join(rec["lines"]))
+		var st: Dictionary = pl.get("stances", {})
+		for note in st.get("notes", []):
+			all.append(str(note))
+	return " ".join(all)
+
+
+func _keyboard_words_rules() -> void:
+	SimInputData.ensure()
+	var sw: Dictionary = SimInputData.timing.get("switches", {})
+	var was_rs = sw.get("rightStick", false)
+	sw["rightStick"] = true
+	SimInputData.timing["switches"] = sw
+	SimInputData.clear_overrides()
+	SimInputData.invalidate()
+	for k in ["beam_teach", "legend_beam", "start_menu", "brace_live"]:
+		UiData.set_feature(k, null)
+	_kw_row("prompt.teach_fire_back_keys", ["Q + an arrow key: fire back", "Q + a W A S D key: fire back", "E + B: fire back", "O + [: fire back"])
+	_kw_row("prompt.teach_beam_keys", ["Hold an arrow key: beam. Let go to fire.", "Hold a W A S D key: beam. Let go to fire.", "Hold B (with a direction held): beam. Let go to fire.", "Hold [ (with a direction held): beam. Let go to fire."])
+	_kw_row("prompt.cap_open_keys", ["Open: press L", "Open: press R", "Open: press R", "Open: press U"])
+	var nh := "Nothing held: you fight with martial arts. Hold %s to change stance."
+	_kw_row("prompt.keys_howto_stance", [nh % "Shift, Q, Space or E", nh % "Shift, Q, Space or E", nh % "Shift, E, Space or Q", nh % ";, O, full stop or /"])
+	var br := "Brace: press %s while holding %s toward the blow you expect."
+	_kw_row("prompt.keys_howto_brace", [br % ["X", "W A S D"], br % ["full stop", "the arrow keys"], br % ["Z", "W A S D"], br % ["]", "I J K L"]])
+	var bm := "Beam: hold %s, hold %s, let go to fire."
+	_kw_row("prompt.keys_howto_beam", [bm % ["Q", "an arrow key"], bm % ["Q", "a W A S D key"], bm % ["E", "B (with a direction held)"], bm % ["O", "[ (with a direction held)"]])
+	var pw := "Hold to charge. Held with %s it calls a special."
+	_kw_row("prompt.keys_remap_power", [pw % "J, K or I", pw % "F, G or V", pw % "F, G or V", pw % "H, M or comma"])
+	var pwt := "Press to start charging, press again to stop. Pressed with %s it calls a special."
+	_kw_row("prompt.keys_remap_power_toggle", [pwt % "J, K or I", pwt % "F, G or V", pwt % "F, G or V", pwt % "H, M or comma"])
+	var ch := "Hold to charge. Held with %s it throws a special."
+	_kw_row("prompt.keys_remap_charging", [ch % "J, K or I", ch % "F, G or V", ch % "F, G or V", ch % "H, M or comma"])
+	var cht := "Press to start charging, press again to stop. Pressed with %s it throws a special."
+	_kw_row("prompt.keys_remap_charging_toggle", [cht % "J, K or I", cht % "F, G or V", cht % "F, G or V", cht % "H, M or comma"])
+	var df := "Hold for the defensive stance: guard, and %s check, push, reverse and counter."
+	_kw_row("prompt.keys_remap_defensive", [df % "J, K, L and I", df % "F, G, R and V", df % "F, G, R and V", df % "H, M, U and comma"])
+	var dft := "Press once for the defensive stance: guard, and %s check, push, reverse and counter. Press again to stop."
+	_kw_row("prompt.keys_remap_defensive_toggle", [dft % "J, K, L and I", dft % "F, G, R and V", dft % "F, G, R and V", dft % "H, M, U and comma"])
+	for suffix in ["", "_toggle"]:
+		var mv: String = UiData.t("prompt.keys_remap_manoeuvre" + suffix)
+		_ok(mv.contains("the attack keys zip in and out") and not mv.contains("face button"), "keyboard words: the manoeuvre stance's help%s names the attack keys, no face buttons" % suffix)
+	var pushes: Array = []
+	var braces: Array = []
+	var labels: Array = []
+	for l in KW_LAYOUTS:
+		pushes.append(UiKeyWords.setting_help("struggle_push", str(l[0]), int(l[1])))
+		braces.append(UiKeyWords.setting_help("brace_style", str(l[0]), int(l[1])))
+		labels.append(str(UiKeyWords.tokens(str(l[0]), int(l[1]))["strike_keys"]))
+	_ok((pushes[0] as String).contains("Arrow keys: tap the one toward them (the easiest). Attack keys: press J, K or L (harder)") \
+		and (pushes[1] as String).contains("W A S D keys: tap the one toward them (the easiest). Attack keys: press F, G or R (harder)") \
+		and (pushes[2] as String).contains("Strike key: tap B to push (hold away to let go). Attack keys: press F, G or R (harder)") \
+		and (pushes[3] as String).contains("Strike key: tap [ to push (hold away to let go). Attack keys: press H, M or U (harder)"), "keyboard words: the beam struggle push help on the four layouts: %s" % str(pushes))
+	_ok((braces[0] as String).ends_with("the brace key is X; change it in Remap controls.") and (braces[1] as String).contains("the brace key is full stop;") and (braces[2] as String).contains("the brace key is Z;") and (braces[3] as String).contains("the brace key is ];"), "keyboard words: the brace style help names the brace key on the four layouts")
+	_ok(labels == ["Arrow keys", "W A S D keys", "Strike key", "Strike key"], "keyboard words: the push choice's name on the four layouts: %s" % str(labels))
+	# The controller's words are the ones they were.
+	_ok(UiData.t("prompt.teach_fire_back") == "RB + right stick: fire back" and UiData.t("prompt.teach_beam") == "Hold right stick: beam. Let go to fire." and UiData.t("prompt.cap_open") == "Open: press B" and UiData.t("prompt.pause_p2_join") == "Player two: press any button to join", "keyboard words: the controller's teaching lines are unchanged")
+	_ok(UiPause._join_term({"join_kbd": true}) == "prompt.pause_p2_join_key" and UiData.t("prompt.pause_p2_join_key") == "Player two: press T to join" and UiPause._join_term({}) == "prompt.pause_p2_join", "keyboard words: the pause menu's join line names T when the keyboard is the only device")
+	var kbd_how: String = _kw_howto_text("kbd", "kb-solo")
+	var pad_how: String = _kw_howto_text("xbox", "arena")
+	_ok(kbd_how.contains("Hold Shift, Q, Space or E to change stance.") and not kbd_how.contains("shoulder button"), "keyboard words: How to play names the keys that change stance for a keyboard (the Brace and Beam rows are right-hand pad rows, not drawn for keys)")
+	_ok(pad_how.contains("Hold a shoulder button to change stance.") and not pad_how.contains("arrow key") and not pad_how.contains("Shift, Q"), "keyboard words: How to play is unchanged for a controller")
+	# The wiring, on a real HUD.
+	var was_path: String = UiPrefs.path
+	UiPrefs.path = "user://ui_prefs_test_keywords.json"
+	for k in ["taught_beam", "taught_fire_back", "taught_beam_nudge"]:
+		UiPrefs.set_bool(k, false)
+	root.size = Vector2i(1280, 720)
+	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.patch(0, {"ai": false})
+	hud.hub.patch(1, {"ai": true})
+	var m0: UiFighterModel = hud.hub.models[0]
+	for pass_pad in [false, true]:
+		m0.device = "xbox" if pass_pad else "kbd"
+		hud._set_device = "pad" if pass_pad else "kbd"
+		UiPrefs.set_bool("taught_beam", false)
+		UiPrefs.set_bool("taught_fire_back", false)
+		m0.teach = ""
+		hud.consume({"type": "cue", "kind": "beam_window", "text": "start", "actor": 1, "target": 0, "n": 40, "k": 1})
+		var taught: String = m0.teach
+		hud.consume({"type": "cue", "kind": "beam_window", "text": "end", "actor": 1, "target": 0})
+		hud.hub.caption = {}
+		hud.consume({"type": "cue", "actor": 0, "kind": "launcher_open", "target": 1, "n": 200})
+		hud.advance(1.0 / 60.0)
+		await process_frame
+		hud.hub.caption = {}
+		var cap: String = hud.caption_text()
+		hud.show_settings()
+		var push_help: String = ""
+		for r in UiSettings.rows():
+			if str(r.get("key", "")) == "struggle_push":
+				push_help = str(r["help"])
+		var word: String = UiSettings.choice_word("struggle_push", "stick")
+		hud.hide_settings()
+		if pass_pad:
+			_ok(taught == "RB + right stick: fire back" and cap == "Open: press B", "keyboard words: on a controller the first beam and the open launch say what they did (%s | %s)" % [taught, cap])
+			_ok(push_help.contains("Right stick: flick it toward them") and word == "Right stick", "keyboard words: on a controller Settings says Right stick (%s)" % word)
+		else:
+			_ok(taught == "Q + an arrow key: fire back" and cap == "Open: press L", "keyboard words: on a keyboard the first beam and the open launch name the keys (%s | %s)" % [taught, cap])
+			_ok(push_help.contains("Arrow keys: tap the one toward them") and word == "Arrow keys", "keyboard words: on a keyboard Settings names the arrow keys (%s)" % word)
+	m0.device = "kbd"
+	hud._set_device = "kbd"
+	for pair in [["kb-solo", "J, K or I"], ["kb-solo-swapped", "F, G or V"]]:
+		hud.show_remap(str(pair[0]))
+		var keys_row := false
+		for r in hud._rm_rows():
+			keys_row = keys_row or str(r.get("help", "")).contains(str(pair[1]))
+		_ok(keys_row, "keyboard words: the Remap screen of %s names %s" % [pair[0], pair[1]])
+		hud.hide_remap()
+	hud.show_remap("arena")
+	var pad_clean := true
+	for r in hud._rm_rows():
+		pad_clean = pad_clean and not str(r.get("help", "")).contains("J, K")
+	_ok(pad_clean, "keyboard words: the Remap screen of a controller layout names no keys")
+	hud.hide_remap()
+	hud.queue_free()
+	await process_frame
+	UiSettings.keys_for = ["", ""]
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = was_path
+	sw["rightStick"] = was_rs
+	SimInputData.timing["switches"] = sw
+	SimInputData.invalidate()
+
+
 # --- beam_teach: Game Design's teaching of the beam (power-scale.md section 5) -------------------------------------------------------------------------------------
 
 func _beam_teach_rules() -> void:
@@ -1196,7 +1344,7 @@ func _beam_teach_rules() -> void:
 		key_words.append(str(r["label"]))
 	h0.device = "xbox"
 	h0.stance_kind = 0
-	_ok(pad_words.has("Hold right stick: beam. Let go to fire.") and pad_words.has("Blast (flick)") and key_words.has("Hold the arrows: beam. Let go to fire."), "beam teach: with RB held the panel says Hold right stick: beam. Let go to fire. (Hold the arrows on a keyboard), and the flick is a blast")
+	_ok(pad_words.has("Hold right stick: beam. Let go to fire.") and pad_words.has("Blast (flick)") and key_words.has("Hold an arrow key: beam. Let go to fire."), "beam teach: with RB held the panel says Hold right stick: beam. Let go to fire. (Hold an arrow key on a keyboard), and the flick is a blast")
 	# 3. A flick with RB: Hold for a beam, the first three times only.
 	var seen := 0
 	for i in range(5):
@@ -8246,6 +8394,8 @@ func _minimal_hud_rules() -> void:
 	hud.advance(1.0 / 60.0)
 	await process_frame
 	_ok(hud.caption_text() == "" and hud._l_caption.sig == null, "minimal hud: the caption ends with the struggle")
+	var was_device: String = hud.hub.model(0).device
+	hud.hub.model(0).device = "xbox"   # the controller's words (a keyboard player's name their key: _keyboard_words_rules)
 	hud.hub.consume({"type": "cue", "actor": 0, "kind": "launcher_open", "target": 1})
 	hud.advance(1.0 / 60.0)
 	await process_frame
@@ -8260,6 +8410,7 @@ func _minimal_hud_rules() -> void:
 	for r in UiSettings.rows():
 		keys.append(str(r["key"]))
 	_ok(held_on and hud.caption_text() == "" and keys.has("edge_captions"), "minimal hud: the open-launch caption holds 0.8 s after the launch closes, then goes; Settings lists Cue captions")
+	hud.hub.model(0).device = was_device
 	UiData.set_feature("minimal_hud", false)
 	hud.set_option("edge_captions", false)
 	hud.queue_free()
@@ -10310,6 +10461,42 @@ func _window_row_rules() -> void:
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
 	UiPrefs.path = "user://ui_prefs.json"
+
+
+# --- The menus' music calls and the Music volume row (docs/audio/music-system.md) ------------------------------------------------------------
+
+func _music_rules() -> void:
+	var keys := func() -> Array: return UiSettings.rows().map(func(r): return str(r["key"]))
+	UiData.music_override = null
+	_ok(not UiData.music_on() and not (keys.call() as Array).has("volume_music"), "music: switched off as shipped, and then Settings has no Music volume row")
+	UiData.music_override = true
+	var on: Array = keys.call()
+	_ok(on.has("volume_music") and on.find("volume_music") == on.find("volume_effects") + 1 and str(UiData.options()["volume_music"]["label"]) == "Music volume" and float(UiData.options()["volume_music"]["default"]) == 1.0, "music: switched on, Music volume sits after Effects volume, at 100% to start")
+	UiPrefs.path = "user://ui_prefs_test_music.json"
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 800)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.settings_set("volume_music", 0.5)
+	_ok(is_equal_approx(float(hud.opts["volume_music"]), 0.5) and str(UiHud.VOLUME_GROUPS.get("volume_music", "")) == "music" and AudioVoices._user_db.has("music") and float(AudioVoices._user_db["music"]) < -5.0, "music: the row sets the music group's volume (%s)" % str(AudioVoices._user_db.get("music", "-")))
+	hud.settings_set("volume_music", 1.0)
+	AudioVoices._screen = "fight"
+	hud.show_start_menu(true)
+	var at_menu: String = AudioVoices._screen
+	hud.hide_photo_notice(false)
+	var after: String = AudioVoices._screen
+	_ok(at_menu == "menu" and after == "fight", "music: the start menu asks for the menu's music, mid-match too, and leaving it for the fight's (%s, %s)" % [at_menu, after])
+	AudioVoices._screen = "menu"
+	hud.show_photo_notice(false)
+	hud.hide_photo_notice(false)
+	_ok(AudioVoices._screen == "menu", "music: closing the flashing notice read again from Settings asks for nothing")
+	hud.queue_free()
+	await process_frame
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = "user://ui_prefs.json"
+	UiData.music_override = null
 
 
 # --- Shader code by other people on the licences page (docs/ui/third-party-notices.md; Legal RL-289, RL-295) -----------------------------

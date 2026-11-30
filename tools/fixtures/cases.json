@@ -302244,6 +302244,160 @@
       }
     },
     {
+      "id": "audio-music-valid",
+      "schema": "audio-music.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/music.json",
+          "set": {
+            "/schema": 1
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "audio-music-cues-required",
+      "schema": "audio-music.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/music.json",
+          "del": [
+            "/cues"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "audio-music-unknown-key",
+      "schema": "audio-music.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/music.json",
+          "set": {
+            "/intensity/loudness": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/intensity/loudness"
+      }
+    },
+    {
+      "id": "audio-music-enabled-type",
+      "schema": "audio-music.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/music.json",
+          "set": {
+            "/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "audio-music-duck-above-zero",
+      "schema": "audio-music.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/music.json",
+          "set": {
+            "/duck/ko/db": 3
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/duck/ko/db"
+      }
+    },
+    {
+      "id": "audio-chunk-cues-valid",
+      "schema": "audio-chunk-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/chunk_cues.json",
+          "set": {
+            "/schema": 1
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "audio-chunk-cues-launch-required",
+      "schema": "audio-chunk-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/chunk_cues.json",
+          "del": [
+            "/launch"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "audio-chunk-cues-unknown-key",
+      "schema": "audio-chunk-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/chunk_cues.json",
+          "set": {
+            "/launch/loudness": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/launch/loudness"
+      }
+    },
+    {
+      "id": "audio-chunk-cues-enabled-type",
+      "schema": "audio-chunk-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/chunk_cues.json",
+          "set": {
+            "/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "audio-chunk-cues-cap-below-one",
+      "schema": "audio-chunk-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/chunk_cues.json",
+          "set": {
+            "/launch/cap": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/launch/cap"
+      }
+    },
+    {
       "id": "audio-scene-cues-valid",
       "schema": "audio-scene-cues.schema.json",
       "mutate": [

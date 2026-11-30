@@ -50,7 +50,7 @@ func on_event(S: SimState, e, out: Array) -> void:
 			if D.kinds.has(String(e.kind)):
 				_layers(S, D.kinds[String(e.kind)], _slot(S, int(e.loser)), out)
 		"launch":
-			_layers(S, cfg.launch, _slot(S, int(e.actor)), out)
+			_layers(S, cues.bank.chunk.launch if cues.bank.chunk_on() else cfg.launch, _slot(S, int(e.actor)), out)      # the brawl pass has its own launch
 		"parry":
 			_layers(S, cfg.parry, _slot(S, int(e.actor)), out)
 		"shot_clash":
