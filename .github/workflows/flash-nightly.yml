@@ -83,7 +83,13 @@ jobs:
             read -r -a extra <<< "${opts}"
           fi
           node tools/flash/run-pixels.mjs --dir "${RUNNER_TEMP}/web" --path "/index.html?${FLASH_WORDS}" --out "${RUNNER_TEMP}/clips" --clip "${CLIP}" --sizes 960x540 --jobs 1 --cpu-cap 100 --clip-timeout "${limit}" --software "${extra[@]}" | tee "${RUNNER_TEMP}/run-pixels.txt" || true
+      - name: The clip was read (whatever it read; the daily player watch asks for this step, so a red reading still counts as a current one; a speed trial does not count)
+        if: ${{ inputs.ticks == '' || inputs.ticks == 'full' }}
+        env:
+          CLIP: ${{ matrix.clip }}
+        run: node tools/flash/nightly-ci.mjs "${RUNNER_TEMP}/clips" --expect "${CLIP}" --read-check
       - name: The night's verdict (red when the clip reads worse than its recorded value, is new, or could not be read; green when it equals or beats the record in tools/flash/nightly-baseline.json)
+        if: ${{ !cancelled() }}
         env:
           CLIP: ${{ matrix.clip }}
         run: |

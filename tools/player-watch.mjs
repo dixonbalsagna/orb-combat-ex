@@ -6,9 +6,12 @@
 //   FAIL  the live /play/ is not what the repository says (a game served while site.json is offline: the take-down did not take; a notice served while it says live; the address unreachable)
 //   FAIL  a game is live and the interim, or the custom engine's allowance, has ended, or the nightly is older than the limit
 //   WARN  an end date inside three days; the pin could not be read from the page; the nightly is old while the site is offline (not needed then)
+// The scheduled flash reading of main gives TWO lines (2026-11-30). CURRENT: when did a run last READ every clip (a step of the workflow says so per clip); older than the limit is a FAIL. RESULT:
+// was that run green or red; a red one is a WARN that names the clips. Before, only a green run counted, so one known red clip made the watch say the reading was not being made at all.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { EXPECTED, READ_STEP } from './flash/nightly-ci.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const DAY = 86400000;
@@ -25,7 +28,7 @@ export function classify(body) {
 
 /**
  * The reading, pure: every input is passed in. site: parsed tools/site.json; gate: signature-gate.json; nightly: nightly-seeds.json; live: { status, body, pck, error } of the live /play/ (pck: the status of /play/index.pck);
- * today: YYYY-MM-DD; cfg: { nightlyMaxDays, warnDays }; ciNightly (optional): the scheduled flash reading of main, { last: 'YYYY-MM-DD' of its last successful run or null, error? } (CD-09, 2026-11-14), absent when the
+ * today: YYYY-MM-DD; cfg: { nightlyMaxDays, warnDays }; ciNightly (optional): the scheduled flash reading of main, { last: 'YYYY-MM-DD' of the last run that read every clip, or null, result?: { conclusion, id, red: [clip] }, error? } (CD-09), absent when the
  * repository's runs could not be asked (a local run). Returns { lines: [{ level, text }], fail, state, expect }.
  */
 export function reading({ site, gate, nightly, live, today, cfg = {}, ciNightly }) {
@@ -87,27 +90,52 @@ export function reading({ site, gate, nightly, live, today, cfg = {}, ciNightly 
   // 5. the scheduled flash reading of main (.github/workflows/flash-nightly.yml, CD-09): the alarm is the same whether a game is live or not, because every outside tester's gate list needs a current reading
   if (ciNightly) {
     if (ciNightly.error) add('WARN', `the runs of the scheduled flash reading (flash-nightly.yml) could not be read: ${ciNightly.error}`);
-    else if (!ciNightly.last) add('FAIL', 'the scheduled flash reading (flash-nightly.yml) has no successful run: no flash reading of main is being read on a schedule');
+    else if (!ciNightly.last) add('FAIL', 'no recent run of the scheduled flash reading (flash-nightly.yml) read every clip: no flash reading of main is being kept current');
     else {
       const age = daysBetween(ciNightly.last, today);
-      if (age <= maxNight) add('OK', `the last scheduled flash reading of main succeeded on ${ciNightly.last} (${age} day(s) old)`);
-      else add('FAIL', `the last successful scheduled flash reading of main is ${ciNightly.last}, ${age} day(s) old (the limit is ${maxNight}): the flash reading is not being kept current`);
+      if (age <= maxNight) add('OK', `every clip of the scheduled flash reading of main was last read on ${ciNightly.last} (${age} day(s) old)`);
+      else add('FAIL', `the last scheduled flash reading of main that read every clip is ${ciNightly.last}, ${age} day(s) old (the limit is ${maxNight}): the flash reading is not being kept current`);
+      const res = ciNightly.result;
+      if (res && res.conclusion === 'success') add('OK', 'that reading is green: no clip worse than its recorded value (tools/flash/nightly-baseline.json)');
+      else if (res) add('WARN', `that reading is RED (run ${res.id}): ${res.red.length ? res.red.join(', ') : 'see the run'} read worse than recorded, or have no record. The nightly stays red until it is fixed`);
     }
   }
   return { lines, fail: lines.some((l) => l.level === 'FAIL'), state, expect };
 }
 
-/** The date of the last successful run of the scheduled flash reading, from GitHub's run list of the workflow (or { error }). Needs GITHUB_REPOSITORY; the token is optional (a public repository's list is open). */
-export async function ciNightlyFrom(env = process.env, fetcher = fetch) {
+/** The clips of one run's jobs: which were read (the READ_STEP of "Read <clip> on main" succeeded) and which jobs are red. Pure. */
+export function readJobs(jobs, expected = EXPECTED) {
+  const read = [], red = [];
+  for (const clip of expected) {
+    const job = (jobs || []).find((j) => j && j.name === `Read ${clip} on main`);
+    if (!job) continue;
+    if ((job.steps || []).some((s) => s && String(s.name).startsWith(READ_STEP) && s.conclusion === 'success')) read.push(clip);
+    if (job.conclusion !== 'success') red.push(clip);
+  }
+  return { whole: read.length === expected.length, read, red };
+}
+
+/**
+ * The newest run of the scheduled flash reading on main that read every clip, with its result, from GitHub's run and job lists (or { error }). Needs GITHUB_REPOSITORY; the token is optional (a
+ * public repository's lists are open). Looks at the last `depth` completed runs.
+ */
+export async function ciNightlyFrom(env = process.env, fetcher = fetch, depth = 8) {
   const repo = env.GITHUB_REPOSITORY;
   if (!repo) return undefined;   // not on GitHub: nothing to ask
+  const headers = { accept: 'application/vnd.github+json', 'user-agent': 'orb-combat-ex-player-watch', ...(env.GITHUB_TOKEN ? { authorization: `Bearer ${env.GITHUB_TOKEN}` } : {}) };
+  const api = `https://api.github.com/repos/${repo}/actions`;
   try {
-    const r = await fetcher(`https://api.github.com/repos/${repo}/actions/workflows/flash-nightly.yml/runs?status=success&branch=main&per_page=1`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'orb-combat-ex-player-watch', ...(env.GITHUB_TOKEN ? { authorization: `Bearer ${env.GITHUB_TOKEN}` } : {}) } });
+    const r = await fetcher(`${api}/workflows/flash-nightly.yml/runs?status=completed&branch=main&per_page=${depth}`, { headers });
     if (r.status === 404) return { last: null };   // the workflow file is not on main yet: no run
     if (!r.ok) return { error: `HTTP ${r.status}` };
     const j = await r.json();
-    const run = j && Array.isArray(j.workflow_runs) ? j.workflow_runs[0] : null;
-    return { last: run && run.created_at ? String(run.created_at).slice(0, 10) : null };
+    for (const run of j && Array.isArray(j.workflow_runs) ? j.workflow_runs : []) {
+      const q = await fetcher(`${api}/runs/${run.id}/jobs?filter=latest&per_page=30`, { headers });
+      if (!q.ok) return { error: `HTTP ${q.status} for the jobs of run ${run.id}` };
+      const seen = readJobs((await q.json()).jobs);
+      if (seen.whole) return { last: String(run.created_at).slice(0, 10), result: { id: run.id, conclusion: run.conclusion, red: seen.red } };
+    }
+    return { last: null };
   } catch (e) { return { error: String(e && e.message || e) }; }
 }
 

@@ -1,6 +1,8 @@
 // Self-test of tools/player-watch.mjs (CD-19): the reading is pure, so each way the live site can disagree with the repository is a fixture. No network. CI runs it.
 //   node tools/player-watch-selftest.mjs
-import { ciNightlyFrom, classify, daysBetween, reading } from './player-watch.mjs';
+import { ciNightlyFrom, classify, daysBetween, readJobs, reading } from './player-watch.mjs';
+import { readFileSync } from 'node:fs';
+import { EXPECTED, READ_STEP } from './flash/nightly-ci.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -52,32 +54,60 @@ check('no recorded nightly while offline: a warning; while live it is a fail', !
 r = R({ site: off, gate: {}, live: { status: 200, body: NOTICE, pck: 404 } });
 check('no end date on record: ok', !r.fail && has(r, 'OK', /no interim and no allowance end date/));
 
-// ---- the scheduled flash reading of main (CD-09, 2026-11-14): its last successful run must be at most two days old, live or offline
+// ---- the scheduled flash reading of main (CD-09): the last run that READ every clip must be at most two days old, live or offline; its result is a line of its own
 {
   const CI = (o) => R({ ciNightly: o });
   let r2 = CI({ last: '2026-11-07' });
-  check('a scheduled flash reading one day old is ok', !r2.fail && has(r2, 'OK', /scheduled flash reading of main succeeded on 2026-11-07 \(1 day\(s\) old\)/));
+  check('a scheduled flash reading one day old is ok', !r2.fail && has(r2, 'OK', /was last read on 2026-11-07 \(1 day\(s\) old\)/));
   r2 = CI({ last: '2026-11-06' });
   check('two days old is still ok (the limit is two)', !r2.fail && has(r2, 'OK', /2 day\(s\) old/));
   r2 = CI({ last: '2026-11-05' });
   check('three days old is a FAIL even while the site is offline', r2.fail && has(r2, 'FAIL', /3 day\(s\) old \(the limit is 2\)/));
   r2 = CI({ last: null });
-  check('no successful run at all is a FAIL', r2.fail && has(r2, 'FAIL', /has no successful run/));
+  check('no run that read every clip is a FAIL', r2.fail && has(r2, 'FAIL', /read every clip: no flash reading/));
+  r2 = CI({ last: '2026-11-07', result: { id: 5, conclusion: 'success', red: [] } });
+  check('a green current reading: two OK lines', !r2.fail && has(r2, 'OK', /that reading is green/));
+  r2 = CI({ last: '2026-11-07', result: { id: 5, conclusion: 'failure', red: ['rushcity-normal', 'rushcity-reduced'] } });
+  check('a red current reading is not an old one: no fail, and a WARN naming the clips and the run (never hidden)', !r2.fail && has(r2, 'WARN', /that reading is RED \(run 5\): rushcity-normal, rushcity-reduced/) && !r2.lines.some((l) => l.level === 'OK' && /green/.test(l.text)));
+  r2 = CI({ last: '2026-11-05', result: { id: 5, conclusion: 'failure', red: ['rushcity-normal'] } });
+  check('an old red reading is both: the FAIL for its age and the WARN for its result', r2.fail && has(r2, 'FAIL', /3 day\(s\) old/) && has(r2, 'WARN', /RED/));
   r2 = CI({ error: 'HTTP 403' });
   check('runs that cannot be read are a warning, not a fail (the reading is not known to be old)', !r2.fail && has(r2, 'WARN', /could not be read: HTTP 403/));
   check('without the run list (a local run) the reading says nothing about it', !R({}).lines.some((l) => /scheduled flash reading/.test(l.text)));
 }
 
-// the run list of the scheduled flash reading, with a fake fetch (no network)
+// the run and job lists of the scheduled flash reading, with a fake fetch (no network)
 {
-  const fake = (status, body) => async () => ({ status, ok: status >= 200 && status < 300, json: async () => body });
-  check('no GITHUB_REPOSITORY (a local run): nothing is asked', (await ciNightlyFrom({}, fake(200, {}))) === undefined);
+  const job = (clip, { read = true, ok = true } = {}) => ({ name: `Read ${clip} on main`, conclusion: ok ? 'success' : 'failure', steps: [{ name: 'Capture the clip', conclusion: 'success' }, { name: `${READ_STEP} (whatever it read)`, conclusion: read ? 'success' : 'failure' }] });
+  const all = (over = {}) => EXPECTED.map((clip) => job(clip, over[clip]));
+  check('readJobs: every clip read and green', readJobs(all()).whole && readJobs(all()).red.length === 0);
+  let s = readJobs(all({ 'rushcity-normal': { ok: false } }));
+  check('readJobs: a red clip that was read still makes a whole reading, and is named', s.whole && s.red.join() === 'rushcity-normal');
+  s = readJobs(all({ 'clash-reduced': { read: false, ok: false } }));
+  check('readJobs: a clip that was not read makes the run not whole', !s.whole && s.red.join() === 'clash-reduced');
+  check('readJobs: a missing job is not whole', !readJobs(all().slice(1)).whole);
+  check('readJobs: a skipped read step (a speed trial) is not a reading', !readJobs(all().map((j) => ({ ...j, steps: j.steps.map((x) => ({ ...x, conclusion: 'skipped' })) }))).whole);
+  check('readJobs: a run from before the step existed is not a reading', !readJobs(all().map((j) => ({ ...j, steps: j.steps.slice(0, 1) }))).whole);
+
+  const answer = (status, body) => ({ status, ok: status >= 200 && status < 300, json: async () => body });
+  const fake = (runs, jobsById = {}, jobStatus = 200) => async (url) => (/\/jobs\?/.test(url) ? answer(jobStatus, { jobs: jobsById[/runs\/(\d+)\/jobs/.exec(url)[1]] || [] }) : answer(200, { workflow_runs: runs }));
+  check('no GITHUB_REPOSITORY (a local run): nothing is asked', (await ciNightlyFrom({}, fake([]))) === undefined);
   const env = { GITHUB_REPOSITORY: 'o/r' };
-  check('the last successful run gives its date', (await ciNightlyFrom(env, fake(200, { workflow_runs: [{ created_at: '2026-11-13T04:24:01Z' }] }))).last === '2026-11-13');
-  check('a workflow with no run gives null', (await ciNightlyFrom(env, fake(200, { workflow_runs: [] }))).last === null);
-  check('a 404 (the workflow file is not on main) gives null, a fail upstream', (await ciNightlyFrom(env, fake(404, {}))).last === null);
-  check('another HTTP error is an error, not a date', (await ciNightlyFrom(env, fake(500, {}))).error === 'HTTP 500');
+  const runs = [{ id: 3, created_at: '2026-11-13T04:24:01Z', conclusion: 'failure' }, { id: 2, created_at: '2026-11-12T04:24:01Z', conclusion: 'failure' }, { id: 1, created_at: '2026-11-11T04:24:01Z', conclusion: 'success' }];
+  let got = await ciNightlyFrom(env, fake(runs, { 3: all({ 'clash-reduced': { read: false, ok: false } }), 2: all({ 'rushcity-normal': { ok: false } }), 1: all() }));
+  check('the newest run that read every clip gives the date, past a newer run that did not', got.last === '2026-11-12' && got.result.id === 2 && got.result.conclusion === 'failure' && got.result.red.join() === 'rushcity-normal', JSON.stringify(got));
+  got = await ciNightlyFrom(env, fake(runs));
+  check('no run that read every clip gives null', got.last === null);
+  check('a workflow with no run gives null', (await ciNightlyFrom(env, fake([]))).last === null);
+  check('a 404 (the workflow file is not on main) gives null, a fail upstream', (await ciNightlyFrom(env, async () => answer(404, {}))).last === null);
+  check('another HTTP error is an error, not a date', (await ciNightlyFrom(env, async () => answer(500, {}))).error === 'HTTP 500');
+  check('a job list that cannot be read is an error, not a date', /HTTP 403 for the jobs/.test((await ciNightlyFrom(env, fake(runs, {}, 403))).error));
   check('a network failure is an error', (await ciNightlyFrom(env, async () => { throw new Error('offline'); })).error === 'offline');
+
+  // the workflow names the step the watch asks for, and its job names are the ones readJobs looks for
+  const yml = readFileSync(new URL('../.github/workflows/flash-nightly.yml', import.meta.url), 'utf8');
+  check('the nightly workflow has the read step by that name, running --read-check', yml.includes(`- name: ${READ_STEP} (`) && /--read-check/.test(yml));
+  check('the nightly workflow names its jobs "Read <clip> on main"', yml.includes('name: Read ${{ matrix.clip }} on main'));
 }
 
 console.log(failed ? `player watch self-test FAILED: ${failed} of ${ran} checks` : `player watch self-test ok: ${ran} checks`);

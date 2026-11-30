@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EXPECTED, judge, readingOf, readSummaries, report } from './nightly-ci.mjs';
+import { EXPECTED, judge, readCheck, readingOf, readSummaries, report } from './nightly-ci.mjs';
 import { requiredClips } from './clips.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -144,6 +144,14 @@ try {
   check('the command with --baseline exits 4 when a clip reads worse than recorded', r.status === 4 && /WORSE THAN RECORDED/.test(r.stdout), r.stdout + r.stderr);
   r = spawnSync(process.execPath, [join(here, 'nightly-ci.mjs'), join(d, 'c'), '--baseline', join(d, 'nope.json')], { encoding: 'utf8' });
   check('a baseline that cannot be read is exit 2', r.status === 2 && /cannot be read/.test(r.stderr));
+  // --read-check: read or not, whatever was read
+  mkdirSync(join(d, 'e')); writeFileSync(join(d, 'e', 'summary.json'), JSON.stringify(clean().map((x, i) => (i ? x : row(x.id, 9)))));
+  r = spawnSync(process.execPath, [join(here, 'nightly-ci.mjs'), join(d, 'e'), '--read-check'], { encoding: 'utf8' });
+  check('--read-check exits 0 when every clip was read, even one far over the line', r.status === 0 && /every expected clip was read/.test(r.stdout), r.stdout + r.stderr);
+  writeFileSync(join(d, 'e', 'summary.json'), JSON.stringify(clean().map((x, i) => (i ? x : { id: x.id, error: 'timed out after 200 ticks' }))));
+  r = spawnSync(process.execPath, [join(here, 'nightly-ci.mjs'), join(d, 'e'), '--read-check'], { encoding: 'utf8' });
+  check('--read-check exits 2 on a clip that timed out, and says which', r.status === 2 && /NOT READ clash-normal: timed out/.test(r.stdout), r.stdout + r.stderr);
+  check('readCheck: a row missing one of the four numbers is not read', readCheck([{ id: 'x', result: { general: { flashes: 1 }, red: { flashes: 0 }, combined: { lower: 1 } } }], ['x']).code === 2);
 } finally { rmSync(d, { recursive: true, force: true }); }
 
 console.log(failed ? `nightly-ci self-test FAILED: ${failed} of ${ran}` : `nightly-ci self-test ok: ${ran} checks`);

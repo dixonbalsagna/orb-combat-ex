@@ -530,6 +530,12 @@ export function verifyDir(platform, dir, o = {}) {
     else if (o.testers && !on) out.push("this is the testers' package, but its features.json says testers_package false: the modes testers cannot use (the campaign, the network row) would be listed");
     else if (!o.testers && !off) out.push("testers_package is true in this package, which is not the testers' package: Orb's own build shows every row");
     if (o.testers && !/"testers"\s*:\s*false/.test(b)) out.push('the package holds no mode row with testers false: the flag would hide nothing (ui/data/modes.json is not in the package, or every row is open)');
+    // developer keys (Legal RL-308, G7): they change what is drawn in ways the readings did not cover, so a testers' package must say dev_keys false in its OWN packed data. No row is refused too:
+    // a game from before the row had the keys live in every build. Orb's own build may have them on.
+    if (o.testers) {
+      if (/"dev_keys"\s*:\s*true/.test(b)) out.push("this is the testers' package, but its features.json says dev_keys true: the developer keys would be live in it (RL-308, G7)");
+      else if (!/"dev_keys"\s*:\s*false/.test(b)) out.push("the package holds no ui/data/features.json dev_keys: cannot tell whether the developer keys are off, and a testers' package must say they are (RL-308, G7)");
+    }
   }
   // other people's code the program holds, and the notices owed for it (RL-289, RL-292): read from the program itself, so no build route can leave them out
   if (lockHolder) {

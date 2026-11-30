@@ -1,6 +1,6 @@
 # Checking the Linux version from a USB stick, on the older PC
 
-Owner: Tools. Written 2026-11-28. **Not ready to use yet.** It needs the testers' package (which cannot be built until the borrowed shader code with unknown terms is replaced), it has not yet run through on a real Linux computer, and the picture check that goes with it is not built. On the team's online build machine one short match recorded correctly; a whole counted reading has not been run. The EP decides when to ask Orb.
+Owner: Tools. Written 2026-11-28. **Not ready to use yet.** It needs the testers' package, which cannot be packed yet: its words (`tools/site-tester.json`) are still a draft, waiting for Orb to see them and the EP to record the yes, and the report channel line has to be written on Orb's PC. The borrowed shader code that also blocked it has been replaced (c628e9be, 31e7813d; checked 2026-11-30: the third-party check lists no snippet and a web build of 850517e9 holds none of the old hash). The kit also has not yet run through on a real Linux computer, and the picture check that goes with it is not built. On the team's online build machine one short match recorded correctly; a whole counted reading has not been run. The EP decides when to ask Orb.
 
 ## What this is for
 

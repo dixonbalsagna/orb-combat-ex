@@ -1,11 +1,11 @@
 {
-  "_why": "The window each clip is read at in the runner's nightly (the EP's decision of 2026-11-14: a runner cannot read a whole clip, so each clip is read as a window at its worst moment, collapse at 60 ticks; the full reading stays a local run on Orb's PC). skip is run-pixels.mjs's --skip (ticks run without a picture first; the window starts at tick skip + 1). A clip with no entry is read from tick 1 for defaultTicks, the speed trial's way. 'from' says how the moment was found: an entry that has not been measured says so. tools/flash/nightly-windows.mjs --check reads this file. capMin is the clip's time cap in minutes (default defaultCapMin): the ticks skipped before a window cost time too, about 2.2 s a tick on a runner (run 43580079641: a skip of 950 plus 76 captured ticks used the 45 minutes), so a window far into a clip needs a longer cap than its captured ticks do. The analyser counts no change in the first 60 frames of a clip (its warm-up) and the two-second memory reading in the first 120, so a window needs more than 61 ticks, and about 120 ticks of lead-in before the moment it is meant to catch. Each window names what it `holds`; tools/flash/window-check.mjs (in CI) fails when the headless run no longer has that event in the window's counted part (after a clip's first 60 frames).",
+  "_why": "The window each clip is read at in the runner's nightly (the EP's decision of 2026-11-14: a runner cannot read a whole clip, so each clip is read as a window at its worst moment, collapse at 60 ticks; the full reading stays a local run on Orb's PC). skip is run-pixels.mjs's --skip (ticks run without a picture first; the window starts at tick skip + 1). A clip with no entry is read from tick 1 for defaultTicks, the speed trial's way. 'from' says how the moment was found: an entry that has not been measured says so. tools/flash/nightly-windows.mjs --check reads this file. capMin is the clip's time cap in minutes (default defaultCapMin; raised 2026-11-30: with buildings drawn a window takes 2600 to 12600 s and runners differ by two to three times, so clash-reduced and both rushcity windows stopped at 150 minutes and were not read): the ticks skipped before a window cost time too, about 2.2 s a tick on a runner (run 43580079641: a skip of 950 plus 76 captured ticks used the 45 minutes), so a window far into a clip needs a longer cap than its captured ticks do. The analyser counts no change in the first 60 frames of a clip (its warm-up) and the two-second memory reading in the first 120, so a window needs more than 61 ticks, and about 120 ticks of lead-in before the moment it is meant to catch. Each window names what it `holds`; tools/flash/window-check.mjs (in CI) fails when the headless run no longer has that event in the window's counted part (after a clip's first 60 frames).",
   "defaultTicks": 120,
   "clips": {
     "collapse-normal": {
       "skip": 0,
       "ticks": 300,
-      "capMin": 210,
+      "capMin": 270,
       "holds": [
         "building_fall"
       ],
@@ -14,7 +14,7 @@
     "collapse-reduced": {
       "skip": 0,
       "ticks": 300,
-      "capMin": 210,
+      "capMin": 270,
       "holds": [
         "building_fall"
       ],
@@ -23,7 +23,7 @@
     "clash-normal": {
       "skip": 0,
       "ticks": 240,
-      "capMin": 150,
+      "capMin": 240,
       "holds": [
         "beam_outcome:CLASH"
       ],
@@ -32,7 +32,7 @@
     "clash-reduced": {
       "skip": 0,
       "ticks": 240,
-      "capMin": 150,
+      "capMin": 240,
       "holds": [
         "beam_outcome:CLASH"
       ],
@@ -41,7 +41,7 @@
     "clash-night-normal": {
       "skip": 0,
       "ticks": 240,
-      "capMin": 150,
+      "capMin": 240,
       "holds": [
         "beam_outcome:CLASH"
       ],
@@ -50,7 +50,7 @@
     "clash-night-reduced": {
       "skip": 0,
       "ticks": 240,
-      "capMin": 150,
+      "capMin": 240,
       "holds": [
         "beam_outcome:CLASH"
       ],
@@ -59,7 +59,7 @@
     "signature-normal": {
       "skip": 0,
       "ticks": 180,
-      "capMin": 100,
+      "capMin": 180,
       "holds": [
         "beam_outcome"
       ],
@@ -68,7 +68,7 @@
     "signature-reduced": {
       "skip": 0,
       "ticks": 180,
-      "capMin": 100,
+      "capMin": 180,
       "holds": [
         "beam_outcome"
       ],
@@ -77,7 +77,7 @@
     "rushcity-normal": {
       "skip": 640,
       "ticks": 240,
-      "capMin": 150,
+      "capMin": 240,
       "holds": [
         "shot_hit"
       ],
@@ -86,7 +86,7 @@
     "rushcity-reduced": {
       "skip": 640,
       "ticks": 240,
-      "capMin": 150,
+      "capMin": 240,
       "holds": [
         "shot_hit"
       ],

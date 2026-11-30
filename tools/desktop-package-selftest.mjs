@@ -340,11 +340,17 @@ try {
     const at = ['BEFORE YOU PLAY: FLASHING EFFECTS', 'HOW THIS GAME WAS MADE', 'WHO THIS BUILD IS FOR', 'WHAT YOU MAY DO', 'PRIVACY', 'WHAT LEAVES YOUR COMPUTER', 'HOW TO RUN', 'CREDITS AND LICENSES'].map((h) => readme.indexOf(NL + h));
     check("testers' README: Legal's sections in Legal's order, with no placeholder left", at.every((v, i) => v > 0 && (i === 0 || v > at[i - 1])) && !readme.includes('[REPORT CHANNEL'), at.join());
     const T = (over = {}) => {
-      const d = winLike('windows', { readme, notices: noticesText(lic, t.notices_header), extra: '"testers_package": true "testers": false', ...over });
+      const d = winLike('windows', { readme, notices: noticesText(lic, t.notices_header), extra: '"testers_package": true "testers": false "dev_keys": false', ...over });
       if (over.permission !== null) writeFileSync(join(d, PERMISSION_FILE), over.permission ?? permissionText(t));
       return V('windows', d, { testers: true, locked: true, noticeObject: { ...t, draft: false } });
     };
     check("testers' package: a whole one passes the check", T().length === 0, JSON.stringify(T()));
+    check("testers' package: developer keys on in the packed data are refused (RL-308)", has(T({ extra: '"testers_package": true "testers": false "dev_keys": true' }), /dev_keys true: the developer keys would be live/));
+    check("testers' package: packed data with no dev_keys row at all is refused, not assumed off", has(T({ extra: '"testers_package": true "testers": false' }), /no ui\/data\/features\.json dev_keys/));
+    {
+      const own = winLike('windows', { extra: '"testers_package": false "testers": false "dev_keys": true' });
+      check("Orb's own build may have the developer keys on: the check says nothing about them", !V('windows', own, { testers: false }).some((p) => /dev_keys/.test(p)), JSON.stringify(V('windows', own, { testers: false })));
+    }
     check("testers' package: the placeholder left in README.txt is refused", has(T({ readme: readme.replace(GOOD, REPORT_SLOT) }), /still holds the report-channel placeholder/));
     check("testers' package: a link in the channel line is refused", has(T({ readme: readme.replace(GOOD, 'https://example.org/invite') }), /holds a link/));
     check("testers' package: a missing section, a changed section and a missing channel paragraph are found", has(T({ readme: readme.replace('WHAT YOU MAY DO', 'WHAT YOU CAN DO') }), /What you may do/) && has(T({ readme: readme.replace('named adult friend', 'friend') }), /Who this build is for/) && has(T({ readme: readme.replace('WHAT LEAVES YOUR COMPUTER', 'SENDING') }), /What leaves your computer/));

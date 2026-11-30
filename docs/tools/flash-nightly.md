@@ -136,3 +136,12 @@ The runner draws in software (SwiftShader). Until Rendering's `building-swiftsha
 **What the first two nights with buildings showed** (11-27 on 68d5b9f3, 11-28 on 0f08eb9a, the same figures): the clash clips read 1 where the record said 0, which is not a regression but the first reading of the real picture: the card's local reading of the same windows on 4db9917b was already 1 (`tools/flash/nightly-windows.json`). The record was changed on 2026-11-28 with the EP's word (the reason is in the file's `basis`). **rushcity was not re-recorded:** it reads area-15% 4, over the line of 3, so the nightly stays red on both rushcity clips until the effect is fixed. The old warning (`invalid_note`) is gone; the verdict still prints one if a record ever carries it again.
 
 **A lead if the nightly times out again** (it did on collapse-normal on 11-27): Mesa's software drivers on the same runner (Chrome with `--use-angle=vulkan` or `gl-egl`) took 53 to 70 s where SwiftShader took 178 s for the same one-frame job, boot and skipped ticks included, and drew a frame within 0.9% of SwiftShader's (run 46198189178; per-tick speed not measured).
+
+## Read and passing are two facts (2026-11-30)
+
+The daily player watch used to ask for the last **successful** run. One known red clip therefore made it say that no reading was being kept current, which was false. Now:
+
+- Each job has a step "The clip was read" (`nightly-ci.mjs --read-check`): it passes when the clip gave all four numbers, whatever they were. A speed trial (`-f ticks=N`) skips it.
+- The watch finds the newest run in which every clip passed that step. More than two days old, or none in the last eight runs, is a **failure**. That run's red or green is a second line: red is a **warning** that names the clips.
+- Nothing about the verdict changes: a clip worse than its record, new, or not read still turns the nightly red, and GitHub still emails about it. The record is not touched.
+- The time caps went up (see `nightly-windows.json`). A runner's speed varies by two to three times from job to job, so a night can still lose a clip; the watch allows one such night.

@@ -79,6 +79,8 @@ jobs:
         run: node tools/movegen/test/run.mjs
       - name: Validate the data
         run: node tools/validate.js
+      - name: Shot list and its archive (self-test, then the check; the AI line on every shot, nothing public without Legal and Orb)
+        run: node tools/marketing/check-shot-list-selftest.mjs && node tools/marketing/check-shot-list.mjs
       # The sim must use its own math, random numbers and clock, never the engine's (docs/tools/determinism-lint.md): a bare sin, cos, atan2, PI, TAU, randf or clock under sim/ fails the job.
       - name: Determinism lint self-test
         run: node tools/lint-determinism-selftest.mjs

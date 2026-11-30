@@ -20,12 +20,15 @@
 //   5  NEW: a clip has no recorded value in the baseline (red)
 //   The line, the gate and the codes 1 and 3 are not used in that mode; without --baseline nothing changes. The outside-tester gate (G21) and the release pass never read this file.
 // When more than one applies the smaller of 2, 1 comes first: 2, then 1, then 3.
+// --read-check asks only whether every expected clip was read (0 yes, 2 no), whatever it read: the workflow's "The clip was read" step, which the daily player watch asks for.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const TAKE_DOWN_LINE = 3;
 export const OUR_GATE = 2.5;
+/** The workflow step that says a clip was read, whatever it read. The daily player watch asks GitHub for this step by name (tools/player-watch.mjs), so "read" and "passing" are two facts. */
+export const READ_STEP = 'The clip was read';
 /** The clips every night reads: both modes of each, the night-sky clash among them (tools/flash/sources.json nightClips carries the same id). */
 export const EXPECTED = ['clash-normal', 'clash-reduced', 'collapse-normal', 'collapse-reduced', 'signature-normal', 'signature-reduced', 'clash-night-normal', 'clash-night-reduced', 'rushcity-normal', 'rushcity-reduced'];
 
@@ -79,6 +82,22 @@ export function judge(rows, { expected = EXPECTED, line = TAKE_DOWN_LINE, baseli
   return out;
 }
 
+/** Was every expected clip read, all four numbers of it? Says nothing about what was read. Returns { code: 0 | 2, problems }. Pure. */
+export function readCheck(rows, expected = EXPECTED) {
+  const byId = new Map((rows || []).map((r) => [r && r.id, r]));
+  const problems = [];
+  for (const id of expected) {
+    const row = byId.get(id);
+    if (!row) { problems.push(`NOT READ ${id}: no row in the summary`); continue; }
+    if (row.error) { problems.push(`NOT READ ${id}: ${String(row.error).slice(0, 160)}`); continue; }
+    const rd = readingOf(row);
+    if (!rd) { problems.push(`NOT READ ${id}: the row holds no analyser result`); continue; }
+    const missing = Object.entries(rd).filter(([, v]) => v === null).map(([k]) => k);
+    if (missing.length) problems.push(`NOT READ ${id}: no ${missing.join(', ')} reading`);
+  }
+  return { code: problems.length ? 2 : 0, problems };
+}
+
 /** The table, one line a clip, plus the verdict line. */
 export function report(j, line = TAKE_DOWN_LINE, warning = null) {
   const head = `${'clip'.padEnd(20)} ${'primary'.padStart(7)} ${'red'.padStart(4)} ${'area-15%'.padStart(8)} ${'2 s mem'.padStart(8)}`;
@@ -114,6 +133,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!where) { console.error('usage: node tools/flash/nightly-ci.mjs <folder with summary.json files, or one summary.json> [--md <file>] [--line 3] [--expect id,id] [--baseline <file>]'); process.exit(2); }
   const line = Number(opt('--line', TAKE_DOWN_LINE));
   const expected = opt('--expect') ? opt('--expect').split(',') : EXPECTED;
+  if (a.includes('--read-check')) {
+    const c = readCheck(readSummaries(where), expected);
+    for (const m of c.problems) console.log(m);
+    console.log(c.code ? 'nightly flash reading: NOT EVERY CLIP WAS READ' : `nightly flash reading: every expected clip was read (${expected.length})`);
+    process.exit(c.code);
+  }
   let baseline = null, warning = null;
   if (opt('--baseline')) {
     try { const whole = JSON.parse(readFileSync(resolve(opt('--baseline')), 'utf8')); baseline = whole.clips; warning = typeof whole.invalid_note === 'string' ? whole.invalid_note : null; } catch (e) { console.error(`nightly-ci: the baseline ${opt('--baseline')} cannot be read: ${e.message}`); process.exit(2); }

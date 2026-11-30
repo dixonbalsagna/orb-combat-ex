@@ -35,7 +35,7 @@ export function problems(data, clipLength = 1500) {
     if (!e.from || typeof e.from !== 'string') out.push(`${id}: no "from" (how the moment was found)`);
     // the analyser counts no change in its first 60 frames (the warm-up of the one-second memory): a window of 61 ticks or fewer has nothing to read (wcag.js: "need more than H + 1 frames"; run 43580079641 collapse)
     if (Number.isInteger(e.ticks) && e.ticks <= WARMUP + 1) out.push(`${id}: ticks ${e.ticks} is not more than the ${WARMUP + 1} frames the analyser needs (the first ${WARMUP} are warm-up and count no change)`);
-    if (e.capMin !== undefined && !(Number.isInteger(e.capMin) && e.capMin >= 10 && e.capMin <= 240)) out.push(`${id}: capMin is not a whole number of minutes from 10 to 240`);
+    if (e.capMin !== undefined && !(Number.isInteger(e.capMin) && e.capMin >= 10 && e.capMin <= 270)) out.push(`${id}: capMin is not a whole number of minutes from 10 to 270 (the job limit is 300, and the export and the analysis need the rest)`);
   }
   return out;
 }

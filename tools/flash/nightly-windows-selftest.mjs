@@ -16,7 +16,7 @@ check('a missing "from" is a problem', problems({ ...data, clips: { c: { skip: 1
 check('a negative or fractional start is a problem', problems({ ...data, clips: { c: { skip: -1, ticks: 100, from: 'x' }, d: { skip: 1.5, ticks: 100, from: 'x' } } }).length === 2);
 check('no default is a problem', problems({ clips: {} }).length === 1);
 check('a window of 61 ticks or fewer is a problem (the analyser needs more than 61 frames: run 43580079641 collapse)', problems({ ...data, clips: { c: { skip: 0, ticks: 60, from: 'x' } } }).length === 1 && problems({ ...data, clips: { c: { skip: 0, ticks: 62, from: 'x' } } }).length === 0);
-check('a time cap is a whole number of minutes from 10 to 240', problems({ ...data, clips: { c: { skip: 0, ticks: 100, capMin: 5, from: 'x' } } }).length === 1 && problems({ ...data, clips: { c: { skip: 0, ticks: 100, capMin: 90, from: 'x' } } }).length === 0);
+check('a time cap is a whole number of minutes from 10 to 270', problems({ ...data, clips: { c: { skip: 0, ticks: 100, capMin: 5, from: 'x' } } }).length === 1 && problems({ ...data, clips: { c: { skip: 0, ticks: 100, capMin: 90, from: 'x' } } }).length === 0);
 check('a clip with no cap gets the default, and one with a cap gets its own', windowOf({ ...data, defaultCapMin: 45 }, 'zzz').capMin === 45 && windowOf({ ...data, clips: { z: { skip: 1, ticks: 100, capMin: 90, from: 'x' } } }, 'z').capMin === 90 && windowOf(data, 'zzz').capMin === 45);
 const real = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'nightly-windows.json'), 'utf8'));
 check('the real data file is clean', problems(real).length === 0);
