@@ -1,0 +1,67 @@
+the pan side of aiR107 and ai104 (Rendering, 2026-11-30): readings only on main 1f401fbe (the night trial's round 1 f0 clips, Reduce flashing and normal, 960x540). Camera's turn_share.js (docs/camera/runs/23aa0098/signaturedummy) per clip; two captures with ?nofore=1; a headless sim reading (hill_probe.gd, beside this file). Note: docs/rendering/pan-side-scope.md.
+
+== Camera's turn_share.js (all / camera only / rest only)
+## aiR107_f0_reduced
+all     4 flashes (worst second from 69); events 69u 78d 85u 97d 101u 109d 113u 119d 131d
+camera  0.5 flashes (worst second from 98); events 98d 110d 120d
+rest    3 flashes (worst second from 69); events 69u 78d 87u 97d 99u 113u 125d
+## ai104_f0_reduced
+all     4 flashes (worst second from 62); events 62u 70d 72u 80u 89d 90u 93d 98u 102u 115d 129u
+camera  3 flashes (worst second from 75); events 75u 88d 109u 113d 114u 116d 137u
+rest    2 flashes (worst second from 62); events 62u 72u 83u 93d 97u 103u 119d 132u
+## aiR107_f0_normal
+all     4 flashes (worst second from 69); events 69u 78d 85u 97d 101u 102d 109d 113u 119d 133d
+camera  0.5 flashes (worst second from 98); events 98d 104d 110d 120d
+rest    3 flashes (worst second from 69); events 69u 78d 87u 97d 102u 113u 123d
+## ai104_f0_normal
+all     3 flashes (worst second from 62); events 62u 70d 72u 80u 86u 93d 96u 104u 115d 118d 129u
+camera  3 flashes (worst second from 75); events 75u 88d 108u 113d 114u 116d
+rest    1 flashes (worst second from 62); events 62u 72u 85u 96u 104u 120d 132u
+
+== ?nofore=1 (the one tone in front of the fighter plane off), main, reduced
+aiR107_nofore: 160 frames
+   scale 1: aiR107_nofore (reduced)       160   960x540        4    0         5        1     0/8     0  FAIL: the primary reading counts 4 (over 3); with the area threshold 15% lower
+   events: 68+4.0x, 78-1.4x, 82-1.1x, 85+2.0x, 94-2.6x, 97-3.2x, 101+2.2x, 110-1.2x, 113+3.3x, 119-3.0x
+   against main: 104 of 160 frames differ at all
+ai104_nofore: 140 frames
+   scale 1: ai104_nofore (reduced)        140   960x540        3    0         4        1     0/6     0  FAIL: with the area threshold 15% lower it counts 4 (over 3)
+   events: 62+3.4x, 72+3.4x, 84+1.5x, 86-3.3x, 90+2.9x, 92-3.9x, 99+4.0x, 115-3.3x, 130+3.5x
+   against main: 140 of 140 frames differ at all
+
+== aiR107 turned pixels by tick (Tools' detector, tg fr_mask): tick 78 42,320 px darkening along the hill's edge; tick 97 51,423 darkening over the hill; tick 113 a large brightening over the hill
+aiR107 pixel (300, 200), Y by frame: 84-93 0.130, 94-95 0.104, 96 0.308, 97-99 0.010 (sky)
+
+== the sim, aiR107 window ticks 3020-3060 (hill_probe.gd): fighter, ground under him, the pane's eased fighter-plane low
+t3020 | x80158 y3941 z0 g1467 ; x74000 y1916 z0 g1616 | cam (0.0, 4097.0, 8281.0) low (402.0, 402.0) g@camx -360 | 
+t3021 | x80152 y3935 z0 g1465 ; x73974 y1882 z0 g1606 | cam (0.0, 4084.0, 8312.0) low (401.0, 401.0) g@camx -359 | 
+t3022 | x80147 y3930 z0 g1464 ; x73949 y1847 z0 g1596 | cam (0.0, 4070.0, 8343.0) low (401.0, 401.0) g@camx -358 | 
+t3023 | x80141 y3924 z0 g1462 ; x73924 y1812 z0 g1585 | cam (0.0, 4057.0, 8373.0) low (400.0, 400.0) g@camx -358 | 
+t3024 | x80136 y3918 z0 g1461 ; x73899 y1776 z0 g1575 | cam (0.0, 4043.0, 8404.0) low (400.0, 400.0) g@camx -357 | 
+t3025 | x80132 y3914 z0 g1461 ; x73874 y1740 z0 g1563 | cam (0.0, 4029.0, 8434.0) low (399.0, 399.0) g@camx -357 | 
+t3026 | x80128 y3909 z0 g1461 ; x73850 y1704 z0 g1552 | cam (0.0, 4014.0, 8463.0) low (399.0, 399.0) g@camx -357 | 
+t3027 | x80124 y3906 z0 g1462 ; x73825 y1668 z0 g1541 | cam (0.0, 4000.0, 8493.0) low (398.0, 398.0) g@camx -356 | 
+t3028 | x80121 y3902 z0 g1464 ; x73801 y1632 z0 g1533 | cam (0.0, 3985.0, 8523.0) low (398.0, 398.0) g@camx -356 | 
+t3029 | x80119 y3899 z0 g1465 ; x73778 y1595 z0 g1525 | cam (0.0, 3970.0, 8552.0) low (398.0, 398.0) g@camx -356 | 
+t3030 | x80116 y3897 z0 g1467 ; x73754 y1558 z0 g1516 | cam (0.0, 3955.0, 8581.0) low (397.0, 397.0) g@camx -355 | 
+t3031 | x80114 y3895 z0 g1470 ; x73731 y1520 z0 g1508 | cam (0.0, 3940.0, 8610.0) low (397.0, 397.0) g@camx -355 | 
+t3032 | x80112 y3893 z0 g1472 ; x73708 y1503 z0 g1232 | cam (-15.0, 3952.0, 8639.0) low (397.0, 397.0) g@camx -352 | 
+t3033 | x80112 y3893 z0 g1472 ; x73708 y1503 z0 g1232 | cam (-2.0, 3890.0, 8667.0) low (396.0, 396.0) g@camx -354 | 
+t3034 | x80112 y3893 z0 g1472 ; x73708 y1503 z0 g1232 | cam (-16.0, 3913.0, 8692.0) low (396.0, 396.0) g@camx -352 | 
+t3035 | x80112 y3893 z0 g1472 ; x73708 y1503 z0 g1232 | cam (-11.0, 3904.0, 8717.0) low (396.0, 396.0) g@camx -353 | 
+t3036 | x80112 y3893 z0 g1472 ; x73708 y1503 z0 g1232 | cam (-7.0, 3861.0, 8740.0) low (396.0, 396.0) g@camx -354 | 
+t3037 | x80111 y3891 z0 g1474 ; x73708 y1220 z0 g1220 | cam (-17.0, 3840.0, 8761.0) low (396.0, 396.0) g@camx -352 | 
+t3038 | x80109 y3889 z0 g1476 ; x73708 y1220 z0 g1220 | cam (11.0, 3848.0, 8781.0) low (395.0, 395.0) g@camx -362 | 
+t3039 | x80108 y3888 z0 g1476 ; x73708 y1220 z0 g1220 | cam (-1.0, 3821.0, 8800.0) low (395.0, 395.0) g@camx -365 | 
+t3040 | x80107 y3886 z0 g1471 ; x73708 y1220 z0 g1220 | cam (14.0, 3800.0, 8817.0) low (395.0, 395.0) g@camx -373 | 
+t3041 | x80106 y3885 z0 g1465 ; x73708 y1220 z0 g1220 | cam (-7.0, 3794.0, 8834.0) low (395.0, 395.0) g@camx -374 | 
+t3042 | x80105 y3884 z0 g1456 ; x73708 y1220 z0 g1220 | cam (2.0, 3774.0, 8849.0) low (395.0, 395.0) g@camx -380 | 
+t3043 | x80104 y3883 z0 g1446 ; x73708 y1220 z0 g1220 | cam (-10.0, 3755.0, 8864.0) low (395.0, 395.0) g@camx -383 | 
+t3044 | x80103 y3883 z0 g1438 ; x73708 y1220 z0 g1220 | cam (2.0, 3748.0, 8877.0) low (394.0, 394.0) g@camx -390 | 
+t3050 | x80100 y3879 z0 g1417 ; x73708 y1220 z0 g1220 | cam (1.0, 3689.0, 8942.0) low (394.0, 394.0) g@camx -411 | 
+t3051 | x80100 y3879 z0 g1416 ; x73708 y1220 z0 g1220 | cam (-7.0, 3684.0, 8950.0) low (394.0, 394.0) g@camx -412 | 
+t3052 | x80099 y3879 z0 g1388 ; x73708 y1220 z0 g1220 | cam (-2.0, 3672.0, 8958.0) low (394.0, 394.0) g@camx -415 | 
+t3053 | x80025 y3847 z0 g1398 ; x73708 y1220 z0 g1220 | cam (6.0, 3666.0, 8960.0) low (394.0, 394.0) g@camx -418 | 
+t3054 | x79950 y3815 z0 g1384 ; x73708 y1220 z0 g1220 | cam (-4.0, 3655.0, 8955.0) low (394.0, 394.0) g@camx -419 | 
+t3055 | x79875 y3783 z0 g1367 ; x73708 y1220 z0 g1220 | cam (-2.0, 3646.0, 8944.0) low (393.0, 393.0) g@camx -420 | 
+
+== ai104's fall, Y by frame at (120, 330) and (250, 330): 66 0.283/0.291, 68 0.198/0.279, 70 0.046/0.046, 71 0.017/0.017, 72 0.279/0.283; the slab at (200, 262) 0.228 from 72
