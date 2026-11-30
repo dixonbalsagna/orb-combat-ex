@@ -174,3 +174,9 @@ From `docs/director/pending/struggle-balance/README.md` (computer against comput
   - **Ask QA to split turned-back time and brink openings by fighter, and by cause (the lure or the escape).**
   - If the lure is it, the fix is in the lure (giving ground facing the rival under the flee rules), not in the fighter's numbers. The rules read movement, not intent, so a player who leads a fight away faces them too.
 - **If the Protagonist is still under 45% with the switches off after the re-read:** that gap was already there before wave 1, and a fighter lever is wanted then. Which one is picked from the re-read's rows.
+- **QA's by-fighter read (`docs/qa/runs/b359275d/wave1/flag5-by-fighter.md`): the guess was half right.**
+  - The lure is most of the Protagonist's turned-back time: 6.2 s a match, against 2 to 4 s from escape (the Rival has 0.8 to 2.5 s).
+  - But his brink openings come from the escape stance (83 to 100%), with the lure at most 15%. On Medium, 24 of his 32 losses had a turned-back opening.
+  - **So R1 (fewer brink escapes) aims at the right thing, and a lure-only fix wouldn't.** The lure stays as it is for now: its turned-back time costs guard and wear but rarely the brink.
+  - Row D before the struggle-balance park: the charged beam started ahead only 5.5% of the time and won 22%.
+  - No action until the re-read.
