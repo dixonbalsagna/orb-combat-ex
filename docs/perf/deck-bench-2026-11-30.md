@@ -1,10 +1,10 @@
 # The one-press bench for a Steam Deck (A2 job 6; X-24, X-26)
 
-Performance and Platform, 2026-11-30. Built and self-tested on Windows. **Not yet run on Linux or on a Deck.**
+Performance and Platform, 2026-11-30. Built and self-tested on Windows. **Not yet run on Linux or on a Deck.** Legal cleared it on conditions (RL-319); the drawn-screen look (`deck-bench-first-look.md`) is still owed before a friend gets it.
 
 ## What the friend does
 
-Unpacks `orb-deck-bench` inside the game folder, starts it (Game Mode through "Add to Steam", or a double-click in Desktop Mode), reads the warning, presses Start with A, and sends one file, `orb-bench-result.txt`. About 10 minutes. The words are in `deck/kit/README.txt`.
+Unpacks `orb-deck-bench` inside the game folder, starts it in Game Mode (through "Add to Steam"), chooses Against the computer, reads the warning, chooses "I understand, start", and sends one file, `orb-bench-result.txt`. About 10 minutes. The words are in `deck/kit/README.txt`.
 
 ## How it works, with no change to the game
 
@@ -31,11 +31,21 @@ Build, day, system, processor, graphics and screen; loading times (first start a
 - **Limits:** one match, computer against computer, one screen, so no two-player split and no human pad play. Quality is whatever the game picks. A frame limit set in the Deck's own menu would cap both passes.
 - **Loading:** the program's file is likely already in the Deck's memory, and the first start has an empty data folder. "Start to control" includes the opening scene.
 
+## Legal's conditions (RL-319), this kit's part
+
+- **Safety words and how to stop** are in the kit README, word for word from `docs/legal/deck-bench-words.md`. "Don't open the Steam menu" and "Please don't press anything" are gone.
+- **Quit never reopens the game.** Before, `run-bench.sh` started it again after Quit. Now the game leaves a mark only when the first run finishes whole, and the second start needs it.
+- **Game Mode only** in the friend's README: the safety words' way out (Steam button, Exit game) doesn't exist for a double-click in Desktop Mode.
+- **Names as the game shows them:** the warning is on the second screen (after Against the computer) and its button is "I understand, start". The bench's own words say so.
+- **The result file holds the same fields.** One status line is new: a STOPPED line if the second start is closed.
+
 ## Tested
 
-- `deck/selftest.mjs`: 27 of 27 on an exported Windows release of 2b7047d5, headless, through the menu, Start, both passes and the second start (`runs/2b7047d5/deck-bench/selftest-windows.txt`). It packs and unpacks the kit, runs the desktop entry's own command, and checks the file, the cleanup and that the game is unchanged.
+- `deck/selftest.mjs`: 38 of 38 on an exported Windows release of c590afd7, headless, through the menu, Start, both passes and the second start, then both quit routes (at the warning; from pause, part-way): one start only, and a STOPPED line (`runs/c590afd7/deck-bench/`). It packs and unpacks the kit, runs the desktop entry's own command, and checks the file, the cleanup and that the game is unchanged.
+- **The quit cases fail without the fix:** against the old launcher the game starts twice on both routes (`selftest-old-launcher-fails.txt`).
+- The quit routes use the game's own Quit and Close the game, called by the self-test. The real button presses, and Steam's Exit game, are rows 8 to 11 of the first look.
 - **Not tested:** Linux itself; a drawn window (the warning screen, the on-screen words, the sync switch, the graphics timings); a real controller; "Add to Steam" and the desktop entry on KDE.
 
 ## Build and hand over
 
-`node docs/perf/deck/build-deck-bench.mjs --out <folder>` makes `orb-deck-bench.tar.gz` (text files only; it keeps the executable bit). The Linux CI job for the self-test is parked at `pending/deck-bench/deck-bench-selftest.yml`.
+`node docs/perf/deck/build-deck-bench.mjs --out <folder>` makes `orb-deck-bench.tar.gz` (text files only; it keeps the executable bit). The Linux CI job for the self-test is the EP's to place (parked as `pending/deck-bench/deck-bench-selftest.yml`). Legal (RL-319): its own download, never inside the testers' package, made from a named commit.

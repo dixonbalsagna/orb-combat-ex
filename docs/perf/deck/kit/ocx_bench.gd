@@ -3,7 +3,8 @@ extends Node
 ## game or in the player's folder is changed. Without --ocx-bench on the command line this node removes itself and the game is the game.
 ## It never presses anything on the flashing-effects warning: the person reads it and presses Start themself. It reads the game through the nodes the game already has and writes ONE text file with no
 ## personal data (no names, no paths): the build, the device (OS, processor, graphics, screen), loading times and frame times.
-## User arguments: --ocx-bench --ocx-out=<file> --ocx-launched=<unix ms> --ocx-pass=full|load [--ocx-selftest]
+## User arguments: --ocx-bench --ocx-out=<file> --ocx-done=<file> --ocx-launched=<unix ms> --ocx-pass=full|load [--ocx-selftest]
+## --ocx-done is written only when the first run finishes whole: run-bench.sh starts the game a second time only if it is there (RL-319 (4): choosing Quit never reopens it).
 ## --ocx-selftest only works headless (nothing is drawn, so there is no warning to show and no frame to judge): short matches, no menu.
 
 const SEED: int = 12345
@@ -22,6 +23,8 @@ var on: bool = false
 var selftest: bool = false
 var only_load: bool = false
 var out_path: String = ""
+var done_path: String = ""
+var _finished: bool = false        # both passes of the first run are in the file
 var launched_ms: float = 0.0
 var stage: String = "boot"
 var main: Node = null
@@ -60,6 +63,7 @@ func _ready() -> void:
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	out_path = String(args["ocx-out"])
+	done_path = String(args.get("ocx-done", ""))
 	launched_ms = float(args.get("ocx-launched", "0"))
 	only_load = String(args.get("ocx-pass", "full")) == "load"
 	selftest = args.has("ocx-selftest") and DisplayServer.get_name() == "headless"
@@ -158,6 +162,11 @@ func _quit(code: int, note: String = "") -> void:
 	if note != "":
 		lines.append(note)
 	_write()
+	if _finished and done_path != "":
+		var m := FileAccess.open(done_path, FileAccess.WRITE)
+		if m != null:
+			m.store_string("finished\n")
+			m.close()
 	stage = "done"
 	print("OCXBENCH done")
 	get_tree().quit(code)
@@ -192,9 +201,14 @@ func _process(_delta: float) -> void:
 		"menu":
 			_stage_menu()
 		"press":
-			# nothing is ever pressed for a person: this line runs only headless (selftest), where there is no screen and no warning to read
+			# nothing is ever pressed for a person: these lines run only headless (selftest), where there is no screen and no warning to read
 			if selftest and _now() - _t_stage > 0.5:
-				main.ui_hud._menu_start()
+				if OS.get_environment("ORB_BENCH_SELFTEST_QUIT") == "warning":
+					main.ui_hud._menu_activate("quit")       # the game's own Quit, then Close the game
+					main.ui_hud._menu_activate("quit_yes")
+					stage = "quitting"
+				else:
+					main.ui_hud._menu_start()
 			elif _now() - _t_stage > PRESS_WAIT_S:
 				_quit(1, "STOPPED: Start was not pressed within %d minutes" % int(PRESS_WAIT_S / 60.0))
 		"own_load", "own_control":
@@ -208,6 +222,13 @@ func _process(_delta: float) -> void:
 			elif _now() - _t_stage > LOAD_WAIT_S:
 				_quit(1, "STOPPED: the match did not load within %d s" % LOAD_WAIT_S)
 		"play", "free":
+			# headless self-test only: the person's other way out, the pause menu's Quit then Close the game, part-way through the match
+			if selftest and OS.get_environment("ORB_BENCH_SELFTEST_QUIT") == "pause" and _dts.size() > 60:
+				main.ui_hud.toggle_pause_menu()
+				main.ui_hud.pause_menu_choose("quit")
+				main.ui_hud.pause_menu_choose("quit_yes")
+				stage = "quitting"
+				return
 			_stage_record(dt)
 		"bye":
 			if _now() - _t_stage > (0.1 if selftest or only_load else 12.0):
@@ -229,7 +250,7 @@ func _stage_menu() -> void:
 			return
 		_keep("(unfinished: waiting for Start)")
 		ui.menu_started.connect(_on_started)
-		_say("BENCH: read the warning, then choose Start (A). Then put the Deck down:\nit runs about 8 minutes and closes by itself. Close any how-to card first.")
+		_say("BENCH: choose Against the computer, read the warning, then choose I understand, start (A).\nThen put the Deck down: it runs about 8 minutes and closes by itself. Close any how-to card first.")
 		_go("press")
 	elif _now() - _t_stage > LOAD_WAIT_S:
 		_quit(1, "STOPPED: the start menu did not appear within %d s" % LOAD_WAIT_S)
@@ -240,7 +261,7 @@ func _on_started(_cfg: Dictionary) -> void:
 		return
 	_t_press = _now()
 	_card_s = 0.0
-	_say("BENCH: running. Please don't press anything.")
+	_say("BENCH: running. Press nothing unless you want to stop.")
 	_go("own_load")
 
 
@@ -330,6 +351,7 @@ func _stage_record(dt: float) -> void:
 	else:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 		_say("BENCH: done. Closing in a few seconds.\nSend the file orb-bench-result.txt from the bench folder.")
+		_finished = true
 		_go("bye")
 
 

@@ -63,9 +63,9 @@ jobs:
         if: always()
         run: |
           mkdir -p "${RUNNER_TEMP}/numbers"
-          f="${RUNNER_TEMP}/deck/game folder/orb-deck-bench/orb-bench-result.txt"
+          f="${RUNNER_TEMP}/deck/full-result.txt"
           if [ -f "${f}" ]; then
-            cp "${f}" "${RUNNER_TEMP}/numbers/"
+            cp "${f}" "${RUNNER_TEMP}/numbers/orb-bench-result.txt"
             node tools/report-scan.mjs "${RUNNER_TEMP}/numbers"
             { echo '### Deck bench self-test (headless: these numbers judge nothing)'; echo '```'; cat "${RUNNER_TEMP}/numbers/orb-bench-result.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           else

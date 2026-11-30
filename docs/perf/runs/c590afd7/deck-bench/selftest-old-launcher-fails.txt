@@ -1,0 +1,16 @@
+ok   the kit packs
+ok   the kit unpacks into the game folder
+ok   run-bench.sh keeps its executable bit
+ok   no game beside it: the file says so
+ok   the desktop entry reads as sh -c <script> %k (script: cd "$(dirname "$0")" && exec sh ./run-bench.sh)
+FAIL Quit at the warning: the game is not started again (started 2 time(s))
+ok   Quit at the warning: the file says it stopped
+FAIL Quit at the warning: no second start in the file
+ok   Quit at the warning: Start was never chosen
+ok   Quit at the warning: the work folder is gone
+FAIL Quit from the pause menu, part-way: the game is not started again (started 2 time(s))
+ok   Quit from the pause menu, part-way: the file says it stopped
+FAIL Quit from the pause menu, part-way: no second start in the file
+ok   Quit from the pause menu, part-way: it quit during the match
+ok   Quit from the pause menu, part-way: the work folder is gone
+4 check(s) FAILED (scratch folder)
