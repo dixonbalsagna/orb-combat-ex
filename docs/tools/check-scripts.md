@@ -1,6 +1,6 @@
-# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-11-29)
+# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-11-30)
 
-306 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **226 run in CI**, 23 more run in the landing gate only, 2 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+307 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **226 run in CI**, 24 more run in the landing gate only, 2 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -8,7 +8,7 @@
 | net/tools | 10 | 10 | 0 | 0 | 0 |
 | render/anim/tools | 5 | 1 | 1 | 1 | 2 |
 | render/camera/tests | 16 | 16 | 0 | 0 | 0 |
-| render/tools | 28 | 5 | 18 | 0 | 5 |
+| render/tools | 29 | 5 | 19 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
 | sim/core/tools | 19 | 15 | 0 | 0 | 4 |
 | sim/director/tools | 52 | 14 | 1 | 0 | 37 |
@@ -77,6 +77,7 @@
 | render/tools/cue_check.gd | GATE |  |
 | render/tools/cull_check.gd | UNREVIEWED |  |
 | render/tools/depth_check.gd | GATE |  |
+| render/tools/dev_keys_check.gd | GATE |  |
 | render/tools/drawn_check.gd | GATE |  |
 | render/tools/feet_check.gd | GATE |  |
 | render/tools/flash_check.gd | GATE |  |

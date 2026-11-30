@@ -95,6 +95,8 @@ func _run() -> void:
 	await _report_where_rules()
 	await _replay_refusal_rules()
 	await _unplug_rules()
+	await _focus_pause_rules()
+	await _dead_row_rules()
 	_report_logs_rules()
 	await _menus_rail_rules()
 	await _pause_clock_rules()
@@ -7659,7 +7661,7 @@ func _rf_lock_rules() -> void:
 		keys2.append(str(r2["key"]))
 	_ok(not keys2.has("reduce_flashing") and keys2.has("reduced_motion"), "rf lock: locked, Settings lists no Reduce flashing row (Reduced motion stays)")
 	var rows_l: Array = UiMenu.rows({"players": 1}, false)
-	_ok(not rows_l.has("reduce_flashing") and UiMenu.checks().size() == 4 and rows_l == ["players", "p1", "ai", "intros", "shake", "captions", "guide", "start"], "rf lock: locked, the start menu has four boxes and no Reduce flashing %s" % str(rows_l))
+	_ok(not rows_l.has("reduce_flashing") and UiMenu.checks().size() == 3 and rows_l == ["players", "p1", "ai", "intros", "shake", "guide", "start"], "rf lock: locked, the start menu has three boxes and no Reduce flashing %s" % str(rows_l))
 	_ok(UiMenu.rf_line({"reduce_flashing": false}) == UiMenu.word("rf_locked") and not UiMenu.rf_line({}).contains("Turning it off") and UiMenu.rf_line({}) == "Reduce flashing is on and cannot be turned off in this version. It lowers some effects but does not remove the flagged scenes.", "rf lock: locked, the small line is Legal's RL-192 lock line alone, whatever the box said")
 	var bad := PackedStringArray()
 	for cs in [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1024, 768), 1.0], [Vector2(2532, 1170), 3.0], [Vector2(844, 390), 1.0], [Vector2(667, 375), 1.0], [Vector2(390, 844), 1.0], [Vector2(414, 896), 1.0]]:
@@ -7795,7 +7797,7 @@ func _menu_rules() -> void:
 	_ok(not hud.is_pause_menu_open() and hud.is_start_menu_open(), "menu: no pause menu opens over it, and Esc does nothing at the start")
 	# Keyboard: Down to Player 1, Right chooses Controller; Up to Players, Right chooses 2 players, which brings Player 2's row.
 	var rows0: Array = UiMenu.rows(hud.menu_config(), false)
-	_ok(rows0 == ["players", "p1", "ai", "intros", "reduce_flashing", "shake", "captions", "guide", "start"], "menu: the rows are Players, Player 1, the computer's level, the five boxes and Start %s" % str(rows0))
+	_ok(rows0 == ["players", "p1", "ai", "intros", "reduce_flashing", "shake", "guide", "start"], "menu: the rows are Players, Player 1, the computer's level, the four boxes (no Captions while the barks are off) and Start %s" % str(rows0))
 	hud.menu_action("down")
 	hud.menu_action("right")
 	_ok(str(hud.menu_config()["p1"]) == "pad", "menu: Down then Right sets Player 1 to Controller")
@@ -10195,7 +10197,7 @@ func _ai_line_rules() -> void:
 		hud.queue_free()
 		await process_frame
 	_ok(missing.is_empty() and clash.is_empty(), "ai line: whole and readable on the first screen from 1000x600 to 4K, whichever row is lit, clear of everything else (missing %s; overlapping %s)" % [str(missing.slice(0, 3)), str(clash.slice(0, 3))])
-	_ok(str(forms.get("1152x648", "")) == "card" and str(forms.get("1280x800", "")) == "modes", "ai line: both first screens are covered, the single card (the 1152x648 window) and the list of modes (%s)" % str(forms))
+	_ok(str(forms.get("1000x600", "")) == "card" and str(forms.get("1280x800", "")) == "modes", "ai line: both first screens are covered, the single card (a 1000x600 window; with no Captions box the pages now fit 1152x648) and the list of modes (%s)" % str(forms))
 	UiData.set_feature("menus_rail", false)
 	UiData.set_feature("menu_modes", false)
 	root.size = Vector2i(1280, 720)
@@ -12191,6 +12193,85 @@ func _replay_refusal_rules() -> void:
 
 
 # --- A controller drops out mid-match (job 14, decision 20: the pause and its notice) --------------------------------------------------------
+
+# --- Losing the window's focus pauses a local match (docs/ui/focus-pause.md) ---------------------------------------------------------------
+
+func _focus_pause_rules() -> void:
+	UiPrefs.path = "user://ui_prefs_test_focus.json"
+	var was: Dictionary = UiData._feature_override.duplicate()
+	for rail in [false, true]:
+		UiData.set_feature("menus_rail", rail)
+		UiData.set_feature("menu_modes", rail)
+		var tag: String = "rail on" if rail else "rail off"
+		var hud: UiHud = await _unplug_hud(false)
+		var seen := [0]
+		hud.pause_menu_opened.connect(func(): seen[0] = int(seen[0]) + 1)
+		# The engine's own notification, sent down the tree as it is when the window loses focus.
+		root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		_ok(hud.is_pause_menu_open() and int(seen[0]) == 1, "focus (%s): the window losing focus opens the pause card once (the host freezes the match on that signal)" % tag)
+		root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+		_ok(hud.is_pause_menu_open() and int(seen[0]) == 1, "focus (%s): losing it again, and getting it back, leave the card as it is" % tag)
+		hud._pm_close("test")
+		root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+		_ok(hud.is_pause_menu_open() and int(seen[0]) == 2, "focus (%s): the window's own focus notification, which is what a browser sends, opens it too" % tag)
+		hud._pm_close("test")
+		seen[0] = 1
+		hud.match_online = true
+		root.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		_ok(not hud.is_pause_menu_open() and int(seen[0]) == 1, "focus (%s): online (or in a replay) the same notification pauses nothing" % tag)
+		hud.match_online = false
+		hud.hub.model(0).ai = true
+		_ok(not hud.focus_lost() and not hud.is_pause_menu_open(), "focus (%s): with the computer playing both, nothing pauses" % tag)
+		hud.hub.model(0).ai = false
+		hud.hub.match_over = true
+		_ok(not hud.focus_lost() and not hud.is_pause_menu_open(), "focus (%s): after the match is over, nothing opens" % tag)
+		hud.hub.match_over = false
+		hud.visible = false
+		_ok(not hud.focus_lost() and not hud.is_pause_menu_open(), "focus (%s): with the HUD put away (the older HUD, F2), no card opens that could not be seen" % tag)
+		hud.visible = true
+		hud.show_loading("planet", 0.2)
+		_ok(hud.is_loading() and not hud.focus_lost() and not hud.is_pause_menu_open(), "focus (%s): while a planet loads, nothing opens" % tag)
+		hud.hide_loading()
+		hud.show_settings()
+		_ok(hud.is_settings_open() and not hud.focus_lost() and not hud.is_pause_menu_open(), "focus (%s): with Settings up the match already waits: no card is put over it" % tag)
+		hud.settings_action("close")
+		hud.show_howto()
+		_ok(hud.is_howto_open() and not hud.focus_lost() and not hud.is_pause_menu_open(), "focus (%s): the same with How to play" % tag)
+		hud.hide_howto()
+		hud.show_start_menu(false)
+		_ok(hud.is_start_menu_open() and not hud.focus_lost() and not hud.is_pause_menu_open(), "focus (%s): in the start menu, nothing opens" % tag)
+		hud.queue_free()
+		await process_frame
+	UiData.set_feature("menus_rail", was.get("menus_rail"))
+	UiData.set_feature("menu_modes", was.get("menu_modes"))
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = "user://ui_prefs.json"
+
+
+# --- No setting that does nothing: Captions while the live barks are off, Brace style while the brace is not live (G20, C14 and H1) ---------
+
+func _dead_row_rules() -> void:
+	var keys := func() -> Array: return UiSettings.rows().map(func(r): return str(r["key"]))
+	UiData.barks_override = null
+	var shipped: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(UiData.BARKS_DATA))
+	_ok(not bool(shipped.get("enabled", false)) and not UiData.barks_on(), "captions: the live barks are off as shipped, read from Narrative's own switch")
+	_ok(not (keys.call() as Array).has("captions") and (keys.call() as Array).has("edge_captions") and not UiMenu.checks().has("captions") and not UiMenu.rows({"players": 1}, false).has("captions"), "captions: off, neither Settings nor the start menu offers Captions (Cue captions stays)")
+	UiData.barks_override = true
+	_ok((keys.call() as Array).has("captions") and UiMenu.checks().has("captions") and UiMenu.rows({"players": 1}, false).has("captions"), "captions: with the barks on, the Settings row and the start menu's box are back")
+	UiData.barks_override = null
+	var was = UiData._feature_override.get("brace_live")
+	UiData.set_feature("brace_live", null)
+	_rh_switch(true)
+	var off: PackedStringArray = _rh_keys(true)
+	_ok(not UiData.feature("brace_live") and not off.has("brace_style") and not off.has("brace_style_p2") and off.has("strike_style"), "brace: not live as shipped, neither player's Brace style is listed (the other right-hand rows are)")
+	UiData.set_feature("brace_live", true)
+	var on: PackedStringArray = _rh_keys(true)
+	_ok(on.has("brace_style") and on.has("brace_style_p2"), "brace: live, both rows are back")
+	UiData.set_feature("brace_live", was)
+	_rh_switch(false)
+
 
 func _unplug_hud(two: bool) -> UiHud:
 	var hud := UiHud.new()

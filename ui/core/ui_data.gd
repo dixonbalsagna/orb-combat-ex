@@ -43,7 +43,23 @@ static func beam_trial() -> bool:
 	return _beam_trial_read == 1
 
 
+## Whether Narrative's live barks are on (data/narrative/live_barks.json `enabled`, the switch NarrativeBarks reads). Captions (the setting and the start menu's box) names the gesture on a
+## spoken line, so it is listed only then. Read once; `barks_override` is for checks: null reads the file.
+const BARKS_DATA := "res://data/narrative/live_barks.json"
+static var barks_override = null
+static var _barks_read: int = -1
+
+
+static func barks_on() -> bool:
+	if barks_override != null:
+		return bool(barks_override)
+	if _barks_read < 0:
+		_barks_read = 1 if bool(_read(BARKS_DATA).get("enabled", false)) else 0
+	return _barks_read == 1
+
+
 static func reload() -> void:
+	_barks_read = -1
 	_beam_trial_read = -1
 	_feature_memo.clear()
 	_loaded = false

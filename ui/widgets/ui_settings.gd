@@ -35,7 +35,7 @@ static func data() -> Dictionary:
 ## Options with no row in the browser (it has its own full screen): the window row. `web_forced` is a test's stand-in for the web feature tag; the game never sets it.
 const WEB_HIDDEN := ["window_mode"]
 static var web_forced: bool = false
-const HIDE_UNTIL := {"latch_charge": "three_strengths", "latch_charge_p2": "three_strengths", "charges_off": "three_strengths", "charges_off_p2": "three_strengths", "reduce_flashing": "reduce_flashing", "planet_map": "planet_map", "world_turning": "swing", "camera_split_line": "split_line_choice"}
+const HIDE_UNTIL := {"latch_charge": "three_strengths", "latch_charge_p2": "three_strengths", "charges_off": "three_strengths", "charges_off_p2": "three_strengths", "reduce_flashing": "reduce_flashing", "planet_map": "planet_map", "world_turning": "swing", "camera_split_line": "split_line_choice", "brace_style": "brace_live", "brace_style_p2": "brace_live"}
 ## The right-hand attacks' settings (Controls' hand_layout, D-pad mirror, strike style, brace style, the pad's second stick and the beam struggle push): listed only while Controls' switch is on (the feature "right_hand"). Each has a player-two row.
 const RIGHT_HAND := ["hand_layout", "dpad_mirror", "strike_style", "brace_style", "pad_right_stick", "struggle_push"]
 ## Player two's hold-or-toggle rows (Controls' hold_style: guard, manoeuvre, charging, transform): listed only while two people play, like energy_style_p2.
@@ -88,6 +88,8 @@ static func rows() -> Array:
 				continue
 			if WEB_HIDDEN.has(key) and (web_forced or OS.has_feature("web")):
 				continue   # the browser has its own full screen: no row for it there
+			if key == "captions" and not UiData.barks_on():
+				continue   # no spoken line is ever shown while the live barks are off: the switch would change nothing
 			if HIDE_UNTIL.has(key) and not UiData.feature(str(HIDE_UNTIL[key])):
 				continue   # a row for something that is not live yet is not listed
 			if key == "reduce_flashing" and UiData.rf_locked():

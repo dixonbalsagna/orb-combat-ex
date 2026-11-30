@@ -2,7 +2,7 @@
 
 `ui/tools/restart_check.gd` runs the real game twice on one data folder:
 
-1. **save:** changes 18 settings on the Settings screen (effects quality among them), rebinds Light on the Remap screen, picks the computer's level and intros on the start menu, starts a match, and closes the game with the pause menu's Quit;
+1. **save:** changes 19 settings on the Settings screen (effects quality among them), rebinds Light on the Remap screen, picks the computer's level and intros on the start menu, starts a match, and closes the game with the pause menu's Quit;
 2. **check:** a new process. Reads them all back, and checks that the effects level, controller layout, volume and text size are in force, not only remembered.
 
 ```

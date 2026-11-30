@@ -49,6 +49,7 @@
     "alert_rumble": false,
     "menus_rail": true,
     "menu_modes": true,
-    "testers_package": false
+    "testers_package": false,
+    "dev_keys": false
   }
 }

@@ -64,6 +64,15 @@
       "from": false,
       "to": true,
       "needs": ["ballistic_shots"]
+    },
+    {
+      "id": "dev_keys",
+      "what": "the developer keys (N a new match, T and Y hand a fighter to or from the computer, F2 to F4 and F6 to F11, the Alt flash keys): live in Orb's trial build; off on main's release exports, so off in the testers' package and on the site; a dev run (the editor, a debug export) always has them. Under Reduce flashing the ones that change what flashes do nothing either way",
+      "owner": "Rendering (render/core/main.gd; Accessibility's G20 checklist, C15 and M3)",
+      "file": "ui/data/features.json",
+      "path": ["features", "dev_keys"],
+      "from": false,
+      "to": true
     }
   ]
 }

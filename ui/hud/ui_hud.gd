@@ -2329,6 +2329,27 @@ func toggle_pause_menu() -> void:
 		show_pause_menu()
 
 
+## Whether this match is played over a link or from a replay: whoever runs such a match sets it, and then losing the window's focus never pauses it (one side's window must not hold the
+## other's match). The game on main only plays local matches.
+var match_online := false
+
+
+## The game's window lost focus (Alt-Tab, a click on another window): Godot tells every node, so the HUD hears it itself and the host needs no hook (docs/ui/focus-pause.md). Desktop systems
+## say it as the application's focus, a browser as the window's, so both are heard; the second to arrive finds the card up and does nothing. A local match with a person playing then pauses with the usual pause card; the player presses Resume to carry on.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		focus_lost()
+
+
+## Returns whether it opened the pause card. Nothing happens online, with nobody playing, in the start menu, while a planet loads, after the match is over or while the HUD is put away (the
+## developer's older HUD, F2); while How to play, Settings, Send feedback or the notice is up the match already waits.
+func focus_lost() -> bool:
+	if match_online or _pm_open or not is_visible_in_tree() or is_start_menu_open() or is_loading() or hub.match_over or hub.models.size() < 2 or _humans() < 1:
+		return false
+	show_pause_menu()   # it refuses by itself while one of those panels or the turn-your-phone card is up
+	return _pm_open
+
+
 ## A controller that a person was playing on dropped out mid-match (docs/ui/unplug-pause.md): the host calls this with the players (0 and 1) it carried, BEFORE the input hub lets the slot go.
 ## The pause card opens (the host freezes the match loop, as for any pause: nothing is written to the sim) and says so in a line the card keeps. Nothing happens in the start menu, behind
 ## the warning, or after the match is over. A second drop adds its player to the line.

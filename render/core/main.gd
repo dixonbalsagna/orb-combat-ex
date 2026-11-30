@@ -120,6 +120,11 @@ var legacy_hud: bool = false      # F2: the greybox HUD instead of UI's
 var flashes_on: bool = true       # F7: head flashes instead of the placeholder aura
 var cues_on: bool = true          # Combat's cue events as placeholder poses on the fighters (tools switch it off for A/B)
 var flash_legacy: bool = false    # F8: the flashes' shapes before Legal's conditions
+## The developer keys (N, T, Y, F2 to F4, F6 to F11, the Alt flash keys): live only in a dev run and in a build whose dev_keys is on (dev_keys_on);
+## off in the testers' package and on the site (Accessibility's G20 checklist, rows C15 and M3). --nodevkeys turns them off anywhere.
+var dev_keys: bool = false
+## The developer keys that change what flashes or cut the picture: never while Reduce flashing is on or locked, the developer keys on or not (G20 C15).
+const FLASH_DEV_KEYS: Array = ["F2", "F6", "F7", "F8", "F9", "F10"]
 var flash_family: Array = RenderLook.FLASH_FAMILY.duplicate()   # each fighter's shape family (Alt+F cycles)
 ## The flash debug keys, in the data's order (FlashSet.ids()).
 const FLASH_KEYS: Array = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0, KEY_MINUS, KEY_EQUAL, KEY_BRACKETLEFT, KEY_BRACKETRIGHT]
@@ -266,6 +271,7 @@ func _ready() -> void:
 	RenderTileGround.share = float(args.get("tileshare", 100.0)) / 100.0
 	RenderTileGround.gen = int(args.get("tilegen", 3))
 	RenderTileGround.fore_tone = not args.has("nofore")
+	dev_keys = dev_keys_on() and not args.has("nodevkeys")   # the developer keys (G20 C15, M3): a dev run or a dev_keys build; --nodevkeys, ?nodevkeys=1 off
 	RenderTileGround.near_floor = RenderLook.NEAR_FLOOR and not args.has("nonearfloor")   # the near ground's darkest step lifted; --nonearfloor, ?nonearfloor=1 as before
 	RenderTileGround.fore_relief = RenderLook.FORE_RELIEF and not args.has("noforerelief")   # the near ground keeps its relief; --noforerelief, ?noforerelief=1 the old rule
 	RenderTileGround.water_edge = RenderLook.TILE_WATER_EDGE and not args.has("nowateredge")   # the water's tiles without a skirt; --nowateredge, ?nowateredge=1 as before
@@ -1703,6 +1709,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			return
 		var fkey: bool = code.length() <= 3 and code.begins_with("F") and code.substr(1).is_valid_int()
 		if not e.echo:
+			if fkey or e.alt_pressed or code == "Alt":
+				if not dev_keys:
+					return   # the developer keys are off in this build (dev_keys_on): an F key or Alt does nothing
+				if (FLASH_DEV_KEYS.has(code) or e.alt_pressed or code == "Alt") and not _flash_keys_ok():
+					return   # under Reduce flashing nothing that changes what flashes or cuts the picture runs (G20 C15)
 			if code == "F3":
 				hud.show_perf = not hud.show_perf
 				return
@@ -1765,17 +1776,20 @@ func _unhandled_input(e: InputEvent) -> void:
 				take_over()
 			match code:
 				"KeyN":
-					start_match(fresh_seed())
-					return
+					if dev_keys:
+						start_match(fresh_seed())
+						return
 				"KeyT":
 					# A person playing P2 leaves through the input hub (it frees their device to join again); else T
 					# makes P2 human, and the next unused device to press a button plays it.
-					if host.S.fighters[1].ai != null or not host.hub.leave(1):
-						host.toggle_ai(1)
-					return
+					if dev_keys:
+						if host.S.fighters[1].ai != null or not host.hub.leave(1):
+							host.toggle_ai(1)
+						return
 				"KeyY":
-					host.toggle_ai(0)
-					return
+					if dev_keys:
+						host.toggle_ai(0)
+						return
 				"KeyP":
 					_toggle_pause()
 					return
@@ -1807,8 +1821,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
 ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
 ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
 ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
-const LOCAL_ONLY_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
-const URL_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const LOCAL_ONLY_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const URL_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
 
 
 ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
@@ -1824,6 +1838,17 @@ func _study_scene() -> String:
 		return ""
 	var path: String = "res://render/anim/tools/%s_study.tscn" % which
 	return path if ResourceLoader.exists(path) else ""
+
+
+## Whether this build has the developer keys: a dev run (the editor, a debug export) or a build whose ui/data/features.json dev_keys is on (Orb's trial
+## build, tools/trial-switches.json); never a release export of main (the testers' package, the site).
+static func dev_keys_on() -> bool:
+	return OS.is_debug_build() or UiData.feature("dev_keys")
+
+
+## Whether a developer key that changes what flashes may run: not while Reduce flashing is on or locked.
+func _flash_keys_ok() -> bool:
+	return not UiData.rf_locked() and not bool(ui_hud.opts.get("reduce_flashing", true))
 
 
 static func fresh_seed() -> int:

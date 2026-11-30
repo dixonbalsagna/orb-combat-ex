@@ -47,11 +47,14 @@ static func word(key: String) -> String:
 	return UiData.t("prompt.menu_" + key)
 
 
-## The boxes the menu shows: all five, or four while Reduce flashing is locked on (Legal's addendum 10: the box is not offered).
+## The boxes the menu shows: all five, less Reduce flashing while it is locked on (Legal's addendum 10: the box is not offered) and less Captions while the live barks are off (it would
+## change nothing).
 static func checks() -> Array:
 	var out: Array = []
 	for c in CHECKS:
 		if c == "reduce_flashing" and UiData.rf_locked():
+			continue
+		if c == "captions" and not UiData.barks_on():
 			continue
 		out.append(c)
 	return out
