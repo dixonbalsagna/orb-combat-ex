@@ -1,0 +1,65 @@
+--- a/docs/ep/reviews/A2-sprint.md
++++ b/docs/ep/reviews/A2-sprint.md
+@@ -78,6 +78,62 @@
+ - **Splitting sooner is a number in code** (`render/camera/camera_params.gd:7`), not a data switch. A friend of Orb's once asked for the opposite, a later split (`docs/ep/vision.md:237`), so the build should let Orb try both.
+ - **The report server comes before any outside package,** and the store sitting before the rehearsal.
+ 
++## 2a. Where each job stands (30 November, main 6c141903)
++
++Added by Production Operations from the git log since 28 November and the pages those commits name. Nothing was run. 6 jobs done, 5 in progress, 5 not started. "Done" means the job's own work is in; a candidate record may still be owed.
++
++| # | State | Owner, park | Where it stands |
++| ---: | :--- | :--- | :--- |
++| 1 | in progress | EP; Camera's chase record; no park | GW1c landed, build 0.1.1 (ac4ba152); four records seen (0c87f354, c741c4ec). No saved record seen for Camera's own chase check. |
++| 2 | done | Camera; Rendering | split setting, safeguards, door fixes (0e3b7db3, fbf33d4c); zoom jumps (f13134c8). Orb has not said which split they want. |
++| 3 | in progress | Tools; Camera, VFX, Rendering, Legal; no park | no passing reading. Causes tabled on d9e42ccf (45edc1d3); fixes in since (96a0a52c, 8f1b390f); Linux method trial only. The longest job. |
++| 4 | in progress | Tools; no park | testers' words file, refusals, upload and roll-back files landed (2d2153a8, 186aa252, b154aea2). The words file is still a draft, no package is built, the rehearsal waits on Orb's store sitting. |
++| 5 | done | QA; Tools | two-hour soaks pass on Windows and Linux (7570ccd6, 68d5b9f3). |
++| 6 | not started | Performance | no commit or park seen. |
++| 7 | done | UI; Legal | report panel by pad, settings after a restart, AI line (9742bb85, e3f6abbe); full screen at start (56de8b10). Orb's marks on the words are owed. |
++| 8 | in progress | Legal, QA; no park | Legal's note and sheet written (3e4d977a), waiting on Orb's read. No QA tester guide seen. |
++| 9 | done | Audio; UI | sound set and menu sounds (7bfbfe6a, 7fe2ed9b). Orb's ten-minute listen is owed. |
++| 10 | not started | Rendering | no commit or record seen that names the page's three faults. Other picture faults were fixed (eeb227bd, 89106312). |
++| 11 | done | Accessibility | checklist, 49 rows (50b61ddf); three first fixes landed (23d32119). Its record on a candidate belongs to job 15. |
++| 12 | done | Legal, EP | gate page current (4af99c1e, 81732f66); record folder laid out (docs/legal/runs/next-candidate). |
++| 13 | in progress | Controls done; Orb and Orb 2 to run; no park | checklist and headless pre-check 39 of 39 (f9cf7911). Not yet run by two people. |
++| 14 | not started | Community, Tools | no commit or park seen. |
++| 15 | not started | EP, Legal, Tools | waits on the jobs above. |
++| 16 | not started | Orb | after the candidate and Orb's sittings. |
++
++**Gates (Legal's page, docs/legal/outside-tester-gates.md).** 4 of G1 to G22 green, 18 red. Red includes "right on main but no candidate record", by the page's own rule. G23, the Linux first start by a person, is also red.
++
++| Gate | State | Why |
++| :--- | :--- | :--- |
++| G1 | red | no candidate; no run id to save |
++| G2 | red | no candidate; no EP gate record |
++| G3 | red | no testers' package to verify |
++| G4 | red | no passing browser safety reading; the last cause table (d9e42ccf) still had failing clips, and the picture has changed since |
++| G5 | green | measuring chain repaired, self-test passing (191e5e30; gate page 28 Nov) |
++| G6 | red | right in code; needs the testers' package record |
++| G7 | red | developer keys now off in release exports (23d32119), after the page's line; the testers' package and its check are still owed (RL-308) |
++| G8 | red | Orb not yet asked |
++| G9 | red | testers' words file still a draft, so the package refuses; notices to be confirmed on a built package |
++| G10 | red | right in code (no network code in the package); needs the package record |
++| G11 | red | passing in CI; the candidate's run id is owed |
++| G12 | red | content screen passing; the candidate's run id is owed |
++| G13 | red | report scan and log cleaning built; no scan of a report from a real played match |
++| G14 | red | paperwork written; Orb has not read it, and the deletion promise is unanswered |
++| G15 | red | no private report channel yet |
++| G16 | red | no channel and no testers yet |
++| G17 | green | licence line recorded |
++| G18 | green | excused in writing (RL-261) |
++| G19 | green | not applicable: no LAN in the outside package |
++| G20 | red | checklist written (50b61ddf); fails and missing rows remain, and no record on a candidate |
++| G21 | red | no reading of a desktop file; method trial only |
++| G22 | red | paths and saved matches screened on every push; no candidate run id, and the names list is not there |
++
++**The critical path to the friends' package, in order (a recommendation).**
++
++1. **Job 3, the safety readings, up to a passing browser reading (G4).** Tools with Camera, VFX and Rendering. First settle which picture changes go in the candidate, or the reading is taken twice.
++2. **Job 4 with job 8, the testers' package.** Tools; Legal. It needs Orb's read of the words and the report channel, both of which can be done now. G3, G6, G7, G9 and G10 close on it, and G21 cannot start without it.
++3. **Job 15, the candidate, with the reading of the desktop file (G21).** Tools, Legal, EP. Then G23 and Orb's yes.
++
+ ## 3. Orb's own steps
+ 
+ In the order they shorten the path. Each is written the way I would put it to Orb. None has a page of its own in the homework folder yet except where noted.

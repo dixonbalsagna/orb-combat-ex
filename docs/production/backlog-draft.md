@@ -1,6 +1,6 @@
 # Backlog (draft): one table keyed by register id
 
-_Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Production Operations drafts). Built for 2026-11-28 by tools/build-tracker.mjs from the audit's register (270 rows), the tracker's status and the corrective plan of 2026-11-07. Rows marked † are held to the EP's tables (see milestones.md). Status words as in the tracker; "not placed" is a row outside the milestones (the nice-to-have pool, or after Alpha)._
+_Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Production Operations drafts). Built for 2026-11-30 by tools/build-tracker.mjs from the audit's register (270 rows), the tracker's status and the corrective plan of 2026-11-07. Rows marked † are held to the EP's tables (see milestones.md). Status words as in the tracker; "not placed" is a row outside the milestones (the nice-to-have pool, or after Alpha)._
 
 **What is still missing from this draft.** The sources the EP passes: the EP's owed-by-owner list, QA's bug list (the register notes it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09: row A-QA-03) and the list of parked folders (494 uncommitted paths under pending/). Anything in those that has no register row goes in the last table, with a source and an owner; nothing is dropped.
 
@@ -85,7 +85,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-UI-09 | A1 | ui-ux | S | major | landed |  | X-22 cannot be measured today: there is no still of any screen at 1280 by 800 and no tool that sweeps every… |
 | A-WORLD-01 | A1 | world-environment | M | blocker | landed |  | On main the round planet is not the game's world: a match with no planet setup key plays the old hand-made… |
 | A-WORLD-14 | A1 | orb | S | minor | landed |  | No default world is decided: Orb's solo copy opens on planet 7 through a shortcut's page word, LAN fixes… |
-| A-ACCESS-01 | A2 | accessibility-localization | S | major | not started |  | There is no accessibility pass or record newer than 2026-10-31 and no runs folder for the area, so the… |
+| A-ACCESS-01 | A2 | accessibility-localization | S | major | reported |  | There is no accessibility pass or record newer than 2026-10-31 and no runs folder for the area, so the… |
 | A-ACCESS-02 | A2 | ui-ux | S | minor | not started | CD-14 | The Hit pause slider is still shown on the Accessibility page and still has no reader outside the user… |
 | A-ACCESS-04 | A2 | ep | S | minor | not started | CD-14 | Corrective item CD-14 has an empty progress cell and no commit or record names it since 2026-11-07, although… |
 | A-AUDIO-03 | A2 | audio-music | S | major | not started |  | Nothing in the area is proved by ear: Audio's pages say nobody has listened, and Orb's latest word… |
@@ -123,7 +123,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-TOOLS-04 | A2 | tools-pipeline | M | blocker | landed |  | Nothing captures a crash or a hang: no game code writes a file when the game dies, the project sets no… |
 | A-TOOLS-05 | A2 | tools-pipeline | M | blocker | not started |  | The one-press report folder works only on Orb's PC: its launcher is a Windows command file that runs Node… |
 | A-TOOLS-06 | A2 | legal-ip | S | major | landed |  | The desktop package rules were written for private test builds and conflict with an Alpha on itch.io: files… |
-| A-UI-03 † | A2 | rendering-techart | S | major | not started |  | (see the full table) |
+| A-UI-03 † | A2 | rendering-techart | S | major | landed |  | (see the full table) |
 | A-UI-07 | A2 | ui-ux | S | major | landed |  | The feedback panel cannot be worked with a pad: a pad's only actions there are B or Start to close, so tags,… |
 | A-UI-10 | A2 | ui-ux | S | major | reported |  | Settings and remapped controls surviving a restart has never been tested across a real restart on Windows or… |
 | A-AI-07 | A3 | encounter-systems | S | major | not started |  | No standing check proves the computer uses only inputs a player has: on main its signature is still the old B… |
@@ -323,4 +323,4 @@ From the corrective plan: none. Every item without a closing entry, or with an o
 
 **From QA's bug list** (qa/known-bugs.md; the register's row A-QA-03 says it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09, so it is not the whole bug list). Entries: KB-001 to KB-006 (the pinned prototype, open as coded, no release blocked) and GB-001 to GB-009. Not closed: GB-003 camera jolt on a knock-away (with Camera), GB-004 a design call, GB-005 mountain tumbles (with World), GB-007 rocks round a fast fighter (not reproduced), GB-009 the blaster's balance. Fixed but not re-verified in play: GB-002, GB-006. None has a register row; they are listed apart until QA's rows A-QA-03 and A-QA-07 re-read the list against the played build.
 
-**From the parked folders** (docs/*/pending, file counts read 2026-11-28): accessibility 0, animation 30, architecture 33, art 6, audio 81, camera 99, combat 151, controls 57, director 189, narrative 20, net 6, perf 0, qa 5, rendering 136, tools 175, ui 42, vfx 73, world 60 (1163 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
+**From the parked folders** (docs/*/pending, file counts read 2026-11-30): accessibility 0, animation 32, architecture 41, art 6, audio 75, camera 105, combat 151, controls 55, director 184, narrative 20, net 9, perf 0, qa 5, rendering 142, tools 176, ui 53, vfx 74, world 56 (1184 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
