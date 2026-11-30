@@ -25,7 +25,7 @@ Owner: Narrative and Fighter Identity. Version 1, 2026-11-30. **Options for Orb,
 - **What it is:** a clean modern bay full of rigs and lit plates, where whatever sublimates off a fighter is caught, measured and played back. The training dummy's lit pads come from here.
 - **Who runs it:** a small crew of instrument builders who cannot touch the surface themselves and are fascinated by those who can. No company, nation or army behind them.
 - **Why it teaches this:** they can replay a movement or a shot exactly and let a fighter drill against it, which covers hand work and ranged work. **The wildcard is their mistakes:** an experiment that gives back something nobody asked for.
-- **Name options:** **The Gauge House**, **The Sublimate Works**, **The Readout**.
+- **Name options:** **The Gauge House**, **The Sublimate Works**, **The Plate Room**.
 - **The ladder here:** the lab can record a form and prove it happened, and is trying (and failing) to build one; it never grants a rung.
 
 ## 4. How the gate reads in the world (an option)
