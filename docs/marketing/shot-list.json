@@ -56,8 +56,8 @@
     {
       "id": "transformation", "kind": "clip", "required_each_milestone": true,
       "shows": "A fighter changes form during a fight.",
-      "how": { "waits_for": "A clip recipe. The capture hook has a 'transform' scene (computer against computer, forms made ready)." },
-      "staged": true, "shows_fighters": true, "uses": ["archive", "trailer"], "status": "needs-recipe",
+      "how": { "recipe": "transformation", "seed": 12345, "event": "transform", "command": "node tools/clips/make.mjs transformation" },
+      "staged": true, "shows_fighters": true, "uses": ["archive", "trailer"], "status": "ready",
       "disclosure": "ai-line",
       "public": { "allowed": false, "blocked_by": ["fighters-in-progress", "title", "legal-asset-review", "orb-approval", "flash-check", "staged-check"] }
     },
@@ -111,19 +111,19 @@
     },
     {
       "id": "exchange-with-hud", "kind": "still", "required_each_milestone": false,
-      "shows": "A close exchange with the HUD on, so a viewer sees what the player reads.",
-      "how": { "waits_for": "A recipe without nohud, once the HUD shows no placeholder names." },
-      "staged": false, "shows_fighters": true, "uses": ["screenshot"], "status": "needs-recipe",
+      "shows": "A close exchange of two players with the HUD on, so a viewer sees what the player reads.",
+      "how": { "recipe": "exchange-with-hud", "seed": 12345, "event": "cue:blow", "command": "node tools/clips/make.mjs exchange-with-hud" },
+      "staged": true, "staged_note": "Both players' inputs are scripted. The HUD shows the placeholder names, so this frame cannot go out as it is.", "shows_fighters": true, "uses": ["screenshot"], "status": "ready",
       "disclosure": "ai-line",
-      "public": { "allowed": false, "blocked_by": ["fighters-in-progress", "title", "legal-asset-review", "orb-approval"] }
+      "public": { "allowed": false, "blocked_by": ["fighters-in-progress", "title", "legal-asset-review", "orb-approval", "staged-check"] }
     },
     {
       "id": "crater", "kind": "still", "required_each_milestone": false,
-      "shows": "A beam or heavy blow leaves a crater.",
-      "how": { "waits_for": "A recipe on the 'crater' event." },
-      "staged": false, "shows_fighters": true, "uses": ["screenshot", "trailer"], "status": "needs-recipe",
+      "shows": "A beam leaves a crater.",
+      "how": { "recipe": "crater", "seed": 12345, "event": "crater", "command": "node tools/clips/make.mjs crater" },
+      "staged": true, "shows_fighters": true, "uses": ["screenshot", "trailer"], "status": "ready",
       "disclosure": "ai-line",
-      "public": { "allowed": false, "blocked_by": ["fighters-in-progress", "title", "legal-asset-review", "orb-approval"] }
+      "public": { "allowed": false, "blocked_by": ["fighters-in-progress", "title", "legal-asset-review", "orb-approval", "staged-check"] }
     },
     {
       "id": "two-players", "kind": "clip", "required_each_milestone": false,
