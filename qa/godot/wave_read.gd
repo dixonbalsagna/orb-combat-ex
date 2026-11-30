@@ -1,0 +1,296 @@
+extends SceneTree
+## The balance read of the combat overhaul's wave 1 (QA, EP 2026-11-30): computer against computer at one level, as the game plays a match (the hub's setup, the default planet), with whatever the tree's data switches say.
+## Run it on a tree with the trial switches off and again on a copy with them on (tools/trial-switches.mjs applyRows); the last line says which were on, read from the running sim, so a run proves its own arm.
+##   bash tools/godot-run.sh --path <tree> --script res://qa/godot/wave_read.gd -- <matches> <baseSeed> --level=easy|medium|hard [--arm=default|swap] [--capsec=900] [--wall=900]
+## One line a match, "WAVE <json>"; one line at the end, "WAVE_RUN <json>". qa/wave-read.js tabulates them. Read-only: it reads the events and the state, never writes.
+## Slot 0 and slot 1 are the starting slots. `swap` puts each fighter in the other's slot, so a win rate by slot and by fighter are read apart.
+
+const BH: float = 75.0
+const MID: float = 12.5 * 75.0     # beyond this is "beyond mid range" (the directive)
+const AWAY: float = 200.0          # own displacement away from the rival, units a second, to count as running
+const GAP: int = 30                # ticks without running that end a running spell
+const SPELL_MIN: int = 60          # running ticks a spell needs to be counted (1 s)
+const AFTER: int = 180             # ticks after the last running tick in which the spell's end is read
+const CLOSE: float = 3.0 * 75.0    # "came back": the pair within this
+
+var level: String = "medium"
+var arm: String = "default"
+var r: Dictionary = {}
+var _grab: Dictionary = {}          # grabber slot -> the open grab
+var _spell: Array = [null, null]
+var _prev: Array = [null, null]
+var _dmg_last: Array = [null, null] # the last damage on each slot
+var _fin: Dictionary = {}           # the last finisher_start
+var _brink: Array = [null, null]    # the last brink_open on each slot
+var _dec: Array = [null, null]      # the last decisive win against each slot
+var _ex = null                      # the exchange last seen, for the pursuits
+var _struggle: Dictionary = {}
+var _shots: Dictionary = {}         # shot id -> [owner, kind]
+var _wasBrink: Array = [false, false]
+
+
+func _init() -> void:
+	var pos: Array = []
+	var capsec: float = 900.0
+	var wall: float = 900.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--level="):
+			level = a.substr(8)
+		elif a.begins_with("--arm="):
+			arm = a.substr(6)
+		elif a.begins_with("--capsec="):
+			capsec = float(a.substr(9))
+		elif a.begins_with("--wall="):
+			wall = float(a.substr(7))
+		else:
+			pos.append(a)
+	var n: int = int(pos[0]) if pos.size() > 0 else 2
+	var base: int = int(pos[1]) if pos.size() > 1 else 1
+	if not (level in ["easy", "medium", "hard"]) or not (arm in ["default", "swap"]):
+		print("ERROR wave_read: --level=easy|medium|hard and --arm=default|swap")
+		quit(2)
+		return
+	SimInputData.load_and_apply()
+	var done: int = 0
+	for i in range(n):
+		_match(base + i, capsec, int(wall * 1000.0))
+		done += 1
+	# what the sim itself says is on, after a match has loaded the data: the run's own proof of its arm
+	print("WAVE_RUN " + JSON.stringify({"level": level, "arm": arm, "n": n, "done": done, "dataHash": str(SimReplay.dataHash({"aiLevel": level})),
+		"on": {"beam_trial": DirBeamSpace.on(), "grab_charge": DirInterrupt.grabChargeOn(), "ballistic_shots": SimShots.ballistic(), "flee_rules": SimFlee.enabled(), "landmark_swing": DirSwing.lmOn()}}))
+	quit()
+
+
+func _match(seed_: int, capsec: float, wall_ms: int) -> void:
+	var hub := SimInputHub.new()
+	var su: Dictionary = hub.setup().duplicate()
+	su["intro"] = false
+	su["aiLevel"] = level
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, su)
+	SimGolden.applyArm(arm, S.fighters)
+	var fs: Array = S.fighters
+	r = {"seed": seed_, "arm": arm, "level": level, "names": [fs[0].name, fs[1].name], "T": 0.0, "ticks": 0, "winner": -1, "ko": null, "timeCap": false, "walled": false,
+		"tier": [1, 1], "away": [0, 0], "far": 0, "spells": [], "pursuits": [], "turned": [0, 0], "winded": [0, 0], "brinkOpens": [], "grabs": [], "grabRefused": {},
+		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}}
+	_grab = {}
+	_spell = [null, null]
+	_prev = [null, null]
+	_dmg_last = [null, null]
+	_fin = {}
+	_brink = [null, null]
+	_dec = [null, null]
+	_ex = null
+	_struggle = {}
+	_shots = {}
+	_wasBrink = [false, false]
+	var t: int = 0
+	var wall0: int = Time.get_ticks_msec()
+	while (S.T < capsec or S.game.ko != null) and not (S.game.ko != null and S.game.koT > 3.0) and t < 200000:
+		if (t & 255) == 0 and Time.get_ticks_msec() - wall0 > wall_ms:
+			r.walled = true
+			break
+		SimCore.step(S)
+		t += 1
+		_feed(S, t)
+		S.out.fx.clear()   # this run is the sim's host: it drains the event and feed lists, or they grow for the whole match and every tick is read again
+		S.out.feed.clear()
+	r.ticks = t
+	if r.ko == null:
+		r.T = float(S.T)
+	r.timeCap = bool(S.game.timeCap)
+	for i in range(2):
+		_closeSpell(S, i, "ko" if r.ko != null else "unfinished")
+	for a in _grab.keys():
+		_endGrab(a, "unfinished")
+	if not _struggle.is_empty():
+		_struggle.how = "unfinished"
+		r.struggles.append(_struggle)
+	print("WAVE " + JSON.stringify(r))
+	SimCore.dispose(S)
+
+
+func _inc(d: Dictionary, k: String, by: float = 1.0) -> void:
+	d[k] = d.get(k, 0) + by
+
+
+func _endGrab(a: int, how: String) -> void:
+	if _grab.has(a):
+		var g: Dictionary = _grab[a]
+		g.end = ("clinch: " if g.clinch else "") + how
+		r.grabs.append([a, g.t, g.end])
+		_grab.erase(a)
+
+
+func _closeSpell(S, i: int, out: String) -> void:
+	var s = _spell[i]
+	if s == null:
+		return
+	_spell[i] = null
+	if int(s.run) >= SPELL_MIN:
+		r.spells.append({"r": i, "t": s.t0, "run": s.run, "hitWhile": s.hitWhile, "out": out, "brink": s.brink})
+
+
+func _feed(S, t: int) -> void:
+	var fs: Array = S.fighters
+	for e in S.out.fx:
+		var type: String = e.type
+		if type == "cue":
+			var k: String = str(e.kind)
+			var x: String = str(e.text)
+			var who: int = int(e.actor)
+			if k == "beam_end" and not _struggle.is_empty():
+				_struggle.winner = who
+				_struggle.how = str(e.source) if str(e.source) != "" else x
+				_struggle.dur = t - int(_struggle.t)
+				r.struggles.append(_struggle)
+				_struggle = {}
+				continue
+			if who < 0 or who > 1:
+				continue
+			if k == "grapple_catch":
+				if x == "tell":
+					_endGrab(who, "superseded")
+					_grab[who] = {"t": t, "clinch": false}
+				elif x == "miss" and int(e.n) == -1:
+					r.grabs.append([who, t, "miss at the press (too far)"])
+				elif x == "miss":
+					_endGrab(who, "miss on a full charge" if int(e.n) == -2 else "miss")
+				elif x == "stopped":
+					_endGrab(who, "stopped by a blow")
+			elif k == "grapple_clinch" and x == "start":
+				if not _grab.has(who):
+					_grab[who] = {"t": t, "clinch": false}
+				_grab[who].clinch = true
+			elif k == "grapple_end":
+				var a: int = who if _grab.has(who) else 1 - who   # the cue's actor may be either of the pair
+				_endGrab(a, x)
+			elif k == "grapple_refused":
+				_inc(r.grabRefused, x)
+			elif k == "beam_fire":
+				r.beamFire[who] += 1
+			elif k == "beam_struggle" and x == "start":
+				var d: int = 1 - who
+				_struggle = {"a": who, "t": t, "mid": snappedf(float(e.x), 0.001), "tier": [int(fs[who].tier), int(fs[d].tier)], "stage": [int(DirBeamMove.fired(fs[who])), int(DirBeamMove.fired(fs[d]))], "winner": -2, "how": ""}
+			elif k == "turned_back" and x == "on":
+				r.turned[who] += 1
+			elif k == "winded" and x == "on":
+				r.winded[who] += 1
+		elif type == "beam_outcome":
+			r.beamOut.append([int(e.actor), str(e.kind)])
+		elif type == "damage":
+			var v: int = int(e.victim)
+			var at: int = int(e.attacker)
+			if v >= 0 and v <= 1:
+				var kd: String = str(e.kind) + (("/" + str(e.weight)) if str(e.weight) != "" else "")
+				_dmg_last[v] = {"t": t, "kind": kd, "by": at}
+				if at >= 0 and at <= 1 and at != v:
+					_inc(r.dmg[at], str(e.kind), float(e.amount))
+					# a running spell: hit while running, or the hit that ends it; only a melee blow of his own says he turned to fight (a shot or a beam may have left him earlier)
+					var by: String = "shot" if str(e.kind) == "blast" else (str(e.kind) if str(e.kind) in ["beam", "impact"] else "melee")
+					var s = _spell[v]
+					if s != null:
+						if t - int(s.last) <= 1:
+							s.hitWhile += 1
+						else:
+							s.brink = s.brink or bool(fs[v].brink)
+							_closeSpell(S, v, "hit: " + by)
+					var s2 = _spell[at]
+					if s2 != null and t - int(s2.last) > 1 and by == "melee":
+						_closeSpell(S, at, "turned and landed a blow")
+		elif type == "brink_open":
+			var loser: int = int(e.actor)
+			var winner: int = int(e.target)
+			# the sim's brink_open: actor the fighter on the brink, target his rival
+			if loser >= 0 and loser <= 1:
+				_brink[loser] = {"t": t, "kind": str(e.kind)}
+				r.brinkOpens.append({"v": loser, "t": t, "kind": str(e.kind), "ran": _spell[loser] != null, "turned": fs[loser].fle != null and fs[loser].fle.back})
+		elif type == "decisive":
+			var lo: int = int(e.loser)
+			if lo >= 0 and lo <= 1:
+				_dec[lo] = {"t": t, "why": str(e.kind)}
+		elif type == "finisher_start":
+			_fin = {"t": t, "by": int(e.actor), "on": int(e.target)}
+		elif type == "ko":
+			var w: int = int(e.winner)
+			var l: int = int(e.loser)
+			if r.ko == null and l >= 0 and l <= 1:
+				r.winner = w
+				r.T = float(S.T)
+				var d = _dmg_last[l]
+				var fin: bool = not _fin.is_empty() and int(_fin.on) == l and t - int(_fin.t) <= 900
+				r.ko = {"loser": l, "blow": d.kind if d != null and t - int(d.t) <= 30 else "none seen", "finisher": fin,
+					"finisherKind": _brink[l].kind if _brink[l] != null else "", "why": _dec[l].why if _dec[l] != null else "", "turned": fs[l].fle != null and fs[l].fle.back}
+		elif type == "shot_fire":
+			var o: int = int(e.actor)
+			_shots[int(e.id)] = [o, str(e.kind)]
+			if o >= 0 and o <= 1:
+				_inc(r.shots[o], str(e.kind) + ".fire")
+		elif type == "shot_hit":
+			var o: int = int(e.actor)
+			var v: int = int(e.victim)
+			if o >= 0 and o <= 1:
+				_inc(r.shots[o], str(e.kind) + ".hit." + str(e.outcome) + ("" if v != o else " (own)"))
+		elif type == "shot_deflect" or type == "shot_clash":
+			var sh = _shots.get(int(e.id), null)
+			if sh != null and int(sh[0]) >= 0 and int(sh[0]) <= 1:
+				_inc(r.shots[int(sh[0])], str(sh[1]) + "." + type.substr(5))
+		elif type == "shot_end":
+			var sh = _shots.get(int(e.id), null)
+			if sh != null and int(sh[0]) >= 0 and int(sh[0]) <= 1:
+				_inc(r.shots[int(sh[0])], str(sh[1]) + ".end." + str(e.cause))
+		elif type == "launch":
+			var by: int = int(e.actor)
+			if by >= 0 and by <= 1:
+				r.launches[by] += 1
+		elif type == "building_hit":
+			r.buildingHits += 1
+		elif type == "building_fall":
+			r.falls += 1
+		elif type == "swing_start":
+			r.swings.append([str(e.kind), snappedf(float(e.amount), 1.0)])
+	# the pursuit exchanges: the director's "slips away or caught"
+	var ex = S.dirS.ex
+	if ex != null and ex != _ex and str(ex.tpl) == "pursuit" and str(ex.branch) != "":
+		_ex = ex
+		var run_down: bool = false
+		for b in ex.beats:
+			if b.op == "launch" and b.args is Dictionary and b.args.get("runDown", false):
+				run_down = true
+		r.pursuits.append({"d": fs.find(ex.D), "branch": str(ex.branch), "runDown": run_down})
+	# running, from where he actually went since the last tick (the same read as combat_core.gd)
+	var gx: float = SimWrap.sdx(fs[0].x, fs[1].x)
+	var gy: float = fs[1].y - fs[0].y
+	var gap: float = Vector2(gx, gy).length()
+	if S.game.ko == null and gap > MID:
+		r.far += 1
+	for i in range(2):
+		var f = fs[i]
+		r.tier[i] = maxi(int(r.tier[i]), int(f.tier))
+		var running: bool = false
+		if S.game.ko == null and f.state == "free" and _prev[i] != null and gap > MID:
+			var dir: float = 1.0 if i == 0 else -1.0
+			var mx: float = SimWrap.sdx(_prev[i].x, f.x)
+			var my: float = f.y - _prev[i].y
+			running = -(mx * gx * dir + my * gy * dir) / maxf(1.0, gap) * 60.0 > AWAY
+		_prev[i] = Vector2(f.x, f.y)
+		var s = _spell[i]
+		if running:
+			r.away[i] += 1
+			if s != null and t - int(s.last) > GAP:
+				_closeSpell(S, i, "got away (ran again)")
+				s = null
+			if s == null:
+				_spell[i] = {"t0": t, "last": t, "run": 1, "hitWhile": 0, "brink": false}
+			else:
+				s.last = t
+				s.run += 1
+			_spell[i].brink = _spell[i].brink or bool(f.brink)
+		elif s != null:
+			if int(s.run) < SPELL_MIN and t - int(s.last) > GAP:
+				_spell[i] = null
+			elif t - int(s.last) >= AFTER:
+				_closeSpell(S, i, "got away" if gap > CLOSE else "came back, no blow")
+	var mx0: float = SimWrap.wrap(fs[0].x + gx * 0.5)
+	if t % 30 == 0 and S.game.ko == null:
+		_inc(r.mid, String(WorldBiomes.biomeAt(mx0)))

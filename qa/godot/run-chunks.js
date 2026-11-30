@@ -21,7 +21,7 @@ for (let k = 0; k < chunks; k++) {
   kids.push(c);
   // Whole lines only: the pipe hands over blocks (64 KB at most) that end mid-line, so each stream keeps the unfinished tail for the next block.
   const lines = (stream, keep) => { let rest = ''; stream.setEncoding('utf8'); stream.on('data', d => { rest += d; const parts = rest.split('\n'); rest = parts.pop(); for (const l of parts) if (keep.test(l)) o.write(l.replace(/\r$/, '') + '\n'); }); return () => { if (keep.test(rest)) o.write(rest + '\n'); rest = ''; }; };
-  const endOut = lines(c.stdout, /^(GAUNTLET|ORBS|CMB|STICKPLAY|RECORDS|MEM|SCRIPT ERROR|ERROR)/);
+  const endOut = lines(c.stdout, /^(GAUNTLET|ORBS|CMB|WAVE|WAVE_RUN|STICKPLAY|RECORDS|MEM|SCRIPT ERROR|ERROR)/);
   const endErr = lines(c.stderr, /SCRIPT ERROR/);
   c.on('close', code => { endOut(); endErr(); o.write(`EXIT ${code} matches ${n} seed ${seed}\n`); o.end(); if (--left === 0) o.on('finish', () => process.exit(0)); });
 }

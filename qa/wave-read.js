@@ -1,0 +1,117 @@
+// Tabulates qa/godot/wave_read.gd's runs (combat overhaul wave 1, EP 2026-11-30): every level with the trial switches off and on, side by side.
+//   node qa/wave-read.js <folder of chunk files named b<block>_<level>_<off|on>_<default|swap>_<k>.out> [--blocks=1,2] > table.md
+//   ... --iso=<folder of files named <switch>_<level>_default_<k>.out> : after it, buildings fallen with one switch on at a time, beside block 1's off and on runs of the same seeds (default arm)
+// Shares carry Wilson 95% intervals; medians and per-minute rates a bootstrap 95% over matches. A match the wall clock ended is dropped and counted as invalid.
+const fs = require('fs'), path = require('path');
+const dir = process.argv[2];
+const only = (process.argv.find(a => a.startsWith('--blocks=')) || '').slice(9).split(',').filter(Boolean);
+const z = 1.96;
+const wil = (k, n) => { if (!n) return [NaN, NaN]; const p = k / n, d = 1 + z * z / n, c = p + z * z / (2 * n), r = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)); return [100 * (c - r) / d, 100 * (c + r) / d]; };
+const pct = (k, n) => (n ? `${(100 * k / n).toFixed(1)}% (${Math.max(0, wil(k, n)[0]).toFixed(0)}-${Math.min(100, wil(k, n)[1]).toFixed(0)}) n=${n}` : '-');
+const share = (k, n) => (n ? `${(100 * k / n).toFixed(0)}%` : '-');
+let seed = 11; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const boot = (items, f, n = 1000) => { if (items.length < 2) return [NaN, NaN]; const v = []; for (let i = 0; i < n; i++) { const s = []; for (let j = 0; j < items.length; j++) s.push(items[Math.floor(rnd() * items.length)]); v.push(f(s)); } v.sort((a, b) => a - b); return [v[Math.floor(0.025 * n)], v[Math.floor(0.975 * n)]]; };
+const q = (a, p) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.floor(p * b.length))] : NaN; };
+const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+const tally = (list) => { const o = {}; for (const k of list) o[k] = (o[k] || 0) + 1; return o; };
+const top = (o, n = 6) => { const t = sum(Object.values(o), v => v); return Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${share(v, t)}`).join('; ') + (t ? ` (n=${t})` : '-'); };
+
+const cells = {}, runs = [];
+let invalid = 0;
+for (const f of fs.readdirSync(dir).sort()) {
+  const m = /^b(\d+)_(easy|medium|hard)_(off|on)_(default|swap)_(\d+)\.out$/.exec(f);
+  if (!m || (only.length && !only.includes(m[1]))) continue;
+  const key = `${m[2]}_${m[3]}`;
+  const cell = cells[key] || (cells[key] = []);
+  for (const line of fs.readFileSync(path.join(dir, f), 'utf8').split('\n')) {
+    if (line.startsWith('WAVE_RUN ')) runs.push({ sw: m[3], level: m[2], ...JSON.parse(line.slice(9)) });
+    else if (line.startsWith('WAVE ')) { const r = JSON.parse(line.slice(5)); if (r.walled) invalid++; else cell.push(r); }
+    else if (/^(SCRIPT ERROR|ERROR)/.test(line)) { process.stderr.write(`${f}: ${line}\n`); }
+  }
+}
+// every run proves its arm: off runs read all five off, on runs all five on
+for (const r of runs) {
+  const want = r.sw === 'on';
+  const bad = Object.entries(r.on).filter(([, v]) => v !== want).map(([k]) => k);
+  if (bad.length) throw new Error(`a ${r.sw} run (${r.level}) read ${bad.join(', ')} the other way`);
+}
+const hashes = tally(runs.map(r => `${r.sw} ${r.level} ${r.dataHash}`));
+
+const order = ['easy', 'medium', 'hard'].flatMap(l => [`${l}_off`, `${l}_on`]).filter(k => cells[k] && cells[k].length);
+const rows = [];
+const row = (label, f) => rows.push([label, ...order.map(k => { try { return f(cells[k]); } catch (e) { return 'n/a ' + e.message; } })]);
+const mins = ms => sum(ms, m => m.T) / 60;
+const rate = (ms, count) => { const f = s => sum(s, count) / mins(s); const [a, b] = boot(ms, f); return `${f(ms).toFixed(2)} (${a.toFixed(2)}-${b.toFixed(2)})`; };
+const per = (ms, count) => (sum(ms, count) / ms.length).toFixed(1);
+
+row('matches', ms => String(ms.length));
+row('**LENGTH** median s (band 360-480)', ms => { const f = s => q(s.map(m => m.T), 0.5); const [a, b] = boot(ms, f); return `${f(ms).toFixed(0)} (${a.toFixed(0)}-${b.toFixed(0)})`; });
+row('p10 / p90 s (bands: at least 300 / at most 660)', ms => `${q(ms.map(m => m.T), 0.1).toFixed(0)} / ${q(ms.map(m => m.T), 0.9).toFixed(0)}`);
+row('reached the 660 s time cap', ms => pct(ms.filter(m => m.timeCap).length, ms.length));
+row('no KO by 900 s', ms => String(ms.filter(m => !m.ko).length));
+row('a fighter reached tier 4 (band at least 60%)', ms => pct(ms.filter(m => Math.max(...m.tier) >= 4).length, ms.length));
+row('**WINS** slot 0 (both arms; fair is 50)', ms => { const d = ms.filter(m => m.winner >= 0); return pct(d.filter(m => m.winner === 0).length, d.length); });
+row('PROTAGONIST (either slot; band 45-55)', ms => { const d = ms.filter(m => m.winner >= 0); return pct(d.filter(m => m.names[m.winner] === 'PROTAGONIST').length, d.length); });
+row('**RUNNING** share of match time a fighter flies away beyond 12.5 BH (both added)', ms => { const f = s => 100 * sum(s, m => m.away[0] + m.away[1]) / sum(s, m => m.ticks); const [a, b] = boot(ms, f); return `${f(ms).toFixed(1)}% (${a.toFixed(1)}-${b.toFixed(1)})`; });
+row('running spells of 1 s or more, a match', ms => per(ms, m => m.spells.length));
+row('... how a spell ends (read over 3 s)', ms => top(tally(ms.flatMap(m => m.spells.map(s => (s.out.startsWith('got away') ? 'got away' : s.out)))), 8));
+row('... spells that end with him hit, on the brink', ms => { const s = ms.flatMap(m => m.spells.filter(x => x.brink)); return s.length ? pct(s.filter(x => x.out.startsWith('hit') || x.out === 'ko').length, s.length) + ' of brink spells hit' : 'no brink spells'; });
+row('pursuit exchanges a match; slips away / caught', ms => { const p = ms.flatMap(m => m.pursuits); return `${(p.length / ms.length).toFixed(1)}; ${top(tally(p.map(x => (x.runDown ? 'caught, decisive' : x.branch))), 4)}`; });
+row('back turned / winded a match (flee rules)', ms => `${per(ms, m => m.turned[0] + m.turned[1])} / ${per(ms, m => m.winded[0] + m.winded[1])}`);
+row('brink openings that came from a turned back (flee rules)', ms => { const b = ms.flatMap(m => m.brinkOpens); return pct(b.filter(x => x.turned).length, b.length); });
+row('... of those, he was running at the time', ms => { const b = ms.flatMap(m => m.brinkOpens).filter(x => x.turned); return pct(b.filter(x => x.ran).length, b.length); });
+row('matches whose first brink opening was a turned back', ms => pct(ms.filter(m => m.brinkOpens[0] && m.brinkOpens[0].turned).length, ms.length));
+row('**GRABS** tries a minute (both)', ms => rate(ms, m => m.grabs.length));
+row('... how a try ends', ms => top(tally(ms.flatMap(m => m.grabs.map(g => g[2]))), 8));
+row('**BEAMS** fired a match (both)', ms => per(ms, m => m.beamFire[0] + m.beamFire[1]));
+row('... outcomes', ms => top(tally(ms.flatMap(m => m.beamOut.map(b => b[1]))), 8));
+row('... left the beam (DODGE + PART) a match', ms => per(ms, m => m.beamOut.filter(b => b[1] === 'DODGE' || b[1] === 'PART').length));
+row('... beam damage a match (both)', ms => per(ms, m => (m.dmg[0].beam || 0) + (m.dmg[1].beam || 0)));
+row('struggles a match', ms => (sum(ms, m => m.struggles.length) / ms.length).toFixed(2));
+row('... ends', ms => top(tally(ms.flatMap(m => m.struggles.map(s => s.how))), 5));
+row('... starting point, share toward the favoured side: median / most one-sided', ms => { const s = ms.flatMap(m => m.struggles).map(x => Math.abs(x.mid - 0.5) + 0.5); return s.length ? `${q(s, 0.5).toFixed(3)} / ${Math.max(...s).toFixed(3)}` : '-'; });
+row('... won by the side favoured at the start (draws and even starts apart)', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.winner >= 0 && Math.abs(x.mid - 0.5) > 0.0005); return pct(s.filter(x => x.winner === (x.mid > 0.5 ? x.a : 1 - x.a)).length, s.length); });
+row('... won by the bigger beam stage (where the stages differ)', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.winner >= 0 && x.stage[0] !== x.stage[1] && x.stage[0] > 0 && x.stage[1] > 0); return pct(s.filter(x => (x.winner === x.a) === (x.stage[0] > x.stage[1])).length, s.length); });
+row('... won by the one who fired first', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.winner >= 0); return pct(s.filter(x => x.winner === x.a).length, s.length); });
+row('... won by the higher tier (where tiers differ)', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.winner >= 0 && x.tier[0] !== x.tier[1]); return pct(s.filter(x => (x.winner === x.a) === (x.tier[0] > x.tier[1])).length, s.length); });
+row('**SHOTS** fired a match (both)', ms => per(ms, m => sum(m.shots, s => sum(Object.entries(s).filter(([k]) => k.endsWith('.fire')), e => e[1]))));
+row('... what a shot that reached a fighter did', ms => { const o = {}; for (const m of ms) for (const s of m.shots) for (const [k, v] of Object.entries(s)) { const x = /\.hit\.(.+)$/.exec(k); if (x) o[x[1]] = (o[x[1]] || 0) + v; } return top(o, 6); });
+row('... shots that hit a fighter, per shot fired', ms => { let h = 0, f = 0; for (const m of ms) for (const s of m.shots) for (const [k, v] of Object.entries(s)) { if (k.endsWith('.fire') && !k.startsWith('mine')) f += v; if (k.endsWith('.hit.hit') && !k.startsWith('mine')) h += v; } return `${share(h, f)} (n=${f})`; });
+row('... how a shot ends', ms => { const o = {}; for (const m of ms) for (const s of m.shots) for (const [k, v] of Object.entries(s)) { const x = /\.end\.(.+)$/.exec(k); if (x) o[x[1]] = (o[x[1]] || 0) + v; } return top(o, 7); });
+row('**KO** last blow', ms => top(tally(ms.filter(m => m.ko).map(m => m.ko.blow)), 6));
+row('... kind of finisher', ms => top(tally(ms.filter(m => m.ko).map(m => (!m.ko.finisher ? 'no finisher seen' : m.ko.finisherKind || 'time cap, no opening'))), 6));
+row('... what won the last decisive exchange', ms => top(tally(ms.filter(m => m.ko).map(m => m.ko.why || 'none')), 6));
+row('**BUILDINGS** buildings fallen a match; bodies into buildings', ms => `${per(ms, m => m.falls)}; ${per(ms, m => m.buildingHits)}`);
+row('world swings a match; of them from a launch', ms => `${per(ms, m => m.swings.length)}; ${per(ms, m => m.swings.filter(s => s[0] === 'launch').length)}`);
+
+console.log(`Runs: ${runs.length}; data hashes: ${Object.entries(hashes).map(([k, v]) => `${k} (${v})`).join(', ')}. Matches the wall clock ended (dropped): ${invalid}.\n`);
+console.log('| Measure | ' + order.map(k => k.replace('_', ' ')).join(' | ') + ' |');
+console.log('| :--- |' + order.map(() => ' :--- |').join(''));
+for (const r of rows) console.log('| ' + r.join(' | ') + ' |');
+
+const iso = (process.argv.find(a => a.startsWith('--iso=')) || '').slice(6);
+if (iso) {
+  const read = (d, re) => fs.readdirSync(d).filter(f => re.test(f)).sort().flatMap(f => fs.readFileSync(path.join(d, f), 'utf8').split('\n').filter(l => l.startsWith('WAVE ') || l.startsWith('WAVE_RUN ')).map(l => l.startsWith('WAVE_RUN ') ? { run: JSON.parse(l.slice(9)) } : JSON.parse(l.slice(5))));
+  const names = ['beam_trial', 'grab_charge', 'ballistic_shots', 'flee_rules', 'landmark_swing'];
+  for (const level of ['easy', 'medium', 'hard']) {
+    const sets = [['all off', read(dir, new RegExp('^b1_' + level + '_off_default_\\d+\\.out$')), []]];
+    for (const v of names) {
+      if (!fs.readdirSync(iso).some(f => f.startsWith(`${v}_${level}_default_`))) continue;
+      sets.push([v + (v === 'flee_rules' ? ' (with ballistic_shots, which it needs)' : ''), read(iso, new RegExp('^' + v + '_' + level + '_default_\\d+\\.out$')), v === 'flee_rules' ? ['flee_rules', 'ballistic_shots'] : [v]]);
+    }
+    if (sets.length < 2) continue;
+    sets.push(['all five on', read(dir, new RegExp('^b1_' + level + '_on_default_\\d+\\.out$')), names]);
+    console.log(`
+**${level}**: one switch at a time (default arm, the same 12 seeds)
+
+| Switches on | matches | buildings fallen a match | bodies into buildings a match | shots ending on a building | length median s |
+| :--- | :--- | :--- | :--- | :--- | :--- |`);
+    for (const [label, all, want] of sets) {
+      for (const x of all.filter(a => a.run)) { const on = Object.entries(x.run.on).filter(([, v]) => v).map(([k]) => k).sort().join(); if (on !== [...want].sort().join()) throw new Error(`${label} ${level}: the run read on = ${on}`); }
+      const ms = all.filter(a => !a.run && !a.walled);
+      const f = s => sum(s, m => m.falls) / s.length; const [a, b] = boot(ms, f);
+      let end = 0, bld = 0; for (const m of ms) for (const s of m.shots) for (const [k, v] of Object.entries(s)) if (k.includes('.end.')) { end += v; if (k.endsWith('.end.building')) bld += v; }
+      console.log(`| ${label} | ${ms.length} | ${f(ms).toFixed(0)} (${a.toFixed(0)}-${b.toFixed(0)}) | ${(sum(ms, m => m.buildingHits) / ms.length).toFixed(1)} | ${share(bld, end)} | ${q(ms.map(m => m.T), 0.5).toFixed(0)} |`);
+    }
+  }
+}
