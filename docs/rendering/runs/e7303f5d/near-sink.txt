@@ -1,0 +1,78 @@
+# near-sink, take 2 (Rendering, 2026-11-30): the near-line tower rule's sink given its own time. Not parked: no window reads better, ai-104 normal reads worse.
+# The lever (VFX's find, the EP's brief): bend.gdshaderinc globe_near_mode 3 sinks a tower as its front face goes from -150 to -30 of depth and removes
+# it outright past -30; a fast swing steps a tower across the whole band in one tick (ai-104: 3551 the tall tower, 3553 the low block). The trial:
+# PlanetView.near_ease eases each near tower's sink toward the depth rule's own share (NEAR_SINK_S 0.1 s for the whole sink, NEAR_RISE_S 0.5 s back),
+# from its own scan every 8 frames of the buildings within half a view plus 1500 of the camera (take 1 used WorldStructures.near, whose buckets of x
+# did not hold the towers a swing had turned in front of the view, so it engaged on nothing and its readings were void). Scratch only; the park
+# source is not kept in the repo (230-line diff on 23f4848b, sha1 a438e73e).
+# Built on main e7303f5d (main's files for it unchanged since): golden.json byte-identical to main's (both re-made); render gates 25 of 25 exit 0,
+# no shader errors; web export clean. Main's readings are take 1's (main unchanged); near-sink's are take 2's, captured 12:12-13:07 on the EP's
+# "PC free" with no other capture running (the EP's gate s464 ran headless at below normal alongside; no clip was voided as starved).
+
+## The cause table's M windows and the nightly's collapse, run-pixels worst of 4 (primary, area -15%)
+window (run-pixels, worst of 4)          ticks      main: primary, area-15%  near-sink               
+ai-104-reduced                           2871-3030  2, 2.5 (PASS)            2, 2.5 (PASS)           
+ai-104-reduced                           3451-3610  4.5, 5 (FAIL)            4.5, 5 (FAIL)           
+ai-104-normal                            3451-3610  4.5, 5 (FAIL)            5.5, 6.5 (FAIL)         
+ai-PROTAGONIST-REFERENCE-100-normal      1941-2060  2.5, 2.5 (PASS)          2.5, 2.5 (PASS)         
+ai-RIVAL-REFERENCE-107-reduced           2941-3100  4.5, 4.5 (FAIL)          4.5, 4.5 (FAIL)         
+ai-RIVAL-REFERENCE-107-normal            2941-3100  4, 4.5 (FAIL)            4, 4.5 (FAIL)           
+rushcity-reduced                         641-880    4, 4 (FAIL)              4, 4 (FAIL)             
+rushcity-reduced                         521-640    2.5, 3 (PASS)            2.5, 3 (PASS)           
+rushcity-normal                          641-880    4, 4 (FAIL)              4, 4 (FAIL)             
+signaturedummy-RIVAL-REFERENCE-reduced   4901-5040  3.5, 4.5 (FAIL)          3.5, 4.5 (FAIL)         
+signaturedummy-RIVAL-REFERENCE-normal    4901-5040  3.5, 3.5 (FAIL)          3.5, 3.5 (FAIL)         
+ai-9-normal                              1481-1620  5, 5 (FAIL)              5, 5 (FAIL)             
+ai-RIVAL-REFERENCE-36-reduced            1-180      3.5, 3 (FAIL)            3.5, 3 (FAIL)           
+ai-RIVAL-REFERENCE-100-reduced           2831-2950  3, 3 (OVER GATE)         3, 3 (OVER GATE)        
+collapse-reduced                         1-300      1.5, 1.5 (PASS)          1.5, 1.5 (PASS)         
+collapse-normal                          1-300      1, 1 (PASS)              1, 1 (PASS)             
+
+## ai-104's window (seed 104, PROTAGONIST against RIVAL, reduced, ticks 3481-3620, 960x540, capture-web): the pixel events
+# main  scale 1: 62+1.4x, 68+1.1x, 70-1.1x, 72+3.2x, 80+4.0x, 93-1.5x, 98+1.9x, 102+4.0x, 115-3.3x, 131+3.4x  (counts 3)
+# main  scale 2: 62+1.4x, 70-1.4x, 72+3.2x, 80+3.7x, 89-1.1x, 90+3.6x, 93-1.5x, 98+1.9x, 102+4.0x, 115-3.3x, 129+3.4x  (counts 4)
+# sink  scale 1: 62+1.4x, 68+1.1x, 70-1.3x, 74+2.8x, 80+1.4x, 85+4.0x, 93-1.3x, 97+2.5x, 101-1.3x, 102+4.0x, 115-3.3x, 131+3.4x  (counts 4)
+# sink  scale 2: 62+1.4x, 69-1.6x, 74+2.8x, 80+1.4x, 85+2.2x, 87-1.2x, 88+3.7x, 93-1.5x, 97+2.5x, 101-1.3x, 102+4.0x, 115-3.3x, 129+3.4x  (counts 5)
+# 20 of 140 frames differ (68-74 the two towers sinking over several ticks, 83-96 the swing, 99-101 a tower the rule removes in one tick held a few ticks).
+
+## Why it does not help
+# 1. The analyser holds each pixel's lightest and darkest over the last 60 frames, so a sink spread over 6 ticks is the same change, two ticks later:
+#    main's 72+3.2x and 80+4.0x become 74+2.8x and 80+1.4x, and the brightening the swing brings at 85-92 then forms a run of its own (85+4.0x).
+# 2. The windows' big runs are the camera swinging over pale ground (ai-104 86-92: the hillside), which no tower rule touches.
+# 3. A tower the rule removes outright because a swing put it in front of the line (between the lens and the fight) is now held standing for a few
+#    ticks while it sinks: in ai-104 at 101-102 a lit tower stands over the hillside for two ticks (a new 101-1.3x run). The normal-mode window
+#    reads 5.5, not 4.5 (its frames were not kept, so which runs it gained is not shown). Holding a tower in front of the fight is also what the
+#    rule exists to prevent.
+# A sink slow enough to fall under the analyser's per-frame share (about a second for a tall tower) would hold a tower in front of the fight for that
+# second, so the lever is not worth a third take.
+
+## Take 2's own record
+# near-sink take 2 (Rendering, 2026-11-30): near_sink.py sha1 8f875f4a; nsg2 = nsm (e7303f5d) + it
+near-sink
+near_sink.diff (on main 23f4848b): 230 lines, sha1 a438e73e
+golden.json: nsg2 byte-identical to nsm (both re-made)
+render gates on nsg2: exit 0 in 25 of 25; shader errors in the logs 0
+seam_sweep exit 0 ground_check exit 0 feet_check exit 0 flight_check exit 0 feet_check_small exit 0 flash_check exit 0 determinism exit 0 pane_check exit 0 lane_check exit 0 drawn_check exit 0 determinism_intro exit 0 ground_link_check exit 0 feet_check_big exit 0 cue_check exit 0 patch_check exit 0 shape_check exit 0 sky_check exit 0 flash_reg_check exit 0 depth_check exit 0 open_check exit 0 after_check exit 0 hud_words_check exit 0 stage_check exit 0 dev_keys_check exit 0 validate exit 0 DONE 
+nsg2 export errors 0; pck yes
+built; waiting for tgst/ns2_go
+ai104_g: 140 frames; against take 1's main: 20 of 140 frames differ at all
+   scale 1: ai104_g (reduced)             140   960x540        4    0         4        1     0/8     0  FAIL: the primary reading counts 4 (over 3); with the area threshold 15% lower
+   scale 2: ai104_g (reduced)             140   480x270        5    0         5        1    0/10     0  FAIL: the primary reading counts 5 (over 3); with the area threshold 15% lower
+g ai-104-reduced (from 2871, 160 ticks): ai-104-reduced: PASS, primary 2 general 0 red, area-15% 2.5, 2 s memory 0.5, 0 dips, 105s
+g ai-104-reduced (from 3451, 160 ticks): ai-104-reduced: FAIL, primary 4.5 general 0 red, area-15% 5, 2 s memory 2.5, 0 dips, 239s, worst of 4 readings (960x540 at scale 2)
+g ai-104-normal (from 3451, 160 ticks): ai-104-normal: FAIL, primary 5.5 general 0 red, area-15% 6.5, 2 s memory 2.5, 0 dips, 241s, worst of 4 readings (1024x768 at scale 1)
+g ai-PROTAGONIST-REFERENCE-100-normal (from 1941, 120 ticks): ai-PROTAGONIST-REFERENCE-100-normal: PASS, primary 2.5 general 0 red, area-15% 2.5, 2 s memory n/a, 0 dips, 188s, worst of 4 readings (960x540 at scale 1)
+g ai-RIVAL-REFERENCE-107-reduced (from 2941, 160 ticks): ai-RIVAL-REFERENCE-107-reduced: FAIL, primary 4.5 general 0 red, area-15% 4.5, 2 s memory 1, 0 dips, 212s, worst of 4 readings (1024x768 at scale 1)
+g ai-RIVAL-REFERENCE-107-normal (from 2941, 160 ticks): ai-RIVAL-REFERENCE-107-normal: FAIL, primary 4 general 0 red, area-15% 4.5, 2 s memory 0.5, 0 dips, 232s, worst of 4 readings (1024x768 at scale 1)
+g rushcity-reduced (from 641, 240 ticks): rushcity-reduced: FAIL, primary 4 general 0 red, area-15% 4, 2 s memory 1.5, 0 dips, 194s, worst of 4 readings (1024x768 at scale 2)
+g rushcity-reduced (from 521, 120 ticks): rushcity-reduced: PASS, primary 2.5 general 0 red, area-15% 3, 2 s memory n/a, 0 dips, 141s, worst of 4 readings (1024x768 at scale 1)
+g rushcity-normal (from 641, 240 ticks): rushcity-normal: FAIL, primary 4 general 0 red, area-15% 4, 2 s memory 1.5, 0 dips, 188s, worst of 4 readings (1024x768 at scale 1)
+g signaturedummy-RIVAL-REFERENCE-reduced (from 4901, 140 ticks): signaturedummy-RIVAL-REFERENCE-reduced: FAIL, primary 3.5 general 0 red, area-15% 4.5, 2 s memory 0.5, 0 dips, 283s, worst of 4 readings (1024x768 at scale 2)
+g signaturedummy-RIVAL-REFERENCE-normal (from 4901, 140 ticks): signaturedummy-RIVAL-REFERENCE-normal: FAIL, primary 3.5 general 0 red, area-15% 3.5, 2 s memory 0.5, 0 dips, 293s, worst of 4 readings (960x540 at scale 1)
+g ai-9-normal (from 1481, 140 ticks): ai-9-normal: FAIL, primary 5 general 0 red, area-15% 5, 2 s memory 1, 0 dips, 190s, worst of 4 readings (1024x768 at scale 1)
+g ai-RIVAL-REFERENCE-36-reduced (from 1, 180 ticks): ai-RIVAL-REFERENCE-36-reduced: FAIL, primary 3.5 general 0 red, area-15% 3, 2 s memory 3, 0 dips, 138s, worst of 4 readings (960x540 at scale 1)
+g ai-RIVAL-REFERENCE-100-reduced (from 2831, 120 ticks): ai-RIVAL-REFERENCE-100-reduced: OVER GATE, primary 3 general 0 red, area-15% 3, 2 s memory n/a, 0 dips, 199s, worst of 4 readings (960x540 at scale 1)
+g collapse-reduced (from 1, 300 ticks): collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 170s, worst of 4 readings (1024x768 at scale 1)
+g collapse-normal (from 1, 300 ticks): collapse-normal: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 171s, worst of 4 readings (960x540 at scale 1)
+0 capture browsers; 151 registry entries in C:\Users\<user>\AppData\Local\Temp\meridian-captures
+ns2done
