@@ -1,6 +1,6 @@
 # Character toy: Combat's lists
 
-Combat, 2026-11-30, for the character toy (`docs/ep/briefs/character-toy-directive.md`, outline `docs/ep/proposals/custom-character-toy-outline.md`, Orb's words at the end of `docs/ep/vision.md`). Paper only. **Prices run 1 (cheap) to 5 (dear) and are placeholders, not balance;** the budget rule is Game Design's. The names are for the sheet and the cards, never shouted (e11), and go to Legal under RL-311. bh = body heights.
+Combat, 2026-11-30, for the character toy (`docs/ep/briefs/character-toy-directive.md`, outline `docs/ep/proposals/custom-character-toy-outline.md`, Orb's words at the end of `docs/ep/vision.md`). Paper only. **Prices run 1 (cheap) to 5 (dear) and are placeholders, not balance;** the budget rule is Game Design's. The names are for the sheet and the cards, never shouted (e11), and Legal has screened them (RL-311; renames from RL-314 to RL-316). bh = body heights.
 
 ## 1. Grab parts
 
@@ -11,7 +11,7 @@ A grab is one catch, one hold and one release. Its price is the three added up.
 | **Catches** | | |
 | Collar catch | The plain catch, near reach, a 10-tick tell | 1 |
 | Long reach | Catches 1 bh further, but the tell is 14 ticks, easier to see | 2 |
-| Low snatch | Takes a landing or crouched fighter by the leg. Misses anyone in the air | 2 |
+| Leg catch | Takes a landing or crouched fighter by the leg. Misses anyone in the air | 2 |
 | Dive catch | From above, in the air; both drop together. Open 20 ticks on a miss | 3 |
 | Shell pry | On a guard, the hold starts two ahead instead of one. The tell is 4 ticks longer | 3 |
 | Tether | An energy line thrown from range (the kits' net, ring, staves, hook). It arrives within 30 ticks and is broken by presses | 4 |
@@ -21,7 +21,7 @@ A grab is one catch, one hold and one release. Its price is the three added up.
 | Overhead lift | Hoisted high; up and down releases go 50% further. The walk is slow | 2 |
 | Barrel hold | The bearhug. Stands still; **core wear** on each of its two pulses. No throw direction. Presses break it from the second pulse | 3 |
 | Arm ring | An energy ring holds the arms up to 40 ticks; the holder gets one heavy. Presses or RT's burst break it after 12 | 3 |
-| Ankle wheel | Grips an ankle and spins two to four turns, faster each turn; each turn adds distance. A tech breaks out. Needs the low snatch or the dive catch | 4 |
+| Ankle wheel | Grips an ankle and spins two to four turns, faster each turn; each turn adds distance. A tech breaks out. Needs the leg catch or the dive catch | 4 |
 | **Releases** | | |
 | Across | 8 bh; into a wall, the slam and a 24-tick stagger | 1 |
 | Turn throw | Behind you; you swap sides | 1 |
@@ -29,9 +29,13 @@ A grab is one catch, one hold and one release. Its price is the three added up.
 | Drive down | Buries for 20 ticks, the opening that starts a chain | 2 |
 | Sky toss | Straight up, 8 bh at twice the speed; open 24 ticks in the air, and you have to chase | 2 |
 | Yank in | Pulls into reach; your next blow lands as a counter | 2 |
-| Building send | After the wheel, thrown along the stick, 10 bh plus 2 for each turn. A standing building in that line takes the hit and the fighter takes collision damage. With no building in reach it lands as Across | 4 |
+| Building send | After the wheel, thrown 10 bh plus 2 for each turn. A standing building it meets takes the hit and the fighter takes collision damage. Two versions, below | 4 |
 
-**Orb's three, priced:** the straight-up throw (collar, clinch, sky toss) is 4. The bearhug (collar, barrel hold, set down) is 5. The ankle swing into a building (low snatch, ankle wheel, building send) is 10.
+**The building send, two versions** (Legal allows both; which to build is Game Design's and Orb's call):
+- **Automatic:** with the stick at rest, the throw goes at the nearest standing building in reach. It picks by distance alone and never reads people. It never picks a school, a hospital, a place of worship or a protected landmark. Nothing marks the building beforehand. A held stick always wins over the pick. With no building in reach, it lands as Across.
+- **Stick only:** the throw goes where the stick points. A standing building in that line takes the hit; with none in reach, it lands as Across. With the stick at rest, it goes straight ahead.
+
+**Orb's three, priced:** the straight-up throw (collar, clinch, sky toss) is 4. The bearhug (collar, barrel hold, set down) is 5. The ankle swing into a building (leg catch, ankle wheel, building send) is 10.
 
 ## 2. Special energy attack
 
@@ -41,17 +45,17 @@ A grab is one catch, one hold and one release. Its price is the three added up.
 | :--- | :--- | :--- | :---: |
 | Seeker | Homes on the opposing fighter (RL-309) | Moves at 0.6 speed; the same short life | 4 |
 | Heavy charge | Blast 1.5 times as wide, a deeper crater | Arms 50% slower, costs 50% more ki, a bigger tell | 3 |
-| Scatter | Breaks into three to five small blasts | The damage is shared (1.2 times one blast in all), and each is easy to guard | 2 |
-| Chain | Setting one off sets off the next within 3 bh | They go off one at a time, at least 20 ticks apart (the flash cap); 0.7 damage each | 4 |
-| Twin lay | Lays two at once | Each at half power | 2 |
+| Scatter | Breaks into three to five small blasts, which go off together as one event, or at least 30 ticks apart | The damage is shared (1.2 times one blast in all), and each is easy to guard | 2 |
+| Chain | Setting one off sets off the next within 3 bh | They go off one at a time, at least 30 ticks apart (the flash cap, RL-314 to RL-316); 0.7 damage each | 4 |
+| Twin mines | Lays two at once | Each at half power | 2 |
 | Wide trip | Goes off from 1.5 times as far | 0.8 damage | 1 |
 | Ground runner | Runs along the ground where the stick points, up to 4 bh, then arms | Can't cross water or a gap | 2 |
-| Hanging lay | Stays in the air where it's laid, for flying fights | Smaller, arms slower | 2 |
+| Hanging mine | Stays in the air where it's laid, for flying fights | Smaller, arms slower | 2 |
 | Guard crack | 1.5 times as hard on a guard | 0.8 on an open fighter | 2 |
 | Updraft | Throws up, open 12 ticks, ready for a chase | Less damage than a knock-back | 3 |
 | Early spark | Press again to set it off at once | 0.7 damage if early | 2 |
 | Low glow | A dimmer tell while armed (still at or under 1 Hz) | 0.75 damage | 3 |
-| Smoulder | Leaves a patch that slows for 2 s | No damage of its own | 2 |
+| Smolder | Leaves a patch that slows for 2 s | No damage of its own | 2 |
 | Lure | Draws the opposing fighter 1 bh toward it from 3 bh | Arms slower, no extra damage | 3 |
 
 **Orb's three on a mine:** homing (spark, seeker) 5; more explosive (blast, heavy charge) 5; breaks into smaller blasts (spark, scatter) 3.
@@ -69,7 +73,7 @@ Each is one frame with generated parts. The composer fills the parts from the fi
 ## Rules every part keeps
 
 - **Holds** take arms, torso, body or a leg, never the throat, face or hair. No snap sound, no injury shown, joints inside their limits at every tick of a hold or a swing. No taunt, zoom or finisher is staged over a held or bound fighter.
-- **No aim toward a town for a player:** no assist, lock-on, highlight or prompt, and never toward a school, hospital or place of worship (RL-231). The computer picks by fixed rule from terrain and standing buildings only, and never reads people (RL-213 to RL-217). Bystanders near any throw, mine or finisher bounce or scatter, nobody counts them, and nothing pays for hitting one (c08, c11).
+- **No aim toward a town for a player:** no assist, lock-on, highlight or prompt, and never toward a school, hospital or place of worship (RL-231). The one exception is the building send's automatic pick, on Legal's terms (below the grab table). The computer picks by fixed rule from terrain and standing buildings only, and never reads people (RL-213 to RL-217). Bystanders near any throw, mine or finisher bounce or scatter, nobody counts them, and nothing pays for hitting one (c08, c11).
 - **Mines** follow opposing fighters only. They glow at or under 1 Hz, never blink faster, never flare in a cascade, and every flare goes in the shared flash count (RL-309, k05, k06).
 - **Energy shapes and names (e11, n01, RL-311):** no ball in or above a hand; a charge is a brightness step at the heel of the palm or a thin ring; beams are straight, never a spiral. Names are never built on wave, flash, bomb, ball, disc or cannon, never start with Destructo, Spirit, Dragon or Final, and never use a real school, lineage, temple or sacred term.
 - **Strikes** come from the moveset generator with Legal's rows. `fist_drop`, `plate_hammer` and `palm_heave` are in no finisher.
