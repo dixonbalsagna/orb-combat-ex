@@ -1,0 +1,81 @@
+extends SceneTree
+# Scratch (World, overlap item): footprints that overlap among a match's buildings, by their generated places (b.g, what is drawn). Same row; footprint = x +- w/2 by z +- d/2.
+# Args: --planets=7,12 --sizes=medium
+var _ended: bool = false
+
+func _process(_d: float) -> bool:
+	if not _ended:
+		print("OV stopped on a script error")
+		quit(1)
+	return true
+
+func _arg(k: String, d: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--" + k + "="):
+			return a.substr(k.length() + 3)
+	return d
+
+func _one(planet: int, size: String) -> void:
+	WorldClimate.useGen(3)
+	WorldPlanet.forget()
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"intro": false, "planet": planet, "touch": 3, "planetGen": 3, "planetSize": size})
+	var n: int = S.buildings.size()
+	var span: float = float(SimConst.NC) * SimConst.COL
+	var nrest: int = 0
+	for r in S.fieldRecs:
+		if r.get("k", "") == "far":
+			nrest = int(r.n)
+	var by: Dictionary = {}   # place/row -> indices
+	for i in range(n):
+		var b = S.buildings[i]
+		var key: String = "%d/%d" % [b.place, int(b.row)]
+		if not by.has(key):
+			by[key] = []
+		by[key].append(i)
+	var pairs: Array = []
+	for key in by:
+		var idx: Array = by[key]
+		idx.sort_custom(func(a, c): return S.buildings[a].g.x < S.buildings[c].g.x)
+		for a in range(idx.size()):
+			var A = S.buildings[idx[a]]
+			for c in range(a + 1, idx.size()):
+				var B = S.buildings[idx[c]]
+				var dx: float = absf(SimWrap.sdx(A.g.x, B.g.x))
+				if dx > 2000.0:
+					break
+				var ox: float = (A.g.w + B.g.w) * 0.5 - dx
+				var oz: float = (A.g.d + B.g.d) * 0.5 - absf(A.g.z - B.g.z)
+				if ox > 0.01 and oz > 0.01:
+					var front: float = absf((A.g.z + A.g.d * 0.5) - (B.g.z + B.g.d * 0.5))
+					pairs.append([idx[a], idx[c], ox, oz, front])
+	var within4: int = 0
+	var wide: int = 0
+	var cats: Dictionary = {}
+	var worst: Array = [0.0]
+	for p in pairs:
+		var ca: String = "ring" if p[0] < S.bFirst else "free"
+		var cb: String = "ring" if p[1] < S.bFirst else "free"
+		var cat: String = ca + "+" + cb
+		cats[cat] = int(cats.get(cat, 0)) + 1
+		if p[4] <= 4.0:
+			within4 += 1
+			if p[2] > 40.0:
+				wide += 1
+				if p[2] > float(worst[0]):
+					worst = [p[2], p[0], p[1]]
+	print("OV planet %d %s: %d buildings (bFirst %d); %d overlapping same-row pairs %s; front walls within 4: %d, of them over 40 wide: %d" % [planet, size, n, S.bFirst, pairs.size(), str(cats), within4, wide])
+	pairs.sort_custom(func(a, c): return a[2] > c[2])
+	for k in range(mini(6, pairs.size())):
+		var p: Array = pairs[k]
+		var A = S.buildings[p[0]]
+		var B = S.buildings[p[1]]
+		print("OV    B%d (%s w %.0f d %.0f x %.1f z %.1f lm %d plan %d) over B%d (%s w %.0f d %.0f x %.1f z %.1f lm %d plan %d) place %d row %d: %.0f wide, %.0f deep, fronts %.1f apart" % [p[0], A.shape, A.g.w, A.g.d, A.g.x, A.g.z, A.g.landmark, A.g.plan, p[1], B.shape, B.g.w, B.g.d, B.g.x, B.g.z, B.g.landmark, B.g.plan, A.place, int(A.row), p[2], p[3], p[4]])
+	SimCore.dispose(S)
+
+func _init() -> void:
+	for p in _arg("planets", "7").split(","):
+		for s in _arg("sizes", "medium").split(","):
+			_one(int(p), s)
+	_ended = true
+	quit(0)

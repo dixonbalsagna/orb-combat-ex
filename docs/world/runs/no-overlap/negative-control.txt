@@ -1,0 +1,57 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  FAIL  planet 7 small place: 178 overlapping pairs (6 in one row) among 1112 buildings; the worst B660 and B687 of place 2, 509 by 454
+  FAIL  planet 7 small across: 4 pairs of different places stand in one another
+  ok    planet 7 small people: 1800 (1800 before); landmarks 69 (69), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 1112 (1112 before, 0 fewer)
+  FAIL  planet 7 medium place: 556 overlapping pairs (49 in one row) among 3834 buildings; the worst B19 and B287 of place 4, 597 by 575
+  FAIL  planet 7 medium across: 20 pairs of different places stand in one another
+  ok    planet 7 medium people: 1799 (1799 before); landmarks 241 (241), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 3834 (3834 before, 0 fewer)
+  FAIL  planet 7 big place: 1195 overlapping pairs (49 in one row) among 8292 buildings; the worst B23 and B415 of place 8, 474 by 565
+  FAIL  planet 7 big across: 13 pairs of different places stand in one another
+  ok    planet 7 big people: 1800 (1800 before); landmarks 499 (499), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 8292 (8292 before, 0 fewer)
+  ok    planet 12 small place: 0 overlapping pairs (0 in one row) among 120 buildings
+  ok    planet 12 small across: 0 pairs of different places stand in one another
+  ok    planet 12 small people: 1800 (1800 before); landmarks 7 (7), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 120 (120 before, 0 fewer)
+  FAIL  planet 12 medium place: 524 overlapping pairs (37 in one row) among 3585 buildings; the worst B20 and B378 of place 0, 526 by 572
+  FAIL  planet 12 medium across: 62 pairs of different places stand in one another
+  ok    planet 12 medium people: 1800 (1800 before); landmarks 221 (221), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 3585 (3585 before, 0 fewer)
+  FAIL  planet 12 big place: 1234 overlapping pairs (75 in one row) among 8479 buildings; the worst B95 and B502 of place 7, 542 by 596
+  FAIL  planet 12 big across: 7 pairs of different places stand in one another
+  ok    planet 12 big people: 1800 (1800 before); landmarks 514 (514), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 8479 (8479 before, 0 fewer)
+  FAIL  planet 3 small place: 187 overlapping pairs (9 in one row) among 952 buildings; the worst B14 and B178 of place 0, 480 by 578
+  FAIL  planet 3 small across: 4 pairs of different places stand in one another
+  ok    planet 3 small people: 1801 (1801 before); landmarks 65 (65), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 952 (952 before, 0 fewer)
+  FAIL  planet 3 medium place: 612 overlapping pairs (60 in one row) among 3920 buildings; the worst B106 and B668 of place 8, 540 by 577
+  FAIL  planet 3 medium across: 60 pairs of different places stand in one another
+  ok    planet 3 medium people: 1799 (1799 before); landmarks 244 (244), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 3920 (3920 before, 0 fewer)
+  FAIL  planet 3 big place: 1194 overlapping pairs (50 in one row) among 8091 buildings; the worst B8 and B449 of place 1, 536 by 566
+  FAIL  planet 3 big across: 24 pairs of different places stand in one another
+  ok    planet 3 big people: 1799 (1799 before); landmarks 489 (489), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 8091 (8091 before, 0 fewer)
+  FAIL  planet 13 small place: 225 overlapping pairs (30 in one row) among 1337 buildings; the worst B17 and B307 of place 2, 498 by 565
+  FAIL  planet 13 small across: 4 pairs of different places stand in one another
+  ok    planet 13 small people: 1800 (1800 before); landmarks 76 (76), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 1337 (1337 before, 0 fewer)
+  FAIL  planet 13 medium place: 531 overlapping pairs (84 in one row) among 3706 buildings; the worst B150 and B896 of place 4, 570 by 588
+  FAIL  planet 13 medium across: 25 pairs of different places stand in one another
+  ok    planet 13 medium people: 1802 (1802 before); landmarks 228 (228), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 3706 (3706 before, 0 fewer)
+  FAIL  planet 13 big place: 1119 overlapping pairs (56 in one row) among 7801 buildings; the worst B1633 and B1678 of place 4, 494 by 459
+  FAIL  planet 13 big across: 3 pairs of different places stand in one another
+  ok    planet 13 big people: 1332 (1332 before); landmarks 465 (465), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 7801 (7801 before, 0 fewer)
+  FAIL  planet 17 small place: 92 overlapping pairs (5 in one row) among 738 buildings; the worst B526 and B554 of place 2, 509 by 454
+  FAIL  planet 17 small across: 2 pairs of different places stand in one another
+  ok    planet 17 small people: 1800 (1800 before); landmarks 41 (41), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 738 (738 before, 0 fewer)
+  FAIL  planet 17 medium place: 587 overlapping pairs (45 in one row) among 3845 buildings; the worst B57 and B476 of place 3, 522 by 557
+  FAIL  planet 17 medium across: 15 pairs of different places stand in one another
+  ok    planet 17 medium people: 1800 (1800 before); landmarks 219 (219), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 3845 (3845 before, 0 fewer)
+  FAIL  planet 17 big place: 1167 overlapping pairs (68 in one row) among 8108 buildings; the worst B18 and B360 of place 4, 570 by 588
+  FAIL  planet 17 big across: 19 pairs of different places stand in one another
+  ok    planet 17 big people: 1802 (1802 before); landmarks 492 (492), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 8108 (8108 before, 0 fewer)
+  FAIL  planet 7 medium place: 510 overlapping pairs (50 in one row) among 3850 buildings; the worst B146 and B877 of place 9, 528 by 572
+  FAIL  planet 7 medium across: 29 pairs of different places stand in one another
+  ok    planet 7 medium people: 1799 (1799 before); landmarks 240 (240), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 3850 (3850 before, 0 fewer)
+  FAIL  planet 7 medium place: 591 overlapping pairs (66 in one row) among 3899 buildings; the worst B32 and B513 of place 4, 588 by 588
+  FAIL  planet 7 medium across: 31 pairs of different places stand in one another
+  ok    planet 7 medium people: 1799 (1799 before); landmarks 232 (232), 0 gone for a first-ring town's building, 0 gone otherwise []; buildings 3899 (3899 before, 0 fewer)
+  ok    the arena place: 0 overlapping pairs among 118 buildings
+OVERLAP: 32 check(s) failed (negative control)
+WARNING: 106 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

@@ -1,0 +1,49 @@
+How standing buildings sit on the ground, planet 7, touch 3, old placing against the claim rule (2026-11-30; tree: main 9822a08f + no-overlap).
+base = WorldStructures.baseY; ground = nine points of the footprint (as planet_view._footing); daylight = ground below the base by more than the plinth reach (TILE_FOOT_CAP 320);
+over = ground above the base. Old and new each in their own process (the sim's ground cache is not keyed on the pads, so one process reads stale line ground).
+
+SIT medium (plinth reach 320)
+SIT   old, all        : 3834 buildings: 3 with daylight under a wall (most 760); ground over the base by more than 75 units at 154, by more than 150 at 45 (most 1093); deepest drop under a base 1080
+SIT   new, all        : 3365 buildings: 1 with daylight under a wall (most 42); ground over the base by more than 75 units at 103, by more than 150 at 33 (most 364); deepest drop under a base 362
+SIT   old, lanes      : 255 buildings: 0 with daylight under a wall (most 0); ground over the base by more than 75 units at 19, by more than 150 at 6 (most 1093); deepest drop under a base 244
+SIT   new, lanes      : 250 buildings: 0 with daylight under a wall (most 0); ground over the base by more than 75 units at 20, by more than 150 at 6 (most 364); deepest drop under a base 138
+SIT   standing both ways: newly over by 150+ 4 (were within 75), mended 3; new daylight 0, mended 0; lane buildings newly over: ["B87 x 71849 z -3038 by 271", "B91 x 73645 z -3038 by 364", "B123 x 105980 z -479 by 158"]
+SIT   of the buildings standing both ways, 678 sit on different ground: 0 have more daylight, 222 have more ground over the base, 277 are better
+SIT   worst sunk: B91 x 73645 z -3038 w 471 h 797 lane true: base 2076 -> 2076, ground 1839..2138 -> 2014..2440
+SIT   worst sunk: B87 x 71849 z -3038 w 675 h 4875 lane true: base 3655 -> 3663, ground 3599..3699 -> 3627..3934
+SIT   worst sunk: B1265 x 96302 z 7772 w 234 h 308 lane false: base 2004 -> 1958, ground 1892..2078 -> 1892..2125
+SIT   worst sunk: B123 x 105980 z -479 w 482 h 510 lane true: base 974 -> 970, ground 906..1043 -> 906..1128
+SIT   cand: B11 x 32668 z -1477 w 350 d 554 h 1211 base 974 gap 0 sunk 54; the line beside it changes 352 at x 32512
+SIT small (plinth reach 320)
+SIT   old, all        : 1112 buildings: 0 with daylight under a wall (most 0); ground over the base by more than 75 units at 32, by more than 150 at 13 (most 255); deepest drop under a base 202
+SIT   new, all        : 963 buildings: 0 with daylight under a wall (most 0); ground over the base by more than 75 units at 28, by more than 150 at 11 (most 218); deepest drop under a base 202
+SIT   old, lanes      : 121 buildings: 0 with daylight under a wall (most 0); ground over the base by more than 75 units at 4, by more than 150 at 0 (most 144); deepest drop under a base 187
+SIT   new, lanes      : 121 buildings: 0 with daylight under a wall (most 0); ground over the base by more than 75 units at 4, by more than 150 at 0 (most 144); deepest drop under a base 187
+SIT   standing both ways: newly over by 150+ 1 (were within 75), mended 0; new daylight 0, mended 0; lane buildings newly over: []
+SIT   of the buildings standing both ways, 192 sit on different ground: 0 have more daylight, 65 have more ground over the base, 80 are better
+SIT   worst sunk: B625 x 23226 z 15816 w 213 h 287 lane false: base 440 -> 362, ground 408..472 -> 330..542
+SIT   worst sunk: B642 x 8719 z 15580 w 213 h 357 lane false: base 2345 -> 2329, ground 2291..2382 -> 2291..2437
+SIT   worst sunk: B120 x 52514 z -3038 w 153 h 325 lane true: base 1376 -> 1348, ground 1311..1384 -> 1311..1407
+SIT   worst sunk: B489 x 44760 z -15935 w 675 h 3911 lane false: base 1143 -> 1143, ground 1079..1156 -> 1096..1189
+SIT big (plinth reach 320)
+SIT   old, all        : 8292 buildings: 2 with daylight under a wall (most 123); ground over the base by more than 75 units at 185, by more than 150 at 47 (most 344); deepest drop under a base 443
+SIT   new, all        : 7267 buildings: 4 with daylight under a wall (most 123); ground over the base by more than 75 units at 105, by more than 150 at 19 (most 433); deepest drop under a base 443
+SIT   old, lanes      : 316 buildings: 0 with daylight under a wall (most 0); ground over the base by more than 75 units at 7, by more than 150 at 0 (most 112); deepest drop under a base 105
+SIT   new, lanes      : 314 buildings: 0 with daylight under a wall (most 0); ground over the base by more than 75 units at 1, by more than 150 at 0 (most 77); deepest drop under a base 139
+SIT   standing both ways: newly over by 150+ 2 (were within 75), mended 13; new daylight 2, mended 0; lane buildings newly over: []
+SIT   of the buildings standing both ways, 1505 sit on different ground: 2 have more daylight, 439 have more ground over the base, 678 are better
+SIT   worst gap: B2008 x 47171 z 5371 w 533 h 585 lane false: base 715 -> 814, ground 517..779 -> 383..879
+SIT   worst gap: B3056 x 93544 z -9986 w 319 h 1594 lane false: base 1606 -> 1655, ground 1436..1729 -> 1317..1729
+SIT   worst sunk: B2973 x 90944 z -15351 w 169 h 409 lane false: base 1425 -> 1393, ground 1388..1645 -> 1355..1827
+SIT   worst sunk: B1963 x 47529 z 5682 w 191 h 450 lane false: base 517 -> 398, ground 409..517 -> 376..566
+SIT   worst sunk: B3025 x 93880 z -9763 w 388 h 1240 lane false: base 1425 -> 1306, ground 1246..1484 -> 1246..1516
+SIT   worst sunk: B2622 x 238423 z 46427 w 401 h 647 lane false: base 113 -> 92, ground 91..122 -> 38..222
+
+The line by the old cliff (x 32416 to 33000), old then new:
+SIT   line near the old cliff, old: { 32416.0: 640.595263361282, 32480.0: 634.953135188919, 32512.0: 275.057680754005, 32544.0: 271.682722505062, 32640.0: 267.03132378657, 33000.0: 281.481052306216 }
+SIT   line near the old cliff, new: { 32416.0: 640.595263361282, 32480.0: 634.953135188919, 32512.0: 626.929761169649, 32544.0: 575.794638918417, 32640.0: 315.449291730158, 33000.0: 281.481052306216 }
+
+B123 (front row) point by point:
+old: near 964 935 906 | middle 1003 974 945 | far 1043 1014 985 (base 974)
+new: near 964 935 906 | middle 999 970 941 | far 1128 1057 994 (base 970)
+B87 far side: 3671 3691 3699 -> 3934 3934 3699 (base about 3660); B91 far side: 2138 2110 1910 -> 2381 2422 2440 (base 2076).

@@ -1,0 +1,156 @@
+Every world check on the fixed tree (base 551effe7), 2026-11-30, through tools/godot-run.sh; verdicts read by tools/gate.mjs --verdict.
+Columns: check, exit code, gate exit code, last result line. overlap_check is in overlap_check.txt (110 checks in all).
+gate=1 on flighthooks_probe, gen2_soak and probe is their verdict line's wording; each passes.
+
+after_check rc=0 gate=0 | AFTER: 0 check(s) failed
+arena_check rc=0 gate=0 | ARENA: 0 check(s) failed
+b_check rc=0 gate=0 | B: 0 check(s) failed
+beam_grid_check rc=0 gate=0 | BEAMGRID: 0 check(s) failed
+blastcheck rc=0 gate=0 | BLAST: 0 check(s) failed
+blockcheck rc=0 gate=0 | BLOCK: 0 check(s) failed
+brunt_check rc=0 gate=0 | BRUNT: 0 check(s) failed
+burial_check rc=0 gate=0 | BURIAL: 0 check(s) failed
+bury_check rc=0 gate=0 | BURY: 0 check(s) failed
+bystanders_check rc=0 gate=0 | BYSTANDERS: 0 check(s) failed
+cache_warm_check rc=0 gate=0 | CACHEWARM: 0 check(s) failed
+calm_read_check rc=0 gate=0 | CALMREAD: 0 check(s) failed
+campaign_check rc=0 gate=0 | CAMPAIGN: 0 check(s) failed
+climate_check rc=0 gate=0 | CLIMATE: 0 check(s) failed
+collateral_check rc=0 gate=0 | COLLATERAL: 0 check(s) failed
+control_check rc=0 gate=0 | CONTROL: 0 check(s) failed
+crater_flatten_check rc=0 gate=0 | CRATERFLATTEN: 0 check(s) failed
+craters_check rc=0 gate=0 | CRATERS CHECK: 0 failed
+deepencheck rc=0 gate=0 | DEEPEN: 0 check(s) failed
+default_gate_check rc=0 gate=0 | DEFAULTGATE: 0 check(s) failed
+demostart_check rc=0 gate=0 | DEMOSTART: 0 check(s) failed
+density_check rc=0 gate=0 | DENSITY: 0 check(s) failed
+depthreads_check rc=0 gate=0 | DEPTHREADS: 0 check(s) failed
+directcheck rc=0 gate=0 | DIRECT: 0 check(s) failed
+epoch_check rc=0 gate=0 | EPOCH: 0 check(s) failed
+everywhere_check rc=0 gate=0 | EVERYWHERE: 0 check(s) failed
+far_check rc=0 gate=0 | FAR: 0 check(s) failed
+far_people_check rc=0 gate=0 | FARPEOPLE: 0 check(s) failed
+farmap_check rc=0 gate=0 | FARMAP: 0 check(s) failed
+farsites_check rc=0 gate=0 | FARSITES: 0 check(s) failed
+field_cache_check rc=0 gate=0 | FIELDCACHE: 0 check(s) failed
+field_check rc=0 gate=0 | FIELD: 0 check(s) failed
+field_crack_check rc=0 gate=0 | FIELDCRACK: 0 check(s) failed
+field_crater_check rc=0 gate=0 | FIELDCRATER: 0 check(s) failed
+field_load_check rc=0 gate=0 | FIELDLOAD: 0 check(s) failed
+field_lot_check rc=0 gate=0 | FIELDLOT: 0 check(s) failed
+field_plan_check rc=0 gate=0 | FIELDPLAN: 0 check(s) failed
+field_records_check rc=0 gate=0 | FIELDRECORDS: 0 check(s) failed
+field_scorch_check rc=0 gate=0 | FIELDSCORCH: 0 check(s) failed
+field_subcap_check rc=0 gate=0 | SUBCAP: 0 check(s) failed
+field_trench_check rc=0 gate=0 | FIELDTRENCH: 0 check(s) failed
+field_water_check rc=0 gate=0 | FIELDWATER: 0 check(s) failed
+fill_check rc=0 gate=0 | FILL: 0 check(s) failed
+fire_check rc=0 gate=0 | FIRE: 0 check(s) failed
+flighthooks_probe rc=0 gate=1 | flighthooks probe passed
+floor_check rc=0 gate=0 | FLOOR: 0 check(s) failed
+floor_rise_check rc=0 gate=0 | FLOORRISE: 0 check(s) failed
+floor_walk_probe rc=0 gate=0 | FLOORWALK: 0 check(s) failed
+gen2_soak rc=0 gate=1 | GEN2 SOAK: 12 match(es), 0 not the same twice, 0 with a fighter below his floor more than 12 ticks in a row
+gen2_state_check rc=0 gate=0 | STATE: 0 check(s) failed
+globe_check rc=0 gate=0 | GLOBE: 0 check(s) failed
+ground_check rc=0 gate=0 | GROUND: 0 check(s) failed
+ground_props_check rc=0 gate=0 | GROUNDPROPS: 0 check(s) failed
+host_check rc=0 gate=0 | HOST: 0 check(s) failed
+interior_check rc=0 gate=0 | INTERIOR: 0 check(s) failed
+isect_check rc=0 gate=0 | ISECT: 0 check(s) failed
+lake_dig_check rc=0 gate=0 | LAKEDIG: 0 check(s) failed
+lake_places_check rc=0 gate=0 | LAKEPLACES: 0 check(s) failed
+lake_pool_check rc=0 gate=0 | LAKEPOOL: 0 check(s) failed
+lake_shore_check rc=0 gate=0 | LAKESHORE: 0 check(s) failed
+lakes_check rc=0 gate=0 | LAKES: 0 check(s) failed
+land_check rc=0 gate=0 | LAND: 0 check(s) failed
+landmark_spare_check rc=1 gate=1 | LANDMARKSPARE: 1 check(s) failed
+landmarks_check rc=0 gate=0 | LANDMARKS: 0 check(s) failed
+lane_check rc=0 gate=0 | LANES: 0 check(s) failed
+lot_reach_check rc=0 gate=0 | LOTREACH: 0 check(s) failed
+memory_model_check rc=0 gate=0 | MEMORYMODEL: 0 check(s) failed
+meteor_crater_check rc=0 gate=0 | METEORCRATER: 0 check(s) failed
+minecheck rc=0 gate=0 | MINE: 0 check(s) failed
+node_warm_check rc=0 gate=0 | NODEWARM: 0 check(s) failed
+noise_check rc=0 gate=0 | NOISE: 0 check(s) failed
+places_cache_check rc=0 gate=0 | PLACESCACHE: 0 check(s) failed
+planet_cache_check rc=0 gate=0 | PLANETCACHE: 0 check(s) failed
+planet_check rc=0 gate=0 | PLANET: 0 check(s) failed
+planet_world_check rc=0 gate=0 | PLANETWORLD: 0 check(s) failed
+power_world_check rc=0 gate=0 | POWERWORLD: 0 check(s) failed
+probe rc=0 gate=1 | probe: 0 check(s) failed
+probe_collide rc=0 gate=0 | L3: 0 check(s) failed
+props_check rc=0 gate=0 | PROPS: 0 check(s) failed
+props_wet_check rc=0 gate=0 | PROPSWET: 0 check(s) failed
+relax_check rc=0 gate=0 | RELAX: 0 check(s) failed
+relief_cap_check rc=0 gate=0 | RELIEFCAP: 0 check(s) failed
+repeat_check rc=0 gate=0 | REPEAT: 0 check(s) failed
+ringpick_check rc=0 gate=0 | RINGPICK: 0 check(s) failed
+rivers_check rc=0 gate=0 | RIVERS: 0 check(s) failed
+sea_level_check rc=0 gate=0 | SEALEVEL: 0 check(s) failed
+sea_rules_check rc=0 gate=0 | SEARULES: 0 check(s) failed
+shore_level_check rc=0 gate=0 | SHORELEVEL: 0 check(s) failed
+sites_check rc=0 gate=0 | SITES: 0 check(s) failed
+size_check rc=0 gate=0 | SIZES: 0 check(s) failed
+skate_check rc=0 gate=0 | SKATE: 0 check(s) failed
+stagecheck rc=0 gate=0 | STAGE: 0 check(s) failed
+step_check rc=0 gate=1 | STEP: 1 check(s) failed
+store_check rc=0 gate=0 | STORE: 0 check(s) failed
+street_axis_check rc=0 gate=0 | STREETAXIS: 0 check(s) failed
+struggle_dir_check rc=0 gate=0 | STRUGGLEDIR: 0 check(s) failed
+struggle_meet_check rc=0 gate=0 | STRUGGLEMEET: 0 check(s) failed
+surface_check rc=0 gate=0 | SURFACE: 0 check(s) failed
+surface_follow_check rc=0 gate=0 | SURFFOLLOW: 0 check(s) failed
+switchon_check rc=0 gate=0 | SWITCHON: 0 check(s) failed
+through_check rc=0 gate=0 | THROUGH: 0 check(s) failed
+tier_ratio_check rc=0 gate=0 | TIERRATIO: 0 check(s) failed
+upper_floor_check rc=0 gate=0 | UPPERFLOOR: 0 check(s) failed
+wall_check rc=0 gate=0 | WALL: 0 check(s) failed
+wall_hold_check rc=1 gate=1 | WALLHOLD: 3 check(s) failed
+water_read_check rc=0 gate=0 | WATERREAD: 0 check(s) failed
+water_warm_check rc=0 gate=0 | WATERWARM: 0 check(s) failed
+world_default_check rc=0 gate=0 | WORLDDEFAULT: 0 check(s) failed
+wrecks_check rc=0 gate=0 | WRECKS: 0 check(s) failed
+
+Rerun after the first pass (the three that failed there):
+  ok    at the read's budget (250 units, about 5 ms) no call of the job is long: the longest 8.4 ms (the grid's carry, the flow field and a try-set were 17 to 140 ms in one call)
+  ok    at the read's budget (250 units, about 5 ms) no call of the job is long: the longest 8.5 ms (the grid's carry, the flow field and a try-set were 17 to 140 ms in one call)
+STEP: 0 check(s) failed
+-- landmark_spare_check, restated
+LANDMARKSPARE: 0 check(s) failed
+-- wall_hold_check, first two passes on the old placing
+--- the energy model and the dash OFF (main before GW1a)
+  ok   brunt.json loads clean ([])
+  ok   the data's defaults are today's behaviour (lodgeHold world, wallRebound 0.25, wallStop 1.0, wallDepthHold 0.0, repeatMarks 0.0)
+  ok   16 wall slams staged on towers (seeds 1 to 8, tiers 1 to 3)
+      today: the whole fight frozen 0.50 s at the hit; pushed 1810 units off the face (more than 150 off in 16 of 16); depth home in 50 ticks
+      set on: the whole fight frozen 0.00 s; pushed 18 units off the face (more than 150 off in 0 of 16); depth home in 49 ticks
+  ok   today the fight freezes at the hit and he is thrown off the face (16 of 16)
+  ok   set on: nothing freezes the whole fight (only he is held)
+  ok   set on: he stays at the face for the hold (18 units off on average)
+  ok   set on: his depth stays for the hold and then eases home (49 ticks)
+  ok   the same slam twice gives one hash
+      three sends at one tower, 24 towers: 0 fall with the building's memory off, 24 with repeatMarks 2; 12 and 24 lost a floor or fell
+  ok   the building remembers: repeats break it (0 fall off, 24 of 24 with repeatMarks 2)
+--- the energy model and the dash ON (the energy model and the dash on, the staging at launch travel 2.0)
+  ok   brunt.json loads clean ([])
+  ok   the data's defaults are today's behaviour (lodgeHold world, wallRebound 0.25, wallStop 1.0, wallDepthHold 0, repeatMarks 0)
+  ok   24 wall slams staged on towers (seeds 1 to 8, tiers 1 to 3)
+      today: the whole fight frozen 0.54 s at the hit; pushed 119 units off the face (more than 150 off in 0 of 24); depth home in 49 ticks
+      set on: the whole fight frozen 0.00 s; pushed 18 units off the face (more than 150 off in 0 of 24); depth home in 44 ticks
+  ok   with the energy model on, until the wall-hold data: the fight still freezes at the hit (0.54 s) and he is pushed 119 units off the face (the throw is no longer the 1,154 of the old path; ceiling 150 on the average, it may only come down)
+  ok   set on: nothing freezes the whole fight (only he is held)
+  ok   set on: he stays at the face for the hold (18 units off on average)
+  ok   set on: his depth stays for the hold and then eases home (44 ticks)
+  ok   the same slam twice gives one hash
+      three sends at one tower, 24 towers: 0 fall with the building's memory off, 12 with repeatMarks 2; 0 and 24 lost a floor or fell
+  ok   with the energy model on a mark is one model tier of the building's mass and a held hit does heldMul 2 (Game Design, buildings.md section 9; memory_model_check): three sends at the model's energy break the covered floors of 24 of 24 towers with the memory against 0 without (12 and 0 fall)
+--- at the shipped launch travel 1.5 (the energy model and the dash on, staged 2,250 from the tower)
+  ok   24 wall slams staged on towers at the shipped travel (seeds 1 to 8, tiers 1 to 3, 2,250 units out: the slams that end as a wall, the tier-1 ones; at least 12 of 24 at travel 2.0 and 3,000 units)
+  ok   at the shipped travel, with the energy model on and the wall-hold data as it stands: the fight freezes at the hit (0.54 s) and he is pushed 112 units off the face (at most 150 on average)
+  ok   at the shipped travel the same slam twice gives one hash
+WALLHOLD: 0 check(s) failed
+   at: cleanup (core/object/object.cpp:2536)
+
+The old placing switch against the unchanged tree: the first two passes' lines are identical to the unchanged tree's, and the tick-0 gameplay hashes match:
+seed 1 8ed713f11fc48761, seed 2 fb5713f1621b2153, seed 7 ee8f13f14e3ed909 (3834 buildings), both trees.

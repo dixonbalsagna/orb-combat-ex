@@ -1,0 +1,39 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+OV planet 7 medium: 3834 buildings (bFirst 255); 599 overlapping same-row pairs { "free+ring": 27, "ring+free": 18, "free+free": 554 }; front walls within 4: 10, of them over 40 wide: 5
+OV    B287 (stepped w 675 d 608 x 34439.8 z -491.3 lm 7 plan 57) over B19 (shaft w 518 d 575 x 34439.8 z -475.1 lm 0 plan 111) place 4 row 1: 597 wide, 575 deep, fronts 0.0 apart
+OV    B466 (shaft w 404 d 590 x 71799.3 z -3037.5 lm 0 plan 68) over B90 (spire w 675 d 600 x 71849.4 z -3037.5 lm 1 plan 22) place 5 row 3: 489 wide, 595 deep, fronts 4.8 apart
+OV    B1671 (spire w 675 d 608 x 52251.2 z 21278.1 lm 1 plan 63) over B1670 (block w 449 d 599 x 52324.3 z 20789.4 lm 0 plan 62) place 6 row 1: 489 wide, 115 deep, fronts 492.8 apart
+OV    B1672 (crown w 675 d 608 x 53813.2 z 21431.5 lm 6 plan 64) over B1669 (slab w 376 d 631 x 53883.4 z 20832.0 lm 0 plan 61) place 6 row 2: 455 wide, 20 deep, fronts 587.5 apart
+OV    B1624 (block w 406 d 559 x 57513.5 z 21287.4 lm 0 plan 13) over B1625 (crown w 675 d 608 x 57602.1 z 21785.0 lm 6 plan 14) place 6 row 2: 452 wide, 86 deep, fronts 521.7 apart
+OV    B1628 (stepped w 371 d 618 x 57769.0 z 23063.7 lm 0 plan 17) over B1631 (shaft w 512 d 544 x 57772.1 z 23524.9 lm 0 plan 20) place 6 row 2: 439 wide, 120 deep, fronts 424.2 apart
+OV planet 12 medium: 3585 buildings (bFirst 260); 805 overlapping same-row pairs { "ring+free": 17, "free+ring": 17, "free+free": 771 }; front walls within 4: 8, of them over 40 wide: 6
+OV    B378 (stepped w 446 d 544 x 38726.5 z -3037.5 lm 0 plan 189) over B20 (spire w 675 d 600 x 38760.9 z -3037.5 lm 1 plan 134) place 0 row 3: 526 wide, 572 deep, fronts 28.1 apart
+OV    B124 (stepped w 675 d 600 x 64991.5 z -3037.5 lm 7 plan 125) over B610 (shaft w 529 d 544 x 65092.2 z -3037.5 lm 0 plan 179) place 9 row 3: 501 wide, 572 deep, fronts 27.9 apart
+OV    B77 (shaft w 458 d 600 x 107578.4 z -3037.5 lm 0 plan 65) over B466 (shaft w 427 d 528 x 107600.3 z -3037.5 lm 0 plan 121) place 1 row 3: 421 wide, 564 deep, fronts 36.0 apart
+OV    B72 (stepped w 675 d 600 x 105418.8 z -3037.5 lm 7 plan 60) over B464 (shaft w 370 d 555 x 105523.1 z -3037.5 lm 0 plan 116) place 1 row 3: 418 wide, 577 deep, fronts 22.6 apart
+OV    B467 (slab w 433 d 545 x 109348.8 z -3037.5 lm 0 plan 125) over B83 (slab w 453 d 508 x 109380.8 z -3037.5 lm 0 plan 69) place 1 row 3: 411 wide, 526 deep, fronts 18.6 apart
+OV    B612 (shaft w 432 d 594 x 67444.5 z -3037.5 lm 0 plan 186) over B133 (spire w 675 d 600 x 67597.4 z -3037.5 lm 1 plan 132) place 9 row 3: 401 wide, 597 deep, fronts 3.0 apart
+OV planet 3 medium: 3920 buildings (bFirst 271); 564 overlapping same-row pairs { "free+ring": 29, "ring+free": 30, "free+free": 505 }; front walls within 4: 10, of them over 40 wide: 9
+OV    B106 (stepped w 675 d 600 x 151867.6 z -3037.5 lm 7 plan 59) over B668 (stepped w 472 d 554 x 151901.3 z -3037.5 lm 0 plan 117) place 8 row 3: 540 wide, 577 deep, fronts 22.9 apart
+OV    B371 (spire w 394 d 570 x 25947.3 z -3037.5 lm 0 plan 132) over B1 (spire w 675 d 600 x 25951.8 z -3037.5 lm 1 plan 75) place 0 row 3: 530 wide, 585 deep, fronts 14.9 apart
+OV    B477 (stepped w 423 d 526 x 111431.4 z -3037.5 lm 0 plan 125) over B51 (stepped w 675 d 600 x 111481.3 z -3037.5 lm 7 plan 68) place 6 row 3: 499 wide, 563 deep, fronts 37.0 apart
+OV    B943 (stepped w 539 d 525 x 84694.2 z -3037.5 lm 0 plan 175) over B252 (stepped w 675 d 600 x 84836.8 z -3037.5 lm 7 plan 120) place 46 row 3: 464 wide, 562 deep, fronts 37.6 apart
+OV    B669 (shaft w 491 d 563 x 152828.6 z -3037.5 lm 0 plan 119) over B108 (spire w 470 d 568 x 152907.2 z -3037.5 lm 0 plan 63) place 8 row 3: 402 wide, 565 deep, fronts 2.4 apart
+OV    B3620 (shaft w 521 d 514 x 113889.7 z 27628.0 lm 0 plan 131) over B3617 (stepped w 393 d 562 x 113969.1 z 27148.2 lm 0 plan 128) place 47 row 3: 378 wide, 58 deep, fronts 455.5 apart
+OV planet 13 medium: 3706 buildings (bFirst 299); 550 overlapping same-row pairs { "free+ring": 36, "ring+free": 44, "free+free": 470 }; front walls within 4: 10, of them over 40 wide: 6
+OV    B150 (stepped w 675 d 600 x 132178.2 z -3037.5 lm 7 plan 56) over B896 (shaft w 518 d 575 x 132205.1 z -3037.5 lm 0 plan 104) place 4 row 3: 570 wide, 588 deep, fronts 12.4 apart
+OV    B19 (stepped w 675 d 600 x 94340.3 z -3037.5 lm 7 plan 67) over B386 (stepped w 450 d 540 x 94342.2 z -3037.5 lm 0 plan 127) place 0 row 3: 561 wide, 570 deep, fronts 30.0 apart
+OV    B26 (spire w 675 d 600 x 97383.8 z -3037.5 lm 1 plan 78) over B390 (spire w 394 d 570 x 97406.1 z -3037.5 lm 0 plan 135) place 0 row 3: 512 wide, 585 deep, fronts 14.9 apart
+OV    B62 (stepped w 675 d 600 x 9488.2 z -3037.5 lm 7 plan 121) over B648 (shaft w 402 d 531 x 9548.5 z -3037.5 lm 0 plan 176) place 1 row 3: 478 wide, 566 deep, fronts 34.5 apart
+OV    B59 (spire w 675 d 600 x 8209.9 z -3037.5 lm 1 plan 116) over B646 (shaft w 433 d 566 x 8301.9 z -3037.5 lm 0 plan 172) place 1 row 3: 462 wide, 583 deep, fronts 16.8 apart
+OV    B388 (stepped w 467 d 552 x 95970.0 z -3037.5 lm 0 plan 133) over B25 (spire w 431 d 600 x 95989.7 z -3037.5 lm 0 plan 73) place 0 row 3: 429 wide, 576 deep, fronts 24.2 apart
+OV planet 17 medium: 3845 buildings (bFirst 184); 668 overlapping same-row pairs { "ring+free": 21, "free+ring": 21, "free+free": 626 }; front walls within 4: 5, of them over 40 wide: 4
+OV    B476 (shaft w 463 d 515 x 50126.2 z -3037.5 lm 0 plan 173) over B57 (stepped w 675 d 600 x 50173.6 z -3037.5 lm 7 plan 114) place 3 row 3: 522 wide, 557 deep, fronts 42.7 apart
+OV    B55 (spire w 675 d 600 x 49062.7 z -3037.5 lm 1 plan 110) over B475 (spire w 432 d 561 x 49096.6 z -3037.5 lm 0 plan 171) place 3 row 3: 519 wide, 581 deep, fronts 19.3 apart
+OV    B60 (shaft w 535 d 600 x 51328.7 z -3037.5 lm 0 plan 117) over B477 (stepped w 523 d 523 x 51382.2 z -3037.5 lm 0 plan 177) place 3 row 3: 476 wide, 562 deep, fronts 38.3 apart
+OV    B1989 (shaft w 503 d 542 x 127686.3 z -12803.3 lm 0 plan 70) over B1992 (shaft w 520 d 520 x 127776.4 z -12288.6 lm 0 plan 73) place 8 row 3: 421 wide, 16 deep, fronts 504.0 apart
+OV    B91 (shaft w 399 d 584 x 107416.1 z -479.7 lm 0 plan 171) over B580 (stepped w 675 d 608 x 107556.9 z -491.3 lm 7 plan 119) place 10 row 1: 396 wide, 584 deep, fronts 0.0 apart
+OV    B12 (slab w 363 d 600 x 144446.1 z -3037.5 lm 0 plan 15) over B208 (shaft w 460 d 558 x 144461.4 z -3037.5 lm 0 plan 50) place 1 row 3: 396 wide, 579 deep, fronts 20.8 apart
+WARNING: 19 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

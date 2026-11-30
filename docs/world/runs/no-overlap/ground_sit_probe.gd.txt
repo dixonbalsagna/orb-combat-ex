@@ -1,0 +1,157 @@
+extends SceneTree
+# scratch (World): how every standing building sits on its ground, with the claim rule and with the old placing, on planet 7.
+# base: WorldStructures.baseY, what the sim stands it on and Rendering draws it from. Ground: nine points of its own footprint (the points planet_view._footing reads).
+# gap: how far the lowest of them is under the base beyond the plinth's reach (RenderLook.TILE_FOOT_CAP): daylight under a wall. sunk: how far the highest is over the base.
+
+
+func _world(size: String, old: bool) -> Dictionary:
+	WorldPlan.overlapAllowed = old
+	WorldClimate.useGen(3)
+	WorldPlanet.forget()
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "planetGen": 3, "planetSize": size, "intro": false})
+	var P = SimField._planet(S.frame.seed, S.frame.gen)
+	var cap: float = RenderLook.TILE_FOOT_CAP
+	var out: Dictionary = {}
+	for i in range(S.buildings.size()):
+		var b = S.buildings[i]
+		var base: float = WorldStructures.baseY(S, b)
+		var lo: float = INF
+		var hi: float = -INF
+		for dx in [-0.5, 0.0, 0.5]:
+			for dz in [-0.5, 0.0, 0.5]:
+				SimField.placeAt(S, b.g.x + dx * b.g.w, b.g.z + dz * b.g.d)
+				var q: Array = [SimField.ox, SimField.oy, SimField.oz]
+				var g: float = WorldField.applyRecords(S, q[0], q[1], q[2], WorldField.heightBake(P, q[0], q[1], q[2]), P)
+				lo = minf(lo, g)
+				hi = maxf(hi, g)
+		out["%d/%d" % [b.place, b.plan]] = {"i": i, "x": b.g.x, "z": b.g.z, "w": b.g.w, "d": b.g.d, "h": b.h, "lane": i < S.bFirst, "base": base, "lo": lo, "hi": hi, "gap": maxf(0.0, base - lo - cap), "under": maxf(0.0, base - lo), "sunk": maxf(0.0, hi - base)}
+	var line := PackedFloat64Array()
+	for i in range(SimConst.NC):
+		line.append(WorldTerrain.groundY(S, i * SimConst.COL))
+	var res: Dictionary = {"b": out, "line": line, "cap": cap, "near": {}}
+	for x in [32416.0, 32480.0, 32512.0, 32544.0, 32640.0, 33000.0]:
+		res.near[x] = WorldTerrain.groundY(S, x)
+	SimCore.dispose(S)
+	return res
+
+
+func _tally(w: Dictionary, lane_only: bool) -> String:
+	var n: int = 0
+	var gap: int = 0
+	var gapm: float = 0.0
+	var s75: int = 0
+	var s150: int = 0
+	var sm: float = 0.0
+	var um: float = 0.0
+	for k in w.b:
+		var e: Dictionary = w.b[k]
+		if lane_only and not e.lane:
+			continue
+		n += 1
+		if e.gap > 1.0:
+			gap += 1
+			gapm = maxf(gapm, e.gap)
+		if e.sunk > 75.0:
+			s75 += 1
+		if e.sunk > 150.0:
+			s150 += 1
+		sm = maxf(sm, e.sunk)
+		um = maxf(um, e.under)
+	return "%d buildings: %d with daylight under a wall (most %.0f); ground over the base by more than 75 units at %d, by more than 150 at %d (most %.0f); deepest drop under a base %.0f" % [n, gap, gapm, s75, s150, sm, um]
+
+
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	var old_mode: bool = args[0] == "old"
+	if old_mode:
+		var all: Dictionary = {}
+		for size in ["medium", "small", "big"]:
+			all[size] = _world(size, true)
+		var f := FileAccess.open("res://zz_sit.bin", FileAccess.WRITE)
+		f.store_var(all)
+		f.close()
+		print("SIT old saved")
+		quit(0)
+		return
+	var was: Dictionary = FileAccess.open("res://zz_sit.bin", FileAccess.READ).get_var()
+	for size in ["medium", "small", "big"]:
+		var o: Dictionary = was[size]
+		var m: Dictionary = _world(size, false)
+		print("SIT %s (plinth reach %.0f)" % [size, m.cap])
+		print("SIT   old, all        : %s" % _tally(o, false))
+		print("SIT   new, all        : %s" % _tally(m, false))
+		print("SIT   old, lanes      : %s" % _tally(o, true))
+		print("SIT   new, lanes      : %s" % _tally(m, true))
+		var moved: int = 0
+		var worse_gap: Array = []
+		var worse_sunk: Array = []
+		var better: int = 0
+		for k in m.b:
+			if not o.b.has(k):
+				continue
+			var a: Dictionary = o.b[k]
+			var b: Dictionary = m.b[k]
+			if absf(a.base - b.base) < 0.5 and absf(a.lo - b.lo) < 0.5 and absf(a.hi - b.hi) < 0.5:
+				continue
+			moved += 1
+			if b.gap > a.gap + 1.0:
+				worse_gap.append([b.gap - a.gap, k, a, b])
+			if b.sunk > a.sunk + 1.0:
+				worse_sunk.append([b.sunk - a.sunk, k, a, b])
+			if b.sunk < a.sunk - 1.0 or b.gap < a.gap - 1.0:
+				better += 1
+		var fresh150: int = 0
+		var fixed150: int = 0
+		var lane_fresh: Array = []
+		var fresh_gap: int = 0
+		var fixed_gap: int = 0
+		for k in m.b:
+			if not o.b.has(k):
+				continue
+			var p: Dictionary = o.b[k]
+			var c: Dictionary = m.b[k]
+			if c.sunk > 150.0 and p.sunk <= 75.0:
+				fresh150 += 1
+				if c.lane:
+					lane_fresh.append("B%d x %.0f z %.0f by %.0f" % [c.i, c.x, c.z, c.sunk])
+			if p.sunk > 150.0 and c.sunk <= 75.0:
+				fixed150 += 1
+			if c.gap > 1.0 and p.gap <= 1.0:
+				fresh_gap += 1
+			if p.gap > 1.0 and c.gap <= 1.0:
+				fixed_gap += 1
+		print("SIT   standing both ways: newly over by 150+ %d (were within 75), mended %d; new daylight %d, mended %d; lane buildings newly over: %s" % [fresh150, fixed150, fresh_gap, fixed_gap, str(lane_fresh)])
+		worse_gap.sort_custom(func(p, q): return p[0] > q[0])
+		worse_sunk.sort_custom(func(p, q): return p[0] > q[0])
+		print("SIT   of the buildings standing both ways, %d sit on different ground: %d have more daylight, %d have more ground over the base, %d are better" % [moved, worse_gap.size(), worse_sunk.size(), better])
+		for list in [["gap", worse_gap], ["sunk", worse_sunk]]:
+			for r in list[1].slice(0, 4):
+				var a2: Dictionary = r[2]
+				var b2: Dictionary = r[3]
+				print("SIT   worst %s: B%d x %.0f z %.0f w %.0f h %.0f lane %s: base %.0f -> %.0f, ground %.0f..%.0f -> %.0f..%.0f" % [list[0], b2.i, b2.x, b2.z, b2.w, b2.h, b2.lane, a2.base, b2.base, a2.lo, a2.hi, b2.lo, b2.hi])
+		if size == "medium":
+			print("SIT   line near the old cliff, old: %s" % str(o.near))
+			print("SIT   line near the old cliff, new: %s" % str(m.near))
+			# lane buildings (both ways) whose neighbouring line columns changed most: candidates for the second still
+			var cands: Array = []
+			for k in m.b:
+				if not o.b.has(k) or not m.b[k].lane:
+					continue
+				var e: Dictionary = m.b[k]
+				var most: float = 0.0
+				var at: int = 0
+				var c0: int = int((e.x - e.w * 0.5 - 200.0) / SimConst.COL)
+				var c1: int = int((e.x + e.w * 0.5 + 200.0) / SimConst.COL)
+				for c in range(c0, c1 + 1):
+					var ic: int = posmod(c, m.line.size())
+					if absf(m.line[ic] - o.line[ic]) > most:
+						most = absf(m.line[ic] - o.line[ic])
+						at = ic * 32
+				if most > 20.0:
+					cands.append([most, e, at])
+			cands.sort_custom(func(p, q): return p[0] > q[0])
+			for r in cands.slice(0, 8):
+				var e2: Dictionary = r[1]
+				print("SIT   cand: B%d x %.0f z %.0f w %.0f d %.0f h %.0f base %.0f gap %.0f sunk %.0f; the line beside it changes %.0f at x %d" % [e2.i, e2.x, e2.z, e2.w, e2.d, e2.h, e2.base, e2.gap, e2.sunk, r[0], r[2]])
+	quit(0)

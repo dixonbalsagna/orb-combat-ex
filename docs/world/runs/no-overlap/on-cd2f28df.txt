@@ -1,0 +1,13 @@
+The park applied to cd2f28df (after the beam batch 23aa0098), 2026-11-30:
+OVERLAP: 0 check(s) failed
+WALLHOLD: 0 check(s) failed
+LANDMARKSPARE: 0 check(s) failed
+
+The planet match's seed on the same tree:
+PM seed 29: 3600 ticks, first crater -1 slide -1, {  }; fighters at x 91076 / 89973; buildings 3365
+PM seed  1: 3600 ticks, first crater 526 slide 3159, { "crater": 4, "launch": 1, "slide": 1 }; fighters at x 83925 / 83250; buildings 3365
+PM seed  4: 3600 ticks, first crater 444 slide 546, { "crater": 1, "launch": 1, "slide": 1 }; fighters at x 79802 / 80400; buildings 3365
+PM seed  5: 3600 ticks, first crater 472 slide 1235, { "launch": 2, "crater": 1, "slide": 1 }; fighters at x 66651 / 66709; buildings 3365
+PM seed  6: 3600 ticks, first crater 746 slide 3149, { "crater": 2, "launch": 2, "slide": 1 }; fighters at x 80208 / 80150; buildings 3365
+PM seed  7: 3600 ticks, first crater 3497 slide 2624, { "launch": 2, "slide": 1, "crater": 2 }; fighters at x 73374 / 73198; buildings 3365
+PM seed  8: 3600 ticks, first crater 876 slide 2439, { "crater": 3, "launch": 1, "slide": 1 }; fighters at x 75033 / 74975; buildings 3365

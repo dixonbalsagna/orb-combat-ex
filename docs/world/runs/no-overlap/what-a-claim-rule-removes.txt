@@ -1,0 +1,16 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+OV planet 7 medium: 3834 buildings, 7 places on the first ring. RING places: 189 overlapping pairs (46 same row), worst 575. FAR places: 367 pairs (3 same row), worst 453
+OV    worst ring: B19 over B287 place 4 rows 1/1, 597 by 575; first ring's own true/false
+OV    worst far: B1445 over B1476 place 2 rows 1/3, 508 by 453; first ring's own false/false
+OV    would not stand: 450 of 3834 { "ring unlaned row 1": 6, "landmarks": 8, "ring unlaned row 3": 143, "ring unlaned row 2": 1, "far unlaned row 3": 297, "far unlaned row 2": 1, "far unlaned row 1": 2 }
+OV planet 12 medium: 3585 buildings, 6 places on the first ring. RING places: 153 overlapping pairs (35 same row), worst 526. FAR places: 368 pairs (2 same row), worst 457
+OV    worst ring: B20 over B378 place 0 rows 3/3, 526 by 572; first ring's own true/false
+OV    worst far: B1266 over B1311 place 4 rows 1/3, 493 by 457; first ring's own false/false
+OV    would not stand: 425 of 3585 { "ring unlaned row 1": 6, "landmarks": 4, "ring unlaned row 3": 121, "far unlaned row 3": 296, "far unlaned row 2": 1, "far unlaned row 1": 1 }
+OV planet 3 medium: 3920 buildings, 7 places on the first ring. RING places: 220 overlapping pairs (58 same row), worst 540. FAR places: 390 pairs (2 same row), worst 457
+OV    worst ring: B106 over B668 place 8 rows 3/3, 540 by 577; first ring's own true/false
+OV    worst far: B1671 over B1715 place 4 rows 1/3, 493 by 457; first ring's own false/false
+OV    would not stand: 501 of 3920 { "ring unlaned row 1": 6, "ring unlaned row 3": 183, "landmarks": 5, "far unlaned row 3": 310, "far unlaned row 2": 1, "far unlaned row 1": 1 }
+WARNING: 13 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
