@@ -97,7 +97,7 @@ Added by Production Operations from the git log since 28 November and the pages 
 | 11 | done | Accessibility | checklist, 49 rows (50b61ddf); three first fixes landed (23d32119). Its record on a candidate belongs to job 15. |
 | 12 | done | Legal, EP | gate page current (4af99c1e, 81732f66); record folder laid out (docs/legal/runs/next-candidate). |
 | 13 | in progress | Controls done; Orb and Orb 2 to run; no park | checklist and headless pre-check 39 of 39 (f9cf7911). Not yet run by two people. |
-| 14 | not started | Community, Tools | no commit or park seen. |
+| 14 | done | Community, Tools | shot list and first archive entry (86d59e1a, 0e253033); owner, mode and scene added 2026-11-30. Tools to require owner and check scene against the recipe. |
 | 15 | not started | EP, Legal, Tools | waits on the jobs above. |
 | 16 | not started | Orb | after the candidate and Orb's sittings. |
 

@@ -21,6 +21,7 @@
       "not-a-game-picture": "A tool's drawing, not the game as a player sees it."
     }
   },
+  "fields_note": "owner: the director who must act for the shot to be taken. mode: who plays in it (two-players covers two scripted pads and two people); null where no recipe sets it yet. scene: the capture hook's scene, as the recipe has it. The frame is how.from or how.event; the purpose is uses.",
   "capture_note": "The kit's default output (480 px GIF from a 960 by 540 picture) is fine for the archive's first pass, and is below Steam's screenshot minimum of 1920 by 1080 (steam-readiness.md). Full-size capture is Tools' open item (F-MARKET-05).",
   "statuses": {
     "ready": "A recipe or command exists on main. Nobody has re-run it for this list.",
@@ -30,6 +31,7 @@
   "shots": [
     {
       "id": "beam-struggle", "kind": "clip", "required_each_milestone": true,
+      "owner": "tools-pipeline", "mode": "two-players", "scene": "clash",
       "shows": "Both beams meeting in the village, then the blast and the crater.",
       "how": { "recipe": "beam-struggle", "seed": 12345, "from": 312, "command": "node tools/clips/make.mjs beam-struggle" },
       "staged": true, "shows_fighters": true, "uses": ["archive", "trailer", "screenshot"], "status": "ready",
@@ -38,6 +40,7 @@
     },
     {
       "id": "city-launch", "kind": "clip", "required_each_milestone": true,
+      "owner": "tools-pipeline", "mode": "player-vs-computer", "scene": "towers",
       "shows": "A top-power launch through the tower row, with the burn streak and thrown rubble.",
       "how": { "recipe": "top-power-towers", "seed": 12345, "from": 495, "command": "node tools/clips/make.mjs top-power-towers" },
       "staged": true, "staged_note": "Top tier and the power model are switched on by page words.",
@@ -47,6 +50,7 @@
     },
     {
       "id": "building-fall", "kind": "clip", "required_each_milestone": true,
+      "owner": "tools-pipeline", "mode": "computer-vs-computer", "scene": "collapse",
       "shows": "A city building's wall drops with rubble and dust, the two fighters in front.",
       "how": { "recipe": "building-gives-way", "seed": 12345, "from": 498, "command": "node tools/clips/make.mjs building-gives-way" },
       "staged": true, "shows_fighters": true, "uses": ["archive", "trailer", "screenshot"], "status": "ready",
@@ -55,6 +59,7 @@
     },
     {
       "id": "transformation", "kind": "clip", "required_each_milestone": true,
+      "owner": "tools-pipeline", "mode": "computer-vs-computer", "scene": "transform",
       "shows": "A fighter changes form during a fight.",
       "how": { "recipe": "transformation", "seed": 12345, "event": "transform", "command": "node tools/clips/make.mjs transformation" },
       "staged": true, "shows_fighters": true, "uses": ["archive", "trailer"], "status": "ready",
@@ -63,6 +68,7 @@
     },
     {
       "id": "planet-lap", "kind": "clip", "required_each_milestone": true,
+      "owner": "tools-pipeline", "mode": null, "scene": null,
       "shows": "A lap of the planet at speed: fly one way and come back round.",
       "how": { "waits_for": "A scripted scene and recipe (Tools, Camera)." },
       "staged": true, "shows_fighters": true, "uses": ["archive", "trailer"], "status": "needs-recipe",
@@ -71,6 +77,7 @@
     },
     {
       "id": "lan-2v2", "kind": "clip", "required_each_milestone": true,
+      "owner": "netcode-online", "mode": "lan-2v2", "scene": null,
       "shows": "A two against two moment over a local network.",
       "how": { "waits_for": "2v2 play, a real network save and a recipe on it (tools/preview/lan-clip.mjs; Netcode, Tools)." },
       "staged": false, "shows_fighters": true, "uses": ["archive"], "status": "needs-recipe",
@@ -79,6 +86,7 @@
     },
     {
       "id": "launch-and-catch", "kind": "clip", "required_each_milestone": false,
+      "owner": "tools-pipeline", "mode": "player-vs-computer", "scene": "chase",
       "shows": "A launch, the tap, the rush and the catch, in the split view.",
       "how": { "recipe": "chase", "seed": 12345, "from": 414, "command": "node tools/clips/make.mjs chase" },
       "staged": true, "shows_fighters": true, "uses": ["archive", "trailer"], "status": "ready",
@@ -87,6 +95,7 @@
     },
     {
       "id": "charged-strike", "kind": "clip", "required_each_milestone": false,
+      "owner": "tools-pipeline", "mode": "player-vs-computer", "scene": "chargehold",
       "shows": "A charged strike held toward the rival, released and landing.",
       "how": { "recipe": "charged-strike", "seed": 12345, "from": 114, "command": "node tools/clips/make.mjs charged-strike" },
       "staged": true, "shows_fighters": true, "uses": ["archive", "trailer"], "status": "ready",
@@ -95,6 +104,7 @@
     },
     {
       "id": "first-launch", "kind": "clip", "required_each_milestone": false,
+      "owner": "tools-pipeline", "mode": "computer-vs-computer", "scene": "ai",
       "shows": "The first launch of a computer against computer match, as it plays.",
       "how": { "recipe": "first-launch", "seed": 12345, "event": "launch", "command": "node tools/clips/make.mjs first-launch" },
       "staged": false, "shows_fighters": true, "uses": ["archive", "trailer", "screenshot"], "status": "ready",
@@ -103,6 +113,7 @@
     },
     {
       "id": "opening", "kind": "clip", "required_each_milestone": false,
+      "owner": "tools-pipeline", "mode": null, "scene": null,
       "shows": "The two fighters arrive, the world behind them.",
       "how": { "waits_for": "A recipe." },
       "staged": false, "shows_fighters": true, "uses": ["trailer"], "status": "needs-recipe",
@@ -111,6 +122,7 @@
     },
     {
       "id": "exchange-with-hud", "kind": "still", "required_each_milestone": false,
+      "owner": "tools-pipeline", "mode": "two-players", "scene": "mash",
       "shows": "A close exchange of two players with the HUD on, so a viewer sees what the player reads.",
       "how": { "recipe": "exchange-with-hud", "seed": 12345, "event": "cue:blow", "command": "node tools/clips/make.mjs exchange-with-hud" },
       "staged": true, "staged_note": "Both players' inputs are scripted. The HUD shows the placeholder names, so this frame cannot go out as it is.", "shows_fighters": true, "uses": ["screenshot"], "status": "ready",
@@ -119,6 +131,7 @@
     },
     {
       "id": "crater", "kind": "still", "required_each_milestone": false,
+      "owner": "tools-pipeline", "mode": "player-vs-computer", "scene": "signature",
       "shows": "A beam leaves a crater.",
       "how": { "recipe": "crater", "seed": 12345, "event": "crater", "command": "node tools/clips/make.mjs crater" },
       "staged": true, "shows_fighters": true, "uses": ["screenshot", "trailer"], "status": "ready",
@@ -127,6 +140,7 @@
     },
     {
       "id": "two-players", "kind": "clip", "required_each_milestone": false,
+      "owner": "community-marketing", "mode": "two-players", "scene": null,
       "shows": "Two people playing on one screen.",
       "how": { "waits_for": "A match two people played, saved with the clip button (node tools/clips/make.mjs --from-match <file>)." },
       "staged": false, "shows_fighters": true, "uses": ["trailer", "screenshot"], "status": "needs-recipe",
@@ -135,6 +149,7 @@
     },
     {
       "id": "planet-maps", "kind": "still", "required_each_milestone": false,
+      "owner": "world-environment", "mode": "no-match", "scene": null,
       "shows": "Flat maps of generated planets: biomes for four seeds. No fighters, no names.",
       "how": { "seed": "7,3,11,25", "command": "godot --headless --path . --script res://sim/world/tools/planet_map.gd -- --seeds=7,3,11,25 --gens=1,2 --w=720 --out=<folder>", "command_note": "Start it through tools/godot-run.sh (CLAUDE.md)." },
       "staged": false, "shows_fighters": false, "uses": ["archive"], "status": "ready",
