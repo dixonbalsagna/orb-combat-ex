@@ -1,0 +1,96 @@
+night-contrast trial (Rendering, 2026-11-30): option 1, the sky's floor under Reduce flashing only, static, behind the scratch switch ?nightfloor=1|2|3 (F 0.03, 0.06, 0.10 in Y' = Y + F (1 - Y)^4). Main 1f401fbe. Round 1 weighted F by Art's stars level; round 2 by the sky's own darkness (the bands' weighted luminance). Not a park: the switch was never meant to land.
+
+== round 1 (tg/night_floor.py, sha1 f2c39bbf; diff 98 lines, sha1 817fb514): golden unchanged, render gates 25 of 25, page console clean
+nf1 import errors 0, export errors 0; pck yes
+golden.json: nf1 byte-identical to nf0 (both re-made)
+render gates on nf1: exit 0 in 25 of 25; shader errors in the logs 0
+nf1 page console (card): shader errors 0, script errors 0
+aiR107_f0_reduced: 160 frames
+   scale 1: aiR107_f0_reduced (reduced)    160   960x540        4    0       4.5        1     0/8     0  FAIL: the primary reading counts 4 (over 3); with the area threshold 15% lowe
+aiR107_f1_reduced: 160 frames
+   scale 1: aiR107_f1_reduced (reduced)    160   960x540        4    0       4.5        1     1/8     0  FAIL: the primary reading counts 4 (over 3); with the area threshold 15% lowe
+aiR107_f2_reduced: 160 frames
+   scale 1: aiR107_f2_reduced (reduced)    160   960x540        4    0       4.5      0.5     1/8     0  FAIL: the primary reading counts 4 (over 3); with the area threshold 15% lowe
+aiR107_f3_reduced: 160 frames
+   scale 1: aiR107_f3_reduced (reduced)    160   960x540        4    0         4        1     2/8     0  FAIL: the primary reading counts 4 (over 3); with the area threshold 15% lowe
+aiR107_f0_normal: 160 frames
+   scale 1: aiR107_f0_normal              160   960x540        4    0         4      0.5     1/8     0  FAIL: the primary reading counts 4 (over 3); with the area threshold 15% lower
+aiR107_f3_normal: 160 frames
+   scale 1: aiR107_f3_normal              160   960x540        4    0         4      0.5     1/8     0  FAIL: the primary reading counts 4 (over 3); with the area threshold 15% lower
+ai104_f0_reduced: 140 frames
+   scale 1: ai104_f0_reduced (reduced)    140   960x540        3    0         3        1     1/6     0  OVER GATE: the primary reading counts 3 (over our gate of 2.5)
+ai104_f1_reduced: 140 frames
+   scale 1: ai104_f1_reduced (reduced)    140   960x540        3    0         3        1     1/6     0  OVER GATE: the primary reading counts 3 (over our gate of 2.5)
+ai104_f2_reduced: 140 frames
+   scale 1: ai104_f2_reduced (reduced)    140   960x540        4    0         4        1     2/8     0  FAIL: the primary reading counts 4 (over 3); with the area threshold 15% lower
+ai104_f3_reduced: 140 frames
+   scale 1: ai104_f3_reduced (reduced)    140   960x540        4    0         4        1     1/8     0  FAIL: the primary reading counts 4 (over 3); with the area threshold 15% lower
+ai104_f0_normal: 140 frames
+   scale 1: ai104_f0_normal               140   960x540        3    0         4      0.5     0/6     0  FAIL: with the area threshold 15% lower it counts 4 (over 3)
+ai104_f3_normal: 140 frames
+   scale 1: ai104_f3_normal               140   960x540        3    0         4      0.5     0/6     0  FAIL: with the area threshold 15% lower it counts 4 (over 3)
+aiP100_f0_reduced: 140 frames
+   scale 1: aiP100_f0_reduced (reduced)    140   960x540      1.5    0       1.5        0     0/3     0  PASS
+aiP100_f1_reduced: 140 frames
+   scale 1: aiP100_f1_reduced (reduced)    140   960x540      1.5    0       1.5        0     0/3     0  PASS
+aiP100_f2_reduced: 140 frames
+   scale 1: aiP100_f2_reduced (reduced)    140   960x540      1.5    0       1.5        0     0/3     0  PASS
+aiP100_f3_reduced: 140 frames
+   scale 1: aiP100_f3_reduced (reduced)    140   960x540      1.5    0       1.5        0     0/3     0  PASS
+aiP100_f0_normal: 140 frames
+   scale 1: aiP100_f0_normal              140   960x540      1.5    0       1.5        0     0/3     0  PASS
+aiP100_f3_normal: 140 frames
+   scale 1: aiP100_f3_normal              140   960x540      1.5    0       1.5        0     0/3     0  PASS
+ai104g_f0_reduced: 140 frames
+   scale 1: ai104g_f0_reduced (reduced)    140   960x540        2    0         3      0.5     1/4     0  PASS
+ai104g_f1_reduced: 140 frames
+   scale 1: ai104g_f1_reduced (reduced)    140   960x540        2    0         3      0.5     1/4     0  PASS
+ai104g_f2_reduced: 140 frames
+   scale 1: ai104g_f2_reduced (reduced)    140   960x540      3.5    0       3.5      0.5     4/7     0  FAIL: the primary reading counts 3.5 (over 3); with the area threshold 15% lo
+ai104g_f3_reduced: 140 frames
+   scale 1: ai104g_f3_reduced (reduced)    140   960x540      2.5    0       2.5      0.5     2/5     0  PASS
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 980s, worst of 4 readings (1024x768 at scale 1)
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 1088s, worst of 4 readings (1024x768 at scale 1)
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 712s, worst of 4 readings (1024x768 at scale 1)
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 851s, worst of 4 readings (1024x768 at scale 1)
+collapse-normal: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1, 0 dips, 847s, worst of 4 readings (960x540 at scale 1)
+
+== round 2 (tg/night_floor2.py, sha1 4c589135): strengths 1-3 reduced (0 is round 1's main clip); normal mode is untouched by the switch (round 1: 0 frames differ in all three clips)
+nf2 import errors 0, export errors 0; pck yes
+aiR107_f3_reduced: 160 frames
+   scale 1: aiR107_f3_reduced (reduced)    160   960x540        4    0       4.5        1     0/8     0  FAIL: the primary reading counts 4 (over 3); with the area threshold 15% lowe
+aiR107_f2_reduced: 160 frames
+   scale 1: aiR107_f2_reduced (reduced)    160   960x540        4    0       4.5        1     0/8     0  FAIL: the primary reading counts 4 (over 3); with the area threshold 15% lowe
+aiR107_f1_reduced: 160 frames
+   scale 1: aiR107_f1_reduced (reduced)    160   960x540        4    0       4.5        1     0/8     0  FAIL: the primary reading counts 4 (over 3); with the area threshold 15% lowe
+ai104_f3_reduced: 140 frames
+   scale 1: ai104_f3_reduced (reduced)    140   960x540        3    0         3        1     1/6     0  OVER GATE: the primary reading counts 3 (over our gate of 2.5)
+ai104_f2_reduced: 140 frames
+   scale 1: ai104_f2_reduced (reduced)    140   960x540        3    0         3        1     1/6     0  OVER GATE: the primary reading counts 3 (over our gate of 2.5)
+ai104_f1_reduced: 140 frames
+   scale 1: ai104_f1_reduced (reduced)    140   960x540        3    0         3        1     1/6     0  OVER GATE: the primary reading counts 3 (over our gate of 2.5)
+aiP100_f3_reduced: 140 frames
+   scale 1: aiP100_f3_reduced (reduced)    140   960x540      1.5    0       1.5        0     0/3     0  PASS
+aiP100_f2_reduced: 140 frames
+   scale 1: aiP100_f2_reduced (reduced)    140   960x540      1.5    0       1.5        0     0/3     0  PASS
+aiP100_f1_reduced: 140 frames
+   scale 1: aiP100_f1_reduced (reduced)    140   960x540      1.5    0       1.5        0     0/3     0  PASS
+ai104g_f3_reduced: 140 frames
+   scale 1: ai104g_f3_reduced (reduced)    140   960x540        2    0         3      0.5     1/4     0  PASS
+ai104g_f2_reduced: 140 frames
+   scale 1: ai104g_f2_reduced (reduced)    140   960x540        2    0         3      0.5     1/4     0  PASS
+ai104g_f1_reduced: 140 frames
+   scale 1: ai104g_f1_reduced (reduced)    140   960x540        2    0         3      0.5     1/4     0  PASS
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 730s, worst of 4 readings (1024x768 at scale 1)
+collapse kept frames, main against strength 3: 54 of 242 differ
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 709s, worst of 4 readings (1024x768 at scale 1)
+collapse-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 702s, worst of 4 readings (1024x768 at scale 1)
+nf2done
+
+== the sky as drawn (Y of the sky pixels, aiR107 frame 97 and ai104 frame 72, both #0d173e at main)
+round 1: 0.010 -> 0.014, 0.019, 0.025 at strengths 1-3 (the stars level is about 0.17 there: the sunset key's 0.15); round 2: 0.010 at every strength
+that colour is the sunset key's top band (#111a3e, Y 0.012) with the bright horizon out of frame, not the night (#05081a top, 0.003); round 2's weight reads the whole sky as a sunset and leaves it alone
+
+== event luminances at main (tg/event_lums.py: the qualifying pixels' dark and light side, median)
+aiR107: dark side 0.010 (the sunset's top band) against light 0.13-0.22 (lit hillside and walls sweeping across it in the camera's pans)
+ai104: dark side 0.017-0.12 (a dark building block falling away in the split's left pane, frames 72-73) against pale ground 0.24-0.29: not the sky
