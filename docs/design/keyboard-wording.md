@@ -124,3 +124,10 @@ So line 1 reads "Q + a W A S D key: fire back" swapped, "E + B toward them: fire
      | Shared left | Shift + W A S D | Z |
      | Shared right | ; + I J K L | ] |
    - The choices for a keyboard: "Flick" becomes **"Tap"**, and "Button only" becomes **"Key only"**.
+
+## UI's four readings from the keyboard-gaps park (2026-11-30)
+
+1. **Corrected.** Player two's help on a controller opens **"How player two pushes"**, like the keyboard version, not "How you push". Both players read the settings on one screen, so "you" on player two's row is ambiguous.
+2. **Corrected.** Player two's brace help on a keyboard ends **"Player one's is the row above."**, like every other player-two help.
+3. **Confirmed.** The swapped keyboard's push help opens "W A S D:", matching its choice's name.
+4. **Corrected.** The shared keyboard's teaching line names the key to let go of: **"Hold B and the movement key toward them (A or D): beam. Let go of B to fire."** (right half: "…Let go of [ to fire."). Letting go of the movement key instead moves the aim (Controls, `docs/controls/runs/f6a728cb/`), so "Let go to fire" alone would teach the wrong release. Template: `…Let go of {strike_key} to fire.`
