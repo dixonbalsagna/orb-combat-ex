@@ -151,10 +151,11 @@ static func row_word(row: Dictionary, value) -> String:
 
 ## A choice's word: the label from settings.json, else the value itself.
 static func choice_word(key: String, value) -> String:
-	if key.begins_with("struggle_push") and str(value) == "stick":
-		var seat: int = 1 if key.ends_with("_p2") else 0
-		if str(keys_for[seat]) != "":
-			return str(UiKeyWords.tokens(str(keys_for[seat]), seat)["strike_keys"])   # on a keyboard there is no right stick: the keys that strike
+	var seat: int = 1 if key.ends_with("_p2") else 0
+	if str(keys_for[seat]) != "":
+		var in_keys: String = UiKeyWords.choice_word(key, str(value), str(keys_for[seat]), seat)
+		if in_keys != "":
+			return in_keys
 	var lbl: Dictionary = (data().get("labels", {}) as Dictionary).get(key, {})
 	return str(lbl.get(str(value), str(value)))
 

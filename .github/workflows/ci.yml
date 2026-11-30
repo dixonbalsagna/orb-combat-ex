@@ -755,8 +755,6 @@ jobs:
   # The second half of the network checks (split from the job above on 2026-11-14, when the one job took 49 minutes against its limit of 60): the second word, the two-PC compare, the LAN game side, the swing, the field world,
   # the kick, and the two-process ENet proofs (they open ports on 127.0.0.1, UDP 47100 and 47102, with no outside service: CI only, never on Orb's PC). The same steps as before, in the same order, none changed.
   # net-2 is three jobs since 2026-11-22 (net-2, net-3, net-4): on GW1b the one job needed about 57 minutes against its 45 (run 45053322332: cancelled in the kick check after 40 minutes of the first 14 steps; the last green run took 25).
-      - name: Desync check, the trial setup (the trial''s injections are caught at a checkpoint)
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=2 --ticks=900 --profiles=lan,p120'
   net-2:
     name: Network checks 3 of 6 (second word, right stick, two-PC, rollback sim AI, depth, planet2)
     runs-on: ubuntu-24.04
@@ -822,9 +820,9 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control'
 
   net-7:
-    name: Network checks 7 (the trial setup's desync negative control)
+    name: Network checks 7 (the trial setup's desync rows)
     runs-on: ubuntu-24.04
-    timeout-minutes: 75   # budget 50 min; the control alone ran past 25 min (twelve blind digests at about 3 min each) and was cancelled inside net-4 on run of c7fe144f, so it has its own job
+    timeout-minutes: 45   # budget 30 min; about 26 estimated (trial-digest-beam: desync row about 18, its trial-only control about 7, at 720 ticks)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -832,8 +830,10 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
-      - name: Desync check, the trial setup, negative control
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=2 --ticks=900 --profiles=lan,p120 --negative-control'
+      - name: Desync check, the trial setup (the trial''s injections are caught at a checkpoint)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=2 --ticks=720 --profiles=lan,p120'
+      - name: Desync check, the trial setup, negative control (the trial''s own blind digests)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=2 --ticks=720 --profiles=lan,p120 --negative-control'
 
   net-4:
     name: Network checks 5 of 6 (field desync, two-process ENet)

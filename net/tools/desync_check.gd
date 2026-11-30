@@ -24,6 +24,8 @@ extends SceneTree
 ## --setup=trial plays with every trial switch on, as Orb's trial build has them (net/tools/trial.gd). It counts the streams, grabs and
 ## ballistic shots in the straight runs and fails if a kind never happened. Its injections are the trial's (TRIAL_INJECT; the others
 ## are the other setups' rows), each two ticks before a checkpoint where what it changes is there then and at the checkpoint.
+## Its negative control plays only the trial's own rows: a stream-blind and a space-blind digest, which must miss the stream's and
+## the trial beam's change (the other rows are the default and field setups' controls).
 ## --right-stick turns switches.rightStick on in this process: the bots throw strikes, the word is on the wire, in the hash and in the digest.
 
 const SETUPS: Dictionary = {
@@ -175,7 +177,8 @@ var AI_INJECT: Dictionary = {
 var failures: int = 0
 var outDir: String = "user://desync"
 var trialOn: bool = false   # --setup=trial
-const TRIAL_INJECT: Array = ["stream", "ballistic", "flee_wind"]   # --setup=trial's injections
+const TRIAL_INJECT: Array = ["stream", "beam_space", "ballistic", "flee_wind"]   # --setup=trial's injections
+const TRIAL_BLIND: Dictionary = {"stream": "stream-blind", "beam_space": "space-blind"}   # its negative control's digests without them, by the injection each must miss
 var trialCount: Dictionary = {}   # its events in the straight runs (NetTrial.tally)
 var aiFlags: Dictionary = {"p1": false, "p2": false}
 
@@ -205,6 +208,22 @@ static func _liveStream(S: SimState):
 		if b.get("segOn") == true and b.seg.size() >= SimBeamSeg.STRIDE:
 			return b
 	return null
+
+
+static func _liveSpace(S: SimState):   # the first beam in space (a trial beam: sv > 0)
+	for b in S.beams:
+		if b.sv > 0.0:
+			return b
+	return null
+
+
+## The digest without one of the trial's beam readings (the negative control's rows), as it was before it read it.
+static func _trialBlind(inj: String, on: bool) -> void:
+	match inj:
+		"stream":
+			NetDesync.streamBlind = on
+		"beam_space":
+			NetDesync.spaceBlind = on
 
 
 static func _liveShot(S: SimState):
@@ -244,6 +263,9 @@ static func _trialThing(S: SimState, k: String) -> int:
 		"ballistic":
 			var s = _liveShot(S)
 			return s.get_instance_id() if s != null else 0
+		"beam_space":
+			var bs = _liveSpace(S)
+			return bs.get_instance_id() if bs != null else 0
 		"flee_wind":
 			return 1 if S.fleeOn and S.fighters[1].fle != null else 0
 	return 0
@@ -297,6 +319,7 @@ func _init() -> void:
 		trialOn = true
 		NetBot.trial = true   # more A presses, so grabs happen (the bots don't read the state)
 		INJECT["stream"] = func(S: SimState) -> void: _liveStream(S).seg[_liveStream(S).seg.size() - SimBeamSeg.STRIDE] += 0.001   # the newest segment's x: the stream's own state, which the digest now reads
+		INJECT["beam_space"] = func(S: SimState) -> void: _liveSpace(S).reachS += 0.001   # a trial beam's reach (SimHash.BEAM_SPACE): set when it fires, then read only by a stream's segment at the end of its reach, so the change stays in the beam's own fields
 		INJECT["ballistic"] = func(S: SimState) -> void:   # a ballistic shot turned back: it lives a few ticks, so the change reaches the checkpoint through what it hits
 			var sh = _liveShot(S)
 			sh.vx = -sh.vx
@@ -390,6 +413,10 @@ func _init() -> void:
 
 
 func _negative(seeds: Array, setup: Dictionary, ticks: int, every: int, delay: int, profiles: Array) -> void:
+	if trialOn:   # only the trial's own rows: the rest are the default and field setups' controls, as the trial's main run plays only its own injections
+		var tc: Array = _trialNegative(seeds, setup, ticks, every, delay, profiles)
+		_negativeEnd(tc[0], tc[1])
+		return
 	var caught: int = 0
 	var missed: int = 0
 	for seed in seeds:
@@ -444,23 +471,36 @@ func _negative(seeds: Array, setup: Dictionary, ticks: int, every: int, delay: i
 			else:
 				missed += 1
 	NetDesync.fdmgBlind = false
-	if trialOn:
-		NetDesync.streamBlind = true   # the digest without the beam stream, as it was: a stream-only divergence must pass it, and the check must say so
+	_negativeEnd(caught, missed)
+
+
+## --setup=trial's negative control: the digest without the beam stream, then without the beam in space, as it was. A divergence
+## only there must pass it, and the check must say so. Returns [caught, missed].
+func _trialNegative(seeds: Array, setup: Dictionary, ticks: int, every: int, delay: int, profiles: Array) -> Array:
+	var caught: int = 0
+	var missed: int = 0
+	for inj in TRIAL_BLIND:
+		_trialBlind(inj, true)
+		var label: String = TRIAL_BLIND[inj]
 		for seed in seeds:
 			var refS := _straight(seed, setup, ticks, every, delay)
-			var xs: int = int(refS.at.get("stream", -1))
+			var xs: int = int(refS.at.get(inj, -1))
 			if xs < 0:
-				print("  MISSED stream-blind digest: seed %d has no stream across a checkpoint" % seed)
+				print("  MISSED %s digest: seed %d has no %s across a checkpoint" % [label, seed, inj])
 				missed += 1
 				continue
 			for pname in profiles:
-				var rs := _run(seed, setup, ticks, every, delay, pname, refS, "stream", xs, "")
-				print("  %s stream-blind digest %-6s  %s" % ["caught" if rs.err != "" else "MISSED", pname, rs.err])
+				var rs := _run(seed, setup, ticks, every, delay, pname, refS, inj, xs, "")
+				print("  %s %s digest %-6s  %s" % ["caught" if rs.err != "" else "MISSED", label, pname, rs.err])
 				if rs.err != "":
 					caught += 1
 				else:
 					missed += 1
-		NetDesync.streamBlind = false
+		_trialBlind(inj, false)
+	return [caught, missed]
+
+
+func _negativeEnd(caught: int, missed: int) -> void:
 	print("%s  negative control: %d break(s) caught, %d missed" % ["PASS" if missed == 0 and caught > 0 else "FAIL", caught, missed])
 	quit(0 if missed == 0 and caught > 0 else 1)
 

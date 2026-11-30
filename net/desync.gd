@@ -33,6 +33,7 @@ static var dirIBlind: bool = false    # tests only: the digest leaves out the fi
 static var fdmgBlind: bool = false    # tests only: the digest leaves out the buildings' floor damage, as before it was in it (desync_check's control)
 static var marksBlind: bool = false   # tests only: the digest leaves out the buildings' marks, as before they were in it (desync_check's control)
 static var streamBlind: bool = false  # tests only: the digest leaves out the beam stream, as before it was in it (desync_check's trial control)
+static var spaceBlind: bool = false   # tests only: the digest leaves out the beam in space's fields, as before they were in it (desync_check's trial control)
 static var swingBlind: bool = false   # tests only: the digest leaves out the line, the swing and the store (swing_check's negative control)
 
 
@@ -113,6 +114,10 @@ static func _digest(S: SimState) -> String:
 				_fields(v, md, b, SimBeamSeg.HASHED)
 				v.append(b.seg.size())
 				v.append_array(b.seg)
+	if not spaceBlind:
+		for b in S.beams:
+			if b.sv > 0.0:   # the beam in space (Encounter's trial, DirBeamSpace): its front, touch and hold, as SimHash reads them; only on a trial beam, so a match without the trial digests as before
+				_fields(v, md, b, SimHash.BEAM_SPACE)
 	if S.powerOn:   # one energy model, as SimHash reads it
 		v.append(S.powerFlat)
 		v.append(S.powerTravel)

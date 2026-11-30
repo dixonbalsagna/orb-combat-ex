@@ -179,26 +179,35 @@ func _run() -> void:
 					if sz.y >= 720.0:
 						_ok(int(sp["help_lines"]) >= hl.size(), "%s: row %d (%s): the whole help shows in the foot, no '...' (%d lines needed, %d shown)" % [tag, i, str(rws[i].get("key", "")), hl.size(), int(sp["help_lines"])])
 					worst_foot = maxi(worst_foot, int(sp["help_lines"]))
-			# The keyboard's own words for the beam struggle push are longer than the controller's: the whole of them shows too.
-			for kl in ["kb-solo", "kb-shared-p1"]:
-				UiSettings.keys_for = [kl, ""]
+			# The keyboard's own words for the push and brace rows are longer than the controller's, for both people: the whole of them shows too, with the longest choice names.
+			UiData.set_feature("brace_live", true)
+			var two_before: bool = UiSettings.two_humans
+			UiSettings.two_humans = true
+			for kls in [["kb-solo", ""], ["kb-solo-swapped", ""], ["kb-shared-p1", "kb-shared-p2"]]:
+				UiSettings.keys_for = kls
 				var kr: Array = UiSettings.rows()
+				var kn: int = 0
 				for i in range(kr.size()):
-					if str(kr[i].get("key", "")) != "struggle_push":
+					var kk: String = str(kr[i].get("key", ""))
+					if not ["struggle_push", "brace_style"].has(kk.trim_suffix("_p2")) or str(kls[1 if kk.ends_with("_p2") else 0]) == "":
 						continue
+					kn += 1
 					var kp: Dictionary = UiSettings.plan(sz, lay.s, dpv, false, {"focus": i, "scroll": 0.0}, {})
 					var kh: PackedStringArray = UiText.wrap(str(kr[i]["help"]), int(kp["fs_small"]), (kp["footer"] as Rect2).size.x)
-					_ok(bool(kp["fits"]) and str(kr[i]["help"]).contains("press") and (sz.y < 720.0 or int(kp["help_lines"]) >= kh.size()), "%s: Settings shows the whole keyboard help for the struggle push on %s (%d lines needed, %d shown)" % [tag, kl, kh.size(), int(kp["help_lines"])])
+					_ok(bool(kp["fits"]) and str(kr[i]["help"]).contains("press") and (sz.y < 720.0 or int(kp["help_lines"]) >= kh.size()), "%s: Settings shows the whole keyboard help of %s on %s (%d lines needed, %d shown)" % [tag, kk, str(kls), kh.size(), int(kp["help_lines"])])
+				_ok(kn == (4 if str(kls[1]) != "" else 2), "%s: the keyboard rows checked on %s are there (%d)" % [tag, str(kls), kn])
 			UiSettings.keys_for = ["", ""]
+			UiSettings.two_humans = two_before
+			UiData.set_feature("brace_live", null)
 			# The pause menu, the match-over card, the confirm card, two players.
 			for ps in [{}, {"two": true}, {"confirm": true}, {"over": true}]:
 				var pp: Dictionary = UiPause.plan(sz, lay.s, dpv, false, ps)
 				_ok(bool(pp["fits"]), "%s: the pause menu fits %s" % [tag, str(ps)])
 			# How to play: every page, keyboard and pad.
-			for dev in ["kbd", "xbox"]:
+			for dev in [["kbd", ""], ["kbd", "kb-shared-p1"], ["xbox", ""]]:   # the shared keyboard's lines name the strike key held toward them, and are the longest
 				for pg in range(UiHowto.page_count()):
-					var hp: Dictionary = UiHowto.plan(sz, lay.s, dpv, false, pg, dev, 0)
-					_ok(bool(hp["fits"]), "%s: How to play fits (%s page %d)" % [tag, dev, pg])
+					var hp: Dictionary = UiHowto.plan(sz, lay.s, dpv, false, pg, str(dev[0]), 0, str(dev[1]))
+					_ok(bool(hp["fits"]), "%s: How to play fits (%s %s page %d)" % [tag, dev[0], dev[1], pg])
 			for gate in [false, true]:
 				var np: Dictionary = UiNotice.plan(sz, lay.s, dpv, false, {"focus": -1, "gate": gate, "safe": lay.safe})
 				_ok(bool(np["fits"]) or float(np["max_scroll"]) > 0.0, "%s: the notice fits or scrolls (gate %s)" % [tag, str(gate)])

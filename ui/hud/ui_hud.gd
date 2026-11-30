@@ -1171,11 +1171,12 @@ func _paint_debug(ci: CanvasItem) -> void:
 
 
 ## For Rendering's head-flash arbitration (Art: a flash and the crown are never up together): is this fighter's crown up
-## for arbitration, that is popped for wear or still fading? False at rest, false during a transformation cinematic, and
+## for arbitration, that is popped for wear or still fading? False at rest, false during a transformation cinematic, false
+## while no ring is drawn at all (`minimal_hud`, or the ring switched off: a flash must not wait for a ring nobody sees), and
 ## ALWAYS false with the `crown_always` accessibility option: that option must never remove the flash channel. Instead the
 ## always-on crown dims under a flash: tell the HUD with set_flash_up.
 func crown_up(actor: int) -> bool:
-	if bool(opts["crown_always"]):
+	if UiData.feature("minimal_hud") or not bool(opts["show_crown"]) or bool(opts["crown_always"]):
 		return false
 	return hub.crown_up(actor)
 

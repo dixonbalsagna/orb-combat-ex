@@ -22,7 +22,7 @@
     "net-2": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 9.8; after the rebalance it also runs the rollback sim AI, depth and planet2 pairs (9.1 in the first run): expected about 19", "runs": "45069273235" },
     "net-3": { "limitMin": 45, "budgetMin": 30, "measuredMin": "19.9 (LAN game side pair 9.8, the kick steps 9.0, field rollback control 0.7)", "runs": "45069273235" },
     "net-4": { "limitMin": 45, "budgetMin": 30, "measuredMin": "12.9 (the field desync pair and the three ENet steps)", "runs": "45069273235" },
-    "net-7": { "limitMin": 75, "budgetMin": 50, "measuredMin": "new: the trial setup desync control; ran past 25 min in net-4 on c7fe144f and was cancelled", "runs": "c7fe144f" },
+    "net-7": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new: the trial setup desync row and its trial-only control at 720 ticks, about 26 estimated (trial-digest-beam); the full control alone took 24.0 in net-7 on b2a2bc2f", "runs": "b2a2bc2f" },
     "world": { "limitMin": 35, "budgetMin": 20, "measuredMin": "four shards from 2026-11-28, expected from run 46207041160's times per check: 11.8, 7.1 (plus the two director checks), 10.7, 12.0 of checks; three shards measured 18.8 (shard 1), 14.8, 10.6 there", "runs": "46207041160" },
     "site": { "limitMin": 20, "budgetMin": 13, "measuredMin": "1.0", "runs": "45069273235" },
     "deploy": { "limitMin": 10, "budgetMin": 6, "measuredMin": "0.1", "runs": "45069273235" }

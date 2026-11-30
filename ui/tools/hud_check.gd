@@ -990,7 +990,7 @@ func _legend_beam_rules() -> void:
 	for w in power:
 		power_sig = power_sig or str(w).contains("Signature")
 	_ok(energy.has("Beam (hold to charge)") and energy.has("Blast (flick)") and energy.has("Driver") and not energy.has("Strike (hold to charge)") and not power_sig and not power.has("Strike (hold to charge)") and nothing.has("Strike (hold to charge)"), "legend beam: with Energy held the stick row says Beam and its flick Blast and B says Driver; with Power held the stick has no row and nothing says Signature; with nothing held it says Strike")
-	# How to play has the beam line for a controller with the right-hand attacks on, and not for a keyboard or with it off.
+	# How to play has the beam line for a controller and for a keyboard with the right-hand attacks on, and not with it off.
 	var has_beam := func(dev: String, preset: String) -> bool:
 		var pl: Dictionary = UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, 1, dev, 0, preset)
 		for rec in pl["items"]:
@@ -1002,7 +1002,7 @@ func _legend_beam_rules() -> void:
 	UiData.set_feature("legend_beam", false)
 	var beam_off: bool = has_beam.call("xbox", "arena")
 	UiData.set_feature("legend_beam", null)
-	_ok(beam_pad and not beam_kbd and not beam_off, "legend beam: How to play says how to fire the beam for a controller (off: no line)")
+	_ok(beam_pad and beam_kbd and not beam_off, "legend beam: How to play says how to fire the beam for a controller and for a keyboard (off: no line)")
 	UiData.set_feature("legend_beam", null)
 	sw["rightStick"] = false
 	SimInputData.timing["switches"] = sw
@@ -1201,15 +1201,13 @@ func _keyboard_words_rules() -> void:
 	SimInputData.invalidate()
 	for k in ["beam_teach", "legend_beam", "start_menu", "brace_live"]:
 		UiData.set_feature(k, null)
-	_kw_row("prompt.teach_fire_back_keys", ["Q + an arrow key: fire back", "Q + a W A S D key: fire back", "E + B: fire back", "O + [: fire back"])
-	_kw_row("prompt.teach_beam_keys", ["Hold an arrow key: beam. Let go to fire.", "Hold a W A S D key: beam. Let go to fire.", "Hold B (with a direction held): beam. Let go to fire.", "Hold [ (with a direction held): beam. Let go to fire."])
+	_kw_row("prompt.teach_fire_back_keys", ["Q + an arrow key: fire back", "Q + a W A S D key: fire back", "E + B toward them: fire back", "O + [ toward them: fire back"])
+	_kw_row("prompt.teach_beam_keys", ["Hold an arrow key: beam. Let go to fire.", "Hold a W A S D key: beam. Let go to fire.", "Hold B and the movement key toward them (A or D): beam. Let go of B to fire.", "Hold [ and the movement key toward them (J or L): beam. Let go of [ to fire."])
 	_kw_row("prompt.cap_open_keys", ["Open: press L", "Open: press R", "Open: press R", "Open: press U"])
 	var nh := "Nothing held: you fight with martial arts. Hold %s to change stance."
 	_kw_row("prompt.keys_howto_stance", [nh % "Shift, Q, Space or E", nh % "Shift, Q, Space or E", nh % "Shift, E, Space or Q", nh % ";, O, full stop or /"])
-	var br := "Brace: press %s while holding %s toward the blow you expect."
-	_kw_row("prompt.keys_howto_brace", [br % ["X", "W A S D"], br % ["full stop", "the arrow keys"], br % ["Z", "W A S D"], br % ["]", "I J K L"]])
 	var bm := "Beam: hold %s, hold %s, let go to fire."
-	_kw_row("prompt.keys_howto_beam", [bm % ["Q", "an arrow key"], bm % ["Q", "a W A S D key"], bm % ["E", "B (with a direction held)"], bm % ["O", "[ (with a direction held)"]])
+	_kw_row("prompt.keys_howto_beam", [bm % ["Q", "an arrow key"], bm % ["Q", "a W A S D key"], "Beam: hold E, hold B and the movement key toward them, let go of B to fire.", "Beam: hold O, hold [ and the movement key toward them, let go of [ to fire."])
 	var pw := "Hold to charge. Held with %s it calls a special."
 	_kw_row("prompt.keys_remap_power", [pw % "J, K or I", pw % "F, G or V", pw % "F, G or V", pw % "H, M or comma"])
 	var pwt := "Press to start charging, press again to stop. Pressed with %s it calls a special."
@@ -1225,25 +1223,43 @@ func _keyboard_words_rules() -> void:
 	for suffix in ["", "_toggle"]:
 		var mv: String = UiData.t("prompt.keys_remap_manoeuvre" + suffix)
 		_ok(mv.contains("the attack keys zip in and out") and not mv.contains("face button"), "keyboard words: the manoeuvre stance's help%s names the attack keys, no face buttons" % suffix)
+	# The beam struggle push help: player one's and player two's rows, on each layout (the doc's "UI's five gaps", 3).
+	var nm := "A change takes effect at the start of the next match."
+	var solo := "%s: tap the one toward them (the easiest). Attack keys: press %s (harder). " + nm
+	var shared := "Strike key: tap %s on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press %s (harder); %s lets go. " + nm
+	var bodies: Array = [solo % ["Arrow keys", "J, K or L"], solo % ["W A S D", "F, G or R"], shared % ["B", "F, G or R", "V"], shared % ["[", "H, M or U", "the comma"]]
 	var pushes: Array = []
+	var pushes_two: Array = []
 	var braces: Array = []
 	var labels: Array = []
 	for l in KW_LAYOUTS:
 		pushes.append(UiKeyWords.setting_help("struggle_push", str(l[0]), int(l[1])))
+		pushes_two.append(UiKeyWords.setting_help("struggle_push_p2", str(l[0]), int(l[1])))
 		braces.append(UiKeyWords.setting_help("brace_style", str(l[0]), int(l[1])))
-		labels.append(str(UiKeyWords.tokens(str(l[0]), int(l[1]))["strike_keys"]))
-	_ok((pushes[0] as String).contains("Arrow keys: tap the one toward them (the easiest). Attack keys: press J, K or L (harder)") \
-		and (pushes[1] as String).contains("W A S D keys: tap the one toward them (the easiest). Attack keys: press F, G or R (harder)") \
-		and (pushes[2] as String).contains("Strike key: tap B to push (hold away to let go). Attack keys: press F, G or R (harder)") \
-		and (pushes[3] as String).contains("Strike key: tap [ to push (hold away to let go). Attack keys: press H, M or U (harder)"), "keyboard words: the beam struggle push help on the four layouts: %s" % str(pushes))
-	_ok((braces[0] as String).ends_with("the brace key is X; change it in Remap controls.") and (braces[1] as String).contains("the brace key is full stop;") and (braces[2] as String).contains("the brace key is Z;") and (braces[3] as String).contains("the brace key is ];"), "keyboard words: the brace style help names the brace key on the four layouts")
-	_ok(labels == ["Arrow keys", "W A S D keys", "Strike key", "Strike key"], "keyboard words: the push choice's name on the four layouts: %s" % str(labels))
+		_ok(UiKeyWords.setting_help("brace_style_p2", str(l[0]), int(l[1])) == str(braces.back()) + " Player one's is the row above.", "keyboard words: player two's brace help on %s is the same text with that layout's keys, ending 'the row above'" % str(l[0]))
+		labels.append(UiKeyWords.choice_word("struggle_push", "stick", str(l[0]), int(l[1])))
+		_ok(UiKeyWords.choice_word("struggle_push_p2", "face", str(l[0]), int(l[1])) == "Attack keys" and UiKeyWords.choice_word("brace_style", "flick", str(l[0]), int(l[1])) == "Tap" and UiKeyWords.choice_word("brace_style_p2", "press", str(l[0]), int(l[1])) == "Key only", "keyboard words: the other choices on %s are Attack keys, Tap and Key only" % str(l[0]))
+	var want_one: Array = []
+	var want_two: Array = []
+	for body in bodies:
+		want_one.append("How you push in a beam struggle, on the beat. " + str(body) + " Player one's; player two's is the next row.")
+		want_two.append("How player two pushes in a beam struggle, on the beat. " + str(body) + " Player one's is the row above.")
+	_ok(pushes == want_one, "keyboard words: the beam struggle push help on the four layouts: %s" % str(pushes))
+	_ok(pushes_two == want_two, "keyboard words: player two's push help on the four layouts: %s" % str(pushes_two))
+	var brw := "Tap: while you're not moving, hold %s and quickly tap a movement key (%s) toward the blow, or press %s. Key only: only %s braces, so tapping a movement key while you guard never braces. Change the key in Remap controls."
+	_ok(braces == [brw % ["Shift", "W A S D", "X", "X"], brw % ["Shift", "the arrow keys", "full stop", "full stop"], brw % ["Shift", "W A S D", "Z", "Z"], brw % [";", "I J K L", "]", "]"]], "keyboard words: the brace style help names each layout's guard, movement and brace keys: %s" % str(braces))
+	_ok(labels == ["Arrow keys", "W A S D", "Strike key", "Strike key"], "keyboard words: the push choice's name on the four layouts: %s" % str(labels))
+	var od: Dictionary = UiData.options()
+	_ok(str(od["struggle_push_p2"]["help"]) == str(od["struggle_push"]["help"]).replace("How you push", "How player two pushes").replace("Player one's; player two's is the next row.", "Player one's is the row above.") and str(od["struggle_push_p2"]["help"]).begins_with("How player two pushes in a beam struggle") and str(od["brace_style_p2"]["help"]) == str(od["brace_style"]["help"]) + " Player one's is the row above.", "keyboard words: on a controller player two's rows say what player one's say, naming player two and ending 'the row above'")
 	# The controller's words are the ones they were.
 	_ok(UiData.t("prompt.teach_fire_back") == "RB + right stick: fire back" and UiData.t("prompt.teach_beam") == "Hold right stick: beam. Let go to fire." and UiData.t("prompt.cap_open") == "Open: press B" and UiData.t("prompt.pause_p2_join") == "Player two: press any button to join", "keyboard words: the controller's teaching lines are unchanged")
 	_ok(UiPause._join_term({"join_kbd": true}) == "prompt.pause_p2_join_key" and UiData.t("prompt.pause_p2_join_key") == "Player two: press T to join" and UiPause._join_term({}) == "prompt.pause_p2_join", "keyboard words: the pause menu's join line names T when the keyboard is the only device")
 	var kbd_how: String = _kw_howto_text("kbd", "kb-solo")
 	var pad_how: String = _kw_howto_text("xbox", "arena")
-	_ok(kbd_how.contains("Hold Shift, Q, Space or E to change stance.") and not kbd_how.contains("shoulder button"), "keyboard words: How to play names the keys that change stance for a keyboard (the Brace and Beam rows are right-hand pad rows, not drawn for keys)")
+	_ok(kbd_how.contains("Hold Shift, Q, Space or E to change stance.") and not kbd_how.contains("shoulder button"), "keyboard words: How to play names the keys that change stance for a keyboard")
+	_ok(kbd_how.contains("Beam: hold Q, hold an arrow key, let go to fire.") and not kbd_how.contains("strike stick") and not kbd_how.contains("flick the move stick"), "keyboard words: How to play has the beam line in keys, and no Brace line about a stick")
+	var shared_how: String = _kw_howto_text("kbd", "kb-shared-p1")
+	_ok(shared_how.contains("Beam: hold E, hold B and the movement key toward them, let go of B to fire."), "keyboard words: How to play on the shared keyboard names the strike key held toward them")
 	_ok(pad_how.contains("Hold a shoulder button to change stance.") and not pad_how.contains("arrow key") and not pad_how.contains("Shift, Q"), "keyboard words: How to play is unchanged for a controller")
 	# The wiring, on a real HUD.
 	var was_path: String = UiPrefs.path
@@ -1302,6 +1318,24 @@ func _keyboard_words_rules() -> void:
 		pad_clean = pad_clean and not str(r.get("help", "")).contains("J, K")
 	_ok(pad_clean, "keyboard words: the Remap screen of a controller layout names no keys")
 	hud.hide_remap()
+	UiData.set_feature("brace_live", true)
+	var m1: UiFighterModel = hud.hub.models[1]
+	hud.hub.patch(1, {"ai": false})
+	for two_pad in [false, true]:
+		m0.device = "kbd"
+		m1.device = "xbox" if two_pad else "kbd"
+		hud.show_settings()
+		var helps: Dictionary = {}
+		for r in UiSettings.rows():
+			helps[str(r.get("key", ""))] = str(r.get("help", ""))
+		var words: Array = [UiSettings.choice_word("struggle_push", "face"), UiSettings.choice_word("struggle_push_p2", "stick"), UiSettings.choice_word("brace_style", "flick"), UiSettings.choice_word("brace_style_p2", "press")]
+		hud.hide_settings()
+		if two_pad:
+			_ok(str(helps.get("struggle_push_p2", "")) == str(UiData.options()["struggle_push_p2"]["help"]) and str(helps.get("brace_style_p2", "")) == str(UiData.options()["brace_style_p2"]["help"]) and words == ["Attack keys", "Right stick", "Tap", "Button only"], "keyboard words: player two on a pad keeps the controller's rows beside player one's keys (%s)" % str(words))
+		else:
+			_ok(str(helps.get("struggle_push", "")).contains("tap B on the beat") and str(helps.get("struggle_push", "")).contains("V lets go") and str(helps.get("struggle_push_p2", "")).contains("tap [ on the beat") and str(helps.get("struggle_push_p2", "")).contains("the comma lets go"), "keyboard words: on the shared keyboard each person's push row names their own keys")
+			_ok(str(helps.get("brace_style", "")).contains("hold Shift and quickly tap a movement key (W A S D)") and str(helps.get("brace_style_p2", "")).contains("hold ; and quickly tap a movement key (I J K L)") and words == ["Attack keys", "Strike key", "Tap", "Key only"], "keyboard words: on the shared keyboard the brace rows and the choices are in keys (%s)" % str(words))
+	UiData.set_feature("brace_live", null)
 	hud.queue_free()
 	await process_frame
 	UiSettings.keys_for = ["", ""]
@@ -8282,6 +8316,20 @@ func _minimal_hud_rules() -> void:
 		hud.advance(1.0 / 60.0)
 		await process_frame
 	_ok(hud._l_crown.sig == null and hud._l_beat.sig == null and hud._l_tug.sig == null and hud._l_struggle.sig == null and hud._l_you.sig == null, "minimal hud: the crown, the beat ring, the tug, the finisher's rings and the YOU label draw nothing")
+	# Rendering holds a head flash back while crown_up says a ring is up: it must say no when none is drawn.
+	hud.set_option("crown_always", false)
+	hud.consume({"type": "region_stage", "actor": 0, "region": "arms", "stage": 2})
+	hud.advance(0.05)
+	var popped: bool = hud.hub.crown_up(0)
+	var up_min: bool = hud.crown_up(0)
+	UiData.set_feature("minimal_hud", false)
+	var up_full: bool = hud.crown_up(0)
+	hud.set_option("show_crown", false)
+	var up_off: bool = hud.crown_up(0)
+	hud.set_option("show_crown", true)
+	hud.set_option("crown_always", true)
+	UiData.set_feature("minimal_hud", true)
+	_ok(popped and not up_min and up_full and not up_off, "minimal hud: head flashes do not wait for a ring that is not drawn: crown_up is false under minimal_hud and with the ring off, true when it is drawn (popped %s, then %s %s %s)" % [popped, up_min, up_full, up_off])
 	_ok(hud._l_damage.sig == null and hud._l_strip_base.sig == null and hud._l_strip_marks.sig == null and hud._l_ring.sig == null, "minimal hud: the damage chip, the planet strip and the ring map are not in play")
 	var words_min: String = await _plate_words(hud)
 	var wl := words_min.to_lower()

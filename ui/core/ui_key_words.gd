@@ -1,5 +1,5 @@
 class_name UiKeyWords
-## The keyboard versions of the lines that name controller buttons (Game Design, docs/design/keyboard-wording.md; the shared keyboard's beam push is Controls' answer): templates with action
+## The keyboard versions of the lines that name controller buttons (Game Design, docs/design/keyboard-wording.md, with its "UI's five gaps"; the shared keyboard's rules are Controls'): templates with action
 ## tokens ({mode}, {strike}, ...) filled from the player's own layout as it is played, so a remap, the swapped layout and the shared keyboard print the right keys. The words are in
 ## ui/data/terms.json (prompt.*). Pad and touch wording is untouched. Reads only.
 
@@ -24,8 +24,13 @@ static func is_shared(layout: String) -> bool:
 ## A template (a terms.json path) filled with a layout's keys.
 static func fill(path: String, layout: String, slot: int = 0) -> String:
 	var tk: Dictionary = tokens(layout, slot)
-	if path == "prompt.teach_fire_back_keys" and is_shared(keyboard_layout(layout, slot)):
-		tk["strike"] = tk["strike_key"]   # the doc's line on a shared keyboard is "E + B: fire back": the strike key's name alone
+	if is_shared(keyboard_layout(layout, slot)):
+		if path == "prompt.teach_fire_back_keys":
+			tk["strike"] = UiData.fmt("prompt.keys_toward", {"key": str(tk["strike_key"])})   # "E + B toward them: fire back", the short form
+		elif path == "prompt.keys_howto_beam":
+			path = "prompt.keys_howto_beam_shared"   # one strike key: held toward them, and let go of it to fire
+		elif path == "prompt.teach_beam_keys":
+			path = "prompt.teach_beam_keys_shared"   # names the key to let go of: letting go of the movement key moves the aim instead
 	return UiData.fmt(path, tk)
 
 
@@ -42,10 +47,15 @@ static func tokens(layout: String, slot: int = 0) -> Dictionary:
 	var strike: Array = _codes(p, "strike", "")
 	if strike.size() == 4:   # four direction keys strike
 		out["strike"] = UiData.t("prompt.keys_an_arrow") if _arrows(strike) else UiData.fmt("prompt.keys_one_of", {"keys": _joined(strike, " ")})
-		out["strike_keys"] = UiData.t("prompt.keys_arrow_keys") if _arrows(strike) else UiData.fmt("prompt.keys_named_keys", {"keys": _joined(strike, " ")})
-	else:   # one strike key, with the movement keys it is held with
-		out["strike"] = UiData.fmt("prompt.keys_with_direction", {"key": str(out["strike_key"])})
+		out["strike_keys"] = UiData.t("prompt.keys_arrow_keys") if _arrows(strike) else _joined(strike, " ")
+	else:   # one strike key: it fires where the held movement key points, so the line names the two that can point at them
+		var side: Array = [move[1], move[3]] if move.size() == 4 else ["", ""]   # the move binding lists up, left, down, right
+		out["strike"] = UiData.fmt("prompt.keys_with_direction", {"key": str(out["strike_key"]), "left": _joined([side[0]], ""), "right": _joined([side[1]], "")})
 		out["strike_keys"] = UiData.t("prompt.keys_strike_key")
+	var release: Array = _codes(p, "context", "")   # on "Attack keys" the action key lets go of a struggle push
+	out["release"] = _joined(release, " + ")
+	if release.size() == 1 and (str(release[0]) == "Comma" or str(release[0]) == "Period"):
+		out["release"] = UiData.fmt("prompt.keys_the", {"key": str(out["release"])})   # "the comma lets go"
 	return out
 
 
@@ -82,13 +92,30 @@ static func _joined(codes: Array, sep: String) -> String:
 	return sep.join(out)
 
 
-## The Settings help of a row that names buttons, in keys; "" for a row that has no keyboard version.
+## The Settings help of a row that names buttons, in keys; "" for a row that has no keyboard version. Player two's rows (`_p2`) name player two's own keys.
 static func setting_help(key: String, layout: String, slot: int) -> String:
-	match key:
+	var two: String = "_p2" if key.ends_with("_p2") else ""
+	match key.trim_suffix("_p2"):
 		"struggle_push":
-			return fill("prompt.keys_help_struggle_shared" if is_shared(layout) else "prompt.keys_help_struggle", layout, slot)
+			return fill(("prompt.keys_help_struggle_shared" if is_shared(layout) else "prompt.keys_help_struggle") + two, layout, slot)
 		"brace_style":
-			return fill("prompt.keys_help_brace", layout, slot)
+			return fill("prompt.keys_help_brace" + two, layout, slot)
+	return ""
+
+
+## A Settings choice's name on a keyboard, where the controller's names a stick, a button or a flick; "" for any other choice.
+static func choice_word(key: String, value: String, layout: String, slot: int) -> String:
+	match key.trim_suffix("_p2"):
+		"struggle_push":
+			if value == "stick":
+				return str(tokens(layout, slot)["strike_keys"])   # there is no right stick: the keys that strike
+			if value == "face":
+				return UiData.t("prompt.keys_attack_keys")
+		"brace_style":
+			if value == "flick":
+				return UiData.t("prompt.keys_choice_tap")
+			if value == "press":
+				return UiData.t("prompt.keys_choice_key_only")
 	return ""
 
 

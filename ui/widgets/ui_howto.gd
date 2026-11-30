@@ -62,7 +62,7 @@ static func page_index(id: String) -> int:
 
 
 ## How to play lines that name controller buttons in their text (no `action` to draw glyphs for): the item's icon, and its keyboard template (docs/design/keyboard-wording.md).
-const HOWTO_KEYS := {"stance5_0": "prompt.keys_howto_stance", "rh_brace": "prompt.keys_howto_brace", "rh_beam": "prompt.keys_howto_beam"}
+const HOWTO_KEYS := {"stance5_0": "prompt.keys_howto_stance", "rh_beam": "prompt.keys_howto_beam"}
 
 
 ## The geometry of page `page_i` for a viewport: {card, title, close, back, next, dots, items[], cs, fits, tm, ...}. `device` is the
@@ -183,8 +183,8 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 			continue   # a pointer to the next page, not a notice: left out in the narrowest column once the page would not fit (a phone held upright; RL-265's longer licence line)
 		if icon_name == "rh_vanish" and not UiData.feature("vanish_live"):
 			continue   # the vanish is off the first press (it is only the dodge today): no line for it
-		if icon_name.begins_with("rh_") and (not UiData.feature("right_hand") or device == "kbd" or touch):
-			continue   # a line about the controller's right-hand attacks: only while Controls' switch is on, and only for a controller
+		if icon_name.begins_with("rh_") and (not UiData.feature("right_hand") or touch or (device == "kbd" and not HOWTO_KEYS.has(icon_name))):
+			continue   # a line about the right-hand attacks: only while Controls' switch is on, never on touch, and on a keyboard only the lines with keyboard words (the beam; the keyboard's own Brace row says the brace)
 		if it.has("action") and UiHints.RIGHT_HAND_ACTIONS.has(str(it["action"])) and not UiData.feature("right_hand"):
 			continue   # the right-hand attacks' lines are there only while Controls' switch is on, whatever the layout says
 		if it.has("action") and ["strike", "strike_mirror"].has(str(it["action"])):

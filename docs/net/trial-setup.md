@@ -35,14 +35,16 @@ With `NetBot.trial`, a bot also presses A about one tick in thirty, from a rando
 - **Injection timing.** All from tick 120, with a checkpoint still to come.
   - A stream's change and flee's go in two ticks before the first checkpoint where what they change is there both then and at the checkpoint. Injected earlier, a stream can end before the checkpoint, and the change heals.
   - The bots' ballistic shots are charged shots at close range that live 1 to 5 ticks, so none spans a checkpoint. That injection goes at a shot's first live tick and turns it back, and the change reaches the checkpoint through what the shot hits.
+- **Negative control.** Only the trial's own rows: a digest without the beam stream and one without the beam in space must each miss their change. The other rows (the blind injections, the stale guess, and the rest-, marks- and floor-blind digests) are the default and field setups' controls, which CI runs on their own.
 
-## Seed 2, 900 ticks
+## Seed 2: 900 ticks for rollback, 720 for desync
 
-The CI rows play seed 2 for 900 ticks. The bots (delay 2, with the trial's A presses) produce, in order:
+The CI rows play seed 2: the rollback row 900 ticks (its control 600), the desync rows 720, which still reach every injection's checkpoint and cost a fifth less. The bots (delay 2, with the trial's A presses) produce, in order:
 - by tick 600: a stream, two reaches for a catch, a clinch, a throw and two ballistic shots;
-- by tick 900: two streams and three ballistic shots.
+- by tick 720: a second stream, the one live at the 660 checkpoint;
+- by tick 900: a third ballistic shot.
 
-The checkpoints that catch the desync injections are 180 (flee's wind), 240 (a ballistic shot) and 660 (a stream).
+The checkpoints that catch the desync injections are 180 (flee's wind), 240 (a ballistic shot) and 660 (a stream, and the trial beam's reach).
 
 ## The stream and the digest
 
@@ -50,6 +52,10 @@ Before PROTO 7 the digest read only how many beams there are. A change to a live
 
 Since PROTO 7 the digest reads a beam stream's state and segments, on a beam with segments only, so main's matches digest as before. `desync_check --setup=trial` injects a stream's newest segment, and its negative control's stream-blind digest must miss it.
 
-## Not covered: the beam trial's own fields
+## The beam trial's own fields
 
-`SimHash` doesn't hash the beam trial's fields on `Beam`: `sv`, `hw`, `stage`, `touched`, `dealt`, `whole`, `holdT`, `hitAny`, `passed`, `clashing`, `off`, `reachS`. Rollback copies them by reflection, so a restore keeps them. But a divergence that lives only in them shows nowhere until it reaches a hashed field. They belong in `SimHash`'s beam block, behind `sv > 0` so main's beams hash as before. The digest would then take them the same way.
+Simulation's beam-hash put the beam trial's 12 fields on `Beam` into `SimHash` (`SimHash.BEAM_SPACE`: `sv`, `hw`, `stage`, `touched`, `dealt`, `whole`, `holdT`, `hitAny`, `passed`, `clashing`, `off`, `reachS`), on a trial beam only (`sv > 0`), so main's beams hash as before.
+
+Since PROTO 8 the digest reads them the same way. A divergence that lives only in them is caught at the next checkpoint, not once it reaches a fighter.
+- `desync_check --setup=trial` changes a trial beam's reach (`reachS`). It is set when the beam fires, and after that only a stream's segment reads it, at the end of its reach, so the change stays in the beam's own fields.
+- Its negative control's space-blind digest must miss that change.
