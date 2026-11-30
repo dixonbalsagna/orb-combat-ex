@@ -604,7 +604,7 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 		# The store's marks less the sum the vertex stage's bowls draw (A1 clipping): grooves and lips, through World's one formula, float64 throughout.
 		var pp: PackedFloat64Array = WorldStore.parts(_S, dp[0], dp[1], dp[2])
 		h += WorldStore.combine(pp[0], pp[1], pp[2]) - pp[0]
-	if _job_recs and _job_wet and place_w < 0.5:
+	if _job_recs and _job_wet and (place_w < 0.5 or _has_pads):   # with World's lots a place's ground is in the records and recordWater reads it: no band to keep the water out of (it hid every lake near a town)
 		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h)
 	if place_w > 0.5:
 		var pn: String = WorldBiomes.biomeAt(px)
@@ -678,7 +678,7 @@ func water_top(d: Vector3) -> float:
 			if ws.is_empty():
 				return -1.0e9
 			var q: int = clampi(int((pt - float(j)) * float(CELLS) + 1.5), 0, TEX - 1) * TEX + clampi(int((ps - float(i)) * float(CELLS) + 1.5), 0, TEX - 1)
-			return h + ws[q] if ws[q] > 0.0 else -1.0e9
+			return float((_hs[lay] as PackedFloat32Array)[q]) + ws[q] if ws[q] > 0.0 else -1.0e9   # the node's own ground and depth, as the sheet draws them
 	return -1.0e9
 
 

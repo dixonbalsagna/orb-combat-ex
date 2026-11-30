@@ -1,6 +1,6 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-11-30)
 
-307 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **226 run in CI**, 24 more run in the landing gate only, 2 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+313 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **232 run in CI**, 24 more run in the landing gate only, 2 are deliberately not run (reason given), **55 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -13,7 +13,7 @@
 | sim/core/tools | 19 | 15 | 0 | 0 | 4 |
 | sim/director/tools | 52 | 14 | 1 | 0 | 37 |
 | sim/input/test | 49 | 48 | 1 | 0 | 0 |
-| sim/world/tools | 98 | 98 | 0 | 0 | 0 |
+| sim/world/tools | 104 | 104 | 0 | 0 | 0 |
 | tools/l10n | 1 | 0 | 0 | 0 | 1 |
 | tools/userdata | 1 | 1 | 0 | 0 | 0 |
 | ui/tools | 8 | 1 | 1 | 0 | 6 |
@@ -274,6 +274,10 @@
 | sim/world/tools/host_check.gd | CI + gate |  |
 | sim/world/tools/interior_check.gd | CI + gate |  |
 | sim/world/tools/isect_check.gd | CI + gate |  |
+| sim/world/tools/lake_dig_check.gd | CI |  |
+| sim/world/tools/lake_places_check.gd | CI |  |
+| sim/world/tools/lake_pool_check.gd | CI |  |
+| sim/world/tools/lake_shore_check.gd | CI |  |
 | sim/world/tools/lakes_check.gd | CI + gate |  |
 | sim/world/tools/land_check.gd | CI + gate |  |
 | sim/world/tools/landmark_spare_check.gd | CI |  |
@@ -297,7 +301,9 @@
 | sim/world/tools/repeat_check.gd | CI + gate |  |
 | sim/world/tools/ringpick_check.gd | CI + gate |  |
 | sim/world/tools/rivers_check.gd | CI + gate |  |
+| sim/world/tools/sea_level_check.gd | CI |  |
 | sim/world/tools/sea_rules_check.gd | CI + gate |  |
+| sim/world/tools/shore_level_check.gd | CI |  |
 | sim/world/tools/sites_check.gd | CI + gate |  |
 | sim/world/tools/size_check.gd | CI |  |
 | sim/world/tools/skate_check.gd | CI + gate |  |

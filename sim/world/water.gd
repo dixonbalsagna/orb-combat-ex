@@ -236,6 +236,21 @@ static func warmCols() -> int:
 	return int(w.get("cols", 0)) if w is Dictionary else 0
 
 
+static var _seaFar: bool = false   # tests only: the sea's depth from whatever the caller's read is, as before (sea_level_check --negative-control)
+
+
+## A column's fine ground whatever far scope the caller is in (the scope is put back).
+static func _fineBase(S: SimState, i: int) -> float:
+	var held: int = 0
+	while SimField._far > 0:
+		SimField.near()
+		held += 1
+	var h: float = WorldTerrain.baseAt(S, i)
+	for k in range(held):
+		SimField.far()
+	return h
+
+
 ## Terrain changed around column c0 (half width cols) and the lowest ground there is minG: keep the reservoir
 ## columns full, and open a flow window if any of it is below sea level.
 static func touched(S: SimState, c0: int, cols: int, minG: float) -> void:
@@ -254,10 +269,18 @@ static func touched(S: SimState, c0: int, cols: int, minG: float) -> void:
 		for k in range(-cols, cols + 1):
 			var ic: int = (c0 + k + NC) % NC
 			minG = minf(minG, bs[k + wide] + dfm[ic])
+	# The sea's columns: their depth is stored (fire and the aftermaths read it as "wet"). On a field world it is made from the FINE ground: bs may be far (coarse) reads, a dig runs inside SimField.far(), and a depth
+	# made from those stayed on the sea as steps above its level (World, 2026-11-28; sea_level_check). Nor is the choice of columns left to the far read alone: one that already holds water and is sea on the fine ground
+	# is made again too, or the ground this blow moved under it leaves an earlier blow's depth standing.
+	var fine: bool = S.frame != null and not _seaFar
 	for k in range(-cols, cols + 1):
 		var i: int = (c0 + k + NC) % NC
-		if bs[k + wide] < RESERVOIR_BASE:
-			S.water[i] = maxf(0.0, SEA_LEVEL - (bs[k + wide] + dfm[i]))
+		var far_sea: bool = bs[k + wide] < RESERVOIR_BASE
+		if not far_sea and not (fine and S.water[i] > 0.0):
+			continue
+		var g: float = _fineBase(S, i) if fine else bs[k + wide]
+		if far_sea or g < RESERVOIR_BASE:
+			S.water[i] = maxf(0.0, SEA_LEVEL - (g + dfm[i]))
 	if not S.planetRing.is_empty():
 		WorldLakes.refill(S, c0, cols)   # a gen 2 ring's lakes stand flat when their bed is dug
 	if WorldFill.on():

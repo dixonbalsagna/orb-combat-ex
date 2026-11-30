@@ -16,10 +16,13 @@
     "farPeople": false,
     "farAnguish": false,
     "maxFootSlope": 0.7,
+    "lakeMax": 8,
     "indexFrontBH": -2.0,
     "indexBackBH": 45.0,
+    "lakeSpill": true,
     "farReach": 9000,
-    "farShare": 1.0
+    "farShare": 1.0,
+    "lakeDig": { "on": true, "maxDepth": 300, "slope": 0.33, "minNodes": 40 }
   },
   "cache": {
     "enabled": true,

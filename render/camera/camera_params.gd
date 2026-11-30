@@ -69,6 +69,7 @@ const TAU_Y: float = 0.14
 const TAU_Z: float = 0.35
 const CHEST: float = 38.0              # the point followed, above the feet
 const MERGED_TAU: float = 0.2557       # the reference camera's ease: 1 - 0.02^dt
+const M_YJOLT: float = 0.05            # the shared view's height target whose step changes by more than this share of the width in a tick (a body moved at once) is eased to, not led
 const CAM_Y_MIN: float = -3200.0       # below the deepest sea floor (the reference camera's -180 predates the scaled world)
 const CAM_Y_TOP: float = 200.0         # camera y is clamped to CEILING - this
 const PLANE_Y: float = 0.7             # the fighter plane on screen in the reference camera, times vh

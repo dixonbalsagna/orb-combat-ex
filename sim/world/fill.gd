@@ -305,12 +305,19 @@ static func wading(S: SimState, x: float) -> bool:
 	return d < K_WADE
 
 
+static var _shoreFree: bool = false   # tests only: the old reading (shore_level_check --negative-control)
+
+
+## The level of the open water at column i, or NONE. Water over ground that lies below the shore line as the match was laid is the sea's (floodSource's own rule), so it never reads above sea level: a blow's
+## raised apron lifts the shallows and their water for a moment, and a hole beside them must not fill to that (a village bay stood 31 above the sea that way, World 2026-11-28).
 static func _openLevel(S: SimState, i: int) -> float:
 	var NC: int = SimConst.NC
-	if WorldTerrain.baseAt(S, i) < WorldWater.RESERVOIR_BASE:
+	var g: float = WorldTerrain.baseAt(S, i)
+	if g < WorldWater.RESERVOIR_BASE:
 		return WorldWater.SEA_LEVEL
 	if S.water[i] >= WorldWater.MIN_DEPTH:
-		return WorldTerrain.baseAt(S, i) + WorldTerrain.lowD(S)[i] + S.water[i]
+		var lv: float = g + WorldTerrain.lowD(S)[i] + S.water[i]
+		return minf(lv, WorldWater.SEA_LEVEL) if g < WorldWater.SHORE_WET and not _shoreFree else lv
 	return NONE
 
 

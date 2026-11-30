@@ -299,6 +299,8 @@ static func gen(S: SimState, setup: Dictionary) -> bool:
 		S.bDir = bd
 	if P.gen >= 3 and "fieldRecs" in S and not gen.dirs.is_empty() and not lots_laid:   # gen 3: each building's pad, a flat of its own ground height round its footprint (world/field.gd padRecords), after the platforms
 		S.fieldRecs.append_array(WorldField.lotRecords(P, S, gen.buildings, gen.dirs, sl.circ))
+	if P.gen >= 3 and "fieldRecs" in S and not gen.dirs.is_empty():   # no lake over a building (GB-011): after the pads, which the ground is read through
+		WorldWaterRec.drainUnder(S, P, gen.buildings, gen.dirs)
 	var dlist: Array = gen.dlist
 	S.lanes = WorldLanes.build(S, dlist)
 	S.world = SimState.World.new()

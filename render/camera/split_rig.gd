@@ -404,6 +404,7 @@ var _ppx: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # last tick's fi
 var _ppy: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
 var _pmx: float = 0.0
 var _pmy: float = 0.0
+var _pdy_m: float = 0.0   # the shared view's height target's step last tick (its own change is a body moved at once)
 var _solo_decisions: Array = []
 
 var _cur: SplitFrame = SplitFrame.new()
@@ -3290,6 +3291,7 @@ func _snap_merged(S: SimState) -> void:
 	_mz = t.z
 	_pmx = t.x
 	_pmy = t.y
+	_pdy_m = 0.0
 
 
 func _own_zoom_target(S: SimState, i: int) -> float:
@@ -4218,6 +4220,8 @@ func _update_cameras(S: SimState) -> void:
 		var vmy: float = (mt.y - _pmy) / DT
 		if absf(vmx * DT) > 1500.0:
 			vmx = 0.0   # the midpoint's target flipped across the antipode: not a motion
+		if time >= CamParams.SPLIT_LOOK_FROM and absf(vmy * DT - _pdy_m) * _mz / vw > CamParams.M_YJOLT:   # (not the opening: its framing arriving is main's)
+			vmy = 0.0   # the height target jumped in a tick (the sim moved a body at once: a grapple's lock moves him 300 units): eased to, not led into a step
 		var mx_old: float = _mx
 		_mx = SimWrap.wrap(_mx + SimWrap.sdx(_mx, mt.x + vmx * DT * (1.0 - km) / km) * km)
 		_vsm_m += (minf(absf(SimWrap.sdx(mx_old, _mx)) / DT, 60000.0) - _vsm_m) * 0.2
@@ -4234,6 +4238,7 @@ func _update_cameras(S: SimState) -> void:
 		if merge_zoom_limit and not reduced_motion and _merging_now():
 			dzm = minf(dzm, CamParams.MZ_RATE)
 		_mz = exp(log(_mz) + dzm)
+	_pdy_m = mt.y - _pmy
 	_pmx = mt.x
 	_pmy = mt.y
 	if m_held:

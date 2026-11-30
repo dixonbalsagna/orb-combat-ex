@@ -1,0 +1,108 @@
+extends "res://sim/world/tools/check_base.gd"
+# No settled water stands above the sea on an ocean column (World, 2026-11-28; sim/world/water.gd touched). From the repo root:
+#   godot --headless --path . --script res://sim/world/tools/sea_level_check.gd -- [--negative-control]
+# On a field world a dig runs on far (coarse) ground reads, and the sea's depth stored from them stayed on the sea as steps above its level. On every planet of the pool (data/biomes/world.json), on the fight line:
+#   sea      after craters at coasts and in open sea, a trench into the land and a beam's scorch along a coast, with the water settled, no ocean column's surface is above the sea
+#   depth    every depth stored on an ocean column reaches exactly the sea's level from the fine ground (it stays stored: fire and the aftermaths read it as wet)
+#   wet      the ocean columns a blow touched still hold a depth
+#   land     a trench cut from the sea into the land still gets water
+# --negative-control makes the depth from the far read again: the sea and depth rows must fail.
+
+var fails: int = 0
+
+
+func ok(c: bool, what: String) -> void:
+	print("  %s  %s" % ["ok  " if c else "FAIL", what])
+	if not c:
+		fails += 1
+
+
+func _settle(S: SimState) -> void:
+	var n: int = 0
+	while not S.waterWin.is_empty() and n < 6000:
+		WorldWater.step(S)
+		n += 1
+	S.out.fx.clear()
+
+
+# [columns standing above the sea, the highest surface, ocean columns with a stored depth, ocean columns read, stored depths that do not end at the sea's level]
+func _sea(S: SimState) -> Array:
+	var above: int = 0
+	var high: float = 0.0
+	var held: int = 0
+	var seen: int = 0
+	var off: int = 0
+	for i in range(SimConst.NC):
+		if WorldTerrain.baseAt(S, i) >= WorldWater.RESERVOIR_BASE:
+			continue
+		seen += 1
+		var s: float = WorldWater.surfaceAt(S, (float(i) + 0.5) * SimConst.COL)
+		if s > WorldWater.SEA_LEVEL + 0.5:
+			above += 1
+			high = maxf(high, s)
+		if S.water[i] > 0.0:
+			held += 1
+			if absf(WorldTerrain.baseAt(S, i) + WorldTerrain.lowD(S)[i] + S.water[i] - WorldWater.SEA_LEVEL) > 0.5:
+				off += 1
+	return [above, high, held, seen, off]
+
+
+func _init() -> void:
+	var negative: bool = Array(OS.get_cmdline_user_args()).has("--negative-control")
+	if negative:
+		WorldWater._seaFar = true
+	var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/world.json"))
+	var pool: Array = (w.random.pool as Array).map(func(x): return int(x))
+	if not pool.has(int(w.fixed.planet)):
+		pool.append(int(w.fixed.planet))
+	var touch: int = int(w.fixed.touch)
+	for planet in pool:
+		WorldClimate.useGen(3)
+		WorldPlanet.forget()
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 5, {}, {"intro": false, "planet": planet, "touch": touch, "planetGen": 3})
+		S.out.fx.clear()
+		var NC: int = SimConst.NC
+		var coasts: Array = []   # [the land column next to the sea, +1 or -1 toward land]
+		for i in range(NC):
+			var here: bool = WorldTerrain.baseAt(S, i) < WorldWater.RESERVOIR_BASE
+			var there: bool = WorldTerrain.baseAt(S, posmod(i + 1, NC)) < WorldWater.RESERVOIR_BASE
+			if here != there:
+				var land: int = posmod(i + 1 if here else i, NC)
+				if coasts.is_empty() or absi(land - int(coasts[-1][0])) > 60:
+					coasts.append([land, 1 if here else -1])
+		var before: Array = _sea(S)
+		if coasts.is_empty() or before[3] == 0:
+			print("  planet %d: no sea on the line, skipped" % planet)
+			SimCore.dispose(S)
+			continue
+		var blows: int = 0
+		var landWet: int = -1
+		for k in range(mini(coasts.size(), 6)):
+			var c: Array = coasts[k]
+			var xc: float = (float(c[0]) + 0.5) * SimConst.COL
+			var inland: float = float(c[1]) * SimConst.COL
+			WorldCrater.dig(S, SimWrap.wrap(xc + 12.0 * inland), 25.0, null, "impact", 0.0, 1.0)
+			WorldCrater.dig(S, SimWrap.wrap(xc - 40.0 * inland), 25.0, null, "impact", 0.0, 1.0)
+			blows += 2
+			if k == 0:
+				var dry: Array = []
+				for j in range(1, 40):
+					var col: int = posmod(int(c[0]) + int(c[1]) * j, NC)
+					if S.water[col] < WorldWater.MIN_DEPTH:
+						dry.append(col)
+				WorldCrater.carveSegment(S, SimWrap.wrap(xc - 20.0 * inland), SimWrap.wrap(xc + 30.0 * inland), 120.0, false, 0.0)
+				_settle(S)
+				landWet = dry.filter(func(col): return S.water[col] >= WorldWater.MIN_DEPTH).size()
+				for j in range(20):
+					WorldCrater.scorch(S, SimWrap.wrap(xc + float(j - 10) * 60.0), 3.0, "GLASS TRENCH", null, NAN, [0.8, 1.3])
+				blows += 2
+			_settle(S)
+		var after: Array = _sea(S)
+		ok(after[0] == 0, "planet %d sea: %d of %d ocean columns above the sea after %d blows (highest %.2f; %d before any)" % [planet, after[0], after[3], blows, after[1], before[0]])
+		ok(after[4] == 0, "planet %d depth: %d stored sea depths do not end at the sea's level" % [planet, after[4]])
+		ok(after[2] > 0, "planet %d wet: %d ocean columns hold a depth" % [planet, after[2]])
+		ok(landWet > 0, "planet %d land: the trench from the sea wetted %d land columns that were dry" % [planet, landWet])
+		SimCore.dispose(S)
+	print("SEALEVEL: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
+	end_check(0)

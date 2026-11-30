@@ -736,6 +736,13 @@ static func applyRecords(S, qx: float, qy: float, qz: float, h: float, planet = 
 			var bl: Array = WorldWaterRec.riverBed(P, rec, qx, qy, qz)
 			if not bl.is_empty() and float(bl[0]) < out:
 				out = float(bl[0])
+		elif kind == "lake" and (rec.has("dug") or bool(rec.get("tight", false))):   # GW2: the lake's bowl (plans.lakeDig) is cut, and a spill lake's creased shore cells filled (GB-011), before the pads and the water read the ground
+			if P == null:
+				P = WorldPlanet.make(int(S.planetRing.seed))
+			if rec.has("dug"):
+				out = WorldWaterRec.dugGround(of(P), rec, qx, qy, qz, out)
+			if bool(rec.get("tight", false)):
+				out += WorldWaterRec.shoreFill(of(P), rec, qx, qy, qz, height(P, qx, qy, qz))
 	if padW > 0.0:   # the pads: toward their weighted mean height, by the smaller of one and the total weight (one pad: its height inside its footprint exactly; two overlapping: their weighted mean, smooth, whatever the order)
 		out += (padWH / padW - out) * minf(1.0, padW)
 	return out

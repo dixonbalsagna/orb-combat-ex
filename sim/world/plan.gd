@@ -38,7 +38,17 @@ static func everywhere() -> bool:
 ## The most the ground may depart from a straight slope between a free building's centre and a corner of its plan footprint (plans.maxFootSlope, units; 0 or less: no limit). A building over a cliff or a step of another record
 ## is not laid (like one in the sea): its underside would show (docs/world/lot-gap.md). A smooth slope, however steep, passes: the lot's tilt and the view's plinth answer that. `footSlopeOverride` (a test's) is used when it is 0 or more.
 static var footSlopeOverride: float = -1.0
+static var lakeMaxOverride: float = -2.0       # tests only: -2 the data's plans.lakeMax, else this
+static var digCornersOff: bool = false         # tests only: the dug lakes' eight-corner test of a building's footprint off (the negative control of lake_dig_check's buildings row)
 static var shiftBucketOverride: bool = false   # tests only: the memo key as it was (the shift to the nearest 8 units), so a check can show the fault the exact key removed (cache_warm_check --negative-control)
+
+
+## How deep a lake's or a river's water may stand over a building's base before the building is not laid (units; plans.lakeMax, -1 or no key: off, today). A place laid on a lake's bed is a town under water: with everywhere
+## on, free places are laid on the planet and the lakes are records, so the planet's towns stood in them (docs/world/lake-places.md).
+static func lakeMax() -> float:
+	if lakeMaxOverride > -1.5:
+		return lakeMaxOverride
+	return float(WorldField.data().get("plans", {}).get("lakeMax", -1.0))
 
 
 static func maxFootSlope() -> float:
@@ -451,10 +461,19 @@ static func layFree(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionar
 	var kept: Array = []
 	var gmax: float = maxFootSlope()
 	var cliffed: int = 0
+	var drowned: int = 0
+	var lake_max: float = lakeMax()
+	var dig_corners: bool = lake_max >= 0.0 and not digCornersOff and WorldWaterRec.spillOn() and not WorldWaterRec.digCfg().is_empty()   # only where the dig is on: with it off the places are exactly what they were
 	for e in geo.b:
 		var q: Array = pointOf(P, id, yaw, float(e.x) - float(geo.xc), float(e.z))
 		var g0: float = WorldField.applyRecords(S, q[0], q[1], q[2], WorldField.heightBake(P, q[0], q[1], q[2]), P)
 		if g0 < WorldTerrain.TRIM_G:
+			continue
+		if lake_max >= 0.0 and WorldField.recordWater(S, q[0], q[1], q[2], g0, P) > lake_max:   # under a lake's or a river's water: not laid
+			drowned += 1
+			continue
+		if dig_corners and _cornersDrowned(S, P, id, yaw, float(e.x) - float(geo.xc), float(e.z), 0.5 * float(e.w), 0.5 * float(e.d), lake_max):   # a dug lake's shore is a slope and the pad is flat across the footprint: the centre alone can read dry while a corner stands deep
+			drowned += 1
 			continue
 		if gmax > 0.0 and _overhangs(S, P, id, yaw, float(e.x) - float(geo.xc), float(e.z), 0.5 * float(e.w), 0.5 * float(e.d), g0, gmax):
 			cliffed += 1
@@ -470,7 +489,19 @@ static func layFree(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionar
 		b["u"] = float(e.x) - float(geo.xc)
 		b["v"] = float(e.z)
 		kept.append(b)
-	return {"buildings": kept, "dist": geo.dist, "yaw": yaw, "cliffed": cliffed}
+	return {"buildings": kept, "dist": geo.dist, "yaw": yaw, "cliffed": cliffed, "drowned": drowned}
+
+
+## Is the water over any of eight points on the circle round the footprint's centre (the half diagonal: the footprint turned to any line has its corners on it) deeper than `lake_max`? The same points as _overhangs.
+static func _cornersDrowned(S: SimState, P: WorldPlanet.Planet, id: int, yaw: float, u: float, v: float, hw: float, hd: float, lake_max: float) -> bool:
+	var r: float = sqrt(hw * hw + hd * hd)
+	var q4: float = SimMathx.f64("3fe921fb54442d18")   # pi/4 from its bits
+	for k in range(8):
+		var qc: Array = pointOf(P, id, yaw, u + r * SimDetMath.cos(float(k) * q4), v + r * SimDetMath.sin(float(k) * q4))
+		var gc: float = WorldField.applyRecords(S, qc[0], qc[1], qc[2], WorldField.heightBake(P, qc[0], qc[1], qc[2]), P)
+		if WorldField.recordWater(S, qc[0], qc[1], qc[2], gc, P) > lake_max:
+			return true
+	return false
 
 
 ## Is the ground steeper than `slope` (rise over run) between the footprint's centre and any of eight points on the circle round it (radius r, the half diagonal: a footprint turned to any line has its corners on it)? Read from
