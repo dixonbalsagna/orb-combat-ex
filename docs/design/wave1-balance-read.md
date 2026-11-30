@@ -1,0 +1,88 @@
+# Wave 1 balance read: proposals (Game Design, 2026-11-30)
+
+From QA's interim read of wave 1 (computer against computer, switches off against all five on, 24 matches a cell), as the EP relayed it. This is paper: each proposal names the data key, the value and why. Encounter or Simulation builds after. **(G)** marks a value with no reading behind it. Every proposal sits behind a switch that is already off on main, so the golden doesn't move.
+
+## 1. Struggles are decided before they start
+
+**What the code does** (`sim/director/beam.gd`):
+- **The head start reads energy left.** `_power` (lines 259-261) is tier × 10 + ki × 0.35 + menace + flow. A bigger beam spent more ki, so its fighter has less power and starts behind. QA's reading is right.
+- **Both holding, the point slides to the power leader.** `_holdStep` (lines 506-507) moves the point `hold` (0.03) every pulse toward whoever has more of that same power. It runs on the two count-in pulses too, so over 8 pulses that's 0.24, on top of a head start of up to 0.15. The computer on Hard always holds (`aiHold` hard 1, medium 0.5), and two computers at the same hit rate cancel each other's surges. So the start plus the slide decide: 91 of 92 on Hard.
+- **A time-out is decisive by a hair.** Past `drawBand` (0.015) of the middle, the side the point is on wins, decisively (lines 660-668).
+
+**Proposals.** All are in `interrupts.json` `beamPlays.space.struggle`, so the old struggle stays as it is. Encounter builds them.
+
+| # | Key | Today | Proposed | Why |
+| :--- | :--- | :--- | :--- | :--- |
+| S1 | `power` (new) | ki left counts 0.35 a point | `{"tier": 10, "stage": 8, "kiLeft": 0}`; menace and flow as today | Power reads what was fired. `stage` is the beam's own stage (`DirBeamMove.fired`, 1 to 3); a signature's or the computer's beam counts 3 (G). At the same tier, a stage-3 beam starts 0.08 ahead of a stage 1, and a tier more adds 0.05 |
+| S2 | `holdBoth` (new) | both holding, the point slides `hold` toward the power leader | `0`: both holding, the point stays | Power has had its say at the start. Holding still pushes 0.03 a pulse against a rival who doesn't hold, so the hold is the steady push and the pulses are the swing |
+| S3 | `holdInCountIn` (new) | the hold moves the point on the count-in pulses | `false` | Nothing moves before anyone can surge. Surges already do nothing in the count-in |
+| S4 | `headMax` | 0.15 (from `beamStruggle`) | `0.10` | The biggest head start is one plain surge, so one pulse won more than the rival undoes it |
+| S5 | `drawBand` | 0.015 | `0.05` | A time-out within 0.05 of the middle detonates: both are thrown back, and nothing is decisive. Half a surge clears it, so pushing still decides close ones; a sliver of head start doesn't |
+
+**What this should read as (G):**
+- the side ahead at the start wins 60 to 70% on Hard, and 55 to 65% elsewhere;
+- the bigger beam wins 60% or more where stages differ;
+- time-outs fall from about 90% to about 65%, with a quarter of those detonating.
+
+**QA's rows after the build:**
+- side-ahead win share 70% or less at every level;
+- bigger beam 55% or more where stages differ;
+- a script that surges sharp on every pulse beats Hard in 50% or more of struggles from an even start;
+- the old struggle (trial off) unchanged.
+
+**Levers:**
+- `holdBoth` 0.01 toward the power leader, if power reads too weak;
+- `drawBand` 0.03, if too many detonate.
+
+## 2. Runners on the brink
+
+**Is the wind rule reaching the computer? No, for two reasons:**
+- The wind is spent only by flat-out flight (`sim/core/flee.gd:258`: the dash held).
+- The computer's escape backs away without the dash (`sim/director/ai.gd:249-254`, kept since ADR 0008 because the dash made pursuits long). The escape stance flies at 1.35 times (`fighter.gd:617`): 430 × 1.35 = 580, and more as the tier's speed step rises. So it opens the gap (600) and turns its back without spending any wind.
+
+**Why the brink computer runs so much:** below 0.3 vitality its stance pick weighs escape 3.2 against press 1.0, guard 1.6 and evade 1.2 (`ai.json` `stance.escape.hurt`). That's about 46% of its picks, and with the flee rules a turned back on the brink opens its own brink (F6).
+
+**Is F7's 0.05 contest right? Yes. It never applies, and that's as ruled:**
+- The catch is marked decisive while the back is still turned (`data.gd:165`, `melee.gd:414-416`).
+- A caught runner's back turns round 12 ticks later (`turnTicks`; `flee.gd:254-256` counts down inside the exchange too), before the finisher's contest. Turning round restores 0.30, my ruling of 2026-11-29.
+- So "no KO on a turned back" is expected. The price of running is the opening, the decisive catch, no guard and the core wear, not a near-certain finisher. The 0.05 stays for the rare finisher that starts before the turn ends.
+
+| # | Key | Today | Proposed | Why | Builds |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| R1 | `ai.json` `levels.*.brinkEscape` (new; replaces `stance.escape.hurt` while he's on the brink with the flee rules on) | 3.2, every level | Easy 1.6, Medium 0.8, Hard 0.4 (G) | Escape's share of picks on the brink falls from about 46% to about 30, 17 and 9%. A fighter on the brink fights for it. Running becomes a rare panic, likeliest on Easy, where it reads and can be punished | Encounter |
+| R2 | `vitals.json` `stamina.openPerSec` (new) | opening the gap at plain speed spends nothing | 4 a second (G); flat out keeps 6 | Opening the gap is what the wind prices, flat out or not. About 25 s of running winds him; a short run rests back. M2's row (the trailing fighter winded 15% or less) still holds | Simulation |
+
+**What this should read as (G):** openings that come from running fall from 76% to about 30% on Easy, 20% on Medium and 10% on Hard. The computer is winded in some long runs.
+
+**QA's rows:**
+- the share of finisher openings from a turned back, by level;
+- winded computers per match, more than 0 and within M2's 15%;
+- F6's row: finished within 60 s of the brink in 9 of 10 or more.
+
+**Levers:**
+- `brinkEscape` up a step if Easy loses its panic;
+- `openPerSec` 3 if winded runs pass 15%.
+
+## 3. Length (over 360 to 480 s at every level, both ways)
+
+Today's wear grows faster from 8:00 (`overtime`), and the finisher's contest tilts from 8:00 (`CONTEST_TILT_AT`). Both start at the band's top, so a match has nothing pushing it to finish inside the band. The proposals are in order, soft costs first. Each one only bites a match that has already run long.
+
+| # | Key | Today | Proposed | Why | Builds |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| L1 | `wounds.json` `overtime.startTicks`, `perMin` (and the fighters' own copies) | 28800 (8:00), 0.25 | 21600 (6:00), 0.40 (G) | Wear runs 1.4 times faster a minute past 6:00, and 1.8 times at 8:00. Short matches don't change | data, Simulation's files |
+| L2 | `finishers.json` `contest.tiltAt` (new, in place of `exchange.gd`'s `CONTEST_TILT_AT` 480) | 480 s | 360 s | The finisher gets harder to break from 6:00, 0.10 a minute, as now | Encounter |
+| L3 | `wounds.json` `fade.breath` | 100 | 60 (G) | Less wear heals in quiet spells, so a lull doesn't undo a lead | data |
+| L4 | `wounds.json` `wearPerDamage` | 225 | 250 (G), **only if L1 to L3 fall short** | It shortens every match, including the ones already in the band | data |
+
+- **Easy at about 670 s** is two weak computers, and 56 of 60 reach the cap. The human's experience is a scripted player against Easy, which was in the band (368 and 340 s, `docs/qa/readings/combat-baseline.md`). Read Easy's length with the scripted player first.
+- **What this should read as (G):** L1 and L2 take 60 to 90 s off a 600 s match.
+- **Effects from flags 1 and 2:** S5 adds detonations, which aren't decisive, so matches run longer. R1 cuts long chases, so they run shorter. Read length after flags 1 and 2.
+- **QA's row:** median length in 360 to 480 s at Medium and Hard, both ways. Easy is read with the scripted player.
+
+## 4. Destruction (down 60 to 80% on Easy and Medium with the switches on)
+
+I'm waiting for QA's isolation. My guess, untested, is flag 1:
+- With 87 to 95% of struggles ending on time, almost no struggle ends in an overwhelm. An overwhelm is the ending that launches the loser along the beam and carves (`beam.gd:634-644`).
+- A time-out does a share of damage with no launch and no carve.
+- World's meeting point (`struggle-meet`) stops both beams at their fronts.
+- So S2 to S5 may bring some of the destruction back. Read destruction after flag 1 before touching any destruction number.
