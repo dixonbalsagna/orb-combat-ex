@@ -1,0 +1,62 @@
+collapse-reduced and fore-relief (Rendering, 2026-11-30), the EP's item from Tools' bisect (eeb227bd). Main 1f401fbe (nf0) exported; Tools' collapse clip, seed 12345, Reduce flashing, ticks 0-300 at 1024x768 (the worst reading's size), read by the analyser and traced with its own detector and pooling (fore-relief-collapse/fr_pool.js, fr_mask.js). Relief on is main; off is ?noforerelief=1. The trial: frk = nf0 + fore_k.py (a scratch ?foretonek=K word, never in the repo).
+
+== relief on (main) against off
+nf0 import errors 0, export errors 0; pck yes
+fr_on: 300 frames
+   scale 1: fr_on (reduced)               300  1024x768      1.5    0       1.5      1.5     0/3     0  PASS
+   scale 2: fr_on (reduced)               300   512x384      1.5    0       1.5        1     0/3     0  PASS
+fr_off: 300 frames
+   scale 1: fr_off (reduced)              300  1024x768      0.5    0       0.5      0.5     0/1     0  PASS
+   scale 2: fr_off (reduced)              300   512x384      0.5    0       0.5      0.5     0/1     0  PASS
+events, relief on: 63+4.0x, 95-1.7x, 98+4.0x, 183+4.0x, 239+3.5x, 298-1.3x
+events, relief off: 63+4.0x, 97+4.0x, 183+4.0x, 239+2.2x, 248+2.7x, 278+1.0x
+frames differ only below y 510 (the near ground), 260 of 300 frames
+
+== the analyser's runs, ticks 93-96 (fr_pool.js): on, tick 95 is led by down (41,449 against 38,027), the down run pools to a 36,376 px window (threshold 21,824): the event; off, tick 95 is led by up (38,679 against 10,105) and the down run ends at 12,094
+tick 95, pixels that began darkening (fr_mask.js): relief on 7,721 above y 510 and 33,728 below; off 7,735 and 2,370
+the near road at (150, 640), Y by tick: on 0.165 (78-86), 0.078 (90), 0.061 (94); off 0.095 (78-90), 0.061 (94): the lit faces of the near ground give way to the road as the camera moves, 0.104 on, 0.034 off
+
+== the trial (FORE_TONE_K: the share of the one tone in front of the fighter plane)
+# fore-relief trial (Rendering, 2026-11-30): frk = nf0 + fore_k.py (sha1 57e7d300)
+fore tone trial switch
+frk import errors 0, export errors 0; pck yes
+built; waiting for cs4done
+k055 (K 0.55): 300 frames
+   scale 1: k055 (reduced)                300  1024x768      1.5    0       1.5      1.5     0/3     0  PASS
+   scale 2: k055 (reduced)                300   512x384      1.5    0       1.5        1     0/3     0  PASS
+   events: 63+4.0x, 95-1.7x, 98+4.0x, 183+4.0x, 239+3.5x, 298-1.3x
+   tick 93: up 12577, down 11827, led by up | up run 516617 px, window 87296 (thr 21824)
+   tick 94: up 27017, down 35732, led by down | down run 35732 px, window 12359 (thr 21824) | up run ends
+   tick 95: up 38027, down 41449, led by down | down run 77181 px, window 36376 (thr 21824)
+   tick 96: up 38146, down 27633, led by up | down run ends | up run 38146 px, window 9195 (thr 21824)
+   tick 97: up 54725, down 18031, led by up | up run 92871 px, window 21564 (thr 21824)
+   tick 98: up 56776, down 21911, led by up | up run 147938 px, window 36273 (thr 21824)
+   tick 99: up 42449, down 38845, led by up | up run 187299 px, window 43871 (thr 21824)
+   near road (150, 640): 78:0.165 82:0.165 86:0.165 90:0.078 94:0.061
+   control against fr_on (main, no switch): 0 of 300 frames differ at all
+k060 (K 0.60): 300 frames
+   scale 1: k060 (reduced)                300  1024x768      0.5    0       0.5      1.5     0/1     0  PASS
+   scale 2: k060 (reduced)                300   512x384      0.5    0       0.5        1     0/1     0  PASS
+   events: 63+4.0x, 97+4.0x, 183+4.0x, 239+3.5x, 298-1.3x
+   tick 93: up 12625, down 11736, led by up | up run 516373 px, window 87296 (thr 21824)
+   tick 94: up 27024, down 35739, led by down | down run 35739 px, window 12359 (thr 21824) | up run ends
+   tick 95: up 41352, down 23785, led by up | down run ends | up run 41352 px, window 10590 (thr 21824)
+   tick 96: up 38814, down 19165, led by up | up run 80166 px, window 18616 (thr 21824)
+   tick 97: up 52942, down 19022, led by up | up run 131115 px, window 28508 (thr 21824)
+   tick 98: up 58637, down 22363, led by up | up run 186087 px, window 40829 (thr 21824)
+   tick 99: up 42426, down 38406, led by up | up run 223238 px, window 47933 (thr 21824)
+   near road (150, 640): 78:0.156 82:0.156 86:0.156 90:0.078 94:0.061
+k065 (K 0.65): 300 frames
+   scale 1: k065 (reduced)                300  1024x768      0.5    0       0.5      1.5     0/1     0  PASS
+   scale 2: k065 (reduced)                300   512x384      0.5    0       1.5        1     0/1     0  PASS
+   events: 63+4.0x, 97+4.0x, 183+4.0x, 239+3.5x, 298-1.3x
+   tick 93: up 12660, down 11717, led by up | up run 516394 px, window 87296 (thr 21824)
+   tick 94: up 27023, down 35704, led by down | down run 35704 px, window 12333 (thr 21824) | up run ends
+   tick 95: up 41645, down 13496, led by up | down run ends | up run 41645 px, window 10802 (thr 21824)
+   tick 96: up 38779, down 16395, led by up | up run 80424 px, window 18687 (thr 21824)
+   tick 97: up 51039, down 17571, led by up | up run 129359 px, window 28358 (thr 21824)
+   tick 98: up 60578, down 21534, led by up | up run 186349 px, window 40705 (thr 21824)
+   tick 99: up 42278, down 37147, led by up | up run 223450 px, window 47893 (thr 21824)
+   near road (150, 640): 78:0.147 82:0.147 86:0.147 90:0.078 94:0.061
+0 capture browsers; 151 registry entries in C:\Users\<user>\AppData\Local\Temp\meridian-captures
+fr2done
