@@ -1,0 +1,46 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+seed 1, 0 after the send, 1 taps, share 0.7: UPPERCUT at 2002, 1 catches; step 0.039, jolt 0.017 (tick 127 opening), size down to 0.097; cuts {  }; player off his picture 0 ticks, rival 0; merged > opening > split
+    row seed 1, 0 after the send, 1 taps, share 0.7: step 0.039 jolt 0.017 off 0 flaps 0
+seed 1, 8 after the send, 1 taps, share 0.7: UPPERCUT at 2002, 1 catches; step 0.044, jolt 0.010 (tick 125 opening), size down to 0.096; cuts {  }; player off his picture 0 ticks, rival 0; merged > opening > split
+    row seed 1, 8 after the send, 1 taps, share 0.7: step 0.044 jolt 0.010 off 0 flaps 0
+seed 1, 20 after the send, 1 taps, share 0.7: UPPERCUT at 2002, 1 catches; step 0.034, jolt 0.017 (tick 75 opening), size down to 0.069; cuts {  }; player off his picture 2 ticks, rival 0; merged > opening > split
+    row seed 1, 20 after the send, 1 taps, share 0.7: step 0.034 jolt 0.017 off 2 flaps 0
+seed 1, 8 after the send, 1 taps, share 0.0: UPPERCUT at 2002, 1 catches; step 0.044, jolt 0.017 (tick 125 opening), size down to 0.096; cuts {  }; player off his picture 0 ticks, rival 0; merged > opening > split
+    row seed 1, 8 after the send, 1 taps, share 0.0: step 0.044 jolt 0.017 off 0 flaps 0
+seed 2, 0 after the send, 4 taps, share 0.7: UPPERCUT at 2002, 1 catches; step 0.043, jolt 0.006 (tick 77 merged), size down to 0.100; cuts {  }; player off his picture 0 ticks, rival 0; merged
+    row seed 2, 0 after the send, 4 taps, share 0.7: step 0.043 jolt 0.006 off 0 flaps 0
+FAIL seed 2, 0 after the send, 4 taps, share 0.7: the chain caught him 1 times
+energy model, base, seed 1, 0 after the send, 1 taps, share 0.7: UPPERCUT at 2002, 1 catches; step 0.039, jolt 0.017 (tick 127 opening), size down to 0.097; cuts {  }; player off his picture 0 ticks, rival 0; merged > opening > split
+    row energy model, base, seed 1, 0 after the send, 1 taps, share 0.7: step 0.039 jolt 0.017 off 0 flaps 0
+energy model, base, seed 1, 8 after the send, 1 taps, share 0.7: UPPERCUT at 2002, 1 catches; step 0.044, jolt 0.010 (tick 125 opening), size down to 0.096; cuts {  }; player off his picture 0 ticks, rival 0; merged > opening > split
+    row energy model, base, seed 1, 8 after the send, 1 taps, share 0.7: step 0.044 jolt 0.010 off 0 flaps 0
+energy model, base, seed 1, 20 after the send, 1 taps, share 0.7: UPPERCUT at 2002, 1 catches; step 0.034, jolt 0.017 (tick 75 opening), size down to 0.069; cuts {  }; player off his picture 2 ticks, rival 0; merged > opening > split
+    row energy model, base, seed 1, 20 after the send, 1 taps, share 0.7: step 0.034 jolt 0.017 off 2 flaps 0
+energy model, base, seed 1, 8 after the send, 1 taps, share 0.0: UPPERCUT at 2002, 1 catches; step 0.044, jolt 0.017 (tick 125 opening), size down to 0.096; cuts {  }; player off his picture 0 ticks, rival 0; merged > opening > split
+    row energy model, base, seed 1, 8 after the send, 1 taps, share 0.0: step 0.044 jolt 0.017 off 0 flaps 0
+energy model, base, seed 2, 0 after the send, 4 taps, share 0.7: UPPERCUT at 2002, 3 catches; step 0.039, jolt 0.006 (tick 77 merged), size down to 0.100; cuts {  }; player off his picture 0 ticks, rival 0; merged
+    row energy model, base, seed 2, 0 after the send, 4 taps, share 0.7: step 0.039 jolt 0.006 off 0 flaps 0
+energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7: METEOR at 12664, 0 catches; step 0.064, jolt 0.035 (tick 62 merged), size down to 0.004; cuts {  }; player off his picture 0 ticks, rival 60; merged
+    row energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7: step 0.064 jolt 0.035 off 0 flaps 0 (a GW1a ceiling)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: METEOR at 12664, 0 catches; step 0.062, jolt 0.032 (tick 66 merged), size down to 0.004; cuts {  }; player off his picture 0 ticks, rival 60; merged
+    row energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: step 0.062 jolt 0.032 off 0 flaps 0 (a GW1a ceiling)
+energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7: METEOR at 12664, 0 catches; step 0.052, jolt 0.029 (tick 66 merged), size down to 0.004; cuts {  }; player off his picture 0 ticks, rival 60; merged
+    row energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7: step 0.052 jolt 0.029 off 0 flaps 0
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0: METEOR at 12664, 0 catches; step 0.062, jolt 0.032 (tick 66 merged), size down to 0.004; cuts {  }; player off his picture 0 ticks, rival 60; merged
+    row energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0: step 0.062 jolt 0.032 off 0 flaps 0 (a GW1a ceiling)
+energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7: METEOR at 12664, 0 catches; step 0.064, jolt 0.035 (tick 62 merged), size down to 0.003; cuts { "side_swap": 1 }; player off his picture 0 ticks, rival 60; merged
+    row energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7: step 0.064 jolt 0.035 off 0 flaps 0 (a GW1a ceiling)
+energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7: UPPERCUT at 7001, 1 catches; step 0.143, jolt 0.066 (tick 66 merged), size down to 0.033; cuts {  }; player off his picture 0 ticks, rival 17; merged > opening > split
+    row energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): step 0.143 jolt 0.066 off 0 flaps 0 (a GW1a ceiling)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: UPPERCUT at 7001, 1 catches; step 0.180, jolt 0.105 (tick 73 merged), size down to 0.045; cuts {  }; player off his picture 3 ticks, rival 15; merged > opening > split
+    row energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7 (arc off): step 0.180 jolt 0.105 off 3 flaps 0
+energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7: UPPERCUT at 7001, 1 catches; step 0.066, jolt 0.016 (tick 62 merged), size down to 0.027; cuts {  }; player off his picture 0 ticks, rival 22; merged > opening > split
+    row energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7 (arc off): step 0.066 jolt 0.016 off 0 flaps 0 (a GW1a ceiling)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0: UPPERCUT at 7001, 1 catches; step 0.180, jolt 0.105 (tick 73 merged), size down to 0.045; cuts {  }; player off his picture 7 ticks, rival 0; merged > opening > split
+    row energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0 (arc off): step 0.180 jolt 0.105 off 7 flaps 0
+energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7: UPPERCUT at 7001, 3 catches; step 0.143, jolt 0.066 (tick 66 merged), size down to 0.033; cuts {  }; player off his picture 0 ticks, rival 12; merged > opening > split
+    row energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): step 0.143 jolt 0.066 off 0 flaps 0 (a GW1a ceiling)
+chase_rush_check: 130 checks, 1 failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
