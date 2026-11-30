@@ -1,9 +1,9 @@
 ok   the kit packs
 ok   the kit unpacks into the game folder
+ok   the kit holds one way in and nothing else (README.txt, ocx_bench.gd, run-bench.sh)
 ok   run-bench.sh keeps its executable bit
 ok   no game beside it: the file says so
-ok   the desktop entry reads as sh -c <script> %k (script: cd "$(dirname "$0")" && exec sh ./run-bench.sh)
-     the run took 58 s, exit 0; the full run ended with code 0 | the load run ended with code 0 | done: send orb-bench-result.txt (in the bench folder)
+     the run took 59 s, exit 0; the full run ended with code 0 | the load run ended with code 0 | done: send orb-bench-result.txt (in the bench folder)
 ok   the bench ends by itself with success
 ok   a finished run starts the game twice (started 2)
 ok   the file has the build
@@ -23,7 +23,7 @@ ok   the file has the second start
 ok   nothing in the file says it stopped
 ok   both starts timed their launch
 ok   no user name, machine name or folder path in the file
-ok   the file is small (2351 bytes)
+ok   the file is small (2350 bytes)
 ok   the work folder is gone
 ok   no settings file is left beside the game
 ok   the game program is unchanged
@@ -36,21 +36,21 @@ system: Windows Windows 10.0.26200
 steam deck: not reported
 processor: AMD Ryzen 7 9800X3D 8-Core Processor, 16 threads
 graphics: , gl_compatibility
-fixed processor job: 12 ms (smaller is faster)
+fixed processor job: 16 ms (smaller is faster)
 
 == first start (an empty data folder: a first start) ==
-loading, launch to the menu on screen: 17.7 s
-loading, launch to the menu ready (all pieces built): 17.7 s
-loading, Start to match loaded: 1.2 s
-loading, Start to control (the opening scene included): 6.1 s
-loading, a new match (seed 12345) to loaded: 1.8 s
+loading, launch to the menu on screen: 18.9 s
+loading, launch to the menu ready (all pieces built): 18.9 s
+loading, Start to match loaded: 1.3 s
+loading, Start to control (the opening scene included): 6.2 s
+loading, a new match (seed 12345) to loaded: 2.0 s
 
 -- as played (screen sync on, as the game starts) --
 window 0x0, screen unknown Hz
-frames 1042 over 10 s of match; average 104.1 frames a second
-frame ms: mean 9.6, median 8.9, 95th 14.6, 99th 17.7, worst 51.7
-frames missing 30 a second (over 34 ms): 0.10%; missing 40 (over 25.5 ms): 0.10%; over 50 ms: 1
-slowest whole second: 84 frames; game speed 1.00 of real time; pauses 0
+frames 973 over 10 s of match; average 97.2 frames a second
+frame ms: mean 10.3, median 9.8, 95th 15.9, 99th 19.3, worst 48.3
+frames missing 30 a second (over 34 ms): 0.10%; missing 40 (over 25.5 ms): 0.10%; over 50 ms: 0
+slowest whole second: 82 frames; game speed 1.00 of real time; pauses 0
 render processor ms: mean 0.0, median 0.0, 95th 0.0, 99th 0.0, worst 0.0
 render graphics ms: not reported by this driver
 draw calls: mean 0.0, median 0.0, 95th 0.0, 99th 0.0, worst 0.0
@@ -60,9 +60,9 @@ READ 30 held: YES  (rule: at most 1 frame in 100 over 34 ms, no second under 29 
 
 -- uncapped (screen sync asked off: what a frame costs) --
 window 0x0, screen unknown Hz
-frames 500 over 5 s of match; average 100.4 frames a second
-frame ms: mean 10.0, median 9.5, 95th 15.0, 99th 20.0, worst 44.9
-frames missing 30 a second (over 34 ms): 0.20%; missing 40 (over 25.5 ms): 0.40%; over 50 ms: 0
+frames 499 over 5 s of match; average 100.1 frames a second
+frame ms: mean 10.0, median 9.4, 95th 16.3, 99th 19.5, worst 45.2
+frames missing 30 a second (over 34 ms): 0.20%; missing 40 (over 25.5 ms): 0.20%; over 50 ms: 0
 slowest whole second: 83 frames; game speed 1.00 of real time; pauses 0
 render processor ms: mean 0.0, median 0.0, 95th 0.0, 99th 0.0, worst 0.0
 render graphics ms: not reported by this driver
@@ -73,8 +73,8 @@ READ 40 within reach: YES  (rule: 99 frames in 100 cost 25.5 ms or less)
 (self-test: headless, short; these frame numbers judge nothing)
 
 == second start (the same data folder: a later start) ==
-loading, launch to the menu on screen: 12.9 s
-loading, launch to the menu ready (all pieces built): 12.9 s
+loading, launch to the menu on screen: 13.0 s
+loading, launch to the menu ready (all pieces built): 13.0 s
 
 ok   Quit at the warning: the game is not started again (started 1 time(s))
 ok   Quit at the warning: the file says it stopped

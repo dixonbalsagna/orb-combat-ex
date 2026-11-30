@@ -11,7 +11,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const OUT = argv.includes('--out') ? argv[argv.indexOf('--out') + 1] : '';
 if (!OUT) { console.error('usage: node docs/perf/deck/build-deck-bench.mjs --out <folder>'); process.exit(2); }
-export const FILES = [['run-bench.sh', 0o755], ['orb-bench.desktop', 0o755], ['ocx_bench.gd', 0o644], ['README.txt', 0o644]];
+export const FILES = [['run-bench.sh', 0o755], ['ocx_bench.gd', 0o644], ['README.txt', 0o644]];
 const entries = [{ name: 'orb-deck-bench/', mode: 0o755, dir: true, data: Buffer.alloc(0) },
   ...FILES.map(([n, mode]) => ({ name: `orb-deck-bench/${n}`, mode, data: Buffer.from(readFileSync(join(here, 'kit', n), 'utf8').replace(/\r\n/g, '\n'), 'utf8') }))];
 export { entries };

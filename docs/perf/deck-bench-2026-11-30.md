@@ -35,16 +35,16 @@ Build, day, system, processor, graphics and screen; loading times (first start a
 
 - **Safety words and how to stop** are in the kit README, word for word from `docs/legal/deck-bench-words.md`. "Don't open the Steam menu" and "Please don't press anything" are gone.
 - **Quit never reopens the game.** Before, `run-bench.sh` started it again after Quit. Now the game leaves a mark only when the first run finishes whole, and the second start needs it.
-- **Game Mode only** in the friend's README: the safety words' way out (Steam button, Exit game) doesn't exist for a double-click in Desktop Mode.
+- **Game Mode only** (Legal accepted it): the safety words' way out (Steam button, Exit game) doesn't exist in Desktop Mode. The desktop entry is gone from the kit, so there is one way in.
 - **Names as the game shows them:** the warning is on the second screen (after Against the computer) and its button is "I understand, start". The bench's own words say so.
 - **The result file holds the same fields.** One status line is new: a STOPPED line if the second start is closed.
 
 ## Tested
 
-- `deck/selftest.mjs`: 38 of 38 on an exported Windows release of c590afd7, headless, through the menu, Start, both passes and the second start, then both quit routes (at the warning; from pause, part-way): one start only, and a STOPPED line (`runs/c590afd7/deck-bench/`). It packs and unpacks the kit, runs the desktop entry's own command, and checks the file, the cleanup and that the game is unchanged.
+- `deck/selftest.mjs`: 38 of 38 on an exported Windows release of c590afd7, headless, through the menu, Start, both passes and the second start, then both quit routes (at the warning; from pause, part-way): one start only, and a STOPPED line (`runs/c590afd7/deck-bench/`). It packs and unpacks the kit (three files), starts the launcher as Steam does, and checks the file, the cleanup and that the game is unchanged.
 - **The quit cases fail without the fix:** against the old launcher the game starts twice on both routes (`selftest-old-launcher-fails.txt`).
 - The quit routes use the game's own Quit and Close the game, called by the self-test. The real button presses, and Steam's Exit game, are rows 8 to 11 of the first look.
-- **Not tested:** Linux itself; a drawn window (the warning screen, the on-screen words, the sync switch, the graphics timings); a real controller; "Add to Steam" and the desktop entry on KDE.
+- **Not tested:** Linux itself; a drawn window (the warning screen, the on-screen words, the sync switch, the graphics timings); a real controller; "Add to Steam".
 
 ## Build and hand over
 

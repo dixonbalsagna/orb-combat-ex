@@ -1,5 +1,5 @@
 #!/bin/sh
-# Orb Combat EX one-press bench (Performance and Platform, A2). Double-click (or add to Steam) and it:
+# Orb Combat EX one-press bench (Performance and Platform, A2). Add it to Steam and start it from Game Mode (the one way in, so that the Steam button can always stop it). It:
 #   1. starts the installed game with an empty data folder of its own, times the loading, waits for you to press Start, runs a seeded computer match and records the frames;
 #   2. starts it once more to time a later start (only if the first run finished: choosing Quit never reopens the game);
 #   3. leaves ONE file beside this script: orb-bench-result.txt.

@@ -9,7 +9,7 @@ For Orb or Orb 2, once, before any friend gets the bench (Legal RL-319, conditio
 - A Steam Deck (or a Linux PC with a screen and a controller).
 - The game's Linux package, `orb-combat-ex-linux-x86_64.tar.gz`, unpacked.
 - The bench, `orb-deck-bench.tar.gz`, unpacked **inside** the game folder.
-- In Desktop Mode: right-click `run-bench.sh`, **Add to Steam**. Then start it from Game Mode. (On a Linux PC without Steam, run `run-bench.sh`.)
+- In Desktop Mode: right-click `run-bench.sh`, **Add to Steam**. Then start it from Game Mode. (On a Linux PC without Steam, run `run-bench.sh`; rows 10 and 11 need Steam, so leave them blank there.)
 
 ## Run 1: let it finish (about 10 minutes)
 
