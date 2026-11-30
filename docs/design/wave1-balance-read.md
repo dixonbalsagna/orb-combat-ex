@@ -15,7 +15,7 @@ From QA's interim read of wave 1 (computer against computer, switches off agains
 | :--- | :--- | :--- | :--- | :--- |
 | S1 | `power` (new) | ki left counts 0.35 a point | `{"tier": 10, "stage": 8, "kiLeft": 0}`; menace and flow as today | Power reads what was fired. `stage` is the beam's own stage (`DirBeamMove.fired`, 1 to 3); a signature's or the computer's beam counts 3 (G). At the same tier, a stage-3 beam starts 0.08 ahead of a stage 1, and a tier more adds 0.05 |
 | S2 | `holdBoth` (new) | both holding, the point slides `hold` toward the power leader | `0`: both holding, the point stays | Power has had its say at the start. Holding still pushes 0.03 a pulse against a rival who doesn't hold, so the hold is the steady push and the pulses are the swing |
-| S3 | `holdInCountIn` (new) | the hold moves the point on the count-in pulses | `false` | Nothing moves before anyone can surge. Surges already do nothing in the count-in |
+| S3 | `holdInCountIn` (new) | the hold moves the point on the count-in pulses | ~~`false`~~ **withdrawn: `true`** (ruling 2 below) | Was: nothing moves before anyone can surge. With S2 in, the count-in hold helps only a lone holder, the accessible path |
 | S4 | `headMax` | 0.15 (from `beamStruggle`) | `0.10` | The biggest head start is one plain surge, so one pulse won more than the rival undoes it |
 | S5 | `drawBand` | 0.015 | `0.05` | A time-out within 0.05 of the middle detonates: both are thrown back, and nothing is decisive. Half a surge clears it, so pushing still decides close ones; a sliver of head start doesn't |
 
@@ -28,10 +28,10 @@ From QA's interim read of wave 1 (computer against computer, switches off agains
 
 | Row | Who | After the build | Why it shows the change |
 | :--- | :--- | :--- | :--- |
-| A | Computer against computer, every level | The side ahead at the start wins 70% or less | Today's 91 of 92 on Hard comes from the slide (S2, S3) and a hair's time-out (S5) |
+| A | Computer against computer | The side ahead at the start wins 70% or less on Hard. Easy and Medium are judged by rows B and C (ruling 1 below) | Today's 91 of 92 on Hard comes from the slide (S2, S3) and a hair's time-out (S5) |
 | B | A human-timing script against Hard: holds toward between beats, and surges on 3 pulses in 4 (G), each within ±4 ticks of the beat, so sharp only sometimes. It starts behind by up to 0.10 | Comes back to win 30 to 60% of struggles | Today Hard's hold slides the point away from it every pulse. A comeback should be possible, not routine |
 | C | Hold only, on both sides: the script holds toward, and Hard holds with its surges off. Equal beams (same stage and tier) | Neither side wins more than 60%; most end level or detonate | Today the slide hands it to whoever has more energy left. With S2 the point stays, so equal beams stay level |
-| D | Stages differ (any pairing, computers included) | The bigger beam's starting point is on its side in every struggle (a check, not a rate), and it wins 55% or more computer against computer | S1: power reads what was fired. Today the bigger beam wins 27% on Hard |
+| D | Stages differ and neither beam is a fire-back (any pairing, computers included; ruling 2 below) | The bigger beam's starting point is on its side in every struggle (a check, not a rate), and it wins 55% or more computer against computer | S1: power reads what was fired. Today the bigger beam wins 27% on Hard |
 | E | Floors that mustn't move | Surging sharp on every beat from slightly behind wins 90% or more; doing nothing wins about 0 | Today's 11 of 12 and 0 of 14 |
 | F | The old struggle (trial off) | Unchanged | The proposals are all in `beamPlays.space.struggle` |
 
@@ -109,3 +109,42 @@ My earlier guess, before QA's isolation, was flag 1:
 - A time-out does a share of damage with no launch and no carve.
 - World's meeting point (`struggle-meet`) stops both beams at their fronts.
 - So S2 to S5 may bring some of the destruction back. Read destruction after flag 1 before touching any destruction number.
+
+## Rulings on Encounter's struggle-balance park (2026-11-30)
+
+From `docs/director/pending/struggle-balance/README.md` (computer against computer, the trial on, about 30 struggles a level).
+
+**1. Struggles: accepted for now, with no lever pulled. QA's fuller read (rows A to F) judges.**
+- **The numbers:**
+  - the side ahead at the start wins 88% on Easy, 81% on Medium and 73% on Hard (QA's before: 91 of 92 on Hard);
+  - the bigger beam always starts ahead, and wins 76 to 87%;
+  - a quarter of endings detonate.
+- **Why accept:**
+  - Hard is at about the 70% I asked for.
+  - Easy and Medium run higher because those computers surge on only 25% and 65% of pulses. With little pushing, power decides, and the struggle reading power when nobody pushes is right.
+  - What matters on Easy and Medium is a human's comeback (rows B and C), not two weak computers.
+  - My 55 to 65% for those levels was a guess, and is withdrawn. Row A now reads "70% or less on Hard; Easy and Medium are judged by rows B and C".
+- **If row B fails low** (a human-timing comeback against Hard under 30%): lower `power.stage` from 8 to 6 first.
+- **Time-outs are still nearly every ending.** That's fine for computers. An overwhelm needs a player who out-pushes the other by about half the line, and the carve (ruling 3) no longer depends on overwhelms for destruction.
+
+**2. N1's four old rows: retired as written; the rule they stood for stays.**
+- The rows assumed ki-left power and 8 pulses of hold, which S1 and S3 removed.
+- **The rule stands.** Holding alone, with no pulses (the stick or X), beats Easy in 70% or more of decided struggles, with equal beams and after a fire-back. It's the way into struggles for a player who can't time pulses. Orb: "I still don't think I've won any beam struggles."
+- **Two levers pulled to keep it:**
+  - **`holdInCountIn` back to true: S3 is withdrawn.** S2 already stops the computers' slide (both holding, the point stays), so a hold on the count-in now helps only a lone holder against a rival who doesn't hold. That's exactly the accessible path: Easy never holds, and Hard always does, so it changes nothing on Hard.
+  - **A fire-back counts its rival's stage** (new: `beamPlays.space.struggle.power.fireBackMatches` true; Encounter builds). A beam fired back within the warning counts the stage of the beam it answers. Why: an answerer can never charge in time, so S1 would make every quick answer start behind, the structural problem the old fire-back start had (N1, 2026-11-28). Beams fired on their own keep S1's stage, so a charged beam still starts ahead of an uncharged one.
+- **For the picture to match** ("the start must look like what it is"): the answering beam should swell to the stage it counts, over the count-in. That's VFX's, and changes the look, so it goes through the look gate.
+- **Row D now reads:** where stages differ and neither beam is a fire-back, the bigger beam starts ahead every time and wins 55% or more.
+
+**3. Destruction: pull the carve's structure factor for the trial, 1.25 (G).**
+- **The numbers:** with the carve running on to the old beam's length and the biome variant, Medium is at 87% of trial off and Hard at 85%, both inside. Easy is at 65% (82.7 against 126.8), short of 80%.
+- **The cause is still the beam** (66 against 94 from its carve), so the falls are won back there, by the rule above.
+- **New key `beamPlays.space.carve.structMul` 1.25 (G)** multiplies the variant's own `structMul`. The variants keep their ratios, and `sigvariants.json` (shared with the trial-off game) doesn't change.
+- **Not the longer carve:** Encounter found Easy's beams carve less because of where its fights are and how they aim, not how far the carve runs. Running the carve on past the old length would fell buildings far behind the target, while a harder bite fells more of what the beam actually crosses.
+- **Rough sums (G):** Easy's carve 66 × 1.25 brings it to about 99, 78% of trial off; Medium about 135 (104%), Hard about 156 (97%).
+- **Rows:**
+  - Easy 80% or more of trial off;
+  - Medium and Hard 120% or less;
+  - still rising with tier;
+  - under the collateral ceilings.
+- **Lever:** 1.3 if Easy stays under 80% and the others stay under 120%.
