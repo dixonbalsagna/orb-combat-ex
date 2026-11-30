@@ -28,10 +28,10 @@ From QA's interim read of wave 1 (computer against computer, switches off agains
 
 | Row | Who | After the build | Why it shows the change |
 | :--- | :--- | :--- | :--- |
-| A | Computer against computer | The side ahead at the start wins 70% or less on Hard. Easy and Medium are judged by rows B and C (ruling 1 below) | Today's 91 of 92 on Hard comes from the slide (S2, S3) and a hair's time-out (S5) |
+| A | Computer against computer | **Restated 2026-11-30:** with `fireBackMatches`, nearly every computer struggle starts level, because one beam answers the other. So from a level start, neither slot nor fighter wins more than 60% of struggles, at every level. (Was: the side ahead wins 70% or less on Hard.) | Today's 91 of 92 on Hard comes from the slide (S2, S3) and a hair's time-out (S5) |
 | B | A human-timing script against Hard: holds toward between beats, and surges on 3 pulses in 4 (G), each within ±4 ticks of the beat, so sharp only sometimes. It starts behind by up to 0.10 | Comes back to win 30 to 60% of struggles | Today Hard's hold slides the point away from it every pulse. A comeback should be possible, not routine |
 | C | Hold only, on both sides: the script holds toward, and Hard holds with its surges off. Equal beams (same stage and tier) | Neither side wins more than 60%; most end level or detonate | Today the slide hands it to whoever has more energy left. With S2 the point stays, so equal beams stay level |
-| D | Stages differ and neither beam is a fire-back (any pairing, computers included; ruling 2 below) | The bigger beam's starting point is on its side in every struggle (a check, not a rate), and it wins 55% or more computer against computer | S1: power reads what was fired. Today the bigger beam wins 27% on Hard |
+| D | Stages differ and neither beam is a fire-back (ruling 2 below). **Read in QA's scripted rows, not computer play** (restated 2026-11-30): computer play almost never makes such a struggle, and its "stages differ" cases are fire-backs that now count level | The bigger beam's starting point is on its side in every struggle (a check, not a rate), and it wins 55% or more computer against computer | S1: power reads what was fired. Today the bigger beam wins 27% on Hard |
 | E | Floors that mustn't move | Surging sharp on every beat from slightly behind wins 90% or more; doing nothing wins about 0 | Today's 11 of 12 and 0 of 14 |
 | F | The old struggle (trial off) | Unchanged | The proposals are all in `beamPlays.space.struggle` |
 
