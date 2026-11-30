@@ -1,0 +1,19 @@
+{
+  "about": "Records of shots already taken (shot-list.json holds the list). One entry a file kept: which shot, where it is, its checksum and the commit it came from. The picture itself stays where its owner keeps it; nothing is copied here. Backup of the archive is open (F-MARKET-03; Orb's call).",
+  "version": 1,
+  "entries": [
+    {
+      "shot": "planet-maps",
+      "milestone": "pre-Alpha",
+      "taken": "2026-10-23",
+      "file": "docs/world/stills/gen2-w1-maps.png",
+      "sha256": "2ecf5ae51cda02e08bf466f1b5bbf548d759d82f574b5b1d2e88be8ba989ee98",
+      "bytes": 322802,
+      "source_commit": "1460d351eeede188667156685ef96d45ddc2fb7d",
+      "source_commit_note": "The commit that added the picture (World: planet generation 2, window 1). The exact tree it was drawn from, and the step that put the maps on one labeled sheet, were not recorded.",
+      "what_changed": "First planets from the climate generator, beside the stored planet.",
+      "disclosure": "ai-line",
+      "public": false
+    }
+  ]
+}
