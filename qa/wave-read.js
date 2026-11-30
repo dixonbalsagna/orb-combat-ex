@@ -63,6 +63,13 @@ row('brink openings that came from a turned back (flee rules)', ms => { const b 
 row('... of those, he was running at the time', ms => { const b = ms.flatMap(m => m.brinkOpens).filter(x => x.turned); return pct(b.filter(x => x.ran).length, b.length); });
 row('matches whose first brink opening was a turned back', ms => pct(ms.filter(m => m.brinkOpens[0] && m.brinkOpens[0].turned).length, ms.length));
 row("KO within 60 s of the loser's last entry to the brink (F6: at least 90%; only runs that record it)",ms => { const k = ms.filter(m => m.ko && m.brinkIn); const t = k.map(m => { const e = m.brinkIn.filter(b => b[0] === m.ko.loser && b[1] === 'enter').pop(); return e ? m.T - e[2] : null; }).filter(x => x !== null); return t.length ? `${pct(t.filter(x => x <= 60).length, t.length)}; median ${q(t, 0.5).toFixed(0)} s` : '-'; });
+// flag 5 (Game Design): by fighter and cause; only runs that record it
+for (const who of ['PROTAGONIST', 'RIVAL']) {
+  const mine = (ms, key) => { const o = {}; let n = 0; for (const m of ms) { if (!m[key]) continue; n++; const i = m.names.indexOf(who); if (i < 0) continue; for (const [c, v] of Object.entries(m[key][i])) o[c] = (o[c] || 0) + v; } return n ? { o, n } : null; };
+  row(`${who}: seconds a match opening the gap, by cause (flee rules)`, ms => { const x = mine(ms, 'opening'); return x && Object.keys(x.o).length ? Object.entries(x.o).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${c} ${(v / 60 / x.n).toFixed(1)}`).join('; ') : '-'; });
+  row(`${who}: seconds a match with his back turned, by what last opened the gap`, ms => { const x = mine(ms, 'back'); return x && Object.keys(x.o).length ? Object.entries(x.o).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${c} ${(v / 60 / x.n).toFixed(1)}`).join('; ') : '-'; });
+  row(`${who}: brink openings from his turned back, by cause (a match)`, ms => { const r = ms.filter(m => m.back); if (!r.length) return '-'; const b = r.flatMap(m => m.brinkOpens.filter(x => x.turned && m.names[x.v] === who)); return b.length ? `${(b.length / r.length).toFixed(2)}: ${top(tally(b.map(x => x.cause || 'not recorded')), 3)}` : (r.some(m => m.turned[0] + m.turned[1] > 0) ? '0.00' : '-'); });
+}
 row('**GRABS** tries a minute (both)', ms => rate(ms, m => m.grabs.length));
 row('... how a try ends', ms => top(tally(ms.flatMap(m => m.grabs.map(g => g[2]))), 8));
 row('**BEAMS** fired a match (both)', ms => per(ms, m => m.beamFire[0] + m.beamFire[1]));
@@ -75,6 +82,7 @@ row('... starting point, share toward the favoured side: median / most one-sided
 row('... won by the side favoured at the start (draws and even starts apart)', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.winner >= 0 && Math.abs(x.mid - 0.5) > 0.0005); return pct(s.filter(x => x.winner === (x.mid > 0.5 ? x.a : 1 - x.a)).length, s.length); });
 row('... won by the bigger beam stage (where the stages differ)', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.winner >= 0 && x.stage[0] !== x.stage[1] && x.stage[0] > 0 && x.stage[1] > 0); return pct(s.filter(x => (x.winner === x.a) === (x.stage[0] > x.stage[1])).length, s.length); });
 row('... the bigger beam stage starts ahead (row D\'s check: every one after the build)', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.stage[0] !== x.stage[1] && x.stage[0] > 0 && x.stage[1] > 0); return s.length ? pct(s.filter(x => Math.abs(x.mid - 0.5) > 0.0005 && (x.mid > 0.5) === (x.stage[0] > x.stage[1])).length, s.length) : '-'; });
+row('... from a level start (within 0.005): slot 0 wins / PROTAGONIST wins (row A: neither over 60%)', ms => { const s = ms.flatMap(m => m.struggles.filter(x => x.winner >= 0 && Math.abs(x.mid - 0.5) <= 0.005).map(x => ({ w: x.winner, p: m.names[x.winner] === 'PROTAGONIST' }))); return s.length ? `${pct(s.filter(x => x.w === 0).length, s.length)} / ${pct(s.filter(x => x.p).length, s.length)}` : '-'; });
 row('... won by the one who fired first', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.winner >= 0); return pct(s.filter(x => x.winner === x.a).length, s.length); });
 row('... won by the higher tier (where tiers differ)', ms => { const s = ms.flatMap(m => m.struggles).filter(x => x.winner >= 0 && x.tier[0] !== x.tier[1]); return pct(s.filter(x => (x.winner === x.a) === (x.tier[0] > x.tier[1])).length, s.length); });
 row('**SHOTS** fired a match (both)', ms => per(ms, m => sum(m.shots, s => sum(Object.entries(s).filter(([k]) => k.endsWith('.fire')), e => e[1]))));
@@ -120,6 +128,17 @@ if (iso) {
   }
 }
 
+// row D, two scripted pads: <folder of files pair_dtree_medium_<arm>_<k>.out>
+const pr = (process.argv.find(a => a.startsWith('--pair=')) || '').slice(7);
+if (pr && fs.existsSync(pr)) {
+  const ms = fs.readdirSync(pr).sort().filter(f => /^pair_.*\.out$/.test(f)).flatMap(f => fs.readFileSync(path.join(pr, f), 'utf8').split('\n').filter(l => l.startsWith('WAVE ')).map(l => JSON.parse(l.slice(5))));
+  const all = ms.flatMap(m => m.struggles).filter(x => x.winner !== -2);
+  const diff = all.filter(x => x.stage[0] !== x.stage[1] && x.stage[0] > 0 && x.stage[1] > 0);
+  const bigA = x => x.stage[0] > x.stage[1];
+  const dec = diff.filter(x => x.winner >= 0);
+  console.log('\n**Row D, two scripted pads: a charged stick beam against a small one, released together, neither a fire-back; both push as the human script does**\n\n| Struggles | with stages that differ | the bigger beam starts ahead | the bigger beam wins (draws apart) | drawn |\n| :--- | :--- | :--- | :--- | :--- |');
+  console.log(`| ${all.length} | ${diff.length} | ${pct(diff.filter(x => Math.abs(x.mid - 0.5) > 0.0005 && (x.mid > 0.5) === bigA(x)).length, diff.length)} | ${pct(dec.filter(x => (x.winner === x.a) === bigA(x)).length, dec.length)} | ${diff.length - dec.length} |`);
+}
 const sc = (process.argv.find(a => a.startsWith('--scripts=')) || '').slice(10);
 if (sc && fs.existsSync(sc)) {
   const groups = {};

@@ -1,9 +1,11 @@
 extends SceneTree
 ## The balance read of the combat overhaul's wave 1 (QA, EP 2026-11-30): computer against computer at one level, as the game plays a match (the hub's setup, the default planet), with whatever the tree's data switches say.
 ## Run it on a tree with the trial switches off and again on a copy with them on (tools/trial-switches.mjs applyRows); the last line says which were on, read from the running sim, so a run proves its own arm.
-##   bash tools/godot-run.sh --path <tree> --script res://qa/godot/wave_read.gd -- <matches> <baseSeed> --level=easy|medium|hard [--arm=default|swap] [--capsec=900] [--wall=900] [--script=surge|surgehold|still|human|hold]
+##   bash tools/godot-run.sh --path <tree> --script res://qa/godot/wave_read.gd -- <matches> <baseSeed> --level=easy|medium|hard [--arm=default|swap] [--capsec=900] [--wall=900] [--script=surge|surgehold|still|human|hold|pair]
 ## --script puts a scripted player on the real input hub in slot 0 against the computer, for the struggle rows (docs/design/wave1-balance-read.md): it walks at the foe and throws a stick beam every 120 ticks;
 ## in a struggle `surge` flicks the right stick toward him on every pulse (one tick after the pulse's own cue: sharp), `surgehold` plays the face-button layout (setup.pushMode "face"): X held for the steady push and B tapped on every pulse; `still` does nothing. `human` (face layout): X held, B tapped on 3 pulses in 4, each press uniformly within 4 ticks of the beat (so sharp only sometimes). `hold` (face layout): X held and nothing else, and its own beam is held 16 ticks (stage 1), to meet the computer's stage 1.
+## `pair` (row D): BOTH slots are scripted pads. They keep 800 to 2,000 apart; each round one charges a stick beam (stick held 50 ticks) and the other a small one (16), both charges beginning before either beam is out and both released on the same tick, so
+## neither is a fire-back; the charged side alternates. Both push as `human` does, each with its own draw. Read the struggles (stage, start, winner), not the match.
 ## For the hold-only pair, run `hold` on a copy of the tree with interrupts.json beamPlays.space.struggle.aiHit.<level> set to 0: the computer then holds and never surges.
 ## One line a match, "WAVE <json>"; one line at the end, "WAVE_RUN <json>". qa/wave-read.js tabulates them. Read-only: it reads the events and the state, never writes.
 ## Slot 0 and slot 1 are the starting slots. `swap` puts each fighter in the other's slot, so a win rate by slot and by fighter are read apart.
@@ -33,6 +35,7 @@ var _ex = null                      # the exchange last seen, for the pursuits
 var _struggle: Dictionary = {}
 var _shots: Dictionary = {}         # shot id -> [owner, kind]
 var _wasBrink: Array = [false, false]
+var _openCause: Array = ["", ""]     # why he was last opening the gap (flee rules): "escape" his escape stance; "dash, not escaping" a dash away in another stance (the lure's mark, ai.gd; a beam step-out too); "no dash" anything else
 
 
 func _init() -> void:
@@ -54,7 +57,7 @@ func _init() -> void:
 			pos.append(a)
 	var n: int = int(pos[0]) if pos.size() > 0 else 2
 	var base: int = int(pos[1]) if pos.size() > 1 else 1
-	if not (level in ["easy", "medium", "hard"]) or not (arm in ["default", "swap"]) or not (script_mode in ["", "surge", "surgehold", "still", "human", "hold"]):
+	if not (level in ["easy", "medium", "hard"]) or not (arm in ["default", "swap"]) or not (script_mode in ["", "surge", "surgehold", "still", "human", "hold", "pair"]):
 		print("ERROR wave_read: --level=easy|medium|hard and --arm=default|swap")
 		quit(2)
 		return
@@ -74,12 +77,12 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 	var su: Dictionary = hub.setup().duplicate()
 	su["intro"] = false
 	su["aiLevel"] = level
-	if script_mode in ["surgehold", "human", "hold"]:
+	if script_mode in ["surgehold", "human", "hold", "pair"]:
 		su["pushMode"] = "face"
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_ * 7919 + 17
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed_, {"p1": script_mode == "", "p2": true}, su)
+	SimCore.newMatch(S, seed_, {"p1": script_mode == "", "p2": script_mode != "pair"}, su)
 	SimGolden.applyArm(arm, S.fighters)
 	var held: Dictionary = {}
 	var st := {"phase": 0, "until": 0, "at": 120, "press": [], "rng": rng}
@@ -89,10 +92,17 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 		hub.pad_button(0, "west", false)
 	_pulse_at = -1000
 	_pulse_new = false
+	var pair := {"held": [{}, {}], "press": [[], []], "rng": [RandomNumberGenerator.new(), RandomNumberGenerator.new()], "c0": -1, "next": 120, "round": seed_ % 2, "pulseAt": -1000}
+	for i in range(2):
+		pair.rng[i].seed = seed_ * 31 + 5 + i * 977
+	if script_mode == "pair":
+		hub.set_pad_has_right_stick(1, true)
+		hub.pad_button(1, "west", true)
+		hub.pad_button(1, "west", false)
 	var fs: Array = S.fighters
 	r = {"seed": seed_, "arm": arm, "level": level, "names": [fs[0].name, fs[1].name], "T": 0.0, "ticks": 0, "winner": -1, "ko": null, "timeCap": false, "walled": false,
 		"tier": [1, 1], "away": [0, 0], "far": 0, "spells": [], "pursuits": [], "turned": [0, 0], "winded": [0, 0], "brinkOpens": [], "grabs": [], "grabRefused": {},
-		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "script": script_mode}
+		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "back": [{}, {}], "opening": [{}, {}], "script": script_mode}
 	_grab = {}
 	_spell = [null, null]
 	_prev = [null, null]
@@ -104,6 +114,7 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 	_struggle = {}
 	_shots = {}
 	_wasBrink = [false, false]
+	_openCause = ["", ""]
 	var t: int = 0
 	var wall0: int = Time.get_ticks_msec()
 	while (S.T < capsec or S.game.ko != null) and not (S.game.ko != null and S.game.koT > 3.0) and t < 200000:
@@ -112,6 +123,8 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 			break
 		if script_mode == "":
 			SimCore.step(S)
+		elif script_mode == "pair":
+			_drivePair(S, hub, t, pair)
 		else:
 			_drive(S, hub, t, st, held)
 		t += 1
@@ -204,6 +217,77 @@ func _drive(S, hub: SimInputHub, t: int, st: Dictionary, held: Dictionary) -> vo
 			hub.drop_edges()
 		else:
 			hub.resume()
+
+
+## One tick of the two scripted pads of row D (see the header).
+func _drivePair(S, hub: SimInputHub, t: int, p: Dictionary) -> void:
+	var fs: Array = S.fighters
+	var struggling: bool = SimDir.inStruggle(S, fs[0])
+	if _pulse_new:
+		_pulse_new = false
+		for i in range(2):
+			var off: int = p.rng[i].randi_range(-4, 4)
+			if p.rng[i].randf() < 0.75:
+				p.press[i].append(t + 30 + off - 1)
+	if struggling:
+		p.c0 = -1
+		p.next = t + 150
+	elif int(p.c0) < 0 and t >= int(p.next) and fs[0].state == "free" and fs[1].state == "free":
+		p.c0 = t
+		p.round = int(p.round) + 1
+	var big: int = int(p.round) % 2
+	var c: int = t - int(p.c0) if int(p.c0) >= 0 else -1
+	for i in range(2):
+		var me = fs[i]
+		var foe = fs[1 - i]
+		var dx: float = SimWrap.sdx(me.x, foe.x)
+		var dy: float = foe.y - me.y
+		var side: float = 1.0 if dx >= 0.0 else -1.0
+		var htap: bool = false
+		for q in p.press[i]:
+			htap = htap or (t >= int(q) and t < int(q) + 3)
+		p.press[i] = p.press[i].filter(func(q): return t < int(q) + 3)
+		if not struggling:
+			p.press[i] = []
+		_btnAt(hub, p.held[i], i, "west", struggling)
+		_btnAt(hub, p.held[i], i, "east", struggling and htap)
+		# the charge: RB, then the right stick toward him from `from` to tick 56 of the round, when both let go
+		var from: int = 6 if i == big else 40
+		var rb: bool = c >= from - 6 and c < 62 and not struggling
+		var stick: bool = c >= from and c < 56 and not struggling
+		_btnAt(hub, p.held[i], i, "rb", rb)
+		hub.pad_stick_right(i, side if stick else 0.0, 0.0)
+		var mx: float = 0.0
+		if not struggling:
+			if absf(dx) > 2000.0:
+				mx = side
+			elif absf(dx) < 800.0:
+				mx = -side
+		hub.pad_stick(i, mx, signf(dy) if absf(dy) > 60.0 and not struggling else 0.0)
+	if c >= 62:
+		p.c0 = -1
+		p.next = t + 90
+	hub.set_humans(true, true)
+	for i in range(2):
+		hub.set_struggle(i, SimDir.inStruggle(S, fs[i]), false)
+	var its: Array = [hub.intent(0), hub.intent(1)]
+	var pausing: bool = S.pause.left > 0
+	if SimCore.step(S, its):
+		hub.consumed()
+	elif pausing:
+		if S.pause.left > 0:
+			hub.drop_edges()
+		else:
+			hub.resume()
+
+
+func _btnAt(hub: SimInputHub, held: Dictionary, slot: int, name: String, down: bool) -> void:
+	if down != held.has(name):
+		if down:
+			held[name] = true
+		else:
+			held.erase(name)
+		hub.pad_button(slot, name, down)
 
 
 func _btn(hub: SimInputHub, held: Dictionary, name: String, down: bool) -> void:
@@ -318,7 +402,7 @@ func _feed(S, t: int) -> void:
 			# the sim's brink_open: actor the fighter on the brink, target his rival
 			if loser >= 0 and loser <= 1:
 				_brink[loser] = {"t": t, "kind": str(e.kind)}
-				r.brinkOpens.append({"v": loser, "t": t, "kind": str(e.kind), "ran": _spell[loser] != null, "turned": fs[loser].fle != null and fs[loser].fle.back})
+				r.brinkOpens.append({"v": loser, "t": t, "kind": str(e.kind), "ran": _spell[loser] != null, "turned": fs[loser].fle != null and fs[loser].fle.back, "cause": _openCause[loser]})
 		elif type == "decisive":
 			var lo: int = int(e.loser)
 			if lo >= 0 and lo <= 1:
@@ -405,6 +489,21 @@ func _feed(S, t: int) -> void:
 				_spell[i] = null
 			elif t - int(s.last) >= AFTER:
 				_closeSpell(S, i, "got away" if gap > CLOSE else "came back, no blow")
+	# flag 5 (Game Design): who opens the gap and turns his back, and why (read from the flee state, the computer's own stance and the dash he holds; nothing is called that could move the sim)
+	for i in range(2):
+		var f = fs[i]
+		if f.fle == null or S.game.ko != null:
+			continue
+		if f.fle.opening:
+			var c: String = "no dash"
+			if f.ai != null and f.ai.st == 3.0:
+				c = "escape"
+			elif f.input != null and f.input.dash:
+				c = "dash, not escaping"
+			_openCause[i] = c
+			_inc(r.opening[i], c)
+		if f.fle.back:
+			_inc(r.back[i], str(_openCause[i]))
 	var mx0: float = SimWrap.wrap(fs[0].x + gx * 0.5)
 	if t % 30 == 0 and S.game.ko == null:
 		_inc(r.mid, String(WorldBiomes.biomeAt(mx0)))

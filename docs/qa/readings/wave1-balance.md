@@ -56,6 +56,21 @@ Computer against computer, the same 12 seeds with each switch alone (`docs/qa/ru
 
 Not isolated: what inside the beam trial does it (struggles ending on time, so no carve, is Game Design's guess; the computer also no longer fires the old travelling beam).
 
+## Struggle rows before the struggle-balance build
+
+Game Design's rows (`docs/design/wave1-balance-read.md`) read on this build, the baseline for the re-read. Scripted player in slot 0 against Hard, 24 matches a script (`docs/qa/runs/b359275d/wave1/struggle-scripts.md`). Shares are of decided struggles.
+
+| Row | Before | Target after |
+| :--- | :--- | :--- |
+| B: human timing (3 beats in 4, within 4 ticks, holding), starting behind by up to 0.10 | wins **19.9%** (16 to 25), n=286 | 30 to 60% |
+| C: hold only on both sides, equal beams (same stage and tier) | script 261, computer 73 of 334: **78% one way**, none drawn; whoever starts behind wins 0.2% | neither over 60% |
+| E: sharp on every beat from slightly behind (up to 0.10) | wins 96.5% (94 to 98); with X held and B tapped, 97.8% | 90% or more |
+| E: doing nothing | wins 0.0% | about 0 |
+| F: old struggle (switches off), sharp surges / nothing | 99.9% / 0.0% | unchanged |
+| A: computer against computer, from a level start | too few level starts to judge today (9 to 37 a cell in the main runs) | no slot or fighter over 60% |
+
+The computer's beam in these struggles is nearly always stage 1; the script's is usually 2, so the script starts behind (median start 0.38) for having charged more.
+
 ## Limits
 
 Computer against computer is not a person's play: the combat baseline (`combat-baseline.md`) has a scripted player against Easy and Medium. "Running" is read from positions (free flight away from the rival, past 12.5 body heights); how a spell ends is read over the 3 s after it, and only a melee blow of the runner's own counts as turning to fight.
