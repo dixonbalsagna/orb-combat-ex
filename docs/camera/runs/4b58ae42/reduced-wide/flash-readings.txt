@@ -1,0 +1,6 @@
+main signaturedummy-RIVAL-REFERENCE-reduced: FAIL, primary 3.5 general 0 red, area-15% 4.5, 2 s memory 3.5, 0 dips, 1981s, worst of 4 readings (1024x768 at scale 2)
+main ai-104-reduced: FAIL, primary 4.5 general 0 red, area-15% 4.5, 2 s memory 3.5, 0 dips, 1253s, worst of 4 readings (1024x768 at scale 1)
+main ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced: PASS, primary 2.5 general 0.5 red, area-15% 3, 2 s memory 2, 0 dips, 1256s, worst of 4 readings (1024x768 at scale 1)
+wide signaturedummy-RIVAL-REFERENCE-reduced: FAIL, primary 3.5 general 0 red, area-15% 4, 2 s memory 3.5, 0 dips, 1856s, worst of 4 readings (1024x768 at scale 1)
+wide ai-104-reduced: FAIL, primary 3.5 general 0 red, area-15% 4, 2 s memory 3.5, 0 dips, 1416s, worst of 4 readings (1024x768 at scale 1)
+wide ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced: FAIL, primary 2.5 general 0.5 red, area-15% 3.5, 2 s memory 2.5, 0 dips, 1535s, worst of 4 readings (1024x768 at scale 1)
