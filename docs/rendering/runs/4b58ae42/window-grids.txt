@@ -1,0 +1,58 @@
+# Night window grids against their facade (Rendering, 2026-11-30; the EP's ask, step one of lever 3 in docs/rendering/m-runs-whats-left.md). No capture: frames already kept.
+# Frames: Camera's kept main captures, Reduce flashing on, 960x540, read only: ai-104 and signaturedummy RIVAL from reduced-wide's main runs
+# (4b58ae42, 2026-11-30), rushcity from a2-pump's main run (96a0a52c, 2026-11-29). Windows: the cause table's M stretches (ai-104 2927-3020, the
+# shake in a close brawl; signaturedummy 1135-1192, 2444-2502, 4987-5022; rushcity 574-603, 804-864).
+# Tool: wgrid.js (beside this record). Grid samples: along rows, 96-px segments alternating at least 6 times between two levels in pane-sized
+# steps (2 to 32 px), the HUD and still pixels left out, every 5th frame: the wall's and the panes' relative luminance (medians of the two levels);
+# "warm" when the brighter level is a lit pane's colour. The share: Tools' detector (wcag.js) over the same frames; of the pixels that began a
+# change, those inside a grid segment or a pane-shaped patch (a patch of changed pixels at most 48 px each way, filling half its box or more; this
+# also takes some debris specks, so it is an upper bound).
+
+ai-104 reduced, 2927-3020 (shake in a close brawl) ticks 2927-3020 (960x540):
+  grid samples 1708 (every 5th frame): 1692 dark panes on a paler wall (or the reverse), 16 warm lit panes on a darker wall
+  dark panes: wall-or-pane brighter level p10 0.279 p50 0.366 p90 0.412; darker level p10 0.017 p50 0.099 p90 0.168; difference p10 0.122 p50 0.265 p90 0.395; over 0.1: 92 %
+  lit panes: wall-or-pane brighter level p10 0.375 p50 0.375 p90 0.500; darker level p10 0.017 p50 0.039 p90 0.219; difference p10 0.281 p50 0.357 p90 0.357; over 0.1: 100 %
+  pixels that began a change over the stretch: 1448051; in a window grid or a pane-shaped patch (this frame's grid or the last's): 654594 (45.2 %)
+signaturedummy RIVAL reduced, 1135-1192 ticks 1135-1192 (960x540):
+  grid samples 4195 (every 5th frame): 4183 dark panes on a paler wall (or the reverse), 12 warm lit panes on a darker wall
+  dark panes: wall-or-pane brighter level p10 0.045 p50 0.045 p90 0.045; darker level p10 0.017 p50 0.017 p90 0.017; difference p10 0.028 p50 0.028 p90 0.028; over 0.1: 5 %
+  lit panes: wall-or-pane brighter level p10 0.341 p50 0.688 p90 0.767; darker level p10 0.039 p50 0.045 p90 0.045; difference p10 0.296 p50 0.642 p90 0.722; over 0.1: 100 %
+  pixels that began a change over the stretch: 1526881; in a window grid or a pane-shaped patch (this frame's grid or the last's): 376127 (24.6 %)
+signaturedummy RIVAL reduced, 2444-2502 ticks 2444-2502 (960x540):
+  grid samples 898 (every 5th frame): 859 dark panes on a paler wall (or the reverse), 39 warm lit panes on a darker wall
+  dark panes: wall-or-pane brighter level p10 0.051 p50 0.153 p90 0.340; darker level p10 0.017 p50 0.117 p90 0.136; difference p10 0.017 p50 0.033 p90 0.236; over 0.1: 20 %
+  lit panes: wall-or-pane brighter level p10 0.314 p50 0.527 p90 0.875; darker level p10 0.017 p50 0.117 p90 0.117; difference p10 0.197 p50 0.453 p90 0.758; over 0.1: 100 %
+  pixels that began a change over the stretch: 2292669; in a window grid or a pane-shaped patch (this frame's grid or the last's): 764525 (33.3 %)
+signaturedummy RIVAL reduced, 4987-5022 ticks 4987-5022 (960x540):
+  grid samples 1787 (every 5th frame): 1726 dark panes on a paler wall (or the reverse), 61 warm lit panes on a darker wall
+  dark panes: wall-or-pane brighter level p10 0.039 p50 0.117 p90 0.267; darker level p10 0.017 p50 0.019 p90 0.125; difference p10 0.022 p50 0.028 p90 0.189; over 0.1: 19 %
+  lit panes: wall-or-pane brighter level p10 0.446 p50 0.688 p90 0.862; darker level p10 0.209 p50 0.283 p90 0.293; difference p10 0.188 p50 0.404 p90 0.605; over 0.1: 100 %
+  pixels that began a change over the stretch: 1616588; in a window grid or a pane-shaped patch (this frame's grid or the last's): 463619 (28.7 %)
+rushcity reduced, 574-603 ticks 574-603 (960x540):
+  grid samples 314 (every 5th frame): 303 dark panes on a paler wall (or the reverse), 11 warm lit panes on a darker wall
+  dark panes: wall-or-pane brighter level p10 0.133 p50 0.241 p90 0.357; darker level p10 0.023 p50 0.076 p90 0.124; difference p10 0.050 p50 0.157 p90 0.275; over 0.1: 75 %
+  lit panes: wall-or-pane brighter level p10 0.364 p50 0.616 p90 0.616; darker level p10 0.117 p50 0.229 p90 0.279; difference p10 0.112 p50 0.337 p90 0.499; over 0.1: 100 %
+  pixels that began a change over the stretch: 1659747; in a window grid or a pane-shaped patch (this frame's grid or the last's): 411585 (24.8 %)
+rushcity reduced, 804-864 ticks 804-864 (960x540):
+  grid samples 974 (every 5th frame): 960 dark panes on a paler wall (or the reverse), 14 warm lit panes on a darker wall
+  dark panes: wall-or-pane brighter level p10 0.174 p50 0.251 p90 0.362; darker level p10 0.033 p50 0.081 p90 0.198; difference p10 0.068 p50 0.150 p90 0.276; over 0.1: 68 %
+  lit panes: wall-or-pane brighter level p10 0.420 p50 0.536 p90 0.616; darker level p10 0.055 p50 0.279 p90 0.372; difference p10 0.146 p50 0.258 p90 0.366; over 0.1: 100 %
+  pixels that began a change over the stretch: 1983814; in a window grid or a pane-shaped patch (this frame's grid or the last's): 551261 (27.8 %)
+
+## Reading
+# 1. signaturedummy's downtown grids are already within the line: dark panes on dark towers differ by 0.028 (median; 81 to 95 % under 0.1). That
+#    is the contrast budget (building.gdshader 7b, PATTERN_BUDGET 0.085) on the looks whose windows cover most of the wall (flag 16).
+# 2. Over the line are the looks outside the budget: dark panes (0.02 to 0.10) on pale towers (0.28 to 0.41; ai-104, median difference 0.27, 92 %
+#    over 0.1) and on village houses (rushcity, 0.15, 68 to 75 % over).
+# 3. Lit panes are few (1 to 4 % of the samples) and every one is over the line: 0.26 to 0.64, by design ("lit panes are few and keep their light").
+# 4. Windows and pane-shaped patches hold 25 to 45 % of the pixels that began a change in these stretches (ai-104 45 %, signaturedummy 25 to 33 %,
+#    rushcity 25 to 28 %); the rest is building outlines against the sky and the ground, the ground's own edges, and the fighters.
+#    Picture (git-ignored): docs/rendering/img/sizes/window-grids/ai104-reduced-t2974-changes-in-panes.png (yellow: a change begun in a pane or
+#    grid; red: elsewhere; blue tint: grid segments).
+
+## Feasible without a visible change? No.
+# Holding every pane within 0.1 of its wall means extending the budget (7b) to every look under Reduce flashing: the pale towers' and houses' dark
+# panes go to a mid grey about 0.1 under their wall, so punched windows read faint, as downtown's bands already do. Lit panes would have to drop
+# by 0.2 to 0.5 of luminance, so lit windows at night read dull. Both are visible changes to the default look (Orb's look question). The gain is
+# bounded: even with every window change gone, 55 to 75 % of the changed pixels (outlines, ground) remain, and a run needs only a quarter of one
+# analyser window, so expect a partial effect, most in ai-104's shake stretch, least in signaturedummy (its grids are already budgeted).
