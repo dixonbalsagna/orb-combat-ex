@@ -1,0 +1,14 @@
+PROBE launch_plan t55 actor 0 chosen PROP SMASH cands PROP SMASH 44|UPPERCUT 43|DRIVE DOWN 30|SMASH ACROSS -65 D.state launched
+PROBE chase t62 start 
+PROBE launch_plan t78 actor 0 chosen UPPERCUT cands UPPERCUT 30|DRIVE DOWN 18|PROP SMASH 6|SMASH ACROSS -88 D.state launched
+PROBE chase t78 catch 
+PROBE chase t112 start 
+PROBE launch_plan t124 actor 0 chosen DRIVE DOWN cands DRIVE DOWN 35|UPPERCUT 17|PROP SMASH 13|SMASH ACROSS -81 D.state launched
+PROBE chase t124 catch 
+PROBE chase t171 start 
+PROBE launch_plan t183 actor 0 chosen UPPERCUT cands UPPERCUT 30|DRIVE DOWN 11|PROP SMASH -2|SMASH ACROSS -81 D.state launched
+PROBE chase t183 catch 
+PROBE chase t224 start 
+PROBE launch_plan t236 actor 0 chosen DRIVE DOWN cands DRIVE DOWN 36|UPPERCUT 12|PROP SMASH 6|SMASH ACROSS -75 D.state launched
+PROBE chase t236 catch 
+PROBE plan=PROP SMASH catches=4 starts=4

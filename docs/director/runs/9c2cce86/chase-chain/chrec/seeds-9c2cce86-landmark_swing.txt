@@ -1,0 +1,8 @@
+SEED 1 plan=UPPERCUT catches=1 starts=2
+SEED 2 plan=UPPERCUT catches=1 starts=2
+SEED 3 plan=UPPERCUT catches=1 starts=2
+SEED 4 plan=UPPERCUT catches=1 starts=2
+SEED 5 plan=UPPERCUT catches=1 starts=2
+SEED 6 plan=UPPERCUT catches=1 starts=2
+SEED 7 plan=UPPERCUT catches=1 starts=2
+SEED 8 plan=UPPERCUT catches=1 starts=2

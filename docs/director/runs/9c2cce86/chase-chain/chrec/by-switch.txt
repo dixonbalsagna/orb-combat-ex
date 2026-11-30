@@ -1,0 +1,21 @@
+# one switch at a time, e3050aa0 (tools/trial-switches.mjs applyRows; the row's needs with it)
+none: exit 0: PROBE plan=PROP SMASH catches=4 starts=4
+all: exit 0: PROBE plan=UPPERCUT catches=1 starts=2
+landmark_swing: exit 0: PROBE plan=UPPERCUT catches=1 starts=2
+grab_charge: exit 0: PROBE plan=PROP SMASH catches=4 starts=4
+beam_trial: exit 0: PROBE plan=PROP SMASH catches=4 starts=4
+ballistic_shots: exit 0: PROBE plan=PROP SMASH catches=4 starts=4
+ballistic_shots,flee_rules: exit 0: PROBE plan=PROP SMASH catches=4 starts=4
+beam_trial,beam_segments: exit 0: PROBE plan=PROP SMASH catches=4 starts=4
+brawl_hits: exit 0: PROBE plan=PROP SMASH catches=4 starts=4
+music: exit 0: PROBE plan=PROP SMASH catches=4 starts=4
+look_profiles: exit 0: PROBE plan=PROP SMASH catches=4 starts=4
+split_line_choice: exit 0: PROBE plan=PROP SMASH catches=4 starts=4
+dev_keys: exit 0: PROBE plan=PROP SMASH catches=4 starts=4
+done
+
+# 9c2cce86
+none: exit 0: PROBE plan=PROP SMASH catches=4 starts=4
+landmark_swing: exit 0: PROBE plan=UPPERCUT catches=1 starts=2
+all: exit 0: PROBE plan=UPPERCUT catches=1 starts=2
+done

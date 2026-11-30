@@ -1,0 +1,7 @@
+PROBE launch_plan t55 actor 0 chosen UPPERCUT cands UPPERCUT 63|PROP SMASH 44|DRIVE DOWN 30|SMASH ACROSS -65 D.state launched
+PROBE chase t62 start 
+PROBE launch_plan t74 actor 0 chosen DRIVE DOWN cands DRIVE DOWN 44|PROP SMASH 39|UPPERCUT 17|SMASH ACROSS -73 D.state launched
+PROBE chase t74 catch 
+PROBE chase t112 start 
+PROBE chase t122 landing 
+PROBE plan=UPPERCUT catches=1 starts=2

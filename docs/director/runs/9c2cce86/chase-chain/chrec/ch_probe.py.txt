@@ -1,0 +1,30 @@
+import sys, os, re
+# Scratch probe for the EP's chase brief (2026-11-30): render/camera/tests/chase_rush_check.gd copied to zz_chase_one.gd, running only the failing
+# row (_one(2, 0, 0.7, 4, 55), power off) and printing the send's plan, its candidates, and the chase cues (start / catch / other) with ticks.
+root = sys.argv[1]
+src = os.path.join(root, 'render/camera/tests/chase_rush_check.gd')
+s = open(src, encoding='utf8', newline='').read()
+i = s.index('func _initialize() -> void:')
+s = s[:i] + '''func _initialize() -> void:
+	DirChaseTap.setForce(1)
+	DirArc.setForce(1)
+	_one(2, 0, 0.7, 4, 55)
+	DirChaseTap.setForce(-1)
+	DirArc.setForce(-1)
+	print("PROBE plan=%s catches=%d starts=%d" % [plan, catches, starts])
+	quit(0)
+'''
+a = '''		if e.type == "launch_plan" and not sent and S.fighters[1].state == "launched":
+			sent = true
+'''
+b = '''		if e.type == "launch_plan":
+			print("PROBE launch_plan t%d actor %d chosen %s cands %s D.state %s" % [S.tick, int(e.actor), String(e.chosen), String(e.text), S.fighters[1].state])
+		if e.type == "cue" and e.actor == 0.0 and e.kind == "chase":
+			print("PROBE chase t%d %s %s" % [S.tick, String(e.text), String(e.source) if "source" in e else ""])
+		if e.type == "launch_plan" and not sent and S.fighters[1].state == "launched":
+			sent = true
+'''
+assert s.count(a) == 1, s.count(a)
+s = s.replace(a, b)
+open(os.path.join(root, 'render/camera/tests/zz_chase_one.gd'), 'w', encoding='utf8', newline='').write(s)
+print('zz_chase_one.gd written')
