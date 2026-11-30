@@ -71,14 +71,14 @@ The rows with an `action` already draw the player's own key, so they're fine. Th
 | Action | One player | One player, swapped (`kb-solo-swapped`) | Shared, left (`kb-shared-p1`) | Shared, right (`kb-shared-p2`) |
 | :--- | :--- | :--- | :--- | :--- |
 | `{move}` | W A S D | the arrow keys | W A S D | I J K L |
-| `{strike}` | an arrow key | a W A S D key | B (with a direction held) | [ (with a direction held) |
+| `{strike}` | an arrow key | a W A S D key | B and the movement key toward them (A or D) | [ and the movement key toward them (J or L) |
 | `{mode}` (Energy) | Q | Q | E | O |
 | `{guard}`, `{dodge}`, `{power}` | Shift, Space, E | Shift, Space, E | Shift, Space, Q | ;, full stop, / |
 | `{signature}` (Big blow) | L | R | R | U |
 | `{light}`, `{heavy}`, `{context}` | J, K, I | F, G, V | F, G, V | H, M, comma |
 | `{brace_key}` | X | full stop | Z | ] |
 
-So line 1 reads "Q + a W A S D key: fire back" swapped, "E + B: fire back" on the shared left side, and "O + [: fire back" on the right.
+So line 1 reads "Q + a W A S D key: fire back" swapped, "E + B toward them: fire back" on the shared left side, and "O + [ toward them: fire back" on the right. Shared, the strike key fires where the held movement key points. Holding the key away fires away (Controls, `docs/controls/runs/f6a728cb/`).
 
 ## Already right, or controller-only (no keyboard line needed)
 
@@ -92,7 +92,8 @@ So line 1 reads "Q + a W A S D key: fire back" swapped, "E + B: fire back" on th
 1. **How to play hides the Brace and Beam rows from a keyboard player.** `ui_howto.gd:182` drops every `rh_` row for a keyboard.
    - **Brace: leave it hidden.** The keyboard page's own row (`brace_key`, "Brace (press toward the blow you expect)") already says it, so row 7 is withdrawn.
    - **Beam: show it.** A keyboard player has no beam line anywhere on the page. Draw row 8 for a keyboard under the same switches (`right_hand`, `legend_beam`), with the keys line **"Beam: hold Q, hold an arrow key, let go to fire."** (template `Beam: hold {mode}, hold {strike}, let go to fire.`).
-   - On the shared halves it reads "hold E, hold B with a direction held" and "hold O, hold [ with a direction held". Holding the strike key with a direction held is a held strike (`layout.gd:1160-1162`).
+   - **On the shared halves (Controls confirmed, `docs/controls/runs/f6a728cb/`):** "Beam: hold E, hold B and the movement key toward them, let go of B to fire." The right half reads "hold O, hold [ and the movement key toward them". The key toward them is A or D on the left half, J or L on the right; holding it away fires away.
+   - With no movement key held, the beam fires to the right whatever side the rival is on. That's a fault, gone to Encounter, so the line names the key toward them.
    - hud_check's "legend beam" check (`not beam_kbd`, line 1003) flips with it.
 2. **Row 9 shows only on Full touch.** That's right: tap-to-arm is on only for Full touch, and no setting turns it on for a keyboard. No keyboard line, and row 9 is withdrawn (now under "Touch only").
 3. **Player two's push help names none of their keys.** Replace "The same for player two when two people play…" with player two's own line, from their layout and device:
@@ -100,11 +101,23 @@ So line 1 reads "Q + a W A S D key: fire back" swapped, "E + B: fire back" on th
    - **Player two on a controller:** player one's controller text, ending "Player one's is the row above."
    - **Template:** `{strike}` for the easy push and `{light}, {heavy} or {signature}` for the hard one. Player one on the shared left half gets the same shape, with B and F, G or R.
    - **Brace style, player 2 (`brace_style_p2.help`):** the same change, so that line names player two's keys too (gap 5's text with their keys).
-   - The strike-key push is my reading of the code: the strike key with a direction held is a flick that way (`layout.gd:1160-1162`), and in a struggle a flick toward them is the push. **Controls to confirm** with the shared-keyboard push question already with the EP.
+   - The strike-key push is my reading of the code: the strike key with a direction held is a flick that way (`layout.gd:1160-1162`), and in a struggle a flick toward them is the push. Controls' record (`f6a728cb`) covers the beam hold, not the push. **The push is still Controls' to confirm.**
 4. **The push choices on a keyboard** (`settings.labels.struggle_push` and `_p2`):
    - "Face buttons" becomes **"Attack keys"** on every keyboard.
    - "Right stick" becomes the strike control's own name: **"Arrow keys"** (one player), **"W A S D"** (one player, swapped), **"Strike key"** (shared).
-5. **Brace style's help still opens "guard and flick the stick".** The keyboard has its own flick. With guard held, a quick tap of a movement key (8 ticks or less, `timing.json` `braceTap`) braces toward it when the key comes up (`left_hand.gd` `_digital_brace`).
-   - For a keyboard player the whole help reads: **"Tap: hold Shift and quickly tap a movement key (W A S D) toward the blow, or press X. Key only: only X braces, so tapping a movement key while you guard never braces. Change the key in Remap controls."**
-   - Template: `Tap: hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls.`
+5. **Brace style's help still opens "guard and flick the stick".** The keyboard has its own flick, a tap (`left_hand.gd` `_digital_brace`; Controls confirmed the conditions). It braces toward the tapped key when that key comes up, if:
+   - the tap starts with no movement key held, so not while flying;
+   - guard is still down when the key comes up;
+   - the tap lasts 8 ticks or less (`timing.json` `braceTap`);
+   - brace style is "Tap".
+   - **One-player help:** **"Tap: while you're not moving, hold Shift and quickly tap a movement key (W A S D) toward the blow, or press X. Key only: only X braces, so tapping a movement key while you guard never braces. Change the key in Remap controls."**
+   - **Template:** `Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls.`
+   - **What it prints per layout** (guard + move, brace key):
+
+     | Layout | Guard + move | Brace key |
+     | :--- | :--- | :--- |
+     | One player | Shift + W A S D | X |
+     | Swapped | Shift + the arrow keys | full stop |
+     | Shared left | Shift + W A S D | Z |
+     | Shared right | ; + I J K L | ] |
    - The choices for a keyboard: "Flick" becomes **"Tap"**, and "Button only" becomes **"Key only"**.
