@@ -58,6 +58,7 @@ QA builds the scripts.
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | R1 | `ai.json` `levels.*.brinkEscape` (new; replaces `stance.escape.hurt` while he's on the brink with the flee rules on) | 3.2, every level | Easy 1.6, Medium 0.8, Hard 0.4 (G) | Escape's share of picks on the brink falls from about 46% to about 30, 17 and 9%. A fighter on the brink fights for it. Running becomes a rare panic, likeliest on Easy, where it reads and can be punished | Encounter |
 | R2 | `vitals.json` `stamina.openPerSec` (new) | opening the gap at plain speed spends nothing | 4 a second (G); flat out keeps 6 | Opening the gap is what the wind prices, flat out or not. About 25 s of running winds him; a short run rests back. M2's row (the trailing fighter winded 15% or less) still holds | Simulation |
+| R3 | `vitals.json` `stamina.restDelaySec` (new; ruled 2026-11-30 from Simulation's flee-wind park) | the wind rests the tick after the last spend | 1.5 s (G): rest starts 1.5 s after the last spend | Simulation's park: at 4 a second the computer is never winded (0 of 24 matches, lowest wind 50.6). Its runs last 6 s at most, and it rests back at 7 to 14 a second between them. Orb's complaint was a player who flees constantly, and repeated short runs are exactly that. Pauses shorter than 1.5 s (about a stance re-pick, 0.7 to 1.6 s) now count as one long run, while one run followed by a real stop still recovers in full. Not 16 a second instead: that would make a plain-speed run cost nearly three times flat out. Rows: the computer winded in some matches (more than 0 of 24); no fighter winded more than 15% of match time, the chaser included. Levers: 2.0 s if it's still never winded; 1.0 s if chasers pass 15% | Simulation |
 
 **What this should read as (G):** openings that come from running fall from 76% to about 30% on Easy, 20% on Medium and 10% on Hard. The computer is winded in some long runs.
 
@@ -83,6 +84,7 @@ Today's wear grows faster from 8:00 (`overtime`), and the finisher's contest til
 
 - **Easy at about 670 s** is two weak computers, and 56 of 60 reach the cap. The human's experience is a scripted player against Easy, which was in the band (368 and 340 s, `docs/qa/readings/combat-baseline.md`). Read Easy's length with the scripted player first.
 - **What this should read as (G):** L1 and L2 take 60 to 90 s off a 600 s match.
+- **Simulation's rough read of L1 and L3 (2026-11-30):** the Medium median goes from 583 to 559 s, and Hard from 630 to 563 s. That's still over the band, so L2 (the contest tilt from 6:00) comes next, then L4 if needed.
 - **Effects from flags 1 and 2:** S5 adds detonations, which aren't decisive, so matches run longer. R1 cuts long chases, so they run shorter. Read length after flags 1 and 2.
 - **QA's row:** median length in 360 to 480 s at Medium and Hard, both ways. Easy is read with the scripted player.
 
