@@ -1,0 +1,73 @@
+# The Steam Deck bench kit's self-test on real Linux (Performance and Platform, A2 job 6). PARKED: Tools' to place in .github/workflows/. By hand only. A few minutes a run.
+# The same terms as the soak (Legal RL-279): headless only (nothing is drawn, so no flashing notice is raised or passed by), a commit on main, the shipped lock and route scan, no program kept or
+# uploaded, nothing captured, only text published. The bench's script and its override.cfg stay on the runner. The self-test's numbers judge nothing: they prove the kit runs and writes its file on Linux.
+name: Deck bench self-test (Linux, headless)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit, branch or tag to build (empty: the commit this workflow was started on); it must be on main'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  selftest:
+    name: Kit on a Linux build, headless
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Refuse a commit that is not on main (RL-262)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          st=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${sha}" --jq .status)
+          if [ "${st}" != "identical" ] && [ "${st}" != "behind" ]; then echo "only a commit on main is built (the compare says '${st}')"; exit 1; fi
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+        with:
+          linux-templates: 'true'
+      - name: Lock Reduce flashing on (the same one-word edit the desktop builds make)
+        run: node tools/desktop-package.mjs lock --root "${GITHUB_WORKSPACE}"
+      - name: Refuse unless the lock holds and no flag reaches normal mode
+        run: node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}"
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Write build_info.json
+        run: node tools/write-build-info.mjs --commit "$(git rev-parse HEAD)"
+      - name: Export Linux (release)
+        run: |
+          mkdir -p "${RUNNER_TEMP}/export/linux"
+          "$GODOT" --headless --path . --export-release "Linux" "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"
+          chmod +x "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"
+      - name: The bench is not in the program
+        run: |
+          if grep -a -q "ocx-bench" "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"; then echo "the exported program names the bench: docs/ must stay out of every export"; exit 1; fi
+      - name: Self-test the kit (headless; no display, no capture)
+        run: node docs/perf/deck/selftest.mjs --game "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64" --work "${RUNNER_TEMP}/deck" | tee "${RUNNER_TEMP}/selftest.txt"
+      - name: Show the result, after the scan for account names and paths
+        if: always()
+        run: |
+          mkdir -p "${RUNNER_TEMP}/numbers"
+          f="${RUNNER_TEMP}/deck/game folder/orb-deck-bench/orb-bench-result.txt"
+          if [ -f "${f}" ]; then
+            cp "${f}" "${RUNNER_TEMP}/numbers/"
+            node tools/report-scan.mjs "${RUNNER_TEMP}/numbers"
+            { echo '### Deck bench self-test (headless: these numbers judge nothing)'; echo '```'; cat "${RUNNER_TEMP}/numbers/orb-bench-result.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "no result file was written"
+          fi

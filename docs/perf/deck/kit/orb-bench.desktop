@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Orb Combat EX bench
+Comment=Times the game on this machine and writes orb-bench-result.txt in the bench folder
+Exec=sh -c "cd \\"\\$(dirname \\"\\$0\\")\\" && exec sh ./run-bench.sh" %k
+Terminal=false
+Categories=Game;
