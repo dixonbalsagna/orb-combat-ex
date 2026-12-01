@@ -1,6 +1,6 @@
 # Checking the Linux version from a USB stick, on the older PC
 
-Owner: Tools. Written 2026-11-28; the recording moved to 1280 by 800 on 2026-11-30. **Not ready to use yet.** It needs the testers' package, which cannot be packed yet: its words (`tools/site-tester.json`) are still a draft, waiting for Orb to see them and the EP to record the yes, and the report channel line has to be written on Orb's PC. The kit has not run through on a real Linux computer, and the picture check that goes with it is not built. A recording at this size has **not yet been made on Linux**: the online trial run (`linux-reading.yml`) is the next step. The EP decides when to ask Orb.
+Owner: Tools. Written 2026-11-28; the recording moved to 1280 by 800 on 2026-11-30. **Not ready to use yet.** It needs the testers' package, which cannot be packed yet: its words (`tools/site-tester.json`) are still a draft, waiting for Orb to see them and the EP to record the yes, and the report channel line has to be written on Orb's PC. The kit has not run through on a real Linux computer, and the picture check that goes with it is not built. On the online machine a short match recorded at 1280 by 800 with the list of modes first (run 46644952530, 2026-12-01); a whole counted match at this size has not been run there. The EP decides when to ask Orb.
 
 ## What this is for
 
@@ -16,7 +16,7 @@ A USB stick lets the older PC run Linux **without installing anything**. Windows
 - The older PC, with its screen, plugged into the internet (cable or Wi-Fi).
 - **A USB stick of 8 GB or more** to become the Linux stick. **Everything on it is erased.**
 - **A second drive with about 20 GB free,** for the game and the recording.
-- Time: **leave it overnight, perhaps longer.** Drawing on the hidden screen is slow: measured on the online machine at a smaller size, one second of play took about seven; at 1280 by 800 expect about ten (an estimate, not measured). Three matches of ten minutes would then be about five hours of recording, and reading them about three more.
+- Time: **leave it overnight, perhaps longer.** Drawing on the hidden screen is slow: measured on the online machine at 1280 by 800, one second of play took about thirteen to draw, so three matches of ten minutes are about six and a half hours of recording (the older PC may be faster or slower). Reading them takes a few hours more.
 
 **Before you start:** if Windows on that PC is encrypted (BitLocker, or "device encryption"), have its recovery key to hand. Do not change any settings in the PC's start-up (BIOS) screens.
 
