@@ -191,6 +191,7 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
 - **L4: `wounds.json` `wearPerDamage` 225 → 250 (G),** Simulation's data, in the window after window 2.
 - **Rows:** median in 360 to 480 s at Medium and Hard, both ways; and **the 10th percentile at 300 s or more** (Orb's "five minutes or more", and the floor that 10-05's 330 nearly broke at 293).
 - **Lever:** 275 if the medians are still over the band and the floor holds.
+- **Pulled: 275 now (follow-up, 2026-11-30).** Simulation's rough read at 250 (8 a cell, all KO): medians 492 / 510 / 498 / 559 s (Medium off, on; Hard off, on), all over 480; 10th percentiles 448 / 451 / 418 / 524, all well over 300. That's the lever's test, met everywhere, so 275 goes in before QA's window-3 blocks and QA reads once. Expected from 225 → 250 (about 12% shorter): medians near 445 to 505, floor near 380. **Next step, same test:** 300 if a median is still over 480 and every 10th percentile holds 300 s or more.
 - **Easy:** accepted as computer play (two weak computers). QA reads Easy's length with the scripted player, as flag 3 asked. It wasn't in this re-read.
 
 **2. Openings from a turned back (92 / 41 / 26%): one lever, on the lure. Easy is accepted.**
