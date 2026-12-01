@@ -1,6 +1,6 @@
 # Length L4's run records (Simulation, 2026-11-30)
 
-For the park `docs/architecture/pending/length-l4/`. The README there has the results.
+For the park `docs/architecture/pending/length-l4/`. Its piece for window 3 is `length-l4-275.patch` (Game Design ruled 275). The top-level folders here are the read at 250: history, since the 250 cut was dropped. The README there has the results.
 
 - `l4.log` is the runner's summary.
 - `golden/`:
