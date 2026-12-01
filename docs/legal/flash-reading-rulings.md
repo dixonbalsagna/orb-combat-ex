@@ -25,6 +25,10 @@ The per-pixel count stays. A pixel's change may be set aside only when smooth mo
 4. **When in doubt it counts.** If the tool cannot tell the direction or the step, nothing is set aside.
 5. **Red is never set aside.**
 
+**One doubtful frame spoils the whole window** (RL-331): every counting window that holds it sets nothing aside for that area.
+
+**Where this stands (RL-331, 1 December):** built by Tools and reported to change nothing on six game clips. Not adopted for any gate.
+
 The limits do not change: 2.5 primary; 3 for the area-15% and two-second readings; no red.
 
 **Research's example** (8 px a frame on a 24 px repeat, a third of the repeat) still counts under condition 3. Tools reports how much of each failing clip falls on each side of that line. Legal looks again with that evidence.
