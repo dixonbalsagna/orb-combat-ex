@@ -70,3 +70,15 @@ Owner: Game Design. 2026-11-15, on the stand-in's `docs/ep/proposals/signature-b
 | 4 | Where a flicked beam goes | **No** (ruled: the assist is read at the fire) |
 
 So two questions go to Orb, one at a time: 1, then 3.
+
+## 5. FROST HEAVE GUARD after the planet-size scale (2026-12-01, the EP's pillar-7 question)
+
+**The fault:** the heave lays its stopping plates where the old signature's line ends (`ladder.json` overshoot × WS, now 6.4), about 3,900 units past a guarding defender even at tier 1. The guard's push isn't world-scaled (384, fastest 1,129), so it never meets them and the twist never fires. `aftermathOn` is off on main, so nothing plays today.
+
+**Ruling: (a). The heave throws up plates just behind a guarding defender (World's file).**
+- On GUARD, the heave lays a stand of plates on the push side, inside the guard's authored slide, so the slide stops dead against them. It's keyed to the authored push, not to WS, so it holds at every planet size. The first distance is World's, inside the shortest slide.
+- The plates along the cut stay as they are, for the whole fight, for later knock-backs, rebounds and cliffs (`docs/combat/biomes-sampler.md`).
+- **Not (b):** a 3,900 to 25,000-unit guard slide would make the guard, the defensive answer, the longest knock-back in the game, and carry it off screen.
+- **Not (c):** pillar 7 needs the signature to play differently by the defender's stance, and tundra's guard is the one where the ice answers.
+- **The general rule:** a twist that has to meet something the aftermath lays gets it laid within the twist's own authored reach, never at a world-scaled distance it can't cover.
+- **Row:** `sigafter_probe`'s "twists: tundra FROST HEAVE GUARD" passes with `aftermathOn` in the probe: a guarded FROST HEAVE stops dead against plates at tiers 1 to 4.
