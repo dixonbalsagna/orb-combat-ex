@@ -1,0 +1,10 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+COST square, before the turn (423 in the band): meets 2.785 us a call (186276 hits)
+COST poses of all 3365 buildings: 9656 us with footprints, 7880 without (+23%)
+COST poses of all 3365 buildings: 10111 us with footprints, 8307 without (+22%)
+COST poses of all 3365 buildings: 9957 us with footprints, 7805 without (+28%)
+COST turned (415 in the band): meets 3.151 us a call, span 2.851 us (188032 hits)
+COST no square footprints in the band
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

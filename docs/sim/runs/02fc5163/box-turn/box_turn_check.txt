@@ -1,0 +1,41 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    a field match: 3365 buildings, each with a footprint
+ok    at the start every building is square (0 not)
+ok    re-anchored at rest, every building is still exactly square (0 not)
+ok    square, every read is the square box's own sums to the bit, on 4000 random points (all the same)
+turn 15: 421 buildings in the band; its ends' turn off by at most 0.0006 deg; centre 0.000; corners median 0.17, worst 1.25 (the drawn width differs from w by up to 35.2: the first frame's latitude); square, they'd part by median 44.5, worst 120.9
+ok    turn 15: buildings in the band (421)
+ok    turn 15: each footprint's ends turn as the drawn one's (worst 0.0006 deg)
+ok    turn 15: each centre is the drawn one's (worst 0.000)
+ok    turn 15: each footprint's corners are the drawn ones within 1% of its longer side (worst 0.19%; in units worst 1.25, median 0.17)
+turn 30: 415 buildings in the band; its ends' turn off by at most 0.0012 deg; centre 0.000; corners median 0.32, worst 2.51 (the drawn width differs from w by up to 151.6: the first frame's latitude); square, they'd part by median 103.6, worst 236.5
+ok    turn 30: buildings in the band (415)
+ok    turn 30: each footprint's ends turn as the drawn one's (worst 0.0012 deg)
+ok    turn 30: each centre is the drawn one's (worst 0.000)
+ok    turn 30: each footprint's corners are the drawn ones within 1% of its longer side (worst 0.34%; in units worst 2.51, median 0.32)
+ok    turned buildings to test against brute force (415)
+ok    meets is the corners' separating axes (0 of 4000 differ)
+ok    gap is the distance to the drawn polygon (0 off, worst 0.000050)
+ok    span is where the line meets it, sampled every 0.25 (0 of 125 off, worst 0.249)
+ok    cross enters where a move sampled 2000 times first meets it (0 of 86 off)
+ok    pushOut puts a body inside out, along the face's normal only, skin past it: 0.6 back is inside again (0 of 107 off)
+ok    a rollback across a turn puts every footprint back (moved true, 0 differ)
+turn 45: 497 buildings in the band; its ends' turn off by at most 0.0018 deg; centre 0.000; corners median 0.50, worst 3.13 (the drawn width differs from w by up to 195.8: the first frame's latitude); square, they'd part by median 151.2, worst 348.0
+ok    turn 45: buildings in the band (497)
+ok    turn 45: each footprint's ends turn as the drawn one's (worst 0.0018 deg)
+ok    turn 45: each centre is the drawn one's (worst 0.000)
+ok    turn 45: each footprint's corners are the drawn ones within 1% of its longer side (worst 0.46%; in units worst 3.13, median 0.50)
+turn 90: 387 buildings in the band; its ends' turn off by at most 0.0005 deg; centre 0.000; corners median 0.74, worst 4.34 (the drawn width differs from w by up to 641.7: the first frame's latitude); square, they'd part by median 343.9, worst 759.1
+ok    turn 90: buildings in the band (387)
+ok    turn 90: each footprint's ends turn as the drawn one's (worst 0.0005 deg)
+ok    turn 90: each centre is the drawn one's (worst 0.000)
+ok    turn 90: each footprint's corners are the drawn ones within 1% of its longer side (worst 0.64%; in units worst 4.34, median 0.74)
+turn -60: 312 buildings in the band; its ends' turn off by at most 0.0014 deg; centre 0.000; corners median 0.57, worst 3.86 (the drawn width differs from w by up to 321.1: the first frame's latitude); square, they'd part by median 197.2, worst 451.8
+ok    turn -60: buildings in the band (312)
+ok    turn -60: each footprint's ends turn as the drawn one's (worst 0.0014 deg)
+ok    turn -60: each centre is the drawn one's (worst 0.000)
+ok    turn -60: each footprint's corners are the drawn ones within 1% of its longer side (worst 0.57%; in units worst 3.86, median 0.57)
+BOX TURN: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
