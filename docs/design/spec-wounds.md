@@ -567,6 +567,7 @@ Heat stages, Humbled bursts and boil-overs are power states with no cinematic. T
 **Only three things pause the fight for both players:** a transformation, a world-changing ability, and the planet giving way at 11:00.
 - During a pause the sim stops: the match clock, every cooldown and both fighters. So the rival no longer charges or stokes during a cinematic, which replaces that rule above.
 - **Everything else runs live, with a camera cut:** finishers, the KO, the crippling moment, the start of a beam struggle, a revealed signature, smash chains and a landmark's fall. They keep their beats, but the sim keeps running.
+  - **A landmark's fall off screen (2026-12-01; the cut was never built):** a cut-in panel of the fall beside the fight, not a cut away. It follows the rules in `wave1-balance-read.md` §6 item 6. A landmark that falls on screen needs nothing.
 
 **The pause budget: about 2 s a minute.** A bank starts at 3 s, gains 2 s for each minute of match time, and holds at most 6 s. Each pausing set piece has three versions with the same gameplay effect:
 

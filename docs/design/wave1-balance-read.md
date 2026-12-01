@@ -290,6 +290,16 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
           - **Audio:** a distant impact at the carry-on's end, heavier as it fells more, so the ear tells what the eye can't (chunky, not tinny);
           - **VFX:** the carry-on draw stays for the few stops that are on screen (3 of 19);
           - **Camera and Encounter:** confirm the landmark-fall cut fires when a carry-on fells a landmark.
+        - **The landmark-fall cut was never built** (Camera checked: 1 landmark fell off screen in 12 matches, during a carry-on, with no cut). **So: Camera's (a), a cut-in panel of the fall,** a new kind beside "double", on the damage-inset park's plumbing. The fight stays on screen.
+          - **How rare:** every landmark that falls off screen gets one, one panel per landmark. That's about one in 12 computer matches, rare enough that it never needs a cap of its own. It counts against the cinematic ration like the rest.
+          - **Rules:**
+            - never over a fighter;
+            - in and out on a hard edge, with no fade, dissolve or slow wipe;
+            - it honours Reduce flashing;
+            - it never starts during a finisher, the KO, or a struggle's start;
+            - it starts within half a second of the fall or not at all, because a late panel shows old news.
+          - Length and corner are Camera's.
+          - **Not (b):** two whole-screen changes take the fight away for a fall the player didn't cause by looking.
         - **Not (a):** a camera chasing a beam front four screen widths away, for every beam (a player fires about 17 a match), takes the fight off screen. That's the whip Orb's smooth-camera rule refuses.
         - **Not (b):** it cuts about four fifths of beam destruction (pillar 4).
       - **The per-beam row closes, recast.** Compared on the ending both builds share, "answered", the trial falls the same a beam (3.7 against 3.8 at Medium, 7.0 against 7.3 at Hard), so the bite is at par. The rest of the old row compared unlike things. More trial beams end in struggles because N1 made struggles happen, and air endings are where the fight is. The knee stands, and no reach lever is pulled.
