@@ -1,0 +1,5 @@
+13:06:24 import ck exit 0: 0 script errors
+13:07:00 d_chase_tap_check exit 0 in 34 s (load 29%/7%): CHASE: 0 check(s) failed
+13:07:29 d_ending_check exit 0 in 28 s (load 27%/13%): ENDING: 0 check(s) failed
+13:08:01 chase_rush_check exit 1 in 31 s (load 26%/9%): FAIL energy model, base, seed 1, 20 after the send, 1 taps, share 0.7: a jolt of 0.048 (tick 255 opening)
+13:21:31 parity exit 0 in 808 s (load 17%/7%): golden check passed

@@ -1,0 +1,33 @@
+KEEPUP swing 0 seed 1 X: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 1 Y: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN > STAY/AIMED/up > STAY/AIMED/up; catches 1 starts 2
+KEEPUP swing 0 seed 1 B2: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 1 down2: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 2 X: send PROP SMASH; chase launches UPPERCUT/free/up > DRIVE DOWN/free/DOWN > UPPERCUT/free/up > DRIVE DOWN/free/DOWN; catches 4 starts 4
+KEEPUP swing 0 seed 2 Y: send PROP SMASH; chase launches UPPERCUT/free/up > DRIVE DOWN/free/DOWN > UPPERCUT/free/up; catches 3 starts 3
+KEEPUP swing 0 seed 2 B2: send PROP SMASH; chase launches UPPERCUT/free/up > DRIVE DOWN/free/DOWN; catches 2 starts 3
+KEEPUP swing 0 seed 2 down2: send PROP SMASH; chase launches UPPERCUT/free/up > DRIVE DOWN/free/DOWN > UPPERCUT/free/up > DRIVE DOWN/free/DOWN; catches 4 starts 4
+KEEPUP swing 0 seed 3 X: send PROP SMASH; chase launches UPPERCUT/free/up > DRIVE DOWN/free/DOWN > UPPERCUT/free/up > DRIVE DOWN/free/DOWN; catches 4 starts 4
+KEEPUP swing 0 seed 3 Y: send PROP SMASH; chase launches UPPERCUT/free/up > DRIVE DOWN/free/DOWN > UPPERCUT/free/up; catches 3 starts 3
+KEEPUP swing 0 seed 3 B2: send PROP SMASH; chase launches UPPERCUT/free/up > DRIVE DOWN/free/DOWN; catches 2 starts 3
+KEEPUP swing 0 seed 3 down2: send PROP SMASH; chase launches UPPERCUT/free/up > DRIVE DOWN/free/DOWN > UPPERCUT/free/up > DRIVE DOWN/free/DOWN; catches 4 starts 4
+KEEPUP swing 0 seed 4 X: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 4 Y: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN > STAY/AIMED/up > STAY/AIMED/up; catches 1 starts 2
+KEEPUP swing 0 seed 4 B2: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 4 down2: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 5 X: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 5 Y: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN > STAY/AIMED/up > STAY/AIMED/up; catches 1 starts 2
+KEEPUP swing 0 seed 5 B2: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 5 down2: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 6 X: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 6 Y: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN > STAY/AIMED/up > STAY/AIMED/up; catches 1 starts 2
+KEEPUP swing 0 seed 6 B2: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 6 down2: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 7 X: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 7 Y: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN > STAY/AIMED/up > STAY/AIMED/up; catches 1 starts 2
+KEEPUP swing 0 seed 7 B2: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 7 down2: send UPPERCUT; chase launches DRIVE DOWN/free/DOWN; catches 1 starts 2
+KEEPUP swing 0 seed 8 X: send PROP SMASH; chase launches UPPERCUT/free/up > DRIVE DOWN/free/DOWN > UPPERCUT/free/up > DRIVE DOWN/free/DOWN; catches 4 starts 4
+KEEPUP swing 0 seed 8 Y: send PROP SMASH; chase launches UPPERCUT/free/up > DRIVE DOWN/free/DOWN > UPPERCUT/free/up; catches 3 starts 3
+KEEPUP swing 0 seed 8 B2: send PROP SMASH; chase launches UPPERCUT/free/up > DRIVE DOWN/free/DOWN; catches 2 starts 3
+KEEPUP swing 0 seed 8 down2: send PROP SMASH; chase launches UPPERCUT/free/up > DRIVE DOWN/free/DOWN > UPPERCUT/free/up > DRIVE DOWN/free/DOWN; catches 4 starts 4
+KEEPUP done

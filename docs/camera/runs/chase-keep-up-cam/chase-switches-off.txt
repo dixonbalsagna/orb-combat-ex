@@ -1,0 +1,109 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+seed 1, 0 after the send, 1 taps, share 0.7: UPPERCUT at 2002, 1 catches; step 0.039, jolt 0.006 (tick 77 merged), size down to 0.100; cuts {  }; player off his picture 0 ticks, rival 0; merged
+    row seed 1, 0 after the send, 1 taps, share 0.7: step 0.039 jolt 0.006 off 0 flaps 0
+seed 1, 8 after the send, 1 taps, share 0.7: UPPERCUT at 2002, 1 catches; step 0.044, jolt 0.006 (tick 79 merged), size down to 0.100; cuts {  }; player off his picture 0 ticks, rival 0; merged
+    row seed 1, 8 after the send, 1 taps, share 0.7: step 0.044 jolt 0.006 off 0 flaps 0
+seed 1, 20 after the send, 1 taps, share 0.7: UPPERCUT at 2002, 1 catches; step 0.044, jolt 0.016 (tick 75 opening), size down to 0.069; cuts {  }; player off his picture 2 ticks, rival 0; merged > opening > split > closing > merged > opening
+    row seed 1, 20 after the send, 1 taps, share 0.7: step 0.044 jolt 0.016 off 2 flaps 0
+seed 1, 8 after the send, 1 taps, share 0.0: UPPERCUT at 2002, 1 catches; step 0.044, jolt 0.006 (tick 79 merged), size down to 0.100; cuts {  }; player off his picture 0 ticks, rival 0; merged
+    row seed 1, 8 after the send, 1 taps, share 0.0: step 0.044 jolt 0.006 off 0 flaps 0
+seed 2, 0 after the send, 4 taps, share 0.7: PROP SMASH at 2002, 4 catches; step 0.055, jolt 0.018 (tick 370 opening), size down to 0.081; cuts {  }; player off his picture 0 ticks, rival 0; merged > opening > split
+    row seed 2, 0 after the send, 4 taps, share 0.7: step 0.055 jolt 0.018 off 0 flaps 0
+chain swing 0, seed 1, X: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up > STAY/aimed/up; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 1, Y: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up > PROP SMASH/aimed/up > STAY/aimed/up; catches 3; first catch 396 above; step 0.039 jolt 0.006 (tick 137 merged) zoom 0.95 e/s size down to 0.102 off 0 rival 0; merged
+chain swing 0, seed 1, B2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 1, down2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down > STAY/aimed/up; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 2, X: send PROP SMASH; UPPERCUT/free/up > UPPERCUT/free/up > UPPERCUT/free/up > UPPERCUT/free/up; catches 4; first catch 92 above; step 0.055 jolt 0.018 (tick 370 opening) zoom 1.23 e/s size down to 0.081 off 0 rival 0; merged > opening > split
+chain swing 0, seed 2, Y: send PROP SMASH; UPPERCUT/free/up > UPPERCUT/free/up > UPPERCUT/free/up; catches 3; first catch 92 above; step 0.055 jolt 0.026 (tick 312 opening) zoom 1.23 e/s size down to 0.081 off 0 rival 0; merged > opening > split
+chain swing 0, seed 2, B2: send PROP SMASH; UPPERCUT/free/up > DRIVE DOWN/free/down; catches 2; first catch 92 above; step 0.055 jolt 0.006 (tick 83 merged) zoom 1.18 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 2, down2: send PROP SMASH; UPPERCUT/free/up > DRIVE DOWN/free/down > UPPERCUT/free/up > UPPERCUT/free/up; catches 4; first catch 92 above; step 0.055 jolt 0.006 (tick 83 merged) zoom 1.22 e/s size down to 0.088 off 0 rival 0; merged
+chain swing 0, seed 3, X: send PROP SMASH; UPPERCUT/free/up > UPPERCUT/free/up > UPPERCUT/free/up > UPPERCUT/free/up; catches 4; first catch 92 above; step 0.055 jolt 0.018 (tick 370 opening) zoom 1.23 e/s size down to 0.081 off 0 rival 0; merged > opening > split
+chain swing 0, seed 3, Y: send PROP SMASH; UPPERCUT/free/up > UPPERCUT/free/up > UPPERCUT/free/up; catches 3; first catch 92 above; step 0.055 jolt 0.026 (tick 312 opening) zoom 1.23 e/s size down to 0.081 off 0 rival 0; merged > opening > split
+chain swing 0, seed 3, B2: send PROP SMASH; UPPERCUT/free/up > DRIVE DOWN/free/down; catches 2; first catch 92 above; step 0.055 jolt 0.006 (tick 83 merged) zoom 1.18 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 3, down2: send PROP SMASH; UPPERCUT/free/up > DRIVE DOWN/free/down > UPPERCUT/free/up > UPPERCUT/free/up; catches 4; first catch 92 above; step 0.055 jolt 0.006 (tick 83 merged) zoom 1.22 e/s size down to 0.088 off 0 rival 0; merged
+chain swing 0, seed 4, X: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up > STAY/aimed/up; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 4, Y: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up > PROP SMASH/aimed/up > STAY/aimed/up; catches 3; first catch 396 above; step 0.039 jolt 0.006 (tick 137 merged) zoom 0.95 e/s size down to 0.102 off 0 rival 0; merged
+chain swing 0, seed 4, B2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 4, down2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down > STAY/aimed/up; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 5, X: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up > STAY/aimed/up; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 5, Y: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up > PROP SMASH/aimed/up > STAY/aimed/up; catches 3; first catch 396 above; step 0.039 jolt 0.006 (tick 137 merged) zoom 0.95 e/s size down to 0.102 off 0 rival 0; merged
+chain swing 0, seed 5, B2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 5, down2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down > STAY/aimed/up; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 6, X: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up > STAY/aimed/up; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 6, Y: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up > PROP SMASH/aimed/up > STAY/aimed/up; catches 3; first catch 396 above; step 0.039 jolt 0.006 (tick 137 merged) zoom 0.95 e/s size down to 0.102 off 0 rival 0; merged
+chain swing 0, seed 6, B2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 6, down2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down > STAY/aimed/up; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 7, X: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up > STAY/aimed/up; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 7, Y: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up > PROP SMASH/aimed/up > STAY/aimed/up; catches 3; first catch 396 above; step 0.039 jolt 0.006 (tick 137 merged) zoom 0.95 e/s size down to 0.102 off 0 rival 0; merged
+chain swing 0, seed 7, B2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 7, down2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down > STAY/aimed/up; catches 2; first catch 396 above; step 0.039 jolt 0.006 (tick 77 merged) zoom 0.95 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 8, X: send PROP SMASH; UPPERCUT/free/up > UPPERCUT/free/up > UPPERCUT/free/up > UPPERCUT/free/up; catches 4; first catch 92 above; step 0.055 jolt 0.018 (tick 370 opening) zoom 1.23 e/s size down to 0.081 off 0 rival 0; merged > opening > split
+chain swing 0, seed 8, Y: send PROP SMASH; UPPERCUT/free/up > UPPERCUT/free/up > UPPERCUT/free/up; catches 3; first catch 92 above; step 0.055 jolt 0.026 (tick 312 opening) zoom 1.23 e/s size down to 0.081 off 0 rival 0; merged > opening > split
+chain swing 0, seed 8, B2: send PROP SMASH; UPPERCUT/free/up > DRIVE DOWN/free/down; catches 2; first catch 92 above; step 0.055 jolt 0.006 (tick 83 merged) zoom 1.18 e/s size down to 0.100 off 0 rival 0; merged
+chain swing 0, seed 8, down2: send PROP SMASH; UPPERCUT/free/up > DRIVE DOWN/free/down > UPPERCUT/free/up > UPPERCUT/free/up; catches 4; first catch 92 above; step 0.055 jolt 0.006 (tick 83 merged) zoom 1.22 e/s size down to 0.088 off 0 rival 0; merged
+chain swing 1, seed 1, X: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.089 off 0 rival 0; merged
+chain swing 1, seed 1, Y: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.061 jolt 0.008 (tick 129 merged) zoom 1.07 e/s size down to 0.088 off 0 rival 0; merged
+chain swing 1, seed 1, B2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.104 off 0 rival 0; merged
+chain swing 1, seed 1, down2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.102 off 0 rival 0; merged
+chain swing 1, seed 2, X: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.089 off 0 rival 0; merged
+chain swing 1, seed 2, Y: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.061 jolt 0.008 (tick 129 merged) zoom 1.07 e/s size down to 0.088 off 0 rival 0; merged
+chain swing 1, seed 2, B2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.104 off 0 rival 0; merged
+chain swing 1, seed 2, down2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.102 off 0 rival 0; merged
+chain swing 1, seed 3, X: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.089 off 0 rival 0; merged
+chain swing 1, seed 3, Y: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.061 jolt 0.008 (tick 129 merged) zoom 1.07 e/s size down to 0.088 off 0 rival 0; merged
+chain swing 1, seed 3, B2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.104 off 0 rival 0; merged
+chain swing 1, seed 3, down2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.102 off 0 rival 0; merged
+chain swing 1, seed 4, X: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.089 off 0 rival 0; merged
+chain swing 1, seed 4, Y: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.061 jolt 0.008 (tick 129 merged) zoom 1.07 e/s size down to 0.088 off 0 rival 0; merged
+chain swing 1, seed 4, B2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.104 off 0 rival 0; merged
+chain swing 1, seed 4, down2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.102 off 0 rival 0; merged
+chain swing 1, seed 5, X: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.089 off 0 rival 0; merged
+chain swing 1, seed 5, Y: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.061 jolt 0.008 (tick 129 merged) zoom 1.07 e/s size down to 0.088 off 0 rival 0; merged
+chain swing 1, seed 5, B2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.104 off 0 rival 0; merged
+chain swing 1, seed 5, down2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.102 off 0 rival 0; merged
+chain swing 1, seed 6, X: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.089 off 0 rival 0; merged
+chain swing 1, seed 6, Y: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.061 jolt 0.008 (tick 129 merged) zoom 1.07 e/s size down to 0.088 off 0 rival 0; merged
+chain swing 1, seed 6, B2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.104 off 0 rival 0; merged
+chain swing 1, seed 6, down2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.102 off 0 rival 0; merged
+chain swing 1, seed 7, X: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.089 off 0 rival 0; merged
+chain swing 1, seed 7, Y: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.061 jolt 0.008 (tick 129 merged) zoom 1.07 e/s size down to 0.088 off 0 rival 0; merged
+chain swing 1, seed 7, B2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.104 off 0 rival 0; merged
+chain swing 1, seed 7, down2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.102 off 0 rival 0; merged
+chain swing 1, seed 8, X: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.089 off 0 rival 0; merged
+chain swing 1, seed 8, Y: send UPPERCUT; PROP SMASH/aimed/up > PROP SMASH/aimed/up; catches 2; first catch 396 above; step 0.061 jolt 0.008 (tick 129 merged) zoom 1.07 e/s size down to 0.088 off 0 rival 0; merged
+chain swing 1, seed 8, B2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.104 off 0 rival 0; merged
+chain swing 1, seed 8, down2: send UPPERCUT; PROP SMASH/aimed/up > DRIVE DOWN/free/down; catches 2; first catch 396 above; step 0.060 jolt 0.006 (tick 121 merged) zoom 1.06 e/s size down to 0.102 off 0 rival 0; merged
+energy model, base, seed 1, 0 after the send, 1 taps, share 0.7: UPPERCUT at 2002, 1 catches; step 0.039, jolt 0.006 (tick 77 merged), size down to 0.100; cuts {  }; player off his picture 0 ticks, rival 0; merged
+    row energy model, base, seed 1, 0 after the send, 1 taps, share 0.7: step 0.039 jolt 0.006 off 0 flaps 0
+energy model, base, seed 1, 8 after the send, 1 taps, share 0.7: UPPERCUT at 2002, 1 catches; step 0.044, jolt 0.006 (tick 79 merged), size down to 0.100; cuts {  }; player off his picture 0 ticks, rival 0; merged
+    row energy model, base, seed 1, 8 after the send, 1 taps, share 0.7: step 0.044 jolt 0.006 off 0 flaps 0
+energy model, base, seed 1, 20 after the send, 1 taps, share 0.7: UPPERCUT at 2002, 1 catches; step 0.044, jolt 0.016 (tick 75 opening), size down to 0.069; cuts {  }; player off his picture 2 ticks, rival 0; merged > opening > split > closing > merged > opening
+    row energy model, base, seed 1, 20 after the send, 1 taps, share 0.7: step 0.044 jolt 0.016 off 2 flaps 0
+energy model, base, seed 1, 8 after the send, 1 taps, share 0.0: UPPERCUT at 2002, 1 catches; step 0.044, jolt 0.006 (tick 79 merged), size down to 0.100; cuts {  }; player off his picture 0 ticks, rival 0; merged
+    row energy model, base, seed 1, 8 after the send, 1 taps, share 0.0: step 0.044 jolt 0.006 off 0 flaps 0
+energy model, base, seed 2, 0 after the send, 4 taps, share 0.7: PROP SMASH at 2002, 3 catches; step 0.055, jolt 0.006 (tick 83 merged), size down to 0.077; cuts {  }; player off his picture 0 ticks, rival 0; merged
+    row energy model, base, seed 2, 0 after the send, 4 taps, share 0.7: step 0.055 jolt 0.006 off 0 flaps 0
+energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7: METEOR at 12664, 0 catches; step 0.064, jolt 0.035 (tick 62 merged), size down to 0.004; cuts {  }; player off his picture 0 ticks, rival 60; merged
+    row energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7: step 0.064 jolt 0.035 off 0 flaps 0 (a GW1a ceiling)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: METEOR at 12664, 0 catches; step 0.062, jolt 0.032 (tick 66 merged), size down to 0.004; cuts {  }; player off his picture 0 ticks, rival 60; merged
+    row energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: step 0.062 jolt 0.032 off 0 flaps 0 (a GW1a ceiling)
+energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7: METEOR at 12664, 0 catches; step 0.052, jolt 0.029 (tick 66 merged), size down to 0.004; cuts {  }; player off his picture 0 ticks, rival 60; merged
+    row energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7: step 0.052 jolt 0.029 off 0 flaps 0
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0: METEOR at 12664, 0 catches; step 0.062, jolt 0.032 (tick 66 merged), size down to 0.004; cuts {  }; player off his picture 0 ticks, rival 60; merged
+    row energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0: step 0.062 jolt 0.032 off 0 flaps 0 (a GW1a ceiling)
+energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7: METEOR at 12664, 0 catches; step 0.064, jolt 0.035 (tick 62 merged), size down to 0.003; cuts { "side_swap": 1 }; player off his picture 0 ticks, rival 60; merged
+    row energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7: step 0.064 jolt 0.035 off 0 flaps 0 (a GW1a ceiling)
+energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7: DRIVE DOWN at 7001, 1 catches; step 0.119, jolt 0.044 (tick 95 opening), size down to 0.072; cuts {  }; player off his picture 1 ticks, rival 3; merged > opening > split
+    row energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): step 0.119 jolt 0.044 off 1 flaps 0 (a GW1a ceiling)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: DRIVE DOWN at 7001, 1 catches; step 0.190, jolt 0.085 (tick 82 split), size down to 0.069; cuts {  }; player off his picture 5 ticks, rival 5; merged > opening > split
+    row energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7 (arc off): step 0.190 jolt 0.085 off 5 flaps 0
+energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7: DRIVE DOWN at 7001, 1 catches; step 0.099, jolt 0.051 (tick 81 split), size down to 0.066; cuts {  }; player off his picture 0 ticks, rival 8; merged > opening > split
+    row energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7 (arc off): step 0.099 jolt 0.051 off 0 flaps 0 (a GW1a ceiling)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0: DRIVE DOWN at 7001, 1 catches; step 0.236, jolt 0.089 (tick 74 opening), size down to 0.069; cuts {  }; player off his picture 5 ticks, rival 5; merged > opening > split
+    row energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0 (arc off): step 0.236 jolt 0.089 off 5 flaps 0
+energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7: DRIVE DOWN at 7001, 4 catches; step 0.119, jolt 0.038 (tick 72 merged), size down to 0.051; cuts {  }; player off his picture 0 ticks, rival 3; merged > opening > split
+    row energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): step 0.119 jolt 0.038 off 0 flaps 0 (a GW1a ceiling)
+chase_rush_check: 258 checks passed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

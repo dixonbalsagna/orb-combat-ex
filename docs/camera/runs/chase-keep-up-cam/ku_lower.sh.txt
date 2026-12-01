@@ -1,0 +1,2 @@
+#!/bin/bash
+sleep 4; powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name like 'Godot%'\" | Where-Object { \$_.CommandLine -like '*$1*' } | ForEach-Object { (Get-Process -Id \$_.ProcessId).PriorityClass='BelowNormal' }" >/dev/null 2>&1

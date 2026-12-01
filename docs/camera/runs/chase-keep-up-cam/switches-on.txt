@@ -1,0 +1,11 @@
+brawl_hits: audio/data/chunk_cues.json enabled false -> true
+music: audio/data/music.json enabled false -> true
+landmark_swing: data/director/swing.json landmark.enabled false -> true
+look_profiles: data/look/look.json enabled false -> true
+beam_trial: data/director/interrupts.json beamPlays.space.enabled false -> true
+grab_charge: data/director/interrupts.json grabCharge.enabled false -> true
+split_line_choice: ui/data/features.json features.split_line_choice false -> true
+ballistic_shots: data/fight/shots.json ballistic.enabled false -> true
+flee_rules: data/fight/vitals.json flee.enabled false -> true
+dev_keys: ui/data/features.json features.dev_keys false -> true
+beam_segments: data/fight/beamseg.json enabled false -> true

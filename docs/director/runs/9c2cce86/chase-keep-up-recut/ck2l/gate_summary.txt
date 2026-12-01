@@ -1,0 +1,4 @@
+gate: <scratch>/g/ck2l/chase_rush_check.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/ck2l/d_chase_tap_check.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/ck2l/d_ending_check.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/ck2l/parity.txt: no SCRIPT ERROR lines

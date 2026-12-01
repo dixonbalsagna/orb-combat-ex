@@ -1,0 +1,2 @@
+FAIL energy model, base, seed 1, 20 after the send, 1 taps, share 0.7: a jolt of 0.048 (tick 255 opening)
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).

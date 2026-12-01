@@ -1,0 +1,10 @@
+== kg2_kb.log 64 chains
+ swing 0 neutral X/Y n16 | first catch above: median   396 max   396 | step max 0.055 | jolt max 0.006 | zoom max 1.33 e/s | size min 0.096 | player off max 0 | rival off max 0 (>15: 0)
+ swing 0 B2/down2    n16 | first catch above: median   396 max   396 | step max 0.055 | jolt max 0.006 | zoom max 1.29 e/s | size min 0.097 | player off max 0 | rival off max 0 (>15: 0)
+ swing 1 neutral X/Y n16 | first catch above: median   396 max   396 | step max 0.043 | jolt max 0.006 | zoom max 1.01 e/s | size min 0.100 | player off max 0 | rival off max 0 (>15: 0)
+ swing 1 B2/down2    n16 | first catch above: median   396 max   396 | step max 0.043 | jolt max 0.006 | zoom max 0.83 e/s | size min 0.100 | player off max 0 | rival off max 0 (>15: 0)
+== kg2_f0.log 64 chains
+ swing 0 neutral X/Y n16 | first catch above: median   396 max   396 | step max 0.055 | jolt max 0.026 | zoom max 1.23 e/s | size min 0.081 | player off max 0 | rival off max 0 (>15: 0)
+ swing 0 B2/down2    n16 | first catch above: median   396 max   396 | step max 0.055 | jolt max 0.006 | zoom max 1.22 e/s | size min 0.088 | player off max 0 | rival off max 0 (>15: 0)
+ swing 1 neutral X/Y n16 | first catch above: median   396 max   396 | step max 0.061 | jolt max 0.008 | zoom max 1.07 e/s | size min 0.088 | player off max 0 | rival off max 0 (>15: 0)
+ swing 1 B2/down2    n16 | first catch above: median   396 max   396 | step max 0.060 | jolt max 0.006 | zoom max 1.06 e/s | size min 0.102 | player off max 0 | rival off max 0 (>15: 0)

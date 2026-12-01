@@ -1,0 +1,15 @@
+#!/bin/bash
+# usage: ku_run.sh <tree k0|k1> <log name> <res://script> [-- user args]   (fresh data each run, below normal)
+SP="${SP:?}"
+GR="${R:?}/tools/godot-run.sh"
+t=$1; o=$2; s=$3; shift 3
+cd "$SP" || exit 1
+export ORB_RUN_DATA="$SP/ord_ku"
+D="$(bash "$GR" --fresh --where)"
+if [ -z "$NOIMPORT" ]; then
+ORB_RUN_DATA="$D" timeout 2400 bash "$GR" --path "$SP/$t" --import > "$SP/${o}_import.log" 2>&1 &
+p=$!; ./ku_lower.sh "scratchpad/$t"; wait $p
+fi
+ORB_RUN_DATA="$D" timeout 2400 bash "$GR" --path "$SP/$t" --script "$s" "$@" > "$SP/$o.log" 2>&1 &
+p=$!; ./ku_lower.sh "scratchpad/$t"; wait $p; rc=$?
+echo "$t $o rc=$rc"

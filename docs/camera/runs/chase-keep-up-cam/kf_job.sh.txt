@@ -1,0 +1,18 @@
+#!/bin/bash
+# chase-keep-up-cam final: f0 = b612d92a + chase-keep-up (75570239) + this park, switches off; f1 = the same, all eleven trial switches on.
+# Then kb = 87b429e8 (same game code as b612d92a) without chase-keep-up, the new rows only, for the before reading.
+SP="${SP:?}"
+R="${R:?}"
+cd "$SP" || exit 1
+rm -rf "${SP:?}/f0" "${SP:?}/f1"
+mkdir -p f0 f1
+for t in f0 f1; do
+  git -C "$R" archive b612d92a | tar -x -C "$t"
+  ( cd "$SP/$t" && git -c core.autocrlf=false apply "$SP/cku_75570239.diff" ) || { echo "apply cku $t failed"; exit 1; }
+  ( cd "$SP/$t" && git -c core.autocrlf=false apply "$SP/ckc.patch" ) || { echo "apply park $t failed"; exit 1; }
+done
+node flip_all.mjs "$SP/f1" > kf_switches.txt 2>&1 || { echo "flip failed"; exit 1; }
+./ku_suite.sh f0
+./ku_run.sh f1 kf_chase_f1 res://render/camera/tests/chase_rush_check.gd
+./ku_run.sh kb kf_chase_kb res://render/camera/tests/chase_rush_check.gd
+echo kf-done

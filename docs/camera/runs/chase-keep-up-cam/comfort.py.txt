@@ -1,0 +1,16 @@
+import re,sys,statistics as st
+pat=re.compile(r"^chain swing (\d), seed (\d), (\w+): send ([A-Z ]+); .*?; catches (\d+); first catch (-?[\d.]+|inf) above; step ([\d.]+) jolt ([\d.]+) \((.*?)\) zoom ([\d.]+) e/s size down to ([\d.]+) off (\d+) rival (\d+)")
+def load(f):
+    rows=[]
+    for l in open(f,encoding='utf-8',errors='replace'):
+        m=pat.match(l)
+        if m: rows.append(m.groups())
+    return rows
+for f in sys.argv[1:]:
+    R=load(f); print("==",f,len(R),"chains")
+    for sw in "01":
+        for grp,modes in [("neutral X/Y",("X","Y")),("B2/down2",("B2","down2"))]:
+            r=[x for x in R if x[0]==sw and x[2] in modes]
+            if not r: continue
+            cy=[float(x[5]) for x in r if x[5]!='inf']
+            print(" swing %s %-11s n%2d | first catch above: median %5.0f max %5.0f | step max %.3f | jolt max %.3f | zoom max %.2f e/s | size min %.3f | player off max %d | rival off max %d (>15: %d)" % (sw,grp,len(r),st.median(cy) if cy else -1,max(cy) if cy else -1,max(float(x[6]) for x in r),max(float(x[7]) for x in r),max(float(x[9]) for x in r),min(float(x[10]) for x in r),max(int(x[11]) for x in r),max(int(x[12]) for x in r),sum(1 for x in r if int(x[12])>15)))

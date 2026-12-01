@@ -1,0 +1,11 @@
+#!/bin/bash
+# The camera suite on one tree (every render/camera/tests/*_check.gd, then split_sweep), one Godot at a time, below normal, fresh data each.
+SP="${SP:?}"
+cd "$SP" || exit 1
+T=$1; OUT="ku_suite_$T.out"; : > "$OUT"
+./ku_run.sh "$T" "kus_${T}_import0" res://render/camera/tests/chase_rush_check.gd >/dev/null
+for c in $(ls "$T/render/camera/tests/" | grep -E "_check.gd$" | sed 's/.gd$//') split_sweep; do
+  NOIMPORT=1 ./ku_run.sh "$T" "kus_${T}_$c" "res://render/camera/tests/$c.gd" >/dev/null
+  printf '%-22s %s\n' "$c" "$(grep -a '^FAIL\|passed\|failed\|FAILED\|SCRIPT ERROR\|split sweep' "kus_${T}_$c.log" | sort -u | tail -5 | tr '\n' ' ' | cut -c1-600)" >> "$OUT"
+done
+echo suite-done >> "$OUT"
