@@ -1,0 +1,95 @@
+import sys, os
+# split_probe2.py <tree>: the split read's second layer (EP 2026-11-30, Game Design: falls per ending, trial against the old beam's same
+# ending, plus what each ending crosses on screen; the struggle's endings first). On a tree with split_probe.py applied; tool side only
+# (qa/godot/zz_wave_falls.gd), reads only.
+#   r.beamEnds rows gain [.., first tick, buildings its visible line crossed, whether that line met the ground]: the visible line runs from
+#     its hands to its front (where it stopped, its stop at a body, or the whole line for the old beam); a building is crossed when the line
+#     passes through its footprint (the beam's half-width either side) below its roof, among the first ring's buildings standing when it fired.
+#   r.struggles entries gain cross [A's line, D's line] (buildings each fighter's line to the meeting point crosses at the start, standing),
+#     ground (either line meets the ground), and fallsDuring (every building fallen from its start to its end, by any cause).
+root = sys.argv[1]
+p = os.path.join(root, 'qa/godot/zz_wave_falls.gd')
+s = open(p, encoding='utf8', newline='').read()
+
+
+def one(a, b):
+    global s
+    assert s.count(a) == 1, (a[:70], s.count(a))
+    s = s.replace(a, b)
+
+
+one('''			_bm[b] = {"tier": tier, "ux": b.ux, "uy": b.uy, "maxP": 0.0, "clash": false, "stop": false, "rival": false, "turn": 0.0, "len": b.len,
+				"reach": b.reachS, "seg": false, "trial": false, "thru": -1.0}
+''', '''			_bm[b] = {"tier": tier, "ux": b.ux, "uy": b.uy, "maxP": 0.0, "clash": false, "stop": false, "rival": false, "turn": 0.0, "len": b.len,
+				"reach": b.reachS, "seg": false, "trial": false, "thru": -1.0, "t0": S.tick, "alive0": _aliveNow(S)}
+''')
+one('''			r.beamEnds.append([String(pc[2]), int(m.tier), end, int(pc[0]), int(pc[1]), bool(m.seg), float(m.turn) > 2.0])
+''', '''			var sEnd: float = b.stopAt if b.stopAt >= 0.0 else b.p * b.len
+			var hw: float = b.hw if b.hw > 0.0 else b.w * 0.5
+			var cr: Array = _cross(S, b.ox, b.oy, b.ox + b.ux * sEnd, b.oy + b.uy * sEnd, hw, m.alive0)
+			r.beamEnds.append([String(pc[2]), int(m.tier), end, int(pc[0]), int(pc[1]), bool(m.seg), float(m.turn) > 2.0, int(m.t0), int(cr[0]), bool(cr[1])])
+''')
+one('''				_struggle = {"a": who, "t": t, "mid": snappedf(float(e.x), 0.001), "tier": [int(fs[who].tier), int(fs[d].tier)], "stage": [int(DirBeamMove.fired(fs[who])), int(DirBeamMove.fired(fs[d]))], "winner": -2, "how": "", "press": [{}, {}]}
+''', '''				_struggle = {"a": who, "t": t, "mid": snappedf(float(e.x), 0.001), "tier": [int(fs[who].tier), int(fs[d].tier)], "stage": [int(DirBeamMove.fired(fs[who])), int(DirBeamMove.fired(fs[d]))], "winner": -2, "how": "", "press": [{}, {}]}
+				var mp: Array = DirBeam._meetPoint(fs[who], fs[d], float(e.x))
+				var ca: Array = _cross(S, fs[who].x, fs[who].y + 38.0, float(mp[0]), float(mp[1]), 40.0, null)
+				var cd: Array = _cross(S, fs[d].x, fs[d].y + 38.0, float(mp[0]), float(mp[1]), 40.0, null)
+				_struggle["cross"] = [int(ca[0]), int(cd[0])]
+				_struggle["ground"] = bool(ca[1]) or bool(cd[1])
+				_struggle["f0"] = _fallsNow()
+''')
+one('''				_struggle.dur = t - int(_struggle.t)
+''', '''				_struggle.dur = t - int(_struggle.t)
+				_struggle["fallsDuring"] = _fallsNow() - int(_struggle.get("f0", 0))
+''')
+s = s.rstrip('\n') + '''
+
+
+## split read 2: the first ring's buildings standing now, a byte each.
+func _aliveNow(S) -> PackedByteArray:
+	var n: int = S.bFirst if S.bFirst > 0 else S.buildings.size()
+	var a := PackedByteArray()
+	a.resize(n)
+	for i in range(n):
+		a[i] = 1 if S.buildings[i].alive else 0
+	return a
+
+
+## Every building fallen so far, by any cause (the falls probe's count).
+func _fallsNow() -> int:
+	var n: int = 0
+	for k in WorldStructures.probeFalls:
+		n += int(WorldStructures.probeFalls[k])
+	return n
+
+
+## What a line from (x0, y0) to (x1, y1), hw either side, crosses on screen: [the first ring's buildings it passes through below their roofs
+## (standing in alive0, or standing now with alive0 null), whether it meets the ground]. Sampled every 36 units.
+func _cross(S, x0: float, y0: float, x1: float, y1: float, hw: float, alive0) -> Array:
+	var dx: float = SimWrap.sdx(x0, x1)
+	var dy: float = y1 - y0
+	var n: int = maxi(1, int(ceil(sqrt(dx * dx + dy * dy) / 36.0)))
+	var nF: int = S.bFirst if S.bFirst > 0 else S.buildings.size()
+	var hit: Dictionary = {}
+	var ground: bool = false
+	for k in range(n + 1):
+		var c: float = float(k) / float(n)
+		var x: float = SimWrap.wrap(x0 + dx * c)
+		var y: float = y0 + dy * c
+		if y <= WorldTerrain.groundY(S, x):
+			ground = true
+		for i in WorldStructures.near(S, x, hw):
+			if i >= nF or hit.has(i):
+				continue
+			var bd = S.buildings[i]
+			if alive0 != null:
+				if i >= alive0.size() or alive0[i] == 0:
+					continue
+			elif not bd.alive:
+				continue
+			if absf(SimWrap.sdx(bd.x, x)) <= bd.w * 0.5 + hw and y <= WorldTerrain.groundY(S, bd.x) + bd.h + hw:
+				hit[i] = true
+	return [hit.size(), ground]
+'''
+open(p, 'w', encoding='utf8', newline='').write(s)
+print('split probe 2 applied to', root)

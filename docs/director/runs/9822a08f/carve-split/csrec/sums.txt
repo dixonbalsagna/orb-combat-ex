@@ -1,0 +1,10 @@
+level  side   | n  | beam falls a match | of it carve-on (past the stopped front) | struggles a match | time-outs + detonations a match, their lines cross a match | falls while struggling a match
+easy   old    | 24 |  108.1 |    0.0 (  0%) | 2.96 | 2.62, 0.88 | 1.21
+easy   trial  | 24 |   67.5 |   54.1 ( 80%) | 3.83 | 3.83, 0.42 | 0.33
+easy   stream | 24 |   68.4 |   52.4 ( 77%) | 2.62 | 2.62, 0.12 | 2.29
+medium old    | 24 |   76.6 |    0.0 (  0%) | 4.62 | 4.17, 1.88 | 2.96
+medium trial  | 24 |  100.5 |   85.2 ( 85%) | 4.54 | 4.50, 0.75 | 0.21
+medium stream | 24 |   81.0 |   60.4 ( 74%) | 3.67 | 3.62, 0.33 | 0.88
+hard   old    | 24 |   68.3 |    0.0 (  0%) | 8.50 | 8.42, 2.00 | 6.17
+hard   trial  | 24 |   72.9 |   57.3 ( 79%) | 3.50 | 3.50, 0.21 | 1.08
+hard   stream | 24 |   77.4 |   58.6 ( 76%) | 4.17 | 4.17, 0.21 | 0.38

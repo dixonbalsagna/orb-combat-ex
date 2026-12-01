@@ -1,0 +1,14 @@
+23:35:31 import ctkx exit 0: 0 script errors
+23:52:35 ctkx medium exit 0: 24 matches, script errors 0
+00:00:35 import ct0y exit 0: 0 script errors
+00:12:59 ctkx hard exit 0: 24 matches, script errors 0
+00:15:13 ct0y medium exit 0: 24 matches, script errors 0
+00:30:13 ctkx easy exit 0: 24 matches, script errors 0
+00:30:13 import ctsx exit 0: 0 script errors
+00:31:44 ct0y hard exit 0: 24 matches, script errors 0
+00:47:17 ctsx easy exit 0: 24 matches, script errors 0
+00:48:05 ct0y easy (runner stopped for the quiet window): 24 matches
+01:13:51 import ctsx exit 0: 0 script errors
+01:13:50 import ctsy exit 0: 0 script errors
+01:32:11 ctsy medium exit 0: 24 matches, script errors 0
+01:35:47 ctsx hard exit 0: 24 matches, script errors 0

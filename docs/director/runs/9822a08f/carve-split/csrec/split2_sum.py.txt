@@ -1,0 +1,32 @@
+import sys, json, os
+# split2_sum.py <dir>: the split read's sums by level and side (old ct0y, trial ctkx, stream ctsx+ctsy), a match:
+#   beam falls (all beams' own carve: line + carve-on), of it the carve-on (past where its front stopped), and that share;
+#   struggles a match, time-outs and detonations a match, what their lines cross (buildings, A+D) a match: the most a "carve what it
+#   crosses on screen" rule could add from them, and falls while struggles last a match.
+D = sys.argv[1]
+SIDES = [('old', ['ct0y']), ('trial', ['ctkx']), ('stream', ['ctsx', 'ctsy'])]
+print('level  side   | n  | beam falls a match | of it carve-on (past the stopped front) | struggles a match | time-outs + detonations a match, their lines cross a match | falls while struggling a match')
+for L in ['easy', 'medium', 'hard']:
+    for nm, trees in SIDES:
+        ms = []
+        for t in trees:
+            p = os.path.join(D, '%s-%s.txt' % (t, L))
+            if os.path.exists(p):
+                ms += [json.loads(x[5:]) for x in open(p, encoding='utf8', errors='replace') if x.startswith('WAVE {')]
+        if not ms:
+            continue
+        n = len(ms)
+        line = on = 0
+        st = td = cross = during = 0
+        for m in ms:
+            for e in m.get('beamEnds', []):
+                line += int(e[3])
+                on += int(e[4])
+            for s in m.get('struggles', []):
+                st += 1
+                during += int(s.get('fallsDuring', 0))
+                if s.get('how') in ('time', 'detonate'):
+                    td += 1
+                    cross += sum(s.get('cross', [0, 0]))
+        tot = line + on
+        print('%-6s %-6s | %2d | %6.1f | %6.1f (%3.0f%%) | %4.2f | %4.2f, %4.2f | %4.2f' % (L, nm, n, tot / n, on / n, 100 * on / max(tot, 1), st / n, td / n, cross / n, during / n))

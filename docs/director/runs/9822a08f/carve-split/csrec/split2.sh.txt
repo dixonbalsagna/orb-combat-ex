@@ -1,0 +1,18 @@
+#!/bin/bash
+# split2.sh "<tree> <level>" ...: the split read's second layer, 24 matches from seed 1 a run, one Godot at a time (launcher, fresh data,
+# below normal); each tree imported once before its first run. Outputs N/g/split2/<tree>-<level>.txt; log N/g/split2/log.txt.
+N="<scratch>"
+R="<user>/Documents/Claude Proj/Breakers-Like"
+O="$N/g/split2"; mkdir -p "$O"; LOG="$O/log.txt"
+done_imp=""
+for job in "$@"; do
+  set -- $job
+  T="$1"; L="$2"
+  case " $done_imp " in *" $T "*) ;; *) echo "$(date +%T) $(bash "$N/sw/imp.sh" "$T")" >> "$LOG"; done_imp="$done_imp $T";; esac
+  export ORB_RUN_DATA="$N/orb-run-data/split2-$T-$L"
+  rm -rf "${ORB_RUN_DATA:?}"
+  mkdir -p "$ORB_RUN_DATA"
+  f="$O/$T-$L.txt"
+  timeout 9000 nice -n 10 bash "$R/tools/godot-run.sh" --path "$N/$T" --script res://qa/godot/zz_wave_falls.gd -- 24 1 --level=$L --wall=3600 > "$f" 2>&1
+  echo "$(date +%T) $T $L exit $?: $(grep -a -c '^WAVE {' "$f") matches, script errors $(grep -a -c 'SCRIPT ERROR' "$f")" >> "$LOG"
+done
