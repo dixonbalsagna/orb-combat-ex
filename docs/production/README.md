@@ -26,7 +26,7 @@ The plan's paperwork, so the Executive Producer can steer and Orb can see where 
 No Godot, no browser, no dependencies: Node only.
 
 - `a2-row-mapping-draft.md`: A2 rows against commits, ruled by the EP.
-- `a2-sprint-proposed.diff`: proposed section 2a for the A2 sprint page (jobs, gates, critical path), waiting on the EP; the page is the EP's.
+- `a2-sprint-proposed.diff`: the first draft of section 2a for the A2 sprint page, since applied; the section on that page is the current one.
 
 ## Lanes (added 2026-11-28)
 

@@ -84,7 +84,7 @@ Kept by Production Operations from the git log and the pages the commits name. N
 
 | # | State | Owner, park | Where it stands |
 | ---: | :--- | :--- | :--- |
-| 1 | done | EP; Tools, Simulation, Camera | GW1c landed, build 0.1.1 (ac4ba152); all five records seen (0c87f354, c741c4ec; Camera's chase record 9ebfb9c7, taken on e3050aa0, not the landing commit). Switches off all 130 checks pass; switches on one chain row fails, a fight check. |
+| 1 | done | EP; Tools, Simulation, Camera | GW1c landed, build 0.1.1 (ac4ba152); all five records seen (0c87f354, c741c4ec; Camera's chase record 9ebfb9c7, taken on e3050aa0, not the landing commit). That record had one chain row failing with switches on; chase-keep-up fixed it (161fa537: 258 checks pass with switches on, docs/camera/runs/chase-keep-up-cam). |
 | 2 | done | Camera; Rendering | split setting, safeguards, door fixes (0e3b7db3, fbf33d4c); zoom jumps (f13134c8). Orb has not said which split they want. |
 | 3 | in progress | Tools; Camera, VFX, Rendering, Legal; no park | no passing reading; the longest job. The pass line is restated (RL-318: primary 2.5, area and two-second memory 3, no red). Later reduced-mode trials adopted nothing (3b566948, eac8b4d4, b3fb9f54, f6b78443); night windows are held behind Camera's levers (9e9489cc). |
 | 4 | in progress | Tools; no park | testers' words, refusals, upload and roll-back landed (2d2153a8, 186aa252, b154aea2); packed developer keys are now refused (89794311); report words updated (1ef4f649). Words file still a draft, no package built, no refusal of an added override.cfg or pack (RL-320), rehearsal waits on Orb's store sitting. |

@@ -19,7 +19,7 @@ _Live page. Last built from status.json for **2026-11-30**. It is rebuilt every 
 | Milestone | What it proves | Rows | Not started | Briefed | Reported | Landed | Tokens (path) | Weeks (path) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | A1 (now) | Main is the game Orb plays | 77 | 13 | 5 | 11 | 48 | 55M | 2 to 4 |
-| A2 | Safe to hand out; two real Steam Decks have run it | 41 | 26 | 2 | 6 | 7 | 34M | 2 to 4 |
+| A2 | Safe to hand out; two real Steam Decks have run it | 41 | 21 | 0 | 10 | 10 | 34M | 2 to 4 |
 | A3 | The fight's new rules, and LAN inside the game | 27 | 25 | 0 | 2 | 0 | 53M | 3 to 5 |
 | A4 | Horde, teams, your own planet, the whole fighter | 19 | 19 | 0 | 0 | 0 | 57M | 2 to 3 |
 | A5 | A newcomer on a Deck, alone; the last numbers settle | 16 | 16 | 0 | 0 | 0 | 16M | 1.5 to 3 |
@@ -29,7 +29,7 @@ _Live page. Last built from status.json for **2026-11-30**. It is rebuilt every 
 
 ## The path to the alpha now: three lanes
 
-As of Monday 30 November, from git (main 6c141903) and the pages its commits name. "Switched off" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. "Not seen" means no commit or park was found, not that no work exists. Package jobs: 6 done, 5 in progress, 5 not started.
+As of Monday 30 November, evening, from git (main bcbd0564) and the pages its commits name. "Switched off" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. "Not seen" means no commit or park was found, not that no work exists. Package jobs: 9 done, 4 in progress, 3 not started.
 
 ### The package lane (A2: a safe package in two friends' hands)
 
@@ -37,19 +37,19 @@ _Source: docs/ep/reviews/A2-sprint.md_
 
 | Item | What | Owner | State | Evidence, or what it waits on |
 | --- | --- | --- | --- | --- |
-| A2-1 | Land the medium planet (GW1c) and take the five records on it | EP; Tools, Simulation, Camera | in progress | GW1c landed, build 0.1.1 (ac4ba152); four records seen (0c87f354, c741c4ec). No saved record seen for Camera's own chase check. Who and park: EP; Camera's chase record; no park. |
+| A2-1 | Land the medium planet (GW1c) and take the five records on it | EP; Tools, Simulation, Camera | done | GW1c landed, build 0.1.1 (ac4ba152); all five records seen (0c87f354, c741c4ec; Camera's chase record 9ebfb9c7, taken on e3050aa0, not the landing commit). That record had one chain row failing with switches on; chase-keep-up fixed it (161fa537: 258 checks pass with switches on, docs/camera/runs/chase-keep-up-cam). Who and park: EP; Tools, Simulation, Camera. |
 | A2-2 | Camera's picture window: safeguards, door fixes, the split-sooner switch | Camera; Rendering | done | Split setting, safeguards, door fixes (0e3b7db3, fbf33d4c); zoom jumps (f13134c8). Orb has not said which split they want. Who and park: Camera; Rendering. |
-| A2-4 | The package chain: testers' words file, refusals, upload and roll-back | Tools | in progress | Testers' words file, refusals, upload and roll-back files landed (2d2153a8, 186aa252, b154aea2). The words file is still a draft, no package is built, the rehearsal waits on Orb's store sitting. Who and park: Tools; no park. |
+| A2-4 | The package chain: testers' words file, refusals, upload and roll-back | Tools | in progress | Testers' words, refusals, upload and roll-back landed (2d2153a8, 186aa252, b154aea2); packed developer keys are now refused (89794311); report words updated (1ef4f649). Words file still a draft, no package built, no refusal of an added override.cfg or pack (RL-320), rehearsal waits on Orb's store sitting. Who and park: Tools; no park. |
 | A2-5 | The two-hour soak, Windows and Linux | QA; Tools | done | Two-hour soaks pass on Windows and Linux (7570ccd6, 68d5b9f3). Who and park: QA; Tools. |
-| A2-6 | The one-press bench a friend runs on a Deck | Performance | not started | No commit or park seen. Who and park: Performance. |
+| A2-6 | The one-press bench a friend runs on a Deck | Performance | done | Kit built (02142700, 7d098f87, f76bfa21); Linux headless self-test passed (CI run 46509842344 on 9c2cce86). Cleared on conditions (RL-319): the first look on a real screen is in Orb's homework and comes before any friend gets it. No Deck run yet. Who and park: Performance; Legal. |
 | A2-7 | UI's package batch: report panel on the pad, settings survive a restart, AI line, the lines for Orb to mark | UI; Legal | done | Report panel by pad, settings after a restart, AI line (9742bb85, e3f6abbe); full screen at start (56de8b10). Orb's marks on the words are owed. Who and park: UI; Legal. |
-| A2-8 | The tester guide, one-page sheet and final note | QA, Legal | in progress | Legal's note and sheet written (3e4d977a), waiting on Orb's read. No QA tester guide seen. Who and park: Legal, QA; no park. |
+| A2-8 | The tester guide, one-page sheet and final note | QA, Legal | in progress | Tester guide and sheet written (c8dd139e, 01d413dd, f3f4b1a8); rows and words ruled (RL-321 to 323); AI line names sound and music (RL-325). Left: the note and guide read by Orb, and the guide by Legal; a report saved from the first testers' package. Who and park: Legal, QA; no park. |
 | A2-9 | The friends' sound set | Audio; UI | done | Sound set and menu sounds (7bfbfe6a, 7fe2ed9b). Orb's ten-minute listen is owed. Who and park: Audio; UI. |
 | A2-10 | The three unexplained picture faults | Rendering | not started | No commit or record seen that names the page's three faults. Other picture faults were fixed (eeb227bd, 89106312). Who and park: Rendering. |
-| A2-11 | The accessibility checklist and its record | Accessibility | done | Checklist, 49 rows (50b61ddf); three first fixes landed (23d32119). Its record on a candidate belongs to job 15. Who and park: Accessibility. |
-| A2-12 | Legal's gate page current and the candidate's record folder | Legal, EP | done | Gate page current (4af99c1e, 81732f66); record folder laid out (docs/legal/runs/next-candidate). Who and park: Legal, EP. |
+| A2-11 | The accessibility checklist and its record | Accessibility | done | Checklist (50b61ddf), first fixes (23d32119), re-marked on c7fe144f (c6299c28): 32 pass, 1 fail, 6 missing, 9 unproven. Its record on a candidate belongs to job 15. Who and park: Accessibility. |
+| A2-12 | Legal's gate page current and the candidate's record folder | Legal, EP | done | Gate page current to 30 November; record folder laid out (docs/legal/runs/next-candidate). Who and park: Legal, EP. |
 | A2-13 | The two-pad checklist run and signed | Controls; Orb and Orb 2 | in progress | Checklist and headless pre-check 39 of 39 (f9cf7911). Not yet run by two people. Who and park: Controls done; Orb and Orb 2 to run; no park. |
-| A2-14 | The shot list as one data file | Community, Tools | not started | No commit or park seen. Who and park: Community, Tools. |
+| A2-14 | The shot list as one data file | Community, Tools | done | Shot list and first archive entry (86d59e1a, 0e253033); owner, mode and scene added (8e708c52); the shot-list check is in CI (89794311). Who and park: Community, Tools. |
 | A2-15 | The candidate: one commit, every gate green, a record for each | EP, Legal, Tools | not started | Waits on the jobs above. Who and park: EP, Legal, Tools. |
 | A2-16 | Orb's line, the upload, the keys, the friends' evening | Orb | not started | After the candidate and Orb's sittings. Who and park: Orb. |
 
@@ -62,11 +62,11 @@ _Source: docs/ep/proposals/combat-overhaul-directive.md, section 6; qa/known-bug
 | Item | What | Owner | State | Evidence, or what it waits on |
 | --- | --- | --- | --- | --- |
 | Brief 1 | Grab and charge retune | Game Design, Encounter; Combat reviews | landed, switched off | grab and charges (b0b6eebf). Orb has not judged it. |
-| Brief 2 | The beam you can read (a trial) | Encounter; Game Design, VFX, UI, Audio | landed, switched off | the readable beam trial with its interface, sound, rumble and look parts (b0b6eebf), more in wave 1 (31e7813d). Orb must see it before it is adopted. |
-| Brief 3 | Which turn ran, then the visible swing and the never-lost camera rules | Encounter, World, Camera | part landed, switched off | the landmark swing (31e7813d). The never-lost camera rules: no landing commit seen; a park is in docs/camera/pending/a3-never-lost. |
+| Brief 2 | The beam you can read (a trial) | Encounter; Game Design, VFX, UI, Audio | landed, switched off | the readable beam trial (b0b6eebf), wave 1 parts (31e7813d), balance and follow-ups (23f4848b, c7fe144f, 57ff62df). Orb must see it before it is adopted. |
+| Brief 3 | Which turn ran, then the visible swing and the never-lost camera rules | Encounter, World, Camera | part landed, switched off | the landmark swing (31e7813d), the camera joining a far struggle (23aa0098), chase catches (161fa537). No record seen that all the never-lost rules are in. |
 | Brief 4 | Ballistic shots, steps 1 to 3 (lands off) | Simulation, Game Design | landed, switched off | ballistic shots (622f7c09), section 10 in wave 1 (31e7813d). |
-| Brief 5 | Wind and the flee rules | Simulation, Game Design | part landed, switched off | runners and the brink (31e7813d). Wind: no commit seen. |
-| Brief 6 | The beam as a stream of segments | Simulation, Encounter | not started | no commit or park seen. |
+| Brief 5 | Wind and the flee rules | Simulation, Game Design | landed, switched off | runners and the brink (31e7813d), wind for fleeing (23f4848b). |
+| Brief 6 | The beam as a stream of segments | Simulation, Encounter | part landed, switched off | the beam as a bending stream and its carving (23aa0098, f8b0c756 records). |
 | GB-011 | Lakes end in walls of water, with houses under them | World; Rendering, Tools | landed, Orb to confirm | lakes fill only real hollows (89106312). |
 | GB-012 | The ground looks too flat in the foreground | Rendering | fixed, Orb to confirm | fore-relief (eeb227bd), seen on Orb's replay (44028ec0). |
 | GB-013 | Craters seem split in half | Rendering | fixed, Orb to judge | eeb227bd and 85a301ee; a brown strip remains (c87ee4f2). |
@@ -111,6 +111,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | 28 Nov | Grab, charge and flee rules; 0.1.2 one-command trial build; the Look Profile spec; the game launcher that keeps Orb's data safe; QA's combat baseline and GB-012 to GB-015; the three lanes on this tracker; Art's creative rulebook page 1; QA runners keep their own data folder | 876fe030, d90932b9, b154aea2, a82fdb64, 0f08eb9a, d0d08177, c3d703cb, 4fe64b97, e50fd39e |
 | 28 Nov late morning | Launcher and data-folder guard; Tools' clips, notices and Linux reading kit; the three picture faults' fix; owner tag and capsule read; UI's package batch; two-pad checklist and pad return; Legal's tester note and sheet; landmarks; ballistic shots, switched off | ce5eacd0, 10a3f4f2, 8b80b7e1, eeb227bd, 74155a9e, fb9c153a, 9742bb85, e3f6abbe, f9cf7911, 40840515, 3e4d977a, 33980acd, 622f7c09 |
 | 29 and 30 Nov | Combat overhaul wave 1, switched off; developer keys off in release builds and Alt-Tab pauses; the lake fix; the accessibility checklist; full screen at start; zoom jumps | b0b6eebf, 31e7813d, 23d32119, 89106312, 50b61ddf, 56de8b10, f13134c8 |
+| 30 Nov | Wave 1 balance, the sound batch and first placeholder music, the beam stream, chase catches (all behind switches where the fight changes); the Deck bench kit; the friends' tester guide; the shot list | 23f4848b, c7fe144f, 23aa0098, 161fa537, 02142700, c8dd139e, 86d59e1a |
 
 ## What could move the date
 
@@ -404,7 +405,7 @@ _None open that this milestone needs._
 
 **What Orb can play.** The same game as A1 (no rule changes, so A1 replays still play), now as the package a tester would get: a notice before play, the AI disclosure on the first screen, a report that saves from the pad on any PC, and a crash file if the game dies. Orb also does the ten-minute listening pass.
 
-**Size (the path's estimate).** 34M (includes a 6M fix reserve for what the first tester round finds); 2 to 4 (the top of the range is the wait for Orb's account actions and two friends' evenings) weeks. **Rows:** 41: 26 not started, 2 briefed, 6 reported, 7 landed.
+**Size (the path's estimate).** 34M (includes a 6M fix reserve for what the first tester round finds); 2 to 4 (the top of the range is the wait for Orb's account actions and two friends' evenings) weeks. **Rows:** 41: 21 not started, 0 briefed, 10 reported, 10 landed.
 
 **Golden window.** none. No rule changes: a replay saved on the A1 build still plays on A2's.
 
@@ -437,12 +438,12 @@ _None open that this milestone needs._
 - **camera** (1): A-CAMERA-03
 - **controls-feel** (2): A-CONTROLS-03 [landed], A-CONTROLS-07
 - **ep** (1): A-ACCESS-04
-- **legal-ip** (4): A-LEGAL-03 [briefed], A-LEGAL-05 [reported], A-LEGAL-12, A-TOOLS-06 [landed]
+- **legal-ip** (4): A-LEGAL-03 [landed], A-LEGAL-05 [reported], A-LEGAL-12, A-TOOLS-06 [landed]
 - **orb** (1): A-LEGAL-07
-- **performance-platform** (3): A-CONTROLS-08, A-PERF-01, A-PERF-03
+- **performance-platform** (3): A-CONTROLS-08, A-PERF-01, A-PERF-03 [reported]
 - **qa-balance** (2): A-QA-02 [landed], A-QA-11
 - **rendering-techart** (4): A-PERF-05, A-RENDER-02, A-RENDER-03, A-RENDER-08
-- **tools-pipeline** (9): A-LEGAL-06 [reported], A-MARKET-01, A-MARKET-02, A-MARKET-03, A-MARKET-07, A-TOOLS-02, A-TOOLS-03, A-TOOLS-04 [landed], A-TOOLS-05
+- **tools-pipeline** (9): A-LEGAL-06 [reported], A-MARKET-01 [landed], A-MARKET-02 [reported], A-MARKET-03, A-MARKET-07, A-TOOLS-02 [reported], A-TOOLS-03 [reported], A-TOOLS-04 [landed], A-TOOLS-05
 - **ui-ux** (5): A-ACCESS-02, A-LEGAL-13 [reported], A-TEXT-01, A-UI-07 [landed], A-UI-10 [reported]
 
 _6 more rows of this milestone are listed only on the full table (milestone-rows.md); they carry no question for Orb._
