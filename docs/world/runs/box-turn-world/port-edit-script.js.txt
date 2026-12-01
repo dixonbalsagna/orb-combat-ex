@@ -1,0 +1,130 @@
+// Scratch (World): box-turn, World's part: the sites on SimBox. Usage: node bw_edit.js <tree>
+const fs = require("fs");
+const root = process.argv[2];
+function edit(f, fn) {
+  let t = fs.readFileSync(root + "/" + f, "utf8");
+  const eol = t.includes("\r\n") ? "\r\n" : "\n";
+  t = t.split(eol).join("\n");
+  const doc = {
+    one(a, b) { if (t.split(a).length !== 2) throw new Error(f + " anchor (" + (t.split(a).length - 1) + "x): " + a.slice(0, 90)); t = t.replace(a, () => b); },
+    all(a, b, n) { const c = t.split(a).length - 1; if (c !== n) throw new Error(f + " expected " + n + " of " + a.slice(0, 80) + " found " + c); t = t.split(a).join(b); },
+  };
+  fn(doc);
+  fs.writeFileSync(root + "/" + f, t.split("\n").join(eol));
+  console.log("edited " + f);
+}
+
+edit("sim/world/settlements.gd", (d) => {
+  d.one("static var _widest: float = -1.0   # the widest footprint the data can make, in units (widest(); reset with the data)",
+    "static var _widest: float = -1.0   # the widest footprint the data can make, in units (widest(); reset with the data)\nstatic var _widestDiag: float = -1.0   # half the diagonal of the widest footprint, in units (widestDiag())");
+  d.one("\t_widest = -1.0\n", "\t_widest = -1.0\n\t_widestDiag = -1.0\n");
+  d.one("## The 1-based landmark index of a key (0 is none), as stored on a building.",
+    "## Half the diagonal of the widest footprint the data can make, in units: the widest width by the deepest lane (a footprint is never deeper than its lane, nor a landmark deeper than 0.9 of its width). A swing turns a footprint as drawn\n" +
+    "## (SimBox), and a turned corner reaches this far from the centre, so the building index pads its queries by it (WorldStructures.near). 0 when the data is not loaded.\n" +
+    "static func widestDiag() -> float:\n\tif _widestDiag < 0.0:\n\t\tvar wide: float = widest()\n\t\tlaneOfRow(0)\n\t\tvar deep: float = 0.0\n\t\tfor l in _lanes:\n\t\t\tdeep = maxf(deep, (float(l.top) - float(l.bottom)) * BH)\n\t\t_widestDiag = SimBox.halfDiag(wide, minf(deep, wide))\n\treturn _widestDiag\n\n\n" +
+    "## The 1-based landmark index of a key (0 is none), as stored on a building.");
+});
+
+edit("sim/world/structures.gd", (d) => {
+  // near(): the reach from the widest footprint's half diagonal
+  d.one("var reach: float = r + maxf(MAX_HALF_W, WorldSettle.widest() * 0.5 + 8.0)   # the data's widest footprint, so a landmark is never missed",
+    "var reach: float = r + maxf(MAX_HALF_W, WorldSettle.widestDiag() + 8.0)   # the data's widest footprint turned as far as a swing can turn it (its half diagonal), so a landmark is never missed");
+  // blockedAt
+  d.one("\t\tvar dx: float = absf(SimWrap.sdx(x, b.x))\n\t\tif dx > b.w * 0.5 + margin or maxf(0.0, absf(z - b.z) - b.d * 0.5) > Z_REACH:\n\t\t\tcontinue\n",
+    "\t\tvar dx: float = absf(SimWrap.sdx(x, b.x))\n\t\tvar sq: bool = SimBox.square(b)   # turned (SimBox): the footprint as drawn, its width at this depth; square, the same sums as ever\n\t\tif sq:\n\t\t\tif dx > b.w * 0.5 + margin or maxf(0.0, absf(z - b.z) - b.d * 0.5) > Z_REACH:\n\t\t\t\tcontinue\n\t\telif maxf(0.0, absf(z - b.z) - SimBox.halfZ(b)) > Z_REACH:\n\t\t\tcontinue\n\t\telse:\n\t\t\tSimBox.span(b, z, margin, 0.0)\n\t\t\tvar off: float = SimWrap.sdx(b.x, x)\n\t\t\tif off < SimBox.lo or off > SimBox.hi:\n\t\t\t\tcontinue\n");
+  d.one("\t\tif b.floors >= WorldBrunt.FLOORS_MIN and b.fmask != (1 << b.floors) - 1 and dx <= b.w * 0.5 - margin:\n",
+    "\t\tvar inner: bool = dx <= b.w * 0.5 - margin   # clear of the walls by the margin\n\t\tif not sq:\n\t\t\tSimBox.local(b, x, z)\n\t\t\tinner = absf(SimBox.u) <= b.w * 0.5 - margin\n\t\tif b.floors >= WorldBrunt.FLOORS_MIN and b.fmask != (1 << b.floors) - 1 and inner:\n");
+  // baseY: the columns and the rows of its footprint (its bounding box)
+  d.one("\tvar fg: float = SimField.buildingGround(S, b._i) if own else 0.0\n", "\tvar fg: float = SimField.buildingGround(S, b._i) if own else 0.0\n\tvar hx: float = SimBox.halfX(b)   # the footprint as drawn (SimBox): its bounding box's columns and rows; square, w/2 and d/2 to the bit\n\tvar hz: float = SimBox.halfZ(b)\n");
+  d.one("\t\t\tif zk > b.z - b.d * 0.5 - 0.001 and zk < b.z + b.d * 0.5 + 0.001:", "\t\t\tif zk > b.z - hz - 0.001 and zk < b.z + hz + 0.001:");
+  d.one("\t\tvar ca: int = int(floor((b.x - b.w * 0.5) / COL))\n\t\tvar cb: int = int(floor((b.x + b.w * 0.5) / COL)) + 1\n", "\t\tvar ca: int = int(floor((b.x - hx) / COL))\n\t\tvar cb: int = int(floor((b.x + hx) / COL)) + 1\n");
+  d.one("\tvar c0: int = int(floor((b.x - b.w * 0.5) / COL))\n\tvar c1: int = int(floor((b.x + b.w * 0.5) / COL)) + 1\n", "\tvar c0: int = int(floor((b.x - hx) / COL))\n\tvar c1: int = int(floor((b.x + hx) / COL)) + 1\n");
+  // pinned
+  d.one("\t\tif not is_nan(WorldTerrain.rowZ) and (WorldTerrain.rowZ < b.z - b.d * 0.5 - 0.001 or WorldTerrain.rowZ > b.z + b.d * 0.5 + 0.001):", "\t\tvar hz: float = SimBox.halfZ(b)   # (SimBox: the footprint as drawn, its bounding box)\n\t\tif not is_nan(WorldTerrain.rowZ) and (WorldTerrain.rowZ < b.z - hz - 0.001 or WorldTerrain.rowZ > b.z + hz + 0.001):");
+  d.one("\t\tvar k0: int = int(floor((b.x - b.w * 0.5) / COL)) - 1\n\t\tvar k1: int = int(floor((b.x + b.w * 0.5) / COL)) + 2\n", "\t\tvar hx: float = SimBox.halfX(b)\n\t\tvar k0: int = int(floor((b.x - hx) / COL)) - 1\n\t\tvar k1: int = int(floor((b.x + hx) / COL)) + 2\n");
+  // along
+  d.one("if b.alive and absf(SimWrap.sdx(mid, b.x)) - b.w * 0.5 <= half:", "if b.alive and absf(SimWrap.sdx(mid, b.x)) - SimBox.halfX(b) <= half:   # (SimBox: its bounding box)");
+  // sweep: a turned footprint's slabs; the square code as ever, with the face's axis and sign added
+  d.one("\t\tvar cx: float = SimWrap.sdx(x0, b.x)\n\t\tvar gy: float = baseY(S, b)\n\t\tvar lo0: float",
+    "\t\tif not SimBox.square(b):   # turned (SimBox): the footprint as drawn, its own slabs\n\t\t\tvar hr: Dictionary = _sweepTurned(S, b, bi, x0, y0, z0, d0, d1, d2, rx, ry, rz, skipInside)\n\t\t\tif hr.hit and float(hr.t) < bt:\n\t\t\t\tbt = float(hr.t)\n\t\t\t\tbest = hr\n\t\t\tcontinue\n\t\tvar cx: float = SimWrap.sdx(x0, b.x)\n\t\tvar gy: float = baseY(S, b)\n\t\tvar lo0: float");
+  d.one("\t\t\tbest = {\"hit\": true, \"b\": bi, \"t\": t, \"x\": SimWrap.wrap(x0 + d0 * t), \"y\": y0 + d1 * t, \"z\": z0 + d2 * t, \"face\": face, \"nx\": sgn if axis == 0 else 0.0, \"nz\": sgn if axis == 2 else 0.0}\n\treturn best\n",
+    "\t\t\tbest = {\"hit\": true, \"b\": bi, \"t\": t, \"x\": SimWrap.wrap(x0 + d0 * t), \"y\": y0 + d1 * t, \"z\": z0 + d2 * t, \"face\": face, \"nx\": sgn if axis == 0 else 0.0, \"nz\": sgn if axis == 2 else 0.0}\n\t\t\tif axis != 1:   # a wall: its axis (0 its ends, 1 its front and back) and outward sign, as SimBox reads them\n\t\t\t\tbest[\"k\"] = 0 if axis == 0 else 1\n\t\t\t\tbest[\"sg\"] = sgn\n\treturn best\n\n\n" +
+    "## sweep's test of one turned building: the slabs of its footprint as drawn (SimBox.axis, 4 of them) and its height. Returns {\"hit\": false} or sweep's hit, with \"k\" (the axis: 0 its ends, 1 its front and back, 2 and 3 a corner) and \"sg\"\n## (the sign) for a wall, and \"nx\", \"nz\" the face's outward normal in the strip. A body that starts inside is put out through the face of least penetration, or skipped when skipInside is set.\n" +
+    "static func _sweepTurned(S: SimState, b, bi: int, x0: float, y0: float, z0: float, d0: float, d1: float, d2: float, rx: float, ry: float, rz: float, skipInside: bool) -> Dictionary:\n" +
+    "\tvar px: float = SimWrap.sdx(b.x, x0)   # the body from the building's centre\n\tvar pz: float = z0 - b.z\n\tvar gy: float = baseY(S, b)\n\tvar lo1: float = gy - 2.0 * ry\n\tvar hi1: float = gy + curH(b)\n\tvar nax: int = SimBox.axes(b)\n" +
+    "\tvar inside: bool = lo1 <= y0 and y0 <= hi1\n\tvar penP: float = INF\n\tvar pk: int = 0\n\tvar psg: float = -1.0\n" +
+    "\tfor a in range(nax):\n\t\tSimBox.axis(b, a, rx, rz)\n\t\tvar p: float = px * SimBox.nx + pz * SimBox.nz\n\t\tvar hw: float = SimBox.hw\n\t\tif p < -hw or p > hw:\n\t\t\tinside = false\n\t\telif hw - absf(p) < penP:\n\t\t\tpenP = hw - absf(p)\n\t\t\tpk = a\n\t\t\tpsg = -1.0 if p < 0.0 else 1.0\n" +
+    "\tvar t: float = 0.0\n\tvar axis: int = -1   # 0 to 3 the footprint's slabs, 4 its height\n\tvar sgn: float = 0.0\n" +
+    "\tif inside:\n\t\tif skipInside:\n\t\t\treturn {\"hit\": false}\n\t\tvar pen1: float = minf(y0 - lo1, hi1 - y0)\n\t\tif penP <= pen1:\n\t\t\taxis = pk\n\t\t\tsgn = psg\n\t\telse:\n\t\t\taxis = 4\n\t\t\tsgn = -1.0 if (y0 - lo1) < (hi1 - y0) else 1.0\n" +
+    "\telse:\n\t\tvar tmin: float = 0.0\n\t\tvar tmax: float = 1.0\n\t\tfor a in range(nax + 1):\n\t\t\tvar p2: float\n\t\t\tvar dd: float\n\t\t\tvar lo: float\n\t\t\tvar hi: float\n\t\t\tif a < nax:\n\t\t\t\tSimBox.axis(b, a, rx, rz)\n\t\t\t\tp2 = px * SimBox.nx + pz * SimBox.nz\n\t\t\t\tdd = d0 * SimBox.nx + d2 * SimBox.nz\n\t\t\t\thi = SimBox.hw\n\t\t\t\tlo = -hi\n\t\t\telse:\n\t\t\t\tp2 = y0\n\t\t\t\tdd = d1\n\t\t\t\tlo = lo1\n\t\t\t\thi = hi1\n\t\t\tvar an: int = a if a < nax else 4\n" +
+    "\t\t\tif absf(dd) < 1.0e-9:\n\t\t\t\tif p2 < lo or p2 > hi:\n\t\t\t\t\treturn {\"hit\": false}\n\t\t\t\tcontinue\n\t\t\tvar ta: float = (lo - p2) / dd\n\t\t\tvar tb: float = (hi - p2) / dd\n\t\t\tvar sg: float = -1.0\n\t\t\tif ta > tb:\n\t\t\t\tvar tt: float = ta\n\t\t\t\tta = tb\n\t\t\t\ttb = tt\n\t\t\t\tsg = 1.0\n\t\t\tif ta > tmin:\n\t\t\t\ttmin = ta\n\t\t\t\taxis = an\n\t\t\t\tsgn = sg\n\t\t\tif tb < tmax:\n\t\t\t\ttmax = tb\n\t\t\tif tmin > tmax:\n\t\t\t\treturn {\"hit\": false}\n\t\tif axis < 0:\n\t\t\treturn {\"hit\": false}\n\t\tt = tmin\n" +
+    "\tvar hit: Dictionary = {\"hit\": true, \"b\": bi, \"t\": t, \"x\": SimWrap.wrap(x0 + d0 * t), \"y\": y0 + d1 * t, \"z\": z0 + d2 * t}\n" +
+    "\tif axis == 4:\n\t\thit[\"face\"] = \"top\" if sgn > 0.0 else \"bottom\"\n\t\thit[\"nx\"] = 0.0\n\t\thit[\"nz\"] = 0.0\n\t\treturn hit\n" +
+    "\tSimBox.normal(b, axis, sgn)\n\thit[\"face\"] = \"end\" if axis == 0 else (\"corner\" if axis > 1 else (\"front\" if sgn > 0.0 else \"back\"))\n\thit[\"nx\"] = SimBox.nx\n\thit[\"nz\"] = SimBox.nz\n\thit[\"k\"] = axis\n\thit[\"sg\"] = sgn\n\treturn hit\n");
+  // standingAt
+  d.one("\t\tif absf(SimWrap.sdx(x, b.x)) > b.w * 0.5 + rx or absf(z - b.z) > b.d * 0.5 + rx:\n\t\t\tcontinue\n",
+    "\t\tif SimBox.square(b):\n\t\t\tif absf(SimWrap.sdx(x, b.x)) > b.w * 0.5 + rx or absf(z - b.z) > b.d * 0.5 + rx:\n\t\t\t\tcontinue\n\t\telif not SimBox.meets(b, x, z, rx, rx):   # turned (SimBox): the footprint as drawn\n\t\t\tcontinue\n");
+  // nearestFace
+  d.one("\t\tvar ex: float = SimWrap.sdx(x, b.x)   # the building's centre minus the body's\n\t\tvar dx: float = maxf(absf(ex) - b.w * 0.5, 0.0)\n\t\tvar dz: float = maxf(absf(z - b.z) - b.d * 0.5, 0.0)\n\t\tvar d: float = sqrt(dx * dx + dz * dz)\n",
+    "\t\tvar ex: float = SimWrap.sdx(x, b.x)   # the building's centre minus the body's\n\t\tvar dx: float\n\t\tvar dz: float\n\t\tvar d: float\n\t\tvar sq: bool = SimBox.square(b)\n\t\tif sq:\n\t\t\tdx = maxf(absf(ex) - b.w * 0.5, 0.0)\n\t\t\tdz = maxf(absf(z - b.z) - b.d * 0.5, 0.0)\n\t\t\td = sqrt(dx * dx + dz * dz)\n\t\telse:   # turned (SimBox): the distance in plan to the footprint as drawn, and past its ends and past its front or back\n\t\t\td = SimBox.gap(b, x, z)\n\t\t\tdx = SimBox.gu\n\t\t\tdz = SimBox.gv\n");
+  d.one("\t\tvar fz: float = z - b.z   # positive: the body is nearer the camera than the building's middle\n\t\tvar face: String\n\t\tvar nx: float = 0.0\n\t\tvar nz: float = 0.0\n\t\tif dx > dz or (dx == dz and dx > 0.0):\n",
+    "\t\tvar fz: float = z - b.z   # positive: the body is nearer the camera than the building's middle\n\t\tvar face: String\n\t\tvar nx: float = 0.0\n\t\tvar nz: float = 0.0\n\t\tif not sq:\n\t\t\tSimBox.local(b, x, z)\n\t\t\tvar lu: float = SimBox.u\n\t\t\tvar lv: float = SimBox.v\n\t\t\tvar isEnd: bool = dx > dz or (dx == dz and dx > 0.0)\n\t\t\tface = \"end\" if isEnd else (\"front\" if lv >= 0.0 else \"back\")\n\t\t\tSimBox.normal(b, 0 if isEnd else 1, (-1.0 if lu < 0.0 else 1.0) if isEnd else (1.0 if lv >= 0.0 else -1.0))\n\t\t\tnx = SimBox.nx\n\t\t\tnz = SimBox.nz\n\t\telif dx > dz or (dx == dz and dx > 0.0):\n");
+  // blocked
+  d.one("\t\tif absf(SimWrap.sdx(x, b.x)) <= b.w * 0.5 + rx and y >= gy - 2.0 * ry and y <= gy + curH(b) and z >= b.z - b.d * 0.5 - rz and z <= b.z + b.d * 0.5 + rz:\n\t\t\treturn bi\n",
+    "\t\tvar inPlan: bool = SimBox.meets(b, x, z, rx, rz) if not SimBox.square(b) else (absf(SimWrap.sdx(x, b.x)) <= b.w * 0.5 + rx and z >= b.z - b.d * 0.5 - rz and z <= b.z + b.d * 0.5 + rz)   # turned (SimBox): the footprint as drawn\n\t\tif inPlan and y >= gy - 2.0 * ry and y <= gy + curH(b):\n\t\t\treturn bi\n");
+  // dz
+  d.one("\treturn maxf(0.0, absf(b.z) - b.d * 0.5)\n", "\treturn maxf(0.0, absf(b.z) - SimBox.halfZ(b))   # (SimBox: the footprint as drawn, its bounding box)\n");
+  // heap
+  d.one("\t\tif zk > b.z - b.d * 0.5 and zk < b.z + b.d * 0.5:\n\t\t\tvar kk: int = WorldTerrain.enterRow(S, k)", "\t\tif zk > b.z - SimBox.halfZ(b) and zk < b.z + SimBox.halfZ(b):\n\t\t\tvar kk: int = WorldTerrain.enterRow(S, k)");
+  d.one("\t\tH = minf(clampf(RUBBLE_H_FRAC * b.h, RUBBLE_MIN, RUBBLE_MAX), RUBBLE_SLOPE * RUBBLE_SPILL * b.w / RUBBLE_CREST_K)", "\t\tH = minf(clampf(RUBBLE_H_FRAC * b.h, RUBBLE_MIN, RUBBLE_MAX), RUBBLE_SLOPE * RUBBLE_SPILL * (2.0 * SimBox.halfX(b)) / RUBBLE_CREST_K)");
+  d.one("\tvar half: float = RUBBLE_SPILL * b.w\n", "\tvar half: float = RUBBLE_SPILL * (2.0 * SimBox.halfX(b))   # (SimBox: its width along the strip as drawn)\n");
+});
+
+edit("sim/world/brunt.gd", (d) => {
+  d.all("SimWrap.wrap(b.x - dir * b.w * 0.5)", "nearEdge(b, dir, faceZ(b))", 3);
+  d.all("SimWrap.wrap(b.x - sign_ * b.w * 0.5)", "nearEdge(b, sign_, faceZ(b))", 2);
+  d.one("\treturn b.z - signf(b.z) * b.d * 0.5 if b.z != 0.0 else 0.0\n",
+    "\treturn b.z - signf(b.z) * SimBox.halfZ(b) if b.z != 0.0 else 0.0   # (SimBox: the footprint as drawn, its bounding box)\n\n\n" +
+    "## The strip x where a body flying the way of dir (its sign) at depth z first meets the building: its near wall as drawn (SimBox.edge); square, b.x - dir w/2 to the bit.\n" +
+    "static func nearEdge(b, dir: float, z: float) -> float:\n\tif SimBox.square(b):\n\t\treturn SimWrap.wrap(b.x - dir * b.w * 0.5)\n\treturn SimBox.edge(b, z, dir)\n\n\n" +
+    "## ... and where it leaves it: the far wall (SimBox.farEdge); square, b.x + dir w/2 to the bit.\n" +
+    "static func farEdgeAt(b, dir: float, z: float) -> float:\n\tif SimBox.square(b):\n\t\treturn SimWrap.wrap(b.x + dir * b.w * 0.5)\n\treturn SimBox.farEdge(b, z, dir)\n\n\n" +
+    "## The building's width along the strip as drawn (SimBox's bounding box); square, w to the bit.\n" +
+    "static func widthX(b) -> float:\n\treturn 2.0 * SimBox.halfX(b)\n");
+  // next(): the wall it leaves by, and the gap to the next
+  d.one("\tvar dir: float = -1.0 if vx < 0.0 else 1.0\n\tvar far: float = SimWrap.wrap(b.x + dir * b.w * 0.5)\n\tvar best: Array = []\n", "\tvar dir: float = -1.0 if vx < 0.0 else 1.0\n\tvar far: float = farEdgeAt(b, dir, faceZ(b))\n\tvar best: Array = []\n");
+  d.one("\t\tvar gap: float = SimWrap.sdx(far, nb.x) * dir - nb.w * 0.5\n\t\tif gap < 0.0 or gap > CHAIN_GAP", "\t\tvar gap: float = SimWrap.sdx(far, nb.x) * dir - nb.w * 0.5 if SimBox.square(nb) else SimWrap.sdx(far, nearEdge(nb, dir, faceZ(nb))) * dir\n\t\tif gap < 0.0 or gap > CHAIN_GAP");
+  d.one("WorldStructures.along(S, x0, SimWrap.wrap(x0 + dir * (ahead + b.w + 200.0)), body[0] + 64.0)", "WorldStructures.along(S, x0, SimWrap.wrap(x0 + dir * (ahead + widthX(b) + 200.0)), body[0] + 64.0)");
+  d.one("SimWrap.sdx(edge, x) * dir > b.w + 2.0 * body[0]:", "SimWrap.sdx(edge, x) * dir > widthX(b) + 2.0 * body[0]:");
+  d.one("\t\tvar d: float = absf(dx) - b.w * 0.5\n\t\tif d < BR_MIN or d > BR_MAX:", "\t\tvar d: float = absf(dx) - b.w * 0.5 if SimBox.square(b) else absf(SimWrap.sdx(D.x, nearEdge(b, -1.0 if dx < 0.0 else 1.0, faceZ(b))))\n\t\tif d < BR_MIN or d > BR_MAX:");
+  d.one("\t\tif SimWrap.sdx(edge, f.x) * dir > b.w:\n\t\t\tf.aimB = -1", "\t\tif SimWrap.sdx(edge, f.x) * dir > widthX(b):\n\t\t\tf.aimB = -1");
+  d.one("\tvar far: float = SimWrap.wrap(b.x + dir * b.w * 0.5)\n\t# --- what comes next", "\tvar far: float = farEdgeAt(b, dir, f.z)\n\t# --- what comes next");
+  d.one("SimWrap.wrap(b.x + dir * b.w * 0.5), dir, false)", "farEdgeAt(b, dir, f.z), dir, false)");
+  d.one("for bi in WorldStructures.near(S, b.x, b.w * (0.5 + SPLASH_W) + 64.0):", "for bi in WorldStructures.near(S, b.x, widthX(b) * (0.5 + SPLASH_W) + 64.0):");
+  d.one("if chainGoesOn and SimWrap.sdx(far, nb.x) * dir - nb.w * 0.5 >= 0.0:", "if chainGoesOn and SimWrap.sdx(far, nb.x) * dir - SimBox.halfX(nb) >= 0.0:");
+  d.one("if absf(SimWrap.sdx(b.x, nb.x)) - (b.w + nb.w) * 0.5 > SPLASH_W * b.w or absf(nb.z - b.z) > SPLASH_Z:", "if absf(SimWrap.sdx(b.x, nb.x)) - (widthX(b) + widthX(nb)) * 0.5 > SPLASH_W * widthX(b) or absf(nb.z - b.z) > SPLASH_Z:");
+});
+
+edit("sim/world/wrecks.gd", (d) => {
+  d.one("for bi in WorldStructures.near(S, b.x, r + b.w * 0.5):", "for bi in WorldStructures.near(S, b.x, r + SimBox.halfX(b)):");
+  d.one("var gap: float = absf(SimWrap.sdx(b.x, o.x)) - (b.w + o.w) * 0.5", "var gap: float = absf(SimWrap.sdx(b.x, o.x)) - (WorldBrunt.widthX(b) + WorldBrunt.widthX(o)) * 0.5   # (SimBox: their widths along the strip as drawn)");
+  d.one("if absf(SimWrap.sdx(b.x, f.x)) - b.w * 0.5 < r:", "if absf(SimWrap.sdx(b.x, f.x)) - SimBox.halfX(b) < r:");
+  d.one("if absf(SimWrap.sdx(b.x, w.heavyX)) - b.w * 0.5 > WorldCollateral.EVAC_R + r:", "if absf(SimWrap.sdx(b.x, w.heavyX)) - SimBox.halfX(b) > WorldCollateral.EVAC_R + r:");
+  d.one("if absf(SimWrap.sdx(w.heavyX, o.x)) - o.w * 0.5 > WorldCollateral.EVAC_R:", "if absf(SimWrap.sdx(w.heavyX, o.x)) - SimBox.halfX(o) > WorldCollateral.EVAC_R:");
+  d.one("\tvar dx: float = maxf(0.0, absf(SimWrap.sdx(x, b.x)) - b.w * 0.5)\n\tvar dz: float = maxf(0.0, absf(z - b.z) - b.d * 0.5) if S.depthOn else 0.0\n\tvar dy: float = maxf(0.0, y - WorldStructures.baseY(S, b))\n\treturn sqrt(dx * dx + dy * dy + dz * dz)\n",
+    "\tvar dx: float\n\tvar dz: float\n\tif SimBox.square(b) or not S.depthOn:\n\t\tdx = maxf(0.0, absf(SimWrap.sdx(x, b.x)) - SimBox.halfX(b))\n\t\tdz = maxf(0.0, absf(z - b.z) - b.d * 0.5) if S.depthOn else 0.0\n\telse:   # turned (SimBox): the distance in plan to the footprint as drawn\n\t\tvar g: float = SimBox.gap(b, x, z)\n\t\tdx = g\n\t\tdz = 0.0\n\tvar dy: float = maxf(0.0, y - WorldStructures.baseY(S, b))\n\treturn sqrt(dx * dx + dy * dy + dz * dz)\n");
+});
+
+edit("sim/world/lanes.gd", (d) => {
+  d.one("\t\t\tif absf(SimWrap.sdx(x, b.x)) < b.w * 0.5 + rx and zc > b.z - b.d * 0.5 - rz and zc < b.z + b.d * 0.5 + rz:\n",
+    "\t\t\tif (SimBox.meets(b, x, zc, rx, rz) if not SimBox.square(b) else (absf(SimWrap.sdx(x, b.x)) < b.w * 0.5 + rx and zc > b.z - b.d * 0.5 - rz and zc < b.z + b.d * 0.5 + rz)):   # turned (SimBox): the footprint as drawn\n");
+  d.one("if b.alive and absf(SimWrap.sdx(x, b.x)) < b.w * 0.5 + rx:", "if b.alive and absf(SimWrap.sdx(x, b.x)) < SimBox.halfX(b) + rx:   # (SimBox: its bounding box)");
+});
+
+edit("sim/world/interior.gd", (d) => {
+  d.one("var farX: float = SimWrap.wrap(b.x + dir * b.w * 0.5)", "var farX: float = WorldBrunt.farEdgeAt(b, dir, f.z)   # the far wall as drawn (SimBox)");
+});
+
+edit("sim/world/landmarks.gd", (d) => {
+  d.one("for c in range(int(floor((b.x - b.w * 0.5) / SimConst.COL)), int(floor((b.x + b.w * 0.5) / SimConst.COL)) + 2):", "for c in range(int(floor((b.x - SimBox.halfX(b)) / SimConst.COL)), int(floor((b.x + SimBox.halfX(b)) / SimConst.COL)) + 2):   # (SimBox: its columns as drawn)");
+});

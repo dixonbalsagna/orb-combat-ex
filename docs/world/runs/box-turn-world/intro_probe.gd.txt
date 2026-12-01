@@ -1,0 +1,26 @@
+extends SceneTree
+# scratch (World): the golden's intro phase tick by tick: a hash a tick and the first tick the line leaves the first frame's. args: out-file
+func _init() -> void:
+	var out: String = OS.get_cmdline_user_args()[0]
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 7, {}, {"intro": true})
+	var f := FileAccess.open(out, FileAccess.WRITE)
+	var turned: int = -1
+	for t in range(SimIntro.clock + 600):
+		SimCore.step(S)
+		var h := SimHash.Hasher.new()
+		h.num(S.T)
+		for fi in S.fighters:
+			h.num(fi.x); h.num(fi.y); h.num(fi.hp); h.text(fi.state)
+		SimHash.hashFx(h, S.out.fx)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if S.frame != null and S.bJ.size() > 0:
+			SimBox.framePair(S)
+			if turned < 0 and not SimBox._same:
+				turned = t
+		f.store_line("%d %s" % [t, h.hex()])
+	f.close()
+	print("INTRO ticks ", SimIntro.clock + 600, " first turned tick ", turned, " clock ", SimIntro.clock)
+	SimCore.dispose(S)
+	quit(0)

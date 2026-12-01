@@ -1,0 +1,5 @@
+Box-turn, World's part (World, 2026-12-01). Tree: HEAD fb11e17c + box-turn.patch (re-cut e703364a) + box-turn-world.diff.
+box_turn_world_check.log      BOXTURNWORLD: 0 failed (30, 45, 90, -60 degrees; square rows)
+golden-box-turn-alone.log     golden on the tree with World's files as HEAD: moves swap 1 (cp 53), mirror-hero 1 (cp 2), default-flip (128), swap-flip (51), mirror-hero-flip (100); matches Simulation's record
+golden-with-park.log          golden with the park: also the intro phase, swap 1 earlier (cp 49), mirror-villain 1 (cp 15)
+intro-ticks-*.txt             the golden's intro phase, a hash a tick: identical 0 to 563 (line leaves the first frame's at tick 430), 336 ticks differ from 564
