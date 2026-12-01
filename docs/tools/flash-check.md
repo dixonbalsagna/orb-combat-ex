@@ -131,7 +131,7 @@ Red is 0 in all ten. Whole-screen dips: ai 3 reduced tick 460 (40% of the frame,
 | :-- | :-- | :-- |
 | **Primary** | the reading above: a change needs a rise or fall of 0.10 within one second (memory 60 frames), the area threshold as written | the gate: 2.5 or below |
 | **Area 15% lower** | the primary reading with the area threshold times 0.85 (163 of 192 px in the self-test frame; 18,550 of 21,824 at 1024 x 768) | the threshold's edge: how much of the count is a change just under it |
-| **Stricter memory** | the primary reading with a memory of **two seconds (120 frames)**: a swing of 0.10 within two seconds is a change, so a swell of up to two seconds followed by a fall is a pair | the broadcast method (Harding, ITU-R BT.1702) follows a luminance transition from one direction reversal to the next with no time limit; two seconds is the nearest start-independent reading |
+| **Stricter memory** | the primary reading with a memory of **two seconds (120 frames)**: a swing of 0.10 within two seconds is a change, so a swell of up to two seconds followed by a fall is a pair | our own sensitivity check (Legal, RL-327): a slow swell and fall that one second would miss |
 
 - **FAIL** when the worst second is over **3** on the primary reading, on the area-15%-lower run, or on the stricter-memory run (general or red in each). Not a pass with a note.
 - **OVER GATE** when the primary reading is over **2.5** and no run is over 3.

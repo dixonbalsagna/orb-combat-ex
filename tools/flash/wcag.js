@@ -18,9 +18,9 @@
 // of the last `memory` frames (one second by default), a down change on the frame it first stands that far below its highest value of those frames. Nothing older than that
 // window is remembered, so the changes counted on a frame depend only on the frames from `memory` before it, and the first `memory` frames of a clip count no change (the warm-up).
 // A swing that takes longer than the memory is not a change; a fade shorter than it is one change.
-// THE STRICTER CROSS-CHECK (Legal, RL-120): the same analysis again with a memory of two seconds, so a swell of up to two seconds followed by a fall is a pair, as in the broadcast method
-// (Harding, ITU-R BT.1702), which follows each transition from one direction reversal to the next with no time limit. A fixed two-second memory stays start-independent (its warm-up is
-// two seconds); the unlimited reversal-to-reversal rule is the limit of memory going to infinity and cannot be, since its reference is whatever the clip's first reversal was.
+// THE STRICTER CROSS-CHECK (Legal, RL-120): the same analysis again with a memory of two seconds, so a swell of up to two seconds followed by a fall is a pair. It is our own sensitivity
+// check (Legal, RL-327), not a rule of a published method. A fixed two-second memory stays start-independent (its warm-up is two seconds); a rule that followed a pixel from one
+// reversal to the next however long that took could not be, since its reference would be whatever the clip's first reversal was.
 // THE COMBINED RULE (RL-120): FAIL when the worst second is over 3 on the primary reading, with the area threshold 15% lower, or on the stricter cross-check (general or red);
 // OVER GATE when the primary reading is over 2.5 and nothing is over 3; PASS otherwise.
 'use strict';
