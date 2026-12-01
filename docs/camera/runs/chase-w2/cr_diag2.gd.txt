@@ -1,0 +1,24 @@
+extends "res://render/camera/tests/chase_rush_check.gd"
+var vk: bool = true
+var khv: bool = true
+
+func _make(sd: int, share: float) -> SimState:
+	var S: SimState = super._make(sd, share)
+	rig.vkeep = vk
+	rig.keep_human_v = khv
+	return S
+
+func _initialize() -> void:
+	DirChaseTap.setForce(1)
+	DirArc.setForce(1)
+	power = true
+	top = true
+	for v in [[true, true], [false, true], [true, false]]:
+		vk = v[0]
+		khv = v[1]
+		print("VKEEP %s KHV %s" % [vk, khv])
+		_one(1, 8, 0.7, 1)
+	DirChaseTap.setForce(-1)
+	DirArc.setForce(-1)
+	print("diag done")
+	quit()

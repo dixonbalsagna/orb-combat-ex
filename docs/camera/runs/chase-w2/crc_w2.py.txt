@@ -1,0 +1,73 @@
+import sys
+# chase-w2 part 1: B2 and down2 rows that end at an aimed catch before a second catch are counted and reported, not failed (Game Design's
+# aimed-end rule, as X and Y have it); each mode must still be tested on BD_MIN rows a swing, with extra seeds where the first eight fall short.
+p = sys.argv[1]
+t = open(p, encoding='utf-8', newline='').read()
+def rep(t, old, new):
+    assert t.count(old) == 1, (old[:70], t.count(old)); return t.replace(old, new)
+
+t = rep(t, "const NO_TARGET: Array = [",
+"const BD_MIN: int = 6             # B2 and down2: rows a swing that must have a second catch to test B or the held stick on (a chain that ends at an\n"
+"const BD_SEED_MAX: int = 24       # aimed catch first has none: counted, not failed); seeds past 8 are added, up to this, until each mode has them\n"
+"var bd_tested: Dictionary = {}    # \"<mode> swing <n>\" -> rows that tested it\n"
+"var bd_untested: Array = []       # the rows that ended at an aimed catch before the second press\n"
+"const NO_TARGET: Array = [")
+
+t = rep(t, """	else:
+		if mode == "B2" or STICK_ENDS_CHAIN:
+			_ok(catches == 2, "%s: the chain went on past the second catch, or missed it: %d catches (%s)" % [name, catches, _launch_text()])
+		else:
+			_ok(catches >= 2, "%s: the second press didn't catch: %d catches (%s)" % [name, catches, _launch_text()])
+		_ok(launches.size() >= 2 and _down(launches[1]), "%s: the second catch didn't send him down (%s)" % [name, _launch_text()])
+""", """	elif catches < 2 and _aimed_end():
+		# the chain ended at an aimed catch before the second press could catch (Game Design's aimed-end rule, as X and Y have it): there is no
+		# second catch to test B or the held stick on. Counted and printed; enough other rows must test them (_initialize).
+		bd_untested.append(name)
+		print("%s: not tested, the chain ended at an aimed catch before a second catch (%s)" % [name, _launch_text()])
+	else:
+		var key: String = "%s swing %d" % [mode, sw]
+		bd_tested[key] = int(bd_tested.get(key, 0)) + 1
+		if mode == "B2" or STICK_ENDS_CHAIN:
+			_ok(catches == 2, "%s: the chain went on past the second catch, or missed it: %d catches (%s)" % [name, catches, _launch_text()])
+		else:
+			_ok(catches >= 2, "%s: the second press didn't catch: %d catches (%s)" % [name, catches, _launch_text()])
+		_ok(launches.size() >= 2 and _down(launches[1]), "%s: the second catch didn't send him down (%s)" % [name, _launch_text()])
+""")
+
+t = rep(t, """			for mode in ["X", "Y", "B2", "down2"]:
+				plan = ""
+				_chainRow(sd, mode, sw)
+	DirSwing.setLmForce(-1)
+""", """			for mode in ["X", "Y", "B2", "down2"]:
+				plan = ""
+				_chainRow(sd, mode, sw)
+		for mode in ["B2", "down2"]:
+			# more seeds where too many of the first eight ended at an aimed catch first
+			var key: String = "%s swing %d" % [mode, sw]
+			var sd2: int = 9
+			while int(bd_tested.get(key, 0)) < BD_MIN and sd2 <= BD_SEED_MAX:
+				plan = ""
+				_chainRow(sd2, mode, sw)
+				sd2 += 1
+			_ok(int(bd_tested.get(key, 0)) >= BD_MIN, "%s: B or the held stick tested on only %d rows (seeds 1 to %d)" % [key, int(bd_tested.get(key, 0)), sd2 - 1])
+			print("%s: tested on %d rows (seeds 1 to %d)" % [key, int(bd_tested.get(key, 0)), maxi(8, sd2 - 1)])
+	DirSwing.setLmForce(-1)
+	print("B2 and down2 rows not tested (an aimed catch ended the chain before a second catch): %d %s" % [bd_untested.size(), str(bd_untested)])
+""")
+open(p, 'w', encoding='utf-8', newline='').write(t)
+print('crc_w2 applied', p)
+
+# chase-w2 part 2: the seed-1 top-power row's pinned jolt 0.033 -> 0.034 (window 2's towns: the same motion with the player 3 units lower;
+# the cause is vkeep's clamp starting to bind as he nears the bottom band, 0.029 with vkeep off). Only these two keys.
+t = open(p, encoding='utf-8', newline='').read()
+for sh in ["0.0", "0.7"]:
+    old = '\t"energy model, top power, seed 1, 8 after the send, 1 taps, share %s": [0.063, 0.033, 0, 0],\n' % sh
+    new = '\t"energy model, top power, seed 1, 8 after the send, 1 taps, share %s": [0.063, 0.035, 0, 0],   # (0.033 until window 2: see below)\n' % sh
+    t = rep(t, old, new)
+t = rep(t, "const KNOWN: Dictionary = {\n",
+"## The seed-1 top-power rows' jolt (tick 66, the one view): vkeep's height clamp starts to bind as the player nears the bottom band, and the\n"
+"## picture's climb stops in a tick (44 units, then 7). Window 2's towns start him 3 units lower and the same motion reads a hair over 0.034, pinned at 0.035 (0.032 on\n"
+"## main before it; 0.029 with vkeep off). Easing it means a soft clamp for every one view near the bands: offered, not done (chase-w2).\n"
+"const KNOWN: Dictionary = {\n")
+open(p, 'w', encoding='utf-8', newline='').write(t)
+print('crc_w2 part 2 applied', p)

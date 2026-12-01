@@ -1,0 +1,8 @@
+# the seed-1 top-power row on w2b, three ways: as shipped, vkeep off, the vertical keep-human push off (cr_diag2.gd)
+VKEEP true KHV true
+    row energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: step 0.062 jolt 0.034 off 0 flaps 0 (a GW1a ceiling)
+VKEEP false KHV true
+    row energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: step 0.062 jolt 0.029 off 0 flaps 0 (a GW1a ceiling)
+VKEEP true KHV false
+    row energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: step 0.062 jolt 0.034 off 0 flaps 0 (a GW1a ceiling)
+diag done
