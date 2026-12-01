@@ -1,0 +1,35 @@
+Repository gates on a fresh export of HEAD plus both patches (tester names are not in this screen: the list is on Orb's PC)
+== node tools/validate.js
+339 files checked, 0 errors, 2 warnings
+exit 0
+== node tools/content-screen.mjs
+note  tester names are not checked here: .private/testers/names.txt is not present (it is git-ignored and lives on Orb's PC); the path and saved-match rules ran
+content screen: 10795 text files of 12025 scanned, 0 failing hit(s), 0 warning(s)
+exit 0
+== node tools/l10n/pseudo.mjs --check
+pseudo-locale is current (12 files)
+exit 0
+== node ui/tools/third_party_notices.mjs --check
+third-party notices are current
+exit 0
+== node tools/ratchet-two-fighter.mjs
+two-fighter ratchet ok: 365 against a baseline of 365
+exit 0
+== node tools/ratchet-fighter-specific.mjs
+outside the four systems (not ratcheted): 17 places in 7 files (render/core/look.gd 2, render/vfx/glare.gd 2, render/vfx/look/look_profile.gd 2, render/vfx/shots_view.gd 1, sim/core/campaign.gd 1, sim/core/run.gd 1, ui/mock/ui_mock_feed.gd 8)
+fighter-specific code: 0 places (energy 0, stamina 0, body 0, forms 0); the baseline is 0
+exit 0
+== node tools/trial-switches-selftest.mjs
+trial switches self-test ok: 11 checks
+exit 0
+== node tools/trial-switches.mjs --check
+trial switches ok: 11 row(s) fit this tree
+exit 0
+== node tools/lint-godot-launch.mjs
+godot launch ratchet ok: 24 against a baseline of 24
+exit 0
+
+re-cut of the grant, 2026-12-01: fresh export of 714c4621 + about-quit.patch + captions.patch + captions-grant.patch (ef9275c6d216)
+node tools/validate.js --self-test: 10348 of 10348 checks passed
+every run line of ci.yml's data job (30): all exit 0 (the check-scripts table with the files git-added)
+content screen: 0 failing hits; pseudo-locale current

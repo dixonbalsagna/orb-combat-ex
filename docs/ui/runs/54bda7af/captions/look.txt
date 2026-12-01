@@ -1,0 +1,15 @@
+Look gate readings, 2026-12-01. Real game in the web build, seed 4, computer against computer, 960 by 540, captions switched on.
+before: main without the patches (the older "Cue captions" setting on). after: with both captions patches.
+Changed pixels between the paired frames (all inside the caption lines, bottom centre; none anywhere else):
+  beam-fired (tick ~503)  3621 px, box x 411-548 y 485-512
+  struggle   (tick ~524)  7434 px, box x 411-548 y 429-484
+  pulse      (tick ~549)  6393 px, box x 411-548 y 429-484
+  voices     (tick ~960)  6176 px, box x 417-542 y 457-512
+  blocked    (tick ~1019) 1842 px, box x 445-514 y 485-512
+Flash analyser (tools/flash/analyse-frames.js), 180 frames from tick 480 with captions on:
+  clip                       frames      size  general  red  area-15%  2 s mem  margin  dips  verdict
+  flash-reduced (reduced)       180   480x270      0.5    0       0.5      0.5     0/1     0  PASS
+  An automated flash check based on WCAG 2.3.1 (general flash, red flash and area), run on recorded gameplay, found no failure. (1 clip; the reading and what it cannot see: docs/tools/flash-check.md. This is not a clearance.)
+  clip                       frames      size  general  red  area-15%  2 s mem  margin  dips  verdict
+  flash-normal                  180   480x270      0.5    0       0.5      0.5     0/1     0  PASS
+  An automated flash check based on WCAG 2.3.1 (general flash, red flash and area), run on recorded gameplay, found no failure. (1 clip; the reading and what it cannot see: docs/tools/flash-check.md. This is not a clearance.)

@@ -1,0 +1,12 @@
+captions on e3050aa0 plus both patches, headless, below normal priority (restart_check with a fresh data folder)
+text_size_check: 2474 checks, 0 failed
+captions: a real match (seed 4, 90 s) showed 19 different lines; most changes of one line in a second: 3
+hud_check: 8860 checks, 0 failed
+restart_check (save): 4 checks, 0 failed; closing the game with the pause menu's Quit
+RESTART SAVE: 0 failed
+restart_check (check): 7 checks, 0 failed
+RESTART CHECK: 0 failed
+
+render/tools/determinism.gd: determinism passed
+render/tools/determinism.gd -- --intro --seeds=2 --ticks=900: determinism passed
+sim/core/tools/parity.gd (golden): golden check passed

@@ -1,0 +1,8 @@
+broken on purpose: the rows walk the stored page, Escape ignores the single screen, the rail form has no Quit
+FAIL  single quit (hud): the host's Escape asks on the card too, and a tap on Close the game closes
+FAIL  single quit (hud): a touch while on the modes page draws the single card, and Down walks every drawn row (modes; ["players", "p1", "ai", "intros", "reduce_flashing", "shake", "guide", "start", "quit"])
+FAIL  single quit (hud): a touch while on the setup page draws the single card, and Down walks every drawn row (setup; ["players", "p1", "ai", "intros", "reduce_flashing", "shake", "guide", "start", "quit"])
+FAIL  single quit (hud): at 1000 by 600 the single screen has Quit beside Start, whole and apart ([P: (0.0, 0.0), S: (0.0, 0.0)])
+FAIL  single quit (hud): it asks there too, and B goes back to the single screen with Quit lit
+FAIL  single quit (hud): and Close the game closes
+hud_check: 8846 checks, 6 failed

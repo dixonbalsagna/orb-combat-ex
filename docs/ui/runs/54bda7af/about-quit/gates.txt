@@ -1,0 +1,19 @@
+repository gates on a fresh export of 57ff62df + about-quit.patch
+== node tools/validate.js
+exit 0
+== node tools/content-screen.mjs
+exit 0
+== node tools/l10n/pseudo.mjs --check
+exit 0
+== node ui/tools/third_party_notices.mjs --check
+exit 0
+== node tools/ratchet-two-fighter.mjs
+exit 0
+== node tools/ratchet-fighter-specific.mjs
+exit 0
+== node tools/trial-switches-selftest.mjs
+exit 0
+== node tools/trial-switches.mjs --check
+exit 0
+== node tools/lint-godot-launch.mjs
+exit 0

@@ -1,0 +1,13 @@
+on main + about-quit.patch (2026-11-30)
+aq-full: hud_check: 8846 checks, 0 failed
+aq-text: text_size_check: 2522 checks, 0 failed
+restart_check (save): data folder aqrestart4/appdata/Godot/app_userdata/Orb Combat EX dev
+restart_check (save): 4 checks, 0 failed; closing the game with the pause menu's Quit
+RESTART SAVE: 0 failed
+restart_check (check): data folder aqrestart4/appdata/Godot/app_userdata/Orb Combat EX dev
+restart_check (check): 7 checks, 0 failed
+RESTART CHECK: 0 failed
+mode_smoke: solo on Windows: 24 steps, 0 failed
+overflow_check: the report's lines are identical to main's (the start menu does not fit at 360x640 on main, English too)
+mode_smoke: two on Windows: 24 steps, 0 failed
+with the captions patches applied on top (same export): hud_check: 8877 checks, 0 failed; text_size_check: 2546 checks, 0 failed; pseudo-locale current, strings.md matches, the repository gates all exit 0
