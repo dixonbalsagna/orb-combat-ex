@@ -77,6 +77,7 @@ func _run() -> void:
 	await _report_pad_rules()
 	await _ai_line_rules()
 	await _single_quit_rules()
+	await _captions_box_rules()
 	await _menu_keeps_settings_rules()
 	await _music_rules()
 	_dead_settings_rules()
@@ -7853,7 +7854,7 @@ func _rf_lock_rules() -> void:
 		keys2.append(str(r2["key"]))
 	_ok(not keys2.has("reduce_flashing") and keys2.has("reduced_motion"), "rf lock: locked, Settings lists no Reduce flashing row (Reduced motion stays)")
 	var rows_l: Array = UiMenu.rows({"players": 1}, false)
-	_ok(not rows_l.has("reduce_flashing") and UiMenu.checks().size() == 3 and rows_l == ["players", "p1", "ai", "intros", "shake", "guide", "start"], "rf lock: locked, the start menu has three boxes and no Reduce flashing %s" % str(rows_l))
+	_ok(not rows_l.has("reduce_flashing") and UiMenu.checks().size() == 4 and rows_l == ["players", "p1", "ai", "intros", "shake", "edge_captions", "guide", "start"], "rf lock: locked, the start menu has four boxes and no Reduce flashing %s" % str(rows_l))
 	_ok(UiMenu.rf_line({"reduce_flashing": false}) == UiMenu.word("rf_locked") and not UiMenu.rf_line({}).contains("Turning it off") and UiMenu.rf_line({}) == "Reduce flashing is on and cannot be turned off in this version. It lowers some effects but does not remove the flagged scenes.", "rf lock: locked, the small line is Legal's RL-192 lock line alone, whatever the box said")
 	var bad := PackedStringArray()
 	for cs in [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1024, 768), 1.0], [Vector2(2532, 1170), 3.0], [Vector2(844, 390), 1.0], [Vector2(667, 375), 1.0], [Vector2(390, 844), 1.0], [Vector2(414, 896), 1.0]]:
@@ -7868,7 +7869,7 @@ func _rf_lock_rules() -> void:
 				has_rf = has_rf or str(it["row"]) == "reduce_flashing"
 			if not bool(p["fits"]) or has_rf or int(p["fs"]) < int(UiLook.text_floor) - 1:
 				bad.append("%s players %d" % [str(cs[0]), players])
-	_ok(bad.is_empty(), "rf lock: locked, the menu card fits at eight sizes with four boxes and no control for Reduce flashing (%d bad %s)" % [bad.size(), str(bad.slice(0, 4))])
+	_ok(bad.is_empty(), "rf lock: locked, the menu card fits at eight sizes with the boxes left and no control for Reduce flashing (%d bad %s)" % [bad.size(), str(bad.slice(0, 4))])
 	# The HUD: nothing saved, sent or pressed turns it off.
 	UiPrefs.set_value("menu", {"reduce_flashing": false, "players": 1})
 	UiPrefs.set_value("options", {"reduce_flashing": false})
@@ -7925,12 +7926,12 @@ func _menu_rules() -> void:
 	_ok(UiMenu.word("start") == "I understand, start" and UiMenu.word("not_now") == "Not now" and UiMenu.rf_line({"reduce_flashing": true}) == "Reduce flashing: on. Turning it off restores full effects, which flash more.", "menu: the button is I understand, start, with Not now beside it, and Legal's small line says what Reduce flashing does")
 	var low := (LEGAL_MENU + " " + UiMenu.rf_line({"reduce_flashing": true}) + " " + UiMenu.word("rf_locked")).to_lower()
 	_ok(not low.contains("safe") and not low.contains("tested") and not low.contains("compliant"), "menu: never safe, tested or compliant")
-	var labels: Array = ["players", "one", "two", "p1", "p2", "kb", "pad", "intros", "reduce_flashing", "shake", "captions", "guide", "start", "back"]
+	var labels: Array = ["players", "one", "two", "p1", "p2", "kb", "pad", "intros", "reduce_flashing", "shake", "edge_captions", "captions", "guide", "start", "back"]
 	_ok(UiMenu.rows({"players": 1}, false, true).has("not_now") and not UiMenu.rows({"players": 1}, false, false).has("not_now"), "menu: Not now is a row only where the page can go back (the web, the first screen)")
 	var shown := PackedStringArray()
 	for l in labels:
 		shown.append(UiMenu.word(l))
-	_ok(not shown.has("prompt.menu_players") and shown.size() == 14 and UiMenu.word("kb") == "Keyboard" and UiMenu.word("pad") == "Controller" and UiMenu.word("one") == "1 player", "menu: fourteen short labels, in plain words (Keyboard, Controller, the computer)")
+	_ok(not shown.has("prompt.menu_players") and shown.size() == 15 and UiMenu.word("edge_captions") == "Captions" and UiMenu.word("kb") == "Keyboard" and UiMenu.word("pad") == "Controller" and UiMenu.word("one") == "1 player", "menu: fifteen short labels, in plain words (Keyboard, Controller, the computer, Captions)")
 	# Geometry: every control is a 48 dp target inside the card, nothing overlaps, at the phone and desktop sizes, for one and two players, with and without Back.
 	var sizes: Array = [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1024, 768), 1.0], [Vector2(2532, 1170), 3.0], [Vector2(2400, 1080), 2.6], [Vector2(1560, 720), 2.0],
 		[Vector2(2250, 990), 3.0], [Vector2(1992, 810), 3.0], [Vector2(1704, 960), 3.0], [Vector2(844, 390), 1.0], [Vector2(667, 375), 1.0], [Vector2(844, 340), 1.0], [Vector2(568, 320), 1.0], [Vector2(932, 430), 1.0],
@@ -7989,7 +7990,7 @@ func _menu_rules() -> void:
 	_ok(not hud.is_pause_menu_open() and hud.is_start_menu_open(), "menu: no pause menu opens over it, and Esc does nothing at the start")
 	# Keyboard: Down to Player 1, Right chooses Controller; Up to Players, Right chooses 2 players, which brings Player 2's row.
 	var rows0: Array = UiMenu.rows(hud.menu_config(), false)
-	_ok(rows0 == ["players", "p1", "ai", "intros", "reduce_flashing", "shake", "guide", "start"], "menu: the rows are Players, Player 1, the computer's level, the four boxes (no Captions while the barks are off) and Start %s" % str(rows0))
+	_ok(rows0 == ["players", "p1", "ai", "intros", "reduce_flashing", "shake", "edge_captions", "guide", "start"], "menu: the rows are Players, Player 1, the computer's level, the five boxes (no Sound tags while the barks are off) and Start %s" % str(rows0))
 	hud.menu_action("down")
 	hud.menu_action("right")
 	_ok(str(hud.menu_config()["p1"]) == "pad", "menu: Down then Right sets Player 1 to Controller")
@@ -10361,6 +10362,117 @@ func _report_pad_rules() -> void:
 	root.size = Vector2i(1280, 720)
 
 
+# --- The Captions box on the start menu (a player who cannot hear turns captions on before the first match) ------------------
+
+func _captions_box_rules() -> void:
+	UiData.set_feature("menus_rail", true)
+	UiData.set_feature("menu_modes", true)
+	var keep_path: String = UiPrefs.path
+	UiPrefs.path = "user://ui_prefs_test_capbox.json"
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	var cfg := {"players": 1, "p1": "kb", "p2": "kb", "ai_level": "medium", "intros": true, "reduce_flashing": true, "shake": true, "edge_captions": false, "captions": true, "guide": true, "p1_fighter": "PROTAGONIST", "p2_fighter": "RIVAL"}
+	var single: Array = UiMenu.rows(cfg, false)
+	var setup: Array = UiMenu.rows_page("setup", cfg, false, false)
+	_ok(UiMenu.checks().has("edge_captions") and single.find("edge_captions") == single.find("shake") + 1 and setup.find("edge_captions") == setup.find("shake") + 1 and UiMenu.word("edge_captions") == str(UiData.options()["edge_captions"]["label"]), "captions box: the single screen and the setup page have it after Screen shake, named as the Settings row is %s" % str(setup))
+	# Every page with boxes, with a built game's version line: the box changes no screen's form. A page that fitted without it fits with it (tightened if it must), one that did not still does not.
+	var changed := PackedStringArray()
+	var broken := PackedStringArray()
+	var tightened := 0
+	for sz in [Vector2(1000, 600), Vector2(1024, 640), Vector2(1152, 648), Vector2(1280, 680), Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 705), Vector2(1920, 1080)]:
+		var lay := UiLayout.new()
+		lay.dp = 1.0
+		lay.compute(sz, false)
+		for page in ["setup", ""]:
+			for mid in [false, true]:
+				for dev in ["kbd", "pad"]:
+					for players in [1, 2]:
+						var c2: Dictionary = cfg.duplicate()
+						c2["players"] = players
+						var st := {"cfg": c2, "mid_match": mid, "not_now": false, "focus": 0, "safe": Rect2(), "version": "Version 0.1.7", "page": page, "ai_line": UiData.t("prompt.ai_line"), "device": dev, "style": "neutral"}
+						var without: Dictionary = st.duplicate()
+						without["without"] = "edge_captions"
+						var before: Dictionary = UiMenu._rail_layout(sz, lay.s, 1.0, without, 0)
+						var now: Dictionary = UiMenu.rail_plan(sz, lay.s, 1.0, st)
+						var tag := "%s %s %s %s %d" % [str(sz), "setup" if page == "setup" else "single", "mid" if mid else "first", dev, players]
+						if bool(before["fits"]) != bool(now["fits"]):
+							changed.append(tag)
+						var t: int = int(now["tight"])
+						if t > 0:
+							tightened += 1
+							var items: Array = now["items"]
+							for i in range(items.size()):
+								if (items[i]["rect"] as Rect2).size.y < float(now["tm"]) - 0.01:
+									broken.append(tag + " small")
+								for j in range(i + 1, items.size()):
+									if UiRail.meets(items[i]["rect"], items[j]["rect"]):
+										broken.append(tag + " overlap")
+							if (str(now["kicker"]) == "") != (t == 2):
+								broken.append(tag + " kicker")
+						elif str(now["kicker"]) == "":
+							broken.append(tag + " kicker gone untightened")
+	_ok(changed.is_empty(), "captions box: at eight window sizes, with the version line, every page fits with the box exactly where it fitted without it (%d differ %s)" % [changed.size(), str(changed.slice(0, 4))])
+	_ok(broken.is_empty() and tightened > 0, "captions box: the %d tightened pages keep 48 dp rows that do not overlap, and the kicker goes only at the second step (%d bad %s)" % [tightened, broken.size(), str(broken.slice(0, 4))])
+	# In the HUD: the box shows what is set, changes by tap, keys and pad, and Start saves it to the Settings row's key.
+	root.size = Vector2i(1280, 800)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 800)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var started := {"cfg": {}}
+	hud.menu_started.connect(func(c): started["cfg"] = c)
+	hud.settings_set("edge_captions", false)
+	hud.show_start_menu(false)
+	hud._menu_activate("solo")
+	var p0: Dictionary = hud.menu_plan()
+	var box: Rect2 = _one_control(p0, "edge_captions")
+	_ok(str(p0.get("page", "")) == "setup" and box.size.y >= 44.0 and not bool(hud.menu_config()["edge_captions"]), "captions box: on the setup page it is there, off like the setting")
+	var sig0: Array = UiMenu.sig(p0)
+	_click(hud, box)
+	var tapped: bool = bool(hud.menu_config()["edge_captions"])
+	_ok(tapped and UiMenu.sig(hud.menu_plan()) != sig0, "captions box: a click turns it on and the page is painted again")
+	hud._menu_focus = (hud.menu_plan()["rows"] as Array).find("edge_captions")
+	hud.menu_action("accept")
+	var by_accept: bool = not bool(hud.menu_config()["edge_captions"])
+	hud.menu_action("right")
+	var by_right: bool = bool(hud.menu_config()["edge_captions"])
+	hud.menu_action("left")
+	hud.menu_action("left")
+	_ok(by_accept and by_right and bool(hud.menu_config()["edge_captions"]) and not bool(hud.opts["edge_captions"]), "captions box: A, Enter, Left and Right change it like the other boxes, and nothing is set before Start")
+	hud._menu_activate("start")
+	hud.advance(1.0 / 60.0)   # the HUD takes its settings up on its next step
+	var saved = UiPrefs.get_value("options", {})
+	_ok(bool(hud.opts["edge_captions"]) and bool((saved as Dictionary).get("edge_captions", false)) and bool((started["cfg"] as Dictionary).get("edge_captions", false)) and hud.hub.sounds.enabled, "captions box: Start turns captions on, saves them as the Settings row does, and the sound lines are live")
+	hud.show_start_menu(false)
+	hud._menu_activate("solo")
+	var again: bool = bool(hud.menu_config()["edge_captions"])
+	hud.hide_photo_notice(false)
+	hud.settings_set("edge_captions", false)
+	hud.show_start_menu(false)
+	hud._menu_activate("solo")
+	_ok(again and not bool(hud.menu_config()["edge_captions"]), "captions box: it opens showing what the setting is now, whichever way it was set")
+	hud.hide_photo_notice(false)
+	# The single card (a touch screen).
+	hud.opts["touch_ui"] = true
+	hud.show_start_menu(false)
+	var pc: Dictionary = hud.menu_plan()
+	_click(hud, _one_control(pc, "edge_captions"))
+	var on_card: bool = bool(hud.menu_config()["edge_captions"])
+	hud._menu_focus = (hud.menu_plan()["rows"] as Array).find("start")
+	hud.menu_action("accept")
+	_ok(str(pc.get("page", "")) == "" and not pc.has("rail") and on_card and bool(hud.opts["edge_captions"]), "captions box: the single card has it too, and Start saves it")
+	hud.settings_set("edge_captions", false)
+	hud.queue_free()
+	await process_frame
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = keep_path
+	UiData.set_feature("menus_rail", false)
+	UiData.set_feature("menu_modes", false)
+	root.size = Vector2i(1280, 720)
+
+
 # --- Quit on the single start screen (a small window or a touch screen; Legal's note, the EP's brief) -------------------------
 
 func _one_control(p: Dictionary, row: String) -> Rect2:
@@ -12663,7 +12775,7 @@ func _dead_row_rules() -> void:
 	UiData.barks_override = null
 	var shipped: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(UiData.BARKS_DATA))
 	_ok(not bool(shipped.get("enabled", false)) and not UiData.barks_on(), "captions: the live barks are off as shipped, read from Narrative's own switch")
-	_ok(not (keys.call() as Array).has("captions") and (keys.call() as Array).has("edge_captions") and not UiMenu.checks().has("captions") and not UiMenu.rows({"players": 1}, false).has("captions"), "captions: off, neither Settings nor the start menu offers Captions (the Captions row for sounds stays)")
+	_ok(not (keys.call() as Array).has("captions") and (keys.call() as Array).has("edge_captions") and not UiMenu.checks().has("captions") and not UiMenu.rows({"players": 1}, false).has("captions"), "captions: with the barks off, neither Settings nor the start menu offers the tags on spoken lines (the Captions row and box for sounds stay)")
 	UiData.barks_override = true
 	_ok((keys.call() as Array).has("captions") and UiMenu.checks().has("captions") and UiMenu.rows({"players": 1}, false).has("captions"), "captions: with the barks on, the Settings row and the start menu's box are back")
 	UiData.barks_override = null

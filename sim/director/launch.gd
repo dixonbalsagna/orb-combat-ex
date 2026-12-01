@@ -1213,7 +1213,9 @@ static func heavyBlow(S: SimState, ex, att) -> bool:
 ##  - In the air, over the sea, or with groundMode "shove": he is carried back that far, upright, over driftTicks.
 ## mul scales the distance (the plain blur's ender goes blur.enderDist of it). A knock-back the director carries pays
 ## its wear here (knockBack.wear of a launch's impact at the speed he is carried); a skid's wear is the journey's.
-static func knock(S: SimState, att, tgt, mul: float = 1.0, ox: float = NAN) -> void:
+## upright: on the ground, the upright slide whatever its length, never the skid (guard-stop: the tundra guard's push, which
+## World's slide obstacle stops dead at the guard's plates).
+static func knock(S: SimState, att, tgt, mul: float = 1.0, ox: float = NAN, upright: bool = false) -> void:
 	var kb: Dictionary = data().knockBack
 	var ti: int = clampi(int(att.tier) - 1, 0, 3)
 	var s: float = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(att.x if is_nan(ox) else ox, tgt.x)), att.face)   # ox: away from that point (a mine's blast), not from the attacker
@@ -1236,7 +1238,7 @@ static func knock(S: SimState, att, tgt, mul: float = 1.0, ox: float = NAN) -> v
 	var ground: bool = String(kb.groundMode) == "skid" and tgt.y - g <= float(kb.groundWithinBh) * BH and not WorldTerrain.seaAt(S, tgt.x)
 	if ground:
 		SimFx.cue(S, tgt, "slide_brace", "", "")   # Combat's cue for the slide on the feet
-	if ground and dist >= float(kb.get("slideUnderBh", 0.0)) * BH:
+	if ground and not upright and dist >= float(kb.get("slideUnderBh", 0.0)) * BH:
 		var sp: float = float(kb.skidSpeed[ti]) * sqrt(mul)   # a skid's length goes with the square of its speed
 		doLaunch(S, att, tgt, {"name": "KNOCK BACK", "ux": s, "uy": float(kb.skidUy), "slide": "feet", "dist": dist}, sp, false)
 		tgt.launchT = 1.0          # no travel boost: a knock-back is a short slide, not a flight across the map

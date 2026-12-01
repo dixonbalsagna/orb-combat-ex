@@ -320,6 +320,18 @@ function analyse(frames, opts = {}) {
   const pg2 = crossOn ? new Pool(n, f0.w, f0.h, ww, wh, thr, o.poolMin, [1]) : null, pr2 = crossOn ? new Pool(n, f0.w, f0.h, ww, wh, thr, o.poolMin, [1]) : null;
   const lum = new Float32Array(n);
   const means = new Float64Array(count);
+  // The smooth-motion set-aside (RL-327; motion-setaside.js): only when asked for, and it counts for no gate. It reads every frame once to measure the motion, then rewrites the general masks below.
+  let aside = null;
+  if (o.setAside) {
+    aside = o.setAside({ w: f0.w, h: f0.h, frames: count, memories: crossOn ? [H, H2] : [H], delta: o.lumDelta, dark: o.darkBelow, window: [ww, wh], Detector: WindowDetector });
+    for (let k = 0; k < count; k++) {
+      const d = get(k).data;
+      for (let i = 0, p = 0; i < n; i++, p += 4) lum[i] = relLum(d[p], d[p + 1], d[p + 2]);
+      aside.measure(k, lum);
+    }
+    aside.finish();
+  }
+  const general = (k, det, slot) => { const c = det.push(lum); return aside ? aside.apply(k, lum, det, c, slot) : c; };
   for (let k = 0; k < count; k++) {
     const fr = get(k);
     if (fr.w !== f0.w || fr.h !== f0.h) throw new Error(`frame ${k} is ${fr.w}x${fr.h}, the first is ${f0.w}x${f0.h}`);
@@ -327,9 +339,9 @@ function analyse(frames, opts = {}) {
     let sum = 0;
     for (let i = 0, p = 0; i < n; i++, p += 4) { const l = relLum(d[p], d[p + 1], d[p + 2]); lum[i] = l; sum += l; }
     means[k] = sum / n;
-    pg.push(k, dg, dg.push(lum));
+    pg.push(k, dg, general(k, dg, 0));
     pr.push(k, dr, dr.push(d));
-    if (crossOn) { pg2.push(k, dg2, dg2.push(lum)); pr2.push(k, dr2, dr2.push(d)); }
+    if (crossOn) { pg2.push(k, dg2, general(k, dg2, 1)); pr2.push(k, dr2, dr2.push(d)); }
   }
   const mid = o.levels.indexOf(1) >= 0 ? o.levels.indexOf(1) : Math.floor(o.levels.length / 2);
   const per = (pool) => pool.events.map((evs) => worstWindow(evs, o.fps));
@@ -370,6 +382,7 @@ function analyse(frames, opts = {}) {
     frames: count, width: f0.w, height: f0.h, fps: o.fps, memoryFrames: H, warmupFrames: H, windowPx: [ww, wh], thresholdPx: thr, thresholdOfWindow: o.areaShare,
     general: gs, red: rs,
     dips: { list: dips, shortestGapFrames: gaps.length ? Math.min(...gaps) : null },
+    ...(aside ? { setAside: aside.report() } : {}),
     pass: verdict === 'PASS',
     passStandard: g.flashes <= o.maxFlashes && r.flashes <= o.maxFlashes,
     params: o,

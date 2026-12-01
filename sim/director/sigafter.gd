@@ -22,6 +22,7 @@ static var forceAfter: int = -1
 static var forcePers: int = -1
 static var forceTwist: int = -1
 
+const GUARD_STOP_LEFT: float = 1.5   # guard-stop: the guarded skid's length over the way to the guard's plates (a third left when it meets them)
 const WAIT_MAX: int = 30   # ticks a twist's impact waits for the carve at most (a beam carves its path in 0.22 s)
 
 
@@ -125,6 +126,10 @@ static func skate(S: SimState, A, D, tw: Dictionary) -> bool:
 ## none, leave the push as it was (false).
 static func wall(S: SimState, A, D, tw: Dictionary, ux: float, force: float) -> bool:
 	var s: float = 1.0 if ux >= 0.0 else -1.0
+	var beam = _main(S, A)
+	if beam != null:   # World's stand of plates just behind him, inside this push's own slide (signatures.md section 5): the cut's own plates are far past it
+		var vr: Dictionary = DirData.sigByName(beam.variant)
+		WorldAfter.stand(S, D.x, s, int(vr.get("fineId", -1)), D.y, beam.oz, float(vr.get("aftermath", {}).get("rimMul", 2.0)))
 	var c0: int = WorldAfter._col(D.x)
 	var NC: int = SimConst.NC
 	var reach: int = -1
@@ -140,8 +145,14 @@ static func wall(S: SimState, A, D, tw: Dictionary, ux: float, force: float) -> 
 	var vMax: float = force * float(tw.get("reachMul", 1.0))
 	if WorldSlide.slideDistance(vMax, 0.0, travel) < d:
 		return false
-	var v: float = maxf(v0, _speedFor(v0, d, 1.0, vMax / maxf(v0, 1e-9), travel))
-	DirLaunch.doLaunch(S, A, D, {"ux": s, "uy": 0.0}, v, true)
+	# guard-stop (Game Design, signatures.md section 5, 2026-12-01): a guarded slide stops dead against the guard's own plates; a rebound off
+	# them is only for a fighter sent into them. So the push is the knock-back's upright slide, carried by the director at one speed
+	# (DirLaunch.knock, upright), which World's slideObstacle ends at the plates' face, a body short, with its bump; not a launch, which met
+	# the plates in the contact model and could bounce or ramp up and over them. Its length is GUARD_STOP_LEFT times the way to them, so a
+	# third of it is still to go, at full speed, when it meets them.
+	var kb: Dictionary = DirLaunch.data().knockBack
+	var full: float = float(kb.distBh[clampi(int(A.tier) - 1, 0, 3)]) * DirLaunch.BH
+	DirLaunch.knock(S, A, D, maxf(1.0, d * GUARD_STOP_LEFT / maxf(full, 1.0)), NAN, true)
 	_told(S, A, D, "wall")
 	return true
 

@@ -10,6 +10,8 @@ extends SceneTree
 ##   stream    the trial's beam (forced on) with the stream on lays its row's aftermath once, at its first spent segment;
 ##             the straight trial beam lays the same kind on about the same groove (stream-aftermath)
 ##   twists    the six rule lines: under (ocean, sea ice, wetland, beach), skate (ice sheet), wall (tundra)
+##   guard     guard-stop: tundra's guarded slide, tiers 1 to 4 both ways, stops dead against the guard's own plates (World's stand):
+##             a bump at their face, none past, at least a third of the slide still to go
 ##   trees     the row's trees reach damageArea: none stands, burn chars, fell and snap fell
 ##   persona   byPersonality on: a carer's beam near people carves narrower and a villain's wider
 ##   shape     craters.json on: a slam's shaped crater gets its crater_shape cue, and craterShape gives its row
@@ -44,7 +46,6 @@ func known(cond: bool, what: String, why: String) -> void:
 
 ## Rows that fail on main for a reason waiting on a ruling, read but not counted, so the probe guards every other row in CI.
 const KNOWN_OPEN: Dictionary = {
-	"tundra wall": "Game Design's ruling on the wall twist's reach (a, b or c; the EP, 2026-12-01): the heaved plates lie at the groove's far end, the overshoot x WS past him (3,904 at this row), beyond the GUARD push's reach at reachMul 2 (1,129), so it never fires",
 }
 
 
@@ -69,6 +70,7 @@ func _init() -> void:
 	_rows(want, at, rows)
 	_stream(want, at, rows)
 	_twists(at, rows)
+	_guard(at, rows)
 	_trees(at, rows)
 	_persona(at)
 	_shape(at)
@@ -267,6 +269,8 @@ func _fire(S: SimState, x: float, out: String, variant: String, side: float = -1
 				r.shape.append(DirSigAfter.craterShape(e))
 			elif String(e.type) == "scorch" and String(e.variant) == variant:
 				r.scorchW.append(float(e.w))
+			elif String(e.type) == "knockback" and int(e.victim) == 1 and String(e.kind) == "bump":
+				r.kb = (r.get("kb", []) as Array) + [float(e.amount)]   # guard-stop: the carried slide met an obstacle, this far on
 			elif String(e.type) == "damage" and int(e.victim) == 1 and is_nan(float(r.impactX)):
 				r.impactX = D.x
 		S.out.fx.clear()
@@ -287,7 +291,7 @@ func _fire(S: SimState, x: float, out: String, variant: String, side: float = -1
 			r.setTick = t
 		if not is_nan(float(r.impactX)) and is_nan(float(r.landX)) and D.y <= WorldTerrain.groundY(S, D.x) + 2.0 and t > 1:
 			r.landX = D.x
-		if not is_nan(float(r.impactX)) and D.state != "launched" and restAt < 0 and t > 20:
+		if not is_nan(float(r.impactX)) and D.state != "launched" and D.rush == null and restAt < 0 and t > 20:   # (a carried slide rests when the director lets go: guard-stop)
 			restAt = t
 			r.restX = D.x
 		if S.game.ko != null:
@@ -482,6 +486,50 @@ func _stream(want: Array, at: Dictionary, rows: Dictionary) -> void:
 
 # ---------------------------------------------------------------- twists: the six rule lines
 
+## guard-stop (Game Design, signatures.md section 5): at the tundra row's spot, tiers 1 to 4 and both push directions, the GUARD wall twist's
+## slide meets the guard's own plates (World's stand) and stops dead there: a knock-back "bump" at their face, no plates crossed between the
+## impact and his rest, his rest within a column of them (whole columns to their centre), and the slide cut at no more than two thirds of its
+## length (a third still to go).
+func _guard(at: Dictionary, rows: Dictionary) -> void:
+	if not at.has("tundra"):
+		ok(false, "guard: tundra has no ground on the planets read")
+		return
+	_on(true)
+	var kb: Dictionary = DirLaunch.data().knockBack
+	var bad: Array = []
+	var told: Array = []
+	for side in [-1.0, 1.0]:
+		for tier in [1, 2, 3, 4]:
+			var S := _match(at["tundra"])
+			for f in S.fighters:
+				f.tier = float(tier)
+			var bump: float = -1.0
+			var x0: float = float(at["tundra"][2])
+			var r: Dictionary = _fire(S, x0, String(rows["tundra"].twist.outcome), "", side)
+			for e in r.get("kb", []):
+				bump = float(e)
+			var rest: float = S.fighters[1].x
+			var dir: float = signf(SimWrap.sdx(float(r.impactX), rest))
+			var ci: int = WorldAfter._col(float(r.impactX))
+			var crossed: bool = false
+			var gap: int = 99
+			var jf: int = -1
+			for j in range(1, 40):
+				var cj: int = posmod(ci + int(dir) * j, SimConst.NC)
+				if S.aftermath[cj] == WorldAfter.PLATES:
+					jf = j
+					gap = int(absf(SimWrap.sdx(rest, (float(cj) + 0.5) * SimConst.COL)) / SimConst.COL)   # whole columns from his rest to the plates' centre
+					crossed = absf(SimWrap.sdx(float(r.impactX), rest)) > absf(SimWrap.sdx(float(r.impactX), (float(cj) + 0.5) * SimConst.COL))
+					break
+			var planned: float = maxf(float(kb.distBh[tier - 1]) * DirLaunch.BH, DirSigAfter.GUARD_STOP_LEFT * float(jf + 1) * SimConst.COL)   # as wall() sizes it
+			var left: float = 1.0 - bump / maxf(planned, 1.0) if bump > 0.0 else 0.0
+			SimCore.dispose(S)
+			told.append("T%d %s: bump %.0f, %d col(s) off, %.0f%% left" % [tier, "+" if side < 0.0 else "-", bump, gap, 100.0 * left])
+			if r.twist != "wall" or bump <= 0.0 or crossed or jf < 0 or gap > 1 or left < 1.0 / 3.0:
+				bad.append("T%d%s" % [tier, "+" if side < 0.0 else "-"])
+	ok(bad.is_empty(), "guard: tundra's guarded slide stops dead against the guard's plates, tiers 1 to 4 both ways: %s%s" % ["; ".join(told), ("" if bad.is_empty() else "; FAILED: " + ", ".join(bad))])
+
+
 func _twists(at: Dictionary, rows: Dictionary) -> void:
 	_on(true)
 	for k in rows:
@@ -528,8 +576,8 @@ func _twists(at: Dictionary, rows: Dictionary) -> void:
 					if S2.aftermath[posmod(c + j, SimConst.NC)] == WorldAfter.PLATES:
 						near = mini(near, absi(j))
 				SimCore.dispose(S2)
-				known(r.twist == "wall" and near <= 3, "twists: %s %s GUARD: the push-back runs %.0f and stops against the heaved plates (%d columns from them; %.0f without the twist)" % [
-					k, String(rows[k].name), d1, near, d0], KNOWN_OPEN["tundra wall"])
+				ok(r.twist == "wall" and near <= 3, "twists: %s %s GUARD: the push-back runs %.0f and stops against the heaved plates (%d columns from them; %.0f without the twist)" % [
+					k, String(rows[k].name), d1, near, d0])
 
 
 # ---------------------------------------------------------------- trees: the row's mode reaches damageArea

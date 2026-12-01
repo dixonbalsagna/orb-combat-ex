@@ -5,8 +5,8 @@ extends RefCounted
 ## hud_check proves every control is a 48 dp target inside the card at every size), `hit` says what a point is on, `draw` paints from a plan. Every word is in terms.json
 ## (prompt.menu_*). Nothing here touches the sim: the HUD hands the choices to the host when Start is pressed.
 
-const ROW_IDS: Array = ["players", "p1", "p2", "ai", "intros", "reduce_flashing", "shake", "captions", "guide", "start", "not_now", "back", "quit"]
-const CHECKS: Array = ["intros", "reduce_flashing", "shake", "captions", "guide"]
+const ROW_IDS: Array = ["players", "p1", "p2", "ai", "intros", "reduce_flashing", "shake", "edge_captions", "captions", "guide", "start", "not_now", "back", "quit"]
+const CHECKS: Array = ["intros", "reduce_flashing", "shake", "edge_captions", "captions", "guide"]
 ## The computer's level: the choices are the levels of data/director/ai.json (Encounter's), the default is the level that file runs a match at. Saved with the menu choices as `ai_level`;
 ## the host passes it to the sim in the match setup (`aiLevel`) and the sim applies it. The row is shown only when the computer plays a side (one player).
 const DEFAULT_LEVEL := "medium"
@@ -47,8 +47,8 @@ static func word(key: String) -> String:
 	return UiData.t("prompt.menu_" + key)
 
 
-## The boxes the menu shows: all five, less Reduce flashing while it is locked on (Legal's addendum 10: the box is not offered) and less Captions while the live barks are off (it would
-## change nothing).
+## The boxes the menu shows: all of them, less Reduce flashing while it is locked on (Legal's addendum 10: the box is not offered) and less Sound tags (`captions`) while the live barks are off (it would
+## change nothing). Captions (`edge_captions`) is always offered: a player who cannot hear needs it before the first match.
 static func checks() -> Array:
 	var out: Array = []
 	for c in CHECKS:
@@ -431,12 +431,12 @@ static func sig(p: Dictionary) -> Array:
 	if p.has("rail"):
 		var rc: Dictionary = p["cfg"]
 		return ["rail", str(p.get("page", "")), str(rc.get("p1_fighter", "")), str(rc.get("p2_fighter", "")), str(p.get("version", "")), int((p["rail_rect"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(p["focus"]), int(p["fs"]), int(rc.get("players", 1)), str(rc.get("p1", "")), str(rc.get("p2", "")), str(rc.get("ai_level", "")),
-			bool(rc.get("intros", true)), bool(rc.get("reduce_flashing", true)), bool(rc.get("shake", true)), bool(rc.get("captions", true)), bool(rc.get("guide", true)), str(p["note_text"]), str(p.get("ai_lines", [])), str(p.get("tip_lines", PackedStringArray())), p["device"], p["style"],
+			bool(rc.get("intros", true)), bool(rc.get("reduce_flashing", true)), bool(rc.get("shake", true)), bool(rc.get("edge_captions", false)), bool(rc.get("captions", true)), bool(rc.get("guide", true)), str(p["note_text"]), str(p.get("ai_lines", [])), str(p.get("tip_lines", PackedStringArray())), p["device"], p["style"],
 			int(float(p["slide"]) * 40.0), int(float(p["bar_t"]) * 40.0), int(float(p["bar_y"])), bool(p["bar_vis"])]
 	var c: Rect2 = p["card"]
 	var cfg: Dictionary = p["cfg"]
 	return [int(c.size.x), int(c.size.y), int(c.position.x), int(c.position.y), int(p["focus"]), int(p["fs"]), int(cfg.get("players", 1)), str(cfg.get("p1", "")), str(cfg.get("p2", "")), str(cfg.get("ai_level", "")),
-		bool(cfg.get("intros", true)), bool(cfg.get("reduce_flashing", true)), bool(cfg.get("shake", true)), bool(cfg.get("captions", true)), bool(cfg.get("guide", true)), str(p["note_text"]), bool(p["touch"])]
+		bool(cfg.get("intros", true)), bool(cfg.get("reduce_flashing", true)), bool(cfg.get("shake", true)), bool(cfg.get("edge_captions", false)), bool(cfg.get("captions", true)), bool(cfg.get("guide", true)), str(p["note_text"]), bool(p["touch"])]
 
 
 static func draw_backdrop(ci: CanvasItem) -> void:
@@ -534,11 +534,29 @@ static func draw(ci: CanvasItem, p: Dictionary) -> void:
 ## a card saying what the choices make, Reduce flashing's one line, and the buttons (Start in gold, Not now or Back quiet). `st` is as for `plan`, plus {device, style, since, prev, bar_since, reduced} as for UiPause.rail_plan.
 ## Same keys as `plan` (items, rows, row_boxes, focus, fits ...) with "rail": true; `card` is the whole screen here, because the buttons sit outside the rail. `fits` is false when it cannot hold everything; `plan` then lays the old card out.
 static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dictionary:
+	var first: Dictionary = _rail_layout(vp, s, dp, st, 0)
+	if bool(first["fits"]):
+		return first
+	# The Captions box takes a row. A short page that fitted without it tightens to take it: first the rows close up (no gap between them, less under the title), then the small kicker line above the title goes too.
+	# A page that did not fit without it is left as it was, so no screen changes which form of the menu it gets. Rows never go under the 48 dp target.
+	var without: Dictionary = st.duplicate()
+	without["without"] = "edge_captions"
+	if not bool(_rail_layout(vp, s, dp, without, 0)["fits"]):
+		return first
+	for tight in [1, 2]:
+		var p: Dictionary = _rail_layout(vp, s, dp, st, tight)
+		if bool(p["fits"]):
+			return p
+	return first
+
+
+static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight: int) -> Dictionary:
 	var cfg: Dictionary = st.get("cfg", {})
 	var mid: bool = bool(st.get("mid_match", false))
 	var not_now: bool = bool(st.get("not_now", false))
 	var page: String = str(st.get("page", ""))
 	var list: Array = rows_page(page, cfg, mid, not_now) if page == PAGE_SETUP else rows(cfg, mid, not_now)
+	list.erase(str(st.get("without", "")))   # (only to ask whether the page fitted before a row was added)
 	var m: Dictionary = UiRail.metrics(vp, s, dp)
 	var cs: float = float(m["cs"])
 	var tm: float = float(m["tm"])
@@ -561,9 +579,12 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var title: String = UiData.t("prompt.setup_title") if page == PAGE_SETUP else UiData.t("prompt.rail_start_title")
 	var title_lines: PackedStringArray = UiText.wrap(title, fs_title, rw - x0 * 2.0)
 	var lh_title: float = UiText.height(fs_title) * 1.1
-	var y: float = top + UiText.height(fs_kicker) * 1.3
+	var y: float = top + (UiText.height(fs_kicker) * 1.3 if tight < 2 else 0.0)
 	var title_pos := Vector2(x0, y + UiText.ascent(fs_title))
-	y += lh_title * float(title_lines.size()) + gap * 3.0
+	y += lh_title * float(title_lines.size()) + gap * (3.0 if tight == 0 else 1.0)
+	var row_gap: float = gap if tight == 0 else 0.0
+	if tight > 0:
+		y = ceilf(y)   # closed-up rows sit on whole pixels: rows that touch must not overlap by a rounding hair
 	# The rail's rows: every focusable row before the buttons.
 	var rail_ids: Array = []
 	for id0 in list:
@@ -631,8 +652,8 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 			items.append({"row": id2, "kind": "cycle", "part": "right", "value": "1", "label": "", "rect": right_r})
 		else:
 			items.append({"row": id2, "kind": "check", "value": "", "label": word(id2), "rect": r})
-		yy += h + gap
-	var rows_end: float = yy - gap
+		yy = yy + h + row_gap if tight == 0 else ceilf(yy + h)
+	var rows_end: float = yy - row_gap
 	# The hint strip at the foot of the rail.
 	var hint_gh: float = maxf(26.0 * cs, 22.0)
 	var back_word: String = UiData.t("prompt.rail_hint_back") if page == PAGE_SETUP else (UiData.t("prompt.rail_hint_not_now") if not_now else (word("back") if mid else ""))
@@ -762,7 +783,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var bar_since: float = float(st.get("bar_since", 99.0))
 	var prev: int = int(st.get("prev", -1))
 	var bar_vis: bool = focus < rail_ids.size()
-	return {"rail": true, "page": page, "card": screen, "rail_rect": rail, "title": title, "title_lines": title_lines, "title_pos": title_pos, "kicker": UiData.t("prompt.rail_kicker"), "kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "lh_title": lh_title,
+	return {"rail": true, "page": page, "card": screen, "rail_rect": rail, "title": title, "title_lines": title_lines, "title_pos": title_pos, "kicker": UiData.t("prompt.rail_kicker") if tight < 2 else "", "kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "lh_title": lh_title, "tight": tight,
 		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": rail_ids, "radio_rows": radio_rows, "fs": fs_r, "fs_o": fs_o2, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n_used, "fs_b": fs_b,
 		"fits": fits, "tm": tm, "pad": cp, "gap": gap, "cs": cs, "focus": focus, "touch": false, "cfg": cfg, "stack": false, "total_h": vp.y, "area_h": vp.y, "x0": x0, "tog": Vector2(tog_w, tog_h),
 		"notice_card": notice_card, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "notice_lines": notice_lines, "notice_pos": notice_card.position, "lh": lh_n, "mid": mid, "sum_card": sum_card, "kv": kv, "kv_lh": kv_lh, "note_text": note_text, "note_lines": note_lines, "note_pos": Vector2(), "note_w": inner, "lh_s": lh_s,

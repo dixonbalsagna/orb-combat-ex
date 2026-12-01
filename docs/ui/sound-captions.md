@@ -1,6 +1,6 @@
 # Captions for sounds (UI & UX, 2026-11-30; CD-14, the EP's brief)
 
-**The setting:** Settings, Accessibility, **Captions** (`edge_captions`, off by default, saved with the options). It was called Cue captions and named a beam struggle and an open launch; it still does, and now names sounds too. The row for tags on spoken lines (`captions`, listed only while Narrative's live barks are on) is now **Sound tags on lines**, and the start menu's box for it **Sound tags**.
+**The setting:** Settings, Accessibility, **Captions** (`edge_captions`, off by default, saved with the options). The start menu has a **Captions** box for the same key (the setup page and the single screen), so it can be turned on before the first match. It was called Cue captions and named a beam struggle and an open launch; it still does, and now names sounds too. The row for tags on spoken lines (`captions`, listed only while Narrative's live barks are on) is now **Sound tags on lines**, and the start menu's box for it **Sound tags**.
 
 ## What it shows
 

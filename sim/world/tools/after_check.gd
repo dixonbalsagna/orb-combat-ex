@@ -156,6 +156,34 @@ func _init() -> void:
 	var rise: float = (Sh.deform[g1[0] - 1] - Sh.deform[g1[0]]) / COL
 	var rise2: float = (Sh.deform[g1[0] - 2] - Sh.deform[g1[0] - 3]) / COL
 	ok(nh > 0 and rimAfter > rimBefore + 1.0 and count(Sh, WorldAfter.PLATES) == 4 and rise > WorldSlide.WALL and rise2 > WorldSlide.WALL, "heave: a step of plates, 2 columns each side, marked PLATES (rim %.1f to %.1f; the rise %.2f in, %.2f out, over the wall rule's %.2f)" % [rimBefore, rimAfter, rise, rise2, WorldSlide.WALL])
+	# --- the guard's stand: an ice floor level with the guarding defender's feet, then plates, standCols columns on the side he is pushed to
+	var mid: float = 620.5 * COL
+	var feet: float = WorldTerrain.groundY(Sh, mid) + 60.0   # he hangs above the cut the heave's beam left (here within its depth and a body)
+	for side in [1.0, -1.0]:
+		var Sg2: SimState = world()
+		region(Sg2, 540, 700, fid("tundra"))
+		var pg2: Array = groove(Sg2, 600, 640)
+		WorldAfter.lay(Sg2, {"kind": "heave", "rimMul": 2.0}, pg2[0], pg2[1], fid("tundra"))
+		var ft: float = WorldTerrain.groundY(Sg2, mid) + 60.0
+		var before: int = count(Sg2, WorldAfter.PLATES)
+		var rose: bool = WorldAfter.stand(Sg2, mid, side, fid("tundra"), ft)
+		var c0: int = WorldAfter._col(mid)
+		var n: int = WorldAfter.K_STAND_COLS
+		var flat: bool = true
+		for k in range(0, n):
+			flat = flat and WorldTerrain.groundY(Sg2, float(c0 + int(side) * k) * COL) >= ft - 2.5
+		var s1: int = c0 + int(side) * n
+		var step_up: float = WorldTerrain.groundY(Sg2, float(s1) * COL) - WorldTerrain.groundY(Sg2, float(s1 - int(side)) * COL)
+		ok(rose and flat and count(Sg2, WorldAfter.PLATES) == before + 2 and Sg2.aftermath[s1] == WorldAfter.PLATES and step_up >= 2.0 * 75.0 - 1.0 and step_up / COL > WorldSlide.WALL, "the guard's stand (side %+.0f): a floor level with his feet to column %d, then two columns of plates %.0f over it" % [side, n, step_up])
+	var Sn2: SimState = world()
+	region(Sn2, 540, 700, fid("tundra"))
+	var pn2: Array = groove(Sn2, 600, 640)
+	WorldAfter.lay(Sn2, {"kind": "heave", "rimMul": 2.0}, pn2[0], pn2[1], fid("tundra"))
+	var hn: String = h(Sn2)
+	var flying: bool = WorldAfter.stand(Sn2, mid, 1.0, fid("tundra"), WorldTerrain.groundY(Sn2, mid) + 900.0)
+	var elsewhere: bool = WorldAfter.stand(Sn2, 680.5 * COL, 1.0, fid("tundra"), WorldTerrain.groundY(Sn2, 680.5 * COL))
+	var other_biome: bool = WorldAfter.stand(Sn2, mid, 1.0, fid("savanna"), WorldTerrain.groundY(Sn2, mid))
+	ok(not flying and not elsewhere and not other_biome and h(Sn2) == hn, "no stand for a fighter flying above the cut, outside the groove or off the row's biome, and the state is untouched")
 	# --- fire line
 	var Sf: SimState = world()
 	region(Sf, 560, 800, fid("savanna"))

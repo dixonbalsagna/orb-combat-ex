@@ -54,6 +54,8 @@ static var K_BERM: float = 0.3
 static var K_SCREE_HEAP: float = 1.5
 static var K_SCREE_TAIL: float = 1.0
 static var K_SPLIT_DEPTH: float = 40.0
+const STAND_BH: float = 2.0   # the guard's stand is at least this many body heights over its floor (a low step is cleared by a ricochet off its foot)
+static var K_STAND_COLS: int = 6   # columns behind a guarding defender where the heave's stand rises (stand)
 static var K_WET_TICKS: int = 240
 static var K_RUNUP: int = 12
 static var K_WAVE_STEPS: int = 6
@@ -90,7 +92,7 @@ static func _load() -> void:
 	if not (j is Dictionary) or j.get("schema", "") != SCHEMA:
 		_errors.append("after.json: not a %s object" % SCHEMA)
 		return
-	for k in ["enabled", "bh", "berm", "screeHeap", "screeTail", "splitDepth", "wetTicks", "runUpCols", "waveSteps", "band", "glaze"]:
+	for k in ["enabled", "bh", "berm", "screeHeap", "screeTail", "splitDepth", "standCols", "wetTicks", "runUpCols", "waveSteps", "band", "glaze"]:
 		if not j.has(k):
 			_errors.append("after.json: %s is missing" % k)
 	if not _errors.is_empty():
@@ -111,6 +113,7 @@ static func _load() -> void:
 	K_SCREE_HEAP = float(j.screeHeap)
 	K_SCREE_TAIL = float(j.screeTail)
 	K_SPLIT_DEPTH = float(j.splitDepth)
+	K_STAND_COLS = clampi(int(j.standCols), 2, 11)   # past 11 columns it can lie beyond the guard's shortest slide
 	K_WET_TICKS = int(j.wetTicks)
 	K_RUNUP = int(j.runUpCols)
 	K_WAVE_STEPS = int(j.waveSteps)
@@ -345,6 +348,47 @@ static func _heave(S: SimState, cols: PackedInt32Array, cL: int, span: int, rimM
 			S.deform[i] = minf(WorldCrater.DEFORM_CEIL, S.deform[i] + h)
 			_put(S, i, PLATES, 0)
 	_refresh(S, cL, span + 8)
+
+
+## The guard's stand (Game Design, docs/design/signatures.md section 5): against a guard the heave also throws up plates just behind the defender, on the side he is pushed to (`side`'s sign), inside the guard's own slide, so the
+## slide stops dead against them whatever the planet's size. The impact waits for the cut, so by then he hangs above its floor (`feet`, his height): the ice heaves up under him too, a floor level with his feet from the column behind
+## him to the stand, `standCols` columns on (after.json), and there the plates, two columns wide, a step over that floor as the heave's plates are (rimMul times the berm of the cut, never under two body heights), marked PLATES: only a
+## body sliding on ground is stopped by them. Only where the heave was laid under him (his column is scorched and, on a gen 2 planet, of the row's biome `fineId`) and he is within the cut's depth and a body height of its floor (a
+## fighter flying above is not met). `z` is the beam's depth row. Returns whether it rose. The director calls it as the guarded push lands (sigafter.gd's wall twist): the outcome is known there, not here. Off with the module.
+static func stand(S: SimState, x: float, side: float, fineId: int, feet: float, z: float = 0.0, rimMul: float = 2.0) -> bool:
+	if not on():
+		return false
+	if not S.depthOn:
+		return _stand(S, x, side, fineId, feet, rimMul)
+	var k: int = WorldTerrain.enterRow(S, WorldTerrain.rowOfZ(z))
+	var rose: bool = _stand(S, x, side, fineId, feet, rimMul)
+	WorldTerrain.leaveRow(S, k)
+	return rose
+
+
+static func _stand(S: SimState, x: float, side: float, fineId: int, feet: float, rimMul: float) -> bool:
+	var NC: int = SimConst.NC
+	var c0: int = _col(x)
+	if S.scorch[c0] <= 0.0 or (fineId >= 0 and WorldBiomes.fineCols.size() == NC and int(WorldBiomes.fineCols[c0]) != fineId):
+		return false
+	var depth: float = maxf(0.0, -S.deform[c0])
+	var cut: float = WorldTerrain.groundY(S, x)
+	if feet - cut > depth + K_BH:
+		return false
+	_ensure(S)
+	var s: int = 1 if side >= 0.0 else -1
+	var level: float = maxf(cut, feet - 2.0)
+	var top: float = level + maxf(rimMul * K_BERM * depth, STAND_BH * K_BH)   # tall enough that a ricochet off its foot does not clear it
+	for k in range(-1, K_STAND_COLS + 2):
+		var i: int = posmod(c0 + s * k, NC)
+		var want: float = top if k >= K_STAND_COLS else level
+		var up: float = want - WorldTerrain.groundY(S, float(i) * SimConst.COL)
+		if up > 0.0:
+			S.deform[i] = minf(WorldCrater.DEFORM_CEIL, S.deform[i] + up)
+		if k >= K_STAND_COLS:
+			_put(S, i, PLATES, 0)
+	_refresh(S, c0, K_STAND_COLS + 4)
+	return true
 
 
 static func _split(S: SimState, cols: PackedInt32Array, gapBh: float, defX: float) -> void:

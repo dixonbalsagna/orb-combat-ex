@@ -147,6 +147,17 @@ func _run() -> void:
 				for mid2 in [false, true]:
 					var mp2: Dictionary = UiMenu.plan(sz, lay.s, dpv, false, {"focus": 0, "cfg": cfg2, "mid_match": mid2, "safe": lay.safe, "pad_missing": false, "not_now": not mid2})
 					await _drawn("%s: start menu draw (%d players, mid %s)" % [tag, int(cfg2["players"]), str(mid2)], [mp2["card"]], func(ci): UiMenu.draw(ci, mp2))
+			# The Captions box takes a row: the setup page and the single screen fit with it wherever they fitted without it.
+			for pg in ["setup", ""]:
+				for mid3 in [false, true]:
+					if not UiRail.usable(sz, false):
+						continue
+					var st3 := {"focus": 0, "cfg": {"players": 1, "p1": "kb", "p2": "kb", "ai_level": "medium"}, "mid_match": mid3, "safe": lay.safe, "not_now": false, "page": pg, "version": "Version 0.1.7", "ai_line": UiData.t("prompt.ai_line")}
+					var st4: Dictionary = st3.duplicate()
+					st4["without"] = "edge_captions"
+					var had: bool = bool(UiMenu._rail_layout(sz, lay.s, dpv, st4, 0)["fits"])
+					var has: Dictionary = UiMenu.rail_plan(sz, lay.s, dpv, st3)
+					_ok(bool(has["fits"]) == had, "%s: the %s page (mid %s) fits with the Captions box as it did without it (%s, %s)" % [tag, "setup" if pg == "setup" else "single", str(mid3), str(had), str(has["fits"])])
 			# The first screen as the installed game shows it: no Not now, Quit in its corner.
 			for cfg3 in [{"players": 1, "p1": "kb", "p2": "kb", "ai_level": "medium"}, {"players": 2, "p1": "pad", "p2": "kb", "ai_level": "medium"}]:
 				var np3: Dictionary = UiMenu.plan(sz, lay.s, dpv, false, {"focus": 0, "cfg": cfg3, "mid_match": false, "safe": lay.safe, "pad_missing": false, "not_now": false})

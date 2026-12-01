@@ -220,6 +220,10 @@ Each number is a parameter (`wcag.js` `DEFAULTS`; `analyse-frames.js --area-shar
 6. **The one-second memory, the pooling and the run rule are my reading** of how a fade and an alternation are counted; a recognised analyser may count the same frames differently in either direction.
 7. **The window is aligned to the pixel grid and tested on the changed-pixel mask only**; it does not model the standard's note on combined areas of flashes that are not adjacent.
 
+### The smooth-motion set-aside (Legal's RL-327): an option that counts for no gate
+
+`node tools/flash/analyse-frames.js <clip> --set-aside` prints, under each reading, a second one in which a change is set aside where smooth one-direction movement of the picture explains it, with the share set aside and why the rest counted. The conditions are Legal's (docs/legal/flash-reading-rulings.md section 2); how they are built, and where the build falls short, is at the top of `tools/flash/motion-setaside.js`. **The gate, the nightly, the release record and the exit code use the reading without it**, until Legal rules again. Its cases: `node tools/flash/motion-setaside-selftest.js` (about 20 minutes; not in CI).
+
 ## Needs (outside my paths)
 
 1. **Rendering, VFX, Camera, Combat (via the EP)**: five clips fail and four sit at the limit. The causes in this run are the camera's flight past facades (collapse), the beam and explosion with the inset cut-in panel and the grey band (ai 12345 and 4), and the camera pans (mash, clash, ai 7). Which of those the register or a rate cap should own is for them; the case list above is the brief. Reduced flashing does not calm any of them.

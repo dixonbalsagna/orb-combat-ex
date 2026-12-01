@@ -1739,8 +1739,9 @@ func _menu_load() -> void:
 		"p2": str(s.get("p2", "pad" if pads > 1 else "kb")),
 		"intros": bool(s.get("intros", true)),
 		"reduce_flashing": true if UiData.rf_locked() else (bool(s["reduce_flashing"]) if s.has("reduce_flashing") else true),
-		# These three boxes are the Settings screen's own options, so they show what is set now (not what the menu last saved): else Start would put back what the player has since changed there.
+		# These boxes are the Settings screen's own options, so they show what is set now (not what the menu last saved): else Start would put back what the player has since changed there.
 		"shake": float(opts["camera_shake"]) > 0.0,
+		"edge_captions": bool(opts["edge_captions"]),
 		"captions": bool(opts["captions"]),
 		"guide": str(opts["control_hints"]) != "off",
 		"ai_level": UiMenu.level_of(s.get("ai_level", UiMenu.DEFAULT_LEVEL)),
@@ -2107,6 +2108,7 @@ func _menu_start() -> void:
 	settings_set("reduce_flashing", bool(cfg["reduce_flashing"]))
 	var shake_now: float = float(opts["camera_shake"])
 	settings_set("camera_shake", (shake_now if shake_now > 0.0 else 2.0) if bool(cfg["shake"]) else 0.0)
+	settings_set("edge_captions", bool(cfg["edge_captions"]))
 	settings_set("captions", bool(cfg["captions"]))
 	var hints_now: String = str(opts["control_hints"])
 	settings_set("control_hints", (hints_now if hints_now != "off" else "auto") if bool(cfg["guide"]) else "off")   # the box is on or off: a player's "always" stays

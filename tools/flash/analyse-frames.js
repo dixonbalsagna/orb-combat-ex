@@ -1,6 +1,8 @@
 // Half 2 of the photosensitivity check: the pixels. Runs the WCAG 2.2 criterion 2.3.1 analyser (tools/flash/wcag.js) over captured frames, one PNG per tick.
 //
-//   node tools/flash/analyse-frames.js <clip dir | folder of clip dirs> [--fps 60] [--scale N] [--area-share 0.25] [--gate 2.5] [--json out.json] [--dips] [--allow-short]
+//   node tools/flash/analyse-frames.js <clip dir | folder of clip dirs> [--fps 60] [--scale N] [--area-share 0.25] [--gate 2.5] [--json out.json] [--dips] [--allow-short] [--set-aside]
+// --set-aside prints, under each clip's reading, the reading with smooth one-direction motion set aside (RL-327; motion-setaside.js) and how much was set aside. It counts for no gate: the exit code,
+// the verdict and the record are the reading above it.
 //
 // A clip is a folder of PNGs named so that they sort in play order (frame-000001.png ...), one per sim tick (so 60 a second), optionally with clip.json
 // ({ "scenario": "mash", "reduced": false, "fps": 60 }) beside them, which tools/flash/capture-web.mjs writes. A folder whose subfolders are clips analyses each.
@@ -13,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const W = require('./wcag.js');
 const V = require('./verdict.js');
+const M = require('./motion-setaside.js');
 
 function listClips(root) {
   const pngs = (d) => fs.readdirSync(d).filter((f) => /\.png$/i.test(f)).sort();
@@ -63,8 +66,22 @@ function main(argv) {
     const name = path.basename(c.dir) + (meta.reduced ? ' (reduced)' : '');
     if (!r.pass) bad++;
     console.log(`${name.padEnd(26)} ${String(r.frames).padStart(6)} ${(r.width + 'x' + r.height).padStart(9)} ${V.columns(r)}`);
+    let beside = null, besideFrame = null;
+    if (argv.includes('--set-aside')) {
+      // both readings of "when in doubt" (motion-setaside.js, doubt); the motion is measured once
+      let first = null;
+      const make = (doubt) => (a) => { const x = M.createSetAside({ ...a, options: { doubt }, motions: first ? first.motions : null }); if (!first) first = x; return x; };
+      try { beside = W.analyse(get, { ...opts, setAside: make('window') }); besideFrame = W.analyse(get, { ...opts, setAside: make('frame') }); } catch (e) { console.error(`${c.dir}: ${e.message}`); return 2; }
+      const pc = (x) => `${(100 * x).toFixed(0)}%`;
+      for (const [label, read] of [['  set aside, doubt: window', beside], ['  set aside, doubt: frame', besideFrame]]) {
+        const sa = read.setAside;
+        console.log(`${label.padEnd(26)} ${''.padStart(6)} ${''.padStart(9)} ${V.columns(read)}`);
+        console.log(`    set aside ${pc(sa.setAsideShare)} of the changed pixels; counted: step a quarter of the repeat or more ${pc(sa.keptWhy.step)}, reversal ${pc(sa.keptWhy.reverse)}, no match ${pc(sa.keptWhy.nomatch)}, layers against each other ${pc(sa.keptWhy.layers)}, new at the edge ${pc(sa.keptWhy.edge)}, left over after the motion ${pc(Math.max(0, 1 - sa.setAsideShare - Object.values(sa.keptWhy).reduce((a, b) => a + b, 0)))}.`);
+      }
+      console.log('    These second readings count for no gate (RL-327).');
+    }
     if (argv.includes('--dips')) for (const d of r.dips.list) console.log(`    dip at tick ${d.tick}: ${(100 * d.areaOfFrame).toFixed(0)}% of the frame, mean luminance ${d.meanBefore.toFixed(3)} to ${d.meanMin.toFixed(3)} (depth ${d.drop.toFixed(3)})`);
-    report.push({ clip: c.dir, meta, scale, result: r });
+    report.push({ clip: c.dir, meta, scale, result: r, ...(beside ? { motionSetAside: beside, motionSetAsideByFrame: besideFrame } : {}) });
   }
   const out = opt('--json');
   if (out) fs.writeFileSync(out, JSON.stringify(report, null, 2) + '\n');
