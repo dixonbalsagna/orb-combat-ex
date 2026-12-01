@@ -1,10 +1,10 @@
 # The Linux first-start kit (gate G23)
 
-Owner: Tools. Built 2026-11-28; **not yet tried on a real Linux machine**, and its words need Legal's read before it goes to anyone.
+Owner: Tools. Built 2026-11-28; changed 2026-11-30 to the screens a full screen shows (RL-321, RL-324). **Not yet tried on a real Linux machine**, and its words need Legal's read before it goes to anyone.
 
 ## What it does
 
-One script for the first person to start the Linux build (RL-280): it **checks the game's file** against the checksum of the build Orb made, **runs the game's own test with no window** and compares the result with the build's, then **opens the game to its flashing warning and closes it by itself** after 20 seconds, and asks whether the warning appeared. No match is started. It writes one line for the person to send back.
+One script for the first person to start the Linux build (RL-280): it **checks the game's file** against the checksum of the build Orb made, **runs the game's own test with no window** and compares the result with the build's, then **opens the game for the person**, who chooses **Against the computer**, reads the flashing warning without starting, and closes it with **Back**, **Quit**, **Close the game**. It asks what they saw. No match is started. It writes one line for the person to send back. It presses no key and records no picture. A game still open after five minutes is closed by the script, and the line says so.
 
 It sends nothing, deletes nothing, and records no name, computer name, system name or folder path.
 
@@ -26,14 +26,14 @@ This writes `FIRST-START.sh` with that archive's name, checksum and expected res
 
 1. Put the game's `.tar.gz` and `FIRST-START.sh` in one folder.
 2. Open a terminal in that folder and run `sh FIRST-START.sh`. (It is one command, not a double click: Linux desktops differ too much to promise that.)
-3. When the game opens, **press nothing**. It closes by itself.
+3. When the game opens: **Against the computer**, read the warning, do **not** choose I understand, start, then **Back**, **Quit**, **Close the game**. Then answer the four questions.
 4. Send Orb the one line it prints.
 
 ## What the line looks like
 
-    G23 first start | archive sha256 <64 characters> | bench <result> (same) | warning appeared: yes | closed at the warning: yes, by this script | a Linux x86_64 desktop
+    G23 first start | archive sha256 <64 characters> | bench <result> (same) | screen 1920x1080 | first screen: list of modes | fight or flashing before the warning: no | warning after Against the computer: yes | closed with Back, Quit, Close the game, no start: yes | game ended: by itself | a Linux x86_64 desktop
 
-That is the record G23 asks for (the archive's checksum, the headless result equal to the build record's, the warning appeared, closed at the warning). `DIFFERENT` after the result, or `no` after the warning, is a finding: stop and look.
+That is the record G23 asks for at a full screen (RL-324). The screen size is read from the desktop, or typed by the person when the desktop does not say it. A small screen shows a single start card with the warning first (`first screen: warning with a start button`): say so and tell Orb. `DIFFERENT` after the result, a fight or flashing before the warning, or no warning, is a finding: stop and look.
 
 ## Open, for the EP and Legal
 
@@ -43,4 +43,4 @@ That is the record G23 asks for (the archive's checksum, the headless result equ
 
 ## Checks
 
-`node tools/first-run/linux-first-start-selftest.mjs` (CI): reads a build record, and runs the script with a stand-in program in a real archive (right file, wrong file, different result, no desktop, missing file).
+`node tools/first-run/linux-first-start-selftest.mjs` (CI): reads a build record, and runs the script with a stand-in program in a real archive (right file, wrong file, different result, no desktop, missing file, a game left open, a desktop that does not say its size).

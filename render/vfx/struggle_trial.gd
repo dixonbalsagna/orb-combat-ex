@@ -11,7 +11,7 @@ extends RefCounted
 ## number and writes nothing of the sim. Numbers: data/vfx/clash.json `trial`.
 
 const DEFAULTS: Dictionary = {
-	"pop_surge": 0.34, "pop_countin": 0.18, "pop_arrive": 0.09, "pop_s": 0.22, "knot_k": 1.35, "knot_min_px": 30.0, "bead_k": 0.82, "bead_len": 1.9, "hand_gap": 62.0,
+	"pop_surge": 0.34, "pop_countin": 0.18, "pop_arrive": 0.09, "pop_s": 0.22, "knot_k": 1.35, "knot_edge_k": 1.15, "knot_min_px": 30.0, "bead_k": 0.82, "bead_len": 1.9, "hand_gap": 62.0,
 	"dash_gap": 330.0, "dash_speed": 620.0, "dash_len": 130.0, "dash_k": 0.6, "hold_ease_s": 0.12, "lean_k": 1.0,
 	"spray_n": 5.0, "spray_n_calm": 4.0, "spray_speed": 950.0, "spray_len": 64.0, "spray_life": 0.28, "touch_n": 18.0, "body_r": 34.0, "body_mid": 36.0, "full_amount": 2.0, "met_in": 0.08,
 }

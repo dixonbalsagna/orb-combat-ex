@@ -40,6 +40,8 @@ uniform float distort = 0.07;           // the displacement, a share of the quad
 uniform float lens = 0.3;               // the lite form's dark band alpha
 uniform vec4 keep_a = vec4(-9.0, 0.0, 0.1, 0.0);   // each fighter's body in the quad's own units: x, y and radius; the air thins toward it
 uniform vec4 keep_d = vec4(9.0, 0.0, 0.1, 0.0);
+varying vec2 v_keep_a;      // the two patches where the bodies are drawn, in the quad's units
+varying vec2 v_keep_d;
 uniform vec4 bst0 = vec4(-1.0, 0.0, 0.0, 0.0);     // a surge's eruption: x its age as a share of its life (outside 0 to 1: none), y amp, z side (0 A, 1 D)
 uniform vec4 bst1 = vec4(-1.0, 0.0, 0.0, 0.0);
 uniform float seed = 0.0;
@@ -91,14 +93,25 @@ float stripe(float x, float w) {
 	return smoothstep(w, 0.0, abs(fract(x) - 0.5));
 }
 
+// How far the planet's placement moves a point of the view (render/shaders/bend.gdshaderinc), as it moves the fighters.
+vec3 globe_moves(vec3 w) {
+	return globe_r > 0.0 ? globe_place(w).xyz - w : vec3(0.0);
+}
+
+// The quad keeps its shape and goes where its centre, the meeting point, is drawn. Each patch is moved by the difference between where its body is drawn and where the quad went.
 void vertex() {
-	POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+	vec3 centre = MODEL_MATRIX[3].xyz;
+	float size = max(length(MODEL_MATRIX[0].xyz), 1.0e-3);
+	vec3 moved = globe_moves(centre);
+	v_keep_a = keep_a.xy + (globe_moves(centre + vec3(keep_a.xy * size, 0.0)) - moved).xy / size;
+	v_keep_d = keep_d.xy + (globe_moves(centre + vec3(keep_d.xy * size, 0.0)) - moved).xy / size;
+	POSITION = globe_r > 0.0 ? PROJECTION_MATRIX * (VIEW_MATRIX * vec4((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz + moved, 1.0)) : PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 }
 
 // How much of the disc is clear of the two fighters' bodies (1 clear, 0 on a body): the air and the glow thin toward them, never over them.
 float keep_mask(vec2 p) {
-	float ma = smoothstep(keep_a.z * 0.7, keep_a.z * 1.4, length(p - keep_a.xy));
-	float md = smoothstep(keep_d.z * 0.7, keep_d.z * 1.4, length(p - keep_d.xy));
+	float ma = smoothstep(keep_a.z * 0.7, keep_a.z * 1.4, length(p - v_keep_a));
+	float md = smoothstep(keep_d.z * 0.7, keep_d.z * 1.4, length(p - v_keep_d));
 	return ma * md;
 }
 

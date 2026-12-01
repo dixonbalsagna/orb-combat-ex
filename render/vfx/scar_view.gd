@@ -15,6 +15,7 @@ var count: int = 0                  # for the tests: scars written last frame
 func _ready() -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
+	q.subdivide_width = PIECES - 1      # corners along the strip, so a long scar follows the planet's curve (shaders/beam_scar.gdshader places each) instead of lying as a straight line under its beam
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true

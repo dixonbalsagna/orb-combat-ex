@@ -22,6 +22,11 @@
               "exclusiveMinimum": 0,
               "maximum": 3
             },
+            "core": {
+              "type": "number",
+              "minimum": 0.4,
+              "maximum": 1
+            },
             "hue_shift": {
               "type": "number",
               "minimum": -90,
@@ -111,6 +116,22 @@
       },
       "additionalProperties": false,
       "properties": {}
+    },
+    "edge": {
+      "type": "object",
+      "properties": {
+        "rim_units": {"type": "number", "minimum": 2, "maximum": 60},
+        "fill": {"type": "number", "minimum": 0.2, "maximum": 1},
+        "sheath_k": {"type": "number", "minimum": 1, "maximum": 1.5},
+        "depth_cap": {"type": "number", "minimum": 20, "maximum": 200},
+        "overhang": {"type": "number", "minimum": 0, "maximum": 80},
+        "round": {"type": "number", "minimum": 0, "maximum": 1},
+        "ease_ticks": {"type": "number", "minimum": 1, "maximum": 4},
+        "tier_lighten": {"type": "number", "minimum": 0, "maximum": 0.03},
+        "pat_k_u": {"type": "number", "minimum": 0, "maximum": 4}
+      },
+      "additionalProperties": false,
+      "patternProperties": {"^_": true}
     },
     "layers": {
       "type": "array",

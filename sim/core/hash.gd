@@ -305,6 +305,13 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 			out.append(float(b.seg.size()))
 			for v in b.seg:
 				out.append(v)
+			out.append(float(b.segCell.size()))   # stream-carve: the places it has carved (cell, segment) in the order carved, then its spent segments carving on
+			for key in b.segCell:
+				out.append(float(key))
+				out.append(float(b.segCell[key]))
+			out.append(float(b.segThru.size()))
+			for v in b.segThru:
+				out.append(v)
 		if b.cross != 0 or b.first != "" or b.stopAt >= 0.0:   # 2v2: the other fight's bodies it has met (none in any other match)
 			out.append(float(b.cross))
 			out.append(b.first)

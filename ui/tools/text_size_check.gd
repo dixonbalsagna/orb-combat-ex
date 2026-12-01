@@ -147,6 +147,15 @@ func _run() -> void:
 				for mid2 in [false, true]:
 					var mp2: Dictionary = UiMenu.plan(sz, lay.s, dpv, false, {"focus": 0, "cfg": cfg2, "mid_match": mid2, "safe": lay.safe, "pad_missing": false, "not_now": not mid2})
 					await _drawn("%s: start menu draw (%d players, mid %s)" % [tag, int(cfg2["players"]), str(mid2)], [mp2["card"]], func(ci): UiMenu.draw(ci, mp2))
+			# The first screen as the installed game shows it: no Not now, Quit in its corner.
+			for cfg3 in [{"players": 1, "p1": "kb", "p2": "kb", "ai_level": "medium"}, {"players": 2, "p1": "pad", "p2": "kb", "ai_level": "medium"}]:
+				var np3: Dictionary = UiMenu.plan(sz, lay.s, dpv, false, {"focus": 0, "cfg": cfg3, "mid_match": false, "safe": lay.safe, "pad_missing": false, "not_now": false})
+				_ok(bool(np3["fits"]) and (np3["rows"] as Array).has("quit"), "%s: the installed game's first screen fits with Quit (%d players)" % [tag, int(cfg3["players"])])
+				await _drawn("%s: first screen with Quit draw (%d players)" % [tag, int(cfg3["players"])], [np3["card"]], func(ci): UiMenu.draw(ci, np3))
+			# Quit's question as a card (the screens the Rail does not lay out).
+			var ask: Dictionary = UiMenu.plan(sz, lay.s, dpv, true, {"focus": 1, "cfg": {}, "safe": lay.safe, "page": "quit"})
+			_ok(bool(ask["fits"]) and float(ask["fs"]) >= UiLook.text_floor, "%s: the start menu's Quit question fits, text at or above the floor" % tag)
+			await _drawn("%s: the Quit question draw" % tag, [ask["card"]], func(ci): UiMenu.draw(ci, ask))
 			var dopts: Dictionary = UiData.option_defaults()
 			var longest: int = 0   # the row with the longest help is drawn as well
 			var all_rows: Array = UiSettings.rows()
@@ -167,6 +176,23 @@ func _run() -> void:
 			for gate2 in [false, true]:
 				var np2: Dictionary = UiNotice.plan(sz, lay.s, dpv, false, {"focus": -1, "gate": gate2, "safe": lay.safe})
 				await _drawn("%s: notice draw (gate %s)" % [tag, str(gate2)], [np2["card"]], func(ci): UiNotice.draw(ci, np2))
+			# Captions (the setting): every line, with the longest name and the off-screen words, fits the screen's width in one row, and three rows stay under the plates.
+			var cfs: int = UiText.px(16.0, lay.s)
+			var wide: float = 0.0
+			var worst := ""
+			var caps: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://ui/data/terms.json"))["caption"]
+			for ck in caps:
+				if not str(ck).begins_with("snd_") or str(ck).begins_with("snd_off_"):
+					continue
+				var line: String = UiData.fmt("caption." + str(ck), {"name": "Empress Orza"})
+				for off in ["caption.snd_off_left", "caption.snd_off_right"]:
+					var t: String = UiData.fmt(off, {"line": line})
+					if UiText.width(t, cfs) + 28.0 * lay.s > wide:
+						wide = UiText.width(t, cfs) + 28.0 * lay.s
+						worst = t
+			var three: float = 3.0 * (UiText.height(cfs) + 16.0 * lay.s) + 8.0 * lay.s
+			_ok(wide > 0.0 and wide <= lay.safe.size.x, "%s: the widest caption fits the screen (%s, %d px of %d)" % [tag, worst, int(wide), int(lay.safe.size.x)])
+			_ok(lay.safe.end.y - three > maxf((lay.plate[0] as Rect2).end.y, lay.damage_chip.end.y), "%s: three caption rows stay under the plates and the top chip (%d px)" % [tag, int(three)])
 			# Settings: every row focused, the foot follows its help.
 			var rws: Array = UiSettings.rows()
 			var worst_foot: int = 0

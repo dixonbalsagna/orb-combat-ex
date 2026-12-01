@@ -4,6 +4,7 @@
  "beam": {
   "default": {
    "width_k": 1.0,
+   "core": 0.45,
    "hue_shift": 28,
    "hz": 1.0,
    "wavelength": 130,
@@ -21,6 +22,7 @@
   },
   "protagonist": {
    "width_k": 1.15,
+   "core": 0.5,
    "hue_shift": 30,
    "hz": 1.1,
    "wavelength": 150,
@@ -39,6 +41,7 @@
   },
   "rival": {
    "width_k": 1.1,
+   "core": 0.46,
    "hue_shift": 34,
    "hz": 0.8,
    "wavelength": 80,
@@ -57,6 +60,7 @@
   },
   "rival_short": {
    "width_k": 0.4,
+   "core": 0.4,
    "hue_shift": 34,
    "hz": 0.8,
    "wavelength": 80,
@@ -71,6 +75,7 @@
   },
   "reference": {
    "width_k": 0.8,
+   "core": 0.42,
    "hue_shift": 12,
    "hz": 0.5,
    "wavelength": 160,
@@ -81,7 +86,22 @@
    "wob_k": 0.2,
    "fil": 0.2,
    "soft_k": 1.0
+  },
+  "empress": {
+   "core": 0.4
   }
+ },
+ "edge": {
+  "_note": "A beam of the trial is drawn by its hit (render/vfx/beam_width.gd; docs/vfx/beam-width.md): its half-width is the hit half-width plus the sim's body radius less the drawn body's (never from these). rim_units: the crisp band on the body's edge; fill: the body's alpha inside it, as a share; sheath_k: how far past the edge the faint glow reaches; depth_cap: the prism's width in depth, so a wide beam stays on the fighting plane; overhang: how far the prism reaches past the beam's two ends together; round: the ends' radius as a share of the half-width; ease_ticks: how fast a lit beam reaches a new width; tier_lighten: how much lighter the core is for each tier above 1. pat_k_u: the fighter's pattern is never smaller than this many half-widths of the layer. A fighter's `core` (beam.*) is the bright core's share of the half-width.",
+  "rim_units": 14,
+  "fill": 0.62,
+  "sheath_k": 1.2,
+  "depth_cap": 100,
+  "overhang": 24,
+  "round": 0.6,
+  "ease_ticks": 4,
+  "tier_lighten": 0.03,
+  "pat_k_u": 1.6
  },
  "layers": [
   {

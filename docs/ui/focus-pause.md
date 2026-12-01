@@ -16,7 +16,7 @@ Checks: the `focus (...)` rows of `ui/tools/hud_check.gd`.
 
 ## Two settings that did nothing (rows C14 and H1)
 
-- **Captions** (Settings and the start menu's box) names the gesture on a spoken line. It is listed only while Narrative's live barks are on (`data/narrative/live_barks.json` `enabled`). **Cue captions** is a different row and stays.
+- **Captions** (Settings and the start menu's box) names the gesture on a spoken line. It is listed only while Narrative's live barks are on (`data/narrative/live_barks.json` `enabled`). (Since 2026-11-30 the row is **Sound tags on lines**.) The row for sounds, **Captions** (was Cue captions), is a different one and stays (`docs/ui/sound-captions.md`).
 - **Brace style** is listed only while `brace_live` is on (`ui/data/features.json`).
 
 Saved choices are kept while a row is hidden.

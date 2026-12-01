@@ -212,8 +212,14 @@ static func fireBack(S: SimState, f) -> bool:
 	if not windowOpen(S, f) or f.ki < answerCost():
 		return false
 	f.ki -= answerCost()
+	_stick = true
 	_answerNow(S, DirBrawl.exOf(S), "heavy_blast")
+	_stick = false
 	return true
+
+
+## fireback-draws: the answer now starting is the stick's fire-back, a beam (not a heavy blast pressed into the beam).
+static var _stick: bool = false
 
 
 ## The struggle an answer starts: where the fronts meet. A's front has gone its share of the way, and his comes the rest to meet it.
@@ -233,7 +239,9 @@ static func _answerNow(S: SimState, ex, answer: String) -> void:
 	_windowCue(S, D, A, false, tv)
 	_decided(S, ex, "CLASH", "fired back (" + answer + "), the fronts meet " + str(int(round(_meetShift * 100.0))) + "% past the middle")
 	SimFx.cue(S, D, "beam_late", "", "")
+	DirBeam.fbStart = _stick or answer == "sig"   # fireback-draws: a beam fired back starts on tier and stage alone
 	DirBeam.startClash(S, ex, String(rb.args.variant), float(res.dAdd))
+	DirBeam.fbStart = false
 	_meetShift = 0.0
 
 
@@ -382,7 +390,9 @@ static func lateTick(S: SimState, ex) -> void:
 	var res: Dictionary = DirData.beamOutcome(S, ex, float(rb.args.dist), answer, false)
 	_decided(S, ex, "CLASH", "a late answer (" + answer + "): " + D.name + " starts " + str(int(round(-(float(res.dAdd) + float(data().late.scoreAdd))))) + " down")
 	SimFx.cue(S, D, "beam_late", "", "")
+	DirBeam.fbStart = answer == "sig"   # fireback-draws: his own signature fired back, late, starts on tier and stage alone too
 	DirBeam.startClash(S, ex, String(rb.args.variant), float(res.dAdd) + float(data().late.scoreAdd))
+	DirBeam.fbStart = false
 
 
 static func _decided(S: SimState, ex, out: String, how: String) -> void:

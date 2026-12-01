@@ -20,7 +20,7 @@ uniform float heel = 0.0;           // how much the firer's end swells (0 for a 
 uniform float seed = 0.0;
 uniform float wob = 0.0;            // how much the width swells and thins along the beam (a share of the radius): the silhouette flows, the axis stays a straight line
 uniform float fil = 0.5;            // the filaments: long thin streaks along the beam, in hue and saturation, within `lum_amp` in brightness
-uniform float head_at_zero = 1.0;   // 1: UV.y is 0 at the head, as the cylinder is built
+uniform float head_at_zero = 1.0;   // 1: the head is the cylinder's top (+y), as BeamView lays it
 // The beam struggle's waves (render/vfx/beam_struggle.gd): up to two swells and the meeting point's knot, each (x its centre from the tail in world units, y its half length, z the width it adds as a
 // share of the radius (negative pinches), w the alpha it adds as a share). All zero outside a struggle: a plain beam is as it was.
 uniform vec4 wv0 = vec4(0.0, 1.0, 0.0, 0.0);
@@ -39,6 +39,20 @@ uniform float bent = 0.0;
 uniform vec3 pts[26];
 uniform float bent_w = 1.0;
 uniform float bent_len = 1.0;
+uniform float bent_d = -1.0;        // its width in depth (below 0: the same as bent_w)
+uniform float bent_ext = -1.0;      // how far its prism reaches past the chain's two ends together (below 0: half its width)
+
+// A beam drawn by its hit (render/vfx/beam_width.gd): with `by_lat` the fragment reads its place across the beam from the mesh (0 the axis, 1 the silhouette), so the outline is exact whatever the prism's
+// depth. `rim` is the crisp band on the body's edge (a share of the radius), `fill` the alpha inside it as a share, and `round_u` the radius the two ends are rounded by.
+uniform float by_lat = 0.0;
+uniform float rim = 0.0;
+uniform float fill = 1.0;
+uniform float round_u = 0.0;
+varying float v_lat;
+// A place along the beam comes from the mesh (0 the tail, 1 the head), never from UV.y: CylinderMesh gives its side only the first half of UV.y (the caps take the other), so UV.y ran a beam's length from its middle
+// to its head. Nothing is drawn on the two caps.
+varying float v_along;
+varying float v_cap;
 
 float wbump(float s, vec4 w) {
 	float u = (s - w.x) / max(w.y, 1.0);
@@ -96,8 +110,10 @@ vec3 worley2(vec2 p) {
 
 void vertex() {
 	vec3 v = VERTEX;
+	v_lat = VERTEX.x * 2.0;
+	v_cap = step(0.9, abs(NORMAL.y));
 	vec3 lift = vec3(0.0);      // the buckling, for a bent prism: added after it is laid along the chain
-	float s0 = (head_at_zero > 0.5 ? 1.0 - UV.y : UV.y) * len;
+	float s0 = (head_at_zero > 0.5 ? 0.5 + VERTEX.y : 0.5 - VERTEX.y) * len;
 	float wsum = wv0.z * wbump(s0, wv0) + wv1.z * wbump(s0, wv1) + wv2.z * wbump(s0, wv2);
 	float bu = clamp(s0 / max(len, 1.0), 0.0, 1.0);
 	if (buck.x > 0.0) {
@@ -116,6 +132,7 @@ void vertex() {
 		float lob = (vn(vec2(arg, press2.x)) - 0.5) + 0.5 * (vn(vec2(arg * 1.9 + 3.1, press2.x + 5.0)) - 0.5);
 		wsum += press.x * pow(tp, 2.2) + press.w * smoothstep(0.86, 1.0, bu) * 0.9 + press.y * tp * lob * 2.0;
 	}
+	v_along = head_at_zero > 0.5 ? 0.5 + v.y : 0.5 - v.y;      // after the rings have been bunched toward a pressed head
 	v.xz *= max(0.2, 1.0 + wsum);
 	if (buck.x > 0.0) {
 		float env = sin(3.14159265 * bu);
@@ -135,7 +152,8 @@ void vertex() {
 	}
 	if (bent > 0.5) {
 		// where this ring sits along the chain (the straight prism reaches a quarter of its width past each end), and the chain's point and heading there
-		float sb = (v.y + 0.5) * (bent_len + bent_w * 0.5) - bent_w * 0.25;
+		float ext = bent_ext < 0.0 ? bent_w * 0.5 : bent_ext;
+		float sb = (v.y + 0.5) * (bent_len + ext) - ext * 0.5;
 		float fb = sb / max(bent_len, 0.001) * 25.0;
 		int i = int(clamp(floor(fb), 0.0, 24.0));
 		float u = fb - float(i);                        // under 0 or over 1 past an end: carried straight on
@@ -146,11 +164,13 @@ void vertex() {
 		head = dot(head, head) > 1e-8 ? normalize(head) : vec2(1.0, 0.0);
 		vec2 side = vec2(head.y, -head.x);             // as the straight prism's x
 		NORMAL = normalize(vec3(side * NORMAL.x + head * NORMAL.y, NORMAL.z));
-		v = at + vec3(side * v.x * bent_w, v.z * bent_w) + lift;
+		v = at + vec3(side * v.x * bent_w, v.z * (bent_d < 0.0 ? bent_w : bent_d)) + lift;
 		VERTEX = v;                                     // the view's direction to this point (the fragment's edge) is from where it is drawn, not from the unit prism
 	}
 	if (ortho > 0.5) {
 		POSITION = ortho_clip(MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, v);
+	} else if (globe_r > 0.0) {
+		POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * bent_world(MODEL_MATRIX, v));      // on the planet, as the fighters and the ground are: each ring follows the curve
 	} else {
 		POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(v, 1.0));
 	}
@@ -158,7 +178,11 @@ void vertex() {
 
 void fragment() {
 	float facing = abs(dot(normalize(NORMAL), ortho > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(VIEW)));
-	float from_tail = (head_at_zero > 0.5 ? 1.0 - UV.y : UV.y) * len;
+	float lat_x = min(abs(v_lat), 1.0);
+	if (by_lat > 0.5) {
+		facing = sqrt(1.0 - lat_x * lat_x);
+	}
+	float from_tail = v_along * len;
 	float lat = (UV.x < 0.5 ? UV.x : 1.0 - UV.x) * 2.0;           // across the prism, mirrored so there is no seam
 	float travel = from_tail - time * flow;
 	float rip = sin((from_tail - time * hz * wavelength) * 6.2831853 / max(wavelength, 1.0) + seed);
@@ -211,6 +235,24 @@ void fragment() {
 		// the pressed face: a thin bright line along the head where the two beams meet (the lane colour lightened, held under 0.92: never white)
 		float line = smoothstep(0.955, 1.0, 1.0 - max(len - from_tail, 0.0) / max(len, 1.0)) * press.w;
 		col = mix(col, min(col * 1.3 + 0.07, vec3(0.92)), clamp(line, 0.0, 1.0));
+	}
+	if (rim > 0.0) {
+		// the crisp edge: a solid band ending on the silhouette, which is where the hit ends; inside it the body is thinner in alpha, so the core reads
+		float aa = max(fwidth(v_lat), 1.0e-4);
+		float band = smoothstep(1.0 - rim - aa, 1.0 - rim, lat_x);
+		edge = mix(edge * fill, 1.0, band);
+		pat_edge = mix(pat_edge, 1.0, band);
+		col = mix(col, min(col * 1.2 + 0.05, vec3(0.92)), band * 0.6);
+	}
+	if (round_u > 0.0) {
+		// rounded ends (a head pressed flat in a struggle keeps its flat face)
+		float rr = min(round_u, len * 0.2);
+		float in_by = rr * (1.0 - sqrt(max(1.0 - lat_x * lat_x, 0.0)));
+		float head_in = mix(smoothstep(-6.0, 6.0, len - from_tail - in_by), 1.0, clamp(press.w * 1.6, 0.0, 1.0));
+		ends = smoothstep(-6.0, 6.0, from_tail - in_by) * head_in;
+	}
+	if (v_cap > 0.5) {
+		ends = 0.0;       // no disc at either end
 	}
 	ALBEDO = col;
 	ALPHA = clamp(tint_a.a * strength * edge * shim * ends * swell * wl * pat_edge * pat_tex, 0.0, 1.0);

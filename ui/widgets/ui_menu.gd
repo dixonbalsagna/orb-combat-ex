@@ -5,7 +5,7 @@ extends RefCounted
 ## hud_check proves every control is a 48 dp target inside the card at every size), `hit` says what a point is on, `draw` paints from a plan. Every word is in terms.json
 ## (prompt.menu_*). Nothing here touches the sim: the HUD hands the choices to the host when Start is pressed.
 
-const ROW_IDS: Array = ["players", "p1", "p2", "ai", "intros", "reduce_flashing", "shake", "captions", "guide", "start", "not_now", "back"]
+const ROW_IDS: Array = ["players", "p1", "p2", "ai", "intros", "reduce_flashing", "shake", "captions", "guide", "start", "not_now", "back", "quit"]
 const CHECKS: Array = ["intros", "reduce_flashing", "shake", "captions", "guide"]
 ## The computer's level: the choices are the levels of data/director/ai.json (Encounter's), the default is the level that file runs a match at. Saved with the menu choices as `ai_level`;
 ## the host passes it to the sim in the match setup (`aiLevel`) and the sim applies it. The row is shown only when the computer plays a side (one player).
@@ -73,7 +73,7 @@ static func rf_line(cfg: Dictionary) -> String:
 	return word("rf_on" if bool(cfg.get("reduce_flashing", true)) else "rf_off")
 
 
-## The focusable rows, in order, for a state: player two's row only with two players, Back only mid-match.
+## The focusable rows, in order, for a state: player two's row only with two players, Back only mid-match, Quit wherever the pause list has it (a build that can close) and Not now is not offered: Not now is the browser's way out and Quit the installed game's, never both.
 static func rows(cfg: Dictionary, mid_match: bool, not_now: bool = false) -> Array:
 	var out: Array = ["players", "p1"]
 	if int(cfg.get("players", 1)) == 2:
@@ -86,6 +86,8 @@ static func rows(cfg: Dictionary, mid_match: bool, not_now: bool = false) -> Arr
 		out.append("not_now")
 	if mid_match:
 		out.append("back")
+	if UiPause.quit_listed() and not not_now:
+		out.append("quit")
 	return out
 
 
@@ -133,10 +135,13 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 		var rp: Dictionary = rail_plan(vp, s, dp, st)
 		if bool(rp["fits"]) or pg == PAGE_SETUP:
 			return rp   # the Rail (docs/ui/menus-rail.md); where it does not fit, the card below is laid out as before
+	if str(st.get("page", "")) == PAGE_QUIT:
+		return quit_card_plan(vp, s, dp, touch, st)
 	var cfg: Dictionary = st.get("cfg", {})
 	var mid: bool = bool(st.get("mid_match", false))
 	var not_now: bool = bool(st.get("not_now", false))
 	var list: Array = rows(cfg, mid, not_now)
+	var quit: bool = list.has("quit")
 	var cks: Array = checks()
 	var cs: float = maxf(s, 0.3)
 	var tm: float = maxf(48.0 * dp, 44.0)
@@ -166,9 +171,11 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 			var back_w: float = UiText.width(word("back"), fs) + tm * 0.9   # Back (mid-match) sits at the top right, on the notice's line
 			# Mid-match the notice is not repeated (the visitor read it before the first fight): the Back button has the top line to itself.
 			var nn_w0: float = minf(UiText.width(word("not_now"), fs) + tm * 1.2, inner_w * 0.34) if not_now else 0.0   # Not now sits at the top right, as Back does mid-match
-			var lines: PackedStringArray = PackedStringArray() if mid else UiText.wrap(notice(cfg), fs, inner_w - (nn_w0 + gap if not_now else 0.0))
+			var q_w0: float = minf(UiText.width(word("quit"), fs) + tm * 1.2, inner_w * 0.3) if quit else 0.0   # Quit has that top line too: Not now's corner on the first screen, left of Back mid-match
+			var corner_w: float = nn_w0 if not_now else q_w0   # (the two are never both listed)
+			var lines: PackedStringArray = PackedStringArray() if mid else UiText.wrap(notice(cfg), fs, inner_w - (corner_w + gap if corner_w > 0.0 else 0.0))
 			var lh: float = UiText.height(fs) * 1.2
-			var notice_h: float = maxf(float(lines.size()) * lh, tm if (mid or not_now) else 0.0)
+			var notice_h: float = maxf(float(lines.size()) * lh, tm if (mid or not_now or quit) else 0.0)
 			var colw: float = (inner_w - gap * 2.0) * 0.5
 			# A narrow card (a phone upright): if a radio row's two options cannot sit side by side in half the card, the boxes go under the radios and the radios have the full width.
 			var need_w: float = 0.0
@@ -240,7 +247,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 			if use_corner:
 				total_h = total_a
 			best = {"fs": fs, "fs_s": fs_s, "lines": lines, "lh": lh, "notice_h": notice_h, "colw": colw, "radio_rows": radio_rows, "left_h": left_h, "note_text": note_text, "note_h": note_h,
-				"subcols": subcols, "check_rows": check_rows, "right_h": right_h, "cws": cws, "total_h": total_h, "corner": use_corner, "back_w": back_w, "sub_h": sub_h, "sub_lines": sub_lines, "stack": stack}
+				"subcols": subcols, "check_rows": check_rows, "right_h": right_h, "cws": cws, "total_h": total_h, "corner": use_corner, "back_w": back_w, "q_w": q_w0, "sub_h": sub_h, "sub_lines": sub_lines, "stack": stack}
 			if total_h <= area.size.y:
 				break
 		if float(best["total_h"]) <= area.size.y + 0.5:
@@ -302,6 +309,11 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 	if mid:
 		items.append({"row": "back", "kind": "button", "value": "", "label": word("back"), "rect": back})
 		row_boxes["back"] = back
+	if quit:
+		var q_end: float = card.end.x - pad - ((float(best["back_w"]) + gap) if mid else 0.0)
+		var quit_r := Rect2(q_end - float(best["q_w"]), card.position.y + pad, float(best["q_w"]), tm)
+		items.append({"row": "quit", "kind": "button", "value": "", "label": word("quit"), "rect": quit_r})
+		row_boxes["quit"] = quit_r
 	var fits: bool = UiRail.holds(Rect2(Vector2.ZERO, vp), card)
 	for it in items:
 		var r: Rect2 = it["rect"]
@@ -332,6 +344,71 @@ static func _options(id: String) -> Array:
 			return [["kb", word("kb")], ["pad", word("pad")]]
 
 
+## Quit's question as a card, for the screens the Rail does not lay out: "Close the game?" with Close the game and Stay, side by side where they fit and one above the other where they do not.
+static func quit_card_plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) -> Dictionary:
+	var cs: float = maxf(s, 0.3)
+	var tm: float = maxf(48.0 * dp, 44.0)
+	var margin: float = maxf(vp.x * 0.025, 8.0)
+	var my: float = maxf(vp.y * 0.03, 6.0)
+	var pad: float = maxf(minf(18.0 * cs, vp.y * 0.03), 8.0)
+	var gap: float = maxf(minf(10.0 * cs, vp.y * 0.02), 5.0)
+	var area := Rect2(Vector2(margin, my), Vector2(vp.x - 2.0 * margin, vp.y - 2.0 * my))
+	var sf = st.get("safe", Rect2())
+	if sf is Rect2 and (sf as Rect2).size.x > 1.0 and (sf as Rect2).size.y > 1.0:
+		area = (sf as Rect2).intersection(area)
+	var cw: float = minf(area.size.x, maxf(560.0 * cs, 420.0 * maxf(dp, 1.0)))
+	var inner: float = cw - 2.0 * pad
+	var list: Array = rows_page(PAGE_QUIT, {}, false, false)
+	var labels: Array = [UiData.t("prompt.pause_quit_yes"), UiData.t("prompt.pause_quit_no")]
+	var fs: int = UiText.px(24.0, cs)
+	var floor_px: int = int(UiLook.text_floor)
+	while fs > floor_px and maxf(UiText.width(str(labels[0]), fs), UiText.width(str(labels[1]), fs)) + tm * 0.9 > inner:
+		fs -= 1
+	var title_lines: PackedStringArray = UiText.wrap(UiData.t("prompt.pause_quit_ask"), fs, inner)
+	var lh: float = UiText.height(fs) * 1.2
+	var bw: float = maxf(UiText.width(str(labels[0]), fs), UiText.width(str(labels[1]), fs)) + tm * 0.9
+	var side: bool = bw * 2.0 + gap <= inner
+	var total_h: float = pad * 2.0 + lh * float(title_lines.size()) + gap * 2.0 + (tm if side else tm * 2.0 + gap)
+	var card := Rect2(area.position.x + (area.size.x - cw) * 0.5, area.position.y + (area.size.y - minf(total_h, area.size.y)) * 0.5, cw, minf(total_h, area.size.y))
+	var by: float = card.position.y + pad + lh * float(title_lines.size()) + gap * 2.0
+	var items: Array = []
+	var row_boxes: Dictionary = {}
+	for i in range(list.size()):
+		var w: float = (inner - gap) * 0.5 if side else inner
+		var r := Rect2(card.position.x + pad + (float(i) * (w + gap) if side else 0.0), by + (0.0 if side else float(i) * (tm + gap)), w, tm)
+		items.append({"row": str(list[i]), "kind": "button", "value": "", "label": str(labels[i]), "rect": r})
+		row_boxes[str(list[i])] = r
+	var fits: bool = UiRail.holds(Rect2(Vector2.ZERO, vp), card) and total_h <= area.size.y + 0.5 and bw <= inner + 0.5
+	for it in items:
+		if not UiRail.holds(card, it["rect"]):
+			fits = false
+	return {"ask": true, "page": PAGE_QUIT, "card": card, "title_lines": title_lines, "title_pos": Vector2(card.get_center().x, card.position.y + pad), "lh": lh, "fs": fs, "fs_s": fs, "items": items, "rows": list, "row_boxes": row_boxes,
+		"fits": fits, "tm": tm, "pad": pad, "gap": gap, "cs": cs, "focus": clampi(int(st.get("focus", 1)), 0, list.size() - 1), "touch": touch, "cfg": st.get("cfg", {}), "note_text": ""}
+
+
+static func draw_quit_card(ci: CanvasItem, p: Dictionary) -> void:
+	var ink := Color(UiLook.col(UiLook.INK))
+	var edge := Color(UiLook.col(UiLook.EDGE))
+	var scrim := Color(UiLook.col(UiLook.SCRIM))
+	var cs: float = float(p["cs"])
+	var fs: int = int(p["fs"])
+	UiText.no_outline = true
+	draw_backdrop(ci)
+	UiIcons.rrect(ci, p["card"], 16.0 * cs, Color(scrim, 0.98), Color(edge, 0.55), 2.0)
+	var at: Vector2 = p["title_pos"]
+	for ln in p["title_lines"]:
+		UiText.draw(ci, str(ln), Vector2(at.x, at.y + UiText.ascent(fs)), fs, ink, 0)
+		at.y += float(p["lh"])
+	var focus_id: String = str((p["rows"] as Array)[int(p["focus"])])
+	for it in p["items"]:
+		var r: Rect2 = it["rect"]
+		UiIcons.rrect(ci, r, r.size.y * 0.3, Color(scrim, 0.85), Color(edge, 0.9), 2.0)
+		UiText.draw(ci, str(it["label"]), Vector2(r.get_center().x, r.get_center().y - UiText.height(fs) * 0.5 + UiText.ascent(fs)), fs, ink, 0)
+		if focus_id == str(it["row"]):
+			UiIcons.rrect(ci, r.grow(3.0), r.size.y * 0.34, Color(0, 0, 0, 0), ink, 3.0)
+	UiText.no_outline = false
+
+
 ## What a point is on: {row, kind, value} of the control, or {}.
 static func hit(p: Dictionary, pos: Vector2) -> Dictionary:
 	for it in p["items"]:
@@ -348,6 +425,9 @@ static func moved(focus: int, d: int, count: int, wrap: bool = false) -> int:
 
 
 static func sig(p: Dictionary) -> Array:
+	if p.has("ask"):
+		var ac: Rect2 = p["card"]
+		return ["ask", int(ac.size.x), int(ac.size.y), int(ac.position.x), int(ac.position.y), int(p["focus"]), int(p["fs"])]
 	if p.has("rail"):
 		var rc: Dictionary = p["cfg"]
 		return ["rail", str(p.get("page", "")), str(rc.get("p1_fighter", "")), str(rc.get("p2_fighter", "")), str(p.get("version", "")), int((p["rail_rect"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(p["focus"]), int(p["fs"]), int(rc.get("players", 1)), str(rc.get("p1", "")), str(rc.get("p2", "")), str(rc.get("ai_level", "")),
@@ -370,6 +450,9 @@ static func draw_backdrop(ci: CanvasItem) -> void:
 static func draw(ci: CanvasItem, p: Dictionary) -> void:
 	if p.has("rail"):
 		draw_rail(ci, p)
+		return
+	if p.has("ask"):
+		draw_quit_card(ci, p)
 		return
 	var ink := Color(UiLook.col(UiLook.INK))
 	var dim := Color(UiLook.col(UiLook.INK_DIM))
@@ -427,7 +510,7 @@ static func draw(ci: CanvasItem, p: Dictionary) -> void:
 				UiIcons.rrect(ci, r.grow(1.0), 10.0 * cs, Color(0, 0, 0, 0), Color(ink, 0.9), 2.5)
 		else:
 			var primary: bool = row == "start"
-			var quiet: bool = row == "not_now"   # a quieter control: no fill, a thin edge, the dim ink
+			var quiet: bool = row == "not_now" or row == "quit"   # a quieter control: no fill, a thin edge, the dim ink
 			UiIcons.rrect(ci, r, r.size.y * 0.3, Color(ink, 0.95) if primary else (Color(0, 0, 0, 0) if quiet else Color(scrim, 0.85)), Color(edge, 0.45 if quiet else 0.9), 1.5 if quiet else 2.0)
 			UiText.draw(ci, str(it["label"]), Vector2(r.get_center().x, cy - UiText.height(fs) * 0.5 + UiText.ascent(fs)), fs, dark if primary else (dim if quiet else ink), 0)
 			if focus_id == row:
@@ -647,7 +730,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var start_r := Rect2(vp.x - margin - start_w, by, start_w, bh)
 	var bx: float = start_r.position.x - gap * 2.0
 	var buttons: Array = [{"row": "start", "kind": "button", "value": "", "label": word("start"), "rect": start_r}]
-	for bid in ["not_now", "back"]:
+	for bid in ["not_now", "back", "quit"]:
 		if list.has(bid):
 			var blabel: String = UiData.t("prompt.rail_hint_back") if (bid == "back" and page == PAGE_SETUP) else word(bid)
 			var bw2: float = UiText.width(blabel, fs_b) + bpad * 1.6

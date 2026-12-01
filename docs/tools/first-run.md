@@ -4,8 +4,8 @@ For Orb. **Double-click `tools/first-run/FIRST-RUN.cmd`** (after `node tools/des
 
 ## What you do, and what you see
 
-1. The game opens and shows **its own warning about flashing effects. Read it and press Enter in the game.** The script never presses that key for you (a locked build honours no skip word, and the warning is the point). It waits as long as five minutes.
-2. About two minutes of the game playing by itself: the list of modes, a mode chosen, a fighter, the match, the pause menu, then Quit and "Close the game". Please keep your hands off the keyboard and the mouse (the script presses keys in the game window).
+1. The game opens on its **list of modes**. The script takes a picture and chooses **Against the computer** itself. The setup screen then shows **the warning about flashing effects. Read it, then choose I understand, start in the game** (click it, or press Up, Up, Enter). The script never presses that for you (a locked build honours no skip word, and the warning is the point). It waits as long as five minutes. If nobody starts the match, it presses no further key.
+2. About a minute of the match, then the pause menu, Quit and "Close the game", pressed by the script. Once the match has started, please keep your hands off the keyboard and the mouse.
 3. The game closes by itself. The report is in `homework/Files/first-run/first-run-<date>-<time>/`: `first-run-report.md`, `first-run-report.json`, the pictures, and `program-output-<size>.txt` (the frame-rate lines).
 
 This is a performance and screens check, never a flashing-effects reading. You alone should watch it.
@@ -14,12 +14,11 @@ This is a performance and screens check, never a flashing-effects reading. You a
 
 | Moment | Picture | Where it comes from |
 | :--- | :--- | :--- |
-| After the warning | `00-after-warning.png` | the window |
-| The list of modes, the version line | `01-mode-list.png`, `02-version-line.png` (the bottom strip) | the window |
-| The fighter pick | `03-fighter-pick.png` | the window |
-| The match (20 s in, and 50 s in) | `04-match.png`, `05-match-later.png` | the window |
-| The pause menu | `06-pause.png` | the window |
-| Quit, "Close the game?" | `07-quit-question.png`, then the program must close | the window and the process |
+| The list of modes, the version line | `00-mode-list.png`, `01-version-line.png` (the bottom strip) | the window |
+| The setup screen with the warning | `02-warning.png` | the window |
+| The match (20 s in, and 50 s in) | `03-match.png`, `04-match-later.png` | the window |
+| The pause menu | `05-pause.png` | the window |
+| Quit, "Close the game?" | `06-quit-question.png`, then the program must close | the window and the process |
 
 Numbers: **frames a second** (the program's own `--print-fps` line, one a second: mean, median, slowest second, 5th percentile, the share of seconds at 30 or more and at 58 or more over the steady seconds after the first three), **engine start to the first picture** (the window is polled), **the second at which the frame rate settles** (first second at 80% of its steady value), and the game's own load lines (pair bake ms, the tick the incremental bake drained). The game prints no load time of its own, so these are measured from outside and the report calls them that.
 
@@ -33,7 +32,11 @@ Numbers: **frames a second** (the program's own `--print-fps` line, one a second
 
 ## The steps are data
 
-`tools/first-run/steps.json`: a step is `human` (a sentence for the person at the PC), `keys` (ENTER ESC SPACE UP DOWN LEFT RIGHT P F1 TAB), `settleMs`, `shot`, `crop`, `holdS`. The draft follows the mode smoke's own walk (`tools/smoke/mode_smoke.gd`). Keys are held 90 ms and left 260 ms apart on Windows (window.ps1: about 5 frames down, 21 frames between presses at 60 a second) and pressed 250 ms apart on Linux (xdotool --delay 250). A step that goes wrong is a line of the report and the run goes on, so the numbers are always saved. **UI confirms the keys on the first click.**
+`tools/first-run/steps.json`: a step is `human` (a sentence for the person at the PC, with `until`), `keys` (ENTER ESC SPACE UP DOWN LEFT RIGHT P F1 TAB), `needsWindow`, `ciKeys`, `settleMs`, `shot`, `crop`, `holdS`. The order is the full screen's (RL-324). The script presses Enter on the list of modes only on a window of at least 1280 by 720; on a smaller one the first screen may carry the warning, so the person does it all. It knows the match has started because the game saves its menu choices only at Start. The draft follows the mode smoke's own walk (`tools/smoke/mode_smoke.gd`). Keys are held 90 ms and left 260 ms apart on Windows (window.ps1: about 5 frames down, 21 frames between presses at 60 a second) and pressed 250 ms apart on Linux (xdotool --delay 250). A step that goes wrong is a line of the report and the run goes on, so the numbers are always saved. **UI confirms the keys on the first click.**
+
+## The order of the screens (2026-11-30)
+
+Checked headless on the real menus: at 1280 by 720 up to 3840 by 2160 the first screen is the list of modes with no warning; Enter chooses Against the computer; the warning is on the setup screen, where Up, Up, Enter is "I understand, start"; the game's saved settings gain the menu choices only then. The game starts full screen (its own setting), so the window is normally the size of the screen; the report now names the size it measured.
 
 ## What is proven and what is not (2026-11-23)
 

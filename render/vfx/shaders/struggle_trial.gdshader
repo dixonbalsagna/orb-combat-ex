@@ -4,6 +4,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 
+#include "res://render/shaders/bend.gdshaderinc"
+
 uniform vec4 ca0 : source_color = vec4(0.4, 0.8, 1.0, 1.0);
 uniform vec4 ca1 : source_color = vec4(0.4, 0.6, 1.0, 1.0);
 uniform vec4 cd0 : source_color = vec4(0.8, 0.4, 1.0, 1.0);
@@ -23,6 +25,8 @@ vec3 lift(vec3 c, float k) {
 
 void vertex() {
 	data = INSTANCE_CUSTOM;
+	// on the planet, as the two beams under it are
+	POSITION = globe_r > 0.0 ? PROJECTION_MATRIX * (VIEW_MATRIX * bent_world(MODEL_MATRIX, VERTEX)) : PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 }
 
 void fragment() {

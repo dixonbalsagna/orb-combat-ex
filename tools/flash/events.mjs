@@ -3,7 +3,7 @@
 //   node tools/flash/events.mjs <analysis.json> [more.json ...] [--anchor FRAME:TICK] [--max 40]
 //   node tools/flash/events.mjs <analysis.json> --anchor FRAME:TICK --ranges      one line, "a-b,c-d": the match ticks to ask the game about (tools/flash/stretch_causes.gd)
 // A clip run-pixels.mjs read has one report a size and scale (<clip>/analysis-s*.json): give it those. Its <clip>/analysis.json is the worst of them, with the events of ONE, and says so.
-// --anchor: a frame of the recording at which the match was at TICK (a Linux reading: the frame where player one was handed to the computer, and the tick the match file gives it). Ticks printed from it
+// --anchor: a frame of the recording at which the match was at TICK (a Linux reading: tick 0 at about the frame where Escape closed the How to Play card, which steps.txt names). Ticks printed from it
 // are ABOUT: they drift wherever the game held the match still (a pause, the end card).
 // Stretches of the primary reading come first. A sensitivity run over the failing limit (lower area threshold, longer memory) has its stretches listed after, those lying on a primary stretch by name only.
 // A report from before the analyser kept those events (2026-11-29) names the run, with where its worst second starts if known.

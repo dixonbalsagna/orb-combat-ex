@@ -1,8 +1,8 @@
 // The numbers half of the first run on Linux, for CI (Tools, 2026-11-23; path to Alpha 1, job 8's Linux half; Legal RL-270). Run by .github/workflows/linux-first-run.yml (dispatch only) on a GitHub runner's VIRTUAL display
 // with nobody watching:
 //   node tools/first-run/linux-numbers.mjs --exe <orb-combat-ex.x86_64> [--seed 4] [--limit 400] [--out <report.md>]
-// It starts the LOCKED Linux program (warning and all, no bypass word, no switch of any kind added to the build), presses the warning's Return with xdotool (the first step of steps.json, which on a person's PC a
-// person presses), then the rest of steps.json's keys, reads the program's own --print-fps lines and bake lines, and closes the program by the window manager (Alt+F4) if the keys have not (the EP's ruling of run 45305205835: the keys route is reported, never a failure; the mode smoke proves the pause menu's Quit). It takes NO still, NO video, NO
+// It starts the LOCKED Linux program (warning and all, no bypass word, no switch of any kind added to the build), presses steps.json's keys with xdotool, the person's step among them (its ciKeys: "I
+// understand, start" under the warning, which on a person's PC a person presses), reads the program's own --print-fps lines and bake lines, and closes the program by the window manager (Alt+F4) if the keys have not (the EP's ruling of run 45305205835: the keys route is reported, never a failure; the mode smoke proves the pause menu's Quit). It takes NO still, NO video, NO
 // capture of the display (RL-270 condition 3); the report is text and numbers only. A performance reading, never a flash reading, never counted toward G4, G21 or a flash number (condition 4).
 // Refuses to run unless GITHUB_ACTIONS is "true" and a virtual display is named (condition 2: it will not press a key on a person's screen). Node built-ins; xdotool on the runner.
 import { spawn, spawnSync } from 'node:child_process';
@@ -96,12 +96,12 @@ async function main() {
   add({ id: 'window-focus', what: 'the game\'s window is found and given the keyboard focus', ok: f0.ok, detail: `at ${at()}: ${f0.detail}` });
   for (const s of steps.steps) {
     if (exited) { add({ id: s.id, what: s.what, ok: false, detail: 'the program had already ended' }); continue; }
-    // the warning's step: on this unwatched virtual display the workflow presses Return (RL-270); on a person's PC a person does
-    const keys = s.human ? ['ENTER'] : (s.keys || []);
+    // the person's step: on this unwatched virtual display the workflow presses its ciKeys, past the warning (RL-270); on a person's PC a person does
+    const keys = s.human ? (s.ciKeys || []) : (s.keys || []);
     if (keys.length) focus();
     const err = keys.length ? press(keys, 250 * slow) : '';
     await sleep(Number(s.settleMs ?? 1500) * slow);
-    add({ id: s.id, what: s.what, ok: !err, detail: `at ${at()}${err ? ': ' + err : s.human ? ': Return pressed by the workflow on the virtual display' : keys.length ? `: ${keys.length} key(s)` : ''}` });
+    add({ id: s.id, what: s.what, ok: !err, detail: `at ${at()}${err ? ': ' + err : s.human ? ': "I understand, start" pressed by the workflow on the virtual display' : keys.length ? `: ${keys.length} key(s)` : ''}` });
   }
   // the match was built: the program prints its pair-bake line when a match's pieces are made (the first run's keys may have met a game that never left the warning)
   const dataRoot = join(profile.XDG_DATA_HOME, 'godot', 'app_userdata');

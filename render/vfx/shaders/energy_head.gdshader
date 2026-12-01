@@ -17,6 +17,7 @@ const float HALO_W = 1.7;            // and its width
 varying vec4 v_custom;
 varying vec4 v_col;
 
+#include "res://render/shaders/bend.gdshaderinc"
 #include "res://render/shaders/own_hash.gdshaderinc"      // the project's one hash (it replaced a copied one: Legal RL-292)
 
 float h21(vec2 p) {
@@ -61,6 +62,8 @@ vec3 hsv2rgb(vec3 c) {
 void vertex() {
 	v_custom = INSTANCE_CUSTOM;
 	v_col = COLOR;
+	// on the planet, as the beam it leads and the fighters are
+	POSITION = globe_r > 0.0 ? PROJECTION_MATRIX * (VIEW_MATRIX * bent_world(MODEL_MATRIX, VERTEX)) : PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
 }
 
 void fragment() {

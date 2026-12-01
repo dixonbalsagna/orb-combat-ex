@@ -467,7 +467,7 @@ func _oldFireBack(seed: int, k: int) -> Array:
 			break
 	SimCore.dispose(S)
 	DirAI.level = ""
-	return [inClash, start, win == 1, met]
+	return [inClash, start, win == 1, met, win]
 
 
 ## grabCharge C5: the player charges B in place at 8 bh (the switch on); the rival fires a stage-1 beam at him. Was the charge lost to it?
@@ -821,6 +821,7 @@ func _init() -> void:
 	var ofb: Array = [[0, 0, 0, [], []], [0, 0, 0, [], []]]   # early, late: [struggles, wins, -, starts, where the fronts met]
 	var oSame: bool = true
 	var oMid: bool = true
+	var oLevel: bool = true
 	for sd3 in range(1, tries + 1):
 		var e2: Array = _oldFireBack(sd3, 2)
 		var l2: Array = _oldFireBack(sd3, 40)
@@ -828,12 +829,15 @@ func _init() -> void:
 			var r: Array = e2 if q == 0 else l2
 			ofb[q][0] += 1 if bool(r[0]) and float(r[1]) >= 0.0 else 0
 			ofb[q][1] += 1 if bool(r[2]) else 0
+			ofb[q][2] += 1 if int(r[4]) == -1 else 0   # fireback-draws: the detonations
+			oLevel = oLevel and absf(float(r[1]) - 0.5) <= 0.0005   # (a): a fire-back isn't a heavy blast, so equal power starts level
 			(ofb[q][3] as Array).append(snappedf(float(r[1]), 0.01))
 			(ofb[q][4] as Array).append(snappedf(float(r[3]), 0.01))
 			oMid = oMid and absf(float(r[1]) - 0.5) <= float(DirBeam._bs().headMax) + 0.001
 		oSame = oSame and absf(float(e2[1]) - float(l2[1])) <= 0.02 and float(l2[3]) - float(e2[3]) >= 0.1   # the late one met nearer him, and starts where the early one does (ki's few ticks of regain apart)
 	print("      the stick's fire-back at today's travelling beam (Easy, %d tries each): answered 2 ticks into the window, %d struggles, the fronts met at %s, it starts at %s, holding alone wins %d; answered 40 ticks in, %d struggles, met at %s, starts at %s, holding alone wins %d" % [tries, int(ofb[0][0]), str((ofb[0][4] as Array).slice(0, 6)), str((ofb[0][3] as Array).slice(0, 6)), int(ofb[0][1]), int(ofb[1][0]), str((ofb[1][4] as Array).slice(0, 6)), str((ofb[1][3] as Array).slice(0, 6)), int(ofb[1][1])])
-	ok(int(ofb[0][0]) == tries and int(ofb[1][0]) == tries and oSame and oMid and int(ofb[0][1]) * 100 >= 70 * tries, "the old fire-back (Game Design, 2026-11-30): the stick's fire-back at today's travelling beam starts at the middle plus power's head start with its rival's stage counted, a late answer where an early one does (no late shift); an early answer held alone beats Easy at least 70 in 100 (%d); the late one's %d is accepted: its start is the attacker's real edge, and the rule covers the trial's own fire-back" % [int(ofb[0][1]), int(ofb[1][1])])
+	var oDec: int = int(ofb[0][0]) - int(ofb[0][2])
+	ok(int(ofb[0][0]) == tries and int(ofb[1][0]) == tries and oSame and oMid and oLevel and int(ofb[0][1]) * 100 >= 70 * oDec and int(ofb[0][2]) * 100 <= 10 * tries, "the old fire-back (Game Design, 2026-11-30; fireback-draws, ruling (a)): the stick's fire-back at today's travelling beam starts level, early or late (a fire-back isn't a heavy blast: no answer's handicap); an early answer held alone beats Easy in at least 70%% of decided struggles with at most 10 detonations in 100 (%d won, %d lost, %d detonated); the late one: %d won, %d detonated" % [int(ofb[0][1]), oDec - int(ofb[0][1]), int(ofb[0][2]), int(ofb[1][1]), int(ofb[1][2])])
 	# --- the computer's signature in a brawl (Game Design, 2026-11-28)
 	var bsOn: Array = []
 	var bsOff: Array = []

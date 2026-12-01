@@ -1,6 +1,7 @@
 extends SceneTree
 ## What happened in the matches a reading recorded, from their saved match files (Tools, 2026-11-28; Legal RL-303: between the counted matches there must be a beam, a clash or struggle, a signature, a
-## building coming down and a knockout, shown from the match files, with both fighters computer-driven). Headless; reads only.
+## building coming down and a knockout, shown from the match files; and who drove the two). Both fighters computer-driven, or player one driven by recorded inputs that attack and fire beams against the
+## computer (RL-303 (1), RL-308: the testers' build has no takeover key, so the reading script presses a fixed pattern of keys). Headless; reads only.
 ##   bash tools/godot-run.sh --path . --script res://tools/flash/match_events.gd -- --file=<solo-...-save.json> [--file=...]
 ##   bash tools/godot-run.sh --path . --script res://tools/flash/match_events.gd -- --self-test
 ## Each file is first replayed with SimReplay.play (the build's own test waived, the data and every checkpoint still held), then stepped again to count the events; the two must end on the same state.
@@ -31,7 +32,29 @@ static func note(events: Array, tick: int, seen: Dictionary) -> void:
 				seen[k] = tick
 
 
-## Steps a replay's own recorded inputs and hand-overs, as SimReplay.play does, and notes the moments. Returns {seen, final, cpu_from (the tick from which both of the pair are computer-driven, -1 never)}.
+## Adds one tick's attacks and beams by fighter 0 into `p1` ({attacks, beams}). A signature is a beam. Pure.
+static func note_p1(events: Array, p1: Dictionary) -> void:
+	for e in events:
+		if not ("actor" in e) or e.actor == null or int(e.actor) != 0:
+			continue
+		if String(e.type) == "attack":
+			p1.attacks += 1
+			if "kind" in e and String(e.kind) == "sig":
+				p1.beams += 1
+		elif String(e.type) == "cue" and String(e.kind) == "beam_fire":
+			p1.beams += 1
+
+
+## Who drove the two, as the printed words. Pure.
+static func drive_words(cpu_from: int, p2_computer: bool, p1: Dictionary) -> String:
+	if cpu_from >= 0:
+		return "both computer-driven from tick %d" % cpu_from
+	if p2_computer:
+		return "player one by recorded inputs (%d attacks, %d beams), player two computer-driven" % [int(p1.attacks), int(p1.beams)]
+	return "NOT both computer-driven at the end"
+
+
+## Steps a replay's own recorded inputs and hand-overs, as SimReplay.play does, and notes the moments. Returns {seen, final, cpu_from (the tick from which both of the pair are computer-driven, -1 never), p2_computer, p1}.
 static func walk(rp: Dictionary) -> Dictionary:
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, int(rp.seed), rp.ai, rp.get("setup", {}))
@@ -41,6 +64,7 @@ static func walk(rp: Dictionary) -> Dictionary:
 	var ti: int = 0
 	var seen: Dictionary = {}
 	var cpu_from: int = -1
+	var p1: Dictionary = {"attacks": 0, "beams": 0}
 	for t in range(int(rp.ticks)):
 		while ti < rp.toggles.size() and int(rp.toggles[ti][0]) == t:
 			SimCore.toggleAI(S, int(rp.toggles[ti][1]))
@@ -60,12 +84,14 @@ static func walk(rp: Dictionary) -> Dictionary:
 			ii += 1
 		SimCore.step(S, cur)
 		note(S.out.fx, t, seen)
+		note_p1(S.out.fx, p1)
 		S.out.fx.clear()
 		S.out.feed.clear()
 	var final: String = SimHash.stateHash(S).gameplay
 	var over: bool = S.game.ko != null
+	var p2_computer: bool = S.fighters[1].ai != null
 	SimCore.dispose(S)
-	return {"seen": seen, "final": final, "cpu_from": cpu_from, "over": over}
+	return {"seen": seen, "final": final, "cpu_from": cpu_from, "over": over, "p2_computer": p2_computer, "p1": p1}
 
 
 ## One file's reading: {ok, why, seen, cpu_from, ticks, seed, over}.
@@ -80,7 +106,7 @@ static func read_file(path: String) -> Dictionary:
 	var w: Dictionary = walk(rp)
 	if String(w.final) != String(played.final):
 		return {"ok": false, "why": "stepping it again ended on another state than the replay"}
-	return {"ok": true, "why": "", "seen": w.seen, "cpu_from": w.cpu_from, "ticks": int(rp.ticks), "seed": int(rp.seed), "over": w.over}
+	return {"ok": true, "why": "", "seen": w.seen, "cpu_from": w.cpu_from, "ticks": int(rp.ticks), "seed": int(rp.seed), "over": w.over, "p2_computer": w.p2_computer, "p1": w.p1}
 
 
 func _init() -> void:
@@ -112,7 +138,7 @@ func _init() -> void:
 		for k in r.seen:
 			all[k] = true
 		var shown: Array = MOMENTS.filter(func(m): return r.seen.has(m))
-		print("match %d: seed %d, %d ticks, %s, to a result %s; shows %s" % [n, int(r.seed), int(r.ticks), ("both computer-driven from tick %d" % int(r.cpu_from)) if int(r.cpu_from) >= 0 else "NOT both computer-driven at the end", "yes" if bool(r.over) else "NO", ", ".join(PackedStringArray(shown)) if not shown.is_empty() else "none of the five"])
+		print("match %d: seed %d, %d ticks, %s, to a result %s; shows %s" % [n, int(r.seed), int(r.ticks), drive_words(int(r.cpu_from), bool(r.p2_computer), r.p1), "yes" if bool(r.over) else "NO", ", ".join(PackedStringArray(shown)) if not shown.is_empty() else "none of the five"])
 	var missing: Array = MOMENTS.filter(func(m): return not all.has(m))
 	print("seen across the matches: %s" % ", ".join(PackedStringArray(MOMENTS.filter(func(m): return all.has(m)))))
 	print("MATCH EVENTS: %s" % ("a file could not be read" if bad else ("all five seen" if missing.is_empty() else "MISSING " + ", ".join(PackedStringArray(missing)))))
@@ -187,6 +213,16 @@ func _self_test() -> int:
 		if live.is_empty():
 			fails += 1
 			print("FAIL computer against computer shows at least one of the five on one of the seeds tried: if the game stopped firing beams and signatures, that is the game's to look at")
+	# who drove (RL-303 (1)): the words the judging step reads, and the count of fighter 0's attacks and beams
+	var p1: Dictionary = {"attacks": 0, "beams": 0}
+	note_p1([{"type": "attack", "actor": 0.0, "kind": "light"}, {"type": "attack", "actor": 0.0, "kind": "sig"}, {"type": "attack", "actor": 1.0, "kind": "sig"}, {"type": "cue", "actor": 0.0, "kind": "beam_fire"}], p1)
+	checks += 2
+	if int(p1.attacks) != 2 or int(p1.beams) != 2:
+		fails += 1
+		print("FAIL fighter 0's attacks and beams are counted, not the other's (%s)" % str(p1))
+	if drive_words(-1, true, p1) != "player one by recorded inputs (2 attacks, 2 beams), player two computer-driven" or drive_words(30, true, p1) != "both computer-driven from tick 30" or drive_words(-1, false, p1) != "NOT both computer-driven at the end":
+		fails += 1
+		print("FAIL who drove the two is said as the judging step reads it (%s)" % drive_words(-1, true, p1))
 	var broken: Dictionary = rp.duplicate(true)
 	broken.seed = int(broken.seed) + 1
 	f = FileAccess.open(path, FileAccess.WRITE)

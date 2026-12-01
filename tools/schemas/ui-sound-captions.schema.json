@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/ui-sound-captions",
+  "title": "ui sound captions (schema 1)",
+  "description": "ui/data/sound_captions.json: which of Audio's sounds get a caption with the Captions setting on (docs/ui/sound-captions.md). It holds no player text: `word` names a key of terms.json `caption`. Version field: schema. Policy: closed.",
+  "type": "object",
+  "required": ["schema", "max_lines", "rest_secs", "urgent", "voice", "voices", "rules"],
+  "properties": {
+    "schema": { "const": 1 },
+    "note": { "type": "string" },
+    "max_lines": { "type": "integer", "minimum": 1, "maximum": 4 },
+    "rest_secs": { "type": "number", "minimum": 0.5 },
+    "urgent": { "type": "integer", "minimum": 0 },
+    "voice": {
+      "type": "object",
+      "required": ["priority", "secs"],
+      "properties": {
+        "priority": { "type": "integer", "minimum": 0 },
+        "secs": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "voices": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "type": "string", "pattern": "^snd_[a-z_]+$" }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "cls", "word", "priority", "secs"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z_]+$" },
+          "cls": { "type": "string" },
+          "sound": { "type": "string", "minLength": 1 },
+          "word": { "type": "string", "pattern": "^snd_[a-z_]+$" },
+          "priority": { "type": "integer", "minimum": 0 },
+          "secs": { "type": "number", "exclusiveMinimum": 0 },
+          "who": { "type": "boolean" },
+          "side": { "type": "boolean" },
+          "off_only": { "type": "boolean" },
+          "near": { "type": "number", "exclusiveMinimum": 0 },
+          "near_secs": { "type": "number", "exclusiveMinimum": 0 },
+          "replaces": { "type": "string", "pattern": "^[a-z_]+$" },
+          "unless_open_line": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -8,6 +8,7 @@ extends Node3D
 ## its strength with a slower rise (VfxBeamLook.calm), never a thin line; a calm clash has no flare and its two beams are the same.
 ## A beam comes and goes once: its strength rises over RenderLook.BEAM_RISE_S, holds and falls to nothing at its end (strength()), and a
 ## clash's flare and beams rise and fall the same way (clash_strength()). Nothing pulses.
+## A beam of the trial is as wide as its hit, and in a struggle as the stage it counts (VFX: render/vfx/beam_width.gd gives the drawn half-width; -1 keeps the old widths).
 ## The layers' look is VFX's (render/vfx/beam_look.gd, shaders/beam*.gdshader, data/vfx/energy.json; docs/vfx/beam-look.md): a real width, a
 ## slow hue ripple at steady luminance, turbulence on the soft edge, no white core, and each fighter's own flavour. The register's decision
 ## (`bright`) only paces the tail and decides the rise.
@@ -108,7 +109,7 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 		var x0: float = SimWrap.sdx(cam_x, b.ox + b.ux * tail)
 		var a := Vector2(x0, b.oy + b.uy * tail)
 		var e := Vector2(x0 + b.ux * (s - tail), b.oy + b.uy * s)
-		_beam(n, a, e, b.w, RenderLook.col(b.col), k, z, bright, b.oz + b.zs * tail, b.oz + b.zs * s, b.A, String(b.col), float(bt[1]), tail <= 0.5, VfxBeamLook.is_short(b))
+		_beam(n, a, e, b.w, RenderLook.col(b.col), k, z, bright, b.oz + b.zs * tail, b.oz + b.zs * s, b.A, String(b.col), float(bt[1]), tail <= 0.5, VfxBeamLook.is_short(b), -1, null, VfxBeamWidth.half(b, float(bt[1])))
 		if b.p < 1.0 and host != null and host.vfx.energy_heads_enabled:
 			_front.add(b, a, e, z, k, b.oz + b.zs * s)
 		n += 1
@@ -136,8 +137,13 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 		var sk: VfxBeamStruggle = host.vfx.struggle if (host != null and host.vfx.struggle_enabled) else null       # the beams carry the struggle (VFX): who pushes, the beat, the surges, the loser's buckling
 		var wa: float = sk.width_k(0) if sk != null else 1.0
 		var wd: float = sk.width_k(1) if sk != null else 1.0
-		_beam(n, Vector2(ax, c.A.y + 38.0), m, (26.0 + c.A.tier * 8.0) * wa, RenderLook.col(c.A.aura), ck, z, clash_ok, c.A.z, mz, c.A, String(c.A.aura), S.T, true, false, 0, sk)
-		_beam(n + 1, Vector2(ax + dx, c.D.y + 38.0), m, (26.0 + c.D.tier * 8.0) * wd, RenderLook.col(c.D.aura), ck, z, clash_ok, c.D.z, mz, c.D, String(c.D.aura), S.T, true, false, 1, sk)
+		# a struggle of two beams of the trial: each at the width of the stage it counts, the push on top (VFX: beam_width.gd); -1 for any other struggle
+		var ha: float = VfxBeamWidth.clash_half(S, c, 0, S.T)
+		var hd: float = VfxBeamWidth.clash_half(S, c, 1, S.T)
+		var ea: float = ha * wa if ha > 0.0 else -1.0
+		var ed: float = hd * wd if hd > 0.0 else -1.0
+		_beam(n, Vector2(ax, c.A.y + 38.0), m, (26.0 + c.A.tier * 8.0) * wa, RenderLook.col(c.A.aura), ck, z, clash_ok, c.A.z, mz, c.A, String(c.A.aura), S.T, true, false, 0, sk, ea)
+		_beam(n + 1, Vector2(ax + dx, c.D.y + 38.0), m, (26.0 + c.D.tier * 8.0) * wd, RenderLook.col(c.D.aura), ck, z, clash_ok, c.D.z, mz, c.D, String(c.D.aura), S.T, true, false, 1, sk, ed)
 		if air:
 			_clash.update(S, c, Vector2(ax, c.A.y + 38.0), Vector2(ax + dx, c.D.y + 38.0), m, mz, mid, ck, not clash_ok, z, host)
 		else:
@@ -145,11 +151,11 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 			_flare.position = Vector3(m.x, m.y, RenderLook.Z_BEAMS + 2.0 + mz)
 			_flare.scale = Vector3.ONE * 2.0 * (70.0 + 20.0 / z)
 		if host != null and host.vfx.energy_heads_enabled:
-			_front.meet(c, Vector2(ax, c.A.y + 38.0), Vector2(ax + dx, c.D.y + 38.0), m, mz, S.T - c.t0, z, ck)
+			_front.meet(c, Vector2(ax, c.A.y + 38.0), Vector2(ax + dx, c.D.y + 38.0), m, mz, S.T - c.t0, z, ck, ea, ed)
 		var mx: float = SimWrap.wrap(c.A.x + SimWrap.sdx(c.A.x, c.D.x) * mid)
 		_ran = {"S": S, "T": S.T, "ck": ck, "bright": clash_ok, "x": mx, "y": m.y, "z": mz, "sides": [
-			{"who": c.A, "hex": String(c.A.aura), "w": (26.0 + c.A.tier * 8.0) * wa, "x": c.A.x, "y": c.A.y + 38.0, "z": c.A.z},
-			{"who": c.D, "hex": String(c.D.aura), "w": (26.0 + c.D.tier * 8.0) * wd, "x": c.D.x, "y": c.D.y + 38.0, "z": c.D.z}]}
+			{"who": c.A, "hex": String(c.A.aura), "w": (26.0 + c.A.tier * 8.0) * wa, "half": ea, "x": c.A.x, "y": c.A.y + 38.0, "z": c.A.z},
+			{"who": c.D, "hex": String(c.D.aura), "w": (26.0 + c.D.tier * 8.0) * wd, "half": ed, "x": c.D.x, "y": c.D.y + 38.0, "z": c.D.z}]}
 		n += 2
 	elif air:
 		_clash.update(S, null, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, 0.5, 0.0, false, z, host)
@@ -178,7 +184,7 @@ func _run_out(n: int, S: SimState, cam_x: float, z: float) -> int:
 		var hx: float = SimWrap.sdx(cam_x, float(sd["x"]))
 		var point := Vector2(hx + SimWrap.sdx(float(sd["x"]), float(_ran["x"])), float(_ran["y"]))
 		var a: Vector2 = Vector2(hx, float(sd["y"])).lerp(point, gone)
-		_beam(n, a, point, float(sd["w"]), RenderLook.col(sd["hex"]), float(_ran["ck"]), z, bool(_ran["bright"]), lerpf(float(sd["z"]), float(_ran["z"]), gone), float(_ran["z"]), sd["who"], String(sd["hex"]), S.T, false, false, i)
+		_beam(n, a, point, float(sd["w"]), RenderLook.col(sd["hex"]), float(_ran["ck"]), z, bool(_ran["bright"]), lerpf(float(sd["z"]), float(_ran["z"]), gone), float(_ran["z"]), sd["who"], String(sd["hex"]), S.T, false, false, i, null, float(sd["half"]))
 		n += 1
 	return n
 
@@ -197,7 +203,8 @@ static func tail_at(b, ppu: float = 0.0) -> float:
 	var own: float = clampf((b.t - 0.4) / (b.life - 0.4), 0.0, 1.0) * b.len
 	if ppu <= 0.0:
 		return own
-	var a_tick: float = RenderLook.BEAM_TAIL_PX / (b.w * VfxBeamLook.body_k(b.A, VfxBeamLook.is_short(b)) * ppu * ppu)
+	var wide: float = VfxBeamWidth.edge_of(float(b.hw)) * 2.0 if VfxBeamWidth.on(b) else b.w * VfxBeamLook.body_k(b.A, VfxBeamLook.is_short(b))
+	var a_tick: float = RenderLook.BEAM_TAIL_PX / (wide * ppu * ppu)
 	return minf(own, (b.t - 0.4) / SimConst.DT * a_tick)
 
 
@@ -232,7 +239,7 @@ func _grow_pool(i: int) -> void:
 
 ## One beam from a to e (this view's x and the world's y). za, ze: the depth at each end (the sim's Beam.oz and zs; 0 on
 ## the fighter plane). A beam with no depth is placed exactly as it always was.
-func _beam(i: int, a: Vector2, e: Vector2, w: float, c: Color, k: float, z: float, bright: bool = true, za: float = 0.0, ze: float = 0.0, who = null, hex: String = "", t: float = 0.0, at_heel: bool = true, short: bool = false, sw_side: int = -1, sk = null) -> void:
+func _beam(i: int, a: Vector2, e: Vector2, w: float, c: Color, k: float, z: float, bright: bool = true, za: float = 0.0, ze: float = 0.0, who = null, hex: String = "", t: float = 0.0, at_heel: bool = true, short: bool = false, sw_side: int = -1, sk = null, half: float = -1.0) -> void:
 	_grow_pool(i)
 	var d: Vector2 = e - a
 	var l: float = d.length()
@@ -243,15 +250,18 @@ func _beam(i: int, a: Vector2, e: Vector2, w: float, c: Color, k: float, z: floa
 		if not mi.visible:
 			continue
 		var u: Vector2 = d / l
-		var th: float = VfxBeamLook.thickness(who, w, j, z, short, l)
+		var th: float = VfxBeamLook.thickness(who, w, j, z, short, l, half)
+		# a beam drawn by its hit: its depth and its reach past the ends stay small, so its width does not take it off the fighting plane or past its front
+		var deep: float = minf(th, VfxBeamLook.edge("depth_cap")) if half > 0.0 else th
+		var over: float = minf(th * 0.5, VfxBeamLook.edge("overhang")) if half > 0.0 else th * 0.5
 		if za == 0.0 and ze == 0.0:
-			mi.transform = Transform3D(Basis(Vector3(u.y, -u.x, 0.0) * th, Vector3(u.x, u.y, 0.0) * (l + th * 0.5), Vector3(0.0, 0.0, th)), Vector3((a.x + e.x) * 0.5, (a.y + e.y) * 0.5, RenderLook.Z_BEAMS))
+			mi.transform = Transform3D(Basis(Vector3(u.y, -u.x, 0.0) * th, Vector3(u.x, u.y, 0.0) * (l + over), Vector3(0.0, 0.0, deep)), Vector3((a.x + e.x) * 0.5, (a.y + e.y) * 0.5, RenderLook.Z_BEAMS))
 		else:
 			# In depth: the same prism along its true line, its width still across the screen.
 			var dir := Vector3(d.x, d.y, ze - za)
 			var l3: float = dir.length()
 			dir /= l3
 			var side := Vector3(u.y, -u.x, 0.0)
-			mi.transform = Transform3D(Basis(side * th, dir * (l3 + th * 0.5), side.cross(dir) * th), Vector3((a.x + e.x) * 0.5, (a.y + e.y) * 0.5, RenderLook.Z_BEAMS + (za + ze) * 0.5))
-		VfxBeamLook.set_layer(mi.material_override, who, VfxAura.lane_color(hex) if hex != "" else c, j, k, not bright, t, l, at_heel, float(i), short)
+			mi.transform = Transform3D(Basis(side * th, dir * (l3 + over), side.cross(dir) * deep), Vector3((a.x + e.x) * 0.5, (a.y + e.y) * 0.5, RenderLook.Z_BEAMS + (za + ze) * 0.5))
+		VfxBeamLook.set_layer(mi.material_override, who, VfxAura.lane_color(hex) if hex != "" else c, j, k, not bright, t, l, at_heel, float(i), short, half)
 		VfxBeamStruggle.set_on(mi.material_override, sk, sw_side, l, j)

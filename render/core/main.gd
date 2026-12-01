@@ -892,6 +892,7 @@ func frame(delta: float) -> void:
 	# Audio's warm-up takes its quiet budget while nothing is being played: the sim held, or a notice, a card, the start
 	# menu or the loading screen up (an AI match plays behind the first-start card, so the pause alone does not say it).
 	host.audio_cues.bank.warm_quiet = 1 if host.paused or ui_hud.is_notice_open() or ui_hud.is_howto_open() or ui_hud.is_start_menu_open() or ui_hud.is_loading() else 0
+	ui_hud.sound_captions(host.pending_cues, host.S)   # the Captions setting names the frame's sounds (docs/ui/sound-captions.md); read only
 	for c in host.pending_cues:
 		audio.play(c, view_cam_x, cam_rig.zoom)
 	host.pending_cues.clear()

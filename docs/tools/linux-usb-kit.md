@@ -1,6 +1,6 @@
 # Checking the Linux version from a USB stick, on the older PC
 
-Owner: Tools. Written 2026-11-28. **Not ready to use yet.** It needs the testers' package, which cannot be packed yet: its words (`tools/site-tester.json`) are still a draft, waiting for Orb to see them and the EP to record the yes, and the report channel line has to be written on Orb's PC. The borrowed shader code that also blocked it has been replaced (c628e9be, 31e7813d; checked 2026-11-30: the third-party check lists no snippet and a web build of 850517e9 holds none of the old hash). The kit also has not yet run through on a real Linux computer, and the picture check that goes with it is not built. On the team's online build machine one short match recorded correctly; a whole counted reading has not been run. The EP decides when to ask Orb.
+Owner: Tools. Written 2026-11-28; the recording moved to 1280 by 800 on 2026-11-30. **Not ready to use yet.** It needs the testers' package, which cannot be packed yet: its words (`tools/site-tester.json`) are still a draft, waiting for Orb to see them and the EP to record the yes, and the report channel line has to be written on Orb's PC. The kit has not run through on a real Linux computer, and the picture check that goes with it is not built. A recording at this size has **not yet been made on Linux**: the online trial run (`linux-reading.yml`) is the next step. The EP decides when to ask Orb.
 
 ## What this is for
 
@@ -16,7 +16,7 @@ A USB stick lets the older PC run Linux **without installing anything**. Windows
 - The older PC, with its screen, plugged into the internet (cable or Wi-Fi).
 - **A USB stick of 8 GB or more** to become the Linux stick. **Everything on it is erased.**
 - **A second drive with about 20 GB free,** for the game and the recording.
-- Time: **leave it overnight.** Drawing on the hidden screen is slow: measured on the online machine, one second of play takes about seven, so three matches of ten minutes are about three and a half hours of recording, and reading them takes about two more.
+- Time: **leave it overnight, perhaps longer.** Drawing on the hidden screen is slow: measured on the online machine at a smaller size, one second of play took about seven; at 1280 by 800 expect about ten (an estimate, not measured). Three matches of ten minutes would then be about five hours of recording, and reading them about three more.
 
 **Before you start:** if Windows on that PC is encrypted (BitLocker, or "device encryption"), have its recovery key to hand. Do not change any settings in the PC's start-up (BIOS) screens.
 
@@ -51,8 +51,8 @@ Open the second drive's folder, right-click an empty space, choose **Open in Ter
 sh RUN-READING.sh
 ```
 
-- **Part 1:** press Enter when it asks. The game opens at its flashing warning. **Press nothing** (no keys, no mouse button, no controller). It closes itself after 20 seconds. Answer whether the warning appeared.
-- **Part 2:** it fetches three small programs (a hidden screen and what drives it, held in memory only). Then the game plays **three matches where nobody can see them** and writes every frame to the second drive. The game waits at its warning there too, so the script presses "I understand, start" itself, **only on that hidden screen**, closes the How to Play card and hands your fighter to the computer. At the end of each match it saves the match file with the game's own "Save this match". Wait for "Done"; it takes many hours and shows little.
+- **Part 1:** read what it says, then press Enter. The game opens on its **list of modes**. Choose **Against the computer**, read the flashing warning, and do **not** choose I understand, start. Choose **Back**, then **Quit**, then **Close the game**. Then answer its questions.
+- **Part 2:** it fetches three small programs (a hidden screen and what drives it, held in memory only). Then the game plays **three matches where nobody can see them**, on a hidden screen of 1280 by 800, and writes every frame to the second drive. The script goes where you went: **Against the computer**, then on the warning screen it presses **I understand, start**, **only on that hidden screen**, and closes the How to Play card. It then plays your fighter with a fixed pattern of key presses (attacks and beams) while the computer plays the other. At the end of each match it saves the match file with the game's own "Save this match". Wait for "Done"; it takes many hours and shows little.
 
 Then shut down, take both sticks out, and the PC starts Windows as before. Bring the second drive to your main PC.
 
@@ -60,9 +60,9 @@ Then shut down, take both sticks out, and the PC starts Windows as before. Bring
 
 | What | Where it goes |
 |---|---|
-| The game file's checksum, its own test result, whether the warning appeared | one line in `first-start-result.txt` on the second drive |
+| The game file's checksum, its own test result, your screen's size, and your four answers about the first screen, the warning and closing | one line in `first-start-result.txt` on the second drive |
 | The frames of the recorded match | the second drive, then your main PC only. **Never into the project, never online** |
-| How many frames, and the name of the graphics drawing them | `reading/record.txt` |
+| The size recorded, how many frames, the name of the graphics drawing them, and the two-line settings file the script used | `reading/record.txt` |
 | The team's reading of the frames (numbers) | the project, with "a Linux live system" as the setup |
 
 No name, computer name or folder path is recorded, and nothing is sent anywhere by these scripts. You can erase the recording once the team has read it.
@@ -70,12 +70,14 @@ No name, computer name or folder path is recorded, and nothing is sent anywhere 
 ## What it does not show
 
 - The recording is drawn by software on the hidden screen, not by the older PC's graphics hardware.
+- One size only, 1280 by 800 (RL-324): the smallest full screen a friend is likely to have. Bigger screens are not recorded.
+- Player one is a fixed pattern of keys, not a person: it does not do what a person would.
 - It is not a Steam Deck check.
 - A picture check goes with it (the same scenes beside the Windows or browser version; a missing building or effect voids the reading). It is designed (`linux-picture-check.md`), **not built**.
 
 ## What a counted reading holds (RL-303)
 
-- Three matches or more, each to its end card, with both fighters computer-driven, and between them a beam, a clash or struggle, a signature, a building coming down and a knockout.
+- Three matches or more, each to its end card, against the computer, with player one driven by inputs that attack and fire beams (RL-303 (1), RL-308: the testers' build has no key that hands a fighter to the computer), and between them a beam, a clash or struggle, a signature, a building coming down and a knockout.
 - The script records the three matches and saves their files. **Which moments they show is read afterwards** on the main PC; if one is missing, rename the `reading` folder and run again.
 - The game's menu picks each match, so a particular one cannot be asked for.
 
@@ -86,4 +88,6 @@ node tools/first-run/linux-usb-kit.mjs --record <testers build record> --archive
 node tools/flash/counted-reading.mjs <drive>/reading --out docs/tools/runs/<sha>/linux-reading.md
 ```
 
-The kit refuses a package that is not the record's. The lock check for that same checksum is in the build record. The script's steps are tried on real Linux by `.github/workflows/linux-reading.yml` (by hand; nothing kept) and with a stand-in by `node tools/first-run/linux-usb-kit-selftest.mjs` (CI). Run the read in a checkout of the package's commit (match files replay only there). It checks movement, runs the analyser over each whole recording, reads the moments from the match files and writes numbers only. Frame `warningFrame` of each `clip.json` must show the flashing warning (a recording that does not begin on it is a finding). More matches: `ORB_READING_MATCHES=5 sh RUN-READING.sh`; the runner trial uses `ORB_READING_MODE=trial` (one match of a set length, no match file). Rulings: RL-298 to RL-303; background: `linux-reading-options.md`.
+The kit refuses a package that is not the record's. The lock check for that same checksum is in the build record. The script's steps are tried on real Linux by `.github/workflows/linux-reading.yml` (by hand; nothing kept) and with a stand-in by `node tools/first-run/linux-usb-kit-selftest.mjs` (CI). Run the read in a checkout of the package's commit (match files replay only there). It checks movement, runs the analyser over each whole recording, reads the moments and who drove from the match files, and writes numbers only. Frame `menuFrame` of each `clip.json` must show the list of modes and frame `warningFrame` the setup screen with the flashing warning; a fight or anything flashing before it is a finding (G6, RL-321). More matches: `ORB_READING_MATCHES=5 sh RUN-READING.sh`; the runner trial uses `ORB_READING_MODE=trial` (one match of a set length, no match file). Rulings: RL-298 to RL-303, RL-308, RL-321, RL-324, RL-326; background: `linux-reading-options.md`.
+
+**Why a settings file (RL-326).** The engine's movie recorder writes frames at the size the project's settings name (1152 by 648), whatever the screen or window, cropping and shrinking a bigger picture. The script therefore puts `override.cfg` (the two viewport lines, 1280 and 800) beside its own temporary copy of the program, in memory. It is never in the package or the friend's kit, the script refuses a package that already carries one, and it stops before any key if the game does not say it is recording at 1280 by 800 or its window is another size.

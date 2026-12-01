@@ -12,13 +12,16 @@ import { judge as judgeMotion, measure } from './motion.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
 
-/** What match_events.gd printed: { matches: [{n, ok, seed, computer, over, shows}], missing: [..] | null when it did not finish, unread: bool }. Pure. */
+/** What match_events.gd printed: { matches: [{n, ok, seed, computer, scripted: {attacks, beams} | null, over, shows}], missing: [..] | null when it did not finish, unread: bool }. Pure. */
 export function parseEvents(text) {
   const matches = [];
   let missing = null, unread = false;
   for (const line of String(text).split(/\r?\n/)) {
-    let m = /^match (\d+): seed (-?\d+), \d+ ticks, (both computer-driven from tick \d+|NOT both computer-driven at the end), to a result (yes|NO); shows (.*)$/.exec(line);
-    if (m) matches.push({ n: Number(m[1]), ok: true, seed: Number(m[2]), computer: m[3].startsWith('both'), over: m[4] === 'yes', shows: m[5] });
+    let m = /^match (\d+): seed (-?\d+), \d+ ticks, (both computer-driven from tick \d+|player one by recorded inputs \(\d+ attacks, \d+ beams\), player two computer-driven|NOT both computer-driven at the end), to a result (yes|NO); shows (.*)$/.exec(line);
+    if (m) {
+      const s = /\((\d+) attacks, (\d+) beams\)/.exec(m[3]);
+      matches.push({ n: Number(m[1]), ok: true, seed: Number(m[2]), computer: m[3].startsWith('both'), scripted: s ? { attacks: Number(s[1]), beams: Number(s[2]) } : null, over: m[4] === 'yes', shows: m[5] });
+    }
     m = /^match (\d+): CANNOT BE READ: (.*)$/.exec(line);
     if (m) matches.push({ n: Number(m[1]), ok: false, why: m[2] });
     m = /^MATCH EVENTS: (.*)$/.exec(line);
@@ -40,7 +43,9 @@ export function judgeReading(matches, events) {
   else if (events.missing.length) reasons.push(`not shown in any match: ${events.missing.join(', ')} (add matches until all appear, or take the one that cannot back to Legal)`);
   for (const e of events.matches) {
     if (!e.ok) { reasons.push(`match file ${e.n}: ${e.why}`); continue; }
-    if (!e.computer) reasons.push(`match file ${e.n}: the two were not both computer-driven`);
+    // RL-303 (1): both computer-driven, or scripted inputs that attack and fire beams (RL-308: the testers' build has no takeover key)
+    if (!e.computer && !e.scripted) reasons.push(`match file ${e.n}: the two were not both computer-driven, and player one is not shown as driven against the computer`);
+    else if (!e.computer && !(e.scripted.attacks > 0 && e.scripted.beams > 0)) reasons.push(`match file ${e.n}: player one's recorded inputs did not both attack and fire a beam (${e.scripted.attacks} attacks, ${e.scripted.beams} beams)`);
     if (!e.over) reasons.push(`match file ${e.n}: it did not reach a result`);
   }
   const seeds = events.matches.filter((e) => e.ok).map((e) => e.seed);

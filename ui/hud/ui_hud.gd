@@ -58,7 +58,7 @@ var opts: Dictionary = {
 	"charges_off_p2": false,
 	"reduced_motion": false,   # no flicker, shimmer, shrinking rings or slide-ins; every cue still has a shape
 	"captions": true,          # bracketed gesture tags on barks
-	"edge_captions": false,    # a short line at the bottom edge names a cue as it happens (accessibility, off by default)
+	"edge_captions": false,    # Captions: short lines at the bottom edge name sounds and moments as they happen (accessibility, off by default)
 	"thickness": 1.0,          # crown arc thickness multiplier (an accessibility option)
 	"text_size": 1.0,          # the text-size multiplier (Normal 1.0, Large 1.25, Larger 1.5): UiText.size_mult, set in set_option
 	"region_label": false,     # the place name under the planet strip's camera box
@@ -221,7 +221,9 @@ var touch_state_fn: Callable = Callable()   # the host's touch state for drawing
 var _l_touchctl: UiLayer
 var feedback_fn: Callable = Callable()   # the host's report context: {commit, date, seed, setup, time, ended}; any key may be missing
 var _l_tele: UiLayer
-var _l_caption: UiLayer              # the cue caption line at the bottom edge (accessibility, off by default)
+var _l_caption: UiLayer              # the Captions setting's lines at the bottom edge (accessibility, off by default)
+var _cap_place: String = "mid"      # where the lines stand: mid, left or right of the foot, whichever no fighter or pointer chip is on
+var _cap_place_t: float = -1.0       # when they last moved (-1: nothing up, so the next lines may stand anywhere at once)
 var _l_hint: UiLayer
 var _howto_open := false
 var _howto_first := false
@@ -496,6 +498,56 @@ func consume_all(events: Array) -> void:
 	hub.consume_all(events)
 
 
+## The frame's sound cues from the host (Audio's AudioCues), for the Captions setting: the host hands them over before it clears them. `S` is only read, to say who made a sound.
+func sound_captions(list: Array, S = null) -> void:
+	hub.sounds.enabled = bool(opts["edge_captions"])
+	if not hub.sounds.enabled or hub.sim_paused or hub.intro_active:
+		return
+	for c in list:
+		if c.stop_group != "" or c.update or c.feed:
+			continue   # a loop being moved, kept or stopped is not a new sound
+		var rule: Dictionary = UiSoundCaptions.rule_for(c)
+		if rule.is_empty() or (bool(rule.get("unless_open_line", false)) and _cap_open_left > 0.0):
+			continue
+		var slot: int = -1
+		if bool(rule.get("who", false)):
+			slot = _sound_slot(c, S)
+			if slot < 0 or slot >= hub.models.size():
+				continue
+		var side: int = _off_side(slot) if bool(rule.get("side", false)) else 0
+		if bool(rule.get("off_only", false)) and side == 0:
+			continue
+		var who: String = hub.models[slot].name if slot >= 0 else ""
+		hub.sounds.offer("%s.%d" % [str(rule.get("id", rule.get("word", ""))), slot], UiSoundCaptions.words(rule, who, side), rule)
+
+
+## Who made a sound: a voice carries its fighter; anything else is the fighter nearest to it (along the planet's shorter way).
+func _sound_slot(c, S) -> int:
+	if str(c.group).begins_with("voice."):
+		return int(str(c.group).get_slice(".", 1))
+	var best: int = -1
+	var bd: float = INF
+	if S != null:
+		for i in range(mini(hub.models.size(), S.fighters.size())):
+			var f = S.fighters[i]
+			var dist: float = absf(SimWrap.sdx(f.x, c.x)) + 0.25 * absf(f.y - c.y)
+			if dist < bd:
+				bd = dist
+				best = i
+	return best
+
+
+## -1 or 1 when that fighter is off the left or right of the screen, 0 when on it or when it cannot be told.
+func _off_side(slot: int) -> int:
+	if slot < 0 or not anchor_fn.is_valid():
+		return 0
+	var a: Dictionary = anchor_fn.call(slot)
+	var p: Vector2 = a.get("pos", Vector2.ZERO)
+	if p == Vector2.ZERO:
+		return 0
+	return -1 if p.x < 0.0 else (1 if p.x > layout.vp.x else 0)
+
+
 ## The fighter's screen anchor from the host. The host's answer is a camera projection, and one advance asks for it up to six times a slot (the panels' side, the pointers, the beam
 ## struggle, the YOU marker): within advance() the first answer is kept for the rest (nothing moves the camera in between). The painters ask the host themselves, as before.
 var _anchor_memo: Array = [null, null]
@@ -557,6 +609,9 @@ func _advance(dt: float) -> void:
 		_tl_down[idx]["t"] = float(_tl_down[idx]["t"]) + dt
 	_frame += 1
 	hub.captions_on = bool(opts["captions"])
+	hub.sounds.enabled = bool(opts["edge_captions"])
+	if not hub.sounds.enabled:
+		hub.sounds.clear()
 	hub.reduced_motion = bool(opts["reduced_motion"])
 	_split = split_fn.call() if split_fn.is_valid() else {}
 	_step_swap(dt)
@@ -991,7 +1046,7 @@ func _update_layers() -> void:
 	_l_fb.update_sig(UiFeedback.sig(layout.vp, _fb_state, _fb_tags, _fb_status_ok, dp, layout.s, bool(opts["touch_ui"]), "%s|%s|%d" % [_fb_opened, bool(_fb_issue.get("fallback", false)), _fb_focus if _fb_pad else -1]) if _fb_open else null)
 	_l_tele.update_sig(UiReads.telegraph_sig(hub, bool(opts["show_prompts"]), reduced))
 	_l_hint.update_sig(UiReads.hint_sig(hub))
-	_l_caption.update_sig([caption_text(), caption_rect().position.y] if (bool(opts["edge_captions"]) and caption_text() != "" and not hub.sim_paused and not hub.intro_active and _lb < 0.5) else null)
+	_update_caption()
 	_l_howto.update_sig(UiHowto.sig(layout.vp, _howto_page, _howto_device(), _howto_slot(), bool(opts["touch_ui"]), dp, layout.s, _howto_preset() + str(opts["glyph_style"]) + "|%d|%d|%d|%d|%s" % [_howto_tab, _howto_held(), UiStance.live_bits(), _howto_scroll, _howto_first]) if _howto_open else null)
 
 	_l_pmenu.update_sig(UiPause.sig(pause_menu_plan()) if _pm_open else null)
@@ -1768,21 +1823,30 @@ func menu_plan() -> Dictionary:
 		_menu_prev = _menu_seen
 		_menu_seen = _menu_focus
 		_menu_bar_t0 = _ut
-	return UiMenu.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"tip": UiData.t("prompt.pad_tip") if (_menu_tip and _menu_page == UiMenu.PAGE_MODES and _pads_connected() == 0) else "", "ai_line": UiData.t("prompt.ai_line"), "focus": _menu_focus, "cfg": _menu_cfg, "mid_match": _menu_mid, "safe": layout.safe, "pad_missing": missing, "not_now": _menu_not_now_allowed(), "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "prev": _menu_prev, "bar_since": _ut - _menu_bar_t0, "reduced": bool(opts["reduced_motion"]), "page": _menu_page, "version": _menu_version})
+	return UiMenu.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"tip": UiData.t("prompt.pad_tip") if (_menu_tip and _menu_page == UiMenu.PAGE_MODES and _pads_connected() == 0) else "", "ai_line": UiData.t("prompt.ai_line"), "focus": _menu_focus, "cfg": _menu_cfg, "mid_match": _menu_mid, "safe": layout.safe, "pad_missing": missing, "not_now": _menu_not_now_allowed(), "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "prev": _menu_prev, "bar_since": _ut - _menu_bar_t0, "reduced": bool(opts["reduced_motion"]), "page": _menu_form(), "version": _menu_version})
+
+
+## The page as the screen shows it now. A screen can stop being the Rail's while the menu is open (a touch, a narrower window); the list of modes and the setup have no card form, so the single card is drawn,
+## and its rows are the ones the keys and the pad walk. The page itself is kept: a screen that is the Rail's again shows it again.
+func _menu_form() -> String:
+	if (_menu_page == UiMenu.PAGE_MODES or _menu_page == UiMenu.PAGE_SETUP) and not UiRail.usable(layout.vp, bool(opts["touch_ui"])):
+		return ""
+	return _menu_page
 
 
 func _menu_rows() -> Array:
-	if _menu_page != "":
-		return UiMenu.rows_page(_menu_page, _menu_cfg, _menu_mid, _menu_not_now_allowed())
+	var page: String = _menu_form()
+	if page != "":
+		return UiMenu.rows_page(page, _menu_cfg, _menu_mid, _menu_not_now_allowed())
 	return UiMenu.rows(_menu_cfg, _menu_mid, _menu_not_now_allowed())
 
 
-## The host's Escape (a keyboard's only way to close the game): with the A1 menus it asks first, wherever the player is (the start menu's own question, the pause menu's question over a match); with them off it closes as it always did.
+## The host's Escape (a keyboard's only way to close the game): with the A1 menus it asks first, wherever the player is (the start menu's own question, on either of its forms, the pause menu's question over a match); with them off it closes as it always did.
 func request_quit() -> void:
 	if not UiData.feature("menu_modes"):
 		quit_requested.emit()
 		return
-	if _notice_open and _menu_kind and _menu_page != "":
+	if _notice_open and _menu_kind and (_menu_page != "" or UiPause.quit_listed()):
 		_menu_go(UiMenu.PAGE_QUIT, 1)
 		return
 	if _pm_open:
@@ -1850,7 +1914,11 @@ func _menu_activate(row: String) -> void:
 		"quit":
 			_menu_go(UiMenu.PAGE_QUIT, 1)   # Stay is where the focus starts: the game is not closed by a stray Enter
 		"quit_no":
-			_menu_go(UiMenu.PAGE_MODES, maxi(UiMenu.rows_page(UiMenu.PAGE_MODES, _menu_cfg, _menu_mid, _menu_not_now_allowed()).find("quit"), 0))
+			# Back to the form the question was asked from: the list of modes, or the single screen where there is no list.
+			if _menu_modes_on():
+				_menu_go(UiMenu.PAGE_MODES, maxi(UiMenu.rows_page(UiMenu.PAGE_MODES, _menu_cfg, _menu_mid, _menu_not_now_allowed()).find("quit"), 0))
+			else:
+				_menu_go("", maxi(UiMenu.rows(_menu_cfg, _menu_mid, _menu_not_now_allowed()).find("quit"), 0))
 		"quit_yes":
 			quit_requested.emit()
 		"back":
@@ -1928,7 +1996,7 @@ func menu_action(act: String) -> void:
 	var rows: Array = _menu_rows()
 	_menu_focus = clampi(_menu_focus, 0, rows.size() - 1)
 	var row: String = str(rows[_menu_focus])
-	if _menu_page != "":
+	if _menu_form() != "":
 		_menu_page_action(act, row, rows)
 		return
 	match act:
@@ -1964,6 +2032,9 @@ func menu_action(act: String) -> void:
 			elif row == "not_now":
 				_menu_not_now()
 				return
+			elif row == "quit":
+				_menu_go(UiMenu.PAGE_QUIT, 1)   # it asks, with Stay lit
+				return
 		"back":
 			if _menu_mid:
 				hide_photo_notice(false)
@@ -1974,7 +2045,7 @@ func menu_action(act: String) -> void:
 func _menu_press(h: Dictionary) -> void:
 	var row: String = str(h.get("row", ""))
 	AudioVoices.ui("back" if row == "back" else "confirm")
-	if _menu_page != "":
+	if _menu_form() != "":
 		var prs: Array = _menu_rows()
 		if prs.has(row):
 			_menu_focus = prs.find(row)
@@ -2013,6 +2084,9 @@ func _menu_press(h: Dictionary) -> void:
 				return
 			if row == "not_now":
 				_menu_not_now()
+				return
+			if row == "quit":
+				_menu_go(UiMenu.PAGE_QUIT, 1)
 				return
 	var rows: Array = _menu_rows()
 	if rows.has(row):
@@ -4870,24 +4944,97 @@ func caption_text() -> String:
 	return ""
 
 
-## The cue caption's place: the bottom edge, centred, above the planet strip where there is one.
-func caption_rect() -> Rect2:
+## The lines the Captions setting shows now, the foot first: the moment's own line (a beam struggle, an opening), then the sounds'. In a letterboxed moment only the sounds' stay.
+func caption_lines() -> PackedStringArray:
+	var out := PackedStringArray()
+	if _lb < 0.5 and caption_text() != "":
+		out.append(caption_text())
+	out.append_array(hub.sounds.texts())
+	return out
+
+
+## Where those lines are drawn at one of the three places along the foot: [{text, rect}], the foot first. Centred in "mid"; "left" and "right" stand a quarter in from that side.
+func caption_stack(place: String = "") -> Array:
+	var out: Array = []
 	var fs: int = UiText.px(16.0, layout.s)
-	var txt: String = caption_text()
-	var w: float = UiText.width(txt, fs) + 28.0 * layout.s
 	var h: float = UiText.height(fs) + 12.0 * layout.s
 	var foot: float = layout.strip.position.y if (layout.strip.size.y > 0.0 and not UiData.feature("minimal_hud")) else layout.safe.end.y
-	return Rect2(layout.vp.x * 0.5 - w * 0.5, foot - h - 8.0 * layout.s, w, h)
+	if layout.touch_reserve.size.y > 0.0:
+		foot = minf(foot, layout.touch_reserve.position.y)
+	var at: String = _cap_place if place == "" else place
+	if _lb >= 0.5:
+		at = "mid"   # on the letterbox bar, under the picture
+	var cx: float = layout.vp.x * (0.25 if at == "left" else (0.75 if at == "right" else 0.5))
+	var y: float = foot - 8.0 * layout.s
+	for t in caption_lines():
+		var w: float = minf(UiText.width(t, fs) + 28.0 * layout.s, layout.safe.size.x)
+		var x: float = clampf(cx - w * 0.5, layout.safe.position.x, layout.safe.end.x - w)
+		out.append({"text": t, "rect": Rect2(x, y - h, w, h)})
+		y -= h + 4.0 * layout.s
+	return out
+
+
+## The moment's own line's place (the lowest of the stack).
+func caption_rect() -> Rect2:
+	var st: Array = caption_stack()
+	return st[0]["rect"] if not st.is_empty() else Rect2()
+
+
+## What the lines must not cover: the fighters' bodies and the pointer chips.
+func _caption_obstacles() -> Array:
+	var out: Array = []
+	if anchor_fn.is_valid():
+		for i in range(mini(2, hub.models.size())):
+			var bb: Rect2 = UiHints.body_box(_anchor(i), layout.vp)
+			if bb.size.x > 0.0:
+				out.append(bb)
+	for i in range(_l_chips.size()):
+		var chip: UiLayer = _l_chips[i]
+		if chip.visible:
+			out.append(Rect2(chip.position, chip.size))
+	if _pill_visible():
+		out.append(layout.feedback_btn)
+	return out
+
+
+func _caption_clear(place: String, obstacles: Array) -> bool:
+	for line in caption_stack(place):
+		for o in obstacles:
+			if (line["rect"] as Rect2).intersects(o):
+				return false
+	return true
+
+
+## The lines stay where they stand until something comes under them, then move to a clear place, at most twice a second; they are drawn or they are not.
+func _update_caption() -> void:
+	var on: bool = bool(opts["edge_captions"]) and not hub.sim_paused and not hub.intro_active and not caption_lines().is_empty()
+	if not on:
+		_cap_place = "mid"
+		_cap_place_t = -1.0
+		_l_caption.update_sig(null)
+		return
+	var obstacles: Array = _caption_obstacles()
+	if (_cap_place_t < 0.0 or _t - _cap_place_t >= 0.5) and not _caption_clear(_cap_place, obstacles):
+		for p in ["mid", "left", "right"]:
+			if _caption_clear(p, obstacles):
+				_cap_place = p
+				_cap_place_t = _t
+				break
+	if _cap_place_t < 0.0:
+		_cap_place_t = _t - 0.5
+	var sig: Array = []
+	for line in caption_stack():
+		sig.append([line["text"], (line["rect"] as Rect2).position])
+	_l_caption.update_sig(sig)
 
 
 func _paint_caption(ci: CanvasItem) -> void:
-	if caption_text() == "":
-		return
-	var r: Rect2 = caption_rect()
 	var fs: int = UiText.px(16.0, layout.s)
 	UiText.no_outline = true
-	UiIcons.rrect(ci, r, r.size.y * 0.4, Color(UiLook.col(UiLook.SCRIM), 0.78), Color(UiLook.col(UiLook.EDGE), 0.4), 1.2)
-	UiText.draw(ci, caption_text(), Vector2(r.get_center().x, r.position.y + (r.size.y - UiText.height(fs)) * 0.5 + UiText.ascent(fs)), fs, Color(UiLook.col(UiLook.INK), 0.95), 0)
+	for line in caption_stack():
+		var r: Rect2 = line["rect"]
+		UiIcons.rrect(ci, r, r.size.y * 0.4, Color(UiLook.col(UiLook.SCRIM), 0.78), Color(UiLook.col(UiLook.EDGE), 0.4), 1.2)
+		UiText.draw(ci, str(line["text"]), Vector2(r.get_center().x, r.position.y + (r.size.y - UiText.height(fs)) * 0.5 + UiText.ascent(fs)), fs, Color(UiLook.col(UiLook.INK), 0.95), 0)
 	UiText.no_outline = false
 
 

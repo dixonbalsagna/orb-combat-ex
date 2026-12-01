@@ -72,7 +72,19 @@ static func music_on() -> bool:
 	return _music_read == 1
 
 
+## Which sounds get a caption, and how (ui/data/sound_captions.json; UiSoundCaptions).
+const SOUND_CAPTIONS_PATH := "res://ui/data/sound_captions.json"
+static var _sound_captions: Dictionary = {}
+
+
+static func sound_captions() -> Dictionary:
+	if _sound_captions.is_empty():
+		_sound_captions = _read(SOUND_CAPTIONS_PATH)
+	return _sound_captions
+
+
 static func reload() -> void:
+	_sound_captions = {}
 	_music_read = -1
 	_barks_read = -1
 	_beam_trial_read = -1

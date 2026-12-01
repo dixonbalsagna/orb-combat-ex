@@ -224,6 +224,8 @@ func _run() -> void:
 	_brawl()
 	_small_blasts()
 	_beam_look()
+	_beam_along()
+	_beam_width()
 	_meteor()
 	_flight_lines()
 	_perf_level()
@@ -231,6 +233,7 @@ func _run() -> void:
 	_clash_look()
 	_energy_heads()
 	_beam_front()
+	_beam_globe()
 	_other_fights()
 	_shared_register()
 	_crater_refused()
@@ -5963,6 +5966,30 @@ func _blast_cloud() -> void:
 
 
 ## The beam clash's air (docs/vfx/clash-look.md): the composition of each side from data, the pair's mix, a surge's eruptions, and the view's frame: deterministic, calm form softer, never over the fighters.
+func _beam_globe() -> void:
+	print("beams are placed on the planet")
+	var placed: Array = []
+	for f in ["beam_core.gdshaderinc", "energy_head.gdshader", "struggle_trial.gdshader", "clash_core.gdshaderinc", "beam_scar.gdshader"]:
+		var src: String = FileAccess.get_file_as_string("res://render/vfx/shaders/" + f)
+		if not (src.contains("globe_r > 0.0") and (src.contains("bent_world(MODEL_MATRIX") or src.contains("globe_place("))):
+			placed.append(f)
+	_check(placed.is_empty(), "the beams, their heads, the struggle's marks, the clash's air and the scar all place themselves as the fighters are placed (missing: %s)" % str(placed))
+	var parsed: bool = true
+	for f in ["beam", "beam_glow", "energy_head", "struggle_trial", "clash_glow", "clash_air", "clash_air_lite"]:
+		var names: Array = (load("res://render/vfx/shaders/%s.gdshader" % f) as Shader).get_shader_uniform_list()
+		parsed = parsed and not names.is_empty()
+	_check(parsed, "all seven shaders parse with the placement included")
+	var mi := MeshInstance3D.new()
+	VfxBeamStream.straight(mi)
+	_check(mi.extra_cull_margin == VfxBeamStream.CULL_PAD, "a beam drawn away from its flat bounds is not culled by them")
+	mi.free()
+	var sv := VfxScarView.new()
+	sv._ready()
+	var strip: QuadMesh = sv.multimesh.mesh
+	_check(strip.subdivide_width == VfxScarView.PIECES - 1, "the scar's strip has %d pieces along it, so a long one follows the planet and does not lie straight under its beam" % (strip.subdivide_width + 1))
+	sv.free()
+
+
 func _clash_look() -> void:
 	print("the beam clash: composition from data")
 	var S := SimCore.createSim()
@@ -8607,6 +8634,107 @@ func _beam_struggle_beams() -> void:
 	hub2.reset(S, 4)
 	hub2.inreach.on_events(S, [mk.call("beam_struggle", {"actor": 0, "text": "start"}), mk.call("beam_surge", {"actor": 0, "text": "surge"})], false, null, hub2.press)
 	_check(hub2.inreach.made.get("surge", 0) == 1, "and they are made when the switch is off")
+
+
+func _beam_along() -> void:
+	print("a beam's length is the mesh's")
+	var src: String = FileAccess.get_file_as_string("res://render/vfx/shaders/beam_core.gdshaderinc")
+	var reads: int = 0
+	for line in src.split("\n"):
+		var code: String = line.get_slice("//", 0)
+		if code.contains("UV.y"):
+			reads += 1
+	var a: Array = BeamView.prism_mesh().get_mesh_arrays()
+	var hi: float = 0.0
+	for i in range((a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()):
+		if absf((a[Mesh.ARRAY_NORMAL] as PackedVector3Array)[i].y) < 0.9:
+			hi = maxf(hi, (a[Mesh.ARRAY_TEX_UV] as PackedVector2Array)[i].y)
+	_check(reads == 0 and src.contains("v_cap > 0.5"), "no place along a beam is read from UV.y (the mesh gives its side only %.1f of it), and nothing is drawn on the caps" % hi)
+
+
+func _beam_width() -> void:
+	print("a beam's width is its hit's")
+	var sp: Dictionary = DirInterrupt.data().get("beamPlays", {}).get("space", {})
+	var want := func(st: int) -> float:
+		return float(sp.hitHalfWidth.base) + float(sp.hitHalfWidth.perStage) * float(st - 1) + float(sp.bodyR) - VfxStruggleTrial.p("body_r")
+	var ok_edge: bool = true
+	var line: Array = []
+	for st in range(1, 7):
+		ok_edge = ok_edge and absf(VfxBeamWidth.stage_edge(st) - float(want.call(st))) < 0.001
+		line.append(VfxBeamWidth.stage_edge(st))
+	_check(ok_edge, "the drawn half-width is the hit half-width plus the sim's body radius less the drawn body's, at every stage: %s" % str(line))
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 6)
+	var who: Array = [S.fighters[0], S.fighters[1], {"id": "REFERENCE"}, {"id": "EMPRESS"}, {"id": "CYBORG"}, null]
+	var same: bool = true
+	var inside: bool = true
+	var shares: Array = []
+	for f in who:
+		for st in [1, 3, 6]:
+			var half: float = VfxBeamWidth.stage_edge(st)
+			for z in [1.0, 0.2]:
+				same = same and VfxBeamLook.thickness(f, 69.0, 1, z, false, 120.0, half) == half * 2.0
+			var core: float = VfxBeamLook.thickness(f, 69.0, 2, 1.0, false, 4000.0, half) / (half * 2.0)
+			inside = inside and core >= 0.4 - 0.001 and core <= 1.0 + 0.001
+		shares.append(snappedf(VfxBeamLook.core_share(f), 0.01))
+	_check(same, "neither the fighter, the tier's width, the zoom nor a short length moves the body's edge off it")
+	_check(inside and VfxBeamLook.core_share({"id": "EMPRESS"}) == 0.4, "a fighter's flavour is his core's share of it, 0.4 to 1.0, the Empress's the thinnest: %s" % str(shares))
+	_check(VfxBeamLook.thickness(who[0], 69.0, 1, 1.0) == VfxBeamLook.thickness(who[0], 69.0, 1, 1.0, false, -1.0, -1.0) and VfxBeamLook.thickness(who[0], 69.0, 1, 1.0) > 0.0, "a beam that is not the trial's keeps its old width")
+	var b := SimState.Beam.new()
+	_check(VfxBeamWidth.half(b, 0.0) < 0.0, "an old beam (no speed, no hit width) gets no half-width")
+	b.sv = 100.0
+	b.hw = DirBeamSpace.half(1)
+	VfxBeamWidth._held.clear()
+	var seen: Array = [VfxBeamWidth.half(b, 1.0)]
+	b.hw = DirBeamSpace.half(6)
+	for k in range(1, 6):
+		seen.append(VfxBeamWidth.half(b, 1.0 + float(k) * SimConst.DT))
+	_check(seen[1] > seen[0] and seen[1] < float(want.call(6)) and absf(float(seen[4]) - float(want.call(6))) < 0.001 and seen[4] == seen[5], "a lit beam whose width changes eases to the new one within 4 ticks: %s" % str(seen))
+	var head_ok: bool = true
+	for front in range(5):
+		for st in [1, 3, 6]:
+			var half2: float = VfxBeamWidth.stage_edge(st)
+			var sz: Vector2 = VfxBeamFront.head_size(front, half2 * 2.0, half2)
+			head_ok = head_ok and sz.y * 0.5 * 0.92 <= half2 and sz.x <= maxf(200.0, half2 * 1.2)
+	_check(head_ok, "a head of any front stays inside the edge")
+	var sb := SimState.Beam.new()
+	sb.A = S.fighters[0]
+	sb.w = 60.0
+	var plain: float = VfxBeamScar.width_of(sb)
+	sb.sv = 100.0
+	var scars: Array = []
+	for st in [1, 6]:
+		sb.hw = DirBeamSpace.half(st)
+		scars.append(VfxBeamScar.width_of(sb) * VfxBeamLook.body_k(sb.A))
+	_check(plain == 60.0 and absf(float(scars[0]) - float(want.call(1)) * 2.0) < 0.001 and absf(float(scars[1]) - float(want.call(6)) * 2.0) < 0.001, "the scar of a trial beam keeps its share of the drawn width (%.0f, %.0f against its widths); any other beam's is as it was" % [float(scars[0]), float(scars[1])])
+	# the struggle: a fire-back counts the higher of the two stages, so it swells to a bigger rival and never narrows to a smaller one
+	var seen_c: Array = []
+	for pair in [[6, 1], [1, 6], [3, 3]]:
+		S.beams.clear()
+		var c := SimState.Clash.new()
+		c.A = S.fighters[0]
+		c.D = S.fighters[1]
+		c.t0 = 10.0
+		for side in range(2):
+			var cb := SimState.Beam.new()
+			cb.A = S.fighters[side]
+			cb.sv = 100.0
+			cb.hw = DirBeamSpace.half(int(pair[side]))
+			cb.clashing = true
+			S.beams.append(cb)
+		DirBeamSpace._s(c.D, DirBeamSpace.FB, 1)
+		seen_c.append([VfxBeamWidth.clash_half(S, c, 0, c.t0), VfxBeamWidth.clash_half(S, c, 1, c.t0), VfxBeamWidth.clash_half(S, c, 1, c.t0 + 5.0)])
+		DirBeamSpace._s(c.D, DirBeamSpace.FB, 0)
+		if pair[0] == 6:
+			seen_c.append([VfxBeamWidth.clash_half(S, c, 1, c.t0 + 5.0)])
+	var s1: float = float(want.call(1))
+	var s3: float = float(want.call(3))
+	var s6: float = float(want.call(6))
+	_check(seen_c[0] == [s6, s1, s6], "a stage-1 fire-back at a stage-6 beam swells from its own width to its rival's over the count-in: %s" % str(seen_c[0]))
+	_check(seen_c[1] == [s1], "the same stage-1 beam that answered nothing keeps its own: %s" % str(seen_c[1]))
+	_check(seen_c[2] == [s1, s6, s6], "a stage-6 fire-back at a stage-1 beam never narrows: %s" % str(seen_c[2]))
+	_check(seen_c[3] == [s3, s3, s3], "level stages stay level: %s" % str(seen_c[3]))
+	SimCore.dispose(S)
 
 
 func _beam_look() -> void:

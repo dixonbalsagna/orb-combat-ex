@@ -3,9 +3,10 @@
 //   node tools/first-run/first-run.mjs [--exe <orb-combat-ex.exe | a folder | a ORB-PRIVATE zip>] [--size default|small|medium|big|all] [--out <folder>] [--seed 4] [--no-window] [--frames 1800] [--limit 600] [--no-quit-check]
 //   FIRST-RUN.cmd (beside this file) is the click: it runs this with the newest ORB-PRIVATE Windows zip in homework/Files/desktop.
 // How it runs the game (read this before trusting a number):
-//   * The program is started the way a player starts it: NO bypass word (a locked build honours none: ui/hud/ui_hud.gd bypass_allowed), so the game shows its own warning about flashing effects. The script never
-//     presses through that warning: a person reads it and presses Enter in the game (the run waits for the picture to change). Only the program's own --print-fps is added (one "Project FPS" line a second),
-//     and --seed=<n> so the match behind the menu is the same one every run.
+//   * The program is started the way a player starts it: NO bypass word (a locked build honours none: ui/hud/ui_hud.gd bypass_allowed), so the game shows its own warning about flashing effects. On a full
+//     screen the list of modes comes first and the warning is on the setup screen after "Against the computer" (RL-324): the script may choose that mode, on a window big enough to show the list first, and
+//     never presses through the warning: a person reads it and presses "I understand, start" (the run waits until the game has saved its menu choices, which it does only at Start). If nobody does, no key is
+//     pressed for the rest of the run. Only the program's own --print-fps is added (one "Project FPS" line a second), and --seed=<n> so the match is the same one every run.
 //   * Stills and keys go through tools/first-run/window.ps1 (Windows PowerShell): one still of the game's window at each step of steps.json. The steps are DATA (what to press and when), a draft that UI confirms
 //     on the first click; a step that goes wrong is a line of the report, never a stop (the numbers are still saved).
 //   * Loading times: engine start to the first picture (the window is polled), the mode list's own picture, and "settled": the second at which the frame rate first reaches 80% of its steady value (from the
@@ -86,6 +87,21 @@ export function sizesFor(table, wanted) {
   return names.map((n) => ({ name: n, args: Array.isArray(rows[n].args) ? rows[n].args.map(String) : null, keys: Array.isArray(rows[n].keys) ? rows[n].keys.map(String) : [], waiting: rows[n].waiting || '', what: rows[n].what || '' }));
 }
 
+/** Whether a person has started a match: the game writes its menu choices ("menu") into ui_prefs.json only when Start is pressed (ui/hud/ui_hud.gd _menu_start). Pure. */
+export function startedIn(prefsText) {
+  try { const m = JSON.parse(prefsText).menu; return !!m && typeof m === 'object'; } catch { return false; }
+}
+
+/** The keys a step presses now, and why none when it presses none. state: { started: null before the person's step, then true or false; window: [width, height] or null }. Pure. */
+export function keysFor(step, state) {
+  const keys = step.keys || [];
+  if (!keys.length) return { keys: [], why: '' };
+  if (state.started === false) return { keys: [], why: 'the match was not started by a person, so no key is pressed' };
+  const need = step.needsWindow;
+  if (need && !(state.window && state.window[0] >= need[0] && state.window[1] >= need[1])) return { keys: [], why: `the window is ${state.window ? state.window.join('x') : 'not measured'}: the warning may be on the first screen, so no key is pressed` };
+  return { keys, why: '' };
+}
+
 const KEYS = ['ENTER', 'ESC', 'SPACE', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'P', 'F1', 'TAB'];
 /** The problems of a steps file: the key names the window helper knows, each step has an id and a plan. Pure. */
 export function stepProblems(doc) {
@@ -96,7 +112,9 @@ export function stepProblems(doc) {
     if (!s.id || typeof s.id !== 'string') { out.push('a step has no id'); continue; }
     if (seen.has(s.id)) out.push(`step "${s.id}" twice`);
     seen.add(s.id);
-    for (const k of s.keys || []) if (!KEYS.includes(k)) out.push(`step "${s.id}": key "${k}" is not one of ${KEYS.join(' ')}`);
+    for (const k of [...(s.keys || []), ...(s.ciKeys || [])]) if (!KEYS.includes(k)) out.push(`step "${s.id}": key "${k}" is not one of ${KEYS.join(' ')}`);
+    if (s.human && s.until !== 'started') out.push(`step "${s.id}": a person's step waits until "started"`);
+    if (s.needsWindow !== undefined && !(Array.isArray(s.needsWindow) && s.needsWindow.length === 2 && s.needsWindow.every((v) => v > 0))) out.push(`step "${s.id}": needsWindow is [width, height]`);
     if (s.shot && !/^[\w-]+$/.test(s.shot)) out.push(`step "${s.id}": the still's name "${s.shot}" has odd characters`);
     if (s.settleMs !== undefined && !(Number(s.settleMs) >= 0)) out.push(`step "${s.id}": settleMs is not a number`);
   }
@@ -174,6 +192,18 @@ export function findBuild(arg, scratch) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Whether the run's own data folder says a match was started (any app_userdata folder under it). */
+function profileStarted(env) {
+  for (const root of [join(env.APPDATA, 'Godot', 'app_userdata'), join(env.XDG_DATA_HOME, 'godot', 'app_userdata')]) {
+    if (!existsSync(root)) continue;
+    for (const n of readdirSync(root)) {
+      const f = join(root, n, 'ui_prefs.json');
+      try { if (existsSync(f) && startedIn(readFileSync(f, 'utf8'))) return true; } catch { /* being written: the next poll reads it */ }
+    }
+  }
+  return false;
+}
+
 function helper(action, args) {
   const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'window.ps1'), '-Action', action, ...args], { encoding: 'utf8', timeout: 60000 });
   let doc = null;
@@ -185,7 +215,8 @@ async function runOne({ exe, size, seed, headless, frames, limitS, outDir, steps
   const run = { size: size.name, waiting: '', steps: [], fps: null, load: null, loading: {}, closed: null, headless, wallS: null };
   const args = [...(headless ? ['--headless'] : ['--resolution', '1280x720']), '--print-fps', '--', `--seed=${seed}`, ...(headless ? [`--frames=${frames}`] : []), ...size.args];
   const t0 = Date.now();
-  const child = spawn(exe, args, { cwd: dirname(exe), env: { ...process.env, ...ownProfile(profile) }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: false });
+  const env = ownProfile(profile);
+  const child = spawn(exe, args, { cwd: dirname(exe), env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: false });
   try { setPriority(child.pid, osConstants.priority.PRIORITY_BELOW_NORMAL); } catch { /* gone */ }
   let log = '', exited = false, exitedAt = null;
   const keep = (d) => { log += d; if (log.length > 4e6) log = log.slice(-2e6); };
@@ -199,11 +230,12 @@ async function runOne({ exe, size, seed, headless, frames, limitS, outDir, steps
       while (!exited && Date.now() - t0 < limitS * 1000) await sleep(500);
     } else {
       // the first picture: poll the window until it shows something other than a blank
-      let first = null, prev = null;
+      let first = null;
+      const state = { started: null, window: null };
       for (let i = 0; i < 240 && !exited; i++) {
         const shot = join(outDir, '_probe.png');
         const c = helper('capture', ['-ProcessId', String(child.pid), '-Out', shot]);
-        if (c.ok && c.colours >= 12) { first = (Date.now() - t0) / 1000; prev = c.signature; break; }
+        if (c.ok && c.colours >= 12) { first = (Date.now() - t0) / 1000; state.window = [c.w, c.h]; run.window = `${c.w}x${c.h}`; break; }
         await sleep(250);
       }
       run.loading.firstPictureS = first;
@@ -212,27 +244,25 @@ async function runOne({ exe, size, seed, headless, frames, limitS, outDir, steps
         if (exited) { add({ id: s.id, what: s.what, ok: false, detail: 'the program had already ended' }); continue; }
         let detail = '';
         if (s.human) {
+          // the planet size is picked on the setup screen with its own row (sizes.json; no Enter among the keys), before the person starts
+          if ((size.keys || []).length) {
+            if (!state.onSetup) detail = 'the planet size was not set: the script did not open the setup screen';
+            else { const k = helper('keys', ['-ProcessId', String(child.pid), '-Keys', size.keys.join(',')]); if (!k.ok) detail = 'size keys: ' + (k.error || 'failed'); await sleep(1200); helper('capture', ['-ProcessId', String(child.pid), '-Out', join(outDir, `02b-size-${size.name}.png`)]); }
+          }
           console.log(`\n>>> ${s.human}\n`);
-          // first wait for the picture to hold still (a splash or a fade gives way to the warning), then for a change: the change is a person's key
-          let same = 0;
-          for (let i = 0; i < 80 && same < 3 && !exited; i++) {
-            const c = helper('capture', ['-ProcessId', String(child.pid), '-Out', join(outDir, '_probe.png')]);
-            if (c.ok && c.signature === prev) same++; else { same = 0; if (c.ok) prev = c.signature; }
-            await sleep(750);
-          }
           const until = Date.now() + (s.humanLimitS || 300) * 1000;
-          let changed = false;
-          while (Date.now() < until && !exited) {
-            const c = helper('capture', ['-ProcessId', String(child.pid), '-Out', join(outDir, '_probe.png')]);
-            if (c.ok && prev && c.signature !== prev) { changed = true; break; }
-            await sleep(750);
-          }
-          detail = changed ? 'the picture changed' : 'nobody acted in time';
-          if (!changed) { add({ id: s.id, what: s.what, ok: false, detail }); continue; }
+          while (Date.now() < until && !exited && !profileStarted(env)) await sleep(500);
+          state.started = profileStarted(env);
+          detail = (detail ? detail + '; ' : '') + (state.started ? 'a person started the match' : 'no match was started in time');
+          if (!state.started) { add({ id: s.id, what: s.what, ok: false, detail }); continue; }
         }
-        // the planet size is picked before Start, with the setup's own row (sizes.json)
-        if (s.id === 'match-start' && (size.keys || []).length) { const k = helper('keys', ['-ProcessId', String(child.pid), '-Keys', size.keys.join(',')]); if (!k.ok) detail = 'size keys: ' + (k.error || 'failed'); await sleep(1200); const f = join(outDir, `03b-size-${size.name}.png`); helper('capture', ['-ProcessId', String(child.pid), '-Out', f]); }
-        if ((s.keys || []).length) { const k = helper('keys', ['-ProcessId', String(child.pid), '-Keys', s.keys.join(',')]); if (!k.ok) detail = (detail ? detail + '; ' : '') + 'keys: ' + (k.error || 'failed'); }
+        const plan = keysFor(s, state);
+        if (plan.why) { add({ id: s.id, what: s.what, ok: false, detail: plan.why }); continue; }
+        if (plan.keys.length) {
+          const k = helper('keys', ['-ProcessId', String(child.pid), '-Keys', plan.keys.join(',')]);
+          if (!k.ok) detail = (detail ? detail + '; ' : '') + 'keys: ' + (k.error || 'failed');
+          else if (s.id === 'warning') state.onSetup = true;
+        }
         await sleep(Number(s.settleMs ?? 1500));
         let still = '', ok = true;
         if (s.shot) {
@@ -242,7 +272,6 @@ async function runOne({ exe, size, seed, headless, frames, limitS, outDir, steps
           still = c.ok ? `${s.shot}.png` : '';
           if (!c.ok) detail = (detail ? detail + '; ' : '') + (c.error || 'no still');
           else if (c.colours < 12) detail = (detail ? detail + '; ' : '') + `the still is nearly one colour (${c.colours})`;
-          if (c.ok) prev = c.signature;
           if (s.alsoCrop && c.ok) { const c2 = helper('capture', ['-ProcessId', String(child.pid), '-Out', join(outDir, `${s.alsoCrop.shot}.png`), '-Crop', s.alsoCrop.crop.join(',')]); if (c2.ok) still += `, ${s.alsoCrop.shot}.png`; }
         }
         add({ id: s.id, what: s.what, ok, detail, still });
@@ -295,7 +324,7 @@ async function main() {
       if (!offeredByBuild(readFileSync(exe), size.name)) { runs.push({ size: size.name, waiting: 'this program does not offer it', steps: [] }); continue; }
       runs.push(await runOne({ exe, size, profile: join(scratch, 'profile-' + size.name), seed: Number(opt('--seed', 4)), headless, frames: Number(opt('--frames', 1800)), limitS: Number(opt('--limit', 600)), outDir, steps: stepsDoc.steps, quitCheck: !a.includes('--no-quit-check') }));
     }
-    const r = { date: new Date().toISOString().slice(0, 10), build, machine: machine(), window: headless ? null : '1280x720', runs };
+    const r = { date: new Date().toISOString().slice(0, 10), build, machine: machine(), window: headless ? null : (runs.find((x) => x.window) || {}).window || 'size not measured', runs };
     for (const f of readdirSync(outDir)) if (f === '_probe.png') rmSync(join(outDir, f), { force: true });
     writeFileSync(join(outDir, 'first-run-report.md'), reportText(r) + '\n');
     writeFileSync(join(outDir, 'first-run-report.json'), cleanPaths(JSON.stringify(r, null, 2)) + '\n');

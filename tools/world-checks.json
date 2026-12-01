@@ -20,6 +20,7 @@
     "size_check",
     "landmarks_check",
     "overlap_check",
+    "town_cache_key_check",
     "crater_flatten_check",
     "tier_ratio_check",
     "upper_floor_check",

@@ -89,7 +89,10 @@ static func farReach() -> float:
 ## A far place's laid plan (its buildings with their planet points and ground, its districts, its lots) is a pure function of the planet and the data, not of the ring: only a building's strip x and z read the ring,
 ## and they are two reads from its planet point. So the whole set is kept in the field cache (WorldFieldCache.writeBlob, one blob a planet, `var_to_bytes`) and a warm match start reads it back: the plans' geometry
 ## and the bake's ground reads, about 1 s native, are not done again. Not kept while rivers are on (a river cuts the ground the lots read, and it is read through the ring).
-const PLACES_REV: int = 3   # 3: no two footprints of a place overlap (2026-11-30): a kept layout from before holds buildings that stood in each other. 2: the layouts the kept places hold are made for their exact shift (docs/world/field-cache-determinism.md); rev 1 blobs hold the history-dependent ones
+const PLACES_REV: int = 5   # 3: no two footprints of a place overlap (2026-11-30): a kept layout from before holds buildings that stood in each other. 2: the layouts the kept places hold are made for their exact shift (docs/world/field-cache-determinism.md); rev 1 blobs hold the history-dependent ones; 4: a kept blob carries the ground it was laid on (groundDigest); 5: the blob holds several spots
+const PLACES_SPOTS: int = 3             # the starting spots whose far towns are kept, a planet and size, the newest laid first; about 2 MB a spot at medium. A cache choice, not a rule of the world: not in data, whose hash keys the cache and the replay header
+static var lastGround: String = ""       # the last match's groundDigest (checks read the kept places back with it)
+static var keptAnyGround: bool = false  # tests only: kept places are reused whatever ground they were laid on, as before (town_cache_key_check --negative-control)
 
 
 static func placesKey(P: WorldPlanet.Planet) -> String:
@@ -105,20 +108,44 @@ static func placesCached() -> bool:
 	return WorldFieldCache.enabled() and not WorldRivers.enabled()
 
 
-## pid -> {"b": buildings, "dist", "yaw", "lots"} for the planet, or {} when none is kept.
-static func placesLoad(P: WorldPlanet.Planet) -> Dictionary:
+## What of a match's own ground a far town's layout reads: the records standing when it is laid (every place's platform, in the order they are applied, and this spot's lakes and rivers). Which of a town's buildings are drowned or
+## on a cliff, and its lots' heights, follow from them, so a town laid on one spot's ground is not the town another spot's match would lay: two machines with different histories must build the same one.
+static func groundDigest(S: SimState) -> String:
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	h.update(var_to_bytes(S.fieldRecs))
+	lastGround = h.finish().hex_encode()
+	return lastGround
+
+
+## The kept spots of this planet and size: [[ground digest, the places' bytes], ...], the newest laid first.
+static func placesSpots(P: WorldPlanet.Planet) -> Array:
 	if not placesCached():
-		return {}
+		return []
 	var bytes: PackedByteArray = WorldFieldCache.readBlob(placesKey(P))
 	if bytes.is_empty():
-		return {}
+		return []
 	var v = bytes_to_var(bytes)
-	return v if v is Dictionary else {}
+	return v.spots if v is Dictionary and v.get("spots") is Array else []
 
 
-static func placesStore(P: WorldPlanet.Planet, places: Dictionary) -> void:
-	if placesCached() and not places.is_empty():
-		WorldFieldCache.writeBlob(placesKey(P), var_to_bytes(places))
+## pid -> {"b": buildings, "dist", "yaw", "lots"} for the planet, or {} when none is kept for this ground.
+static func placesLoad(P: WorldPlanet.Planet, ground: String) -> Dictionary:
+	for s in placesSpots(P):
+		if keptAnyGround or s[0] == ground:
+			var v = bytes_to_var(s[1])   # only the spot asked for is read out
+			return v if v is Dictionary else {}
+	return {}
+
+
+static func placesStore(P: WorldPlanet.Planet, places: Dictionary, ground: String) -> void:
+	if not placesCached() or places.is_empty():
+		return
+	var spots: Array = [[ground, var_to_bytes(places)]]
+	for s in placesSpots(P):
+		if s[0] != ground and spots.size() < PLACES_SPOTS:
+			spots.append(s)
+	WorldFieldCache.writeBlob(placesKey(P), var_to_bytes({"spots": spots}))   # one blob a planet and size, so the cache's file count is not crowded
 
 
 ## A kept place as layFree returns it: each building's strip x and z read against `circ`.

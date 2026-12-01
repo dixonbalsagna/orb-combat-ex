@@ -75,7 +75,7 @@ func step(S: SimState) -> void:
 			sc.ux = float(b.ux)
 			sc.uy = float(b.uy)
 			sc.zs = float(b.zs)
-			sc.w = float(b.w)
+			sc.w = width_of(b)
 			sc.hex = String(b.col)
 			sc.t_fire = S.T - float(b.t)
 			sc.life = float(b.life)
@@ -114,6 +114,13 @@ func step(S: SimState) -> void:
 		list.remove_at(0)
 
 
+## The width a beam's scar is cut from: its own `w`, or for a beam of the trial the `w` whose body would be drawn as wide as its hit (VfxBeamWidth), so the mark keeps its share of the beam you saw.
+static func width_of(b) -> float:
+	if not VfxBeamWidth.on(b):
+		return float(b.w)
+	return VfxBeamWidth.edge_of(float(b.hw)) * 2.0 / VfxBeamLook.body_k(b.A)
+
+
 ## A stream's scar. While it pours its tail is at the hand and nothing is burned: the scar's line follows the chain. When the pour ends (or a struggle takes the beam) the line is set and the tail burns it from the
 ## hand outward at the beam's speed; the front's later flight is added to the end of it.
 func _step_stream(S: SimState, b) -> void:
@@ -128,7 +135,7 @@ func _step_stream(S: SimState, b) -> void:
 		sc.oy = float(b.oy)
 		sc.oz = float(b.oz)
 		sc.zs = float(b.zs)
-		sc.w = float(b.w)
+		sc.w = width_of(b)
 		sc.hex = String(b.col)
 		sc.seed = fposmod(float(made) * 0.6180339 + 0.17, 1.0)
 		sc.who = b.A

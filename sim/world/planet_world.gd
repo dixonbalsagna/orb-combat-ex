@@ -171,7 +171,8 @@ static func settleFree(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, hel
 			lots.append_array(WorldPlan.freeLots(S, P, int(rp.id), rp, 100000 + lots.size()))
 	var dOff: int = distOffset
 	var si: int = setOffset - 1
-	var kept: Dictionary = WorldPlan.placesLoad(P)   # a warm start: the far places as they were laid, ring-free (WorldPlan.placesRestore reads the ring for each building's x and z)
+	var ground: String = WorldPlan.groundDigest(S)   # before any lot is appended: what layFree reads
+	var kept: Dictionary = WorldPlan.placesLoad(P, ground)   # a warm start: the far places as they were laid, ring-free (WorldPlan.placesRestore reads the ring for each building's x and z)
 	var fresh: Dictionary = {}
 	# what stands already: the first ring's buildings (ring: [direction, w, d] each, and the ones beyond its lanes). A far town's building that would stand in one of them, or in an earlier far town's, is not laid.
 	# Tried after the town is laid or read back from the cache, which stays ring-free.
@@ -250,7 +251,7 @@ static func settleFree(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, hel
 		dOff += g.dist.size()
 	if not fresh.is_empty():   # a ring that holds other places than the last one lays those cold: the union is kept, so the cache fills over the rings played
 		kept.merge(fresh)
-		WorldPlan.placesStore(P, kept)
+		WorldPlan.placesStore(P, kept, ground)
 	return {"buildings": buildings, "dirs": dirs, "dlist": dlist, "lots": lots}
 
 

@@ -38,7 +38,7 @@ const SKIP_KEYS = new Set([
   'mood', 'face', 'face_expr', 'speaker', 'speaker_role', 'trigger', 'legal', 'gesture', 'keep', 'old', 'meter',
 ]);
 // Files that hold no player text at all.
-const SKIP_FILES = new Set(['features.json', 'colour_vision.json', 'faces.json', 'readout_profiles.json']);
+const SKIP_FILES = new Set(['features.json', 'colour_vision.json', 'faces.json', 'readout_profiles.json', 'sound_captions.json']);
 // A key whose name ends like this is a note for people, not the player.
 const NOTE_RE = /(^_?about$|note$|^_eight$|_eight$)/;
 

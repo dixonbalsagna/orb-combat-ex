@@ -15,6 +15,18 @@ extends RefCounted
 ## Two fronts that close within both half-widths during a tick, or a front inside the other beam (the trial's lit meets), start the struggle
 ## where they met; the beams then hold still, cut at the meeting place.
 ##
+## The carve (stream-carve, the EP's brief of 2026-11-30 after QA's wave 1 re-read: with the stream on, buildings fallen a match went from 121
+## to 55). The stream carves the ground and what stands on it as the trial's straight beam does, by its rules and numbers (DirBeam's samples,
+## on its grid of 36 x WS), along the bent path: every segment carves its own flight, sampled as the straight beam's front is. Past the stop
+## the carve carries on to the old beam's length at the old beam's pace (DirBeam._carveOn's carve.through), from the first segment the ground
+## or its reach spends, along the newest spent segment's line only (Game Design's ruling (b), docs/design/wave1-balance-read.md section 6
+## item 6): a newer spent segment takes the carry-on over, and the line before stops where it got to; so a turned stream's carry-on is one line,
+## not a fan, and a held stream's is the straight beam's. A place is carved once a beam: a cell of the grid by its column of the ring and its height over
+## the untouched ground (everything at or under that ground one cell), carved by the first segment that reaches it and by that one alone after.
+## So a steady stream carves its line once, as the straight beam does, and a turned one also the places its bend sweeps. Its front still
+## samples every tick where it flies, as before: over a place already carved, for the groove and the looks only (the dust, sparks, splash and
+## fire at a held stream's impact, every tick), not to hurt the buildings there again.
+##
 ## The switch is data/fight/beamseg.json "enabled" (off), which SimCore.newMatch copies into S.beamSegOn unless the setup has its own
 ## "beamSeg". Off, nothing here runs: no beam has segments, nothing more is hashed, and the file is not in a replay's data hash. Float64, the
 ## sim's own trig, no draw from S.rng.
@@ -22,8 +34,12 @@ extends RefCounted
 const FILE: String = "res://data/fight/beamseg.json"
 const STRIDE: int = 5   # a segment in Beam.seg: x and y from the origin (the shortest arc), its velocity a tick, its emission index
 const CHEST: float = 36.0
-## A beam's stream state the gameplay hash reads (with Beam.seg), only on a beam with segments (hash.gd).
-const HASHED: Array = ["segK", "segT", "aimX", "aimY", "emitLeft", "segTop", "fpx", "fpy"]
+const GRID: float = 36.0 * SimConst.WS   # the carve's grid: DirBeam's sample step along a beam, and a cell's width and height
+const PACE: float = 0.22   # the old beam's whole line in 0.22 s: the carry-on runs at it, as DirBeam._carveOn's
+const THRU: int = 5   # Beam.segThru, the carry-on: the newest spent segment's emission index, its line (x, y), the distance it stopped at; the beam's time at the first spend
+const ROWS: int = 4096   # a cell's key: its column x ROWS + its row (0 at or under the untouched ground; then one a GRID of height)
+## A beam's stream state the gameplay hash reads (with Beam.seg, segCell and segThru), only on a beam with segments (hash.gd).
+const HASHED: Array = ["segK", "segT", "aimX", "aimY", "emitLeft", "segTop", "fpx", "fpy", "segCarved"]
 
 static var _d = null
 static var _hash: String = ""
@@ -97,6 +113,9 @@ static func start(S: SimState, b, aimx: float, aimy: float, top: bool) -> void:
 	b.p = 0.0
 	b.fpx = 0.0
 	b.fpy = 0.0
+	b.segCell = {}
+	b.segCarved = 0
+	b.segThru = PackedFloat64Array()
 	_emit(b)
 	b.life = (float(b.holdT) + ceil(b.reachS / maxf(b.sv, 1.0)) + 2.0) * SimConst.DT
 
@@ -126,42 +145,57 @@ static func front(b) -> Array:
 
 
 ## Each live tick (DirBeam.beamStep, for a beam with segments): turn the aim, fly the segments, spend those past the reach or in the ground,
-## emit, keep the cap. Returns the front's path this tick for the ground's carving, [x0, y0, x1, y1, uy] (absolute, x wrapped), or [].
-## A beam in a struggle holds still. With every segment spent and the hold over, the beam's life ends.
+## emit, keep the cap. Returns where the stream carves this tick: along every segment's flight, from where it was, a point each GRID (one a
+## tick, as the straight beam's front is sampled, at the speeds it flies), each [x (wrapped), y, uy (its slope), hurt]: hurt true where the
+## stream may carve (_claim); the front's points where it may not come too, hurt false (the groove and the looks, not the buildings again).
+## A segment the ground or its reach spends takes the carry-on over (_spent, carveOn). A beam in a struggle holds still. With every segment
+## spent and the hold over, the beam's life ends.
 static func step(S: SimState, b) -> Array:
 	if b.clashing:
 		return []
 	b.segT += 1   # this step's number: a segment emitted on step k has flown (segT - k) steps (one emission a step while pouring)
 	var n: int = count(b)
-	var path: Array = []
-	var fk: float = b.seg[4] if n > 0 else -1.0
-	var f0x: float = b.seg[0] if n > 0 else 0.0
-	var f0y: float = b.seg[1] if n > 0 else 0.0
-	b.fpx = f0x
-	b.fpy = f0y
+	var out: Array = []
+	b.fpx = b.seg[0] if n > 0 else 0.0
+	b.fpy = b.seg[1] if n > 0 else 0.0
 	if b.emitLeft > 0:
 		_turn(S, b)
-	for j in range(n):
-		b.seg[j * STRIDE] += b.seg[j * STRIDE + 2]
-		b.seg[j * STRIDE + 1] += b.seg[j * STRIDE + 3]
 	var keep := PackedFloat64Array()
 	for j in range(n):
 		var o: int = j * STRIDE
-		var x: float = b.seg[o]
-		var y: float = b.seg[o + 1]
+		var x0: float = b.seg[o]
+		var y0: float = b.seg[o + 1]
+		var x: float = x0 + b.seg[o + 2]
+		var y: float = y0 + b.seg[o + 3]
+		b.seg[o] = x
+		b.seg[o + 1] = y
 		var flown: float = (float(b.segT) - b.seg[o + 4]) * b.sv
-		var ax: float = SimWrap.wrap(b.ox + x)
-		var gone: bool = flown > b.reachS + 1e-6 or b.oy + y < WorldTerrain.groundY(S, ax)
-		if b.seg[o + 4] == fk and fk >= 0.0:
-			var L: float = maxf(SimDetMath.hypot(b.seg[o + 2], b.seg[o + 3]), 1e-9)
-			var ex: float = x
-			var ey: float = y
-			if gone:
-				var c: float = _cut(S, b, f0x, f0y, x, y)   # where on this tick's flight it went under (the ground stops it where it enters)
-				ex = f0x + (x - f0x) * c
-				ey = f0y + (y - f0y) * c
-			path = [SimWrap.wrap(b.ox + f0x), b.oy + f0y, SimWrap.wrap(b.ox + ex), b.oy + ey, b.seg[o + 3] / L]
-		if not gone:
+		var gone: bool = flown > b.reachS + 1e-6 or b.oy + y < WorldTerrain.groundY(S, SimWrap.wrap(b.ox + x))
+		var ex: float = x
+		var ey: float = y
+		if gone:
+			var c: float = _cut(S, b, x0, y0, x, y)   # where on this tick's flight it went under (the ground stops it where it enters)
+			ex = x0 + (x - x0) * c
+			ey = y0 + (y - y0) * c
+		var L: float = maxf(SimDetMath.hypot(b.seg[o + 2], b.seg[o + 3]), 1e-9)
+		var k: int = int(b.seg[o + 4])
+		var uy: float = b.seg[o + 3] / L
+		var fx: float = ex - x0
+		var fy: float = ey - y0
+		var fl: float = SimDetMath.hypot(fx, fy)
+		var s: float = 0.0
+		while s < fl:
+			var c2: float = s / maxf(fl, 1e-9)
+			var px: float = SimWrap.wrap(b.ox + x0 + fx * c2)
+			var py: float = b.oy + y0 + fy * c2
+			if _claim(S, b, px, py, k):
+				out.append([px, py, uy, true])
+			elif j == 0:
+				out.append([px, py, uy, false])   # the front (the oldest at this step's start) over a carved place: its looks every tick, as before
+			s += GRID
+		if gone:
+			_spent(b, k, b.seg[o + 2] / L, uy, minf(SimDetMath.hypot(ex, ey), b.reachS))
+		else:
 			for q in range(STRIDE):
 				keep.append(b.seg[o + q])
 	b.seg = keep
@@ -178,7 +212,71 @@ static func step(S: SimState, b) -> Array:
 			b.uy = float(fr[1]) / d   # the beam's line, for the view's fallback and the launch at its end: toward its front
 	elif b.emitLeft <= 0:
 		b.life = b.t - SimConst.DT * 0.5   # every segment spent and the hold over: the beam ends this tick
-	return path
+	return out
+
+
+## Tests only (beam_segments_check): an Array collects every carry-on point carveOn carves, [x, y, its line's emission index]; null, nothing.
+static var trace = null
+
+
+## Segment k, whose line is (ux, uy), was spent at distance d: it takes the carry-on over (Game Design's ruling (b)). The carry-on keeps the
+## time it began (the first spend), so it goes on at its pace, now along this line; the line before stops where it got to.
+static func _spent(b, k: int, ux: float, uy: float, d: float) -> void:
+	var t0: float = b.segThru[4] if b.segThru.size() >= THRU else b.t
+	b.segThru = PackedFloat64Array([float(k), ux, uy, d, t0])
+
+
+## The stream's carry-on (DirBeam._streamOn, while the trial's carve.through is on and the beam hasn't stopped on a body): this tick's part of
+## it, along the newest spent segment's line from where that one stopped toward lo (the old beam's length, as DirBeam._carveOn reads it), the
+## share of the way the time since the first spend gives at PACE, on the grid along its line, as _carveOn runs the straight beam's; only where
+## the stream may carve (_claim). Returns the points, each [x (wrapped), y, uy].
+static func carveOn(S: SimState, b, lo: float, dt: float) -> Array:
+	var out: Array = []
+	if b.segThru.size() < THRU:
+		return out
+	var d: float = b.segThru[3]
+	if lo <= d:
+		return out
+	var k: int = int(b.segThru[0])
+	var ux: float = b.segThru[1]
+	var uy: float = b.segThru[2]
+	var t0: float = b.segThru[4]
+	var sc: float = ceil((d + (lo - d) * clampf((b.t - dt - t0) / PACE, 0.0, 1.0)) / GRID) * GRID
+	var ce: float = d + (lo - d) * clampf((b.t - t0) / PACE, 0.0, 1.0)
+	while sc < ce:
+		var px: float = SimWrap.wrap(b.ox + ux * sc)
+		var py: float = b.oy + uy * sc
+		if _claim(S, b, px, py, k):
+			out.append([px, py, uy])
+			if trace != null:
+				trace.append([px, py, k])
+		sc += GRID
+	return out
+
+
+## May segment k carve at (x wrapped, y)? Its cell is its column of the ring (GRID wide) and its height over the untouched ground (GRID a row;
+## everything at or under that ground is row 0, so what is under one place is that place). The first segment that reaches a cell carves it,
+## and only that one carves there again (its own flight's samples, as the straight beam's): a steady stream carves its line once.
+static func _claim(S: SimState, b, x: float, y: float, k: int) -> bool:
+	var h: float = y - _base(S, x)
+	var row: int = 0 if h <= 0.0 else mini(ROWS - 1, 1 + int(floor(h / GRID)))
+	var key: int = int(floor(x / GRID)) * ROWS + row
+	var own = b.segCell.get(key, -1)
+	if own == -1:
+		b.segCell[key] = k
+		b.segCarved += 1
+		return true
+	return int(own) == k
+
+
+## The untouched ground at x (wrapped): the strip's base, as WorldTerrain.groundY reads it without the deformation, so a carve doesn't move
+## a cell.
+static func _base(S: SimState, x: float) -> float:
+	var c: float = x / SimConst.COL
+	var fi: float = floor(c)
+	var i: int = int(fi)
+	var a: float = WorldTerrain.baseAt(S, i)
+	return a + (WorldTerrain.baseAt(S, (i + 1) % SimConst.NC) - a) * (c - fi)
 
 
 ## The share of the flight from (x0, y0) to (x1, y1) (from the origin) where it first went under the ground, in 8 steps.
@@ -347,24 +445,6 @@ static func clip(b, upto: float) -> void:
 				keep.append(b.seg[o + q])
 	b.seg = keep
 	b.emitLeft = 0
-
-
-## Points every `step` units along a carving path from step() ([x0, y0, x1, y1, uy]); [] for none. Each is [x, y].
-static func along(path: Array, step: float) -> Array:
-	if path.size() < 5:
-		return []
-	var x0: float = float(path[0])
-	var y0: float = float(path[1])
-	var dx: float = SimWrap.sdx(x0, float(path[2]))
-	var dy: float = float(path[3]) - y0
-	var L: float = SimDetMath.hypot(dx, dy)
-	var out: Array = []
-	var s: float = 0.0
-	while s < L:
-		var c: float = s / maxf(L, 1e-9)
-		out.append([SimWrap.wrap(x0 + dx * c), y0 + dy * c])
-		s += step
-	return out
 
 
 static func _num(where: String, x, lo: float, hi: float) -> float:

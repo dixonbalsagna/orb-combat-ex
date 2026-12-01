@@ -7,17 +7,21 @@ extends RefCounted
 ##     only; rounded ends and a swelling heel. Never a white core: the core is the lane colour lightened, as Art's aura rule has it (core at most L* 86)
 ##   - each fighter's flavour (data/vfx/energy.json): the colour is the fighter's lane colour (so a colour-vision preset follows), the second tint a hue shift of it at the same luminance, and the
 ##     motion character (ripple wavelength and rate, edge turbulence, the heel) is his
+## A beam of the trial is drawn by its hit (beam_width.gd): the `edge` group below, with `half` its drawn half-width. The body ends exactly on it with a crisp rim band, the bright core is the fighter's own
+## share of it (`core`, 0.4 to 1.0, with his silhouette pattern) and the sheath is a faint glow just past it. With no half-width (-1) every beam is as it was.
 ## Legal fx03: the beam stays a plain straight line (nothing goes round its axis), its ripple is 2 Hz or slower with a luminance step under 10%, and its start and end flashes are the register's
 ## (SimHost.beam_flash: unchanged). Presentation only: reads the beam and its owner, draws no random number, writes nothing.
 
 const DEFAULTS: Dictionary = {
 	"beam": {
-		"default": {"width_k": 1.0, "hue_shift": 28.0, "hz": 1.0, "wavelength": 130.0, "flow": 70.0, "turb": 0.15, "heel": 0.5, "seed": 0.0, "wob_k": 1.0, "fil": 0.6, "soft_k": 1.0, "pat": 0.0, "pat_k": 0.0, "pat_a": 0.0, "pat_scale": 90.0},
-		"protagonist": {"width_k": 1.15, "hue_shift": 30.0, "hue_shift_tritan": -30.0, "hz": 1.1, "wavelength": 150.0, "flow": 80.0, "turb": 0.12, "heel": 0.7, "seed": 0.0, "wob_k": 0.9, "fil": 0.7, "soft_k": 0.9, "pat": 1.0, "pat_k": 0.03, "pat_a": 0.18, "pat_scale": 95.0},
-		"rival": {"width_k": 1.1, "hue_shift": 34.0, "hue_max": 320.0, "hz": 0.8, "wavelength": 80.0, "flow": 60.0, "turb": 0.05, "heel": 0.25, "seed": 2.1, "wob_k": 0.25, "fil": 0.9, "soft_k": 1.35, "pat": 2.0, "pat_k": 0.03, "pat_a": 0.2, "pat_scale": 64.0},
-		"rival_short": {"width_k": 0.4, "hue_shift": 34.0, "hue_max": 320.0, "hz": 0.8, "wavelength": 80.0, "flow": 60.0, "turb": 0.0, "heel": 0.1, "seed": 2.1, "wob_k": 0.0, "fil": 0.0, "soft_k": 1.35},
-		"reference": {"width_k": 0.8, "hue_shift": 12.0, "hz": 0.5, "wavelength": 160.0, "flow": 40.0, "turb": 0.04, "heel": 0.1, "seed": 5.3, "wob_k": 0.2, "fil": 0.2, "soft_k": 1.0},
+		"default": {"width_k": 1.0, "core": 0.45, "hue_shift": 28.0, "hz": 1.0, "wavelength": 130.0, "flow": 70.0, "turb": 0.15, "heel": 0.5, "seed": 0.0, "wob_k": 1.0, "fil": 0.6, "soft_k": 1.0, "pat": 0.0, "pat_k": 0.0, "pat_a": 0.0, "pat_scale": 90.0},
+		"protagonist": {"width_k": 1.15, "core": 0.5, "hue_shift": 30.0, "hue_shift_tritan": -30.0, "hz": 1.1, "wavelength": 150.0, "flow": 80.0, "turb": 0.12, "heel": 0.7, "seed": 0.0, "wob_k": 0.9, "fil": 0.7, "soft_k": 0.9, "pat": 1.0, "pat_k": 0.03, "pat_a": 0.18, "pat_scale": 95.0},
+		"rival": {"width_k": 1.1, "core": 0.46, "hue_shift": 34.0, "hue_max": 320.0, "hz": 0.8, "wavelength": 80.0, "flow": 60.0, "turb": 0.05, "heel": 0.25, "seed": 2.1, "wob_k": 0.25, "fil": 0.9, "soft_k": 1.35, "pat": 2.0, "pat_k": 0.03, "pat_a": 0.2, "pat_scale": 64.0},
+		"rival_short": {"width_k": 0.4, "core": 0.4, "hue_shift": 34.0, "hue_max": 320.0, "hz": 0.8, "wavelength": 80.0, "flow": 60.0, "turb": 0.0, "heel": 0.1, "seed": 2.1, "wob_k": 0.0, "fil": 0.0, "soft_k": 1.35},
+		"reference": {"width_k": 0.8, "core": 0.42, "hue_shift": 12.0, "hz": 0.5, "wavelength": 160.0, "flow": 40.0, "turb": 0.04, "heel": 0.1, "seed": 5.3, "wob_k": 0.2, "fil": 0.2, "soft_k": 1.0},
+		"empress": {"core": 0.4},
 	},
+	"edge": {"rim_units": 14.0, "fill": 0.62, "sheath_k": 1.2, "depth_cap": 100.0, "overhang": 24.0, "round": 0.6, "ease_ticks": 4.0, "tier_lighten": 0.03, "pat_k_u": 1.6},
 	"layers": [
 		{"k": 1.8, "px": 2.0, "alpha": 0.12, "soft": 1.0, "len_k": 0.3, "turb_k": 1.6, "lum_amp": 0.16, "sat": 2.2, "val": 0.7, "lighten": 0.0, "flow_k": 0.8, "wob": 0.22, "pat_w": 0.0},
 		{"k": 1.4, "px": 2.0, "alpha": 0.95, "soft": 0.4, "len_k": 0.26, "turb_k": 1.0, "lum_amp": 0.07, "sat": 2.0, "val": 0.88, "lighten": 0.0, "flow_k": 1.0, "wob": 0.12, "pat_w": 1.0},
@@ -130,10 +134,10 @@ static func shifted(c: Color, deg: float) -> Color:
 
 
 ## A layer's tints: the lane colour with the layer's own saturation and value (the sheath deeper, the core the lane colour itself, lightened by a tenth at most, never white), and the shifted one at the same luminance.
-static func tints(f, lane: Color, i: int, short: bool = false) -> Array:
+static func tints(f, lane: Color, i: int, short: bool = false, lift: float = 0.0) -> Array:
 	var fl: Dictionary = flavour(f, short)
 	var ly: Dictionary = layer(i)
-	var a: Color = Color.from_hsv(lane.h, clampf(lane.s * float(ly["sat"]), 0.0, 1.0), clampf(lane.v * float(ly["val"]), 0.0, 1.0)).lightened(float(ly["lighten"]))
+	var a: Color = Color.from_hsv(lane.h, clampf(lane.s * float(ly["sat"]), 0.0, 1.0), clampf(lane.v * float(ly["val"]), 0.0, 1.0)).lightened(float(ly["lighten"]) + lift)
 	a.a = 1.0
 	var deg: float = float(fl["hue_shift"])
 	if VfxAura.vision_mode == "tritan" and fl.has("hue_shift_tritan"):
@@ -144,10 +148,31 @@ static func tints(f, lane: Color, i: int, short: bool = false) -> Array:
 	return [a, b]
 
 
-## The thickness of layer i of a beam of the sim's width w, in world units, at the view's zoom z (the glow's own pixel allowance added).
-static func thickness(f, w: float, i: int, z: float, short: bool = false, length: float = -1.0) -> float:
+## One number of the `edge` group (a beam drawn by its hit).
+static func edge(key: String) -> float:
+	var g = _group("edge")
+	if g is Dictionary and g.has(key):
+		return float(g[key])
+	return float(DEFAULTS["edge"][key])
+
+
+## The share of a drawn half-width that a fighter's bright core takes: his own, held to 0.4 to 1.0 (Game Design: his flavour shapes the core, never the edge).
+static func core_share(f, short: bool = false) -> float:
+	return clampf(float(flavour(f, short).get("core", 0.45)), 0.4, 1.0)
+
+
+## The thickness of layer i of a beam of the sim's width w, in world units, at the view's zoom z (the glow's own pixel allowance added). `half`: the drawn half-width of a beam of the trial, or -1;
+## with it, neither w, the tier nor the fighter sets the outer width.
+static func thickness(f, w: float, i: int, z: float, short: bool = false, length: float = -1.0, half: float = -1.0) -> float:
 	var fl: Dictionary = flavour(f, short)
 	var ly: Dictionary = layer(i)
+	if half > 0.0:
+		if i == 1:
+			return half * 2.0      # the body: its outer edge is the hit's, exactly (no pixel allowance, no cap by length)
+		if i == 0:
+			return half * 2.0 * edge("sheath_k") + float(ly["px"]) / z
+		var core: float = half * 2.0 * core_share(f, short)
+		return minf(core, length * float(layer(1).get("len_k", 9.0))) if length > 0.0 else core
 	var th: float = w * float(ly["k"]) * float(fl["width_k"])
 	if length > 0.0:
 		th = minf(th, length * float(ly.get("len_k", 9.0)))      # a beam is never wider than a share of its own length: a short, point-blank beam is a bright thin shaft, not a block
@@ -168,10 +193,14 @@ static func new_material(layer_index: int = 0) -> ShaderMaterial:
 
 ## Everything a layer's material needs this frame. k: the beam's strength 0..1 (its own rise and fall); calm: the register refused it or reduced flashing is on (the same look at `calm.strength`
 ## and a slower rise, never a thinner beam); t: the sim's clock; length: the beam's drawn length in world units; at_heel: the firer's end is still the beam's tail.
-static func set_layer(m: ShaderMaterial, f, lane: Color, i: int, k: float, calm: bool, t: float, length: float, at_heel: bool, beam_id: float = 0.0, short: bool = false) -> void:
+static func set_layer(m: ShaderMaterial, f, lane: Color, i: int, k: float, calm: bool, t: float, length: float, at_heel: bool, beam_id: float = 0.0, short: bool = false, half: float = -1.0) -> void:
 	var fl: Dictionary = flavour(f, short)
 	var ly: Dictionary = layer(i)
-	var tt: Array = tints(f, lane, i, short)
+	var lift: float = 0.0
+	if half > 0.0 and i == 2:
+		var tier = f.get("tier") if f != null else null
+		lift = edge("tier_lighten") * clampf(float(tier) - 1.0 if tier != null else 0.0, 0.0, 3.0)      # its width reads its hit, so the tier shows in the core's light instead
+	var tt: Array = tints(f, lane, i, short, lift)
 	var calm_k: float = float(_group("calm")["strength"]) if calm else 1.0
 	m.set_shader_parameter("tint_a", tt[0])
 	m.set_shader_parameter("tint_b", tt[1])
@@ -195,3 +224,22 @@ static func set_layer(m: ShaderMaterial, f, lane: Color, i: int, k: float, calm:
 	m.set_shader_parameter("pat_k", float(fl["pat_k"]) * pw * (0.5 if calm else 1.0))
 	m.set_shader_parameter("pat_a", float(fl["pat_a"]) * pw)
 	m.set_shader_parameter("pat_scale", float(fl["pat_scale"]))
+	# a beam drawn by its hit: the body's silhouette is the hit's and nothing moves it (no wobble, no cut by the pattern), with a crisp rim band on it; the core takes his silhouette in full
+	var by_edge: bool = half > 0.0
+	var half_u: float = thickness(f, 0.0, i, 1.0, short, -1.0, half) * 0.5 if by_edge else 0.0
+	m.set_shader_parameter("by_lat", 1.0 if by_edge else 0.0)
+	m.set_shader_parameter("rim", clampf(edge("rim_units") / half, 0.04, 0.35) if by_edge and i == 1 else 0.0)
+	m.set_shader_parameter("fill", edge("fill") if by_edge and i == 1 else 1.0)
+	m.set_shader_parameter("round_u", half_u * edge("round"))
+	if by_edge:
+		# his pattern grows with the beam, so a wide one is a few large cells and not a string of small ones
+		if i > 0:
+			m.set_shader_parameter("pat_scale", maxf(float(fl["pat_scale"]), half_u * edge("pat_k_u")))
+		if i == 1:
+			m.set_shader_parameter("wob", 0.0)
+			m.set_shader_parameter("pat_a", 0.0)
+		elif i == 0:
+			m.set_shader_parameter("wob", float(ly["wob"]) * float(fl["wob_k"]) * 0.3)
+		else:
+			m.set_shader_parameter("pat", float(fl["pat"]))
+			m.set_shader_parameter("pat_a", float(fl["pat_a"]))

@@ -102,7 +102,7 @@ jobs:
           start=$(date +%s)
           code=0
           if [ "${MODE}" = "counted-one" ]; then export ORB_READING_MODE=counted ORB_READING_MATCHES=1 ORB_READING_ANY_COUNT=1; else export ORB_READING_MODE=trial; fi
-          printf '\ny\n' | DISPLAY=:99 ORB_READING_FRAMES="${TICKS}" timeout 11000 sh "${RUNNER_TEMP}/drive/RUN-READING.sh" > "${RUNNER_TEMP}/out/kit.txt" 2>&1 || code=$?
+          printf '\ny\n' | DISPLAY=:99 ORB_FIRST_START_WAIT=20 ORB_READING_FRAMES="${TICKS}" timeout 11000 sh "${RUNNER_TEMP}/drive/RUN-READING.sh" > "${RUNNER_TEMP}/out/kit.txt" 2>&1 || code=$?
           kill "${desk_pid}" 2>/dev/null || true
           cat "${RUNNER_TEMP}/out/kit.txt"
           echo "the kit ended with ${code} after $(( $(date +%s) - start )) s" | tee -a "${RUNNER_TEMP}/out/run.txt"
@@ -124,6 +124,10 @@ jobs:
           # sizes and colour counts of five pictures of the match. Numbers only: no picture is kept.
           mapfile -t all < <(find "${frames}" -name 'frame*.png' | sort)
           n=${#all[@]}
+          # RL-324: one size, 1280 by 800, from the first frame (the list of modes) on
+          first=$(identify -format '%wx%h' "${all[0]}")
+          echo "first frame: ${first}" | tee -a "${RUNNER_TEMP}/out/run.txt"
+          [ "${first}" = "1280x800" ]
           for i in 3 5 6 7 9; do
             echo "frame at $(( i * 10 ))%: $(identify -format '%wx%h, %k colours, mean %[fx:mean]' "${all[$(( n * i / 10 ))]}")" | tee -a "${RUNNER_TEMP}/out/run.txt"
           done
@@ -150,9 +154,9 @@ jobs:
         run: |
           anchor=()
           if [ "${MODE}" = "counted-one" ]; then
-            frame=$(sed -nE 's/.*step: player one handed to the computer \(frame ([0-9]+),.*/\1/p' "${RUNNER_TEMP}/out/kit.txt" | sed -n 1p)
-            tick=$(sed -nE 's/.*both computer-driven from tick ([0-9]+),.*/\1/p' "${RUNNER_TEMP}/out/events.txt" | sed -n 1p)
-            if [ -n "${frame}" ] && [ -n "${tick}" ]; then anchor=(--anchor "${frame}:${tick}"); fi
+            # the match's first tick is about the frame at which Escape closed the How to Play card (to within one step of the script's polling)
+            frame=$(sed -nE 's/.*step: Escape changed the picture \(sent [0-9]+ time\(s\)\) \(frame ([0-9]+),.*/\1/p' "${RUNNER_TEMP}/out/kit.txt" | sed -n 1p)
+            if [ -n "${frame}" ] && grep -q '^match 1: seed ' "${RUNNER_TEMP}/out/events.txt"; then anchor=(--anchor "${frame}:0"); fi
           fi
           # numbers only, into the log and the summary: no frame, clip or program is kept (RL-299)
           node tools/flash/events.mjs "${RUNNER_TEMP}/out/analysis.json" "${anchor[@]}" | tee "${RUNNER_TEMP}/out/where.txt"

@@ -167,6 +167,17 @@ static func _total(A, guard: bool) -> float:
 	return DirBeamMove.hitDamage(A, (200.0 if guard else 230.0) * DirBeam.sigDamageMul())
 
 
+## carve.structMul: how much harder the trial beam bites structures than the old beam's tier number (times its variant's own). One value a tier,
+## 1 to 4, read at the firer's tier when it fires, as the beam's other tier numbers are. Game Design's ruling (c) (wave1-balance-read.md
+## section 6 item 6): a trial beam bites like the old beam at the same tier, so its carve a beam is the old beam's; a single number is one
+## for every tier.
+static func structMul(A) -> float:
+	var m = carveCfg().get("structMul", 1.0)
+	if m is Array:
+		return float(m[DirBeam._tierIx(A)])
+	return float(m)
+
+
 static func fire(S: SimState, A, st: int) -> void:
 	var D = DirBrawl.rivalOf(S, A)
 	var ox: float = A.x
@@ -176,7 +187,7 @@ static func fire(S: SimState, A, st: int) -> void:
 	var stop: float = _groundStop(S, ox, oy, float(d[0]), float(d[1]), full)
 	DirBeam.fireBeam(S, A, ox, oy, float(d[0]), float(d[1]), stop, String(DirData.sigRow(DirData.sigKeyAt(D.x)).name) if bool(carveCfg().get("variant", false)) else "")   # (carve.variant: the biome under him picks it, as the old signature's)
 	var b = S.beams[S.beams.size() - 1]
-	b.sf *= float(carveCfg().get("structMul", 1.0))   # carve.structMul: the trial beam bites structures this much harder, times its variant's own (Game Design, 2026-11-30)
+	b.sf *= structMul(A)   # carve.structMul: the trial beam bites structures this much harder, times its variant's own (Game Design, 2026-11-30), one value a tier
 	_s(A, FB, 1 if _firesBack(S, A, b) else 0)   # power.fireBackMatches: this beam answers one of his rival's
 	b.sv = speed(st) * SimConst.DT
 	b.hw = half(st)
@@ -489,7 +500,9 @@ static func _clashCheck(S: SimState) -> void:
 	D.state = "locked"
 	DirExchange.install(S, ex)
 	meetMid = mid
+	DirBeam.fbStart = firedBack(A) or firedBack(D)   # fireback-draws: a trial beam fired back at a trial beam; a plain air meet keeps the full power
 	DirBeam.startClash(S, ex, "", 0.0)
+	DirBeam.fbStart = false
 	meetMid = -1.0
 	var dur: float = S.game.clash.dur if S.game.clash != null else 4.0
 	bA.life = bA.t + dur

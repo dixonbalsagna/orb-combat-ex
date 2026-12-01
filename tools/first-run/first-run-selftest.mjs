@@ -1,11 +1,11 @@
 // Self-test of the pure parts of tools/first-run/first-run.mjs (Tools, 2026-11-23). node tools/first-run/first-run-selftest.mjs
 // What it cannot test: the window half (window.ps1 against a game window), which is unproven until the first click. It checks that the file parses, that every key the steps use is one the helper knows, and that
-// the script never presses through the flashing-effects warning (no key step before the human step, no bypass word on the command line).
+// the script never presses through the flashing-effects warning (before the person's step only the mode choice, on a window big enough to show the list first; nothing at all if nobody starts; no bypass word).
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { xdotoolKeys, refusal, timeline, ownLines, dataFiles, matchInData } from './linux-numbers.mjs';
-import { parseFps, fpsStats, parseLoad, sizesFor, stepProblems, reportText, ownProfile, offeredByBuild } from './first-run.mjs';
+import { parseFps, fpsStats, parseLoad, sizesFor, stepProblems, reportText, ownProfile, offeredByBuild, startedIn, keysFor } from './first-run.mjs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -45,12 +45,27 @@ check('a comma list picks rows in order', sizesFor(table, 'medium, default').map
 const steps = JSON.parse(readFileSync(join(HERE, 'steps.json'), 'utf8'));
 check('the steps file has no problems', stepProblems(steps).length === 0, stepProblems(steps).join('; '));
 check('a bad key, a repeated id and a step with no id are named', stepProblems({ steps: [{ id: 'a', keys: ['F13'] }, { id: 'a' }, {}] }).length === 3);
-check('the flashing-effects warning is a person\'s step and comes first: no key is pressed before it', steps.steps[0].human && !(steps.steps[0].keys || []).length && steps.steps.findIndex((s) => (s.keys || []).length) > 0);
+const person = steps.steps.findIndex((s) => s.human);
+const before = steps.steps.slice(0, person);
+check('the first screen is looked at before any key, and before the person\'s step the only key is one Enter (Against the computer) on a window of at least 1280 by 720', steps.steps[0].id === 'mode-list' && !(steps.steps[0].keys || []).length && person > 0 && before.flatMap((s) => s.keys || []).join() === 'ENTER' && before.filter((s) => (s.keys || []).length).every((s) => s.needsWindow && s.needsWindow[0] >= 1280 && s.needsWindow[1] >= 720), JSON.stringify(before));
+check('the warning is a person\'s to press: their step waits for a started match and presses no key on a person\'s PC', steps.steps[person].until === 'started' && !(steps.steps[person].keys || []).length && /I understand, start/.test(steps.steps[person].human) && (steps.steps[person].ciKeys || []).join() === 'UP,UP,ENTER');
+const warn = steps.steps.find((s) => s.id === 'warning');
+check('on a small or unmeasured window no key is pressed before the person (the warning may be the first screen)', keysFor(warn, { started: null, window: [1152, 648] }).keys.length === 0 && keysFor(warn, { started: null, window: null }).keys.length === 0 && /1152x648/.test(keysFor(warn, { started: null, window: [1152, 648] }).why) && keysFor(warn, { started: null, window: [1920, 1080] }).keys.join() === 'ENTER');
+check('if nobody starts the match, no step presses any key', steps.steps.every((s) => keysFor(s, { started: false, window: [1920, 1080] }).keys.length === 0) && steps.steps.filter((s) => (s.keys || []).length).every((s) => s.id === 'warning' || keysFor(s, { started: true, window: [1920, 1080] }).keys.length > 0));
+check('a match counts as started only when the game has saved its menu choices', startedIn('{"howto_seen":true,"pad_tip_seen":true,"menu":{"mode":"solo"}}') && !startedIn('{"howto_seen":true,"pad_tip_seen":true}') && !startedIn('{"menu":"x"}') && !startedIn('{"menu":') && !startedIn(''));
+{
+  const hud = readFileSync(join(HERE, '..', '..', 'ui', 'hud', 'ui_hud.gd'), 'utf8').split('\r').join('');
+  const writes = hud.match(/UiPrefs\.set_value\("menu"/g) || [];
+  const start = /\nfunc _menu_start\(\)[^\n]*\n(?:(?!\nfunc )[\s\S])*?UiPrefs\.set_value\("menu"/.test(hud);
+  check('the game still saves the menu choices only at Start (ui_hud.gd _menu_start), which is what the run waits for', writes.length === 1 && start, 'writes ' + writes.length + ', in _menu_start ' + start);
+}
+check('the planet size keys press nothing that starts a match', sizesFor(table, 'all').flatMap((x) => x.keys).every((k) => k !== 'ENTER' && k !== 'SPACE'));
+check('a person\'s step without "until", a bad ciKey and a bad window size are named', stepProblems({ steps: [{ id: 'a', human: 'h' }, { id: 'b', ciKeys: ['F13'] }, { id: 'c', needsWindow: [1] }] }).length === 3);
 const src = readFileSync(join(HERE, 'first-run.mjs'), 'utf8');
 check('no bypass word is put on the program\'s command line (a locked build honours none, and the warning must show)', !/['"`]--?(nonotice|flashcap|study|shot|bench)\b/.test(src.replace(/\/\/.*$/gm, '').replace(/`--frames=\$\{frames\}`/g, '')), 'a bypass word in the source');
 check('the headless run is ended by --frames and nothing else; the window run is not given --frames', /headless \? \[`--frames=\$\{frames\}`\] : \[\]/.test(src));
 const ps = readFileSync(join(HERE, 'window.ps1'), 'utf8');
-check('the window helper knows every key the steps use', steps.steps.flatMap((s) => s.keys || []).every((k) => new RegExp(`\\b${k} = 0x`).test(ps)));
+check('the window helper knows every key the steps use', steps.steps.flatMap((s) => [...(s.keys || []), ...(s.ciKeys || [])]).every((k) => new RegExp(`\\b${k} = 0x`).test(ps)));
 check('the helper names nothing but the process it is given (no process search by name, no kill)', !/Get-Process\s+-Name|Stop-Process|taskkill/i.test(ps));
 const r = reportText({ date: '2026-11-23', build: { version: '0.1.1', commit: 'abc1234', date: '2026-11-23' }, machine: { cpu: 'A CPU', gpu: 'A GPU', ramGb: 32, os: 'Windows 11' }, window: '1280x720', runs: [
   { size: 'default', steps: [{ id: 'notice', what: 'w', ok: true, detail: 'the picture changed', still: '00.png' }, { id: 'pause', what: 'p', ok: false, detail: 'no still' }], fps: st, load: ld, loading: { firstPictureS: 4.2 }, closed: true, wallS: 100 },
@@ -58,8 +73,9 @@ const r = reportText({ date: '2026-11-23', build: { version: '0.1.1', commit: 'a
 check('the report says what failed, what was waiting, and gives the numbers', /1 step\(s\) did not go as planned/.test(r) && /Not run: /.test(r) && /4\.2 s/.test(r) && /FAILED: no still/.test(r) && /pair bake 244 ms/.test(r) && /closed: yes, by itself/.test(r), r);
 check('a headless report says its frame rates are not a window\'s', /NOT a window's/.test(reportText({ date: 'd', build: {}, machine: { cpu: 'c', gpu: '', ramGb: 1, os: 'o' }, window: null, runs: [{ size: 'default', steps: [{ id: 'x', ok: null }], fps: st, load: ld, loading: {}, closed: true, wallS: 1, headless: true }] })));
 const ln = readFileSync(join(HERE, 'linux-numbers.mjs'), 'utf8');
-check('every key steps.json uses has an xdotool name', xdotoolKeys(steps.steps.flatMap((s) => s.keys || [])).every(Boolean) && xdotoolKeys(['ENTER', 'P', 'UP']).join() === 'Return,p,Up');
+check('every key steps.json uses has an xdotool name', xdotoolKeys(steps.steps.flatMap((s) => [...(s.keys || []), ...(s.ciKeys || [])])).every(Boolean) && xdotoolKeys(['ENTER', 'P', 'UP']).join() === 'Return,p,Up');
 check('the Linux numbers script presses keys only on a CI runner with a virtual display the workflow started (RL-270: never on a person screen)', refusal({}) !== '' && refusal({ GITHUB_ACTIONS: 'true', DISPLAY: ':99' }) !== '' && refusal({ GITHUB_ACTIONS: 'true', DISPLAY: ':99', FIRST_RUN_VIRTUAL_DISPLAY: '1' }) === '' && refusal({ GITHUB_ACTIONS: 'true', FIRST_RUN_VIRTUAL_DISPLAY: '1' }) !== '' && refusal({ DISPLAY: ':0', FIRST_RUN_VIRTUAL_DISPLAY: '1' }) !== '');
+check('on the runner the person\'s step presses its ciKeys, nothing else', /s\.human \? \(s\.ciKeys \|\| \[\]\) : \(s\.keys \|\| \[\]\)/.test(ln));
 check('it takes no still, video or capture, and adds no bypass word or flag to the program (RL-270 conditions 1 and 3)', !/import -window|xwd|scrot|ffmpeg|screenshot|--shot|--frames|--bench|nonotice|flashcap|study|get_image/i.test(ln.replace(/\/\/.*$/gm, '')));
 check('the frame-rate timeline buckets by ten seconds', timeline(Array.from({ length: 25 }, (_, i) => ({ fps: i < 10 ? 2 : 20 })), 10).map((b) => b.mean).join() === '2,20,20' && timeline([], 10).length === 0);
 const NLN = String.fromCharCode(10);

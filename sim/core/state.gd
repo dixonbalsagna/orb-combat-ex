@@ -802,6 +802,9 @@ class Beam:
 	var segTop: bool = false     # ... the move's top stage (the slower turn)
 	var fpx: float = 0.0         # ... the front where the last step found it (the meeting test's sweep)
 	var fpy: float = 0.0
+	var segCell: Dictionary = {}   # ... (stream-carve) the places it has carved, cells of SimBeamSeg.GRID: key -> the segment that carved it first, in the order carved
+	var segCarved: int = 0       # ... how many places
+	var segThru := PackedFloat64Array()   # ... its carry-on past the stop: the newest spent segment and when the carry-on began (SimBeamSeg.THRU)
 
 
 ## An energy blast in flight (sim/core/shots.gd). Timers are whole live ticks.

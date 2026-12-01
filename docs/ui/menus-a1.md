@@ -24,6 +24,8 @@ The picks are read from `data/fighters/roster.json` (the practice dummy, role "r
 
 Where the Rail is usable (a window of at least 1000 by 600, 1.3 to 1, no touch) **and both pages fit** (the HUD asks the plans at the time the menu opens; the list with Back and Quit needs about 720 pixels of height); otherwise the single card of before is the start menu, with no list. A touch screen keeps it (ADR 0011).
 
+The single screen has Quit too (2026-11-30; docs/ui/start-menu.md): the card on a touch screen or a small window, and the rail form on a window too short for the list of modes. If a screen stops being one the Rail lays out while the list or the setup is open (a touch, a narrower window), the single screen is drawn and **its** rows are the ones keys and pad walk; the page is kept and comes back with the Rail. Before this it drew the card and kept the list's rows underneath.
+
 ## 6. Not built here
 
 - The planet key from the menu (A-WORLD-01) needs World's value for the round planet; the window row (A-PERF-08) needs Rendering's definitions; the report and "Save this match" rows follow Tools' hook (A-UI-02). Each is listed in the report's NEEDS FROM EP.

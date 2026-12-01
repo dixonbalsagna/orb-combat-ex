@@ -78,6 +78,8 @@ var tug: Dictionary = {}         # the beam struggle (Encounter's beam_struggle,
 const TUG_MARK_LIFE := 0.45      # seconds a surge or a stray mark stays at the meeting point
 ## The cue caption (the accessibility option edge_captions): {text, left} where `left` is seconds, or -1 until the cue ends. The HUD draws it only when the option is on.
 var caption: Dictionary = {}
+## The Captions setting's lines for sounds (UiSoundCaptions); the HUD switches them on with the setting.
+var sounds := UiSoundCaptions.new()
 
 
 func _cap(text: String, secs: float) -> void:
@@ -142,6 +144,7 @@ func reset() -> void:
 	hint = {}
 	tug = {}
 	alert = {}
+	sounds.reset()
 	beats = {}
 	match_over = false
 	no_contest = false
@@ -293,6 +296,9 @@ func consume(e) -> void:
 				m.brink_age = 0.0
 				_pop(m, UiLook.CROWN_HOLD_MAJOR)
 				_card(m.slot, "brink", UiData.t("card.brink"), "", "", -1, "state", PRIO_BREAK)
+				var br: Dictionary = UiSoundCaptions.rule_by_id("brink")
+				if not br.is_empty():
+					sounds.offer("brink.%d" % m.slot, UiSoundCaptions.words(br, m.name, 0), br)   # the same line as Audio's call for it, when that is on
 		"intro_start":
 			intro_active = true
 			intro_kind = ""
@@ -1612,6 +1618,7 @@ func advance(dt: float) -> void:
 		elif float(tug["age"]) > 12.0:
 			tug = {}   # an end cue that never came: the struggle does not stay drawn
 			_cap("", 0.0)
+	sounds.advance(sdt)
 	if not caption.is_empty() and float(caption["left"]) >= 0.0:
 		caption["left"] = float(caption["left"]) - sdt
 		if float(caption["left"]) <= 0.0:

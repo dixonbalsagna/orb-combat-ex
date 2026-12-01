@@ -232,6 +232,10 @@
       "schema": "ui-terms.schema.json"
     },
     {
+      "match": "ui/data/sound_captions.json",
+      "schema": "ui-sound-captions.schema.json"
+    },
+    {
       "match": "data/fight/mood.json",
       "schema": "fight-mood.schema.json"
     },

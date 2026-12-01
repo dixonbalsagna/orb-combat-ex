@@ -48,6 +48,9 @@ func _init() -> void:
 	_glow.material_override = _glow_mat
 	_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_glow)
+	# the planet's placement draws them away from their flat bounds (shaders/clash_core.gdshaderinc)
+	_glow.extra_cull_margin = VfxBeamStream.CULL_PAD
+	_air.extra_cull_margin = VfxBeamStream.CULL_PAD
 	add_child(_trial)
 	visible = false
 
@@ -103,7 +106,11 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
 		_bursts.clear()
 		_seen.clear()
 	# The shine is drawn in front of the beams but keeps clear of their strip through the point, which widens as the heads flare: it lies on the air beside the pressed heads, never over them (`strip_k` 0 puts it over again)
-	var bw: float = (26.0 + maxf(float(c.A.tier), float(c.D.tier)) * 8.0) * 1.25
+	# a struggle of two beams of the trial is drawn by their counted widths (beam_width.gd); any other by the tier
+	var ha: float = VfxBeamWidth.clash_half(S, c, 0, S.T)
+	var hd: float = VfxBeamWidth.clash_half(S, c, 1, S.T)
+	var by_hit: bool = ha > 0.0 and hd > 0.0
+	var bw: float = maxf(ha, hd) * 1.45 if by_hit else (26.0 + maxf(float(c.A.tier), float(c.D.tier)) * 8.0) * 1.25
 	var strip_hw: float = bw * (1.0 + 0.8 * VfxClashLook.pp("flare_k") * ck) / R
 	var screen: bool = uses_screen(quality)
 	_air.material_override = _air_full if screen else _air_lite
@@ -170,9 +177,17 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
 	VfxBeamStruggle.press_seed = [seed_v, seed_v + 7.3]
 	# the beam trial: the knot, the beads and the strokes, in the beams' own space (this node stands at the meeting point, scaled by R, so the batch undoes that)
 	_trial.transform = Transform3D(Basis().scaled(Vector3.ONE / R), -position / R)
-	var wa: float = VfxBeamLook.thickness(c.A, (26.0 + c.A.tier * 8.0) * (sk.width_k(0) if on_struggle else 1.0), 1, z, false, a_pos.distance_to(m)) * 0.5
-	var wd: float = VfxBeamLook.thickness(c.D, (26.0 + c.D.tier * 8.0) * (sk.width_k(1) if on_struggle else 1.0), 1, z, false, d_pos.distance_to(m)) * 0.5
-	_trial.draw_trial(hub.struggle_trial if hub != null else null, a_pos, d_pos, m, mz, wa, wd, sa, sd, lead, S.T, soft, z)
+	var pa: float = sk.width_k(0) if on_struggle else 1.0
+	var pd: float = sk.width_k(1) if on_struggle else 1.0
+	var wa: float = VfxBeamLook.thickness(c.A, (26.0 + c.A.tier * 8.0) * pa, 1, z, false, a_pos.distance_to(m)) * 0.5
+	var wd: float = VfxBeamLook.thickness(c.D, (26.0 + c.D.tier * 8.0) * pd, 1, z, false, d_pos.distance_to(m)) * 0.5
+	var knot_w: float = -1.0
+	if by_hit:
+		# the beads and strokes ride the bright cores; the knot is sized by the wider edge
+		wa = ha * pa * VfxBeamLook.core_share(c.A)
+		wd = hd * pd * VfxBeamLook.core_share(c.D)
+		knot_w = maxf(ha * pa, hd * pd)
+	_trial.draw_trial(hub.struggle_trial if hub != null else null, a_pos, d_pos, m, mz, wa, wd, sa, sd, lead, S.T, soft, z, knot_w)
 	_end = {"S": S, "T": S.T, "x": SimWrap.wrap(c.A.x + SimWrap.sdx(c.A.x, c.D.x) * mid), "y": m.y, "z": position.z, "R": R, "strength": strength, "A": c.A, "D": c.D, "strip": strip_hw}
 	last = {"a": sa, "d": sd, "lead": lead, "knot": knot, "radius": R, "screen": screen, "bursts": live.size(), "soft": soft, "strength": strength, "ring_hz": ring_hz, "front_hz": front_hz}
 

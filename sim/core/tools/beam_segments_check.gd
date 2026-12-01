@@ -9,6 +9,11 @@ extends SceneTree
 ##   - a turned beam: its aim turns at most 24 degrees a second (12 at the top stage), and not at all with the stick at rest; every segment
 ##     flies straight (the same velocity every tick, moved by exactly it); the bend shows in the segment positions
 ##   - the segment count never exceeds the cap (60) or the hold, in every row and in computer matches
+##   - the carve (stream-carve): a steady stream carves the ground and the buildings as the trial's straight beam does, fired the same way;
+##     a held stream's impact keeps its looks (the dust) every tick of the hold, over the places it has carved already (not their damage);
+##     a turned stream's carry-on past the stop is one line, the newest spent segment's, not a fan (Game Design's ruling (b));
+##     a stream bent through a tower damages it, where the same stream held steady passes over it and leaves it whole; the places it has
+##     carved and its spent segments carving on are in the gameplay hash
 ##   - a computer match with the stream on replays bit for bit through text
 ## The helpers follow Encounter's beam_trial_check.gd (the two in the air, the stick beam's intents).
 ##   godot --headless --path . --script res://sim/core/tools/beam_segments_check.gd [-- --ci]
@@ -228,6 +233,139 @@ func _turned(stage: int, steer: int) -> Dictionary:
 	return out
 
 
+## stream-carve: what a carve changes, now: the ground's deformation, every building's hp, how many stand, the trees standing.
+func _snap(S: SimState) -> Dictionary:
+	var hp := PackedFloat64Array()
+	var up: int = 0
+	for b in S.buildings:
+		hp.append(b.hp)
+		if b.alive:
+			up += 1
+	var tr: int = 0
+	for t in S.trees:
+		if t.alive:
+			tr += 1
+	return {"deform": S.deform.duplicate(), "hp": hp, "up": up, "trees": tr}
+
+
+## Between two snaps: the ground moved (the sum over its columns), the hp the buildings lost, buildings fallen, trees lost.
+func _delta(a: Dictionary, b: Dictionary) -> Dictionary:
+	var dd: float = 0.0
+	for i in range(a.deform.size()):
+		dd += absf(float(b.deform[i]) - float(a.deform[i]))
+	var dh: float = 0.0
+	for i in range(a.hp.size()):
+		dh += maxf(0.0, float(a.hp[i]) - float(b.hp[i]))
+	return {"ground": dd, "hp": dh, "fell": int(a.up) - int(b.up), "trees": int(a.trees) - int(b.trees)}
+
+
+## Where the carve rows stand (seed 11's planet): the tallest building on the fight's plane that a blast may reach, with A's place `back` units before it at the height
+## `over` above the ground there, or at the roof's height (over < 0) with air under him. {} when there is none at least minH tall.
+func _site(back: float, over: float, minH: float) -> Dictionary:
+	var S: SimState = _air(3000.0, 1200.0, true)
+	var best: Dictionary = {}
+	for i in range(S.buildings.size()):
+		var b = S.buildings[i]
+		if not b.alive or WorldSettle.noTarget(b.landmark) or WorldStructures.dz(b) > WorldStructures.Z_REACH:   # on the fight's plane, where a blast reaches
+			continue
+		var h: float = WorldStructures.curH(b)
+		var top: float = WorldStructures.baseY(S, b) + h
+		var ax: float = SimWrap.wrap(b.x - back)
+		var g: float = WorldTerrain.groundY(S, ax)
+		var ay: float = g + over if over >= 0.0 else top
+		if h < minH or ay < g + 300.0 or (not best.is_empty() and h <= float(best.h)):
+			continue
+		best = {"bi": i, "x": b.x, "h": h, "top": top, "ax": ax, "ay": ay}
+	SimCore.dispose(S)
+	return best
+
+
+## A put at (ax, ay) and held there a moment; his rival 3,000 behind him and 1,200 above, out of the beam's way, so it touches nobody and the
+## carve's length (the distance to him plus the overshoot) holds still.
+func _place(S: SimState, ax: float, ay: float) -> void:
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for _k in range(20):
+		A.x = SimWrap.wrap(ax)
+		A.y = ay
+		D.x = SimWrap.wrap(ax - 3000.0)
+		D.y = ay + 1200.0
+		for f in S.fighters:
+			f.vx = 0.0
+			f.vy = 0.0
+		_step(S, SimIntent.new(), SimIntent.new())
+	_ev.clear()
+
+
+## A fires a stage-`stage` beam thrown at sector `throw` (11.25 degrees a sector) from the site, then steers toward `steer` (0 holds the
+## course); the stream on or off. What the carve changed, from the fire until the beam is gone, and the site's building's hp lost. With
+## `poke`, once the stream has carved: does the gameplay hash read its carved places and its spent segments carving on?
+func _carveRun(seg: bool, site: Dictionary, stage: int, throw: int, steer: int, poke: bool = false, trace: bool = false) -> Dictionary:
+	var S: SimState = _air(3000.0, 1200.0, seg)
+	SimBeamSeg.trace = [] if trace else null
+	_place(S, float(site.ax), float(site.ay))
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	var tb = S.buildings[int(site.bi)]
+	var hp0: float = tb.hp
+	var holdT: int = int(DirBeamMove.cfg().stageTicks[stage - 1]) + 2
+	var r := {"fired": false, "segs": false, "deg0": 0.0, "deg1": 0.0, "cells": 0, "pokeCell": false, "pokeThru": false, "touched": false, "holdTicks": 0, "holdDust": 0}
+	var before: Dictionary = _snap(S)
+	for t in range(holdT + 400):
+		var a := _beam(S, A, D, t, holdT, steer)
+		if t <= holdT:
+			a.rsAim = throw
+		_step(S, a, SimIntent.new())
+		var dustNow: bool = false
+		for e in _ev:
+			if e[1] == "cue" and (e[2] == "beam_touch" or e[2] == "beam_inside"):
+				r.touched = true
+			elif e[1] == "dust":
+				dustNow = true
+		_ev.clear()
+		var b = null
+		for x in S.beams:
+			if x.A == A:
+				b = x
+		if b == null:
+			if bool(r.fired) and t > holdT:
+				break
+			continue
+		var ux: float = b.aimX if b.segOn else b.ux
+		var uy: float = b.aimY if b.segOn else b.uy
+		if not bool(r.fired):
+			r.deg0 = atan2(uy, ux) * 180.0 / PI
+		r.fired = true
+		r.segs = b.segOn
+		r.ox = b.ox
+		r.oy = b.oy
+		r.deg1 = atan2(uy, ux) * 180.0 / PI
+		if b.segOn:
+			r.cells = b.segCarved
+			if b.emitLeft > 0 and b.seg.size() >= SimBeamSeg.STRIDE and b.seg[4] > 0.0:   # pouring, its first segment spent: the hold's impact
+				r.holdTicks += 1
+				if dustNow:
+					r.holdDust += 1
+			if poke and not bool(r.pokeThru) and b.segCarved > 0 and b.segThru.size() > 0:
+				var h0: String = String(SimHash.stateHash(S).gameplay)
+				b.segCell[-7] = 99
+				var h1: String = String(SimHash.stateHash(S).gameplay)
+				b.segCell.erase(-7)
+				b.segThru.append_array(PackedFloat64Array([99.0, 1.0, 0.0, 0.0, 0.0]))
+				var h2: String = String(SimHash.stateHash(S).gameplay)
+				b.segThru = b.segThru.slice(0, b.segThru.size() - SimBeamSeg.THRU)
+				var h3: String = String(SimHash.stateHash(S).gameplay)
+				r.pokeCell = h1 != h0 and h3 == h0
+				r.pokeThru = h2 != h0 and h3 == h0
+	r.merge(_delta(before, _snap(S)))
+	r.trace = SimBeamSeg.trace if trace else []
+	SimBeamSeg.trace = null
+	r.towerLost = hp0 - tb.hp
+	r.towerUp = tb.alive
+	SimCore.dispose(S)
+	return r
+
+
 ## A computer match on the arena with the trial and the stream on, recorded and played back through text: [ok, segment beams seen].
 func _replay(seed: int) -> Array:
 	var R := SimCore.createSim()
@@ -299,6 +437,44 @@ func _run_all() -> void:
 	ok(int(plain.crooked) == 0 and int(top.crooked) == 0, "every segment flies straight: the same velocity each tick, moved by exactly it (%d and %d off)" % [int(plain.crooked), int(top.crooked)])
 	var want: float = rateP * float(int(plain.steps))
 	ok(absf(float(plain.bend) - want) <= rateP * 2.0 and float(plain.bow) > float(plain.hw), "the bend shows in the segment positions: front and tail %.1f deg apart (the pour's turn, %.1f), the chain %.0f units off its chord (more than its half-width %.0f)" % [float(plain.bend), want, float(plain.bow), float(plain.hw)])
+	# --- the carve (stream-carve)
+	var low: Dictionary = _site(1600.0, 600.0, 200.0)   # 600 over the ground 1,600 before a building: thrown 22.5 degrees down, it meets the ground short of it, then carves on under it
+	if low.is_empty():
+		ok(false, "the carve rows found a building on seed 11's planet to stand by")
+	else:
+		var line: Dictionary = _carveRun(false, low, 3, 30, 0)
+		var steady: Dictionary = _carveRun(true, low, 3, 30, 0, true)
+		print("      carve, fired 22.5 degrees down 1,600 before a building %.0f tall: the trial's straight beam moved the ground %.0f, took %.0f hp, felled %d, trees %d; the steady stream %.0f, %.0f, %d, %d (%d places; thrown at %.1f deg, %.1f at its end; touched anyone: %s %s)" % [float(low.h), float(line.ground), float(line.hp), int(line.fell), int(line.trees), float(steady.ground), float(steady.hp), int(steady.fell), int(steady.trees), int(steady.cells), float(steady.deg0), float(steady.deg1), str(line.touched), str(steady.touched)])
+		var gOk: bool = float(line.ground) > 0.0 and absf(float(steady.ground) - float(line.ground)) <= 0.05 * float(line.ground)
+		var hOk: bool = float(line.hp) > 0.0 and absf(float(steady.hp) - float(line.hp)) <= 0.05 * float(line.hp)
+		ok(bool(steady.segs) and not bool(line.segs) and gOk and hOk and absf(float(steady.fell) - float(line.fell)) <= 1.0, "a steady stream carves as the trial's straight beam fired the same way: the ground moved %.0f against %.0f, %.0f hp against %.0f (both within 5%%), %d buildings felled against %d" % [float(steady.ground), float(line.ground), float(steady.hp), float(line.hp), int(steady.fell), int(line.fell)])
+		ok(int(steady.holdTicks) > 10 and int(steady.holdDust) * 10 >= int(steady.holdTicks) * 9, "a held stream's impact keeps its looks every tick, as before the carve (dust on %d of the hold's %d ticks after its first segment was spent)" % [int(steady.holdDust), int(steady.holdTicks)])
+		# Game Design's ruling (b): a stage 5 stream thrown 22.5 degrees down, then steered up toward 22.5 while it pours (its whole pour 1.3 s), so its
+		# later lines meet the ground farther out or not at all: a carry-on along each of them would fan out over new ground and air
+		var fan: Array = []
+		for st in [2, 0]:
+			var tr: Dictionary = _carveRun(true, low, 5, 30, st, false, true)
+			var lo: float = 1e9
+			var hi: float = -1e9
+			var lines: Dictionary = {}
+			for q in tr.trace:
+				var a: float = atan2(float(q[1]) - float(tr.oy), SimWrap.sdx(float(tr.ox), float(q[0]))) * 180.0 / PI
+				lo = minf(lo, a)
+				hi = maxf(hi, a)
+				lines[int(q[2])] = true
+			fan.append({"turn": absf(float(tr.deg1) - float(tr.deg0)), "spread": (hi - lo) if tr.trace.size() > 0 else 0.0, "n": tr.trace.size(), "lines": lines.size()})
+		var cap: float = SimBeamSeg.turnPlain * (SimBeamSeg.PACE + 2.0 * SimConst.DT)   # what the aim can turn while the carry-on runs, and two ticks
+		print("      carry-on: steered up, the stream turned %.1f deg and its carry-on spanned %.2f deg (%d points over %d lines); held, %.1f and %.2f (%d points over %d lines)" % [float(fan[0].turn), float(fan[0].spread), int(fan[0].n), int(fan[0].lines), float(fan[1].turn), float(fan[1].spread), int(fan[1].n), int(fan[1].lines)])
+		ok(float(fan[0].turn) >= 15.0 and float(fan[0].spread) <= cap and float(fan[0].spread) * 3.0 < float(fan[0].turn) and float(fan[1].spread) < 0.01 and int(fan[0].n) > 0 and absf(float(fan[0].n) - float(fan[1].n)) <= 0.25 * float(fan[1].n), "a turned stream's carry-on is one line, not a fan: it turned %.1f deg, its carry-on spans %.2f (at most %.2f, what the aim turns while the carry-on runs), with %d points against the held stream's %d" % [float(fan[0].turn), float(fan[0].spread), cap, int(fan[0].n), int(fan[1].n)])
+		ok(bool(steady.pokeCell) and bool(steady.pokeThru), "the places a stream has carved and its spent segments carving on are in the gameplay hash (%s, %s)" % [str(steady.pokeCell), str(steady.pokeThru)])
+	var tall: Dictionary = _site(3000.0, -1.0, 600.0)   # at a tower's roof height, 3,000 before it
+	if tall.is_empty():
+		ok(false, "the carve rows found a tower at least 600 tall on seed 11's planet")
+	else:
+		var bent: Dictionary = _carveRun(true, tall, 5, 2, 30)   # thrown 22.5 degrees up, over the roof; then steered down toward -22.5
+		var held: Dictionary = _carveRun(true, tall, 5, 2, 0)
+		print("      a tower %.0f tall, 3,000 off at its roof's height, a stage 5 stream thrown 22.5 degrees up: steered down it turned from %.1f to %.1f deg and the tower lost %.0f hp (standing: %s); held steady (%.1f to %.1f) it lost %.0f" % [float(tall.h), float(bent.deg0), float(bent.deg1), float(bent.towerLost), str(bent.towerUp), float(held.deg0), float(held.deg1), float(held.towerLost)])
+		ok(float(bent.towerLost) > 0.0 and float(held.towerLost) == 0.0 and float(bent.deg1) < 0.0, "a stream bent down through a tower damages it (%.0f hp), where the same stream held steady passes over it and leaves it whole (%.0f)" % [float(bent.towerLost), float(held.towerLost)])
 	# --- replays, and the cap everywhere
 	var reps: Array = []
 	var repOk: bool = true

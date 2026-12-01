@@ -267,6 +267,22 @@ static func _power(f, st: int = -1) -> float:
 	return f.tier * 10.0 + f.ki * 0.35 + (f.menace * f.md.menaceBeam if f.hasMenace else 0.0) + DirExchange.flowEdge(f)
 
 
+## fireback-draws (Game Design's ruling (a), 2026-11-30): the struggle starting now came from a fire-back. Set by its caller around
+## startClash, as DirBeamSpace.meetMid is: the stick's fire-back and his own signature fired back at a travelling beam (DirBeamPlay), and a
+## trial beam fired back at a trial beam (DirBeamSpace.firedBack). Air meets that aren't answers, the old exchange's clash and a heavy blast
+## pressed into a beam leave it false.
+static var fbStart: bool = false
+
+
+## A fire-back isn't a heavy blast (Game Design, 2026-11-30, as narrowed): under the trial's power block with power.fireBackMatches, its head
+## start drops the answer's handicap. The stick's fire-back is booked as a heavy_blast answer, whose template rule takes 10 off the defender's
+## score (templates.json clashScoreAdd), so an early held answer against Easy started 0.05 down and drew 23 times in 100, every one 0.01 past
+## the middle. Its _power stays whole: menace and flow count (pillar 5).
+static func _fbLevel() -> bool:
+	var pw = _bs().get("power", null)
+	return pw is Dictionary and bool(pw.get("fireBackMatches", false))
+
+
 ## Game Design's ruling (2026-11-30, power.fireBackMatches): a fire-back counts the higher of its own stage and its rival's, so it never narrows
 ## (beam-physics.md, width rule 5): a stage 1 answering a stage 3 starts level, a stage 6 answering a stage 1 keeps its own and starts ahead,
 ## as unanswered beams would. Each is read as _power reads it (0 as power.noStage). D answered A: the struggle's other side where it came
@@ -293,7 +309,8 @@ static func _startStruggle(S: SimState, ex, variant: String, dAdd: float) -> voi
 	var bs: Dictionary = _bs()
 	var A = ex.A
 	var D = ex.D
-	var head: float = clampf((_power(A) - _power(D, _answerStage(A, D)) - dAdd) * float(bs.headPerPoint), -float(bs.headMax), float(bs.headMax))
+	var fb: bool = fbStart and _fbLevel()   # fireback-draws: a fire-back isn't a heavy blast, so no answer's handicap (dAdd)
+	var head: float = clampf((_power(A) - _power(D, _answerStage(A, D)) - (0.0 if fb else dAdd)) * float(bs.headPerPoint), -float(bs.headMax), float(bs.headMax))
 	var n: int = int(bs.pulses)
 	var pt: int = int(bs.pulseTicks)
 	var endTicks: int = n * pt + int(bs.surgeTicks) + 1
@@ -769,14 +786,15 @@ static func _sampleBeamRead(S: SimState, b, s: float) -> void:
 	_sampleRead(S, b, SimWrap.wrap(b.ox + b.ux * s), b.oy + b.uy * s, b.uy)
 
 
-## The beam stream (brief 6, SimBeamSeg): a sample where its front went this tick, at (x, y), the front's slope uy.
-static func sampleAt(S: SimState, b, x: float, y: float, uy: float) -> void:
+## The beam stream (brief 6, SimBeamSeg): a sample where its front went this tick, at (x, y), the front's slope uy. hurt false (stream-carve):
+## a place the stream has carved already, under its front: the groove and the looks as every tick before, not the buildings and trees again.
+static func sampleAt(S: SimState, b, x: float, y: float, uy: float, hurt: bool = true) -> void:
 	SimField.far()
-	_sampleRead(S, b, x, y, uy)
+	_sampleRead(S, b, x, y, uy, hurt)
 	SimField.near()
 
 
-static func _sampleRead(S: SimState, b, x: float, y: float, uy: float) -> void:
+static func _sampleRead(S: SimState, b, x: float, y: float, uy: float, hurt: bool = true) -> void:
 	var A = b.A
 	var P: float = b.pw   # the beam-power scalar (world/crater.gd): tier and charge; it equals the tier mid-band
 	var g: float = WorldTerrain.groundY(S, x)
@@ -796,7 +814,8 @@ static func _sampleRead(S: SimState, b, x: float, y: float, uy: float) -> void:
 		SimFx.dust(S, x, g + 8.0, 1, String(fx.get("dust", "#9b8f7e")))
 		if fx.has("sparks"):
 			SimFx.spark(S, x, g + 6.0, int(fx.sparks.n), String(fx.sparks.col), float(fx.sparks.speed))
-	b.levelled += WorldStructures.damageArea(S, x, y, (26.0 + P * 8.0) * SimConst.WS * float(vr.get("areaMul", 1.0)) * pm[0], (110.0 + P * 75.0) * b.sf * pm[1], A, false, 0.0, maxi(0, b.cap - b.levelled), BEAM_KEEP, 1.0, String(vr.get("trees", "area")))
+	if hurt:
+		b.levelled += WorldStructures.damageArea(S, x, y, (26.0 + P * 8.0) * SimConst.WS * float(vr.get("areaMul", 1.0)) * pm[0], (110.0 + P * 75.0) * b.sf * pm[1], A, false, 0.0, maxi(0, b.cap - b.levelled), BEAM_KEEP, 1.0, String(vr.get("trees", "area")))
 	if y < WorldWater.seaTop(S, x) + 30.0:
 		SimFx.beamSplash(S, x)   # the consumer rolls the prototype's 60% splash
 	if fx.has("fire") and y < g + float(fx.fire.withinAbove) * SimConst.WS:
@@ -811,19 +830,36 @@ static var gridOff: bool = false
 ## beam's length, the distance to him plus the tier's overshoot (ladder.json beam.overshoot, x WS; the 4,200 x WS cap), at the old beam's pace
 ## (its whole line in 0.22 s), from the tick the front stopped. The beam and its touch don't change; only the ground and what stands on it.
 static func _carveOn(S: SimState, b, dt: float) -> void:
-	var o = DirBrawl.rivalOf(S, b.A)
-	if o == null:
-		return
-	var lo: float = SimMathx.jmin(4200.0 * SimConst.WS, SimDetMath.hypot(SimWrap.sdx(b.ox, o.x), (o.y + 36.0) - b.oy) + float(b.A.ld.beamOvershoot[_tierIx(b.A)]) * SimConst.WS)
-	if lo <= b.len:
+	var lo: float = _carveTo(S, b)
+	if lo <= b.len:   # (no rival: -1)
 		return
 	var t0: float = ceil(b.len / b.sv) * dt   # the tick its front stopped
-	var gg: float = 36.0 * SimConst.WS
-	var sc: float = ceil((b.len + (lo - b.len) * clampf((b.t - dt - t0) / 0.22, 0.0, 1.0)) / gg) * gg
-	var ce: float = b.len + (lo - b.len) * clampf((b.t - t0) / 0.22, 0.0, 1.0)
+	var gg: float = SimBeamSeg.GRID   # 36 x WS, the beam's grid: the stream's carve on reads the same (Encounter's review of stream-carve)
+	var sc: float = ceil((b.len + (lo - b.len) * clampf((b.t - dt - t0) / SimBeamSeg.PACE, 0.0, 1.0)) / gg) * gg
+	var ce: float = b.len + (lo - b.len) * clampf((b.t - t0) / SimBeamSeg.PACE, 0.0, 1.0)
 	while sc < ce:
 		sampleBeam(S, b, sc)
 		sc += gg
+
+
+## The old beam's length for the trial's carve on: the distance from the beam's hands to the rival's chest plus the tier's overshoot
+## (ladder.json beam.overshoot, x WS), at most 4,200 x WS; -1 with no rival.
+static func _carveTo(S: SimState, b) -> float:
+	var o = DirBrawl.rivalOf(S, b.A)
+	if o == null:
+		return -1.0
+	return SimMathx.jmin(4200.0 * SimConst.WS, SimDetMath.hypot(SimWrap.sdx(b.ox, o.x), (o.y + 36.0) - b.oy) + float(b.A.ld.beamOvershoot[_tierIx(b.A)]) * SimConst.WS)
+
+
+## The beam stream's carve on (stream-carve; Simulation's SimBeamSeg.carveOn): past the stop it carries on to the old beam's length, as
+## _carveOn carves the trial beam's, at its pace from the first spent segment, along the newest spent segment's line only (Game Design's
+## ruling (b)); a place the stream has carved isn't carved again.
+static func _streamOn(S: SimState, b, dt: float) -> void:
+	var lo: float = _carveTo(S, b)
+	if lo < 0.0:
+		return
+	for q in SimBeamSeg.carveOn(S, b, lo, dt):
+		sampleAt(S, b, float(q[0]), float(q[1]), float(q[2]))
 
 
 static func beamStep(S: SimState, dt: float) -> void:
@@ -854,16 +890,19 @@ static func beamStep(S: SimState, dt: float) -> void:
 		b.p = np
 		var s: float = s0
 		if b.segOn:
-			s = s1   # the stream carves where its front went (below), not along a line
-			for q in SimBeamSeg.along(path, 36.0 * SimConst.WS):
-				sampleAt(S, b, float(q[0]), float(q[1]), float(path[4]))
+			s = s1   # the stream carves where its segments went (below), not along a line
+			for q in path:   # stream-carve: every segment's flight this tick, a place once a beam; the front's looks every tick (SimBeamSeg.step)
+				sampleAt(S, b, float(q[0]), float(q[1]), float(q[2]), bool(q[3]))
 		if tv > 0 and not gridOff:
 			s = ceil(s0 / (36.0 * SimConst.WS)) * (36.0 * SimConst.WS)   # a beam that plays crawls (a few units a tick near him): sampled once at each point of a fixed grid, not at its front every tick, or the ground by his hand takes a dozen hits
 		while s < s1:
 			sampleBeam(S, b, s)
 			s += 36.0 * SimConst.WS
-		if b.sv > 0.0 and not b.segOn and np >= 1.0 and b.stopAt < 0.0 and bool(DirBeamSpace.carveCfg().get("through", false)):
-			_carveOn(S, b, dt)
+		if b.sv > 0.0 and b.stopAt < 0.0 and bool(DirBeamSpace.carveCfg().get("through", false)):
+			if b.segOn:
+				_streamOn(S, b, dt)   # stream-carve: the carry-on, along the newest spent segment's line
+			elif np >= 1.0:
+				_carveOn(S, b, dt)
 		if was < 1.0 and np >= 1.0:
 			DirSigAfter.carved(S, b)   # biomes W2: the path is carved; its row's aftermath is laid on the groove
 		if b.t > b.life:

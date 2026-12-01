@@ -315940,6 +315940,101 @@
         "rule": "minimum",
         "pointer": "/sizes/big/bakeStride"
       }
+    },
+    {
+      "id": "ui-sound-captions-unknown-key",
+      "schema": "ui-sound-captions.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/sound_captions.json",
+          "set": {
+            "/colour": "red"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties"
+      }
+    },
+    {
+      "id": "ui-sound-captions-schema-version-wrong",
+      "schema": "ui-sound-captions.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/sound_captions.json",
+          "set": {
+            "/schema": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "const",
+        "pointer": "/schema"
+      }
+    },
+    {
+      "id": "ui-sound-captions-rules-empty",
+      "schema": "ui-sound-captions.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/sound_captions.json",
+          "set": {
+            "/rules": []
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/rules"
+      }
+    },
+    {
+      "id": "ui-sound-captions-word-not-a-sound-key",
+      "schema": "ui-sound-captions.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/sound_captions.json",
+          "set": {
+            "/rules/0/word": "Knock out"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "pattern",
+        "pointer": "/rules/0/word"
+      }
+    },
+    {
+      "id": "ui-sound-captions-rule-without-word",
+      "schema": "ui-sound-captions.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/sound_captions.json",
+          "del": [
+            "/rules/0/word"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/rules/0"
+      }
+    },
+    {
+      "id": "ui-sound-captions-rest-too-short",
+      "schema": "ui-sound-captions.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/sound_captions.json",
+          "set": {
+            "/rest_secs": 0.1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/rest_secs"
+      }
     }
   ],
   "text": [

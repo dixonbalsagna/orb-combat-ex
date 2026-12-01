@@ -37,7 +37,7 @@ func warm_material() -> ShaderMaterial:
 
 
 ## One frame. trial: the hub's model; a_pos and d_pos: the two beams' origins (view x, world y); m: the meeting point; z0: its depth; wa, wd: the two beams' drawn half widths; sa, sd: the clash look's two sides; lead: -1 (D ahead) to +1.
-func draw_trial(trial, a_pos: Vector2, d_pos: Vector2, m: Vector2, z0: float, wa: float, wd: float, sa: Dictionary, sd: Dictionary, lead: float, t: float, calm: bool, zoom: float) -> void:
+func draw_trial(trial, a_pos: Vector2, d_pos: Vector2, m: Vector2, z0: float, wa: float, wd: float, sa: Dictionary, sd: Dictionary, lead: float, t: float, calm: bool, zoom: float, knot_w: float = -1.0) -> void:
 	if trial == null or not trial.active:
 		visible = false
 		last = {}
@@ -48,6 +48,10 @@ func draw_trial(trial, a_pos: Vector2, d_pos: Vector2, m: Vector2, z0: float, wa
 	var axis: Vector2 = d_pos - a_pos
 	axis = axis.normalized() if axis.length() > 0.001 else Vector2.RIGHT
 	var kr: float = maxf(maxf(wa, wd) * VfxStruggleTrial.p("knot_k"), VfxStruggleTrial.p("knot_min_px") / maxf(zoom, 0.05))
+	if knot_w > 0.0:
+		# beams drawn by their hit: the knot stands a little proud of the wider edge, and never takes more than a third of the way to a hand
+		kr = minf(knot_w * VfxStruggleTrial.p("knot_edge_k"), minf(a_pos.distance_to(m), d_pos.distance_to(m)) * 0.33)
+		kr = maxf(kr, VfxStruggleTrial.p("knot_min_px") / maxf(zoom, 0.05))
 	var lean: float = clampf(lead * VfxStruggleTrial.p("lean_k"), -1.0, 1.0)
 	var u: float = trial.bead_u()
 	var beads: Array = []
