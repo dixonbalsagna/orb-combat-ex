@@ -2,18 +2,19 @@
 
 Owner: Simulation and Engine. Nothing in this folder is run by CI, the validator, the sim or Godot (`docs/` is hidden from Godot). It holds slices that are built and proven in a scratch copy and wait for the sim slot.
 
-**Parked 2026-12-01, waiting for the EP:**
-- **`power-send/`**: `power_check.gd` stops counting the meteor, DirArc's authored curve, as a send past the cap (CI red after window 2). Test only; nothing in the game changes.
-- **`box-turn/`**: a plan only (`plan.md`). Building boxes keep their placement turn after a swing. To build after window 3's gate, with World.
+**Parked, waiting for the EP:**
+- **`length-l4/`** (2026-11-30): `length-l4-275.patch`, `wearPerDamage` 225 to 275. It's window 3's piece (Game Design's ruling), and it moves the golden. Its README says to apply it after `flee-wind/length-proposed.patch`; that patch is on main since af3c46a8, so it applies on main directly.
+- **`box-turn/`** (2026-12-01): a plan only (`plan.md`). Building boxes keep their placement turn after a swing. To build after window 3's gate, with World.
 
-**Parked 2026-11-30, waiting for the EP:**
-- **`stream-carve/`**: with `beam_segments` on, the stream carves and damages buildings as the straight beam does, along its bent path. It comes with Encounter's `beam.gd` grant. Its gate is green, the golden is unchanged, and the look gate was accepted.
-- **`length-l4/`**: `length-l4-275.patch`, `wearPerDamage` 225 to 275, after `flee-wind/length-proposed.patch`. It's window 3's piece (Game Design's ruling), and it moves the golden.
+**Landed 2026-12-01, their folders deleted:**
+- `stream-carve/`: in 54bda7af, with Encounter's `beam.gd` grant (gate s466). With `beam_segments` on, the stream carves and damages buildings along its bent path.
+- `power-send/`: in b26bb06e. `power_check.gd` no longer counts the meteor, DirArc's authored curve, as a send past the cap. Test only.
+- `flee-wind/length-proposed.patch` (L1 and L3): in af3c46a8, golden window 2.
 
 **Landed in the Sunday batch (4890bdd9), their folders deleted:** `power-travel/` (a setup's `"travel"`, with Netcode's and Tools' grants and the stance-freeze doc lines) and `power-page/` (Tools' page lines: the model on for the page, and the travel slider).
 
 **Landed in 23f4848b (wave 1 balance, gate s462), with Tools' grant:** flee-wind's R2 (`stamina.openPerSec` 4) and R3 (`restDelaySec` 1.5), behind the flee switch; the golden didn't move.
-- **Still parked in `flee-wind/`:** `length-proposed.patch` (L1: overtime from 6:00 at 0.40; L3: breath 60). It's Game Design's call. It applies on 23f4848b and is part of golden window 2's certified target.
+- `flee-wind/`'s `length-proposed.patch` (L1: overtime from 6:00 at 0.40; L3: breath 60) stayed parked after this, and landed with window 2 (af3c46a8).
 
 **Landed in c7fe144f, their folders deleted:** `beam-hash/` (the beam trial's 12 fields hashed when `sv > 0`) and `shots-field/` (ballistic shots read the near ground).
 
