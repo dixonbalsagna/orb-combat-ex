@@ -67,6 +67,6 @@ The darkest near step can be close to black, and dark legs sink into it. This sh
 ## How it relates to A2 job 10 and the withdrawn fix
 
 - **Fighters sinking:** fixed by feet-ground and marks-baked (landed).
-- **Three humps in a crater:** not reproduced; the EP is asking Orb for a tick or a screenshot.
-- **The black diagonal line:** the split divider.
+- **Three humps in a crater:** *corrected 2026-11-30:* this said "not reproduced", which was wrong. The humps do show in Orb's own replay, and they are in the sim's ground, not in this cap. See `picture-faults.md`.
+- **The black diagonal line:** the split divider (proof in `picture-faults.md`).
 - **Withdrawn fix 2** (`runs/74c03fdb/steady-attribution.txt`) moved the cap's height onto the bowls' rims and worsened small. This change leaves the height alone; small is unchanged.
