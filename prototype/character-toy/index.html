@@ -70,7 +70,6 @@
   .pill.rule { color:var(--warn); }
   .card li .was { color:var(--dim); text-decoration:line-through; text-decoration-color:rgba(138,150,173,.5); }
   .card li b { color:#fff; }
-  #heldNote { color:var(--warn); font-size:12px; margin-top:8px; }
   #hairBox { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:10px; }
   #hairBox header { margin-bottom:8px; }
   #hairRow { display:flex; gap:12px; align-items:flex-start; }
@@ -143,7 +142,6 @@
     <div id="offer" class="box">
       <header><b id="offerTitle"></b><span class="row" style="margin:0"><button id="bDismiss" title="Turn all three down and be shown three new ones">Dismiss all three</button><button id="bLeave" title="Walk away without taking anything">Leave</button></span></header>
       <div id="cards"></div>
-      <div id="heldNote"></div>
     </div>
     <div id="campBox" class="box">
       <header><span><b>Play the route</b> <span class="hint">Click a lit place on the map, or let the toy play by its rule.</span></span>
@@ -528,8 +526,8 @@
         {"id":"hc_black","name":"Black","rgb":[30,30,38]},{"id":"hc_brown","name":"Brown","rgb":[88,58,40]},{"id":"hc_chestnut","name":"Chestnut","rgb":[132,68,42]},
         {"id":"hc_red","name":"Red","rgb":[180,50,42]},{"id":"hc_copper","name":"Copper","rgb":[190,102,54]},{"id":"hc_blue","name":"Blue","rgb":[56,96,196]},
         {"id":"hc_teal","name":"Teal","rgb":[42,152,152]},{"id":"hc_green","name":"Green","rgb":[60,144,76]},{"id":"hc_violet","name":"Violet","rgb":[128,76,186]},
-        {"id":"hc_pink","name":"Pink","rgb":[216,114,164]},{"id":"hc_gold","name":"Gold","rgb":[228,188,86],"pale":"gold"},
-        {"id":"hc_white","name":"White","rgb":[238,238,242],"pale":"white"},{"id":"hc_silver","name":"Silver","rgb":[178,186,198],"pale":"white"}
+        {"id":"hc_pink","name":"Pink","rgb":[216,114,164]},{"id":"hc_gold","name":"Gold","rgb":[228,188,86]},
+        {"id":"hc_white","name":"White","rgb":[238,238,242]},{"id":"hc_silver","name":"Silver","rgb":[178,186,198]}
       ]},
     "formLevel": {"name":"Transformation level","file":"campaign","max":3,
       "gates": [{"playthrough":2,"feat":true},{"playthrough":3},{"playthrough":4}]}
@@ -580,16 +578,6 @@
         "rewind":{"family":{"beam_twin":1},"step":{}}
       }
     }
-  },
-  "guard": {
-    "note": "Legal's refused package (RL-310, RL-317), judged on the whole look at base and at every transformation level: all three together are never offered or reachable; any two are fine. Legal accepted the lists below; highlights do not count while they are thin streaks.",
-    "words": "gold, white or silver hair, standing up or grown longer, with a matching flame-like aura",
-    "standStyles": ["hair_spiked"], "standSpikes": 3,
-    "standNote": "RL-317: standing up counts however it got there: the Spiked style at any setting, any style at three spikes or more, or a level that raises it. The base look is judged too. The colour judged is the colour actually drawn, read across the layer's colour shift, range and drift.",
-    "drawn": {"gold": {"h": [28, 62], "sMin": 0.28, "sMax": 1, "v": 0.6}, "white": {"h": [0, 360], "sMin": 0, "sMax": 0.2, "v": 0.75}},
-    "flameShapes": ["shell","cloud","filaments","sparks"],
-    "flameBehaviours": ["jump","ascend","ripple","breathe","hug"],
-    "match": {"gold":["gold","ember","molten","coral"],"white":["moon","glacier","azure"]}
   },
   "campaign": {
     "note": "A simple simulated route for the toy. A fight is settled by one seeded roll from the fighter's build spend against the node's number; nothing here is the game's fight.",
@@ -947,7 +935,6 @@ const ENGINE = function (CAT, TOY) {
       for (const a of H.attrs) out[a.id] = clamp(out[a.id] + (fm.tune[a.id] || 0) + (add[a.id] || 0), 0, H.max + 2);
       Object.assign(out.draw, sh.draw || {});
       out.up = !!(sh.up || mo.up); out.grown = !!sh.grown || (fm.tune.length || 0) + (add.length || 0) > 0;
-      out.rose = (fm.tune.spikes || 0) + (add.spikes || 0) > 0;      // read by the guard only: more spikes at a level is the hair standing up further
       if (fm.colour !== 'same') out.colour = fm.colour;
       out.glow = fm.glow; out.motion = fm.motion;
     }
@@ -971,44 +958,12 @@ const ENGINE = function (CAT, TOY) {
     for (const id of row.layers) bits.push(low(byId(FL.layers, id).name));
     return bits.join('; ');
   }
-  // --- Legal's refused package (RL-310): judged on the whole look at every transformation level. All three together are
-  //     never offered and cannot be reached by a card, by the hair controls or by a loaded file. Any two are fine. ---
-  function drawnFamilies(L) {        // the colours a layer is really drawn in: its palette read across its colour shift, colour range and drift
-    const P = byId(CAT.palettes, L.palette), s = L.sliders, out = {}, lo = s.cycle > 0 ? 0 : s.hue, span = s.cycle > 0 ? 1 : 1.3 * s.spread, G = TOY.guard;      // the shader reads a little past the colour range
-    for (let i = 0; i <= 32; i++) {
-      const tt = lo + span * i / 32, c = [0, 1, 2].map((k) => clamp(P.a[k] + P.b[k] * Math.cos(6.2831853 * (P.c[k] * tt + P.d[k])), 0, 1));
-      const mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]), sat = mx ? (mx - mn) / mx : 0; let hue = 0;
-      if (mx > mn) { hue = mx === c[0] ? (c[1] - c[2]) / (mx - mn) : mx === c[1] ? (c[2] - c[0]) / (mx - mn) + 2 : (c[0] - c[1]) / (mx - mn) + 4; hue = (hue * 60 + 360) % 360; }
-      for (const fam in G.drawn) { const d = G.drawn[fam]; if (mx >= d.v && sat >= d.sMin && sat <= d.sMax && hue >= d.h[0] && hue <= d.h[1]) out[fam] = true; }
-    }
-    return out;
-  }
-  function trioAt(f, level) {        // level 0 is the base look, which is judged like any other
-    const G = TOY.guard, h = hairAt(f, level), fam = byId(H.colours, h.colour).pale || '';
-    const flames = recipeAt(f, level).layers.filter((L) => G.flameShapes.includes(L.shape) && G.flameBehaviours.includes(L.behaviour));
-    const match = !!fam && flames.some((L) => G.match[fam].includes(L.palette) || drawnFamilies(L)[fam]);
-    const up = h.up || h.grown || !!h.rose || G.standStyles.includes(h.style) || h.spikes >= G.standSpikes;
-    return { level, pale: !!fam, up, flame: flames.length > 0, match, count: (fam ? 1 : 0) + (up ? 1 : 0) + ((fam ? match : flames.length > 0) ? 1 : 0), hit: !!fam && up && match };
-  }
-  const trio = (f) => [0].concat(levelsOf(f).map((row) => row.level)).map((lv) => trioAt(f, lv));
-  const refused = (f) => trio(f).find((x) => x.hit) || null;
-  const refusedWords = (x) => `${x.level ? 'at level ' + x.level : 'at base'} it would complete ${TOY.guard.words}`;
-  function repair(f) {               // a look that completes the package falls back, as any unknown look piece does
-    let changed = false;
-    for (let guard = 0, x = refused(f); x && guard < 12; guard++, x = refused(f)) {
-      changed = true; const h = hairOf(f), st = byId(H.styles, h.picks.style), fm = x.level > 0 ? h.forms[x.level - 1] : null;
-      if (fm && fm.colour !== 'same') fm.colour = 'same';
-      else if (fm && (fm.shape !== st.shapes[0].id || fm.motion !== st.motions[0] || fm.tune.length > 0 || fm.tune.spikes > 0)) { fm.shape = st.shapes[0].id; fm.motion = st.motions[0]; if (fm.tune.length > 0) fm.tune.length = 0; if (fm.tune.spikes > 0) fm.tune.spikes = 0; }
-      else h.picks.colour = H.colours.find((c) => !c.pale).id;
-    }
-    return changed;
-  }
-  function tryHair(f, patch) {       // the maker's own edit of the hair, at base or at a level: the new fighter, or why the pick is not offered
+  // Any mix of hair colour, style and aura is the player's own (Orb, 2026-12-01): nothing here is refused, held back or changed.
+  function tryHair(f, patch) {       // the maker's own edit of the hair, at base or at a level, kept inside the style's own options
     const N = copy(f), h = hairOf(N), next = { picks: Object.assign({}, h.picks, patch.picks || {}), tune: Object.assign({}, h.tune, patch.tune || {}), forms: copy(h.forms) };
     if (patch.form) { const fm = next.forms[patch.form.level - 1]; for (const k of ['shape', 'colour', 'glow', 'motion']) if (patch.form[k] !== undefined) fm[k] = patch.form[k]; Object.assign(fm.tune, patch.form.tune || {}); }
     N.look.parts.hair = fitHair(next);
-    const x = refused(N);
-    return x ? { ok: false, why: refusedWords(x) } : { ok: true, fighter: N };
+    return { ok: true, fighter: N };
   }
   function setHair(S, patch) { const r = tryHair(S.fighter, patch); if (r.ok) S.fighter = r.fighter; return r; }
 
@@ -1110,12 +1065,12 @@ const ENGINE = function (CAT, TOY) {
     const fighter = { schema: 'fighter.made/1', id: 'made_' + String(run.seed % 100000).padStart(5, '0'), name: 'Unnamed fighter', base: TOY.base, beamFrom: 'aura',
       look: { schema: 'look.profile/1', id: 'lp_' + seedOf(seed).toString(16).padStart(8, '0'), parts: { energy: { v: 1, trail: recipe.trail, layers: recipe.layers }, hair, _forms: { v: 1, levels } } },
       build: { schema: 'fighter.build/1', base: TOY.base, picks, tune: { health: 0, speed: 0, damage: 0, beam: { width: 0, reach: 0, sweep: 0 }, size: { steps: 0, table: sizeTable(0) } } } };
-    deriveBeam(fighter); repair(fighter);
+    deriveBeam(fighter);
     run.map = newMap(run);
     return { run, fighter };
   }
-  // Dealing cards: from a list of tracks, some number of cards, never one that completes the refused look. Draws from the run's stream.
-  function deal(S, tag, tracks, count, heldOut, opts) {
+  // Dealing cards: from a list of tracks, some number of cards. Draws from the run's stream.
+  function deal(S, tag, tracks, count, opts) {
     opts = opts || {}; const R = () => draw(S.run), cards = [];
     const fresh = () => ({ fighter: copy(S.fighter), run: copy(S.run) });
     const done = (N, d, extra) => Object.assign({ venue: tag, next: { fighter: N.fighter, level: N.run.level, shelf: N.run.shelf } }, d, extra || {});
@@ -1133,17 +1088,16 @@ const ENGINE = function (CAT, TOY) {
         d = gen(one(R, unused.length && guard < 45 ? unused : tracks), N, R);
       }
       if (!d) continue;
-      const x = refused(N.fighter); if (x) { if (heldOut && heldOut.length < 3) heldOut.push({ title: d.title, why: refusedWords(x) }); continue; }
       const key = d.title + '|' + d.lines.join('|'); if (cards.some((c) => c.key === key)) continue;
       const over = BUILD.reduce((a, tid) => Math.max(a, overOf(N.fighter, tid)), 0);
       cards.push(done(N, d, Object.assign({ key, over }, extra)));
     }
     return cards;
   }
-  function offer(S, venueId, heldOut) {       // three cards from a place. A dismiss simply calls it again.
+  function offer(S, venueId) {       // three cards from a place. A dismiss simply calls it again.
     const v = byId(TOY.venues, venueId), R = () => draw(S.run);
     for (let i = TOY.venues.indexOf(v); i > 0; i--) R();      // each place starts from its own point in the stream, so two places never open on the same cards
-    return deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 3, heldOut, { level: v.tracks.includes('formLevel'), wildcard: !!v.wildcard });
+    return deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 3, { level: v.tracks.includes('formLevel'), wildcard: !!v.wildcard });
   }
   const canTake = (card) => fits(card.next.fighter);
   function take(S, card) {
@@ -1186,16 +1140,16 @@ const ENGINE = function (CAT, TOY) {
   const featMet = (run) => run.bossWon && (run.featRule === 'boss' || run.brinkWon);
   const syncFeat = (run) => { if (!run.feat && featMet(run)) run.feat = true; };
   const featWords = (run) => (run.featRule === 'boss' ? `beat the boss${run.bossWon ? ' (done)' : ''}` : `beat the boss${run.bossWon ? ' (done)' : ''}, and win a fight from the brink${run.brinkWon ? ' (done)' : ''}`);
-  function enter(S, id, ending, heldOut) {    // step onto a node: a place deals three cards; a fight is settled, and a win deals its reward
+  function enter(S, id, ending) {    // step onto a node: a place deals three cards; a fight is settled, and a win deals its reward
     const run = S.run, m = run.map, nd = nodeOf(run, id), R = () => draw(run); if (!nd || !reachable(run).includes(id)) return null;
     m.at = id; m.col = nd.col; const step = { id: nd.id, col: nd.col, type: nd.type, name: nd.name || byId(TOY.venues, nd.type).name, result: 'visited', took: null, closed: false }; m.steps.push(step);
-    if (nd.type !== 'fight' && nd.type !== 'boss') return { node: nd, fight: null, cards: offer(S, nd.type, heldOut) };
+    if (nd.type !== 'fight' && nd.type !== 'boss') return { node: nd, fight: null, cards: offer(S, nd.type) };
     const p = clamp(0.5 + (strengthOf(S) - nd.foe) / CP.spread, CP.pMin, CP.pMax), won = R() < p, odds = Math.round(p * 100);
     step.result = won ? 'won' : 'lost'; step.odds = odds; step.ending = byId(TOY.endings, ending).id;
     const brink = won && R() < CP.brink.base + CP.brink.slope * (1 - p);      // a win that was a comeback
     if (brink) { step.brink = true; run.brinkWon = true; } if (won && nd.type === 'boss') run.bossWon = true; syncFeat(run);
     const end = byId(TOY.endings, ending), text = won ? `${nd.name}: your chance was ${odds} in 100. You ended it with ${end.text ? '' : 'your '}${low(end.name)}${brink ? '. You won it from the brink' : ''}` : `${nd.name}: your chance was ${odds} in 100. No reward, and ${nd.type === 'boss' ? 'the playthrough ends here' : 'the route goes on'}`;
-    const cards = !won ? [] : nd.type === 'boss' ? deal(S, 'boss', TOY.wildTracks, 3, heldOut) : deal(S, 'fight', [nd.reward], 2, heldOut);
+    const cards = !won ? [] : nd.type === 'boss' ? deal(S, 'boss', TOY.wildTracks, 3) : deal(S, 'fight', [nd.reward], 2);
     return { node: nd, fight: { won, text }, cards };
   }
   function finish(S, took) {         // leave the node. After the boss the playthrough is written to the history and the next one starts
@@ -1248,8 +1202,6 @@ const ENGINE = function (CAT, TOY) {
     for (const tid of FRAMED) rows.push({ id: tid, track: tid, name: T[tid].name, file: 'build', text: framedWords(tid, pk[tid]), sub: T[tid].auto, use: use(tid), strain: strainWords(f, tid) });
     if (shelf.length) rows.push({ id: 'shelf', name: 'On the shelf', file: 'campaign', text: shelf.map(shelfWords).join(' · ') });
     levelsOf(f).forEach((row) => rows.push({ id: 'form' + row.level, name: `Level ${row.level} look`, file: 'look', locked: row.level > run.level, text: levelWords(f, row.level) }));
-    const near = trio(f).filter((x) => x.count >= 2);
-    rows.push({ id: 'guard', name: 'Never made', file: 'rule', text: `${TOY.guard.words.charAt(0).toUpperCase() + TOY.guard.words.slice(1)}. Any two are fine; all three together are never offered. ` + (near.length ? near.map((x) => `${x.level ? 'Level ' + x.level : 'The base look'} has two of the three`).join('. ') : 'No level is close to it') + '. Hair counts as standing up if it is the Spiked style, has three spikes or more, or a level raises it' });
     return rows;
   }
   function endingWords(f, id) {
@@ -1376,7 +1328,6 @@ const ENGINE = function (CAT, TOY) {
       const f = base.fighter;
       f.id = String(obj.id || f.id).slice(0, 40); f.name = String(obj.name || f.name).slice(0, 40); f.beamFrom = obj.beamFrom === 'pinned' ? 'pinned' : 'aura';
       readLook(f, obj.look); f.build = copy(obj.build); deriveBeam(f);
-      if (repair(f)) notes.push(`The look was changed on loading: ${TOY.guard.words} is never made`);
       run.shelf = readShelf(t.shelf);
       const map = readMap(t.map, run); if (map) run.map = map; else { run.map = newMap(run); if (t.map) notes.push('The route could not be read, so a new one was drawn'); }
       run.history = [];
@@ -1386,7 +1337,7 @@ const ENGINE = function (CAT, TOY) {
         const e = { playthrough: whole(h.playthrough) ? h.playthrough : run.history.length + 1, steps: readSteps(h.steps), boss: h.boss === 'won' ? 'won' : 'lost', level: clamp(whole(h.level) ? h.level : 0, 0, T.formLevel.max), feat: !!h.feat, spend: {}, fighter: null };
         BUILD.forEach((tid) => { e.spend[tid] = (h.spend && whole(h.spend[tid])) ? h.spend[tid] : 0; });
         const hf = h.fighter;
-        if (hf && typeof hf === 'object' && !validateBuild(hf.build).length) { const g = newRun(run.seed).fighter; g.name = String(hf.name || g.name).slice(0, 40); g.id = f.id; g.beamFrom = hf.beamFrom === 'pinned' ? 'pinned' : 'aura'; readLook(g, hf.look); g.build = copy(hf.build); deriveBeam(g); repair(g); e.fighter = g; }
+        if (hf && typeof hf === 'object' && !validateBuild(hf.build).length) { const g = newRun(run.seed).fighter; g.name = String(hf.name || g.name).slice(0, 40); g.id = f.id; g.beamFrom = hf.beamFrom === 'pinned' ? 'pinned' : 'aura'; readLook(g, hf.look); g.build = copy(hf.build); deriveBeam(g); e.fighter = g; }
         run.history.push(e);
       }
       return { ok: true, state: { run, fighter: f }, note: notes.join('. ') };
@@ -1395,7 +1346,7 @@ const ENGINE = function (CAT, TOY) {
 
   return { TOY, CAT, T, BUILD, FRAMED, byId, copy, newRun, offer, deal, take, canTake, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked,
     costOf, budgetOf, overOf, spendOf, fits, roomOptions, makeRoom, putBack, shelfWords, exportState, importState, validateBuild, styleString, clean, draw, recipeOf, levelsOf, settle, openLevels,
-    hairOf, hairAt, tryHair, setHair, trio, refused, sizeTable, levelWords, hairLevelWords, placeName,
+    hairOf, hairAt, tryHair, setHair, sizeTable, levelWords, hairLevelWords, placeName,
     newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
 };
 </script>
@@ -1917,7 +1868,7 @@ window.__status = { ok: false, err: '', fps: 0, frames: 0 };
 window.addEventListener('error', (e) => { window.__status.err = String(e.message || e); });
 
 let S = null;                 // the run and the fighter
-let cards = null, venueNow = null, held = [];
+let cards = null, venueNow = null;
 let pending = null;           // the node of the route being stood on: { id, type, name, fight }
 let hover = -1;               // the card being pointed at: its change is shown on the stage and the sheet
 let viewLevel = 0;            // the transformation level being looked at
@@ -1936,8 +1887,8 @@ function h(tag, attrs, ...kids) {
 }
 const svg = (tag, attrs, ...kids) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in (attrs || {})) { if (k.startsWith('on')) el.addEventListener(k.slice(2), attrs[k]); else el.setAttribute(k, attrs[k]); } for (const kid of kids) if (kid) el.append(kid); return el; };
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.display = 'none'; }, 5200); }
-const snapshot = () => undo.push(JSON.stringify({ S, viewLevel, cards, venueNow, held, pending })) > 60 && undo.shift();
-const closeOffer = () => { cards = null; venueNow = null; held = []; hover = -1; };
+const snapshot = () => undo.push(JSON.stringify({ S, viewLevel, cards, venueNow, pending })) > 60 && undo.shift();
+const closeOffer = () => { cards = null; venueNow = null; hover = -1; };
 const busy = () => !!cards || !!pending;
 const paneNow = () => (cards ? 'fighter' : tab);        // cards are always looked at on the fighter, so their change can be seen
 
@@ -1998,7 +1949,7 @@ function renderLadder() {
 }
 // The hair controls. The strip shows the hair at base and at each level, side by side; click one to change it. At base you
 // pick the style and that style's own options; at a level you pick from the shapes and motions that style has, and its own
-// sliders move by a step or two either way. A pick that would complete the look Legal refuses is greyed out.
+// sliders move by a step or two either way. Every pick is open: any mix of hair and aura is the player's own.
 let hairTarget = 0;
 const thumbs = [];
 function renderHair() {
@@ -2012,7 +1963,7 @@ function renderHair() {
   thumbs.forEach((x, i) => { x.b.className = i === lv ? 'on' : ''; x.b.title = i > S.run.level ? 'Not unlocked in this run yet, but you can design its hair now' : 'Change the hair at this level'; x.b.lastChild.textContent = (i ? `Level ${i}` : 'Base') + (i > S.run.level ? ' \u{1F512}' : ''); });
   const pickOne = (label, value, options, patchOf) => {
     const sel = h('select', { onchange: (e) => editHair(patchOf(e.target.value)) });
-    for (const o of options) { const bad = o.id !== value && !E.tryHair(S.fighter, patchOf(o.id)).ok; sel.append(h('option', { value: o.id, disabled: bad }, o.name + (bad ? ' (never with this look)' : ''))); }
+    for (const o of options) sel.append(h('option', { value: o.id }, o.name));
     sel.value = value; box.append(h('label', { class: 'fld' }, label, sel));
   };
   const slide = (label, value, lo, hi, patchOf, show) => {
@@ -2040,8 +1991,7 @@ function renderHair() {
 }
 const low1 = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 function editHair(patch) {
-  if (busy()) return; snap = -1; snapshot(); const r = E.setHair(S, patch);
-  if (!r.ok) { undo.pop(); toast('Not offered: ' + r.why + '. Any two of the three are fine.'); }
+  if (busy()) return; snap = -1; snapshot(); E.setHair(S, patch);
   closeOffer(); render();
 }
 function renderRun() {
@@ -2092,7 +2042,6 @@ function renderOffer() {
     list.append(card);
   });
   if (cards.length < 3 && !(pending && pending.fight)) list.append(h('div', { class: 'hint' }, 'This place has nothing more to offer right now.'));
-  $('heldNote').textContent = held.length ? `Held back ${held.length} card${held.length === 1 ? '' : 's'} and dealt another: "${held[0].title}", because ${held[0].why}. Any two of the three are fine; all three together are never offered.` : '';
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -2124,8 +2073,8 @@ function mapNote() {
   $('mapNote').textContent = pending ? `You are at ${pending.name}. Take a card or leave to move on.` : m.col < 0 ? `Playthrough ${S.run.playthrough}. Click the first mission to begin. Point at any place to see what it may give.` : 'Click a lit place to go there. Point at any place to see what it may give.';
 }
 function enterNode(id) {
-  if (busy()) return; snapshot(); snap = -1; held = [];
-  const had = S.run.feat, r = E.enter(S, id, ending, held); if (!r) { undo.pop(); return; }
+  if (busy()) return; snapshot(); snap = -1;
+  const had = S.run.feat, r = E.enter(S, id, ending); if (!r) { undo.pop(); return; }
   pending = { id, type: r.node.type, name: r.node.name || E.byId(TOY.venues, r.node.type).name, fight: r.fight, feat: !had && S.run.feat };
   venueNow = r.fight ? r.node.type : r.node.type; cards = r.cards.length ? r.cards : null; hover = -1; render();
 }
@@ -2169,13 +2118,13 @@ function syncJson() { $('json').value = JSON.stringify(E.exportState(S), null, 1
 function render() { renderTabs(); renderVenues(); renderOffer(); renderMap(); renderCampaign(); renderSheet(); renderLadder(); renderHair(); renderPlay(); renderRun(); renderEnding(); refreshStage(); syncJson(); }
 function point(i) { if (hover === i) return; hover = i; renderSheet(); refreshStage(); }
 
-function visit(id) { if (busy()) return; snapshot(); snap = -1; venueNow = id; held = []; cards = E.offer(S, id, held); hover = -1; render(); }
+function visit(id) { if (busy()) return; snapshot(); snap = -1; venueNow = id; cards = E.offer(S, id); hover = -1; render(); }
 function takeCard(i) {
   const c = cards[i]; if (!E.canTake(c)) return; snapshot(); E.take(S, c);
   if (c.viewLevel) viewLevel = c.viewLevel;
   closeOffer(); const ended = closeNode(c.title); render(); if (!ended) toast('Taken: ' + c.title);
 }
-function dismissAll() { if (pending && pending.fight) return; snapshot(); E.dismiss(S); held = []; cards = E.offer(S, venueNow, held); hover = -1; render(); }
+function dismissAll() { if (pending && pending.fight) return; snapshot(); E.dismiss(S); cards = E.offer(S, venueNow); hover = -1; render(); }
 function leave() { snapshot(); if (cards && !(pending && pending.fight)) E.dismiss(S); closeOffer(); closeNode(null); render(); }      // walking away turns the cards down, so it is counted like a dismiss
 function newRun(seed) { if (S) snapshot(); S = E.newRun(seed); closeOffer(); pending = null; snap = -1; viewLevel = 0; ending = 'plain'; render(); }
 function loadText(txt) {
@@ -2192,7 +2141,7 @@ $('feat').onchange = () => { if (busy()) { $('feat').checked = S.run.feat; retur
 for (const r of TOY.campaign.featRules) $('featRule').append(h('option', { value: r.id }, r.name));
 $('featRule').onchange = () => { if (busy()) { $('featRule').value = S.run.featRule; return; } snapshot(); S.run.featRule = $('featRule').value; E.syncFeat(S.run); gateMoved(); };
 $('bNew').onclick = () => newRun(Math.max(1, Math.min(999999, parseInt($('seed').value, 10) || 1)));
-$('bUndo').onclick = () => { if (!undo.length) return; const o = JSON.parse(undo.pop()); S = o.S; viewLevel = o.viewLevel; cards = o.cards || null; venueNow = o.venueNow || null; held = o.held || []; pending = o.pending || null; hover = -1; snap = -1; render(); };
+$('bUndo').onclick = () => { if (!undo.length) return; const o = JSON.parse(undo.pop()); S = o.S; viewLevel = o.viewLevel; cards = o.cards || null; venueNow = o.venueNow || null; pending = o.pending || null; hover = -1; snap = -1; render(); };
 $('name').onchange = () => { snapshot(); S.fighter.name = $('name').value.trim().slice(0, 40) || 'Unnamed fighter'; renderRun(); syncJson(); };
 $('pin').onchange = () => { if (busy()) { $('pin').checked = S.fighter.beamFrom !== 'aura'; return; } snapshot(); S.fighter.beamFrom = $('pin').checked ? 'pinned' : 'aura'; E.deriveBeam(S.fighter); render(); };
 for (const F of TOY.beam.families) $('family').append(h('option', { value: F.id }, F.name));
