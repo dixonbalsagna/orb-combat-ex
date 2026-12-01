@@ -4,7 +4,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 
 ## How to mark it
 
-- **main** column: what main does. **Read from the code and data only: no script was run and nothing was played.** First marked at 31e7813d. On 2026-11-30, at 23aa0098, rows C6, C14, C15, P4, V8, V9, M3, H1 and U3 were marked again, and at c7fe144f rows C5, C14, V1, V2, V8 and H4; the rest stand as first read.
+- **main** column: what main does. **Read from the code and data only: no script was run and nothing was played.** First marked at 31e7813d. On 2026-11-30, at 23aa0098, rows C6, C14, C15, P4, V8, V9, M3, H1 and U3 were marked again, at c7fe144f rows C5, C14, V1, V2, V8 and H4, and on 2026-12-01 at 54bda7af (captions) rows C14, H1, H2, H3, H6 and H7; the rest stand as first read.
   - **PASS** = built, and found in the code.
   - **FAIL** = something is there and it does not do the job.
   - **MISSING** = not there.
@@ -32,7 +32,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 | C11 | A simpler layout | Controls → Controller layout: Simple | The legend shows the short set; the game picks heavy, mode and specials | PASS | |
 | C12 | A whole match with one hand | Any mix of C9 to C11 | A person finishes a match one-handed, each hand in turn | UNPROVEN | |
 | C13 | No outcome needs fast mashing | Beam struggle (Beam struggle push), flurries | A person wins and loses a struggle tapping at about three a second | UNPROVEN | |
-| C14 | No setting is listed that does nothing | `docs/ui/settings-hidden-rows.md` | Open every Settings section: Captions, Brace style, the ring rows, Place names, Info flashes, Transform hold or toggle, Show recipe, Keep tutorial hints up, Unlock all cosmetics, Music volume (while music is off) and (on PC) the touch rows are not listed | PASS | |
+| C14 | No setting is listed that does nothing | `docs/ui/settings-hidden-rows.md` | Open every Settings section: Sound tags on lines, Brace style, the ring rows, Place names, Info flashes, Transform hold or toggle, Show recipe, Keep tutorial hints up, Unlock all cosmetics, Music volume (while music is off) and (on PC) the touch rows are not listed | PASS | |
 | C15 | One slip of a key cannot restart or change the match | `render/core/main.gd` `dev_keys_on`; `dev_keys` is false on main | In a release export press **N**, **T**, **Y**, **F2 to F4**, **F6 to F11** and **Alt** combinations: nothing happens. `render/tools/dev_keys_check.gd`. A debug export, or a build with `dev_keys` on, still has them | PASS | |
 
 ## 2. Pausing
@@ -76,13 +76,13 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 
 | ID | Item | Where | How to test | main | cand. |
 | :-- | :-- | :-- | :-- | :-- | :-- |
-| H1 | Spoken or shouted lines are shown as text | `data/narrative/live_barks.json` has `enabled: false`; the Captions row is not listed while it is | Play a match: no line ever appears. There is no voice acting either | MISSING | |
-| H2 | Grunts and effort sounds captioned | Audio's cues | With sound off, a heavy hit shows no caption | MISSING | |
-| H3 | Named captions for key moments | Accessibility → Cue captions (default off) | On: a beam struggle and an opening are named at the bottom edge | PASS | |
+| H1 | Spoken or shouted lines are shown as text | `data/narrative/live_barks.json` has `enabled: false`; the Sound tags on lines row is not listed while it is. Grunts are H2 | Play a match: no spoken line ever appears. There is no voice acting either | MISSING | |
+| H2 | Grunts, effort sounds and heavy sounds captioned | Settings → Accessibility → Captions (off by default); `ui/data/sound_captions.json` (`docs/ui/sound-captions.md`) | On, sound off: a heavy hit and a cry are named, with the fighter's name for the cry. At most two sounds at once, so a less urgent one can be dropped; light and medium hits have none by design. `ui/tools/hud_check.gd`, the captions rows. Record: `docs/ui/runs/54bda7af/captions/` | PASS | |
+| H3 | Captions name key moments | Same Captions row (it was Cue captions; saved choice kept) | On: a knock-out, a beam charging and fired (with the side when off screen), a struggle and an open launch are named at the bottom edge, clear of the fighters | PASS | |
 | H4 | Volume controls | Sound → Master, Effects, Voice (Music volume appears when music is on) | Set each to 0%: it is silent. `restart_check.gd` covers that volume stays | PASS | |
 | H5 | Mono sound | Sound → Mono sound | On: a sound from one side is in both ears (with headphones) | UNPROVEN | |
-| H6 | Play with the sound off | The whole match | A person plays muted and misses nothing they need, an incoming beam included | UNPROVEN | |
-| H7 | A visual warning for an incoming beam | Beam alerts section (hidden: `answer_alert` is off) | Settings shows no Beam alerts rows | MISSING | |
+| H6 | Play with the sound off | The whole match, Captions on | A person plays muted and misses nothing they need, an incoming beam included | UNPROVEN | |
+| H7 | A visual warning for an incoming beam | The designed alert, Beam alerts section (hidden: `answer_alert` is off) | Settings shows no Beam alerts rows. In part only: with Captions on, a charging and a fired beam are named in text (H3); nothing is on by default and nothing shows the chance to answer | MISSING | |
 | H8 | Vibration can be turned off | Accessibility → Vibration | Off: no rumble from anything (all of it goes through this switch) | PASS | |
 
 ## 6. Understanding
@@ -102,13 +102,14 @@ Sizes as in the A2 page: S about 0.25M tokens, M 1.2M, L 4M.
 | :-- | :-- | :-- | :-- |
 | C8 | Bring back Latched charge and Charges off if a held button charges in this build; if none does, say so and close the row | Controls, then UI | S to M |
 | H1 | Turn the fighters' lines on, shown as text, or accept that the package has none | Narrative, Encounter | M |
-| H2 | A caption tag for the grunts and the heavy sounds | Audio, UI | M |
-| H7 | The incoming-beam alert (designed in `docs/ui/beam-answer-alert.md`) | UI, Encounter; VFX and Audio for their parts | L |
+| H7 | The incoming-beam alert (designed in `docs/ui/beam-answer-alert.md`); Captions already name a charging beam | UI, Encounter; VFX and Audio for their parts | L |
 | V5 | Set a contrast target per text role and measure it | UI, Art | M |
 | M7 | Make something read Hit pause, then show the row | Rendering, Simulation | S |
 | U4 | Practice mode (already on the start menu as "coming") | UI, Encounter, Game Design | L |
 
 Small wording fix with no row of its own: the Vibration help still says it buzzes only for "you can transform"; it now switches off every rumble (UI, S).
+
+Also small: Captions is off by default and is only in Settings, so a player who cannot hear must find it there; a box on the start menu would help (UI, S).
 
 Also small: How to play shows a keyboard player no Beam row (`docs/ui/keyboard-words.md`, rows 7 and 8; the wording is ready) (UI, S).
 
