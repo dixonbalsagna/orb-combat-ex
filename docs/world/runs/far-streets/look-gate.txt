@@ -1,0 +1,14 @@
+Look gate for far-streets, 2026-12-01 (ADR 0010). BEFORE = main 3103ce5a's world files; AFTER = the same with docs/world/pending/far-streets applied. Web exports through tools/godot-run.sh
+(scratch trees, a patch of render/core/main.gd that poses the camera, holds the fighters high and hidden, freezes the match after 5 ticks, hides the HUD), stills through tools/machine/capture.mjs,
+one capture at a time, 1280 x 720. Pictures: docs/world/img/far-streets/ (BEFORE left, AFTER right).
+
+town1 / town1-normal   planet 7, touch 3, Medium: the village beside the line (place 28; x 47,500, depth -2,500; camera wy 2500, wz 0.25, pitch 35). 30.9% of the pixels differ.
+  Before: three rows of houses tilted against the line, standing in one another. After: clean rows square to the line, the same 39 buildings. The street axis follows the line.
+spot3 / spot3-normal   planet 3, touch 3, Medium: the line-ground spot (x 61,600; the ground there 629 before, 374 after; camera wy 500, wz 0.15, pitch 0). 36.5% of the pixels differ.
+  Before: a rounded hill on the line with the far skyline small behind it. After: the hill is cut down to a pad (ground 374) and a skyscraper district (a far town re-laid on the line) stands behind it.
+Both modes: "normal" is reduce-flashing off (rfoff=1), the others the default (on). The two modes' pairs differ by the same share of pixels (30.9% and 30.9%; 36.5% and 36.5%): the mode changes nothing in a still.
+Flash clips (collapse, rushcity) were NOT run: the ask was stills in both modes. Say if the clips are wanted.
+
+TO CHECK (not explained): in the AFTER frames of the spot a grey cube and a grey slab float in the air over the towers (spot3-after.png near x 885, y 60; the wide frame spot3-wide-after.png shows the cube alone above the skyline).
+Not the fighters (spot3-fightershigh-after.png: held 60,000 up, the same blocks). No crane or odd shape among the 42 buildings within 2,600 units of the spot (probe: all towers, houses, warehouses). BEFORE has neither.
+I have not found what they are. Candidates: water slabs (lake-places draws lakes as raised slabs, and the pad moved the ground under a lake record), or a landmark's roof piece. It needs a look at the draw list; not done.
