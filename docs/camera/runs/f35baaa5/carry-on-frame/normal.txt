@@ -1,0 +1,32 @@
+carry-ons 28 (seeds 1 to 24, normal): end in frame 0 (0%); after meeting the ground 19, in frame 0 (0%)
+misses after the ground, by edge: { "left": 6, "right": 12, "bottom": 1 }; how far past it (widths): median 3.97, 90th 4.70
+by mode [carry-ons, in frame]: { "merged": [18, 0], "split": [6, 0], "closing": [1, 0], "opening": [1, 0], "swing": [1, 0], "slam": [1, 0] }
+  row seed 3 tick 2365 ground true mode merged end_in false start_in false edge left past 2.79 w under_ground false carve 1.07 w
+  row seed 3 tick 4029 ground true mode merged end_in false start_in false edge left past 3.97 w under_ground true carve 2.23 w
+  row seed 4 tick 383 ground false mode merged end_in false start_in false edge right past 3.09 w under_ground false carve 0.21 w
+  row seed 5 tick 2778 ground true mode merged end_in false start_in false edge right past 4.20 w under_ground false carve 3.02 w
+  row seed 6 tick 4871 ground false mode split end_in false start_in false edge left past 4.26 w under_ground false carve 1.04 w
+  row seed 7 tick 1144 ground false mode split end_in false start_in false edge left past 2.96 w under_ground false carve 1.07 w
+  row seed 7 tick 3329 ground true mode merged end_in false start_in true edge right past 4.98 w under_ground true carve 5.31 w
+  row seed 7 tick 5296 ground true mode merged end_in false start_in true edge right past 3.19 w under_ground true carve 3.25 w
+  row seed 7 tick 6684 ground true mode split end_in false start_in false edge left past 2.22 w under_ground true carve 1.55 w
+  row seed 8 tick 3625 ground false mode split end_in false start_in false edge left past 4.42 w under_ground false carve 1.09 w
+  row seed 8 tick 4047 ground true mode closing end_in false start_in false edge right past 3.11 w under_ground true carve 3.06 w
+  row seed 9 tick 1340 ground true mode merged end_in false start_in false edge right past 4.10 w under_ground true carve 3.39 w
+  row seed 10 tick 139 ground true mode merged end_in false start_in false edge right past 3.85 w under_ground true carve 3.32 w
+  row seed 10 tick 5303 ground true mode merged end_in false start_in false edge right past 4.70 w under_ground true carve 1.02 w
+  row seed 10 tick 6132 ground true mode merged end_in false start_in false edge left past 4.03 w under_ground true carve 3.57 w
+  row seed 11 tick 6913 ground false mode merged end_in false start_in false edge left past 1.44 w under_ground false carve 0.48 w
+  row seed 13 tick 989 ground true mode merged end_in false start_in false edge right past 3.96 w under_ground true carve 3.66 w
+  row seed 15 tick 1729 ground false mode opening end_in false start_in false edge top past 1.99 w under_ground false carve 0.39 w
+  row seed 15 tick 3200 ground true mode swing end_in false start_in false edge right past 1.22 w under_ground true carve 3.25 w
+  row seed 16 tick 6607 ground false mode slam end_in false start_in false edge right past 2.95 w under_ground false carve 0.07 w
+  row seed 19 tick 2727 ground true mode merged end_in false start_in false edge left past 4.27 w under_ground false carve 1.15 w
+  row seed 20 tick 3615 ground true mode merged end_in false start_in false edge right past 4.47 w under_ground true carve 3.26 w
+  row seed 21 tick 4607 ground true mode merged end_in false start_in false edge right past 4.38 w under_ground true carve 0.80 w
+  row seed 22 tick 3392 ground true mode merged end_in false start_in false edge bottom past 3.92 w under_ground true carve 3.69 w
+  row seed 22 tick 6842 ground false mode split end_in false start_in false edge right past 1.66 w under_ground false carve 3.76 w
+  row seed 23 tick 5474 ground true mode merged end_in false start_in true edge left past 3.43 w under_ground true carve 3.33 w
+  row seed 23 tick 5987 ground false mode split end_in false start_in false edge top past 4.33 w under_ground false carve 1.92 w
+  row seed 24 tick 2764 ground true mode merged end_in false start_in false edge right past 4.00 w under_ground true carve 1.61 w
+counts { "beams": 75, "sv": 75, "seg": 0, "stopAt": 24, "p1": 74, "lo_le": 0 }; beamPlays.space.enabled true
