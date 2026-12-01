@@ -226,6 +226,18 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
 - **Lever: `beamPlays.space.carve.structMul` becomes one value a tier,** Encounter's. It's set from Encounter's falls-by-source count, split by tier, so each tier comes back where it was lost. That's the same rule as before: the beam wins its own falls back.
 - **Rows:** each tier at 80 to 120% of off at every level, still rising with tier, and under the collateral ceilings.
 - **Read with `beam_segments` on,** after Simulation's fix, since Orb's build turns it on. A segmented beam has to carve like the one it replaces.
+- **The tier factors: option (c), ruled 2026-11-30 on Encounter's carve-tiers count** (48 matches a level, five switches on, one factor of 1.25):
+  - **The rule is per beam:** a trial beam bites like the old beam at the same tier. The old beam lost its bite at T3 and T4 (27 to 39% under, every level), so that's where it's won back. **First values about [2.4, 2.0, 1.7, 1.9]** for T1 to T4, from Encounter's per-beam count.
+  - **Not (a):** it leaves Easy's T3 and T4 at 66 to 74%, a bite still lost.
+  - **Not (b):** it bends the factors to make each match's total land, which mixes the bite with how often the computers fire.
+  - **The overshoot is the beam rate, not the bite.** With the switches on, Medium and Hard computers fire about 50% more beams (Easy's don't). A player fires as often as they choose, so the factor mustn't be tuned against the computers' cadence.
+    - Medium's and Hard's T3 and T4 over 120% a match are accepted where the per-beam row holds. Higher tiers wrecking more is pillar 4.
+  - **The rows:**
+    - per beam, the trial's carve at 80 to 120% of the old beam's, at each tier and level;
+    - per match, falls by tier reported, with no band at T3 and T4;
+    - T1 and T2 can't destroy the planet (P3);
+    - the bite rises with tier. Encounter's reading is accepted: falls a match needn't rise from T1 to T2, since fights spend longest at T1, even with the switches off.
+  - **The cadence lever stays parked** (Encounter's: the computers' trial beam cadence). QA's window-3 re-read reports beams a match by level. The lever is pulled only if length or the feel points at beam spam, never for the destruction count.
 - **A turned stream carves on along its newest line only: option (b), ruled 2026-11-30 on Simulation's stream-carve.**
   - **What it sweeps on screen, it carves** (Simulation's "every segment carves its own flight"). That's the sweep, and it stays.
   - **Beyond where the stream stops, one line carries on, not a fan.** When a newer segment is spent, it takes over the carry-on, and the older one stops where it got to. A held stream is unchanged. A turning stream scorches what it crosses, and the line it ends on blasts through to the old beam's length.
