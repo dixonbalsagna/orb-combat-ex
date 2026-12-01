@@ -1,0 +1,5 @@
+03:45:43 import gs3 exit 0: 0 script errors
+03:48:21 sigafter_probe exit 0 in 157 s (load 68%/42%): SIGAFTER: 0 check(s) failed
+03:48:32 after_check exit 0 in 10 s (load 62%/23%): AFTER: 0 check(s) failed
+03:48:47 carryon_check exit 0 in 14 s (load 43%/16%): CARRY ON: 0 check(s) failed
+04:03:24 parity exit 0 in 876 s (load 30%/49%): golden check passed

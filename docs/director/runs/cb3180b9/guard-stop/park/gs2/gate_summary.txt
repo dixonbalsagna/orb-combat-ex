@@ -1,0 +1,5 @@
+gate: <scratch>/g/park/gs2/after_check.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/gs2/parity.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/gs2/sigafter_probe.txt: 2 SCRIPT ERROR line(s) in the output (allowed 0); the first:
+  SCRIPT ERROR: Parse Error: Cannot get index "tundra wall" from "{  }".
+  ERROR: Failed to load script "res://sim/director/tools/sigafter_probe.gd" with error "Parse error".

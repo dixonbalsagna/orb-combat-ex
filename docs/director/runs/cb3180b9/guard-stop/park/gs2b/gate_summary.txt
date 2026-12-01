@@ -1,0 +1,2 @@
+gate: <scratch>/g/park/gs2b/sigafter_ci.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/gs2b/sigafter_probe.txt: no SCRIPT ERROR lines

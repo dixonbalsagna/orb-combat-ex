@@ -1,0 +1,4 @@
+03:22:24 import gs2 exit 0: 0 script errors
+03:22:29 sigafter_probe exit 1 gate:SCRIPT-ERROR in 4 s (load 45%/66%): 
+03:22:44 after_check exit 0 in 13 s (load 48%/73%): AFTER: 0 check(s) failed
+03:38:02 parity exit 0 in 917 s (load 60%/37%): golden check passed

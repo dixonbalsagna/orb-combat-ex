@@ -1,0 +1,74 @@
+import sys, os
+# gs_probe.py <tree>: guard-stop's read (EP brief 2026-12-01; Game Design, signatures.md section 5): World's 24 runs (the probe's tundra spot
+# and +-640, both push directions, tiers 1 to 4), the tundra GUARD wall twist with World's stand. Writes sim/director/tools/zz_gs.gd, a copy of
+# sigafter_probe.gd whose _init runs only these, and prints a line a run:
+#   GS <spot> <side> <tier> twist=<..> impact=<x> rest=<x> plates=[cols from rest] nearFace=<cols from the impact to the plates' near face, along
+#   the push> push=<impact to rest> off=<the twist-off push from the same start> ev=<his contact events after the impact>
+# Scratch only.
+root = sys.argv[1]
+src = os.path.join(root, 'sim/director/tools/sigafter_probe.gd')
+s = open(src, encoding='utf8', newline='').read()
+
+
+def one(a, b):
+    global s
+    assert s.count(a) == 1, (a[:70], s.count(a))
+    s = s.replace(a, b)
+
+
+one('''	var r := {"cue": "", "cueN": 0,''', '''	var r := {"ev": [], "cue": "", "cueN": 0,''')
+one('''			elif String(e.type) == "damage" and int(e.victim) == 1 and is_nan(float(r.impactX)):
+''', '''			elif not is_nan(float(r.impactX)) and String(e.type) in ["ricochet", "bounce", "left_ground", "land", "tumble_end", "journey_end", "brunt", "slide"] and ("actor" in e) and int(e.actor) == 1:
+				r.ev.append("%s%s@%d v%.0f" % [String(e.type), ("/" + String(e.kind)) if "kind" in e and String(e.kind) != "" else "", int(WorldAfter._col(float(e.x))), float(e.spd) if "spd" in e else -1.0])
+			elif String(e.type) == "knockback" and int(e.victim) == 1:
+				r.ev.append("knockback/%s dist%.0f" % [String(e.kind), float(e.amount)])
+			elif String(e.type) == "launch" and int(e.target) == 1:
+				r.ev.append("launch v%.0f" % float(e.amount))
+			elif String(e.type) == "damage" and int(e.victim) == 1 and is_nan(float(r.impactX)):
+''')
+one('func _init() -> void:\n', '''func _init() -> void:
+	SimInputData.load_and_apply()
+	var rows: Dictionary = DirData.sigData().variants
+	var at: Dictionary = _find(["tundra"])
+	var base: Array = at["tundra"]
+	var tw: Dictionary = rows["tundra"].twist
+	for spot in [0.0, 640.0, -640.0]:
+		for side in [-1.0, 1.0]:
+			for tier in [1, 2, 3, 4]:
+				var x: float = SimWrap.wrap(float(base[2]) + spot)
+				var res: Array = []
+				for twistOn in [true, false]:
+					_on(true)
+					DirSigAfter.forceTwist = -1 if twistOn else 0
+					var S := _match(base)
+					for f in S.fighters:
+						f.tier = float(tier)
+					var r: Dictionary = _fire(S, x, String(tw.outcome), "", side)
+					r.restX = S.fighters[1].x   # where he is at the end of the run (a carried slide isn't a launch: its rest comes after the probe's own)
+					var c: int = WorldAfter._col(float(r.restX))
+					var pl: Array = []
+					for j in range(-40, 41):
+						if S.aftermath[posmod(c + j, SimConst.NC)] == WorldAfter.PLATES:
+							pl.append(j)
+					var ci: int = WorldAfter._col(float(r.impactX))
+					var dir: float = signf(SimWrap.sdx(float(r.impactX), float(r.restX)))
+					var near: int = 999
+					for j in range(1, 40):
+						if S.aftermath[posmod(ci + int(dir) * j, SimConst.NC)] == WorldAfter.PLATES:
+							near = j
+							break
+					res.append([r, pl, near, absf(SimWrap.sdx(float(r.impactX), float(r.restX)))])
+					SimCore.dispose(S)
+				var on: Array = res[0]
+				var off: Array = res[1]
+				print("GS %+.0f %+.0f T%d twist=%s impact=%.0f rest=%.0f plates=%s nearFace=%d push=%.0f off=%.0f ev=%s" % [spot, side, tier, String(on[0].twist), float(on[0].impactX), float(on[0].restX),
+					str(on[1].slice(0, 6)), int(on[2]), float(on[3]), float(off[3]), str(on[0].ev.slice(0, 10))])
+	DirSigAfter.forceTwist = -1
+	_reset()
+	quit(0)
+
+
+func _init_full() -> void:
+''')
+open(os.path.join(root, 'sim/director/tools/zz_gs.gd'), 'w', encoding='utf8', newline='').write(s)
+print('zz_gs.gd written in', root)
