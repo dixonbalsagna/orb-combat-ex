@@ -1,0 +1,57 @@
+import sys, json, os, math
+# fd_rows.py <dir> [<dir> ...]: fireback-draws' rows A and C (QA's, docs/qa/readings/wave1-balance.md) from wave_read.gd's struggles
+# ({a, how, mid (start), stage [A's, D's], tier [A's, D's], winner (slot; -1 detonated)}).
+#   A: computer against computer, switches on (A_<level>_<arm>.out): from a level start (|mid - 0.5| <= 0.005), decided: slot 0's share and
+#      the Protagonist's share (row: neither over 60%); plus all struggles' ends and how many start level.
+#   C: the hold script (slot 0) against Hard with its surges off (C_<arm>.out): equal beams (same stage and tier): script / computer /
+#      drawn (row: neither over 60%); plus all its struggles.
+
+
+def wilson(k, n, z=1.96):
+    if n == 0:
+        return (float('nan'), float('nan'))
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return (100 * (c - h), 100 * (c + h))
+
+
+def load(d, pre):
+    out = []
+    for name in sorted(os.listdir(d)):
+        if name.startswith(pre) and name.endswith('.out'):
+            for L in open(os.path.join(d, name), encoding='utf-8', errors='replace'):
+                if L.startswith('WAVE {'):
+                    out.append((name, json.loads(L[5:])))
+    return out
+
+
+def pc(k, n):
+    lo, hi = wilson(k, n)
+    return '%.0f%% (%.0f-%.0f) n=%d' % (100 * k / n, lo, hi, n) if n else '- n=0'
+
+
+for d in sys.argv[1:]:
+    print('== %s' % d)
+    for lvl in ['medium', 'hard']:
+        ms = load(d, 'A_' + lvl)
+        st = [(m, s) for _, m in ms for s in m.get('struggles', [])]
+        hows = {}
+        for _, s in st:
+            hows[s['how']] = hows.get(s['how'], 0) + 1
+        lv = [(m, s) for m, s in st if abs(float(s['mid']) - 0.5) <= 0.005 and int(s['winner']) >= 0]
+        s0 = sum(1 for m, s in lv if int(s['winner']) == 0)
+        pr = sum(1 for m, s in lv if m['names'][int(s['winner'])] == 'PROTAGONIST')
+        print('A %-6s %d matches, %d struggles (ends %s), level starts %d (decided %d): slot 0 wins %s, Protagonist wins %s' % (
+            lvl, len(ms), len(st), hows, sum(1 for m, s in st if abs(float(s['mid']) - 0.5) <= 0.005), len(lv), pc(s0, len(lv)), pc(pr, len(lv))))
+    ms = load(d, 'C_')
+    st = [s for _, m in ms for s in m.get('struggles', [])]
+    eq = [s for s in st if s['stage'][0] == s['stage'][1] and s['tier'][0] == s['tier'][1]]
+    sw = sum(1 for s in eq if int(s['winner']) == 0)
+    cw = sum(1 for s in eq if int(s['winner']) == 1)
+    dr = sum(1 for s in eq if int(s['winner']) < 0)
+    allw = sum(1 for s in st if int(s['winner']) == 0)
+    alld = sum(1 for s in st if int(s['winner']) >= 0)
+    print('C hard   %d matches, %d struggles: script wins %s of decided, %d detonated | equal beams %d: script %d, computer %d, drawn %d: one way %s' % (
+        len(ms), len(st), pc(allw, alld), len(st) - alld, len(eq), sw, cw, dr, pc(max(sw, cw), sw + cw)))

@@ -1,0 +1,3 @@
+23:29:24 import fd1 exit 0: 0 script errors
+23:46:19 beam_trial_full exit 0 in 1013 s (load 8%/15%): BEAM TRIAL: 0 check(s) failed
+00:00:30 parity exit 0 in 849 s (load 7%/45%): golden check passed

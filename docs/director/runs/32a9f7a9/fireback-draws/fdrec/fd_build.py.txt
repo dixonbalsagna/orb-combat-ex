@@ -1,0 +1,122 @@
+import sys, os
+# fd_build.py <tree>: fireback-draws, Game Design's ruling (a) as narrowed (wave1-balance-read.md, re-cut follow-ups, 2026-11-30): a
+# fire-back isn't a heavy blast. The three fire-back kinds drop the answer's handicap (dAdd: the heavy_blast rule's -10 on the defender's
+# score); menace and flow stay in their _power (pillar 5). A heavy blast pressed into a beam keeps its -10. Under the trial only.
+# Fire-backs: the stick's fire-back at a travelling beam (DirBeamPlay.fireBack), his own signature fired back at it (early or late), and a
+# trial beam fired back at a trial beam (DirBeamSpace.firedBack). Plus beam_trial_check's old fire-back row read as ruled: at least 70% of
+# decided struggles and at most 10 detonations in 100, from a level start.
+root = sys.argv[1]
+
+
+def ed(rel, pairs):
+    p = os.path.join(root, rel)
+    s = open(p, encoding='utf8', newline='').read()
+    for a, b, n in pairs:
+        assert s.count(a) == n, (rel, a[:90], s.count(a))
+        s = s.replace(a, b)
+    open(p, 'w', encoding='utf8', newline='').write(s)
+
+
+ed('sim/director/beam.gd', [
+    ('''static func _startStruggle(S: SimState, ex, variant: String, dAdd: float) -> void:
+	var bs: Dictionary = _bs()
+	var A = ex.A
+	var D = ex.D
+	var head: float = clampf((_power(A) - _power(D, _answerStage(A, D)) - dAdd) * float(bs.headPerPoint), -float(bs.headMax), float(bs.headMax))
+''', '''static func _startStruggle(S: SimState, ex, variant: String, dAdd: float) -> void:
+	var bs: Dictionary = _bs()
+	var A = ex.A
+	var D = ex.D
+	var fb: bool = fbStart and _fbLevel()   # fireback-draws: a fire-back isn't a heavy blast, so no answer's handicap (dAdd)
+	var head: float = clampf((_power(A) - _power(D, _answerStage(A, D)) - (0.0 if fb else dAdd)) * float(bs.headPerPoint), -float(bs.headMax), float(bs.headMax))
+''', 1),
+    ('''## Game Design's ruling (2026-11-30, power.fireBackMatches): a fire-back counts the higher of its own stage and its rival's, so it never narrows''',
+     '''## fireback-draws (Game Design's ruling (a), 2026-11-30): the struggle starting now came from a fire-back. Set by its caller around
+## startClash, as DirBeamSpace.meetMid is: the stick's fire-back and his own signature fired back at a travelling beam (DirBeamPlay), and a
+## trial beam fired back at a trial beam (DirBeamSpace.firedBack). Air meets that aren't answers, the old exchange's clash and a heavy blast
+## pressed into a beam leave it false.
+static var fbStart: bool = false
+
+
+## A fire-back isn't a heavy blast (Game Design, 2026-11-30, as narrowed): under the trial's power block with power.fireBackMatches, its head
+## start drops the answer's handicap. The stick's fire-back is booked as a heavy_blast answer, whose template rule takes 10 off the defender's
+## score (templates.json clashScoreAdd), so an early held answer against Easy started 0.05 down and drew 23 times in 100, every one 0.01 past
+## the middle. Its _power stays whole: menace and flow count (pillar 5).
+static func _fbLevel() -> bool:
+	var pw = _bs().get("power", null)
+	return pw is Dictionary and bool(pw.get("fireBackMatches", false))
+
+
+## Game Design's ruling (2026-11-30, power.fireBackMatches): a fire-back counts the higher of its own stage and its rival's, so it never narrows''', 1),
+])
+
+ed('sim/director/beamplay.gd', [
+    ('''static func fireBack(S: SimState, f) -> bool:
+	if not windowOpen(S, f) or f.ki < answerCost():
+		return false
+	f.ki -= answerCost()
+	_answerNow(S, DirBrawl.exOf(S), "heavy_blast")
+	return true
+''', '''static func fireBack(S: SimState, f) -> bool:
+	if not windowOpen(S, f) or f.ki < answerCost():
+		return false
+	f.ki -= answerCost()
+	_stick = true
+	_answerNow(S, DirBrawl.exOf(S), "heavy_blast")
+	_stick = false
+	return true
+
+
+## fireback-draws: the answer now starting is the stick's fire-back, a beam (not a heavy blast pressed into the beam).
+static var _stick: bool = false
+''', 1),
+    ('''	DirBeam.startClash(S, ex, String(rb.args.variant), float(res.dAdd))
+''', '''	DirBeam.fbStart = _stick or answer == "sig"   # fireback-draws: a beam fired back starts on tier and stage alone
+	DirBeam.startClash(S, ex, String(rb.args.variant), float(res.dAdd))
+	DirBeam.fbStart = false
+''', 1),
+    ('''	DirBeam.startClash(S, ex, String(rb.args.variant), float(res.dAdd) + float(data().late.scoreAdd))
+''', '''	DirBeam.fbStart = answer == "sig"   # fireback-draws: his own signature fired back, late, starts on tier and stage alone too
+	DirBeam.startClash(S, ex, String(rb.args.variant), float(res.dAdd) + float(data().late.scoreAdd))
+	DirBeam.fbStart = false
+''', 1),
+])
+
+ed('sim/director/beam_space.gd', [
+    ('''	meetMid = mid
+	DirBeam.startClash(S, ex, "", 0.0)
+	meetMid = -1.0
+''', '''	meetMid = mid
+	DirBeam.fbStart = firedBack(A) or firedBack(D)   # fireback-draws: a trial beam fired back at a trial beam; a plain air meet keeps the full power
+	DirBeam.startClash(S, ex, "", 0.0)
+	DirBeam.fbStart = false
+	meetMid = -1.0
+''', 1),
+])
+
+ed('data/director/interrupts.json', [
+    ("power.fireBackMatches true, a fire-back counts its rival's stage (Game Design, 2026-11-30: holding alone beats Easy 70% or more, with equal beams and after a fire-back);",
+     "power.fireBackMatches true, a fire-back counts its rival's stage (Game Design, 2026-11-30: holding alone beats Easy 70% or more, with equal beams and after a fire-back), and and a fire-back isn't a heavy blast: the stick's fire-back, his signature fired back and a trial beam's firedBack drop the answer's handicap, while menace and flow stay in their power (Game Design's (a) as narrowed, 2026-11-30, fireback-draws: the stick's fire-back is booked as a heavy_blast answer, whose -10 on the defender's score started an early held answer against Easy 0.05 down, and it drew 23 times in 100, every one 0.01 past the middle; a heavy blast pressed into a beam keeps its -10);", 1),
+])
+
+ed('sim/director/tools/beam_trial_check.gd', [
+    ('''	return [inClash, start, win == 1, met]
+''', '''	return [inClash, start, win == 1, met, win]
+''', 1),
+    ('''			ofb[q][1] += 1 if bool(r[2]) else 0
+''', '''			ofb[q][1] += 1 if bool(r[2]) else 0
+			ofb[q][2] += 1 if int(r[4]) == -1 else 0   # fireback-draws: the detonations
+			oLevel = oLevel and absf(float(r[1]) - 0.5) <= 0.0005   # (a): a fire-back isn't a heavy blast, so equal power starts level
+''', 1),
+    ('''	var oSame: bool = true
+	var oMid: bool = true
+''', '''	var oSame: bool = true
+	var oMid: bool = true
+	var oLevel: bool = true
+''', 1),
+    ('''	ok(int(ofb[0][0]) == tries and int(ofb[1][0]) == tries and oSame and oMid and int(ofb[0][1]) * 100 >= 70 * tries, "the old fire-back (Game Design, 2026-11-30): the stick's fire-back at today's travelling beam starts at the middle plus power's head start with its rival's stage counted, a late answer where an early one does (no late shift); an early answer held alone beats Easy at least 70 in 100 (%d); the late one's %d is accepted: its start is the attacker's real edge, and the rule covers the trial's own fire-back" % [int(ofb[0][1]), int(ofb[1][1])])
+''', '''	var oDec: int = int(ofb[0][0]) - int(ofb[0][2])
+	ok(int(ofb[0][0]) == tries and int(ofb[1][0]) == tries and oSame and oMid and oLevel and int(ofb[0][1]) * 100 >= 70 * oDec and int(ofb[0][2]) * 100 <= 10 * tries, "the old fire-back (Game Design, 2026-11-30; fireback-draws, ruling (a)): the stick's fire-back at today's travelling beam starts level, early or late (a fire-back isn't a heavy blast: no answer's handicap); an early answer held alone beats Easy in at least 70%% of decided struggles with at most 10 detonations in 100 (%d won, %d lost, %d detonated); the late one: %d won, %d detonated" % [int(ofb[0][1]), oDec - int(ofb[0][1]), int(ofb[0][2]), int(ofb[1][1]), int(ofb[1][2])])
+''', 1),
+])
+print('fireback-draws applied in', root)

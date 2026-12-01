@@ -1,0 +1,8 @@
+== fdr/fd0
+A medium 16 matches, 58 struggles (ends {'time': 50, 'detonate': 8}), level starts 54 (decided 46): slot 0 wins 46% (32-60) n=46, Protagonist wins 46% (32-60) n=46
+A hard   16 matches, 57 struggles (ends {'time': 40, 'detonate': 17}), level starts 46 (decided 31): slot 0 wins 61% (44-76) n=31, Protagonist wins 45% (29-62) n=31
+C hard   24 matches, 877 struggles: script wins 0% (-0-1) n=532 of decided, 345 detonated | equal beams 344: script 0, computer 0, drawn 344: one way - n=0
+== fdr/fd1
+A medium 16 matches, 58 struggles (ends {'time': 50, 'detonate': 8}), level starts 54 (decided 46): slot 0 wins 46% (32-60) n=46, Protagonist wins 46% (32-60) n=46
+A hard   16 matches, 57 struggles (ends {'time': 40, 'detonate': 17}), level starts 46 (decided 31): slot 0 wins 61% (44-76) n=31, Protagonist wins 45% (29-62) n=31
+C hard   24 matches, 877 struggles: script wins 0% (-0-1) n=532 of decided, 345 detonated | equal beams 344: script 0, computer 0, drawn 344: one way - n=0

@@ -1,0 +1,79 @@
+import sys, os
+# ofb2_probe.py <tree>: fireback-draws (Game Design's (b), 2026-11-30): why an early held answer to the old beam draws so often. Writes
+# sim/director/tools/zz_ofb2.gd, a copy of beam_trial_check.gd whose _init runs only the old fire-back's early answer (2 ticks into the
+# window, held alone against Easy) for seeds 1..N (default 100; -- --tries=N) and prints, a seed a line:
+#   OFB2 <seed> <end: 1 D won, 0 A won, -1 detonated, -2 none> <start mid> <final mid> | <rel>:<mid>:<who> ...
+# every change of the point with the struggle tick it happened on (rel, ticks from the start) and why (h: a hold step at a pulse, s: a
+# surge or other press, as the cue says), and the pulses' ticks. Scratch only.
+root = sys.argv[1]
+src = os.path.join(root, 'sim/director/tools/beam_trial_check.gd')
+dst = os.path.join(root, 'sim/director/tools/zz_ofb2.gd')
+s = open(src, encoding='utf8', newline='').read()
+
+
+def one(a, b):
+    global s
+    assert s.count(a) == 1, (a[:70], s.count(a))
+    s = s.replace(a, b)
+
+
+one('''	var met: float = -1.0
+	var win: int = -2
+	for t in range(800):
+''', '''	var met: float = -1.0
+	var win: int = -2
+	var stRef = null
+	var trace: Array = []
+	var last: float = -1.0
+	var t0: int = -1
+	for t in range(800):
+''')
+one('''						var st: Dictionary = bt.args.bs
+						start = float(st.mid)
+''', '''						var st: Dictionary = bt.args.bs
+						start = float(st.mid)
+						stRef = st
+						last = start
+						t0 = S.tick
+''')
+one('''		_step(S, null if A.ai != null else a, d)
+		for e in _ev:
+''', '''		_step(S, null if A.ai != null else a, d)
+		var why: String = ""
+		for e in _ev:
+			if e[1] == "cue" and String(e[2]) == "struggle_hold":
+				why += "h" + str(e[4])
+			elif e[1] == "cue" and (String(e[2]) == "beam_surge" or String(e[2]) == "beam_stray"):
+				why += String(e[2]).substr(5, 2) + str(e[4]) + ","
+		if stRef != null and absf(float(stRef.mid) - last) > 1e-9:
+			last = float(stRef.mid)
+			trace.append("%d:%.4f:%s" % [S.tick - t0, last, why])
+		for e in _ev:
+''')
+s = s.replace('\treturn [inClash, start, win == 1, met, win]\n', '\treturn [inClash, start, win == 1, met]\n')   # a tree whose check already returns win (fireback-draws)
+one('''	SimCore.dispose(S)
+	DirAI.level = ""
+	return [inClash, start, win == 1, met]
+''', '''	SimCore.dispose(S)
+	DirAI.level = ""
+	return [inClash, start, win == 1, met, win, last, trace]
+''')
+one('func _init() -> void:\n', '''func _init() -> void:
+	var n: int = 100
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--tries="):
+			n = int(a.substr(8))
+	SimInputData.load_and_apply()
+	DirBeamSpace.setForce(1)
+	var bs: Dictionary = DirBeam._bs()
+	print("OFB2 band %.4f hold %.4f pulses %d pulseTicks %d countIn %d surge %.3f sharp %.3f" % [float(bs.drawBand), float(bs.get("hold", 0.0)), int(bs.pulses), int(bs.pulseTicks), int(bs.get("countIn", 0)), float(bs.get("surge", 0.0)), float(bs.get("sharp", 0.0))])
+	for sd in range(1, n + 1):
+		var e2: Array = _oldFireBack(sd, 2)
+		print("OFB2 %d %d %.4f %.4f | %s" % [sd, int(e2[4]), float(e2[1]), float(e2[5]), " ".join(e2[6])])
+	quit(0)
+
+
+func _init_full() -> void:
+''')
+open(dst, 'w', encoding='utf8', newline='').write(s)
+print('zz_ofb2.gd written in', root)

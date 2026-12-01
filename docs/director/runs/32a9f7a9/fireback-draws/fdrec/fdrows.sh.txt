@@ -1,0 +1,21 @@
+#!/bin/bash
+# fdrows.sh <name> <tree on> <tree hold>: fireback-draws' rows A and C (QA's, docs/qa/readings/wave1-balance.md) on one build, one Godot
+# at a time, below normal, through the launcher, fresh data each run. Row A: computer against computer with the switches on, Medium and Hard,
+# seeds 1001-1008 in both arms (wave_read.gd). Row C: the hold script against Hard with its surges off (aiHit.hard 0), seeds 1001-1012 in both
+# arms. Outputs N/g/fdr/<name>/A_<level>_<arm>.out and C_<arm>.out; log N/g/fdr/<name>/log.txt.
+N="<scratch>"
+R="<user>/Documents/Claude Proj/Breakers-Like"
+NAME="${1:?name}"; TA="${2:?tree on}"; TC="${3:?tree hold}"
+O="$N/g/fdr/$NAME"; mkdir -p "$O"; LOG="$O/log.txt"
+for T in "$TA" "$TC"; do echo "$(date +%T) $(bash "$N/sw/imp.sh" "$T")" >> "$LOG"; done
+run() {   # <tree> <out> <args...>
+  local T="$1" f="$2"; shift 2
+  export ORB_RUN_DATA="$N/orb-run-data/fdr-$NAME-$(basename "$f" .out)"
+  rm -rf "${ORB_RUN_DATA:?}"
+  mkdir -p "$ORB_RUN_DATA"
+  timeout 5400 nice -n 10 bash "$R/tools/godot-run.sh" --path "$N/$T" --script res://qa/godot/wave_read.gd -- "$@" > "$f" 2>&1
+  echo "$(date +%T) $(basename "$f") exit $?: $(grep -a -c '^WAVE ' "$f") matches, script errors $(grep -a -c 'SCRIPT ERROR' "$f")" >> "$LOG"
+}
+for arm in default swap; do run "$TC" "$O/C_$arm.out" 12 1001 --level=hard --arm=$arm --script=hold --wall=900; done
+for level in medium hard; do for arm in default swap; do run "$TA" "$O/A_${level}_$arm.out" 8 1001 --level=$level --arm=$arm --wall=900; done; done
+echo "$(date +%T) done" >> "$LOG"

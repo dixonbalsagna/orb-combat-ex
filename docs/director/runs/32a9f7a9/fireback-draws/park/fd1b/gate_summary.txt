@@ -1,0 +1,2 @@
+gate: <scratch>/g/park/fd1b/beam_trial_full.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/fd1b/parity.txt: no SCRIPT ERROR lines

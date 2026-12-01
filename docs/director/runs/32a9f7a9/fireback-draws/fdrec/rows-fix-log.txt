@@ -1,0 +1,9 @@
+22:50:09 import fd1on exit 0: 0 script errors
+22:50:35 import fd1c exit 0: 0 script errors
+22:59:01 C_default.out exit 0: 12 matches, script errors 0
+23:08:48 C_swap.out exit 0: 12 matches, script errors 0
+23:14:12 A_medium_default.out exit 0: 8 matches, script errors 0
+23:20:15 A_medium_swap.out exit 0: 8 matches, script errors 0
+23:26:49 A_hard_default.out exit 0: 8 matches, script errors 0
+23:33:02 A_hard_swap.out exit 0: 8 matches, script errors 0
+23:33:02 done
