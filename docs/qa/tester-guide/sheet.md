@@ -18,8 +18,8 @@ Build (the "Commit" line at the top of your README.txt): ______________   Device
 
 | | Tick | Yes | No |
 |---|---|---|---|
-| L2 | The flashing warning was on the first screen, before any match, and it says Reduce flashing cannot be turned off. | ☐ | ☐ |
-| L3 | On the first screen I chose **Quit**, then **Close the game**, and the game closed. | ☐ | ☐ |
+| L2 | I chose **Against the computer** and, before any fight had been shown, read a flashing warning that says Reduce flashing cannot be turned off. (Do not choose **I understand, start** yet.) | ☐ | ☐ |
+| L3 | I chose **Back**, then **Quit**, then **Close the game**, and the game closed. | ☐ | ☐ |
 
 **If either is No: close the game, do not play, and tell Orb.**
 
@@ -51,7 +51,7 @@ Build (the "Commit" line at the top of your README.txt): ______________   Device
 | T6 | On the end screen, **Play again** started another match, and **Main menu** took me back to the first screen. | ☐ | ☐ |
 | T7 | I could tell what was going on: who was hitting whom, and why the match ended. | ☐ | ☐ |
 | T8 | The game kept running smoothly enough to play, and did not close by itself. | ☐ | ☐ |
-| T9 | I saved a report during a match (**View + RB**, or **F9**). | ☐ | ☐ |
+| T9 | I saved a report (**View + RB** or **F9** during a match, or **SAVE REPORT** in **Send feedback**). | ☐ | ☐ |
 | T10 | I chose **Save this match** at an end screen. | ☐ | ☐ |
 | T11 | I found the report folder from the path on the pause screen, and sent a file from it. | ☐ | ☐ |
 

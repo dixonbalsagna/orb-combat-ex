@@ -8,7 +8,7 @@ Read Orb's note ("Orb Combat EX: read this first") and the README.txt in your ga
 
 **To stop:** if you feel unwell, look away from the screen first. To close the game, choose **Quit** on the first screen, or pause (☰ on a controller or Steam Deck, P on a keyboard) and choose **Quit**, then **Close the game**. You can stop testing at any time without explaining why.
 
-Don't leave the game running where someone else could see it without knowing.
+Anyone who only sits and watches is told about the flashing first. Don't leave the game running where someone else could see it without knowing.
 
 ## Before you play
 
@@ -22,7 +22,7 @@ It is an early, private test. It is rough and it will break. Finding where is th
 
 Orb will tell you one of these:
 
-- **A first look:** install the game, open it, find the flashing warning, close the game. **Do not start a match.**
+- **A first look:** install the game, open it, choose **Against the computer**, read the flashing warning, then choose **Back**, **Quit** and **Close the game**. **Do not choose I understand, start, and do not start a match.**
 - **A full test:** everything on this page.
 
 If Orb hasn't said, ask before you start a match.
@@ -70,8 +70,20 @@ A match often takes 6 to 11 minutes.
 1. **One match on Easy**, against the computer, to the end screen. Play it your way. Don't study anything first; what confuses you matters.
 2. **One match on Medium**, against the computer, to the end screen.
 3. On the end screen, try **Play again** once, and **Main menu** once.
-4. **Two players, one PC** only if Orb has said yes to a second person. That person must be an adult and must read the note and "Your safety" above first.
+4. **Two players, one PC** only with a second player who has done everything in "A second player" below.
 5. After that, play whatever you like for as long as you like. **Hard** is there if you want it.
+
+## A second player
+
+A second player is a tester too. Before they play, all of this:
+
+- Orb has said yes.
+- They are an adult (18 or older).
+- They have read Orb's note (with "Your safety") and the README.
+- They do not play if they or anyone in their family has photosensitive epilepsy.
+- They send their own line in your report channel: "Second player: I have read the note and the README, I am an adult." No name is needed.
+
+They get no key and no copy of the game, and the same rules on recording and sharing apply to them.
 
 ## What to look for
 
@@ -99,7 +111,7 @@ Everything goes to **Orb's private report channel** (the one named in your READM
 | :--- | :--- | :--- |
 | The moment something goes wrong, during a match | Press **View + RB** together (**F9** on a keyboard) | A report file is saved. The fight does not stop |
 | At the end screen | Choose **Save this match** | A file of the whole match |
-| Any time | Pause, choose **Send feedback**, choose what fits (Bug, Felt unfair, Confusing, Loved it), write a line if you have a keyboard, choose **COPY REPORT** | The words are copied, not saved to a file. **Paste them** into the report channel |
+| Any time | Pause, choose **Send feedback**, choose what fits (Bug, Felt unfair, Confusing, Loved it), write a line if you have a keyboard, then choose **SAVE REPORT** or **COPY REPORT** | **SAVE REPORT** saves a file with your choices and your line. **COPY REPORT** copies the words, to paste into the report channel |
 
 **Find your files:** after saving, pause the game. The pause screen says "Saved reports go in this folder:" followed by the folder's path.
 
@@ -108,7 +120,7 @@ Everything goes to **Orb's private report channel** (the one named in your READM
 
 The folder also holds copies of the game's own log files. **Open a file and look before you send it.** Put no real name, address, email or account name in anything you write.
 
-On a Steam Deck, copied words are hard to paste from Game Mode. Save files instead, and type your line in the report channel when you send them.
+**On a Steam Deck, use SAVE REPORT** (or View + RB, or Save this match): copied words are hard to paste from Game Mode. Send the files from Desktop Mode, and type your line in the report channel with them.
 
 **What helps most:** which device, Easy or Medium, what you did, what happened, what you expected, and roughly when in the match.
 
