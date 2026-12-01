@@ -1,0 +1,21 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    every piece of the 258 read has its fighter's key set
+ok    a phrase that starts with taps
+      p07: wanted strike.edge_crescent then strike.snap_round; threw ["strike.edge_crescent", "strike.snap_round"]
+ok    its first press takes its piece
+ok    and its second
+ok    a phrase that starts with a mash
+      p06, mashing Y: ["strike.rising_palm", "strike.uppercut", "strike.axe_kick", "strike.axe_kick"]
+ok    a mash reaches its part's blows by the third press (2 of 4)
+ok    a press leaves phrases alive
+ok    and it has narrowed them
+ok    a pause breaks it, and the next blow starts over
+ok    same presses, same pieces
+ok    two runs, one hash
+ok    worth doesn't move (99901.38 against 99901.38)
+ok    off: the pool's
+ok    off: no slot
+PHRASE: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
