@@ -1,0 +1,35 @@
+import sys
+# bh_trace_make.py <l4_probe.gd> <out.gd>: brink-hunt's look at the two no-opening cap matches. A scratch copy of the l4 probe that, once
+# either fighter is on the brink, prints a state line every 60 ticks (1 s): each fighter's state, stance, brink and open, hidden, stun, last
+# exchange, place and energy; the exchange and the band; and every exchange's start and end (kind, attacker) and each decisive. Reads only.
+src, out = sys.argv[1], sys.argv[2]
+s = open(src, encoding='utf-8', newline='').read()
+a = 'func _feed(S, t: int) -> void:\n'
+assert s.count(a) == 1
+s = s.replace(a, '''var _trEx = null
+
+
+func _trace(S, t: int) -> void:
+	var fs: Array = S.fighters
+	if not (fs[0].brink or fs[1].brink):
+		return
+	var ex = S.dirS.ex
+	if ex != _trEx:
+		if ex != null:
+			print("TRX %d %.2f start kind=%s A=%d D=%d" % [t, S.T, String(ex.kind), fs.find(ex.A), fs.find(ex.D)])
+		else:
+			print("TRX %d %.2f end" % [t, S.T])
+		_trEx = ex
+	if t % 60 != 0:
+		return
+	var line: String = "TR %d %.1f d=%.0f ex=%s band=%d cool=%.2f" % [t, S.T, SimWrap.sdx(fs[0].x, fs[1].x), "y" if ex != null else "n", DirBands.who(S), S.dirS.cool]
+	for f in fs:
+		line += " | %s %s st=%s atk=%.2f brink=%s open=%s hid=%s stun=%d exT=%.1f y=%.0f ki=%.0f vit=%.2f" % [String(f.name).substr(0, 4), String(f.state),
+			str(f.ai.st) if f.ai != null else "-", float(f.ai.atk) if f.ai != null else 0.0, str(f.brink), str(f.brinkOpen), str(f.hidden), int(f.stunTicks),
+			float(f.exT), float(f.y), float(f.ki), SimWounds.vitality(f)]
+	print(line)
+
+
+''' + a + '\t_trace(S, t)\n')
+open(out, 'w', encoding='utf-8', newline='').write(s)
+print('wrote ' + out)

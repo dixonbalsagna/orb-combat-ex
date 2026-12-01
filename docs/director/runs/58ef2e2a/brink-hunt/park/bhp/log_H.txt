@@ -1,0 +1,5 @@
+21:17:58 import bhp exit 0: 0 script errors
+21:18:31 ending_check exit 0 in 30 s (load 43%/30%): ENDING: 0 check(s) failed
+21:18:48 ending_team_check exit 0 in 15 s (load 39%/18%): ENDING TEAM: 0 check(s) failed
+21:19:06 beam_ai_check exit 0 in 16 s (load 19%/21%): BEAM AI: 0 check(s) failed
+21:33:41 parity exit 1 in 873 s (load 20%/76%): golden check FAILED

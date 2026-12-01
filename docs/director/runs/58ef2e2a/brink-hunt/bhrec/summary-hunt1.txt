@@ -1,0 +1,40 @@
+brink-hunt read 'hunt1' (32 matches: Medium and Hard, seeds 1001-1004 in both arms, switches off and QA's five on; main 58ef2e2a + length-proposed + L4 275; qa/godot/l4_probe.gd = wave_read.gd + Simulation's brink timeline)
+20:10:02 import bh1 exit 0: 0 script errors
+hard   off n 8 (KO 8, cap 0) | length median 465, p10 360 | brink to KO median 31, mean 40 | worst brink without an opening 43 s, over 180: 0 | loser after brink: openings 11, closes 3, contests 11, survived 3, rallies 3
+hard   on  n 8 (KO 8, cap 0) | length median 482, p10 457 | brink to KO median 60, mean 64 | worst brink without an opening 113 s, over 180: 0 | loser after brink: openings 12, closes 4, contests 9, survived 1, rallies 1
+medium off n 8 (KO 8, cap 0) | length median 435, p10 385 | brink to KO median 32, mean 51 | worst brink without an opening 69 s, over 180: 0 | loser after brink: openings 10, closes 2, contests 10, survived 2, rallies 2
+medium on  n 8 (KO 8, cap 0) | length median 469, p10 448 | brink to KO median 50, mean 85 | worst brink without an opening 97 s, over 180: 0 | loser after brink: openings 14, closes 6, contests 9, survived 1, rallies 1
+
+per match: loser's first brink, then seconds after it
+hard_off_default s1001 T385 loser 0 brink 346 to KO 385 (38 s): 11 brink_open; 21 finisher_start; 25 finisher_contest; 25 brink_close; 25 rally; 25 brink_exit; 30 brink_open; 34 finisher_start; 38 finisher_contest
+hard_off_default s1002 T446 loser 0 brink 420 to KO 446 (26 s): 11 brink_open; 22 finisher_start; 26 finisher_contest
+hard_off_default s1003 T454 loser 1 brink 429 to KO 454 (25 s): 11 brink_open; 21 finisher_start; 24 finisher_contest
+hard_off_default s1004 T516 loser 0 brink 482 to KO 516 (34 s): 21 brink_open; 29 finisher_start; 33 finisher_contest
+hard_off_swap s1001 T491 loser 1 brink 462 to KO 491 (29 s): 0 brink_close; 8 brink_open; 22 brink_close; 22 brink_open; 24 finisher_start; 28 finisher_contest
+hard_off_swap s1002 T476 loser 0 brink 400 to KO 476 (76 s): 37 brink_open; 40 finisher_start; 43 finisher_contest; 43 brink_close; 43 rally; 43 brink_exit; 48 brink_open; 54 brink_close; 69 brink_open; 72 finisher_start; 75 finisher_contest
+hard_off_swap s1003 T303 loser 1 brink 294 to KO 303 (9 s): 2 brink_open; 5 finisher_start; 9 finisher_contest
+hard_off_swap s1004 T483 loser 1 brink 401 to KO 483 (83 s): 36 brink_open; 38 finisher_start; 42 finisher_contest; 42 brink_close; 42 rally; 42 brink_exit; 62 brink_open; 70 brink_close; 70 brink_open; 78 finisher_start; 82 finisher_contest
+hard_on_default s1001 T535 loser 1 brink 489 to KO 535 (46 s): 7 brink_open; 18 brink_close; 37 brink_open; 42 finisher_start; 45 finisher_contest
+hard_on_default s1002 T481 loser 0 brink 451 to KO 481 (30 s): 9 brink_open; 25 finisher_start; 29 finisher_contest
+hard_on_default s1003 T480 loser 0 brink 388 to KO 480 (93 s): 37 brink_open; 45 finisher_start; 48 finisher_contest; 48 brink_close; 48 rally; 48 brink_exit; 70 brink_open; 88 finisher_start; 92 finisher_contest
+hard_on_default s1004 T463 loser 1 brink 433 to KO 463 (30 s): 17 brink_open; 26 finisher_start; 30 finisher_contest
+hard_on_swap s1001 T533 loser 1 brink 490 to KO 533 (44 s): 29 brink_open; 32 brink_close; 35 brink_open; 39 finisher_start; 43 finisher_contest
+hard_on_swap s1002 T545 loser 1 brink 427 to KO 545 (118 s): 113 brink_open; 113 finisher_start; 117 finisher_contest
+hard_on_swap s1003 T483 loser 1 brink 403 to KO 483 (80 s): 66 brink_open; 76 finisher_start; 80 finisher_contest
+hard_on_swap s1004 T444 loser 1 brink 370 to KO 444 (74 s): 27 brink_open; 40 brink_close; 40 brink_open; 46 brink_close; 46 brink_open; 61 brink_close; 61 brink_open; 69 finisher_start; 73 finisher_contest
+medium_off_default s1001 T425 loser 1 brink 402 to KO 425 (23 s): 17 brink_open; 19 finisher_start; 22 finisher_contest
+medium_off_default s1002 T422 loser 1 brink 411 to KO 422 (11 s): 0 brink_open; 7 finisher_start; 10 finisher_contest
+medium_off_default s1003 T357 loser 0 brink 324 to KO 357 (33 s): 23 brink_open; 28 finisher_start; 32 finisher_contest
+medium_off_default s1004 T505 loser 0 brink 398 to KO 505 (106 s): 35 brink_open; 44 finisher_start; 48 finisher_contest; 48 brink_close; 48 rally; 48 brink_exit; 94 brink_open; 102 finisher_start; 106 finisher_contest
+medium_off_swap s1001 T471 loser 1 brink 379 to KO 471 (92 s): 54 brink_open; 61 finisher_start; 65 finisher_contest; 65 brink_close; 65 rally; 65 brink_exit; 86 brink_open; 88 finisher_start; 92 finisher_contest
+medium_off_swap s1002 T445 loser 1 brink 414 to KO 445 (31 s): 16 brink_open; 21 brink_close; 21 brink_open; 27 finisher_start; 31 finisher_contest
+medium_off_swap s1003 T398 loser 0 brink 373 to KO 398 (25 s): 19 brink_open; 21 finisher_start; 24 finisher_contest
+medium_off_swap s1004 T505 loser 0 brink 421 to KO 505 (84 s): 0 brink_close; 13 brink_open; 22 brink_close; 36 brink_open; 50 brink_close; 63 brink_open; 69 brink_close; 69 brink_open; 80 finisher_start; 83 finisher_contest
+medium_on_default s1001 T563 loser 0 brink 363 to KO 563 (200 s): 92 brink_open; 100 brink_close; 100 brink_open; 101 finisher_start; 105 finisher_contest; 105 brink_close; 105 rally; 105 brink_exit; 127 brink_open; 132 brink_close; 184 brink_open; 195 finisher_start; 199 finisher_contest
+medium_on_default s1002 T467 loser 1 brink 443 to KO 467 (24 s): 5 brink_close; 5 brink_open; 20 finisher_start; 24 finisher_contest
+medium_on_default s1003 T470 loser 0 brink 452 to KO 470 (18 s): 0 brink_open; 14 finisher_start; 18 finisher_contest
+medium_on_default s1004 T462 loser 1 brink 404 to KO 462 (58 s): 7 brink_open; 26 brink_close; 39 brink_open; 54 finisher_start; 58 finisher_contest
+medium_on_swap s1001 T440 loser 0 brink 400 to KO 440 (40 s): 16 brink_close; 30 brink_open; 36 finisher_start; 40 finisher_contest
+medium_on_swap s1002 T616 loser 1 brink 458 to KO 616 (158 s): 15 brink_open; 26 brink_close; 31 brink_open; 46 finisher_start; 50 finisher_contest; 50 brink_close; 50 rally; 50 brink_exit; 110 brink_open; 114 brink_close; 153 brink_open; 154 finisher_start; 158 finisher_contest
+medium_on_swap s1003 T551 loser 0 brink 508 to KO 551 (42 s): 2 brink_open; 22 brink_close; 22 brink_open; 24 brink_open; 38 brink_close; 38 finisher_start; 42 finisher_contest
+medium_on_swap s1004 T451 loser 1 brink 312 to KO 451 (139 s): 44 brink_open; 52 brink_close; 98 brink_open; 107 brink_close; 124 brink_open; 135 finisher_start; 139 finisher_contest

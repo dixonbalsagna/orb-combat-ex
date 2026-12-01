@@ -1,0 +1,21 @@
+#!/bin/bash
+# bh_lane.sh <out name> <tree off> <tree on>: brink-hunt's read, Simulation's 32 matches (Medium and Hard, seeds 1001-1004 in both arms,
+# switches off on <tree off> and QA's five on <tree on>) through qa/godot/l4_probe.gd (wave_read.gd plus the brink timeline). One Godot at a
+# time, below normal, through the launcher, a fresh data folder each cell. Outputs N/g/bh/<out name>/len_<level>_<off|on>_<arm>.out.
+N="<scratch>"
+R="<user>/Documents/Claude Proj/Breakers-Like"
+NAME="${1:?name}"; TOFF="${2:?tree off}"; TON="${3:?tree on}"
+O="$N/g/bh/$NAME"; mkdir -p "$O"; LOG="$O/log.txt"
+for T in "$TOFF" "$TON"; do echo "$(date +%T) $(bash "$N/sw/imp.sh" "$T")" >> "$LOG"; done
+for cell in "medium off $TOFF" "hard off $TOFF" "medium on $TON" "hard on $TON"; do
+  set -- $cell
+  for arm in default swap; do
+    export ORB_RUN_DATA="$N/orb-run-data/bh-$NAME-$1-$2-$arm"
+    rm -rf "${ORB_RUN_DATA:?}"
+    mkdir -p "$ORB_RUN_DATA"
+    f="$O/len_$1_$2_$arm.out"
+    timeout 5400 nice -n 10 bash "$R/tools/godot-run.sh" --path "$N/$3" --script res://qa/godot/l4_probe.gd -- 4 1001 --level=$1 --arm=$arm --wall=900 > "$f" 2>&1
+    echo "$(date +%T) $1 $2 $arm exit $?: $(grep -a -c '^WAVE ' "$f") matches, script errors $(grep -a -c 'SCRIPT ERROR' "$f")" >> "$LOG"
+  done
+done
+echo "$(date +%T) done" >> "$LOG"

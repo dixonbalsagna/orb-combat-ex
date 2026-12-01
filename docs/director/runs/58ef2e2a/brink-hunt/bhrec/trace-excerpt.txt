@@ -1,0 +1,87 @@
+TRX 25554 372.85 start kind=light A=1 D=0
+TRX 25563 372.97 end
+TRX 25681 374.73 start kind=light A=1 D=0
+TRX 25719 375.37 end
+TRX 25861 377.68 start kind=sig A=0 D=1
+TRX 25869 377.82 end
+TRX 26197 383.23 start kind=sig A=0 D=1
+TRX 26205 383.37 end
+TRX 26431 387.12 start kind=sig A=0 D=1
+TRX 26439 387.25 end
+TRX 26645 390.63 start kind=sig A=0 D=1
+TRX 26653 390.77 end
+TRX 26783 392.93 start kind=sig A=0 D=1
+TRX 26791 393.07 end
+TRX 26970 396.00 start kind=sig A=0 D=1
+TRX 26978 396.13 end
+TRX 27104 398.23 start kind=light A=1 D=0
+TRX 27119 398.48 end
+TRX 27130 398.62 start kind=heavy A=0 D=1
+TRX 27196 399.67 end
+TRX 27689 407.83 start kind=heavy A=0 D=1
+TRX 27729 408.50 end
+TRX 27862 410.72 start kind=light A=1 D=0
+TRX 27936 411.80 end
+TRX 27937 411.82 start kind=light A=0 D=1
+TRX 27997 412.77 end
+TRX 28122 414.85 start kind=heavy A=1 D=0
+FD 420.05  | no press came: the blur plays its ender
+FD 420.05  | PROTAGONIST strike.haymaker  (PROTAGONIST: blur; RIVAL: blur)
+FD 420.32  | a tapped heavy: one rule for B
+BX 420.42 combo=7.0 lastEnd=2 landed=7 Dstate=locked Astate=locked ["window*", "rush*", "chainStrike*", "launch*", "rush*", "window*"]
+BX 420.92 combo=7.0 lastEnd=2 landed=7 Dstate=locked Astate=locked ["window*", "rush*", "chainStrike*", "launch*", "rush*", "window*"]
+FD 420.98  | no press came: the blur plays its ender
+FD 420.98  | PROTAGONIST strike.spinning_elbow  (PROTAGONIST: blur; RIVAL: blur)
+FD 421.25  | a tapped heavy: one rule for B
+BX 421.33 combo=8.0 lastEnd=2 landed=8 Dstate=locked Astate=locked ["window*", "rush*", "chainStrike*", "launch*", "rush*", "window*"]
+BX 421.83 combo=8.0 lastEnd=2 landed=8 Dstate=locked Astate=locked ["window*", "rush*", "chainStrike*", "launch*", "rush*", "window*"]
+FD 421.92  | no press came: the blur plays its ender
+FD 421.92  | PROTAGONIST strike.overhand  (PROTAGONIST: blur; RIVAL: blur)
+FD 422.18  | a tapped heavy: one rule for B
+BX 422.25 combo=9.0 lastEnd=2 landed=9 Dstate=locked Astate=locked ["window*", "rush*", "chainStrike*", "launch*", "rush*", "window*"]
+BX 422.75 combo=9.0 lastEnd=2 landed=9 Dstate=locked Astate=locked ["window*", "rush*", "chainStrike*", "launch*", "rush*", "window*"]
+FD 422.85  | no press came: the blur plays its ender
+FD 422.85  | PROTAGONIST strike.haymaker  (PROTAGONIST: blur; RIVAL: blur)
+FD 423.10  | a tapped heavy: one rule for B
+BX 423.17 combo=10.0 lastEnd=2 landed=10 Dstate=locked Astate=locked ["window*", "rush*", "chainStrike*", "launch*", "rush*", "window*"]
+BX 423.67 combo=10.0 lastEnd=2 landed=10 Dstate=locked Astate=locked ["window*", "rush*", "chainStrike*", "launch*", "rush*", "window*"]
+FD 423.77  | no press came: the blur plays its ender
+FD 423.77  | PROTAGONIST strike.spinning_elbow  (PROTAGONIST: blur; RIVAL: blur)
+FD 424.02  | a tapped heavy: one rule for B
+BX 424.08 combo=11.0 lastEnd=2 landed=11 Dstate=locked Astate=locked ["window*", "rush*", "chainStrike*", "launch*", "rush*", "window*"]
+BX 424.58 combo=11.0 lastEnd=2 landed=11 Dstate=locked Astate=locked ["window*", "rush*", "chainStrike*", "launch*", "rush*", "window*"]
+FD 424.68  | no press came: the blur plays its ender
+FD 424.68  | PROTAGONIST strike.overhand  (PROTAGONIST: blur; RIVAL: blur)
+FD 424.93  | a tapped heavy: one rule for B
+BX 425.00 combo=12.0 lastEnd=2 landed=12 Dstate=locked Astate=locked ["window*", "rush*", "chainStrike*", "launch*", "rush*", "window*"]
+BX 425.50 combo=12.0 lastEnd=2 landed=12 Dstate=locked Astate=locked ["window*", "rush*", "chainStrike*", "launch*", "rush*", "window*"]
+FD 425.60  | no press came: the blur plays its ender
+FD 425.60  | PROTAGONIST strike.haymaker  (PROTAGONIST: blur; RIVAL: blur)
+FD 425.85  | a tapped heavy: one rule for B
+TR 25560 372.9 d=-58 ex=y band=-1 cool=-0.01 | RIVA locked st=0.0 atk=0.12 brink=true open=false hid=false stun=0 exT=369.6 y=2991 ki=92 vit=0.00 | PROT locked st=0.0 atk=0.80 brink=false open=false hid=false stun=0 exT=369.6 y=2991 ki=77 vit=0.21
+TR 26460 387.6 d=-8688 ex=n band=-1 cool=-0.00 | RIVA free st=0.0 atk=0.65 brink=true open=false hid=false stun=0 exT=387.2 y=3490 ki=17 vit=0.00 | PROT free st=1.0 atk=1.14 brink=false open=false hid=false stun=0 exT=387.2 y=3458 ki=100 vit=0.22
+TR 27360 402.4 d=-7101 ex=n band=-1 cool=-0.01 | RIVA free st=3.0 atk=0.19 brink=true open=false hid=false stun=0 exT=399.7 y=2799 ki=64 vit=0.00 | PROT free st=3.0 atk=0.28 brink=false open=false hid=false stun=0 exT=399.7 y=3612 ki=100 vit=0.20
+TR 28260 416.8 d=-94 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=73 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=91 vit=0.23
+TR 29160 430.5 d=-81 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=8 exT=414.8 y=2145 ki=91 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 30060 444.3 d=-82 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 30960 458.1 d=-186 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 31860 471.8 d=-172 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 32760 485.6 d=-92 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=7 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 33660 499.4 d=-70 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 34560 513.2 d=-187 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 35460 526.9 d=-175 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 36360 540.7 d=-99 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=6 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 37260 554.4 d=-81 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=8 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 38160 568.2 d=-81 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=8 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 39060 581.9 d=-81 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=8 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 39960 595.7 d=-81 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=8 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 40860 609.4 d=-81 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=8 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 41760 623.2 d=-81 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=8 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 42660 636.9 d=-81 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=8 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 43560 650.7 d=-81 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=8 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=false open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.23
+TR 44460 660.7 d=-81 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=8 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00
+TR 45360 674.5 d=-68 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=12 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00
+TR 46260 688.3 d=-130 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00
+TR 47160 702.1 d=-184 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00
+TR 48060 715.8 d=-156 ex=y band=-1 cool=-0.00 | RIVA locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00 | PROT locked st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=414.8 y=2145 ki=100 vit=0.00
+TR 48960 726.1 d=-962 ex=n band=-1 cool=-0.00 | RIVA launched st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=724.1 y=9849 ki=100 vit=0.00 | PROT free st=1.0 atk=1.00 brink=true open=false hid=false stun=0 exT=724.1 y=2145 ki=100 vit=0.00

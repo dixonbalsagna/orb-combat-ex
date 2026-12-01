@@ -1,0 +1,87 @@
+import sys, json, os, statistics
+# bh_rows.py <dir> [<dir2> ...]: brink-hunt's rows from l4_probe.gd's timelines (len_<level>_<off|on>_<arm>.out), a cell a line:
+#   matches, KOs, time caps; match length median and 10th percentile (rows: median 360-480 s, 10th percentile >= 300 s);
+#   the loser's first brink to the KO, median and mean (row: median 45-90 s at Medium and Hard, off and on);
+#   the longest stretch any fighter spent on the brink without an opening on him (row: none over 180 s), and how many over 180;
+#   on the loser after his first brink: openings, closes (he won: brink_close), contests and survived contests, rallies.
+# A timeline row is [tick, T, type, fields...]: brink_enter/exit [actor]; brink_open [actor (on the brink), target, kind, text];
+# brink_close [actor, kind]; decisive [winner, loser, kind]; finisher_start [actor, target, dur]; finisher_contest [target, chance,
+# survived]; rally [actor, region, kind]; ko [winner, loser].
+
+
+def pct(v, p):
+    v = sorted(v)
+    if not v:
+        return float('nan')
+    k = (len(v) - 1) * p
+    i = int(k)
+    return v[i] if i + 1 >= len(v) else v[i] + (v[i + 1] - v[i]) * (k - i)
+
+
+def matches(d):
+    out = {}
+    for name in sorted(os.listdir(d)):
+        if not (name.startswith('len_') and (name.endswith('.out') or name.endswith('.txt'))):
+            continue
+        _, level, sw, arm = name[:-4].split('_')
+        for L in open(os.path.join(d, name), encoding='utf-8', errors='replace'):
+            if L.startswith('WAVE {'):
+                w = json.loads(L[5:])
+                out.setdefault((level, sw), []).append((arm, w))
+    return out
+
+
+def one(w):
+    tl = w.get('tl', [])
+    T = float(w['T'])
+    ko = [x for x in tl if x[2] == 'ko']
+    loser = int(ko[-1][4]) if ko else (int(w['ko']['loser']) if w.get('ko') else -1)
+    koT = float(ko[-1][1]) if ko else T
+    # brink stretches without an opening, per fighter: from his brink (or a close he won, or a contest he survived) to the next opening on
+    # him, his exit from the brink, or the end
+    worst = 0.0
+    for who in (0, 1):
+        s0 = None
+        for x in tl:
+            if len(x) < 4 or int(x[3]) != who:
+                continue
+            t = float(x[1])
+            if x[2] == 'brink_enter' and s0 is None:
+                s0 = t
+            elif x[2] == 'brink_open' and s0 is not None:
+                worst = max(worst, t - s0)
+                s0 = None
+            elif x[2] == 'brink_close' or (x[2] == 'finisher_contest' and bool(x[5])):
+                s0 = t
+            elif x[2] == 'brink_exit':
+                if s0 is not None:
+                    worst = max(worst, t - s0)
+                s0 = None
+        if s0 is not None:
+            worst = max(worst, koT - s0)
+    r = {'T': T, 'cap': bool(w.get('timeCap', False)), 'ko': bool(ko) or bool(w.get('ko')), 'worst': worst}
+    fb = [float(x[1]) for x in tl if x[2] == 'brink_enter' and int(x[3]) == loser]
+    if loser >= 0 and fb:
+        t0 = fb[0]
+        r['b2k'] = koT - t0
+        r['opens'] = sum(1 for x in tl if x[2] == 'brink_open' and int(x[3]) == loser and float(x[1]) >= t0)
+        r['closes'] = sum(1 for x in tl if x[2] == 'brink_close' and int(x[3]) == loser and float(x[1]) >= t0)
+        cs = [x for x in tl if x[2] == 'finisher_contest' and int(x[3]) == loser and float(x[1]) >= t0]
+        r['contests'] = len(cs)
+        r['survived'] = sum(1 for x in cs if bool(x[5]))
+        r['rallies'] = sum(1 for x in tl if x[2] == 'rally' and int(x[3]) == loser and float(x[1]) >= t0)
+    return r
+
+
+for d in sys.argv[1:]:
+    print('== %s' % d)
+    M = matches(d)
+    for key in sorted(M):
+        rs = [one(w) for _, w in M[key]]
+        Ts = [r['T'] for r in rs]
+        b2k = [r['b2k'] for r in rs if 'b2k' in r]
+        s = lambda k: sum(r.get(k, 0) for r in rs)
+        print('%-6s %-3s n %d (KO %d, cap %d) | length median %.0f, p10 %.0f | brink to KO median %.0f, mean %.0f | worst brink without an opening %.0f s, over 180: %d | loser after brink: openings %d, closes %d, contests %d, survived %d, rallies %d' % (
+            key[0], key[1], len(rs), sum(1 for r in rs if r['ko'] and not r['cap']), sum(1 for r in rs if r['cap']), statistics.median(Ts), pct(Ts, 0.1),
+            statistics.median(b2k) if b2k else float('nan'), statistics.mean(b2k) if b2k else float('nan'), max(r['worst'] for r in rs),
+            sum(1 for r in rs if r['worst'] > 180), s('opens'), s('closes'), s('contests'), s('survived'), s('rallies')))

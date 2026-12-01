@@ -1,0 +1,4 @@
+gate: <scratch>/g/park/bhp/beam_ai_check.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/bhp/ending_check.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/bhp/ending_team_check.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/bhp/parity.txt: no SCRIPT ERROR lines
