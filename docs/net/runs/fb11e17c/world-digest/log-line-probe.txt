@@ -1,0 +1,5 @@
+line clean: g 2962eb8e8508 t 397e18150766 s 244fe783d8c2 n 3365
+line hostile: g ? t ? s ? n 7
+line odd: g ? t ? s 12345 n 12
+differs hostile: the ground
+words: Couldn't start: the two PCs built different worlds. Close both games and try again. If it happens again, say so in the report channel.
