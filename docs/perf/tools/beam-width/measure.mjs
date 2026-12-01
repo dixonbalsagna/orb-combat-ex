@@ -3,7 +3,7 @@
 // One run = one browser = one config. The scene is stepped a tick at a time to its frame (hook-beam.mjs: the same tick in both arms, the sim does not know the look), then that one picture is
 // drawn --paused times with vsync off.
 //   node docs/perf/tools/beam-width/measure.mjs --site <built site with play/> --label <name> --scene bwflight|bwstruggle [--q 2|1|0] [--igpu] [--size 1280x720] [--gap N] [--stage 6]
-//        [--tier 4] [--seg 0|1] [--hide 0|1] [--normal] [--paused 360] [--out run.json] [--shot frame.png (scratch only: it shows the fighters)]
+//        [--tier 4] [--seg 0|1] [--hide 0|1] [--normal] [--paused 360] [--raw (keep every paused interval)] [--out run.json] [--shot frame.png (scratch only: it shows the fighters)]
 // Validity: load at most 60%, under 8 Godot processes and NO other capture browser (tools/machine/captures.mjs), before and after. An invalid run is written, marked, never reported as a number.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -72,6 +72,7 @@ try {
     return JSON.stringify({ rtt, tick: window.__flashcap.tick, draws: p.draws || 0, prims: p.prims || 0 });
   })()`, true));
   result.paused = { tick: paused.tick, draws: paused.draws, prims: paused.prims, frame_ms: dist(paused.rtt) };
+  if (argv.includes('--raw')) result.paused.rtt = paused.rtt;
   if (SHOT) { const s = await page.send('Page.captureScreenshot', { format: 'png' }); mkdirSync(dirname(resolve(SHOT)), { recursive: true }); writeFileSync(resolve(SHOT), Buffer.from(s.data, 'base64')); }
 } catch (e) { result.failure = String(e.message || e); code = 1; }
 finally {

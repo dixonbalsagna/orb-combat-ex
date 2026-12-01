@@ -19,8 +19,24 @@ Added to the average frame, 1280x720, web build, Reduce flashing on. Two rounds 
 - **Lower quality levels don't help:** the setting doesn't change the beam's width.
 - **The two rounds agree within 0.03 ms.** The median says the same as the mean (flight +3.6 to +3.9 ms).
 - **Draw calls are unchanged** (331 flight, 316 struggle). Drawn half-width goes from about 50 units to 176. So the extra time is the area filled; the flight frame shows the beam much larger on screen than the struggle frame does.
-- **The slow end (95th percentile):** struggle +0.05 to +0.65 ms, inside 1.5. **Not readable for the flight frame:** on main, more than 1 frame in 20 took about 33 ms with screen sync off, and with the park they didn't, so the difference comes out negative (-9 ms). I haven't found why. The median and the mean are not affected enough to change the answer.
+- **The slow end (95th percentile):** struggle +0.05 to +0.65 ms, inside 1.5. **Not readable for the flight frame:** on main it comes out 33 ms against the park's 23, a timing artefact (below). Read the mean or the median there.
 - **RTX:** the whole frame is about 2 ms in both scenes and both arms. It says the extra fits there, not what the extra drawing costs that chip.
+
+## The 33 ms frame on main (follow-up, the same day)
+
+**It is how the browser times frames with sync off, not work in the game.** Six more runs on the Radeon at High, every frame time kept (`tools/beam-width/tail.mjs`; `runs/6094eb05/beam-width/tail.txt` and `tail-*.json`).
+
+| Arm and window | Typical frame | Frames over 28 ms | Frames under 12 ms |
+| :-- | --: | --: | --: |
+| main, 1152x648 | 16.7 ms | 105 of 360 | 106 |
+| main, 1280x720 (two runs) | 18.0 ms | 28 and 29 | 28 and 29 |
+| park, 1152x648 | 19.8 ms | 3 | 3 |
+| park, 1280x720 | 21.9 ms | 0 | 0 |
+| main, 1600x900 | 22.0 ms | 2 | 2 |
+
+- **Every long frame has a short one against it:** at 720p, about 3 ms and then about 33, together two ordinary frames. No time is added; the mean stays put.
+- **It follows the frame's length, not the arm.** It is common when a frame costs about one 60 Hz refresh (16.7 ms) and nearly gone from 20 ms up, with or without the park. I infer that the browser's frame timestamps still lean on a 60 Hz clock with sync off; I haven't traced the browser.
+- **Needed:** nothing in the game. When a vsync-off reading's typical frame is within about 2 ms of 16.7, don't use its 95th percentile (now in `budgets.md`). It says nothing about play with sync on.
 
 ## Not read
 

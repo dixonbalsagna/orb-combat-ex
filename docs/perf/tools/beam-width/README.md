@@ -29,6 +29,10 @@ node docs/perf/tools/beam-width/tabulate.mjs <S>/runs
 - About an hour of quiet PC. A run counts only with no other capture browser, load at 60% or less and under 4 Godot jobs, before and after.
 - Saved frames (`<S>/runs/frames/`) show the fighters: they stay in scratch.
 
+## The 33 ms frame follow-up
+
+`node docs/perf/tools/beam-width/tail.mjs --park <S>/head/build/site --main <S>/prev/build/site --out <S>/tail` takes six runs that keep every frame time (`measure.mjs --raw`), waiting for a quiet machine itself; `--read <S>/tail` prints the table again.
+
 ## Budget to read it against
 
 - The Look Profile spec, section 6: with both auras, two beams in a clash and four blasts, at most 1.0 ms added at the middle and 1.5 ms at the slow end.

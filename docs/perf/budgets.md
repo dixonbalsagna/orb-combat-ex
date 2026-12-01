@@ -63,6 +63,7 @@ Extra rows for the planet slice, the run mode, the catastrophe visuals and more 
 
 - **An average hides the frames that matter.** Ask for p50, p95, p99, the worst frame and the count over budget. A 1 ms average with a 300 ms freeze at the first beam looks fine and plays badly: the audit's beam and ring scenes have exactly that.
 - **Ask what the scene was, and whether it includes the first use of each effect.** A scene with no beams, no collapse and no crowd measures a different game.
+- **With screen sync off in the browser, a frame near 16.7 ms has a false slow end.** Long and short intervals come in pairs (3 ms, then 33), up to 105 of 360 frames on the integrated GPU; the mean and median hold, the 95th percentile does not (`beam-width-2026-12-01.md`).
 - **Ask how a frame was timed.** A loop that waits for the browser's next frame after each tick takes two animation frames a tick (this audit's first version did, and every number from it was thrown away). The frame is the interval between animation frames with the game running one tick a frame.
 - **Ask for CPU time per frame, and for the machine's load.** Wall time under load is an upper bound; CPU time moves less.
 - **Ask what machine and GPU, and whether the GPU was the one reported.** On this PC there are two; a run is the integrated GPU only if the page's GPU string says so, and a run locked to the display's refresh cannot show headroom.
