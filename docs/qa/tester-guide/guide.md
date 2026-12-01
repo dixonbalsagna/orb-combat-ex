@@ -111,7 +111,7 @@ Everything goes to **Orb's private report channel** (the one named in your READM
 | :--- | :--- | :--- |
 | The moment something goes wrong, during a match | Press **View + RB** together (**F9** on a keyboard) | A report file is saved. The fight does not stop |
 | At the end screen | Choose **Save this match** | A file of the whole match |
-| Any time | Pause, choose **Send feedback**, choose what fits (Bug, Felt unfair, Confusing, Loved it), write a line if you have a keyboard, then choose **SAVE REPORT** or **COPY REPORT** | **SAVE REPORT** saves a file with your choices and your line. **COPY REPORT** copies the words, to paste into the report channel |
+| Any time | Pause, choose **Send feedback**, choose what fits, write a line if you have a keyboard, choose **SAVE REPORT** (or **COPY REPORT** and paste the words) | **SAVE REPORT** saves a file. On a Steam Deck it avoids the pasting problem |
 
 **Find your files:** after saving, pause the game. The pause screen says "Saved reports go in this folder:" followed by the folder's path.
 
