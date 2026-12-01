@@ -1,0 +1,85 @@
+#!/bin/sh
+# w3_go.sh <scratchpad>: window 3's golden target (the EP's brief, 2026-12-01). Tree $NS/w3 = a clean export of main 5efdcff3. One Godot job
+# at a time, below normal, every run through the tree's own tools/godot-run.sh with a fresh data folder (warm reuses cold's).
+# 1. base: import; the golden (does 5efdcff3 give main's 7790cd69?).
+# 2. T6 = the six, strictly in the EP's order: import; golden cold, warm (same folder): one file?; sha256; moves against main; parity
+#    through gate.mjs against it; Rendering's 15.
+# 3. One piece at a time on the base, for the owners: lure-brink; brink-hunt + its Tools grant; blur-loop; L4; pad-trim. Golden, moves.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; O="$NS/w3g"; PD="$NS/w3patches"
+mkdir -p "$O"
+R="/c/Users/<user>/Documents/Claude Proj/Breakers-Like"
+git -C "$R" show 5efdcff3:sim/core/test/golden.json > "$O/golden_main.json"
+cd "$NS/w3" || exit 1
+case "$(pwd -P)" in */scratchpad/w3) ;; *) echo refusing; exit 1 ;; esac
+P1="$PD/lure-brink.diff"; P2="$PD/brink-hunt.patch"; P3="$PD/grant-tools-schema.patch"; P4="$PD/blur-loop.patch"; P5="$PD/length-l4-275.patch"; P6="$PD/pad-trim.diff"
+
+reset() {   # the touched files back to 5efdcff3's, the new tool gone
+  cp -r "$NS/w3pristine/." . || exit 1
+  rm -f sim/director/tools/blur_loop_check.gd sim/director/tools/blur_loop_check.gd.uid
+  for f in $(cd "$NS/w3pristine" && find . -type f); do cmp -s "$f" "$NS/w3pristine/$f" || { echo "reset failed: $f"; exit 1; }; done
+}
+put() {   # apply these patches strictly, in order
+  for p in "$@"; do git -c core.autocrlf=false -c core.eol=lf apply "$p" || { echo "apply failed: $p"; exit 1; }; done
+}
+imp() {   # tag
+  rm -rf "${NS:?}/w3data_imp_$1"
+  s=$(date +%s); ORB_RUN_DATA="$NS/w3data_imp_$1" timeout 1500 bash tools/godot-run.sh --headless --path . --import > "$O/import_$1.txt" 2>&1
+  echo "$1 import: exit $? in $(( $(date +%s) - s )) s; parse errors $(grep -c 'Parse Error' "$O/import_$1.txt"); script errors $(grep -c 'SCRIPT ERROR' "$O/import_$1.txt")"
+}
+gold() {   # tag [warm]: the golden, from a fresh data folder (or, warm, the cold one's)
+  if [ "${2:-}" = warm ]; then D="$NS/w3data_gold_$1"; else D="$NS/w3data_gold_$1"; rm -rf "${NS:?}/w3data_gold_$1"; fi
+  t="$1${2:+_$2}"
+  s=$(date +%s); ORB_RUN_DATA="$D" timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden_$t.txt" 2>&1
+  echo "$t golden: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/golden_$t.txt"); $(grep 'wrote res://' "$O/golden_$t.txt" | cut -c1-140)"
+  cp sim/core/test/golden.json "$O/golden_$t.json"
+  echo "  sha256 $(sha256sum < "$O/golden_$t.json" | cut -c1-64)"
+  python -I "$NS/kick/golden_moves.py" "$O/golden_main.json" "$O/golden_$t.json" > "$O/moves_$t.txt"
+  echo "  entries moved against main: $(grep -c 'MOVES' "$O/moves_$t.txt")"
+}
+
+echo "== base 5efdcff3"
+reset
+imp base
+gold base
+cmp -s "$O/golden_base.json" "$O/golden_main.json" && echo "  base = main's golden: yes" || echo "  base = main's golden: NO (moves read against main's golden need care)"
+
+echo "== T6: the six"
+reset
+put "$P1" "$P2" "$P3" "$P4" "$P5" "$P6"
+imp t6
+gold t6
+gold t6 warm
+cmp -s "$O/golden_t6.json" "$O/golden_t6_warm.json" && echo "  cold then warm: ONE file" || echo "  cold then warm: the files DIFFER"
+git diff --no-index --no-color "$O/golden_main.json" "$O/golden_t6.json" | grep "^[-+] " | cut -c1-200 > "$O/lines_t6_vs_main.txt"
+echo "  lines changed against main: $(wc -l < "$O/lines_t6_vs_main.txt")"
+rm -rf "${NS:?}/w3data_par"
+s=$(date +%s); ORB_RUN_DATA="$NS/w3data_par" node tools/gate.mjs -- bash tools/godot-run.sh --path . --script res://sim/core/tools/parity.gd > "$O/parity.txt" 2>&1
+echo "parity against it: exit $? in $(( $(date +%s) - s )) s; rows ok $(grep -c '^ok' "$O/parity.txt"), FAIL $(grep -c '^FAIL' "$O/parity.txt"); $(grep 'golden check' "$O/parity.txt" | tail -1 | cut -c1-160)"
+grep -n "^FAIL" "$O/parity.txt" | head -8 | cut -c1-240
+rm -rf "${NS:?}/w3data_rg"
+ORB_RUN_DATA="$NS/w3data_rg" sh "$NS/rgates2.sh" "$NS/w3" "$O/rg" > "$O/rg.log" 2>&1
+echo "render15: $(grep -c 'exit 0' "$O/rg.log") of 15 exit 0; FAIL lines $(cat "$O"/rg/*.txt | grep -c '^FAIL')"
+grep -v "exit 0" "$O/rg.log" | grep -v "render gates done" | head -12 | cut -c1-230
+
+for v in lb bh bl l4 pt; do
+  echo "== one piece: $v"
+  reset
+  case "$v" in
+    lb) put "$P1" ;;
+    bh) put "$P2" "$P3" ;;
+    bl) put "$P4" ;;
+    l4) put "$P5" ;;
+    pt) put "$P6" ;;
+  esac
+  imp "$v"
+  gold "$v"
+  grep MOVES "$O/moves_$v.txt" | cut -c1-200
+done
+
+echo "== back to T6"
+reset
+put "$P1" "$P2" "$P3" "$P4" "$P5" "$P6"
+cp "$O/golden_t6.json" sim/core/test/golden.json
+echo "w3 go done"
