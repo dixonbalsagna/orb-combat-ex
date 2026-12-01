@@ -1,0 +1,3 @@
+02:47:56 import srw exit 0: 0 script errors
+02:49:42 sigafter_ci exit 0 in 105 s (load 32%/29%): sigafter probe passed
+02:52:25 sigafter_full exit 0 in 162 s (load 32%/41%): sigafter probe passed

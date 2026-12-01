@@ -1,0 +1,30 @@
+PASS  gen 1: with every switch on, the hand-made arena and a gen 1 planet lay nothing and twist nothing (a beam fired on each)
+PASS  gen 3: the default planet (gen 3, the fine biome map: laying true) lays: a beam over its highland (218 columns) lays scree (its cue: scree)
+PASS  off: with the file's aftermathOn (false), a beam over each of the 11 rows lays nothing, cues nothing and twists nothing
+PASS  rows: ocean (seed 7 touch 0, x 8624) HORIZON CLEAVE lays part: onset cue part over 72 columns (x 7724 to 12218); codes seen open, wet
+PASS  rows: ice_sheet (seed 7 touch 0, x 14256) ICEFIELD THAW lays glaze: onset cue glaze over 114 columns (x 13356 to 17850); codes seen glaze
+PASS  rows: sea_ice (seed 1 touch 0, x 58000) FLOE SPLIT lays split: onset cue split over 89 columns (x 57100 to 61594); codes seen split
+PASS  rows: jungle (seed 3 touch 0, x 38064) VINE SHEAR lays clearing: onset cue clearing over 139 columns (x 37164 to 41658); codes seen cleared
+PASS  rows: savanna (seed 7 touch 1, x 38192) GRASSLAND BLAZE lays fireLine: onset cue fireLine over 136 columns (x 37292 to 41786); codes seen burning, burnt
+PASS  rows: tundra (seed 7 touch 1, x 73456) FROST HEAVE lays heave: onset cue heave over 141 columns (x 72556 to 250); codes seen plates
+PASS  rows: taiga (seed 23 touch 0, x 2864) PINE BREAK lays snowDump: onset cue snowDump over 119 columns (x 1964 to 6458); codes seen snow
+PASS  rows: wetland (seed 5 touch 0, x 42448) MIRE BOIL lays flood: onset cue flood over 115 columns (x 41548 to 46042); codes seen flooded
+PASS  rows: beach (seed 3 touch 0, x 71344) SHORE SCOUR lays flood: onset cue flood over 13 columns (x 70444 to 74938); codes seen flooded
+PASS  rows: highland (seed 7 touch 1, x 2128) SCREE RUN lays scree: onset cue scree over 50 columns (x 1228 to 5722); codes seen scree
+PASS  rows: volcanic (seed 29 touch 0, x 1136) CRUST SEAR lays ember: onset cue ember over 54 columns (x 236 to 4730); codes seen ember
+PASS  rows: 11 of 11 aftermaths laid by a real beam (clearing, ember, fireLine, flood/sea, flood/waterTable, glaze, heave, part, scree, snowDump, split)
+PASS  twists: ocean HORIZON CLEAVE HIT: driven under (20 below the surface at most) and up set after 29 ticks (the water rule: within 30 of going under, World's surfacing on) ; his column at the impact: plain
+PASS  twists: ice_sheet ICEFIELD THAW GUARD: the push-back on the glaze goes 848 against 314 without the twist (x2.70), its slide 377 against 62 (x6.08; the row asks 2.5); on bare ground (no aftermath) 314, x2.70 of that
+PASS  twists: sea_ice FLOE SPLIT HIT: driven under (290 below the surface at most) and up set after 2 ticks (the water rule: within 30 of going under, World's surfacing on) ; his column at the impact: plain, the lead -1 columns away
+PASS  twists: wetland MIRE BOIL HIT: driven under (32 below the surface at most) and up set after 29 ticks (the water rule: within 30 of going under, World's surfacing on) ; his column at the impact: flooded
+PASS  twists: beach SHORE SCOUR HIT: driven under (311 below the surface at most) and up set after 1 ticks (the water rule: within 30 of going under, World's surfacing on) ; his column at the impact: flooded
+PASS  trees: savanna GRASSLAND BLAZE (burn): 1 trees felled on the path, 1 charred
+PASS  trees: jungle VINE SHEAR (fell): 23 trees felled on the path, 0 charred
+PASS  trees: taiga PINE BREAK (snap): 14 trees felled on the path, 0 charred
+PASS  trees: ice_sheet ICEFIELD THAW (none): 0 trees felled on the path, 0 charred
+PASS  persona: near people the groove's widest is 656.0 (off, both); on, the carer's 557.6 and the villain's 754.4
+PASS  shape: craters.json on, a slam's shaped crater gets a crater_shape cue with its row (wetland mud r 1058, tundra frost r 1511, sea_ice ice r 1511, beach shingle r 1662, volcanic crust r 1360)
+PASS  repeat: every switch on, 3 gen 2 AI matches run twice: 243 state hashes, all the same; cues made: none
+PASS  repeat with the intro: every switch on, 3 gen 2 AI matches run twice: 243 state hashes, all the same; cues made: crater_shape 2
+sigafter probe passed
+WARNING: 58 ObjectDB instances were leaked at exit (run with `--verbose` for details).

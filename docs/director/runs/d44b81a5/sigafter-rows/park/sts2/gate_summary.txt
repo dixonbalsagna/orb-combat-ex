@@ -1,0 +1,2 @@
+gate: <scratch>/g/park/sts2/carryon_check.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/sts2/sigafter_probe.txt: no SCRIPT ERROR lines

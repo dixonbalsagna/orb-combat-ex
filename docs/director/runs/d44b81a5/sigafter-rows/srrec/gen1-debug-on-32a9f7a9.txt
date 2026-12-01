@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+sigafter probe: 11 rows leave something (ocean, ice_sheet, sea_ice, jungle, savanna, tundra, taiga, wetland, beach, highland, volcanic); file aftermathOn false, byPersonality false
+DBG gen1 setup {  }: laying true afterOn true WorldAfter.on true fineCols 4800 NC 4800 planetGen 3
+DBG gen1 fire: cue '' twist '' codes []
+DBG gen1 setup { "planet": 7, "planetGen": 1, "intro": false }: laying false afterOn true WorldAfter.on true fineCols 0 NC 4800 planetGen 1
+DBG gen1 fire: cue '' twist '' codes []
+FAIL  gen 1: with every switch on, the hand-made world and a gen 1 planet lay nothing and twist nothing (a beam fired on each)
+PASS  twists: ocean HORIZON CLEAVE HIT: driven under (20 below the surface at most) and up set after 29 ticks (the water rule: within 30 of going under, World's surfacing on) ; his column at the impact: plain
+PASS  twists: ice_sheet ICEFIELD THAW GUARD: the push-back on the glaze goes 848 against 314 without the twist (x2.70), its slide 377 against 62 (x6.08; the row asks 2.5); on bare ground (no aftermath) 314, x2.70 of that
+PASS  twists: sea_ice FLOE SPLIT HIT: driven under (290 below the surface at most) and up set after 2 ticks (the water rule: within 30 of going under, World's surfacing on) ; his column at the impact: plain, the lead -1 columns away
+DBG tundra: impactX 73456 landX 73827 restX 73929 (col 2310); r restX 73929; plates cols rel. to rest: [-37, -36, 106, 107]
+DBG tundra: impact col 2295, push dir 1.0, plates rel. to impact: [-22, -21, 121, 122]
+FAIL  twists: tundra FROST HEAVE GUARD: the push-back runs 473 and stops against the heaved plates (99 columns from them; 313 without the twist)
+PASS  twists: wetland MIRE BOIL HIT: driven under (32 below the surface at most) and up set after 29 ticks (the water rule: within 30 of going under, World's surfacing on) ; his column at the impact: flooded
+PASS  twists: beach SHORE SCOUR HIT: driven under (311 below the surface at most) and up set after 1 ticks (the water rule: within 30 of going under, World's surfacing on) ; his column at the impact: flooded
+sigafter probe FAILED (2)
+WARNING: 55 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

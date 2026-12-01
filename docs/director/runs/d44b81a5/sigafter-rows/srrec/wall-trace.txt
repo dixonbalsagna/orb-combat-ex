@@ -1,0 +1,3 @@
+wall-twist trace on the stacked tree (a print in DirSigAfter.wall, scratch):
+ZZWALL reach 121 cols d 3904 force 1001.4 vMax 2002.8 travel 1.500 slide(v0) 384 slide(vMax) 1129 COL 32.0
+(the plates lie 121 columns on; the fastest push slides 1,129: wall() returns false, so no twist plays)

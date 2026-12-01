@@ -1,0 +1,3 @@
+02:48:15 import sts2 exit 0: 0 script errors
+02:51:12 sigafter_probe exit 0 in 175 s (load 58%/45%): sigafter probe passed
+02:51:30 carryon_check exit 0 in 16 s (load 46%/39%): CARRY ON: 0 check(s) failed

@@ -1,0 +1,2 @@
+gate: park/srw3/sigafter_ci.txt: no SCRIPT ERROR lines
+gate: park/srw3/sigafter_ci.txt: the verdict line reports no failures
