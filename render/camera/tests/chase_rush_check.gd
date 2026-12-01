@@ -50,6 +50,17 @@ var rec: Dictionary = {}
 var fast_px: float = 0.0
 var trace: bool = false
 var lastA := Vector2.ZERO
+var launches: Array = []          # the chase's launches after the send: [name, tick of its plan]
+var vy_after: Dictionary = {}     # the sent body's vertical speed on the tick of each of those plans: the launch's own (Encounter's chase_keepup_probe reads it there too)
+var catch_y: float = INF          # his height at the first catch, above the player's at the send
+var send_y: float = 0.0
+const DOWN_VY: float = -50.0       # sent down: his launch's vertical speed under this
+## Game Design: B at a catch ends the chain; a stick held down sends him down. Whether the held stick also ends it is open: with it let go, a
+## neutral X catches again (after a PROP SMASH send, 4 catches; Encounter's re-cut README (c)). Turn this on if that's ruled so.
+const STICK_ENDS_CHAIN: bool = false
+## A chase launch with a target of its own (a building, a prop, a mountainside): the planner's aimed candidates, which keep their scores and may
+## end the chain where the thing they hit answers back (DirSwing._noTarget's names; an aimed SMASH ACROSS reads as free here).
+const NO_TARGET: Array = ["UPPERCUT", "DRIVE DOWN", "CRATER SLAM", "SMASH ACROSS"]
 
 
 func _make(sd: int, share: float) -> SimState:
@@ -75,6 +86,9 @@ func _make(sd: int, share: float) -> SimState:
 	sent = false
 	starts = 0
 	catches = 0
+	launches = []
+	vy_after = {}
+	catch_y = INF
 	rig = SplitRig.new()
 	rig.swing_view = true
 	rig.peak_launch = true
@@ -118,7 +132,10 @@ func _step(S: SimState, watch: bool = true) -> void:
 			hub.resume()
 	var ev: Array = S.out.fx.duplicate()
 	for e in S.out.fx:
+		if e.type == "launch_plan" and sent and int(e.actor) == 0:
+			launches.append([String(e.chosen), S.tick])
 		if e.type == "launch_plan" and not sent and S.fighters[1].state == "launched":
+			send_y = S.fighters[0].y
 			sent = true
 			sent_at = Vector2(float(S.fighters[1].vx) / maxf(float(S.fighters[1].launchT), 0.001), S.fighters[1].vy).length()
 			plan = String(e.chosen)
@@ -127,6 +144,11 @@ func _step(S: SimState, watch: bool = true) -> void:
 				starts += 1
 			elif e.text == "catch":
 				catches += 1
+				if catches == 1:
+					catch_y = S.fighters[1].y - send_y
+	for L in launches:
+		if S.tick == int(L[1]) and not vy_after.has(int(L[1])):
+			vy_after[int(L[1])] = float(S.fighters[1].vy)
 	hub.on_events(S.out.fx)
 	S.out.fx.clear()
 	S.out.feed.clear()
@@ -227,13 +249,71 @@ func _one(sd: int, wait: int, share: float, chain: int, gap: int = 14) -> void:
 	print("    row %s: step %.3f jolt %.3f off %d flaps %d%s" % [key, rec.step, rec.jolt, rec.off_a, int(rec.get("flaps", 0)), " (a GW1a ceiling)" if KNOWN.has(key) else ""])
 	if not power:
 		_ok(catches >= 1, "%s: he caught him" % name)
-		_ok(chain == 1 or catches >= chain - 1, "%s: the chain caught him %d times" % [name, catches])
+		_ok(chain == 1 or catches >= chain - 1 or _aimed_end(), "%s: the chain caught him %d times (%s)" % [name, catches, _launch_text()])
 	_ok(float(rec.step) <= maxf(STEP_TOP if hard else (STEP_POWER if power else STEP_LIMIT), float(kn[0])), "%s: the picture stepped %.3f of the width" % [name, rec.step])
 	_ok(float(rec.jolt) <= maxf(JOLT_TOP if hard else (JOLT_POWER if power else JOLT_LIMIT), float(kn[1])), "%s: a jolt of %.3f (%s)" % [name, rec.jolt, rec.jolt_at])
 	_ok(int(rec.off_a) <= maxi(15, int(kn[2])), "%s: the player off his picture for %d ticks" % [name, rec.off_a])
 	_ok(rec.cuts.is_empty() or chain > 1, "%s: cuts %s" % [name, str(rec.cuts)])
 	_ok(not ("slam" in rec.modes), "%s: a slam door on a target in the air" % name)
 	_ok(int(rec.get("flaps", 0)) <= int(kn[3]), "%s: the view flapped: %s" % [name, str(rec.modes)])
+	SimCore.dispose(S)
+
+
+## The chain ended at an aimed catch: its last launch had a target of its own (the thing it hit answers back), so a shorter chain is the planner's, not the rig's.
+func _aimed_end() -> bool:
+	return not launches.is_empty() and not NO_TARGET.has(String(launches[-1][0]))
+
+
+func _down(L: Array) -> bool:
+	return float(vy_after.get(int(L[1]), 0.0)) < DOWN_VY
+
+
+func _launch_text() -> String:
+	var parts: Array = []
+	for L in launches:
+		parts.append("%s/%s/%s" % [String(L[0]), "free" if NO_TARGET.has(String(L[0])) else "aimed", "down" if _down(L) else "up"])
+	return " > ".join(PackedStringArray(parts)) if not parts.is_empty() else "none"
+
+
+## The chase rule (Game Design 16b, Encounter's chase-keep-up): four chase presses 55 ticks apart after the send, the landmark swing off or on.
+## "X" and "Y": a neutral stick never sends him down, and the chain catches at least taps - 1 unless it ended at an aimed catch.
+## "B2": the second press is B, which ends the chain at that catch and sends him down; "down2": the stick held down through the second press,
+## which sends him down (STICK_ENDS_CHAIN: whether it also ends the chain is open).
+## Also read for the camera: his height at the first catch, the picture's step and jolt, the zoom's rate, the smallest body, and anyone off the picture.
+func _chainRow(sd: int, mode: String, sw: int) -> void:
+	var S := _make(sd, 0.7)
+	if not _toSend(S):
+		_ok(false, "seed %d %s swing %d: no send" % [sd, mode, sw])
+		SimCore.dispose(S)
+		return
+	for n in range(4):
+		var btn: String = "north" if mode == "Y" else ("east" if (mode == "B2" and n == 1) else "west")
+		if mode == "down2" and n == 1:
+			hub.pad_stick(0, 0.0, -1.0)
+		_btn(btn, true)
+		_step(S)
+		_btn(btn, false)
+		for k in range(55):
+			_step(S)
+		if mode == "down2" and n == 1:
+			hub.pad_stick(0, 0.0, 0.0)
+	for k in range(180):
+		_step(S)
+	var name: String = "chain swing %d, seed %d, %s" % [sw, sd, mode]
+	print("%s: send %s; %s; catches %d; first catch %.0f above; step %.3f jolt %.3f (%s) zoom %.2f e/s size down to %.3f off %d rival %d; %s" % [name, plan, _launch_text(), catches, catch_y, rec.step, rec.jolt, rec.jolt_at, float(rec.zj) / SplitRig.DT, rec.rmin, rec.off_a, rec.off_d, " > ".join(PackedStringArray(rec.modes))])
+	if mode == "X" or mode == "Y":
+		var downs: int = 0
+		for L in launches:
+			if _down(L) and NO_TARGET.has(String(L[0])):
+				downs += 1   # (an aimed launch keeps its score whatever its direction: a prop below is the planner's aim, not a down send)
+		_ok(downs == 0, "%s: a neutral stick sent him down (%s)" % [name, _launch_text()])
+		_ok(catches >= 3 or _aimed_end(), "%s: the chain caught him %d times (%s)" % [name, catches, _launch_text()])
+	else:
+		if mode == "B2" or STICK_ENDS_CHAIN:
+			_ok(catches == 2, "%s: the chain went on past the second catch, or missed it: %d catches (%s)" % [name, catches, _launch_text()])
+		else:
+			_ok(catches >= 2, "%s: the second press didn't catch: %d catches (%s)" % [name, catches, _launch_text()])
+		_ok(launches.size() >= 2 and _down(launches[1]), "%s: the second catch didn't send him down (%s)" % [name, _launch_text()])
 	SimCore.dispose(S)
 
 
@@ -244,6 +324,13 @@ func _initialize() -> void:
 		_one(1, wait, 0.7, 1)
 	_one(1, 8, 0.0, 1)
 	_one(2, 0, 0.7, 4, 55)   # (55 ticks between the taps since GW1b: at its slower flight a catch takes longer, and 35 caught him twice in a chain of four)
+	for sw in [0, 1]:
+		DirSwing.setLmForce(sw)   # (the landmark swing off and on: with it on every send here is an UPPERCUT)
+		for sd in range(1, 9):
+			for mode in ["X", "Y", "B2", "down2"]:
+				plan = ""
+				_chainRow(sd, mode, sw)
+	DirSwing.setLmForce(-1)
 	if FileAccess.file_exists("res://data/fight/power.json"):
 		power = true
 		for row in [[false, 1], [true, 1], [true, 0]]:

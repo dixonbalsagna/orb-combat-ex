@@ -538,6 +538,8 @@ static func onLink(S: SimState, A, D, kind: String, plan: Dictionary) -> void:
 ## stick neutral (tilt 0), the planner picks across or up for it, so there is a flight to link. A stick held down still
 ## wins. Not state: set and cleared within the one call.
 static var _noDown: bool = false
+static var _noDownTap: bool = false   # Game Design 16b: a tap chase's catch on a neutral stick (set by linkNoDown, cleared with clearNoDown)
+static var _downTap: bool = false   # ... and with B or a down tilt pressed: the player drives him down (16b follow-up)
 
 static func openNoDown(S: SimState, att, tgt, lpow: float, special: bool, tilt: int) -> void:
 	var full: float = float(DirBrawl.popCfg().get("full", 0.8)) if DirBrawl.popOn() else 0.8
@@ -546,12 +548,20 @@ static func openNoDown(S: SimState, att, tgt, lpow: float, special: bool, tilt: 
 
 static func clearNoDown() -> void:
 	_noDown = false
+	_noDownTap = false
+	_downTap = false
 
 
 ## 10-26 item 32: set around the planner's pick for a link's send (DirChase._catch): on a neutral stick it goes across
-## or up, as the opening's does; a held-down stick still wins, and the spike is the deliberate down link.
-static func linkNoDown(tilt: int, kind: String) -> void:
+## or up, as the opening's does; a held-down stick still wins, and the spike is the deliberate down link. tap: the catch is a
+## tap chase's (chase.tap on, the player's): with the rally off it holds too (Game Design, ring-any-angle 16b), and there an
+## aimed candidate (a building, a mountainside: not DirSwing's no-target kinds) keeps its score. With B (the spike) or a down tilt
+## (4 to 6: down-right, down, down-left) at that catch, the player drives him down: every candidate that doesn't go down is struck,
+## aimed or not, and an aimed one that goes down keeps its score (16b follow-up; power-scale.md section 4, "B drives him down").
+static func linkNoDown(tilt: int, kind: String, tap: bool = false) -> void:
 	_noDown = on() and tilt == 0 and kind != "spike"
+	_noDownTap = not _noDown and tap and tilt == 0 and kind != "spike"
+	_downTap = not on() and tap and (kind == "spike" or (tilt >= 4 and tilt <= 6))
 
 
 ## 10-26 item 22(a): the world's links count, with no press. A send of a rally carried into a building (World's
@@ -621,6 +631,10 @@ static func linkWorth(S: SimState, A, D) -> float:
 static func variety(S: SimState, A, k: Dictionary) -> float:
 	if _noDown and float(k.get("uy", 0.0)) < -0.3:
 		return -1000.0   # 10-26 item 22(b): a rally's opening send on a neutral stick is never down
+	if _noDownTap and float(k.get("uy", 0.0)) < -0.3 and DirSwing._noTarget(k):
+		return -1000.0   # Game Design 16b: a tap chase's catch on a neutral stick keeps him up; an aimed send keeps its score
+	if _downTap and float(k.get("uy", 0.0)) >= -0.3:
+		return -1000.0   # 16b follow-up: B or a down tilt at a tap chase's catch drives him down; anything not going down is struck, aimed or not
 	if not on() or A == null or _g(A, RL_ON) <= 0:
 		return 0.0
 	var v: Dictionary = scoring().get("variety", {})

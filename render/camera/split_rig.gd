@@ -376,6 +376,7 @@ var _sh_slot: int = -1                     # the player the share is for, -1 non
 var _sh_w: float = 1.0                     # 1, or easing to 0 in a beam struggle: the beams meet at the middle
 var readable: bool = false                 # wide while a body's really flying, readable within about a second of it stopping (Orb: fighters seem too small; docs/camera/launch-director.md). Off: none of it runs
 var _rd_t: Array = [0.0, 0.0]              # how long each body has been slow
+var _rd_rel: float = 0.0                   # the one view's readable floor, letting go: 1 while the rule holds for both, easing to 0 over READ_RELEASE once a body speeds up (chase-keep-up-cam)
 var _rd_p: Array = [Vector2.ZERO, Vector2.ZERO]
 var close_brawl: bool = false              # a locked brawl frames closer (Orb: close combat framing at base power). Off: none of it runs
 var _cb_w: float = 0.0
@@ -438,6 +439,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_pk_wait = 0.0
 	_cb_w = 0.0
 	_rd_t = [0.0, 0.0]
+	_rd_rel = 0.0
 	_ft_t = -1.0
 	_ft_v = [Vector2.ZERO, Vector2.ZERO]
 	ft_offset = Vector2.ZERO
@@ -3074,6 +3076,9 @@ func _merged_target(S: SimState) -> Vector3:
 				z *= exp(log(r_to / r_here) * smoothstep(0.0, 1.0, _cb_w))
 	if _rd_on(0) and _rd_on(1) and not sv_hold:
 		z = maxf(z, _read_z(ahead, dy_pair))
+	elif _rd_rel > 0.0 and not sv_hold:
+		var z_rd: float = maxf(z, _read_z(ahead, dy_pair))   # (letting go: see _rd_rel)
+		z = exp(lerpf(log(z), log(z_rd), smoothstep(0.0, 1.0, _rd_rel)))
 	if _scape_t >= 0.0 and _scape_w > 0.0:
 		# the landscape shot leans toward the new ground or the landmark, both fighters kept inside 0.42 of the width
 		var sh_l: float = CamParams.SCAPE_LEAN * vw / maxf(z, 0.001) * smoothstep(0.0, 1.0, _scape_w) * _scape_side
@@ -4214,6 +4219,16 @@ func _update_cameras(S: SimState) -> void:
 			dz = minf(dz, CamParams.MZ_RATE)   # the zoom comes in slowly while the panes merge
 		_zo[i] = exp(log(_zo[i]) + dz)
 	# the merged shadow camera: the reference camera's ease, snapped while two full panes are up
+	# The readable floor's release (chase-keep-up-cam, 2026-11-30): while the rule holds for both bodies it is whole; when only a body's own
+	# slowness lapses (he sped up) it lets go over READ_RELEASE, eased. A shot of its own (a peak, a reveal, a turn, a wide, the intro, a fold)
+	# still drops it at once. Dropped in a tick, the one view's zoom target came out 27% and its height target (vkeep's clamp) moved 73 units:
+	# a jolt of 0.048 of the width in the split's opening (chase_rush_check, the energy model, seed 1, 20 after the send).
+	if _rd_on(0) and _rd_on(1):
+		_rd_rel = 1.0
+	elif readable and _pk_phase == "" and reveal_w <= 0.0 and _turn_t < 0.0 and _wide_t < 0.0 and not intro_active and not fold_active:
+		_rd_rel = maxf(0.0, _rd_rel - DT / CamParams.READ_RELEASE)
+	else:
+		_rd_rel = 0.0
 	var mt: Vector3 = _merged_target(S)
 	# A launch the rule does not follow holds the shared frame too: the displayed camera is the blend of the shared and the
 	# launched pane's while the pane takes the screen, and the shared one would otherwise zoom out and travel for the pair

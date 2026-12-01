@@ -402,6 +402,7 @@ const READ_FAST: float = 0.06            # readable: the least the scroll govern
 const R_READ: float = 0.1                # readable: the size a slow body comes back to, at least (72 px at 720p), against the fight's 0.11 and the pane's 0.085
 const READ_SPEED: float = 1500.0         # under this a body isn't really flying
 const READ_AFTER: float = 0.3            # for this long, so an arc's top doesn't count
+const READ_RELEASE: float = 0.3          # the one view's readable floor lets go over this long when a body speeds up (it dropped in a tick: the zoom target 27% wider, and the height target with it)
 const READ_MZ: float = 0.012             # the zoom coming in as the panes merge, log units a tick (MZ_RATE's 0.0035 took over two seconds to reach a readable size)
 const READ_MARGIN: float = 0.5           # the one view's margin round a slow pair, of its usual
 const CLOSE_GAP: float = 300.0           # near enough to count

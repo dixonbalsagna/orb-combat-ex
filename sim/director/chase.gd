@@ -296,7 +296,7 @@ static func _catch(S: SimState, A, D) -> void:
 		var pl: Dictionary = DirRally.plateLine(S, A, D)   # the Rival's exact line, with no bend (23d item 19)
 		r = {"best": pl, "top": [pl], "all": [pl]}
 	else:
-		DirRally.linkNoDown(tilt, kind)   # 10-26 item 32: on a neutral stick no link's send is down (the spike aside)
+		DirRally.linkNoDown(tilt, kind, DirChaseTap.on() and A.ai == null)   # 10-26 item 32: on a neutral stick no link's send is down (the spike aside); a tap chase's catch too (Game Design 16b)
 		DirSwing.atLaunch(S, A, D, force)
 		r = DirLaunch.chooseLaunch(S, A, D, force, false, "", tilt, true)
 		DirSwing.atPlanned(S, r.best)
