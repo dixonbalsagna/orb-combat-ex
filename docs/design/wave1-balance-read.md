@@ -163,9 +163,15 @@ From `docs/director/pending/struggle-balance/README.md` (computer against comput
       - if it's something about the early answer itself (the count-in, the ease to the start): fix that, and tell me what it was.
       - not Easy's `aiHit`: that's the lever for wins, and wins of decided already pass.
     - **CI's row runs the full 100** where time allows. Otherwise its 12 are a smoke check, and the 100 are the verdict, read before landing.
+    - **Traced (Encounter, 2026-11-30): (a), a fire-back starts on tier and stage alone.** Every answer started at 0.55: `fireBackMatches` levelled the stage, but the attacker kept his 10-point menace or flow edge. The hold moves the point 0.03 a pulse over 8 pulses, and Easy's surges 0.10, so endings sit on 0.10 steps. All 23 detonations were the 0.51 step, not a held pulse caught by the band. Neither of my levers touched it: `drawBand` 0.015 changed nothing, a band under 0.01 gives 57 / 43 (57%, fails 70%), and the count-in and the ease were sound.
+      - **The rule:** a fire-back's head start counts tier and stage (the higher of the two, as amended) and nothing else. Menace and flow edge are left out, on both sides. Every other struggle (air meets, lit meets, a heavy blast into a beam) keeps the full `_power`, so row D and pillar 5's menace still show where nobody answered. Encounter's measure: 80 wins, 20 losses, 0 detonations. Read against rows A and C.
+      - **Why:** the fire-back is the struggle a player makes on purpose, and holding is its accessible way in (Orb: "I still don't think I've won any"). A 10-point edge there was never a visible advantage. It only turned a newcomer's hold into a detonation about one time in four, which shows neither who's winning nor why. Tier still counts, because a higher tier is power the player can see (pillar 4).
+      - **Not (b):** 23 detonations is the defect ruled above. **Not (c):** the hold step and surge size touch every struggle at every level, to fix one start.
+      - **This amends the late fire-back below:** under the trial its 0.55 start becomes level too.
+
 - **The late fire-back at the old travelling beam: accepted at 5 of 12.**
   - It starts at 0.55 because the attacker's tier, menace or flow edge now shows. Before S1, the answerer's ki left hid that edge.
-  - That's power reading what's really there, not a fault.
+  - That's power reading what's really there, not a fault. **Amended 2026-11-30 (Encounter's draws trace, above):** a fire-back now leaves menace and flow edge out, so it starts on tier and stage alone. Tier is still the edge that shows.
   - Putting ki left back (even at 0.1) would bring back the rule that made the bigger beam lose.
   - The holding-alone rule covers the trial's own fire-back, which passes. Under the trial, the computer never fires the old travelling beam (2026-11-28).
 - **VFX** will make the answering beam swell to its rival's width over the count-in, so a start that is now level looks level.
