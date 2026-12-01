@@ -1,0 +1,4 @@
+6094eb055ac6ca208018f623a39b5ae4d0f8214c
+beam_trial on
+docs/vfx/pending/beam-width/apply.patch (blob 861e7695)
+docs/vfx/pending/beam-width/grant-rendering-beam-width.patch (blob a60a949e)

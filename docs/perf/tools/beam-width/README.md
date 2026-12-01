@@ -1,6 +1,6 @@
 # beam-width's cost: how to run it
 
-Performance and Platform, the EP's brief of 2026-11-30. What do VFX's wider beams (`docs/vfx/pending/beam-width/`, trial only) cost in milliseconds? **Prepared and checked headless; not timed yet** (waiting for the EP's quiet window).
+Performance and Platform, the EP's brief of 2026-11-30. What do VFX's wider beams (`docs/vfx/pending/beam-width/`, trial only) cost in milliseconds? **Timed 2026-12-01 on 6094eb05:** `../../beam-width-2026-12-01.md` (the 32 asked runs, `--only a-`).
 
 ## What is compared
 

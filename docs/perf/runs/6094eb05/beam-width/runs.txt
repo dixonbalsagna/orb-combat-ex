@@ -1,0 +1,35 @@
+run | mean | p50 | p95 | p99 | max (ms) | draws | tick | load before/after | godots before/after | captures | valid
+a-dgpu-q2-r1-flight-main | 2.046 | 2 | 2.2 | 2.4 | 2.5 | 331 | 190 | 5/4 | 0/0 | 0/0 | true
+a-dgpu-q2-r1-flight-park | 2.042 | 2 | 2.2 | 2.4 | 2.7 | 331 | 190 | 6/5 | 0/0 | 0/0 | true
+a-dgpu-q2-r1-struggle-main | 2.047 | 2 | 2.4 | 2.9 | 5.7 | 316 | 266 | 11/5 | 0/0 | 0/0 | true
+a-dgpu-q2-r1-struggle-park | 1.992 | 2 | 2.2 | 2.4 | 4.5 | 316 | 266 | 3/2 | 0/0 | 0/0 | true
+a-dgpu-q2-r2-flight-main | 2.079 | 2.1 | 2.3 | 2.4 | 2.7 | 331 | 190 | 3/3 | 0/0 | 0/0 | true
+a-dgpu-q2-r2-flight-park | 2.04 | 2 | 2.2 | 2.3 | 2.4 | 331 | 190 | 2/4 | 0/0 | 0/0 | true
+a-dgpu-q2-r2-struggle-main | 1.996 | 2 | 2.3 | 2.6 | 4.3 | 316 | 266 | 3/6 | 0/0 | 0/0 | true
+a-dgpu-q2-r2-struggle-park | 1.979 | 1.9 | 2.2 | 2.4 | 2.6 | 316 | 266 | 4/6 | 0/0 | 0/0 | true
+a-igpu-q0-r1-flight-main | 18.007 | 18 | 33 | 34 | 35.3 | 331 | 190 | 10/9 | 0/0 | 0/0 | true
+a-igpu-q0-r1-flight-park | 21.763 | 21.8 | 23.1 | 25.2 | 42.1 | 331 | 190 | 9/9 | 0/0 | 0/0 | true
+a-igpu-q0-r1-struggle-main | 10.103 | 10.1 | 12.2 | 13.4 | 13.6 | 316 | 266 | 9/4 | 0/0 | 0/0 | true
+a-igpu-q0-r1-struggle-park | 10.708 | 10.7 | 12.5 | 13.7 | 13.9 | 316 | 266 | 5/6 | 0/0 | 0/0 | true
+a-igpu-q0-r2-flight-main | 18.021 | 18.1 | 32.6 | 33.9 | 35.1 | 331 | 190 | 4/5 | 0/0 | 0/0 | true
+a-igpu-q0-r2-flight-park | 21.786 | 21.7 | 23.7 | 25 | 35.5 | 331 | 190 | 3/5 | 0/0 | 0/0 | true
+a-igpu-q0-r2-struggle-main | 10.101 | 10.1 | 11.9 | 13 | 13.4 | 316 | 266 | 4/4 | 0/0 | 0/0 | true
+a-igpu-q0-r2-struggle-park | 10.704 | 10.7 | 12.6 | 13.8 | 14.1 | 316 | 266 | 3/4 | 0/0 | 0/0 | true
+a-igpu-q1-r1-flight-main | 17.981 | 18 | 33.4 | 34.5 | 34.7 | 331 | 190 | 22/36 | 4/4 | 0/0 | true
+a-igpu-q1-r1-flight-park | 21.758 | 21.7 | 24 | 24.9 | 25.5 | 331 | 190 | 25/17 | 2/2 | 0/0 | true
+a-igpu-q1-r1-struggle-main | 10.355 | 10.3 | 12.4 | 13.3 | 13.8 | 316 | 266 | 21/17 | 2/2 | 0/0 | true
+a-igpu-q1-r1-struggle-park | 11.072 | 11.1 | 12.9 | 14.1 | 16.2 | 316 | 266 | 20/9 | 2/0 | 0/0 | true
+a-igpu-q1-r2-flight-main | 18.013 | 18 | 32.4 | 33.5 | 33.6 | 331 | 190 | 2/2 | 0/0 | 0/0 | true
+a-igpu-q1-r2-flight-park | 21.792 | 21.8 | 23.7 | 25 | 25.2 | 331 | 190 | 2/3 | 0/0 | 0/0 | true
+a-igpu-q1-r2-struggle-main | 10.336 | 10.3 | 11.9 | 13.5 | 13.7 | 316 | 266 | 4/3 | 0/0 | 0/0 | true
+a-igpu-q1-r2-struggle-park | 11.069 | 11.1 | 12.7 | 14.1 | 14.4 | 316 | 266 | 2/4 | 0/0 | 0/0 | true
+a-igpu-q2-r1-flight-main | 18.029 | 18 | 33.3 | 34.4 | 49.9 | 331 | 190 | 26/22 | 6/6 | 0/0 | true
+a-igpu-q2-r1-flight-park | 21.773 | 21.9 | 23.5 | 25 | 26 | 331 | 190 | 23/36 | 6/6 | 0/0 | true
+a-igpu-q2-r1-struggle-main | 10.384 | 10.4 | 12.4 | 13.6 | 27.1 | 316 | 266 | 34/20 | 6/6 | 0/0 | true
+a-igpu-q2-r1-struggle-park | 11.096 | 11.1 | 12.8 | 14 | 14.5 | 316 | 266 | 23/23 | 6/6 | 0/0 | true
+a-igpu-q2-r2-flight-main | 18.016 | 18 | 32.2 | 33.5 | 34.3 | 331 | 190 | 2/4 | 0/0 | 0/0 | true
+a-igpu-q2-r2-flight-park | 21.783 | 21.8 | 23.6 | 25 | 25.7 | 331 | 190 | 3/4 | 0/0 | 0/0 | true
+a-igpu-q2-r2-struggle-main | 10.346 | 10.3 | 12.8 | 13.3 | 13.9 | 316 | 266 | 4/3 | 0/0 | 0/0 | true
+a-igpu-q2-r2-struggle-park | 11.071 | 11.1 | 12.5 | 14.2 | 14.6 | 316 | 266 | 3/4 | 0/0 | 0/0 | true
+GPU (integrated runs): ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 vs_5_0 ps_5_0, D3D11)
+GPU (discrete runs): ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)

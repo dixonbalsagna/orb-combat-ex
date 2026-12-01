@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+pair bake: 217 ms, 809 poses
+bwflight gap 3000 straight: apart=3000 ready=true tick=189 fired=169 space=true stream=false clash=false beams=[[6, 170.0, 0.37, 0.85, 7776.0, false]] halves=[176.0] views=1 drawn=[true] hash={ "gameplay": "2c11bcc7903cd670" }
+bwstruggle gap 6000 straight: apart=6000 ready=true tick=265 fired=169 space=true stream=false clash=true beams=[[6, 170.0, 1.48, 1.0, 8892.0, false], [1, 45.0, 1.12, 1.0, 4200.0, false]] halves=[176.0, 176.0] views=1 drawn=[true] hash={ "gameplay": "35bae2c3b4df1591" }
+bwflight gap 3000 stream: apart=3000 ready=true tick=189 fired=169 space=true stream=true clash=false beams=[[6, 170.0, 0.37, 0.65, 10200.0, true]] halves=[176.0] views=1 drawn=[true] hash={ "gameplay": "38fe97d5a880d52a" }
+bwstruggle gap 6000 stream: apart=6000 ready=true tick=265 fired=169 space=true stream=true clash=true beams=[[6, 170.0, 1.48, 0.68, 10200.0, true], [1, 45.0, 1.12, 0.02, 4200.0, true]] halves=[176.0, 176.0] views=1 drawn=[true] hash={ "gameplay": "c6b25623bac247c8" }
+bwflight gap 3000 straight hidden: apart=3000 ready=true tick=189 fired=169 space=true stream=false clash=false beams=[[6, 170.0, 0.37, 0.85, 7776.0, false]] halves=[176.0] views=1 drawn=[false] hash={ "gameplay": "2c11bcc7903cd670" }
+ERROR: 6 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+WARNING: 7272 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 16 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
