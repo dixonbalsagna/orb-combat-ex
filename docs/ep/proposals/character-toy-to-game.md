@@ -23,7 +23,7 @@
 | Places, cards, dismiss | The campaign's host deals cards from its own seeded stream | `data/fight/campaign.json` (off), `run.json`, `boons.json`; `sim/core/campaign.gd` | Game Design, Narrative, UI, World |
 | The route and playthroughs | The campaign's episode of five columns | The same five columns in `campaign.json` | Game Design, World |
 | The transformation level and its gate | The campaign's record, never the fighter | Run-only boons that raise the starting form | Game Design |
-| The look that is never made | A rule as data, checked where a look is made and where one is loaded | Legal's ruling RL-310 | Legal owns the list; UI and the validator enforce it |
+| The look the game never picks itself | A rule as data, a lint on presets, default fighters, the random roll and computer picks; a player's own mix is never refused (Orb, 2026-12-01) | Legal RL-310, RL-332 | Legal owns the list; the validator lints the game's own picks |
 
 ## What the toy found out about the save format
 
@@ -35,7 +35,7 @@
 
 ## What stays where it is
 
-- **Nothing new in the tick.** Every derivation in the toy (the beam from the aura, the size table, the budget sums, the look that is never made) runs when a fighter is made or loaded, never in a match.
+- **Nothing new in the tick.** Every derivation in the toy (the beam from the aura, the size table, the budget sums, the look the game never picks itself) runs when a fighter is made or loaded, never in a match.
 - **The four fighters are untouched.** They are the same record with nothing grown: size 1.0, their own beam, their own kit.
 - **Pillar 2 holds.** The build says what a fighter can do. The director still chooses which blow plays and in what order. The toy's Moves tab only acts out the parts.
 
