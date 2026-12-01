@@ -1,0 +1,129 @@
+extends SceneTree
+# scratch (World): how every standing building sits on its ground on planet 7 at three sizes, and the fight line's steps; saved from one tree, compared in another.
+# Usage: -- save | -- compare <the other tree's zz_sit2.bin>
+
+
+func _world(size: String) -> Dictionary:
+	WorldClimate.useGen(3)
+	WorldPlanet.forget()
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "planetGen": 3, "planetSize": size, "intro": false})
+	var P = SimField._planet(S.frame.seed, S.frame.gen)
+	var cap: float = RenderLook.TILE_FOOT_CAP
+	var out: Dictionary = {}
+	for i in range(S.buildings.size()):
+		var b = S.buildings[i]
+		var base: float = WorldStructures.baseY(S, b)
+		var lo: float = INF
+		var hi: float = -INF
+		for dx in [-0.5, 0.0, 0.5]:
+			for dz in [-0.5, 0.0, 0.5]:
+				SimField.placeAt(S, b.g.x + dx * b.g.w, b.g.z + dz * b.g.d)
+				var q: Array = [SimField.ox, SimField.oy, SimField.oz]
+				var g: float = WorldField.applyRecords(S, q[0], q[1], q[2], WorldField.heightBake(P, q[0], q[1], q[2]), P)
+				lo = minf(lo, g)
+				hi = maxf(hi, g)
+		out["%d/%d" % [b.place, b.plan]] = {"i": i, "x": b.g.x, "z": b.g.z, "lane": i < S.bFirst, "base": base, "lo": lo, "hi": hi, "gap": maxf(0.0, base - lo - cap), "sunk": maxf(0.0, hi - base)}
+	var line := PackedFloat64Array()
+	for i in range(SimConst.NC):
+		line.append(WorldTerrain.groundY(S, i * SimConst.COL))
+	var n: int = S.buildings.size()
+	SimCore.dispose(S)
+	return {"b": out, "line": line, "n": n}
+
+
+func _tally(w: Dictionary, lane_only: bool) -> String:
+	var gap: int = 0
+	var gapm: float = 0.0
+	var s75: int = 0
+	var s150: int = 0
+	var sm: float = 0.0
+	for k in w.b:
+		var e: Dictionary = w.b[k]
+		if lane_only and not e.lane:
+			continue
+		if e.gap > 1.0:
+			gap += 1
+			gapm = maxf(gapm, e.gap)
+		if e.sunk > 75.0:
+			s75 += 1
+		if e.sunk > 150.0:
+			s150 += 1
+		sm = maxf(sm, e.sunk)
+	return "daylight %d (most %.0f); over the base by 75+ %d, by 150+ %d, most %.0f" % [gap, gapm, s75, s150, sm]
+
+
+func _line(h: PackedFloat64Array) -> String:
+	var s: Array = [0, 0, 0]
+	var worst: float = 0.0
+	for i in range(h.size()):
+		var d: float = absf(h[(i + 1) % h.size()] - h[i])
+		if d > 16.0:
+			s[0] += 1
+		if d > 48.0:
+			s[1] += 1
+		if d > 96.0:
+			s[2] += 1
+		worst = maxf(worst, d)
+	return "line steps over 16/48/96: %d/%d/%d, worst %.0f" % [s[0], s[1], s[2], worst]
+
+
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	var all: Dictionary = {}
+	for size in ["medium", "small", "big"]:
+		all[size] = _world(size)
+	if args[0] == "save":
+		var f := FileAccess.open("res://zz_sit2.bin", FileAccess.WRITE)
+		f.store_var(all)
+		f.close()
+		print("SIT saved")
+		quit(0)
+		return
+	var was: Dictionary = FileAccess.open(args[1], FileAccess.READ).get_var()
+	for size in ["medium", "small", "big"]:
+		var o: Dictionary = was[size]
+		var m: Dictionary = all[size]
+		print("SIT %s: %d buildings (%d before)" % [size, m.n, o.n])
+		print("SIT   before, all  : %s" % _tally(o, false))
+		print("SIT   after,  all  : %s" % _tally(m, false))
+		print("SIT   before, lanes: %s" % _tally(o, true))
+		print("SIT   after,  lanes: %s" % _tally(m, true))
+		var bad: int = 0
+		var mended: int = 0
+		var bad_gap: int = 0
+		var mended_gap: int = 0
+		var base_moved: int = 0
+		var base_most: float = 0.0
+		var examples: Array = []
+		for k in m.b:
+			var p: Dictionary = o.b[k]
+			var c: Dictionary = m.b[k]
+			if c.sunk > 150.0 and p.sunk <= 75.0:
+				bad += 1
+				examples.append("B%d x %.0f z %.0f by %.0f" % [c.i, c.x, c.z, c.sunk])
+			if p.sunk > 150.0 and c.sunk <= 75.0:
+				mended += 1
+			if c.gap > 1.0 and p.gap <= 1.0:
+				bad_gap += 1
+			if p.gap > 1.0 and c.gap <= 1.0:
+				mended_gap += 1
+			if absf(c.base - p.base) > 0.5:
+				base_moved += 1
+				base_most = maxf(base_most, absf(c.base - p.base))
+		print("SIT   newly over by 150+ (was within 75) %d, mended %d; new daylight %d, mended %d; bases moved %d (most %.0f); %s" % [bad, mended, bad_gap, mended_gap, base_moved, base_most, str(examples.slice(0, 5))])
+		var diff: int = 0
+		var big: float = 0.0
+		for i in range(m.line.size()):
+			var d: float = absf(m.line[i] - o.line[i])
+			if d > 0.5:
+				diff += 1
+				big = maxf(big, d)
+		print("SIT   fight line: %d of %d columns differ (most %.0f); before %s; after %s" % [diff, m.line.size(), big, _line(o.line), _line(m.line)])
+		for k in ["%d" % 0]:
+			pass
+	for k in all.medium.b:
+		var e: Dictionary = all.medium.b[k]
+		if e.lane and ((absf(e.x - 73645.0) < 5.0 and absf(e.z + 3038.0) < 5.0) or (absf(e.x - 71849.0) < 5.0 and absf(e.z + 3038.0) < 5.0) or (absf(e.x - 105980.0) < 5.0 and absf(e.z + 479.0) < 5.0)):
+			print("SIT   B%d (x %.0f): over its base by %.0f before, %.0f after" % [e.i, e.x, was.medium.b[k].sunk, e.sunk])
+	quit(0)

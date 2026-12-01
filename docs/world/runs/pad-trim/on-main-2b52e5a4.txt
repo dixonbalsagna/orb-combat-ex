@@ -1,0 +1,12 @@
+Re-proven on main after window 2 (2b52e5a4; nothing in sim/ or data/ but a check tool moved up to b26bb06e), 2026-12-01.
+
+  ok   a lot's flat outranks another lot's bank: 79 of 79 points inside a flat that a bank reaches read the flat's own height within 2 units (worst 0.7)
+FIELDLOT: 0 check(s) failed
+-- --negative-control
+  FAIL a lot's flat outranks another lot's bank: 73 of 79 points inside a flat that a bank reaches read the flat's own height within 2 units (worst 60.3)
+FIELDLOT: 1 check(s) failed
+
+-- golden check
+FAIL  matches: swap seed 1: first full-state difference by tick 2880 (checkpoint 24): 06ec80bca4761b21:a3f0e615a6813182:df0586d72da4a96d vs golden 06ec80bca4761b21:ff862caa13dee806:df0586d72da4a96d; mirror-villain seed 1: first full-state difference by tick 10200 (checkpoint 85): 63eaea6f30d8dc68:13cd2fef1470de00:6d054ce3d2689f23 vs golden 63eaea6f30d8dc68:80a247e2af547b40:6d054ce3d2689f23; mirror-villain-flip seed 2: first full-state difference by tick 16080 (checkpoint 134): 85732d2cf3829107:f8e0401c6f895d2c:890b200a8e855a2b vs golden 85732d2cf3829107:fb2b198d58d0e2ae:890b200a8e855a2b; mirro
+FAIL  planet worlds (golden): the planet match {"planet":7,"planetGen":3,"touch":3} seed 4: first full-state difference by tick 360 (checkpoint 3): 77b2d55e4589858c:a00c4dd9ac197208:e672d561c33fc824 vs golden 77b2d55e4589858c:e64b2f57aad94f74:e672d561c33fc824
+golden check FAILED

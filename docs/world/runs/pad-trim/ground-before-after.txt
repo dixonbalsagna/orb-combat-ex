@@ -1,0 +1,24 @@
+SIT medium: 3365 buildings (3365 before)
+SIT   before, all  : daylight 1 (most 42); over the base by 75+ 103, by 150+ 33, most 364
+SIT   after,  all  : daylight 1 (most 42); over the base by 75+ 85, by 150+ 30, most 323
+SIT   before, lanes: daylight 0 (most 0); over the base by 75+ 20, by 150+ 6, most 364
+SIT   after,  lanes: daylight 0 (most 0); over the base by 75+ 9, by 150+ 3, most 200
+SIT   newly over by 150+ (was within 75) 0, mended 3; new daylight 0, mended 0; bases moved 24 (most 44); []
+SIT   fight line: 5 of 4800 columns differ (most 3); before line steps over 16/48/96: 240/10/2, worst 120; after line steps over 16/48/96: 240/10/2, worst 120
+SIT small: 963 buildings (963 before)
+SIT   before, all  : daylight 0 (most 0); over the base by 75+ 28, by 150+ 11, most 218
+SIT   after,  all  : daylight 0 (most 0); over the base by 75+ 22, by 150+ 10, most 218
+SIT   before, lanes: daylight 0 (most 0); over the base by 75+ 4, by 150+ 0, most 144
+SIT   after,  lanes: daylight 0 (most 0); over the base by 75+ 2, by 150+ 0, most 126
+SIT   newly over by 150+ (was within 75) 0, mended 1; new daylight 0, mended 0; bases moved 14 (most 31); []
+SIT   fight line: 6 of 2560 columns differ (most 6); before line steps over 16/48/96: 379/59/6, worst 113; after line steps over 16/48/96: 379/59/6, worst 113
+SIT big: 7267 buildings (7267 before)
+SIT   before, all  : daylight 4 (most 123); over the base by 75+ 105, by 150+ 19, most 433
+SIT   after,  all  : daylight 4 (most 123); over the base by 75+ 104, by 150+ 19, most 433
+SIT   before, lanes: daylight 0 (most 0); over the base by 75+ 1, by 150+ 0, most 77
+SIT   after,  lanes: daylight 0 (most 0); over the base by 75+ 1, by 150+ 0, most 77
+SIT   newly over by 150+ (was within 75) 0, mended 0; new daylight 0, mended 0; bases moved 21 (most 29); []
+SIT   fight line: 0 of 9600 columns differ (most 0); before line steps over 16/48/96: 560/54/5, worst 320; after line steps over 16/48/96: 560/54/5, worst 320
+SIT   B87 (x 71849): over its base by 271 before, 36 after
+SIT   B91 (x 73645): over its base by 364 before, 62 after
+SIT   B123 (x 105980): over its base by 158 before, 158 after
