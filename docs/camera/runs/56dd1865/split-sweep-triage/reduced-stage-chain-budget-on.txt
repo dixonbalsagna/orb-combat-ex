@@ -1,0 +1,36 @@
+
+Split sweep  1280x720
+frames checked  23306, checks 321
+max fighter_off_pane_s             0.0208  (stage chain of 2, t=0.03 s)
+max zoom_rate                      2.4000  (intro latecomer first 0 gap 154, t=3.73 s)
+max travel_per_tick                0.0300  (opening default, t=2.92 s)
+max anchor_step                    0.0031  (stage chain of 5, t=4.60 s)
+max divider_step                   0.0062  (stage chain of 3, t=3.40 s)
+max camera_step_when_calm          0.0031  (stage chain of 2, t=3.47 s)
+detail stage chain of 2            off his pane 23 ticks, max travel 0.0000 of the width a tick (tick -1), 0 cut frames (safety 0, budget 1, rush 0), stage moves 2, smash ticks 0
+stage chain of 2                   splits 1 merges 0 swings 0 slams 0, merged solo split
+detail stage chain of 3            off his pane 34 ticks, max travel 0.0300 of the width a tick (tick 35), 1 cut frames (safety 0, budget 2, rush 0), stage moves 3, smash ticks 0
+stage chain of 3                   splits 1 merges 0 swings 0 slams 0, merged solo split
+detail stage chain of 5            off his pane 34 ticks, max travel 0.0300 of the width a tick (tick 53), 1 cut frames (safety 0, budget 2, rush 0), stage moves 5, smash ticks 0
+stage chain of 5                   splits 1 merges 0 swings 0 slams 0, merged solo split
+merged vs reference camera         0.0000 px, 0.0000 px, zoom 0.82286 vs 0.82286
+projection vs CameraRig            worst 0.0010 px over 3 pitches, 3 zooms, 6 points
+intro real                         events { "intro_start": 1, "entrance_fall": 2, "entrance_land": 2, "staredown_start": 1, "clock_start": 1 }, cuts [0, 36, 84, 114, 144, 239, 263, 287], faller off 0 ticks, two-shot starts off 0 ticks
+intro composed                     14 intros: split view off-screen subject ticks 0 (two-shot 0), divider ticks 0; one view off-screen subject ticks 0, smallest zoom 0.494 (floor 0.307)
+intro resize double_drop 0         divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize latecomer 0           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize latecomer 1           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize long_look 1           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+opening default                    one view, edge margin 0.055 of the width, smallest 0.059 of the height
+sim hash with and without the rig  fdc620b4fe573b7d == fdc620b4fe573b7d
+FAIL  stage chain of 2: he was off his pane's screen on 23 ticks of the chain
+FAIL  stage chain of 2: he was off his pane's screen on 23 ticks of the chain
+FAIL  stage chain of 3: he was off his pane's screen on 34 ticks of the chain
+FAIL  stage chain of 3: he was off his pane's screen on 34 ticks of the chain
+FAIL  stage chain of 5: he was off his pane's screen on 34 ticks of the chain
+FAIL  stage chain of 5: he was off his pane's screen on 34 ticks of the chain
+FAIL  opening default: a fighter within 0.055 of the screen edge
+
+split sweep FAILED (7)
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
