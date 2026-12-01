@@ -23,7 +23,7 @@
     "net-3": { "limitMin": 45, "budgetMin": 30, "measuredMin": "19.9 (LAN game side pair 9.8, the kick steps 9.0, field rollback control 0.7)", "runs": "45069273235" },
     "net-4": { "limitMin": 45, "budgetMin": 30, "measuredMin": "12.9 (the field desync pair and the three ENet steps)", "runs": "45069273235" },
     "net-7": { "limitMin": 45, "budgetMin": 30, "measuredMin": "28 on e3050aa0 (the trial desync row and its trial-only control at 720 ticks, with set-up)", "runs": "e3050aa0" },
-    "world": { "limitMin": 35, "budgetMin": 20, "measuredMin": "four shards from 2026-11-28, expected from run 46207041160's times per check: 11.8, 7.1 (plus the two director checks), 10.7, 12.0 of checks; three shards measured 18.8 (shard 1), 14.8, 10.6 there", "runs": "46207041160" },
+    "world": { "limitMin": 35, "budgetMin": 20, "measuredMin": "five shards from 2026-12-01; on b539c8f0 four shards ran 12, 34 (cancelled), 12 and 13 minutes, shard 2 holding overlap_check (about 7), lake_dig (4), relax (5) and gen2_state (4); the five split them", "runs": "b539c8f0" },
     "site": { "limitMin": 20, "budgetMin": 13, "measuredMin": "1.0", "runs": "45069273235" },
     "deploy": { "limitMin": 10, "budgetMin": 6, "measuredMin": "0.1", "runs": "45069273235" }
   }

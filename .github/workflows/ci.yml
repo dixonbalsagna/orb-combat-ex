@@ -866,16 +866,17 @@ jobs:
   # They run one after another in one step that keeps going after a failure and names every failing script; measured locally 472 s added up (169 s three at a time), so about 10 minutes with the import. It gates the deploy.
   # Three shards since 2026-11-22 (the EP): the 90 checks added up to 32.2 minutes in one step on GW1b (run 45053322332, 33.9 for the job). `tools/world-checks.mjs --run --shard K/3` ran every third check of the list; the steps after it
   # (floorlift, plane) run in shard 1 only. Measured per check from that run's log: shard 1 = 12.6 minutes, shard 2 = 10.6, shard 3 = 8.9 (in list order).
+  # Five shards since 2026-12-01: shard 2 of 4 ran 34 minutes of checks on b539c8f0 (window 2 added overlap_check, about 7) and was cancelled at its 35-minute limit.
   # Four shards since 2026-11-28: 99 checks added up to 41.6 minutes (run 46207041160) and shard 1 of 3 had grown to 17.4, so one slow runner (2.3 times slower on every check of identical code, run 46210441996) cut it off at 30.
   # With four: 11.8, 7.1, 10.7 and 12.0 minutes; the two director checks moved to shard 2, the lightest.
   world:
-    name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 4
+    name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 5
     runs-on: ubuntu-24.04
     timeout-minutes: 35   # budget 20 min; each shard is 7 to 12 minutes of checks plus about 1 minute of set-up (shard 2 also the floorlift and plane steps, about 1); a runner 2.3 times slower than usual (seen 2026-11-28) still fits
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -888,7 +889,7 @@ jobs:
       - name: World checks' shard self-test (the shards together run every listed check once; a bad shard is refused)
         run: node tools/world-checks-selftest.mjs
       - name: World checks, this shard (each through tools/gate.mjs --verdict)
-        run: node tools/world-checks.mjs --run --shard ${{ matrix.shard }}/4
+        run: node tools/world-checks.mjs --run --shard ${{ matrix.shard }}/5
       - name: A body under the lake and sea floor rises at most 7.5 a tick (floor on)
         if: matrix.shard == 2
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/floorlift_check.gd'
