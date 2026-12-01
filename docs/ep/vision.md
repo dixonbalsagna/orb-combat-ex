@@ -1978,3 +1978,10 @@ Still open: the sound question (the ten-minute listen), the deletion promise, Or
 **Orb (2026-11-30, after a quick test of the character toy, to the EP):**
 > i quickly tested the toy, I love it, i already felt like i was building some interesting movesets, please continue work on this toy and bring it to a sophisticated modern prototype and anticipate the system being implemented, I want proof of concept for four hairstyles that have their own appearance customized per transformation level. bring the prototype to a high quality so I can look at it before 4pm today
 > make sure the toy has a simple simulated branching campaign map, fights should include their own rewards along with the points of interest we discussed, give me the ability to simulate a playthrough manually and automatically, I'd like to be able to track a characters progression over multiple playthroughs from first mission to the boss fight.
+
+**Orb (2026-12-01, on the character toy's refused hair-and-aura combination, to the EP):**
+> if the character customization has multiple hairstyles, multiple hair colors, and they're all the player's choice to combine with the different auras, is that really going to break any IP infringement rules? I'm not telling anyone to combine gold hair with a flame aura, so if those are individual options in a character customization menu what is the problem?
+
+> lift the block.
+
+(Recorded as: players combine hair, colour and aura freely; Legal's whole-look check stays on what the team ships or shows: presets, default fighters, marketing, store pages, anything named. RL-332.)
