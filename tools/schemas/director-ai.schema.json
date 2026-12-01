@@ -296,6 +296,7 @@
               "maximum": 1
             },
             "brinkEscape": {"description": "R1: the escape stance's weight while it is hurt and on the brink with the flee rules on, in place of stance.escape.hurt (DirAI.escapeHurt).", "type": "number", "minimum": 0},
+            "brinkHunt": {"description": "Brink-hunt: with its rival on the brink, press is its press stance's weight in place of stance.press fresh or hurt, and urge the seconds since the last exchange after which its attack beats come within GAP_SOON, in place of GAP_URGE (DirAI.huntOf, urgeAfter).", "type": "object", "required": ["press", "urge"], "properties": {"press": {"type": "number", "minimum": 0}, "urge": {"type": "number", "minimum": 0}}, "additionalProperties": false},
             "dashOut": {"description": "The level-scaled dash-out chance: it steps out of a seeker coming at it with a timed LT sidestep (DirShotDodge; ballistic shots on), one keyed draw an arrival, and out of a beam coming at it with LT's dash (DirBeamSpace, the beam trial's M3), one keyed draw a beam.", "type": "number", "minimum": 0, "maximum": 1},
             "beamDodge": {
               "description": "The chance its dodge is in time when it is dodging a beam.",
@@ -970,6 +971,7 @@
               "maximum": 1
             },
             "brinkEscape": {"description": "R1: the escape stance's weight while it is hurt and on the brink with the flee rules on, in place of stance.escape.hurt (DirAI.escapeHurt).", "type": "number", "minimum": 0},
+            "brinkHunt": {"description": "Brink-hunt: with its rival on the brink, press is its press stance's weight in place of stance.press fresh or hurt, and urge the seconds since the last exchange after which its attack beats come within GAP_SOON, in place of GAP_URGE (DirAI.huntOf, urgeAfter).", "type": "object", "required": ["press", "urge"], "properties": {"press": {"type": "number", "minimum": 0}, "urge": {"type": "number", "minimum": 0}}, "additionalProperties": false},
             "dashOut": {"description": "The level-scaled dash-out chance: it steps out of a seeker coming at it with a timed LT sidestep (DirShotDodge; ballistic shots on), one keyed draw an arrival, and out of a beam coming at it with LT's dash (DirBeamSpace, the beam trial's M3), one keyed draw a beam.", "type": "number", "minimum": 0, "maximum": 1},
             "beamDodge": {
               "description": "The chance its dodge is in time when it is dodging a beam.",
@@ -1644,6 +1646,7 @@
               "maximum": 1
             },
             "brinkEscape": {"description": "R1: the escape stance's weight while it is hurt and on the brink with the flee rules on, in place of stance.escape.hurt (DirAI.escapeHurt).", "type": "number", "minimum": 0},
+            "brinkHunt": {"description": "Brink-hunt: with its rival on the brink, press is its press stance's weight in place of stance.press fresh or hurt, and urge the seconds since the last exchange after which its attack beats come within GAP_SOON, in place of GAP_URGE (DirAI.huntOf, urgeAfter).", "type": "object", "required": ["press", "urge"], "properties": {"press": {"type": "number", "minimum": 0}, "urge": {"type": "number", "minimum": 0}}, "additionalProperties": false},
             "dashOut": {"description": "The level-scaled dash-out chance: it steps out of a seeker coming at it with a timed LT sidestep (DirShotDodge; ballistic shots on), one keyed draw an arrival, and out of a beam coming at it with LT's dash (DirBeamSpace, the beam trial's M3), one keyed draw a beam.", "type": "number", "minimum": 0, "maximum": 1},
             "beamDodge": {
               "description": "The chance its dodge is in time when it is dodging a beam.",
@@ -2310,6 +2313,11 @@
               "type": "number",
               "minimum": 0,
               "description": "The weight of the guard stance when fresh."
+            },
+            "open": {
+              "type": "number",
+              "minimum": 0,
+              "description": "The weight of the guard stance while it is open on the brink (the set-up's dropped guard), in place of hurt or fresh."
             },
             "hurtBelow": {
               "type": "number",

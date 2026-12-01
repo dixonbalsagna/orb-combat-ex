@@ -677,6 +677,9 @@ static func recordsOf(P: WorldPlanet.Planet, ids: Array) -> Array:
 
 ## The ground at a unit direction after the records: `h` is the field's height there (and the store's craters, if the caller added them first); a platform lifts it toward its floor, a river's channel cuts it to the bed.
 ## Pure in (S.fieldRecs, q, h). The records near a point come from WorldWaterRec's index.
+static var lotTrimOff: bool = false   # tests only: lots that reach one point share it by their plain weights (field_lot_check --negative-control)
+
+
 static func applyRecords(S, qx: float, qy: float, qz: float, h: float, planet = null) -> float:
 	if S.fieldRecs.is_empty():
 		return h
@@ -685,6 +688,9 @@ static func applyRecords(S, qx: float, qy: float, qz: float, h: float, planet = 
 	var P = planet   # given by a caller that has it (the lots, while the match is being planned and S.planetRing is not set yet), else the match's own planet
 	var padW: float = 0.0    # the pads reaching the point: their weights and the weighted heights; applied together after the loop, so overlapping pads agree whatever the order
 	var padWH: float = 0.0
+	var lotN: int = 0       # how many lots reach the point, and their weights for the mean where more than one does (below)
+	var lotS: float = 0.0
+	var lotSH: float = 0.0
 	for rec in WorldWaterRec.near(S, qx, qy, qz):
 		var kind: String = rec.k
 		if kind == "platform":
@@ -728,8 +734,13 @@ static func applyRecords(S, qx: float, qy: float, qz: float, h: float, planet = 
 			if ld < 1.0:
 				var lw: float = 1.0 if ld <= 0.0 else 1.0 - ld
 				lw = lw * lw * (3.0 - 2.0 * lw)
+				var lh: float = float(rec.h) + float(rec.get("gt", 0.0)) * clampf(lat, -rec.hl, rec.hl) + float(rec.get("gs", 0.0)) * clampf(lac, -rec.hd, rec.hd)   # the flat climbs with the street, and leans across it by at most lots.gradeAcross, to the lot's edges
 				padW += lw
-				padWH += lw * (float(rec.h) + float(rec.get("gt", 0.0)) * clampf(lat, -rec.hl, rec.hl) + float(rec.get("gs", 0.0)) * clampf(lac, -rec.hd, rec.hd))   # the flat climbs with the street, and leans across it by at most lots.gradeAcross, to the lot's edges
+				padWH += lw * lh
+				var ls: float = lw / (1.0001 - lw * lw * lw * lw)   # a flat (1) weighs ten thousand, a bank about what it did
+				lotN += 1
+				lotS += ls
+				lotSH += ls * lh
 		elif kind == "river":
 			if P == null:
 				P = WorldPlanet.make(int(S.planetRing.seed))
@@ -744,7 +755,10 @@ static func applyRecords(S, qx: float, qy: float, qz: float, h: float, planet = 
 			if bool(rec.get("tight", false)):
 				out += WorldWaterRec.shoreFill(of(P), rec, qx, qy, qz, height(P, qx, qy, qz))
 	if padW > 0.0:   # the pads: toward their weighted mean height, by the smaller of one and the total weight (one pad: its height inside its footprint exactly; two overlapping: their weighted mean, smooth, whatever the order)
-		out += (padWH / padW - out) * minf(1.0, padW)
+		# Rows' lots are trimmed against their own row's neighbours only (_blends), so another row's or town's bank can reach into a footprint. Where more than one lot reaches a point, a flat outranks a bank: a building keeps its own
+		# ground. Two flats on one spot still share it evenly. One lot alone reads as before, to the bit.
+		var to: float = lotSH / lotS if lotN > 1 and lotS > 0.0 and not lotTrimOff else padWH / padW
+		out += (to - out) * minf(1.0, padW)
 	return out
 
 

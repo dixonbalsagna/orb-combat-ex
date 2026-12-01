@@ -96,10 +96,12 @@ static func aiInput(S: SimState, f) -> void:
 		# No lull over about 10 s: GAP_URGE seconds after the last exchange, attack within GAP_SOON. The clock is the
 		# exchange's (exT), not the last press: a press at a launched target is refused but still stamps lastAtkT, which
 		# held the urge off through long flights (S3b: 18 of the 25 gaps over 10 s in 200 matches).
-		if S.T - SimMathx.jmax(f.exT, o.exT) > GAP_URGE and a.atk > GAP_SOON:
+		if S.T - SimMathx.jmax(f.exT, o.exT) > urgeAfter(o) and a.atk > GAP_SOON:   # (brink-hunt: sooner with its rival on the brink, at once when he's open)
 			a.atk = GAP_SOON
 	else:
 		a.atk = SimMathx.jmax(a.atk, CAD_MIN[int(a.st)])
+	if a.st == 3.0 and not huntOf(o).is_empty() and o.brinkOpen:
+		a.t = 0.0   # brink-hunt: its rival is open and the escape stance never attacks: it picks again now, and not that (below)
 	if a.t <= 0.0:
 		var rp: Array = stn.get("repick", [0.7, 1.6])
 		a.t = S.rng.range_(float(rp[0]), float(rp[1]))
@@ -111,6 +113,17 @@ static func aiInput(S: SimState, f) -> void:
 		# block and the punish window are the answers to a masher.
 		if DirInterrupt.on() and DirInterrupt.gi(o, DirInterrupt.WEIGHT_RUN) >= 3:
 			w[1] += float(lv().guardRepeat)
+		# brink-hunt (Game Design, wave1-balance-read.md section 6 item 1): its rival on the brink, it presses: its level's brinkHunt.press in
+		# place of its fresh or hurt weight. With him open it never picks the escape stance, which never attacks.
+		var hunt: Dictionary = huntOf(o)
+		if not hunt.is_empty():
+			w[0] = float(hunt.get("press", w[0]))
+			if o.brinkOpen:
+				w[3] = 0.0
+		# Open, it has dropped its guard (spec-wounds.md section 1b, the set-up: a visible stagger and a dropped guard): stance.guard.open in
+		# place of its hurt or fresh weight.
+		if f.brinkOpen and wg.has("open"):
+			w[1] = float(wg.open)
 		if o.hidden:
 			w = [3.0, 0.3, 0.3, 0.1]
 		# Stay in cover only while cover still heals: ki, or a battered region still fading (broken ones never do).
@@ -182,8 +195,10 @@ static func aiInput(S: SimState, f) -> void:
 	# prowls toward towns at high tiers. A DEFENSIVE fighter low on ki charges first (the lure used to starve it of ki).
 	var wantsCharge: bool = st == 1.0 and f.ki < 55.0 and dist > 350.0
 	# The roam yields while the opponent is out of lock: a hunter sweeps for it (below) and never leads the fight away from
-	# a target it has lost (QA: the roam ran before the hunt, so a roaming hunter did not search).
-	var lure: float = DirLocation.roam(S, f) if st != 3.0 and not wantsCharge and not o.hidden and DirBands.who(S) < 0 else 0.0
+	# a target it has lost (QA: the roam ran before the hunt, so a roaming hunter did not search). It yields on the brink too
+	# (Game Design, wave1-balance-read.md section 6 item 2): at the end a hurt hero fights where he stands, as F6 reads the brink,
+	# with the flee rules on or off; led away with the dash held, his turned back opened him at once.
+	var lure: float = DirLocation.roam(S, f) if st != 3.0 and not wantsCharge and not o.hidden and DirBands.who(S) < 0 and not f.brink else 0.0
 	var sea: bool = WorldTerrain.seaAt(S, f.x)
 	var top: float = WorldWater.seaTop(S, f.x) if sea else 0.0   # the water's surface: 0 over the sea, a lake's own
 	if lure != 0.0:
@@ -272,7 +287,7 @@ static func aiInput(S: SimState, f) -> void:
 		var r: float = S.rng.next()
 		var pa: float = P_ATTACK[int(st)]
 		# No lull over about 10 s: GAP_URGE seconds after the last exchange, attack beats stop holding.
-		if S.T - SimMathx.jmax(f.exT, o.exT) > GAP_URGE:
+		if S.T - SimMathx.jmax(f.exT, o.exT) > urgeAfter(o):
 			pa = 1.0
 		if r < pa:
 			var q: float = r / pa
@@ -310,7 +325,7 @@ static func aiInput(S: SimState, f) -> void:
 			elif (i.light or i.heavy) and DirBands.farOn() and DirBands.band(f, o) == DirBands.FAR and not DirBands.taunting(o):
 				var u: float = S.rng.next()
 				var ft: float = float(lv().get("farTaunt", 0.0)) if (not DirBands.tauntSpent(f) and not vsHeavy) else 0.0
-				var urge: bool = S.T - SimMathx.jmax(f.exT, o.exT) > GAP_URGE   # no lull: after a long gap it always goes
+				var urge: bool = S.T - SimMathx.jmax(f.exT, o.exT) > urgeAfter(o)   # no lull: after a long gap it always goes
 				if u < ft and not urge:
 					pass   # a tap: the taunt
 				elif urge or u < ft + float(lv().get("farCharge", 1.0)):
@@ -451,6 +466,26 @@ static func sigDue(S: SimState, f, o) -> bool:
 static func lv() -> Dictionary:
 	var sk: Dictionary = skill()
 	return sk.levels[level if level != "" else sk.level]
+
+
+## brink-hunt (Game Design, wave1-balance-read.md section 6 item 1, 2026-11-30): with its rival on the brink the computer moves in for the
+## kill. Its level's brinkHunt {press, urge}: press, its press stance's weight in place of its fresh or hurt one; urge, the seconds since the
+## last exchange after which its attack beats stop holding and come within GAP_SOON (GAP_URGE otherwise: the lull shortens). With him open
+## (the set-up won) it goes straight for the finisher: no lull at all, and never the escape stance. {} when its rival isn't on the brink, or
+## its level sets none.
+static func huntOf(o) -> Dictionary:
+	if o == null or not o.brink:
+		return {}
+	var h = lv().get("brinkHunt", null)
+	return h if h is Dictionary else {}
+
+
+## The lull before its attack beats stop holding: GAP_URGE; its rival on the brink, its level's brinkHunt.urge; open, none.
+static func urgeAfter(o) -> float:
+	var h: Dictionary = huntOf(o)
+	if h.is_empty():
+		return GAP_URGE
+	return 0.0 if o.brinkOpen else float(h.get("urge", GAP_URGE))
 
 
 ## The escape stance's weight while it's hurt (stance.escape.hurt). On the brink with the flee rules on, its level's brinkEscape in its

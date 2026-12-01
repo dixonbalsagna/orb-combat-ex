@@ -1,0 +1,23 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Orb Combat EX desync check   Godot 4.7.2-stable (official)   setup trial   720 ticks   checkpoint every 30   delay 2
+trial: beam in space true, grab and charges true, landmark swing true, ballistic shots true, flee and stream by the setup {"beamSeg":true,"flee":true,"intro":false}; right stick true (data/input/timing.json)
+  ok   coverage: 65 of 65 fighter fields SimHash reads move the digest
+seed 2  straight: 24 checkpoints, digest 2079 us mean, SimHash.stateHash 24278 us
+  ok   clean   lan     checkpoints matched  23  rollbacks    0  
+  ok   clean   p120    checkpoints matched  23  rollbacks  513  
+  ok   stream      lan     desync at 90 (agreed to 60): first field S.beams[0].seg[75] (-279.999 vs -280.0), 1 field(s) listed
+  ok   stream      p120    desync at 90 (agreed to 60): first field S.beams[0].seg[75] (-279.999 vs -280.0), 1 field(s) listed
+  ok   beam_space  lan     desync at 90 (agreed to 60): first field S.beams[0].reachS (5400.001 vs 5400.0), 1 field(s) listed
+  ok   beam_space  p120    desync at 90 (agreed to 60): first field S.beams[0].reachS (5400.001 vs 5400.0), 1 field(s) listed
+  ok   ballistic   lan     desync at 240 (agreed to 210): first field S.T (3.48333333333333 (bits 400bddddddddddcd) vs 3.46666666666666 (bits 400bbbbbbbbbbbab)), 8 field(s) listed
+  ok   ballistic   p120    desync at 240 (agreed to 210): first field S.T (3.48333333333333 (bits 400bddddddddddcd) vs 3.46666666666666 (bits 400bbbbbbbbbbbab)), 8 field(s) listed
+  ok   flee_wind   lan     healed: the state equals the straight run's again by checkpoint 90 (SimHash), nothing to detect
+  ok   flee_wind   p120    healed: the state equals the straight run's again by checkpoint 90 (SimHash), nothing to detect
+FAIL  injection flee_wind healed every time: it tested nothing
+objects alive before 1744, after 1745
+trial events in the straight runs: 1 streams (1 beams in space), 3 grabs (2 clinches, 2 throws), 3 ballistic shots
+FAIL  10 runs, 46 checkpoints matched, 1 failure(s)
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+exit 1

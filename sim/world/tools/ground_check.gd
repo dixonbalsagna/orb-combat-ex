@@ -5,12 +5,12 @@ extends "res://sim/world/tools/check_base.gd"
 var fails: int = 0
 
 # gen 1 gameplay hashes at the given ticks, recorded before window 2 (base_hash.gd)
-const BASE: Dictionary = {   # re-pinned 2026-11-21 for GW1b (planet 7 only: the GW1b stack's play data moves its gen 1 hash; the other five stand); before that 2026-11-20 for GW1a; the planet 7 value was bisected (landing review W-1) to Encounter's launch-cone (commit 653f0046, sim/director/launch.gd and swing.gd: the AI-vs-AI match this row plays launches differently); the step before it, wall-cone, leaves 5b60d7a246a76524 as it was (the GW1a tree's fight, director and input data move the old play's hash: the director's ai, interrupts, launch, stick and swing with the fight data brake, hitstop and kick; bisected, docs/world/runs/checks-gw1a/gw1b-arena-flip/); before that 2026-11-08 for CD-05 (Simulation: casSeen left the fighter's hash; World: mass0 and massLost joined it): one-time moves, taken from the stack, not a tree with edits
-	"planet7/2400": "36fae547f71e0607",
-	"planet3/1200": "245997b3570dec98",
-	"planet25/4800": "14e4b7874dbc4a57",
-	"planet11/2400": "16977f95e49c906a",
-	"handmade": "518568120ba17e64",
+const BASE: Dictionary = {   # re-pinned 2026-12-01 for window 3 (L4: wounds.json wearPerDamage 275 moves every match from tick 120; the five matches below; the turn row stands; reverting only that number gives the old hashes back, with pad-trim and the brink changes in), before that 2026-11-21 for GW1b (planet 7 only: the GW1b stack's play data moves its gen 1 hash; the other five stand); before that 2026-11-20 for GW1a; the planet 7 value was bisected (landing review W-1) to Encounter's launch-cone (commit 653f0046, sim/director/launch.gd and swing.gd: the AI-vs-AI match this row plays launches differently); the step before it, wall-cone, leaves 5b60d7a246a76524 as it was (the GW1a tree's fight, director and input data move the old play's hash: the director's ai, interrupts, launch, stick and swing with the fight data brake, hitstop and kick; bisected, docs/world/runs/checks-gw1a/gw1b-arena-flip/); before that 2026-11-08 for CD-05 (Simulation: casSeen left the fighter's hash; World: mass0 and massLost joined it): one-time moves, taken from the stack, not a tree with edits
+	"planet7/2400": "522bf9c73084100c",
+	"planet3/1200": "5cb9b7b3eb82b54a",
+	"planet25/4800": "6019f8078b14fd7c",
+	"planet11/2400": "ac095f95f0e77652",
+	"handmade": "eae18812bc446261",
 	"turn": "n=1 b76414d235362c67",
 }
 

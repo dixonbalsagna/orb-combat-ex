@@ -367,6 +367,8 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/sigafter_probe.gd -- --ci'
       - name: 'Carry-on cue (behind the beam trial: a beam stopped by the ground or its reach carries on; start, hand-over, end, cut; Game Design wave1-balance-read 6.6)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/carryon_check.gd'
+      - name: 'Blur loop (the blur plays its own ender once a string, and the cap of 5 holds on unpressed links; Encounter blur-loop, window 3)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/blur_loop_check.gd'
 
   godot-parity-c:
     name: Godot headless checks 1 of 3, c (fork, memos, chase, camera)
@@ -836,9 +838,9 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: Desync check, the trial setup (the trial''s injections are caught at a checkpoint)
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=2 --ticks=720 --profiles=lan,p120'
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=3 --ticks=720 --profiles=lan,p120'
       - name: Desync check, the trial setup, negative control (the trial''s own blind digests)
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=2 --ticks=720 --profiles=lan,p120 --negative-control'
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=3 --ticks=720 --profiles=lan,p120 --negative-control'
 
   net-4:
     name: Network checks 5 of 6 (field desync, two-process ENet)

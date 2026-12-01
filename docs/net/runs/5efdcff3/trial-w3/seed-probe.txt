@@ -1,0 +1,108 @@
+seed 1 (7811 ms): trial beams live [first, last, stream]: [[787, 807, true]]
+  seed 1 len  720 every 60: miss  at {"ballistic":642,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 1 len  720 every 30: miss  at {"ballistic":642,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 1 len  900 every 60: miss  at {"ballistic":642,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":1}
+  seed 1 len  900 every 30: miss  at {"ballistic":642,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":1}
+  seed 1 len 1080 every 60: miss  at {"ballistic":642,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":1}
+  seed 1 len 1080 every 30: miss  at {"ballistic":642,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":1}
+  seed 1 len 1200 every 60: miss  at {"ballistic":642,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":1}
+  seed 1 len 1200 every 30: miss  at {"ballistic":642,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":1}
+seed 2 (1618 ms): trial beams live [first, last, stream]: [[73, 162, true]]
+  seed 2 len  720 every 60: miss  at {"ballistic":211,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":3,"grabs":3,"ko":false,"streams":1}
+  seed 2 len  720 every 30: OK    at {"ballistic":211,"beam_space":87,"flee_wind":87,"stream":87}  events {"ballistic":3,"grabs":3,"ko":false,"streams":1}
+  seed 2 len  900 every 60: miss  at {"ballistic":211,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":3,"grabs":3,"ko":false,"streams":1}
+  seed 2 len  900 every 30: OK    at {"ballistic":211,"beam_space":87,"flee_wind":87,"stream":87}  events {"ballistic":3,"grabs":3,"ko":false,"streams":1}
+  seed 2 len 1080 every 60: miss  at {"ballistic":211,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":3,"grabs":3,"ko":false,"streams":1}
+  seed 2 len 1080 every 30: OK    at {"ballistic":211,"beam_space":87,"flee_wind":87,"stream":87}  events {"ballistic":3,"grabs":3,"ko":false,"streams":1}
+  seed 2 len 1200 every 60: miss  at {"ballistic":211,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":3,"grabs":3,"ko":false,"streams":1}
+  seed 2 len 1200 every 30: OK    at {"ballistic":211,"beam_space":87,"flee_wind":87,"stream":87}  events {"ballistic":3,"grabs":3,"ko":false,"streams":1}
+seed 3 (1761 ms): trial beams live [first, last, stream]: [[381, 416, true], [601, 664, true]]
+  seed 3 len  720 every 60: OK    at {"ballistic":386,"beam_space":657,"flee_wind":177,"stream":657}  events {"ballistic":1,"grabs":1,"ko":false,"streams":2}
+  seed 3 len  720 every 30: OK    at {"ballistic":386,"beam_space":387,"flee_wind":87,"stream":387}  events {"ballistic":1,"grabs":1,"ko":false,"streams":2}
+  seed 3 len  900 every 60: OK    at {"ballistic":386,"beam_space":657,"flee_wind":177,"stream":657}  events {"ballistic":1,"grabs":1,"ko":false,"streams":2}
+  seed 3 len  900 every 30: OK    at {"ballistic":386,"beam_space":387,"flee_wind":87,"stream":387}  events {"ballistic":1,"grabs":1,"ko":false,"streams":2}
+  seed 3 len 1080 every 60: OK    at {"ballistic":386,"beam_space":657,"flee_wind":177,"stream":657}  events {"ballistic":1,"grabs":1,"ko":false,"streams":2}
+  seed 3 len 1080 every 30: OK    at {"ballistic":386,"beam_space":387,"flee_wind":87,"stream":387}  events {"ballistic":1,"grabs":1,"ko":false,"streams":2}
+  seed 3 len 1200 every 60: OK    at {"ballistic":386,"beam_space":657,"flee_wind":177,"stream":657}  events {"ballistic":1,"grabs":1,"ko":false,"streams":2}
+  seed 3 len 1200 every 30: OK    at {"ballistic":386,"beam_space":387,"flee_wind":87,"stream":387}  events {"ballistic":1,"grabs":1,"ko":false,"streams":2}
+seed 4 (1418 ms): trial beams live [first, last, stream]: []
+  seed 4 len  720 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 4 len  720 every 30: miss  at {"ballistic":96,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 4 len  900 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 4 len  900 every 30: miss  at {"ballistic":96,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 4 len 1080 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 4 len 1080 every 30: miss  at {"ballistic":96,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 4 len 1200 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 4 len 1200 every 30: miss  at {"ballistic":96,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+seed 5 (7876 ms): trial beams live [first, last, stream]: [[408, 468, true]]
+  seed 5 len  720 every 60: miss  at {"ballistic":312,"beam_space":417,"flee_wind":177,"stream":417}  events {"ballistic":1,"grabs":0,"ko":false,"streams":1}
+  seed 5 len  720 every 30: miss  at {"ballistic":312,"beam_space":417,"flee_wind":87,"stream":417}  events {"ballistic":1,"grabs":0,"ko":false,"streams":1}
+  seed 5 len  900 every 60: miss  at {"ballistic":312,"beam_space":417,"flee_wind":177,"stream":417}  events {"ballistic":1,"grabs":0,"ko":false,"streams":1}
+  seed 5 len  900 every 30: miss  at {"ballistic":312,"beam_space":417,"flee_wind":87,"stream":417}  events {"ballistic":1,"grabs":0,"ko":false,"streams":1}
+  seed 5 len 1080 every 60: miss  at {"ballistic":312,"beam_space":417,"flee_wind":177,"stream":417}  events {"ballistic":3,"grabs":0,"ko":false,"streams":1}
+  seed 5 len 1080 every 30: miss  at {"ballistic":312,"beam_space":417,"flee_wind":87,"stream":417}  events {"ballistic":3,"grabs":0,"ko":false,"streams":1}
+  seed 5 len 1200 every 60: miss  at {"ballistic":312,"beam_space":417,"flee_wind":177,"stream":417}  events {"ballistic":3,"grabs":0,"ko":false,"streams":1}
+  seed 5 len 1200 every 30: miss  at {"ballistic":312,"beam_space":417,"flee_wind":87,"stream":417}  events {"ballistic":3,"grabs":0,"ko":false,"streams":1}
+seed 6 (1416 ms): trial beams live [first, last, stream]: []
+  seed 6 len  720 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 6 len  720 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 6 len  900 every 60: miss  at {"ballistic":709,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 6 len  900 every 30: miss  at {"ballistic":709,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 6 len 1080 every 60: miss  at {"ballistic":709,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":2,"grabs":0,"ko":false,"streams":0}
+  seed 6 len 1080 every 30: miss  at {"ballistic":709,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":2,"grabs":0,"ko":false,"streams":0}
+  seed 6 len 1200 every 60: miss  at {"ballistic":709,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":2,"grabs":0,"ko":false,"streams":0}
+  seed 6 len 1200 every 30: miss  at {"ballistic":709,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":2,"grabs":0,"ko":false,"streams":0}
+seed 7 (1419 ms): trial beams live [first, last, stream]: []
+  seed 7 len  720 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 7 len  720 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 7 len  900 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 7 len  900 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 7 len 1080 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 7 len 1080 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 7 len 1200 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 7 len 1200 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+seed 8 (1696 ms): trial beams live [first, last, stream]: [[1073, 1145, true]]
+  seed 8 len  720 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":1,"ko":false,"streams":0}
+  seed 8 len  720 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":1,"ko":false,"streams":0}
+  seed 8 len  900 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":2,"ko":false,"streams":0}
+  seed 8 len  900 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":2,"ko":false,"streams":0}
+  seed 8 len 1080 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":2,"ko":false,"streams":1}
+  seed 8 len 1080 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":2,"ko":false,"streams":1}
+  seed 8 len 1200 every 60: miss  at {"ballistic":-1,"beam_space":1077,"flee_wind":177,"stream":1077}  events {"ballistic":1,"grabs":2,"ko":false,"streams":1}
+  seed 8 len 1200 every 30: miss  at {"ballistic":-1,"beam_space":1077,"flee_wind":87,"stream":1077}  events {"ballistic":1,"grabs":2,"ko":false,"streams":1}
+seed 9 (7565 ms): trial beams live [first, last, stream]: []
+  seed 9 len  720 every 60: miss  at {"ballistic":219,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 9 len  720 every 30: miss  at {"ballistic":219,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":1,"grabs":0,"ko":false,"streams":0}
+  seed 9 len  900 every 60: miss  at {"ballistic":219,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":2,"grabs":0,"ko":false,"streams":0}
+  seed 9 len  900 every 30: miss  at {"ballistic":219,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":2,"grabs":0,"ko":false,"streams":0}
+  seed 9 len 1080 every 60: miss  at {"ballistic":219,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":2,"grabs":0,"ko":false,"streams":0}
+  seed 9 len 1080 every 30: miss  at {"ballistic":219,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":2,"grabs":0,"ko":false,"streams":0}
+  seed 9 len 1200 every 60: miss  at {"ballistic":219,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":2,"grabs":0,"ko":false,"streams":0}
+  seed 9 len 1200 every 30: miss  at {"ballistic":219,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":2,"grabs":0,"ko":false,"streams":0}
+seed 10 (1405 ms): trial beams live [first, last, stream]: []
+  seed 10 len  720 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 10 len  720 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 10 len  900 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 10 len  900 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 10 len 1080 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 10 len 1080 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 10 len 1200 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+  seed 10 len 1200 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":0,"ko":false,"streams":0}
+seed 11 (1469 ms): trial beams live [first, last, stream]: []
+  seed 11 len  720 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":1,"ko":false,"streams":0}
+  seed 11 len  720 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":1,"ko":false,"streams":0}
+  seed 11 len  900 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":1,"ko":false,"streams":0}
+  seed 11 len  900 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":1,"ko":false,"streams":0}
+  seed 11 len 1080 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":1,"ko":false,"streams":0}
+  seed 11 len 1080 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":1,"ko":false,"streams":0}
+  seed 11 len 1200 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":1,"ko":false,"streams":0}
+  seed 11 len 1200 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":1,"ko":false,"streams":0}
+seed 12 (1739 ms): trial beams live [first, last, stream]: []
+  seed 12 len  720 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":3,"ko":false,"streams":0}
+  seed 12 len  720 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":3,"ko":false,"streams":0}
+  seed 12 len  900 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":3,"ko":false,"streams":0}
+  seed 12 len  900 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":3,"ko":false,"streams":0}
+  seed 12 len 1080 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":3,"ko":false,"streams":0}
+  seed 12 len 1080 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":3,"ko":false,"streams":0}
+  seed 12 len 1200 every 60: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":177,"stream":-1}  events {"ballistic":0,"grabs":3,"ko":false,"streams":0}
+  seed 12 len 1200 every 30: miss  at {"ballistic":-1,"beam_space":-1,"flee_wind":87,"stream":-1}  events {"ballistic":0,"grabs":3,"ko":false,"streams":0}

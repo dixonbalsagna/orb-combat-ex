@@ -29,7 +29,9 @@ func _init() -> void:
 	var planet: int = 7
 	var touch: int = 2
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--planet="):
+		if a == "--negative-control":
+			WorldField.lotTrimOff = true
+		elif a.begins_with("--planet="):
 			planet = int(a.substr(9))
 		elif a.begins_with("--touch="):
 			touch = int(a.substr(8))
@@ -101,6 +103,40 @@ func _init() -> void:
 			if dd < float(lots[i].blend) * 0.5 and dd > 0.0:
 				reach += 1
 	ok(reach == 0, "a lot's blend never reaches another lot's centre (%d do)" % reach)
+	# a flat outranks a bank: at a lot's corners and edge middles (just inside), where no other lot's flat is, the ground is that lot's own plane, whatever other lot's bank reaches in
+	var reached: int = 0
+	var pulled: int = 0
+	var pulled_most: float = 0.0
+	for i in range(lots.size()):
+		var own: Dictionary = lots[i]
+		for a2 in [-0.97, 0.0, 0.97]:
+			for b2 in [-0.97, 0.0, 0.97]:
+				var u: float = a2 * float(own.hl) / R
+				var v: float = b2 * float(own.hd) / R
+				var p: Array = [own.c[0] + own.t[0] * u + own.s[0] * v, own.c[1] + own.t[1] * u + own.s[1] * v, own.c[2] + own.t[2] * u + own.s[2] * v]
+				var k: float = 1.0 / sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2])
+				p = [p[0] * k, p[1] * k, p[2] * k]
+				var flats: int = 0
+				var banks: int = 0
+				for j in range(lots.size()):
+					if j == i or absf(lots[j].c[0] - p[0]) * R > 3000.0 or absf(lots[j].c[1] - p[1]) * R > 3000.0 or absf(lots[j].c[2] - p[2]) * R > 3000.0:
+						continue
+					if _out(lots[j], p, R) <= 0.5:
+						flats += 1
+					elif _out(lots[j], p, R) < maxf(float(lots[j].blend), float(lots[j].get("bs", lots[j].blend))):
+						banks += 1
+				if flats > 0 or banks == 0:
+					continue
+				reached += 1
+				var lat: float = ((p[0] - own.c[0]) * own.t[0] + (p[1] - own.c[1]) * own.t[1] + (p[2] - own.c[2]) * own.t[2]) * R
+				var lac: float = ((p[0] - own.c[0]) * own.s[0] + (p[1] - own.c[1]) * own.s[1] + (p[2] - own.c[2]) * own.s[2]) * R
+				var plane: float = float(own.h) + float(own.get("gt", 0.0)) * clampf(lat, -own.hl, own.hl) + float(own.get("gs", 0.0)) * clampf(lac, -own.hd, own.hd)
+				var off_by: float = absf(WorldField.applyRecords(S, p[0], p[1], p[2], WorldField.height(P, p[0], p[1], p[2])) - plane)
+				if off_by > 2.0:
+					pulled += 1
+				pulled_most = maxf(pulled_most, off_by)
+	# planet 7 may offer few such points: the row says how many it read
+	ok(pulled == 0, "a lot's flat outranks another lot's bank: %d of %d points inside a flat that a bank reaches read the flat's own height within 2 units (worst %.1f)" % [reached - pulled, reached, pulled_most])
 	# outside a lot and its blend the ground is the field's
 	var big: int = 0
 	for l in lots:

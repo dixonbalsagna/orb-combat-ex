@@ -613,7 +613,9 @@ static func chain(S: SimState, ex) -> void:
 
 
 ## A blur always closes (agency-pass.md section 13, rule 2). True when the chain window has just lapsed with no link
-## taken and the string stands at enderAfter landed strikes or more with both fighters still in reach.
+## taken and the string stands at enderAfter landed strikes or more with both fighters still in reach. Once a string, and inside the chain's
+## cap (blur-loop, 2026-11-30): an ender that stays (a guard break's launch beat reads its light as a heavy, and one rule for B staggers)
+## opens another window, and it used to play again at every lapse, link after link, for as long as nobody pressed.
 static func _blurDue(S: SimState, ex) -> bool:
 	var bl: Dictionary = DirLaunch.data().get("blur", {})
 	if bl.is_empty() or not DirInterrupt.on() or ex.kind == "sig" or ex.cancel or S.game.ko != null or finisherPlanned(ex):
@@ -621,7 +623,18 @@ static func _blurDue(S: SimState, ex) -> bool:
 	var A = ex.A
 	if A.state != "locked" or A.stunTicks > 0 or ex.D.state == "launched":
 		return false
+	if ex.combo >= 5.0 or _closed(ex):
+		return false   # blur-loop: the chain's cap holds on its own links too, and the string has had its closing blow
 	return DirInterrupt.gi(A, DirInterrupt.LAST_END) == DirInterrupt.END_STAY and DirInterrupt.gi(A, DirInterrupt.LANDED) >= int(bl.enderAfter)
+
+
+## blur-loop: the string's closing blow has played in this exchange, a pressed closer or the blur's own ender (DirRecipe.dress marks it
+## args.closing). Without the recipes nothing is marked, and the link cap alone holds.
+static func _closed(ex) -> bool:
+	for b in ex.beats:
+		if b.done and b.args is Dictionary and bool(b.args.get("closing", false)) and (b.op == "chainStrike" or String(b.args.get("a", "A")) == "A"):
+			return true
+	return false
 
 
 ## The blur's own ender: one more link the player did not press and does not pay for. Its launch beat is the knock-back
