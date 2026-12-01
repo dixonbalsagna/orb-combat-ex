@@ -155,6 +155,14 @@ From `docs/director/pending/struggle-balance/README.md` (computer against comput
   - At 0.05 the holding-alone rule fails: equal beams won 8 with 2 draws, after a trial fire-back 6, and holding X 8.
   - At 0.03 it passes: 10, 11 and 10, with no draws.
   - The cost is fewer detonations. Those end nothing, so it also trims match length (flag 3). A lead at time-out still has to beat about one pulse of hold.
+  - **The full-size read (follow-up, 2026-11-30): (b), the draws are the defect.** An early answer held alone against Easy goes 57 wins, 20 losses and 23 detonations in 100. CI's 12 seeds (9 of 12) were a lucky slice.
+    - **The row already reads both ways, and stays:** wins at least 70% of decided struggles, *and* at most 10 detonations in 100 (`beam-physics.md`'s acceptance). 74% of decided passes the first; 23 fails the second. No row change.
+    - **Why it's a defect:** a lone holder against a rival who doesn't hold isn't an even struggle, and the beams detonate only when the struggle is truly even. A detonation answers neither half of Orb's "Can you tell who is winning, and why?", and ends nothing, so it lengthens matches too.
+    - **Encounter finds why an early held answer draws so often** (where the point is at time-out, by pulse, against the band). Levers, in order:
+      - if the draws are leads of about one held pulse caught by the band: `drawBand` back toward 0.015 **for fire-backs only**. S5 widened the band so a sliver of head start wouldn't decide, and `fireBackMatches` now starts a fire-back level, so there's no sliver to guard against. Read against rows A and C.
+      - if it's something about the early answer itself (the count-in, the ease to the start): fix that, and tell me what it was.
+      - not Easy's `aiHit`: that's the lever for wins, and wins of decided already pass.
+    - **CI's row runs the full 100** where time allows. Otherwise its 12 are a smoke check, and the 100 are the verdict, read before landing.
 - **The late fire-back at the old travelling beam: accepted at 5 of 12.**
   - It starts at 0.55 because the attacker's tier, menace or flow edge now shows. Before S1, the answerer's ki left hid that edge.
   - That's power reading what's really there, not a fault.
