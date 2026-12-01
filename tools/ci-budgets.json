@@ -10,6 +10,7 @@
     "godot-parity": { "limitMin": 45, "budgetMin": 30, "measuredMin": "14.3", "runs": "45069273235" },
     "godot-parity-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "16.4", "runs": "45069273235" },
     "godot-parity-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "18.6", "runs": "45069273235" },
+    "godot-sim-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new: split from godot-sim on 2026-12-01 (flee, flee brink, landmark swing, neutral aim, shot dodge, wave 1 levers, beam segments; about 15 of godot-sim's 45)", "runs": "46739295100" },
     "godot-sim": { "limitMin": 45, "budgetMin": 30, "measuredMin": "19 (after the 2026-11-26 rebalance; before: 28 to 45, one cancel)", "runs": "45873916749" },
     "godot-roll-render": { "limitMin": 45, "budgetMin": 30, "measuredMin": "22 on e3050aa0 (after ballistic, beam trial and grab charges moved to -c); 45+ and cancelled on 23f4848b before", "runs": "e3050aa0" },
     "godot-roll-render-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "13.9", "runs": "45069273235" },

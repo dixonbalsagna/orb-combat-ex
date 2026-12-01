@@ -472,6 +472,25 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/aim_throw_check.gd'
       - name: "Launch cone check (computer against computer on planet 7: no launch aimed at a building more than 20 degrees off the blow's line; Game Design's QA row, B-17)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/launch_cone_check.gd'
+      # Controls' input tests (docs/controls/check-scripts-answers.md): all of sim/input/test except b_no_beam_layouts_test (245 s: the landing gate and a nightly), 44 scripts, 3 at a time; each through tools/gate.mjs so a
+      # SCRIPT ERROR under exit 0 fails it. xargs exits non-zero when any one fails. tools/check-scripts.json's ciGlobs makes the table count them.
+      - name: Controls input tests (44 of 45, 3 at a time; the 245 s layout scan stays in the landing gate)
+        run: |
+          ls sim/input/test/*_test.gd | grep -v b_no_beam_layouts_test | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
+
+  # godot-roll-render is three jobs since 2026-11-22 (godot-roll-render, godot-roll-render-b, godot-roll-render-c): it took 42.5 of 45 minutes on GW1b (run 45053322332; the bark reads alone 18.6, 9.0 on the last green run).
+  godot-sim-b:
+    name: Godot headless checks 2 of 3, b (flee, landmark swing, aim, dodge, wave 1, beam segments)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; split from godot-sim on 2026-12-01: that job was cancelled at its 45-minute limit on 1c9ff07f and c5733aa2 (runs 46739295100, 46726370260)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # A fresh clone has no class cache: the import pass registers the class_name scripts.
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
       - name: 'Flee (behind its switch: a fighter who keeps running is followed and worn down; about 2.5 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/flee_check.gd'
       - name: 'Flee brink (behind its switch: the runner is caught at the brink, F6 and F7; under 1 min)'
@@ -486,13 +505,7 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/wave1_levers_check.gd'
       - name: 'Beam segments (behind its switch: the beam as a stream that bends, touch is damage; CI size, under 1 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/beam_segments_check.gd -- --ci'
-      # Controls' input tests (docs/controls/check-scripts-answers.md): all of sim/input/test except b_no_beam_layouts_test (245 s: the landing gate and a nightly), 44 scripts, 3 at a time; each through tools/gate.mjs so a
-      # SCRIPT ERROR under exit 0 fails it. xargs exits non-zero when any one fails. tools/check-scripts.json's ciGlobs makes the table count them.
-      - name: Controls input tests (44 of 45, 3 at a time; the 245 s layout scan stays in the landing gate)
-        run: |
-          ls sim/input/test/*_test.gd | grep -v b_no_beam_layouts_test | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
 
-  # godot-roll-render is three jobs since 2026-11-22 (godot-roll-render, godot-roll-render-b, godot-roll-render-c): it took 42.5 of 45 minutes on GW1b (run 45053322332; the bark reads alone 18.6, 9.0 on the last green run).
   godot-roll-render:
     name: Godot headless checks 3 of 3 (rollback, field rollback)
     runs-on: ubuntu-24.04
@@ -988,7 +1001,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-sim, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, net, net-b, net-2, net-3, net-4, net-5, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-sim, godot-sim-b, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, net, net-b, net-2, net-3, net-4, net-5, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
