@@ -2,6 +2,10 @@
 
 Owner: Simulation and Engine. Nothing in this folder is run by CI, the validator, the sim or Godot (`docs/` is hidden from Godot). It holds slices that are built and proven in a scratch copy and wait for the sim slot.
 
+**Parked 2026-12-01, waiting for the EP:**
+- **`power-send/`**: `power_check.gd` stops counting the meteor, DirArc's authored curve, as a send past the cap (CI red after window 2). Test only; nothing in the game changes.
+- **`box-turn/`**: a plan only (`plan.md`). Building boxes keep their placement turn after a swing. To build after window 3's gate, with World.
+
 **Parked 2026-11-30, waiting for the EP:**
 - **`stream-carve/`**: with `beam_segments` on, the stream carves and damages buildings as the straight beam does, along its bent path. It comes with Encounter's `beam.gd` grant. Its gate is green, the golden is unchanged, and the look gate was accepted.
 - **`length-l4/`**: `length-l4-275.patch`, `wearPerDamage` 225 to 275, after `flee-wind/length-proposed.patch`. It's window 3's piece (Game Design's ruling), and it moves the golden.

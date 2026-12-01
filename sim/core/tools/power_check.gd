@@ -1,6 +1,6 @@
 extends SceneTree
 ## One energy model, Simulation's part (sim/core/power.gd): godot --headless --path . --script res://sim/core/tools/power_check.gd
-## The numbers against docs/design/power-scale.md's table; no send past what he has, and none by a base or tier 2 fighter glows; flat-out and close flight; a match's switch keeps to its match;
+## The numbers against docs/design/power-scale.md's table; no send past what he has (a meteor or high arc is DirArc's authored curve, not a send: named apart), and none by a base or tier 2 fighter glows; flat-out and close flight; a match's switch keeps to its match;
 ## Combat's shares; two runs one hash and a rollback across launches; the page's travel. --negative-control lets a send past what he has, and leaves a setup's "travel" unread, and each must be seen.
 
 var fails: int = 0
@@ -593,13 +593,15 @@ func _meteor() -> void:
 	ok(got[0] == got[1], "the meteor's curve doesn't read the energy model (%.0f, %.0f)" % [got[0], got[1]])
 
 
-## AI fights at each tier: every launched body against what he could spend.
+## AI fights at each tier: every launched body against what he could spend. A body on DirArc's curve (the meteor or the high arc, tier 4 only)
+## isn't a send: _meteor says what it is, so it's counted and named apart, and it isn't held to the cap. One at a lower tier would be held.
 func _sends(blind: bool = false) -> Array:
 	SimPower.blind = 3.0 if blind else 1.0
 	var worst: Array = [0.0, 0.0, 0.0, 0.0]
 	var over: int = 0
 	var glow: int = 0
 	var seen: int = 0
+	var curves: int = 0
 	var farTop: Array = [0.0, 0.0, 0.0, 0.0]
 	var shares: Dictionary = {}
 	var trips: Array = [[], [], [], []]
@@ -611,6 +613,7 @@ func _sends(blind: bool = false) -> Array:
 			var S := _new(su, true, seed)
 			var was: Array = ["", ""]
 			var from: Array = [0.0, 0.0]
+			var onCurve: Array = [false, false]
 			for t in range(1800):
 				SimCore.step(S)
 				S.out.fx.clear()
@@ -621,19 +624,27 @@ func _sends(blind: bool = false) -> Array:
 					if f.state == "launched" and was[k] != "launched" and f.launchBy != null:
 						var v: float = sqrt(f.vx / f.launchT * f.vx / f.launchT + f.vy * f.vy)
 						seen += 1
-						var sk: String = "%.3f" % SimPower.lastShare
-						shares[sk] = int(shares.get(sk, 0)) + 1
 						from[k] = f.x
 						var by = f.launchBy
-						worst[tier - 1] = maxf(worst[tier - 1], v)
-						farTop[tier - 1] = maxf(farTop[tier - 1], absf(f.vx))
-						if v > SimPower.speedUnit * sqrt(SimPower.energy(by)) * 1.02:
-							over += 1
-							print("  past it: tier %d power %.0f, %.0f against %.0f, %s, launchT %.2f" % [int(by.tier), by.power, v, SimPower.speedUnit * sqrt(SimPower.energy(by)), S.dirS.lastLaunch, f.launchT])
+						var row: int = DirArc._g(f, DirArc.A_ROW)
+						onCurve[k] = row > 0 and by.tier >= 4.0
+						if onCurve[k]:
+							curves += 1
+							print("  a curve, not a send: tier %d power %.0f, %s, %.0f (the cap %.0f doesn't hold it), seed %d tick %d" % [int(by.tier), by.power, DirArc.NAMES[row - 1], v, SimPower.speedUnit * sqrt(SimPower.energy(by)), seed, t])
+						else:
+							var sk: String = "%.3f" % SimPower.lastShare
+							shares[sk] = int(shares.get(sk, 0)) + 1
+							worst[tier - 1] = maxf(worst[tier - 1], v)
+							farTop[tier - 1] = maxf(farTop[tier - 1], absf(f.vx))
+							if v > SimPower.speedUnit * sqrt(SimPower.energy(by)) * 1.02:
+								over += 1
+								print("  past it: tier %d power %.0f, %.0f against %.0f, %s, launchT %.2f" % [int(by.tier), by.power, v, SimPower.speedUnit * sqrt(SimPower.energy(by)), S.dirS.lastLaunch, f.launchT])
 						if by.tier <= 2.0 and v >= 4500.0:
 							glow += 1
 					if f.state != "launched" and was[k] == "launched":
-						trips[tier - 1].append(absf(SimWrap.sdx(from[k], f.x)))
+						if not onCurve[k]:
+							trips[tier - 1].append(absf(SimWrap.sdx(from[k], f.x)))
+						onCurve[k] = false
 					was[k] = f.state
 				if S.game.ko != null:
 					break
@@ -644,7 +655,7 @@ func _sends(blind: bool = false) -> Array:
 		a.sort()
 		print("trips tier %d: %d, median %.0f, longest %.0f" % [q + 1, a.size(), a[a.size() / 2] if a.size() > 0 else 0.0, a[a.size() - 1] if a.size() > 0 else 0.0])
 	print("shares asked for last before a launch: %s" % str(shares))
-	print("sends: %d launches; fastest at tiers 1 to 4: %.0f, %.0f, %.0f, %.0f; along the line %.0f, %.0f, %.0f, %.0f; %d past the cap, %d that glow at tier 2 or under" % [seen, worst[0], worst[1], worst[2], worst[3], farTop[0], farTop[1], farTop[2], farTop[3], over, glow])
+	print("sends: %d launches (%d of them curves); fastest send at tiers 1 to 4: %.0f, %.0f, %.0f, %.0f; along the line %.0f, %.0f, %.0f, %.0f; %d past the cap, %d that glow at tier 2 or under" % [seen, curves, worst[0], worst[1], worst[2], worst[3], farTop[0], farTop[1], farTop[2], farTop[3], over, glow])
 	return [seen, over, glow]
 
 

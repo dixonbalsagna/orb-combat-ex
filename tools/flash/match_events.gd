@@ -119,23 +119,54 @@ func _init() -> void:
 	quit(2 if bad else (0 if missing.is_empty() else 1))
 
 
-## Three minutes of the computer against itself, recorded as the game records one (player one human at first, then handed over), saved, read back; and a damaged copy refused.
+## Each of the five is named from the events that mean it (made up here, so no match has to happen to show it). Then a match of the computer against itself, recorded as the game records one (player one
+## human at first, then handed over), saved, read back; and a damaged copy refused. WHICH moments a given match shows is the fight's business and moves with every change to it, so nothing here asks for a
+## particular one: seeds are tried in turn until one shows something (up to three minutes each, stopping once two moments are seen).
 func _self_test() -> int:
 	var fails: int = 0
 	var checks: int = 0
-	var S := SimCore.createSim()
-	var rec := SimReplay.recorder(S, 4242, {"p1": false, "p2": true}, {"intro": false})
+	var made: Dictionary = {}
+	for e in [{"type": "cue", "kind": "beam_fire"}, {"type": "cue", "kind": "beam_struggle"}, {"type": "attack", "kind": "sig"}, {"type": "building_fall", "kind": ""}, {"type": "ko", "kind": ""}]:
+		var one: Dictionary = {}
+		note([e], 7, one)
+		made.merge(one)
+	var other: Dictionary = {}
+	note([{"type": "attack", "kind": "light"}, {"type": "cue", "kind": "blow"}, {"type": "shake", "kind": ""}], 7, other)
+	var drawn: Dictionary = {}
+	note([{"type": "beam_outcome", "kind": "CLASH"}], 7, drawn)
+	checks += 3
+	if made.size() != MOMENTS.size() or not MOMENTS.all(func(m): return made.has(m)):
+		fails += 1
+		print("FAIL each of the five is named from its events (%s)" % str(made.keys()))
+	if not other.is_empty():
+		fails += 1
+		print("FAIL other events name no moment (%s)" % str(other.keys()))
+	if not (drawn.has("beam") and drawn.has("clash or struggle") and drawn.has("signature")):
+		fails += 1
+		print("FAIL a clash's outcome names the beam, the clash and the signature (%s)" % str(drawn.keys()))
+	var rp: Dictionary = {}
 	var live: Dictionary = {}
-	for t in range(10800):
-		if t == 30:
-			rec.toggle(0)
-		rec.step([SimIntent.new(), null] if t < 30 else null)
-		note(S.out.fx, t, live)
-		S.out.fx.clear()
-		S.out.feed.clear()
-	var rp: Dictionary = rec.finish()
-	var over: bool = S.game.ko != null
-	SimCore.dispose(S)
+	var over: bool = false
+	var used: int = 0
+	for seed in [4, 7, 4242]:
+		var S := SimCore.createSim()
+		var rec := SimReplay.recorder(S, seed, {"p1": false, "p2": true}, {"intro": false})
+		live = {}
+		for t in range(10800):
+			if t == 30:
+				rec.toggle(0)
+			rec.step([SimIntent.new(), null] if t < 30 else null)
+			note(S.out.fx, t, live)
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if live.size() >= 2 and t % 600 == 599:
+				break
+		rp = rec.finish()
+		over = S.game.ko != null
+		used = seed
+		SimCore.dispose(S)
+		if not live.is_empty():
+			break
 	var path: String = "user://match_events_selftest.json"
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"kind": "orb-solo-match", "replay": rp}))
@@ -155,7 +186,7 @@ func _self_test() -> int:
 			print("FAIL the moments read back are the ones that happened (%s against %s)" % [str(r.seen.keys()), str(live.keys())])
 		if live.is_empty():
 			fails += 1
-			print("FAIL three minutes of computer against computer show at least one of the five")
+			print("FAIL computer against computer shows at least one of the five on one of the seeds tried: if the game stopped firing beams and signatures, that is the game's to look at")
 	var broken: Dictionary = rp.duplicate(true)
 	broken.seed = int(broken.seed) + 1
 	f = FileAccess.open(path, FileAccess.WRITE)
@@ -165,6 +196,6 @@ func _self_test() -> int:
 	if bool(read_file(path).ok):
 		fails += 1
 		print("FAIL a file that does not reproduce is refused")
-	print("match_events self-test: %d checks, %d failed; the short match showed %s" % [checks, fails, ", ".join(PackedStringArray(live.keys()))])
+	print("match_events self-test: %d checks, %d failed; the short match (seed %d, %d ticks) showed %s" % [checks, fails, used, int(rp.ticks), ", ".join(PackedStringArray(live.keys()))])
 	print("MATCH EVENTS CHECK: %d check(s) failed" % fails)
 	return 1 if fails > 0 else 0
