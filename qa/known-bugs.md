@@ -312,7 +312,7 @@ Added 2026-11-14 (A-QA-03). Numbers `PR-001` to `PR-052` are RR-08's rows 1 to 5
 | PR-036 | 2026-11-08 | 1931a0f8 | the first meteor knocked the opponent opposite to the punch | S2 | private | fixed in 6eec6a75 (sideFromBlowOnly); QA's side-from-blow arms not yet read | Encounter |
 | PR-037 | 2026-11-08 | 1931a0f8 | the trail arc does not match the flight; the trail is too long | S3 | web | open: the drawing (QA: the sim's landing prediction ends within 630 units) | VFX, Rendering |
 | PR-038 | 2026-11-08 | 1931a0f8 | textures gone to a flat brown inside a crater | S3 | web | open: cause found, the black crater is beam scorch (Rendering bf29f9ba); the look fix is held | Rendering |
-| PR-039 | 2026-11-08 | 1931a0f8 | a distorted landscape and a hump of ocean water | S3 | web | open: needs a still of seed 3687423 | World, Rendering |
+| PR-039 | 2026-11-08 | 1931a0f8 | a distorted landscape and a hump of ocean water | S3 | web | open in part: the black diagonal line is the split-screen divider, drawn as designed (`docs/rendering/picture-faults.md`; how a split reads is Camera's and UI's look question). The hump of ocean water is still unidentified (World's A2 item 2), and the distorted landscape is not explained | World; Camera, UI |
 | PR-040 | 2026-11-08 | 1931a0f8 | beams feel arbitrary | S2 | private | open: the baseline is read (docs/qa/runs/c974e451); the A3 beam rebuild | Game Design, Encounter |
 | PR-041 | 2026-11-08 | 1931a0f8 | charge attacks interrupted arbitrarily | S2 | private | fixed in part: as row 6 | Encounter |
 | PR-042 | 2026-11-08 21:52 | not stated | LT high speed not quite fast enough, but it sped up when further apart | S3 | private | open: not re-read at HEAD | Game Design |
@@ -321,13 +321,13 @@ Added 2026-11-14 (A-QA-03). Numbers `PR-001` to `PR-052` are RR-08's rows 1 to 5
 | PR-045 | 2026-11-09 | 6a30b4c9 | the game is paused with no menu; the feedback form cannot be seen | S1 | web | open: not re-read at HEAD | UI |
 | PR-046 | 2026-11-09 | 6a30b4c9 | wants to knock the opponent back and chain more hits while they fly | S3 | private | open: a design request | Game Design, Combat |
 | PR-047 | 2026-11-09 | 6a30b4c9 | knocked into a building, they bounce back to the strip like a ping pong ball | S2 | private | open: as row 23 | Encounter |
-| PR-048 | 2026-11-09 | 6a30b4c9 | ground clipping with the character models | S3 | web | open: the A1 clipping scope (as rows 12 and 27) | Rendering, World |
-| PR-049 | 2026-11-09 | 6a30b4c9 | a row of three humps in a crater | S3 | web | open: not re-read at HEAD | VFX, Rendering |
+| PR-048 | 2026-11-09 | 6a30b4c9 | ground clipping with the character models | S3 | web | fixed: 2a0cbd78 (feet-ground) and 6440e907 (marks-baked), 26 Nov; the render gates run the feet check at small, medium and big (b8f1694f). The picture was wrong, not the sim. Rendering replayed Orb's file with and without the fixes (`docs/rendering/picture-faults.md`); QA made no run of its own; Orb to confirm in play | Rendering |
+| PR-049 | 2026-11-09 | 6a30b4c9 | a row of three humps in a crater | S3 | web | open: cause known (Rendering, `docs/rendering/picture-faults.md`): the sim cuts a crater into the ground without levelling it, so hills stay under the bowl; the picture draws that ground faithfully. The fix is World's crater-flatten switch (`data/biomes/craters.json` `flatten`, off), in golden window 2 | World |
 | PR-050 | 2026-11-09 | 6a30b4c9 | the start menu's d-pad: up and down inconsistent, left and right move the option underneath | S2 | web | open: not re-read at HEAD; the Rail menus are in 6a30b4c9 | UI |
 | PR-051 | 2026-11-09 | not stated | the black crater looks out of place | S3 | web | open: as row 38 | Rendering |
 | PR-052 | 2026-11-09 | not stated | the crackles sounded bad | S3 | private | open: as row 20 | Audio |
 
-Counts: 52 accounted for. Status: fixed 5, fixed in part 5, open 39, cannot reproduce 3. Severity: S1 1, S2 26, S3 22, S4 3. A row that names a fix as "not landed" or "held" stays open. Row 9 is GB-005; rows 6, 15 and 41 are one subject; rows 23 and 47 are one subject; rows 34 and 35 are one subject; rows 38 and 51 are one subject; rows 20 and 52 are one subject; rows 33 and 44 are two causes of one report.
+Counts: 52 accounted for. Status: fixed 6, fixed in part 5, open 38, cannot reproduce 3. Severity: S1 1, S2 26, S3 22, S4 3. A row that names a fix as "not landed" or "held" stays open. Row 9 is GB-005; rows 6, 15 and 41 are one subject; rows 23 and 47 are one subject; rows 34 and 35 are one subject; rows 38 and 51 are one subject; rows 20 and 52 are one subject; rows 33 and 44 are two causes of one report.
 
 ---
 
