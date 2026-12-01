@@ -1,0 +1,38 @@
+# Far towns at an angle after window 2 (Rendering, 2026-12-01, the EP's one line): do World's free places stand in one another AS DRAWN?
+# World's overlap_check (landed in af3c46a8) judges a town the first ring doesn't hold in its own plan (along its street). planet_view draws
+# every building as a box square to the strip, at (b.g.x, b.g.z), b.g.w by b.g.d, and its parts stay inside that box (_set_building). A headless
+# probe (scratch, ov_drawn.gd sha1 72cb432d) on main 2b52e5a4 judged every pair the drawn way, with overlap_check's own slack (1 unit on both
+# axes), and each free place's street angle to the strip at its first building (0 along the fight line, 90 across). It reads geometry, not pixels;
+# no still. Planets of world.json's pool at each offered size, the default landing (touch 3), seed 12345, no intro.
+
+## Per planet and size: buildings, free places; drawn overlaps of the first ring, then of the free places by street angle
+## [places, places with a drawn overlap, overlapping pairs]; then pairs of different places
+OVD planet 7 small:   963 buildings, 12 free places; first ring 0; 0-15 [3,0,0] 15-30 [0,0,0] 30-45 [1,1,2] 45-60 [1,1,24] 60-75 [3,3,62] 75-90 [4,4,54]; across 1
+OVD planet 7 medium:  3365 buildings, 47 free places; first ring 0; 0-15 [12,0,0] 15-30 [6,2,2] 30-45 [8,5,29] 45-60 [7,3,86] 60-75 [9,8,216] 75-90 [5,5,154]; across 0
+OVD planet 7 big:     7267 buildings, 104 free places; first ring 0; 0-15 [17,4,10] 15-30 [12,3,9] 30-45 [16,7,41] 45-60 [15,12,111] 60-75 [19,19,616] 75-90 [25,25,858]; across 0
+OVD planet 12 medium: 3113 buildings, 49 free places; first ring 0; 0-15 [7,2,2] 15-30 [6,0,0] 30-45 [9,4,33] 45-60 [6,5,125] 60-75 [6,6,238] 75-90 [15,15,284]; across 9
+OVD planet 12 big:    7444 buildings, 104 free places; first ring 0; 0-15 [17,1,3] 15-30 [15,2,4] 30-45 [13,7,16] 45-60 [23,18,386] 60-75 [19,18,599] 75-90 [17,17,656]; across 2
+OVD planet 3 small:   802 buildings, 12 free places; first ring 0; 0-15 [2,1,2] 15-30 [4,1,15] 30-45 [0,0,0] 45-60 [0,0,0] 60-75 [3,3,51] 75-90 [3,3,38]; across 1
+OVD planet 3 medium:  3380 buildings, 47 free places; first ring 0; 0-15 [11,1,1] 15-30 [7,2,43] 30-45 [8,2,8] 45-60 [7,4,91] 60-75 [5,5,99] 75-90 [9,9,199]; across 1
+OVD planet 3 big:     7087 buildings, 105 free places; first ring 0; 0-15 [17,0,0] 15-30 [16,1,1] 30-45 [18,8,44] 45-60 [19,17,371] 60-75 [21,21,617] 75-90 [14,14,404]; across 1
+OVD planet 13 small:  1151 buildings, 12 free places; first ring 0; 0-15 [1,0,0] 15-30 [1,0,0] 30-45 [1,1,1] 45-60 [4,3,31] 60-75 [2,2,48] 75-90 [3,3,60]; across 0
+OVD planet 13 medium: 3245 buildings, 46 free places; first ring 0; 0-15 [10,0,0] 15-30 [12,1,2] 30-45 [7,5,57] 45-60 [5,2,11] 60-75 [6,6,234] 75-90 [6,6,111]; across 1
+OVD planet 13 big:    6866 buildings, 103 free places; first ring 0; 0-15 [19,2,5] 15-30 [26,2,7] 30-45 [16,11,94] 45-60 [12,9,159] 60-75 [12,12,372] 75-90 [18,18,560]; across 1
+OVD planet 17 small:  660 buildings, 9 free places; first ring 0; 0-15 [1,0,0] 15-30 [1,0,0] 30-45 [2,1,21] 45-60 [2,2,10] 60-75 [2,2,46] 75-90 [1,1,6]; across 0
+OVD planet 17 medium: 3344 buildings, 49 free places; first ring 0; 0-15 [8,0,0] 15-30 [8,1,1] 30-45 [7,2,17] 45-60 [9,7,94] 60-75 [7,7,167] 75-90 [10,10,290]; across 1
+OVD planet 17 big:    7119 buildings, 105 free places; first ring 0; 0-15 [12,0,0] 15-30 [24,4,13] 30-45 [14,7,31] 45-60 [23,21,313] 60-75 [20,18,604] 75-90 [12,12,379]; across 0
+# Planet 12 small was not read: its setup had no frame there, and the probe assumed one (a script error in the probe, not the game).
+
+## Totals over the 14 rows
+# Streets within 30 degrees of the fight line: 30 of 275 free places have buildings drawn in one another (120 pairs).
+# Streets 30 degrees or more off it: 437 of 529 (10,228 pairs).
+# The worst pair on each row overlaps by 147 to 336 units along the line and 165 to 259 across: planet 7 medium's is B1819 and B1820 of
+# place 8 (8,674 behind the fighter plane), 213 by 207.
+# Pairs of different places drawn in one another: 0 to 2 a row, 9 on planet 12 medium; each has a free place in it.
+
+## Reading
+# The first ring's towns are drawn where they are judged, so they stay clear (0 on every row). A free place is judged along its own street but
+# drawn square to the strip, so the further its street turns from the fight line, the more its boxes stand in one another. Boxes a whole
+# building's width into each other read as overlap wherever the town is near enough to see: zoomed out over the back rows, or after a swing
+# onto it. Faces that come close may also strobe; COPLANAR_BACK handles that only for fronts on one line.
+# Not a pixel reading: no capture slot was used.
