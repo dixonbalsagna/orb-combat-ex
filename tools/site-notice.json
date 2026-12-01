@@ -42,7 +42,7 @@
       "small": "Features described here are in development and may change."
     },
     {
-      "small": "Orb Combat EX is a one-person project: Orb directs it and builds it with AI tools. AI tools wrote the game's code and drafted its art, animation data, dialogue, UI text and design documents. Its procedural systems (planets, fight choreography, the computer-controlled opponent) are ordinary code, not AI models."
+      "small": "Orb Combat EX is a one-person project: Orb directs it and builds it with AI tools. AI tools wrote the game's code and drafted its art, animation data, sound, music, dialogue, UI text and design documents. Its procedural systems (planets, fight choreography, the computer-controlled opponent) are ordinary code, not AI models."
     },
     {
       "small": "This page collects and sends no personal data. It is hosted on GitHub Pages, which keeps its own server logs."
