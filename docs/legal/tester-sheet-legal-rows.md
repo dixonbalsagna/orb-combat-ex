@@ -1,6 +1,6 @@
 # The tester sheet: Legal's rows
 
-*For QA to place on the one-page sheet around the play steps. The words below the line are what the friend reads. Draft of 2026-11-28; Orb has not read it.*
+*For QA to place on the one-page sheet around the play steps. The words below the line are what the friend reads. Draft of 2026-11-28; L2 and L3 re-worded 2026-11-30 to the screens the game shows (RL-321); Orb has not read it.*
 
 ---
 
@@ -20,8 +20,8 @@
 
 | | Tick | Yes | No |
 |---|---|---|---|
-| L2 | The flashing warning was on the first screen, before any match, and it says Reduce flashing cannot be turned off. | ☐ | ☐ |
-| L3 | On the first screen I chose **Quit**, then **Close the game**, and the game closed. | ☐ | ☐ |
+| L2 | I chose **Against the computer** and, before any fight had been shown, read a flashing warning that says Reduce flashing cannot be turned off. (Do not choose **I understand, start** yet.) | ☐ | ☐ |
+| L3 | I chose **Back**, then **Quit**, then **Close the game**, and the game closed. | ☐ | ☐ |
 
 **If either is No: close the game, do not play, and tell Orb.**
 

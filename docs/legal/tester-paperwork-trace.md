@@ -27,8 +27,8 @@ Taken out: the two-PC sentence (the testers' build has no network code; G10, G19
 | No name or signature | RL-267 | G22 |
 | Stop line | RL-264, RL-297 | safety |
 | L1 adult, read | RL-261, RL-273 | G16 |
-| L2 warning and lock | RL-264, RL-275 | G6, G7, X-19 |
-| L3 close from first screen | RL-297 | X-19 |
+| L2 warning and lock (second screen) | RL-264, RL-275, RL-321 | G6, G7, X-19 |
+| L3 close from the list of modes | RL-297, RL-321 | X-19 |
 | L4 pause, then close | RL-297 | X-19 |
 | L5 files checked | RL-273, RL-276 | G13 |
 | L6 nothing public | RL-264, RL-265 | privacy of the test |
