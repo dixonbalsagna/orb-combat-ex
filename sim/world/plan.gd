@@ -89,11 +89,11 @@ static func farReach() -> float:
 ## A far place's laid plan (its buildings with their planet points and ground, its districts, its lots) is a pure function of the planet and the data, not of the ring: only a building's strip x and z read the ring,
 ## and they are two reads from its planet point. So the whole set is kept in the field cache (WorldFieldCache.writeBlob, one blob a planet, `var_to_bytes`) and a warm match start reads it back: the plans' geometry
 ## and the bake's ground reads, about 1 s native, are not done again. Not kept while rivers are on (a river cuts the ground the lots read, and it is read through the ring).
-const PLACES_REV: int = 2   # 2: the layouts the kept places hold are made for their exact shift (docs/world/field-cache-determinism.md); rev 1 blobs hold the history-dependent ones
+const PLACES_REV: int = 3   # 3: no two footprints of a place overlap (2026-11-30): a kept layout from before holds buildings that stood in each other. 2: the layouts the kept places hold are made for their exact shift (docs/world/field-cache-determinism.md); rev 1 blobs hold the history-dependent ones
 
 
 static func placesKey(P: WorldPlanet.Planet) -> String:
-	return "places|rev %d|seed %d|%s|%s|%s|%s%s" % [PLACES_REV, P.seed, WorldPlanet.dataHash(3), WorldField.dataHash(), WorldSettle.dataHash(), str(Engine.get_version_info().get("string", "")), _sizeTag()]
+	return "places|rev %d|seed %d|%s|%s|%s|%s%s" % [PLACES_REV, P.seed, WorldPlanet.dataHash(3), WorldField.dataHash(), WorldSettle.dataHash(), str(Engine.get_version_info().get("string", "")), _sizeTag() + ("|overlapping" if overlapAllowed else "")]
 
 
 ## The planet's size in a key when it is not medium (the places are laid on the size's own ring and capped to its play height: docs/world/planet-sizes.md); medium's keys are as they were.
@@ -272,8 +272,9 @@ static func _lanes() -> Array:
 
 
 ## Place `id` of planet P laid on ring `circ` (S.base the ring's ground, platforms in): generate's shape, or {} when fewer than minBuildings would stand (the caller lays the chord's layout then).
-## popShare: the place's share of the match's people. `tc` below is the touch column, the ring's origin.
-static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, popShare: float) -> Dictionary:
+## popShare: the place's share of the match's people. `taken`: the footprints ([x, z, w, d] on this ring) the places laid before it hold (lane buildings and landmarks), which no lane building of this one may stand in.
+## "marks" in the result: its landmarks that got no lane, to add to `taken`; "rest": its other buildings, not yet fitted. `tc` below is the touch column, the ring's origin.
+static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, popShare: float, taken: Array = []) -> Dictionary:
 	var geo: Dictionary = {}
 	var yaw: float = yawOf(P, id)
 	var shift: float = 0.0   # the plan's offset across the street, so one of its bands lies on the ring's lanes
@@ -299,7 +300,15 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
 	var rejected: int = 0
 	var span: float = float(SimConst.NC) * SimConst.COL
 	var plan: Array = geo.b
+	var turn: Array = []   # the plan's landmarks first, then the rest, in the plan's order
 	for k in range(plan.size()):
+		if int(plan[k].get("landmark", 0)) > 0 and not overlapAllowed:
+			turn.append(k)
+	for k in range(plan.size()):
+		if int(plan[k].get("landmark", 0)) <= 0 or overlapAllowed:
+			turn.append(k)
+	var marks: Array = []   # the footprints of the landmarks that got no lane: they stand all the same (places everywhere), so no plain building takes a lane spot that is in one
+	for k in turn:
 		var e: Dictionary = plan[k]
 		var q: Array
 		var z: float
@@ -319,11 +328,15 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
 				break
 		var cx: float = cx0 - floor(cx0 / span) * span
 		if lane.is_empty():
+			if int(e.get("landmark", 0)) > 0:
+				marks.append([cx, z, float(e.w), float(e.d)])
 			if everywhere():   # the rest of the plan, outside the lanes of this ring: it stands too (planet-fixed, no people), for a line that turns toward it
 				rest.append(_restOf(e, geo, q, cx, z))
 			continue
 		if not WorldTerrain._footOk(S, cx, float(e.w)):
 			rejected += 1
+			if int(e.get("landmark", 0)) > 0:
+				marks.append([cx, z, float(e.w), float(e.d)])
 			if everywhere():
 				rest.append(_restOf(e, geo, q, cx, z))
 			continue
@@ -336,8 +349,14 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
 			if dx < (float(o.w) + float(e.w)) * 0.5:
 				clash = true
 				break
+		if not clash and not _clears(taken, cx, zc, float(e.w), dd, span):
+			clash = true
+		if not clash and int(e.get("landmark", 0)) <= 0 and not _clears(marks, cx, zc, float(e.w), dd, span):
+			clash = true
 		if clash:
 			rejected += 1
+			if int(e.get("landmark", 0)) > 0:
+				marks.append([cx, z, float(e.w), float(e.d)])
 			if everywhere():
 				rest.append(_restOf(e, geo, q, cx, z))
 			continue
@@ -354,6 +373,7 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
 		byRow[row].append(b)
 	if kept.size() < minBuildings():
 		return {}
+	rest.sort_custom(func(p, r): return int(p.pi) < int(r.pi))   # the plan's order again (the landmarks went first above): the building indices follow it. WorldPlanetWorld.settle fits them in
 	WorldSettle.assignPeople(kept, popShare)
 	kept.sort_custom(func(p, r): return p.x < r.x or (p.x == r.x and p.row < r.row))
 	# districts: the extent each one has on this ring; its avenues only when the street runs along the line
@@ -392,7 +412,7 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
 	for b in rest:
 		b["district"] = int(remap.get(int(b.district), 0))
 	var sp: Array = [float(kept[0].x), float(kept[kept.size() - 1].x)]
-	return {"buildings": kept, "span": sp, "districts": districts, "rejected": rejected, "rest": rest, "yaw": yaw}
+	return {"buildings": kept, "span": sp, "districts": districts, "rejected": rejected, "rest": rest, "yaw": yaw, "marks": marks}
 
 
 ## A plan building this ring does not lay (outside its lanes, on ground that takes no footprint, or clashing with one it laid), as a planet-fixed building at its plan point `q`: strip x `cx`, z `z`.
@@ -406,6 +426,98 @@ static func _restOf(e: Dictionary, geo: Dictionary, q: Array, cx: float, z: floa
 	rb["v"] = float(e.z)
 	rb["pop"] = 0
 	return rb
+
+
+static var overlapAllowed: bool = false   # tests only: places as before the claim rule (overlap_check --negative-control)
+
+
+## No two footprints overlap (World, 2026-11-30; overlap_check): two walls in one place flicker. A place's buildings claim their ground in turn, and one whose footprint (w along the street by d across it) would
+## stand in one already claimed is not laid. `stood` holds [x, z, w, d]; span above 0: x wraps on a loop of that length. Footprints that only touch are clear.
+static func _clears(stood: Array, x: float, z: float, w: float, d: float, span: float) -> bool:
+	if overlapAllowed:
+		return true
+	for o in stood:
+		var dx: float = absf(sdx(float(o[0]), x, span)) if span > 0.0 else absf(float(o[0]) - x)
+		if dx < (float(o[2]) + w) * 0.5 - 0.01 and absf(float(o[1]) - z) < (float(o[3]) + d) * 0.5 - 0.01:
+			return false
+	return true
+
+
+## The order a list of buildings claims its ground in: landmarks first, then the block rows (1 and 2, the rows a fight meets), then the scenery rows, each in the list's own order.
+static func _claims(list: Array) -> Array:
+	var first: Array = []
+	var then: Array = []
+	var last: Array = []
+	for i in range(list.size()):
+		var e: Dictionary = list[i]
+		if int(e.get("landmark", 0)) > 0:
+			first.append(i)
+		elif int(e.row) == 1 or int(e.row) == 2:
+			then.append(i)
+		else:
+			last.append(i)
+	return first + then + last
+
+
+## Do two footprints on the planet stand in one another? Each is a unit direction q, the unit tangent t its width runs along, a width w and a depth d. Read in the tangent plane at the first (they are near),
+## by separating axes. For places whose streets run different ways.
+static func _meet(R: float, qa: Array, ta: Array, wa: float, da: float, qb: Array, tb: Array, wb: float, db: float) -> bool:
+	var na: Array = WorldPlanet._cross(qa, ta)
+	var cx: float = ((qb[0] - qa[0]) * ta[0] + (qb[1] - qa[1]) * ta[1] + (qb[2] - qa[2]) * ta[2]) * R
+	var cy: float = ((qb[0] - qa[0]) * na[0] + (qb[1] - qa[1]) * na[1] + (qb[2] - qa[2]) * na[2]) * R
+	var bx: float = tb[0] * ta[0] + tb[1] * ta[1] + tb[2] * ta[2]
+	var by: float = tb[0] * na[0] + tb[1] * na[1] + tb[2] * na[2]
+	var bl: float = sqrt(bx * bx + by * by)
+	if bl < 1.0e-9:
+		return false
+	bx /= bl
+	by /= bl
+	for ax in [[1.0, 0.0], [0.0, 1.0], [bx, by], [-by, bx]]:
+		var ra: float = absf(ax[0]) * wa * 0.5 + absf(ax[1]) * da * 0.5
+		var rb: float = absf(bx * ax[0] + by * ax[1]) * wb * 0.5 + absf(-by * ax[0] + bx * ax[1]) * db * 0.5
+		if absf(cx * ax[0] + cy * ax[1]) >= ra + rb - 0.01:
+			return false
+	return true
+
+
+## The tangent a free place's street runs along at the unit direction q: the place's yaw (yawOf), carried to q.
+static func streetAt(P: WorldPlanet.Planet, id: int, yaw: float, q: Array) -> Array:
+	var c: Array = [P.px[id], P.py[id], P.pz[id]]
+	var ee: Array = WorldPlanet._unit(WorldPlanet._cross([0.0, 1.0, 0.0], c))
+	var nn: Array = WorldPlanet._cross(c, ee)
+	var cy: float = SimDetMath.cos(yaw)
+	var sy: float = SimDetMath.sin(yaw)
+	var t: Array = [cy * ee[0] + sy * nn[0], cy * ee[1] + sy * nn[1], cy * ee[2] + sy * nn[2]]
+	var k: float = t[0] * q[0] + t[1] * q[1] + t[2] * q[2]
+	return WorldPlanet._unit([t[0] - q[0] * k, t[1] - q[1] * k, t[2] - q[2] * k])
+
+
+## What stands on the planet, by cells of the unit cube scaled to units, so a footprint is only tried against its neighbours (no footprint is wider than a cell). An entry is [q, t, w, d].
+const _CELL: float = 1100.0
+
+
+static func _cellOf(R: float, q: Array) -> Vector3i:
+	return Vector3i(int(floor(q[0] * R / _CELL)), int(floor(q[1] * R / _CELL)), int(floor(q[2] * R / _CELL)))
+
+
+static func claimPlot(grid: Dictionary, R: float, q: Array, t: Array, w: float, d: float) -> void:
+	var key: Vector3i = _cellOf(R, q)
+	if not grid.has(key):
+		grid[key] = []
+	grid[key].append([q, t, w, d])
+
+
+static func plotFree(grid: Dictionary, R: float, q: Array, t: Array, w: float, d: float) -> bool:
+	if overlapAllowed:
+		return true
+	var key: Vector3i = _cellOf(R, q)
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			for k in range(-1, 2):
+				for o in grid.get(key + Vector3i(i, j, k), []):
+					if _meet(R, q, t, w, d, o[0], o[1], o[2], o[3]):
+						return false
+	return true
 
 
 ## Signed shortest distance from a to b on a loop of `span` units (b minus a).
@@ -489,7 +601,18 @@ static func layFree(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionar
 		b["u"] = float(e.x) - float(geo.xc)
 		b["v"] = float(e.z)
 		kept.append(b)
-	return {"buildings": kept, "dist": geo.dist, "yaw": yaw, "cliffed": cliffed, "drowned": drowned}
+	var stood: Array = []
+	var clear: Dictionary = {}
+	for i in _claims(kept):
+		var r: Dictionary = kept[i]
+		if _clears(stood, float(r.u), float(r.v), float(r.w), float(r.d), 0.0):
+			stood.append([r.u, r.v, r.w, r.d])
+			clear[i] = true
+	var out: Array = []
+	for i in range(kept.size()):
+		if clear.has(i):
+			out.append(kept[i])
+	return {"buildings": out, "dist": geo.dist, "yaw": yaw, "cliffed": cliffed, "drowned": drowned, "overlapped": kept.size() - out.size()}
 
 
 ## Is the water over any of eight points on the circle round the footprint's centre (the half diagonal: the footprint turned to any line has its corners on it) deeper than `lake_max`? The same points as _overhangs.

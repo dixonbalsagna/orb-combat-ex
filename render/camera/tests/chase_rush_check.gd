@@ -14,12 +14,15 @@ const FLAP_TICKS: int = 30       # one picture for less than this between two sp
 ## fix is owed (docs/camera/pending/gw1b-chase-measure/README.md). A row is its printed name, with " (arc off)" for the ordinary send at top
 ## power. (The player "off his picture for 96 ticks" and the flaps this table first held were the check's own reading: a player in depth
 ## measured without his depth, and a first opening counted as a flap. Both are read as drawn now, and neither was on screen.)
+## The seed-1 top-power rows' jolt (tick 66, the one view): vkeep's height clamp starts to bind as the player nears the bottom band, and the
+## picture's climb stops in a tick (44 units, then 7). Window 2's towns start him 3 units lower and the same motion reads a hair over 0.034, pinned at 0.035 (0.032 on
+## main before it; 0.029 with vkeep off). Easing it means a soft clamp for every one view near the bands: offered, not done (chase-w2).
 const KNOWN: Dictionary = {
 	"energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7": [0.065, 0.036, 0, 0],
 	"energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off)": [0.289, 0.000, 0, 0],
 	"energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7 (arc off)": [0.263, 0.000, 0, 0],
-	"energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0": [0.063, 0.033, 0, 0],
-	"energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7": [0.063, 0.033, 0, 0],
+	"energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0": [0.063, 0.035, 0, 0],   # (0.033 until window 2: see below)
+	"energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7": [0.063, 0.035, 0, 0],   # (0.033 until window 2: see below)
 	"energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7": [0.065, 0.036, 0, 0],
 	"energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off)": [0.289, 0.000, 0, 0]
 }
@@ -60,6 +63,10 @@ const DOWN_VY: float = -50.0       # sent down: his launch's vertical speed unde
 const STICK_ENDS_CHAIN: bool = false
 ## A chase launch with a target of its own (a building, a prop, a mountainside): the planner's aimed candidates, which keep their scores and may
 ## end the chain where the thing they hit answers back (DirSwing._noTarget's names; an aimed SMASH ACROSS reads as free here).
+const BD_MIN: int = 6             # B2 and down2: rows a swing that must have a second catch to test B or the held stick on (a chain that ends at an
+const BD_SEED_MAX: int = 24       # aimed catch first has none: counted, not failed); seeds past 8 are added, up to this, until each mode has them
+var bd_tested: Dictionary = {}    # "<mode> swing <n>" -> rows that tested it
+var bd_untested: Array = []       # the rows that ended at an aimed catch before the second press
 const NO_TARGET: Array = ["UPPERCUT", "DRIVE DOWN", "CRATER SLAM", "SMASH ACROSS"]
 
 
@@ -308,7 +315,14 @@ func _chainRow(sd: int, mode: String, sw: int) -> void:
 				downs += 1   # (an aimed launch keeps its score whatever its direction: a prop below is the planner's aim, not a down send)
 		_ok(downs == 0, "%s: a neutral stick sent him down (%s)" % [name, _launch_text()])
 		_ok(catches >= 3 or _aimed_end(), "%s: the chain caught him %d times (%s)" % [name, catches, _launch_text()])
+	elif catches < 2 and _aimed_end():
+		# the chain ended at an aimed catch before the second press could catch (Game Design's aimed-end rule, as X and Y have it): there is no
+		# second catch to test B or the held stick on. Counted and printed; enough other rows must test them (_initialize).
+		bd_untested.append(name)
+		print("%s: not tested, the chain ended at an aimed catch before a second catch (%s)" % [name, _launch_text()])
 	else:
+		var key: String = "%s swing %d" % [mode, sw]
+		bd_tested[key] = int(bd_tested.get(key, 0)) + 1
 		if mode == "B2" or STICK_ENDS_CHAIN:
 			_ok(catches == 2, "%s: the chain went on past the second catch, or missed it: %d catches (%s)" % [name, catches, _launch_text()])
 		else:
@@ -330,7 +344,18 @@ func _initialize() -> void:
 			for mode in ["X", "Y", "B2", "down2"]:
 				plan = ""
 				_chainRow(sd, mode, sw)
+		for mode in ["B2", "down2"]:
+			# more seeds where too many of the first eight ended at an aimed catch first
+			var key: String = "%s swing %d" % [mode, sw]
+			var sd2: int = 9
+			while int(bd_tested.get(key, 0)) < BD_MIN and sd2 <= BD_SEED_MAX:
+				plan = ""
+				_chainRow(sd2, mode, sw)
+				sd2 += 1
+			_ok(int(bd_tested.get(key, 0)) >= BD_MIN, "%s: B or the held stick tested on only %d rows (seeds 1 to %d)" % [key, int(bd_tested.get(key, 0)), sd2 - 1])
+			print("%s: tested on %d rows (seeds 1 to %d)" % [key, int(bd_tested.get(key, 0)), maxi(8, sd2 - 1)])
 	DirSwing.setLmForce(-1)
+	print("B2 and down2 rows not tested (an aimed catch ended the chain before a second catch): %d %s" % [bd_untested.size(), str(bd_untested)])
 	if FileAccess.file_exists("res://data/fight/power.json"):
 		power = true
 		for row in [[false, 1], [true, 1], [true, 0]]:

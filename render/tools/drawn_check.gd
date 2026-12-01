@@ -5,7 +5,8 @@ extends SceneTree
 ##             pv), the camera (fore_cam), plane_span, fore_drop, the profile as the image the texture was made from (float32) and globe_r, within TOL;
 ##   behind    behind the fighter plane the ground is the field's, untouched;
 ##   under     nowhere is the drawn ground above the field's (the rule only lowers);
-##   lowered   the rule lowers some of the points (else the check proves nothing).
+##   lowered   the rule lowers every point in front of the fighter plane that is set above the eye and the profile, and twin holds there too. The point's own ground is often
+##             all below the rule's line (that depends on where the match left the camera), so the rule is tried with the heights lifted: else the check proves nothing.
 ## Headless: the GPU's vertex stage doesn't run here, so "what the mesh draws" is the shader's formula on the values the GPU is given, not a read-back.
 ## --negative-control: the independent evaluation reads the eye 200 units higher; the twin row must then fail.
 ##   godot --headless --path . --script res://render/tools/drawn_check.gd -- --tiles [--negative-control]
@@ -85,6 +86,11 @@ func _run() -> void:
 	var behind_bad: int = 0
 	var above: int = 0
 	var lowered: int = 0
+	var front: int = 0
+	var lifted: int = 0
+	var top: float = fc.y
+	for v in prof:
+		top = maxf(top, v)
 	for dx in [-1500.0, -500.0, 0.0, 500.0, 1500.0]:
 		for f in [-0.3, 0.0, 0.2, 0.5, 0.8, 1.0, 1.3]:
 			var d: Vector3 = tf.dir_at(cx + dx, f * fc.z, fr)
@@ -100,11 +106,19 @@ func _run() -> void:
 				above += 1
 			if twin < h - 0.5:
 				lowered += 1
+			var high: float = maxf(h, top) + 1000.0
+			var twin_up: float = tg.drawn_at(d, high)
+			worst = maxf(worst, absf(twin_up - _fore(high, p, fc_ind, span, drop, prof)))
+			if p.y > 0.0:
+				front += 1
+				if twin_up < high - 0.5:
+					lifted += 1
 	var ok_twin: bool = worst <= TOL
-	print("%s twin: drawn_at against tile_chart and tile_fore on the material's own uniforms at %d points, worst %.4f units (at most %.2f)%s" % ["ok  " if ok_twin else "FAIL", n, worst, TOL, " [negative control: the eye read 200 higher]" if negative else ""])
+	print("%s twin: drawn_at against tile_chart and tile_fore on the material's own uniforms at %d points (each at its ground and lifted), worst %.4f units (at most %.2f)%s" % ["ok  " if ok_twin else "FAIL", n, worst, TOL, " [negative control: the eye read 200 higher]" if negative else ""])
 	print("%s behind: behind the fighter plane the ground is the field's (%d off)" % ["ok  " if behind_bad == 0 else "FAIL", behind_bad])
 	print("%s under: the drawn ground is never above the field's (%d above)" % ["ok  " if above == 0 else "FAIL", above])
-	print("%s lowered: the rule lowers %d of the %d points (eye %.0f at depth %.0f)" % ["ok  " if lowered > 0 else "FAIL", lowered, n, fc.y, fc.z])
-	var ok: bool = ok_twin and behind_bad == 0 and above == 0 and lowered > 0
+	var ok_low: bool = front > 0 and lifted == front
+	print("%s lowered: the rule lowers %d of the %d lifted points in front (and %d of the %d at their own ground; eye %.0f at depth %.0f)" % ["ok  " if ok_low else "FAIL", lifted, front, lowered, n, fc.y, fc.z])
+	var ok: bool = ok_twin and behind_bad == 0 and above == 0 and ok_low
 	print("drawn check %s" % ("passed" if ok else "FAILED"))
 	quit(0 if ok else 1)

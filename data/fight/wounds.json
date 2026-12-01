@@ -31,18 +31,18 @@
   "act1Damping": 1.0,
   "_act1Damping": "wear x this while the act index is 1 (SimMood.act). Below 1 it slows act 1's wear; above 1 it speeds it, so the first wound beats and act 2 come sooner (QA's M1b tuning: 1.3 with k 0.036, docs/qa/tuning-m1b.md)",
   "overtime": {
-    "startTicks": 28800,
-    "perMin": 0.25,
+    "startTicks": 21600,
+    "perMin": 0.4,
     "cap": 3.0,
-    "_note": "k x min(cap, 1 + perMin x minutes past start). Candidate A (default): 28800 ticks (8:00), 0.25. Candidate B: 30600 ticks (8:30), 0.40. QA picks by editing both fighters' files"
+    "_note": "k x min(cap, 1 + perMin x minutes past start). Game Design's wave 1 balance read, L1 (docs/design/wave1-balance-read.md section 3): 21600 ticks (6:00), 0.40, so wear runs 1.4 times faster a minute past 6:00 and 1.8 times at 8:00, and short matches don't change. It was candidate A, 28800 ticks (8:00), 0.25 (candidate B: 30600 ticks, 8:30, 0.40). A fighter's own wounds.json, if he has one, keeps its own copy"
   },
   "fade": {
     "out": 25,
-    "breath": 100,
+    "breath": 60,
     "breathAfterTicks": 240,
     "hidden": 300,
     "hiddenFloor": 354000,
-    "_note": "per tick: out 0.25/s below 60 out of exchanges; breath 1/s for battered regions after 240 ticks of quiet (no exchange, no hit taken, landed or blocked, and no approach of his own; his own shots do not count: spec-wounds.md section 1c), down to hiddenFloor (59; pinned: sim/director/ai.gd); hidden 3/s with the hiding kit"
+    "_note": "per tick: out 0.25/s below 60 out of exchanges; breath 0.6/s for battered regions after 240 ticks of quiet (L3 of Game Design's wave 1 balance read: less wear heals in quiet spells, so a lull doesn't undo a lead; it was 1/s, breath 100) (no exchange, no hit taken, landed or blocked, and no approach of his own; his own shots do not count: spec-wounds.md section 1c), down to hiddenFloor (59; pinned: sim/director/ai.gd); hidden 3/s with the hiding kit"
   },
   "focusWear": 30.0,
   "family": {

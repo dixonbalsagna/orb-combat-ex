@@ -194,8 +194,7 @@ static func aiHolding(S: SimState, f, i) -> bool:
 		i.rsRelease = true
 		i.rsMask = DirStick.RB
 		i.stanceMask |= DirStick.RB
-		if DirBeamSpace.on():
-			i.rsAim = DirBeamSpace.sectorTo(S, f, DirBrawl.rivalOf(S, f))   # the trial: it points like a player
+		i.rsAim = DirBeamSpace.sectorTo(S, f, DirBrawl.rivalOf(S, f))   # it points like a player, at its rival
 		return true
 	_aiStick(S, f, i)
 	return true
@@ -207,8 +206,7 @@ static func _aiStick(S: SimState, f, i) -> void:
 	i.rsMask = DirStick.RB
 	i.stanceMask |= DirStick.RB
 	i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(f.x, o.x) >= 0.0 else SimStrikeRead.LEFT
-	if DirBeamSpace.on():
-		i.rsAim = DirBeamSpace.sectorTo(S, f, o)   # the trial: it points its stick at its rival
+	i.rsAim = DirBeamSpace.sectorTo(S, f, o)   # it points its stick at its rival (front.aim: sector 0 with a direction is right, so a stick left at 0 fired right, wide of a rival on its left)
 
 
 # ---- the plain hold's stages (beams-own-move-plan.md step 2; stick.json strikeStages) -------------------------------------

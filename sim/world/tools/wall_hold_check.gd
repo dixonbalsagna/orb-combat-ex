@@ -141,6 +141,7 @@ func _repeats(marks: int) -> int:
 
 func _run(model: bool) -> void:
 	WorldPin.launchTravelOld()   # GW1b: the staged send at a tower 3,000 units away was written for the launch travel 2.0 (now 1.5): memory only
+	WorldPlan.overlapAllowed = true   # these two passes' staged tower (the first of 9 to 15 floors in a block row) and what its rows were measured on are the placing before no two buildings could stand in one another; the slam is what is tested, not the town (the shipped pass below runs on the town as it stands)
 	WorldPin.shipped(model)   # GW1a: run twice, with the energy model and the dash off (the path main shipped before the data went on) and on (Orb's real path); docs/world/pins-and-the-model.md
 	print("--- the energy model and the dash %s" % ("ON (the energy model and the dash on, the staging at launch travel 2.0)" if model else "OFF (main before GW1a)"))
 	var c: Dictionary = WorldBrunt.cfg()
@@ -204,6 +205,7 @@ func _run(model: bool) -> void:
 
 ## Landing review W-2: the wall slam at the SHIPPED launch travel (1.5): the energy model and the dash on, the wall-hold data as it stands (off), the body staged 2,250 units from the tower (a force-2,000 send at 1.5 reaches about that), every seed and tier: the whole fight freezes at the hit and he is pushed off the face by no more than the ceiling the model-on pass has (150 on average), and the same slam twice gives one hash.
 func _shipped() -> void:
+	WorldPlan.overlapAllowed = false
 	WorldPin.launchTravelShipped()
 	WorldPin.shipped(true)
 	print("--- at the shipped launch travel %.1f (the energy model and the dash on, staged 2,250 from the tower)" % SimPower.launchTravel)

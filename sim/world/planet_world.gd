@@ -82,11 +82,14 @@ static func settle(S: SimState, P: WorldPlanet.Planet, chords: Array, wsum: floa
 	var rest_b: Array = []
 	var rest_dirs: Array = []
 	var rest_places: Array = []
+	var taken: Array = []   # what the places' lanes and landmarks hold ([x, z, w, d] on the ring): a later place's lanes stand clear of it (overlap_check)
+	var lanes: Array = []   # every lane building's footprint
+	var loose: Array = []   # every place's other buildings, in place and plan order, fitted below: [dict, place, district offset, yaw]
 	for ch in chords:
 		si += 1
 		var g: Dictionary = {}
 		if P.gen >= 3 and not circ.is_empty() and WorldPlan.enabled():   # gen 3: the place by plan, the same town at any bearing (world/plan.gd); the chord's layout when too little of it stands
-			g = WorldPlan.lay(S, P, ch[0], circ, float(P.people[ch[0]]) / maxf(wsum, 1.0))
+			g = WorldPlan.lay(S, P, ch[0], circ, float(P.people[ch[0]]) / maxf(wsum, 1.0), taken)
 		if g.is_empty():
 			var sd: Dictionary = (arch[ARCH_CITY] if ch[1] == WorldPlanet.KIND_CITY else arch[ARCH_TOWN]).duplicate(true)
 			WorldDensity.apply(sd, "city" if ch[1] == WorldPlanet.KIND_CITY else "town")   # a gen 2 ring's places are built denser (density.json); gen 1 is laid as the archetype says
@@ -94,6 +97,10 @@ static func settle(S: SimState, P: WorldPlanet.Planet, chords: Array, wsum: floa
 			sd.span = [float(ch[2]) * COL / PS, float(ch[3]) * COL / PS]
 			sd.pop_share = float(P.people[ch[0]]) / maxf(wsum, 1.0)
 			g = WorldSettle.generate(S, sd)
+		for e in g.buildings:
+			lanes.append([float(e.x), float(e.z), float(e.w), float(e.d)])
+			taken.append(lanes[-1])
+		taken.append_array(g.get("marks", []))
 		for dd in g.districts:
 			dd["settlement"] = si
 			dlist.append(dd)
@@ -112,33 +119,47 @@ static func settle(S: SimState, P: WorldPlanet.Planet, chords: Array, wsum: floa
 			nb.pop = float(e.pop); nb.popAlive = nb.pop
 			newPop += nb.pop
 			buildings.append(nb)
-		var rest_kept: Array = []   # gen 3 with places everywhere: the plan's buildings outside this ring's lanes, planet-fixed and without people, in the same districts
-		for e in g.get("rest", []):
+		for e in g.get("rest", []):   # gen 3 with places everywhere: the plan's buildings outside this ring's lanes, planet-fixed and without people, in the same districts
 			var g0: float = WorldField.applyRecords(S, e.dir[0], e.dir[1], e.dir[2], WorldField.heightBake(P, e.dir[0], e.dir[1], e.dir[2]), P)
 			if g0 < WorldTerrain.TRIM_G:
 				continue
 			e["g"] = g0
-			rest_kept.append(e)
-			var rb := SimState.Building.new()
-			rb.place = ch[0]
-			rb.plan = int(e.get("pi", 0)) + 1000 * planTag
-			rest_dirs.append(e["dir"])
-			rb.x = e.x; rb.w = e.w; rb.d = e.d; rb.h = e.h; rb.kind = e.kind; rb.row = float(e.row); rb.z = e.z; rb.seed = e.seed
-			rb.district = dOff + int(e.district); rb.shape = String(e.shape); rb.landmark = int(e.landmark)
-			rb.floors = e.floors
-			rb.fmask = (1 << rb.floors) - 1
-			rb.maxhp = e.maxhp; rb.hp = e.maxhp; rb.alive = true
-			rb.pop = 0.0; rb.popAlive = 0.0
-			rest_b.append(rb)
-		if not rest_kept.is_empty():
-			rest_places.append({"id": ch[0], "yaw": float(g.get("yaw", 0.0)), "buildings": rest_kept})
+			loose.append([e, ch[0], dOff, float(g.get("yaw", 0.0))])
 		dOff += g.districts.size()
+	# the rest stand only where they clear every town's lanes and one another: landmarks claim first, then the block rows, then the scenery (WorldPlan._claims)
+	var stood: Array = lanes.duplicate()
+	var fit: Dictionary = {}
+	var span: float = float(SimConst.NC) * SimConst.COL
+	for i in WorldPlan._claims(loose.map(func(o): return o[0])):
+		var r: Dictionary = loose[i][0]
+		if WorldPlan._clears(stood, float(r.x), float(r.z), float(r.w), float(r.d), span):
+			stood.append([r.x, r.z, r.w, r.d])
+			fit[i] = true
+	for i in range(loose.size()):
+		if not fit.has(i):
+			continue
+		var e: Dictionary = loose[i][0]
+		var pid: int = loose[i][1]
+		var rb := SimState.Building.new()
+		rb.place = pid
+		rb.plan = int(e.get("pi", 0)) + 1000 * planTag
+		rest_dirs.append(e["dir"])
+		rb.x = e.x; rb.w = e.w; rb.d = e.d; rb.h = e.h; rb.kind = e.kind; rb.row = float(e.row); rb.z = e.z; rb.seed = e.seed
+		rb.district = int(loose[i][2]) + int(e.district); rb.shape = String(e.shape); rb.landmark = int(e.landmark)
+		rb.floors = e.floors
+		rb.fmask = (1 << rb.floors) - 1
+		rb.maxhp = e.maxhp; rb.hp = e.maxhp; rb.alive = true
+		rb.pop = 0.0; rb.popAlive = 0.0
+		rest_b.append(rb)
+		if rest_places.is_empty() or rest_places[-1].id != pid:
+			rest_places.append({"id": pid, "yaw": loose[i][3], "buildings": []})
+		rest_places[-1].buildings.append(e)
 	return {"buildings": buildings, "dlist": dlist, "pop": newPop, "dirs": dirs, "rest": {"buildings": rest_b, "dirs": rest_dirs, "places": rest_places}}
 
 
 ## Every place the first ring does not hold, as the whole of its plan, planet-fixed (WorldPlan.layFree): {buildings (Building records), dirs, dlist (their districts, which no lane or ground shader matches), lots}. Places in
 ## ascending id; district and settlement numbers continue from the first ring's (`distOffset`, `setOffset`). Their people are 0 (docs/world/places-everywhere.md).
-static func settleFree(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary, distOffset: int, setOffset: int, rest: Dictionary = {}, wsum: float = 1.0) -> Dictionary:
+static func settleFree(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary, distOffset: int, setOffset: int, rest: Dictionary = {}, wsum: float = 1.0, ring: Array = []) -> Dictionary:
 	var buildings: Array = []
 	var dirs: Array = []
 	var dlist: Array = []
@@ -152,18 +173,58 @@ static func settleFree(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, hel
 	var si: int = setOffset - 1
 	var kept: Dictionary = WorldPlan.placesLoad(P)   # a warm start: the far places as they were laid, ring-free (WorldPlan.placesRestore reads the ring for each building's x and z)
 	var fresh: Dictionary = {}
+	# what stands already: the first ring's buildings (ring: [direction, w, d] each, and the ones beyond its lanes). A far town's building that would stand in one of them, or in an earlier far town's, is not laid.
+	# Tried after the town is laid or read back from the cache, which stays ring-free.
+	var grid: Dictionary = {}
+	for o in ring:
+		WorldPlan.claimPlot(grid, P.R, o[0], WorldPlan.ringTangent(circ, o[0]), o[1], o[2])
+	if not rest.is_empty():
+		for i in range(rest.buildings.size()):
+			var rq: Array = rest.dirs[i]
+			WorldPlan.claimPlot(grid, P.R, rq, WorldPlan.ringTangent(circ, rq), rest.buildings[i].w, rest.buildings[i].d)
+	# every far town is laid (or read back) first, and all their landmarks claim before any plain building: an earlier town's block never takes a later town's landmark's ground
+	var laid: Dictionary = {}   # pid -> [warm, the town, as laid, {index of a landmark that stands: its street's way}]
+	for pid in range(P.n):
+		if held.has(pid):
+			continue
+		var warm0: bool = kept.has(pid)
+		var g0: Dictionary = WorldPlan.placesRestore(P, kept[pid], circ) if warm0 else WorldPlan.layFree(S, P, pid, circ)
+		var marks: Dictionary = {}
+		for k in range(g0.buildings.size()):
+			var m: Dictionary = g0.buildings[k]
+			if int(m.landmark) <= 0:
+				continue
+			var way0: Array = WorldPlan.streetAt(P, pid, float(g0.yaw), m.dir)
+			if WorldPlan.plotFree(grid, P.R, m.dir, way0, float(m.w), float(m.d)):
+				WorldPlan.claimPlot(grid, P.R, m.dir, way0, float(m.w), float(m.d))
+				marks[k] = way0
+		laid[pid] = [warm0, g0, [] if warm0 else g0.buildings.duplicate(true), marks]   # (as laid, before the people are shared out)
 	for pid in range(P.n):
 		if held.has(pid):
 			continue
 		si += 1
-		var warm: bool = kept.has(pid)
-		var g: Dictionary = WorldPlan.placesRestore(P, kept[pid], circ) if warm else WorldPlan.layFree(S, P, pid, circ)
-		var plain: Array = [] if warm else g.buildings.duplicate(true)   # as laid, before the people are shared out
+		var warm: bool = laid[pid][0]
+		var g: Dictionary = laid[pid][1]
+		var plain: Array = laid[pid][2]
 		for dd in g.dist:
 			dlist.append({"name": dd.name, "look": dd.look, "a": 1.0, "b": 0.0, "avenues": [], "rows": dd.rows, "traffic": 0.0, "settlement": si})   # a > b: no x lies in it
+		var stand: Array = []   # the town's buildings that stand: its landmarks that claimed their ground, and the rest where nothing of an earlier town stands (within a town layFree has seen to it)
+		var fits: Array = []
+		for k in range(g.buildings.size()):
+			var b0: Dictionary = g.buildings[k]
+			if int(b0.landmark) > 0:
+				if laid[pid][3].has(k):
+					stand.append(b0)
+				continue
+			var way: Array = WorldPlan.streetAt(P, pid, float(g.yaw), b0.dir)
+			if WorldPlan.plotFree(grid, P.R, b0.dir, way, float(b0.w), float(b0.d)):
+				stand.append(b0)
+				fits.append([b0, way])
+		for c in fits:
+			WorldPlan.claimPlot(grid, P.R, c[0].dir, c[1], float(c[0].w), float(c[0].d))
 		if WorldPlan.farPeople():   # their people, by the place's share; asleep (popAlive 0) until the place is posed (WorldCollateral.wakeFar)
-			WorldSettle.assignPeople(g.buildings, float(P.people[pid]) / maxf(wsum, 1.0))
-		for e in g.buildings:
+			WorldSettle.assignPeople(stand, float(P.people[pid]) / maxf(wsum, 1.0))
+		for e in stand:
 			var nb := SimState.Building.new()
 			nb.place = pid
 			nb.plan = int(e.pi)
@@ -277,7 +338,10 @@ static func gen(S: SimState, setup: Dictionary) -> bool:
 		var held_ids: Dictionary = {}
 		for ch in chords:
 			held_ids[ch[0]] = true
-		var fr: Dictionary = settleFree(S, P, sl.circ, held_ids, gen.dlist.size(), chords.size(), gen.rest, wsum)
+		var standing: Array = []
+		for i in range(gen.dirs.size()):
+			standing.append([gen.dirs[i], gen.buildings[i].w, gen.buildings[i].d])
+		var fr: Dictionary = settleFree(S, P, sl.circ, held_ids, gen.dlist.size(), chords.size(), gen.rest, wsum, standing)
 		if not gen.dirs.is_empty():   # the first ring's lots, from its own buildings only (read before any free lot exists), then the free places'
 			S.fieldRecs.append_array(WorldField.lotRecords(P, S, gen.buildings, gen.dirs, sl.circ))
 		S.fieldRecs.append_array(fr.lots)

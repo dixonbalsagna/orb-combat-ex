@@ -671,10 +671,11 @@ static func compareRun(got: Dictionary, want: Dictionary, label: String) -> Stri
 const PLANET_SLICES: Array = [[7, 3], [7, 9], [11, 2]]
 const PLANET_TICK0: Array = [["7/3", {"planet": 7, "touch": 3}], ["11/2", {"planet": 11, "touch": 2}], ["7/3/half", {"planet": 7, "touch": 3, "arena": {"cols": 2400}}]]
 ## The world the game starts on and Orb played: planet 7, touch 3, generation 3 (GW1b; it played the data's generation before).
-## Seed 29 has its first slide at tick 583 and its first crater at 818 under the golden's own conditions (the intro's end
-## state, the default arm; the probe of 2026-11-21: seed 1 had a crater and no slide); the golden keeps both ticks and parity
-## asks for both.
-const PLANET_MATCH: Dictionary = {"seed": 29, "cap": 3600, "setup": {"planet": 7, "touch": 3, "planetGen": 3}}
+## Seed 4 (golden window 2, 2026-11-30) has its first crater at step 445 and its first slide at 547 under the golden's own
+## conditions (the intro's end state, the default arm); the golden keeps both and parity asks for both. It was seed 29 (slide
+## 583, crater 818) until World's no-overlap took the buildings that stood in one another: on that world seed 29 plays its 60 s
+## with no launch, so neither. Seeds 1, 5, 6, 7 and 8 have both too, later (the window's probe).
+const PLANET_MATCH: Dictionary = {"seed": 4, "cap": 3600, "setup": {"planet": 7, "touch": 3, "planetGen": 3}}
 const PLANET_FIRSTS: Dictionary = {"crater": -1, "slide": -1}
 
 

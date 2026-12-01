@@ -7,7 +7,9 @@ extends SceneTree
 ##   - a pad (Arena, the strike button bound to R3 in Remap: Accessibility's one-stick form), the left stick at rest: the same;
 ##   - the negative controls, a real aim still goes where it's aimed: the movement held away from a rival on the left (keyboard), and a pad's
 ##     right stick pushed right (sector 0 with a direction) at a rival on the left, both wide; the right stick pushed toward him, at him;
-##   - front.aim off: nothing is aimed, nothing goes wide.
+##   - front.aim off: nothing is aimed, nothing goes wide;
+##   - the computer's own stick hold (ownMove.ai) points at its rival: in its matches every beam from a hold goes at him, the rival on either
+##     side, and its held aim is the sector toward him.
 ##   godot --headless --path . --script res://sim/director/tools/neutral_aim_check.gd
 ## Ends on the verdict line "NEUTRAL AIM: N check(s) failed".
 
@@ -97,6 +99,49 @@ func _beam(dev: String, rivalLeft: bool, dir: String) -> Dictionary:
 	return r
 
 
+## The computer's stick holds in AI matches (seeds 1 to 6, 5,400 ticks): each beam from a hold, its rival's side, wide or not, and whether
+## every held aim, on a tick its input holds the stick, was within the aim assist (front.aim.assistDeg) of the sector toward its rival as the tick
+## started (DirBeamSpace.sectorTo): a beam thrown there goes at him.
+func _computer() -> void:
+	var n: Dictionary = {"left": 0, "right": 0}
+	var wide: int = 0
+	var off: int = 0
+	var held: int = 0
+	for sd in range(1, 7):
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, sd, {"p1": true, "p2": true}, {"intro": false})
+		var ticks: Array = [0, 0]
+		for _t in range(5400):
+			var pre: Array = [DirBeamSpace.sectorTo(S, S.fighters[0], S.fighters[1]) + 1, DirBeamSpace.sectorTo(S, S.fighters[1], S.fighters[0]) + 1]   # where it aims this tick: at the rival as the tick starts
+			SimCore.step(S, [null, null])
+			for a in [0, 1]:
+				var f = S.fighters[a]
+				if DirStick._g(f, DirStick.ST_ON) == 3 and DirBeamAim._g(f, DirBeamAim.B_AIM) != 0:
+					ticks[a] += 1
+				if DirStick._g(f, DirStick.ST_ON) == 3 and f.input != null and bool(f.input.rsHeld) and DirBeamAim._g(f, DirBeamAim.B_AIM) != 0:
+					held += 1   # (a tick its input holds the stick: a hold waiting on the gate sends no aim, and its held aim stays)
+					var want: int = int(pre[a])
+					var got: int = DirBeamAim._g(f, DirBeamAim.B_AIM)
+					if float(absi(((got - want) % 32 + 48) % 32 - 16)) * 11.25 > float(DirBeamAim.cfg().assistDeg):
+						off += 1
+						print("        seed %d tick %d: fighter %d held aim %d, toward its rival %d" % [sd, S.tick, a, got - 1, want - 1])
+			for e in S.out.fx:
+				if String(e.type) == "cue" and String(e.kind) == "beam_fire" and ticks[int(e.actor)] > 0:
+					var a2: int = int(e.actor)
+					var side: String = "right" if SimWrap.sdx(S.fighters[a2].x, S.fighters[1 - a2].x) >= 0.0 else "left"
+					n[side] += 1
+					for e2 in S.out.fx:
+						if String(e2.type) == "cue" and String(e2.kind) == "beam_wide" and int(e2.actor) == a2:
+							wide += 1
+					ticks[a2] = 0
+			S.out.fx.clear()
+			if SimCore.ended(S):
+				break
+		SimCore.dispose(S)
+	print("      the computer's stick holds, AI matches, seeds 1 to 6: beams from a hold at a rival on its left %d, on its right %d; wide %d; held-aim ticks %d, of them not toward its rival %d" % [int(n.left), int(n.right), wide, held, off])
+	ok(int(n.left) > 0 and int(n.right) > 0 and wide == 0 and held > 0 and off == 0, "the computer's stick hold points at its rival: every beam from a hold goes at him, on either side (%d left, %d right), and its held aim is within the aim assist of him" % [int(n.left), int(n.right)])
+
+
 func _say(dev: String, rivalLeft: bool, dir: String, r: Dictionary) -> String:
 	var aims: Array = (r.aims as Dictionary).keys()
 	aims.sort()
@@ -142,5 +187,6 @@ func _init() -> void:
 	ok(not bool(offL.wide) and not bool(offA.wide) and (offL.aims as Dictionary).keys() == [0] and (offA.aims as Dictionary).keys() == [0], "front.aim off: nothing is aimed and nothing goes wide")
 	SimInputData.clear_overrides()
 	DirStick.setForce(-1)
+	_computer()
 	print("NEUTRAL AIM: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)

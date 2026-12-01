@@ -19,6 +19,7 @@
     "lake_pool_check",
     "size_check",
     "landmarks_check",
+    "overlap_check",
     "crater_flatten_check",
     "tier_ratio_check",
     "upper_floor_check",

@@ -59,9 +59,10 @@ func _init() -> void:
 	for pid in per_off:
 		held_n += 1
 		var geo_n: int = WorldPlan.geometry(P, pid, 0.0).b.size()
-		if int(per_on[pid]) > int(per_off[pid]) and int(per_on[pid]) >= geo_n * 3 / 4:
+		var room: int = WorldPlan.layFree(on, P, pid, WorldRingPick.ringFrom(on.planetRing.c, int(on.planetRing.cols), on.planetRing.t)).buildings.size()   # the plan's buildings that have room (no two stand in one another)
+		if int(per_on[pid]) > int(per_off[pid]) and int(per_on[pid]) >= mini(geo_n, room) * 3 / 4:
 			held_whole += 1
-	ok(held_n > 0 and held_whole == held_n, "each of the first ring's %d places stands whole: %d have more than their lanes' buildings and three quarters of their plan" % [held_n, held_whole])
+	ok(held_n > 0 and held_whole == held_n, "each of the first ring's %d places stands whole: %d have more than their lanes' buildings and three quarters of what their plan has room for" % [held_n, held_whole])
 	# every place has buildings
 	var per: Dictionary = {}
 	for i in range(nb):
@@ -163,11 +164,12 @@ func _init() -> void:
 	var lim: float = WorldPlan.maxFootSlope()
 	for pid in range(P.n):
 		var gl: Dictionary = WorldPlan.layFree(on, P, pid, circ2)
-		n_lim += gl.buildings.size()
+		n_lim += gl.buildings.size() + int(gl.get("overlapped", 0))   # (what the ground allows, before those with no room are dropped)
 		cliffed += int(gl.get("cliffed", 0))
 	WorldPlan.footSlopeOverride = 0.0
 	for pid in range(P.n):
-		n_all += WorldPlan.layFree(on, P, pid, circ2).buildings.size()
+		var ga: Dictionary = WorldPlan.layFree(on, P, pid, circ2)
+		n_all += ga.buildings.size() + int(ga.get("overlapped", 0))
 	WorldPlan.footSlopeOverride = -1.0
 	ok(lim > 0.0 and n_lim < n_all and n_all - n_lim == cliffed, "with the footprint slope at %.2f, %d of %d buildings are not laid (%d counted)" % [lim, n_all - n_lim, n_all, cliffed])
 	# the same setup lays the same state

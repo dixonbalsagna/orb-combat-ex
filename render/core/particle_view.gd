@@ -13,7 +13,7 @@ const STRIDE := 20
 const SHAPE := {"spark": 0.0, "deb": 0.0, "after": 4.0, "flame": 1.0, "splash": 1.0, "ring": 2.0, "dust": 3.0, "ripple": 2.0, "shock": 2.0}
 
 static var after_on: bool = true   # afterimages; the reduced version drops them (main sets it from VFX's quality)
-var after_count := PackedInt32Array()   # per fighter of this pane: the after-images drawn round him this frame (at most RenderLook.AFTER_MAX)
+var after_count := PackedInt32Array()   # per fighter of this pane: the after-images round him this frame, drawn or past the pane's side (at most RenderLook.AFTER_MAX)
 var _after_skip: Dictionary = {}        # the after-images past a fighter's five this frame: not drawn
 
 var _buf := PackedFloat32Array()
@@ -93,6 +93,8 @@ func _after_budget(list: Array, cam_x: float, views: Array) -> void:
 		by[own[0]].append(p)
 	for o in by:
 		var a: Array = by[o]
+		if int(o) >= 0 and int(o) < after_count.size():
+			after_count[int(o)] = mini(a.size(), RenderLook.AFTER_MAX)   # counted before the width cull, so it is the number VFX's tally reads
 		if a.size() > RenderLook.AFTER_MAX:
 			a.sort_custom(func(p, q): return p.age < q.age)
 			for k in range(RenderLook.AFTER_MAX, a.size()):
@@ -174,8 +176,6 @@ func _fill(list: Array, n: int, cam_x: float, z: float, lim: float, views: Array
 					away = smoothstep(RenderLook.AFTER_CLEAR.x, RenderLook.AFTER_CLEAR.y, best)
 				if away <= 0.0:
 					continue
-				if int(own[0]) >= 0 and int(own[0]) < after_count.size():
-					after_count[int(own[0])] += 1
 				sx = RenderLook.AFTER_SIZE.x
 				sy = RenderLook.AFTER_SIZE.y
 				cy += 38.0

@@ -26,19 +26,21 @@ func _match(planet: int, touch: int) -> SimState:
 
 ## A cluster: the first standing building with at least three others within 600 units; returns [x, z, spared index, [others]] with one of its neighbours marked as the barred landmark.
 func _setup(S: SimState, barred: int) -> Array:
-	for i in range(mini(S.buildings.size(), S.bFirst if S.bFirst > 0 else S.buildings.size())):
-		var a = S.buildings[i]
-		if not a.alive:
-			continue
-		var ids: Array = []
-		for j in WorldStructures.near(S, a.x, 600.0):
-			var b = S.buildings[j]
-			if b.alive and int(j) != i and SimDetMath.hypot(SimWrap.sdx(a.x, b.x), float(b.z) - float(a.z)) <= 500.0:
-				ids.append(int(j))
-		if ids.size() >= 3:
-			var spared: int = ids[0]
-			S.buildings[spared].landmark = barred
-			return [float(a.x), float(a.z), spared, ids.slice(1)]
+	# a cluster on a block row (1 or 2): a blast reaches those; the scenery rows stand too far from the line for area damage. Neighbours within 500 first, then 900 (no two buildings stand in one another, so a row is sparser)
+	for reach in [500.0, 900.0]:
+		for i in range(mini(S.buildings.size(), S.bFirst if S.bFirst > 0 else S.buildings.size())):
+			var a = S.buildings[i]
+			if not a.alive or (int(a.row) != 1 and int(a.row) != 2):
+				continue
+			var ids: Array = []
+			for j in WorldStructures.near(S, a.x, reach + 100.0):
+				var b = S.buildings[j]
+				if b.alive and int(j) != i and SimDetMath.hypot(SimWrap.sdx(a.x, b.x), float(b.z) - float(a.z)) <= reach:
+					ids.append(int(j))
+			if ids.size() >= 3:
+				var spared: int = ids[0]
+				S.buildings[spared].landmark = barred
+				return [float(a.x), float(a.z), spared, ids.slice(1)]
 	return []
 
 
@@ -78,6 +80,7 @@ func _init() -> void:
 	var hp2o: Array = []
 	for j in cl2[3]:
 		hp2o.append(float(S2.buildings[j].hp))
+	S2.fighters[0].z = cl2[1]   # the blast is made at the cluster's depth (a blast reaches by its distance in plan, from its own)
 	WorldStructures.damageArea(S2, cl2[0], 100.0, 600.0, 1.0e6, S2.fighters[0])
 	var gone2: int = 0
 	for j in cl2[3]:
