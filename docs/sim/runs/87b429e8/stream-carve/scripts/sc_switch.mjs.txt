@@ -1,0 +1,7 @@
+// sc_switch.mjs <tree> <ids>: turn the named trial switches on in a scratch tree, with the repo's own tools/trial-switches.mjs.
+import { readList, choose, applyRows } from 'file:///C:/Users/<user>/Documents/Claude%20Proj/Breakers-Like/tools/trial-switches.mjs';
+const [root, ids] = process.argv.slice(2);
+const norm = root.split(String.fromCharCode(92)).join('/');
+if (!/scratchpad\/s[0-9a-z]+$/.test(norm)) { console.error('refusing: not a scratch tree: ' + norm); process.exit(2); }
+const { rows } = readList(root);
+for (const l of applyRows(root, choose(rows, ids))) console.log(l);

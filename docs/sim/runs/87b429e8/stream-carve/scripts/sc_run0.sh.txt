@@ -1,0 +1,9 @@
+#!/bin/sh
+# sc_run0.sh <scratchpad>: the new rows on main's code (sc0, a probe copy without the new fields): do they fail there?
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"
+cd "$NS/sc0" || exit 1
+export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+s=$(date +%s); timeout 1800 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/sc_probe_old.gd -- --ci > "$NS/sc_bsc0.txt" 2>&1; echo "probe on main's code: exit $? in $(( $(date +%s) - s )) s"
+grep -n "SCRIPT ERROR\|Parse Error\|^FAIL\|BEAM SEGMENTS\|carve\|tower" "$NS/sc_bsc0.txt" | cut -c1-400

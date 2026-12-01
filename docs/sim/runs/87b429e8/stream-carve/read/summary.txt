@@ -1,0 +1,5 @@
+build6: 48 matches, felled per match 112.1 (min 16, max 326), length median 618 s, walled 0
+off: 48 matches, felled per match 121.4 (min 43, max 249), length median 560 s, walled 0
+build6 against off: 92.4% (bootstrap 95%: 0.775 to 1.100); band 80 to 120%: IN
+-- the wedge build (every spent line carrying on, before ruling (b)), stopped part way:
+build6: 19 matches, felled per match 123.2 (min 58, max 207), length median 614 s, walled 0

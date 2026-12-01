@@ -1,0 +1,42 @@
+#!/bin/sh
+# sc_gate.sh <scratchpad>: stream-carve's gate on sc1 (main 87b429e8 + the two patches), one Godot job at a time (two Windows processes),
+# below normal, every run through tools/godot-run.sh with a fresh data folder:
+#   the golden from a fresh folder against main's file; parity through gate.mjs; beam_segments_check at full size; Encounter's
+#   beam_trial_check on main (sc0) and on sc1, their outputs compared; wave1_levers_check; Netcode's rollback and desync on --setup=trial
+#   (the stream on); Rendering's 15.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"
+O="$NS/scg"
+mkdir -p "$O"
+fresh() { export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"; }
+run() {   # tag timeout script args...
+  tag="$1"; to="$2"; scr="$3"; shift 3
+  fresh
+  s=$(date +%s); timeout "$to" bash tools/godot-run.sh --headless --path . --script "$scr" "$@" > "$O/$tag.txt" 2>&1
+  code=$?
+  echo "$tag: exit $code in $(( $(date +%s) - s )) s; FAIL lines $(grep -c '^FAIL' "$O/$tag.txt"); script errors $(grep -c 'SCRIPT ERROR' "$O/$tag.txt"); $(grep -v '^$\|^WARNING\|^ERROR\|^   at\|^Please\|^Godot Engine' "$O/$tag.txt" | tail -1 | cut -c1-160)"
+  grep -n "^FAIL" "$O/$tag.txt" | head -6 | cut -c1-260
+}
+cd "$NS/sc1" || exit 1
+cp sim/core/test/golden.json "$O/golden_main.json"
+run golden 3600 res://sim/core/tools/golden.gd
+cmp -s sim/core/test/golden.json "$O/golden_main.json" && echo "  golden: ONE file with main's (unchanged)" || echo "  golden: DIFFERS from main's"
+cp sim/core/test/golden.json "$O/golden_sc1.json"
+cp "$O/golden_main.json" sim/core/test/golden.json
+fresh
+s=$(date +%s); node tools/gate.mjs -- bash tools/godot-run.sh --path . --script res://sim/core/tools/parity.gd > "$O/parity.txt" 2>&1; echo "parity: exit $? in $(( $(date +%s) - s )) s; rows ok $(grep -c '^ok' "$O/parity.txt"), FAIL $(grep -c '^FAIL' "$O/parity.txt"); $(grep 'golden check' "$O/parity.txt" | tail -1 | cut -c1-160)"
+run beam_segments 2400 res://sim/core/tools/beam_segments_check.gd
+run wave1_levers 2400 res://sim/director/tools/wave1_levers_check.gd
+run beam_trial_sc1 2400 res://sim/director/tools/beam_trial_check.gd
+cd "$NS/sc0" || exit 1
+run beam_trial_sc0 2400 res://sim/director/tools/beam_trial_check.gd
+grep -v "^Godot Engine\|^WARNING\|^   at\|^$" "$O/beam_trial_sc0.txt" > "$O/bt0.txt"
+grep -v "^Godot Engine\|^WARNING\|^   at\|^$" "$O/beam_trial_sc1.txt" > "$O/bt1.txt"
+cmp -s "$O/bt0.txt" "$O/bt1.txt" && echo "  beam_trial_check: main and sc1 print the same lines" || { echo "  beam_trial_check: the outputs DIFFER"; diff "$O/bt0.txt" "$O/bt1.txt" | head -10 | cut -c1-220; }
+cd "$NS/sc1" || exit 1
+run rollback_trial 2400 res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+run desync_trial 3600 res://net/tools/desync_check.gd -- --setup=trial --seeds=2 --ticks=900 --profiles=lan,p120 --out="$O/desync"
+fresh
+sh "$NS/rgates2.sh" "$NS/sc1" "$O/rg"
+echo "sc gate done"

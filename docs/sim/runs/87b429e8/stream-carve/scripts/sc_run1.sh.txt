@@ -1,0 +1,9 @@
+#!/bin/sh
+# sc_run1.sh <scratchpad>: beam_segments_check --ci on sc1 (stream-carve), below normal, a fresh data folder.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"
+cd "$NS/sc1" || exit 1
+export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+s=$(date +%s); timeout 1800 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/beam_segments_check.gd -- --ci > "$NS/sc_bsc1.txt" 2>&1; echo "beam_segments_check --ci: exit $? in $(( $(date +%s) - s )) s"
+grep -n "SCRIPT ERROR\|Parse Error\|^FAIL\|BEAM SEGMENTS\|carve\|tower" "$NS/sc_bsc1.txt" | cut -c1-400

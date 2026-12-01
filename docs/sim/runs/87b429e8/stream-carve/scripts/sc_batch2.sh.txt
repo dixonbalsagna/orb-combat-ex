@@ -1,0 +1,23 @@
+#!/bin/sh
+# sc_batch2.sh <scratchpad> <arm tags...>: stream-carve's destruction read on QA's 48 (docs/qa/runs/23f4848b/wave1/beam-stream-medium.md, the EP's
+# forward of 2026-11-30): Medium, chunks of 4 from first seeds 1001 1005 1009 2001 2005 2009, each in the default and the swap arm, --wall=900;
+# on the park's base, main 87b429e8 (QA's was 23f4848b). One Godot job at a time (two Windows processes), below normal, a fresh data folder
+# an arm. Arms: build6 = sc1on6 (stream-carve + the six switches); off = sc0 (main, every switch off); main6 = sc0on6 (main + the six).
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; shift
+mkdir -p "$NS/scq"
+for tag in "$@"; do
+  case "$tag" in build6) tree=sc1on6 ;; off) tree=sc0 ;; main6) tree=sc0on6 ;; *) echo "unknown arm $tag"; exit 1 ;; esac
+  cd "$NS/$tree" || exit 1
+  export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+  s0=$(date +%s)
+  for arm in default swap; do
+    for first in 1001 1005 1009 2001 2005 2009; do
+      timeout 3600 bash tools/godot-run.sh --headless --path . --script res://qa/godot/wave_read.gd -- 4 "$first" --level=medium --arm="$arm" --wall=900 > "$NS/scq/${tag}_${arm}_${first}.out" 2>&1
+      echo "$tag $arm $first: exit $?; $(grep -c '^WAVE ' "$NS/scq/${tag}_${arm}_${first}.out") matches; script errors $(grep -c 'SCRIPT ERROR' "$NS/scq/${tag}_${arm}_${first}.out")"
+    done
+  done
+  echo "$tag ($tree) done in $(( $(date +%s) - s0 )) s"
+done
+echo "sc batch2 done"

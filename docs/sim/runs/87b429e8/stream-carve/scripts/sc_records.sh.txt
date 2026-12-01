@@ -1,0 +1,28 @@
+#!/bin/sh
+# sc_records.sh <scratchpad>: stream-carve's run records into docs/sim/runs/87b429e8/stream-carve/ (gate, read, moments, scripts), then the
+# paths scrubbed. Copies only; nothing deleted.
+set -u
+NS="${1:?scratchpad}"
+R="/c/Users/<user>/Documents/Claude Proj/Breakers-Like"
+D="$R/docs/sim/runs/87b429e8/stream-carve"
+mkdir -p "$D/gate/render15" "$D/read" "$D/moments" "$D/scripts"
+cp "$NS/scg.log" "$D/gate/gate.log"
+for f in golden.txt parity.txt beam_segments.txt wave1_levers.txt rollback_trial.txt desync_trial.txt; do cp "$NS/scg/$f" "$D/gate/$f"; done
+cp "$NS/scg/bt0.txt" "$D/gate/beam_trial_main.txt"
+cp "$NS/scg/bt1.txt" "$D/gate/beam_trial_build.txt"
+cp "$NS"/scg/rg/*.txt "$D/gate/render15/"
+python -I "$NS/kick/sc_read_sum.py" "$NS/scq" > "$D/read/summary.txt"
+{ echo "-- the wedge build (every spent line carrying on, before ruling (b)), stopped part way:"; python -I "$NS/kick/sc_read_sum.py" "$NS/scq_wedge"; } >> "$D/read/summary.txt"
+for b in build6 off; do
+  : > "$D/read/wave_$b.txt"
+  for f in "$NS"/scq/${b}_*.out; do
+    grep "^WAVE {" "$f" | sed "s#^#$(basename "$f" .out) #" >> "$D/read/wave_$b.txt"
+  done
+done
+cp "$NS/scm/sc1on6.out" "$D/moments/build_on6.txt"
+cp "$NS/scm/sc0on6.out" "$D/moments/main_on6.txt"
+for f in sc_gate.sh sc_batch2.sh sc_batch3.sh sc_run0.sh sc_run1.sh sc_patch.sh sc_records.sh; do cp "$NS/$f" "$D/scripts/$f.txt"; done
+for f in sc_moments.gd sc_moment_check.gd sc_switch.mjs sc_read_sum.py; do cp "$NS/kick/$f" "$D/scripts/$f.txt"; done
+find "$D" -type f | sort > "$NS/sc_records.list"
+tr '\n' '\0' < "$NS/sc_records.list" | xargs -0 python -I "$NS/kick/scrub_paths.py" | tail -3
+echo "records: $(wc -l < "$NS/sc_records.list") files, $(du -sk "$D" | cut -f1) KB"

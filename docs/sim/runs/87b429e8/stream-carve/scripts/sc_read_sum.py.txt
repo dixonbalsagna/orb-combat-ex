@@ -1,0 +1,50 @@
+"""sc_read_sum.py <dir> [<dir>...]: stream-carve's read on QA's 48, summed from wave_read.gd's WAVE lines.
+Per build (file name prefix before the arm): matches, buildings felled per match (mean), match length (median),
+errors; then build6 against off as a ratio with a seeded bootstrap (2000 draws, seed 7) over the matches."""
+import json
+import os
+import random
+import statistics
+import sys
+
+def load(d):
+    out = {}
+    for name in sorted(os.listdir(d)):
+        if not name.endswith(".out"):
+            continue
+        build = name.split("_")[0]
+        with open(os.path.join(d, name), encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if not line.startswith("WAVE {"):
+                    continue
+                w = json.loads(line[5:])
+                if "falls" not in w:
+                    continue
+                out.setdefault(build, []).append((name, w))
+    return out
+
+rows = {}
+for d in sys.argv[1:]:
+    for b, ws in load(d).items():
+        rows.setdefault(b, []).extend(ws)
+
+for b, ws in rows.items():
+    falls = [float(w["falls"]) for _, w in ws]
+    T = [float(w["T"]) for _, w in ws]
+    walled = sum(1 for _, w in ws if w.get("walled") or w.get("wall"))
+    print("%s: %d matches, felled per match %.1f (min %d, max %d), length median %.0f s, walled %d"
+          % (b, len(ws), statistics.mean(falls), min(falls), max(falls), statistics.median(T), walled))
+
+if "build6" in rows and "off" in rows:
+    a = [float(w["falls"]) for _, w in rows["build6"]]
+    o = [float(w["falls"]) for _, w in rows["off"]]
+    r = statistics.mean(a) / statistics.mean(o)
+    rng = random.Random(7)
+    bs = []
+    for _ in range(2000):
+        sa = [rng.choice(a) for _ in a]
+        so = [rng.choice(o) for _ in o]
+        bs.append(statistics.mean(sa) / statistics.mean(so))
+    bs.sort()
+    print("build6 against off: %.1f%% (bootstrap 95%%: %.3f to %.3f); band 80 to 120%%: %s"
+          % (100.0 * r, bs[50], bs[1949], "IN" if 0.8 <= r <= 1.2 else "OUT"))

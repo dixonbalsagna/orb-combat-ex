@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+      the escape weight while hurt (stance.escape.hurt 3.20): easy: flee off 3.20, flee on off the brink 3.20, on the brink 1.60 (brinkEscape 1.60); medium: flee off 3.20, flee on off the brink 3.20, on the brink 0.80 (brinkEscape 0.80); hard: flee off 3.20, flee on off the brink 3.20, on the brink 0.40 (brinkEscape 0.40)
+ok    R1: on the brink with the flee rules on, the escape weight while hurt is the level's brinkEscape; off the brink or with the flee rules off it is stance.escape.hurt
+      the placeholder contest, contest.tiltAfter 360 s: at 7:00 0.200 (want 0.200), at 9:00 0.000 (want 0.000)
+ok    L2: the placeholder contest tilts from finishers.json contest.tiltAfter (360 s), the authored contest's own key
+WAVE1 LEVERS: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

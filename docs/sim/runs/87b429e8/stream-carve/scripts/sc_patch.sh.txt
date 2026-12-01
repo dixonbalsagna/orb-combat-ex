@@ -1,0 +1,29 @@
+#!/bin/sh
+# sc_patch.sh <scratchpad>: stream-carve's two patches from sc0 (main 87b429e8) to sc1, with a/ b/ paths, into scp/; then each checked
+# strictly against the repo (git apply --check: a check only, nothing written) and against a fresh copy of sc0 (applied there, then compared).
+set -u
+NS="${1:?scratchpad}"
+R="/c/Users/<user>/Documents/Claude Proj/Breakers-Like"
+mkdir -p "$NS/scp"
+cd "$NS" || exit 1
+mk() {   # out files...
+  out="$1"; shift
+  : > "$NS/scp/$out"
+  for f in "$@"; do
+    git diff --no-index --no-color "sc0/$f" "sc1/$f" | sed -e "s#^diff --git a/sc0/#diff --git a/#" -e "s# b/sc1/# b/#" -e "s#^--- a/sc0/#--- a/#" -e "s#^+++ b/sc1/#+++ b/#" >> "$NS/scp/$out"
+  done
+  echo "$out: $(wc -l < "$NS/scp/$out") lines, sha1 $(sha1sum < "$NS/scp/$out" | cut -c1-40), sha256 $(sha256sum < "$NS/scp/$out" | cut -c1-64)"
+}
+mk stream-carve.patch sim/core/beam_seg.gd sim/core/state.gd sim/core/hash.gd sim/core/tools/beam_segments_check.gd
+mk grant-encounter-stream-carve.patch sim/director/beam.gd
+cd "$R" || exit 1
+git -c core.autocrlf=false -c core.eol=lf apply --check "$NS/scp/stream-carve.patch" && echo "stream-carve.patch: applies on the repo (check only)"
+git -c core.autocrlf=false -c core.eol=lf apply --check "$NS/scp/grant-encounter-stream-carve.patch" && echo "grant: applies on the repo (check only)"
+rm -rf "${NS:?}/scpt"
+mkdir -p "$NS/scpt"
+git archive 87b429e8 sim/core sim/director | tar -x -C "$NS/scpt"
+cd "$NS/scpt" || exit 1
+git -c core.autocrlf=false -c core.eol=lf apply "$NS/scp/stream-carve.patch" && git -c core.autocrlf=false -c core.eol=lf apply "$NS/scp/grant-encounter-stream-carve.patch" && echo "both applied on a clean 87b429e8 export"
+for f in sim/core/beam_seg.gd sim/core/state.gd sim/core/hash.gd sim/core/tools/beam_segments_check.gd sim/director/beam.gd; do
+  cmp -s "$NS/scpt/$f" "$NS/sc1/$f" && echo "  $f: byte for byte sc1's" || echo "  $f: DIFFERS from sc1"
+done

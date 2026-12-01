@@ -1,0 +1,72 @@
+extends SceneTree
+## sc_moments.gd (Simulation's scratch probe for stream-carve's look gate; not part of any patch):
+##   godot --headless --path <tree> --script res://sim/core/tools/sc_moments.gd -- <first seed> <n> [--arm=default|swap]
+## Medium computer matches set up as qa/godot/wave_read.gd sets them (the hub's setup, no intro, the arm), with the tree's own switches.
+## For each seed, its first three stream beams (or until 660 s): the slot, the tick it fired, its stage, its aim at the fire and at the end of
+## its pour (degrees), the tick its first segment was spent, the tick it ended, what it levelled (b.levelled), buildings standing before and
+## after it, and the gameplay hash at its fire (two trees play the same match until their hashes part).
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _up(S: SimState) -> int:
+	var n: int = 0
+	for b in S.buildings:
+		if b.alive:
+			n += 1
+	return n
+
+
+func _run() -> void:
+	var pos: Array = []
+	var arm: String = "default"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--arm="):
+			arm = a.substr(6)
+		else:
+			pos.append(a)
+	var first: int = int(pos[0])
+	var n: int = int(pos[1])
+	SimInputData.load_and_apply()
+	for seed_ in range(first, first + n):
+		var hub := SimInputHub.new()
+		var su: Dictionary = hub.setup().duplicate()
+		su["intro"] = false
+		su["aiLevel"] = "medium"
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, su)
+		SimGolden.applyArm(arm, S.fighters)
+		var seen: Dictionary = {}
+		var done: int = 0
+		var t: int = 0
+		while S.T < 660.0 and S.game.ko == null and done < 3 and t < 60000:
+			SimCore.step(S)
+			S.out.fx.clear()
+			S.out.feed.clear()
+			t += 1
+			var live: Dictionary = {}
+			for b in S.beams:
+				if not b.segOn:
+					continue
+				var id: int = b.get_instance_id()
+				live[id] = true
+				if not seen.has(id):
+					seen[id] = {"seed": seed_, "arm": arm, "slot": S.fighters.find(b.A), "fire": S.tick, "stage": b.stage, "deg0": atan2(b.aimY, b.aimX) * 180.0 / PI,
+						"deg1": 0.0, "spent": -1, "end": -1, "levelled": 0, "up0": _up(S), "up1": -1, "hash": String(SimHash.stateHash(S).gameplay), "x": b.ox, "T": S.T}
+				var m: Dictionary = seen[id]
+				if b.emitLeft > 0:
+					m.deg1 = atan2(b.aimY, b.aimX) * 180.0 / PI
+				if int(m.spent) < 0 and b.seg.size() >= SimBeamSeg.STRIDE and b.seg[4] > 0.0:
+					m.spent = S.tick
+				m.levelled = b.levelled
+			for id in seen:
+				var m: Dictionary = seen[id]
+				if int(m.end) < 0 and not live.has(id):
+					m.end = S.tick
+					m.up1 = _up(S)
+					done += 1
+					print("MOMENT " + JSON.stringify(m))
+		SimCore.dispose(S)
+	print("MOMENTS DONE")
+	quit()

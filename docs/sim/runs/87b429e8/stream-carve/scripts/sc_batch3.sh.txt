@@ -1,0 +1,17 @@
+#!/bin/sh
+# sc_batch3.sh <scratchpad>: stream-carve after the looks fix (2026-11-30 eve). One Godot job at a time (two Windows processes), below normal.
+#   1. the look-gate moments probe (kick/sc_moments.gd, scratch only) on sc1on6 (AFTER) and sc0on6 (BEFORE): Medium, seeds 1001-1012, default arm
+#   2. QA's 48 at Medium (sc_batch2.sh): build6 (sc1on6), then off (sc0)
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"
+mkdir -p "$NS/scm"
+for tree in sc1on6 sc0on6; do
+  cp "$NS/kick/sc_moments.gd" "$NS/$tree/sim/core/tools/sc_moments.gd"
+  cd "$NS/$tree" || exit 1
+  export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+  s=$(date +%s); timeout 2400 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/sc_moments.gd -- 1001 12 --arm=default > "$NS/scm/$tree.out" 2>&1
+  echo "moments $tree: exit $? in $(( $(date +%s) - s )) s; $(grep -c '^MOMENT ' "$NS/scm/$tree.out") beams; script errors $(grep -c 'SCRIPT ERROR' "$NS/scm/$tree.out")"
+done
+sh "$NS/sc_batch2.sh" "$NS" build6 off
+echo "sc batch3 done"

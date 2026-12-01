@@ -1,0 +1,59 @@
+extends SceneTree
+## sc_moment_check.gd (Simulation's scratch probe for stream-carve's look gate; not part of any patch):
+##   godot --headless --path <tree> --script res://sim/core/tools/sc_moment_check.gd -- <seed> <tick,tick,...> [--arm=default|swap]
+## The Medium computer match qa/godot/wave_read.gd plays (the hub's setup, no intro), to each tick: the ground carved (the sum of the deform),
+## buildings damaged (hp under maxhp) and standing, and the dust events that tick; plus the fighters' places, for the capture's framing.
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var pos: Array = []
+	var arm: String = "default"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--arm="):
+			arm = a.substr(6)
+		else:
+			pos.append(a)
+	var seed_: int = int(pos[0])
+	var ticks: Array = []
+	for t in String(pos[1]).split(","):
+		ticks.append(int(t))
+	SimInputData.load_and_apply()
+	var hub := SimInputHub.new()
+	var su: Dictionary = hub.setup().duplicate()
+	su["intro"] = false
+	su["aiLevel"] = "medium"
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, su)
+	SimGolden.applyArm(arm, S.fighters)
+	var last: int = 0
+	for t in ticks:
+		last = maxi(last, int(t))
+	while S.tick < last:
+		SimCore.step(S)
+		var dust: int = 0
+		for e in S.out.fx:
+			if e.type == "dust":
+				dust += 1
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if ticks.has(S.tick):
+			var g: float = 0.0
+			for v in S.deform:
+				g += absf(v)
+			var hurt: int = 0
+			var up: int = 0
+			for b in S.buildings:
+				if b.alive:
+					up += 1
+					if b.hp < b.maxhp:
+						hurt += 1
+			var segs: String = ""
+			for b in S.beams:
+				if b.segOn:
+					segs += " stream(slot %d, %d segments, carved %d)" % [S.fighters.find(b.A), SimBeamSeg.count(b), int(b.get("segCarved")) if "segCarved" in b else -1]
+			print("AT seed %d tick %d: ground %.0f, damaged %d, standing %d, dust %d; fighters at x %.0f, %.0f (y %.0f, %.0f)%s" % [seed_, S.tick, g, hurt, up, dust, S.fighters[0].x, S.fighters[1].x, S.fighters[0].y, S.fighters[1].y, segs])
+	SimCore.dispose(S)
+	quit()
