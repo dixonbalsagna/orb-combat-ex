@@ -285,7 +285,7 @@ Added 2026-11-14 (A-QA-03). Numbers `PR-001` to `PR-052` are RR-08's rows 1 to 5
 | PR-009 | 2026-11-01 | not stated | excessive terrain bounces: six or seven off an outcrop | S3 | web | open: this is GB-005, with World | World |
 | PR-010 | 2026-11-01 | not stated | launches seem to cause frame spikes | S2 | private | open: cause found (Performance 3a489e73: PROP SMASH's flight aim), the benched fix has not landed | Performance, Encounter |
 | PR-011 | 2026-11-01 | old PC test | the same frame drops from impacts on the old PC | S2 | private | open: as row 10 | Performance |
-| PR-012 | 2026-11-01 | old PC test | the ground draws much higher than where the fighter seems to impact | S3 | web | open: the A1 clipping scope | Rendering, World |
+| PR-012 | 2026-11-01 | old PC test | the ground draws much higher than where the fighter seems to impact | S3 | web | fixed: 2a0cbd78 (feet-ground) and 6440e907 (marks-baked), 26 Nov; the render gates run the feet check at small, medium and big (b8f1694f). Rendering names it the same fault as PR-048 (`docs/rendering/picture-faults.md`); the replay it checked was PR-048's (Orb's 9 November match), not this report's, and QA made no run of its own; Orb to confirm in play | Rendering |
 | PR-013 | 2026-11-01 | old PC test | the skyscrapers look like townhouses stretched extremely high | S4 | web | open: not re-read at HEAD | Rendering, World |
 | PR-014 | 2026-11-01 | second play | getting knockbacks feels very arbitrary | S2 | private | open: not re-read at HEAD | Encounter, Game Design |
 | PR-015 | 2026-11-01 | second play | hard to charge up an attack when every hit seems to interrupt | S2 | private | fixed in part: as row 6 | Encounter |
@@ -300,7 +300,7 @@ Added 2026-11-14 (A-QA-03). Numbers `PR-001` to `PR-052` are RR-08's rows 1 to 5
 | PR-024 | 2026-11-07 | LAN a8bc66e2 | slam with the right stick, did not give the mega slam | S3 | private | open: not re-read at HEAD | Encounter |
 | PR-025 | 2026-11-07 | LAN a8bc66e2 | fighter speed confusing; high speed launches a little too fast | S3 | private | open: flight 3,500 and travel 1.5 are the levers (GW1b) | Game Design |
 | PR-026 | 2026-11-07 | LAN a8bc66e2 | sound effects not audible until the first pause | S2 | private | open: the web page's audio starts after a first gesture; not re-read at HEAD | Audio, Tools |
-| PR-027 | 2026-11-07 | LAN a8bc66e2 | terrain does not match the characters' hitboxes; clipping into the ground | S3 | web | open: the A1 clipping scope | Rendering, World |
+| PR-027 | 2026-11-07 | LAN a8bc66e2 | terrain does not match the characters' hitboxes; clipping into the ground | S3 | web | fixed: 2a0cbd78 (feet-ground) and 6440e907 (marks-baked), 26 Nov; the render gates run the feet check at small, medium and big (b8f1694f). Rendering names it the same fault as PR-048 (`docs/rendering/picture-faults.md`); the replay it checked was PR-048's (Orb's 9 November match), not this report's, and QA made no run of its own; Orb to confirm in play | Rendering |
 | PR-028 | 2026-11-07 | LAN a8bc66e2 | ripples on the right of the screen crawl toward the left | S4 | web | open: not re-read at HEAD | Rendering, VFX |
 | PR-029 | 2026-11-07 | first 2v2 | stuttering, inconsistent | S2 | private | open: frame spikes track rollbacks (docs/qa/runs/091dfac9/lan-log-seed77-read.md) | Netcode, Performance |
 | PR-030 | 2026-11-07 | first 2v2 | the old PC's camera locked onto one player; never saw all four fighters | S3 | private | open: Camera's others-frame park is not landed | Camera |
@@ -327,7 +327,7 @@ Added 2026-11-14 (A-QA-03). Numbers `PR-001` to `PR-052` are RR-08's rows 1 to 5
 | PR-051 | 2026-11-09 | not stated | the black crater looks out of place | S3 | web | open: as row 38 | Rendering |
 | PR-052 | 2026-11-09 | not stated | the crackles sounded bad | S3 | private | open: as row 20 | Audio |
 
-Counts: 52 accounted for. Status: fixed 6, fixed in part 5, open 38, cannot reproduce 3. Severity: S1 1, S2 26, S3 22, S4 3. A row that names a fix as "not landed" or "held" stays open. Row 9 is GB-005; rows 6, 15 and 41 are one subject; rows 23 and 47 are one subject; rows 34 and 35 are one subject; rows 38 and 51 are one subject; rows 20 and 52 are one subject; rows 33 and 44 are two causes of one report.
+Counts: 52 accounted for. Status: fixed 8, fixed in part 5, open 36, cannot reproduce 3. Severity: S1 1, S2 26, S3 22, S4 3. A row that names a fix as "not landed" or "held" stays open. Row 9 is GB-005; rows 6, 15 and 41 are one subject; rows 12, 27 and 48 are one subject; rows 23 and 47 are one subject; rows 34 and 35 are one subject; rows 38 and 51 are one subject; rows 20 and 52 are one subject; rows 33 and 44 are two causes of one report.
 
 ---
 
