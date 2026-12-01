@@ -62,9 +62,9 @@ Game Design's rules (`docs/design/character-toy-budget.md`) and Combat's parts a
 
 Orb's decision of 2026-12-01 (`docs/ep/vision.md`: "lift the block"): a player may combine any hair colour, style and aura at any level. Hair colours, styles and auras are separate choices, and what a player makes of them is theirs.
 
-- **The toy no longer blocks any combination.** It used to hold back a card, grey out a hair choice and change a loaded look to keep one combination from being made (gold, white or silver hair, standing up or grown longer, with a matching flame-like aura; Legal's RL-310 and RL-317). That rule is gone from the catalogue, the engine and the page.
+- **The toy takes every pick you make.** No hair choice is greyed out, and a loaded file is kept exactly as it was saved.
 - **Legal's whole-look check stays on what the team ships or shows:** presets, the default fighters, marketing and store pages, and anything named (RL-332). It is not a rule on a player's own mix.
-- **In this toy:** a fresh fighter is a random mix, and the stills in `img/` are for Orb's eyes only. A look chosen as a preset, a default or a picture to show would go to Legal like any other shipped look.
+- **What the toy itself picks is still checked** (Legal's reading in RL-332: the game chose it, the player did not). The whole look Legal checks is gold, white or silver hair, standing up or grown longer, with a matching flame-like aura (RL-310, RL-317). A random starting fighter never has it, and a card the toy rolls never newly creates it: such a roll is quietly drawn again. Nothing on screen mentions it, and it never touches a look you made yourself. The rule is data (`guard` in the catalogue), and the same check (`lint` in the engine) is what a preset or a default fighter would be run through.
 
 ## The Moves tab
 
@@ -102,14 +102,14 @@ The look spec's made fighter (a look and a build under one name), plus the campa
 ```
 
 - **Loading checks the build and refuses it with a plain reason:** an unknown id or key, a decimal, a number outside its band, a part without the part it needs, techniques that can't share a move, a size table that doesn't match its step, or a track more than two over its budget.
-- **A look is never refused or changed:** an unknown piece falls back, and nothing else is touched.
+- **A look is never refused or changed on loading:** an unknown piece falls back, and nothing else is touched.
 - **The look fits the landed look profile's shape** (`tools/schemas/vfx-look-profile.schema.json`).
 - **Saved while cards are open at a place on the route,** the file steps back to before that place.
 - What the toy found out about the format is in `docs/ep/proposals/character-toy-to-game.md`.
 
 ## How it is put together
 
-- **One file, three data blocks.** `id="catalog"` is the energy toy's catalogue, unchanged. `id="toy"` is this toy's catalogue: places, tracks, parts, prices, budgets, hair, the size curve, the campaign's numbers and the aura-to-beam table. Changing a price or adding a part is an edit to that block only.
+- **One file, three data blocks.** `id="catalog"` is the energy toy's catalogue, unchanged. `id="toy"` is this toy's catalogue: places, tracks, parts, prices, budgets, hair, the size curve, the check on the toy's own rolls, the campaign's numbers and the aura-to-beam table. Changing a price or adding a part is an edit to that block only.
 - **The engine (`id="engine"`) touches no page element,** so the same code runs in the page and in a plain script that checks it.
 - **Seeded.** One stream of random numbers a run. Every card, every fight roll and every choice of the automatic rule draws from it in order.
 - **A card holds the whole fighter as they would be.** Pointing at it shows that fighter; taking it swaps them in.
@@ -131,10 +131,11 @@ Run the checks yourself with `node prototype/character-toy/check.mjs` (plain Nod
 - **The engine, with no browser:** six seeds of 150 clicks at the three places, run twice: the same clicks gave the same cards and fighter; every card that can be taken gives a build that passes the check; making room always worked; export then import gave the same fighter and run at every step.
 - **Combat's and Game Design's sums:** the base fighter spends what Game Design says; the ankle swing is 10; with the bearhug it is 15, one over, carried strained; all three of Orb's grabs (19) are refused; Orb's three mine wishes on a spark mine are 10 of 10; two ways of moving, two ways of multiplying, and low glow with wide trip and chain are refused.
 - **The campaign:** four seeds of twelve playthroughs by the automatic rule, run twice, identical; three playthroughs by hand; every playthrough runs from the first mission to the boss; nothing to do with transforming on playthrough 1; every stored fighter is valid; a save made with cards open steps back.
-- **Any mix is accepted:** every hair colour with every style, and every shape, motion and glow at every level, over a gold flame aura, by the controls and by a loaded file. Nothing is refused, held back or changed.
+- **Every player pick is taken:** every hair colour with every style, and every shape, motion and glow at every level, over a gold flame aura, by the controls and by a loaded file. Nothing is refused or changed.
+- **The toy's own rolls are clean:** 3,000 random starters, and every card dealt to forty fighters over sixty visits and three automatic playthroughs each: none lands on the look Legal checks. A player who has made that look themselves is still dealt three cards everywhere.
 - **Sloppy and hostile files:** refused with a reason, or loaded into a state that works.
 - **In headless Chrome through the team's capture tool:** no errors; a fight, a reward, automatic playthroughs, a move played, a look back and a save and load all ran.
-- **Four reviews by readers** (2026-11-30): the first sitting (eight readers, 23 points confirmed), the hair, guard, size and save code (six readers, 12 points), the campaign, budgets, Moves and stricter guard (eight readers, 26 points), and the Moves tab after its polish (four readers, 11 points). All confirmed points were fixed. The fixes after the last review, the second feat and the clinging lob's correction have had the engine checks, every move played to its end on 36 fighters, and the stills, not a further review. The rule on one hair-and-aura combination, which the second and third reviews covered, was removed on 2026-12-01 at Orb's decision; its removal has had the engine checks, not a review.
+- **Four reviews by readers** (2026-11-30): the first sitting (eight readers, 23 points confirmed), the hair, guard, size and save code (six readers, 12 points), the campaign, budgets, Moves and stricter guard (eight readers, 26 points), and the Moves tab after its polish (four readers, 11 points). All confirmed points were fixed. The fixes after the last review, the second feat and the clinging lob's correction have had the engine checks, every move played to its end on 36 fighters, and the stills, not a further review. The rule on one hair-and-aura combination, which the second and third reviews covered, was lifted for players' own mixes on 2026-12-01 at Orb's decision and kept only as a check on the toy's own rolls; that change has had the engine checks, not a review.
 - Stills are in `img/` on Orb's PC only (git-ignored). They are procedural shapes, and are not for publishing.
 
 ## Known rough edges

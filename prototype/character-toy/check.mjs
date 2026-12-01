@@ -4,7 +4,8 @@
 // Plain Node, no dependencies. It prints 'all checks passed' and exits 0, or lists what failed and exits 1. It takes a minute or so.
 // What it covers: the same seed and clicks give the same cards and fighter; budgets, strain, making room and the shelf; Combat's and
 // Game Design's sums; the transformation gate; tampered and sloppy files; the campaign by the automatic rule and by hand; export and
-// import; and that any mix of hair colour, style and aura is accepted (Orb lifted the block on 2026-12-01).
+// import; that every player pick of hair colour, style and aura is taken (Orb lifted the block on 2026-12-01); and that what the toy
+// itself rolls, a starter or a card, never lands on the look Legal still checks on shipped things (RL-332).
 import { readFileSync } from 'node:fs';
 const html = readFileSync(process.argv[2] || new URL('./index.html', import.meta.url), 'utf8');
 const block = (id) => { const m = html.match(new RegExp('<script[^>]*id="' + id + '"[^>]*>([^]*?)</script>')); if (!m) throw new Error('no block ' + id); return m[1]; };
@@ -122,7 +123,26 @@ console.log('after the sandbox runs:', shelved, 'things on shelves,', strained, 
     im.state.run.playthrough = 4; im.state.run.feat = true; for (let i = 0; i < 60; i++) { const cs = E.offer(im.state, TOY.venues[i % 3].id); ok(cs.length === 3, 'a place dealt ' + cs.length + ' cards'); const c = cs.find((x) => E.canTake(x)); if (c) E.take(im.state, c); }
     checkState(im.state, 'free mix seed ' + seed); }
   console.log('free mix:', picks, 'hair picks over a gold flame aura, all taken');
-  ok(!('guard' in TOY) && !E.refused && !E.trio, 'the old guard is still in the toy'); }
+  ok(!E.refused, 'the old refusal is still in the toy'); }
+// 6. The lint on what the toy itself picks (Legal RL-332): a random starter never lands on the look, and neither does a card the toy rolls
+{ let bad = 0; for (let seed = 1; seed <= 3000; seed++) if (E.lint(E.newRun(seed).fighter)) bad++; ok(bad === 0, bad + ' random starters in 3000 land on the look');
+  let dealt = 0; for (let seed = 300; seed < 340; seed++) { const S = E.newRun(seed); S.run.playthrough = 4; S.run.feat = true;
+    for (let i = 0; i < 60; i++) { const cs = E.offer(S, TOY.venues[(i + seed) % 3].id); dealt += cs.length; for (const c of cs) ok(!E.lint(c.next.fighter), `seed ${seed}: a dealt card lands on the look: ${c.title}`); const c = cs.find((x) => E.canTake(x)); if (c) E.take(S, c); ok(!E.lint(S.fighter), 'a taken card landed on the look'); }
+    for (let p = 0; p < 3; p++) { E.autoPlaythrough(S); ok(!E.lint(S.fighter), `seed ${seed}: automatic play landed on the look`); } }
+  // the lint knows the look when it sees it: at base, by the Spiked style, by a level that raises the hair, and by the colour as drawn
+  const mk = (palette, sliders, hair) => { const ex = E.exportState(E.newRun(3)); ex.look.parts.energy.layers = [{ shape: 'shell', behaviour: 'jump', material: 'glow', palette, seed: 3, sliders: sliders || {} }]; ex.look.parts.hair = hair; return E.importState(ex).state; };
+  const F = (palette, sliders, hair) => mk(palette, sliders, hair).fighter;
+  const gold = (style, forms) => ({ picks: { style, colour: 'hc_gold', highlight: 'none', parting: 'part_none' }, tune: {}, forms: forms || [] });
+  ok(E.lint(F('gold', {}, gold('hair_spiked'))) && E.lint(F('gold', {}, gold('hair_spiked'))).level === 0, 'the lint misses gold spiked hair with a gold flame aura at base');
+  ok(!E.lint(F('gold', {}, gold('hair_curls'))), 'the lint flags gold curls with a gold flame aura, which is only two of three');
+  ok(E.lint(F('gold', {}, gold('hair_curls', [{ shape: 'curls_lift' }]))), 'the lint misses gold curls that lift at a level');
+  ok(E.lint(F('spectrum', { hue: 0, spread: 1 }, gold('hair_spiked'))), 'the lint misses a rainbow aura that is drawn gold in places');
+  ok(!E.lint(F('violet', { hue: 0, spread: 0.2 }, gold('hair_spiked'))), 'the lint flags gold spiked hair under a violet aura');
+  // and a player who has made that look by their own picks still gets three cards at every place, and their look is left alone
+  const P = mk('gold', {}, gold('hair_spiked')); P.run.playthrough = 4; P.run.feat = true; ok(!!E.lint(P.fighter), 'the test look is not the look');
+  for (let i = 0; i < 30; i++) { const cs = E.offer(P, TOY.venues[i % 3].id); ok(cs.length === 3, 'a player with their own mix was dealt ' + cs.length + ' cards'); const c = cs.find((x) => E.canTake(x) && x.track !== 'energy' && x.track2 !== 'energy' && x.track !== 'formLooks' && x.track2 !== 'formLooks'); if (c) E.take(P, c); }
+  ok(E.hairOf(P.fighter).picks.colour === 'hc_gold' && E.hairOf(P.fighter).picks.style === 'hair_spiked', 'a player\'s own mix was changed by taking cards');
+  console.log('lint:', dealt, 'cards dealt to clean fighters, none landing on the look'); }
 // 7. the second review's points
 { const S = E.newRun(4); S.run.playthrough = 3; S.run.feat = true; S.run.level = 1; let sz = 0, dojoSz = 0;
   for (let i = 0; i < 150; i++) { for (const c of E.offer(S, 'lab').concat(E.deal(S, 'boss', TOY.wildTracks, 3))) if (c.track === 'size' || c.track2 === 'size') sz++; for (const c of E.offer(S, 'dojo')) if (c.track === 'size') dojoSz++; }

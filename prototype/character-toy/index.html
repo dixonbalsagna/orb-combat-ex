@@ -526,8 +526,8 @@
         {"id":"hc_black","name":"Black","rgb":[30,30,38]},{"id":"hc_brown","name":"Brown","rgb":[88,58,40]},{"id":"hc_chestnut","name":"Chestnut","rgb":[132,68,42]},
         {"id":"hc_red","name":"Red","rgb":[180,50,42]},{"id":"hc_copper","name":"Copper","rgb":[190,102,54]},{"id":"hc_blue","name":"Blue","rgb":[56,96,196]},
         {"id":"hc_teal","name":"Teal","rgb":[42,152,152]},{"id":"hc_green","name":"Green","rgb":[60,144,76]},{"id":"hc_violet","name":"Violet","rgb":[128,76,186]},
-        {"id":"hc_pink","name":"Pink","rgb":[216,114,164]},{"id":"hc_gold","name":"Gold","rgb":[228,188,86]},
-        {"id":"hc_white","name":"White","rgb":[238,238,242]},{"id":"hc_silver","name":"Silver","rgb":[178,186,198]}
+        {"id":"hc_pink","name":"Pink","rgb":[216,114,164]},{"id":"hc_gold","name":"Gold","rgb":[228,188,86],"pale":"gold"},
+        {"id":"hc_white","name":"White","rgb":[238,238,242],"pale":"white"},{"id":"hc_silver","name":"Silver","rgb":[178,186,198],"pale":"white"}
       ]},
     "formLevel": {"name":"Transformation level","file":"campaign","max":3,
       "gates": [{"playthrough":2,"feat":true},{"playthrough":3},{"playthrough":4}]}
@@ -578,6 +578,16 @@
         "rewind":{"family":{"beam_twin":1},"step":{}}
       }
     }
+  },
+  "guard": {
+    "note": "A check on what the toy itself picks, never on a player's own mix (Orb, 2026-12-01; Legal RL-332). A random starter, and a card the toy rolls, never lands on: the words below, judged on the whole look at base and at every level as RL-310 and RL-317 say. A player may still pick exactly that with the hair controls, and a loaded file is kept as it is.",
+    "words": "gold, white or silver hair, standing up or grown longer, with a matching flame-like aura",
+    "standStyles": ["hair_spiked"], "standSpikes": 3,
+    "standNote": "RL-317: standing up counts however it got there: the Spiked style at any setting, any style at three spikes or more, or a level that raises it. The base look is judged too. The colour judged is the colour actually drawn, read across the layer's colour shift, range and drift.",
+    "drawn": {"gold": {"h": [28, 62], "sMin": 0.28, "sMax": 1, "v": 0.6}, "white": {"h": [0, 360], "sMin": 0, "sMax": 0.2, "v": 0.75}},
+    "flameShapes": ["shell","cloud","filaments","sparks"],
+    "flameBehaviours": ["jump","ascend","ripple","breathe","hug"],
+    "match": {"gold":["gold","ember","molten","coral"],"white":["moon","glacier","azure"]}
   },
   "campaign": {
     "note": "A simple simulated route for the toy. A fight is settled by one seeded roll from the fighter's build spend against the node's number; nothing here is the game's fight.",
@@ -935,6 +945,7 @@ const ENGINE = function (CAT, TOY) {
       for (const a of H.attrs) out[a.id] = clamp(out[a.id] + (fm.tune[a.id] || 0) + (add[a.id] || 0), 0, H.max + 2);
       Object.assign(out.draw, sh.draw || {});
       out.up = !!(sh.up || mo.up); out.grown = !!sh.grown || (fm.tune.length || 0) + (add.length || 0) > 0;
+      out.rose = (fm.tune.spikes || 0) + (add.spikes || 0) > 0;      // read by the lint only: more spikes at a level is the hair standing up further
       if (fm.colour !== 'same') out.colour = fm.colour;
       out.glow = fm.glow; out.motion = fm.motion;
     }
@@ -958,7 +969,41 @@ const ENGINE = function (CAT, TOY) {
     for (const id of row.layers) bits.push(low(byId(FL.layers, id).name));
     return bits.join('; ');
   }
-  // Any mix of hair colour, style and aura is the player's own (Orb, 2026-12-01): nothing here is refused, held back or changed.
+  // --- A lint on what the toy itself picks (Orb, 2026-12-01; Legal RL-332). A player's own mix is theirs: the hair controls take
+  //     every pick and a loaded file is kept as it is. But a fighter the toy rolls, and a card the toy rolls, never lands on
+  //     Legal's whole look (RL-310, RL-317): gold, white or silver hair, standing up or grown longer, with a matching flame-like
+  //     aura, judged at base and at every level on the colour as drawn. Such a roll is simply drawn again. ---
+  function drawnFamilies(L) {        // the colours a layer is really drawn in: its palette read across its colour shift, colour range and drift
+    const P = byId(CAT.palettes, L.palette), s = L.sliders, out = {}, lo = s.cycle > 0 ? 0 : s.hue, span = s.cycle > 0 ? 1 : 1.3 * s.spread, G = TOY.guard;      // the shader reads a little past the colour range
+    for (let i = 0; i <= 32; i++) {
+      const tt = lo + span * i / 32, c = [0, 1, 2].map((k) => clamp(P.a[k] + P.b[k] * Math.cos(6.2831853 * (P.c[k] * tt + P.d[k])), 0, 1));
+      const mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]), sat = mx ? (mx - mn) / mx : 0; let hue = 0;
+      if (mx > mn) { hue = mx === c[0] ? (c[1] - c[2]) / (mx - mn) : mx === c[1] ? (c[2] - c[0]) / (mx - mn) + 2 : (c[0] - c[1]) / (mx - mn) + 4; hue = (hue * 60 + 360) % 360; }
+      for (const fam in G.drawn) { const d = G.drawn[fam]; if (mx >= d.v && sat >= d.sMin && sat <= d.sMax && hue >= d.h[0] && hue <= d.h[1]) out[fam] = true; }
+    }
+    return out;
+  }
+  function trioAt(f, level) {        // level 0 is the base look, which is judged like any other
+    const G = TOY.guard, h = hairAt(f, level), fam = byId(H.colours, h.colour).pale || '';
+    const flames = recipeAt(f, level).layers.filter((L) => G.flameShapes.includes(L.shape) && G.flameBehaviours.includes(L.behaviour));
+    const match = !!fam && flames.some((L) => G.match[fam].includes(L.palette) || drawnFamilies(L)[fam]);
+    const up = h.up || h.grown || !!h.rose || G.standStyles.includes(h.style) || h.spikes >= G.standSpikes;
+    return { level, pale: !!fam, up, flame: flames.length > 0, match, count: (fam ? 1 : 0) + (up ? 1 : 0) + ((fam ? match : flames.length > 0) ? 1 : 0), hit: !!fam && up && match };
+  }
+  const trio = (f) => [0].concat(levelsOf(f).map((row) => row.level)).map((lv) => trioAt(f, lv));
+  const lint = (f) => trio(f).find((x) => x.hit) || null;
+  function reroll(f) {               // a fighter the toy rolled itself: if the roll lands on it, the hair's colour or lift is drawn back
+    let changed = false;
+    for (let guard = 0, x = lint(f); x && guard < 12; guard++, x = lint(f)) {
+      changed = true; const h = hairOf(f), st = byId(H.styles, h.picks.style), fm = x.level > 0 ? h.forms[x.level - 1] : null;
+      if (fm && fm.colour !== 'same') fm.colour = 'same';
+      else if (fm && (fm.shape !== st.shapes[0].id || fm.motion !== st.motions[0] || fm.tune.length > 0 || fm.tune.spikes > 0)) { fm.shape = st.shapes[0].id; fm.motion = st.motions[0]; if (fm.tune.length > 0) fm.tune.length = 0; if (fm.tune.spikes > 0) fm.tune.spikes = 0; }
+      else h.picks.colour = H.colours.find((c) => !c.pale).id;
+    }
+    return changed;
+  }
+  const addsHit = (cur, next) => { const a0 = trio(cur), b0 = trio(next); return b0.some((x, i) => x.hit && !a0[i].hit); };      // a change that newly lands on it; a mix the player already made is left alone
+  // The player's own picks: any mix of hair colour, style and aura is taken.
   function tryHair(f, patch) {       // the maker's own edit of the hair, at base or at a level, kept inside the style's own options
     const N = copy(f), h = hairOf(N), next = { picks: Object.assign({}, h.picks, patch.picks || {}), tune: Object.assign({}, h.tune, patch.tune || {}), forms: copy(h.forms) };
     if (patch.form) { const fm = next.forms[patch.form.level - 1]; for (const k of ['shape', 'colour', 'glow', 'motion']) if (patch.form[k] !== undefined) fm[k] = patch.form[k]; Object.assign(fm.tune, patch.form.tune || {}); }
@@ -1065,11 +1110,11 @@ const ENGINE = function (CAT, TOY) {
     const fighter = { schema: 'fighter.made/1', id: 'made_' + String(run.seed % 100000).padStart(5, '0'), name: 'Unnamed fighter', base: TOY.base, beamFrom: 'aura',
       look: { schema: 'look.profile/1', id: 'lp_' + seedOf(seed).toString(16).padStart(8, '0'), parts: { energy: { v: 1, trail: recipe.trail, layers: recipe.layers }, hair, _forms: { v: 1, levels } } },
       build: { schema: 'fighter.build/1', base: TOY.base, picks, tune: { health: 0, speed: 0, damage: 0, beam: { width: 0, reach: 0, sweep: 0 }, size: { steps: 0, table: sizeTable(0) } } } };
-    deriveBeam(fighter);
+    deriveBeam(fighter); reroll(fighter);      // the toy's own roll, so the lint applies
     run.map = newMap(run);
     return { run, fighter };
   }
-  // Dealing cards: from a list of tracks, some number of cards. Draws from the run's stream.
+  // Dealing cards: from a list of tracks, some number of cards. Draws from the run's stream. A card is the toy's roll, so one that would newly land on the linted look is drawn again.
   function deal(S, tag, tracks, count, opts) {
     opts = opts || {}; const R = () => draw(S.run), cards = [];
     const fresh = () => ({ fighter: copy(S.fighter), run: copy(S.run) });
@@ -1088,6 +1133,7 @@ const ENGINE = function (CAT, TOY) {
         d = gen(one(R, unused.length && guard < 45 ? unused : tracks), N, R);
       }
       if (!d) continue;
+      if (addsHit(S.fighter, N.fighter)) continue;
       const key = d.title + '|' + d.lines.join('|'); if (cards.some((c) => c.key === key)) continue;
       const over = BUILD.reduce((a, tid) => Math.max(a, overOf(N.fighter, tid)), 0);
       cards.push(done(N, d, Object.assign({ key, over }, extra)));
@@ -1346,7 +1392,7 @@ const ENGINE = function (CAT, TOY) {
 
   return { TOY, CAT, T, BUILD, FRAMED, byId, copy, newRun, offer, deal, take, canTake, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked,
     costOf, budgetOf, overOf, spendOf, fits, roomOptions, makeRoom, putBack, shelfWords, exportState, importState, validateBuild, styleString, clean, draw, recipeOf, levelsOf, settle, openLevels,
-    hairOf, hairAt, tryHair, setHair, sizeTable, levelWords, hairLevelWords, placeName,
+    hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName,
     newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
 };
 </script>
