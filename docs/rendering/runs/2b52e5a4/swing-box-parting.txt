@@ -1,0 +1,34 @@
+# After a swing, the drawn building box and the sim's part (Rendering, 2026-12-01, the EP's question). Headless, main 2b52e5a4.
+# By reading:
+#   the sim:     b.x and b.z are the pose in the frame as it is now (SimState._bindPoses: bDir through SimField.strip), and every footprint test is
+#                x +- w/2 by z +- d/2 in that strip (structures.gd blockedAt, near rows): the sim's box is square to the CURRENT strip.
+#   the drawing: with the tile ground on (the default since 2026-11-13, main.gd:254) planet_view places a building at b.g.x, b.g.z, b.g.w by b.g.d,
+#                the first frame's plan, and bend.gdshaderinc turns every world thing with the planet (globe_m): the drawn box keeps the first
+#                frame's orientation on the planet, first-ring towns included.
+# So after a net turn phi since the match began, every building's two boxes share a centre and differ by phi (folded to 0-90: a box turned by
+# 180 - phi is the same box).
+# Measured (scratch sw_part.gd, sha1 a05ca261): three AI-against-AI matches, planet 7 medium, touch 3, no intro, seeds 101-103, to the
+# KO or 36,000 ticks; the net turn at fighter 0 each second; at each building_hit the building's turn, how far the two outlines part (the
+# farthest corner of one outside the other), and the hit body's distance outside each box.
+
+## Swings: 128 starts in the three matches. 63 are the small kind (3 to 8 degrees); of the other 65 (chase, form, brawl, launch), 37 are 15 to
+## 109 degrees.
+## The net turn from the start, folded, share of match seconds (1,740 s): 0-15 28%, 15-30 24%, 30-45 20%, 45-60 12%, 60-75 9%, 75-90 7%.
+## Median 27.5 degrees; quartiles 14.6 and 47.1.
+
+## How far the outlines part (by hand, same centre): a 200 by 200 house 22 units at 15 degrees, 37 at 30, 41 at 45; a 400 by 150 block 49 at
+## 15, 90 at 30, 125 at 90. A fighter stands about 75.
+
+## Every building hit in the three matches (4: few launches met a building)
+| match | tick  | building | turn   | w by d    | outlines part | body outside the sim box | body outside the drawn box | outcome  |
+| 102   | 11533 | B81      | 8.8    | 395 x 543 | 39            | 18                       | 30                         | wall     |
+| 102   | 22785 | B2874    | 158.5  | 157 x 307 | 51            | 0                        | 18                         | collapse |
+| 102   | 22809 | B2877    | 158.3  | 181 x 329 | 54            | 8                        | 12                         | collapse |
+| 103   | 21496 | B1808    | -28.4  | 419 x 490 | 91            | 18                       | 79                         | wall     |
+# B81 is a first-ring building (planet 7 medium's first 250); the others are free places'.
+
+## Reading
+# Yes, they part, for every building, from the first swing on. At the median turn the outlines are about 35 units apart on a house and about 90 on
+# a big block. At the 28-degree wall hit the body stops 61 units, most of a fighter's height, short of the wall as drawn. The other way round is the
+# same geometry: a drawn corner stands up to that far out where the sim has no wall, so a body can fly through the corner of a building as drawn.
+# No pixels read: no still was taken.
