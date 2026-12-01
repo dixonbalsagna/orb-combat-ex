@@ -1,0 +1,1 @@
+gate: <scratch>/g/park/blp3/allrep.txt: no SCRIPT ERROR lines

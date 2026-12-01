@@ -1,0 +1,3 @@
+replay seed 12 on the base (main 32a9f7a9), with a print where DirExchange plays the blur's own ender:
+ZZENDER tick=2220 combo=5 closedBefore=false tag=CHARGE INTERRUPT kind=heavy A=PROTAGONIST
+(link 6 of a 5-link chain: the cap now holds it; the golden's replay 12 differs from tick 2280, checkpoint 19)

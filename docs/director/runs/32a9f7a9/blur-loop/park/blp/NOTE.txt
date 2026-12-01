@@ -1,0 +1,1 @@
+lane C on blur-loop's fix tree: the first blur_loop_check (a played exchange, which never reached the loop's state) was replaced by the decision check in blp2; this folder keeps the fix's parity run.

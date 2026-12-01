@@ -1,0 +1,3 @@
+21:52:15 import blp exit 0: 0 script errors
+21:52:36 blur_loop_check exit 1 in 19 s (load 73%/69%): BLUR LOOP: 1 check(s) failed
+22:09:16 parity exit 1 in 998 s (load 77%/49%): golden check FAILED

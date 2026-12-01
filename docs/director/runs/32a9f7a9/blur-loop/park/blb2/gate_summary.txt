@@ -1,0 +1,1 @@
+gate: <scratch>/g/park/blb2/blur_loop_check.txt: no SCRIPT ERROR lines

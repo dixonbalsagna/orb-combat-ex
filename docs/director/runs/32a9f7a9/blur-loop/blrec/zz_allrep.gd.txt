@@ -1,0 +1,11 @@
+extends SceneTree
+## Scratch (blur-loop): every human-input replay in the golden against this tree, one line each (parity stops at the first that differs).
+func _init() -> void:
+	var g = JSON.parse_string(FileAccess.get_file_as_string("res://sim/core/test/golden.json"))
+	var i: int = 0
+	for r in g.replays:
+		var got: Dictionary = SimGolden.goldenRun("default", int(r.replay.seed), r.replay, SimGolden.CAP, r.replay.get("setup", {}).duplicate(true))
+		var e: String = SimGolden.compareRun(got, r.run, "replay seed %d" % int(r.replay.seed))
+		print("REP %d seed %d: %s" % [i, int(r.replay.seed), e if e != "" else "same"])
+		i += 1
+	quit(0)

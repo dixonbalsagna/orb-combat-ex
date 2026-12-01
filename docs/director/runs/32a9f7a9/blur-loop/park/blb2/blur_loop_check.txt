@@ -1,0 +1,6 @@
+FAIL  s1003's lapse (links 7, its last link the blur's own ender, which stayed): the ender doesn't play again
+FAIL  once a string: with its closing blow played and stayed, a lapsed window plays no second ender
+FAIL  the chain's cap holds on its own links too: at 5 links a lapsed window plays no ender
+ok    and a blur still closes: at 4 landed strikes, inside the cap, with no closing blow yet, the ender is due
+BLUR LOOP: 3 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).

@@ -1,0 +1,2 @@
+gate: <scratch>/g/park/blp/blur_loop_check.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/blp/parity.txt: no SCRIPT ERROR lines
