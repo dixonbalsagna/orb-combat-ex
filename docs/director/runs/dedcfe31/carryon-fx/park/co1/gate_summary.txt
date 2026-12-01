@@ -1,0 +1,5 @@
+gate: <scratch>/g/park/co1/beam_segments.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/co1/beam_trial_ci.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/co1/carryon_check.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/co1/parity.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/co1/sigafter_probe.txt: no SCRIPT ERROR lines

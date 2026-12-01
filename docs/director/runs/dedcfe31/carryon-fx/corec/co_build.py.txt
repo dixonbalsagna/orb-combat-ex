@@ -1,0 +1,153 @@
+import sys, os
+# co_build.py <tree>: carryon-fx (EP brief 2026-12-01; Game Design section 6 item 6, "The full split": the carry-on stays, but it must be
+# seen). A cue "carry_on" at each step of the trial beam's carry-on, the straight beam's and the stream's, for VFX: start, a stream's
+# hand-over, end, and a cut (the beam's life, the powerful block, a struggle). Cues hash only actor, kind, text and source; the rest is
+# outside the hash, and the carry-on runs only under the trial, so the golden doesn't move. On a tree with stream-carve and stream-aftermath.
+root = sys.argv[1]
+
+
+def ed(rel, pairs):
+    p = os.path.join(root, rel)
+    s = open(p, encoding='utf8', newline='').read()
+    for a, b, n in pairs:
+        assert s.count(a) == n, (rel, a[:90], s.count(a))
+        s = s.replace(a, b)
+    open(p, 'w', encoding='utf8', newline='').write(s)
+
+
+ed('sim/director/beam.gd', [
+    # the line a stream's carry-on ran along before this tick's step (its hand-over)
+    ('''		var thru0: bool = b.segThru.size() >= SimBeamSeg.THRU   # stream-aftermath: had a segment of the stream been spent before this step
+''', '''		var thru0: bool = b.segThru.size() >= SimBeamSeg.THRU   # stream-aftermath: had a segment of the stream been spent before this step
+		var th0: PackedFloat64Array = b.segThru.duplicate() if thru0 else PackedFloat64Array()   # carryon-fx: its carry-on's line before this step
+''', 1),
+    ('''			if b.segOn:
+				_streamOn(S, b, dt)   # stream-carve: the carry-on, along the newest spent segment's line
+			elif np >= 1.0:
+				_carveOn(S, b, dt)
+''', '''			if b.segOn:
+				_streamOn(S, b, dt)   # stream-carve: the carry-on, along the newest spent segment's line
+			elif np >= 1.0:
+				_carveOn(S, b, dt)
+			_carryCues(S, b, dt, th0)   # carryon-fx: its start, a stream's hand-over, its end (the cues VFX draws it by)
+''', 1),
+    ('''		if b.t > b.life:
+			if tv > 0:
+				DirInterrupt.si(b.A, DirInterrupt.BEAM_TRAVEL, 0)
+''', '''		if b.t > b.life:
+			carryCut(S, b, "life")   # carryon-fx: its life ran out before its carry-on reached its end
+			if tv > 0:
+				DirInterrupt.si(b.A, DirInterrupt.BEAM_TRAVEL, 0)
+''', 1),
+    ('''			if b.A == A or b.A == D:
+				b.stopAt = b.p * b.len if b.stopAt < 0.0 else minf(b.stopAt, b.p * b.len)
+''', '''			if b.A == A or b.A == D:
+				carryCut(S, b, "struggle")   # carryon-fx: the struggle holds it still, its carry-on with it
+				b.stopAt = b.p * b.len if b.stopAt < 0.0 else minf(b.stopAt, b.p * b.len)
+''', 1),
+    ('''static func beamStep(S: SimState, dt: float) -> void:
+''', '''## carryon-fx (Game Design section 6 item 6, 2026-12-01: the carry-on stays, but it must be seen). One cue, kind "carry_on", at each step of
+## a trial beam's carry-on (beamPlays.space.carve.through: once its front has stopped, at the ground or its reach, its carve runs on along its
+## line to the old beam's length at the old beam's pace, SimBeamSeg.PACE, 0.22 s), straight or a stream. text: "start" (the tick it begins),
+## "handover" (a stream's newer spent segment takes it over along a line turned from the last: from, the emission index of the line it leaves;
+## to, the one it takes), "end" (it
+## reached its far end), "cut" (it stopped short; source says why). Its fields, outside the hash (a cue hashes actor, kind, text and source):
+## actor, its owner; x, y, where its line starts (where the front stopped, or the newer line's stop); ux, uy, its direction; x1, y1, its far
+## end, and k, that end's distance from x, y (a cut: where it got to); dur, the seconds it has left at its pace; w, the beam's hit half-width;
+## n, its stage; source "beam" or "stream" ("life", "block" or "struggle" for a cut); tick, as every event. Scenery: nothing here changes
+## what it carves, whom it touches, or its reach. A stop by SimCross (two against two) sends no cut.
+static func _carryCue(S: SimState, b, phase: String, src: String, c: Array, r: float, left: float):
+	SimFx.cue(S, b.A, "carry_on", phase, src)
+	var e = S.out.fx[S.out.fx.size() - 1]
+	var L: float = float(c[4]) * r
+	e.x = SimWrap.wrap(float(c[0]))
+	e.y = float(c[1])
+	e.ux = float(c[2])
+	e.uy = float(c[3])
+	e.k = L
+	e.x1 = SimWrap.wrap(float(c[0]) + float(c[2]) * L)
+	e.y1 = float(c[1]) + float(c[3]) * L
+	e.dur = left
+	e.w = b.hw
+	e.n = b.stage
+	return e
+
+
+## carryon-fx: b's carry-on as it stands: [start x (unwrapped), start y, ux, uy, its length, its progress a tick ago, its progress now], or []
+## when it has none: no rival, the rival nearer than where the front stopped, a straight beam whose front hasn't stopped, a stream with no
+## spent segment. Progress is the share of its length its pace has carved, by the time since its front stopped (a stream's first spend).
+static func _carryAt(S: SimState, b, dt: float) -> Array:
+	var lo: float = _carveTo(S, b)
+	if b.segOn:
+		if b.segThru.size() < SimBeamSeg.THRU or lo <= b.segThru[3]:
+			return []
+		var d: float = b.segThru[3]
+		var t0: float = b.segThru[4]
+		return [b.ox + b.segThru[1] * d, b.oy + b.segThru[2] * d, b.segThru[1], b.segThru[2], lo - d,
+			clampf((b.t - dt - t0) / SimBeamSeg.PACE, 0.0, 1.0), clampf((b.t - t0) / SimBeamSeg.PACE, 0.0, 1.0)]
+	if b.p < 1.0 or lo <= b.len:
+		return []
+	var ts: float = ceil(b.len / b.sv) * dt   # the tick its front stopped, as _carveOn reads it
+	return [b.ox + b.ux * b.len, b.oy + b.uy * b.len, b.ux, b.uy, lo - b.len,
+		clampf((b.t - dt - ts) / SimBeamSeg.PACE, 0.0, 1.0), clampf((b.t - ts) / SimBeamSeg.PACE, 0.0, 1.0)]
+
+
+## carryon-fx: this tick's cues for b's carry-on, once it has carved (beamStep): its start; a stream's hand-over while it still runs, when the
+## newer spent segment's line turns from the one before (th0: Beam.segThru before this tick's step; a held stream's segments spend along one
+## line, a stop a few units on along it changing nothing that's seen, and it reads as the straight beam's); its end.
+static func _carryCues(S: SimState, b, dt: float, th0: PackedFloat64Array) -> void:
+	var c: Array = _carryAt(S, b, dt)
+	if c.is_empty():
+		return
+	var src: String = "stream" if b.segOn else "beam"
+	var pp: float = float(c[5])
+	var pn: float = float(c[6])
+	if pp <= 0.0 and pn > 0.0:
+		_carryCue(S, b, "start", src, c, 1.0, SimBeamSeg.PACE)
+	elif b.segOn and th0.size() >= SimBeamSeg.THRU and pn < 1.0 and (absf(b.segThru[1] - th0[1]) > 1e-6 or absf(b.segThru[2] - th0[2]) > 1e-6):
+		var e = _carryCue(S, b, "handover", src, c, 1.0, SimBeamSeg.PACE * (1.0 - pn))
+		e.from = th0[0]
+		e.to = b.segThru[0]
+	if pp < 1.0 and pn >= 1.0:
+		_carryCue(S, b, "end", src, c, 1.0, 0.0)
+
+
+## carryon-fx: b's carry-on stops short, why ("life", "block", "struggle"): a cut where it got to, if it was running (called before the stop).
+static func carryCut(S: SimState, b, why: String) -> void:
+	if b.sv <= 0.0 or b.stopAt >= 0.0 or not bool(DirBeamSpace.carveCfg().get("through", false)):
+		return
+	var c: Array = _carryAt(S, b, SimConst.DT)
+	if c.is_empty():
+		return
+	var pn: float = float(c[6])
+	if pn > 0.0 and pn < 1.0:
+		_carryCue(S, b, "cut", why, c, pn, 0.0)
+
+
+static func beamStep(S: SimState, dt: float) -> void:
+''', 1),
+])
+
+ed('sim/director/beam_space.gd', [
+    ('''			SimFx.beamOutcome(S, b.A, f, "DEFLECT")
+			b.stopAt = s
+''', '''			SimFx.beamOutcome(S, b.A, f, "DEFLECT")
+			DirBeam.carryCut(S, b, "block")   # carryon-fx: the powerful block stops its carry-on with it
+			b.stopAt = s
+''', 1),
+    ('''	bA.clashing = true
+	bD.clashing = true
+	bA.stopAt = mid * L
+''', '''	DirBeam.carryCut(S, bA, "struggle")   # carryon-fx: the struggle holds both beams still, their carry-ons with them
+	DirBeam.carryCut(S, bD, "struggle")
+	bA.clashing = true
+	bD.clashing = true
+	bA.stopAt = mid * L
+''', 1),
+])
+print('carryon-fx applied in', root)
+
+# the check (sim/director/tools/carryon_check.gd), from the scratch copy
+src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'sw', 'carryon_check.gd.txt')
+open(os.path.join(root, 'sim/director/tools/carryon_check.gd'), 'w', encoding='utf8', newline='').write(open(src, encoding='utf8', newline='').read())
+print('carryon_check.gd written')

@@ -1,0 +1,4 @@
+02:08:00 import co1 exit 0: 0 script errors
+02:08:19 carryon_check exit 0 in 18 s (load 42%/13%): CARRY ON: 0 check(s) failed
+02:09:12 beam_segments exit 0 in 51 s (load 25%/51%): BEAM SEGMENTS: 0 check(s) failed
+02:23:08 parity exit 0 in 835 s (load 37%/2%): golden check passed

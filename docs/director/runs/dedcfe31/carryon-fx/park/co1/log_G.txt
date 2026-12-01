@@ -1,0 +1,6 @@
+01:45:32 import co1 exit 0: 0 script errors
+01:45:52 carryon_check exit 1 in 19 s (load 35%/56%): CARRY ON: 1 check(s) failed
+01:48:29 sigafter_probe exit 1 in 155 s (load 54%/51%): PASS  rows: 11 of 11 aftermaths laid by a real beam (clearing, ember, fireLine, flood/sea, flood/waterTable, glaze, heave, part, scree, snowDump, spli
+01:49:25 beam_segments exit 0 in 55 s (load 51%/62%): BEAM SEGMENTS: 0 check(s) failed
+01:53:11 beam_trial_ci exit 0 in 224 s (load 44%/14%): BEAM TRIAL: 0 check(s) failed
+02:07:17 parity exit 0 in 845 s (load 12%/54%): golden check passed
