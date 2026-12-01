@@ -1,0 +1,35 @@
+# Stretch 5 of the Linux reading: do Rendering's scenery levers lower it? (Rendering, 2026-12-01, the EP's brief.) No: neither does.
+# The match: run 46648525387's saved match (seed 16215799, planet 7 medium, touch 3), commit 3c783a0f, Reduce flashing on, ticks 8440-8640 read
+# from 8290. Tools' match-flash-read (park docs/tools/pending/match-flash-read/, sha1 c8729ac7, run from a scratch copy with --repo). Base: Tools'
+# own reading's frames and readings (no base slot). Each lever: prepared headless (--prepare-only), then captured on the EP's "PC free", 10:54-11:10,
+# one browser, nothing else capturing. Every run: the file replays to its final state; the page's state at 8640 equals the headless replay's
+# (6fa1d614d090dd73), the same as the base's.
+
+## The two levers (scratch patches cut on 3c783a0f, under PaneWorld.flash_calm only: reduced motion or Reduce flashing)
+# panes (49 lines, sha1 1d613d28): every look's dark and bright panes held within CALM_PANE_BUDGET 0.1 of their wall, as 7b holds downtown's at
+#        0.085; lit panes kept. Chosen because village houses' panes sit a median 0.15 off their walls (runs/4b58ae42/window-grids.txt).
+# bands (65 lines, sha1 78db70fc): calm-tones arm A's terrain part (pending/calm-tones/calm_tones_a.diff), re-cut: slopes' lit and shaded facets
+#        halfway to the middle tone, the rock and depth steps continuous, strata fainter. The tile ground takes it (it copies the terrain's uniforms).
+# Headless, in the game's own main under the default Reduce: band_calm 1 and calm_pane 0.1 on the pane's materials; each pane sets them every frame.
+
+## Readings (primary / area threshold 15% lower / two-second memory), scale 1; scale 2 the same but bands 960x540 two-second 4.5
+| build | 960x540     | 1024x768        | frames against the base (960x540)                       |
+| base  | 4 / 4 / 4   | 3.5 / 4 / 3.5   |                                                         |
+| panes | 4 / 4 / 4   | 3.5 / 4 / 3.5   | 7 of 351 differ, at most 0.01 % of the frame             |
+| bands | 4 / 5 / 5   | 3.5 / 4.5 / 3.5 | all 351 differ, up to 42 % of the frame                  |
+# panes found almost no window panes in view: the frames are the base's but for specks. bands changed most of the frame and kept the same eight
+# counted events in the worst second (base 8534+ 8539- 8545+ 8556- 8564+ 8572- 8583+ 8588-; bands 8533+ 8538- 8552+ 8557- 8565+ 8572- 8583+
+# 8587-), about as large, and two sensitivity readings rose.
+# Rushcity was not read (neither lever helps); no look-gate pair (nothing to land).
+
+## What is counted (base frames, 960x540; each event: the pixels whose luminance moved 0.1 or more over three ticks)
+# 77 to 97 % of them are in pane 1, the narrow right pane following the computer's fighter, in its middle and bottom rows. Their tones trade
+# between about 0.15 to 0.19 and 0.30 to 0.41. Crops of pane 1 across 8578-8588 (docs/rendering/img/sizes/stretch5/, git-ignored: it shows a
+# fighter) show what: large dark-brown crater bowls in the near ground sliding through the narrow pane as it pans down the hillside, against pale
+# grass: a bowl in view, then gone. No town is in those crops.
+
+## Reading
+# The count is the crater bowls' dark interiors under a panning narrow pane. Neither lever touches them: panes had no panes to act on, and
+# bands softens slopes and rock, not a crater's floor. In its frames the moved pixels' darker tone is 0.05 to 0.08 against the base's 0.15 to
+# 0.19, which may be why two sensitivity readings rose. The render-side lever left is the bowl's own tone under Reduce flashing, held nearer the ground around it. That is Art's crater
+# look (docs/art/crater-look.md) and a look change of the craters, so it is not tried here.
