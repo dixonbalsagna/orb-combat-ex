@@ -1,0 +1,55 @@
+import sys, json, os
+# ct_tab2.py <off file>... -- <on file>... [--m=1.25]: carve-tiers' count with the per-tier beam and seconds counters (ct_tierx.py).
+# Pools every file on each side. By the fight's tier (the higher fighter's): falls a match (carve and other), beams fired a match, seconds a
+# match, carve falls a beam, and three estimates of the per-tier structMul:
+#   match: m * (off_t - other_on_t) / carve_on_t        (brings the tier's falls a match back to off)
+#   beam:  m * carve_per_beam_off_t / carve_per_beam_on_t (the trial beam bites as hard per beam as the old one)
+#   sec:   m * (off_t/sec_off_t - other_on_t/sec_on_t) / (carve_on_t/sec_on_t)   (falls a second at the tier back to off)
+args = sys.argv[1:]
+m = 1.25
+for a in list(args):
+    if a.startswith('--m='):
+        m = float(a[4:])
+        args.remove(a)
+cut = args.index('--')
+off_ps, on_ps = args[:cut], args[cut + 1:]
+
+
+def read(ps):
+    n = 0
+    t = {}
+    for p in ps:
+        for L in open(p, encoding='utf8', errors='replace'):
+            if not L.startswith('WAVE {'):
+                continue
+            r = json.loads(L[5:])
+            n += 1
+            for k, v in r['fallsBy'].items():
+                tag, _, tier = k.rpartition(' | T')
+                d = t.setdefault(tier, {'carve': 0.0, 'other': 0.0, 'fire': 0.0, 'sec': 0.0})
+                d['carve' if tag == 'beam carve' else 'other'] += v
+            for tier, v in r.get('fireByTier', {}).items():
+                t.setdefault(tier, {'carve': 0.0, 'other': 0.0, 'fire': 0.0, 'sec': 0.0})['fire'] += v
+            for tier, v in r.get('tierSec', {}).items():
+                t.setdefault(tier, {'carve': 0.0, 'other': 0.0, 'fire': 0.0, 'sec': 0.0})['sec'] += v
+    return n, t
+
+
+n0, a = read(off_ps)
+n1, b = read(on_ps)
+print('off: %d matches (%s); on: %d matches (%s); m now %g' % (n0, ' '.join(os.path.basename(p) for p in off_ps), n1, ' '.join(os.path.basename(p) for p in on_ps), m))
+print('tier | falls a match off (carve+other) -> on (carve+other)  on/off | beams a match off/on | secs a match off/on | carve a beam off/on | m: match  beam   sec')
+for tier in sorted(set(a) | set(b)):
+    A = a.get(tier, {'carve': 0, 'other': 0, 'fire': 0, 'sec': 0})
+    B = b.get(tier, {'carve': 0, 'other': 0, 'fire': 0, 'sec': 0})
+    oc, oo, of, os_ = A['carve'] / n0, A['other'] / n0, A['fire'] / n0, A['sec'] / n0
+    nc, no, nf, ns = B['carve'] / n1, B['other'] / n1, B['fire'] / n1, B['sec'] / n1
+    off, on = oc + oo, nc + no
+    nan = float('nan')
+    m_match = m * (off - no) / nc if nc > 0 else nan
+    cpb_off = oc / of if of > 0 else nan
+    cpb_on = nc / nf if nf > 0 else nan
+    m_beam = m * cpb_off / cpb_on if cpb_on and cpb_on > 0 else nan
+    m_sec = m * (off / os_ - no / ns) / (nc / ns) if (os_ > 0 and ns > 0 and nc > 0) else nan
+    print('  T%s | %6.1f (%5.1f+%5.1f) -> %6.1f (%5.1f+%5.1f)  %4.0f%% | %5.2f / %5.2f | %6.1f / %6.1f | %5.2f / %5.2f | %5.2f  %5.2f  %5.2f' % (
+        tier, off, oc, oo, on, nc, no, 100.0 * on / off if off > 0 else nan, of, nf, os_, ns, cpb_off, cpb_on, m_match, m_beam, m_sec))

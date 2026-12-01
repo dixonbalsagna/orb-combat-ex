@@ -1,0 +1,2 @@
+gate: <scratch>/g/park/ctp/beam_trial_ci.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/park/ctp/parity.txt: no SCRIPT ERROR lines

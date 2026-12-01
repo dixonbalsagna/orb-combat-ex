@@ -1,0 +1,40 @@
+on tree ctkx, its structMul 1.25,2,1.7,1.9
+level  tier | old a beam (falls/beams) | trial a beam (falls/beams) | trial/old | structMul for 80-120%
+easy   T1 |  0.64 (  118/ 185) |  0.74 (  151/ 204) |  116% |  0.86 to  1.29
+easy   T2 |  1.80 (  227/ 126) |  1.30 (  207/ 159) |   72% |  2.21 to  3.32
+easy   T3 |  6.21 (  962/ 155) |  4.73 (  790/ 167) |   76% |  1.78 to  2.68
+easy   T4 |  9.64 ( 4070/ 422) |  5.91 ( 2619/ 443) |   61% |  2.48 to  3.72
+medium T1 |  0.67 (   84/ 125) |  0.55 (   78/ 142) |   82% |  1.22 to  1.84
+medium T2 |  2.22 (  180/  81) |  0.70 (   95/ 136) |   31% |  5.09 to  7.64
+medium T3 |  6.49 (  539/  83) |  4.68 (  641/ 137) |   72% |  1.89 to  2.83
+medium T4 |  8.61 ( 3392/ 394) |  5.73 ( 3676/ 642) |   67% |  2.29 to  3.43
+hard   T1 |  0.70 (   71/ 102) |  0.57 (  104/ 183) |   82% |  1.22 to  1.84
+hard   T2 |  1.88 (  135/  72) |  1.22 (  161/ 132) |   65% |  2.46 to  3.69
+hard   T3 |  6.59 (  481/  73) |  4.05 (  632/ 156) |   61% |  2.21 to  3.32
+hard   T4 |  8.17 ( 2802/ 343) |  5.91 ( 2853/ 483) |   72% |  2.10 to  3.15
+shared range, and the pooled value (all three levels' falls over beams) for 100%:
+  T1:  1.22 (hard) to  1.29 (easy) | pooled trial/old   95%, structMul for 100%: 1.32
+  T2:  5.09 (medium) to  3.32 (easy)  NO SHARED VALUE | pooled trial/old   56%, structMul for 100%: 3.58
+  T3:  2.21 (hard) to  2.68 (easy) | pooled trial/old   70%, structMul for 100%: 2.42
+  T4:  2.48 (easy) to  3.15 (hard) | pooled trial/old   66%, structMul for 100%: 2.88
+== easy
+off: 48 matches (ct0-easy-1.txt); on: 48 matches (ctkx-easy-1.txt); m now 1.25
+tier | falls a match off (carve+other) -> on (carve+other)  on/off | beams a match off/on | secs a match off/on | carve a beam off/on | m: match  beam   sec
+  T1 |    8.7 (  2.5+  6.2) ->    6.8 (  3.1+  3.7)    78% |  3.85 /  4.25 |  185.3 /  190.1 |  0.64 /  0.74 |  2.00   1.08   2.09
+  T2 |    7.1 (  4.7+  2.4) ->    6.2 (  4.3+  1.9)    88% |  2.62 /  3.31 |  143.6 /  167.2 |  1.80 /  1.30 |  1.50   1.73   1.84
+  T3 |   26.1 ( 20.0+  6.1) ->   19.6 ( 16.5+  3.1)    75% |  3.23 /  3.48 |  159.0 /  187.8 |  6.21 /  4.73 |  1.75   1.64   2.11
+  T4 |  102.6 ( 84.8+ 17.8) ->   65.8 ( 54.6+ 11.2)    64% |  8.79 /  9.23 |  242.0 /  212.6 |  9.64 /  5.91 |  2.09   2.04   1.81
+== medium
+off: 48 matches (ct0-medium-1.txt); on: 48 matches (ctkx-medium-1.txt); m now 1.25
+tier | falls a match off (carve+other) -> on (carve+other)  on/off | beams a match off/on | secs a match off/on | carve a beam off/on | m: match  beam   sec
+  T1 |    7.0 (  1.8+  5.2) ->    4.6 (  1.6+  3.0)    66% |  2.60 /  2.96 |  144.9 /  153.1 |  0.67 /  0.55 |  3.08   1.53   3.38
+  T2 |    6.7 (  3.8+  3.0) ->    4.7 (  2.0+  2.8)    70% |  1.69 /  2.83 |  113.8 /  125.1 |  2.22 /  0.70 |  2.51   3.98   2.93
+  T3 |   16.9 ( 11.2+  5.6) ->   16.3 ( 13.4+  3.0)    97% |  1.73 /  2.85 |  117.1 /  129.2 |  6.49 /  4.68 |  1.30   1.73   1.46
+  T4 |   98.4 ( 70.7+ 27.8) ->   96.7 ( 76.6+ 20.1)    98% |  8.21 / 13.38 |  236.9 /  260.5 |  8.61 /  5.73 |  1.28   1.88   1.44
+== hard
+off: 48 matches (ct0-hard-1.txt); on: 48 matches (ctkx-hard-1.txt); m now 1.25
+tier | falls a match off (carve+other) -> on (carve+other)  on/off | beams a match off/on | secs a match off/on | carve a beam off/on | m: match  beam   sec
+  T1 |   13.2 (  1.5+ 11.8) ->    9.6 (  2.2+  7.5)    73% |  2.12 /  3.81 |  153.4 /  181.5 |  0.70 /  0.57 |  3.33   1.53   4.73
+  T2 |    9.0 (  2.8+  6.2) ->    7.9 (  3.4+  4.5)    87% |  1.50 /  2.75 |  129.4 /  136.3 |  1.88 /  1.22 |  1.68   1.92   1.86
+  T3 |   18.4 ( 10.0+  8.4) ->   24.5 ( 13.2+ 11.3)   133% |  1.52 /  3.25 |  129.1 /  152.6 |  6.59 /  4.05 |  0.68   2.03   0.99
+  T4 |   95.0 ( 58.4+ 36.6) ->   98.0 ( 59.4+ 38.5)   103% |  7.15 / 10.06 |  291.5 /  286.9 |  8.17 /  5.91 |  1.19   1.73   1.16

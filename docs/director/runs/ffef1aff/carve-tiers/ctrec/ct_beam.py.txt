@@ -1,0 +1,67 @@
+import sys, json, os
+# ct_beam.py <dir> [--on=ct5] [--m=1.25] [--try=a,b,c,d]: carve-tiers by Game Design's ruling (c) (wave1-balance-read.md section 6 item 6):
+# the trial's carve a beam at 80 to 120% of the old beam's, at each tier and level. By the fight's tier: carve falls (tag "beam carve") over
+# beams fired (fireByTier), switches off (ct0, the old beam) against on (<on>, the trial); the structMul range for the row if the carve
+# scales with the bite: m * [0.8, 1.2] * old / trial; the range every level shares; the pooled value; and a tried set's projection.
+# With --on=<a candidate> and --m=<its values>, it reads the candidate's measured row instead.
+G = sys.argv[1]
+ON = 'ct5'
+m = [1.25] * 4
+tryv = None
+for a in sys.argv[2:]:
+    if a.startswith('--on='):
+        ON = a[5:]
+    elif a.startswith('--m='):
+        v = [float(x) for x in a[4:].split(',')]
+        m = v * 4 if len(v) == 1 else v
+    elif a.startswith('--try='):
+        tryv = [float(x) for x in a[6:].split(',')]
+
+
+def read(p):
+    n = 0
+    t = {}
+    for L in open(p, encoding='utf8', errors='replace'):
+        if not L.startswith('WAVE {'):
+            continue
+        r = json.loads(L[5:])
+        n += 1
+        for k, v in r['fallsBy'].items():
+            tag, _, tier = k.rpartition(' | T')
+            if tag == 'beam carve':
+                t.setdefault(tier, [0.0, 0.0])[0] += v
+        for tier, v in r.get('fireByTier', {}).items():
+            t.setdefault(tier, [0.0, 0.0])[1] += v
+    return n, t
+
+
+band = {}
+pool = {}
+print('on tree %s, its structMul %s' % (ON, ','.join('%g' % x for x in m)))
+print('level  tier | old a beam (falls/beams) | trial a beam (falls/beams) | trial/old | structMul for 80-120%%%s' % (' | tried' if tryv else ''))
+for L in ['easy', 'medium', 'hard']:
+    n0, a = read(os.path.join(G, 'ct0-%s-1.txt' % L))
+    n1, b = read(os.path.join(G, ON + '-%s-1.txt' % L))
+    for i, tier in enumerate(['1', '2', '3', '4']):
+        fo, bo = a.get(tier, [0, 0])
+        fn, bn = b.get(tier, [0, 0])
+        po = fo / bo if bo else float('nan')
+        pn = fn / bn if bn else float('nan')
+        r = pn / po
+        lo, hi = 0.8 * m[i] / r, 1.2 * m[i] / r
+        band.setdefault(tier, []).append((L, lo, hi))
+        P = pool.setdefault(tier, [0.0, 0.0, 0.0, 0.0])
+        P[0] += fo; P[1] += bo; P[2] += fn; P[3] += bn
+        s = '%-6s T%s | %5.2f (%5.0f/%4.0f) | %5.2f (%5.0f/%4.0f) | %4.0f%% | %5.2f to %5.2f' % (L, tier, po, fo, bo, pn, fn, bn, 100 * r, lo, hi)
+        if tryv:
+            s += ' | %4.0f%%' % (100 * r * tryv[i] / m[i])
+        print(s)
+print('shared range, and the pooled value (all three levels' + "'" + ' falls over beams) for 100%:')
+for i, tier in enumerate(['1', '2', '3', '4']):
+    lo = max(x[1] for x in band[tier])
+    hi = min(x[2] for x in band[tier])
+    P = pool[tier]
+    r = (P[2] / P[3]) / (P[0] / P[1])
+    print('  T%s: %5.2f (%s) to %5.2f (%s)%s | pooled trial/old %4.0f%%, structMul for 100%%: %.2f' % (
+        tier, lo, max(band[tier], key=lambda x: x[1])[0], hi, min(band[tier], key=lambda x: x[2])[0],
+        '' if lo <= hi else '  NO SHARED VALUE', 100 * r, m[i] / r))

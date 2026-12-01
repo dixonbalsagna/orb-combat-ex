@@ -1,0 +1,26 @@
+== medium: ct0x 31 matches, ctkx 48 matches
+  T2  carve falls a match: ct0x 3.4 (tag 3.4), ctkx 2.1 (tag 2.0)
+      source / ending                              | ct0x: a match, falls a beam (on), share | ctkx: a match, falls a beam (on), share
+      plays / answered                             |  0.10,  0.00 (0.00),   0%    | -                           
+      plays / cut short                            |  0.13,  1.00 (0.00),   4%    | -                           
+      plays / whole line                           |  1.42,  2.11 (0.00),  89%    | -                           
+      struggle overwhelm / whole line              |  0.06,  4.00 (0.00),   8%    | -                           
+      trial / all in the air                       | -                            |  1.08,  0.63 (0.29),  33%   
+      trial / answered                             | -                            |  0.25,  1.17 (0.50),  14%   
+      trial / carve-on                             | -                            |  0.21,  3.10 (2.90),  31%   
+      trial / struggle                             | -                            |  1.29,  0.34 (0.21),  21%   
+      unknown / answered                           |  0.10,  0.00 (0.00),   0%    | -                           
+      unknown / whole line                         |  0.13,  0.00 (0.00),   0%    | -                           
+  T3  carve falls a match: ct0x 7.4 (tag 7.4), ctkx 13.6 (tag 13.4)
+      source / ending                              | ct0x: a match, falls a beam (on), share | ctkx: a match, falls a beam (on), share
+      plays / answered                             |  0.03,  0.00 (0.00),   0%    | -                           
+      plays / cut short                            |  0.23,  0.43 (0.00),   1%    | -                           
+      plays / whole line                           |  1.42,  4.41 (0.00),  85%    | -                           
+      struggle overwhelm / answered                | -                            |  0.02, 18.00 (0.00),   3%   
+      struggle overwhelm / whole line              |  0.10, 10.67 (0.00),  14%    | -                           
+      trial / all in the air                       | -                            |  0.94,  3.02 (2.33),  21%   
+      trial / answered                             | -                            |  0.04,  8.00 (6.50),   2%   
+      trial / carve-on                             | -                            |  0.62, 13.93 (12.50),  64%  
+      trial / struggle                             | -                            |  1.25,  1.08 (0.90),  10%   
+      unknown / answered                           |  0.03,  0.00 (0.00),   0%    | -                           
+      unknown / whole line                         |  0.06,  0.00 (0.00),   0%    | -                           

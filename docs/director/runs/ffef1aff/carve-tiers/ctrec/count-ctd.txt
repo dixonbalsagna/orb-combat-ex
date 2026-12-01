@@ -1,0 +1,19 @@
+on tree ctd, its structMul 2.4,2,1.7,1.9
+level  tier | old a beam (falls/beams) | trial a beam (falls/beams) | trial/old | structMul for 80-120%
+easy   T1 |  0.64 (  118/ 185) |  0.93 (  195/ 210) |  146% |  1.32 to  1.98
+easy   T2 |  1.80 (  227/ 126) |  1.65 (  259/ 157) |   92% |  1.75 to  2.62
+easy   T3 |  6.21 (  962/ 155) |  4.43 (  687/ 155) |   71% |  1.90 to  2.86
+easy   T4 |  9.64 ( 4070/ 422) |  6.37 ( 2879/ 452) |   66% |  2.30 to  3.45
+medium T1 |  0.67 (   84/ 125) |  0.73 (  107/ 147) |  108% |  1.77 to  2.66
+medium T2 |  2.22 (  180/  81) |  0.74 (  100/ 136) |   33% |  4.84 to  7.25
+medium T3 |  6.49 (  539/  83) |  4.90 (  613/ 125) |   76% |  1.80 to  2.70
+medium T4 |  8.61 ( 3392/ 394) |  5.95 ( 3954/ 665) |   69% |  2.20 to  3.30
+hard   T1 |  0.70 (   71/ 102) |  0.68 (  128/ 188) |   98% |  1.96 to  2.94
+hard   T2 |  1.88 (  135/  72) |  1.42 (  184/ 130) |   75% |  2.12 to  3.18
+hard   T3 |  6.59 (  481/  73) |  4.69 (  713/ 152) |   71% |  1.91 to  2.87
+hard   T4 |  8.17 ( 2802/ 343) |  6.49 ( 2714/ 418) |   79% |  1.91 to  2.87
+shared range, and the pooled value (all three levels' falls over beams) for 100%:
+  T1:  1.96 (hard) to  1.98 (easy) | pooled trial/old  119%, structMul for 100%: 2.02
+  T2:  4.84 (medium) to  2.62 (easy)  NO SHARED VALUE | pooled trial/old   66%, structMul for 100%: 3.03
+  T3:  1.91 (hard) to  2.70 (medium) | pooled trial/old   73%, structMul for 100%: 2.33
+  T4:  2.30 (easy) to  2.87 (hard) | pooled trial/old   70%, structMul for 100%: 2.71

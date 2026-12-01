@@ -1,0 +1,146 @@
+import sys, os, re
+# split_probe.py <tree>: carve-tiers' split read (EP 2026-11-30, Game Design "1 then 2"): every beam's carve falls by how it ended. Scratch only,
+# read-only bookkeeping on a tree that already has the falls probe (ct_mk / ct0 copies): no draw, no sim state.
+#   sim/world/structures.gd   probeBeamSrc (where the beam was fired), probeCarve {Beam: [line falls, carve-on falls, source]}, probeOn
+#   sim/director/beam.gd      fireBeam registers each beam; sampleRead's damageArea return is added to its beam's line or carve-on count;
+#                             the carve-on calls (_carveOn, and _streamOn on a stream-carve tree) set probeOn; the four fire sites set the source
+#   sim/director/beam_space.gd  the trial's fire: source "trial"
+#   sim/director/beamplay.gd    the beam plays: source "plays"
+#   qa/godot/zz_wave_falls.gd   per tick, each beam's state; when it leaves S.beams, r.beamEnds gets
+#                             [source, fight tier at fire, ending, line falls, carve-on falls, stream, turned]
+root = sys.argv[1]
+
+
+def ed(rel, fn):
+    p = os.path.join(root, rel)
+    s = open(p, encoding='utf8', newline='').read()
+    s2 = fn(s)
+    assert s2 != s, rel
+    open(p, 'w', encoding='utf8', newline='').write(s2)
+
+
+def one(s, a, b):
+    assert s.count(a) == 1, (a[:80], s.count(a))
+    return s.replace(a, b)
+
+
+def wrap_line(s, pat, src, count):
+    rx = re.compile(r'^([ \t]*)(' + pat + r'.*)$', re.M)
+    ms = list(rx.finditer(s))
+    assert len(ms) == count, (pat, len(ms))
+    for m in reversed(ms):
+        ind = m.group(1)
+        rep = '%sWorldStructures.probeBeamSrc = "%s"\n%s%s\n%sWorldStructures.probeBeamSrc = ""' % (ind, src, ind, m.group(2), ind)
+        s = s[:m.start()] + rep + s[m.end():]
+    return s
+
+
+def structures(s):
+    return one(s, 'static var probeSrc: Dictionary = {}\n', 'static var probeSrc: Dictionary = {}\n'
+               'static var probeBeamSrc: String = ""\nstatic var probeCarve: Dictionary = {}\nstatic var probeOn: bool = false\n')
+
+
+def beam(s):
+    s = one(s, '\tS.beams.append(b)\n\tif DirInterrupt.on():\n',
+            '\tS.beams.append(b)\n\tWorldStructures.probeCarve[b] = [0, 0, WorldStructures.probeBeamSrc if WorldStructures.probeBeamSrc != "" else "unknown"]\n\tif DirInterrupt.on():\n')
+    rx = re.compile(r'^([ \t]*)b\.levelled \+= (WorldStructures\.damageArea\(S, x, y, \(26\.0 \+ P \* 8\.0\).*)$', re.M)
+    ms = list(rx.finditer(s))
+    assert len(ms) == 1, len(ms)
+    m = ms[0]
+    ind = m.group(1)
+    rep = ('%svar __n: int = %s\n%sb.levelled += __n\n%sif WorldStructures.probeCarve.has(b):\n%s\tWorldStructures.probeCarve[b][1 if WorldStructures.probeOn else 0] += __n'
+           % (ind, m.group(2), ind, ind, ind))
+    s = s[:m.start()] + rep + s[m.end():]
+    for fn in ['_carveOn', '_streamOn']:
+        rx = re.compile(r'^([ \t]*)(' + fn + r'\(S, b, dt\).*)$', re.M)
+        ms = list(rx.finditer(s))
+        assert len(ms) <= 1, (fn, len(ms))
+        for m in ms:
+            ind = m.group(1)
+            s = s[:m.start()] + '%sWorldStructures.probeOn = true\n%s%s\n%sWorldStructures.probeOn = false' % (ind, ind, m.group(2), ind) + s[m.end():]
+    s = wrap_line(s, re.escape('fireBeam(S, A, ox, oy, ux, uy, len, variant)'), 'signature', 1)
+    s = wrap_line(s, re.escape('fireBeam(S, Wn, fx0, fy0,'), 'struggle overwhelm', 1)
+    s = wrap_line(s, re.escape('fireBeam(S, Wn, Wn.x, Wn.y + 38.0, ux, uy, len, String(args.variant))'), 'struggle overwhelm', 1)
+    s = wrap_line(s, re.escape('fireBeam(S, Wn, Wn.x, Wn.y + 38.0, ux, uy, len, variant)'), 'clash win', 1)
+    return s
+
+
+def space(s):
+    return wrap_line(s, re.escape('DirBeam.fireBeam(S, A, ox, oy, float(d[0]), float(d[1]), stop,'), 'trial', 1)
+
+
+def plays(s):
+    return wrap_line(s, re.escape('DirBeam.fireBeam(S, A, '), 'plays', 2)
+
+
+TOOL = '''
+
+## split read (carve-tiers, scratch): each beam's state while it is out; when it leaves S.beams (or the match ends), r.beamEnds gets
+## [source, fight tier at fire, ending, line falls, carve-on falls, stream, turned]. Ending, first that holds: struggle (its front met the
+## rival's), stopped (its front stopped on a body: the powerful block, two against two), answered (a beam of the rival's was out with it, no
+## struggle), cut short (its front never reached its end: a stream's never spent a segment), carve-on (a trial beam whose front stopped at
+## the ground, or a stream whose first spent segment did), all in the air (a trial beam that reached its reach, or a stream spent there),
+## whole line (an old beam that flew its line).
+var _bm: Dictionary = {}
+
+
+func _beams(S, r: Dictionary, final: bool = false) -> void:
+	var tier: int = maxi(int(S.fighters[0].tier), int(S.fighters[1].tier))
+	var live: Dictionary = {}
+	for b in S.beams:
+		live[b] = true
+		if not _bm.has(b):
+			_bm[b] = {"tier": tier, "ux": b.ux, "uy": b.uy, "maxP": 0.0, "clash": false, "stop": false, "rival": false, "turn": 0.0, "len": b.len,
+				"reach": b.reachS, "seg": false, "trial": false, "thru": -1.0}
+		var m: Dictionary = _bm[b]
+		m.maxP = maxf(float(m.maxP), b.p)
+		m.clash = bool(m.clash) or b.clashing
+		m.stop = bool(m.stop) or b.stopAt >= 0.0
+		m.len = b.len
+		m.reach = b.reachS
+		m.seg = bool(m.seg) or b.segOn
+		m.trial = bool(m.trial) or b.sv > 0.0
+		if "segThru" in b and b.segThru.size() >= 5 and float(m.thru) < 0.0:
+			m.thru = float(b.segThru[3])
+		var c: float = clampf(b.ux * float(m.ux) + b.uy * float(m.uy), -1.0, 1.0)
+		m.turn = maxf(float(m.turn), rad_to_deg(acos(c)))
+		for o in S.beams:
+			if o.A != b.A:
+				m.rival = true
+	for b in _bm.keys():
+		if final or not live.has(b):
+			var m: Dictionary = _bm[b]
+			var pc: Array = WorldStructures.probeCarve.get(b, [0, 0, "unknown"])
+			var end: String = "whole line"
+			if bool(m.clash):
+				end = "struggle"
+			elif bool(m.stop):
+				end = "stopped"
+			elif bool(m.rival):
+				end = "answered"
+			elif bool(m.seg):
+				end = "cut short" if float(m.thru) < 0.0 else ("carve-on" if float(m.thru) < float(m.reach) - 1.0 else "all in the air")
+			elif float(m.maxP) < 0.999:
+				end = "cut short"
+			elif bool(m.trial):
+				end = "carve-on" if float(m.len) < float(m.reach) - 1.0 else "all in the air"
+			r.beamEnds.append([String(pc[2]), int(m.tier), end, int(pc[0]), int(pc[1]), bool(m.seg), float(m.turn) > 2.0])
+			_bm.erase(b)
+			WorldStructures.probeCarve.erase(b)
+'''
+
+
+def tool(s):
+    s = one(s, '\tWorldStructures.probeSrc = {}\n', '\tWorldStructures.probeSrc = {}\n\tWorldStructures.probeCarve = {}\n\t_bm = {}\n')
+    s = one(s, '\tvar t: int = 0\n\tvar wall0: int = Time.get_ticks_msec()\n', '\tr["beamEnds"] = []\n\tvar t: int = 0\n\tvar wall0: int = Time.get_ticks_msec()\n')
+    s = one(s, '\t\t_feed(S, t)\n\t\tS.out.fx.clear()', '\t\t_feed(S, t)\n\t\t_beams(S, r)\n\t\tS.out.fx.clear()')
+    s = one(s, '\tr.ticks = t\n', '\t_beams(S, r, true)\n\tr.ticks = t\n')
+    return s.rstrip('\n') + '\n' + TOOL
+
+
+ed('sim/world/structures.gd', structures)
+ed('sim/director/beam.gd', beam)
+ed('sim/director/beam_space.gd', space)
+ed('sim/director/beamplay.gd', plays)
+ed('qa/godot/zz_wave_falls.gd', tool)
+print('split probe applied to', root)

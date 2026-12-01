@@ -1,0 +1,50 @@
+import sys, os, json
+# ct_build.py <tree> <m1,m2,m3,m4>: carve-tiers (EP's brief 2026-11-30; Game Design, wave1-balance-read.md section 6 item 6).
+# interrupts.json beamPlays.space.carve.structMul becomes one value a tier (the firer's tier at fire time, as the beam's other tier numbers:
+# beamStructure, the level cap, the overshoot); a single number still reads as one for every tier. Schema (Tools grant): number or 4 numbers.
+root = sys.argv[1]
+vals = [float(v) for v in sys.argv[2].split(',')]
+assert len(vals) == 4
+
+
+def ed(rel, pairs):
+    p = os.path.join(root, rel)
+    s = open(p, encoding='utf8', newline='').read()
+    for a, b, n in pairs:
+        assert s.count(a) == n, (rel, a[:100], s.count(a))
+        s = s.replace(a, b)
+    open(p, 'w', encoding='utf8', newline='').write(s)
+
+
+ed('sim/director/beam_space.gd', [
+    ('''	b.sf *= float(carveCfg().get("structMul", 1.0))   # carve.structMul: the trial beam bites structures this much harder, times its variant's own (Game Design, 2026-11-30)
+''', '''	b.sf *= structMul(A)   # carve.structMul: the trial beam bites structures this much harder, times its variant's own (Game Design, 2026-11-30), one value a tier
+''', 1),
+    ('''static func fire(S: SimState, A, st: int) -> void:
+''', '''## carve.structMul: how much harder the trial beam bites structures than the old beam's tier number (times its variant's own). One value a tier,
+## 1 to 4, read at the firer's tier when it fires, as the beam's other tier numbers are. Game Design's ruling (c) (wave1-balance-read.md
+## section 6 item 6): a trial beam bites like the old beam at the same tier, so its carve a beam is the old beam's; a single number is one
+## for every tier.
+static func structMul(A) -> float:
+	var m = carveCfg().get("structMul", 1.0)
+	if m is Array:
+		return float(m[DirBeam._tierIx(A)])
+	return float(m)
+
+
+static func fire(S: SimState, A, st: int) -> void:
+''', 1),
+])
+
+vs = ', '.join(('%g' % v) for v in vals)
+ed('data/director/interrupts.json', [
+    ('"carve": {"through": true, "variant": true, "structMul": 1.25},', '"carve": {"through": true, "variant": true, "structMul": [%s]},' % vs, 1),
+    ("structMul (Game Design, 2026-11-30: 1.25, lever 1.3): the trial beam bites structures that much harder, times its variant's own (sigvariants.json untouched). Rows: Easy's falls 80% or more of the trial off, Medium's and Hard's 120% or less",
+     "structMul: the trial beam bites structures that much harder, times its variant's own (sigvariants.json untouched); one value a tier, 1 to 4, the firer's tier when it fires. Game Design's ruling (c), 2026-11-30 (wave1-balance-read.md section 6 item 6): a trial beam bites like the old beam at the same tier. The values are the knee (Game Design, 2026-11-30): the least bite at each tier that reaches the carve's plateau. Encounter's count (48 matches a level, switches off against on, at 1.25 everywhere, then two vectors): the trial's carve a beam is 82 to 116% of the old beam's at tier 1, but at tiers 2 to 4 it tops out near 70% however hard it bites (Medium's tier 2 near 33%). So the row (the trial's carve a beam at 80 to 120% of the old beam's, at each tier and level) is recorded as missed at tiers 2 to 4, and the split read by how each beam ended comes next. Medium's and Hard's extra falls a match are their extra beams (accepted)", 1),
+])
+
+ed('tools/schemas/director-interrupts.schema.json', [
+    ('"structMul": {"description": "the trial beam\'s bite on structures, times its variant\'s own", "type": "number", "minimum": 0}',
+     '"structMul": {"description": "the trial beam\'s bite on structures, times its variant\'s own: one value for every tier, or one a tier (1 to 4, the firer\'s tier when it fires)", "oneOf": [{"type": "number", "minimum": 0}, {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 4, "maxItems": 4}]}', 1),
+])
+print('carve-tiers applied:', vs)
