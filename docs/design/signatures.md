@@ -82,3 +82,8 @@ So two questions go to Orb, one at a time: 1, then 3.
 - **Not (c):** pillar 7 needs the signature to play differently by the defender's stance, and tundra's guard is the one where the ice answers.
 - **The general rule:** a twist that has to meet something the aftermath lays gets it laid within the twist's own authored reach, never at a world-scaled distance it can't cover.
 - **Row:** `sigafter_probe`'s "twists: tundra FROST HEAVE GUARD" passes with `aftermathOn` in the probe: a guarded FROST HEAVE stops dead against plates at tiers 1 to 4.
+- **World's build (2026-12-01, `docs/world/pending/heave-guard/`): the ice floor is accepted, and the ricochet is asked for.**
+  - **The ice floor is accepted.** Where the defender hangs above the cut, the ice heaves up level with his feet from behind him to the plates, and not when he's flying above the cut. It's the ice answering again, and it gives the slide the cracking crust to skid on (the sampler's tundra footing).
+  - **A guard's slide stops dead (Encounter, director code).** The ricochet ignores the plates a guard's heave raised. A rebound is for a fighter *sent* into them, a launch. A guard is the defensive answer, and kicking him up off it turns it into a launch.
+  - **The stop has to read.** A guarded slide meets the plates with at least a third of its own slide left, at every tier, so it's visibly cut short by the impact. If tier 1 at the probe's spot ends near the plates anyway, World brings them closer, never nearer than one body width.
+  - **Rows:** 24 of 24 end against the plates (within 1 column); none past them; slide left at the impact at least a third, tiers 1 to 4.
