@@ -1,0 +1,6 @@
+broken on purpose: Start does not save the box; any page may tighten, not only one that fitted before
+FAIL  captions box: at eight window sizes, with the version line, every page fits with the box exactly where it fitted without it (12 differ ["(1024.0, 640.0) setup first pad 1", "(1024.0, 640.0) setup first pad 2", "(1024.0, 640.0) setup mid pad 1", "(1024.0, 640.0) setup mid pad 2"])
+FAIL  captions box: Start turns captions on, saves them as the Settings row does, and the sound lines are live
+FAIL  captions box: it opens showing what the setting is now, whichever way it was set
+FAIL  captions box: the single card has it too, and Start saves it
+hud_check: 8886 checks, 4 failed
