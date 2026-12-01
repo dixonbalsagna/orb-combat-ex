@@ -362,6 +362,11 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/replay_xproc_check.gd'
       - name: Replays across processes, negative control (four deliberate breaks must be caught)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/replay_xproc_check.gd -- --negative-control'
+      # Added 2026-12-01 (gate s467): this job ran 15 minutes on b26bb06e against a budget of 30.
+      - name: 'Biome aftermaths and twists (sigafter_probe: the switch off and on, every row lays, the stream, the twists, trees, persona, crater_shape, determinism; CI size, about 2 min; the tundra wall twist known-open pending heave-guard)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/sigafter_probe.gd -- --ci'
+      - name: 'Carry-on cue (behind the beam trial: a beam stopped by the ground or its reach carries on; start, hand-over, end, cut; Game Design wave1-balance-read 6.6)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/carryon_check.gd'
 
   godot-parity-c:
     name: Godot headless checks 1 of 3, c (fork, memos, chase, camera)

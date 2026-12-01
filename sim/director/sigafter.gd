@@ -2,7 +2,9 @@ class_name DirSigAfter
 ## Biomes W2 (docs/combat/biomes.md sections 2 and 6, rule 3 step 2): what a signature leaves behind and the rules its
 ## outcome lines play by, read from data/combat/sigvariants.json.
 ## - The aftermath: when a beam's front has carved its whole path, the variant row's `aftermath` is laid with
-##   WorldAfter.lay on the groove, and an `aftermath` cue marks the onset (VFX's glints, dust and leaves).
+##   WorldAfter.lay on the groove, and an `aftermath` cue marks the onset (VFX's glints, dust and leaves). A stream (the
+##   beam in space with segments, SimBeamSeg) lays it when its first segment is spent, the ground or its reach: the
+##   groove runs from the muzzle to where that segment stopped (stream-aftermath, Encounter 2026-11-30).
 ## - The twists (the row's `twist`, the outcome lines marked rule:): under (a HIT drives him down into the water the
 ##   aftermath left; World's surfacing rule brings him up set, the water rule), skate (a GUARD push-back on the glaze
 ##   slides slideMul times as far), wall (a GUARD push-back runs flat to the heaved plates, where World's wall rule
@@ -11,7 +13,8 @@ class_name DirSigAfter
 ## - crater_shape: a cue on each shaped crater World digs (its event's `surface` is set), for craterShape().
 ## Gates: aftermathOn (the aftermath and the twists) with World's after.json `enabled`, and only on a gen 2 planet (the
 ## fine biome map); byPersonality.enabled; crater_shape with World's craters.json. All off: nothing here runs or draws.
-## No random draw; no state of its own (the carve's end is the tick the front reaches the path's end).
+## No random draw; no state of its own (the carve's end is the tick the front reaches the path's end, or a stream's first
+## spend: Beam.segThru is set).
 
 ## Tools and tests only: force aftermathOn, byPersonality.enabled and the twists (1 on, 0 off; -1 keeps the file's; the
 ## twists follow aftermathOn).
@@ -48,8 +51,9 @@ static func _main(S: SimState, A):
 
 # ---------------------------------------------------------------- the aftermath
 
-## Beam b's front has carved its whole path (DirBeam.beamStep, once): lay its row's aftermath on the groove.
-static func carved(S: SimState, b) -> void:
+## Beam b's front has carved its whole path (DirBeam.beamStep, once): lay its row's aftermath on the groove. x1: the groove's far
+## end, wrapped; NAN, the beam's line to its length (a stream passes where its first spent segment stopped).
+static func carved(S: SimState, b, x1: float = NAN) -> void:
 	if not laying() or _main(S, b.A) != b:
 		return
 	var vr: Dictionary = DirData.sigByName(b.variant)
@@ -57,7 +61,8 @@ static func carved(S: SimState, b) -> void:
 	if not (a is Dictionary) or not vr.has("fineId"):
 		return
 	var x0: float = SimWrap.wrap(b.ox)
-	var x1: float = SimWrap.wrap(b.ox + b.ux * b.len)
+	if is_nan(x1):
+		x1 = SimWrap.wrap(b.ox + b.ux * b.len)
 	var D = SimRoster.opp(S, b.A)
 	var n: int = WorldAfter.lay(S, a, x0, x1, int(vr.fineId), b.oz, D.x)
 	if n <= 0:

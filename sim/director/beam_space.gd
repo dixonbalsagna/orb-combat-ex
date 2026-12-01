@@ -271,6 +271,7 @@ static func touch(S: SimState, b, s0: float, s1: float) -> void:
 		if gp > 0 and S.tick - (gp - 1) <= int(cfg().perfectTicks):
 			DirInterrupt.deflect(S, f)
 			SimFx.beamOutcome(S, b.A, f, "DEFLECT")
+			DirBeam.carryCut(S, b, "block")   # carryon-fx: the powerful block stops its carry-on with it
 			b.stopAt = s
 			b.hitAny = true
 			return   # the powerful block: the beam stops at him
@@ -484,6 +485,8 @@ static func _clashCheck(S: SimState) -> void:
 			DirBrawl.end(S, cur, "beam")
 		else:
 			return   # something else plays: the beams go on
+	DirBeam.carryCut(S, bA, "struggle")   # carryon-fx: the struggle holds both beams still, their carry-ons with them
+	DirBeam.carryCut(S, bD, "struggle")
 	bA.clashing = true
 	bD.clashing = true
 	bA.stopAt = mid * L
