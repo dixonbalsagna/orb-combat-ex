@@ -1,0 +1,92 @@
+# Simulation's stream-carve, the look gate's pairs (Rendering, 2026-11-30, the EP's job): stills BEFORE | AFTER in the reduced default, and (2)'s flash reading.
+# BEFORE: main eab96c82 + the six trial switches (beam_trial, grab_charge, ballistic_shots, flee_rules, landmark_swing, beam_segments, by Tools'
+# trial-switches applyRows). AFTER: the same + docs/architecture/pending/stream-carve/ (stream-carve.patch, then Encounter's grant; both apply on
+# eab96c82). Both + a scratch capture scene "waveread" in render/tools/flash_capture.gd (scratch trees only): qa/godot/wave_read.gd's match, the
+# hub's setup, no intro, the computer at Medium, the default arm, nothing staged. Web exports clean; captures 16:03-16:20 on the EP's "PC free", one
+# at a time, below normal; no clip starved or refused.
+
+## The scene plays wave_read's match (wave_probe.gd: the sim run wave_read's way against the game's main through the hook, at the EP's ticks)
+## scb seed 1012
+WAVE_PROBE seed 1012 direct t960 x 76781.476, 76294.269  y 1386.171, 1809.063  beams [stream]
+WAVE_PROBE seed 1012 direct t990 x 76781.476, 76294.372  y 1386.171, 1809.745  beams [stream]
+WAVE_PROBE seed 1012 direct t1020 x 76781.476, 76294.384  y 1386.171, 1809.831  beams [stream, stream]
+WAVE_PROBE seed 1012 hook   t960 x 76781.476, 76294.269  y 1386.171, 1809.063  beams [stream] (same)
+WAVE_PROBE seed 1012 hook   t990 x 76781.476, 76294.372  y 1386.171, 1809.745  beams [stream] (same)
+WAVE_PROBE seed 1012 hook   t1020 x 76781.476, 76294.384  y 1386.171, 1809.831  beams [stream, stream] (same)
+WAVE_PROBE seed 1012: 3 of 3 ticks the same both ways
+## scb seed 1009
+WAVE_PROBE seed 1009 direct t640 x 76951.080, 76877.007  y 1314.826, 1325.395  beams [stream]
+WAVE_PROBE seed 1009 direct t670 x 76917.518, 77034.966  y 1366.311, 1346.513  beams []
+WAVE_PROBE seed 1009 direct t700 x 76891.611, 77518.293  y 1349.300, 1155.753  beams []
+WAVE_PROBE seed 1009 hook   t640 x 76951.080, 76877.007  y 1314.826, 1325.395  beams [stream] (same)
+WAVE_PROBE seed 1009 hook   t670 x 76917.518, 77034.966  y 1366.311, 1346.513  beams [] (same)
+WAVE_PROBE seed 1009 hook   t700 x 76891.611, 77518.293  y 1349.300, 1155.753  beams [] (same)
+WAVE_PROBE seed 1009: 3 of 3 ticks the same both ways
+## scb seed 1005
+WAVE_PROBE seed 1005 direct t1700 x 77608.252, 77666.252  y 1438.733, 1438.733  beams [stream]
+WAVE_PROBE seed 1005 direct t1725 x 77608.252, 77415.605  y 1438.733, 1379.602  beams [stream]
+WAVE_PROBE seed 1005 direct t1750 x 77541.893, 77225.745  y 1397.707, 1386.698  beams []
+WAVE_PROBE seed 1005 hook   t1700 x 77608.252, 77666.252  y 1438.733, 1438.733  beams [stream] (same)
+WAVE_PROBE seed 1005 hook   t1725 x 77608.252, 77415.605  y 1438.733, 1379.602  beams [stream] (same)
+WAVE_PROBE seed 1005 hook   t1750 x 77541.893, 77225.745  y 1397.707, 1386.698  beams [] (same)
+WAVE_PROBE seed 1005: 3 of 3 ticks the same both ways
+## sca seed 1012
+WAVE_PROBE seed 1012 direct t960 x 76781.476, 76294.269  y 1386.171, 1809.063  beams [stream]
+WAVE_PROBE seed 1012 direct t990 x 76781.476, 76294.372  y 1386.171, 1809.745  beams [stream]
+WAVE_PROBE seed 1012 direct t1020 x 76781.476, 76294.384  y 1386.171, 1809.831  beams [stream, stream]
+WAVE_PROBE seed 1012 hook   t960 x 76781.476, 76294.269  y 1386.171, 1809.063  beams [stream] (same)
+WAVE_PROBE seed 1012 hook   t990 x 76781.476, 76294.372  y 1386.171, 1809.745  beams [stream] (same)
+WAVE_PROBE seed 1012 hook   t1020 x 76781.476, 76294.384  y 1386.171, 1809.831  beams [stream, stream] (same)
+WAVE_PROBE seed 1012: 3 of 3 ticks the same both ways
+## sca seed 1009
+WAVE_PROBE seed 1009 direct t640 x 76951.080, 76877.007  y 1314.826, 1325.395  beams [stream]
+WAVE_PROBE seed 1009 direct t670 x 76917.518, 77034.966  y 1366.311, 1346.513  beams []
+WAVE_PROBE seed 1009 direct t700 x 76891.611, 77518.293  y 1349.300, 1154.714  beams []
+WAVE_PROBE seed 1009 hook   t640 x 76951.080, 76877.007  y 1314.826, 1325.395  beams [stream] (same)
+WAVE_PROBE seed 1009 hook   t670 x 76917.518, 77034.966  y 1366.311, 1346.513  beams [] (same)
+WAVE_PROBE seed 1009 hook   t700 x 76891.611, 77518.293  y 1349.300, 1154.714  beams [] (same)
+WAVE_PROBE seed 1009: 3 of 3 ticks the same both ways
+## sca seed 1005
+WAVE_PROBE seed 1005 direct t1700 x 77608.252, 77666.252  y 1438.733, 1438.733  beams [stream]
+WAVE_PROBE seed 1005 direct t1725 x 77608.252, 77415.605  y 1438.733, 1379.602  beams [stream]
+WAVE_PROBE seed 1005 direct t1750 x 77541.893, 77225.745  y 1397.707, 1386.698  beams []
+WAVE_PROBE seed 1005 hook   t1700 x 77608.252, 77666.252  y 1438.733, 1438.733  beams [stream] (same)
+WAVE_PROBE seed 1005 hook   t1725 x 77608.252, 77415.605  y 1438.733, 1379.602  beams [stream] (same)
+WAVE_PROBE seed 1005 hook   t1750 x 77541.893, 77225.745  y 1397.707, 1386.698  beams [] (same)
+WAVE_PROBE seed 1005: 3 of 3 ticks the same both ways
+
+## Readings of (2), seed 1009 ticks 581-760 (180 frames), each at 960x540 and 1024x768, each read at scale 1 and 2 (worst of 4)
+   s2_scb_reduced scale 1: s2_scb_reduced (reduced)      180   960x540      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_scb_reduced scale 2: s2_scb_reduced (reduced)      180   480x270      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_scb_reduced_1024 scale 1: s2_scb_reduced_1024 (reduced)    180  1024x768      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_scb_reduced_1024 scale 2: s2_scb_reduced_1024 (reduced)    180   512x384      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_scb_normal scale 1: s2_scb_normal                 180   960x540      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_scb_normal scale 2: s2_scb_normal                 180   480x270      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_scb_normal_1024 scale 1: s2_scb_normal_1024            180  1024x768      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_scb_normal_1024 scale 2: s2_scb_normal_1024            180   512x384      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_sca_reduced scale 1: s2_sca_reduced (reduced)      180   960x540      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_sca_reduced scale 2: s2_sca_reduced (reduced)      180   480x270      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_sca_reduced_1024 scale 1: s2_sca_reduced_1024 (reduced)    180  1024x768      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_sca_reduced_1024 scale 2: s2_sca_reduced_1024 (reduced)    180   512x384      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_sca_normal scale 1: s2_sca_normal                 180   960x540      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_sca_normal scale 2: s2_sca_normal                 180   480x270      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_sca_normal_1024 scale 1: s2_sca_normal_1024            180  1024x768      0.5    0       0.5      0.5     0/1     0  PASS
+   s2_sca_normal_1024 scale 2: s2_sca_normal_1024            180   512x384      0.5    0       0.5      0.5     0/1     0  PASS
+# Every one of the 16 readings is 0.5, PASS: BEFORE and AFTER, reduced and normal.
+
+## Frames, BEFORE against AFTER
+## frames s1_scb against s1_sca: 58 of 60 frames differ at all
+## frames s3_scb against s3_sca: 18 of 60 frames differ at all
+## frames s2_scb_reduced against s2_sca_reduced: 135 of 180 frames differ at all
+## frames s2_scb_normal against s2_sca_normal: 135 of 180 frames differ at all
+# (1) seed 1012 ticks 961-1020: from 962 the stream's carry-on breaks the houses at the lower right (more debris, a broken facade); the share
+#     of the frame that differs grows from 0.3 % at 970 to 3.9 % at 990 and 5.9 % by 1010.
+# (2) seed 1009 ticks 581-760: from 625 the bent stream breaks more of the houses in its path (shards, a broken wall), up to 5.2 % of the frame
+#     at 652; the groove reads the same.
+# (3) seed 1005 ticks 1696-1755: identical but for a few specks (at most 0.01 % of the frame, 18 of 60 frames). The held stream's impact and its
+#     dust are off the frame's right edge in this window (the game's own camera), so the pair shows the stream and the groove as the same, not
+#     the dust itself.
+
+## Pictures (git-ignored, to the EP), labelled BEFORE | AFTER, Reduce flashing on, 960x540: docs/rendering/img/sizes/stream-carve/
+# 1-seed1012-t990-steady-carry-on.png; 2a-seed1009-t640-bent-sweep.png; 2b-seed1009-t652-bent-sweep.png; 2c-seed1009-t670.png;
+# 2d-seed1009-t700.png; 3-seed1005-t1725-held-impact.png; 3-seed1005-after-strip-1696-1755.png (AFTER only, the window's frames).
