@@ -2,6 +2,10 @@
 
 Owner: Simulation and Engine. Nothing in this folder is run by CI, the validator, the sim or Godot (`docs/` is hidden from Godot). It holds slices that are built and proven in a scratch copy and wait for the sim slot.
 
+**Parked 2026-11-30, waiting for the EP:**
+- **`stream-carve/`**: with `beam_segments` on, the stream carves and damages buildings as the straight beam does, along its bent path. It comes with Encounter's `beam.gd` grant. Its gate is green, the golden is unchanged, and the look gate was accepted.
+- **`length-l4/`**: `wearPerDamage` 225 to 250, after `flee-wind/length-proposed.patch`. It's for golden window 3, and it moves the golden.
+
 **Landed in the Sunday batch (4890bdd9), their folders deleted:** `power-travel/` (a setup's `"travel"`, with Netcode's and Tools' grants and the stance-freeze doc lines) and `power-page/` (Tools' page lines: the model on for the page, and the travel slider).
 
 **Landed in 23f4848b (wave 1 balance, gate s462), with Tools' grant:** flee-wind's R2 (`stamina.openPerSec` 4) and R3 (`restDelaySec` 1.5), behind the flee switch; the golden didn't move.

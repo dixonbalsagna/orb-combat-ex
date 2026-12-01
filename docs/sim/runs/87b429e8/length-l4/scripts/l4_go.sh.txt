@@ -1,0 +1,32 @@
+#!/bin/sh
+# l4_go.sh <scratchpad>: length lever L4 (wearPerDamage 225 -> 250) on top of length-proposed (L1 + L3), main 87b429e8. One Godot job at a time
+# (two Windows processes), below normal, a fresh data folder each run:
+#   the golden on sl4a (main + length-proposed) and sl4b (+ L4), and what L4 moves (golden_moves.py);
+#   the rough length read: Medium and Hard, seeds 1001-1004 in the default and the swap arm (8 a cell), switches off (sl4b) and QA's five on (sl4bon).
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"
+O="$NS/l4o"
+mkdir -p "$O"
+for t in sl4a sl4b; do
+  cd "$NS/$t" || exit 1
+  export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+  s=$(date +%s); timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden_$t.txt" 2>&1
+  echo "golden $t: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/golden_$t.txt"); $(grep 'wrote res://' "$O/golden_$t.txt" | cut -c1-100)"
+  cp sim/core/test/golden.json "$O/golden_$t.json"
+done
+git -C "/c/Users/<user>/Documents/Claude Proj/Breakers-Like" show 87b429e8:sim/core/test/golden.json > "$O/golden_main.json"
+python -I "$NS/kick/golden_moves.py" "$O/golden_sl4a.json" "$O/golden_sl4b.json" > "$O/moves_l4_vs_a.txt"
+python -I "$NS/kick/golden_moves.py" "$O/golden_main.json" "$O/golden_sl4a.json" > "$O/moves_a_vs_main.txt"
+python -I "$NS/kick/golden_moves.py" "$O/golden_main.json" "$O/golden_sl4b.json" > "$O/moves_b_vs_main.txt"
+echo "moves written"
+for cell in "sl4b medium off" "sl4b hard off" "sl4bon medium on" "sl4bon hard on"; do
+  set -- $cell
+  cd "$NS/$1" || exit 1
+  export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+  for arm in default swap; do
+    timeout 3600 bash tools/godot-run.sh --headless --path . --script res://qa/godot/wave_read.gd -- 4 1001 --level="$2" --arm="$arm" --wall=900 > "$O/len_$2_$3_$arm.out" 2>&1
+    echo "length $2 $3 $arm: exit $?; $(grep -c '^WAVE ' "$O/len_$2_$3_$arm.out") matches; script errors $(grep -c 'SCRIPT ERROR' "$O/len_$2_$3_$arm.out")"
+  done
+done
+echo "l4 go done"

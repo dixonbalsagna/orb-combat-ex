@@ -1,0 +1,39 @@
+"""l4_len_sum.py <dir>: L4's rough length read, from wave_read.gd's WAVE lines in <dir>/len_<level>_<switches>_<arm>.out.
+Per level and switches (both arms, 8 matches): every length, the median, the 10th percentile (nearest rank), how each ended
+(KO, time cap, walled), and Game Design's rows: median 360 to 480 s, 10th percentile at least 300 s."""
+import json
+import math
+import os
+import statistics
+import sys
+
+d = sys.argv[1]
+cells = {}
+for name in sorted(os.listdir(d)):
+    if not (name.startswith("len_") and name.endswith(".out")):
+        continue
+    _, level, sw, arm = name[:-4].split("_")
+    with open(os.path.join(d, name), encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if line.startswith("WAVE {"):
+                w = json.loads(line[5:])
+                if "T" in w and "seed" in w:
+                    cells.setdefault((level, sw), []).append((arm, w))
+
+for level in ("medium", "hard"):
+    for sw in ("off", "on"):
+        ws = cells.get((level, sw), [])
+        if not ws:
+            print("%s, switches %s: no matches" % (level, sw))
+            continue
+        T = sorted(float(w["T"]) for _, w in ws)
+        med = statistics.median(T)
+        p10 = T[max(0, math.ceil(0.10 * len(T)) - 1)]
+        ko = sum(1 for _, w in ws if w.get("ko"))
+        cap = sum(1 for _, w in ws if w.get("timeCap"))
+        walled = sum(1 for _, w in ws if w.get("walled"))
+        rows = "median %s, 10th %s" % ("IN" if 360.0 <= med <= 480.0 else ("OVER" if med > 480.0 else "UNDER"),
+                                       "ok" if p10 >= 300.0 else "UNDER")
+        print("%s, switches %s: %d matches; median %.0f s, 10th percentile %.0f s; KO %d, time cap %d, walled %d; rows: %s"
+              % (level, sw, len(T), med, p10, ko, cap, walled, rows))
+        print("    lengths: %s" % ", ".join("%.0f" % t for t in T))

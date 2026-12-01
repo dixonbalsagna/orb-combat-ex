@@ -1,0 +1,26 @@
+#!/bin/sh
+# l4_w2.sh <scratchpad>: L4's golden on window 2's tree (w2ep: 9822a08f + the six, whose golden is the certified target 7790cd69). w2ep's
+# wounds.json is sl4a's (length-proposed), so sl4b's (+ L4) goes in for one golden run; then both files are put back from copies and checked.
+# Then l4_go.sh. One Godot job at a time, below normal, a fresh data folder.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"
+O="$NS/l4o"
+mkdir -p "$O"
+W="$NS/w2ep"
+cmp -s "$W/data/fight/wounds.json" "$NS/sl4a/data/fight/wounds.json" || { echo "w2ep's wounds.json is not sl4a's: stop"; exit 1; }
+cp "$W/data/fight/wounds.json" "$O/w2ep_wounds.keep"
+cp "$W/sim/core/test/golden.json" "$O/golden_w2target.json"
+cp "$NS/sl4b/data/fight/wounds.json" "$W/data/fight/wounds.json"
+cd "$W" || exit 1
+export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+s=$(date +%s); timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden_w2l4.txt" 2>&1
+echo "golden w2ep+L4: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/golden_w2l4.txt"); $(grep 'wrote res://' "$O/golden_w2l4.txt" | cut -c1-100)"
+cp sim/core/test/golden.json "$O/golden_w2l4.json"
+cp "$O/w2ep_wounds.keep" "$W/data/fight/wounds.json"
+cp "$O/golden_w2target.json" "$W/sim/core/test/golden.json"
+cmp -s "$W/data/fight/wounds.json" "$NS/sl4a/data/fight/wounds.json" && echo "  w2ep's wounds.json put back" || echo "  w2ep's wounds.json NOT put back"
+echo "  w2ep's golden put back: sha256 $(sha256sum < "$W/sim/core/test/golden.json" | cut -c1-16)"
+python -I "$NS/kick/golden_moves.py" "$O/golden_w2target.json" "$O/golden_w2l4.json" > "$O/moves_l4_vs_w2target.txt"
+echo "  L4 on window 2's target: $(grep -c '' "$O/moves_l4_vs_w2target.txt") lines of moves"
+sh "$NS/l4_go.sh" "$NS"
