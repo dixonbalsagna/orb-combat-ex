@@ -1,0 +1,15 @@
+beam-width scene check (docs/perf/tools/beam-width/scene_check.gd), headless, trees at eab96c82 with beam_trial on. Both arms must show the same tick and gameplay hash; 'halves' is BeamView's drawn body half-width.
+
+== park (VFX's beam-width applied)
+bwflight gap 3000 straight: apart=3000 ready=true tick=189 fired=169 space=true stream=false clash=false beams=[[6, 170.0, 0.37, 0.85, 7776.0, false]] halves=[176.0] views=1 drawn=[true] hash={ "gameplay": "5349d9d540e6c35f" }
+bwstruggle gap 6000 straight: apart=6000 ready=true tick=265 fired=169 space=true stream=false clash=true beams=[[6, 170.0, 1.48, 1.0, 8892.0, false], [1, 45.0, 1.12, 1.0, 4200.0, false]] halves=[176.0, 176.0] views=1 drawn=[true] hash={ "gameplay": "003229b3b742effd" }
+bwflight gap 3000 stream: apart=3000 ready=true tick=189 fired=169 space=true stream=true clash=false beams=[[6, 170.0, 0.37, 0.65, 10200.0, true]] halves=[176.0] views=1 drawn=[true] hash={ "gameplay": "9bb75cbf1d7a050a" }
+bwstruggle gap 6000 stream: apart=6000 ready=true tick=265 fired=169 space=true stream=true clash=true beams=[[6, 170.0, 1.48, 0.68, 10200.0, true], [1, 45.0, 1.12, 0.02, 4200.0, true]] halves=[176.0, 176.0] views=1 drawn=[true] hash={ "gameplay": "678a1f13ea02923e" }
+bwflight gap 3000 straight hidden: apart=3000 ready=true tick=189 fired=169 space=true stream=false clash=false beams=[[6, 170.0, 0.37, 0.85, 7776.0, false]] halves=[176.0] views=1 drawn=[false] hash={ "gameplay": "5349d9d540e6c35f" }
+
+== main
+bwflight gap 3000 straight: apart=3000 ready=true tick=189 fired=169 space=true stream=false clash=false beams=[[6, 170.0, 0.37, 0.85, 7776.0, false]] halves=[51.8] views=1 drawn=[true] hash={ "gameplay": "5349d9d540e6c35f" }
+bwstruggle gap 6000 straight: apart=6000 ready=true tick=265 fired=169 space=true stream=false clash=true beams=[[6, 170.0, 1.48, 1.0, 8892.0, false], [1, 45.0, 1.12, 1.0, 4200.0, false]] halves=[53.1, 51.0] views=1 drawn=[true] hash={ "gameplay": "003229b3b742effd" }
+bwflight gap 3000 stream: apart=3000 ready=true tick=189 fired=169 space=true stream=true clash=false beams=[[6, 170.0, 0.37, 0.65, 10200.0, true]] halves=[51.8] views=1 drawn=[true] hash={ "gameplay": "9bb75cbf1d7a050a" }
+bwstruggle gap 6000 stream: apart=6000 ready=true tick=265 fired=169 space=true stream=true clash=true beams=[[6, 170.0, 1.48, 0.68, 10200.0, true], [1, 45.0, 1.12, 0.02, 4200.0, true]] halves=[53.1, 51.0] views=1 drawn=[true] hash={ "gameplay": "678a1f13ea02923e" }
+bwflight gap 3000 straight hidden: apart=3000 ready=true tick=189 fired=169 space=true stream=false clash=false beams=[[6, 170.0, 0.37, 0.85, 7776.0, false]] halves=[51.8] views=1 drawn=[false] hash={ "gameplay": "5349d9d540e6c35f" }
