@@ -1,0 +1,13 @@
+diff --git a/C:/Users/<user>/Documents/Claude Proj/Breakers-Like/docs/sim/runs/c7fe144f/window2-target/golden-target.json b/C:/Users/<user>/Documents/Claude Proj/Breakers-Like/docs/sim/runs/9822a08f/window2-target/golden-target.json
+index a6ef7156..3817d5b2 100644
+--- a/C:/Users/<user>/Documents/Claude Proj/Breakers-Like/docs/sim/runs/c7fe144f/window2-target/golden-target.json	
++++ b/C:/Users/<user>/Documents/Claude Proj/Breakers-Like/docs/sim/runs/9822a08f/window2-target/golden-target.json	
+@@ -13797,7 +13797,7 @@
+    "seed": 11,
+    "cap": 43200,
+    "ticks": 42499,
+-   "light": "87eec177dcb46459",
++   "light": "42ea0f93b313004f",
+    "checkpoints": [
+     "c0bf9bd143fb207d:8d548a45c9362954:2d8f73acd2d0aedd",
+     "53aad35acb22520e:8b7855207cc07291:fa36cf3874b3b7cf",

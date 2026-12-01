@@ -1,0 +1,25 @@
+#!/bin/sh
+# w2_recert.sh <scratchpad>: window 2's target re-certified on 9822a08f + the six pieces (w2ep, a copy of the EP's gate tree, checked to hold
+# exactly the six). The golden from a fresh data folder (cold), then again in the same folder (warm): one file?; its moves against 72863662;
+# parity through gate.mjs against it. One Godot job at a time, below normal.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"
+O="$NS/w2r"
+mkdir -p "$O"
+cd "$NS/w2ep" || exit 1
+cp sim/core/test/golden.json "$O/golden_72863662.json"
+export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+s=$(date +%s); timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden_cold.txt" 2>&1; echo "golden cold: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/golden_cold.txt")"
+cp sim/core/test/golden.json "$O/golden_cold.json"
+s=$(date +%s); timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden_warm.txt" 2>&1; echo "golden warm (the same data folder): exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/golden_warm.txt")"
+cp sim/core/test/golden.json "$O/golden_warm.json"
+cmp -s "$O/golden_cold.json" "$O/golden_warm.json" && echo "  cold then warm: ONE file" || echo "  cold then warm: the files DIFFER"
+echo "  sha256 $(sha256sum < "$O/golden_cold.json" | cut -c1-64)"
+python -I "$NS/kick/golden_moves.py" "$O/golden_72863662.json" "$O/golden_cold.json" > "$O/moves_vs_72863662.txt"
+git diff --no-index --no-color "$O/golden_72863662.json" "$O/golden_cold.json" | grep "^[-+] " | cut -c1-200 > "$O/lines_vs_72863662.txt"
+echo "  lines changed against 72863662: $(wc -l < "$O/lines_vs_72863662.txt")"
+export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+s=$(date +%s); node tools/gate.mjs -- bash tools/godot-run.sh --path . --script res://sim/core/tools/parity.gd > "$O/parity.txt" 2>&1; echo "parity against it: exit $? in $(( $(date +%s) - s )) s; rows ok $(grep -c '^ok' "$O/parity.txt"), FAIL $(grep -c '^FAIL' "$O/parity.txt"); $(grep 'golden check' "$O/parity.txt" | tail -1 | cut -c1-160)"
+grep -n "^FAIL" "$O/parity.txt" | head -6 | cut -c1-240
+echo "w2 recert done"

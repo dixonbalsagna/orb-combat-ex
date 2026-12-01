@@ -1,0 +1,32 @@
+#!/bin/sh
+# w2_light.sh <scratchpad>: window 2's light digest on default seed 11 (the EP's gate, 2026-11-30 night). The golden's arena match, tick by tick
+# (kick/w2_light_probe.gd), on A = my w2 (c7fe144f + the pieces, which recorded 72863662) and B = a copy of the EP's w2 (9822a08f + the six);
+# the first tick whose light parts differ, then every feed line and fx event around it on both. One Godot job at a time, below normal,
+# fresh data folders.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"
+O="$NS/w2l"
+mkdir -p "$O"
+EPW="/c/Users/<user>/AppData/Local/Temp/claude/bb5aa63790efa20b/58be913b-344b-4261-8aee-5312524b990e/scratchpad/w2"
+if [ ! -d "$NS/w2ep" ]; then cp -r "$EPW" "$NS/w2ep" && echo "copied the EP's w2 to w2ep"; fi
+for t in w2 w2ep; do cp "$NS/kick/w2_light_probe.gd" "$NS/$t/sim/core/tools/w2_light_probe.gd"; done
+probe() {   # tree tag args...
+  t="$1"; tag="$2"; shift 2
+  cd "$NS/$t" || exit 1
+  export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+  s=$(date +%s); timeout 2400 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/w2_light_probe.gd "$@" > "$O/$tag.txt" 2>&1
+  echo "$tag: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/$tag.txt"); $(grep '^PROBE END' "$O/$tag.txt")"
+}
+probe w2 A
+probe w2ep B
+grep '^L ' "$O/A.txt" > "$O/A.L"; grep '^L ' "$O/B.txt" > "$O/B.L"
+first=$(diff "$O/A.L" "$O/B.L" | grep '^<' | head -1 | cut -d' ' -f3)
+echo "first differing tick: ${first:-none}; differing ticks: $(diff "$O/A.L" "$O/B.L" | grep -c '^<')"
+if [ -n "${first:-}" ]; then
+  probe w2 Aw -- --from=$((first - 3)) --to=$((first + 3))
+  probe w2ep Bw -- --from=$((first - 3)) --to=$((first + 3))
+  grep '^[FX] ' "$O/Aw.txt" > "$O/Aw.FX"; grep '^[FX] ' "$O/Bw.txt" > "$O/Bw.FX"
+  diff "$O/Aw.FX" "$O/Bw.FX" | head -30 | cut -c1-300
+fi
+echo "w2 light done"

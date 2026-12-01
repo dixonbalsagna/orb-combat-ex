@@ -1,0 +1,6 @@
+4,5c4,5
+< F 38221 573.499999999807 | PROTAGONIST SURVIVES | finisher contest, survival chance 37%
+< X 38221 finisher_contest target=0.0 chance=0.37416666666699 survived=true
+---
+> F 38221 573.499999999807 | PROTAGONIST SURVIVES | finisher contest, survival chance 17%
+> X 38221 finisher_contest target=0.0 chance=0.17416666666699 survived=true

@@ -1,0 +1,57 @@
+extends SceneTree
+## w2_light_probe.gd (Simulation's scratch probe for window 2's light digest; not part of any patch):
+##   godot --headless --path <tree> --script res://sim/core/tools/w2_light_probe.gd -- [--from=T --to=T]
+## The golden's default seed 11 arena match (golden_recipes.gd MATCHES[8]) stepped as SimGolden.goldenRun steps it. Each tick: "L <tick>
+## <digest of that tick's light parts>" (time, rng, the fighters' core numbers, feed lines, fx events, as goldenRun folds them). Between --from
+## and --to also each feed line and fx event in full ("F" and "X" lines), so two trees' first difference can be read.
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var from: int = -1
+	var to: int = -1
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--from="):
+			from = int(a.substr(7))
+		elif a.begins_with("--to="):
+			to = int(a.substr(5))
+	var S := SimCore.createSim()   # as golden.gd: no input data loaded
+	var cam := SimCamera.new()
+	SimCore.newMatch(S, 11, {}, {"world": "arena"})
+	var V := SimFxView.new(11)
+	SimGolden.applyArm("default", S.fighters)
+	var whole := SimHash.Hasher.new()
+	var steps: int = 0
+	while steps < 43200 and not (S.game.ko != null and S.game.koT > 3.0):
+		SimCore.step(S, null)
+		cam.camStep(S, S.dt, 1200.0, 700.0)
+		steps += 1
+		var h := SimHash.Hasher.new()
+		for hh in [h, whole]:
+			hh.num(S.T)
+			hh.num(float(S.rng.state_i32()))
+			for f in S.fighters:
+				for k in ["x", "y", "vx", "vy", "hp", "ki", "power", "tier", "stance"]:
+					hh.num(f.get(k))
+				hh.text(f.state)
+			for l in S.out.feed:
+				hh.num(l.t)
+				hh.text(l.tag)
+				hh.text(l.sub)
+			SimHash.hashFx(hh, S.out.fx)
+		print("L %d %s" % [steps, h.hex()])
+		if steps >= from and steps <= to:
+			for l in S.out.feed:
+				print("F %d %s | %s | %s" % [steps, str(l.t), String(l.tag), String(l.sub)])
+			for e in S.out.fx:
+				var parts: Array = []
+				for k in SimHash.FX_FIELDS.get(e.type, []):
+					parts.append("%s=%s" % [k, str(e.get(k))])
+				print("X %d %s %s" % [steps, String(e.type), " ".join(parts)])
+		S.out.feed.clear()
+		V.consume(S, S.out.fx)
+		S.out.fx.clear()
+	print("PROBE END ticks %d light %s" % [steps, whole.hex()])
+	quit()
