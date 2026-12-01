@@ -1,0 +1,2 @@
+01:39:51 import sab exit 0: 0 script errors
+01:42:25 sigafter_probe exit 1 in 152 s (load 31%/46%): PASS  rows: 11 of 11 aftermaths laid by a real beam (clearing, ember, fireLine, flood/sea, flood/waterTable, glaze, heave, part, scree, snowDump, spli

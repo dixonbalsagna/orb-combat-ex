@@ -1,0 +1,1 @@
+gate: <scratch>/g/park/sab/sigafter_probe.txt: no SCRIPT ERROR lines

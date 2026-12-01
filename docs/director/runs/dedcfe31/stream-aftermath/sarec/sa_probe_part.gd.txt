@@ -1,0 +1,113 @@
+# ---------------------------------------------------------------- stream: the beam in space as a stream (stream-aftermath)
+
+## The stick's beam intent at tick t of its hold (holdT ticks, then released), aimed at the rival (beam_segments_check's).
+func _stick(S: SimState, f, o, t: int, holdT: int) -> SimIntent:
+	var a := SimIntent.new()
+	if t > holdT:
+		return a
+	a.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(f.x, o.x) >= 0.0 else SimStrikeRead.LEFT
+	a.rsMask = DirStick.RB
+	a.stanceMask = DirStick.RB
+	a.rsAim = DirBeamSpace.sectorTo(S, f, o)
+	if t == 0:
+		a.rsStart = true
+		a.rsHeld = true
+	elif t < holdT:
+		a.rsHeld = true
+	else:
+		a.rsRelease = true
+	return a
+
+
+## The trial's beam (forced on), stage 3, fired by the stick at x with the stream on or off: the defender on the ground (or over the sea)
+## at x, the attacker above and behind, as _fire places them. Returns its aftermath cues (count, kind, columns, the groove's far end), the
+## end its own state gives at the lay (a stream's first spent segment; the straight beam's line to its length) and the codes laid.
+func _trial(p: Array, x: float, seg: bool) -> Dictionary:
+	var S := SimCore.createSim()
+	var su: Dictionary = _setup(int(p[0]), int(p[1]))
+	su["beamSeg"] = seg
+	SimCore.newMatch(S, 1, {}, su)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for f in S.fighters:
+		f.ai = null
+		f.rush = null
+		f.act.v2 = true
+		f.hp = 100000.0
+		f.ki = 100.0
+		f.tier = 4.0
+		if "power" in f:
+			f.power = 100.0
+	var g: float = WorldTerrain.groundY(S, x)
+	var dy: float = maxf(g, WorldWater.surfaceAt(S, x)) + 2.0
+	if WorldBiomes.fineNameAt(x) == "ocean" and WorldWater.surfaceAt(S, x) > g:
+		dy += 400.0
+	var ax: float = SimWrap.wrap(x - 900.0)
+	for _k in range(40):
+		A.x = ax
+		A.y = dy + 700.0
+		D.x = x
+		D.y = dy
+		for f in S.fighters:
+			f.vx = 0.0
+			f.vy = 0.0
+			f.state = "free"
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+	S.out.fx.clear()
+	S.out.feed.clear()
+	var holdT: int = int(DirBeamMove.cfg().stageTicks[2]) + 2
+	var r := {"cues": 0, "kind": "", "n": 0, "x1": NAN, "end": NAN, "segs": false, "fired": false, "codes": {}}
+	for t in range(holdT + 240):
+		SimCore.step(S, [_stick(S, A, D, t, holdT), SimIntent.new()])
+		var b = DirSigAfter._main(S, A)
+		if b != null:
+			r.fired = true
+			r.segs = bool(r.segs) or bool(b.segOn)
+		for e in S.out.fx:
+			if String(e.type) == "cue" and String(e.kind) == "aftermath":
+				r.cues = int(r.cues) + 1
+				r.kind = String(e.text)
+				r.n = int(e.n)
+				r.x1 = float(e.x1)
+				if b != null:
+					r.end = SimWrap.wrap(b.ox + b.segThru[1] * b.segThru[3]) if b.segOn else SimWrap.wrap(b.ox + b.ux * b.len)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		for i in range(S.aftermath.size()):   # every tick, as _fire reads it: some kinds fade (the sea closes, a floe's lead, the snow)
+			if S.aftermath[i] != 0:
+				r.codes[S.aftermath[i]] = 1
+		if S.game.ko != null:
+			break
+	SimCore.dispose(S)
+	return r
+
+
+## With the stream on, the trial's beam over each row lays its aftermath once, when its first segment is spent, from the muzzle to where
+## that segment stopped; the straight trial beam (the stream off) over the same ground lays the same kind, and the same of its codes, on about
+## the same groove. (A split cuts the floe under the defender's column: where neither beam finds him on one, neither cuts it.)
+func _stream(want: Array, at: Dictionary, rows: Dictionary) -> void:
+	_on(true)
+	DirBeamSpace.setForce(1)
+	var bad: Array = []
+	var told: Array = []
+	for k in want:
+		if not at.has(k):
+			continue
+		var kind: String = String(rows[k].aftermath.kind)
+		var st: Dictionary = _trial(at[k], float(at[k][2]), true)
+		var pl: Dictionary = _trial(at[k], float(at[k][2]), false)
+		var hit: bool = true   # the stream lays what the straight trial beam lays: the same of the kind's codes, both ways
+		for c in CODES[kind]:
+			hit = hit and st.codes.has(c) == pl.codes.has(c)
+		var dx: float = absf(SimWrap.sdx(float(st.x1), float(pl.x1))) if not is_nan(float(st.x1)) and not is_nan(float(pl.x1)) else INF
+		var good: bool = bool(st.segs) and int(st.cues) == 1 and st.kind == kind and int(st.n) > 0 and hit and absf(SimWrap.sdx(float(st.x1), float(st.end))) < 1.0 \
+			and not bool(pl.segs) and int(pl.cues) == 1 and pl.kind == kind and dx <= 3.0 * SimBeamSeg.GRID
+		told.append("%s %s: stream %d cue(s) %s over %d columns, the straight beam %d %s over %d, ends %.0f apart" % [k, kind, int(st.cues),
+			(st.kind if st.kind != "" else "none"), int(st.n), int(pl.cues), (pl.kind if pl.kind != "" else "none"), int(pl.n), dx])
+		if not good:
+			bad.append(k)
+	ok(bad.is_empty() and not told.is_empty(), "stream: with the stream on, the trial's beam lays its row's aftermath once, at its first spent segment, from the muzzle to where it stopped; the straight beam lays the same kind and codes within %.0f of it (%s)%s" % [
+		3.0 * SimBeamSeg.GRID, "; ".join(told), ("" if bad.is_empty() else "; FAILED: " + ", ".join(bad))])
+	DirBeamSpace.setForce(-1)
+
+

@@ -1,0 +1,4 @@
+01:39:42 import sa2 exit 0: 0 script errors
+01:42:16 sigafter_probe exit 1 in 152 s (load 34%/54%): PASS  rows: 11 of 11 aftermaths laid by a real beam (clearing, ember, fireLine, flood/sea, flood/waterTable, glaze, heave, part, scree, snowDump, spli
+01:43:11 beam_segments exit 0 in 54 s (load 56%/46%): BEAM SEGMENTS: 0 check(s) failed
+01:57:44 parity exit 0 in 871 s (load 25%/36%): golden check passed
