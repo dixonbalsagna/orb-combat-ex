@@ -1,0 +1,29 @@
+# Stretch 5, the crater-bowl trial (Rendering, 2026-12-01, the EP's go after stretch5-scenery.txt): a reading only, no look decision.
+# The lever (scratch, 46 lines, sha1 d46c9159, cut on 3c783a0f; it applies on main fa1e0874 too): under PaneWorld.flash_calm only (reduced motion
+# or Reduce flashing, on by default), a crater's tones (walls, rings, lip and floor alike) go CALM_BOWL 0.6 of the way toward the ground's own
+# colour at that pixel (terrain.gdshaderinc: earth = mix(earth, c, bowl_calm), just before the bowl replaces the ground). One value; the rings keep
+# their order and hard edges (docs/art/crater-look.md), only nearer the ground. Set by PlanetView.set_calm on the terrain material; the tile ground
+# copies it. Headless, main's own main under the default Reduce: bowl_calm 0.6.
+
+## Stretch 5 (match-flash-read as stretch5-scenery.txt: prepared headless, captured 11:15-11:23, one browser, nothing else capturing; the match
+## replays and the page's state at 8640 equals the headless replay's, 6fa1d614d090dd73). Primary / area threshold 15% lower / two-second memory:
+| build      | 960x540 s1      | 960x540 s2      | 1024x768 s1     | 1024x768 s2     |
+| base       | 4 / 4 / 4       | 4 / 4 / 4       | 3.5 / 4 / 3.5   | 3.5 / 4 / 3.5   |
+| bowl 0.6   | 3.5 / 3.5 / 3.5 | 3.5 / 3.5 / 3.5 | 3.5 / 3.5 / 3.5 | 3.5 / 3.5 / 3.5 |
+# Lower by half a step at the primary size and in the 1024x768 area reading; still over 3. 179 of 351 frames differ from the base, up to 8 % of
+# the frame. The worst second moves to about 8523-8573.
+# Events, 960x540 s1, 8500-8620: base 8519+ 8523- 8527- 8534+ 8539- 8545+ 8556- 8564+ 8572- 8583+ 8588- 8604+ 8605-
+#                                 bowl 8519+ 8523- 8527- 8534+ 8539- 8545+ 8556- 8564+ 8573- 8586- 8603+ 8605- 8609+
+# The bowl coming into view at 8583 is gone and 8588 is 8586. The six events 8534-8572 are unchanged: they are not crater bowls, so the bowl is
+# only part of stretch 5.
+
+## Rushcity, reduced: run-pixels worst of 4, the nightly's window (ticks 641-880), main fa1e0874, base and with the trial, one capture at a time
+# base: FAIL, primary 4, area-15% 4, two-second 2.5 (960x540 2.5 PASS at both scales; 1024x768 4)
+# bowl: FAIL, primary 4, area-15% 4, two-second 2.5, the same at every reading. 0 of 240 frames differ at either size: no crater bowl is in this window.
+
+## The look (labelled BEFORE | AFTER, Reduce on, the same tick)
+# docs/rendering/img/stretch5-bowl/ (no fighter in them): bowl-crop-t8583-before-after.png, bowl-crop-t8578-before-after.png (2x, pane 1's lower right).
+# docs/rendering/img/sizes/stretch5/bowl-pane1-t8583-before-after.png (git-ignored: it shows a fighter): the whole of pane 1.
+# BEFORE, the bowl is a dark-brown hole with its two rings. AFTER, at 0.6, it is a faint olive outline on the grass: the rings are still there but
+# barely read, and it no longer reads clearly as a hole. Part of that is hue: it moves toward the grass's green as well as its brightness. A softer
+# share, or one that moves only the brightness and keeps the earth's hue, would read more as a crater, and would likely buy less than this half step.
