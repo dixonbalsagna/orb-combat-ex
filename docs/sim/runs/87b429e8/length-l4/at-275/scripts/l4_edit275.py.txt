@@ -1,0 +1,12 @@
+# l4_edit275.py <tree>: length lever L4 pulled to 275 (Game Design's wave 1 balance read, section 6 item 1, "Pulled: 275 now"):
+# data/fight/wounds.json wearPerDamage 250 -> 275 on a tree that has L4 at 250 (l4_edit.py), with its note.
+import sys
+p = sys.argv[1] + '/data/fight/wounds.json'
+s = open(p, encoding='utf-8', newline='').read()
+a = '''  "wearPerDamage": 250.0,
+  "_wearPerDamage": "250 (Game Design's wave 1 balance read, docs/design/wave1-balance-read.md section 6 item 1, 2026-11-30: length lever L4, on top of L1 and L3, overtime from 6:00 at 0.40 and breath 60; its rows a median of 360 to 480 s at Medium and Hard with the trial switches off and on, and a 10th percentile of at least 300 s; the next step 275 if the medians stay over). It was 225. Before that: 330 (Game Design, 2026-10-05,'''
+b = '''  "wearPerDamage": 275.0,
+  "_wearPerDamage": "275 (Game Design's wave 1 balance read, docs/design/wave1-balance-read.md section 6 item 1, 2026-11-30: length lever L4, on top of L1 and L3, overtime from 6:00 at 0.40 and breath 60; pulled to 275 after Simulation's rough read at 250, 8 a cell, medians 492 to 559 s, all over 480; its rows a median of 360 to 480 s at Medium and Hard with the trial switches off and on, and a 10th percentile of at least 300 s; the next step 300 if a median stays over 480 with the floor holding). It was 225 (250 was read, not landed). Before that: 330 (Game Design, 2026-10-05,'''
+assert s.count(a) == 1, 'not the 250 L4 text'
+open(p, 'w', encoding='utf-8', newline='').write(s.replace(a, b))
+print('L4: wearPerDamage 275 in ' + sys.argv[1])

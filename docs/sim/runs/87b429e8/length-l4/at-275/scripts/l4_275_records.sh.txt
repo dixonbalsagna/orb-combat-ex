@@ -1,0 +1,24 @@
+#!/bin/sh
+# l4_275_records.sh <scratchpad>: L4 at 275's patch into the park (beside 250's) and its run records into
+# docs/sim/runs/87b429e8/length-l4/at-275/, paths scrubbed. Copies only.
+set -u
+NS="${1:?scratchpad}"
+R="/c/Users/<user>/Documents/Claude Proj/Breakers-Like"
+P="$R/docs/architecture/pending/length-l4"
+D="$R/docs/sim/runs/87b429e8/length-l4/at-275"
+O="$NS/l4p"
+mkdir -p "$D/golden" "$D/length" "$D/scripts"
+cp "$NS/scp/length-l4-275.patch" "$P/length-l4-275.patch"
+echo "275 patch: sha1 $(sha1sum < "$P/length-l4-275.patch" | cut -c1-40), sha256 $(sha256sum < "$P/length-l4-275.patch" | cut -c1-64), $(wc -l < "$P/length-l4-275.patch") lines"
+grep -v "^warning: in the working copy" "$NS/l4p.log" > "$D/l4p.log"
+for f in golden_w2l4.txt golden_sl4b.txt moves_l4_vs_w2target.txt moves_l4_vs_a.txt moves_b_vs_main.txt; do cp "$O/$f" "$D/golden/$f"; done
+for f in golden_w2target.json golden_w2l4.json golden_main.json golden_sl4a.json golden_sl4b.json; do echo "$f sha256 $(sha256sum < "$O/$f" | cut -c1-64)"; done > "$D/golden/sha256.txt"
+cat "$D/golden/sha256.txt"
+python -I "$NS/kick/l4_len_sum.py" "$O" > "$D/length/summary.txt"
+cp "$O/brink_cmp.txt" "$D/length/brink-250-vs-275.txt"
+for f in "$O"/len_*.out; do grep "^WAVE {" "$f" > "$D/length/$(basename "$f" .out).txt"; done
+for f in l4_275.sh l4_275_records.sh; do cp "$NS/$f" "$D/scripts/$f.txt"; done
+for f in l4_edit275.py l4_brink_cmp.py; do cp "$NS/kick/$f" "$D/scripts/$f.txt"; done
+find "$D" "$P" -type f | sort > "$NS/l4p_records.list"
+tr '\n' '\0' < "$NS/l4p_records.list" | xargs -0 python -I "$NS/kick/scrub_paths.py" | grep -v ": 0 replaced"
+echo "records: $(find "$D" -type f | wc -l) files, $(du -sk "$D" | cut -f1) KB"

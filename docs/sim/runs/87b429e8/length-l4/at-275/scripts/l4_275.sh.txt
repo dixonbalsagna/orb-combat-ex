@@ -1,0 +1,53 @@
+#!/bin/sh
+# l4_275.sh <scratchpad>: length lever L4 at 275 (Game Design pulled it, 2026-11-30). sl4b and sl4bon go from 250 to 275 (kick/l4_edit275.py);
+# the patch is cut from sl4a (main 87b429e8 + length-proposed) to sl4b; then, as l4_w2.sh and l4_go.sh did at 250: the golden on window 2's
+# tree (w2ep with sl4b's wounds.json for one run, both files put back and checked), the golden on sl4b, what moves, and the rough length read
+# (Medium and Hard, seeds 1001-1004 in both arms, switches off on sl4b and QA's five on sl4bon). One Godot job at a time, below normal,
+# a fresh data folder each run. Outputs in l4p/.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"
+O="$NS/l4p"
+mkdir -p "$O" "$NS/scp"
+python -I "$NS/kick/l4_edit275.py" "$NS/sl4b" || exit 1
+cp "$NS/sl4b/data/fight/wounds.json" "$NS/sl4bon/data/fight/wounds.json"
+cd "$NS" || exit 1
+git diff --no-index --no-color sl4a/data/fight/wounds.json sl4b/data/fight/wounds.json | sed -e "s#^diff --git a/sl4a/#diff --git a/#" -e "s# b/sl4b/# b/#" -e "s#^--- a/sl4a/#--- a/#" -e "s#^+++ b/sl4b/#+++ b/#" > "$NS/scp/length-l4-275.patch"
+echo "length-l4-275.patch: $(wc -l < "$NS/scp/length-l4-275.patch") lines, sha1 $(sha1sum < "$NS/scp/length-l4-275.patch" | cut -c1-40)"
+cd "$NS/sl4b" && node tools/validate.js 2>&1 | tail -1
+W="$NS/w2ep"
+cmp -s "$W/data/fight/wounds.json" "$NS/sl4a/data/fight/wounds.json" || { echo "w2ep's wounds.json is not sl4a's: stop"; exit 1; }
+cp "$W/data/fight/wounds.json" "$O/w2ep_wounds.keep"
+cp "$W/sim/core/test/golden.json" "$O/golden_w2target.json"
+cp "$NS/sl4b/data/fight/wounds.json" "$W/data/fight/wounds.json"
+cd "$W" || exit 1
+export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+s=$(date +%s); timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden_w2l4.txt" 2>&1
+echo "golden w2ep+L4 275: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/golden_w2l4.txt"); $(grep 'wrote res://' "$O/golden_w2l4.txt" | cut -c1-100)"
+cp sim/core/test/golden.json "$O/golden_w2l4.json"
+cp "$O/w2ep_wounds.keep" "$W/data/fight/wounds.json"
+cp "$O/golden_w2target.json" "$W/sim/core/test/golden.json"
+cmp -s "$W/data/fight/wounds.json" "$NS/sl4a/data/fight/wounds.json" && echo "  w2ep's wounds.json put back" || echo "  w2ep's wounds.json NOT put back"
+echo "  w2ep's golden put back: sha256 $(sha256sum < "$W/sim/core/test/golden.json" | cut -c1-16)"
+python -I "$NS/kick/golden_moves.py" "$O/golden_w2target.json" "$O/golden_w2l4.json" > "$O/moves_l4_vs_w2target.txt"
+cd "$NS/sl4b" || exit 1
+export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+s=$(date +%s); timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden_sl4b.txt" 2>&1
+echo "golden sl4b (275): exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/golden_sl4b.txt"); $(grep 'wrote res://' "$O/golden_sl4b.txt" | cut -c1-100)"
+cp sim/core/test/golden.json "$O/golden_sl4b.json"
+cp "$NS/l4o/golden_sl4a.json" "$O/golden_sl4a.json"
+cp "$NS/l4o/golden_main.json" "$O/golden_main.json"
+python -I "$NS/kick/golden_moves.py" "$O/golden_sl4a.json" "$O/golden_sl4b.json" > "$O/moves_l4_vs_a.txt"
+python -I "$NS/kick/golden_moves.py" "$O/golden_main.json" "$O/golden_sl4b.json" > "$O/moves_b_vs_main.txt"
+echo "moves written"
+for cell in "sl4b medium off" "sl4b hard off" "sl4bon medium on" "sl4bon hard on"; do
+  set -- $cell
+  cd "$NS/$1" || exit 1
+  export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+  for arm in default swap; do
+    timeout 3600 bash tools/godot-run.sh --headless --path . --script res://qa/godot/wave_read.gd -- 4 1001 --level="$2" --arm="$arm" --wall=900 > "$O/len_$2_$3_$arm.out" 2>&1
+    echo "length $2 $3 $arm: exit $?; $(grep -c '^WAVE ' "$O/len_$2_$3_$arm.out") matches; script errors $(grep -c 'SCRIPT ERROR' "$O/len_$2_$3_$arm.out")"
+  done
+done
+python -I "$NS/kick/l4_len_sum.py" "$O"
+echo "l4 275 done"

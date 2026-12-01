@@ -1,0 +1,8 @@
+medium, switches off: 8 matches; median 483 s, 10th percentile 428 s; KO 8, time cap 1, walled 0; rows: median OVER, 10th ok
+    lengths: 428, 464, 465, 477, 490, 508, 601, 724
+medium, switches on: 8 matches; median 535 s, 10th percentile 364 s; KO 8, time cap 0, walled 0; rows: median OVER, 10th ok
+    lengths: 364, 398, 511, 524, 547, 548, 560, 626
+hard, switches off: 8 matches; median 502 s, 10th percentile 453 s; KO 8, time cap 0, walled 0; rows: median OVER, 10th ok
+    lengths: 453, 476, 486, 486, 517, 573, 575, 590
+hard, switches on: 8 matches; median 529 s, 10th percentile 394 s; KO 8, time cap 1, walled 0; rows: median OVER, 10th ok
+    lengths: 394, 480, 511, 528, 530, 541, 550, 724

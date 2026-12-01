@@ -1,0 +1,16 @@
+(median / mean, seconds)
+medium, switches off:
+  250: length 492 / 497; first brink 434 / 433 (8 of 8); loser's brink 450 / 446; loser's brink to KO 55 / 51
+  275: length 483 / 520; first brink 382 / 381 (8 of 8); loser's brink 382 / 391; loser's brink to KO 107 / 128
+medium, switches on:
+  250: length 510 / 520; first brink 437 / 420 (8 of 8); loser's brink 437 / 426; loser's brink to KO 82 / 94
+  275: length 535 / 510; first brink 380 / 387 (8 of 8); loser's brink 414 / 406; loser's brink to KO 92 / 103
+hard, switches off:
+  250: length 498 / 501; first brink 422 / 419 (8 of 8); loser's brink 427 / 433; loser's brink to KO 63 / 68
+  275: length 502 / 519; first brink 407 / 398 (8 of 8); loser's brink 409 / 407; loser's brink to KO 90 / 112
+hard, switches on:
+  250: length 559 / 574; first brink 479 / 482 (8 of 8); loser's brink 505 / 500; loser's brink to KO 66 / 74
+  275: length 529 / 532; first brink 430 / 428 (8 of 8); loser's brink 449 / 439; loser's brink to KO 66 / 93
+all 32:
+  250: length 521 / 523; first brink 437 / 438 (32 of 32); loser's brink 443 / 451; loser's brink to KO 59 / 72
+  275: length 514 / 520; first brink 400 / 398 (32 of 32); loser's brink 414 / 411; loser's brink to KO 94 / 109

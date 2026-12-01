@@ -1,0 +1,48 @@
+"""l4_brink_cmp.py <dirA> <labelA> <dirB> <labelB>: where L4's length goes. For each cell (level, switches; both arms, 8 matches)
+and each wear, from wave_read.gd's WAVE lines: the match length T, the first brink (the earliest "enter" in brinkIn), the loser's
+brink, and the time from the first brink to the KO; medians and means. Then all 32 pooled."""
+import json
+import os
+import statistics
+import sys
+
+
+def load(d):
+    cells = {}
+    for name in sorted(os.listdir(d)):
+        if not (name.startswith("len_") and name.endswith(".out")):
+            continue
+        _, level, sw, arm = name[:-4].split("_")
+        with open(os.path.join(d, name), encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if line.startswith("WAVE {"):
+                    w = json.loads(line[5:])
+                    if "T" not in w:
+                        continue
+                    enters = [e for e in w.get("brinkIn", []) if e[1] == "enter"]
+                    first = min((float(e[2]) for e in enters), default=None)
+                    loser = (w.get("ko") or {}).get("loser")
+                    lb = min((float(e[2]) for e in enters if e[0] == loser), default=None)
+                    cells.setdefault((level, sw), []).append((float(w["T"]), first, lb))
+    return cells
+
+
+def row(ms):
+    T = [m[0] for m in ms]
+    fb = [m[1] for m in ms if m[1] is not None]
+    lb = [m[2] for m in ms if m[2] is not None]
+    gap = [m[0] - m[2] for m in ms if m[2] is not None]
+    f = lambda xs: "%.0f / %.0f" % (statistics.median(xs), statistics.mean(xs)) if xs else "-"
+    return "length %s; first brink %s (%d of %d); loser's brink %s; loser's brink to KO %s" % (f(T), f(fb), len(fb), len(ms), f(lb), f(gap))
+
+
+A = load(sys.argv[1])
+B = load(sys.argv[3])
+print("(median / mean, seconds)")
+for key in [("medium", "off"), ("medium", "on"), ("hard", "off"), ("hard", "on")]:
+    print("%s, switches %s:" % key)
+    print("  %s: %s" % (sys.argv[2], row(A.get(key, []))))
+    print("  %s: %s" % (sys.argv[4], row(B.get(key, []))))
+print("all 32:")
+print("  %s: %s" % (sys.argv[2], row([m for v in A.values() for m in v])))
+print("  %s: %s" % (sys.argv[4], row([m for v in B.values() for m in v])))
