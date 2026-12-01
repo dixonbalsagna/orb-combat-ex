@@ -284,6 +284,14 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
         - **Camera:** reads whether the carry-on's end lands in frame at the usual fight framing, reported with no lever yet. Falls off screen tell nothing.
       - **Until it's drawn,** the carve-on stays on. Taking it off would cut about four fifths of the trial's beam destruction (pillar 4), and the falls themselves are seen.
       - **Struggles:** no change. Their lines are in the air (at most 0.75 falls a match to win back), and a detonation already falls by its blast.
+      - **Camera's framing read (2026-12-01, `docs/camera/runs/f35baaa/carry-on-frame/`): (c), the world reacts out of view, and the ear carries it.** The carry-on's end is in frame 0 times in 28, a median 4 screen widths past the edge. Even the front's ground-stop is off screen in 16 of 19, because the beam flies out of frame first.
+        - **The rule, amended:** the player must see the beam *go there*. It leaves the frame lit, on its line, so its cause is never in doubt. What it fells out of view is the world reacting: the scars stay for the fight to meet later (pillar 1, the planet is the arena), and a landmark that falls already gets its live camera cut (`spec-wounds.md`).
+        - **Owners:**
+          - **Audio:** a distant impact at the carry-on's end, heavier as it fells more, so the ear tells what the eye can't (chunky, not tinny);
+          - **VFX:** the carry-on draw stays for the few stops that are on screen (3 of 19);
+          - **Camera and Encounter:** confirm the landmark-fall cut fires when a carry-on fells a landmark.
+        - **Not (a):** a camera chasing a beam front four screen widths away, for every beam (a player fires about 17 a match), takes the fight off screen. That's the whip Orb's smooth-camera rule refuses.
+        - **Not (b):** it cuts about four fifths of beam destruction (pillar 4).
       - **The per-beam row closes, recast.** Compared on the ending both builds share, "answered", the trial falls the same a beam (3.7 against 3.8 at Medium, 7.0 against 7.3 at Hard), so the bite is at par. The rest of the old row compared unlike things. More trial beams end in struggles because N1 made struggles happen, and air endings are where the fight is. The knee stands, and no reach lever is pulled.
 - **A turned stream carves on along its newest line only: option (b), ruled 2026-11-30 on Simulation's stream-carve.**
   - **What it sweeps on screen, it carves** (Simulation's "every segment carves its own flight"). That's the sweep, and it stays.
