@@ -1,0 +1,36 @@
+# The grey cube and slab over planet 3's line-ground spot in World's far-streets look gate (Rendering, 2026-12-01, the EP's brief). Headless; no slot.
+# Answer: they are the crown pieces of a far town's tower whose body the tile ground's near-line rule removed. The rule is Rendering's and is
+# already wrong on main; far-streets only puts such a tower in front of planet 3's spot. Rendering fixes it.
+
+## The rule (render/shaders/building.gdshader -> bend.gdshaderinc globe_tower, globe_near_mode 3, the default)
+# It runs per drawn PART, with that part's own anchor (MODEL_MATRIX[3]) and its own half depth (0.5 * length(MODEL_MATRIX[2])): a part whose
+# front face (z + d/2) is past globe_band.y (-30, between the lens and the fight) is removed; between .x (-150) and .y it comes down by
+# smoothstep; behind .x it stands. The building's base is passed in (win_at(id, 1).x) "so a part stacked on another comes down with it", but the
+# test itself is not the building's. A tower's crown pieces are narrower and shallower than its body, so their front faces sit further back:
+# the body can be removed while a crown piece is only partly lowered, or not at all, and hangs in the air.
+
+## Method (scratch fs_parts.gd, sha1 00c88551): main a40fcf09 (BEFORE) and the same + docs/world/pending/far-streets/far-streets.diff
+# (AFTER), each building's parts as planet_view builds them (RenderShapes.parts with its look), each part's share of the rule at rest (no swing:
+# the view's depth is the plan's), on newMatch with no intro, touch 3, medium.
+
+## Planet 3's spot (x 61,600), AFTER: two buildings within 6,000 units lose some parts and keep others; BEFORE: none
+# B1175, tower, far place 3, x 63,047 (1,447 right of the spot), depth -261, 675 wide, 608 deep, 3,450 tall. Its body and lower parts reach +43
+#   (past -30): removed. Its lower crown (405 by 377, 3,450 to 3,709 high) reaches -73: lowered by 0.71, so it hangs at about 1,000 to 1,075.
+#   Its upper crown (230 by 219, 3,709 to 3,968 high) reaches -151: it stands at full height. That is the floating cube, and the lower crown a slab.
+# B1169, tower, far place 3, x 61,058 (542 left), depth -208, 981 tall: body removed, its crown (163 by 175, 981 to 1,037) lowered by 0.15 only,
+#   so it hangs at about 835 to 880: a smaller slab. Which of the two slabs is the one in spot3-after.png is not told apart headless (no
+#   projection); B1175's sits right of the spot as the picture's does.
+
+## How common (buildings whose parts the rule lowers by shares more than 0.05 apart; whole planets, medium, touch 3)
+| | planet 3 | planet 7 | planet 12 |
+| main a40fcf09 | 5 | 4 | 9 |
+| + far-streets | 9 | 4 | 7 |
+# On main already: planet 12 B1791 (far tower, body removed, crown standing: a floating crown), B1824 and planet 3 B961 (body removed, crown
+# lowered by 0.17 and 0.7); and first-ring houses at depth -458 whose two big parts come down by 0.09 to 0.12 while three small ones stand (a seam,
+# not a float). Far-streets adds B1169 and B1175 at the spot and four towers of place 9 on planet 3 (B1776 to B1784). The fault is not World's:
+# far-streets lays buildings where the rule then mistreats them.
+
+## The fix (Rendering's; not built)
+# Judge the whole building once: give every part the building's anchor depth and half depth (as its base already is, through the per-instance
+# data), so a building is removed, lowered or kept as one, crowns with it. It changes the picture wherever a tower meets the band, so it needs the
+# render gates, the look gate (the spot, and a swing past a town) and the flash clips in both modes before it lands.
