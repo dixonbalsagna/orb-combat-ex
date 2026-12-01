@@ -1,0 +1,5 @@
+len_hard_on_default.out seed 1001: length 724 s, time cap True, openings on the loser 0; last events [[47995, 720.02, 'finisher_start', 0.0, 1.0, 4.2], [48227, 723.45, 'finisher_contest', 1.0, 0.0, False], [48263, 724.05, 'ko', 0.0, 1.0]]
+len_medium_off_swap.out seed 1003: length 724 s, time cap True, openings on the loser 0; last events [[48331, 720.02, 'finisher_start', 1.0, 0.0, 4.2], [48564, 723.47, 'finisher_contest', 0.0, 0.0, False], [48601, 724.08, 'ko', 1.0, 0.0]]
+opening to finisher start (s): 35: median 13.8, mean 17.8, max 53.6
+finisher start to its contest (s): 35: median 3.8, mean 3.7, max 3.8
+opening to its close with no finisher (s): 21: median 13.0, mean 16.5, max 55.5

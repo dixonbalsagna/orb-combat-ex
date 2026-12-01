@@ -1,0 +1,40 @@
+"""l4_probe_steps.py <probe dir>: the steps of an opening on the loser, from l4_probe.gd's timeline: opening to finisher start, finisher
+start to its contest, and an opening that closes with no finisher (opening to its close). Also every match that ended past the time cap
+or with no opening on the loser, with its last events."""
+import glob
+import json
+import statistics
+import sys
+
+d = sys.argv[1]
+delays, fdur, closed = [], [], []
+for f in sorted(glob.glob(d + "/len_*.out")):
+    for line in open(f, encoding="utf-8", errors="replace"):
+        if not line.startswith("WAVE {"):
+            continue
+        w = json.loads(line[5:])
+        L = (w.get("ko") or {}).get("loser")
+        tl = w["tl"]
+        opens = [r for r in tl if r[2] == "brink_open" and int(r[3]) == L]
+        if not opens or w.get("timeCap"):
+            tail = [r[:6] for r in tl if float(r[1]) > float(w["T"]) - 40][-6:]
+            print("%s seed %d: length %.0f s, time cap %s, openings on the loser %d; last events %s" % (f.replace("\\", "/").split("/")[-1], w["seed"], w["T"], w.get("timeCap"), len(opens), tail))
+        for i, r in enumerate(tl):
+            if r[2] != "brink_open" or int(r[3]) != L:
+                continue
+            for q in tl[i + 1:]:
+                if q[2] == "finisher_start" and int(q[4]) == L:
+                    delays.append(float(q[1]) - float(r[1]))
+                    c = next((x for x in tl if x[2] == "finisher_contest" and int(x[3]) == L and float(x[1]) >= float(q[1])), None)
+                    if c:
+                        fdur.append(float(c[1]) - float(q[1]))
+                    break
+                if q[2] == "brink_close" and int(q[3]) == L:
+                    closed.append(float(q[1]) - float(r[1]))
+                    break
+                if q[2] == "brink_open" and int(q[3]) == L:
+                    break
+md = lambda xs: "%d: median %.1f, mean %.1f, max %.1f" % (len(xs), statistics.median(xs), statistics.mean(xs), max(xs))
+print("opening to finisher start (s): " + md(delays))
+print("finisher start to its contest (s): " + md(fdur))
+print("opening to its close with no finisher (s): " + md(closed))

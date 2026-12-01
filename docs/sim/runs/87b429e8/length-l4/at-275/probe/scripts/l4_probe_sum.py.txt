@@ -1,0 +1,130 @@
+"""l4_probe_sum.py <probe dir> <read dir>: the finisher contests and the openings after the loser's brink, from l4_probe.gd's timeline
+("tl" in each WAVE line). First: every match's length against the plain read's (<read dir>, the same matches through wave_read.gd).
+Then one block per match, and the counts per cell and for all 32.
+
+A timeline row is [tick, T, type, fields...] with the fields of SimHash.FX_FIELDS:
+  brink_enter/exit [actor]; brink_open [actor (on the brink), target, kind, text]; brink_close [actor, kind];
+  decisive [winner, loser, kind]; finisher_start [actor, target, dur]; finisher_contest [target, chance, survived]; rally [actor, region, kind].
+An opening on the loser is a brink_open with actor = the loser. What became of it is the first of these, for him, after it:
+  brink_close (won, survived, rally...), a finisher_contest (survived or fell), the KO, or the match's end."""
+import json
+import os
+import statistics
+import sys
+
+
+def load(d):
+    out = {}
+    for name in sorted(os.listdir(d)):
+        if not (name.startswith("len_") and name.endswith(".out")):
+            continue
+        _, level, sw, arm = name[:-4].split("_")
+        with open(os.path.join(d, name), encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if line.startswith("WAVE {"):
+                    w = json.loads(line[5:])
+                    out[(level, sw, arm, int(w["seed"]))] = w
+    return out
+
+
+P = load(sys.argv[1])
+R = load(sys.argv[2])
+same = sum(1 for k in P if k in R and abs(float(P[k]["T"]) - float(R[k]["T"])) < 1e-9)
+print("the probe's 32 against the plain read at 275: %d of %d matches the same length to the tick%s"
+      % (same, len(P), "" if same == len(P) == len(R) else " (DIFFERENT: read with care)"))
+print()
+
+cells = {}
+for key in sorted(P, key=lambda k: (k[0] != "medium", k[1], k[2], k[3])):
+    w = P[key]
+    level, sw, arm, seed = key
+    tl = w.get("tl", [])
+    ko = w.get("ko") or {}
+    L = ko.get("loser")
+    T = float(w["T"])
+    m = {"T": T, "opens": [], "contests": [], "otherOpens": 0, "exits": 0, "rallies": 0}
+    lb = next((float(r[1]) for r in tl if r[2] == "brink_enter" and int(r[3]) == L), None)
+    m["brink"] = lb
+    if L is None or lb is None:
+        cells.setdefault((level, sw), []).append(m)
+        print("%s %s %s seed %d: no KO or no brink for the loser (T %.0f)" % (level, sw, arm, seed, T))
+        continue
+    for i, r in enumerate(tl):
+        t, typ = float(r[1]), r[2]
+        if typ == "finisher_contest" and int(r[3]) == L:
+            m["contests"].append((t, float(r[4]), bool(r[5])))
+        if t < lb:
+            continue
+        if typ == "brink_exit" and int(r[3]) == L:
+            m["exits"] += 1
+        if typ == "rally" and int(r[3]) == L:
+            m["rallies"] += 1
+        if typ == "brink_open":
+            if int(r[3]) != L:
+                m["otherOpens"] += 1
+                continue
+            what, at, fin = "the match ended", T, False
+            for q in tl[i + 1:]:
+                if q[2] == "finisher_start" and int(q[4]) == L:
+                    fin = True
+                elif q[2] == "brink_close" and int(q[3]) == L:
+                    what, at = "closed: " + str(q[4]), float(q[1])
+                    break
+                elif q[2] == "finisher_contest" and int(q[3]) == L:
+                    what, at = ("contest at %d%%: %s" % (round(float(q[4]) * 100), "survived" if q[5] else "fell")), float(q[1])
+                    break
+                elif q[2] == "ko":
+                    what, at = "the KO", float(q[1])
+                    break
+                elif q[2] == "brink_open" and int(q[3]) == L:
+                    what, at = "a new opening", float(q[1])
+                    break
+            m["opens"].append({"t": t, "kind": str(r[5]), "what": what, "dur": at - t, "fin": fin})
+    cells.setdefault((level, sw), []).append(m)
+    print("%s, switches %s, %s arm, seed %d: loser slot %s, his brink %.0f s, KO %.0f s (brink to KO %.0f s); brink exits %d, rallies %d, openings on the winner after it %d"
+          % (level, sw, arm, seed, L, lb, T, T - lb, m["exits"], m["rallies"], m["otherOpens"]))
+    for o in m["opens"]:
+        print("    opening %.0f s (%s, +%.0f s after his brink): %s %.1f s later%s" % (o["t"], o["kind"] or "no kind", o["t"] - lb, o["what"], o["dur"], "" if o["fin"] or not o["what"].startswith("closed") else ", no finisher started"))
+    for c in m["contests"]:
+        if c[0] < lb:
+            print("    (a contest before his first brink: %.0f s at %d%%)" % (c[0], round(c[1] * 100)))
+
+
+def agg(ms, label):
+    ms = [m for m in ms if m.get("brink") is not None]
+    if not ms:
+        return
+    n = len(ms)
+    opens = [o for m in ms for o in m["opens"]]
+    cont = [c for m in ms for c in m["contests"] if c[0] >= m["brink"]]
+    first = [m["opens"][0]["t"] - m["brink"] for m in ms if m["opens"]]
+    b2k = [m["T"] - m["brink"] for m in ms]
+    whats = {}
+    for o in opens:
+        k = o["what"] if not o["what"].startswith("contest") else ("contest: " + o["what"].split(": ")[1])
+        whats[k] = whats.get(k, 0) + 1
+    kinds = {}
+    for o in opens:
+        kinds[o["kind"] or "no kind"] = kinds.get(o["kind"] or "no kind", 0) + 1
+    gaps = []
+    for m in ms:
+        ts = [m["brink"]] + [o["t"] for o in m["opens"]]
+        gaps += [b - a for a, b in zip(ts, ts[1:])]
+    openTime = [sum(o["dur"] for o in m["opens"]) for m in ms]
+    md = lambda xs: ("%.0f / %.0f" % (statistics.median(xs), statistics.mean(xs))) if xs else "-"
+    print("%s (%d matches):" % (label, n))
+    print("  loser's brink to KO (median / mean): %s s" % md(b2k))
+    print("  openings on the loser after his brink: %d (%.1f a match); kinds %s" % (len(opens), len(opens) / n, kinds))
+    print("    what became of them: %s" % whats)
+    print("    his brink to the first opening: %s s; between his brink and each opening, then opening to opening: %s s" % (md(first), md(gaps)))
+    print("    time with an opening on him (open to its end), a match: %s s; so with none: %s s" % (md(openTime), md([b - o for b, o in zip(b2k, openTime)])))
+    print("  finisher contests on the loser after his brink: %d (%.1f a match), survived %d; the chance: %s %%; at the last (fatal) one: %s %%"
+          % (len(cont), len(cont) / n, sum(1 for c in cont if c[2]), md([c[1] * 100 for c in cont]),
+             md([m["contests"][-1][1] * 100 for m in ms if m["contests"]])))
+    print("  rallies by the loser after his brink: %d; brink exits: %d" % (sum(m["rallies"] for m in ms), sum(m["exits"] for m in ms)))
+
+
+print()
+for key in [("medium", "off"), ("medium", "on"), ("hard", "off"), ("hard", "on")]:
+    agg(cells.get(key, []), "%s, switches %s" % key)
+agg([m for v in cells.values() for m in v], "all 32")

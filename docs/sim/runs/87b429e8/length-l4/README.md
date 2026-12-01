@@ -17,3 +17,16 @@ For the park `docs/architecture/pending/length-l4/`. The README there has the re
 - `scripts/`: the runners and tools, as `.txt`. The account folder in paths is scrubbed to `<user>`.
 
 For window 2's tree, the runner swapped L4's `wounds.json` into a scratch copy of the EP's gate tree for one golden run. It then put back both files it touched, the wounds data and the golden, and checked them (`l4.log`).
+
+## `at-275/`: L4 at 275 (Game Design pulled it, 2026-11-30)
+
+The same runs at 275, with `length-l4-275.patch`:
+- `l4p.log` is the runner's summary.
+- `golden/` has the same contents as above, for 275.
+- `length/` holds the `WAVE` lines and `summary.txt`. `brink-250-vs-275.txt` compares the two reads: the brink comes sooner at 275, and the time from the brink to the KO grows.
+- `scripts/` has the runner, the 275 edit and the comparison tool.
+- `at-275/probe/`: the probe Game Design asked for through the EP, run on the same 32 matches at 275.
+  - `scripts/l4_probe.gd.txt` is `wave_read.gd` plus a timeline of the brink and finisher events (made by `l4_probe_make.py`).
+  - `wave/` holds its `WAVE` lines, timeline included.
+  - `summary.txt`: per match and per cell, the openings on the loser after his brink (kind, time, what became of each) and the finisher contests (time, chance, outcome). Its first line checks that all 32 match the plain read's lengths to the tick.
+  - `steps.txt`: opening to finisher start, finisher to contest, and openings that closed with no finisher.

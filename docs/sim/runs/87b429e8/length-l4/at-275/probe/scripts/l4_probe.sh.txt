@@ -1,0 +1,20 @@
+#!/bin/sh
+# l4_probe.sh <scratchpad>: L4 at 275, the same 32 matches as l4_275.sh's read (Medium and Hard, seeds 1001-1004 in both arms, switches off on
+# sl4b and QA's five on sl4bon), through kick/l4_probe.gd (wave_read.gd plus a timeline of the brink and finisher events). One Godot job at a
+# time, below normal, a fresh data folder each cell. Outputs in l4q/.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"
+O="$NS/l4q"
+mkdir -p "$O"
+for cell in "sl4b medium off" "sl4b hard off" "sl4bon medium on" "sl4bon hard on"; do
+  set -- $cell
+  cd "$NS/$1" || exit 1
+  grep -q '"wearPerDamage": 275.0' data/fight/wounds.json || { echo "$1 is not at 275: stop"; exit 1; }
+  export ORB_RUN_DATA="$(bash tools/godot-run.sh --fresh --where)"
+  for arm in default swap; do
+    timeout 3600 bash tools/godot-run.sh --headless --path . --script res://qa/godot/l4_probe.gd -- 4 1001 --level="$2" --arm="$arm" --wall=900 > "$O/len_$2_$3_$arm.out" 2>&1
+    echo "probe $2 $3 $arm: exit $?; $(grep -c '^WAVE ' "$O/len_$2_$3_$arm.out") matches; script errors $(grep -c 'SCRIPT ERROR' "$O/len_$2_$3_$arm.out")"
+  done
+done
+echo "l4 probe done"

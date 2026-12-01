@@ -1,0 +1,131 @@
+the probe's 32 against the plain read at 275: 32 of 32 matches the same length to the tick
+
+medium, switches off, default arm, seed 1001: loser slot 0, his brink 386 s, KO 465 s (brink to KO 79 s); brink exits 0, rallies 0, openings on the winner after it 1
+    opening 421 s (launch, +36 s after his brink): closed: won 5.8 s later, no finisher started
+    opening 455 s (launch, +69 s after his brink): contest at 36%: fell 9.6 s later
+medium, switches off, default arm, seed 1002: loser slot 0, his brink 470 s, KO 601 s (brink to KO 131 s); brink exits 1, rallies 1, openings on the winner after it 0
+    opening 480 s (launch, +11 s after his brink): closed: won 34.2 s later, no finisher started
+    opening 530 s (launch, +61 s after his brink): contest at 20%: survived 14.4 s later
+    opening 564 s (launch, +95 s after his brink): contest at 0%: fell 35.4 s later
+medium, switches off, default arm, seed 1003: loser slot 0, his brink 324 s, KO 428 s (brink to KO 104 s); brink exits 0, rallies 0, openings on the winner after it 1
+    opening 342 s (launch, +17 s after his brink): closed: won 4.3 s later, no finisher started
+    opening 383 s (launch, +59 s after his brink): closed: won 30.9 s later, no finisher started
+    opening 418 s (launch, +93 s after his brink): contest at 12%: fell 10.3 s later
+medium, switches off, default arm, seed 1004: loser slot 1, his brink 423 s, KO 464 s (brink to KO 41 s); brink exits 0, rallies 0, openings on the winner after it 1
+    opening 426 s (beam, +3 s after his brink): closed: won 11.2 s later, no finisher started
+    opening 446 s (beam, +23 s after his brink): contest at 36%: fell 17.3 s later
+medium, switches off, swap arm, seed 1001: loser slot 1, his brink 379 s, KO 490 s (brink to KO 111 s); brink exits 0, rallies 0, openings on the winner after it 1
+    opening 471 s (launch, +92 s after his brink): contest at 1%: fell 18.1 s later
+medium, switches off, swap arm, seed 1002: loser slot 1, his brink 414 s, KO 508 s (brink to KO 94 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 484 s (launch, +70 s after his brink): contest at 0%: fell 23.5 s later
+medium, switches off, swap arm, seed 1003: loser slot 0, his brink 373 s, KO 724 s (brink to KO 351 s); brink exits 0, rallies 0, openings on the winner after it 0
+medium, switches off, swap arm, seed 1004: loser slot 1, his brink 363 s, KO 477 s (brink to KO 114 s); brink exits 1, rallies 1, openings on the winner after it 0
+    opening 377 s (launch, +14 s after his brink): contest at 18%: survived 13.5 s later
+    opening 424 s (launch, +60 s after his brink): closed: won 8.1 s later, no finisher started
+    opening 440 s (launch, +76 s after his brink): contest at 24%: fell 36.6 s later
+medium, switches on, default arm, seed 1001: loser slot 1, his brink 454 s, KO 548 s (brink to KO 94 s); brink exits 0, rallies 0, openings on the winner after it 3
+    opening 488 s (beam, +34 s after his brink): closed: won 19.4 s later, no finisher started
+    opening 511 s (beam, +57 s after his brink): contest at 0%: fell 36.4 s later
+medium, switches on, default arm, seed 1002: loser slot 0, his brink 394 s, KO 560 s (brink to KO 166 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 410 s (launch, +16 s after his brink): closed: won 55.5 s later, no finisher started
+    opening 514 s (launch, +120 s after his brink): contest at 0%: fell 45.2 s later
+medium, switches on, default arm, seed 1003: loser slot 0, his brink 452 s, KO 511 s (brink to KO 59 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 452 s (launch, +0 s after his brink): closed: won 30.0 s later, no finisher started
+    opening 493 s (launch, +41 s after his brink): contest at 13%: fell 17.3 s later
+medium, switches on, default arm, seed 1004: loser slot 0, his brink 314 s, KO 398 s (brink to KO 84 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 390 s (launch, +76 s after his brink): contest at 32%: fell 7.3 s later
+medium, switches on, swap arm, seed 1001: loser slot 1, his brink 366 s, KO 547 s (brink to KO 181 s); brink exits 1, rallies 1, openings on the winner after it 1
+    opening 475 s (launch, +108 s after his brink): contest at 32%: survived 9.7 s later
+    opening 526 s (launch, +160 s after his brink): contest at 0%: fell 20.0 s later
+medium, switches on, swap arm, seed 1002: loser slot 0, his brink 525 s, KO 626 s (brink to KO 101 s); brink exits 1, rallies 1, openings on the winner after it 2
+    opening 533 s (beam, +9 s after his brink): contest at 2%: survived 44.7 s later
+    opening 615 s (beam, +90 s after his brink): contest at 0%: fell 10.7 s later
+medium, switches on, swap arm, seed 1003: loser slot 1, his brink 433 s, KO 524 s (brink to KO 90 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 491 s (launch, +58 s after his brink): closed: won 12.8 s later, no finisher started
+    opening 516 s (launch, +83 s after his brink): contest at 26%: fell 7.2 s later
+medium, switches on, swap arm, seed 1004: loser slot 1, his brink 312 s, KO 364 s (brink to KO 53 s); brink exits 0, rallies 0, openings on the winner after it 1
+    opening 321 s (launch, +9 s after his brink): contest at 22%: fell 42.9 s later
+hard, switches off, default arm, seed 1001: loser slot 1, his brink 403 s, KO 476 s (brink to KO 73 s); brink exits 0, rallies 0, openings on the winner after it 1
+    opening 467 s (beam, +64 s after his brink): contest at 19%: fell 7.7 s later
+hard, switches off, default arm, seed 1002: loser slot 0, his brink 420 s, KO 573 s (brink to KO 153 s); brink exits 0, rallies 0, openings on the winner after it 4
+    opening 427 s (launch, +7 s after his brink): closed: won 10.2 s later, no finisher started
+    opening 472 s (launch, +52 s after his brink): closed: won 13.0 s later, no finisher started
+    opening 521 s (launch, +101 s after his brink): closed: won 22.5 s later, no finisher started
+    opening 567 s (launch, +147 s after his brink): contest at 3%: fell 5.4 s later
+hard, switches off, default arm, seed 1003: loser slot 0, his brink 444 s, KO 486 s (brink to KO 42 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 476 s (launch, +32 s after his brink): contest at 2%: fell 9.6 s later
+hard, switches off, default arm, seed 1004: loser slot 0, his brink 482 s, KO 590 s (brink to KO 108 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 521 s (launch, +39 s after his brink): closed: won 2.0 s later, no finisher started
+    opening 559 s (launch, +78 s after his brink): contest at 0%: fell 29.4 s later
+hard, switches off, swap arm, seed 1001: loser slot 0, his brink 414 s, KO 486 s (brink to KO 72 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 465 s (beam, +51 s after his brink): contest at 17%: fell 19.9 s later
+hard, switches off, swap arm, seed 1002: loser slot 0, his brink 400 s, KO 575 s (brink to KO 175 s); brink exits 0, rallies 0, openings on the winner after it 1
+    opening 423 s (beam, +22 s after his brink): closed: won 20.4 s later, no finisher started
+    opening 518 s (beam, +118 s after his brink): closed: won 13.9 s later, no finisher started
+    opening 556 s (beam, +156 s after his brink): contest at 0%: fell 18.8 s later
+hard, switches off, swap arm, seed 1003: loser slot 1, his brink 294 s, KO 517 s (brink to KO 223 s); brink exits 0, rallies 0, openings on the winner after it 3
+    opening 318 s (launch, +24 s after his brink): closed: won 10.3 s later, no finisher started
+    opening 340 s (launch, +46 s after his brink): closed: won 2.2 s later, no finisher started
+    opening 400 s (launch, +106 s after his brink): closed: won 14.1 s later, no finisher started
+    opening 421 s (launch, +127 s after his brink): closed: won 6.9 s later, no finisher started
+    opening 468 s (launch, +174 s after his brink): contest at 0%: fell 48.8 s later
+hard, switches off, swap arm, seed 1004: loser slot 1, his brink 401 s, KO 453 s (brink to KO 52 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 427 s (launch, +27 s after his brink): contest at 8%: fell 24.9 s later
+hard, switches on, default arm, seed 1001: loser slot 1, his brink 489 s, KO 724 s (brink to KO 235 s); brink exits 0, rallies 0, openings on the winner after it 0
+hard, switches on, default arm, seed 1002: loser slot 0, his brink 451 s, KO 480 s (brink to KO 29 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 470 s (launch, +18 s after his brink): contest at 18%: fell 9.9 s later
+hard, switches on, default arm, seed 1003: loser slot 1, his brink 446 s, KO 511 s (brink to KO 65 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 487 s (beam, +40 s after his brink): contest at 13%: fell 23.9 s later
+hard, switches on, default arm, seed 1004: loser slot 1, his brink 433 s, KO 530 s (brink to KO 97 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 472 s (beam, +39 s after his brink): contest at 25%: fell 57.1 s later
+hard, switches on, swap arm, seed 1001: loser slot 1, his brink 490 s, KO 541 s (brink to KO 52 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 525 s (launch, +35 s after his brink): contest at 0%: fell 15.9 s later
+hard, switches on, swap arm, seed 1002: loser slot 0, his brink 461 s, KO 528 s (brink to KO 67 s); brink exits 0, rallies 0, openings on the winner after it 1
+    opening 504 s (beam, +43 s after his brink): contest at 25%: fell 23.2 s later
+hard, switches on, swap arm, seed 1003: loser slot 1, his brink 403 s, KO 550 s (brink to KO 147 s); brink exits 1, rallies 1, openings on the winner after it 0
+    opening 434 s (launch, +31 s after his brink): contest at 38%: survived 15.6 s later
+    opening 501 s (launch, +98 s after his brink): closed: won 19.4 s later, no finisher started
+    opening 538 s (launch, +136 s after his brink): contest at 0%: fell 10.7 s later
+hard, switches on, swap arm, seed 1004: loser slot 0, his brink 340 s, KO 394 s (brink to KO 54 s); brink exits 0, rallies 0, openings on the winner after it 0
+    opening 383 s (beam, +43 s after his brink): contest at 32%: fell 9.9 s later
+
+medium, switches off (8 matches):
+  loser's brink to KO (median / mean): 107 / 128 s
+  openings on the loser after his brink: 15 (1.9 a match); kinds {'launch': 13, 'beam': 2}
+    what became of them: {'closed: won': 6, 'contest: fell': 7, 'contest: survived': 2}
+    his brink to the first opening: 17 / 35 s; between his brink and each opening, then opening to opening: 34 / 35 s
+    time with an opening on him (open to its end), a match: 26 / 34 s; so with none: 61 / 94 s
+  finisher contests on the loser after his brink: 10 (1.2 a match), survived 2; the chance: 15 / 15 %; at the last (fatal) one: 7 / 14 %
+  rallies by the loser after his brink: 2; brink exits: 2
+medium, switches on (8 matches):
+  loser's brink to KO (median / mean): 92 / 103 s
+  openings on the loser after his brink: 14 (1.8 a match); kinds {'beam': 4, 'launch': 10}
+    what became of them: {'closed: won': 4, 'contest: fell': 8, 'contest: survived': 2}
+    his brink to the first opening: 25 / 39 s; between his brink and each opening, then opening to opening: 37 / 45 s
+    time with an opening on him (open to its end), a match: 45 / 45 s; so with none: 56 / 59 s
+  finisher contests on the loser after his brink: 10 (1.2 a match), survived 2; the chance: 7 / 13 %; at the last (fatal) one: 6 / 12 %
+  rallies by the loser after his brink: 2; brink exits: 2
+hard, switches off (8 matches):
+  loser's brink to KO (median / mean): 90 / 112 s
+  openings on the loser after his brink: 18 (2.2 a match); kinds {'beam': 5, 'launch': 13}
+    what became of them: {'contest: fell': 8, 'closed: won': 10}
+    his brink to the first opening: 29 / 33 s; between his brink and each opening, then opening to opening: 39 / 40 s
+    time with an opening on him (open to its end), a match: 28 / 35 s; so with none: 71 / 77 s
+  finisher contests on the loser after his brink: 8 (1.0 a match), survived 0; the chance: 2 / 6 %; at the last (fatal) one: 2 / 6 %
+  rallies by the loser after his brink: 0; brink exits: 0
+hard, switches on (8 matches):
+  loser's brink to KO (median / mean): 66 / 93 s
+  openings on the loser after his brink: 9 (1.1 a match); kinds {'launch': 5, 'beam': 4}
+    what became of them: {'contest: fell': 7, 'contest: survived': 1, 'closed: won': 1}
+    his brink to the first opening: 39 / 36 s; between his brink and each opening, then opening to opening: 39 / 39 s
+    time with an opening on him (open to its end), a match: 20 / 23 s; so with none: 42 / 70 s
+  finisher contests on the loser after his brink: 9 (1.1 a match), survived 1; the chance: 18 / 17 %; at the last (fatal) one: 15 / 14 %
+  rallies by the loser after his brink: 1; brink exits: 1
+all 32 (32 matches):
+  loser's brink to KO (median / mean): 94 / 109 s
+  openings on the loser after his brink: 56 (1.8 a match); kinds {'launch': 41, 'beam': 15}
+    what became of them: {'closed: won': 21, 'contest: fell': 30, 'contest: survived': 5}
+    his brink to the first opening: 33 / 36 s; between his brink and each opening, then opening to opening: 38 / 40 s
+    time with an opening on him (open to its end), a match: 27 / 34 s; so with none: 57 / 75 s
+  finisher contests on the loser after his brink: 37 (1.2 a match), survived 5; the chance: 12 / 13 %; at the last (fatal) one: 5 / 11 %
+  rallies by the loser after his brink: 5; brink exits: 5

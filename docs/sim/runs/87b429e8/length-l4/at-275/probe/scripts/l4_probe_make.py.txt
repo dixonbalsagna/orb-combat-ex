@@ -1,0 +1,33 @@
+# l4_probe_make.py <wave_read.gd> <out.gd>: a scratch copy of QA's wave_read.gd that also keeps a timeline ("tl" in each WAVE line) of
+# the brink and finisher events: brink_enter/exit, brink_open, brink_close, decisive, finisher_start, finisher_contest, rally, ko.
+# Each row: [tick, S.T, type, then the event's FX_FIELDS]. It reads events only; the matches play as wave_read.gd plays them.
+import sys
+src, out = sys.argv[1], sys.argv[2]
+s = open(src, encoding='utf-8', newline='').read()
+a = '"windedAt": [], "fallsByTier": {}}'
+assert s.count(a) == 1, 'r literal'
+s = s.replace(a, '"windedAt": [], "fallsByTier": {}, "tl": []}')
+b = '''	for e in S.out.fx:
+		var type: String = e.type
+'''
+assert s.count(b) == 1, '_feed loop'
+s = s.replace(b, b + '''		if type in TL_TYPES:
+			r.tl.append(_tlRow(S, t, e))
+''')
+c = 'func _feed(S, t: int) -> void:\n'
+assert s.count(c) == 1, '_feed'
+s = s.replace(c, '''const TL_TYPES: Array = ["brink_enter", "brink_exit", "brink_open", "brink_close", "decisive", "finisher_start", "finisher_contest", "rally", "ko"]
+
+
+## l4 probe: one timeline row, [tick, S.T, type, the event's hashed fields in order].
+func _tlRow(S, t: int, e) -> Array:
+	var row: Array = [t, snappedf(float(S.T), 0.01), String(e.type)]
+	for k in SimHash.FX_FIELDS.get(String(e.type), []):
+		var v = e.get(k)
+		row.append(snappedf(float(v), 0.0001) if typeof(v) == TYPE_FLOAT else v)
+	return row
+
+
+''' + c)
+open(out, 'w', encoding='utf-8', newline='').write(s)
+print('wrote ' + out)
