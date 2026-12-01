@@ -1,6 +1,6 @@
 # The one-press bench for a Steam Deck (A2 job 6; X-24, X-26)
 
-Performance and Platform, 2026-11-30. Built and self-tested on Windows. **Not yet run on Linux or on a Deck.** Legal cleared it on conditions (RL-319); the drawn-screen look (`deck-bench-first-look.md`) is still owed before a friend gets it.
+Performance and Platform, 2026-11-30. Built and self-tested on Windows, and the headless self-test passed on Linux in CI (run 46509842344 on 9c2cce86: success, report-scan 0 findings). **Not yet run on a Deck, or with a drawn screen.** Legal cleared it on conditions (RL-319); the drawn-screen look (`deck-bench-first-look.md`) is still owed before a friend gets it.
 
 ## What the friend does
 
@@ -8,7 +8,7 @@ Unpacks `orb-deck-bench` inside the game folder, starts it in Game Mode (through
 
 ## How it works, with no change to the game
 
-- The released program ignores a script named on its command line, but reads a settings file, `override.cfg`, beside it (both tried on the Windows release; Linux is expected to match and is what the CI job proves).
+- The released program ignores a script named on its command line, but reads a settings file, `override.cfg`, beside it (both tried on the Windows release; the Linux self-test in CI passes the same way).
 - The kit links a copy of the installed program into a work folder of its own, with an `override.cfg` that loads `ocx_bench.gd`. The installed game, the player's settings and saves are not touched; the work folder is removed.
 - The script reads the game through the nodes it already has. **It presses nothing on the warning screen:** the person does. It auto-presses only headless, in the self-test, where nothing is drawn.
 - It ends by itself, also when something holds the match (30-minute limit, and a `STOPPED` line saying where).
@@ -44,8 +44,9 @@ Build, day, system, processor, graphics and screen; loading times (first start a
 - `deck/selftest.mjs`: 38 of 38 on an exported Windows release of c590afd7, headless, through the menu, Start, both passes and the second start, then both quit routes (at the warning; from pause, part-way): one start only, and a STOPPED line (`runs/c590afd7/deck-bench/`). It packs and unpacks the kit (three files), starts the launcher as Steam does, and checks the file, the cleanup and that the game is unchanged.
 - **The quit cases fail without the fix:** against the old launcher the game starts twice on both routes (`selftest-old-launcher-fails.txt`).
 - The quit routes use the game's own Quit and Close the game, called by the self-test. The real button presses, and Steam's Exit game, are rows 8 to 11 of the first look.
-- **Not tested:** Linux itself; a drawn window (the warning screen, the on-screen words, the sync switch, the graphics timings); a real controller; "Add to Steam".
+- **On Linux:** CI run 46509842344 on 9c2cce86, headless, all 38 checks passed; the scan of the result file found nothing (0 findings).
+- **Not tested:** a Deck; a drawn window (the warning screen, the on-screen words, the sync switch, the graphics timings); a real controller; "Add to Steam".
 
 ## Build and hand over
 
-`node docs/perf/deck/build-deck-bench.mjs --out <folder>` makes `orb-deck-bench.tar.gz` (text files only; it keeps the executable bit). The Linux CI job for the self-test is the EP's to place (parked as `pending/deck-bench/deck-bench-selftest.yml`). Legal (RL-319): its own download, never inside the testers' package, made from a named commit.
+`node docs/perf/deck/build-deck-bench.mjs --out <folder>` makes `orb-deck-bench.tar.gz` (text files only; it keeps the executable bit). The Linux self-test runs in CI (`.github/workflows/deck-bench-selftest.yml`). Legal (RL-319): its own download, never inside the testers' package, made from a named commit.
