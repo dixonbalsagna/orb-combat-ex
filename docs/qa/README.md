@@ -1,5 +1,7 @@
 # QA on the GDScript sim
 
+The friends' tester guide and one-page sheet are in `tester-guide/` (A2 job 8; Legal and Orb have not read them yet).
+
 Owner: QA and Balance. Since ADR 0006 the GDScript sim is the source of truth. QA measures it in headless Godot; the Node prototype suite (`node qa/run-all.js`) is the **legacy** guard for the pinned prototype and the frozen JS core, and stays as it is.
 
 ## Commands (repo root)
