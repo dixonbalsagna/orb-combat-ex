@@ -46,6 +46,8 @@
 
 **Reading, EP (Sat 28 Nov 10:34):** all-models 20% (week from Fri 27 Nov 19:00). Fable meter, tokens briefed and rows landed: not given.
 
+**Note, EP (Tue 1 Dec):** Orb is away for a day and has given full tokens until Fri 4 Dec; the priority is a high-quality, solid alpha. No meter reading given.
+
 ## The rate basis the EP gave (to convert tokens to meter points)
 
 - About **1.6 all-models points per 1M tokens on the largest (Fable) model**; about **1 point per 1M on the smaller models** most directors run on. (The audit measured the first: 11 points for 7.0M tokens.)

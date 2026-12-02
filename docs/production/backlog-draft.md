@@ -1,6 +1,6 @@
 # Backlog (draft): one table keyed by register id
 
-_Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Production Operations drafts). Built for 2026-11-30 by tools/build-tracker.mjs from the audit's register (270 rows), the tracker's status and the corrective plan of 2026-11-07. Rows marked † are held to the EP's tables (see milestones.md). Status words as in the tracker; "not placed" is a row outside the milestones (the nice-to-have pool, or after Alpha)._
+_Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Production Operations drafts). Built for 2026-12-01 by tools/build-tracker.mjs from the audit's register (270 rows), the tracker's status and the corrective plan of 2026-11-07. Rows marked † are held to the EP's tables (see milestones.md). Status words as in the tracker; "not placed" is a row outside the milestones (the nice-to-have pool, or after Alpha)._
 
 **What is still missing from this draft.** The sources the EP passes: the EP's owed-by-owner list, QA's bug list (the register notes it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09: row A-QA-03) and the list of parked folders (494 uncommitted paths under pending/). Anything in those that has no register row goes in the last table, with a source and an owner; nothing is dropped.
 
@@ -86,7 +86,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-WORLD-01 | A1 | world-environment | M | blocker | landed |  | On main the round planet is not the game's world: a match with no planet setup key plays the old hand-made… |
 | A-WORLD-14 | A1 | orb | S | minor | landed |  | No default world is decided: Orb's solo copy opens on planet 7 through a shortcut's page word, LAN fixes… |
 | A-ACCESS-01 | A2 | accessibility-localization | S | major | reported |  | There is no accessibility pass or record newer than 2026-10-31 and no runs folder for the area, so the… |
-| A-ACCESS-02 | A2 | ui-ux | S | minor | not started | CD-14 | The Hit pause slider is still shown on the Accessibility page and still has no reader outside the user… |
+| A-ACCESS-02 | A2 | ui-ux | S | minor | reported | CD-14 | The Hit pause slider is still shown on the Accessibility page and still has no reader outside the user… |
 | A-ACCESS-04 | A2 | ep | S | minor | not started | CD-14 | Corrective item CD-14 has an empty progress cell and no commit or record names it since 2026-11-07, although… |
 | A-AUDIO-03 | A2 | audio-music | S | major | not started |  | Nothing in the area is proved by ear: Audio's pages say nobody has listened, and Orb's latest word… |
 | A-AUDIO-04 | A2 | audio-music | S | major | not started |  | Sound on the Alpha's platforms (a Windows desktop build, Linux, the Steam Deck) is not evidenced: every proof… |
@@ -113,8 +113,8 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-PERF-05 | A2 | rendering-techart | M | major | not started |  | The frame spikes Orb has felt since 2026-11-01 are still open: two causes were fixed on main but never… |
 | A-QA-02 | A2 | qa-balance | M | blocker | landed |  | No soak test exists for the Godot game: nothing records crashes, hangs, script errors over hours or memory… |
 | A-QA-11 | A2 | qa-balance | S | minor | not started |  | Five older bug entries (GB-002, GB-003, GB-005, GB-006, GB-007) are open or fixed but never re-checked in… |
-| A-RENDER-02 | A2 | rendering-techart | M | major | not started |  | Two look bugs from Orb's play of 6a30b4c9, fighters clipping into the ground and a row of three humps in a… |
-| A-RENDER-03 | A2 | rendering-techart | S | major | not started |  | A thick black diagonal line across the whole picture, found when Tools replayed Orb's 'hump of ocean water'… |
+| A-RENDER-02 | A2 | rendering-techart | M | major | reported |  | Two look bugs from Orb's play of 6a30b4c9, fighters clipping into the ground and a row of three humps in a… |
+| A-RENDER-03 | A2 | rendering-techart | S | major | reported |  | A thick black diagonal line across the whole picture, found when Tools replayed Orb's 'hump of ocean water'… |
 | A-RENDER-08 | A2 | rendering-techart | S | major | not started |  | The boot warm-up's list does not name the clash, meteor trail or blast-head shaders, the park that warms… |
 | A-SAVES-02 † | A2 | ui-ux | S | minor | not started |  | (see the full table) |
 | A-TEXT-01 | A2 | ui-ux | S | major | not started |  | No record shows that Orb has seen the menu, how-to, hint, notice or settings text: the strings list made for… |
@@ -323,4 +323,4 @@ From the corrective plan: none. Every item without a closing entry, or with an o
 
 **From QA's bug list** (qa/known-bugs.md; the register's row A-QA-03 says it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09, so it is not the whole bug list). Entries: KB-001 to KB-006 (the pinned prototype, open as coded, no release blocked) and GB-001 to GB-009. Not closed: GB-003 camera jolt on a knock-away (with Camera), GB-004 a design call, GB-005 mountain tumbles (with World), GB-007 rocks round a fast fighter (not reproduced), GB-009 the blaster's balance. Fixed but not re-verified in play: GB-002, GB-006. None has a register row; they are listed apart until QA's rows A-QA-03 and A-QA-07 re-read the list against the played build.
 
-**From the parked folders** (docs/*/pending, file counts read 2026-11-30): accessibility 0, animation 30, architecture 38, art 6, audio 66, camera 103, combat 151, controls 55, director 184, legal 0, marketing 0, narrative 20, net 0, qa 5, rendering 140, tools 173, ui 34, vfx 74, world 67 (1146 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
+**From the parked folders** (docs/*/pending, file counts read 2026-12-01): accessibility 0, animation 30, architecture 42, art 6, audio 66, camera 145, combat 155, controls 55, director 183, legal 0, marketing 0, narrative 20, net 0, qa 5, rendering 138, tools 180, ui 6, vfx 72, world 59 (1162 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
