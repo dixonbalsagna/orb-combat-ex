@@ -401,3 +401,9 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
     - **The lever is the old one: Encounter's UPPERCUT forward carry,** aimed at tier 1 and 2 sends, read after the cap fix.
     - If the tier row passes and only the overall share is high, it comes back to me. A dig is one of Orb's two endings, so the band may move then, not before.
   - **The skid-band pre-set doesn't apply.** Its trigger is met on its words (150 of 326), but the cause is the cap fault. With the cap at 0, a ground-bounce first contact at tiers 1 and 2 can't happen, so one after the fix would be a new fault, not the skid lever's cue.
+- **World's cap fix (parked for window 5; 179 → 1 of 1,076 over the cap): the tier is the contact tier, and the bounced band is re-set.**
+  - **Contact tier, as built.** A sender who tiers up mid-flight lands with his new power. The player sees the transformation and then the heavier landing, which reads right, and it needs no new fighter-state field. QA's rows count the tier at contact, the same way.
+  - **`5c.bounced` (16.1% against 20 to 40%) is `settle`'s to re-set:** tiers 1 and 2 can't bounce off the ground at all now, so a share of all launches has to fall.
+    - The band now reads **20 to 40% of launches at tiers 3 and 4** (G), the launches that can bounce.
+    - Tiers 1 and 2 are covered by the cap row (0 ground bounces).
+  - **Slam (25.8%)** is read with QA after window 5, as ruled above: the tier row first.
