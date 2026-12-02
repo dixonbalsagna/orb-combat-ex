@@ -1,0 +1,77 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ballistic model forced on; turn rates: bolt 3, arc 3, charged 2 degrees a tick; leadShare 0.70; lob apex 225; crater full energy 0.8789
+the power model is on on the arena; flight growth 2.305; overFlat bolt 1.25, arc 1.25, charged 1.55 (the bolt 72.9 units a tick at level 0); seekLife arrival plus life
+ok    0: a placed target is where the script puts him, at its velocity, when the shots step (step damping 0.88794, 0.88794; worst error 0.000000)
+ok    2: a bolt hits a still target, or one flying straight at up to flat out, from 600 to 6,000 units: 10 of 10
+ok    2: a arc hits a still target, or one flying straight at up to flat out, from 600 to 6,000 units: 10 of 10
+ok    2: a charged hits a still target, or one flying straight at up to flat out, from 600 to 6,000 units: 10 of 10
+  the pad's stick y +1 flies him up (550 in 12 ticks with LT)
+  3: the real sidestep (LT and up held 15) against a bolt from 2,400 (it reaches him 34 ticks after its fire): pressed N ticks before : dodged of 10 = 1:10, 2:10, 3:10, 4:10, 5:10, 6:10, 7:10, 8:10, 9:10, 10:10, 11:10, 12:10, 13:10, 14:10, 15:10, 16:0, 17:0, 18:0, 19:0, 20:0, 21:0, 22:0, 23:0, 24:0, 25:0, 26:0, 27:0, 28:0, 29:0, 30:0
+ok    3: the real sidestep dodges a bolt for every start in a run of 6 inside its last 15 (the longest run: 15)
+ok    3: from 1200, the real LT and up held to arrival, begun more than 12 ticks before the bolt arrives, is hit
+ok    3: from 2400, the real LT and up held to arrival, begun more than 12 ticks before the bolt arrives, is hit
+  3: the real sidestep (LT and up held 15) against a charged from 2,400 (it reaches him 28 ticks after its fire): pressed N ticks before : dodged of 10 = 1:10, 2:10, 3:10, 4:10, 5:10, 6:10, 7:10, 8:10, 9:10, 10:10, 11:10, 12:10, 13:10, 14:10, 15:10, 16:10, 17:10, 18:10, 19:10, 20:10, 21:0, 22:0, 23:0, 24:0, 25:0, 26:0, 27:0, 28:0
+ok    3: the real sidestep dodges a charged for every start in a run of 8 inside its last 18 (the longest run: 18)
+ok    3: the real LT and up pressed 12 to 30 ticks before a charged shot leaves and held is hit: 10 of 10
+ok    4: one pass: 440 dodged seekers whose target flew back into the line, 0 hit after the pass
+ok    1: the real runner (LT and the stick away, through the pad), level step 0, PROTAGONIST running from PROTAGONIST's bolt, 900 back: caught 10 of 10 (he flies 3500 a second)
+ok    1: the real runner (LT and the stick away, through the pad), level step 0, PROTAGONIST running from RIVAL's bolt, 900 back: caught 10 of 10 (he flies 3500 a second)
+ok    1: the real runner (LT and the stick away, through the pad), level step 0, RIVAL running from PROTAGONIST's bolt, 900 back: caught 10 of 10 (he flies 3325 a second)
+ok    1: the real runner (LT and the stick away, through the pad), level step 0, RIVAL running from RIVAL's bolt, 900 back: caught 10 of 10 (he flies 3325 a second)
+ok    1: the real runner (LT and the stick away, through the pad), level step 1, PROTAGONIST running from PROTAGONIST's bolt, 900 back: caught 10 of 10 (he flies 5464 a second)
+ok    1: the real runner (LT and the stick away, through the pad), level step 1, PROTAGONIST running from RIVAL's bolt, 900 back: caught 10 of 10 (he flies 5464 a second)
+ok    1: the real runner (LT and the stick away, through the pad), level step 1, RIVAL running from PROTAGONIST's bolt, 900 back: caught 10 of 10 (he flies 5191 a second)
+ok    1: the real runner (LT and the stick away, through the pad), level step 1, RIVAL running from RIVAL's bolt, 900 back: caught 10 of 10 (he flies 5191 a second)
+ok    1: the real runner (LT and the stick away, through the pad), level step 2, PROTAGONIST running from PROTAGONIST's bolt, 900 back: caught 10 of 10 (he flies 8068 a second)
+ok    1: the real runner (LT and the stick away, through the pad), level step 2, PROTAGONIST running from RIVAL's bolt, 900 back: caught 10 of 10 (he flies 8068 a second)
+ok    1: the real runner (LT and the stick away, through the pad), level step 2, RIVAL running from PROTAGONIST's bolt, 900 back: caught 10 of 10 (he flies 7664 a second)
+ok    1: the real runner (LT and the stick away, through the pad), level step 2, RIVAL running from RIVAL's bolt, 900 back: caught 10 of 10 (he flies 7664 a second)
+ok    2: unequal levels: a shooter at the top (level 1) catches a runner at level 0, 900 back: 10 of 10
+ok    1: B1: LT and the stick away (the Escape stance) flies the level's flat out at 900, 3,000 and 9,000 units, the stance adding nothing (the furthest off: 1.0000, level step 0, 900 units: 3500 against 3500, stance 3.0)
+  2: reported: a shooter at level 0 against a runner at the top (level 1), 900 back: caught 0 of 10 (power has weight)
+ok    4: an LT tap 0 to 12 ticks before a bolt touches, the body held still: hit 10 of 10
+ok    4: an LT tap 0 to 12 ticks before a charged touches, the body held still: hit 10 of 10
+ok    4: an LT tap 0 to 12 ticks before a lob touches, the body held still: hit 10 of 10
+ok    4: the control: with the dodge window passing shots, the same tap 3 ticks before lets the bolt by (it ended 'life')
+  4: a real LT tap of 2 ticks with the stick up carries him 328 units (4.37 bh; Game Design's slip: 1.5 bh)
+  4: a real LT tap of 4 ticks with the stick up carries him 416 units (5.55 bh; Game Design's slip: 1.5 bh)
+  4: real slips against a bolt, begun N ticks before arrival : dodged of 4: from 1200 (it arrives on tick 17): 1:4, 2:4, 3:4, 4:4, 5:4, 6:4, 7:4, 8:2, 9:2, 10:0, 11:0, 12:0, 13:0, 14:0, 15:0, 16:0, 17:0; from 2400 (it arrives on tick 34): 1:4, 2:4, 3:4, 4:4, 5:4, 6:4, 7:4, 8:2, 9:2, 10:0, 11:0, 12:0, 13:0, 14:0, 15:0, 16:0, 17:0, 18:0, 19:0, 20:0, 21:0, 22:0, 23:0, 24:0, 25:0, 26:0, 27:0, 28:0, 29:0, 30:0
+ok    4: a real slip (LT tapped 2 or 4 ticks, up or down) dodges a bolt only when begun 1 to 10 ticks before arrival: 64 of 188 dodge, none begun earlier
+  4: real slips against a charged, begun N ticks before arrival : dodged of 4: from 1200 (it arrives on tick 14): 1:4, 2:4, 3:4, 4:4, 5:4, 6:4, 7:4, 8:4, 9:4, 10:2, 11:2, 12:0, 13:0, 14:0; from 2400 (it arrives on tick 28): 1:4, 2:4, 3:4, 4:4, 5:4, 6:4, 7:4, 8:4, 9:4, 10:2, 11:2, 12:0, 13:0, 14:0, 15:0, 16:0, 17:0, 18:0, 19:0, 20:0, 21:0, 22:0, 23:0, 24:0, 25:0, 26:0, 27:0, 28:0
+  4: reported: real slips against the charged shot: 80 of 168 dodge (begun more than 10 ticks before: 11@1200, 11@1200, 11@2400, 11@2400)
+ok    5: overFlat: at levels 0 and 0.5 (flat out 3,500 and 7,000), every bolt leaves at 1.15 or more of an equal rival's real flat out (the least: 1.188 at level 0, flat out 3500, RIVAL's bolt 4157 against PROTAGONIST's flight 3500; 1.188 at 0.5, flat out 3500, RIVAL's bolt 6489 against PROTAGONIST's flight 5464)
+ok    5: overFlat: at the top tier, forms included, every bolt leaves at 1.15 or more of an equal rival's real flat out (the least: 1.188, flat out 3500, RIVAL's bolt 9580 against PROTAGONIST's flight 8068)
+ok    seek life: a bolt fired at a still target 20,000 units off reaches him: 10 of 10
+ok    seek life: a charged fired at a still target 20,000 units off reaches him: 10 of 10
+ok    5: a target behind a ridge is not hit through it (the bolt ended 'ground')
+ok    5: a target under the water is not hit through it (the bolt ended 'water')
+ok    6: a lob lands within its burst of a still or straight-flying target from 600 to 6,000 units: 10 of 10
+ok    6: every lob peaks lob.apexBh (225) above the higher end
+ok    6: a lob misses a target that stops after the release, 2846 units (more than 2 bh) from the solved point (it ended 'ground')
+ok    6: a lob clears a 2 bh wall standing midway and lands on him (it ended 'hit')
+ballistic: lob over buildings: 96 buildings in reach of the plane; flying 2.5 bh up, 33 sites; a low one: around building 105 at 71047 (277 wide), 2 between them, the highest roof 1.8 bh above the feet; the arc 0.6 bh above the closest roof, its peak 3.5 bh above the higher foot; a tower: around building 0 at 23841 (300 wide), 1 between them, the highest roof 37.5 bh above the feet; the arc -35.0 bh above the closest roof, its peak 3.5 bh above the higher foot
+ballistic: lob over buildings (reported): a lob clears every building between them at 0 of 33 sites with the fighters on the ground, at 5 of 33 with them 2.5 bh up
+ok    6: flying 2.5 bh up over a town, a bolt fired at him stops on a building between them (it ended 'building' on building 104)
+ok    6: a lob from the same place clears the 2 building(s) between them (the highest roof 1.8 bh above their feet, 4.3 above the ground; the arc 0.6 bh above the closest roof, its touch allowed for) and lands on him (it ended 'hit' after 78 ticks)
+ok    6: a tower whose roof is 37.5 bh above their feet, 34.0 bh above the lob's peak, stops the lob on its face (it ended 'building' on building 0, 34.6 bh below the roof)
+ok    7: a full heavy blast that meets the ground digs a crater 2 bh across in radius (150.00; it ended 'ground')
+ok    7: a tapped one (0.4 of the damage) digs a smaller one, by World's law (94.87, the law 94.87)
+ok    7: a bolt that meets the ground digs no crater (ended 'ground', 0 craters)
+ok    7: a arc that meets the ground digs no crater (ended 'ground', 0 craters)
+ok    7: a lob that meets the ground digs no crater (ended 'ground', 0 craters)
+ok    7: a charged shot that hits a fighter on the ground digs a crater at his feet (ended 'hit', 1 craters)
+ok    7: a charged shot that hits a fighter 4 bh up digs no crater (ended 'hit', 0 craters)
+ok    5: 200 shots aimed down into the land and the sea: 196 stopped on the ground or the water, 4 burst at the end of their life in the air, 0 went through
+ok    7: every charged shot of them that met the ground dug a crater (27 of 27)
+  27 computer matches on the planet: 4169 shot-ticks flown, 8 shots stopped by the ground or the water, 1 charged shots met the ground
+ok    5: computer matches: shots met the ground or the water (8) and none passed through (4169 shot-ticks; 0 through; it fails on none met)
+ok    7: computer matches: every charged shot that met the ground dug a crater (1 of 1; it fails on none)
+ok    8: a computer match with the model on replays bit for bit through text (9 shots ended in it)
+ok    8: a dodged bolt that flies on draws nothing from S.rng (the same draw as the scene with no shot)
+ok    8: the same scene twice ends in the same state
+
+ballistic_check: passed (56 checks)
+BALLISTIC: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

@@ -1,0 +1,22 @@
+#!/bin/sh
+# lb_go.sh <scratchpad> <step...>: the lob-over-buildings rows on tree lb (main 7ac72811 + the rows). One Godot job at a time, below normal, fresh data each.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; shift; O="$NS/lbo"; mkdir -p "$O"
+run() {   # tree name args...
+  tr="$1"; n="$2"; shift 2
+  rm -rf "${NS:?}/lbdata_$n"
+  s=$(date +%s); ( cd "$NS/$tr" && ORB_RUN_DATA="$NS/lbdata_$n" timeout 1800 bash tools/godot-run.sh --headless --path . "$@" ) > "$O/$n.txt" 2>&1
+  echo "$n: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/$n.txt"); $(grep -E 'check\(s\) failed|FAIL|PASS|ok:' "$O/$n.txt" | tail -1 | cut -c1-150)"
+}
+for step in "$@"; do
+  case "$step" in
+    imp) run lb imp --import ;;
+    fast) ( cd "$NS/lb" && python -I "$NS/kick/lb_fast.py" . ) && run lb fast --script res://sim/core/tools/lb_probe.gd; grep -h "^ok\|^FAIL\|^ballistic: lob\|SCRIPT ERROR\|ERROR" "$O/fast.txt" | cut -c1-400 ;;
+    full) rm -f "$NS/lb/sim/core/tools/lb_probe.gd"; run lb full --script res://sim/core/tools/ballistic_check.gd ;;
+    w4b) ( cd "$NS/w4b" && case "$(pwd -P)" in */scratchpad/w4b) ;; *) exit 1 ;; esac && git -c core.autocrlf=false apply "$NS/lob-buildings.patch" ) && echo "w4b: the rows applied" || exit 1
+         run w4b w4b_full --script res://sim/core/tools/ballistic_check.gd
+         ( cd "$NS/w4b" && case "$(pwd -P)" in */scratchpad/w4b) ;; *) exit 1 ;; esac && git -c core.autocrlf=false apply -R "$NS/lob-buildings.patch" ) && echo "w4b: the rows taken back out" ;;
+  esac
+done
+echo "lb go done"

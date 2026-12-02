@@ -1,0 +1,35 @@
+SITE b0 n 1 tallest 38.50 bh clear -35.98 bh peak 3.46 bh across false w 300
+SITE b1 n 1 tallest 6.70 bh clear -4.48 bh peak 3.46 bh across false w 462
+SITE b6 n 2 tallest 3.99 bh clear -1.86 bh peak 3.46 bh across false w 292
+SITE b25 n 1 tallest 10.15 bh clear -8.19 bh peak 3.46 bh across false w 597
+SITE b26 n 2 tallest 21.50 bh clear -19.20 bh peak 3.46 bh across false w 399
+SITE b27 n 2 tallest 21.50 bh clear -19.24 bh peak 3.46 bh across false w 455
+SITE b30 n 2 tallest 15.63 bh clear -13.33 bh peak 3.46 bh across false w 415
+SITE b35 n 2 tallest 44.50 bh clear -42.84 bh peak 3.46 bh across false w 630
+SITE b36 n 2 tallest 44.50 bh clear -42.64 bh peak 3.46 bh across false w 675
+SITE b37 n 2 tallest 30.18 bh clear -28.04 bh peak 3.46 bh across false w 506
+SITE b39 n 2 tallest 30.18 bh clear -28.17 bh peak 3.46 bh across false w 639
+SITE b42 n 2 tallest 37.45 bh clear -35.49 bh peak 3.46 bh across false w 652
+SITE b43 n 2 tallest 37.78 bh clear -35.73 bh peak 3.46 bh across false w 589
+SITE b44 n 2 tallest 37.78 bh clear -35.73 bh peak 3.46 bh across false w 590
+SITE b47 n 2 tallest 50.50 bh clear -48.95 bh peak 3.46 bh across false w 618
+SITE b48 n 2 tallest 50.50 bh clear -48.64 bh peak 3.46 bh across false w 675
+SITE b51 n 2 tallest 14.90 bh clear -13.40 bh peak 3.46 bh across false w 543
+SITE b53 n 2 tallest 10.82 bh clear -9.49 bh peak 3.46 bh across false w 447
+SITE b54 n 2 tallest 10.82 bh clear -8.77 bh peak 3.46 bh across false w 552
+SITE b55 n 2 tallest 9.10 bh clear -6.97 bh peak 3.46 bh across false w 419
+SITE b56 n 2 tallest 9.10 bh clear -6.88 bh peak 3.46 bh across false w 436
+SITE b92 n 2 tallest 4.13 bh clear -1.55 bh peak 3.46 bh across false w 241
+SITE b93 n 2 tallest 4.13 bh clear -1.52 bh peak 3.46 bh across false w 268
+SITE b94 n 2 tallest 3.25 bh clear -0.67 bh peak 3.46 bh across false w 253
+SITE b101 n 2 tallest 2.89 bh clear -1.77 bh peak 3.46 bh across false w 331
+SITE b102 n 2 tallest 3.58 bh clear -1.20 bh peak 3.46 bh across false w 285
+SITE b103 n 2 tallest 3.58 bh clear -1.06 bh peak 3.46 bh across false w 302
+SITE b104 n 2 tallest 2.77 bh clear -0.58 bh peak 3.46 bh across false w 262
+SITE b105 n 2 tallest 2.77 bh clear -0.43 bh peak 3.46 bh across false w 277
+SITE b110 n 2 tallest 3.05 bh clear -0.71 bh peak 3.46 bh across false w 333
+SITE b111 n 2 tallest 3.06 bh clear -1.45 bh peak 3.46 bh across false w 262
+SITE b112 n 2 tallest 3.32 bh clear -1.27 bh peak 3.46 bh across false w 267
+SITE b113 n 2 tallest 3.32 bh clear -0.94 bh peak 3.46 bh across false w 343
+ballistic: lob over buildings: 96 buildings in reach of the plane; flying 1.5 bh up, 33 sites; a low one: none; a tower: around building 0 at 23841 (300 wide), 1 between them, the tallest 38.5 bh above the feet; the arc -36.0 bh above the closest roof, its peak 3.5 bh above the higher foot
+ballistic: lob over buildings, on the ground (reported): a lob clears every building between them at 0 of 33 sites

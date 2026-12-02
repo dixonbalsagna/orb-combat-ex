@@ -1,0 +1,10 @@
+"""lb_neg.py <tree>: the negative control in lb_probe.gd only (Simulation, never shipped): after the sites are chosen, the lob's peak drops to
+lob.apexBh 1 for the lob over the houses, so the row must fail (it meets a roof)."""
+import sys
+p = sys.argv[1] + "/sim/core/tools/lb_probe.gd"
+s = open(p, encoding="utf-8", newline="").read()
+a = '	var rl: Dictionary = _lobAt(low, "lob", {"lobAt": 1})\n'
+assert s.count(a) == 1
+s = s.replace(a, '	var apex0: float = SimShots.balApex\n	SimShots.balApex = 1.0 * BH   # NEGATIVE CONTROL\n' + a + '	SimShots.balApex = apex0\n')
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("lb_neg: apex 1 bh for the lob over the houses")

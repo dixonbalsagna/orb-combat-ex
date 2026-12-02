@@ -1,0 +1,196 @@
+"""lob_building.py <tree>: ballistic_check's row 6 for buildings (the EP, 2026-12-02): flying low over a town, a lob clears the real buildings
+lower than its arc and lands on him (a bolt fired at him stops on one of them), and a tower taller than the lob's peak stops it. On the ground
+(reported, not a row): how many of the arena's building sites a lob clears. Adds _row6Buildings() and its helpers, its call after _row6(), and
+names it in the header. Also row 7's computer-match batch: at most 60 matches, not 20. Scratch tool (Simulation)."""
+import sys
+
+p = sys.argv[1] + "/sim/core/tools/ballistic_check.gd"
+s = open(p, encoding="utf-8", newline="").read()
+
+old_head = """##   6  the lob: lands on still or straight targets 600 to 6,000; peaks lob.apexBh above the higher end; misses one that stops; clears a 2 bh wall
+"""
+new_head = """##   6  the lob: lands on still or straight targets 600 to 6,000; peaks lob.apexBh above the higher end; misses one that stops; clears a 2 bh wall;
+##      over the arena's real buildings (structures on), the fighters flying 2.5 bh up over a town: it clears the buildings lower than its arc and lands
+##      on him (a bolt fired at him stops on one of them), and a tower above its peak stops it. On the ground: the sites a lob clears, reported
+"""
+
+rows = '''# ================================================================ 6, buildings: over the houses, stopped by a tower
+
+const LOB_FLY: float = 2.5 * BH   # the fighters fly this far above the ground for the rows: the arena's houses stand 3 to 4.6 bh, and a lob peaks
+                                  # lob.apexBh above the higher chest
+const LOB_GAP: float = 3.0 * BH   # the fighters are this far outside the footprint of the building a site is made around
+
+
+## Lobs across the arena's real buildings, with structures on (as in a match): the site is made around one building in reach of the fight plane,
+## the fighters LOB_GAP outside its footprint either side, over a field level with their feet, neither inside any building's footprint. Every
+## standing building in reach between them is in the lob's way, and it meets each by touch as it flies (the lob's own solve, stepped by hand).
+## Flying LOB_FLY up over a town (the rows):
+##   - where the lob's arc clears every building between them by half a body height, it lands on him, and a bolt fired straight at him from
+##     the same place stops on one of those buildings (so they are really in the way);
+##   - where the building the site is made around has its roof half a body height above the lob's peak (and the arc clears the rest), it stops
+##     the lob on its face, and he takes nothing.
+## Reported, not a row: how many sites a lob clears with the fighters on the ground, and LOB_FLY up. The arena's buildings near the plane are 3 bh
+## tall or more, and a lob peaks 3 bh above the higher chest (lob.apexBh, Game Design's).
+func _row6Buildings() -> void:
+	var st0: bool = SimShots.structures
+	SimShots.structures = true
+	var S := _sim()
+	var ins: Array = []   # the standing buildings in reach of the fight plane
+	for bi in range(S.buildings.size()):
+		var b = S.buildings[bi]
+		if b.alive and WorldStructures.dz(b) <= WorldStructures.Z_REACH:
+			ins.append(bi)
+	var low: Dictionary = {}
+	var tall: Dictionary = {}
+	var sites: int = 0
+	var groundSites: int = 0
+	var groundClear: int = 0
+	var flyClear: int = 0
+	for bi in ins:
+		var site: Dictionary = _lobSite(S, ins, bi, LOB_FLY)
+		if not site.is_empty():
+			sites += 1
+			if float(site.clear) >= 0.0:
+				flyClear += 1
+			if low.is_empty() and bool(site.low):
+				low = site
+			if tall.is_empty() and bool(site.tall):
+				tall = site
+		var gs: Dictionary = _lobSite(S, ins, bi, 0.0)
+		if not gs.is_empty():
+			groundSites += 1
+			if float(gs.clear) >= 0.0:
+				groundClear += 1
+	SimCore.dispose(S)
+	print("ballistic: lob over buildings: %d buildings in reach of the plane; flying %.1f bh up, %d sites; a low one: %s; a tower: %s" % [ins.size(), LOB_FLY / BH, sites, _siteText(low), _siteText(tall)])
+	print("ballistic: lob over buildings (reported): a lob clears every building between them at %d of %d sites with the fighters on the ground, at %d of %d with them %.1f bh up" % [groundClear, groundSites, flyClear, sites, LOB_FLY / BH])
+	if low.is_empty() or tall.is_empty():
+		_ok(false, "6: flying %.1f bh up over the arena's towns there is a site where a lob clears the buildings between and one with a tower above its peak (low %s, tower %s)" % [LOB_FLY / BH, str(not low.is_empty()), str(not tall.is_empty())])
+		SimShots.structures = st0
+		return
+	var rb: Dictionary = _lobAt(low, "bolt", {"target": 1})
+	var rl: Dictionary = _lobAt(low, "lob", {"lobAt": 1})
+	var rt: Dictionary = _lobAt(tall, "lob", {"lobAt": 1})
+	SimShots.structures = st0
+	_ok(String(rb.cause) == "building" and int(rb.on) >= 0, "6: flying %.1f bh up over a town, a bolt fired at him stops on a building between them (it ended '%s'%s)" % [LOB_FLY / BH, String(rb.cause), " on building %d" % int(rb.on) if int(rb.on) >= 0 else ", on none of them"])
+	_ok(String(rl.cause) == "hit", "6: a lob from the same place clears the %d building(s) between them (the highest roof %.1f bh above their feet, %.1f above the ground; the arc %.1f bh above the closest roof, its touch allowed for) and lands on him (it ended '%s' after %d ticks)" % [int(low.n), float(low.h) / BH, float(low.h) / BH + LOB_FLY / BH, float(low.clear) / BH, String(rl.cause), int(rl.t)])
+	_ok(String(rt.cause) == "building" and int(rt.on) == int(tall.bi) and float(rt.y) < float(tall.roof), "6: a tower whose roof is %.1f bh above their feet, %.1f bh above the lob's peak, stops the lob on its face (it ended '%s'%s, %.1f bh below the roof)" % [float(tall.h) / BH, (float(tall.roof) - float(tall.peak)) / BH, String(rt.cause), " on building %d" % int(rt.on) if int(rt.on) >= 0 else ", on no building", (float(tall.roof) - float(rt.y)) / BH])
+
+
+## The site made around building bi, the fighters fly above the ground: {} when there is none (the ground wet or uneven, a fighter inside a
+## footprint, nothing between them). Else {bi, x, w, xa, ya, xb, yb (the fighters' feet), between (indices), n, roof (bi's), h (the tallest
+## roof between, above the higher foot), clear (the least of the lob's lowest point over a footprint, less its touch, above that roof), peak,
+## low (it clears every one by half a body height, and one of them stands across a bolt's line chest to chest), tall (bi's roof half a body
+## height above the peak, and the arc clears the rest by half a body height)}. The arc is the lob's own solve, stepped as the shots step it
+## (its gravity, then the move), in this scene; the shot is then taken back out.
+func _lobSite(S: SimState, ins: Array, bi: int, fly: float) -> Dictionary:
+	var b = S.buildings[bi]
+	var hw: float = float(b.w) * 0.5
+	var xa: float = SimWrap.wrap(float(b.x) - hw - LOB_GAP)
+	var xb: float = SimWrap.wrap(float(b.x) + hw + LOB_GAP)
+	var span: float = 2.0 * (hw + LOB_GAP)
+	if _dryX(S, span, xa) != xa:
+		return {}
+	var ga: float = WorldTerrain.groundY(S, xa)
+	var gb: float = WorldTerrain.groundY(S, xb)
+	if _top(S, xa, span) > minf(ga, gb) + 10.0:   # a field level with their feet: the bolt's line and the lob's ends are clear of the ground
+		return {}
+	var tr: float = float(SimShots.bal.lob.touch)
+	var between: Array = []
+	for oi in ins:
+		var o = S.buildings[oi]
+		var da: float = SimWrap.sdx(xa, float(o.x))
+		var ow: float = float(o.w) * 0.5
+		if absf(da) < ow + SimShots.bodyR + 10.0 or absf(SimWrap.sdx(xb, float(o.x))) < ow + SimShots.bodyR + 10.0:
+			return {}   # a fighter inside (or against) a footprint
+		if da > -ow - tr and da < span + ow + tr:
+			between.append(oi)
+	if between.is_empty():
+		return {}
+	var ya: float = ga + fly
+	var yb: float = gb + fly
+	_hold(S.fighters[0], xa, ya)
+	_hold(S.fighters[1], xb, yb)
+	var sh = SimShots.fire(S, 0, "lob", {"lobAt": 1})
+	var g: float = SimFighter.DROP_GRAV * float(SimShots.bal.lob.gravity)
+	var x: float = float(sh.x)
+	var y: float = float(sh.y)
+	var vx: float = float(sh.vx)
+	var vy: float = float(sh.vy)
+	var peak: float = y
+	var over: Dictionary = {}
+	for t in range(int(sh.left) + 2):
+		vy -= g * DT
+		x = SimWrap.wrap(x + vx * DT)
+		y += vy * DT
+		peak = maxf(peak, y)
+		for oi in between:
+			var o = S.buildings[oi]
+			if absf(SimWrap.sdx(float(o.x), x)) <= float(o.w) * 0.5 + tr:
+				over[oi] = minf(float(over.get(oi, INF)), y)
+	S.shots.erase(sh)
+	S.out.fx.clear()
+	S.out.feed.clear()
+	var foot: float = maxf(ya, yb)
+	var line: float = foot + SimShots.chest + float(SimShots.bal.bolt.touch)   # the top of a bolt flying chest to chest
+	var clear: float = INF          # the least clearance over the buildings between
+	var clearRest: float = INF      # ... over all but bi
+	var across: bool = false        # one of them stands across the bolt's line
+	var hTop: float = -INF
+	for oi in between:
+		var o = S.buildings[oi]
+		var roof: float = WorldStructures.baseY(S, o) + WorldStructures.curH(o)
+		var c: float = float(over.get(oi, INF)) - tr - roof
+		clear = minf(clear, c)
+		if oi != bi:
+			clearRest = minf(clearRest, c)
+		across = across or (roof >= line + 10.0 and WorldStructures.baseY(S, o) <= minf(ya, yb) + SimShots.chest - float(SimShots.bal.bolt.touch) - 10.0)
+		hTop = maxf(hTop, roof - foot)
+	var roofB: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+	return {"bi": bi, "x": float(b.x), "w": float(b.w), "xa": xa, "ya": ya, "xb": xb, "yb": yb, "between": between, "n": between.size(), "roof": roofB, "h": hTop, "clear": clear, "peak": peak,
+		"low": clear >= 0.5 * BH and across, "tall": roofB >= peak + 0.5 * BH and clearRest >= 0.5 * BH}
+
+
+func _siteText(site: Dictionary) -> String:
+	if site.is_empty():
+		return "none"
+	return "around building %d at %.0f (%.0f wide), %d between them, the highest roof %.1f bh above the feet; the arc %.1f bh above the closest roof, its peak %.1f bh above the higher foot" % [int(site.bi), float(site.x), float(site.w), int(site.n), float(site.h) / BH, float(site.clear) / BH, (float(site.peak) - maxf(float(site.ya), float(site.yb))) / BH]
+
+
+## A shot of this kind from the near fighter at the far one across the site, in a fresh scene: _run's result, with on (the building between
+## them it ended on, within its half width and the touch of its centre; -1 for none).
+func _lobAt(site: Dictionary, kind: String, o: Dictionary) -> Dictionary:
+	var S := _sim()
+	var xa: float = float(site.xa)
+	var ya: float = float(site.ya)
+	var xb: float = float(site.xb)
+	var yb: float = float(site.yb)
+	_hold(S.fighters[0], xa, ya)
+	_hold(S.fighters[1], xb, yb)
+	var sh = SimShots.fire(S, 0, kind, o)
+	var r: Dictionary = _run(S, sh, func(_t): return [xa, ya, xb, yb], 1200)
+	r.on = -1
+	for oi in site.between:
+		var b = S.buildings[oi]
+		if r.on < 0 and absf(SimWrap.sdx(float(b.x), float(r.x))) <= float(b.w) * 0.5 + float(SimShots.bal[kind].touch) + 1.0:
+			r.on = oi
+	SimCore.dispose(S)
+	return r
+
+
+'''
+
+old_batch = "\tfor seed in range(51, 71):   # computer matches on the default planet, until shots have met the ground or the water and a charged shot the ground (at most 20)\n"
+new_batch = ("\t# computer matches on the default planet, until shots have met the ground or the water and a charged shot the ground (at most 60). A computer\'s\n"
+	"\t# charged shot meets the ground in about one match in ten (seeds 51 to 110: 7 on main 7ac72811, the first at 60; 5 on window 4\'s combined tree,\n"
+	"\t# the first at 77, so 20 found none there)\n"
+	"\tfor seed in range(51, 111):\n")
+assert s.count(old_batch) == 1, "the batch isn't as on main"
+s = s.replace(old_batch, new_batch)
+anchor = "# ================================================================ 7: the crater"
+assert s.count(old_head) == 1 and s.count(anchor) == 1 and s.count("\t_row6()\n") == 1, "ballistic_check isn't as on main"
+s = s.replace(old_head, new_head)
+s = s.replace(anchor, rows + anchor)
+s = s.replace("\t_row6()\n", "\t_row6()\n\t_row6Buildings()\n")
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("lob_building: the rows, their call and the header")

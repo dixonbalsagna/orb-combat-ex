@@ -1,0 +1,13 @@
+#!/bin/sh
+# lb_batch.sh <scratchpad>: the batch probe on w4b (s472 as built, no rows) and on lb (main + the rows). One job at a time, below normal, fresh data.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; O="$NS/lbo"
+for tr in w4b lb; do
+  cp "$NS/kick/lb_batch_probe.gd" "$NS/$tr/sim/core/tools/lb_batch_probe.gd"
+  rm -rf "${NS:?}/lbdata_batch_$tr"
+  s=$(date +%s); ( cd "$NS/$tr" && ORB_RUN_DATA="$NS/lbdata_batch_$tr" timeout 1800 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/lb_batch_probe.gd ) > "$O/batch_$tr.txt" 2>&1
+  echo "$tr: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/batch_$tr.txt")"
+  rm -f "$NS/$tr/sim/core/tools/lb_batch_probe.gd"
+done
+echo "lb batch done"

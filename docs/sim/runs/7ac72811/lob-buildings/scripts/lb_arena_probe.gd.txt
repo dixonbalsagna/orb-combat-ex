@@ -1,0 +1,39 @@
+extends SceneTree
+## Scratch probe (Simulation, never shipped): the arena's standing buildings in reach of the fight plane, for the lob-over-buildings rows:
+## each one's x, width, height above the ground at its sides, the edge-to-edge gap to its in-reach neighbours, the ground's rise and wet.
+
+func _initialize() -> void:
+	_go.call_deferred()
+
+func _go() -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 41, {"p1": false, "p2": false}, {"world": "arena", "intro": false})
+	var ins: Array = []
+	for i in range(S.buildings.size()):
+		var b = S.buildings[i]
+		if b.alive and WorldStructures.dz(b) <= WorldStructures.Z_REACH:
+			ins.append(i)
+	print("PROBE buildings %d, in reach %d" % [S.buildings.size(), ins.size()])
+	for i in ins:
+		var b = S.buildings[i]
+		var gl: float = INF
+		var gr: float = INF
+		for j in ins:
+			if j == i:
+				continue
+			var o = S.buildings[j]
+			var d: float = SimWrap.sdx(float(b.x), float(o.x))
+			var e: float = absf(d) - float(o.w) * 0.5 - float(b.w) * 0.5
+			if d < 0.0:
+				gl = minf(gl, e)
+			else:
+				gr = minf(gr, e)
+		var roof: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+		var xa: float = float(b.x) - float(b.w) * 0.5 - 150.0
+		var xb: float = float(b.x) + float(b.w) * 0.5 + 150.0
+		var ga: float = WorldTerrain.groundY(S, xa)
+		var gb: float = WorldTerrain.groundY(S, xb)
+		var wet: bool = WorldWater.surfaceAt(S, xa) > ga or WorldWater.surfaceAt(S, xb) > gb
+		print("PROBE b%d x %.0f z %.0f w %.0f h %.1f bh (curH %.1f) gapL %.0f gapR %.0f ground a %.0f b %.0f base %.0f wet %s" % [i, float(b.x), float(b.z), float(b.w), (roof - maxf(ga, gb)) / 75.0, WorldStructures.curH(b) / 75.0, gl, gr, ga, gb, WorldStructures.baseY(S, b), str(wet)])
+	SimCore.dispose(S)
+	quit(0)
