@@ -54,6 +54,8 @@ An official release program takes no `--script` and no scene path ("compiled wit
 **Result of 2026-12-01 (this PC, a Windows release export of main `eed10810` plus the proof change):** all 27 lines passed, the music's tracks among them (`runs/eed10810-proof/windows-exported-proof.txt`). 
 **Result of 2026-12-02 (CI, main `84788a7c`, Desktop builds run 46830754863):** the **exported Linux program** passed all 27 lines (`runs/84788a7c/linux-exported-proof.txt`). The same run then failed at a later step that is not sound (the forced-crash check's report size), so its Windows job was skipped: **the exported Windows program has the new lines proved on this PC only**, not on a runner. (The Windows job starts only when the Linux job passes.)
 
+**Result of 2026-12-02, second run (CI, main `dccecb86`, Desktop builds run 46842554818, the whole run passed):** the **exported Linux program and the exported Windows program, each on its own runner,** passed all 27 lines (`runs/dccecb86/`). That closes the gap above: both desktop programs are proved to open the audio buses and play the base set, the newer sets and the music out of their own mixer. Still not proved by anything headless: that a given machine's speakers play it, and the Steam Deck. **A-AUDIO-04: met** for what a headless check can show on Windows and Linux (the EP, 2026-12-02); the Deck's first look is still to come.
+
 **What it does not prove:** headless uses the engine's dummy audio driver. The program, its data and its mixer are proved; **that a given machine's speakers play it is not**. The nearest checks for that are Orb's listening pass (Windows) and the friends' Deck questions (`docs/audio/listening-sheet.md`).
 
 ## The Steam Deck: first look at sound
