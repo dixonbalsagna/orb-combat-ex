@@ -1,0 +1,56 @@
+Controls: the aim-keep park on main 459df6f1 plus Encounter's neutral-aim.diff (sha1 d1c6817d). 2026-11-30.
+Headless through tools/godot-run.sh, one Godot at a time, below normal priority, on a loaded PC.
+
+Control (strike_read.gd with the old line): beam_aim_test 37 checks, 4 failed; the file restored after.
+Golden (sim/core/tools/parity.gd): golden check passed.
+Input tests (sim/input/test/*_test.gd): 49 run, 49 exit 0, 0 failed checks, 0 script errors.
+
+agency_input_test : agency_input_test: 105 checks, 0 failed
+aim_test : aim_test: 233 checks, 0 failed
+beam_aim_test : beam_aim_test: 37 checks, 0 failed
+beam_trial_rumble_test : beam_trial_rumble_test: 25 checks, 0 failed
+brake_grapple_test : brake_grapple_test: 66 checks, 0 failed
+brake_ready_test : brake_ready_test: 15 checks, 0 failed
+b_no_beam_layouts_test : b_no_beam_layouts_test: 4 checks, 0 failed
+b_no_beam_test : b_no_beam_test: 103 checks, 0 failed
+charge_lost_test : charge_lost_test: 45 checks, 0 failed
+charge_test : charge_test: 97 checks, 0 failed
+chord_pick_test : chord_pick_test: 15 checks, 0 failed
+dash_handover_test : dash_handover_test: 18 checks, 0 failed
+dodge_held_test : dodge_held_test: 47 checks, 0 failed
+flight_strike_b_test : flight_strike_b_test: 29 checks, 0 failed
+full_send_haptic_test : full_send_haptic_test: 14 checks, 0 failed
+grab_charge_rumble_test : grab_charge_rumble_test: 32 checks, 0 failed
+haptics_test : haptics_test: 80 checks, 0 failed
+hold_toggle_test : hold_toggle_test: 88 checks, 0 failed
+hub_test : hub_test: 60 checks, 0 failed
+impact_haptics_test : impact_haptics_test: 58 checks, 0 failed
+inert_knock_test : inert_knock_test: 11 checks, 0 failed
+join_test : join_test: 53 checks, 0 failed
+layout_test : layout_test: 131 checks, 0 failed
+left_hand_test : left_hand_test: 27 checks, 0 failed
+mode_test : mode_test: 55 checks, 0 failed
+pad_first_press_test : pad_first_press_test: 23 checks, 0 failed
+pad_return_test : pad_return_test: 31 checks, 0 failed
+params_cache_test : params_cache_test: 36 checks, 0 failed
+press_read_test : press_read_test: 439 checks, 0 failed
+push_stick_test : push_stick_test: 34 checks, 0 failed
+quick_read_test : quick_read_test: 30 checks, 0 failed
+refusals_test : refusals_test: 97 checks, 0 failed
+refusal_cue_test : refusal_cue_test: 52 checks, 0 failed
+remap_test : remap_test: 147 checks, 0 failed
+stage_cue_test : stage_cue_test: 25 checks, 0 failed
+stage_haptics_test : stage_haptics_test: 30 checks, 0 failed
+stall_keep_test : stall_keep_test: 29 checks, 0 failed
+stance_test : stance_test: 186 checks, 0 failed
+stick_feel_test : stick_feel_test: 142 checks, 0 failed
+stray_beams_input_test : stray_beams_input_test: 21 checks, 0 failed
+strike_gate_test : strike_gate_test: 268 checks, 0 failed
+strike_hub_test : strike_hub_test: 63 checks, 0 failed
+strike_read_test : strike_read_test: 61 checks, 0 failed
+struggle_test : struggle_test: 105 checks, 0 failed
+t1_latency_test : t1_latency_test: 62 checks, 0 failed
+take_back_claw_test : take_back_claw_test: 55 checks, 0 failed
+touch_full_test : touch_full_test: 848 checks, 0 failed
+touch_glue_test : touch_glue_test: 16 checks, 0 failed
+touch_test : touch_test: 181 checks, 0 failed
