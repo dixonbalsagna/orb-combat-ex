@@ -345,3 +345,10 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
 - Owner: the switch's owner (Simulation), in the window the EP picks.
 
 **6. The Protagonist under 45% with the switches off (41.0%): as pre-set.** Combat proposes the number from QA's split: he's opened and finished by launches, and the Rival by beams. I rule on Combat's proposal.
+- **Ruled 2026-12-01 on Combat's `docs/combat/protagonist-kit-number.md`: `dmgMul` 0.95 → 1.02, equal to the Rival (G), in window 4.**
+  - **The cause is damage, not launches.** The "launch" rows record the *winner's* finisher kind, so they name the Rival and not a weakness. The lean is the placeholder pair from the old re-centring (0.95 against 1.02, the same health). Combat's model of that gap alone gives 39 to 43%, and he reads 41.0.
+  - **Why equal and not the half step:** the pair was a stopgap for a hero who read 57 to 59%, and `launch-pair-plan.md` already says it goes at re-centring. Pillar 5 puts the fighters' differences in their kits, not in a hidden damage tilt. 1.00 would leave him at the band's floor (47 to 48%) on a number with no reason left. 1.02 rather than both at 1.00: it's one line, and it shortens matches slightly instead of lengthening them.
+  - **Rows:** pooled 45 to 55% with the switches off and on. The cells are reported (model: Easy about 50, Medium about 57, Hard about 43).
+    - If Medium with the switches on passes 60%, it comes back to me. That would be level play, not the fighter's number.
+    - It lands with L4 300, and both shorten matches, so QA checks Medium off's p10 stays at 300 s or more. If it doesn't, L4 goes back to 275 and this stays.
+  - **Owners:** Narrative's file (`data/fighters/PROTAGONIST/fighter.json`), one grant line, parked by Combat. Simulation re-certifies the golden.
