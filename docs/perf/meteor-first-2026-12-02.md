@@ -4,9 +4,9 @@ Performance and Platform, 2026-12-02, in the EP's quiet window. The staged scene
 
 ## Answer
 
-**The patch removes the first meteor's hitch. By the rule's letter its first frame is still over; I don't think one frame can be judged against that line in this scene.**
+**The patch removes the first meteor's hitch, and with it both runs pass A-RENDER-08's meteor half.** The rule (the EP's wording, 2026-12-02): the first use's frame, alone or together with the frame before it, costs no more than one median frame plus 4 ms, or two median frames plus 4 ms; either holding is a pass. The first frame alone is over; the pair is inside.
 
-| | Median | Limit (median + 4) | Trail's first frame | That frame and the one before, less two medians |
+| | Median | One median + 4 | Trail's first frame | That frame and the one before, less two medians (pass at 4 or under) |
 | :-- | --: | --: | --: | --: |
 | main, run 1 | 23.3 | 27.3 | **128.8** | +82 |
 | main, run 2 | 23.3 | 27.3 | **128.9** | +98 |
@@ -21,7 +21,7 @@ Performance and Platform, 2026-12-02, in the EP's quiet window. The staged scene
 - **The "worst in the next 90 ticks"** (47 to 62 ms with the patch) is at ticks 330 to 336, where main is slow too: the scene's, not the first use.
 - **The view's own time at the first frame is ordinary** (9 to 12 ms).
 
-**For Rendering and the EP:** I read the first meteor as fixed by the patch. If the acceptance has to be met as worded, it needs a pairing-safe form (for example, the frame and its neighbour against two medians).
+**For Rendering and the EP:** the first meteor reads as fixed by the patch, by the rule above. Main fails it by a wide margin.
 
 ## Limits
 

@@ -33,7 +33,7 @@ Owner: Performance and Platform (`docs/directors/performance-platform.md`).
 | [deck-bench-2026-11-30.md](deck-bench-2026-11-30.md) | A2 job 6, the one-press bench for a Steam Deck (`deck/kit/`): a friend presses Start once and sends one text file with loading times and frame times, and a provisional read of 30 held and 40 within reach; no change to the game. Self-tested on Windows headless (both quit routes included); Linux and a Deck not yet run; Legal cleared it on conditions (RL-319): one drawn-screen look first (`deck-bench-first-look.md`) |
 | [beam-width-2026-12-01.md](beam-width-2026-12-01.md) | What VFX's wider beams cost (trial only, 6094eb05): +3.8 ms on the stage-6 flight frame on the built-in Radeon against 1.0 allowed, at every quality level; the struggle +0.6 to +0.7 (inside); no change on the RTX; 1080p not read |
 | [aura-medium-2026-12-02.md](aura-medium-2026-12-02.md) | One aura at Medium on the built-in Radeon: +0.4 ms on main, within budget; VFX's aura-medium takes the sparks look to +0.2 |
-| [meteor-first-2026-12-02.md](meteor-first-2026-12-02.md) | The first meteor with and without Rendering's warm-up patch: 129 ms on main, 31 to 37 with it (pair-wise +1 to +3 ms) |
+| [meteor-first-2026-12-02.md](meteor-first-2026-12-02.md) | The first meteor with and without Rendering's warm-up patch: 129 ms on main, 31 to 37 with it (the frame with the one before: +1 to +3 over two medians, which passes A-RENDER-08's either/or rule) |
 | [tools/meteor/README.md](tools/meteor/README.md) | The first meteor's route into a match for timing (a staged scene on the capture hook; the 1 November page route stops at the start menu) |
 | [beam-width-cost-2026-12-02.md](beam-width-cost-2026-12-02.md) | The reading: VFX's cut still leaves +2.16 ms on the stage-6 flight frame (budget 1.0); its Medium settings at High would read +1.04; the three layers priced; with steps 1 and 2 (crescent fix in) +0.61 ms, inside; the carry-on +0.13 |
 | [beam-width-cost-plan-2026-12-01.md](beam-width-cost-plan-2026-12-01.md) | A-PERF-05: the wide beams have landed, so the second reading is planned on four builds of eed10810 (off, wide, cost, carry): what VFX's cut and carry-on look cost, where the cost sits (the three layers), the stream; prepared and checked headless, not timed |
@@ -60,6 +60,12 @@ Owner: Performance and Platform (`docs/directors/performance-platform.md`).
 | [phone-web-fullscreen.md](phone-web-fullscreen.md) | Full screen, Home Screen install and landscape on phones in the web build; a checklist for a real phone |
 | `web-shell/` | The web page's phone block (`ocx-shell.js`, the manifest, placeholder icons, the site-builder patch) |
 | `img/` | Screenshots the notes cite |
+
+## On my list
+
+| What | By when |
+| :-- | :-- |
+| The cost of reading the ground inside a flattened crater, in a frame: World measured 5 to 7 times a normal read (6,385 points: about 30 ms, 140 to 230 flattened; `../world/pending/crater-floor-b/README.md`). Not timed in a frame by Performance | Before window 5 (the flatten switch) |
 
 ## Tools (`tools/`)
 

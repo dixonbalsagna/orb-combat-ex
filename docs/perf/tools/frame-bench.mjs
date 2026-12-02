@@ -177,7 +177,7 @@ try {
   // frames whose tick carried a crater (evlog/evprof hook): the frame time, the game's timers and the profiling counters' growth over the frame, to compare the first crater with a later one
   result.craterRows = raw.rows.map((r, i) => [raw.tick - raw.rtt.length + i, raw.rtt[i], r, raw.rows[i - 1] || []]).filter((x) => /crater/.test(x[2][13] || '')).slice(0, 14).map((x) => ({ tick: x[0], frame_ms: +x[1].toFixed(1), tick_ms: x[2][0], fx_ms: x[2][1], view_ms: x[2][2], particles: x[2][6], pt_us: Object.fromEntries(Object.keys(x[2][12] || {}).map((k) => [k, ((x[2][12][k] || 0) - ((x[3][12] || {})[k] || 0))])) }));
   result.hitches = raw.rtt.map((x, i) => [raw.tick - raw.rtt.length + i - 0, +x.toFixed(1)]).filter((h) => h[1] > 50).slice(0, 12);
-  // --mark <regex>: the frames whose events (the hook's ev) match, and the worst frame from the first match to 90 ticks after it, against the run's median ("a first use costs no more than the median plus 4 ms")
+  // --mark <regex>: the frames whose events (the hook's ev) match, and the worst frame from the first match to 90 ticks after it, against the run's median. The rule (A-RENDER-08, docs/production/next-jobs-2026-12-01.md): the first use's frame, alone or together with the frame before it, costs no more than one median frame plus 4 ms, or two median frames plus 4 ms; either holding is a pass
   if (MARK) {
     const re = new RegExp(MARK), base = raw.tick - raw.rtt.length;
     const at = raw.rows.findIndex((r) => re.test(r[13] || ''));
@@ -186,7 +186,8 @@ try {
     if (at >= 0) {
       const from = Math.max(0, at - 2), window_ = raw.rtt.slice(from, at + 91);
       const worst = window_.indexOf(Math.max(...window_));
-      Object.assign(result.mark, { tick: base + at, frame_ms: +raw.rtt[at].toFixed(1), worst_ms: +window_[worst].toFixed(1), worst_tick: base + from + worst,
+      const pair = at > 0 ? raw.rtt[at] + raw.rtt[at - 1] : null;
+      Object.assign(result.mark, { tick: base + at, frame_ms: +raw.rtt[at].toFixed(1), pair_ms: pair === null ? null : +pair.toFixed(1), pair_limit_ms: +(2 * med + 4).toFixed(1), pass: raw.rtt[at] <= med + 4 || (pair !== null && pair <= 2 * med + 4), worst_ms: +window_[worst].toFixed(1), worst_tick: base + from + worst,
         frames: raw.rtt.slice(from, at + 11).map((x, i) => [base + from + i, +x.toFixed(1), (raw.rows[from + i] || [])[2] ?? null, String((raw.rows[from + i] || [])[13] || '').slice(0, 80)]) });
     }
   }

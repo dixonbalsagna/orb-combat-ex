@@ -29,6 +29,8 @@ func _run() -> void:
 	cases.append(["bwflight", {"bwgap": 3000, "bwseg": 0, "bwt": 0.7}])   # the carry-on frame: the beam 0.7 s old
 	cases.append(["bwflight", {"bwgap": 3000, "bwseg": 0, "bwground": 1, "bwcarry": 6}])   # the carry-on staging: P2 on the ground, frozen 6 ticks after the carry_on start
 	cases.append(["bwflight", {"bwgap": 3000, "bwseg": 0, "bwhide": 1}])   # the hidden arm: BeamView must stay hidden through the frame (last: the hidden view stays hidden for the cases after it in one run)
+	if OS.get_cmdline_user_args().has("--combined"):   # the combined reading's two frames: a wide beam, four blasts; run with --look=<id> for the aura
+		cases = [["bwflight", {"bwgap": 3000, "bwseg": 0, "bwshots": 4}], ["bwstruggle", {"bwgap": 6000, "bwseg": 0, "bwshots": 4}]]
 	var only: String = ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
@@ -37,10 +39,21 @@ func _run() -> void:
 		var label: String = "%s gap %d %s%s%s%s" % [c[0], c[1].bwgap, "stream" if c[1].bwseg > 0 else "straight", " hidden" if c[1].has("bwhide") else "", " layers%d" % int(c[1].bwlayers) if c[1].has("bwlayers") else "", " t%.1f" % float(c[1].bwt) if c[1].has("bwt") else ""]
 		if c[1].has("bwcarry"):
 			label += " carry%d" % int(c[1].bwcarry)
+		if c[1].has("bwshots"):
+			label += " shots%d" % int(c[1].bwshots)
 		if only != "" and not label.contains(only):
 			continue
 		_one(label, c[0], c[1])
 		await process_frame
+		await process_frame
+		if c[1].has("bwshots"):
+			var q: int = 0
+			for n in main.find_children("*", "Node3D", true, false):
+				if n.get_script() != null and String(n.get_script().resource_path).ends_with("look/energy_view.gd"):
+					for r in n._quads:
+						if r.visible:
+							q += 1
+			print("    shots in the air %d, look rectangles drawing %d" % [main.host.S.shots.size(), q])
 	quit()
 
 

@@ -17,7 +17,7 @@ node docs/perf/tools/frame-bench.mjs --site <scratch>/prev/build/site --scene me
 node docs/perf/tools/frame-bench.mjs --site <scratch>/head/build/site --scene meteor --reduced --warm 120 --ticks 900 --mark meteor_first --save-rtt --label patch --out <scratch>/patch.json
 ```
 
-`prev` is the commit alone, `head` the commit with the patch. `--mark meteor_first` prints the frame where the trail is first drawn, the worst frame in the 90 ticks after it, the median and the limit (median plus 4 ms). `result.mark.frames` holds each frame's time, view time and events around it.
+`prev` is the commit alone, `head` the commit with the patch. `--mark meteor_first` prints the frame where the trail is first drawn, the worst frame in the 90 ticks after it, the median and both limits. The rule: the first use's frame, alone or together with the frame before it, costs no more than one median frame plus 4 ms, or two median frames plus 4 ms; either holding is a pass (`result.mark.pass`). `result.mark.frames` holds each frame's time, view time and events around it.
 
 ## Tried
 

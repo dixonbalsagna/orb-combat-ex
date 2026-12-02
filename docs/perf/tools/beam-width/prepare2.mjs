@@ -7,6 +7,7 @@
 //   carry  + cost + docs/vfx/pending/carryon-look/apply.patch   (a beam's carry-on is seen and ends on a burst)
 //   step12 + cost + docs/vfx/pending/beam-width-cost2/apply.patch (a wide beam takes Medium's detail at most, and the glow is drawn only past its edge)
 //   step1  step12 with data/vfx/energy.json edge.glow_hollow set back to 0 (the detail cap alone, so the glow step's own saving reads)
+//   full   + cost + carry + docs/vfx/pending/beam-width-cost2/apply-after-carryon.patch   (everything parked for the beam, in its landing order)
 // The names head and prev are look-cost/build.mjs's, which then imports and exports them (it keeps a tree that already has a project.godot):
 //   node docs/perf/tools/beam-width/prepare2.mjs --out <folder> --rev <commit> --head wide --prev off [--template <web template zip>]
 //   node docs/perf/tools/look-cost/build.mjs --out <folder> --rev <commit> --prev <commit>
@@ -20,9 +21,9 @@ const repo = resolve(here, '..', '..', '..', '..');
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
 const OUT = opt('--out'), REV = opt('--rev'), TEMPLATE = opt('--template'), HEAD = opt('--head', 'wide'), PREV = opt('--prev', 'off');
-if (!OUT || !REV) { console.error('usage: prepare2.mjs --out <folder> --rev <commit> --head off|wide|cost|carry|step1|step12 --prev off|wide|cost|carry|step1|step12 [--template <zip>]'); process.exit(2); }
-const COST = 'docs/vfx/pending/beam-width-cost/apply.patch', CARRY = 'docs/vfx/pending/carryon-look/apply.patch', COST2 = 'docs/vfx/pending/beam-width-cost2/apply.patch';
-const VARIANTS = { off: { patches: [], off: true }, wide: { patches: [] }, cost: { patches: [COST] }, carry: { patches: [COST, CARRY] }, step12: { patches: [COST, COST2] }, step1: { patches: [COST, COST2], noHollow: true } };
+if (!OUT || !REV) { console.error('usage: prepare2.mjs --out <folder> --rev <commit> --head off|wide|cost|carry|step1|step12|full --prev <one of the same> [--template <zip>]'); process.exit(2); }
+const COST = 'docs/vfx/pending/beam-width-cost/apply.patch', CARRY = 'docs/vfx/pending/carryon-look/apply.patch', COST2 = 'docs/vfx/pending/beam-width-cost2/apply.patch', COST2B = 'docs/vfx/pending/beam-width-cost2/apply-after-carryon.patch';
+const VARIANTS = { off: { patches: [], off: true }, wide: { patches: [] }, cost: { patches: [COST] }, carry: { patches: [COST, CARRY] }, step12: { patches: [COST, COST2] }, step1: { patches: [COST, COST2], noHollow: true }, full: { patches: [COST, CARRY, COST2B] } };
 const out = resolve(OUT);
 const run = (cmd, args, cwd, what) => {
   const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 26 });

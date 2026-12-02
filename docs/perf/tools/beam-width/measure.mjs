@@ -3,7 +3,7 @@
 // One run = one browser = one config. The scene is stepped a tick at a time to its frame (hook-beam.mjs: the same tick in both arms, the sim does not know the look), then that one picture is
 // drawn --paused times with vsync off.
 //   node docs/perf/tools/beam-width/measure.mjs --site <built site with play/> --label <name> --scene bwflight|bwstruggle [--q 2|1|0] [--igpu] [--size 1280x720] [--gap N] [--stage 6]
-//        [--tier 4] [--seg 0|1] [--hide 0|1] [--layers 0..7 (bits: 1 sheath, 2 body, 4 core)] [--t 0.35 (the beam's age in seconds at the flight frame)] [--ground 1 (P2 stands on the ground)] [--carry N (freeze N ticks after the carry_on start cue)] [--normal] [--paused 360] [--raw (keep every paused interval)] [--out run.json] [--shot frame.png (scratch only: it shows the fighters)]
+//        [--tier 4] [--seg 0|1] [--hide 0|1] [--layers 0..7 (bits: 1 sheath, 2 body, 4 core)] [--t 0.35 (the beam's age in seconds at the flight frame)] [--ground 1 (P2 stands on the ground)] [--shots N (keep N blasts in the air)] [--look <preset id> (the Protagonist wears it)] [--carry N (freeze N ticks after the carry_on start cue)] [--normal] [--paused 360] [--raw (keep every paused interval)] [--out run.json] [--shot frame.png (scratch only: it shows the fighters)]
 // Validity: load at most 60%, under 8 Godot processes and NO other capture browser (tools/machine/captures.mjs), before and after. An invalid run is written, marked, never reported as a number.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -17,7 +17,8 @@ const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
 const SITE = opt('--site'), LABEL = opt('--label', 'run'), SCENE = opt('--scene', 'bwflight'), Q = Number(opt('--q', 2)), IGPU = argv.includes('--igpu');
 const [W, H] = opt('--size', '1280x720').split('x').map(Number);
-const WORDS = { bwstage: opt('--stage', '6'), bwgap: opt('--gap', '3000'), bwtier: opt('--tier', '4'), bwseg: opt('--seg', '0'), bwhide: opt('--hide', '0'), bwlayers: opt('--layers', '7'), bwt: opt('--t', '0.35'), bwground: opt('--ground', '0'), bwcarry: opt('--carry', '0') };
+const WORDS = { bwstage: opt('--stage', '6'), bwgap: opt('--gap', '3000'), bwtier: opt('--tier', '4'), bwseg: opt('--seg', '0'), bwhide: opt('--hide', '0'), bwlayers: opt('--layers', '7'), bwt: opt('--t', '0.35'), bwground: opt('--ground', '0'), bwcarry: opt('--carry', '0'), bwshots: opt('--shots', '0') };
+const LOOK = opt('--look', '');
 const REDUCED = !argv.includes('--normal');   // Reduce flashing on is the default players have
 const PAUSED = Number(opt('--paused', 360)), SEED = 12345, OUT = opt('--out'), SHOT = opt('--shot');
 const SESSION = process.env.MERIDIAN_SESSION || 'meridian-performance-platform';
@@ -29,10 +30,10 @@ export const godots = () => Number((spawnSync('powershell', ['-NoProfile', '-Com
 /** Capture browsers running now, anyone's (they share the graphics chip). -1: the list could not be read. */
 export const captures = () => { try { return JSON.parse(spawnSync(process.execPath, [join(repo, 'tools', 'machine', 'captures.mjs'), '--json'], { encoding: 'utf8', timeout: 90000 }).stdout).length; } catch { return -1; } };
 
-const result = { label: LABEL, scene: SCENE, q: Q, igpu: IGPU, viewport: `${W}x${H}`, words: WORDS, reduced: REDUCED, seed: SEED, when: new Date().toISOString() };
+const result = { label: LABEL, look: LOOK || 'off', scene: SCENE, q: Q, igpu: IGPU, viewport: `${W}x${H}`, words: WORDS, reduced: REDUCED, seed: SEED, when: new Date().toISOString() };
 const server = await serve(SITE);
 const query = Object.entries(WORDS).map(([k, v]) => `${k}=${v}`).join('&');
-const url = `http://127.0.0.1:${server.address().port}/play/index.html?flashcap=1&vfxq=${Q}&${query}`;
+const url = `http://127.0.0.1:${server.address().port}/play/index.html?flashcap=1&vfxq=${Q}&${query}${LOOK ? '&look=' + encodeURIComponent(LOOK) : ''}`;
 let b = null, page = null, code = 0;
 try {
   result.capturesBefore = captures(); result.loadBefore = Math.round(await cpuLoad(3000)); result.godotsBefore = godots();
@@ -69,9 +70,9 @@ try {
     const rtt = []; let last = null;
     for (let i = 0; i <= ${PAUSED}; i++) { const t = await new Promise((r) => requestAnimationFrame(r)); if (last !== null) rtt.push(+(t - last).toFixed(3)); last = t; }
     const p = window.__flashcap.perf || {};
-    return JSON.stringify({ rtt, tick: window.__flashcap.tick, draws: p.draws || 0, prims: p.prims || 0 });
+    return JSON.stringify({ rtt, tick: window.__flashcap.tick, draws: p.draws || 0, prims: p.prims || 0, lookn: p.lookn || 0, shots: (p.bw || {}).shots || 0 });
   })()`, true));
-  result.paused = { tick: paused.tick, draws: paused.draws, prims: paused.prims, frame_ms: dist(paused.rtt) };
+  result.paused = { tick: paused.tick, draws: paused.draws, prims: paused.prims, lookn: paused.lookn, shots: paused.shots, frame_ms: dist(paused.rtt) };
   if (argv.includes('--raw')) result.paused.rtt = paused.rtt;
   if (SHOT) { const s = await page.send('Page.captureScreenshot', { format: 'png' }); mkdirSync(dirname(resolve(SHOT)), { recursive: true }); writeFileSync(resolve(SHOT), Buffer.from(s.data, 'base64')); }
 } catch (e) { result.failure = String(e.message || e); code = 1; }
@@ -84,5 +85,5 @@ result.loadAfter = Math.round(await cpuLoad(3000)); result.godotsAfter = godots(
 result.valid = !result.failure && result.loadBefore <= 60 && result.loadAfter <= 60 && result.godotsBefore < 8 && result.godotsAfter < 8 && result.capturesBefore === 0 && result.capturesAfter === 0;
 if (OUT) { mkdirSync(dirname(resolve(OUT)), { recursive: true }); writeFileSync(resolve(OUT), JSON.stringify(result)); }
 const bw = result.at?.bw;
-console.log(`${LABEL}: paused mean ${result.paused?.frame_ms?.mean} p50 ${result.paused?.frame_ms?.p50} ms, draws ${result.paused?.draws} | tick ${result.at?.tick} halves ${JSON.stringify(bw?.halves)} beams ${JSON.stringify((bw?.beams || []).map((x) => x[0]))} | load ${result.loadBefore}/${result.loadAfter} godots ${result.godotsBefore}/${result.godotsAfter} captures ${result.capturesBefore}/${result.capturesAfter} ${result.valid ? 'VALID' : 'INVALID'} ${result.failure || ''}`);
+console.log(`${LABEL}: paused mean ${result.paused?.frame_ms?.mean} p50 ${result.paused?.frame_ms?.p50} ms, draws ${result.paused?.draws} look ${result.paused?.lookn} shots ${result.paused?.shots} | tick ${result.at?.tick} halves ${JSON.stringify(bw?.halves)} beams ${JSON.stringify((bw?.beams || []).map((x) => x[0]))} | load ${result.loadBefore}/${result.loadAfter} godots ${result.godotsBefore}/${result.godotsAfter} captures ${result.capturesBefore}/${result.capturesAfter} ${result.valid ? 'VALID' : 'INVALID'} ${result.failure || ''}`);
 process.exit(code);

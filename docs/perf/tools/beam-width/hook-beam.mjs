@@ -5,6 +5,7 @@
 // over the higher ground; bwdy (600, flight only) how far P2 is lifted off the line once the beam has left, so it flies past untouched; bwtier (4); bwt (0.35) the beam's age, seconds, at the flight frame;
 // bwseg (0) the beam as a stream (setup beamSeg); bwhide (0) 1 hides BeamView at the frame (the same picture without the beams BeamView draws);
 // bwlayers (7) which of BeamView's three prisms are drawn at the frame, as bits: 1 the sheath, 2 the body, 4 the core (a layer left out is not drawn by any camera; the picture is staged, the cost is what is read).
+// bwshots (0) keeps up to that many blasts in the air once P1's beam is there: one "bolt" every 4 ticks, the two fighters in turn, each at the other (SimShots.fire; the 2026-12-02 combined reading).
 // bwground (0) 1 stands P2 on the ground and does not lift them; bwcarry (0) freezes the flight frame that many ticks after the beam's carry_on cue "start" instead of at bwt (VFX's staging, docs/vfx/beam-width-answer-2026-12-02.md).
 // The scene writes into the sim (positions held, hp, ki, tier), the same in every arm: it is staging, not play.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -30,6 +31,7 @@ var _bw_ready_tick: int = -1
 var _bw_views: Array = []
 var _bw_carry_at: int = -1       # the tick of the beam's carry_on "start" cue
 var _bw_hooked: bool = false
+var _bw_shot_n: int = 0
 
 
 func _bw_on_drained(events: Array, _lines) -> void:
@@ -53,6 +55,7 @@ func _bw_reset() -> void:
 	_bw_ready_tick = -1
 	_bw_views = []
 	_bw_carry_at = -1
+	_bw_shot_n = 0
 
 
 func _bw_beam(who):
@@ -112,6 +115,9 @@ func _bw_drive(struggle: bool, t: int, S: SimState) -> void:
 		var holdD: int = int(DirBeamMove.cfg().stageTicks[int(_bwk("bwanswer", 1.0)) - 1]) + 2
 		ins[1] = _bw_intent(S, D, A, t - (_bw_fired + 1), holdD)
 	host.set("film_in", ins)
+	if _bw_fired >= 0 and not _bw_ready and t % 4 == 0 and S.shots.size() < int(_bwk("bwshots", 0.0)):
+		if SimShots.fire(S, _bw_shot_n % 2, "bolt", {"target": 1 - _bw_shot_n % 2, "spread": 0.1}) != null:
+			_bw_shot_n += 1
 	if not _bw_ready:
 		if struggle:
 			var c = S.game.clash
@@ -165,7 +171,7 @@ func bw_state() -> Dictionary:
 			else:
 				halves.append(snappedf(mi.transform.basis.x.length() * 0.5, 0.1))
 		break
-	return {"carryAt": _bw_carry_at, "ready": _bw_ready, "at": _bw_ready_tick, "fired": _bw_fired, "space": DirBeamSpace.on(), "stream": bool(S.beamSegOn), "clash": S.game.clash != null, "beams": beams, "halves": halves, "views": _bw_find().size()}
+	return {"shots": S.shots.size(), "carryAt": _bw_carry_at, "ready": _bw_ready, "at": _bw_ready_tick, "fired": _bw_fired, "space": DirBeamSpace.on(), "stream": bool(S.beamSegOn), "clash": S.game.clash != null, "beams": beams, "halves": halves, "views": _bw_find().size()}
 `;
 writeFileSync(p, s);
 console.log('beam hook applied');
