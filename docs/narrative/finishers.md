@@ -17,8 +17,8 @@ Both pick a line by the **matchup register** (`line-system.md` section 10), so a
 | `vorr` | VORR (the prototype villain; a legacy placeholder) | **The Display** | Seizes by the throat, headbutts, slams, stomps, then hoists the foe toward the nearest settlement. |
 | `protagonist` | The Protagonist | **Everything** | An all-out energy finisher: catch, a ripple-step flurry of teleport strikes, a rise and gather, the contest, a point-blank all-out blast. |
 | `antihero` | The Anti-hero | **The Verdict** | Finish by hand: an energy barrage until the loser submits, then a close-in hand finish, no beam. |
-| `empress` | The Empress | **Clean Cut** | A precise cutting finisher: cutting beams pin the loser, train strikes, the contest, one exact cutting beam. |
-| `cyborg` | The Cyborg | **Last Orders** | Portal blitz and devour: a blitz from several portals, a seize, the contest, the devour (graphic; Mature rating). |
+| `empress` | The Empress | **Clean Cut** | A precise energy finisher: thin straight beams drive the loser back (he stays free; nothing holds him), mantle and tail strikes that land as blows, the contest, one exact straight beam to the body and a long knock-back. |
+| `cyborg` | The Cyborg | **Last Orders** | Portal blitz: a blitz from several portals, a short grip on the arm or torso and a release, the contest, a last blow from a portal behind him into the wreckage. People never go into the portals: wreckage in, sandwiches out. |
 
 (The names avoid Legal's banned patterns: no "Final ___", "Big Bang ___", "Spirit ___" or "Special ___ Cannon".)
 
@@ -76,4 +76,5 @@ Each block gives the **landed** bark (the winner's last look), then the two **su
 - **Data hooks (suggested).** In `finishers.json` a finisher can carry `bark_landed` and `bark_survived` as trigger ids (`finisher_landed`, `finisher_survived`), so the line system selects by fighter, register and outcome. Combat owns the format.
 - **The bark pause.** The `last_look` cue already includes a bark pause. Landed lines should be short (about two seconds), so the final blow is not delayed.
 - **The Empress's fold.** Her `Clean Cut` uses "Sign here" as a leer, in her voice only. There is no visible paperwork (Orb's rule).
-- **Cyborg graphic content.** The devour is graphic. The bark stays polite, and the store content rating is still unchecked.
+- **The Cyborg's finisher is not graphic.** Since Combat's re-cut (2026-12-01) nothing is eaten and nobody goes into a portal. The bark stays polite.
+- **For Narrative's next naming pass** (Combat, 2026-12-01, by the EP's grant; names unchanged here): **Clean Cut** leans on cutting, and her finisher no longer cuts. **The Display** was named for a hoist toward a town that the Rival's re-cut removed (`data/combat/finishers.json` `rival`).
