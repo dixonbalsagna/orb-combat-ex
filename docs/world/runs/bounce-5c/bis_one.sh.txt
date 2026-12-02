@@ -1,0 +1,13 @@
+#!/bin/bash
+# Scratch (World): QA's journey batch on one commit. Usage: bis_one.sh <commit> <name>
+S="<home>/AppData/Local/Temp/claude/bb5aa63790efa20b/d5f87b8b-81e8-47eb-890c-b2d3fea2905c/scratchpad"
+R="<home>/Documents/Claude Proj/Breakers-Like"
+cd "$R"
+T="$S/$2"
+if [ -e "$T" ]; then echo exists; exit 1; fi
+mkdir -p "$T" && git archive "$1" | tar -x -C "$T" || exit 1
+mkdir -p "$S/ud/$2_imp" "$S/ud/$2_run"
+ORB_RUN_DATA="$S/ud/$2_imp" nice -n 10 bash tools/godot-run.sh --path "$T" --headless --import > "$S/$2_import.log" 2>&1
+export QA_PLANET="gen=3;planets=3,7,11,13,17,19,23,25,37,31;touches=0,1,2,3;cols=4800;level=easy"
+ORB_RUN_DATA="$S/ud/$2_run" nice -n 10 bash tools/godot-run.sh --path "$T" --headless --script res://qa/godot/records.gd -- 20 1 --arm=default --out="$S/$2.json" --capsec=900 > "$S/$2.log" 2>&1
+echo done > "$S/$2_done.txt"

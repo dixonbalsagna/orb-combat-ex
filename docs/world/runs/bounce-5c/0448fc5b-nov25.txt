@@ -1,0 +1,23 @@
+== bis_66.json (20 matches)
+  FAIL 2.len.median          668.8 s
+  PASS 2.len.p10             593.4 s
+  FAIL 2.len.p90             713.0 s
+  FAIL 5c.mix.halted:        100.0% [100.0%, 100.0%]
+  FAIL 5c.mix.against        0.0% [0.0%, 0.0%]
+  FAIL 5c.mix.slam:          0.0% [0.0%, 0.0%]
+  FAIL 5c.mix.caught         9.7% [4.9%, 14.5%]
+  PASS 5c.largest            halt 74.2%, wall 0.0%, slam 0.0%, caught 9.7%, water 4.8%, brunt 8.9%
+  FAIL 5c.bounced            37.1% [26.6%, 47.6%]
+  FAIL 5c.firstContacts      skid or tumble 15, bounce 30, slam 21, stop 0
+  PASS 5c.mix.water          4.8% [0.8%, 8.9%]
+  PASS 5c.mix.brunt          8.9% [4.8%, 13.0%]
+  INFO 5c.other              2.4%
+  INFO 5c.stop               0.0%
+  INFO 5c.all                slide 86.7%, slam 0.0%, caught 5.0%, bounce 0.0%, water 2.3%, brunt 2.9%, none 3.1%
+  FAIL 5c.lip                0.06
+  FAIL 5c.terrain            0.10
+  PASS 5c.capped             0.0%
+  PASS 5c.long               2.2%
+  FAIL 5c.bounces            1.04
+  INFO 5c.detail             2683 units, 239.8 wide; 9.6 slams; 3.8 skims
+  firstContact totals: bounce 30, slam 21, slide 15

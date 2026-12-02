@@ -1,0 +1,23 @@
+== q5_p0s.json (20 matches)
+  FAIL 2.len.median          494.3 s
+  PASS 2.len.p10             465.0 s
+  PASS 2.len.p90             559.4 s
+  FAIL 5c.mix.halted:        100.0% [100.0%, 100.0%]
+  FAIL 5c.mix.against        0.0% [0.0%, 0.0%]
+  FAIL 5c.mix.slam:          0.0% [0.0%, 0.0%]
+  FAIL 5c.mix.caught         8.5% [4.4%, 12.7%]
+  PASS 5c.largest            halt 68.4%, wall 0.0%, slam 0.0%, caught 8.5%, water 0.0%, brunt 20.5%
+  FAIL 5c.bounced            40.2% [33.5%, 46.9%]
+  PASS 5c.firstContacts      skid or tumble 30, bounce 17, slam 19, stop 0
+  FAIL 5c.mix.water          0.0% [0.0%, 0.0%]
+  FAIL 5c.mix.brunt          20.5% [13.8%, 27.2%]
+  INFO 5c.other              2.6%
+  INFO 5c.stop               0.0%
+  INFO 5c.all                slide 84.8%, slam 0.0%, caught 4.6%, bounce 0.0%, water 0.8%, brunt 6.5%, none 3.3%
+  FAIL 5c.lip                0.12
+  FAIL 5c.terrain            0.64
+  PASS 5c.capped             0.0%
+  FAIL 5c.long               29.5%
+  PASS 5c.bounces            1.56
+  INFO 5c.detail             5498 units, 273.7 wide; 9.5 slams; 4.8 skims
+  firstContact totals: slam 19, slide 30, bounce 17

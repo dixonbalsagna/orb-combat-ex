@@ -1,0 +1,14 @@
+// Scratch (World): QA's journey rows (qa/godot/bands.js) for one or two record files, side by side, and the raw counts behind them. Usage: node bounce_read.js <tree> <records.json>...
+const path = require('path'), fs = require('fs');
+const tree = path.resolve(process.argv[2]);
+const { evaluate, hasEvent } = require(path.join(tree, 'qa', 'godot', 'bands.js'));
+for (const f of process.argv.slice(3)) {
+  const recs = JSON.parse(fs.readFileSync(f, 'utf8'));
+  const A = { default: recs };
+  const rows = evaluate(A, { scale: hasEvent(A, 'finisher_start') ? 'game' : 'testbed', cap: 900 });
+  console.log('== ' + path.basename(f) + ' (' + recs.length + ' matches)');
+  for (const r of rows) if (/^5c\.(bounces|firstContacts|bounced|largest|long|capped|mix|stop|other|all|lip|terrain|detail)|^2\.len/.test(r.id)) console.log('  ' + r.status.padEnd(5) + r.id.padEnd(22) + String(r.value).slice(0, 110));
+  const keys = new Set();
+  for (const r of recs) for (const k of Object.keys(r.firstContact || {})) keys.add(k);
+  console.log('  firstContact totals: ' + [...keys].map((k) => k + ' ' + recs.reduce((a, r) => a + ((r.firstContact || {})[k] || 0), 0)).join(', '));
+}
