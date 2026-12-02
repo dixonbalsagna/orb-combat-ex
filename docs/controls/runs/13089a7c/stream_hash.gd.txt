@@ -1,0 +1,55 @@
+extends "res://settle_study.gd"
+## A digest of every tick's second word (and the face edges) over many synthetic pushes, in two settings, to compare the old reader's tree with the new one's:
+##   off   switches.quickRead false (fastAt in the data or not)
+##   nokey switches.quickRead true, no strike.fastAt
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	SimInputData.clear_overrides()
+	for mode in ["off", "nokey"]:
+		var sw: Dictionary = SimInputData.timing.get("switches", {})
+		sw["rightStick"] = true
+		sw["quickRead"] = mode == "nokey"
+		SimInputData.timing["switches"] = sw
+		if mode == "nokey":
+			SimInputData.timing["strike"].erase("fastAt")
+		SimInputData.invalidate()
+		var digest: String = ""
+		var starts: int = 0
+		_lcg = 777
+		var l: SimLayout = SimLayout.new(SimInputData.preset("arena"))
+		for k in range(1500):
+			var ang: float = _rnd() * 360.0
+			var peak: float = 0.5 + _rnd() * 0.5
+			var kind: String = ["ramp", "straight", "curved", "late"][int(_rnd() * 4.0) % 4]
+			var path: Array = _path(kind, 1 + int(_rnd() * 4.0), 1 + int(_rnd() * 6.0), maxf(peak, 0.75) if kind != "ramp" else peak, ang, (_rnd() * 2.0 - 1.0) * 120.0)
+			var press: int = int(_rnd() * 30.0)
+			for t in range(path.size() + 12):
+				var v: Vector2 = path[t] if t < path.size() else Vector2.ZERO
+				l.axis("pad:rs", v.x, v.y)
+				if t == press:
+					l.press("pad:west")
+				if t == press + 2:
+					l.release("pad:west")
+				var i: SimIntent = l.build()
+				if i.rsStart:
+					starts += 1
+				digest = (digest + "%d.%d;" % [SimIntent.pack2(i), SimIntent.pack(i)]).md5_text()
+				l.consumed()
+		var keys: SimLayout = SimLayout.new(SimInputData.preset("kb-solo"))
+		for k in range(300):
+			var key: String = ["kb:ArrowUp", "kb:ArrowDown", "kb:ArrowLeft", "kb:ArrowRight"][int(_rnd() * 4.0) % 4]
+			var hold: int = 1 + int(_rnd() * 20.0)
+			for t in range(hold + 8):
+				if t == 0:
+					keys.press(key)
+				if t == hold:
+					keys.release(key)
+				var i: SimIntent = keys.build()
+				if i.rsStart:
+					starts += 1
+				digest = (digest + "%d.%d;" % [SimIntent.pack2(i), SimIntent.pack(i)]).md5_text()
+				keys.consumed()
+		print("STREAM %s digest %s starts %d" % [mode, digest, starts])
+	quit(0)

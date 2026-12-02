@@ -1,0 +1,121 @@
+Controls: strike-fast-settle on main 13089a7c plus the park and Tools' schema grant. 2026-12-02. Headless through tools/godot-run.sh, at most 3 processes, below normal.
+
+== Accuracy (adaptive_study.gd.txt: the built branch, settle 1 against fastAt 0.98, same flicks, 8,000 a cell)
+data: settleQuick 1, fastAt 0.98; 8000 flicks a cell, paired
+aim +-35 bias 50  instant        : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   8%  start tick 1.00 / 0.92
+aim +-35 bias 50  orb            : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once 100%  start tick 2.40 / 1.40
+aim +-35 bias 50  ramp           : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   3%  start tick 3.70 / 3.67
+aim +-35 bias 50  straight N=2 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 2.00 / 2.00
+aim +-35 bias 50  straight N=3 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 3.00 / 3.00
+aim +-35 bias 50  straight N=4 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 4.00 / 4.00
+aim +-35 bias 50  curved   N=2 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 2.00 / 2.00
+aim +-35 bias 50  curved   N=3 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 3.00 / 3.00
+aim +-35 bias 50  curved   N=4 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 4.00 / 4.00
+aim +-35 bias 50  late     N=2 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 2.00 / 2.00
+aim +-35 bias 50  late     N=3 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 3.00 / 3.00
+aim +-35 bias 50  late     N=4 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 4.00 / 4.00
+aim +-40 bias 90  instant        : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   8%  start tick 1.00 / 0.92
+aim +-40 bias 90  orb            : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once 100%  start tick 2.40 / 1.40
+aim +-40 bias 90  ramp           : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   3%  start tick 3.70 / 3.67
+aim +-40 bias 90  straight N=2 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 2.00 / 2.00
+aim +-40 bias 90  straight N=3 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 3.00 / 3.00
+aim +-40 bias 90  straight N=4 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 4.00 / 4.00
+aim +-40 bias 90  curved   N=2 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 2.00 / 2.00
+aim +-40 bias 90  curved   N=3 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 3.00 / 3.00
+aim +-40 bias 90  curved   N=4 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 4.00 / 4.00
+aim +-40 bias 90  late     N=2 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 2.00 / 2.00
+aim +-40 bias 90  late     N=3 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 3.00 / 3.00
+aim +-40 bias 90  late     N=4 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 4.00 / 4.00
+aim +-45 bias 120  instant        : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   8%  start tick 1.00 / 0.92
+aim +-45 bias 120  orb            : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once 100%  start tick 2.40 / 1.40
+aim +-45 bias 120  ramp           : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   3%  start tick 3.70 / 3.67
+aim +-45 bias 120  straight N=2 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 2.00 / 2.00
+aim +-45 bias 120  straight N=3 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 3.00 / 3.00
+aim +-45 bias 120  straight N=4 : settle 1  99.96%  adaptive  99.96%  worse by  0.00  read at once   0%  start tick 4.00 / 4.00
+aim +-45 bias 120  curved   N=2 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 2.00 / 2.00
+aim +-45 bias 120  curved   N=3 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 3.00 / 3.00
+aim +-45 bias 120  curved   N=4 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 4.00 / 4.00
+aim +-45 bias 120  late     N=2 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 2.00 / 2.00
+aim +-45 bias 120  late     N=3 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 3.00 / 3.00
+aim +-45 bias 120  late     N=4 : settle 1 100.00%  adaptive 100.00%  worse by  0.00  read at once   0%  start tick 4.00 / 4.00
+cells 36, over 0.1 points: 0, worst 0.00
+
+== Switch off / no key: the old reader's and the new reader's output over 1,800 pushes (stream_hash.gd.txt)
+old: STREAM off digest 4aa97ea8333bfb247d3c29fbfd19b643 starts 1655 STREAM nokey digest dc99087b4c32f324a65e08e55a80459f starts 1655 
+new: STREAM off digest 4aa97ea8333bfb247d3c29fbfd19b643 starts 1655 STREAM nokey digest dc99087b4c32f324a65e08e55a80459f starts 1655 
+
+== Golden: golden check passed
+== validate.js: 340 files, 0 errors with the grant (1 error, /strike/fastAt, without it). Determinism lint ok.
+
+== Latency probe (Performance's ocx_latency.gd, trial switches on). The PC was loaded: milliseconds are NOT a valid measurement, only compared within a run.
+-- lat_L2base (without)
+== guard: 24 presses with a change, 0 with none ==
+sim ticks from the game's input handling to the first changed state: 1 / 1 / 2 (min / median / max)
+    press to that tick's frame, handed on: 23.0 / 22.4 / 31.6 / 33.1
+== dash: 24 presses with a change, 0 with none ==
+sim ticks from the game's input handling to the first changed state: 1 / 1 / 1 (min / median / max)
+    press to that tick's frame, handed on: 23.7 / 20.8 / 31.4 / 44.3
+== strike: 24 presses with a change, 0 with none ==
+sim ticks from the game's input handling to the first changed state: 2 / 2 / 8 (min / median / max)
+    press to that tick's frame, handed on: 49.1 / 43.4 / 74.9 / 132.2
+-- lat_L2 (with the park)
+== guard: 24 presses with a change, 0 with none ==
+sim ticks from the game's input handling to the first changed state: 1 / 1 / 1 (min / median / max)
+    press to that tick's frame, handed on: 22.6 / 20.8 / 30.3 / 32.1
+== dash: 24 presses with a change, 0 with none ==
+sim ticks from the game's input handling to the first changed state: 1 / 1 / 1 (min / median / max)
+    press to that tick's frame, handed on: 19.9 / 19.3 / 27.6 / 28.4
+== strike: 24 presses with a change, 0 with none ==
+sim ticks from the game's input handling to the first changed state: 1 / 1 / 8 (min / median / max)
+    press to that tick's frame, handed on: 29.1 / 24.2 / 38.8 / 143.5
+-- with the park, per press (two runs):
+lat_L2trace strike:      21 change at tick 1       2 change at tick 2       1 change at tick 7 
+lat_L2trace guard:      24 change at tick 1 
+lat_L2trace dash:      24 change at tick 1 
+    press to that tick's frame, handed on: 21.1 / 22.4 / 28.4 / 34.7
+    press to that tick's frame, handed on: 19.9 / 18.3 / 29.8 / 31.6
+    press to that tick's frame, handed on: 24.9 / 20.2 / 31.9 / 121.2
+lat_L2trace2 strike:      23 change at tick 1       1 change at tick 7 
+lat_L2trace2 guard:      24 change at tick 1 
+lat_L2trace2 dash:      24 change at tick 1 
+    press to that tick's frame, handed on: 19.1 / 18.0 / 26.7 / 26.9
+    press to that tick's frame, handed on: 19.3 / 18.8 / 30.0 / 30.5
+    press to that tick's frame, handed on: 25.3 / 20.2 / 30.6 / 114.9
+
+== Input tests (49 old + fast_settle_test):
+agency_input_test : agency_input_test: 105 checks, 0 failed
+aim_test : aim_test: 233 checks, 0 failed
+b_no_beam_test : b_no_beam_test: 103 checks, 0 failed
+beam_trial_rumble_test : beam_trial_rumble_test: 25 checks, 0 failed
+brake_ready_test : brake_ready_test: 15 checks, 0 failed
+charge_test : charge_test: 97 checks, 0 failed
+dash_handover_test : dash_handover_test: 18 checks, 0 failed
+fast_settle_test : fast_settle_test: 19 checks, 0 failed
+full_send_haptic_test : full_send_haptic_test: 14 checks, 0 failed
+haptics_test : haptics_test: 80 checks, 0 failed
+hub_test : hub_test: 60 checks, 0 failed
+inert_knock_test : inert_knock_test: 11 checks, 0 failed
+layout_test : layout_test: 131 checks, 0 failed
+mode_test : mode_test: 55 checks, 0 failed
+pad_return_test : pad_return_test: 31 checks, 0 failed
+press_read_test : press_read_test: 439 checks, 0 failed
+quick_read_test : quick_read_test: 30 checks, 0 failed
+refusals_test : refusals_test: 97 checks, 0 failed
+stage_cue_test : stage_cue_test: 25 checks, 0 failed
+stall_keep_test : stall_keep_test: 29 checks, 0 failed
+stick_feel_test : stick_feel_test: 143 checks, 0 failed
+strike_gate_test : strike_gate_test: 268 checks, 0 failed
+strike_read_test : strike_read_test: 61 checks, 0 failed
+t1_latency_test : t1_latency_test: 62 checks, 0 failed
+touch_full_test : touch_full_test: 848 checks, 0 failed
+touch_test : touch_test: 181 checks, 0 failed
+
+Run beside the long lane, same tree:
+charge_lost_test : charge_lost_test: 45 checks, 0 failed
+flight_strike_b_test : flight_strike_b_test: 29 checks, 0 failed
+impact_haptics_test : impact_haptics_test: 58 checks, 0 failed
+pad_first_press_test : pad_first_press_test: 23 checks, 0 failed
+refusal_cue_test : refusal_cue_test: 52 checks, 0 failed
+stance_test : stance_test: 186 checks, 0 failed
+struggle_test : struggle_test: 105 checks, 0 failed
+Passed with the change: 49 of 50 (the others in lane records above or the first run of the same change on d4430a49). b_no_beam_layouts_test: still running when this was written.

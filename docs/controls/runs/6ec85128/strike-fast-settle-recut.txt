@@ -1,0 +1,15 @@
+Controls: strike-fast-settle re-cut behind switches.fastSettle (off on main), on main 6ec85128. 2026-12-02. Headless through tools/godot-run.sh, one process at a time.
+
+fast_settle_test : fast_settle_test: 22 checks, 0 failed
+quick_read_test : quick_read_test: 30 checks, 0 failed
+stick_feel_test : stick_feel_test: 142 checks, 0 failed
+strike_gate_test : strike_gate_test: 268 checks, 0 failed
+charge_lost_test : charge_lost_test: 45 checks, 0 failed
+haptics_test : haptics_test: 80 checks, 0 failed
+stream_base : STREAM off digest 4aa97ea8333bfb247d3c29fbfd19b643 starts 1655 | STREAM main digest dc99087b4c32f324a65e08e55a80459f starts 1655
+stream_new : STREAM off digest 4aa97ea8333bfb247d3c29fbfd19b643 starts 1655 | STREAM main digest dc99087b4c32f324a65e08e55a80459f starts 1655
+adaptive_study : cells 36, over 0.1 points: 0, worst 0.00
+parity : Orb Combat EX golden check   Godot 4.7.2-stable (official)   res://sim/core/test/golden.json | golden check passed
+
+adaptive_study and stream_hash run with the switch as noted: stream_base is main's reader, stream_new the park's with the switch off.
+Both patches (this park and Tools' strike-fast-settle-grant) on a clean copy: validate 0 errors, trial-switches --check 11 rows, the flip of fast_settle applies.

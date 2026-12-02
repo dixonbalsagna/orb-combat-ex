@@ -1,0 +1,76 @@
+extends "res://settle_study.gd"
+## The built adaptive settle (strike.fastAt 0.98, settleQuick 1) against settle 1 (no fastAt), the same flicks through the real pad layout. Game Design's row: within 0.1 points on every model.
+## Models as settle_study.gd's, plus an instant push (full in one tick) and an Orb-like one (2 or 3 ticks to full).
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	SimInputData.clear_overrides()
+	var sw: Dictionary = SimInputData.timing.get("switches", {})
+	sw["rightStick"] = true
+	sw["quickRead"] = true
+	SimInputData.timing["switches"] = sw
+	SimInputData.invalidate()
+	var st: Dictionary = SimInputData.timing["strike"]
+	print("data: settleQuick %d, fastAt %s; %d flicks a cell, paired" % [int(st["settleQuick"]), str(st.get("fastAt", "none")), N_FLICKS])
+	var line: float = float(st.get("fastAt", 0.98))
+	var worst: float = 0.0
+	var over: int = 0
+	var cells: int = 0
+	for harsh in [[35.0, 50.0], [40.0, 90.0], [45.0, 120.0]]:
+		var models: Array = [["instant", 1], ["orb", 0], ["ramp", 0]]
+		for kind in ["straight", "curved", "late"]:
+			for n in [2, 3, 4]:
+				models.append([kind, n])
+		for m in models:
+			SimInputData.timing["strike"].erase("fastAt")
+			var base: Dictionary = _cell2(String(m[0]), int(m[1]), harsh[0], harsh[1])
+			SimInputData.timing["strike"]["fastAt"] = line
+			var ad: Dictionary = _cell2(String(m[0]), int(m[1]), harsh[0], harsh[1])
+			var gap: float = float(base["right"]) - float(ad["right"])
+			cells += 1
+			worst = maxf(worst, gap)
+			if gap > 0.1:
+				over += 1
+			print("aim +-%.0f bias %.0f  %-8s %s : settle 1 %6.2f%%  adaptive %6.2f%%  worse by %5.2f  read at once %3d%%  start tick %.2f / %.2f%s" % [harsh[0], harsh[1], m[0], ("N=%d" % m[1]) if m[0] not in ["ramp", "orb", "instant"] else "     ", base["right"], ad["right"], gap, int(round(100.0 * float(ad["sooner"]) / float(maxi(1, ad["started"])))), base["start"], ad["start"], "   OVER" if gap > 0.1 else ""])
+	print("cells %d, over 0.1 points: %d, worst %.2f" % [cells, over, worst])
+	quit(0)
+
+
+## One model at the data as it stands: accuracy, starts, and how many were read on the crossing tick.
+func _cell2(kind: String, n: int, aim: float, bias_max: float) -> Dictionary:
+	SimInputData.invalidate()
+	_lcg = 777
+	var right: int = 0
+	var started: int = 0
+	var sooner: int = 0
+	var start_sum: float = 0.0
+	var rd := SimStrikeRead.new()
+	for k in range(N_FLICKS):
+		var d: int = int(_rnd() * 4.0) % 4
+		var axis_deg: float = [90.0, 270.0, 180.0, 0.0][d]
+		var ang: float = axis_deg + (_rnd() * 2.0 - 1.0) * aim
+		var ramp: int = 2 + int(_rnd() * 5.0)
+		var peak: float = 0.75 + _rnd() * 0.25
+		var bias: float = (_rnd() * 2.0 - 1.0) * bias_max
+		var path: Array
+		if kind == "instant":
+			path = _path("ramp", 0, 1, peak, ang, bias)
+		elif kind == "orb":
+			path = _path("ramp", 0, 2 + (ramp % 2), 1.0, ang, bias)
+		else:
+			path = _path(kind, n, ramp, peak, ang, bias)
+		var cross: int = -1
+		for t in range(path.size()):
+			if rd.deflection((path[t] as Vector2).x, (path[t] as Vector2).y) >= rd.on_at:
+				cross = t
+				break
+		var f: Dictionary = _flick(path)
+		if f["start"] >= 0:
+			started += 1
+			start_sum += float(f["start"])
+			if int(f["start"]) == cross:
+				sooner += 1
+			if int(f["dir"]) == d + 1:
+				right += 1
+	return {"right": 100.0 * float(right) / float(maxi(started, 1)), "started": started, "sooner": sooner, "start": start_sum / float(maxi(started, 1))}
