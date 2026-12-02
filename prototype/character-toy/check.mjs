@@ -146,8 +146,8 @@ console.log('after the sandbox runs:', shelved, 'things on shelves,', strained, 
   console.log('lint:', dealt, 'cards dealt to clean fighters, none landing on the look'); }
 // 7. the second review's points
 { const S = E.newRun(4); S.run.playthrough = 3; S.run.feat = true; S.run.level = 1; let sz = 0, dojoSz = 0;
-  for (let i = 0; i < 150; i++) { for (const c of E.offer(S, 'lab').concat(E.deal(S, 'boss', TOY.wildTracks, 3))) if (c.track === 'size' || c.track2 === 'size') sz++; for (const c of E.offer(S, 'dojo')) if (c.track === 'size') dojoSz++; }
-  ok(sz === 0 && dojoSz > 0, 'size offered outside the dojo ' + sz + ' times, at the dojo ' + dojoSz);
+  for (let i = 0; i < 150; i++) { for (const c of E.offer(S, 'lab').concat(E.deal(S, 'boss', TOY.wildTracks, 3))) if (c.track === 'size' || c.track2 === 'size' || c.track === 'tree') sz++; for (const c of E.offer(S, 'dojo')) { if (c.track === 'size') sz++; if (c.track === 'tree' && c.kind === 'size') dojoSz++; } }
+  ok(sz === 0 && dojoSz > 0, 'size offered outside the tree or the dojo ' + sz + ' times, as a tree branch at the dojo ' + dojoSz);
   const ex = E.exportState(E.newRun(2)); ex.toy.map.cols[1].forEach((nd) => { nd.row = 2; }); ex.toy.map.cols[2] = [Object.assign(ex.toy.map.cols[2][0], { row: 0 })];
   const im = E.importState(ex); ok(im.ok && E.reachable(im.state.run).length > 0 && /route/.test(im.note || ''), 'a file with a route that leads nowhere was kept');
   const ex2 = E.exportState(E.newRun(2)), last = ex2.toy.map.cols.length - 1; ex2.toy.map.col = last; ex2.toy.map.at = ex2.toy.map.cols[last][0].id; ex2.toy.map.steps = ex2.toy.map.cols.map((c, i) => ({ id: c[0].id, col: i, type: c[0].type, name: 'x', result: 'won', took: null, closed: true }));
@@ -193,13 +193,13 @@ console.log('after the sandbox runs:', shelved, 'things on shelves,', strained, 
   console.log('stacking:', combos, 'three-level shape chains, all in range'); checkState(S, 'stacked hair'); }
 // 10. Unlocks: some hair options are earned in the campaign; a preview switch opens everything
 { const S = E.newRun(5); ok(!S.run.preview && S.run.unlocked.length === 0, 'a new run starts with something earned, or with the preview on');
-  ok(E.isOpen(S.run, 'hc_black') && E.isOpen(S.run, 'hc_blue') && !E.isOpen(S.run, 'hc_teal') && !E.isOpen(S.run, 'hc_green') && !E.isOpen(S.run, 'hc_white') && !E.isOpen(S.run, 'hc_gold') && !E.isOpen(S.run, 'glow_2') && E.isOpen(S.run, 'glow_1') && !E.isOpen(S.run, 'motion_float'), 'what is open at the start is not what the catalogue says');
+  ok(E.isOpen(S.run, 'hc_black') && E.isOpen(S.run, 'hc_blue') && !E.isOpen(S.run, 'hc_teal') && !E.isOpen(S.run, 'hc_green') && !E.isOpen(S.run, 'hc_white') && !E.isOpen(S.run, 'hc_gold') && !E.openAt(S.run, 1, 'glow_2', 'hair_curls') && E.openAt(S.run, 1, 'glow_1', 'hair_curls') && !E.openAt(S.run, 1, 'motion_float', 'hair_curls') && E.openAt(S.run, 1, 'motion_sway', 'hair_curls') && E.openAt(S.run, 1, 'spiked_tall', 'hair_spiked') && !E.openAt(S.run, 1, 'spiked_fan', 'hair_spiked'), 'what is open at the start is not what the catalogue says');
   const before = E.hairOf(S.fighter).picks.colour, no = E.setHair(S, { picks: { colour: 'hc_green' } }); ok(!no.ok && /not unlocked yet/.test(no.why) && E.hairOf(S.fighter).picks.colour === before, 'a locked colour was taken, or no reason was given');
   ok(E.setHair(S, { picks: { colour: 'hc_brown' } }).ok, 'an open colour was refused');
-  for (let seed = 1; seed <= 400; seed++) { const N = E.newRun(seed), h = E.hairOf(N.fighter), all = [h.picks.colour, h.picks.highlight].concat(h.forms.flatMap((q) => [q.shape, q.colour, q.motion, q.glow === 'same' ? 'same' : 'glow_' + q.glow])).filter((x) => x !== 'none' && x !== 'same'); ok(all.every((id) => E.isOpen(N.run, id)), `seed ${seed}: a new fighter starts with a locked hair option: ` + all.filter((id) => !E.isOpen(N.run, id))); }
+  for (let seed = 1; seed <= 400; seed++) { const N = E.newRun(seed), h = E.hairOf(N.fighter), shut = []; for (const id of [h.picks.colour, h.picks.highlight]) if (E.shutAt(N.run, 0, id, h.picks.style)) shut.push(id); h.forms.forEach((q, i) => { for (const id of [q.shape, q.colour, q.motion, q.glow === 'same' ? 'same' : 'glow_' + q.glow]) if (E.shutAt(N.run, i + 1, id, h.picks.style)) shut.push(`level ${i + 1} ${id}`); }); ok(!shut.length, `seed ${seed}: a new fighter starts with a locked hair option: ` + shut); }
   // a transformation level earns its reward, and says what it gave
   S.run.playthrough = 2; S.run.feat = true; const c = E.offer(S, 'dojo')[0]; ok(c.track === 'formLevel', 'the Dojo did not offer level 1'); E.take(S, c);
-  ok(S.run.unlocked.includes('u_level1') && E.isOpen(S.run, 'hc_green') && E.isOpen(S.run, 'motion_lift') && E.setHair(S, { picks: { colour: 'hc_green' } }).ok, 'reaching level 1 did not unlock green hair and the lifting motion');
+  ok(S.run.unlocked.includes('u_level1') && E.isOpen(S.run, 'hc_green') && E.openAt(S.run, 1, 'spiked_fan', 'hair_spiked') && !E.openAt(S.run, 1, 'spiked_crest', 'hair_spiked') && E.setHair(S, { picks: { colour: 'hc_green' } }).ok, 'reaching level 1 did not unlock green hair and a second shape at each level');
   ok(!E.isOpen(S.run, 'hc_violet') && !E.isOpen(S.run, 'hc_gold'), 'level 1 unlocked more than it should');
   // the first fight won earns teal, a lost one earns nothing; pale colours come from boss wins, never from a level; no option sits under two rewards
   { let sawWin = false, sawLoss = false;
@@ -207,9 +207,9 @@ console.log('after the sandbox runs:', shelved, 'things on shelves,', strained, 
       if (r.fight.won) { sawWin = true; ok(F.run.unlocked.includes('u_fight1') && E.isOpen(F.run, 'hc_teal'), `seed ${seed}: a first win did not open teal`); } else { sawLoss = true; ok(F.run.unlocked.length === 0 && !E.isOpen(F.run, 'hc_teal'), `seed ${seed}: a lost fight earned something`); } }
     ok(sawWin && sawLoss, 'sixty seeds never showed both a won and a lost first fight'); }
   { const seen = {}; for (const u of TOY.unlocks.rewards) for (const id of u.gives) { ok(!(u.when.level !== undefined && ['hc_white', 'hc_silver', 'hc_gold'].includes(id)), `${u.id}: a transformation level opens a pale colour`); ok(!seen[id], id + ' is locked by two rewards'); seen[id] = 1; ok(E.optionName(id) !== id, id + ' is not an option the toy knows'); } }
-  const list = E.unlockList(S); ok(list.length === TOY.unlocks.rewards.length && list.find((u) => u.id === 'u_level1').earned && !list.find((u) => u.id === 'u_level3').earned && list.every((u) => u.name && u.gives && !BADTEXT.test(u.name + u.gives)), 'the list of what unlocks what is wrong');
+  const list = E.unlockList(S); ok(list.length === TOY.unlocks.rewards.length + 3 && list.find((u) => u.id === 'u_level1').earned && !list.find((u) => u.id === 'u_level3').earned && list.every((u) => u.name && u.gives && !BADTEXT.test(u.name + u.gives)), 'the list of what unlocks what is wrong');
   // cards never deal a hair option that is still locked
-  for (let i = 0; i < 120; i++) for (const cd of E.offer(S, 'dojo')) { const a = E.hairOf(S.fighter), b = E.hairOf(cd.next.fighter); b.forms.forEach((q, k) => { for (const key of ['shape', 'colour', 'motion']) if (q[key] !== a.forms[k][key]) ok(E.isOpen(S.run, q[key]), 'a card dealt the locked hair option ' + q[key]); if (q.glow !== a.forms[k].glow && q.glow !== 'same') ok(E.isOpen(S.run, 'glow_' + q.glow), 'a card dealt a locked glow'); }); }
+  for (let i = 0; i < 120; i++) for (const cd of E.offer(S, 'dojo')) { const a = E.hairOf(S.fighter), b = E.hairOf(cd.next.fighter); b.forms.forEach((q, k) => { for (const key of ['shape', 'colour', 'motion']) if (q[key] !== a.forms[k][key]) ok(E.openAt(cd.track === 'tree' ? Object.assign({}, S.run, { looks: cd.next.looks }) : S.run, k + 1, q[key], b.picks.style), `a card dealt the locked hair option ${q[key]} at level ${k + 1}`); if (q.glow !== a.forms[k].glow && q.glow !== 'same') ok(E.openAt(cd.track === 'tree' ? Object.assign({}, S.run, { looks: cd.next.looks }) : S.run, k + 1, 'glow_' + q.glow, b.picks.style), 'a card dealt a locked glow'); }); }
   // bosses: playing on earns the rest
   const A = E.newRun(9); let p = 0; while (A.run.unlocked.length < TOY.unlocks.rewards.length && p++ < 80) E.autoPlaythrough(A);
   ok(A.run.unlocked.includes('u_fight1') && A.run.unlocked.includes('u_boss1') && A.run.unlocked.includes('u_boss2') && A.run.unlocked.includes('u_boss3') && A.run.unlocked.includes('u_level3'), 'eighty playthroughs did not earn the boss and level rewards: ' + A.run.unlocked); ok(E.isOpen(A.run, 'hc_gold') === A.run.unlocked.includes('u_boss3'), 'gold is not tied to three bosses');
@@ -276,5 +276,168 @@ console.log('after the sandbox runs:', shelved, 'things on shelves,', strained, 
   // nothing from the team's paperwork in the file that is sent
   const PAPER = new RegExp(['RL-' + '\\d', '(docs|prototype|tools)/', 'Users' + '[/\\\\]'].join('|')); ok(!PAPER.test(html), 'the file holds a review number or a repository path: ' + (html.match(PAPER) || [''])[0]);
   ok(/<noscript>/.test(html) && /webglcontextlost/.test(html), 'the no-script notice or the lost-picture handler is missing'); }
+// 13. Sitting 2 of the overhaul (Game Design's numbers): the purse, the rival, the transformation tree, and hair opened level by level
+{ const PU = TOY.campaign.purse, RV = TOY.campaign.rival, TR = TOY.tree, CPN = TOY.campaign, all = TOY.unlocks.rewards.map((u) => u.id);
+  ok(canon([1, 2, 3].map((s) => E.sizeTable(s))) === canon([[1000, 1049, 1074, 1086], [1000, 1074, 1111, 1129], [1000, 1086, 1129, 1150]]), 'the size curve is not 1.086, 1.129, 1.15 with the rise shared 4/7, 6/7, all: ' + JSON.stringify([1, 2, 3].map((s) => E.sizeTable(s))));
+  // coins: every fight pays what the table says; nothing goes below zero; at most ten carry over. The rival: one a route from playthrough 2, it learns only when beaten, it keeps three
+  const want = (st) => (st.result === 'lost' ? (st.type === 'boss' ? PU.boss.lost : PU.lost) : (st.type === 'boss' ? PU.boss.won : st.rival ? PU.rival : PU.win.find((b) => st.odds >= b.min).coins + (st.brink ? PU.brink : 0)));
+  ok(canon(PU.win) === canon([{ min: 70, coins: 3 }, { min: 40, coins: 4 }, { min: 0, coins: 5 }]) && PU.brink === 2 && PU.lost === 1 && PU.rival === 6 && PU.boss.won === 8 && PU.boss.lost === 3 && PU.carry === 10 && canon(PU.dismiss) === '[0,3,5]' && PU.fourth === 6 && PU.buyBack === 2, "the purse's numbers are not Game Design's");
+  ok(RV.from === 2 && RV.bite === 2 && RV.keep === 3 && RV.pMin === 0.35 && RV.half === 0.5 && canon(TR.sizeRise) === '[0,86,129,150]' && TR.perk.energy === 10 && TR.perk.maxPerTrack === 2, "the rival's or the tree's numbers are not Game Design's");
+  let fights = 0, rivals = 0, learned = 0;
+  for (let seed = 400; seed < 440; seed++) { const S = E.newRun(seed);
+    for (let p = 0; p < 8; p++) { const before = canon(S.run.rival.counters), rivNodes = S.run.map.cols.flat().filter((x) => x.rival);
+      ok(rivNodes.length === (S.run.playthrough >= RV.from ? 1 : 0) && rivNodes.every((x) => x.type === 'fight' && x.col >= 1 && x.col <= CPN.middleColumns && x.name === RV.name), `seed ${seed} playthrough ${S.run.playthrough}: the rival's place on the route is wrong`);
+      const e = E.autoPlaythrough(S); ok(!!e, 'a playthrough did not end'); if (!e) break;
+      for (const st of e.steps) { if (st.result === 'visited') { ok(st.coins === undefined, 'a place paid coins'); continue; } fights++; ok(st.coins === want(st), `seed ${seed}: a ${st.type} ${st.result} at ${st.odds} paid ${st.coins}, not ${want(st)}`); ok(st.odds >= Math.round((st.rival ? RV.pMin : CPN.pMin) * 100), 'a fight fell under its floor: ' + st.odds); }
+      ok(e.coins === e.steps.reduce((a, st) => a + (st.coins || 0), 0) && S.run.coins >= 0 && S.run.coins <= PU.carry && e.left >= 0, `seed ${seed}: the purse after a playthrough is wrong: ${S.run.coins}`);
+      const rs = e.steps.find((st) => st.rival); if (rs) rivals++; ok(e.rival === (rs ? rs.result : null), 'the record of the rival is wrong');
+      if (!rs || rs.result !== 'won') ok(canon(S.run.rival.counters) === before && e.learned === null, 'the rival learned from a playthrough in which it was not beaten');
+      else if (e.learned) { learned++; ok(S.run.rival.counters[S.run.rival.counters.length - 1] === e.learned && E.BUILD.includes(e.learned), 'what the rival learned is not its newest answer'); }
+      else ok(canon(S.run.rival.counters) === before && E.heaviest(e.fighter).use <= RV.half, 'the rival learned nothing from a beaten playthrough although the heaviest track is past half, or learned without a record');
+      ok(S.run.rival.counters.length <= RV.keep, 'the rival keeps more than three answers'); }
+    checkState(S, 'purse and rival seed ' + seed); }
+  ok(fights > 400 && rivals > 15 && learned > 5, `too little happened to test: ${fights} fights, ${rivals} rival fights, ${learned} answers learned`);
+  console.log(`sitting 2: ${fights} fights paid by the table, ${rivals} rival fights, ${learned} answers learned`);
+  // the rival's answers bite only while that track is still the heaviest, never push the chance under its floor, and beating it pays from the track it countered
+  { let tested = 0, wins = 0;
+    for (let seed = 12; seed < 72; seed++) { const S = sandbox(seed, 24, []); S.run.playthrough = 2; S.run.map = E.newMap(S.run); const hv = E.heaviest(S.fighter), useOf = (x) => E.costOf(S.fighter, x) / E.budgetOf(x), other = E.BUILD.find((x) => useOf(x) < hv.use - 1e-9); if (hv.use <= RV.half || !other) continue;      // a fighter who has grown: some track is past half
+      S.run.rival.counters = [hv.track, other, hv.track]; let rw = E.rivalWords(S); ok(rw.on && rw.live === 2 && rw.counters.length === 3 && rw.counters[1].live === false && !BADTEXT.test(rw.text), 'the rival\'s live answers are miscounted: ' + rw.live);
+      S.run.rival.counters = [other]; rw = E.rivalWords(S); ok(rw.live === 0 && /None bites/.test(rw.text), 'an answer to a track that is not the heaviest bites');
+      ok(!BADTEXT.test(E.nodeWords(S.run, S.run.map.cols.flat().find((x) => x.rival).id, S.fighter)), 'the rival\'s words on the map are broken');
+      const walk = (counters) => { const C = E.importState(JSON.parse(JSON.stringify(E.exportState(S)))).state; C.run.rival.counters = counters; const rn = C.run.map.cols.flat().find((x) => x.rival);
+        for (let g = 0; g < 6; g++) { const ids = E.reachable(C.run); if (!ids.length) return null;
+          if (ids.includes(rn.id)) { const str = E.strengthOf(C), r = E.enter(C, rn.id, 'plain'); return { r, st: C.run.map.steps[C.run.map.steps.length - 1], str, rn }; }
+          const next = ids.map((id) => E.nodeOf(C.run, id)).sort((a, b) => Math.abs(a.row - rn.row) - Math.abs(b.row - rn.row))[0]; E.enter(C, next.id, 'plain'); E.finish(C, null); }
+        return null; };
+      const a = walk([]), b = walk([hv.track, hv.track]); if (!a || !b) continue; tested++;
+      const pOf = (x, live) => Math.round(Math.min(CPN.pMax, Math.max(RV.pMin, 0.5 + (x.str - x.rn.foe - RV.bite * live) / CPN.spread)) * 100);
+      ok(a.st.rival && a.st.live === 0 && b.st.live === 2 && a.st.odds === pOf(a, 0) && b.st.odds === pOf(b, 2) && b.st.odds <= a.st.odds && b.st.odds >= Math.round(RV.pMin * 100), `seed ${seed}: the rival's chance is wrong: ${a.st.odds} with no answers, ${b.st.odds} with two`);
+      ok(!BADTEXT.test(a.r.fight.text + b.r.fight.text) && /coin/.test(b.r.fight.text), 'the rival fight\'s words are broken: ' + b.r.fight.text);
+      if (b.r.fight.won) { wins++; ok(b.r.cards.length >= 1 && b.r.cards.every((c) => c.track === hv.track), `seed ${seed}: beating the rival did not pay with cards from the track it had countered (${hv.track}): ` + b.r.cards.map((c) => c.track)); } }
+    ok(tested > 20 && wins > 3, `too few rival fights to test: ${tested} reached, ${wins} won`); }
+  // at a place on the route: the first dismiss is free, then 3, then 5; a fourth card once for 6; outside the route everything is free practice
+  { const S = E.newRun(21); ok(E.dismissPrice(S) === 0 && E.dismiss(S) && S.run.coins === 0 && E.fourth(S, []) === null && E.fourthPrice(S) === null && E.atPlace(S.run) === null, 'practice outside the route is not free, or sold a fourth card');
+    let place = null; for (let g = 0; g < 4 && !place; g++) { const nds = E.reachable(S.run).map((id) => E.nodeOf(S.run, id)), nd = nds.find((x) => TOY.venues.some((v) => v.id === x.type)) || nds[0], r = E.enter(S, nd.id, 'plain'); if (!r.fight) place = r; else { ok(E.dismissPrice(S) === 0 && E.fourth(S, r.cards) === null, 'a fight sold a fourth card'); E.finish(S, null); } }
+    ok(!!place, 'no place on the first columns of the route');
+    if (place) { const st = S.run.map.steps[S.run.map.steps.length - 1]; S.run.coins = 20;
+      ok(E.dismissPrice(S) === PU.dismiss[0] && E.dismiss(S) && S.run.coins === 20, 'the first dismiss at a place is not free');
+      ok(E.dismissPrice(S) === PU.dismiss[1] && E.dismiss(S) && S.run.coins === 20 - PU.dismiss[1], 'the second dismiss is not 3 coins');
+      ok(E.dismissPrice(S) === PU.dismiss[2] && E.dismiss(S) && S.run.coins === 20 - PU.dismiss[1] - PU.dismiss[2] && E.dismissPrice(S) === PU.dismiss[2], 'the third dismiss is not 5 coins, or the price did not hold');
+      S.run.coins = PU.dismiss[2] - 1; const d0 = S.run.dismissals; ok(E.dismiss(S) === false && S.run.coins === PU.dismiss[2] - 1 && S.run.dismissals === d0 && st.dismissed === 3, 'a dismiss was sold without the coins');
+      E.walkAway(S); ok(S.run.dismissals === d0 + 1 && S.run.coins === PU.dismiss[2] - 1, 'walking away cost coins');
+      const three = E.offer(S, place.node.type); S.run.coins = PU.fourth - 1; ok(E.fourth(S, three) === null && !st.fourth, 'a fourth card was sold without the coins');
+      S.run.coins = PU.fourth + 1; const c4 = E.fourth(S, three); ok(c4 && S.run.coins === 1 && st.fourth === true && !three.some((c) => c.key === c4.key) && E.fourthPrice(S) === null, 'the fourth card was not sold once for 6 coins, or repeats a card');
+      S.run.coins = 50; ok(E.fourth(S, three) === null && S.run.coins === 50, 'a second fourth card was sold at the same place'); if (c4) checkCards(S, three.concat([c4]), 'four cards');
+      E.finish(S, null); checkState(S, 'after a place with coins spent'); } }
+  // the shelf: a part is bought back only at a place on the route that teaches its track, for 2 coins and the part's price
+  { let done = 0, tried = 0; for (let seed = 30; seed < 110 && done < 3; seed++) { const S = sandbox(seed, 40, []); if (!S.run.shelf.length) continue; tried++;
+      const e = S.run.shelf[0], price = E.shelfPrice(e); S.run.coins = 99; const out = E.putBack(S, 0); ok(out.ok === false && /route/.test(out.why) && S.run.coins === 99, 'a shelf part went back outside the route');
+      let at = null; for (let g = 0; g < 5 && !at; g++) { const ids = E.reachable(S.run); if (!ids.length) break; const nds = ids.map((id) => E.nodeOf(S.run, id)), nd = nds.find((x) => TOY.venues.some((v) => v.id === x.type && v.tracks.includes(e.track))) || nds.find((x) => x.type === 'fight' || x.type === 'boss') || nds[0], r = E.enter(S, nd.id, 'plain'); if (!r.fight && E.byId(TOY.venues, nd.type).tracks.includes(e.track)) at = r; else E.finish(S, null); }
+      if (!at) continue;
+      const ix = S.run.shelf.findIndex((x) => canon(x) === canon(e)), n0 = S.run.shelf.length; S.run.coins = price - 1; let r = E.putBack(S, ix); ok(!r.ok && /coins/.test(r.why) && S.run.shelf.length === n0 && S.run.coins === price - 1, 'a shelf part was bought back without the coins');
+      S.run.coins = price + 3; r = E.putBack(S, ix);
+      for (let g = 0; !r.ok && /over by/.test(r.why) && g < 8; g++) { const st = { fighter: S.fighter, shelf: S.run.shelf }, o = E.roomOptions(st, e.track); if (!o.length) break; E.makeRoom(st, e.track, o[g % o.length].key); r = E.putBack(S, S.run.shelf.findIndex((x) => canon(x) === canon(e))); }      // it was shelved for want of room, so room is made first, as the page's buttons do
+      if (r.ok) { done++; ok(r.price === price && S.run.coins === 3 && price > PU.buyBack && E.validateBuild(S.fighter.build).length === 0, 'the buy-back price or the build after it is wrong: ' + r.price); } else ok(S.run.coins === price + 3 && r.why.length > 5, 'a refused buy-back took coins or gave no reason: ' + r.why); }
+    ok(done >= 1, `no shelf part could be bought back (${tried} fighters with a shelf tried)`); }
+  // a save made in the middle of a fight hands the fight's coins back, since the fight will be fought again
+  { const S = E.newRun(33); E.enter(S, E.reachable(S.run)[0], 'plain'); const paid = S.run.map.steps[0].coins; ok(paid >= 1 && S.run.coins === paid, 'the first fight paid nothing');
+    const mid = E.importState(JSON.parse(JSON.stringify(E.exportState(S)))); ok(mid.ok && mid.state.run.coins === 0 && mid.state.run.map.col === -1, 'a save made in the middle of a fight kept its coins, so the fight could be fought twice for pay'); }
+  // the tree: the Dojo deals one branch a visit once a level is open, each branch once, and nowhere else
+  { const S = E.newRun(8); S.run.playthrough = 4; S.run.feat = true;
+    for (let i = 0; i < 20; i++) for (const v of TOY.venues) ok(!E.offer(S, v.id).some((c) => c.track === 'tree'), 'a tree branch was dealt before any level was reached');
+    S.run.level = 3; S.run.unlocked = all.slice(); const seen = new Set(); let visits = 0;
+    for (; visits < 400; visits++) { for (const v of ['temple', 'lab']) ok(!E.offer(S, v).some((c) => c.track === 'tree' || c.track2 === 'tree'), 'a tree branch was dealt away from the Dojo'); ok(!E.deal(S, 'boss', TOY.wildTracks, 3).some((c) => c.track === 'tree'), 'the boss dealt a tree branch');
+      const cs = E.offer(S, 'dojo'), tc = cs.filter((c) => c.track === 'tree'), left = E.treeOf(S).some((r) => !r.look || !r.perk || !r.size);
+      ok(cs.length === 3 && tc.length <= 1, 'the Dojo dealt ' + tc.length + ' tree branches in one visit, or not three cards'); checkCards(S, cs, 'tree visit ' + visits);
+      if (!tc.length) { ok(!left, 'branches remain but the Dojo dealt none'); break; }
+      const c = tc[0], id = c.branch.level + c.branch.id; ok(!seen.has(id), 'the branch ' + id + ' was dealt after it was taken'); ok(/^Level [123] tree, (Look|Size|Perk)/.test(c.title), 'a tree card is misnamed: ' + c.title);
+      if (c.kind === 'size') ok(c.branch.level === S.fighter.build.tune.size.steps + 1, `size step ${S.fighter.build.tune.size.steps + 1} came from level ${c.branch.level}'s branch`);
+      if (c.kind === 'look') ok(c.next.looks[c.branch.level - 1] === true && !S.run.looks[c.branch.level - 1], 'a Look branch card does not carry its branch');
+      if (c.kind === 'perk') { ok(c.choose && c.choose.options.length >= 1 && c.choose.options.includes(c.choose.value), 'a perk card has no track to name'); const alt = c.choose.options.find((x) => x !== c.choose.value);
+        if (alt && visits % 2) { ok(E.choosePerk(c, alt) && c.next.fighter.build.tune.perks.find((q) => q.level === c.branch.level).track === alt && c.title.includes(T[alt].name.slice(1)) && !BADTEXT.test(c.title + c.lines.join(' ')), 'naming another track on a perk card did not take: ' + c.title); ok(!E.choosePerk(c, 'nope') && c.choose.value === alt, 'a perk took a track that is not one'); } }
+      if (!E.canTake(c)) { const st = c.next; let g = 0; while (!E.fits(st.fighter) && g++ < 20) { const tid = E.BUILD.find((x) => E.overOf(st.fighter, x) > TOY.strain.max), o = E.roomOptions(st, tid).filter((x) => x.key !== 'size'); if (!o.length) break; E.makeRoom(st, tid, o[0].key); } }
+      if (!E.canTake(c)) continue;
+      const str0 = E.strengthOf(S), spend0 = E.spendOf(S.fighter); ok(E.take(S, c), 'a tree branch could not be taken'); seen.add(id); const row = E.treeOf(S)[c.branch.level - 1];
+      ok(c.kind === 'look' ? row.look : c.kind === 'size' ? row.size : !!row.perk, 'taking the ' + id + ' branch did not mark it taken');
+      if (c.kind === 'perk') ok(E.strengthOf(S) - (E.spendOf(S.fighter) - spend0) === str0 + TR.perk.worth && E.perkWords(S.fighter, row.perk).length > 10 && !BADTEXT.test(E.perkWords(S.fighter, row.perk)), 'a perk at a reached level is not worth its point, or has no words'); }
+    const tree = E.treeOf(S); ok(tree.every((r) => r.open && r.look && r.perk && r.size) && seen.size === 9, 'the tree was not filled by Dojo visits: ' + JSON.stringify(tree) + ' after ' + visits + ' visits'); checkState(S, 'a full tree');
+    ok(E.BUILD.every((tid) => S.fighter.build.tune.perks.filter((q) => q.track === tid).length <= TR.perk.maxPerTrack), 'a track holds more than two perks');
+    const wrong = (ps, why) => { const x = E.copy(S.fighter.build); x.tune.perks = ps; ok(E.validateBuild(x).length > 0, why); };
+    wrong([{ level: 1, track: 'grabs' }, { level: 1, track: 'style' }], 'two perks at one level were accepted'); wrong([{ level: 1, track: 'grabs' }, { level: 2, track: 'grabs' }, { level: 3, track: 'grabs' }], 'three perks on one track were accepted'); wrong([{ level: 4, track: 'grabs' }], 'a perk at level 4 was accepted');
+    wrong([{ level: 1, track: 'beam' }], 'a perk on a track with no budget was accepted'); wrong('x', 'perks that are not a list were accepted'); wrong([{ level: 1, track: 'grabs', extra: 1 }], 'a perk with an extra key was accepted'); wrong([null], 'an empty perk was accepted'); }
+  // an earlier toy's file: no perks, the even size steps, no record of Look branches, coins or the rival
+  { const S = E.newRun(15); S.run.playthrough = 4; S.run.feat = true; S.run.level = 2; const ex = JSON.parse(JSON.stringify(E.exportState(S)));
+    delete ex.build.tune.perks; ex.build.tune.size = { steps: 2, table: [1000, 1057, 1086, 1100] }; delete ex.toy.looks; delete ex.toy.coins; delete ex.toy.rival;
+    const im = E.importState(ex); ok(im.ok && /new curve/.test(im.note) && canon(im.state.fighter.build.tune.size.table) === canon(E.sizeTable(2)) && canon(im.state.fighter.build.tune.perks) === '[]', 'an earlier file with no perks and the old size steps did not load onto the new curve: ' + (im.reasons || im.note));
+    if (im.ok) ok(canon(im.state.run.looks) === '[true,true,false]' && im.state.run.coins === 0 && im.state.run.rival.counters.length === 0, 'an earlier file\'s reached levels did not keep their looks open');
+    const own = E.importState(JSON.parse(JSON.stringify(E.exportState(S)))); ok(own.ok && !own.note, 'the toy remarks on its own file: ' + own.note);
+    const bad = JSON.parse(JSON.stringify(E.exportState(S))); bad.build.tune.size = { steps: 2, table: [1000, 1, 2, 3] }; ok(!E.importState(bad).ok, 'a size table that fits neither curve was accepted');
+    const j = JSON.parse(JSON.stringify(E.exportState(S))); j.toy.coins = -5; j.toy.looks = [true, 'x', true]; j.toy.rival = { counters: ['beam', 'grabs', 7, 'grabs', 'style', 'special'], beaten: -2 };
+    const ji = E.importState(j); ok(ji.ok && ji.state.run.coins === 0 && canon(ji.state.run.looks) === '[true,false,false]' && canon(ji.state.run.rival) === canon({ counters: ['grabs', 'style', 'special'], beaten: 0 }), 'sloppy coins, looks or rival broke loading: ' + canon(ji.ok ? ji.state.run : ji.reasons).slice(0, 200)); }
+  // hair is opened level by level: the ladder's shape from the start, a second shape on reaching level 1, the rest with that level's Look branch; colours only by rewards
+  { const S = E.newRun(5), sid = 'hair_spiked'; S.run.preview = true; E.setHair(S, { picks: { style: sid } }); S.run.preview = false; const sh = (lv, id) => E.shutAt(S.run, lv, id, sid);
+    ok(!sh(1, 'spiked_tall') && !sh(2, 'spiked_swept') && !sh(3, 'spiked_fan') && !sh(1, 'spiked_same') && /level 1/.test(sh(1, 'spiked_fan')) && /Look branch/.test(sh(1, 'spiked_crest')) && /Look branch/.test(sh(2, 'spiked_fan')) && !sh(1, 'motion_flicker') && /Look branch/.test(sh(2, 'motion_flicker')) && !sh(2, 'motion_still') && !sh(1, 'glow_1') && /Look branch/.test(sh(1, 'glow_2')), 'what a level may pick at the start is not the ladder shape, its motion and a soft glow');
+    const r = E.setHair(S, { form: { level: 1, shape: 'spiked_crest' } }); ok(!r.ok && /not unlocked yet/.test(r.why) && /Look branch/.test(r.why), 'a shape behind the Look branch was taken: ' + r.why);
+    ok(E.setHair(S, { form: { level: 1, shape: 'spiked_tall' } }).ok, 'the ladder shape of a level was refused');
+    S.run.unlocked = ['u_level1']; ok(!sh(1, 'spiked_fan') && !sh(3, 'spiked_swept') && sh(1, 'spiked_crest') && E.setHair(S, { form: { level: 1, shape: 'spiked_fan' } }).ok, 'reaching level 1 did not open a second shape at each level');
+    S.run.looks = [false, true, false]; ok(!sh(2, 'spiked_crest') && !sh(2, 'motion_lift') && !sh(2, 'glow_2') && sh(1, 'spiked_crest') && sh(3, 'glow_2') && E.setHair(S, { form: { level: 2, shape: 'spiked_crest', glow: 2, motion: 'motion_lift' } }).ok && !E.setHair(S, { form: { level: 3, shape: 'spiked_crest' } }).ok, 'a Look branch did not open its own level, or opened another');
+    ok(sh(2, 'hc_gold') && sh(0, 'hc_gold') && !sh(2, 'hc_blue'), 'a Look branch opened a colour, which only rewards do');
+    for (const st of T.hair.styles) ok(st.second.length === 3 && st.second.every((id, i) => st.shapes.some((x) => x.id === id) && id !== st.ladder[i].shape && id !== st.shapes[0].id), st.id + ': its second shapes are not three real shapes apart from its ladder');
+    const list = E.unlockList(S); ok(list.length === all.length + 3 && list.find((u) => u.id === 'look2').earned && !list.find((u) => u.id === 'look1').earned && list.every((u) => u.name && u.gives && !BADTEXT.test(u.name + u.gives)), 'the list of what unlocks what does not show the Look branches');
+    S.run.playthrough = 4; S.run.feat = true; S.run.level = 3; let lookCards = 0;
+    for (let i = 0; i < 150; i++) for (const c of E.offer(S, 'dojo').concat(E.deal(S, 'boss', TOY.wildTracks, 3))) { if (c.track !== 'formLooks' && c.track2 !== 'formLooks') continue; lookCards++;
+      const a = S.fighter.look.parts, b = c.next.fighter.look.parts; for (const lv of [1, 3]) ok(canon(a.hair.forms[lv - 1]) === canon(b.hair.forms[lv - 1]) && canon(a._forms.levels[lv - 1]) === canon(b._forms.levels[lv - 1]), `a look card changed level ${lv}, whose Look branch is not taken: ${c.title}`); }
+    ok(lookCards > 20, 'too few look cards to test: ' + lookCards); }
+  // the same seed played by the rule gives the same fighter, purse and rival
+  { const play = (seed) => { const S = E.newRun(seed); for (let q = 0; q < 7; q++) E.autoPlaythrough(S); return canon(E.exportState(S)); }; ok(play(61) === play(61), 'the same seed played by the rule gave two different results'); } }
+// 15. The second-sitting review's points
+{ const PU = TOY.campaign.purse, RV = TOY.campaign.rival, toPlace = (S, want) => { for (let g = 0; g < 5; g++) { const nds = E.reachable(S.run).map((id) => E.nodeOf(S.run, id)); if (!nds.length) return null; const nd = nds.find((x) => TOY.venues.some((v) => v.id === x.type && (!want || want(v)))) || nds.find((x) => x.type === 'fight' || x.type === 'boss') || nds[0], r = E.enter(S, nd.id, 'plain'); if (!r.fight && (!want || want(E.byId(TOY.venues, nd.type)))) return r; E.finish(S, null); } return null; };
+  const reload = (S) => E.importState(JSON.parse(JSON.stringify(E.exportState(S))));
+  // a save made with a node open steps back to exactly where it was: the same fight is rolled, the same cards are dealt, and what was spent at the place is handed back
+  { let lost = 0; for (let seed = 1; seed <= 60; seed++) { const S = E.newRun(seed), id = E.reachable(S.run)[0], r = E.enter(S, id, 'plain'), st = S.run.map.steps[0]; const mid = reload(S); ok(mid.ok && mid.state.run.coins === 0 && mid.state.run.map.col === -1, 'a save in a fight did not step back');
+      const r2 = E.enter(mid.state, id, 'plain'), st2 = mid.state.run.map.steps[0]; ok(r2.fight.won === r.fight.won && st2.odds === st.odds && st2.coins === st.coins && canon(r2.cards.map((c) => c.key)) === canon(r.cards.map((c) => c.key)), `seed ${seed}: a fight fought again after a save and load came out differently`); if (!r.fight.won) lost++; }
+    ok(lost >= 5, 'too few lost fights to test the reload: ' + lost);
+    const S = E.newRun(21), at = toPlace(S); ok(!!at, 'no place reached'); const three = at.cards.map((c) => c.key), type = at.node.type, id = at.node.id; S.run.coins = 20;
+    E.dismiss(S); const second = E.offer(S, type).map((c) => c.key); E.dismiss(S); const third = E.offer(S, type); ok(!!E.fourth(S, third) && S.run.coins === 20 - PU.dismiss[1] - PU.fourth, 'the test did not spend what it meant to');
+    const mid = reload(S); ok(mid.ok && mid.state.run.coins === 20 && E.atPlace(mid.state.run) === null, 'a save at a place did not hand back what its dismisses and fourth card cost: ' + (mid.ok ? mid.state.run.coins : mid.reasons));
+    const again = E.enter(mid.state, id, 'plain'); ok(again && canon(again.cards.map((c) => c.key)) === canon(three) && E.dismissPrice(mid.state) === 0 && E.fourthPrice(mid.state) === PU.fourth, 'the place did not deal the same three cards after a save and load');
+    if (again) { E.dismiss(mid.state); ok(canon(E.offer(mid.state, type).map((c) => c.key)) === canon(second), 'the free dismiss after a save and load dealt a different second set'); }
+    const done = E.newRun(21); toPlace(done); E.finish(done, null); const st = done.run.map.steps[done.run.map.steps.length - 1]; ok(st.closed && st.rng === undefined && st.draws === undefined && st.spent === undefined, 'a finished stop still carries the stream'); }
+  // a base the fighter already carries is not sold back; a bought fourth card stays through a new deal
+  { const S = E.newRun(5), b1 = T.special.bases.find((b) => b.price > T.special.bases[0].price).id; S.fighter.build.picks.special.base = b1; ok(E.makeRoom({ fighter: S.fighter, shelf: S.run.shelf }, 'special', 'base') && S.run.shelf.length === 1, 'the test could not shelve a base'); S.fighter.build.picks.special.base = b1;
+    const at = toPlace(S, (v) => v.tracks.includes('special')); ok(!!at, 'no place that teaches the special attack'); if (at) { S.run.coins = 10; const r = E.putBack(S, 0); ok(!r.ok && /already/.test(r.why) && S.run.coins === 10 && S.run.shelf.length === 1, 'a base the fighter already carries was sold back: ' + JSON.stringify(r));
+      const four = E.offerAgain(S, at.node.type, true), three = E.offerAgain(S, at.node.type, false); ok(four.length === 4 && new Set(four.map((c) => c.key)).size === 4 && three.length === 3, 'a new deal did not keep the fourth card: ' + four.length); checkCards(S, four, 'four cards dealt again'); } }
+  // the rival: a track at exactly half is spared, a track tied for heaviest still counts, the oldest answer is the one dropped, and three answers to one track read as one line
+  { const N = E.newRun(3), hv0 = E.heaviest(N.fighter); N.run.playthrough = 2; N.run.rival.counters = [hv0.track]; const w0 = E.rivalWords(N);
+    ok(hv0.use === RV.half && w0.live === 0 && /past half/.test(w0.text), 'an untouched fighter, whose finishers sit at exactly half, is bitten: ' + w0.text);
+    const F = E.newRun(3); { const pe = F.fighter.build.picks.finisherEnergy.parts, pm = F.fighter.build.picks.finisherMelee.parts, nLock = Math.min(Object.keys(pe).length, Object.keys(pm).length); Object.keys(pe).slice(0, nLock).forEach((k) => { pe[k].lock = true; }); Object.keys(pm).slice(0, nLock).forEach((k) => { pm[k].lock = true; }); }
+    const ue = E.costOf(F.fighter, 'finisherEnergy') / E.budgetOf('finisherEnergy'), um = E.costOf(F.fighter, 'finisherMelee') / E.budgetOf('finisherMelee'), hv = E.heaviest(F.fighter); F.run.playthrough = 2;
+    ok(ue === um && hv.use === ue && ue > RV.half && hv.track === 'finisherEnergy', 'the test fighter\'s two finishers are not tied for heaviest: ' + ue + ' ' + um + ' ' + hv.track);
+    F.run.rival.counters = ['finisherMelee', 'finisherMelee', 'finisherMelee']; const w = E.rivalWords(F), words = E.nodeWords(Object.assign({}, F.run, { map: { cols: [[{ id: 'x', col: 1, row: 0, type: 'fight', rival: true, name: RV.name, reward: 'style', foe: 1 }]], steps: [] } }), 'x', F.fighter);
+    ok(w.live === 3 && w.groups.length === 1 && w.groups[0].n === 3 && /melee finisher/.test(w.text) && !BADTEXT.test(w.text), 'an answer to a track tied for heaviest misses: ' + w.text);
+    ok(/3 answers/.test(words) && words.split('it braces for your melee finisher').length === 2 && !BADTEXT.test(words), 'three answers to one track are not said once: ' + words);
+    let dropped = 0, spared = 0; for (let seed = 1; seed < 140 && (dropped < 2 || spared < 2); seed++) { for (const grown of [true, false]) { const S = grown ? sandbox(seed, 24, []) : E.newRun(seed); S.run.playthrough = 2; S.run.map = E.newMap(S.run); S.run.rival.counters = ['style', 'grabs', 'special'];
+        let e = null, met = null; for (let g = 0; g < 8 && !e; g++) { const nds = E.reachable(S.run).map((id) => E.nodeOf(S.run, id)); if (!nds.length) break; const nd = nds.find((x) => x.rival) || nds.sort((a, b) => Math.abs(a.row - S.run.map.cols.flat().find((x) => x.rival).row) - Math.abs(b.row - S.run.map.cols.flat().find((x) => x.rival).row))[0], r = E.enter(S, nd.id, 'plain'); if (nd.rival) met = r; e = E.finish(S, null); }
+        if (!e || !met || !met.fight.won) continue; const past = E.heaviest(e.fighter).use > RV.half;
+        if (past) { dropped++; ok(e.learned && canon(S.run.rival.counters) === canon(['grabs', 'special', e.learned]), `seed ${seed}: a fourth answer did not replace the oldest: ` + S.run.rival.counters); }
+        else { spared++; ok(e.learned === null && canon(S.run.rival.counters) === canon(['style', 'grabs', 'special']), `seed ${seed}: the rival learned a track used at half or under`); } } }
+    ok(dropped >= 2 && spared >= 2, `too few beaten rivals to test what it learns: ${dropped} past half, ${spared} at half`); }
+  // perks read in level order; a loaded file's Look branches are held to its level
+  { const S = E.newRun(15); S.fighter.build.tune.perks = [{ level: 3, track: 'style' }, { level: 1, track: 'style' }]; ok(/from level 1, and 20% less from level 3/.test(E.perkWords(S.fighter, 'style')), 'perks out of order read backwards: ' + E.perkWords(S.fighter, 'style'));
+    const ex = JSON.parse(JSON.stringify(E.exportState(E.newRun(15)))); ex.toy.looks = [true, true, true]; const im = E.importState(ex); ok(im.ok && canon(im.state.run.looks) === '[false,false,false]', 'a file at level 0 loaded with Look branches taken');
+    const old = JSON.parse(JSON.stringify(E.exportState(E.newRun(15)))); delete old.toy.looks; old.toy.level = 3; old.toy.playthrough = 2; old.toy.feat = true; const io2 = E.importState(old); ok(io2.ok && io2.state.run.level === 1 && canon(io2.state.run.looks) === '[true,false,false]', 'an earlier file\'s Look branches were counted from a level its gate does not allow'); }
+  // a level's sliders open with its Look branch; a slider moved back to nothing is always allowed
+  { const S = E.newRun(5); S.run.preview = true; E.setHair(S, { picks: { style: 'hair_spiked' } }); S.run.preview = false; const t0 = E.hairOf(S.fighter).forms[0].tune.spikes || 0;
+    let r = E.setHair(S, { form: { level: 1, tune: { spikes: t0 === 2 ? 1 : 2 } } }); ok(!r.ok && /slider/.test(r.why) && /Look branch/.test(r.why), 'a level slider moved without the Look branch: ' + (r.why || 'taken'));
+    ok(E.setHair(S, { form: { level: 1, tune: { spikes: 0 } } }).ok && E.setHair(S, { picks: { colour: 'hc_brown' } }).ok && E.setHair(S, { tune: { spikes: 3 } }).ok, 'a slider back to nothing, a base colour or a base slider was refused');
+    S.run.looks = [true, false, false]; ok(E.setHair(S, { form: { level: 1, tune: { spikes: 2 } } }).ok && !E.setHair(S, { form: { level: 2, tune: { length: 2 } } }).ok, 'a Look branch did not open its own level\'s sliders, or opened another\'s'); }
+  // the Dojo's words on the map say what it can deal now
+  { const S = E.newRun(8); S.run.playthrough = 3; S.run.feat = true; S.run.level = 1; const run = Object.assign({}, S.run, { map: { cols: [[{ id: 'd', col: 1, row: 0, type: 'dojo' }]], steps: [] } }), w1 = E.nodeWords(run, 'd', S.fighter); run.looks = [true, false, false]; const w2 = E.nodeWords(run, 'd', S.fighter);
+    ok(!/transformation looks/.test(w1) && /branch/.test(w1) && /transformation looks/.test(w2) && !BADTEXT.test(w1 + w2), 'the Dojo\'s words on the map promise look cards it cannot deal, or leave out the tree: ' + w1); } }
+// 14. Accessibility's points: no text under 12 pixels in the page's styles, and a win and a loss in the route table differ by a mark, not only by colour
+{ const css = html.slice(html.indexOf('<style>'), html.indexOf('</style>')), small = [];
+  for (const m of css.matchAll(/font(?:-size)?:[^;}]*?([0-9.]+)px/g)) if (+m[1] < 12) small.push(m[0]);
+  ok(css.length > 2000 && !small.length, 'text smaller than 12 pixels in the styles: ' + small.join(' | '));
+  ok(html.includes("s.result === 'won' ? '✓' : s.result === 'lost' ? '✗' : ''") && html.includes('#strip button.on .cap { color:var(--text); }'), 'the route table marks or the selected caption colour are missing'); }
 console.log(fails ? `${fails} FAILED` : 'all checks passed');
 process.exit(fails ? 1 : 0);

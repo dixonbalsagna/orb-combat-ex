@@ -38,7 +38,7 @@
   .card h3 { margin:0; font-size:15px; }
   .card ul { margin:0; padding-left:16px; color:#c5cfe2; font-size:13px; flex:1; }
   .card .note { color:var(--warn); font-size:12px; }
-  .pill { display:inline-block; font-size:11px; letter-spacing:.06em; text-transform:uppercase; padding:1px 7px; border-radius:10px; border:1px solid currentColor; margin-right:4px; }
+  .pill { display:inline-block; font-size:12px; letter-spacing:.06em; text-transform:uppercase; padding:1px 7px; border-radius:10px; border:1px solid currentColor; margin-right:4px; }
   .pill.look { color:var(--look); } .pill.build { color:var(--build); } .pill.campaign { color:var(--camp); } .pill.wild { color:var(--warn); }
   #side { overflow-y:auto; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
   h1 { font-size:16px; margin:0 0 2px; } h2 { font-size:13px; margin:16px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; }
@@ -51,7 +51,7 @@
   .trk.chg { background:rgba(127,196,255,.10); box-shadow:inset 3px 0 var(--acc); padding-left:8px; }
   .trk.locked .tx { color:var(--dim); }
   .bars { display:grid; grid-template-columns:1fr 1fr; gap:2px 14px; margin-top:4px; }
-  .bar { display:grid; grid-template-columns:86px 1fr; gap:6px; align-items:center; font-size:11px; color:var(--dim); }
+  .bar { display:grid; grid-template-columns:86px 1fr; gap:6px; align-items:center; font-size:12px; color:var(--dim); }
   .bar i { display:block; height:6px; border-radius:3px; background:var(--build); }
   .bar.never { text-decoration:line-through; }
   #ladder { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
@@ -60,7 +60,7 @@
   ol#taken { margin:4px 0; padding-left:20px; font-size:12px; color:#c5cfe2; max-height:120px; overflow-y:auto; }
   #toast { position:fixed; left:36%; top:92px; transform:translateX(-50%); z-index:5; background:rgba(14,17,24,.92); border:1px solid var(--line); border-radius:6px; padding:6px 12px; font-size:13px; display:none; max-width:80%; max-height:40vh; overflow:hidden; }
   #fail { position:absolute; left:50%; top:0; right:0; bottom:0; display:none; padding:20px; background:#111; color:#ffb4b4; white-space:pre-wrap; font:12px ui-monospace, Consolas, monospace; overflow:auto; }
-  footer { margin-top:14px; color:var(--dim); font-size:11px; }
+  footer { margin-top:14px; color:var(--dim); font-size:12px; }
   @media (max-width: 1100px) { #app { grid-template-columns:1fr; height:auto; } #cards, #venues { grid-template-columns:1fr; } }
   #howto { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:7px 12px; font-size:13px; }
   #howto b { color:var(--acc); } #howto i { font-style:normal; color:var(--dim); }
@@ -78,7 +78,7 @@
   #strip button.on { color:var(--text); }
   #strip canvas { width:156px; height:172px; display:block; background:linear-gradient(#141a26, #1c2434); border-radius:4px; }
   #hair { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px 12px; flex:1 1 340px; min-width:0; }
-  .fld { display:block; font-size:11px; color:var(--dim); }
+  .fld { display:block; font-size:12px; color:var(--dim); }
   .fld select { width:100%; padding:5px 6px; margin-top:2px; }
   .fld input[type=range] { width:100%; margin:6px 0 0; }
   .fld span { float:right; color:var(--text); }
@@ -104,12 +104,18 @@
   #timeline th { text-align:left; color:var(--dim); font-weight:400; padding:2px 6px; border-bottom:1px solid var(--line); }
   #timeline td { padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:middle; white-space:nowrap; }
   #timeline tr.now td { background:rgba(127,196,255,.07); }
-  .chip { display:inline-block; min-width:22px; text-align:center; padding:1px 5px; margin-right:3px; border-radius:4px; border:1px solid var(--line); font-size:11px; color:#c5cfe2; }
+  .chip { display:inline-block; min-width:22px; text-align:center; padding:1px 5px; margin-right:3px; border-radius:4px; border:1px solid var(--line); font-size:12px; color:#c5cfe2; }
   .chip.won { border-color:#6fbf7f; color:#a6e3b3; } .chip.lost { border-color:#c98080; color:#e3b0b0; } .chip.took { background:#22344d; }
   .meter { display:inline-block; width:90px; height:7px; background:#0c0f16; border-radius:4px; overflow:hidden; vertical-align:middle; margin-right:6px; }
   .meter i { display:block; height:100%; background:var(--build); }
   #tlWrap { max-height:24vh; overflow-y:auto; }
   .trk .strain { color:var(--warn); font-size:12px; }
+  .trk .perk { color:#8fd6a0; font-size:12px; }
+  .coins { color:#ffd27a; font-weight:600; white-space:nowrap; }
+  #tree { margin-top:8px; font-size:13px; } #tree .lv { display:flex; gap:6px; align-items:center; padding:3px 0; border-top:1px solid var(--line); flex-wrap:wrap; } #tree .lv b { min-width:56px; }
+  #tree .br { padding:1px 8px; border:1px solid var(--line); border-radius:10px; color:var(--dim); } #tree .br.got { color:#8fd6a0; border-color:#3d6b4a; } #tree .lv.shut { opacity:.55; }
+  #shelfBuy { margin-top:8px; } #rivalNote b { color:var(--text); }
+  .card select { margin:4px 0; max-width:100%; }
   .mini { padding:2px 8px; font-size:12px; margin:3px 4px 0 0; }
   .card .room { border-top:1px dashed var(--line); padding-top:6px; font-size:12px; color:var(--warn); }
   #playBtns { display:flex; flex-wrap:wrap; gap:6px; }
@@ -126,7 +132,8 @@
   #howto { display:flex; gap:10px; align-items:center; justify-content:space-between; } #howto .row { margin:0; flex:none; }
   #unlocks div { font-size:12px; padding:3px 0; border-top:1px solid var(--line); color:#c5cfe2; } #unlocks div.got { color:#a6e3b3; }
   #unlocks b { font-weight:600; }
-  #strip .cap { font-size:10.5px; color:var(--dim); line-height:1.2; min-height:26px; text-align:center; }
+  #strip .cap { font-size:12px; color:var(--dim); line-height:1.2; min-height:30px; text-align:center; }
+  #strip button.on .cap { color:var(--text); }
   .fbNote { display:block; height:74px; margin:4px 0; font:13px/1.4 system-ui, Segoe UI, sans-serif; color:var(--text); }
   #fbOut { height:120px; margin-top:6px; }
 </style>
@@ -149,6 +156,9 @@
   <h1 id="hTitle">How to play</h1>
   <ol>
     <li><b>Campaign:</b> click a lit place on the map. Win a fight for a choice of cards; a place teaches three cards. Point at a card to see it on your fighter, then press Take.</li>
+    <li><b>Coins:</b> fights pay coins, more for a harder fight. At a place the first "Dismiss all three" is free, then it costs coins; coins also buy a fourth card, or a part back from the shelf. Only 10 coins go on into the next playthrough.</li>
+    <li><b>The rival</b> (R on the map, from the second playthrough): beat it and it comes back with an answer to the track you lean on most. Change your build and its answer misses.</li>
+    <li><b>Transformations:</b> from the second playthrough the Dojo can open level 1. Each level then has a small tree: a Look, a Size and a Perk branch, one a Dojo visit.</li>
     <li><b>Fighter:</b> change the hair, at base and at each transformation level. The levels stack: each one changes the level before.</li>
     <li><b>Moves:</b> press a move to see it acted out.</li>
     <li><b>Unlocks</b> (on the right): some hair options are earned by playing. "Unlock everything (preview)" opens them all if you just want to try things.</li>
@@ -181,13 +191,15 @@
     <div id="toast"></div>
     <div id="fightNote"></div>
     <div id="offer" class="box">
-      <header><b id="offerTitle"></b><span class="row" style="margin:0"><button id="bDismiss" title="Turn all three down and be shown three new ones">Dismiss all three</button><button id="bLeave" title="Walk away without taking anything">Leave</button></span></header>
+      <header><b id="offerTitle"></b><span class="row" style="margin:0"><span id="coinsNow" class="coins"></span><button id="bFourth" title="Pay for one more card to choose from, once at each place on the route">A fourth card</button><button id="bDismiss" title="Turn all three down and be shown three new ones">Dismiss all three</button><button id="bLeave" title="Walk away without taking anything">Leave</button></span></header>
       <div id="cards"></div>
+      <div id="shelfBuy"></div>
     </div>
     <div id="campBox" class="box">
-      <header><span><b>Play the route</b> <span class="hint">Click a lit place on the map, or let the toy play by its rule.</span></span>
+      <header><span><b>Play the route</b> <span id="purse" class="coins"></span> <span class="hint">Click a lit place on the map, or let the toy play by its rule.</span></span>
         <span class="row" style="margin:0"><button id="bAuto1" title="The toy picks the next place and a card, by its stated rule">Auto: one step</button><button id="bAutoP">Auto: finish this playthrough</button><button id="bAutoN">Auto: play</button><input id="autoN" type="number" min="1" max="30" value="5" style="width:56px">more</span></header>
-      <div class="hint" id="autoRule">In the table: F a fight, D the Dojo, T the temple, L the laboratory, B the boss; a plus means a card was taken; green is a win, red a loss. Point at a mark for its story. The automatic rule: go where there is most room to grow; take a transformation level when it is offered; otherwise take the card that adds most to a budget without straining it; otherwise a look.</div>
+      <div class="hint" id="autoRule">In the table: F a fight, R the rival, D the Dojo, T the temple, L the laboratory, B the boss; a tick is a win and a cross a loss (also green and red); a plus means a card was taken. Point at a mark for its story. Fights pay coins, more for a harder fight; at a place coins buy a second dismiss, a fourth card, or a part back from the shelf. The automatic rule: go where there is most room to grow; take a transformation level, then a branch of its tree, when one is offered; otherwise take the card that adds most to a budget without straining it; otherwise a look. It only spends coins it could not carry over.</div>
+      <div class="hint" id="rivalNote"></div>
       <div id="tlWrap"><table id="timeline"></table></div>
     </div>
     <div id="hairBox" class="box">
@@ -195,7 +207,7 @@
       <div id="hairRow"><div id="strip"></div><div id="hair"></div></div>
     </div>
     <div id="venueBox" class="box">
-      <header><span><b>Try a place</b> <span class="hint">Outside the campaign: three cards at once, as often as you like.</span></span></header>
+      <header><span><b>Try a place</b> <span class="hint">Free practice: three cards at once, as often as you like, with no coins. A card you take here is kept and counts in fights, so it walks round the campaign's prices: it is here for trying things out.</span></span></header>
       <div id="venues"></div>
     </div>
     <div id="playBox" class="box">
@@ -220,6 +232,7 @@
     <details open><summary>Transformations</summary>
       <div id="ladder"></div>
       <div class="hint" id="ladderHint"></div>
+      <div id="tree"></div>
     </details>
 
     <details open id="unlockBox"><summary>Unlocks</summary>
@@ -394,13 +407,13 @@
 <!-- The character toy's own catalogue: venues, tracks, parts, techniques, prices, gates and the aura-to-beam table. Data, not code. -->
 <script type="application/json" id="toy">
 {
-  "format": "orb-character-toy-catalogue", "version": 1, "toyVersion": "0.5",
+  "format": "orb-character-toy-catalogue", "version": 1, "toyVersion": "0.6",
   "note": "Every name, price, budget and gate in this block is a placeholder to react to. None of it is balance, and none of it is in the game.",
   "base": "PROTAGONIST",
   "strain": {"max": 2, "energy": 10, "note": "Game Design: a track may be carried up to two points over its budget; each point over makes that track's moves cost this many percent more energy. Past that the player makes room."},
   "starters": [0, 2, 3, 7],
   "venues": [
-    {"id":"dojo","name":"Dojo","place":"Chalkline Hall","teaches":"Martial arts and transformations","tracks":["style","grabs","finisherMelee","formLooks","size","formLevel"]},
+    {"id":"dojo","name":"Dojo","place":"Chalkline Hall","teaches":"Martial arts and transformations","tracks":["style","grabs","finisherMelee","formLooks","formLevel"]},
     {"id":"temple","name":"Ancient temple","place":"The Still Terrace","teaches":"Auras and ranged abilities","tracks":["energy","special","signature","finisherEnergy"]},
     {"id":"lab","name":"High-tech training laboratory","place":"The Gauge House","teaches":"Martial arts, ranged abilities and a wildcard","tracks":["style","grabs","special","signature","finisherEnergy","finisherMelee"],"wildcard":true}
   ],
@@ -531,7 +544,7 @@
         {"id":"form_layer_mantle","name":"A mantle of light across the shoulders"},
         {"id":"form_layer_halo","name":"A broken ring behind the head"}]},
     "size": {"name":"Size","file":"build","step":50,"maxSteps":3,"price":1,
-      "note":"Game Design: what is bought is how big the last form gets, in steps of 0.05 up to 1.15 (Animation's starting top). The table's shape is fixed: base is 1.0 and each rise is half the one before. Thousandths. A step costs 1 on the fighting style budget. On screen only in the toy."},
+      "note":"Game Design: what is bought is how big the last form gets: 1.086, 1.129, then 1.15 (Animation's starting top), each step adding half of what the one before did. Within the forms the rise is shared the same way: level 1 gets 4/7 of it, level 2 6/7, level 3 all. Thousandths. A step costs 1 on the fighting style budget and comes from the transformation tree's Size branch. On screen only in the toy."},
     "hair": {"name":"Hair","file":"look","max":5,"glowMax":2,"delta":2,
       "note": "Four styles. Each has its own options (opts), its own shapes it can take at a transformation level, and its own motions. Levels stack: a level's shape is a change laid on the level before, in order. A shape may set drawing flags (set) and move the style's own numbers (add); a later shape can undo an earlier one.",
       "attrs": [{"id":"length","name":"Length"},{"id":"volume","name":"Volume"},{"id":"spikes","name":"Spikes"},{"id":"curl","name":"Curl"}],
@@ -547,6 +560,7 @@
         {"id":"hair_spiked","name":"Spiked","opts":{"length":[0,2],"volume":[1,3],"spikes":[2,5]},"partings":["part_none"],"draw":{"fringe":0.35},
           "motions":["motion_still","motion_flicker","motion_lift"],
           "ladder":[{"shape":"spiked_tall","motion":"motion_flicker"},{"shape":"spiked_swept","length":1},{"shape":"spiked_fan"}],
+          "second":["spiked_fan","spiked_tall","spiked_swept"],
           "shapes":[
             {"id":"spiked_same","name":"Same shape"},
             {"id":"spiked_tall","name":"Spikes stand taller","set":{"up":1},"add":{"spikes":2}},
@@ -557,6 +571,7 @@
         {"id":"hair_curls","name":"Curls","opts":{"length":[0,3],"volume":[1,4],"curl":[2,5]},"partings":["part_none","part_left","part_centre","part_right"],"draw":{"fringe":0.4},
           "motions":["motion_still","motion_sway","motion_float"],
           "ladder":[{"shape":"curls_lift","motion":"motion_sway"},{"shape":"curls_loose"},{"shape":"curls_tight"}],
+          "second":["curls_loose","curls_tight","curls_lift"],
           "shapes":[
             {"id":"curls_same","name":"Same shape"},
             {"id":"curls_lift","name":"Curls lift off the shoulders","set":{"up":1}},
@@ -567,6 +582,7 @@
         {"id":"hair_tail","name":"Tied tail","opts":{"length":[2,5],"volume":[0,2],"curl":[0,2]},"partings":["part_none","part_centre","part_left"],"draw":{"fringe":0.2,"tail":1},
           "motions":["motion_still","motion_sway","motion_lift"],
           "ladder":[{"shape":"tail_high","motion":"motion_sway"},{"shape":"tail_long"},{"shape":"tail_loose"}],
+          "second":["tail_long","tail_loose","tail_high"],
           "shapes":[
             {"id":"tail_same","name":"Same shape"},
             {"id":"tail_loose","name":"The tail comes loose","set":{"tail":0,"loose":1,"high":0,"up":0}},
@@ -577,6 +593,7 @@
         {"id":"hair_long","name":"Long and loose","opts":{"length":[3,5],"volume":[1,4],"curl":[0,3]},"partings":["part_centre","part_left","part_right"],"draw":{"fringe":0.3},
           "motions":["motion_still","motion_sway","motion_float"],
           "ladder":[{"shape":"long_swept","motion":"motion_sway"},{"shape":"long_waist"},{"shape":"long_veil"}],
+          "second":["long_veil","long_swept","long_waist"],
           "shapes":[
             {"id":"long_same","name":"Same shape"},
             {"id":"long_swept","name":"Swept back off the face","set":{"sweep":1,"fringe":0.05}},
@@ -593,7 +610,14 @@
         {"id":"hc_white","name":"White","rgb":[238,238,242],"pale":"white"},{"id":"hc_silver","name":"Silver","rgb":[178,186,198],"pale":"white"}
       ]},
     "formLevel": {"name":"Transformation level","file":"campaign","max":3,
-      "gates": [{"playthrough":2,"feat":true},{"playthrough":3},{"playthrough":4}]}
+      "gates": [{"playthrough":2,"feat":true},{"playthrough":3},{"playthrough":4}]},
+    "tree": {"name":"Transformation tree","file":"campaign"}
+  },
+  "tree": {
+    "note": "Game Design's toy-scale guesses. Each transformation level has three branches, each taken once, as a Dojo card once the level is open; the Dojo deals one branch card a visit. Look opens that level's look to change. Size is one step on the curve below, at 1 point of the fighting style budget; step k comes from level k's branch. Perk makes one track you name cost less energy from that level up, the mirror of strain; at most two on one track. A perk at a level you have reached is worth 1 on the toy's fight number, which is the stand-in's guess.",
+    "branches": [{"id":"look","name":"Look"},{"id":"size","name":"Size"},{"id":"perk","name":"Perk"}],
+    "sizeRise": [0, 86, 129, 150],
+    "perk": {"energy": 10, "maxPerTrack": 2, "worth": 1}
   },
   "beam": {
     "note": "The aura picks the beam: each shape and behaviour leans toward beam families and toward steps. Leans are added up over the recipe's layers; the highest family wins, ties in the order below. Colours and materials do not count.",
@@ -643,15 +667,15 @@
     }
   },
   "unlocks": {
-    "note": "Some hair options are earned in the campaign. An option listed under a reward is locked until that reward is earned; everything not listed is open from the start. Earned rewards are the campaign's record, never the fighter's, and a loaded look is never refused for holding a locked option. The pale colours (white, silver, gold) come from boss wins and never from a transformation level, so pale hair never reads as 'transformed'. The preview switch opens everything.",
+    "note": "Some hair options are earned in the campaign. An option listed under a reward is locked until that reward is earned; everything not listed is open from the start. Earned rewards are the campaign's record, never the fighter's, and a loaded look is never refused for holding a locked option. The pale colours (white, silver, gold) come from boss wins and never from a transformation level, so pale hair never reads as 'transformed'. Hair shapes, motions and the bright glow are opened level by level: each style's ladder shape for a level is open from the start, a second shape at each level opens on reaching level 1, and the rest of a level's shapes, its motions and the bright glow open with that level's Look branch in the transformation tree. The preview switch opens everything.",
     "rewards": [
       {"id":"u_fight1","name":"Win your first fight","when":{"wins":1},"gives":["hc_teal"]},
       {"id":"u_boss1","name":"Beat the boss once","when":{"bosses":1},"gives":["hc_white"]},
       {"id":"u_boss2","name":"Beat the boss twice","when":{"bosses":2},"gives":["hc_silver"]},
       {"id":"u_boss3","name":"Beat the boss three times","when":{"bosses":3},"gives":["hc_gold"]},
-      {"id":"u_level1","name":"Reach transformation level 1","when":{"level":1},"gives":["hc_green","motion_lift"]},
-      {"id":"u_level2","name":"Reach transformation level 2","when":{"level":2},"gives":["hc_violet","spiked_crest","curls_bloom","tail_twin","long_crown"]},
-      {"id":"u_level3","name":"Reach transformation level 3","when":{"level":3},"gives":["hc_pink","motion_float","glow_2"]}
+      {"id":"u_level1","name":"Reach transformation level 1","when":{"level":1},"gives":["hc_green"],"second":true,"also":"a second hair shape at each level"},
+      {"id":"u_level2","name":"Reach transformation level 2","when":{"level":2},"gives":["hc_violet"]},
+      {"id":"u_level3","name":"Reach transformation level 3","when":{"level":3},"gives":["hc_pink"]}
     ]
   },
   "guard": {
@@ -671,6 +695,16 @@
     "fights": ["Harbour brawl","Ridge duel","Sky ambush","Outskirts chase","Canopy skirmish","Dune standoff","Seawall clash","Old road meeting"],
     "fightRewards": ["style","grabs","special","signature","finisherEnergy","finisherMelee","energy"],
     "first": "First mission", "boss": "The boss",
+    "purse": {
+      "note": "Game Design's toy-scale guesses. Coins buy choices inside a run and never buy unlocks. A harder fight pays more. At most 'carry' coins go into the next playthrough.",
+      "win": [{"min":70,"coins":3},{"min":40,"coins":4},{"min":0,"coins":5}], "brink": 2, "lost": 1, "rival": 6, "boss": {"won": 8, "lost": 3}, "carry": 10,
+      "dismiss": [0, 3, 5], "fourth": 6, "buyBack": 2
+    },
+    "rival": {
+      "note": "Game Design's toy-scale guesses. One recurring opponent, a marked fight in a middle column from the second playthrough. It learns one counter from each playthrough in which you beat it, aimed at your heaviest track (the one using most of its budget) if you use more than half of it: every fighter's finishers sit at exactly half untouched, so 'at least half' would spare nobody. A counter bites, adding to its fight number, only while that track is still your heaviest, alone or tied. It keeps three; a fourth replaces the oldest. Your chance against it is never under pMin. The beam has no budget in the toy, so it is never read.",
+      "name": "The rival", "from": 2, "bite": 2, "keep": 3, "pMin": 0.35, "half": 0.5,
+      "counters": {"style":"it reads your leanings and blocks what you press most","grabs":"a grab break","special":"it clears mines and traps, and sidesteps thrown shots","signature":"it dodges your signature's kind","finisherEnergy":"it braces for your energy finisher","finisherMelee":"it braces for your melee finisher"}
+    },
     "foe": {"base": 12, "col": 2, "play": 4, "playCap": 8, "boss": 3}, "levelWorth": 3, "spread": 30, "pMin": 0.15, "pMax": 0.95,
     "feat": "Two candidate feats to weigh. Either way level 1 is never offered on a first playthrough.",
     "featRules": [{"id":"boss","name":"Beat the boss"},{"id":"brink","name":"Beat the boss, and win a fight from the brink"}],
@@ -922,8 +956,12 @@ const ENGINE = function (CAT, TOY) {
     if (e.kind === 'part') return `${byId(byId(T.grabs.slots, e.slot).parts, e.id).name} (grab ${low(byId(T.grabs.slots, e.slot).name)})`;
     return `A whole grab: ${low(grabWords(e.grab))}`;
   }
-  function putBack(S, ix) {          // a shelf part goes back in if it fits inside the budget, with no strain
+  function putBack(S, ix) {          // a shelf part is bought back at a place on the route that teaches its track, if it fits inside the budget with no strain
     const e = S.run.shelf[ix]; if (!e) return { ok: false, why: 'there is nothing there' };
+    const s = atPlace(S.run), v = s && byId(TOY.venues, s.type), price = shelfPrice(e);
+    if (!v || !v.tracks.includes(e.track)) return { ok: false, why: `it can be bought back at a place on the route that teaches ${low(T[e.track].name)}` };
+    if (price > S.run.coins) return { ok: false, why: `it costs ${price} coins and you have ${S.run.coins}` };
+    if (e.kind === 'base' && S.fighter.build.picks.special.base === e.id) return { ok: false, why: 'your special energy attack already has that base' };
     const f = copy(S.fighter), pk = f.build.picks, shelf = S.run.shelf.filter((x, i) => i !== ix); let ok = true;
     if (e.kind === 'tech') { pk.special.tech.push(e.id); ok = specialOk(pk.special); }
     else if (e.kind === 'base') { const old = pk.special.base; if (old !== T.special.bases[0].id) shelf.push({ track: 'special', kind: 'base', id: old }); pk.special.base = e.id; }
@@ -933,7 +971,7 @@ const ENGINE = function (CAT, TOY) {
     } else { pk.grabs.push(e.grab); ok = pk.grabs.length <= T.grabs.max; }
     if (!ok) return { ok: false, why: 'it does not go with what the move has now' };
     const over = overOf(f, e.track); if (over > 0) return { ok: false, why: `it would put ${low(T[e.track].name)} over by ${over}: make room first` };
-    S.fighter = f; S.run.shelf = shelf; return { ok: true };
+    S.fighter = f; S.run.shelf = shelf; S.run.coins -= price; return { ok: true, price };
   }
 
   // --- The fighting style: leanings over the shared strikes. A style changes which blows are thrown, never how hard. ---
@@ -998,7 +1036,7 @@ const ENGINE = function (CAT, TOY) {
     return 'Ready: the dojo will offer it';
   }
   // --- Hair: a look track. Each style has its own options, and its own look at every transformation level. ---
-  const H = T.hair, FL = T.formLooks, SZ = T.size;
+  const H = T.hair, FL = T.formLooks, SZ = T.size, TREE = TOY.tree;
   const hairOf = (f) => f.look.parts.hair;
   const SAME = 'same';
   function fitHair(h) {              // keep a hair inside its own style's options, at base and at every level; anything unknown falls back
@@ -1049,7 +1087,7 @@ const ENGINE = function (CAT, TOY) {
   const UN = TOY.unlocks.rewards;
   const lockOf = (id) => UN.find((u) => u.gives.includes(id)) || null;
   const isOpen = (run, id) => !!run.preview || !lockOf(id) || run.unlocked.includes(lockOf(id).id);
-  const optionName = (id) => { if (id.startsWith('glow_')) return 'hair glow: ' + low(H.glows[+id.slice(5)]); const c = H.colours.find((x) => x.id === id); if (c) return `${low(c.name)} hair`; const m = H.motions.find((x) => x.id === id); if (m) return `hair motion: ${low(m.name)}`;
+  const optionName = (id) => { if (id === 'tune') return 'a hair slider'; if (id.startsWith('glow_')) return 'hair glow: ' + low(H.glows[+id.slice(5)]); const c = H.colours.find((x) => x.id === id); if (c) return `${low(c.name)} hair`; const m = H.motions.find((x) => x.id === id); if (m) return `hair motion: ${low(m.name)}`;
     for (const st of H.styles) { const sh = st.shapes.find((x) => x.id === id); if (sh) return `${low(st.name)} hair: ${low(sh.name)}`; } return id; };
   const bossesWon = (run) => run.history.filter((e) => e.boss === 'won').length;
   const wonIn = (steps) => (steps || []).filter((s) => s.result === 'won').length;
@@ -1067,8 +1105,30 @@ const ENGINE = function (CAT, TOY) {
     return got;
   }
   const rewardWords = (u) => u.gives.map(optionName).join(', ');
-  function unlockList(S) { return UN.map((u) => ({ id: u.id, name: u.name, gives: rewardWords(u), earned: S.run.unlocked.includes(u.id) })); }
+  function unlockList(S) {
+    const rows = UN.map((u) => ({ id: u.id, name: u.name, gives: rewardWords(u) + (u.also ? ', ' + u.also : ''), earned: S.run.unlocked.includes(u.id) }));
+    for (let lv = 1; lv <= T.formLevel.max; lv++) rows.push({ id: 'look' + lv, name: `Take level ${lv}'s Look branch at the Dojo`, gives: `the rest of level ${lv}'s hair shapes, its motions and the bright glow, and cards that change its aura and body pieces`, earned: !!S.run.looks[lv - 1] });
+    return rows;
+  }
   function lockedWhy(run, id) { const u = lockOf(id); return isOpen(run, id) || !u ? '' : u.name; }
+  // What a level's hair may newly pick. Colours are earned by rewards, at any level. A shape, a motion and the bright glow are opened
+  // level by level: the style's ladder shape for that level from the start, a second shape on reaching level 1, the rest with that
+  // level's Look branch. Returns '' when open, otherwise how it is opened. Level 0 is the base.
+  const U2 = UN.find((u) => u.second) || null;
+  function shutAt(run, level, id, styleId) {
+    if (run.preview || id === SAME || id === 'none') return '';
+    if (H.colours.some((c) => c.id === id)) { const u = lockOf(id); return !u || run.unlocked.includes(u.id) ? '' : low(u.name); }
+    if (level < 1 || run.looks[level - 1]) return '';
+    const look = `take level ${level}'s Look branch at the Dojo`;
+    if (id === 'tune') return look;      // a level's sliders can draw what its locked shapes draw, so they open with them
+    if (id.startsWith('glow_')) return +id.slice(5) < H.glowMax ? '' : look;
+    if (H.motions.some((m) => m.id === id)) { const st = byId(H.styles, styleId); return id === st.motions[0] || (st.ladder[level - 1] || {}).motion === id ? '' : look; }
+    const st = H.styles.find((x) => x.shapes.some((s) => s.id === id)); if (!st) return '';
+    if (id === st.shapes[0].id || (st.ladder[level - 1] || {}).shape === id) return '';
+    if (st.second[level - 1] === id) return !U2 || run.unlocked.includes(U2.id) ? '' : low(U2.name);
+    return look;
+  }
+  const openAt = (run, level, id, styleId) => !shutAt(run, level, id, styleId);
   function levelWords(f, lv) {
     const row = levelsOf(f)[lv - 1], bits = [byId(FL.aura, row.aura).name, hairLevelWords(f, lv)];
     for (const id of row.layers) bits.push(low(byId(FL.layers, id).name));
@@ -1114,11 +1174,12 @@ const ENGINE = function (CAT, TOY) {
     if (patch.form) { const fm = next.forms[patch.form.level - 1]; for (const k of ['shape', 'colour', 'glow', 'motion']) if (patch.form[k] !== undefined) fm[k] = patch.form[k]; Object.assign(fm.tune, patch.form.tune || {}); }
     const was = h, now = fitHair(next); N.look.parts.hair = now;
     if (run) {                         // a newly chosen option that is still locked is not taken; what the hair already had is left alone
-      const picked = [];
-      for (const k of ['colour', 'highlight']) if (now.picks[k] !== was.picks[k]) picked.push(now.picks[k]);
-      now.forms.forEach((fm, i) => { const old = was.forms[i] || {}; for (const k of ['shape', 'colour', 'motion']) if (fm[k] !== old[k]) picked.push(fm[k]); if (fm.glow !== old.glow && fm.glow !== SAME) picked.push('glow_' + fm.glow); });
-      const shut = picked.find((id) => !isOpen(run, id));
-      if (shut) return { ok: false, why: `${optionName(shut)} is not unlocked yet (${lockOf(shut).name.toLowerCase()})` };
+      const picked = [], sid = now.picks.style;      // [level, option]: a lock belongs to the level it is picked at
+      for (const k of ['colour', 'highlight']) if (now.picks[k] !== was.picks[k]) picked.push([0, now.picks[k]]);
+      now.forms.forEach((fm, i) => { const old = was.forms[i] || {}; for (const k of ['shape', 'colour', 'motion']) if (fm[k] !== old[k]) picked.push([i + 1, fm[k]]); if (fm.glow !== old.glow && fm.glow !== SAME) picked.push([i + 1, 'glow_' + fm.glow]);
+        for (const a of H.attrs) { const v = fm.tune[a.id] || 0; if (v && v !== ((old.tune || {})[a.id] || 0)) picked.push([i + 1, 'tune']); } });      // a slider moved back to nothing is always allowed
+      const shut = picked.find((x) => shutAt(run, x[0], x[1], sid));
+      if (shut) return { ok: false, why: `${optionName(shut[1])}${shut[0] ? ' at level ' + shut[0] : ''} is not unlocked yet (${shutAt(run, shut[0], shut[1], sid)})` };
     }
     return { ok: true, fighter: N };
   }
@@ -1126,16 +1187,18 @@ const ENGINE = function (CAT, TOY) {
 
   // --- Size (Game Design): what is bought is how big the last form gets. The table's shape is fixed: base is 1.0 and each
   //     rise is half the one before. Written out in full, in thousandths, as Simulation asked. ---
-  function sizeTable(steps) { const top = SZ.step * steps; return [1000, 1000 + Math.round(top * 4 / 7), 1000 + Math.round(top * 6 / 7), 1000 + top]; }
+  const tableFor = (top) => [1000, 1000 + Math.round(top * 4 / 7), 1000 + Math.round(top * 6 / 7), 1000 + top];
+  function sizeTable(steps) { return tableFor(TREE.sizeRise[steps] || 0); }      // each step adds half of what the one before did
+  const oldSizeTable = (steps) => tableFor(SZ.step * steps);      // the earlier toy's even steps, read only to bring an old file up to date
   const pct = (v) => `${((v - 1000) / 10).toFixed(1)}%`;
   function genSize(N, R) {
     const sz = N.fighter.build.tune.size; if (N.run.level < 1 || sz.steps >= SZ.maxSteps) return null;
     const before = sz.table.slice(); sz.steps++; sz.table = sizeTable(sz.steps);
-    return pickOpt([{ kind: 'size', go: () => ({ title: 'A bigger final form', lines: [`Level 3: ${pct(before[3])} bigger → ${pct(sz.table[3])} bigger`, `Level 1 becomes ${pct(sz.table[1])} bigger and level 2 ${pct(sz.table[2])}: each rise is half the one before`, `Price: ${SZ.price}, from the fighting style budget`], note: 'On screen only for now: size in the fight comes after the alpha' }) }], { size: 1 }, R, 'size', N);
+    return pickOpt([{ kind: 'size', go: () => ({ title: 'A bigger final form', lines: [`Level 3: ${pct(before[3])} bigger → ${pct(sz.table[3])} bigger`, `Level 1 becomes ${pct(sz.table[1])} bigger and level 2 ${pct(sz.table[2])}. Each size step adds half of what the one before did`, `Price: ${SZ.price}, from the fighting style budget`], note: 'On screen only for now: size in the fight comes after the alpha' }) }], { size: 1 }, R, 'size', N);
   }
-  function genFormLooks(N, R) {
-    if (N.run.level < 1) return null;
-    const lv = 1 + Math.floor(R() * N.run.level), row = levelsOf(N.fighter)[lv - 1], h = hairOf(N.fighter), fm = h.forms[lv - 1], st = byId(H.styles, h.picks.style);
+  function genFormLooks(N, R, only) {
+    const pool = only ? [only] : [1, 2, 3].filter((l) => l <= N.run.level && N.run.looks[l - 1]); if (!pool.length) return null;      // a level's look is changed by cards once its Look branch is taken
+    const lv = one(R, pool), row = levelsOf(N.fighter)[lv - 1], h = hairOf(N.fighter), fm = h.forms[lv - 1], st = byId(H.styles, h.picks.style);
     const kind = one(R, ['aura', 'hairShape', 'hairShape', 'hairColour', 'hairGlow', 'hairMotion', 'layer', 'layer']);
     const worn = () => JSON.stringify([0, 1, 2, 3].map((l) => hairAt(N.fighter, l))), was = worn();
     let title, lines;
@@ -1143,7 +1206,7 @@ const ENGINE = function (CAT, TOY) {
       const cur = byId(FL.aura, row.aura), part = one(R, FL.aura.filter((x) => x.id !== cur.id)); row.aura = part.id;
       title = `Level ${lv} aura: ${low(part.name)}`; lines = [`Aura: ${cur.name} → ${part.name}`];
     } else if (kind === 'hairShape') {
-      const cur = byId(st.shapes, fm.shape), open = st.shapes.filter((x) => x.id !== cur.id && isOpen(N.run, x.id)); if (!open.length) return null;
+      const cur = byId(st.shapes, fm.shape), open = st.shapes.filter((x) => x.id !== cur.id && openAt(N.run, lv, x.id, st.id)); if (!open.length) return null;
       const part = one(R, open); fm.shape = part.id;
       title = `Level ${lv} hair: ${low(part.name)}`; lines = [`Hair shape at level ${lv}: ${cur.name} → ${part.name}`, lv > 1 ? `It is laid on level ${lv - 1}'s hair, and the levels above follow` : 'The levels above follow'];
     } else if (kind === 'hairColour') {
@@ -1151,11 +1214,11 @@ const ENGINE = function (CAT, TOY) {
       const id = one(R, [SAME].concat(H.colours.map((c) => c.id).filter((x) => isOpen(N.run, x))).filter((x) => x !== cur)); fm.colour = id;
       title = id === SAME ? `Level ${lv} hair keeps its colour` : `Level ${lv} hair turns ${low(say(id))}`; lines = [`Hair colour: ${say(cur)} → ${say(id)}`];
     } else if (kind === 'hairGlow') {
-      const say = (g) => (g === SAME ? 'As the level before' : H.glows[g]), cur = fm.glow, open = [0, 1, 2].filter((g) => g !== cur && isOpen(N.run, 'glow_' + g)); if (!open.length) return null;
+      const say = (g) => (g === SAME ? 'As the level before' : H.glows[g]), cur = fm.glow, open = [0, 1, 2].filter((g) => g !== cur && openAt(N.run, lv, 'glow_' + g, st.id)); if (!open.length) return null;
       const next = one(R, open); fm.glow = next;
       title = `Level ${lv} hair: ${low(H.glows[next])}`; lines = [`Hair glow: ${say(cur)} → ${say(next)}`];
     } else if (kind === 'hairMotion') {
-      const say = (m) => (m === SAME ? 'As the level before' : byId(H.motions, m).name), cur = fm.motion, open = st.motions.filter((x) => x !== cur && isOpen(N.run, x)); if (!open.length) return null;
+      const say = (m) => (m === SAME ? 'As the level before' : byId(H.motions, m).name), cur = fm.motion, open = st.motions.filter((x) => x !== cur && openAt(N.run, lv, x, st.id)); if (!open.length) return null;
       const id = one(R, open); fm.motion = id;
       title = `Level ${lv} hair: ${low(byId(H.motions, id).name)}`; lines = [`Hair motion: ${say(cur)} → ${say(id)}`];
     } else {
@@ -1175,8 +1238,50 @@ const ENGINE = function (CAT, TOY) {
   function genFormLevel(N) {
     if (!canUnlock(N.run)) return null;
     const n = ++N.run.level;
-    return { track: 'formLevel', kind: 'unlock', title: `Transformation level ${n} unlocked`, lines: [`You can now transform to level ${n} in a fight`, `Its look: ${low(levelWords(N.fighter, n))}`],
+    return { track: 'formLevel', kind: 'unlock', title: `Transformation level ${n} unlocked`, lines: [`You can now transform to level ${n} in a fight`, `Its look: ${low(levelWords(N.fighter, n))}`, `Its tree opens at the Dojo: a Look, a Size and a Perk branch, one a visit`],
       note: 'When each level opens is a placeholder, not settled', viewLevel: n };
+  }
+  // --- The transformation tree (Game Design): each level has a Look, a Size and a Perk branch, each taken once, one a Dojo visit.
+  //     Size and perks are the build's; which Look branches are taken is the campaign's record. ---
+  const perksOf = (f) => f.build.tune.perks;
+  const perkCount = (f, tid, level) => perksOf(f).filter((q) => q.track === tid && (level === undefined || q.level <= level)).length;
+  const perkTracks = (f, level) => BUILD.filter((tid) => perksOf(f).filter((q) => q.track === tid && q.level !== level).length < TREE.perk.maxPerTrack);
+  function heaviest(f) { let best = null; for (const tid of BUILD) { const use = costOf(f, tid) / budgetOf(tid); if (!best || use > best.use + 1e-9) best = { track: tid, use }; } return best; }
+  function setPerk(f, level, tid) {
+    if (!perkTracks(f, level).includes(tid)) return false;
+    const ps = perksOf(f).filter((q) => q.level !== level); ps.push({ level, track: tid }); ps.sort((a, b) => a.level - b.level); f.build.tune.perks = ps; return true;
+  }
+  const perkLines = (f, lv, tid) => [`${T[tid].name}: its moves cost ${TREE.perk.energy}% less energy at level ${lv} and above`, `That track then holds ${perkCount(f, tid)} of ${TREE.perk.maxPerTrack} perks`, `It is the mirror of strain, which costs ${STRAIN.energy}% more a point`];
+  const perkTitle = (lv, tid) => `Level ${lv} tree, Perk: ${low(T[tid].name)} costs ${TREE.perk.energy}% less energy`;
+  function perkWords(f, tid) {
+    const ps = perksOf(f).filter((q) => q.track === tid).sort((a, b) => a.level - b.level); if (!ps.length) return '';
+    return `Perk: its moves cost ${TREE.perk.energy}% less energy from level ${ps[0].level}` + (ps.length > 1 ? `, and ${ps.length * TREE.perk.energy}% less from level ${ps[ps.length - 1].level}` : '');
+  }
+  function treeOf(S) {               // the tree as the page shows it: one row a level
+    const f = S.fighter, run = S.run;
+    return [1, 2, 3].map((lv) => ({ level: lv, open: lv <= run.level, look: !!run.looks[lv - 1], size: f.build.tune.size.steps >= lv, perk: (perksOf(f).find((q) => q.level === lv) || {}).track || null }));
+  }
+  function genTree(N, R) {
+    const run = N.run, f = N.fighter, opts = [];
+    for (let lv = 1; lv <= run.level; lv++) {
+      if (!run.looks[lv - 1]) opts.push({ lv, b: 'look' });
+      if (f.build.tune.size.steps === lv - 1) opts.push({ lv, b: 'size' });
+      if (!perksOf(f).some((q) => q.level === lv) && perkTracks(f, lv).length) opts.push({ lv, b: 'perk' });
+    }
+    if (!opts.length) return null;
+    const o = one(R, opts), head = `Level ${o.lv} tree, ${byId(TREE.branches, o.b).name}`, branch = { level: o.lv, id: o.b };
+    if (o.b === 'look') {
+      run.looks[o.lv - 1] = true; let d = null;
+      for (let i = 0; i < 6 && !d; i++) { const M = { fighter: copy(f), run: copy(run) }, x = genFormLooks(M, R, o.lv); if (x && !addsHit(f, M.fighter)) { N.fighter = M.fighter; d = x; } }      // the branch comes with one change to that level's look
+      return { track: 'tree', kind: 'look', branch, title: head + (d ? ': ' + low(d.title) : ''), lines: [`Opens level ${o.lv}'s look: the rest of its hair shapes, its motions and the bright glow, and cards that change its aura and body pieces`].concat(d ? d.lines : ['A look only: it changes nothing in a fight']), note: '', viewLevel: o.lv };
+    }
+    if (o.b === 'size') { const d = genSize(N, R); if (!d) return null; return Object.assign(d, { track: 'tree', kind: 'size', branch, title: `${head}: a bigger final form` }); }
+    const tr = perkTracks(f, o.lv), hv = heaviest(f).track, def = tr.includes(hv) ? hv : tr[0]; setPerk(f, o.lv, def);
+    return { track: 'tree', kind: 'perk', branch, title: perkTitle(o.lv, def), lines: perkLines(f, o.lv, def), note: 'You name the track: choose it on the card', choose: { level: o.lv, options: tr, value: def }, viewLevel: o.lv };
+  }
+  function choosePerk(card, tid) {    // the player names the track on a Perk card
+    if (!card.choose || !card.choose.options.includes(tid) || !setPerk(card.next.fighter, card.choose.level, tid)) return false;
+    card.choose.value = tid; card.title = perkTitle(card.choose.level, tid); card.lines = perkLines(card.next.fighter, card.choose.level, tid); return true;
   }
   function gen(tid, N, R) {
     if (tid === 'energy') return genEnergy(N, R);
@@ -1209,7 +1314,7 @@ const ENGINE = function (CAT, TOY) {
   // --- A run: the fighter, and the campaign's own record of it (kept apart: the level, the shelf, the route and the history are not the fighter's). ---
   const CP = TOY.campaign;
   function newRun(seed) {
-    const run = { seed: seed >>> 0, rng: seedOf(seed), draws: 0, playthrough: 1, feat: false, featRule: CP.featRules[0].id, bossWon: false, brinkWon: false, level: 0, dismissals: 0, taken: [], shelf: [], history: [], map: null, unlocked: [], preview: false, feedback: { name: '', notes: [] } };
+    const run = { seed: seed >>> 0, rng: seedOf(seed), draws: 0, playthrough: 1, feat: false, featRule: CP.featRules[0].id, bossWon: false, brinkWon: false, level: 0, dismissals: 0, taken: [], shelf: [], history: [], map: null, unlocked: [], preview: false, coins: 0, looks: [false, false, false], rival: { counters: [], beaten: 0 }, feedback: { name: '', notes: [] } };
     const R = () => draw(run); for (let i = 0; i < 4; i++) R();
     const levels = [];
     const recipe = clean(CAT.presets[one(R, TOY.starters)]);
@@ -1227,7 +1332,7 @@ const ENGINE = function (CAT, TOY) {
     for (const tid of FRAMED) { const parts = {}; for (const pt of T[tid].parts) parts[pt.id] = { v: one(R, pt.values).id, lock: false }; picks[tid] = { frame: one(R, T[tid].frames).id, parts }; }
     const fighter = { schema: 'fighter.made/1', id: 'made_' + String(run.seed % 100000).padStart(5, '0'), name: 'Unnamed fighter', base: TOY.base, beamFrom: 'aura',
       look: { schema: 'look.profile/1', id: 'lp_' + seedOf(seed).toString(16).padStart(8, '0'), parts: { energy: { v: 1, trail: recipe.trail, layers: recipe.layers }, hair, _forms: { v: 1, levels } } },
-      build: { schema: 'fighter.build/1', base: TOY.base, picks, tune: { health: 0, speed: 0, damage: 0, beam: { width: 0, reach: 0, sweep: 0 }, size: { steps: 0, table: sizeTable(0) } } } };
+      build: { schema: 'fighter.build/1', base: TOY.base, picks, tune: { health: 0, speed: 0, damage: 0, beam: { width: 0, reach: 0, sweep: 0 }, size: { steps: 0, table: sizeTable(0) }, perks: [] } } };
     deriveBeam(fighter); reroll(fighter);      // the toy's own roll, so the lint applies
     run.map = newMap(run);
     return { run, fighter };
@@ -1236,8 +1341,10 @@ const ENGINE = function (CAT, TOY) {
   function deal(S, tag, tracks, count, opts) {
     opts = opts || {}; const R = () => draw(S.run), cards = [];
     const fresh = () => ({ fighter: copy(S.fighter), run: copy(S.run) });
-    const done = (N, d, extra) => Object.assign({ venue: tag, next: { fighter: N.fighter, level: N.run.level, shelf: N.run.shelf } }, d, extra || {});
+    const done = (N, d, extra) => Object.assign({ venue: tag, next: { fighter: N.fighter, level: N.run.level, shelf: N.run.shelf, looks: N.run.looks } }, d, extra || {});
+    const keyOf = (d) => d.title + '|' + d.lines.join('|'), overNow = (N) => BUILD.reduce((a, tid) => Math.max(a, overOf(N.fighter, tid)), 0);
     if (opts.level && canUnlock(S.run)) { const N = fresh(); cards.push(done(N, genFormLevel(N))); }
+    if (opts.tree) for (let g = 0; g < 4; g++) { const N = fresh(), d = genTree(N, R); if (!d) break; if (addsHit(S.fighter, N.fighter)) continue; cards.push(done(N, d, { key: keyOf(d), over: overNow(N) })); break; }      // the place that teaches transformations deals one branch of the tree a visit
     for (let guard = 0; cards.length < count && guard < 90; guard++) {
       const N = fresh(); let d = null, extra = null;
       if (opts.wildcard && cards.length === count - 1) {
@@ -1252,24 +1359,55 @@ const ENGINE = function (CAT, TOY) {
       }
       if (!d) continue;
       if (addsHit(S.fighter, N.fighter)) continue;
-      const key = d.title + '|' + d.lines.join('|'); if (cards.some((c) => c.key === key)) continue;
-      const over = BUILD.reduce((a, tid) => Math.max(a, overOf(N.fighter, tid)), 0);
-      cards.push(done(N, d, Object.assign({ key, over }, extra)));
+      const key = keyOf(d); if (cards.some((c) => c.key === key) || (opts.avoid || []).includes(key)) continue;
+      cards.push(done(N, d, Object.assign({ key, over: overNow(N) }, extra)));
     }
     return cards;
   }
   function offer(S, venueId) {       // three cards from a place. A dismiss simply calls it again.
     const v = byId(TOY.venues, venueId), R = () => draw(S.run);
     for (let i = TOY.venues.indexOf(v); i > 0; i--) R();      // each place starts from its own point in the stream, so two places never open on the same cards
-    return deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 3, { level: v.tracks.includes('formLevel'), wildcard: !!v.wildcard });
+    return deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 3, { level: v.tracks.includes('formLevel'), tree: v.tracks.includes('formLevel'), wildcard: !!v.wildcard });
+  }
+  function offerAgain(S, venueId, four) {      // the place deals again; if a fourth card was bought at this stop, there are four again
+    const cs = offer(S, venueId); if (!four) return cs;
+    const v = byId(TOY.venues, venueId); return cs.concat(deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 1, { avoid: cs.map((c) => c.key) }));
   }
   const canTake = (card) => fits(card.next.fighter);
   function take(S, card) {
     if (!canTake(card)) return false;
-    const name = S.fighter.name; S.fighter = copy(card.next.fighter); S.fighter.name = name; S.run.level = card.next.level; S.run.shelf = copy(card.next.shelf);
+    const name = S.fighter.name; S.fighter = copy(card.next.fighter); S.fighter.name = name; S.run.level = card.next.level; S.run.shelf = copy(card.next.shelf); if (card.next.looks) S.run.looks = copy(card.next.looks);
     S.run.taken.push({ venue: card.venue, title: card.title }); earn(S); return true;
   }
-  const dismiss = (S) => { S.run.dismissals++; };
+  // --- The purse (Game Design): coins are won in fights and buy choices at a place on the route. Outside the route, "Try a place" is practice and costs nothing. ---
+  const PURSE = CP.purse, RIV = CP.rival;
+  const openStep = (run) => { const s = run.map && run.map.steps[run.map.steps.length - 1]; return s && !s.closed ? s : null; };
+  const atPlace = (run) => { const s = openStep(run); return s && known(TOY.venues, s.type) ? s : null; };
+  const dismissPrice = (S) => { const s = atPlace(S.run); return s ? PURSE.dismiss[Math.min(s.dismissed || 0, PURSE.dismiss.length - 1)] : 0; };
+  function dismiss(S) {              // turn all the cards down for new ones: the first at a place is free, then it costs coins
+    const run = S.run, s = atPlace(run), price = dismissPrice(S); if (price > run.coins) return false;
+    run.coins -= price; if (s) { s.dismissed = (s.dismissed || 0) + 1; s.spent = (s.spent || 0) + price; } run.dismissals++; return true;
+  }
+  const walkAway = (S) => { S.run.dismissals++; };      // leaving with the cards on the table is counted, and costs nothing
+  const fourthPrice = (S) => { const s = atPlace(S.run); return s && !s.fourth ? PURSE.fourth : null; };
+  function fourth(S, have) {         // a fourth card at a place on the route, once a visit
+    const run = S.run, s = atPlace(run); if (!s || s.fourth || run.coins < PURSE.fourth) return null;
+    const v = byId(TOY.venues, s.type), got = deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 1, { avoid: (have || []).map((c) => c.key) });
+    if (!got.length) return null; run.coins -= PURSE.fourth; s.fourth = true; s.spent = (s.spent || 0) + PURSE.fourth; return got[0];
+  }
+  const shelfPrice = (e) => PURSE.buyBack + (e.kind === 'tech' ? byId(T.special.tech, e.id).price : e.kind === 'base' ? byId(T.special.bases, e.id).price : e.kind === 'part' ? byId(byId(T.grabs.slots, e.slot).parts, e.id).price : grabCost(e.grab));
+  const coinsFor = (nd, won, odds, brink) => (!won ? (nd.type === 'boss' ? PURSE.boss.lost : PURSE.lost) : (nd.type === 'boss' ? PURSE.boss.won : nd.rival ? PURSE.rival : PURSE.win.find((b) => odds >= b.min).coins + (brink ? PURSE.brink : 0)));
+  // --- The rival (Game Design): it answers the track the player leans on most, and misses when the build has moved on. ---
+  function rivalWords(S) {
+    const run = S.run, hv = heaviest(S.fighter);
+    // an answer bites while its track is still the heaviest (a track tied for heaviest counts), and only past half of its budget: every fighter's finishers sit at exactly half untouched
+    const counters = run.rival.counters.map((tid) => ({ track: tid, name: T[tid].name, text: RIV.counters[tid], live: hv.use > RIV.half && costOf(S.fighter, tid) / budgetOf(tid) >= hv.use - 1e-9 }));
+    const live = counters.filter((c) => c.live).length, groups = [];
+    for (const c of counters) { const g = groups.find((x) => x.track === c.track); if (g) g.n++; else groups.push({ track: c.track, name: c.name, text: c.text, live: c.live, n: 1 }); }
+    const bit = groups.filter((g) => g.live).map((g) => low(g.name)), said = bit.length > 1 ? bit.slice(0, -1).join(', ') + ' and ' + bit[bit.length - 1] : bit[0];
+    const text = run.playthrough < RIV.from ? `${RIV.name} turns up from playthrough ${RIV.from}` : !counters.length ? `${RIV.name} has learned nothing about you yet. Beat it, and it comes back with an answer to the track you lean on most, if you use more than half of that track's budget` : `${RIV.name} has learned ${counters.length} answer${counters.length === 1 ? '' : 's'}. ` + (live ? `${live} bite${live === 1 ? 's' : ''} now, because ${said} ${bit.length === 1 ? 'is still your heaviest track' : 'are still your heaviest tracks'}` : hv.use > RIV.half ? `None bites now: ${low(T[hv.track].name)} is your heaviest track, and it has no answer to that` : 'None bites now: you lean on no track past half of its budget');
+    return { on: run.playthrough >= RIV.from, text, counters, groups, live, said, beaten: run.rival.beaten, heaviest: hv.track };
+  }
   const placeName = (tag) => (known(TOY.venues, tag) ? byId(TOY.venues, tag).name : tag === 'boss' ? CP.boss : 'A fight');
 
   // --- The campaign: a small branching route from a first mission to a boss. A fight is one seeded roll, nothing more. ---
@@ -1283,6 +1421,7 @@ const ENGINE = function (CAT, TOY) {
     cols.push([mk(0, 1, 'fight')]);
     for (let c = 1; c <= CP.middleColumns; c++) cols.push(one(R, CP.patterns).map((type, row) => mk(c, row, type)));
     cols.push([mk(CP.middleColumns + 1, 1, 'boss')]);
+    if (run.playthrough >= RIV.from) { const nd = one(R, cols.slice(1, -1).flat().filter((x) => x.type === 'fight')); nd.rival = true; nd.name = RIV.name; }      // one fight in the middle is the rival's
     return { cols, at: null, col: -1, steps: [] };
   }
   const nodeOf = (run, id) => run.map.cols.flat().find((x) => x.id === id) || null;
@@ -1293,35 +1432,47 @@ const ENGINE = function (CAT, TOY) {
     const cur = nodeOf(run, m.at); return (m.cols[m.col + 1] || []).filter((x) => linked(cur, x)).map((x) => x.id);
   }
   const trackNames = (list) => list.filter((x) => x !== 'formLevel').map((x) => low(T[x].name)).join(', ');
-  function nodeWords(run, id) {      // what a place on the route may give, for the preview
+  const answerWords = (g) => `${low(g.name)}${g.n > 1 ? `, ${g.n} answers` : ''} (${g.text}; ${g.n > 1 ? (g.live ? 'they bite now' : 'they miss now') : (g.live ? 'it bites now' : 'it misses now')})`;
+  function nodeWords(run, id, f) {   // what a place on the route may give, for the preview (the fighter is needed for the rival's words)
     const nd = nodeOf(run, id); if (!nd) return '';
     if (nd.type === 'boss') return `${nd.name}: win it for a choice of three cards from any track, and the feat. Then the next playthrough starts`;
-    if (nd.type === 'fight') return `${nd.name}: a fight. Win it for a choice of two cards for your ${low(T[nd.reward].name)}`;
-    const v = byId(TOY.venues, nd.type); return `${v.name} (${v.place}): three cards from ${trackNames(v.tracks.filter((x) => run.level > 0 || (x !== 'formLooks' && x !== 'size')))}` + (v.wildcard ? ', and a wildcard' : '') + (v.tracks.includes('formLevel') && canUnlock(run) ? '. It will offer the next transformation level' : '');
+    if (nd.rival) { const rw = f ? rivalWords({ run, fighter: f }) : { groups: [] }; return `${nd.name}: the one who keeps coming back. ${rw.groups.length ? 'It has learned: ' + rw.groups.map(answerWords).join('; ') : 'It has learned nothing yet'}. Win for ${PURSE.rival} coins and a choice of two cards`; }
+    if (nd.type === 'fight') return `${nd.name}: a fight. Win it for coins (more for a harder fight) and a choice of two cards for your ${low(T[nd.reward].name)}`;
+    const v = byId(TOY.venues, nd.type); return `${v.name} (${v.place}): three cards from ${trackNames(v.tracks.filter((x) => (x !== 'formLooks' || run.looks.some((on, i) => on && i < run.level)) && x !== 'size'))}` + (v.tracks.includes('formLevel') && run.level > 0 ? ', one of them a branch of a transformation level\'s tree while any is left' : '') + (v.wildcard ? ', and a wildcard' : '') + (v.tracks.includes('formLevel') && canUnlock(run) ? '. It will offer the next transformation level' : '');
   }
-  const strengthOf = (S) => spendOf(S.fighter) + CP.levelWorth * S.run.level;
+  const strengthOf = (S) => spendOf(S.fighter) + CP.levelWorth * S.run.level + perksOf(S.fighter).filter((q) => q.level <= S.run.level).length * TREE.perk.worth;
   // The feat that opens level 1: one of two rules, chosen on the page. It is earned by play, or ticked by hand.
   const featMet = (run) => run.bossWon && (run.featRule === 'boss' || run.brinkWon);
   const syncFeat = (run) => { if (!run.feat && featMet(run)) run.feat = true; };
   const featWords = (run) => (run.featRule === 'boss' ? `beat the boss${run.bossWon ? ' (done)' : ''}` : `beat the boss${run.bossWon ? ' (done)' : ''}, and win a fight from the brink${run.brinkWon ? ' (done)' : ''}`);
   function enter(S, id, ending) {    // step onto a node: a place deals three cards; a fight is settled, and a win deals its reward
     const run = S.run, m = run.map, nd = nodeOf(run, id), R = () => draw(run); if (!nd || !reachable(run).includes(id)) return null;
-    m.at = id; m.col = nd.col; const step = { id: nd.id, col: nd.col, type: nd.type, name: nd.name || byId(TOY.venues, nd.type).name, result: 'visited', took: null, closed: false }; m.steps.push(step);
+    m.at = id; m.col = nd.col; const step = { id: nd.id, col: nd.col, type: nd.type, name: nd.name || byId(TOY.venues, nd.type).name, result: 'visited', took: null, closed: false, rng: run.rng, draws: run.draws }; m.steps.push(step);
     if (nd.type !== 'fight' && nd.type !== 'boss') return { node: nd, fight: null, cards: offer(S, nd.type) };
-    const p = clamp(0.5 + (strengthOf(S) - nd.foe) / CP.spread, CP.pMin, CP.pMax), won = R() < p, odds = Math.round(p * 100);
-    step.result = won ? 'won' : 'lost'; step.odds = odds; step.ending = byId(TOY.endings, ending).id;
+    const rw = nd.rival ? rivalWords(S) : null, live = rw ? rw.live : 0;      // the rival's answers make it harder only while they still fit the build
+    const p = clamp(0.5 + (strengthOf(S) - nd.foe - RIV.bite * live) / CP.spread, nd.rival ? RIV.pMin : CP.pMin, CP.pMax), won = R() < p, odds = Math.round(p * 100);
+    step.result = won ? 'won' : 'lost'; step.odds = odds; step.ending = byId(TOY.endings, ending).id; if (nd.rival) { step.rival = true; step.live = live; }
     const brink = won && R() < CP.brink.base + CP.brink.slope * (1 - p);      // a win that was a comeback
     if (brink) { step.brink = true; run.brinkWon = true; } if (won && nd.type === 'boss') run.bossWon = true; syncFeat(run); earn(S);
+    step.coins = coinsFor(nd, won, odds, brink); run.coins += step.coins;
     const end = byId(TOY.endings, ending), text = won ? `${nd.name}: your chance was ${odds} in 100. You ended it with ${end.text ? '' : 'your '}${low(end.name)}${brink ? '. You won it from the brink' : ''}` : `${nd.name}: your chance was ${odds} in 100. No reward, and ${nd.type === 'boss' ? 'the playthrough ends here' : 'the route goes on'}`;
-    const cards = !won ? [] : nd.type === 'boss' ? deal(S, 'boss', TOY.wildTracks, 3) : deal(S, 'fight', [nd.reward], 2);
-    return { node: nd, fight: { won, text }, cards };
+    const answer = rw && live ? rw.counters.filter((c) => c.live).pop().track : null;      // beating the rival pays with a card from the track it had countered: an answer to its answer
+    const cards = !won ? [] : nd.type === 'boss' ? deal(S, 'boss', TOY.wildTracks, 3) : deal(S, 'fight', [answer || nd.reward], 2);
+    const more = (rw ? (live ? ` It had ${live} answer${live === 1 ? '' : 's'} to your ${rw.said}, which made it harder` : rw.counters.length ? ' Its answers missed: your build has moved on' : ' It knew nothing about you yet') + '.' : '') + ` ${step.coins} coin${step.coins === 1 ? '' : 's'}`;
+    return { node: nd, fight: { won, text: text + '.' + more, coins: step.coins }, cards };
   }
   function finish(S, took) {         // leave the node. After the boss the playthrough is written to the history and the next one starts
     const run = S.run, m = run.map, step = m.steps[m.steps.length - 1]; if (!step || step.closed) return null;
-    step.took = took || null; step.closed = true;
+    step.took = took || null; step.closed = true; delete step.rng; delete step.draws; delete step.spent;
     if (m.col < m.cols.length - 1) return null;
     const won = step.result === 'won', spend = {}; BUILD.forEach((tid) => { spend[tid] = costOf(S.fighter, tid); });
-    const entry = { playthrough: run.playthrough, steps: m.steps, boss: won ? 'won' : 'lost', level: run.level, feat: run.feat, spend, fighter: copy(S.fighter) };
+    const rs = m.steps.find((x) => x.rival) || null;
+    const entry = { playthrough: run.playthrough, steps: m.steps, boss: won ? 'won' : 'lost', level: run.level, feat: run.feat, spend, fighter: copy(S.fighter), coins: m.steps.reduce((a, x) => a + (x.coins || 0), 0), rival: rs ? rs.result : null, learned: null };
+    if (rs && rs.result === 'won') {   // it learns only from a playthrough in which it was beaten, and only a track the player uses at least half of
+      run.rival.beaten++; const hv = heaviest(S.fighter);
+      if (hv.use > RIV.half) { run.rival.counters.push(hv.track); while (run.rival.counters.length > RIV.keep) run.rival.counters.shift(); entry.learned = hv.track; }
+    }
+    entry.left = Math.max(0, run.coins - PURSE.carry); run.coins = Math.min(run.coins, PURSE.carry);      // at most this many coins go on into the next playthrough
     run.history.push(entry); earn(S);
     run.playthrough = Math.min(CP.maxPlaythrough, run.playthrough + 1); run.map = newMap(run);
     return entry;
@@ -1331,6 +1482,7 @@ const ENGINE = function (CAT, TOY) {
   function scoreCard(S, c) {
     if (c.track === 'formLevel') return 100;
     if (!canTake(c) || BUILD.some((tid) => overOf(c.next.fighter, tid) > Math.max(0, overOf(S.fighter, tid)))) return -1;      // never adds strain; strain already carried does not stop it
+    if (c.track === 'tree') return 60;
     const gain = spendOf(c.next.fighter) - spendOf(S.fighter);
     return gain > 0 ? 10 + gain : gain === 0 ? (T[c.track].file === 'look' ? 5 : 3) : 0;
   }
@@ -1340,11 +1492,12 @@ const ENGINE = function (CAT, TOY) {
     let best = ids[0], bv = -1;
     for (const id of ids) { const nd = nodeOf(run, id); let v = 0;
       if (nd.type === 'boss') v = 1; else if (nd.type === 'fight') v = 2 + room([nd.reward]);
-      else { const ven = byId(TOY.venues, nd.type); v = room(ven.tracks) / 2 + (ven.tracks.includes('formLevel') && canUnlock(run) ? 50 : 0); }
+      else { const ven = byId(TOY.venues, nd.type); v = room(ven.tracks) / 2 + (ven.tracks.includes('formLevel') && canUnlock(run) ? 50 : 0) + (ven.tracks.includes('formLevel') && treeOf(S).some((q) => q.open && (!q.look || !q.perk)) ? 20 : 0); }      // a branch of the tree is worth the trip
       if (v > bv) { bv = v; best = id; } }
     const r = enter(S, best, one(R, TOY.endings).id); let cards = r.cards, took = null;
     const top = () => cards.reduce((a, c) => (scoreCard(S, c) > scoreCard(S, a) ? c : a), cards[0]);
-    if (cards.length && scoreCard(S, top()) <= 0 && !r.fight) { dismiss(S); cards = offer(S, r.node.type); }
+    if (cards.length && scoreCard(S, top()) <= 0 && !r.fight && dismissPrice(S) === 0 && dismiss(S)) cards = offer(S, r.node.type);
+    if (!r.fight && cards.length && run.coins - PURSE.fourth >= PURSE.carry) { const c4 = fourth(S, cards); if (c4) cards = cards.concat([c4]); }
     if (cards.length && scoreCard(S, top()) > 0) { const c = top(); take(S, c); took = c.title; }
     const step = run.map.steps[run.map.steps.length - 1], ended = finish(S, took);
     return { step, ended };
@@ -1359,11 +1512,11 @@ const ENGINE = function (CAT, TOY) {
     rows.push({ id: 'hair', name: H.name, file: 'look', text: hairWords(f) });
     rows.push({ id: 'beam', name: 'Beam', file: 'build', text: `${beamWords(f)}: ${byId(TOY.beam.families, pk.beam).about}. ${f.beamFrom === 'aura' ? 'Follows the aura' : 'Pinned'}` });
     const tb = f.build.tune.size.table;
-    rows.push({ id: 'style', track: 'style', name: T.style.name, file: 'build', key: JSON.stringify(pk.style), text: styleWords(pk.style), sample: styleString(pk.style, 5), use: use('style'), strain: strainWords(f, 'style') });
+    rows.push({ id: 'style', track: 'style', name: T.style.name, file: 'build', key: JSON.stringify(pk.style), text: styleWords(pk.style), sample: styleString(pk.style, 5), use: use('style'), strain: strainWords(f, 'style'), perk: perkWords(f, 'style') });
     rows.push({ id: 'size', name: SZ.name, file: 'build', text: (tb[3] !== 1000 ? `The last form is ${pct(tb[3])} bigger than base (level 1 ${pct(tb[1])}, level 2 ${pct(tb[2])})` : 'The same at every level so far') + '. It shares the fighting style budget. Size on screen only; size in the fight comes later' });
-    rows.push({ id: 'grabs', track: 'grabs', name: T.grabs.name, file: 'build', text: pk.grabs.map((g, i) => `${i + 1}. ${grabWords(g)}`).join(' · '), use: use('grabs'), strain: strainWords(f, 'grabs') });
-    rows.push({ id: 'special', track: 'special', name: T.special.name, file: 'build', text: specialWords(pk.special), use: use('special'), strain: strainWords(f, 'special') });
-    for (const tid of FRAMED) rows.push({ id: tid, track: tid, name: T[tid].name, file: 'build', text: framedWords(tid, pk[tid]), sub: T[tid].auto, use: use(tid), strain: strainWords(f, tid) });
+    rows.push({ id: 'grabs', track: 'grabs', name: T.grabs.name, file: 'build', text: pk.grabs.map((g, i) => `${i + 1}. ${grabWords(g)}`).join(' · '), use: use('grabs'), strain: strainWords(f, 'grabs'), perk: perkWords(f, 'grabs') });
+    rows.push({ id: 'special', track: 'special', name: T.special.name, file: 'build', text: specialWords(pk.special), use: use('special'), strain: strainWords(f, 'special'), perk: perkWords(f, 'special') });
+    for (const tid of FRAMED) rows.push({ id: tid, track: tid, name: T[tid].name, file: 'build', text: framedWords(tid, pk[tid]), sub: T[tid].auto, use: use(tid), strain: strainWords(f, tid), perk: perkWords(f, tid) });
     if (shelf.length) rows.push({ id: 'shelf', name: 'On the shelf', file: 'campaign', text: shelf.map(shelfWords).join(' · ') });
     levelsOf(f).forEach((row) => rows.push({ id: 'form' + row.level, name: `Level ${row.level} look`, file: 'look', locked: row.level > run.level, text: levelWords(f, row.level) }));
     return rows;
@@ -1400,7 +1553,7 @@ const ENGINE = function (CAT, TOY) {
     const pk = b.picks || {}, tn = b.tune || {};
     if (!sameKeys(b, ['schema', 'base', 'picks', 'tune'])) bad.push('the build has a key this toy does not know, or lacks one');
     if (!sameKeys(pk, ['style', 'grabs', 'special', 'beam', 'rally'].concat(FRAMED))) bad.push('the build picks something this toy does not know, or lacks a pick');
-    if (!sameKeys(tn, ['health', 'speed', 'damage', 'beam', 'size'])) bad.push('the build tunes something this toy does not know, or lacks a step');
+    if (!sameKeys(tn, ['health', 'speed', 'damage', 'beam', 'size', 'perks'])) bad.push('the build tunes something this toy does not know, or lacks a step');
     if (bad.length) return bad;
     if (pk.rally !== 'second_wind') bad.push(`the rally rule "${pk.rally}" is not the base's`);
     if (b.base !== TOY.base) bad.push(`the base "${b.base}" is not one this toy knows`);
@@ -1412,6 +1565,9 @@ const ENGINE = function (CAT, TOY) {
     const sz = tn.size;
     if (!sameKeys(sz, ['steps', 'table']) || !whole(sz.steps) || sz.steps < 0 || sz.steps > SZ.maxSteps) bad.push('the size step is missing or outside its band');
     else if (JSON.stringify(sz.table) !== JSON.stringify(sizeTable(sz.steps))) bad.push('the size table does not match its step');
+    const ps = tn.perks;
+    if (!Array.isArray(ps) || ps.length > T.formLevel.max || !ps.every((q) => sameKeys(q, ['level', 'track']) && whole(q.level) && q.level >= 1 && q.level <= T.formLevel.max && BUILD.includes(q.track))) bad.push('the perks are not a list of a level and a track each');
+    else if (new Set(ps.map((q) => q.level)).size !== ps.length || BUILD.some((tid) => ps.filter((q) => q.track === tid).length > TREE.perk.maxPerTrack)) bad.push(`the perks hold two at one level, or more than ${TREE.perk.maxPerTrack} on one track`);
     const s = pk.style, def = T.style;
     if (!sameKeys(s, ['base', 'lean', 'never']) || !known(def.styles, s.base) || !s.lean || typeof s.lean !== 'object' || !Array.isArray(s.never)) bad.push('the fighting style is missing or unknown');
     else {
@@ -1438,6 +1594,13 @@ const ENGINE = function (CAT, TOY) {
     if (bad.length) return bad;
     for (const tid of BUILD) { const o = overOf({ build: b }, tid); if (o > STRAIN.max) bad.push(`${low(T[tid].name)}: costs ${costOf({ build: b }, tid)}, more than ${STRAIN.max} over its budget of ${budgetOf(tid)}`); }
     return bad;
+  }
+  function mendBuild(b) {            // an earlier toy's build has no perks and the older, even size steps: it is brought up to date before it is checked
+    const notes = []; if (!b || typeof b !== 'object' || !b.tune || typeof b.tune !== 'object') return notes;
+    if (b.tune.perks === undefined) b.tune.perks = [];
+    const sz = b.tune.size;
+    if (sz && typeof sz === 'object' && whole(sz.steps) && sz.steps >= 0 && sz.steps <= SZ.maxSteps && JSON.stringify(sz.table) === JSON.stringify(oldSizeTable(sz.steps)) && JSON.stringify(sz.table) !== JSON.stringify(sizeTable(sz.steps))) { sz.table = sizeTable(sz.steps); notes.push('Its size steps were brought onto the new curve, where each step adds half of what the one before did'); }
+    return notes;
   }
   function readLook(f, lk) {         // lay a loaded look over a fighter. Nothing in a look is refused: an unknown piece falls back
     const P = (lk && typeof lk === 'object' && lk.parts && typeof lk.parts === 'object') ? lk.parts : {};
@@ -1466,7 +1629,9 @@ const ENGINE = function (CAT, TOY) {
   function readSteps(list) {
     if (!Array.isArray(list)) return [];
     return list.slice(0, 12).filter((x) => x && typeof x === 'object').map((x) => { const o = { id: String(x.id || '').slice(0, 24), col: whole(x.col) ? x.col : 0, type: TYPES.includes(x.type) ? x.type : 'fight', name: String(x.name || '').slice(0, 60), result: ['won', 'lost', 'visited'].includes(x.result) ? x.result : 'visited', took: x.took ? String(x.took).slice(0, 120) : null, closed: !!x.closed };
-      if (whole(x.odds)) o.odds = x.odds; if (known(TOY.endings, x.ending)) o.ending = x.ending; if (x.brink === true) o.brink = true; return o; });
+      if (whole(x.odds)) o.odds = x.odds; if (known(TOY.endings, x.ending)) o.ending = x.ending; if (x.brink === true) o.brink = true;
+      if (x.rival === true) { o.rival = true; o.live = whole(x.live) ? clamp(x.live, 0, RIV.keep) : 0; } if (whole(x.coins)) o.coins = clamp(x.coins, 0, 99); if (whole(x.dismissed)) o.dismissed = clamp(x.dismissed, 0, 999); if (x.fourth === true) o.fourth = true;
+      if (!o.closed) { if (whole(x.rng) && x.rng > 0 && whole(x.draws) && x.draws >= 0) { o.rng = x.rng >>> 0; o.draws = x.draws; } if (whole(x.spent)) o.spent = clamp(x.spent, 0, 999); } return o; });
   }
   function readMap(m, run) {         // a loaded route is checked piece by piece; anything odd and a fresh one is drawn
     try {
@@ -1474,15 +1639,18 @@ const ENGINE = function (CAT, TOY) {
       const cols = m.cols.map((col, c) => { if (!Array.isArray(col) || !col.length || col.length > 3) throw 0; return col.map((x, i) => {
         if (!x || !TYPES.includes(x.type) || x.col !== c || !whole(x.row) || x.row < 0 || x.row > 2 || typeof x.id !== 'string') throw 0;
         const nd = { id: x.id.slice(0, 24), col: c, row: x.row, type: x.type };
-        if (x.type === 'fight') { if (!CP.fightRewards.includes(x.reward) || !whole(x.foe)) throw 0; nd.name = String(x.name).slice(0, 60); nd.reward = x.reward; nd.foe = x.foe; }
+        if (x.type === 'fight') { if (!CP.fightRewards.includes(x.reward) || !whole(x.foe)) throw 0; nd.name = String(x.name).slice(0, 60); nd.reward = x.reward; nd.foe = x.foe; if (x.rival === true) nd.rival = true; }
         if (x.type === 'boss') { if (!whole(x.foe)) throw 0; nd.name = String(x.name).slice(0, 60); nd.foe = x.foe; }
         return nd; }); });
       if (cols[0].length !== 1 || cols[cols.length - 1].length !== 1 || cols[cols.length - 1][0].type !== 'boss' || new Set(cols.flat().map((x) => x.id)).size !== cols.flat().length) return null;
       for (let c = 0; c < cols.length - 1; c++) if (!cols[c].every((a) => cols[c + 1].some((b) => linked(a, b)))) return null;      // every place must lead somewhere
+      if (cols.flat().filter((x) => x.rival).length > 1 || cols[0][0].rival) return null;      // one rival at most, and never the first mission
       const out = { cols, at: null, col: -1, steps: readSteps(m.steps) };
       if (whole(m.col) && m.col >= 0 && m.col < cols.length && cols[m.col].some((x) => x.id === m.at) && out.steps.length === m.col + 1) { out.at = m.at; out.col = m.col; } else out.steps = [];
       const open = out.steps[out.steps.length - 1];
       if (open && !open.closed) {      // saved while standing on a node with its cards open: step back, so the node is entered again
+        run.coins = clamp(run.coins - (open.coins || 0) + (open.spent || 0), 0, 999);      // the node will be entered again: a fight's coins are handed back, and so is what a place's dismisses and fourth card cost
+        if (open.rng) { run.rng = open.rng; run.draws = open.draws; }      // and the stream goes back to where it stood, so the same fight is rolled and the same cards are dealt
         out.steps.pop(); const prev = out.steps[out.steps.length - 1];
         if (prev && cols[prev.col] && cols[prev.col].some((x) => x.id === prev.id)) { out.col = prev.col; out.at = prev.id; } else { out.steps = []; out.col = -1; out.at = null; }
       }
@@ -1498,25 +1666,30 @@ const ENGINE = function (CAT, TOY) {
       for (const k of ['rng', 'draws', 'playthrough', 'level', 'dismissals']) if (whole(t[k]) && t[k] >= 0) run[k] = t[k];
       run.rng = (run.rng >>> 0) || 1; run.playthrough = clamp(run.playthrough, 1, CP.maxPlaythrough); run.level = clamp(run.level, 0, T.formLevel.max); run.feat = !!t.feat; run.featRule = known(CP.featRules, t.featRule) ? t.featRule : CP.featRules[0].id; run.bossWon = !!t.bossWon; run.brinkWon = !!t.brinkWon;
       run.unlocked = Array.isArray(t.unlocked) ? [...new Set(t.unlocked.filter((id) => UN.some((u) => u.id === id)))] : []; run.preview = t.preview === true;
+      run.coins = whole(t.coins) ? clamp(t.coins, 0, 999) : 0;
+      run.looks = [0, 1, 2].map((i) => (Array.isArray(t.looks) ? t.looks[i] === true : i < run.level));      // an earlier toy's file could change every reached level's look, so those branches count as taken
+      const rv = (t.rival && typeof t.rival === 'object') ? t.rival : {};
+      run.rival = { counters: (Array.isArray(rv.counters) ? rv.counters : []).filter((x) => BUILD.includes(x)).slice(-RIV.keep), beaten: whole(rv.beaten) && rv.beaten >= 0 ? Math.min(rv.beaten, 9999) : 0 };
       run.feedback = { name: '', notes: [] };      // notes and a nickname in a file are a note to the toy's maker, not part of a fighter: a loaded file's are never read back in
       if (Array.isArray(t.taken)) run.taken = t.taken.filter((x) => x && typeof x === 'object' && typeof x.venue === 'string' && typeof x.title === 'string').map((x) => ({ venue: x.venue.slice(0, 24), title: x.title.slice(0, 120) }));
-      settle(run);
-      const reasons = validateBuild(obj.build); if (obj.build && obj.base !== obj.build.base) reasons.push('the fighter and their build name different bases');
+      settle(run); run.looks = run.looks.map((on, i) => on && i < run.level);      // a Look branch belongs to a level that is reached
+      const build = obj.build && typeof obj.build === 'object' ? copy(obj.build) : obj.build, mended = mendBuild(build);
+      const reasons = validateBuild(build); if (build && obj.base !== build.base) reasons.push('the fighter and their build name different bases');
       if (reasons.length) return { ok: false, reasons };
       const f = base.fighter;
       f.id = String(obj.id || f.id).slice(0, 40); f.name = String(obj.name || f.name).slice(0, 40); f.beamFrom = obj.beamFrom === 'pinned' ? 'pinned' : 'aura';
       if (obj.look && obj.look.parts && obj.look.parts.hair && obj.look.parts.hair.v === 1) notes.push('This fighter was saved by an earlier toy. Hair levels now build on the level before, so levels 2 and 3 may look different');
-      readLook(f, obj.look); f.build = copy(obj.build); deriveBeam(f);
+      readLook(f, obj.look); f.build = build; deriveBeam(f); notes.push(...mended);
       run.shelf = readShelf(t.shelf);
       const map = readMap(t.map, run); if (map) run.map = map; else { run.map = newMap(run); if (t.map) notes.push('The route could not be read, so a new one was drawn'); }
       run.history = [];
       if (Array.isArray(t.history) && t.history.length > 200) notes.push('Only the last 200 playthroughs were kept');
       if (Array.isArray(t.history)) for (const h of t.history.slice(-200)) {
         if (!h || typeof h !== 'object') continue;
-        const e = { playthrough: whole(h.playthrough) ? h.playthrough : run.history.length + 1, steps: readSteps(h.steps), boss: h.boss === 'won' ? 'won' : 'lost', level: clamp(whole(h.level) ? h.level : 0, 0, T.formLevel.max), feat: !!h.feat, spend: {}, fighter: null };
+        const e = { playthrough: whole(h.playthrough) ? h.playthrough : run.history.length + 1, steps: readSteps(h.steps), boss: h.boss === 'won' ? 'won' : 'lost', level: clamp(whole(h.level) ? h.level : 0, 0, T.formLevel.max), feat: !!h.feat, spend: {}, fighter: null, coins: whole(h.coins) ? clamp(h.coins, 0, 999) : 0, rival: ['won', 'lost'].includes(h.rival) ? h.rival : null, learned: BUILD.includes(h.learned) ? h.learned : null, left: whole(h.left) ? clamp(h.left, 0, 999) : 0 };
         BUILD.forEach((tid) => { e.spend[tid] = (h.spend && whole(h.spend[tid])) ? h.spend[tid] : 0; });
-        const hf = h.fighter;
-        if (hf && typeof hf === 'object' && !validateBuild(hf.build).length) { const g = newRun(run.seed).fighter; g.name = String(hf.name || g.name).slice(0, 40); g.id = f.id; g.beamFrom = hf.beamFrom === 'pinned' ? 'pinned' : 'aura'; readLook(g, hf.look); g.build = copy(hf.build); deriveBeam(g); e.fighter = g; }
+        const hf = h.fighter, hb = hf && typeof hf === 'object' && hf.build && typeof hf.build === 'object' ? copy(hf.build) : null; if (hb) mendBuild(hb);
+        if (hb && !validateBuild(hb).length) { const g = newRun(run.seed).fighter; g.name = String(hf.name || g.name).slice(0, 40); g.id = f.id; g.beamFrom = hf.beamFrom === 'pinned' ? 'pinned' : 'aura'; readLook(g, hf.look); g.build = hb; deriveBeam(g); e.fighter = g; }
         run.history.push(e);
       }
       earn({ run, fighter: f });      // a file from before unlocks, or a hand-written one, has earned whatever its own record shows
@@ -1526,7 +1699,7 @@ const ENGINE = function (CAT, TOY) {
 
   return { TOY, CAT, T, BUILD, FRAMED, byId, copy, newRun, offer, deal, take, canTake, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked,
     costOf, budgetOf, overOf, spendOf, fits, roomOptions, makeRoom, putBack, shelfWords, exportState, importState, validateBuild, styleString, clean, draw, recipeOf, levelsOf, settle, openLevels,
-    hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName, isOpen, lockOf, lockedWhy, earn, unlockList, optionName, feedbackFile, feedbackText, feedbackLimits: FB, bossesWon, reroll,
+    hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName, isOpen, lockOf, lockedWhy, earn, unlockList, optionName, feedbackFile, feedbackText, feedbackLimits: FB, bossesWon, reroll, shutAt, openAt, treeOf, choosePerk, offerAgain, perkWords, heaviest, rivalWords, dismissPrice, walkAway, fourth, fourthPrice, shelfPrice, atPlace, mendBuild,
     newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
 };
 </script>
@@ -2108,15 +2281,20 @@ function renderSheet() {
       el.append(bars, h('div', { class: 'hint' }, 'A sample run of blows: ' + r.sample.join(', ')));
     }
     if (r.strain) el.append(h('div', { class: 'strain' }, r.strain));      // carried strained: say what it costs
+    if (r.perk) el.append(h('div', { class: 'perk' }, r.perk));
     if (r.track && (r.strain || S.run.shelf.some((e) => e.track === r.track))) {      // and offer the ways to ease it, or to free a place for something on the shelf
       if (!v.card && !v.old && !busy()) for (const o of E.roomOptions({ fighter: S.fighter, shelf: S.run.shelf }, r.track)) el.append(h('button', { class: 'mini', onclick: () => easeTrack(r.track, o.key) }, `${o.label} (frees ${o.frees})`));
     }
-    if (r.id === 'shelf' && !v.card && !v.old && !busy()) S.run.shelf.forEach((e, i) => el.append(h('button', { class: 'mini', title: 'Put it back, if it fits inside the budget', onclick: () => backFromShelf(i) }, 'Put back: ' + E.shelfWords(e))));
+    if (r.id === 'shelf' && !v.card && !v.old) el.append(h('div', { class: 'hint' }, 'A part is bought back at a place on the route that teaches its track, if it fits its budget: ' + S.run.shelf.map((e) => `${low1(E.shelfWords(e))} for ${E.shelfPrice(e)} coins`).join('; ') + '.'));
     box.append(el);
   });
 }
 function easeTrack(tid, key) { snapshot(); const st = { fighter: E.copy(S.fighter), shelf: E.copy(S.run.shelf) }; if (E.makeRoom(st, tid, key)) { S.fighter = st.fighter; S.run.shelf = st.shelf; } render(); }
-function backFromShelf(i) { snapshot(); const r = E.putBack(S, i); if (!r.ok) { undo.pop(); toast('It stays on the shelf: ' + r.why); } render(); }
+function backFromShelf(i) {          // at a place on the route: the part is paid for, and the place then deals its cards again, since they were dealt for the fighter as it was
+  snapshot(); const r = E.putBack(S, i);
+  if (!r.ok) { undo.pop(); toast('It stays on the shelf: ' + r.why + '.'); } else { if (cards) { cards = E.offerAgain(S, venueNow, cards.length > 3); hover = -1; } toast(`Bought back for ${r.price} coin${r.price === 1 ? '' : 's'}. The place has dealt its cards again.`); }
+  render();
+}
 function renderLadder() {
   const box = $('ladder'); box.textContent = '';
   for (let lv = 0; lv <= E.T.formLevel.max; lv++) {
@@ -2124,8 +2302,16 @@ function renderLadder() {
     box.append(h('button', { class: !locked && Math.min(viewLevel, top) === lv ? 'on' : '', disabled: locked, title: locked ? why : 'Show this level on the stage',
       onclick: () => { viewLevel = lv; if (!cards) tab = 'fighter'; render(); } }, lv ? `Level ${lv}${locked ? ' \u{1F512}' : ''}` : 'Base'));
   }
+  const tb = $('tree'); tb.textContent = ''; tb.style.display = snap >= 0 ? 'none' : '';      // looking back, the tree would show today's branches, so it is put away
+  for (const row of E.treeOf(S)) {
+    const br = (on, text, title) => h('span', { class: 'br' + (on ? ' got' : ''), title }, (on ? '✓ ' : row.open ? '○ ' : '') + text);
+    tb.append(h('div', { class: 'lv' + (row.open ? '' : ' shut'), title: row.open ? 'The Dojo deals one branch of the tree a visit' : 'This level is not reached yet' }, h('b', null, `Level ${row.level}`),
+      br(row.look, 'Look', 'Opens this level\'s look to change: the rest of its hair shapes, its motions and the bright glow, and cards for its aura and body pieces'),
+      br(row.size, 'Size', 'One size step for the final form. Costs 1 point of the fighting style budget'),
+      br(!!row.perk, row.perk ? 'Perk: ' + low1(E.T[row.perk].name) : 'Perk', 'One track you name costs 10% less energy from this level up')));
+  }
   const next = S.run.level + 1;
-  $('ladderHint').textContent = next > E.T.formLevel.max ? 'Every level is unlocked. Each has its own aura, hair, body pieces and size.' : `Level ${next}: ${E.whyLocked(S.run, next)}. Levels come in order; each has its own aura, hair, body pieces and size.`;
+  $('ladderHint').textContent = next > E.T.formLevel.max ? 'Every level is unlocked. Each has its own aura, hair, body pieces and size, and a tree of three branches below.' : `Level ${next}: ${E.whyLocked(S.run, next)}. Levels come in order; each has its own aura, hair, body pieces and size.`;
 }
 // The hair controls. The strip shows the hair at base and at each level, side by side, with what each level adds; click one
 // to change it. Levels stack: a level's shape, colour, glow and motion are laid on the level before. At base you pick the
@@ -2146,7 +2332,7 @@ function renderHair() {
     const w = i ? E.hairLevelWords(S.fighter, i) : '', flat = i && w.startsWith('hair: ') && JSON.stringify(E.hairAt(S.fighter, i)) === JSON.stringify(E.hairAt(S.fighter, i - 1));
     x.cap.textContent = i ? w.replace(/^hair: /, '+ ').replace(/^hair as at .*/, 'no change') + (flat ? ' (already at the most: nothing new to draw)' : '') : st.name;
   });
-  const optionEl = (o, value) => { const lockId = o.lockId || o.id, shut = o.id !== value && !E.isOpen(run, lockId); return h('option', { value: o.id, disabled: shut, title: shut ? 'To unlock: ' + E.lockedWhy(run, lockId) : '' }, o.name + (shut ? ' \u{1F512}' : '')); };
+  const optionEl = (o, value) => { const lockId = o.lockId || o.id, why = o.id !== value ? E.shutAt(run, lv, lockId, hs.picks.style) : ''; return h('option', { value: o.id, disabled: !!why, title: why ? 'To unlock: ' + why : '' }, o.name + (why ? ' \u{1F512}' : '')); };
   const pickOne = (label, value, options, patchOf) => {
     const sel = h('select', { onchange: (e) => editHair(patchOf(e.target.value)) });
     for (const o of options) sel.append(optionEl(o, value));
@@ -2154,8 +2340,9 @@ function renderHair() {
   };
   const slide = (label, value, lo, hi, patchOf, show) => {
     const val = h('span', null, show(value));
-    const inp = h('input', { type: 'range', min: lo, max: hi, step: 1, oninput: (e) => { val.textContent = show(+e.target.value); }, onchange: (e) => editHair(patchOf(+e.target.value)) });
-    inp.value = value; box.append(h('label', { class: 'fld' }, label, val, inp));
+    const why = lv ? E.shutAt(run, lv, 'tune', hs.picks.style) : '';
+    const inp = h('input', { type: 'range', min: lo, max: hi, step: 1, disabled: !!why, title: why ? 'To unlock: ' + why : '', oninput: (e) => { val.textContent = show(+e.target.value); }, onchange: (e) => editHair(patchOf(+e.target.value)) });
+    inp.value = value; box.append(h('label', { class: 'fld' }, label + (why ? ' \u{1F512}' : ''), val, inp));
   };
   if (lv === 0) {
     pickOne('Style', hs.picks.style, HT.styles, (v) => ({ picks: { style: v } }));
@@ -2171,7 +2358,7 @@ function renderHair() {
     pickOne('Colour', fm.colour, [before].concat(HT.colours), (v) => ({ form: { level: lv, colour: v } }));
     for (const a of HT.attrs) if (st.opts[a.id]) slide(`${a.name}, against ${prev}`, fm.tune[a.id], -HT.delta, HT.delta, (v) => ({ form: { level: lv, tune: { [a.id]: v } } }), sgn);
     pickOne('Glow', String(fm.glow), [before].concat(HT.glows.map((g, i) => ({ id: String(i), name: g, lockId: 'glow_' + i }))), (v) => ({ form: { level: lv, glow: v === 'same' ? 'same' : +v } }));
-    $('hairHint').textContent = `Level ${lv} changes ${prev}'s hair` + (lv < E.T.formLevel.max ? ', and the levels above follow' : '') + '. A padlock means it is still to be earned: see Unlocks.';
+    $('hairHint').textContent = `Level ${lv} changes ${prev}'s hair` + (lv < E.T.formLevel.max ? ', and the levels above follow' : '') + '. A padlock means it is still to be earned: point at it, or see Unlocks.';
   }
   box.dataset.target = String(lv); if (at >= 0 && wasTarget === String(lv) && ctl()[at]) ctl()[at].focus();      // a keyboard user stays on the control they were moving
 }
@@ -2189,7 +2376,7 @@ function renderUnlocks() {
 }
 function renderRun() {
   $('pt').textContent = S.run.playthrough; $('feat').checked = S.run.feat; $('seed').value = S.run.seed; $('bUndo').disabled = !undo.length;
-  $('runHint').textContent = `Taken ${S.run.taken.length}, dismissed ${S.run.dismissals}. The same seed and the same clicks give the same offers.`;
+  $('runHint').textContent = `Taken ${S.run.taken.length}, dismissed ${S.run.dismissals}, holding ${S.run.coins} coin${S.run.coins === 1 ? '' : 's'}. The same seed and the same clicks give the same offers.`;
   const ol = $('taken'); ol.textContent = ''; for (const t of S.run.taken.slice(-40)) ol.append(h('li', null, `${E.placeName(t.venue)}: ${t.title}`));
   $('name').value = S.fighter.name === 'Unnamed fighter' ? '' : S.fighter.name;
   $('pin').checked = S.fighter.beamFrom !== 'aura'; const fam = $('family'); fam.disabled = S.fighter.beamFrom === 'aura'; fam.value = S.fighter.build.picks.beam;
@@ -2216,7 +2403,15 @@ function renderOffer() {
   if (pending && pending.fight) { note.append(h('b', null, pending.fight.won ? 'A win. ' : 'A loss. '), pending.fight.text + '. '); if (pending.feat) note.append(h('b', null, 'That completes the feat: the Dojo will offer transformation level 1 from playthrough 2 on. ')); if (!cards) note.append(h('button', { class: 'mini', onclick: () => leave() }, 'Carry on')); }
   if (!cards) return;
   $('offerTitle').textContent = pending && pending.fight ? `Your reward from ${pending.name}: choose one` : `${E.placeName(venueNow)} offers:`;
+  const onRoute = !!E.atPlace(S.run), dp = E.dismissPrice(S), fp = E.fourthPrice(S);
+  $('coinsNow').textContent = pending ? `Coins: ${S.run.coins}` : 'Practice: no coins';
   $('bDismiss').style.display = pending && pending.fight ? 'none' : ''; $('bLeave').textContent = pending && pending.fight ? 'Take nothing' : 'Leave';
+  const all = cards.length > 3 ? 'all four' : 'all three';
+  $('bDismiss').textContent = !onRoute ? `Dismiss ${all}` : dp ? `Dismiss ${all} (${dp} coins)` : `Dismiss ${all} (free this once)`; $('bDismiss').disabled = dp > S.run.coins;
+  $('bFourth').style.display = onRoute ? '' : 'none'; $('bFourth').textContent = fp === null ? 'Fourth card bought' : `A fourth card (${fp} coins)`; $('bFourth').disabled = fp === null || fp > S.run.coins;
+  const sb = $('shelfBuy'); sb.textContent = '';
+  if (onRoute) { const here = E.byId(TOY.venues, E.atPlace(S.run).type), mine = S.run.shelf.map((e, i) => ({ e, i })).filter((x) => here.tracks.includes(x.e.track));
+    if (mine.length) { sb.append(h('div', { class: 'hint' }, 'From your shelf, this place can put back (it must fit its budget, and the place then deals its cards again):')); for (const x of mine) { const pr = E.shelfPrice(x.e); sb.append(h('button', { class: 'mini', disabled: pr > S.run.coins, onclick: () => backFromShelf(x.i) }, `Buy back ${low1(E.shelfWords(x.e))} (${pr} coins)`)); } } }
   const list = $('cards'); list.textContent = '';
   cards.forEach((c, i) => {
     const pills = [c.track, c.track2].filter(Boolean).map((t) => h('span', { class: 'pill ' + fileOf(t) }, E.T[t].name)), can = E.canTake(c);
@@ -2224,11 +2419,15 @@ function renderOffer() {
       h('div', null, ...pills, c.wild ? h('span', { class: 'pill wild' }, 'wildcard') : null),
       h('h3', null, c.title), h('ul', null, ...c.lines.filter((l) => !(c.made && l.startsWith('Uses '))).map(lineEl)),
       c.note && can && !c.made ? h('div', { class: 'note' }, c.note) : null);
+    if (c.choose) {      // a Perk branch: the player names the track
+      const sel = h('select', { 'aria-label': 'The track this perk is for', onchange: (e) => { snapshot(); if (!E.choosePerk(c, e.target.value)) undo.pop(); render(); } });
+      for (const tid of c.choose.options) sel.append(h('option', { value: tid }, E.T[tid].name)); sel.value = c.choose.value; card.append(h('label', { class: 'fld' }, 'Which track', sel));
+    }
     if (!can) {        // over the budget by more than can be carried: make room on the card itself, then take it
-      const room = h('div', { class: 'room' }, 'Too much to carry. Make room first. A part or technique you shelve is kept and can go back later; a size step, a leaning or a lock is given up:');
+      const room = h('div', { class: 'room' }, 'Too much to carry. Make room first. A part or technique you shelve is kept, and can be bought back later at a place on the route; a size step, a leaning or a lock is given up:');
       for (const tid of E.BUILD) { const over = E.overOf(c.next.fighter, tid); if (over <= TOY.strain.max) continue;
         room.append(h('div', null, `${E.T[tid].name}: over by ${over} (up to ${TOY.strain.max} can be carried)`));
-        for (const o of E.roomOptions(c.next, tid)) room.append(h('button', { class: 'mini', onclick: () => { snapshot(); E.makeRoom(c.next, tid, o.key); c.made = true; render(); } }, `${o.label} (frees ${o.frees})`)); }
+        for (const o of E.roomOptions(c.next, tid).filter((o) => o.key !== 'size' || c.next.fighter.build.tune.size.steps <= S.fighter.build.tune.size.steps)) room.append(h('button', { class: 'mini', onclick: () => { snapshot(); E.makeRoom(c.next, tid, o.key); c.made = true; render(); } }, `${o.label} (frees ${o.frees})`)); }
       card.append(room);
     } else if (c.made) card.append(h('div', { class: 'room' }, 'Room made. ' + E.BUILD.filter((t) => E.costOf(c.next.fighter, t) !== E.costOf(S.fighter, t)).map((t) => `${E.T[t].name} now uses ${E.costOf(c.next.fighter, t)} of ${E.budgetOf(t)}` + (E.overOf(c.next.fighter, t) > 0 ? ', carried strained' : '')).join('. ')));
     card.append(h('button', { disabled: !can, onclick: () => takeCard(i) }, can ? 'Take' : 'Take (make room first)'));
@@ -2252,10 +2451,10 @@ function renderMap() {
   cols.forEach((col, c) => col.forEach((nd) => {
     const st = stepOf(nd.id), go = reach.includes(nd.id), venue = TOY.venues.find((v) => v.id === nd.type);
     const cls = 'node' + (go ? ' go' : '') + (st ? (st.result === 'lost' ? ' lost' : ' done') : '') + (m.at === nd.id ? ' at' : '');
-    const g = svg('g', { class: cls, transform: `translate(${X(c)},${Y(nd, c)})`, onmouseenter: () => { $('mapNote').textContent = E.nodeWords(S.run, nd.id); }, onmouseleave: () => mapNote(), onclick: () => { if (go) enterNode(nd.id); } });
+    const g = svg('g', { class: cls, transform: `translate(${X(c)},${Y(nd, c)})`, onmouseenter: () => { $('mapNote').textContent = E.nodeWords(S.run, nd.id, S.fighter); }, onmouseleave: () => mapNote(), onclick: () => { if (go) enterNode(nd.id); } });
     g.append(venue ? svg('rect', { x: -44, y: -34, width: 88, height: 68, rx: 12 }) : svg('circle', { r: nd.type === 'boss' ? 48 : 38 }));
-    const t1 = svg('text', { y: -3 }); t1.textContent = MARK[nd.type] + (st ? (st.result === 'won' ? ' ✓' : st.result === 'lost' ? ' ✗' : ' ✓') : ''); g.append(t1);
-    const t2 = svg('text', { class: 'sub', y: 17 }); t2.textContent = venue ? { dojo: 'Dojo', temple: 'Temple', lab: 'Laboratory' }[venue.id] : nd.type === 'boss' ? 'Boss' : 'Fight'; g.append(t2);
+    const t1 = svg('text', { y: -3 }); t1.textContent = (nd.rival ? 'R' : MARK[nd.type]) + (st ? (st.result === 'won' ? ' ✓' : st.result === 'lost' ? ' ✗' : ' ✓') : ''); g.append(t1);
+    const t2 = svg('text', { class: 'sub', y: 17 }); t2.textContent = venue ? { dojo: 'Dojo', temple: 'Temple', lab: 'Laboratory' }[venue.id] : nd.type === 'boss' ? 'Boss' : nd.rival ? 'Rival' : 'Fight'; g.append(t2);
     const t3 = svg('text', { class: 'sub', y: nd.type === 'boss' ? 68 : venue ? 54 : 58 }); t3.textContent = venue ? venue.place : nd.name; g.append(t3);
     el.append(g);
   }));
@@ -2274,7 +2473,7 @@ function enterNode(id) {
 }
 function closeNode(took, n0) {        // leave the node of the route; after the boss, say how the playthrough ended
   if (!pending) return false; pending = null; if (n0 === undefined) n0 = S.run.unlocked.length; const e = E.finish(S, took);
-  if (e) { viewLevel = Math.min(viewLevel, S.run.level); toast(`Playthrough ${e.playthrough} is over: the boss was ${e.boss === 'won' ? 'beaten' : 'not beaten'}.` + (e.boss === 'won' && !S.run.feat ? ' The feat still needs a fight won from the brink.' : '') + ` Playthrough ${S.run.playthrough} begins.` + earnedSince(n0)); }
+  if (e) { viewLevel = Math.min(viewLevel, S.run.level); toast(`Playthrough ${e.playthrough} is over: the boss was ${e.boss === 'won' ? 'beaten' : 'not beaten'}.` + (e.boss === 'won' && !S.run.feat ? ' The feat still needs a fight won from the brink.' : '') + (e.learned ? ` The rival was beaten, and comes back with an answer to your ${low1(E.T[e.learned].name)}.` : '') + (e.left ? ` ${e.left} coin${e.left === 1 ? '' : 's'} could not be carried over: ${TOY.campaign.purse.carry} at most.` : '') + ` Playthrough ${S.run.playthrough} begins.` + earnedSince(n0)); }
   return !!e;
 }
 function autoRun(kind) {
@@ -2287,13 +2486,16 @@ function autoRun(kind) {
 function renderCampaign() {
   for (const id of ['bAuto1', 'bAutoP', 'bAutoN']) $(id).disabled = busy();
   const tb = $('timeline'); tb.textContent = '';
-  tb.append(h('tr', null, h('th', null, 'Playthrough'), h('th', null, 'The route, and what was taken'), h('th', null, 'Boss'), h('th', null, 'Level'), h('th', null, 'Budget used'), h('th', null, '')));
+  tb.append(h('tr', null, h('th', null, 'Playthrough'), h('th', null, 'The route, and what was taken'), h('th', null, 'Boss'), h('th', null, 'Level'), h('th', null, 'Coins'), h('th', null, 'Budget used'), h('th', null, '')));
   const total = E.BUILD.reduce((a, t) => a + E.budgetOf(t), 0);
-  const chips = (steps) => steps.map((s) => h('span', { class: 'chip ' + (s.result === 'visited' ? '' : s.result) + (s.took ? ' took' : ''), title: `${s.name}${s.result === 'visited' ? '' : ': ' + s.result}${s.brink ? ' from the brink' : ''}${s.took ? '. Took: ' + s.took : '. Took nothing'}` }, MARK[s.type] + (s.took ? '+' : '')));
-  const row = (label, steps, boss, level, spend, btn, cls) => h('tr', { class: cls || '' }, h('td', null, label), h('td', null, ...chips(steps)), h('td', null, boss), h('td', null, String(level)), h('td', null, h('span', { class: 'meter' }, h('i', { style: `width:${Math.min(100, spend / total * 100)}%` })), `${spend} of ${total}`), h('td', null, btn));
-  tb.append(row(`${S.run.playthrough} (now)`, S.run.map.steps, '', S.run.level, E.spendOf(S.fighter), null, 'now'));
+  const chips = (steps) => steps.map((s) => h('span', { class: 'chip ' + (s.result === 'visited' ? '' : s.result) + (s.took ? ' took' : ''), title: `${s.name}${s.result === 'visited' ? '' : ': ' + s.result}${s.brink ? ' from the brink' : ''}${s.coins ? `, ${s.coins} coin${s.coins === 1 ? '' : 's'}` : ''}${s.rival && s.live ? `. It had ${s.live} answer${s.live === 1 ? '' : 's'} that bit` : ''}${s.took ? '. Took: ' + s.took : '. Took nothing'}` }, (s.rival ? 'R' : MARK[s.type]) + (s.result === 'won' ? '✓' : s.result === 'lost' ? '✗' : '') + (s.took ? '+' : '')));
+  const row = (label, steps, boss, level, coins, spend, btn, cls) => h('tr', { class: cls || '' }, h('td', null, label), h('td', null, ...chips(steps)), h('td', null, boss), h('td', null, String(level)), h('td', null, coins), h('td', null, h('span', { class: 'meter' }, h('i', { style: `width:${Math.min(100, spend / total * 100)}%` })), `${spend} of ${total}`), h('td', null, btn));
+  const wonNow = S.run.map.steps.reduce((a, s) => a + (s.coins || 0), 0);
+  tb.append(row(`${S.run.playthrough} (now)`, S.run.map.steps, '', S.run.level, `+${wonNow}, holding ${S.run.coins}`, E.spendOf(S.fighter), null, 'now'));
+  $('purse').textContent = `Coins: ${S.run.coins}`;
+  const rw = E.rivalWords(S), rn = $('rivalNote'); rn.textContent = ''; rn.append(h('b', null, 'The rival. '), rw.text + '.' + (rw.groups.length ? ' Its answers: ' + rw.groups.map((g) => `${low1(g.name)}${g.n > 1 ? `, ${g.n} of them` : ''} (${g.text}; ${g.live ? 'biting now' : 'missing now'})`).join('; ') + '.' : ''));
   S.run.history.slice().reverse().forEach((e, k) => { const ix = S.run.history.length - 1 - k;
-    tb.append(row(String(e.playthrough), e.steps, e.boss === 'won' ? 'Beaten' : 'Lost', e.level, Object.values(e.spend).reduce((a, b) => a + b, 0), e.fighter ? h('button', { class: 'mini' + (snap === ix ? ' on' : ''), onclick: () => { snap = snap === ix ? -1 : ix; tab = 'fighter'; render(); } }, snap === ix ? 'Back to now' : 'See the fighter') : null)); });
+    tb.append(row(String(e.playthrough), e.steps, e.boss === 'won' ? 'Beaten' : 'Lost', e.level, `+${e.coins || 0}`, Object.values(e.spend).reduce((a, b) => a + b, 0), e.fighter ? h('button', { class: 'mini' + (snap === ix ? ' on' : ''), onclick: () => { snap = snap === ix ? -1 : ix; tab = 'fighter'; render(); } }, snap === ix ? 'Back to now' : 'See the fighter') : null)); });
 }
 function renderTabs() {
   const on = paneNow();
@@ -2318,8 +2520,9 @@ function takeCard(i) {
   if (c.viewLevel) viewLevel = c.viewLevel;
   closeOffer(); const ended = closeNode(c.title, n0); render(); if (!ended) toast('Taken: ' + c.title + '.' + earnedSince(n0));
 }
-function dismissAll() { if (pending && pending.fight) return; snapshot(); E.dismiss(S); cards = E.offer(S, venueNow); hover = -1; render(); }
-function leave() { snapshot(); if (cards && !(pending && pending.fight)) E.dismiss(S); closeOffer(); closeNode(null); render(); }      // walking away turns the cards down, so it is counted like a dismiss
+function dismissAll() { if (pending && pending.fight) return; snapshot(); if (!E.dismiss(S)) { undo.pop(); toast(`Another dismiss here costs ${E.dismissPrice(S)} coins, and you have ${S.run.coins}.`); return; } cards = E.offerAgain(S, venueNow, cards.length > 3); hover = -1; render(); }
+function fourthCard() { if (!cards || (pending && pending.fight)) return; snapshot(); const c = E.fourth(S, cards); if (!c) { undo.pop(); toast('No fourth card: it costs coins, once at each place on the route.'); return; } cards = cards.concat([c]); hover = -1; render(); }
+function leave() { snapshot(); if (cards && !(pending && pending.fight)) E.walkAway(S); closeOffer(); closeNode(null); render(); }      // walking away turns the cards down, so it is counted like a dismiss
 function newRun(seed) { if (S) snapshot(); S = E.newRun(seed); S.run.feedback = myNotes(); closeOffer(); pending = null; snap = -1; viewLevel = 0; ending = 'plain'; render(); }
 function loadText(txt) {
   let obj; try { obj = JSON.parse(txt); } catch (e) { toast('Could not read that: ' + e.message); return false; }
@@ -2327,7 +2530,7 @@ function loadText(txt) {
   snapshot(); S = r.state; S.run.feedback = myNotes(); closeOffer(); pending = null; snap = -1; viewLevel = Math.min(viewLevel, S.run.level); render(); toast((r.note || 'Loaded.') + (S.run.preview ? ' The preview switch is on in this file, so every hair option is open: untick "Unlock everything (preview)" to see what is earned.' : '')); return true;
 }
 
-$('bDismiss').onclick = dismissAll; $('bLeave').onclick = leave;
+$('bDismiss').onclick = dismissAll; $('bLeave').onclick = leave; $('bFourth').onclick = fourthCard;
 // The first screen: shown every time the page opens, one button. Nothing animated is drawn until that button is pressed, and nothing is kept in the browser.
 let opened = false;
 function welcome(show) { $('welcome').style.display = show ? 'flex' : 'none'; $('app').inert = !!show; if (show) $('bStart').focus(); else opened = true; }
@@ -2359,8 +2562,8 @@ $('bFbCopy').onclick = () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out.value).then(done, byHand); else { let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } (ok ? done : byHand)(); }
 };
 const gateMoved = () => { E.settle(S.run); viewLevel = Math.min(viewLevel, S.run.level); closeOffer(); render(); };      // an open offer was dealt for the old gate, so it closes
-$('bPtDown').onclick = () => { if (S.run.playthrough > 1 && !busy()) { snapshot(); S.run.playthrough--; gateMoved(); } };
-$('bPtUp').onclick = () => { if (S.run.playthrough < TOY.campaign.maxPlaythrough && !busy()) { snapshot(); S.run.playthrough++; gateMoved(); } };
+$('bPtDown').onclick = () => { if (S.run.playthrough > 1 && !busy()) { snapshot(); S.run.playthrough--; S.run.map = E.newMap(S.run); gateMoved(); } };
+$('bPtUp').onclick = () => { if (S.run.playthrough < TOY.campaign.maxPlaythrough && !busy()) { snapshot(); S.run.playthrough++; S.run.map = E.newMap(S.run); gateMoved(); } };
 $('feat').onchange = () => { if (busy()) { $('feat').checked = S.run.feat; return; } snapshot(); S.run.feat = $('feat').checked; if (!S.run.feat) { S.run.bossWon = false; S.run.brinkWon = false; } gateMoved(); };      // unticked by hand, it has to be earned again
 for (const r of TOY.campaign.featRules) $('featRule').append(h('option', { value: r.id }, r.name));
 $('featRule').onchange = () => { if (busy()) { $('featRule').value = S.run.featRule; return; } snapshot(); S.run.featRule = $('featRule').value; E.syncFeat(S.run); gateMoved(); };
@@ -2930,8 +3133,8 @@ newRun(Math.max(1, Math.min(999999, parseInt(qs.get('seed') || '1', 10) || 1)));
 undo.length = 0; renderRun();
 welcome(true);
 // Hooks for stills and checks: the same moves the buttons make.
-window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: (i) => { hairTarget = i; renderHair(); }, visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, enter: enterNode, auto: autoRun,
-  set: (o) => { if (o.playthrough) S.run.playthrough = o.playthrough; if (o.feat !== undefined) S.run.feat = !!o.feat; gateMoved(); },
+window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: (i) => { hairTarget = i; renderHair(); }, visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, enter: enterNode, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
+  set: (o) => { if (o.playthrough) { S.run.playthrough = o.playthrough; S.run.map = E.newMap(S.run); } if (o.feat !== undefined) S.run.feat = !!o.feat; gateMoved(); },
   level: (n) => { viewLevel = n; render(); }, end: (id) => { ending = id; renderEnding(); }, tab: (id) => { tab = id; render(); }, look: (i) => { snap = i; tab = 'fighter'; render(); },
   play: (i) => $('playBtns').children[i].click(), room: (i, j) => $('cards').children[i].querySelectorAll('.room button')[j].click(),
   get state() { return S; }, get cards() { return cards; }, get playing() { return play; }, export: () => E.exportState(S) };
