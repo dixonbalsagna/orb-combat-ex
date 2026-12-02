@@ -105,3 +105,10 @@ Paper only, working ahead. "(G)" is a first value. "Golden" marks a change that 
   2. **Encounter, on top:** the snap and its rules, which are the speed (S2 ruling 1), `trackMax`, the slip that commits it, the stick-away rule and the far tap.
   3. **QA:** the rows above, by arm.
 - **Through the EP's brief** in whichever sprint the EP picks. It doesn't need me first: these rulings are its spec.
+
+### Encounter's snap-rules spec: three answers (2026-12-01, `docs/director/snap-rules-spec.md`)
+
+1. **A miss: yes, the approach drops.** At the engage, if he's further than `engageBh` + `snap.missSlackBh`, no exchange starts. It's fed ("the snap missed") and cued with `snap_miss` for Animation, VFX and Audio: an overshoot and a brake, read on the attacker's body, never a marker. **No new punish window.** The defender's reward is the slip itself: he's out, and he moves first. The attacker's cost is the flight he spent.
+   - **`missSlackBh` 0.5 (G, golden), not 1.0.** It's contact tolerance, not a second tracking budget. With `trackMax` 1.5, a slack of 1.0 would catch the edge snap's plain-speed slip (about 0.7 bh past), and that's meant to be the gamble. Drift is the tracking's job.
+2. **Held away against a taunting rival: yes.** The press doesn't meet and plays his far kit. No mutual rush, so the stick-away row holds without exceptions.
+3. **Held past the taunt's window: amended. The stick decides here too.** The hold becomes the charge, but **it flies in only if the stick is at rest or toward him when it goes.** Held away, it charges in place and doesn't turn him. So it needs no separate line: the stick-away row stays "0 cases", with no exceptions. A player who holds the button *and* steers away has told us both things, and the stick says which way.
