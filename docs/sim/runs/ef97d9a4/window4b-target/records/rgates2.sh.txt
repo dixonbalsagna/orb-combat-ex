@@ -1,0 +1,15 @@
+#!/bin/sh
+# Rendering's gate list on an imported tree, one Godot job at a time, every run through the tree's own tools/godot-run.sh (the rule of 2026-11-28; ORB_RUN_DATA set by the caller).
+# Usage: rgates2.sh <root> <out dir>
+ROOT="$1"; O="$2"
+mkdir -p "$O"
+cd "$ROOT" || exit 1
+for spec in after_check "cue_check -- --profile=spaced" depth_check flash_check flash_reg_check flight_check ground_check hud_words_check lane_check open_check pane_check patch_check shape_check sky_check stage_check; do
+  set -- $spec; name="$1"; shift
+  s=$(date +%s)
+  timeout 1200 bash tools/godot-run.sh --path . --script "res://render/tools/$name.gd" "$@" > "$O/$name.txt" 2>&1
+  code=$?
+  echo "$name: exit $code in $(( $(date +%s) - s )) s; FAIL lines $(grep -c '^FAIL' "$O/$name.txt"); script errors $(grep -c 'SCRIPT ERROR' "$O/$name.txt"); $(grep -v '^$\|^WARNING\|^ERROR\|^   at\|^Please\|^Godot Engine' "$O/$name.txt" | tail -1 | cut -c1-110)"
+  grep -n "^FAIL" "$O/$name.txt" | head -6 | cut -c1-230
+done
+echo "render gates done"

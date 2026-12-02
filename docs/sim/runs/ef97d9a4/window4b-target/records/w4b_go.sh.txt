@@ -1,0 +1,58 @@
+#!/bin/sh
+# w4b_go.sh <scratchpad>: window 4b's golden target (the EP's brief, 2026-12-02): the EP's combined tree s472 as built (main ef97d9a4 + W4's
+# eight + beamseg-trial + the parks after it, brink-close A/B/C among them), from a fresh export of its one commit. The golden cold and warm
+# (one file?), its moves against W4's target 2e7956b0, a variant with brink-close C's close values at 0 (2e7956b0 to the byte?), then parity
+# through gate.mjs against the new golden and Rendering's 15. One Godot job at a time, below normal, every run through the tree's own
+# tools/godot-run.sh with a fresh data folder (warm reuses cold's).
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; O="$NS/w4bg"; mkdir -p "$O"
+E="<the EP's scratchpad>/s472"
+[ -e "$NS/w4b" ] && { echo "w4b exists: stop"; exit 1; }
+mkdir "$NS/w4b" && git -C "$E" archive HEAD | tar -x -C "$NS/w4b" || exit 1
+echo "export of s472 $(git -C "$E" rev-parse --short HEAD)"
+cd "$NS/w4b" || exit 1
+case "$(pwd -P)" in */scratchpad/w4b) ;; *) echo refusing; exit 1 ;; esac
+cp sim/core/test/golden.json "$O/golden_w4.json"
+echo "the tree's golden: sha256 $(sha256sum < "$O/golden_w4.json" | cut -c1-64)"
+cp data/director/ai.json "$O/ai_built.json"
+imp() {
+  rm -rf "${NS:?}/w4bdata_imp_$1"
+  s=$(date +%s); ORB_RUN_DATA="$NS/w4bdata_imp_$1" timeout 1500 bash tools/godot-run.sh --headless --path . --import > "$O/import_$1.txt" 2>&1
+  echo "$1 import: exit $? in $(( $(date +%s) - s )) s; parse errors $(grep -c 'Parse Error' "$O/import_$1.txt"); script errors $(grep -c 'SCRIPT ERROR' "$O/import_$1.txt")"
+}
+gold() {   # tag [warm]
+  D="$NS/w4bdata_gold_$1"; [ "${2:-}" = warm ] || rm -rf "${NS:?}/w4bdata_gold_$1"
+  t="$1${2:+_$2}"
+  s=$(date +%s); ORB_RUN_DATA="$D" timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden_$t.txt" 2>&1
+  echo "$t golden: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/golden_$t.txt"); $(grep 'wrote res://' "$O/golden_$t.txt" | cut -c1-140)"
+  cp sim/core/test/golden.json "$O/golden_$t.json"
+  echo "  sha256 $(sha256sum < "$O/golden_$t.json" | cut -c1-64)"
+  python -I "$NS/kick/golden_moves.py" "$O/golden_w4.json" "$O/golden_$t.json" > "$O/moves_$t.txt"
+  echo "  entries moved against 2e7956b0: $(grep -c 'MOVES\|: MOVE$' "$O/moves_$t.txt")"
+  grep -E "MOVES|: MOVE$" "$O/moves_$t.txt" | cut -c1-220
+}
+imp t
+gold t; gold t warm
+cmp -s "$O/golden_t.json" "$O/golden_t_warm.json" && echo "  cold then warm: ONE file" || echo "  cold then warm: the files DIFFER"
+echo "== z: brink-close C's close values at 0 (Easy 0.1, Medium 0.25 -> 0)"
+python -I - <<'PY'
+p = "data/director/ai.json"; s = open(p, encoding="utf-8", newline="").read()
+a = '"brinkHunt": {"press": 2.4, "urge": 5.5, "close": 0.1}'; b = '"brinkHunt": {"press": 2.8, "urge": 4.5, "close": 0.25}'
+assert s.count(a) == 1 and s.count(b) == 1
+s = s.replace(a, a.replace("0.1}", "0.0}")).replace(b, b.replace("0.25}", "0.0}")); open(p, "w", encoding="utf-8", newline="").write(s)
+print("z: close 0 at Easy and Medium")
+PY
+gold z
+cmp -s "$O/golden_z.json" "$O/golden_w4.json" && echo "  z = 2e7956b0 to the byte: every move is brink-close C's draw" || echo "  z differs from 2e7956b0"
+cp "$O/ai_built.json" data/director/ai.json && cmp -s data/director/ai.json "$O/ai_built.json" && echo "ai.json back as built"
+cp "$O/golden_t.json" sim/core/test/golden.json
+rm -rf "${NS:?}/w4bdata_par"
+s=$(date +%s); ORB_RUN_DATA="$NS/w4bdata_par" node tools/gate.mjs -- bash tools/godot-run.sh --path . --script res://sim/core/tools/parity.gd > "$O/parity.txt" 2>&1
+echo "parity against it: exit $? in $(( $(date +%s) - s )) s; rows ok $(grep -c '^ok' "$O/parity.txt"), FAIL $(grep -c '^FAIL' "$O/parity.txt"); $(grep 'golden check' "$O/parity.txt" | tail -1 | cut -c1-160)"
+grep -n "^FAIL" "$O/parity.txt" | head -8 | cut -c1-240
+rm -rf "${NS:?}/w4bdata_rg"
+ORB_RUN_DATA="$NS/w4bdata_rg" sh "$NS/rgates2.sh" "$NS/w4b" "$O/rg" > "$O/rg.log" 2>&1
+echo "render15: $(grep -c 'exit 0' "$O/rg.log") of 15 exit 0; FAIL lines $(cat "$O"/rg/*.txt | grep -c '^FAIL')"
+grep -v "exit 0" "$O/rg.log" | grep -v "render gates done" | head -12 | cut -c1-230
+echo "w4b go done"

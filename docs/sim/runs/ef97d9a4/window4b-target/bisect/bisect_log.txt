@@ -1,0 +1,32 @@
+seed11_p48: exit 0 in 31 s; script errors 0
+p48 SEED11 ticks got 29223 want 29406 | first difference: checkpoint 224 (tick 26880): gameplay  | final differs | light differs | 24.5 s
+seed11_p9: exit 0 in 32 s; script errors 0
+p9 SEED11 ticks got 29406 want 29406 | first difference: none in 246 checkpoints | final same | light same | 25.1 s
+bs go done
+seed11_p21: exit 0 in 33 s; script errors 0
+p21 SEED11 ticks got 29223 want 29406 | first difference: checkpoint 224 (tick 26880): gameplay  | final differs | light differs | 24.5 s
+seed11_p33: exit 0 in 32 s; script errors 0
+p33 SEED11 ticks got 29223 want 29406 | first difference: checkpoint 224 (tick 26880): gameplay  | final differs | light differs | 24.8 s
+seed11_p45: exit 0 in 32 s; script errors 0
+p45 SEED11 ticks got 29223 want 29406 | first difference: checkpoint 224 (tick 26880): gameplay  | final differs | light differs | 24.7 s
+bs go done
+seed11_p15: exit 0 in 31 s; script errors 0
+p15 SEED11 ticks got 29223 want 29406 | first difference: checkpoint 224 (tick 26880): gameplay  | final differs | light differs | 24.5 s
+seed11_p12: exit 0 in 32 s; script errors 0
+p12 SEED11 ticks got 29406 want 29406 | first difference: none in 246 checkpoints | final same | light same | 25.0 s
+seed11_p18: exit 0 in 32 s; script errors 0
+p18 SEED11 ticks got 29223 want 29406 | first difference: checkpoint 224 (tick 26880): gameplay  | final differs | light differs | 24.9 s
+bs go done
+seed11_p13: exit 0 in 31 s; script errors 0
+p13 SEED11 ticks got 29406 want 29406 | first difference: none in 246 checkpoints | final same | light same | 24.8 s
+seed11_p14: exit 0 in 33 s; script errors 0
+p14 SEED11 ticks got 29406 want 29406 | first difference: none in 246 checkpoints | final same | light same | 25.3 s
+bs go done
+seed11_p15z: exit 0 in 32 s; script errors 0
+p15z SEED11 ticks got 29406 want 29406 | first difference: none in 246 checkpoints | final same | light same | 25.2 s
+bs go done
+bt_p9: exit 1 in 223 s; script errors 0
+p9 FAIL  ... and dashing out the tick he can act he takes only the ticks before it (2, 15.7)
+p9 BEAM TRIAL: 1 check(s) failed
+bt_p8: exit 0 in 215 s; script errors 0
+p8 BEAM TRIAL: 0 check(s) failed

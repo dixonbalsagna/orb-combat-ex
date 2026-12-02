@@ -1,0 +1,22 @@
+#!/bin/sh
+# bs_go.sh <scratchpad> <tag>...: for each prefix tag of $NS/bs (s472 rebuilt park by park), check it out, import, and run the seed-11 probe.
+# One Godot job at a time (2 processes), below normal, a fresh data folder each.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; shift; O="$NS/bso"; mkdir -p "$O"
+cd "$NS/bs" || exit 1
+case "$(pwd -P)" in */scratchpad/bs) ;; *) echo refusing; exit 1 ;; esac
+run() {   # tag args...
+  n="$1"; shift
+  rm -rf "${NS:?}/bsdata_$n"
+  s=$(date +%s); ORB_RUN_DATA="$NS/bsdata_$n" timeout 1800 bash tools/godot-run.sh --headless --path . "$@" > "$O/$n.out" 2>&1
+  echo "$n: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/$n.out")"
+}
+for t in "$@"; do
+  git checkout -q -f "$t" || { echo "no tag $t"; exit 1; }
+  cp "$NS/kick/seed11_probe.gd" sim/core/tools/seed11_probe.gd
+  run "import_$t" --import
+  run "seed11_$t" --script res://sim/core/tools/seed11_probe.gd
+  grep -h "^SEED11" "$O/seed11_$t.out" | sed "s/^/$t /"
+done
+echo "bs go done"
