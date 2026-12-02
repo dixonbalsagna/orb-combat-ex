@@ -97,3 +97,13 @@ Conditions:
 > You download the game through itch.io, a separate service run by another company, with its own rules and privacy policy. It will see your download. If you claim your key with a free itch.io account, Orb will see your account name, so use one with no personal details if you prefer. The game itself collects and sends nothing about you.
 
 **Page settings that must be off (kept private, so no tester's words or names appear there):** comments, ratings and the community tab; devlog posts; any public download counter or "who downloaded" display; any link to a report channel. The words "private test" appear only by what the page is, with no invite link.
+
+## Addendum (2026-12-02, RL-342): saved reports and the two-PC link, in builds for a computer
+These follow the desktop privacy line of addendum RL-204, which is unchanged. Word for word. The browser build keeps its own words.
+
+- **Every desktop build** (in-game About page and package README), as a second paragraph:
+  > The game also keeps log files on your computer. When you save a report or a match, or after a run that did not close properly, it puts saved matches and copies of its logs in a report folder there. None of these files is sent anywhere unless you send it.
+- **A build that packs the network** (today only Orb's and Orb 2's), as a third paragraph. Such a build never shows the first two without it:
+  > This copy can also connect to one other PC on your own home network, only after you choose Play over a network. The two games send each other the match setup, your button presses and checks that they still agree. No names or files are sent, and nothing goes to the internet. If the two games stop agreeing, a report is saved by itself. If Windows asks, allow private networks only; the note that came with the game says how to remove that permission.
+
+Conditions: the network paragraph is true only while the link behaves as RL-338 says; anything else sent comes back to Legal first. It is not tester wording: a tester package may not pack the network (RL-339).
