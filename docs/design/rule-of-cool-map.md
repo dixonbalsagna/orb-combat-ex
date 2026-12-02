@@ -367,6 +367,15 @@ Measured natively: a face tap at close range lands 3 ticks after the finger move
 | **Settle 1** | **Yes, on every strike and brace,** with `on` staying at 0.60. The D-pad and strike button move with it, to keep R32's same tick | It costs no direction accuracy in Controls' table and no claw gain in the model, for 1 tick on every strike. Only synthetic thumbs have been tested, so the capture tool checks it |
 | **The vanish on the second press** | **Yes** | 4 ticks on a press of both together, for an escape that costs 20 ki. **It doesn't get stronger:** the blink is still about 8 ticks, so with the dodge's frames he's covered to about tick 10, not 14. A flick that comes after the read goes away, which is the neutral default and safe. It's the two presses a player means as a vanish, so a perfect block on the same LB no longer has until tick 6 |
 
+**Settle 0, gated on one study (2026-12-02, Controls' `docs/controls/strike-latency.md` and Performance's latency record).**
+- **The ruling: `strike.settleQuick` 1 → 0,** once Controls' direction-accuracy study is re-run with slow pushes and passes. The D-pad and the strike button move with it, so R32's same tick holds.
+- **Why:** at settle 1 the strike's 95th is 40 to 47 ms against guard's 21 and dash's 18, which leaves 3 to 10 ms of Controls' 50 ms budget for the draw. The strike is the right hand's main verb (Orb, 10-28), and it shouldn't answer a tick behind the buttons. Settle 0 brings its first change to tick 1, as guard and dash, with an expected 95th of about 24 to 30 ms. It's one data line and golden-neutral.
+- **The gate, because a wrong direction is worse than 17 ms:** a strike that goes sideways when you pushed up is the loss of control Orb named, and it's felt more than one tick. The 11-01 study found no cost at the shipped line, but its probe crossed in one event, and a real thumb crosses slower.
+  - **The re-run:** Controls' synthetic thumbs at settle 0 and 1, at the shipped line, adding slow crossings (the line crossed over 2, 3 and 4 ticks, straight and on a curved arc).
+  - **It passes if** direction accuracy at settle 0 is within 0.5 points of settle 1 for every thumb model.
+- **If slow thumbs fail:** an adaptive settle, 0 when the push crossed fast (it's already far out) and 1 when it crept over. Controls builds it behind the same switch. Not settle 1 everywhere: the fast majority shouldn't pay for the slow cases.
+- The capture tool checks real thumbs when it has them, and Orb's play is the last word.
+
 **Why 7.**
 - **Today the stick doesn't do what I ruled.** I said it beats a medium started at the same time, "10 against 12". That left out the thumb: from the same physical moment it lands at 15, and Y lands at 13. **At 7 with settle 1 it lands at 11, so the triangle becomes true.**
 - **Why not 6:** one tick more isn't felt the way these four are, and it costs the reads below for nothing.
