@@ -1,0 +1,41 @@
+ok   the kit packs
+ok   the kit unpacks into the game folder
+ok   the kit holds one way in and nothing else (README.txt, ocx_bench.gd, run-bench.sh)
+ok   run-bench.sh keeps its executable bit
+ok   no game beside it: the file says so
+ok   the bench ends by itself with success
+ok   a finished run starts the game twice (started 2)
+ok   the file has the build
+ok   the file has the system
+ok   the file has the processor
+ok   the file has the graphics
+ok   the file has a launch loading time
+ok   the file has the Start-to-loaded time
+ok   the file has the Start-to-control time
+ok   the file has a match loading time
+ok   the file has the as-played pass
+ok   the file has the uncapped pass
+ok   the file has frame times
+ok   the file has the 30 read
+ok   the file has the 40 read
+ok   the file has the second start
+ok   nothing in the file says it stopped
+ok   both starts timed their launch
+ok   both passes say when their slowest second began, as a match time
+ok   both starts say whether the bench's cache folder was empty, the first yes (yes, yes)
+ok   no user name, machine name or folder path in the file
+ok   the file is small (2545 bytes)
+ok   the work folder is gone
+ok   no settings file is left beside the game
+ok   the game program is unchanged
+ok   Quit at the warning: the game is not started again (started 1 time(s))
+ok   Quit at the warning: the file says it stopped
+ok   Quit at the warning: no second start in the file
+ok   Quit at the warning: Start was never chosen
+ok   Quit at the warning: the work folder is gone
+ok   Quit from the pause menu, part-way: the game is not started again (started 1 time(s))
+ok   Quit from the pause menu, part-way: the file says it stopped
+ok   Quit from the pause menu, part-way: no second start in the file
+ok   Quit from the pause menu, part-way: it quit during the match
+ok   Quit from the pause menu, part-way: the work folder is gone
+all checks passed
