@@ -116,7 +116,7 @@
   .trk .perk { color:#8fd6a0; font-size:12px; }
   .coins { color:#ffd27a; font-weight:600; white-space:nowrap; }
   #tree { margin-top:8px; font-size:13px; } #tree .lv { display:flex; gap:6px; align-items:center; padding:3px 0; border-top:1px solid var(--line); flex-wrap:wrap; } #tree .lv b { min-width:56px; }
-  #tree .br { padding:1px 8px; border:1px solid var(--line); border-radius:10px; color:var(--dim); } #tree .br.got { color:#8fd6a0; border-color:#3d6b4a; } #tree .lv.shut { opacity:.55; }
+  #tree .br { padding:1px 8px; border:1px solid var(--line); border-radius:10px; color:var(--dim); } #tree .br.got { color:#8fd6a0; border-color:#3d6b4a; } #tree .lv.shut { opacity:.7; }
   #shelfBuy { margin-top:8px; } #rivalNote b { color:var(--text); }
   .card select { margin:4px 0; max-width:100%; }
   .mini { padding:2px 8px; font-size:12px; margin:3px 4px 0 0; }
@@ -162,7 +162,7 @@
     <li><b>Coins:</b> fights pay coins, more for a harder fight. At a place the first "Dismiss all three" is free, then it costs coins; coins also buy a fourth card, or a part back from the shelf. Only 10 coins go on into the next playthrough.</li>
     <li><b>The rival</b> (R on the map, from the second playthrough): beat it and it comes back with an answer to the track you lean on most. Change your build and its answer misses.</li>
     <li><b>Transformations:</b> from the second playthrough the Dojo can open level 1. Each level then has a small tree: a Look, a Size and a Perk branch, one a Dojo visit.</li>
-    <li><b>Fighter:</b> change the hair, at base and at each transformation level. The levels stack: each one changes the level before. Under <b>Appearance</b>, choose the face, the outfit, the stance and a title; some titles are earned.</li>
+    <li><b>Fighter:</b> change the hair, at base and at each transformation level. The levels stack: each one changes the level before. Under <b>Appearance</b>, choose the skin tone and body shape, the face, the outfit, the stance and a title; some titles are earned.</li>
     <li><b>Moves:</b> press a move to see it acted out.</li>
     <li><b>Unlocks</b> (on the right): some hair options, titles and aura tints are earned by playing. "Unlock everything (preview)" opens them all if you just want to try things.</li>
     <li><b>Send feedback</b> (on the right): type your notes, then save a small file or copy the text, and send it yourself.</li>
@@ -210,7 +210,7 @@
       <div id="hairRow"><div id="strip"></div><div id="hair"></div></div>
     </div>
     <div id="lookBox" class="box">
-      <header><span><b>Appearance</b> <span class="pill look">look</span> <span class="hint">The face, the outfit, the stance and a title. A look only: it changes nothing in a fight, and any mix is yours.</span></span><span class="row" style="margin:0"><button id="bRollLook" title="The toy rolls a new face, outfit and stance; your title is kept. It does not touch the run's rolls, so fights and cards are as they would have been">Roll a new look</button></span></header>
+      <header><span><b>Appearance</b> <span class="pill look">look</span> <span class="hint">The body, the face, the outfit, the stance and a title. A look only: it changes nothing in a fight, and any mix is yours.</span></span><span class="row" style="margin:0"><button id="bRollLook" title="The toy rolls a new face, outfit and stance; your skin tone, body shape and title are kept. It does not touch the run's rolls, so fights and cards are as they would have been">Roll a new look</button></span></header>
       <div id="lookCtl"></div>
     </div>
     <div id="venueBox" class="box">
@@ -415,14 +415,14 @@
 <!-- The character toy's own catalogue: venues, tracks, parts, techniques, prices, gates and the aura-to-beam table. Data, not code. -->
 <script type="application/json" id="toy">
 {
-  "format": "orb-character-toy-catalogue", "version": 1, "toyVersion": "0.7",
+  "format": "orb-character-toy-catalogue", "version": 1, "toyVersion": "0.8",
   "note": "Every name, price, budget and gate in this block is a placeholder to react to. None of it is balance, and none of it is in the game.",
   "base": "PROTAGONIST",
   "strain": {"max": 2, "energy": 10, "note": "Game Design: a track may be carried up to two points over its budget; each point over makes that track's moves cost this many percent more energy. Past that the player makes room."},
   "starters": [0, 2, 3, 7],
   "venues": [
     {"id":"dojo","name":"Dojo","place":"Chalkline Hall","teaches":"Martial arts and transformations","tracks":["style","grabs","finisherMelee","formLooks","formLevel"]},
-    {"id":"temple","name":"Ancient temple","place":"The Still Terrace","teaches":"Auras and ranged abilities","tracks":["energy","special","signature","finisherEnergy"]},
+    {"id":"temple","name":"Ancient temple","place":"The Still Terrace","teaches":"Auras and ranged abilities","tracks":["energy","special","signature","finisherEnergy"],"glimpse":true},
     {"id":"lab","name":"High-tech training laboratory","place":"The Gauge House","teaches":"Martial arts, ranged abilities and a wildcard","tracks":["style","grabs","special","signature","finisherEnergy","finisherMelee"],"wildcard":true}
   ],
   "wildTracks": ["energy","style","grabs","special","signature","finisherEnergy","finisherMelee","formLooks"],
@@ -700,18 +700,20 @@
     "note": "Some hair options are earned in the campaign. An option listed under a reward is locked until that reward is earned; everything not listed is open from the start. Earned rewards are the campaign's record, never the fighter's, and a loaded look is never refused for holding a locked option. The pale colours (white, silver, gold) come from boss wins and never from a transformation level, so pale hair never reads as 'transformed'. Hair shapes, motions and the bright glow are opened level by level: each style's ladder shape for a level is open from the start, a second shape at each level opens on reaching level 1, and the rest of a level's shapes, its motions and the bright glow open with that level's Look branch in the transformation tree. The preview switch opens everything.",
     "rewards": [
       {"id":"u_fight1","name":"Win your first fight","when":{"wins":1},"gives":["hc_teal"]},
-      {"id":"u_boss1","name":"Beat the boss once","when":{"bosses":1},"gives":["hc_white","title_boss"],"also":"the four rare aura tints (they open anyway from playthrough 4)"},
-      {"id":"u_boss2","name":"Beat the boss twice","when":{"bosses":2},"gives":["hc_silver"],"also":"the three exotic aura tints"},
+      {"id":"u_boss1","name":"Beat the boss once","when":{"bosses":1},"gives":["hc_white","title_boss"],"also":"the rare aura pieces: shapes, behaviours, materials and tints (they open anyway from playthrough 4)"},
+      {"id":"u_boss2","name":"Beat the boss twice","when":{"bosses":2},"gives":["hc_silver"],"also":"the exotic aura pieces"},
       {"id":"u_boss3","name":"Beat the boss three times","when":{"bosses":3},"gives":["hc_gold","title_champion"]},
       {"id":"u_level1","name":"Reach transformation level 1","when":{"level":1},"gives":["hc_green"],"second":true,"also":"a second hair shape at each level"},
       {"id":"u_level2","name":"Reach transformation level 2","when":{"level":2},"gives":["hc_violet"]},
-      {"id":"u_level3","name":"Reach transformation level 3","when":{"level":3},"gives":["hc_pink","title_thrice"],"also":"the two mythic aura tints"},
+      {"id":"u_level3","name":"Reach transformation level 3","when":{"level":3},"gives":["hc_pink","title_thrice"],"also":"the mythic aura pieces"},
       {"id":"u_brink","name":"Win a fight from the brink","when":{"brink":true},"gives":["title_unbowed"]},
       {"id":"u_rival","name":"Beat the rival once","when":{"rival":1},"gives":["title_rival"]},
       {"id":"u_tree","name":"Take all three Look branches","when":{"looks":3},"gives":["title_keeper"]}
     ],
     "tints": {"note":"Game Design: aura tints open on rewards, not by the playthrough number. The common ones are open from the start; the rare with the first boss win, or anyway from playthrough 'floor' for a newcomer who has not beaten the boss; the exotic with the second boss win; the mythic at transformation level 3.",
-      "rare":{"bosses":1,"floor":4},"exotic":{"bosses":2},"mythic":{"level":3}}
+      "rare":{"bosses":1,"floor":4},"exotic":{"bosses":2},"mythic":{"level":3},
+      "pieces":"The same ladder holds for every aura piece by its tier: shapes, behaviours and materials as well as tints. Cards and mutations deal only from open tiers, and a new fighter starts with common pieces only.",
+      "glimpse":{"chance":0.2,"note":"At a place marked for it, the third card is, one visit in five, a glimpse: one piece from the next tier up. Taking it opens that piece for good."}}
   },
   "guard": {
     "note": "A check on what the toy itself picks, never on a player's own mix (the owner's decision of 2026-12-01). A random starter, and a card the toy rolls, never lands on: the words below, judged on the whole look at base and at every level. A player may still pick exactly that with the hair controls, and a loaded file is kept as it is.",
@@ -724,7 +726,17 @@
     "match": {"gold":["gold","ember","molten","coral"],"white":["moon","glacier","azure"]}
   },
   "appearance": {
-    "note": "The face, the outfit, the stance and a title. All of it is look: drawn or shown, never in a fight, and a player's own mix is theirs. Every name is a plain description and a placeholder. A random starter draws its outfit colours from this list only, and no colour in it is drawn as orange. A scar is one plain line, face paint is one stripe, and clothes carry no emblem, letter or pattern. Titles after the first four are earned (see unlocks).",
+    "note": "The face, the outfit, the stance and a title. All of it is look: drawn or shown, never in a fight, and a player's own mix is theirs. Every name is a plain description and a placeholder. A random starter draws its outfit colours from this list only, and no colour in it is drawn as orange. A scar is one plain line, face paint is one stripe, and clothes carry no emblem, letter or pattern. Legs named 'Plain' wear plain shorts. Titles after the first four are earned (see unlocks).",
+    "skins": [{"id":"skin_deep","name":"Deep","rgb":[58,36,28]},{"id":"skin_dark_brown","name":"Dark brown","rgb":[84,54,40]},{"id":"skin_brown","name":"Brown","rgb":[112,74,52]},{"id":"skin_warm_brown","name":"Warm brown","rgb":[141,92,62]},{"id":"skin_tan","name":"Tan","rgb":[172,120,84]},{"id":"skin_olive","name":"Olive","rgb":[176,138,96]},{"id":"skin_golden","name":"Golden","rgb":[200,156,108]},{"id":"skin_beige","name":"Beige","rgb":[218,178,140]},{"id":"skin_light","name":"Light","rgb":[232,196,164]},{"id":"skin_fair","name":"Very light","rgb":[243,214,190]},{"id":"skin_slate","name":"Slate","rgb":[59,69,92],"standIn":true}],
+    "shapes": [
+      {"id":"shape_slender","name":"Slender","sh":0.135,"tw":0.19,"arm":0.075,"leg":0.092,"hip":0.058},
+      {"id":"shape_lean","name":"Lean","sh":0.15,"tw":0.205,"arm":0.082,"leg":0.1,"hip":0.062},
+      {"id":"shape_medium","name":"Medium","sh":0.15,"tw":0.23,"arm":0.09,"leg":0.11,"hip":0.065},
+      {"id":"shape_broad","name":"Broad-shouldered","sh":0.172,"tw":0.245,"arm":0.1,"leg":0.114,"hip":0.066},
+      {"id":"shape_stocky","name":"Stocky","sh":0.16,"tw":0.27,"arm":0.105,"leg":0.125,"hip":0.074},
+      {"id":"shape_heavy","name":"Heavyset","sh":0.165,"tw":0.3,"arm":0.11,"leg":0.13,"hip":0.08}],
+    "bodyNote": "Skin tones run deep to light by plain colour words, with one grey that is not a human tone (the stand-in the toy used before). A body shape changes only the widths of the shoulders (sh, half the width), the trunk (tw), the arms and the legs, and how far apart the hips sit; the height is the same for all, because size belongs to the transformations. Every option is open from the start. A random starter draws evenly from the ten skin tones (never the grey stand-in) and from the six shapes, last of all, so neither steers any other pick. No tone that is not a human skin tone is added without Legal. A file with no body part keeps the grey stand-in at the medium shape.",
+    "defaults": {"body": {"skin":"skin_slate","shape":"shape_medium"}},
     "eyes": [{"id":"eyes_round","name":"Round"},{"id":"eyes_narrow","name":"Narrow"},{"id":"eyes_wide","name":"Wide"},{"id":"eyes_sharp","name":"Sharp"},{"id":"eyes_lidded","name":"Heavy-lidded"},{"id":"eyes_closed","name":"Closed"}],
     "eyeColours": [{"id":"ec_brown","name":"Brown","rgb":[120,78,48]},{"id":"ec_hazel","name":"Hazel","rgb":[146,118,60]},{"id":"ec_grey","name":"Grey","rgb":[138,148,164]},{"id":"ec_blue","name":"Blue","rgb":[72,128,214]},{"id":"ec_green","name":"Green","rgb":[70,160,96]},{"id":"ec_amber","name":"Amber","rgb":[214,150,48]},{"id":"ec_violet","name":"Violet","rgb":[150,96,208]}],
     "brows": [{"id":"brows_none","name":"None"},{"id":"brows_straight","name":"Straight"},{"id":"brows_arched","name":"Arched"},{"id":"brows_heavy","name":"Heavy"},{"id":"brows_stern","name":"Stern"}],
@@ -812,13 +824,24 @@ const ENGINE = function (CAT, TOY) {
   }
   // Aura tints open on rewards: the common ones from the start, the rare with the first boss win (or anyway from a set playthrough,
   // for a newcomer), the exotic with the second boss win, the mythic at level 3. With no run given, everything the tier allows is open.
-  function tintOpen(run, pal) {
-    const TI = TOY.unlocks.tints, won = run ? run.history.filter((e) => e.boss === 'won').length : 0; if (!run || run.preview || pal.tier === 'common') return true;
-    if (pal.tier === 'rare') return won >= TI.rare.bosses || run.playthrough >= TI.rare.floor;
-    if (pal.tier === 'exotic') return won >= TI.exotic.bosses;
+  function tierOpen(run, tier) {
+    const TI = TOY.unlocks.tints, won = run ? run.history.filter((e) => e.boss === 'won').length : 0; if (!run || run.preview || tier === 'common') return true;
+    if (tier === 'rare') return won >= TI.rare.bosses || run.playthrough >= TI.rare.floor;
+    if (tier === 'exotic') return won >= TI.exotic.bosses;
     return run.level >= TI.mythic.level || TOY.unlocks.rewards.some((u) => u.when.level >= TI.mythic.level && run.unlocked.includes(u.id));      // like the colour that reward gives, they stay open once earned
   }
-  const menuOf = (k, tier, run) => (k === 'palette' && run ? MENUS[k].filter((e) => tintOpen(run, e)) : allowed(MENUS[k], tier));
+  // Every aura piece follows that ladder by its own tier (Game Design): a shape, a behaviour, a material or a tint. A piece taken as a glimpse is open for good.
+  const pieceOpen = (run, k, e) => tierOpen(run, e.tier) || !!(run && run.glimpsed && run.glimpsed.includes(k + ':' + e.id));
+  const tintOpen = (run, pal) => pieceOpen(run, 'palette', pal);
+  const menuOf = (k, tier, run) => (run ? MENUS[k].filter((e) => pieceOpen(run, k, e)) : allowed(MENUS[k], tier));
+  const sliderTier = (run) => (!tierOpen(run, 'rare') ? 0 : !tierOpen(run, 'exotic') ? 1 : !tierOpen(run, 'mythic') ? 2 : 3);      // how far the sliders may range: as far as the tiers are open in order
+  function commonOnly(r) {            // a new fighter's aura holds common pieces only: a rarer piece in the preset is stood in for by a common one, the same one each time
+    r.layers.forEach((L, li) => {
+      for (const k of Object.keys(MENUS)) { const e = byId(MENUS[k], L[k]); if (e.tier !== 'common') { const cs = MENUS[k].filter((x) => x.tier === 'common'); L[k] = cs[(MENUS[k].indexOf(e) + li) % cs.length].id; } }
+      for (const s of CAT.sliders) { const [lo, hi] = rangeOf(s, 0); if (lo !== null && L.sliders[s.id] !== undefined) L.sliders[s.id] = +clamp(L.sliders[s.id], lo, hi).toFixed(2); }
+    });
+    return r;
+  }
   function newLayer(seed) {
     const sliders = {}; for (const s of CAT.sliders) sliders[s.id] = s.def;
     return { shape: 'shell', behaviour: 'hug', material: 'glow', palette: 'azure', seed: seed || 7, sliders };
@@ -1070,9 +1093,20 @@ const ENGINE = function (CAT, TOY) {
   }
 
   // --- Energy look, transformation looks and the transformation level. ---
-  const tierOf = (run) => Math.min(TIERS.length - 1, run.playthrough);     // later playthroughs reach rarer energy pieces
+  const TIER_NEXT = ['rare', 'exotic', 'mythic'];
+  function genGlimpse(N, R) {        // one piece from the next tier up, on one layer. Taking the card opens that piece for good
+    const run = N.run, f = N.fighter, next = TIER_NEXT.find((tr) => !tierOpen(run, tr)); if (!next) return null;
+    const kinds = Object.keys(MENUS).filter((k) => MENUS[k].some((e) => e.tier === next && !pieceOpen(run, k, e))); if (!kinds.length) return null;
+    const before = copy(recipeOf(f)), r = recipeOf(f), k = one(R, kinds), e = one(R, MENUS[k].filter((x) => x.tier === next && !pieceOpen(run, k, x))), L = one(R, r.layers);
+    L[k] = e.id; run.glimpsed.push(k + ':' + e.id);
+    const lines = recipeDiff(before, recipeOf(f)); if (!lines.length) return null;
+    const b0 = beamWords(f); deriveBeam(f); const b1 = beamWords(f);
+    lines.push(f.beamFrom !== 'aura' ? 'Beam: pinned, so only its look changes' : b0 !== b1 ? `Beam: ${b0} → ${b1}` : 'Beam: the same shape, with the new look');
+    lines.push(`A glimpse: one piece from the ${next} tier, ahead of its reward. Taking it opens this ${MENU_WORD[k]} for good`);
+    return { track: 'energy', kind: 'glimpse', title: `A glimpse of the ${next} tier: ${low(e.name)}`, lines, note: '' };
+  }
   function genEnergy(N, R) {
-    const f = N.fighter, tier = tierOf(N.run), before = copy(recipeOf(f)), r = recipeOf(f), info = {};
+    const f = N.fighter, tier = sliderTier(N.run), before = copy(recipeOf(f)), r = recipeOf(f), info = {};
     const kinds = ['mutate', 'mutate', 'swap', 'swap', 'swap']; if (r.layers.length < 4) kinds.push('layer');
     const kind = one(R, kinds); let title;
     if (kind === 'mutate') { setRecipe(f, mutate(r, tier, R, info, N.run)); title = 'A small mutation of your energy'; }
@@ -1314,11 +1348,11 @@ const ENGINE = function (CAT, TOY) {
   // --- Appearance: the face, the outfit, the stance and a title. All of it is look: drawn or shown, never in a fight.
   //     A player's own picks are always taken; only a title still to be earned is refused, with its reason. ---
   const AP = TOY.appearance;
-  const AP_KEYS = { face: { eyes: AP.eyes, eyeColour: AP.eyeColours, brows: AP.brows, mouth: AP.mouths, mark: AP.marks }, outfit: { top: AP.tops, legs: AP.legs, extra: AP.extras, main: AP.colours, trim: AP.colours }, stance: { pick: AP.stances }, nameplate: { title: AP.titles } };
+  const AP_KEYS = { body: { skin: AP.skins, shape: AP.shapes }, face: { eyes: AP.eyes, eyeColour: AP.eyeColours, brows: AP.brows, mouth: AP.mouths, mark: AP.marks }, outfit: { top: AP.tops, legs: AP.legs, extra: AP.extras, main: AP.colours, trim: AP.colours }, stance: { pick: AP.stances }, nameplate: { title: AP.titles } };
   function fitAppearance(parts, base) {      // keep each part inside the catalogue; anything unknown or missing falls back to what the fighter had
     const out = {};
     for (const part in AP_KEYS) { const src = (parts && parts[part] && typeof parts[part] === 'object') ? parts[part] : {}, was = (base && base[part]) || {}; out[part] = { v: 1 };
-      for (const k in AP_KEYS[part]) out[part][k] = known(AP_KEYS[part][k], src[k]) ? src[k] : known(AP_KEYS[part][k], was[k]) ? was[k] : AP_KEYS[part][k][0].id; }
+      for (const k in AP_KEYS[part]) out[part][k] = known(AP_KEYS[part][k], src[k]) ? src[k] : known(AP_KEYS[part][k], was[k]) ? was[k] : (AP.defaults[part] && AP.defaults[part][k]) || AP_KEYS[part][k][0].id; }
     return out;
   }
   function rollAppearance(R) {       // the toy's own roll: a plain mark and no extra half the time, trim apart from the main colour, and never a title
@@ -1326,11 +1360,12 @@ const ENGINE = function (CAT, TOY) {
     out.face = { v: 1, eyes: one(R, AP.eyes).id, eyeColour: one(R, AP.eyeColours).id, brows: one(R, AP.brows).id, mouth: one(R, AP.mouths).id, mark: sometimes(AP.marks) };
     const main = one(R, AP.colours).id; out.outfit = { v: 1, top: one(R, AP.tops).id, legs: one(R, AP.legs).id, extra: sometimes(AP.extras), main, trim: one(R, AP.colours.filter((c) => c.id !== main)).id };
     out.stance = { v: 1, pick: one(R, AP.stances).id }; out.nameplate = { v: 1, title: AP.titles[0].id };
+    out.body = { v: 1, skin: one(R, AP.skins.filter((x) => !x.standIn)).id, shape: one(R, AP.shapes).id };      // drawn last, so a seed's face, outfit and stance are what they were; evenly from each list
     return out;
   }
   // Where each part is kept in the look: the face and the outfit under the landed look profile's own names, the stance under
   // its "poses", and the title under a key of the toy's own (the profile lets those through when they start with an underscore).
-  const AP_STORE = { face: 'face', outfit: 'outfit', stance: 'poses', nameplate: '_nameplate' };
+  const AP_STORE = { body: 'body', face: 'face', outfit: 'outfit', stance: 'poses', nameplate: '_nameplate' };
   const readAppearance = (P) => { const o = {}; for (const part in AP_STORE) o[part] = P && typeof P === 'object' ? P[AP_STORE[part]] : undefined; return o; };
   const writeAppearance = (f, a) => { for (const part in AP_STORE) f.look.parts[AP_STORE[part]] = a[part]; };
   const appearanceOf = (f) => readAppearance(f.look.parts);
@@ -1341,14 +1376,15 @@ const ENGINE = function (CAT, TOY) {
     cur[key] = id; return { ok: true };
   }
   function rerollAppearance(S) {     // "Roll a new look": from a small stream made from the seed and the look worn now, so the run's own stream is untouched and fights and cards stay as they would have been
-    const cur = appearanceOf(S.fighter), str = JSON.stringify(cur); let hsh = S.run.seed >>> 0; for (let i = 0; i < str.length; i++) hsh = Math.imul(hsh ^ str.charCodeAt(i), 16777619) >>> 0;
-    const A = { rng: seedOf(hsh), draws: 0 }; let a = rollAppearance(() => draw(A)); a.nameplate = cur.nameplate;
-    for (let g = 0; g < 4 && JSON.stringify(a) === str; g++) { a = rollAppearance(() => draw(A)); a.nameplate = cur.nameplate; }      // a roll that lands on the same look is rolled again
+    const cur = appearanceOf(S.fighter), sig = (a) => JSON.stringify({ face: a.face, outfit: a.outfit, stance: a.stance, nameplate: a.nameplate }), str = sig(cur); let hsh = S.run.seed >>> 0;      // the body is left out: tone and shape never steer another pick for (let i = 0; i < str.length; i++) hsh = Math.imul(hsh ^ str.charCodeAt(i), 16777619) >>> 0;
+    const A = { rng: seedOf(hsh), draws: 0 }; let a = rollAppearance(() => draw(A)); a.nameplate = cur.nameplate; a.body = cur.body;      // the title and the body are the player's own: a new look is a new face, outfit and stance
+    for (let g = 0; g < 4 && sig(a) === str; g++) { a = rollAppearance(() => draw(A)); a.nameplate = cur.nameplate; a.body = cur.body; }      // a roll that lands on the same look is rolled again
     writeAppearance(S.fighter, a);
   }
   function appearanceWords(f) {
     const a = appearanceOf(f), nm = (list, id) => byId(list, id).name, none = (list, id) => id === list[0].id;
     return {
+      body: `${nm(AP.skins, a.body.skin)} skin, ${low(nm(AP.shapes, a.body.shape))}`,
       face: `${nm(AP.eyes, a.face.eyes)}${a.face.eyes === 'eyes_closed' ? '' : ', ' + low(nm(AP.eyeColours, a.face.eyeColour))} eyes; brows: ${low(nm(AP.brows, a.face.brows))}; mouth: ${low(nm(AP.mouths, a.face.mouth))}` + (none(AP.marks, a.face.mark) ? '' : `; ${low(nm(AP.marks, a.face.mark))}`),
       outfit: `${nm(AP.tops, a.outfit.top)}; legs: ${low(nm(AP.legs, a.outfit.legs))}` + (none(AP.extras, a.outfit.extra) ? '' : `; ${low(nm(AP.extras, a.outfit.extra))}`) + (none(AP.tops, a.outfit.top) && none(AP.legs, a.outfit.legs) && none(AP.extras, a.outfit.extra) ? '' : `. ${nm(AP.colours, a.outfit.main)} with ${low(nm(AP.colours, a.outfit.trim))} trim`),
       stance: nm(AP.stances, a.stance.pick), title: nm(AP.titles, a.nameplate.title) };
@@ -1427,10 +1463,10 @@ const ENGINE = function (CAT, TOY) {
   // --- A run: the fighter, and the campaign's own record of it (kept apart: the level, the shelf, the route and the history are not the fighter's). ---
   const CP = TOY.campaign;
   function newRun(seed) {
-    const run = { seed: seed >>> 0, rng: seedOf(seed), draws: 0, playthrough: 1, feat: false, featRule: CP.featRules[0].id, bossWon: false, brinkWon: false, level: 0, dismissals: 0, taken: [], shelf: [], history: [], map: null, unlocked: [], preview: false, coins: 0, looks: [false, false, false], rival: { counters: [], beaten: 0 }, feedback: { name: '', notes: [] } };
+    const run = { seed: seed >>> 0, rng: seedOf(seed), draws: 0, playthrough: 1, feat: false, featRule: CP.featRules[0].id, bossWon: false, brinkWon: false, level: 0, dismissals: 0, taken: [], shelf: [], history: [], map: null, unlocked: [], preview: false, coins: 0, looks: [false, false, false], rival: { counters: [], beaten: 0 }, glimpsed: [], feedback: { name: '', notes: [] } };
     const R = () => draw(run); for (let i = 0; i < 4; i++) R();
     const levels = [];
-    const recipe = clean(CAT.presets[one(R, TOY.starters)]);
+    const recipe = commonOnly(clean(CAT.presets[one(R, TOY.starters)]));
     for (let lv = 1; lv <= T.formLevel.max; lv++) {
       const freeA = FL.aura.filter((x) => !levels.some((l) => l.aura === x.id)), freeL = FL.layers.filter((x) => !levels.some((l) => l.layers.includes(x.id)));
       levels.push({ level: lv, aura: one(R, freeA).id, layers: [one(R, freeL).id] });
@@ -1453,14 +1489,18 @@ const ENGINE = function (CAT, TOY) {
   }
   // Dealing cards: from a list of tracks, some number of cards. Draws from the run's stream. A card is the toy's roll, so one that would newly land on the linted look is drawn again.
   function deal(S, tag, tracks, count, opts) {
-    opts = opts || {}; const R = () => draw(S.run), cards = [];
+    opts = opts || {}; const R = () => draw(S.run), cards = []; let glimpseAsked = false;
     const fresh = () => ({ fighter: copy(S.fighter), run: copy(S.run) });
-    const done = (N, d, extra) => Object.assign({ venue: tag, next: { fighter: N.fighter, level: N.run.level, shelf: N.run.shelf, looks: N.run.looks } }, d, extra || {});
+    const done = (N, d, extra) => Object.assign({ venue: tag, next: { fighter: N.fighter, level: N.run.level, shelf: N.run.shelf, looks: N.run.looks, glimpsed: N.run.glimpsed } }, d, extra || {});
     const keyOf = (d) => d.title + '|' + d.lines.join('|'), overNow = (N) => BUILD.reduce((a, tid) => Math.max(a, overOf(N.fighter, tid)), 0);
     if (opts.level && canUnlock(S.run)) { const N = fresh(); cards.push(done(N, genFormLevel(N))); }
     if (opts.tree) for (let g = 0; g < 4; g++) { const N = fresh(), d = genTree(N, R); if (!d) break; if (addsHit(S.fighter, N.fighter)) continue; cards.push(done(N, d, { key: keyOf(d), over: overNow(N) })); break; }      // the place that teaches transformations deals one branch of the tree a visit
     for (let guard = 0; cards.length < count && guard < 90; guard++) {
       const N = fresh(); let d = null, extra = null;
+      if (opts.glimpse && cards.length === count - 1 && !glimpseAsked) {      // the place's third card: one visit in five it is a glimpse of the next tier
+        glimpseAsked = true;
+        if (R() < TOY.unlocks.tints.glimpse.chance) { const G = fresh(), gd = genGlimpse(G, R); if (gd && !addsHit(S.fighter, G.fighter)) { cards.push(done(G, gd, { key: keyOf(gd), over: overNow(G), glimpse: true })); continue; } }
+      }
       if (opts.wildcard && cards.length === count - 1) {
         if (R() < 0.5) { d = gen(one(R, TOY.wildTracks), N, R); extra = { wild: 'Wildcard: from any track' }; }
         else {
@@ -1481,7 +1521,7 @@ const ENGINE = function (CAT, TOY) {
   function offer(S, venueId) {       // three cards from a place. A dismiss simply calls it again.
     const v = byId(TOY.venues, venueId), R = () => draw(S.run);
     for (let i = TOY.venues.indexOf(v); i > 0; i--) R();      // each place starts from its own point in the stream, so two places never open on the same cards
-    return deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 3, { level: v.tracks.includes('formLevel'), tree: v.tracks.includes('formLevel'), wildcard: !!v.wildcard });
+    return deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 3, { level: v.tracks.includes('formLevel'), tree: v.tracks.includes('formLevel'), wildcard: !!v.wildcard, glimpse: !!v.glimpse });
   }
   function offerAgain(S, venueId, four) {      // the place deals again; if a fourth card was bought at this stop, there are four again
     const cs = offer(S, venueId); if (!four) return cs;
@@ -1490,7 +1530,7 @@ const ENGINE = function (CAT, TOY) {
   const canTake = (card) => fits(card.next.fighter);
   function take(S, card) {
     if (!canTake(card)) return false;
-    const name = S.fighter.name; S.fighter = copy(card.next.fighter); S.fighter.name = name; S.run.level = card.next.level; S.run.shelf = copy(card.next.shelf); if (card.next.looks) S.run.looks = copy(card.next.looks);
+    const name = S.fighter.name; S.fighter = copy(card.next.fighter); S.fighter.name = name; S.run.level = card.next.level; S.run.shelf = copy(card.next.shelf); if (card.next.looks) S.run.looks = copy(card.next.looks); if (card.next.glimpsed) S.run.glimpsed = copy(card.next.glimpsed);
     S.run.taken.push({ venue: card.venue, title: card.title }); earn(S); return true;
   }
   // --- The purse (Game Design): coins are won in fights and buy choices at a place on the route. Outside the route, "Try a place" is practice and costs nothing. ---
@@ -1624,7 +1664,7 @@ const ENGINE = function (CAT, TOY) {
     const use = (tid) => `${costOf(f, tid)} of ${budgetOf(tid)}`;
     rows.push({ id: 'energy', name: T.energy.name, file: 'look', key: JSON.stringify(r), text: r.layers.map((L, i) => `${i + 1}. ${layerWords(L)}`).join(' · ') });
     rows.push({ id: 'hair', name: H.name, file: 'look', text: hairWords(f) });
-    const aw = appearanceWords(f); rows.push({ id: 'face', name: 'Face', file: 'look', text: aw.face }); rows.push({ id: 'outfit', name: 'Outfit', file: 'look', text: aw.outfit }); rows.push({ id: 'stance', name: 'Stance and title', file: 'look', text: aw.stance + '. ' + (appearanceOf(f).nameplate.title === AP.titles[0].id ? 'No title' : 'Title: ' + aw.title) });
+    const aw = appearanceWords(f); rows.push({ id: 'body', name: 'Body', file: 'look', text: aw.body }); rows.push({ id: 'face', name: 'Face', file: 'look', text: aw.face }); rows.push({ id: 'outfit', name: 'Outfit', file: 'look', text: aw.outfit }); rows.push({ id: 'stance', name: 'Stance and title', file: 'look', text: aw.stance + '. ' + (appearanceOf(f).nameplate.title === AP.titles[0].id ? 'No title' : 'Title: ' + aw.title) });
     rows.push({ id: 'beam', name: 'Beam', file: 'build', text: `${beamWords(f)}: ${byId(TOY.beam.families, pk.beam).about}. ${f.beamFrom === 'aura' ? 'Follows the aura' : 'Pinned'}` });
     const tb = f.build.tune.size.table;
     rows.push({ id: 'style', track: 'style', name: T.style.name, file: 'build', key: JSON.stringify(pk.style), text: styleWords(pk.style), sample: styleString(pk.style, 5), use: use('style'), strain: strainWords(f, 'style'), perk: perkWords(f, 'style') });
@@ -1719,7 +1759,7 @@ const ENGINE = function (CAT, TOY) {
   }
   function readLook(f, lk) {         // lay a loaded look over a fighter. Nothing in a look is refused: an unknown piece falls back
     const P = (lk && typeof lk === 'object' && lk.parts && typeof lk.parts === 'object') ? lk.parts : {};
-    writeAppearance(f, fitAppearance(readAppearance(P), appearanceOf(f)));
+    writeAppearance(f, fitAppearance(readAppearance(P), Object.assign({}, appearanceOf(f), { body: AP.defaults.body })));      // a file with no body, or a broken one, keeps the grey stand-in at the medium shape: an earlier fighter looks as it did
     if (lk && typeof lk.id === 'string' && /^lp_[0-9a-f]{8}$/.test(lk.id)) f.look.id = lk.id;
     try { setRecipe(f, clean(P.energy)); } catch (e) { /* the starter stays */ }
     if (P.hair && typeof P.hair === 'object') { try { f.look.parts.hair = fitHair(P.hair); } catch (e) { /* the starter stays */ } }
@@ -1784,6 +1824,7 @@ const ENGINE = function (CAT, TOY) {
       run.unlocked = Array.isArray(t.unlocked) ? [...new Set(t.unlocked.filter((id) => UN.some((u) => u.id === id)))] : []; run.preview = t.preview === true;
       run.coins = whole(t.coins) ? clamp(t.coins, 0, 999) : 0;
       run.looks = [0, 1, 2].map((i) => (Array.isArray(t.looks) ? t.looks[i] === true : i < run.level));      // an earlier toy's file could change every reached level's look, so those branches count as taken
+      run.glimpsed = [...new Set((Array.isArray(t.glimpsed) ? t.glimpsed : []).filter((x) => typeof x === 'string' && Object.keys(MENUS).some((k) => x.startsWith(k + ':') && known(MENUS[k], x.slice(k.length + 1)))))].slice(0, 60);
       const rv = (t.rival && typeof t.rival === 'object') ? t.rival : {};
       run.rival = { counters: (Array.isArray(rv.counters) ? rv.counters : []).filter((x) => BUILD.includes(x)).slice(-RIV.keep), beaten: whole(rv.beaten) && rv.beaten >= 0 ? Math.min(rv.beaten, 9999) : 0 };
       run.feedback = { name: '', notes: [] };      // notes and a nickname in a file are a note to the toy's maker, not part of a fighter: a loaded file's are never read back in
@@ -1815,7 +1856,7 @@ const ENGINE = function (CAT, TOY) {
 
   return { TOY, CAT, T, BUILD, FRAMED, byId, copy, newRun, offer, deal, take, canTake, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked,
     costOf, budgetOf, overOf, spendOf, fits, roomOptions, makeRoom, putBack, shelfWords, exportState, importState, validateBuild, styleString, clean, draw, recipeOf, levelsOf, settle, openLevels,
-    hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName, isOpen, lockOf, lockedWhy, earn, unlockList, optionName, feedbackFile, feedbackText, feedbackLimits: FB, bossesWon, reroll, shutAt, openAt, treeOf, choosePerk, offerAgain, appearanceOf, setAppearance, rerollAppearance, appearanceWords, fullName, fitAppearance, tintOpen, drawnHair, perkWords, heaviest, rivalWords, dismissPrice, walkAway, fourth, fourthPrice, shelfPrice, atPlace, mendBuild,
+    hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName, isOpen, lockOf, lockedWhy, earn, unlockList, optionName, feedbackFile, feedbackText, feedbackLimits: FB, bossesWon, reroll, shutAt, openAt, treeOf, choosePerk, offerAgain, appearanceOf, setAppearance, rerollAppearance, appearanceWords, fullName, fitAppearance, tintOpen, tierOpen, pieceOpen, drawnHair, perkWords, heaviest, rivalWords, dismissPrice, walkAway, fourth, fourthPrice, shelfPrice, atPlace, mendBuild,
     newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
 };
 </script>
@@ -1849,18 +1890,19 @@ float capsuleDist(vec2 p, vec2 a, vec2 b, float r){ vec2 ab = b - a; float t = c
 float softMin(float a, float b, float k){ float s = k * .3607; return min(a, b) - s * log(1. + exp(-abs(a - b) / s)); }
 // the plain stand-in figure: a head, a body, two arms, two legs
 // CHARACTER TOY CHANGE: the arms follow the stance. uArmL and uArmR give each arm's elbow, then its hand; squared up, they are the plain figure's straight arms.
-uniform vec4 uArmL, uArmR;
-float figureArms(vec2 p, vec4 aL, vec4 aR){
+// and its widths follow the body's shape. uBody: half the shoulders' width, half the trunk's, half an arm's, half a leg's. uHip: how far from the middle each hip sits.
+uniform vec4 uArmL, uArmR, uBody; uniform float uHip;
+float figureArms(vec2 p, vec4 aL, vec4 aR, vec4 b, float hip){
   float d = length(p - vec2(0., .44)) - .105;
-  d = softMin(d, capsuleDist(p, vec2(0., .27), vec2(0., -.02), .115), .05);
-  d = softMin(d, min(capsuleDist(p, vec2(-.15, .27), aL.xy, .045), capsuleDist(p, aL.xy, aL.zw, .045)), .04);
-  d = softMin(d, min(capsuleDist(p, vec2(.15, .27), aR.xy, .045), capsuleDist(p, aR.xy, aR.zw, .045)), .04);
+  d = softMin(d, capsuleDist(p, vec2(0., .27), vec2(0., -.02), b.y), .05);
+  d = softMin(d, min(capsuleDist(p, vec2(-b.x, .27), aL.xy, b.z), capsuleDist(p, aL.xy, aL.zw, b.z)), .04);
+  d = softMin(d, min(capsuleDist(p, vec2(b.x, .27), aR.xy, b.z), capsuleDist(p, aR.xy, aR.zw, b.z)), .04);
   p.x = abs(p.x);
-  d = softMin(d, capsuleDist(p, vec2(.065, -.08), vec2(.11, -.52), .055), .04);
+  d = softMin(d, capsuleDist(p, vec2(hip, -.08), vec2(hip + .045, -.52), b.w), .04);
   return d;
 }
-float figure(vec2 p){ return figureArms(p, uArmL, uArmR); }      // the large figure, in the fighter's stance
-float figurePlain(vec2 p){ return figureArms(p, vec4(-.205, .12, -.26, -.03), vec4(.205, .12, .26, -.03)); }      // the small one firing the beam keeps the plain arms, and its own firing arm
+float figure(vec2 p){ return figureArms(p, uArmL, uArmR, uBody, uHip); }      // the large figure, in the fighter's stance and shape
+float figurePlain(vec2 p){ return figureArms(p, vec4(-.205, .12, -.26, -.03), vec4(.205, .12, .26, -.03), vec4(.15, .115, .045, .055), .065); }      // the small one firing the beam keeps the plain arms, and its own firing arm
 // three panels in one picture: 0 the aura (left half), 1 the beam (top right), 2 the blast (bottom right)
 int panelOf(vec2 uv){ return uv.x < .5 ? 0 : (uv.y >= .5 ? 1 : 2); }
 vec2 localOf(vec2 uv, int pn){
@@ -2440,7 +2482,7 @@ function renderLadder() {
 let hairTarget = 0;
 const thumbs = [];
 // Appearance: the face, the outfit, the stance and a title. Every pick is taken; a title still to be earned shows a padlock and says how it is earned.
-const LOOK_ROWS = [['Face', 'face', [['eyes', 'Eyes', 'eyes'], ['eyeColour', 'Eye colour', 'eyeColours'], ['brows', 'Brows', 'brows'], ['mouth', 'Mouth', 'mouths'], ['mark', 'Face mark', 'marks']]],
+const LOOK_ROWS = [['Body', 'body', [['skin', 'Skin tone', 'skins'], ['shape', 'Body shape', 'shapes']]], ['Face', 'face', [['eyes', 'Eyes', 'eyes'], ['eyeColour', 'Eye colour', 'eyeColours'], ['brows', 'Brows', 'brows'], ['mouth', 'Mouth', 'mouths'], ['mark', 'Face mark', 'marks']]],
   ['Outfit', 'outfit', [['top', 'Top', 'tops'], ['legs', 'Legs', 'legs'], ['extra', 'Extra', 'extras'], ['main', 'Main colour', 'colours'], ['trim', 'Trim colour', 'colours']]],
   ['Stance and title', 'stance', [['pick', 'Stance', 'stances']]], [null, 'nameplate', [['title', 'Title', 'titles']]]];
 function renderLook() {
@@ -2739,8 +2781,8 @@ function drawBody() {
   const v = shown(), asp = cw / ch, s = FIG.s * figS, oy = FIG.y + FIG.feet * FIG.s * (figS - 1), U = ch * s / 2;
   const X = (fx) => ((FIG.x + fx * s) / (2 * asp) + 0.25) * cw, Y = (fy) => (1 - ((oy + fy * s) / 2 + 0.5)) * ch;
   const hr = E.hairAt(v.fighter, v.level); hr.room = (1 - oy) / s - 0.455;      // how far above the head's centre the panel reaches
-  const ap = E.appearanceOf(v.fighter), arms = armsOf(ap), at = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-  hairPaint(g, X, Y, U, hr, time, 'back'); bodyPaint(g, X, Y, U, true, ap);
+  const ap = E.appearanceOf(v.fighter), arms = armsOf(ap), at = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], sp = shapeOf(ap), kx = sp.tw / 0.23, dxs = sp.sh - 0.15;
+  hairPaint(g, X, Y, U, hr, time, 'back'); bodyPaint(g, X, Y, U, true, ap, 'base');      // the forearms come later, over the pieces a level puts on the chest
   const line = (pts, w) => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.lineWidth = w * U; g.stroke(); };
   g.lineCap = 'round'; g.lineJoin = 'round';
 
@@ -2753,109 +2795,134 @@ function drawBody() {
     g.fillStyle = c; g.fill(); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 0.004 * U; g.stroke();
     g.beginPath(); g.moveTo(X(bx), Y(by)); g.lineTo(X(mx - dy * wid), Y(my + dx * wid)); g.lineTo(X(bx + dx * len), Y(by + dy * len)); g.closePath(); g.fillStyle = 'rgba(255,255,255,.22)'; g.fill();
   };
-  for (let lv = 1; lv <= v.level; lv++) for (const id of E.levelsOf(v.fighter)[lv - 1].layers) {
+  for (const pass of ['chest', 'arms']) {      // chest and head pieces first, then the forearms, then the pieces the arms carry: folded arms lie over the chest pieces
+   if (pass === 'arms') { g.shadowBlur = 0; bodyPaint(g, X, Y, U, true, ap, 'forearms'); g.lineCap = 'round'; g.lineJoin = 'round'; }
+   for (let lv = 1; lv <= v.level; lv++) for (const id of E.levelsOf(v.fighter)[lv - 1].layers) {
+    if ((pass === 'arms') !== (id === 'form_layer_ki_limbs' || id === 'form_layer_crystals_arms' || id === 'form_layer_crystals_shoulders')) continue;      // shoulder crystals too, so raised fists do not hide them
     const c = col(0.1 + 0.2 * lv, 0.7); g.strokeStyle = c; g.fillStyle = c; g.shadowColor = c; g.shadowBlur = 0.03 * U;
     if (id === 'form_layer_marks') { line([[-0.07, 0.24], [0, 0.13], [0.07, 0.24]], 0.014); line([[0, 0.13], [0, 0.03]], 0.012); for (const a of arms) line([at(a.S, a.E, 0.47), at(a.S, a.E, 0.73)], 0.014); }
-    else if (id === 'form_layer_ki_limbs') { for (const a of arms) line([at(a.E, a.H, 0.15), at(a.E, a.H, 0.85)], 0.036); for (const sx of [-1, 1]) line([[sx * 0.085, -0.3], [sx * 0.105, -0.46]], 0.042); }      // the forearm pieces follow the stance
+    else if (id === 'form_layer_ki_limbs') { for (const a of arms) line([at(a.E, a.H, 0.15), at(a.E, a.H, 0.85)], 0.036); for (const sx of [-1, 1]) line([[sx * (sp.hip + 0.02), -0.3], [sx * (sp.hip + 0.04), -0.46]], 0.042 * sp.leg / 0.11); }      // the forearm pieces follow the stance, the shin pieces the body's shape
     else if (id === 'form_layer_ki_chest') {
-      g.beginPath(); [[-0.105, 0.31], [0.105, 0.31], [0.09, 0.13], [0, 0.06], [-0.09, 0.13]].forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.closePath();
+      g.beginPath(); [[-0.105, 0.31], [0.105, 0.31], [0.09, 0.13], [0, 0.06], [-0.09, 0.13]].forEach((q, i) => (i ? g.lineTo(X(q[0] * kx), Y(q[1])) : g.moveTo(X(q[0] * kx), Y(q[1])))); g.closePath();
       g.fillStyle = col(0.1 + 0.2 * lv, 0.3); g.fill(); g.lineWidth = 0.009 * U; g.stroke(); line([[0, 0.31], [0, 0.07]], 0.006);
-      for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(X(sx * 0.16), Y(0.3), 0.055 * U, 0.03 * U, sx * 0.35, 0, 6.2832); g.fillStyle = col(0.1 + 0.2 * lv, 0.34); g.fill(); g.stroke(); }
+      for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(X(sx * (0.16 + dxs)), Y(0.3), 0.055 * U, 0.03 * U, sx * 0.35, 0, 6.2832); g.fillStyle = col(0.1 + 0.2 * lv, 0.34); g.fill(); g.stroke(); }
     }
-    else if (id === 'form_layer_crystals_shoulders') { g.shadowBlur = 0.015 * U; for (const sx of [-1, 1]) { const a0 = sx > 0 ? 0.95 : 3.1416 - 0.95; kite(sx * 0.15, 0.3, a0, 0.11, 0.016, c); kite(sx * 0.18, 0.28, a0 - sx * 0.45, 0.075, 0.013, c); kite(sx * 0.12, 0.31, a0 + sx * 0.4, 0.06, 0.011, c); } }
+    else if (id === 'form_layer_crystals_shoulders') { g.shadowBlur = 0.015 * U; for (const sx of [-1, 1]) { const a0 = sx > 0 ? 0.95 : 3.1416 - 0.95; kite(sx * (0.15 + dxs), 0.3, a0, 0.11, 0.016, c); kite(sx * (0.18 + dxs), 0.28, a0 - sx * 0.45, 0.075, 0.013, c); kite(sx * (0.12 + dxs), 0.31, a0 + sx * 0.4, 0.06, 0.011, c); } }
     else if (id === 'form_layer_crystals_arms') { g.shadowBlur = 0.015 * U; for (const a of arms) { const q1 = at(a.S, a.E, 0.9), q2 = at(a.E, a.H, 0.4), q3 = at(a.E, a.H, 0.8), out = (q) => Math.atan2(q[1] - 0.1, q[0]) + 0.25 * Math.sign(q[0] || 1);      // each shard grows away from the trunk, wherever the stance puts the arm
         kite(q1[0], q1[1], out(q1), 0.065, 0.011, c); kite(q2[0], q2[1], out(q2), 0.075, 0.012, c); kite(q3[0], q3[1], out(q3), 0.055, 0.01, c); } }
     else if (id === 'form_layer_crystal_brow') { g.shadowBlur = 0.02 * U; kite(0, 0.49, 1.5708, 0.07, 0.014, c); }
     else if (id === 'form_layer_eyes') { const es = EYE_SHAPES[ap.face.eyes] === undefined ? EYE_SHAPES.eyes_round : EYE_SHAPES[ap.face.eyes];      // the light takes the shape of the fighter's own eyes
       for (const sx of [-1, 1]) { g.beginPath(); if (!es) { g.moveTo(X(sx * 0.038 - 0.016), Y(0.454)); g.quadraticCurveTo(X(sx * 0.038), Y(0.443), X(sx * 0.038 + 0.016), Y(0.454)); g.lineWidth = 0.008 * U; g.stroke(); } else { g.ellipse(X(sx * 0.038), Y(0.452), es[0] * 0.82 * U, es[1] * 0.82 * U, -sx * es[2], ap.face.eyes === 'eyes_lidded' ? 0 : 0, ap.face.eyes === 'eyes_lidded' ? Math.PI : 6.2832); g.fill(); } } }
-    else if (id === 'form_layer_mantle') { g.beginPath(); g.moveTo(X(-0.25), Y(0.17)); g.quadraticCurveTo(X(-0.2), Y(0.33), X(0), Y(0.34)); g.quadraticCurveTo(X(0.2), Y(0.33), X(0.25), Y(0.17)); g.lineWidth = 0.035 * U; g.stroke(); }
+    else if (id === 'form_layer_mantle') { g.beginPath(); g.moveTo(X(-0.25 - dxs), Y(0.17)); g.quadraticCurveTo(X(-0.2 - dxs), Y(0.33), X(0), Y(0.34)); g.quadraticCurveTo(X(0.2 + dxs), Y(0.33), X(0.25 + dxs), Y(0.17)); g.lineWidth = 0.035 * U; g.stroke(); }
     else if (id === 'form_layer_halo') { for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(X(0), Y(0.47), 0.2 * U, -2.9 + k * 0.56, -2.9 + k * 0.56 + 0.4); g.lineWidth = 0.02 * U; g.stroke(); } }
+   }
   }
   g.shadowBlur = 0;
-  hairPaint(g, X, Y, U, hr, time, 'front'); if (!hr.draw.veil) browsPaint(g, X, Y, U, ap.face);
+  hairPaint(g, X, Y, U, hr, time, 'front'); if (!hr.draw.veil) browsPaint(g, X, Y, U, ap.face, ap);
 }
 // A plain, solid stand-in body, so the hair, the outfit, armour and crystals sit on something: a head, a neck, shoulders, a
 // trunk and limbs, lit from the upper left. It is a generic figure and nobody's likeness. The appearance adds a stance (where
 // the arms are), an outfit (simple shapes of cloth over the body, in a main and a trim colour) and a face.
-const armsOf = (ap) => { const st = E.byId(TOY.appearance.stances, ap ? ap.stance.pick : ''); return [-1, 1].map((sx, i) => ({ sx, S: [sx * 0.15, 0.27], E: [st.arms[i][0], st.arms[i][1]], H: [st.arms[i][2], st.arms[i][3]] })); };
-function bodyPaint(g, X, Y, U, whole, ap) {
-  const AP = TOY.appearance, BODY = ['#222938', '#3b455c', 'rgba(140,156,190,.55)'];
-  const css = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a === undefined ? 1 : a})`, cloth = (c) => [css(c.map((x) => Math.round(x * 0.55))), css(c), css(c.map((x) => Math.min(255, x + 70)), 0.5)];
+const shapeOf = (ap) => { const AP = TOY.appearance, id = ap && ap.body ? ap.body.shape : AP.defaults.body.shape; return AP.shapes.find((x) => x.id === id) || AP.shapes.find((x) => x.id === AP.defaults.body.shape); };
+const skinOf = (ap) => { const AP = TOY.appearance, id = ap && ap.body ? ap.body.skin : AP.defaults.body.skin; return (AP.skins.find((x) => x.id === id) || AP.skins.find((x) => x.id === AP.defaults.body.skin)).rgb; };
+const lineOn = (skin) => (0.299 * skin[0] + 0.587 * skin[1] + 0.114 * skin[2] > 120 ? '#2a2230' : '#dfe6f5');      // the face's lines: dark on a light skin, light on a dark one
+const armsOf = (ap) => { const st = E.byId(TOY.appearance.stances, ap ? ap.stance.pick : ''), dx = shapeOf(ap).sh - 0.15; return [-1, 1].map((sx, i) => ({ sx, S: [sx * (0.15 + dx), 0.27], E: [st.arms[i][0] + sx * dx, st.arms[i][1]], H: [st.arms[i][2] + sx * dx, st.arms[i][3]] })); };      // wider shoulders carry the whole arm outward
+// part: 'all' (the whole body), 'base' (everything but the forearms) or 'forearms' (only them), so the stage can lay a level's chest pieces between the two
+function bodyPaint(g, X, Y, U, whole, ap, part) {
+  part = part || 'all';
+  const AP = TOY.appearance, sp = shapeOf(ap), skin = skinOf(ap), kx = sp.tw / 0.23, dxs = sp.sh - 0.15;
+  const css = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a === undefined ? 1 : a})`, dim = (c, k) => c.map((x) => Math.round(x * k)), lit = (c, d) => c.map((x) => Math.min(255, x + d));
+  const lum = 0.299 * skin[0] + 0.587 * skin[1] + 0.114 * skin[2], rim = lum < 65 ? lit(skin, 55) : dim(skin, 0.6);      // the two deepest tones get a lighter edge, so the figure reads on the dark stage; every other tone a shaded one
+  const cloth = (c) => [css(dim(c, 0.55)), css(c), css(lit(c, 70), 0.5)], BODY = [css(rim), css(skin), css(lit(skin, 75), 0.5)];
   const seg = (a, b, w, cols, cap) => {
     cols = cols || BODY; g.lineCap = cap || 'round'; g.beginPath(); g.moveTo(X(a[0]), Y(a[1])); g.lineTo(X(b[0]), Y(b[1])); g.lineWidth = w * U; g.strokeStyle = cols[0]; g.stroke();
     g.beginPath(); g.moveTo(X(a[0]) - 0.012 * U, Y(a[1]) - 0.008 * U); g.lineTo(X(b[0]) - 0.012 * U, Y(b[1]) - 0.008 * U); g.lineWidth = w * U * 0.82; g.strokeStyle = cols[1]; g.stroke();
     g.beginPath(); g.moveTo(X(a[0]) - w * U * 0.28, Y(a[1]) - 0.01 * U); g.lineTo(X(b[0]) - w * U * 0.28, Y(b[1]) - 0.01 * U); g.lineWidth = w * U * 0.16; g.strokeStyle = cols[2]; g.stroke();
   };
-  const poly = (pts, fill, edge) => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.closePath(); g.fillStyle = fill; g.fill(); if (edge) { g.strokeStyle = edge; g.lineWidth = 0.008 * U; g.lineJoin = 'round'; g.stroke(); } };
-  const stroke = (pts, w, colour) => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.lineWidth = w * U; g.strokeStyle = colour; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); };
+  // cloth on the trunk is drawn as wide as the trunk: its points are stretched sideways by the body's shape
+  const poly = (pts, fill, edge) => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(X(q[0] * kx), Y(q[1])) : g.moveTo(X(q[0] * kx), Y(q[1])))); g.closePath(); g.fillStyle = fill; g.fill(); if (edge) { g.strokeStyle = edge; g.lineWidth = 0.008 * U; g.lineJoin = 'round'; g.stroke(); } };
+  const stroke = (pts, w, colour, k) => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(X(q[0] * (k === undefined ? kx : k)), Y(q[1])) : g.moveTo(X(q[0] * (k === undefined ? kx : k)), Y(q[1])))); g.lineWidth = w * U; g.strokeStyle = colour; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); };
   const at = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
   const o = ap ? ap.outfit : { top: 'top_bare', legs: 'legs_plain', extra: 'extra_none', main: AP.colours[0].id, trim: AP.colours[1].id };
   const main = E.byId(AP.colours, o.main).rgb, trim = E.byId(AP.colours, o.trim).rgb, CM = cloth(main), CT = cloth(trim), arms = armsOf(ap), yb = whole ? -0.06 : 0.04;
+  const PLAIN = cloth(lum < 75 ? [118, 126, 146] : [46, 50, 62]);      // plain shorts: every figure wears them when the legs are "Plain"; grey on the deepest tones, dark on the rest, so they read on any skin
+  const sleeve = o.top === 'top_jacket' || o.top === 'top_coat', elbowOf = (a) => (whole ? a.E : [a.sx * (0.2 + dxs), 0.14]);
   g.save(); g.shadowBlur = 0;
-  if (o.extra === 'extra_cape') poly([[0.06, 0.335], [0.2, 0.3], [0.31, whole ? -0.16 : 0.05], [0.09, whole ? -0.24 : 0.05]], CT[0], CT[1]);      // a half cape hangs behind one shoulder
-  if (whole) for (const sx of [-1, 1]) {
-    const hip = [sx * 0.065, -0.08], foot = [sx * 0.11, -0.52]; seg(hip, foot, 0.11);
-    if (o.legs === 'legs_trousers') seg(hip, at(hip, foot, 0.88), 0.14, CM);
-    else if (o.legs === 'legs_leggings') seg(hip, at(hip, foot, 0.94), 0.105, CM);
-    else if (o.legs === 'legs_shorts') { seg(hip, at(hip, foot, 0.4), 0.135, CM); for (let k = 0; k < 3; k++) { const q = at(hip, foot, 0.62 + 0.1 * k); stroke([[q[0] - 0.052, q[1] + 0.012], [q[0] + 0.052, q[1] - 0.012]], 0.022, CT[1]); } }
+  if (part !== 'forearms') {
+    if (o.extra === 'extra_cape') poly([[0.06, 0.335], [0.2, 0.3], [whole ? 0.31 : Math.min(0.31, 0.31 / kx), whole ? -0.16 : 0.05], [0.09, whole ? -0.24 : 0.05]], CT[0], CT[1]);      // a half cape hangs behind one shoulder
+    if (whole) for (const sx of [-1, 1]) {
+      const hip = [sx * sp.hip, -0.08], foot = [sx * (sp.hip + 0.045), -0.52]; seg(hip, foot, sp.leg);
+      if (o.legs === 'legs_trousers') seg(hip, at(hip, foot, 0.88), sp.leg * 1.27, CM);
+      else if (o.legs === 'legs_leggings') seg(hip, at(hip, foot, 0.94), sp.leg * 0.96, CM);
+      else if (o.legs === 'legs_plain') seg(hip, at(hip, foot, 0.24), sp.leg * 1.16, PLAIN);
+      else if (o.legs === 'legs_shorts') { seg(hip, at(hip, foot, 0.4), sp.leg * 1.23, CM); for (let k = 0; k < 3; k++) { const q = at(hip, foot, 0.62 + 0.1 * k), hw = sp.leg * 0.47; stroke([[q[0] - hw, q[1] + 0.012], [q[0] + hw, q[1] - 0.012]], 0.022, CT[1], 1); } }
+    }
+    for (const a of arms) seg(a.S, elbowOf(a), sp.arm);      // upper arms first, so the trunk and the top sit over them
+    seg([0, Math.min(0.26, 0.375 - sp.tw / 2)], whole ? [0, -0.02] : [0, 0.03], sp.tw); seg([-(0.1 + dxs), 0.29], [0.1 + dxs, 0.29], 0.1); seg([0, 0.36], [0, 0.31], 0.07);
+    if (sleeve) for (const a of arms) seg(a.S, at(a.S, elbowOf(a), 0.92), sp.arm * 1.17, CM);      // a sleeve goes on after the shoulders, so no bare shoulder shows beside it
+    const wb = Math.min(-0.14, -0.025 - sp.tw / 2);      // a wider trunk ends lower, and the waist follows it
+    if (whole) poly([[-0.116, -0.035], [0.116, -0.035], [0.12, wb], [-0.12, wb]], o.legs === 'legs_plain' ? PLAIN[1] : CM[1]);      // the waist of the trousers or the plain shorts, over the body's hip
+    if (o.top === 'top_vest') { poly([[-0.125, 0.325], [-0.045, 0.34], [0, 0.235], [0.045, 0.34], [0.125, 0.325], [0.113, yb], [-0.113, yb]], CM[1], CM[0]); stroke([[-0.045, 0.34], [0, 0.235], [0.045, 0.34]], 0.014, CT[1]); stroke([[-0.105, yb + 0.012], [0.105, yb + 0.012]], 0.014, CT[1]); }
+    else if (o.top === 'top_wrap') { poly([[-0.125, 0.325], [-0.04, 0.345], [0.04, 0.345], [0.125, 0.325], [0.113, yb], [-0.113, yb]], CM[1], CM[0]); stroke([[0.05, 0.342], [-0.085, whole ? 0.03 : 0.1]], 0.02, CT[1]); if (whole) stroke([[-0.108, 0.015], [0.108, 0.015]], 0.03, CT[1]); }
+    else if (o.top === 'top_jacket') { const yj = whole ? 0.07 : 0.06; for (const sx of [-1, 1]) { poly([[sx * 0.125, 0.325], [sx * 0.04, 0.342], [sx * 0.028, yj], [sx * 0.118, yj]], CM[1], CM[0]); stroke([[sx * 0.04, 0.342], [sx * 0.028, yj]], 0.012, CT[1]); } }
+    else if (o.top === 'top_coat') { const yc = whole ? -0.33 : 0.04; for (const sx of [-1, 1]) { poly(whole ? [[sx * 0.125, 0.325], [sx * 0.04, 0.342], [sx * 0.03, 0.0], [sx * 0.05, yc], [sx * 0.19, yc], [sx * 0.125, 0.0]] : [[sx * 0.125, 0.325], [sx * 0.04, 0.342], [sx * 0.03, yc], [sx * 0.12, yc]], CM[1], CM[0]); stroke([[sx * 0.04, 0.342], [sx * 0.03, whole ? 0.0 : yc]], 0.012, CT[1]); } }
+    else if (o.top === 'top_guard') {      // a wide strap across the chest, and two plates over one shoulder: a cap on the shoulder and a smaller plate on the arm under it. Domes with a flat lower edge, so they read as armour
+      const px = 0.158 + dxs, plate = (cx, cy, rx, ry, tilt) => { g.beginPath(); g.ellipse(X(cx), Y(cy), rx * U, ry * U, tilt, Math.PI, 2 * Math.PI); g.closePath(); g.fillStyle = CM[1]; g.fill(); g.strokeStyle = CM[0]; g.lineWidth = 0.007 * U; g.lineJoin = 'round'; g.stroke(); const c = Math.cos(tilt), s = Math.sin(tilt); g.beginPath(); g.moveTo(X(cx) - rx * U * c, Y(cy) - rx * U * s); g.lineTo(X(cx) + rx * U * c, Y(cy) + rx * U * s); g.strokeStyle = CT[1]; g.lineWidth = 0.012 * U; g.lineCap = 'round'; g.stroke(); };
+      stroke([[px - 0.045, 0.31], [-0.1 * kx, whole ? 0.02 : 0.08]], 0.036, CT[1], 1); stroke([[px - 0.045, 0.31], [-0.1 * kx, whole ? 0.02 : 0.08]], 0.012, CT[0], 1);
+      plate(px + 0.028, 0.232, 0.058, 0.05, 0.42); plate(px, 0.292, 0.088, 0.074, 0.22);
+    }
+    if (o.extra === 'extra_sash' && whole) { seg([-0.105 * kx, -0.005], [0.105 * kx, -0.005], 0.05, CT); seg([-0.09 * kx, -0.03], [-0.135 * kx, -0.2], 0.04, CT); }
   }
-  const sleeve = o.top === 'top_jacket' || o.top === 'top_coat';
-  const elbowOf = (a) => (whole ? a.E : [a.sx * 0.2, 0.14]);
-  for (const a of arms) seg(a.S, elbowOf(a), 0.09);      // upper arms first, so the trunk and the top sit over them
-  seg([0, 0.26], whole ? [0, -0.02] : [0, 0.03], 0.23); seg([-0.1, 0.29], [0.1, 0.29], 0.1); seg([0, 0.36], [0, 0.31], 0.07);
-  if (sleeve) for (const a of arms) seg(a.S, at(a.S, elbowOf(a), 0.92), 0.105, CM);      // a sleeve goes on after the shoulders, so no bare shoulder shows beside it
-  if (whole && o.legs !== 'legs_plain') poly([[-0.116, -0.035], [0.116, -0.035], [0.12, -0.14], [-0.12, -0.14]], CM[1]);      // the waist of the trousers, over the body's hip
-  if (o.top === 'top_vest') { poly([[-0.125, 0.325], [-0.045, 0.34], [0, 0.235], [0.045, 0.34], [0.125, 0.325], [0.113, yb], [-0.113, yb]], CM[1], CM[0]); stroke([[-0.045, 0.34], [0, 0.235], [0.045, 0.34]], 0.014, CT[1]); stroke([[-0.105, yb + 0.012], [0.105, yb + 0.012]], 0.014, CT[1]); }
-  else if (o.top === 'top_wrap') { poly([[-0.125, 0.325], [-0.04, 0.345], [0.04, 0.345], [0.125, 0.325], [0.113, yb], [-0.113, yb]], CM[1], CM[0]); stroke([[0.05, 0.342], [-0.085, whole ? 0.03 : 0.1]], 0.02, CT[1]); if (whole) stroke([[-0.108, 0.015], [0.108, 0.015]], 0.03, CT[1]); }
-  else if (o.top === 'top_jacket') { const yj = whole ? 0.07 : 0.06; for (const sx of [-1, 1]) { poly([[sx * 0.125, 0.325], [sx * 0.04, 0.342], [sx * 0.028, yj], [sx * 0.118, yj]], CM[1], CM[0]); stroke([[sx * 0.04, 0.342], [sx * 0.028, yj]], 0.012, CT[1]); } }
-  else if (o.top === 'top_coat') { const yc = whole ? -0.33 : 0.04; for (const sx of [-1, 1]) { poly(whole ? [[sx * 0.125, 0.325], [sx * 0.04, 0.342], [sx * 0.03, 0.0], [sx * 0.05, yc], [sx * 0.19, yc], [sx * 0.125, 0.0]] : [[sx * 0.125, 0.325], [sx * 0.04, 0.342], [sx * 0.03, yc], [sx * 0.12, yc]], CM[1], CM[0]); stroke([[sx * 0.04, 0.342], [sx * 0.03, whole ? 0.0 : yc]], 0.012, CT[1]); } }
-  else if (o.top === 'top_guard') { stroke([[0.12, 0.31], [-0.1, whole ? 0.02 : 0.08]], 0.024, CT[1]); g.beginPath(); g.ellipse(X(0.165), Y(0.305), 0.075 * U, 0.048 * U, 0.3, 0, 6.2832); g.fillStyle = CM[1]; g.fill(); g.strokeStyle = CT[1]; g.lineWidth = 0.012 * U; g.stroke(); }
-  if (o.extra === 'extra_sash' && whole) { seg([-0.105, -0.005], [0.105, -0.005], 0.05, CT); seg([-0.09, -0.03], [-0.135, -0.2], 0.04, CT); }
-  if (whole) for (const a of arms) {       // forearms last: a folded or raised arm lies over the chest
-    seg(a.E, a.H, 0.085); if (o.top === 'top_coat') seg(a.E, at(a.E, a.H, 0.8), 0.1, CM);
-    if (o.extra === 'extra_wristbands') seg(at(a.E, a.H, 0.7), at(a.E, a.H, 0.84), 0.095, CT, 'butt');      // a band, not a mitt: the hand stays bare past it
+  if (whole && part !== 'base') for (const a of arms) {       // the forearms: a folded or raised arm lies over the chest
+    seg(a.E, a.H, sp.arm * 0.94); if (o.top === 'top_coat') seg(a.E, at(a.E, a.H, 0.8), sp.arm * 1.11, CM);
+    if (o.extra === 'extra_wristbands') seg(at(a.E, a.H, 0.7), at(a.E, a.H, 0.84), sp.arm * 1.06, CT, 'butt');      // a band, not a mitt: the hand stays bare past it
   }
-  if (o.extra === 'extra_scarf') { seg([-0.07, 0.335], [0.07, 0.335], 0.052, CT); seg([0.065, 0.325], [0.125, 0.17], 0.04, CT); }
-  const hx = X(0), hy = Y(0.44), r = 0.105 * U, gr = g.createRadialGradient(hx - r * 0.35, hy - r * 0.4, r * 0.1, hx, hy, r * 1.05);
-  gr.addColorStop(0, '#5a6682'); gr.addColorStop(0.6, '#3b455c'); gr.addColorStop(1, '#222938');
-  g.beginPath(); g.arc(hx, hy, r, 0, 6.2832); g.fillStyle = gr; g.fill();
-  if (ap) facePaint(g, X, Y, U, ap.face, trim);
+  if (part !== 'forearms') {
+    if (o.extra === 'extra_scarf') { seg([-0.07, 0.335], [0.07, 0.335], 0.052, CT); seg([0.065, 0.325], [0.125, 0.17], 0.04, CT); }
+    const hx = X(0), hy = Y(0.44), r = 0.105 * U, gr = g.createRadialGradient(hx - r * 0.35, hy - r * 0.4, r * 0.1, hx, hy, r * 1.05);
+    gr.addColorStop(0, css(lit(skin, 34))); gr.addColorStop(0.6, css(skin)); gr.addColorStop(1, css(rim));
+    g.beginPath(); g.arc(hx, hy, r, 0, 6.2832); g.fillStyle = gr; g.fill();
+    if (ap) facePaint(g, X, Y, U, ap.face, trim, skin);
+  }
   g.restore();
 }
 const EYE_SHAPES = { eyes_round: [0.016, 0.016, 0], eyes_narrow: [0.019, 0.008, 0], eyes_wide: [0.021, 0.019, 0], eyes_sharp: [0.02, 0.009, 0.32], eyes_lidded: [0.017, 0.015, 0], eyes_closed: null };      // each eye: half its width, half its height, its tilt; closed is a line
 // The brows, drawn after the front of the hair so a fringe does not hide them.
-function browsPaint(g, X, Y, U, face) {
+function browsPaint(g, X, Y, U, face, ap) {
   if (face.brows === 'brows_none') return; const ex = 0.038, by = 0.452 + 0.031, w = face.brows === 'brows_heavy' ? 0.012 : 0.007;
-  g.save(); g.shadowBlur = 0; g.lineCap = 'round'; g.strokeStyle = '#dfe6f5'; g.lineWidth = w * U;
+  g.save(); g.shadowBlur = 0; g.lineCap = 'round'; g.strokeStyle = lineOn(skinOf(ap)); g.lineWidth = w * U;
   for (const sx of [-1, 1]) { const xi = sx * (ex - 0.019), xo = sx * (ex + 0.02), mid = face.brows === 'brows_arched' ? [by - 0.002, by + 0.012, by - 0.003] : face.brows === 'brows_stern' ? [by - 0.009, by, by + 0.006] : [by, by + 0.001, by];
     g.beginPath(); g.moveTo(X(xi), Y(mid[0])); g.quadraticCurveTo(X(sx * ex), Y(mid[1]), X(xo), Y(mid[2])); g.stroke(); }
   g.restore();
 }
-// The face: eyes, brows, a mouth and one mark, drawn small and plain on the stand-in head. Light lines, so they read on the dark figure.
-function facePaint(g, X, Y, U, face, trim) {
-  const AP = TOY.appearance, ec = E.byId(AP.eyeColours, face.eyeColour).rgb, LIGHT = '#dfe6f5', DARK = '#10131c', ex = 0.038, ey = 0.452;
+// The face: eyes, a mouth and one mark, drawn small and plain on the head. Its lines are light on a dark skin and dark on a light one, so they read on any tone.
+function facePaint(g, X, Y, U, face, trim, skin) {
+  skin = skin || skinOf(null);
+  const AP = TOY.appearance, ec = E.byId(AP.eyeColours, face.eyeColour).rgb, LIGHT = lineOn(skin), DARK = '#10131c', ex = 0.038, ey = 0.452, pale = LIGHT !== '#dfe6f5';
+  const sl = 0.299 * skin[0] + 0.587 * skin[1] + 0.114 * skin[2], standIn = skin.join() === skinOf(null).join(), darkSpot = sl >= 95 || standIn;      // freckles and a beauty mark are dark wherever dark reads; the grey stand-in keeps them as it always had
+  const SCAR = pale ? 'rgba(122,52,56,.95)' : 'rgba(255,196,186,.85)', SPOT = darkSpot ? (standIn ? 'rgba(16,19,28,.7)' : 'rgba(84,48,38,.8)') : 'rgba(232,214,204,.7)', LID = `rgb(${skin.map((x) => Math.round(x * 0.8)).join(',')})`;
   const curve = (x0, y0, mx, my, x1, y1, w, colour) => { g.beginPath(); g.moveTo(X(x0), Y(y0)); g.quadraticCurveTo(X(mx), Y(my), X(x1), Y(y1)); g.lineWidth = w * U; g.strokeStyle = colour; g.lineCap = 'round'; g.stroke(); };
   const dot = (x, y, rr, colour) => { g.beginPath(); g.arc(X(x), Y(y), rr * U, 0, 6.2832); g.fillStyle = colour; g.fill(); };
   const sh = EYE_SHAPES[face.eyes] === undefined ? EYE_SHAPES.eyes_round : EYE_SHAPES[face.eyes];
   for (const sx of [-1, 1]) {
     const x = sx * ex;
     if (!sh) { curve(x - 0.017, ey + 0.002, x, ey - 0.01, x + 0.017, ey + 0.002, 0.007, LIGHT); continue; }
-    g.beginPath(); g.ellipse(X(x), Y(ey), sh[0] * U, sh[1] * U, -sx * sh[2], 0, 6.2832); g.fillStyle = '#e9eef8'; g.fill();
-    const ir = Math.min(sh[0], sh[1]) * 0.86; dot(x, ey, ir, `rgb(${ec[0]},${ec[1]},${ec[2]})`); dot(x, ey, ir * 0.42, DARK); dot(x - 0.004, ey + 0.004, ir * 0.22, 'rgba(255,255,255,.9)');
-    if (face.eyes === 'eyes_lidded') { g.beginPath(); g.ellipse(X(x), Y(ey), sh[0] * U * 1.08, sh[1] * U * 1.08, 0, Math.PI, 2 * Math.PI); g.fillStyle = '#323b50'; g.fill(); curve(x - sh[0], ey, x, ey + 0.001, x + sh[0], ey, 0.004, DARK); }
+    g.beginPath(); g.ellipse(X(x), Y(ey), sh[0] * U, sh[1] * U, -sx * sh[2], 0, 6.2832); g.fillStyle = '#e9eef8'; g.fill(); if (pale) { g.lineWidth = 0.003 * U; g.strokeStyle = 'rgba(42,34,48,.5)'; g.stroke(); }      // on a light skin the white of the eye gets an edge
+    const ir = Math.min(sh[0], sh[1]) * 0.86; dot(x, ey, ir, `rgb(${ec[0]},${ec[1]},${ec[2]})`); g.lineWidth = 0.003 * U; g.strokeStyle = 'rgba(16,19,28,.6)'; g.stroke(); dot(x, ey, ir * 0.42, DARK);      // a thin dark rim, so an iris near the skin's own colour still reads dot(x - 0.004, ey + 0.004, ir * 0.22, 'rgba(255,255,255,.9)');
+    if (face.eyes === 'eyes_lidded') { g.beginPath(); g.ellipse(X(x), Y(ey), sh[0] * U * 1.08, sh[1] * U * 1.08, 0, Math.PI, 2 * Math.PI); g.fillStyle = LID; g.fill(); curve(x - sh[0], ey, x, ey + 0.001, x + sh[0], ey, 0.004, DARK); }
   }
   const my = 0.392;
   if (face.mouth === 'mouth_smile') curve(-0.024, my + 0.004, 0, my - 0.014, 0.024, my + 0.004, 0.007, LIGHT);
   else if (face.mouth === 'mouth_smirk') curve(-0.02, my - 0.002, 0.004, my - 0.006, 0.027, my + 0.008, 0.007, LIGHT);
   else if (face.mouth === 'mouth_frown') curve(-0.022, my - 0.006, 0, my + 0.008, 0.022, my - 0.006, 0.007, LIGHT);
   else if (face.mouth === 'mouth_open') { g.beginPath(); g.ellipse(X(0), Y(my - 0.002), 0.014 * U, 0.011 * U, 0, 0, 6.2832); g.fillStyle = DARK; g.fill(); g.strokeStyle = LIGHT; g.lineWidth = 0.004 * U; g.stroke(); }
-  else if (face.mouth === 'mouth_gritted') { g.fillStyle = LIGHT; g.fillRect(X(-0.021), Y(my + 0.006), 0.042 * U, 0.013 * U); curve(-0.021, my, 0, my, 0.021, my, 0.003, DARK); for (const q of [-0.008, 0.008]) curve(q, my + 0.006, q, my, q, my - 0.006, 0.0025, DARK); }
+  else if (face.mouth === 'mouth_gritted') { g.fillStyle = '#eef2f8'; g.fillRect(X(-0.021), Y(my + 0.006), 0.042 * U, 0.013 * U); if (pale) { g.lineWidth = 0.003 * U; g.strokeStyle = 'rgba(42,34,48,.6)'; g.strokeRect(X(-0.021), Y(my + 0.006), 0.042 * U, 0.013 * U); } curve(-0.021, my, 0, my, 0.021, my, 0.003, DARK); for (const q of [-0.008, 0.008]) curve(q, my + 0.006, q, my, q, my - 0.006, 0.0025, DARK); }
   else curve(-0.022, my, 0, my, 0.022, my, 0.007, LIGHT);
-  if (face.mark === 'mark_scar_brow') curve(-0.066, 0.505, -0.045, 0.47, -0.02, 0.425, 0.006, 'rgba(255,196,186,.85)');
-  else if (face.mark === 'mark_scar_cheek') curve(0.04, 0.428, 0.058, 0.416, 0.078, 0.398, 0.006, 'rgba(255,196,186,.85)');
-  else if (face.mark === 'mark_freckles') for (const q of [[-0.062, 0.426], [-0.048, 0.418], [-0.034, 0.427], [0.034, 0.427], [0.048, 0.418], [0.062, 0.426]]) dot(q[0], q[1], 0.0038, 'rgba(16,19,28,.7)');
-  else if (face.mark === 'mark_paint') { g.beginPath(); g.moveTo(X(-0.088), Y(0.427)); g.quadraticCurveTo(X(0), Y(0.42), X(0.088), Y(0.427)); g.lineCap = 'round'; g.lineWidth = 0.02 * U; g.strokeStyle = 'rgba(223,230,245,.55)'; g.stroke(); g.lineWidth = 0.013 * U; g.strokeStyle = `rgba(${trim[0]},${trim[1]},${trim[2]},.95)`; g.stroke(); }      // one stripe, with a pale edge so a dark trim still reads
-  else if (face.mark === 'mark_beauty') dot(0.052, 0.406, 0.0048, DARK);
+  if (face.mark === 'mark_scar_brow') curve(-0.066, 0.505, -0.045, 0.47, -0.02, 0.425, 0.006, SCAR);
+  else if (face.mark === 'mark_scar_cheek') curve(0.04, 0.428, 0.058, 0.416, 0.078, 0.398, 0.006, SCAR);
+  else if (face.mark === 'mark_freckles') for (const q of [[-0.062, 0.426], [-0.048, 0.418], [-0.034, 0.427], [0.034, 0.427], [0.048, 0.418], [0.062, 0.426]]) dot(q[0], q[1], 0.0038, SPOT);
+  else if (face.mark === 'mark_paint') { g.beginPath(); g.moveTo(X(-0.088), Y(0.427)); g.quadraticCurveTo(X(0), Y(0.42), X(0.088), Y(0.427)); g.lineCap = 'round'; g.lineWidth = 0.02 * U; g.strokeStyle = pale ? 'rgba(42,34,48,.5)' : 'rgba(223,230,245,.55)'; g.stroke(); g.lineWidth = 0.013 * U; g.strokeStyle = `rgba(${trim[0]},${trim[1]},${trim[2]},.95)`; g.stroke(); }      // one stripe, with a pale edge so a dark trim still reads
+  else if (face.mark === 'mark_beauty') dot(0.052, 0.406, 0.0048, darkSpot ? (standIn ? '#10131c' : 'rgba(60,36,30,.9)') : 'rgba(232,214,204,.85)');
 }
 // The hair, painted in two passes so the body can sit between them: 'back' is what falls behind the head and shoulders,
 // 'front' is the crown, the fringe, the locks beside the face and what stands up. Every piece is a tapered lock with a
@@ -2973,7 +3040,7 @@ function drawStrip() {
     if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, ch);
     const top = Math.min(above, (ch0 - 2 * pad) / U - 0.24), X = (fx) => cw / 2 + fx * U, Y = (fy) => pad + (0.44 + top - fy) * U, hr = looks[lv];
-    hairPaint(g, X, Y, U, hr, time, 'back'); bodyPaint(g, X, Y, U, false, E.appearanceOf(f)); hairPaint(g, X, Y, U, hr, time, 'front'); if (!hr.draw.veil) browsPaint(g, X, Y, U, E.appearanceOf(f).face);
+    hairPaint(g, X, Y, U, hr, time, 'back'); g.save(); g.beginPath(); g.rect(0, 0, cw, Y(0.035)); g.clip(); bodyPaint(g, X, Y, U, false, E.appearanceOf(f)); g.restore(); hairPaint(g, X, Y, U, hr, time, 'front'); if (!hr.draw.veil) browsPaint(g, X, Y, U, E.appearanceOf(f).face, E.appearanceOf(f));
   });
 }
 
@@ -3013,29 +3080,75 @@ function figPoint(f, dx, dy) { dx *= Math.cos(f.turn || 0);      // a figure par
 const hipY = (f) => -38 + (f.pose.cr || 0) * 10;
 const chest = (f) => figPoint(f, f.face * f.pose.lean * 10, hipY(f) - 20);
 const handOf = (f) => figPoint(f, f.face * (f.pose.lean * 14 + f.pose.hr[0]), hipY(f) - 30 - f.pose.hr[1]);
-function drawFig(g, f, colour, shade) {     // a figure in two tones, so limbs read apart; the fighter's own figure wears their hair's colour
-  const p = f.pose, hy = hipY(f), sx = f.face * p.lean * 14, z = f.size || 1;
+// The fighter's own look for the small figures of the Moves tab: skin, cloth, hair, and how wide the body's shape draws them.
+function figLook() {
+  const v = shown(), f = v.fighter, AP = TOY.appearance, ap = E.appearanceOf(f), sp = shapeOf(ap), skin = skinOf(ap), o = ap.outfit, hr = E.hairAt(f, v.level);
+  const css = (c) => `rgb(${c[0]},${c[1]},${c[2]})`, dim = (c) => c.map((x) => Math.round(x * 0.7)), main = E.byId(AP.colours, o.main).rgb, trim = E.byId(AP.colours, o.trim).rgb, hc = E.byId(E.T.hair.colours, hr.colour).rgb;
+  const deep = 0.299 * skin[0] + 0.587 * skin[1] + 0.114 * skin[2] < 75;      // the deepest tones get a lighter outline and lighter plain shorts, so the small figure reads on the dark arena
+  const top = o.top === 'top_bare' || o.top === 'top_guard' ? skin : main, legs = o.legs === 'legs_plain' ? skin : main, arm = o.top === 'top_jacket' || o.top === 'top_coat' ? main : skin;
+  return { skin: css(skin), top: css(top), legs: [css(legs), css(dim(legs))], arm: [css(arm), css(dim(arm))], trim: css(trim), coat: o.top === 'top_coat' ? css(dim(main)) : null, strap: o.top === 'top_guard', sash: o.extra === 'extra_sash', scarf: o.extra === 'extra_scarf', cape: o.extra === 'extra_cape', bands: o.extra === 'extra_wristbands', shorts: o.legs === 'legs_plain', rim: deep ? css(skin.map((x) => Math.min(255, x + 75))) : '#0d1119', shortsCol: deep ? '#767e92' : '#2e323e',
+    hair: hr, hairCol: css(hc), hairDark: css(dim(hc)), eye: lineOn(skin), kw: sp.arm / 0.09, kt: sp.tw / 0.23, level: v.level };
+}
+function drawFig(g, f, colour, shade, L) {     // a figure seen from the side. The practice dummy is two plain tones; the fighter's own figure (L) wears their skin, outfit and hair
+  const p = f.pose, hy = hipY(f), sx = f.face * p.lean * 14, z = f.size || 1, kw = L ? L.kw : 1, kt = L ? L.kt : 1;
   const hip = figPoint(f, 0, hy), sh = figPoint(f, sx, hy - 30), head = figPoint(f, sx + f.face * p.lean * 4, hy - 43);
   const limb = (a, b, bend, col, w) => { const mx = (a[0] + b[0]) / 2 + (b[1] - a[1]) * bend, my = (a[1] + b[1]) / 2 - (b[0] - a[0]) * bend; g.strokeStyle = col; g.lineWidth = w * z; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(mx, my); g.lineTo(b[0], b[1]); g.stroke(); };
-  const both = (a, b, bend, col) => { limb(a, b, bend, '#0d1119', 8.5); limb(a, b, bend, col, 5.5); };
+  const RIM = L ? L.rim : '#0d1119', both = (a, b, bend, col, k) => { limb(a, b, bend, RIM, (5.5 * (k || 1)) + 3); limb(a, b, bend, col, 5.5 * (k || 1)); };
+  const knee = (foot) => [(hip[0] + foot[0]) / 2 + (foot[1] - hip[1]) * 0.16 * f.face, (hip[1] + foot[1]) / 2 - (foot[0] - hip[0]) * 0.16 * f.face];
+  const shortsOn = (foot) => { const k = knee(foot); g.strokeStyle = L.shortsCol; g.lineWidth = (5.5 * kw + 3) * z; g.beginPath(); g.moveTo(hip[0], hip[1]); g.lineTo(hip[0] + (k[0] - hip[0]) * 0.55, hip[1] + (k[1] - hip[1]) * 0.55); g.stroke(); };      // plain shorts down each thigh, as wide as the leg's outline
+  const band = (hnd) => { const e = [(sh[0] + hnd[0]) / 2 + (hnd[1] - sh[1]) * -0.18 * f.face, (sh[1] + hnd[1]) / 2 - (hnd[0] - sh[0]) * -0.18 * f.face]; g.lineCap = 'butt'; g.strokeStyle = L.trim; g.lineWidth = 6.2 * z * kw; g.beginPath(); g.moveTo(e[0] + (hnd[0] - e[0]) * 0.6, e[1] + (hnd[1] - e[1]) * 0.6); g.lineTo(e[0] + (hnd[0] - e[0]) * 0.8, e[1] + (hnd[1] - e[1]) * 0.8); g.stroke(); g.lineCap = 'round'; };      // a wristband: a short flat band on the forearm, the hand bare past it
+  const flat = (pts, col) => { g.fillStyle = col; g.strokeStyle = '#0d1119'; g.lineWidth = 1.5 * z; g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.fill(); g.stroke(); };
+  const handFar = figPoint(f, sx + f.face * p.hl[0], hy - 30 - p.hl[1]), handNear = figPoint(f, sx + f.face * p.hr[0], hy - 30 - p.hr[1]), footFar = figPoint(f, f.face * p.fl[0], -p.fl[1]), footNear = figPoint(f, f.face * p.fr[0], -p.fr[1]);
   g.lineCap = 'round'; g.lineJoin = 'round';
-  both(sh, figPoint(f, sx + f.face * p.hl[0], hy - 30 - p.hl[1]), -0.18 * f.face, shade); both(hip, figPoint(f, f.face * p.fl[0], -p.fl[1]), 0.16 * f.face, shade);
-  both(hip, sh, 0, colour); g.lineWidth = 9 * z; g.strokeStyle = colour; g.beginPath(); g.moveTo(hip[0], hip[1]); g.lineTo(sh[0], sh[1]); g.stroke();
-  both(hip, figPoint(f, f.face * p.fr[0], -p.fr[1]), 0.16 * f.face, colour); both(sh, figPoint(f, sx + f.face * p.hr[0], hy - 30 - p.hr[1]), -0.18 * f.face, colour);
-  g.fillStyle = '#0d1119'; g.beginPath(); g.arc(head[0], head[1], 10.5 * z, 0, 6.2832); g.fill();
-  g.fillStyle = colour; g.beginPath(); g.arc(head[0], head[1], 9 * z, 0, 6.2832); g.fill();
-  if (f.hair) { const a = (f.rot || 0) - Math.PI / 2; g.fillStyle = f.hair; g.beginPath(); g.arc(head[0], head[1], 10.5 * z, a - 1.75, a + 1.75); g.closePath(); g.fill(); }
+  if (L && L.cape) flat([sh, figPoint(f, sx - f.face * 15, hy - 22), figPoint(f, -f.face * 13, hy + 2), figPoint(f, -f.face * 3, hy - 4)], L.trim);      // a half cape hangs behind
+  both(sh, handFar, -0.18 * f.face, L ? L.arm[1] : shade, kw); if (L && L.bands) band(handFar); both(hip, footFar, 0.16 * f.face, L ? L.legs[1] : shade, kw); if (L && L.shorts) shortsOn(footFar);
+  if (L && L.coat) flat([figPoint(f, -f.face * 5, hy - 4), figPoint(f, f.face * 5, hy - 4), figPoint(f, f.face * 7, hy + 20), figPoint(f, -f.face * 10, hy + 22)], L.coat);      // the skirt of a long coat
+  both(hip, sh, 0, L ? L.top : colour, kt); g.lineWidth = 9 * z * kt; g.strokeStyle = L ? L.top : colour; g.beginPath(); g.moveTo(hip[0], hip[1]); g.lineTo(sh[0], sh[1]); g.stroke();
+  if (L && L.strap) { g.strokeStyle = L.trim; g.lineWidth = 2.2 * z; g.beginPath(); g.moveTo(sh[0], sh[1]); g.lineTo(hip[0], hip[1]); g.stroke(); }
+  if (L && L.sash) { const a = figPoint(f, -5.5 * kt, hy - 1), b = figPoint(f, 5.5 * kt, hy - 1), c = figPoint(f, -f.face * 9, hy + 12); g.strokeStyle = L.trim; g.lineWidth = 3.6 * z; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.stroke(); }
+  both(hip, footNear, 0.16 * f.face, L ? L.legs[0] : colour, kw); if (L && L.shorts) { shortsOn(footNear); g.fillStyle = L.shortsCol; g.beginPath(); g.arc(hip[0], hip[1], 4.6 * kt * z, 0, 6.2832); g.fill(); }      // plain shorts on plain legs: both thighs and the hip
+  both(sh, handNear, -0.18 * f.face, L ? L.arm[0] : colour, kw); if (L && L.bands) band(handNear);
+  if (L && L.scarf) { const a = figPoint(f, sx, hy - 33), b = figPoint(f, sx - f.face * 12, hy - 24); g.strokeStyle = L.trim; g.lineWidth = 4 * z; g.beginPath(); g.moveTo(a[0] + f.face * 3 * z, a[1]); g.lineTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+  g.fillStyle = RIM; g.beginPath(); g.arc(head[0], head[1], 10.5 * z, 0, 6.2832); g.fill();
+  g.fillStyle = L ? L.skin : colour; g.beginPath(); g.arc(head[0], head[1], 9 * z, 0, 6.2832); g.fill();
+  if (L) { figHair(g, f, head, z, L); const r = f.rot || 0, tk = Math.cos(f.turn || 0), ex = f.face * 4.6 * tk, ey = 1; g.fillStyle = L.eye; g.beginPath(); g.arc(head[0] + (ex * Math.cos(r) - ey * Math.sin(r)) * z, head[1] + (ex * Math.sin(r) + ey * Math.cos(r)) * z, 1.5 * z, 0, 6.2832); g.fill(); }
+  else if (f.hair) { const a = (f.rot || 0) - Math.PI / 2; g.fillStyle = f.hair; g.beginPath(); g.arc(head[0], head[1], 10.5 * z, a - 1.75, a + 1.75); g.closePath(); g.fill(); }
+}
+// The hair of the small figure, from the side: a cap over the top and back of the head, what stands on it, and what falls or trails behind. It follows the same hair as the large figure, level by level.
+function figHair(g, f, head, z, L) {
+  const r = f.rot || 0, c = Math.cos(r), s = Math.sin(r), tk = Math.cos(f.turn || 0), up = [s, -c], bk = [-f.face * c * tk, -f.face * s * tk], hr = L.hair, d = hr.draw, len = Math.min(hr.length, 7);
+  const P = (b, u) => [head[0] + (bk[0] * b + up[0] * u) * z, head[1] + (bk[1] * b + up[1] * u) * z];      // a point b behind the head's centre and u above it
+  const strand = (a, b, w, col) => { g.strokeStyle = col; g.lineWidth = w * z; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
+  const bead = (q, rr, col) => { g.fillStyle = col; g.beginPath(); g.arc(q[0], q[1], rr * z, 0, 6.2832); g.fill(); };
+  const lifted = (hr.up || !!d.up) && !d.wound;
+  g.save(); g.lineCap = 'round'; if (hr.glow) { g.shadowColor = L.hairCol; g.shadowBlur = 5 * hr.glow * z; }
+  if (d.tail) for (let k = 0; k < (d.twin ? 2 : 1); k++) {
+    const root = P(7.5, d.high ? 6.5 : 1), tip = P(11 + 2.2 * len + 3 * k, (d.high ? 6.5 : 1) + (lifted ? 3 : -(6 + 2.4 * len)) + 4 * k);
+    if (d.braid) strand(root, tip, 2.6, L.hairDark);      // a cord under the links, so a long braid does not break into dots
+    if (d.braid) for (let q = 0; q <= 4; q++) bead([root[0] + (tip[0] - root[0]) * q / 4, root[1] + (tip[1] - root[1]) * q / 4], 3.2 - 0.35 * q, q % 2 ? L.hairCol : L.hairDark);
+    else strand(root, tip, 4.2, k ? L.hairDark : L.hairCol);
+  }
+  else if (len >= 2 && !d.crown && !d.wound) strand(P(6.5, 2), P(8.5 + (lifted ? 4 : 0), lifted ? 6 + len : -(5 + 3.2 * len)), 7, L.hairDark);
+  const ab = Math.atan2(up[1] * 0.85 + bk[1] * 0.5, up[0] * 0.85 + bk[0] * 0.5); g.fillStyle = L.hairCol; g.beginPath(); g.arc(head[0], head[1], 10.5 * z, ab - 1.7, ab + 1.7); g.closePath(); g.fill(); g.save(); g.shadowBlur = 0; g.strokeStyle = '#0d1119'; g.lineWidth = 1.2 * z; g.stroke(); g.restore();
+  if (hr.spikes > 0) { const nn = 3 + Math.min(hr.spikes, 4), hgt = (4 + 2.3 * Math.min(hr.spikes, 6)) * (d.crop ? 0.5 : 1) * (lifted ? 1.4 : 1) * (d.crest ? 1.5 : 1);
+    for (let i = 0; i < nn; i++) { const q = (i + 0.5) / nn - 0.5, b = q * 15 + (d.sweep ? 3 : 0); strand(P(b, 8.5 - Math.abs(q) * 4), P(b * 1.25 + (d.sweep ? 5 : 0) + (d.fan ? q * 8 : 0), 8.5 + hgt - Math.abs(q) * (d.crest ? 8 : 3)), 3.4, i % 2 ? L.hairDark : L.hairCol); } }
+  if (d.crown) bead(P(2, 13), 4.6, L.hairCol);
+  if (d.wound) for (let q = 0; q < 4; q++) bead(P(-5 + q * 3.6, 9.5 - Math.abs(q - 1.5) * 1.2), 2.8, q % 2 ? L.hairCol : L.hairDark);
+  if (hr.curl > 0 && !d.braid) for (let q = 0; q < 5; q++) bead(P(-3 + q * 3.2, 9 - Math.abs(q - 2) * 2.2 - (q > 2 ? 2 : 0)), 2.2 + 0.25 * hr.curl, q % 2 ? L.hairDark : L.hairCol);
+  g.restore();
 }
 const mixN = (a, b, k) => a + (b - a) * k;
 function mixPose(a, b, k) { const o = {}; for (const key in a) o[key] = Array.isArray(a[key]) ? [mixN(a[key][0], b[key][0], k), mixN(a[key][1], b[key][1], k)] : mixN(a[key], b[key] === undefined ? a[key] : b[key], k); return o; }
 function mixFig(a, b, k) { return { hair: a.hair, turn: mixN(a.turn || 0, b.turn === undefined ? (a.turn || 0) : b.turn, k), x: mixN(a.x, b.x === undefined ? a.x : b.x, k), y: mixN(a.y, b.y === undefined ? a.y : b.y, k), rot: mixN(a.rot, b.rot === undefined ? a.rot : b.rot, k), face: b.face === undefined ? a.face : b.face, size: a.size, pose: b.pose ? mixPose(a.pose, b.pose, k) : a.pose }; }
+// How each stance stands on the small figure before a move begins.
+const STANCE_POSE = { stance_squared: POSE.guard, stance_side: withPose(POSE.guard, { hr: [20, 4], hl: [12, -4] }), stance_folded: { lean: 0, cr: 0, hr: [7, -8], hl: [5, -11], fr: [7, 0], fl: [-7, 0] }, stance_hips: { lean: 0, cr: 0, hr: [6, -24], hl: [-5, -24], fr: [8, 0], fl: [-8, 0] }, stance_open: withPose(POSE.guard, { hr: [30, 6], hl: [6, -14] }), stance_fists: withPose(POSE.guard, { hr: [14, 8], hl: [9, 4] }) };
 const SG = (d, cap, F, D, more) => Object.assign({ d, cap, F: F || {}, D: D || {} }, more || {});
 let play = null;
 function freshArena() {
   const v = shown(), size = v.fighter.build.tune.size.table[v.level] / 1000, hc = E.byId(E.T.hair.colours, E.hairAt(v.fighter, v.level).colour).rgb;
-  return { F: { x: 400, y: GY, face: 1, rot: 0, turn: 0, size, hair: `rgb(${hc[0]},${hc[1]},${hc[2]})`, pose: POSE.guard }, D: { x: 520, y: GY, face: -1, rot: 0, turn: 0, size: 1, pose: POSE.guard }, things: [], craters: [], puffs: [], fx: [], hit: [0, 0], shake: 0 };
+  return { F: { x: 400, y: GY, face: 1, rot: 0, turn: 0, size, hair: `rgb(${hc[0]},${hc[1]},${hc[2]})`, pose: STANCE_POSE[E.appearanceOf(v.fighter).stance.pick] || POSE.guard }, D: { x: 520, y: GY, face: -1, rot: 0, turn: 0, size: 1, pose: POSE.guard }, things: [], craters: [], puffs: [], fx: [], hit: [0, 0], shake: 0 };
 }
-const playWho = () => { const v = shown(); return JSON.stringify([v.fighter.build, v.level, E.hairAt(v.fighter, v.level).colour]); };
+const playWho = () => { const v = shown(); return JSON.stringify([v.fighter.build, v.level, E.hairAt(v.fighter, v.level), E.appearanceOf(v.fighter)]); };
 function startPlay(title, segs) { play = { title, segs, i: -1, t: 0, st: freshArena(), from: null, cap: title, done: false, who: playWho() }; }
 function stepPlay(dt) {
   const pl = play; if (!pl) return;
@@ -3086,8 +3199,11 @@ function drawArena(dt) {
   }
   for (const f of [st.D, st.F]) { const up = Math.min(0.75, Math.max(0, (GY - f.y) / 380)); g.fillStyle = `rgba(6,8,14,${0.42 * (1 - up)})`; g.beginPath(); g.ellipse(f.x, GY + 4, 24 * (f.size || 1) * (1 - up * 0.5), 5, 0, 0, 6.2832); g.fill(); }      // a shadow, fainter the higher they are
   for (const q of st.puffs) { const k = q.age / 0.7; g.strokeStyle = `rgba(170,180,200,${0.5 * (1 - k)})`; g.lineWidth = 3; for (const sx of [-1, 1]) { g.beginPath(); g.arc(q.x + sx * (10 + 34 * k), GY - 2 - 8 * k, 7 + 9 * k, Math.PI, 2 * Math.PI); g.stroke(); } }      // dust where a body lands
-  drawFig(g, st.D, '#8a96ad', '#667086'); drawFig(g, st.F, '#eef3fb', '#b4bdd0');
-  $('arenaCap').textContent = play ? play.cap : 'Press a move below to see it acted out. The pale figure is yours; the grey one is a practice dummy.';
+  const L = figLook(), c0 = chest(st.F), rad = (44 + 10 * L.level) * (st.F.size || 1), glow = g.createRadialGradient(c0[0], c0[1], 4, c0[0], c0[1], rad);      // the fighter's aura: a soft glow in its colour, stronger at each level, with a few wisps rising
+  glow.addColorStop(0, en(0.3 + 0.06 * L.level)); glow.addColorStop(1, en(0)); g.fillStyle = glow; g.beginPath(); g.arc(c0[0], c0[1], rad, 0, 6.2832); g.fill();
+  for (let i = 0; i < 5; i++) { const ph = (time * (0.5 + 0.07 * i) + i * 0.37) % 1, wx = c0[0] + Math.sin(i * 2.4 + time) * rad * 0.45, wy = c0[1] + rad * 0.5 - ph * rad * 1.3; g.strokeStyle = en(0.5 * (1 - ph)); g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx, wy - 9); g.stroke(); }
+  drawFig(g, st.D, '#8a96ad', '#667086'); drawFig(g, st.F, '#eef3fb', '#b4bdd0', L);
+  $('arenaCap').textContent = play ? play.cap : 'Press a move below to see it acted out. Your fighter is on the left, in their own look; the practice dummy is on the right.';
 }
 const partName = (slot, id) => E.byId(E.byId(E.T.grabs.slots, slot).parts, id).name;
 const hitMark = (k, st) => { const c = chest(st.D), dir = st.F.x <= st.D.x ? 1 : -1; st.fx.push({ t: 'tick', x: c[0] - dir * 4, y: c[1], k, dir }); };
@@ -3286,7 +3402,7 @@ function pack(k) {        // k: how far to move toward the new look this frame. 
 let time = 0, last = 0, frames = 0, fpsT = 0, fpsN = 0, slow = 0, frameT = 0;
 const px = new Uint8Array(32 * 18 * 4);
 // The stance, for the aura's own figure: each arm's elbow and hand, as the 2D body draws them.
-function setArms(u) { const a = armsOf(E.appearanceOf(shown().fighter)); if (u.uArmL) gl.uniform4f(u.uArmL, a[0].E[0], a[0].E[1], a[0].H[0], a[0].H[1]); if (u.uArmR) gl.uniform4f(u.uArmR, a[1].E[0], a[1].E[1], a[1].H[0], a[1].H[1]); }
+function setArms(u) { const ap = E.appearanceOf(shown().fighter), a = armsOf(ap), sp = shapeOf(ap); if (u.uArmL) gl.uniform4f(u.uArmL, a[0].E[0], a[0].E[1], a[0].H[0], a[0].H[1]); if (u.uArmR) gl.uniform4f(u.uArmR, a[1].E[0], a[1].E[1], a[1].H[0], a[1].H[1]); if (u.uBody) gl.uniform4f(u.uBody, sp.sh, sp.tw / 2, sp.arm / 2, sp.leg / 2); if (u.uHip) gl.uniform1f(u.uHip, sp.hip); }
 function drawComposite() {
   gl.useProgram(progC.p);
   gl.uniform2f(progC.u.uRes, W, H); gl.uniform1f(progC.u.uLim, lim); gl.uniform1f(progC.u.uFig, figS); setArms(progC.u);
@@ -3369,8 +3485,8 @@ function startersSheet(from, count, cols) {
     const U = 185, X = (fx) => 116 + fx * U, Y = (fy) => 20 + (0.78 - fy) * U, hr = E.hairAt(f, 0), ap = E.appearanceOf(f);
     const pal = E.byId(CAT.palettes, E.recipeOf(f).layers[0].palette), pc = [0, 1, 2].map((i) => Math.round(255 * Math.min(1, Math.max(0, pal.a[i] + pal.b[i] * Math.cos(6.2831853 * (pal.c[i] * 0.3 + pal.d[i])))))).join(',');
     const gr = g.createRadialGradient(X(0), Y(0.1), 5, X(0), Y(0.1), 125); gr.addColorStop(0, `rgba(${pc},.42)`); gr.addColorStop(1, `rgba(${pc},0)`); g.fillStyle = gr; g.fillRect(0, 0, 232, 262);
-    hairPaint(g, X, Y, U, hr, 0, 'back'); bodyPaint(g, X, Y, U, true, ap); hairPaint(g, X, Y, U, hr, 0, 'front'); if (!hr.draw.veil) browsPaint(g, X, Y, U, ap.face);
-    box.append(h('div', null, cv, h('div', { style: 'font-size:12px;color:#aab4c8;text-align:center;line-height:1.25' }, `Seed ${seed}: ${low1(E.byId(E.T.hair.colours, hr.colour).name)} ${low1(E.byId(E.T.hair.styles, hr.style).name)}, ${low1(pal.name)} aura`)));
+    hairPaint(g, X, Y, U, hr, 0, 'back'); bodyPaint(g, X, Y, U, true, ap); hairPaint(g, X, Y, U, hr, 0, 'front'); if (!hr.draw.veil) browsPaint(g, X, Y, U, ap.face, ap);
+    box.append(h('div', null, cv, h('div', { style: 'font-size:12px;color:#aab4c8;text-align:center;line-height:1.25' }, `Seed ${seed}: ${low1(E.appearanceWords(f).body)}; ${low1(E.byId(E.T.hair.colours, hr.colour).name)} ${low1(E.byId(E.T.hair.styles, hr.style).name)}, ${low1(pal.name)} aura`)));
   }
   document.body.append(box); return count;
 }
