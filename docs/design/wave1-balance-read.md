@@ -344,6 +344,11 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
   - **It's the ordinary launcher,** with its wind-up, and it can be guarded, parried or read like any other. Only the computer's choice skips the reel. The fighter on the brink keeps his answer, so the closes stay his turn. A player can already end a string with a send whenever he likes, so this gives the computer nothing a player lacks.
   - **Not (2):** a heavier mix while hunting still waits on a reel and a 0.12 draw, so it would only thin the dead air, not end it.
   - **Not (3) alone:** the director fixes clear one match, not the pattern.
+  - **Encounter's park (2026-12-01, `docs/director/pending/brink-close/`): A accepted, and Medium accepted.**
+    - **A (the struggle's brink mark) is a fix,** so its effect stands. Hard with the switches on drops from 61 to 39 s brink to KO, beside Hard off's 37. "Hard unchanged" meant C stays 0 at Hard, not that a fault stays.
+    - **Hard's band floor becomes 35 s (35 to 90).** Two sharp computers, or a Hard hunter on a player, close fast, and that's what Hard is. The fighter on the brink keeps his turn: closes and contests are still reported.
+    - **Lever, if Hard goes under 35:** its `brinkHunt` press or urge down a step (Encounter's). Never by undoing a fix.
+    - **Medium off at 44 s, 1 under the 45:** accepted. That's noise at 48 a cell, and Medium on is 47. If QA's 96-a-cell read puts Medium under 40, Medium's `close` goes from 0.25 to 0.20.
   - **Rows (window 5, read together with the two director fixes):** no brink over 3 minutes without an opening at Medium and Hard; brink to KO 45 to 90 s at Medium; Hard unchanged; hunting brawl strings that end with no send, reported by level.
 
 **5. `beam_segments` (the stream) becomes part of the trial.** It now carves like the beam it replaces (Medium 95.3 against 94.4), which was the only design hold.

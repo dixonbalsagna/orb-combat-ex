@@ -94,3 +94,14 @@ Paper only, working ahead. "(G)" is a first value. "Golden" marks a change that 
 - **What it answers:** prior art says gravity on a body its player didn't steer does poorly, and that what reads as "drawn together" is the snap. If the snap alone holds fights together, the draw goes.
 - **Pre-set:** if draw 0 holds fights within 10% of the draw in silence (time inside the well a minute, and re-closes by press a minute), **the draw goes to 0** and the trial's default drops it. That's the simplest rule, and no body moves that its player didn't steer. If draw 0 falls short by more, the draw in silence stays.
 - **Orb plays draw 0 as well,** since feel decides it as much as the rows.
+
+### Is the well for main? (2026-12-01, Encounter's snap-rules question)
+
+**Yes.** It's Orb's own mechanic ("a gravity well where fighters... are drawn together and attacks tend to snap them towards each other", 2026-11-08; "I need this as an underlying mechanic", `docs/ep/vision.md`). S2's scratch patches were the spike, never meant to land. Main gets its own build.
+
+- **Behind a switch, off on main,** like the beam trial, and on in Orb's build once he has played it. Which draw is the default waits on the trial's three arms (the draw in silence, my capped draw, draw 0).
+- **Build order:**
+  1. **Simulation:** `SimWell` and `well.json`: the well, the edge, the tier and heft steps, the charge growth, the draw with its three arms. Owns the numbers in "The numbers that make it true".
+  2. **Encounter, on top:** the snap and its rules, which are the speed (S2 ruling 1), `trackMax`, the slip that commits it, the stick-away rule and the far tap.
+  3. **QA:** the rows above, by arm.
+- **Through the EP's brief** in whichever sprint the EP picks. It doesn't need me first: these rulings are its spec.
