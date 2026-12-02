@@ -133,3 +133,18 @@ Toy-only: the odds bands (the game has real fights), the coin amounts (re-tuned 
 | **3. The rival and the beam** | **It never reads the beam or any look.** The rival counters build tracks with budgets only, so the "energy look and beam" row is struck from §2's table. The beam grows from the aura, and the aura is the player's own expression (Orb: the mix is theirs). A rival that punishes a look would push players off the looks they like. A beam-heavy player is read through the signature track |
 | **4. Aura tints** | **On rewards, as §4's table has them:** the rare tints with the first boss win, the exotic with the second, the mythic at level 3. The playthrough number alone opens nothing. **One floor for a newcomer:** if the boss hasn't been beaten by playthrough 4, the rare tints open anyway |
 | **The perk on the fight number** | **+1, confirmed.** A perk refunds one strain point's worth (10% energy on a track), about one budget point, and the toy counts a budget point as 1. Two perks on one track are +2 at most |
+
+## Aura shapes, behaviours and materials (2026-12-02, the stand-in's question)
+
+**They follow the tints, by the catalogue's own tier,** on the same rewards. One ladder for every aura piece is easier to read than two. And it's Orb's own picture: more exotic effects for playing more of the campaign (2026-11-27).
+
+| Tier | Opens with |
+| :--- | :--- |
+| Common | the start |
+| Rare | the first boss win, or playthrough 4 at the latest (the newcomer floor) |
+| Exotic | the second boss win |
+| Mythic | level 3 |
+
+- **Cards and mutations deal only from open tiers,** so a first playthrough deals common pieces only, with one exception below.
+- **One glimpse, at the Temple:** its third card may be one piece from the next tier up (G: 1 in 5 visits). Taking it opens that one piece for good. That keeps Orb's "unexpected results" in the campaign and makes the Temple the place to chase them.
+- The preview switch still opens everything.
