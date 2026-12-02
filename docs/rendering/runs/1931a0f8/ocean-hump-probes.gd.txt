@@ -1,0 +1,231 @@
+# Rendering's two scratch probes for runs/1931a0f8/ocean-hump.txt (not shipped; run on scratch copies of the trees, headless, through tools/godot-run.sh).
+# hump_probe.gd: run in a copy of homework/Files/builds/orb-first-play-1931a0f8-7a5a2d2c/tree, file res://probe/hump_probe.gd
+
+extends SceneTree
+## Rendering scratch probe: replay Orb's 8 Nov 17:26 play to a tick on build 1931a0f8's tree, then map the water the sim's
+## records hold around the fight, behind and in front of the line. Read only.
+##   godot --headless --path <tree> --script res://probe/hump_probe.gd -- <file.json> <tick> [<tick> ...]
+
+func _init() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var path: String = args[0]
+	var stops: Array = []
+	for k in range(1, args.size()):
+		stops.append(int(args[k]))
+	SimInputData.load_and_apply()
+	var fa := FileAccess.open(path, FileAccess.READ)
+	var rp = JSON.parse_string(fa.get_as_text())
+	if rp.has("replay"):
+		rp = rp.replay
+	var packed: Array = []
+	for inp in rp.inputs:
+		var it = null
+		var p: int = SimReplay.join(inp[2], inp[3])
+		if p != -1:
+			it = SimIntent.unpack(p)
+			if inp.size() == 5 and it != null:
+				SimIntent.unpack2(int(inp[4]), it)
+		packed.append(it)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, int(rp.seed), rp.ai, rp.get("setup", {}))
+	var slots: int = SimStage.slotCount(S)
+	var cur: Array = []
+	cur.resize(slots)
+	var ii: int = 0
+	var ti: int = 0
+	var last: int = stops.max()
+	for t in range(last + 1):
+		while ti < rp.toggles.size() and int(rp.toggles[ti][0]) == t:
+			SimCore.toggleAI(S, int(rp.toggles[ti][1]))
+			ti += 1
+		while ii < rp.inputs.size() and int(rp.inputs[ii][0]) == t:
+			cur[int(rp.inputs[ii][1])] = packed[ii]
+			ii += 1
+		SimCore.step(S, cur)
+		if stops.has(t):
+			_map(S, t)
+	quit(0)
+
+
+func _map(S: SimState, t: int) -> void:
+	var f0 = S.fighters[0]
+	var f1 = S.fighters[1]
+	var z0: float = float(f0.z) if "z" in f0 else 0.0
+	var z1: float = float(f1.z) if "z" in f1 else 0.0
+	print("TICK %d  f0 x %.0f y %.0f z %.0f  |  f1 x %.0f y %.0f z %.0f  |  frame x0 %.1f  storeN %d  recs %d" % [t, f0.x, f0.y, z0, f1.x, f1.y, z1, float(S.frame.x0), S.storeN, S.fieldRecs.size()])
+	var cx: float = SimWrap.wrap(f0.x + SimWrap.sdx(f0.x, f1.x) * 0.5)
+	print("FRAME5 %.6f %.12f %.12f %.12f %.12f %.12f %.12f" % [float(S.frame.x0), S.frame.px, S.frame.py, S.frame.pz, S.frame.tx, S.frame.ty, S.frame.tz])
+	print("BIOME at fight: %s ; line ground at fight %.0f" % [WorldBiomes.biomeAt(cx), SimField.atDepth(S, cx, 0.0)])
+	# The lakes near the fight
+	var seen := {}
+	for dxk in range(-12, 13):
+		for zk in range(-10, 3):
+			SimField.placeAt(S, SimWrap.wrap(cx + dxk * 1000.0), zk * 1000.0)
+			for rec in WorldWaterRec.near(S, SimField.ox, SimField.oy, SimField.oz):
+				if String(rec.k) == "lake" and not seen.has(int(rec.id)):
+					seen[int(rec.id)] = true
+					var c: Array = rec.c
+					SimField.strip(S, float(c[0]), float(c[1]), float(c[2]))
+					print("LAKE id %d level %.1f reach %.0f nodes %d  centre strip x %.0f z %.0f (dx from fight %.0f)" % [int(rec.id), float(rec.level), float(rec.r), (rec.nodes as Dictionary).size(), SimField.sx, SimField.sz, SimWrap.sdx(cx, SimField.sx)])
+	# The map: x from -12,000 to +12,000 by 250, z from -10,000 to +2,000 by 250. Chars: L lake water, s sea (ground under shore),
+	# . dry, F dry ground lower than a lake surface within 500 units (x or z) of it: the water ends in a face over it.
+	var DX: float = 250.0
+	var NX: int = 48
+	var rows: Array = []
+	var lv: Array = []
+	var gh: Array = []
+	for zk in range(-40, 9):
+		var z: float = zk * 250.0
+		var row: Array = []
+		var lrow: Array = []
+		var grow: Array = []
+		for xk in range(-NX, NX + 1):
+			var x: float = SimWrap.wrap(cx + xk * DX)
+			var h: float = SimField.atDepth(S, x, z)
+			SimField.placeAt(S, x, z)
+			var w: float = WorldField.recordWater(S, SimField.ox, SimField.oy, SimField.oz, h)
+			grow.append(h)
+			if w > 0.0:
+				row.append("L")
+				lrow.append(h + w)
+			elif h < WorldWater.SHORE_WET:
+				row.append("s")
+				lrow.append(WorldWater.SEA_LEVEL)
+			else:
+				row.append(".")
+				lrow.append(-1.0e30)
+		rows.append(row)
+		lv.append(lrow)
+		gh.append(grow)
+	var faces: Array = []
+	for r in range(rows.size()):
+		for c in range(rows[r].size()):
+			if rows[r][c] != ".":
+				continue
+			var best: float = -1.0e30
+			for d in [[0, 1], [0, -1], [1, 0], [-1, 0], [0, 2], [0, -2], [2, 0], [-2, 0]]:
+				var rr: int = r + d[0]
+				var cc: int = c + d[1]
+				if rr < 0 or rr >= rows.size() or cc < 0 or cc >= rows[r].size():
+					continue
+				if rows[rr][cc] == "L":
+					best = maxf(best, float(lv[rr][cc]))
+			if best > float(gh[r][c]) + 30.0:
+				rows[r][c] = "F"
+				faces.append([r, c, best - float(gh[r][c]), best])
+	print("MAP x from fight -12000..+12000 by 250 (col 48 = the fight), z rows from -10000 (top, far behind the line) to +2000 by 250; L lake, s sea, . dry, F dry ground under a lake's level within 500")
+	for r in range(rows.size()):
+		print("z %6.0f  %s" % [(r - 40) * 250.0, "".join(rows[r])])
+	faces.sort_custom(func(a, b): return a[2] > b[2])
+	print("FACES %d; highest: %s" % [faces.size(), str(faces.slice(0, 8).map(func(e): return "x%+.0f z%.0f face %.0f level %.0f" % [(e[1] - NX) * DX, (e[0] - 40) * 250.0, e[2], e[3]]))])
+	# Lake depth and ground along the camera's view row behind the line at a few depths
+	for zz in [-1500.0, -3000.0, -5000.0]:
+		var line := []
+		for xk in range(-NX, NX + 1, 4):
+			var x: float = SimWrap.wrap(cx + xk * DX)
+			var h: float = SimField.atDepth(S, x, zz)
+			SimField.placeAt(S, x, zz)
+			var w: float = WorldField.recordWater(S, SimField.ox, SimField.oy, SimField.oz, h)
+			line.append("%+.0f:%.0f/%.0f" % [xk * DX, h, w])
+		print("ROW z %.0f (dx:ground/lake depth): %s" % [zz, " ".join(line)])
+
+# map_at.gd: run in that copy and in git archive HEAD (sim data net project.godot) of main, file res://probe/map_at.gd
+
+extends SceneTree
+## Rendering scratch probe: the match a saved play set up (seed, setup), stepped N ticks with no inputs, then the water the
+## sim's records hold around strip x cx, behind and in front of the line. Read only.
+##   godot --headless --path <tree> --script res://probe/map_at.gd -- <file.json> <ticks> <cx>
+
+func _init() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var fa := FileAccess.open(args[0], FileAccess.READ)
+	var rp = JSON.parse_string(fa.get_as_text())
+	if rp.has("replay"):
+		rp = rp.replay
+	var n: int = int(args[1])
+	var cx: float = float(args[2])
+	SimInputData.load_and_apply()
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, int(rp.seed), {"p1": true, "p2": true}, rp.get("setup", {}))
+	var cur: Array = []
+	cur.resize(SimStage.slotCount(S))
+	for t in range(n):
+		SimCore.step(S, cur)
+	if args.size() > 3:
+		var v: PackedStringArray = args[3].split(",")
+		S.frame.x0 = float(v[0]); S.frame.px = float(v[1]); S.frame.py = float(v[2]); S.frame.pz = float(v[3]); S.frame.tx = float(v[4]); S.frame.ty = float(v[5]); S.frame.tz = float(v[6])
+	var fr = S.frame
+	print("FRAME x0 %.3f p %.9f %.9f %.9f t %.9f %.9f %.9f  recs %d" % [float(fr.x0), fr.px, fr.py, fr.pz, fr.tx, fr.ty, fr.tz, S.fieldRecs.size()])
+	var seen := {}
+	for dxk in range(-12, 13):
+		for zk in range(-10, 3):
+			SimField.placeAt(S, SimWrap.wrap(cx + dxk * 1000.0), zk * 1000.0)
+			for rec in WorldWaterRec.near(S, SimField.ox, SimField.oy, SimField.oz):
+				if String(rec.k) == "lake" and not seen.has(int(rec.id)):
+					seen[int(rec.id)] = true
+					var c: Array = rec.c
+					SimField.strip(S, float(c[0]), float(c[1]), float(c[2]))
+					print("LAKE id %d level %.1f reach %.0f nodes %d  centre strip x %.0f z %.0f (dx from cx %.0f)" % [int(rec.id), float(rec.level), float(rec.r), (rec.nodes as Dictionary).size(), SimField.sx, SimField.sz, SimWrap.sdx(cx, SimField.sx)])
+	var DX: float = 250.0
+	var NX: int = 48
+	var rows: Array = []
+	var lv: Array = []
+	var gh: Array = []
+	var deep: float = 0.0
+	for zk in range(-40, 9):
+		var z: float = zk * 250.0
+		var row: Array = []
+		var lrow: Array = []
+		var grow: Array = []
+		for xk in range(-NX, NX + 1):
+			var x: float = SimWrap.wrap(cx + xk * DX)
+			var h: float = SimField.atDepth(S, x, z)
+			SimField.placeAt(S, x, z)
+			var w: float = WorldField.recordWater(S, SimField.ox, SimField.oy, SimField.oz, h)
+			grow.append(h)
+			if w > 0.0:
+				row.append("L")
+				lrow.append(h + w)
+				deep = maxf(deep, w)
+			elif h < WorldWater.SHORE_WET:
+				row.append("s")
+				lrow.append(WorldWater.SEA_LEVEL)
+			else:
+				row.append(".")
+				lrow.append(-1.0e30)
+		rows.append(row)
+		lv.append(lrow)
+		gh.append(grow)
+	var faces: Array = []
+	var oversea: int = 0
+	for r in range(rows.size()):
+		for c in range(rows[r].size()):
+			for d in [[0, 1], [0, -1], [1, 0], [-1, 0]]:
+				var rr: int = r + d[0]
+				var cc: int = c + d[1]
+				if rr < 0 or rr >= rows.size() or cc < 0 or cc >= rows[r].size():
+					continue
+				if rows[r][c] == "s" and rows[rr][cc] == "L" and float(lv[rr][cc]) > 30.0:
+					oversea += 1
+					break
+	for r in range(rows.size()):
+		for c in range(rows[r].size()):
+			if rows[r][c] != ".":
+				continue
+			var best: float = -1.0e30
+			for d in [[0, 1], [0, -1], [1, 0], [-1, 0], [0, 2], [0, -2], [2, 0], [-2, 0]]:
+				var rr: int = r + d[0]
+				var cc: int = c + d[1]
+				if rr < 0 or rr >= rows.size() or cc < 0 or cc >= rows[r].size():
+					continue
+				if rows[rr][cc] == "L":
+					best = maxf(best, float(lv[rr][cc]))
+			if best > float(gh[r][c]) + 30.0:
+				rows[r][c] = "F"
+				faces.append([r, c, best - float(gh[r][c]), best])
+	print("MAP around x %.0f, -12000..+12000 by 250 (col 48 = cx); z rows -10000 (top) to +2000 by 250; L lake, s sea, . dry, F dry ground under a lake's level within 500" % cx)
+	for r in range(rows.size()):
+		print("z %6.0f  %s" % [(r - 40) * 250.0, "".join(rows[r])])
+	faces.sort_custom(func(a, b): return a[2] > b[2])
+	print("SUMMARY lake cells %d, deepest %.0f; sea cells beside lake water above 30: %d; dry cells under a lake's level (F): %d, highest faces: %s" % [rows.reduce(func(a, r): return a + r.count("L"), 0), deep, oversea, faces.size(), str(faces.slice(0, 6).map(func(e): return "x%+.0f z%.0f face %.0f level %.0f" % [(e[1] - NX) * DX, (e[0] - 40) * 250.0, e[2], e[3]]))])
+	quit(0)

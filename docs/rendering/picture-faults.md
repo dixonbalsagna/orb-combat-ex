@@ -24,6 +24,6 @@ The still's line runs about 2° steeper than the computed one, within 20 px of i
 
 ## What this does not cover
 
-- **The "hump of ocean water"** (PR-039, the same play) is World's A2 item 2. I did not identify it. Two guesses, neither proven: the ocean's lighter bands low in the left pane, or the panes' different scenery meeting at the divider (at tick 7380 the city's towers stand in one pane only and are cut off along the line). The second could also be the "distorted landscape" of the same report.
+- **The "hump of ocean water"** (PR-039, the same play) is World's A2 item 2. I did not identify it. (Identified on 2 Dec: GB-011's lake wall at tick about 5,460, not 7,500; `runs/1931a0f8/ocean-hump.txt`. Neither guess that follows was it.) Two guesses, neither proven: the ocean's lighter bands low in the left pane, or the panes' different scenery meeting at the divider (at tick 7380 the city's towers stand in one pane only and are cut off along the line). The second could also be the "distorted landscape" of the same report.
 - **Bug rows** are QA's. The rows I suggest are under NEEDS FROM EP in the report.
 - **No picture changes here.** Nothing in this job changes what a player sees, so it needs no look gate and nothing has to land before job 3's reading.

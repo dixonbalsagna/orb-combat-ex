@@ -1,0 +1,63 @@
+# The "hump of ocean water" identified (Rendering, 2026-12-02; the EP's brief, A2 job 10 leftover, A-RENDER-03's second half).
+# Answer: it is GB-011's lake wall, in Orb's play of 8 November. Lake 0 (level 689) behind the line stands as a flat slab of water over lower dry ground
+# and over the far village. Cause: World's lake records (sim/world/waterrec.gd lakeOf, the flood cut at maxr). Fixed on main by World's GB-011 water window
+# (89106312). Picture: ../../img/picture-faults/ocean-hump-seed3687423-pair.png (Orb's screenshot and the replay, crops with no fighters).
+
+## The source
+# Orb's note to QA with the 17:26 play (orb-first-play-20261108-1726.json, build 1931a0f8, seed 3687423, planet 7, touch 3, generation 3, travel 1.5): three
+# screenshots. The second carries the feedback form's text: "Match time: 01:35 (in progress)", "background has what appears to be a mysterious hump of ocean water".
+# The screenshot (2000 by 1125) shows the fighters in the air over a desert with a red mesa on the left; behind them, from mid-screen to the right edge, a pale
+# steel-blue flat slab of water stands over the desert and the far village, hiding the houses' lower storeys, with a steep left end.
+
+## The tick: about 5,460 to 5,541, not 7,500
+# - The form's match time is the HUD's clock (ui/core/ui_event_hub.gd t_now: frame time, held while the sim is paused): 95 s.
+# - The saved file's slow-frame list (frames.slow: [tick, ms, seconds]) stays at tick 5541 from 130.0 to 145.6 s while frames go on: the sim paused for the
+#   form. Tick 5541 is 92.4 s of sim time.
+# - QA's "about 125 s" was the page clock: the screenshot's debug footer reads "sound running t=125.3". Tools' stills (ticks 7380 to 7620,
+#   docs/tools/runs/1931a0f8/terrain-step0-stills.md) came 1,900 ticks later, over the night ocean, and missed it.
+
+## The replay: Tools' tools/preview/blackbox-clip.mjs, Orb's file on the build's own web folder (homework/Files/builds/orb-first-play-1931a0f8-7a5a2d2c/web),
+# 2000 by 1125, --from 5360 --to 5545 --every 20, guarded launcher, one browser. Frame 6 (tick 5460) shows the same slab, same place, same look. The replay
+# carries no checkpoints, so "it is the match that was played" rests on the data hash (the page accepted the file) and on the picture.
+
+## The sim: two scratch probes (ocean-hump-probes.gd.txt), headless through tools/godot-run.sh, a fresh data folder, one Godot run at a time.
+# hump_probe on a copy of the build's tree (tree/ beside the web folder), Orb's file replayed to the tick:
+#   tick 5460: f0 x 52,509 y 789, f1 x 52,102 y 1,193 (both z 0), the desert; the line's frame x0 54,500.7 (the line had turned since tick 3).
+#   tick 5540: f0 x 52,556, f1 x 52,498, both y 788 (standing).
+#   Lake 0: level 689, 3,046 nodes, reach 5,567, centre at strip x 56,345, z -10,132 (behind the line, about 4,000 to the fight's right).
+# map_at: the same view (the line's frame at tick 5460, x 52,306 the fighters' midpoint) on a fresh match of the same setup at tick 3 (no craters yet), on the
+# build's tree and on main 6c25929d (git archive of sim, data, net, project.godot):
+#                                     build 1931a0f8            main 6c25929d
+#   lake 0                            level 689, 3,046 nodes    level 576.5, 92 nodes
+#   lake cells in the view (x +-12,000, z -10,000 to +2,000, a 250-unit grid)
+#                                     632, deepest 490          17, deepest 52
+#   dry cells under the lake's level within 500 units (the water ends in a face over them)
+#                                     106, the highest 524      2, the highest 67
+# Map excerpt, x from the fight -6,000 (left) to +6,500 by 250, behind the line; L lake, s sea (ground under the shore), . dry, F dry under the lake's level:
+#             build, tick 5460 (replay)                          build, tick 3, same view                           main, tick 3, same view
+# z  -9000  ...............................LL.................. ................FFLLLLLLLLLLLLLLLLLLLLLLLLLLLL..... ............................................LL.....
+# z  -8500  .....................LLLLLLLLLLLLLLLLLL............ .................FFLLLLLLLLLLLLLLLLLLLLLLLLLLLLL... ..............................................LL...
+# z  -8000  ...................FLLLLLLLLLLLLLLLLLLLLL.......... ..................FFLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL. ................................................L..
+# z  -7500  ...................FFLLLLLLLLLLLLLLLLLLLLLL........ ...................FFLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL ................................................F..
+# z  -7000  ....................FsLLLLLLLLLLLLLLLLLLLLLLL...... ....................FFLLLLLLLLLLLLLLLLLLLLLLLLLLLLL ...................................................
+# z  -6500  ...................sssssLLLLLLLLLLLLLLLLLLLLLL....L ......................FFLLLLLLLLLLLLLLLLLLLLLLLLLLL ...................................................
+# z  -6000  ..................ssssssssLLLLLLLLLLLLLLLLLLLL....L ........................FFLLLLLLLLLLLLLLLLLLLLLLLLL ...................................................
+# z  -5500  .................ssssssssssssLLLLLLLLLLLLLLLLL..... ..........................FFFLLLLLLLLLLLLLLLLLLLLLL ...................................................
+# z  -5000  .................ssssssssssssssssLLLLLLLLLLLLL..... .............................FFFFLLLLLLLLLLLLLLLLLL ...................................................
+# z  -4500  ..s..............ssssssssssssssssssssssssFFFFF..... .................................FFFFFFFFFFFFFFFFFF ...................................................
+# z  -4000  ..sssss...........sssssssssssssssssssssss.......... ................................................... ...................................................
+# At tick 5460 the lake's faces over dry ground reach 704 (x +4,000, z -4,500). By then the fight's craters (269 store entries) had changed the ground there:
+# part of the lake reads dry, and the patch beside it reads as sea, so lake water at 689 stands next to sea-level water. Not read further: the faces are there
+# from the first tick.
+
+## The cause: GB-011's (qa/known-bugs.md). WorldWaterRec.lakeOf floods a lake from its lowest cell and cuts the flood at maxr (twice the lake's width on the
+# line, 800 to 6,000 units: "a leak is cut here"). Beyond the cut the ground is far below the lake's level and dry, so the flat water ends in a face. The
+# tile ground draws the record's water as it stands. Build 1931a0f8's waterrec.gd is git 1931a0f8's. This lake is GB-011's second site (QA's scan: near
+# x 50,800, level 689, buildings in the water); Orb's 8 November screenshot is the earliest sighting of GB-011's walls, three weeks before its report.
+# Owner: World. Fixed on main: 89106312 (GB-011 water window: lakes fill only real hollows; shore and sea levels agree with the drawn ground), with
+# Rendering's 5acc0ef9 (no water skirts) for the stepped blocks in the same look.
+
+## Not done
+# - No after picture on main: Orb's file doesn't play on main (its data hash), and a posed scene at this place needs a scratch hook. The sim map above is the
+#   after. A posed pair can be made if wanted.
+# - The rest of the note's "distorted landscape" and "foreground looks odd" is not read.
