@@ -1,0 +1,247 @@
+extends SceneTree
+## SCRATCH (VFX): at the tick a carry-on ends or is cut (when the distant impact sounds), is the beam that made it on screen and lit? Adapted from Camera's carry_on_frame.gd (docs/camera/runs/f35baaa5/carry-on-frame/). Read only.
+## Carry-on framing read (EP, Game Design wave1-balance-read §6 item 6): with the beam trial on (beamPlays.space.enabled), a trial beam whose
+## front stopped (at the ground or its reach) carves on along its line to the old beam's length (DirBeam._carveOn, 0.22 s). Does that end
+## land in frame at the usual framing? AI matches through the rig (chase_rush_check's flags), main's camera as it is. Read only.
+##   godot --headless --path . --script res://render/camera/tests/carry_on_frame.gd -- [--seeds=1-24] [--ticks=7200] [--reduced]
+
+var rig: SplitRig
+var seen_b: Dictionary = {}
+var cnt: Dictionary = {"beams": 0, "sv": 0, "seg": 0, "stopAt": 0, "p1": 0, "lo_le": 0}
+var rows: Array = []   # [seed, tick, ground, mode, end_in, start_in, edge, beyond_w, end_under_ground, carve_len_w]
+
+
+func _in(f: SplitFrame, x: float, y: float, z: float) -> Array:
+	# whether a world point is drawn: [in, pane, screen point]; in a split only on its own pane's side of the divider
+	var best: Array = [false, -1, Vector2(-1.0e9, -1.0e9)]
+	for i in range(2):
+		if not f.shows(i):
+			continue
+		var p: Vector2 = f.screen_pos(i, x, y, z)
+		if best[1] < 0:
+			best = [false, i, p]
+		var on: bool = p.x >= 0.0 and p.x <= 1280.0 and p.y >= 0.0 and p.y <= 720.0
+		if on and f.sep >= 0.5:
+			on = (f.weight1(p) < 1.0) if i == 0 else (f.weight1(p) > 0.0)
+		if on:
+			return [true, i, p]
+	return best
+
+
+func _edge(p: Vector2) -> Array:
+	# which edge a point off the screen is past, and how far, in widths
+	var dx: float = 0.0
+	var dy: float = 0.0
+	if p.x < 0.0:
+		dx = -p.x
+	elif p.x > 1280.0:
+		dx = p.x - 1280.0
+	if p.y < 0.0:
+		dy = -p.y
+	elif p.y > 720.0:
+		dy = p.y - 720.0
+	if dx == 0.0 and dy == 0.0:
+		return ["divider", 0.0]   # on the screen but on the other pane's side
+	var e: String = ("left" if p.x < 0.0 else "right") if dx >= dy else ("top" if p.y < 0.0 else "bottom")
+	return [e, sqrt(dx * dx + dy * dy) / 1280.0]
+
+
+var pair_rows: Array = []   # [seed, tick, text, on_screen, strength, live, share_on]
+var went: Dictionary = {}   # beam -> [seen leaving lit, seen reaching its stop lit]
+var went_rows: Array = []
+
+
+func _watch_beams(S: SimState, f: SplitFrame) -> void:
+	for b in S.beams:
+		if float(b.sv) <= 0.0:
+			continue
+		if not went.has(b):
+			went[b] = [false, false]
+		var k: float = BeamView.strength(b.t, b.life, 0.0)
+		if k < 0.5:
+			continue
+		var front: float = b.p * b.len
+		var tail: float = BeamView.tail_at(b, 0.0)
+		var fx: float = SimWrap.wrap(b.ox + b.ux * front)
+		var front_in: bool = bool(_in(f, fx, b.oy + b.uy * front, b.oz + b.zs * front)[0])
+		var any: bool = false
+		for i in range(25):
+			var at: float = lerpf(tail, front, float(i) / 24.0)
+			if bool(_in(f, SimWrap.wrap(b.ox + b.ux * at), b.oy + b.uy * at, b.oz + b.zs * at)[0]):
+				any = true
+				break
+		if any and not front_in:
+			went[b][0] = true
+		if front_in and b.p >= 1.0:
+			went[b][1] = true
+
+
+func _pair(S: SimState, f: SplitFrame, e) -> void:
+	var who = S.fighters[int(e.actor)]
+	var b = null
+	for cb in S.beams:
+		if cb.A == who and float(cb.sv) > 0.0:
+			b = cb
+	if b != null and went.has(b):
+		went_rows.append([bool(went[b][0]), bool(went[b][1])])
+	else:
+		went_rows.append([false, false])
+	if b == null:
+		pair_rows.append([0, 0, String(e.text), false, 0.0, false, 0.0])
+		return
+	var tail: float = BeamView.tail_at(b, 0.0)
+	var front: float = b.p * b.len
+	var on: int = 0
+	var n: int = 24
+	for k in range(n + 1):
+		var s: float = lerpf(tail, front, float(k) / float(n))
+		var x: float = SimWrap.wrap(b.ox + b.ux * s)
+		if bool(_in(f, x, b.oy + b.uy * s, b.oz + b.zs * s)[0]):
+			on += 1
+	var k0: float = BeamView.strength(b.t, b.life, 0.0)
+	pair_rows.append([0, 0, String(e.text), on > 0, k0, true, float(on) / float(n + 1)])
+
+
+func _initialize() -> void:
+	DirBeamSpace.setForce(1)
+	var s0: int = 1
+	var s1: int = 24
+	var ticks: int = 7200
+	var reduced: bool = false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seeds="):
+			var pr: PackedStringArray = a.substr(8).split("-")
+			s0 = int(pr[0])
+			s1 = int(pr[1]) if pr.size() > 1 else s0
+		elif a.begins_with("--ticks="):
+			ticks = int(a.substr(8))
+		elif a == "--reduced":
+			reduced = true
+	for sd in range(s0, s1 + 1):
+		var S: SimState = SimCore.createSim()
+		WorldDefault.setForTest(String(WorldDefault.data().get("mode", "planet")), false)
+		SimCore.newMatch(S, sd, {"p1": true, "p2": true})
+		S.dt = SplitRig.DT
+		rig = SplitRig.new()
+		rig.swing_view = true
+		rig.peak_launch = true
+		rig.launch_director = true
+		rig.close_brawl = true
+		rig.flat_mode = "wide"
+		rig.flight_reveal = true
+		rig.follow_through = true
+		rig.readable = true
+		rig.flash_reduced = reduced
+		rig.reset(S, 1280.0, 720.0)
+		var watch: Dictionary = {}   # beam -> [land tick, end x, y, z, ground, start x, y, z, carve len]
+		var t: int = 0
+		while t < ticks and not (S.game.ko != null and S.game.koT > 3.0):
+			SimCore.step(S)
+			var ev: Array = S.out.fx.duplicate()
+			S.out.fx.clear()
+			S.out.feed.clear()
+			rig.step(S, 1280.0, 720.0, ev)
+			t += 1
+			_watch_beams(S, rig.current())
+			for e in ev:
+				if String(e.type) == "cue" and String(e.kind) == "carry_on" and (String(e.text) == "end" or String(e.text) == "cut"):
+					_pair(S, rig.current(), e)
+					pair_rows[pair_rows.size() - 1][0] = sd
+					pair_rows[pair_rows.size() - 1][1] = t
+			for b in S.beams:
+				if not seen_b.has(b):
+					seen_b[b] = true
+					cnt.beams += 1
+					if b.sv > 0.0: cnt.sv += 1
+					if b.segOn: cnt.seg += 1
+				if b.p >= 1.0 and b.sv > 0.0 and not seen_b.has(str(b) + 'p'):
+					seen_b[str(b) + 'p'] = true
+					cnt.p1 += 1
+					if b.stopAt >= 0.0: cnt.stopAt += 1
+				if watch.has(b) or b.sv <= 0.0 or b.segOn or b.stopAt >= 0.0 or b.p < 1.0:
+					continue
+				var o = DirBrawl.rivalOf(S, b.A)
+				if o == null:
+					watch[b] = null
+					continue
+				var lo: float = minf(4200.0 * SimConst.WS, sqrt(pow(SimWrap.sdx(b.ox, o.x), 2.0) + pow((o.y + 36.0) - b.oy, 2.0)) + float(b.A.ld.beamOvershoot[DirBeam._tierIx(b.A)]) * SimConst.WS)
+				if lo <= b.len:
+					watch[b] = null   # no carry-on
+					continue
+				var t0: float = ceil(b.len / b.sv)   # the tick (of the beam's own clock) its front stopped
+				var land: int = t + maxi(0, int(ceil(0.22 / SplitRig.DT)) - int(round(b.t / SplitRig.DT - t0)))
+				var ex: float = SimWrap.wrap(b.ox + b.ux * lo)
+				var ey: float = b.oy + b.uy * lo
+				watch[b] = [land, ex, ey, b.oz + b.zs * lo, b.len < b.reachS - 1.0, SimWrap.wrap(b.ox + b.ux * b.len), b.oy + b.uy * b.len, b.oz + b.zs * b.len, lo - b.len]
+			var f: SplitFrame = rig.current()
+			for b in watch.keys():
+				var w = watch[b]
+				if w == null or int(w[0]) != t:
+					continue
+				var ei: Array = _in(f, float(w[1]), float(w[2]), float(w[3]))
+				var si: Array = _in(f, float(w[5]), float(w[6]), float(w[7]))
+				var ed: Array = ["", 0.0] if bool(ei[0]) else _edge(ei[2])
+				var under: bool = float(w[2]) < WorldTerrain.groundY(S, float(w[1])) - 1.0
+				var zc: float = f.cam_z[maxi(0, int(ei[1]))]
+				rows.append([sd, t, bool(w[4]), f.mode, bool(ei[0]), bool(si[0]), String(ed[0]), float(ed[1]), under, float(w[8]) * zc / 1280.0])
+				watch[b] = null
+		SimCore.dispose(S)
+	# the read
+	var n: int = 0
+	var n_in: int = 0
+	var g_n: int = 0
+	var g_in: int = 0
+	var by_edge: Dictionary = {}
+	var by_mode: Dictionary = {}
+	var beyond: Array = []
+	for r in rows:
+		n += 1
+		if bool(r[4]):
+			n_in += 1
+		if bool(r[2]):
+			g_n += 1
+			if bool(r[4]):
+				g_in += 1
+			else:
+				by_edge[r[6]] = int(by_edge.get(r[6], 0)) + 1
+				beyond.append(float(r[7]))
+		var mk: String = String(r[3])
+		var mm: Array = by_mode.get(mk, [0, 0])
+		mm[0] = int(mm[0]) + 1
+		mm[1] = int(mm[1]) + (1 if bool(r[4]) else 0)
+		by_mode[mk] = mm
+	beyond.sort()
+	print("carry-ons %d (seeds %d to %d, %s): end in frame %d (%.0f%%); after meeting the ground %d, in frame %d (%.0f%%)" % [n, s0, s1, "reduced" if reduced else "normal", n_in, 100.0 * n_in / maxf(n, 1), g_n, g_in, 100.0 * g_in / maxf(g_n, 1)])
+	print("misses after the ground, by edge: %s; how far past it (widths): median %.2f, 90th %.2f" % [str(by_edge), float(beyond[beyond.size() / 2]) if not beyond.is_empty() else 0.0, float(beyond[int(beyond.size() * 0.9)]) if not beyond.is_empty() else 0.0])
+	print("by mode [carry-ons, in frame]: %s" % str(by_mode))
+	for r in rows:
+		print("  row seed %d tick %d ground %s mode %s end_in %s start_in %s edge %s past %.2f w under_ground %s carve %.2f w" % r)
+	print("counts %s; beamPlays.space.enabled %s" % [str(cnt), str(DirBeamSpace.on())])
+	var pn: int = pair_rows.size()
+	var p_on: int = 0
+	var p_lit: int = 0
+	var p_both: int = 0
+	var ks: Array = []
+	for r in pair_rows:
+		if bool(r[3]):
+			p_on += 1
+		if float(r[4]) >= 0.5:
+			p_lit += 1
+		if bool(r[3]) and float(r[4]) >= 0.5:
+			p_both += 1
+		ks.append(float(r[4]))
+	ks.sort()
+	print("PAIR: at the end or cut of %d carry-ons the beam is on screen in %d, lit (strength 0.5 or more) in %d, both in %d; strength median %.2f, lowest %.2f" % [pn, p_on, p_lit, p_both, float(ks[ks.size() / 2]) if not ks.is_empty() else 0.0, float(ks[0]) if not ks.is_empty() else 0.0])
+	for r in pair_rows:
+		print("  pair seed %d tick %d %s on_screen %s strength %.2f live %s share_on %.2f" % r)
+	var left: int = 0
+	var stopped: int = 0
+	var either: int = 0
+	for w in went_rows:
+		left += 1 if bool(w[0]) else 0
+		stopped += 1 if bool(w[1]) else 0
+		either += 1 if (bool(w[0]) or bool(w[1])) else 0
+	print("WENT: of %d carry-ons, the beam was seen leaving the picture lit in %d, seen reaching its stop lit in %d, one or the other in %d" % [went_rows.size(), left, stopped, either])
+	print("carry_pair done")
+	DirBeamSpace.setForce(-1)
+	quit()

@@ -1,0 +1,21 @@
+VFX, 2026-12-02: the distant impact's visual pair (next-jobs VFX 2; Game Design 27ea18fa: the player must see the beam leave the frame lit).
+Probe carry_pair.gd.txt, adapted from Camera's carry_on_frame.gd (docs/camera/runs/f35baaa5/carry-on-frame/): 12 computer matches (seeds 1 to 12), the beam trial on, through the camera rig, normal flashing, main 714c4621 with the carry-on parks. 'Lit' = the beam's strength 0.5 or more.
+carry-ons 16 (seeds 1 to 12, normal): end in frame 0 (0%); after meeting the ground 11, in frame 0 (0%)
+PAIR: at the end or cut of 16 carry-ons the beam is on screen in 10, lit (strength 0.5 or more) in 8, both in 8; strength median 0.78, lowest 0.38
+  pair seed 3 tick 2365 end on_screen false strength 0.49 live true share_on 0.00
+  pair seed 3 tick 4030 cut on_screen true strength 0.98 live true share_on 0.24
+  pair seed 4 tick 383 end on_screen false strength 0.38 live true share_on 0.00
+  pair seed 5 tick 2776 cut on_screen true strength 0.96 live true share_on 0.36
+  pair seed 6 tick 4871 end on_screen false strength 0.38 live true share_on 0.00
+  pair seed 7 tick 1144 end on_screen false strength 0.38 live true share_on 0.00
+  pair seed 7 tick 3329 end on_screen true strength 1.00 live true share_on 1.00
+  pair seed 7 tick 5296 end on_screen true strength 0.96 live true share_on 1.00
+  pair seed 7 tick 6684 end on_screen true strength 0.43 live true share_on 0.36
+  pair seed 8 tick 3625 end on_screen true strength 0.38 live true share_on 0.04
+  pair seed 8 tick 4045 cut on_screen true strength 0.94 live true share_on 0.36
+  pair seed 9 tick 1341 end on_screen true strength 0.78 live true share_on 0.44
+  pair seed 10 tick 139 end on_screen true strength 0.78 live true share_on 0.52
+  pair seed 10 tick 5305 end on_screen false strength 0.46 live true share_on 0.00
+  pair seed 10 tick 6132 end on_screen true strength 0.84 live true share_on 0.48
+  pair seed 11 tick 6913 end on_screen false strength 0.38 live true share_on 0.00
+WENT: of 16 carry-ons, the beam was seen leaving the picture lit in 15, seen reaching its stop lit in 2, one or the other in 16
