@@ -148,3 +148,4 @@ Toy-only: the odds bands (the game has real fights), the coin amounts (re-tuned 
 - **Cards and mutations deal only from open tiers,** so a first playthrough deals common pieces only, with one exception below.
 - **One glimpse, at the Temple:** its third card may be one piece from the next tier up (G: 1 in 5 visits). Taking it opens that one piece for good. That keeps Orb's "unexpected results" in the campaign and makes the Temple the place to chase them.
 - The preview switch still opens everything.
+- **The starters' presets (2026-12-02): re-picked from common pieces, not swapped at load.** A swap at load makes a look nobody designed. A preset is a starter the team designs and shows, so each should be a whole look made from what a new player has. The re-picked presets go back through Legal's look at the starters, since a preset is a shipped look.
