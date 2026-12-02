@@ -481,8 +481,8 @@
     },
     "A-RENDER-03": {
       "status": "reported",
-      "ref": "0b5dd7a6",
-      "note": "The black line is explained (the split divider, as designed). The row's other half, the hump of ocean water, is still not identified (docs/rendering/open-picture-faults.md)."
+      "ref": "0b5dd7a6, 2638d156 (both halves explained; the hump fixed by 89106312)",
+      "note": "The black line is the split divider, as designed. The ocean hump is GB-011's lake wall, fixed on main (89106312). The row closes with GB-011 when Orb confirms in play."
     },
     "A-ACCESS-02": {
       "status": "reported",
@@ -739,7 +739,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of Wednesday 2 December, from git (main ef97d9a4) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started.",
+    "note": "As of Wednesday 2 December, from git (main ef97d9a4) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
     "list": [
       {
         "id": "package",
@@ -885,7 +885,7 @@
             "Which turn ran, then the visible swing and the never-lost camera rules",
             "Encounter, World, Camera",
             "part landed, switched off",
-            "the landmark swing (31e7813d), the camera joining a far struggle (23aa0098), chase catches (161fa537), buildings keeping their turn after a swing with the lane gate (3103ce5a, 67cc0803, 07cef573). No record seen that all the never-lost rules are in."
+            "the landmark swing (31e7813d), the camera joining a far struggle (23aa0098), chase catches (161fa537), buildings keeping their turn after a swing with the lane gate (3103ce5a, 67cc0803, 07cef573). Camera's a3 never-lost rules are not on main: held for Orb (EP, 2 December)."
           ],
           [
             "Brief 4",
