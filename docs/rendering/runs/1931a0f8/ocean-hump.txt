@@ -1,7 +1,7 @@
 # The "hump of ocean water" identified (Rendering, 2026-12-02; the EP's brief, A2 job 10 leftover, A-RENDER-03's second half).
 # Answer: it is GB-011's lake wall, in Orb's play of 8 November. Lake 0 (level 689) behind the line stands as a flat slab of water over lower dry ground
 # and over the far village. Cause: World's lake records (sim/world/waterrec.gd lakeOf, the flood cut at maxr). Fixed on main by World's GB-011 water window
-# (89106312). Picture: ../../img/picture-faults/ocean-hump-seed3687423-pair.png (Orb's screenshot and the replay, crops with no fighters).
+# (89106312). Picture: ../../img/picture-faults/ocean-hump-seed3687423-t5460-crop.png (the replay, a crop with no fighters; Orb's screenshot stays private).
 
 ## The source
 # Orb's note to QA with the 17:26 play (orb-first-play-20261108-1726.json, build 1931a0f8, seed 3687423, planet 7, touch 3, generation 3, travel 1.5): three
