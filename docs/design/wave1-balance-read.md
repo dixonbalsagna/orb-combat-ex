@@ -312,3 +312,34 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
     - Unmerged carve lines in the air also cost Performance for nothing seen.
   - **If Orb wants a bigger sweep,** the lever is the visible sweep (a wider carve along the stream's own path), never the unseen fan.
   - **Encounter's carve-tiers read** reports turned beams' falls against held ones, with no band. If turned beams fell fewer than held ones, the carry-on hand-over is the place to look.
+
+## 7. Rulings on QA's window-3 re-read (2026-12-01; `docs/qa/readings/wave1-window3.md`, main 02fc5163)
+
+**1. Length: L4 → 300 (G), in window 4 (Simulation). Easy gets nothing more. The switches-on arm gets a split before any other lever.**
+- **The trip:** Easy's computer cells aren't the row (ruled: two weak computers). Without them, Hard off 491, Medium on 513 and Hard on 583 are over 480: three cells. The lowest p10 is 350.
+- **Why the wear lever works now:** the brink is in band at Medium and Hard (59 to 79 s), so what's left is the time before it. At Hard with the switches on, the first brink comes near 8:30, past the spec's 7:00. Wear is the lever for that.
+- **Why only one step:** Medium off is at 436 with a p10 of 350. One step takes it to about 400 and 320. Two would break the 300 floor. No single global step fits both Medium off and Hard on: they're 150 s apart, and the band is 120 wide.
+- **Easy:** with the kit script it already ends in about 5 minutes (299 / 281 s), so wear isn't what's long there. QA reports the script's length at 300, with no band. A scripted kit player isn't a newcomer, and Orb's own Easy matches are the real read.
+- **The switches-on arm (Hard on stays about 50 s over after 300):** first a split from Simulation, like the brink probe. It shows where the on arm's extra pre-brink time goes, off against on, by source of wear and by time spent: struggles, the flee rules, grab charges, beams. The lever comes from that, in a later window. Not another wear step: the floor won't take it.
+- **Hard off's brink to KO, 41 s (4 under the band):** accepted. Two sharp computers finish fast, and it's the only cell under.
+
+**2. Medium F6 on (36.5%): no lever. The row is recast to what F6 is for.**
+- QA's split shows the slow brinks are made of exchanges the brink fighter *wins* (0.43 closes a match against 0.09), not survived finishers or running. That's the brink working as the climax: his turn, Spite, the comeback, which the hunt ruling protected.
+- The brink's length is the band's to judge (45 to 90 s). Medium on is 72, inside it.
+- **F6's row now reads only what F6 rules:** a fighter who turns his back on the brink is finished within 60 s in 9 of 10. The brink as a whole is read by the band.
+- The later first opening on (43 s against 23) stays inside the band. Reported, with no lever.
+
+**3. `brinkEscape`:** doesn't trip (12.4%). The lever stays parked.
+
+**4. No brink over 3 minutes without an opening (on: 5 of 288).**
+- **Easy's 4 are accepted as computer play.** Easy hunts least by design, which is a newcomer's breathing room on the brink. When the Easy computer is the one on the brink, the player does the hunting.
+- **Medium's 1:** Encounter reads that match for its cause. If the computer stopped pressing (a gap in the hunt), Encounter fixes it in window 4. If it's something else, it comes back to me.
+- **The row now reads:** none at Medium and Hard; Easy reported.
+
+**5. `beam_segments` (the stream) becomes part of the trial.** It now carves like the beam it replaces (Medium 95.3 against 94.4), which was the only design hold.
+- It's on whenever `beam_trial` is on, and it becomes the default when the trial does.
+- A switch of its own stays only for tests and probes.
+- QA's on set gains it from the next read: the five become six.
+- Owner: the switch's owner (Simulation), in the window the EP picks.
+
+**6. The Protagonist under 45% with the switches off (41.0%): as pre-set.** Combat proposes the number from QA's split: he's opened and finished by launches, and the Rival by beams. I rule on Combat's proposal.
