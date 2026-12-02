@@ -1,0 +1,34 @@
+"""brawlbeam_probe_make.py <tree>: writes sim/director/tools/brawlbeam_probe.gd, a scratch copy of beam_trial_check.gd that runs only M1's three
+brawl beams (standing, stunned, dashing out), without the check's stop at the outcome: every tick to 240, the ticks he is inside, the
+health he loses by tick, the beam's life and outcome ticks, and whether a beam is still out. Scratch tool (Simulation)."""
+import re, sys
+t = sys.argv[1]
+src = open(t + "/sim/director/tools/beam_trial_check.gd", encoding="utf-8", newline="").read()
+# the check's _init becomes _init_check (never called); a new _init runs M1 only
+src = src.replace("func _init() -> void:", "func _init_check() -> void:", 1)
+old_break = "\t\tif r.out != \"\" and t > 2 + holdT + 10:\n\t\t\tbreak\n"
+assert src.count(old_break) == 1
+src = src.replace(old_break, "\t\tif r.out != \"\" and int(r.get(\"outAt\", -1)) < 0:\n\t\t\tr.outAt = S.tick\n\t\tif S.beams.size() > 0:\n\t\t\tr.lastBeam = S.tick\n\t\tr.hpBy.append([S.tick, D.hp])\n")
+src = src.replace('var r := {"brawl": false, "ended": -1, "fire": -1,', 'var r := {"outAt": -1, "lastBeam": -1, "hpBy": [], "brawl": false, "ended": -1, "fire": -1,', 1)
+src += '''
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	DirBeamSpace.setForce(1)
+	for c in [["standing", 0, false], ["stunned", 8, false], ["dash out", 8, true]]:
+		var r: Dictionary = _brawlBeam(int(c[1]), bool(c[2]))
+		var tk: Array = r.ticks
+		var hp: Array = r.hpBy
+		var lost: Array = []
+		for k in range(1, hp.size()):
+			if float(hp[k][1]) < float(hp[k - 1][1]):
+				lost.append(int(hp[k][0]))
+		print("PROBE %-9s stream %s | fired %d, can act %d | inside %d ticks (%s to %s) | outcome %s at %d | last tick a beam was out %d | took %.1f | health fell on %d ticks (%s to %s)" % [c[0], str(S_seg), int(r.fire), int(r.can), tk.size(),
+			str(tk[0]) if tk.size() > 0 else "-", str(tk[tk.size() - 1]) if tk.size() > 0 else "-", r.out, int(r.outAt), int(r.lastBeam), float(r.dmg), lost.size(),
+			str(lost[0]) if lost.size() > 0 else "-", str(lost[lost.size() - 1]) if lost.size() > 0 else "-"])
+	quit(0)
+'''
+# S_seg: whether the match ran the stream (read once from a fresh match)
+src = src.replace("func _init() -> void:\n\tSimInputData.load_and_apply()\n\tDirBeamSpace.setForce(1)\n", "var S_seg: bool = false\n\n\nfunc _init() -> void:\n\tSimInputData.load_and_apply()\n\tDirBeamSpace.setForce(1)\n\tvar S0: SimState = _air(500.0)\n\tS_seg = S0.beamSegOn\n\tSimCore.dispose(S0)\n", 1)
+open(t + "/sim/director/tools/brawlbeam_probe.gd", "w", encoding="utf-8", newline="").write(src)
+print("brawlbeam_probe.gd written")

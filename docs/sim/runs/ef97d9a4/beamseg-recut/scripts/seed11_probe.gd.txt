@@ -1,0 +1,30 @@
+extends SceneTree
+## Scratch probe (Simulation): the golden's seed-11 match only (default, cap 43200, the arena), against sim/core/test/golden.json's entry.
+## Prints the ticks, the first checkpoint whose full state differs (and which of its three parts), and the final state.
+
+func _init() -> void:
+	var g = JSON.parse_string(FileAccess.get_file_as_string("res://sim/core/test/golden.json"))
+	var want = null
+	for m in g.matches:
+		if int(m.seed) == 11 and String(m.arm) == "default":
+			want = m
+	var t0: int = Time.get_ticks_usec()
+	var got: Dictionary = SimGolden.matchEntry(["default", 11, 43200, {"world": "arena"}])
+	var first: int = -1
+	var parts: String = ""
+	var n: int = mini(got.checkpoints.size(), want.checkpoints.size())
+	for i in n:
+		if String(got.checkpoints[i]) != String(want.checkpoints[i]):
+			first = i
+			var a: PackedStringArray = String(got.checkpoints[i]).split(":")
+			var b: PackedStringArray = String(want.checkpoints[i]).split(":")
+			for k in 3:
+				if a[k] != b[k]:
+					parts += ["gameplay ", "view ", "camera "][k]
+			print("  got  %s\n  want %s" % [got.checkpoints[i], want.checkpoints[i]])
+			break
+	print("SEED11 ticks got %d want %d | first difference: %s | final %s | light %s | %.1f s" % [int(got.ticks), int(want.ticks),
+		("checkpoint %d (tick %d): %s" % [first, first * 120, parts]) if first >= 0 else ("none in %d checkpoints" % n),
+		"same" if String(got.final) == String(want.final) else "differs", "same" if String(got.light) == String(want.light) else "differs",
+		(Time.get_ticks_usec() - t0) / 1e6])
+	quit(0)

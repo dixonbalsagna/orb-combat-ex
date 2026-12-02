@@ -1,0 +1,31 @@
+#!/bin/sh
+# rc_go.sh <scratchpad>: beamseg-trial's re-cut (e8dcd250, with Encounter's beam-trial-row a33db081 on top in bs), after window 4b's certification. One Godot job at a time, below normal, fresh data each.
+# bs: p9 (the old cut) load_split; p9s (W4 + the re-cut) load_split, beam_trial_check --ci, beam_segments_check, seed 11 against 2e7956b0, the
+# brawl-beam probe; p8 (no stream) the probe. wq mainr2 (main + the re-cut): load_split and the golden (main's to the byte?). w4b (s472 as built):
+# the old cut swapped for the re-cut (the delta), the golden against 4b's.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; O="$NS/rco"; mkdir -p "$O"
+run() {   # tree tag args...
+  tr="$1"; n="$2"; shift 2
+  rm -rf "${NS:?}/rcdata_$n"
+  s=$(date +%s); ( cd "$NS/$tr" && ORB_RUN_DATA="$NS/rcdata_$n" timeout 3600 bash tools/godot-run.sh --headless --path . "$@" ) > "$O/$n.txt" 2>&1
+  echo "$n: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/$n.txt"); $(grep -E 'check\(s\) failed|FAIL|PASS|ok:' "$O/$n.txt" | tail -1 | cut -c1-150)"
+}
+co() { ( cd "$NS/$1" && case "$(pwd -P)" in */scratchpad/bs|*/scratchpad/wq) ;; *) exit 1 ;; esac && git checkout -q -f "$2" ) || { echo "checkout $1 $2 failed"; exit 1; }; }
+co bs p9; run bs imp_p9 --import; run bs ls_p9 --script res://sim/core/tools/load_split.gd
+co bs p9s; run bs imp_p9r --import; run bs ls_p9r --script res://sim/core/tools/load_split.gd
+run bs bt_p9r --script res://sim/director/tools/beam_trial_check.gd -- --ci
+grep -h "^FAIL\|dashing out" "$O/bt_p9r.txt" | cut -c1-220
+run bs bsc_p9r --script res://sim/core/tools/beam_segments_check.gd
+cp "$NS/kick/seed11_probe.gd" "$NS/bs/sim/core/tools/seed11_probe.gd"; run bs s11_p9r --script res://sim/core/tools/seed11_probe.gd; grep -h "^SEED11" "$O/s11_p9r.txt"
+( cd "$NS/bs" && python -I "$NS/kick/brawlbeam_probe_make.py" . ) && run bs bb_p9r --script res://sim/director/tools/brawlbeam_probe.gd; grep -h "^PROBE" "$O/bb_p9r.txt"
+co bs p8; run bs imp_p8 --import; ( cd "$NS/bs" && python -I "$NS/kick/brawlbeam_probe_make.py" . ) && run bs bb_p8 --script res://sim/director/tools/brawlbeam_probe.gd; grep -h "^PROBE" "$O/bb_p8.txt"
+co wq mainr2; cp "$NS/wq/sim/core/test/golden.json" "$O/golden_main.json"; run wq imp_mainr --import; run wq ls_mainr --script res://sim/core/tools/load_split.gd
+run wq gold_mainr --script res://sim/core/tools/golden.gd; cp "$NS/wq/sim/core/test/golden.json" "$O/golden_mainr.json"
+cmp -s "$O/golden_main.json" "$O/golden_mainr.json" && echo "main + the re-cut: main's golden to the byte" || echo "main + the re-cut: the golden MOVES"
+( cd "$NS/w4b" && case "$(pwd -P)" in */scratchpad/w4b) ;; *) exit 1 ;; esac && git -c core.autocrlf=false -c core.eol=lf apply --whitespace=nowarn "$NS/beamseg_delta.patch" ) && echo "w4b: the old cut swapped for the re-cut" || { echo "w4b delta failed"; exit 1; }
+run w4b imp_w4br --import; run w4b gold_w4br --script res://sim/core/tools/golden.gd; cp "$NS/w4b/sim/core/test/golden.json" "$O/golden_w4br.json"
+cmp -s "$NS/w4bg/golden_t.json" "$O/golden_w4br.json" && echo "s472 with the re-cut: 4b's golden to the byte" || echo "s472 with the re-cut: the golden MOVES"
+cp "$NS/w4bg/golden_t.json" "$NS/w4b/sim/core/test/golden.json"
+echo "rc go done"

@@ -1,0 +1,3 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SEED11 ticks got 29406 want 29406 | first difference: none in 246 checkpoints | final same | light same | 24.3 s
