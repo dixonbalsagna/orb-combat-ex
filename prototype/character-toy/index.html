@@ -78,6 +78,9 @@
   #strip button.on { color:var(--text); }
   #strip canvas { width:156px; height:172px; display:block; background:linear-gradient(#141a26, #1c2434); border-radius:4px; }
   #hair { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px 12px; flex:1 1 340px; min-width:0; }
+  #lookCtl { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px 12px; } #lookCtl .grp { grid-column:1 / -1; font-size:12px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; margin-top:4px; }
+  #fullName { font-weight:600; color:var(--text); }
+  @media (max-width: 1100px) { #lookCtl { grid-template-columns:repeat(2, 1fr); } }
   .fld { display:block; font-size:12px; color:var(--dim); }
   .fld select { width:100%; padding:5px 6px; margin-top:2px; }
   .fld input[type=range] { width:100%; margin:6px 0 0; }
@@ -98,7 +101,7 @@
   .node.lost circle, .node.lost rect { fill:#3a2b2b; stroke:#c98080; }
   .node.at circle, .node.at rect { stroke:#fff; stroke-width:3; }
   .node text { fill:#dfe6f3; font:600 19px system-ui, Segoe UI, sans-serif; text-anchor:middle; pointer-events:none; }
-  .node text.sub { fill:#aab4c8; font-weight:400; font-size:14px; }
+  .node text.sub { fill:#aab4c8; font-weight:400; font-size:17px; }
   .edge { stroke:#2a3242; stroke-width:2; fill:none; } .edge.walk { stroke:#6fbf7f; stroke-width:3; } .edge.open { stroke:var(--acc); stroke-dasharray:5 4; }
   #timeline { width:100%; border-collapse:collapse; font-size:12px; }
   #timeline th { text-align:left; color:var(--dim); font-weight:400; padding:2px 6px; border-bottom:1px solid var(--line); }
@@ -159,9 +162,9 @@
     <li><b>Coins:</b> fights pay coins, more for a harder fight. At a place the first "Dismiss all three" is free, then it costs coins; coins also buy a fourth card, or a part back from the shelf. Only 10 coins go on into the next playthrough.</li>
     <li><b>The rival</b> (R on the map, from the second playthrough): beat it and it comes back with an answer to the track you lean on most. Change your build and its answer misses.</li>
     <li><b>Transformations:</b> from the second playthrough the Dojo can open level 1. Each level then has a small tree: a Look, a Size and a Perk branch, one a Dojo visit.</li>
-    <li><b>Fighter:</b> change the hair, at base and at each transformation level. The levels stack: each one changes the level before.</li>
+    <li><b>Fighter:</b> change the hair, at base and at each transformation level. The levels stack: each one changes the level before. Under <b>Appearance</b>, choose the face, the outfit, the stance and a title; some titles are earned.</li>
     <li><b>Moves:</b> press a move to see it acted out.</li>
-    <li><b>Unlocks</b> (on the right): some hair options are earned by playing. "Unlock everything (preview)" opens them all if you just want to try things.</li>
+    <li><b>Unlocks</b> (on the right): some hair options, titles and aura tints are earned by playing. "Unlock everything (preview)" opens them all if you just want to try things.</li>
     <li><b>Send feedback</b> (on the right): type your notes, then save a small file or copy the text, and send it yourself.</li>
     <li><b>Save and load</b> (on the right): your fighter is a file you keep. Nothing is kept in the browser, so save before you close the page.</li>
   </ol>
@@ -198,13 +201,17 @@
     <div id="campBox" class="box">
       <header><span><b>Play the route</b> <span id="purse" class="coins"></span> <span class="hint">Click a lit place on the map, or let the toy play by its rule.</span></span>
         <span class="row" style="margin:0"><button id="bAuto1" title="The toy picks the next place and a card, by its stated rule">Auto: one step</button><button id="bAutoP">Auto: finish this playthrough</button><button id="bAutoN">Auto: play</button><input id="autoN" type="number" min="1" max="30" value="5" style="width:56px">more</span></header>
-      <div class="hint" id="autoRule">In the table: F a fight, R the rival, D the Dojo, T the temple, L the laboratory, B the boss; a tick is a win and a cross a loss (also green and red); a plus means a card was taken. Point at a mark for its story. Fights pay coins, more for a harder fight; at a place coins buy a second dismiss, a fourth card, or a part back from the shelf. The automatic rule: go where there is most room to grow; take a transformation level, then a branch of its tree, when one is offered; otherwise take the card that adds most to a budget without straining it; otherwise a look. It only spends coins it could not carry over.</div>
+      <div class="hint" id="autoRule">In the table: F a fight, R the rival, D the Dojo, T the temple, L the laboratory, B the boss; a tick is a win and a cross a loss (also green and red); a plus means a card was taken. Point at a mark for its story. Fights pay coins, more for a harder fight; at a place coins buy a second dismiss, a fourth card, or a part back from the shelf. The automatic rule: go where there is most room to grow; take a transformation level, then a branch of its tree, when one is offered; on every second playthrough turn aside to meet the rival when it is the next stop (a Dojo with a level to give still comes first); otherwise take the card that adds most to a budget without straining it; otherwise a look. It only spends coins it could not carry over.</div>
       <div class="hint" id="rivalNote"></div>
       <div id="tlWrap"><table id="timeline"></table></div>
     </div>
     <div id="hairBox" class="box">
       <header><span><b>Hair</b> <span class="pill look">look</span> <span class="hint" id="hairHint"></span></span></header>
       <div id="hairRow"><div id="strip"></div><div id="hair"></div></div>
+    </div>
+    <div id="lookBox" class="box">
+      <header><span><b>Appearance</b> <span class="pill look">look</span> <span class="hint">The face, the outfit, the stance and a title. A look only: it changes nothing in a fight, and any mix is yours.</span></span><span class="row" style="margin:0"><button id="bRollLook" title="The toy rolls a new face, outfit and stance; your title is kept. It does not touch the run's rolls, so fights and cards are as they would have been">Roll a new look</button></span></header>
+      <div id="lookCtl"></div>
     </div>
     <div id="venueBox" class="box">
       <header><span><b>Try a place</b> <span class="hint">Free practice: three cards at once, as often as you like, with no coins. A card you take here is kept and counts in fights, so it walks round the campaign's prices: it is here for trying things out.</span></span></header>
@@ -218,7 +225,8 @@
   <div id="side">
     <h1>Character Toy</h1>
     <div class="hint">A rough preview of a fighter that grows across campaign runs. Nothing here is the fight.</div>
-    <div class="row"><input id="name" type="text" maxlength="40" placeholder="Name your fighter" style="flex:1"></div>
+    <div class="row"><input id="name" type="text" maxlength="40" placeholder="Name your fighter" aria-label="Your fighter's name" style="flex:1"></div>
+    <div class="hint" id="fullName"></div>
 
     <details open><summary>The run <span class="pill campaign">campaign</span></summary>
       <div class="row">Playthrough <button id="bPtDown">&minus;</button><b id="pt"></b><button id="bPtUp">+</button>
@@ -237,7 +245,7 @@
 
     <details open id="unlockBox"><summary>Unlocks</summary>
       <div class="row"><label><input id="preview" type="checkbox"> <b>Unlock everything (preview)</b></label></div>
-      <div class="hint">Some hair options are earned by playing. The switch opens them all, for trying things out; it does not change what you have earned.</div>
+      <div class="hint">Some hair options, titles and aura tints are earned by playing. The switch opens them all, for trying things out; it does not change what you have earned.</div>
       <div id="unlocks"></div>
     </details>
 
@@ -407,7 +415,7 @@
 <!-- The character toy's own catalogue: venues, tracks, parts, techniques, prices, gates and the aura-to-beam table. Data, not code. -->
 <script type="application/json" id="toy">
 {
-  "format": "orb-character-toy-catalogue", "version": 1, "toyVersion": "0.6",
+  "format": "orb-character-toy-catalogue", "version": 1, "toyVersion": "0.7",
   "note": "Every name, price, budget and gate in this block is a placeholder to react to. None of it is balance, and none of it is in the game.",
   "base": "PROTAGONIST",
   "strain": {"max": 2, "energy": 10, "note": "Game Design: a track may be carried up to two points over its budget; each point over makes that track's moves cost this many percent more energy. Past that the player makes room."},
@@ -546,7 +554,7 @@
     "size": {"name":"Size","file":"build","step":50,"maxSteps":3,"price":1,
       "note":"Game Design: what is bought is how big the last form gets: 1.086, 1.129, then 1.15 (Animation's starting top), each step adding half of what the one before did. Within the forms the rise is shared the same way: level 1 gets 4/7 of it, level 2 6/7, level 3 all. Thousandths. A step costs 1 on the fighting style budget and comes from the transformation tree's Size branch. On screen only in the toy."},
     "hair": {"name":"Hair","file":"look","max":5,"glowMax":2,"delta":2,
-      "note": "Four styles. Each has its own options (opts), its own shapes it can take at a transformation level, and its own motions. Levels stack: a level's shape is a change laid on the level before, in order. A shape may set drawing flags (set) and move the style's own numbers (add); a later shape can undo an earlier one.",
+      "note": "Six styles. Each has its own options (opts), its own shapes it can take at a transformation level, and its own motions. Levels stack: a level's shape is a change laid on the level before, in order. A shape may set drawing flags (set) and move the style's own numbers (add); a later shape can undo an earlier one.",
       "attrs": [{"id":"length","name":"Length"},{"id":"volume","name":"Volume"},{"id":"spikes","name":"Spikes"},{"id":"curl","name":"Curl"}],
       "partings": [{"id":"part_none","name":"No parting"},{"id":"part_left","name":"Left parting"},{"id":"part_centre","name":"Centre parting"},{"id":"part_right","name":"Right parting"}],
       "glows": ["No glow","A soft glow","A bright glow"],
@@ -600,7 +608,29 @@
             {"id":"long_crown","name":"Gathered up into a crown","set":{"crown":1,"up":1}},
             {"id":"long_waist","name":"Grows past the waist","add":{"length":2}},
             {"id":"long_veil","name":"Falls forward like a veil","set":{"veil":1}},
-            {"id":"long_down","name":"Let down and loose again","set":{"crown":0,"up":0,"veil":0,"sweep":0,"fringe":0.3}}]}
+            {"id":"long_down","name":"Let down and loose again","set":{"crown":0,"up":0,"veil":0,"sweep":0,"fringe":0.3}}]},
+        {"id":"hair_crop","name":"Short crop","opts":{"length":[0,1],"volume":[0,2],"spikes":[1,2]},"partings":["part_none","part_left","part_right"],"draw":{"fringe":0.15,"crop":1},
+          "motions":["motion_still","motion_flicker","motion_lift"],
+          "ladder":[{"shape":"crop_up","motion":"motion_flicker"},{"shape":"crop_swept"},{"shape":"crop_grown"}],
+          "second":["crop_swept","crop_shaved","crop_up"],
+          "shapes":[
+            {"id":"crop_same","name":"Same shape"},
+            {"id":"crop_up","name":"Brushed up","set":{"up":1}},
+            {"id":"crop_swept","name":"Swept to one side","set":{"sweep":1}},
+            {"id":"crop_grown","name":"Grows out","add":{"length":2}},
+            {"id":"crop_shaved","name":"Shaved at the sides","set":{"shaved":1}},
+            {"id":"crop_flat","name":"Combed flat again","set":{"up":0,"sweep":0,"shaved":0}}]},
+        {"id":"hair_braid","name":"Braid","opts":{"length":[2,5],"volume":[0,2],"curl":[0,1]},"partings":["part_none","part_centre","part_left"],"draw":{"fringe":0.25,"tail":1,"braid":1},
+          "motions":["motion_still","motion_sway","motion_lift"],
+          "ladder":[{"shape":"braid_high","motion":"motion_sway"},{"shape":"braid_long"},{"shape":"braid_twin"}],
+          "second":["braid_long","braid_twin","braid_high"],
+          "shapes":[
+            {"id":"braid_same","name":"Same shape"},
+            {"id":"braid_high","name":"The braid rides high","set":{"tail":1,"wound":0,"high":1,"up":1}},
+            {"id":"braid_twin","name":"The braid splits in two","set":{"tail":1,"wound":0,"twin":1}},
+            {"id":"braid_long","name":"The braid grows longer","add":{"length":2}},
+            {"id":"braid_crown","name":"Wound round into a crown","set":{"tail":0,"wound":1,"twin":0,"high":0,"up":0}},
+            {"id":"braid_single","name":"One low braid again","set":{"tail":1,"wound":0,"twin":0,"high":0,"up":0}}]}
       ],
       "colours": [
         {"id":"hc_black","name":"Black","rgb":[30,30,38]},{"id":"hc_brown","name":"Brown","rgb":[88,58,40]},{"id":"hc_chestnut","name":"Chestnut","rgb":[132,68,42]},
@@ -614,7 +644,7 @@
     "tree": {"name":"Transformation tree","file":"campaign"}
   },
   "tree": {
-    "note": "Game Design's toy-scale guesses. Each transformation level has three branches, each taken once, as a Dojo card once the level is open; the Dojo deals one branch card a visit. Look opens that level's look to change. Size is one step on the curve below, at 1 point of the fighting style budget; step k comes from level k's branch. Perk makes one track you name cost less energy from that level up, the mirror of strain; at most two on one track. A perk at a level you have reached is worth 1 on the toy's fight number, which is the stand-in's guess.",
+    "note": "Game Design's toy-scale guesses. Each transformation level has three branches, each taken once, as a Dojo card once the level is open; the Dojo deals one branch card a visit. Look opens that level's look to change. Size is one step on the curve below, at 1 point of the fighting style budget; step k comes from level k's branch. Perk makes one track you name cost less energy from that level up, the mirror of strain; at most two on one track. A perk at a level you have reached is worth 1 on the toy's fight number, which Game Design confirmed for the toy (about one budget point).",
     "branches": [{"id":"look","name":"Look"},{"id":"size","name":"Size"},{"id":"perk","name":"Perk"}],
     "sizeRise": [0, 86, 129, 150],
     "perk": {"energy": 10, "maxPerTrack": 2, "worth": 1}
@@ -670,13 +700,18 @@
     "note": "Some hair options are earned in the campaign. An option listed under a reward is locked until that reward is earned; everything not listed is open from the start. Earned rewards are the campaign's record, never the fighter's, and a loaded look is never refused for holding a locked option. The pale colours (white, silver, gold) come from boss wins and never from a transformation level, so pale hair never reads as 'transformed'. Hair shapes, motions and the bright glow are opened level by level: each style's ladder shape for a level is open from the start, a second shape at each level opens on reaching level 1, and the rest of a level's shapes, its motions and the bright glow open with that level's Look branch in the transformation tree. The preview switch opens everything.",
     "rewards": [
       {"id":"u_fight1","name":"Win your first fight","when":{"wins":1},"gives":["hc_teal"]},
-      {"id":"u_boss1","name":"Beat the boss once","when":{"bosses":1},"gives":["hc_white"]},
-      {"id":"u_boss2","name":"Beat the boss twice","when":{"bosses":2},"gives":["hc_silver"]},
-      {"id":"u_boss3","name":"Beat the boss three times","when":{"bosses":3},"gives":["hc_gold"]},
+      {"id":"u_boss1","name":"Beat the boss once","when":{"bosses":1},"gives":["hc_white","title_boss"],"also":"the four rare aura tints (they open anyway from playthrough 4)"},
+      {"id":"u_boss2","name":"Beat the boss twice","when":{"bosses":2},"gives":["hc_silver"],"also":"the three exotic aura tints"},
+      {"id":"u_boss3","name":"Beat the boss three times","when":{"bosses":3},"gives":["hc_gold","title_champion"]},
       {"id":"u_level1","name":"Reach transformation level 1","when":{"level":1},"gives":["hc_green"],"second":true,"also":"a second hair shape at each level"},
       {"id":"u_level2","name":"Reach transformation level 2","when":{"level":2},"gives":["hc_violet"]},
-      {"id":"u_level3","name":"Reach transformation level 3","when":{"level":3},"gives":["hc_pink"]}
-    ]
+      {"id":"u_level3","name":"Reach transformation level 3","when":{"level":3},"gives":["hc_pink","title_thrice"],"also":"the two mythic aura tints"},
+      {"id":"u_brink","name":"Win a fight from the brink","when":{"brink":true},"gives":["title_unbowed"]},
+      {"id":"u_rival","name":"Beat the rival once","when":{"rival":1},"gives":["title_rival"]},
+      {"id":"u_tree","name":"Take all three Look branches","when":{"looks":3},"gives":["title_keeper"]}
+    ],
+    "tints": {"note":"Game Design: aura tints open on rewards, not by the playthrough number. The common ones are open from the start; the rare with the first boss win, or anyway from playthrough 'floor' for a newcomer who has not beaten the boss; the exotic with the second boss win; the mythic at transformation level 3.",
+      "rare":{"bosses":1,"floor":4},"exotic":{"bosses":2},"mythic":{"level":3}}
   },
   "guard": {
     "note": "A check on what the toy itself picks, never on a player's own mix (the owner's decision of 2026-12-01). A random starter, and a card the toy rolls, never lands on: the words below, judged on the whole look at base and at every level. A player may still pick exactly that with the hair controls, and a loaded file is kept as it is.",
@@ -688,6 +723,26 @@
     "flameBehaviours": ["jump","ascend","ripple","breathe","hug"],
     "match": {"gold":["gold","ember","molten","coral"],"white":["moon","glacier","azure"]}
   },
+  "appearance": {
+    "note": "The face, the outfit, the stance and a title. All of it is look: drawn or shown, never in a fight, and a player's own mix is theirs. Every name is a plain description and a placeholder. A random starter draws its outfit colours from this list only, and no colour in it is drawn as orange. A scar is one plain line, face paint is one stripe, and clothes carry no emblem, letter or pattern. Titles after the first four are earned (see unlocks).",
+    "eyes": [{"id":"eyes_round","name":"Round"},{"id":"eyes_narrow","name":"Narrow"},{"id":"eyes_wide","name":"Wide"},{"id":"eyes_sharp","name":"Sharp"},{"id":"eyes_lidded","name":"Heavy-lidded"},{"id":"eyes_closed","name":"Closed"}],
+    "eyeColours": [{"id":"ec_brown","name":"Brown","rgb":[120,78,48]},{"id":"ec_hazel","name":"Hazel","rgb":[146,118,60]},{"id":"ec_grey","name":"Grey","rgb":[138,148,164]},{"id":"ec_blue","name":"Blue","rgb":[72,128,214]},{"id":"ec_green","name":"Green","rgb":[70,160,96]},{"id":"ec_amber","name":"Amber","rgb":[214,150,48]},{"id":"ec_violet","name":"Violet","rgb":[150,96,208]}],
+    "brows": [{"id":"brows_none","name":"None"},{"id":"brows_straight","name":"Straight"},{"id":"brows_arched","name":"Arched"},{"id":"brows_heavy","name":"Heavy"},{"id":"brows_stern","name":"Stern"}],
+    "mouths": [{"id":"mouth_level","name":"Level"},{"id":"mouth_smile","name":"Smile"},{"id":"mouth_smirk","name":"Smirk"},{"id":"mouth_frown","name":"Frown"},{"id":"mouth_open","name":"Open"},{"id":"mouth_gritted","name":"Gritted"}],
+    "marks": [{"id":"mark_none","name":"None"},{"id":"mark_scar_brow","name":"Scar across the brow"},{"id":"mark_scar_cheek","name":"Scar on the cheek"},{"id":"mark_freckles","name":"Freckles"},{"id":"mark_paint","name":"A stripe of face paint"},{"id":"mark_beauty","name":"Beauty mark"}],
+    "tops": [{"id":"top_bare","name":"Bare"},{"id":"top_vest","name":"Training vest"},{"id":"top_wrap","name":"Wrap tunic"},{"id":"top_jacket","name":"Short jacket"},{"id":"top_coat","name":"Long coat"},{"id":"top_guard","name":"Shoulder guard and strap"}],
+    "legs": [{"id":"legs_plain","name":"Plain"},{"id":"legs_trousers","name":"Loose trousers"},{"id":"legs_leggings","name":"Fitted leggings"},{"id":"legs_shorts","name":"Shorts and shin wraps"}],
+    "extras": [{"id":"extra_none","name":"None"},{"id":"extra_sash","name":"Sash"},{"id":"extra_scarf","name":"Scarf"},{"id":"extra_wristbands","name":"Wristbands"},{"id":"extra_cape","name":"Half cape"}],
+    "colours": [{"id":"oc_charcoal","name":"Charcoal","rgb":[58,62,74]},{"id":"oc_slate","name":"Slate","rgb":[92,104,126]},{"id":"oc_navy","name":"Navy","rgb":[40,58,112]},{"id":"oc_teal","name":"Teal","rgb":[36,128,132]},{"id":"oc_forest","name":"Forest","rgb":[44,104,66]},{"id":"oc_olive","name":"Olive","rgb":[112,116,58]},{"id":"oc_crimson","name":"Crimson","rgb":[158,40,52]},{"id":"oc_rust","name":"Rust","rgb":[122,56,50]},{"id":"oc_plum","name":"Plum","rgb":[108,58,116]},{"id":"oc_sand","name":"Sand","rgb":[186,162,118]},{"id":"oc_cream","name":"Cream","rgb":[222,212,188]},{"id":"oc_ash","name":"Ash white","rgb":[206,212,222]}],
+    "stances": [
+      {"id":"stance_squared","name":"Squared up","arms":[[-0.205,0.12,-0.26,-0.03],[0.205,0.12,0.26,-0.03]]},
+      {"id":"stance_side","name":"Side-on guard","arms":[[-0.24,0.13,-0.07,0.23],[0.25,0.2,0.36,0.24]]},
+      {"id":"stance_folded","name":"Arms folded","arms":[[-0.21,0.11,0.055,0.15],[0.21,0.11,-0.055,0.17]]},
+      {"id":"stance_hips","name":"Hands on hips","arms":[[-0.275,0.12,-0.13,0.0],[0.275,0.12,0.13,0.0]]},
+      {"id":"stance_open","name":"Open hand forward","arms":[[-0.2,0.1,-0.25,-0.04],[0.26,0.22,0.38,0.3]]},
+      {"id":"stance_fists","name":"Fists raised","arms":[[-0.27,0.16,-0.21,0.34],[0.27,0.16,0.21,0.34]]}],
+    "titles": [{"id":"title_none","name":"No title"},{"id":"title_newcomer","name":"the Newcomer"},{"id":"title_wanderer","name":"the Wanderer"},{"id":"title_quiet","name":"the Quiet One"},{"id":"title_unbowed","name":"the Unbowed"},{"id":"title_boss","name":"Boss-Breaker"},{"id":"title_rival","name":"the Rival's Answer"},{"id":"title_thrice","name":"Thrice-Changed"},{"id":"title_keeper","name":"Keeper of the Tree"},{"id":"title_champion","name":"Champion of the Route"}]
+  },
   "campaign": {
     "note": "A simple simulated route for the toy. A fight is settled by one seeded roll from the fighter's build spend against the node's number; nothing here is the game's fight.",
     "middleColumns": 3, "maxPlaythrough": 9999,
@@ -696,12 +751,12 @@
     "fightRewards": ["style","grabs","special","signature","finisherEnergy","finisherMelee","energy"],
     "first": "First mission", "boss": "The boss",
     "purse": {
-      "note": "Game Design's toy-scale guesses. Coins buy choices inside a run and never buy unlocks. A harder fight pays more. At most 'carry' coins go into the next playthrough.",
+      "note": "Game Design's toy-scale guesses. Coins buy choices inside a run and never buy unlocks. A harder fight pays more, and any win from the brink pays 'brink' more, the rival and the boss included. At most 'carry' coins go into the next playthrough.",
       "win": [{"min":70,"coins":3},{"min":40,"coins":4},{"min":0,"coins":5}], "brink": 2, "lost": 1, "rival": 6, "boss": {"won": 8, "lost": 3}, "carry": 10,
-      "dismiss": [0, 3, 5], "fourth": 6, "buyBack": 2
+      "dismiss": [0, 3, 5], "fourth": 6, "buyBack": 2, "buyBackNote": "A shelved part costs buyBack and its own price; a whole shelved grab is one item, at buyBack and its dearest part"
     },
     "rival": {
-      "note": "Game Design's toy-scale guesses. One recurring opponent, a marked fight in a middle column from the second playthrough. It learns one counter from each playthrough in which you beat it, aimed at your heaviest track (the one using most of its budget) if you use more than half of it: every fighter's finishers sit at exactly half untouched, so 'at least half' would spare nobody. A counter bites, adding to its fight number, only while that track is still your heaviest, alone or tied. It keeps three; a fourth replaces the oldest. Your chance against it is never under pMin. The beam has no budget in the toy, so it is never read.",
+      "note": "Game Design's toy-scale guesses. One recurring opponent, a marked fight in a middle column from the second playthrough. It learns one counter from each playthrough in which you beat it, aimed at your heaviest track (the one using most of its budget) if you use more than half of it: every fighter's finishers sit at exactly half untouched, so 'at least half' would spare nobody. A counter bites, adding to its fight number, only while that track is still your heaviest, alone or tied. It keeps three; a fourth replaces the oldest. Your chance against it is never under pMin. It reads build tracks with budgets only, never the beam or a look: the look is the player's own.",
       "name": "The rival", "from": 2, "bite": 2, "keep": 3, "pMin": 0.35, "half": 0.5,
       "counters": {"style":"it reads your leanings and blocks what you press most","grabs":"a grab break","special":"it clears mines and traps, and sidesteps thrown shots","signature":"it dodges your signature's kind","finisherEnergy":"it braces for your energy finisher","finisherMelee":"it braces for your melee finisher"}
     },
@@ -751,31 +806,40 @@ const ENGINE = function (CAT, TOY) {
   }
   const fullRange = (def) => rangeOf(def, TIERS.length - 1);
   const allowed = (list, tier) => list.filter((e) => tierIx(e.tier) <= tier);
-  function pick(list, tier, R) {    // random, leaning toward the rarer things that are unlocked
-    const ok = allowed(list, tier); const w = ok.map((e) => 1 + tierIx(e.tier) * 1.2); let r = R() * w.reduce((a, b) => a + b, 0);
+  function pickOk(ok, R) {          // random, leaning toward the rarer things that are unlocked
+    const w = ok.map((e) => 1 + tierIx(e.tier) * 1.2); let r = R() * w.reduce((a, b) => a + b, 0);
     for (let i = 0; i < ok.length; i++) { r -= w[i]; if (r <= 0) return ok[i].id; } return ok[ok.length - 1].id;
   }
+  // Aura tints open on rewards: the common ones from the start, the rare with the first boss win (or anyway from a set playthrough,
+  // for a newcomer), the exotic with the second boss win, the mythic at level 3. With no run given, everything the tier allows is open.
+  function tintOpen(run, pal) {
+    const TI = TOY.unlocks.tints, won = run ? run.history.filter((e) => e.boss === 'won').length : 0; if (!run || run.preview || pal.tier === 'common') return true;
+    if (pal.tier === 'rare') return won >= TI.rare.bosses || run.playthrough >= TI.rare.floor;
+    if (pal.tier === 'exotic') return won >= TI.exotic.bosses;
+    return run.level >= TI.mythic.level || TOY.unlocks.rewards.some((u) => u.when.level >= TI.mythic.level && run.unlocked.includes(u.id));      // like the colour that reward gives, they stay open once earned
+  }
+  const menuOf = (k, tier, run) => (k === 'palette' && run ? MENUS[k].filter((e) => tintOpen(run, e)) : allowed(MENUS[k], tier));
   function newLayer(seed) {
     const sliders = {}; for (const s of CAT.sliders) sliders[s.id] = s.def;
     return { shape: 'shell', behaviour: 'hug', material: 'glow', palette: 'azure', seed: seed || 7, sliders };
   }
-  function randomLayer(tier, R) {
+  function randomLayer(tier, R, run) {
     const L = newLayer(1 + Math.floor(R() * 98));
-    for (const k of Object.keys(MENUS)) L[k] = pick(MENUS[k], tier, R);
+    for (const k of Object.keys(MENUS)) L[k] = pickOk(menuOf(k, tier, run), R);
     for (const s of CAT.sliders) { const [lo, hi] = rangeOf(s, tier); L.sliders[s.id] = +between(R, lo, hi).toFixed(2); }
     L.sliders.power = +between(R, 0.55, 1).toFixed(2);
     if (R() < 0.6) L.sliders.erratic = +(L.sliders.erratic * 0.3).toFixed(2);
     if (R() < 0.6) L.sliders.vibrate = +(L.sliders.vibrate * 0.3).toFixed(2);
     return L;
   }
-  function mutate(r, tier, R, info) {
+  function mutate(r, tier, R, info, run) {
     const m = copy(r);
     for (const L of m.layers) for (const s of CAT.sliders) {
       const [lo, hi] = rangeOf(s, tier); if (hi <= lo) continue;
       L.sliders[s.id] = +clamp(L.sliders[s.id] + (R() - 0.5) * 0.3 * (hi - lo), lo, hi).toFixed(2);
     }
-    if (R() < 0.4) { const L = one(R, m.layers); const k = one(R, Object.keys(MENUS)); L[k] = pick(MENUS[k], tier, R); }
-    if (R() < 0.12 && m.layers.length < 4) m.layers.push(randomLayer(tier, R));
+    if (R() < 0.4) { const L = one(R, m.layers); const k = one(R, Object.keys(MENUS)); L[k] = pickOk(menuOf(k, tier, run), R); }
+    if (R() < 0.12 && m.layers.length < 4) m.layers.push(randomLayer(tier, R, run));
     else if (R() < 0.08 && m.layers.length > 1) { const ix = Math.floor(R() * m.layers.length); m.layers.splice(ix, 1); if (info) info.removed = ix; }
     return m;
   }
@@ -1011,11 +1075,11 @@ const ENGINE = function (CAT, TOY) {
     const f = N.fighter, tier = tierOf(N.run), before = copy(recipeOf(f)), r = recipeOf(f), info = {};
     const kinds = ['mutate', 'mutate', 'swap', 'swap', 'swap']; if (r.layers.length < 4) kinds.push('layer');
     const kind = one(R, kinds); let title;
-    if (kind === 'mutate') { setRecipe(f, mutate(r, tier, R, info)); title = 'A small mutation of your energy'; }
+    if (kind === 'mutate') { setRecipe(f, mutate(r, tier, R, info, N.run)); title = 'A small mutation of your energy'; }
     else if (kind === 'swap') {
-      const L = one(R, r.layers), k = one(R, Object.keys(MENUS)), e = one(R, allowed(MENUS[k], tier).filter((x) => x.id !== L[k]));
+      const L = one(R, r.layers), k = one(R, Object.keys(MENUS)), e = one(R, menuOf(k, tier, N.run).filter((x) => x.id !== L[k]));
       L[k] = e.id; title = `A new ${MENU_WORD[k]} for your energy: ${low(e.name)}`;
-    } else { r.layers.push(randomLayer(tier, R)); title = 'A new layer of energy'; }
+    } else { r.layers.push(randomLayer(tier, R, N.run)); title = 'A new layer of energy'; }
     const lines = recipeDiff(before, recipeOf(f), info.removed); if (!lines.length) return null;
     const b0 = beamWords(f); deriveBeam(f); const b1 = beamWords(f);
     lines.push(f.beamFrom !== 'aura' ? 'Beam: pinned, so only its look changes' : b0 !== b1 ? `Beam: ${b0} → ${b1}` : 'Beam: the same shape, with the new look');
@@ -1070,6 +1134,9 @@ const ENGINE = function (CAT, TOY) {
     out.grown = out.length > (h.tune.length || 0) || !!out.draw.loose; out.rose = out.spikes > (h.tune.spikes || 0);      // read by the lint only, and judged on the numbers as drawn
     return out;
   }
+  function drawnHair(f) {            // the hair as it is drawn at base and at each level: a flag that is off, or a lift the motion already gives, is not a difference
+    return JSON.stringify([0, 1, 2, 3].map((l) => { const x = hairAt(f, l); for (const k in x.draw) if (!x.draw[k]) delete x.draw[k]; if (byId(H.motions, x.motion).up) delete x.draw.up; if (x.draw.wound) { delete x.draw.high; delete x.draw.twin; } return x; }));
+  }
   function hairWords(f) {
     const h = hairOf(f), st = byId(H.styles, h.picks.style), bits = H.attrs.filter((a) => st.opts[a.id]).map((a) => `${low(a.name)} ${h.tune[a.id]}`);
     return `${st.name}: ${bits.join(', ')}, ${low(byId(H.partings, h.picks.parting).name)}. ${byId(H.colours, h.picks.colour).name}` + (h.picks.highlight === 'none' ? '' : ` with ${low(byId(H.colours, h.picks.highlight).name)} highlights`);
@@ -1087,7 +1154,7 @@ const ENGINE = function (CAT, TOY) {
   const UN = TOY.unlocks.rewards;
   const lockOf = (id) => UN.find((u) => u.gives.includes(id)) || null;
   const isOpen = (run, id) => !!run.preview || !lockOf(id) || run.unlocked.includes(lockOf(id).id);
-  const optionName = (id) => { if (id === 'tune') return 'a hair slider'; if (id.startsWith('glow_')) return 'hair glow: ' + low(H.glows[+id.slice(5)]); const c = H.colours.find((x) => x.id === id); if (c) return `${low(c.name)} hair`; const m = H.motions.find((x) => x.id === id); if (m) return `hair motion: ${low(m.name)}`;
+  const optionName = (id) => { if (id === 'tune') return 'a hair slider'; const tt = TOY.appearance.titles.find((x) => x.id === id); if (tt) return `the title "${tt.name}"`; if (id.startsWith('glow_')) return 'hair glow: ' + low(H.glows[+id.slice(5)]); const c = H.colours.find((x) => x.id === id); if (c) return `${low(c.name)} hair`; const m = H.motions.find((x) => x.id === id); if (m) return `hair motion: ${low(m.name)}`;
     for (const st of H.styles) { const sh = st.shapes.find((x) => x.id === id); if (sh) return `${low(st.name)} hair: ${low(sh.name)}`; } return id; };
   const bossesWon = (run) => run.history.filter((e) => e.boss === 'won').length;
   const wonIn = (steps) => (steps || []).filter((s) => s.result === 'won').length;
@@ -1097,6 +1164,9 @@ const ENGINE = function (CAT, TOY) {
     if (w.level !== undefined) return run.level >= w.level;
     if (w.bosses !== undefined) return bossesWon(run) >= w.bosses;
     if (w.wins !== undefined) return fightsWon(run) >= w.wins;
+    if (w.brink) return !!run.brinkWon || run.history.some((e) => (e.steps || []).some((s) => s.brink)) || !!(run.map && run.map.steps.some((s) => s.brink));
+    if (w.rival !== undefined) return run.rival.beaten + (run.map && run.map.steps.some((s) => s.rival && s.result === 'won') ? 1 : 0) >= w.rival;      // the count is raised when the playthrough ends; a win on this route counts at once
+    if (w.looks !== undefined) return run.looks.filter(Boolean).length >= w.looks;
     if (w.layers) return levelsOf(S.fighter).some((row) => row.level <= run.level && row.layers.some((id) => w.layers.includes(id)));
     return false;
   }
@@ -1152,7 +1222,7 @@ const ENGINE = function (CAT, TOY) {
     const G = TOY.guard, h = hairAt(f, level), fam = byId(H.colours, h.colour).pale || '';
     const flames = recipeAt(f, level).layers.filter((L) => G.flameShapes.includes(L.shape) && G.flameBehaviours.includes(L.behaviour));
     const match = !!fam && flames.some((L) => G.match[fam].includes(L.palette) || drawnFamilies(L)[fam]);
-    const up = h.up || h.grown || h.rose || G.standStyles.includes(h.style) || h.spikes >= G.standSpikes;
+    const up = h.up || h.grown || h.rose || !!h.draw.wound || G.standStyles.includes(h.style) || h.spikes >= G.standSpikes;      // a braid wound into a crown counts as standing
     return { level, pale: !!fam, up, flame: flames.length > 0, match, count: (fam ? 1 : 0) + (up ? 1 : 0) + ((fam ? match : flames.length > 0) ? 1 : 0), hit: !!fam && up && match };
   }
   const trio = (f) => [0].concat(levelsOf(f).map((row) => row.level)).map((lv) => trioAt(f, lv));
@@ -1200,7 +1270,7 @@ const ENGINE = function (CAT, TOY) {
     const pool = only ? [only] : [1, 2, 3].filter((l) => l <= N.run.level && N.run.looks[l - 1]); if (!pool.length) return null;      // a level's look is changed by cards once its Look branch is taken
     const lv = one(R, pool), row = levelsOf(N.fighter)[lv - 1], h = hairOf(N.fighter), fm = h.forms[lv - 1], st = byId(H.styles, h.picks.style);
     const kind = one(R, ['aura', 'hairShape', 'hairShape', 'hairColour', 'hairGlow', 'hairMotion', 'layer', 'layer']);
-    const worn = () => JSON.stringify([0, 1, 2, 3].map((l) => hairAt(N.fighter, l))), was = worn();
+    const worn = () => drawnHair(N.fighter), was = worn();
     let title, lines;
     if (kind === 'aura') {
       const cur = byId(FL.aura, row.aura), part = one(R, FL.aura.filter((x) => x.id !== cur.id)); row.aura = part.id;
@@ -1241,6 +1311,49 @@ const ENGINE = function (CAT, TOY) {
     return { track: 'formLevel', kind: 'unlock', title: `Transformation level ${n} unlocked`, lines: [`You can now transform to level ${n} in a fight`, `Its look: ${low(levelWords(N.fighter, n))}`, `Its tree opens at the Dojo: a Look, a Size and a Perk branch, one a visit`],
       note: 'When each level opens is a placeholder, not settled', viewLevel: n };
   }
+  // --- Appearance: the face, the outfit, the stance and a title. All of it is look: drawn or shown, never in a fight.
+  //     A player's own picks are always taken; only a title still to be earned is refused, with its reason. ---
+  const AP = TOY.appearance;
+  const AP_KEYS = { face: { eyes: AP.eyes, eyeColour: AP.eyeColours, brows: AP.brows, mouth: AP.mouths, mark: AP.marks }, outfit: { top: AP.tops, legs: AP.legs, extra: AP.extras, main: AP.colours, trim: AP.colours }, stance: { pick: AP.stances }, nameplate: { title: AP.titles } };
+  function fitAppearance(parts, base) {      // keep each part inside the catalogue; anything unknown or missing falls back to what the fighter had
+    const out = {};
+    for (const part in AP_KEYS) { const src = (parts && parts[part] && typeof parts[part] === 'object') ? parts[part] : {}, was = (base && base[part]) || {}; out[part] = { v: 1 };
+      for (const k in AP_KEYS[part]) out[part][k] = known(AP_KEYS[part][k], src[k]) ? src[k] : known(AP_KEYS[part][k], was[k]) ? was[k] : AP_KEYS[part][k][0].id; }
+    return out;
+  }
+  function rollAppearance(R) {       // the toy's own roll: a plain mark and no extra half the time, trim apart from the main colour, and never a title
+    const out = {}, sometimes = (list) => (R() < 0.5 ? list[0] : one(R, list)).id;
+    out.face = { v: 1, eyes: one(R, AP.eyes).id, eyeColour: one(R, AP.eyeColours).id, brows: one(R, AP.brows).id, mouth: one(R, AP.mouths).id, mark: sometimes(AP.marks) };
+    const main = one(R, AP.colours).id; out.outfit = { v: 1, top: one(R, AP.tops).id, legs: one(R, AP.legs).id, extra: sometimes(AP.extras), main, trim: one(R, AP.colours.filter((c) => c.id !== main)).id };
+    out.stance = { v: 1, pick: one(R, AP.stances).id }; out.nameplate = { v: 1, title: AP.titles[0].id };
+    return out;
+  }
+  // Where each part is kept in the look: the face and the outfit under the landed look profile's own names, the stance under
+  // its "poses", and the title under a key of the toy's own (the profile lets those through when they start with an underscore).
+  const AP_STORE = { face: 'face', outfit: 'outfit', stance: 'poses', nameplate: '_nameplate' };
+  const readAppearance = (P) => { const o = {}; for (const part in AP_STORE) o[part] = P && typeof P === 'object' ? P[AP_STORE[part]] : undefined; return o; };
+  const writeAppearance = (f, a) => { for (const part in AP_STORE) f.look.parts[AP_STORE[part]] = a[part]; };
+  const appearanceOf = (f) => readAppearance(f.look.parts);
+  function setAppearance(S, part, key, id) {
+    const list = AP_KEYS[part] && AP_KEYS[part][key]; if (!list || !known(list, id)) return { ok: false, why: 'that is not in the catalogue' };
+    const cur = appearanceOf(S.fighter)[part];
+    if (id !== cur[key] && !isOpen(S.run, id)) return { ok: false, why: `${optionName(id)} is not earned yet (${low(lockOf(id).name)})` };
+    cur[key] = id; return { ok: true };
+  }
+  function rerollAppearance(S) {     // "Roll a new look": from a small stream made from the seed and the look worn now, so the run's own stream is untouched and fights and cards stay as they would have been
+    const cur = appearanceOf(S.fighter), str = JSON.stringify(cur); let hsh = S.run.seed >>> 0; for (let i = 0; i < str.length; i++) hsh = Math.imul(hsh ^ str.charCodeAt(i), 16777619) >>> 0;
+    const A = { rng: seedOf(hsh), draws: 0 }; let a = rollAppearance(() => draw(A)); a.nameplate = cur.nameplate;
+    for (let g = 0; g < 4 && JSON.stringify(a) === str; g++) { a = rollAppearance(() => draw(A)); a.nameplate = cur.nameplate; }      // a roll that lands on the same look is rolled again
+    writeAppearance(S.fighter, a);
+  }
+  function appearanceWords(f) {
+    const a = appearanceOf(f), nm = (list, id) => byId(list, id).name, none = (list, id) => id === list[0].id;
+    return {
+      face: `${nm(AP.eyes, a.face.eyes)}${a.face.eyes === 'eyes_closed' ? '' : ', ' + low(nm(AP.eyeColours, a.face.eyeColour))} eyes; brows: ${low(nm(AP.brows, a.face.brows))}; mouth: ${low(nm(AP.mouths, a.face.mouth))}` + (none(AP.marks, a.face.mark) ? '' : `; ${low(nm(AP.marks, a.face.mark))}`),
+      outfit: `${nm(AP.tops, a.outfit.top)}; legs: ${low(nm(AP.legs, a.outfit.legs))}` + (none(AP.extras, a.outfit.extra) ? '' : `; ${low(nm(AP.extras, a.outfit.extra))}`) + (none(AP.tops, a.outfit.top) && none(AP.legs, a.outfit.legs) && none(AP.extras, a.outfit.extra) ? '' : `. ${nm(AP.colours, a.outfit.main)} with ${low(nm(AP.colours, a.outfit.trim))} trim`),
+      stance: nm(AP.stances, a.stance.pick), title: nm(AP.titles, a.nameplate.title) };
+  }
+  const fullName = (f) => { const tt = byId(AP.titles, appearanceOf(f).nameplate.title); return f.name + (tt.id === AP.titles[0].id ? '' : ', ' + tt.name); };
   // --- The transformation tree (Game Design): each level has a Look, a Size and a Perk branch, each taken once, one a Dojo visit.
   //     Size and perks are the build's; which Look branches are taken is the campaign's record. ---
   const perksOf = (f) => f.build.tune.perks;
@@ -1334,6 +1447,7 @@ const ENGINE = function (CAT, TOY) {
       look: { schema: 'look.profile/1', id: 'lp_' + seedOf(seed).toString(16).padStart(8, '0'), parts: { energy: { v: 1, trail: recipe.trail, layers: recipe.layers }, hair, _forms: { v: 1, levels } } },
       build: { schema: 'fighter.build/1', base: TOY.base, picks, tune: { health: 0, speed: 0, damage: 0, beam: { width: 0, reach: 0, sweep: 0 }, size: { steps: 0, table: sizeTable(0) }, perks: [] } } };
     deriveBeam(fighter); reroll(fighter);      // the toy's own roll, so the lint applies
+    const A = { rng: seedOf((seed ^ 0x51ed270b) >>> 0), draws: 0 }; writeAppearance(fighter, rollAppearance(() => draw(A)));      // the face, outfit and stance come from a small stream of their own, so the run's stream is as it was
     run.map = newMap(run);
     return { run, fighter };
   }
@@ -1395,8 +1509,8 @@ const ENGINE = function (CAT, TOY) {
     const v = byId(TOY.venues, s.type), got = deal(S, v.id, v.tracks.filter((x) => x !== 'formLevel'), 1, { avoid: (have || []).map((c) => c.key) });
     if (!got.length) return null; run.coins -= PURSE.fourth; s.fourth = true; s.spent = (s.spent || 0) + PURSE.fourth; return got[0];
   }
-  const shelfPrice = (e) => PURSE.buyBack + (e.kind === 'tech' ? byId(T.special.tech, e.id).price : e.kind === 'base' ? byId(T.special.bases, e.id).price : e.kind === 'part' ? byId(byId(T.grabs.slots, e.slot).parts, e.id).price : grabCost(e.grab));
-  const coinsFor = (nd, won, odds, brink) => (!won ? (nd.type === 'boss' ? PURSE.boss.lost : PURSE.lost) : (nd.type === 'boss' ? PURSE.boss.won : nd.rival ? PURSE.rival : PURSE.win.find((b) => odds >= b.min).coins + (brink ? PURSE.brink : 0)));
+  const shelfPrice = (e) => PURSE.buyBack + (e.kind === 'tech' ? byId(T.special.tech, e.id).price : e.kind === 'base' ? byId(T.special.bases, e.id).price : e.kind === 'part' ? byId(byId(T.grabs.slots, e.slot).parts, e.id).price : Math.max(...T.grabs.slots.map((s) => byId(s.parts, e.grab[s.id]).price)));      // a whole grab is one item: its dearest part
+  const coinsFor = (nd, won, odds, brink) => (!won ? (nd.type === 'boss' ? PURSE.boss.lost : PURSE.lost) : (nd.type === 'boss' ? PURSE.boss.won : nd.rival ? PURSE.rival : PURSE.win.find((b) => odds >= b.min).coins) + (brink ? PURSE.brink : 0));
   // --- The rival (Game Design): it answers the track the player leans on most, and misses when the build has moved on. ---
   function rivalWords(S) {
     const run = S.run, hv = heaviest(S.fighter);
@@ -1436,7 +1550,7 @@ const ENGINE = function (CAT, TOY) {
   function nodeWords(run, id, f) {   // what a place on the route may give, for the preview (the fighter is needed for the rival's words)
     const nd = nodeOf(run, id); if (!nd) return '';
     if (nd.type === 'boss') return `${nd.name}: win it for a choice of three cards from any track, and the feat. Then the next playthrough starts`;
-    if (nd.rival) { const rw = f ? rivalWords({ run, fighter: f }) : { groups: [] }; return `${nd.name}: the one who keeps coming back. ${rw.groups.length ? 'It has learned: ' + rw.groups.map(answerWords).join('; ') : 'It has learned nothing yet'}. Win for ${PURSE.rival} coins and a choice of two cards`; }
+    if (nd.rival) { const rw = f ? rivalWords({ run, fighter: f }) : { groups: [] }; return `${nd.name}: the one who keeps coming back. ${rw.groups.length ? 'It has learned: ' + rw.groups.map(answerWords).join('; ') : 'It has learned nothing yet'}. Win for ${PURSE.rival} coins (${PURSE.brink} more from the brink) and a choice of two cards`; }
     if (nd.type === 'fight') return `${nd.name}: a fight. Win it for coins (more for a harder fight) and a choice of two cards for your ${low(T[nd.reward].name)}`;
     const v = byId(TOY.venues, nd.type); return `${v.name} (${v.place}): three cards from ${trackNames(v.tracks.filter((x) => (x !== 'formLooks' || run.looks.some((on, i) => on && i < run.level)) && x !== 'size'))}` + (v.tracks.includes('formLevel') && run.level > 0 ? ', one of them a branch of a transformation level\'s tree while any is left' : '') + (v.wildcard ? ', and a wildcard' : '') + (v.tracks.includes('formLevel') && canUnlock(run) ? '. It will offer the next transformation level' : '');
   }
@@ -1491,7 +1605,7 @@ const ENGINE = function (CAT, TOY) {
     const room = (list) => list.filter((x) => BUILD.includes(x)).reduce((a, x) => a + Math.max(0, budgetOf(x) - costOf(S.fighter, x)), 0);
     let best = ids[0], bv = -1;
     for (const id of ids) { const nd = nodeOf(run, id); let v = 0;
-      if (nd.type === 'boss') v = 1; else if (nd.type === 'fight') v = 2 + room([nd.reward]);
+      if (nd.type === 'boss') v = 1; else if (nd.type === 'fight') v = 2 + room([nd.reward]) + (nd.rival && run.playthrough % 2 === 0 ? 60 : 0);      // on every second playthrough the rule goes to meet the rival
       else { const ven = byId(TOY.venues, nd.type); v = room(ven.tracks) / 2 + (ven.tracks.includes('formLevel') && canUnlock(run) ? 50 : 0) + (ven.tracks.includes('formLevel') && treeOf(S).some((q) => q.open && (!q.look || !q.perk)) ? 20 : 0); }      // a branch of the tree is worth the trip
       if (v > bv) { bv = v; best = id; } }
     const r = enter(S, best, one(R, TOY.endings).id); let cards = r.cards, took = null;
@@ -1510,6 +1624,7 @@ const ENGINE = function (CAT, TOY) {
     const use = (tid) => `${costOf(f, tid)} of ${budgetOf(tid)}`;
     rows.push({ id: 'energy', name: T.energy.name, file: 'look', key: JSON.stringify(r), text: r.layers.map((L, i) => `${i + 1}. ${layerWords(L)}`).join(' · ') });
     rows.push({ id: 'hair', name: H.name, file: 'look', text: hairWords(f) });
+    const aw = appearanceWords(f); rows.push({ id: 'face', name: 'Face', file: 'look', text: aw.face }); rows.push({ id: 'outfit', name: 'Outfit', file: 'look', text: aw.outfit }); rows.push({ id: 'stance', name: 'Stance and title', file: 'look', text: aw.stance + '. ' + (appearanceOf(f).nameplate.title === AP.titles[0].id ? 'No title' : 'Title: ' + aw.title) });
     rows.push({ id: 'beam', name: 'Beam', file: 'build', text: `${beamWords(f)}: ${byId(TOY.beam.families, pk.beam).about}. ${f.beamFrom === 'aura' ? 'Follows the aura' : 'Pinned'}` });
     const tb = f.build.tune.size.table;
     rows.push({ id: 'style', track: 'style', name: T.style.name, file: 'build', key: JSON.stringify(pk.style), text: styleWords(pk.style), sample: styleString(pk.style, 5), use: use('style'), strain: strainWords(f, 'style'), perk: perkWords(f, 'style') });
@@ -1604,6 +1719,7 @@ const ENGINE = function (CAT, TOY) {
   }
   function readLook(f, lk) {         // lay a loaded look over a fighter. Nothing in a look is refused: an unknown piece falls back
     const P = (lk && typeof lk === 'object' && lk.parts && typeof lk.parts === 'object') ? lk.parts : {};
+    writeAppearance(f, fitAppearance(readAppearance(P), appearanceOf(f)));
     if (lk && typeof lk.id === 'string' && /^lp_[0-9a-f]{8}$/.test(lk.id)) f.look.id = lk.id;
     try { setRecipe(f, clean(P.energy)); } catch (e) { /* the starter stays */ }
     if (P.hair && typeof P.hair === 'object') { try { f.look.parts.hair = fitHair(P.hair); } catch (e) { /* the starter stays */ } }
@@ -1677,7 +1793,7 @@ const ENGINE = function (CAT, TOY) {
       const reasons = validateBuild(build); if (build && obj.base !== build.base) reasons.push('the fighter and their build name different bases');
       if (reasons.length) return { ok: false, reasons };
       const f = base.fighter;
-      f.id = String(obj.id || f.id).slice(0, 40); f.name = String(obj.name || f.name).slice(0, 40); f.beamFrom = obj.beamFrom === 'pinned' ? 'pinned' : 'aura';
+      f.id = String(obj.id || f.id).slice(0, 40); f.name = String(obj.name || '').trim().slice(0, 40) || f.name; f.beamFrom = obj.beamFrom === 'pinned' ? 'pinned' : 'aura';
       if (obj.look && obj.look.parts && obj.look.parts.hair && obj.look.parts.hair.v === 1) notes.push('This fighter was saved by an earlier toy. Hair levels now build on the level before, so levels 2 and 3 may look different');
       readLook(f, obj.look); f.build = build; deriveBeam(f); notes.push(...mended);
       run.shelf = readShelf(t.shelf);
@@ -1699,7 +1815,7 @@ const ENGINE = function (CAT, TOY) {
 
   return { TOY, CAT, T, BUILD, FRAMED, byId, copy, newRun, offer, deal, take, canTake, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked,
     costOf, budgetOf, overOf, spendOf, fits, roomOptions, makeRoom, putBack, shelfWords, exportState, importState, validateBuild, styleString, clean, draw, recipeOf, levelsOf, settle, openLevels,
-    hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName, isOpen, lockOf, lockedWhy, earn, unlockList, optionName, feedbackFile, feedbackText, feedbackLimits: FB, bossesWon, reroll, shutAt, openAt, treeOf, choosePerk, offerAgain, perkWords, heaviest, rivalWords, dismissPrice, walkAway, fourth, fourthPrice, shelfPrice, atPlace, mendBuild,
+    hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName, isOpen, lockOf, lockedWhy, earn, unlockList, optionName, feedbackFile, feedbackText, feedbackLimits: FB, bossesWon, reroll, shutAt, openAt, treeOf, choosePerk, offerAgain, appearanceOf, setAppearance, rerollAppearance, appearanceWords, fullName, fitAppearance, tintOpen, drawnHair, perkWords, heaviest, rivalWords, dismissPrice, walkAway, fourth, fourthPrice, shelfPrice, atPlace, mendBuild,
     newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
 };
 </script>
@@ -1732,14 +1848,19 @@ float capsuleDist(vec2 p, vec2 a, vec2 b, float r){ vec2 ab = b - a; float t = c
 // a soft minimum through the exponentials (our own): dips k / 4 where the two are equal
 float softMin(float a, float b, float k){ float s = k * .3607; return min(a, b) - s * log(1. + exp(-abs(a - b) / s)); }
 // the plain stand-in figure: a head, a body, two arms, two legs
-float figure(vec2 p){
+// CHARACTER TOY CHANGE: the arms follow the stance. uArmL and uArmR give each arm's elbow, then its hand; squared up, they are the plain figure's straight arms.
+uniform vec4 uArmL, uArmR;
+float figureArms(vec2 p, vec4 aL, vec4 aR){
   float d = length(p - vec2(0., .44)) - .105;
   d = softMin(d, capsuleDist(p, vec2(0., .27), vec2(0., -.02), .115), .05);
+  d = softMin(d, min(capsuleDist(p, vec2(-.15, .27), aL.xy, .045), capsuleDist(p, aL.xy, aL.zw, .045)), .04);
+  d = softMin(d, min(capsuleDist(p, vec2(.15, .27), aR.xy, .045), capsuleDist(p, aR.xy, aR.zw, .045)), .04);
   p.x = abs(p.x);
-  d = softMin(d, capsuleDist(p, vec2(.15, .27), vec2(.26, -.03), .045), .04);
   d = softMin(d, capsuleDist(p, vec2(.065, -.08), vec2(.11, -.52), .055), .04);
   return d;
 }
+float figure(vec2 p){ return figureArms(p, uArmL, uArmR); }      // the large figure, in the fighter's stance
+float figurePlain(vec2 p){ return figureArms(p, vec4(-.205, .12, -.26, -.03), vec4(.205, .12, .26, -.03)); }      // the small one firing the beam keeps the plain arms, and its own firing arm
 // three panels in one picture: 0 the aura (left half), 1 the beam (top right), 2 the blast (bottom right)
 int panelOf(vec2 uv){ return uv.x < .5 ? 0 : (uv.y >= .5 ? 1 : 2); }
 vec2 localOf(vec2 uv, int pn){
@@ -2196,7 +2317,7 @@ void main(){
   vec3 c = backdrop(p, pn);
   float fd = 9.;
   if(pn == 0) fd = figBig(p);
-  else if(pn == 1){ fd = figure((p - FIG1) / .8) * .8; fd = softMin(fd, capsuleDist(p, FIG1 + vec2(.12, .21), BEAM0 - vec2(.1, 0.), .034), .03); }
+  else if(pn == 1){ fd = figurePlain((p - FIG1) / .8) * .8; fd = softMin(fd, capsuleDist(p, FIG1 + vec2(.12, .21), BEAM0 - vec2(.1, 0.), .034), .03); }
   float fm = smoothstep(.006, -.006, fd);
   vec4 Lt = texture(uL, uv);
   vec3 L = Lt.rgb * uLim;
@@ -2318,6 +2439,31 @@ function renderLadder() {
 // style and that style's own options. An option with a padlock is still to be earned (see Unlocks), unless the preview is on.
 let hairTarget = 0;
 const thumbs = [];
+// Appearance: the face, the outfit, the stance and a title. Every pick is taken; a title still to be earned shows a padlock and says how it is earned.
+const LOOK_ROWS = [['Face', 'face', [['eyes', 'Eyes', 'eyes'], ['eyeColour', 'Eye colour', 'eyeColours'], ['brows', 'Brows', 'brows'], ['mouth', 'Mouth', 'mouths'], ['mark', 'Face mark', 'marks']]],
+  ['Outfit', 'outfit', [['top', 'Top', 'tops'], ['legs', 'Legs', 'legs'], ['extra', 'Extra', 'extras'], ['main', 'Main colour', 'colours'], ['trim', 'Trim colour', 'colours']]],
+  ['Stance and title', 'stance', [['pick', 'Stance', 'stances']]], [null, 'nameplate', [['title', 'Title', 'titles']]]];
+function renderLook() {
+  const box = $('lookCtl'), at = [...box.querySelectorAll('select')].indexOf(document.activeElement); box.textContent = '';
+  const ap = E.appearanceOf(S.fighter);
+  for (const [head, part, keys] of LOOK_ROWS) {
+    if (head) box.append(h('div', { class: 'grp' }, head));
+    for (const [key, label, listName] of keys) {
+      const sel = h('select', { onchange: (e) => editLook(part, key, e.target.value) }), cur = ap[part][key];
+      for (const o of TOY.appearance[listName]) { const shut = o.id !== cur && !E.isOpen(S.run, o.id); sel.append(h('option', { value: o.id, disabled: shut, title: shut ? 'To earn: ' + E.lockedWhy(S.run, o.id) : '' }, o.name + (shut ? ' \u{1F512}' : ''))); }
+      sel.value = cur; box.append(h('label', { class: 'fld' }, label, sel));
+    }
+  }
+  if (at >= 0 && box.querySelectorAll('select')[at]) box.querySelectorAll('select')[at].focus();
+  showFullName();
+}
+function showFullName() { const full = E.fullName(S.fighter), nm = S.fighter.name; $('fullName').textContent = full === nm ? '' : nm === 'Unnamed fighter' ? 'Title: ' + full.slice(nm.length + 2) : full; }      // an unnamed fighter shows the title alone
+function editLook(part, key, id) {
+  if (busy()) return; snap = -1; snapshot(); const r = E.setAppearance(S, part, key, id);
+  if (!r.ok) { undo.pop(); toast('Not yet: ' + r.why + '. See Unlocks, or switch on the preview.'); }
+  render();
+}
+function rollLook() { if (busy()) return; snap = -1; snapshot(); E.rerollAppearance(S); render(); }
 function renderHair() {
   const box = $('hair'), ctl = () => [...box.querySelectorAll('select, input')], at = ctl().indexOf(document.activeElement), wasTarget = box.dataset.target; box.textContent = '';
   const HT = E.T.hair, hs = E.hairOf(S.fighter), st = E.byId(HT.styles, hs.picks.style), lv = hairTarget, run = S.run;
@@ -2329,7 +2475,7 @@ function renderHair() {
   thumbs.forEach((x, i) => {
     x.b.className = i === lv ? 'on' : ''; x.b.title = i > run.level ? 'Not reached in this run yet, but you can design its hair now' : 'Change the hair at this level';
     x.name.textContent = (i ? `Level ${i}` : 'Base') + (i > run.level ? ' \u{1F512}' : '');
-    const w = i ? E.hairLevelWords(S.fighter, i) : '', flat = i && w.startsWith('hair: ') && JSON.stringify(E.hairAt(S.fighter, i)) === JSON.stringify(E.hairAt(S.fighter, i - 1));
+    const w = i ? E.hairLevelWords(S.fighter, i) : '', flat = i && w.startsWith('hair: ') && JSON.parse(E.drawnHair(S.fighter))[i] && JSON.stringify(JSON.parse(E.drawnHair(S.fighter))[i]) === JSON.stringify(JSON.parse(E.drawnHair(S.fighter))[i - 1]);
     x.cap.textContent = i ? w.replace(/^hair: /, '+ ').replace(/^hair as at .*/, 'no change') + (flat ? ' (already at the most: nothing new to draw)' : '') : st.name;
   });
   const optionEl = (o, value) => { const lockId = o.lockId || o.id, why = o.id !== value ? E.shutAt(run, lv, lockId, hs.picks.style) : ''; return h('option', { value: o.id, disabled: !!why, title: why ? 'To unlock: ' + why : '' }, o.name + (why ? ' \u{1F512}' : '')); };
@@ -2341,7 +2487,7 @@ function renderHair() {
   const slide = (label, value, lo, hi, patchOf, show) => {
     const val = h('span', null, show(value));
     const why = lv ? E.shutAt(run, lv, 'tune', hs.picks.style) : '';
-    const inp = h('input', { type: 'range', min: lo, max: hi, step: 1, disabled: !!why, title: why ? 'To unlock: ' + why : '', oninput: (e) => { val.textContent = show(+e.target.value); }, onchange: (e) => editHair(patchOf(+e.target.value)) });
+    const inp = h('input', { type: 'range', min: lo, max: hi, step: 1, disabled: !!why && !value, title: why ? 'To unlock: ' + why + (value ? '. It can be moved back to 0' : '') : '', oninput: (e) => { val.textContent = show(+e.target.value); }, onchange: (e) => editHair(patchOf(+e.target.value)) });
     inp.value = value; box.append(h('label', { class: 'fld' }, label + (why ? ' \u{1F512}' : ''), val, inp));
   };
   if (lv === 0) {
@@ -2454,7 +2600,7 @@ function renderMap() {
     const g = svg('g', { class: cls, transform: `translate(${X(c)},${Y(nd, c)})`, onmouseenter: () => { $('mapNote').textContent = E.nodeWords(S.run, nd.id, S.fighter); }, onmouseleave: () => mapNote(), onclick: () => { if (go) enterNode(nd.id); } });
     g.append(venue ? svg('rect', { x: -44, y: -34, width: 88, height: 68, rx: 12 }) : svg('circle', { r: nd.type === 'boss' ? 48 : 38 }));
     const t1 = svg('text', { y: -3 }); t1.textContent = (nd.rival ? 'R' : MARK[nd.type]) + (st ? (st.result === 'won' ? ' ✓' : st.result === 'lost' ? ' ✗' : ' ✓') : ''); g.append(t1);
-    const t2 = svg('text', { class: 'sub', y: 17 }); t2.textContent = venue ? { dojo: 'Dojo', temple: 'Temple', lab: 'Laboratory' }[venue.id] : nd.type === 'boss' ? 'Boss' : nd.rival ? 'Rival' : 'Fight'; g.append(t2);
+    const t2 = svg('text', { class: 'sub', y: 17 }); t2.textContent = venue ? { dojo: 'Dojo', temple: 'Temple', lab: 'Lab' }[venue.id] : nd.type === 'boss' ? 'Boss' : nd.rival ? 'Rival' : 'Fight'; g.append(t2);
     const t3 = svg('text', { class: 'sub', y: nd.type === 'boss' ? 68 : venue ? 54 : 58 }); t3.textContent = venue ? venue.place : nd.name; g.append(t3);
     el.append(g);
   }));
@@ -2503,7 +2649,7 @@ function renderTabs() {
   $('tabNote').textContent = cards ? 'Cards are open, so the fighter is on show.' : '';
   $('mapPane').className = on === 'campaign' ? 'on' : ''; $('stage').className = on === 'fighter' ? 'on' : ''; $('arenaPane').className = on === 'play' ? 'on' : '';
   $('campBox').style.display = !cards && tab === 'campaign' ? 'block' : 'none';
-  $('hairBox').style.display = !cards && tab === 'fighter' && !pending ? 'block' : 'none'; $('venueBox').style.display = !cards && tab === 'fighter' && !pending ? 'block' : 'none';
+  $('hairBox').style.display = !cards && tab === 'fighter' && !pending ? 'block' : 'none'; $('lookBox').style.display = !cards && tab === 'fighter' && !pending && snap < 0 ? 'block' : 'none'; $('venueBox').style.display = !cards && tab === 'fighter' && !pending ? 'block' : 'none';
   $('hair').style.display = snap >= 0 ? 'none' : '';      // looking back, the four heads show the old hair; its controls would change today's, so they are put away
   $('playBox').style.display = !cards && tab === 'play' ? 'block' : 'none';
 }
@@ -2511,7 +2657,7 @@ for (const b of $('tabs').querySelectorAll('button')) b.onclick = () => { tab = 
 $('bAuto1').onclick = () => autoRun('step'); $('bAutoP').onclick = () => autoRun('one'); $('bAutoN').onclick = () => autoRun('many');
 
 function syncJson() { $('json').value = JSON.stringify(E.exportState(S), null, 1); }
-function render() { renderTabs(); renderVenues(); renderOffer(); renderMap(); renderCampaign(); renderSheet(); renderLadder(); renderHair(); renderUnlocks(); renderPlay(); renderRun(); renderEnding(); refreshStage(); syncJson(); }
+function render() { renderTabs(); renderVenues(); renderOffer(); renderMap(); renderCampaign(); renderSheet(); renderLadder(); renderHair(); renderLook(); renderUnlocks(); renderPlay(); renderRun(); renderEnding(); refreshStage(); syncJson(); }
 function point(i) { if (hover === i) return; hover = i; renderSheet(); refreshStage(); }
 
 function visit(id) { if (busy()) return; snapshot(); snap = -1; venueNow = id; cards = E.offer(S, id); hover = -1; render(); }
@@ -2527,10 +2673,10 @@ function newRun(seed) { if (S) snapshot(); S = E.newRun(seed); S.run.feedback = 
 function loadText(txt) {
   let obj; try { obj = JSON.parse(txt); } catch (e) { toast('Could not read that: ' + e.message); return false; }
   const r = E.importState(obj); if (!r.ok) { toast('Refused: ' + r.reasons.join('; ').slice(0, 400)); return false; }
-  snapshot(); S = r.state; S.run.feedback = myNotes(); closeOffer(); pending = null; snap = -1; viewLevel = Math.min(viewLevel, S.run.level); render(); toast((r.note || 'Loaded.') + (S.run.preview ? ' The preview switch is on in this file, so every hair option is open: untick "Unlock everything (preview)" to see what is earned.' : '')); return true;
+  snapshot(); S = r.state; S.run.feedback = myNotes(); closeOffer(); pending = null; snap = -1; viewLevel = Math.min(viewLevel, S.run.level); render(); toast((r.note || 'Loaded.') + (S.run.preview ? ' The preview switch is on in this file, so everything is open: untick "Unlock everything (preview)" to see what is earned.' : '')); return true;
 }
 
-$('bDismiss').onclick = dismissAll; $('bLeave').onclick = leave; $('bFourth').onclick = fourthCard;
+$('bDismiss').onclick = dismissAll; $('bLeave').onclick = leave; $('bFourth').onclick = fourthCard; $('bRollLook').onclick = rollLook;
 // The first screen: shown every time the page opens, one button. Nothing animated is drawn until that button is pressed, and nothing is kept in the browser.
 let opened = false;
 function welcome(show) { $('welcome').style.display = show ? 'flex' : 'none'; $('app').inert = !!show; if (show) $('bStart').focus(); else opened = true; }
@@ -2539,7 +2685,7 @@ function help(show) { $('help').style.display = show ? 'flex' : 'none'; $('app')
 $('bHelp').onclick = () => help(true); $('bHelpClose').onclick = () => help(false);
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('help').style.display === 'flex') help(false); });
 $('bFbOpen').onclick = () => { $('fbBox').open = true; $('fbBox').scrollIntoView({ block: 'center' }); noteBoxes()[0].focus(); };
-$('preview').onchange = () => { if (busy()) { $('preview').checked = S.run.preview; return; } snapshot(); S.run.preview = $('preview').checked; render(); toast(S.run.preview ? 'Preview on: every hair option is open to try. What you have earned is unchanged.' : 'Preview off: options you have not earned are locked again. Hair that already uses one keeps it.'); };
+$('preview').onchange = () => { if (busy()) { $('preview').checked = S.run.preview; return; } snapshot(); S.run.preview = $('preview').checked; render(); toast(S.run.preview ? 'Preview on: every hair option, title and aura tint is open to try. What you have earned is unchanged.' : 'Preview off: what you have not earned is locked again. Hair or a title that already uses one keeps it.'); };
 // Feedback: the notes live with the character. They leave only as a file the friend saves, or text the friend copies.
 const FBL = E.feedbackLimits, noteBoxes = () => [...$('fbList').querySelectorAll('textarea')];
 function addNoteBox(text) {          // one box a note; typed text is only ever set as text, never as markup
@@ -2569,7 +2715,7 @@ for (const r of TOY.campaign.featRules) $('featRule').append(h('option', { value
 $('featRule').onchange = () => { if (busy()) { $('featRule').value = S.run.featRule; return; } snapshot(); S.run.featRule = $('featRule').value; E.syncFeat(S.run); gateMoved(); };
 $('bNew').onclick = () => newRun(Math.max(1, Math.min(999999, parseInt($('seed').value, 10) || 1)));
 $('bUndo').onclick = () => { if (!undo.length) return; const o = JSON.parse(undo.pop()); S = o.S; S.run.feedback = myNotes(); viewLevel = o.viewLevel; cards = o.cards || null; venueNow = o.venueNow || null; pending = o.pending || null; hover = -1; snap = -1; render(); };
-$('name').onchange = () => { snapshot(); S.fighter.name = $('name').value.trim().slice(0, 40) || 'Unnamed fighter'; renderRun(); syncJson(); };
+$('name').onchange = () => { snapshot(); S.fighter.name = $('name').value.trim().slice(0, 40) || 'Unnamed fighter'; renderRun(); showFullName(); syncJson(); };
 $('pin').onchange = () => { if (busy()) { $('pin').checked = S.fighter.beamFrom !== 'aura'; return; } snapshot(); S.fighter.beamFrom = $('pin').checked ? 'pinned' : 'aura'; E.deriveBeam(S.fighter); render(); };
 for (const F of TOY.beam.families) $('family').append(h('option', { value: F.id }, F.name));
 $('family').onchange = () => { if (S.fighter.beamFrom === 'aura' || busy()) { $('family').value = S.fighter.build.picks.beam; return; } snapshot(); S.fighter.build.picks.beam = $('family').value; render(); };
@@ -2593,7 +2739,8 @@ function drawBody() {
   const v = shown(), asp = cw / ch, s = FIG.s * figS, oy = FIG.y + FIG.feet * FIG.s * (figS - 1), U = ch * s / 2;
   const X = (fx) => ((FIG.x + fx * s) / (2 * asp) + 0.25) * cw, Y = (fy) => (1 - ((oy + fy * s) / 2 + 0.5)) * ch;
   const hr = E.hairAt(v.fighter, v.level); hr.room = (1 - oy) / s - 0.455;      // how far above the head's centre the panel reaches
-  hairPaint(g, X, Y, U, hr, time, 'back'); bodyPaint(g, X, Y, U, true);
+  const ap = E.appearanceOf(v.fighter), arms = armsOf(ap), at = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  hairPaint(g, X, Y, U, hr, time, 'back'); bodyPaint(g, X, Y, U, true, ap);
   const line = (pts, w) => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.lineWidth = w * U; g.stroke(); };
   g.lineCap = 'round'; g.lineJoin = 'round';
 
@@ -2608,39 +2755,107 @@ function drawBody() {
   };
   for (let lv = 1; lv <= v.level; lv++) for (const id of E.levelsOf(v.fighter)[lv - 1].layers) {
     const c = col(0.1 + 0.2 * lv, 0.7); g.strokeStyle = c; g.fillStyle = c; g.shadowColor = c; g.shadowBlur = 0.03 * U;
-    if (id === 'form_layer_marks') { line([[-0.07, 0.24], [0, 0.13], [0.07, 0.24]], 0.014); line([[0, 0.13], [0, 0.03]], 0.012); for (const sx of [-1, 1]) line([[sx * 0.17, 0.2], [sx * 0.2, 0.16]], 0.014); }
-    else if (id === 'form_layer_ki_limbs') { for (const sx of [-1, 1]) { line([[sx * 0.215, 0.1], [sx * 0.25, 0.0]], 0.036); line([[sx * 0.085, -0.3], [sx * 0.105, -0.46]], 0.042); } }
+    if (id === 'form_layer_marks') { line([[-0.07, 0.24], [0, 0.13], [0.07, 0.24]], 0.014); line([[0, 0.13], [0, 0.03]], 0.012); for (const a of arms) line([at(a.S, a.E, 0.47), at(a.S, a.E, 0.73)], 0.014); }
+    else if (id === 'form_layer_ki_limbs') { for (const a of arms) line([at(a.E, a.H, 0.15), at(a.E, a.H, 0.85)], 0.036); for (const sx of [-1, 1]) line([[sx * 0.085, -0.3], [sx * 0.105, -0.46]], 0.042); }      // the forearm pieces follow the stance
     else if (id === 'form_layer_ki_chest') {
       g.beginPath(); [[-0.105, 0.31], [0.105, 0.31], [0.09, 0.13], [0, 0.06], [-0.09, 0.13]].forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.closePath();
       g.fillStyle = col(0.1 + 0.2 * lv, 0.3); g.fill(); g.lineWidth = 0.009 * U; g.stroke(); line([[0, 0.31], [0, 0.07]], 0.006);
       for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(X(sx * 0.16), Y(0.3), 0.055 * U, 0.03 * U, sx * 0.35, 0, 6.2832); g.fillStyle = col(0.1 + 0.2 * lv, 0.34); g.fill(); g.stroke(); }
     }
     else if (id === 'form_layer_crystals_shoulders') { g.shadowBlur = 0.015 * U; for (const sx of [-1, 1]) { const a0 = sx > 0 ? 0.95 : 3.1416 - 0.95; kite(sx * 0.15, 0.3, a0, 0.11, 0.016, c); kite(sx * 0.18, 0.28, a0 - sx * 0.45, 0.075, 0.013, c); kite(sx * 0.12, 0.31, a0 + sx * 0.4, 0.06, 0.011, c); } }
-    else if (id === 'form_layer_crystals_arms') { g.shadowBlur = 0.015 * U; for (const sx of [-1, 1]) { const a0 = sx > 0 ? 0.35 : 3.1416 - 0.35; kite(sx * 0.215, 0.13, a0, 0.065, 0.011, c); kite(sx * 0.235, 0.07, a0 - sx * 0.2, 0.075, 0.012, c); kite(sx * 0.25, 0.01, a0 - sx * 0.45, 0.055, 0.01, c); } }
+    else if (id === 'form_layer_crystals_arms') { g.shadowBlur = 0.015 * U; for (const a of arms) { const q1 = at(a.S, a.E, 0.9), q2 = at(a.E, a.H, 0.4), q3 = at(a.E, a.H, 0.8), out = (q) => Math.atan2(q[1] - 0.1, q[0]) + 0.25 * Math.sign(q[0] || 1);      // each shard grows away from the trunk, wherever the stance puts the arm
+        kite(q1[0], q1[1], out(q1), 0.065, 0.011, c); kite(q2[0], q2[1], out(q2), 0.075, 0.012, c); kite(q3[0], q3[1], out(q3), 0.055, 0.01, c); } }
     else if (id === 'form_layer_crystal_brow') { g.shadowBlur = 0.02 * U; kite(0, 0.49, 1.5708, 0.07, 0.014, c); }
-    else if (id === 'form_layer_eyes') { for (const sx of [-1, 1]) { g.beginPath(); g.arc(X(sx * 0.036), Y(0.45), 0.013 * U, 0, 6.2832); g.fill(); } }
+    else if (id === 'form_layer_eyes') { const es = EYE_SHAPES[ap.face.eyes] === undefined ? EYE_SHAPES.eyes_round : EYE_SHAPES[ap.face.eyes];      // the light takes the shape of the fighter's own eyes
+      for (const sx of [-1, 1]) { g.beginPath(); if (!es) { g.moveTo(X(sx * 0.038 - 0.016), Y(0.454)); g.quadraticCurveTo(X(sx * 0.038), Y(0.443), X(sx * 0.038 + 0.016), Y(0.454)); g.lineWidth = 0.008 * U; g.stroke(); } else { g.ellipse(X(sx * 0.038), Y(0.452), es[0] * 0.82 * U, es[1] * 0.82 * U, -sx * es[2], ap.face.eyes === 'eyes_lidded' ? 0 : 0, ap.face.eyes === 'eyes_lidded' ? Math.PI : 6.2832); g.fill(); } } }
     else if (id === 'form_layer_mantle') { g.beginPath(); g.moveTo(X(-0.25), Y(0.17)); g.quadraticCurveTo(X(-0.2), Y(0.33), X(0), Y(0.34)); g.quadraticCurveTo(X(0.2), Y(0.33), X(0.25), Y(0.17)); g.lineWidth = 0.035 * U; g.stroke(); }
     else if (id === 'form_layer_halo') { for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(X(0), Y(0.47), 0.2 * U, -2.9 + k * 0.56, -2.9 + k * 0.56 + 0.4); g.lineWidth = 0.02 * U; g.stroke(); } }
   }
   g.shadowBlur = 0;
-  hairPaint(g, X, Y, U, hr, time, 'front');
+  hairPaint(g, X, Y, U, hr, time, 'front'); if (!hr.draw.veil) browsPaint(g, X, Y, U, ap.face);
 }
-// A plain, solid stand-in body, so the hair, armour and crystals sit on something: a head, a neck, shoulders, a trunk and
-// limbs, lit from the upper left. It is a generic figure and nobody's likeness.
-function bodyPaint(g, X, Y, U, whole) {
-  const seg = (a, b, w) => {
-    g.lineCap = 'round'; g.beginPath(); g.moveTo(X(a[0]), Y(a[1])); g.lineTo(X(b[0]), Y(b[1])); g.lineWidth = w * U; g.strokeStyle = '#222938'; g.stroke();
-    g.beginPath(); g.moveTo(X(a[0]) - 0.012 * U, Y(a[1]) - 0.008 * U); g.lineTo(X(b[0]) - 0.012 * U, Y(b[1]) - 0.008 * U); g.lineWidth = w * U * 0.82; g.strokeStyle = '#3b455c'; g.stroke();
-    g.beginPath(); g.moveTo(X(a[0]) - w * U * 0.28, Y(a[1]) - 0.01 * U); g.lineTo(X(b[0]) - w * U * 0.28, Y(b[1]) - 0.01 * U); g.lineWidth = w * U * 0.16; g.strokeStyle = 'rgba(140,156,190,.55)'; g.stroke();
+// A plain, solid stand-in body, so the hair, the outfit, armour and crystals sit on something: a head, a neck, shoulders, a
+// trunk and limbs, lit from the upper left. It is a generic figure and nobody's likeness. The appearance adds a stance (where
+// the arms are), an outfit (simple shapes of cloth over the body, in a main and a trim colour) and a face.
+const armsOf = (ap) => { const st = E.byId(TOY.appearance.stances, ap ? ap.stance.pick : ''); return [-1, 1].map((sx, i) => ({ sx, S: [sx * 0.15, 0.27], E: [st.arms[i][0], st.arms[i][1]], H: [st.arms[i][2], st.arms[i][3]] })); };
+function bodyPaint(g, X, Y, U, whole, ap) {
+  const AP = TOY.appearance, BODY = ['#222938', '#3b455c', 'rgba(140,156,190,.55)'];
+  const css = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a === undefined ? 1 : a})`, cloth = (c) => [css(c.map((x) => Math.round(x * 0.55))), css(c), css(c.map((x) => Math.min(255, x + 70)), 0.5)];
+  const seg = (a, b, w, cols, cap) => {
+    cols = cols || BODY; g.lineCap = cap || 'round'; g.beginPath(); g.moveTo(X(a[0]), Y(a[1])); g.lineTo(X(b[0]), Y(b[1])); g.lineWidth = w * U; g.strokeStyle = cols[0]; g.stroke();
+    g.beginPath(); g.moveTo(X(a[0]) - 0.012 * U, Y(a[1]) - 0.008 * U); g.lineTo(X(b[0]) - 0.012 * U, Y(b[1]) - 0.008 * U); g.lineWidth = w * U * 0.82; g.strokeStyle = cols[1]; g.stroke();
+    g.beginPath(); g.moveTo(X(a[0]) - w * U * 0.28, Y(a[1]) - 0.01 * U); g.lineTo(X(b[0]) - w * U * 0.28, Y(b[1]) - 0.01 * U); g.lineWidth = w * U * 0.16; g.strokeStyle = cols[2]; g.stroke();
   };
+  const poly = (pts, fill, edge) => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.closePath(); g.fillStyle = fill; g.fill(); if (edge) { g.strokeStyle = edge; g.lineWidth = 0.008 * U; g.lineJoin = 'round'; g.stroke(); } };
+  const stroke = (pts, w, colour) => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); g.lineWidth = w * U; g.strokeStyle = colour; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); };
+  const at = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  const o = ap ? ap.outfit : { top: 'top_bare', legs: 'legs_plain', extra: 'extra_none', main: AP.colours[0].id, trim: AP.colours[1].id };
+  const main = E.byId(AP.colours, o.main).rgb, trim = E.byId(AP.colours, o.trim).rgb, CM = cloth(main), CT = cloth(trim), arms = armsOf(ap), yb = whole ? -0.06 : 0.04;
   g.save(); g.shadowBlur = 0;
-  if (whole) for (const sx of [-1, 1]) seg([sx * 0.065, -0.08], [sx * 0.11, -0.52], 0.11);
-  for (const sx of [-1, 1]) seg([sx * 0.15, 0.27], whole ? [sx * 0.26, -0.03] : [sx * 0.2, 0.14], 0.09);
-  seg([0, 0.26], whole ? [0, -0.02] : [0, 0.12], 0.23); seg([-0.1, 0.29], [0.1, 0.29], 0.1); seg([0, 0.36], [0, 0.31], 0.07);
+  if (o.extra === 'extra_cape') poly([[0.06, 0.335], [0.2, 0.3], [0.31, whole ? -0.16 : 0.05], [0.09, whole ? -0.24 : 0.05]], CT[0], CT[1]);      // a half cape hangs behind one shoulder
+  if (whole) for (const sx of [-1, 1]) {
+    const hip = [sx * 0.065, -0.08], foot = [sx * 0.11, -0.52]; seg(hip, foot, 0.11);
+    if (o.legs === 'legs_trousers') seg(hip, at(hip, foot, 0.88), 0.14, CM);
+    else if (o.legs === 'legs_leggings') seg(hip, at(hip, foot, 0.94), 0.105, CM);
+    else if (o.legs === 'legs_shorts') { seg(hip, at(hip, foot, 0.4), 0.135, CM); for (let k = 0; k < 3; k++) { const q = at(hip, foot, 0.62 + 0.1 * k); stroke([[q[0] - 0.052, q[1] + 0.012], [q[0] + 0.052, q[1] - 0.012]], 0.022, CT[1]); } }
+  }
+  const sleeve = o.top === 'top_jacket' || o.top === 'top_coat';
+  const elbowOf = (a) => (whole ? a.E : [a.sx * 0.2, 0.14]);
+  for (const a of arms) seg(a.S, elbowOf(a), 0.09);      // upper arms first, so the trunk and the top sit over them
+  seg([0, 0.26], whole ? [0, -0.02] : [0, 0.03], 0.23); seg([-0.1, 0.29], [0.1, 0.29], 0.1); seg([0, 0.36], [0, 0.31], 0.07);
+  if (sleeve) for (const a of arms) seg(a.S, at(a.S, elbowOf(a), 0.92), 0.105, CM);      // a sleeve goes on after the shoulders, so no bare shoulder shows beside it
+  if (whole && o.legs !== 'legs_plain') poly([[-0.116, -0.035], [0.116, -0.035], [0.12, -0.14], [-0.12, -0.14]], CM[1]);      // the waist of the trousers, over the body's hip
+  if (o.top === 'top_vest') { poly([[-0.125, 0.325], [-0.045, 0.34], [0, 0.235], [0.045, 0.34], [0.125, 0.325], [0.113, yb], [-0.113, yb]], CM[1], CM[0]); stroke([[-0.045, 0.34], [0, 0.235], [0.045, 0.34]], 0.014, CT[1]); stroke([[-0.105, yb + 0.012], [0.105, yb + 0.012]], 0.014, CT[1]); }
+  else if (o.top === 'top_wrap') { poly([[-0.125, 0.325], [-0.04, 0.345], [0.04, 0.345], [0.125, 0.325], [0.113, yb], [-0.113, yb]], CM[1], CM[0]); stroke([[0.05, 0.342], [-0.085, whole ? 0.03 : 0.1]], 0.02, CT[1]); if (whole) stroke([[-0.108, 0.015], [0.108, 0.015]], 0.03, CT[1]); }
+  else if (o.top === 'top_jacket') { const yj = whole ? 0.07 : 0.06; for (const sx of [-1, 1]) { poly([[sx * 0.125, 0.325], [sx * 0.04, 0.342], [sx * 0.028, yj], [sx * 0.118, yj]], CM[1], CM[0]); stroke([[sx * 0.04, 0.342], [sx * 0.028, yj]], 0.012, CT[1]); } }
+  else if (o.top === 'top_coat') { const yc = whole ? -0.33 : 0.04; for (const sx of [-1, 1]) { poly(whole ? [[sx * 0.125, 0.325], [sx * 0.04, 0.342], [sx * 0.03, 0.0], [sx * 0.05, yc], [sx * 0.19, yc], [sx * 0.125, 0.0]] : [[sx * 0.125, 0.325], [sx * 0.04, 0.342], [sx * 0.03, yc], [sx * 0.12, yc]], CM[1], CM[0]); stroke([[sx * 0.04, 0.342], [sx * 0.03, whole ? 0.0 : yc]], 0.012, CT[1]); } }
+  else if (o.top === 'top_guard') { stroke([[0.12, 0.31], [-0.1, whole ? 0.02 : 0.08]], 0.024, CT[1]); g.beginPath(); g.ellipse(X(0.165), Y(0.305), 0.075 * U, 0.048 * U, 0.3, 0, 6.2832); g.fillStyle = CM[1]; g.fill(); g.strokeStyle = CT[1]; g.lineWidth = 0.012 * U; g.stroke(); }
+  if (o.extra === 'extra_sash' && whole) { seg([-0.105, -0.005], [0.105, -0.005], 0.05, CT); seg([-0.09, -0.03], [-0.135, -0.2], 0.04, CT); }
+  if (whole) for (const a of arms) {       // forearms last: a folded or raised arm lies over the chest
+    seg(a.E, a.H, 0.085); if (o.top === 'top_coat') seg(a.E, at(a.E, a.H, 0.8), 0.1, CM);
+    if (o.extra === 'extra_wristbands') seg(at(a.E, a.H, 0.7), at(a.E, a.H, 0.84), 0.095, CT, 'butt');      // a band, not a mitt: the hand stays bare past it
+  }
+  if (o.extra === 'extra_scarf') { seg([-0.07, 0.335], [0.07, 0.335], 0.052, CT); seg([0.065, 0.325], [0.125, 0.17], 0.04, CT); }
   const hx = X(0), hy = Y(0.44), r = 0.105 * U, gr = g.createRadialGradient(hx - r * 0.35, hy - r * 0.4, r * 0.1, hx, hy, r * 1.05);
   gr.addColorStop(0, '#5a6682'); gr.addColorStop(0.6, '#3b455c'); gr.addColorStop(1, '#222938');
   g.beginPath(); g.arc(hx, hy, r, 0, 6.2832); g.fillStyle = gr; g.fill();
+  if (ap) facePaint(g, X, Y, U, ap.face, trim);
   g.restore();
+}
+const EYE_SHAPES = { eyes_round: [0.016, 0.016, 0], eyes_narrow: [0.019, 0.008, 0], eyes_wide: [0.021, 0.019, 0], eyes_sharp: [0.02, 0.009, 0.32], eyes_lidded: [0.017, 0.015, 0], eyes_closed: null };      // each eye: half its width, half its height, its tilt; closed is a line
+// The brows, drawn after the front of the hair so a fringe does not hide them.
+function browsPaint(g, X, Y, U, face) {
+  if (face.brows === 'brows_none') return; const ex = 0.038, by = 0.452 + 0.031, w = face.brows === 'brows_heavy' ? 0.012 : 0.007;
+  g.save(); g.shadowBlur = 0; g.lineCap = 'round'; g.strokeStyle = '#dfe6f5'; g.lineWidth = w * U;
+  for (const sx of [-1, 1]) { const xi = sx * (ex - 0.019), xo = sx * (ex + 0.02), mid = face.brows === 'brows_arched' ? [by - 0.002, by + 0.012, by - 0.003] : face.brows === 'brows_stern' ? [by - 0.009, by, by + 0.006] : [by, by + 0.001, by];
+    g.beginPath(); g.moveTo(X(xi), Y(mid[0])); g.quadraticCurveTo(X(sx * ex), Y(mid[1]), X(xo), Y(mid[2])); g.stroke(); }
+  g.restore();
+}
+// The face: eyes, brows, a mouth and one mark, drawn small and plain on the stand-in head. Light lines, so they read on the dark figure.
+function facePaint(g, X, Y, U, face, trim) {
+  const AP = TOY.appearance, ec = E.byId(AP.eyeColours, face.eyeColour).rgb, LIGHT = '#dfe6f5', DARK = '#10131c', ex = 0.038, ey = 0.452;
+  const curve = (x0, y0, mx, my, x1, y1, w, colour) => { g.beginPath(); g.moveTo(X(x0), Y(y0)); g.quadraticCurveTo(X(mx), Y(my), X(x1), Y(y1)); g.lineWidth = w * U; g.strokeStyle = colour; g.lineCap = 'round'; g.stroke(); };
+  const dot = (x, y, rr, colour) => { g.beginPath(); g.arc(X(x), Y(y), rr * U, 0, 6.2832); g.fillStyle = colour; g.fill(); };
+  const sh = EYE_SHAPES[face.eyes] === undefined ? EYE_SHAPES.eyes_round : EYE_SHAPES[face.eyes];
+  for (const sx of [-1, 1]) {
+    const x = sx * ex;
+    if (!sh) { curve(x - 0.017, ey + 0.002, x, ey - 0.01, x + 0.017, ey + 0.002, 0.007, LIGHT); continue; }
+    g.beginPath(); g.ellipse(X(x), Y(ey), sh[0] * U, sh[1] * U, -sx * sh[2], 0, 6.2832); g.fillStyle = '#e9eef8'; g.fill();
+    const ir = Math.min(sh[0], sh[1]) * 0.86; dot(x, ey, ir, `rgb(${ec[0]},${ec[1]},${ec[2]})`); dot(x, ey, ir * 0.42, DARK); dot(x - 0.004, ey + 0.004, ir * 0.22, 'rgba(255,255,255,.9)');
+    if (face.eyes === 'eyes_lidded') { g.beginPath(); g.ellipse(X(x), Y(ey), sh[0] * U * 1.08, sh[1] * U * 1.08, 0, Math.PI, 2 * Math.PI); g.fillStyle = '#323b50'; g.fill(); curve(x - sh[0], ey, x, ey + 0.001, x + sh[0], ey, 0.004, DARK); }
+  }
+  const my = 0.392;
+  if (face.mouth === 'mouth_smile') curve(-0.024, my + 0.004, 0, my - 0.014, 0.024, my + 0.004, 0.007, LIGHT);
+  else if (face.mouth === 'mouth_smirk') curve(-0.02, my - 0.002, 0.004, my - 0.006, 0.027, my + 0.008, 0.007, LIGHT);
+  else if (face.mouth === 'mouth_frown') curve(-0.022, my - 0.006, 0, my + 0.008, 0.022, my - 0.006, 0.007, LIGHT);
+  else if (face.mouth === 'mouth_open') { g.beginPath(); g.ellipse(X(0), Y(my - 0.002), 0.014 * U, 0.011 * U, 0, 0, 6.2832); g.fillStyle = DARK; g.fill(); g.strokeStyle = LIGHT; g.lineWidth = 0.004 * U; g.stroke(); }
+  else if (face.mouth === 'mouth_gritted') { g.fillStyle = LIGHT; g.fillRect(X(-0.021), Y(my + 0.006), 0.042 * U, 0.013 * U); curve(-0.021, my, 0, my, 0.021, my, 0.003, DARK); for (const q of [-0.008, 0.008]) curve(q, my + 0.006, q, my, q, my - 0.006, 0.0025, DARK); }
+  else curve(-0.022, my, 0, my, 0.022, my, 0.007, LIGHT);
+  if (face.mark === 'mark_scar_brow') curve(-0.066, 0.505, -0.045, 0.47, -0.02, 0.425, 0.006, 'rgba(255,196,186,.85)');
+  else if (face.mark === 'mark_scar_cheek') curve(0.04, 0.428, 0.058, 0.416, 0.078, 0.398, 0.006, 'rgba(255,196,186,.85)');
+  else if (face.mark === 'mark_freckles') for (const q of [[-0.062, 0.426], [-0.048, 0.418], [-0.034, 0.427], [0.034, 0.427], [0.048, 0.418], [0.062, 0.426]]) dot(q[0], q[1], 0.0038, 'rgba(16,19,28,.7)');
+  else if (face.mark === 'mark_paint') { g.beginPath(); g.moveTo(X(-0.088), Y(0.427)); g.quadraticCurveTo(X(0), Y(0.42), X(0.088), Y(0.427)); g.lineCap = 'round'; g.lineWidth = 0.02 * U; g.strokeStyle = 'rgba(223,230,245,.55)'; g.stroke(); g.lineWidth = 0.013 * U; g.strokeStyle = `rgba(${trim[0]},${trim[1]},${trim[2]},.95)`; g.stroke(); }      // one stripe, with a pale edge so a dark trim still reads
+  else if (face.mark === 'mark_beauty') dot(0.052, 0.406, 0.0048, DARK);
 }
 // The hair, painted in two passes so the body can sit between them: 'back' is what falls behind the head and shoulders,
 // 'front' is the crown, the fringe, the locks beside the face and what stands up. Every piece is a tapered lock with a
@@ -2660,10 +2875,10 @@ function hairPaint(g, X, Y, U, hr, t, layer) {
   };
   const spikes = (back) => {
     const sN = hr.spikes; if (sN <= 0) return;
-    const tall = !!d.up || hr.up, nn = d.crest ? (d.fan ? 5 : 3) : 5 + Math.min(sN, 7), span = d.crest ? (d.fan ? 1.7 : 0.95) : d.fan ? Math.PI + 0.7 : Math.PI - 0.35, a0 = Math.PI / 2 - span / 2, up = (tall ? 0.65 : 0.22) * (d.fan ? 0.4 : 1);      // taller, fanned, swept and gathered all compose
+    const tall = !!d.up || hr.up, nn = d.crest ? (d.fan ? 5 : 3) : 5 + Math.min(sN, 7) + (d.crop ? 4 : 0), span = d.crest ? (d.fan ? 1.7 : 0.95) : d.fan ? Math.PI + 0.7 : Math.PI - 0.35 - (d.shaved ? 1.1 : 0), a0 = Math.PI / 2 - span / 2, up = (tall ? 0.65 : 0.22) * (d.fan ? 0.4 : 1);      // taller, fanned, swept and gathered all compose
     for (let i = 0; i < nn; i++) {
       const a = a0 + (i + (back ? 0.02 : 0.5)) / nn * span, wob = mo === 'motion_flicker' ? 1 + 0.18 * Math.sin(t * 8 + i * 2.4) : mo === 'motion_lift' ? 1 + 0.08 * Math.sin(t * 6 + i) : 1 + 0.025 * Math.sin(t * 1.4 + i);
-      const hgt = Math.min((0.03 + 0.03 * Math.min(sN, 7)) * (tall ? 1.4 : 1) * (d.crest ? (i === (nn >> 1) ? 1.9 : 1.25) : 1) * wob * (back ? 1.2 : 1), 0.46, hr.room === undefined ? 1 : Math.max(0.1, hr.room - r - th * 0.5));
+      const hgt = Math.min((0.03 + 0.03 * Math.min(sN, 7)) * (d.crop ? 0.5 : 1) * (tall ? 1.4 : 1) * (d.crest ? (i === (nn >> 1) ? 1.9 : 1.25) : 1) * wob * (back ? 1.2 : 1), 0.46, hr.room === undefined ? 1 : Math.max(0.1, hr.room - r - th * 0.5));
       let dx = Math.cos(a) * (1 - up) - 0.5 * (d.sweep || 0), dy = Math.sin(a) * (1 - up) + up; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
       const bx = Math.cos(a) * (r + th * 0.5), by = hy + Math.sin(a) * (r + th * 0.5);
       leaf(bx, by, bx + dx * hgt, by + dy * hgt, 0.012 * Math.cos(a) + 0.004 * sw(i), span / nn * (r + th) * 1.45, css(back ? dark : i % 2 ? main : mid), back ? null : css(lite, 0.7));
@@ -2672,7 +2887,7 @@ function hairPaint(g, X, Y, U, hr, t, layer) {
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
   if (hr.glow) { g.shadowColor = css(glowc); g.shadowBlur = 0.05 * hr.glow * U; }
   if (layer === 'back') {
-    if (L >= 2 && !d.crown && !d.tail) {        // the fall of hair behind the head and shoulders: overlapping locks, the outer ones darker
+    if (L >= 2 && !d.crown && !d.tail && !d.wound) {        // the fall of hair behind the head and shoulders: overlapping locks, the outer ones darker
       const nn = 5 + vol, yb = hy - 0.06 - 0.075 * L;
       for (let i = 0; i < nn; i++) {
         const u = (i + 0.5) / nn * 2 - 1, x0 = u * (r + th) * 0.95, hx = x0 * (1.25 + 0.06 * L) + 0.012 * sw(i) * L - 0.03 * (d.sweep || 0), hyy = yb + 0.03 * Math.abs(u);
@@ -2682,7 +2897,12 @@ function hairPaint(g, X, Y, U, hr, t, layer) {
     }
     if (d.tail) for (const sx of (d.twin ? [-1, 1] : [1])) {       // the tail: three strands from a tie, the middle one lit
       const y0 = hy + r * (d.high ? 0.95 : 0.55), x0 = sx * (d.twin ? r * 0.8 : r * 0.35), len = 0.12 + 0.07 * L, tl = mo === 'motion_float' || mo === 'motion_lift' ? lift : d.up ? 0.35 : 0;      // a tail tied high swings out and down; only a lifting motion holds it up
-      for (let k = 0; k < 3; k++) {
+      if (d.braid) {        // a braid: a chain of plaited links from the tie to a small band at its end
+        const nl = 4 + Math.min(L, 6), tx = mixN(x0 + sx * 0.16 + 0.02 * sw(1) * L, x0 + sx * 0.25 + 0.03 * sw(1), tl), ty = mixN(y0 - len, y0 + len * 0.7, tl);
+        for (let k = 0; k <= nl; k++) { const q = k / nl, bx = x0 + (tx - x0) * q + sx * 0.05 * Math.sin(q * 3.1416) * (1 - 0.6 * tl), by = y0 + (ty - y0) * q, rr = (0.03 + 0.006 * vol) * (1 - 0.35 * q) * U;
+          g.beginPath(); g.ellipse(X(bx), Y(by), rr, rr * 0.76, sx * (k % 2 ? 0.6 : -0.6), 0, 6.2832); g.fillStyle = css(k % 2 ? main : dark); g.fill(); }
+        g.beginPath(); g.arc(X(tx), Y(ty), 0.014 * U, 0, 6.2832); g.fillStyle = css(hi || lite); g.fill();
+      } else for (let k = 0; k < 3; k++) {
         const hx = x0 + sx * (0.15 + 0.022 * k) + 0.02 * sw(k) * L, hyy = y0 - len + 0.025 * k, ux = x0 + sx * (0.2 + 0.03 * k) + 0.03 * sw(k), uy = y0 + len * 0.8;
         leaf(x0, y0, mixN(hx, ux, tl), mixN(hyy, uy, tl), sx * (0.075 + 0.014 * k) * (1 - 0.6 * tl), 0.052 + 0.012 * vol, css(k === 1 ? main : dark), k === 1 ? css(lite, 0.65) : null);
       }
@@ -2693,10 +2913,15 @@ function hairPaint(g, X, Y, U, hr, t, layer) {
   }
   // --- front ---
   const partX = { part_left: -0.045, part_centre: 0, part_right: 0.045 }[hr.parting] || 0, fr = (d.fringe || 0) + (d.veil ? 0.45 : 0);
-  const cx = X(0), cy = Y(hy), R0 = (r + th) * U, c0 = Math.PI - 0.22, c1 = 2 * Math.PI + 0.22;
+  const shv = d.shaved ? 0.42 : 0, cx = X(0), cy = Y(hy), R0 = (r + th) * U, c0 = Math.PI - 0.22 + shv, c1 = 2 * Math.PI + 0.22 - shv;      // shaved at the sides: the cap of hair covers the top only
   const grad = g.createRadialGradient(X(-0.045), Y(hy + 0.075), 0.01 * U, cx, cy, R0 * 1.2); grad.addColorStop(0, css(lite)); grad.addColorStop(0.4, css(main)); grad.addColorStop(1, css(dark));
   g.beginPath(); g.arc(cx, cy, R0, c0, c1); g.quadraticCurveTo(X(partX), Y(hy + r * (1.75 - 1.4 * fr)), cx + Math.cos(c0) * R0, cy + Math.sin(c0) * R0); g.closePath(); g.fillStyle = grad; g.fill();
+  if (d.shaved) { g.save(); g.shadowBlur = 0; g.strokeStyle = css(dark, 0.5); g.lineWidth = Math.max(1, th * U * 0.45); g.setLineDash([Math.max(1, 0.006 * U), Math.max(1, 0.008 * U)]);      // a band of stubble where the sides were
+    g.beginPath(); g.arc(cx, cy, R0 - th * U * 0.3, Math.PI - 0.2, Math.PI - 0.22 + shv); g.stroke(); g.beginPath(); g.arc(cx, cy, R0 - th * U * 0.3, 2 * Math.PI + 0.22 - shv, 2 * Math.PI + 0.2); g.stroke(); g.restore(); }
   spikes(false);
+  if (d.wound) {                                // a braid wound round the head: plaited links over the crown from ear to ear
+    const nl = 9; for (let k = 0; k <= nl; k++) { const a = Math.PI + 0.3 + (Math.PI - 0.6) * k / nl, rr = (0.022 + 0.005 * vol + 0.004 * L) * U; g.beginPath(); g.ellipse(cx + Math.cos(a) * R0 * 0.96, cy + Math.sin(a) * R0 * 0.96, rr, rr * 0.74, a + (k % 2 ? 1.0 : 2.1), 0, 6.2832); g.fillStyle = css(k % 2 ? main : dark); g.fill(); }
+  }
   if (d.crown) {                                // gathered up: a tied knot on the crown, with the length spilling out of it to both sides (so longer hair still reads as longer)
     const by = hy + r + th + 0.04, br = 0.05 + 0.008 * vol + 0.003 * L, nf = 2 + Math.min(L, 4);
     const fl = mo === 'motion_float' ? lift : mo === 'motion_lift' ? 0.3 + 0.06 * Math.sin(t * 4.3) : 0;      // the knot itself is what stands up; its falls hang unless the motion lifts them
@@ -2709,7 +2934,7 @@ function hairPaint(g, X, Y, U, hr, t, layer) {
     gb.addColorStop(0, css(lite)); gb.addColorStop(0.5, css(main)); gb.addColorStop(1, css(dark)); g.beginPath(); g.ellipse(X(0), Y(by), br * 1.2 * U, br * U, 0, 0, 6.2832); g.fillStyle = gb; g.fill();
     g.save(); g.shadowBlur = 0; g.beginPath(); g.ellipse(X(0), Y(by - br * 0.82), br * 0.8 * U, 0.011 * U, 0, 0, 6.2832); g.fillStyle = css(hi || lite); g.fill(); g.restore();   // the tie
   }
-  if (L >= 1 && !d.crown) for (const sx of [-1, 1]) for (let k = 0; k < 2; k++) {       // the locks beside the face
+  if (L >= 1 && !d.crown && !d.wound && !d.shaved) for (const sx of [-1, 1]) for (let k = 0; k < 2; k++) {       // the locks beside the face
     const x0 = sx * (r + th * 0.25 - 0.014 * k), y0 = hy + 0.03 - 0.02 * k, len = (0.05 + 0.058 * L) * (k ? 0.78 : 1);
     const hx = x0 + sx * (0.012 + 0.008 * L) + 0.012 * sw(k + sx) * L - 0.02 * (d.sweep || 0), hyy = y0 - len, ux = x0 + sx * (0.11 + 0.04 * k) + 0.02 * sw(k), uy = y0 + len * 0.75;
     leaf(x0, y0, mixN(hx, ux, lift), mixN(hyy, uy, lift), sx * 0.022 * (1 - lift), 0.042 + 0.008 * vol, css(k ? mid : main), css(lite, 0.55));
@@ -2722,7 +2947,7 @@ function hairPaint(g, X, Y, U, hr, t, layer) {
   if (hr.curl > 0) {                            // curls: rings round the crown and down the locks, each with a shaded and a lit side
     const nn = 8 + 2 * hr.curl, rad = (0.014 + 0.005 * hr.curl) * U, ring = (px, py) => { g.beginPath(); g.arc(px, py, rad, 0, 6.2832); g.fillStyle = css(dark); g.fill(); g.beginPath(); g.arc(px - rad * 0.18, py - rad * 0.18, rad * 0.78, 0, 6.2832); g.fillStyle = css(main); g.fill(); g.save(); g.shadowBlur = 0; g.beginPath(); g.arc(px - rad * 0.2, py - rad * 0.2, rad * 0.5, 3.4, 4.9); g.strokeStyle = css(lite, 0.8); g.lineWidth = Math.max(0.8, rad * 0.18); g.stroke(); g.restore(); };
     for (let i = 0; i <= nn; i++) { const a = c0 + (c1 - c0) * i / nn; ring(cx + Math.cos(a) * R0 + 0.003 * U * sw(i), cy + Math.sin(a) * R0); }
-    if (L > 0 && !d.crown) for (const sx of [-1, 1]) for (let k = 1; k <= Math.min(5, L + 1); k++) { const dn = 1 - 2 * lift; ring(X(sx * (r + th * 0.4 + 0.012 * k) + 0.008 * sw(k) * k), Y(hy - (0.036 * k + 0.012 * L) * dn)); }
+    if (L > 0 && !d.crown && !d.wound) for (const sx of [-1, 1]) for (let k = 1; k <= Math.min(5, L + 1); k++) { const dn = 1 - 2 * lift; ring(X(sx * (r + th * 0.4 + 0.012 * k) + 0.008 * sw(k) * k), Y(hy - (0.036 * k + 0.012 * L) * dn)); }
   }
   g.shadowBlur = 0;
   if (hr.parting !== 'part_none') { g.strokeStyle = css(dark); g.lineWidth = 0.007 * U; g.beginPath(); g.moveTo(X(partX * 0.5), Y(hy + r + th * 0.9)); g.quadraticCurveTo(X(partX * 0.9), Y(hy + r * 0.9), X(partX), Y(hy + r * (0.98 - 0.75 * fr))); g.stroke(); }
@@ -2737,9 +2962,9 @@ function drawStrip() {
   if (!S || !thumbs.length || paneNow() !== 'fighter' || cards) return;
   const f = shown().fighter, looks = thumbs.map((x, lv) => E.hairAt(f, lv)); let above = 0.2, below = 0.2, wide = 0.3;
   for (const hr of looks) { const d = hr.draw, lifted = d.up || hr.motion === 'motion_float' || hr.motion === 'motion_lift';
-    below = Math.max(below, d.crown || lifted ? 0.2 : d.tail ? 0.2 + 0.07 * hr.length : 0.12 + 0.075 * hr.length);
+    below = Math.max(below, d.crown || d.wound || lifted ? 0.2 : d.tail ? 0.2 + 0.07 * hr.length : 0.12 + 0.075 * hr.length);
     const sp = hr.spikes > 0 ? Math.min(0.46, (0.03 + 0.03 * Math.min(hr.spikes, 7)) * (d.up || hr.up ? 1.4 : 1) * (d.crest ? 1.9 : 1) * 1.2) : 0, vol = Math.min(hr.volume, 6);
-    above = Math.max(above, 0.17 + sp, d.crown ? 0.33 : 0, lifted ? 0.27 : 0);
+    above = Math.max(above, 0.17 + sp, d.crown ? 0.33 : 0, d.wound ? 0.22 : 0, lifted ? 0.27 : 0);
     wide = Math.max(wide, sp ? 0.18 + sp * (d.fan ? 0.95 : d.sweep ? 0.75 : 0.6) : 0, lifted && hr.length >= 1 ? 0.34 + 0.03 * vol : 0, 0.2 + 0.02 * vol + 0.012 * Math.min(hr.length, 7)); }
   const ch0 = thumbs[0].cv.clientHeight || 172, pad = 6; let U = Math.max(ch0 * 0.9, Math.min(ch0 * 1.9, (ch0 - 2 * pad) / (above + below)));
   U = Math.min(U, ((thumbs[0].cv.clientWidth || 156) / 2 - 3) / wide);      // and sideways: fanned and swept hair stays inside the picture
@@ -2748,7 +2973,7 @@ function drawStrip() {
     if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, ch);
     const top = Math.min(above, (ch0 - 2 * pad) / U - 0.24), X = (fx) => cw / 2 + fx * U, Y = (fy) => pad + (0.44 + top - fy) * U, hr = looks[lv];
-    hairPaint(g, X, Y, U, hr, time, 'back'); bodyPaint(g, X, Y, U, false); hairPaint(g, X, Y, U, hr, time, 'front');
+    hairPaint(g, X, Y, U, hr, time, 'back'); bodyPaint(g, X, Y, U, false, E.appearanceOf(f)); hairPaint(g, X, Y, U, hr, time, 'front'); if (!hr.draw.veil) browsPaint(g, X, Y, U, E.appearanceOf(f).face);
   });
 }
 
@@ -3060,9 +3285,11 @@ function pack(k) {        // k: how far to move toward the new look this frame. 
 }
 let time = 0, last = 0, frames = 0, fpsT = 0, fpsN = 0, slow = 0, frameT = 0;
 const px = new Uint8Array(32 * 18 * 4);
+// The stance, for the aura's own figure: each arm's elbow and hand, as the 2D body draws them.
+function setArms(u) { const a = armsOf(E.appearanceOf(shown().fighter)); if (u.uArmL) gl.uniform4f(u.uArmL, a[0].E[0], a[0].E[1], a[0].H[0], a[0].H[1]); if (u.uArmR) gl.uniform4f(u.uArmR, a[1].E[0], a[1].E[1], a[1].H[0], a[1].H[1]); }
 function drawComposite() {
   gl.useProgram(progC.p);
-  gl.uniform2f(progC.u.uRes, W, H); gl.uniform1f(progC.u.uLim, lim); gl.uniform1f(progC.u.uFig, figS);
+  gl.uniform2f(progC.u.uRes, W, H); gl.uniform1f(progC.u.uLim, lim); gl.uniform1f(progC.u.uFig, figS); setArms(progC.u);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bufs[flip].light); gl.uniform1i(progC.u.uL, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bufs[flip].aux); gl.uniform1i(progC.u.uX, 1);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -3085,7 +3312,7 @@ function frame(now, dt, ease) {
   gl.useProgram(progL.p);
   const n = pack(ease), u = progL.u;
   gl.uniform2f(u.uRes, W, H); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uDt, dt); gl.uniform1f(u.uTrail, recipe.trail); gl.uniform1i(u.uCount, n);
-  gl.uniform4f(u.uBeam, beamU[0], beamU[1], beamU[2], beamU[3]); gl.uniform1f(u.uFig, figS);
+  gl.uniform4f(u.uBeam, beamU[0], beamU[1], beamU[2], beamU[3]); gl.uniform1f(u.uFig, figS); setArms(u);
   gl.uniform4fv(u.uA, fA); gl.uniform4fv(u.uB, fB); gl.uniform4fv(u.uC, fC); gl.uniform4fv(u.uD, fD); gl.uniform4fv(u.uE, fE);
   gl.uniform3fv(u.uPa, fPa); gl.uniform3fv(u.uPb, fPb); gl.uniform3fv(u.uPc, fPc); gl.uniform3fv(u.uPd, fPd);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.light); gl.uniform1i(u.uPrev, 0);
@@ -3132,8 +3359,23 @@ if (['campaign', 'fighter', 'play'].includes(qs.get('tab'))) tab = qs.get('tab')
 newRun(Math.max(1, Math.min(999999, parseInt(qs.get('seed') || '1', 10) || 1)));
 undo.length = 0; renderRun();
 welcome(true);
+// A sheet of the toy's own starters, for looking through what it rolls: each seed's new fighter at base, still, with its aura's
+// colour behind it and its seed, hair and aura named under it. It is opened only by the hook below, never by a button.
+function startersSheet(from, count, cols) {
+  const was = $('sheetBox'); if (was) was.remove(); if (!count) return 0;
+  const box = h('div', { id: 'sheetBox', style: `position:fixed;inset:0;z-index:30;background:#0b0e15;overflow:auto;padding:8px;display:grid;gap:6px;align-content:start;grid-template-columns:repeat(${cols || 6},1fr)` });
+  for (let seed = from; seed < from + count; seed++) {
+    const f = E.newRun(seed).fighter, cv = h('canvas', { width: 232, height: 262, style: 'width:100%;background:linear-gradient(#141a26,#1c2434);border-radius:4px;display:block' }), g = cv.getContext('2d');
+    const U = 185, X = (fx) => 116 + fx * U, Y = (fy) => 20 + (0.78 - fy) * U, hr = E.hairAt(f, 0), ap = E.appearanceOf(f);
+    const pal = E.byId(CAT.palettes, E.recipeOf(f).layers[0].palette), pc = [0, 1, 2].map((i) => Math.round(255 * Math.min(1, Math.max(0, pal.a[i] + pal.b[i] * Math.cos(6.2831853 * (pal.c[i] * 0.3 + pal.d[i])))))).join(',');
+    const gr = g.createRadialGradient(X(0), Y(0.1), 5, X(0), Y(0.1), 125); gr.addColorStop(0, `rgba(${pc},.42)`); gr.addColorStop(1, `rgba(${pc},0)`); g.fillStyle = gr; g.fillRect(0, 0, 232, 262);
+    hairPaint(g, X, Y, U, hr, 0, 'back'); bodyPaint(g, X, Y, U, true, ap); hairPaint(g, X, Y, U, hr, 0, 'front'); if (!hr.draw.veil) browsPaint(g, X, Y, U, ap.face);
+    box.append(h('div', null, cv, h('div', { style: 'font-size:12px;color:#aab4c8;text-align:center;line-height:1.25' }, `Seed ${seed}: ${low1(E.byId(E.T.hair.colours, hr.colour).name)} ${low1(E.byId(E.T.hair.styles, hr.style).name)}, ${low1(pal.name)} aura`)));
+  }
+  document.body.append(box); return count;
+}
 // Hooks for stills and checks: the same moves the buttons make.
-window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: (i) => { hairTarget = i; renderHair(); }, visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, enter: enterNode, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
+window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: (i) => { hairTarget = i; renderHair(); }, visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, enter: enterNode, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
   set: (o) => { if (o.playthrough) { S.run.playthrough = o.playthrough; S.run.map = E.newMap(S.run); } if (o.feat !== undefined) S.run.feat = !!o.feat; gateMoved(); },
   level: (n) => { viewLevel = n; render(); }, end: (id) => { ending = id; renderEnding(); }, tab: (id) => { tab = id; render(); }, look: (i) => { snap = i; tab = 'fighter'; render(); },
   play: (i) => $('playBtns').children[i].click(), room: (i, j) => $('cards').children[i].querySelectorAll('.room button')[j].click(),

@@ -44,7 +44,7 @@ The right-hand side is always there: the run, the transformation ladder, the she
 4. **At a place, three cards.** Point at one to see it on your fighter. Take one, press **Dismiss all three** for three new ones (free the first time at a place, then it costs coins), buy **A fourth card**, or **Leave**.
 5. **The boss (B)** ends the playthrough, won or lost. A win gives three cards from any system. The next playthrough then starts on a new route, harder than the last for the first nine playthroughs.
 
-**Automatic play.** "Auto: one step", "Auto: finish this playthrough" and "Auto: play N more" let the toy play by a stated rule: go where there is most room to grow; take a transformation level, then a branch of its tree, when one is offered; otherwise take the card that adds most to a budget without straining it; otherwise a look; otherwise nothing. It goes to the Dojo for a branch, uses the free dismiss only, and buys a fourth card only with coins it could not carry over. It is seeded, so the same seed plays out the same way.
+**Automatic play.** "Auto: one step", "Auto: finish this playthrough" and "Auto: play N more" let the toy play by a stated rule: go where there is most room to grow; take a transformation level, then a branch of its tree, when one is offered; otherwise take the card that adds most to a budget without straining it; otherwise a look; otherwise nothing. It goes to the Dojo for a branch, turns aside to meet the rival on every second playthrough when the rival is the next stop (it looks one stop ahead only, and a Dojo with a level to give still comes first), uses the free dismiss only, and buys a fourth card only with coins it could not carry over. It is seeded, so the same seed plays out the same way.
 
 **The table under the map** has one row a playthrough: the route taken, what was taken at each stop (point at a mark), whether the boss was beaten, the transformation level, the coins won, and how much of the budget is used. **See the fighter** shows that playthrough's fighter as they stood at the boss; **Back to now** returns.
 
@@ -65,7 +65,7 @@ All the numbers here are Game Design's toy-scale guesses (`docs/design/character
 | A fight won with a chance of 70 in 100 or better | 3 |
 | A fight won at 40 to 69 | 4 |
 | A fight won under 40 | 5 |
-| An ordinary fight won from the brink | 2 more (the rival and the boss pay their own flat sums) |
+| Any fight won from the brink, the rival and the boss included | 2 more |
 | A fight lost | 1 |
 | The rival beaten | 6 |
 | The boss beaten, or lost | 8, or 3 |
@@ -74,7 +74,7 @@ All the numbers here are Game Design's toy-scale guesses (`docs/design/character
 | :--- | ---: |
 | "Dismiss all three" | free the first time at that place, then 3, then 5 each time |
 | A fourth card, once at each place | 6 |
-| A part bought back from the shelf, at a place that teaches its track | 2 and the part's own price; a whole shelved grab is 2 and all three of its parts, so 5 to 14 |
+| A part bought back from the shelf, at a place that teaches its track | 2 and the part's own price; a whole shelved grab is one item, at 2 and its dearest part |
 
 - **At most 10 coins go on into the next playthrough.** The message at the end of a playthrough says how many were left behind.
 - **A fourth card that was bought stays** through a later dismiss or buy-back at that place: the place deals four again.
@@ -83,12 +83,12 @@ All the numbers here are Game Design's toy-scale guesses (`docs/design/character
 
 **The rival** is one recurring opponent: the fight marked R in a middle column, from the second playthrough on.
 
-- **It learns only when you beat it.** At the end of a playthrough in which it was beaten, it takes one answer to your heaviest track, the one using most of its budget, if you use more than half of that budget. Game Design's page says "less than half is never countered"; every fighter's finishers sit at exactly half untouched, so the toy spares a track at exactly half as well, or the rule would spare no one.
+- **It learns only when you beat it.** At the end of a playthrough in which it was beaten, it takes one answer to your heaviest track, the one using most of its budget, if you use more than half of that budget. Every fighter's finishers sit at exactly half untouched, so a track at exactly half is spared too (Game Design confirmed: "half or less").
 - **An answer bites only while that track is still your heaviest,** alone or tied with another. Each one that bites adds 2 to its fight number. Change your build and it misses. The line under the automatic rule says what it has learned and whether each answer bites now.
 - **It keeps three answers;** a fourth replaces the oldest.
 - **Your chance against it is never under 35 in 100** (other fights can go down to 15).
 - **Beating it pays 6 coins and two cards.** If an answer bit, the cards are for the track it had countered.
-- The beam has no budget in the toy, so the rival never reads it; Game Design's "it answers beams with its own" waits for that.
+- It reads build tracks with budgets only, never the beam or any look (Game Design): the look is the player's own, and a rival that punished a look would push players off the looks they like.
 
 **The transformation tree.** Each level you have reached has three branches, each taken once. The Dojo deals one branch card a visit, beside its other cards. The Transformations section on the right shows the tree.
 
@@ -96,7 +96,7 @@ All the numbers here are Game Design's toy-scale guesses (`docs/design/character
 | :--- | :--- |
 | **Look** | Opens that level's look to change: the rest of its hair shapes, its motions and the bright glow, and cards that change its aura and body pieces. The card comes with one change to that level's look. Without it the level keeps the look the fighter was rolled with |
 | **Size** | One size step for the final form: 8.6% bigger, then 12.9%, then 15%, each step adding half of what the one before did. Level 1 shows 4/7 of the rise, level 2 6/7, level 3 all of it. It costs 1 point of the fighting style budget. Step 1 comes from level 1's branch, step 2 from level 2's, step 3 from level 3's |
-| **Perk** | One track you name on the card costs 10% less energy from that level up: the mirror of strain. At most two perks on one track. In the toy's one-roll fights a perk at a level you have reached is worth 1 on the fight number, which is the stand-in's guess |
+| **Perk** | One track you name on the card costs 10% less energy from that level up: the mirror of strain. At most two perks on one track. In the toy's one-roll fights a perk at a level you have reached is worth 1 on the fight number, which Game Design confirmed for the toy |
 
 ## The build: budgets, strain and the shelf
 
@@ -114,7 +114,7 @@ Game Design's rules (`docs/design/character-toy-budget.md`) and Combat's parts a
 ## The look
 
 - **Energy:** one recipe draws the aura, the beam and the blast. A new aura can mean a new beam, unless you tick **Pin the beam**.
-- **Hair:** four styles (Spiked, Curls, Tied tail, Long and loose). Each has its own options at base, and its own list of six shapes it can take at a transformation level.
+- **Hair:** six styles (Spiked, Curls, Tied tail, Long and loose, Short crop, Braid). Each has its own options at base, and its own list of six shapes it can take at a transformation level.
 - **Hair levels stack.** A level's shape is a change laid on the level before, not on the base. Base, then "spikes stand taller" at level 1, then "sweep to one side" at level 2, gives tall spikes that are swept; "gather into one crest" at level 3 gathers those tall swept spikes. "Same shape" carries the level before on unchanged, and so do "As at level 1" for colour, glow and motion. Every shape composes with every other in any order, and each style has one shape that lowers and loosens what the others raised or gathered (spikes settle, curls drop, the tail is tied back, long hair is let down). That shape does not take back added length, volume, curl or spikes, and a lifting motion still lifts. The sliders at a level are steps against the level before. A number a style starts with never falls to nothing: spiked hair keeps a spike, curls keep a curl. When a level's change has nothing left to draw, because the hair is already at the most, the strip says so under that head.
 - **The strip of four heads** shows base to level 3 side by side, with what each level adds written under it. Click one to change that level.
 - **Each transformation level** also has one change to the aura and up to three body pieces: glowing ki armour, crystals growing from the shoulders, forearms or brow, marks, shining eyes, a mantle, a broken ring behind the head.
@@ -127,20 +127,38 @@ Some hair options are earned by playing; the rest are open from the start. The "
 | Earned by | Opens |
 | :--- | :--- |
 | Winning your first fight | Teal hair |
-| Beating the boss once | White hair |
-| Beating the boss twice | Silver hair |
-| Beating the boss three times | Gold hair |
+| Beating the boss once | White hair; the four rare aura tints (they open anyway from playthrough 4); the title "Boss-Breaker" |
+| Beating the boss twice | Silver hair; the three exotic aura tints |
+| Beating the boss three times | Gold hair; the title "Champion of the Route" |
 | Reaching transformation level 1 | Green hair; a second hair shape at each level |
 | Reaching transformation level 2 | Violet hair |
-| Reaching transformation level 3 | Pink hair |
+| Reaching transformation level 3 | Pink hair; the two mythic aura tints; the title "Thrice-Changed" |
+| Winning a fight from the brink | The title "the Unbowed" |
+| Beating the rival once | The title "the Rival's Answer" |
+| Taking all three Look branches | The title "Keeper of the Tree" |
 | Taking a level's Look branch at the Dojo | The rest of that level's hair shapes, its motions and the bright glow; cards that change that level's aura and body pieces |
 
-Open from the start: all four styles; black, brown, chestnut, red, copper and blue hair; and at each level one shape for each style (the one its starting ladder uses), that ladder's motion and a soft glow. **A level's sliders open with its Look branch too,** because they can draw what the locked shapes draw; a slider can always be moved back to nothing. The toy carries the hair half of Game Design's table only: aura tints still open by playthrough number, not by these rewards. The table is Game Design's (`docs/design/character-toy-campaign-numbers.md`, section 4). **The pale colours come from boss wins, never from a transformation level,** so the toy never teaches that pale hair means "transformed"; a player may still put any colour they have on any level. **A lock on a shape, a motion or the glow belongs to the level it is picked at:** the same shape can be open at level 2 and still locked at level 1.
+Open from the start: all six styles; the nine common aura tints; every face, outfit and stance option; four titles; black, brown, chestnut, red, copper and blue hair; and at each level one shape for each style (the one its starting ladder uses), that ladder's motion and a soft glow. **A level's sliders open with its Look branch too,** because they can draw what the locked shapes draw; a slider can always be moved back to nothing. Aura tints follow the same table: the playthrough number alone opens none, except that the rare ones open from playthrough 4 for a newcomer who has not beaten the boss. The other energy pieces (shapes, behaviours, materials) still open by playthrough. The table is Game Design's (`docs/design/character-toy-campaign-numbers.md`, section 4). **The pale colours come from boss wins, never from a transformation level,** so the toy never teaches that pale hair means "transformed"; a player may still put any colour they have on any level. **A lock on a shape, a motion or the glow belongs to the level it is picked at:** the same shape can be open at level 2 and still locked at level 1.
 
 - **A locked option shows a padlock** in the hair controls, and pointing at it says how to earn it. Cards never deal a locked option (with the preview on, nothing counts as locked), and a hair card always changes something that is drawn. A new fighter starts with open options only.
 - **"Unlock everything (preview)"** opens all of it for trying things out. It does not change what has been earned, and turning it off leaves hair that already uses an option as it is.
 - **What is earned belongs to the campaign's record,** not the fighter. A loaded look is never refused for holding a locked option.
 - When something is earned, the message after the card or the boss says what it opened.
+
+## Appearance: the face, the outfit, the stance and a title
+
+On the Fighter tab, under the hair. All of it is look: drawn or shown, never in a fight.
+
+- **Face:** eyes (six shapes, seven colours), brows, a mouth and one mark (a scar, freckles, a stripe of face paint, a beauty mark, or none).
+- **Outfit:** a top, legs and one extra (sash, scarf, wristbands, half cape), in a main and a trim colour from twelve. They are simple shapes of cloth over the stand-in body, with no emblem.
+- **Stance:** six ways to hold the arms. The pieces a level adds to the arms (ki armour, crystals, the marks) follow the stance, and so does the aura's own figure. The pieces on the chest do not move, so arms folded over the chest lie under them. The small figure firing the beam keeps the plain arms.
+- **Title:** shown after the name, as in "Sam, the Wanderer". Four are open; six are earned by deeds (see Unlocks), and one still to be earned shows a padlock.
+- **Roll a new look** rolls the face, outfit and stance afresh and keeps the title. It rolls from a small stream made from the seed and the look worn now, so it never changes a fight or a card.
+- **A new fighter's look is rolled from a small stream of its own,** so the run's seeded stream is as it was before this sitting.
+- **Every pick is taken,** and a loaded file's look is kept. An unknown piece in a file falls back to what that seed rolls.
+- **Legal passed every word (RL-347), on conditions the file holds and the checks watch:** no outfit colour is drawn as orange (Rust is a red-brown); a scar is one plain line; face paint is one stripe; clothes carry no emblem, letter or pattern; and the hair-and-aura check on the toy's own rolls counts the new standing or grown shapes (brushed up, grows out, the braid rides high, grows longer, wound into a crown).
+- **Not yet cleared to send:** the version with outfits does not go to friends until Legal has looked through stills of at least 100 random starters. The sheets are `img/30-starters-*.png` (the toy's `sheet` hook draws them); that row is open with Legal.
+- **Brows are drawn over the fringe** (not over a veil), so they show under any hairstyle. A title picked with the preview switch on is kept when the switch is turned off, as hair is.
 
 ## Any mix is the player's own
 
@@ -189,7 +207,7 @@ The look spec's made fighter (a look and a build under one name), plus the campa
 - **Loading checks the build and refuses it with a plain reason:** an unknown id or key, a decimal, a number outside its band, a part without the part it needs, techniques that can't share a move, a size table that doesn't match its step, perks that are not one a level and at most two a track, or a track more than two over its budget. A file from the earlier toy, with no perks and the older even size steps, is brought up to date with a note. Size and perks are the build's; coins, the rival's answers and which Look branches are taken are the campaign's record.
 - **A look is never refused or changed on loading:** an unknown piece falls back, and nothing else is touched. A file from before hair levels stacked (its hair is marked version 1; the toy now writes 2) is read as it stands, and a note says its levels 2 and 3 may look different, because each level now builds on the one before.
 - **A loaded file has earned what its own record shows.** The list of what is earned is worked out again from the level, the fights and the bosses in the file. The preview switch comes back on only if the file plainly says so, and the page says when it has.
-- **The look fits the landed look profile's shape** (`tools/schemas/vfx-look-profile.schema.json`).
+- **The look fits the landed look profile's shape** (`tools/schemas/vfx-look-profile.schema.json`): energy, hair, face and outfit under its own names, the stance under its `poses`, and the toy's own two blocks under keys that start with an underscore (`_forms`, `_nameplate`), which that profile lets through. A check holds the list of keys.
 - **Saved while cards are open at a place on the route,** the file steps back to before that place.
 - What the toy found out about the format is in `docs/ep/proposals/character-toy-to-game.md`.
 
@@ -206,8 +224,8 @@ The look spec's made fighter (a look and a build under one name), plus the campa
 From `prototype/energy-toy/index.html` at commit 31e7813d (VFX's; not edited):
 
 - **The energy catalogue:** unchanged.
-- **The shaders** (`VERT`, `COMMON`, `LAYERS`, `COMPOSITE`): unchanged except for two marked additions. `uBeam` and `beamBody` let the beam's outline show the family, width and reach the aura picked. `uFig` and `figBig` let the large figure grow with its feet on the ground.
-- **The recipe code** (`rangeOf`, `pick`, `newLayer`, `randomLayer`, `mutate`, `clean`): `Math.random` became the run's seeded stream; `mutate` no longer renames the look and reports which layer it removed; `clean` returns the look profile's `trail` and `layers`.
+- **The shaders** (`VERT`, `COMMON`, `LAYERS`, `COMPOSITE`): unchanged except for three marked additions. `uArmL` and `uArmR` let the figure's arms follow the stance. `uBeam` and `beamBody` let the beam's outline show the family, width and reach the aura picked. `uFig` and `figBig` let the large figure grow with its feet on the ground.
+- **The recipe code** (`rangeOf`, `pick` (now `pickOk`), `newLayer`, `randomLayer`, `mutate`, `clean`): `Math.random` became the run's seeded stream; a tint is picked from those the run's rewards have opened; `mutate` no longer renames the look and reports which layer it removed; `clean` returns the look profile's `trail` and `layers`.
 - **The drawing code** (buffers, `pack`, the brightness limiter): unchanged except for the two uniforms, the easing toward a new look, and a loop that keeps the rest of the page alive if the picture can't start.
 
 ## Checked
@@ -220,23 +238,25 @@ Run the checks yourself with `node prototype/character-toy/check.mjs` (plain Nod
 - **Every player pick is taken** (with the preview on, so locks are out of the picture): every hair colour with every style, and every shape, motion and glow at every level, over a gold flame aura, by the controls and by a loaded file. Nothing is refused or changed.
 - **The toy's own rolls are clean:** 3,000 random starters, and every card dealt to forty fighters over sixty visits and three automatic playthroughs each: none lands on the look Legal checks. A player who has made that look themselves is still dealt three cards everywhere.
 - **Sloppy and hostile files:** refused with a reason, or loaded into a state that works.
-- **Stacking:** the chain base, taller, swept, crest gives what it should at every level, in both orders; "same" carries on; colour, glow, motion and the sliders carry up; a later shape undoes an earlier one; all 864 three-level chains of shapes stay in range.
+- **Stacking:** the chain base, taller, swept, crest gives what it should at every level, in both orders; "same" carries on; colour, glow, motion and the sliders carry up; a later shape undoes an earlier one; all 1,296 three-level chains of shapes stay in range.
 - **Unlocks:** what is open at the start; a locked pick is refused with its reason; 400 new fighters start with open options only; a first fight won opens teal and a lost one opens nothing; level 1 opens green; no transformation level opens a pale colour; no option sits under two rewards; cards never deal a locked option; play earns every reward; the preview switch; a loaded look keeps a locked option.
 - **Feedback and sharing:** the feedback file and the text hold the notes and nothing they should not; the notes are in the fighter's file; a loaded file's notes and nickname are not read back in; a long nickname or long notes are cut; the first-screen card and the feedback box hold Legal's words; the card shows on every opening and nothing moves behind it; no internal name or path outside those words.
 - **Nothing online, nothing kept, nothing about the machine:** the file has no script, style, font, image, link, form or call that points outside itself; it uses no browser storage; it never reads the clock, the page's address or the device. In the browser, the page opened from disk reports no request at all.
 - **Coins, the rival, the tree and the level locks (the overhaul's second sitting):** about 760 fights each paid what the table says; the purse never under zero and never over 10 after a playthrough; one rival a route from playthrough 2, in a middle column; it learns only from a playthrough in which it was beaten, keeps three answers, never learns a track used at half or under, and drops its oldest answer for a fourth; its answers lower the chance by exactly the bite while the track is still the heaviest, down to its floor of 35; beating it pays from the track it countered; the dismiss prices of 0, 3 and 5; one fourth card a place for 6; practice outside the route free; a shelf part bought back only at a place that teaches its track; a save made in the middle of a fight hands the fight's coins back; the Dojo deals one branch a visit, each of the nine once, and no other place deals one; size step k comes from level k's branch; a perk card can be re-named and refuses a wrong track; perks checked on loading; an earlier file loads onto the new size curve; hair locks by level (the ladder's shape, the second shape on reaching level 1, the rest with the Look branch, colours by rewards only); look cards never touch a level whose Look branch is not taken; the same seed played by the rule gives the same result.
 - **Accessibility's points on the first sitting:** no text under 12 pixels in the page's styles; a win and a loss in the route table carry a tick and a cross, not only green and red; the caption under the selected hair level is full-strength text.
+- **The face, outfit, stance and titles; the new hairstyles; tints (the third sitting):** all 75 face, outfit and stance picks taken, said in words and saved; a pick outside its list refused; an unearned title refused with its reason, an earned one taken, the preview opening them, a loaded file keeping what it holds; a sloppy file falling back; an earlier file loading with its seed's own look; 300 starters with known ids, trim apart from the main colour and no title; the rule earning every title in 11 playthroughs on one seed; six hairstyles with six shapes each, the braid's and the short crop's shapes stacking and undoing; tints opening by Game Design's rewards and the playthrough-4 floor, and no card bringing an uncommon tint before then; a whole grab bought back at 2 and its dearest part; the rule meeting the rival; the aura's figure following the stance.
+- **The third-sitting review's points:** a saved look holds only parts the look profile allows; the rival's title is earned in the click of the win and kept by a save, and a loss earns nothing; a file earns the brink title from the fights it records; the mythic tints stay open once earned; the sheet never says "Title: No title", gives closed eyes no colour and a bare fighter no outfit colours; a name of spaces is no name; all 75 picks kept by a save and load; rolling a new look leaves the next fight and its cards unchanged on 200 seeds; a wound braid lets down and grows; no stance folds an arm back onto itself; Legal's conditions on colours, scars, paint and emblems.
 - **The second-sitting review's points:** a fight fought again after a save and load comes out the same on 60 seeds; a place deals the same three cards, and the same second set after the free dismiss; coins spent on dismisses and a fourth card come back; a base already carried is not sold back; a new deal keeps a bought fourth card; an untouched fighter is not bitten; an answer to a track tied for heaviest bites; three answers to one track are said once; a fourth answer replaces the oldest; perks read in level order; a file's Look branches are held to its level; a level's sliders open with its Look branch; the Dojo's words on the map promise only what it can deal; the purse's, the rival's and the tree's numbers are pinned to Game Design's.
 - **The first-sitting review's points:** hair drawn longer than base reads as grown even when a slider was swallowed by the floor, and no card then lands on the look; no chain of shapes leaves a style's own number at nothing; a high tail that comes loose falls; 317 hair cards each change the drawn hair; the starter's re-roll takes three built fighters off the look; an earlier toy's file loads with its note and the toy's own files with none; a file with no list of what is earned loads with what its record shows; the preview switch comes on only from a plain true; no review number or repository path is in the file.
 - **In headless Chrome through the team's capture tool:** no errors; a fight, a reward, automatic playthroughs, a move played, a look back and a save and load all ran.
-- **Four reviews by readers** (2026-11-30): the first sitting (eight readers, 23 points confirmed), the hair, guard, size and save code (six readers, 12 points), the campaign, budgets, Moves and stricter guard (eight readers, 26 points), and the Moves tab after its polish (four readers, 11 points). All confirmed points were fixed. **A sixth review** (2026-12-01, ten readers) read the second sitting: the purse, the rival, the tree, the level locks and the page. All 25 points were confirmed, several of them the same fault seen from two sides; they were fixed, or are listed under rough edges and in the report as questions for Orb and Game Design. **A fifth review** (2026-12-01, ten readers) read the overhaul's first sitting: stacking rules, stacked drawing, unlocks, the share flow and other browsers. Of 35 points 33 were confirmed, and they were fixed or, where they cannot be settled without a browser this PC does not have, listed under rough edges below. The fixes after the fourth review, the second feat and the clinging lob's correction have had the engine checks, every move played to its end on 36 fighters, and the stills, not a further review. The rule on one hair-and-aura combination, which the second and third reviews covered, was lifted for players' own mixes on 2026-12-01 at Orb's decision and kept only as a check on the toy's own rolls; that change has had the engine checks, not a review.
+- **Four reviews by readers** (2026-11-30): the first sitting (eight readers, 23 points confirmed), the hair, guard, size and save code (six readers, 12 points), the campaign, budgets, Moves and stricter guard (eight readers, 26 points), and the Moves tab after its polish (four readers, 11 points). All confirmed points were fixed. **A seventh review** (2026-12-02, ten readers) read the third sitting: the appearance's rules and drawing, the new hairstyles, tints and Game Design's answers, and the page. All 41 points were confirmed, many of them small drawing faults and several seen twice; they were fixed, or are listed under rough edges and in the report as questions. **A sixth review** (2026-12-01, ten readers) read the second sitting: the purse, the rival, the tree, the level locks and the page. All 25 points were confirmed, several of them the same fault seen from two sides; they were fixed, or are listed under rough edges and in the report as questions for Orb and Game Design. **A fifth review** (2026-12-01, ten readers) read the overhaul's first sitting: stacking rules, stacked drawing, unlocks, the share flow and other browsers. Of 35 points 33 were confirmed, and they were fixed or, where they cannot be settled without a browser this PC does not have, listed under rough edges below. The fixes after the fourth review, the second feat and the clinging lob's correction have had the engine checks, every move played to its end on 36 fighters, and the stills, not a further review. The rule on one hair-and-aura combination, which the second and third reviews covered, was lifted for players' own mixes on 2026-12-01 at Orb's decision and kept only as a check on the toy's own rolls; that change has had the engine checks, not a review.
 - Stills are in `img/` on Orb's PC only (git-ignored). They are procedural shapes, and are not for publishing.
 
 ## Known rough edges
 
 - **A fight is one roll.** It stands in for a fight so the route can be played; it says nothing about the game's balance.
 - **The stick figures are rough.** A held body is one limp pose, and a body swung round a thrower swaps sides in one frame at each edge-on moment.
-- **The hair is procedural:** tapered locks with a lit and a shaded side on a plain front-facing stand-in body. It shows four styles that read apart and change by level; it is a proof of concept, not a hair design.
+- **The hair is procedural:** tapered locks with a lit and a shaded side on a plain front-facing stand-in body. It shows six styles that read apart and change by level; it is a proof of concept, not a hair design.
 - **The techniques' damage and arming factors** were the stand-in's reading of Combat's words; Combat has since confirmed them.
 - Some energy behaviours (a crest that floats over the beam, rain shed from it) still run the beam's old full length.
 - Hair, body pieces and size are drawn on the large figure only, not on the small one firing the beam.
@@ -248,6 +268,9 @@ Run the checks yourself with `node prototype/character-toy/check.mjs` (plain Nod
 - **A save made while standing on a stop** steps back to before it, exactly: the same fight is rolled again and the same cards are dealt again, a fight's coins are handed back, and so is what the place's dismisses and fourth card cost. What a fight earned besides coins (the feat, an unlock) is kept; the same roll earns it again.
 - **A part bought back from the shelf is kept by such a save,** and so is its price.
 - **Looking back at an old playthrough, the tree is put away:** the record keeps that fighter's size and perks, not which Look branches were taken then.
-- **The automatic rule does not seek the rival out,** so a run played only by the rule may meet it seldom.
+- **Aura shapes, behaviours and materials still open by playthrough number,** and the rarer ones can be dealt on a first playthrough. Game Design's table opens only the tints by reward; whether the other pieces should follow is a question for it.
+- **A short crop at its fullest and brushed up** is drawn close to low spikes. The toy's own rolls count it as standing only once it is brushed up or grown; whether the style should count from the start is Legal's call.
+- **The face is small** on the stand-in head, and the body is still a plain grey figure: there is no skin tone, body shape or age to choose. The outfit is flat shapes, not drawn cloth.
+- **The Moves tab's stick figures** do not wear the outfit or the stance.
 - **Each style's "undo" shape** clears what other shapes raised or gathered, not the length or volume they added.
 - The game's real pose names and catalogue ids are not in yet (the directive's third sitting).
