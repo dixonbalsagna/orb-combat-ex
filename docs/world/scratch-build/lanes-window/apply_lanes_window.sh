@@ -1,6 +1,6 @@
 #!/bin/sh
 # apply_lanes_window.sh <root>: L1 with D1 (docs/world/scratch-build/d1 and l1d1) and the three rulings on a tree at <root>
-SP="C:/Users/<user>/AppData/Local/Temp/claude/C--Users-itsha-Documents-Claude-Proj-Breakers-Like/d5f87b8b-81e8-47eb-890c-b2d3fea2905c/scratchpad"
+SP="C:/Users/<user>/AppData/Local/Temp/claude/C--Users-<user>-Documents-Claude-Proj-Breakers-Like/d5f87b8b-81e8-47eb-890c-b2d3fea2905c/scratchpad"
 REPO="/c/Users/<user>/Documents/Claude Proj/Breakers-Like"
 D="$REPO/docs/world/scratch-build"
 cd "$1" || exit 1

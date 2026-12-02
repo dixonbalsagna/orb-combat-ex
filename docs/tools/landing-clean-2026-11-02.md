@@ -1,6 +1,6 @@
 # Clean landing tree, 2026-11-02: parks only, no page switch flips, no working-tree overlays
 
-Tree: C:UsersitshaAppDataLocalTempmeridian-stack-previewlanding-clean	ree  (main 10d8b8cf plus 113 parks in the manifest's corrected order, World's world-checks-run, and the v6 patch's ci.yml steps). **253 files** against main: code 133, data 22, tests 83, docs 15. A = added, M = modified.
+Tree: C:Users<user>AppDataLocalTempmeridian-stack-previewlanding-clean	ree  (main 10d8b8cf plus 113 parks in the manifest's corrected order, World's world-checks-run, and the v6 patch's ci.yml steps). **253 files** against main: code 133, data 22, tests 83, docs 15. A = added, M = modified.
 
 **Left out on purpose (they land from the working tree or with their owners):** the overlay parks ui-working-tree, controls-layouts, controls-quick-read, art-biomes-working-tree and audio-host-check, and Controls' own patch parks controls-stick-feel, controls-beam-aim, controls-stage-haptics, controls-queue-20 and controls-first-pad (they need the Controls working-tree files beneath them: on a clean tree three do not apply). Also not in the tree: audio-resume (a page-shell snippet), the preview-only probes and the black box patches, simulation-power-core and vfx-power-burn (not ready; the power page only).
 
