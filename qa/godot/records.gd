@@ -1072,7 +1072,7 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 				if int(fl.je.bounces) > 0:
 					rec.journeys.jbounced += 1
 					rec.journeys.jbounces += int(fl.je.bounces)
-		_bounce5c(rec, fl)
+		_bounce5c(rec, fl, c)
 		if c == "slideShort":
 			c = "slam"
 			rec.slideShort += 1
@@ -1101,7 +1101,7 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 ## The first contact of the oldest open launch of victim v (balance-targets 18): one class per launch.
 ## The 5c rows Game Design re-set (docs/design/wave1-balance-read.md section 7 item 7): one entry a launch, under its sender's tier. "over": it took more ground bounces (any surface but water) than
 ## contact.json settle.perTier allows that tier; "first": its first ground contact's kind from World's events; "end": how its journey ended (World's journey_end), where it has one.
-func _bounce5c(rec: Dictionary, fl: Dictionary) -> void:
+func _bounce5c(rec: Dictionary, fl: Dictionary, c: String) -> void:
 	if not rec.has("bounce5c"):
 		var cap: Array = []
 		var f := FileAccess.open("res://data/biomes/contact.json", FileAccess.READ)
@@ -1114,9 +1114,12 @@ func _bounce5c(rec: Dictionary, fl: Dictionary) -> void:
 	var cap_t: int = int(rec.bounce5c.cap[t - 1]) if rec.bounce5c.cap.size() >= t else -1
 	var key: String = str(t)
 	if not rec.bounce5c.tier.has(key):
-		rec.bounce5c.tier[key] = {"launches": 0, "contact": 0, "bounces": 0, "over": 0, "first": {}, "end": {}}
+		rec.bounce5c.tier[key] = {"launches": 0, "contact": 0, "bounces": 0, "over": 0, "first": {}, "end": {}, "land": {}}
 	var e: Dictionary = rec.bounce5c.tier[key]
 	e.launches += 1
+	if fl.pl:   # the landing class as the mix counts it (planner launches; a short slide is a slide), by the sender's tier
+		var lc: String = "slide" if c == "slideShort" else c
+		e.land[lc] = int(e.land.get(lc, 0)) + 1
 	if str(fl.kc) != "":
 		e.contact += 1
 		e.first[fl.kc] = int(e.first.get(fl.kc, 0)) + 1

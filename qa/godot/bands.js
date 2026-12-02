@@ -248,7 +248,7 @@ function evaluate(A, { scale = 'testbed', cap = 900 } = {}) {   // cap is the ma
       } else {
         // balance-targets 20 (second landing ruling, 2026-10-02): a launch is classed by how its journey ends (World's journey_end); a bounce that ends in a skid, a tumble or a halt counts toward the halted class
         if (g6) {
-          mixOf('halted: of the journeys that end on the ground (halt, wall or slam), the journey ends skidding or tumbling to a stop, with or without bounces first (40 to 60%; re-based on ground endings 2026-10-17)', slideC, 0.40, 0.60, r => slideC(r) + (r.landings.wall || 0) + slamC(r));
+          mixOf('halted: of the journeys that end on the ground (halt, wall or slam), the journey ends skidding or tumbling to a stop, with or without bounces first (40 to 65%; re-set 2026-12-02, wave1-balance-read §7 item 7)', slideC, 0.40, 0.65, r => slideC(r) + (r.landings.wall || 0) + slamC(r));
           mixOf('against a wall (a slope steeper than 0.8; 5 to 15%)', r => r.landings.wall || 0, 0.05, 0.15, L);
           mixOf('slam: the journey ends in a crater (8 to 18%)', slamC, 0.08, 0.18, L);
           mixOf('caught in the air (the follow-up before the journey ends; 15 to 30%)', r => r.landings.caught, 0.15, 0.30, L);
@@ -271,6 +271,14 @@ function evaluate(A, { scale = 'testbed', cap = 900 } = {}) {   // cap is the ma
           R.info('5c.bounces.capByTier', '§5c', 'The same, tier 1 / 2 / 3 / 4: over the cap of launches', ['1', '2', '3', '4'].map(tt => `${tierSum(tt, e => e.over)} of ${tierSum(tt, e => e.launches)}`).join(' / '), 'by tier');
           zero('5c.firstContacts.low', 'First contacts that are a ground bounce, tiers 1 and 2', tierSum('1', e => e.first.bounce || 0) + tierSum('2', e => e.first.bounce || 0), tierSum('1', e => e.contact) + tierSum('2', e => e.contact));
           const ends = k => all(e => e.end[k] || 0), ended = all(e => sum(Object.values(e.end)));
+          { // slam by the sender's tier (§7 item 7): the share of planner launches that end in a crater, tiers 3-4 at least tiers 1-2
+            const land = (tt, k) => tierSum(tt, e => (e.land && e.land[k]) || 0), n = tt => tierSum(tt, e => sum(Object.values(e.land || {})));
+            const lo = n('1') + n('2'), hi = n('3') + n('4');
+            if (lo && hi) { const a = (land('1', 'slam') + land('2', 'slam')) / lo, b = (land('3', 'slam') + land('4', 'slam')) / hi;
+              R.add({ id: '5c.mix.slam.tier', ref: '§5c', what: 'Slam share of launches at tiers 3-4, at least the share at tiers 1-2 (2026-12-02, §7 item 7)', status: b >= a ? 'PASS' : 'FAIL', value: `tiers 3-4 ${fmt.pct(b)} (n=${hi}) against tiers 1-2 ${fmt.pct(a)} (n=${lo})`, band: 'tiers 3-4 at least tiers 1-2', note: '' });
+              R.info('5c.mix.byTier', '§5c', 'By tier 1 / 2 / 3 / 4: slam share of launches; halted share of ground endings', ['1', '2', '3', '4'].map(tt => { const g = land(tt, 'slide') + land(tt, 'wall') + land(tt, 'slam'); return `${n(tt) ? fmt.pct(land(tt, 'slam') / n(tt)) : '-'}; ${g ? fmt.pct(land(tt, 'slide') / g) : '-'}`; }).join(' / '), 'by tier'); }
+            else R.pending('5c.mix.slam.tier', '§5c', 'Slam share at tiers 3-4 at least tiers 1-2', 'no planner launches by tier in these records');
+          }
           zero('5c.firstContacts.end', 'Journeys that end neither dug in nor stopped (the 4 s or 8-contact bound)', ends('capped'), ended);
           for (const tt of ['1', '2', '3', '4']) { const n = tierSum(tt, e => e.contact); if (n) R.info('5c.firstContacts.mix.t' + tt, '§5c', `First ground contacts at tier ${tt}: skid or tumble / bounce / slam / stop (reported, no band)`, ['slide', 'bounce', 'slam', 'stop'].map(k => `${k === 'slide' ? 'skid or tumble' : k} ${(100 * tierSum(tt, e => e.first[k] || 0) / n).toFixed(0)}%`).join(', ') + ` (n=${n})`, 'no band'); }
         } else R.pending('5c.firstContacts', '§5c', 'First contacts by tier (0 ground bounces at tiers 1 and 2; every journey dug in or stopped)', 'records from before 2026-12-02 hold no tier of the sender');
