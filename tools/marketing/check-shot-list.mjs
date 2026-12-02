@@ -1,6 +1,8 @@
 // Checks the shot list and its archive (docs/marketing/shot-list.json, shot-archive.json). No dependencies, no browser, no Godot.
 //   node tools/marketing/check-shot-list.mjs [project root, default the current folder]
 // Written by Community and Marketing (A2 job 14); kept by Tools. Exit 0 clean, 1 with one line a fault. Self-test: check-shot-list-selftest.mjs.
+// The replay rule (A-MARKET-07, docs/marketing/pending/shot-replay-rule/): an archive entry kept outside git says "storage": "local" (its checksum and size are recorded, nothing is read from git); an entry whose
+// replay no longer plays says "playable_now": false with "reason": intent, data or build; a replay shot names the build its replay plays on and the recipe shot that re-makes the moment, or what it waits for.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -19,6 +21,7 @@ const clips = json('tools/clips/clips.json');
 
 const REQUIRED = ['beam-struggle', 'city-launch', 'building-fall', 'transformation', 'planet-lap', 'lan-2v2'];
 const KINDS = ['clip', 'still'];
+const REFUSALS = ['intent', 'data', 'build'];   // what sim/core/replay.gd refuses a replay for, before its first tick
 const ALWAYS = ['legal-asset-review', 'orb-approval'];
 
 if (!read(list.disclosure.source).includes('**AI line:**')) bad(`${list.disclosure.source}: no "AI line" entry to point at`);
@@ -47,6 +50,11 @@ for (const s of list.shots) {
   }
   if (s.status === 'ready' && !how.command) bad(`${at}: ready with no command`);
   if (s.status !== 'ready' && !how.waits_for) bad(`${at}: ${s.status} with no waits_for`);
+  if (how.replay && !how.waits_for) {   // a saved replay is a record of one build: it names that build and what re-makes the moment on a new one
+    if (!how.build) bad(`${at}: a replay shot with no how.build (the build its replay plays on)`);
+    if (!how.stand_in) bad(`${at}: a replay shot with no how.stand_in (the recipe shot that re-makes the moment) and no waits_for`);
+    else if (!list.shots.some((o) => o.id === how.stand_in && o.how && o.how.recipe)) bad(`${at}: how.stand_in ${how.stand_in} is not a recipe shot of the list`);
+  }
 
   const p = s.public || {};
   const by = p.blocked_by || [];
@@ -70,7 +78,16 @@ for (const e of archive.entries) {
   if (!shot) bad(`${at}: no such shot in the list`);
   if (e.disclosure !== list.disclosure.id) bad(`${at}: no AI disclosure`);
   if (e.public !== false && !shot?.public.allowed) bad(`${at}: public, but its shot is not`);
+  for (const k of ['playable_now', 'matches_played']) if (k in e && typeof e[k] !== 'boolean') bad(`${at}: ${k} must be true or false`);
+  if (e.playable_now === false && !REFUSALS.includes(e.reason)) bad(`${at}: playable_now is false, so reason must say why: ${REFUSALS.join(', ')}`);
+  if ('storage' in e && e.storage !== 'local') bad(`${at}: storage ${JSON.stringify(e.storage)} (leave it out for a file in git, or "local")`);
   if (!/^[0-9a-f]{40}$/.test(e.source_commit || '')) { bad(`${at}: source_commit must be a full commit hash`); continue; }
+  if (e.storage === 'local') {   // the picture stays in a git-ignored folder (a clip showing fighters): the record is the checksum, the size and the commit
+    if (!e.file) bad(`${at}: no file name`);
+    if (!/^[0-9a-f]{64}$/.test(e.sha256 || '')) bad(`${at}: a local file needs its sha256 (64 hex characters)`);
+    if (!Number.isInteger(e.bytes) || e.bytes <= 0) bad(`${at}: a local file needs its size in bytes`);
+    continue;
+  }
   try {
     const blob = execFileSync('git', ['-C', root, 'show', `${e.source_commit}:${e.file}`], { maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
     if (createHash('sha256').update(blob).digest('hex') !== e.sha256) bad(`${at}: checksum differs from ${e.file} at that commit`);

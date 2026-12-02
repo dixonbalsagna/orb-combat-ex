@@ -53,6 +53,30 @@ try {
   fails('an archive entry for no shot', null, /no such shot/, { entries: [entry({ shot: 'nothing' })] });
   fails('an archive checksum that differs at its commit', null, /checksum differs/, { entries: [entry({ sha256: '0'.repeat(64) })] });
   fails('an archive commit that is not a full hash', null, /full commit hash/, { entries: [entry({ source_commit: commit.slice(0, 8) })] });
+  // the replay rule (A-MARKET-07)
+  const local = (over = {}) => entry({ storage: 'local', file: 'homework/clips/beam.webm', sha256: 'a'.repeat(64), bytes: 1000, source_commit: 'f'.repeat(40), ...over });
+  write(list(), { entries: [local(), entry({ playable_now: false, reason: 'data' }), entry({ playable_now: true, matches_played: false })] });
+  r = run();
+  check('a local file is recorded by checksum and size with no git read (no warning for a file git never held); an entry that no longer plays, with its reason, passes', r.status === 0 && /0 faults, 0 warnings/.test(r.stdout), r.stdout + r.stderr);
+  fails('a local file with no checksum', null, /needs its sha256/, { entries: [local({ sha256: 'abc' })] });
+  fails('a local file with no size', null, /needs its size/, { entries: [local({ bytes: undefined })] });
+  fails('a storage word that is not local', null, /storage "cloud"/, { entries: [entry({ storage: 'cloud' })] });
+  fails('a local file made public', null, /public, but its shot is not/, { entries: [local({ public: true })] });
+  fails('no longer plays, with no reason', null, /reason must say why/, { entries: [entry({ playable_now: false })] });
+  fails('no longer plays, with a reason the game never gives', null, /reason must say why/, { entries: [entry({ playable_now: false, reason: 'it broke' })] });
+  fails('playable_now as a word', null, /playable_now must be true or false/, { entries: [entry({ playable_now: 'no' })] });
+  const replay = (how) => (l) => { l.shots[0].how = { replay: 'x.json', command: 'node x', ...how }; };
+  fails('a replay shot with no build', replay({ stand_in: 'city-launch' }), /no how\.build/);
+  fails('a replay shot with nothing to re-make it', replay({ build: 'abc1234' }), /no how\.stand_in/);
+  fails('a replay shot whose stand-in is not a recipe shot', replay({ build: 'abc1234', stand_in: 'nowhere' }), /is not a recipe shot/);
+  {
+    const l = list(); replay({ build: 'abc1234', stand_in: 'city-launch' })(l); write(l);
+    r = run();
+    const w = list(); w.shots[0].how = { replay: 'x.json', waits_for: 'a recipe' }; w.shots[0].status = 'needs-recipe'; write(w);
+    const r2 = run();
+    check('a replay shot with its build and a recipe stand-in passes, and so does one that says what it waits for', r.status === 0 && r2.status === 0, r.stdout + r2.stdout);
+  }
+
   write(list(), { entries: [entry({ source_commit: 'f'.repeat(40) })] });
   r = run();
   check('a commit this checkout does not hold (a shallow checkout): a warning, not a fault', r.status === 0 && /warn: .*shallow checkout/.test(r.stdout), r.stdout + r.stderr);
