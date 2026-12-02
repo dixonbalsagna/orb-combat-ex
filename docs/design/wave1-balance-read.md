@@ -337,6 +337,14 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
 - **Easy's 4 are accepted as computer play.** Easy hunts least by design, which is a newcomer's breathing room on the brink. When the Easy computer is the one on the brink, the player does the hunting.
 - **Medium's 1:** Encounter reads that match for its cause. If the computer stopped pressing (a gap in the hunt), Encounter fixes it in window 4. If it's something else, it comes back to me.
 - **The row now reads:** none at Medium and Hard; Easy reported.
+- **Medium's one (seed 3010), traced by Encounter (2026-12-01): (1), the hunter closes its string.** Two director gaps are being fixed (the struggle's brink mark, and the HIGH ARC send skipping decisive), and they clear that match on their own. The third cause is general: while hunting, Medium's brawls are almost all lights (`mixMedium` 0.004, `mixHeavy` 0.002). The in-string launcher fires only on a rival reeling from a medium or heavy, so the hunter lands 8 to 145 lights and the brawl idles out with no send. That's the dead air the hunt ruling refused.
+  - **New key `levels.*.brinkHunt.close` (Encounter):** with the rival on the brink, the share of brawl strings whose last press becomes the launcher, with no reel needed. **Easy 0.10, Medium 0.25, Hard 0 (G).**
+  - **Hard gets none:** it already closes (`anywhere.inString` 0.2, `launcher` 0.6), and its brink to KO with the switches off is 41 s, under the band's 45. Hard's value is read again only if its brink goes over 90 s.
+  - **Easy gets the least:** the hunt's breathing room for a newcomer stays.
+  - **It's the ordinary launcher,** with its wind-up, and it can be guarded, parried or read like any other. Only the computer's choice skips the reel. The fighter on the brink keeps his answer, so the closes stay his turn. A player can already end a string with a send whenever he likes, so this gives the computer nothing a player lacks.
+  - **Not (2):** a heavier mix while hunting still waits on a reel and a 0.12 draw, so it would only thin the dead air, not end it.
+  - **Not (3) alone:** the director fixes clear one match, not the pattern.
+  - **Rows (window 5, read together with the two director fixes):** no brink over 3 minutes without an opening at Medium and Hard; brink to KO 45 to 90 s at Medium; Hard unchanged; hunting brawl strings that end with no send, reported by level.
 
 **5. `beam_segments` (the stream) becomes part of the trial.** It now carves like the beam it replaces (Medium 95.3 against 94.4), which was the only design hold.
 - It's on whenever `beam_trial` is on, and it becomes the default when the trial does.
