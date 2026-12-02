@@ -475,21 +475,23 @@
       "ref": "b154aea2 (roll-back files)"
     },
     "A-RENDER-02": {
-      "status": "reported",
-      "ref": "0b5dd7a6 (picture-faults page: feet fixed, humps are World's switch)"
+      "status": "landed",
+      "ref": "0b5dd7a6",
+      "note": "Both faults have a still, a cause, an owner and a bug row. Feet fixed (2a0cbd78, 6440e907). The crater humps are open: World's flatten switch."
     },
     "A-RENDER-03": {
       "status": "reported",
-      "ref": "0b5dd7a6 (the black line is the split divider)"
+      "ref": "0b5dd7a6",
+      "note": "The black line is explained (the split divider, as designed). The row's other half, the hump of ocean water, is still not identified (docs/rendering/open-picture-faults.md)."
     },
     "A-ACCESS-02": {
       "status": "reported",
       "ref": "23aa0098 (the Hit pause row is hidden; nothing reads it, so it is a missing row, M7)"
     },
     "A-AUDIO-04": {
-      "status": "landed",
+      "status": "reported",
       "ref": "e5826cd8",
-      "note": "Marked done by the EP, 2 December: both exported programs pass the 27-line sound proof on their runners. The record calls this the headless half; the Deck's four by-hand sound rows are not run."
+      "note": "EP, 2 December: the headless half is on both runners (the 27-line sound proof); the Deck's four by-hand sound rows are not run."
     },
     "A-AUDIO-03": {
       "status": "reported",

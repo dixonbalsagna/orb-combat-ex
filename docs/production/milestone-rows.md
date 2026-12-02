@@ -276,7 +276,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A-AUDIO-03 | S | major |  |  | reported | 55139409 (Orb's ten-minute listening sheet; the listen is owed) | Nothing in the area is proved by ear: Audio's pages say nobody has listened, and Orb's latest word (2026-11-09) is that the crackles sounded bad, with no record of… |
-| A-AUDIO-04 | S | major |  | A-PERF-01 | landed | e5826cd8 — Marked done by the EP, 2 December: both exported programs pass the 27-line sound proof on their runners. The record calls this the headless half; the Deck's four by-hand sound rows are not run. | Sound on the Alpha's platforms (a Windows desktop build, Linux, the Steam Deck) is not evidenced: every proof is the browser build in Chrome, the only audio project… |
+| A-AUDIO-04 | S | major |  | A-PERF-01 | reported | e5826cd8 — EP, 2 December: the headless half is on both runners (the 27-line sound proof); the Deck's four by-hand sound rows are not run. | Sound on the Alpha's platforms (a Windows desktop build, Linux, the Steam Deck) is not evidenced: every proof is the browser build in Chrome, the only audio project… |
 
 **camera** (3)
 
@@ -334,8 +334,8 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A-PERF-05 | M | major |  |  | not started |  | The frame spikes Orb has felt since 2026-11-01 are still open: two causes were fixed on main but never re-measured, and the building sweep after a blow and the launch… |
-| A-RENDER-02 | M | major |  |  | reported | 0b5dd7a6 (picture-faults page: feet fixed, humps are World's switch) | Two look bugs from Orb's play of 6a30b4c9, fighters clipping into the ground and a row of three humps in a crater, have no still, no owner, no cause and no row in the… |
-| A-RENDER-03 | S | major |  |  | reported | 0b5dd7a6 (the black line is the split divider) | A thick black diagonal line across the whole picture, found when Tools replayed Orb's 'hump of ocean water' report, has stills but no cause and no owner, and the hump… |
+| A-RENDER-02 | M | major |  |  | landed | 0b5dd7a6 — Both faults have a still, a cause, an owner and a bug row. Feet fixed (2a0cbd78, 6440e907). The crater humps are open: World's flatten switch. | Two look bugs from Orb's play of 6a30b4c9, fighters clipping into the ground and a row of three humps in a crater, have no still, no owner, no cause and no row in the… |
+| A-RENDER-03 | S | major |  |  | reported | 0b5dd7a6 — The black line is explained (the split divider, as designed). The row's other half, the hump of ocean water, is still not identified (docs/rendering/open-picture-faults.md). | A thick black diagonal line across the whole picture, found when Tools replayed Orb's 'hump of ocean water' report, has stills but no cause and no owner, and the hump… |
 | A-RENDER-08 | S | major |  |  | reported | fe559f74, 1cdfe064 (measured on the parked warm-up, not on main) — Acceptance re-worded pairwise (EP, 2 December): the first use's frame and the one before cost no more than two median frames plus 4 ms. Meteor passes (+1.2 and +3.4 ms); clash pending. | The boot warm-up's list does not name the clash, meteor trail or blast-head shaders, the park that warms every first draw in the real pane has waited since 2026-10-22,… |
 | A-UI-03 † | S | major |  |  | landed | 23d32119 | Developer keys are live in every build with no switch: F8 brings back the flash shapes from before Legal's conditions, F2 swaps in the old grey-box HUD with a health bar… |
 

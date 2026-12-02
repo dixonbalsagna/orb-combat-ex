@@ -1,0 +1,15 @@
+run | valid | load before/after | frame ms mean / p50 / p95 | draws | tick
+s3-igpu-q2-r1-flight-cost | valid | 29/13 | 20.472 / 20.5 / 22.7 | 331 | 190
+s3-igpu-q2-r1-flight-off | valid | 14/18 | 18.239 / 18.2 / 33.6 | 331 | 190
+s3-igpu-q2-r1-flight-step1 | valid | 11/5 | 19.416 / 19.4 / 21 | 331 | 190
+s3-igpu-q2-r1-flight-step12 | valid | 6/6 | 18.857 / 18.9 / 32.1 | 331 | 190
+s3-igpu-q2-r1-struggle-cost | valid | 4/3 | 11.254 / 11.3 / 14 | 316 | 266
+s3-igpu-q2-r1-struggle-off | valid | 4/6 | 10.499 / 10.5 / 13 | 316 | 266
+s3-igpu-q2-r1-struggle-step1 | valid | 3/5 | 10.923 / 11 / 13.2 | 316 | 266
+s3-igpu-q2-r1-struggle-step12 | valid | 4/5 | 10.764 / 10.8 / 13.6 | 316 | 266
+s3-igpu-q2-r2-flight-cost | valid | 3/5 | 20.417 / 20.4 / 22.4 | 331 | 190
+s3-igpu-q2-r2-flight-off | valid | 6/3 | 18.288 / 18.2 / 33.2 | 331 | 190
+s3-igpu-q2-r2-flight-step1 | valid | 6/7 | 19.425 / 19.5 / 21.4 | 331 | 190
+s3-igpu-q2-r2-flight-step12 | valid | 4/3 | 18.891 / 18.9 / 32.4 | 331 | 190
+
+step1 / step12 = main eed10810 + beam-width-cost + beam-width-cost2 apply.patch 37f0affb (step1 with edge.glow_hollow 0). VFX's later colour-only re-cut (fd2402f2) is not in these builds.

@@ -63,6 +63,20 @@ Added over the old width, mean:
 - **The slow end:** struggle -0.1 ms, inside 1.5. Flight not readable (the old-width arm's 95th is the sync-off pairing).
 - The 1.0 also has to hold any aura or blast. None is on screen here.
 
+### Step 2 re-read with Rendering's crescent fix (third slot; this replaces the provisional figure)
+
+VFX's `apply.patch` 37f0affb on the same base; 12 of 12 runs valid. VFX re-cut it once more afterwards (fd2402f2, a colour-only fix to the second fighter's pattern cells, no cost change expected); **these builds have 37f0affb**. Records: `runs/eed10810/beam-width-step2-fix/`.
+
+| Arm | Flight (two rounds) | Before the fix | Struggle (one) |
+| :-- | --: | --: | --: |
+| First cut | +2.18 ms | +2.18 | +0.76 ms |
+| + step 1 | +1.16 ms | +1.00 | +0.42 ms |
+| **+ steps 1 and 2** | **+0.61 ms** | +0.46 | +0.27 ms |
+
+- **Still inside the 1.0 ms budget** with both steps. Step 1 alone is now over it.
+- **The fixed patch costs about 0.15 ms more than the first cut of it**, in both arms. The old-width and first-cut arms read the same as in the second slot (18.26 and 20.45 ms), so it is not the PC drifting. Step 2's own saving is unchanged (0.55 ms).
+- Medians agree (flight +0.7 with both). The struggle's 95th is +0.6, inside 1.5; flight not readable.
+
 **The carry-on costs +0.13 ms** on the Radeon (two rounds, +0.11 and +0.15; one RTX round +0.27 on a 3 ms frame). Read on the first cut, with VFX's staging (the second fighter on the ground, frozen 6 ticks after the carry-on starts); the frames differ and the carry arm draws 6 more meshes (3 in each pane). Not read together with steps 1 and 2.
 
 ## Not read

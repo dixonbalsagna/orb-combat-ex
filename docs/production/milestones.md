@@ -436,7 +436,7 @@ _None open that this milestone needs._
 **Rows by owner** (status in brackets once past "not started"; the full table has each row's text)
 
 - **accessibility-localization** (1): A-ACCESS-01 [reported]
-- **audio-music** (2): A-AUDIO-03 [reported], A-AUDIO-04 [landed]
+- **audio-music** (2): A-AUDIO-03 [reported], A-AUDIO-04 [reported]
 - **camera** (1): A-CAMERA-03
 - **controls-feel** (2): A-CONTROLS-03 [landed], A-CONTROLS-07
 - **ep** (1): A-ACCESS-04
@@ -444,7 +444,7 @@ _None open that this milestone needs._
 - **orb** (1): A-LEGAL-07
 - **performance-platform** (3): A-CONTROLS-08, A-PERF-01, A-PERF-03 [reported]
 - **qa-balance** (2): A-QA-02 [landed], A-QA-11
-- **rendering-techart** (4): A-PERF-05, A-RENDER-02 [reported], A-RENDER-03 [reported], A-RENDER-08 [reported]
+- **rendering-techart** (4): A-PERF-05, A-RENDER-02 [landed], A-RENDER-03 [reported], A-RENDER-08 [reported]
 - **tools-pipeline** (9): A-LEGAL-06 [reported], A-MARKET-01 [landed], A-MARKET-02 [reported], A-MARKET-03 [reported], A-MARKET-07 [reported], A-TOOLS-02 [reported], A-TOOLS-03 [reported], A-TOOLS-04 [landed], A-TOOLS-05 [reported]
 - **ui-ux** (5): A-ACCESS-02 [reported], A-LEGAL-13 [reported], A-TEXT-01, A-UI-07 [landed], A-UI-10 [reported]
 

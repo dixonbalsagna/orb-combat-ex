@@ -1,0 +1,13 @@
+run | valid | load before/after | held picture ms mean / p50 / p95 | draws | look rects | tick | look script ms a frame
+au-q1-r1-main-black_plasma_waves | valid | 3/3 | 12.932 / 12.9 / 15.2 | 226 | 2 | 301 | 0.056
+au-q1-r1-main-blue_jump_sparks | valid | 4/4 | 13.025 / 13 / 15.4 | 226 | 2 | 301 | 0.054
+au-q1-r1-main-off | valid | 3/4 | 12.576 / 12.6 / 15.1 | 225 | 0 | 301 | 0.002
+au-q1-r1-park-black_plasma_waves | valid | 5/4 | 12.917 / 12.9 / 15.6 | 226 | 2 | 301 | 0.056
+au-q1-r1-park-blue_jump_sparks | valid | 4/3 | 12.77 / 12.8 / 15.2 | 226 | 2 | 301 | 0.057
+au-q1-r2-main-black_plasma_waves | valid | 14/16 | 12.95 / 13 / 15.4 | 226 | 2 | 301 | 0.061
+au-q1-r2-main-blue_jump_sparks | valid | 6/3 | 12.984 / 13 / 15.3 | 226 | 2 | 301 | 0.055
+au-q1-r2-main-off | valid | 9/18 | 12.601 / 12.6 / 13.5 | 225 | 0 | 301 | 0.001
+au-q1-r2-park-black_plasma_waves | valid | 3/11 | 12.921 / 12.9 / 15.1 | 226 | 2 | 301 | 0.054
+au-q1-r2-park-blue_jump_sparks | valid | 2/3 | 12.767 / 12.8 / 15.1 | 226 | 2 | 301 | 0.057
+
+main = 63c83c91; park = main + docs/vfx/pending/aura-medium/apply.patch (0bc9b100). Built-in Radeon, 1280x720 web, Medium, Reduce flashing on, the clash scene, one fighter wearing the look.

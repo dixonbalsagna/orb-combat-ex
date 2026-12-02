@@ -89,7 +89,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-ACCESS-02 | A2 | ui-ux | S | minor | reported | CD-14 | The Hit pause slider is still shown on the Accessibility page and still has no reader outside the user… |
 | A-ACCESS-04 | A2 | ep | S | minor | not started | CD-14 | Corrective item CD-14 has an empty progress cell and no commit or record names it since 2026-11-07, although… |
 | A-AUDIO-03 | A2 | audio-music | S | major | reported |  | Nothing in the area is proved by ear: Audio's pages say nobody has listened, and Orb's latest word… |
-| A-AUDIO-04 | A2 | audio-music | S | major | landed |  | Sound on the Alpha's platforms (a Windows desktop build, Linux, the Steam Deck) is not evidenced: every proof… |
+| A-AUDIO-04 | A2 | audio-music | S | major | reported |  | Sound on the Alpha's platforms (a Windows desktop build, Linux, the Steam Deck) is not evidenced: every proof… |
 | A-CAMERA-02 † | A2 | camera | S | major | landed | CD-04 | (see the full table) |
 | A-CAMERA-03 | A2 | camera | S | major | not started |  | No camera test or saved record runs at the Steam Deck's 1280 by 800: every camera test fixes 1280 by 720, and… |
 | A-CONTROLS-03 | A2 | controls-feel | S | major | landed |  | A pad unplugged mid-match does not pause or show a notice: player two's fighter is handed to the computer and… |
@@ -113,7 +113,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-PERF-05 | A2 | rendering-techart | M | major | not started |  | The frame spikes Orb has felt since 2026-11-01 are still open: two causes were fixed on main but never… |
 | A-QA-02 | A2 | qa-balance | M | blocker | landed |  | No soak test exists for the Godot game: nothing records crashes, hangs, script errors over hours or memory… |
 | A-QA-11 | A2 | qa-balance | S | minor | not started |  | Five older bug entries (GB-002, GB-003, GB-005, GB-006, GB-007) are open or fixed but never re-checked in… |
-| A-RENDER-02 | A2 | rendering-techart | M | major | reported |  | Two look bugs from Orb's play of 6a30b4c9, fighters clipping into the ground and a row of three humps in a… |
+| A-RENDER-02 | A2 | rendering-techart | M | major | landed |  | Two look bugs from Orb's play of 6a30b4c9, fighters clipping into the ground and a row of three humps in a… |
 | A-RENDER-03 | A2 | rendering-techart | S | major | reported |  | A thick black diagonal line across the whole picture, found when Tools replayed Orb's 'hump of ocean water'… |
 | A-RENDER-08 | A2 | rendering-techart | S | major | reported |  | The boot warm-up's list does not name the clash, meteor trail or blast-head shaders, the park that warms… |
 | A-SAVES-02 † | A2 | ui-ux | S | minor | not started |  | (see the full table) |
