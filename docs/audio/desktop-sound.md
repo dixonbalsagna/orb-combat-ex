@@ -51,7 +51,8 @@ An official release program takes no `--script` and no scene path ("compiled wit
 | `desktop-builds.yml`, Linux job | the **exported Linux program** (`-- --audio-proof`) | when the workflow is started by hand |
 | `desktop-builds.yml`, Windows job | the **exported Windows program** (`orb-combat-ex.console.exe -- --audio-proof`) | when the workflow is started by hand |
 
-**Result of 2026-12-01 (this PC, a Windows release export of main `eed10810` plus the proof change):** all 27 lines passed, the music's tracks among them (`runs/eed10810-proof/windows-exported-proof.txt`). **The Linux program's result for the new lines is not in yet:** it comes from the next Desktop builds run (the proof there is the same file); the EP or Tools starts it.
+**Result of 2026-12-01 (this PC, a Windows release export of main `eed10810` plus the proof change):** all 27 lines passed, the music's tracks among them (`runs/eed10810-proof/windows-exported-proof.txt`). 
+**Result of 2026-12-02 (CI, main `84788a7c`, Desktop builds run 46830754863):** the **exported Linux program** passed all 27 lines (`runs/84788a7c/linux-exported-proof.txt`). The same run then failed at a later step that is not sound (the forced-crash check's report size), so its Windows job was skipped: **the exported Windows program has the new lines proved on this PC only**, not on a runner. (The Windows job starts only when the Linux job passes.)
 
 **What it does not prove:** headless uses the engine's dummy audio driver. The program, its data and its mixer are proved; **that a given machine's speakers play it is not**. The nearest checks for that are Orb's listening pass (Windows) and the friends' Deck questions (`docs/audio/listening-sheet.md`).
 
