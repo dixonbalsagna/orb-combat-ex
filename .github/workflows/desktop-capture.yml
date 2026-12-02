@@ -1,6 +1,10 @@
-# Does the exported desktop program record itself? (Tools, 2026-12-01; docs/marketing/pending/desktop-capture/; docs/tools/desktop-capture.md.)
-# By hand only. It exports the Linux program of a commit with Reduce flashing locked, lets it play its own computer-against-computer match on a hidden display, with the engine's movie writer, and keeps
-# A RECORD ONLY: frame count, size in pixels, checksums, the commit. No frame, clip, sound or program is kept: the recording shows fighters, and a public repository's artifacts can be downloaded by others.
+# Does the exported desktop program record a match of its own? (Tools, 2026-12-01; docs/marketing/pending/desktop-capture/; docs/tools/desktop-capture.md.)
+# By hand only. The first run (46830734776) showed the movie writer records a release export, but a locked build honours no skip word (RL-206, RL-196), so it stayed on its flashing warning. So this runs the
+# LINUX READING KIT's own script (tools/first-run/linux-usb-reading.sh, as linux-reading.yml does, in trial mode): the program is unchanged, waits at its warning, and the script presses "I understand, start"
+# with ordinary keys, only on the hidden screen it made itself (it refuses otherwise: RL-302 conditions 1 and 2), then plays player one with its fixed key pattern. It keeps A RECORD ONLY: frame count, size in
+# pixels, checksums, the commit, and where the warning was. No frame, still, clip, sound or program is kept: the recording shows fighters, and a public repository's artifacts can be downloaded by others.
+# Legal RL-348 (its own row: the press is only on the hidden screen the job started; the program unchanged; the record says the warning came before any fight and was pressed by script, or it is a finding;
+# record and checksums only; it meets no gate and is no flash reading). A clip or still ever kept from it goes to Legal first.
 name: Desktop capture (record only)
 
 on:
@@ -11,13 +15,9 @@ on:
         required: false
         default: ''
       frames:
-        description: 'Frames to record, 60 a second (600 to 3600)'
+        description: 'Frames of the match to record, 60 a second (600 to 3600; the warning and the cards before it are recorded too)'
         required: false
         default: '1800'
-      seed:
-        description: 'The match seed'
-        required: false
-        default: '12345'
 
 permissions:
   contents: read
@@ -28,12 +28,11 @@ defaults:
 
 jobs:
   capture:
-    name: The Linux program records its own match
+    name: The Linux program records a match on a hidden screen
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       FRAMES: ${{ inputs.frames || '1800' }}
-      SEED: ${{ inputs.seed || '12345' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,18 +47,18 @@ jobs:
       - name: Refuse a run that could not mean anything
         run: |
           [[ "${FRAMES}" =~ ^[0-9]+$ ]] && [ "${FRAMES}" -ge 600 ] && [ "${FRAMES}" -le 3600 ] || { echo "frames must be a number from 600 to 3600"; exit 1; }
-          [[ "${SEED}" =~ ^[0-9]+$ ]] || { echo "seed must be a number"; exit 1; }
-      - name: Lock Reduce flashing on and check the routes (as the package is made)
+      - name: Lock Reduce flashing on and set the testers' menu (the build the reading kit knows its way through)
         run: |
           node tools/desktop-package.mjs lock --root "${GITHUB_WORKSPACE}"
-          node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --no-testers
+          node tools/desktop-package.mjs testers --root "${GITHUB_WORKSPACE}"
+          node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --testers
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: Write build_info.json
         run: node tools/write-build-info.mjs --commit "$(git rev-parse HEAD)"
       - name: Export Linux (release, pck embedded)
         run: |
-          mkdir -p "${RUNNER_TEMP}/export" "${RUNNER_TEMP}/frames" "${RUNNER_TEMP}/record"
+          mkdir -p "${RUNNER_TEMP}/export" "${RUNNER_TEMP}/record"
           "$GODOT" --headless --path . --export-release "Linux" "${RUNNER_TEMP}/export/orb-combat-ex.x86_64"
           chmod +x "${RUNNER_TEMP}/export/orb-combat-ex.x86_64"
       - name: The program's headless test prints its result
@@ -70,37 +69,50 @@ jobs:
       - name: A hidden display and the software GL it needs
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0
-      - name: The program plays its own match and records it (nothing is pressed)
+          sudo apt-get install -y -qq xvfb xdotool openbox libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0
+      - name: Pack it and make the stick's folder with the project's own kit
+        run: |
+          mkdir -p "${RUNNER_TEMP}/pack"
+          RUNNER_PACK="${RUNNER_TEMP}/pack" RUNNER_EXPORT="${RUNNER_TEMP}/export" RUNNER_BENCH="${RUNNER_TEMP}/bench.txt" node --input-type=module -e '
+            import { writeFileSync, readFileSync } from "node:fs";
+            import { createHash } from "node:crypto";
+            import { folderEntries, targz } from "./tools/lib/targz.mjs";
+            const name = "orb-combat-ex-linux-x86_64.tar.gz", out = process.env.RUNNER_PACK;
+            const bytes = targz(folderEntries(process.env.RUNNER_EXPORT, "orb-combat-ex-linux-x86_64", ["orb-combat-ex.x86_64"]));
+            writeFileSync(`${out}/${name}`, bytes);
+            const bench = readFileSync(process.env.RUNNER_BENCH, "utf8").split("\n").find((l) => l.startsWith("gameplay hash"));
+            writeFileSync(`${out}/build-record.txt`, `file ${name}\nsize ${bytes.length} bytes\nsha256 ${createHash("sha256").update(bytes).digest("hex")}\nversion trial\nbench ${bench}\n`);
+          '
+          node tools/first-run/linux-usb-kit.mjs --record "${RUNNER_TEMP}/pack/build-record.txt" --archive "${RUNNER_TEMP}/pack/orb-combat-ex-linux-x86_64.tar.gz" --out "${RUNNER_TEMP}/drive"
+      - name: Run the kit (it presses past the warning on its own hidden screen, and records)
         run: |
           Xvfb :99 -screen 0 1920x1200x24 > "${RUNNER_TEMP}/xvfb.txt" 2>&1 &
-          xpid=$!
+          desk_pid=$!   # stands in for a person's desktop in part 1 (no key is pressed there); the recording part makes its own hidden screen and presses only there
           sleep 3
-          cd "${RUNNER_TEMP}/export"
-          start=$(date +%s)
           code=0
-          DISPLAY=:99 XDG_DATA_HOME="${RUNNER_TEMP}/data-movie" XDG_CONFIG_HOME="${RUNNER_TEMP}/config-movie" timeout 5400 ./orb-combat-ex.x86_64 --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy --write-movie "${RUNNER_TEMP}/frames/frame.png" --fixed-fps 60 -- --seed="${SEED}" --frames="${FRAMES}" --bench > "${RUNNER_TEMP}/game.txt" 2>&1 || code=$?
-          kill "${xpid}" 2>/dev/null || true
-          echo "the program ended with ${code} after $(( $(date +%s) - start )) s"
-          grep -m3 -E 'Movie Maker|Done recording|ERROR' "${RUNNER_TEMP}/game.txt" || true
-          tail -n 12 "${RUNNER_TEMP}/game.txt"
-      - name: Does the picture move (a still screen would record too)
+          printf '\ny\n' | DISPLAY=:99 ORB_FIRST_START_WAIT=20 ORB_READING_MODE=trial ORB_READING_FRAMES="${FRAMES}" timeout 5400 sh "${RUNNER_TEMP}/drive/RUN-READING.sh" > "${RUNNER_TEMP}/kit.txt" 2>&1 || code=$?
+          kill "${desk_pid}" 2>/dev/null || true
+          cat "${RUNNER_TEMP}/kit.txt"
+          test "${code}" = "0"
+      - name: Does the picture move from the match on (a still screen would record too)
         run: |
           code=0
-          node tools/flash/motion.mjs "${RUNNER_TEMP}/frames" > "${RUNNER_TEMP}/motion.txt" 2>&1 || code=$?
+          node tools/flash/motion.mjs "${RUNNER_TEMP}/drive/reading/match-1/frames" > "${RUNNER_TEMP}/motion.txt" 2>&1 || code=$?
           cat "${RUNNER_TEMP}/motion.txt"
           echo "${code}" > "${RUNNER_TEMP}/motion.code"
       - name: The record, and nothing else
         if: always()
         run: |
+          frames="${RUNNER_TEMP}/drive/reading/match-1/frames"
           motion="not measured"
           if [ -f "${RUNNER_TEMP}/motion.code" ]; then
             case "$(cat "${RUNNER_TEMP}/motion.code")" in 0) motion="yes";; 1) motion="NO, a still or near-still recording";; *) motion="the frames could not be read";; esac
           fi
-          node tools/clips/desktop-record.mjs --frames "${RUNNER_TEMP}/frames" --program "${RUNNER_TEMP}/export/orb-combat-ex.x86_64" --commit "$(git rev-parse HEAD)" --asked "${FRAMES}" --out "${RUNNER_TEMP}/record" --bench "$(grep -m1 '^gameplay hash at tick' "${RUNNER_TEMP}/bench.txt" || echo 'none')" --motion "${motion}; seed ${SEED}"
+          mkdir -p "${RUNNER_TEMP}/record"
+          node tools/clips/desktop-record.mjs --frames "${frames}" --program "${RUNNER_TEMP}/export/orb-combat-ex.x86_64" --commit "$(git rev-parse HEAD)" --asked "${FRAMES}" --out "${RUNNER_TEMP}/record" --bench "$(grep -m1 '^gameplay hash at tick' "${RUNNER_TEMP}/bench.txt" || echo 'none')" --motion "${motion}" --clip "${frames}/clip.json"
           cat "${RUNNER_TEMP}/record/record.md" >> "$GITHUB_STEP_SUMMARY"
           test "${motion}" = "yes"
-      - name: Keep the record only (no frame, clip, sound or program)
+      - name: Keep the record only (no frame, still, clip, sound or program)
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

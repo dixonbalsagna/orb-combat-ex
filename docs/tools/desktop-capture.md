@@ -4,7 +4,13 @@ Owner: Tools. 2026-12-01. The route is the EP's ruling: no WSL install and no wi
 
 **Run:** GitHub, Actions, **Desktop capture (record only)**, Run workflow (by hand only; `frames` 600 to 3600, `seed`).
 
-It exports the Linux program with Reduce flashing locked and the route check passed, as a package is made, then starts it on a hidden screen with `--write-movie` (a PNG per frame, `--fixed-fps 60`) and `-- --seed=N --frames=N --bench`: the program's own computer-against-computer match, with nothing pressed.
+It exports the Linux program with Reduce flashing locked, the testers' menu set and the route check passed, packs it, and runs **the Linux reading kit's own script** on it (`tools/first-run/linux-usb-reading.sh`, trial mode, as `linux-reading.yml` does): the program is unchanged and waits at its flashing warning; the script presses "I understand, start" with ordinary keys, only on the hidden screen it made itself, and refuses to press otherwise (RL-302); it then records `frames` frames of a match with player one played by its fixed key pattern. The record says the warning came before any fight and was pressed by script; a recording where it did not is a finding (G6), said in the record, and the job fails.
+
+**Legal RL-348** allows this on its own row: the press only on the hidden screen the job started, the program unchanged, the press only in this tool, record and checksums only. It meets no gate and is no flash reading. **A clip or still ever kept from it goes to Legal first.**
+
+**Why not nothing pressed:** the first run (46830734776) showed a locked build honours no skip word (`--bench` included, RL-206), so it recorded 2002 frames of the warning. **The movie writer does record in a release export.**
+
+**Not the shot the page asks for:** the menus have no computer-against-computer mode, and the developer key that hands player one to the computer is off in this build.
 
 **What is kept:** `record.json` and `record.md`, 14 days: the number of frames, their size in pixels, their bytes, one checksum over all frames, the program's checksum and size, the commit, the program's headless test hash, and whether the picture moved. **No frame, clip, sound or program is uploaded** (the recording shows fighters). `tools/clips/desktop-record-selftest.mjs` holds the workflow to that.
 

@@ -1,11 +1,14 @@
 // The record of a recording of the exported desktop program, and nothing else of it (A-MARKET-03; the EP, 2026-12-01: the recording shows fighters, so no frame or clip is ever kept as an artifact).
-//   node tools/clips/desktop-record.mjs --frames <folder> --program <file> --commit <sha> --asked <frames> --out <folder> [--bench "<line>"] [--motion "<line>"]
+//   node tools/clips/desktop-record.mjs --frames <folder> --program <file> --commit <sha> --asked <frames> --out <folder> [--bench "<line>"] [--motion "<line>"] [--clip <the reading kit's clip.json>]
+// With --clip (Legal RL-348): the record says the flashing warning came before any fight and was pressed by script; a recording where it did not is a finding (G6), said in the record, and exit 1. It also names
+// the two edits the build was made with (the Reduce flashing lock and the testers' menu), read from the program's own data, so nobody takes the run for the full program or for a package.
 // Writes record.json and record.md into --out: how many frames the program wrote, their size in pixels, their bytes, one checksum over all of them, the program's checksum and the commit. No picture, no frame
 // name list. Exit 0 when frames were recorded, 1 when none were (that is the finding: the movie writer did not record) or their sizes differ, 2 on a usage error.
 import { createHash } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { packedValue } from '../desktop-local-build.mjs';
 
 /** The width and height of a PNG from its first bytes, or null. Pure. */
 export function pngSize(head) {
@@ -33,6 +36,23 @@ const fileSha = (p) => {
   return h.digest('hex');
 };
 
+/** What the record says about the warning, from the reading kit's clip.json (null when there is none). { ok, line }. Pure. */
+export function warningNote(clip) {
+  const w = clip && clip.warningFrame, m = clip && clip.matchFrom;
+  if (Number.isInteger(w) && Number.isInteger(m) && w >= 0 && w < m) {
+    return { ok: true, line: `the flashing warning came before any fight (frame ${w}; the fight is read from frame ${m}) and "I understand, start" was pressed by script, on the hidden screen the job started itself; player one is played by the script's fixed key pattern, not by a person or the computer` };
+  }
+  return { ok: false, line: `FINDING (G6): the recording does not show the flashing warning before the fight (warning frame ${Number.isInteger(w) ? w : 'none'}, fight from frame ${Number.isInteger(m) ? m : 'none'})` };
+}
+
+/** The two edits the recorded build was made with, from what the program's own data holds (true, false or null each). { ok, line }: ok only when both read true, as the workflow made them. Pure. */
+export function buildLine(lock, testers) {
+  const read = (v) => (v === null || v === undefined ? 'not found' : String(v));
+  const ok = lock === true && testers === true;
+  const what = `two edits to the project: the Reduce flashing lock (lock_reduce_flashing ${read(lock)} in the program's data) and the testers' menu, which hides the modes testers cannot use (testers_package ${read(testers)})`;
+  return { ok, line: ok ? `NOT the full program, and NOT a package anyone gets: this build was made for the run with ${what}.` : `FINDING: this build should have been made with ${what}; it does not read so.` };
+}
+
 /** The record's text for a person. Pure. */
 export function recordText(r) {
   return [
@@ -40,30 +60,37 @@ export function recordText(r) {
     '',
     r.recorded ? `The movie writer recorded ${r.recording.frames} frames (asked ${r.asked}) at ${r.recording.sizes.join(', ')}, ${r.recording.bytes} bytes in all.` : 'The movie writer recorded NO frame in this release export.',
     `Commit ${r.commit}. Program sha256 ${r.program.sha256}, ${r.program.bytes} bytes.`,
+    ...(r.build ? [r.build] : []),
     ...(r.recorded ? [`Checksum over all frames ${r.recording.sha256}.`] : []),
     ...(r.bench ? [`The program's headless test: ${r.bench}`] : []),
     ...(r.motion ? [`Does the picture move: ${r.motion}`] : []),
+    ...(r.note ? [`How it was started: ${r.note}`] : []),
     '',
     'No frame, clip or program was kept: the recording shows fighters, and a public repository\'s artifacts can be downloaded by others.',
     '',
   ].join('\n');
 }
 
-export function makeRecord({ frames, program, commit, asked, bench, motion }) {
+export function makeRecord({ frames, program, commit, asked, bench, motion, note, build }) {
   const recording = measure(frames);
-  return { commit, program: { sha256: fileSha(program), bytes: statSync(program).size }, asked, recorded: recording.frames > 0, recording, ...(bench ? { bench } : {}), ...(motion ? { motion } : {}), kept: 'this record only' };
+  return { commit, program: { sha256: fileSha(program), bytes: statSync(program).size }, asked, recorded: recording.frames > 0, recording, ...(bench ? { bench } : {}), ...(motion ? { motion } : {}), ...(note ? { note } : {}), ...(build ? { build } : {}), kept: 'this record only' };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const a = process.argv.slice(2);
   const opt = (n) => { const i = a.indexOf(n); return i >= 0 && i + 1 < a.length ? a[i + 1] : null; };
   const frames = opt('--frames'), program = opt('--program'), commit = opt('--commit'), asked = Number(opt('--asked')), out = opt('--out');
-  if (!frames || !program || !commit || !out || !Number.isInteger(asked) || asked <= 0) { console.error('usage: node tools/clips/desktop-record.mjs --frames <folder> --program <file> --commit <sha> --asked <frames> --out <folder> [--bench <line>] [--motion <line>]'); process.exit(2); }
+  if (!frames || !program || !commit || !out || !Number.isInteger(asked) || asked <= 0) { console.error('usage: node tools/clips/desktop-record.mjs --frames <folder> --program <file> --commit <sha> --asked <frames> --out <folder> [--bench <line>] [--motion <line>] [--clip <file>]'); process.exit(2); }
   if (resolve(out) === resolve(frames)) { console.error('desktop-record: --out must not be the frames folder (what is uploaded holds no frame)'); process.exit(2); }
-  const r = makeRecord({ frames, program, commit, asked, bench: opt('--bench'), motion: opt('--motion') });
+  const clipFile = opt('--clip');
+  let warning = null;
+  if (clipFile) { let clip = null; try { clip = JSON.parse(readFileSync(clipFile, 'utf8')); } catch { /* no clip file: a finding below */ } warning = warningNote(clip); }
+  let built = null;
+  if (clipFile) { const bytes = readFileSync(program); built = buildLine(packedValue(bytes, 'lock_reduce_flashing'), packedValue(bytes, 'testers_package')); }
+  const r = makeRecord({ frames, program, commit, asked, bench: opt('--bench'), motion: opt('--motion'), note: warning && warning.line, build: built && built.line });
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'record.json'), JSON.stringify(r, null, 2) + '\n');
   writeFileSync(join(out, 'record.md'), recordText(r));
   console.log(recordText(r));
-  process.exit(r.recorded && r.recording.sizes.length === 1 && r.recording.sizes[0] !== 'not a PNG' ? 0 : 1);
+  process.exit(r.recorded && r.recording.sizes.length === 1 && r.recording.sizes[0] !== 'not a PNG' && (!warning || warning.ok) && (!built || built.ok) ? 0 : 1);
 }
