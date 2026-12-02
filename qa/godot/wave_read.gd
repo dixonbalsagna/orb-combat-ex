@@ -108,7 +108,7 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 	var fs: Array = S.fighters
 	r = {"seed": seed_, "arm": arm, "level": level, "names": [fs[0].name, fs[1].name], "T": 0.0, "ticks": 0, "winner": -1, "ko": null, "timeCap": false, "walled": false,
 		"tier": [1, 1], "away": [0, 0], "far": 0, "spells": [], "pursuits": [], "turned": [0, 0], "winded": [0, 0], "brinkOpens": [], "grabs": [], "grabRefused": {},
-		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "back": [{}, {}], "opening": [{}, {}], "script": script_mode, "windedTicks": [0, 0], "minWind": [100.0, 100.0], "windedAt": [], "fallsByTier": {}, "closes": [], "contests": [], "rallies": [], "chases": []}
+		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "back": [{}, {}], "opening": [{}, {}], "script": script_mode, "windedTicks": [0, 0], "minWind": [100.0, 100.0], "windedAt": [], "fallsByTier": {}, "closes": [], "contests": [], "rallies": [], "chases": [], "backsBrink": []}
 	_grab = {}
 	_spell = [null, null]
 	_prev = [null, null]
@@ -405,6 +405,8 @@ func _feed(S, t: int) -> void:
 				_struggle = {"a": who, "t": t, "mid": snappedf(float(e.x), 0.001), "tier": [int(fs[who].tier), int(fs[d].tier)], "stage": [int(DirBeamMove.fired(fs[who])), int(DirBeamMove.fired(fs[d]))], "winner": -2, "how": "", "press": [{}, {}]}
 			elif k == "turned_back" and x == "on":
 				r.turned[who] += 1
+				if fs[who].brink:
+					r.backsBrink.append([who, snappedf(float(S.T), 0.01)])   # he turned his back while on the brink (Game Design section 7: F6 reads these)
 			elif k == "winded" and x == "on":
 				r.winded[who] += 1
 				r.windedAt.append([who, bool(fs[who].brink), snappedf(float(S.T), 0.01)])   # R3: does the computer tire while on the brink

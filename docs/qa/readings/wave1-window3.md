@@ -94,6 +94,13 @@ The chase chain is the tap chain after a send (`chase.tap`; the computer never t
 
 Nothing went past four links. Whether the fifth tap is held back by ki (the price rises 1.5 times a tap) or by something else was not checked. The kinds with three or fewer chains are in `chase-chain.md`. The tapper is a scripted stand-in, not a player: it taps on a clock whether or not a send is flying.
 
+## Row definitions from Game Design's section 7 (2026-12-01; read from the next re-read on)
+
+- **F6 is recast** to what F6 rules: a fighter who turns his back on the brink is finished within 60 s in 9 of 10. The brink as a whole is read by the 45 to 90 s band, not by F6. The row above ("KO within 60 s of the loser's last entry to the brink") is the old definition and stays in the table only to read against the earlier reads. From the next read the collector records the moment a fighter turns his back while on the brink (`backsBrink`), and the row counts those turns finished within 60 s; this read's records do not hold it. The nearest reading on these records is the sim's finisher openings that came from a turned back, finished within 60 s of the opening: Easy on 39 of 77 (51%), **Medium on 10 of 23 (43%)**, Hard on 9 of 15 (60%); switches off none (the flee rules are off). Far under 9 of 10, but it is not the recast row's own count and should not be read as it.
+- **The 3-minute row** is now: none at Medium and Hard; Easy reported. This read: Medium 1 of 96 (switches on), Hard 0 of 96, off 0 of 288; Easy on 4 of 96.
+- **The Medium match** is seed 3010, default arm, the five switches on, 650 s long. PROTAGONIST (slot 0) went on the brink at 446.6 s, and his first opening came at 635.9 s, 189 s later; he turned his back 16 times in the match and ran 24 spells. The Rival went on the brink at 534.8 s and had no opening either. The Rival finished him with a launch at 650.1 s. Sent to Encounter through the EP.
+- **The on set becomes six switches** (`beam_segments` joins `landmark_swing`, `beam_trial`, `grab_charge`, `ballistic_shots`, `flee_rules`). The next read's on cells carry all six; this read's on cells carry five, and `beam_segments` was read apart (Medium, 48 matches).
+
 ## What was not done
 
 - The collector's "rally" lists stay empty: the rally is off in main.
