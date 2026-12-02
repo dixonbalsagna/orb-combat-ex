@@ -32,6 +32,7 @@ const W = Number(opt('--width', 1280)), H = Number(opt('--height', 720)), DPR = 
 const SEED = opt('--seed') === undefined ? null : Number(opt('--seed'));
 const SLOTS = opt('--slots') ? opt('--slots').split(',') : null;
 const SESSION = opt('--session', process.env.MERIDIAN_SESSION || 'meridian-performance-platform');
+const MARK = opt('--mark', '');
 const TIME_LIMIT = Number(opt('--time-limit', 900));
 const OUT = opt('--out');
 const SLICE = argv.includes('--slice');
@@ -176,6 +177,19 @@ try {
   // frames whose tick carried a crater (evlog/evprof hook): the frame time, the game's timers and the profiling counters' growth over the frame, to compare the first crater with a later one
   result.craterRows = raw.rows.map((r, i) => [raw.tick - raw.rtt.length + i, raw.rtt[i], r, raw.rows[i - 1] || []]).filter((x) => /crater/.test(x[2][13] || '')).slice(0, 14).map((x) => ({ tick: x[0], frame_ms: +x[1].toFixed(1), tick_ms: x[2][0], fx_ms: x[2][1], view_ms: x[2][2], particles: x[2][6], pt_us: Object.fromEntries(Object.keys(x[2][12] || {}).map((k) => [k, ((x[2][12][k] || 0) - ((x[3][12] || {})[k] || 0))])) }));
   result.hitches = raw.rtt.map((x, i) => [raw.tick - raw.rtt.length + i - 0, +x.toFixed(1)]).filter((h) => h[1] > 50).slice(0, 12);
+  // --mark <regex>: the frames whose events (the hook's ev) match, and the worst frame from the first match to 90 ticks after it, against the run's median ("a first use costs no more than the median plus 4 ms")
+  if (MARK) {
+    const re = new RegExp(MARK), base = raw.tick - raw.rtt.length;
+    const at = raw.rows.findIndex((r) => re.test(r[13] || ''));
+    const med = pct(raw.rtt, 0.5);
+    result.mark = { pattern: MARK, found: at >= 0, median_ms: +med.toFixed(1), limit_ms: +(med + 4).toFixed(1) };
+    if (at >= 0) {
+      const from = Math.max(0, at - 2), window_ = raw.rtt.slice(from, at + 91);
+      const worst = window_.indexOf(Math.max(...window_));
+      Object.assign(result.mark, { tick: base + at, frame_ms: +raw.rtt[at].toFixed(1), worst_ms: +window_[worst].toFixed(1), worst_tick: base + from + worst,
+        frames: raw.rtt.slice(from, at + 11).map((x, i) => [base + from + i, +x.toFixed(1), (raw.rows[from + i] || [])[2] ?? null, String((raw.rows[from + i] || [])[13] || '').slice(0, 80)]) });
+    }
+  }
   result.tick_ms = dist(col(0)); result.fx_ms = dist(col(1)); result.view_ms = dist(col(2));
   result.draws = dist(col(3)); result.objects = dist(col(4)); result.prims = dist(col(5)); result.particles = dist(col(6));
   result.video_mem_bytes = dist(col(7)); result.texture_mem_bytes = dist(col(8)); result.static_mem_bytes = dist(col(9));
@@ -236,4 +250,5 @@ try {
 const text = JSON.stringify(result, null, 1);
 if (OUT) { mkdirSync(dirname(resolve(OUT)), { recursive: true }); writeFileSync(OUT, text + '\n'); }
 if (SLICE && result.slice) { console.log(`${LABEL} slice x${THROTTLE}: ${Object.entries(result.slice).map(([k, v]) => k + ' best ' + v.best_ms.toFixed(0) + ' ms').join(', ')} | load ${result.loadBefore?.all}/${result.loadAfter?.all}% ${result.validity}`); process.exit(0); }
+if (result.mark) console.log(`${LABEL} mark /${result.mark.pattern}/: ${result.mark.found ? `tick ${result.mark.tick}, that frame ${result.mark.frame_ms} ms, worst to +90 ticks ${result.mark.worst_ms} ms at tick ${result.mark.worst_tick}` : 'NOT FOUND'}; median ${result.mark.median_ms}, limit ${result.mark.limit_ms} ms`);
 console.log(`${LABEL} ${SCENE}${SLOTS ? '[' + SLOTS.length + ']' : ''} x${THROTTLE}: frame p50 ${result.frame_ms?.p50} p95 ${result.frame_ms?.p95} p99 ${result.frame_ms?.p99} max ${result.frame_ms?.max} ms | tick ${result.tick_ms?.p50} view ${result.view_ms?.p50} | draws ${result.draws?.p50} | particles ${result.particles?.p50} | load ${result.loadBefore?.all}/${result.loadDuring?.all}/${result.loadAfter?.all}% ${result.validity || result.failure}`);
