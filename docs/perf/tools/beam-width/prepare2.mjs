@@ -5,23 +5,24 @@
 //   wide   the commit as it is
 //   cost   + docs/vfx/pending/beam-width-cost/apply.patch   (a wide beam works out only what shows)
 //   carry  + cost + docs/vfx/pending/carryon-look/apply.patch   (a beam's carry-on is seen and ends on a burst)
+//   step12 + cost + docs/vfx/pending/beam-width-cost2/apply.patch (a wide beam takes Medium's detail at most, and the glow is drawn only past its edge)
+//   step1  step12 with data/vfx/energy.json edge.glow_hollow set back to 0 (the detail cap alone, so the glow step's own saving reads)
 // The names head and prev are look-cost/build.mjs's, which then imports and exports them (it keeps a tree that already has a project.godot):
 //   node docs/perf/tools/beam-width/prepare2.mjs --out <folder> --rev <commit> --head wide --prev off [--template <web template zip>]
 //   node docs/perf/tools/look-cost/build.mjs --out <folder> --rev <commit> --prev <commit>
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { applyRows, choose, loadList, LIST_FILE } from '../../../../tools/trial-switches.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..', '..', '..', '..');
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
 const OUT = opt('--out'), REV = opt('--rev'), TEMPLATE = opt('--template'), HEAD = opt('--head', 'wide'), PREV = opt('--prev', 'off');
-if (!OUT || !REV) { console.error('usage: prepare2.mjs --out <folder> --rev <commit> --head off|wide|cost|carry --prev off|wide|cost|carry [--template <zip>]'); process.exit(2); }
-const COST = 'docs/vfx/pending/beam-width-cost/apply.patch', CARRY = 'docs/vfx/pending/carryon-look/apply.patch';
-const VARIANTS = { off: { patches: [], off: true }, wide: { patches: [] }, cost: { patches: [COST] }, carry: { patches: [COST, CARRY] } };
+if (!OUT || !REV) { console.error('usage: prepare2.mjs --out <folder> --rev <commit> --head off|wide|cost|carry|step1|step12 --prev off|wide|cost|carry|step1|step12 [--template <zip>]'); process.exit(2); }
+const COST = 'docs/vfx/pending/beam-width-cost/apply.patch', CARRY = 'docs/vfx/pending/carryon-look/apply.patch', COST2 = 'docs/vfx/pending/beam-width-cost2/apply.patch';
+const VARIANTS = { off: { patches: [], off: true }, wide: { patches: [] }, cost: { patches: [COST] }, carry: { patches: [COST, CARRY] }, step12: { patches: [COST, COST2] }, step1: { patches: [COST, COST2], noHollow: true } };
 const out = resolve(OUT);
 const run = (cmd, args, cwd, what) => {
   const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 26 });
@@ -46,8 +47,14 @@ for (const [name, variant] of [['head', HEAD], ['prev', PREV]]) {
     if (!t.includes(a)) throw new Error('anchor missing: VfxBeamWidth.on');
     writeFileSync(f, t.replace(a, 'static func on(b) -> bool:\n\treturn false   # SCRATCH (beam-width cost): the wide beams not drawn; the same code otherwise'));
   }
+  if (v.noHollow) {
+    const f = join(dir, 'data', 'vfx', 'energy.json'), t = readFileSync(f, 'utf8');
+    if (!t.includes('"glow_hollow": 1')) throw new Error('anchor missing: edge.glow_hollow');
+    writeFileSync(f, t.split('"glow_hollow": 1').join('"glow_hollow": 0'));
+  }
   const sha = v.patches.map((p) => run('git', ['hash-object', '--no-filters', join(repo, p)], repo, 'hash').trim().slice(0, 8));
   for (const h of [join(here, '..', 'scratch-hooks', 'hook-perf.mjs'), join(here, '..', 'look-cost', 'hook-look.mjs'), join(here, 'hook-beam.mjs')]) process.stdout.write(run(process.execPath, [h, dir], dir, h));
+  const { applyRows, choose, loadList, LIST_FILE } = await import(pathToFileURL(join(dir, 'tools', 'trial-switches.mjs')).href);   // the tree's own tool: it reads the tree's own list
   const list = loadList(readFileSync(join(dir, LIST_FILE), 'utf8'));
   if (list.problems.length) throw new Error(list.problems.join('; '));
   for (const line of applyRows(dir, choose(list.rows, 'beam_trial'))) console.log(`${name}: ${line}`);
