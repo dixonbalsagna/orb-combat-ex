@@ -1,6 +1,6 @@
 # Play over a network: the cards and the screen words (UI & UX, paper, 2026-12-02; the EP's addendum a)
 
-On Netcode's plan `docs/net/plans/lan-host-join.md`, with Legal's words and screen rules `docs/legal/lan-words-and-terms.md` (RL-337 to 339). **Paper only: nothing is built.** It replaces section 4's network part of `lan-friend.md`. Words marked **(Legal)** are Legal's, word for word; **(plan)** are Netcode's, which Legal passed as written; **(new)** are UI's and need Legal's and Orb's read.
+On Netcode's plan `docs/net/plans/lan-host-join.md`, with Legal's words and screen rules `docs/legal/lan-words-and-terms.md` (RL-337 to 339). **Paper only: nothing is built.** It replaces section 4's network part of `lan-friend.md`. Words marked **(Legal)** are Legal's, word for word; **(plan)** are Netcode's, which Legal passed as written; **(new)** are UI's, passed by Legal (RL-343), still for Orb's read.
 
 ## 1. Rules every card keeps
 
@@ -63,7 +63,7 @@ The plates: the other person's tag reads **FRIEND** instead of CPU (`lan-friend.
 - After Play again: the button is greyed and the card's first line says "Waiting for your friend to press Play again" (plan). Back to menu still works.
 - The friend pressed first: the card's first line says "Your friend wants to play again." (new), so the choice is known.
 - **Back to menu** tells the other PC and returns this one to N0. The other PC's card says "Your friend went back to the menu." (plan), Play again goes, Back to menu is lit.
-- A rematch does not repeat J3's warning: the player has passed it in this session. (Legal to say if it must.)
+- A rematch does not repeat J3's warning: that PC passed it in this run of the game (Legal, RL-343).
 - The pause card's **Main menu** and **Quit** leave in the same way, after their usual question.
 
 ## 7. The failure cards
@@ -76,10 +76,10 @@ A card over the menu, with Legal's words exactly (RL-337), and the lit button **
 | this PC can't open its port | "Couldn't host: the game couldn't open its network port. Close any other copy of the game, then try again." |
 | different versions | "Couldn't start: the two PCs have different versions of the game. Use the same copy on both." |
 | different game files | "Couldn't start: the two PCs have different game files. Use the same copy on both." |
-| different worlds | "Couldn't start: the two PCs built different worlds. Close both games and try again. If it happens again, save a report from the menu." |
+| different worlds | "Couldn't start: the two PCs built different worlds. Close both games and try again. If it happens again, choose Save a report." (RL-343) |
 | wait too long | "Couldn't start: the connection between the PCs is too slow for a match." |
 
-**The worlds line needs something to press.** "Save a report from the menu" has nothing behind it today: no menu offers a report before a match (the report keys and the Send feedback panel work only during or after one). So this card, and the other "Couldn't start" cards, carry a second button, **Save a report** (new), which writes the one-press report (addendum b, `report-zip-plan.md`) and says "Report saved: {file}" or "Could not save the report". Without that button the sentence must not ship.
+**The worlds card carries Save a report** (Legal, RL-343: no menu can save a report before a match, so the line names the button). The button writes the one-press report (`report-zip-plan.md`) and says "Report saved: {file}" or "Could not save the report". **Without the button the third sentence goes.** The other "Couldn't start" cards carry the same button.
 
 The "no answer" notice names the code on screen; the log line for it must not (Legal).
 
@@ -107,9 +107,8 @@ calls: host(setup), find(), join(code), accept_warning(), cancel(), play_again()
 
 About three to four days for UI: the pages (N0, H1 to H3, J1 to J4, failures), the edge lines, the match-over states, the code entry, and `hud_check` rows: every state's words from data and equal to Legal's; every card reachable and left by pad and keys; the code never in a report or the saved choices (a check that searches both for it); J3 cannot be passed without the press; the text fits at every size and step; nothing over a fighter.
 
-## 10. Open, for the EP
+## 10. Ruled, and still open
 
-1. **Save a report** on the failure cards (section 7): needed for Legal's worlds line to be true.
-2. The rematch without the warning again (Legal).
-3. The new words (marked new): "Host a match", "Join a match", "Your friend picks this code on their PC.", "Your friend wants to play again.", "Save a report".
-4. When a friend leaves mid-match the computer takes over (today's rule, the plan's). Orb may want a wait instead.
+Ruled by Legal (RL-343, 2026-12-02): the Save a report button with the worlds line; a rematch need not repeat the warning; the focus on **I understand, start** is as on the setup page; "Host a match", "Join a match", "Your friend picks this code on their PC.", "Your friend wants to play again." and "Save a report" pass; a saved report holds no code.
+
+Open: Orb's read of the new words; and when a friend leaves mid-match the computer takes over (today's rule, the plan's), where Orb may want a wait instead.
