@@ -103,7 +103,7 @@ export const PRIVACY = 'This game has no accounts and does not collect or send a
 // Legal's RL-342 (docs/legal/page-fixed-lines.md, addendum 2026-12-02), word for word: every desktop build adds the first as the PRIVACY section's second paragraph; a build that packs the network (Orb's and
 // Orb 2's only; never a testers' package, RL-339) adds the second as its third, and never shows the first two without it.
 export const LOG_FILES = 'The game also keeps log files on your computer. When you save a report or a match, or after a run that did not close properly, it puts saved matches and copies of its logs in a report folder there. None of these files is sent anywhere unless you send it.';
-export const NETWORK = 'This copy can also connect to one other PC on your own home network, only after you choose Play over a network. The two games send each other the match setup, your button presses and checks that they still agree. No names or files are sent, and nothing goes to the internet. If the two games stop agreeing, a report is saved by itself. If Windows asks, allow private networks only; the note that came with the game says how to remove that permission.';
+export const NETWORK = 'This copy can also connect to one other PC on your own home network, only after you choose to host or join a match. The two games send each other the match setup, your button presses and checks that they still agree. No names or files are sent, and nothing goes to the internet. If the two games stop agreeing, a report is saved by itself. If Windows asks, allow private networks only; the note that came with the game says how to remove that permission.';
 export const NO_ASSURANCE = ['safe', 'tested', 'verified', 'virus-free', 'compliant'];
 
 const RUN = {
