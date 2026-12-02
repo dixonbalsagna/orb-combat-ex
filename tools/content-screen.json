@@ -43,7 +43,7 @@
   "maxBytes": 4194304,
   "profilePath": {
     "severity": "fail",
-    "_about": "a user-profile path: Windows C:\\Users\\<name> (any slash form), macOS /Users/<name>, Linux /home/<name>. The placeholder words below are not a person.",
+    "_about": "a user-profile path: Windows C:\\Users\\<name> (any slash form), macOS /Users/<name>, Linux /home/<name>; the same path written as one folder name (C--Users-<name>-...) or with its backslashes lost (C:Users<name>AppData). The placeholder words below are not a person.",
     "names": [
       "<user>",
       "<name>",

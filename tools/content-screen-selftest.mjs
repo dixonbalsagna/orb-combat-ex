@@ -41,6 +41,22 @@ try {
   check('the placeholders (<user>, Public, runner, user, the escaped <user>) are not profile hits', !pp.some((h) => h.file === 'docs/notes.md'));
   rmSync(join(tmp, 'docs', 'a.md')); rmSync(join(tmp, 'docs', 'b.json')); rmSync(join(tmp, 'docs', 'c.sh')); rmSync(join(tmp, 'docs', 'd.md'));
 
+  // the two shapes found in committed files on 2026-12-02: the path as one folder name, and with its backslashes eaten. Built from pieces, so this file holds neither
+  const ONE = `C-${'-Us' + 'ers-'}${NM}-Documents-Claude-Proj`, ATE = `C:Us${'ers'}${NM}AppData`;
+  put('docs/e1.sh', `S="x/claude/${ONE}/memory"\n`);
+  put('docs/e2.md', `scratch was ${ATE}LocalTemp, lower: c-${'-us' + 'ers-'}${NM}-x\n`);
+  put('docs/e3.txt', `${ATE}\n`);
+  r = screen(tmp, rules);
+  const enc = rulesHit(r, 'profile-path');
+  check('the one-folder-name form and the form with the backslashes lost are found, each as a fail', ['docs/e1.sh', 'docs/e2.md', 'docs/e3.txt'].every((f) => enc.some((h) => h.file === f && h.severity === 'fail')), JSON.stringify(enc.map((h) => h.file)));
+  check('neither prints the name', !JSON.stringify(r.hits).includes(NM), JSON.stringify(enc.slice(0, 3)));
+  for (const f of ['e1.sh', 'e2.md', 'e3.txt']) rmSync(join(tmp, 'docs', f));
+  // near misses that must pass: a word that merely holds an account name inside it, placeholders in the new shapes, and look-alikes that are not paths
+  put('docs/n.md', ['the splitshare cache and SplitShare_2 stay', `C-${'-Us' + 'ers-'}<name>-Documents-x and C-${'-Us' + 'ers-'}user-x`, `C:Us${'ers'}PublicDocuments and C:Us${'ers'}runnerAppData`, 'my--Users-guide, C--User-settings, ABC:Userspace, and "C:Users" alone'].join('\n') + '\n');
+  r = screen(tmp, rules);
+  check('a word holding a name, the placeholders in the new shapes and look-alikes are not hits', rulesHit(r, 'profile-path', 'docs/n.md').length === 0, JSON.stringify(rulesHit(r, 'profile-path', 'docs/n.md').map((h) => h.line + ':' + h.excerpt)));
+  rmSync(join(tmp, 'docs', 'n.md'));
+
   // secrets
   put('docs/s1.txt', `token ${'gh' + 'p_'}${'A'.repeat(36)}\n`);
   put('docs/s2.txt', `${'AK' + 'IA'}${'B'.repeat(16)}\n`);
