@@ -1,9 +1,12 @@
 // Self-test of the pure parts of tools/desktop-local-build.mjs (Tools, 2026-11-14): the package names and the bench hash reading. The build itself needs Godot and a Windows PC and is checked by running it.
 //   node tools/desktop-local-build-selftest.mjs
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { existsSync } from 'node:fs';
+import { linkTemplates } from './lib/userdata.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { names, hashLine, platformsOf, canPlay, testersRefusals, featureArgs, applyFeatures, packedHas, FIXED_FEATURES, trialArg, playEnv } from './desktop-local-build.mjs';
+import { names, hashLine, platformsOf, canPlay, testersRefusals, featureArgs, applyFeatures, packedHas, templatesNeeded, packedValue, switchReadback, folderListing, FIXED_FEATURES, trialArg, playEnv } from './desktop-local-build.mjs';
 import { ARCHIVES } from './store/itch-push.mjs';
 let bad = 0, n = 0;
 const check = (name, ok, extra) => { n++; if (!ok) { bad++; console.log(`FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -49,5 +52,34 @@ check('the first run still looks for the plain private zip', readFileSync(join(d
 check('--trial: none, all, a list; testers refused; the = form and twice refused', trialArg([], 'owner').wanted === null && trialArg(['--trial'], 'owner').wanted === 'all' && trialArg(['--trial', '--platform', 'windows'], 'owner').wanted === 'all' && trialArg(['--trial', 'a,b'], 'owner').wanted === 'a,b' && /always exactly main/.test(trialArg(['--trial'], 'testers').problems.join()) && trialArg(['--trial=a'], 'owner').problems.length === 1 && trialArg(['--trial', '--trial'], 'owner').problems.length === 1);
 check('the trial list is the commit\'s own, applied before the routes check and read back from the program after the export', /readList\(tree\)/.test(src) && src.indexOf('applyRows(tree, trialChosen)') < src.indexOf("'routes', '--root'") && src.indexOf('readBack(readFileSync(bin)') > src.indexOf("'--export-release'"));
 check('both bench runs keep the game\'s data folders inside the scratch folder', (() => { const e = playEnv('S', { APPDATA: 'C:/real', PATH: 'p' }); return e.PATH === 'p' && ['APPDATA', 'LOCALAPPDATA', 'HOME', 'XDG_DATA_HOME'].every((k) => e[k].startsWith('S')); })() && src.split("'--bench'], {").length === 3 && (src.match(/'--bench'\], \{[^}]*env: playEnv\(scratch\)/g) || []).length === 2);
+// the switches read back out of the built program's own data (A2 job 4), and the record's folder listing (RL-320 (1))
+{
+  const pck = (o) => Buffer.from(`res://ui/core/ui_data.gd {"lock_reduce_flashing": ${o.lock}, "capture_hook": ${o.hook}, "testers_package": ${o.testers}${o.keys === undefined ? '' : `, "dev_keys": ${o.keys}`}} GDPC`);
+  const base = { lock: true, hook: false, testers: false };
+  check('a switch is read from the program\'s bytes as true, as false, and as null when it is missing or held both ways', packedValue(pck(base), 'lock_reduce_flashing') === true && packedValue(pck(base), 'capture_hook') === false && packedValue(pck(base), 'dev_keys') === null && packedValue(Buffer.from('"x": true "x": false'), 'x') === null);
+  const own = { lock_reduce_flashing: true, capture_hook: false, testers_package: false }, tw = { ...own, testers_package: true, dev_keys: false };
+  const tree = { lock_reduce_flashing: true, capture_hook: false, testers_package: false, dev_keys: true };
+  check("an owner's program with the lock on, the hook off and the testers' flag off reads back clean, and its developer keys are reported, not judged", (() => { const r = switchReadback(pck({ ...base, keys: true }), own, tree); return r.ok && r.lines.some((l) => /^dev_keys true \(reported only\)/.test(l)); })());
+  check("a program with the lock off, the capture hook on, or the testers' flag wrong is refused, each switch by name", /lock_reduce_flashing reads false/.test(switchReadback(pck({ ...base, lock: false }), own, {}).problems.join()) && /capture_hook reads true/.test(switchReadback(pck({ ...base, hook: true }), own, {}).problems.join()) && /testers_package reads true.*asked false/.test(switchReadback(pck({ ...base, testers: true }), own, {}).problems.join()));
+  check("a testers' program must hold the developer keys off in its own data: on, or absent, is refused", switchReadback(pck({ ...base, testers: true, keys: false }), tw, {}).ok && /dev_keys reads true/.test(switchReadback(pck({ ...base, testers: true, keys: true }), tw, {}).problems.join()) && /dev_keys reads nowhere/.test(switchReadback(pck({ ...base, testers: true }), tw, {}).problems.join()));
+  check('a program that differs from the tree it was exported from is refused (a stale export)', /testers_package is false in the program but true in the tree/.test(switchReadback(pck(base), own, { ...tree, testers_package: true }).problems.join()));
+  const dir = join(tmpdir(), `lb-list-${process.pid}`);
+  mkdirSync(join(dir, 'b'), { recursive: true });
+  writeFileSync(join(dir, 'z.txt'), 'abc'); writeFileSync(join(dir, 'b', 'a.txt'), 'hello');
+  check('the folder listing is sorted, with forward slashes and sizes', folderListing(dir).join('|') === 'b/a.txt 5|z.txt 3', folderListing(dir).join('|'));
+  rmSync(dir, { recursive: true, force: true });
+}
+check("the build runs the testers' preflight (words final, channel filled) before the import and the first export, and runs the import and the exports with their own data folders", src.indexOf("the testers\\' words are final and the report channel is filled") > 0 && src.indexOf("the testers\\' words are final and the report channel is filled") < src.indexOf("'--import'") && /'--import'\], \{ below: true, limitMs: 10 \* 60 \* 1000, env: playEnv\(scratch\) \}/.test(src) && /'--export-release', PRESETS\[platform\], bin\], \{ below: true, env: playEnv\(scratch\) \}/.test(src));
+{
+  const t = join(tmpdir(), `lb-tpl-${process.pid}`), src = join(t, 'src', '4.7.2.stable'), dst = join(t, 'dst');
+  mkdirSync(src, { recursive: true });
+  for (const f of ['version.txt', 'windows_debug_x86_64.exe', 'windows_release_x86_64.exe', 'macos.zip']) writeFileSync(join(src, f), f);
+  const place = process.platform === 'win32' ? join(dst, 'appdata', 'Godot', 'export_templates', '4.7.2.stable') : join(dst, 'xdg', 'godot', 'export_templates', '4.7.2.stable');
+  const placed = linkTemplates(dst, { ORB_TEMPLATES: join(t, 'src') }, { copy: true, only: templatesNeeded(['windows']) });
+  check('an export gets only the templates it needs, copied where a link is not possible: version.txt and the Windows pair, not the Mac one', placed === 3 && existsSync(join(place, 'windows_release_x86_64.exe')) && existsSync(join(place, 'version.txt')) && !existsSync(join(place, 'macos.zip')) && templatesNeeded(['linux']).includes('linux_release.x86_64'), String(placed));
+  rmSync(t, { recursive: true, force: true });
+}
+check('the build places the templates before the import, and the import and exports use the build\'s own data folders', src.indexOf('only: templatesNeeded(platforms)') > 0 && src.indexOf('only: templatesNeeded(platforms)') < src.indexOf("'--import'"));
+check('the record lists the unpacked folder\'s files, and the switch rows come from the built program, not the tree (RL-320 (1); verify from packed data)', /the unpacked folder holds exactly/.test(src) && /switchReadback\(readFileSync\(bin\)/.test(src));
 console.log(`desktop-local-build selftest: ${n} checks, ${bad} failed`);
 process.exit(bad ? 1 : 0);

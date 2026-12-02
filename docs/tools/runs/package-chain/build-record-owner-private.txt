@@ -1,0 +1,33 @@
+Owner-private desktop build (tools/desktop-local-build.mjs), windows
+commit 20c67f8c124de71b96804528a02f57aee733265b (2026-12-01); on main
+made 2026-12-02T05:46:19.577Z
+made on Windows
+
+ok   the commit unpacked into a scratch copy (the working tree is not read): <scratch>\tree
+ok   lock Reduce flashing on (scratch copy only): lock_reduce_flashing set true in <scratch>\tree/ui/data/features.json
+ok   version number into the export presets: version fields set in <scratch>\tree/export_presets.cfg: application/file_version="0.1.2.0", application/product_version="0.1.2.0", application/version="0.1.2"
+ok   routes check (lock, bypass words, no net/, feedback target): desktop routes check ok: the route scan is clean; the lock is true and the capture hook false in features.json; the six bypass words are the reviewed ones and r
+ok   build_info.json written: wrote <scratch>\tree\build_info.json: commit 20c67f8, date 2026-12-01, version 0.1.2
+ok   the export templates placed in the build's own data folder: 3 file(s)
+ok   import: exit 0
+ok   the project's own bench prints a gameplay hash: gameplay hash at tick 600: 854dfeb1e49de94d
+ok   export "Windows Desktop" (release, Compatibility, x86_64, pck embedded): 122054536 bytes
+ok   the windows program's bench prints the same gameplay hash as the project's: gameplay hash at tick 600: 854dfeb1e49de94d | gameplay hash at tick 600: 854dfeb1e49de94d
+ok   windows: README.txt, NOTICES.txt and build_info.json (owner notice, ORB-PRIVATE line): desktop package: README.txt, NOTICES.txt and build_info.json (20c67f8, 2026-12-01) written to <scratch>\pkg-windows\orb-combat-ex-ORB-PRIVATE-windows-x86_64 for windows
+     windows: lock_reduce_flashing true (asked true)
+     windows: capture_hook false (asked false)
+     windows: testers_package false (asked false)
+     windows: dev_keys false (reported only)
+ok   windows: read from the built program's own data: the safety switches are as the audience needs
+ok   windows: zipped: 45183555 bytes
+ok   windows: unzipped somewhere new, the way a player does
+ok   windows: the folder verifies (files, magic bytes, embedded pck, notices, lock, ORB-PRIVATE line): desktop package ok (windows): the files, the executable's magic bytes, the embedded pck, build_info.json, README.txt and NOTICES.txt hold. This was read, not run: a Windows build cannot be started on 
+windows: the unpacked folder holds exactly (Legal RL-320 (1)): NOTICES.txt 87824, README.txt 1856, build_info.json 59, orb-combat-ex.exe 122054536
+
+file orb-combat-ex-ORB-PRIVATE-windows-x86_64-20c67f8c.zip
+size 45183555 bytes
+sha256 70c1b46df5c2a7dae8dc08499d94f36ebbfe2001dc95633ac34aef7494fd01ca
+version 0.1.2
+bench gameplay hash at tick 600: 854dfeb1e49de94d (the program was played here)
+
+For Orb and Orb 2 only. Move it by a drive, the home network or a private message. Never a public link.

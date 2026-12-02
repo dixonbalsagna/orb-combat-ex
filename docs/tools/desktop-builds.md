@@ -124,6 +124,32 @@ An outside-testers package carries its own README.txt and NOTICES.txt words from
 
 **Where the package is made (the EP, 2026-11-25):** on Orb's PC, never by the workflow ("The testers' package, on Orb's PC", above).
 
+## The package holds its manifest and nothing else (A2 job 4, Legal RL-320 (1), 2026-12-01)
+
+`desktop-package.mjs verify` now refuses a package folder that holds a file beyond its manifest (`manifestOf`):
+
+| Package | Holds |
+| :--- | :--- |
+| Windows, Linux | the program (`orb-combat-ex.exe` or `.x86_64`), `README.txt`, `NOTICES.txt`, `build_info.json`; for the testers' package also `WHAT-YOU-MAY-DO.txt` |
+| macOS | the same text files and the app folder; inside the app, only an `override.cfg`, a script (`.gd`, `.gdc`, `.cs`), a library or program (`.dll`, `.so`, `.dylib`, `.exe`) or a second pack is refused, because the Mac export's own parts are not all listed here |
+
+An added `override.cfg` (which makes the program load any script it names), a pack (`.pck` or `.zip`, with or without the program's own name), a script, a library or any other file is refused by name with its reason, in any case or folder. The self-test has a negative-control row for each kind, on both Windows and Linux, on the Mac app and on the testers' package. The record of a build lists the unpacked folder's files and sizes, so a hand-out can be compared with it.
+
+**The safety switches are read back from the built program.** After each export the build reads `lock_reduce_flashing`, `capture_hook`, `testers_package` and `dev_keys` out of the program's own packed data (not the tree's file): the lock must read true, the capture hook false, the testers' flag as the audience needs, and for the testers' package the developer keys false (RL-308). A switch that differs from the tree it was exported from is refused. The record prints each value.
+
+**The import and the exports run with their own data folders** (`playEnv`: APPDATA, LOCALAPPDATA, HOME and the XDG folders inside the scratch folder, the export templates linked in), as the bench runs already did.
+
+### Ways the program takes files from outside the package (RL-320 (2): to check again before any public or store download)
+
+| Way | Today |
+| :--- | :--- |
+| `override.cfg` beside the program | refused by `verify` |
+| a pack or zip beside the program | refused by `verify` (any `.pck` or `.zip`) |
+| a script, library or program added to the folder | refused by `verify` |
+| a command-line word given by a person who starts the program from a terminal (`--main-pack`, `--script`, `--path`) | not a package file; the package ships no launcher; not checked |
+| `user://` (settings, saves, the report logs) | the game's code loads no script from it: a search of the project's `.gd` files finds `GDScript.new()` with source text only in `net/snapshot.gd`, which the export leaves out (exclude_filter `net/*`); `OS.execute` appears in the shipped game only in `ui/core/ui_report_logs.gd`, to ask the system whether a process id is alive (`tasklist`, `kill -0`), and runs no file of the package folder or of `user://`; `OS.create_process` appears in check scripts only |
+| the engine's own search for a pack named like the program | not tested here; Legal's condition (2) asks Tools to check every way before a public download |
+
 ## Feature switches in Orb's own build (2026-11-26)
 
 `node tools/desktop-local-build.mjs --feature split_line_choice=on` (repeatable, `=on` or `=off`) builds with a `ui/data/features.json` switch other than main's. Owner-private only: refused for `--audience testers`. Only the scratch copy is edited; the lock and routes checks run on the result; the record says `NOT EXACTLY MAIN` and names each switch, `build_info.json` holds them under `features`, and each is read back from the built program. `lock_reduce_flashing`, `reduce_flashing`, `capture_hook` and `testers_package` cannot be changed this way. The files go to `homework/Files/desktop/<commit8>-ORB-PRIVATE-switches/` with names ending `-switches`, so the first run keeps taking the plain build.

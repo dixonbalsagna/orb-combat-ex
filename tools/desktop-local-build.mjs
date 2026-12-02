@@ -38,6 +38,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanPaths } from './record-paths.mjs';
 import { folderEntries, readTarGz, targz } from './lib/targz.mjs';
+import { linkTemplates } from './lib/userdata.mjs';
 import { APPROVALS, approvalProblems } from './store/itch-push.mjs';
 import { CHANNEL_FILE } from './desktop-package.mjs';
 import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
@@ -91,6 +92,33 @@ export function applyFeatures(text, features) {
   return { text: out, changed };
 }
 
+/** The value a switch has in the built program's own bytes (its packed features.json is text inside the program): true, false, or null when the program holds it not at all or both ways. Pure. */
+export function packedValue(bytes, name) {
+  const b = Buffer.isBuffer(bytes) ? bytes.toString('latin1') : String(bytes);
+  const on = new RegExp(`"${name}"\\s*:\\s*true`).test(b), off = new RegExp(`"${name}"\\s*:\\s*false`).test(b);
+  return on && !off ? true : off && !on ? false : null;
+}
+/** The safety switches read back out of the built program (A2 job 4; verify-from-packed-data): every name in `want` must read as asked, and every switch the tree it was exported from names must read
+ *  the same in the program as in that tree. `tree` is the exported features.json's "features". Returns { ok, lines, problems }. Pure. */
+export function switchReadback(bytes, want, tree = {}) {
+  const names = [...new Set([...Object.keys(want), 'dev_keys'])], lines = [], problems = [];
+  for (const name of names) {
+    const v = packedValue(bytes, name);
+    lines.push(`${name} ${v === null ? 'NOT FOUND in the program' : v}${name in want ? ` (asked ${want[name]})` : ' (reported only)'}`);
+    if (name in want && v !== want[name]) problems.push(`${name} reads ${v === null ? 'nowhere' : v} in the program, asked ${want[name]}`);
+    if (typeof tree[name] === 'boolean' && v !== null && v !== tree[name]) problems.push(`${name} is ${v} in the program but ${tree[name]} in the tree it was exported from`);
+  }
+  return { ok: problems.length === 0, lines, problems };
+}
+/** The files of a folder with their sizes, `a/b.txt 12`, sorted, for the record (Legal RL-320 (1): the record lists the folder's files). */
+export function folderListing(dir, base = dir, out = []) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) folderListing(p, base, out); else out.push(`${p.slice(base.length + 1).split(String.fromCharCode(92)).join('/')} ${statSync(p).size}`);
+  }
+  return out.sort();
+}
+
 /** Whether the built program's bytes hold the switch as asked (the packed features.json is text inside it). Pure. */
 export function packedHas(bytes, f) {
   const b = bytes.toString('latin1');
@@ -129,6 +157,11 @@ function godotExe(given) {
   const found = [given, process.env.GODOT, local].find((p) => p && existsSync(p));
   if (!found) throw new Error('no Godot executable: pass --godot <exe> or set GODOT (the 4.7.2 console build)');
   return found;
+}
+
+/** The template files an export of these platforms needs, named (the debug one too: the engine checks both are there). Pure. */
+export function templatesNeeded(platforms) {
+  return ['version.txt', ...platforms.flatMap((p) => (p === 'windows' ? ['windows_debug_x86_64.exe', 'windows_release_x86_64.exe'] : ['linux_debug.x86_64', 'linux_release.x86_64']))];
 }
 
 /** The environment of a bench run of the game: every folder the game may write to (its user data) is inside `scratch`, so a build never touches the data folder of the person who builds. Pure. */
@@ -238,7 +271,10 @@ async function main() {
     // before the slow part: a draft, or a missing or placeholder report channel, stops here. The README it makes is thrown away; neither the line nor the README goes into the record
     if (testers) { x = await node([pkgTool, 'text', '--platform', 'windows', '--out', join(scratch, 'preflight'), '--build-info', join(tree, 'build_info.json'), '--testers', '--channel-file', channelFile]); step('the testers\' words are final and the report channel is filled', x.code === 0, x.code === 0 ? '' : x.out.trim().split(/\r?\n/).pop().slice(0, 300)); rmSync(join(scratch, 'preflight'), { recursive: true, force: true }); }
 
-    x = await run(godot, ['--headless', '--path', tree, '--import'], { below: true, limitMs: 10 * 60 * 1000 }); step('import', x.code === 0, `exit ${x.code}`);
+    // the export runs with its own data folders, so it finds its templates there: copied, since a hard link is not possible on every volume
+    const placed = linkTemplates(join(scratch, 'userdata'), process.env, { copy: true, only: templatesNeeded(platforms) });
+    step('the export templates placed in the build\'s own data folder', placed !== null && placed >= 0, placed === null ? 'no export templates are installed (Godot 4.7.2: Editor, Manage Export Templates)' : `${placed} file(s)`);
+    x = await run(godot, ['--headless', '--path', tree, '--import'], { below: true, limitMs: 10 * 60 * 1000, env: playEnv(scratch) }); step('import', x.code === 0, `exit ${x.code}`);
     // the project's own bench: the hash every exported program must print (the same game data, the same seed)
     const b1 = await run(godot, ['--headless', '--path', tree, '--fixed-fps', '60', '--', '--seed=4', `--frames=${frames}`, '--bench'], { below: true, env: playEnv(scratch) });
     const h1 = hashLine(b1.out);
@@ -248,7 +284,7 @@ async function main() {
       const n = names(c8, platform, audience, switched), program = PROGRAMS[platform];
       const exp = join(scratch, 'export-' + platform); mkdirSync(exp, { recursive: true });
       const bin = join(exp, program);
-      x = await run(godot, ['--headless', '--path', tree, '--export-release', PRESETS[platform], bin], { below: true });
+      x = await run(godot, ['--headless', '--path', tree, '--export-release', PRESETS[platform], bin], { below: true, env: playEnv(scratch) });
       step(`export "${PRESETS[platform]}" (release, Compatibility, x86_64, pck embedded)`, x.code === 0 && existsSync(bin), existsSync(bin) ? `${statSync(bin).size} bytes` : `exit ${x.code}: ${x.out.trim().split(/\r?\n/).pop()}`);
       let benchLine = '';
       if (canPlay(platform, process.platform)) {
@@ -265,6 +301,14 @@ async function main() {
       const pkg = join(scratch, 'pkg-' + platform, n.folder); mkdirSync(pkg, { recursive: true });
       const notice = testers ? [] : ['--notice', OWNER_NOTICE, '--private'];
       x = await node([pkgTool, 'text', '--platform', platform, '--out', pkg, '--build-info', join(tree, 'build_info.json'), ...(testers ? ['--testers', '--channel-file', channelFile] : notice)]); step(`${platform}: README.txt, NOTICES.txt and build_info.json (${testers ? "the testers' words" : 'owner notice, ORB-PRIVATE line'})`, x.code === 0, x.out.trim().split(/\r?\n/).pop());
+      {
+        // the safety switches, read back out of the built program's own data (not the tree's file): lock on, capture hook off, the testers' menu flag as the audience, and for testers the developer keys off
+        const tf = JSON.parse(readFileSync(join(tree, 'ui', 'data', 'features.json'), 'utf8')).features || {};
+        const want = { lock_reduce_flashing: true, capture_hook: false, testers_package: testers, ...(testers ? { dev_keys: false } : {}) };
+        const sw = switchReadback(readFileSync(bin), want, tf);
+        for (const l of sw.lines) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); }
+        step(`${platform}: read from the built program's own data: the safety switches are as the audience needs`, sw.ok, sw.problems.join('; ').slice(0, 300));
+      }
       if (switched) { const bytes = readFileSync(bin); for (const f of changed) step(`${platform}: the built program holds ${f.name} ${f.on ? 'on' : 'off'}`, packedHas(bytes, f)); }
       if (trialWanted !== null) {
         let back = { ok: false, problems: ['the pack was not read'], lines: [] };
@@ -294,6 +338,7 @@ async function main() {
       }
       x = await node([pkgTool, 'verify', '--platform', platform, '--dir', join(chk, n.folder), '--commit', sha, '--locked', testers ? '--testers' : '--no-testers', ...notice]); step(`${platform}: the folder verifies (files, magic bytes, embedded pck, notices, lock, ${testers ? "the testers' words and menu" : 'ORB-PRIVATE line'})`, x.code === 0, x.out.trim().split(/\r?\n/).pop().slice(0, 200));
 
+      rec.push(`${platform}: the unpacked folder holds exactly (Legal RL-320 (1)): ${folderListing(join(chk, n.folder)).join(', ')}`);
       const sum = sha256(archive);
       writeFileSync(join(out, `${n.archive}.sha256.txt`), `${sum}  ${n.archive}\n`);
       rec.push('', `file ${n.archive}`, `size ${statSync(archive).size} bytes`, `sha256 ${sum}`, `version ${info.version || 'none'}`, benchLine, '');

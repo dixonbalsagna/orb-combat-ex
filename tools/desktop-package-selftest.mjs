@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
-import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, routeProblems, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, NO_ASSURANCE } from './desktop-package.mjs';
+import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, routeProblems, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, NO_ASSURANCE } from './desktop-package.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -131,6 +131,7 @@ try {
     writeFileSync(join(dir, 'README.txt'), over.readme ?? readmeText(platform, notice, info));
     writeFileSync(join(dir, 'NOTICES.txt'), over.notices ?? noticesText(lic));
     if (over.info !== null) writeFileSync(join(dir, 'build_info.json'), JSON.stringify(over.info ?? info));
+    for (const f of over.files ?? []) { mkdirSync(join(dir, f, '..'), { recursive: true }); writeFileSync(join(dir, f), 'x'); }   // files a mutation adds (the manifest rows)
   };
   const winLike = (platform, over = {}) => {
     const dir = join(tmp, `pkg-${platform}-${Math.random().toString(36).slice(2)}`);
@@ -173,6 +174,23 @@ try {
     check(`${p}: with the lock state not asked for, it is not read`, V(p, winLike(p, { lock: false }), {}).length === 0);
   }
   check('macos: a whole app passes, locked', V('macos', mac(), { locked: true, commit: 'abc1234def' }).length === 0, JSON.stringify(V('macos', mac(), { locked: true })));
+  // the manifest (Legal RL-320 (1), A2 job 4): a folder holds the program and the text files and nothing else; each kind of extra file has its own negative control
+  {
+    const W = (p, files, o = {}) => V(p, winLike(p, { files }), o);
+    for (const p of ['windows', 'linux']) {
+      check(`${p}: the manifest is the program and the three text files, and the permission page for the testers only`, manifestOf(p, false).join() === ['README.txt', 'NOTICES.txt', 'build_info.json', NAMES[p]].join() && manifestOf(p, true).includes(PERMISSION_FILE) && !manifestOf(p, false).includes(PERMISSION_FILE));
+      check(`${p}: an override.cfg added beside the program is refused, and the refusal says why (RL-320)`, has(W(p, ['override.cfg']), /override\.cfg is in the package folder but not in its manifest: override\.cfg makes the program load any script/));
+      check(`${p}: an override.cfg in any other case or folder is refused too`, has(W(p, ['Override.CFG']), /Override\.CFG is in the package folder/) && has(W(p, ['data/override.cfg']), /data\/override\.cfg is in the package folder/));
+      check(`${p}: a pack added with the program's own name, and another pack, are refused`, has(W(p, [NAMES[p].replace(/\.[^.]+$/, '') + '.pck']), /\.pck is in the package folder but not in its manifest: a pack beside the program/) && has(W(p, ['extra.pck']), /extra\.pck is in the package folder/));
+      check(`${p}: an added script, library, program or zip is refused`, ['mod.gd', 'mod.gdc', 'lib.dll', 'lib.so', 'run.bat', 'other.exe', 'patch.zip'].every((f) => has(W(p, [f]), new RegExp(`${f.split('.').join('\\.')} is in the package folder`))));
+      check(`${p}: any other file is refused as not in the manifest`, has(W(p, ['notes.txt']), /notes\.txt is in the package folder but not in its manifest: it is not in the package's manifest/));
+      check(`${p}: the permission page is refused in an owner's package and allowed in the testers'`, has(W(p, [PERMISSION_FILE], { testers: false }), /WHAT-YOU-MAY-DO\.txt is in the package folder/) && !has(W(p, [PERMISSION_FILE], { testers: true }), /manifest/));
+      check(`${p}: the manifest check alone: no extra file, no refusal (the control for the rows above)`, extraFileProblems(p, ['README.txt', 'NOTICES.txt', 'build_info.json', NAMES[p]], { testers: false }).length === 0 && V(p, winLike(p, { files: [] }), { locked: true }).length === 0);
+    }
+    const inApp = (f) => `Orb Combat EX.app/Contents/${f}`;
+    check('macos: an override.cfg, a second pack, a script or a library inside the app is refused', has(V('macos', mac({ files: [inApp('Resources/override.cfg')] })), /override\.cfg is in the app but not part of it/) && has(V('macos', mac({ files: [inApp('Resources/extra.pck')] })), /extra\.pck is in the app/) && has(V('macos', mac({ files: [inApp('Resources/mod.gd')] })), /mod\.gd is in the app/) && has(V('macos', mac({ files: [inApp('MacOS/helper.dylib')] })), /helper\.dylib is in the app/));
+    check('macos: any file beside the app is refused, and the app\'s own parts (icons, signature, Info.plist, its pack) are not', has(V('macos', mac({ files: ['notes.txt'] })), /notes\.txt is in the package folder but not in its manifest/) && has(V('macos', mac({ files: ['override.cfg'] })), /override\.cfg is in the package folder/) && !has(V('macos', mac({ files: [inApp('Resources/icon.icns'), inApp('PkgInfo')] })), /manifest|not part of it/));
+  }
   check('macos: a missing executable is found', has(V('macos', mac({ noExe: true })), /MacOS\/Orb Combat EX is missing/));
   check('macos: a missing pck is found', has(V('macos', mac({ noPck: true })), /\.pck is missing/));
   check('macos: no code signature is found (Apple silicon will not run an unsigned binary)', has(V('macos', mac({ noSig: true })), /_CodeSignature/));
@@ -345,6 +363,8 @@ try {
       return V('windows', d, { testers: true, locked: true, noticeObject: { ...t, draft: false } });
     };
     check("testers' package: a whole one passes the check", T().length === 0, JSON.stringify(T()));
+    check("testers' package: an added override.cfg or pack is refused too, with the whole package otherwise right (RL-320 (1))", has(T({ files: ['override.cfg'] }), /override\.cfg is in the package folder but not in its manifest/) && has(T({ files: ['orb-combat-ex.pck'] }), /orb-combat-ex\.pck is in the package folder/) && has(T({ files: ['mods/extra.pck'] }), /mods\/extra\.pck is in the package folder/));
+    check("testers' words: a draft is refused by name before anything is built, and a final file is read (the refusal the builder makes before its slow steps)", (() => { try { activeNotice(here, TESTER_NOTICE); return t.draft === false; } catch (e) { return t.draft !== false && /still a draft/.test(e.message); } })());
     check("testers' package: developer keys on in the packed data are refused (RL-308)", has(T({ extra: '"testers_package": true "testers": false "dev_keys": true' }), /dev_keys true: the developer keys would be live/));
     check("testers' package: packed data with no dev_keys row at all is refused, not assumed off", has(T({ extra: '"testers_package": true "testers": false' }), /no ui\/data\/features\.json dev_keys/));
     {

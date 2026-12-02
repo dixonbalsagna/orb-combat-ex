@@ -18,8 +18,9 @@ export function templatesDir(base = process.env) {
   return places.find((p) => p && full(p)) || null;
 }
 
-/** Puts the installed template files where an engine under userdataEnv(dir) looks. Hard links; with `copy`, a file that cannot be linked is copied. Returns the number placed; null when no templates are installed. */
-export function linkTemplates(dir, base = process.env, { copy = true } = {}) {
+/** Puts the installed template files where an engine under userdataEnv(dir) looks. Hard links; with `copy`, a file that cannot be linked is copied (some volumes allow no hard link: this PC's AppData, 2026-12-01). With `only`, a list of file names, just those
+ *  (an export needs two templates and version.txt, not the whole 2 GB). Returns the number placed; null when no templates are installed. */
+export function linkTemplates(dir, base = process.env, { copy = true, only = null } = {}) {
   const src = templatesDir(base);
   if (!src) return null;
   const dst = process.platform === 'win32' ? join(dir, 'appdata', 'Godot', 'export_templates') : join(dir, 'xdg', 'godot', 'export_templates');
@@ -29,7 +30,7 @@ export function linkTemplates(dir, base = process.env, { copy = true } = {}) {
     mkdirSync(join(dst, v.name), { recursive: true });
     for (const f of readdirSync(join(src, v.name))) {
       const from = join(src, v.name, f), to = join(dst, v.name, f);
-      if (existsSync(to) || !statSync(from).isFile()) continue;
+      if (existsSync(to) || !statSync(from).isFile() || (only && !only.includes(f))) continue;
       try { linkSync(from, to); n++; } catch { if (copy) { copyFileSync(from, to); n++; } }
     }
   }

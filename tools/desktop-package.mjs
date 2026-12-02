@@ -15,7 +15,7 @@
 //   node tools/desktop-package.mjs astc   --root <exported tree>
 //        sets textures/vram_compression/import_etc2_astc=true in <root>/project.godot, which Godot requires for a universal macOS export (the Apple silicon half); same guard as `lock`.
 //   node tools/desktop-package.mjs verify --platform windows|linux|macos --dir <unpacked package> [--commit <sha>] [--locked | --unlocked]
-//        reads the unpacked folder the way a player's machine would find it: the files that must be there, the executable's magic bytes, the pck (appended to the executable, or inside the
+//        reads the unpacked folder the way a player's machine would find it: the files that must be there and no others (manifestOf: an added override.cfg, script or pack is refused, Legal RL-320), the executable's magic bytes, the pck (appended to the executable, or inside the
 //        app), build_info.json with a real commit, README.txt carrying the notice and the AI line, NOTICES.txt carrying the engine's licence, and whether the Reduce flashing lock is
 //        compiled in. It cannot RUN a Windows or macOS build on a Linux runner, and says so in its last line.
 // Exit 0 when all hold, 1 when one does not, 2 on a usage error.
@@ -406,6 +406,41 @@ const walk = (dir, base = dir, out = []) => { for (const e of readdirSync(dir, {
 const head = (file, n) => { const b = readFileSync(file); return b.subarray(0, n); };
 const tail = (file, n) => { const b = readFileSync(file); return b.subarray(Math.max(0, b.length - n)); };
 
+// The manifest of a package folder (Legal RL-320 (1), 2026-12-01: "the package check refuses" an added override.cfg, script or pack; until now verifyDir let an extra file pass). A Windows or Linux package is
+// the program and the text files and nothing else; a Mac package is the app folder and the text files. The permission page (RL-265) belongs to the testers' package only.
+export const TEXT_FILES = ['README.txt', 'NOTICES.txt', 'build_info.json'];
+/** The files a package folder of this platform may hold at its top (the Mac's app folder is checked below). `testers` false or undefined: no permission page; true: the page. Pure. */
+export function manifestOf(platform, testers) {
+  return [...TEXT_FILES, ...(testers ? [PERMISSION_FILE] : []), ...(platform === 'macos' ? [] : [NAMES[platform]])];
+}
+/** What each kind of extra file does, in the words a refusal carries. Pure. */
+function extraWhy(rel, expectedPck) {
+  const base = rel.split('/').pop().toLowerCase();
+  if (base === 'override.cfg') return 'override.cfg makes the program load any script it names, so whoever adds it changes the program (Legal RL-320)';
+  if (base.endsWith('.pck') || base.endsWith('.zip')) return `a ${base.endsWith('.zip') ? 'zip' : 'pack'} beside the program can replace the game's data${expectedPck ? '' : ' (the one pack is inside the program)'} (Legal RL-320)`;
+  if (/\.(gd|gdc|gdscript|cs|dll|so|dylib|gdextension|bat|cmd|ps1|sh|vbs|js|exe|scpt)$/.test(base)) return 'it is a script or a program the package does not hold (Legal RL-320)';
+  return "it is not in the package's manifest";
+}
+/** The files of a package folder (`files`: paths with forward slashes, below the folder) that the manifest does not hold, each with why. Empty when the folder holds exactly what it should. A Mac app's own parts
+ *  (Info.plist, the executable, its pack, the signature, the icons) are the app's manifest; inside the app only a script, an override.cfg, a program or another pack is refused. Pure. */
+export function extraFileProblems(platform, files, o = {}) {
+  const ok = new Set(manifestOf(platform, o.testers === true || o.testers === undefined));
+  if (o.testers === false) ok.delete(PERMISSION_FILE);
+  const app = `${NAMES.macos}/Contents/`, appOk = ['Info.plist', 'PkgInfo', 'MacOS/Orb Combat EX', 'Resources/Orb Combat EX.pck'];
+  const out = [];
+  for (const f of files) {
+    if (ok.has(f)) continue;
+    if (platform === 'macos' && f.startsWith(app)) {
+      const inner = f.slice(app.length);
+      if (appOk.includes(inner) || inner.startsWith('_CodeSignature/') || /^Resources\/[^/]+\.icns$/.test(inner)) continue;
+      if (extraWhy(f, true) !== "it is not in the package's manifest") out.push(`${f} is in the app but not part of it: ${extraWhy(f, true)}`);
+      continue;
+    }
+    out.push(`${f} is in the package folder but not in its manifest: ${extraWhy(f, platform !== 'macos')}`);
+  }
+  return out;
+}
+
 /** Problems with an unpacked package folder (an array; empty when it holds). `o.commit` demands that commit; `o.locked` true/false demands the lock state; undefined does not check it. */
 export function verifyDir(platform, dir, o = {}) {
   const out = [];
@@ -413,6 +448,7 @@ export function verifyDir(platform, dir, o = {}) {
   if (!existsSync(dir)) return [`${dir} does not exist`];
   const files = walk(dir);
   const has = (f) => files.includes(f);
+  out.push(...extraFileProblems(platform, files, { testers: o.testers }));   // an added override.cfg, script or pack is refused (RL-320 (1))
   for (const f of ['README.txt', 'NOTICES.txt', 'build_info.json']) if (!has(f)) out.push(`${f} is missing from the package`);
   let info = null;
   if (has('build_info.json')) {
