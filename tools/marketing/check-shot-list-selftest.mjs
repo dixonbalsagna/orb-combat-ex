@@ -55,7 +55,7 @@ try {
   fails('an archive commit that is not a full hash', null, /full commit hash/, { entries: [entry({ source_commit: commit.slice(0, 8) })] });
   // the replay rule (A-MARKET-07)
   const local = (over = {}) => entry({ storage: 'local', file: 'homework/clips/beam.webm', sha256: 'a'.repeat(64), bytes: 1000, source_commit: 'f'.repeat(40), ...over });
-  write(list(), { entries: [local(), entry({ playable_now: false, reason: 'data' }), entry({ playable_now: true, matches_played: false })] });
+  write(list(), { entries: [local(), entry({ playable_now: false, reason: 'data', checked: '2026-12-01' }), entry({ playable_now: true, matches_played: false })] });
   r = run();
   check('a local file is recorded by checksum and size with no git read (no warning for a file git never held); an entry that no longer plays, with its reason, passes', r.status === 0 && /0 faults, 0 warnings/.test(r.stdout), r.stdout + r.stderr);
   fails('a local file with no checksum', null, /needs its sha256/, { entries: [local({ sha256: 'abc' })] });
@@ -64,6 +64,10 @@ try {
   fails('a local file made public', null, /public, but its shot is not/, { entries: [local({ public: true })] });
   fails('no longer plays, with no reason', null, /reason must say why/, { entries: [entry({ playable_now: false })] });
   fails('no longer plays, with a reason the game never gives', null, /reason must say why/, { entries: [entry({ playable_now: false, reason: 'it broke' })] });
+  fails('no longer plays, with no day it was tried', null, /checked must give the day/, { entries: [entry({ playable_now: false, reason: 'data' })] });
+  fails('a day that is no day', null, /checked must give the day/, { entries: [entry({ playable_now: false, reason: 'data', checked: '2026-02-31' })] });
+  fails('a day written another way', null, /checked must give the day/, { entries: [entry({ playable_now: false, reason: 'data', checked: '1 Dec 2026' })] });
+  fails('a bad day on an entry that still plays', null, /checked must be a day/, { entries: [entry({ playable_now: true, checked: 'yesterday' })] });
   fails('playable_now as a word', null, /playable_now must be true or false/, { entries: [entry({ playable_now: 'no' })] });
   const replay = (how) => (l) => { l.shots[0].how = { replay: 'x.json', command: 'node x', ...how }; };
   fails('a replay shot with no build', replay({ stand_in: 'city-launch' }), /no how\.build/);

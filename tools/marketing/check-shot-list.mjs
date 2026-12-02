@@ -2,7 +2,7 @@
 //   node tools/marketing/check-shot-list.mjs [project root, default the current folder]
 // Written by Community and Marketing (A2 job 14); kept by Tools. Exit 0 clean, 1 with one line a fault. Self-test: check-shot-list-selftest.mjs.
 // The replay rule (A-MARKET-07, docs/marketing/pending/shot-replay-rule/): an archive entry kept outside git says "storage": "local" (its checksum and size are recorded, nothing is read from git); an entry whose
-// replay no longer plays says "playable_now": false with "reason": intent, data or build; a replay shot names the build its replay plays on and the recipe shot that re-makes the moment, or what it waits for.
+// replay no longer plays says "playable_now": false with "reason": intent, data or build, and "checked": the day the replay was tried (YYYY-MM-DD); a replay shot names the build its replay plays on and the recipe shot that re-makes the moment, or what it waits for.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -21,6 +21,7 @@ const clips = json('tools/clips/clips.json');
 
 const REQUIRED = ['beam-struggle', 'city-launch', 'building-fall', 'transformation', 'planet-lap', 'lan-2v2'];
 const KINDS = ['clip', 'still'];
+const isDay = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s);   // a real day, not the 31st of a short month
 const REFUSALS = ['intent', 'data', 'build'];   // what sim/core/replay.gd refuses a replay for, before its first tick
 const ALWAYS = ['legal-asset-review', 'orb-approval'];
 
@@ -80,6 +81,8 @@ for (const e of archive.entries) {
   if (e.public !== false && !shot?.public.allowed) bad(`${at}: public, but its shot is not`);
   for (const k of ['playable_now', 'matches_played']) if (k in e && typeof e[k] !== 'boolean') bad(`${at}: ${k} must be true or false`);
   if (e.playable_now === false && !REFUSALS.includes(e.reason)) bad(`${at}: playable_now is false, so reason must say why: ${REFUSALS.join(', ')}`);
+  if (e.playable_now === false && !isDay(e.checked)) bad(`${at}: playable_now is false, so checked must give the day the replay was tried (YYYY-MM-DD)`);
+  if ('checked' in e && e.playable_now !== false && !isDay(e.checked)) bad(`${at}: checked must be a day (YYYY-MM-DD)`);
   if ('storage' in e && e.storage !== 'local') bad(`${at}: storage ${JSON.stringify(e.storage)} (leave it out for a file in git, or "local")`);
   if (!/^[0-9a-f]{40}$/.test(e.source_commit || '')) { bad(`${at}: source_commit must be a full commit hash`); continue; }
   if (e.storage === 'local') {   // the picture stays in a git-ignored folder (a clip showing fighters): the record is the checksum, the size and the commit
