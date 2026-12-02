@@ -57,6 +57,11 @@ export function profileRegexes() {
     new RegExp(`Users(?:${sl}+|%5[cC])${nm}`, 'g'),                   // Users\name with no drive, or percent-encoded
     // a path written as one folder name, every separator turned to a hyphen (the way Claude names a project's folder): C--Users-<name>-Documents-...; also written lower-case
     new RegExp(`(?<![A-Za-z0-9])[A-Za-z]--[Uu]sers-([^-${BS}${BS}/${BS}s"'<>|:*?\`]+)`, 'g'),
+    // a Linux or macOS home written as one folder name (/home/<name>/x as -home-<name>-x, the way Claude names a project's folder there). It starts a name: after a slash, a quote, a space, = ( : or the line's
+    // start, never inside a word (at-home-screen) or a --flag, and more of the path follows the account's name
+    new RegExp(`(?<=^|[${BS}s"'\`=(:/${BS}${BS}])-(?:home|Users)-([^-${BS}${BS}/${BS}s"'<>|:*?\`]+)(?=-)`, 'g'),
+    // the same home percent-encoded, as in a link or a query string
+    new RegExp(`%2[fF](?:home|Users)%2[fF]([^%${BS}${BS}/${BS}s"'<>|:*?\`&]+)`, 'g'),
     // a Windows path whose backslashes an escaping layer ate: C:Users<name>AppData...; the name ends where a profile's own folder begins
     new RegExp(`(?<![A-Za-z0-9])[A-Za-z]:[Uu]sers([A-Za-z0-9_.-]+?)(?=AppData|Documents|Desktop|Downloads|OneDrive|Pictures|Videos|Music|[^A-Za-z0-9_.-]|$)`, 'g'),
   ];

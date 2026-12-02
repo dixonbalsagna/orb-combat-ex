@@ -57,6 +57,21 @@ try {
   check('a word holding a name, the placeholders in the new shapes and look-alikes are not hits', rulesHit(r, 'profile-path', 'docs/n.md').length === 0, JSON.stringify(rulesHit(r, 'profile-path', 'docs/n.md').map((h) => h.line + ':' + h.excerpt)));
   rmSync(join(tmp, 'docs', 'n.md'));
 
+  // the Linux and macOS homes written as one folder name, and percent-encoded. Built from pieces, so this file holds none
+  const LX = `-ho${'me-'}${NM}-Documents-proj`, MC = `-Us${'ers-'}${NM}-Desktop-proj`, PE = `%2Fho${'me%2F'}${NM}%2Fproj`;
+  put('docs/h1.sh', `cd ~/.claude/projects/${LX}/memory\n`);
+  put('docs/h2.json', `{"dir": "${MC}"}\n`);
+  put('docs/h3.md', `file:///x?p=${PE}\n`);
+  put('docs/h4.txt', `${LX}\n`);
+  r = screen(tmp, rules);
+  const hm = rulesHit(r, 'profile-path');
+  check('a Linux or macOS home as one folder name, and percent-encoded, is found and never printed', ['docs/h1.sh', 'docs/h2.json', 'docs/h3.md', 'docs/h4.txt'].every((f) => hm.some((h) => h.file === f && h.severity === 'fail')) && !JSON.stringify(r.hits).includes(NM), JSON.stringify(hm.map((h) => h.file)));
+  for (const f of ['h1.sh', 'h2.json', 'h3.md', 'h4.txt']) rmSync(join(tmp, 'docs', f));
+  put('docs/m.md', ['an at-home-screen-saver and a take-me-home-now-button', 'the --home-dir-x flag and the -home- prefix alone', `projects/-ho${'me-'}runner-work-x and "-Us${'ers-'}<name>-x" and "-ho${'me-'}user-x"`, 'homework/Files and a splitshare page', `%2Fho${'me%2F'}runner%2Fx`].join('\n') + '\n');
+  r = screen(tmp, rules);
+  check('words with -home- inside them, a flag, placeholders and homework are not hits', rulesHit(r, 'profile-path', 'docs/m.md').length === 0, JSON.stringify(rulesHit(r, 'profile-path', 'docs/m.md').map((h) => h.line + ':' + h.excerpt)));
+  rmSync(join(tmp, 'docs', 'm.md'));
+
   // secrets
   put('docs/s1.txt', `token ${'gh' + 'p_'}${'A'.repeat(36)}\n`);
   put('docs/s2.txt', `${'AK' + 'IA'}${'B'.repeat(16)}\n`);
