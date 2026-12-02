@@ -3,7 +3,8 @@
 //   node hook-beam.mjs <scratch tree>
 // Words (the page's address, or FlashCapture.bw_words from the headless check): bwstage (6) P1's beam stage; bwanswer (1) P2's in the struggle; bwgap (3000) the pair's distance; bwalt (900) their height
 // over the higher ground; bwdy (600, flight only) how far P2 is lifted off the line once the beam has left, so it flies past untouched; bwtier (4); bwt (0.35) the beam's age, seconds, at the flight frame;
-// bwseg (0) the beam as a stream (setup beamSeg); bwhide (0) 1 hides BeamView at the frame (the same picture without the beams BeamView draws).
+// bwseg (0) the beam as a stream (setup beamSeg); bwhide (0) 1 hides BeamView at the frame (the same picture without the beams BeamView draws);
+// bwlayers (7) which of BeamView's three prisms are drawn at the frame, as bits: 1 the sheath, 2 the body, 4 the core (a layer left out is not drawn by any camera; the picture is staged, the cost is what is read).
 // The scene writes into the sim (positions held, hp, ki, tier), the same in every arm: it is staging, not play.
 import { readFileSync, writeFileSync } from 'node:fs';
 const root = process.argv[2];
@@ -110,6 +111,13 @@ func _bw_drive(struggle: bool, t: int, S: SimState) -> void:
 	if _bw_ready and _bwk("bwhide", 0.0) > 0.0:
 		for v in _bw_find():
 			v.visible = false
+	if _bw_ready:
+		var lm: int = int(_bwk("bwlayers", 7.0))
+		if lm != 7:
+			for v in _bw_find():
+				for slot in v._pool:
+					for j in range(slot.size()):
+						slot[j].layers = 1 if ((lm >> j) & 1) == 1 else 0
 
 
 func _bw_find() -> Array:

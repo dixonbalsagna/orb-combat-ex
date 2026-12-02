@@ -6,10 +6,21 @@ For Orb or Orb 2, once, before any friend gets the bench (Legal RL-319, conditio
 
 ## You need
 
-- A Steam Deck (or a Linux PC with a screen and a controller).
+- A Steam Deck. A Linux PC with a screen and a controller can check rows 1 to 9 (leave 10 and 11 blank), but **a PC run is not a Deck reading**: it can't say whether 30 are held on the Deck. Docked play (the Deck on a TV) is not part of this look.
+- When you add the bench to Steam, **leave the controller layout Steam gives it as it is** (its default), so rows 9 to 11 test the bench and not a layout someone changed.
 - The game's Linux package, `orb-combat-ex-linux-x86_64.tar.gz`, unpacked.
 - The bench, `orb-deck-bench.tar.gz`, unpacked **inside** the game folder.
 - In Desktop Mode: right-click `run-bench.sh`, **Add to Steam**. Then start it from Game Mode. (On a Linux PC without Steam, run `run-bench.sh`; rows 10 and 11 need Steam, so leave them blank there.)
+
+## Write down first (in your message; the bench doesn't record these)
+
+They change what the reading means. None is a name.
+
+1. Which Deck: the 7 inch screen (the first model, 60 Hz at most) or the 7.4 inch OLED screen (up to 90 Hz).
+2. The SteamOS version (Steam button, Settings, System).
+3. Plugged in or on battery.
+4. In Steam's quick menu (the "..." button), under Performance: the frame limit, the refresh rate, and whether the power limit (TDP limit) was changed from its default.
+5. Whether the Deck had just been playing something heavy (yes or no).
 
 ## Run 1: let it finish (about 10 minutes)
 
@@ -24,6 +35,8 @@ For Orb or Orb 2, once, before any friend gets the bench (Legal RL-319, conditio
 | 7 | Look in the bench folder. | No folder whose name starts with `work.` is left. | |
 
 **Keep this file** and send it to the team: it is the first real Deck reading. (The next runs overwrite it, so copy it out first.)
+
+**If you can, do run 1 a second time** (same settings, same day) and keep that file too. One file is one number; two files show how much a run varies, and without that a result near the line can't be called either way. (On a PC the same two runs can show the spread, but not a Deck's number.)
 
 ## Runs 2 to 4: stopping
 

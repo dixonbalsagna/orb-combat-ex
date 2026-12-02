@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+// Scratch trees for the second beam-width reading (Performance and Platform, 2026-12-01): the wide beams have landed (54bda7af), so "main without them" is made, not found. One commit, the same
+// scratch hooks and the beam trial on in data, and one of four variants per tree:
+//   off    the wide beams not drawn: VfxBeamWidth.on() returns false, so every beam keeps its old width (everything else of the landing stays)
+//   wide   the commit as it is
+//   cost   + docs/vfx/pending/beam-width-cost/apply.patch   (a wide beam works out only what shows)
+//   carry  + cost + docs/vfx/pending/carryon-look/apply.patch   (a beam's carry-on is seen and ends on a burst)
+// The names head and prev are look-cost/build.mjs's, which then imports and exports them (it keeps a tree that already has a project.godot):
+//   node docs/perf/tools/beam-width/prepare2.mjs --out <folder> --rev <commit> --head wide --prev off [--template <web template zip>]
+//   node docs/perf/tools/look-cost/build.mjs --out <folder> --rev <commit> --prev <commit>
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { applyRows, choose, loadList, LIST_FILE } from '../../../../tools/trial-switches.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = resolve(here, '..', '..', '..', '..');
+const argv = process.argv.slice(2);
+const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
+const OUT = opt('--out'), REV = opt('--rev'), TEMPLATE = opt('--template'), HEAD = opt('--head', 'wide'), PREV = opt('--prev', 'off');
+if (!OUT || !REV) { console.error('usage: prepare2.mjs --out <folder> --rev <commit> --head off|wide|cost|carry --prev off|wide|cost|carry [--template <zip>]'); process.exit(2); }
+const COST = 'docs/vfx/pending/beam-width-cost/apply.patch', CARRY = 'docs/vfx/pending/carryon-look/apply.patch';
+const VARIANTS = { off: { patches: [], off: true }, wide: { patches: [] }, cost: { patches: [COST] }, carry: { patches: [COST, CARRY] } };
+const out = resolve(OUT);
+const run = (cmd, args, cwd, what) => {
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', maxBuffer: 1 << 26 });
+  if (r.status !== 0) throw new Error(`${what}: ${r.stderr || r.stdout}`);
+  return r.stdout;
+};
+const full = run('git', ['rev-parse', REV], repo, 'rev-parse').trim();
+
+for (const [name, variant] of [['head', HEAD], ['prev', PREV]]) {
+  const v = VARIANTS[variant];
+  if (!v) throw new Error(`unknown variant ${variant}`);
+  const dir = join(out, name);
+  if (existsSync(join(dir, 'project.godot'))) { console.log(`${name}: already prepared, skipped`); continue; }
+  mkdirSync(dir, { recursive: true });
+  const r = spawnSync(`git -C "${repo}" -c core.autocrlf=false archive ${full} | tar -x`, { cwd: dir, shell: true, encoding: 'utf8' });
+  if (r.status) throw new Error('git archive failed: ' + r.stderr);
+  // each patch is applied one at a time, in the landing order, with the line endings the repo has
+  for (const p of v.patches) run('git', ['-c', 'core.autocrlf=false', '-c', 'core.eol=lf', 'apply', join(repo, p)], dir, `${name}: git apply ${p}`);
+  if (v.off) {
+    const f = join(dir, 'render', 'vfx', 'beam_width.gd'), t = readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+    const a = 'static func on(b) -> bool:\n\treturn b != null and float(b.sv) > 0.0 and float(b.hw) > 0.0';
+    if (!t.includes(a)) throw new Error('anchor missing: VfxBeamWidth.on');
+    writeFileSync(f, t.replace(a, 'static func on(b) -> bool:\n\treturn false   # SCRATCH (beam-width cost): the wide beams not drawn; the same code otherwise'));
+  }
+  const sha = v.patches.map((p) => run('git', ['hash-object', '--no-filters', join(repo, p)], repo, 'hash').trim().slice(0, 8));
+  for (const h of [join(here, '..', 'scratch-hooks', 'hook-perf.mjs'), join(here, '..', 'look-cost', 'hook-look.mjs'), join(here, 'hook-beam.mjs')]) process.stdout.write(run(process.execPath, [h, dir], dir, h));
+  const list = loadList(readFileSync(join(dir, LIST_FILE), 'utf8'));
+  if (list.problems.length) throw new Error(list.problems.join('; '));
+  for (const line of applyRows(dir, choose(list.rows, 'beam_trial'))) console.log(`${name}: ${line}`);
+  if (TEMPLATE) {
+    const ep = join(dir, 'export_presets.cfg'), t = readFileSync(ep, 'utf8');
+    if (!t.includes('custom_template/release=""')) throw new Error('the preset already names a release template');
+    writeFileSync(ep, t.replace('custom_template/release=""', 'custom_template/release="' + resolve(TEMPLATE).split('\\').join('/') + '"'));
+  }
+  writeFileSync(join(dir, 'LOOKCOST_REV.txt'), `${full}\nvariant ${variant}\nbeam_trial on\n${v.patches.map((p, i) => `${p} (blob ${sha[i]})`).join('\n')}\n`);
+  console.log(`${name}: prepared as ${variant}`);
+}

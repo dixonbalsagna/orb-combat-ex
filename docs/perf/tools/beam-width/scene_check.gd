@@ -25,13 +25,15 @@ func _run() -> void:
 	for seg in [0, 1]:   # matrix.mjs's own distances: the struggle needs the room for the answer to get out before the first front arrives
 		cases.append(["bwflight", {"bwgap": 3000, "bwseg": seg}])
 		cases.append(["bwstruggle", {"bwgap": 6000, "bwseg": seg}])
-	cases.append(["bwflight", {"bwgap": 3000, "bwseg": 0, "bwhide": 1}])   # the hidden arm: BeamView must stay hidden through the frame
+	cases.append(["bwflight", {"bwgap": 3000, "bwseg": 0, "bwlayers": 5}])   # the prisms left out: the body (bit 2) not drawn
+	cases.append(["bwflight", {"bwgap": 3000, "bwseg": 0, "bwt": 0.7}])   # the carry-on frame: the beam 0.7 s old
+	cases.append(["bwflight", {"bwgap": 3000, "bwseg": 0, "bwhide": 1}])   # the hidden arm: BeamView must stay hidden through the frame (last: the hidden view stays hidden for the cases after it in one run)
 	var only: String = ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.substr(7)
 	for c in cases:
-		var label: String = "%s gap %d %s%s" % [c[0], c[1].bwgap, "stream" if c[1].bwseg > 0 else "straight", " hidden" if c[1].has("bwhide") else ""]
+		var label: String = "%s gap %d %s%s%s%s" % [c[0], c[1].bwgap, "stream" if c[1].bwseg > 0 else "straight", " hidden" if c[1].has("bwhide") else "", " layers%d" % int(c[1].bwlayers) if c[1].has("bwlayers") else "", " t%.1f" % float(c[1].bwt) if c[1].has("bwt") else ""]
 		if only != "" and not label.contains(only):
 			continue
 		_one(label, c[0], c[1])

@@ -50,3 +50,23 @@ Build, day, system, processor, graphics and screen; loading times (first start a
 ## Build and hand over
 
 `node docs/perf/deck/build-deck-bench.mjs --out <folder>` makes `orb-deck-bench.tar.gz` (text files only; it keeps the executable bit). The Linux self-test runs in CI (`.github/workflows/deck-bench-selftest.yml`). Legal (RL-319): its own download, never inside the testers' package, made from a named commit.
+
+## Research's seven questions (2026-12-01)
+
+Research's `docs/research/deck-first-look-read.md` asked these of the kit. The kit's own text (`deck/kit/README.txt`) is unchanged: its words are Legal's (RL-319). The answers go into Orb's checklist (`deck-bench-first-look.md`), which is not the result file; a change to the result file is parked (`pending/deck-bench-state/`) and goes to Legal through the EP.
+
+| # | Answer |
+| --: | :-- |
+| 1 | **Record the state.** Done by hand, not by the bench: the checklist now has a "Write down first" block (which Deck, SteamOS version, charger or battery, frame limit and refresh rate, power limit changed, just used). The program can't read most of these reliably, and writing them in the file would be a new field for Legal. |
+| 2 | **Spread first.** The checklist asks for run 1 twice, the files kept apart. **I can't read the spread on Orb's PC**: the bench's frame times mean something only with a window, and Performance runs Godot headless only (the machine's rule). The kit is a shell script for the Linux program, so a Windows PC would need a launcher that isn't built. The spread therefore comes from the Deck's own two files. |
+| 3 | **The worst stretch.** The file has the slowest whole second but not when. A line for when it began is parked (needs Legal); it says which stretch, not what was on screen. |
+| 4 | **The cold start.** Godot's own shader cache is in the OS cache folder, which `run-bench.sh` points at the bench's folder (measured on Windows in `desktop-boot-2026-10-27.md`: `%APPDATA%\Godot\shader_cache`; Linux is by Godot's rule, **not checked on a Linux machine**). The graphics driver's cache is separate (Mesa: `$MESA_SHADER_CACHE_DIR`, else under `$XDG_CACHE_HOME`) and Steam may set the variable, so the first start may not be cold for it. A script patch is parked; the first Deck run is its test. **Correction to Research's note:** Steam's shader pre-caching was introduced for OpenGL and Vulkan games (2017), not Vulkan only. It serves what Valve has gathered for an app; nothing exists for a non-Steam shortcut, so the bench's first start is cold either way. A released game's position is not established. |
+| 5 | **What a PC run is worth.** In the checklist: a Linux PC run checks rows 1 to 9 and is not a Deck reading. |
+| 6 | **Default layout.** In the checklist: leave the layout Steam gives the shortcut as it is. |
+| 7 | **Docked play** is left out and the checklist says so. |
+
+The three Deck facts Research flagged from memory, checked on 2026-12-01 by web search:
+
+- **Text size:** Valve's Steamworks compatibility page sets 9 pixels as the minimum character height at 1280x800 and recommends 12. Confirmed (UI's and Accessibility's row, not the bench's).
+- **The two screens:** the first model is 7 inch, 1280x800, up to 60 Hz; the OLED model is 7.4 inch, 1280x800, up to 90 Hz. Confirmed. The refresh rate is a ceiling the game-refresh setting can lower, so the checklist asks for it.
+- **"One review found no throttling":** **not confirmed.** The reviews I could reach compare heat and fan noise (the OLED runs cooler) and the power limit setting (3 to 15 W) sets how much sustained performance is held back. I found no sustained-clock test for this game's kind of load. Treat "settings matter more than warmth" as unproven; the checklist asks for the power limit and the charger.

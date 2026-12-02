@@ -1,0 +1,2 @@
+Headless proof of the beam scenes on eed10810, four arms (off: wide beams not drawn, a scratch stand-in; wide: main; cost: + beam-width-cost; carry: + cost + carryon-look). Gameplay hashes match across arms in every case.
+The "layers5" and "t0.7" lines read drawn=[false] only because the hidden case, run before them in the same process, left the view hidden; run alone they read drawn=[true] with the same hash (647bbddf65b670e8, a4efca8b1a23013e). The check now runs the hidden case last.
