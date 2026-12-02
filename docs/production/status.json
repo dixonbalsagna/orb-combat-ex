@@ -499,8 +499,8 @@
     },
     "A-RENDER-08": {
       "status": "reported",
-      "ref": "fe559f74, 1cdfe064 (measured on the parked warm-up, not on main)",
-      "note": "Acceptance re-worded pairwise (EP, 2 December): the first use's frame and the one before cost no more than two median frames plus 4 ms. Meteor passes (+1.2 and +3.4 ms); clash pending."
+      "ref": "63b70ab0 (Rendering's clash reading); patches warm-clash-meteor (sha1 c1d60cd7) and inset-first-sweep (sha1 f1777004) are parked, to land after the combined gate",
+      "note": "Acceptance (EP, 2 December, either/or): the first use's frame, alone or together with the frame before it, costs no more than one median plus 4 ms, or two medians plus 4 ms; either holding is a pass. The clash and the meteor both pass on the parks, not on main."
     },
     "A-TOOLS-05": {
       "status": "reported",
