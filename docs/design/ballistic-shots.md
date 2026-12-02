@@ -313,8 +313,13 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
   - **The tower line: 10 bh** (`b.h <= 750` units on the building's own height, with a small tolerance; landmark houses count as houses). It was 8 (G) until World's count: there's no gap, and houses and towers overlap from 7 to 10 bh. At 8, 63 of 2,595 houses on planet 7 would still stop a lob. At 10, none do, and the lob clears 42 of 770 towers. The median tower is 17.5 bh, so most of the city still stops it. Anything taller stops the lob, as ruled above, and takes the burst. A flight over a 10 bh roof takes about 1.75 times as long.
   - **Not a higher `apexBh` everywhere:** that slows every lob, open ground included, to fix the ones over houses.
   - **The cost is honest:** a lob over a house flies higher and takes longer (about 1.6 times at an 8 bh roof). That's a lob, and it's still the skill shot over cover.
+  - **As built (Simulation, 2026-12-02): C.** "1 bh over the roof" has to mean over every roof's edge, not its top: houses fill most of the gap, so an arc peaking 1 bh over the roof's middle is still climbing at the near wall (0 of 13 sites landed). So:
+    - the arc passes 1 bh over every roof between;
+    - **its peak never rises above the tower line + `overRoofBh`, 11 bh above the ground.**
+    - Without the cap, a house beside the thrower makes a mortar (31 bh up, 4.3 s in the air). With it, **a house too close to the thrower stays cover,** which is what a wall you're pressed against should be.
+    - Flight is about 1.54 times median, 1.59 longest.
   - **Rows:**
-    - from the ground, a lob clears the roofs between at every site with nothing over the tower line between (all of them);
+    - from the ground, a lob lands at every site where an arc 1 bh over every roof fits under 11 bh (all of them), and the share of all sites is reported;
     - no lob passes a building over the tower line (0 cases);
     - flight time reported, median and longest.
   - Simulation builds it behind `ballistic_shots`.
