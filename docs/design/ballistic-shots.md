@@ -308,3 +308,13 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
 - **The cover doesn't last.** The lob bursts on the tower (`structures: true`), and enough of them bring it down. Hiding behind a city's tallest building costs the city that building. That's pillar 4, and it's the landscape answering back (pillar 6). For the villain it's menace.
 - **Not a peak that clears the tallest building:** over a city tower, the solved arc would rise many body heights and take seconds to land. That makes the lob both slower and certain, so a skill shot over cover becomes a sure hit over anything. It would also take the city out of ranged play.
 - **The attacker's answers to a fighter behind a tower** are what they always were: fly round or over it, close in, or blast the tower down.
+- **Re-ruled the same day (Simulation's check, `docs/sim/pending/lob-buildings/`): the lob rises over the roofs between, and towers still stop it.** Every building near the fight line is 3 bh or taller, so from the ground the lob cleared no house at all (0 of 33 sites). The ruling above assumed low cover it could clear, and there isn't any.
+  - **The peak is the higher of:** 3 bh above the higher end, as now, and **1 bh over the highest roof between the fighters that's no taller than the tower line.** On open ground nothing changes.
+  - **The tower line: 8 bh (G).** World confirms it from its building table, at the gap between houses and low blocks and the city's towers. Anything taller stops the lob, as ruled above, and takes the burst.
+  - **Not a higher `apexBh` everywhere:** that slows every lob, open ground included, to fix the ones over houses.
+  - **The cost is honest:** a lob over a house flies higher and takes longer (about 1.6 times at an 8 bh roof). That's a lob, and it's still the skill shot over cover.
+  - **Rows:**
+    - from the ground, a lob clears the roofs between at every site with nothing over the tower line between (all of them);
+    - no lob passes a building over the tower line (0 cases);
+    - flight time reported, median and longest.
+  - Simulation builds it behind `ballistic_shots`.
