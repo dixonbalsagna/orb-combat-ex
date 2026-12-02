@@ -148,6 +148,15 @@
       "public": { "allowed": false, "blocked_by": ["fighters-in-progress", "title", "legal-asset-review", "orb-approval", "flash-check", "player-consent"] }
     },
     {
+      "id": "first-match-desktop", "kind": "clip", "required_each_milestone": false,
+      "owner": "tools-pipeline", "mode": "computer-vs-computer", "scene": "ai",
+      "shows": "The exported desktop program's own computer match from the first launch, as it plays (the program, not the browser build).",
+      "how": { "waits_for": "A display route for the desktop program and a movie-maker try on the package (docs/marketing/pending/desktop-capture/README.md). The program cannot pose scenes; it plays its own match (--seed=N --bench)." },
+      "staged": false, "shows_fighters": true, "uses": ["archive"], "status": "needs-park",
+      "disclosure": "ai-line",
+      "public": { "allowed": false, "blocked_by": ["fighters-in-progress", "title", "legal-asset-review", "orb-approval", "flash-check"] }
+    },
+    {
       "id": "planet-maps", "kind": "still", "required_each_milestone": false,
       "owner": "world-environment", "mode": "no-match", "scene": null,
       "shows": "Flat maps of generated planets: biomes for four seeds. No fighters, no names.",
