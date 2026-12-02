@@ -587,7 +587,7 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 				for fl in open_fl:
 					if fl.v == v0 and fl.cls == "":
 						fl.cls = "other"   # launched again before any contact
-				var nf := {"v": v0, "stier": int(fs[int(e.target)].tier) if int(e.target) >= 0 and int(e.target) < 2 else int(fs[clampi(1 - v0, 0, 1)].tier), "cls": "", "pl": false, "bn": 0, "lip": 0, "tum": false, "kc": "", "endk": "", "tumSeen": false, "n": (int(e.n) if e.get("n") != null else -1), "je": null, "x0": 0.0, "hx0": false}
+				var nf := {"v": v0, "stier": int(fs[int(e.target)].tier) if int(e.target) >= 0 and int(e.target) < 2 else int(fs[clampi(1 - v0, 0, 1)].tier), "by": int(e.target) if int(e.target) >= 0 and int(e.target) < 2 else clampi(1 - v0, 0, 1), "ct1": 0, "bt": [], "cls": "", "pl": false, "bn": 0, "lip": 0, "tum": false, "kc": "", "endk": "", "tumSeen": false, "n": (int(e.n) if e.get("n") != null else -1), "je": null, "x0": 0.0, "hx0": false}
 				open_fl.append(nf)
 				last_fl[v0] = nf
 				new_fl.append(nf)
@@ -602,6 +602,10 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 					_kind(open_fl, bv, "bounce")
 					if last_fl[bv] != null:
 						last_fl[bv].bn += 1
+						var btier: int = int(fs[int(last_fl[bv].by)].tier)   # the sender's tier AT the contact (World's contact.gd reads him then)
+						last_fl[bv].bt.append(btier)
+						if int(last_fl[bv].ct1) == 0:
+							last_fl[bv].ct1 = btier
 			elif e.type == "land":
 				var lk: String = str(e.get("kind"))
 				_contact(rec, lift, last_fl, int(e.actor), e)
@@ -609,6 +613,8 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 					_land(open_fl, int(e.actor), "water")
 				else:
 					_kind(open_fl, int(e.actor), "slam" if lk == "slam" else ("stop" if lk == "stop" else "slide"))
+					if last_fl[int(e.actor)] != null and int(last_fl[int(e.actor)].ct1) == 0:
+						last_fl[int(e.actor)].ct1 = int(fs[int(last_fl[int(e.actor)].by)].tier)
 					if last_fl[int(e.actor)] != null:
 						last_fl[int(e.actor)].endk = "slam" if lk == "slam" else ("stop" if lk == "stop" else "slide")   # the journey is classed by how it ends (balance-targets 20, the landing ruling after World's build)
 			elif e.type == "left_ground":
@@ -1099,8 +1105,10 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 
 
 ## The first contact of the oldest open launch of victim v (balance-targets 18): one class per launch.
-## The 5c rows Game Design re-set (docs/design/wave1-balance-read.md section 7 item 7): one entry a launch, under its sender's tier. "over": it took more ground bounces (any surface but water) than
-## contact.json settle.perTier allows that tier; "first": its first ground contact's kind from World's events; "end": how its journey ended (World's journey_end), where it has one.
+## The 5c rows Game Design re-set (docs/design/wave1-balance-read.md section 7 item 7). Two groupings:
+##   "ct", by the sender's tier AT GROUND CONTACT (a fighter who tiers up mid-flight lands with his new power): the first ground contact's tier, or the tier at launch when the launch never touched
+##   the ground. The cap rows, 5c.bounced and the landing mix by tier (the slam tier row) read these. "over": a ground bounce (any surface but water) whose number in the journey passes contact.json settle.perTier at the tier of that contact.
+##   "tier", by the sender's tier at launch: how journeys ended.
 func _bounce5c(rec: Dictionary, fl: Dictionary, c: String) -> void:
 	if not rec.has("bounce5c"):
 		var cap: Array = []
@@ -1109,23 +1117,35 @@ func _bounce5c(rec: Dictionary, fl: Dictionary, c: String) -> void:
 			var j = JSON.parse_string(f.get_as_text())
 			if j is Dictionary and j.get("settle") is Dictionary:
 				cap = j.settle.get("perTier", [])
-		rec["bounce5c"] = {"cap": cap, "tier": {}}
-	var t: int = clampi(int(fl.get("stier", 1)), 1, 4)
-	var cap_t: int = int(rec.bounce5c.cap[t - 1]) if rec.bounce5c.cap.size() >= t else -1
-	var key: String = str(t)
+		rec["bounce5c"] = {"cap": cap, "tier": {}, "ct": {}}
+	var ct: String = str(clampi(int(fl.ct1) if int(fl.ct1) > 0 else int(fl.get("stier", 1)), 1, 4))
+	if not rec.bounce5c.ct.has(ct):
+		rec.bounce5c.ct[ct] = {"launches": 0, "contact": 0, "over": 0, "first": {}, "pl": 0, "bounced": 0, "land": {}}
+	var k: Dictionary = rec.bounce5c.ct[ct]
+	k.launches += 1
+	if str(fl.kc) != "":
+		k.contact += 1
+		k.first[fl.kc] = int(k.first.get(fl.kc, 0)) + 1
+	var n: int = 0
+	var over: bool = false
+	for bt in fl.bt:
+		n += 1
+		var t_: int = clampi(int(bt), 1, 4)
+		if rec.bounce5c.cap.size() >= t_ and n > int(rec.bounce5c.cap[t_ - 1]):
+			over = true
+	if over:
+		k.over += 1
+	if fl.pl:
+		k.pl += 1
+		if int(fl.bn) > 0:
+			k.bounced += 1
+		var lc: String = "slide" if c == "slideShort" else c   # the landing class as the mix counts it (a short slide is a slide)
+		k.land[lc] = int(k.land.get(lc, 0)) + 1
+	var key: String = str(clampi(int(fl.get("stier", 1)), 1, 4))
 	if not rec.bounce5c.tier.has(key):
-		rec.bounce5c.tier[key] = {"launches": 0, "contact": 0, "bounces": 0, "over": 0, "first": {}, "end": {}, "land": {}}
+		rec.bounce5c.tier[key] = {"launches": 0, "end": {}}
 	var e: Dictionary = rec.bounce5c.tier[key]
 	e.launches += 1
-	if fl.pl:   # the landing class as the mix counts it (planner launches; a short slide is a slide), by the sender's tier
-		var lc: String = "slide" if c == "slideShort" else c
-		e.land[lc] = int(e.land.get(lc, 0)) + 1
-	if str(fl.kc) != "":
-		e.contact += 1
-		e.first[fl.kc] = int(e.first.get(fl.kc, 0)) + 1
-	e.bounces += int(fl.bn)
-	if cap_t >= 0 and int(fl.bn) > cap_t:
-		e.over += 1
 	if fl.je != null:
 		e.end[str(fl.je.end)] = int(e.end.get(str(fl.je.end), 0)) + 1
 
