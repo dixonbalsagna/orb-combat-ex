@@ -75,6 +75,10 @@ for (const [re, what] of [[/^build: /m, 'the build'], [/^system: /m, 'the system
   [/^READ 40 within reach: (YES|NO|CAN'T TELL)/m, 'the 40 read'], [/== second start/, 'the second start']]) ok(re.test(text), `the file has ${what}`);
 ok(!/STOPPED|\(unfinished/.test(text), 'nothing in the file says it stopped');
 ok((text.match(/^loading, launch to the menu on screen/gm) || []).length === 2, 'both starts timed their launch');
+// RL-336's two lines: match time only, and yes or no about the bench's own cache folder
+ok((text.match(/^slowest second began at match time \d+:[0-5]\d$/gm) || []).length === 2, 'both passes say when their slowest second began, as a match time');
+const caches = [...text.matchAll(/^bench shader cache folder empty at the start: (yes|no)$/gm)].map((m) => m[1]);
+ok(caches.length === 2 && caches[0] === 'yes', `both starts say whether the bench's cache folder was empty, the first yes (${caches.join(', ')})`);
 const private_ = [homedir(), fwd(homedir()), userInfo().username, hostname(), fwd(work), work].filter((s) => s && s.length > 2);
 const leaked = private_.filter((s) => text.toLowerCase().includes(s.toLowerCase()));
 ok(leaked.length === 0, 'no user name, machine name or folder path in the file');

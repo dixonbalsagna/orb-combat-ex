@@ -41,6 +41,10 @@ printf '[autoload]\n\nOcxBench="*%s"\n' "$script" > "$work/override.cfg"
 
 # the bench's own data folder: your settings, saves and caches are not read or written
 export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+# the graphics driver keeps its own shader cache (Mesa: MESA_SHADER_CACHE_DIR if set, else under XDG_CACHE_HOME); Steam may set it for what it starts. Point it at the bench's cache too, so a first start
+# is not read from a cache an earlier run filled, and the player's own cache is neither read nor filled (Legal RL-336)
+unset MESA_GLSL_CACHE_DIR
+export MESA_SHADER_CACHE_DIR="$XDG_CACHE_HOME"
 mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
 
 extra=""
@@ -48,9 +52,11 @@ extra=""
 rm -f "$out"
 
 run_once() {   # $1 = full or load
+	# what the bench's OWN cache folder holds as this start begins (only inside the work folder; yes or no, no names): RL-336
+	if [ -z "$(find "$XDG_CACHE_HOME" -type f 2>/dev/null | head -n 1)" ]; then empty=yes; else empty=no; fi
 	now=$(date +%s%3N)
 	# shellcheck disable=SC2086
-	${ORB_BENCH_LAUNCH:-} "$prog" -- --ocx-bench "--ocx-pass=$1" "--ocx-out=$out_arg" "--ocx-done=$done_arg" "--ocx-launched=$now" $extra > "$work/$1.log" 2>&1
+	${ORB_BENCH_LAUNCH:-} "$prog" -- --ocx-bench "--ocx-pass=$1" "--ocx-out=$out_arg" "--ocx-done=$done_arg" "--ocx-launched=$now" "--ocx-cache-empty=$empty" $extra > "$work/$1.log" 2>&1
 	code=$?
 	echo "the $1 run ended with code $code"
 	return $code

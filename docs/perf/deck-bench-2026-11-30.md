@@ -16,6 +16,8 @@ Unpacks `orb-deck-bench` inside the game folder, starts it in Game Mode (through
 
 ## What the file holds
 
+Two lines were added on 2026-12-01 (Legal RL-336): when each pass's slowest second began, as a time inside the match (`slowest second began at match time M:SS`), and, at each start, whether the bench's own cache folder held anything (`bench shader cache folder empty at the start: yes/no`; the launcher looks only inside its work folder). **Neither is proof of a cold start, and neither is published as one.**
+
 Build, day, system, processor, graphics and screen; loading times (first start and a later start: launch to menu, Start to loaded, Start to control, a new match); then a seeded computer-against-computer match (seed 12345) twice: as played (up to 5 minutes), and its first 2 minutes with screen sync off. Frame times, share of slow frames, slowest second, game speed, quality levels. No names, accounts or paths; about 2.5 KB.
 
 ## Can "30 held, 40 as the aim" be judged from it?

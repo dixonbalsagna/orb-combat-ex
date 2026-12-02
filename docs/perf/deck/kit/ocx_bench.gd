@@ -3,7 +3,7 @@ extends Node
 ## game or in the player's folder is changed. Without --ocx-bench on the command line this node removes itself and the game is the game.
 ## It never presses anything on the flashing-effects warning: the person reads it and presses Start themself. It reads the game through the nodes the game already has and writes ONE text file with no
 ## personal data (no names, no paths): the build, the device (OS, processor, graphics, screen), loading times and frame times.
-## User arguments: --ocx-bench --ocx-out=<file> --ocx-done=<file> --ocx-launched=<unix ms> --ocx-pass=full|load [--ocx-selftest]
+## User arguments: --ocx-bench --ocx-out=<file> --ocx-done=<file> --ocx-launched=<unix ms> --ocx-pass=full|load --ocx-cache-empty=yes|no [--ocx-selftest]
 ## --ocx-done is written only when the first run finishes whole: run-bench.sh starts the game a second time only if it is there (RL-319 (4): choosing Quit never reopens it).
 ## --ocx-selftest only works headless (nothing is drawn, so there is no warning to show and no frame to judge): short matches, no menu.
 
@@ -22,6 +22,7 @@ const OVER_40: float = 25.5
 var on: bool = false
 var selftest: bool = false
 var only_load: bool = false
+var cache_empty: String = ""      # yes or no from the launcher: was the bench's own cache folder empty as this start began (RL-336)
 var out_path: String = ""
 var done_path: String = ""
 var _finished: bool = false        # both passes of the first run are in the file
@@ -37,6 +38,7 @@ var _loaded_s: float = -1.0
 var _menu_shown_s: float = -1.0
 var _last_us: int = 0
 var _dts := PackedFloat64Array()
+var _at := PackedFloat64Array()    # the match tick of each frame in _dts
 var _draws := PackedFloat64Array()
 var _gpu := PackedFloat64Array()
 var _cpu := PackedFloat64Array()
@@ -66,6 +68,7 @@ func _ready() -> void:
 	done_path = String(args.get("ocx-done", ""))
 	launched_ms = float(args.get("ocx-launched", "0"))
 	only_load = String(args.get("ocx-pass", "full")) == "load"
+	cache_empty = String(args.get("ocx-cache-empty", ""))
 	selftest = args.has("ocx-selftest") and DisplayServer.get_name() == "headless"
 	_header()
 
@@ -84,6 +87,7 @@ func _header() -> void:
 	if only_load:
 		lines.append("")
 		lines.append("== second start (the same data folder: a later start) ==")
+		_cache_line()
 		return
 	var info: Dictionary = {}
 	if FileAccess.file_exists("res://build_info.json"):
@@ -100,6 +104,13 @@ func _header() -> void:
 	lines.append("fixed processor job: %.0f ms (smaller is faster)" % _job())
 	lines.append("")
 	lines.append("== first start (an empty data folder: a first start) ==")
+	_cache_line()
+
+
+## Only what the launcher saw in the bench's own folder, yes or no (RL-336). It is not proof of a cold start and is never published as one.
+func _cache_line() -> void:
+	if cache_empty == "yes" or cache_empty == "no":
+		lines.append("bench shader cache folder empty at the start: %s" % cache_empty)
 
 
 ## The old-PC kit's fixed float64 job (docs/perf/oldpc/kit/oldpc_sim.gd), the same on every PC.
@@ -294,6 +305,7 @@ func _begin_bench() -> void:
 
 func _start_record(kind: String) -> void:
 	_dts.clear()
+	_at.clear()
 	_draws.clear()
 	_gpu.clear()
 	_cpu.clear()
@@ -326,6 +338,7 @@ func _stage_record(dt: float) -> void:
 		_was_paused = false
 		return   # the frame that spans the pause is not a frame of the match
 	_dts.append(dt)
+	_at.append(float(host.ticks))
 	var rid: RID = get_viewport().get_viewport_rid()
 	_cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu())
 	_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
@@ -383,12 +396,15 @@ func _report(play: bool) -> void:
 		over50 += 1 if x > 50.0 else 0
 	# the fewest frames in any whole second
 	var worst_s: float = 1e9
+	var worst_a: int = 0   # the first frame of that second
 	var a: int = 0
 	var span: float = 0.0
 	for b in range(n):
 		span += _dts[b]
 		while span > 1000.0 and a < b:
-			worst_s = minf(worst_s, float(b - a))
+			if float(b - a) < worst_s:
+				worst_s = float(b - a)
+				worst_a = a
 			span -= _dts[a]
 			a += 1
 	if worst_s > 1e8:
@@ -404,6 +420,9 @@ func _report(play: bool) -> void:
 	lines.append("frame ms: %s" % _spread(_dts))
 	lines.append("frames missing 30 a second (over %.0f ms): %.2f%%; missing 40 (over %.1f ms): %.2f%%; over 50 ms: %d" % [OVER_30, 100.0 * over30 / maxf(1, n), OVER_40, 100.0 * over40 / maxf(1, n), over50])
 	lines.append("slowest whole second: %.0f frames; game speed %.2f of real time; pauses %d" % [worst_s, speed, _pauses])
+	if n > 0:   # match time only, never a clock time or a date (RL-336)
+		var at_s: int = int(_at[worst_a] / 60.0)
+		lines.append("slowest second began at match time %d:%02d" % [at_s / 60, at_s % 60])
 	var render_gpu: bool = Array(_gpu).max() != null and float(Array(_gpu).max()) > 0.0
 	lines.append("render processor ms: %s" % _spread(_cpu))
 	lines.append("render graphics ms: %s" % (_spread(_gpu) if render_gpu else "not reported by this driver"))
