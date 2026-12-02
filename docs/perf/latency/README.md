@@ -21,7 +21,7 @@ The operating system, the pad's own polling and the driver (before the game sees
 
 ## Windowed, for a person (not run by Performance: the machine's rule is headless only)
 
-The same file prints the extra lines (`frame_post_draw`) when it finds a display. A person starts the program as the Deck kit does and sends the file. Before this goes to a friend: the result holds only today's fields (Legal, RL-319), so the new fields (the stage lines above) go to Legal first; and it is its own download, never inside the testers' package. For Orb's own PC, the EP can allow one short windowed run.
+The same file prints the extra lines (`frame_post_draw`) when it finds a display. A person starts the program as the Deck kit does and sends the file. Before this goes to a friend: the result holds only today's fields (Legal, RL-319), so the new fields (the stage lines above) go to Legal first; and it is its own download, never inside the testers' package. **Ruling (EP, 2026-12-01):** no windowed run on Orb's PC while Orb is away; whether to allow one is Orb's call. Until then the drawn half is a by-hand row for a person on a PC or a Deck, and any new result line goes to Legal through the EP.
 
 ## Commands
 

@@ -38,6 +38,17 @@ They change what the reading means. None is a name.
 
 **If you can, do run 1 a second time** (same settings, same day) and keep that file too. One file is one number; two files show how much a run varies, and without that a result near the line can't be called either way. (On a PC the same two runs can show the spread, but not a Deck's number.)
 
+## Sound (Audio and Music; optional, after run 1, about 5 minutes)
+
+Start the game from Game Mode (not the bench, which asks you to press nothing), choose **Against the computer**, and let the match play. These four rows are for that (`docs/audio/desktop-sound.md`).
+
+| # | Do | Look for | Yes / No |
+| --: | :-- | :-- | :-- |
+| S1 | Listen through the Deck's own speakers for a minute. | Hits, a beam and the wind come out of the speakers. Nothing crackles or stutters. | |
+| S2 | Plug in headphones (or pair Bluetooth ones) in the middle of the match. | The sound moves to them and carries on; nothing loud and sudden. | |
+| S3 | Press the Deck's volume buttons. | The sound gets louder and quieter; at the lowest it is silent. | |
+| S4 | Put the Deck to sleep for a minute and wake it. | The sound comes back. | |
+
 ## Runs 2 to 4: stopping
 
 After each, **wait 30 seconds**. Nothing may open again.
