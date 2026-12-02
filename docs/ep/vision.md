@@ -1985,3 +1985,10 @@ Still open: the sound question (the ten-minute listen), the deletion promise, Or
 > lift the block.
 
 (Recorded as: players combine hair, colour and aura freely; Legal's whole-look check stays on what the team ships or shows: presets, default fighters, marketing, store pages, anything named. RL-332.)
+
+**Orb (2026-12-01 evening, to the EP, with a still of the toy's hair strip; the EP's restatement confirmed with "yes, send it to the stand-in"; a sentence on the token reset is left out of this public file):**
+> the way hair works is almost perfect, what I'd like to see is each step adding to the previous. so the base looks good, then spikes are higher, thats good. at level 2, the raised spikes should carry over, and 'sweep to one side' should modify them and stack, so the high spikes become swept. hair color changes should be unlockables, certain upgrades to transformations could carry unlockable hair customization.
+
+> I'm really impressed with the character toy so far, I would really like more features explored, deeper campaign mechanics, and I'd really like it to be shareable so I can send the file to a couple of my close friends for their feedback.
+
+(Also asked: a big overhaul of the toy, upgrading every feature and adding more customization, with the stand-in in a specialist role. Recorded as: hair levels stack, each level's change laid on the level before; hair colours and options are unlockables earned through transformation upgrades, with a preview switch that opens everything; one offline file Orb can send to close friends, AI disclosure on its first screen, feedback exported by the friend.)
