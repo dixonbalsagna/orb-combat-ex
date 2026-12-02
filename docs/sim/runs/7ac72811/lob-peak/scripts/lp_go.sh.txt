@@ -1,0 +1,21 @@
+#!/bin/sh
+# lp_go.sh <scratchpad> <step...>: lob-peak on tree w4b (s472 as built + the beamseg re-cut + lob-buildings + lob-peak). One Godot job at a time,
+# below normal, fresh data each.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; shift; O="$NS/lpo"; mkdir -p "$O"
+run() {   # name args...
+  n="$1"; shift
+  rm -rf "${NS:?}/lpdata_$n"
+  s=$(date +%s); ( cd "$NS/w4b" && ORB_RUN_DATA="$NS/lpdata_$n" timeout 3600 bash tools/godot-run.sh --headless --path . "$@" ) > "$O/$n.txt" 2>&1
+  echo "$n: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/$n.txt"); $(grep -E 'check\(s\) failed|FAIL|PASS|ok:|passed' "$O/$n.txt" | tail -1 | cut -c1-150)"
+}
+for step in "$@"; do
+  case "$step" in
+    imp) run imp --import ;;
+    fast) ( cd "$NS/w4b" && python -I "$NS/kick/lp_fast.py" . ) && run fast --script res://sim/core/tools/lb_probe.gd; rm -f "$NS/w4b/sim/core/tools/lb_probe.gd"
+          grep -h "^ok\|^FAIL\|^ballistic: lob\|SCRIPT ERROR\|ERROR" "$O/fast.txt" | cut -c1-600 ;;
+    full) run full --script res://sim/core/tools/ballistic_check.gd ;;
+  esac
+done
+echo "lp go done"

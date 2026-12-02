@@ -1,0 +1,24 @@
+#!/bin/sh
+# lp_gates.sh <scratchpad>: lob-peak's gates on w4b (s472 as built + the beamseg re-cut + lob-buildings + lob-peak): the determinism lint, the
+# load split, ballistic_check, parity against window 4b's golden (the switch off), and Netcode's trial rows as CI runs them (rollback seed 2,
+# 900 ticks; desync --seeds=auto, 720 ticks). One Godot job at a time, below normal, a fresh data folder each.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; O="$NS/lpo/gates"; mkdir -p "$O"
+cd "$NS/w4b" || exit 1
+case "$(pwd -P)" in */scratchpad/w4b) ;; *) echo refusing; exit 1 ;; esac
+one() {   # tag args...
+  n="$1"; shift
+  rm -rf "${NS:?}/lpdata_g_$n"
+  s=$(date +%s); ORB_RUN_DATA="$NS/lpdata_g_$n" timeout 3600 node tools/gate.mjs -- bash tools/godot-run.sh --headless --path . "$@" > "$O/$n.txt" 2>&1
+  echo "$n: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/$n.txt"); ok $(grep -c '^ *ok' "$O/$n.txt"), FAIL $(grep -c '^ *FAIL' "$O/$n.txt"); $(grep -v '^$\|^WARNING\|^   at' "$O/$n.txt" | tail -1 | cut -c1-200)"
+}
+node tools/lint-determinism.mjs > "$O/lint.txt" 2>&1; echo "lint: exit $?; $(tail -1 "$O/lint.txt" | cut -c1-160)"
+node tools/validate.js > "$O/validate.txt" 2>&1; echo "validate: exit $?; $(tail -1 "$O/validate.txt" | cut -c1-160)"
+one load_split --script res://sim/core/tools/load_split.gd
+one ballistic --script res://sim/core/tools/ballistic_check.gd
+one parity --script res://sim/core/tools/parity.gd
+grep -n "golden check" "$O/parity.txt" | tail -1 | cut -c1-200
+one rollback --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+one desync --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan,p120
+echo "lp gates done"

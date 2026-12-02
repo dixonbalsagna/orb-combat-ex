@@ -1,0 +1,9 @@
+"""lp_fast.py <tree>: a scratch copy of ballistic_check, lb_probe.gd, that runs only _measureK, _row6Buildings and _row6Peak (Simulation, never shipped)."""
+import sys
+t = sys.argv[1] + "/sim/core/tools/"
+s = open(t + "ballistic_check.gd", encoding="utf-8", newline="").read()
+a = s.index("\t_measureK()\n\t_row2()")
+b = s.index("\t_row8()\n") + len("\t_row8()\n")
+s = s[:a] + "\t_measureK()\n\t_row6Buildings()\n\t_row6Peak()\n" + s[b:]
+open(t + "lb_probe.gd", "w", encoding="utf-8", newline="").write(s)
+print("lb_probe.gd written (lob-peak)")

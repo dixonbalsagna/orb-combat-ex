@@ -1,0 +1,18 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ballistic model forced on; turn rates: bolt 3, arc 3, charged 2 degrees a tick; leadShare 0.70; lob apex 225; crater full energy 0.8789
+the power model is on on the arena; flight growth 2.305; overFlat bolt 1.25, arc 1.25, charged 1.55 (the bolt 72.9 units a tick at level 0); seekLife arrival plus life
+ok    0: a placed target is where the script puts him, at its velocity, when the shots step (step damping 0.88794, 0.88794; worst error 0.000000)
+ballistic: lob over buildings: 96 buildings in reach of the plane; flying 2.5 bh up, 33 sites; a low one: around building 6 at 27435 (292 wide), 2 between them, the highest roof 3.0 bh above the feet; the arc 0.6 bh above the closest roof, its peak 5.7 bh above the higher foot; a tower: around building 0 at 23841 (300 wide), 1 between them, the highest roof 37.5 bh above the feet; the arc -35.0 bh above the closest roof, its peak 3.5 bh above the higher foot
+ballistic: lob over buildings (reported): a lob clears every building between them at 12 of 33 sites with the fighters on the ground, at 12 of 33 with them 2.5 bh up
+ok    6: flying 2.5 bh up over a town, a bolt fired at him stops on a building between them (it ended 'building' on building 6)
+ok    6: a lob from the same place clears the 2 building(s) between them (the highest roof 3.0 bh above their feet, 5.5 above the ground; the arc 0.6 bh above the closest roof, its touch allowed for) and lands on him (it ended 'hit' after 105 ticks)
+ok    6: a tower whose roof is 37.5 bh above their feet, 34.0 bh above the lob's peak, stops the lob on its face (it ended 'building' on building 0, 34.6 bh below the roof)
+ballistic: lob over the roofs: tower line 10.0 bh (b.h), 1.0 bh over the roofs; the ground sites: 33, of them 14 with nothing over the line between (11 fit under the cap, 3 capped), 19 with a building over it; 19 tower sites 2.5 bh up
+ballistic: lob over the roofs (reported): from the ground it lands at 12 of all 33 ground sites (36%); the capped ones end: 1 'building', 101 'building', 111 'hit'
+ballistic: lob over the roofs, the flight (reported): it rises at 11 of the 11 sites that fit; against the old peak the median 1.57 times, the longest 1.77; the highest roof between, 5.6 bh above the feet, 127 ticks against 81; a roof on the tower line, both on level ground, 1.87 times
+ok    6: from the ground, a lob lands on him at every site where an arc 1 bh over every roof fits under the cap, passing half a body height or more over each: 11 of 11
+ok    6: no lob passes a building over the tower line: 0 of 38 sites (34 ended on a tower; all ended: { "a tower": 34, "a house": 4 })
+
+ballistic_check: passed (6 checks)
+BALLISTIC: 0 check(s) failed

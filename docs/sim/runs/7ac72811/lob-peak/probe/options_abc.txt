@@ -1,0 +1,15 @@
+site  A: top, lowest over an edge, flight | B: top, flight | C: capped?
+   6    6.0 bh, -1.08 bh, 1.40x |   9.2 bh, 1.74x | capped
+  92    6.1 bh, -0.07 bh, 1.43x |   7.4 bh, 1.57x | fits
+  93    6.1 bh, -0.18 bh, 1.43x |   7.6 bh, 1.59x | fits
+  94    5.2 bh, -0.53 bh, 1.32x |   9.4 bh, 1.77x | capped
+ 101    4.9 bh, -2.80 bh, 1.27x |  30.8 bh, 3.20x | capped
+ 102    5.6 bh, -0.39 bh, 1.36x |   7.4 bh, 1.57x | fits
+ 103    5.6 bh, -0.20 bh, 1.36x |   7.1 bh, 1.54x | fits
+ 104    4.7 bh, -0.48 bh, 1.26x |   6.9 bh, 1.52x | fits
+ 105    4.7 bh, -0.35 bh, 1.26x |   6.6 bh, 1.48x | fits
+ 110    5.0 bh, -0.45 bh, 1.29x |   7.2 bh, 1.54x | fits
+ 111    5.0 bh, -1.66 bh, 1.29x |  10.7 bh, 1.89x | capped
+ 112    5.3 bh, -0.99 bh, 1.33x |   8.5 bh, 1.68x | capped
+ 113    5.3 bh, -0.28 bh, 1.33x |   7.0 bh, 1.53x | fits
+B: flight median 1.57, longest 3.20; C (cap 9 bh): 8 of 13 fit, median 1.54, longest 1.59

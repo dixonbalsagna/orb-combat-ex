@@ -1,0 +1,33 @@
+"""lp_options.py <as_ruled_sites.txt>: options A, B and C for the lob over the roofs, from the 13 ground sites' geometry (the GEOM lines the
+as-ruled build printed: each site's span, the two ends' chest heights, and each building between with its footprint's edges, touch included,
+and its roof). A: the peak 1 bh over the highest roof; B: the arc 1 bh over every roof edge; C: B capped at 8 + 1 bh over the ground (the
+tower line then; Game Design's pick, built with the line at 10). Continuous arcs, g 1,000. Scratch tool (Simulation)."""
+import math, sys
+G = 1000.0; BH = 75.0; OVER = 75.0; APEX = 225.0; CHEST = 40.0; LINE = 8 * 75.0
+def k_of(T, y0, y1, D):
+    return ((math.sqrt(T - y0) + math.sqrt(T - y1)) / D) ** 2
+def T_of(k, y0, y1, D):
+    a = (y1 - y0) / D; return y0 + (a + k * D) ** 2 / (4 * k)
+def tt(T, y0, y1): return math.sqrt(2 * (T - y0) / G) + math.sqrt(2 * (T - y1) / G)
+def y_at(s, k, y0, y1, D): return y0 + (y1 - y0) * s / D + k * s * (D - s)
+print("site  A: top, lowest over an edge, flight | B: top, flight | C: capped?")
+bs, cs = [], []
+for l in open(sys.argv[1], encoding="utf-8"):
+    if not l.startswith("GEOM"): continue
+    head, rest = l.split("|"); h = head.split()
+    D = float(h[3]); y0 = float(h[5]); y1 = float(h[7]); b = rest.split()
+    blds = [(float(b[i + 1]), float(b[i + 2]), float(b[i + 3])) for i in range(0, len(b), 4)]
+    if D < 0: D = -D; blds = [(-hi, -lo, r) for (lo, hi, r) in blds]
+    T0 = max(y0, y1) + APEX
+    TA = max(T0, max(r for (_, _, r) in blds) + OVER); kA = k_of(TA, y0, y1, D)
+    low = min(y_at(min(max(s, 1.0), D - 1.0), kA, y0, y1, D) - r for (lo, hi, r) in blds for s in (lo, hi))
+    k = k_of(T0, y0, y1, D)
+    for (lo, hi, r) in blds:
+        for s in (lo, hi):
+            s = min(max(s, 1.0), D - 1.0); k = max(k, (r + OVER - (y0 + (y1 - y0) * s / D)) / (s * (D - s)))
+    TB = T_of(k, y0, y1, D); cap = max(y0, y1) - CHEST + LINE + OVER
+    bs.append(tt(TB, y0, y1) / tt(T0, y0, y1))
+    if TB <= cap: cs.append(bs[-1])
+    print("%4s  %5.1f bh, %+5.2f bh, %.2fx | %5.1f bh, %.2fx | %s" % (h[1], (TA - y0) / BH, low / BH, tt(TA, y0, y1) / tt(T0, y0, y1), (TB - y0) / BH, bs[-1], "fits" if TB <= cap else "capped"))
+bs.sort(); cs.sort()
+print("B: flight median %.2f, longest %.2f; C (cap 9 bh): %d of %d fit, median %.2f, longest %.2f" % (bs[len(bs) // 2], bs[-1], len(cs), len(bs), cs[len(cs) // 2], cs[-1]))

@@ -1,0 +1,33 @@
+extends SceneTree
+## Scratch probe (Simulation, never shipped): planet 7's buildings by kind against the lob's tower line (b.h, 750 units), for the tolerance.
+
+func _initialize() -> void:
+	_go.call_deferred()
+
+func _go() -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 41, {"p1": false, "p2": false}, {"intro": false})
+	var n: Dictionary = {}
+	var near750: Array = []
+	for b in S.buildings:
+		var k: String = String(b.kind)
+		if not n.has(k):
+			n[k] = [0, 0, 0, 0.0]   # count, over 750 + 0.5, at most 750 + 0.5, the tallest at most 750 + 0.5
+		n[k][0] += 1
+		if float(b.h) > 750.5:
+			n[k][1] += 1
+		else:
+			n[k][2] += 1
+			n[k][3] = maxf(float(n[k][3]), float(b.h))
+		if absf(float(b.h) - 750.0) < 2.0:
+			near750.append("%s %.9f" % [k, float(b.h)])
+	print("LINE buildings %d: %s" % [S.buildings.size(), str(n)])
+	print("LINE within 2 units of 750: %d; %s" % [near750.size(), ", ".join(near750.slice(0, 12))])
+	var dists: Dictionary = {}
+	for b in S.buildings:
+		var d: String = "%.6f" % (float(b.h) - 750.0)
+		if absf(float(b.h) - 750.0) < 2.0:
+			dists[d] = int(dists.get(d, 0)) + 1
+	print("LINE distinct offsets from 750 within 2 units: %s" % str(dists))
+	SimCore.dispose(S)
+	quit(0)
