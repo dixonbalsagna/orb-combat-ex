@@ -376,3 +376,15 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
     - If Medium with the switches on passes 60%, it comes back to me. That would be level play, not the fighter's number.
     - It lands with L4 300, and both shorten matches, so QA checks Medium off's p10 stays at 300 s or more. If it doesn't, L4 goes back to 275 and this stays.
   - **Owners:** Narrative's file (`data/fighters/PROTAGONIST/fighter.json`), one grant line, parked by Combat. Simulation re-certifies the golden.
+
+**7. QA's 5c rows after GW1a (2026-12-02; World's trace, `docs/world/runs/bounce-5c/`): both rows re-set, no lever.** Both drifts come from my two rulings that landed together on 20 November: the one energy model, and `contact.json` `settle` (Orb's "digs or stops"). They're the rulings working, not faults.
+- **(1) `5c.bounces`: re-set.** `settle` caps ground bounces at 0, 0, 1 and 1 by tier, so about one a bounced journey is what was ruled. The 1.2 to 2.0 band was written for the old quota.
+  - **The new row:** ground bounces never exceed `settle`'s cap for the sender's tier (0 cases), and bounces a bounced journey (any surface) are 1.0 to 1.3 (G).
+- **(2) `5c.firstContacts`: accepted, and the row is re-set by tier.** "Digs or stops" is about how a journey *ends*, not what it touches first. A power arrival at tiers 3 and 4 may take its one bounce first and then dig. That's pillar 4, the heavy hit bouncing off the planet.
+  - **The new row:**
+    - at tiers 1 and 2, no first contact is a ground bounce (0 cases);
+    - every journey ends dug in or stopped, never on a bounce past the cap (0 cases);
+    - the skid, bounce and slam mix is reported by tier, with no band on the ratio.
+  - **Not the skid-band lever:** tuning `contact.json`'s skid bands to restore a ratio would aim the one physics model at a count, not at a feel Orb named.
+  - **Pre-set:** World's skid-band lever (golden, window 5 or later) comes in only if tiers 1 and 2 show ground-bounce first contacts.
+- **QA's rows that change:** `5c.bounces` (the cap row plus 1.0 to 1.3) and `5c.firstContacts` (the three tier rows above). The untraced drift from 1.88 before GW1a isn't chased: the rows are now set from the rulings, not from the old tree.
