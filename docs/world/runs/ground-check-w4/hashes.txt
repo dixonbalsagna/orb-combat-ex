@@ -1,0 +1,40 @@
+== main 50cb39e2
+planet7/2400 522bf9c73084100c
+planet3/1200 5cb9b7b3eb82b54a
+planet25/4800 6019f8078b14fd7c
+planet11/2400 ac095f95f0e77652
+handmade eae18812bc446261
+turn n=1 b76414d235362c67
+
+== W4 tree (s472b)
+planet7/2400 a259bd057d1067d0
+planet3/1200 a4bdbed56e386e8c
+planet25/4800 e3b4d654ee845d41
+planet11/2400 2d43bf2ff5991c36
+handmade 94328d900f43c46d
+turn n=1 b3e342af336c91a6
+
+== W4, wearPerDamage back to 275
+planet7/2400 64bd4a057b7ccab5
+planet3/1200 60be06d5fcce7a5d
+planet25/4800 d31a1ad4af289d31
+planet11/2400 751ac72f5d092312
+handmade 8167459030f48e57
+turn n=1 b3e342af336c91a6
+
+== W4, dmgMul back to 0.95
+planet7/2400 fcd470c73312e3ae
+planet3/1200 cdab3fb3df4ff1c1
+planet25/4800 cc018087271fea0d
+planet11/2400 588387951926e0a6
+handmade c023101292386a44
+turn n=1 b76414d235362c67
+
+== W4, both back
+planet7/2400 522bf9c73084100c
+planet3/1200 5cb9b7b3eb82b54a
+planet25/4800 6019f8078b14fd7c
+planet11/2400 ac095f95f0e77652
+handmade eae18812bc446261
+turn n=1 b76414d235362c67
+

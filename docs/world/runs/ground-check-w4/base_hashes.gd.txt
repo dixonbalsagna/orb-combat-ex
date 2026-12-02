@@ -1,0 +1,48 @@
+extends SceneTree
+
+# Scratch (World): ground_check.gd's six pinned hashes, printed. Same set-ups, same order, same pins.
+
+
+func run(setup: Dictionary, ticks: int) -> String:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1, {}, setup)
+	for t in range(ticks):
+		SimCore.step(S)
+	var h: String = str(SimHash.stateHash(S).gameplay)
+	SimCore.dispose(S)
+	return h
+
+
+func turn_match() -> String:
+	var Se := SimCore.createSim()
+	var setup: Dictionary = {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false}
+	SimCore.newMatch(Se, 1, {}, setup)
+	for t in range(30):
+		SimCore.step(Se)
+	Se.T = 100.0
+	var mid: float = 0.5 * (Se.fighters[0].x + Se.fighters[1].x)
+	if not WorldEpoch.ask(Se, "t", mid, 1, 0).is_empty():
+		WorldEpoch.choose(Se, 3)
+		Se.epoch.next.k = 100000
+		var warmG: int = 0
+		while WorldEpoch.warmAngles(Se).size() < Se.epoch.warm.size() and warmG < 100:
+			WorldEpoch.tick(Se, false)
+			warmG += 1
+		WorldEpoch.tick(Se, true)
+	for t in range(60):
+		SimCore.step(Se)
+	return "n=%d %s" % [int(Se.epoch.n), str(SimHash.stateHash(Se).gameplay)]
+
+
+func _init() -> void:
+	WorldPin.shipped()
+	WorldPin.arena()
+	WorldGround.dataErrors()
+	WorldClimate.data()
+	print("planet7/2400 ", run({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false}, 180))
+	print("planet3/1200 ", run({"planet": 3, "touch": 5, "arena": {"cols": 1200}, "intro": false}, 180))
+	print("planet25/4800 ", run({"planet": 25, "touch": 2, "arena": {"cols": 4800}, "intro": false}, 120))
+	print("planet11/2400 ", run({"planet": 11, "touch": 9, "arena": {"cols": 2400}, "intro": false}, 180))
+	print("handmade ", run({"intro": false}, 180))
+	print("turn ", turn_match())
+	quit()
