@@ -28,6 +28,7 @@
 // Owner-private only, scratch copy only, like --feature (the two can be given together). After each export every row of the list is read back out of the built program's own data: the ones asked for must
 // be on and all the others off. The record and build_info.json name them.
 //   node tools/desktop-local-build.mjs --trial
+// THE DEVELOPER KEYS are not a trial row (they never land on main): Orb's own build takes them by name, --trial --feature dev_keys=on. A testers' package refuses --feature, and its check refuses packed dev keys.
 // Godot runs at below-normal priority and headless (no window). Node built-ins, git, tar and PowerShell only.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

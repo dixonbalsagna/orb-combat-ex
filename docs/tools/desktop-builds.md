@@ -156,6 +156,8 @@ An added `override.cfg` (which makes the program load any script it names), a pa
 
 ## Orb's trial build (2026-11-28)
 
-    node tools/desktop-local-build.mjs --trial
+    node tools/desktop-local-build.mjs --trial --feature dev_keys=on
+
+**The developer keys are not a trial row** (since 2026-12-01): the list holds only switches meant to land on main, and the keys never will (Accessibility C15, M3). Add `--feature dev_keys=on` to Orb's own build when they are wanted; leave it out and the build has none. A testers' package takes no `--feature`, and its check refuses a program whose own data has the keys on.
 
 Builds the owner-private pair with every switch of `tools/trial-switches.json` on (name some to turn on only those: `--trial split_line_choice`). A trial switch is a value in a data file that is off on main and on in Orb's build; its row is added by whoever lands the switch, in the same change. After each export the rows are read out of the built program's own data: those asked for must be on, all others off, and the build fails otherwise. The record says `NOT EXACTLY MAIN`, `build_info.json` holds `trial`, and the files go to `homework/Files/desktop/<commit8>-ORB-PRIVATE-switches/`. Refused for testers. `node tools/trial-switches.mjs --list` shows the rows; `--check` (in CI) fails when a row no longer fits the tree and notes one main has turned on.

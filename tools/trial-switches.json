@@ -1,5 +1,5 @@
 {
-  "_about": "The trial switches of Orb's trial build: switches that are off on main and on in the build Orb plays (node tools/desktop-local-build.mjs --trial). Owner-private only; a testers' package is always exactly main. One row a switch: id, what it is in plain words, owner, and the data key it flips: file (under data/, ui/data/ or audio/data/), path, from (main's value), to (the trial's value); `more` for further keys of the same switch ({path, from, to, file?}); `needs` for rows that must be on with it. A switch has to be a value in a data file: the build reads it back out of the built program, and a constant inside a script cannot be read there. Add a row in the same change that lands the switch; take it out when main turns it on (tools/trial-switches.mjs --check says so). Check: node tools/trial-switches.mjs --check.",
+  "_about": "The developer keys are NOT a row: they never land on main (Accessibility C15 and M3); Orb's own build takes them with --feature dev_keys=on. The trial switches of Orb's trial build: switches that are off on main and on in the build Orb plays (node tools/desktop-local-build.mjs --trial). Owner-private only; a testers' package is always exactly main. One row a switch: id, what it is in plain words, owner, and the data key it flips: file (under data/, ui/data/ or audio/data/), path, from (main's value), to (the trial's value); `more` for further keys of the same switch ({path, from, to, file?}); `needs` for rows that must be on with it. A switch has to be a value in a data file: the build reads it back out of the built program, and a constant inside a script cannot be read there. Add a row in the same change that lands the switch; take it out when main turns it on (tools/trial-switches.mjs --check says so). Check: node tools/trial-switches.mjs --check.",
   "rows": [
     {
       "id": "brawl_hits",
@@ -82,15 +82,6 @@
       "from": false,
       "to": true,
       "needs": ["ballistic_shots"]
-    },
-    {
-      "id": "dev_keys",
-      "what": "the developer keys (N a new match, T and Y hand a fighter to or from the computer, F2 to F4 and F6 to F11, the Alt flash keys): live in Orb's trial build; off on main's release exports, so off in the testers' package and on the site; a dev run (the editor, a debug export) always has them. Under Reduce flashing the ones that change what flashes do nothing either way",
-      "owner": "Rendering (render/core/main.gd; Accessibility's G20 checklist, C15 and M3)",
-      "file": "ui/data/features.json",
-      "path": ["features", "dev_keys"],
-      "from": false,
-      "to": true
     },
     {
       "id": "beam_segments",

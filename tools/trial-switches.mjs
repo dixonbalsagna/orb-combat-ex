@@ -11,8 +11,9 @@ import { verifyPack } from './preview/pck-verify.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
 export const LIST_FILE = 'tools/trial-switches.json';
-/** Never a trial switch: they keep a build safe or say who it is for. */
-export const FIXED = ['lock_reduce_flashing', 'reduce_flashing', 'capture_hook', 'testers_package'];
+/** Never a trial switch: they keep a build safe or say who it is for, or (dev_keys) they are never meant to land: the list holds only rows that will. Orb's own build takes the developer keys with
+ *  desktop-local-build's --feature dev_keys=on. */
+export const FIXED = ['lock_reduce_flashing', 'reduce_flashing', 'capture_hook', 'testers_package', 'dev_keys'];
 
 const dataFile = (f) => typeof f === 'string' && /^(data|ui\/data|audio\/data)\/[A-Za-z0-9_./-]+\.json$/.test(f) && !f.includes('..');
 
