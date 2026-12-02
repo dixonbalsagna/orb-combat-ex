@@ -1,7 +1,7 @@
 // "Make my report folder": gathers a LAN play-test's replays, reports and logs, films a clip of each report, and zips the lot for homework (Tools, 2026-11-08; docs/tools/lan-report.md).
 //
 //   node tools/preview/lan-report.mjs [--from <folder> ...] [--out <folder>] [--builds <folder>] [--no-clips] [--clip-limit 1200] [--force] [--dry]
-//   node tools/preview/lan-report.mjs --write-cmd <folder>      writes "Make my report folder.cmd" (CRLF) into that folder; the shortcut points at this repository's copy of the tool
+//   node tools/preview/lan-report.mjs --write-cmd <folder>      writes the portable report launcher into that folder (tools/make-report.mjs, A-TOOLS-05: no path of this repository; clips are made here afterwards)
 //
 // Looks (recursively, three folders deep) in each --from folder (default: the folder the shortcut sits in, then the user's Downloads) for what a LAN match leaves:
 //   lan-<commit8>-<main|old>-<yyyymmdd-hhmmss>-<over|pause|quit|report>.json  (Netcode's saved\ files: the match's replay with its marks, frames and net), lan-log-*.txt (the exe's ping and step counts), orb-first-play-*.json (a web black box)
@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync, spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { reportMarks, commitOf, pcOf, groupMarks } from './lan-clip.mjs';
+import { writeLauncher } from '../make-report.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../..');
@@ -77,24 +78,6 @@ export function readmeText({ stamp, files, clips, skipped }) {
   return L.join('\r\n') + '\r\n';
 }
 
-export function cmdText(repo) {
-  const tool = join(repo, 'tools', 'preview', 'lan-report.mjs').replace(/\//g, '\\');
-  return [
-    '@echo off',
-    'title Orb Combat EX - make my report folder',
-    'rem Run this on the MAIN PC, with the game closed on both PCs. Copy the old PC\'s saved folder and its lan-log file over first (a USB stick is fine): put them in this folder or in Downloads.',
-    'rem It never changes or deletes your files: it copies them, films a clip of each report, and zips the lot into homework\\Files\\reports. Nothing is sent anywhere.',
-    'echo.',
-    'echo Make my report folder: close the game on BOTH PCs first.',
-    'echo The clips are for your own screen only: do not share or post them.',
-    'echo.',
-    `node "${tool}" --from "%~dp0." --from "%USERPROFILE%\\Downloads"`,   // "%~dp0." not "%~dp0": a path ending in a backslash would swallow the closing quote
-    'echo.',
-    'pause',
-    '',
-  ].join('\r\n');
-}
-
 function matchOpen() {
   const r = spawnSync('tasklist', ['/FO', 'CSV', '/NH'], { encoding: 'utf8', timeout: 20000, windowsHide: true });
   if (r.status !== 0) return null;
@@ -135,9 +118,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const opt = (n, d) => { const v = all(n); return v.length ? v[v.length - 1] : d; };
   const wc = opt('--write-cmd', null);
   if (wc) {
-    mkdirSync(resolve(wc), { recursive: true });
-    writeFileSync(join(resolve(wc), 'Make my report folder.cmd'), cmdText(REPO));
-    console.log(`wrote ${join(resolve(wc), 'Make my report folder.cmd')}`);
+    writeLauncher(resolve(wc));
+    console.log('wrote the report launcher ("Make my report.cmd" and make-my-report.sh) with the files it runs; clips are made afterwards with this tool, from the files in its zip');
     process.exit(0);
   }
   const froms = (all('--from').length ? all('--from') : [process.cwd(), join(homedir(), 'Downloads')]).map((f) => resolve(f.replace(/[\\/]+$/, '')));

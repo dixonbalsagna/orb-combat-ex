@@ -136,6 +136,8 @@ jobs:
         run: node tools/crash/crash-check-selftest.mjs
       - name: Report scan self-test (the size limit and the scan for folder paths, names, emails and addresses; path job 14)
         run: node tools/report-scan-selftest.mjs
+      - name: Make-report self-test (one press makes one clean zip; the launcher runs with no repository)
+        run: node tools/make-report-selftest.mjs
       # The copy of the kept builds and play files to a second place (docs/tools/backup.md; A-TOOLS-09): node and temporary folders only
       - name: Backup tool self-test (the copy, a second run, verify, the restore and its refusal)
         run: node tools/backup-kept-selftest.mjs

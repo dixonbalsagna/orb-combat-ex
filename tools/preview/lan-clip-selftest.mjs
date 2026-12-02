@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { rowOf, rowsFromInputs, pictureTicks, stripFor } from './lan-strip.mjs';
 import { planWindow, html, reportMarks, commitOf, groupMarks, scrubPath, homeOf, homeFor } from './lan-clip.mjs';
-import { findFiles, keptBuildFor, readmeText, cmdText, newestPerPc, clipJobs, SAVED } from './lan-report.mjs';
+import { findFiles, keptBuildFor, readmeText, newestPerPc, clipJobs, SAVED } from './lan-report.mjs';
 
 const HERE = resolve(fileURLToPath(new URL('.', import.meta.url)));
 let bad = 0, n = 0;
@@ -80,8 +80,8 @@ ok(SAVED.test('lan-1931a0f8-old-20261108-215900-pause.json') && !SAVED.test('lan
 ok(SAVED.test('lan-1931a0f8-main-20261109-100000-report-2.json') && SAVED.test('lan-1931a0f8-main-20261109-100000-report-13.json') && !SAVED.test('lan-1931a0f8-main-20261109-100000-report-x.json') && !SAVED.test('lan-1931a0f8-main-20261109-100000-report--2.json'), 'the saved file name pattern takes a -<n> suffix and nothing else after the reason');
 eq(newestPerPc(['lan-1931a0f8-main-20261109-100000-report.json', 'lan-1931a0f8-main-20261109-100000-report-2.json'].map((name) => ({ name }))).map((f) => f.name), ['lan-1931a0f8-main-20261109-100000-report-2.json'], 'two saves in one second: the "-2" one is filmed');
 eq(newestPerPc(['lan-1931a0f8-main-20261109-100000-report-9.json', 'lan-1931a0f8-main-20261109-100000-report-10.json', 'lan-1931a0f8-main-20261109-095959-quit.json'].map((name) => ({ name }))).map((f) => f.name), ['lan-1931a0f8-main-20261109-100000-report-10.json'], 'the suffix compares as a number (10 after 9), and an earlier second never wins');
-ok(!/flash/i.test(cmdText('C:/x/Breakers-Like')) && !/flash/i.test(readmeText({ stamp: 'S', files: { saved: [], replays: [], logs: [] }, clips: [], skipped: [] })), 'no flashing talk in the shortcut or the report folder\'s README (Orb\'s standing rule); the clips line says own screen only') ;
-ok(readmeText({ stamp: 'S', files: { saved: [], replays: [], logs: [] }, clips: [], skipped: [] }).includes('The clips are for your own screen only: don\'t share or post them.') && cmdText('C:/x/Breakers-Like').includes('do not share or post them'), 'the plain own-screen line is in both');
+ok(!/flash/i.test(readmeText({ stamp: 'S', files: { saved: [], replays: [], logs: [] }, clips: [], skipped: [] })), 'no flashing talk in the shortcut or the report folder\'s README (Orb\'s standing rule); the clips line says own screen only') ;
+ok(readmeText({ stamp: 'S', files: { saved: [], replays: [], logs: [] }, clips: [], skipped: [] }).includes('The clips are for your own screen only: don\'t share or post them.'), 'the plain own-screen line is in the README');
 eq(planWindow({ replay: { ticks: 5000 } }).at, 5000, 'no report tick: the last tick');
 eq(planWindow({ replay: { ticks: 1000 }, reportTicks: [900] }).to, 1000, 'the window ends with the match');
 eq(planWindow({ replay: { ticks: 800 }, reportTicks: [100] }).from, 1, 'the window starts at 1 at the earliest');
@@ -94,11 +94,7 @@ eq(planWindow({ replay: { ticks: 5000 }, reportTicks: [100] }, { tick: 4000, slo
 eq(scrubPath('C:\\Users\\someone\\Downloads\\x.json'), 'C:/Users/<user>/Downloads/x.json', 'a record path carries no account name');
 eq(scrubPath('C:\\Users\\someone/Downloads/x.json'), 'C:/Users/<user>/Downloads/x.json', 'mixed slashes too');
 eq(scrubPath(join(HERE, '..', '..', 'homework', 'Files', 'builds', 'a', 'web')).startsWith('homework/'), true, 'a path inside the repository is made relative to it');
-// 6. the shortcut: CRLF, quoted trailing dot, no bare "%~dp0" quote trap
-const cmd = cmdText('C:/x/Breakers-Like');
-ok(cmd.includes('\r\n') && !/[^\r]\n/.test(cmd), 'cmd is CRLF throughout');
-ok(cmd.includes('"%~dp0."') && !cmd.includes('"%~dp0"'), 'the folder argument ends in a dot, not a backslash');
-ok(cmd.includes('lan-report.mjs') && cmd.includes('pause'), 'cmd runs the tool and pauses');
+// 6. the shortcut is make-report's now (tools/make-report-selftest.mjs checks it)
 // 7. finder, kept builds, readme
 const tmp = mkdtempSync(join(tmpdir(), 'lan-selftest-'));
 try {
@@ -140,7 +136,7 @@ try {
   ok(r.status === 3 && /Nothing to gather/.test(r.stderr), 'an empty folder says so and changes nothing');
   ok(!existsSync(join(tmp, 'reports')), 'and makes no folder');
   r = spawnSync(node, [join(HERE, 'lan-report.mjs'), '--write-cmd', join(tmp, 'cmd')], { encoding: 'utf8', timeout: 60000 });
-  ok(r.status === 0 && existsSync(join(tmp, 'cmd', 'Make my report folder.cmd')) && readFileSync(join(tmp, 'cmd', 'Make my report folder.cmd'), 'utf8').includes('\r\n'), '--write-cmd writes the shortcut with CRLF');
+  ok(r.status === 0 && existsSync(join(tmp, 'cmd', 'Make my report.cmd')) && existsSync(join(tmp, 'cmd', 'make-report.mjs')) && !readFileSync(join(tmp, 'cmd', 'Make my report.cmd'), 'utf8').includes('lan-report'), '--write-cmd writes the portable launcher');
   // a full run with --no-clips: folder, readme, zip, and the originals untouched
   r = spawnSync(node, [join(HERE, 'lan-report.mjs'), '--from', lan, '--out', join(tmp, 'reports2'), '--no-clips', '--force'], { encoding: 'utf8', timeout: 180000 });
   ok(r.status === 0 && /Report folder:/.test(r.stdout), `a run with no clips makes the folder (${r.stdout.trim().slice(-160)})`);

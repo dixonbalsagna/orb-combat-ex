@@ -6,8 +6,8 @@ Three pieces of mine; Netcode saves the replay and the "report this" record, UI 
 |---|---|
 | `tools/preview/lan-strip.mjs` | Decodes a replay's recorded intents (`inputs` entries `[tick, slot, low, high, word2?]`, intent version 4: `SimIntent.pack` and `pack2`) into the clip kit's strip rows, so a native LAN match, which has no browser pad log, still gets a button strip. |
 | `tools/preview/lan-clip.mjs` | Plays a report's replay through `blackbox-clip.mjs` (the replay path, the guarded launcher) from about 30 s before the report to 2 s after, and writes a player page with the strip drawn **under** the picture, in a canvas of its own (nothing covers a fighter). |
-| `tools/preview/lan-report.mjs` | "Make my report folder": gathers the LAN files, films a clip of each report, zips the lot. `--write-cmd <folder>` writes `Make my report folder.cmd` (CRLF) into a LAN folder. |
-| `tools/preview/lan-clip-selftest.mjs` | 71 checks, node only, no browser: the decode of every intent bit, hold and null entries, the window, the finder, the shortcut text, the refusals. |
+| `tools/preview/lan-report.mjs` | Gathers the LAN files, films a clip of each report, zips the lot (the team's own, on Orb's PC). `--write-cmd <folder>` writes the portable report launcher (`docs/tools/make-report.md`) into a LAN folder. |
+| `tools/preview/lan-clip-selftest.mjs` | 93 checks, node only, no browser: the decode of every intent bit, hold and null entries, the window, the finder, the launcher it writes, the refusals. |
 
 ## The file shape (agreed with Netcode through the EP, 2026-11-08; replaces my draft)
 
@@ -23,7 +23,7 @@ What my tools read: `replay` (`ticks`, `inputs`, and what the page needs to star
 node tools/preview/lan-clip.mjs --file <report.json> --dir homework/Files/builds/orb-first-play-<commit8>-<key8>/web --out <folder> [--tick N] [--slot N] [--every 6] [--width 960 --height 540]
 node tools/preview/lan-report.mjs [--from <folder> ...] [--no-clips] [--dry]
 ```
-`Make my report folder.cmd`: double-click on the main PC, with the game closed on both PCs and the old PC's files copied over (a USB stick). It looks in its own folder and Downloads, takes the files of the newest 12 hours, copies (never moves or deletes), films each report from the kept web build of its commit, and writes `homework/Files/reports/orb-lan-report-<time>/` (reports, replays, logs, clips, README.txt) and a `.zip` beside. Nothing is sent anywhere; the README says the folder stays on Orb's PC and says the clips are for the player's own screen only (don't share or post them).
+Since 2026-12-01 the double-click file in a LAN folder is the portable one (`docs/tools/make-report.md`): it makes one small zip and films nothing. Clips are made afterwards: `node tools/preview/lan-report.mjs --from <folder holding the zip's files>` looks in each `--from` folder (default: the folder it is run in, then Downloads), takes the files of the newest 12 hours, copies (never moves or deletes), films each report from the kept web build of its commit, and writes `homework/Files/reports/orb-lan-report-<time>/` and a `.zip` beside. Nothing is sent anywhere; the README there says the clips are for the player's own screen only (don't share or post them).
 
 ## Rules it keeps
 Chrome only through `blackbox-clip.mjs`'s launcher (time limit, below-normal, CPU cap, this session's name in the profile), one clip at a time, a 20-minute limit a clip (`--clip-limit`); it refuses to run while `orb-combat-lan.exe` is running (`--force` skips); a commit with no kept web build gives no clip and a line in the README, never a failure; with no clip the folder is still complete.
@@ -31,7 +31,7 @@ Chrome only through `blackbox-clip.mjs`'s launcher (time limit, below-normal, CP
 ## Proven, and not yet
 - **Proven (2026-11-08):** the intent decode against `SimIntent.pack` and `pack2` (85 selftest checks, node only); the whole chain on a COPY of Orb's real 18,503-tick replay (given a report mark at tick 2,500 and Netcode's file name): the clip tool played it on build 1931a0f8's web folder (321 pictures, window 700 to 2620, about 5 minutes below-normal), the strip drew Y and B as "tap" with the left stick where it was, and the zip (18.8 MB, README, `saved`, `logs`, `clips`) was made with the original untouched. The player page carries its strip inside itself because a page opened from disk cannot fetch a neighbouring file.
 - **Not proven:** a real LAN save: none exists yet. The first one decides whether a field name differs from the agreed shape here (`KINDS`/`SAVED` in `lan-report.mjs`, `reportMarks`/`commitOf`/`pcOf` in `lan-clip.mjs`). A match recorded by the native exe plays on the web page only if both read intent version 4 and the same data hash; the clip says so when the page refuses it.
-- **Where the shortcut goes:** `Make my report folder.cmd` must sit in the LAN folder (it looks beside itself, where `saved` is, then in Downloads). A sample is in `docs/tools/shortcuts/`; it names this repository's tool by absolute path, so it is for Orb's main PC only. `node tools/preview/lan-report.mjs --write-cmd <LAN folder>` writes it; whoever builds the LAN folder (Netcode's handover) should run that.
+- **Where the launcher goes:** `node tools/preview/lan-report.mjs --write-cmd <LAN folder>` writes it into the LAN folder (it looks beside itself, where `saved` is, and in the game's own reports folder); whoever builds the LAN folder should run that. It names no path of this repository. The old sample in `docs/tools/shortcuts/` (git-ignored) is dead.
 
 ## Solo saves and the save's own build (A-CODE-03 / A-NET-05, 2026-11-14, with the park in `docs/tools/pending/code-03/`)
 
