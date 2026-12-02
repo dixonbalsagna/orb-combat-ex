@@ -50,6 +50,15 @@ export function logsUnder(dir) {
   return out.sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
 
+/** The game's own data folders under a stand-in home: every app_userdata (Windows appdata/Godot/app_userdata, Linux xdg/godot/app_userdata). The rest of that home is not the game's: userdataEnv
+ *  hard-links the export templates into it (since 2026-11-28), and scanning them failed row 7 on the Linux runner with four "size" findings (run 46830754863). */
+export function gameDataFolders(home) {
+  const out = [];
+  const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { if (!e.isDirectory() || e.name === 'export_templates') continue; const p = join(d, e.name); if (e.name === 'app_userdata') out.push(p); else walk(p); } };
+  if (existsSync(home)) walk(home);
+  return out;
+}
+
 /** Reads what a crashed run left. `logs` as from logsUnder, `exit` the program's exit code (null when the harness stopped it). Pure.
  *  => { died, logged, saysWhy, versionLine, lines } */
 export function readCrash({ logs, exit }) {
@@ -123,8 +132,10 @@ async function main() {
     const reports = join(home);
     const picked = (function find(d) { if (!existsSync(d)) return false; for (const n of readdirSync(d)) { const f = join(d, n); if (statSync(f).isDirectory()) { if (/reports$/.test(f) && readdirSync(f).some((m) => /\.log$/i.test(m) || /log/i.test(m))) return true; if (find(f)) return true; } } return false; })(reports);
     row('6 the report folder picks the log up', a.includes('--expect-report') ? picked : (picked ? true : null), picked ? 'a log is in user://reports' : 'nothing in user://reports (UI\'s report folder does not copy logs yet: waiting for a grant)');
-    const sc = scanPaths([home], { names: machineNames() });
-    row('7 the logs pass the report scan (no folder path, no account or PC name, under the size limit)', sc.findings.length === 0, `${sc.files.length} file(s) scanned, ${sc.findings.length} finding(s)${sc.findings.length ? ': ' + [...new Set(sc.findings.map((f) => f.rule))].join(', ') : ''}`);
+    const folders = gameDataFolders(home);
+    const sc = scanPaths(folders, { names: machineNames() });
+    // nothing to scan is a failure, not a pass; a finding names its file (never the matched text), so the next failure says what it was
+    row('7 the logs pass the report scan (no folder path, no account or PC name, under the size limit)', folders.length > 0 && sc.files.length > 0 && sc.findings.length === 0, `${sc.files.length} file(s) scanned in the game's data folder, ${sc.findings.length} finding(s)${sc.findings.length ? ': ' + [...new Set(sc.findings.map((f) => `${f.file.split(/[\\/]/).pop()} ${f.rule}`))].slice(0, 6).join(', ') : ''}`);
     void crashLog;
   } catch (e) { row('the test could not run', false, e.message); }
   finally { if (!a.includes('--keep')) { try { rmSync(scratch, { recursive: true, force: true }); } catch { /* left */ } } }
