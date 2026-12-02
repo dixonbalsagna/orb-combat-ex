@@ -16,7 +16,8 @@ The Windows program, build 0.1.2 8da9da50 (the owner's trial build, its switches
 
 - **Every one of the 144 presses changed the game's state.**
 - **Guard and dash answer on the next tick.** The strike answers one tick later; the game's own press mark comes about 19 ms after its input handling.
-- **One strike in each run took 8 ticks** (about 118 ms from input handling), and one of four did in the self-test. I haven't traced which press or why. Controls' to read.
+- **One strike in each run took 8 ticks** (about 118 ms from input handling), and one of four did in the self-test. **Traced by Controls** (`../../controls/strike-latency.md`): it is the first strike, from range, where the lunge crouches 6 ticks before anything in the state moves; the game's cue and the crouch pose come on tick 2. The one-tick lag of every strike is the stick's settle tick. Both are by design.
+- **So the 8-tick figure above understates the answer.** The probe now also reports the **first answer** (the changed state, or the game's `press_ack` or lunge cue if sooner). Self-tried 2026-12-02: strike tick 2 on 4 of 4. To be re-read in the next quiet slot; the table above is the old measure.
 - **Against Controls' budget** (press to first visible reaction at most 50 ms before the display): **this record cannot settle it.** It stops before the frame is drawn, and a changed state is not proof of a changed picture. Guard and dash leave about 29 ms for the draw at the 95th; the strike leaves 3 to 10 ms.
 - Not comparable with the October browser figures (other input, other path, other end point).
 - Runs: `../runs/8da9da50/latency/`.
@@ -30,7 +31,7 @@ Per press it records, from `Time.get_ticks_usec()`:
 - the game's input handling (the wait for the next frame's input flush);
 - the first sim tick whose state differs (guard, dash and rush state, the press queue, the stick's velocity) and how many ticks after the press that is;
 - the frame that ran that tick, at the end of its processing (what the renderer is handed next), or, with a window, `frame_pre_draw` and `frame_post_draw` of that frame;
-- the game's own press mark (`press_ack` cue), where it gives one.
+- the game's own press mark (`press_ack` cue), where it gives one, and the **first answer**: the earlier of the changed state and the `press_ack` or lunge cue (a cue is the game's order to draw; the drawn pose itself is not read).
 
 A real press lands at a random moment of the frame and waits 0 to one frame for the input flush. The probe gives its events at a frame boundary (each waits a whole frame), so it reports the stages **from the game's input handling on** (the same for any press) and then **a real press at a random moment**, with the wait replaced by a random one (fixed generator).
 

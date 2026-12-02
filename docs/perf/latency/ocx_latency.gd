@@ -30,6 +30,7 @@ var _post_us: Dictionary = {}  # frame -> t_us
 var _ticks: Array = []         # per sim tick: [tick, t_us, frame, snapshot]
 var _inputs: Array = []        # per event the game handled: [t_us, frame, kind]
 var _acks: Array = []          # per press_ack cue: [tick, t_us, text]
+var _cues: Array = []          # per cue that answers a press before any state moves (press_ack, a lunge's crouch): [tick, t_us, kind]
 var _running: bool = false
 var _drawn: bool = false
 var _why: String = ""
@@ -116,6 +117,8 @@ func _on_drained(events: Array, _lines2: Array) -> void:
 	for e in events:
 		if str(e.type) == "cue" and str(e.kind) == "press_ack":
 			_acks.append([host.ticks, Time.get_ticks_usec(), str(e.text)])
+		if str(e.type) == "cue" and (str(e.kind) == "press_ack" or str(e.kind).begins_with("lunge")):
+			_cues.append([host.ticks, Time.get_ticks_usec(), str(e.kind)])
 	if _ticks.size() > 4000:
 		_ticks = _ticks.slice(2000)
 
@@ -191,6 +194,7 @@ func _run() -> void:
 			var t0: int = Time.get_ticks_usec()
 			var n_in: int = _inputs.size()
 			var n_ack: int = _acks.size()
+			var n_cue: int = _cues.size()
 			_press(action)
 			var t_rel: int = t0 + int(HOLD_S * 1000000.0)
 			var released: bool = false
@@ -202,7 +206,7 @@ func _run() -> void:
 					released = true
 			if not released:
 				_release(action)
-			var row: Dictionary = _read(t0, tick0, base, n_in, n_ack)
+			var row: Dictionary = _read(t0, tick0, base, n_in, n_ack, n_cue)
 			if row.is_empty():
 				bad += 1
 			else:
@@ -213,7 +217,7 @@ func _run() -> void:
 
 
 ## One press's stages, or {} when no state change followed it.
-func _read(t0: int, tick0: int, base: Array, n_in: int, n_ack: int) -> Dictionary:
+func _read(t0: int, tick0: int, base: Array, n_in: int, n_ack: int, n_cue: int) -> Dictionary:
 	var r: Dictionary = {}
 	var t_in: int = -1
 	var f_in: int = -1
@@ -245,6 +249,21 @@ func _read(t0: int, tick0: int, base: Array, n_in: int, n_ack: int) -> Dictionar
 	if _post_us.has(fr):
 		r["to_postdraw_ms"] = float(int(_post_us[fr]) - t0) / 1000.0
 	r["ack_ms"] = float(int(_acks[n_ack][1]) - t0) / 1000.0 if _acks.size() > n_ack else -1.0
+	# the first answer: the first changed state, or the game's own cue for the press if that came sooner (a lunge crouches before anything in the state moves; Controls, docs/controls/strike-latency.md)
+	var a_tick: int = int(change[0])
+	var a_us: int = int(change[1])
+	var a_by: String = "state"
+	if _cues.size() > n_cue and int(_cues[n_cue][0]) <= a_tick:
+		a_by = str(_cues[n_cue][2]) if int(_cues[n_cue][0]) < a_tick else "state and " + str(_cues[n_cue][2])
+		a_tick = int(_cues[n_cue][0])
+		a_us = mini(a_us, int(_cues[n_cue][1]))
+	r["a_ticks"] = a_tick - tick0
+	r["a_by"] = a_by
+	r["to_answer_ms"] = float(a_us - t0) / 1000.0
+	for p in _pre_us:
+		if int(p[1]) >= a_us:
+			r["to_answer_frame_ms"] = float(int(p[1]) - t0) / 1000.0
+			break
 	return r
 
 
@@ -274,6 +293,13 @@ func _report(action: String, rows: Array, bad: int) -> void:
 	var real := func(k: String) -> Array: return from_in.call(k).map(func(x): return x + rng.randf() * frame_ms)
 	_lines.append("")
 	_lines.append("== %s: %d presses with a change, %d with none ==" % [action, rows.size(), bad])
+	if not rows.is_empty():
+		var by: Dictionary = {}
+		for r in rows:
+			by[r.a_by] = int(by.get(r.a_by, 0)) + 1
+		_lines.append("FIRST ANSWER (the state changes, or the game's own cue for the press): ticks %d / %d / %d (min / median / max); by %s" % [int(rows.map(func(r): return r.a_ticks).min()), int(_pct(rows.map(func(r): return r.a_ticks), 0.5)), int(rows.map(func(r): return r.a_ticks).max()), str(by)])
+		_lines.append("  the game's input handling to the first answer's frame, handed on (mean / median / 95th / worst ms): %s" % _dist(from_in.call("to_answer_frame_ms")))
+		_lines.append("  a real press at a random moment to the first answer's frame, handed on: %s" % _dist(real.call("to_answer_frame_ms")))
 	_lines.append("sim ticks from the game's input handling to the first changed state: %s (min / median / max)" % ("-" if rows.is_empty() else "%d / %d / %d" % [int(rows.map(func(r): return r.ticks).min()), int(_pct(rows.map(func(r): return r.ticks), 0.5)), int(rows.map(func(r): return r.ticks).max())]))
 	_lines.append("ms, mean / median / 95th / worst:")
 	_lines.append("  the game's input handling to the first changed tick: %s" % _dist(from_in.call("to_tick_ms")))

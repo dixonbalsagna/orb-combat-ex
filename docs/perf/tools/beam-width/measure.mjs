@@ -3,7 +3,7 @@
 // One run = one browser = one config. The scene is stepped a tick at a time to its frame (hook-beam.mjs: the same tick in both arms, the sim does not know the look), then that one picture is
 // drawn --paused times with vsync off.
 //   node docs/perf/tools/beam-width/measure.mjs --site <built site with play/> --label <name> --scene bwflight|bwstruggle [--q 2|1|0] [--igpu] [--size 1280x720] [--gap N] [--stage 6]
-//        [--tier 4] [--seg 0|1] [--hide 0|1] [--layers 0..7 (bits: 1 sheath, 2 body, 4 core)] [--t 0.35 (the beam's age in seconds at the flight frame)] [--normal] [--paused 360] [--raw (keep every paused interval)] [--out run.json] [--shot frame.png (scratch only: it shows the fighters)]
+//        [--tier 4] [--seg 0|1] [--hide 0|1] [--layers 0..7 (bits: 1 sheath, 2 body, 4 core)] [--t 0.35 (the beam's age in seconds at the flight frame)] [--ground 1 (P2 stands on the ground)] [--carry N (freeze N ticks after the carry_on start cue)] [--normal] [--paused 360] [--raw (keep every paused interval)] [--out run.json] [--shot frame.png (scratch only: it shows the fighters)]
 // Validity: load at most 60%, under 8 Godot processes and NO other capture browser (tools/machine/captures.mjs), before and after. An invalid run is written, marked, never reported as a number.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
 const SITE = opt('--site'), LABEL = opt('--label', 'run'), SCENE = opt('--scene', 'bwflight'), Q = Number(opt('--q', 2)), IGPU = argv.includes('--igpu');
 const [W, H] = opt('--size', '1280x720').split('x').map(Number);
-const WORDS = { bwstage: opt('--stage', '6'), bwgap: opt('--gap', '3000'), bwtier: opt('--tier', '4'), bwseg: opt('--seg', '0'), bwhide: opt('--hide', '0'), bwlayers: opt('--layers', '7'), bwt: opt('--t', '0.35') };
+const WORDS = { bwstage: opt('--stage', '6'), bwgap: opt('--gap', '3000'), bwtier: opt('--tier', '4'), bwseg: opt('--seg', '0'), bwhide: opt('--hide', '0'), bwlayers: opt('--layers', '7'), bwt: opt('--t', '0.35'), bwground: opt('--ground', '0'), bwcarry: opt('--carry', '0') };
 const REDUCED = !argv.includes('--normal');   // Reduce flashing on is the default players have
 const PAUSED = Number(opt('--paused', 360)), SEED = 12345, OUT = opt('--out'), SHOT = opt('--shot');
 const SESSION = process.env.MERIDIAN_SESSION || 'meridian-performance-platform';

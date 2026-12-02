@@ -27,6 +27,7 @@ func _run() -> void:
 		cases.append(["bwstruggle", {"bwgap": 6000, "bwseg": seg}])
 	cases.append(["bwflight", {"bwgap": 3000, "bwseg": 0, "bwlayers": 5}])   # the prisms left out: the body (bit 2) not drawn
 	cases.append(["bwflight", {"bwgap": 3000, "bwseg": 0, "bwt": 0.7}])   # the carry-on frame: the beam 0.7 s old
+	cases.append(["bwflight", {"bwgap": 3000, "bwseg": 0, "bwground": 1, "bwcarry": 6}])   # the carry-on staging: P2 on the ground, frozen 6 ticks after the carry_on start
 	cases.append(["bwflight", {"bwgap": 3000, "bwseg": 0, "bwhide": 1}])   # the hidden arm: BeamView must stay hidden through the frame (last: the hidden view stays hidden for the cases after it in one run)
 	var only: String = ""
 	for a in OS.get_cmdline_user_args():
@@ -34,6 +35,8 @@ func _run() -> void:
 			only = a.substr(7)
 	for c in cases:
 		var label: String = "%s gap %d %s%s%s%s" % [c[0], c[1].bwgap, "stream" if c[1].bwseg > 0 else "straight", " hidden" if c[1].has("bwhide") else "", " layers%d" % int(c[1].bwlayers) if c[1].has("bwlayers") else "", " t%.1f" % float(c[1].bwt) if c[1].has("bwt") else ""]
+		if c[1].has("bwcarry"):
+			label += " carry%d" % int(c[1].bwcarry)
 		if only != "" and not label.contains(only):
 			continue
 		_one(label, c[0], c[1])
@@ -60,6 +63,8 @@ func _one(label: String, sc: String, words: Dictionary) -> void:
 		if cap._bw_ready:
 			break
 	var st: Dictionary = cap.bw_state()
+	if words.has("bwcarry"):
+		print("%s: carry_on start at tick %d" % [label, int(st.get("carryAt", -1))])
 	var far: float = absf(SimWrap.sdx(main.host.S.fighters[0].x, main.host.S.fighters[1].x))
 	print("%s: apart=%.0f ready=%s tick=%d fired=%d space=%s stream=%s clash=%s beams=%s halves=%s views=%d drawn=%s hash=%s" % [
 		label, far, str(cap._bw_ready), int(cap._bw_ready_tick), int(st.get("fired", -1)), str(st.get("space")), str(st.get("stream")), str(st.get("clash")), str(st.get("beams")), str(st.get("halves")),
