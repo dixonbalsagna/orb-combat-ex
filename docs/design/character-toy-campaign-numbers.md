@@ -1,0 +1,122 @@
+# Character toy: the campaign's first numbers (Game Design, 2026-12-01)
+
+For the stand-in's character toy, sitting 2 (Orb, 2026-12-01 evening, `docs/ep/vision.md`: "deeper campaign mechanics"). **Toy-scale guesses (G), for Orb to react to.** None of it is balance or in the game. The last section says what maps to the game later (`docs/ep/proposals/character-toy-to-game.md`).
+
+**The toy's campaign, as built:** a playthrough is five stops: the first mission (a fight), three middle columns (a fight, the Dojo, the Temple or the Lab), and the boss. That's two to five fights and zero to three places. Transformation levels open at playthroughs 2 (with the feat), 3 and 4. Fights get harder for the first nine playthroughs.
+
+## 1. The purse
+
+**Target:** one or two real choices a playthrough, never enough for everything. Coins buy choices inside a run. They never buy unlocks, which are earned (section 4).
+
+**Earned:**
+
+| Result | Coins |
+| :--- | ---: |
+| A fight won, the player's chance 70% or more | 3 |
+| A fight won at 40 to 70% | 4 |
+| A fight won under 40% | 5 |
+| ...won from the brink (the toy's comeback roll) | +2 |
+| A fight lost | 1 |
+| The rival beaten (section 2) | 6 |
+| The boss beaten / lost | 8 / 3 |
+
+- "Difficulty" is the fight's own odds, which the toy already shows. A harder fight pays more, so a stronger fighter doesn't farm easy coins.
+- **A typical playthrough:** about 16 coins won, about 10 lost.
+- **Carry-over:** at most 10 coins go into the next playthrough. Saving up is a choice, hoarding isn't.
+
+**Prices:**
+
+| Buy | Where | Coins |
+| :--- | :--- | ---: |
+| Dismiss all three for three new | at a place | first free, then 3, then 5 (each place) |
+| A fourth card | at a place, before choosing | 6 (once a place) |
+| Buy back a part from the shelf | at a place that deals its track | 2 + the part's price (3 to 6) |
+
+- The first dismiss stays free: that's Orb's own button from the first toy.
+- **The check:** 16 coins buys a fourth card plus one re-roll, or two buy-backs, not all of them. Everything at three places would cost about 40.
+
+## 2. The rival
+
+One recurring opponent, a marked fight (R) in a middle column from playthrough 2. Never on the first: a newcomer learns the route first.
+
+- **What it reads:** the player's heaviest track at the end of the last playthrough (most of its budget used).
+- **What it takes:** one counter a playthrough, aimed at that track:
+
+| Your heaviest track | Its counter |
+| :--- | :--- |
+| Fighting style | it reads your leanings: more blocks against what you press most |
+| Grabs | a grab break |
+| Special energy attack | it clears mines and traps, or sidesteps thrown shots |
+| Signature | it dodges your signature's kind |
+| A finisher | it braces for your chosen ending |
+| Energy look and beam | it answers beams with its own |
+
+- **How fast:** one counter a playthrough, and each live counter adds 2 to its fight number. It keeps 3 at most. A fourth replaces the oldest, so it chases your current build rather than piling up.
+- **A counter only bites while that track is still your heaviest.** Change your build and the counter misses. The rival is a nudge to vary, not a wall.
+- **Newcomer caps:**
+  - It learns only from a playthrough where you beat it. A player who's losing to it never faces a stronger one.
+  - Your chance against it is never under 35% (other fights floor at 15%).
+  - It never counters a track you use less than half of.
+- **Beating it:** 6 coins, plus a card choice from the track it countered (an answer to its answer).
+
+## 3. The transformation tree
+
+Each level (1 to 3) has three branches, each taken once, as Dojo cards once the level is open. One branch a visit, so filling the tree takes many playthroughs.
+
+| Branch | What it gives |
+| :--- | :--- |
+| **Look** | That level's look slots: the hair's shape for your style at this level, its glow and motion, the aura change, and one body piece (ki armour, crystals, marks, mantle, ring). Without it the level shows the default look |
+| **Size** | One size step (below). Costs 1 point of the style budget, as now |
+| **Perk** | One track you name costs **10% less energy** at this level and above. It's the mirror of strain's 10% a point. At most 2 perks on one track (20%), so three levels can't make one move free |
+
+**The size curve (amends `character-toy-budget.md`, for Orb's diminishing returns, 2026-11-30):**
+
+| Size steps taken | Last form's size | Each step adds |
+| :---: | :---: | :---: |
+| 0 | 1.000 | |
+| 1 | 1.086 | 8.6% |
+| 2 | 1.129 | 4.3% |
+| 3 | 1.150 | 2.1% |
+
+- Each step adds half what the one before did, toward a top of 1.15.
+- Within the forms, the rise is shared the same way: level 1 gets 4/7 of it, level 2 6/7, and level 3 all.
+- Step *k* needs level *k*'s size branch, so it's three steps at most, by level 3.
+- On screen only in the toy. Size in a fight comes after the alpha.
+
+## 4. Unlocks
+
+**Open at the start:**
+- all four hair styles, with each style's base options;
+- one shape a level for each style;
+- six colours: black, brown, chestnut, red, copper and blue;
+- the nine common aura tints and the common aura shapes.
+
+**Earned:**
+
+| Source | Opens |
+| :--- | :--- |
+| First fight won | teal |
+| Boss beaten, first time | the 4 rare tints and white |
+| Boss beaten, second time | the 3 exotic tints and silver |
+| Boss beaten, third time | gold |
+| Level 1 reached | green, and a second shape a level for each style |
+| Level 2 reached | violet |
+| Level 3 reached | pink and the 2 mythic tints |
+| A level's Look branch | the rest of that level's shapes for your style, and its body pieces |
+
+- **A first playthrough opens something:** teal on the first win, and white plus the rare tints on a boss win.
+- **Three playthroughs open most:** two boss wins and level 2 come to 11 of 13 colours and 16 of 18 tints. The mythic tints wait for level 3, which rewards the campaign (Orb, 2026-11-27).
+- **The pale colours come from boss wins, never a transformation level.** The game shouldn't teach "gold or white hair means you transformed". A player may still put any colour on any level (Orb, 2026-12-01).
+- The preview switch that opens everything stays (Orb).
+
+## What maps to the game later
+
+| In the toy | In the game | Owners |
+| :--- | :--- | :--- |
+| Coins and prices | The campaign's run currency (`data/fight/run.json`, `boons.json`) | Game Design, UI |
+| The rival's counters | The campaign's recurring rival. Each counter becomes a read weight in the computer's data for that opponent (as `guardRepeat` reads a masher) | Game Design, Encounter, Narrative |
+| The tree's branches | A per-form block in the build and the look; perks as a per-track energy cost at a form | Game Design, Combat, Simulation |
+| The size curve | `build.tune.size`, the table written out in full | Simulation |
+| Unlocks | Unlock tags in the look catalogues; what's open in the campaign's save | UI, VFX, Art |
+
+Toy-only: the odds bands (the game has real fights), the coin amounts (re-tuned to real fight counts), and the rival's +2 a counter.

@@ -46,7 +46,7 @@ That's 37 points of room. At about six takes a run averaging 3 points, a first r
 
 ## Size, on the transformation ladder
 
-- **What's bought:** how big the fighter's last form gets, in steps of 0.05. The choices are no step (1.0 throughout), 1.05, 1.10 or 1.15. The table's shape is fixed: form 1 is 1.0, and each rise is half the one before, so the last form reaches the top (`docs/sim/size-feasibility.md`, `docs/animation/size-scale-note.md`). The player never picks a form's own number.
+- **What's bought:** how big the fighter's last form gets, in steps of 0.05. The choices are no step (1.0 throughout), 1.05, 1.10 or 1.15. **Amended 2026-12-01 for Orb's diminishing returns:** the steps are now 1.086, 1.129 and 1.150, each adding half what the one before did, and step *k* needs level *k*'s size branch (`character-toy-campaign-numbers.md` §3). The table's shape is fixed: form 1 is 1.0, and each rise is half the one before, so the last form reaches the top (`docs/sim/size-feasibility.md`, `docs/animation/size-scale-note.md`). The player never picks a form's own number.
 - **Price: 1 a step (G),** a tune on the scale, so the full 1.15 costs 3. The trade-off comes with it: reach grows, and so does the area that shots and beams hit.
 - **Home: the fighting style track,** since reach by hand and in a grab is what size buys. Style's budget rises from 8 to 10 (G) so the full size and two style changes fit. Size competes with the leanings rather than coming free.
 - **Offered only once the ladder's level 1 is open, at the dojo.** Form 1 is always 1.0, so a step does nothing before the first transformation. Size is never in the laboratory's wildcard or the boss reward: the dojo owns the ladder and what grows with it (confirmed for the toy, 2026-11-30).
