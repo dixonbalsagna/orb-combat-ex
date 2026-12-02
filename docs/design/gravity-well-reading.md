@@ -65,3 +65,32 @@ Orb's standing words govern all five: "KEEP WORKSHOPPING, PLAYER AGENCY MUST BE 
 | 5 | **A swollen well only helps the rival reach you; `chargeGrow` can be 0** | **Keep 0.25 for the trial, with 0 as the lever** | It's the dare Orb read ("power up at your peril" inside a well), and it matches Orb's picture that charges belong outside the well: charging close in needs more distance. The edge moves only when a charge starts or stops, so it can be seen. **A beam's gather has its own armour against lights,** so the dare mostly bites the plain power-up. **QA reads** charges started a minute and the share interrupted. If charging falls below half today's rate, `chargeGrow` goes to 0 |
 
 **For the trial's report:** these five come with Orb's question on whose stick moves whom (`workshop-six.md` item 6), asked after S2's clip.
+
+## Research's three questions (2026-12-01, A3; `docs/research/gravity-well-prior-art.md`)
+
+Paper only, working ahead. "(G)" is a first value. "Golden" marks a change that moves the sim and goes in a golden window when the trial is built.
+
+### 1. The snap follows drift, not a deliberate slip
+
+**Ruling: capped homing.** The snap aims at where he is, not where he was, but it follows at most **1.5 bh** of his movement over its flight (G, golden: `well.snap.trackMax`). And **a deliberate slip commits it:** if he dodges (his evasive press) or presses LT during the snap, it flies on to the point it had reached and stops following.
+
+- **Why:** a press is a blow (`melee-press-feel.md`). A snap that misses a fighter drifting at plain speed reads as a dropped input, not a read. At base flight speed (about 428 a second) he drifts 1.3 bh over a 12.5 bh snap, and 1.5 covers that. A fighter who acts to get out does get out. That's call 7's "he moves at his own speed" turned into a choice, and it's the genre's agency lever.
+- **Power has weight:** a faster snap leaves him less time to drift, so it's harder to slip at higher tiers (tier 4 crosses 20 bh in 11 ticks), with no new number.
+- **At the edge** (20 bh, 23 ticks at base), a fighter flying away at plain speed drifts about 2.2 bh and slips by about 0.7. The edge snap is the gamble, and LT or the long strike is the answer there.
+- **Rows:** snaps that miss a defender who made no dodge or LT, under 10%; snaps slipped by a dodge or LT, reported by level and tier.
+
+### 2. A press with the stick held away doesn't snap
+
+**Ruling: the stick decides, not the facing.** While the stick is held away from him (the same "holding away" that the walk-out reads), a press inside his well doesn't snap. It plays as the far tap does outside the well (call 6). With the stick at rest or toward him, a press snaps whichever way he faces, and turns him to do it, because that's what the press asks for.
+
+- **Why:** a press that turns a fighter round while its player is steering away is the other half of Orb's "started turning on their own" (the draw was the first, ruled in S2's ruling 2). Prior art's cone does the same job. Our fighters fly at any bearing, and facing flips often, so the stick is the readable test. It's what the player is telling us, not which way the drawing points.
+- **Golden:** a rule, with no new number. It changes the sim only for presses with the stick held away.
+- **Row:** a press with the stick held away never turns its fighter (0 cases); snaps a minute otherwise unchanged within noise.
+
+### 3. A draw-0 arm in the trial: yes
+
+**A third arm, beside the trial's two** (the draw in silence, the default, and my capped draw, the comparison): the draw at 0. It's one number and a probe switch, not a golden change.
+
+- **What it answers:** prior art says gravity on a body its player didn't steer does poorly, and that what reads as "drawn together" is the snap. If the snap alone holds fights together, the draw goes.
+- **Pre-set:** if draw 0 holds fights within 10% of the draw in silence (time inside the well a minute, and re-closes by press a minute), **the draw goes to 0** and the trial's default drops it. That's the simplest rule, and no body moves that its player didn't steer. If draw 0 falls short by more, the draw in silence stays.
+- **Orb plays draw 0 as well,** since feel decides it as much as the rows.
