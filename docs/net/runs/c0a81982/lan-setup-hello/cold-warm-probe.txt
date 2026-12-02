@@ -1,0 +1,10 @@
+cold/warm seed 1 size medium: records 1286, differ []; base true water true; world parts ''
+cold/warm seed 4242 size default: records 1286, differ []; base true water true; world parts ''
+cold/warm seed 4242 size medium: records 1286, differ []; base true water true; world parts ''
+cold/warm seed 4242 size small: records 395, differ ["18 (lake)"]; base true water true; world parts 'the ground'
+cold/warm seed 77 size small: records 395, differ ["18 (lake)"]; base true water true; world parts 'the ground'
+cold/warm seed 999 size small: records 395, differ ["18 (lake)"]; base true water true; world parts 'the ground'
+LAN setup: epoch (a calm turn can happen) false and false; field records 1286, cold and warm differ in 0; ground part 
+base equal true, water equal true, fieldRecs equal as bytes false, equal with keys sorted false, records 395 and 395
+record 18: keys ["k", "id", "c", "r", "level", "nodes", "face", "tight", "dug"]; keys whose content differs: ["nodes", "dug"]; order of keys the same true
+records that differ as bytes: 1

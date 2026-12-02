@@ -1,0 +1,8 @@
+ok    the privacy line is RL-204's, word for word
+ok    the log paragraph is RL-342's, word for word
+ok    the network paragraph is RL-342's, word for word
+ok    the README holds all three under PRIVACY, in order, the network paragraph with the other two
+ok    no assurance words (RL-204)
+ok    the note (READ ME FIRST) still carries no privacy line of its own
+lan_kit self-test: 6 checks, 0 failed
+exit 0
