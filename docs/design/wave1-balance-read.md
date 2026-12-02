@@ -321,6 +321,17 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
 - **Why only one step:** Medium off is at 436 with a p10 of 350. One step takes it to about 400 and 320. Two would break the 300 floor. No single global step fits both Medium off and Hard on: they're 150 s apart, and the band is 120 wide.
 - **Easy:** with the kit script it already ends in about 5 minutes (299 / 281 s), so wear isn't what's long there. QA reports the script's length at 300, with no band. A scripted kit player isn't a newcomer, and Orb's own Easy matches are the real read.
 - **The switches-on arm (Hard on stays about 50 s over after 300):** first a split from Simulation, like the brink probe. It shows where the on arm's extra pre-brink time goes, off against on, by source of wear and by time spent: struggles, the flee rules, grab charges, beams. The lever comes from that, in a later window. Not another wear step: the floor won't take it.
+- **The on-arm split (Simulation, `docs/sim/runs/eed10810/onarm-split/`, Hard, 48 pairs): (a), a running spell doesn't fade, for either fighter.**
+  - **What it found:** the on arm runs 83 s longer and doesn't hit softer: wear a fighter-minute is 2% lower. The extra time is wear that fades and is earned again, about 61 s a match. It fades in the 58 s more spent running or apart before the brink. F7 already stops fade, but only while the fleer's own back is turned.
+  - **The rule (Simulation, behind `flee_rules`, golden-neutral on main, in the combat set's window):** no wear fades on either fighter during a running spell, the flee or the chase as the flee rules count it. That covers the fleer facing forward and the chaser. F7 is extended from the turned back to the whole spell.
+  - **Why:** running to heal is the exact fault Orb named (a player who flees constantly). A chase is the fight, not a rest, so neither side recovers in one. Fade stays for what it's for, the breath between exchanges when the fighters hold apart (L3's `fade.breath`), and that keeps the brink's comebacks.
+  - **Not (b) first:** a longer quiet wait slows every lull, including the real breather, to get at the running. It's the next step only if (a) falls short.
+  - **Rows (the combat set's read, with L4 300):**
+    - fade during running spells 0 on the on arm;
+    - the off arm unchanged;
+    - Hard on's median toward 480, with the lone-cell tolerance of 30 s or less as before;
+    - fade while apart reported, so the breath between exchanges is still there.
+  - **Pre-set:** if Hard on is still more than 30 s over, (b) follows: a longer quiet wait before low-wear fade while the flee rules are on, with a first value from Simulation.
 - **Hard off's brink to KO, 41 s (4 under the band):** accepted. Two sharp computers finish fast, and it's the only cell under.
 
 **2. Medium F6 on (36.5%): no lever. The row is recast to what F6 is for.**
