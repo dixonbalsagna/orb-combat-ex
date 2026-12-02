@@ -1,6 +1,6 @@
 # The tester sheet: Legal's rows
 
-*For QA to place on the one-page sheet around the play steps. The words below the line are what the friend reads. Draft of 2026-11-28; L2 and L3 re-worded 2026-11-30 to the screens the game shows (RL-321); Orb has not read it.*
+*For QA to place on the one-page sheet around the play steps. The words below the line are what the friend reads. Draft of 2026-11-28; L2 and L3 re-worded 2026-11-30 to the screens the game shows (RL-321); The "cannot do yet" lines were added 2026-12-02 (RL-356): they come off as each is fixed. Orb has not read it.*
 
 ---
 
@@ -24,6 +24,12 @@
 | L3 | I chose **Back**, then **Quit**, then **Close the game**, and the game closed. | ☐ | ☐ |
 
 **If either is No: close the game, do not play, and tell Orb.**
+
+### What this build cannot do yet (read before you play)
+
+- In close fights, whoever taps faster wins a flurry. If fast tapping is hard or painful for you, do not force it, and stop whenever you like.
+- There is no visual warning for an incoming beam. With Captions on (Settings, then Accessibility), a beam charging and firing are named.
+- There is no practice mode yet.
 
 ### In your first match
 
