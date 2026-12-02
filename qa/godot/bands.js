@@ -261,7 +261,19 @@ function evaluate(A, { scale = 'testbed', cap = 900 } = {}) {   // cap is the ma
         mixOf('caught in the air (the follow-up before the journey ends; 10 to 25%)', r => r.landings.caught, 0.10, 0.25, L);
         }
         { const c = S.clusterShare(D, r => r.journeys.anyBounce || 0, L); R.rate('5c.bounced', '§5c', 'Launches with at least one bounce (20 to 40%, balance-targets 23; the boundary is 40 degrees)', { v: c.p, ci: c.ci, lo: 0.20, hi: 0.40 }); }
-        { const fc = k => sum(D.map(r => (r.firstContact || {})[k] || 0)); R.add({ id: '5c.firstContacts', ref: '§5c', what: 'First contacts: skids at least as common as bounces', status: fc('slide') >= fc('bounce') ? 'PASS' : 'FAIL', value: `skid or tumble ${fc('slide')}, bounce ${fc('bounce')}, slam ${fc('slam')}, stop ${fc('stop')}`, band: 'skids at least bounces', note: '' }); }
+        // 5c.firstContacts and the cap row, re-set by tier (2026-12-02, wave1-balance-read §7 item 7): zero cases, over every launch; the mix by tier has no band
+        if (D.some(r => r.bounce5c)) {
+          const tierSum = (tt, f) => sum(D.map(r => (r.bounce5c && r.bounce5c.tier[tt] ? f(r.bounce5c.tier[tt]) : 0)));
+          const all = f => sum(['1', '2', '3', '4'].map(tt => tierSum(tt, f)));
+          const cap = (D.find(r => r.bounce5c) || {}).bounce5c.cap;
+          const zero = (id, what, cases, n) => R.add({ id, ref: '§5c', what, status: cases === 0 && n > 0 ? 'PASS' : n > 0 ? 'FAIL' : 'PENDING', value: `${cases} case${cases === 1 ? '' : 's'} of ${n}`, band: '0 cases' });
+          zero('5c.bounces.cap', `Launches with more ground bounces than settle's cap for the sender's tier (${cap.join(', ')} by tier)`, all(e => e.over), all(e => e.launches));
+          R.info('5c.bounces.capByTier', '§5c', 'The same, tier 1 / 2 / 3 / 4: over the cap of launches', ['1', '2', '3', '4'].map(tt => `${tierSum(tt, e => e.over)} of ${tierSum(tt, e => e.launches)}`).join(' / '), 'by tier');
+          zero('5c.firstContacts.low', 'First contacts that are a ground bounce, tiers 1 and 2', tierSum('1', e => e.first.bounce || 0) + tierSum('2', e => e.first.bounce || 0), tierSum('1', e => e.contact) + tierSum('2', e => e.contact));
+          const ends = k => all(e => e.end[k] || 0), ended = all(e => sum(Object.values(e.end)));
+          zero('5c.firstContacts.end', 'Journeys that end neither dug in nor stopped (the 4 s or 8-contact bound)', ends('capped'), ended);
+          for (const tt of ['1', '2', '3', '4']) { const n = tierSum(tt, e => e.contact); if (n) R.info('5c.firstContacts.mix.t' + tt, '§5c', `First ground contacts at tier ${tt}: skid or tumble / bounce / slam / stop (reported, no band)`, ['slide', 'bounce', 'slam', 'stop'].map(k => `${k === 'slide' ? 'skid or tumble' : k} ${(100 * tierSum(tt, e => e.first[k] || 0) / n).toFixed(0)}%`).join(', ') + ` (n=${n})`, 'no band'); }
+        } else R.pending('5c.firstContacts', '§5c', 'First contacts by tier (0 ground bounces at tiers 1 and 2; every journey dug in or stopped)', 'records from before 2026-12-02 hold no tier of the sender');
       }
       mixOf('water (skim or splash first; 2 to 10%, re-based at §21)', r => r.landings.water, 0.02, 0.10, L);
       mixOf('brunt (a building first, launches that end in a building; 4 to 15%, was 4 to 10% until 2026-10-17)', r => r.landings.brunt, 0.04, 0.15, L);
@@ -280,7 +292,7 @@ function evaluate(A, { scale = 'testbed', cap = 900 } = {}) {   // cap is the ma
         }
       } else if (hasEvent(A, 'left_ground')) R.point('5c.lip', '§5c', 'Flights off a lip a minute (left_ground, cause other than bounce; 0.3 to 1.5; they rise through the match)', { v: sum(D.map(r => r.lips || 0)) / minutes, lo: 0.3, hi: 1.5, unit: 'num' });
       else R.pending('5c.lip', '§5c', 'Flights off a lip a minute (0.3 to 1.5)', 'switches on with World G5 (a `left_ground` event per flight off a rim, ridge, heap or cliff)');
-      if (g6 && J('jbounced') > 0) R.point('5c.bounces', '§5c', 'Bounces per bounced journey, mean (1.2 to 2.0)', { v: J('jbounces') / J('jbounced'), lo: 1.2, hi: 2.0, unit: 'num' });
+      if (g6 && J('jbounced') > 0) R.point('5c.bounces', '§5c', 'Bounces per bounced journey, any surface, mean (1.0 to 1.3; re-set 2026-12-02, wave1-balance-read §7 item 7)', { v: J('jbounces') / J('jbounced'), lo: 1.0, hi: 1.3, unit: 'num' });
       else if (hasEvent(A, 'bounce') && J('bounced') > 0) R.point('5c.bounces', '§5c', 'Bounces per bounced launch, mean (1.3 to 2.2)', { v: J('bounces') / J('bounced'), lo: 1.3, hi: 2.2, unit: 'num' });
       else R.pending('5c.bounces', '§5c', 'Bounces per bounced launch, mean (1.3 to 2.2)', 'switches on with World G5 (a `bounce` event per bounce)');
       if (g6) {

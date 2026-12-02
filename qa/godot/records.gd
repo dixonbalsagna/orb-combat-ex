@@ -587,7 +587,7 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 				for fl in open_fl:
 					if fl.v == v0 and fl.cls == "":
 						fl.cls = "other"   # launched again before any contact
-				var nf := {"v": v0, "cls": "", "pl": false, "bn": 0, "lip": 0, "tum": false, "kc": "", "endk": "", "tumSeen": false, "n": (int(e.n) if e.get("n") != null else -1), "je": null, "x0": 0.0, "hx0": false}
+				var nf := {"v": v0, "stier": int(fs[int(e.target)].tier) if int(e.target) >= 0 and int(e.target) < 2 else int(fs[clampi(1 - v0, 0, 1)].tier), "cls": "", "pl": false, "bn": 0, "lip": 0, "tum": false, "kc": "", "endk": "", "tumSeen": false, "n": (int(e.n) if e.get("n") != null else -1), "je": null, "x0": 0.0, "hx0": false}
 				open_fl.append(nf)
 				last_fl[v0] = nf
 				new_fl.append(nf)
@@ -621,7 +621,7 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 				var jv: int = int(e.actor)
 				for fl in open_fl:
 					if fl.v == jv and fl.je == null and (fl.n < 0 or int(e.n) < 0 or fl.n == int(e.n)):
-						var jend: String = str(e.get("end")) if e.get("end") != null else str(e.get("kind"))
+						var jend: String = str(e.get("kind"))   # World writes how it ended in `kind`; `end` is another event's field (interior_end) and is "" here, which since 2026-10-18 hid every ending
 						fl.je = {"end": jend, "bounces": int(_f(e, "bounces", "nb")), "len": (absf(SimWrap.sdx(fl.x0, e.x)) if fl.hx0 else 0.0), "t": _f(e, "t", "dur")}
 						break
 				lift[jv] = null
@@ -1072,6 +1072,7 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 				if int(fl.je.bounces) > 0:
 					rec.journeys.jbounced += 1
 					rec.journeys.jbounces += int(fl.je.bounces)
+		_bounce5c(rec, fl)
 		if c == "slideShort":
 			c = "slam"
 			rec.slideShort += 1
@@ -1098,6 +1099,34 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 
 
 ## The first contact of the oldest open launch of victim v (balance-targets 18): one class per launch.
+## The 5c rows Game Design re-set (docs/design/wave1-balance-read.md section 7 item 7): one entry a launch, under its sender's tier. "over": it took more ground bounces (any surface but water) than
+## contact.json settle.perTier allows that tier; "first": its first ground contact's kind from World's events; "end": how its journey ended (World's journey_end), where it has one.
+func _bounce5c(rec: Dictionary, fl: Dictionary) -> void:
+	if not rec.has("bounce5c"):
+		var cap: Array = []
+		var f := FileAccess.open("res://data/biomes/contact.json", FileAccess.READ)
+		if f != null:
+			var j = JSON.parse_string(f.get_as_text())
+			if j is Dictionary and j.get("settle") is Dictionary:
+				cap = j.settle.get("perTier", [])
+		rec["bounce5c"] = {"cap": cap, "tier": {}}
+	var t: int = clampi(int(fl.get("stier", 1)), 1, 4)
+	var cap_t: int = int(rec.bounce5c.cap[t - 1]) if rec.bounce5c.cap.size() >= t else -1
+	var key: String = str(t)
+	if not rec.bounce5c.tier.has(key):
+		rec.bounce5c.tier[key] = {"launches": 0, "contact": 0, "bounces": 0, "over": 0, "first": {}, "end": {}}
+	var e: Dictionary = rec.bounce5c.tier[key]
+	e.launches += 1
+	if str(fl.kc) != "":
+		e.contact += 1
+		e.first[fl.kc] = int(e.first.get(fl.kc, 0)) + 1
+	e.bounces += int(fl.bn)
+	if cap_t >= 0 and int(fl.bn) > cap_t:
+		e.over += 1
+	if fl.je != null:
+		e.end[str(fl.je.end)] = int(e.end.get(str(fl.je.end), 0)) + 1
+
+
 ## An event field as an int, 0 when the build's event has no such field.
 func _ei(e, k: String) -> int:
 	var v = e.get(k)
