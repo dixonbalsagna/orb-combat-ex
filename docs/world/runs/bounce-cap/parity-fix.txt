@@ -1,0 +1,103 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Orb Combat EX golden check   Godot 4.7.2-stable (official)   res://sim/core/test/golden.json
+ok    long float literals
+ok    constants
+ok    cosmetic stream seeds
+ok    rng
+ok    wrap
+ok    sin/cos
+ok    pow/exp/log/hypot
+ok    tick-0 state
+ok    wounds (forced hits)
+ok    rally (forced)
+ok    crippling (forced)
+ok    mood and style (forced)
+ok    fight data
+ok    roster data
+ok    roster loader rejects bad data
+ok    the game's wounds and ladder files, and a fighter's differences
+ok    the training dummy in the roster
+ok    a match's slots name two fighters the data has
+ok    one versus many: a match of three to five bodies
+ok    one versus many: what the core counts of a guard
+ok    wired numbers change a match
+ok    keyed draws
+ok    arm setups
+ok    intent pack
+ok    exp past its scaling's reach
+ok    a stun ends the held states
+ok    action state
+ok    pausing set pieces
+ok    act rule and time cap
+ok    the break
+ok    the form impulse
+ok    blocked blows and the arms
+ok    blocked shots and the arms
+ok    the second breath waits for quiet
+ok    a bowed rush
+ok    a drop
+ok    the mood by a blow's form
+ok    the free-flight speed and the locked damping, as reads
+ok    the stick as held, through a stun
+ok    a medium blow, rule by rule
+ok    a blow that names its region
+ok    no tier past the ladder's last
+ok    the view's particles carry their depth
+ok    depth in the core
+ok    a fighter's depth outside a flight, and the contact rule
+ok    the intro phase
+ok    composed intros
+ok    the intro's default facts and the take
+ok    the last stand
+ok    a hidden fighter is found when he charges or is launched
+ok    shots
+ok    shots: buildings, wild deflects, the spray, mines
+ok    agency lines
+ok    a clash's meeting point
+ok    SimMathx.PI and TAU
+ok    a number with decimals reads the same on every platform
+  owner tags seen in the two matches: { "after": 533, "charge": 28, "ring": 3, "spark": 0, "banner": 3 }
+ok    the aura effects carry their fighter's slot, outside the hash (the Look Profile's owner tag)
+ok    the blow cue's run stays out of the hash
+ok    the run's rare boons
+ok    the catastrophe's blast cloud and ash
+ok    the launch's curve
+ok    hit-stop by weight
+ok    the old meters change nothing; the comeback for both (decision 6)
+ok    the ricochet's glance
+ok    the replay header covers a planet's data
+ok    the intent's second word in the hash and the replay
+ok    a struggle, as the host reads it
+ok    a match starts on the floor of a lake or the sea
+ok    the run's ground
+ok    the run's state and carry
+parity note (for World, the campaign): a cross-back place asked but not offered at column 4: 0bac000000017335 asked place 9, and column 4 was led by { "id": 0, "kind": "open", "place": -1, "arc": -674, "entry": 674, "dir": -1, "preferred": 0 }
+ok    the campaign's arc and episode
+ok    the planet's load
+ok    the calm turn on gen 2
+ok    the match's start in pieces
+ok    the aftermaths
+ok    the curve's shared functions, the brake's control back, the camera feed
+ok    the air brake
+ok    forms: five steps and the slingshot
+ok    forms: Witness and Trial
+ok    menace at the cap decays after its delay, whatever the dead (CD-05)
+ok    Animation's view fields: a launch's tier, a hit's stop and tier
+ok    the intro phase (golden)
+ok    composed intros (golden)
+ok    replay module
+ok    a replay of a sized planet plays in a host bound to another size
+ok    a replay of the default world names its planet
+FAIL  matches: swap seed 1: first full-state difference by tick 2880 (checkpoint 24): 73e82d28aeba5137:eb809a10221b03e1:88befbc9c57d1d99 vs golden 3a6f0a276337ccf1:5e6e1185b4c5d9fe:b35a3d79e50982e8; mirror-villain seed 1: first full-state difference by tick 7800 (checkpoint 65): 8a34326b269997b2:43687cb850c37b54:e301acbdda20b825 vs golden d7c26d785d1f5011:459229e4e0f84ddc:22d47d4e90ae90ee; mirror-hero seed 1: first full-state difference by tick 1320 (checkpoint 11): 27ed2f2621b9c5b2:b2fce7012a5581f9:22c4892e0569d949 vs golden f122ee5654958dc3:6ac40044cc48e580:1f687926766a7c62; default-flip seed 2: first full-state difference by tick 13440 (checkpoint 112): c85df463922d9370:e38914816608e294:139b6c052e7d52c2 vs golden 5ff2b43462274ea2:299b44116095fd25:629ec2890e501bf6; swap-flip seed 2: first full-state difference by tick 4800 (checkpoint 40): 5c8a47778b954975:51d3b051b00cec57:ed29fec49cfc6464 vs golden d89a817bd8e8b0e0:bbbbd2aff939a454:c88a94c2ef92dc0e; mirror-villain-flip seed 2: first full-state difference by tick 6240 (checkpoint 52): d2678bf1bfe9fa70:4614b924935d35b1:22854454161a97bd vs golden c25436f4f4588d4e:4614b924935d35b1:e5890fda9fb8ad4b; mirror-hero-flip seed 2: first full-state difference by tick 5160 (checkpoint 43): 336beb5f49581bdb:90d159083fc9afff:48f26482bf1a83fb vs golden 3d6dc92c6d8fdb9d:90d159083fc9afff:48f26482bf1a83fb; default seed 11: first full-state difference by tick 4560 (checkpoint 38): ed35732b12a89aee:fd113de0eca62331:8398b605e0dca7e7 vs golden d31aa56ee6f50d87:5f27608a0f64b932:3309685dd597d2f8
+FAIL  human-input replays: replay seed 12: first full-state difference by tick 600 (checkpoint 5): 89845279685c760e:b23ba68ca89eaef5:15fb8376a3260df9 vs golden 0054dd2a437c7aae:b3e7a6855fb8bac9:beb98724c1c353a4
+      3 slices, 3 tick-0 states, a planet match of 3600 ticks: identical
+ok    planet worlds (golden)
+      (matches and replays: 225.0 s)
+time  sim tick:  mean 925.7 us, p50 815, p99 3767, p99.9 6821, max 48730 us over 179990 ticks of 10 matches
+time  cosmetic consumer and camera (render side): mean 55.0 us, p50 31, p99 489, p99.9 1220, max 7035 us over 179990 ticks of 10 matches
+time  944.4 s
+
+golden check FAILED
+WARNING: 73 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

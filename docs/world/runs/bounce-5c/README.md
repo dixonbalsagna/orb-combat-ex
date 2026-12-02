@@ -18,3 +18,5 @@ QA's batch (records.gd, whole-ring planets, the computer at Easy), 20 seeds, rea
 - The rest of the gap to 1.88 is later drift I have not traced (the ground and the director moved between those dates).
 
 I have not proved why the energy model makes more first contacts bounces. Steeper or faster arrivals is my guess.
+
+*2026-12-02 (QA): the records tool misread how a journey ends from 2026-10-18 to today (fixed, 8d3f316f). The ENDING rows in this folder's files are affected; the bounce and first-contact rows, and the cause above, are not.*

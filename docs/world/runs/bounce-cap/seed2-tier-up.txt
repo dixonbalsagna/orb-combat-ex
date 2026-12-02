@@ -1,0 +1,5 @@
+DBGL tick 21060 actor 1 target 0 tiers 2.00 2.00 launchBy 1,0 n 9
+DBGT tick 21072 victim 1 by tier 2.00 launchBy true
+DBGT tick 21108 victim 1 by tier 2.00 launchBy true
+DBGT tick 21204 victim 1 by tier 3.00 launchBy true
+DBGT tick 21210 victim 1 by tier 3.00 launchBy true

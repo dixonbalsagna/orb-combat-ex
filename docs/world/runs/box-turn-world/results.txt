@@ -4,3 +4,4 @@ golden-box-turn-alone.log     golden on the tree with World's files as HEAD: mov
 golden-with-park.log          golden with the park: also the intro phase, swap 1 earlier (cp 49), mirror-villain 1 (cp 15)
 intro-ticks-*.txt             the golden's intro phase, a hash a tick: identical 0 to 563 (line leaves the first frame's at tick 430), 336 ticks differ from 564
 2026-12-01 re-cut on box-turn.patch 96d61f08 (lane gate): box_turn_world_check.log = BOXTURNWORLD 0 failed, lane walks held to the same rule (2,630 ticks in a lane, 0 inside a drawn footprint). The golden and intro rows above were measured on the e703364a cut.
+world-checks.txt: the other 107 world checks on the tree (HEAD + box-turn.patch 96d61f08 + the park): 107 of 107 rc=0 gate=0; box_turn_world_check passed above (108 of 108).
