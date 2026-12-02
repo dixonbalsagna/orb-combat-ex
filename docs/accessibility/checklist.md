@@ -4,7 +4,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 
 ## How to mark it
 
-- **main** column: what main does. **Read from the code and data, and where a row says so, proven by a headless run or a still; nothing was played by a person.** First marked at 31e7813d. On 2026-11-30, at 23aa0098, rows C6, C14, C15, P4, V8, V9, M3, H1 and U3 were marked again, at c7fe144f rows C5, C14, V1, V2, V8 and H4, on 2026-12-01 at 54bda7af (captions) rows C14, H1, H2, H3, H6 and H7, and on 2026-12-02 at 3c7752c6 rows C8, C13, P5, V2, V3, V5, V7, V10, M7, H5 and H7 (runs and stills: `a2-proof-2026-12-02.md`); the rest stand as first read.
+- **main** column: what main does. **Read from the code and data, and where a row says so, proven by a headless run or a still; nothing was played by a person.** First marked at 31e7813d. On 2026-11-30, at 23aa0098, rows C6, C14, C15, P4, V8, V9, M3, H1 and U3 were marked again, at c7fe144f rows C5, C14, V1, V2, V8 and H4, on 2026-12-01 at 54bda7af (captions) rows C14, H1, H2, H3, H6 and H7, and on 2026-12-02 at 3c7752c6 rows C8, C13, P5, V2, V3, V5, V7, V10, M7, H5 and H7 (runs and stills: `a2-proof-2026-12-02.md`), and at 13fecd34, by reading only, rows C12, V4, V10, H1 and H6 (`g20-open-rows.md`); the rest stand as first read.
   - **PASS** = built, and found in the code.
   - **FAIL** = something is there and it does not do the job.
   - **MISSING** = not there.
@@ -26,11 +26,11 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 | C5 | Prompts show the player's real buttons and keys | Hints, how to play, the teaching line (`docs/controls/prompt-glyphs.md`, `docs/ui/keyboard-words.md`) | After C1, press F1: the new key is shown. On a keyboard the beam teaching line and the legend name keys, not pad buttons | PASS | |
 | C6 | Hold or toggle: guard, energy, power, manoeuvre, charging | Settings → Controls, the "hold or toggle" rows. Transform's row is not listed while forms are off | Set Guard to Toggle, tap guard: he stays guarding until a second tap. `sim/input/test/hold_toggle_test.gd` | PASS | |
 | C7 | Strike stick: hold or toggle | Controls → Strike style | Toggle: push the strike stick to charge, push again to throw. `strike_hub_test.gd` | PASS | |
-| C8 | Charged face-button blows without holding | Latched charge, Charges off. Written and wired (`sim/input/layout.gd`), but hidden while `three_strengths` is off, although a held Heavy charges in this build | The rows are not listed in Settings → Controls. Park ready: `pending/c8-latched-charge/` | FAIL | |
+| C8 | Charged face-button blows without holding | Latched charge, Charges off. Written and wired (`sim/input/layout.gd`), but hidden while `three_strengths` is off, although a held Heavy charges in this build | The rows are not listed in Settings → Controls. UI's park is waiting to land: `docs/ui/pending/c8-latched-charge/` | FAIL | |
 | C9 | Swap hands | Controls → Hand layout: Swapped | Move is on the other stick, strikes on the first. `strike_hub_test.gd` | PASS | |
 | C10 | Strike without a second stick | Controls → Controller has a second stick (off), or Strike on the D-pad | With it off, a D-pad direction strikes | PASS | |
 | C11 | A simpler layout | Controls → Controller layout: Simple | The legend shows the short set; the game picks heavy, mode and specials | PASS | |
-| C12 | A whole match with one hand | Any mix of C9 to C11 | A person finishes a match one-handed, each hand in turn | UNPROVEN | |
+| C12 | A whole match with one hand | Pad: movement is the left stick and cannot be moved (`data/input/layouts.json` `arena`); the blows are the right-hand face buttons. Keyboard: every key, movement included, can be rebound (`docs/controls/remap.md`) | A person: see tester line T1 and `g20-open-rows.md` | UNPROVEN | |
 | C13 | No outcome needs fast mashing | Flurries in the brawl (`data/director/interrupts.json` `brawl` on) | A flurry follows the player's taps (6 to 12 ticks apart, 10 to 5 a second) and the faster run wins the exchange. The beam struggle is on a pulse (3 a second) and needs none. Hold to flurry is proposed and not built (`docs/controls/hold-to-flurry.md`) | FAIL | |
 | C14 | No setting is listed that does nothing | `docs/ui/settings-hidden-rows.md` | Open every Settings section: Sound tags on lines, Brace style, the ring rows, Place names, Info flashes, Transform hold or toggle, Show recipe, Keep tutorial hints up, Unlock all cosmetics, Music volume (while music is off) and (on PC) the touch rows are not listed | PASS | |
 | C15 | One slip of a key cannot restart or change the match | `render/core/main.gd` `dev_keys_on`; `dev_keys` is false on main | In a release export press **N**, **T**, **Y**, **F2 to F4**, **F6 to F11** and **Alt** combinations: nothing happens. `render/tools/dev_keys_check.gd`. A debug export, or a build with `dev_keys` on, still has them | PASS | |
@@ -53,13 +53,13 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 | V1 | Bigger text | Settings → Accessibility → Text size: Normal, Large, Larger | Choose Larger: menus and HUD grow, nothing ends in "...", Launch camera's help included. `ui/tools/text_size_check.gd` (in CI) | PASS | |
 | V2 | Menus readable at 1280x720 | All menus | `ui/tools/screen_sweep.gd -- --size=1280x720` (24 states): smallest text 14 px, nothing off screen. `text_size_check.gd` at every step. Stills: `docs/ui/img/a11y/` (this PC) | PASS | |
 | V3 | Menus readable on a Deck (1280x800) | All menus | `screen_sweep.gd -- --size=1280x800` (24 states): smallest text 14 px, nothing off screen. The real screen is V4 | PASS | |
-| V4 | Readable on the real Deck screen | A friend's Deck | They read the start menu, Settings and the HUD at arm's length | UNPROVEN | |
+| V4 | Readable on the real Deck screen | A friend's Deck. Smallest text is 14 px type at 1280x800 (V3): capitals about 10 px, about 1.7 mm of type on a 7 inch screen | A person: tester line T2 | UNPROVEN | |
 | V5 | Text contrast over the 3D | HUD and menus | Measured against 4.5:1 (`a2-proof-2026-12-02.md`). Menus, captions, chips and cards hold it. The fighter plates and the controls legend do not over bright scenery (CPU tag 2.8:1 on a still; 3.2:1 worked out over white). Park ready: `pending/v5-legend-contrast/` | FAIL | |
 | V6 | Colour-blind presets | Accessibility → Color-blind mode: off, protan, deutan, tritan | Choose each: wear, stance, mood and fighter colours change. `ui/tools/hud_check.gd` | PASS | |
 | V7 | The two fighters tell apart without colour | The fighters on screen | Grey versions of match stills: dark hair and top against light hair and top, in four scenes | PASS | |
 | V8 | Find your own fighter when off screen | Display → Mark my fighter (default Always) | Fly far apart: an arrow in your color at the edge points to your fighter, and the help says so. No marker is drawn over a fighter (ADR 0010); telling the two apart on screen is V7 | PASS | |
 | V9 | Thicker damage rings | Damage ring thickness; Always show damage rings (not listed while `minimal_hud` is on) | No damage ring is drawn, so there is nothing to thicken. How well damage reads without rings is part of V7 | N/A | |
-| V10 | Damage and stance read without colour | Wear on the bodies; stance | A badly hurt fighter and each stance, in grey. No still shows heavy wear yet | UNPROVEN | |
+| V10 | Damage and stance read without colour | No colour carries either: wear is marks (scuffs, bruises, tears, `render/core/damage_look.gd`), a hanging arm, a favoured leg and breathing (`render/anim/anim_fighter.gd` 5303 on); stance is the pose alone (the head badge and guard arc are off, `render/core/look.gd` 860 and 867) | Whether they can be read is a person's call: tester line T3 | UNPROVEN | |
 
 ## 4. Motion and flashing
 
@@ -77,12 +77,12 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 
 | ID | Item | Where | How to test | main | cand. |
 | :-- | :-- | :-- | :-- | :-- | :-- |
-| H1 | Spoken or shouted lines are shown as text | `data/narrative/live_barks.json` has `enabled: false`; the Sound tags on lines row is not listed while it is. Grunts are H2 | Play a match: no spoken line ever appears. There is no voice acting either | MISSING | |
+| H1 | Spoken or shouted lines are shown as text | There are none in the build: `data/narrative/live_barks.json` `enabled: false`, no voice acting, and the Sound tags on lines row is not listed. Grunts are H2 | Nothing to show. It becomes a requirement the day lines are switched on | N/A | |
 | H2 | Grunts, effort sounds and heavy sounds captioned | Settings → Accessibility → Captions (off by default); `ui/data/sound_captions.json` (`docs/ui/sound-captions.md`) | On, sound off: a heavy hit and a cry are named, with the fighter's name for the cry. At most two sounds at once, so a less urgent one can be dropped; light and medium hits have none by design. `ui/tools/hud_check.gd`, the captions rows. Record: `docs/ui/runs/54bda7af/captions/` | PASS | |
 | H3 | Captions name key moments | Same Captions row (it was Cue captions; saved choice kept) | On: a knock-out, a beam charging and fired (with the side when off screen), a struggle and an open launch are named at the bottom edge, clear of the fighters | PASS | |
 | H4 | Volume controls | Sound → Master, Effects, Voice (Music volume appears when music is on) | Set each to 0%: it is silent. `restart_check.gd` covers that volume stays | PASS | |
 | H5 | Mono sound | Sound → Mono sound | `docs/accessibility/tools/pause_mono_probe.gd`: on puts an enabled stereo effect with pan_pullout 0 on the master bus, off removes it. Not heard by a person | PASS | |
-| H6 | Play with the sound off | The whole match, Captions on | A person plays muted and misses nothing they need, an incoming beam included | UNPROVEN | |
+| H6 | Play with the sound off | Captions name what is only heard (`docs/ui/sound-captions.md` lists what has no caption and why); the struggle's beat is also drawn in the beams (`render/vfx/beam_struggle.gd` 7), every second pulse under Reduce flashing (line 12) | A person plays muted: tester line T4 | UNPROVEN | |
 | H7 | A visual warning for an incoming beam | The designed alert is built and off (`features.json` `answer_alert`; its events are live) | Settings shows no Beam alerts rows. In part only: with Captions on, a charging and a fired beam are named | MISSING | |
 | H8 | Vibration can be turned off | Accessibility → Vibration | Off: no rumble from anything (all of it goes through this switch) | PASS | |
 
@@ -99,21 +99,27 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 
 Sizes as in the A2 page: S about 0.25M tokens, M 1.2M, L 4M.
 
-| ID | Line | Owner | Size |
-| :-- | :-- | :-- | :-- |
-| C8 | **First.** Apply `pending/c8-latched-charge/c8.patch` (rows listed, help words true for this build, hud_check updated) | UI | S |
-| V5 | **First.** Apply `pending/v5-legend-contrast/v5.patch` (plate and legend scrims 0.50 to 0.62, dim words in full ink); it changes the look, so it needs its side-by-side | UI | S |
-| H7 | Switch the built beam alert on once Orb answers its default set and caption questions and Legal rules the edge line's fade | UI (switch); Orb, Legal through the EP | S |
-| C13 | Build hold to flurry (a switch, a blow every 10 ticks), if Orb wants it | Controls, Encounter; Orb first | M |
-| H1 | Turn the fighters' lines on, shown as text, or accept that the package has none | Narrative, Encounter | M |
-| U4 | Practice mode (already on the start menu as "coming") | UI, Encounter, Game Design | L |
+| ID | Line | Owner | Size | Friends' package |
+| :-- | :-- | :-- | :-- | :-- |
+| C8 | Land `docs/ui/pending/c8-latched-charge/` (the rows listed) | UI | S | **Blocks** |
+| V5 | Land `pending/v5-legend-contrast/` after its same-match look pair | UI | S | **Blocks** |
+| C13 | Hold to flurry (a switch, a blow every 10 ticks) | Controls, Encounter; Orb first | M | Can wait; tell testers |
+| H7 | Switch the built beam alert on, once Orb answers its default set and caption and Legal rules the edge line's fade | UI; Orb and Legal through the EP | S | Can wait: the beam is on screen and Captions name it |
+| U4 | Practice mode (the mode list reads "coming") | UI, Encounter, Game Design | L | Can wait |
 
 Small wording fix with no row of its own: the Vibration help still says it buzzes only for "you can transform"; it now switches off every rumble (UI, S).
 
 To keep for later: when brace goes live, a pad needs a default brace button before "Button only" is offered (`swing-motion.md`).
 
+## Lines for the tester sheet (the rows only a person can mark)
+
+- **T1 (C12):** "If you can, play one match with one hand only (remap on a keyboard if you like). Say what you could not reach."
+- **T2 (V4):** "On a Steam Deck: can you read the start menu, Settings and the fighters' name plates at arm's length without leaning in? If not, try Settings, Accessibility, Text size."
+- **T3 (V10):** "Late in a fight, can you tell who is badly hurt, and whether the other fighter is guarding, dodging or powering up, without relying on colour?"
+- **T4 (H6):** "Play one match with the sound off and Captions on. Did anything happen that you would only have known by hearing it?"
+
 ## Before the record is taken
 
 - Mark it on the **candidate's own package**, not on main: the package may flip switches (`testers_package`, `lock_reduce_flashing`, `dev_keys`, `minimal_hud`, `brace_live`, `answer_alert`, live barks), and rows C14, C15, V8, V9, H1, H7 and M1 to M3 depend on them. It must also be a release export: a debug export has the developer keys.
-- UNPROVEN rows need a person: C12 (one hand), V4 (a real Deck), V10 (heavy wear and each stance in grey), H6 (muted). Orb, Orb 2 and the friends' sheet are the likely hands.
+- UNPROVEN rows need a person: C12, V4, V10 and H6 (tester lines above). Orb, Orb 2 and the friends are the likely hands.
 - Stills in hand: `docs/ui/img/a11y/` (this PC). For the candidate, take the same set from the package.
