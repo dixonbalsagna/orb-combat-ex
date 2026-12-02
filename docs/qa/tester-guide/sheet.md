@@ -37,6 +37,7 @@ Build (the "Commit" line at the top of your README.txt): ______________   Device
 - In close fights, whoever taps faster wins a flurry. If fast tapping is hard or painful for you, do not force it, and stop whenever you like.
 - There is no visual warning for an incoming beam. With Captions on (Settings, then Accessibility), a beam charging and firing are named.
 - There is no practice mode yet.
+- Not yet checked: playing with one hand (on a gamepad as laid out, expect that you cannot), reading it on a real Steam Deck, telling damage and stance apart without color, and playing with the sound off.
 
 ### In your first match
 
