@@ -1,0 +1,238 @@
+{
+ "program": "orb-combat-ex.exe",
+ "build": {
+  "commit": "1eac53d",
+  "date": "2026-12-01",
+  "version": "0.1.2"
+ },
+ "platform": "win32",
+ "speed": 6,
+ "wallSeconds": 153,
+ "exit": {
+  "code": 0,
+  "signal": null
+ },
+ "hung": false,
+ "probe": {
+  "code": 0,
+  "coming": [
+   {
+    "id": "couch_2v2",
+    "label": "Two against two, one PC"
+   },
+   {
+    "id": "horde",
+    "label": "Horde"
+   },
+   {
+    "id": "practice",
+    "label": "Practice"
+   },
+   {
+    "id": "custom_planet",
+    "label": "Custom planet"
+   },
+   {
+    "id": "lan",
+    "label": "Play over a network"
+   },
+   {
+    "id": "campaign",
+    "label": "Campaign"
+   }
+  ],
+  "modes": [
+   {
+    "done": true,
+    "fail": "",
+    "id": "solo",
+    "label": "Against the computer",
+    "players": "1",
+    "rematch_seed": 15133039,
+    "result": "KO",
+    "result_T": 294.6,
+    "result_wall": 60,
+    "seed": 16570523,
+    "steps": [
+     {
+      "detail": "the list of modes is open, 10 rows: [\"solo\", \"versus\", \"couch_2v2\", \"horde\", \"practice\", \"custom_planet\", \"lan\", \"campaign\", \"back\", \"quit\"]",
+      "ok": true,
+      "step": "list"
+     },
+     {
+      "detail": "the setup page opened for solo",
+      "ok": true,
+      "step": "pick"
+     },
+     {
+      "detail": "ai=easy intros=false players=1; start lit",
+      "ok": true,
+      "step": "setup"
+     },
+     {
+      "detail": "match begun, seed 16570523, 1 people, PROTAGONIST against RIVAL",
+      "ok": true,
+      "step": "start"
+     },
+     {
+      "detail": "KO at 295 s of play (60 s of wall clock)",
+      "ok": true,
+      "step": "result"
+     },
+     {
+      "detail": "the match-over list is open: [\"again\", \"save\", \"menu\", \"feedback\", \"quit\"]",
+      "ok": true,
+      "step": "over_list"
+     },
+     {
+      "detail": "a new match began (seed 15133039)",
+      "ok": true,
+      "step": "rematch"
+     },
+     {
+      "detail": "the rematch ran 10 s of play",
+      "ok": true,
+      "step": "rematch_play"
+     },
+     {
+      "detail": "back on the list of modes",
+      "ok": true,
+      "step": "left"
+     }
+    ]
+   },
+   {
+    "done": true,
+    "fail": "",
+    "id": "versus",
+    "label": "Two players, one PC",
+    "players": "2",
+    "rematch_seed": 11369465,
+    "result": "KO",
+    "result_T": 181.5,
+    "result_wall": 35,
+    "seed": 6052615,
+    "steps": [
+     {
+      "detail": "the list of modes is open, 10 rows: [\"solo\", \"versus\", \"couch_2v2\", \"horde\", \"practice\", \"custom_planet\", \"lan\", \"campaign\", \"back\", \"quit\"]",
+      "ok": true,
+      "step": "list"
+     },
+     {
+      "detail": "the setup page opened for versus",
+      "ok": true,
+      "step": "pick"
+     },
+     {
+      "detail": "ai=easy intros=false players=2; start lit",
+      "ok": true,
+      "step": "setup"
+     },
+     {
+      "detail": "match begun, seed 6052615, 2 people, PROTAGONIST against RIVAL",
+      "ok": true,
+      "step": "start"
+     },
+     {
+      "detail": "KO at 182 s of play (35 s of wall clock)",
+      "ok": true,
+      "step": "result"
+     },
+     {
+      "detail": "the match-over list is open: [\"again\", \"save\", \"menu\", \"feedback\", \"quit\"]",
+      "ok": true,
+      "step": "over_list"
+     },
+     {
+      "detail": "a new match began (seed 11369465)",
+      "ok": true,
+      "step": "rematch"
+     },
+     {
+      "detail": "the rematch ran 10 s of play",
+      "ok": true,
+      "step": "rematch_play"
+     },
+     {
+      "detail": "back on the list of modes",
+      "ok": true,
+      "step": "left"
+     }
+    ]
+   }
+  ],
+  "quit_pressed": true,
+  "speed": 6,
+  "wall": 144,
+  "why": "every ready mode ran, the Coming rows did nothing, Close the game pressed"
+ },
+ "scriptErrors": [],
+ "errors": [],
+ "checks": [
+  {
+   "name": "the probe found the game, read the list of modes and had a mode to run",
+   "ok": true,
+   "detail": "plan ready=[\"solo\", \"versus\"] coming=[\"couch_2v2\", \"horde\", \"practice\", \"custom_planet\", \"lan\", \"campaign\"]"
+  },
+  {
+   "name": "mode \"solo\" (Against the computer): started from the menu with a pad, played to a result, rematched, left",
+   "ok": true,
+   "detail": "KO at 294.6 s of play, 60 s of wall clock"
+  },
+  {
+   "name": "mode \"versus\" (Two players, one PC): started from the menu with a pad, played to a result, rematched, left",
+   "ok": true,
+   "detail": "KO at 181.5 s of play, 35 s of wall clock"
+  },
+  {
+   "name": "Coming row \"couch_2v2\": A on it changes nothing",
+   "ok": true,
+   "detail": "ok A on couch_2v2 (not built yet) left the list as it was"
+  },
+  {
+   "name": "Coming row \"horde\": A on it changes nothing",
+   "ok": true,
+   "detail": "ok A on horde (not built yet) left the list as it was"
+  },
+  {
+   "name": "Coming row \"practice\": A on it changes nothing",
+   "ok": true,
+   "detail": "ok A on practice (not built yet) left the list as it was"
+  },
+  {
+   "name": "Coming row \"custom_planet\": A on it changes nothing",
+   "ok": true,
+   "detail": "ok A on custom_planet (not built yet) left the list as it was"
+  },
+  {
+   "name": "Coming row \"lan\": A on it changes nothing",
+   "ok": true,
+   "detail": "ok A on lan (not built yet) left the list as it was"
+  },
+  {
+   "name": "Coming row \"campaign\": A on it changes nothing",
+   "ok": true,
+   "detail": "ok A on campaign (not built yet) left the list as it was"
+  },
+  {
+   "name": "Quit asked and Close the game pressed, and the program ended by itself",
+   "ok": true,
+   "detail": "exit 0; probe: every ready mode ran, the Coming rows did nothing, Close the game pressed"
+  },
+  {
+   "name": "the run marker is gone after the close",
+   "ok": true,
+   "detail": "none left"
+  },
+  {
+   "name": "no SCRIPT ERROR line printed",
+   "ok": true,
+   "detail": "none"
+  },
+  {
+   "name": "no ERROR line printed (the exit-time leak lines left out)",
+   "ok": true,
+   "detail": "none"
+  }
+ ]
+}

@@ -1,0 +1,105 @@
+# The mode smoke of the Linux program (QA's qa/smoke/modes.mjs; EP brief 2026-12-01; exit line X-05, which also moves X-02). By hand only (workflow_dispatch). About 25 runner minutes.
+# It is the soak's twin (linux-soak.yml) and keeps its conditions, which Legal's RL-279 set for a headless run of the built program:
+#   1 always --headless, no display of any kind, virtual or otherwise: no X server is installed or started; modes.mjs passes --headless. A headless run draws nothing and the game never raises the flash
+#     in one (UiHud.notice_auto_allowed refuses a headless display), so no person's eyes and no warning are passed by. The probe presses "I understand, start" by pad event inside that headless run
+#     (a mode cannot be started otherwise; RL-341), and refuses to run on any display server but the headless one;
+#   2 the build is made the shipped way: the same lock and route scan as the desktop builds, no skip switch, test flag or build option added. The probe is never packed (qa/ is outside every export);
+#     the harness loads it from outside, by an override.cfg beside a copy of the program on this runner, and the step after the export fails if its name is in the program;
+#   3 dispatch only, of a commit on main. Nothing is captured, and no program is kept or uploaded. What is published is text (summary.md, summary.json), only after tools/report-scan.mjs has found no
+#     account name, machine name or user path in them; if it finds one, nothing is published and the run fails;
+#   4 a smoke reading only. It is not a flash reading and counts toward no flash gate, not G4, G21 or G23 (a person still starts the testers' program on a Linux machine).
+# Legal RL-341 allowed this twin on its own row: the four conditions stand, and the probe itself refuses to run, before any press, unless the display server is headless (the guard's self-test runs below).
+# The record: the artifact's summary.md and summary.json are saved as docs/qa/runs/<commit8>/modes-linux/, the only place it goes. It meets no gate.
+name: Linux mode smoke (every ready mode from the menu with a pad, headless, text only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit, branch or tag to build (empty: the commit this workflow was started on); it must be on main'
+        required: false
+        default: ''
+      speed:
+        description: 'The game clock factor while a match plays, 1 to 6 (1 is real time: a match takes ten minutes or more)'
+        required: false
+        default: '6'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  smoke:
+    name: Linux build, every ready mode, headless
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SPEED_ASKED: ${{ inputs.speed }}
+    steps:
+      - name: The speed is a number from 1 to 6
+        run: |
+          if ! printf '%s' "${SPEED_ASKED}" | grep -Eq '^[1-6]$'; then echo "speed must be a number from 1 to 6"; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Refuse a commit that is not on main (RL-262)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          st=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${sha}" --jq .status)
+          if [ "${st}" != "identical" ] && [ "${st}" != "behind" ]; then echo "only a commit on main is built (the compare says '${st}')"; exit 1; fi
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+        with:
+          linux-templates: 'true'
+      - name: Lock Reduce flashing on (the same one-word edit the desktop builds make)
+        run: node tools/desktop-package.mjs lock --root "${GITHUB_WORKSPACE}"
+      - name: Refuse unless the lock holds and no flag reaches normal mode
+        run: node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}"
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: The probe refuses a display that is not headless (RL-341)
+        run: '"$GODOT" --headless --path . -s res://qa/smoke/modes_guard_selftest.gd'
+      - name: Write build_info.json
+        run: node tools/write-build-info.mjs --commit "$(git rev-parse HEAD)"
+      - name: Export Linux (release)
+        run: |
+          mkdir -p "${RUNNER_TEMP}/export/linux"
+          "$GODOT" --headless --path . --export-release "Linux" "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"
+          chmod +x "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"
+          cp build_info.json "${RUNNER_TEMP}/export/linux/"
+      - name: The smoke probe is not in the program (RL-279 condition 2)
+        run: |
+          if grep -a -q "modes_probe\|modes_guard" "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64"; then echo "the exported program names the smoke probe: qa/ must stay out of every export"; exit 1; fi
+      - name: Mode smoke (headless; no display, no capture)
+        run: node qa/smoke/modes.mjs --package "${RUNNER_TEMP}/export/linux" --speed "${SPEED_ASKED}" --out "${RUNNER_TEMP}/modes"
+      # only the two text files, and only after the scan: the engine's and the program's own logs stay on the runner and are thrown away with it
+      - name: Scan the text for account names and paths, then show it
+        id: scan
+        if: always()
+        run: |
+          mkdir -p "${RUNNER_TEMP}/numbers"
+          for f in summary.md summary.json; do cp "${RUNNER_TEMP}/modes/${f}" "${RUNNER_TEMP}/numbers/"; done
+          node tools/report-scan.mjs "${RUNNER_TEMP}/numbers"
+          {
+            echo '### Linux mode smoke: a text record only (no flash reading, no gate: RL-279)'
+            echo
+            cat "${RUNNER_TEMP}/numbers/summary.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the text (never the program)
+        if: always() && steps.scan.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: modes-smoke
+          path: |
+            ${{ runner.temp }}/numbers/summary.md
+            ${{ runner.temp }}/numbers/summary.json
+          retention-days: 14
+          if-no-files-found: error
