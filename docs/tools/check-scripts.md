@@ -1,6 +1,6 @@
-# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-11-30)
+# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-02)
 
-321 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **241 run in CI**, 24 more run in the landing gate only, 2 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+326 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **245 run in CI**, 24 more run in the landing gate only, 3 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -11,9 +11,10 @@
 | render/tools | 29 | 5 | 19 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
 | sim/core/tools | 20 | 16 | 0 | 0 | 4 |
-| sim/director/tools | 55 | 17 | 1 | 0 | 37 |
+| sim/director/tools | 57 | 19 | 1 | 0 | 37 |
 | sim/input/test | 49 | 48 | 1 | 0 | 0 |
-| sim/world/tools | 104 | 104 | 0 | 0 | 0 |
+| sim/world/tools | 106 | 106 | 0 | 0 | 0 |
+| tools/flash | 1 | 0 | 0 | 1 | 0 |
 | tools/l10n | 1 | 0 | 0 | 0 | 1 |
 | tools/userdata | 1 | 1 | 0 | 0 | 0 |
 | ui/tools | 8 | 2 | 1 | 0 | 5 |
@@ -134,7 +135,9 @@
 | sim/director/tools/beam_front_check.gd | UNREVIEWED |  |
 | sim/director/tools/beam_move_check.gd | UNREVIEWED |  |
 | sim/director/tools/beam_trial_check.gd | CI |  |
+| sim/director/tools/blur_loop_check.gd | CI |  |
 | sim/director/tools/carry_round_check.gd | UNREVIEWED |  |
+| sim/director/tools/carryon_check.gd | CI |  |
 | sim/director/tools/chase_tap_check.gd | CI |  |
 | sim/director/tools/city_push_check.gd | UNREVIEWED |  |
 | sim/director/tools/driver_check.gd | UNREVIEWED |  |
@@ -297,6 +300,7 @@
 | sim/world/tools/minecheck.gd | CI + gate |  |
 | sim/world/tools/node_warm_check.gd | CI |  |
 | sim/world/tools/noise_check.gd | CI + gate |  |
+| sim/world/tools/overlap_check.gd | CI |  |
 | sim/world/tools/places_cache_check.gd | CI |  |
 | sim/world/tools/planet_cache_check.gd | CI |  |
 | sim/world/tools/planet_check.gd | CI + gate |  |
@@ -326,6 +330,7 @@
 | sim/world/tools/switchon_check.gd | CI + gate |  |
 | sim/world/tools/through_check.gd | CI |  |
 | sim/world/tools/tier_ratio_check.gd | CI |  |
+| sim/world/tools/town_cache_key_check.gd | CI |  |
 | sim/world/tools/upper_floor_check.gd | CI |  |
 | sim/world/tools/wall_check.gd | CI + gate |  |
 | sim/world/tools/wall_hold_check.gd | CI |  |
@@ -333,6 +338,7 @@
 | sim/world/tools/water_warm_check.gd | CI |  |
 | sim/world/tools/world_default_check.gd | CI |  |
 | sim/world/tools/wrecks_check.gd | CI + gate |  |
+| tools/flash/record_check.gd | NOT RUN | Tools (2026-12-01, match-flash-read): run by tools/flash/match-flash-read.mjs, against a saved match file, inside a scratch copy of that match's build; there is no match to replay in CI, and the driver's own self-test (match-flash-read-selftest.mjs, a CI line) checks how it is read. Run by hand when a saved match is read. |
 | tools/l10n/overflow_check.gd | UNREVIEWED |  |
 | tools/userdata/userdata_check.gd | CI |  |
 | ui/tools/difficulty_check.gd | UNREVIEWED |  |

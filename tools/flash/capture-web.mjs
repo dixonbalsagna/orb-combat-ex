@@ -3,6 +3,7 @@
 //
 //   node tools/flash/capture-web.mjs --dir <built site dir> --path /play/ --scenario mash --ticks 1800 --out <folder> [--reduced] [--width 960 --height 540]
 //   node tools/flash/capture-web.mjs --url <page url> --scenario mash ...        a page that is already served
+//   ... --scenario record --record <match.json> --check-tick <T>                 a saved match, in a build tools/flash/match-flash-read.mjs made: clip.json gets the page's state hash at tick T
 //   node tools/flash/capture-web.mjs --mock --scenario strobe4 --out <folder>    the self-test page (tools/flash/mock-page/), which flashes on purpose
 //
 // THE CONTRACT (what a page must offer so a clip is exactly one tick a frame; the build does not offer it yet, docs/tools/flash-check.md):
@@ -16,9 +17,9 @@
 // The driver calls start(), then for each of `ticks` ticks step() followed by Page.captureScreenshot, so no frame is skipped or doubled whatever the machine's speed.
 // Output: <out>/frame-000001.png ... and <out>/clip.json ({ scenario, seed (asked, null when none), seedPlayed, slots, pairing, variant, reduced, fps: 60, ticks, width, height, page }): the match is recorded
 // whole (tools/flash/clip-id.mjs), and tools/flash/side-by-side.mjs refuses to put two different matches side by side.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { join, dirname } from 'node:path';
+import { basename, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { matchRecord, matchText } from './clip-id.mjs';   // which match a clip is: recorded in clip.json, printed in the start line, compared by side-by-side.mjs
 import { Cdp, launchBrowser, serve, browserExe, cpuLoad } from '../machine/browser.mjs';   // the one guarded launcher (docs/tools/machine-captures.md)
@@ -31,7 +32,7 @@ const usage = () => {
     '       [--ticks 1800] [--reduced] [--seed N] [--slots A,B] [--skip N] [--width 960] [--height 540] [--software] [--browser chrome|edge] [--browser-path <exe>] [--timeout 900]\n       [--session <name>] [--time-limit <hard limit, seconds>] [--cpu-cap 25]');
   process.exit(2);
 };
-const known = new Set(['--dir', '--path', '--url', '--mock', '--scenario', '--out', '--ticks', '--reduced', '--seed', '--slots', '--skip', '--variant', '--width', '--height', '--software', '--budget', '--hold', '--merge-zoom', '--legacy-hook', '--browser', '--browser-path', '--timeout', '--session', '--purpose', '--time-limit', '--cpu-cap']);
+const known = new Set(['--dir', '--path', '--url', '--mock', '--scenario', '--out', '--ticks', '--reduced', '--seed', '--slots', '--skip', '--variant', '--width', '--height', '--software', '--budget', '--hold', '--merge-zoom', '--legacy-hook', '--browser', '--browser-path', '--timeout', '--session', '--purpose', '--time-limit', '--cpu-cap', '--record', '--check-tick']);
 for (const a of argv) if (a.startsWith('--') && !known.has(a)) { console.error(`unknown option ${a}`); usage(); }
 const here = dirname(fileURLToPath(import.meta.url));
 const DIR = has('--mock') ? join(here, 'mock-page') : opt('--dir');
@@ -51,6 +52,8 @@ const TIMEOUT_S = Number(opt('--timeout', 900));
 const BROWSER = opt('--browser', 'chrome');
 const exe = opt('--browser-path') || browserExe(BROWSER);
 if (!exe) { console.error(`no ${BROWSER} executable found; pass --browser-path`); process.exit(2); }
+const RECORD = opt('--record') === undefined ? null : JSON.stringify({ replay: JSON.parse(readFileSync(opt('--record'), 'utf8')), checkTick: Number(opt('--check-tick', -1)) });
+let recordHash = null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (m) => console.log(`[capture-web] ${m}`);
 
@@ -87,6 +90,10 @@ try {
   const target = await launchBrowserGuarded();
   page = await Cdp.open(target.webSocketDebuggerUrl);
   await page.send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+  if (RECORD !== null) {   // the saved match, put in the page before its first script runs
+    await page.send('Page.enable');
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__record = ${JSON.stringify(RECORD)};` });
+  }
   await page.send('Page.navigate', { url: pageUrl });
   const deadline = Date.now() + TIMEOUT_S * 1000;
   let ready = false;
@@ -126,9 +133,10 @@ try {
     if (i === 60 || i === 180 || i === 300 || i === 600 || i === 1200 || i === 2400) probe[i] = createHash('md5').update(png).digest('hex');
     writeFileSync(join(OUT, `frame-${String(i).padStart(6, '0')}.png`), png);
   }
+  if (RECORD !== null) recordHash = await page.eval('window.__flashcap.recordHash || null');
   const loadAfter = await cpuLoad(1000);
   const guard = browser ? { tag: String(browser.profile).split(/[\\/]/).pop(), session: browser.entry.session, purpose: browser.entry.purpose, cpuPercent: browser.entry.cpuPercent, timeoutS: browser.entry.timeoutS, priority: 'below-normal', hardEndMs: browser.deadlineMs } : null;
-  writeFileSync(join(OUT, 'clip.json'), JSON.stringify({ ...MATCH, reduced: REDUCED, fps: 60, inWindow, ticks: TICKS, width: WIDTH, height: HEIGHT, mode: modeRead, probe, budget: has('--budget'), hold: has('--hold'), mergeZoom: has('--merge-zoom'), applied, variant: VARIANT, page: pageUrl, guard, loadBefore, loadAfter, framesPerSecond: Math.round((TICKS / Math.max(1, (Date.now() - tStart) / 1000)) * 100) / 100 }, null, 2) + '\n');
+  writeFileSync(join(OUT, 'clip.json'), JSON.stringify({ ...MATCH, reduced: REDUCED, fps: 60, inWindow, ticks: TICKS, width: WIDTH, height: HEIGHT, mode: modeRead, probe, budget: has('--budget'), hold: has('--hold'), mergeZoom: has('--merge-zoom'), applied, variant: VARIANT, page: pageUrl, guard, ...(RECORD !== null ? { recordHash, record: basename(opt('--record')), firstTick: (SKIP || 0) + 1 } : {}), loadBefore, loadAfter, framesPerSecond: Math.round((TICKS / Math.max(1, (Date.now() - tStart) / 1000)) * 100) / 100 }, null, 2) + '\n');
   log(`${TICKS} frames in ${Math.round((Date.now() - tStart) / 1000)} s of capture (${(TICKS / Math.max(1, (Date.now() - tStart) / 1000)).toFixed(2)} frames a second${has('--software') ? ', software rendering' : ''})`);
   log(`wrote ${TICKS} frames to ${OUT}; next: node tools/flash/analyse-frames.js ${OUT}`);
 } catch (e) {

@@ -202,6 +202,8 @@ jobs:
         run: node tools/flash/counted-reading-selftest.mjs
       - name: 'Where a reading''s flash events are (frames, seconds and ticks, from the analyser''s own list)'
         run: node tools/flash/events-selftest.mjs
+      - name: 'A saved match''s window can be captured and checked (the playback goes into a scratch copy of the capture hook; no browser here)'
+        run: node tools/flash/match-flash-read-selftest.mjs
       - name: 'Game launches (no new script starts the game outside tools/godot-run.sh, so no run reaches a real data folder; the launcher self-test)'
         run: node tools/lint-godot-launch-selftest.mjs && node tools/lint-godot-launch.mjs
       - name: 'Data-folder guard (runs from the project keep to the dev folder; a built program keeps the folder players have)'
