@@ -114,6 +114,8 @@
   #tlWrap { max-height:24vh; overflow-y:auto; }
   .trk .strain { color:var(--warn); font-size:12px; }
   .trk .perk { color:#8fd6a0; font-size:12px; }
+  #gameRows .gr { padding:3px 0; border-top:1px solid var(--line); font-size:12px; } #gameRows .gr code { font:12px/1.4 ui-monospace, Consolas, monospace; color:#cfe0ff; overflow-wrap:anywhere; }
+  .pill.g-landed { border-color:#3d6b4a; color:#8fd6a0; } .pill.g-posed { border-color:#6b6a3d; color:#d6d28f; } .pill.g-parked { border-color:#6b553d; color:#e0b78a; } .pill.g-catalogue { border-color:#3d5a6b; color:#8fc3d6; } .pill.g-new { border-color:var(--line); color:var(--dim); }
   .coins { color:#ffd27a; font-weight:600; white-space:nowrap; }
   #tree { margin-top:8px; font-size:13px; } #tree .lv { display:flex; gap:6px; align-items:center; padding:3px 0; border-top:1px solid var(--line); flex-wrap:wrap; } #tree .lv b { min-width:56px; }
   #tree .br { padding:1px 8px; border:1px solid var(--line); border-radius:10px; color:var(--dim); } #tree .br.got { color:#8fd6a0; border-color:#3d6b4a; } #tree .lv.shut { opacity:.7; }
@@ -273,6 +275,12 @@
       <div class="hint">Nothing is kept when this page closes or reloads: save your fighter's file, save the feedback file, or copy the text first.</div>
     </details>
 
+    <details id="gameBox"><summary>Where this lives in the game</summary>
+      <div class="hint">For the people building the game. Each id this fighter holds, and whether the game has it today.</div>
+      <div class="hint" id="gameTally"></div>
+      <div id="gameRows"></div>
+    </details>
+
     <details><summary>Save and load</summary>
       <div class="row"><button id="bSave">Save file</button><input id="file" type="file" accept=".json,application/json"></div>
       <textarea id="json" spellcheck="false"></textarea>
@@ -415,11 +423,18 @@
 <!-- The character toy's own catalogue: venues, tracks, parts, techniques, prices, gates and the aura-to-beam table. Data, not code. -->
 <script type="application/json" id="toy">
 {
-  "format": "orb-character-toy-catalogue", "version": 1, "toyVersion": "0.8",
+  "format": "orb-character-toy-catalogue", "version": 1, "toyVersion": "0.9",
   "note": "Every name, price, budget and gate in this block is a placeholder to react to. None of it is balance, and none of it is in the game.",
   "base": "PROTAGONIST",
   "strain": {"max": 2, "energy": 10, "note": "Game Design: a track may be carried up to two points over its budget; each point over makes that track's moves cost this many percent more energy. Past that the player makes room."},
-  "starters": [0, 2, 3, 7],
+  "presetsNote": "The four energy looks a new fighter starts from. They are the toy's own, each designed from common pieces with common settings (Game Design): nothing is swapped when a fighter is made. The catalogue's presets, which hold rarer pieces, are no longer drawn on.",
+  "presets": [
+    {"name":"Blue jump-sparks","trail":0.25,"layers":[{"shape":"sparks","behaviour":"jump","material":"glow","palette":"azure","seed":3,"sliders":{"power":0.95,"size":0.8,"speed":1.1,"density":1,"reach":1,"erratic":0.2,"vibrate":0,"detail":0.6,"form":0.1,"spin":0,"hue":0,"spread":0.6,"cycle":0}},{"shape":"shell","behaviour":"hug","material":"glow","palette":"azure","seed":8,"sliders":{"power":0.3,"size":0.7,"speed":0.6,"density":0.8,"reach":0.8,"erratic":0,"vibrate":0.1,"detail":0.5,"form":0.1,"spin":0,"hue":0,"spread":0.2,"cycle":0}}]},
+    {"name":"Golden cloud, green rain","trail":0.08,"layers":[{"shape":"cloud","behaviour":"float","material":"smoke","palette":"gold","seed":4,"sliders":{"power":1,"size":0.8,"speed":0.5,"density":1,"reach":0.9,"erratic":0,"vibrate":0,"detail":0.5,"form":0.1,"spin":0,"hue":0.3,"spread":0.5,"cycle":0}},{"shape":"drops","behaviour":"rain","material":"glow","palette":"viridian","seed":9,"sliders":{"power":0.9,"size":0.9,"speed":0.45,"density":1,"reach":0.9,"erratic":0,"vibrate":0.3,"detail":0.5,"form":0.1,"spin":0.2,"hue":0.2,"spread":0.5,"cycle":0}}]},
+    {"name":"Ember crackle","trail":0.3,"layers":[{"shape":"rings","behaviour":"ripple","material":"crackle","palette":"ember","seed":6,"sliders":{"power":0.9,"size":1,"speed":0.7,"density":0.9,"reach":0.75,"erratic":0.1,"vibrate":0,"detail":0.5,"form":0.1,"spin":0.2,"hue":0,"spread":0.6,"cycle":0}},{"shape":"glints","behaviour":"jump","material":"crackle","palette":"gold","seed":1,"sliders":{"power":0.7,"size":0.8,"speed":0.8,"density":0.8,"reach":1,"erratic":0.25,"vibrate":0,"detail":0.5,"form":0.1,"spin":0,"hue":0,"spread":0.4,"cycle":0}}]},
+    {"name":"Glacier crown","trail":0.15,"layers":[{"shape":"glints","behaviour":"float","material":"glow","palette":"glacier","seed":4,"sliders":{"power":1,"size":1.4,"speed":0.6,"density":1,"reach":1,"erratic":0,"vibrate":0,"detail":0.5,"form":0.1,"spin":0,"hue":0.1,"spread":0.6,"cycle":0}},{"shape":"shell","behaviour":"breathe","material":"smoke","palette":"glacier","seed":7,"sliders":{"power":1,"size":1.1,"speed":0.5,"density":0.8,"reach":1,"erratic":0,"vibrate":0,"detail":0.5,"form":0.1,"spin":0,"hue":0.1,"spread":0.5,"cycle":0}}]}
+  ],
+  "starters": [0, 1, 2, 3],
   "venues": [
     {"id":"dojo","name":"Dojo","place":"Chalkline Hall","teaches":"Martial arts and transformations","tracks":["style","grabs","finisherMelee","formLooks","formLevel"]},
     {"id":"temple","name":"Ancient temple","place":"The Still Terrace","teaches":"Auras and ranged abilities","tracks":["energy","special","signature","finisherEnergy"],"glimpse":true},
@@ -725,6 +740,114 @@
     "flameBehaviours": ["jump","ascend","ripple","breathe","hug"],
     "match": {"gold":["gold","ember","molten","coral"],"white":["moon","glacier","azure"]}
   },
+  "game": {"note":"Where each id lives in the game, for the people building it. 'landed': in the game's own data today, and a match uses it. 'posed': Animation has drawn its poses, and nothing in a match sends them yet. 'parked': written and waiting: in a parked file, or in the game's data with its switch off or nothing using it yet. 'catalogue': in the energy catalogue this toy copies, and not in the game's own. 'new': the game has nothing for it yet. 'as' names the id in the game it answers to; 'poses' are Animation's pose ids for the Protagonist, the base every made fighter starts from. No id in a saved fighter was renamed for this. 'blows' is every strike the game's pools hold for the Protagonist, the right stick's among them, placed by the limb and the path the game gives it, less the energy let go at arm's length. A strike's id in the game is 'strike.' and its name; its three poses are the prefix, the name, then chamber, contact and follow. Hair, body, face, outfit, stance, title and each level's look are all new to the game.","states":{"landed":"In the game today","posed":"Posed, not yet used","parked":"Written, waiting","catalogue":"In the energy catalogue, not yet in the game","new":"New to the game"},
+    "base":{"at":"landed"},
+    "rally":{"at":"landed"},
+    "style":{"at":"parked","note":"the leanings use the same limb and path names as the move generator's identity table"},
+    "energy":{"at":"parked","note":"in the game's own energy catalogue under this id; the game's switch for made looks is off today"},
+    "energyLanded":{"shape":["shell","sparks","rings","cloud","arcs","forms","filaments"],"behaviour":["jump","ripple","float","rain","hug","arc"],"material":["glow","smoke","plasma","ink","dark","prism"],"palette":["azure","gold","viridian","violet","anomaly"]},
+    "blowPrefix":{"*":"pr","body_hook":"ph","knee_hook":"pm","palm_rise":"pm","palm_lift":"pm","palm_heave":"pm","back_chop":"pm","lift_kick":"pm","edge_crescent":"pm","fist_chop":"pm","palm_turn":"pv","su_turn":"pu","su_drive":"pu","su_edge_step":"pu","su_blade_jaw":"pu","su_edge_unwind":"pu","su_palm_heave":"pu","su_ball_heave":"pu","su_hammer_arm":"pu","su_knee_legs":"pu","su_elbow_jaw":"pu","su_palm_arm":"pv","su_blade_fall":"pv","flick_rise":"pz","scythe_sweep":"pz","spike_heel":"pz","heel_thrust":"pz","wheel_blade":"pz","lifting_heave":"pz","plunge_blade":"pz","drive_palm":"pz","turning_edge":"pz"},
+    "blows":{"hand":{"line":["jab","cross","palm_heel","spear_hand","twin_spear","double_palm","palm_push","su_blade_jaw","su_palm_arm","heel_thrust","drive_palm"],"drop":["knife_chop","hammer_fist","overhand","hammer","double_hammer","fist_chop","su_drive","su_hammer_arm","su_blade_fall","plunge_blade"],"rise":["uppercut","rising_palm","palm_rise","palm_lift","palm_heave","su_palm_heave","flick_rise","lifting_heave"],"arc_in":["hook","ridge_hand","haymaker","body_hook"],"arc_out":["backfist","back_chop","palm_turn","wheel_blade"],"spin":["su_turn"]},
+    "foot":{"line":["front_kick","side_kick","drop_kick","su_edge_step"],"drop":["axe_kick","stomp","spike_heel"],"rise":["lift_kick","su_ball_heave"],"arc_in":["low_kick","snap_round","sweep","roundhouse"],"arc_out":["hook_kick","crescent_kick","edge_crescent","su_edge_unwind","scythe_sweep"],"spin":["spinning_heel","spinning_back_kick","turning_edge"]},
+    "elbow":{"line":["cross_arm_ram"],"drop":["dropping_elbow"],"rise":["rising_elbow"],"arc_in":["short_elbow","su_elbow_jaw"],"arc_out":[],"spin":["spinning_elbow"]},
+    "knee":{"line":["short_knee","driving_knee"],"drop":[],"rise":["rising_knee"],"arc_in":["knee_hook","su_knee_legs"],"arc_out":[],"spin":[]},
+    "shoulder":{"line":["shoulder_check","body_ram"],"drop":[],"rise":[],"arc_in":[],"arc_out":[],"spin":[]},
+    "head":{"line":["headbutt"],"drop":[],"rise":[],"arc_in":[],"arc_out":[],"spin":[]}},
+    "ids":{
+    "catch_collar":{"at":"landed","poses":["cl.hold.tie_reach"]},
+    "catch_long":{"at":"new"},
+    "catch_leg":{"at":"new"},
+    "catch_pry":{"at":"new"},
+    "catch_dive":{"at":"parked","note":"the Anti-hero's dive catch, in a parked list of grabs"},
+    "catch_tether":{"at":"parked","note":"the energy kits' thrown grab (a net, a ring, a lash, a cage)"},
+    "hold_clinch":{"at":"landed","poses":["cl.hold.seat","cl.hold.ahead","cl.hold.behind","cs.hold.set","cs.hold.cave","cl.hold.pummel_l","cl.hold.pummel_r"]},
+    "hold_carry":{"at":"posed","poses":["cl.hold.carry","cl.hold.pin","cl.hold.pin_brace"]},
+    "hold_lift":{"at":"posed","poses":["zp.hold.lift","zp.hold.lifted"]},
+    "hold_barrel":{"at":"new","note":"needs three new key poses"},
+    "hold_wheel":{"at":"new","note":"needs five new key poses"},
+    "hold_ring":{"at":"parked","note":"the energy kits' ring that binds"},
+    "release_across":{"at":"landed","as":"across_toward","poses":["zq.hurl.load","zq.hurl.release","zq.hurl.follow"]},
+    "release_turn":{"at":"landed","as":"across_away","poses":["zq.turn_throw.load","zq.turn_throw.release","zq.turn_throw.follow"]},
+    "release_drive":{"at":"landed","as":"down","poses":["zq.drive_down.load","zq.drive_down.release","zq.drive_down.follow"]},
+    "release_sky":{"at":"landed","as":"up","poses":["zq.lift.load","zq.lift.release","zq.lift.follow"]},
+    "release_yank":{"at":"parked","note":"the energy kits' net that yanks into reach"},
+    "release_setdown":{"at":"new"},
+    "release_building":{"at":"new"},
+    "special_spark_mine":{"at":"landed","as":"mine","note":"the mine is in the game; its spark and blast kinds are in the parked energy kits"},
+    "special_blast_mine":{"at":"landed","as":"mine","note":"the mine is in the game; its spark and blast kinds are in the parked energy kits"},
+    "special_rising_pillar":{"at":"parked","note":"the energy kits' trap"},
+    "special_needle_plate":{"at":"parked","note":"the energy kits' trap"},
+    "special_snap_line":{"at":"parked","note":"the energy kits' trap"},
+    "special_clamp_pit":{"at":"parked","note":"the energy kits' trap"},
+    "tech_chain":{"at":"landed","as":"mine","note":"every mine in the game already sets off the next within three body heights; the technique's own numbers are new"},
+    "tech_hanging":{"at":"landed","as":"mine","note":"every mine laid in the air already stays there"},
+    "fine_rise_release":{"at":"landed","as":"protagonist","note":"the Protagonist's own finisher"},
+    "finm_walk_down":{"at":"parked","note":"the Anti-hero's finisher as written down; the one built for him today is another move"},
+    "special_lob_bounce":{"at":"parked","as":"lob","note":"the lob is a shot kind in the game's data that nothing fires yet; its forms are in the parked energy kits"},
+    "special_lob_split":{"at":"parked","as":"lob","note":"the lob is a shot kind in the game's data that nothing fires yet; its forms are in the parked energy kits"},
+    "special_lob_cling":{"at":"parked","as":"lob","note":"the lob is a shot kind in the game's data that nothing fires yet; its forms are in the parked energy kits"},
+    "special_lob_roll":{"at":"parked","as":"lob","note":"the lob is a shot kind in the game's data that nothing fires yet; its forms are in the parked energy kits"},
+    "tech_seeker":{"at":"new"},
+    "tech_heavy":{"at":"new"},
+    "tech_scatter":{"at":"new"},
+    "tech_twin":{"at":"new"},
+    "tech_wide":{"at":"new"},
+    "tech_runner":{"at":"new"},
+    "tech_crack":{"at":"new"},
+    "tech_updraft":{"at":"new"},
+    "tech_early":{"at":"new"},
+    "tech_low":{"at":"new"},
+    "tech_smolder":{"at":"new"},
+    "tech_lure":{"at":"new"},
+    "sig_held_line":{"at":"new"},
+    "sig_volley_walk":{"at":"new"},
+    "sig_turning_line":{"at":"new"},
+    "sig_ground_vent":{"at":"new"},
+    "path_level":{"at":"new"},
+    "path_up":{"at":"new"},
+    "path_ground":{"at":"new"},
+    "width_narrow":{"at":"new"},
+    "width_mid":{"at":"new"},
+    "width_wide":{"at":"new"},
+    "verb_hold":{"at":"new"},
+    "verb_flick":{"at":"new"},
+    "verb_draw":{"at":"new"},
+    "verb_stoke":{"at":"new"},
+    "fine_long_trench":{"at":"new"},
+    "fine_closing_volley":{"at":"new"},
+    "steps_3":{"at":"new"},
+    "steps_4":{"at":"new"},
+    "steps_5":{"at":"new"},
+    "blast_sky":{"at":"new"},
+    "blast_ground":{"at":"new"},
+    "blast_level":{"at":"new"},
+    "bsize_tight":{"at":"new"},
+    "bsize_full":{"at":"new"},
+    "bsize_vast":{"at":"new"},
+    "finm_throw_follow":{"at":"new"},
+    "finm_long_rush":{"at":"new"},
+    "blows_4":{"at":"new"},
+    "blows_5":{"at":"new"},
+    "blows_6":{"at":"new"},
+    "route_ground":{"at":"new"},
+    "route_air":{"at":"new"},
+    "route_terrain":{"at":"new"},
+    "send_away":{"at":"new"},
+    "send_up":{"at":"new"},
+    "send_down":{"at":"new"},
+    "pause_none":{"at":"new"},
+    "pause_short":{"at":"new"},
+    "pause_long":{"at":"new"},
+    "style_open_arcs":{"at":"new"},
+    "style_straight_heavy":{"at":"new"},
+    "style_low_sweep":{"at":"new"},
+    "style_close_bones":{"at":"new"},
+    "beam_straight":{"at":"new"},
+    "beam_wide":{"at":"new"},
+    "beam_lance":{"at":"new"},
+    "beam_twin":{"at":"new"},
+    "beam_split":{"at":"new"},
+    "beam_sweeping":{"at":"new"}}},
   "appearance": {
     "note": "The face, the outfit, the stance and a title. All of it is look: drawn or shown, never in a fight, and a player's own mix is theirs. Every name is a plain description and a placeholder. A random starter draws its outfit colours from this list only, and no colour in it is drawn as orange. A scar is one plain line, face paint is one stripe, and clothes carry no emblem, letter or pattern. Legs named 'Plain' wear plain shorts. Titles after the first four are earned (see unlocks).",
     "skins": [{"id":"skin_deep","name":"Deep","rgb":[58,36,28]},{"id":"skin_dark_brown","name":"Dark brown","rgb":[84,54,40]},{"id":"skin_brown","name":"Brown","rgb":[112,74,52]},{"id":"skin_warm_brown","name":"Warm brown","rgb":[141,92,62]},{"id":"skin_tan","name":"Tan","rgb":[172,120,84]},{"id":"skin_olive","name":"Olive","rgb":[176,138,96]},{"id":"skin_golden","name":"Golden","rgb":[200,156,108]},{"id":"skin_beige","name":"Beige","rgb":[218,178,140]},{"id":"skin_light","name":"Light","rgb":[232,196,164]},{"id":"skin_fair","name":"Very light","rgb":[243,214,190]},{"id":"skin_slate","name":"Slate","rgb":[59,69,92],"standIn":true}],
@@ -835,13 +958,6 @@ const ENGINE = function (CAT, TOY) {
   const tintOpen = (run, pal) => pieceOpen(run, 'palette', pal);
   const menuOf = (k, tier, run) => (run ? MENUS[k].filter((e) => pieceOpen(run, k, e)) : allowed(MENUS[k], tier));
   const sliderTier = (run) => (!tierOpen(run, 'rare') ? 0 : !tierOpen(run, 'exotic') ? 1 : !tierOpen(run, 'mythic') ? 2 : 3);      // how far the sliders may range: as far as the tiers are open in order
-  function commonOnly(r) {            // a new fighter's aura holds common pieces only: a rarer piece in the preset is stood in for by a common one, the same one each time
-    r.layers.forEach((L, li) => {
-      for (const k of Object.keys(MENUS)) { const e = byId(MENUS[k], L[k]); if (e.tier !== 'common') { const cs = MENUS[k].filter((x) => x.tier === 'common'); L[k] = cs[(MENUS[k].indexOf(e) + li) % cs.length].id; } }
-      for (const s of CAT.sliders) { const [lo, hi] = rangeOf(s, 0); if (lo !== null && L.sliders[s.id] !== undefined) L.sliders[s.id] = +clamp(L.sliders[s.id], lo, hi).toFixed(2); }
-    });
-    return r;
-  }
   function newLayer(seed) {
     const sliders = {}; for (const s of CAT.sliders) sliders[s.id] = s.def;
     return { shape: 'shell', behaviour: 'hug', material: 'glow', palette: 'azure', seed: seed || 7, sliders };
@@ -1083,14 +1199,40 @@ const ENGINE = function (CAT, TOY) {
     if (s.never.length) out += '. Never: ' + s.never.map((id) => low(styleItems().find((x) => x.it.id === id).it.name)).join(', ');
     return out;
   }
-  function styleString(s, n) {       // a sample run of blows from the leanings. Its own small stream, so reading the sheet draws nothing from the run.
+  function styleBlows(s, n) {        // a sample run of blows from the leanings, each with one of the game's own strikes of that limb and path. Its own small stream, so reading the sheet draws nothing from the run.
     const def = T.style, me = { rng: 1, draws: 0 };
     let h = 2166136261; for (const ch of JSON.stringify(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
     me.rng = h || 1; const R = () => draw(me), out = [];
     const from = (g) => { const items = g.items.filter((i) => !s.never.includes(i.id)); let r = R() * items.reduce((a, i) => a + s.lean[i.id], 0); for (const i of items) { r -= s.lean[i.id]; if (r <= 0) return i; } return items[0]; };
-    for (let i = 0; i < n; i++) out.push(`${from(def.groups[1]).one} ${from(def.groups[0]).one}`);
+    for (let i = 0; i < n; i++) { const path = from(def.groups[1]), limb = from(def.groups[0]), list = (GAME.blows[limb.id] || {})[path.id] || [], blow = list.length ? list[i % list.length] : null, pre = blow ? (GAME.blowPrefix[blow] || GAME.blowPrefix['*']) : '';
+      out.push({ limb: limb.id, path: path.id, words: `${path.one} ${limb.one}`, blow, poses: blow ? ['chamber', 'contact', 'follow'].map((k) => `${pre}.${blow}.${k}`) : [] }); }
     return out;
   }
+  const styleString = (s, n) => styleBlows(s, n).map((b) => b.words);
+  // --- Where each id lives in the game: in it today, posed, written and waiting, in the energy catalogue only, or new. For the people building the game. ---
+  const GAME = TOY.game, IDSET = new Set();
+  JSON.stringify([CAT, TOY], (k, v) => { if (k === 'id' && typeof v === 'string') IDSET.add(v); return v; });      // every id either data block holds, so a value that is no id ('same', 'none') is never listed as one
+  const gameOf = (id) => GAME.ids[id] || { at: 'new' };
+  function gameRows(S) {             // one row for each id the fighter's build and look hold, and one for each sample blow
+    const f = S.fighter, pk = f.build.picks, rows = [], add = (group, name, id, g, extra) => rows.push(Object.assign({ group, name, id, at: g.at, as: g.as || '', poses: g.poses || [], note: g.note || '' }, extra || {}));
+    add('Fighter', 'The base every made fighter starts from', f.base, GAME.base); add('Fighter', 'The comeback rule', pk.rally, GAME.rally);
+    recipeOf(f).layers.forEach((L, i) => { for (const k of Object.keys(MENUS)) add('Energy look', `Layer ${i + 1} ${MENU_WORD[k]}: ${byId(MENUS[k], L[k]).name}`, L[k], GAME.energyLanded[k].includes(L[k]) ? GAME.energy : { at: 'catalogue' }, { key: k + ':' + L[k] }); });
+    add('Beam', byId(TOY.beam.families, pk.beam).name || pk.beam, pk.beam, gameOf(pk.beam));
+    add('Fighting style', byId(T.style.styles, pk.style.base).name, pk.style.base, gameOf(pk.style.base)); add('Fighting style', 'The leanings toward each limb and each path', 'limb, path', GAME.style, { key: 'style:leanings' });
+    styleBlows(pk.style, 5).forEach((b, i) => add('Fighting style', `Sample blow ${i + 1}: ${b.words}`, b.blow ? 'strike.' + b.blow : `${b.limb}, ${b.path}`, b.blow ? { at: 'landed', poses: b.poses, note: `one of ${GAME.blows[b.limb][b.path].length} posed strikes with this limb on this path` } : { at: 'new', note: 'the Protagonist has no posed strike with this limb on this path' }, { sample: true }));
+    pk.grabs.forEach((g, i) => { for (const s of T.grabs.slots) add(`Grab ${i + 1}`, `${s.name}: ${byId(s.parts, g[s.id]).name}`, g[s.id], gameOf(g[s.id])); });
+    add('Special energy attack', byId(T.special.bases, pk.special.base).name, pk.special.base, gameOf(pk.special.base)); for (const id of pk.special.tech) add('Special energy attack', 'Technique: ' + byId(T.special.tech, id).name, id, gameOf(id));
+    for (const tid of FRAMED) { add(T[tid].name, 'Kind: ' + byId(T[tid].frames, pk[tid].frame).name, pk[tid].frame, gameOf(pk[tid].frame)); for (const pt of T[tid].parts) add(T[tid].name, `${pt.name}: ${byId(pt.values, pk[tid].parts[pt.id].v).name}`, pk[tid].parts[pt.id].v, gameOf(pk[tid].parts[pt.id].v)); }
+    const hr = hairOf(f), look = [...new Set(Object.values(hr.picks).concat((hr.forms || []).flatMap((x) => [x.shape, x.colour, x.motion]), levelsOf(f).flatMap((row) => [row.aura].concat(row.layers)), Object.values(appearanceOf(f)).flatMap((part) => Object.keys(part).filter((k) => k !== 'v').map((k) => part[k]))).filter((x) => typeof x === 'string' && IDSET.has(x)))];
+    add('Hair, body, face, outfit, stance, title and each level\'s look', `${look.length} ids`, look.join(', '), { at: 'new', note: 'the game has no made fighter\'s look yet beyond the energy look' }, { list: look });
+    return rows;
+  }
+  function gameMarks(S) {            // the same marks by id, for the saved file. Worked out afresh at every save; a loaded file's are never read.
+    const ids = {};
+    for (const r of gameRows(S)) { if (r.sample) continue; for (const id of (r.list || [r.key || r.id])) ids[id] = r.as ? { at: r.at, as: r.as } : r.at; }
+    return { note: 'For the people building the game: where each id in this fighter lives in the game on the day the toy was made. Written afresh at every save, and never read when a file is loaded.', states: Object.assign({}, GAME.states), ids };
+  }
+  function gameTally(marks) { const out = {}; for (const k of Object.keys(GAME.states)) out[k] = 0; for (const m of Object.values(marks)) out[typeof m === 'string' ? m : m.at]++; return out; }      // one count for each id held: the same ids the saved file marks
 
   // --- Energy look, transformation looks and the transformation level. ---
   const TIER_NEXT = ['rare', 'exotic', 'mythic'];
@@ -1466,7 +1608,7 @@ const ENGINE = function (CAT, TOY) {
     const run = { seed: seed >>> 0, rng: seedOf(seed), draws: 0, playthrough: 1, feat: false, featRule: CP.featRules[0].id, bossWon: false, brinkWon: false, level: 0, dismissals: 0, taken: [], shelf: [], history: [], map: null, unlocked: [], preview: false, coins: 0, looks: [false, false, false], rival: { counters: [], beaten: 0 }, glimpsed: [], feedback: { name: '', notes: [] } };
     const R = () => draw(run); for (let i = 0; i < 4; i++) R();
     const levels = [];
-    const recipe = commonOnly(clean(CAT.presets[one(R, TOY.starters)]));
+    const recipe = clean(TOY.presets[one(R, TOY.starters)]);      // one of the toy's own four presets, as designed: every piece and setting in it is common, so nothing is swapped
     for (let lv = 1; lv <= T.formLevel.max; lv++) {
       const freeA = FL.aura.filter((x) => !levels.some((l) => l.aura === x.id)), freeL = FL.layers.filter((x) => !levels.some((l) => l.layers.includes(x.id)));
       levels.push({ level: lv, aura: one(R, freeA).id, layers: [one(R, freeL).id] });
@@ -1688,7 +1830,7 @@ const ENGINE = function (CAT, TOY) {
   function exportState(S) {
     const f = copy(S.fighter);
     return { schema: f.schema, id: f.id, name: f.name, base: f.base, beamFrom: f.beamFrom, look: f.look, build: f.build,
-      toy: Object.assign({ note: "The toy's own record of the run and the campaign. Not part of the fighter." }, copy(S.run), { feedback: fbClean(S.run.feedback) }) };
+      toy: Object.assign({ note: "The toy's own record of the run and the campaign. Not part of the fighter." }, copy(S.run), { feedback: fbClean(S.run.feedback) }), game: gameMarks(S) };
   }
   const FB = { name: 24, notes: 30, chars: 1000 };
   const fbClean = (fb) => ({ name: String((fb && typeof fb.name === 'string') ? fb.name : '').slice(0, FB.name), notes: (fb && Array.isArray(fb.notes) ? fb.notes : []).filter((s) => typeof s === 'string' && s.trim()).slice(0, FB.notes).map((s) => s.slice(0, FB.chars)) });
@@ -1856,7 +1998,7 @@ const ENGINE = function (CAT, TOY) {
 
   return { TOY, CAT, T, BUILD, FRAMED, byId, copy, newRun, offer, deal, take, canTake, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked,
     costOf, budgetOf, overOf, spendOf, fits, roomOptions, makeRoom, putBack, shelfWords, exportState, importState, validateBuild, styleString, clean, draw, recipeOf, levelsOf, settle, openLevels,
-    hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName, isOpen, lockOf, lockedWhy, earn, unlockList, optionName, feedbackFile, feedbackText, feedbackLimits: FB, bossesWon, reroll, shutAt, openAt, treeOf, choosePerk, offerAgain, appearanceOf, setAppearance, rerollAppearance, appearanceWords, fullName, fitAppearance, tintOpen, tierOpen, pieceOpen, drawnHair, perkWords, heaviest, rivalWords, dismissPrice, walkAway, fourth, fourthPrice, shelfPrice, atPlace, mendBuild,
+    hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName, isOpen, lockOf, lockedWhy, earn, unlockList, optionName, feedbackFile, feedbackText, feedbackLimits: FB, bossesWon, reroll, shutAt, openAt, treeOf, choosePerk, offerAgain, appearanceOf, setAppearance, rerollAppearance, appearanceWords, fullName, fitAppearance, tintOpen, tierOpen, pieceOpen, drawnHair, styleBlows, gameRows, gameTally, gameOf, gameMarks, perkWords, heaviest, rivalWords, dismissPrice, walkAway, fourth, fourthPrice, shelfPrice, atPlace, mendBuild,
     newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
 };
 </script>
@@ -2558,6 +2700,20 @@ function editHair(patch) {
 }
 // What has just been earned, in words, for the message after a card or a boss.
 const earnedSince = (n0) => { const got = E.unlockList(S).filter((u) => S.run.unlocked.slice(n0).includes(u.id)); return got.length ? ' Unlocked: ' + got.map((u) => u.gives).join('; ') + '.' : ''; };
+// For the team: each id the fighter on show holds, where it lives in the game, and Animation's pose ids where there are any. Every string is set as text.
+function renderGame() {
+  if (!$('gameBox').open) return;      // built only while it is open: it is long
+  const st = { fighter: shown().fighter, run: S.run }, rows = E.gameRows(st), tally = E.gameTally(E.gameMarks(st).ids), ST = TOY.game.states, box = $('gameRows'); box.textContent = '';
+  $('gameTally').textContent = Object.keys(ST).filter((k) => tally[k]).map((k) => `${ST[k]}: ${tally[k]}`).join('. ') + '.';
+  let last = '';
+  for (const r of rows) {
+    if (r.group !== last) { box.append(h('div', { class: 'gr' }, h('b', null, r.group))); last = r.group; }
+    const el = h('div', { class: 'gr' }, h('span', { class: 'pill g-' + r.at }, ST[r.at]), ' ' + r.name + ' ', h('code', null, r.id + (r.as ? ' → ' + r.as : '')));
+    if (r.poses.length) el.append(h('div', null, 'Poses: ', h('code', null, r.poses.join(', '))));
+    if (r.note) el.append(h('div', { class: 'hint' }, r.note));
+    box.append(el);
+  }
+}
 function renderUnlocks() {
   $('preview').checked = S.run.preview; const box = $('unlocks'); box.textContent = '';
   for (const u of E.unlockList(S)) box.append(h('div', { class: u.earned ? 'got' : '' }, (u.earned ? '✓ ' : S.run.preview ? '○ ' : '\u{1F512} '), h('b', null, u.name), ': ' + u.gives));
@@ -2699,8 +2855,8 @@ for (const b of $('tabs').querySelectorAll('button')) b.onclick = () => { tab = 
 $('bAuto1').onclick = () => autoRun('step'); $('bAutoP').onclick = () => autoRun('one'); $('bAutoN').onclick = () => autoRun('many');
 
 function syncJson() { $('json').value = JSON.stringify(E.exportState(S), null, 1); }
-function render() { renderTabs(); renderVenues(); renderOffer(); renderMap(); renderCampaign(); renderSheet(); renderLadder(); renderHair(); renderLook(); renderUnlocks(); renderPlay(); renderRun(); renderEnding(); refreshStage(); syncJson(); }
-function point(i) { if (hover === i) return; hover = i; renderSheet(); refreshStage(); }
+function render() { renderTabs(); renderVenues(); renderOffer(); renderMap(); renderCampaign(); renderSheet(); renderLadder(); renderHair(); renderLook(); renderUnlocks(); renderGame(); renderPlay(); renderRun(); renderEnding(); refreshStage(); syncJson(); }
+function point(i) { if (hover === i) return; hover = i; renderSheet(); refreshStage(); renderGame(); }      // the team's list follows the fighter on show, as the sheet and the stage do
 
 function visit(id) { if (busy()) return; snapshot(); snap = -1; venueNow = id; cards = E.offer(S, id); hover = -1; render(); }
 function takeCard(i) {
@@ -2718,7 +2874,7 @@ function loadText(txt) {
   snapshot(); S = r.state; S.run.feedback = myNotes(); closeOffer(); pending = null; snap = -1; viewLevel = Math.min(viewLevel, S.run.level); render(); toast((r.note || 'Loaded.') + (S.run.preview ? ' The preview switch is on in this file, so everything is open: untick "Unlock everything (preview)" to see what is earned.' : '')); return true;
 }
 
-$('bDismiss').onclick = dismissAll; $('bLeave').onclick = leave; $('bFourth').onclick = fourthCard; $('bRollLook').onclick = rollLook;
+$('bDismiss').onclick = dismissAll; $('bLeave').onclick = leave; $('bFourth').onclick = fourthCard; $('bRollLook').onclick = rollLook; $('gameBox').ontoggle = renderGame;
 // The first screen: shown every time the page opens, one button. Nothing animated is drawn until that button is pressed, and nothing is kept in the browser.
 let opened = false;
 function welcome(show) { $('welcome').style.display = show ? 'flex' : 'none'; $('app').inert = !!show; if (show) $('bStart').focus(); else opened = true; }
@@ -2825,7 +2981,8 @@ function drawBody() {
 // the arms are), an outfit (simple shapes of cloth over the body, in a main and a trim colour) and a face.
 const shapeOf = (ap) => { const AP = TOY.appearance, id = ap && ap.body ? ap.body.shape : AP.defaults.body.shape; return AP.shapes.find((x) => x.id === id) || AP.shapes.find((x) => x.id === AP.defaults.body.shape); };
 const skinOf = (ap) => { const AP = TOY.appearance, id = ap && ap.body ? ap.body.skin : AP.defaults.body.skin; return (AP.skins.find((x) => x.id === id) || AP.skins.find((x) => x.id === AP.defaults.body.skin)).rgb; };
-const lineOn = (skin) => (0.299 * skin[0] + 0.587 * skin[1] + 0.114 * skin[2] > 120 ? '#2a2230' : '#dfe6f5');      // the face's lines: dark on a light skin, light on a dark one
+const paleSkin = (skin) => 0.299 * skin[0] + 0.587 * skin[1] + 0.114 * skin[2] > 120;
+const lineOn = (skin) => (paleSkin(skin) ? '#2a2230' : `rgb(${skin.map((x) => Math.min(255, Math.round(x * 1.35 + 62))).join(',')})`);      // the face's lines: dark on a light skin; on a dark one a few shades lighter than the skin itself, in its own hue, never near white
 const armsOf = (ap) => { const st = E.byId(TOY.appearance.stances, ap ? ap.stance.pick : ''), dx = shapeOf(ap).sh - 0.15; return [-1, 1].map((sx, i) => ({ sx, S: [sx * (0.15 + dx), 0.27], E: [st.arms[i][0] + sx * dx, st.arms[i][1]], H: [st.arms[i][2] + sx * dx, st.arms[i][3]] })); };      // wider shoulders carry the whole arm outward
 // part: 'all' (the whole body), 'base' (everything but the forearms) or 'forearms' (only them), so the stage can lay a level's chest pieces between the two
 function bodyPaint(g, X, Y, U, whole, ap, part) {
@@ -2895,10 +3052,10 @@ function browsPaint(g, X, Y, U, face, ap) {
     g.beginPath(); g.moveTo(X(xi), Y(mid[0])); g.quadraticCurveTo(X(sx * ex), Y(mid[1]), X(xo), Y(mid[2])); g.stroke(); }
   g.restore();
 }
-// The face: eyes, a mouth and one mark, drawn small and plain on the head. Its lines are light on a dark skin and dark on a light one, so they read on any tone.
+// The face: eyes, a mouth and one mark, drawn small and plain on the head. Its lines are dark on a light skin, and on a dark one a few shades lighter than the skin, so they read on any tone without a pale ring.
 function facePaint(g, X, Y, U, face, trim, skin) {
   skin = skin || skinOf(null);
-  const AP = TOY.appearance, ec = E.byId(AP.eyeColours, face.eyeColour).rgb, LIGHT = lineOn(skin), DARK = '#10131c', ex = 0.038, ey = 0.452, pale = LIGHT !== '#dfe6f5';
+  const AP = TOY.appearance, ec = E.byId(AP.eyeColours, face.eyeColour).rgb, LIGHT = lineOn(skin), DARK = '#10131c', ex = 0.038, ey = 0.452, pale = paleSkin(skin);
   const sl = 0.299 * skin[0] + 0.587 * skin[1] + 0.114 * skin[2], standIn = skin.join() === skinOf(null).join(), darkSpot = sl >= 95 || standIn;      // freckles and a beauty mark are dark wherever dark reads; the grey stand-in keeps them as it always had
   const SCAR = pale ? 'rgba(122,52,56,.95)' : 'rgba(255,196,186,.85)', SPOT = darkSpot ? (standIn ? 'rgba(16,19,28,.7)' : 'rgba(84,48,38,.8)') : 'rgba(232,214,204,.7)', LID = `rgb(${skin.map((x) => Math.round(x * 0.8)).join(',')})`;
   const curve = (x0, y0, mx, my, x1, y1, w, colour) => { g.beginPath(); g.moveTo(X(x0), Y(y0)); g.quadraticCurveTo(X(mx), Y(my), X(x1), Y(y1)); g.lineWidth = w * U; g.strokeStyle = colour; g.lineCap = 'round'; g.stroke(); };
@@ -3087,7 +3244,7 @@ function figLook() {
   const deep = 0.299 * skin[0] + 0.587 * skin[1] + 0.114 * skin[2] < 75;      // the deepest tones get a lighter outline and lighter plain shorts, so the small figure reads on the dark arena
   const top = o.top === 'top_bare' || o.top === 'top_guard' ? skin : main, legs = o.legs === 'legs_plain' ? skin : main, arm = o.top === 'top_jacket' || o.top === 'top_coat' ? main : skin;
   return { skin: css(skin), top: css(top), legs: [css(legs), css(dim(legs))], arm: [css(arm), css(dim(arm))], trim: css(trim), coat: o.top === 'top_coat' ? css(dim(main)) : null, strap: o.top === 'top_guard', sash: o.extra === 'extra_sash', scarf: o.extra === 'extra_scarf', cape: o.extra === 'extra_cape', bands: o.extra === 'extra_wristbands', shorts: o.legs === 'legs_plain', rim: deep ? css(skin.map((x) => Math.min(255, x + 75))) : '#0d1119', shortsCol: deep ? '#767e92' : '#2e323e',
-    hair: hr, hairCol: css(hc), hairDark: css(dim(hc)), eye: lineOn(skin), kw: sp.arm / 0.09, kt: sp.tw / 0.23, level: v.level };
+    hair: hr, hairCol: css(hc), hairDark: css(dim(hc)), eye: paleSkin(skin) ? '#2a2230' : '#dfe6f5', kw: sp.arm / 0.09, kt: sp.tw / 0.23, level: v.level };
 }
 function drawFig(g, f, colour, shade, L) {     // a figure seen from the side. The practice dummy is two plain tones; the fighter's own figure (L) wears their skin, outfit and hair
   const p = f.pose, hy = hipY(f), sx = f.face * p.lean * 14, z = f.size || 1, kw = L ? L.kw : 1, kt = L ? L.kt : 1;
@@ -3310,8 +3467,8 @@ function framedSegs(tid, inst, segs) {
   }
 }
 function styleSegs(s, segs) {
-  const items = E.T.style.groups.flatMap((g) => g.items), blows = E.styleString(s, 5);
-  blows.forEach((words, i) => { const w = words.split(' '), path = items.find((x) => x.one === w[0]).id, limb = items.find((x) => x.one === w[1]).id, k = strike(limb, path), spin = path === 'spin';
+  const blows = E.styleBlows(s, 5);
+  blows.forEach((b, i) => { const words = b.words, path = b.path, limb = b.limb, k = strike(limb, path), spin = path === 'spin';
     segs.push(SG(spin ? 0.28 : 0.2, `Blow ${i + 1} of 5: ${words}`, (st) => ({ x: st.D.x - 44, face: 1, turn: spin ? Math.PI * 1.5 : 0, pose: k[0] }), {}, { lin: spin }), SG(0.1, '', { turn: spin ? TURN : 0, pose: k[1] }, (st) => ({ x: Math.min(730, st.D.x + 16), pose: POSE.rock }), { tick: hitMark }), SG(0.18, '', { pose: k[2] }, { pose: POSE.guard })); });
   segs.push(SG(0.3, 'Which blows are thrown comes from the leanings; the game still chooses their order', { pose: POSE.guard }, {}));
 }
@@ -3491,7 +3648,7 @@ function startersSheet(from, count, cols) {
   document.body.append(box); return count;
 }
 // Hooks for stills and checks: the same moves the buttons make.
-window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: (i) => { hairTarget = i; renderHair(); }, visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, enter: enterNode, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
+window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: (i) => { hairTarget = i; renderHair(); }, visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, preset: (i, lv, skin, mouth) => { let seed = 1; while (JSON.stringify(E.recipeOf(E.newRun(seed).fighter).layers.map((L) => [L.shape, L.palette])) !== JSON.stringify(TOY.presets[i].layers.map((L) => [L.shape, L.palette]))) seed++; newRun(seed); if (skin) { E.setAppearance(S, 'body', 'skin', skin); if (mouth) E.setAppearance(S, 'face', 'mouth', mouth); } S.run.level = lv; S.run.preview = true; viewLevel = lv; tab = 'fighter'; render(); return seed; }, enter: enterNode, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
   set: (o) => { if (o.playthrough) { S.run.playthrough = o.playthrough; S.run.map = E.newMap(S.run); } if (o.feat !== undefined) S.run.feat = !!o.feat; gateMoved(); },
   level: (n) => { viewLevel = n; render(); }, end: (id) => { ending = id; renderEnding(); }, tab: (id) => { tab = id; render(); }, look: (i) => { snap = i; tab = 'fighter'; render(); },
   play: (i) => $('playBtns').children[i].click(), room: (i, j) => $('cards').children[i].querySelectorAll('.room button')[j].click(),

@@ -52,6 +52,36 @@
 14. **A body shape is a set of widths, and everything worn follows it.** Cloth on the trunk is stretched by the trunk's width, sleeves and legs by the limb's, a level's pieces by the shoulders', and the aura's own figure takes the same numbers. The toy does it with five numbers a shape; in the game it is the rig and its skinning, but the list of things that must follow is the same.
 15. **Drawing order is part of the look.** Forearms go on after a level's chest pieces, brows after the hair's front, sleeves after the shoulders. Each was found by a pose or a piece that looked wrong, which is the argument for a pose-and-piece sheet in the look gate when this is drawn for real.
 
+16. **The toy's ids against the game's, read from the landed files** (the fifth sitting). Nothing in a saved fighter needed renaming: the ids the game already has were the game's own from the start, and every other id is marked in the toy and in the saved file's `game` block. A check reads the files below, so a mark that goes out of date fails. "In the game today" means a match uses it; a switch that is off makes it "written, waiting".
+
+| In the toy | In the game | State |
+| :--- | :--- | :--- |
+| Base `PROTAGONIST`; comeback rule `second_wind` | `data/fighters/PROTAGONIST/fighter.json` (`rally.rule`) | In the game today |
+| Energy pieces: 7 shapes, 6 behaviours, 6 materials, 5 colours, all 15 sliders | `data/look/energy-catalogue.json`, same ids; `enabled` in `data/look/look.json` is off | Written, waiting (the switch) |
+| Energy pieces: the other 7 shapes, 9 behaviours, 7 materials, 13 colours | The energy toy's catalogue only | Not yet in the game's catalogue |
+| `catch_collar` | The grapple's catch; pose `cl.hold.tie_reach` | In the game today |
+| `hold_clinch` | The clinch as a match sends it: `cl.hold.seat`, `.ahead`, `.behind`, `.pummel_l`, `.pummel_r` (`data/anim/clinch.json`); `cs.hold.set`, `.cave` (`data/anim/grip_feed.json`) | In the game today |
+| `hold_carry`; `hold_lift` | `cl.hold.carry`, `.pin`, `.pin_brace`; `zp.hold.lift`, `.lifted`. The brace (`cl.hold.brace`) is posed too, and no toy part takes it | Posed, not yet used |
+| `release_across`, `release_turn`, `release_drive`, `release_sky` | The sends `across_toward`, `across_away`, `down`, `up` of `data/anim/throws.json`; poses `zq.hurl`, `zq.turn_throw`, `zq.drive_down`, `zq.lift`, each with `.load`, `.release`, `.follow` | In the game today (`grapple.enabled` is on) |
+| `special_spark_mine`, `special_blast_mine` | Shot kind `mine` of `data/fight/shots.json`, laid in matches (`blast.mine` in `data/director/interrupts.json`); the spark and the blast are in the parked kits | In the game today |
+| `tech_chain`, `tech_hanging` | What every mine in the game already does: it sets off the next within three body heights (`chainR`), and stays in the air where it is laid | In the game today; the techniques' own numbers are new |
+| The four lobs | Shot kind `lob` of `data/fight/shots.json`, which nothing fires yet; the four forms (bounce, split, cling, roll) are in the parked kits | Written, waiting |
+| `catch_tether`, `hold_ring`, `release_yank`; the four traps | The parked energy kits, `docs/combat/pending/energy/energy.*.json`: the thrown grab (net, ring, lash, cage), the ring that binds, the net that yanks, the traps | Written, waiting |
+| `catch_dive` | The Anti-hero's `grab.dive_catch` in `docs/combat/pending/grabs.antihero.wave4.json` | Written, waiting |
+| `fine_rise_release` | Finisher `protagonist` of `data/combat/finishers.json` | In the game today (the authored profile runs) |
+| `finm_walk_down` | The Anti-hero's shape in the same file's `shapes`, written and not built. The finisher built for him today (`rival`) is another move: a grab, a slam, then a hurl | Written, waiting |
+| The style's leanings: six limbs, six paths | The same twelve names in `docs/combat/pending/movegen/identity.json` | Written, waiting |
+| A sample blow ("rising knee") | One of the 73 strikes the game's pools hold for the Protagonist with that limb and path: `strike.<name>` in `data/combat/recipes.json` and `data/combat/stick.json`, with poses `<prefix>.<name>.chamber`, `.contact`, `.follow` | In the game today (`recipes.enabled` in `data/director/alchemy.json` is on) |
+| `catch_long`, `catch_leg`, `catch_pry`; `hold_barrel`, `hold_wheel`; `release_setdown`, `release_building`; the other 12 techniques; the signature's kinds and parts; the finishers' other kinds and every part; the four styles; the six beam families; hair, body, face, outfit, stance, title and each level's look | Nothing | New to the game |
+
+17. **The game's strike list already carries what a fighting style needs.** Every strike has a limb and a path, the same names the toy's leanings use, so a made fighter's style can be a set of weights over the list with no new data. Fourteen of the thirty-six limb and path pairs have no strike for the Protagonist (a spinning knee, a dropping shoulder), which is where the generator would have to pose one or the leaning would have to fall back.
+
+18. **"Landed" is not one thing, and a mark needs the switch as well as the file.** The review of this sitting found three marks wrong for the same reason: a file on the main line says what exists, and a switch elsewhere says whether a match uses it. The strike pools' own note said nothing played them when the switch that plays them is on; the energy catalogue is landed while its switch is off. Any export that claims "the game has this" should read the switch, and the toy's check now does.
+
+19. **A finisher in the game is chosen by fighter, not by build.** `select.byFighter` picks it. A made fighter needs that choice to read the build's finisher picks, or every fighter on the Protagonist's base performs the Protagonist's.
+
+20. **A starter preset is a designed look** (Game Design, the 4.1 fix). The toy's four presets are its own, each made of common pieces with common settings, and nothing is swapped when a fighter is made. The game's presets for made fighters want the same rule: design them inside the tier a newcomer has, and show them to Legal as looks.
+
 ## What stays where it is
 
 - **Nothing new in the tick.** Every derivation in the toy (the beam from the aura, the size table, the budget sums, the look the game never picks itself) runs when a fighter is made or loaded, never in a match.
@@ -63,7 +93,7 @@
 1. **The build's schema and validator** (section 13's stage 3.0), with nested picks, budgets, the size table and the per-form look block agreed first. Owners: Simulation, Tools, Game Design, Netcode.
 2. **Catalogues from the toy's block,** one a track, each with its owner's real numbers: Combat's parts, Game Design's prices.
 3. **The card screen and the campaign's dealing,** which need the campaign switched on. Owners: UI, Game Design.
-4. **Poses the toy showed are missing:** the bearhug and the ankle swing. Owner: Animation.
+4. **Poses the toy showed are missing:** the bearhug and the ankle swing; and nothing in a match sends the carry, the pin, the brace or the lift, though all are posed. Owner: Animation, then Combat.
 5. **Hair and form looks,** one piece on one fighter first. Owners: Art, Animation, Rendering.
 
 ## Open
