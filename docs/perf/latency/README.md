@@ -22,6 +22,22 @@ The Windows program, build 0.1.2 8da9da50 (the owner's trial build, its switches
 - Not comparable with the October browser figures (other input, other path, other end point).
 - Runs: `../runs/8da9da50/latency/`.
 
+## The re-read with the first-answer measure (2026-12-02, second quiet window)
+
+The same build (8da9da50, strike settle 1: **before** Game Design's settle 0), two runs of 24 presses an action, both valid (load 6% at most). **This supersedes the table above for "how soon does the game answer".**
+
+**From a press at a random moment (modelled) to the frame with the first answer handed to the renderer, in ms** (run 1 / run 2):
+
+| Action | Ticks to the answer | Middle | 95th | Worst |
+| :-- | :-- | --: | --: | --: |
+| Guard | 1, every press | 14.6 / 15.0 | 24.0 / 23.8 | 24.3 / 24.3 |
+| Dash | 1, every press | 11.6 / 11.9 | 19.6 / 20.1 | 20.5 / 20.2 |
+| Strike | **2, every press** | 31.1 / 29.8 | 38.7 / 38.8 | **39.1 / 39.5** |
+
+- The 120 ms strike is gone from this measure: that press is answered on tick 2 by the lunge's cue (one in each run); the other 23 by the state and `press_ack` together.
+- Against Controls' 50 ms before the display: the strike's worst leaves about 11 ms for the draw, which this record does not see.
+- Runs: `../runs/8da9da50/latency/result-first-answer-run{1,2}.txt`.
+
 ## What this measures
 
 `ocx_latency.gd` runs inside a COPY of the exported program (an `override.cfg` beside it loads it as an autoload, the way the Deck bench does; the program, the player's settings and saves are not touched). It starts a match (player one human, player two idle), claims player one's slot with a pad press, then presses each action 24 times: **guard** (LB held), **dash** (LT pulled) and **strike** (the right stick flicked right). The presses are pad events (`InputEventJoypadButton` / `InputEventJoypadMotion`, device 0) given to `Input.parse_input_event`, so they take the game's own `_input` path, the same one a real pad's events take after the operating system and the driver.

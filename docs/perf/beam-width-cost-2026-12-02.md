@@ -47,9 +47,27 @@ For comparison the old-width beam is about 2.0 ms (off minus the beam hidden).
 
 ADR 0010 applies: the look is VFX's and Orb's to judge, and a number does not justify a worse one. **Not agreed with VFX or Rendering yet.**
 
+## Second slot, the same day: step 2 and the carry-on
+
+VFX built both steps I proposed (`docs/vfx/pending/beam-width-cost2/`). Read in one session on eed10810, built-in Radeon, High; 18 of 18 runs valid. **Step 2's figure is provisional:** Rendering has asked for a fix to it (the body's rounded ends leave a thin crescent unglowed; one more uniform, no extra pass) before its look gate. Records: `runs/eed10810/beam-width-step2/`.
+
+Added over the old width, mean:
+
+| Arm | Flight (two rounds) | Struggle (one) |
+| :-- | --: | --: |
+| First cut | +2.18 ms | +0.75 ms |
+| + step 1 (a wide beam takes Medium's detail at most) | +1.00 ms | +0.41 ms |
+| **+ steps 1 and 2** (the glow drawn only past the edge) | **+0.46 ms** | +0.24 ms |
+
+- **With both steps the beam is inside the 1.0 ms budget.** Step 1 alone sits on the line; step 2 saves 0.54 ms. Medians agree (flight +0.55).
+- **The slow end:** struggle -0.1 ms, inside 1.5. Flight not readable (the old-width arm's 95th is the sync-off pairing).
+- The 1.0 also has to hold any aura or blast. None is on screen here.
+
+**The carry-on costs +0.13 ms** on the Radeon (two rounds, +0.11 and +0.15; one RTX round +0.27 on a 3 ms frame). Read on the first cut, with VFX's staging (the second fighter on the ground, frozen 6 ticks after the carry-on starts); the frames differ and the carry arm draws 6 more meshes (3 in each pane). Not read together with steps 1 and 2.
+
 ## Not read
 
-- **The carry-on's cost.** My staging missed it: the level shot at 0.7 s shows no carry-on, and the cost and carry frames are identical byte for byte (draws 330 and 336; time +0.00 ms). VFX's notes say a level shot whose front stops off screen looks the same. It needs a staging where the carry-on is on screen, from VFX, and a short second slot. It is not "free".
+- **The carry-on's cost** (in the first slot; read in the second, above). My staging missed it: the level shot at 0.7 s shows no carry-on, and the cost and carry frames are identical byte for byte (draws 330 and 336; time +0.00 ms). VFX's notes say a level shot whose front stops off screen looks the same. It needs a staging where the carry-on is on screen, from VFX, and a short second slot. It is not "free".
 - 1080p, the Windows program, normal flashing, a second PC, auras or blasts in the same frame.
 - The register's A-PERF-05 is the frame spikes felt since 2026-11-01. This reading is the beam only.
 
