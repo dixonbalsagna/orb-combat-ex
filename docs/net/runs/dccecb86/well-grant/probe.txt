@@ -1,0 +1,20 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+compiled res://net/tools/trial.gd true
+compiled res://net/desync.gd true
+compiled res://net/tools/desync_check.gd true
+compiled res://net/tools/enet_check.gd true
+compiled res://net/tools/enet_peer.gd true
+compiled res://net/tools/net_straight.gd true
+compiled res://net/tools/addr_check.gd true
+compiled res://net/tools/discovery_check.gd true
+apply: ok
+trial: beam in space true, grab and charges true, landmark swing true, ballistic shots true, flee and stream by the setup {"beamSeg":true,"flee":true,"intro":false,"well":true}; right stick true (data/input/timing.json)
+setup: {"beamSeg":true,"flee":true,"intro":false,"well":true}
+delay 2 (14089 ms): trial events in the straight runs: 1 streams (1 beams in space), 3 grabs (2 clinches, 2 throws), 3 ballistic shots; missing []
+delay 4 (5575 ms): trial events in the straight runs: 1 streams (1 beams in space), 3 grabs (2 clinches, 2 throws), 3 ballistic shots; missing []
+delay 6 (5842 ms): trial events in the straight runs: 2 streams (2 beams in space), 2 grabs (1 clinches, 1 throws), 3 ballistic shots; missing []
+delay 8 (5439 ms): trial events in the straight runs: 1 streams (1 beams in space), 3 grabs (2 clinches, 2 throws), 3 ballistic shots; missing []
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+exit 0
