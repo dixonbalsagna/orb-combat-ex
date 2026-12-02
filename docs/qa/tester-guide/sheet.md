@@ -55,6 +55,19 @@ Build (the "Commit" line at the top of your README.txt): ______________   Device
 | T10 | I chose **Save this match** at an end screen. | ☐ | ☐ |
 | T11 | I found the report folder from the path on the pause screen, and sent a file from it. | ☐ | ☐ |
 
+### Playing your way (full test; skip any you can't try)
+
+| | Tick | Yes | No |
+|---|---|---|---|
+| A1 | I played a match with one hand only (**Settings**, then **Controls**, then **Remap controls**, if you want to move keys) and could reach everything I needed. | ☐ | ☐ |
+| A2 | Steam Deck: at arm's length, without leaning in, I could read the start menu, Settings and the name plates (with **Text size** under **Accessibility** if needed). (PC players: leave empty.) | ☐ | ☐ |
+| A3 | Late in a match, without going by colour, I could tell who was badly hurt, and whether the other fighter was guarding, dodging or powering up. | ☐ | ☐ |
+| A4 | I played a match with my device's sound off and **Captions** on, and missed nothing that only sound would have told me. | ☐ | ☐ |
+
+For any **No**, one line below: what you couldn't reach, read, tell or follow.
+
+**A known gap:** in some flurries of blows, tapping the attack button faster wins. (The beam struggle goes by timing, not speed.) If tapping fast is hard for you or hurts, don't push through it.
+
 ### While you play
 
 | | Tick | Yes | No |
