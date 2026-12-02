@@ -1,0 +1,8 @@
+ok    the flee rules are off on main (vitals.json flee.enabled false); every match here turns them on by its setup
+ok    flee.brink as ruled: turnedBackOpens true, caughtIsDecisive "turnedBack"; escape.floor 0.05
+ok    1: on the brink with his back turned he is opened at once, as the idle push does: the stagger (12 ticks, his own), the brink_open call-out, IS OPEN
+ok    1: his back not turned, or the rules off, or not on the brink, nothing opens
+ok    2: every pursuit caught with his back turned is a decisive win against him (14 of 14; 12 of them run down, the rest earned by their own rule); none run down with his back not turned, or with the rules off
+ok    3: the finisher's escape odds take F5's penalties and never go under the floor: 0.30, 0.20, 0.05, 0.05, and 0.03 kept
+ok    3: with the rules off the chance is untouched
+FLEE BRINK: 0 check(s) failed

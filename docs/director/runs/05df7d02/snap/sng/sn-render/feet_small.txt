@@ -1,0 +1,17 @@
+ok   seed 1: 248 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+ok   seed 2: 82 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+ok   seed 3: 405 standing samples, 0 over 8 units, the worst 1.2 (0 outside every pane, not read)
+ok   seed 4: 31 standing samples, 0 over 8 units, the worst 0.7 (0 outside every pane, not read)
+ok   seed 5: 168 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+ok   seed 6: 878 standing samples, 0 over 8 units, the worst 1.1 (0 outside every pane, not read)
+ok   seed 7: 110 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+ok   seed 8: 320 standing samples, 0 over 8 units, the worst 1.4 (0 outside every pane, not read)
+ok   seed 9: 83 standing samples, 0 over 8 units, the worst 0.9 (0 outside every pane, not read)
+ok   seed 10: 174 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+ok   10 seeds: 2499 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.4 (at most 25)
+feet check passed
+ERROR: 91 RID allocations of type 'N13RendererDummy11MeshStorage14DummyMultiMeshE' were leaked at exit.
+ERROR: 32 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+WARNING: 2575 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+ERROR: 16 resources still in use at exit (run with --verbose for details).

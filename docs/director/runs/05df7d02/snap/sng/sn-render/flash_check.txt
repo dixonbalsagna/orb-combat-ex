@@ -1,0 +1,4 @@
+flash check passed
+ERROR: 6 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+WARNING: 7270 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+ERROR: 16 resources still in use at exit (run with --verbose for details).

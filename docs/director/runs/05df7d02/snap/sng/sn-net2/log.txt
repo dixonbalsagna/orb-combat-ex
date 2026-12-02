@@ -1,0 +1,5 @@
+04:11:03 rollback_trial_neg exit 0 in 396 s: PASS  negative control: 4 break(s) caught, 0 missed
+05:21:12 resumed as net3 after the quiet-window stop
+05:40:15 desync_trial exit 0 in 1143 s: PASS  10 runs, 22 checkpoints matched, 0 failure(s)
+05:43:59 desync_trial_neg exit 0 in 224 s: PASS  negative control: 2 break(s) caught, 0 missed
+05:43:59 lane net3 done

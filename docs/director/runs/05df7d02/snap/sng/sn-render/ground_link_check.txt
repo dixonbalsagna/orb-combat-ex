@@ -1,0 +1,7 @@
+ok   match 1 (seed 1, tick 120): pane 0 linked pane 1 linked
+ok   match 2 (seed 2, tick 120): pane 0 linked pane 1 linked
+ok   match 3 (seed 3, tick 120): pane 0 linked pane 1 linked
+ground link check passed
+ERROR: 6 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+WARNING: 7267 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+ERROR: 16 resources still in use at exit (run with --verbose for details).

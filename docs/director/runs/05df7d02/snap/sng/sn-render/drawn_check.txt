@@ -1,0 +1,8 @@
+ok   twin: drawn_at against tile_chart and tile_fore on the material's own uniforms at 35 points (each at its ground and lifted), worst 0.0000 units (at most 0.05)
+ok   behind: behind the fighter plane the ground is the field's (0 off)
+ok   under: the drawn ground is never above the field's (0 above)
+ok   lowered: the rule lowers 26 of the 26 lifted points in front (and 0 of the 35 at their own ground; eye 2221 at depth 8486)
+drawn check passed
+ERROR: 6 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+WARNING: 7267 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+ERROR: 16 resources still in use at exit (run with --verbose for details).

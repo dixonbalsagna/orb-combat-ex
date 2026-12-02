@@ -1,0 +1,1 @@
+gate: <scratch>/g/sng/sn-net/rollback_trial.txt: no SCRIPT ERROR lines

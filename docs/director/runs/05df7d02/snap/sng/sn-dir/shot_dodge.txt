@@ -1,0 +1,8 @@
+ok    ballistic shots are off on main (shots.json ballistic.enabled false)
+ok    ai.json seekerDodge: windows { "bolt": [7.0, 12.0], "arc": [7.0, 12.0], "charged": [6.0, 14.0] }, hold 15 ticks; dashOut by level [0.3, 0.6, 0.85]
+ok    off (ballistic shots off): the computer never sidesteps (0 steps)
+ok    dash-out forced to 1: it steps out of every bolt and charged shot from 2,400 and 1,200, each step starting inside its kind's window, and none hits; forced to 0 it never steps
+ok    at its level's rate: each within 0.2 of its dashOut, more often the higher the level
+ok    a volley of three bolts is one arrival: one sidestep (1)
+SHOT DODGE: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).

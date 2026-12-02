@@ -1,0 +1,26 @@
+04:05:02 seam_sweep exit 0 in 33 s: seam sweep passed
+04:06:25 ground_check exit 0 in 83 s: ground check passed
+04:11:05 flight_check exit 0 in 280 s: flight check passed
+04:14:43 flash_check exit 0 in 217 s: flash check passed
+04:16:20 pane_check exit 0 in 97 s: pane check passed
+04:17:04 lane_check exit 0 in 44 s: lane check passed
+04:17:56 ground_link_check exit 0 in 51 s: ground link check passed
+04:22:51 feet_check exit 0 in 295 s: feet check passed
+05:21:13 resumed as render2 after the quiet-window stop
+05:31:10 determinism exit 0 in 597 s: determinism passed
+05:31:36 patch_check exit 0 in 26 s: patch check passed
+05:31:56 shape_check exit 0 in 20 s: shape check passed
+05:32:21 sky_check exit 0 in 23 s: sky check passed
+05:36:02 flash_reg_check exit 0 in 221 s: flash register check passed
+05:36:25 depth_check exit 0 in 23 s: depth check passed
+05:36:58 open_check exit 0 in 33 s: open check passed
+05:37:27 after_check exit 0 in 28 s: after check passed
+05:37:47 hud_words_check exit 0 in 20 s: hud words check passed
+05:38:25 stage_check exit 0 in 37 s: stage check passed
+05:39:11 dev_keys_check exit 0 in 46 s: on, Reduce flashing on       N          a new match                                  ok
+05:39:53 drawn_check exit 0 in 42 s: drawn check passed
+05:44:13 feet_small exit 0 in 260 s: feet check passed
+05:50:42 feet_big exit 0 in 389 s: feet check passed
+05:52:17 determinism_intro exit 0 in 94 s: determinism passed
+05:56:10 cue_check exit 0 in 232 s: cue check passed
+05:56:10 lane render2 done

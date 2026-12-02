@@ -1,0 +1,1 @@
+(finished after the lane loop was stopped for the EP's quiet window) rollback_trial: PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
