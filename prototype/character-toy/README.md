@@ -6,6 +6,21 @@ Built for Orb's asks of 2026-11-29 and 2026-11-30 (`docs/ep/vision.md`: the grow
 
 **Every name, price, budget, gate and fight result in it is a placeholder for Orb to react to. None of it is balance, and none of it is in the game.** Where it would live in the game is in `docs/ep/proposals/character-toy-to-game.md`.
 
+## Sharing it
+
+The toy is one file, `index.html`. It can be sent to someone as it is: it opens from disk, needs no internet, loads nothing from anywhere and sends nothing anywhere. Legal's conditions for sending it to a few close friends are in `docs/legal/character-toy-friends-words.md` (RL-333 to RL-335), and the file follows them:
+
+- **The first screen** is Legal's card, word for word. It is shown every time the page opens, with one button ("Got it, open the toy"), and nothing animated is drawn until that button is pressed. It says the toy is AI-assisted and unfinished, asks the friend to keep it to themselves, warns about moving, glowing effects, and says it does not go online and keeps nothing when it is closed.
+- **Nothing is kept in the browser.** No storage of any kind is used, so the card's "keeps nothing when you close it" is true. A fighter is kept by saving it as a file. If a later sitting adds progress saved in the browser, that line of the card has to change first, and that goes to Legal.
+- **How to play** (top of the page) opens its own sheet.
+- **Send feedback** (top right, and a section on the right-hand side): the friend types notes, with a nickname if they like (24 characters at most), one box a note: up to 30 notes of 1,000 characters each, Legal's figures. The words beside the box are Legal's. The text that would leave is always shown in the box under the buttons, so the friend reads exactly what they are sending. "Save feedback file" writes a small file; "Copy feedback as text" copies the text shown. They send it themselves.
+- **What a file holds:** the fighter, the run, the notes, the nickname and the toy's version label. Nothing about the computer: no page address, folder, browser, screen, clock or place is read.
+- **A loaded file's notes are never read back in** (Legal's condition 4). The notes in the box belong to the person at the page: loading a fighter, starting a new run and Undo all leave them as they are. So a friend who closes the page and later loads their own saved file gets the fighter back, not the notes; the notes are still in the file they saved.
+- **Names on screen:** the card and the feedback box use the owner's handle, as Legal's words do; it is on no other screen. In the file's source, the energy catalogue keeps the format labels of the energy toy it is copied from (they begin with the handle), and team role names remain in data notes and comments. Review numbers, repository paths and the project's codename are not in the file, and the checks hold that.
+- **Where script does not run** (a mail app's preview, for one), a plain notice says the page is not running yet and how to open it. Those words are the stand-in's, for Legal to glance at.
+- **Saving is the friend's own act.** A line under the feedback box says nothing is kept when the page closes or reloads. A saved file's link stays good for a minute, in case the browser asks where to put it first.
+- **Browsers:** written to standards that Chrome, Edge, Firefox and Safari all support, and tested in Chrome only. The aura needs WebGL 2; where a browser lacks it, the body, hair and everything else still work and the page says so.
+
 ## The three tabs
 
 | Tab | What it shows | What you do there |
@@ -54,15 +69,38 @@ Game Design's rules (`docs/design/character-toy-budget.md`) and Combat's parts a
 ## The look
 
 - **Energy:** one recipe draws the aura, the beam and the blast. A new aura can mean a new beam, unless you tick **Pin the beam**.
-- **Hair:** four styles as a proof of concept (Spiked, Curls, Tied tail, Long and loose). Each has its own options at base. At each transformation level it has its own shape from that style's list (spikes fan out or gather into a crest; the tail splits or comes loose; curls bloom; long hair gathers into a crown), its own motion, colour, glow, and a step or two either way on its own sliders. The strip of four heads shows base to level 3 side by side; click one to change that level.
+- **Hair:** four styles (Spiked, Curls, Tied tail, Long and loose). Each has its own options at base, and its own list of six shapes it can take at a transformation level.
+- **Hair levels stack.** A level's shape is a change laid on the level before, not on the base. Base, then "spikes stand taller" at level 1, then "sweep to one side" at level 2, gives tall spikes that are swept; "gather into one crest" at level 3 gathers those tall swept spikes. "Same shape" carries the level before on unchanged, and so do "As at level 1" for colour, glow and motion. Every shape composes with every other in any order, and each style has one shape that lowers and loosens what the others raised or gathered (spikes settle, curls drop, the tail is tied back, long hair is let down). That shape does not take back added length, volume, curl or spikes, and a lifting motion still lifts. The sliders at a level are steps against the level before. A number a style starts with never falls to nothing: spiked hair keeps a spike, curls keep a curl. When a level's change has nothing left to draw, because the hair is already at the most, the strip says so under that head.
+- **The strip of four heads** shows base to level 3 side by side, with what each level adds written under it. Click one to change that level.
 - **Each transformation level** also has one change to the aura and up to three body pieces: glowing ki armour, crystals growing from the shoulders, forearms or brow, marks, shining eyes, a mantle, a broken ring behind the head.
 - **Size** is how big the last form gets: up to 15% bigger, with each rise from level to level half the one before. **On screen only.** Size in the fight is possible and comes after the alpha.
+
+## Unlocks
+
+Some hair options are earned by playing; the rest are open from the start. The "Unlocks" section on the right lists every reward and what it opens.
+
+| Earned by | Opens |
+| :--- | :--- |
+| Winning your first fight | Teal hair |
+| Beating the boss once | White hair |
+| Beating the boss twice | Silver hair |
+| Beating the boss three times | Gold hair |
+| Reaching transformation level 1 | Green hair; the motion "lifts and flutters" |
+| Reaching transformation level 2 | Violet hair; each style's own shape (spikes gather into one crest, curls bloom, the tail splits in two, long hair gathered into a crown) |
+| Reaching transformation level 3 | Pink hair; the motion "floats, weightless"; a bright glow |
+
+Open from the start: all four styles, black, brown, chestnut, red, copper and blue hair, and four of each style's shapes. The colours follow Game Design's table (`docs/design/character-toy-campaign-numbers.md`, section 4). **The pale colours come from boss wins, never from a transformation level,** so the toy never teaches that pale hair means "transformed"; a player may still put any colour they have on any level. The shapes, motions and glow move to each level's "Look" branch when the transformation tree is built (next sitting).
+
+- **A locked option shows a padlock** in the hair controls, and pointing at it says how to earn it. Cards never deal a locked option (with the preview on, nothing counts as locked), and a hair card always changes something that is drawn. A new fighter starts with open options only.
+- **"Unlock everything (preview)"** opens all of it for trying things out. It does not change what has been earned, and turning it off leaves hair that already uses an option as it is.
+- **What is earned belongs to the campaign's record,** not the fighter. A loaded look is never refused for holding a locked option.
+- When something is earned, the message after the card or the boss says what it opened.
 
 ## Any mix is the player's own
 
 Orb's decision of 2026-12-01 (`docs/ep/vision.md`: "lift the block"): a player may combine any hair colour, style and aura at any level. Hair colours, styles and auras are separate choices, and what a player makes of them is theirs.
 
-- **The toy takes every pick you make.** No hair choice is greyed out, and a loaded file is kept exactly as it was saved.
+- **The toy takes every pick you have unlocked** (see Unlocks; the preview switch opens the rest). No mix of colour, style and aura is refused, and a loaded file's look is kept as it was saved. An option still to be earned shows a padlock.
 - **Legal's whole-look check stays on what the team ships or shows:** presets, the default fighters, marketing and store pages, and anything named (RL-332). It is not a rule on a player's own mix.
 - **What the toy itself picks is still checked** (Legal's reading in RL-332: the game chose it, the player did not). The whole look Legal checks is gold, white or silver hair, standing up or grown longer, with a matching flame-like aura (RL-310, RL-317). A random starting fighter never has it, and a card the toy rolls never newly creates it: such a roll is quietly drawn again. Nothing on screen mentions it, and it never touches a look you made yourself. The rule is data (`guard` in the catalogue), and the same check (`lint` in the engine) is what a preset or a default fighter would be run through.
 
@@ -73,6 +111,7 @@ Tick **Slow** to read each beat. Each button plays one move, put together from t
 ## Other controls
 
 - **Playthrough and Feat done** can be set by hand, to skip ahead. Turning them back locks the levels again.
+- **How to play** and **Send feedback** are at the top of the page.
 - **Seed, New run, Undo:** the same seed and the same clicks give the same cards and the same fights. Undo steps back one click.
 - **End the fight with:** energy finisher, melee finisher or a plain last hit. The player chooses; any attack may end a fight. The next fight you win on the map ends that way.
 - **Save and load** (closed until you click it): Save file, the file chooser, Use this text and Copy. The file carries the fighter, the route, the shelf and every finished playthrough.
@@ -102,7 +141,8 @@ The look spec's made fighter (a look and a build under one name), plus the campa
 ```
 
 - **Loading checks the build and refuses it with a plain reason:** an unknown id or key, a decimal, a number outside its band, a part without the part it needs, techniques that can't share a move, a size table that doesn't match its step, or a track more than two over its budget.
-- **A look is never refused or changed on loading:** an unknown piece falls back, and nothing else is touched.
+- **A look is never refused or changed on loading:** an unknown piece falls back, and nothing else is touched. A file from before hair levels stacked (its hair is marked version 1; the toy now writes 2) is read as it stands, and a note says its levels 2 and 3 may look different, because each level now builds on the one before.
+- **A loaded file has earned what its own record shows.** The list of what is earned is worked out again from the level, the fights and the bosses in the file. The preview switch comes back on only if the file plainly says so, and the page says when it has.
 - **The look fits the landed look profile's shape** (`tools/schemas/vfx-look-profile.schema.json`).
 - **Saved while cards are open at a place on the route,** the file steps back to before that place.
 - What the toy found out about the format is in `docs/ep/proposals/character-toy-to-game.md`.
@@ -131,11 +171,16 @@ Run the checks yourself with `node prototype/character-toy/check.mjs` (plain Nod
 - **The engine, with no browser:** six seeds of 150 clicks at the three places, run twice: the same clicks gave the same cards and fighter; every card that can be taken gives a build that passes the check; making room always worked; export then import gave the same fighter and run at every step.
 - **Combat's and Game Design's sums:** the base fighter spends what Game Design says; the ankle swing is 10; with the bearhug it is 15, one over, carried strained; all three of Orb's grabs (19) are refused; Orb's three mine wishes on a spark mine are 10 of 10; two ways of moving, two ways of multiplying, and low glow with wide trip and chain are refused.
 - **The campaign:** four seeds of twelve playthroughs by the automatic rule, run twice, identical; three playthroughs by hand; every playthrough runs from the first mission to the boss; nothing to do with transforming on playthrough 1; every stored fighter is valid; a save made with cards open steps back.
-- **Every player pick is taken:** every hair colour with every style, and every shape, motion and glow at every level, over a gold flame aura, by the controls and by a loaded file. Nothing is refused or changed.
+- **Every player pick is taken** (with the preview on, so locks are out of the picture): every hair colour with every style, and every shape, motion and glow at every level, over a gold flame aura, by the controls and by a loaded file. Nothing is refused or changed.
 - **The toy's own rolls are clean:** 3,000 random starters, and every card dealt to forty fighters over sixty visits and three automatic playthroughs each: none lands on the look Legal checks. A player who has made that look themselves is still dealt three cards everywhere.
 - **Sloppy and hostile files:** refused with a reason, or loaded into a state that works.
+- **Stacking:** the chain base, taller, swept, crest gives what it should at every level, in both orders; "same" carries on; colour, glow, motion and the sliders carry up; a later shape undoes an earlier one; all 864 three-level chains of shapes stay in range.
+- **Unlocks:** what is open at the start; a locked pick is refused with its reason; 400 new fighters start with open options only; a first fight won opens teal and a lost one opens nothing; level 1 opens green; no transformation level opens a pale colour; no option sits under two rewards; cards never deal a locked option; play earns every reward; the preview switch; a loaded look keeps a locked option.
+- **Feedback and sharing:** the feedback file and the text hold the notes and nothing they should not; the notes are in the fighter's file; a loaded file's notes and nickname are not read back in; a long nickname or long notes are cut; the first-screen card and the feedback box hold Legal's words; the card shows on every opening and nothing moves behind it; no internal name or path outside those words.
+- **Nothing online, nothing kept, nothing about the machine:** the file has no script, style, font, image, link, form or call that points outside itself; it uses no browser storage; it never reads the clock, the page's address or the device. In the browser, the page opened from disk reports no request at all.
+- **The first-sitting review's points:** hair drawn longer than base reads as grown even when a slider was swallowed by the floor, and no card then lands on the look; no chain of shapes leaves a style's own number at nothing; a high tail that comes loose falls; 317 hair cards each change the drawn hair; the starter's re-roll takes three built fighters off the look; an earlier toy's file loads with its note and the toy's own files with none; a file with no list of what is earned loads with what its record shows; the preview switch comes on only from a plain true; no review number or repository path is in the file.
 - **In headless Chrome through the team's capture tool:** no errors; a fight, a reward, automatic playthroughs, a move played, a look back and a save and load all ran.
-- **Four reviews by readers** (2026-11-30): the first sitting (eight readers, 23 points confirmed), the hair, guard, size and save code (six readers, 12 points), the campaign, budgets, Moves and stricter guard (eight readers, 26 points), and the Moves tab after its polish (four readers, 11 points). All confirmed points were fixed. The fixes after the last review, the second feat and the clinging lob's correction have had the engine checks, every move played to its end on 36 fighters, and the stills, not a further review. The rule on one hair-and-aura combination, which the second and third reviews covered, was lifted for players' own mixes on 2026-12-01 at Orb's decision and kept only as a check on the toy's own rolls; that change has had the engine checks, not a review.
+- **Four reviews by readers** (2026-11-30): the first sitting (eight readers, 23 points confirmed), the hair, guard, size and save code (six readers, 12 points), the campaign, budgets, Moves and stricter guard (eight readers, 26 points), and the Moves tab after its polish (four readers, 11 points). All confirmed points were fixed. **A fifth review** (2026-12-01, ten readers) read the overhaul's first sitting: stacking rules, stacked drawing, unlocks, the share flow and other browsers. Of 35 points 33 were confirmed, and they were fixed or, where they cannot be settled without a browser this PC does not have, listed under rough edges below. The fixes after the fourth review, the second feat and the clinging lob's correction have had the engine checks, every move played to its end on 36 fighters, and the stills, not a further review. The rule on one hair-and-aura combination, which the second and third reviews covered, was lifted for players' own mixes on 2026-12-01 at Orb's decision and kept only as a check on the toy's own rolls; that change has had the engine checks, not a review.
 - Stills are in `img/` on Orb's PC only (git-ignored). They are procedural shapes, and are not for publishing.
 
 ## Known rough edges
@@ -146,5 +191,10 @@ Run the checks yourself with `node prototype/character-toy/check.mjs` (plain Nod
 - **The techniques' damage and arming factors** were the stand-in's reading of Combat's words; Combat has since confirmed them.
 - Some energy behaviours (a crest that floats over the beam, rain shed from it) still run the beam's old full length.
 - Hair, body pieces and size are drawn on the large figure only, not on the small one firing the beam.
-- Typed fighter names are not screened. The toy never leaves the PC; in the game, typed names are one of the flags with Legal.
+- Typed text (the fighter's name, the nickname, the notes) is not screened, only cut to length, and it comes back to Orb in the files friends send. In the game, typed names are one of the flags with Legal.
+- **Only Chrome has run it.** Edge should behave the same. Firefox and Safari have not been tried: glowing hair may draw slowly there, a saved file may need the browser's own "allow download" answer, and the aura's speed guard (it softens the aura once if the page runs slowly) can fire on a screen that simply runs at 30 frames a second.
+- **An iPad most likely cannot open the file** from its Files app as a working page, and touch has not been tried: a card is previewed by pointing at it, and the stories behind the marks in the playthrough table are tooltips. The toy is for a computer with a mouse.
+- **In a narrow window** (under about 1,370 pixels) the hair controls drop under the strip of heads, and under 1,100 the right-hand column moves to the bottom, so "on the right" in How to play means "below".
+- **On the big stage, very tall hair is drawn shorter once size steps are bought,** so it stays inside the panel; the strip shows the full height.
+- **Each style's "undo" shape** clears what other shapes raised or gathered, not the length or volume they added.
 - The game's real pose names and catalogue ids are not in yet (the directive's third sitting).

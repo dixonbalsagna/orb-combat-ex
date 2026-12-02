@@ -1,6 +1,6 @@
 # From the character toy to the game
 
-2026-11-30. From Orb's stand-in, for the EP. One page: where each thing in the toy (`prototype/character-toy/`) would live in the game, in what shape, and who owns it, so implementation briefs can start here. Design only. Nothing here moves the alpha plan: own moves stay after the alpha (`look-profile-spec.md`, section 13).
+2026-11-30, brought up to date 2026-12-01 (the overhaul's first sitting: stacking hair, unlocks, the shareable file). From Orb's stand-in, for the EP. One page: where each thing in the toy (`prototype/character-toy/`) would live in the game, in what shape, and who owns it, so implementation briefs can start here. Design only. Nothing here moves the alpha plan: own moves stay after the alpha (`look-profile-spec.md`, section 13).
 
 **The toy's save is already the game's shape:** one made-fighter record holding a look (`look.profile/1`, drawn only, never in a match's hash) and a build (`fighter.build/1`, checked, bounded, inside the setup and its hash). The toy's catalogue block (`id="toy"`) is the first draft of each catalogue below.
 
@@ -9,7 +9,7 @@
 | In the toy | In the game: data and schema | Exists today | Owners |
 | :--- | :--- | :--- | :--- |
 | Energy look (aura, beam, blast from one recipe) | `look.parts.energy`; `data/look/energy-catalogue.json`, `data/look/presets/`; `tools/schemas/vfx-look-profile.schema.json` | Landed behind `look_profiles`, off on main | VFX, Rendering, UI |
-| Hair: a style with its own options, and a block per form | `look.parts.hair` (reserved in the schema): `picks`, `tune`, and `forms`, one block a transformation level | Nothing: no hair pieces, no schema for the part | Art, Animation, Rendering; Legal screens new pieces (RL-310) |
+| Hair: a style with its own options, and a block per form that **stacks** on the form before (Orb, 2026-12-01) | `look.parts.hair` (reserved in the schema): `picks`, `tune`, and `forms`, one block a transformation level. A form's block is a change, not a state: a shape id from the style's list, steps on the style's sliders, and a colour, glow and motion that may each be `same`. The catalogue gives each shape a few small operations on the style's drawing flags (set this, add that), so any order composes | Nothing: no hair pieces, no schema for the part | Art, Animation, Rendering; Legal screens new pieces (RL-310) |
 | A form's aura change and body pieces (ki armour, crystals) | A per-form block in the look. The toy keeps it at `look.parts._forms` | Nothing drawn. The sim's forms are in `data/fighters/<id>/forms.json` | VFX, Art, Animation |
 | The beam, grown from the aura | `build.picks.beam`, `build.tune.beam`; a table of leans beside the energy catalogue | The four fighters' beams; no table | Game Design, Combat; VFX for the catalogue field |
 | Fighting style: leanings and "never" over shared strikes | `build.picks.style`; the generator's `identity.json` weights and bans | Parked: `docs/combat/pending/movegen/` | Combat, Animation, Tools, Legal |
@@ -23,6 +23,12 @@
 | Places, cards, dismiss | The campaign's host deals cards from its own seeded stream | `data/fight/campaign.json` (off), `run.json`, `boons.json`; `sim/core/campaign.gd` | Game Design, Narrative, UI, World |
 | The route and playthroughs | The campaign's episode of five columns | The same five columns in `campaign.json` | Game Design, World |
 | The transformation level and its gate | The campaign's record, never the fighter | Run-only boons that raise the starting form | Game Design |
+| Unlocks: hair colours and options earned by fights won, boss wins and levels reached; a preview switch | Unlock tags in the look catalogues (an option names the reward that opens it); what is earned sits in the campaign's save, never in the fighter | Nothing. Game Design's table: `docs/design/character-toy-campaign-numbers.md`, section 4 | UI, VFX, Art; Game Design for the table |
+| Coins and prices (next sitting): paid by fights by their odds, spent on a second dismiss, a fourth card, a buy-back from the shelf | The campaign's run currency: `data/fight/run.json`, `boons.json` | Those two files, with the campaign off | Game Design, UI |
+| The rival and its counters (next sitting): one recurring opponent that answers the player's heaviest track | The campaign's recurring rival. Each counter becomes a read weight in the computer's data for that opponent, the way `guardRepeat` reads a masher | Nothing | Game Design, Encounter, Narrative |
+| The transformation tree (next sitting): Look, Size and Perk branches at each level | A per-form block in the build and in the look; a perk is a per-track energy cost at a form | The per-form look block above; no perks | Game Design, Combat, Simulation |
+| The size curve: 1.086, 1.129, 1.150, each step half the one before | `build.tune.size`, the table written out in full | The toy's table uses the older even steps until the tree is built | Simulation |
+| The first screen, the feedback box, the file sent to friends | Toy only. The words and conditions are Legal's (`docs/legal/character-toy-friends-words.md`) | The game's own tester note (RL-322) | Legal, the stand-in |
 | The look the game never picks itself | A rule as data, a lint on presets, default fighters, the random roll and computer picks; a player's own mix is never refused (Orb, 2026-12-01) | Legal RL-310, RL-332 | Legal owns the list; the validator lints the game's own picks |
 
 ## What the toy found out about the save format
@@ -32,6 +38,9 @@
 3. **The campaign's record is a third thing.** The transformation level, the shelf, the route and the history are neither look nor build. The toy keeps them in a block of their own. In the game they are the campaign's save.
 4. **A track's budget is one more thing the validator sums,** the same way it sums the beam's steps. Up to two over is valid and costs energy; more is refused.
 5. **Size is build.** It is a table worked out when the fighter is made, so a match only looks a number up.
+6. **A form's hair is a change against the form before, so the look needs a resolver.** The saved blocks say what each level adds. What is drawn at level 2 is base, then level 1's change, then level 2's. The toy resolves that when the fighter is made or edited (`hairAt`), the same place the beam and the size table are worked out, and the drawing only reads the result. Shapes are data: each is a short list of set and add operations, and each style has one shape that undoes the others. The toy checks all 864 three-level chains of shapes stay in range.
+7. **A lock is not a rule about looks.** Whether an option is open is the campaign's record. The validator never refuses a look for holding a locked option, so a loaded or shared look is kept as saved. Only two things read the locks: the picker, which will not take a newly chosen locked option, and the dealer, which never deals one. That keeps unlocks apart from Legal's whole-look lint (RL-332), which reads only what the game itself picks.
+8. **Pale colours are tied to boss wins, never to a level** (Game Design). The toy holds that as a check, so a later change to the table cannot quietly teach that pale hair means "transformed".
 
 ## What stays where it is
 
@@ -52,3 +61,6 @@
 - **Does a grown fighter go into versus as they are?** With Orb. It decides whether budgets may grow across playthroughs.
 - **Which feat opens level 1.** With Orb. The toy uses "beat the boss".
 - **Do techniques' damage factors hold?** The toy's factors are the stand-in's reading of Combat's words.
+- **Saved progress in the browser.** The toy keeps nothing in the browser, because Legal's first-screen card says so. Progress saved between visits would need that line changed first (Legal), or stays as a file the player saves.
+- **What stays in the toy** (Game Design): the odds bands (the game has real fights), the coin amounts (re-tuned to real fight counts), and the rival's +2 a counter.
+- **Shapes, motions and glow by level.** Game Design puts them on each level's "Look" branch of the transformation tree. The toy's first sitting opens them by level reached; the tree is the next sitting.
