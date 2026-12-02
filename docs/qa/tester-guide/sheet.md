@@ -32,6 +32,12 @@ Build (the "Commit" line at the top of your README.txt): ______________   Device
 
 **If Orb asked you for a first look only, stop here: do not start a match.**
 
+### What this build cannot do yet (read before you play)
+
+- In close fights, whoever taps faster wins a flurry. If fast tapping is hard or painful for you, do not force it, and stop whenever you like.
+- There is no visual warning for an incoming beam. With Captions on (Settings, then Accessibility), a beam charging and firing are named.
+- There is no practice mode yet.
+
 ### In your first match
 
 | | Tick | Yes | No |
@@ -65,8 +71,6 @@ Build (the "Commit" line at the top of your README.txt): ______________   Device
 | A4 | I played a match with my device's sound off and **Captions** on, and missed nothing that only sound would have told me. | ☐ | ☐ |
 
 For any **No**, one line below: what you couldn't reach, read, tell or follow.
-
-**A known gap:** in some flurries of blows, tapping the attack button faster wins. (The beam struggle goes by timing, not speed.) If tapping fast is hard for you or hurts, don't push through it.
 
 ### While you play
 
