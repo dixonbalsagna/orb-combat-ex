@@ -1,0 +1,6 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Orb Combat EX log address check   Godot 4.7.2-stable (official)   peers' and Godot's logs
+  read 0 peer log(s), 0 peer out file(s) and 0 Godot log(s): 0 lines
+PASS  no address and no join code in 0 file(s), 0 problem(s)
+exit 0

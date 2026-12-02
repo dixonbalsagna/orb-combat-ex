@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Orb Combat EX log address check   Godot 4.7.2-stable (official)   peers' and Godot's logs
+  FOUND  an IPv4 address in logs/godot2026-12-02T00.42.07.log, line 5
+  read 4 peer log(s), 0 peer out file(s) and 1 Godot log(s): 26 lines
+  discovery_check's lines in a Godot log read: verdict yes, provoked yes
+FAIL  no address and no join code in 5 file(s), 1 problem(s)

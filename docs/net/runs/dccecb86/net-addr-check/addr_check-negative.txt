@@ -1,0 +1,6 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Orb Combat EX log address check   Godot 4.7.2-stable (official)   negative control
+  planted lines in files found 3 of 3; clean lines in files flagged 0; in memory found 6 of 6, clean 7 of 7
+PASS  negative control: every planted address and code caught, no clean line flagged
+exit 0

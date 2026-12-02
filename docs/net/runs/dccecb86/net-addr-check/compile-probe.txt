@@ -1,0 +1,8 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+compiled res://net/tools/discovery_check.gd true
+compiled res://net/tools/enet_check.gd true
+compiled res://net/tools/enet_peer.gd true
+compiled res://net/enet_transport.gd true
+compiled res://net/tools/addr_check.gd true
+exit 0
