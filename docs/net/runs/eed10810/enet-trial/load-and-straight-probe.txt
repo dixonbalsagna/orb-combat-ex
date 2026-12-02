@@ -1,0 +1,6 @@
+load res://net/tools/enet_check.gd: ok
+load res://net/tools/enet_peer.gd: ok
+load res://net/tools/net_straight.gd: ok
+apply: ''
+straight seed 2 delay 2 (18989 ms): 900 digests, 15 hashes; trial events in the straight runs: 1 streams (1 beams in space), 3 grabs (2 clinches, 2 throws), 3 ballistic shots; missing []
+straight seed 2 delay 6 (6313 ms): 900 digests, 15 hashes; trial events in the straight runs: 1 streams (1 beams in space), 3 grabs (2 clinches, 2 throws), 3 ballistic shots; missing []
