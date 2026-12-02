@@ -5,6 +5,8 @@
 
 The sounds are made by code that AI wrote. Nobody recorded them, and nobody on the team has heard them. There is no music yet.
 
+*(2026-12-01: the ten-minute sheet for Orb is now `listening-sheet-alpha.md`; this one is the friends' build's.)*
+
 Set your computer to a normal listening level and leave every volume slider in the game at 100%.
 
 Play a match or two. Tick one box for each line. Some things will not happen on demand: tick "didn't happen". For anything that is not "fine", say how in a few words.

@@ -3,6 +3,9 @@ extends Node
 ## the game's own voices and buses, records what the engine's mixer puts out (an AudioEffectCapture at the end of the Master
 ## bus, so after the limiter), and checks each: not silent, not clipped, about the right length. It also drives test tones
 ## through the master limiter: a quiet one must be lifted cleanly, a very loud one held under the ceiling without being squared.
+## It first checks that the mix's buses and the master limiter are open, and after the base set it plays the newer sets (the brawl
+## pass's hits, the beam trial's sounds, the distant impact, the music), each switched on for the proof only, so a build that
+## has lost their data or their tracks fails here.
 ## It works with no sound card (the engine's dummy driver mixes all the same), so it proves the program, its data and the mixer;
 ## it does NOT prove that a given machine's speakers play it. Kept out of audio/tools/ so that it is in an exported program.
 ##   from the project:      godot --headless --path . --script res://audio/audio_proof_main.gd
@@ -91,6 +94,23 @@ func cue(id: String, gain_db: float, group: String = "") -> AudioCues.Cue:
 	return c
 
 
+## One sound through the voices and the Master: made, not silent, under the ceiling, not clipped, about its own length.
+func sound_row(id: String) -> void:
+	if not bank.has_sound(id):
+		ok(false, "no such sound " + id)
+		return
+	var src: PackedFloat32Array = bank.buffer(id, 0)
+	bank.stream(id, 0)
+	var expect: float = span(src, float(bank.rate_of(id)))
+	await quiet()
+	var took: bool = voices.play(cue(id, 0.0), 0.0, 1.0)
+	var rec: PackedFloat32Array = await record(expect + 0.5)
+	var pk: float = linear_to_db(maxf(peak_of(rec), 1e-6))
+	var got: float = span(rec, AudioServer.get_mix_rate())
+	var line: String = "%-34s %8.1f %7.2fs %7.2fs" % [id, pk, got, expect]
+	ok(took and pk > SILENT_DB and pk <= ceiling_db + 0.1 and clipped(rec) == 0 and absf(got - expect) <= maxf(0.3 * expect, 0.08), line)
+
+
 func tone(secs: float, amp: float) -> AudioStreamWAV:
 	var rate: int = 44100
 	var n: int = int(rate * secs)
@@ -124,6 +144,19 @@ func _run() -> void:
 	AudioServer.add_bus_effect(0, cap)
 	var sfx: int = AudioServer.get_bus_index("Sfx")
 
+	print("0. the audio bus")
+	var missing: PackedStringArray = PackedStringArray()
+	for b in voices.mix.buses:
+		if AudioServer.get_bus_index(String(b.name)) == -1:
+			missing.append(String(b.name))
+	ok(missing.is_empty(), "the mix's %d buses are open (%d buses in all)%s" % [voices.mix.buses.size(), AudioServer.bus_count, (", missing " + ", ".join(missing)) if not missing.is_empty() else ""])
+	var limiter: bool = false
+	for i in range(AudioServer.get_bus_effect_count(0)):
+		if AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter:
+			limiter = true
+	ok(limiter, "the master limiter is on the Master bus")
+	ok(AudioServer.get_driver_name() != "" and mix_rate >= 22050.0, "the engine's mixer runs: driver %s at %d Hz, output device %s" % [AudioServer.get_driver_name(), int(mix_rate), AudioServer.get_output_device()])
+
 	print("1. the master limiter")
 	var p := AudioStreamPlayer.new()
 	p.bus = "Sfx"
@@ -151,19 +184,7 @@ func _run() -> void:
 	print("2. the sounds")
 	print("     %-34s %8s %8s %8s" % ["sound", "peak dB", "length", "expected"])
 	for id in LIST:
-		if not bank.has_sound(id):
-			ok(false, "no such sound " + id)
-			continue
-		var src: PackedFloat32Array = bank.buffer(id, 0)
-		bank.stream(id, 0)
-		var expect: float = span(src, float(bank.rate_of(id)))
-		await quiet()
-		var took: bool = voices.play(cue(id, 0.0), 0.0, 1.0)
-		var rec: PackedFloat32Array = await record(expect + 0.5)
-		var pk: float = linear_to_db(maxf(peak_of(rec), 1e-6))
-		var got: float = span(rec, mix_rate)
-		var line: String = "%-34s %8.1f %7.2fs %7.2fs" % [id, pk, got, expect]
-		ok(took and pk > SILENT_DB and pk <= ceiling_db + 0.1 and clipped(rec) == 0 and absf(got - expect) <= maxf(0.3 * expect, 0.08), line)
+		await sound_row(id)
 
 	await quiet()
 	for i in range(8):
@@ -183,6 +204,45 @@ func _run() -> void:
 	var wdb: float = linear_to_db(maxf(peak_of(rec2), 1e-6))
 	ok(took_wind and wdb > -60.0 and wdb < -10.0, "the wind loop is there and quiet (%+.1f dB)" % wdb)
 	voices.stop_group("wind", 0)
+
+	print("3. the newer sets, each switched on for this proof only")
+	print("     %-34s %8s %8s %8s" % ["sound", "peak dB", "length", "expected"])
+	bank.chunk_force = 1      # the brawl pass's recipes (data/chunk_cues.json): its hits, and a launch of its own
+	for id in ["impact.guard", "impact.double", "impact.launch"]:
+		await sound_row(id)
+	for id in ["beam.count", "beam.far.blast", "beam.far.collapse"]:      # the beam trial and the distant impact
+		await sound_row(id)
+	await quiet()
+	var far: AudioCues.Cue = cue("beam.far.crumble", -5.0)
+	far.far = {"near": 2600.0, "full": 10000.0, "db": -9.0, "pan": 0.8, "skip_on_screen": false}
+	far.x = 5000.0
+	var took_far: bool = voices.play(far, 0.0, 0.45)
+	var rec3: PackedFloat32Array = await record(2.0)
+	var fdb: float = linear_to_db(maxf(peak_of(rec3), 1e-6))
+	ok(took_far and fdb > SILENT_DB and fdb <= ceiling_db + 0.1, "a distant impact 5,000 units away is heard (%+.1f dB), where the ordinary rule drops anything past 2,600" % fdb)
+	var seen: AudioCues.Cue = cue("beam.far.blast", -5.0)
+	seen.far = {"near": 2600.0, "full": 10000.0, "db": -9.0, "pan": 0.8, "skip_on_screen": true}
+	var half: float = voices._half_width()
+	seen.x = half * 0.5 / 0.45      # a quarter of the way to the screen's edge
+	ok(not voices.play(seen, 0.0, 0.45), "and one that ended in sight with nothing down is not played")
+
+	await quiet()
+	voices.add_music()      # the music system (data/music.json is off in a build, so the proof makes the player itself)
+	var mus: AudioMusic = voices.music
+	var src_ok: bool = mus != null and String(mus.source.get("menu", "")) != "" and String(mus.source.get("fight", "")) != ""
+	ok(src_ok, "the music's menu and fight tracks are in the program (%s)" % (mus.status() if mus != null else "no player"))
+	if mus != null:
+		mus.set_screen("menu")
+		var m1: PackedFloat32Array = await record(2.5)
+		var mdb: float = linear_to_db(maxf(peak_of(m1), 1e-6))
+		ok(mdb > SILENT_DB and mdb <= ceiling_db + 0.1 and clipped(m1) == 0, "the menu loop comes out of the Music bus (%+.1f dB)" % mdb)
+		mus.set_screen("fight")
+		var m2: PackedFloat32Array = await record(2.5)
+		var fgt: float = linear_to_db(maxf(peak_of(m2), 1e-6))
+		ok(fgt > SILENT_DB and fgt <= ceiling_db + 0.1 and clipped(m2) == 0, "and the fight loop (%+.1f dB)" % fgt)
+		mus.queue_free()
+		voices.music = null
+		await get_tree().process_frame
 
 	await quiet()
 	var rest: PackedFloat32Array = await record(0.4)

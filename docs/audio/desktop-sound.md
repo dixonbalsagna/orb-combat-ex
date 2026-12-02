@@ -43,4 +43,27 @@ An official release program takes no `--script` and no scene path ("compiled wit
 
 **Results (this PC):** a Windows release export passed all 14 lines (`docs/audio/runs/friends-sound/`). **CI:** the exported Linux and Windows programs of `7bfbfe6a` both passed, with identical peaks and lengths (Desktop builds run 45767037480; `docs/audio/runs/7bfbfe6a/`).
 
+**What it covers now (2026-12-01).** Section 0 opens the audio bus: each of the mix's seven buses exists, the hard limiter is on the Master bus, and the engine's mixer runs (driver and rate, printed). Section 3, after the base set, plays the newer sets **switched on for the proof only**: the brawl pass's guard, double and launch sounds, the beam trial's count and the distant impact (the near and far ways, and "ended in sight with nothing down is not played"), and the music's menu and fight loops out of the Music bus, so a build that has lost their data or their placeholder tracks fails. Same pass rules as the rest: not silent, not clipped, under the ceiling, about the right length. 27 lines.
+
+| Where it runs | What | When |
+| :--- | :--- | :--- |
+| `ci.yml` job godot-audio-vfx | the editor build on a Linux runner (`audio_proof_main.gd`) | every push |
+| `desktop-builds.yml`, Linux job | the **exported Linux program** (`-- --audio-proof`) | when the workflow is started by hand |
+| `desktop-builds.yml`, Windows job | the **exported Windows program** (`orb-combat-ex.console.exe -- --audio-proof`) | when the workflow is started by hand |
+
+**Result of 2026-12-01 (this PC, a Windows release export of main `eed10810` plus the proof change):** all 27 lines passed, the music's tracks among them (`runs/eed10810-proof/windows-exported-proof.txt`). **The Linux program's result for the new lines is not in yet:** it comes from the next Desktop builds run (the proof there is the same file); the EP or Tools starts it.
+
 **What it does not prove:** headless uses the engine's dummy audio driver. The program, its data and its mixer are proved; **that a given machine's speakers play it is not**. The nearest checks for that are Orb's listening pass (Windows) and the friends' Deck questions (`docs/audio/listening-sheet.md`).
+
+## The Steam Deck: first look at sound
+
+The Deck is Linux with PipeWire, so it takes the Linux program's path (PulseAudio, served by PipeWire). **Nothing about it is proved yet**: no headless run can say that a Deck's speakers, headphone jack or Bluetooth play it. The rows below go into the Deck first look (`docs/perf/deck-bench-first-look.md`, after run 1: they need the game played by hand, not the bench), and the friends' Deck questions on `listening-sheet.md` stay as they are.
+
+| # | Do | Look for | Yes / No |
+| --: | :-- | :-- | :-- |
+| S1 | Start the game, choose Against the computer, and listen through the Deck's own speakers for a minute. | Hits, a beam and the wind come out of the speakers. Nothing crackles or stutters. | |
+| S2 | Plug in headphones (or pair Bluetooth ones) in the middle of the match. | The sound moves to them and carries on; nothing loud and sudden. | |
+| S3 | Press the Deck's volume buttons. | The sound gets louder and quieter; at the lowest it is silent. | |
+| S4 | Put the Deck to sleep for a minute and wake it. | The sound comes back (the match may have stopped; the menu clicks count). | |
+
+Send back the number of any row that is No, with a few words. If S1 is No, say whether the Deck's own system sounds (its menus) play: it tells the game from the machine.
