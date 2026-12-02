@@ -3,16 +3,17 @@
 // a session-named profile). One run = one browser = one config.
 //
 //   node docs/perf/tools/look-cost/measure.mjs --site <built site with play/> --label <name> [--look off|<preset id>] [--q 2|1|0] [--igpu] [--scene clash] [--seed 12345]
-//        [--ticks 600] [--freeze 300] [--paused 360] [--out run.json]
+//        [--ticks 600] [--freeze 300] [--paused 360] [--reduced (Reduce flashing on, the shipped default)] [--out run.json]
 //
 // What it reads:
 //  - shader programs: every linkProgram (and every wait over 2 ms on a link) with whether its source is the look's (it names the shader's own uniforms), so "switch off compiles nothing of the look" is a count.
 //  - a moving run (one tick per animation frame, vsync off): frame intervals, draw calls, look rectangles drawing; the first frame a look rectangle draws, and the worst frame in the 2 s (120 frames) after it.
 //  - a paused picture: the sim stopped at the first tick >= --freeze with a look rectangle drawing (the same tick for the look off: the sim does not know the look), then --paused frames of that same picture.
-// Validity: the machine's load before and after (3 s, all processors) at most 60%, and Godot processes under 8 (under 4 jobs) before and after. An invalid run is written, marked, never reported as a number.
+// Validity: the machine's load before and after (3 s, all processors) at most 60%, Godot processes under 8 (under 4 jobs) and no other capture browser, before and after. An invalid run is written, marked, never reported as a number.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Cdp, launchBrowser, serve, browserExe, cpuLoad } from '../../../../tools/machine/browser.mjs';
 
 const argv = process.argv.slice(2);
@@ -20,11 +21,13 @@ const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv
 const SITE = opt('--site'), LABEL = opt('--label', 'run'), LOOK = opt('--look', 'off'), Q = Number(opt('--q', 2)), IGPU = argv.includes('--igpu');
 const SCENE = opt('--scene', 'clash'), SEED = Number(opt('--seed', 12345)), TICKS = Number(opt('--ticks', 600)), FREEZE = Number(opt('--freeze', 300)), PAUSED = Number(opt('--paused', 360)), OUT = opt('--out');
 const W = 1280, H = 720;
+const REDUCED = argv.includes('--reduced');
 const SESSION = process.env.MERIDIAN_SESSION || 'meridian-performance-platform';
 if (!SITE) { console.error('usage: measure.mjs --site <site> --label <name> [--look off|id] [--q 2] [--igpu] [--out f.json]'); process.exit(2); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pct = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))].toFixed(3); };
 const dist = (a) => (a.length ? { n: a.length, mean: +(a.reduce((s, x) => s + x, 0) / a.length).toFixed(3), p10: pct(a, 0.1), p50: pct(a, 0.5), p95: pct(a, 0.95), p99: pct(a, 0.99), max: +Math.max(...a).toFixed(2) } : null);
+const captures = () => { try { return JSON.parse(spawnSync(process.execPath, [resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', 'tools', 'machine', 'captures.mjs'), '--json'], { encoding: 'utf8', timeout: 90000 }).stdout).length; } catch { return -1; } };
 const godots = () => { const r = spawnSync('powershell', ['-NoProfile', '-Command', '(Get-Process Godot* -ErrorAction SilentlyContinue | Measure-Object).Count'], { encoding: 'utf8', timeout: 30000 }); return Number((r.stdout || '0').trim()) || 0; };
 
 // every GL program link, and every long wait on one, told apart by the look shader's own uniform names (Godot keeps them, prefixed)
@@ -44,7 +47,7 @@ result.lookboot = BOOT;
 const url = `http://127.0.0.1:${server.address().port}/play/index.html?flashcap=1&vfxq=${Q}${LOOK !== 'off' ? '&look=' + LOOK : ''}${BOOT ? '&lookboot=1' : ''}`;
 let b = null, page = null, code = 0;
 try {
-  result.loadBefore = Math.round(await cpuLoad(3000)); result.godotsBefore = godots();
+  result.reduced = REDUCED; result.capturesBefore = captures(); result.loadBefore = Math.round(await cpuLoad(3000)); result.godotsBefore = godots();
   b = await launchBrowser({ exe: browserExe('chrome'), session: SESSION, purpose: 'lookcost', timeoutS: 900, cpuPercent: 0, priority: 'belownormal', log: () => {},
     flags: [`--window-size=${W},${H}`, '--disable-gpu-vsync', '--disable-frame-rate-limit', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...(IGPU ? ['--force_low_power_gpu'] : [])] });
   page = await Cdp.open(b.target.webSocketDebuggerUrl);
@@ -64,7 +67,7 @@ try {
   const PRE = Number(opt('--prewait', 0));   // seconds after ready before the scene starts (the staged boot may still be compiling)
   if (PRE) await sleep(PRE * 1000);
   result.prewaitS = PRE; result.lookLinksBeforeStart = JSON.parse(await page.eval('JSON.stringify(window.__links.filter((l) => l.look))'));
-  await page.eval(`window.__flashcap.start(${JSON.stringify(SCENE)}, { reduced: false, seed: ${SEED} })`);
+  await page.eval(`window.__flashcap.start(${JSON.stringify(SCENE)}, { reduced: ${REDUCED}, seed: ${SEED} })`);
   const moving =JSON.parse(await page.eval(`(async () => {
     const fc = window.__flashcap; const rows = []; let last = null; fc.auto = true;
     let s0 = null, s1 = null;
@@ -96,7 +99,7 @@ try {
   await page.send('Page.navigate', { url });
   ready = false;
   while (Date.now() < b.deadlineMs && !ready) { await sleep(500); ready = Boolean(await page.eval('!!(window.__flashcap && window.__flashcap.ready)').catch(() => false)); }
-  await page.eval(`window.__flashcap.start(${JSON.stringify(SCENE)}, { reduced: false, seed: ${SEED} })`);
+  await page.eval(`window.__flashcap.start(${JSON.stringify(SCENE)}, { reduced: ${REDUCED}, seed: ${SEED} })`);
   const paused = JSON.parse(await page.eval(`(async () => {
     const fc = window.__flashcap; fc.auto = true;
     while (fc.tick < ${FREEZE}) await new Promise((r) => requestAnimationFrame(r));
@@ -115,8 +118,8 @@ finally {
   try { if (b) await b.close(); } catch { /* gone */ }
   server.close();
 }
-result.loadAfter = Math.round(await cpuLoad(3000)); result.godotsAfter = godots();
-result.valid = !result.failure && result.loadBefore <= 60 && result.loadAfter <= 60 && result.godotsBefore < 8 && result.godotsAfter < 8;
+result.loadAfter = Math.round(await cpuLoad(3000)); result.godotsAfter = godots(); result.capturesAfter = captures();
+result.valid = !result.failure && result.loadBefore <= 60 && result.loadAfter <= 60 && result.godotsBefore < 8 && result.godotsAfter < 8 && result.capturesBefore === 0 && result.capturesAfter === 0;
 if (OUT) { mkdirSync(dirname(resolve(OUT)), { recursive: true }); writeFileSync(resolve(OUT), JSON.stringify(result)); }
 const lk = (result.links || []).filter((l) => l.look);
 console.log(`${LABEL}: paused p50 ${result.paused?.frame_ms?.p50} ms (lookn ${result.paused?.lookn}, draws ${result.paused?.draws}) | moving p50 ${result.moving?.frame_ms?.p50} draws ${result.moving?.draws?.p50} | look links ${lk.filter((l) => l.wait === undefined).length}, waits ${lk.filter((l) => l.wait !== undefined).map((l) => l.wait).join('/') || 0} ms | first use worst ${result.firstUse?.worstIn2s ?? '-'} | load ${result.loadBefore}/${result.loadAfter} godots ${result.godotsBefore}/${result.godotsAfter} ${result.valid ? 'VALID' : 'INVALID'} ${result.failure || ''}`);
