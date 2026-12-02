@@ -332,6 +332,12 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
     - Hard on's median toward 480, with the lone-cell tolerance of 30 s or less as before;
     - fade while apart reported, so the breath between exchanges is still there.
   - **Pre-set:** if Hard on is still more than 30 s over, (b) follows: a longer quiet wait before low-wear fade while the flee rules are on, with a first value from Simulation.
+  - **(a) measured (2026-12-02, `docs/sim/runs/578e0997/spell-fade/read/`, Hard, 48 a side): accepted at the line, and (b) isn't pulled yet.**
+    - **The read:** spell fade 0, met. The off arm is unchanged, met. Hard on's median fell from 540 to 513 s (95% from 492 to 528). Fade while apart is down 16%, and the breath between exchanges is kept.
+    - **Why not (b) now:** 513 is 3 s past the 510 line, with the interval on both sides of it. And two parked changes still shorten Hard on: brink-close's A (Hard on's brink to KO 61 → 39 s) and the Protagonist's `dmgMul` 1.02. Pulling (b) before they land would aim at a number that's about to move.
+    - **The pre-set moves to the combined read:** QA's read with (a), A and `dmgMul` together. (b) follows only if Hard on's median is still over 510 there.
+    - **The slot swing** (slot 2 won 30 of 48 with the lever, against 21 of 48; p about 0.11): no QA batch before landing. One cheap check, though: **Simulation confirms from the code that the spell test is slot-symmetric,** the same predicate for both fighters with no dependence on slot order in the tick, before it lands. QA's combined read then holds row A (neither slot over 60%). If a slot is over there, Simulation traces it.
+    - **QA's row reads the flee rules' own spell count,** not QA's wider "running" bucket. That bucket covers more than a spell, so fade in it isn't a fault.
 - **Hard off's brink to KO, 41 s (4 under the band):** accepted. Two sharp computers finish fast, and it's the only cell under.
 
 **2. Medium F6 on (36.5%): no lever. The row is recast to what F6 is for.**
