@@ -15,7 +15,7 @@ For the stand-in's character toy, sitting 2 (Orb, 2026-12-01 evening, `docs/ep/v
 | A fight won, the player's chance 70% or more | 3 |
 | A fight won at 40 to 70% | 4 |
 | A fight won under 40% | 5 |
-| ...won from the brink (the toy's comeback roll) | +2 |
+| ...won from the brink (the toy's comeback roll), any fight including the rival and the boss | +2 |
 | A fight lost | 1 |
 | The rival beaten (section 2) | 6 |
 | The boss beaten / lost | 8 / 3 |
@@ -30,7 +30,7 @@ For the stand-in's character toy, sitting 2 (Orb, 2026-12-01 evening, `docs/ep/v
 | :--- | :--- | ---: |
 | Dismiss all three for three new | at a place | first free, then 3, then 5 (each place) |
 | A fourth card | at a place, before choosing | 6 (once a place) |
-| Buy back a part from the shelf | at a place that deals its track | 2 + the part's price (3 to 6) |
+| Buy back a part from the shelf | at a place that deals its track | 2 + the part's price (3 to 6); a whole grab is one item at 2 + its dearest part |
 
 - The first dismiss stays free: that's Orb's own button from the first toy.
 - **The check:** 16 coins buys a fourth card plus one re-roll, or two buy-backs, not all of them. Everything at three places would cost about 40.
@@ -49,14 +49,15 @@ One recurring opponent, a marked fight (R) in a middle column from playthrough 2
 | Special energy attack | it clears mines and traps, or sidesteps thrown shots |
 | Signature | it dodges your signature's kind |
 | A finisher | it braces for your chosen ending |
-| Energy look and beam | it answers beams with its own |
+
+It reads build tracks with budgets only, never the beam or any look (sitting 2's answers, below). A tie for heaviest counts as heaviest.
 
 - **How fast:** one counter a playthrough, and each live counter adds 2 to its fight number. It keeps 3 at most. A fourth replaces the oldest, so it chases your current build rather than piling up.
 - **A counter only bites while that track is still your heaviest.** Change your build and the counter misses. The rival is a nudge to vary, not a wall.
 - **Newcomer caps:**
   - It learns only from a playthrough where you beat it. A player who's losing to it never faces a stronger one.
   - Your chance against it is never under 35% (other fights floor at 15%).
-  - It never counters a track you use less than half of.
+  - It never counters a track you use half or less of.
 - **Beating it:** 6 coins, plus a card choice from the track it countered (an answer to its answer).
 
 ## 3. The transformation tree
@@ -120,3 +121,15 @@ Each level (1 to 3) has three branches, each taken once, as Dojo cards once the 
 | Unlocks | Unlock tags in the look catalogues; what's open in the campaign's save | UI, VFX, Art |
 
 Toy-only: the odds bands (the game has real fights), the coin amounts (re-tuned to real fight counts), and the rival's +2 a counter.
+
+## Answers for sitting 2 (2026-12-02, the stand-in's readings)
+
+| Question | Answer |
+| :--- | :--- |
+| **1a. The brink bonus** | **Amended: +2 on any win from the brink, the rival and the boss included.** A comeback against the boss is the biggest moment a playthrough has, and the feat rewards comebacks too. It's 2 coins either way |
+| **1b. The half rule** | **Confirmed: the rival counters only a track used *more* than half.** The default finishers sit at exactly half, so they're spared until the player invests. §2's "less than half" now reads "half or less" |
+| **1c. A tie for heaviest** | **Confirmed: a tie still bites.** To slip a counter, the track must become strictly lighter than another. A real change, not a nudge |
+| **2. Buying back a whole grab** | **One item, priced 2 + its dearest part: 3 to 6,** the same range as any part. At 2 plus all three parts (5 to 14), a grab would cost most of a playthrough's purse to undo one make-room step |
+| **3. The rival and the beam** | **It never reads the beam or any look.** The rival counters build tracks with budgets only, so the "energy look and beam" row is struck from §2's table. The beam grows from the aura, and the aura is the player's own expression (Orb: the mix is theirs). A rival that punishes a look would push players off the looks they like. A beam-heavy player is read through the signature track |
+| **4. Aura tints** | **On rewards, as §4's table has them:** the rare tints with the first boss win, the exotic with the second, the mythic at level 3. The playthrough number alone opens nothing. **One floor for a newcomer:** if the boss hasn't been beaten by playthrough 4, the rare tints open anyway |
+| **The perk on the fight number** | **+1, confirmed.** A perk refunds one strain point's worth (10% energy on a track), about one budget point, and the toy counts a budget point as 1. Two perks on one track are +2 at most |
