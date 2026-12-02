@@ -65,7 +65,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 
 | ID | Item | Where | How to test | main | cand. |
 | :-- | :-- | :-- | :-- | :-- | :-- |
-| M1 | Reduce flashing is on for a new player | Accessibility → Reduce flashing (default on) | Start with an empty save: the row reads on | PASS | |
+| M1 | Reduce flashing is on for a new player | Accessibility → Reduce flashing (default on); a locked package holds it on and does not list the row (`lock_reduce_flashing`) | Start with an empty save: the row reads on. In a locked package: the row is not listed and the warning says it cannot be turned off | PASS | |
 | M2 | The flashing notice comes first and can be read again | Start of game; Accessibility → Flashing effects notice | Nothing runs until a button on it is pressed; Read opens it again. `hud_check.gd` | PASS | |
 | M3 | No control turns flashing effects up unasked | The developer keys (see C15) | In the package these keys do nothing. In a dev build, those that change flashing are refused while Reduce flashing is on or locked. `dev_keys_check.gd` | PASS | |
 | M4 | Camera shake can be lowered to none | Camera → Camera shake, 0 to 10 (default 2) | Set 0: a hit does not shake the picture | PASS | |

@@ -34,3 +34,13 @@ Each needs a person for the same reason: it asks what someone can do or perceive
 So the smallest road to a G20 I would sign for friends: land C8 and V5, mark the candidate column on the package, and put T1 to T4 and one line about mashing on the sheet.
 
 **One thing that is not mine to decide:** what "the accessibility baseline in the build" requires is not written beyond this list. If Legal or the EP means "no row failing", then C13 blocks too.
+
+## Signed: what waits, and where a friend is told (RL-356)
+
+**2026-12-02, signed by Accessibility and Localization; the EP's agreement to be recorded by the EP.** For the friends' free private package only, not for a public or store build.
+
+- **Waiting, not passing, and said before the first match** on the sheet's "What this build cannot do yet" (Legal's three lines, `docs/qa/tester-guide/sheet.md`): **C13** (faster tapping wins a flurry), **H7** (no visual warning for an incoming beam) and **U4** (no practice mode).
+- **Not proven, and asked on the sheet** under "Playing your way" (full test): **C12** is A1, **V4** is A2, **V10** is A3, **H6** is A4 (my T1 to T4, reworded by QA; the meaning is unchanged). These are asked after play, not stated before it; RL-356 names them as how the unproven rows are said.
+- **Not applicable:** H1, M7, V9.
+- **Required and not yet passing:** **C8** and **V5**. Both are parked and must be on main before a package is cut.
+- **P1 to P6, M1 to M4 and C15 are PASS on my marking.** The basis, so it is not read as more than it is: marked on main and read from code (P5's intro and mid-match also by a headless probe; its finisher and struggle cases by code); none played by a person; **none yet marked on a package**, which RL-356 (e) still asks for.
