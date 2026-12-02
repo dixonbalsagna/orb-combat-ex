@@ -34,9 +34,11 @@ What to send
   7. In Desktop Mode, in the orb-deck-bench folder: send the one file  orb-bench-result.txt
      to Orb, privately, the way your tester guide says. Nothing is sent by itself.
 
-What is in the file: the game's version, the Deck's system, processor and graphics names, the screen
-size, loading times and frame times. No names, no account, no folder paths. You can read it before
-you send it.
+What is in the file: the day you ran it, the game's version, the Deck's system, processor and
+graphics names, a short processor test, the screen size and refresh rate, loading times, frame and
+drawing figures, how often it paused, when in the match the slowest second began, and whether the
+bench's own cache folder was empty at the start. No names, no account, no folder paths. You can read
+it before you send it.
 
 How the file judges the frame rate (PROVISIONAL: the real minimum is set before launch)
   - "30 held: YES" means: at most 1 frame in 100 took longer than 34 ms, no whole second had
