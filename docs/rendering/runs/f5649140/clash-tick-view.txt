@@ -1,0 +1,30 @@
+# The first clash tick's view work (Rendering, 2026-12-02 05:21-05:33; the EP's ask after A-RENDER-08's timing). A read-only diagnosis: no park.
+# Build: main f5649140 + warm-clash-meteor + Performance's scratch hooks hook-perf, hook-evlog and hook-viewtimers (a scratch copy: main's frame step now
+# has the refusals line between _sync_players and render_view, so the hook's anchor was split), and two scratch probes of Rendering's inside
+# PlanetView.see_more and view_span. Web export, frame-bench --scene clash --reduced (a scratch copy keeping 16 hitch rows and the view timers).
+# Every run is INVALID BY LOAD (54-74%: other sessions' Godot runs after the quiet window), so the milliseconds are upper bounds; the split between
+# steps and the building counts don't depend on load. The four files read below are unchanged from f5649140 to main d4430a49.
+
+## Where the clash frame's view time goes (the frame with beam_outcome and banner, tick ~140; ms)
+#                                 clash3    clash4    clash5    clash6    | the frame before | the frame after
+# frame                           73.9      91.3      71.8      74.6      | ~22              | ~22
+# view (render_view and the rest)  64.1      73.7      59.6      -         | 14.7-16.4        | 16.9-20.7
+#   rv.inset.render (Camera's     46.9      54.1      43.8      -         | not shown        | 1.6-1.9
+#     strip, its first frame)
+#     pane.src.see_more           42.1      47.8      38.5      40.9      | -                | 0.5
+#       buildings visited          -         -        2,416     2,416     | -                | 141
+#       visit / grow / upload      -         -        38.2/0/0  40.5/0/0  | -                | 0.3-0.4/0/0-0.1
+#   pane._tiles.apply (pane 0)    14.4      17.2      -         -         | 10.3-11.2        | 10.4-12.9
+# The earlier read (wca, valid by load): the clash frame 74.7 ms, view 56.8 ms, median 19.1.
+
+## Why: Camera's strip (the inset pane) shows for the first time at the clash's outcome. Its first render sweeps the buildings its view can show
+## (render/core/pane_world.gd:220-229, PlanetView.see_more at render/core/planet_view.gd:1412) BEFORE its tile ground exists: the follower pane's
+## RenderTileGround is made at pane_world.gd:238, later in that same render. So there is no view cap (sm.cap 0) and the sweep falls back to the
+## camera frustum (view_span, planet_view.gd:1454), whose span along the line is 107,564 units: 2,416 buildings visited, most never set before
+## (a first visit is a full set: _bld_seen starts at -1, _shown at -1). From the second frame on, the tile ground's cap (6 pieces) gives 141 buildings.
+# The probe: view_span placed (vs.why 0, the viewport 749 wide); span not empty (sm.all 0), length 107,563.64.
+# make_inset (main.gd:560, through split_view.gd:399-406) built the inset pane on an earlier frame: the clash frame's view time is the panes' own
+# steps to within 0.5 ms.
+
+## What else is in the frame: pane 0's tile apply 14-17 ms against 10-13 either side (the clash's camera change), fx 4.3-4.6 against 2.2-3.0.
+## A second hitch 2 ticks later (52 ms, clash6) is not the sweep (see_more 0.7 ms there).
