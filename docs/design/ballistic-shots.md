@@ -300,3 +300,11 @@ Game Design, 2026-11-28, for the EP and Simulation. It rules the per-kind number
 - **The top-tier exception is dropped.** Row 5 is again at least 1.15 at every tier. A looser line at the top would only hide the next leak like this one.
 - Ruling B's reasoning (forms are identity; the runner row binds) stands, if a real form ever does narrow it.
 - Slips: 64 of 188 dodge a bolt, all 1 to 9 ticks out, inside the restated line.
+
+## The lob and a tower (2026-12-02, the EP's question)
+
+**Ruling: the lob stays at 3 bh above the higher end. A tower is cover.**
+- **The lob is a skill shot over low cover** (§3). It clears houses and walls. A tower is high cover and takes it, as a ridge does (§2: "cover is real").
+- **The cover doesn't last.** The lob bursts on the tower (`structures: true`), and enough of them bring it down. Hiding behind a city's tallest building costs the city that building. That's pillar 4, and it's the landscape answering back (pillar 6). For the villain it's menace.
+- **Not a peak that clears the tallest building:** over a city tower, the solved arc would rise many body heights and take seconds to land. That makes the lob both slower and certain, so a skill shot over cover becomes a sure hit over anything. It would also take the city out of ranged play.
+- **The attacker's answers to a fighter behind a tower** are what they always were: fly round or over it, close in, or blast the tower down.
