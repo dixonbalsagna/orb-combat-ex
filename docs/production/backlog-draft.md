@@ -1,6 +1,6 @@
 # Backlog (draft): one table keyed by register id
 
-_Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Production Operations drafts). Built for 2026-12-01 by tools/build-tracker.mjs from the audit's register (270 rows), the tracker's status and the corrective plan of 2026-11-07. Rows marked † are held to the EP's tables (see milestones.md). Status words as in the tracker; "not placed" is a row outside the milestones (the nice-to-have pool, or after Alpha)._
+_Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Production Operations drafts). Built for 2026-12-02 by tools/build-tracker.mjs from the audit's register (270 rows), the tracker's status and the corrective plan of 2026-11-07. Rows marked † are held to the EP's tables (see milestones.md). Status words as in the tracker; "not placed" is a row outside the milestones (the nice-to-have pool, or after Alpha)._
 
 **What is still missing from this draft.** The sources the EP passes: the EP's owed-by-owner list, QA's bug list (the register notes it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09: row A-QA-03) and the list of parked folders (494 uncommitted paths under pending/). Anything in those that has no register row goes in the last table, with a source and an owner; nothing is dropped.
 
@@ -88,8 +88,8 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-ACCESS-01 | A2 | accessibility-localization | S | major | reported |  | There is no accessibility pass or record newer than 2026-10-31 and no runs folder for the area, so the… |
 | A-ACCESS-02 | A2 | ui-ux | S | minor | reported | CD-14 | The Hit pause slider is still shown on the Accessibility page and still has no reader outside the user… |
 | A-ACCESS-04 | A2 | ep | S | minor | not started | CD-14 | Corrective item CD-14 has an empty progress cell and no commit or record names it since 2026-11-07, although… |
-| A-AUDIO-03 | A2 | audio-music | S | major | not started |  | Nothing in the area is proved by ear: Audio's pages say nobody has listened, and Orb's latest word… |
-| A-AUDIO-04 | A2 | audio-music | S | major | not started |  | Sound on the Alpha's platforms (a Windows desktop build, Linux, the Steam Deck) is not evidenced: every proof… |
+| A-AUDIO-03 | A2 | audio-music | S | major | reported |  | Nothing in the area is proved by ear: Audio's pages say nobody has listened, and Orb's latest word… |
+| A-AUDIO-04 | A2 | audio-music | S | major | landed |  | Sound on the Alpha's platforms (a Windows desktop build, Linux, the Steam Deck) is not evidenced: every proof… |
 | A-CAMERA-02 † | A2 | camera | S | major | landed | CD-04 | (see the full table) |
 | A-CAMERA-03 | A2 | camera | S | major | not started |  | No camera test or saved record runs at the Steam Deck's 1280 by 800: every camera test fixes 1280 by 720, and… |
 | A-CONTROLS-03 | A2 | controls-feel | S | major | landed |  | A pad unplugged mid-match does not pause or show a notice: player two's fighter is handed to the computer and… |
@@ -105,9 +105,9 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-LEGAL-13 | A2 | ui-ux | S | minor | reported |  | (see the full table) |
 | A-MARKET-01 | A2 | tools-pipeline | S | major | landed |  | There is no fixed shot list: the recipe file covers three of the six named shots and has no recipe for a… |
 | A-MARKET-02 | A2 | tools-pipeline | S | major | reported |  | No job renders the shots at a milestone and no archive exists: clips land in a git-ignored folder with no… |
-| A-MARKET-03 | A2 | tools-pipeline | M | major | not started |  | The capture hook exists only in a browser build, so the Alpha candidate's own Windows and Linux programs… |
+| A-MARKET-03 | A2 | tools-pipeline | M | major | reported |  | The capture hook exists only in a browser build, so the Alpha candidate's own Windows and Linux programs… |
 | A-MARKET-04 † | A2 | tools-pipeline | S | major | not started |  | (see the full table) |
-| A-MARKET-07 | A2 | tools-pipeline | S | minor | not started |  | No rule says what happens to a shot when an old replay stops playing: a replay is refused on different data,… |
+| A-MARKET-07 | A2 | tools-pipeline | S | minor | reported |  | No rule says what happens to a shot when an old replay stops playing: a replay is refused on different data,… |
 | A-PERF-01 | A2 | performance-platform | M | blocker | not started |  | No Linux build has ever drawn a picture or run on a Steam Deck, so whether it starts, whether every shader… |
 | A-PERF-03 | A2 | performance-platform | M | blocker | reported |  | There is no one-click bench a Deck tester can run that saves a file: the existing kits are Windows batch and… |
 | A-PERF-05 | A2 | rendering-techart | M | major | not started |  | The frame spikes Orb has felt since 2026-11-01 are still open: two causes were fixed on main but never… |
@@ -115,13 +115,13 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-QA-11 | A2 | qa-balance | S | minor | not started |  | Five older bug entries (GB-002, GB-003, GB-005, GB-006, GB-007) are open or fixed but never re-checked in… |
 | A-RENDER-02 | A2 | rendering-techart | M | major | reported |  | Two look bugs from Orb's play of 6a30b4c9, fighters clipping into the ground and a row of three humps in a… |
 | A-RENDER-03 | A2 | rendering-techart | S | major | reported |  | A thick black diagonal line across the whole picture, found when Tools replayed Orb's 'hump of ocean water'… |
-| A-RENDER-08 | A2 | rendering-techart | S | major | not started |  | The boot warm-up's list does not name the clash, meteor trail or blast-head shaders, the park that warms… |
+| A-RENDER-08 | A2 | rendering-techart | S | major | reported |  | The boot warm-up's list does not name the clash, meteor trail or blast-head shaders, the park that warms… |
 | A-SAVES-02 † | A2 | ui-ux | S | minor | not started |  | (see the full table) |
 | A-TEXT-01 | A2 | ui-ux | S | major | not started |  | No record shows that Orb has seen the menu, how-to, hint, notice or settings text: the strings list made for… |
 | A-TOOLS-02 | A2 | tools-pipeline | M | blocker | reported |  | Nothing for itch.io exists: no page set-up note, key procedure, channel names, upload script or rehearsal… |
 | A-TOOLS-03 | A2 | tools-pipeline | S | blocker | reported |  | No rollback procedure or release checklist exists, so nothing says how testers are returned to the previous… |
 | A-TOOLS-04 | A2 | tools-pipeline | M | blocker | landed |  | Nothing captures a crash or a hang: no game code writes a file when the game dies, the project sets no… |
-| A-TOOLS-05 | A2 | tools-pipeline | M | blocker | not started |  | The one-press report folder works only on Orb's PC: its launcher is a Windows command file that runs Node… |
+| A-TOOLS-05 | A2 | tools-pipeline | M | blocker | reported |  | The one-press report folder works only on Orb's PC: its launcher is a Windows command file that runs Node… |
 | A-TOOLS-06 | A2 | legal-ip | S | major | landed |  | The desktop package rules were written for private test builds and conflict with an Alpha on itch.io: files… |
 | A-UI-03 † | A2 | rendering-techart | S | major | landed |  | (see the full table) |
 | A-UI-07 | A2 | ui-ux | S | major | landed |  | The feedback panel cannot be worked with a pad: a pad's only actions there are B or Start to close, so tags,… |
@@ -323,4 +323,4 @@ From the corrective plan: none. Every item without a closing entry, or with an o
 
 **From QA's bug list** (qa/known-bugs.md; the register's row A-QA-03 says it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09, so it is not the whole bug list). Entries: KB-001 to KB-006 (the pinned prototype, open as coded, no release blocked) and GB-001 to GB-009. Not closed: GB-003 camera jolt on a knock-away (with Camera), GB-004 a design call, GB-005 mountain tumbles (with World), GB-007 rocks round a fast fighter (not reproduced), GB-009 the blaster's balance. Fixed but not re-verified in play: GB-002, GB-006. None has a register row; they are listed apart until QA's rows A-QA-03 and A-QA-07 re-read the list against the played build.
 
-**From the parked folders** (docs/*/pending, file counts read 2026-12-01): accessibility 0, animation 30, architecture 42, art 6, audio 66, camera 145, combat 155, controls 55, director 183, legal 0, marketing 0, narrative 20, net 0, qa 5, rendering 138, tools 180, ui 6, vfx 72, world 59 (1162 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
+**From the parked folders** (docs/*/pending, file counts read 2026-12-02): accessibility 5, animation 30, architecture 45, art 6, audio 66, camera 231, combat 165, controls 55, director 188, legal 1, marketing 1, narrative 20, net 16, perf 0, qa 5, rendering 149, sim 4, tools 197, ui 27, vfx 76, world 66 (1353 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.

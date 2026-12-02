@@ -1,6 +1,6 @@
 {
   "_about": "The one file the tracker's status comes from. The Executive Producer's status messages change this file (Production Operations edits it), then `node docs/production/tools/build-tracker.mjs` rebuilds milestones.md and milestone-rows.md. Allowed row statuses: not started, briefed, reported, landed. A landed row needs a commit id in ref; a reported row needs a report or record in ref.",
-  "asOf": "2026-12-01",
+  "asOf": "2026-12-02",
   "audit": "docs/ep/alpha/audit-2026-11-13",
   "current": "A1",
   "defaultStatus": {
@@ -451,7 +451,7 @@
     },
     "A-ACCESS-01": {
       "status": "reported",
-      "ref": "961958bf (checklist re-marked on 54bda7af)"
+      "ref": "8d7dbf54, 0e1dd995 (re-marked; friends' waiting rows signed)"
     },
     "A-PERF-03": {
       "status": "reported",
@@ -485,6 +485,32 @@
     "A-ACCESS-02": {
       "status": "reported",
       "ref": "23aa0098 (the Hit pause row is hidden; nothing reads it, so it is a missing row, M7)"
+    },
+    "A-AUDIO-04": {
+      "status": "landed",
+      "ref": "e5826cd8",
+      "note": "Marked done by the EP, 2 December: both exported programs pass the 27-line sound proof on their runners. The record calls this the headless half; the Deck's four by-hand sound rows are not run."
+    },
+    "A-AUDIO-03": {
+      "status": "reported",
+      "ref": "55139409 (Orb's ten-minute listening sheet; the listen is owed)"
+    },
+    "A-RENDER-08": {
+      "status": "reported",
+      "ref": "fe559f74, 1cdfe064 (measured on the parked warm-up, not on main)",
+      "note": "Acceptance re-worded pairwise (EP, 2 December): the first use's frame and the one before cost no more than two median frames plus 4 ms. Meteor passes (+1.2 and +3.4 ms); clash pending."
+    },
+    "A-TOOLS-05": {
+      "status": "reported",
+      "ref": "c0a81982, 53a0a6ce (make-report on main; the report zip with Legal's words is in gate)"
+    },
+    "A-MARKET-07": {
+      "status": "reported",
+      "ref": "9df3d1eb, 6262c80b"
+    },
+    "A-MARKET-03": {
+      "status": "reported",
+      "ref": "a358d76d, f2eff4fb (a record of the Linux program's match; no clip is kept, none for Windows)"
     }
   },
   "added": [
@@ -711,7 +737,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of Tuesday 1 December, evening, from git (main 15a1216a) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started.",
+    "note": "As of Wednesday 2 December, from git (main ef97d9a4) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started.",
     "list": [
       {
         "id": "package",
@@ -737,7 +763,7 @@
             "The tester-safety readings (gates G4, G5, G21)",
             "Tools; Camera, VFX, Rendering; Legal",
             "in progress",
-            "No passing reading; the longest job. Pass line restated (RL-318). The reduced-mode baseline reads 4 pass, 18 fail of 22 clips (e8a6cd2c). One whole match on the Linux program, drawn by software at 1280 by 800, reads 4 / 5.5 / 4.5 in locked Reduce mode, over the limits; it is not a G21 record (db3f3c5b, 3c783a0f); its worst stretch is traced (f35baaa5, 130cc30d). A pattern read is added to G4 and per-pixel counting kept; the smooth-motion set-aside is not adopted (2b52e5a4, 06e6f371). A saved match can now be read in the web build (3c7752c6). Tone, night-floor, near-sink, cap-every and crater-bowl trials adopted nothing (b3fb9f54, 6922dd4b, f6b78443, 9ae87f2f, 1c9ff07f). Who and park: Tools; Camera, VFX, Rendering, Legal; no park.",
+            "No passing reading; the longest job. Pass line restated (RL-318). The reduced-mode baseline reads 4 pass, 18 fail of 22 clips (e8a6cd2c). One whole match on the Linux program, drawn by software at 1280 by 800, reads 4 / 5.5 / 4.5 in locked Reduce mode, over the limits; it is not a G21 record (db3f3c5b, 3c783a0f); its worst stretch is traced (f35baaa5, 130cc30d). A pattern read is added to G4 and per-pixel counting kept; the smooth-motion set-aside is not adopted (2b52e5a4, 06e6f371). A saved match can now be read in the web build (3c7752c6). Tone, night-floor, near-sink, cap-every and crater-bowl trials adopted nothing (b3fb9f54, 6922dd4b, f6b78443, 9ae87f2f, 1c9ff07f). 2 December: a by-hand job records the exported Linux program's own computer match on a hidden display in locked Reduce mode (a358d76d, b059dfb1; first record f2eff4fb, 0e3db33d). It keeps a record only, no frame or clip; it is not a flash reading and not G21's record. Who and park: Tools; Camera, VFX, Rendering, Legal; no park.",
             true
           ],
           [
@@ -745,7 +771,7 @@
             "The package chain: testers' words file, refusals, upload and roll-back",
             "Tools",
             "in progress",
-            "Testers' words, refusals, upload and roll-back landed (2d2153a8, 186aa252, b154aea2); packed developer keys are now refused (89794311); report words updated (1ef4f649). Words file still a draft, no package built, no refusal of an added override.cfg or pack (RL-320), rehearsal waits on Orb's store sitting. No package change since 89794311. Who and park: Tools; no park."
+            "Testers' words, refusals, upload and roll-back landed (2d2153a8, 186aa252, b154aea2); packed developer keys are now refused (89794311); report words updated (1ef4f649). An added override.cfg, extra .pck or unlisted file in the folder is refused (e9c6db34, RL-320). Parked 2 December: the same refusal for a file put in the zip or tar beside the folder. Left: the words file leaves draft on Orb's recorded yes; Orb's report-channel line; Orb's recorded approval; no package built for real; rehearsal waits on Orb's store sitting. Who and park: Tools; park docs/tools/pending/package-refuse-extras (65219d20)."
           ],
           [
             "A2-5",
@@ -759,7 +785,7 @@
             "The one-press bench a friend runs on a Deck",
             "Performance",
             "done",
-            "Kit built (02142700, 7d098f87, f76bfa21); Linux headless self-test passed (CI run 46509842344 on 9c2cce86). Cleared on conditions (RL-319): the first look on a real screen is in Orb's homework and comes before any friend gets it. No Deck run yet. Beam width costs +3.8 ms on the heaviest flight frame on the built-in Radeon, against a budget of 1.0 (60e9f174); the Linux self-test is on record (d4fa3ddf). Who and park: Performance; Legal."
+            "Kit built (02142700, 7d098f87, f76bfa21); Linux headless self-test passed (CI run 46509842344 on 9c2cce86). Cleared on conditions (RL-319): the first look on a real screen is in Orb's homework and comes before any friend gets it. No Deck run yet. Beam width costs +3.8 ms on the heaviest flight frame on the built-in Radeon, against a budget of 1.0 (60e9f174); the Linux self-test is on record (d4fa3ddf). 2 December: with VFX's cut the added cost reads +2.16 ms (1cdfe064); with VFX's two steps +0.46 ms, inside budget, provisional (fe559f74). Both were measured on parked work, not on main. Who and park: Performance; Legal."
           ],
           [
             "A2-7",
@@ -773,7 +799,7 @@
             "The tester guide, one-page sheet and final note",
             "QA, Legal",
             "in progress",
-            "Tester guide and sheet written (c8dd139e, 01d413dd, f3f4b1a8); rows and words ruled (RL-321 to 323); AI line names sound and music (RL-325). Left: the note and guide read by Orb, and the guide by Legal; a report saved from the first testers' package. Who and park: Legal, QA; no park."
+            "Tester guide and sheet written (c8dd139e, 01d413dd, f3f4b1a8); rows and words ruled (RL-321 to 323); AI line names sound and music (RL-325). The tester sheet carries RL-356's three lines and Legal's 'not yet checked' line before play (1fc02300, 022439dd) and the four person-only rows A1 to A4 (257e51d6). Left: the note and guide read by Orb, and the guide by Legal; a report saved from the first testers' package. Who and park: Legal, QA; no park."
           ],
           [
             "A2-9",
@@ -794,14 +820,14 @@
             "The accessibility checklist and its record",
             "Accessibility",
             "done",
-            "Checklist (50b61ddf), first fixes (23d32119), captions (54bda7af); re-marked at 54bda7af (961958bf): 33 pass, 1 fail (C8), 5 missing, 9 unproven, 1 not applicable. Its record on a candidate belongs to job 15. Who and park: Accessibility."
+            "Checklist (50b61ddf), first fixes (23d32119), captions (54bda7af); re-marked at 54bda7af (961958bf): 33 pass, 1 fail (C8), 5 missing, 9 unproven, 1 not applicable. Its record on a candidate belongs to job 15. 2 December: re-marked at 8d7dbf54, 50 rows: 38 pass, 3 fail (C8, C13, V5), 2 missing (H7, U4), 4 unproven, 3 not applicable. Legal set the friends' baseline (RL-356, 1cd3e453) and Accessibility signed C13, H7 and U4 as waiting, said before play (0e1dd995); the EP's agreement is to be recorded. C8 and V5 must be on main before a package is cut. Who and park: Accessibility."
           ],
           [
             "A2-12",
             "Legal's gate page current and the candidate's record folder",
             "Legal, EP",
             "done",
-            "Gate page current to 1 December (G4's pattern read RL-328; G20 row level with the checklist 62d2dde1); record folder laid out (docs/legal/runs/next-candidate). Who and park: Legal, EP."
+            "Gate page's G20 row current to 2 December (1cd3e453); the rest as of 1 December (G4's pattern read RL-328; G20 row level with the checklist 62d2dde1); record folder laid out (docs/legal/runs/next-candidate). Who and park: Legal, EP."
           ],
           [
             "A2-13",
@@ -815,7 +841,7 @@
             "The shot list as one data file",
             "Community, Tools",
             "done",
-            "Shot list and first archive entry (86d59e1a, 0e253033); owner, mode and scene added (8e708c52); the shot-list check is in CI (89794311). Who and park: Community, Tools."
+            "Shot list and first archive entry (86d59e1a, 0e253033); owner, mode and scene added (8e708c52); the shot-list check is in CI (89794311). A shot whose replay no longer plays now has a rule and a check (9df3d1eb, 6262c80b). Who and park: Community, Tools."
           ],
           [
             "A2-15",
@@ -1105,6 +1131,11 @@
       "1 Dec",
       "Golden windows 2 and 3; the three picture faults explained; captions; box-turn buildings; the world check in the hello; the Linux counted reading and the match reader",
       "af3c46a8, f7444032, 0b5dd7a6, 54bda7af, e333dce0, 3103ce5a, 70f38921, db3f3c5b, 3c7752c6"
+    ],
+    [
+      "2 Dec",
+      "One-press report zip; testers' package refuses extra files; sound proof on both programs; tester sheet lines; accessibility re-mark; LAN card plan and words",
+      "c0a81982, e9c6db34, e5826cd8, 1fc02300, 022439dd, 8d7dbf54, 874933b5"
     ]
   ],
   "history": [

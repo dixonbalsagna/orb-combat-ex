@@ -78,7 +78,7 @@ Sizes: S about 0.25M tokens, M 1.2M, L 4M, XL 8M. **Now** means it can start tod
 - **Splitting sooner is a number in code** (`render/camera/camera_params.gd:7`), not a data switch. A friend of Orb's once asked for the opposite, a later split (`docs/ep/vision.md:237`), so the build should let Orb try both.
 - **The report server comes before any outside package,** and the store sitting before the rehearsal.
 
-## 2a. Where each job stands (1 December, evening, main 15a1216a)
+## 2a. Where each job stands (2 December, main ef97d9a4)
 
 Kept by Production Operations from the git log and the pages the commits name. Nothing was run. 10 jobs done, 4 in progress, 2 not started. "Done" means the job's own work is in; a candidate record or Orb's step may still be owed.
 
@@ -86,34 +86,36 @@ Kept by Production Operations from the git log and the pages the commits name. N
 | ---: | :--- | :--- | :--- |
 | 1 | done | EP; Tools, Simulation, Camera | GW1c landed, build 0.1.1 (ac4ba152); all five records seen (0c87f354, c741c4ec; Camera's chase record 9ebfb9c7, taken on e3050aa0, not the landing commit). That record had one chain row failing with switches on; chase-keep-up fixed it (161fa537: 258 checks pass with switches on, docs/camera/runs/chase-keep-up-cam). Golden windows 2 and 3 have landed on top (af3c46a8, f7444032). |
 | 2 | done | Camera; Rendering | split setting, safeguards, door fixes (0e3b7db3, fbf33d4c); zoom jumps (f13134c8). Orb has not said which split they want. |
-| 3 | in progress | Tools; Camera, VFX, Rendering, Legal; no park | no passing reading; the longest job. Pass line restated (RL-318). The reduced-mode baseline reads 4 pass, 18 fail of 22 clips (e8a6cd2c). One whole match on the Linux program, drawn by software at 1280 by 800, reads 4 / 5.5 / 4.5 in locked Reduce mode, over the limits; it is not a G21 record (db3f3c5b, 3c783a0f); its worst stretch is traced (f35baaa5, 130cc30d). A pattern read is added to G4 and per-pixel counting kept; the smooth-motion set-aside is not adopted (2b52e5a4, 06e6f371). A saved match can now be read in the web build (3c7752c6). Tone, night-floor, near-sink, cap-every and crater-bowl trials adopted nothing (b3fb9f54, 6922dd4b, f6b78443, 9ae87f2f, 1c9ff07f). |
+| 3 | in progress | Tools; Camera, VFX, Rendering, Legal; no park | no passing reading; the longest job. Pass line restated (RL-318). The reduced-mode baseline reads 4 pass, 18 fail of 22 clips (e8a6cd2c). One whole match on the Linux program, drawn by software at 1280 by 800, reads 4 / 5.5 / 4.5 in locked Reduce mode, over the limits; it is not a G21 record (db3f3c5b, 3c783a0f); its worst stretch is traced (f35baaa5, 130cc30d). A pattern read is added to G4 and per-pixel counting kept; the smooth-motion set-aside is not adopted (2b52e5a4, 06e6f371). A saved match can now be read in the web build (3c7752c6). Tone, night-floor, near-sink, cap-every and crater-bowl trials adopted nothing (b3fb9f54, 6922dd4b, f6b78443, 9ae87f2f, 1c9ff07f). 2 December: a by-hand job records the exported Linux program's own computer match on a hidden display in locked Reduce mode (a358d76d, b059dfb1; first record f2eff4fb, 0e3db33d). It keeps a record only, no frame or clip; it is not a flash reading and not G21's record. |
 | 4 | in progress | Tools; park docs/tools/pending/package-refuse-extras (65219d20) | testers' words, refusals, upload and roll-back landed (2d2153a8, 186aa252, b154aea2); packed developer keys are now refused (89794311); report words updated (1ef4f649). An added override.cfg, extra .pck or unlisted file in the folder is refused (e9c6db34, RL-320). Parked 2 December: the same refusal for a file put in the zip or tar beside the folder. Left: the words file leaves draft on Orb's recorded yes; Orb's report-channel line; Orb's recorded approval; no package built for real; rehearsal waits on Orb's store sitting. |
 | 5 | done | QA; Tools | two-hour soaks pass on Windows and Linux (7570ccd6, 68d5b9f3). |
-| 6 | done | Performance; Legal | kit built (02142700, 7d098f87, f76bfa21); Linux headless self-test passed (CI run 46509842344 on 9c2cce86). Cleared on conditions (RL-319): the first look on a real screen is in Orb's homework and comes before any friend gets it. No Deck run yet. Beam width costs +3.8 ms on the heaviest flight frame on the built-in Radeon, against a budget of 1.0 (60e9f174); the Linux self-test is on record (d4fa3ddf). |
+| 6 | done | Performance; Legal | kit built (02142700, 7d098f87, f76bfa21); Linux headless self-test passed (CI run 46509842344 on 9c2cce86). Cleared on conditions (RL-319): the first look on a real screen is in Orb's homework and comes before any friend gets it. No Deck run yet. Beam width costs +3.8 ms on the heaviest flight frame on the built-in Radeon, against a budget of 1.0 (60e9f174); the Linux self-test is on record (d4fa3ddf). 2 December: with VFX's cut the added cost reads +2.16 ms (1cdfe064); with VFX's two steps +0.46 ms, inside budget, provisional (fe559f74). Both were measured on parked work, not on main. |
 | 7 | done | UI; Legal | report panel by pad, settings after a restart, AI line (9742bb85, e3f6abbe); full screen at start (56de8b10). Orb's marks on the words are owed. |
-| 8 | in progress | Legal, QA; no park | tester guide and sheet written (c8dd139e, 01d413dd, f3f4b1a8); rows and words ruled (RL-321 to 323); AI line names sound and music (RL-325). Left: the note and guide read by Orb, and the guide by Legal; a report saved from the first testers' package. |
+| 8 | in progress | Legal, QA; no park | tester guide and sheet written (c8dd139e, 01d413dd, f3f4b1a8); rows and words ruled (RL-321 to 323); AI line names sound and music (RL-325). The tester sheet carries RL-356's three lines and Legal's 'not yet checked' line before play (1fc02300, 022439dd) and the four person-only rows A1 to A4 (257e51d6). Left: the note and guide read by Orb, and the guide by Legal; a report saved from the first testers' package. |
 | 9 | done | Audio; UI | sound set and menu sounds (7bfbfe6a, 7fe2ed9b). Orb's ten-minute listen is owed. |
 | 10 | done | Rendering; World | each of the three faults has a still, a cause and an owner (0b5dd7a6): the sinking feet are fixed; the crater humps are World's flatten switch; the black line is the split divider. QA marks PR-012, PR-027 and PR-048 fixed (7589777d, acba524d), for Orb to confirm in play. A floating cube and slab were the near-line rule leaving a tower's crown (7758769a) and are gone on screen (bec66b2c). |
-| 11 | done | Accessibility | checklist (50b61ddf), first fixes (23d32119), captions (54bda7af); re-marked at 54bda7af (961958bf): 33 pass, 1 fail (C8), 5 missing, 9 unproven, 1 not applicable. Its record on a candidate belongs to job 15. |
-| 12 | done | Legal, EP | gate page current to 1 December (G4's pattern read RL-328; G20 row level with the checklist 62d2dde1); record folder laid out (docs/legal/runs/next-candidate). |
+| 11 | done | Accessibility | checklist (50b61ddf), first fixes (23d32119), captions (54bda7af); re-marked at 54bda7af (961958bf): 33 pass, 1 fail (C8), 5 missing, 9 unproven, 1 not applicable. Its record on a candidate belongs to job 15. 2 December: re-marked at 8d7dbf54, 50 rows: 38 pass, 3 fail (C8, C13, V5), 2 missing (H7, U4), 4 unproven, 3 not applicable. Legal set the friends' baseline (RL-356, 1cd3e453) and Accessibility signed C13, H7 and U4 as waiting, said before play (0e1dd995); the EP's agreement is to be recorded. C8 and V5 must be on main before a package is cut. |
+| 12 | done | Legal, EP | gate page's G20 row current to 2 December (1cd3e453); the rest as of 1 December (G4's pattern read RL-328; G20 row level with the checklist 62d2dde1); record folder laid out (docs/legal/runs/next-candidate). |
 | 13 | in progress | Controls done; Orb and Orb 2 to run; no park | checklist and headless pre-check 39 of 39 (f9cf7911). Not yet run by two people. |
-| 14 | done | Community, Tools | shot list and first archive entry (86d59e1a, 0e253033); owner, mode and scene added (8e708c52); the shot-list check is in CI (89794311). |
+| 14 | done | Community, Tools | shot list and first archive entry (86d59e1a, 0e253033); owner, mode and scene added (8e708c52); the shot-list check is in CI (89794311). A shot whose replay no longer plays now has a rule and a check (9df3d1eb, 6262c80b). |
 | 15 | not started | EP, Legal, Tools | waits on the jobs above. |
 | 16 | not started | Orb | after the candidate and Orb's sittings. |
 
-*Note, 1 December, main 15a1216a.* Since 30 November only job 10 changed state (not started to done); jobs 3, 6, 11 and 12 gained facts. The gate table below is the 30 November one. Changes to it: G4 is still red and no pattern read exists yet (RL-328); G20 is still red with the checklist at 33 pass, 1 fail, 5 missing, 9 unproven and no candidate record; G21 has no record, and the Linux runner reading is a finding, not a record. Still red and waiting on Orb: G8, G14, G15, G16. Order of the three steps below stands.
+*Note, 2 December, main ef97d9a4.* No job changed state since 1 December: 10 done, 4 in progress, 2 not started. Jobs 3, 4, 6, 8, 11, 12 and 14 gained facts.
 
-**Gates, as Legal's page counts them on 30 November** (docs/legal/outside-tester-gates.md): 4 green or settled, 9 waiting only on the candidate's record, 1 waiting on Orb's read, 9 red. No candidate exists.
+**In gate, not on main** (the EP's combined gate s472, as the EP listed it on 2 December): window 4 with the camera fixes; C8; V5; the report zip with Legal's words; the package refusing extra files; the LAN parks; the gravity well; the spell fade. None of these counts toward a job or gate until it has a commit on main.
+
+**Gates.** Legal's last count is 30 November (docs/legal/outside-tester-gates.md): 4 green or settled, 9 waiting only on the candidate's record, 1 waiting on Orb's read, 9 red. No candidate exists. The rows below are brought up to main ef97d9a4; no gate has changed colour.
 
 | State | Gates | Why |
 | :--- | :--- | :--- |
 | Green or settled | G5, G17, G18, G19 | measuring chain repaired; licence line; title excused; LAN not in the outside package |
-| Waiting only on the candidate's own record | G1, G2, G3, G6, G7, G10, G11, G12, G22 | right on main. G3, G6, G7 and G10 need the testers' package. G7's developer-key check is now built (89794311); the folder's files are listed until the package refuses extras (RL-320) |
+| Waiting only on the candidate's own record | G1, G2, G3, G6, G7, G10, G11, G12, G22 | right on main. G3, G6, G7 and G10 need the testers' package. The developer-key check is built (89794311) and the package refuses an added or unlisted file in its folder (e9c6db34); the same refusal for the zip or tar is in gate |
 | Written, waiting on Orb's read | G14 | the deletion promise is unanswered too |
-| Red: safety readings | G4, G21 | no passing browser reading; no reading of a desktop file. Limits restated (RL-318) |
+| Red: safety readings | G4, G21 | no passing browser reading and no pattern read (RL-328); no flash reading of a desktop file. The desktop capture is a record only (f2eff4fb) |
 | Red: needs Orb | G8, G15, G16 | approval not asked; no report server; no testers. A second player sends their own adult line (RL-322) |
-| Red: needs the package or a played match | G9, G13, G23 | words file still a draft; no scan of a report from a real match; no Linux start by a person (record contents now set, RL-324) |
-| Red: accessibility | G20 | checklist re-marked on c7fe144f: C8, V5, M7, H1, H2, H7 and U4 fail or are missing, 9 unproven, no candidate record. The gate page's G20 row still quotes the older marking |
+| Red: needs the package or a played match | G9, G13, G23 | words file still a draft. A real match's report scanned clean (2860c362); Legal has not moved G13. The Linux mode smoke passes on a runner (b5fe5895), which is not G23's first start by a person |
+| Red: accessibility | G20 | at 8d7dbf54: 38 pass, 3 fail (C8, C13, V5), 2 missing (H7, U4), 4 unproven. Under RL-356 C8 and V5 must pass (in gate), C13, H7 and U4 are said before play, and a record marked on the candidate is still needed |
 
 **The critical path to the friends' package, in order (a recommendation).**
 
@@ -177,6 +179,8 @@ QA's four-hour batches are not on this schedule: nothing in A2 changes the fight
 | Camera's paused safeguards | Un-pause them today. They are the first known fix for job 3 |
 | When to ask Orb about the friends and the server | Today. Both pages are small and neither needs a build |
 | Rendering's order | The three picture faults before small's fixes: the first is on the friends' path, the second on A1's |
+| Accessibility rows that wait for the friends (RL-356) | **Agreed, EP, 2026-12-02:** C13 (flurry tapping), H7 (beam warning) and U4 wait for the friends' package, each stated in plain words before play (Legal's lines on the tester sheet, 1fc02300 and 022439dd); signed by Accessibility (0e1dd995). C8 and V5 must land first |
+| X-17 | **A2** (2026-12-02): Encounter's check that the computer uses only player inputs (x17-ai-inputs and Tools' reason row) is in the combined gate s472 |
 
 ## Risks
 
