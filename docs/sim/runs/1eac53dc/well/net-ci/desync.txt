@@ -1,0 +1,23 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+seed pick: seed 3, at 720 ticks and a checkpoint every 60, in 17.2 s (passed over 1: no streams, grabs; 2: nothing for stream to change)
+Orb Combat EX desync check   Godot 4.7.2-stable (official)   setup trial   720 ticks   checkpoint every 60   delay 2
+trial: beam in space true, grab and charges true, landmark swing true, ballistic shots true, flee and stream by the setup {"beamSeg":true,"flee":true,"intro":false,"well":true}; right stick true (data/input/timing.json)
+  ok   coverage: 73 of 73 fighter fields SimHash reads move the digest
+seed 3  straight: 12 checkpoints, digest 2982 us mean, SimHash.stateHash 33874 us
+  ok   clean   lan     checkpoints matched  11  rollbacks    0  
+  ok   clean   p120    checkpoints matched  11  rollbacks  504  
+  ok   stream      lan     desync at 660 (agreed to 600): first field S.beams[0].seg[25] (3700.001 vs 3700.0), 1 field(s) listed
+  ok   stream      p120    desync at 660 (agreed to 600): first field S.beams[0].seg[25] (3700.001 vs 3700.0), 1 field(s) listed
+  ok   beam_space  lan     desync at 660 (agreed to 600): first field S.beams[0].reachS (4200.001 vs 4200.0), 2 field(s) listed
+  ok   beam_space  p120    desync at 660 (agreed to 600): first field S.beams[0].reachS (4200.001 vs 4200.0), 2 field(s) listed
+  ok   ballistic   lan     desync at 420 (agreed to 360): first field S.bWear[100] (0.0 vs 15.0), 2 field(s) listed
+  ok   ballistic   p120    desync at 420 (agreed to 360): first field S.bWear[100] (0.0 vs 15.0), 2 field(s) listed
+  ok   flee_wind   lan     desync at 180 (agreed to 120): first field S.fighters[1].fle.wind (98.9990000000001 (bits 4058bfef9db22d12) vs 99.0000000000001 (bits 4058c00000000004)), 1 field(s) listed
+  ok   flee_wind   p120    desync at 180 (agreed to 120): first field S.fighters[1].fle.wind (98.9990000000001 (bits 4058bfef9db22d12) vs 99.0000000000001 (bits 4058c00000000004)), 1 field(s) listed
+objects alive before 1748, after 1748
+trial events in the straight runs: 2 streams (2 beams in space), 1 grabs (0 clinches, 0 throws), 1 ballistic shots
+PASS  10 runs, 22 checkpoints matched, 0 failure(s)
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --ticks=720 --profiles=lan,p120: no SCRIPT ERROR lines
