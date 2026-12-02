@@ -1,0 +1,32 @@
+# After (06b955a2): snaps begun while the rival flew flat out (DirBands.fliesFlat at the approach's first tick), with each side's feed lines in the 30 ticks before
+SNAPFLAT level=easy seed=5101 t=38898 d=1.7 spd=2433 plain=475 toward=0 ozip=0 ostate=free react=0 | A: 38898:HEAVY: LUNGE ; 38898:SNAP | O: 
+SNAPFLAT level=easy seed=5103 t=34370 d=9.5 spd=4049 plain=417 toward=1 ozip=0 ostate=free react=0 | A: 34370:LIGHT: LUNGE ; 34370:SNAP | O: 
+SNAPFLAT level=easy seed=5105 t=14778 d=1.0 spd=3210 plain=473 toward=0 ozip=0 ostate=free react=0 | A: 14778:HEAVY: LUNGE ; 14778:SNAP | O: 
+SNAPFLAT level=easy seed=5108 t=33638 d=17.7 spd=7876 plain=559 toward=0 ozip=0 ostate=free react=0 | A: 33614:SEES HIM COMING ; 33638:LIGHT: LUNGE ; 33638:SNAP | O: 33614:LIGHT: CHARGES ; 33638:APPROACH ENDS
+SNAPFLAT level=hard seed=5101 t=35336 d=8.3 spd=2650 plain=475 toward=0 ozip=0 ostate=free react=0 | A: 35325:REVERSAL ; 35336:HEAVY: LUNGE ; 35336:SNAP | O: 35306:HEAVY vs DEFENSIVE ; 35336:SEES HIM COMING
+SNAPFLAT level=hard seed=5102 t=4424 d=7.9 spd=2457 plain=430 toward=1 ozip=0 ostate=free react=0 | A: 4408:SEES HIM COMING ; 4408:CHARGED SHOT ; 4424:LIGHT: LUNGE ; 4424:SNAP | O: 4408:HEAVY: CHARGES ; 4416:SIDESTEPS ; 4422:APPROACH ENDS ; 4424:SEES HIM COMING
+SNAPFLAT level=hard seed=5102 t=6382 d=4.9 spd=1406 plain=430 toward=0 ozip=0 ostate=free react=0 | A: 6371:REVERSAL ; 6382:HEAVY: LUNGE ; 6382:SNAP | O: 6352:HEAVY vs DEFENSIVE ; 6382:SEES HIM COMING
+SNAPFLAT level=hard seed=5102 t=20443 d=0.9 spd=1555 plain=473 toward=0 ozip=0 ostate=free react=0 | A: 20432:REVERSAL ; 20443:HEAVY: LUNGE ; 20443:SNAP | O: 20413:HEAVY vs DEFENSIVE ; 20443:SEES HIM COMING
+SNAPFLAT level=hard seed=5102 t=25565 d=4.0 spd=1108 plain=516 toward=0 ozip=0 ostate=free react=0 | A: 25554:REVERSAL ; 25565:HEAVY: LUNGE ; 25565:SNAP | O: 25535:HEAVY vs DEFENSIVE ; 25565:SEES HIM COMING
+SNAPFLAT level=hard seed=5102 t=33532 d=1.8 spd=1572 plain=490 toward=0 ozip=0 ostate=free react=0 | A: 33521:REVERSAL ; 33532:HEAVY: LUNGE ; 33532:SNAP | O: 33502:HEAVY vs DEFENSIVE ; 33532:SEES HIM COMING
+SNAPFLAT level=hard seed=5103 t=6827 d=4.1 spd=1124 plain=430 toward=0 ozip=0 ostate=free react=0 | A: 6816:REVERSAL ; 6827:HEAVY: LUNGE ; 6827:SNAP | O: 6797:HEAVY vs DEFENSIVE ; 6827:SEES HIM COMING
+SNAPFLAT level=hard seed=5108 t=4199 d=4.8 spd=1383 plain=430 toward=0 ozip=0 ostate=free react=0 | A: 4188:REVERSAL ; 4199:HEAVY: LUNGE ; 4199:SNAP | O: 4169:HEAVY vs DEFENSIVE ; 4199:SEES HIM COMING
+SNAPFLAT level=medium seed=5101 t=2827 d=4.8 spd=1371 plain=430 toward=0 ozip=0 ostate=free react=0 | A: 2816:REVERSAL ; 2827:HEAVY: LUNGE ; 2827:SNAP | O: 2797:HEAVY vs DEFENSIVE ; 2827:SEES HIM COMING
+
+# The same on the first re-cut tree (f4f5f0b4), easy
+SNAPFLAT level=easy seed=5101 t=18498 d=13.8 spd=4280 plain=473 toward=0 ozip=0 ostate=free react=0 | A: 18498:LIGHT: LUNGE ; 18498:SNAP | O: 18498:BOLT
+SNAPFLAT level=easy seed=5101 t=18830 d=12.9 spd=2653 plain=473 toward=0 ozip=0 ostate=free react=0 | A: 18830:LIGHT: LUNGE ; 18830:SNAP | O: 18827:BOLT
+SNAPFLAT level=easy seed=5101 t=18985 d=13.5 spd=4576 plain=449 toward=1 ozip=0 ostate=free react=0 | A: 18985:LIGHT: LUNGE ; 18985:SNAP | O: 
+SNAPFLAT level=easy seed=5102 t=23570 d=9.1 spd=2563 plain=439 toward=0 ozip=0 ostate=free react=0 | A: 23547:BOLT ; 23570:LIGHT: LUNGE ; 23570:SNAP | O: 
+SNAPFLAT level=easy seed=5102 t=32780 d=6.8 spd=5453 plain=417 toward=1 ozip=0 ostate=free react=0 | A: 32780:HEAVY: LUNGE ; 32780:SNAP | O: 32780:SEES HIM COMING
+SNAPFLAT level=easy seed=5103 t=901 d=14.0 spd=3344 plain=409 toward=0 ozip=0 ostate=free react=0 | A: 901:LIGHT: LUNGE ; 901:SNAP | O: 901:SEES HIM COMING
+SNAPFLAT level=easy seed=5103 t=18533 d=12.7 spd=4241 plain=473 toward=0 ozip=0 ostate=free react=0 | A: 18533:HEAVY: LUNGE ; 18533:SNAP | O: 
+SNAPFLAT level=easy seed=5103 t=24950 d=8.7 spd=3667 plain=516 toward=0 ozip=0 ostate=free react=0 | A: 24925:CHARGED SHOT ; 24950:LIGHT: LUNGE ; 24950:SNAP | O: 24926:SIDESTEPS
+SNAPFLAT level=easy seed=5103 t=28555 d=16.5 spd=3534 plain=516 toward=0 ozip=0 ostate=free react=0 | A: 28555:LIGHT: LUNGE ; 28555:SNAP | O: 
+SNAPFLAT level=easy seed=5105 t=14778 d=1.0 spd=3210 plain=473 toward=0 ozip=0 ostate=free react=0 | A: 14778:HEAVY: LUNGE ; 14778:SNAP | O: 
+SNAPFLAT level=easy seed=5106 t=7269 d=12.6 spd=1979 plain=430 toward=0 ozip=0 ostate=free react=0 | A: 7269:LIGHT: LUNGE ; 7269:SNAP | O: 
+SNAPFLAT level=easy seed=5106 t=28365 d=8.2 spd=3931 plain=516 toward=0 ozip=0 ostate=free react=0 | A: 28337:BOLT ; 28339:found ; 28347:BOLT ; 28358:BOLT ; 28365:LIGHT: LUNGE ; 28365:SNAP | O: 28348:SIDESTEPS ; 28365:SEES HIM COMING
+SNAPFLAT level=easy seed=5107 t=8265 d=13.2 spd=3205 plain=430 toward=0 ozip=0 ostate=free react=0 | A: 8265:LIGHT: LUNGE ; 8265:SNAP | O: 
+SNAPFLAT level=easy seed=5107 t=10592 d=12.9 spd=3689 plain=430 toward=0 ozip=0 ostate=free react=0 | A: 10592:LIGHT: LUNGE ; 10592:SNAP | O: 10592:SEES HIM COMING
+SNAPFLAT level=easy seed=5107 t=24031 d=14.0 spd=5559 plain=516 toward=0 ozip=0 ostate=free react=0 | A: 24031:HEAVY: LUNGE ; 24031:SNAP | O: 
+SNAPFLAT level=easy seed=5108 t=21472 d=17.0 spd=6145 plain=516 toward=0 ozip=0 ostate=free react=0 | A: 21472:LIGHT: LUNGE ; 21472:SNAP | O: 

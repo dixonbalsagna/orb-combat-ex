@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+res://sim/core/act.gd                1955.4 ms   sim scripts loaded  81 of 161, the director's  0 of 53
+res://sim/core/shots.gd                 0.0 ms   sim scripts loaded  81 of 161, the director's  0 of 53
+res://sim/input/press_read.gd          24.2 ms   sim scripts loaded  82 of 161, the director's  0 of 53
+res://sim/input/aim.gd                 19.2 ms   sim scripts loaded  83 of 161, the director's  0 of 53
+res://sim/director/exchange.gd       2255.3 ms   sim scripts loaded 138 of 161, the director's 51 of 53
+res://sim/core/campaign.gd            345.0 ms   sim scripts loaded 147 of 161, the director's 52 of 53
+res://sim/input/hub.gd                133.5 ms   sim scripts loaded 153 of 161, the director's 52 of 53
+total 4732.6 ms
+SimDir's calls: 30, all found
+SimDir's forwards the core and the world call: 28 (arcStep, arrive, bandsWho, blastBy, blastHit, blastRules, brawlPayMul, brokenProps, calmAtReady, doLaunch, endEx, endingOn, endingWearMul, exOf, flightHook, formBreak, holdMove, outsideLanded, pressInStun, propBroke, refillHeld, shotScale, transformSource, wallKickAt, wallKickMul, waterRiseTicks, waterUnder, zipping), all defined
+ok: the director is a load of its own, SimDir's calls are all in their scripts, and the core and the world call it by name

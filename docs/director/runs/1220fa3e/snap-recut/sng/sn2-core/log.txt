@@ -1,0 +1,10 @@
+07:56:00 validate: 341 files checked, 0 errors, 2 warnings validate exit 0 
+07:56:00 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read
+07:56:01 two-fighter ratchet exit 0: two-fighter ratchet ok: 365 against a baseline of 365
+07:56:01 fighter-specific ratchet exit 0: fighter-specific code: 0 places (energy 0, stamina 0, body 0, forms 0); the baseline is 0
+08:09:46 parity exit 0 in 824 s: golden check passed
+08:12:19 well_check exit 0 in 153 s: WELL: 0 check(s) failed
+08:12:49 snap_rules_check exit 0 in 30 s: SNAP RULES: 0 check(s) failed
+08:16:44 two_states exit 0 in 235 s: PASS  0 failure(s)
+08:16:51 load_split exit 1 in 7 s: FAIL
+08:16:51 lane core done

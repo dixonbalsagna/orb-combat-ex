@@ -1,0 +1,4 @@
+# After (06b955a2): each drift miss (no slip, no escape) with the defender's state
+SNAPMISS level=easy seed=5101 t=29022 d=6.3 Dstate=free Drush=none Dstun=0 Dspd=592 Dtier=3 Dlt=0 Ddodge=507 | D:  | A: 28903:BOLT ; 28913:BOLT ; 28925:BOLT ; 28973:LIGHT: LUNGE ; 28973:SNAP ; 28994:SNAP CAPPED ; 29022:APPROACH ENDS
+SNAPMISS level=easy seed=5102 t=13401 d=3.4 Dstate=free Drush=none Dstun=0 Dspd=438 Dtier=2 Dlt=0 Ddodge=1 | D: 13354:BOLT ; 13366:BOLT ; 13378:BOLT | A: 13347:BOLT ; 13359:BOLT ; 13371:BOLT ; 13388:LIGHT: LUNGE ; 13388:SNAP ; 13401:APPROACH ENDS
+SNAPMISS level=easy seed=5103 t=14508 d=3.2 Dstate=free Drush=none Dstun=0 Dspd=2964 Dtier=1 Dlt=0 Ddodge=987 | D: 14418:BOLT ; 14428:BOLT ; 14439:BOLT | A: 14491:HEAVY: LUNGE ; 14491:SNAP ; 14508:APPROACH ENDS

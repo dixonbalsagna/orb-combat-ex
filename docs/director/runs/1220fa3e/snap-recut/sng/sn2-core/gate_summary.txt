@@ -1,0 +1,5 @@
+gate: <scratch>/g/sng/sn2-core/load_split.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/sn2-core/parity.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/sn2-core/snap_rules_check.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/sn2-core/two_states.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/sn2-core/well_check.txt: no SCRIPT ERROR lines
