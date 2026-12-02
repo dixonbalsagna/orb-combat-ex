@@ -514,7 +514,9 @@ func sound_captions(list: Array, S = null) -> void:
 			slot = _sound_slot(c, S)
 			if slot < 0 or slot >= hub.models.size():
 				continue
-		var side: int = _off_side(slot) if bool(rule.get("side", false)) else 0
+		var side: int = 0
+		if bool(rule.get("side", false)) or bool(rule.get("off_only", false)):
+			side = _off_side(slot) if slot >= 0 else _off_side_at(float(c.x))   # a sound with no fighter (the distant impact): where it sounds, against the camera
 		if bool(rule.get("off_only", false)) and side == 0:
 			continue
 		var who: String = hub.models[slot].name if slot >= 0 else ""
@@ -535,6 +537,21 @@ func _sound_slot(c, S) -> int:
 				bd = dist
 				best = i
 	return best
+
+
+## -1 or 1 when a place on the planet is off the left or right of the view, 0 when it is in view or when the camera is not known. The view is the strip's own (cam_x, cam_w), the same
+## width Audio tests a far sound against, so a sound Audio skips because it was seen is not captioned. Asked only for the rare sound that has no fighter.
+func _off_side_at(x: float) -> int:
+	if not strip_fn.is_valid():
+		return 0
+	var d: Dictionary = strip_fn.call()
+	var half: float = float(d.get("cam_w", 0.0)) * 0.5
+	if half <= 0.0:
+		return 0
+	var dx: float = SimWrap.sdx(float(d.get("cam_x", 0.0)), x)
+	if absf(dx) <= half:
+		return 0
+	return -1 if dx < 0.0 else 1
 
 
 ## -1 or 1 when that fighter is off the left or right of the screen, 0 when on it or when it cannot be told.

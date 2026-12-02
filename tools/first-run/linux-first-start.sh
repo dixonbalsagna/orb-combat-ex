@@ -103,7 +103,10 @@ else
   closed=$said
 fi
 
-line="G23 first start | archive sha256 $sum | bench $hash ($match) | screen $size | first screen: $first | fight or flashing before the warning: $before | warning after Against the computer: $notice | closed with Back, Quit, Close the game, no start: $closed | game ended: $ended | a Linux x86_64 desktop"
+# the kind of machine, never its name or distribution: on an online build machine nobody is at the screen, and its line must not pass for a person's
+machine="a Linux x86_64 desktop"
+[ "${GITHUB_ACTIONS:-}" != "true" ] || machine="an online build machine, no person: not a G23 record"
+line="G23 first start | archive sha256 $sum | bench $hash ($match) | screen $size | first screen: $first | fight or flashing before the warning: $before | warning after Against the computer: $notice | closed with Back, Quit, Close the game, no start: $closed | game ended: $ended | $machine"
 printf '%s\n' "$line" > "$here/first-start-result.txt"
 say ""
 say "Done. Send Orb this one line (it is also in first-start-result.txt):"

@@ -61,8 +61,9 @@ Then shut down, take both sticks out, and the PC starts Windows as before. Bring
 | What | Where it goes |
 |---|---|
 | The game file's checksum, its own test result, your screen's size, and your four answers about the first screen, the warning and closing | one line in `first-start-result.txt` on the second drive |
+| Stills from launch to the match (about one a second), in each match's `stills` folder, and a sheet of them made on your main PC | kept with the recording, to show no fight before the warning (RL-321); **never into the project, never online** |
 | The frames of the recorded match | the second drive, then your main PC only. **Never into the project, never online** |
-| The size recorded, how many frames, the name of the graphics drawing them, and the two-line settings file the script used | `reading/record.txt` |
+| The kind of machine (a live system, or not recognised as one; an online build machine is named as such), the size recorded, how many frames, the name of the graphics drawing them, and the two-line settings file the script used | `reading/record.txt` |
 | The team's reading of the frames (numbers) | the project, with "a Linux live system" as the setup |
 
 No name, computer name or folder path is recorded, and nothing is sent anywhere by these scripts. You can erase the recording once the team has read it.

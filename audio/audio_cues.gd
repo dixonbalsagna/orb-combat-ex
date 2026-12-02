@@ -43,6 +43,7 @@ class Cue:
 	var update: bool = false     # not a new sound: move the looped voice in `group` to this gain, pitch and place over ramp_ms
 	var ramp_ms: int = 100
 	var ambient: bool = false    # an ambience bed (AudioWorld): at the listener, no distance and no pan
+	var far: Dictionary = {}      # heard from far off, never cut by distance: {near, full, db (at full), pan (the most, of half a screen), skip_on_screen}
 
 
 var cfg: Dictionary = {}

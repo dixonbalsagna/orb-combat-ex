@@ -258,8 +258,13 @@ void vertex() {
 	w.y = min(w.y, stubbed);
 	if (globe_r > 0.0) {
 		v_gz.x = globe_near(w.z, globe_view_z(w.xyz), 1.0);
-		// The building's own base, so a part stacked on another (a roof, a crown) comes down with it and doesn't hang in the air.
-		w.y = globe_tower(MODEL_MATRIX[3].xyz, w.xyz, min(top - length(MODEL_MATRIX[1].xyz), win_at(id, 1).x), top, max(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz)), 0.5 * length(MODEL_MATRIX[2].xyz));
+		// The building's own base, so a part stacked on another (a roof, a crown) comes down with it and doesn't hang in the air. And the
+		// building's own anchor and half depth (INSTANCE_CUSTOM, planet_view: its centre less this part's, its footprint's half depth), so the
+		// rule removes, lowers or keeps the building as one: a set-back crown no longer stands over a body that is gone. Without them (w 0), the part's own.
+		bool whole = INSTANCE_CUSTOM.w > 0.5;
+		vec3 ba = whole ? MODEL_MATRIX[3].xyz + vec3(INSTANCE_CUSTOM.x, 0.0, INSTANCE_CUSTOM.y) : MODEL_MATRIX[3].xyz;
+		float bhd = whole ? INSTANCE_CUSTOM.z : 0.5 * length(MODEL_MATRIX[2].xyz);
+		w.y = globe_tower(ba, w.xyz, min(top - length(MODEL_MATRIX[1].xyz), win_at(id, 1).x), top, max(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz)), bhd);
 	}
 	v_wy = w.y;
 	vi_win = win_at(id, 0);

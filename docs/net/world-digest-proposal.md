@@ -1,4 +1,6 @@
-# Proposal: the LAN hello compares the world (Netcode, 2026-12-01; paper only)
+# Proposal: the LAN hello compares the world (Netcode, 2026-12-01)
+
+**Built** (the EP's yes, 2026-12-01; `NetWorld`, `net/world.gd`), with one change from this paper: a towns part. `SimHash` leaves a far building nothing has touched out (its plan is in the match key), so a far town laid another way, with the same count, would pass the state part; the towns part reads every building's laid record and planet point. The title's words are the testers' ("Couldn't start: the two PCs built different worlds. Close both games and try again. If it happens again, say so in the report channel."), and the part goes in the LAN log.
 
 **Why.** World found that two PCs with different earlier matches could build different far towns, because the town cache was keyed without the match's own ground (fixed in 54bda7af, town-cache-key). Today a different world shows only as OUT OF STEP at the first checkpoint, or later, once the fight reaches what differs. That gives no reason and makes the testers start over.
 

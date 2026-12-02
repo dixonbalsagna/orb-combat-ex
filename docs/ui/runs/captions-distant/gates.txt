@@ -1,0 +1,32 @@
+fresh export of main + carryon-impact (patch, Tools' grant, wavs) + captions-distant.patch: every run line of ci.yml's data job (30), all exit 0
+  exit 0 : node tools/validate.js --self-test
+  exit 0 : node tools/movegen/test/run.mjs
+  exit 0 : node tools/validate.js
+  exit 0 : node tools/marketing/check-shot-list-selftest.mjs && node tools/marketing/check-shot-list.mjs
+  exit 0 : node tools/lint-determinism-selftest.mjs
+  exit 0 : node tools/lint-determinism.mjs
+  exit 0 : node tools/ratchet-two-fighter-selftest.mjs
+  exit 0 : node tools/ratchet-two-fighter.mjs
+  exit 0 : node qa/godot/selftest.js
+  exit 0 : node tools/check-desktop-audience-selftest.mjs && node tools/check-desktop-audience.mjs
+  exit 0 : node tools/feel/gauntlet-selftest.mjs --no-e2e
+  exit 0 : node tools/desktop-local-build-selftest.mjs
+  exit 0 : node tools/record-paths-selftest.mjs && node tools/desktop-run-record-selftest.mjs && node tools/record-paths.mjs check docs/tools
+  exit 0 : node tools/smoke/mode-smoke-selftest.mjs
+  exit 0 : node tools/ratchet-fighter-specific-selftest.mjs
+  exit 0 : node tools/ratchet-fighter-specific.mjs
+  exit 0 : node tools/check-workflows-selftest.mjs
+  exit 0 : node tools/check-workflows.mjs
+  exit 0 : node tools/ci-budgets-check.mjs --self-test
+  exit 0 : node tools/ci-budgets-check.mjs
+  exit 0 : node tools/check-scripts-table-selftest.mjs
+  exit 0 : node tools/check-scripts-table.mjs --check
+  exit 0 : node tools/version-selftest.mjs
+  exit 0 : node tools/version.mjs --check
+  exit 0 : node tools/first-run/first-run-selftest.mjs
+  exit 0 : node tools/crash/crash-check-selftest.mjs
+  exit 0 : node tools/report-scan-selftest.mjs
+  exit 0 : node tools/backup-kept-selftest.mjs
+  exit 0 : node tools/preview/build-check-selftest.mjs
+  exit 0 : node docs/perf/tools/web-head.mjs --check
+content screen 0 failing hits; pseudo-locale current; strings.md matches

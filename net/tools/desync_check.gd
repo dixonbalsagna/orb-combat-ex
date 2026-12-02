@@ -26,6 +26,9 @@ extends SceneTree
 ## are the other setups' rows), each two ticks before a checkpoint where what it changes is there then and at the checkpoint.
 ## Its negative control plays only the trial's own rows: a stream-blind and a space-blind digest, which must miss the stream's and
 ## the trial beam's change (the other rows are the default and field setups' controls).
+## --seeds=auto (with --setup=trial) picks the seed itself and prints it: the first from 1 whose straight run gives every trial
+## injection a tick, keeps each injection's change to its checkpoint, and has one of each event (_pickSeed). The same commit
+## always picks the same seed; a change to the fight's flow can move it, and the line says which seeds it passed over and why.
 ## --right-stick turns switches.rightStick on in this process: the bots throw strikes, the word is on the wire, in the hash and in the digest.
 
 const SETUPS: Dictionary = {
@@ -180,6 +183,7 @@ var trialOn: bool = false   # --setup=trial
 const TRIAL_INJECT: Array = ["stream", "beam_space", "ballistic", "flee_wind"]   # --setup=trial's injections
 const TRIAL_BLIND: Dictionary = {"stream": "stream-blind", "beam_space": "space-blind"}   # its negative control's digests without them, by the injection each must miss
 var trialCount: Dictionary = {}   # its events in the straight runs (NetTrial.tally)
+const SEED_PICK_MAX: int = 24   # --seeds=auto tries seeds 1 to this
 var aiFlags: Dictionary = {"p1": false, "p2": false}
 
 
@@ -280,6 +284,7 @@ static func _firstAlive(S: SimState):
 
 func _init() -> void:
 	var seeds: Array = [1, 2]
+	var seedAuto: bool = false
 	var ticks: int = 900
 	var every: int = 60
 	var profiles: Array = NetLoopback.PROFILES.keys()
@@ -288,7 +293,9 @@ func _init() -> void:
 	var negative: bool = false
 	var aiTimers: bool = false
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--seeds="):
+		if a == "--seeds=auto":
+			seedAuto = true
+		elif a.begins_with("--seeds="):
 			seeds = Array(a.substr(8).split(",")).map(func(s): return int(s))
 		elif a.begins_with("--ticks="):
 			ticks = int(a.substr(8))
@@ -325,6 +332,16 @@ func _init() -> void:
 			sh.vx = -sh.vx
 			sh.vy = -sh.vy
 		INJECT["flee_wind"] = func(S: SimState) -> void: S.fighters[1].fle.wind -= 0.001   # flee's wind (SimFlee.HASHED, read with the flee rules on)
+	if seedAuto:
+		if not trialOn:
+			print("FAIL  --seeds=auto picks a seed for --setup=trial only")
+			quit(1)
+			return
+		var pick: int = _pickSeed(setup, ticks, every, delay)
+		if pick < 0:
+			quit(1)
+			return
+		seeds = [pick]
 	if setupName == "kick":   # its state is in the digest only while on, so its injection is only for this setup
 		INJECT["kick"] = func(S: SimState) -> void: S.fighters[1].kik.t1 += 1
 		INJECT.erase("fighter_x")   # flyers heal an ulp of x before the next checkpoint on every seed tried (four), so it would test nothing here; the default setup keeps it
@@ -535,6 +552,61 @@ func _aiTimers(seeds: Array, ticks: int, every: int, delay: int, profiles: Array
 		return
 	print("%s  AI timers: %d failure(s)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(0 if failures == 0 else 1)
+
+
+## --seeds=auto: the first seed from 1 whose straight run has a tick for every trial injection (_nearCheck), one of each event the
+## trial needs (NetTrial.missing), and no injection whose change heals by its checkpoint (_heals). Prints the seed, and each seed it
+## passed over with why. -1 (and a FAIL line) if none of 1 to SEED_PICK_MAX does.
+func _pickSeed(setup: Dictionary, ticks: int, every: int, delay: int) -> int:
+	var passed: Array = []
+	var t0: int = Time.get_ticks_msec()
+	for seed in range(1, SEED_PICK_MAX + 1):
+		trialCount = {}
+		var ref := _straight(seed, setup, ticks, every, delay)
+		var no: Array = NetTrial.missing(trialCount)
+		var why: String = "no %s" % ", ".join(no) if not no.is_empty() else ""
+		if why == "":
+			for inj in TRIAL_INJECT:
+				var x: int = int(ref.at.get(inj, -1))
+				if x < 0:
+					why = "nothing for %s to change" % inj
+					break
+				if _heals(seed, setup, every, delay, ref, inj, x):
+					why = "%s heals by its checkpoint" % inj
+					break
+		if why == "":
+			trialCount = {}
+			print("seed pick: seed %d, at %d ticks and a checkpoint every %d, in %.1f s (%s)" % [seed, ticks, every, (Time.get_ticks_msec() - t0) / 1000.0, "the first tried" if passed.is_empty() else "passed over " + "; ".join(passed)])
+			return seed
+		passed.append("%d: %s" % [seed, why])
+	trialCount = {}
+	print("FAIL  --seeds=auto: no seed of 1 to %d covers the trial at %d ticks and a checkpoint every %d (%s)" % [SEED_PICK_MAX, ticks, every, "; ".join(passed)])
+	return -1
+
+
+## A straight run with injection inj made after tick x, as the session's perturb makes it: is its state back to the plain straight
+## run's (SimHash) at the first checkpoint after? Then the change heals before anything can catch it, and the seed tests nothing there.
+func _heals(seed: int, setup: Dictionary, every: int, delay: int, ref: Dictionary, inj: String, x: int) -> bool:
+	var c: int = (x / every + 1) * every
+	if not ref.full.has(c):
+		return false
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, aiFlags, setup)
+	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
+	var slots: Array = NetLan.SLOTS2 if setup.has("fights") else [0, 1]
+	for t in range(c):
+		var ins: Array = []
+		ins.resize(4 if setup.has("fights") else 2)
+		for k in range(2):
+			ins[slots[k]] = SimIntent.unpack(NetSession.NEUTRAL) if t < delay else NetSession.intentOf(bots[k].next(), bots[k].word)
+		SimCore.step(S, ins)
+		if t == x:
+			INJECT[inj].call(S)
+		S.out.feed.clear()
+		S.out.fx.clear()
+	var same: bool = SimHash.stateHash(S).gameplay == ref.full[c]
+	SimCore.dispose(S)
+	return same
 
 
 ## The straight run: the bots' inputs with no network, the digest at every checkpoint. {digest: tick -> digest, usDigest,

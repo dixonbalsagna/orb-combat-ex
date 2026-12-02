@@ -46,6 +46,7 @@ func _init(tr_: NetTransport, S_: SimState, local_: int, matchKey: String, devic
 	local = local_
 	remote = remote_ if remote_ >= 0 else 1 - local_
 	hs = NetHandshake.new(matchKey, device)
+	hs.world = NetWorld.digest(S)   # the world this PC built, before its first tick: the hello compares it (NetWorld)
 	bot = bot_
 
 

@@ -99,20 +99,33 @@ esac
       makeDrive({ ...from, out: at });
       const keys = fwd(join(dir, `${name}.keys`));
       const r = spawnSync(sh, [fwd(join(at, READING_NAME))], { encoding: 'utf8', input: '\n\n1\nn\ny\ny\n', timeout: 420000,
-        env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, KEYS: keys, ORB_FIRST_START_ANY_SYSTEM: '1', ORB_FIRST_START_WAIT: '2', ORB_READING_SCREEN_WAIT: '1', ORB_READING_ANY_SPACE: '1', ORB_READING_MODE: 'trial', ORB_READING_FRAMES: '40', ORB_READING_SETTLE: '3', ORB_READING_KEY_WAIT: '8', ORB_READING_MIN_DISTINCT: '10', ORB_READING_POLL: '0.5', ORB_READING_LIMIT: '90', ORB_READING_PACE: '0', DISPLAY: ':0', ...env } });
+        env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, GITHUB_ACTIONS: '', ORB_KIT_CMDLINE: fwd(join(dir, 'cmdline-live')), ORB_KIT_MOUNTS: fwd(join(dir, 'mounts-plain')), KEYS: keys, ORB_FIRST_START_ANY_SYSTEM: '1', ORB_FIRST_START_WAIT: '2', ORB_READING_SCREEN_WAIT: '1', ORB_READING_ANY_SPACE: '1', ORB_READING_MODE: 'trial', ORB_READING_FRAMES: '40', ORB_READING_SETTLE: '3', ORB_READING_KEY_WAIT: '8', ORB_READING_MIN_DISTINCT: '10', ORB_READING_POLL: '0.5', ORB_READING_LIMIT: '90', ORB_READING_PACE: '0', DISPLAY: ':0', ...env } });
       const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
       return { r, at, out: `${r.stdout}${r.stderr}`, rec: read(join(at, 'reading', 'record.txt')), keys: read(keys).split('\n').filter(Boolean), where: read(`${keys}.where`).split('\n').filter(Boolean), xvfb: read(`${keys}.xvfb`), log: read(join(at, 'reading', 'match-1', 'game.log')) };
     };
+    // stand-in kernel lines and mount tables, so the record's words do not depend on the machine the test runs on
+    writeFileSync(join(dir, 'cmdline-live'), 'BOOT_IMAGE=/casper/vmlinuz quiet splash ---\n');
+    writeFileSync(join(dir, 'cmdline-plain'), 'BOOT_IMAGE=/boot/vmlinuz root=UUID=x ro quiet\n');
+    writeFileSync(join(dir, 'mounts-plain'), '/dev/sda1 / ext4 rw 0 0\n');
+    writeFileSync(join(dir, 'mounts-overlay'), 'overlay / overlay rw 0 0\n');
     const PICK = 'Return,Up,Up,Return,Escape';
     const TURN = 'j,j,k,j,l,keydown:e,keyup:e,keydown:q,keydown:Right,keyup:Right,keyup:q';
     const SAVE = 'Left,Left,Left,Left,Left,Right,Return';
     const a = run('good');
-    check('a whole run: first start, the list of modes waited for, the warning screen reached and pressed, the match recorded at 1280 by 800, the record says so', a.r.status === 0 && /match 1: 1280x800, window 1280x800; frames \d+; the list of modes in frame \d+; the warning is in frame \d+; the match from frame \d+, \d+ frames, \d+ different pictures; OpenGL API 4\.5/.test(a.rec) && /on the hidden screen only/.test(a.rec) && a.rec.includes(sum) && a.rec.includes(H), `${a.r.status} ${a.out}\n${a.rec}`);
+    check('a whole run: first start, the list of modes waited for, the warning screen reached and pressed, the match recorded at 1280 by 800, the record says so', a.r.status === 0 && /match 1: 1280x800, window 1280x800; frames \d+; the list of modes in frame \d+; the warning is in frame \d+; the match from frame \d+, \d+ frames, \d+ different pictures; \d+ stills from launch to the match in match-1\/stills; OpenGL API 4\.5/.test(a.rec) && /on the hidden screen only/.test(a.rec) && a.rec.includes(sum) && a.rec.includes(H), `${a.r.status} ${a.out}\n${a.rec}`);
     check('the keys are Against the computer, to I understand, start, past the card, then the pattern, every one aimed at the hidden screen and none at the person\'s', a.keys.join().startsWith(`${PICK},${TURN}`) && a.where.length === a.keys.length && a.where.every((l) => / :9\d$/.test(l)), `${a.keys.join()} | ${a.where.slice(0, 8).join(';')}`);
     const frames = existsSync(join(a.at, 'reading', 'match-1', 'frames')) ? readdirSync(join(a.at, 'reading', 'match-1', 'frames')) : [];
     const clip = frames.includes('clip.json') ? JSON.parse(readFileSync(join(a.at, 'reading', 'match-1', 'frames', 'clip.json'), 'utf8')) : {};
     check('the frames are on the drive with their clip file (list of modes, then warning, then match); the hidden screen is 1280 by 800 and the game got engine words only', frames.length > 60 && clip.menuFrame < clip.warningFrame && clip.warningFrame < clip.matchFrom && /-screen 0 1280x800x24/.test(a.xvfb) && /display=:9\d/.test(a.log) && /args: --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy --write-movie \S+ --fixed-fps 60\s*$/m.test(a.log), `${frames.length} ${JSON.stringify(clip)} ${a.xvfb} ${a.log}`);
     check('the settings file beside the program holds the two viewport lines and nothing else, and the record prints it whole (RL-326)', /^settings: \[display\] {2}window\/size\/viewport_width=1280 window\/size\/viewport_height=800 $/m.test(a.log) && /\n {4}\| \[display\]\n {4}\| window\/size\/viewport_width=1280\n {4}\| window\/size\/viewport_height=800\n/.test(a.rec), `${a.log}\n${a.rec}`);
+    check('the record calls a live system a live system', /^setup: a Linux live system; /m.test(a.rec), a.rec);
+    const over = run('overlay', { ORB_KIT_CMDLINE: fwd(join(dir, 'cmdline-plain')), ORB_KIT_MOUNTS: fwd(join(dir, 'mounts-overlay')) });
+    const installed = run('installed', { ORB_KIT_CMDLINE: fwd(join(dir, 'cmdline-plain')) });
+    const runner = run('onrunner', { GITHUB_ACTIONS: 'true' });
+    check('a root laid over a read-only one is a live system too; an installed system and an online build machine are each named as what they are', /^setup: a Linux live system; /m.test(over.rec) && /^setup: a Linux computer not recognised as a live system; /m.test(installed.rec) && /^setup: an online build machine \(not a counted reading, RL-299\); /m.test(runner.rec) && !/live system/.test(runner.rec) && /not a G23 record/.test(runner.out), `${over.rec}\n${installed.rec}\n${runner.rec}`);
+    const stills = existsSync(join(a.at, 'reading', 'match-1', 'stills')) ? readdirSync(join(a.at, 'reading', 'match-1', 'stills')).map((f) => Number(f.slice(5, 13))).sort((x, y) => x - y) : [];
+    const wanted = [...new Set([0, clip.menuFrame, clip.warningFrame, clip.matchFrom, ...Array.from({ length: Math.floor(clip.matchFrom / 60) }, (_, i) => (i + 1) * 60)])].sort((x, y) => x - y);
+    check('stills from launch to the match are kept: the first picture, one a second, both screens and the match\'s first, none after (RL-321), and the record says how many', stills.join() === wanted.join() && new RegExp(`; ${wanted.length} stills from launch to the match in match-1/stills;`).test(a.rec), `${stills.join()} wanted ${wanted.join()}`);
     check('the record names no folder or computer', a.rec !== '' && !a.rec.includes(a.at) && !a.rec.includes(fwd(a.at)), a.rec);
     const size = run('wrongsize', { STAND_SIZE_IGNORED: '1' });
     check('a game that does not record at 1280 by 800 is refused at its first screen, before any key', size.r.status === 1 && /not recording at 1280 by 800/.test(size.out) && size.keys.length === 0, `${size.keys.join()} ${size.out.slice(-500)}`);

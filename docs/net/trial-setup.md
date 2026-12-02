@@ -37,17 +37,24 @@ With `NetBot.trial`, a bot also presses A about one tick in thirty, from a rando
   - The bots' ballistic shots are charged shots at close range that live 1 to 5 ticks, so none spans a checkpoint. That injection goes at a shot's first live tick and turns it back, and the change reaches the checkpoint through what the shot hits.
 - **Negative control.** Only the trial's own rows: a digest without the beam stream and one without the beam in space must each miss their change. The other rows (the blind injections, the stale guess, and the rest-, marks- and floor-blind digests) are the default and field setups' controls, which CI runs on their own.
 
-## The CI rows: rollback on seed 2, desync on seed 3
+## The CI rows: rollback on seed 2, desync on the seed they pick
 
-The rollback rows play seed 2 for 900 ticks (their control 600). The desync rows play seed 3 for 720 ticks.
+The rollback rows play seed 2 for 900 ticks (their control 600). The desync rows play 720 ticks with `--seeds=auto`: the check picks its seed and prints it ("seed pick: seed 3, ...").
 
-**Why the desync rows moved to seed 3 (window 3).** The trial's desync injections go in from tick 120, two ticks before a checkpoint where what they change is there both then and at the checkpoint. Window 3 (the L4 wear, the brink hunt) changed the fight's flow:
+**How it picks.** The first seed from 1 whose straight run, at the row's length and checkpoint spacing:
+- has a tick for every trial injection;
+- has one of each event the trial needs (a stream, a grab, a ballistic shot);
+- keeps each injection's change to its checkpoint: a straight run with the change made must still differ from the plain one there (`SimHash`). Seed 2 with a checkpoint every 30 failed only on this: flee's change healed by 90.
+
+It tries seeds 1 to 24 and fails if none works, naming each seed it passed over and why. The same commit always picks the same seed. The line shows when a change to the fight's flow moves it.
+
+**Why the desync rows left seed 2 (window 3).** The trial's desync injections go in from tick 120, two ticks before a checkpoint where what they change is there both then and at the checkpoint. Window 3 (the L4 wear, the brink hunt) changed the fight's flow:
 - seed 2's only stream now runs from tick 73 to 162, so it crosses no checkpoint from 120 on, and the stream and beam-in-space injections had nothing to change;
 - of seeds 1 to 12, only seed 3 has a tick for every injection and one of each event by 720, at the checkpoint spacing of 60.
 
 **Seed 3 by tick 720** (the bots at delay 2, with the trial's A presses): two streams (ticks 381 to 416 and 601 to 664), a reach for a catch and a ballistic shot. The checkpoints that catch the desync injections are 180 (flee's wind), 420 (a ballistic shot) and 660 (a stream, and the trial beam's reach).
 
-**When the fight's flow changes again,** the row can lose its seed the same way. The check then says so: "nothing for it to change in the straight run", or in the control "has no stream across a checkpoint". Pick a seed whose straight run, at the row's length and spacing, has a tick for every injection and one of each event.
+**When the fight's flow changes again,** the pick moves to another seed by itself, and its line says so. Only if no seed of 1 to 24 works does the row fail.
 
 ## The stream and the digest
 

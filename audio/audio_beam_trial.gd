@@ -10,7 +10,10 @@ extends RefCounted
 ##     point, higher when the listener is the one pushing, lower when the rival is;
 ##   * the count-in (beam_pulse "countin", beam_surge "countin"), the caught flick (a rising or a falling surge) and a double
 ##     thump on each pulse while the listener is losing badly;
-##   * AudioTug asks advantage() so that the struggle's bed and pulse rise as the listener gains and fall as it loses.
+##   * AudioTug asks advantage() so that the struggle's bed and pulse rise as the listener gains and fall as it loses;
+##   * the distant impact (data `distant`): at the end (or cut) of a beam's carry-on (cue carry_on), usually screens away, a
+##     low far-off blast at that end, heavier the more the carry-on's line knocked down. Skipped only when it ended on screen
+##     and nothing fell (AudioVoices knows the screen).
 
 const PATH := "res://audio/data/beam_trial_cues.json"
 
@@ -25,6 +28,8 @@ var _press_sent: int = 0
 var _press_db: float = 0.0
 var _press_pitch: float = 1.0
 var _pulse_mid: float = -1.0              # the point as the last pulse gave it, before that pulse's holds
+var _carry: Dictionary = {}               # slot -> {t0, lines: [[x, dx]]}: carry-ons running
+var _falls: Array = []                    # {t, b, x, w, extra}: buildings that gave way lately
 
 
 func _init(p_cues) -> void:
@@ -39,6 +44,8 @@ func reset() -> void:
 	_press_until = 0
 	_press_sent = 0
 	_pulse_mid = -1.0
+	_carry.clear()
+	_falls.clear()
 
 
 ## The trial's own switch, as the sim reads it.
@@ -55,9 +62,13 @@ func begin(events: Array) -> void:
 	_inside.clear()
 	if not on():
 		return
+	var far: bool = bool(cfg.get("distant", {}).get("enabled", false))
 	for e in events:
-		if String(e.type) == "cue" and String(e.kind) == "beam_inside":
+		var t: String = String(e.type)
+		if t == "cue" and String(e.kind) == "beam_inside":
 			_inside[int(e.actor)] = true
+		elif far and (t == "building_stage" or t == "building_fall"):
+			_note_fall(e, t)
 
 
 ## The drain's own damage: the beam's share on a body the beam is inside this tick. It gets no hit sound.
@@ -98,6 +109,8 @@ func on_cue(S: SimState, e, out: Array) -> void:
 			_surge(S, e, out)
 		"beam_struggle", "beam_end":
 			_stop_press(out)
+		"carry_on":
+			_carry_on(S, e, out)
 
 
 ## Once a tick after the events: end what has run out, and keep what is still sounding fed (a loop that stops being fed
@@ -275,3 +288,81 @@ func _stop(out: Array, group: String, fade_ms: int) -> void:
 	s.stop_group = group
 	s.fade_ms = fade_ms
 	out.append(s)
+
+# ---- the distant impact at a carry-on's end
+
+## A building that gave way, kept for a moment: a part gone (stage 2), a shell (3) or down. A collapse folds the implodes past
+## the sim's event cap into its n.
+func _note_fall(e, type: String) -> void:
+	var C: Dictionary = cfg.distant
+	var W: Dictionary = C.weights
+	var w: float = 0.0
+	var extra: float = 0.0
+	if type == "building_fall":
+		w = float(W.down)
+		extra = maxf(float(e.n) - 1.0, 0.0) * float(W.down)
+	else:
+		var to: int = int(e.to)
+		if to < 2:
+			return
+		w = float(W.part) if to == 2 else (float(W.shell) if to == 3 else float(W.down))
+	var now: int = int(e.tick)
+	while not _falls.is_empty() and now - int(_falls[0].t) > int(C.memory_ticks):
+		_falls.pop_front()
+	_falls.append({"t": now, "b": int(e.b), "x": float(e.x), "w": w, "extra": extra})
+
+
+func _carry_on(S: SimState, e, out: Array) -> void:
+	var C: Dictionary = cfg.get("distant", {})
+	if not bool(C.get("enabled", false)):
+		return
+	var slot: int = int(e.actor)
+	var line: Array = [float(e.x), float(e.ux) * float(e.k)]      # where it starts and how far it runs along the planet
+	var phase: String = String(e.text)
+	if phase == "start":
+		_carry[slot] = {"t0": int(e.tick), "lines": [line]}
+		return
+	var st: Dictionary = _carry.get(slot, {"t0": int(e.tick) - int(C.unseen_ticks), "lines": []})
+	st.lines.append(line)
+	if phase == "handover":
+		_carry[slot] = st
+		return
+	if phase != "end" and phase != "cut":
+		return
+	_carry.erase(slot)
+	out.append(_distant_cue(S, e, weigh(st)))
+
+
+## How much a carry-on knocked down: each building on its lines counted once, at the worst it got to while it ran.
+func weigh(st: Dictionary) -> float:
+	var margin: float = float(cfg.distant.margin)
+	var worst: Dictionary = {}
+	var sum: float = 0.0
+	for f in _falls:
+		if int(f.t) < int(st.t0):
+			continue
+		for L in st.lines:
+			var dir: float = 1.0 if float(L[1]) >= 0.0 else -1.0
+			var along: float = fposmod(dir * (float(f.x) - float(L[0])) + margin, SimConst.W) - margin
+			if along <= absf(float(L[1])) + margin:
+				worst[f.b] = maxf(float(worst.get(f.b, 0.0)), float(f.w))
+				sum += float(f.extra)
+				break
+	for b in worst:
+		sum += float(worst[b])
+	return sum
+
+
+func _distant_cue(S: SimState, e, weight: float):
+	var C: Dictionary = cfg.distant
+	var tier: Dictionary = C.tiers[0]
+	for t in C.tiers:
+		if weight >= float(t.min):
+			tier = t
+	var ln: float = log(maxf(weight, 1.0))
+	var gain: float = float(tier.gain_db) + minf(float(C.gain_db_per_ln) * ln, float(C.gain_db_add_max))
+	var pitch: float = clampf(1.0 + float(C.pitch_per_ln) * ln, float(C.pitch_min), 1.0)
+	var caption: String = String(C.caption_falls) if weight > 0.0 else String(C.caption)
+	var c = cues.make_cue(String(tier.sound), float(e.x1), float(e.y1), gain, pitch, int(C.priority), "Sfx", String(C.cls), int(C.cap), caption, S)
+	c.far = {"near": float(C.near), "full": float(C.full), "db": float(C.far_db), "pan": float(C.pan), "skip_on_screen": weight <= 0.0}
+	return c

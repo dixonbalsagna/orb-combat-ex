@@ -3021,12 +3021,21 @@ func _make_props(S: SimState) -> void:
 				_n_inst += 1
 		_parts.append(ps)
 		_inst.append(ix)
-	_bld = _multimesh(box, _n_inst, BUILDING_TOP, false, false, z0, z1)
-	_bld0 = _multimesh(box, _n_inst0, BUILDING_TOP, false, false, z0, z1)
+	_bld = _multimesh(box, _n_inst, BUILDING_TOP, true, true, z0, z1)
+	_bld0 = _multimesh(box, _n_inst0, BUILDING_TOP, true, true, z0, z1)
 	for k in range(_n_inst):
 		_bld.set_instance_transform(k, _hidden(0.0))
 	for k in range(_n_inst0):
 		_bld0.set_instance_transform(k, _hidden(0.0))
+	# Each part carries its building's centre less its own (x, z) and the building's half depth, w 1 (INSTANCE_CUSTOM): the tile ground's
+	# near-line rule judges the building once, so it is removed, lowered or kept as one and a crown goes with its body (building.gdshader,
+	# globe_tower). Fixed by the shape, so set once here; _back moves a whole building and leaves the offsets as they are.
+	for bi in range(nb):
+		var mb: MultiMesh = _bld0 if _row0[bi] >= 0 else _bld
+		var hd: float = 0.5 * _depth(S.buildings[bi]).y
+		var pa: Array = _parts[bi]
+		for j in range(pa.size()):
+			mb.set_instance_custom_data(_inst[bi][j], Color(-float(pa[j][RenderShapes.X]), -float(pa[j][RenderShapes.Z]), hd, 1.0))
 	_cut = _cut_texture(_n_inst)
 	_cut0 = _cut_texture(_n_inst0)
 	_win = _win_texture(_n_inst)

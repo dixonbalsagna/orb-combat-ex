@@ -47,6 +47,9 @@ extends SceneTree
 ## last tick, so the refusal is the build id's alone.
 ## With the checkpoint hash taken from the present state instead of the checkpoint's copy, the saved replays must differ from the old path's.
 ## Each must be caught.
+## The worlds (NetWorld, in the hello): a clean pair agrees, with all four parts sent; a pair whose second PC's ground, one far
+## building's place, its building count or its match differs is refused on both PCs, with the testers' sentence and the part
+## named. --negative-control: with the compare off (NetHandshake.worldBlind), the pair with another ground must start.
 ## Verdict line: LAN: N check(s) failed
 
 var fails: int = 0
@@ -341,6 +344,84 @@ func _acted(l: NetLan) -> float:
 	return l.gameHost.S.fighters[l.hubSlot].lastAtkT
 
 
+var _w0: SimState = null   # the first PC's world for the world rows, built once (_worldPair)
+
+
+## The worlds in the hello (NetWorld): each change to the second PC's world, made after its build and before the hello, is refused on
+## both PCs with the testers' sentence and the part named; then a clean pair agrees.
+func _worldRows() -> void:
+	for row in [["ground", "the ground", ""], ["moved", "the towns, laid another way", ""], ["fewer", "the towns, ", " buildings here and "], ["match", "the match at its first tick", ""]]:
+		var p: Array = _worldPair(String(row[0]))
+		var a: NetHandshake = p[0].hs
+		var b: NetHandshake = p[1].hs
+		print("  worlds, the second PC's %-6s: '%s' and '%s'; %s against %s" % [row[0], a.worldDiff, b.worldDiff, NetWorld.line(a.world), NetWorld.line(b.world)])
+		ok(a.failed == NetHandshake.DIFFERENT_WORLDS and b.failed == NetHandshake.DIFFERENT_WORLDS and a.worldDiff.begins_with(String(row[1])) and b.worldDiff.begins_with(String(row[1])) and (String(row[2]) == "" or String(row[2]) in a.worldDiff) and p[0].session == null and p[1].session == null,
+			"worlds: a different %s is refused on both PCs, naming '%s'" % [row[0], row[1]])
+		if row[0] == "moved":
+			ok(a.world.s == b.world.s, "worlds: a far building moved leaves SimHash at tick 0 as it was, so only the towns part can see it")
+		_worldClose(p)
+	var c: Array = _worldPair("")   # last: the only pair that starts a session, on the first PC's world
+	var w0: Dictionary = c[0].hs.world
+	ok(c[0].hs.done() and c[1].hs.done() and c[0].hs.failed == "" and w0.has("g") and w0.has("t") and w0.has("s") and w0.has("n") and NetWorld.differs(w0, c[1].hs.theirWorld) == "" and NetWorld.differs(c[1].hs.world, c[0].hs.theirWorld) == "",
+		"worlds: a clean pair agrees, with all four parts sent (%s)" % NetWorld.line(w0))
+	print("  worlds, a clean pair: both started; %s" % NetWorld.line(w0))
+	_worldClose(c)
+	_worldDone()
+
+
+## Two PCs' hosts over the lan link, with only the hello run (a few simulated seconds): the first PC's world built once and kept for
+## every row; the second PC's built fresh and changed after its build by `change` ("": none; "ground": one column a unit higher;
+## "moved": a far building a unit over; "fewer": the last building gone; "match": the second fighter a unit over).
+func _worldPair(change: String) -> Array:
+	var prof: Dictionary = NetLoopback.PROFILES["lan"]
+	var ab := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 21)
+	var ba := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 23)
+	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false}
+	var hosts: Array = []
+	for k in range(2):
+		var S: SimState = _w0
+		if k == 1 or _w0 == null:
+			S = SimCore.createSim()
+			SimCore.newMatch(S, NetLan.SEED, NetLan.AI, setup)
+			if k == 0:
+				_w0 = S
+		if k == 1:
+			match change:
+				"ground":
+					var base: PackedFloat32Array = S.base
+					base[0] += 1.0
+					S.base = base
+				"moved":
+					S.buildings[S.buildings.size() - 1].x += 1.0   # the last one: a far building on a field world (World's), which SimHash skips while nothing has touched it
+				"fewer":
+					S.buildings.pop_back()
+				"match":
+					S.fighters[1].x = SimWrap.wrap(S.fighters[1].x + 1.0)
+		var key: String = NetHandshake.keyOf(NetLan.SEED, NetLan.AI, setup)
+		hosts.append(NetHost.new(NetLinkTransport.new(ab if k == 0 else ba, ba if k == 0 else ab, true), S, k, key, NetDelay.device(1.0), NetBot.new(NetLan.SEED, k)))
+	var now: float = 0.0
+	for f in range(600):   # ten simulated seconds at most: the handshake's pings take up to 3
+		now += 1000.0 / 60.0
+		for h in hosts:
+			h.frame(now, 0)
+		if hosts.all(func(h): return h.hs.done() or h.hs.failed != ""):
+			break
+	return hosts
+
+
+## The hosts closed and the second PC's world let go (the first's is kept for the next row: _worldDone).
+func _worldClose(hosts: Array) -> void:
+	for h in hosts:
+		h.close()
+	SimCore.dispose(hosts[1].S)
+
+
+func _worldDone() -> void:
+	if _w0 != null:
+		SimCore.dispose(_w0)
+		_w0 = null
+
+
 func _close(r: Dictionary) -> void:
 	for l in r.lans:
 		SimCore.dispose(l.gameHost.S)
@@ -458,6 +539,13 @@ func _init() -> void:
 		print("control, two fights, inputs left on the slot after a trade at tick %d: his last blow at %.3f, the last before the trade at %.3f" % [r.traded, hisNow, r.actedBefore])
 		ok(r.traded > 0 and hisNow <= r.actedBefore + 0.5, "with inputs left on the slot, the traded player must stop acting")
 		_close(r)
+		NetHandshake.worldBlind = true
+		var wb: Array = _worldPair("ground")
+		NetHandshake.worldBlind = false
+		print("control, the hello's worlds not compared, the second PC's ground one unit higher in one column: done %s and %s, failed '%s' and '%s'" % [wb[0].hs.done(), wb[1].hs.done(), wb[0].hs.failed, wb[1].hs.failed])
+		ok(wb[0].hs.done() and wb[1].hs.done() and wb[0].hs.failed == "" and wb[1].hs.failed == "", "with the worlds not compared, two PCs on different ground must start")
+		_worldClose(wb)
+		_worldDone()
 		print("LAN: %d check(s) failed" % fails)
 		quit(0 if fails == 0 else 1)
 		return
@@ -676,6 +764,7 @@ func _init() -> void:
 	ok(asked.lans[0].net.session.desync.is_empty() and asked.lans[0].net.session.checksMatched > 0, "at a wait of 3 the checkpoints match")
 	print("  wait: 2 by the chooser, 3 when one PC asks")
 	_close(asked)
+	_worldRows()
 	print("LAN: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 

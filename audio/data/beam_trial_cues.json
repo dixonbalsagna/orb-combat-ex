@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "note": "The sound of the beam trial (docs/audio/beam-trial.md; audio/audio_beam_trial.gd). Plays only while `enabled` is true AND the trial itself is on (data/director/interrupts.json beamPlays.space.enabled); with either off nothing here is read into a match and audio is what it was. `winning`: how the struggle's bed and pulse say who is ahead, from the listener's side (the one human in the struggle, else the lower slot). `drain`: the continuous layer while a body is inside a beam. `pressure`: the layer while a stick is held toward the rival. `beds` are AmbienceSynth loops, `sounds` ImpactSynth recipes. All our own synthesis, low and chunky (Orb, 2026-10-16).",
+  "note": "The sound of the beam trial (docs/audio/beam-trial.md; audio/audio_beam_trial.gd). Plays only while `enabled` is true AND the trial itself is on (data/director/interrupts.json beamPlays.space.enabled); with either off nothing here is read into a match and audio is what it was. `winning`: how the struggle's bed and pulse say who is ahead, from the listener's side (the one human in the struggle, else the lower slot). `drain`: the continuous layer while a body is inside a beam. `pressure`: the layer while a stick is held toward the rival. `beds` are AmbienceSynth loops, `sounds` ImpactSynth recipes. `distant`: the far-off impact at the end of a beam's carry-on (cue carry_on), by how much its line knocked down. All our own synthesis, low and chunky (Orb, 2026-10-16).",
   "enabled": true,
   "winning": {
     "bed_pitch_st": 7.0,
@@ -20,6 +20,31 @@
     "theirs": {"sound": "beam.down", "gain_db": -4.0},
     "sharp_db": 2.0,
     "priority": 77
+  },
+  "distant": {
+    "enabled": true,
+    "tiers": [
+      {"min": 0, "sound": "beam.far.blast", "gain_db": -7.0},
+      {"min": 1, "sound": "beam.far.crumble", "gain_db": -5.0},
+      {"min": 6, "sound": "beam.far.collapse", "gain_db": -4.0}
+    ],
+    "weights": {"part": 1.0, "shell": 2.0, "down": 3.0},
+    "gain_db_per_ln": 1.5,
+    "gain_db_add_max": 4.0,
+    "pitch_per_ln": -0.04,
+    "pitch_min": 0.85,
+    "margin": 150.0,
+    "memory_ticks": 60,
+    "unseen_ticks": 15,
+    "near": 2600.0,
+    "full": 10000.0,
+    "far_db": -9.0,
+    "pan": 0.8,
+    "priority": 62,
+    "cls": "distant",
+    "cap": 2,
+    "caption": "[distant blast]",
+    "caption_falls": "[distant collapse]"
   },
   "pressure": {
     "sound": "amb.press",
@@ -97,6 +122,27 @@
     "beam.danger": {"rate": 24000, "variants": 1, "drive": 0.2, "peak_db": -7, "layers": [
       {"type": "tone", "f": 170, "f_to": 78, "tau": 0.03, "attack": 0.002, "t60": 0.14, "gain": 1.0, "h2": 0.35, "drive": 0.35},
       {"type": "tone", "f": 158, "f_to": 72, "tau": 0.03, "attack": 0.002, "t60": 0.18, "gain": 0.85, "at": 0.14, "h2": 0.35, "drive": 0.35}
+    ]},
+    "beam.far.blast": {"rate": 12000, "variants": 3, "drive": 0.35, "peak_db": -5, "jitter": {"f": 0.07, "t60": 0.1, "gain": 0.1}, "layers": [
+      {"type": "tone", "f": 120, "f_to": 52, "tau": 0.05, "attack": 0.004, "t60": 0.55, "gain": 1.0, "h2": 0.35, "drive": 0.5},
+      {"type": "noise", "filter": "lp", "f": 480, "f_to": 160, "tau": 0.2, "q": 0.7, "attack": 0.01, "t60": 0.6, "gain": 0.65},
+      {"type": "rumble", "lp": 150, "attack": 0.05, "t60": 1.0, "gain": 0.7},
+      {"type": "tone", "f": 90, "f_to": 46, "tau": 0.05, "attack": 0.012, "t60": 0.45, "gain": 0.35, "at": 0.23, "h2": 0.3}
+    ]},
+    "beam.far.crumble": {"rate": 12000, "variants": 3, "drive": 0.35, "peak_db": -4, "jitter": {"f": 0.07, "t60": 0.1, "gain": 0.1}, "layers": [
+      {"type": "tone", "f": 110, "f_to": 46, "tau": 0.06, "attack": 0.004, "t60": 0.65, "gain": 1.0, "h2": 0.35, "drive": 0.5},
+      {"type": "noise", "filter": "lp", "f": 450, "f_to": 150, "tau": 0.3, "q": 0.7, "attack": 0.01, "t60": 0.9, "gain": 0.6},
+      {"type": "rumble", "lp": 160, "attack": 0.06, "t60": 1.4, "wobble": 0.35, "wobble_hz": 7, "gain": 0.75},
+      {"type": "grains", "rate0": 90, "tau": 0.45, "len": 1.0, "f": [120, 450], "t60": 0.05, "gain": 0.4, "at": 0.12, "click": 0.08},
+      {"type": "tone", "f": 85, "f_to": 44, "tau": 0.05, "attack": 0.006, "t60": 0.4, "gain": 0.55, "at": 0.34, "h2": 0.3}
+    ]},
+    "beam.far.collapse": {"rate": 12000, "variants": 2, "drive": 0.35, "peak_db": -3, "jitter": {"f": 0.07, "t60": 0.08, "gain": 0.1}, "layers": [
+      {"type": "tone", "f": 100, "f_to": 38, "tau": 0.09, "attack": 0.004, "t60": 1.0, "gain": 1.0, "h2": 0.35, "drive": 0.55},
+      {"type": "noise", "filter": "lp", "f": 430, "f_to": 130, "tau": 0.6, "q": 0.7, "attack": 0.02, "t60": 1.5, "gain": 0.65},
+      {"type": "rumble", "lp": 160, "attack": 0.08, "t60": 2.2, "wobble": 0.45, "wobble_hz": 5, "gain": 0.9},
+      {"type": "grains", "rate0": 130, "tau": 0.7, "len": 1.7, "f": [110, 420], "t60": 0.06, "gain": 0.45, "at": 0.15, "click": 0.08},
+      {"type": "tone", "f": 80, "f_to": 40, "tau": 0.06, "attack": 0.006, "t60": 0.5, "gain": 0.65, "at": 0.3, "h2": 0.3},
+      {"type": "tone", "f": 70, "f_to": 34, "tau": 0.07, "attack": 0.008, "t60": 0.7, "gain": 0.7, "at": 0.72, "h2": 0.3}
     ]}
   }
 }

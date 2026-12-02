@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "meridian/audio-beam-trial-cues",
   "title": "audio beam trial cues (schema 1)",
-  "description": "audio/data/beam_trial_cues.json: the beam trial's drain, pressure, count-in, surge and who-is-winning sounds (audio/audio_beam_trial.gd; docs/audio/beam-trial.md). Version field: schema. Policy: closed.",
+  "description": "audio/data/beam_trial_cues.json: the beam trial's drain, pressure, count-in, surge, who-is-winning and distant-impact sounds (audio/audio_beam_trial.gd; docs/audio/beam-trial.md). Version field: schema. Policy: closed.",
   "type": "object",
   "required": [
     "schema",
@@ -189,6 +189,147 @@
         "priority": {
           "type": "integer",
           "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "distant": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "tiers",
+        "weights",
+        "gain_db_per_ln",
+        "gain_db_add_max",
+        "pitch_per_ln",
+        "pitch_min",
+        "margin",
+        "memory_ticks",
+        "unseen_ticks",
+        "near",
+        "full",
+        "far_db",
+        "pan",
+        "priority",
+        "cls",
+        "cap",
+        "caption",
+        "caption_falls"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "tiers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "min",
+              "sound",
+              "gain_db"
+            ],
+            "properties": {
+              "min": {
+                "type": "number",
+                "minimum": 0
+              },
+              "sound": {
+                "type": "string",
+                "minLength": 1
+              },
+              "gain_db": {
+                "type": "number",
+                "maximum": 0
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "weights": {
+          "type": "object",
+          "required": [
+            "part",
+            "shell",
+            "down"
+          ],
+          "properties": {
+            "part": {
+              "type": "number",
+              "minimum": 0
+            },
+            "shell": {
+              "type": "number",
+              "minimum": 0
+            },
+            "down": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "gain_db_per_ln": {
+          "type": "number"
+        },
+        "gain_db_add_max": {
+          "type": "number",
+          "minimum": 0
+        },
+        "pitch_per_ln": {
+          "type": "number"
+        },
+        "pitch_min": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "margin": {
+          "type": "number",
+          "minimum": 0
+        },
+        "memory_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "unseen_ticks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "near": {
+          "type": "number",
+          "minimum": 0
+        },
+        "full": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "far_db": {
+          "type": "number",
+          "maximum": 0
+        },
+        "pan": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cls": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cap": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "caption": {
+          "type": "string"
+        },
+        "caption_falls": {
+          "type": "string"
         }
       },
       "additionalProperties": false

@@ -1,0 +1,5 @@
+broken on purpose: the blast is captioned even when seen; a sound with no fighter never says its side
+FAIL  captions: a carry-on's end in view says nothing for the blast Audio skips because it was seen, and names a crumble and a collapse with no side (["Distant blast", "Distant crumble", "Distant collapse"])
+FAIL  captions: off the screen each distant sound says which side (["Distant blast", "Distant blast", "Distant crumble", "Distant crumble", "Distant collapse", "Distant collapse"])
+FAIL  captions: with no camera known nothing is claimed about the blast, and a collapse has no side to say (["Distant blast", "Distant collapse"])
+hud_check: 8890 checks, 3 failed

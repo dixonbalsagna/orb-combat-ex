@@ -20,11 +20,12 @@ Short lines at the bottom edge: the moment's own line lowest, then at most two s
 | a perfect block, a parry, a grab | Perfect block; Parry; Grab | 58 to 50 |
 | an energy blast, a double hit, a heavy hit | Energy blast; Double hit; Heavy hit | 48 to 45 |
 | a guarded hit; a building's fall | Blocked; Building collapses | 35; 33 |
+| a beam carry-on's far-off blast; a crumble; a collapse (Audio's distant impact) | Distant blast (only when it is off the screen); Distant crumble; Distant collapse | 60; 61; 62 |
 | an energy bolt, only from a fighter off the screen | {name}: energy bolt | 30 |
 | every grunt Audio captions | {name}: effort, grunt, cry of pain, indignant cry, sigh, static effort, static cry, fan spinning down | 25 |
 | a whiff | Miss | 22 |
 
-Charging, firing, winding up, bolts, voices and a ready form also say **(off screen, left)** or **right** when that fighter is off the screen.
+Charging, firing, winding up, bolts, voices and a ready form also say **(off screen, left)** or **right** when that fighter is off the screen. The distant sounds have no fighter, so the side is where they sound against the camera (the strip's own view, the width Audio tests a far sound against): the blast Audio skips because the carry-on ended in sight is not captioned either.
 
 **No line:** light and medium hits (too many to read, and seen), rushes (constant in a fight, and seen), loops (their start is enough or the plate says it, as with IN THE BEAM), menu sounds, ambience, footsteps and surfaces, window and wall breaks, and the struggle's own lock sound (the moment's line says it).
 

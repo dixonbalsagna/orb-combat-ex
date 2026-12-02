@@ -15,6 +15,7 @@ The sounds are made by code that AI wrote. Nobody on the team has heard them.
 | The rival catches a beat | A heavy push going **down** | ☐ | ☐ | ☐ | ☐ | ☐ |
 | Hold the stick toward them | A steady grind, higher when you are the one pushing | ☐ | ☐ | ☐ | ☐ | ☐ |
 | Nearly lose | A double heartbeat thump on each beat | ☐ | ☐ | ☐ | ☐ | ☐ |
+| Fire a beam past them into the ground, near a city | A far-off boom from the side it flew to; with buildings down it rumbles longer | ☐ | ☐ | ☐ | ☐ | ☐ |
 
 **The one question that matters:** with your eyes shut for a moment, could you tell who was winning?  yes ☐  no ☐   What told you (or did not)?
 

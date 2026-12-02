@@ -383,6 +383,20 @@ func distance_db(dist: float) -> float:
 	return float(s.min_gain_db) * pow(f, float(s.rolloff))
 
 
+## A far sound's level (data: the distant impact): untouched up to `near`, falling to `db` at `full` and no further, so it is
+## quieter the farther away and still heard.
+static func far_db(far: Dictionary, dist: float) -> float:
+	var f: float = clampf((dist - float(far.near)) / maxf(float(far.full) - float(far.near), 1.0), 0.0, 1.0)
+	return float(far.db) * f
+
+
+## Half the screen's width in pixels.
+func _half_width() -> float:
+	if not is_inside_tree():
+		return 640.0
+	return maxf(get_viewport().get_visible_rect().size.x * 0.5, 1.0)
+
+
 ## Play a cue for a camera at cam_x with zoom pixels per world unit. Returns true if a voice took it.
 func play(cue: AudioCues.Cue, cam_x: float, zoom: float = 1.0) -> bool:
 	bank.last_ask_ms = Time.get_ticks_msec()      # the cue traffic: the warm-up's budget reads it when the host has not said
@@ -404,9 +418,20 @@ func play(cue: AudioCues.Cue, cam_x: float, zoom: float = 1.0) -> bool:
 	if cue.update:
 		return update_group(cue.group, cue.gain_db + distance_db(absf(dx)), cue.pitch, cue.ramp_ms, dx * zoom)
 	var dist: float = absf(dx)
-	if dist >= float(mix.space.max_distance):
-		dropped += 1
-		return false
+	var level: float = 0.0          # what distance takes off
+	var off: float = dx * zoom      # where it is heard, in pixels from the middle
+	if cue.far.is_empty():
+		if dist >= float(mix.space.max_distance):
+			dropped += 1
+			return false
+		level = distance_db(dist)
+	else:
+		var side: float = _half_width()
+		if bool(cue.far.get("skip_on_screen", false)) and dist * zoom <= side:
+			return false      # it happened in sight and there is nothing more to tell
+		level = far_db(cue.far, dist)
+		var most: float = side * float(cue.far.pan)
+		off = clampf(off, -most, most)
 	var vsel: int = cue.variant
 	if bank.warming and not bank.is_ready(cue.sound, vsel):
 		vsel = bank.pick_ready(cue.sound, vsel)      # another variant of the same sound is rendered: play that one
@@ -429,9 +454,9 @@ func play(cue: AudioCues.Cue, cam_x: float, zoom: float = 1.0) -> bool:
 		if cue.muffled:
 			bus_name = "SfxMuffled" if cue.bus == "Sfx" else ("VoiceMuffled" if cue.bus == "Voice" else cue.bus)
 			lp = float(_lowpass.get(bus_name, 0.0))
-		var half: float = maxf(get_viewport().get_visible_rect().size.x * 0.5, 1.0)
-		var pan: float = clampf(dx * zoom / half, -1.0, 1.0)
-		var lin: float = db_to_linear(cue.gain_db + distance_db(dist) + WEB_TRIM_DB)
+		var half: float = _half_width()
+		var pan: float = clampf(off / half, -1.0, 1.0)
+		var lin: float = db_to_linear(cue.gain_db + level + WEB_TRIM_DB)
 		if web.play(slot, key, lin, pan, cue.pitch, bus_name, lp, cue.group):
 			p.stop()
 			_kill_tween(slot)
@@ -443,12 +468,12 @@ func play(cue: AudioCues.Cue, cam_x: float, zoom: float = 1.0) -> bool:
 	p.stop()
 	_kill_tween(slot)
 	p.stream = _looped(bank.stream(cue.sound, vsel)) if cue.loop else bank.stream(cue.sound, vsel)
-	p.volume_db = cue.gain_db + distance_db(dist)
+	p.volume_db = cue.gain_db + level
 	p.pitch_scale = cue.pitch
 	p.bus = cue.bus
 	if cue.muffled:
 		p.bus = "SfxMuffled" if cue.bus == "Sfx" else ("VoiceMuffled" if cue.bus == "Voice" else cue.bus)
-	p.position = Vector2(dx * zoom, 0.0)
+	p.position = Vector2(off, 0.0)
 	p.play()
 	_meta[slot] = {"priority": cue.priority, "group": cue.group, "t": _clock, "cls": cue.cls}
 	if cue.loop and cue.ttl_ms > 0:

@@ -7,7 +7,10 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 import { judge as judgeMotion, measure } from './motion.mjs';
+
+const { decodePng, encodePng } = createRequire(import.meta.url)('./wcag.js');
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
@@ -30,7 +33,32 @@ export function parseEvents(text) {
   return { matches, missing, unread };
 }
 
-/** The judgement over what was read. matches: [{ name, motion: {moving, problems}, flash: 'PASS' | 'OVER GATE' | 'FAIL' | null, file: bool }]; events: parseEvents' answer. Returns { counts, reasons }. Pure. */
+/** The frames a counting run keeps as stills from launch to the match (Legal, RL-321): the first, one a second, the list of modes, the warning and the match's first. clip: its clip.json. Pure. */
+export function stillFrames(clip) {
+  const last = clip.matchFrom;
+  if (!Number.isInteger(last)) return [];
+  const want = new Set([0, clip.menuFrame, clip.warningFrame, last]);
+  for (let i = 60; i <= last; i += 60) want.add(i);
+  return [...want].filter((i) => Number.isInteger(i) && i >= 0 && i <= last).sort((a, b) => a - b);
+}
+const stillName = (i) => `frame${String(i).padStart(8, '0')}.png`;
+
+/** One sheet of the stills, a quarter of their size, in time order, four to a row (for a person to look through). */
+function sheet(files, out) {
+  const first = decodePng(readFileSync(files[0]));
+  const w = Math.max(1, first.w >> 2), h = Math.max(1, first.h >> 2), cols = 4, gap = 4, rows = Math.ceil(files.length / cols);
+  const W = cols * (w + gap), H = rows * (h + gap), data = new Uint8Array(W * H * 4).fill(255);
+  files.forEach((f, n) => {
+    const img = decodePng(readFileSync(f)), x0 = (n % cols) * (w + gap), y0 = Math.floor(n / cols) * (h + gap);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const p = (y * 4 * img.w + x * 4) * 4, q = ((y0 + y) * W + x0 + x) * 4;
+      for (let c = 0; c < 4; c++) data[q + c] = img.data[p + c];
+    }
+  });
+  writeFileSync(out, encodePng(W, H, data));
+}
+
+/** The judgement over what was read. matches: [{ name, motion: {moving, problems}, flash: 'PASS' | 'OVER GATE' | 'FAIL' | null, file: bool, stills: bool }]; events: parseEvents' answer. Returns { counts, reasons }. Pure. */
 export function judgeReading(matches, events) {
   const reasons = [];
   if (matches.length < 3) reasons.push(`${matches.length} match${matches.length === 1 ? '' : 'es'}: at least three are wanted`);
@@ -38,6 +66,7 @@ export function judgeReading(matches, events) {
     if (!m.motion || !m.motion.moving) reasons.push(`${m.name}: the picture did not move (${(m.motion && m.motion.problems.join('; ')) || 'not read'}): its reading is void`);
     if (m.flash !== 'PASS') reasons.push(`${m.name}: the analyser says ${m.flash || 'nothing'}`);
     if (!m.file) reasons.push(`${m.name}: no saved match file, so it did not reach its end card`);
+    if (!m.stills) reasons.push(`${m.name}: the stills from launch to the match are not all there, so "no fight before the warning" cannot be seen (RL-321)`);
   }
   if (events.unread || events.missing === null) reasons.push('the moments could not be read from every match file');
   else if (events.missing.length) reasons.push(`not shown in any match: ${events.missing.join(', ')} (add matches until all appear, or take the one that cannot back to Legal)`);
@@ -73,7 +102,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     } catch (e) { console.error(`${name}: ${e.message}`); }
     const file = join(dir, name, 'match.json');
     if (existsSync(file)) files.push(file);
-    matches.push({ name, motion, flash, file: existsSync(file) });
+    // the stills (RL-321), and one sheet of them to look through; both stay with the recording, never in the project
+    let stills = false;
+    try {
+      const want = stillFrames(JSON.parse(readFileSync(join(frames, 'clip.json'), 'utf8')));
+      const have = want.map((i) => join(dir, name, 'stills', stillName(i))).filter((f) => existsSync(f));
+      stills = want.length > 0 && have.length === want.length;
+      if (have.length) { sheet(have, join(dir, name, 'stills-sheet.png')); console.log(`${name}: ${have.length} of ${want.length} stills from launch to the match; look at ${name}/stills-sheet.png (in time order): no fight and nothing flashing before the warning`); }
+    } catch (e) { console.error(`${name}: stills: ${e.message}`); }
+    matches.push({ name, motion, flash, file: existsSync(file), stills });
     table.push(columns || `${name}: not read`);
     console.log(`${name}: ${motion ? (motion.moving ? 'moving' : 'STILL') : 'not read'}; analyser ${flash || 'did not read it'}; ${existsSync(file) ? 'match file there' : 'NO match file'}`);
   }

@@ -35,6 +35,16 @@ LIMIT="${ORB_READING_LIMIT:-900}"                      # polls a step may wait
 SETTLE="${ORB_READING_SETTLE:-45}"                     # polls the first screen must stay unchanged before a key is pressed (the loading screen ignores keys)
 
 say() { printf '%s\n' "$*"; }
+# what kind of machine this is, for the record (the kind only: no name, no distribution). An online build machine does not count (RL-299); a live system is told by how it was started (casper or live on the
+# kernel's line, or a root folder laid over a read-only one); anything else is said not to have been recognised as one
+machine_setup() {
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then say "an online build machine (not a counted reading, RL-299)"; return; fi
+  if grep -qE '(^| )boot=(casper|live)( |$)|/casper/' "${ORB_KIT_CMDLINE:-/proc/cmdline}" 2>/dev/null || awk '$2 == "/" && $3 == "overlay" { found = 1 } END { exit !found }' "${ORB_KIT_MOUNTS:-/proc/mounts}" 2>/dev/null; then
+    say "a Linux live system"
+  else
+    say "a Linux computer not recognised as a live system"
+  fi
+}
 game=""
 xvfb=""
 keeper=""
@@ -180,7 +190,7 @@ key() {
 {
   say "archive sha256 $WANT_SUM"
   say "headless result $WANT_HASH at tick $TICKS (the build's, and this machine's)"
-  say "setup: a Linux live system; the matches drawn on a hidden screen of $SIZE_W by $SIZE_H"
+  say "setup: $(machine_setup); the matches drawn on a hidden screen of $SIZE_W by $SIZE_H"
   say "mode: $MODE"
   say "the program file was unchanged and started with no skip word; a settings file beside this script's own copy set the recording to $SIZE_W by $SIZE_H (RL-326). The file, whole (override.cfg):"
   sed -n '/./s/^/    | /p' "$settings"
@@ -268,9 +278,14 @@ while [ "$m" -le "$MATCHES" ]; do
     fi
   fi
   distinct=$(printf '%s\n' "$list" | grep . | sort -u | wc -l | tr -d ' ')
+  # stills from launch to the match, kept apart from the frames so that they stay when those are cleared, and so that "no fight before the warning" can be looked at (Legal, RL-321): the first picture,
+  # one a second, the list of modes, the warning, and the match's first picture
+  mkdir -p "$dir/stills" || stop "I cannot write on this drive."
+  all_frames | awk -v last="$from" -v menu="$menu_at" -v warn="$warning_at" '{ i = NR - 1 } i <= last && (i % 60 == 0 || i == menu || i == warn || i == last)' | while IFS= read -r f; do cp "$f" "$dir/stills/" || exit 1; done || stop "match $m: the stills from launch to the match could not be copied."
+  kept=$(find "$dir/stills" -name 'frame*.png' | wc -l | tr -d ' ')
   printf '{ "scenario": "linux-program-match-%s", "reduced": true, "fps": 60, "menuFrame": %s, "warningFrame": %s, "matchFrom": %s }\n' "$m" "$menu_at" "$warning_at" "$from" >"$frames/clip.json"
   renderer=$(grep -m 1 -iE 'OpenGL API' "$dir/game.log" || true)
-  say "match $m: ${SIZE_W}x${SIZE_H}, window ${window:-not read}; frames $n; the list of modes in frame $menu_at; the warning is in frame $warning_at; the match from frame $from, $after frames, $distinct different pictures$note; ${renderer:-renderer not reported}" >>"$out/record.txt"
+  say "match $m: ${SIZE_W}x${SIZE_H}, window ${window:-not read}; frames $n; the list of modes in frame $menu_at; the warning is in frame $warning_at; the match from frame $from, $after frames, $distinct different pictures$note; $kept stills from launch to the match in match-$m/stills; ${renderer:-renderer not reported}" >>"$out/record.txt"
   if [ $(( distinct * 2 )) -lt "$judged" ] || [ "$distinct" -lt "$MIN_DISTINCT" ]; then
     say "    match $m recorded a STILL PICTURE ($distinct different pictures in $judged): that is not a match."
     say "match $m: VOID, the picture did not move: this is no reading of anything" >>"$out/record.txt"

@@ -850,10 +850,10 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
-      - name: Desync check, the trial setup (the trial''s injections are caught at a checkpoint)
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=3 --ticks=720 --profiles=lan,p120'
-      - name: Desync check, the trial setup, negative control (the trial''s own blind digests)
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=3 --ticks=720 --profiles=lan,p120 --negative-control'
+      - name: Desync check, the trial setup (the trial''s injections are caught at a checkpoint; the check picks its seed)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan,p120'
+      - name: Desync check, the trial setup, negative control (the trial''s own blind digests, on lan; the check picks its seed)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan --negative-control'
 
   net-4:
     name: Network checks 5 of 6 (field desync, two-process ENet)

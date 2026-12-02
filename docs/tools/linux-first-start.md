@@ -33,7 +33,7 @@ This writes `FIRST-START.sh` with that archive's name, checksum and expected res
 
     G23 first start | archive sha256 <64 characters> | bench <result> (same) | screen 1920x1080 | first screen: list of modes | fight or flashing before the warning: no | warning after Against the computer: yes | closed with Back, Quit, Close the game, no start: yes | game ended: by itself | a Linux x86_64 desktop
 
-That is the record G23 asks for at a full screen (RL-324). The screen size is read from the desktop, or typed by the person when the desktop does not say it. A small screen shows a single start card with the warning first (`first screen: warning with a start button`): say so and tell Orb. `DIFFERENT` after the result, a fight or flashing before the warning, or no warning, is a finding: stop and look.
+That is the record G23 asks for at a full screen (RL-324). On an online build machine the line ends "an online build machine, no person: not a G23 record" instead. The screen size is read from the desktop, or typed by the person when the desktop does not say it. A small screen shows a single start card with the warning first (`first screen: warning with a start button`): say so and tell Orb. `DIFFERENT` after the result, a fight or flashing before the warning, or no warning, is a finding: stop and look.
 
 ## Open, for the EP and Legal
 

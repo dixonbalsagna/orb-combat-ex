@@ -47,7 +47,7 @@ else {
       if (withArchive) writeFileSync(join(box, archive), bytes);
       const real = createHash('sha256').update(bytes).digest('hex');
       writeFileSync(join(box, KIT_NAME), kitText(template, { archive, sum: sum || real, hash: want, ticks: '2400' }));
-      const env = { ...process.env, PATH: `${tools}${delimiter}${process.env.PATH}`, ORB_FIRST_START_ANY_SYSTEM: '1', ORB_FIRST_START_WAIT: '30', DISPLAY: display, WAYLAND_DISPLAY: '', ...extra };
+      const env = { ...process.env, PATH: `${tools}${delimiter}${process.env.PATH}`, GITHUB_ACTIONS: '', ORB_FIRST_START_ANY_SYSTEM: '1', ORB_FIRST_START_WAIT: '30', DISPLAY: display, WAYLAND_DISPLAY: '', ...extra };
       const r = spawnSync(sh, [fwd(join(box, KIT_NAME))], { encoding: 'utf8', input, env, timeout: 120000 });
       const unpacked = readdirSync(box).filter((n) => n.startsWith('first-start-') && !n.endsWith('.txt'));
       const result = existsSync(join(box, 'first-start-result.txt')) ? readFileSync(join(box, 'first-start-result.txt'), 'utf8').trim() : '';
@@ -56,6 +56,8 @@ else {
     };
     const a = run('good');
     check('the right file: the test runs, the person closes the game, and the one line holds what G23 records (RL-324)', a.r.status === 0 && a.opened && a.result === `G23 first start | archive sha256 ${a.real} | bench ${H} (same) | screen 1920x1080 | first screen: list of modes | fight or flashing before the warning: no | warning after Against the computer: yes | closed with Back, Quit, Close the game, no start: yes | game ended: by itself | a Linux x86_64 desktop`, `${a.r.status} [${a.result}] ${a.out}`);
+    const run2 = run('runner', { extra: { GITHUB_ACTIONS: 'true' } });
+    check('on an online build machine the line says so, and cannot pass for a person\'s G23 record', run2.r.status === 0 && /\| an online build machine, no person: not a G23 record$/.test(run2.result) && !/desktop/.test(run2.result), run2.result);
     check('the person is told to choose Against the computer, not to start, and to leave by Back, Quit, Close the game', /Choose {2}Against the computer\./.test(a.out) && /Do NOT choose {2}I understand, start/.test(a.out) && /Back, {2}then {2}Quit, {2}then {2}Close the game/.test(a.out), a.out);
     const s = run('stays', { extra: { STAND_STAYS: '1', ORB_FIRST_START_WAIT: '2' }, input: '\n2\ny\nn\nn\n' });
     check('a game left open is closed by the script, and the line says that and what was answered', s.r.status === 0 && /first screen: warning with a start button \| fight or flashing before the warning: yes \| warning after Against the computer: no \| closed with Back, Quit, Close the game, no start: no \| game ended: closed by this script after 2 seconds/.test(s.result), s.result);

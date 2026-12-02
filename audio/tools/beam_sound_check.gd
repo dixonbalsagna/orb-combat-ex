@@ -2,7 +2,8 @@ extends SceneTree
 ## The beam trial's sounds (docs/audio/beam-trial.md; audio/audio_beam_trial.gd, data/beam_trial_cues.json), on staged cues:
 ## off, the cues are exactly what they were; a body inside a beam gets one swelling layer and no hit sound a tick; holding is
 ## a grind that is higher for the listener than for the rival; the struggle's bed and pulse rise as the listener gains and fall
-## as it loses; the count-in, the surges and the danger thump; a loop that stops being fed is silenced and comes back (the beam's, the bed's, the coil's). No sound device. From the
+## as it loses; the count-in, the surges and the danger thump; a loop that stops being fed is silenced and comes back (the beam's, the bed's, the coil's); the distant
+## impact at a carry-on's end: heavier the more its line knocked down, heard from screens away, silent only for an end in sight with nothing down. No sound device. From the
 ## repo root:
 ##   bash tools/godot-run.sh --path . --script res://audio/tools/beam_sound_check.gd
 ## Exit code 1 on a failure.
@@ -26,6 +27,11 @@ class Ev:
 	var k: float = 0.0
 	var n: float = 0.0
 	var tick: int = 0
+	var b: float = -1.0
+	var to: float = 0.0
+	var ux: float = 0.0
+	var x1: float = 0.0
+	var y1: float = 0.0
 
 
 func _initialize() -> void:
@@ -315,6 +321,183 @@ func _run() -> void:
 		for c in step(M, q, []):
 			after_release += 1 if c.group == "coil.0" else 0
 	ok(after_release == 0, "released, it is fed no more")
+	await _distant(M)
 	SimCore.dispose(M)
 	print("\nbeam sound check %s" % ("FAILED (%d)" % fails if fails > 0 else "passed"))
 	quit(1 if fails > 0 else 0)
+
+# ---- the distant impact at a carry-on's end
+
+func carry(phase: String, t: int, x: float, ux: float, k: float) -> Ev:
+	return cue("carry_on", 0, {"text": phase, "tick": t, "x": x, "y": 300.0, "ux": ux, "k": k, "x1": SimWrap.wrap(x + ux * k), "y1": 100.0})
+
+
+func gave(t: int, b: int, x: float, to: int) -> Ev:
+	return cue("", -1, {"type": "building_stage", "tick": t, "b": float(b), "x": x, "to": float(to)})
+
+
+func far_of(cs: Array):
+	for c in cs:
+		if c.sound.begins_with("beam.far."):
+			return c
+	return null
+
+
+## One staged carry-on from x along ux for k: `falls` is [[building, x, stage]], felled on its second tick.
+func staged(M: SimState, cm: AudioCues, x: float, ux: float, k: float, falls: Array, last: String = "end"):
+	M.tick += 20
+	var t: int = M.tick
+	var out: Array = cm.consume(M, [carry("start", t, x, ux, k)])
+	var evs: Array = []
+	for f in falls:
+		evs.append(gave(t + 1, int(f[0]), SimWrap.wrap(float(f[1])), int(f[2])))
+	M.tick += 1
+	out.append_array(cm.consume(M, evs))
+	var early: bool = far_of(out) != null
+	M.tick += 1
+	var e := carry(last, t + 13, x, ux, k)
+	out.append_array(cm.consume(M, [e]))
+	return null if early else far_of(out)
+
+
+func _distant(M: SimState) -> void:
+	print("8. the distant impact")
+	var on := mapper(M, true)
+	on.scene.cfg.buildings["enabled"] = false      # the buildings' own sounds are scene_check's
+	var none = staged(M, on, 1000.0, 1.0, 3000.0, [])
+	ok(none != null and none.sound == "beam.far.blast" and none.caption == "[distant blast]" and bool(none.far.skip_on_screen) and absf(SimWrap.sdx(none.x, 4000.0)) < 1.0,
+		"nothing down: one far blast at the carry-on's end, to be skipped if that end is in sight")
+	var one = staged(M, on, 1000.0, 1.0, 3000.0, [[3, 2500.0, 3]])
+	ok(one != null and one.sound == "beam.far.crumble" and one.caption == "[distant collapse]" and not bool(one.far.skip_on_screen), "a building down along its line: a crumble, heard wherever it ended")
+	var many = staged(M, on, 1000.0, 1.0, 3000.0, [[1, 1400.0, 2], [1, 1400.0, 3], [2, 1900.0, 3], [3, 2500.0, 4], [4, 3100.0, 3], [5, 3900.0, 3]])
+	ok(many != null and many.sound == "beam.far.collapse", "many down: the collapse")
+	ok(none.gain_db < one.gain_db and one.gain_db < many.gain_db and many.pitch < none.pitch, "heavier the more fell: %.1f, %.1f, %.1f dB, pitch %.2f to %.2f" % [none.gain_db, one.gain_db, many.gain_db, none.pitch, many.pitch])
+	var away = staged(M, on, 1000.0, 1.0, 3000.0, [[7, 200.0, 4], [8, 5200.0, 4]])
+	ok(away != null and away.sound == "beam.far.blast", "what falls off its line is not counted")
+	var left = staged(M, on, 500.0, -1.0, 2000.0, [[9, SimConst.W - 900.0, 4]])
+	ok(left != null and left.sound != "beam.far.blast", "a line running left across the planet's seam counts what is on it")
+	var cut = staged(M, on, 1000.0, 1.0, 900.0, [[2, 1600.0, 3]], "cut")
+	ok(cut != null and cut.sound == "beam.far.crumble", "a carry-on cut short sounds at where it got to")
+	var again = staged(M, on, 1000.0, 1.0, 3000.0, [])
+	ok(again != null and again.sound == "beam.far.blast", "an earlier beam's falls are not counted again")
+	var off := mapper(M, false)
+	off.scene.cfg.buildings["enabled"] = false
+	var quiet = staged(M, off, 1000.0, 1.0, 3000.0, [[3, 2500.0, 3]])
+	var shut := mapper(M, true)
+	shut.scene.cfg.buildings["enabled"] = false
+	shut.beamtrial.cfg.distant["enabled"] = false
+	var quiet2 = staged(M, shut, 1000.0, 1.0, 3000.0, [[3, 2500.0, 3]])
+	shut.beamtrial.cfg.distant["enabled"] = true
+	ok(quiet == null and quiet2 == null, "with the trial off, or the block off, nothing")
+
+	# the player: where it is heard from
+	var vo := AudioVoices.new(bank)
+	root.add_child(vo)
+	await process_frame
+	var half: float = vo._half_width()
+	var zoom: float = 0.45
+	var cam: float = 0.0
+	var near_x: float = SimWrap.wrap(half * 0.5 / zoom)
+	var far_x: float = 4900.0
+	var make := func(x: float, skip: bool) -> AudioCues.Cue:
+		var c: AudioCues.Cue = far_of([none]).get_script().new()
+		for f in ["sound", "variant", "gain_db", "pitch", "priority", "bus", "cls", "cap", "far"]:
+			c.set(f, none.get(f))
+		c.far = (none.far as Dictionary).duplicate()
+		c.far["skip_on_screen"] = skip
+		c.x = x
+		return c
+	var seen_quiet: bool = vo.play(make.call(near_x, true), cam, zoom)
+	var drops: int = vo.dropped
+	ok(not seen_quiet and drops == 0, "an end on screen with nothing down: not played (and not counted as a dropped voice)")
+	ok(vo.play(make.call(near_x, false), cam, zoom), "an end on screen with falls: played")
+	for x in [far_x, 9300.0]:
+		vo.stop_group("", 0)
+		var played: bool = vo.play(make.call(x, true), cam, zoom)
+		var slot: int = -1
+		for i in range(vo._pool.size()):
+			if vo._pool[i].playing and absf(vo._pool[i].position.x) > half * 0.5:
+				slot = i
+		var level: float = vo._pool[slot].volume_db - none.gain_db if slot >= 0 else -99.0
+		ok(played and slot >= 0 and level <= 0.0 and level >= float(none.far.db) - 0.01 and absf(vo._pool[slot].position.x) <= half * float(none.far.pan) + 1.0,
+			"an end %.0f units away is heard: %.1f dB for the distance, to one side but not hard over" % [x, level])
+		if slot >= 0:
+			vo._pool[slot].stop()
+	ok(AudioVoices.far_db(none.far, 2000.0) == 0.0 and AudioVoices.far_db(none.far, 5000.0) > AudioVoices.far_db(none.far, 8000.0) and AudioVoices.far_db(none.far, 20000.0) == float(none.far.db), "farther is quieter, down to a floor")
+	for i in range(8):
+		vo.play(make.call(far_x, false), cam, zoom)
+	var held: int = 0
+	for i in range(vo._pool.size()):
+		if vo._pool[i].playing and vo._meta[i].cls == "distant":
+			held += 1
+	ok(held <= int(none.cap), "never more than %d of them at once (%d)" % [int(none.cap), held])
+	vo.queue_free()
+	await process_frame
+
+	# the sim's own carry-on, a fired beam: one distant impact for it, at its end
+	DirBeamSpace.setForce(1)
+	for seg in [false, true]:
+		var got: Dictionary = _shot(bool(seg))
+		ok(got.ends >= 1 and got.sounds == got.ends and got.off == 0.0, "a fired %s: %d carry-on end, %d distant impact, at that end (with falls: %s)" % ["stream" if seg else "beam", got.ends, got.sounds, "yes" if got.weight > 0.0 else "no"])
+	DirBeamSpace.setForce(-1)
+
+
+## Encounter's carryon_check shot: a stage-3 beam fired by the stick from 600 over the ground at a rival 3,000 off.
+func _shot(seg: bool) -> Dictionary:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "beamSeg": seg})
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for f in S.fighters:
+		f.ai = null
+		f.act.v2 = true
+		f.hp = 1.0e9
+		f.ki = 100.0
+		f.tier = 4.0
+		if "power" in f:
+			f.power = 100.0
+	for _k in range(5):
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+	var ay: float = WorldTerrain.groundY(S, A.x, A.z) + 600.0
+	var dx: float = SimWrap.wrap(A.x + 3000.0)
+	for _k in range(40):
+		A.y = ay
+		D.x = dx
+		D.y = WorldTerrain.groundY(S, dx, D.z) + 2.0
+		for f in S.fighters:
+			f.vx = 0.0
+			f.vy = 0.0
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+	S.out.fx.clear()
+	S.out.feed.clear()
+	var cm := AudioCues.new(bank)
+	cm.reset(11)
+	cm.beamtrial.force = 1
+	var holdT: int = int(DirBeamMove.cfg().stageTicks[2]) + 2
+	var r := {"ends": 0, "sounds": 0, "off": 0.0, "weight": 0.0}
+	for t in range(holdT + 300):
+		var i := SimIntent.new()
+		if t <= holdT:
+			i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.LEFT
+			i.rsMask = DirStick.RB
+			i.stanceMask = DirStick.RB
+			i.rsAim = DirBeamSpace.sectorTo(S, A, D)
+			i.rsStart = t == 0
+			i.rsHeld = t < holdT
+			i.rsRelease = t == holdT
+		SimCore.step(S, [i, SimIntent.new()])
+		var ends: Array = []
+		for e in S.out.fx:
+			if String(e.type) == "cue" and String(e.kind) == "carry_on" and (String(e.text) == "end" or String(e.text) == "cut"):
+				ends.append(float(e.x1))
+		var cs: Array = cm.consume(S, S.out.fx)
+		r.ends += ends.size()
+		for c in cs:
+			if c.sound.begins_with("beam.far."):
+				r.sounds += 1
+				r.off = maxf(float(r.off), absf(SimWrap.sdx(c.x, ends[0])) if not ends.is_empty() else 1.0e9)
+				r.weight = 1.0 if c.sound != "beam.far.blast" else 0.0
+		S.out.fx.clear()
+		S.out.feed.clear()
+	SimCore.dispose(S)
+	return r

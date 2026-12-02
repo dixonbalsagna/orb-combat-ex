@@ -1,12 +1,12 @@
 // Self-test of tools/flash/counted-reading.mjs: what match_events printed is read, the judgement says why a reading does not count, and the command itself runs on a small made-up drive.
 //   node tools/flash/counted-reading-selftest.mjs
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { deflateSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { judgeReading, parseEvents } from './counted-reading.mjs';
+import { judgeReading, parseEvents, stillFrames } from './counted-reading.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let ran = 0, failed = 0;
@@ -15,7 +15,9 @@ const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`FA
 const out = ['match 1: seed 11, 18000 ticks, both computer-driven from tick 5, to a result yes; shows signature, beam', 'match 2: seed 12, 17000 ticks, both computer-driven from tick 5, to a result yes; shows building down, knockout', 'match 3: seed 13, 16000 ticks, both computer-driven from tick 5, to a result yes; shows clash or struggle', 'seen across the matches: beam, clash or struggle, signature, building down, knockout', 'MATCH EVENTS: all five seen'].join('\n');
 const ev = parseEvents(out);
 check('match_events\' lines are read: seeds, who drove, results, what is missing', ev.matches.length === 3 && ev.matches[0].seed === 11 && ev.matches[0].computer && ev.matches[0].over && ev.missing.length === 0 && !ev.unread);
-const good = [1, 2, 3].map((n) => ({ name: `match-${n}`, motion: { moving: true, problems: [] }, flash: 'PASS', file: true }));
+const good = [1, 2, 3].map((n) => ({ name: `match-${n}`, motion: { moving: true, problems: [] }, flash: 'PASS', file: true, stills: true }));
+check('the stills wanted are the first, one a second, the two screens and the match\'s first, nothing after (RL-321)', stillFrames({ menuFrame: 40, warningFrame: 65, matchFrom: 190 }).join() === '0,40,60,65,120,180,190' && stillFrames({}).length === 0);
+check('a match whose stills are not all there does not count', /match-2: the stills from launch to the match are not all there/.test(judgeReading([good[0], { ...good[1], stills: false }, good[2]], ev).reasons.join(' | ')));
 check('three moving matches within the limits, each with its file, all five shown: nothing against them', judgeReading(good, ev).counts);
 const why = (m, e) => judgeReading(m, e).reasons.join(' | ');
 check('two matches are not enough', /at least three/.test(why(good.slice(0, 2), ev)));
@@ -46,12 +48,16 @@ try {
     for (let f = 0; f < 340; f++) writeFileSync(join(frames, `frame${String(f).padStart(8, '0')}.png`), png(f * n));
     writeFileSync(join(frames, 'clip.json'), JSON.stringify({ matchFrom: 0, fps: 60, reduced: true }));
     writeFileSync(join(drive, `match-${n}`, 'match.json'), '{}');
+    writeFileSync(join(frames, 'clip.json'), JSON.stringify({ matchFrom: 0, menuFrame: 0, warningFrame: 0, fps: 60, reduced: true }));
+    mkdirSync(join(drive, `match-${n}`, 'stills'), { recursive: true });
+    if (n < 3) writeFileSync(join(drive, `match-${n}`, 'stills', 'frame00000000.png'), png(0));
   }
   writeFileSync(join(drive, 'record.txt'), 'archive sha256 abc\n');
   writeFileSync(join(tmp, 'events.txt'), out);
   const rec = join(tmp, 'record.md');
   const r = spawnSync(process.execPath, [join(HERE, 'counted-reading.mjs'), drive, '--godot-events', join(tmp, 'events.txt'), '--out', rec], { encoding: 'utf8', timeout: 600000 });
   const text = (() => { try { return readFileSync(rec, 'utf8'); } catch { return ''; } })();
+  check('the command makes a sheet of the stills where they are, and says which match has none', existsSync(join(drive, 'match-1', 'stills-sheet.png')) && !existsSync(join(drive, 'match-3', 'stills-sheet.png')) && /match-3: the stills from launch to the match are not all there/.test(r.stdout), r.stdout);
   check('the command reads each match and writes a record of numbers, and says at best "everything but the picture check", never cleared', /match-1: (moving|STILL); analyser/.test(r.stdout) && /archive sha256 abc/.test(text) && /This is not a clearance\./.test(text) && !/safe/i.test(text) && (r.status === 0 ? /EVERYTHING BUT THE PICTURE CHECK/.test(text) : /DOES NOT COUNT/.test(text)), `${r.status} ${r.stdout}${r.stderr}`);
 } finally { rmSync(tmp, { recursive: true, force: true }); }
 console.log(failed ? `counted reading self-test FAILED: ${failed} of ${ran}` : `counted reading self-test ok: ${ran} checks`);

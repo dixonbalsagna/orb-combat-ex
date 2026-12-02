@@ -413,6 +413,8 @@ func _log(_now: float) -> void:
 		return
 	var sess: NetSession = net.session if net != null else null
 	var line: String = "%s; %s" % [Time.get_datetime_string_from_system(), _state]
+	if net != null and net.hs.worldDiff != "":   # the title says it plainly; the log says which part, and both PCs' worlds
+		line += "; the worlds differ: %s; this PC's %s, the other's %s" % [net.hs.worldDiff, NetWorld.line(net.hs.world), NetWorld.line(net.hs.theirWorld)]
 	if sess != null:
 		line += "; tick %d, delay %d, rollbacks %d, deepest %d, checks matched %d, ping %.1f ms, packets in %d out %d" % [sess.frame, sess.delay, sess.rollbacks, sess.maxDepth, sess.checksMatched, net.rttMs(), net.tr.pktIn, net.tr.pktOut]
 		line += "; frames: worst %.0f ms, over 50 ms %d, over 100 ms %d, ticks dropped %d, most re-run in a frame %d, waits %d, stalls %d" % [float(_fr.get("worst", 0.0)), int(_fr.get("slow50", 0)), int(_fr.get("slow100", 0)), int(round(float(_fr.get("dropped", 0.0)))), int(_fr.get("most", 0)), net.waits - int(_fr.get("waits0", 0)), sess.stalls - int(_fr.get("stalls0", 0))]

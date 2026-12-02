@@ -302244,6 +302244,38 @@
       }
     },
     {
+      "id": "audio-beam-trial-cues-distant-unknown-key",
+      "schema": "audio-beam-trial-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/beam_trial_cues.json",
+          "set": {
+            "/distant/loudness": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/distant/loudness"
+      }
+    },
+    {
+      "id": "audio-beam-trial-cues-distant-pan-over-one",
+      "schema": "audio-beam-trial-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/beam_trial_cues.json",
+          "set": {
+            "/distant/pan": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/distant/pan"
+      }
+    },
+    {
       "id": "audio-beam-trial-cues-enabled-type",
       "schema": "audio-beam-trial-cues.schema.json",
       "mutate": [

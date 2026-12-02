@@ -112,6 +112,8 @@ jobs:
           if [ -d "$d" ]; then echo "recorded: $(find "$d" -name 'frame*.png' | wc -l) frames, $(du -sk "$d" | cut -f1) KB" | tee -a "${RUNNER_TEMP}/out/run.txt"; fi
           echo "--- the game's own last lines"; tail -n 8 "${RUNNER_TEMP}/drive/reading/match-1/game.log" || true
           cp "${RUNNER_TEMP}/drive/reading/match-1/game.log" "${RUNNER_TEMP}/out/game.txt" 2>/dev/null || true
+          # the saved match (counted-one): the seed and the keys, so that a stretch over the line can be made again exactly on another PC, in a tree of this commit
+          cp "${RUNNER_TEMP}/drive/reading/match-1/match.json" "${RUNNER_TEMP}/out/match.json" 2>/dev/null || true
           test "${code}" = "0"
       - name: The recording moves (different pictures, and a scene that changes); the warning screen is not a match
         run: |
@@ -186,7 +188,7 @@ jobs:
             cat "${RUNNER_TEMP}/out/where.txt" 2>/dev/null || true
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY" "${RUNNER_TEMP}/out/summary.md" > /dev/null || true
-      - name: Keep the numbers and the program's lines (one day; no frame, clip or program)
+      - name: Keep the numbers, the program's lines and the saved match (one day; no frame, still, clip or program)
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -201,5 +203,6 @@ jobs:
             ${{ runner.temp }}/out/events.txt
             ${{ runner.temp }}/out/where.txt
             ${{ runner.temp }}/out/xvfb.txt
+            ${{ runner.temp }}/out/match.json
           retention-days: 1
           if-no-files-found: warn

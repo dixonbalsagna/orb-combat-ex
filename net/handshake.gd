@@ -14,14 +14,18 @@ extends RefCounted
 ##      Once it holds the other's hello, the delay is the larger of the two proposals, and the handshake is done. A done
 ##      peer stops sending hellos but answers any hello whose `got` is false, so a lost last hello costs a frame, not
 ##      the match.
+## The hello also carries `world`, the world this PC built (NetWorld.digest; NetHost sets it), and two different worlds fail
+## the handshake too: `failed` is the sentence the testers read, `worldDiff` the part that differs, for the log.
 ## A version or match mismatch fails the handshake (`failed` says why) on both sides, and so does a proposal past MAX_DELAY:
 ## the delay sizes the session's first inputs (NetSession._init fills `delay` ticks), so a peer that asks for millions would
 ## freeze this one (the audit's F-10). No chooser proposes more than NetDelay's maxDelay.
 
-const PROTO: int = 8   # 2: game packets may carry the AI's takeovers (rollback.md section 13). 3: the digest reads the AI's timers, the match key holds the data hash. 4: game packets may carry the second word (section 14), and the digest reads it. 5: the digest reads a field world's line, swing and store (section 15). 6 (GW1b): the digest reads the buildings' marks and floor damage, every fighter field SimHash reads and the director's per-fighter integers, so a GW1a build and a GW1b build, whose digests differ, refuse each other at the hello instead of reporting false desyncs. 7: the digest reads the beam stream's state (a beam with segments), so a build that reads it and one that doesn't refuse each other. 8: the digest reads the beam in space's fields (a trial beam), the same way
+const PROTO: int = 9   # 2: game packets may carry the AI's takeovers (rollback.md section 13). 3: the digest reads the AI's timers, the match key holds the data hash. 4: game packets may carry the second word (section 14), and the digest reads it. 5: the digest reads a field world's line, swing and store (section 15). 6 (GW1b): the digest reads the buildings' marks and floor damage, every fighter field SimHash reads and the director's per-fighter integers, so a GW1a build and a GW1b build, whose digests differ, refuse each other at the hello instead of reporting false desyncs. 7: the digest reads the beam stream's state (a beam with segments), so a build that reads it and one that doesn't refuse each other. 8: the digest reads the beam in space's fields (a trial beam), the same way. 9: the hello carries the world each PC built (NetWorld), and two different worlds refuse each other at the start
 
 static var keyPlain: bool = false   # tests only: the match key leaves out the data hash (transport_check's negative control)
 static var capDelay: bool = true    # tests only: off for lan_check's negative control (a huge proposal is taken)
+static var worldBlind: bool = false # tests only: the hello's worlds are not compared (lan_check's negative control: a different ground must start)
+const DIFFERENT_WORLDS: String = "the two PCs built different worlds. Close both games and try again. If it happens again, say so in the report channel."
 const MAX_DELAY: int = 8            # the most a peer may propose: NetDelay.DEFAULTS.maxDelay, 133 ms
 
 var matchKey: String = ""
@@ -37,6 +41,9 @@ var mine: Dictionary = {}       # NetDelay.choose's answer, once the pings are d
 var theirs: int = -1            # the other peer's proposal, once its hello arrived
 var delay: int = -1             # the agreed delay, once done
 var failed: String = ""
+var world: Dictionary = {}     # NetWorld.digest of this PC's match as built ({}: not sent, as in the loopback checks)
+var theirWorld: Dictionary = {}   # the other PC's, from its hello
+var worldDiff: String = ""     # which part of the two worlds differs (NetWorld.differs), for the log; the title says DIFFERENT_WORLDS
 var doneAt: float = -1.0
 var heardAt: float = -1.0       # when the first packet from the other peer arrived
 
@@ -85,6 +92,14 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 			if str(pk.get("match", "")) != matchKey:
 				failed = "the other peer is in another match (%s, this one %s)" % [str(pk.get("match")), matchKey]
 				return
+			var w = pk.get("world", {})
+			theirWorld = w if w is Dictionary else {"g": "?"}   # not a world: fails as one that differs
+			var why: String = "" if worldBlind else NetWorld.differs(world, theirWorld)
+			if why != "":
+				worldDiff = why
+				failed = DIFFERENT_WORLDS
+				tr.send(now, _hello())   # once: so the other PC sees the two worlds too, even if this one had sent no hello yet (it stops sending once failed)
+				return
 			var asked = pk.get("delay", -1)
 			if not (asked is int or asked is float) or (capDelay and int(asked) > MAX_DELAY):
 				failed = "the other PC asked for an input wait of %s ticks; at most %d" % [str(asked).left(24), MAX_DELAY]
@@ -103,7 +118,10 @@ func _agree(now: float) -> void:
 
 
 func _hello() -> Dictionary:
-	return {"hs": "hello", "v": PROTO, "match": matchKey, "delay": int(mine.delay), "got": theirs >= 0}
+	var h := {"hs": "hello", "v": PROTO, "match": matchKey, "delay": int(mine.get("delay", 0)), "got": theirs >= 0}   # no proposal yet only when a refusal answers: a world that differs is refused before the delay is read
+	if not world.is_empty():
+		h["world"] = world
+	return h
 
 
 ## The match key both peers must share: seed, AI flags, setup and the data hash. The hash (SimReplay.dataHash) covers

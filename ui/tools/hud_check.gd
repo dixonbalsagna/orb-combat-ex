@@ -13756,6 +13756,30 @@ func _sound_captions_rules() -> void:
 	hud.hub.sounds.clear()
 	pos[0] = Vector2(400, 360)
 	pos[1] = Vector2(880, 360)
+	# Audio's distant impact at a carry-on's end: no fighter, so the side is where it sounds against the camera (the strip's own view).
+	var far_words: Array = [
+		UiSoundCaptions.rule_for(_snd_cue("distant", "beam.far.blast")).get("word", ""), UiSoundCaptions.rule_for(_snd_cue("distant", "beam.far.crumble")).get("word", ""),
+		UiSoundCaptions.rule_for(_snd_cue("distant", "beam.far.collapse")).get("word", ""), UiSoundCaptions.rule_for(_snd_cue("distant", "beam.near.other")).get("word", "")]
+	_ok(far_words == ["snd_far_blast", "snd_far_crumble", "snd_far_collapse", ""], "captions: the three distant sounds are named, and no other sound of that class is (%s)" % str(far_words))
+	hud.strip_fn = func() -> Dictionary: return {"cam_x": 1000.0, "cam_w": 800.0}
+	var far_in: Array = []
+	for snd in ["beam.far.blast", "beam.far.crumble", "beam.far.collapse"]:
+		hud.hub.sounds.clear()
+		hud.sound_captions([_snd_cue("distant", snd, 1100.0)])
+		far_in.append(" ".join(hud.hub.sounds.texts()))
+	_ok(far_in == ["", "Distant crumble", "Distant collapse"], "captions: a carry-on's end in view says nothing for the blast Audio skips because it was seen, and names a crumble and a collapse with no side (%s)" % str(far_in))
+	var far_off: Array = []
+	for at in [[1500.0, "beam.far.blast"], [100.0, "beam.far.blast"], [1500.0, "beam.far.crumble"], [100.0, "beam.far.crumble"], [100.0, "beam.far.collapse"], [1500.0, "beam.far.collapse"]]:
+		hud.hub.sounds.clear()
+		hud.sound_captions([_snd_cue("distant", str(at[1]), float(at[0]))])
+		far_off.append(" ".join(hud.hub.sounds.texts()))
+	_ok(far_off == ["Distant blast (off screen, right)", "Distant blast (off screen, left)", "Distant crumble (off screen, right)", "Distant crumble (off screen, left)", "Distant collapse (off screen, left)", "Distant collapse (off screen, right)"], "captions: off the screen each distant sound says which side (%s)" % str(far_off))
+	hud.hub.sounds.clear()
+	hud.sound_captions([_snd_cue("distant", "beam.far.blast", 1100.0)])
+	hud.strip_fn = Callable()
+	hud.sound_captions([_snd_cue("distant", "beam.far.blast", 1500.0), _snd_cue("distant", "beam.far.collapse", 1500.0)])
+	_ok(Array(hud.hub.sounds.texts()) == ["Distant collapse"], "captions: with no camera known nothing is claimed about the blast, and a collapse has no side to say (%s)" % str(hud.hub.sounds.texts()))
+	hud.hub.sounds.clear()
 	# The brink, which has no sound of its own in a solo match.
 	hud.consume({"type": "brink_enter", "actor": 1})
 	await _snd_step(hud)
