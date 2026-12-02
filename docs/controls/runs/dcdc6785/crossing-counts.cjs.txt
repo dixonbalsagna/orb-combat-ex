@@ -1,0 +1,46 @@
+// Counts only, from black-box first-play files' raw right stick: what the strike reader would see on the tick each push passes the line. Prints totals; no sample, time or file name leaves the machine.
+// node crossing-counts.cjs <file.json>...
+const fs = require('fs');
+const deflect = (x, y) => { const m = Math.hypot(x, y); if (m <= 0.25) return 0; return Math.round(Math.min(1, Math.max(0, (m - 0.25) / 0.75)) * 16) / 16; };
+const quad = (x, y) => (x === 0 && y === 0 ? 0 : Math.abs(y) >= Math.abs(x) ? (y > 0 ? 1 : 2) : x > 0 ? 4 : 3);
+let files = 0, used = 0;
+const T = { pushes: 0, full: 0, near: 0, jump75: 0, differ: 0, fullDiffer: 0, notFullDiffer: 0, flipped: 0 };
+const hist = new Map();
+for (const path of process.argv.slice(2)) {
+  files++;
+  let d; try { d = JSON.parse(fs.readFileSync(path, 'utf8')); } catch { continue; }
+  const S = d && d.rawRightStick && d.rawRightStick.samples;
+  if (!Array.isArray(S) || !S.length) continue;
+  used++;
+  const byTick = new Map();
+  for (const s of S) byTick.set(s[0], [s[2], s[3]]);   // the latest value in a tick is what the layout reads
+  const ticks = [...byTick.keys()].sort((a, b) => a - b);
+  let cur = [0, 0], down = false, prevR = 0, i = 0;
+  const first = ticks[0], last = ticks[ticks.length - 1];
+  for (let t = first; t <= last; t++) {
+    if (byTick.has(t)) cur = byTick.get(t);
+    const r = deflect(cur[0], cur[1]);
+    if (!down && r >= 0.6) {
+      down = true;
+      T.pushes++;
+      let nx = byTick.has(t + 1) ? byTick.get(t + 1) : cur;
+      const rn = deflect(nx[0], nx[1]);
+      const q0 = quad(cur[0], cur[1]);
+      // settle 1 reads the next tick's vector, or the furthest one if the stick is already back
+      const q1 = rn >= 0.35 ? quad(nx[0], nx[1]) : q0;
+      if (r >= 1) T.full++;
+      if (r >= 0.9375) T.near++;
+      if (r - prevR >= 0.75) T.jump75++;
+      if (q0 !== q1) { T.differ++; if (r >= 1) T.fullDiffer++; else T.notFullDiffer++; }
+      hist.set(r, (hist.get(r) || 0) + 1);
+    } else if (down && r < 0.35) down = false;
+    prevR = r;
+  }
+}
+console.log(`files read ${files}, with a raw right stick ${used}`);
+console.log(`pushes that passed the line: ${T.pushes}`);
+console.log(`  already full on that tick (deflection 1.0): ${T.full}`);
+console.log(`  at 0.9375 or more: ${T.near}`);
+console.log(`  jumped 0.75 or more in that tick: ${T.jump75}`);
+console.log(`  direction on that tick differs from the next tick's: ${T.differ} (full ones ${T.fullDiffer}, others ${T.notFullDiffer})`);
+console.log('  deflection on that tick: ' + [...hist.entries()].sort((a, b) => a[0] - b[0]).map(([k, v]) => `${k.toFixed(4)}:${v}`).join(' '));

@@ -26,7 +26,7 @@ Same trace with `settleQuick` 0 in the scratch copy:
 | From range: cues, then the rush | 2, 8 | 1, 7 |
 
 - **Expected on Performance's record** (one tick is 16.7 ms; my own runs were on a busy PC, so their milliseconds aren't quoted): strike press to frame, middle about 29-31 to about 12-14 ms, 95th about 40-47 to about 24-30 ms.
-- **Cost, from the 2026-11-01 study** (not re-run): direction accuracy on synthetic thumbs unchanged at the shipped line (99 to 99.6% only for the harshest thumb at a lower line); the claw model unchanged.
+- **Cost:** this said the 2026-11-01 study found none. That was wrong: it never tested settle 0 as built. Re-run on 2026-12-02, settle 0 fails with slow and curving thumbs (up to 15 points): `settle-study.md`.
 - **Golden: neutral.** No golden run goes through the stick reader. No replay or netcode change.
 - It is Game Design's number. If ruled, the change is one line in `data/input/timing.json` plus the tests that pin the settle.
 

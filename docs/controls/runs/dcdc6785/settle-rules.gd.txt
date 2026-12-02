@@ -1,0 +1,113 @@
+extends "res://settle_study.gd"
+## Adaptive rules scored on the same flicks as settle_study.gd: settle 0 when the push "crossed fast", else settle 1. Each rule reads only what the reader has on the crossing tick: the deflection there (r) and
+## on the build before (rp), rescaled and quantised as the reader does. For each rule: its accuracy against settle 1 on every model (worst gap), and the share of flicks that take settle 0 (the tick saved).
+
+const DEPTH: Array = [0.8125, 0.875, 0.9375, 1.0]
+const JUMP: Array = [0.5, 0.625, 0.75, 0.875, 1.0]
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	SimInputData.clear_overrides()
+	var sw: Dictionary = SimInputData.timing.get("switches", {})
+	sw["rightStick"] = true
+	sw["quickRead"] = true
+	SimInputData.timing["switches"] = sw
+	SimInputData.invalidate()
+	var rules: Array = []
+	for t in DEPTH:
+		rules.append(["depth r>=%.3f" % t, t, -1.0])
+	for d in JUMP:
+		rules.append(["jump r-rp>=%.3f" % d, -1.0, d])
+	for t in [0.9375, 1.0]:
+		for d in [0.375, 0.5, 0.625]:
+			rules.append(["both r>=%.3f and r-rp>=%.3f" % [t, d], t, d])
+	var worst: Array = []
+	var share: Array = []
+	var group: Dictionary = {}   # rule index -> {group name -> [fast, n]}
+	for i in range(rules.size()):
+		worst.append(0.0)
+		share.append([0, 0])
+		group[i] = {}
+	var rd := SimStrikeRead.new()
+	var models: Array = []
+	for harsh in [[35.0, 50.0], [40.0, 90.0], [45.0, 120.0]]:
+		models.append(["ramp", 0, harsh])
+		models.append(["instant", 1, harsh])
+		models.append(["orb", 0, harsh])
+		for kind in ["straight", "curved", "late"]:
+			for n in [2, 3, 4]:
+				models.append([kind, n, harsh])
+	for m in models:
+		var kind: String = m[0]
+		var n: int = m[1]
+		var aim: float = m[2][0]
+		var bias_max: float = m[2][1]
+		_lcg = 777
+		var flicks: Array = []   # [r, rp, ok0, ok1]
+		for k in range(N_FLICKS):
+			var d: int = int(_rnd() * 4.0) % 4
+			var axis_deg: float = [90.0, 270.0, 180.0, 0.0][d]
+			var ang: float = axis_deg + (_rnd() * 2.0 - 1.0) * aim
+			var ramp: int = 2 + int(_rnd() * 5.0)
+			var peak: float = 0.75 + _rnd() * 0.25
+			var bias: float = (_rnd() * 2.0 - 1.0) * bias_max
+			var path: Array
+			if kind == "instant":
+				path = _path("ramp", 0, 1, peak, ang, bias)
+			elif kind == "orb":   # Orb's captured thumb (orb-first-play-stick.md): about 2 ticks from the dead zone to the line, full deflection
+				path = _path("ramp", 0, 2 + (ramp % 2), 1.0, ang, bias)
+			else:
+				path = _path(kind, n, ramp, peak, ang, bias)
+			var r: float = 0.0
+			var rp: float = 0.0
+			var at: int = -1
+			for t in range(path.size()):
+				var v: Vector2 = path[t]
+				var q: float = rd.deflection(v.x, v.y)
+				if q >= rd.on_at:
+					at = t
+					r = q
+					rp = rd.deflection(path[t - 1].x, path[t - 1].y) if t > 0 else 0.0
+					break
+			if at < 0:
+				continue
+			SimInputData.timing["strike"]["settleQuick"] = 0
+			SimInputData.invalidate()
+			var f0: Dictionary = _flick(path)
+			SimInputData.timing["strike"]["settleQuick"] = 1
+			SimInputData.invalidate()
+			var f1: Dictionary = _flick(path)
+			if f0["start"] < 0 or f1["start"] < 0:
+				continue
+			flicks.append([r, rp, int(f0["dir"]) == d + 1, int(f1["dir"]) == d + 1])
+		var n1: int = flicks.size()
+		var base: int = flicks.filter(func(x): return x[3]).size()
+		var gname: String = kind if n == 0 or kind == "instant" else "%s N=%d" % [kind, n]
+		for i in range(rules.size()):
+			var t_min: float = rules[i][1]
+			var j_min: float = rules[i][2]
+			var right: int = 0
+			var fast: int = 0
+			for x in flicks:
+				var is_fast: bool = (t_min < 0.0 or float(x[0]) >= t_min - 0.001) and (j_min < 0.0 or float(x[0]) - float(x[1]) >= j_min - 0.001)
+				if is_fast:
+					fast += 1
+				if (x[2] if is_fast else x[3]):
+					right += 1
+			var gap: float = 100.0 * float(base - right) / float(n1)
+			worst[i] = maxf(float(worst[i]), gap)
+			share[i][0] += fast
+			share[i][1] += n1
+			var g: Array = group[i].get(gname, [0, 0])
+			g[0] += fast
+			g[1] += n1
+			group[i][gname] = g
+		print("model %s %s aim +-%.0f bias %.0f done" % [kind, str(n), aim, bias_max])
+	for i in range(rules.size()):
+		var parts: PackedStringArray = []
+		for gn in ["instant", "orb", "ramp", "straight N=2", "straight N=4", "curved N=2", "curved N=4", "late N=4"]:
+			var g: Array = group[i].get(gn, [0, 1])
+			parts.append("%s %d%%" % [gn, int(round(100.0 * float(g[0]) / float(g[1])))])
+		print("RULE %-34s worst gap %5.2f %s   takes settle 0: %s" % [rules[i][0], float(worst[i]), "PASS" if float(worst[i]) <= 0.5 else "fail", ", ".join(parts)])
+	quit(0)

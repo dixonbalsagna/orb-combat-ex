@@ -1,0 +1,18 @@
+Controls: adaptive settle rules scored on the same flicks. main dcdc6785. Script: settle-rules.gd.txt (extends settle_study.gd).
+r: the reader's deflection on the crossing tick; rp: the tick before. A rule says when to read at once (settle 0); otherwise settle 1.
+
+RULE depth r>=0.813                     worst gap 10.24 fail   takes settle 0: instant 65%, orb 100%, ramp 36%, straight N=2 65%, straight N=4 0%, curved N=2 65%, curved N=4 0%, late N=4 0%
+RULE depth r>=0.875                     worst gap  1.88 fail   takes settle 0: instant 47%, orb 100%, ramp 23%, straight N=2 47%, straight N=4 0%, curved N=2 47%, curved N=4 0%, late N=4 0%
+RULE depth r>=0.938                     worst gap  1.88 fail   takes settle 0: instant 28%, orb 100%, ramp 11%, straight N=2 3%, straight N=4 0%, curved N=2 28%, curved N=4 0%, late N=4 0%
+RULE depth r>=1.000                     worst gap  0.00 PASS   takes settle 0: instant 10%, orb 100%, ramp 4%, straight N=2 0%, straight N=4 0%, curved N=2 0%, curved N=4 0%, late N=4 0%
+RULE jump r-rp>=0.500                   worst gap  1.88 fail   takes settle 0: instant 100%, orb 60%, ramp 20%, straight N=2 57%, straight N=4 0%, curved N=2 65%, curved N=4 0%, late N=4 0%
+RULE jump r-rp>=0.625                   worst gap  1.88 fail   takes settle 0: instant 100%, orb 60%, ramp 9%, straight N=2 4%, straight N=4 0%, curved N=2 28%, curved N=4 0%, late N=4 0%
+RULE jump r-rp>=0.750                   worst gap  0.00 PASS   takes settle 0: instant 84%, orb 0%, ramp 0%, straight N=2 0%, straight N=4 0%, curved N=2 0%, curved N=4 0%, late N=4 0%
+RULE jump r-rp>=0.875                   worst gap  0.00 PASS   takes settle 0: instant 47%, orb 0%, ramp 0%, straight N=2 0%, straight N=4 0%, curved N=2 0%, curved N=4 0%, late N=4 0%
+RULE jump r-rp>=1.000                   worst gap  0.00 PASS   takes settle 0: instant 10%, orb 0%, ramp 0%, straight N=2 0%, straight N=4 0%, curved N=2 0%, curved N=4 0%, late N=4 0%
+RULE both r>=0.938 and r-rp>=0.375      worst gap  1.88 fail   takes settle 0: instant 28%, orb 100%, ramp 11%, straight N=2 3%, straight N=4 0%, curved N=2 28%, curved N=4 0%, late N=4 0%
+RULE both r>=0.938 and r-rp>=0.500      worst gap  1.88 fail   takes settle 0: instant 28%, orb 60%, ramp 6%, straight N=2 3%, straight N=4 0%, curved N=2 28%, curved N=4 0%, late N=4 0%
+RULE both r>=0.938 and r-rp>=0.625      worst gap  1.88 fail   takes settle 0: instant 28%, orb 60%, ramp 6%, straight N=2 3%, straight N=4 0%, curved N=2 28%, curved N=4 0%, late N=4 0%
+RULE both r>=1.000 and r-rp>=0.375      worst gap  0.00 PASS   takes settle 0: instant 10%, orb 100%, ramp 4%, straight N=2 0%, straight N=4 0%, curved N=2 0%, curved N=4 0%, late N=4 0%
+RULE both r>=1.000 and r-rp>=0.500      worst gap  0.00 PASS   takes settle 0: instant 10%, orb 60%, ramp 2%, straight N=2 0%, straight N=4 0%, curved N=2 0%, curved N=4 0%, late N=4 0%
+RULE both r>=1.000 and r-rp>=0.625      worst gap  0.00 PASS   takes settle 0: instant 10%, orb 60%, ramp 2%, straight N=2 0%, straight N=4 0%, curved N=2 0%, curved N=4 0%, late N=4 0%

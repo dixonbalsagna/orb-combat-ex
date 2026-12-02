@@ -1,0 +1,9 @@
+Controls: Orb's own pushes at the line, counts only (the black-box first-play files stay private; none of their content is here). 2026-12-02. Script: crossing-counts.cjs.txt.
+
+files read 6, with a raw right stick 5
+pushes that passed the line: 232
+  already full on that tick (deflection 1.0): 103
+  at 0.9375 or more: 118
+  jumped 0.75 or more in that tick: 59
+  direction on that tick differs from the next tick's: 1 (full ones 0, others 1)
+  deflection on that tick: 0.6250:25 0.6875:21 0.7500:16 0.8125:28 0.8750:24 0.9375:15 1.0000:103

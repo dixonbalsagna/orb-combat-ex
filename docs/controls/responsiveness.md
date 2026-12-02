@@ -77,6 +77,8 @@ A face press and then the stick: the strike's start is held to R = 8 ticks after
 
 At `on` = 0.50 the harshest thumb reads 99.0% at settle 0 or 1 and 100% at 2. So **one tick off the settle costs no measurable direction accuracy at the shipped `on`**, because the reader already waits for a build after the crossing and the rescaled 0.60 is raw 0.70, well into the push. A settle of 0 gives the same start as 1 (the build after the crossing) and is not worth having.
 
+**Correction, 2026-12-02:** the "settle 0 / 1" column above is one reading, because settle 0 then read on the next tick too. It says nothing about settle 0 as built now (the direction read on the crossing tick), here or in section 7. Tested properly, settle 0 fails with slow and curving thumbs: `settle-study.md`.
+
 ## 2. Where the ticks go (stick quick strike, close range, a ramp-2 flick)
 
 | Stage | Ticks | Whose | Can it shrink |

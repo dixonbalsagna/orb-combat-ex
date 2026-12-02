@@ -1,0 +1,135 @@
+extends SceneTree
+## Settle 0 against settle 1, direction accuracy of the strike stick, paired: the same flicks are played at both, through the real pad layout, at the shipped line (on 0.60 rescaled, raw 0.70).
+## Game Design's gate (docs/design/rule-of-cool-map.md, "The stick's speed"): settle 0 within 0.5 points of settle 1 for every thumb model.
+## Thumbs (synthetic, 60 a second):
+##   ramp     the 2026-11-01 study's (latency_probe.gd _accuracy): a ramp of 2 to 6 ticks to a peak of 0.75 to 1.0, the angle starting up to `bias` degrees off and settling onto the aim over the ramp
+##   straight a slow crossing: a straight line in x,y from a resting thumb (0.15 out, up to `bias` degrees off the aim) to the end point, passing the line on tick N (N = 2, 3, 4) of the push
+##   curved   a slow crossing on an arc: the magnitude grows evenly to pass the line on tick N while the angle sweeps from up to `bias` off onto the aim over the whole push
+##   late     curved, with the angle corrected late (most of the sweep after the line is passed)
+## Aim error: the end angle is within +-aim degrees of the intended quadrant's axis (45 is the quadrant's edge).
+
+const ON_RAW: float = 0.70     # the raw magnitude at the line: dead 0.25 + 0.60 x 0.75
+const N_FLICKS: int = 8000
+var _lcg: int = 777
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	SimInputData.clear_overrides()
+	var sw: Dictionary = SimInputData.timing.get("switches", {})
+	sw["rightStick"] = true
+	sw["quickRead"] = true
+	SimInputData.timing["switches"] = sw
+	SimInputData.invalidate()
+	var st: Dictionary = SimInputData.timing["strike"]
+	print("on %.2f off %.2f dead %.2f; %d flicks a cell, paired" % [float(st["on"]), float(st["off"]), float(st["deadzone"]), N_FLICKS])
+	var worst: float = 0.0
+	var fails: int = 0
+	var cells: int = 0
+	for harsh in [[35.0, 50.0], [40.0, 90.0], [45.0, 120.0]]:
+		var models: Array = [["ramp", 0]]
+		for kind in ["straight", "curved", "late"]:
+			for n in [2, 3, 4]:
+				models.append([kind, n])
+		for m in models:
+			var r1: Dictionary = _cell(String(m[0]), int(m[1]), harsh[0], harsh[1], 1)
+			var r0: Dictionary = _cell(String(m[0]), int(m[1]), harsh[0], harsh[1], 0)
+			var gap: float = float(r1["right"]) - float(r0["right"])
+			cells += 1
+			worst = maxf(worst, gap)
+			if gap > 0.5:
+				fails += 1
+			print("aim +-%.0f bias %.0f  %-8s %s : settle 1 %6.2f%%   settle 0 %6.2f%%   0 is worse by %5.2f   (started %d / %d, start tick %.2f / %.2f)%s" % [harsh[0], harsh[1], m[0], ("N=%d" % m[1]) if m[1] > 0 else "R 2-6", r1["right"], r0["right"], gap, r1["started"], r0["started"], r1["start"], r0["start"], "   OVER" if gap > 0.5 else ""])
+	print("cells %d, over 0.5 points: %d, worst gap %.2f" % [cells, fails, worst])
+	quit(0)
+
+
+func _rnd() -> float:
+	_lcg = (_lcg * 1103515245 + 12345) & 0x7fffffff
+	return float(_lcg) / 2147483648.0
+
+
+func _cell(kind: String, n: int, aim: float, bias_max: float, settle: int) -> Dictionary:
+	SimInputData.timing["strike"]["settleQuick"] = settle
+	SimInputData.invalidate()
+	_lcg = 777
+	var right: int = 0
+	var started: int = 0
+	var start_sum: float = 0.0
+	for k in range(N_FLICKS):
+		var d: int = int(_rnd() * 4.0) % 4
+		var axis_deg: float = [90.0, 270.0, 180.0, 0.0][d]   # UP, DOWN, LEFT, RIGHT (SimStrikeRead 1 to 4)
+		var ang: float = axis_deg + (_rnd() * 2.0 - 1.0) * aim
+		var ramp: int = 2 + int(_rnd() * 5.0)
+		var peak: float = 0.75 + _rnd() * 0.25
+		var bias: float = (_rnd() * 2.0 - 1.0) * bias_max
+		var f: Dictionary = _flick(_path(kind, n, ramp, peak, ang, bias))
+		if f["start"] >= 0:
+			started += 1
+			start_sum += float(f["start"])
+			if int(f["dir"]) == d + 1:
+				right += 1
+	return {"right": 100.0 * float(right) / float(max(started, 1)), "started": started, "start": start_sum / float(max(started, 1))}
+
+
+func _polar(deg: float, m: float) -> Vector2:
+	return Vector2(cos(deg_to_rad(deg)), sin(deg_to_rad(deg))) * m
+
+
+## The stick's vector tick by tick: the push, four ticks held, three back to rest.
+func _path(kind: String, n: int, ramp: int, peak: float, ang: float, bias: float) -> Array:
+	var out: Array = []
+	var end: Vector2 = _polar(ang, peak)
+	if kind == "ramp":
+		for t in range(ramp):
+			var k: float = float(t + 1) / float(ramp)
+			out.append(_polar(ang + bias * (1.0 - k), peak * k))
+	elif kind == "straight":
+		var rest: Vector2 = _polar(ang + bias, 0.15)
+		# the fraction of the line from rest to the end at which the magnitude passes the on line, then even steps so that happens on tick n
+		var lo: float = 0.0
+		var hi: float = 1.0
+		for i in range(30):
+			var mid: float = (lo + hi) * 0.5
+			if rest.lerp(end, mid).length() >= ON_RAW:
+				hi = mid
+			else:
+				lo = mid
+		var step: float = hi / (float(n) - 0.5)   # between the n-1th and the nth tick
+		var u: float = 0.0
+		while u < 1.0:
+			u = minf(1.0, u + step)
+			out.append(rest.lerp(end, u))
+	else:
+		var per: float = ON_RAW / (float(n) - 0.5)
+		var m: float = 0.0
+		while m < peak:
+			m = minf(peak, m + per)
+			var k: float = m / peak
+			if kind == "late":
+				k = k * k * k   # little of the correction before the line
+			out.append(_polar(ang + bias * (1.0 - k), m))
+	for t in range(4):
+		out.append(end)
+	for t in range(3):
+		out.append(end * (1.0 - float(t + 1) / 3.0))
+	return out
+
+
+func _flick(path: Array) -> Dictionary:
+	var l: SimLayout = SimLayout.new(SimInputData.preset("arena"))
+	var out: Dictionary = {"start": -1, "dir": 0}
+	var lead: int = 8
+	for t in range(lead + path.size() + 10):
+		var v: Vector2 = Vector2.ZERO
+		if t >= lead and t - lead < path.size():
+			v = path[t - lead]
+		l.axis("pad:rs", v.x, v.y)
+		var i: SimIntent = l.build()
+		if i.rsStart and out["start"] < 0:
+			out["start"] = t - lead
+			out["dir"] = i.rsDir
+		l.consumed()
+		if out["start"] >= 0:
+			break
+	return out

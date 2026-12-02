@@ -1,0 +1,34 @@
+Controls: settle 0 against settle 1, main dcdc6785, headless through tools/godot-run.sh. 2026-12-02. Script: settle-study.gd.txt (run from the tree's root).
+
+on 0.60 off 0.35 dead 0.25; 8000 flicks a cell, paired
+aim +-35 bias 50  ramp     R 2-6 : settle 1 100.00%   settle 0  99.92%   0 is worse by  0.08   (started 8000 / 8000, start tick 3.70 / 2.70)
+aim +-35 bias 50  straight N=2 : settle 1 100.00%   settle 0 100.00%   0 is worse by  0.00   (started 8000 / 8000, start tick 2.00 / 1.00)
+aim +-35 bias 50  straight N=3 : settle 1 100.00%   settle 0 100.00%   0 is worse by  0.00   (started 8000 / 8000, start tick 3.00 / 2.00)
+aim +-35 bias 50  straight N=4 : settle 1 100.00%   settle 0 100.00%   0 is worse by  0.00   (started 8000 / 8000, start tick 4.00 / 3.00)
+aim +-35 bias 50  curved   N=2 : settle 1 100.00%   settle 0 100.00%   0 is worse by  0.00   (started 8000 / 8000, start tick 2.00 / 1.00)
+aim +-35 bias 50  curved   N=3 : settle 1 100.00%   settle 0 100.00%   0 is worse by  0.00   (started 8000 / 8000, start tick 3.00 / 2.00)
+aim +-35 bias 50  curved   N=4 : settle 1 100.00%   settle 0 100.00%   0 is worse by  0.00   (started 8000 / 8000, start tick 4.00 / 3.00)
+aim +-35 bias 50  late     N=2 : settle 1 100.00%   settle 0 100.00%   0 is worse by  0.00   (started 8000 / 8000, start tick 2.00 / 1.00)
+aim +-35 bias 50  late     N=3 : settle 1 100.00%   settle 0  99.40%   0 is worse by  0.60   (started 8000 / 8000, start tick 3.00 / 2.00)   OVER
+aim +-35 bias 50  late     N=4 : settle 1 100.00%   settle 0  98.39%   0 is worse by  1.61   (started 8000 / 8000, start tick 4.00 / 3.00)   OVER
+aim +-40 bias 90  ramp     R 2-6 : settle 1 100.00%   settle 0  98.39%   0 is worse by  1.61   (started 8000 / 8000, start tick 3.70 / 2.70)   OVER
+aim +-40 bias 90  straight N=2 : settle 1 100.00%   settle 0 100.00%   0 is worse by  0.00   (started 8000 / 8000, start tick 2.00 / 1.00)
+aim +-40 bias 90  straight N=3 : settle 1 100.00%   settle 0 100.00%   0 is worse by  0.00   (started 8000 / 8000, start tick 3.00 / 2.00)
+aim +-40 bias 90  straight N=4 : settle 1 100.00%   settle 0 100.00%   0 is worse by  0.00   (started 8000 / 8000, start tick 4.00 / 3.00)
+aim +-40 bias 90  curved   N=2 : settle 1 100.00%   settle 0 100.00%   0 is worse by  0.00   (started 8000 / 8000, start tick 2.00 / 1.00)
+aim +-40 bias 90  curved   N=3 : settle 1 100.00%   settle 0  99.24%   0 is worse by  0.76   (started 8000 / 8000, start tick 3.00 / 2.00)   OVER
+aim +-40 bias 90  curved   N=4 : settle 1 100.00%   settle 0  98.29%   0 is worse by  1.71   (started 8000 / 8000, start tick 4.00 / 3.00)   OVER
+aim +-40 bias 90  late     N=2 : settle 1 100.00%   settle 0  99.55%   0 is worse by  0.45   (started 8000 / 8000, start tick 2.00 / 1.00)
+aim +-40 bias 90  late     N=3 : settle 1 100.00%   settle 0  94.70%   0 is worse by  5.30   (started 8000 / 8000, start tick 3.00 / 2.00)   OVER
+aim +-40 bias 90  late     N=4 : settle 1 100.00%   settle 0  91.33%   0 is worse by  8.67   (started 8000 / 8000, start tick 4.00 / 3.00)   OVER
+aim +-45 bias 120  ramp     R 2-6 : settle 1 100.00%   settle 0  96.05%   0 is worse by  3.95   (started 8000 / 8000, start tick 3.70 / 2.70)   OVER
+aim +-45 bias 120  straight N=2 : settle 1 100.00%   settle 0  99.86%   0 is worse by  0.14   (started 8000 / 8000, start tick 2.00 / 1.00)
+aim +-45 bias 120  straight N=3 : settle 1 100.00%   settle 0  99.33%   0 is worse by  0.67   (started 8000 / 8000, start tick 3.00 / 2.00)   OVER
+aim +-45 bias 120  straight N=4 : settle 1  99.96%   settle 0  99.10%   0 is worse by  0.86   (started 8000 / 8000, start tick 4.00 / 3.00)   OVER
+aim +-45 bias 120  curved   N=2 : settle 1 100.00%   settle 0  99.38%   0 is worse by  0.63   (started 8000 / 8000, start tick 2.00 / 1.00)   OVER
+aim +-45 bias 120  curved   N=3 : settle 1 100.00%   settle 0  96.09%   0 is worse by  3.91   (started 8000 / 8000, start tick 3.00 / 2.00)   OVER
+aim +-45 bias 120  curved   N=4 : settle 1 100.00%   settle 0  94.06%   0 is worse by  5.94   (started 8000 / 8000, start tick 4.00 / 3.00)   OVER
+aim +-45 bias 120  late     N=2 : settle 1 100.00%   settle 0  98.13%   0 is worse by  1.88   (started 8000 / 8000, start tick 2.00 / 1.00)   OVER
+aim +-45 bias 120  late     N=3 : settle 1 100.00%   settle 0  89.76%   0 is worse by 10.24   (started 8000 / 8000, start tick 3.00 / 2.00)   OVER
+aim +-45 bias 120  late     N=4 : settle 1 100.00%   settle 0  84.69%   0 is worse by 15.31   (started 8000 / 8000, start tick 4.00 / 3.00)   OVER
+cells 30, over 0.5 points: 16, worst gap 15.31
