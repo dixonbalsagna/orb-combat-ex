@@ -1,0 +1,20 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+well: tier 1 by form step (heft 100, 125, 150, 175): ["12.50 bh", "13.98 bh", "15.31 bh", "16.54 bh"]
+well: the snap's speed by tier (power 0, flat out 3500): [4000, 4373, 5464, 6827]
+well: AI against AI, 600 ticks, ticks the first slot stood in the rival's well: 600
+well: rest: two who let go at 10 bh are 2.50 bh apart after 31 s; the fastest draw was 69.4 a second (cap 107.5)
+well: rest: a light pressed at 8 bh, approach in hand 11 ticks, the defender drawn on 0, moved 0.0
+well: capped: a light pressed at 8 bh, approach in hand 10 ticks, the defender drawn on 10, moved 16.8
+FAIL  a snap capped, it misses, after a tap: his latch stays his (down 35 ticks), its point rush flies only in his approach (4 in it, 0 after), and both fall silent again (quiet 0 and 0 of 12)
+well: snap latch: capped, it misses: SNAP CAPPED fed, a point rush for 4 ticks of his approach and 0 after it, his latch down 35 ticks, quiet 0 and 0 after 30 still ticks
+FAIL  a snap capped, it's caught, after a tap: his latch stays his (down 93 ticks), its point rush flies only in his approach (1 in it, 0 after), and both fall silent again (quiet 0 and 0 of 12)
+well: snap latch: capped, it's caught: SNAP CAPPED fed, a point rush for 1 ticks of his approach and 0 after it, his latch down 93 ticks, quiet 0 and 0 after 30 still ticks
+FAIL  a snap committed by his dodge, after a tap: his latch stays his (down 44 ticks), its point rush flies only in his approach (13 in it, 0 after), and both fall silent again (quiet 0 and 0 of 12)
+well: snap latch: committed by his dodge: SNAP COMMITTED fed, a point rush for 13 ticks of his approach and 0 after it, his latch down 44 ticks, quiet 0 and 0 after 30 still ticks
+well: rest, AI against AI 1,200 ticks: 1200 ticks the first slot stood in the rival's well, 0 ticks someone was drawn
+well: capped, AI against AI 1,200 ticks: 1200 ticks the first slot stood in the rival's well, 152 ticks someone was drawn
+well: off, AI against AI 1,200 ticks: 1200 ticks the first slot stood in the rival's well, 0 ticks someone was drawn
+WELL: 3 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

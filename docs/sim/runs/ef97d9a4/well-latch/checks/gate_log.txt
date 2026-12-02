@@ -1,0 +1,17 @@
+well_check: exit 0 in 238 s; script errors 0
+well: snap latch: capped, it misses: SNAP CAPPED fed, a point rush for 4 ticks of his approach and 0 after it, his latch down 0 ticks, quiet 12 and 12 after 30 still ticks
+well: snap latch: capped, it's caught: SNAP CAPPED fed, a point rush for 1 ticks of his approach and 0 after it, his latch down 0 ticks, quiet 12 and 12 after 30 still ticks
+well: snap latch: committed by his dodge: SNAP COMMITTED fed, a point rush for 13 ticks of his approach and 0 after it, his latch down 0 ticks, quiet 12 and 12 after 30 still ticks
+WELL: 0 check(s) failed
+snap_rules_check: exit 0 in 46 s; script errors 0
+SNAP RULES: 0 check(s) failed
+well_check_neg: exit 1 in 247 s; script errors 0
+FAIL  a snap capped, it misses, after a tap: his latch stays his (down 35 ticks), its point rush flies only in his approach (4 in it, 0 after), and both fall silent again (quiet 0 and 0 of 12)
+FAIL  a snap capped, it's caught, after a tap: his latch stays his (down 93 ticks), its point rush flies only in his approach (1 in it, 0 after), and both fall silent again (quiet 0 and 0 of 12)
+FAIL  a snap committed by his dodge, after a tap: his latch stays his (down 44 ticks), its point rush flies only in his approach (13 in it, 0 after), and both fall silent again (quiet 0 and 0 of 12)
+WELL: 3 check(s) failed
+line restored
+determinism lint: exit 0; determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 
+parity: exit 0 in 1298 s; golden check passed gate: bash --script res://sim/core/tools/parity.gd: no SCRIPT ERROR lines 
+rows ok 89, FAIL 0
+wq gate done

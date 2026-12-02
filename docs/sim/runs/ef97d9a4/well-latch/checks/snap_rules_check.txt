@@ -1,0 +1,47 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    tier 1: a press at 15.0 bh in his well snaps at 4000 a second (floor 4000, flat out 3500): 15 ticks after its crouch (want 15)
+ok    tier 1: never more than maxStepBh a tick (the most 0.9 bh)
+ok    tier 1: a still rival is caught: the exchange starts
+ok    tier 4: a press at 15.0 bh in his well snaps at 6827 a second (floor 4000, flat out 6827): 9 ticks after its crouch (want 9)
+ok    tier 4: never more than maxStepBh a tick (the most 1.6 bh)
+ok    tier 4: a still rival is caught: the exchange starts
+ok    1.0 bh: the snap flies
+ok    a rival drifting 1.0 bh in its flight is caught (trackMax 1.5)
+ok    2.5 bh: the snap flies
+ok    a rival drifting 2.5 bh misses: no exchange, the feed's line, snap_miss "drift" on him (3.2 bh)
+ok    dodge: the snap flies
+ok    dodge pressed mid-flight (tick 14) commits the snap on that tick
+ok    dodge: committed, it follows him no more (its point stays)
+ok    lt: the snap flies
+ok    lt pressed mid-flight (tick 14) commits the snap on that tick
+ok    lt: committed, it follows him no more (its point stays)
+ok    held: the snap flies
+ok    LT held from before the snap is no slip: it still follows him
+ok    10 bh is inside his well (zone 0, well 12.5 bh)
+ok    with the stick at rest a press there reads the middle band
+ok    held away, a press there reads the far band
+ok    held away, the press is the far tap: a taunt, no approach starts
+ok    the rival taunts
+ok    against a taunting rival, held away: no meeting, the far kit
+ok    grabCharge on: a taunt from a press held away, held into a charge with the stick away, waits where he stands
+ok    grabCharge on: his well swells while he holds it (charge 20)
+ok    grabCharge on: the stick back at rest, the button still down: it flies in
+ok    grabCharge on: let go with the stick still away, it ends for nothing
+ok    grabCharge on: the stick at rest when the hold comes, it flies in (tick 6 of the hold)
+ok    grabCharge off: a taunt from a press held away, held into a charge with the stick away, waits where he stands
+ok    grabCharge off: his well swells while he holds it (charge 20)
+ok    grabCharge off: the stick back at rest, the button still down: it flies in
+ok    grabCharge off: let go with the stick still away, it ends for nothing
+ok    grabCharge off: the stick at rest when the hold comes, it flies in (tick 6 of the hold)
+ok    the same press with the stick at rest snaps
+ok    ... and with the stick toward him
+ok    the well off: the press's band is the band
+ok    the well off: the press held away at 10 bh is today's lunge
+ok    the well off: the snap's slots are never written (673 integers, the snap's start at 695)
+ok    the well's latch is his own before a knock-back
+ok    a knock-back sent (DirRecoil.knocked): no draw for him until his own next input
+ok    the old profiles' shove (DirLaunch.knockBack): the same
+SNAP RULES: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
