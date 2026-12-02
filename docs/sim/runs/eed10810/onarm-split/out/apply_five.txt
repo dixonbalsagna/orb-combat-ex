@@ -1,0 +1,5 @@
+landmark_swing: data/director/swing.json landmark.enabled false -> true
+beam_trial: data/director/interrupts.json beamPlays.space.enabled false -> true
+grab_charge: data/director/interrupts.json grabCharge.enabled false -> true
+ballistic_shots: data/fight/shots.json ballistic.enabled false -> true
+flee_rules: data/fight/vitals.json flee.enabled false -> true

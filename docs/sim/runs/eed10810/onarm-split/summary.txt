@@ -1,0 +1,40 @@
+pairs: 48 (off 48, on 48)
+match length, s                                off median  506.0 mean  499.2 | on median  585.1 mean  581.7 | on - off, mean  +82.6
+first brink (either fighter), s                off median  430.6 mean  429.5 | on median  513.2 mean  501.5 | on - off, mean  +71.9
+the loser's first brink, s                     off median  440.9 mean  440.6 | on median  524.0 mean  518.1 | on - off, mean  +77.5
+
+seconds before the first brink, by what is happening (a match, mean):
+  struggle   off   26.8   on    8.7   on - off  -18.1
+  beam       off    7.6   on   12.5   on - off   +5.0
+  grab       off   15.9   on    9.2   on - off   -6.6
+  back       off    0.0   on   14.7   on - off  +14.7
+  running    off   64.7   on   95.3   on - off  +30.6
+  exchange   off  229.6   on  251.6   on - off  +22.0
+  apart      off  143.2   on  170.9   on - off  +27.7
+  all        off  487.8   on  563.1   on - off  +75.3   (= the first brink's mean difference)
+
+over the whole match, by what is happening (a match, mean):
+  struggle   off   39.9   on   18.8   on - off  -21.1
+  beam       off   11.7   on   22.8   on - off  +11.1
+  grab       off   19.1   on   10.8   on - off   -8.4
+  back       off    0.0   on   14.8   on - off  +14.8
+  running    off   73.2   on  101.4   on - off  +28.2
+  exchange   off  255.2   on  282.5   on - off  +27.3
+  apart      off  171.5   on  207.4   on - off  +35.9
+
+wear before each fighter's own first brink, by source (both fighters; a match, mean): damage, wear; and wear a minute of that time
+  light/brawl                damage off    8253 on    7850 | wear off 2437589 on 2589628 (on - off +152038) | a minute off 163018.9 on 149859.6
+  medium/brawl               damage off    2705 on    2651 | wear off  805853 on  890347 (on - off  +84494) | a minute off 53893.1 on 51523.6
+  heavy/brawl                damage off    2519 on    2494 | wear off  756392 on  823176 (on - off  +66784) | a minute off 50585.3 on 47636.5
+  blast                      damage off    1627 on    1708 | wear off  429192 on  505584 (on - off  +76392) | a minute off 28703.1 on 29257.7
+  beam                       damage off    1101 on    1085 | wear off  359309 on  414406 (on - off  +55097) | a minute off 24029.5 on 23981.3
+  blast/brawl_light          damage off     821 on     792 | wear off  242111 on  263292 (on - off  +21181) | a minute off 16191.7 on 15236.5
+  impact                     damage off     642 on     879 | wear off  190281 on  289490 (on - off  +99209) | a minute off 12725.4 on 16752.5
+  heavy                      damage off     552 on     798 | wear off  168418 on  264641 (on - off  +96223) | a minute off 11263.3 on 15314.6
+  guard/brawl                damage off     713 on     783 | wear off  108169 on  126468 (on - off  +18299) | a minute off 7234.0 on 7318.6
+  light                      damage off     241 on     368 | wear off   70858 on  119329 (on - off  +48471) | a minute off 4738.8 on 6905.5
+  guard                      damage off     266 on     276 | wear off   48846 on   62908 (on - off  +14062) | a minute off 3266.7 on 3640.4
+  guard_break                damage off      54 on      84 | wear off   17287 on   26843 (on - off   +9556) | a minute off 1156.1 on 1553.4
+  blast/brawl_medium         damage off       8 on      18 | wear off    2691 on    6181 (on - off   +3490) | a minute off  180.0 on  357.7
+  all                        wear off 5636996 on 6382293; both fighters' minutes before their brinks off 15.0 on 17.3; wear a minute off 376985.8 on 369337.9
+  unknown wear (a rise with no damage event): off 0 on 6533; faded: off 1963826 on 2718144
