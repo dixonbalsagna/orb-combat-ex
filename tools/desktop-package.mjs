@@ -2,7 +2,8 @@
 //
 //   node tools/desktop-package.mjs text   --platform windows|linux|macos --out <dir> [--build-info <build_info.json>]
 //        writes README.txt and NOTICES.txt into <dir>: the flashing notice and the AI line word for word from the site's active notice file (tools/site.json interim.notice), how to run
-//        the package, and the engine's licence text (tools/site-licences.json, the same text the web build's About page carries). A draft notice is refused, as build-site.mjs refuses it.
+//        the package, and the engine's licence text (tools/site-licences.json, the same text the web build's About page carries). A draft notice is refused, as build-site.mjs refuses it. The PRIVACY section
+//        holds Legal's privacy line and the log-files paragraph (RL-342); --private --net adds the network paragraph, for a build of Orb's that packs net.
 //   node tools/desktop-package.mjs lock   --root <exported tree>
 //        sets lock_reduce_flashing true in <root>/ui/data/features.json, the same one-word edit the site's export makes (tools/site-pin.mjs, Legal RL-156): the interim's terms hold for a
 //        download too. It edits a checkout in place, so it runs only on a CI checkout (GITHUB_ACTIONS=true) or on a root that is not this repository.
@@ -99,6 +100,10 @@ export function fillChannel(t, channel) {
 export const WINDOWS_WARN = 'Windows or your antivirus may warn you because the file is not signed with a publisher certificate. If you do not trust the file, do not run it. The commit it was built from is named at the top of this file.';
 export const XATTR_LEAD = 'Or, from Terminal, remove the download flag from this app only:';
 export const PRIVACY = 'This game has no accounts and does not collect or send any personal data. It saves your settings on your computer. Your operating system or antivirus may check the file on its own.';
+// Legal's RL-342 (docs/legal/page-fixed-lines.md, addendum 2026-12-02), word for word: every desktop build adds the first as the PRIVACY section's second paragraph; a build that packs the network (Orb's and
+// Orb 2's only; never a testers' package, RL-339) adds the second as its third, and never shows the first two without it.
+export const LOG_FILES = 'The game also keeps log files on your computer. When you save a report or a match, or after a run that did not close properly, it puts saved matches and copies of its logs in a report folder there. None of these files is sent anywhere unless you send it.';
+export const NETWORK = 'This copy can also connect to one other PC on your own home network, only after you choose Play over a network. The two games send each other the match setup, your button presses and checks that they still agree. No names or files are sent, and nothing goes to the internet. If the two games stop agreeing, a report is saved by itself. If Windows asks, allow private networks only; the note that came with the game says how to remove that permission.';
 export const NO_ASSURANCE = ['safe', 'tested', 'verified', 'virus-free', 'compliant'];
 
 const RUN = {
@@ -133,6 +138,7 @@ const PLATFORM_LABEL = { windows: 'Windows x86_64', linux: 'Linux x86_64', macos
 /** README.txt for a platform. `info` is build_info.json ({commit, date}). Pure. */
 export function readmeText(platform, notice, info, opts = {}) {
   if (!PLATFORMS.includes(platform)) throw new Error(`platform "${platform}" is not one of ${PLATFORMS.join(', ')}`);
+  if (opts.net && (!opts.private || notice.tester)) throw new Error("only an owner-private package may say it connects to another PC: a testers' package may not pack the network (RL-339)");
   const g = notice.gate;
   const lines = [
     `${notice.title || 'Orb Combat EX (working title)'}`,
@@ -150,6 +156,8 @@ export function readmeText(platform, notice, info, opts = {}) {
     ...(notice.tester ? notice.tester.slice(0, 2).flatMap((x) => [x.h.toUpperCase(), x.p, '']) : []),
     'PRIVACY',
     PRIVACY,
+    LOG_FILES,
+    ...(opts.net ? [NETWORK] : []),
     '',
     ...(notice.tester ? notice.tester.slice(2).flatMap((x) => [x.h.toUpperCase(), x.p, '']) : []),
     ...RUN[platform],
@@ -487,6 +495,7 @@ export function verifyDir(platform, dir, o = {}) {
     // Legal's RL-204 words, word for word, and the one sentence that must be gone
     const NL = String.fromCharCode(10);
     if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}`) || r.indexOf(`PRIVACY${NL}`) < r.indexOf('HOW THIS GAME WAS MADE')) out.push("README.txt does not carry Legal's PRIVACY section word for word after HOW THIS GAME WAS MADE (RL-204)");
+    if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}${LOG_FILES}${NL}`)) out.push("README.txt does not carry Legal's log-files paragraph word for word as the PRIVACY section's second paragraph (RL-342)");
     if (platform === 'windows' && !r.includes(WINDOWS_WARN)) out.push("README.txt does not carry Legal's Windows warning sentences word for word (RL-204)");
     if (/exactly what the project built/i.test(r)) out.push('README.txt still says "exactly what the project built", an assurance Legal removed (RL-204)');
     if (platform === 'macos' && !r.includes(XATTR_LEAD)) out.push(`README.txt does not carry Legal's lead-in to the xattr step: "${XATTR_LEAD}" (RL-204)`);
@@ -547,7 +556,11 @@ export function verifyDir(platform, dir, o = {}) {
     const b = readFileSync(lockHolder).toString('latin1');
     // the privacy line is true only while the build makes no network connection (RL-204 condition 1): no net/ script is in the package, so no host, join or spectate path exists in it
     if (!/res:[/][/](ui|render|sim)[/]/.test(b)) out.push("the package's file list could not be read (no res://ui, render or sim path in it), so the check that no online-play script is packed proves nothing");
-    else if (b.includes('res://net/')) out.push('the package carries scripts from res://net/ (online play): the privacy line says the game makes no network connection, so net/ must stay out of the export (exclude_filter "net/*")');
+    // RL-342: the network paragraph is in the README exactly when the program packs the network, and then as the third paragraph
+    const said = has('README.txt') ? readFileSync(join(dir, 'README.txt'), 'utf8') : '';
+    if (b.includes('res://net/') && !said.includes(`${LOG_FILES}\n${NETWORK}\n`)) out.push("the package packs the network, and README.txt does not carry Legal's network paragraph after the log-files paragraph (RL-342)");
+    if (!b.includes('res://net/') && said.includes(NETWORK)) out.push('README.txt says this copy can connect to another PC, but the program holds no network (RL-342)');
+    if (b.includes('res://net/')) out.push('the package carries scripts from res://net/ (online play): the privacy line says the game makes no network connection, so net/ must stay out of the export (exclude_filter "net/*")');
     // RL-196's build-time fix: the capture hook is a feature of the measurement export only
     if (/"capture_hook"\s*:\s*true/.test(b)) out.push('the package carries features.capture_hook true: the capture hook (and window.__flashcap) would be attachable in it (RL-196)');
   }
@@ -600,7 +613,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       // both refusals come before any file is written: a draft notice, then a report channel that is missing or still the placeholder
       const words = testers ? fillChannel(activeNotice(HERE, TESTER_NOTICE), readChannel(opt('--channel-file') ? resolve(opt('--channel-file')) : undefined)) : activeNotice(HERE, opt('--notice') || null);
       mkdirSync(out, { recursive: true });
-      writeFileSync(join(out, 'README.txt'), readmeText(platform, words, info, { private: args.includes('--private') }));
+      writeFileSync(join(out, 'README.txt'), readmeText(platform, words, info, { private: args.includes('--private'), net: args.includes('--net') }));
       // other people's code that the tree being packaged holds (the tree is the one build_info.json was written in)
       const root = existsSync(join(dirname(infoFile), 'render')) ? dirname(infoFile) : REPO;
       const found = inTree(root);

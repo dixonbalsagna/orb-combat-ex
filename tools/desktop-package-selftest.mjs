@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
-import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, routeProblems, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, NO_ASSURANCE } from './desktop-package.mjs';
+import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, routeProblems, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE } from './desktop-package.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -34,6 +34,17 @@ try {
   check('no README line promises a thing the build does not do (nothing about signing certificates costing money, no "coming soon")', ['windows', 'linux', 'macos'].every((p) => !/costs money|coming soon|will be fixed/i.test(readmeText(p, notice, info))));
   const n = noticesText(lic);
   check('NOTICES.txt carries the Godot licence and copyright, the Open Sans licence and the other components\' licence texts', /Juan Linietsky/.test(n) && /MIT License/.test(n) && /SIL Open Font License/.test(n) && n.includes(lic.licenses['BSD-3-clause'] || '') && n.length > 50000, `${n.length} bytes`);
+  // Legal's RL-342: the log-files paragraph in every desktop README, the network paragraph only where the network is packed
+  {
+    const page = readFileSync(join(here, '..', 'docs', 'legal', 'page-fixed-lines.md'), 'utf8').split(String.fromCharCode(13)).join('');
+    check("RL-342: both paragraphs are Legal's, word for word (docs/legal/page-fixed-lines.md)", page.includes(`  > ${LOG_FILES}\n`) && page.includes(`  > ${NETWORK}\n`));
+    for (const p of ['windows', 'linux', 'macos']) {
+      const plain = readmeText(p, notice, info), own = readmeText(p, notice, info, { private: true, net: true });
+      check(`${p}: the log-files paragraph is the PRIVACY section's second, and a build with no network says nothing of one`, plain.includes(`PRIVACY\n${PRIVACY}\n${LOG_FILES}\n\n`) && !plain.includes(NETWORK));
+      check(`${p}: an owner's build that packs the network carries the network paragraph as the third, never the two without it`, own.includes(`PRIVACY\n${PRIVACY}\n${LOG_FILES}\n${NETWORK}\n\n`));
+    }
+    check('the network paragraph is refused for a package that is not owner-private', (() => { try { readmeText('windows', notice, info, { net: true }); return false; } catch (e) { return /RL-339/.test(e.message); } })());
+  }
   check('NOTICES.txt without licence data is refused', (() => { try { noticesText({}); return false; } catch { return true; } })());
   // a draft notice is refused
   {
@@ -190,6 +201,14 @@ try {
     const inApp = (f) => `Orb Combat EX.app/Contents/${f}`;
     check('macos: an override.cfg, a second pack, a script or a library inside the app is refused', has(V('macos', mac({ files: [inApp('Resources/override.cfg')] })), /override\.cfg is in the app but not part of it/) && has(V('macos', mac({ files: [inApp('Resources/extra.pck')] })), /extra\.pck is in the app/) && has(V('macos', mac({ files: [inApp('Resources/mod.gd')] })), /mod\.gd is in the app/) && has(V('macos', mac({ files: [inApp('MacOS/helper.dylib')] })), /helper\.dylib is in the app/));
     check('macos: any file beside the app is refused, and the app\'s own parts (icons, signature, Info.plist, its pack) are not', has(V('macos', mac({ files: ['notes.txt'] })), /notes\.txt is in the package folder but not in its manifest/) && has(V('macos', mac({ files: ['override.cfg'] })), /override\.cfg is in the package folder/) && !has(V('macos', mac({ files: [inApp('Resources/icon.icns'), inApp('PkgInfo')] })), /manifest|not part of it/));
+  }
+  {
+    // RL-342 against the package: a README without the log-files paragraph, a network paragraph with no network, and a packed network without it
+    const NL = String.fromCharCode(10);
+    const without = readmeText('windows', notice, info).replace(`${LOG_FILES}${NL}`, '');
+    check('windows: a README without the log-files paragraph is refused (RL-342)', has(V('windows', winLike('windows', { readme: without })), /log-files paragraph/));
+    check('windows: a README that speaks of a network the program does not hold is refused', has(V('windows', winLike('windows', { readme: readmeText('windows', notice, info, { private: true, net: true }) }), { private: true }), /holds no network/));
+    check('windows: a packed network with no network paragraph is refused for that too', has(V('windows', winLike('windows', { extra: 'res://net/session.gd' })), /does not carry Legal's network paragraph/));
   }
   check('macos: a missing executable is found', has(V('macos', mac({ noExe: true })), /MacOS\/Orb Combat EX is missing/));
   check('macos: a missing pck is found', has(V('macos', mac({ noPck: true })), /\.pck is missing/));
