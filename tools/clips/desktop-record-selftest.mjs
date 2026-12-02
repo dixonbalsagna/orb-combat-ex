@@ -1,0 +1,52 @@
+// Self-test of tools/clips/desktop-record.mjs and of the workflow that uses it: the numbers of a made-up recording, nothing but the record written, and the workflow uploading nothing else.
+//   node tools/clips/desktop-record-selftest.mjs
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { makeRecord, measure, pngSize, recordText } from './desktop-record.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, '..', '..');
+let ran = 0, failed = 0;
+const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`FAIL ${name}${extra ? ': ' + extra : ''}`); } };
+
+const png = (w, h, tail) => { const b = Buffer.alloc(24); b.writeUInt32BE(0x89504e47, 0); b.writeUInt32BE(0x0d0a1a0a, 4); b.writeUInt32BE(13, 8); b.write('IHDR', 12, 'latin1'); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return Buffer.concat([b, Buffer.from(tail)]); };
+const tmp = mkdtempSync(join(tmpdir(), 'dcap-'));
+try {
+  const fr = join(tmp, 'frames'), out = join(tmp, 'out'), prog = join(tmp, 'game');
+  mkdirSync(fr);
+  writeFileSync(prog, 'program bytes');
+  writeFileSync(join(fr, 'frame00000000.png'), png(1152, 648, 'a'));
+  writeFileSync(join(fr, 'frame00000001.png'), png(1152, 648, 'b'));
+  writeFileSync(join(fr, 'frame.wav'), 'sound');
+  check('a PNG\'s size is read from its head, and another file gives none', JSON.stringify(pngSize(png(640, 360, 'x'))) === '{"w":640,"h":360}' && pngSize(Buffer.from('not a picture at all, really')) === null);
+  const m = measure(fr);
+  check('the frames are counted (not the sound), with their size and bytes', m.frames === 2 && m.sizes.join() === '1152x648' && m.bytes === 50 && /^[0-9a-f]{64}$/.test(m.sha256));
+  writeFileSync(join(fr, 'frame00000001.png'), png(1152, 648, 'c'));
+  check('the checksum over the frames changes when one frame changes', measure(fr).sha256 !== m.sha256);
+  const r = makeRecord({ frames: fr, program: prog, commit: 'abc1234', asked: 2, bench: 'gameplay hash at tick 9: aa', motion: 'moves' });
+  const t = recordText(r);
+  check('the record holds the commit, the count, the size, both checksums, and says nothing was kept', r.recorded && t.includes('2 frames (asked 2) at 1152x648') && t.includes('Commit abc1234') && t.includes(r.program.sha256) && t.includes(r.recording.sha256) && /No frame, clip or program was kept/.test(t) && !/frame\d/.test(JSON.stringify(r)));
+  const C = (...a) => spawnSync(process.execPath, [join(HERE, 'desktop-record.mjs'), ...a], { encoding: 'utf8', timeout: 60000 });
+  const ok = C('--frames', fr, '--program', prog, '--commit', 'abc1234', '--asked', '2', '--out', out);
+  check('the command writes record.json and record.md and nothing else', ok.status === 0 && readdirSync(out).sort().join() === 'record.json,record.md', ok.stderr);
+  const none = join(tmp, 'none');
+  mkdirSync(none);
+  const no = C('--frames', none, '--program', prog, '--commit', 'abc1234', '--asked', '2', '--out', join(tmp, 'out2'));
+  check('no frame recorded is the finding: exit 1, and the record says so', no.status === 1 && readFileSync(join(tmp, 'out2', 'record.md'), 'utf8').includes('recorded NO frame'));
+  check('an output folder that is the frames folder is refused', C('--frames', fr, '--program', prog, '--commit', 'a', '--asked', '1', '--out', fr).status === 2);
+
+  const yml = readFileSync(join(ROOT, '.github', 'workflows', 'desktop-capture.yml'), 'utf8').split(String.fromCharCode(13)).join('');
+  const up = yml.slice(yml.indexOf('actions/upload-artifact'));
+  const paths = (/path: \|\n((?:\s{12}.*\n)+)/.exec(up) || [])[1] || '';
+  check('the workflow is started by hand only', /\non:\n {2}workflow_dispatch:/.test(yml) && !/\n {2}(push|pull_request|schedule):/.test(yml));
+  check('the one upload takes record.json and record.md and nothing else', (yml.match(/upload-artifact/g) || []).length === 1 && paths.trim().split('\n').map((l) => l.trim()).join() === '${{ runner.temp }}/record/record.json,${{ runner.temp }}/record/record.md', paths);
+  check('the program records on a hidden display with the movie writer, with its data in the runner\'s temporary folder', /Xvfb :99/.test(yml) && /--write-movie "\$\{RUNNER_TEMP\}\/frames\/frame\.png"/.test(yml) && /XDG_DATA_HOME="\$\{RUNNER_TEMP\}/.test(yml) && /--bench/.test(yml));
+  check('the package is locked and its routes checked before it is exported', yml.indexOf('desktop-package.mjs lock') > 0 && yml.indexOf('desktop-package.mjs routes') < yml.indexOf('--export-release'));
+} finally {
+  rmSync(tmp, { recursive: true, force: true });
+}
+console.log(failed ? `desktop record self-test FAILED: ${failed} of ${ran}` : `desktop record self-test ok: ${ran} checks`);
+process.exit(failed ? 1 : 0);

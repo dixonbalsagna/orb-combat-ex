@@ -1,0 +1,111 @@
+# Does the exported desktop program record itself? (Tools, 2026-12-01; docs/marketing/pending/desktop-capture/; docs/tools/desktop-capture.md.)
+# By hand only. It exports the Linux program of a commit with Reduce flashing locked, lets it play its own computer-against-computer match on a hidden display, with the engine's movie writer, and keeps
+# A RECORD ONLY: frame count, size in pixels, checksums, the commit. No frame, clip, sound or program is kept: the recording shows fighters, and a public repository's artifacts can be downloaded by others.
+name: Desktop capture (record only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit, branch or tag (empty: the commit this workflow was started on)'
+        required: false
+        default: ''
+      frames:
+        description: 'Frames to record, 60 a second (600 to 3600)'
+        required: false
+        default: '1800'
+      seed:
+        description: 'The match seed'
+        required: false
+        default: '12345'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  capture:
+    name: The Linux program records its own match
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      FRAMES: ${{ inputs.frames || '1800' }}
+      SEED: ${{ inputs.seed || '12345' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+        with:
+          linux-templates: 'true'
+      - name: Refuse a run that could not mean anything
+        run: |
+          [[ "${FRAMES}" =~ ^[0-9]+$ ]] && [ "${FRAMES}" -ge 600 ] && [ "${FRAMES}" -le 3600 ] || { echo "frames must be a number from 600 to 3600"; exit 1; }
+          [[ "${SEED}" =~ ^[0-9]+$ ]] || { echo "seed must be a number"; exit 1; }
+      - name: Lock Reduce flashing on and check the routes (as the package is made)
+        run: |
+          node tools/desktop-package.mjs lock --root "${GITHUB_WORKSPACE}"
+          node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --no-testers
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Write build_info.json
+        run: node tools/write-build-info.mjs --commit "$(git rev-parse HEAD)"
+      - name: Export Linux (release, pck embedded)
+        run: |
+          mkdir -p "${RUNNER_TEMP}/export" "${RUNNER_TEMP}/frames" "${RUNNER_TEMP}/record"
+          "$GODOT" --headless --path . --export-release "Linux" "${RUNNER_TEMP}/export/orb-combat-ex.x86_64"
+          chmod +x "${RUNNER_TEMP}/export/orb-combat-ex.x86_64"
+      - name: The program's headless test prints its result
+        run: |
+          cd "${RUNNER_TEMP}/export"
+          XDG_DATA_HOME="${RUNNER_TEMP}/data-bench" ./orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames=2400 --bench > "${RUNNER_TEMP}/bench.txt" 2>&1
+          grep -m1 '^gameplay hash at tick' "${RUNNER_TEMP}/bench.txt"
+      - name: A hidden display and the software GL it needs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0
+      - name: The program plays its own match and records it (nothing is pressed)
+        run: |
+          Xvfb :99 -screen 0 1920x1200x24 > "${RUNNER_TEMP}/xvfb.txt" 2>&1 &
+          xpid=$!
+          sleep 3
+          cd "${RUNNER_TEMP}/export"
+          start=$(date +%s)
+          code=0
+          DISPLAY=:99 XDG_DATA_HOME="${RUNNER_TEMP}/data-movie" XDG_CONFIG_HOME="${RUNNER_TEMP}/config-movie" timeout 5400 ./orb-combat-ex.x86_64 --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy --write-movie "${RUNNER_TEMP}/frames/frame.png" --fixed-fps 60 -- --seed="${SEED}" --frames="${FRAMES}" --bench > "${RUNNER_TEMP}/game.txt" 2>&1 || code=$?
+          kill "${xpid}" 2>/dev/null || true
+          echo "the program ended with ${code} after $(( $(date +%s) - start )) s"
+          grep -m3 -E 'Movie Maker|Done recording|ERROR' "${RUNNER_TEMP}/game.txt" || true
+          tail -n 12 "${RUNNER_TEMP}/game.txt"
+      - name: Does the picture move (a still screen would record too)
+        run: |
+          code=0
+          node tools/flash/motion.mjs "${RUNNER_TEMP}/frames" > "${RUNNER_TEMP}/motion.txt" 2>&1 || code=$?
+          cat "${RUNNER_TEMP}/motion.txt"
+          echo "${code}" > "${RUNNER_TEMP}/motion.code"
+      - name: The record, and nothing else
+        if: always()
+        run: |
+          motion="not measured"
+          if [ -f "${RUNNER_TEMP}/motion.code" ]; then
+            case "$(cat "${RUNNER_TEMP}/motion.code")" in 0) motion="yes";; 1) motion="NO, a still or near-still recording";; *) motion="the frames could not be read";; esac
+          fi
+          node tools/clips/desktop-record.mjs --frames "${RUNNER_TEMP}/frames" --program "${RUNNER_TEMP}/export/orb-combat-ex.x86_64" --commit "$(git rev-parse HEAD)" --asked "${FRAMES}" --out "${RUNNER_TEMP}/record" --bench "$(grep -m1 '^gameplay hash at tick' "${RUNNER_TEMP}/bench.txt" || echo 'none')" --motion "${motion}; seed ${SEED}"
+          cat "${RUNNER_TEMP}/record/record.md" >> "$GITHUB_STEP_SUMMARY"
+          test "${motion}" = "yes"
+      - name: Keep the record only (no frame, clip, sound or program)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: desktop-capture-record
+          path: |
+            ${{ runner.temp }}/record/record.json
+            ${{ runner.temp }}/record/record.md
+          retention-days: 14
