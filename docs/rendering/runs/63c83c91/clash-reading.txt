@@ -1,0 +1,19 @@
+# The first clash, timed in the EP's quiet slot (Rendering, 2026-12-02 06:37-06:42): A-RENDER-08's clash half with both of Rendering's parks.
+# iw = main 63c83c91 + warm-clash-meteor (c1d60cd7); ifw = iw + inset-first-sweep (f1777004). Both with Performance's scratch hook-perf and hook-evlog.
+# Web exports; Performance's docs/perf/tools/frame-bench.mjs --scene clash --reduced --ticks 300 --mark beam_outcome (the frames from 2 before the
+# clash's outcome to 10 after); RTX 5070 Ti through ANGLE; a fresh profile each run, below-normal priority, one browser at a time.
+# Load checked first: CPU 3-8%, 0 Godot, 0 capture browsers. All 4 runs valid by the load rule (before 5-19%). Order: iw, ifw, then ifw, iw.
+
+#            median  clash frame (view)  frame before  the pair  2 medians + 4  over   | frame after  median of the 10 after
+# iw   1     20.3    79.1 (63.3)         32.3          111.4     44.6           +66.8  | 17.4         28.2
+# iw   2     19.2    72.5 (57.5)         29.1          101.6     42.4           +59.2  | 25.1         25.0
+# ifw  1     20.2    23.0 (19.8)         30.4          53.4      44.4           +9.0   | 31.6         30.9
+# ifw  2     19.4    22.5 (19.3)         29.0          51.5      42.8           +8.7   | 31.4         27.8
+# (ms; the clash frame is tick 140 by the bench's count, the frame of beam_outcome and banner)
+
+# Read: with inset-first-sweep the clash frame's view work falls from 57-63 ms to 19-20 ms and the frame from 72-79 to 22.5-23.0 ms, below the frames
+# after it and inside one median plus 4 ms (23.4-24.2). Paired with the frame before it, it is about 9 ms over two medians plus 4. That frame is
+# 29-32 ms in every build, with or without either patch: the scene's struggle, not a first use. Ordinary pairs just after the clash are over too.
+# Ticks 141-145: iw1 17.4 31.3 31.1 31.0 27.9; iw2 25.1 27.5 19.9 31.8 21.4; ifw1 31.6 31.5 31.1 30.9 30.9; ifw2 31.4 45.7 28.1 19.5 27.8.
+# The 45.7 ms frame at 142 came in one round of four (ifw2). An earlier run of a build without inset-first-sweep (f5649140 + warm-clash-meteor and the
+# view-timer hooks, invalid by load; clash-tick-view.txt) had a 52 ms frame at the same tick. Not read yet.

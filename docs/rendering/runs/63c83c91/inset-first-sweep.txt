@@ -1,0 +1,27 @@
+# inset-first-sweep (Rendering, 2026-12-02 05:38-): Camera's strip sweeps its buildings by its view cap from its first frame. Park
+# docs/rendering/pending/inset-first-sweep/ (inset-first-sweep.patch, 59 lines, sha1 f1777004, render/core/pane_world.gd; applies on main 63c83c91).
+# Trees: isb = main 63c83c91 (git archive HEAD); isf = isb + the patch. isbp / isfp = the same with Performance's scratch hooks hook-perf, hook-evlog,
+# a scratch copy of hook-viewtimers (main's frame step now has the refusals line) and Rendering's scratch see_more count and branch probes.
+
+## The first sweep's count: frame-bench (a scratch copy keeping the view timers and the first row whose pv has sm.n) --scene clash --reduced
+#                                               isbp (main)          isfp (+ the patch)
+# the strip's first frame (beam_outcome, ~141)  sweep with no cap    sweep by the cap
+#   sm.cap (the tile ground's cap pieces)       0                    6
+#   sm.len (the frustum's span, units)          107,563.64           - (the cap)
+#   sm.n (buildings visited)                    2,416                141
+#   sm.visit                                    56.3 ms              0.6 ms
+#   rv.inset.render                             64.2 ms              9.0 ms
+#   the frame's view time                       86.5 ms              32.7 ms
+#   the frame                                   1,867.8 ms           2,177.7 ms       (main has no warm-clash-meteor: the clash shaders compile here)
+# the next frame                                141 by the cap, 0.3  141 by the cap, 0.5
+# load before/during/after (all %)              52/59/65             50/55/75         INVALID by load (other sessions); counts don't depend on it
+
+## The picture: tools/flash/capture-web.mjs, clash, --reduced, --skip 100 --ticks 50 (ticks 101-150 drawn), plain exports of isb and isf.
+# 50 of 50 frames: 0 pixels over 24 (scratch fpair.py). The strip opens at frame 41 (tick 141; frame 40 has none).
+# img/strip-first-frame.png: the strip's corner of frame 41 (x 820-1080, y 110-330), both builds; no fighters. The whole frames stay in scratch.
+
+## Gates: rg1.sh on isf (docs/ep/gate/render-gates.sh's 25 runs one at a time, a fresh data folder, then VFX's effects_check).
+# seam_sweep to determinism_intro (10) exit 0 before the EP's quiet window (stopped by PID at cue_check); cue_check to feet_check_big (14), validate and
+# effects_check exit 0 after it (06:43-07:20, a fresh data folder). All 25 of the set and effects_check: exit 0; 0 SHADER or SCRIPT ERROR in the logs.
+
+## The clash timed with warm-clash-meteor, in the EP's quiet slot: clash-reading.txt (this folder).
