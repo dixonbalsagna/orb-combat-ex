@@ -1,0 +1,30 @@
+# whole-building-near (Rendering, 2026-12-01): the near-line rule judges a building once. Park docs/rendering/pending/whole-building-near/
+# (whole-building-near.patch, 48 lines, sha1 dd8e269a, on main 7758769a). Verdict: the floating cube and slab are gone, a lowered house keeps its
+# roof in a swing, collapse reads the same in both modes, and the render gates pass 25 of 25.
+
+## Headless
+# Main 7758769a + the patch alone: import 0 script errors; golden.json byte-identical with and without (both re-made); render gates 25 of 25 exit 0,
+# 0 shader errors. Web exports clean (0 errors) with and without, and with World's far-streets.diff (sha1 751e4433).
+# A headless Godot keeps no MultiMesh data (a bare test: an empty buffer, every read the default), so the parts' data was not proven headless.
+
+## Collapse, run-pixels worst of 4 (main 7758769a without | with), captured 17:13-17:20, one browser, nothing else capturing
+# collapse-normal:  PASS primary 2, area-15% 2, two-second 1   |  PASS 2, 2, 1
+# collapse-reduced: PASS primary 1.5, area-15% 1.5, two-second 1 |  PASS 1.5, 1.5, 1
+# 121 to 129 of 300 frames differ (both sizes, both modes), at most 0.8 % of the frame (reduced, tick 216: a lowered building's dark low base sits along
+# the house's wall, not as a wedge in the street; nothing floats either way).
+
+## The stills: scratch capture-hook scenes (render/tools/flash_capture.gd in scratch trees only), stepped one tick a frame, so each pair is one tick
+## of one match; both fighters human, idle, held each tick. Captured 17:23-17:29, one browser. Reduce flashing on, 1280x720.
+# wnspot (planet 3 touch 3, far-streets, held at x 62,900, 1,000 up), tick 80: BEFORE a grey slab hangs in the air behind the fighters (both panes);
+#   AFTER it is gone. The frames differ only in the slab's box (253,433)-(1096,528).
+# wnspot2 (the same, 3,700 up), tick 80: BEFORE a large grey cube in the night sky (B1175's upper crown); AFTER gone. They differ only in its box.
+# wnswing (planet 7 touch 3, main, held at x 57,300, 150 up, a 40-degree chase swing asked from tick 120): 173 of 240 frames differ, ticks 5 to 177.
+#   At rest (tick 60) the first-ring houses that came down unevenly (runs/a40fcf09) differ in their lintel and roof lines; mid-swing (tick 150, 3 %
+#   of the frame at most) the house at the lower left comes down with its roof on it, where BEFORE it came down as a bare box without its roof.
+#   Nothing floats in either.
+# Fighter-free crops (with the park): pending/whole-building-near/img/ cube-, slab- and roof- before-after. Whole frames (they show fighters):
+# docs/rendering/img/sizes/whole-building-near/ (git-ignored).
+
+## Not used
+# The first slot's posed stills (a page poser holding the fighters each drawn frame): the spot ones caught the loading screen at 40 s, and the swing
+# ones are not pairs (the poser is per frame, not per tick, so the two builds played different fights). No verdict was taken from them.
