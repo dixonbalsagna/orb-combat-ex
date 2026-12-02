@@ -1,6 +1,6 @@
 # Snap rules: the spec for when the well reaches main
 
-Encounter, 2026-12-01. This is paper only. The EP's call: no park on the S2 scratch patches (`docs/sim/s2/s2-core*.patch` and `docs/director/s2/s2-dir.patch`, on 4c284b84, "never to land"). This page names the hooks snap-rules needs and the rows that prove it, so it can be one park once the well is on main.
+Encounter, 2026-12-01. This is paper only. The well is coming to main behind a switch: Simulation is building SimWell and well.json with the trial arms (the EP, 2026-12-01). Encounter's snap and snap-rules go on top once Simulation's API note is out, and are built when Simulation parks the well. Nothing is parked on the S2 scratch patches (`docs/sim/s2/s2-core*.patch` and `docs/director/s2/s2-dir.patch`, on 4c284b84, "never to land"). Game Design answered this page's three questions on 2026-12-01 (committed in `gravity-well-reading.md`), and they are written in below.
 
 The rulings are Game Design's, from `docs/design/gravity-well-reading.md`, section "Research's three questions" (2026-12-01).
 - **Golden** marks a change that moves the sim and goes in a golden window.
@@ -25,8 +25,8 @@ Snap-rules changes three things.
 
 ### 1. The snap follows at most `trackMax`, and a slip commits it (golden)
 
-- **Data:** `well.json` `snap.trackMax`, 1.5 body heights (G).
-  - It's a new key, so it needs a Tools line in `fight-well.schema.json` (a number of at least 0) and a fixture case. That lands with the park, or before it.
+- **Data:** `well.json` `snap.trackMax`, 1.5 body heights (G, golden), and `snap.missSlackBh`, 0.5 (Game Design, golden).
+  - Simulation's well brief should reserve both keys. Each needs a Tools line in `fight-well.schema.json` (a number of at least 0) and a fixture case, landing with the park or before it.
 - **The anchor.** When the snap starts moving (`_startRush`, after its crouch), it records where its end point is then: the rival's place plus the end offset.
   - It needs two numbers per fighter, carried until the approach ends.
   - **Preferred:** director-owned slots (`DirInterrupt` or brawl slots), rounded to whole units, so no core field is added.
@@ -43,11 +43,10 @@ Snap-rules changes three things.
   - A new `DirBands.snapCommit(S, D)` is called from both places. For each rival snapping at D, it turns the rush into a point rush at the end point it had reached (`tgt` null, `px`/`py` set, depth kept), and sets a `COMMIT` bit.
   - A commit is one-way, and it's fed: "SNAP COMMITTED, he slipped it".
   - Holding LT from before the snap started is not a press, so it doesn't commit.
-- **The miss.** The ruling names the row but not what a miss does, so this needs Game Design.
-  - At the engage (`left == 0`), today's approach always starts the exchange "against the rival as he now stands".
-  - With a cap or a commit, the attacker can arrive with the rival out of reach.
-  - **Proposal:** if the rival is further than `engageBh` + `snap.missSlackBh` (G? 1.0) from the attacker at the engage, the exchange doesn't start. `drop(S, A, "the snap missed")`, a fed line, and a `snap_miss` cue for Animation, VFX and Audio.
-  - **Not proposed:** a new recovery or punish window for the miss. That's a combat-feel decision, with Combat's and Game Design's word.
+- **The miss (Game Design, 2026-12-01).** At the engage (`left == 0`), today's approach always starts the exchange "against the rival as he now stands". With a cap or a commit, the attacker can arrive with the rival out of reach.
+  - If the rival is further than `engageBh` + `snap.missSlackBh` (0.5) from the attacker at the engage, the exchange doesn't start. Instead: `drop(S, A, "the snap missed")`, a fed line, and a `snap_miss` cue.
+  - The cue is an overshoot and brake on the attacker's own body, for Animation, VFX and Audio. Never a marker.
+  - No punish window and no new recovery.
 
 ### 2. With the stick held away, a press in the well doesn't snap (golden)
 
@@ -55,9 +54,12 @@ Snap-rules changes three things.
   - It's the same "holding away" the walk-out reads (S2's `DirBrawl._heldAway`). One rule, one place.
   - With the stick at rest or toward him, nothing changes: the press snaps whichever way A faces, and turns him to do it.
   - It's fed: "HELD AWAY, a far tap inside the well".
-- **Two cases need Game Design's word,** because the far tap can still bring the fighter round:
-  - **(a)** If the rival is taunting, a far press answers the taunt with a meet, and both rush to the middle. Proposal: held away, the press doesn't meet. It plays the far kit, so the row holds without exceptions.
-  - **(b)** Held past the taunt's window, the button turns the taunt into a charge that flies in. That's the player's own later choice (the hold), so the row counts it separately and doesn't fail on it.
+- **Two cases where the far tap could bring the fighter round (Game Design, 2026-12-01):**
+  - **(a) A taunting rival.** With the stick held away, the press doesn't meet: `farPressNow` skips `meet` and plays the far kit.
+  - **(b) The held charge.** A taunt held into a charge flies in (`_tauntTick`'s `begin(... CHARGE)`) only if the stick is at rest or toward him on the tick it goes. Held away, it charges in place.
+    - On main, the charge in place is grabCharge's (`DirBrawl.inPlaceStart`). With grabCharge off, the park needs a plain charge in place: the held charge is kept with no approach (APPR cleared, `f.state` "charging" where he stands).
+    - The park's check proves both switch states.
+  - So the stick-away row stays at 0, with no separate line.
 - **The computer:** its presses go through the same `pressBand`, so it obeys the same rule with the stick it sets. No AI change, but QA's re-read should show the computer's snaps a minute holding steady.
 
 ### 3. A draw-0 third arm (a trial probe switch, not golden)
@@ -73,9 +75,9 @@ These run on QA's blocks with the well on, by level and tier, before and after. 
 
 | Row | Target | How it's counted |
 | :--- | :--- | :--- |
-| Snaps that miss a defender who made no dodge and pressed no LT | under 10% | A snap's engage with the rival beyond engageBh + missSlackBh, with no commit on that snap |
+| Snaps that miss a defender who made no dodge and pressed no LT | under 10% | A snap's engage with the rival beyond engageBh + missSlackBh (0.5), with no commit on that snap |
 | Snaps slipped by a dodge or LT | reported by level and tier | Committed snaps, and the share of them that missed |
-| A press with the stick held away turns its fighter | 0 cases | From the press to the end of its far tap (taunt start or no taunt), `f.face` never changes. Case (b)'s held charge is counted on its own line |
+| A press with the stick held away turns its fighter | 0 cases | From the press until its far tap ends (no taunt, the taunt's window out, or its held charge going in place), `f.face` never changes. That includes cases (a) and (b) |
 | Snaps a minute, with the stick not held away | unchanged within noise | Before and after, the same seeds |
 | Draw 0 against the draw in silence | Game Design's 10% pre-set | Time inside the well a minute, re-closes by press a minute |
 | The golden | moves only on snap presses | The parity check, with every moved row tied to a snap or a held-away press |
@@ -87,7 +89,10 @@ These run on QA's blocks with the well on, by level and tier, before and after. 
 - The rival dodges mid-snap: the snap commits on that tick and stops following.
 - LT held before the snap: no commit.
 - A press with the stick held away at 10 bh inside the well: no snap, the far tap, `face` unchanged.
+- The same press against a taunting rival: no meet, the far kit, `face` unchanged.
+- A taunt held into a charge with the stick held away: it charges in place, `face` unchanged, with grabCharge on and off. With the stick at rest it flies in.
 - The same press with the stick at rest: a snap, and it turns him.
+- A missed snap: no exchange, the feed line and the `snap_miss` cue on the attacker.
 - Tier 4 crosses 20 bh in 11 ticks with the cap. The well's `maxStepBh` is never broken.
 
 The two-fighter ratchet stays clean: the hooks read `DirBrawl.rivalOf` or the snap's own `tgt`, never `fighters[0]` or `fighters[1]`.
@@ -95,14 +100,15 @@ The two-fighter ratchet stays clean: the hooks read `DirBrawl.rivalOf` or the sn
 ## Owners
 
 - **Encounter:** `sim/director/bands.gd`, `sim/director/interrupt.gd` and `zip.gd` (the two commit calls), the check.
-- **Simulation:** `well.json`'s `trackMax` (and `missSlackBh` if ruled). Also two `Rush` fields, only if the director slots won't do.
+- **Simulation:**
+  - `well.json`'s `snap.trackMax` (1.5) and `snap.missSlackBh` (0.5), reserved in the well's brief;
+  - `SimWell.heldAway(f, o)` and the zone read, public in the API note;
+  - two `Rush` fields, only if the director slots won't do.
 - **Tools:** the schema lines and fixtures.
-- **Game Design:**
-  - what a miss does;
-  - `missSlackBh`;
-  - cases (a) and (b) of rule 2.
+- **Animation, VFX and Audio:** the `snap_miss` cue, an overshoot and brake on the attacker's own body.
 
 ## Not covered
 
-- Whether the S2 well lands at all, and in what shape. That's Simulation's and Game Design's.
+- The well's own shape on main: Simulation's park and API note. This page is re-read against that note before the build.
 - If the well lands with its press band in a different place, rule 2's hook moves with it. The rule doesn't change.
+- The snap itself, as opposed to snap-rules: S2's `pressBand`, and `begin`'s speed and `maxStepBh`. It goes on top of the well in the same Encounter park, ahead of these rules.
