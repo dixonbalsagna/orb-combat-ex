@@ -1,0 +1,28 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+planet 12, x 2,000 off         r 1991  dig 4671 us  first read 32537 us, again 29804 us (6385 points)  fill 0 cut 0 (million units^3)  most filled 0, cut -0
+planet 12, x 2,000 level       r 1991  dig 3446 us  first read 150837 us, again 168706 us (6385 points)  fill 5651 cut 2431 (million units^3)  most filled 987, cut 811
+planet 12, x 2,000 slope       r 1991  dig 2955 us  first read 165982 us, again 169343 us (6385 points)  fill 2698 cut 1390 (million units^3)  most filled 659, cut 565
+planet 12, x 2,000 slopeCapped r 1991  dig 3819 us  first read 163873 us, again 154844 us (6385 points)  fill 4825 cut 1456 (million units^3)  most filled 916, cut 684
+planet 3, x 134,200 off         r 1991  dig 6059 us  first read 32183 us, again 29781 us (6385 points)  fill 0 cut 0 (million units^3)  most filled 0, cut -0
+planet 3, x 134,200 level       r 1991  dig 5204 us  first read 171365 us, again 166665 us (6385 points)  fill 615 cut 1143 (million units^3)  most filled 198, cut 254
+planet 3, x 134,200 slope       r 1991  dig 4215 us  first read 158571 us, again 171499 us (6385 points)  fill 82 cut 611 (million units^3)  most filled 51, cut 134
+planet 3, x 134,200 slopeCapped r 1991  dig 3881 us  first read 177596 us, again 182989 us (6385 points)  fill 82 cut 611 (million units^3)  most filled 51, cut 134
+planet 7, high ground off         r 1991  dig 5691 us  first read 30152 us, again 30835 us (6385 points)  fill 0 cut 0 (million units^3)  most filled 0, cut -0
+planet 7, high ground level       r 1991  dig 7697 us  first read 144928 us, again 140361 us (6385 points)  fill 281 cut 1011 (million units^3)  most filled 93, cut 224
+planet 7, high ground slope       r 1991  dig 8759 us  first read 145053 us, again 139411 us (6385 points)  fill 19 cut 749 (million units^3)  most filled 28, cut 101
+planet 7, high ground slopeCapped r 1991  dig 10604 us  first read 152496 us, again 157702 us (6385 points)  fill 19 cut 749 (million units^3)  most filled 28, cut 101
+dig median of 9, planet 12 x 2000, off         2999 us (min 1921, max 4988)
+dig median of 9, planet 12 x 2000, level       3255 us (min 2297, max 3614)
+dig median of 9, planet 12 x 2000, slope       3641 us (min 2728, max 4978)
+dig median of 9, planet 12 x 2000, slopeCapped 3738 us (min 2522, max 3995)
+WARNING: 13 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+planet 7, high ground off         r 1991  dig 3270 us  first read 29496 us, again 31561 us (6385 points)  fill 0 cut 0 (million units^3)  most filled 0, cut -0
+planet 7, high ground level       r 1991  dig 4228 us  first read 206842 us, again 202668 us (6385 points)  fill 5182 cut 2272 (million units^3)  most filled 886, cut 584
+planet 7, high ground slope       r 1991  dig 3994 us  first read 229293 us, again 218663 us (6385 points)  fill 810 cut 1303 (million units^3)  most filled 217, cut 384
+planet 7, high ground slopeCapped r 1991  dig 2878 us  first read 212841 us, again 212463 us (6385 points)  fill 4289 cut 1155 (million units^3)  most filled 789, cut 402
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

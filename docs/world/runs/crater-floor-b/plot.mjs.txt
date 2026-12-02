@@ -1,0 +1,38 @@
+// Scratch (World): side-on profiles through a special crater in each floor mode. Usage: node plot.mjs <floor.json> <out.png> <repo root>
+// A row a site, four lines each. Grey: no flatten; orange: level (A); blue: slope (B); green: slope capped. The grey uprights are the rim (one radius).
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+
+const [inFile, out, root] = process.argv.slice(2);
+const { encodePng } = createRequire(join(root, 'tools', 'flash', 'x.js'))(join(root, 'tools', 'flash', 'wcag.js'));
+const data = JSON.parse(readFileSync(inFile, 'utf8'));
+const PW = 640, PH = 260, M = 10;
+const W = 4 * PW, H = data.length * PH;
+const img = new Uint8Array(W * H * 4);
+for (let i = 0; i < img.length; i += 4) img.set([246, 246, 244, 255], i);
+const put = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < W && y < H) img.set([...c, 255], (y * W + x) * 4); };
+const line = (x0, y0, x1, y1, c, t = 2) => {
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+  for (let i = 0; i <= n; i++) for (let k = 0; k < t; k++) put(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n + k, c);
+};
+const COLS = [['off', [150, 150, 150]], ['level', [230, 120, 20]], ['slopeCapped', [40, 150, 70]], ['slope', [40, 90, 200]]];
+data.forEach((site, row) => {
+  const all = COLS.flatMap(([m]) => site.modes[m].lines.flatMap((l) => l[1]));
+  const lo = Math.min(...all), hi = Math.max(...all);
+  for (let bi = 0; bi < 4; bi++) {
+    const ox = bi * PW, oy = row * PH;
+    const X = (d) => ox + M + (d + 1.6 * site.r) / (3.2 * site.r) * (PW - 2 * M);
+    const Y = (g) => oy + PH - M - (g - lo) / (hi - lo || 1) * (PH - 2 * M);
+    line(ox, oy, ox + PW - 1, oy, [180, 180, 180], 1);
+    line(ox, oy, ox, oy + PH - 1, [180, 180, 180], 1);
+    for (const s of [-1, 1]) line(X(s * site.r), oy + M, X(s * site.r), oy + PH - M, [205, 205, 205], 1);
+    for (const [m, c] of COLS) {
+      const [offs, g] = site.modes[m].lines[bi];
+      for (let i = 1; i < offs.length; i++) line(X(offs[i - 1]), Y(g[i - 1]), X(offs[i]), Y(g[i]), c);
+    }
+  }
+  console.log(row + 1, site.name, 'x', Math.round(site.x), 'r', Math.round(site.r), 'heights', Math.round(lo), 'to', Math.round(hi));
+});
+writeFileSync(out, encodePng(W, H, img));
+console.log(out, W, H);

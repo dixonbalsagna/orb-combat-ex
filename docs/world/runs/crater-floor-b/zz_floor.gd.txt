@@ -1,0 +1,132 @@
+extends SceneTree
+# Scratch (World, 2026-12-02): a special crater in each floor mode at three sites: the ground along four lines, the ground moved against no flatten, and the times. Usage: --script res://zz_floor.gd -- <out.json> [--scan]
+
+const NAMES: Array = ["off", "level", "slope", "slopeCapped"]
+const SITES: Array = [["planet 12, x 2,000", 12, 2000.0], ["planet 3, x 134,200", 3, 134200.0], ["planet 7, high ground", 7, -1.0]]
+
+
+func _mk(planet: int) -> SimState:
+	WorldClimate.useGen(3)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "planet": planet, "touch": 1, "planetGen": 3})
+	for t in range(5):
+		SimCore.step(S)
+	return S
+
+
+func _at(S: SimState, x: float) -> float:
+	SimField.pointAt(S, SimWrap.wrap(x))
+	return WorldStore._fieldH(S, SimField.ox, SimField.oy, SimField.oz)
+
+
+func _setMode(m: int) -> void:
+	WorldCraters.setFlatten(m > 0)
+	WorldCraters.setFlattenShape(maxi(m - 1, 0), 1.2, 7.0)
+
+
+func _dig(S: SimState, x: float):
+	return WorldCrater.dig(S, x, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)
+
+
+func _ground(S: SimState, p: Array) -> float:
+	return WorldStore._fieldH(S, p[0], p[1], p[2]) + WorldStore.heightDelta(S, p[0], p[1], p[2])
+
+
+## The points of a grid across the crater (64 units), out to the fade.
+func _grid(q: Array, r: float) -> Array:
+	var e: Array = WorldGlobe.basis(q)
+	var R: float = WorldStore._R()
+	var out: Array = []
+	var n: int = int(ceil(1.45 * r / 64.0))
+	for i in range(-n, n + 1):
+		for j in range(-n, n + 1):
+			var x: float = 64.0 * float(i)
+			var y: float = 64.0 * float(j)
+			if x * x + y * y > 1.45 * 1.45 * r * r:
+				continue
+			var px: float = q[0] + (e[0] * x + e[3] * y) / R
+			var py: float = q[1] + (e[1] * x + e[4] * y) / R
+			var pz: float = q[2] + (e[2] * x + e[5] * y) / R
+			var k: float = sqrt(px * px + py * py + pz * pz)
+			out.append([px / k, py / k, pz / k])
+	return out
+
+
+func _init() -> void:
+	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
+	var out: Array = []
+	for site in (SITES.slice(2) if OS.get_cmdline_user_args().has("--only7") else SITES):
+		var planet: int = site[1]
+		var x: float = site[2]
+		if x < 0.0:
+			for w in OS.get_cmdline_user_args():
+				if w.begins_with("--x7="):
+					x = float(w.substr(5))
+		var rec: Dictionary = {"name": site[0], "planet": planet, "x": x, "modes": {}}
+		var base: PackedFloat64Array = PackedFloat64Array()
+		for m in range(4):
+			_setMode(m)
+			var S := _mk(planet)
+			var t0: int = Time.get_ticks_usec()
+			var c = _dig(S, x)
+			var digUs: int = Time.get_ticks_usec() - t0
+			var k: int = int(S.storeN) - 1
+			var q: Array = WorldStore.centreOf(S, k)
+			var r: float = c.r
+			var pts: Array = _grid(q, r)
+			var hs := PackedFloat64Array()
+			var t1: int = Time.get_ticks_usec()
+			for p in pts:
+				hs.append(WorldStore.heightDelta(S, p[0], p[1], p[2]))
+			var firstUs: int = Time.get_ticks_usec() - t1
+			var t2: int = Time.get_ticks_usec()
+			for p in pts:
+				WorldStore.heightDelta(S, p[0], p[1], p[2])
+			var againUs: int = Time.get_ticks_usec() - t2
+			for i in range(pts.size()):
+				hs[i] += WorldStore._fieldH(S, pts[i][0], pts[i][1], pts[i][2])
+			if m == 0:
+				base = hs.duplicate()
+			var fill: float = 0.0
+			var cut: float = 0.0
+			var maxFill: float = 0.0
+			var maxCut: float = 0.0
+			for i in range(pts.size()):
+				var d: float = hs[i] - base[i]
+				fill += maxf(d, 0.0) * 4096.0
+				cut += maxf(-d, 0.0) * 4096.0
+				maxFill = maxf(maxFill, d)
+				maxCut = maxf(maxCut, -d)
+			var b: Array = WorldGlobe.basis(q)
+			var lines: Array = []
+			for bi in range(4):
+				var offs: Array = []
+				var g: Array = []
+				var d: float = -1.6 * r
+				while d <= 1.6 * r:
+					var p: Array = q if d == 0.0 else WorldGlobe.pointAt(q, b, bi if d > 0.0 else (bi + 4) % 8, absf(d))
+					offs.append(d)
+					g.append(_ground(S, p))
+					d += 8.0
+				lines.append([offs, g])
+			rec["r"] = r
+			rec["modes"][NAMES[m]] = {"digUs": digUs, "firstReadUs": firstUs, "againReadUs": againUs, "points": pts.size(), "fill": fill, "cut": cut, "maxFill": maxFill, "maxCut": maxCut, "lines": lines, "hash": str(S.storeHash)}
+			print("%s %-11s r %.0f  dig %d us  first read %d us, again %d us (%d points)  fill %.0f cut %.0f (million units^3)  most filled %.0f, cut %.0f" % [site[0], NAMES[m], r, digUs, firstUs, againUs, pts.size(), fill / 1.0e6, cut / 1.0e6, maxFill, maxCut])
+			SimCore.dispose(S)
+		out.append(rec)
+	# the dig's time again, many digs: the median of 9 fresh states a mode, at the first site
+	for m in (0 if OS.get_cmdline_user_args().has("--only7") else 4):
+		_setMode(m)
+		var times: Array = []
+		for n in range(9):
+			var S := _mk(12)
+			var t0: int = Time.get_ticks_usec()
+			_dig(S, 2000.0)
+			times.append(Time.get_ticks_usec() - t0)
+			SimCore.dispose(S)
+		times.sort()
+		print("dig median of 9, planet 12 x 2000, %-11s %d us (min %d, max %d)" % [NAMES[m], times[4], times[0], times[8]])
+	var f := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
+	f.store_string(JSON.stringify(out))
+	f.close()
+	quit(0)

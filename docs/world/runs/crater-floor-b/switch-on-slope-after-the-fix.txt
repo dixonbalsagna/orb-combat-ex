@@ -1,0 +1,26 @@
+slope: "flattenMode":"slope","flatten":true,
+slope craters_check rc=0 gate=0 | CRATERS CHECK: 0 failed
+slope globe_check rc=0 gate=0 | GLOBE: 0 check(s) failed
+slope store_check rc=0 gate=0 | STORE: 0 check(s) failed
+slope meteor_crater_check rc=0 gate=0 | METEORCRATER: 0 check(s) failed
+slope field_crater_check rc=0 gate=0 | FIELDCRATER: 0 check(s) failed
+slope field_crack_check rc=0 gate=0 | FIELDCRACK: 0 check(s) failed
+slope field_scorch_check rc=0 gate=0 | FIELDSCORCH: 0 check(s) failed
+slope field_trench_check rc=0 gate=0 | FIELDTRENCH: 0 check(s) failed
+slope field_water_check rc=0 gate=0 | FIELDWATER: 0 check(s) failed
+slope field_cache_check rc=0 gate=0 | FIELDCACHE: 0 check(s) failed
+slope repeat_check rc=0 gate=0 | REPEAT: 0 check(s) failed
+slope after_check rc=0 gate=0 | AFTER: 0 check(s) failed
+slope burial_check rc=0 gate=0 | BURIAL: 0 check(s) failed
+slope lake_dig_check rc=0 gate=0 | LAKEDIG: 0 check(s) failed
+slope lake_pool_check rc=0 gate=0 | LAKEPOOL: 0 check(s) failed
+slope lake_shore_check rc=0 gate=0 | LAKESHORE: 0 check(s) failed
+slope lakes_check rc=0 gate=0 | LAKES: 0 check(s) failed
+slope shore_level_check rc=0 gate=0 | SHORELEVEL: 0 check(s) failed
+slope sea_level_check rc=0 gate=0 | SEALEVEL: 0 check(s) failed
+slope ground_props_check rc=0 gate=0 | GROUNDPROPS: 0 check(s) failed
+slope props_wet_check rc=0 gate=0 | PROPSWET: 0 check(s) failed
+slope size_check rc=0 gate=1 | SIZES: 1 check(s) failed
+slope power_world_check rc=0 gate=0 | POWERWORLD: 0 check(s) failed
+slope planet_world_check rc=0 gate=0 | PLANETWORLD: 0 check(s) failed
+shard done

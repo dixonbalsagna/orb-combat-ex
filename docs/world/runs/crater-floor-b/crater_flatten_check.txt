@@ -1,0 +1,73 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    [level] hilly places are found on the line (12)
+[level] humps in a bowl of radius 1991 at x 17000 (4 lines): switch off 4, on 0; the floor's deviation from the mode's floor less the profile: off 154.0, on 1.31; the largest lift 155; the land's tilt there 0.084
+  ok    [level] with the switch off the bowl has humps (4): the bug, and the check can see it
+  ok    [level] with the switch on no hump stands inside 0.9 of the radius (0)
+  ok    [level] the floor is the mode's floor less the bowl's profile, within 3 units (1.31; the line's chord against the arc)
+  ok    [level] the switch is a read, not a record: the store's hash is the same on and off
+  ok    [level] the sum less the bowls (parts) is the floor's lift, which the tiles draw: off by 0.00 at most with the switch on, 0.00 with it off
+  ok    [level] a peer that read the ground before the dig and one that did not read the same 801 columns
+  ok    [level] beyond the fade (1.45 radii and a margin for the line's arc) the ground is what it is with the switch off (0 columns differ)
+  ok    [level] a hilly place where two overlapping bowls stand on ground that differs by 60 or more at their centres is found (x 17000, 140 apart)
+two bowls at x 17000 (r 1991): ground at the centres 312 and 452; steepest step in 8 units: switch off 19.0 (at 14993), on 19.4 (at 21033); store hash off/on true
+  ok    [level] two bowls: the store is the same on and off (the second dig reads the ground without the first's level floor): 2 records each
+  ok    [level] two bowls: no step along the line through both centres beyond the switch-off ground's own slopes (19.4 on, 19.0 off, in 8 units): the floor is blended, not taken from one bowl
+  ok    [level] a trench through a levelled bowl: no step along the line (19.4 on, 19.0 off, in 8 units)
+  ok    [level] a trench through a levelled bowl: the store is the same on and off
+a bowl at the shore (x 49400, r 1991): steepest step in 8 units off 37.4, on 4.5; wet samples off 250, on 246
+  ok    [level] a lake lies in the bowl's reach (250 wet samples with the switch off): the row is not vacuous
+  ok    [level] a bowl at a lake's shore: no step along the line through the shore (4.5 on, 37.4 off, in 8 units)
+  ok    [level] a bowl at a lake's shore: the store is the same on and off
+[slope] humps in a bowl of radius 1991 at x 17000 (4 lines): switch off 4, on 0; the floor's deviation from the mode's floor less the profile: off 132.2, on 1.31; the largest lift 133; the land's tilt there 0.084
+  ok    [slope] with the switch off the bowl has humps (4): the bug, and the check can see it
+  ok    [slope] with the switch on no hump stands inside 0.9 of the radius (0)
+  ok    [slope] the floor is the mode's floor less the bowl's profile, within 3 units (1.31; the line's chord against the arc)
+  ok    [slope] the switch is a read, not a record: the store's hash is the same on and off
+  ok    [slope] the sum less the bowls (parts) is the floor's lift, which the tiles draw: off by 0.00 at most with the switch on, 0.00 with it off
+  ok    [slope] a peer that read the ground before the dig and one that did not read the same 801 columns
+  ok    [slope] beyond the fade (1.45 radii and a margin for the line's arc) the ground is what it is with the switch off (0 columns differ)
+  ok    [slope] a hilly place where two overlapping bowls stand on ground that differs by 60 or more at their centres is found (x 17000, 140 apart)
+two bowls at x 17000 (r 1991): ground at the centres 312 and 452; steepest step in 8 units: switch off 19.0 (at 14993), on 13.6 (at 14177); store hash off/on true
+  ok    [slope] two bowls: the store is the same on and off (the second dig reads the ground without the first's level floor): 2 records each
+  ok    [slope] two bowls: no step along the line through both centres beyond the switch-off ground's own slopes (13.6 on, 19.0 off, in 8 units): the floor is blended, not taken from one bowl
+  ok    [slope] a trench through a levelled bowl: no step along the line (18.2 on, 19.0 off, in 8 units)
+  ok    [slope] a trench through a levelled bowl: the store is the same on and off
+a bowl at the shore (x 49400, r 1991): steepest step in 8 units off 37.4, on 4.8; wet samples off 250, on 260
+  ok    [slope] a lake lies in the bowl's reach (250 wet samples with the switch off): the row is not vacuous
+  ok    [slope] a bowl at a lake's shore: no step along the line through the shore (4.8 on, 37.4 off, in 8 units)
+  ok    [slope] a bowl at a lake's shore: the store is the same on and off
+[slopeCapped] humps in a bowl of radius 1991 at x 17000 (4 lines): switch off 4, on 0; the floor's deviation from the mode's floor less the profile: off 132.2, on 1.31; the largest lift 133; the land's tilt there 0.084
+  ok    [slopeCapped] with the switch off the bowl has humps (4): the bug, and the check can see it
+  ok    [slopeCapped] with the switch on no hump stands inside 0.9 of the radius (0)
+  ok    [slopeCapped] the floor is the mode's floor less the bowl's profile, within 3 units (1.31; the line's chord against the arc)
+  ok    [slopeCapped] the switch is a read, not a record: the store's hash is the same on and off
+  ok    [slopeCapped] the sum less the bowls (parts) is the floor's lift, which the tiles draw: off by 0.00 at most with the switch on, 0.00 with it off
+  ok    [slopeCapped] a peer that read the ground before the dig and one that did not read the same 801 columns
+  ok    [slopeCapped] beyond the fade (1.45 radii and a margin for the line's arc) the ground is what it is with the switch off (0 columns differ)
+  ok    [slopeCapped] a hilly place where two overlapping bowls stand on ground that differs by 60 or more at their centres is found (x 17000, 140 apart)
+two bowls at x 17000 (r 1991): ground at the centres 312 and 452; steepest step in 8 units: switch off 19.0 (at 14993), on 16.0 (at 21033); store hash off/on true
+  ok    [slopeCapped] two bowls: the store is the same on and off (the second dig reads the ground without the first's level floor): 2 records each
+  ok    [slopeCapped] two bowls: no step along the line through both centres beyond the switch-off ground's own slopes (16.0 on, 19.0 off, in 8 units): the floor is blended, not taken from one bowl
+  ok    [slopeCapped] a trench through a levelled bowl: no step along the line (18.2 on, 19.0 off, in 8 units)
+  ok    [slopeCapped] a trench through a levelled bowl: the store is the same on and off
+a bowl at the shore (x 49400, r 1991): steepest step in 8 units off 37.4, on 4.7; wet samples off 250, on 255
+  ok    [slopeCapped] a lake lies in the bowl's reach (250 wet samples with the switch off): the row is not vacuous
+  ok    [slopeCapped] a bowl at a lake's shore: no step along the line through the shore (4.7 on, 37.4 off, in 8 units)
+  ok    [slopeCapped] a bowl at a lake's shore: the store is the same on and off
+  ok    [level] with the switch off the three modes read the same ground, bit for bit (3188 heights)
+  ok    [level] the three modes record the same store
+  ok    [level] the modes differ where the switch is on (the rows above are not vacuous)
+  ok    [slopeCapped] slopeCapped holds its cap: at 1 degree on land tilting 0.084 the floor is the capped floor (off by 1.31) and leaves the level one by 31.0, no more than the cap allows (31.3)
+  ok    [level] a place where the centre stands over the ring's mean (x 54000) and one where it lies under it (x 17000) are found
+  ok    [level] no crater raises its own centre: at 12 hilly places the ground there is lowered by the bowl's depth at least (short by 0.000 at most)
+  ok    [level] on the summit the floor is the mode's floor (off by 1.31; the parts' lift by 0.00)
+  ok    [slope] no crater raises its own centre: at 12 hilly places the ground there is lowered by the bowl's depth at least (short by 0.000 at most)
+  ok    [slope] on the summit the floor is the mode's floor (off by 1.31; the parts' lift by 0.00)
+  ok    [slopeCapped] no crater raises its own centre: at 12 hilly places the ground there is lowered by the bowl's depth at least (short by 0.000 at most)
+  ok    [slopeCapped] on the summit the floor is the mode's floor (off by 1.31; the parts' lift by 0.00)
+  ok    [level] slopeCapped with a cap of 0 is the level floor (off by 0.000000000 at most)
+  ok    [level] slopeCapped with a cap of 45 degrees (the land tilts 0.084 there) is the slope's floor moved up by how far the centre stands over the ring's mean (0.0): off by 0.000000000 at most
+CRATERFLATTEN: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

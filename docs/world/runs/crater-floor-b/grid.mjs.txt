@@ -1,0 +1,34 @@
+// Scratch (World): four stills in a labelled 2 x 2 grid (NO FLATTEN | A LEVEL over B SLOPE | B CAPPED), rows y0..y0+h of each still. Usage: node grid.mjs <stills dir> <prefix> <out.png> <y0> <h> <repo root>
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+
+const [dir, prefix, out, y0_, h_, root] = process.argv.slice(2);
+const { decodePng, encodePng } = createRequire(join(root, 'tools', 'flash', 'x.js'))(join(root, 'tools', 'flash', 'wcag.js'));
+const y0 = Number(y0_), ch = Number(h_);
+const FONT = {
+  A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100', L: '100100100100111', N: '101111111111101',
+  O: '010101101101010', P: '110101110100100', S: '011100010001110', T: '111010010010010', V: '101101101101010', ' ': '000000000000000',
+};
+const CELLS = [['off', 'NO FLATTEN'], ['level', 'A LEVEL'], ['slope', 'B SLOPE'], ['capped', 'B CAPPED']];
+const pics = CELLS.map(([m]) => decodePng(readFileSync(join(dir, prefix + '-' + m + '.png'))));
+const sw = pics[0].w, gap = 8, bar = 26, W = 2 * sw + gap, H = 2 * (ch + bar) + gap;
+const data = new Uint8Array(W * H * 4);
+for (let i = 0; i < data.length; i += 4) data.set([16, 16, 16, 255], i);
+pics.forEach((p, n) => {
+  const ox = (n % 2) * (sw + gap), oy = Math.floor(n / 2) * (ch + bar + gap);
+  for (let y = 0; y < ch; y++) data.set(p.data.subarray((y0 + y) * p.w * 4, (y0 + y + 1) * p.w * 4), ((oy + bar + y) * W + ox) * 4);
+  let x = ox + 8;
+  for (const c of CELLS[n][1]) {
+    const g = FONT[c];
+    for (let i = 0; i < 15; i++) if (g[i] === '1') for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) data.set([255, 220, 150, 255], ((oy + 6 + Math.floor(i / 3) * 3 + dy) * W + x + (i % 3) * 3 + dx) * 4);
+    x += 12;
+  }
+});
+writeFileSync(out, encodePng(W, H, data));
+const n = pics[0].w * pics[0].h;
+for (let k = 1; k < 4; k++) {
+  let diff = 0;
+  for (let i = 0; i < n; i++) if (Math.abs(pics[0].data[i * 4] - pics[k].data[i * 4]) + Math.abs(pics[0].data[i * 4 + 1] - pics[k].data[i * 4 + 1]) + Math.abs(pics[0].data[i * 4 + 2] - pics[k].data[i * 4 + 2]) > 12) diff++;
+  console.log(prefix, CELLS[k][0], 'differs from no flatten in', (100 * diff / n).toFixed(1) + '% of pixels');
+}

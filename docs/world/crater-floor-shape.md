@@ -1,5 +1,7 @@
 # What should a big crater's floor be? (World, 2026-12-02; the EP's question after Rendering's cover-on-flatten)
 
+**Update, later the same day: all three are built** and parked behind the switch (`docs/world/pending/crater-floor-b/`), picked by one data word. Pictures of the working versions: `img/crater-floor-b/low.png` and `above.png`. **B changed in one way:** as measured below it raised the centre of a crater dug in a hollow, so it now takes the lower of the ring's mean and the centre's ground. The figures below are the offline study's; the built ones are in the park.
+
 ## Is today's flatten geometry intended?
 
 As built, yes: inside 1 radius the floor is the ground **at the crater's centre**, and the bowl is cut into that level. So every bowl is the same shape wherever it lands: a special is 440 deep with a 175 rim, **613 from floor to rim top (8 fighter heights)**. What Rendering saw from inside (the wall hides the city) is a crater of that size.

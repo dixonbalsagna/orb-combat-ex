@@ -1,0 +1,5 @@
+# On top of docs/world/runs/crater-flatten-on/pose/pose-patch-main.gd.diff, in render/core/main.gd:
+# 1. add "fm" to URL_ARGS
+# 2. in _pose_hold, after WorldCraters.setFlatten(args.has("lvl")):
+#	if args.has("fm"):
+#		WorldCraters.setFlattenShape(int(args["fm"]), 1.2, 7.0)

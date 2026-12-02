@@ -1,0 +1,12 @@
+over-off planet=7&touch=1&wx=81600&wy=2600&wz=0.12&wpitch=28&dig=1
+over-level planet=7&touch=1&wx=81600&wy=2600&wz=0.12&wpitch=28&dig=1&lvl=1&fm=0
+over-slope planet=7&touch=1&wx=81600&wy=2600&wz=0.12&wpitch=28&dig=1&lvl=1&fm=1
+over-capped planet=7&touch=1&wx=81600&wy=2600&wz=0.12&wpitch=28&dig=1&lvl=1&fm=2
+low-off planet=7&touch=1&wx=81600&wy=120&wz=0.45&wpitch=0&dig=1
+low-level planet=7&touch=1&wx=81600&wy=120&wz=0.45&wpitch=0&dig=1&lvl=1&fm=0
+low-slope planet=7&touch=1&wx=81600&wy=120&wz=0.45&wpitch=0&dig=1&lvl=1&fm=1
+low-capped planet=7&touch=1&wx=81600&wy=120&wz=0.45&wpitch=0&dig=1&lvl=1&fm=2
+top-level planet=7&touch=1&wx=81600&wy=3200&wz=0.12&wpitch=48&dig=1&lvl=1&fm=0
+top-off planet=7&touch=1&wx=81600&wy=3200&wz=0.12&wpitch=48&dig=1
+top-slope planet=7&touch=1&wx=81600&wy=3200&wz=0.12&wpitch=48&dig=1&lvl=1&fm=1
+top-capped planet=7&touch=1&wx=81600&wy=3200&wz=0.12&wpitch=48&dig=1&lvl=1&fm=2
