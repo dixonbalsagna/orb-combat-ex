@@ -327,6 +327,8 @@ What 23f4848b carries: the struggle levers, R1 to R3 and L2 (the contest tilt fr
 - QA's split shows the slow brinks are made of exchanges the brink fighter *wins* (0.43 closes a match against 0.09), not survived finishers or running. That's the brink working as the climax: his turn, Spite, the comeback, which the hunt ruling protected.
 - The brink's length is the band's to judge (45 to 90 s). Medium on is 72, inside it.
 - **F6's row now reads only what F6 rules:** a fighter who turns his back on the brink is finished within 60 s in 9 of 10. The brink as a whole is read by the band.
+  - **Clarified for QA (2026-12-01): it counts from the turn itself** (the collector's `backsBrink`), once per brink stretch, from his first turn in it. Not from the opening the turn makes: a second turn inside one opening isn't a second run.
+  - **The bar, corrected:** 9 of 10 contradicts §2, where the price of running is the opening, not a near-certain finisher, and the fighter on the brink can still win it back. So the row reads: **a brink stretch with a turned back ends in a KO within 60 s more often than one with no turn, at every level, both ways.** Running on the brink has to cost more than fighting there. The shares are reported. If it costs no more at some level, it comes back to me.
 - The later first opening on (43 s against 23) stays inside the band. Reported, with no lever.
 
 **3. `brinkEscape`:** doesn't trip (12.4%). The lever stays parked.
