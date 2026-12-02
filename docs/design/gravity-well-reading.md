@@ -112,3 +112,17 @@ Paper only, working ahead. "(G)" is a first value. "Golden" marks a change that 
    - **`missSlackBh` 0.5 (G, golden), not 1.0.** It's contact tolerance, not a second tracking budget. With `trackMax` 1.5, a slack of 1.0 would catch the edge snap's plain-speed slip (about 0.7 bh past), and that's meant to be the gamble. Drift is the tracking's job.
 2. **Held away against a taunting rival: yes.** The press doesn't meet and plays his far kit. No mutual rush, so the stick-away row holds without exceptions.
 3. **Held past the taunt's window: amended. The stick decides here too.** The hold becomes the charge, but **it flies in only if the stick is at rest or toward him when it goes.** Held away, it charges in place and doesn't turn him. So it needs no separate line: the stick-away row stays "0 cases", with no exceptions. A player who holds the button *and* steers away has told us both things, and the stick says which way.
+
+### The snap's miss rate, measured (2026-12-02, Encounter's park, `docs/director/runs/05df7d02/snap/`)
+
+With QA's five trial switches on, misses with no dodge or LT press were 10.5, 9.1 and 12.1% (32 of 307). All 32 came after the homing hit its 1.5 bh cap.
+
+**Ruling: the row counts deliberate escapes as slips. No snap number moves. One fix to the computer.**
+- **15 of the 32 were escapes the row didn't count:** 10 defenders already flying flat out (LT held from before the snap) and 5 on a flee run. Both are choices to leave, made with the stick and the trigger. A snap that misses them is the system working.
+- **The row now reads:** misses where the defender made no deliberate escape (no dodge, no LT press, not flying flat out, not on a flee run), under 10%. On this batch that's 17 of 307, about 5.5%.
+- **No change to `trackMax` (1.5) or `missSlackBh` (0.5):**
+  - 6 of the remaining 17 moved after reading the snap's crouch. That's the defender's skill, and catching them would take it away.
+  - The rest is under 4%. The edge snap stays a gamble.
+  - Misses after a read are reported on their own line.
+- **The computer doesn't snap at a rival flying flat out** (faster than 1.5 times plain flight speed, G). It uses LT or the long strike instead. A computer whiffing snaps at a fleeing rival looks broken, and those are the presses a player would never make. Encounter's, in the computer's data, every level.
+- **Who builds:** Encounter (the snap's row definition and the computer's choice), paper until the well lands.
