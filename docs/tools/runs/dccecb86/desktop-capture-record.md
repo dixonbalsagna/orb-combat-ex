@@ -11,3 +11,9 @@ How it was started: the flashing warning came before any fight (frame 716; the f
 No frame, clip or program was kept: the recording shows fighters, and a public repository's artifacts can be downloaded by others.
 
 Run 46842559531 (GitHub Actions, by hand). Added by Tools: the reading kit also writes a two-line override.cfg (viewport 1280 by 800) beside its own temporary copy of the program, as for the flash reading (Legal RL-326); the record above does not name it.
+
+That file, whole, as the kit at this commit writes it:
+
+    [display]
+    window/size/viewport_width=1280
+    window/size/viewport_height=800

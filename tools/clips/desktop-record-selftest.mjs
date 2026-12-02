@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildLine, makeRecord, measure, pngSize, recordText, warningNote } from './desktop-record.mjs';
+import { buildLine, settingsFile, makeRecord, measure, pngSize, recordText, warningNote } from './desktop-record.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -32,6 +32,12 @@ try {
   check('the record holds the commit, the count, the size, both checksums, and says nothing was kept', r.recorded && t.includes('2 frames (asked 2) at 1152x648') && t.includes('Commit abc1234') && t.includes(r.program.sha256) && t.includes(r.recording.sha256) && /No frame, clip or program was kept/.test(t) && !/frame\d/.test(JSON.stringify(r)));
   check("a warning before the fight is said, with who pressed it; one after it, none, or no clip file is a finding (RL-348)", warningNote({ warningFrame: 90, matchFrom: 300 }).ok && /came before any fight \(frame 90/.test(warningNote({ warningFrame: 90, matchFrom: 300 }).line) && /pressed by script, on the hidden screen the job started itself/.test(warningNote({ warningFrame: 90, matchFrom: 300 }).line) && [{ warningFrame: 400, matchFrom: 300 }, { warningFrame: -1, matchFrom: 300 }, { matchFrom: 300 }, null].every((c) => !warningNote(c).ok && warningNote(c).line.startsWith('FINDING (G6)')));
   check("the build line names both edits and says it is not the full program or a package; either one missing or off is a finding", (() => { const g = buildLine(true, true); return g.ok && /NOT the full program, and NOT a package/.test(g.line) && /Reduce flashing lock \(lock_reduce_flashing true/.test(g.line) && /testers' menu.*\(testers_package true\)/.test(g.line) && [[false, true], [true, false], [null, true], [true, null]].every(([a, b]) => { const x = buildLine(a, b); return !x.ok && x.line.startsWith('FINDING'); }); })());
+  const NL = String.fromCharCode(10);
+  const kitRec = ['mode: trial', 'a settings file beside this script\'s own copy set the recording to 1280 by 800 (RL-326). The file, whole (override.cfg):', '    | [display]', '    | window/size/viewport_width=1280', '    | window/size/viewport_height=800', 'the script chose Against the computer'].join(NL);
+  check('the override.cfg is read whole from the kit\'s record, and only the two display-size lines are allowed', (() => { const g = settingsFile(kitRec), more = settingsFile(kitRec.replace('    | window/size/viewport_height=800', '    | window/size/viewport_height=800' + NL + '    | [autoload]')), none = settingsFile('mode: trial'); return g.ok && g.lines.join('|') === '[display]|window/size/viewport_width=1280|window/size/viewport_height=800' && /RL-326/.test(g.line) && !more.ok && more.line.startsWith('FINDING') && more.lines.includes('[autoload]') && !none.ok && none.line.startsWith('FINDING'); })());
+  const kitSh = readFileSync(join(ROOT, 'tools', 'first-run', 'linux-usb-reading.sh'), 'utf8');
+  check('the kit still writes that file with those lines and prints it whole into its record', kitSh.includes('[display]\\n\\nwindow/size/viewport_width=%s\\nwindow/size/viewport_height=%s\\n') && kitSh.includes('The file, whole (override.cfg):'));
+  writeFileSync(join(tmp, 'kit.txt'), kitRec);
   const C = (...a) => spawnSync(process.execPath, [join(HERE, 'desktop-record.mjs'), ...a], { encoding: 'utf8', timeout: 60000 });
   const ok = C('--frames', fr, '--program', prog, '--commit', 'abc1234', '--asked', '2', '--out', out);
   check('the command writes record.json and record.md and nothing else', ok.status === 0 && readdirSync(out).sort().join() === 'record.json,record.md', ok.stderr);
@@ -44,10 +50,12 @@ try {
   const built = join(tmp, 'built-game'), plain = join(tmp, 'plain-game');
   writeFileSync(built, 'x {"lock_reduce_flashing": true, "testers_package": true} x');
   writeFileSync(plain, 'x {"lock_reduce_flashing": true, "testers_package": false} x');
-  const full = C('--frames', fr, '--program', plain, '--commit', 'a', '--asked', '2', '--out', join(tmp, 'p'), '--clip', join(tmp, 'clip.json'));
+  const full = C('--frames', fr, '--program', plain, '--commit', 'a', '--asked', '2', '--out', join(tmp, 'p'), '--clip', join(tmp, 'clip.json'), '--kit-record', join(tmp, 'kit.txt'));
   check('the command: a program that does not hold both edits exits 1 and the record says FINDING', full.status === 1 && readFileSync(join(tmp, 'p', 'record.md'), 'utf8').includes('FINDING: this build should have been made'), full.stderr);
-  const good = C('--frames', fr, '--program', built, '--commit', 'a', '--asked', '2', '--out', join(tmp, 'g'), '--clip', join(tmp, 'clip.json'));
-  const bad = C('--frames', fr, '--program', built, '--commit', 'a', '--asked', '2', '--out', join(tmp, 'b'), '--clip', join(tmp, 'bad.json'));
+  const good = C('--frames', fr, '--program', built, '--commit', 'a', '--asked', '2', '--out', join(tmp, 'g'), '--clip', join(tmp, 'clip.json'), '--kit-record', join(tmp, 'kit.txt'));
+  const noKit = C('--frames', fr, '--program', built, '--commit', 'a', '--asked', '2', '--out', join(tmp, 'nk'), '--clip', join(tmp, 'clip.json'));
+  check('the command: the record prints the settings file; without the kit\'s record it is a finding', readFileSync(join(tmp, 'g', 'record.md'), 'utf8').includes('    window/size/viewport_width=1280') && noKit.status === 1 && readFileSync(join(tmp, 'nk', 'record.md'), 'utf8').includes('does not print the settings file'), good.stderr + noKit.stderr);
+  const bad = C('--frames', fr, '--program', built, '--commit', 'a', '--asked', '2', '--out', join(tmp, 'b'), '--clip', join(tmp, 'bad.json'), '--kit-record', join(tmp, 'kit.txt'));
   check('the command: the warning line goes into the record; a recording without the warning first exits 1 and says FINDING', good.status === 0 && readFileSync(join(tmp, 'g', 'record.md'), 'utf8').includes('came before any fight') && readFileSync(join(tmp, 'g', 'record.md'), 'utf8').includes("testers' menu") && bad.status === 1 && readFileSync(join(tmp, 'b', 'record.md'), 'utf8').includes('FINDING (G6)'), good.stderr + bad.stderr);
   check('an output folder that is the frames folder is refused', C('--frames', fr, '--program', prog, '--commit', 'a', '--asked', '1', '--out', fr).status === 2);
 
@@ -61,6 +69,7 @@ try {
   check("the kit still presses only on the hidden screen it made, and refuses otherwise", /press\(\) \{[\s\S]*?kill -0 "\$xvfb"[\s\S]*?nothing is pressed[\s\S]*?\[ "\$\{DISPLAY:-\}" != ":\$screen" \][\s\S]*?xdotool/.test(kit) && /Xvfb ":\$screen"/.test(kit));
   check('the record is given the kit\'s clip.json, and no step still says that nothing is pressed (RL-348)', /--clip "\$\{frames\}\/clip\.json"/.test(yml) && !/nothing is pressed/i.test(yml));
   check('the workflow makes exactly the two edits the record names: the lock and the testers\' menu, then the route check for testers', /desktop-package\.mjs lock /.test(yml) && /desktop-package\.mjs testers /.test(yml) && /desktop-package\.mjs routes [^\n]*--testers/.test(yml));
+  check('the record is given the kit\'s own record.txt', /--kit-record "\$\{RUNNER_TEMP\}\/drive\/reading\/record\.txt"/.test(yml));
   check('the package is locked and its routes checked before it is exported', yml.indexOf('desktop-package.mjs lock') > 0 && yml.indexOf('desktop-package.mjs routes') < yml.indexOf('--export-release'));
 } finally {
   rmSync(tmp, { recursive: true, force: true });

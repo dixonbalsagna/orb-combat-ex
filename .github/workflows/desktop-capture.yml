@@ -109,7 +109,7 @@ jobs:
             case "$(cat "${RUNNER_TEMP}/motion.code")" in 0) motion="yes";; 1) motion="NO, a still or near-still recording";; *) motion="the frames could not be read";; esac
           fi
           mkdir -p "${RUNNER_TEMP}/record"
-          node tools/clips/desktop-record.mjs --frames "${frames}" --program "${RUNNER_TEMP}/export/orb-combat-ex.x86_64" --commit "$(git rev-parse HEAD)" --asked "${FRAMES}" --out "${RUNNER_TEMP}/record" --bench "$(grep -m1 '^gameplay hash at tick' "${RUNNER_TEMP}/bench.txt" || echo 'none')" --motion "${motion}" --clip "${frames}/clip.json"
+          node tools/clips/desktop-record.mjs --frames "${frames}" --program "${RUNNER_TEMP}/export/orb-combat-ex.x86_64" --commit "$(git rev-parse HEAD)" --asked "${FRAMES}" --out "${RUNNER_TEMP}/record" --bench "$(grep -m1 '^gameplay hash at tick' "${RUNNER_TEMP}/bench.txt" || echo 'none')" --motion "${motion}" --clip "${frames}/clip.json" --kit-record "${RUNNER_TEMP}/drive/reading/record.txt"
           cat "${RUNNER_TEMP}/record/record.md" >> "$GITHUB_STEP_SUMMARY"
           test "${motion}" = "yes"
       - name: Keep the record only (no frame, still, clip, sound or program)

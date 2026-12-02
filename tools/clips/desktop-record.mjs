@@ -2,6 +2,8 @@
 //   node tools/clips/desktop-record.mjs --frames <folder> --program <file> --commit <sha> --asked <frames> --out <folder> [--bench "<line>"] [--motion "<line>"] [--clip <the reading kit's clip.json>]
 // With --clip (Legal RL-348): the record says the flashing warning came before any fight and was pressed by script; a recording where it did not is a finding (G6), said in the record, and exit 1. It also names
 // the two edits the build was made with (the Reduce flashing lock and the testers' menu), read from the program's own data, so nobody takes the run for the full program or for a package.
+// With --kit-record (the reading kit's record.txt): the record prints, whole, the override.cfg the kit put beside its own temporary copy of the program (RL-326's term). Anything in it beyond the two display-size
+// lines, or no such file in the kit's record, is a finding.
 // Writes record.json and record.md into --out: how many frames the program wrote, their size in pixels, their bytes, one checksum over all of them, the program's checksum and the commit. No picture, no frame
 // name list. Exit 0 when frames were recorded, 1 when none were (that is the finding: the movie writer did not record) or their sizes differ, 2 on a usage error.
 import { createHash } from 'node:crypto';
@@ -53,6 +55,19 @@ export function buildLine(lock, testers) {
   return { ok, line: ok ? `NOT the full program, and NOT a package anyone gets: this build was made for the run with ${what}.` : `FINDING: this build should have been made with ${what}; it does not read so.` };
 }
 
+/** The override.cfg the reading kit says it used, taken from the kit's own record.txt (which prints it whole). { ok, lines, line }: ok only when it holds [display] and the two viewport size lines. Pure. */
+export function settingsFile(kitRecord) {
+  const all = String(kitRecord || '').split(/\r?\n/);
+  const at = all.findIndex((l) => l.includes('The file, whole (override.cfg):'));
+  const lines = [];
+  for (let i = at + 1; at >= 0 && i < all.length; i++) { const m = /^\s*\| (.*)$/.exec(all[i]); if (!m) break; lines.push(m[1].trim()); }
+  const ok = lines.length === 3 && lines[0] === '[display]' && /^window\/size\/viewport_width=\d+$/.test(lines[1]) && /^window\/size\/viewport_height=\d+$/.test(lines[2]);
+  const line = !lines.length ? 'FINDING: the kit\'s record does not print the settings file (override.cfg) it used'
+    : ok ? "A settings file, override.cfg, was put beside the script's own temporary copy of the program (never in a package), only to set the picture's size (Legal RL-326). The file, whole:"
+      : 'FINDING: the settings file (override.cfg) holds more than the two display-size lines RL-326 allows. The file, whole:';
+  return { ok, lines, line };
+}
+
 /** The record's text for a person. Pure. */
 export function recordText(r) {
   return [
@@ -65,32 +80,35 @@ export function recordText(r) {
     ...(r.bench ? [`The program's headless test: ${r.bench}`] : []),
     ...(r.motion ? [`Does the picture move: ${r.motion}`] : []),
     ...(r.note ? [`How it was started: ${r.note}`] : []),
+    ...(r.settings ? ['', r.settings.line, ...(r.settings.lines.length ? ['', ...r.settings.lines.map((l) => `    ${l}`)] : [])] : []),
     '',
     'No frame, clip or program was kept: the recording shows fighters, and a public repository\'s artifacts can be downloaded by others.',
     '',
   ].join('\n');
 }
 
-export function makeRecord({ frames, program, commit, asked, bench, motion, note, build }) {
+export function makeRecord({ frames, program, commit, asked, bench, motion, note, build, settings }) {
   const recording = measure(frames);
-  return { commit, program: { sha256: fileSha(program), bytes: statSync(program).size }, asked, recorded: recording.frames > 0, recording, ...(bench ? { bench } : {}), ...(motion ? { motion } : {}), ...(note ? { note } : {}), ...(build ? { build } : {}), kept: 'this record only' };
+  return { commit, program: { sha256: fileSha(program), bytes: statSync(program).size }, asked, recorded: recording.frames > 0, recording, ...(bench ? { bench } : {}), ...(motion ? { motion } : {}), ...(note ? { note } : {}), ...(build ? { build } : {}), ...(settings ? { settings: { line: settings.line, lines: settings.lines } } : {}), kept: 'this record only' };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const a = process.argv.slice(2);
   const opt = (n) => { const i = a.indexOf(n); return i >= 0 && i + 1 < a.length ? a[i + 1] : null; };
   const frames = opt('--frames'), program = opt('--program'), commit = opt('--commit'), asked = Number(opt('--asked')), out = opt('--out');
-  if (!frames || !program || !commit || !out || !Number.isInteger(asked) || asked <= 0) { console.error('usage: node tools/clips/desktop-record.mjs --frames <folder> --program <file> --commit <sha> --asked <frames> --out <folder> [--bench <line>] [--motion <line>] [--clip <file>]'); process.exit(2); }
+  if (!frames || !program || !commit || !out || !Number.isInteger(asked) || asked <= 0) { console.error('usage: node tools/clips/desktop-record.mjs --frames <folder> --program <file> --commit <sha> --asked <frames> --out <folder> [--bench <line>] [--motion <line>] [--clip <file> --kit-record <file>]'); process.exit(2); }
   if (resolve(out) === resolve(frames)) { console.error('desktop-record: --out must not be the frames folder (what is uploaded holds no frame)'); process.exit(2); }
   const clipFile = opt('--clip');
   let warning = null;
   if (clipFile) { let clip = null; try { clip = JSON.parse(readFileSync(clipFile, 'utf8')); } catch { /* no clip file: a finding below */ } warning = warningNote(clip); }
   let built = null;
   if (clipFile) { const bytes = readFileSync(program); built = buildLine(packedValue(bytes, 'lock_reduce_flashing'), packedValue(bytes, 'testers_package')); }
-  const r = makeRecord({ frames, program, commit, asked, bench: opt('--bench'), motion: opt('--motion'), note: warning && warning.line, build: built && built.line });
+  let settings = null;
+  if (clipFile) { let text = ''; try { text = readFileSync(opt('--kit-record'), 'utf8'); } catch { /* no kit record: a finding below */ } settings = settingsFile(text); }
+  const r = makeRecord({ frames, program, commit, asked, bench: opt('--bench'), motion: opt('--motion'), note: warning && warning.line, build: built && built.line, settings });
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'record.json'), JSON.stringify(r, null, 2) + '\n');
   writeFileSync(join(out, 'record.md'), recordText(r));
   console.log(recordText(r));
-  process.exit(r.recorded && r.recording.sizes.length === 1 && r.recording.sizes[0] !== 'not a PNG' && (!warning || warning.ok) && (!built || built.ok) ? 0 : 1);
+  process.exit(r.recorded && r.recording.sizes.length === 1 && r.recording.sizes[0] !== 'not a PNG' && (!warning || warning.ok) && (!built || built.ok) && (!settings || settings.ok) ? 0 : 1);
 }
