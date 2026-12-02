@@ -7,6 +7,8 @@ extends SceneTree
 ## `pair` (row D): BOTH slots are scripted pads. They keep 800 to 2,000 apart; each round one charges a stick beam (stick held 50 ticks) and the other a small one (16), both charges beginning before either beam is out and both released on the same tick, so
 ## neither is a fire-back; the charged side alternates. Both push as `human` does, each with its own draw. Read the struggles (stage, start, winner), not the match.
 ## For the hold-only pair, run `hold` on a copy of the tree with interrupts.json beamPlays.space.struggle.aiHit.<level> set to 0: the computer then holds and never surges.
+## `chain` (window 3, chase chains): slot 0 taps X for 3 ticks every 18 and holds B 50 ticks every 150 (a heavy), no beams; the chase cues are read into `chases` (kind of the send that opened the chain, link, catches, end). Only a player taps a chase, so a computer-only match has none.
+## The record also holds `closes`, `contests` and the time of each brink entry and opening (window 3).
 ## One line a match, "WAVE <json>"; one line at the end, "WAVE_RUN <json>". qa/wave-read.js tabulates them. Read-only: it reads the events and the state, never writes.
 ## Slot 0 and slot 1 are the starting slots. `swap` puts each fighter in the other's slot, so a win rate by slot and by fighter are read apart.
 
@@ -35,6 +37,10 @@ var _ex = null                      # the exchange last seen, for the pursuits
 var _struggle: Dictionary = {}
 var _shots: Dictionary = {}         # shot id -> [owner, kind]
 var _wasBrink: Array = [false, false]
+var _lp: Dictionary = {}           # slot -> [tick, chosen]: the launch planner's last pick, for the kind of the send that opens a rally
+var _rally: Dictionary = {}
+var _chase: Dictionary = {}          # slot -> the chase running: {kind (the send that opened it), catches}
+var _chain: Dictionary = {}          # slot -> the last chase that ended: {kind, link, end}, so the next tap inside 40 ticks is the same chain
 var _openCause: Array = ["", ""]     # why he was last opening the gap (flee rules): "escape" his escape stance; "dash, not escaping" a dash away in another stance (the lure's mark, ai.gd; a beam step-out too); "no dash" anything else
 
 
@@ -57,7 +63,7 @@ func _init() -> void:
 			pos.append(a)
 	var n: int = int(pos[0]) if pos.size() > 0 else 2
 	var base: int = int(pos[1]) if pos.size() > 1 else 1
-	if not (level in ["easy", "medium", "hard"]) or not (arm in ["default", "swap"]) or not (script_mode in ["", "surge", "surgehold", "still", "human", "hold", "pair"]):
+	if not (level in ["easy", "medium", "hard"]) or not (arm in ["default", "swap"]) or not (script_mode in ["", "surge", "surgehold", "still", "human", "hold", "pair", "chain"]):
 		print("ERROR wave_read: --level=easy|medium|hard and --arm=default|swap")
 		quit(2)
 		return
@@ -102,7 +108,7 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 	var fs: Array = S.fighters
 	r = {"seed": seed_, "arm": arm, "level": level, "names": [fs[0].name, fs[1].name], "T": 0.0, "ticks": 0, "winner": -1, "ko": null, "timeCap": false, "walled": false,
 		"tier": [1, 1], "away": [0, 0], "far": 0, "spells": [], "pursuits": [], "turned": [0, 0], "winded": [0, 0], "brinkOpens": [], "grabs": [], "grabRefused": {},
-		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "back": [{}, {}], "opening": [{}, {}], "script": script_mode, "windedTicks": [0, 0], "minWind": [100.0, 100.0], "windedAt": [], "fallsByTier": {}}
+		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "back": [{}, {}], "opening": [{}, {}], "script": script_mode, "windedTicks": [0, 0], "minWind": [100.0, 100.0], "windedAt": [], "fallsByTier": {}, "closes": [], "contests": [], "rallies": [], "chases": []}
 	_grab = {}
 	_spell = [null, null]
 	_prev = [null, null]
@@ -115,6 +121,10 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 	_shots = {}
 	_wasBrink = [false, false]
 	_openCause = ["", ""]
+	_lp = {}
+	_rally = {}
+	_chase = {}
+	_chain = {}
 	var t: int = 0
 	var wall0: int = Time.get_ticks_msec()
 	while (S.T < capsec or S.game.ko != null) and not (S.game.ko != null and S.game.koT > 3.0) and t < 200000:
@@ -182,6 +192,13 @@ func _drive(S, hub: SimInputHub, t: int, st: Dictionary, held: Dictionary) -> vo
 		var dx: float = SimWrap.sdx(me.x, foe.x)
 		var dy: float = foe.y - me.y
 		hub.pad_stick(0, signf(dx) if absf(dx) > 110.0 else 0.0, signf(dy) if absf(dy) > 40.0 else 0.0)
+		# "chain": the tapper. No beams; X is pressed for 3 ticks every 18 (inside the chase's nextTicks 20), so every send he throws is followed by taps (DirChaseTap), and the collector's chase cues read the chain's length by the send's kind
+		if script_mode == "chain":
+			# and a heavy every 150 ticks (B held 50 and let go, as orbs_player.gd's kit throws it), the blow that sends most often: the tapper's X waits while it is held
+			var heavy: bool = (t % 150) >= 20 and (t % 150) < 70
+			_btn(hub, held, "east", heavy)
+			_btn(hub, held, "west", (not heavy) and (t % 18) < 3)
+			st.phase = 9
 		# a stick beam every 120 ticks: RB, then the right stick toward him for 50 ticks, let go to fire, RB up (orbs_player.gd's beam)
 		match int(st.phase):
 			0:
@@ -342,6 +359,26 @@ func _feed(S, t: int) -> void:
 				continue
 			if who < 0 or who > 1:
 				continue
+			if k == "chase":
+				if x == "start":
+					var ck: Array = _lp.get(who, [-100000, ""])
+					var prev = _chain.get(who)
+					if prev != null and t - int(prev.end) <= 40:
+						_chase[who] = {"kind": prev.kind, "catches": 0, "link": int(prev.link) + 1, "t": t}   # the next tap of the same chain: the send that opened it names it
+					else:
+						_chase[who] = {"kind": str(ck[1]) if t - int(ck[0]) <= 600 else "", "catches": 0, "link": 1, "t": t}
+				elif (x == "catch" or x == "landing" or x == "stopped" or x == "teched") and _chase.has(who):   # a catch is the chase's last cue (DirChase._end)
+					if x == "catch":
+						_chase[who].catches += 1
+					r.chases.append({"a": who, "kind": _chase[who].kind, "catches": int(_chase[who].catches), "end": x, "link": int(_chase[who].link), "t": int(_chase[who].t), "e": t})
+					_chain[who] = {"kind": _chase[who].kind, "link": int(_chase[who].link), "end": t}
+					_chase.erase(who)
+			if k == "rally_link" and x == "send":
+				var lk: Array = _lp.get(who, [-100000, ""])
+				_rally = {"a": who, "t": t, "kind": str(lk[1]) if t - int(lk[0]) <= 240 else "", "sold": float(e.k) > 0.5}
+			elif k == "rally_end":
+				r.rallies.append({"a": who, "kind": str(_rally.get("kind", "?")), "n": int(e.n), "k": int(e.k), "why": x, "dur": snappedf(float(e.dur), 1.0), "sold": bool(_rally.get("sold", false))})
+				_rally = {}
 			if k == "grapple_catch":
 				if x == "tell":
 					_endGrab(who, "superseded")
@@ -403,7 +440,19 @@ func _feed(S, t: int) -> void:
 			# the sim's brink_open: actor the fighter on the brink, target his rival
 			if loser >= 0 and loser <= 1:
 				_brink[loser] = {"t": t, "kind": str(e.kind)}
-				r.brinkOpens.append({"v": loser, "t": t, "kind": str(e.kind), "ran": _spell[loser] != null, "turned": fs[loser].fle != null and fs[loser].fle.back, "cause": _openCause[loser]})
+				r.brinkOpens.append({"v": loser, "t": t, "T": snappedf(float(S.T), 0.01), "kind": str(e.kind), "ran": _spell[loser] != null, "turned": fs[loser].fle != null and fs[loser].fle.back, "cause": _openCause[loser]})
+		elif type == "brink_close":
+			var bc: int = int(e.actor)
+			if bc >= 0 and bc <= 1:
+				r.closes.append([bc, str(e.kind), snappedf(float(S.T), 0.01)])   # the opening on him closed: won (he won a decisive exchange), survived (a finisher) or rally
+		elif type == "finisher_contest":
+			var ct: int = int(e.target)
+			if ct >= 0 and ct <= 1:
+				r.contests.append([ct, snappedf(float(e.chance), 0.001), bool(e.survived), snappedf(float(S.T), 0.01)])
+		elif type == "launch_plan":
+			var lpa: int = int(e.actor)
+			if lpa >= 0 and lpa <= 1:
+				_lp[lpa] = [t, str(e.chosen)]
 		elif type == "decisive":
 			var lo: int = int(e.loser)
 			if lo >= 0 and lo <= 1:

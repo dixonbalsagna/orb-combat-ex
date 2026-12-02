@@ -20,8 +20,9 @@ const top = (o, n = 6) => { const t = sum(Object.values(o), v => v); return Obje
 const cells = {}, runs = [];
 let invalid = 0;
 for (const f of fs.readdirSync(dir).sort()) {
-  const m = /^b(\d+)_(easy|medium|hard)_(off|on)_(default|swap)_(\d+)\.out$/.exec(f);
+  const m = /^b(\d+)_(easy|medium|hard)_(off|on|old|oldon)_(default|swap)_(\d+)\.out$/.exec(f);
   if (!m || (only.length && !only.includes(m[1]))) continue;
+  m[3] = { old: 'off', oldon: 'on' }[m[3]] || m[3];   // an older tree's runs are read as the same two arms
   const key = `${m[2]}_${m[3]}`;
   const cell = cells[key] || (cells[key] = []);
   for (const line of fs.readFileSync(path.join(dir, f), 'utf8').split('\n')) {
@@ -99,6 +100,39 @@ row('**KO** last blow', ms => top(tally(ms.filter(m => m.ko).map(m => m.ko.blow)
 row('... kind of finisher', ms => top(tally(ms.filter(m => m.ko).map(m => (!m.ko.finisher ? 'no finisher seen' : m.ko.finisherKind || 'time cap, no opening'))), 6));
 row('... what won the last decisive exchange', ms => top(tally(ms.filter(m => m.ko).map(m => m.ko.why || 'none')), 6));
 row('**BUILDINGS** buildings fallen a match; bodies into buildings', ms => `${per(ms, m => m.falls)}; ${per(ms, m => m.buildingHits)}`);
+// window 3 (brief 2026-12-01): the brink to the KO, the stretch without an opening, the loser's closes, contests and survivals, and whom the Protagonist loses to
+const loserOf = m => (m.ko ? m.ko.loser : -1);
+const ins = (m, v) => (m.brinkIn || []).filter(b => b[0] === v).sort((a, b) => a[2] - b[2]);
+const quart = a => (a.length ? `${q(a, 0.5).toFixed(0)} (${q(a, 0.25).toFixed(0)}-${q(a, 0.75).toFixed(0)})` : '-');
+const inBand = (a, lo, hi) => (a.length ? pct(a.filter(x => x >= lo && x <= hi).length, a.length) : '-');
+const hasBrink = ms => ms.some(m => m.brinkIn && m.brinkIn.length);
+row('**BRINK to KO**: from the loser\'s FIRST entry to the KO, s: median (quartiles); share in 45-90 s', ms => { const a = ms.filter(m => m.ko && ins(m, loserOf(m)).some(b => b[1] === 'enter')).map(m => m.T - ins(m, loserOf(m)).find(b => b[1] === 'enter')[2]); return a.length ? `${quart(a)}; ${inBand(a, 45, 90)}` : '-'; });
+row('... from his LAST entry (F6\'s start), s: median (quartiles); share in 45-90 s', ms => { const a = ms.filter(m => m.ko && ins(m, loserOf(m)).some(b => b[1] === 'enter')).map(m => m.T - ins(m, loserOf(m)).filter(b => b[1] === 'enter').pop()[2]); return a.length ? `${quart(a)}; ${inBand(a, 45, 90)}` : '-'; });
+row('... KOs with no brink entry for the loser (a KO from outside the brink)', ms => { if (!hasBrink(ms)) return '-'; const k = ms.filter(m => m.ko); return pct(k.filter(m => !ins(m, loserOf(m)).some(b => b[1] === 'enter')).length, k.length); });
+row('... first opening on the loser after his first entry, s: median (quartiles)', ms => { const a = ms.filter(m => m.ko && ins(m, loserOf(m)).some(b => b[1] === 'enter')).map(m => { const e = ins(m, loserOf(m)).find(b => b[1] === 'enter')[2]; const o = m.brinkOpens.filter(x => x.v === loserOf(m) && x.T >= e)[0]; return o ? o.T - e : null; }).filter(x => x !== null); return a.length ? quart(a) : '-'; });
+const gaps = m => { // the stretches of one fighter's brink between its start, his openings and its end, in seconds
+  const out = [];
+  for (const v of [0, 1]) {
+    let start = null;
+    const ev = ins(m, v);
+    const close = (end) => { if (start === null) return; const pts = [start, ...m.brinkOpens.filter(x => x.v === v && x.T >= start && x.T <= end).map(x => x.T), end]; for (let i = 1; i < pts.length; i++) out.push({ gap: pts[i] - pts[i - 1], none: pts.length === 2 }); start = null; };
+    for (const b of ev) { if (b[1] === 'enter' && start === null) start = b[2]; else if (b[1] === 'exit') close(b[2]); }
+    close(m.T);
+  }
+  return out;
+};
+row('... longest stretch with a rival on the brink and no opening, a match: median / most (s)', ms => { if (!hasBrink(ms)) return '-'; const a = ms.map(m => Math.max(0, ...gaps(m).map(g => g.gap))); return `${q(a, 0.5).toFixed(0)} / ${Math.max(...a).toFixed(0)}`; });
+row('... matches with such a stretch over 180 s (pre-set: none)', ms => { if (!hasBrink(ms)) return '-'; return `${ms.filter(m => gaps(m).some(g => g.gap > 180)).length} of ${ms.length}`; });
+row('... brink spells that never had an opening', ms => { if (!hasBrink(ms)) return '-'; const g = ms.flatMap(m => gaps(m)); return `${g.filter(x => x.none).length} of ${ms.reduce((s, m) => s + ins(m, 0).filter(b => b[1] === 'enter').length + ins(m, 1).filter(b => b[1] === 'enter').length, 0)} entries`; });
+row('**OPENINGS** a match (both); ones that ended: how (closes by kind)', ms => { if (!hasBrink(ms)) return '-'; return `${per(ms, m => m.brinkOpens.length)}; ${top(tally(ms.flatMap(m => m.closes.map(c => c[1]))), 4)}`; });
+row('... the loser\'s: openings, closes a match; closes by kind', ms => { const k = ms.filter(m => m.ko); if (!k.length || !hasBrink(ms)) return '-'; return `${(sum(k, m => m.brinkOpens.filter(x => x.v === loserOf(m)).length) / k.length).toFixed(1)}, ${(sum(k, m => m.closes.filter(c => c[0] === loserOf(m)).length) / k.length).toFixed(1)}; ${top(tally(k.flatMap(m => m.closes.filter(c => c[0] === loserOf(m)).map(c => c[1]))), 4)}`; });
+row('... contests (a finisher the loser could survive) a match; survived share', ms => { const k = ms.filter(m => m.ko); if (!k.length || !hasBrink(ms)) return '-'; const c = k.flatMap(m => m.contests.filter(x => x[0] === loserOf(m))); return `${(c.length / k.length).toFixed(2)}; ${pct(c.filter(x => x[2]).length, c.length)}`; });
+row('... contests, all fighters: a match; survived share', ms => { if (!hasBrink(ms)) return '-'; const c = ms.flatMap(m => m.contests); return `${(c.length / ms.length).toFixed(2)}; ${pct(c.filter(x => x[2]).length, c.length)}`; });
+for (const who of ['PROTAGONIST', 'RIVAL']) {
+  const lost = ms => ms.filter(m => m.ko && m.names[loserOf(m)] === who);
+  row(`${who} lost: matches; how the last decisive exchange went; kind of finisher`, ms => { const l = lost(ms); return l.length ? `${l.length}; ${top(tally(l.map(m => m.ko.why || 'none')), 4)}; ${top(tally(l.map(m => (!m.ko.finisher ? 'none seen' : m.ko.finisherKind || 'time cap'))), 4)}` : '-'; });
+  row(`... ${who}'s first opening on him: kind / cause`, ms => { const l = lost(ms).filter(m => m.brinkOpens.some(x => x.v === loserOf(m))); return l.length ? top(tally(l.map(m => { const o = m.brinkOpens.filter(x => x.v === loserOf(m))[0]; return `${o.kind}${o.cause ? '/' + o.cause : ''}${o.turned ? ' (turned back)' : ''}`; })), 5) : '-'; });
+}
 row('world swings a match; of them from a launch', ms => `${per(ms, m => m.swings.length)}; ${per(ms, m => m.swings.filter(s => s[0] === 'launch').length)}`);
 
 console.log(`Runs: ${runs.length}; data hashes: ${Object.entries(hashes).map(([k, v]) => `${k} (${v})`).join(', ')}. Matches the wall clock ended (dropped): ${invalid}.\n`);
@@ -166,5 +200,33 @@ if (sc && fs.existsSync(sc)) {
     const eq = s.filter(x => x.stage[0] === x.stage[1] && x.tier[0] === x.tier[1]);
     const behind10 = d.filter(x => share0(x) < 0.5 && share0(x) >= 0.4);
     console.log(`| ${name} | ${ms.length} | ${s.length} | ${per('sharp')} / ${per('surge')} / ${per('stray')} | ${win(d)} | ${win(behind10)} | ${win(d.filter(x => share0(x) < 0.5))} | ${s.length - d.length} | ${eq.length ? `script ${eq.filter(x => x.winner === 0).length}, computer ${eq.filter(x => x.winner === 1).length}, drawn ${eq.filter(x => x.winner === -1).length}` : '-'} |`);
+  }
+}
+
+// the tapper (--chain=<folder of chain_<tree>_<level>_<arm>_<k>.out>): slot 0 presses X every 18 ticks, so a send he throws is followed by taps; chain length by the kind of send that opened it
+const ch = (process.argv.find(a => a.startsWith('--chain=')) || '').slice(8);
+if (ch) {   // one folder, or several joined by commas
+  const groups = {};
+  for (const [cd, f] of ch.split(',').filter(d => fs.existsSync(d)).flatMap(d => fs.readdirSync(d).sort().map(f => [d, f]))) {
+    const m = /^chain_(off|on)_(easy|medium|hard)_(default|swap)_(\d+)\.out$/.exec(f);
+    if (!m) continue;
+    const g = groups[m[1]] || (groups[m[1]] = []);
+    for (const l of fs.readFileSync(path.join(cd, f), 'utf8').split('\n')) {
+      if (l.startsWith('WAVE ')) { const r = JSON.parse(l.slice(5)); if (!r.walled) g.push(r); }
+      else if (l.startsWith('WAVE_RUN ')) { const r = JSON.parse(l.slice(9)); if (Object.values(r.on).some(v => v !== (m[1] === 'on'))) throw new Error(f + ': switches read the other way'); }
+    }
+  }
+  for (const [sw, ms] of Object.entries(groups)) {
+    const mine = ms.flatMap(m => m.chases.filter(c => c.a === 0).map(c => ({ ...c, seed: m.seed })));   // his own: slot 0's taps
+    const chains = [];   // a chain: link 1, 2, ... in order
+    for (const c of mine) { if (c.link === 1) chains.push({ kind: c.kind || 'unknown', links: 1, catches: c.catches, ends: [c.end] }); else if (chains.length) { const k = chains[chains.length - 1]; k.links = c.link; k.catches += c.catches; k.ends.push(c.end); } }
+    const by = {};
+    for (const k of chains) (by[k.kind] || (by[k.kind] = [])).push(k);
+    console.log(`\n**Chase chain by send kind, the tapper's own sends, switches ${sw}** (${ms.length} matches, ${chains.length} chains; a chain is the taps after one send, each inside 40 ticks of the last)\n\n| Send kind | chains | links: median / most | catches a chain: mean | chains of 3 or more links | ends: catch / landing / stopped or teched |\n| :--- | :--- | :--- | :--- | :--- | :--- |`);
+    for (const [kind, list] of Object.entries(by).sort((a, b) => b[1].length - a[1].length)) {
+      const e = tally(list.flatMap(k => k.ends));
+      console.log(`| ${kind} | ${list.length} | ${q(list.map(k => k.links), 0.5)} / ${Math.max(...list.map(k => k.links))} | ${(sum(list, k => k.catches) / list.length).toFixed(2)} | ${share(list.filter(k => k.links >= 3).length, list.length)} | ${e.catch || 0} / ${e.landing || 0} / ${(e.stopped || 0) + (e.teched || 0)} |`);
+    }
+    console.log(`| all | ${chains.length} | ${q(chains.map(k => k.links), 0.5)} / ${Math.max(0, ...chains.map(k => k.links))} | ${(sum(chains, k => k.catches) / Math.max(1, chains.length)).toFixed(2)} | ${share(chains.filter(k => k.links >= 3).length, chains.length)} | |`);
   }
 }
