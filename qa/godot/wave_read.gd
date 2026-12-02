@@ -73,9 +73,17 @@ func _init() -> void:
 		_match(base + i, capsec, int(wall * 1000.0))
 		done += 1
 	# what the sim itself says is on, after a match has loaded the data: the run's own proof of its arm
-	print("WAVE_RUN " + JSON.stringify({"level": level, "arm": arm, "script": script_mode, "segments": SimBeamSeg.enabled(), "n": n, "done": done, "dataHash": str(SimReplay.dataHash({"aiLevel": level})),
-		"on": {"beam_trial": DirBeamSpace.on(), "grab_charge": DirInterrupt.grabChargeOn(), "ballistic_shots": SimShots.ballistic(), "flee_rules": SimFlee.enabled(), "landmark_swing": DirSwing.lmOn()}}))
+	print("WAVE_RUN " + JSON.stringify({"level": level, "arm": arm, "script": script_mode, "segments": _segments_on(), "segmentsData": SimBeamSeg.enabled(), "n": n, "done": done, "dataHash": str(SimReplay.dataHash({"aiLevel": level})),
+		"on": {"beam_trial": DirBeamSpace.on(), "grab_charge": DirInterrupt.grabChargeOn(), "ballistic_shots": SimShots.ballistic(), "flee_rules": SimFlee.enabled(), "landmark_swing": DirSwing.lmOn(), "beam_segments": _segments_on()}}))
 	quit()
+
+
+## The beam stream's real state. Simulation: once beamseg-trial lands, SimBeamSeg.defaultOn() reads true whenever the trial is on, and SimBeamSeg.enabled() is only the data switch; before it lands only the data switch exists. Looked up by name, so this script runs on a tree either side of it. (A class cannot be asked has_method directly, hence the loaded script.)
+func _segments_on() -> bool:
+	var s: GDScript = load("res://sim/core/beam_seg.gd")
+	if s.has_method("defaultOn"):
+		return bool(s.call("defaultOn"))
+	return SimBeamSeg.enabled()
 
 
 func _match(seed_: int, capsec: float, wall_ms: int) -> void:
