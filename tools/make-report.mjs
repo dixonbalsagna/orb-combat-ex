@@ -3,23 +3,26 @@
 //   node make-report.mjs [--from <folder> ...] [--out <folder>] [--no-game-folder]
 //   node tools/make-report.mjs --write-launcher <folder>    writes a folder that runs this anywhere: this file, the report scan, "Make my report.cmd" (Windows) and make-my-report.sh (Linux, Deck)
 //
-// It gathers what the game keeps for a report (its own reports folder: saved matches and the two copied logs) and, from the folder it is run in and each --from folder, a LAN match's saved files and logs.
+// It gathers what the game keeps for a report (its own reports folder: saved matches and the two copied logs) and, from the folder it is run in and each --from folder, a LAN match's saved files and logs:
+// only files the game itself writes, by the names in report-scan.json's knownFiles (Legal RL-344 (2)); anything else put in those folders stays where it is.
 // It copies; it never changes or deletes an original, and it sends nothing. Each copy is cleaned of folder paths, addresses and this computer's account and machine names (the patterns of report-scan.json,
 // the same the game cleans its logs with), then the report scan reads the cleaned copies: a finding left means no zip. The zip stays under the report limits (9 MB in all, 4 MB a file): a long log keeps its
 // end, an over-large match file is left out and named in README.txt. Clips are not made here. Nothing it prints holds a folder path or a name. Needs Node.js; Node built-ins and report-scan.mjs only, so a
 // copy of this file works with no repository.
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, extname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 import { CONFIG, machineNames, scanText } from './report-scan.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const GAME = 'Orb Combat EX';
-/** The names a LAN or desktop match leaves outside the game's own folder (a USB stick, a Downloads folder): saved matches, lan logs, web black boxes, the copied engine logs. */
-export const KNOWN = [/^(?:lan|solo)-(?:[0-9a-f]{7,8}|unknown)-(?:main|old)-\d{8}-\d{6}-(?:over|pause|quit|report|save)(?:-\d+)?\.json$/i, /^lan-log-.+\.txt$/i, /^orb-first-play-\d{8}-\d{4}\.json$/i, /^log-(?:this|last)-run\.log$/i];
+/** The only names a report takes, in the game's own folder or anywhere else (RL-344 (2)): the list is report-scan.json's knownFiles, which the game's own zip mirrors. */
+export const KNOWN = CONFIG.knownFiles.rx.map((r) => new RegExp(r, 'i'));
 const README_ROOM = 65536;
+/** Legal's RL-344, word for word, in this README and in the game's own zip. */
+export const CHECK_FIRST = 'Not everything private can be caught for certain, so look through the files before you send them.';
 
 /** The game's reports folder (user://reports of the exported program) on this kind of machine. Pure. */
 export function reportsDir(platform, env, home) {
@@ -103,15 +106,15 @@ export function zipBytes(entries, when = new Date()) {
   return Buffer.concat([...local, cd, end]);
 }
 
-/** The text files to gather under `root`: every text file when `all` (the game's own reports folder), else only the known names, at most two folders down. */
-export function findFiles(root, all, depth = 2) {
+/** The files of the known names under `root`, at most `depth` folders down (0: the folder itself only). Anything else is left where it is. */
+export function findFiles(root, depth = 2) {
   const out = [];
   const walk = (d, n) => {
     let list; try { list = readdirSync(d, { withFileTypes: true }); } catch { return; }
     for (const e of list) {
       const p = join(d, e.name);
       if (e.isDirectory()) { if (n < depth && !/^(node_modules|tree|web|\.git)$/i.test(e.name)) walk(p, n + 1); continue; }
-      if (!(all ? CONFIG.textExtensions.includes(extname(e.name).toLowerCase()) : KNOWN.some((r) => r.test(e.name)))) continue;
+      if (!KNOWN.some((r) => r.test(e.name))) continue;
       try { const s = statSync(p); out.push({ path: p, name: e.name, mtime: s.mtimeMs, size: s.size }); } catch { /* gone */ }
     }
   };
@@ -125,6 +128,7 @@ export function readmeText(stamp, keep, left) {
     '',
     'Nothing in it was sent anywhere. You choose whether to post the zip, and where you were asked to post it.',
     'Folder paths, network addresses and this computer\'s account and machine names were taken out of the copies. Your own files were not changed.',
+    CHECK_FIRST,
     '',
     'FILES',
     ...keep.map((f) => `  ${f.name}  ${(Buffer.byteLength(f.text) / 1024).toFixed(0)} KB`),
@@ -180,8 +184,8 @@ export function writeLauncher(folder, from = HERE) {
 /** The whole run. Returns { code, lines }: what to print holds file names only. */
 export function make({ froms = [], out = process.cwd(), gameFolder = true, platform = process.platform, env = process.env, home = homedir(), names = machineNames(), now = new Date(), cwd = process.cwd() } = {}) {
   const found = [];
-  if (gameFolder) found.push(...findFiles(reportsDir(platform, env, home), true));
-  for (const f of [cwd, ...froms]) found.push(...findFiles(f, false));
+  if (gameFolder) found.push(...findFiles(reportsDir(platform, env, home), 0));
+  for (const f of [cwd, ...froms]) found.push(...findFiles(f));
   const seen = new Set(), items = [];
   for (const f of found) {
     let text; try { text = readFileSync(f.path, 'utf8'); } catch { continue; }

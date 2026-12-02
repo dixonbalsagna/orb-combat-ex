@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import { CONFIG, machineNames, scanPaths, scanSizes } from './report-scan.mjs';
-import { choose, cmdText, make, redact, reportsDir, shText, tailText, writeLauncher, zipBytes, GAME } from './make-report.mjs';
+import { CHECK_FIRST, choose, cmdText, readmeText, KNOWN, make, redact, reportsDir, shText, tailText, writeLauncher, zipBytes, GAME } from './make-report.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
@@ -64,6 +64,11 @@ try {
   writeFileSync(join(lan, 'saved', 'lan-1a2b3c4d-old-20261201-120500-report.json'), '{"kind":"orb-lan-match"}');
   writeFileSync(join(lan, 'lan-log-old.txt'), 'ping 12 ms\n');
   writeFileSync(join(lan, 'my-diary.txt'), 'not for anyone');
+  // things a person might drop into the game's own folder: none of them is the game's, so none goes in (RL-344 (2))
+  writeFileSync(join(game, 'my-note.txt'), 'a private note');
+  writeFileSync(join(game, 'passwords.json'), '{}');
+  mkdirSync(join(game, 'old'), { recursive: true });
+  writeFileSync(join(game, 'old', 'solo-1a2b3c4d-main-20261101-120000-save.json'), '{"an":"older copy a person filed away"}');
   const before = readFileSync(join(game, solo), 'utf8');
   const files = ['make-report.mjs', 'report-scan.mjs', 'report-scan.json', 'Make my report.cmd', 'make-my-report.sh'];
   check('the launcher folder holds the two scripts and what they run, and no path of this PC or of the repository', files.every((f) => existsSync(join(lan, f))) && ['Make my report.cmd', 'make-my-report.sh'].every((f) => { const t = readFileSync(join(lan, f), 'utf8'); return !t.includes(REPO) && !slash(t).includes(slash(REPO)) && !/[A-Za-z]:[\\/]|\/home\/|Breakers/.test(t); }));
@@ -93,6 +98,20 @@ try {
   mkdirSync(odd, { recursive: true });
   writeFileSync(join(odd, 'lan-log-main.txt'), 'Orb Combat EX report\n');
   check('an account named after a word of the page does not stop the report', make({ cwd: odd, out: odd, gameFolder: false, names: ['Orb', 'report'] }).code === 0);
+  check("the README carries Legal's look-before-you-send sentence word for word, after the line that says what was taken out (RL-344)", (() => {
+    const row = readFileSync(join(REPO, 'docs', 'legal', 'review-log.md'), 'utf8').split(String.fromCharCode(10)).find((l) => l.startsWith('| RL-344 |')) || '';
+    const t = readmeText('S', [], []).split(String.fromCharCode(13, 10));
+    const at = t.indexOf(CHECK_FIRST);
+    return row.includes(`'${CHECK_FIRST}'`) && at > 0 && t[at - 1].includes('were taken out of the copies');
+  })());
+  {
+    const takes = (n) => KNOWN.some((r) => r.test(n));
+    const mine = ['solo-1a2b3c4d-main-20261201-120000-save.json', 'solo-unknown-main-20261201-120000-over-2.json', 'lan-dev-old-20261201-120000-report.json', 'lan-1a2b3c4d-main-20261201-120000-pause.json', 'lan-1a2b3c4d-main-20261201-120000-test.json', 'lan-log-main.txt', 'orb-first-play-20261201-1200.json', 'log-this-run.log', 'log-last-run.log'];
+    const theirs = ['my-note.txt', 'passwords.json', 'README.txt', 'solo-notes.json', 'solo-1a2b3c4d-main-20261201-120000-save.json.bak', 'log-old-run.log', 'x-lan-log-main.txt', 'report-scan.json'];
+    check("the known names are the game's own and nothing else", mine.every(takes) && theirs.every((n) => !takes(n)), [...mine.filter((n) => !takes(n)), ...theirs.filter(takes)].join(', '));
+    const rec = readFileSync(join(REPO, 'render', 'core', 'match_recorder.gd'), 'utf8'), lanGd = readFileSync(join(REPO, 'net', 'lan.gd'), 'utf8');
+    check("the names the game's recorder and the network save under are still the ones the list was written for", rec.includes('"solo-%s-main-%04d%02d%02d-%02d%02d%02d-%s.json"') && lanGd.includes('"lan-%s-%s-%s-%s" % [commit if commit != "" else "dev", doc.pc, stamp, reason]'));
+  }
   check('the tool takes nothing from the network', !/node:(http|https|net|dgram|tls)|fetch\(/.test(readFileSync(join(HERE, 'make-report.mjs'), 'utf8')));
   // the launcher's own script, run as a person's double-click would (no key press waits: the input is empty)
   rmSync(join(lan, zips[0] || 'none'), { force: true });

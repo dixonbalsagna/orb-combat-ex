@@ -6,6 +6,15 @@
   "totalBytes": 9437184,
   "perFileNote": "4 MB a file and 9 MB for the whole folder (under the old 10 MB limit as well as the new 20 MB one). A half-hour match's replay is the largest file the game writes; a log is cut to its last 200 KB by the copy.",
   "textExtensions": [".json", ".txt", ".log", ".md", ".csv"],
+  "knownFiles": {
+    "_about": "The only files a report takes (Legal RL-344 (2): the files the game itself writes, never anything else put in a folder). Matched against the whole file name, any case. One source, two readers: tools/make-report.mjs reads it here; the game's own zip mirrors it in ui/data/report_clean.json, as it does the patterns above.",
+    "rx": [
+      "^(?:lan|solo)-(?:[0-9a-f]{7,8}|unknown|dev)-(?:main|old)-\\d{8}-\\d{6}-(?:over|pause|quit|report|save|test)(?:-\\d+)?\\.json$",
+      "^lan-log-[A-Za-z0-9_-]+\\.txt$",
+      "^orb-first-play-\\d{8}-\\d{4}\\.json$",
+      "^log-(?:this|last)-run\\.log$"
+    ]
+  },
   "patterns": {
     "windowsUserFolder": { "rx": "[A-Za-z]:[\\\\/]+Users[\\\\/]+[^\\\\/\\s\"'<>|:*?]+", "why": "a Windows user's folder: the account name" },
     "posixHome": { "rx": "(?:/[a-z])?/(?:Users|home)/[^/\\s\"'<>|:*?]+", "why": "a user's home folder: the account name" },

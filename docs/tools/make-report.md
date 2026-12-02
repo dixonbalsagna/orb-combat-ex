@@ -12,7 +12,7 @@ The folder holds `Make my report.cmd` (Windows: double-click), `make-my-report.s
 
 ## What a press does
 
-1. Gathers the game's own reports folder (every text file: saved matches, `log-this-run.log`, `log-last-run.log`), and the LAN files (saved matches, `lan-log-*.txt`, web black boxes) in the folder it is run in or any `--from` folder. No other file of that folder is taken.
+1. Gathers **only files the game itself writes**, by name (Legal RL-344 (2)): saved matches, the two copied logs (`log-this-run.log`, `log-last-run.log`), `lan-log-*.txt` and web black boxes, from the game's own reports folder (that folder only, no folder inside it) and from the folder it is run in or any `--from` folder (two folders down). Anything else put in those folders stays where it is. The names are one list, `knownFiles` in `tools/report-scan.json`: the game's own zip mirrors it in `ui/data/report_clean.json`, as it mirrors the scan's patterns.
 2. Cleans each copy: folder paths, drive paths, network addresses, email addresses, and this computer's account and machine names (the patterns of `tools/report-scan.json`). Originals are not changed.
 3. Keeps within the report limits (9 MB in all, 4 MB a file): logs first, then the newest; a long log keeps its end; an over-large match file is left out and named.
 4. Runs the report scan (G13) on the cleaned copies. A finding left means no zip, with the file and line, never the matched text.
