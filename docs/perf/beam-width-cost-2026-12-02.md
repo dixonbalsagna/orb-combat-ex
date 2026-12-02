@@ -1,0 +1,62 @@
+# The wide beams after VFX's cut, and what to cut next (the beam-width cost)
+
+Performance and Platform, 2026-12-02, for the EP (next-jobs Performance 1). Read in the EP's quiet window on four web builds of eed10810: **off** (wide beams not drawn: a scratch stand-in for the old look), **wide** (main), **cost** (main + `docs/vfx/pending/beam-width-cost/`), **carry** (cost + `docs/vfx/pending/carryon-look/`). The plan: `beam-width-cost-plan-2026-12-01.md`.
+
+## Answer
+
+**VFX's cut saves 1.5 ms on the heaviest flight frame and still misses the budget: +2.16 ms against 1.0.** What the cut already draws at Medium would read +1.04 ms if High drew it too, which is at the line, not under it.
+
+Added to the average frame over the old width. Built-in Radeon, 1280x720, web, Reduce flashing on.
+
+| Level | Flight: main | Flight: with the cut | Struggle: main | Struggle: with the cut |
+| :-- | --: | --: | --: | --: |
+| High | +3.66 | **+2.16** | +0.78 | +0.75 |
+| Medium | +3.66 | **+1.04** | +0.78 | +0.40 |
+| Low | +3.67 | **-0.64** | +0.65 | -0.11 |
+
+- **The budget** (Look Profile spec, section 6): at most 1.0 ms added at the middle and 1.5 ms at the slow end. It also has to hold any aura or blast, and none is on screen here.
+- **The reference holds:** main against off reads +3.66, the first reading's +3.76.
+- **The struggle is inside the budget** in every arm. At High the cut saves nothing there.
+- **The stream** (the trial's second switch) reads like the straight beam: flight +3.83 main, +2.35 with the cut; struggle +0.80 and +0.76 (High, one round).
+- **RTX:** the whole frame is about 2.0 ms in every arm.
+- **The slow end (95th percentile):** struggle +0.3 to +0.7 at High, inside 1.5. Not readable for the flight frame (typical frame too near 16.7 ms with sync off; `beam-width-2026-12-01.md`).
+- **The old-width flight frame already costs 18.3 ms** on this chip, over a 60 Hz frame before any widening.
+- **The game would not drop its quality by itself here:** it steps down only below 42 frames a second for 2 s (`render/vfx/vfx_hub.gd`), and these frames are 18 to 22 ms. (Judged from frozen frames, not from play.)
+
+## Where the cost sits (flight, High)
+
+The beam's three layers, each priced by leaving it out of the picture. They add up to the whole.
+
+| Layer | Main | With the cut |
+| :-- | --: | --: |
+| Glow (the faint outer sheath) | 1.46 ms | 0.89 ms |
+| Body (the see-through width and its rim) | 2.63 ms | 1.85 ms |
+| Core | 1.59 ms | 1.47 ms |
+| **The beam altogether** | **5.68 ms** | **4.19 ms** |
+
+For comparison the old-width beam is about 2.0 ms (off minus the beam hidden).
+
+## The cut I propose (to VFX and Rendering, through the EP)
+
+1. **At High, give a wide beam of the trial what the cut gives it at Medium.** Measured: +2.16 → +1.04 ms (saves 1.12; two rounds, 1.03 and 1.06). It is already built in VFX's park.
+   - **Look price** (VFX's words and the saved frames): the ring texture inside the body goes; the filaments and the glow fringe's turbulence go; the core keeps its pattern.
+   - Everything else the game does at Medium costs nothing in this scene (off reads 18.26 at both levels), so the 1.12 ms is the beam's.
+2. **Then, to get under 1.0 with room:** VFX's first "if it still misses" step, no glow under the body. **Not timed.** The whole glow layer is 0.89 ms at High, so this saves less than that.
+
+**Why not the glow step first**, which my plan would have allowed: 1.16 ms is needed, and the whole glow layer is 0.89. It cannot do it alone. "Three layers as one" is untimed and a bigger change; keep it for later.
+
+ADR 0010 applies: the look is VFX's and Orb's to judge, and a number does not justify a worse one. **Not agreed with VFX or Rendering yet.**
+
+## Not read
+
+- **The carry-on's cost.** My staging missed it: the level shot at 0.7 s shows no carry-on, and the cost and carry frames are identical byte for byte (draws 330 and 336; time +0.00 ms). VFX's notes say a level shot whose front stops off screen looks the same. It needs a staging where the carry-on is on screen, from VFX, and a short second slot. It is not "free".
+- 1080p, the Windows program, normal flashing, a second PC, auras or blasts in the same frame.
+- The register's A-PERF-05 is the frame spikes felt since 2026-11-01. This reading is the beam only.
+
+## How it was read
+
+- A frozen frame drawn 360 times with sync off; every arm froze the same sim state (`runs/eed10810/beam-width-cost/scene-check-*.txt`).
+- **66 of 66 runs valid:** load 11% at most, no Godot process, no other capture browser. Browsers at below-normal priority.
+- The batch stopped once after 26 runs because my runner's wait limit counted from the start of the batch; fixed, and resumed with no run repeated.
+- The table: `runs/eed10810/beam-width-cost/table.txt`; every run: `runs.txt`. Saved frames show the fighters and stay in scratch.
+- In the struggle frames the beams now start at the fighters (the first reading's frames had them a little above).

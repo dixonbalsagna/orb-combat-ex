@@ -54,14 +54,14 @@ const site = Object.fromEntries(Object.entries(SITES).filter(([, v]) => v).map((
 const godots = () => Number((spawnSync('powershell', ['-NoProfile', '-Command', '(Get-Process Godot* -ErrorAction SilentlyContinue | Measure-Object).Count'], { encoding: 'utf8', timeout: 30000 }).stdout || '0').trim()) || 0;
 const captures = () => { try { return JSON.parse(spawnSync(process.execPath, [join(repo, 'tools', 'machine', 'captures.mjs'), '--json'], { encoding: 'utf8', timeout: 90000 }).stdout).length; } catch { return -1; } };
 const log = (m) => { console.log(m); appendFileSync(join(OUT, 'matrix.log'), `${new Date().toISOString()} ${m}\n`); };
-const start = Date.now();
 async function quiet() {
   let good = 0;
+  const start = Date.now();   // the limit is for one wait, not for the whole batch
   for (;;) {
     const g = godots(), c = await cpuLoad(3000), k = captures();
     if (g < 8 && c <= 50 && k === 0) good++; else good = 0;
     if (good >= 2) return true;
-    if (Date.now() - start > MAXH * 3600e3) return false;
+    if (!good && Date.now() - start > MAXH * 3600e3) return false;
     await sleep(good ? 1000 : 60000);
   }
 }

@@ -1,0 +1,24 @@
+# warm-clash-meteor timing (Rendering, 2026-12-02 03:50-04:05, the EP's quiet slot "QUIET: Rendering start"). Park docs/rendering/pending/warm-clash-meteor/
+# (patch sha1 c1d60cd7). Builds: wcb = main f5649140, wca = wcb + the patch; web exports, the real GPU (ANGLE, RTX 5070 Ti, D3D11), headless Chrome through
+# Performance's tools (Tools' guarded launcher), a fresh profile per run, below-normal priority, one browser at a time. Load checked first: 0 Godot, 0 capture
+# browsers, CPU 2-10%. Nothing else of Rendering's ran.
+
+## The first clash: docs/perf/tools/frame-bench.mjs --scene clash --reduced --ticks 300 (warm 120 frames), on exports with Performance's scratch hook-perf.mjs
+## (fc.auto, fc.perf; flash_capture.gd only). The scene's first clash is at tick 141 (the first-draw probe).
+#                                       wcb (main)          wca (+ the patch)
+# frame median                          19.1 ms             19.1 ms
+# the first clash's frame (tick ~140)   1,562.7 ms          74.7 ms           (limit: median + 4 = 23.1 ms)
+#   its view_ms (the game's own work)   56.4                56.8
+# frames over 50 ms in the window       4                   4                 (the scene's start, ticks -1 to 2, and one at ~72 in both)
+# load before / during / after (all %)  6 / 14 / 14         14 / 20 / 24      valid by the load rule, both
+# Read: the patch takes the first clash from 1.56 s to 75 ms (95% of the hitch). The 75 ms left is the clash tick's own view work (view_ms 56.8, the same
+# as main's 56.4) plus about 18 ms, not a shader compile. The acceptance (median + 4 ms) is NOT met by the warm-up alone.
+# The 15.7 s / 17.3 s frame at the window's start is the scene's start (the hook loading the match), in both builds; not the clash.
+# The first try (03:50, plain exports without hook-perf) measured nothing: the scene never stepped (tick 0). Superseded.
+
+## The first meteor: NOT MEASURED. docs/perf/tools/preplay/preplay-read.mjs with meteor-scene.json on the real page, three tries per build:
+# go=1 (45 s, then 100 s with preview=1), then nointro=1 (90 s). Every try ended at the mode menu ("Choose a mode"; last.png), never a game tick:
+# the route Performance wrote on 2026-11-01 (go=1 into play) predates the menus. All runs valid by load (3-11%); their frames are boot and menu only.
+# Needs: a page route into a match that the meteor scene can drive on today's main, then one more quiet slot (about 6 minutes for the pair).
+
+## Cleanup: each python static server (127.0.0.1:8771-8792) stopped by its PID and checked gone; 0 capture browsers at the end.

@@ -1,6 +1,25 @@
 # Press-to-picture latency on the exported desktop program (A-CONTROLS-08)
 
-Performance and Platform, 2026-12-01. **Built and tried headless for a few presses; not read yet** (it needs a quiet PC for about 5 minutes: the EP's slot). The old record (`../input-latency-2026-10-22.md`) timed the browser build with keyboard presses before the right-stick scheme. Nothing timed a pad or the desktop program.
+Performance and Platform, 2026-12-01; **read 2026-12-02** in the EP's quiet window. The old record (`../input-latency-2026-10-22.md`) timed the browser build with keyboard presses before the right-stick scheme. Nothing had timed a pad or the desktop program.
+
+## The record (2026-12-02)
+
+The Windows program, build 0.1.2 8da9da50 (the owner's trial build, its switches on), headless, 60 frames a second, 24 presses an action, two runs, both valid (load 8% at most, no other Godot process). Pad events down the game's own input path (method below). AMD Ryzen 7 9800X3D.
+
+**From a press at a random moment (modelled, see below) to the frame that holds the first changed state being handed to the renderer, in ms** (run 1 / run 2):
+
+| Action | Sim ticks to the change | Middle | 95th | Worst |
+| :-- | :-- | --: | --: | --: |
+| Guard (LB) | 1, every press | 14.5 / 12.0 | 20.6 / 20.8 | 35.0 / 21.3 |
+| Dash (LT) | 1, every press | 10.6 / 10.8 | 18.2 / 18.2 | 20.2 / 25.6 |
+| Strike (right stick flick) | 2 usually, 8 at worst | 29.1 / 30.6 | 40.2 / 46.8 | 124 / 121 |
+
+- **Every one of the 144 presses changed the game's state.**
+- **Guard and dash answer on the next tick.** The strike answers one tick later; the game's own press mark comes about 19 ms after its input handling.
+- **One strike in each run took 8 ticks** (about 118 ms from input handling), and one of four did in the self-test. I haven't traced which press or why. Controls' to read.
+- **Against Controls' budget** (press to first visible reaction at most 50 ms before the display): **this record cannot settle it.** It stops before the frame is drawn, and a changed state is not proof of a changed picture. Guard and dash leave about 29 ms for the draw at the 95th; the strike leaves 3 to 10 ms.
+- Not comparable with the October browser figures (other input, other path, other end point).
+- Runs: `../runs/8da9da50/latency/`.
 
 ## What this measures
 
