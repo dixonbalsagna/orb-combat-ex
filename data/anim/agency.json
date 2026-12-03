@@ -12,7 +12,7 @@
   "stick": {
    "up": {"protagonist": "pz.lifting_heave", "antihero": "rz.knee_launch"},
    "down": {"protagonist": "pz.plunge_blade", "antihero": "rz.hammer_drop"},
-   "toward": {"protagonist": "pz.drive_palm", "antihero": "rz.plate_ram"},
+   "toward": {"protagonist": "sn.charge_drive_p", "antihero": "rz.plate_ram"},
    "away": {"protagonist": "pz.turning_edge", "antihero": "rz.swing_elbow"}}},
  "knockback": {
   "slideShort": {

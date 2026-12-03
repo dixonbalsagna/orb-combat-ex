@@ -73,6 +73,15 @@ export const sequences = {
       orig: 'the chin dropped and the fists brought back, sour about it' },
   ] },
 
+  // ---- the Protagonist's toward-stick charge planted in place (2026-12-02): the palm drawn back at the lower ribs, sinking a little as it loads. The planted charge's own: the brawl keeps strike.drive_palm's chamber (a
+  // drawn-back palm released into a hit that lands one tick later showed no strike). The trunk is 8 forward beneath the hand so it reads drawn back with the wrist still ahead (h04, h05: never at the hip).
+  charge_drive_p: { dur: 40, phases: [
+    { id: 'set', ticks: 14, sketch: { family: 'crouched', lean: 4, hip_twist: 14, hips: [8, -9, 0], spine: { lean: 6, twist: -36 }, head: { pitch: 2, yaw: 18 }, hand_r: [10, 46, 14], pole_hand_r: [-18, 2, 2], hand_l: [30, 56, -6], foot_r: [-12, 2.5, 11], foot_l: [24, 2.5, -8], ...OPEN },
+      orig: 'sunk and wound over the rear leg with the striking palm drawn back low at the ribs, the other hand up in guard' },
+    { id: 'deep', sketch: { family: 'crouched', lean: 7, hip_twist: 14, hips: [8, -12, 0], spine: { lean: 6, twist: -40 }, head: { pitch: 3, yaw: 20 }, hand_r: [10, 45, 14], pole_hand_r: [-18, 2, 2], hand_l: [30, 54, -6], foot_r: [-13, 2.5, 11], foot_l: [25, 2.5, -8], ...OPEN },
+      orig: 'the same, sunk further and wound tighter as the charge fills' },
+  ] },
+
   // ---- the charge held where he stands: the taunting set, deepening into the coil
   charge_p: { dur: 40, phases: [
     { id: 'set', ticks: 14, sketch: { family: 'upright', lean: -6, hips: [-3, -6, 0], spine: { lean: -4, twist: 18 }, head: { pitch: -8, yaw: -6, roll: 12 }, hand_r: [-4, 57, 17], pole_hand_r: [-8, -6, 12], hand_l: [15, 59, -5], foot_r: [-15, 2.5, 11], foot_l: [13, 2.5, -8], ...OPEN },

@@ -8,6 +8,7 @@
   "sn.drift_r": {"dur":24,"phases":[{"pose":"sn.drift_r.skid","ticks":8},{"pose":"sn.drift_r.rock","ticks":8},{"pose":"sn.drift_r.set"}],"_wave":"snap1","name":"drift_r","alt":null},
   "sn.escape_p": {"dur":30,"phases":[{"pose":"sn.escape_p.reach","ticks":9},{"pose":"sn.escape_p.watch","ticks":10},{"pose":"sn.escape_p.drop"}],"_wave":"snap1","name":"escape_p","alt":null},
   "sn.escape_r": {"dur":30,"phases":[{"pose":"sn.escape_r.reach","ticks":9},{"pose":"sn.escape_r.watch","ticks":10},{"pose":"sn.escape_r.drop"}],"_wave":"snap1","name":"escape_r","alt":null},
+  "sn.charge_drive_p": {"dur":40,"phases":[{"pose":"sn.charge_drive_p.set","ticks":14},{"pose":"sn.charge_drive_p.deep"}],"_wave":"snap1","name":"charge_drive_p","alt":null},
   "sn.charge_p": {"dur":40,"phases":[{"pose":"sn.charge_p.set","ticks":14},{"pose":"sn.charge_p.deep"}],"_wave":"snap1","name":"charge_p","alt":null},
   "sn.charge_r": {"dur":40,"phases":[{"pose":"sn.charge_r.set","ticks":14},{"pose":"sn.charge_r.deep"}],"_wave":"snap1","name":"charge_r","alt":null}
  }}

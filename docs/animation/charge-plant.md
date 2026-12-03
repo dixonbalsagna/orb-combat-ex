@@ -13,12 +13,12 @@ A slow tap let go inside those 4 ticks shows no charge at all.
 
 | | B | The stick, by its direction |
 | :--- | :--- | :--- |
-| Protagonist | the held coil `sn.charge_p` (the same as the charge held in place after a snap's taunt) | `pz.lifting_heave`, `plunge_blade`, `drive_palm`, `turning_edge` chambers |
+| Protagonist | the held coil `sn.charge_p` (the same as the charge held in place after a snap's taunt) | `pz.lifting_heave`, `plunge_blade`, `turning_edge` chambers; toward, its own `sn.charge_drive_p` |
 | Anti-hero | `sn.charge_r` | `rz.knee_launch`, `hammer_drop`, `plate_ram`, `swing_elbow` chambers |
 
 B's coil loads from its set into its deep coil over ticks 14 to 44 of the charge (full at 44). The stick keeps its direction's body (its key sets' `hold_w`), as its charge does in a brawl. B does not use a heavy's chamber: in the real picture the Protagonist's read as aiming a bow and the Anti-hero's as a wave.
 
-No new poses. Reduced motion draws it at 60% with no tremble.
+**The Protagonist's toward stick** has its own pose, not `drive_palm`'s chamber, which read as drawing a bow when held: sunk and wound, the striking palm drawn back at the lower ribs with the elbow behind the back, the other hand in guard (the EP's pick, 2026-12-02). The brawl keeps the old chamber (`docs/animation/brawl-charged-release.md`). No other new poses. Reduced motion draws it at 60% with no tremble.
 
 ## Also in this park
 

@@ -896,7 +896,7 @@ func _plant_layer(S: SimState, f) -> void:
 	w *= float(C.get("weight", 0.95)) * (0.6 if RenderAnim.reduced_motion else 1.0)
 	var shake: float = _signed(S.tick, slot) * float(C.get("tremble", 0.5)) if (charge_full_t >= float(_cp.pl) and not RenderAnim.reduced_motion) else 0.0
 	if AnimData.entries.has(String(_cp.ks)):
-		# B: the held coil of the charge in place (wave snap1), from its set into its deep coil as the charge loads, the loaded arm kept as the set has it
+		# a charge with its own two-step sequence (wave snap1): B's held coil, and the Protagonist's toward stick; from its set into its deep pose as the charge loads, the loaded arm kept as the set has it
 		var k: float = smoothstep(float(C.get("load_from", 14)), float(C.get("load_to", 44)), float(_cp.el))
 		_soft_mix(AnimData.entries[String(_cp.ks)].phases, [k], w, SN_LOADED_ARM)
 		hips.x += shake
