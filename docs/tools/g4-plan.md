@@ -57,6 +57,8 @@ Counts are primary / 15% lower / 2 s memory. Ticks are 60 a second. Windows with
 
 Three clips are over only by a primary of 3 (ai-7, ai-RIVAL-100, plumeice): one change in a second too many. Each stretch is counted once below, by its main cause.
 
+**The nightly's rushcity value is not the clip's.** Window 4 moved the match, and the two rushcity windows were re-pinned (71e46521) to ticks 285 to 524. The nightly captures at 960x540 only, so it will read about 3 there, not the 4.5 and over of before. That comes from the picture size and a moved match; **it is not a fix**. The full read on 913f3587 is still over: primary 4 and 15% lower 4 in both modes, at 1024x768 (ticks 641 to 699).
+
 ## Fixes, by cause
 
 A fix must keep Orb's rules: no dissolves, fades, slow wipes, full-screen blur or markers over the fighters; a visible change goes through the look gate.
@@ -66,13 +68,13 @@ A fix must keep Orb's rules: no dissolves, fades, slow wipes, full-screen blur o
 | S | `reduced-no-shake` (Camera): no camera shake under Reduce flashing | parked; the code applies; its Tools grant needs a re-cut (mine) | removes what shake causes in S windows; not yet read | yes: a feel question ("power has weight") |
 | F | `reduced-pan-cap` (Camera): the pane eases at a capped rate behind a launched body | parked; **no longer applies** (window 4 changed `split_rig.gd`) | partial, by Camera's and Rendering's own estimate; not yet read | look gate |
 | F | `launch-hold-reduced` (Camera): a fast launch holds the frame wide, then catches up | parked; applies | the largest cut in motion offered (on one clash, ticks over its speed line fell 93 to 20 and 57 to 1); pixels not read | yes: follow close, or hold wide then catch up |
-| F, Z | Window grids and pale towers held closer to their facades under Reduce flashing (Rendering) | not built; measured on paper (4b58ae42) | windows hold 25 to 45% of the changed pixels in a city pan | yes: a dimmer night city in the default look |
+| F, Z | Window grids and pale towers held closer to their facades under Reduce flashing (Rendering) | **tried and not a lever** (Rendering, d346c3e9, `docs/rendering/runs/913f3587/calm-windows-trial.txt`); stays off | on 913f3587: ai-9 602-715 went 3 to 4; ai-7 728-781 3 to 2; ai-RIVAL-100 3103-3211 3 to 2.5; rushcity 311-490 2/3 to 2/2. Windows are only 25 to 45% of what changes; the camera motion is the main cause | no longer asked |
 | F | calm-tones arm A, mountainside bands (Rendering) | parked | signature went 3.5 to 3 when tried; helps no city clip | look gate |
 | D | Under Reduce flashing: hold the divider's angle steady, and don't open and close the split or the cut-in again within a second (Camera) | not built | the changes these make go; not measured | look gate |
 | L | The clash rings under Reduce flashing: one set that holds, not rings re-drawn bright and dark; keep their step against the night sky small (VFX) | not built | ai-PROTAGONIST-100's only stretch | look gate |
 | F | The pale dusk ground (World) | not proposed yet | last resort: every dusk city changes | yes |
 
-**What this adds up to:** no set of parked fixes is known to pass. S, D and L look fixable. F is 16 of 28 stretches and its offered fixes are partial or are Orb's taste (hold the frame, dim the city). If the lever readings show the pan cap is not enough, Orb has to pick one of those two, or both.
+**What this adds up to:** no set of parked fixes is known to pass. S, D and L look fixable. F is 16 of 28 stretches and its offered fixes are partial or are Orb's taste. Calmer windows were tried and did not do it (Rendering, d346c3e9), so what is left for F is the camera's motion. If the lever readings show the pan cap is not enough, Orb has to decide on holding the frame.
 
 ## Order of work
 
@@ -105,13 +107,13 @@ A fix must keep Orb's rules: no dissolves, fades, slow wipes, full-screen blur o
 **VFX**
 1. ai-PROTAGONIST-100 3119-3303: the beam clash rings under Reduce flashing, as in the table.
 
-**Rendering**
-1. A trial of calmer window grids and pale towers under Reduce flashing, with a side-by-side for Orb. Windows: ai-9 602-715, ai-7 728-781, ai-RIVAL-100 3103-3211, rushcity 311-490.
+**Rendering:** the calmer-windows trial is done (not a lever). No further ask until the camera fixes are read.
 
 **Orb, through the EP, one at a time**
 1. Is no camera shake acceptable in the default look?
 2. On a fast launch, should the camera follow close, or hold wide and then catch up?
-3. Would a calmer night city (dimmer windows) be acceptable?
+
+(The third question, a dimmer night city, is dropped with the trial.)
 
 ## How this was read
 
