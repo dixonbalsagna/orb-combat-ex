@@ -1,0 +1,32 @@
+# Calmer windows under Reduce flashing, a trial for Orb (Rendering, 2026-12-02 21:20-; the EP's brief from Tools' docs/tools/g4-plan.md, Rendering 1).
+# Park docs/rendering/pending/calm-windows-trial/ (calm-windows-trial.patch, 109 lines, sha1 334253f0; render/core look.gd, main.gd, planet_view.gd and
+# render/shaders/building.gdshader). Built on main 913f3587; applies on main 42af4e01.
+
+## The trial (off by default; the page word calmwin turns it on, local builds only). Under Reduce flashing (PaneWorld.flash_calm), building.gdshader 7d:
+#   1. every look's dark and bright glass held to its wall by PATTERN_BUDGET (0.085 of relative luminance), as 7b holds downtown's bands already;
+#   2. a lit pane no brighter than CALM_LIT_BUDGET (0.12) over its wall as the night lights the wall, in its own warm colour (at_lum).
+# Versions tried: v1 mixed the lit pane toward its wall (greyed it: dropped for the look); v2 is the park; v3 was v2 with CALM_LIT_BUDGET 0.08 (no better).
+
+## Same match, BEFORE main 913f3587 | AFTER the trial (calmwin), Tools' tools/flash/capture-web.mjs (one tick a frame), 960x540, the stretch with 60 ticks of
+## lead-in (the analyser's warm-up), one capture at a time; read with tools/flash/analyse-frames.js at its default scale (480x270) and at scale 1.
+## Primary reading, default scale / scale 1 (Legal's line: 2.5):
+#   stretch (clip, Reduce flashing on)    main       v2 (parked)   v3 (lit 0.08)
+#   ai-9 602-715                           3 / 3      4 / 4          4 / 4
+#   ai-7 728-781                           3 / 3      2 / 2          2 / 1.5
+#   ai-RIVAL-100 3103-3211                 3 / 3      2.5 / 2.5      3.5 / 2.5
+#   rushcity 311-490                       2 / 3      2 / 2          3.5 / 2
+# (ai-RIVAL-100 is RIVAL against REFERENCE, seed 100. These are windows of the clips at one size, not Tools' four full readings: indicative.)
+# The trial changes only window pixels (frame 135 of ai-9: 44,857 pixels, all in panes). It moves which changes pair up rather than removing them: on ai-9 the
+# extra pair is at frames 130-160 (ticks 671-700), the camera's pan across the towers. Windows are 25 to 45% of the changed pixels in a city pan
+# (runs/4b58ae42/window-grids.txt); the rest is outlines and ground under the camera's motion, Camera's cause F.
+
+## Identity:
+#   the trial build with the switch off against main, ai-7, Reduce flashing on: 0 pixels differ in 114 frames.
+#   normal mode (Reduce flashing off), main against the trial on: ai-7 0 pixels in 114 frames; ai-RIVAL-100 0 in 169.
+
+## Gates on main 913f3587 + the trial (v2; the switch off, as it ships): docs/ep/gate/render-gates.sh's 25 runs one at a time with a fresh data folder, below-normal
+## priority, then VFX's effects_check and validate. All exit 0; 0 shader or script errors.
+
+## Pictures: ../../pending/calm-windows-trial/img/facades-main-vs-trial.png (main | trial, crops with no fighters: ai-RIVAL-100's pale tower at frame 150,
+## rushcity's village at 200, ai-7's cream house at 87). The side-by-side stills and GIFs of every stretch (tools/flash/side-by-side.mjs, both modes) show the
+## fighters and stay in scratch.
