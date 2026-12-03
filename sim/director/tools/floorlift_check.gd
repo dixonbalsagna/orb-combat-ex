@@ -272,10 +272,17 @@ func _fight(matches: int, riseTicks: int) -> Dictionary:
 ## The most his own flight can climb at in a tick he started free and on no rush: the core moves him before the director's lines run,
 ## and a lock on the same tick zeroes his speed, so neither the speed before nor after it tells. His flight's top climb, the dash's
 ## (and the kick's overspeed when it's on): the kick leaves at most of that on its first tick.
+## His own flight's fastest climb in a tick. The free branch steers his velocity toward the stick times his flight speed, the vertical
+## toward 0.85 of it (SimFighter.flightSpeed). The arrival (DirBands.arrive) takes away the part of a dash that closes on the rival, so
+## a diagonal dash with the rival below him climbs faster than 0.85 of it (the Rival's 52.1 a tick in s472b, against 47.75). It only
+## ever takes speed away, so the climb stays within the stick's whole flight: his speed times the length of (mx, 0.85 my), and never
+## under the 0.85 this read always allowed.
 func _flown(S: SimState, f, p: Array) -> float:
 	if String(p[3]) != "free" or bool(p[6]):
 		return 0.0
-	return SimFighter.flightSpeed(S, f, true) * 0.85 * (SimKick.topShare if (S.kickOn and SimKick.overOn) else 1.0)
+	var mx: float = float(f.input.mx) if f.input != null else 0.0
+	var my: float = float(f.input.my) if f.input != null else 0.0
+	return SimFighter.flightSpeed(S, f, true) * maxf(0.85, SimDetMath.hypot(mx, 0.85 * my)) * (SimKick.topShare if (S.kickOn and SimKick.overOn) else 1.0)
 
 
 ## Row 11: the down throw at a column about that deep: [his height less his floor, the opening's ticks, splashes, the ground's change].

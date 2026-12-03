@@ -9,11 +9,13 @@ extends SceneTree
 ##     right stick pushed right (sector 0 with a direction) at a rival on the left, both wide; the right stick pushed toward him, at him;
 ##   - front.aim off: nothing is aimed, nothing goes wide;
 ##   - the computer's own stick hold (ownMove.ai) points at its rival: in its matches every beam from a hold goes at him, the rival on either
-##     side, and its held aim is the sector toward him.
+##     side, and its held aim is the sector toward him. It plays seeds from 1 until there's a beam from a hold on each side, at most
+##     SEED_CAP; none on a side by then is a FAIL, and so is any wide beam.
 ##   godot --headless --path . --script res://sim/director/tools/neutral_aim_check.gd
 ## Ends on the verdict line "NEUTRAL AIM: N check(s) failed".
 
 var fails: int = 0
+const SEED_CAP: int = 18   # the computer's matches: seeds from 1 until a beam from a hold on each side (box-turn-world, 2026-12-02: 6 seeds gave 1)
 
 
 func ok(c: bool, what: String) -> void:
@@ -99,7 +101,8 @@ func _beam(dev: String, rivalLeft: bool, dir: String) -> Dictionary:
 	return r
 
 
-## The computer's stick holds in AI matches (seeds 1 to 6, 5,400 ticks): each beam from a hold, its rival's side, wide or not, and whether
+## The computer's stick holds in AI matches (seeds from 1 until a beam from a hold on each side, at most SEED_CAP; 5,400 ticks each): each
+## beam from a hold, its rival's side, wide or not, and whether
 ## every held aim, on a tick its input holds the stick, was within the aim assist (front.aim.assistDeg) of the sector toward its rival as the tick
 ## started (DirBeamSpace.sectorTo): a beam thrown there goes at him.
 func _computer() -> void:
@@ -107,7 +110,9 @@ func _computer() -> void:
 	var wide: int = 0
 	var off: int = 0
 	var held: int = 0
-	for sd in range(1, 7):
+	var sd: int = 0
+	while sd < SEED_CAP and (int(n.left) == 0 or int(n.right) == 0):
+		sd += 1
 		var S := SimCore.createSim()
 		SimCore.newMatch(S, sd, {"p1": true, "p2": true}, {"intro": false})
 		var ticks: Array = [0, 0]
@@ -138,7 +143,7 @@ func _computer() -> void:
 			if SimCore.ended(S):
 				break
 		SimCore.dispose(S)
-	print("      the computer's stick holds, AI matches, seeds 1 to 6: beams from a hold at a rival on its left %d, on its right %d; wide %d; held-aim ticks %d, of them not toward its rival %d" % [int(n.left), int(n.right), wide, held, off])
+	print("      the computer's stick holds, AI matches, seeds 1 to %d (cap %d): beams from a hold at a rival on its left %d, on its right %d; wide %d; held-aim ticks %d, of them not toward its rival %d" % [sd, SEED_CAP, int(n.left), int(n.right), wide, held, off])
 	ok(int(n.left) > 0 and int(n.right) > 0 and wide == 0 and held > 0 and off == 0, "the computer's stick hold points at its rival: every beam from a hold goes at him, on either side (%d left, %d right), and its held aim is within the aim assist of him" % [int(n.left), int(n.right)])
 
 

@@ -12,6 +12,7 @@ extends SceneTree
 ## Ends on the verdict line.
 
 var fails: int = 0
+const NEED_MAX: float = 2.0   # s of flight: a city a long launch reaches (was 2.6; far-streets, 2026-12-02: the spots at 2.2 to 2.5 s fit no launch)
 var matches: int = 6
 var mticks: int = 7200
 
@@ -47,8 +48,9 @@ func _pose(S: SimState, x: float, sg: float) -> void:
 	D.face = -sg
 
 
-## A spot on this seed's line: a city behind the fight inside the lens, its turn one a long launch carries (needs at most 2.6 s), and no
-## standing building within 20 degrees of the way he'd fly within 10,400 units. [x, facing, the city's landmark] or [].
+## A spot on this seed's line: a city behind the fight inside the lens, its turn one a long launch carries (needs at most NEED_MAX s), and
+## nothing to aim at the way he'd fly: no standing building within 20 degrees of it within 10,400 units, and no tree line the launch
+## planner would offer (TREE LINE). [x, facing, the city's landmark] or [].
 func _spot(S: SimState, k0: int, target: bool = false) -> Array:
 	var circ: float = SimField.R * SimMathx.TAU
 	var n: int = 240
@@ -57,12 +59,31 @@ func _spot(S: SimState, k0: int, target: bool = false) -> Array:
 		for sg in [1.0, -1.0]:
 			_pose(S, x, sg)
 			var list: Array = DirSwing._landmarks(S, S.fighters[0], S.fighters[1])
-			if list.is_empty() or String(list[0].kind) != "city" or float(list[0].need) > 2.6:
+			if list.is_empty() or String(list[0].kind) != "city" or float(list[0].need) > NEED_MAX:
 				continue
 			if DirSwing._lineBuilding(S, DirSwing._frame(S, x), 10400.0, 1 if sg > 0.0 else -1, 20.0) != target:
 				continue   # (target: a standing building in the cone instead, for the report)
+			if not target and _treeLine(S):
+				continue   # a tree line ahead is something to aim at
 			return [x, sg, list[0]]
 	return []
+
+
+## As posed, would the launch planner offer TREE LINE (DirLaunch._biomeCandsRead's own count): enough standing trunks the low line
+## passes through, the way he faces, within its reach. Read here rather than called, as the planner's candidates draw noise.
+func _treeLine(S: SimState) -> bool:
+	var q: Dictionary = DirLaunch.biome().get("candidates", {}).get("TREE LINE", {})
+	if q.is_empty():
+		return false
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	var reach: float = float(q.reachBh) * DirLaunch.BH
+	var n: int = 0
+	for t in S.trees:
+		var d: float = SimWrap.sdx(D.x, t.x) * float(A.face)
+		if t.alive and d >= 0.0 and d <= reach and D.y - WorldTerrain.groundY(S, t.x) < t.h:
+			n += 1
+	return n >= int(q.minTrees)
 
 
 ## One forced launch by fighter 0 on fighter 1 as posed, with the stick's tilt; then the world runs until the swing rests. What was chosen,
