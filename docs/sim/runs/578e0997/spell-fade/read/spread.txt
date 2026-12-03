@@ -1,0 +1,6 @@
+default  n 24  base mean  544.5 median  553.1 | lever mean  502.4 median  505.2 | paired diff mean  -42.1 median  -62.6, shorter 18 longer 6
+swap     n 24  base mean  519.0 median  507.6 | lever mean  520.7 median  523.8 | paired diff mean   +1.8 median   -6.5, shorter 14 longer 10
+all      n 48  base mean  531.7 median  540.4 | lever mean  511.6 median  513.1 | paired diff mean  -20.1 median  -39.2, shorter 32 longer 16
+bootstrap (10,000, seed 20261202): lever median 95% [492.1, 527.5]; share over 510: 63%; shift (lever - base) median 95% [-58.0, +14.3]
+lever over 510: 25 of 48 matches; base over 510: 28 of 48
+lever spell fade in default seed 1008: 19704 (match 431.0 s, first brink 273.02 s)

@@ -1,0 +1,6 @@
+default: names ['PROTAGONIST', 'RIVAL']
+  base  fade in spells slot0   306661 slot1   350228 | spellT  99.7 s | spells 18.7 | wins slot0 15 slot1 9 | fade apart  1655834
+  lever fade in spells slot0      821 slot1        0 | spellT  98.4 s | spells 20.9 | wins slot0 9 slot1 15 | fade apart  1345550
+swap: names ['RIVAL', 'PROTAGONIST']
+  base  fade in spells slot0   356203 slot1   321572 | spellT 106.0 s | spells 20.0 | wins slot0 12 slot1 12 | fade apart  1544836
+  lever fade in spells slot0        0 slot1        0 | spellT 101.8 s | spells 20.9 | wins slot0 9 slot1 15 | fade apart  1334961

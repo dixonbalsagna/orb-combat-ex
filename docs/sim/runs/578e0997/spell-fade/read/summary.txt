@@ -1,0 +1,28 @@
+pairs: 48 (base 48, lever 48); walled: base 0, lever 0
+match length, s                              base median  540.4 mean  531.7 p10  429.8 | lever median  513.1 mean  511.6 p10  439.7 | lever - base, mean  -20.1, median  -27.3
+first brink (either fighter), s              base median  441.9 mean  447.3 p10  389.9 | lever median  439.6 mean  433.4 p10  377.4 | lever - base, mean  -13.9, median   -2.3
+  default  match length median: base 553.1, lever 505.2
+  swap     match length median: base 507.6, lever 523.8
+Hard on's median against 480 (lone-cell tolerance 30 s): base 540.4 (+60.4), lever 513.1 (+33.1): OVER the tolerance
+
+seconds before the first brink, by what is happening (a match, mean):
+  struggle   base    6.7   lever    7.6   lever - base   +0.9
+  beam       base   10.8   lever   10.2   lever - base   -0.7
+  grab       base    9.6   lever    8.2   lever - base   -1.4
+  back       base   10.8   lever   11.2   lever - base   +0.4
+  running    base   78.1   lever   83.5   lever - base   +5.4
+  exchange   base  233.7   lever  219.6   lever - base  -14.1
+  apart      base  155.3   lever  147.3   lever - base   -7.9
+
+fade in flee spells (both fighters, to the K.O.; a match): base mean 667332, lever mean 410, lever max 19704; matches with any: base 48, lever 1
+seconds a flee spell was on (a match): base 102.9, lever 100.1
+fade by bucket (both fighters, to the K.O.; a match, mean):
+  struggle   base       452   lever       447   lever - base        -5
+  beam       base    105245   lever     91416   lever - base    -13828
+  grab       base      8461   lever         0   lever - base     -8461
+  back       base     51957   lever         0   lever - base    -51957
+  running    base    788057   lever    423335   lever - base   -364723
+  exchange   base     23831   lever     22422   lever - base     -1409
+  apart      base   1600335   lever   1340255   lever - base   -260079
+fade before each fighter's own brink (both; a match): base 2385417, lever 1719371
+K.O.s: base 48 of 48, lever 48 of 48

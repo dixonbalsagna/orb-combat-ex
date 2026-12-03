@@ -1,0 +1,4 @@
+lever_default_rest: exit 0 in 132 s; script errors 0; WAVE lines 2
+hard_lever_default.out now has 24 WAVE lines
+hard_lever_swap: exit 0 in 1340 s; script errors 0; WAVE lines 24
+fw rest done
