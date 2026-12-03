@@ -59,6 +59,17 @@ Three clips are over only by a primary of 3 (ai-7, ai-RIVAL-100, plumeice): one 
 
 **The nightly's rushcity value is not the clip's.** Window 4 moved the match, and the two rushcity windows were re-pinned (71e46521) to ticks 285 to 524. The nightly captures at 960x540 only, so it will read about 3 there, not the 4.5 and over of before. That comes from the picture size and a moved match; **it is not a fix**. The full read on 913f3587 is still over: primary 4 and 15% lower 4 in both modes, at 1024x768 (ticks 641 to 699).
 
+## Normal mode counts for G4
+
+**Yes.** G4 is the candidate read in **both modes** (`docs/legal/outside-tester-gates.md`), and the release record needs every clip captured with Reduce flashing off as well as on. Only G21, the desktop programs, is the locked reduced mode alone (RL-275). A fix that works only under Reduce flashing therefore closes nothing for the normal half; the parked camera fixes are all of that kind.
+
+Normal-mode readings known so far (not a full set):
+
+| Clip | Build | Reading | From | Note |
+| :--- | :--- | :--- | :--- | :--- |
+| ai-PROTAGONIST-100-normal, the beam clash (ticks 3001-3360) | 704a169f | **4/5/4** at 960x540 | VFX | the same before and after VFX's change |
+| rushcity-normal, full clip | 913f3587 | **4/4/3**, over | Tools | the same counts as its reduced reading |
+
 ## Fixes, by cause
 
 A fix must keep Orb's rules: no dissolves, fades, slow wipes, full-screen blur or markers over the fighters; a visible change goes through the look gate.
