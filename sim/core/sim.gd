@@ -433,6 +433,8 @@ static func _fightTick(S: SimState, inputs, dtReal: float, dt: float) -> bool:
 	if S.hs != null:
 		SimHitstop.live(S)   # ... over the last minute of fight
 	SimPause.liveTick(S)   # Q10: the pause bank accrues on match time
+	if S.fleeOn:
+		SimFlee.latch(S)   # F7 (a): each fighter's running spell as the tick begins, for the wear's fade
 	if S.game.ko != null:
 		S.game.koT += dt
 		if S.game.koT > 2.2:

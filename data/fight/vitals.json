@@ -48,7 +48,9 @@
     "wounds": {
       "fadeWhenTurned": false,
       "turnedBackToCore": true,
-      "turnedBackWearMul": 1.0
+      "turnedBackWearMul": 1.0,
+      "fadeInSpell": false,
+      "_fadeInSpell": "F7 (a) (Game Design, wave1-balance-read.md section 7 item 1, 2026-12-01): false, no wear fades on either fighter while a running spell is on in his fight, the flee or the chase, as the flee rules count it (a fighter's opening count above 0, or his back still turned). A chase is the fight, not a rest. true is F7 as it was: only the turned back holds the fade. The pre-set, if Hard on is still over 480 by more than 30 s: (b), a longer quiet wait before low-wear fade"
     }
   }
 }

@@ -178,8 +178,8 @@ static func step(S: SimState, f) -> void:
 	var ex = S.dirS.ex
 	if ex != null and (ex.A == f or ex.D == f):
 		return
-	if SimFlee.fadeHeld(f):
-		return   # the flee rules (F7): no wear fades while his back is turned
+	if SimFlee.fadeHeld(S, f):
+		return   # the flee rules (F7): no wear fades while his back is turned, or (F7 (a)) while a running spell is on in his fight
 	var changed: bool = false
 	var wd = f.wd
 	for r in range(4):

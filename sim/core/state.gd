@@ -1126,6 +1126,7 @@ class FleeState:
 	var far: bool = false      # this tick: beyond energy.beyondBh of the rival
 	var spent: bool = false    # this tick: flight spent wind (flat out, or opening the gap: R2)
 	var restWait: int = 0      # R3: ticks left before the wind may rest (stamina.restDelaySec from the last spend)
+	var run: bool = false      # F7 (a): a running spell is on for him as this tick began (SimFlee.latch: openT above 0 or his back turned). Not hashed: it's derived from hashed fields at each live tick's start, before anything reads it
 
 
 class Fighter:

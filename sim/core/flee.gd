@@ -29,6 +29,10 @@ extends RefCounted
 ##   F7  wounds: while his back is turned no wear fades (wounds.fadeWhenTurned false; SimWounds.step), and a blow or shot that lands in a
 ##       turned back wears the core where it would have gone to another part (wounds.turnedBackToCore), its wear x wounds.turnedBackWearMul
 ##       (SimDamage.hurt). A fighter whose back never turns fades and is worn as before.
+##       Extended (Game Design, wave1-balance-read.md section 7 item 1 (a)): no wear fades on either fighter while a running spell is on in
+##       his fight, the flee or the chase (wounds.fadeInSpell false). A spell is the flee rules' own count: a fighter's opening count
+##       above 0 (it rises while he opens the gap and drains after) or his back still turned. It's read for every fighter as the tick
+##       begins (latch, from SimCore's fight tick), so the slot order changes nothing. Fade between exchanges, apart, stays.
 ##   F6  (Encounter's, from flee.brink; nothing here acts on it) a fighter on the brink whose back is turned is opened at once
 ##       (brinkOpensOnTurn), and a caught pursuit is decisive against him while his back is turned (caughtIsDecisive).
 ##
@@ -80,6 +84,7 @@ static var caughtDecisive: String = "turnedBack"   # F6: flee.brink.caughtIsDeci
 static var fadeWhenTurned: bool = false       # F7: flee.wounds.fadeWhenTurned
 static var backToCore: bool = true            # F7: flee.wounds.turnedBackToCore
 static var backWearMul: float = 1.0           # F7: flee.wounds.turnedBackWearMul (the lever: 1.5)
+static var fadeInSpell: bool = true          # F7 (a): flee.wounds.fadeInSpell; false, no wear fades on either fighter during a running spell
 
 
 static func _ensure() -> void:
@@ -170,6 +175,7 @@ static func _ensure() -> void:
 	fadeWhenTurned = _bool("flee.wounds.fadeWhenTurned", wj.get("fadeWhenTurned"))
 	backToCore = _bool("flee.wounds.turnedBackToCore", wj.get("turnedBackToCore"))
 	backWearMul = _num("flee.wounds.turnedBackWearMul", wj.get("turnedBackWearMul"), 0.0, 10.0)
+	fadeInSpell = _bool("flee.wounds.fadeInSpell", wj.get("fadeInSpell"))
 
 
 static func enabled() -> bool:
@@ -325,10 +331,29 @@ static func slipPenalty(f) -> float:
 	return (escTurned if fl.back else 0.0) + (escWinded if fl.winded else 0.0)
 
 
-## F7: no wear fades on f this tick (his back is turned and wounds.fadeWhenTurned is false). False with the rules off.
-static func fadeHeld(f) -> bool:
+## F7: no wear fades on f this tick: his back is turned (with wounds.fadeWhenTurned false), or a running spell is on in his fight, his
+## own or his rival's as the tick began (with wounds.fadeInSpell false). False with the rules off.
+static func fadeHeld(S: SimState, f) -> bool:
 	var fl = f.fle
-	return fl != null and fl.back and not fadeWhenTurned
+	if fl == null:
+		return false
+	if fl.back and not fadeWhenTurned:
+		return true
+	if fadeInSpell:
+		return false
+	if fl.run:
+		return true
+	var o = rival(S, f)
+	return o != null and o.fle != null and o.fle.run
+
+
+## F7 (a): each fighter's running spell as the tick begins (his opening count above 0, or his back still turned), for every fighter
+## before any of them steps, so a fighter reads his rival's spell from the same moment whichever slot he is in. Once a live tick
+## from SimCore's fight tick, while S.fleeOn.
+static func latch(S: SimState) -> void:
+	for f in S.fighters:
+		if f.fle != null:
+			f.fle.run = f.fle.openT > 0 or f.fle.back
 
 
 ## F7: a hit that lands (number: a blow or a shot, not a landing or a collision; not a guard) in f's turned back. False with the rules off.
