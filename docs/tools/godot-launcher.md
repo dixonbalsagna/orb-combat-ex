@@ -8,13 +8,26 @@
     eval "$(bash tools/godot-run.sh --print-env)"                                 # before tools that start the engine themselves
     bash tools/godot-run.sh --where                                               # this session's data folder
     bash tools/godot-run.sh --fresh --path . --script res://...                   # a new, empty data folder for this run
+    bash tools/godot-run.sh --drop                                                # free this session's template links
 
 - It moves `APPDATA`, `LOCALAPPDATA`, `HOME`, `USERPROFILE` and the XDG folders into `<temp>/orb-run-data/<session id>` (`ORB_RUN_DATA` overrides), then the engine replaces the shell: a `timeout` or a stop reaches it.
 - `ORB_GODOT_EXE` (or `GODOT`) names the engine.
-- **Exports work isolated.** The installed export templates are hard-linked into the run's data folder (read there, never written; nothing else of the real folder is touched), also from a shell whose environment was moved already (`--print-env`, a gate, a hand isolation). They are found through `ORB_TEMPLATES`, then the environment, then the operating system's own answer. Check: `node tools/godot-export-check.mjs` (a tiny Web export through the launcher; also in the web parity workflow).
+- **Exports work isolated.** The installed export templates are hard-linked into the run's data folder (read there, never written; nothing else of the real folder is touched; see the link limit below), also from a shell whose environment was moved already (`--print-env`, a gate, a hand isolation). They are found through `ORB_TEMPLATES`, then the environment, then the operating system's own answer. Check: `node tools/godot-export-check.mjs` (a tiny Web export through the launcher; also in the web parity workflow).
 - Node tools use `userdataEnv(dir)` from `tools/lib/userdata.mjs` as the environment of what they start.
 - `userdataEnv(dir)` places the templates too, so a node tool's export under it works.
 - From PowerShell: `& "C:\Program Files\Git\bin\bash.exe" tools/godot-run.sh ...`.
+
+## The template link limit, and freeing links
+
+NTFS allows 1,023 hard links to a file. Every run data folder links every template, so the installed files filled up (2026-12-03, found by Simulation: `--print-env` then gave a tool an empty templates folder).
+
+- When an installed file is full, the link is made to a shared copy of it: `<temp>/orb-run-data/templates-pool` (`ORB_TEMPLATE_POOL` overrides), 2 GB, made once by `--print-env` or an export. A full copy gets a further one, so no run fails for want of templates.
+- A plain `--fresh` run places no templates at all (an export still does).
+- **Free your own links:** `bash tools/godot-run.sh --drop`, or in PowerShell:
+
+      & "C:\Program Files\Git\bin\bash.exe" tools/godot-run.sh --drop
+
+  It covers this session's default folder, `ORB_RUN_DATA`'s and every data folder in its scratch folders. Name other folders of yours after `--drop` if you keep run data elsewhere. It removes only files in a data folder's own `export_templates`, and refuses another session's folder, a real data folder and a folder holding several sessions'. Not while an export of yours is running; the next run puts back what it needs.
 
 ## Fresh folders: gates and shards
 

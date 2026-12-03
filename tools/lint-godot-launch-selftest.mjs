@@ -1,5 +1,5 @@
 // Self-test of tools/lint-godot-launch.mjs and of the launcher's own refusals and environment (no engine is started: a stand-in prints what it was given).   node tools/lint-godot-launch-selftest.mjs
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -56,6 +56,27 @@ else {
     const f1 = dataOf(go(['--fresh', '--import'])), f2 = dataOf(go(['--fresh', '--import'])), f3 = dataOf(go(['--import'], { ORB_FRESH: '1' })), kept = dataOf(go(['--import']));
     check('--fresh (or ORB_FRESH=1) gives each run a new data folder of its own; without it the folder is kept', [f1, f2, f3].every((p) => /[\\/]data[\\/]fresh-[^\\/]+[\\/]appdata$/.test(p)) && new Set([f1, f2, f3]).size === 3 && /[\\/]data[\\/]appdata$/.test(kept), [f1, f2, f3, kept].join(' | '));
     check('--fresh --where names a folder and makes nothing', (() => { const w = go(['--fresh', '--where']).stdout.trim(); return /fresh-/.test(w) && !existsSync(w); })());
+    // an installed file that takes no more links: a copy in the pool, linked from there; only --print-env and exports make it
+    const pooled = fwd(join(dir, 'pool'));
+    const full = { ORB_TEMPLATES_NOLINK: '1', ORB_TEMPLATE_POOL: pooled };
+    const copyIn = join(dir, 'pool', '4.7.2.stable', '1', 'web_release.zip');
+    go(['--import'], { ...full, ORB_RUN_DATA: fwd(join(dir, 'full0')) });
+    check('a plain run makes no pool copy', !existsSync(copyIn) && !placed(join(dir, 'full0')));
+    go(['--print-env'], { ...full, ORB_RUN_DATA: fwd(join(dir, 'full1')) });
+    check('--print-env puts complete templates where linking the installed file fails, through the pool', existsSync(copyIn) && placed(join(dir, 'full1')) && statSync(copyIn).nlink === 2, existsSync(copyIn) ? String(statSync(copyIn).nlink) : 'no pool copy');
+    go(['--import'], { ...full, ORB_RUN_DATA: fwd(join(dir, 'full2')) });
+    check('a plain run then links the pool copy', placed(join(dir, 'full2')) && statSync(copyIn).nlink === 3);
+    check('a plain --fresh run places no templates', (() => { const d = dataOf(go(['--fresh', '--import'], { ORB_RUN_DATA: fwd(join(dir, 'full3')) })); return d && !placed(dirname(d)); })());
+    // --drop
+    const dropped = go(['--drop', fwd(join(dir, 'full1')), fwd(join(dir, 'full2'))]);
+    check('--drop removes a data folder\'s template links and leaves the rest', dropped.status === 0 && !placed(join(dir, 'full1')) && !placed(join(dir, 'full2')) && existsSync(join(dir, 'full1', 'appdata')) && statSync(copyIn).nlink === 1 && existsSync(join(tpl, '4.7.2.stable', 'web_release.zip')), dropped.stdout + dropped.stderr);
+    check('--drop refuses the installed templates and a folder around them', go(['--drop', fwd(tpl)]).status === 2 && go(['--drop', fwd(dir)]).status === 2 && existsSync(join(tpl, '4.7.2.stable', 'web_release.zip')));
+    const theirs = join(dir, '11111111-2222-3333-4444-555555555555');
+    mkdirSync(join(theirs, 'appdata', 'Godot', 'export_templates', 'v'), { recursive: true });
+    writeFileSync(join(theirs, 'appdata', 'Godot', 'export_templates', 'v', 'a'), 'x');
+    const other = go(['--drop', fwd(theirs)], { CLAUDE_CODE_SESSION_ID: '99999999-2222-3333-4444-555555555555' });
+    check('--drop refuses another session\'s folder', other.status === 2 && existsSync(join(theirs, 'appdata', 'Godot', 'export_templates', 'v', 'a')), other.stdout + other.stderr);
+    check('--drop refuses a folder that holds several sessions\'', go(['--drop', fwd(tmpdir())]).status === 2);
     check('the real folder was not touched', readFileSync(fake, 'utf8').length > 0 && existsSync(join(real, 'Godot', 'app_userdata', 'Orb Combat EX')));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }

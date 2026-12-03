@@ -7,14 +7,19 @@
 #   eval "$(bash tools/godot-run.sh --print-env)"                                     for tools that start the engine themselves: moves user:// for everything this shell starts
 #   bash tools/godot-run.sh --where                                                   the data folder this shell's runs use
 #   bash tools/godot-run.sh --fresh <anything above>                                  a NEW EMPTY data folder for this run (or ORB_FRESH=1): for gates and shards, below
+#   bash tools/godot-run.sh --drop [folder ...]                                       removes the template files from this session's run data folders (or the folders named), below
 #
 # What it does: every folder the game writes to (APPDATA, LOCALAPPDATA, HOME, USERPROFILE and the XDG folders) is moved inside a scratch folder of this session, then the engine REPLACES this shell
 # (exec: a `timeout` or a stop reaches the engine itself, and its output and exit code are its own).
 #   ORB_RUN_DATA    the scratch data folder (default: <temp>/orb-run-data/<session id>); kept between runs of a session, so a planet baked once is not baked again. Delete it to start clean.
 #   ORB_GODOT_EXE   the engine (default: GODOT when it is not this script, then the usual 4.7.2 console build on this PC, then `godot` on the PATH)
 # A reused data folder keeps the game's caches, and those are keyed by DATA, NOT CODE: a gate or a shard that must see what the code does now takes a fresh folder (--fresh), or a moved golden can pass.
-# An export needs the engine's export templates, which live under the real APPDATA: that one folder's files are hard-linked into the run's data folder (copied only for an export, when a link cannot be made),
-# read there, never written; nothing else of the real folder is touched. They are found even when this shell's environment has been moved already: ORB_TEMPLATES, then this environment's, then the OS's own answer.
+# An export needs the engine's export templates, which live under the real APPDATA: that one folder's files are hard-linked into the run's data folder, read there, never written; nothing else of the real
+# folder is touched. NTFS allows 1,023 links to a file: when an installed one is full, the link is made to a shared copy of it (the pool: <temp>/orb-run-data/templates-pool, ORB_TEMPLATE_POOL), and a full
+# copy gets a further one. The pool is made by --print-env and by exports (2 GB a copy, once); a plain run only links what exists, and a plain --fresh run places nothing. The templates are found even when
+# this shell's environment has been moved already: ORB_TEMPLATES, then this environment's, then the OS's own answer.
+# --drop frees links: with no folder, every run data folder of THIS session (its default one, ORB_RUN_DATA's, and any in its scratch folders). It removes only files in a data folder's own
+# export_templates; it refuses another session's folder, a real data folder and a folder that holds several sessions'. Not while an export of yours is running.
 set -u
 refuse() { echo "godot-run REFUSED: $*" >&2; exit 2; }
 self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
@@ -40,7 +45,10 @@ done
 case "$(lower "$data")" in */app_userdata*) case "$(lower "$data")" in *orb-run-data*) ;; *) refuse "ORB_RUN_DATA is an app_userdata folder" ;; esac ;; esac
 
 if [ "${1:-}" = "--where" ]; then native "$data"; echo; exit 0; fi
-mkdir -p "$data/appdata" "$data/localappdata" "$data/home" "$data/xdg" "$data/xdgconfig" "$data/xdgcache" || refuse "the scratch data folder cannot be made: $data"
+if [ "${1:-}" = "--drop" ]; then dropping=1; shift; else dropping=0; fi
+if [ "$dropping" = 0 ]; then
+  mkdir -p "$data/appdata" "$data/localappdata" "$data/home" "$data/xdg" "$data/xdgconfig" "$data/xdgcache" || refuse "the scratch data folder cannot be made: $data"
+fi
 
 # the installed export templates, wherever this shell's environment points now
 os_templates() {
@@ -55,7 +63,25 @@ templates() {
   done
   return 1
 }
-# put_templates [copy]: hard-link each installed template file into the run's data folder; with "copy", copy one that cannot be linked
+pool="$(posix "${ORB_TEMPLATE_POOL:-${TMPDIR:-/tmp}/orb-run-data/templates-pool}")"
+# place <installed file> <target> <version> <copy or empty>: a link to the installed file; when that cannot be made, a link to the pool's copy of it, or to a further copy when that one is full.
+# Only with "copy" is a pool copy made, and the file itself copied when no link can be made at all. ORB_TEMPLATES_NOLINK=1 (the self-test) takes the installed file as full.
+place() {
+  [ -z "${ORB_TEMPLATES_NOLINK:-}" ] && ln "$1" "$2" 2>/dev/null && return 0
+  local n p made
+  for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
+    p="$pool/$3/$n/${1##*/}"; made=0
+    if [ ! -f "$p" ] || [ "$1" -nt "$p" ]; then
+      [ "$4" = copy ] || break
+      mkdir -p "${p%/*}" && cp -p "$1" "$p.$$" 2>/dev/null && mv -f "$p.$$" "$p" 2>/dev/null; made=1
+      [ -e "$p.$$" ] && rm -f "${p:?}.$$"
+    fi
+    ln "$p" "$2" 2>/dev/null && return 0
+    [ "$made" = 1 ] && break   # a copy just made takes no link: this volume allows none
+  done
+  [ "$4" = copy ] && cp "$1" "$2"
+}
+# put_templates [copy]: put each installed template file into the run's data folder
 put_templates() {
   src="$(templates)" || return 1
   if [ "$win" = 1 ]; then dst="$data/appdata/Godot/export_templates"; else dst="$data/xdg/godot/export_templates"; fi
@@ -63,14 +89,51 @@ put_templates() {
     v="${v%/}"; [ -d "$v" ] || continue; mkdir -p "$dst/${v##*/}"
     for f in "$v"/*; do
       [ -f "$f" ] || continue; t="$dst/${v##*/}/${f##*/}"; [ -e "$t" ] && continue
-      ln "$f" "$t" 2>/dev/null && continue
-      [ "${1:-}" = copy ] && cp "$f" "$t"
+      place "$f" "$t" "${v##*/}" "${1:-}" || [ "${1:-}" != copy ] || echo "godot-run: could not place the template ${f##*/}" >&2
     done
   done
   return 0
 }
-put_templates || true   # every run: a tool started under this environment may export, and finds them here
+# one spelling of a folder, links resolved, so that two can be compared
+canon() { local c; c="$(cd "$1" 2>/dev/null && pwd -P)" || return 1; if [ "$win" = 1 ]; then c="$(cygpath -am "$c")"; fi; printf '%s/' "$(lower "${c%/}")"; }
+drop() {
+  local sid="${CLAUDE_CODE_SESSION_ID:-}" tmp d c r rc other n
+  tmp="$(posix "${TMPDIR:-/tmp}")"; tmp="${tmp%/}"
+  if [ $# = 0 ]; then
+    set -- "$data"
+    if [ -n "$sid" ]; then
+      [ "$data" = "$tmp/orb-run-data/$sid" ] || set -- "$@" "$tmp/orb-run-data/$sid"
+      for d in "$tmp"/claude/*/"$sid"; do [ -d "$d" ] && set -- "$@" "$d"; done
+    fi
+  fi
+  for d in "$@"; do
+    d="$(posix "$d")"; [ -d "$d" ] || continue
+    c="$(canon "$d")" || continue
+    # neither inside nor around the installed templates or the OS's own data folder
+    for r in "$(os_templates)" "${ORB_TEMPLATES:-}"; do
+      [ -n "$r" ] || continue; r="$(posix "$r")"
+      case "$r" in */export_templates) r="${r%/export_templates}" ;; esac
+      rc="$(canon "$r")" || continue
+      case "$c" in "$rc"*) refuse "--drop: $d is inside a real data folder" ;; esac
+      case "$rc" in "$c"*) refuse "--drop: $d holds a real data folder" ;; esac
+    done
+    # not a folder that holds several sessions' run data
+    for r in "$tmp/orb-run-data" "$tmp/claude"; do
+      rc="$(canon "$r")" || continue
+      case "$rc" in "$c"*) refuse "--drop: $d holds other sessions' folders too" ;; esac
+    done
+    if [ -n "$sid" ]; then
+      other="$(printf '%s' "$c" | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | grep -vix "$sid" | head -1)"
+      [ -n "$other" ] && refuse "--drop: $d is another session's folder"
+    fi
+    n="$(find "${d:?}" -type d \( -name .git -o -name .godot -o -name node_modules \) -prune -o -type f \( -path '*/appdata/Godot/export_templates/*' -o -path '*/xdg/godot/export_templates/*' \) -print -exec rm -f -- {} + | wc -l)"
+    printf 'dropped %s template files under %s\n' "$((n))" "$(native "$d")"
+  done
+}
+if [ "$dropping" = 1 ]; then drop "$@"; exit 0; fi
+
 if [ "${1:-}" = "--print-env" ]; then
+  put_templates copy || true   # a tool started under this environment may export, and finds them here
   # only the two that decide where user:// is: a shell's git, npm and the rest keep their own settings
   printf "export APPDATA='%s' XDG_DATA_HOME='%s'\n" "$(native "$data/appdata")" "$(native "$data/xdg")"
   exit 0
@@ -100,7 +163,8 @@ for a in "$@"; do
   esac
 done
 
-if [ "$exporting" = 1 ]; then put_templates copy || refuse "no export templates found (ORB_TEMPLATES, $real_roaming/Godot/export_templates, $real_xdg/godot/export_templates, or the OS's own folder)"; fi
+if [ "$exporting" = 1 ]; then put_templates copy || refuse "no export templates found (ORB_TEMPLATES, $real_roaming/Godot/export_templates, $real_xdg/godot/export_templates, or the OS's own folder)"
+elif [ -z "$fresh" ] || [ "$fresh" = 0 ]; then put_templates || true; fi   # a kept folder: links only; a fresh one-run folder gets none
 
 export APPDATA="$(native "$data/appdata")" LOCALAPPDATA="$(native "$data/localappdata")" HOME="$(native "$data/home")" USERPROFILE="$(native "$data/home")"
 export XDG_DATA_HOME="$(native "$data/xdg")" XDG_CONFIG_HOME="$(native "$data/xdgconfig")" XDG_CACHE_HOME="$(native "$data/xdgcache")"
