@@ -213,17 +213,19 @@
     },
     "empress": {
       "placeholderName": "Clean Cut",
-      "kind": "precise cutting finisher",
-      "fixed": ["cutting beams pin the loser", "mantle and tail strikes (the bladed mantle is her fifth region)", "contest", "landed: one exact cutting beam"],
-      "generative": ["cut paths from terrain", "which appendage strikes", "revision-stage flourishes"],
-      "formVariants": "per 'revision': joke revisions get comedic flourishes, real forms get the full cut"
+      "kind": "precise energy finisher",
+      "fixed": ["thin straight beams drive the loser back, each a knock-back to the body, and he stays free (nothing pins or holds him)", "she closes: mantle and tail strikes to the arms, torso and legs (the bladed mantle is her fifth region); a strike lands as a blow, never shown as a cut", "contest", "landed: one exact straight beam to the body, ending in a hot point on him, and a long knock-back"],
+      "generative": ["the beams' lines from terrain (straight, never bent, whipped or curved)", "which appendage strikes", "revision-stage flourishes"],
+      "formVariants": "per 'revision': joke revisions get comedic flourishes, real forms get the full line",
+      "_rules": "Re-cut 2026-12-01 (docs/combat/pending/new-finisher-words/): no finisher staged over a bound or held fighter, so nothing pins him; her beam is a thin straight line that ends in a hot point on the body and never reads as a cut through a person (RL-231, as Hem Sweep); joint limits for the mantle and tail once they exist."
     },
     "cyborg": {
       "placeholderName": "Last Orders",
-      "kind": "portal blitz and devour",
-      "fixed": ["blitz from several portals", "seize", "contest", "landed: the devour finisher (graphic, Mature rating; Game Design's food mechanic)"],
-      "generative": ["portal positions from terrain", "blitz order", "what the portals spew (the sandwich parody, per Orb)"],
-      "formVariants": "per molt; the final form is the fastest blitz"
+      "kind": "portal blitz",
+      "fixed": ["blitz from several portals: he steps out of one, strikes and is gone into the next", "a short grip on the arm or torso, then he lets go and the loser stands free (never the throat, face or hair)", "contest", "landed: a last blow from a portal behind him and a long knock-back into the wreckage"],
+      "generative": ["portal positions from terrain", "blitz order", "what the portals spew (the sandwich parody, per Orb: wreckage goes in, sandwiches come out, people never go in)"],
+      "formVariants": "per molt; the final form is the fastest blitz",
+      "_rules": "Re-cut 2026-12-01 (docs/combat/pending/new-finisher-words/): nothing opens, eats or reads as a maw, and nothing is consumed; bystanders bounce or scatter and never go into a portal (RL-257, docs/design/bystanders.md); his Hunger is wreckage and metal by mass; no finisher staged over a held fighter, so the last blow lands on a free one; the rating plan is Teen or PEGI 12 (c09)."
     }
   }
 }
