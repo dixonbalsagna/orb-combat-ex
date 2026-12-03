@@ -27,6 +27,7 @@ const PROTO: int = 10   # 2: game packets may carry the AI's takeovers (rollback
 
 static var keyPlain: bool = false   # tests only: the match key leaves out the data hash (transport_check's negative control)
 static var capDelay: bool = true    # tests only: off for lan_check's negative control (a huge proposal is taken)
+static var roundBlind: bool = false   # tests only: hellos of another round are not told apart (lan_check's control: a rematch must then fail)
 static var holdIgnored: bool = false   # tests only: the hello goes even while held (lan_check's control: a missing warning gate must be caught)
 static var worldBlind: bool = false # tests only: the hello's worlds are not compared (lan_check's negative control: a different ground must start)
 const DIFFERENT_WORLDS: String = "the two PCs built different worlds. Close both games and try again."   # Legal RL-343: "If it happens again, choose Save a report." comes back with UI's button, and not before
@@ -47,6 +48,10 @@ var theirs: int = -1            # the other peer's proposal, once its hello arri
 var delay: int = -1             # the agreed delay, once done
 var failed: String = ""
 var failReason: String = ""   # failed's kind, for UI's card (docs/ui/lan-cards.md section 7): "version", "files", "world" or "slow"
+var round: int = 0             # the match this handshake starts: 0 the first, then each rematch; a hello of another round is from another match, and is not this one's
+var sawRound: int = -1         # the highest round seen in the other PC's hellos (NetLan: a later one means it has started the rematch)
+var theirAgain: int = -1       # the other PC pressed Play again after match number theirAgain (NetLan's rematches)
+var bye: bool = false          # the other PC left (Back to menu, Main menu, Quit)
 var hold: bool = false         # a joiner's: its hello waits while true (UI's warning before ready; NetLan.accept_warning)
 var world: Dictionary = {}     # NetWorld.digest of this PC's match as built ({}: not sent, as in the loopback checks)
 var theirWorld: Dictionary = {}   # the other PC's, from its hello
@@ -101,6 +106,12 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 	if heardAt < 0.0:
 		heardAt = now
 	match str(pk.get("hs", "")):
+		"again":   # the other PC pressed Play again (NetLan.play_again), after its match number n
+			var n = pk.get("n", -1)
+			if (n is int or n is float) and int(n) >= 0 and int(n) < 1000000:
+				theirAgain = maxi(theirAgain, int(n))
+		"bye":   # the other PC left
+			bye = true
 		"ping":
 			tr.send(now, {"hs": "pong", "ts": pk.get("ts", 0.0)})
 		"pong":
@@ -110,6 +121,11 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 		"hello":
 			if failed != "":   # refused already: its one answer is sent, so two refusing PCs don't answer each other for ever
 				return
+			var r = pk.get("r", 0)
+			if r is int or r is float:
+				sawRound = maxi(sawRound, int(r))
+			if not roundBlind and not ((r is int or r is float) and int(r) == round):
+				return   # a hello of another match: the one before a rematch, or the next (NetLan starts it on sawRound)
 			if int(pk.get("v", -1)) != PROTO:
 				failed = "protocol %s, this peer speaks %d" % [str(pk.get("v")), PROTO]
 				failReason = "version"
@@ -160,7 +176,7 @@ func _agree(now: float) -> void:
 
 
 func _hello() -> Dictionary:
-	var h := {"hs": "hello", "v": PROTO, "match": matchKey, "delay": int(mine.get("delay", 0)), "got": theirs >= 0}   # no proposal yet only when a refusal answers: a world that differs is refused before the delay is read
+	var h := {"hs": "hello", "v": PROTO, "r": round, "match": matchKey, "delay": int(mine.get("delay", 0)), "got": theirs >= 0}   # no proposal yet only when a refusal answers: a world that differs is refused before the delay is read
 	if not world.is_empty():
 		h["world"] = world
 	if not offer.is_empty():

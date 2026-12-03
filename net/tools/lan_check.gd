@@ -68,6 +68,11 @@ extends SceneTree
 ## sender's, a malformed or oversized answer, another protocol or a full game; a game no longer heard greys, then goes; the host stops
 ## answering once its friend is here (one friend), its host_waiting carries the code and the LAN log never does; join(code) calls the
 ## code's address. --negative-control: with the answer checks off (NetDiscovery.checkOff) the bad answers are listed.
+## Play again and leave (step 5): after a KO both press Play again (one first: the other's card says so) and the next match starts on
+## both PCs with a new seed, and agrees; with one PC's "again" lost, the other PC's next-round hello starts it; a PC that leaves after
+## the match shows friend_left on the other, which can't start a rematch alone; a PC that leaves mid-match hands its side to the
+## computer at once. --negative-control: with hellos of another round not told apart (NetHandshake.roundBlind), the rematch whose
+## "again" was lost fails.
 ## Verdict line: LAN: N check(s) failed
 
 var fails: int = 0
@@ -149,6 +154,9 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	var goneUntil: int = int(opts.get("goneUntil", -1))   # ... and back from this frame: a quiet spell, not gone
 	var hostFrom: int = int(opts.get("hostFrom", 0))   # the first PC (the host) runs no frame before this one: the joiner is seen calling
 	var warnUntil: int = int(opts.get("warnUntil", -1))   # the second PC needs its player to read the warning: accept_warning() at this frame
+	var koAt: int = int(opts.get("koAt", -1))   # the first match ends at this tick: the second fighter KO'd, on every run of the tick (a rematch doesn't repeat it)
+	var again: Array = opts.get("again", [-1, -1])   # the frame each PC presses Play again
+	var leaveAt: Array = opts.get("leave", [-1, -1])   # [which PC, the frame it leaves]
 	var warnSeen: Array = []   # at warnUntil: [the first PC's session started, the second's, the first PC's state, the second's]
 	var goneAt: int = int(opts.get("goneAt", -1))   # the second PC is gone from this frame: no tick, nothing sent
 	var hostile: Hostile = null
@@ -207,6 +215,8 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 		l.net = NetHost.new(link, st.S, k, key, NetDelay.device(1.0), l.pad)
 		l.adoptOffers = offerOn and k == 1
 		l.shareMatch(k == 0)
+		if opts.has("quietAgain") and k == 0:
+			l.sendAgain = false
 		if warnUntil >= 0 and k == 1:
 			l.needWarning = true
 			l.holdForWarning()
@@ -229,6 +239,8 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 							SimStage.enter(S, SimStage.fightOf(S, D))
 							SimDamage.ko(S, D, _body(S, String(e[2])))
 							SimStage.enter(S, was)
+				if koAt >= 0 and t == koAt and l.rematches == 0 and S.stage == null and S.game.ko == null:
+					SimDamage.ko(S, S.fighters[1], S.fighters[0])
 				if t % 97 == 50 and not pure:
 					S.dirS.stop = 12.0 * SimConst.DT   # a hit-stop on both peers on every run of the tick, so the rule has freezes to meet; with two fights, in both, whichever S holds
 					if S.stage != null:
@@ -261,6 +273,11 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	var traded: int = -1
 	for frame in range(ticks):
 		clockMs[0] += 1000.0 / 60.0
+		for kk2 in range(2):
+			if frame == int(again[kk2]):
+				lans[kk2].play_again()
+		if int(leaveAt[0]) >= 0 and frame == int(leaveAt[1]):
+			lans[int(leaveAt[0])].leave()
 		if frame == warnUntil:
 			warnSeen = [lans[0].net.session != null, lans[1].net.session != null, String(lans[0].netState(clockMs[0]).state), String(lans[1].netState(clockMs[0]).state)]
 			lans[1].accept_warning()
@@ -280,6 +297,8 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 				lans[1].idle()
 				paused += 1
 				continue
+			if int(leaveAt[0]) == k and frame > int(leaveAt[1]) + NetLan.BYE_FRAMES:
+				continue   # it has left and closed
 			if k == 0 and frame < hostFrom:
 				continue   # the host hasn't started yet
 			if k == 1 and goneAt >= 0 and frame >= goneAt and (goneUntil < 0 or frame < goneUntil):
@@ -661,6 +680,62 @@ func _discoveryRows() -> void:
 		"discovery: find() looks, join() refuses a non-code and calls a code's address, and join_calling carries the code")
 
 
+## A 1v1 to 600 ticks whose first match ends with a KO at tick 100. lost: the first PC sends no "again" (it presses at 160, the other at
+## 200, so the other's next-round hello must start it); else the second PC presses at 160 and the first at 200. leave: [PC, frame].
+func _rematchRun(lost: bool, leave: Array) -> Dictionary:
+	var keepT: int = ticks
+	ticks = 600
+	var again: Array = [160, 200] if lost else [200, 160]
+	if leave[0] >= 0:
+		again = [200, -1] if int(leave[0]) == 1 else [-1, 200]
+	var firstSeed: int = NetLan.SEED
+	var r: Dictionary = {}
+	if lost:
+		r = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"koAt": 100, "again": again, "leave": leave, "quietAgain": true})
+	else:
+		r = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"koAt": 100, "again": again, "leave": leave})
+	ticks = keepT
+	r["firstSeed"] = firstSeed
+	return r
+
+
+## Both PCs on the next match, the same new seed, its session started and agreeing.
+func _rematched(r: Dictionary) -> bool:
+	var a: NetLan = r.lans[0]
+	var b: NetLan = r.lans[1]
+	var sa: NetSession = a.net.session
+	var sb: NetSession = b.net.session
+	return a.rematches == 1 and b.rematches == 1 and a.seed == b.seed and a.seed != int(r.firstSeed) and sa != null and sb != null and sa.desync.is_empty() and sb.desync.is_empty() and sa.checksMatched > 0 and sb.checksMatched > 0 and a.net.hs.failed == "" and b.net.hs.failed == ""
+
+
+## Step 5: Play again, a lost again, a leave after the match and a leave in it.
+func _rematchRows() -> void:
+	var r: Dictionary = _rematchRun(false, [-1, -1])
+	var s0: Array = (r.lans[0].stateLog as Array).map(func(x): return String(x.state))
+	var s1: Array = (r.lans[1].stateLog as Array).map(func(x): return String(x.state))
+	print("  rematch: rematches %d and %d, seeds the same %s, checkpoints of the new match %d; states, the first PC %s; the second %s" % [r.lans[0].rematches, r.lans[1].rematches, r.lans[0].seed == r.lans[1].seed, r.lans[0].net.session.checksMatched if r.lans[0].net.session != null else -1, str(s0), str(s1)])
+	ok(_rematched(r), "rematch: both pressed Play again, and the next match started on both PCs with a new seed and agrees")
+	ok(_inOrder(s0, ["friend_wants_rematch", "starting"]) and _inOrder(s1, ["over_waiting", "starting"]), "rematch: the PC that presses first waits (over_waiting), the other's card says its friend wants to play again, then the next match starts on both")
+	_close(r)
+	var q: Dictionary = _rematchRun(true, [-1, -1])
+	print("  rematch, the first PC's again lost: rematches %d and %d, agreed %s" % [q.lans[0].rematches, q.lans[1].rematches, _rematched(q)])
+	ok(_rematched(q), "rematch: with one PC's again lost, the other's next-round hello starts it, and the next match agrees")
+	_close(q)
+	var g: Dictionary = _rematchRun(false, [1, 180])
+	var g0: Array = (g.lans[0].stateLog as Array).map(func(x): return String(x.state))
+	print("  leave after the match: the first PC %s, rematches %d" % [str(g0), g.lans[0].rematches])
+	ok(g0.has("friend_left") and g.lans[0].rematches == 0, "leave: a friend who goes back to the menu after the match shows friend_left, and Play again alone starts nothing")
+	_close(g)
+	var keepT: int = ticks
+	ticks = 600
+	var m: Dictionary = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"leave": [1, 200]})
+	ticks = keepT
+	var m0: Array = (m.lans[0].stateLog as Array).map(func(x): return String(x.state))
+	print("  leave in the match: the first PC %s, the computer from tick %d, frame %d" % [str(m0), m.lans[0].droppedAt, m.lans[0].net.session.frame])
+	ok(m0.has("friend_left") and m.lans[0].droppedAt >= 0 and m.lans[0].net.session.frame > 500, "leave: a friend who leaves mid-match shows friend_left, the computer takes their side at once, and the match goes on")
+	_close(m)
+
+
 var _w0: SimState = null   # the first PC's world for the world rows, built once (_worldPair)
 
 
@@ -896,6 +971,13 @@ func _init() -> void:
 		NetDiscovery.checkOff = false
 		print("control, discovery with the answer checks off: the joiner listed %d game(s)" % bad.size())
 		ok(bad.size() > 1, "with the answer checks off, a spoofed or malformed answer must be listed, and the discovery row would fail")
+		NetHandshake.roundBlind = true
+		var rb: Dictionary = _rematchRun(true, [-1, -1])
+		NetHandshake.roundBlind = false
+		var rbOk: bool = _rematched(rb)
+		print("control, a rematch with its again lost and the rounds not told apart: rematches %d and %d, failed '%s' and '%s', agreed %s" % [rb.lans[0].rematches, rb.lans[1].rematches, rb.lans[0].net.hs.failed.left(40), rb.lans[1].net.hs.failed.left(40), rbOk])
+		ok(not rbOk, "with the rounds not told apart, the rematch whose again was lost must fail")
+		_close(rb)
 		print("LAN: %d check(s) failed" % fails)
 		quit(0 if fails == 0 else 1)
 		return
@@ -1123,6 +1205,7 @@ func _init() -> void:
 	_offerRows()
 	_stateRows()
 	_discoveryRows()
+	_rematchRows()
 	print("LAN: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 

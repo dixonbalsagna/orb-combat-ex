@@ -68,6 +68,11 @@ var peerS: SimState = null
 var seed: int = SEED            # this PC's match's seed: SEED, or the host's once adopted
 var matchAi: Dictionary = {}    # the host's AI flags once adopted ({}: aiFor(args))
 var adoptOffers: bool = false   # a joiner that builds its match from the host's offer (PROTO 10); lan_check's rows, and the game's Join card later
+var wantAgain: bool = false     # this PC's player pressed Play again (play_again)
+var rematches: int = 0          # the matches played after the first on this link (each a new handshake round)
+var sendAgain: bool = true      # tests only: false sends no "again" (lan_check: a lost one; the other PC's next-round hello must start the rematch)
+var _byeLeft: int = -1          # frames left to say bye before closing (leave)
+const BYE_FRAMES: int = 30
 var adoptFn: Callable           # (seed, ai, setup) -> void: the game's own match start for an adopted match, when it has one (its view); none: the sim's newMatch on gameHost.S
 static var adoptKeeps: bool = false   # tests only: a joiner that answers the offer but keeps its own match (lan_check's negative control: it must be refused)
 var _state: String = ""
@@ -452,6 +457,7 @@ func _report(now: float) -> void:
 		_logTick = sess.frame if sess != null else -1
 		_log(now)
 	_discover(now)
+	_afterMatch(now)
 	_giveUp(now)
 	_emitState(now)
 
@@ -520,7 +526,7 @@ func _note(msg: String) -> void:
 func _checkDrop(now: float) -> void:
 	if not handOver or droppedAt >= 0 or net.session == null:
 		return
-	if net.tr.isOpen() and not (net.heardAt >= 0.0 and now - net.heardAt > dropAfter):
+	if net.tr.isOpen() and not (net.heardAt >= 0.0 and now - net.heardAt > dropAfter) and not net.hs.bye:   # a friend who left mid-match is gone at once
 		return
 	droppedAt = net.session.dropSlot(net.remote)
 	_droppedMs = now
@@ -579,8 +585,16 @@ func netState(now: float) -> Dictionary:
 		return {"state": "join_ready"}
 	if not sess.desync.is_empty():
 		return {"state": "out_of_step", "saved": desyncReport != ""}
+	if hs.bye:
+		return {"state": "friend_left"}
 	if droppedAt >= 0 or not net.tr.isOpen():
 		return {"state": "gone"}
+	if SimCore.ended(gameHost.S):   # the match-over card: who has pressed Play again
+		if wantAgain:
+			return {"state": "over_waiting"}
+		if hs.theirAgain >= rematches:
+			return {"state": "friend_wants_rematch"}
+		return {"state": "off"}
 	if net.remotePaused:
 		return {"state": "paused_by_friend"}
 	if now >= 0.0 and net.heardAt >= 0.0 and now - net.heardAt > SILENT_MS:
@@ -653,6 +667,7 @@ func join(code: String) -> bool:
 ## The menus' frame, before there is a match to tick: discovery, and the state for UI.
 func poll(now: float) -> void:
 	_discover(now)
+	_afterMatch(now)
 	_emitState(now)
 
 
@@ -663,6 +678,71 @@ func _discover(now: float) -> void:
 	if disc.hosting and net != null and (net.hs.heardAt >= 0.0 or net.session != null):
 		disc.hosting = false
 	disc.poll(now)
+
+
+## Step 5, UI's match-over card: Play again. The rematch starts when both have pressed it (_afterMatch).
+func play_again() -> void:
+	wantAgain = true
+
+
+## Back to menu (and the pause card's Main menu and Quit): say bye for a moment, then close. The other PC shows friend_left; mid-match
+## the computer takes this side there.
+func leave() -> void:
+	if net != null and _byeLeft < 0:
+		_byeLeft = BYE_FRAMES
+	_cancelled = true
+	if disc != null:
+		disc.hosting = false
+		disc.finding = false
+
+
+## After a match, and while leaving: bye, or Play again, each frame while it matters, as the link may lose any one packet.
+func _afterMatch(now: float) -> void:
+	if net == null:
+		return
+	if _byeLeft > 0:
+		net.tr.send(now, {"hs": "bye"})
+		_byeLeft -= 1
+		if _byeLeft == 0:
+			net.close()
+		return
+	if _cancelled or not wantAgain or net.session == null or not SimCore.ended(gameHost.S) or net.hs.bye:
+		return
+	if sendAgain:
+		net.tr.send(now, {"hs": "again", "n": rematches})
+	if net.hs.theirAgain >= rematches or net.hs.sawRound > rematches:   # both pressed, or the other PC has started the next match already
+		_rematch(now)
+
+
+## The next match on the same link: a seed both PCs derive from the last, the same setup (a joiner that adopts takes the host's offer
+## again), a new handshake of the next round, and this PC's per-match state cleared. The warning isn't repeated (Legal RL-343).
+func _rematch(_now: float) -> void:
+	rematches += 1
+	wantAgain = false
+	seed = SimRng.deriveSeed(seed, "rematch")
+	var su: Dictionary = (gameHost.setup_used as Dictionary).duplicate(true)
+	if adoptFn.is_valid():
+		adoptFn.call(seed, ai(), su)
+	else:
+		SimCore.newMatch(gameHost.S, seed, ai(), su)
+		gameHost.setup_used = su
+	var tr: NetTransport = net.tr
+	var conf: Callable = net.configure
+	if net.session != null:
+		net.session.close()   # the last match's checkpoint hashes awaited and its copies let go; the link stays open
+	net = NetHost.new(tr, gameHost.S, local, NetHandshake.keyOf(seed, ai(), gameHost.setup_used), NetDelay.device(1.0), pad)
+	net.hs.round = rematches
+	net.configure = conf
+	shareMatch(local == 0)
+	droppedAt = -1
+	_droppedMs = -1.0
+	desyncReport = ""
+	_savedOver = false
+	_pauseSaved = false
+	_noticeMs = -1.0
+	_lastTickAt = -1.0
+	marks = []
+	_note("rematch %d" % rematches)
 
 
 func holdForWarning() -> void:
