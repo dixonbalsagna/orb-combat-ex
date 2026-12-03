@@ -1,0 +1,13 @@
+# The six on-arm matches with wear lowered inside a flee spell: every such tick (scratch probe: wave_probe.gd with one print)
+== seed level arm: 1007 easy swap
+FADE tick=34219 T=516.68 f=1 d=-66000.0 wear=[539999, 534000, 539999, 539999] ko=<null> fx=["finisher_contest:::-1.0", "banner::PROTAGONIST HOLDS ON:-1.0", "brink_close:survived::1.0", "rally:second_wind::1.0", "region_stage:::1.0", "brink_exit:::1.0", "cue:breaks_hold::1.0", "tick:::-1.0"]
+== seed level arm: 1008 hard default
+FADE tick=19104 T=276.97 f=0 d=-19704.0 wear=[539999, 534000, 258068, 297180] ko=<null> fx=["finisher_contest:::-1.0", "banner::PROTAGONIST HOLDS ON:-1.0", "brink_close:survived::0.0", "rally:second_wind::0.0", "region_stage:::0.0", "brink_exit:::0.0", "cue:breaks_hold::0.0", "tick:::-1.0"]
+== seed level arm: 2001 easy swap
+FADE tick=26144 T=390.82 f=0 d=-66000.0 wear=[539999, 534000, 540000, 539999] ko=<null> fx=["finisher_contest:::-1.0", "banner::RIVAL HOLDS ON:-1.0", "brink_close:survived::0.0", "rally:second_wind::0.0", "region_stage:::0.0", "brink_exit:::0.0", "cue:breaks_hold::0.0", "tick:::-1.0"]
+== seed level arm: 2005 easy default
+FADE tick=27301 T=408.05 f=1 d=-66000.0 wear=[539999, 534000, 405000, 539999] ko=<null> fx=["finisher_contest:::-1.0", "banner::RIVAL HOLDS ON:-1.0", "brink_close:survived::1.0", "rally:second_wind::1.0", "region_stage:::1.0", "brink_exit:::1.0", "cue:breaks_hold::1.0", "tick:::-1.0"]
+== seed level arm: 2006 easy swap
+FADE tick=37245 T=561.00 f=1 d=-66000.0 wear=[539999, 534000, 539999, 539999] ko=<null> fx=["finisher_contest:::-1.0", "banner::PROTAGONIST HOLDS ON:-1.0", "brink_close:survived::1.0", "rally:second_wind::1.0", "region_stage:::1.0", "brink_exit:::1.0", "cue:breaks_hold::1.0", "tick:::-1.0"]
+== seed level arm: 3009 hard default
+FADE tick=28956 T=428.60 f=0 d=-66000.0 wear=[539999, 534000, 271007, 539999] ko=<null> fx=["finisher_contest:::-1.0", "banner::PROTAGONIST HOLDS ON:-1.0", "brink_close:survived::0.0", "rally:second_wind::0.0", "region_stage:::0.0", "brink_exit:::0.0", "cue:breaks_hold::0.0", "tick:::-1.0"]
