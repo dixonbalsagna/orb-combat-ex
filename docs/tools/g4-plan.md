@@ -1,6 +1,6 @@
 # G4: the way to a passing reading on a candidate
 
-Tools, 2026-12-02 (A2 job 3). **Status: first cut.** The causes below are from readings taken before window 4. The readings on the new main (913f3587) are running; the table gets their column when they finish.
+Tools, 2026-12-02 (A2 job 3). **Status: first cut, updated 2026-12-03 for Legal's RL-358** (a locked candidate is read in the locked mode alone). The causes below are from readings taken before window 4. The readings on the new main (913f3587) are running; their column fills as they finish.
 
 ## Where it stands
 
@@ -8,10 +8,11 @@ Tools, 2026-12-02 (A2 job 3). **Status: first cut.** The causes below are from r
 | :--- | :--- |
 | G4 | red |
 | Pass line (Legal, RL-318) | primary at most 2.5; the 15%-lower count and the two-second memory at most 3 each; no red |
-| What G4 needs | the release reading of the candidate: 84 clips, 42 with Reduce flashing and 42 without; plus the pattern read (RL-328) |
+| What G4 needs | for a candidate with Reduce flashing **locked** (the friends' package is): the release reading of its **42 reduced clips**, plus the release rule's extra seeds and second captures, plus the pattern read (RL-328). An unlocked build needs both modes (84 clips) |
 | Read in this pass | 14 of the baseline's 22 reduced clips, on 704a169f (**all before window 4**): 3 pass, 11 are over |
 | Not read in this pass | plumevolc, transform, ring (four names), clash-night (over in the baseline); signature, clash, collapse, ring (three names) (passed in the baseline) |
-| Normal mode | not read in this pass |
+| Never read in this pass | 20 more of the 42 required clips, outside the baseline's 22: mash, mashcity, signaturecity, clashcity, launchai, plumedesert, mashdummy (2), blastdummy (2), AI seeds 4, 43, 98, PR-4, 49, 8, 13, 15, 29, 88 |
+| Normal mode | not needed for a locked candidate (RL-358) |
 
 **No fix aimed at these counts has landed since the baseline** (e8a6cd2c, on 81c44e52). Camera's three reduced-mode parks are still parked. The clips that moved did so because golden window 2 made them different fights. ai-104, ai-39 and ai-106 now pass for that reason, not because a cause was removed, and they can come back.
 
@@ -34,41 +35,43 @@ Every over-limit stretch of the 11 clips was listed from all four readings and l
 
 Counts are primary / 15% lower / 2 s memory. Ticks are 60 a second. Windows with several kinds list them all.
 
-| Clip (all `-reduced`) | Baseline 81c44e52 | 704a169f | Over-limit stretches (kind) | Owner of the first fix |
-| :--- | :--- | :--- | :--- | :--- |
-| rushcity | 4/4/3.5 | 4/4/4 | 311-490 F; 574-609 F; 804-885 F; 977-1077 F and D (the divider swings); 1243-1301 F | Camera |
-| ai-9 | 4/4/3 | 4.5/4.5/3.5 | 156-225 S; 602-715 F; 804-826 F; 1254-1304 D and F; 3041-3230 F (bright slope) | Camera |
-| ai-PROTAGONIST-100 | 5/5/4 | 4.5/4.5/3.5 | 3119-3303 L | VFX |
-| ai-PROTAGONIST-74 | 3/4.5/3 | 3.5/3.5/1.5 | 1427-1511 F; 1560-1609 F | Camera |
-| ai-RIVAL-107 | 4.5/4.5/4 | 3.5/4.5/2 | 3540-3597 F | Camera |
-| signaturedummy RIVAL | 3.5/3.5/3.5 | 3/4/3 | 1133-1190 D and F; 2642-2685 S, then F; 3570-3633 D; 3691-3749 F (crater bands) | Camera |
-| ai-RIVAL-36 | 3.5/4/3 | 3/4/2.5 | 91-179 D and F (beam struggle); 1524-1552 S | Camera |
-| signaturedummy PROTAGONIST | 3/3.5/3 | 3/3.5/2.5 | 2642-2685 S, then F; 3556-3635 D | Camera |
-| ai-7 | 3.5/3.5/2.5 | 3/3/3 | 728-781 F; 907-948 F | Camera |
-| ai-RIVAL-100 | 3/3.5/3 | 3/3/3 | 3103-3124 F; 3184-3211 F | Camera |
-| plumeice | 3/3/1 | 3/3/1.5 | 798-844 Z; 947-1003 Z | Camera |
-| ai-104 | 4.5/4.5/3.5 | 2/2.5/2 PASS | none | |
-| ai-39 | 5/5/3 | 2/2/1.5 PASS | none | |
-| ai-106 | 3/3/2 | 2.5/3/1.5 PASS | none | |
-| plumevolc | 3/3/2 | not read | | |
-| transform | 3/3/1.5 | not read | | |
-| ring, four names | 2.5/3/2, red 0.5 | not read | | |
-| clash-night | 3/3/2 | not read | | |
+| Clip (all `-reduced`) | Baseline 81c44e52 | 704a169f | 913f3587 (after window 4) | Over-limit stretches on 704a169f (kind) | Owner of the first fix |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| rushcity | 4/4/3.5 | 4/4/4 | 4/4/3 | 311-490 F; 574-609 F; 804-885 F; 977-1077 F and D (the divider swings); 1243-1301 F | Camera |
+| ai-9 | 4/4/3 | 4.5/4.5/3.5 | 4.5/4.5/4 | 156-225 S; 602-715 F; 804-826 F; 1254-1304 D and F; 3041-3230 F (bright slope) | Camera |
+| ai-PROTAGONIST-100 | 5/5/4 | 4.5/4.5/3.5 | not yet | 3119-3303 L | VFX |
+| ai-PROTAGONIST-74 | 3/4.5/3 | 3.5/3.5/1.5 | not yet | 1427-1511 F; 1560-1609 F | Camera |
+| ai-RIVAL-107 | 4.5/4.5/4 | 3.5/4.5/2 | not yet | 3540-3597 F | Camera |
+| signaturedummy RIVAL | 3.5/3.5/3.5 | 3/4/3 | 3/4/2 | 1133-1190 D and F; 2642-2685 S, then F; 3570-3633 D; 3691-3749 F (crater bands) | Camera |
+| ai-RIVAL-36 | 3.5/4/3 | 3/4/2.5 | not yet | 91-179 D and F (beam struggle); 1524-1552 S | Camera |
+| signaturedummy PROTAGONIST | 3/3.5/3 | 3/3.5/2.5 | not yet | 2642-2685 S, then F; 3556-3635 D | Camera |
+| ai-7 | 3.5/3.5/2.5 | 3/3/3 | not yet | 728-781 F; 907-948 F | Camera |
+| ai-RIVAL-100 | 3/3.5/3 | 3/3/3 | not yet | 3103-3124 F; 3184-3211 F | Camera |
+| plumeice | 3/3/1 | 3/3/1.5 | not yet | 798-844 Z; 947-1003 Z | Camera |
+| ai-104 | 4.5/4.5/3.5 | 2/2.5/2 PASS | not yet | none | |
+| ai-39 | 5/5/3 | 2/2/1.5 PASS | not yet | none | |
+| ai-106 | 3/3/2 | 2.5/3/1.5 PASS | not yet | none | |
+| plumevolc | 3/3/2 | not read | not yet | | |
+| transform | 3/3/1.5 | not read | not yet | | |
+| ring, four names | 2.5/3/2, red 0.5 | not read | not yet | | |
+| clash-night | 3/3/2 | not read | not yet | | |
 
 Three clips are over only by a primary of 3 (ai-7, ai-RIVAL-100, plumeice): one change in a second too many. Each stretch is counted once below, by its main cause.
 
 **The nightly's rushcity value is not the clip's.** Window 4 moved the match, and the two rushcity windows were re-pinned (71e46521) to ticks 285 to 524. The nightly captures at 960x540 only, so it will read about 3 there, not the 4.5 and over of before. That comes from the picture size and a moved match; **it is not a fix**. The full read on 913f3587 is still over: primary 4 and 15% lower 4 in both modes, at 1024x768 (ticks 641 to 699).
 
-## Normal mode counts for G4
+## Normal mode: not needed for a locked candidate
 
-**Yes.** G4 is the candidate read in **both modes** (`docs/legal/outside-tester-gates.md`), and the release record needs every clip captured with Reduce flashing off as well as on. Only G21, the desktop programs, is the locked reduced mode alone (RL-275). A fix that works only under Reduce flashing therefore closes nothing for the normal half; the parked camera fixes are all of that kind.
+G4's own words say both modes. **Legal's RL-358** (`docs/legal/flash-normal-mode-ruling.md`, 2026-12-03) settles it: normal mode passes outright or not at all (no warning route), and a build that ships with Reduce flashing **locked** is read in that mode alone. The friends' package and the site builds already lock it. So the counting reading for this candidate is the **42 reduced clips**. An unlocked build, or offering full effects to anyone else later, brings the normal half back, and the camera fixes below do nothing for it.
 
-Normal-mode readings known so far (not a full set):
+The release check is changed to match (parked: `docs/tools/pending/locked-record/`): a one-mode record counts only when the build's own data says locked, it is a build of that commit, and no route back to normal mode is found.
 
-| Clip | Build | Reading | From | Note |
+Normal-mode readings taken, kept for later. **None is needed for a locked candidate.**
+
+| Clip | Build | Reading | From | For a locked candidate |
 | :--- | :--- | :--- | :--- | :--- |
-| ai-PROTAGONIST-100-normal, the beam clash (ticks 3001-3360) | 704a169f | **4/5/4** at 960x540 | VFX | the same before and after VFX's change |
-| rushcity-normal, full clip | 913f3587 | **4/4/3**, over | Tools | the same counts as its reduced reading |
+| ai-PROTAGONIST-100-normal, the beam clash (ticks 3001-3360) | 704a169f | 4/5/4 at 960x540 (the same before and after VFX's change) | VFX | not needed for a locked candidate |
+| rushcity-normal, full clip | 913f3587 | 4/4/3, over | Tools | not needed for a locked candidate |
 
 ## Fixes, by cause
 
@@ -95,10 +98,10 @@ A fix must keep Orb's rules: no dissolves, fades, slow wipes, full-screen blur o
    - pan cap: rushcity 574-885, ai-9 602-715 and 3041-3230;
    - launch hold: rushcity 311-490.
 3. **Camera, VFX, Rendering:** the briefs below. Each fix is read first on its own windows, then on its clips in full.
-4. **Orb's three questions**, with clip pairs, as soon as step 2 has numbers.
+4. **Orb's two questions**, with a picture each, as soon as step 2 has numbers.
 5. **Settle the picture:** Camera's window and split-sooner (split timing is a number in code), and which trial switches the candidate carries. The counting reading must be of the candidate's packed data.
-6. **The counting reading:** 84 clips in both modes. At today's speed (18 minutes a full clip on average) that is about 25 hours of capture, one at a time. This needs a plan of its own: nights, and a PC that is otherwise quiet.
-7. **The pattern read (RL-328):** stills with motion direction from the candidate, both modes, to Legal.
+6. **The counting reading:** the 42 reduced clips. At today's speed (18 minutes a full clip on average) that is about 13 hours of capture, one at a time. The release rule adds to it: 22 further AI seeds, a second capture of every clip whose worst second is above 2.0, and a re-capture of sensitive clips. This still needs nights and a PC that is otherwise quiet.
+7. **The pattern read (RL-328):** stills with motion direction from the candidate, in the locked mode, to Legal.
 8. **G21:** the reading of the Windows and Linux programs themselves, after the package exists.
 
 ## What Tools can run now without anyone
