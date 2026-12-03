@@ -1,0 +1,2 @@
+gate: <scratch>/g/sng/armP-net4/desync_trial.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-net4/rollback_trial.txt: no SCRIPT ERROR lines

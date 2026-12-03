@@ -1,0 +1,18 @@
+03:58:14 a_press exit 0 in 26 s: A PRESS: 0 check(s) failed
+04:00:06 arrive exit 0 in 112 s: ARRIVE: 0 check(s) failed
+04:00:56 chase_tap exit 0 in 50 s: CHASE: 0 check(s) failed
+04:02:22 flight_strike exit 0 in 86 s: FLIGHT STRIKE: 0 check(s) failed
+04:03:15 floorlift exit 0 in 52 s: FLOORLIFT: 0 check(s) failed
+04:03:43 follow exit 0 in 28 s: FOLLOW: 0 check(s) failed
+04:13:54 grab_charge exit 0 in 611 s: GRAB CHARGE: 0 check(s) failed
+04:23:18 hold_answer exit 0 in 563 s: HOLD ANSWER: 0 check(s) failed
+04:24:37 stick exit 0 in 78 s: STICK: 0 check(s) failed
+04:24:55 stick_lunge exit 0 in 18 s: STICK LUNGE: 0 check(s) failed
+04:25:23 arc exit 0 in 28 s: ARC: 0 check(s) failed
+04:25:42 flee_brink exit 0 in 19 s: FLEE BRINK: 0 check(s) failed
+04:25:57 wave1_levers exit 0 in 15 s: WAVE1 LEVERS: 0 check(s) failed
+04:26:13 blur_loop exit 0 in 16 s: BLUR LOOP: 0 check(s) failed
+04:26:46 press_decides exit 0 in 33 s: PRESS: 0 check(s) failed
+04:29:52 shot_dodge exit 0 in 185 s: SHOT DODGE: 0 check(s) failed
+04:33:42 beam_trial exit 0 in 230 s: BEAM TRIAL: 0 check(s) failed
+04:33:42 lane dir done

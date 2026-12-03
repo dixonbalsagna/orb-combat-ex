@@ -1,0 +1,17 @@
+gate: <scratch>/g/sng/armP-dir/a_press.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/arc.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/arrive.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/beam_trial.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/blur_loop.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/chase_tap.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/flee_brink.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/flight_strike.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/floorlift.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/follow.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/grab_charge.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/hold_answer.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/press_decides.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/shot_dodge.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/stick.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/stick_lunge.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/armP-dir/wave1_levers.txt: no SCRIPT ERROR lines

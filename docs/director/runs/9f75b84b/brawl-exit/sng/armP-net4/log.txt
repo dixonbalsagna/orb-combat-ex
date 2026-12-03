@@ -1,0 +1,3 @@
+04:19:12 rollback_trial exit 0 in 273 s: PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
+04:36:19 desync_trial exit 0 in 1027 s: PASS  10 runs, 22 checkpoints matched, 0 failure(s)
+04:36:19 lane net4 done

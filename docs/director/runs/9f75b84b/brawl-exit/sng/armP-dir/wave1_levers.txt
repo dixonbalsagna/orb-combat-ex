@@ -1,0 +1,4 @@
+ok    R1: on the brink with the flee rules on, the escape weight while hurt is the level's brinkEscape; off the brink or with the flee rules off it is stance.escape.hurt
+ok    L2: the placeholder contest tilts from finishers.json contest.tiltAfter (360 s), the authored contest's own key
+WAVE1 LEVERS: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
