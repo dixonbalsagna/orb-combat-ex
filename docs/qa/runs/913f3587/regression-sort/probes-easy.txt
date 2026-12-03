@@ -1,0 +1,38 @@
+# QA's records.gd batch, seeds 1 to 12, whole ring, the computer at Easy (QA_PLANET ... cols=4800;level=easy), each tree with its own scripts; rows evaluated with the bands.js of 913f3587
+row | cf909e93 n=12 | 17a8dd6c n=12 | 74c03fdb n=12 | c741c4ec n=12 | 23f4848b n=12 | af3c46a8 n=12 | 02fc5163 n=12 | 913f3587 n=12
+10.energy.share | 5.0% | 4.6% | 4.7% | 4.8% | 4.7% | 4.8% | 4.4% | 4.6%
+10.gap10 | 100.0% [75.7%, 100.0%] | 75.0% [46.8%, 91.1%] | 91.7% [64.6%, 98.5%] | 91.7% [64.6%, 98.5%] | 75.0% [46.8%, 91.1%] | 100.0% [75.7%, 100.0%] | 91.7% [64.6%, 98.5%] | 91.7% [64.6%, 98.5%]
+mood.frenziedAct4 | 22.0% | 4.3% | 15.2% | 3.8% | 3.5% | 7.0% | 11.1% | 11.3%
+mood.act2 | 96.5 s | 157.8 s | 160.9 s | 159.6 s | 159.6 s | 156.5 s | 158.2 s | 160.6 s
+mood.act3 | 167.7 s | 291.2 s | 290.7 s | 295.7 s | 296.4 s | 294.0 s | 297.1 s | 292.7 s
+15.str.t1 | 1.89 | 0.04 | 0.07 | 0.06 | 0.05 | 0.05 | 0.06 | 0.04
+15.str.t2 | 1.09 | 0.09 | 0.08 | 0.11 | 0.18 | 0.16 | 0.10 | 0.12
+15.str.t3 | 4.33 | 0.13 | 0.25 | 0.27 | 0.30 | 0.30 | 0.31 | 0.41
+15.str.t4 | 7.91 | 0.74 | 0.58 | 0.66 | 0.69 | 0.83 | 1.20 | 1.63
+10.reach.height | 2 strikes with more than 68 units of height difference, 0 of | 168 strikes with more than 68 units of height difference, 77 | 161 strikes with more than 68 units of height difference, 94 | 160 strikes with more than 68 units of height difference, 96 | 189 strikes with more than 68 units of height difference, 11 | 163 strikes with more than 68 units of height difference, 94 | 124 strikes with more than 68 units of height difference, 62 | 125 strikes with more than 68 units of height difference, 59
+8.lock.perMatch | 2.33 | 1.00 | 1.58 | 2.17 | 1.25 | 1.33 | 0.50 | 1.33
+8.limbBreaks | 0.17 | 0.33 | 0.17 | 0.08 | 0.00 | 0.08 | 0.17 | 0.42
+mood.calm | 36.1% | 43.7% | 42.9% | 43.7% | 44.1% | 52.3% | 59.9% | 61.3%
+mood.tense | 48.8% | 55.0% | 50.7% | 54.1% | 53.8% | 46.1% | 38.6% | 37.1%
+mood.frenzied | 15.2% | 1.3% | 6.5% | 2.2% | 2.1% | 1.7% | 1.6% | 1.7%
+10.end.launch | 28.3% [22.8%, 33.7%] | 18.1% [12.9%, 23.4%] | 16.8% [14.0%, 19.5%] | 15.4% [11.9%, 18.9%] | 19.6% [14.5%, 24.7%] | 18.5% [14.1%, 22.9%] | 20.6% [14.3%, 26.8%] | 19.9% [16.6%, 23.3%]
+5b.propSmash |  | 60.0% [25.3%, 94.7%] | 20.0% [-16.6%, 56.6%] | 25.0% [6.9%, 43.1%] | 33.3% [33.3%, 33.3%] |  | 25.0% [-6.3%, 56.3%] | 50.0% [50.0%, 50.0%]
+zip.perMin | 0.14 a minute (7 strikes, 3 heavies over 10) | 5.30 a minute (452 strikes, 267 heavies over 719) | 6.11 a minute (537 strikes, 279 heavies over 816) | 5.41 a minute (448 strikes, 282 heavies over 730) | 5.93 a minute (493 strikes, 297 heavies over 790) | 6.27 a minute (442 strikes, 269 heavies over 711) | 5.82 a minute (363 strikes, 222 heavies over 585) | 5.44 a minute (322 strikes, 195 heavies over 517)
+2.len.median | 345.8 s | 673.9 s | 667.2 s | 676.8 s | 667.9 s | 562.2 s | 491.8 s | 480.1 s
+cf909e93 buildings a minute by tier 4.6 / 2.7 / 10.6 / 19.3
+17a8dd6c buildings a minute by tier 1.4 / 3.6 / 5.2 / 28.7
+74c03fdb buildings a minute by tier 2.9 / 3.3 / 9.9 / 22.6
+c741c4ec buildings a minute by tier 2.4 / 4.5 / 10.4 / 25.8
+23f4848b buildings a minute by tier 2.1 / 6.9 / 11.7 / 26.7
+af3c46a8 buildings a minute by tier 1.6 / 5.3 / 10.3 / 28.1
+02fc5163 buildings a minute by tier 2.1 / 3.5 / 10.6 / 40.6
+913f3587 buildings a minute by tier 1.4 / 4.1 / 13.9 / 56.0
+--- per match
+cf909e93 nStructs 244 fallen 56.3 koAt 347 searching 2.33 hiddenS 3.1 limb 0.17 reachTallFlat 0 launch/knock/cont 5.8/2.9/11.7
+17a8dd6c nStructs 3892 fallen 111.7 koAt 678 searching 3.33 hiddenS 1.5 limb 0.33 reachTallFlat 77 launch/knock/cont 5.2/2.5/20.8
+74c03fdb nStructs 3892 fallen 121.5 koAt 667 searching 6.17 hiddenS 2.0 limb 0.17 reachTallFlat 94 launch/knock/cont 5.6/2.8/24.8
+c741c4ec nStructs 3892 fallen 141.3 koAt 674 searching 7.25 hiddenS 2.3 limb 0.08 reachTallFlat 96 launch/knock/cont 5.8/2.4/29.2
+23f4848b nStructs 3883 fallen 151.1 koAt 667 searching 4.25 hiddenS 1.2 limb 0.00 reachTallFlat 118 launch/knock/cont 6.3/2.4/23.3
+af3c46a8 nStructs 3375 fallen 103.2 koAt 567 searching 3.25 hiddenS 1.3 limb 0.08 reachTallFlat 94 launch/knock/cont 5.1/2.1/20.3
+02fc5163 nStructs 3377 fallen 83.2 koAt 503 searching 3.08 hiddenS 0.6 limb 0.17 reachTallFlat 62 launch/knock/cont 5.3/2.8/17.5
+913f3587 nStructs 3438 fallen 88.7 koAt 475 searching 1.83 hiddenS 1.5 limb 0.42 reachTallFlat 59 launch/knock/cont 5.2/1.1/19.7

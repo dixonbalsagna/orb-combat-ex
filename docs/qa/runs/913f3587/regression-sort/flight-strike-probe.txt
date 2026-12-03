@@ -1,0 +1,19 @@
+# The flight-strike probe: 913f3587, seeds 1 to 36, the same planets, the computer at Medium (the data's level); zip_probe_make.js
+zip_out 1253 
+  inZ0 true 129 inOwnZ true 129 underGround 0
+  z of blocked parting own=true z0=true: 37 | line own=true z0=true: 36 | over own=true z0=true: 20 | under own=true z0=true: 18 | zip own=true z0=true: 18
+ends done 1170 feet inside 119 mid inside 126 mid under ground 0
+  mid inside by path line: 37 | parting: 35 | under: 19 | over: 18 | zip: 17 / all line: 272 | parting: 259 | zip: 234 | over: 224 | under: 181
+moves 1920 in over 3 bh/tick 36 max 4.8 out over 3 2 max 5.39
+  in over by path parting done: 13 | zip done: 8 | line done: 4 | line missed: 2 | zip missed: 2 | parting missed: 2 | line stopped: 2 | parting outrun: 1 | parting countered: 1 | line countered: 1 
+  out over by path line done: 2
+  > 3.5 in 16 out 2
+  > 4 in 5 out 2
+  > 5 in 0 out 2
+  > 6 in 0 out 0
+  > 8 in 0 out 0
+brawl viol 20
+PX brawl tick=1867 text= actor=1 target=0 zipper=0 path=under opened=0 out= state=locked fx=["zip_end:done:0.0", "zip_heavy:under:0.0", "brawl_start::1.0"]
+PX brawl tick=17293 text= actor=1 target=0 zipper=0 path=zip opened=0 out= state=locked fx=["zip_end:done:0.0", "zip_heavy:zip:0.0", "brawl_start::1.0"]
+# the chain links cut off: end of each zip record on a violation's tick
+{"stopped after 1 ticks":20,"done after 53 ticks":1}
