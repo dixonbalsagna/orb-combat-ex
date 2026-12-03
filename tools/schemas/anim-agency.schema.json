@@ -12,6 +12,222 @@
     "charge"
   ],
   "properties": {
+    "snap": {
+      "description": "The snap's dart (docs/animation/snap-poses.md).",
+      "type": "object",
+      "required": [
+        "weight",
+        "in_ticks",
+        "out_ticks",
+        "pitch_max_deg",
+        "fighters"
+      ],
+      "properties": {
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "in_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "out_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pitch_max_deg": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 80
+        },
+        "fighters": {
+          "description": "A wave sequence a fighter.",
+          "type": "object",
+          "required": [
+            "protagonist",
+            "antihero"
+          ],
+          "properties": {
+            "protagonist": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+            },
+            "antihero": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
+    "snap_miss": {
+      "description": "How a missed snap reads, by the cue's text.",
+      "type": "object",
+      "required": [
+        "weight",
+        "out_ticks",
+        "cut_speed",
+        "commit",
+        "drift",
+        "escape"
+      ],
+      "properties": {
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "out_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cut_speed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "commit": {
+          "description": "A wave sequence a fighter.",
+          "type": "object",
+          "required": [
+            "protagonist",
+            "antihero"
+          ],
+          "properties": {
+            "protagonist": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+            },
+            "antihero": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "drift": {
+          "description": "A wave sequence a fighter.",
+          "type": "object",
+          "required": [
+            "protagonist",
+            "antihero"
+          ],
+          "properties": {
+            "protagonist": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+            },
+            "antihero": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "escape": {
+          "description": "A wave sequence a fighter.",
+          "type": "object",
+          "required": [
+            "protagonist",
+            "antihero"
+          ],
+          "properties": {
+            "protagonist": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+            },
+            "antihero": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
+    "in_place": {
+      "description": "The charge held where he stands.",
+      "type": "object",
+      "required": [
+        "weight",
+        "in_ticks",
+        "out_ticks",
+        "max_ticks",
+        "breathe",
+        "fighters"
+      ],
+      "properties": {
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "in_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "out_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "breathe": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "fighters": {
+          "description": "A wave sequence a fighter.",
+          "type": "object",
+          "required": [
+            "protagonist",
+            "antihero"
+          ],
+          "properties": {
+            "protagonist": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+            },
+            "antihero": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
     "schema": {
       "const": "anim.agency/1"
     },
