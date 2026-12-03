@@ -37,6 +37,11 @@ static func inStruggle(S: SimState, f) -> bool:
 	return cb != null and cb.args.has("sOpen") and f == (ex.D if cb.args.w == "A" else ex.A)
 
 
+## DirBands.pending: f's approach is on, from his press to its arrival (the well's draw waits for it).
+static func approaching(f) -> bool:
+	return _d("bands.gd").pending(f)
+
+
 ## Is f zipping, from his press to the end of his way out? (DirZip.zipping). The kick's overspeed waits for it.
 static func zipping(f) -> bool:
 	return _d("zip.gd").zipping(f)

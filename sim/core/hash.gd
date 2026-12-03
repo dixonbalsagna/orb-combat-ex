@@ -205,6 +205,9 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 		if S.kickOn:   # the kick: only when on, so a match without it hashes as before
 			_obj(out, f.kik, SimKick.HASHED)
 			out.append(S.kickInstant); out.append(float(S.kickClimb))
+		if S.wellOn:   # the gravity well: only when on, so a match without it hashes as before
+			_obj(out, f.wel, SimWell.HASHED)
+			out.append(float(S.wellDraw))
 		if S.formsOn:   # forms: only when on, so a match without them hashes as before
 			_obj(out, f.form, SimForms.HASHED)
 		if S.flightOn:   # the launch's curve: only when on

@@ -93,6 +93,8 @@ var slipOn: bool = false              # ... the slip's brake: power.json's dash.
 var kickOn: bool = false              # the kick and the coin turn (sim/core/kick.gd): data/fight/kick.json's switch, or the setup's "kick"
 var kickInstant: float = 0.8          # ... its share of top speed on the first tick: the data's, or the setup's "instant"
 var kickClimb: int = 8                # ... and its ticks to top speed: the data's, or the setup's "climbTicks"
+var wellOn: bool = false              # the gravity well (sim/core/well.gd): data/fight/well.json's switch, or the setup's "well"
+var wellDraw: int = 1                 # ... the draw's arm (SimWell.DRAW_*: 0 off, 1 rest, 2 capped): the data's draw.mode, or the setup's "wellDraw"
 var brakeOn: bool = false             # the air brake (sim/core/brake.gd): data/fight/brake.json's switch, or the setup's "brake"; off
 var fleeOn: bool = false              # the flee rules and the wind (sim/core/flee.gd): data/fight/vitals.json's flee switch, or the setup's "flee"; off
 var beamSegOn: bool = false           # the beam as a stream of segments (sim/core/beam_seg.gd): data/fight/beamseg.json's switch, or the setup's "beamSeg"; off
@@ -1078,6 +1080,18 @@ class FormState:
 	var crossed: bool = false  # his last branch step changed branch (a cross: Narrative voices the turn)
 
 
+## A fighter's gravity well while S.wellOn (sim/core/well.gd). Whole numbers, so the hash reads them exactly.
+class WellState:
+	var zone: int = -1         # against the rival's well: 0 inside, 1 the edge band, 2 outside; -1 not written yet
+	var r: int = 0             # his own well's radius, whole units
+	var chg: int = 0           # the charge count, 0 to chargeRiseTicks
+	var ext: int = 0           # 1: the director reported a charge of its own last tick (SimWell.charged)
+	var quiet: int = 0         # ticks of silence, 0 to quietTicks
+	var own: int = 1           # 1: his last movement was his own; 0: something else moved him and he hasn't acted since
+	var dx: int = 0            # this tick's draw, 1/16 unit a second
+	var dy: int = 0
+
+
 ## A fighter's kick and coin turn while S.kickOn (sim/core/kick.gd).
 class KickState:
 	var boost: float = 0.0     # the most the traversal has given this flight (SimKick._kept); 0 none
@@ -1167,6 +1181,7 @@ class Fighter:
 	var act := ActState.new()        # I2a: what the fighter's presses mean now (sim/core/act.gd)
 	var style = null                 # M1: StyleState (sim/core/mood.gd)
 	var kik = null                   # the kick: KickState while S.kickOn (sim/core/kick.gd), null otherwise
+	var wel = null                   # the gravity well: WellState while S.wellOn (sim/core/well.gd), null otherwise
 	var brk = null                   # the air brake: BrakeState while S.brakeOn (sim/core/brake.gd), null otherwise
 	var fle = null                   # the flee rules and the wind: FleeState while S.fleeOn (sim/core/flee.gd), null otherwise
 	var form = null                  # forms: FormState while S.formsOn (sim/core/forms.gd), null otherwise

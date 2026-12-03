@@ -797,8 +797,12 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 			if S.slipOn:
 				SimPower.slip(f, i.dash)   # the slip's brake: a dash let go before tick 6 eases to the slip's speed (power.json dash.slip, off)
 			SimDir.arrive(S, f, dt)   # Encounter's arrival: the dash eases into striking distance, never through it (bands.arrive, off)
-			f.x = SimWrap.wrap(f.x + f.vx * dt)
-			f.y += f.vy * dt
+			if S.wellOn:   # the well's draw (sim/core/well.gd): its own movement, not his speed, so it leaves nothing behind on the tick his stick moves
+				f.x = SimWrap.wrap(f.x + (f.vx + SimWell.drawX(S, f)) * dt)
+				f.y += (f.vy + SimWell.drawY(S, f)) * dt
+			else:
+				f.x = SimWrap.wrap(f.x + f.vx * dt)
+				f.y += f.vy * dt
 			var g: float = floorFor(S, f, f.x, f.z, y0, x0, z0)   # at his depth (the plane's when depth is off); with the floor on, the floor of the water he is over
 			if f.y < g:
 				f.y = g

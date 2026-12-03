@@ -263,6 +263,10 @@ static func dataHash(setup: Dictionary = {}) -> String:
 		h.text(SimPower.dataHash())
 	if setup.get("kick", SimKick.enabled()) == true:   # the kick and the coin turn: data/fight/kick.json, only for a match with them on
 		h.text(SimKick.dataHash())
+	if setup.get("well", SimWell.enabled()) == true:   # the gravity well: data/fight/well.json, only for a match with it on
+		h.text(SimWell.dataHash())
+		if setup.get("power", SimPower.enabled()) != true:
+			h.text(SimPower.dataHash())   # the snap's speed reads power.json's flat out and level even with the energy model off
 	if setup.get("flight", SimFlight.enabled()) == true:   # the launch's curve: data/fight/flight.json, only for a match with it on
 		h.text(SimFlight.dataHash())
 	if setup.get("ricochet", SimRicochet.enabled()) == true:   # the ricochet's glance: data/fight/ricochet.json, only for a match with it on

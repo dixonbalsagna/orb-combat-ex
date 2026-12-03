@@ -243,6 +243,12 @@ static func fm(S: SimState, m: float) -> float:
 	return 1.0 if S.powerOn else m
 
 
+## Flat out for f's level and build, whatever his stance, range, the sea or the dash's switches (the gravity well's snap reads it:
+## the faster of well.json snap.floorSpeed and this). Pure.
+static func flatFor(S: SimState, f) -> float:
+	return S.powerFlat * SimDetMath.pow(flatGrowth, level(f)) * f.spd
+
+
 ## Flat out, far from the rival: the base by level, for his build and with what his stance and wounds do to his speed. Close to the rival the dash is what it always was.
 ## stanceMul: the stance's factor in `close`, which flat out leaves out when SimShots.stanceIntoFlatOut() is false (ballistic shots, section 10: flat
 ## out is the level's top speed for every stance; the stance keeps its factor on close flight).

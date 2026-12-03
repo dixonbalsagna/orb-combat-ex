@@ -54,6 +54,7 @@ static func dispose(S: SimState, keepWorld: bool = false) -> void:
 ## any range (S.dashOn, power.json's dash; only with the model on); "slip" makes a dash let go before tick 6 ease to the slip's speed
 ## (S.slipOn, power.json's dash.slip; only with the dash on).
 ## The kick and the coin turn: "kick": true turns them on for this match (S.kickOn); "instant" and "climbTicks" try other values of the takeoff.
+## The gravity well: "well": true turns it on for this match (S.wellOn); "wellDraw" ("rest", "capped" or "off") picks the draw's arm.
 ## Forms: "forms": true turns on the Protagonist's five steps and the slingshot for this match (S.formsOn).
 ## The intro phase: "intro": true plays the entrance before the clock; "intro": "skip" (the default) applies its effects at
 ## once; "intro": false starts flat, as matches did before.
@@ -274,6 +275,8 @@ static func _mSetupsA(J: MatchJob) -> void:
 	S.beamSegOn = setup.get("beamSeg", SimBeamSeg.defaultOn()) == true   # the beam stream: on with the beam trial, or by the data's switch (data/fight/beamseg.json), or the setup's own for this match
 	SimPower.setup(S, setup)   # one energy model: the data's switch (data/fight/power.json), or the setup's "power"; "flatOut" tries another base, "travel" another factor along the line
 	S.kickOn = setup.get("kick", SimKick.enabled()) == true   # the kick and the coin turn: the data's switch (data/fight/kick.json), or the setup's
+	S.wellOn = setup.get("well", SimWell.enabled()) == true   # the gravity well: the data's switch (data/fight/well.json), or the setup's; "wellDraw" the draw's arm
+	SimWell.setup(S, setup)
 	SimKick.setup(S, setup)
 	J.phase = 4
 
@@ -439,6 +442,8 @@ static func _fightTick(S: SimState, inputs, dtReal: float, dt: float) -> bool:
 		ord.append(k)
 	for k in ord:
 		SimControl.control(S, S.fighters[k], inputs[k] if inputs != null and k < inputs.size() else null)
+	if S.wellOn:
+		SimWell.tick(S)   # the wells: each fighter's zone against the rival's well, and the draw, from the bodies as the tick began
 	for f in S.fighters:
 		SimFighter.stepFighter(S, f, dt)
 	DirExchange.dirUpdate(S, dt)
