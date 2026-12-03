@@ -96,8 +96,9 @@ function surfaceOf(key) {
 // remap), not ids.
 const WORD_PATHS = [/^terms:caption\./, /^feedback:report\./, /^settings:remap\.move_steps\./];
 
-// Data the log cleaner reads, not words: its patterns, the lines it lets through and the marks it leaves. The file's one sentence (`header`, written atop a cleaned log copy) IS words and stays in.
-const DATA_PATHS = [/^report_clean:(patterns|allow_lines|names)\./];
+// Data the log cleaner reads, not words: its patterns, file names, lines it lets through and marks it leaves. Only the file's one sentence (`header`, written atop a cleaned log copy) IS words, so
+// everything else in it is left out, including keys added later (report-zip's known_files patterns were accented until 2026-12-03).
+const DATA_PATHS = [/^report_clean:(?!header$)/];
 
 function walkData(file, value, trail, out) {
   if (typeof value === 'string') {
