@@ -520,7 +520,7 @@ function evaluate(A, { scale = 'testbed', cap = 900 } = {}) {   // cap is the ma
   // ---- mood (spec-wounds 9) and style labels (style-thresholds 7), read from the M1 events mood_band, act_change and style_label
   if (D && hasEvent(A, 'mood_band')) {
     const tot = { calm: 0, tense: 0, frenzied: 0 }, byAct = [null, 1, 2, 3, 4].map(a => (a ? { calm: 0, tense: 0, frenzied: 0 } : null)), starts = { 2: [], 3: [], 4: [] };
-    let before = 0, withBrink = 0;
+    let inTop = 0, withBrink = 0;
     for (const r of D) {
       let band = 'calm', act = 1, t0 = 0; const st = {};
       const adv = t => { const dt = t - t0; if (dt > 0) { tot[band] += dt; byAct[act][band] += dt; } t0 = Math.max(t0, t); };
@@ -531,7 +531,7 @@ function evaluate(A, { scale = 'testbed', cap = 900 } = {}) {   // cap is the ma
       adv(r.koAt);
       for (const a of [2, 3, 4]) if (st[a] !== undefined) starts[a].push(st[a]);
       const b = (r.events || []).find(e => e.type === 'brink_enter');
-      if (b) { withBrink++; if (st[4] !== undefined && st[4] < b.t) before++; }
+      if (b) { withBrink++; if (st[4] !== undefined && st[4] <= b.t + 0.05) inTop++; }   // the act at the brink's tick: Simulation raises it on that tick (0.05 s: three ticks, for the announcement)
     }
     const T = sum(Object.values(tot)), sh = (o, k) => o[k] / Math.max(1e-9, sum(Object.values(o)));
     R.point('mood.calm', '§9', 'Mood: Calm share of match time (20 to 40%, re-based for the brawl, spec-wounds §9)', { v: tot.calm / T, lo: 0.20, hi: 0.40, unit: 'pct' });
@@ -541,9 +541,9 @@ function evaluate(A, { scale = 'testbed', cap = 900 } = {}) {   // cap is the ma
     R.point('mood.frenziedAct4', '§9', 'Frenzied share of act 4, the climax (at least 15%)', { v: sh(byAct[4], 'frenzied'), lo: 0.15, unit: 'pct' });
     R.point('mood.act2', '§9', 'Act 2 starts at, median (1:30 to 2:30)', { v: median(starts[2]), lo: 90, hi: 150, unit: 's' });
     R.point('mood.act3', '§9', 'Act 3 starts at, median (2:30 to 4:00)', { v: median(starts[3]), lo: 150, hi: 240, unit: 's' });
-    R.point('mood.act4', '§9', 'Act 4 starts at, median (4:30 to 5:45)', { v: median(starts[4]), lo: 270, hi: 345, unit: 's' });
-    R.rate('mood.act4beforeBrink', '§9', 'Act 4 arrives before the first brink (at least 80% of matches with a brink)', { v: before / Math.max(1, withBrink), ci: wl(before, Math.max(1, withBrink)), lo: 0.80 });
-  } else if (D) R.pending('mood', '§9', 'Mood and act rows: Calm 30 to 55%, Tense 35 to 60%, Frenzied 5 to 20%; Calm at least 60% of act 1; Frenzied at least 15% of act 4; acts 2, 3, 4 at 1:30 to 2:30, 2:30 to 4:00, 4:30 to 5:45; act 4 before the first brink in at least 80%', 'needs the M1 events mood_band and act_change in the sim');
+    R.info('mood.act4', '§9', 'Act 4 starts at, median (reported: the brink itself raises the act, Game Design 2026-12-03; the old band was 4:30 to 5:45)', starts[4].length ? fmt.s(median(starts[4])) : 'no data', `${starts[4].length} of ${D.length} matches reached it`);
+    R.add({ id: 'mood.brinkAct4', ref: '§9', what: 'The brink plays in act 4: at the tick of the first brink the act is 4 (every match with a brink, by rule; Game Design 2026-12-03)', status: !withBrink ? 'PENDING' : inTop === withBrink ? 'PASS' : 'FAIL', value: `${inTop} of ${withBrink} matches with a brink`, band: 'all of them', note: '' });
+  } else if (D) R.pending('mood', '§9', 'Mood and act rows: Calm 30 to 55%, Tense 35 to 60%, Frenzied 5 to 20%; Calm at least 60% of act 1; Frenzied at least 15% of act 4; acts 2 and 3 at 1:30 to 2:30 and 2:30 to 4:00 (act 4 reported); the brink in act 4 in every match', 'needs the M1 events mood_band and act_change in the sim');
   if (D && hasEvent(A, 'style_label')) {
     const entries = [], evsN = [], held = [], unl = [];
     for (const r of D) {

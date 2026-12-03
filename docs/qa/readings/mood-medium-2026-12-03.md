@@ -4,6 +4,8 @@
 
 **Records (no new run).** The first §5c batch of the window 4 read, which played at Medium by mistake: 60 matches, seeds 1 to 60, computer against computer, whole-ring planets, switches as shipped (the trial switches off). Rows: `docs/qa/runs/913f3587/w4-read/5c-rows.md`. Further figures: `docs/qa/runs/913f3587/mood-medium/` (`mood_med.js`). The wave read's Medium records hold no mood events.
 
+**Corrected the same day: the brink did play in act 4.** The row "act 4 arrives before the first brink" counts only act 4 reached strictly before the brink's tick. Of the 32 matches it failed, all 32 reached act 4 **on the brink's own tick** (the region break that puts him on the brink is also the act beat). So act 4 was on at the first brink in **60 of 60**; I reported 46.7% without that split. Game Design's new row (the brink plays in act 4, `mood.brinkAct4`) passes on this tree as it is: 60 of 60 here, 60 of 60 in the Easy batch, 12 of 12 on 14 November (Medium) and 12 of 12 with the scripted masher.
+
 ## §9's rows
 
 | Row | Band | Reads | |
@@ -11,7 +13,7 @@
 | Act 2 starts, median | 1:30 to 2:30 | 122 s | **PASS** |
 | Act 3 starts, median | 2:30 to 4:00 | 208 s | **PASS** |
 | Act 4 starts, median | 4:30 to 5:45 | 303 s | **PASS** |
-| Act 4 arrives before the first brink | at least 80% | 46.7% (28 of 60) | **FAIL** |
+| Act 4 arrives before the first brink (the old row) | at least 80% | 46.7% before it, 53.3% on its own tick: 60 of 60 by it | **FAIL** as worded; see the correction above |
 | Calm share of match time | 20 to 40% | 53.5% | **FAIL** |
 | Tense | 40 to 65% | 41.7% | PASS (1.7 points over the floor) |
 | Frenzied | 5 to 20% | 4.8% | **FAIL** (0.2 under) |
@@ -23,7 +25,7 @@ Every match reached act 4. Twelve reached it after 345 s.
 ## The act clock
 
 - **The three act timing rows pass at Medium.**
-- **"Act 4 before the brink" fails, and the clock as ruled would not change it.** The first brink comes at a median 311 s. Forcing act 4 by 345 s, with nothing else moved, gives the same 28 of 60: where the brink came first, it also came before 345 s (or act 4 would not have been later than it). A simple count on the records, not a run with the clock in.
+- **"Act 4 before the brink"** needs no clock: where it was not before the brink it came on the same tick (above). The earlier wording here, that the brink came first in those matches, was wrong.
 
 ## Light blows (no bar is ruled; "recovering" is the wording)
 

@@ -91,8 +91,8 @@ const ctx = A => ({ A, runRecords: async () => [rec()] });
       { type: 'mood_band', t: 310, kind: 'frenzied', n: 4 }, { type: 'mood_band', t: 360, kind: 'tense', n: 4 }, { type: 'brink_enter', t: 350, actor: 1 },
       { type: 'style_label', t: 40, actor: 0, kind: 'rusher', text: '' }, { type: 'style_label', t: 200, actor: 0, kind: '', text: 'rusher' }]);
     const r = Object.fromEntries(evaluate({ default: Array.from({ length: 60 }, () => good) }).map(x => [x.id, x]));
-    assert.strictEqual(r['mood.act2'].status, 'PASS'); assert.strictEqual(r['mood.act3'].status, 'PASS'); assert.strictEqual(r['mood.act4'].status, 'PASS');
-    assert.strictEqual(r['mood.act4beforeBrink'].status, 'PASS'); assert.strictEqual(r['mood.frenzied'].status, 'PASS');
+    assert.strictEqual(r['mood.act2'].status, 'PASS'); assert.strictEqual(r['mood.act3'].status, 'PASS'); assert.strictEqual(r['mood.act4'].status, 'INFO');
+    assert.strictEqual(r['mood.brinkAct4'].status, 'PASS'); assert.strictEqual(r['mood.frenzied'].status, 'PASS');
     assert.strictEqual(r['style.entries'].status, 'PASS'); assert.strictEqual(r['style.shortest'].status, 'PASS');
     const bad = withEvents(rec({ koAt: 400 }), [{ type: 'act_change', t: 60, n: 2 }, { type: 'act_change', t: 70, n: 3 }, { type: 'mood_band', t: 80, kind: 'tense', n: 3 },
       { type: 'style_label', t: 10, actor: 0, kind: 'sniper', text: '' }, { type: 'style_label', t: 15, actor: 0, kind: '', text: 'sniper' }]);
@@ -189,6 +189,12 @@ const ctx = A => ({ A, runRecords: async () => [rec()] });
     const places = w => evaluate({ default: w.map(v => mk(10, 20, v)) }).find(r => r.id === '15.places.low').status;
     assert.strictEqual(places([0.1, 0.12, 0.29]), 'PASS'); assert.strictEqual(places([0.1, 0.12, 0.31]), 'FAIL', 'one match over 30%'); assert.strictEqual(places([0.16, 0.2, 0.1]), 'FAIL', 'the median over 15%');
     assert.strictEqual(evaluate({ default: [rec()] }).find(r => r.id === '15.places.low').status, 'PENDING');
+  });
+  await t('mood.brinkAct4: the act at the first brink\'s tick is 4 in every match (the same tick counts), and one brink before act 4 fails it', async () => {
+    const mk = (act4, brink) => withEvents(rec({ koAt: 400 }), [{ type: 'mood_band', kind: 'tense', t: 10 }, { type: 'act_change', n: 4, t: act4 }, { type: 'brink_enter', t: brink }]);
+    const st = list => evaluate({ default: list }).find(r => r.id === 'mood.brinkAct4').status;
+    assert.strictEqual(st([mk(200, 300), mk(300, 300), mk(300.02, 300)]), 'PASS');
+    assert.strictEqual(st([mk(200, 300), mk(301, 300)]), 'FAIL', 'act 4 a second after the brink');
   });
   await t('5b.propSmash: PENDING while PROP SMASH is never offered; counted as Encounter counts it (the plan names it with a trailing space, KNOCK BACK and STAY do not count); 5 to 30% of offers passes', async () => {
     const plan = (text, chosen) => ({ type: 'launch_plan', actor: 0, target: 1, text, chosen });

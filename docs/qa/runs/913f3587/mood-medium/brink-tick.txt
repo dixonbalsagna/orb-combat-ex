@@ -1,0 +1,6 @@
+# The brink and act 4 on the same tick (QA, 2026-12-03). Act 4 at or before the first brink_enter, from existing records.
+913f3587 Medium, 60: before 28, same tick 32 (cause regionBreak 32), after 0
+913f3587 Easy, 60: 60 of 60 (same tick 40)
+913f3587 Easy with QA_HUMAN=mash, 12: 12 of 12 (same tick 11)
+cf909e93 Medium, 12: 12 of 12 (same tick 1)
+HEAD, 6 Medium: 6 of 6 as main, and 6 of 6 with docs/sim/pending/brink-act/brink-act.patch applied to a scratch copy; the two runs end alike (same length and winner each), the patch renames the cause on the two same-tick matches from regionBreak to brink
