@@ -158,3 +158,9 @@ The six kinds make two even triangles: blows, grabs and special energy, and the 
 - **Change 1: the boss is milder, ×1.25 and ×0.75, and its kind shows from the start of the playthrough.** It's the one fight a route can't avoid. At ×1.5 and ×0.5, a specialist who draws his counter as boss is decided by the draw, and the rival already counters his heaviest track. Shown early, the route can prepare for it (cards, the shelf, a buy-back).
 - **Change 2: every playthrough's map offers at least two different kinds among its middle fights** (the whole map, not each path, so there's a route to choose; clarified 2026-12-03), and the boss's kind is drawn without looking at the player's build. The rival is the only thing that reads the build.
 - The ×1.5 and ×0.5 for middle fights stay as first values (G).
+- **Sitting 6's two questions (2026-12-03):**
+  - **Undo or a reload, then a different ending against the same roll: fine in the toy.** It's for trying things, and Undo is a toy control. In the game the ending is chosen before a real fight, so there's nothing to replay.
+  - **The automatic rule reads the kind: yes.** It stands in for a sensible player so Orb can watch progress over playthroughs, and a random ending ignores a mechanic a player would use. The rule:
+    - the ending the kind is weak to, if the fighter has it;
+    - otherwise a plain last hit rather than the ending the kind resists;
+    - otherwise its current pick.
