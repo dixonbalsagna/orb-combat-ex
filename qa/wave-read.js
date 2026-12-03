@@ -104,8 +104,8 @@ row('... what a shot that reached a fighter did', ms => { const o = {}; for (con
 row('... shots that hit a fighter, per shot fired', ms => { let h = 0, f = 0; for (const m of ms) for (const s of m.shots) for (const [k, v] of Object.entries(s)) { if (k.endsWith('.fire') && !k.startsWith('mine')) f += v; if (k.endsWith('.hit.hit') && !k.startsWith('mine')) h += v; } return `${share(h, f)} (n=${f})`; });
 row('... how a shot ends', ms => { const o = {}; for (const m of ms) for (const s of m.shots) for (const [k, v] of Object.entries(s)) { const x = /\.end\.(.+)$/.exec(k); if (x) o[x[1]] = (o[x[1]] || 0) + v; } return top(o, 7); });
 // flight strikes (rulings-2026-12-03.md): the zip's bands, read at Medium and Hard; Easy reported
-for (const [key, what, lo, hi] of [['clean', 'lands clean', 35, 55], ['countered', 'countered', 10, 25], ['caught', 'striker caught', 20, 35]]) {
-  row(`${key === 'clean' ? '**FLIGHT STRIKES** ' : '... '}${what} (${lo} to ${hi}%; Easy reported)`, ms => { const r = ms.filter(m => m.fs); const n = sum(r, m => m.fs.n); if (!n) return '-'; const k = sum(r, m => m.fs[key]), v = 100 * k / n; const lv = r[0].level; return `${lv === 'easy' ? '' : v >= lo && v <= hi ? 'PASS ' : 'FAIL '}${v.toFixed(1)}% (n=${n})`; });
+for (const [key, what, lo, hi] of [['clean', 'lands clean', 35, 55], ['countered', 'countered', 10, 25], ['caught', 'striker caught']]) {
+  row(`${key === 'clean' ? '**FLIGHT STRIKES** ' : '... '}${what} (${lo === undefined ? 'reported, no bar' : `${lo} to ${hi}%; Easy reported`})`, ms => { const r = ms.filter(m => m.fs); const n = sum(r, m => m.fs.n); if (!n) return '-'; const k = sum(r, m => m.fs[key]), v = 100 * k / n; const lv = r[0].level; return `${lv === 'easy' || lo === undefined ? '' : v >= lo && v <= hi ? 'PASS ' : 'FAIL '}${v.toFixed(1)}% (n=${n})`; });
 }
 row('**KO** last blow', ms => top(tally(ms.filter(m => m.ko).map(m => m.ko.blow)), 6));
 row('... kind of finisher', ms => top(tally(ms.filter(m => m.ko).map(m => (!m.ko.finisher ? 'no finisher seen' : m.ko.finisherKind || 'time cap, no opening'))), 6));

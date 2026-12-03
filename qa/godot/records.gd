@@ -868,6 +868,8 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 						var zq = rec.zips[zopen[ze]]
 						zq.end = str(e.get("text"))
 						zq.endTicks = S.tick - int(zq.t)
+						if zq.has("fs") and zq.end == "done":   # where a finished flight strike leaves him: his middle (half a body height up) at his own depth
+							zq["inBox"] = _in_box(S, fs[ze].x, fs[ze].y + 37.5, float(fs[ze].z))
 						zclosed[ze] = zopen[ze]
 						zopen.erase(ze)
 				elif cq == "brawl_start":
@@ -891,7 +893,14 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 				rec.reach.maxDy = maxf(rec.reach.maxDy, rdy)
 				if rdx > 68.0:
 					rec.reach.far += 1
-				if rdy > 68.0:
+				# Two height splits are by rule and counted apart: a grapple throw deals its blow while the two are level and moves the body on the same tick (Encounter, qa-faults-2026-12-03.md),
+				# and a flight strike over or under hits from above or below its rival (playable-build.md section 1).
+				var thrown: bool = rdy > 68.0 and S.out.fx.any(func(q): return q.type == "cue" and str(q.kind) == "grapple_end" and (str(q.text) == "thrown_up" or str(q.text) == "thrown_down" or str(q.text) == "reversal"))
+				var arc: bool = rdy > 68.0 and zopen.has(int(e.attacker)) and str(rec.zips[zopen[int(e.attacker)]].get("path", "")) in ["over", "under"]
+				if thrown or arc:
+					var why: String = "thrown" if thrown else "arc"
+					rec.reach[why] = int(rec.reach.get(why, 0)) + 1
+				elif rdy > 68.0:
 					rec.reach.tall += 1
 					var gx: float = fv.x
 					var slope: float = absf(WorldTerrain.groundY(S, gx + 40.0) - WorldTerrain.groundY(S, gx - 40.0)) / 80.0
@@ -1274,6 +1283,22 @@ func _nearest_open(S, open_fl: Array, x: float) -> int:
 func _keep(t: String) -> bool:
 	for p in KEEP_PREFIXES:
 		if t.begins_with(p):
+			return true
+	return false
+
+
+# The strict test (Encounter, docs/director/qa-faults-2026-12-03.md): the point is inside a standing building's own box, footprint, depth and height, at the depth given. World's
+# blockedAt counts any building within a blast's reach in depth, so it also names a building in the next lane.
+func _in_box(S, x: float, y: float, z: float) -> bool:
+	for bi in WorldStructures.near(S, x, 0.0):
+		var b = S.buildings[bi]
+		if not b.alive:
+			continue
+		SimBox.local(b, x, z)
+		if absf(SimBox.u) > b.w * 0.5 or absf(SimBox.v) > b.d * 0.5:
+			continue
+		var gy: float = WorldStructures.baseY(S, b)
+		if y >= gy and y <= gy + WorldStructures.curH(b):
 			return true
 	return false
 
