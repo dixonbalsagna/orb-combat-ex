@@ -1,0 +1,21 @@
+# Camera's snap-miss-split (docs/camera/pending/snap-miss-split/, fce65050), the same-match pair on the snapmiss scene (Rendering, 2026-12-03; the EP's ask).
+# BEFORE: my s473 tree (well on) + snap-escape-chase (1fd9e975, 0cd1abc8): the AFTER of snap-escape-carry.txt, the same web build.
+# AFTER: the same tree + snap-miss-split.patch (applies cleanly). Scene snapmiss as in s473-look-gate.txt: the snap at 156, snap_miss "escape" at 167.
+# Tools' capture-web, 960x540, ticks 131-250, both flash modes, one capture at a time; side-by-side.mjs. Stills and GIFs show the fighters: scratch only.
+
+## Pixels: identical to tick 189 in both modes; from 190 the frames differ (61 of 120; most at tick 206, 233,897 reduced / 234,828 normal).
+## BEFORE repeats snap-escape-carry.txt's AFTER capture exactly (0 of 120 frames differ, both modes).
+
+## The opening: AFTER's split opens at tick 190; BEFORE's at about 199. Both open the same way: at the opening frame the divider appears over a picture
+## that is still the one view's, and each pane then eases to its own framing. No jump at the opening frame.
+
+## Player one (the attacker) at the left edge, tick by tick (Reduce flashing; normal mode the same):
+#   tick        BEFORE (carry, no split fix)                     AFTER (+ snap-miss-split)
+#   186-192     in frame                                         in frame (192: a few pixels in)
+#   193-198     194/195 on: off the picture, marker "P1" only    at the left pane's edge, about half of him cut off, marker "P1" shown
+#   199-206     off, marker only; the split opens about 199      in the left pane, no marker
+#   207 on      back in the left pane                            in the left pane
+#   Off the picture: BEFORE about 12 ticks fully gone; AFTER never fully gone, cut by the edge for 6 ticks (193-198, 0.1 s).
+
+## Reading: the attacker stays on screen, though clipped at the pane's edge for a tenth of a second just after the opening. The opening keeps its ordinary
+## ease. Nothing looks worse: both sides settle to the same picture by about tick 220, with no extra cut or swing.
