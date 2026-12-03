@@ -1,0 +1,50 @@
+extends SceneTree
+## Rendering scratch probe (ground-read-nolift): World's special crater dug at x 2,000 on planet 12 (touch 1) with the level floor on, as in World's pose; then at points
+## round it, the picture's old reads against World's new ones: parts()[3] against bowlsAt, and combine(parts) - (parts[0] - parts[3]) against marksLessCarried.
+##   godot --headless --path <tree> --script res://probe/nolift_probe.gd
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4242, {"p1": true, "p2": true}, {"planet": 12, "touch": 1, "planetGen": 3})
+	var cur: Array = []
+	cur.resize(SimStage.slotCount(S))
+	for t in range(5):
+		SimCore.step(S, cur)
+	WorldCraters.setFlatten(true)
+	WorldCrater.dig(S, 2000.0, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)
+	for t in range(300):
+		SimCore.step(S, cur)
+	var n: int = 0
+	var inside: int = 0
+	var bowlBad: int = 0
+	var mlcMax: float = 0.0
+	var mlcNonzero: int = 0
+	var fell: int = 0
+	for zk in range(-24, 25):
+		for xk in range(-60, 61):
+			var x: float = SimWrap.wrap(2000.0 + xk * 50.0)
+			var z: float = zk * 125.0
+			SimField.placeAt(S, x, z)
+			var qx: float = SimField.ox
+			var qy: float = SimField.oy
+			var qz: float = SimField.oz
+			var pp: PackedFloat64Array = WorldStore.parts(S, qx, qy, qz)
+			var oldB: float = pp[3]
+			var oldM: float = WorldStore.combine(pp[0], pp[1], pp[2]) - (pp[0] - pp[3])
+			var newB: float = WorldStore.bowlsAt(S, qx, qy, qz)
+			var newM: float = WorldStore.marksLessCarried(S, qx, qy, qz)
+			n += 1
+			if pp[0] != pp[3]:
+				inside += 1
+			if newB != oldB:
+				bowlBad += 1
+			if newM != oldM:
+				mlcNonzero += 1
+				mlcMax = maxf(mlcMax, absf(newM - oldM))
+			if WorldStore.fellBack:
+				fell += 1
+	print("POINTS %d (x 2000 +-3000 by 50, z +-3000 by 125); where the lift is not zero: %d" % [n, inside])
+	print("bowlsAt != parts()[3]: %d" % bowlBad)
+	print("marksLessCarried != the old read: %d points, the largest difference %s units; the whole read taken at %d" % [mlcNonzero, str(mlcMax), fell])
+	quit(0)

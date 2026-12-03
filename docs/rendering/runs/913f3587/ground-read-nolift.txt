@@ -1,0 +1,44 @@
+# ground-read-nolift (Rendering, 2026-12-02 19:00-): the picture's ground reads in flattened craters move to World's no-lift reads. Park
+# docs/rendering/pending/ground-read-nolift/ (ground-read-nolift.patch, 58 lines, sha1 b9900558; render/core/ tile_field.gd, tile_ground.gd, ground_field.gd).
+# Tree: the EP's window-4 gate tree s472c (its base commit d7c7a57, from s472c-build.sh) + World's ground-read-nolift e51bd00e, archived to scratch.
+# The park also applies on main 913f3587 (window 4 landed) + e51bd00e (git apply --check).
+
+## The change (the EP's brief, World's caller table)
+#   tile_field.gd _body_at, _stand_ground: g - WorldStore.parts(...)[3]  ->  g - WorldStore.bowlsAt(...)
+#   tile_ground.gd _profile:  h + minf(combine(parts) - (parts[0] - parts[3]), 0.0)  ->  h + minf(WorldStore.marksLessCarried(...), 0.0)
+#   ground_field.gd ground_at:  ... + combine(parts) - (parts[0] - parts[3])  ->  ... + WorldStore.marksLessCarried(...)
+#   The tile bake (tile_field.gd 607) and the cover pass (935) stay on parts: both need the lift.
+
+## The numbers, headless (nolift_probe.gd.txt): World's special crater dug at x 2,000 on planet 12 (touch 1, generation 3) at tick 5 with the level
+## floor on, read at tick 305 on a grid round it (x +-3,000 by 50, z +-3,000 by 125).
+#   5,929 points, 4,148 where the lift is not zero.
+#   bowlsAt against parts()[3]: equal at all 5,929.
+#   marksLessCarried against the old read: equal at 5,813; at 116 the two differ by at most 0.00000000000006 units (float rounding, World's "to rounding").
+#   World's guard took the whole read at 2,693 points (45%): the saving in this crater is at the other 55%.
+
+## The pictures: same match, flatten on, the big dig in view, fighters held off screen and hidden, HUD off.
+# World's pose recipe (docs/world/runs/crater-flatten-on/pose/) with two scratch additions, so that two runs of one build give the same picture:
+#   1. A fixed seed: the page draws a fresh match seed at each load (main.gd fresh_seed), and the seed places small things in the bowl. --seed=4242 in the
+#      page's engine args (index.html GODOT_CONFIG.args), which parse_args reads.
+#   2. The frame clock held: --fixed-fps 60 in the same args, and Engine.time_scale = 0 from tick 305, when World's pose freezes the sim
+#      (ground-read-nolift-pose.gd.diff: World's pose patch plus that one line; scratch only).
+#   Without them, two runs of the same build differ: 3,400 pixels (stars, clouds, a lit window on the wall clock), then 225 to 385 (seed-placed bits).
+# Three web exports of the one tree: BEFORE (World's park, not this one), AFTER (+ this park), CONTROL (AFTER with the front line deliberately
+# wrong: h + minf(combine(parts), 0.0), the lift left in). Stills: tools/machine/capture.mjs still, 1280x720, 240 s, one at a time.
+# Compared channel by channel (largest of r, g, b), 921,600 pixels a still:
+#   low view (wx 2000, wy 120, wpitch 0), Reduce flashing on:   BEFORE run 1 | BEFORE run 2   0 differ
+#                                                                BEFORE | AFTER (both runs)    0 differ, largest 0 of 255
+#                                                                BEFORE | CONTROL               172,501 differ, largest 84 (the bowl's whole near band)
+#   low view, Reduce flashing off (rfoff=1):                     BEFORE | AFTER                0 differ
+#   high view (wy 2600, wpitch 28), Reduce flashing on, two runs of each build:
+#                                                                BEFORE run 1 | BEFORE run 2   56 single pixels differ (largest 182)
+#                                                                AFTER run 1 | AFTER run 2     76 differ (largest 182)
+#                                                                BEFORE | AFTER                7 and 28 differ (run 1 with run 1, run 2 with run 2), 50 and 82 across
+#     The high view keeps some run-to-run noise even with the seed fixed and the clock held: single pixels scattered over the far town and ground
+#     (y 248 to 698). BEFORE against AFTER stays inside it. Not traced further: the low view is the exact test.
+# Picture: ../../pending/ground-read-nolift/img/low-before-after-control.png (half size: BEFORE | AFTER above, CONTROL | its difference in red below;
+# no fighters). The full stills stay in scratch.
+
+## Gates on s472c + e51bd00e + this park (the switch off, as main ships): docs/ep/gate/render-gates.sh's 25 runs one at a time with a fresh data folder,
+## at below-normal priority, then VFX's effects_check and validate. All exit 0; 0 shader or script errors in the logs.
+## Golden-neutral: render only, the sim untouched.

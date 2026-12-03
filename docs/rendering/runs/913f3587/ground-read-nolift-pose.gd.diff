@@ -1,0 +1,106 @@
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 184c484..f83f45c 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -132,6 +132,10 @@ const FLASH_KEYS: Array = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_
+ 
+ func _ready() -> void:
+ 	args = parse_args()
++	if args.has("wx"):
++		UiHud.notice_auto = false
++		args["nointro"] = "1"
++		film_cam = _pose_cam
+ 	if not manual:
+ 		SimPlanetLoad.strict = true   # the game never makes a cold gen 2 planet inside a match's start: the host loads it first, with UI's loading screen (a tool leaves this off)
+ 	if args.has("flashcap") and not manual:
+@@ -322,7 +326,7 @@ func _ready() -> void:
+ 	# built as the measurement export (ui/data/features.json capture_hook, set by tools/site-pin.mjs --hook for the nightly), never the deployed one.
+ 	if args.has("flashcap") and not manual and OS.has_feature("web") and get_parent() == get_tree().root and (UiData.feature("capture_hook") or not UiData.rf_locked()):
+ 		flashcap = FlashCapture.new(self)
+-	if not manual and not args.has("bench") and not args.has("frames") and not args.has("shot") and flashcap == null and not ui_hud.howto_seen():
++	if not manual and not args.has("bench") and not args.has("frames") and not args.has("shot") and flashcap == null and not args.has("wx") and not ui_hud.howto_seen():
+ 		ui_hud.show_howto(true)     # the first run's How to play card (docs/ui/hud-spec.md section 17)
+ 	_sky_args()
+ 	if args.has("bench") or args.has("novsync"):
+@@ -504,6 +508,8 @@ func _planet_setup() -> Dictionary:
+ 	var out: Dictionary = {}
+ 	if args.has("planet"):
+ 		out = {"planet": int(args["planet"]), "touch": int(args.get("touch", 3))}
++		if args.has("size"):
++			out["planetSize"] = str(args["size"])
+ 	if _size_picked != "" and (not out.is_empty() or WorldDefault.planetDefault()):
+ 		out["planetSize"] = _size_picked   # New match keeps the size picked at Start, as it keeps the computer's level (Play again sends the Start's choices again); only where the match is a planet (planet_part's own rule)
+ 	return out
+@@ -877,7 +883,9 @@ func frame(delta: float) -> void:
+ 	host.sky.snap_still = manual
+ 	host.sky.advance(host.S, (float(host.ticks) + host.acc / SimConst.DT) * SimConst.DT)
+ 	PaneWorld.flash_calm = host.vfx.reduced_motion or host.vfx.reduced_flashing   # the register's reduced mode: the grooves glow and char faintly
+-	var n: int = host.advance(delta, vp.x, vp.y)
++	if args.has("wx"):
++		_pose_hold()
++	var n: int = host.advance(0.0 if args.has("wx") and host.ticks >= 305 else (minf(delta, 1.0 / 60.0) if args.has("wx") else delta), vp.x, vp.y)   # (Rendering: freeze 300 ticks after the dig, one tick a frame, the same tick in every build and mode)
+ 	if args.has("preview"):
+ 		_publish_probe()
+ 	if args.has("flash-soak") and frames % 40 == 0 and not FlashSet.ids().is_empty():
+@@ -1825,7 +1833,7 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+ const LOCAL_ONLY_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["rfoff", "dig", "lvl", "wx", "wy", "wz", "wpitch", "size", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+@@ -1981,3 +1989,52 @@ func _record_report(tags: String, note: String, reason: String = "report") -> St
+ 	if saved != "":
+ 		UiReportLogs.report_saved(MatchRecorder.DIR)   # X-28: the game's log goes beside the match file, cut to its last 200 KB and cleaned of folder paths and names
+ 	return saved
++
++
++func _pose_hold() -> void:
++	if host.ticks >= 305 and Engine.time_scale != 0.0:
++		Engine.time_scale = 0.0   # Rendering scratch: what runs on frame time stops with the sim (with --fixed-fps 60, at the same frame every run), so two stills of one build match
++	if ui_hud != null:
++		ui_hud.opts["reduce_flashing"] = not args.has("rfoff")
++	if args.has("dig") and not _dug and host.ticks >= 5 and host.S != null and host.S.fighters.size() >= 2:
++		_dug = true
++		WorldCraters.setFlatten(args.has("lvl"))
++		WorldCrater.dig(host.S, float(args["wx"]), 17.2, host.S.fighters[0], "impact", 0.0, 1.0, true)
++	if ui_hud != null:
++		ui_hud.visible = false
++	if fighters_root != null:
++		fighters_root.visible = false
++	var S: SimState = host.S
++	if S == null or S.fighters.size() < 2:
++		return
++	var wx: float = float(args["wx"])
++	for i in range(2):
++		var q = S.fighters[i]
++		q.x = SimWrap.wrap(wx - 100.0 + 200.0 * i)
++		q.y = WorldTerrain.groundY(S, q.x) + 5000.0
++		q.vx = 0.0
++		q.vy = 0.0
++		q.stunTicks = 100000
++
++
++func _pose_cam(fr: SplitFrame, S: SimState, _a: float) -> void:
++	var wx: float = float(args["wx"])
++	fr.sep = 0.0
++	fr.e = 0.0
++	fr.fade = 0.0
++	fr.cam_x[0] = wx
++	fr.cam_y[0] = WorldTerrain.groundY(S, wx) + float(args.get("wy", 900.0))
++	fr.cam_z[0] = float(args.get("wz", 0.25))
++	fr.pitch = float(args.get("wpitch", 0.0))
++	fr.cutaway = [{}, {}]
++	fr.clear = [{}, {}]
++	fr.shake = PackedFloat64Array([0.0, 0.0])
++	fr.panel = {}
++	fr.active = [true, false]
++	fr.gap = 0.0
++	fr.line_alpha = 0.0
++	fr.feather = 0.0
++	fr.swing = -1.0
++
++
++var _dug: bool = false
