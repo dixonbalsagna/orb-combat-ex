@@ -3586,6 +3586,138 @@ func _test_charge_plant() -> void:
 	print("charge plant: %s" % " | ".join(seen))
 
 
+## The brawl's charged stick (docs/animation/brawl-charged-release.md), on the real sim: slot `slot` starts a brawl with a light and holds the right stick `dir` from tick 33 to 75. While held past the dwell the body is
+## nearer the charged piece's chamber than without the fix; on the damage tick of the release the striking hand is out at its contact (the blow sends the rival and ends the brawl on that tick); the sim is bit for bit
+## the same with the fix off.
+func _brawl_charge_probe(slot: int, dir: int, on: bool) -> Dictionary:
+	SimInputData.load_and_apply()
+	var level: String = DirAI.level
+	var profile: String = DirData.templatesProfile
+	DirData.templatesProfile = "dynamic"
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 11, {"p1": slot != 0, "p2": slot != 1}, {"intro": false, "v2": [true, true]})
+	var P = S.fighters[slot]
+	var C = S.fighters[1 - slot]
+	C.ai = null
+	for f in S.fighters:
+		f.hp = 100000.0
+		f.ki = 100.0
+	var toward: float = 1.0 if slot == 0 else -1.0
+	C.x = SimWrap.wrap(P.x + toward * float(DirData.contact().offset))
+	C.y = P.y
+	for _t in range(5):
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+	S.out.fx.clear()
+	S.out.feed.clear()
+	RenderAnim._fighters.clear()
+	RenderAnim.brawl_charge = on
+	var res := {"hit": -1, "hold": [], "at_hit": [], "reach": 0.0, "ks": "", "nan": 0, "viol": 0, "gone": false, "hash": ""}
+	var released: int = -1
+	for t in range(100):
+		var i := SimIntent.new()
+		i.light = t == 8
+		i.lightHeld = t >= 8 and t < 11
+		i.rsStart = t == 33
+		i.rsHeld = t >= 33 and t < 75
+		i.rsDir = SimStrikeRead.DOWN if dir == 2 else (SimStrikeRead.RIGHT if SimWrap.sdx(P.x, C.x) >= 0.0 else SimStrikeRead.LEFT)
+		i.rsRelease = t == 75
+		i.rsLevel = 1 if t >= 45 else 0
+		var ij: Array = [SimIntent.new(), SimIntent.new()]
+		ij[slot] = i
+		SimCore.step(S, ij)
+		var landed: bool = false
+		for e in S.out.fx:
+			if e.type == "cue" and int(e.actor) == slot and String(e.kind) == "stick_release":
+				released = t
+			if e.type == "damage" and int(e.attacker) == slot and String(e.kind) != "impact" and released >= 0 and int(res.hit) < 0:
+				res.hit = t
+				landed = true
+		RenderAnim.consume(S, S.out.fx)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		var a: AnimFighter = RenderAnim.solve(S, P)
+		RenderAnim.solve(S, C)
+		for b in range(AnimRig.N):
+			if is_nan(a.q[b].x) or is_nan(a.q[b].w):
+				res.nan += 1
+		res.viol += AnimJoints.violations(a.q, a._rd.shape_key).size()
+		var pts: Array = [a.socket("hand_r"), a.socket("hand_l"), a.socket("foot_r"), a.socket("foot_l")]
+		if t >= 62 and t <= 70:
+			res.hold = pts
+		if landed or (int(res.hit) >= 0 and t == int(res.hit) + 1):
+			res.at_hit = pts
+			res.gone = S.dirS.ex == null
+			res.reach = maxf(absf((pts[0] as Vector3).x), maxf(absf((pts[1] as Vector3).x), maxf(absf((pts[2] as Vector3).x), absf((pts[3] as Vector3).x))))
+		if a._sh_ks != "":
+			res.ks = a._sh_ks
+	res.hash = str(SimHash.stateHash(S).gameplay)
+	SimCore.dispose(S)
+	DirAI.level = level
+	DirData.templatesProfile = profile
+	RenderAnim.brawl_charge = true
+	return res
+
+
+func _pose_pts(id: String, mirrored: bool = false) -> Array:
+	var p: AnimPose = AnimData.pose(id, mirrored)
+	var gq: Array[Quaternion] = []
+	gq.resize(AnimRig.N)
+	var gp := PackedVector3Array()
+	gp.resize(AnimRig.N)
+	AnimPose.fk(p.q, p.hips, gq, gp)
+	return [gp[AnimRig.index["hand_r"]], gp[AnimRig.index["hand_l"]], gp[AnimRig.index["foot_r"]], gp[AnimRig.index["foot_l"]]]
+
+
+## how far two sets of hands are apart (the hands carry the chamber's read; the feet are the ground's)
+func _hands_apart(a: Array, b: Array) -> float:
+	return ((a[0] as Vector3) - (b[0] as Vector3)).length() + ((a[1] as Vector3) - (b[1] as Vector3)).length()
+
+
+func _test_brawl_charge() -> void:
+	AnimData.load_every_wave()
+	var bad: Array = []
+	var seen: Array = []
+	for slot in [0, 1]:
+		for dir in [3, 2]:
+			var who: String = "%s %s" % ["P" if slot == 0 else "R", "toward" if dir == 3 else "down"]
+			var on: Dictionary = _brawl_charge_probe(slot, dir, true)
+			var off: Dictionary = _brawl_charge_probe(slot, dir, false)
+			if String(on.hash) != String(off.hash):
+				bad.append("%s: the sim differs with the fix on (%s against %s)" % [who, on.hash, off.hash])
+			if int(on.hit) < 0 or String(on.ks) == "":
+				bad.append("%s: no charged blow to read (hit %d, held key set '%s')" % [who, int(on.hit), on.ks])
+				continue
+			var ks: Dictionary = AnimData.keysets[String(on.ks)]
+			# a blow is thrown with either hand (the strike's side): each read is against whichever of the pose and its mirror it is nearer
+			var held_on: float = 1.0e9
+			var held_off: float = 1.0e9
+			var hit_on: float = 1.0e9
+			var hit_off: float = 1.0e9
+			var mirror_of: Array = [false, false]
+			for m in [false, true]:
+				var chamber: Array = _pose_pts(String(ks.keys[0].pose), m)
+				var contact: Array = _pose_pts(String(ks.keys[1].pose), m)
+				if _hands_apart(on.hold, chamber) < held_on:
+					held_on = _hands_apart(on.hold, chamber)
+					mirror_of[0] = m
+				held_off = minf(held_off, _hands_apart(off.hold, chamber))
+				if _hands_apart(on.at_hit, contact) < hit_on:
+					hit_on = _hands_apart(on.at_hit, contact)
+					mirror_of[1] = m
+				hit_off = minf(hit_off, _hands_apart(off.at_hit, contact))
+			if bool(on.gone) and mirror_of[0] != mirror_of[1]:
+				bad.append("%s: the chamber is held on one side and the blow lands with the other" % who)
+			seen.append("%s %s: held %.0f from its chamber (was %.0f), at the hit %.0f from its contact (was %.0f), exchange gone %s" % [who, on.ks, held_on, held_off, hit_on, hit_off, str(on.gone)])
+			if int(on.nan) > 0 or int(on.viol) > int(off.viol):
+				bad.append("%s: nan %d, joints past a limit %d (without it %d)" % [who, int(on.nan), int(on.viol), int(off.viol)])
+			if held_on > 0.6 * held_off + 4.0:
+				bad.append("%s: held, the hands are %.1f from the charged chamber (%.1f without the fix)" % [who, held_on, held_off])
+			if bool(on.gone) and (hit_on > 10.0 or hit_on > 0.6 * hit_off + 4.0):
+				bad.append("%s: on the damage tick the hands are %.1f from the contact (%.1f without the fix)" % [who, hit_on, hit_off])
+	_expect(bad.is_empty(), "the brawl's charged stick: the charged chamber while held, the contact on the damage tick, and the sim unmoved: %s" % str(bad))
+	print("brawl charge: %s" % " | ".join(seen))
+
+
 func _test_press_ack() -> void:
 	_standing = true
 	AnimData.load_every_wave()
@@ -8436,6 +8568,7 @@ func _run() -> void:
 	_test_beam_shove()
 	_test_snap_poses()
 	_test_charge_plant()
+	_test_brawl_charge()
 	_test_stick_pre()
 	_test_lunge_crouch()
 	_test_locomotion()

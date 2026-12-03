@@ -113,6 +113,9 @@ var _sn: Dictionary = {}                # the snap's dart (on_snap): sequence, t
 var _sm: Dictionary = {}                # a snap's miss playing (on_snap_miss)
 var _ip: Dictionary = {}                # the charge held where he stands (on_charge_place)
 var _cp: Dictionary = {}                # a charge planted in place (on_charge_plant): when its look comes on, the chamber, how long he has charged, when it was let go
+var _sh_w: float = 0.0                 # the brawl's held charged chamber: how much of it is drawn
+var _sh_ks: String = ""                # ... and its key set
+var _rl: Dictionary = {}                # a charged stick blow let go in a brawl, as the strike layer last drew it (and whether it has landed): if the exchange ends under it, its contact is still drawn
 var _str_w: float = 0.0                # the beam struggle's dig-in: how far he is being pushed back (0 to 1), eased
 var _str_lead: float = 0.0             # ... and how far he is winning (0 to 1)
 var _str_slide: float = 0.0            # ... and how far the drawn body has been dragged back along the ground, in model units
@@ -2939,6 +2942,11 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	var ex = S.dirS.ex
 	if ex != null and (ex.A == f or ex.D == f):
 		_exchange_layers(S, f, ex, T)
+		_stick_hold_layer(S, f, dt)
+	else:
+		_sh_w = 0.0
+		if not _rl.is_empty():
+			_landed_layer(S, f, T)
 	if riposte.is_empty() and not _rip_cue.is_empty():
 		# the riposte cue has come and the blow's own beat is not in the exchange yet: VFX is told what is coming
 		var rip_left: int = int(_rip_cue.ahead) - (S.tick - int(_rip_cue.tick))
@@ -3586,6 +3594,11 @@ func _exchange_layers(S: SimState, f, ex, T: float) -> void:
 		tq2 = tc2
 	var dtc: float = tq2 - tc2
 	var blow_id: int = int(ex.n) * 64 + int(strikes[best][1])
+	if RenderAnim.brawl_charge and int(bargs.get("stickL", 0)) > 0:
+		# a charged stick blow, let go: what is needed to finish drawing it, and whether this frame already showed its contact
+		var seen_contact: bool = dtc >= 0.0 or (not _rl.is_empty() and int(_rl.id) == blow_id and bool(_rl.drawn))
+		var hit_at: int = int(_rl.hit) if not _rl.is_empty() and int(_rl.id) == blow_id else -1
+		_rl = {"id": blow_id, "ks": ksid, "side": side, "tc": tc2, "H": H, "F": F, "R": R, "over": float(prof.get("overshoot", 0.1)) * (0.6 + 0.8 * bw2), "drawn": seen_contact, "hit": hit_at, "tick": S.tick}
 	if _seen_tc != blow_id:
 		# a blow the sim announced fewer than 4 ticks ahead cannot be wound up (the pose pops to its contact key)
 		_seen_tc = blow_id
@@ -4017,6 +4030,96 @@ func _cue_windup(tc: float, args: Dictionary, style: String) -> int:
 	if absf(land_t - tc) > 4.0 * DT:
 		return 0   # another blow's (a hit-stop in between shifts a real landing a little: 4 ticks of tolerance)
 	return clampi(int(roundf(float(windup_cue.dur))), 4, 100)
+
+
+## The brawl's charged stick (docs/animation/brawl-charged-release.md). Render only; the sim is read, never written.
+##
+## While the stick is held past its dwell the director is still holding the QUICK piece's beat; it picks the charged piece only at the release. A fighter with one charged piece a direction can be shown it already: its
+## chamber is drawn over the held blow, loading by the heavy's own hold row on the charge's clock, over `charge_plant.in_ticks`. With two or more (the reference pool) the render cannot know which, and nothing changes.
+func _stick_charged_ks(f, dir: int) -> String:
+	if pair_key == "" or dir < 1 or dir >= DirStick.NAMES.size():
+		return ""
+	var pool = DirRecipe.rec().get("pools", {}).get(String(f.id).to_lower(), {}).get("stick.charged." + DirStick.NAMES[dir])
+	if not (pool is Array) or (pool as Array).size() != 1:
+		return ""
+	var id: String = AnimData.resolve_strike(pair_key, String(pool[0].get("id", "")))
+	return id if AnimData.keysets.has(id) else ""
+
+
+func _stick_hold_layer(S: SimState, f, dt: float) -> void:
+	var on: bool = RenderAnim.brawl_charge and DirStick.on() and DirStick._g(f, DirStick.ST_ON) == 2 and not DirBrawl.inPlace(f)
+	if on:
+		_sh_ks = _stick_charged_ks(f, DirStick._g(f, DirStick.ST_DIR))
+		on = _sh_ks != ""
+	if not on:
+		_sh_w = 0.0   # let go: the released blow starts from this same chamber, so nothing is eased away
+		return
+	var C: Dictionary = AnimData.agency.get("charge_plant", {})
+	_sh_w = move_toward(_sh_w, 1.0, dt * 60.0 / maxf(float(C.get("in_ticks", 6)), 6.0))
+	if _sh_w <= 0.001:
+		return
+	var ks: Dictionary = AnimData.keysets[_sh_ks]
+	var base_q: Array[Quaternion] = q.duplicate()
+	var base_h: Vector3 = hips
+	var base_c: Vector2 = curl
+	_set_pose(AnimData.pose(String(ks["keys"][0]["pose"]), _held_side))   # the side the held beat is drawn on: the released blow is thrown with the same hand
+	var row: Dictionary = AnimData.press.get("styles", {}).get("heavy", {})
+	if row.has("hold"):
+		var was: float = hold_coil
+		_hold_coil(row.hold, float(DirStick.heldFor(S, f)), 200.0, -1.0, S.T, float(ks.get("hold_w", 1.0)))
+		hold_coil = was
+	var w: float = smoothstep(0.0, 1.0, _sh_w)
+	if w < 0.999:
+		for i in range(AnimRig.N):
+			q[i] = base_q[i].slerp(q[i], w)
+		hips = base_h.lerp(hips, w)
+		curl = base_c.lerp(curl, w)
+
+
+## A blow of his landed on this tick (a damage event with him as the attacker).
+func on_landed(tick: int) -> void:
+	if not _rl.is_empty() and tick - int(_rl.tick) <= 6:
+		_rl.hit = tick
+
+
+## A charged release lands on the next live tick when the rival is already in reach, and a blow that sends him ends the brawl on that same tick: the exchange is gone before the strike layer has drawn the contact key
+## even once, so the body stood half way from the chamber through the hit-stop and eased back. When that happens to a blow that landed, its contact is drawn from the damage tick, then its follow-through and its
+## return, with the strike's own timings, as the strike layer would have.
+func _landed_layer(S: SimState, f, T: float) -> void:
+	var st: String = f.state
+	if not RenderAnim.brawl_charge or bool(_rl.drawn) or int(_rl.hit) < 0 or st == "launched" or st == "down" or st == "dropped" or f.rush != null or not AnimData.keysets.has(String(_rl.ks)):
+		_rl = {}
+		return
+	var dtc: float = maxf(T - float(_rl.tc), 0.0)
+	var H: float = float(_rl.H)
+	var Fw: float = float(_rl.F)
+	var R: float = float(_rl.R)
+	if dtc >= Fw + R:
+		_rl = {}
+		return
+	var ks: Dictionary = AnimData.keysets[String(_rl.ks)]
+	var pk: AnimPose = AnimData.pose(String(ks["keys"][1]["pose"]), bool(_rl.side))
+	var pf: AnimPose = AnimData.pose(String(ks["keys"][2]["pose"]), bool(_rl.side))
+	var base_q: Array[Quaternion] = q.duplicate()
+	var base_h: Vector3 = hips
+	var base_c: Vector2 = curl
+	if dtc < Fw:
+		_set_pose(pk)
+		var u: float = clampf((dtc - H) / maxf(Fw - H, DT), 0.0, 1.0)
+		var w3: float = _ease_out_back(u, float(_rl.over))
+		AnimPose.mix(q, pf.q, w3)
+		hips = pk.hips.lerp(pf.hips, w3)
+		curl = pk.curl.lerp(pf.curl, w3)
+	else:
+		_set_pose(pf)
+		var u4: float = clampf((dtc - Fw) / maxf(R, DT), 0.0, 1.0)
+		var w4: float = u4 * u4 * (3.0 - 2.0 * u4)
+		for i in range(AnimRig.N):
+			q[i] = q[i].slerp(base_q[i], w4)
+		hips = pf.hips.lerp(base_h, w4)
+		curl = pf.curl.lerp(base_c, w4)
+	_blow_snap = dtc <= 2.0 * DT   # the step into the contact is the blow: inertialisation must not smooth it away
+	debug["landed_draws"] = int(debug.get("landed_draws", 0)) + 1
 
 
 ## A wound blow held past its landing tick. The sim waits with the blow after its wind-up while the button is down (the tap rule's wait; the heavy's charge from tick 32, full at 44, by itself at 70) and its read
