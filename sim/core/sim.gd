@@ -176,6 +176,7 @@ static func _mHead(J: MatchJob) -> void:
 	S.swing = null
 	S.bX = PackedFloat64Array()
 	S.bZ = PackedFloat64Array()
+	S.bJ = PackedFloat64Array()
 	S.bDir = PackedFloat64Array()
 	S.bList = PackedInt32Array()
 	S.bListKey = -1

@@ -421,9 +421,11 @@ static func stepDepth(S: SimState, f, dt: float) -> void:
 ## crossing nothing is met; in an avenue the part along the street stops at a block's end and he slides down the avenue;
 ## on a roof he stands. A wreck is not a standing building. A body that starts inside one is put out by its nearest face.
 ## His centre keeps SimDepth.rx and rz (the body's half extents, and the data's margin at least) from a face. In a street
-## lane, where World builds nothing, no sweep is made.
+## lane, where World builds nothing, no sweep is made, while the line is the first frame's: once a swing has turned it, a
+## turned building's drawn footprint can lie over a lane (the lanes are depth bands of the line; the towns turn with the
+## planet), so the sweep runs there as anywhere (SimBox.lineTurned; World's BOXTURNWORLD walks, 2026-12-01).
 static func contact(S: SimState, f, x0: float, y0: float, z0: float) -> void:
-	if SimDepth.clearStreet(z0, f.z):
+	if SimDepth.clearStreet(z0, f.z) and not SimBox.lineTurned(S):
 		return
 	var rx: float = SimDepth.rx
 	var ry: float = SimDepth.ry
@@ -448,7 +450,35 @@ static func contact(S: SimState, f, x0: float, y0: float, z0: float) -> void:
 		px = h.x
 		py = h.y
 		pz = h.z
-		if h.face == "end":
+		if h.face != "top" and h.face != "bottom" and not SimBox.square(b):
+			# A turned footprint (SimBox): out through the face the sweep met, along its normal; the rest of the step and his velocity lose
+			# only their part into it, so he slides along a slanted wall. The sweep names the face by the box's own axis (k, sg); one
+			# that doesn't says it as a square box's (an end on x, a front or back on z).
+			var kk: int = int(h.get("k", 0 if h.face == "end" else 1))
+			var sgn: float = float(h.get("sg", h.nx if h.face == "end" else h.nz))
+			SimBox.pushOut(b, kk, sgn, px, pz, rx, rz, SimDepth.SKIN)
+			px = SimBox.x
+			pz = SimBox.z
+			SimBox.normal(b, kk, sgn)
+			var nnx: float = SimBox.nx
+			var nnz: float = SimBox.nz
+			var rx_: float = SimWrap.sdx(px, tx)
+			var rz_: float = tz - pz
+			var rn: float = rx_ * nnx + rz_ * nnz
+			if rn < 0.0:
+				rx_ -= rn * nnx
+				rz_ -= rn * nnz
+			tx = SimWrap.wrap(px + rx_)
+			tz = pz + rz_
+			var vn: float = f.vx * nnx + f.vz * nnz
+			if vn < 0.0:
+				f.vx -= vn * nnx
+				f.vz -= vn * nnz
+			if f.vzX * nnz < 0.0:
+				f.vzX = 0.0
+			if absf(nnz) > 1.0e-9:
+				hitZ = true
+		elif h.face == "end":
 			px = SimWrap.wrap(b.x + h.nx * (b.w * 0.5 + rx + SimDepth.SKIN))
 			tx = px
 			if f.vx * h.nx < 0.0:

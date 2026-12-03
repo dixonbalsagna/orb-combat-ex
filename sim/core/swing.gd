@@ -306,7 +306,7 @@ static func _aimsFollow(S: SimState) -> void:
 		var b = S.buildings[f.aimB]
 		var dir: float = -1.0 if f.vx < 0.0 else 1.0
 		f.aimZ1 = WorldBrunt.faceZ(b)
-		f.aimD = maxf(absf(SimWrap.sdx(f.aimX0, SimWrap.wrap(b.x - dir * b.w * 0.5))), 1.0)
+		f.aimD = maxf(absf(SimWrap.sdx(f.aimX0, SimBox.edge(b, f.aimZ1, dir))), 1.0)   # its near edge at the depth he flies to: the box as drawn (square: b.x - dir w/2, to the bit)
 
 
 ## Turn a frame about the point at strip px, by deg, and put x0 there: the same line elsewhere, seen from the pivot.
@@ -586,6 +586,9 @@ static func _poseThese(S: SimState, list) -> void:
 	var back: float = 0.0 if whole else -WorldPlan.indexBack(float(data().indexBand))
 	var q: PackedFloat64Array = S.bDir
 	var blds: Array = S.buildings
+	var feet: bool = S.bJ.size() == S.bX.size() * 4
+	if feet:
+		SimBox.framePair(S)
 	for i in list:
 		var x0: float = S.bX[i]
 		var z0: float = S.bZ[i]
@@ -593,10 +596,13 @@ static func _poseThese(S: SimState, list) -> void:
 		var qx: float = q[i * 3]
 		var qy: float = q[i * 3 + 1]
 		var qz: float = q[i * 3 + 2]
-		var sz: float = R * WorldPlanet.asinf(qx * nx + qy * ny + qz * nz)
+		var qn: float = qx * nx + qy * ny + qz * nz
+		var sz: float = R * WorldPlanet.asinf(qn)
 		var sx: float = SimWrap.wrap(x00 + R * WorldPlanet.atan2f(qx * tx + qy * ty + qz * tz, qx * px + qy * py + qz * pz))
 		S.bX[i] = sx
 		S.bZ[i] = sz
+		if feet:
+			SimBox.footAt(S, i, qx, qy, qz, qn)   # its footprint as drawn, with its pose (SimBox)
 		var in0: bool = whole or (z0 + half <= front and z0 >= back)
 		var in1: bool = whole or (sz + half <= front and sz >= back)
 		if not in0 and not in1:

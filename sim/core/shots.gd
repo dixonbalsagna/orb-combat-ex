@@ -720,22 +720,29 @@ static func _building(S: SimState, sh, mx: float, my: float, rad: float) -> int:
 			cm -= SimConst.W
 		elif cm < -half:
 			cm += SimConst.W
-		var hw: float = b.w * 0.5 + rad
+		var sq: bool = SimBox.square(b)   # turned (SimBox): its footprint as drawn; square, the same sums as ever
+		var hw: float = b.w * 0.5 + rad if sq else SimBox.halfX(b) + rad
 		if absf(cm) > hw + hx:
 			continue
 		# World's rule for a blast: the building's nearest face is within Z_REACH in depth of the shot
-		if absf(sh.z - b.z) - b.d * 0.5 > zr or not b.alive or bi == sh.lastB:
+		if absf(sh.z - b.z) - (b.d * 0.5 if sq else SimBox.halfZ(b)) > zr or not b.alive or bi == sh.lastB:
 			continue
+		var lo: float = -hw   # where the shot's line at its depth is inside the footprint, from its centre (a turned one's narrower at most depths)
+		var hi: float = hw
+		if not sq:
+			SimBox.span(b, sh.z, rad, rad)
+			lo = SimBox.lo
+			hi = SimBox.hi
 		var cx: float = cm + mx * 0.5   # the building's centre from the segment's start
 		# the segment against the box, in x and then in y (the slab test), for the time t0 it enters
 		var t0: float = 0.0
 		var t1: float = 1.0
 		if mx > 0.0 or mx < 0.0:
-			var ta: float = (cx - hw) / mx
-			var tb: float = (cx + hw) / mx
+			var ta: float = (cx + lo) / mx
+			var tb: float = (cx + hi) / mx
 			t0 = maxf(t0, minf(ta, tb))
 			t1 = minf(t1, maxf(ta, tb))
-		elif absf(cx) > hw:
+		elif -cx < lo or -cx > hi:
 			continue
 		if t0 > t1:
 			continue

@@ -281,7 +281,12 @@ static func toFloor(S: SimState, x0: float, y0: float, vx: float, vy: float, sho
 		var b = S.buildings[aimB]
 		var dx: float = SimWrap.sdx(x0, b.x)
 		if b.alive and dx * ux > 0.0 and ux != 0.0:
-			best = SimMathx.jmin(best, SimMathx.jmax(0.0, absf(dx) - b.w * 0.5) / (absf(ux) * perTick))
+			if SimBox.square(b):
+				best = SimMathx.jmin(best, SimMathx.jmax(0.0, absf(dx) - b.w * 0.5) / (absf(ux) * perTick))
+			else:   # turned (SimBox): its near edge at the depth he's aimed at, as drawn
+				var dir: float = 1.0 if ux > 0.0 else -1.0
+				var e: float = SimWrap.sdx(x0, SimBox.edge(b, WorldBrunt.faceZ(b), dir)) * dir
+				best = SimMathx.jmin(best, SimMathx.jmax(0.0, e) / (absf(ux) * perTick))
 	return best
 
 

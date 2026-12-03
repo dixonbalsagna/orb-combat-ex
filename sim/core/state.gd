@@ -66,6 +66,7 @@ var bPopAlive := PackedFloat64Array()
 var bWear := PackedFloat64Array()
 var bX := PackedFloat64Array()      # a field world's poses, by index (SimSwing): empty on every other world, where a building's x and z are its record's. Derived from the frame and the plan: not hashed
 var bZ := PackedFloat64Array()
+var bJ := PackedFloat64Array()      # ... and each one's footprint as drawn, four numbers: the first frame's strip axes at it, in the line as it is now (SimBox.footAt, set with the pose). Derived: not hashed
 var bDir := PackedFloat64Array()    # ... and each building's planet point, three numbers: World's, where it was laid (shared by snapshots: never written once bound)
 var bList := PackedInt32Array()     # ... and which of them a swing tick poses (SimSwing._poseList): in the state, so a rollback restores it. Derived: not hashed
 var bListKey: int = -1
@@ -200,8 +201,11 @@ func _bindPoses(h: Hold, n: int) -> void:
 			bDir.resize(n * 3)
 		bX = PackedFloat64Array()
 		bZ = PackedFloat64Array()
+		bJ = PackedFloat64Array()
 		bX.resize(n)
 		bZ.resize(n)
+		bJ.resize(n * 4)
+		SimBox.framePair(self)
 		for i in range(n):
 			if not laid:
 				var g0: BuildingGen = buildings[i].g
@@ -210,8 +214,10 @@ func _bindPoses(h: Hold, n: int) -> void:
 			SimField.strip(self, bDir[i * 3], bDir[i * 3 + 1], bDir[i * 3 + 2])
 			bX[i] = SimField.sx
 			bZ[i] = SimField.sz
+			SimBox.footQ(self, i, bDir[i * 3], bDir[i * 3 + 1], bDir[i * 3 + 2])
 	h.bX = bX
 	h.bZ = bZ
+	h.bJ = bJ
 
 
 ## Bind again when S.buildings or S.trees is not the array last bound (a match's start, a world's tool): cheap otherwise.
@@ -242,7 +248,7 @@ func afterRestore() -> void:
 	h.hp = bHp; h.alive = bAlive; h.fmask = bFmask; h.fdmg = bFdmg; h.marks = bMarks
 	h.fled = bFled; h.popAlive = bPopAlive; h.wear = bWear; h.g = bG
 	h.tAlive = tAlive; h.tBurn = tBurn; h.tG = tG
-	h.bX = bX; h.bZ = bZ
+	h.bX = bX; h.bZ = bZ; h.bJ = bJ
 	if h.moved:
 		for i in range(buildings.size()):
 			var b: Building = buildings[i]
@@ -292,6 +298,7 @@ class Hold:
 	const SNAPSHOT: Dictionary = {"shared": true}
 	var bX := PackedFloat64Array()   # a field world's poses (empty on any other: the record's own x and z)
 	var bZ := PackedFloat64Array()
+	var bJ := PackedFloat64Array()   # ... and footprints, four numbers each (empty on any other: square)
 	var owner: int = 0            # the instance id of the state it was bound for
 	var moved: bool = false       # a later bind (or restore) bound some of its records to another hold
 	var hp := PackedFloat64Array()
@@ -627,6 +634,14 @@ class Building:
 	var x: float:
 		get: return g.x if _h == null or _h.bX.is_empty() else _h.bX[_i]
 		set(v): _w().x = v
+	var fax: float:           # its footprint as drawn, in the line as it is now (SimBox): the first frame's strip x at it (fax, faz) and strip z (fbx, fbz); (1, 0) and (0, 1) off a field world and on the first frame's line. Derived: not hashed
+		get: return 1.0 if _h == null or _h.bJ.is_empty() else _h.bJ[_i * 4]
+	var faz: float:
+		get: return 0.0 if _h == null or _h.bJ.is_empty() else _h.bJ[_i * 4 + 1]
+	var fbx: float:
+		get: return 0.0 if _h == null or _h.bJ.is_empty() else _h.bJ[_i * 4 + 2]
+	var fbz: float:
+		get: return 1.0 if _h == null or _h.bJ.is_empty() else _h.bJ[_i * 4 + 3]
 	var w: float:
 		get: return g.w
 		set(v): _w().w = v
