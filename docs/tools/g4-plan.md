@@ -22,7 +22,7 @@ Every over-limit stretch of the 11 clips was listed from all four readings and l
 
 | Code | Cause | Owner | Stretches |
 | :--- | :--- | :--- | :--- |
-| F | The camera following or panning after a launched or fast fighter, usually in a split pane, across lit windows, pale towers or banded ground | Camera (the motion), Rendering (the contrast) | 16 |
+| F | The camera following or panning after a **fast fighter, mostly flying free** (not launched) in a split pane, with the split's opening, across lit windows, pale towers or banded ground | Camera (the motion), Rendering (the contrast) | 16 |
 | S | The picture stepping back and forth during a melee, over lit windows or crater bands; looks like shake | Camera | 4 |
 | D | The split or the cut-in panel opening, closing or swinging, mostly with a beam | Camera (VFX for the beam) | 5 |
 | Z | A slow zoom and pan over a ruined city while a building falls | Camera, Rendering | 2 |
@@ -80,25 +80,24 @@ A fix must keep Orb's rules: no dissolves, fades, slow wipes, full-screen blur o
 | Kind | Fix | State on 11400c1c | Expected | Needs Orb |
 | :--- | :--- | :--- | :--- | :--- |
 | S | `reduced-no-shake` (Camera): no camera shake under Reduce flashing | parked; the code applies; its Tools grant needs a re-cut (mine) | removes what shake causes in S windows; not yet read | yes: a feel question ("power has weight") |
-| F | `reduced-pan-cap` (Camera): the pane eases at a capped rate behind a launched body | parked; **no longer applies** (window 4 changed `split_rig.gd`) | partial, by Camera's and Rendering's own estimate; not yet read | look gate |
-| F | `launch-hold-reduced` (Camera): a fast launch holds the frame wide, then catches up | parked; applies | the largest cut in motion offered (on one clash, ticks over its speed line fell 93 to 20 and 57 to 1); pixels not read | yes: follow close, or hold wide then catch up |
+| F | `reduced-pan-cap` (Camera): the pane eases at a capped rate behind a **launched** body | parked; re-cut on b22dfc09 (ebbfcb1b) | **changes none of the F windows**: they are mostly free flight (Camera, `docs/camera/launched-follow-calm.md`) | not for this |
+| F | `launch-hold-reduced` (Camera): a fast **launch** holds the frame wide, then catches up | parked; applies | reaches launches only, so not most F windows | only if it is still wanted |
 | F, Z | Window grids and pale towers held closer to their facades under Reduce flashing (Rendering) | **tried and not a lever** (Rendering, d346c3e9, `docs/rendering/runs/913f3587/calm-windows-trial.txt`); stays off | on 913f3587: ai-9 602-715 went 3 to 4; ai-7 728-781 3 to 2; ai-RIVAL-100 3103-3211 3 to 2.5; rushcity 311-490 2/3 to 2/2. Windows are only 25 to 45% of what changes; the camera motion is the main cause | no longer asked |
+| F | **Option 0** (Camera's paper): the cap's trigger widened to any fast split pane | not built; small | reaches the 120 to 164 fast ticks in each F window it traced; a fast flyer leads the pane by up to 0.08 of the width; not read | look gate |
+| F | Options 1 and 2 (Camera's paper): sky-side framing, level follow | not built; small | less building in the pane at the same follow speed; not read | look gate |
 | F | calm-tones arm A, mountainside bands (Rendering) | parked | signature went 3.5 to 3 when tried; helps no city clip | look gate |
 | D | Under Reduce flashing: hold the divider's angle steady, and don't open and close the split or the cut-in again within a second (Camera) | not built | the changes these make go; not measured | look gate |
 | L | The clash rings under Reduce flashing: one set that holds, not rings re-drawn bright and dark; keep their step against the night sky small (VFX) | not built | ai-PROTAGONIST-100's only stretch | look gate |
 | F | The pale dusk ground (World) | not proposed yet | last resort: every dusk city changes | yes |
 
-**What this adds up to:** no set of parked fixes is known to pass. S, D and L look fixable. F is 16 of 28 stretches and its offered fixes are partial or are Orb's taste. Calmer windows were tried and did not do it (Rendering, d346c3e9), so what is left for F is the camera's motion. If the lever readings show the pan cap is not enough, Orb has to decide on holding the frame.
+**What this adds up to:** no set of parked fixes is known to pass. S, D and L look fixable. F is 16 of 28 stretches, and **neither parked camera lever reaches most of it** (Camera, 2026-12-02): the nearest is option 0, not built. Calmer windows were tried and did not do it (Rendering, d346c3e9).
 
 ## Order of work
 
 1. **Tools, running now:** on 913f3587, the 10 camera-driven clips, then the 8 not read. About 5 to 6 hours of capture, one at a time.
-2. **Tools, next, about an hour:** the three parked camera fixes, each alone, on the windows where they should bite (builds of 704a169f, made before window 4, so they compare with the table above):
-   - no shake: ai-9 156-225, ai-RIVAL-36 1524-1552, signaturedummy PROTAGONIST 2642-2685;
-   - pan cap: rushcity 574-885, ai-9 602-715 and 3041-3230;
-   - launch hold: rushcity 311-490.
+2. **Tools, next, about 20 minutes:** `reduced-no-shake` on the S windows (ai-9 156-225, ai-RIVAL-36 1524-1552, signaturedummy PROTAGONIST 2642-2685), on builds of 704a169f. The pan cap and the launch hold are no longer read on F windows: they don't act there.
 3. **Camera, VFX, Rendering:** the briefs below. Each fix is read first on its own windows, then on its clips in full.
-4. **Orb's two questions**, with a picture each, as soon as step 2 has numbers.
+4. **Orb's question** (shake), with a picture, as soon as step 2 has numbers.
 5. **Settle the picture:** Camera's window and split-sooner (split timing is a number in code), and which trial switches the candidate carries. The counting reading must be of the candidate's packed data.
 6. **The counting reading:** the 42 reduced clips. At today's speed (18 minutes a full clip on average) that is about 13 hours of capture, one at a time. The release rule adds to it: 22 further AI seeds, a second capture of every clip whose worst second is above 2.0, and a re-capture of sensitive clips. This still needs nights and a PC that is otherwise quiet.
 7. **The pattern read (RL-328):** stills with motion direction from the candidate, in the locked mode, to Legal.
@@ -113,10 +112,10 @@ A fix must keep Orb's rules: no dissolves, fades, slow wipes, full-screen blur o
 ## Briefs I would send
 
 **Camera**
-1. Re-cut `reduced-pan-cap` on main.
+1. Build option 0 and try options 1 and 2, with a reading on the F windows. (The pan cap is re-cut.)
 2. Under Reduce flashing, stop the divider swinging and the split or cut-in opening and closing within a second. Windows: rushcity 977-1077, signaturedummy RIVAL 1133-1190 and 3570-3633, ai-RIVAL-36 91-179, ai-9 1254-1304.
 3. Say whether ai-9 156-225 is shake or the follow jittering.
-4. Paper: anything beyond the cap and the hold for the pane following a launched body (16 stretches).
+4. The paper is done (`docs/camera/launched-follow-calm.md`).
 
 **VFX**
 1. ai-PROTAGONIST-100 3119-3303: the beam clash rings under Reduce flashing, as in the table.
@@ -125,7 +124,8 @@ A fix must keep Orb's rules: no dissolves, fades, slow wipes, full-screen blur o
 
 **Orb, through the EP, one at a time**
 1. Is no camera shake acceptable in the default look?
-2. On a fast launch, should the camera follow close, or hold wide and then catch up?
+
+The launch question (follow close, or hold wide) is set aside: most F stretches are not launches.
 
 (The third question, a dimmer night city, is dropped with the trial.)
 
