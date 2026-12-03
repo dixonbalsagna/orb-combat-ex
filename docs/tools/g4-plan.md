@@ -99,11 +99,62 @@ A fix must keep Orb's rules: no dissolves, fades, slow wipes, full-screen blur o
 | Clip | main 913f3587 | with it | |
 | :--- | :--- | :--- | :--- |
 | signaturedummy RIVAL | 3/4/2, over | **2.5/3/3 PASS** | the first clip a camera change turns to pass |
-| ai-RIVAL-36 | not read on this code yet (704a169f: 3/4/2.5) | 3/3/3, over | one stretch left, 1735-1790 |
+| ai-RIVAL-36 | 3/4/3, over | 3/3/3, over | one stretch left, 1735-1790 |
 | rushcity | 4/4/3, over | 4/4/3.5, over | no gain: its stretches are free flight (F) |
 | ai-9 | 4.5/4.5/4, over | 4.5/4.5/4, over | no gain: F and S |
 
 It is worth landing for D (look gate permitting). It does nothing for F.
+
+## F: what's left
+
+2026-12-03. Text and stills only. Limits: primary 2.5, the other two 3.
+
+**1. Which clips, and how far over** (worst of the four readings; newest read of each)
+
+| Clip | Code | F stretches | Worst there | Over by |
+| :--- | :--- | :--- | :--- | :--- |
+| ai-9 | 913f3587 | 602-715, 804-826, 3042-3071, 3120-3176, 3394-3446, 3548-3582 | 4.5/4.5/4 | 2 |
+| ai-RIVAL-107 | 913f3587 | 3540-3597 | 4.5/4.5 | 2 |
+| rushcity | 913f3587 | 405-452, 641-699, 900-1001 | 4/4 | 1.5 |
+| ai-PROTAGONIST-74 | 704a169f | 1427-1511, 1560-1609 | 3.5/3.5 | 1 |
+| ai-7 | 913f3587 | 728-781, 907-948 | 3 | 0.5 |
+| ai-RIVAL-36 | 913f3587 | 1735-1790 | 3 | 0.5 |
+| ai-RIVAL-100 | 704a169f | 3103-3124, 3184-3211 | 3 | 0.5 |
+| plumeice (slow zoom, kind Z) | 704a169f | 798-844, 947-1003 | 3 | 0.5 |
+
+The two signaturedummy clips have no F stretch left on 913f3587. **Unknown:** 4 clips that failed in the baseline are not yet read on this code, and 20 of the 42 have never been read.
+
+**2. What changes in the picture.** The analyser records ticks and pixel counts, **not where**; this is from stills.
+
+| What sweeps | Seen in |
+| :--- | :--- |
+| **Broad light and dark bands of dusk ground**, with little else in frame | rushcity 641-699 and 900-1001 (its two worst) |
+| Building faces, roofs, window grids | ai-9 602-715 and 3394-3446; ai-7 both; ai-RIVAL-100 |
+| A hill or slope edge against the dark sky | ai-RIVAL-107 3540-3597; ai-RIVAL-36 1735-1790 (with houses); ai-9's bright slope |
+| Cliff and crater bands | ai-9 3394-3446 |
+
+Windows are only 25 to 45% of what changes in a city pan (Rendering). Not looked at on this code: rushcity 405-452 and four of ai-9's. ai-RIVAL-36 693-728 is blast rings, not F.
+
+**3. Levers left**
+
+| Lever | Owner | Reaches | Look cost | State |
+| :--- | :--- | :--- | :--- | :--- |
+| Calmer ground bands under Reduce flashing, always on (not tied to speed) | World, Rendering | rushcity's two worst; slopes, craters | flatter dusk land in the default look | not built, not tried |
+| Less contrast between hill edges and the sky | Rendering, Art | the sky-edge rows | a duller dusk skyline | not built |
+| Calmer facades and windows | Rendering | city rows | washed-out pale towers | tried: helped 3 of 4, cleared too little |
+| Camera speed | Camera | | a fighter drifts to the pane's edge | used up: the pair test clears nothing at both sizes |
+| A method question: our rule counts each pixel's change as the whole scene scrolls past. Is that what the standard means for smooth one-way motion (which the pattern read exempts for stripes)? Worth a reading by a recognised analyser (ours is not one) on one F window? | Legal | all of F, either way | none | not asked |
+
+A contrast drop that switches on with speed is not offered: it is a fade, which Orb rejects, and the change itself would count.
+
+**4. Recommendation and rough schedule**
+
+1. **Ask Legal the method question now.** It costs nothing and may change what F needs. Don't wait for it, and don't change the analyser to get a pass.
+2. **One trial in parallel:** calmer ground bands and skyline under Reduce flashing (World with Rendering). Read it on rushcity 641-699 and 900-1001 and ai-RIVAL-107 3540-3597 (minutes each), then Orb's look.
+3. Land what already helps the other kinds (`reduced-layout-calm`; the shake lever if Orb says yes).
+4. If the trial clears its windows, extend it to facades, then read the F clips in full (about 4 to 6 hours).
+
+Roughly: 2 days to the trial's first readings, 2 to 3 more for a second pass and full clips, then 2 to 3 nights for the counting reading (the 42 clips, 22 extra seeds and second captures, about 25 hours). **About a week at best, and F may not clear**: then Orb chooses between a visibly calmer dusk world under Reduce flashing and a later date.
 
 ## Order of work
 
