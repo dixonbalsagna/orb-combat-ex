@@ -149,3 +149,12 @@ Toy-only: the odds bands (the game has real fights), the coin amounts (re-tuned 
 - **One glimpse, at the Temple:** its third card may be one piece from the next tier up (G: 1 in 5 visits). Taking it opens that one piece for good. That keeps Orb's "unexpected results" in the campaign and makes the Temple the place to chase them.
 - The preview switch still opens everything.
 - **The starters' presets (2026-12-02): re-picked from common pieces, not swapped at load.** A swap at load makes a look nobody designed. A preset is a starter the team designs and shows, so each should be a whole look made from what a new player has. The re-picked presets go back through Legal's look at the starters, since a preset is a shipped look.
+
+## Opponent kinds (2026-12-03, the stand-in's sitting 6): yes, with two changes
+
+The six kinds make two even triangles: blows, grabs and special energy, and the signature and the two finishers. Each track is strong against exactly one kind and weak against exactly one. Over a fair mix of kinds every track nets to 1.0, so no build is always right. Because the kinds show on the map, routing toward fights your build beats is the choice that matters. A specialist gains from planning, and a spread build is steady but never boosted. That's the trade we want.
+
+- **The finisher-only rule: yes.** Choosing the ending before the fight becomes a read of the kind, which is what Orb's "the player picks the ending" should mean. It does make finisher tracks upside-only (a plain last hit dodges the ×0.5), which is fine: finishers sit at half budget and are the player's flourish.
+- **Change 1: the boss is milder, ×1.25 and ×0.75, and its kind shows from the start of the playthrough.** It's the one fight a route can't avoid. At ×1.5 and ×0.5, a specialist who draws his counter as boss is decided by the draw, and the rival already counters his heaviest track. Shown early, the route can prepare for it (cards, the shelf, a buy-back).
+- **Change 2: every route offers at least two different kinds,** and the boss's kind is drawn without looking at the player's build. The rival is the only thing that reads the build.
+- The ×1.5 and ×0.5 for middle fights stay as first values (G).
