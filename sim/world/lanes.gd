@@ -59,7 +59,7 @@ static func clearLane(S: SimState, x: float, z: float) -> float:
 			var b = S.buildings[bi]
 			if not b.alive:
 				continue
-			if absf(SimWrap.sdx(x, b.x)) < b.w * 0.5 + rx and zc > b.z - b.d * 0.5 - rz and zc < b.z + b.d * 0.5 + rz:
+			if (SimBox.meets(b, x, zc, rx, rz) if not SimBox.square(b) else (absf(SimWrap.sdx(x, b.x)) < b.w * 0.5 + rx and zc > b.z - b.d * 0.5 - rz and zc < b.z + b.d * 0.5 + rz)):   # turned (SimBox): the footprint as drawn
 				blockedHere = true
 				break
 		if blockedHere:
@@ -193,7 +193,7 @@ static func depthRoom(S: SimState, x: float, y: float, z: float, rx: float, rz: 
 	var roof: float = 0.0
 	for bi in WorldStructures.near(S, x, rx):
 		var b = S.buildings[bi]
-		if b.alive and absf(SimWrap.sdx(x, b.x)) < b.w * 0.5 + rx:
+		if b.alive and absf(SimWrap.sdx(x, b.x)) < SimBox.halfX(b) + rx:   # (SimBox: its bounding box)
 			roof = maxf(roof, WorldStructures.baseY(S, b) + WorldStructures.curH(b))
 	if y > roof + rz:
 		return band

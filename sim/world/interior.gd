@@ -200,7 +200,7 @@ static func step(S: SimState, f, dt: float) -> void:
 	var gy: float = float(s.gy)
 	var fh: float = WorldBrunt.floorH(b)
 	# the far face
-	var farX: float = SimWrap.wrap(b.x + dir * b.w * 0.5)
+	var farX: float = WorldBrunt.farEdgeAt(b, dir, f.z)   # the far wall as drawn (SimBox)
 	var frF: float = WorldBrunt.crossFrac(ox, SimWrap.wrap(ox + dx), farX, dir)
 	# the next slab of the plan
 	var pl: Array = s.plan

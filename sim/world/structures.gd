@@ -142,12 +142,25 @@ static func blockedAt(S: SimState, x: float, y: float, z: float = 0.0, margin: f
 		if not b.alive:
 			continue
 		var dx: float = absf(SimWrap.sdx(x, b.x))
-		if dx > b.w * 0.5 + margin or maxf(0.0, absf(z - b.z) - b.d * 0.5) > Z_REACH:
+		var sq: bool = SimBox.square(b)   # turned (SimBox): the footprint as drawn, its width at this depth; square, the same sums as ever
+		if sq:
+			if dx > b.w * 0.5 + margin or maxf(0.0, absf(z - b.z) - b.d * 0.5) > Z_REACH:
+				continue
+		elif maxf(0.0, absf(z - b.z) - SimBox.halfZ(b)) > Z_REACH:
 			continue
+		else:
+			SimBox.span(b, z, margin, 0.0)
+			var off: float = SimWrap.sdx(b.x, x)
+			if off < SimBox.lo or off > SimBox.hi:
+				continue
 		var gy: float = baseY(S, b)
 		if y < gy - margin or y > gy + curH(b) + margin:
 			continue
-		if b.floors >= WorldBrunt.FLOORS_MIN and b.fmask != (1 << b.floors) - 1 and dx <= b.w * 0.5 - margin:
+		var inner: bool = dx <= b.w * 0.5 - margin   # clear of the walls by the margin
+		if not sq:
+			SimBox.local(b, x, z)
+			inner = absf(SimBox.u) <= b.w * 0.5 - margin
+		if b.floors >= WorldBrunt.FLOORS_MIN and b.fmask != (1 << b.floors) - 1 and inner:
 			var fh: float = WorldBrunt.floorH(b)
 			var k: int = clampi(int(floor((y - gy) / fh)), 0, b.floors - 1)
 			if not WorldBrunt.isStanding(b, k):
@@ -187,14 +200,16 @@ static func baseY(S: SimState, b) -> float:
 	var COL: float = SimConst.COL
 	var own: bool = S.frame != null and b._h != null and S.bDir.size() == S.buildings.size() * 3   # a field world: the ground at its own planet point, its pad's; the strip's marks over its footprint on top
 	var fg: float = SimField.buildingGround(S, b._i) if own else 0.0
+	var hx: float = SimBox.halfX(b)   # the footprint as drawn (SimBox): its bounding box's columns and rows; square, w/2 and d/2 to the bit
+	var hz: float = SimBox.halfZ(b)
 	if S.depthOn and not S.deformZ.is_empty():   # T: the highest ground over the footprint in x and in depth (the rows inside its interval)
 		var m2: float = -1.0e9
-		var ca: int = int(floor((b.x - b.w * 0.5) / COL))
-		var cb: int = int(floor((b.x + b.w * 0.5) / COL)) + 1
+		var ca: int = int(floor((b.x - hx) / COL))
+		var cb: int = int(floor((b.x + hx) / COL)) + 1
 		var any: bool = false
 		for k in range(WorldTerrain.ROWS):
 			var zk: float = WorldTerrain.rowZOf(k)
-			if zk > b.z - b.d * 0.5 - 0.001 and zk < b.z + b.d * 0.5 + 0.001:
+			if zk > b.z - hz - 0.001 and zk < b.z + hz + 0.001:
 				any = true
 				var ar: PackedFloat32Array = WorldTerrain.rowArr(S, k)
 				for c in range(ca, cb + 1):
@@ -207,8 +222,8 @@ static func baseY(S: SimState, b) -> float:
 			var ic2: int = posmod(c, NC)
 			m2 = maxf(m2, (fg if own else WorldTerrain.baseAt(S, ic2)) + ar2[ic2])
 		return m2
-	var c0: int = int(floor((b.x - b.w * 0.5) / COL))
-	var c1: int = int(floor((b.x + b.w * 0.5) / COL)) + 1
+	var c0: int = int(floor((b.x - hx) / COL))
+	var c1: int = int(floor((b.x + hx) / COL)) + 1
 	var m: float = -1.0e9
 	for c in range(c0, c1 + 1):
 		var i: int = posmod(c, NC)
@@ -230,10 +245,12 @@ static func pinned(S: SimState, c0: int, half: int) -> PackedByteArray:
 		var b = S.buildings[bi]
 		if not b.alive:
 			continue
-		if not is_nan(WorldTerrain.rowZ) and (WorldTerrain.rowZ < b.z - b.d * 0.5 - 0.001 or WorldTerrain.rowZ > b.z + b.d * 0.5 + 0.001):
+		var hz: float = SimBox.halfZ(b)   # (SimBox: the footprint as drawn, its bounding box)
+		if not is_nan(WorldTerrain.rowZ) and (WorldTerrain.rowZ < b.z - hz - 0.001 or WorldTerrain.rowZ > b.z + hz + 0.001):
 			continue   # T: a building is a footing only for the rows inside its depth interval
-		var k0: int = int(floor((b.x - b.w * 0.5) / COL)) - 1
-		var k1: int = int(floor((b.x + b.w * 0.5) / COL)) + 2
+		var hx: float = SimBox.halfX(b)
+		var k0: int = int(floor((b.x - hx) / COL)) - 1
+		var k1: int = int(floor((b.x + hx) / COL)) + 2
 		for c in range(k0, k1 + 1):
 			var k: int = posmod(c - (c0 - half), NC)
 			if k < cnt:
@@ -272,7 +289,7 @@ static func ringCount(S: SimState) -> int:
 ## The indices of the buildings whose centres are within r + the widest half width of x, in bucket order (then index).
 static func near(S: SimState, x: float, r: float) -> Array:
 	var out: Array = []
-	var reach: float = r + maxf(MAX_HALF_W, WorldSettle.widest() * 0.5 + 8.0)   # the data's widest footprint, so a landmark is never missed
+	var reach: float = r + maxf(MAX_HALF_W, WorldSettle.widestDiag() + 8.0)   # the data's widest footprint turned as far as a swing can turn it (its half diagonal), so a landmark is never missed
 	if reach * 2.0 >= SimConst.W:
 		for i in range(S.buildings.size()):
 			out.append(i)
@@ -295,7 +312,7 @@ static func along(S: SimState, xa: float, xb: float, pad: float) -> Array:
 	var out: Array = []
 	for bi in near(S, mid, half):
 		var b = S.buildings[bi]
-		if b.alive and absf(SimWrap.sdx(mid, b.x)) - b.w * 0.5 <= half:
+		if b.alive and absf(SimWrap.sdx(mid, b.x)) - SimBox.halfX(b) <= half:   # (SimBox: its bounding box)
 			out.append(bi)
 	out.sort()
 	return out
@@ -315,6 +332,12 @@ static func sweep(S: SimState, list: Array, x0: float, y0: float, z0: float, x1:
 	for bi in list:
 		var b = S.buildings[bi]
 		if not b.alive:
+			continue
+		if not SimBox.square(b):   # turned (SimBox): the footprint as drawn, its own slabs
+			var hr: Dictionary = _sweepTurned(S, b, bi, x0, y0, z0, d0, d1, d2, rx, ry, rz, skipInside)
+			if hr.hit and float(hr.t) < bt:
+				bt = float(hr.t)
+				best = hr
 			continue
 		var cx: float = SimWrap.sdx(x0, b.x)
 		var gy: float = baseY(S, b)
@@ -381,7 +404,104 @@ static func sweep(S: SimState, list: Array, x0: float, y0: float, z0: float, x1:
 			bt = t
 			var face: String = "end" if axis == 0 else ("top" if axis == 1 and sgn > 0.0 else ("bottom" if axis == 1 else ("front" if sgn > 0.0 else "back")))
 			best = {"hit": true, "b": bi, "t": t, "x": SimWrap.wrap(x0 + d0 * t), "y": y0 + d1 * t, "z": z0 + d2 * t, "face": face, "nx": sgn if axis == 0 else 0.0, "nz": sgn if axis == 2 else 0.0}
+			if axis != 1:   # a wall: its axis (0 its ends, 1 its front and back) and outward sign, as SimBox reads them
+				best["k"] = 0 if axis == 0 else 1
+				best["sg"] = sgn
 	return best
+
+
+## sweep's test of one turned building: the slabs of its footprint as drawn (SimBox.axis, 4 of them) and its height. Returns {"hit": false} or sweep's hit, with "k" (the axis: 0 its ends, 1 its front and back, 2 and 3 a corner) and "sg"
+## (the sign) for a wall, and "nx", "nz" the face's outward normal in the strip. A body that starts inside is put out through the face of least penetration, or skipped when skipInside is set.
+static func _sweepTurned(S: SimState, b, bi: int, x0: float, y0: float, z0: float, d0: float, d1: float, d2: float, rx: float, ry: float, rz: float, skipInside: bool) -> Dictionary:
+	var px: float = SimWrap.sdx(b.x, x0)   # the body from the building's centre
+	var pz: float = z0 - b.z
+	var gy: float = baseY(S, b)
+	var lo1: float = gy - 2.0 * ry
+	var hi1: float = gy + curH(b)
+	var nax: int = SimBox.axes(b)
+	var inside: bool = lo1 <= y0 and y0 <= hi1
+	var penP: float = INF
+	var pk: int = 0
+	var psg: float = -1.0
+	for a in range(nax):
+		SimBox.axis(b, a, rx, rz)
+		var p: float = px * SimBox.nx + pz * SimBox.nz
+		var hw: float = SimBox.hw
+		if p < -hw or p > hw:
+			inside = false
+		elif hw - absf(p) < penP:
+			penP = hw - absf(p)
+			pk = a
+			psg = -1.0 if p < 0.0 else 1.0
+	var t: float = 0.0
+	var axis: int = -1   # 0 to 3 the footprint's slabs, 4 its height
+	var sgn: float = 0.0
+	if inside:
+		if skipInside:
+			return {"hit": false}
+		var pen1: float = minf(y0 - lo1, hi1 - y0)
+		if penP <= pen1:
+			axis = pk
+			sgn = psg
+		else:
+			axis = 4
+			sgn = -1.0 if (y0 - lo1) < (hi1 - y0) else 1.0
+	else:
+		var tmin: float = 0.0
+		var tmax: float = 1.0
+		for a in range(nax + 1):
+			var p2: float
+			var dd: float
+			var lo: float
+			var hi: float
+			if a < nax:
+				SimBox.axis(b, a, rx, rz)
+				p2 = px * SimBox.nx + pz * SimBox.nz
+				dd = d0 * SimBox.nx + d2 * SimBox.nz
+				hi = SimBox.hw
+				lo = -hi
+			else:
+				p2 = y0
+				dd = d1
+				lo = lo1
+				hi = hi1
+			var an: int = a if a < nax else 4
+			if absf(dd) < 1.0e-9:
+				if p2 < lo or p2 > hi:
+					return {"hit": false}
+				continue
+			var ta: float = (lo - p2) / dd
+			var tb: float = (hi - p2) / dd
+			var sg: float = -1.0
+			if ta > tb:
+				var tt: float = ta
+				ta = tb
+				tb = tt
+				sg = 1.0
+			if ta > tmin:
+				tmin = ta
+				axis = an
+				sgn = sg
+			if tb < tmax:
+				tmax = tb
+			if tmin > tmax:
+				return {"hit": false}
+		if axis < 0:
+			return {"hit": false}
+		t = tmin
+	var hit: Dictionary = {"hit": true, "b": bi, "t": t, "x": SimWrap.wrap(x0 + d0 * t), "y": y0 + d1 * t, "z": z0 + d2 * t}
+	if axis == 4:
+		hit["face"] = "top" if sgn > 0.0 else "bottom"
+		hit["nx"] = 0.0
+		hit["nz"] = 0.0
+		return hit
+	SimBox.normal(b, axis, sgn)
+	hit["face"] = "end" if axis == 0 else ("corner" if axis > 1 else ("front" if sgn > 0.0 else "back"))
+	hit["nx"] = SimBox.nx
+	hit["nz"] = SimBox.nz
+	hit["k"] = axis
+	hit["sg"] = sgn
+	return hit
 
 
 ## The surface under a body at (x, z): the ground, or the roof of a standing building whose footprint holds (x, z) (grown by rx) and whose top is
@@ -394,7 +514,10 @@ static func standingAt(S: SimState, x: float, y: float, z: float, rx: float = 0.
 		var b = S.buildings[bi]
 		if not b.alive:
 			continue
-		if absf(SimWrap.sdx(x, b.x)) > b.w * 0.5 + rx or absf(z - b.z) > b.d * 0.5 + rx:
+		if SimBox.square(b):
+			if absf(SimWrap.sdx(x, b.x)) > b.w * 0.5 + rx or absf(z - b.z) > b.d * 0.5 + rx:
+				continue
+		elif not SimBox.meets(b, x, z, rx, rx):   # turned (SimBox): the footprint as drawn
 			continue
 		var top: float = baseY(S, b) + curH(b)
 		if top <= y + up and top > best_y:
@@ -418,9 +541,18 @@ static func nearestFace(S: SimState, x: float, y: float, z: float, reach: float)
 		if y > gy + curH(b):
 			continue
 		var ex: float = SimWrap.sdx(x, b.x)   # the building's centre minus the body's
-		var dx: float = maxf(absf(ex) - b.w * 0.5, 0.0)
-		var dz: float = maxf(absf(z - b.z) - b.d * 0.5, 0.0)
-		var d: float = sqrt(dx * dx + dz * dz)
+		var dx: float
+		var dz: float
+		var d: float
+		var sq: bool = SimBox.square(b)
+		if sq:
+			dx = maxf(absf(ex) - b.w * 0.5, 0.0)
+			dz = maxf(absf(z - b.z) - b.d * 0.5, 0.0)
+			d = sqrt(dx * dx + dz * dz)
+		else:   # turned (SimBox): the distance in plan to the footprint as drawn, and past its ends and past its front or back
+			d = SimBox.gap(b, x, z)
+			dx = SimBox.gu
+			dz = SimBox.gv
 		if d > bd or (not best.is_empty() and d == bd and bi > int(best.b)):
 			continue
 		bd = d
@@ -428,7 +560,16 @@ static func nearestFace(S: SimState, x: float, y: float, z: float, reach: float)
 		var face: String
 		var nx: float = 0.0
 		var nz: float = 0.0
-		if dx > dz or (dx == dz and dx > 0.0):
+		if not sq:
+			SimBox.local(b, x, z)
+			var lu: float = SimBox.u
+			var lv: float = SimBox.v
+			var isEnd: bool = dx > dz or (dx == dz and dx > 0.0)
+			face = "end" if isEnd else ("front" if lv >= 0.0 else "back")
+			SimBox.normal(b, 0 if isEnd else 1, (-1.0 if lu < 0.0 else 1.0) if isEnd else (1.0 if lv >= 0.0 else -1.0))
+			nx = SimBox.nx
+			nz = SimBox.nz
+		elif dx > dz or (dx == dz and dx > 0.0):
 			face = "end"
 			nx = -1.0 if ex > 0.0 else 1.0
 		elif fz >= 0.0:
@@ -446,14 +587,15 @@ static func blocked(S: SimState, x: float, y: float, z: float, rx: float, ry: fl
 	for bi in along(S, x, x, rx):
 		var b = S.buildings[bi]
 		var gy: float = baseY(S, b)
-		if absf(SimWrap.sdx(x, b.x)) <= b.w * 0.5 + rx and y >= gy - 2.0 * ry and y <= gy + curH(b) and z >= b.z - b.d * 0.5 - rz and z <= b.z + b.d * 0.5 + rz:
+		var inPlan: bool = SimBox.meets(b, x, z, rx, rz) if not SimBox.square(b) else (absf(SimWrap.sdx(x, b.x)) <= b.w * 0.5 + rx and z >= b.z - b.d * 0.5 - rz and z <= b.z + b.d * 0.5 + rz)   # turned (SimBox): the footprint as drawn
+		if inPlan and y >= gy - 2.0 * ry and y <= gy + curH(b):
 			return bi
 	return -1
 
 
 ## Depth from the fighter plane to the building's nearest face.
 static func dz(b) -> float:
-	return maxf(0.0, absf(b.z) - b.d * 0.5)
+	return maxf(0.0, absf(b.z) - SimBox.halfZ(b))   # (SimBox: the footprint as drawn, its bounding box)
 
 
 ## local: the damage is a brunt's local floor damage (its people are handled by the floors), so only the collapse below applies.
@@ -523,19 +665,19 @@ static func _heap(S: SimState, b) -> float:
 	var H: float = 0.0
 	for k in range(WorldTerrain.ROWS):
 		var zk: float = WorldTerrain.rowZOf(k)
-		if zk > b.z - b.d * 0.5 and zk < b.z + b.d * 0.5:
+		if zk > b.z - SimBox.halfZ(b) and zk < b.z + SimBox.halfZ(b):
 			var kk: int = WorldTerrain.enterRow(S, k)
 			H = maxf(H, _heapRow(S, b, true))
 			WorldTerrain.leaveRow(S, kk)
 	if H <= 0.0:
-		H = minf(clampf(RUBBLE_H_FRAC * b.h, RUBBLE_MIN, RUBBLE_MAX), RUBBLE_SLOPE * RUBBLE_SPILL * b.w / RUBBLE_CREST_K)
+		H = minf(clampf(RUBBLE_H_FRAC * b.h, RUBBLE_MIN, RUBBLE_MAX), RUBBLE_SLOPE * RUBBLE_SPILL * (2.0 * SimBox.halfX(b)) / RUBBLE_CREST_K)
 	return H
 
 
 static func _heapRow(S: SimState, b, anyRow: bool) -> float:
 	var NC: int = SimConst.NC
 	var COL: float = SimConst.COL
-	var half: float = RUBBLE_SPILL * b.w
+	var half: float = RUBBLE_SPILL * (2.0 * SimBox.halfX(b))   # (SimBox: its width along the strip as drawn)
 	var H: float = minf(clampf(RUBBLE_H_FRAC * b.h, RUBBLE_MIN, RUBBLE_MAX), RUBBLE_SLOPE * half / RUBBLE_CREST_K)
 	var c0: int = int(floor(SimWrap.wrap(b.x) / COL))
 	var here: float = S.deform[c0]

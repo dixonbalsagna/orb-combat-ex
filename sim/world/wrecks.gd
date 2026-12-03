@@ -123,17 +123,17 @@ static func livingNear(S: SimState, b) -> float:
 		_load()
 	var r: float = K_NEAR * BH
 	var s: float = 0.0
-	for bi in WorldStructures.near(S, b.x, r + b.w * 0.5):
+	for bi in WorldStructures.near(S, b.x, r + SimBox.halfX(b)):
 		var o = S.buildings[bi]
 		if o == b or not WorldCollateral.occupied(S, o):
 			continue
-		var gap: float = absf(SimWrap.sdx(b.x, o.x)) - (b.w + o.w) * 0.5
+		var gap: float = absf(SimWrap.sdx(b.x, o.x)) - (WorldBrunt.widthX(b) + WorldBrunt.widthX(o)) * 0.5   # (SimBox: their widths along the strip as drawn)
 		if gap < r:
 			s += WorldCollateral.livedMass(S, o)
 	s += _fleeingNear(S, b, r)
 	if K_FIGHTERS:
 		for f in S.fighters:
-			if absf(SimWrap.sdx(b.x, f.x)) - b.w * 0.5 < r:
+			if absf(SimWrap.sdx(b.x, f.x)) - SimBox.halfX(b) < r:
 				s += 1.0
 	return s
 
@@ -144,14 +144,14 @@ static func _fleeingNear(S: SimState, b, r: float) -> float:
 	var w = S.world
 	if w.heavyX < 0.0 or S.T - w.heavyT > WorldCollateral.EVAC_ACTIVE_S or not WorldCollateral.isOver(S):
 		return 0.0
-	if absf(SimWrap.sdx(b.x, w.heavyX)) - b.w * 0.5 > WorldCollateral.EVAC_R + r:
+	if absf(SimWrap.sdx(b.x, w.heavyX)) - SimBox.halfX(b) > WorldCollateral.EVAC_R + r:
 		return 0.0
 	var n: float = 0.0
 	for bi in WorldStructures.near(S, w.heavyX, WorldCollateral.EVAC_R):
 		var o = S.buildings[bi]
 		if not WorldCollateral.occupied(S, o):
 			continue
-		if absf(SimWrap.sdx(w.heavyX, o.x)) - o.w * 0.5 > WorldCollateral.EVAC_R:
+		if absf(SimWrap.sdx(w.heavyX, o.x)) - SimBox.halfX(o) > WorldCollateral.EVAC_R:
 			continue
 		n += WorldCollateral.livedMass(S, o)
 	return n
@@ -159,8 +159,15 @@ static func _fleeingNear(S: SimState, b, r: float) -> float:
 
 ## The distance from the point (x, y, z) to the wreck's box: along x past its width, across depth past its footprint (when the world has depth), and up from the ground it lies on.
 static func distTo(S: SimState, b, x: float, y: float, z: float) -> float:
-	var dx: float = maxf(0.0, absf(SimWrap.sdx(x, b.x)) - b.w * 0.5)
-	var dz: float = maxf(0.0, absf(z - b.z) - b.d * 0.5) if S.depthOn else 0.0
+	var dx: float
+	var dz: float
+	if SimBox.square(b) or not S.depthOn:
+		dx = maxf(0.0, absf(SimWrap.sdx(x, b.x)) - SimBox.halfX(b))
+		dz = maxf(0.0, absf(z - b.z) - b.d * 0.5) if S.depthOn else 0.0
+	else:   # turned (SimBox): the distance in plan to the footprint as drawn
+		var g: float = SimBox.gap(b, x, z)
+		dx = g
+		dz = 0.0
 	var dy: float = maxf(0.0, y - WorldStructures.baseY(S, b))
 	return sqrt(dx * dx + dy * dy + dz * dz)
 

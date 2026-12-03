@@ -35,6 +35,7 @@ static var _data: Dictionary = {}
 static var _errors: Array = []
 static var _loaded: bool = false
 static var _widest: float = -1.0   # the widest footprint the data can make, in units (widest(); reset with the data)
+static var _widestDiag: float = -1.0   # half the diagonal of the widest footprint, in units (widestDiag())
 
 
 ## The parsed and checked file (loaded once). Errors are listed by errors(); on an error the data is empty.
@@ -71,6 +72,7 @@ static func _err(msg: String) -> void:
 static func _load() -> void:
 	_loaded = true
 	_widest = -1.0
+	_widestDiag = -1.0
 	_errors = []
 	_data = {}
 	var f := FileAccess.open(PATH, FileAccess.READ)
@@ -103,6 +105,19 @@ static func widest() -> float:
 			w = maxf(w, float(lm.width_bh))
 		_widest = w * BH
 	return _widest
+
+
+## Half the diagonal of the widest footprint the data can make, in units: the widest width by the deepest lane (a footprint is never deeper than its lane, nor a landmark deeper than 0.9 of its width). A swing turns a footprint as drawn
+## (SimBox), and a turned corner reaches this far from the centre, so the building index pads its queries by it (WorldStructures.near). 0 when the data is not loaded.
+static func widestDiag() -> float:
+	if _widestDiag < 0.0:
+		var wide: float = widest()
+		laneOfRow(0)
+		var deep: float = 0.0
+		for l in _lanes:
+			deep = maxf(deep, (float(l.top) - float(l.bottom)) * BH)
+		_widestDiag = SimBox.halfDiag(wide, minf(deep, wide))
+	return _widestDiag
 
 
 ## The 1-based landmark index of a key (0 is none), as stored on a building.

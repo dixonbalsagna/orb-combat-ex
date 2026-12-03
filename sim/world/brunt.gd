@@ -240,7 +240,26 @@ static func floorPop(b) -> float:
 
 ## The depth of a building's face nearest the fighter plane.
 static func faceZ(b) -> float:
-	return b.z - signf(b.z) * b.d * 0.5 if b.z != 0.0 else 0.0
+	return b.z - signf(b.z) * SimBox.halfZ(b) if b.z != 0.0 else 0.0   # (SimBox: the footprint as drawn, its bounding box)
+
+
+## The strip x where a body flying the way of dir (its sign) at depth z first meets the building: its near wall as drawn (SimBox.edge); square, b.x - dir w/2 to the bit.
+static func nearEdge(b, dir: float, z: float) -> float:
+	if SimBox.square(b):
+		return SimWrap.wrap(b.x - dir * b.w * 0.5)
+	return SimBox.edge(b, z, dir)
+
+
+## ... and where it leaves it: the far wall (SimBox.farEdge); square, b.x + dir w/2 to the bit.
+static func farEdgeAt(b, dir: float, z: float) -> float:
+	if SimBox.square(b):
+		return SimWrap.wrap(b.x + dir * b.w * 0.5)
+	return SimBox.farEdge(b, z, dir)
+
+
+## The building's width along the strip as drawn (SimBox's bounding box); square, w to the bit.
+static func widthX(b) -> float:
+	return 2.0 * SimBox.halfX(b)
 
 
 ## Did the segment ox -> x (the shortest way) cross the plane at edge, in direction dir? Returns the fraction along it, or -1.
@@ -269,7 +288,7 @@ static func _flightToRead(S: SimState, x0: float, y0: float, vx0: float, vy0: fl
 	var dt: float = SimConst.DT
 	var kAir: float = SimDetMath.pow(0.55, dt)
 	var dir: float = -1.0 if vx0 < 0.0 else 1.0
-	var edge: float = SimWrap.wrap(b.x - dir * b.w * 0.5)
+	var edge: float = nearEdge(b, dir, faceZ(b))
 	var ahead: float = SimWrap.sdx(x0, edge) * dir
 	if ahead < 0.0 or ahead > FLIGHT_X_MAX:
 		return {"ok": false}
@@ -322,7 +341,7 @@ static func _flightToSweptRead(S: SimState, x0: float, y0: float, vx0: float, vy
 	var body: Array = WorldLanes.body()
 	var z1: float = faceZ(b)
 	var aimD: float = maxf(ahead, 1.0)
-	var list: Array = WorldStructures.along(S, x0, SimWrap.wrap(x0 + dir * (ahead + b.w + 200.0)), body[0] + 64.0)
+	var list: Array = WorldStructures.along(S, x0, SimWrap.wrap(x0 + dir * (ahead + widthX(b) + 200.0)), body[0] + 64.0)
 	var x: float = x0
 	var y: float = y0
 	var vx: float = vx0
@@ -344,7 +363,7 @@ static func _flightToSweptRead(S: SimState, x0: float, y0: float, vx0: float, vy
 			if hr.b != b.idx:
 				return {"ok": false}
 			return {"ok": true, "t": t - dt * (1.0 - hr.t), "x": hr.x, "y": hr.y, "vx": vx, "vy": vy, "spN": SimDetMath.hypot(vx / trav, vy), "dir": dir, "aimD": ahead}
-		if SimWrap.sdx(ox, x) * dir > 0.0 and SimWrap.sdx(edge, x) * dir > b.w + 2.0 * body[0]:
+		if SimWrap.sdx(ox, x) * dir > 0.0 and SimWrap.sdx(edge, x) * dir > widthX(b) + 2.0 * body[0]:
 			return {"ok": false}
 		if y <= WorldTerrain.groundY(S, x, zn):
 			return {"ok": false}
@@ -559,13 +578,13 @@ static func chainCap(tier: float, special: bool, S: SimState = null) -> float:
 ## footprint the flight enters. Returns {"b": index, "r": flightTo result} or {"b": -1}.
 static func next(S: SimState, b, y: float, vx: float, vy: float, trav: float) -> Dictionary:
 	var dir: float = -1.0 if vx < 0.0 else 1.0
-	var far: float = SimWrap.wrap(b.x + dir * b.w * 0.5)
+	var far: float = farEdgeAt(b, dir, faceZ(b))
 	var best: Array = []
 	for bi in WorldStructures.near(S, SimWrap.wrap(far + dir * CHAIN_GAP * 0.5), CHAIN_GAP * 0.5 + 64.0):
 		var nb = S.buildings[bi]
 		if not nb.alive or nb == b or WorldSettle.noTarget(nb.landmark):
 			continue
-		var gap: float = SimWrap.sdx(far, nb.x) * dir - nb.w * 0.5
+		var gap: float = SimWrap.sdx(far, nb.x) * dir - nb.w * 0.5 if SimBox.square(nb) else SimWrap.sdx(far, nearEdge(nb, dir, faceZ(nb))) * dir
 		if gap < 0.0 or gap > CHAIN_GAP or absf(nb.z - b.z) > CHAIN_DZ:
 			continue
 		best.append([gap, bi])
@@ -686,7 +705,7 @@ static func _candidatesRead(S: SimState, D) -> Array:
 		if WorldSettle.noTarget(b.landmark):
 			continue   # RL-214: a landmark so marked is never aimed at
 		var dx: float = SimWrap.sdx(D.x, b.x)
-		var d: float = absf(dx) - b.w * 0.5
+		var d: float = absf(dx) - b.w * 0.5 if SimBox.square(b) else absf(SimWrap.sdx(D.x, nearEdge(b, -1.0 if dx < 0.0 else 1.0, faceZ(b))))
 		if d < BR_MIN or d > BR_MAX:
 			continue
 		sides[0 if dx < 0.0 else 1].append([_cheap(S, b, popCap), bi, d])
@@ -747,7 +766,7 @@ static func _aimBy(S: SimState, A, D, b, force: float, tierF: float, special: bo
 		var fr: Dictionary = flightTo(S, D.x, D.y, WorldSlide.launchVX(sign_, uy, fa * tierF), uy * fa * tierF, trav, b, D.z)
 		if fr.ok and fr.spN >= AIM_MIN_SP and (not inside or WorldInterior.fits(S, b, fr.vx / trav, fr.vy)):
 			var chain: Array = chainPlan(S, tierOf(A, D), special, b, fr, trav)
-			var edge: float = SimWrap.wrap(b.x - sign_ * b.w * 0.5)
+			var edge: float = nearEdge(b, sign_, faceZ(b))
 			var plan := {"ux": sign_, "uy": float(uy), "fm": 1.0, "name": "BUILDING SMASH",
 				"brunt": {"b": b.idx, "hit": fr, "chain": chain, "mass": chainMass(S, chain), "z1": faceZ(b), "aimD": absf(SimWrap.sdx(D.x, edge))}}
 			if inside:
@@ -784,7 +803,7 @@ static func aimShared(S: SimState, A, D, bis: Array, force: float, tierF: float,
 				if fr.ok and fr.spN >= AIM_MIN_SP:
 					var b = S.buildings[bi]
 					var chain: Array = chainPlan(S, tierOf(A, D), special, b, fr, trav)
-					var edge: float = SimWrap.wrap(b.x - sign_ * b.w * 0.5)
+					var edge: float = nearEdge(b, sign_, faceZ(b))
 					out[bi] = {"ux": sign_, "uy": float(uy), "fm": 1.0, "name": "BUILDING SMASH",
 						"brunt": {"b": b.idx, "hit": fr, "chain": chain, "mass": chainMass(S, chain), "z1": faceZ(b), "aimD": absf(SimWrap.sdx(D.x, edge))}}
 				else:
@@ -811,7 +830,7 @@ static func _flightToAllRead(S: SimState, x0: float, y0: float, vx0: float, vy0:
 	var live: Array = []
 	for bi in bis:
 		var b = S.buildings[bi]
-		var edge: float = SimWrap.wrap(b.x - dir * b.w * 0.5)
+		var edge: float = nearEdge(b, dir, faceZ(b))
 		var ahead: float = SimWrap.sdx(x0, edge) * dir
 		if ahead < 0.0 or ahead > FLIGHT_X_MAX:
 			res[bi] = {"ok": false}
@@ -941,10 +960,10 @@ static func checkHit(S: SimState, f, ox: float, oy: float) -> bool:
 		f.aimB = -1
 		return false
 	var dir: float = -1.0 if f.vx < 0.0 else 1.0
-	var edge: float = SimWrap.wrap(b.x - dir * b.w * 0.5)
+	var edge: float = nearEdge(b, dir, faceZ(b))
 	var fr: float = crossFrac(ox, f.x, edge, dir)
 	if fr < 0.0:
-		if SimWrap.sdx(edge, f.x) * dir > b.w:
+		if SimWrap.sdx(edge, f.x) * dir > widthX(b):
 			f.aimB = -1   # flew past without touching it
 		return false
 	var yc: float = oy + (f.y - oy) * fr
@@ -1036,7 +1055,7 @@ static func hit(S: SimState, f, b, y: float, edge: float, dir: float) -> void:
 	var inside: bool = WorldInterior.eligible(S, f, b)   # the chain inside a tower (world/interior.gd), behind brunt.json interiorChain: he goes on inside, the face is passed either way
 	if inside:
 		passes = true
-	var far: float = SimWrap.wrap(b.x + dir * b.w * 0.5)
+	var far: float = farEdgeAt(b, dir, f.z)
 	# --- what comes next: decided before the splash, so the splash can never take the next link of a chain away ---
 	var cm: Dictionary = cfg()
 	var keep: float = (oc.keep if oc.pass else float(cm.keepHi)) if passes else 0.0
@@ -1169,7 +1188,7 @@ static func through(S: SimState, f, b, y: float, edge: float, dir: float, capSha
 			hitText = "collapse"
 	f.splashed.append(MARK_HOUSE if isHouse(b) else MARK_TOWER)
 	SimFx.buildingHitB2(S, f, b, y, f.flightHits, by, oc, hitText, spN)
-	_splash(S, f, b, oc.dmg, by, evt, cx, SimWrap.wrap(b.x + dir * b.w * 0.5), dir, false)
+	_splash(S, f, b, oc.dmg, by, evt, cx, farEdgeAt(b, dir, f.z), dir, false)
 	SimFx.debris(S, f.x, y + 20.0, 6, "#77808f", 500.0)
 
 
@@ -1196,15 +1215,15 @@ static func _hold(S: SimState, f, seconds: float) -> void:
 ## each at most once per launch (the launch keeps a small list), as area damage (they implode if levelled). While the flight
 ## goes on the buildings ahead of the hit are spared, so a chain is always its own plan (chainPlan reads pristine buildings).
 static func _splash(S: SimState, f, b, dmg: float, by, evt: float, cx: float, far: float, dir: float, chainGoesOn: bool) -> void:
-	for bi in WorldStructures.near(S, b.x, b.w * (0.5 + SPLASH_W) + 64.0):
+	for bi in WorldStructures.near(S, b.x, widthX(b) * (0.5 + SPLASH_W) + 64.0):
 		var nb = S.buildings[bi]
 		if not nb.alive or nb == b or _splashN(f) >= SPLASH_CAP or WorldSettle.noTarget(nb.landmark):   # RL-242: a barred landmark takes no splash
 			continue
 		if f.splashed.has(bi) or nb.idx == f.aimB:
 			continue
-		if chainGoesOn and SimWrap.sdx(far, nb.x) * dir - nb.w * 0.5 >= 0.0:
+		if chainGoesOn and SimWrap.sdx(far, nb.x) * dir - SimBox.halfX(nb) >= 0.0:
 			continue   # ahead of the hit while the flight goes on: the chain may need it standing
-		if absf(SimWrap.sdx(b.x, nb.x)) - (b.w + nb.w) * 0.5 > SPLASH_W * b.w or absf(nb.z - b.z) > SPLASH_Z:
+		if absf(SimWrap.sdx(b.x, nb.x)) - (widthX(b) + widthX(nb)) * 0.5 > SPLASH_W * widthX(b) or absf(nb.z - b.z) > SPLASH_Z:
 			continue
 		f.splashed.append(bi)
 		WorldStructures.damageBuilding(S, nb, dmg * SPLASH_FRAC, by, "implode", cx, evt)

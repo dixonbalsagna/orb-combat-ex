@@ -157,7 +157,7 @@ static func _base(S: SimState, P: WorldPlanet.Planet, i: int) -> float:
 	if S.storeN > 0:
 		flat += WorldStore.heightDelta(S, x, y, z)
 	var mark: float = -1.0e9
-	for c in range(int(floor((b.x - b.w * 0.5) / SimConst.COL)), int(floor((b.x + b.w * 0.5) / SimConst.COL)) + 2):
+	for c in range(int(floor((b.x - SimBox.halfX(b)) / SimConst.COL)), int(floor((b.x + SimBox.halfX(b)) / SimConst.COL)) + 2):   # (SimBox: its columns as drawn)
 		mark = maxf(mark, S.deform[posmod(c, SimConst.NC)])
 	return flat + mark
 
