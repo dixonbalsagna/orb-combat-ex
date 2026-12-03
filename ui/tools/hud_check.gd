@@ -13544,6 +13544,13 @@ func _split_line_rules() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
 	var hud: UiHud = await _split_line_hud()
 	_ok(od["default"] == "standard" and od["choices"] == ["later", "standard", "sooner"] and od["group"] == "display" and hud.opts["camera_split_line"] == "standard", "split screen: Later, Standard or Sooner, Standard by default")
+	# On main (A-CODE-01): the data itself offers the row, it reads Standard until chosen, and Standard is the split as it was.
+	UiData.set_feature("split_line_choice", null)
+	var shipped: Dictionary = _split_line_row()
+	_ok(UiData.feature("split_line_choice") and not shipped.is_empty() and bool(shipped["enabled"]) and UiSettings.value_word(shipped, hud.opts) == "Standard", "split screen: the game as shipped lists the row, reading Standard")
+	var rig := SplitRig.new()
+	rig.split_line = str(od["default"])
+	_ok(rig._line_target() == 1.0, "split screen: the default leaves the split lines exactly as they were (factor %s)" % str(rig._line_target()))
 	UiData.set_feature("split_line_choice", false)
 	_ok(_split_line_row().is_empty(), "split screen: with the flag off the row is not on the Settings screen")
 	UiData.set_feature("split_line_choice", true)

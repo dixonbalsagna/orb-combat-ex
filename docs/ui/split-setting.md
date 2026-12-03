@@ -7,7 +7,7 @@ Orb wants to try "split the screen sooner" in play. Camera builds what the camer
 - Settings, Camera section, after "Split screen against the computer".
 - Label: **Split screen**. Values: **Later**, **Standard** (the default), **Sooner**.
 - Help: "When the screen splits in two as the fighters fly apart. Sooner keeps the fighters bigger; Later keeps both in one picture longer."
-- Listed only while the feature `split_line_choice` (`ui/data/features.json`) is on. It is off on main and on in Orb's build.
+- Listed only while the feature `split_line_choice` (`ui/data/features.json`) is on. It is **on** since A-CODE-01 (2026-12-02): every build lists the row, and Standard, the default, is the split as it was (Camera's factor for it is exactly 1).
 
 ## For Camera
 
