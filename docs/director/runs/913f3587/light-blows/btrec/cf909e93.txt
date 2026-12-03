@@ -1,0 +1,14 @@
+# Brawl time probe (Encounter, scratch zz_brawl_time.gd; Simulation's mood-ledger setup: Easy, whole ring gen=3, cols 4800, 900 s, seeds 1-12) on cf909e93
+BRAWLTIME seed=1 T=343.6 ticks=25635 ko=1 brawl=13508 ex=18298 zip=0 launched=1822 free=5764 light=1434 medium=16 heavy=9 blocked=312 brawls=16
+BRAWLTIME seed=2 T=364.3 ticks=27005 ko=1 brawl=14635 ex=19186 zip=90 launched=3144 free=4607 light=1460 medium=14 heavy=15 blocked=353 brawls=22
+BRAWLTIME seed=3 T=450.6 ticks=32642 ko=1 brawl=15720 ex=21938 zip=66 launched=2512 free=8297 light=1618 medium=22 heavy=9 blocked=378 brawls=23
+BRAWLTIME seed=4 T=312.7 ticks=23504 ko=1 brawl=13723 ex=16993 zip=0 launched=1581 free=4477 light=1366 medium=18 heavy=17 blocked=326 brawls=16
+BRAWLTIME seed=5 T=354.0 ticks=26555 ko=1 brawl=14376 ex=19181 zip=57 launched=2854 free=5054 light=1492 medium=16 heavy=11 blocked=360 brawls=24
+BRAWLTIME seed=6 T=386.8 ticks=28028 ko=1 brawl=13496 ex=19479 zip=0 launched=2458 free=6026 light=1405 medium=15 heavy=9 blocked=315 brawls=20
+BRAWLTIME seed=7 T=325.3 ticks=24284 ko=1 brawl=13583 ex=17548 zip=0 launched=2837 free=4151 light=1432 medium=19 heavy=15 blocked=281 brawls=17
+BRAWLTIME seed=8 T=361.6 ticks=26760 ko=1 brawl=14373 ex=18885 zip=68 launched=3416 free=4378 light=1449 medium=20 heavy=14 blocked=318 brawls=23
+BRAWLTIME seed=9 T=313.6 ticks=23209 ko=1 brawl=12403 ex=16245 zip=33 launched=2910 free=4203 light=1287 medium=16 heavy=15 blocked=265 brawls=20
+BRAWLTIME seed=10 T=256.1 ticks=19465 ko=1 brawl=10856 ex=14438 zip=0 launched=2138 free=3227 light=1141 medium=11 heavy=12 blocked=226 brawls=15
+BRAWLTIME seed=11 T=342.4 ticks=25546 ko=1 brawl=14132 ex=18908 zip=49 launched=1744 free=4903 light=1449 medium=17 heavy=12 blocked=344 brawls=18
+BRAWLTIME seed=12 T=387.7 ticks=28234 ko=1 brawl=14188 ex=19175 zip=0 launched=1700 free=7382 light=1362 medium=19 heavy=10 blocked=364 brawls=19
+BRAWLTIME done

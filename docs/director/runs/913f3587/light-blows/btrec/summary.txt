@@ -1,0 +1,8 @@
+cf909e93 matches 12 KO 12 minutes 70.0 ticks a minute 4442
+  ticks: brawl 53.1%, any exchange 70.9%, flight strike or zip 0.1%, launched 9.4%, free 20.1%
+  brawls a minute 3.33, mean brawl 11.8 s (its ticks over 60)
+  light brawl blows a minute 241.4, per brawl tick 0.1024; blocked a minute 54.9, per brawl tick 0.0233; medium 2.9, heavy 2.1 a minute
+913f3587 matches 12 KO 12 minutes 95.6 ticks a minute 4023
+  ticks: brawl 46.9%, any exchange 65.5%, flight strike or zip 6.3%, launched 8.9%, free 22.0%
+  brawls a minute 13.74, mean brawl 2.3 s (its ticks over 60)
+  light brawl blows a minute 115.0, per brawl tick 0.0610; blocked a minute 16.1, per brawl tick 0.0085; medium 5.7, heavy 3.5 a minute

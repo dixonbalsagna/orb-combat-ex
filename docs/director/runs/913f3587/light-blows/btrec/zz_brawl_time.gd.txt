@@ -1,0 +1,76 @@
+extends SceneTree
+## Scratch probe (Encounter, 2026-12-03, never shipped): is the fall in light brawl blows less time brawling or a slower brawl? The mood
+## ledger's matches (Simulation's mood_ledger.gd setup: the computer at Easy on both sides, the whole ring gen=3, cols 4800, 900 s, seeds as
+## given). Each tick: a brawl on (S.dirS.ex with tpl "brawl"), any exchange, either fighter in a zip or flight strike, either launched, and
+## the damage events the ledger counts (numbered, mode "brawl": light, medium, heavy; kind "guard": blocked). One line a match.
+##   --path <tree> --script res://zz_brawl_time.gd -- <first seed> <count>
+
+const PLANETS: Array = [3, 7, 11, 13, 17, 19, 23, 25, 37, 31]
+const TOUCHES: Array = [0, 1, 2, 3]
+const CAPSEC: float = 900.0
+var zipS = null
+
+
+func _initialize() -> void:
+	_go.call_deferred()
+
+
+func _setup(seed: int) -> Dictionary:
+	var i: int = maxi(seed - 1, 0)
+	return {"planet": int(PLANETS[i % PLANETS.size()]), "touch": int(TOUCHES[(i / PLANETS.size()) % TOUCHES.size()]), "arena": {"cols": 4800}, "planetGen": 3, "intro": false, "aiLevel": "easy"}
+
+
+func _go() -> void:
+	var a: PackedStringArray = OS.get_cmdline_user_args()
+	var s0: int = int(a[0]) if a.size() > 0 else 1
+	var n: int = int(a[1]) if a.size() > 1 else 1
+	var dai = load("res://sim/director/ai.gd")
+	dai.set("level", "easy")
+	zipS = load("res://sim/director/zip.gd")
+	for seed in range(s0, s0 + n):
+		_match(seed)
+	print("BRAWLTIME done")
+	quit(0)
+
+
+func _zipping(f) -> bool:
+	return zipS != null and zipS.has_method("zipping") and bool(zipS.call("zipping", f))
+
+
+func _match(seed: int) -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {}, _setup(seed))
+	var c: Dictionary = {"brawl": 0, "ex": 0, "zip": 0, "launched": 0, "free": 0, "light": 0, "medium": 0, "heavy": 0, "blocked": 0, "brawls": 0}
+	var ticks: int = 0
+	var was: bool = false
+	while (S.T < CAPSEC or S.game.ko != null) and not (S.game.ko != null and S.game.koT > 3.0) and ticks < 200000:
+		SimCore.step(S)
+		ticks += 1
+		var ex = S.dirS.ex
+		var br: bool = ex != null and str(ex.tpl) == "brawl"
+		if br:
+			c.brawl += 1
+			if not was:
+				c.brawls += 1
+		was = br
+		if ex != null:
+			c.ex += 1
+		if _zipping(S.fighters[0]) or _zipping(S.fighters[1]):
+			c.zip += 1
+		if S.fighters[0].state == "launched" or S.fighters[1].state == "launched":
+			c.launched += 1
+		if ex == null and S.fighters[0].state == "free" and S.fighters[1].state == "free" and not _zipping(S.fighters[0]) and not _zipping(S.fighters[1]):
+			c.free += 1
+		for e in S.out.fx:
+			if e.type == "damage" and e.number:
+				if e.kind == "guard":
+					c.blocked += 1
+				elif str(e.get("mode")) == "brawl" and (e.kind == "light" or e.kind == "medium" or e.kind == "heavy"):
+					c[e.kind] += 1
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var parts: Array = []
+	for k in c.keys():
+		parts.append("%s=%d" % [k, int(c[k])])
+	print("BRAWLTIME seed=%d T=%.1f ticks=%d ko=%d %s" % [seed, S.T, ticks, 1 if S.game.ko != null else 0, " ".join(parts)])
+	SimCore.dispose(S)
