@@ -1,0 +1,24 @@
+# Can a tree, a rubble heap or a prop in front of a fighter hide him? The read before any build (Rendering, 2026-12-03; the EP's brief). Main 82bc1ec6.
+
+## Where each kind stands (render/core)
+#   biome cover (trees, tufts, boulders, cacti, reeds...): cover_view.gd, RenderLook.COVER_LAYERS: depth -260 to -1,700, only BEHIND the fighter plane
+#     ("no cover ... in front of the fighter plane"; also none where buildings stand)
+#   the sim's trees: planet_view.gd, depth Z_TREE_MIN..Z_TREE_MAX = -960 to -240 (behind the plane)
+#   props (World's matchProps): prop_view.gd, just behind the plane, and only with Combat's biome block on (launch_biome.json, off on main)
+#   rubble: VFX's debris bits fly at the event's depth (0 with depth off); no heap stands in front of the plane, and row 0 (the buildings in
+#     front of the plane) is empty in the data
+#   The hole (building.gdshader) is in no other shader: cover.gdshader, cover_tile.gdshader and the trees' material have none.
+
+## How deep the fighters go (headless, sim only; zdist probe below): AI against AI, the default planet (7, touch 3, generation 3), seeds 4, 7, 9 and
+## 12345, 3,600 ticks each: 28,800 fighter-ticks.
+#   depth on in 0 of the 4 matches (data/combat/depth.json "enabled": false; no trial row turns it on, so Orb's build is the same)
+#   deepest fighter z: 0. Every fighter-tick at z 0.
+# So every tree and every piece of cover stands behind him, and no prop is drawn: fighter-ticks with one between the camera and his chest: 0, by
+# construction, on main and in Orb's build.
+
+## Reading: nothing to build now. It becomes real when fight lanes switch depth on (fighters behind the cover's front at -260, the trees' at -240).
+## The work then: the hole's include into cover.gdshaderinc (the cover and the trees share it) and the props' material, fed the same holes and patch as
+## building.gdshader (PlanetView.set_holes); a cover or tree shape between the camera and him found as occluders() finds a building. Its cost would
+## then want a measure: the hole's discard in every cover fragment.
+#
+# The probe (scratch, res://probe/zdist.gd): newMatch(seed, AI both, the setup above), step 3,600 ticks, count each fighter's z per tick in depth bands.
