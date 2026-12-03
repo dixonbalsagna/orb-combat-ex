@@ -1,0 +1,5 @@
+TRACE wind: regenPerSec 12.00, restInExchange 0.25, restDelaySec 1.50
+TRACE flee rules on: true; seed 4009 easy; fighters PROTAGONIST RIVAL
+TRACE match ended at 399.4 s (ko true); PROTAGONIST's winded spells: []
+TRACE open spends by where: {  }
+TRACE winded ticks in an exchange, by template: {  }

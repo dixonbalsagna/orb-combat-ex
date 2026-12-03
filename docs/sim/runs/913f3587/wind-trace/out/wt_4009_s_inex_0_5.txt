@@ -1,0 +1,10 @@
+TRACE wind from the first winded tick: regenPerSec 12.00, restInExchange 0.50, restDelaySec 1.50
+TRACE flee rules on: true; seed 4009 easy; fighters PROTAGONIST RIVAL
+TRACE match ended at 507.0 s (ko true); PROTAGONIST's winded spells: [[260.916666666758, 266.616666666753]]
+TRACE   where: exchange brawl                         364 ticks (  6.1 s), wind   +15.00
+TRACE   where: free                                     2 ticks (  0.0 s), wind    +0.00
+TRACE exchange (rest x 0)                             266 ticks (  4.4 s), wind   +15.00
+TRACE spend: flat (near, within 4,500)                  2 ticks (  0.0 s), wind    +0.00
+TRACE wait (R3, after a spend)                         98 ticks (  1.6 s), wind    +0.00
+TRACE open spends by where: {  }
+TRACE winded ticks in an exchange, by template: { "brawl": 266 }

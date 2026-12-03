@@ -1,0 +1,18 @@
+#!/bin/sh
+# wf_go.sh <scratchpad>: main 30dda054 + restInExchange 0.25: flee_check (plain and --ballistic) and the golden against the tree's own. One import,
+# then three jobs, below normal, a fresh data folder each.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?}"; O="$NS/wfo"; mkdir -p "$O"
+cd "$NS/wf" || exit 1
+case "$(pwd -P)" in */scratchpad/wf) ;; *) echo refusing; exit 1 ;; esac
+cp sim/core/test/golden.json "$O/golden_main.json"
+ORB_RUN_DATA="$NS/wfdata_imp" timeout 900 bash tools/godot-run.sh --headless --path . --import > "$O/import.txt" 2>&1
+ORB_RUN_DATA="$NS/wfdata_fc" timeout 3600 node tools/gate.mjs --verdict -- bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/flee_check.gd > "$O/flee_check.txt" 2>&1 &
+ORB_RUN_DATA="$NS/wfdata_fcb" timeout 3600 node tools/gate.mjs --verdict -- bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/flee_check.gd -- --ballistic > "$O/flee_check_ballistic.txt" 2>&1 &
+ORB_RUN_DATA="$NS/wfdata_gold" timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden.txt" 2>&1 &
+wait
+for n in flee_check flee_check_ballistic; do echo "$n: $(grep -E 'check\(s\) failed' "$O/$n.txt" | tail -1); FAIL lines $(grep -c '^ *FAIL' "$O/$n.txt")"; done
+cmp -s sim/core/test/golden.json "$O/golden_main.json" && echo "golden: main's to the byte" || echo "golden: MOVES"
+git checkout -q -- sim/core/test/golden.json 2>/dev/null
+echo "wf done"

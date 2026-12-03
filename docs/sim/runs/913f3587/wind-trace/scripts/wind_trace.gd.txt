@@ -1,0 +1,115 @@
+extends SceneTree
+## Scratch probe (Simulation, never shipped): where a fighter's wind goes while he is winded. QA's wave_read match as it plays it (the hub's
+## setup, the computer on both sides at the level given, the default seating), on a tree with the trial switches on. Each tick of the flee
+## rules (SimFlee.tick, inside his step) is read back from his state after the step and sorted:
+##   spend: flat     his own flat-out flight (LT, the stick past flatOutStick) within flatOutWithin of the rival, not opening the gap
+##   spend: flat+open the same while opening the gap
+##   spend: open     opening the gap without the dash (R2)
+##   wait            no spend, inside restDelaySec of the last one (R3)
+##   exchange        no spend, past the wait, in the running exchange (rest x restInExchange: 0)
+##   rest            resting outside an exchange
+##   other           anything else (opening without a spend: restWhenOpening false)
+## For each: ticks, the wind it moved, and where he was (in an exchange or brawl, free, under someone else's control).
+##   bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/wind_trace.gd -- <seed> <level> <name>
+
+var cats: Dictionary = {}
+
+
+func _initialize() -> void:
+	_go.call_deferred()
+
+
+func _add(k: String, dw: float) -> void:
+	var r: Array = cats.get(k, [0, 0.0])
+	r[0] = int(r[0]) + 1
+	r[1] = float(r[1]) + dw
+	cats[k] = r
+
+
+func _go() -> void:
+	var a: PackedStringArray = OS.get_cmdline_user_args()
+	var seed_: int = int(a[0]) if a.size() > 0 else 4009
+	var level: String = a[1] if a.size() > 1 else "easy"
+	var who: String = a[2] if a.size() > 2 else "PROTAGONIST"
+	SimFlee.enabled()   # (loads the data; a variant then sets its numbers once he is first winded, so the match up to the spell is the same)
+	var varRegen: float = SimFlee.restPerSec
+	var varInEx: float = SimFlee.restInEx
+	for k in range(3, a.size()):
+		var kv: PackedStringArray = a[k].split("=")
+		if kv[0] == "regen":
+			varRegen = float(kv[1])
+		elif kv[0] == "inex":
+			varInEx = float(kv[1])
+	print("TRACE wind from the first winded tick: regenPerSec %.2f, restInExchange %.2f, restDelaySec %.2f" % [varRegen, varInEx, SimFlee.restDelaySec])
+	var hub := SimInputHub.new()
+	var su: Dictionary = hub.setup().duplicate()
+	su["intro"] = false
+	su["aiLevel"] = level
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, su)
+	SimGolden.applyArm("default", S.fighters)
+	print("TRACE flee rules on: %s; seed %d %s; fighters %s %s" % [str(SimFlee.enabled()), seed_, level, S.fighters[0].name, S.fighters[1].name])
+	var f = null
+	for g in S.fighters:
+		if String(g.name) == who:
+			f = g
+	var o = S.fighters[1] if f == S.fighters[0] else S.fighters[0]
+	var t: int = 0
+	var spells: Array = []
+	var start: float = -1.0
+	var openEx: Dictionary = {}   # where the open-spend ticks happened
+	var lastExTpl: String = ""
+	var exTpl: Dictionary = {}    # winded ticks in an exchange, by template
+	while (S.T < 900.0 or S.game.ko != null) and not (S.game.ko != null and S.game.koT > 3.0) and t < 200000:
+		var w0: float = float(f.fle.wind)
+		var wind0: bool = bool(f.fle.winded)
+		var wait0: int = int(f.fle.restWait)
+		SimCore.step(S)
+		t += 1
+		var fl = f.fle
+		var dw: float = float(fl.wind) - w0
+		if wind0 and not bool(fl.winded):
+			spells.append([start, S.T])
+		if not wind0 and bool(fl.winded):
+			start = S.T
+			SimFlee.restPerSec = varRegen   # the variant from here on
+			SimFlee.restInEx = varInEx
+		if wind0:
+			var ex = SimDir.exOf(S)
+			var inEx: bool = ex != null and (ex.A == f or ex.D == f)
+			var where: String = ("exchange " + str(ex.tpl)) if inEx else ("free" if f.state == "free" and f.rush == null and f.stunTicks == 0 else ("not his own: " + String(f.state) + (" rush" if f.rush != null else "")))
+			var i: SimIntent = f.input
+			var d: float = SimDetMath.hypot(SimWrap.sdx(o.x, f.x), f.y - o.y)
+			var flat: bool = i.dash and SimDetMath.hypot(i.mx, i.my) > SimFlee.flatStick
+			var k: String
+			if bool(fl.spent):
+				if flat and bool(fl.opening):
+					k = "spend: flat+open"
+				elif flat:
+					k = "spend: flat (near, %s)" % ("within 4,500" if d <= SimFlee.flatWithin else "far?")
+				else:
+					k = "spend: open"
+					openEx[where] = int(openEx.get(where, 0)) + 1
+			elif wait0 > 0:
+				k = "wait (R3, after a spend)"
+			elif inEx:
+				k = "exchange (rest x 0)"
+				exTpl[str(ex.tpl)] = int(exTpl.get(str(ex.tpl), 0)) + 1
+			elif dw > 0.0:
+				k = "rest"
+			else:
+				k = "other (%s; opening %s)" % [where, str(fl.opening)]
+			_add(k, dw)
+			_add("  where: " + where, dw)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	if bool(f.fle.winded):
+		spells.append([start, -1.0])
+	print("TRACE match ended at %.1f s (ko %s); %s's winded spells: %s" % [S.T, str(S.game.ko != null), who, str(spells)])
+	var keys: Array = cats.keys()
+	keys.sort()
+	for k in keys:
+		print("TRACE %-44s %6d ticks (%5.1f s), wind %+8.2f" % [k, int(cats[k][0]), float(cats[k][0]) / 60.0, float(cats[k][1])])
+	print("TRACE open spends by where: %s" % str(openEx))
+	print("TRACE winded ticks in an exchange, by template: %s" % str(exTpl))
+	quit(0)
