@@ -1,0 +1,16 @@
+charge_test: charge_test: 97 checks, 0 failed
+hold_toggle_test: hold_toggle_test: 88 checks, 0 failed
+strike_hub_test: strike_hub_test: 63 checks, 0 failed
+remap_test: remap_test: 147 checks, 0 failed
+hub_test: hub_test: 60 checks, 0 failed
+haptics_test: haptics_test: 80 checks, 0 failed
+text_size_check: text_size_check: 2702 checks, 0 failed
+dev_keys_check: 54 rows, 0 failed
+pause_mono_probe: a11y probe: 0 failed
+difficulty_check: difficulty_check: passed
+report_pad_walk: report_pad_walk: 11 steps, 0 failed
+restart_check-save: RESTART SAVE: 0 failed
+restart_check-check: RESTART CHECK: 0 failed
+hud_check: hud_check: 8902 checks, 0 failed
+anim_check: anim check passed
+screen_sweep 1280x720 and 1280x800: 24 states each, smallest text 14 px, 0 lines off screen
