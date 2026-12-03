@@ -63,6 +63,9 @@
     "beam": {
       "$ref": "#/$defs/beam"
     },
+    "sigMartial": {
+      "$ref": "#/$defs/sigMartial"
+    },
     "interrupts": {
       "type": "object",
       "description": "Branch takeovers that arrive inside an exchange (docs/combat/control-scheme-data.md section 4). Step 2b only carries the data; Encounter's step 3 reads it.",
@@ -307,6 +310,135 @@
     "^_": true
   },
   "$defs": {
+    "sigMartial": {
+      "type": "object",
+      "description": "The martial signature's content by fighter id (RT + a flick; docs/ep/proposals/signature-build-spec.md section 3.4). Combat's data; read by Encounter's DirSig once it exists.",
+      "patternProperties": {
+        "^_": true
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/sigMartialRow"
+      }
+    },
+    "sigMartialRow": {
+      "type": "object",
+      "required": [
+        "id",
+        "interrupts",
+        "variants"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^sig_martial\\.[a-z_]+$"
+        },
+        "name": {
+          "type": "object",
+          "description": "The signature's player-facing name: a placeholder until Orb names it, screened by Legal (as a finisher's name).",
+          "required": [
+            "text",
+            "placeholder"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "placeholder": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "interrupts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "variants": {
+          "type": "object",
+          "required": [
+            "ground",
+            "guard",
+            "air"
+          ],
+          "properties": {
+            "ground": {
+              "$ref": "#/$defs/sigMartialBeats"
+            },
+            "guard": {
+              "$ref": "#/$defs/sigMartialBeats"
+            },
+            "air": {
+              "type": "object",
+              "required": [
+                "blow",
+                "force",
+                "share"
+              ],
+              "properties": {
+                "blow": {
+                  "enum": [
+                    "light",
+                    "medium",
+                    "heavy"
+                  ]
+                },
+                "force": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "share": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "piece": {
+                  "type": "string",
+                  "pattern": "^strike\\.[a-z_]+$"
+                }
+              },
+              "additionalProperties": false,
+              "patternProperties": {
+                "^_": true
+              }
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
+    "sigMartialBeats": {
+      "type": "object",
+      "required": [
+        "beats"
+      ],
+      "properties": {
+        "beats": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/beat"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
     "id": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]*$"
@@ -2106,6 +2238,24 @@
     "args": {
       "type": "object",
       "properties": {
+        "piece": {
+          "type": "string",
+          "pattern": "^strike\\.[a-z_]+$",
+          "description": "The posed strike a beat plays (sigMartial; the look only, the beat's dmg and o are what lands)."
+        },
+        "forced": {
+          "type": "boolean",
+          "description": "A launch beat the earned-launch gate never turns into a knock-back or a stagger (sigMartial ground)."
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1
+        },
+        "share": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Its key in data/fight/power.json share."
+        },
         "a": {
           "enum": [
             "A",

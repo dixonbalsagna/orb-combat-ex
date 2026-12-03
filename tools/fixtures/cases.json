@@ -2,6 +2,626 @@
   "_about": "Invalid-data cases for `node tools/validate.js --self-test`. Each case takes the live data (fighters: tools/fixtures/virtual/data/fighters), applies the mutation, and must produce the expected finding, which the unmutated data must not already produce. `set` maps a JSON pointer to a new value; `del` lists pointers to remove. `expect.rule` is a schema keyword or an `xref:` rule; `expect.pointer` is optional; `expect.file` defaults to the first mutated file. At least three cases per schema are required. A case whose pointer no longer exists fails with 'fixture path missing': update the case when the data's shape changes.",
   "cases": [
     {
+      "id": "templates-sigmartial-name-ok",
+      "schema": "combat-templates.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/templates.json",
+          "set": {
+            "/sigMartial": {
+              "PROTAGONIST": {
+                "id": "sig_martial.protagonist",
+                "name": {
+                  "text": "A made-up name",
+                  "placeholder": true,
+                  "source": "a case"
+                },
+                "interrupts": [
+                  "burst"
+                ],
+                "variants": {
+                  "ground": {
+                    "beats": [
+                      {
+                        "tick": 3,
+                        "op": "strike",
+                        "args": {
+                          "a": "W",
+                          "d": "L",
+                          "dmg": 18,
+                          "piece": "strike.low_kick",
+                          "o": {
+                            "noParry": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "guard": {
+                    "beats": [
+                      {
+                        "tick": 30,
+                        "op": "nop"
+                      }
+                    ]
+                  },
+                  "air": {
+                    "blow": "heavy",
+                    "force": 1600,
+                    "share": "sigMartial.air",
+                    "piece": "strike.spinning_back_kick"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "templates-sigmartial-name-no-text",
+      "schema": "combat-templates.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/templates.json",
+          "set": {
+            "/sigMartial": {
+              "PROTAGONIST": {
+                "id": "sig_martial.protagonist",
+                "name": {
+                  "placeholder": true
+                },
+                "interrupts": [
+                  "burst"
+                ],
+                "variants": {
+                  "ground": {
+                    "beats": [
+                      {
+                        "tick": 3,
+                        "op": "strike",
+                        "args": {
+                          "a": "W",
+                          "d": "L",
+                          "dmg": 18,
+                          "piece": "strike.low_kick",
+                          "o": {
+                            "noParry": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "guard": {
+                    "beats": [
+                      {
+                        "tick": 30,
+                        "op": "nop"
+                      }
+                    ]
+                  },
+                  "air": {
+                    "blow": "heavy",
+                    "force": 1600,
+                    "share": "sigMartial.air",
+                    "piece": "strike.spinning_back_kick"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/sigMartial/PROTAGONIST/name"
+      }
+    },
+    {
+      "id": "templates-sigmartial-name-no-placeholder",
+      "schema": "combat-templates.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/templates.json",
+          "set": {
+            "/sigMartial": {
+              "PROTAGONIST": {
+                "id": "sig_martial.protagonist",
+                "name": {
+                  "text": "A made-up name"
+                },
+                "interrupts": [
+                  "burst"
+                ],
+                "variants": {
+                  "ground": {
+                    "beats": [
+                      {
+                        "tick": 3,
+                        "op": "strike",
+                        "args": {
+                          "a": "W",
+                          "d": "L",
+                          "dmg": 18,
+                          "piece": "strike.low_kick",
+                          "o": {
+                            "noParry": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "guard": {
+                    "beats": [
+                      {
+                        "tick": 30,
+                        "op": "nop"
+                      }
+                    ]
+                  },
+                  "air": {
+                    "blow": "heavy",
+                    "force": 1600,
+                    "share": "sigMartial.air",
+                    "piece": "strike.spinning_back_kick"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/sigMartial/PROTAGONIST/name"
+      }
+    },
+    {
+      "id": "templates-sigmartial-name-unknown-key",
+      "schema": "combat-templates.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/templates.json",
+          "set": {
+            "/sigMartial": {
+              "PROTAGONIST": {
+                "id": "sig_martial.protagonist",
+                "name": {
+                  "text": "A made-up name",
+                  "placeholder": true,
+                  "source": "a case",
+                  "cue": "x"
+                },
+                "interrupts": [
+                  "burst"
+                ],
+                "variants": {
+                  "ground": {
+                    "beats": [
+                      {
+                        "tick": 3,
+                        "op": "strike",
+                        "args": {
+                          "a": "W",
+                          "d": "L",
+                          "dmg": 18,
+                          "piece": "strike.low_kick",
+                          "o": {
+                            "noParry": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "guard": {
+                    "beats": [
+                      {
+                        "tick": 30,
+                        "op": "nop"
+                      }
+                    ]
+                  },
+                  "air": {
+                    "blow": "heavy",
+                    "force": 1600,
+                    "share": "sigMartial.air",
+                    "piece": "strike.spinning_back_kick"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/sigMartial/PROTAGONIST/name/cue"
+      }
+    },
+    {
+      "id": "templates-sigmartial-name-empty-text",
+      "schema": "combat-templates.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/templates.json",
+          "set": {
+            "/sigMartial": {
+              "PROTAGONIST": {
+                "id": "sig_martial.protagonist",
+                "name": {
+                  "text": "",
+                  "placeholder": true,
+                  "source": "a case"
+                },
+                "interrupts": [
+                  "burst"
+                ],
+                "variants": {
+                  "ground": {
+                    "beats": [
+                      {
+                        "tick": 3,
+                        "op": "strike",
+                        "args": {
+                          "a": "W",
+                          "d": "L",
+                          "dmg": 18,
+                          "piece": "strike.low_kick",
+                          "o": {
+                            "noParry": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "guard": {
+                    "beats": [
+                      {
+                        "tick": 30,
+                        "op": "nop"
+                      }
+                    ]
+                  },
+                  "air": {
+                    "blow": "heavy",
+                    "force": 1600,
+                    "share": "sigMartial.air",
+                    "piece": "strike.spinning_back_kick"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minLength",
+        "pointer": "/sigMartial/PROTAGONIST/name/text"
+      }
+    },
+    {
+      "id": "templates-sigmartial-ok",
+      "schema": "combat-templates.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/templates.json",
+          "set": {
+            "/sigMartial": {
+              "PROTAGONIST": {
+                "id": "sig_martial.protagonist",
+                "interrupts": [
+                  "burst"
+                ],
+                "variants": {
+                  "ground": {
+                    "beats": [
+                      {
+                        "tick": 3,
+                        "op": "strike",
+                        "args": {
+                          "a": "W",
+                          "d": "L",
+                          "dmg": 18,
+                          "piece": "strike.low_kick",
+                          "o": {
+                            "noParry": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "guard": {
+                    "beats": [
+                      {
+                        "tick": 30,
+                        "op": "nop"
+                      }
+                    ]
+                  },
+                  "air": {
+                    "blow": "heavy",
+                    "force": 1600,
+                    "share": "sigMartial.air",
+                    "piece": "strike.spinning_back_kick"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "templates-sigmartial-bad-piece",
+      "schema": "combat-templates.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/templates.json",
+          "set": {
+            "/sigMartial": {
+              "PROTAGONIST": {
+                "id": "sig_martial.protagonist",
+                "interrupts": [
+                  "burst"
+                ],
+                "variants": {
+                  "ground": {
+                    "beats": [
+                      {
+                        "tick": 3,
+                        "op": "strike",
+                        "args": {
+                          "a": "W",
+                          "d": "L",
+                          "dmg": 18,
+                          "piece": "strike.low_kick",
+                          "o": {
+                            "noParry": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "guard": {
+                    "beats": [
+                      {
+                        "tick": 30,
+                        "op": "nop"
+                      }
+                    ]
+                  },
+                  "air": {
+                    "blow": "heavy",
+                    "force": 1600,
+                    "share": "sigMartial.air",
+                    "piece": "kick.spinning"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "pattern",
+        "pointer": "/sigMartial/PROTAGONIST/variants/air/piece"
+      }
+    },
+    {
+      "id": "templates-sigmartial-bad-beat-piece",
+      "schema": "combat-templates.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/templates.json",
+          "set": {
+            "/sigMartial": {
+              "PROTAGONIST": {
+                "id": "sig_martial.protagonist",
+                "interrupts": [
+                  "burst"
+                ],
+                "variants": {
+                  "ground": {
+                    "beats": [
+                      {
+                        "tick": 3,
+                        "op": "strike",
+                        "args": {
+                          "a": "W",
+                          "d": "L",
+                          "dmg": 18,
+                          "piece": "low_kick",
+                          "o": {
+                            "noParry": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "guard": {
+                    "beats": [
+                      {
+                        "tick": 30,
+                        "op": "nop"
+                      }
+                    ]
+                  },
+                  "air": {
+                    "blow": "heavy",
+                    "force": 1600,
+                    "share": "sigMartial.air",
+                    "piece": "strike.spinning_back_kick"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "pattern",
+        "pointer": "/sigMartial/PROTAGONIST/variants/ground/beats/0/args/piece"
+      }
+    },
+    {
+      "id": "templates-sigmartial-unknown-key",
+      "schema": "combat-templates.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/templates.json",
+          "set": {
+            "/sigMartial": {
+              "PROTAGONIST": {
+                "id": "sig_martial.protagonist",
+                "interrupts": [
+                  "burst"
+                ],
+                "variants": {
+                  "ground": {
+                    "beats": [
+                      {
+                        "tick": 3,
+                        "op": "strike",
+                        "args": {
+                          "a": "W",
+                          "d": "L",
+                          "dmg": 18,
+                          "piece": "strike.low_kick",
+                          "o": {
+                            "noParry": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "guard": {
+                    "beats": [
+                      {
+                        "tick": 30,
+                        "op": "nop"
+                      }
+                    ]
+                  },
+                  "air": {
+                    "blow": "heavy",
+                    "force": 1600,
+                    "share": "sigMartial.air",
+                    "piece": "strike.spinning_back_kick",
+                    "dmg": 18
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/sigMartial/PROTAGONIST/variants/air/dmg"
+      }
+    },
+    {
+      "id": "templates-sigmartial-missing-variant",
+      "schema": "combat-templates.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/templates.json",
+          "set": {
+            "/sigMartial": {
+              "PROTAGONIST": {
+                "id": "sig_martial.protagonist",
+                "interrupts": [
+                  "burst"
+                ],
+                "variants": {
+                  "ground": {
+                    "beats": [
+                      {
+                        "tick": 3,
+                        "op": "strike",
+                        "args": {
+                          "a": "W",
+                          "d": "L",
+                          "dmg": 18,
+                          "piece": "strike.low_kick",
+                          "o": {
+                            "noParry": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "air": {
+                    "blow": "heavy",
+                    "force": 1600,
+                    "share": "sigMartial.air",
+                    "piece": "strike.spinning_back_kick"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/sigMartial/PROTAGONIST/variants"
+      }
+    },
+    {
+      "id": "templates-sigmartial-empty-beats",
+      "schema": "combat-templates.schema.json",
+      "mutate": [
+        {
+          "file": "data/combat/templates.json",
+          "set": {
+            "/sigMartial": {
+              "PROTAGONIST": {
+                "id": "sig_martial.protagonist",
+                "interrupts": [
+                  "burst"
+                ],
+                "variants": {
+                  "ground": {
+                    "beats": [
+                      {
+                        "tick": 3,
+                        "op": "strike",
+                        "args": {
+                          "a": "W",
+                          "d": "L",
+                          "dmg": 18,
+                          "piece": "strike.low_kick",
+                          "o": {
+                            "noParry": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "guard": {
+                    "beats": []
+                  },
+                  "air": {
+                    "blow": "heavy",
+                    "force": 1600,
+                    "share": "sigMartial.air",
+                    "piece": "strike.spinning_back_kick"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/sigMartial/PROTAGONIST/variants/guard/beats"
+      }
+    },
+    {
       "id": "templates-version",
       "schema": "combat-templates.schema.json",
       "mutate": [
