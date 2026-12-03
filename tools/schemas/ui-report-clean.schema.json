@@ -91,6 +91,10 @@
         "additionalProperties": false
       }
     },
+    "known_files": {"description":"The only file names the game's zip takes (Legal RL-344 (2)): a mirror of tools/report-scan.json knownFiles.rx, matched against the whole name without case (hud_check fails if they differ). Each is anchored at both ends.","type":"array","minItems":1,"items":{"type":"string","pattern":"^\\^.+\\$$"}},
+    "per_file_bytes": {"description":"The most one file in the zip may hold: tools/report-scan.json perFileBytes or less.","type":"integer","minimum":1024,"maximum":4194304},
+    "total_bytes": {"description":"The most the files in the zip may hold in all: tools/report-scan.json totalBytes or less.","type":"integer","minimum":1024,"maximum":9437184},
+    "text_extensions": {"description":"The extensions read and cleaned as text: a mirror of tools/report-scan.json textExtensions.","type":"array","minItems":1,"items":{"type":"string","pattern":"^[.][a-z0-9]+$"}},
     "allow_lines": {
       "type": "array",
       "items": {

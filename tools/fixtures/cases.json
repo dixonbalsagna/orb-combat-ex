@@ -145419,6 +145419,118 @@
       "expect": null
     },
     {
+      "id": "ui-report-clean-known-files-ok",
+      "schema": "ui-report-clean.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/report_clean.json",
+          "set": {
+            "/known_files": [
+              "^log-(?:this|last)-run\\.log$"
+            ]
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "ui-report-clean-known-files-empty",
+      "schema": "ui-report-clean.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/report_clean.json",
+          "set": {
+            "/known_files": []
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/known_files"
+      }
+    },
+    {
+      "id": "ui-report-clean-known-files-not-anchored",
+      "schema": "ui-report-clean.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/report_clean.json",
+          "set": {
+            "/known_files": [
+              "solo-.*"
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "rule": "pattern",
+        "pointer": "/known_files/0"
+      }
+    },
+    {
+      "id": "ui-report-clean-per-file-ok",
+      "schema": "ui-report-clean.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/report_clean.json",
+          "set": {
+            "/per_file_bytes": 4194304
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "ui-report-clean-per-file-over",
+      "schema": "ui-report-clean.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/report_clean.json",
+          "set": {
+            "/per_file_bytes": 4194305
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/per_file_bytes"
+      }
+    },
+    {
+      "id": "ui-report-clean-total-over",
+      "schema": "ui-report-clean.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/report_clean.json",
+          "set": {
+            "/total_bytes": 10485760
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/total_bytes"
+      }
+    },
+    {
+      "id": "ui-report-clean-extension-no-dot",
+      "schema": "ui-report-clean.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/report_clean.json",
+          "set": {
+            "/text_extensions": [
+              "json"
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "rule": "pattern",
+        "pointer": "/text_extensions/0"
+      }
+    },
+    {
       "id": "ui-report-clean-unknown-key",
       "schema": "ui-report-clean.schema.json",
       "mutate": [
