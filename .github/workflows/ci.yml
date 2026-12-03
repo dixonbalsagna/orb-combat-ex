@@ -513,6 +513,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/shot_dodge_check.gd'
       - name: 'Wave 1 levers (behind the trial and flee switches: the struggle start and holds, the brink computer, the contest tilt; Game Design wave1-balance-read)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/wave1_levers_check.gd'
+      - name: Box turn (building footprints as drawn after a swing; square before a turn, a rollback across one)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/box_turn_check.gd'
+      - name: Box turn, negative control (the turn ignored must fail the corner rows)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/box_turn_check.gd -- --negative-control'
       - name: 'Beam segments (behind its switch: the beam as a stream that bends, touch is damage; CI size, under 1 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/beam_segments_check.gd -- --ci'
 
