@@ -9,7 +9,8 @@ Candidate commit: ______  Planet size(s): ______  Named on: ______
 | G1 | CI green | run id, in `docs/tools/runs/<sha>/` | Tools | | | |
 | G2 | EP's local gate | `docs/ep/runs/<sha>/` | EP | | | |
 | G3 | Packed data matches the plan | `docs/tools/runs/<sha>/pck-verify.txt` | Tools | | | |
-| G4 | Flash, browser build, both modes | `tools/flash/release-pass.json` and clips | Tools, Camera, VFX | | | |
+| G4 | Flash, browser build, every mode a player can reach (RL-358) | `tools/flash/release-pass.json` and clips | Tools, Camera, VFX | | | |
+| G4-L | Locked, checked by hand (only for a one-mode G4 record; RL-359) | the three lines below, filled in this file | Legal, with Tools or QA | | | |
 | G5 | Flash measuring chain | self-test output | Tools | | | |
 | G6 | Notice before play | testers' build record (`routes`, `verify`) | Tools | | | |
 | G7 | Reduce flashing locked | testers' build record | Tools | | | |
@@ -29,5 +30,15 @@ Candidate commit: ______  Planet size(s): ______  Named on: ______
 | G21 | Flash, the testers' own desktop files | reading with file name and checksum | Tools, Camera, VFX | | | |
 | G22 | No tester file or name | screen run id, plus one local run with the names list | Tools | | | |
 | G23 | Linux program started by a person | short record (no name, no distribution) | the first Linux tester; Orb records | | | |
+
+## G4-L: what the release check cannot see (RL-359)
+
+Only when G4 is read in the locked mode alone. Same commit as the reading. Each line is "yes, seen" with who and how, or it is empty.
+
+| | Line | Who | Seen (how) |
+|---|---|---|---|
+| a | The built README and the warning screen's words say: "Reduce flashing is on and cannot be turned off in this build." | Legal | |
+| b | Nothing a person can read for this build offers or describes full effects: its README and NOTICES, the tester note, the permission page, the download page, and every screen with settings on it (start menu, match setup, Settings, pause, How to play) | Legal for the pages; Tools or QA for the screens | |
+| c | Tried on the built program with a scratch data folder: no screen offers a way to turn it off; a saved settings file that says off is ignored at the next start; the developer keys do nothing. Listed with it: any other way tried. This is what was tried, not a proof that no way exists | Tools or QA | |
 
 **Never in this folder:** a tester's name, account, report, log, clip or anything else from their PC (G22, RL-267). A second approval file, `docs/ep/approvals/restricted-itch-page.txt`, is needed before the upload (RL-272).
