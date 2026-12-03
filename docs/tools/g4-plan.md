@@ -39,7 +39,7 @@ Counts are primary / 15% lower / 2 s memory. Ticks are 60 a second. Windows with
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | rushcity | 4/4/3.5 | 4/4/4 | 4/4/3 | 311-490 F; 574-609 F; 804-885 F; 977-1077 F and D (the divider swings); 1243-1301 F | Camera |
 | ai-9 | 4/4/3 | 4.5/4.5/3.5 | 4.5/4.5/4 | 156-225 S; 602-715 F; 804-826 F; 1254-1304 D and F; 3041-3230 F (bright slope) | Camera |
-| ai-PROTAGONIST-100 | 5/5/4 | 4.5/4.5/3.5 | not yet | 3119-3303 L | VFX |
+| ai-PROTAGONIST-100 | 5/5/4 | 4.5/4.5/3.5 | no beam clash now (VFX); clip not yet read | 3119-3303 L | VFX |
 | ai-PROTAGONIST-74 | 3/4.5/3 | 3.5/3.5/1.5 | not yet | 1427-1511 F; 1560-1609 F | Camera |
 | ai-RIVAL-107 | 4.5/4.5/4 | 3.5/4.5/2 | not yet | 3540-3597 F | Camera |
 | signaturedummy RIVAL | 3.5/3.5/3.5 | 3/4/3 | 3/4/2 | 1133-1190 D and F; 2642-2685 S, then F; 3570-3633 D; 3691-3749 F (crater bands) | Camera |
@@ -70,7 +70,7 @@ Normal-mode readings taken, kept for later. **None is needed for a locked candid
 
 | Clip | Build | Reading | From | For a locked candidate |
 | :--- | :--- | :--- | :--- | :--- |
-| ai-PROTAGONIST-100-normal, the beam clash (ticks 3001-3360) | 704a169f | 4/5/4 at 960x540 (the same before and after VFX's change) | VFX | not needed for a locked candidate |
+| ai-PROTAGONIST-100-normal, the beam clash (ticks 3001-3360) | 704a169f | FAIL 4/5/4 at 960x540, 3.5/4/4 at 1024x768 | VFX | not needed for a locked candidate |
 | rushcity-normal, full clip | 913f3587 | 4/4/3, over | Tools | not needed for a locked candidate |
 
 ## Fixes, by cause
@@ -87,7 +87,7 @@ A fix must keep Orb's rules: no dissolves, fades, slow wipes, full-screen blur o
 | F | Options 1 and 2 (Camera's paper): sky-side framing, level follow | not built; small | less building in the pane at the same follow speed; not read | look gate |
 | F | calm-tones arm A, mountainside bands (Rendering) | parked | signature went 3.5 to 3 when tried; helps no city clip | look gate |
 | D | Under Reduce flashing: hold the divider's angle steady, and don't open and close the split or the cut-in again within a second (Camera) | not built | the changes these make go; not measured | look gate |
-| L | The clash rings under Reduce flashing: one set that holds, not rings re-drawn bright and dark; keep their step against the night sky small (VFX) | not built | ai-PROTAGONIST-100's only stretch | look gate |
+| L | `clash-steady` (VFX): the clash rings held steady under Reduce flashing | **ready, held** (8898c569; the EP's look gate passed). It lands only if the counting reading finds a clash stretch over the line | on today's code ai-PROTAGONIST-100 has no beam clash at all; VFX read seed 74 ticks 2651-3070 and seed 4 ticks 2861-3280 instead: 1/1/1 before and after | passed the look gate |
 | F | The pale dusk ground (World) | not proposed yet | last resort: every dusk city changes | yes |
 
 **What this adds up to:** no set of parked fixes is known to pass. S, D and L look fixable. F is 16 of 28 stretches, and **neither parked camera lever reaches most of it** (Camera, 2026-12-02): the nearest is option 0, not built. Calmer windows were tried and did not do it (Rendering, d346c3e9).
