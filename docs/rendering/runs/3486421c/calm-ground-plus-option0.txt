@@ -1,0 +1,19 @@
+# Camera's option 0 together with calm-ground-trial, on Tools' three F windows (Rendering, 2026-12-03; the EP's ask after calm-ground-trial.txt).
+# Tree: main 3486421c + calm-ground-trial.patch (51baed3c) + docs/camera/pending/reduced-pan-cap/reduced-pan-cap.patch (ebbfcb1b) + reduced-pan-cap-flight.patch
+# (14c1e2c2), both applying cleanly; data/camera/swing.json pieces.reducedPanCap and reducedPanCapFlight set true (read back from the packed build: both true).
+# Tools' grants for the two Camera parks were left out (schema and trial list only; nothing the build reads).
+# Pages with calmground=1. Tools' run-pixels, Reduce flashing, --sizes 960x540,1024x768 --all-readings, one capture at a time, below normal priority.
+
+## Each reading: primary / 15% lower / 2 s memory, at frame (tick = skip + frame).
+#   window                         960 s1           960 s2           1024 s1          1024 s2          worst
+#   rushcity skip 570, 300 ticks   2/3/1 @62        2/2/1 @62        2/3/1 @62        3/3/1 @65        3, over our 2.5 line (one reading of four)
+#   rushcity skip 880, 140 ticks   1/1.5/0.5 @85    1/1.5/0.5 @86    1/1.5/0.5 @81    1/1/0.5 @81      1 PASS
+#   ai-9 skip 600, 120 ticks       1.5/1.5/- @63    2.5/2.5/- @63    2.5/2.5/- @64    2.5/2.5/- @64    2.5 PASS
+
+## Against each alone (worst primary): main 4 / 3 / 4.5; the trial alone (calm-ground-trial.txt) 4 / 1 / 2.5; option 0 alone 2 / 3 / 4.5
+## (Camera's docs/camera/pending/reduced-flight-frame/runs/g4-pairs-both-sizes.txt, on main b22dfc09, not re-read here; main read the same there as here).
+## The pair: 3 / 1 / 2.5. It clears two of the three windows. Rushcity 570 reads 3 at 1024x768 scale 2, where option 0 alone read 2:
+## the two don't add there.
+
+## What is left in rushcity 570 at 1024x768 (frame 65, tick 635): the ridge of pale village houses against the navy sky and the divider, as with the trial
+## alone. Option 0's own cost shows too: the fleeing fighter rides near his pane's right edge.
