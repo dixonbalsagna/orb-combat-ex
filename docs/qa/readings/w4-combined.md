@@ -2,7 +2,9 @@
 
 **For:** the EP and Game Design. **Tree:** main `913f3587` (window 4; brink-close A, B and C are in it). **Before:** `wave1-window3.md` (02fc5163, the same seeds). Records: `docs/qa/runs/913f3587/w4-read/`.
 
-**How.** 576 matches, computer against computer: Easy, Medium and Hard, switches off and on, 96 a cell (seeds 1001 to 1012, 2001 to 2012, 3001 to 3012, 4001 to 4012, each in both seatings). The on set is six switches (`landmark_swing`, `beam_trial`, `grab_charge`, `ballistic_shots`, `flee_rules`, `beam_segments`); the window 3 on set was five, without the last. Then the 60-match §5c batch (seeds 1 to 60, whole ring, switches as shipped). Probe: Simulation's `onarm_probe2_make.py` (committed as `263d782d`) over QA's `wave_read.gd`. Script and rows: `docs/qa/pending/w4-read/`.
+**How.** 576 matches, computer against computer: Easy, Medium and Hard, switches off and on, 96 a cell (seeds 1001 to 1012, 2001 to 2012, 3001 to 3012, 4001 to 4012, each in both seatings). The on set is six switches (`landmark_swing`, `beam_trial`, `grab_charge`, `ballistic_shots`, `flee_rules`, `beam_segments`); the window 3 on set was five, without the last. Then the 60-match §5c batch (seeds 1 to 60, whole ring, switches as shipped, the computer at Easy). Probe: Simulation's `onarm_probe2_make.py` (committed as `263d782d`) over QA's `wave_read.gd`. Script and rows: `docs/qa/pending/w4-read/`.
+
+**Corrected 2026-12-03 (row 13).** The first §5c run left `level=easy` out of its setup, so it played at the data's level, Medium, and its column against earlier batches (all at Easy) was not like for like. The batch was run again at Easy; row 13 and read-first item 5 below are that run (`5c-rows-easy.md`; the Medium run stays as `5c-rows.md`). Rows 1 to 12 name their level in the run and are unaffected.
 
 **Validity.** Three jobs, below normal priority, while other sessions were capturing. No run is marked invalid: every figure here is a result of the deterministic sim, none is a timing, no match was ended by the wall clock, every chunk exited 0 and there were no script errors.
 
@@ -12,7 +14,7 @@
 2. **Row 7 fails in one cell with no lever.** Medium with the switches on: brink to KO **43 s** (band 45 to 90; resample 39 to 52). The pre-set is keyed to Medium off under 40, and Medium off is 53. To Game Design.
 3. **Length came down into the band, or close to it.** No match of 576 reached the 660 s cap. Medium and Hard medians are 395 to 486 s. Hard on is 486, 6 s over the band and under the 510 line, so fade lever (b) does not follow.
 4. **Spell fade is 0.** Six on-arm matches showed wear lowered inside a flee spell; all six traced to the Rally's second wind after a survived finisher.
-5. **§5c is as before window 4.** The cap and first-contact rows fail as the known fault (World's window 5 fix).
+5. **§5c reads much as before window 4.** The cap and first-contact rows fail as the known fault (World's window 5 fix); slam and its tier row fail.
 
 ## The rows
 
@@ -50,25 +52,27 @@ These are the whole of what differs between the two trees (and, on, a sixth swit
 
 **Row 12, destruction by the fight's tier (1 / 2 / 3 / 4), buildings a match.** Easy off 5.0 / 6.6 / 30.1 / 42.5, on 4.9 / 4.9 / 26.4 / 21.9; Medium off 3.8 / 5.4 / 21.2 / 41.1, on 3.6 / 4.0 / 21.0 / 41.6; Hard off 8.8 / 5.8 / 17.6 / 31.8, on 6.6 / 7.9 / 20.2 / 48.0. Easy on has the low tier 4, and fewer of its matches get there (68.8% against 85 to 98% elsewhere; the band is at least 60%). Full beam, struggle and grab rows: `table.md`.
 
-## Row 13: §5c
+## Row 13: §5c (at Easy)
 
 | Row | 45bc16b8 to 913f3587 | |
 | :--- | :--- | :--- |
-| Bounces a bounced journey (1.0 to 1.3) | 1.05 to 1.08 | PASS |
-| `5c.bounced`, tiers 3 and 4 (20 to 40%) | 27.9% | PASS |
-| Over settle's cap for the sender's tier (0) | 179 of 1,001 to 181 of 991 (tier 1 111 of 238, tier 2 70 of 200, tiers 3 and 4 none) | FAIL, known fault |
-| First contacts a ground bounce, tiers 1 and 2 (0) | 150 of 326 to 148 of 319 | FAIL, known fault |
-| Halted of ground endings (40 to 65%) | 61.3 to 63.6% [59.1, 68.0] | inside the band; the tool marks it FAIL because the interval's top passes 67 |
-| Slam (8 to 18%) | 26.5 to 25.1% | FAIL |
-| Slam, tiers 3-4 at least tiers 1-2 | 22.7% against 27.3% | FAIL |
+| Bounces a bounced journey (1.0 to 1.3) | 1.05 to 1.04 | PASS |
+| `5c.bounced`, tiers 3 and 4 (20 to 40%) | 26.9% [19.7, 34.1] | PASS |
+| Over settle's cap for the sender's tier (0) | 179 of 1,001 to 205 of 1,067 (tier 1 132 of 266, tier 2 73 of 194, tiers 3 and 4 none) | FAIL, known fault |
+| First contacts a ground bounce, tiers 1 and 2 (0) | 150 of 326 to 176 of 345 | FAIL, known fault |
+| Halted of ground endings (40 to 65%) | 61.3 to 60.2% [54.4, 66.0] | PASS |
+| Slam (8 to 18%) | 26.5 to 28.0% [23.1, 32.8] | FAIL |
+| Slam, tiers 3-4 at least tiers 1-2 | 26.9% (n=182) against 29.2% (n=154) | FAIL |
+| Journeys with a seen tumble (30 to 60%) | 53.4 to 57.4% [49.0, 65.4] | inside the band; the tool marks it FAIL because the interval's top passes 62 |
 
-By tier 1 / 2 / 3 / 4: slam 30.1 / 24.0 / 24.8 / 20.0%; halted of ground endings 64.9 / 68.0 / 61.5 / 55.8%. Slam and halted are read again after World's cap fix, before any lever moves. Already failing on 45bc16b8 and still failing: against a wall 0.6% (5 to 15), caught 9.4% (15 to 30), flights off a crater lip 0.13 a minute (0.4 to 2.5), off any terrain 0.17 (1.5 to 5).
+By tier 1 / 2 / 3 / 4: slam 31.9 / 25.4 / 29.7 / 23.5%; halted of ground endings 64.6 / 68.0 / 53.8 / 53.1%. Slam and halted are read again after World's cap fix, before any lever moves. Already failing on 45bc16b8 and still failing: against a wall 1.2% (5 to 15), caught 8.0% (15 to 30), flights off a crater lip 0.14 a minute (0.4 to 2.5), off any terrain 0.22 (1.5 to 5).
 
 ## Also seen (not among the 13 rows)
 
 - **Winded.** Worst single match, on: Easy 32.4% of the match winded, Medium 28.8%, Hard 12.7% (band: at most 15%). Fighter-matches over 15%: Easy 7 of 192, Medium 3, Hard none (window 3: 0, 5, 0).
 - **If L4 goes back to 275** every cell gets longer. Hard on is at 486 now, so it needs reading against 510 again.
-- **The whole §5c batch** has rows outside §5c that passed in the last full batch (`cf909e93`, 14 November) and fail now, the zip price and timing rows among them (3,139 of 3,154 off the table; there were 49 zips then). Many things landed in between and none of it is traced to window 4. Not part of this read.
+- **Winded by role** (Game Design recast the row): all 10 over 15% were fleers, none a chaser (`winded-by-role.md`).
+- **Rows outside §5c** that passed in the 14 November batch and fail now are sorted in `batch-regressions-2026-12-03.md`.
 
 ## Not read
 

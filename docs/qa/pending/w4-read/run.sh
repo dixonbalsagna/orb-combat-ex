@@ -89,7 +89,8 @@ wave() { # 576 matches: 3 levels x off/on x 96 (seeds 1001-1012 .. 4001-4012, ea
 
 fivec() { # the §5c batch on the off copy (60 matches, one at a time, about 40 minutes when last run)
   mkdir -p "$W/5c"
-  (cd "$W/off" && ORB_RUN_DATA="$(win "$W/orb-run-data-off")" QA_PLANET="gen=3;planets=3,7,11,13,17,19,23,25,37,31;touches=0,1,2,3;cols=4800" \
+  # level=easy is the batch's level (docs/qa/readings/a-code-02-shipped-batch.md); without it the data's own level, Medium, is played
+  (cd "$W/off" && ORB_RUN_DATA="$(win "$W/orb-run-data-off")" QA_PLANET="gen=3;planets=3,7,11,13,17,19,23,25,37,31;touches=0,1,2,3;cols=4800;level=easy" \
     node qa/godot/run-arm.js --count=60 --jobs=1 --out="$(win "$W/5c/records.json")" --md="$(win "$W/5c/rows.md")") || die "5c"
 }
 
