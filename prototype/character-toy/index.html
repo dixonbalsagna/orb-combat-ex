@@ -92,7 +92,8 @@
   .box { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:10px; }
   .box > header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
   #fightNote { display:none; border:1px solid var(--line); border-left:3px solid var(--camp); border-radius:8px; background:var(--panel); padding:8px 12px; }
-  #mapNote, #arenaCap { position:absolute; left:8px; right:8px; bottom:8px; font-size:13px; color:#fff; background:rgba(10,13,20,.78); border:1px solid var(--line); padding:4px 10px; border-radius:4px; }
+  #mapNote.top { bottom:auto; top:8px; }
+  #mapNote, #arenaCap { pointer-events:none; position:absolute; left:8px; right:8px; bottom:8px; font-size:13px; color:#fff; background:rgba(10,13,20,.78); border:1px solid var(--line); padding:4px 10px; border-radius:4px; }
   .node { cursor:default; } .node.go { cursor:pointer; }
   .node circle, .node rect { fill:#1b2231; stroke:#3a455c; stroke-width:2; }
   .node.go circle, .node.go rect { stroke:var(--acc); fill:#22344d; }
@@ -161,6 +162,7 @@
   <h1 id="hTitle">How to play</h1>
   <ol>
     <li><b>Campaign:</b> click a lit place on the map. Win a fight for a choice of cards; a place teaches three cards. Point at a card to see it on your fighter, then press Take.</li>
+    <li><b>Opponents:</b> a fight on the map names the kind of opponent. Each kind has one track that is worth half again against it and one that is worth half (a quarter more and a quarter less against the boss), so what you build, and how you choose to end the fight, changes your chance. Point at a fight to see. After a fight, "Watch it" plays it back.</li>
     <li><b>Coins:</b> fights pay coins, more for a harder fight. At a place the first "Dismiss all three" is free, then it costs coins; coins also buy a fourth card, or a part back from the shelf. Only 10 coins go on into the next playthrough.</li>
     <li><b>The rival</b> (R on the map, from the second playthrough): beat it and it comes back with an answer to the track you lean on most. Change your build and its answer misses.</li>
     <li><b>Transformations:</b> from the second playthrough the Dojo can open level 1. Each level then has a small tree: a Look, a Size and a Perk branch, one a Dojo visit.</li>
@@ -879,7 +881,7 @@
     "titles": [{"id":"title_none","name":"No title"},{"id":"title_newcomer","name":"the Newcomer"},{"id":"title_wanderer","name":"the Wanderer"},{"id":"title_quiet","name":"the Quiet One"},{"id":"title_unbowed","name":"the Unbowed"},{"id":"title_boss","name":"Boss-Breaker"},{"id":"title_rival","name":"the Rival's Answer"},{"id":"title_thrice","name":"Thrice-Changed"},{"id":"title_keeper","name":"Keeper of the Tree"},{"id":"title_champion","name":"Champion of the Route"}]
   },
   "campaign": {
-    "note": "A simple simulated route for the toy. A fight is settled by one seeded roll from the fighter's build spend against the node's number; nothing here is the game's fight.",
+    "note": "A simple simulated route for the toy. A fight is settled by one seeded roll from the fighter's build spend, weighed by the kind of opponent, against the node's number; nothing here is the game's fight.",
     "middleColumns": 3, "maxPlaythrough": 9999,
     "patterns": [["fight","dojo","temple"],["lab","fight","dojo"],["temple","lab","fight"],["fight","temple","lab"],["dojo","fight","fight"],["fight","lab","temple"],["temple","fight","dojo"]],
     "fights": ["Harbour brawl","Ridge duel","Sky ambush","Outskirts chase","Canopy skirmish","Dune standoff","Seawall clash","Old road meeting"],
@@ -896,6 +898,18 @@
       "counters": {"style":"it reads your leanings and blocks what you press most","grabs":"a grab break","special":"it clears mines and traps, and sidesteps thrown shots","signature":"it dodges your signature's kind","finisherEnergy":"it braces for your energy finisher","finisherMelee":"it braces for your melee finisher"}
     },
     "foe": {"base": 12, "col": 2, "play": 4, "playCap": 8, "boss": 3}, "levelWorth": 3, "spread": 30, "pMin": 0.15, "pMax": 0.95,
+    "kinds": {
+      "note": "First values, with Game Design's two changes of 2026-12-03: the boss is milder ('boss': a quarter more and a quarter less), because it is the one fight a route cannot avoid, and the middle fights of every playthrough's map offer at least two different kinds (the boss does not count toward the two; a single path may hold none). The boss's kind is drawn first, from the seed and the playthrough alone, never from the build; only the rival reads the build. Every fight in a middle column and the boss is against a kind of opponent, shown on the map before the player goes there; the first mission is a plain fight, and the rival has its answers instead. Against a kind, the points spent on its 'soft' track are worth 'softBy' more and those on its 'hard' track 'hardBy' less. A finisher's side counts only when the player ends the fight with that finisher; a plain last hit is always neutral. Kinds are drawn from a small stream of their own, so a seed's route and cards are what they were without them.",
+      "softBy": 0.5, "hardBy": 0.5, "boss": {"softBy": 0.25, "hardBy": 0.25},
+      "list": [
+        {"id":"kind_shell","name":"The Shell","line":"A guard that never drops","hard":"style","soft":"grabs"},
+        {"id":"kind_slip","name":"The Slip","line":"Never where you reach","hard":"grabs","soft":"special"},
+        {"id":"kind_crowder","name":"The Crowder","line":"On top of you from the first second","hard":"special","soft":"style"},
+        {"id":"kind_marksman","name":"The Marksman","line":"Answers a beam with a beam","hard":"signature","soft":"finisherMelee"},
+        {"id":"kind_anvil","name":"The Anvil","line":"Too heavy to throw down","hard":"finisherMelee","soft":"finisherEnergy"},
+        {"id":"kind_bulwark","name":"The Bulwark","line":"Braces behind a wall of its own energy","hard":"finisherEnergy","soft":"signature"}
+      ]
+    },
     "feat": "Two candidate feats to weigh. Either way level 1 is never offered on a first playthrough.",
     "featRules": [{"id":"boss","name":"Beat the boss"},{"id":"brink","name":"Beat the boss, and win a fight from the brink"}],
     "brink": {"base": 0.08, "slope": 0.5, "note": "The chance that a won fight was won from the brink: base, plus slope times the chance the fight had of being lost. A stand-in for a comeback."}
@@ -1706,7 +1720,90 @@ const ENGINE = function (CAT, TOY) {
   }
   const placeName = (tag) => (known(TOY.venues, tag) ? byId(TOY.venues, tag).name : tag === 'boss' ? CP.boss : 'A fight');
 
-  // --- The campaign: a small branching route from a first mission to a boss. A fight is one seeded roll, nothing more. ---
+  // --- The campaign: a small branching route from a first mission to a boss. A fight is one seeded roll, weighed by what the fighter has built and by the kind of opponent. ---
+  // Kinds of opponent: each has one track that works well on it and one it shrugs off. A finisher's side counts only when the player ends the fight with that finisher.
+  const KINDS = CP.kinds, ENDTRACK = { finisherEnergy: 'energy', finisherMelee: 'melee' }, MIDTRACKS = BUILD.filter((tid) => !ENDTRACK[tid]);
+  const kindOf = (nd) => (nd && typeof nd.kind === 'string' && known(KINDS.list, nd.kind) ? byId(KINDS.list, nd.kind) : null);
+  const sideOn = (tid, ending) => !ENDTRACK[tid] || ENDTRACK[tid] === ending;
+  function kindSwing(f, nd, ending) {      // what the kind adds to and takes from the fighter's number
+    const k = kindOf(nd); if (!k) return { soft: 0, hard: 0, sum: 0 };
+    const by = nd.type === 'boss' ? KINDS.boss : KINDS;      // the boss is milder: it is the one fight a route cannot avoid (Game Design)
+    const soft = sideOn(k.soft, ending) ? by.softBy * costOf(f, k.soft) : 0, hard = sideOn(k.hard, ending) ? by.hardBy * costOf(f, k.hard) : 0;
+    return { soft, hard, sum: soft - hard };
+  }
+  const sideWords = (tid) => low(T[tid].name) + (ENDTRACK[tid] ? ' (only if you end the fight with it)' : '');
+  const kindWords = (k, boss) => `${k.name}: ${low(k.line)}. Worth ${boss ? 'a quarter more' : 'half again'} against it: your ${sideWords(k.soft)}. Worth ${boss ? 'a quarter less' : 'half'}: your ${sideWords(k.hard)}`;
+  const endSay = (id) => (id === 'energy' || id === 'melee' ? 'your ' : '') + low(byId(TOY.endings, id).name);
+  function kindStream(run) { const me = { rng: 1, draws: 0 }; let h = 2166136261; for (const ch of `kinds:${run.seed}:${run.playthrough}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; me.rng = h || 1; const R = () => draw(me); R(); R(); return R; }
+  function chanceAt(S, id, ending) {      // the chance a fight would have now, without rolling anything
+    const nd = nodeOf(S.run, id); if (!nd || (nd.type !== 'fight' && nd.type !== 'boss')) return null;
+    const end = byId(TOY.endings, ending).id, rw = nd.rival ? rivalWords(S) : null, live = rw ? rw.live : 0, swing = kindSwing(S.fighter, nd, end);
+    const p = clamp(0.5 + (strengthOf(S) + swing.sum - nd.foe - RIV.bite * live) / CP.spread, nd.rival ? RIV.pMin : CP.pMin, CP.pMax);
+    return { p, odds: Math.round(p * 100), rw, live, swing, ending: end };
+  }
+  // The fight told in a few beats, from the roll already made. Nothing here draws from the run's stream. A beat is a kind of beat, a track
+  // (or the ending), and the ids of the parts it names, so a saved file can say it again.
+  const TALE = ['through', 'stopped', 'traded', 'landed', 'short', 'brink', 'end', 'endThrough', 'endBraced', 'fell'];
+  const HOLDS = T.grabs.slots.find((s) => s.id === 'hold').parts;
+  function partIds(f, tid, n) {
+    const pk = f.build.picks;
+    if (tid === 'style') { const b = styleBlows(pk.style, 5)[n % 5]; return [b.path, b.limb]; }
+    if (tid === 'grabs') return pk.grabs.length ? [pk.grabs[n % pk.grabs.length].hold] : [];
+    if (tid === 'special') return [pk.special.base];
+    return [pk[tid].frame];
+  }
+  function partWords(tid, ids) {
+    const g = T.style.groups, a = ids[0], b = ids[1];
+    if (tid === 'style') return known(g[1].items, a) && known(g[0].items, b) ? `${byId(g[1].items, a).one} ${low(byId(g[0].items, b).name)}` : 'blows';
+    if (tid === 'grabs') return known(HOLDS, a) ? low(byId(HOLDS, a).name) : 'grab';
+    if (tid === 'special') return known(T.special.bases, a) ? low(byId(T.special.bases, a).name) : low(T.special.name);
+    return FRAMED.includes(tid) && known(T[tid].frames, a) ? low(byId(T[tid].frames, a).name) : FRAMED.includes(tid) ? low(T[tid].name) : 'move';
+  }
+  function tellFight(S, nd, ending, won, brink, skip) {      // skip: tracks the rival has a live answer to, which the tale does not praise
+    const f = S.fighter, k = kindOf(nd), sw = kindSwing(f, nd, ending), tale = [], used = [];
+    const say = (kind, tid) => { tale.push([kind, tid].concat(partIds(f, tid, nd.col + tale.length))); used.push(tid); };
+    const sides = [];      // the kind's two sides, the bigger first; a finisher's side is told with the ending
+    if (k && sw.soft > 0 && !ENDTRACK[k.soft]) sides.push(['through', k.soft, sw.soft]);
+    if (k && sw.hard > 0 && !ENDTRACK[k.hard]) sides.push(['stopped', k.hard, sw.hard]);
+    sides.sort((a, b) => b[2] - a[2]); for (const s of sides) say(s[0], s[1]);
+    if (!k) say('traded', 'style');
+    if (tale.length < 2) { const rest = MIDTRACKS.filter((tid) => !used.includes(tid) && !(skip || []).includes(tid) && costOf(f, tid) > 0).sort((a, b) => costOf(f, b) / budgetOf(b) - costOf(f, a) / budgetOf(a)); if (rest.length) say(won ? 'landed' : 'short', rest[0]); }
+    if (!won && k && ENDTRACK[k.hard] === ending && sw.hard > 0) say('stopped', k.hard);
+    if (brink) tale.push(['brink', '']);
+    if (!won) { tale.push(['fell', '']); return tale; }
+    const tid = ending === 'energy' ? 'finisherEnergy' : ending === 'melee' ? 'finisherMelee' : null;
+    tale.push([!tid || !k ? 'end' : k.soft === tid && sw.soft > 0 ? 'endThrough' : k.hard === tid && sw.hard > 0 ? 'endBraced' : 'end', ending].concat(tid ? partIds(f, tid, 0) : []));
+    return tale;
+  }
+  function taleWords(step) {
+    const k = kindOf(step), opp = k ? low(k.name) : step.rival ? low(RIV.name) : step.type === 'boss' ? low(CP.boss) : 'your opponent', Opp = opp.charAt(0).toUpperCase() + opp.slice(1);
+    return (step.tale || []).map((b) => {
+      const kind = b[0], tid = b[1], ids = b.slice(2), part = BUILD.includes(tid) ? partWords(tid, ids) : '';
+      const ft = tid === 'energy' ? 'finisherEnergy' : tid === 'melee' ? 'finisherMelee' : null, endW = ft ? `${endSay(tid)}, the ${partWords(ft, ids)}` : endSay('plain');
+      return kind === 'through' ? (step.result === 'lost' ? `Your ${part} landed clean` : `Your ${part} got through: ${opp} has no answer`) : kind === 'stopped' ? `${Opp} shrugged off your ${part}` : kind === 'traded' ? `You traded blows: ${part}` : kind === 'landed' ? `Your ${part} landed clean`
+        : kind === 'short' ? `Your ${part} ${tid === 'style' ? 'were' : 'was'} not enough` : kind === 'brink' ? 'Nearly beaten, you won it from the brink' : kind === 'fell' ? `${Opp} put you on the ground. You get up`
+        : kind === 'endThrough' ? `You ended it with ${endW}: ${opp} has no answer` : kind === 'endBraced' ? `You ended it with ${endW}, though ${opp} was braced for it` : `You ended it with ${endW}`;
+    });
+  }
+  function readTale(t, o) {      // a file's tale is kept whole or not at all: each beat's word, track and ids must fit each other, and the tale must end as the fight did
+    if (!Array.isArray(t) || t.length < 2 || t.length > 4) return null;
+    const g = T.style.groups, out = [];
+    const idsOk = (tid, ids) => (tid === 'style' ? ids.length === 2 && known(g[1].items, ids[0]) && known(g[0].items, ids[1]) : tid === 'grabs' ? ids.length === 0 || (ids.length === 1 && known(HOLDS, ids[0])) : tid === 'special' ? ids.length === 1 && known(T.special.bases, ids[0]) : ids.length === 1 && known(T[tid].frames, ids[0]));
+    for (let i = 0; i < t.length; i++) { const b = t[i]; if (!Array.isArray(b) || b.length < 2 || b.length > 4 || !b.every((x) => typeof x === 'string')) return null;
+      const kind = b[0], tid = b[1], ids = b.slice(2), last = i === t.length - 1;
+      if (kind === 'fell') { if (!last || o.result !== 'lost' || tid !== '' || ids.length) return null; }
+      else if (kind === 'end' || kind === 'endThrough' || kind === 'endBraced') { if (!last || o.result !== 'won' || tid !== o.ending || (tid === 'plain' ? ids.length > 0 || kind !== 'end' : !idsOk(tid === 'energy' ? 'finisherEnergy' : 'finisherMelee', ids))) return null; }
+      else if (last) return null;
+      else if (kind === 'brink') { if (!o.brink || tid !== '' || ids.length || out.some((x) => x[0] === 'brink')) return null; }
+      else if (kind === 'traded') { if (tid !== 'style' || !idsOk(tid, ids)) return null; }
+      else if (kind === 'stopped') { if (!BUILD.includes(tid) || !idsOk(tid, ids)) return null; }
+      else if (kind === 'through' || kind === 'landed' || kind === 'short') { if (!MIDTRACKS.includes(tid) || !idsOk(tid, ids) || (kind === 'landed' && o.result !== 'won') || (kind === 'short' && o.result !== 'lost')) return null; }
+      else return null;
+      out.push(b.slice()); }
+    return out;
+  }
+  const NAMES = [CP.first, CP.boss, RIV.name].concat(CP.fights, TOY.venues.map((v) => v.name));      // a place's name in a file is one of the toy's own, or it is given one
+  const nameFor = (x, type) => (NAMES.includes(x) ? x : type === 'boss' ? CP.boss : known(TOY.venues, type) ? byId(TOY.venues, type).name : 'A fight');
   function newMap(run) {
     const R = () => draw(run), cols = [], mk = (col, row, type) => {
       const nd = { id: `p${run.playthrough}c${col}r${row}`, col, row, type };
@@ -1718,6 +1815,9 @@ const ENGINE = function (CAT, TOY) {
     for (let c = 1; c <= CP.middleColumns; c++) cols.push(one(R, CP.patterns).map((type, row) => mk(c, row, type)));
     cols.push([mk(CP.middleColumns + 1, 1, 'boss')]);
     if (run.playthrough >= RIV.from) { const nd = one(R, cols.slice(1, -1).flat().filter((x) => x.type === 'fight')); nd.rival = true; nd.name = RIV.name; }      // one fight in the middle is the rival's
+    const K = kindStream(run), got = []; cols[cols.length - 1][0].kind = one(K, KINDS.list).id;      // the boss's kind is drawn first, from the seed and the playthrough alone: never from the build, nor from the route
+    for (const nd of cols.flat()) if (nd.type === 'fight' && nd.col > 0) { const kd = one(K, KINDS.list).id; if (!nd.rival) { nd.kind = kd; got.push(nd); } }      // the first mission is a plain fight, and the rival has its answers instead
+    if (KINDS.list.length > 1 && got.length > 1 && got.every((nd) => nd.kind === got[0].kind)) got[got.length - 1].kind = one(K, KINDS.list.filter((k) => k.id !== got[0].kind)).id;      // the middle fights of a playthrough's map offer at least two different kinds; the boss does not count toward the two (Game Design)
     return { cols, at: null, col: -1, steps: [] };
   }
   const nodeOf = (run, id) => run.map.cols.flat().find((x) => x.id === id) || null;
@@ -1729,11 +1829,13 @@ const ENGINE = function (CAT, TOY) {
   }
   const trackNames = (list) => list.filter((x) => x !== 'formLevel').map((x) => low(T[x].name)).join(', ');
   const answerWords = (g) => `${low(g.name)}${g.n > 1 ? `, ${g.n} answers` : ''} (${g.text}; ${g.n > 1 ? (g.live ? 'they bite now' : 'they miss now') : (g.live ? 'it bites now' : 'it misses now')})`;
-  function nodeWords(run, id, f) {   // what a place on the route may give, for the preview (the fighter is needed for the rival's words)
+  function nodeWords(run, id, f, ending) {   // what a place on the route may give, for the preview (the fighter is needed for the rival's words and the chance)
     const nd = nodeOf(run, id); if (!nd) return '';
-    if (nd.type === 'boss') return `${nd.name}: win it for a choice of three cards from any track, and the feat. Then the next playthrough starts`;
-    if (nd.rival) { const rw = f ? rivalWords({ run, fighter: f }) : { groups: [] }; return `${nd.name}: the one who keeps coming back. ${rw.groups.length ? 'It has learned: ' + rw.groups.map(answerWords).join('; ') : 'It has learned nothing yet'}. Win for ${PURSE.rival} coins (${PURSE.brink} more from the brink) and a choice of two cards`; }
-    if (nd.type === 'fight') return `${nd.name}: a fight. Win it for coins (more for a harder fight) and a choice of two cards for your ${low(T[nd.reward].name)}`;
+    const k = kindOf(nd), ch = f && nd.col > run.map.col ? chanceAt({ run, fighter: f }, id, ending) : null;      // only for a fight in a column still ahead
+    const odds = ch ? `. Your chance now: ${ch.odds} in 100` + (k && (ENDTRACK[k.soft] || ENDTRACK[k.hard]) ? `, ending with ${endSay(ch.ending)}` : '') : '';
+    if (nd.type === 'boss') return `${nd.name}: win it for a choice of three cards from any track, and the feat. Then the next playthrough starts` + (k ? `. This time it is ${low(kindWords(k, true))}` : '') + odds;
+    if (nd.rival) { const rw = f ? rivalWords({ run, fighter: f }) : { groups: [] }; return `${nd.name}: the one who keeps coming back. ${rw.groups.length ? 'It has learned: ' + rw.groups.map(answerWords).join('; ') : 'It has learned nothing yet'}. Win for ${PURSE.rival} coins (${PURSE.brink} more from the brink) and a choice of two cards` + odds; }
+    if (nd.type === 'fight') return `${nd.name}: a fight. Win it for coins (more for a harder fight) and a choice of two cards for your ${low(T[nd.reward].name)}` + (k ? `. It is against ${low(kindWords(k))}` : '') + odds;
     const v = byId(TOY.venues, nd.type); return `${v.name} (${v.place}): three cards from ${trackNames(v.tracks.filter((x) => (x !== 'formLooks' || run.looks.some((on, i) => on && i < run.level)) && x !== 'size'))}` + (v.tracks.includes('formLevel') && run.level > 0 ? ', one of them a branch of a transformation level\'s tree while any is left' : '') + (v.wildcard ? ', and a wildcard' : '') + (v.tracks.includes('formLevel') && canUnlock(run) ? '. It will offer the next transformation level' : '');
   }
   const strengthOf = (S) => spendOf(S.fighter) + CP.levelWorth * S.run.level + perksOf(S.fighter).filter((q) => q.level <= S.run.level).length * TREE.perk.worth;
@@ -1745,21 +1847,23 @@ const ENGINE = function (CAT, TOY) {
     const run = S.run, m = run.map, nd = nodeOf(run, id), R = () => draw(run); if (!nd || !reachable(run).includes(id)) return null;
     m.at = id; m.col = nd.col; const step = { id: nd.id, col: nd.col, type: nd.type, name: nd.name || byId(TOY.venues, nd.type).name, result: 'visited', took: null, closed: false, rng: run.rng, draws: run.draws }; m.steps.push(step);
     if (nd.type !== 'fight' && nd.type !== 'boss') return { node: nd, fight: null, cards: offer(S, nd.type) };
-    const rw = nd.rival ? rivalWords(S) : null, live = rw ? rw.live : 0;      // the rival's answers make it harder only while they still fit the build
-    const p = clamp(0.5 + (strengthOf(S) - nd.foe - RIV.bite * live) / CP.spread, nd.rival ? RIV.pMin : CP.pMin, CP.pMax), won = R() < p, odds = Math.round(p * 100);
-    step.result = won ? 'won' : 'lost'; step.odds = odds; step.ending = byId(TOY.endings, ending).id; if (nd.rival) { step.rival = true; step.live = live; }
+    step.was = [run.feat, run.bossWon, run.brinkWon, run.unlocked.length];      // how things stood before the fight, for a save that steps back
+    const ch = chanceAt(S, id, ending), rw = ch.rw, live = ch.live;      // the rival's answers make it harder only while they still fit the build; a kind weighs two tracks
+    const p = ch.p, won = R() < p, odds = ch.odds, k = kindOf(nd);
+    step.result = won ? 'won' : 'lost'; step.odds = odds; step.ending = ch.ending; if (nd.rival) { step.rival = true; step.live = live; } if (k) step.kind = k.id;
     const brink = won && R() < CP.brink.base + CP.brink.slope * (1 - p);      // a win that was a comeback
     if (brink) { step.brink = true; run.brinkWon = true; } if (won && nd.type === 'boss') run.bossWon = true; syncFeat(run); earn(S);
     step.coins = coinsFor(nd, won, odds, brink); run.coins += step.coins;
-    const end = byId(TOY.endings, ending), text = won ? `${nd.name}: your chance was ${odds} in 100. You ended it with ${end.text ? '' : 'your '}${low(end.name)}${brink ? '. You won it from the brink' : ''}` : `${nd.name}: your chance was ${odds} in 100. No reward, and ${nd.type === 'boss' ? 'the playthrough ends here' : 'the route goes on'}`;
+    step.tale = tellFight(S, nd, step.ending, won, brink, rw ? rw.counters.filter((c) => c.live).map((c) => c.track) : []);
+    const text = `${nd.name}${k ? (nd.type === 'boss' ? ', this time ' : ', against ') + low(k.name) : ''}: your chance was ${odds} in 100. ` + taleWords(step).join('. ') + (won ? '' : `. No reward, and ${nd.type === 'boss' ? 'the playthrough ends here' : 'the route goes on'}`);
     const answer = rw && live ? rw.counters.filter((c) => c.live).pop().track : null;      // beating the rival pays with a card from the track it had countered: an answer to its answer
     const cards = !won ? [] : nd.type === 'boss' ? deal(S, 'boss', TOY.wildTracks, 3) : deal(S, 'fight', [answer || nd.reward], 2);
     const more = (rw ? (live ? ` It had ${live} answer${live === 1 ? '' : 's'} to your ${rw.said}, which made it harder` : rw.counters.length ? ' Its answers missed: your build has moved on' : ' It knew nothing about you yet') + '.' : '') + ` ${step.coins} coin${step.coins === 1 ? '' : 's'}`;
-    return { node: nd, fight: { won, text: text + '.' + more, coins: step.coins }, cards };
+    return { node: nd, fight: { won, text: text + '.' + more, coins: step.coins, tale: step.tale }, cards };
   }
   function finish(S, took) {         // leave the node. After the boss the playthrough is written to the history and the next one starts
     const run = S.run, m = run.map, step = m.steps[m.steps.length - 1]; if (!step || step.closed) return null;
-    step.took = took || null; step.closed = true; delete step.rng; delete step.draws; delete step.spent;
+    step.took = took || null; step.closed = true; delete step.rng; delete step.draws; delete step.spent; delete step.was;
     if (m.col < m.cols.length - 1) return null;
     const won = step.result === 'won', spend = {}; BUILD.forEach((tid) => { spend[tid] = costOf(S.fighter, tid); });
     const rs = m.steps.find((x) => x.rival) || null;
@@ -1926,10 +2030,12 @@ const ENGINE = function (CAT, TOY) {
   const TYPES = ['fight', 'boss'].concat(TOY.venues.map((v) => v.id));
   function readSteps(list) {
     if (!Array.isArray(list)) return [];
-    return list.slice(0, 12).filter((x) => x && typeof x === 'object').map((x) => { const o = { id: String(x.id || '').slice(0, 24), col: whole(x.col) ? x.col : 0, type: TYPES.includes(x.type) ? x.type : 'fight', name: String(x.name || '').slice(0, 60), result: ['won', 'lost', 'visited'].includes(x.result) ? x.result : 'visited', took: x.took ? String(x.took).slice(0, 120) : null, closed: !!x.closed };
+    return list.slice(0, 12).filter((x) => x && typeof x === 'object').map((x) => { const o = { id: String(x.id || '').slice(0, 24), col: whole(x.col) ? x.col : 0, type: TYPES.includes(x.type) ? x.type : 'fight', name: nameFor(x.name, TYPES.includes(x.type) ? x.type : 'fight'), result: ['won', 'lost', 'visited'].includes(x.result) ? x.result : 'visited', took: x.took ? String(x.took).slice(0, 120) : null, closed: !!x.closed };
       if (whole(x.odds)) o.odds = x.odds; if (known(TOY.endings, x.ending)) o.ending = x.ending; if (x.brink === true) o.brink = true;
       if (x.rival === true) { o.rival = true; o.live = whole(x.live) ? clamp(x.live, 0, RIV.keep) : 0; } if (whole(x.coins)) o.coins = clamp(x.coins, 0, 99); if (whole(x.dismissed)) o.dismissed = clamp(x.dismissed, 0, 999); if (x.fourth === true) o.fourth = true;
-      if (!o.closed) { if (whole(x.rng) && x.rng > 0 && whole(x.draws) && x.draws >= 0) { o.rng = x.rng >>> 0; o.draws = x.draws; } if (whole(x.spent)) o.spent = clamp(x.spent, 0, 999); } return o; });
+      if (o.result !== 'visited' && (o.type === 'fight' || o.type === 'boss')) { if (!o.rival && (o.type === 'boss' || o.col > 0) && known(KINDS.list, x.kind)) o.kind = x.kind; const tl = readTale(x.tale, o); if (tl) o.tale = tl; }      // the kind of opponent, where a kind can be, and the fight's beats: ids only, checked as a whole
+      if (!o.closed) { if (whole(x.rng) && x.rng > 0 && whole(x.draws) && x.draws >= 0) { o.rng = x.rng >>> 0; o.draws = x.draws; } if (whole(x.spent)) o.spent = clamp(x.spent, 0, 999);
+        if (Array.isArray(x.was) && x.was.length === 4 && x.was.slice(0, 3).every((b) => typeof b === 'boolean') && whole(x.was[3]) && x.was[3] >= 0) o.was = x.was.slice(); } return o; });
   }
   function readMap(m, run) {         // a loaded route is checked piece by piece; anything odd and a fresh one is drawn
     try {
@@ -1937,17 +2043,19 @@ const ENGINE = function (CAT, TOY) {
       const cols = m.cols.map((col, c) => { if (!Array.isArray(col) || !col.length || col.length > 3) throw 0; return col.map((x, i) => {
         if (!x || !TYPES.includes(x.type) || x.col !== c || !whole(x.row) || x.row < 0 || x.row > 2 || typeof x.id !== 'string') throw 0;
         const nd = { id: x.id.slice(0, 24), col: c, row: x.row, type: x.type };
-        if (x.type === 'fight') { if (!CP.fightRewards.includes(x.reward) || !whole(x.foe)) throw 0; nd.name = String(x.name).slice(0, 60); nd.reward = x.reward; nd.foe = x.foe; if (x.rival === true) nd.rival = true; }
-        if (x.type === 'boss') { if (!whole(x.foe)) throw 0; nd.name = String(x.name).slice(0, 60); nd.foe = x.foe; }
+        if (x.type === 'fight') { if (!CP.fightRewards.includes(x.reward) || !whole(x.foe)) throw 0; nd.name = nameFor(x.name, 'fight'); nd.reward = x.reward; nd.foe = x.foe; if (x.rival === true) nd.rival = true; else if (c > 0 && known(KINDS.list, x.kind)) nd.kind = x.kind; }
+        if (x.type === 'boss') { if (!whole(x.foe)) throw 0; nd.name = CP.boss; nd.foe = x.foe; if (known(KINDS.list, x.kind)) nd.kind = x.kind; }
         return nd; }); });
-      if (cols[0].length !== 1 || cols[cols.length - 1].length !== 1 || cols[cols.length - 1][0].type !== 'boss' || new Set(cols.flat().map((x) => x.id)).size !== cols.flat().length) return null;
+      if (cols[0].length !== 1 || cols[0][0].type !== 'fight' || cols[cols.length - 1].length !== 1 || cols[cols.length - 1][0].type !== 'boss' || new Set(cols.flat().map((x) => x.id)).size !== cols.flat().length) return null;
       for (let c = 0; c < cols.length - 1; c++) if (!cols[c].every((a) => cols[c + 1].some((b) => linked(a, b)))) return null;      // every place must lead somewhere
       if (cols.flat().filter((x) => x.rival).length > 1 || cols[0][0].rival) return null;      // one rival at most, and never the first mission
       const out = { cols, at: null, col: -1, steps: readSteps(m.steps) };
+      for (const s of out.steps) { const nd = cols.flat().find((x) => x.id === s.id); if (nd && nd.kind && s.result !== 'visited') s.kind = nd.kind; else delete s.kind; }      // a step on this route is against the kind its place holds, whatever the file says
       if (whole(m.col) && m.col >= 0 && m.col < cols.length && cols[m.col].some((x) => x.id === m.at) && out.steps.length === m.col + 1) { out.at = m.at; out.col = m.col; } else out.steps = [];
       const open = out.steps[out.steps.length - 1];
       if (open && !open.closed) {      // saved while standing on a node with its cards open: step back, so the node is entered again
         run.coins = clamp(run.coins - (open.coins || 0) + (open.spent || 0), 0, 999);      // the node will be entered again: a fight's coins are handed back, and so is what a place's dismisses and fourth card cost
+        if (open.was) { run.feat = open.was[0]; run.bossWon = open.was[1]; run.brinkWon = open.was[2]; run.unlocked = run.unlocked.slice(0, open.was[3]); }      // and what the fight earned is handed back with its coins: fought again under another ending, it may come out differently
         if (open.rng) { run.rng = open.rng; run.draws = open.draws; }      // and the stream goes back to where it stood, so the same fight is rolled and the same cards are dealt
         out.steps.pop(); const prev = out.steps[out.steps.length - 1];
         if (prev && cols[prev.col] && cols[prev.col].some((x) => x.id === prev.id)) { out.col = prev.col; out.at = prev.id; } else { out.steps = []; out.col = -1; out.at = null; }
@@ -1981,6 +2089,7 @@ const ENGINE = function (CAT, TOY) {
       readLook(f, obj.look); f.build = build; deriveBeam(f); notes.push(...mended);
       run.shelf = readShelf(t.shelf);
       const map = readMap(t.map, run); if (map) run.map = map; else { run.map = newMap(run); if (t.map) notes.push('The route could not be read, so a new one was drawn'); }
+      if (map && !map.cols.flat().some((nd) => nd.kind)) notes.push('This file is from before opponents came in kinds. Its route is as it was, and kinds turn up from the next playthrough');
       run.history = [];
       if (Array.isArray(t.history) && t.history.length > 200) notes.push('Only the last 200 playthroughs were kept');
       if (Array.isArray(t.history)) for (const h of t.history.slice(-200)) {
@@ -1999,7 +2108,7 @@ const ENGINE = function (CAT, TOY) {
   return { TOY, CAT, T, BUILD, FRAMED, byId, copy, newRun, offer, deal, take, canTake, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked,
     costOf, budgetOf, overOf, spendOf, fits, roomOptions, makeRoom, putBack, shelfWords, exportState, importState, validateBuild, styleString, clean, draw, recipeOf, levelsOf, settle, openLevels,
     hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName, isOpen, lockOf, lockedWhy, earn, unlockList, optionName, feedbackFile, feedbackText, feedbackLimits: FB, bossesWon, reroll, shutAt, openAt, treeOf, choosePerk, offerAgain, appearanceOf, setAppearance, rerollAppearance, appearanceWords, fullName, fitAppearance, tintOpen, tierOpen, pieceOpen, drawnHair, styleBlows, gameRows, gameTally, gameOf, gameMarks, perkWords, heaviest, rivalWords, dismissPrice, walkAway, fourth, fourthPrice, shelfPrice, atPlace, mendBuild,
-    newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
+    newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, kindOf, kindWords, kindSwing, chanceAt, tellFight, taleWords, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
 };
 </script>
 
@@ -2531,7 +2640,7 @@ let pending = null;           // the node of the route being stood on: { id, typ
 let hover = -1;               // the card being pointed at: its change is shown on the stage and the sheet
 let viewLevel = 0;            // the transformation level being looked at
 let snap = -1;                // looking back: the index of a finished playthrough whose fighter is on show, or -1 for now
-let ending = 'plain';
+let ending = 'plain', watching = false;
 let tab = 'campaign';
 const undo = [];
 let recipe = null, bodyDirty = true;
@@ -2548,7 +2657,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display
 const snapshot = () => undo.push(JSON.stringify({ S, viewLevel, cards, venueNow, pending })) > 60 && undo.shift();
 const closeOffer = () => { cards = null; venueNow = null; hover = -1; };
 const busy = () => !!cards || !!pending;
-const paneNow = () => (cards ? 'fighter' : tab);        // cards are always looked at on the fighter, so their change can be seen
+const paneNow = () => (watching ? 'play' : cards ? 'fighter' : tab);        // cards are always looked at on the fighter, so their change can be seen
 
 // What is on the stage: the card being pointed at, a fighter from a finished playthrough, or the fighter as they are.
 function shown() {
@@ -2729,8 +2838,8 @@ function renderRun() {
 }
 function renderEnding() {
   const box = $('ending'); box.textContent = '';
-  for (const e of TOY.endings) box.append(h('button', { class: ending === e.id ? 'on' : '', onclick: () => { ending = e.id; renderEnding(); } }, e.name));
-  $('endingText').textContent = E.endingWords(S.fighter, ending) + ' The player chooses this at the end of a fight; any attack may end it. The next fight you win on the map ends this way.';
+  for (const e of TOY.endings) box.append(h('button', { class: ending === e.id ? 'on' : '', onclick: () => { ending = e.id; renderEnding(); renderMap(); } }, e.name));
+  $('endingText').textContent = E.endingWords(S.fighter, ending) + ' The player chooses this at the end of a fight; any attack may end it. The next fight you win on the map ends this way. Against some kinds of opponent the ending counts: point at a fight to see.';
 }
 function renderVenues() {
   const box = $('venues'); box.textContent = '';
@@ -2744,7 +2853,7 @@ function lineEl(l) {
 function renderOffer() {
   const box = $('offer'), note = $('fightNote'); box.style.display = cards ? 'block' : 'none';
   note.style.display = pending && pending.fight ? 'block' : 'none'; note.textContent = '';
-  if (pending && pending.fight) { note.append(h('b', null, pending.fight.won ? 'A win. ' : 'A loss. '), pending.fight.text + '. '); if (pending.feat) note.append(h('b', null, 'That completes the feat: the Dojo will offer transformation level 1 from playthrough 2 on. ')); if (!cards) note.append(h('button', { class: 'mini', onclick: () => leave() }, 'Carry on')); }
+  if (pending && pending.fight) { note.append(h('b', null, pending.fight.won ? 'A win. ' : 'A loss. '), pending.fight.text + '. '); if (pending.feat) note.append(h('b', null, 'That completes the feat: the Dojo will offer transformation level 1 from playthrough 2 on. ')); if (pending.fight.tale) note.append(h('button', { class: 'mini' + (watching ? ' on' : ''), onclick: () => watchFight() }, watching ? 'Stop watching' : 'Watch it')); if (!cards) note.append(h('button', { class: 'mini', onclick: () => leave() }, 'Carry on')); }
   if (!cards) return;
   $('offerTitle').textContent = pending && pending.fight ? `Your reward from ${pending.name}: choose one` : `${E.placeName(venueNow)} offers:`;
   const onRoute = !!E.atPlace(S.run), dp = E.dismissPrice(S), fp = E.fourthPrice(S);
@@ -2786,7 +2895,7 @@ function renderOffer() {
 const MARK = { fight: 'F', boss: 'B', dojo: 'D', temple: 'T', lab: 'L' };
 function renderMap() {
   const el = $('map'); el.textContent = ''; const m = S.run.map, cols = m.cols, reach = busy() ? [] : E.reachable(S.run);
-  const X = (c) => 96 + c * (808 / (cols.length - 1)), Y = (nd, c) => (cols[c].length === 1 ? 245 : 88 + nd.row * 157);
+  const X = (c) => 96 + c * (808 / (cols.length - 1)), Y = (nd, c) => (cols[c].length === 1 ? 200 : 60 + nd.row * 140);      // room under the bottom row for a fight's kind
   const stepOf = (id) => m.steps.find((s) => s.id === id);
   for (let c = 0; c < cols.length - 1; c++) for (const a of cols[c]) for (const b of cols[c + 1]) if (E.linked(a, b)) {
     const walked = stepOf(a.id) && stepOf(b.id), open = m.at === a.id && reach.includes(b.id);
@@ -2795,18 +2904,20 @@ function renderMap() {
   cols.forEach((col, c) => col.forEach((nd) => {
     const st = stepOf(nd.id), go = reach.includes(nd.id), venue = TOY.venues.find((v) => v.id === nd.type);
     const cls = 'node' + (go ? ' go' : '') + (st ? (st.result === 'lost' ? ' lost' : ' done') : '') + (m.at === nd.id ? ' at' : '');
-    const g = svg('g', { class: cls, transform: `translate(${X(c)},${Y(nd, c)})`, onmouseenter: () => { $('mapNote').textContent = E.nodeWords(S.run, nd.id, S.fighter); }, onmouseleave: () => mapNote(), onclick: () => { if (go) enterNode(nd.id); } });
+    const g = svg('g', { class: cls, transform: `translate(${X(c)},${Y(nd, c)})`, onmouseenter: () => { $('mapNote').className = col.length > 1 && nd.row === 2 ? 'top' : ''; $('mapNote').textContent = E.nodeWords(S.run, nd.id, S.fighter, ending); }, onmouseleave: () => mapNote(), onclick: () => { if (go) enterNode(nd.id); } });
     g.append(venue ? svg('rect', { x: -44, y: -34, width: 88, height: 68, rx: 12 }) : svg('circle', { r: nd.type === 'boss' ? 48 : 38 }));
     const t1 = svg('text', { y: -3 }); t1.textContent = (nd.rival ? 'R' : MARK[nd.type]) + (st ? (st.result === 'won' ? ' ✓' : st.result === 'lost' ? ' ✗' : ' ✓') : ''); g.append(t1);
-    const t2 = svg('text', { class: 'sub', y: 17 }); t2.textContent = venue ? { dojo: 'Dojo', temple: 'Temple', lab: 'Lab' }[venue.id] : nd.type === 'boss' ? 'Boss' : nd.rival ? 'Rival' : 'Fight'; g.append(t2);
+    const t2 = svg('text', { class: 'sub', y: 17 }); t2.textContent = venue ? { dojo: 'Dojo', temple: 'Temple', lab: 'Lab' }[venue.id] : go ? `${E.chanceAt(S, nd.id, ending).odds} in 100` : nd.type === 'boss' ? 'Boss' : nd.rival ? 'Rival' : 'Fight'; g.append(t2);
     const t3 = svg('text', { class: 'sub', y: nd.type === 'boss' ? 68 : venue ? 54 : 58 }); t3.textContent = venue ? venue.place : nd.name; g.append(t3);
+    const kd = E.kindOf(nd); if (kd) { const t4 = svg('text', { class: 'sub', y: nd.type === 'boss' ? 86 : 76 }); t4.textContent = kd.name; g.append(t4); }
     el.append(g);
   }));
   mapNote();
 }
 function mapNote() {
-  const m = S.run.map;
-  $('mapNote').textContent = pending ? `You are at ${pending.name}. Take a card or leave to move on.` : m.col < 0 ? `Playthrough ${S.run.playthrough}. Click the first mission to begin. Point at any place to see what it may give.` : 'Click a lit place to go there. Point at any place to see what it may give.';
+  $('mapNote').className = '';      // the note sits at the bottom, and moves to the top only while a place in the bottom row is pointed at
+  const m = S.run.map, bk = E.kindOf(m.cols[m.cols.length - 1][0]), boss = bk ? ` The boss this time: ${low1(bk.name)}.` : '';
+  $('mapNote').textContent = pending ? `You are at ${pending.name}. Take a card or leave to move on.` : m.col < 0 ? `Playthrough ${S.run.playthrough}. Click the first mission to begin. Point at any place to see what it may give.${boss}` : `Click a lit place to go there. Point at any place to see what it may give.${boss}`;
 }
 function enterNode(id) {
   if (busy()) return; snapshot(); snap = -1;
@@ -2832,7 +2943,7 @@ function renderCampaign() {
   const tb = $('timeline'); tb.textContent = '';
   tb.append(h('tr', null, h('th', null, 'Playthrough'), h('th', null, 'The route, and what was taken'), h('th', null, 'Boss'), h('th', null, 'Level'), h('th', null, 'Coins'), h('th', null, 'Budget used'), h('th', null, '')));
   const total = E.BUILD.reduce((a, t) => a + E.budgetOf(t), 0);
-  const chips = (steps) => steps.map((s) => h('span', { class: 'chip ' + (s.result === 'visited' ? '' : s.result) + (s.took ? ' took' : ''), title: `${s.name}${s.result === 'visited' ? '' : ': ' + s.result}${s.brink ? ' from the brink' : ''}${s.coins ? `, ${s.coins} coin${s.coins === 1 ? '' : 's'}` : ''}${s.rival && s.live ? `. It had ${s.live} answer${s.live === 1 ? '' : 's'} that bit` : ''}${s.took ? '. Took: ' + s.took : '. Took nothing'}` }, (s.rival ? 'R' : MARK[s.type]) + (s.result === 'won' ? '✓' : s.result === 'lost' ? '✗' : '') + (s.took ? '+' : '')));
+  const chips = (steps) => steps.map((s) => h('span', { class: 'chip ' + (s.result === 'visited' ? '' : s.result) + (s.took ? ' took' : ''), title: `${s.name}${E.kindOf(s) ? (s.type === 'boss' ? ', this time ' : ', against ') + low1(E.kindOf(s).name) : ''}${s.result === 'visited' ? '' : ': ' + s.result}${s.brink ? ' from the brink' : ''}${s.coins ? `, ${s.coins} coin${s.coins === 1 ? '' : 's'}` : ''}${s.rival && s.live ? `. It had ${s.live} answer${s.live === 1 ? '' : 's'} that bit` : ''}${s.tale ? '. ' + E.taleWords(s).join('. ') : ''}${s.took ? '. Took: ' + s.took : '. Took nothing'}` }, (s.rival ? 'R' : MARK[s.type]) + (s.result === 'won' ? '✓' : s.result === 'lost' ? '✗' : '') + (s.took ? '+' : '')));
   const row = (label, steps, boss, level, coins, spend, btn, cls) => h('tr', { class: cls || '' }, h('td', null, label), h('td', null, ...chips(steps)), h('td', null, boss), h('td', null, String(level)), h('td', null, coins), h('td', null, h('span', { class: 'meter' }, h('i', { style: `width:${Math.min(100, spend / total * 100)}%` })), `${spend} of ${total}`), h('td', null, btn));
   const wonNow = S.run.map.steps.reduce((a, s) => a + (s.coins || 0), 0);
   tb.append(row(`${S.run.playthrough} (now)`, S.run.map.steps, '', S.run.level, `+${wonNow}, holding ${S.run.coins}`, E.spendOf(S.fighter), null, 'now'));
@@ -2842,21 +2953,23 @@ function renderCampaign() {
     tb.append(row(String(e.playthrough), e.steps, e.boss === 'won' ? 'Beaten' : 'Lost', e.level, `+${e.coins || 0}`, Object.values(e.spend).reduce((a, b) => a + b, 0), e.fighter ? h('button', { class: 'mini' + (snap === ix ? ' on' : ''), onclick: () => { snap = snap === ix ? -1 : ix; tab = 'fighter'; render(); } }, snap === ix ? 'Back to now' : 'See the fighter') : null)); });
 }
 function renderTabs() {
+  if (watching && (!pending || !pending.fight)) { watching = false; play = null; }      // a fight is watched only while its note is up
   const on = paneNow();
   for (const b of $('tabs').querySelectorAll('button')) { b.className = b.dataset.tab === tab ? 'on' : ''; b.disabled = !!cards; }
-  $('tabNote').textContent = cards ? 'Cards are open, so the fighter is on show.' : '';
+  $('tabNote').textContent = watching ? 'The fight is playing back.' + (cards ? ' Your cards are still open.' : '') : cards ? 'Cards are open, so the fighter is on show.' : '';
   $('mapPane').className = on === 'campaign' ? 'on' : ''; $('stage').className = on === 'fighter' ? 'on' : ''; $('arenaPane').className = on === 'play' ? 'on' : '';
   $('campBox').style.display = !cards && tab === 'campaign' ? 'block' : 'none';
   $('hairBox').style.display = !cards && tab === 'fighter' && !pending ? 'block' : 'none'; $('lookBox').style.display = !cards && tab === 'fighter' && !pending && snap < 0 ? 'block' : 'none'; $('venueBox').style.display = !cards && tab === 'fighter' && !pending ? 'block' : 'none';
   $('hair').style.display = snap >= 0 ? 'none' : '';      // looking back, the four heads show the old hair; its controls would change today's, so they are put away
   $('playBox').style.display = !cards && tab === 'play' ? 'block' : 'none';
 }
-for (const b of $('tabs').querySelectorAll('button')) b.onclick = () => { tab = b.dataset.tab; render(); };
+for (const b of $('tabs').querySelectorAll('button')) b.onclick = () => { tab = b.dataset.tab; if (watching) stopWatching(); render(); };
 $('bAuto1').onclick = () => autoRun('step'); $('bAutoP').onclick = () => autoRun('one'); $('bAutoN').onclick = () => autoRun('many');
 
 function syncJson() { $('json').value = JSON.stringify(E.exportState(S), null, 1); }
 function render() { renderTabs(); renderVenues(); renderOffer(); renderMap(); renderCampaign(); renderSheet(); renderLadder(); renderHair(); renderLook(); renderUnlocks(); renderGame(); renderPlay(); renderRun(); renderEnding(); refreshStage(); syncJson(); }
-function point(i) { if (hover === i) return; hover = i; renderSheet(); refreshStage(); renderGame(); }      // the team's list follows the fighter on show, as the sheet and the stage do
+function stopWatching() { watching = false; play = null; renderTabs(); renderOffer(); }      // the playback is dropped with it, so it never comes back under the Moves tab
+function point(i) { if (hover === i) return; hover = i; if (watching && i >= 0) stopWatching(); renderSheet(); refreshStage(); renderGame(); }      // the team's list follows the fighter on show, as the sheet and the stage do
 
 function visit(id) { if (busy()) return; snapshot(); snap = -1; venueNow = id; cards = E.offer(S, id); hover = -1; render(); }
 function takeCard(i) {
@@ -2871,7 +2984,7 @@ function newRun(seed) { if (S) snapshot(); S = E.newRun(seed); S.run.feedback = 
 function loadText(txt) {
   let obj; try { obj = JSON.parse(txt); } catch (e) { toast('Could not read that: ' + e.message); return false; }
   const r = E.importState(obj); if (!r.ok) { toast('Refused: ' + r.reasons.join('; ').slice(0, 400)); return false; }
-  snapshot(); S = r.state; S.run.feedback = myNotes(); closeOffer(); pending = null; snap = -1; viewLevel = Math.min(viewLevel, S.run.level); render(); toast((r.note || 'Loaded.') + (S.run.preview ? ' The preview switch is on in this file, so everything is open: untick "Unlock everything (preview)" to see what is earned.' : '')); return true;
+  snapshot(); S = r.state; S.run.feedback = myNotes(); closeOffer(); pending = null; snap = -1; viewLevel = Math.min(viewLevel, S.run.level); render(); toast((r.note ? r.note + '.' : 'Loaded.') + (S.run.preview ? ' The preview switch is on in this file, so everything is open: untick "Unlock everything (preview)" to see what is earned.' : '')); return true;
 }
 
 $('bDismiss').onclick = dismissAll; $('bLeave').onclick = leave; $('bFourth').onclick = fourthCard; $('bRollLook').onclick = rollLook; $('gameBox').ontoggle = renderGame;
@@ -3315,7 +3428,7 @@ function stepPlay(dt) {
   pl.st.fx = []; pl.st.shake *= 0.9;
   if (pl.i < 0 || pl.t >= pl.segs[pl.i].d) {
     if (pl.i >= 0 && pl.segs[pl.i].end) pl.segs[pl.i].end(pl.st);
-    pl.i++; pl.t = 0; if (pl.i >= pl.segs.length) { pl.done = true; pl.cap = pl.title + ': done. Press a move to play it again.'; return; }
+    pl.i++; pl.t = 0; if (pl.i >= pl.segs.length) { pl.done = true; pl.cap = pl.after || (pl.title + ': done. Press a move to play it again.'); return; }
     pl.st.F.turn = (pl.st.F.turn || 0) % 6.283185307179586; pl.st.D.rot %= 6.283185307179586;      // a full turn is the same as none
     const sg = pl.segs[pl.i]; pl.from = { F: pl.st.F, D: pl.st.D };
     pl.to = { F: typeof sg.F === 'function' ? sg.F(pl.st) : sg.F, D: typeof sg.D === 'function' ? sg.D(pl.st) : sg.D };
@@ -3472,6 +3585,34 @@ function styleSegs(s, segs) {
     segs.push(SG(spin ? 0.28 : 0.2, `Blow ${i + 1} of 5: ${words}`, (st) => ({ x: st.D.x - 44, face: 1, turn: spin ? Math.PI * 1.5 : 0, pose: k[0] }), {}, { lin: spin }), SG(0.1, '', { turn: spin ? TURN : 0, pose: k[1] }, (st) => ({ x: Math.min(730, st.D.x + 16), pose: POSE.rock }), { tick: hitMark }), SG(0.18, '', { pose: k[2] }, { pose: POSE.guard })); });
   segs.push(SG(0.3, 'Which blows are thrown comes from the leanings; the game still chooses their order', { pose: POSE.guard }, {}));
 }
+// A fight played back: each beat of its tale is acted with the fighter's own moves, the ones the beat names.
+function taleSegs(f, step) {
+  const pk = f.build.picks, words = E.taleWords(step), segs = [];
+  const reset = () => SG(0.3, '', { x: 400, y: GY, rot: 0, turn: 0, face: 1, pose: POSE.guard }, { x: 520, y: GY, rot: 0, turn: 0, face: -1, pose: POSE.guard });
+  const move = (tid, n) => { const s = [];
+    if (tid === 'style') { const all = []; styleSegs(pk.style, all); for (let j = 0; j < 2; j++) s.push(...all.slice(3 * ((n + j) % 5), 3 * ((n + j) % 5) + 3)); }
+    else if (tid === 'grabs') { if (pk.grabs.length) grabSegs(pk.grabs[n % pk.grabs.length], s); }
+    else if (tid === 'special') specialSegs(pk.special, s); else framedSegs(tid, pk[tid], s);
+    return s; };
+  const miss = () => [SG(0.25, '', (st) => ({ x: st.D.x - 44, face: 1, pose: POSE.reach }), { pose: POSE.guard }), SG(0.3, '', { x: 400, pose: POSE.rock }, { pose: POSE.guard })];
+  (step.tale || []).forEach((b, i) => { const kind = b[0], tid = b[1]; let s;
+    if (kind === 'through' || kind === 'landed' || kind === 'traded') s = move(tid, step.col + i);
+    else if (kind === 'stopped' || kind === 'short') s = miss();
+    else if (kind === 'brink') s = [SG(0.4, '', { x: 372, pose: POSE.rock }, { x: 470, pose: POSE.reach }), SG(0.35, '', { x: 400, pose: POSE.guard }, { x: 520, pose: POSE.guard })];
+    else if (kind === 'fell') s = [SG(0.25, '', {}, (st) => ({ x: st.F.x + 44, pose: POSE.reach })), SG(0.35, '', { x: 350, y: GY - 6, rot: -1.5, pose: POSE.sprawl }, { pose: POSE.guard }), SG(0.6, '', {}, {}), SG(0.4, '', { x: 400, y: GY, rot: 0, pose: POSE.guard }, { x: 520 })];
+    else { const ft = tid === 'energy' ? 'finisherEnergy' : tid === 'melee' ? 'finisherMelee' : null;
+      if (ft) s = move(ft, 0); else { const all = []; styleSegs(pk.style, all); s = all.slice(0, 3); s.push(SG(0.3, '', {}, (st) => ({ y: GY - 6, rot: lying(st, 1), pose: POSE.sprawl }), { start: (st) => puff(st, st.D.x) })); } }
+    if (!s.length) s = miss();
+    if (segs.length) segs.push(reset());
+    s.forEach((sg, j) => segs.push(Object.assign({}, sg, { cap: j ? '' : `${i + 1} of ${step.tale.length}. ${words[i]}` }))); });
+  return segs;
+}
+function watchFight() {
+  if (!pending || !pending.fight || !pending.fight.tale) return;
+  if (watching) { stopWatching(); return; }
+  const step = S.run.map.steps[S.run.map.steps.length - 1]; snap = -1; hover = -1; watching = true;      // the stage shows the fighter who fought, not one looked back at
+  startPlay(pending.name, taleSegs(S.fighter, step)); play.after = `${step.tale.length} of ${step.tale.length}. ` + E.taleWords(step).pop(); render();      // it ends on its last beat: the note below already holds them all
+}
 function renderPlay() {
   const box = $('playBtns'); box.textContent = ''; const f = shown().fighter, pk = f.build.picks;
   const add = (label, build) => box.append(h('button', { onclick: () => { const segs = []; build(segs); startPlay(label, segs); } }, label));
@@ -3479,7 +3620,7 @@ function renderPlay() {
   pk.grabs.forEach((gr, i) => add(`Grab ${i + 1}`, (s) => grabSegs(gr, s)));
   add('Special energy attack', (s) => specialSegs(pk.special, s));
   for (const tid of E.FRAMED) add(E.T[tid].name, (s) => framedSegs(tid, pk[tid], s));
-  if (play && !play.done && play.who === playWho()) return; play = null;      // a move still running is kept only while it is this fighter's
+  if (play && (watching || !play.done) && play.who === playWho()) return; play = null; if (watching) stopWatching();      // a fight being watched stays up when it ends, and stops being watched if the fighter on show changes      // a move still running is kept only while it is this fighter's
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -3648,9 +3789,9 @@ function startersSheet(from, count, cols) {
   document.body.append(box); return count;
 }
 // Hooks for stills and checks: the same moves the buttons make.
-window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: (i) => { hairTarget = i; renderHair(); }, visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, preset: (i, lv, skin, mouth) => { let seed = 1; while (JSON.stringify(E.recipeOf(E.newRun(seed).fighter).layers.map((L) => [L.shape, L.palette])) !== JSON.stringify(TOY.presets[i].layers.map((L) => [L.shape, L.palette]))) seed++; newRun(seed); if (skin) { E.setAppearance(S, 'body', 'skin', skin); if (mouth) E.setAppearance(S, 'face', 'mouth', mouth); } S.run.level = lv; S.run.preview = true; viewLevel = lv; tab = 'fighter'; render(); return seed; }, enter: enterNode, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
+window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: (i) => { hairTarget = i; renderHair(); }, visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, preset: (i, lv, skin, mouth) => { let seed = 1; while (JSON.stringify(E.recipeOf(E.newRun(seed).fighter).layers.map((L) => [L.shape, L.palette])) !== JSON.stringify(TOY.presets[i].layers.map((L) => [L.shape, L.palette]))) seed++; newRun(seed); if (skin) { E.setAppearance(S, 'body', 'skin', skin); if (mouth) E.setAppearance(S, 'face', 'mouth', mouth); } S.run.level = lv; S.run.preview = true; viewLevel = lv; tab = 'fighter'; render(); return seed; }, enter: enterNode, watch: watchFight, endWith: (id) => { ending = id; renderEnding(); renderMap(); }, playTo: (sec) => { for (let i = 0; i < sec * 60; i++) stepPlay(1 / 60); drawArena(0); return play ? play.cap : ''; }, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
   set: (o) => { if (o.playthrough) { S.run.playthrough = o.playthrough; S.run.map = E.newMap(S.run); } if (o.feat !== undefined) S.run.feat = !!o.feat; gateMoved(); },
-  level: (n) => { viewLevel = n; render(); }, end: (id) => { ending = id; renderEnding(); }, tab: (id) => { tab = id; render(); }, look: (i) => { snap = i; tab = 'fighter'; render(); },
+  level: (n) => { viewLevel = n; render(); }, end: (id) => { ending = id; renderEnding(); renderMap(); }, tab: (id) => { tab = id; render(); }, look: (i) => { snap = i; tab = 'fighter'; render(); },
   play: (i) => $('playBtns').children[i].click(), room: (i, j) => $('cards').children[i].querySelectorAll('.room button')[j].click(),
   get state() { return S; }, get cards() { return cards; }, get playing() { return play; }, export: () => E.exportState(S) };
 startPicture();

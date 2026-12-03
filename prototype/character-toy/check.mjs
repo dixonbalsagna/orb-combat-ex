@@ -6,7 +6,7 @@
 // Game Design's sums; the transformation gate; tampered and sloppy files; the campaign by the automatic rule and by hand; export and
 // import; that every player pick of hair colour, style and aura is taken once it is unlocked; that what the toy itself rolls, a starter
 // or a card, never lands on the look still checked on shipped things; that hair levels stack in order; what unlocks what; and the
-// feedback a friend sends back.
+// feedback a friend sends back; and the kinds of opponent, what they do to a fight's chance, and the fight told in beats.
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 const html = readFileSync(process.argv[2] || new URL('./index.html', import.meta.url), 'utf8');
@@ -744,5 +744,155 @@ console.log('after the sandbox runs:', shelved, 'things on shelves,', strained, 
   // the aura's own figure follows the stance, and no stance puts an elbow or a hand out of reach
   ok(/uniform vec4 uArmL, uArmR, uBody; uniform float uHip;/.test(html) && /function setArms\(u\)/.test(html) && /function facePaint\(/.test(html), 'the aura\'s own figure does not follow the stance, or the face is not drawn');
   for (const st of AP.stances) ok(st.arms.length === 2 && st.arms.every((a) => a.length === 4 && a.every((x) => Number.isFinite(x) && Math.abs(x) < 0.45)), st.id + ': a stance has a hand or an elbow out of reach'); }
+// 22. Sitting 6: kinds of opponent, an ending that counts, and the fight told in beats; Game Design's two changes; the review's points
+{ const CP = TOY.campaign, KD = CP.kinds, B = E.BUILD, FIN = { finisherEnergy: 'energy', finisherMelee: 'melee' }, ENDS = TOY.endings.map((e) => e.id), MID = B.filter((x) => !FIN[x]);
+  const ENDK = ['end', 'endThrough', 'endBraced'], low = (s) => s.charAt(0).toLowerCase() + s.slice(1), ENDSAY = {}; for (const e of TOY.endings) ENDSAY[e.id] = (e.id === 'plain' ? '' : 'your ') + low(e.name);
+  const HOLDS = T.grabs.slots.find((s) => s.id === 'hold').parts, G = T.style.groups, nm = (list, id) => (list.find((x) => x.id === id) || {}).name;
+  const partName = (tid, ids) => (tid === 'style' ? `${(G[1].items.find((x) => x.id === ids[0]) || {}).one} ${low(nm(G[0].items, ids[1]) || '?')}` : tid === 'grabs' ? (ids.length ? low(nm(HOLDS, ids[0]) || '?') : 'grab') : tid === 'special' ? low(nm(T.special.bases, ids[0]) || '?') : low(nm(T[tid].frames, ids[0]) || '?'));
+  const fnv = (s) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; return h; }, bare = (m) => canon(m.cols.map((col) => col.map((nd) => Object.assign({}, nd, { kind: undefined }))));
+  // the list: six kinds, every build track worth more against one kind and less against another, and the weights the page's words state
+  ok(KD.list.length === 6 && new Set(KD.list.map((k) => k.id)).size === 6 && KD.list.every((k) => /^kind_[a-z]+$/.test(k.id) && k.name && k.line && B.includes(k.soft) && B.includes(k.hard) && k.soft !== k.hard), 'the list of kinds is broken');
+  ok(B.every((tid) => KD.list.filter((k) => k.soft === tid).length === 1 && KD.list.filter((k) => k.hard === tid).length === 1), 'a build track is not worth more against exactly one kind and less against exactly one');
+  ok(KD.softBy === 0.5 && KD.hardBy === 0.5 && KD.boss.softBy === 0.25 && KD.boss.hardBy === 0.25, 'the weights are no longer a half, and a quarter against the boss (Game Design), so the words on the page are untrue');
+  for (const k of KD.list) { const w = E.kindWords(k), wb = E.kindWords(k, true);
+    ok(/Worth half again against it: .*Worth half: /.test(w) && /Worth a quarter more against it: .*Worth a quarter less: /.test(wb) && !/half/.test(wb) && !BADTEXT.test(wb), k.id + ': its words do not state the weights: ' + w + ' / ' + wb);
+    ok(!BADTEXT.test(w) && w.includes(T[k.soft].name.toLowerCase()) && w.includes(T[k.hard].name.toLowerCase()) && (w.match(/only if you end the fight with it/g) || []).length === [k.soft, k.hard].filter((x) => FIN[x]).length, k.id + ': its words are broken: ' + w); }
+  // a seed's first route, stream and first Dojo cards are what they were before kinds existed, and so is a route drawn at playthroughs 2 and 3: fingerprints taken from the fifth sitting's build
+  { const PINS = [3671812536, 4173930946, 1197037345, 1838666507, 3108910212, 932432553, 2054104906, 2582788517, 638686576, 1353525588, 847285897, 1732292258];
+    PINS.forEach((pin, i) => { const S = E.newRun(i + 1); ok(fnv(bare(S.run.map) + '|' + S.run.rng + '|' + S.run.draws + '|' + canon(E.offer(S, 'dojo').map((c) => c.key))) === pin, `seed ${i + 1}: the route, the run's stream or the first Dojo cards are not what they were before kinds`); });
+    const PINS2 = [4043650194, 1634355986, 2553263374, 1256570835, 1819872045, 3652146584, 2651178391, 2713508669, 3598960193, 2666170139, 702012229, 452423819, 2064148551, 3832986617, 530939915, 2325001499]; let i = 0;
+    for (let seed = 1; seed <= 8; seed++) for (const pt of [2, 3]) { const r = E.newRun(seed).run; r.playthrough = pt; const m = E.newMap(r); ok(fnv(bare(m) + '|' + r.rng + '|' + r.draws) === PINS2[i++], `seed ${seed}: a route drawn at playthrough ${pt}, or the stream after it, is not what it was before kinds`); } }
+  // where kinds sit, what they do to the chance, the roll, and the tale of every fight, over the rule's play
+  let fights = 0, kinded = 0, seen = new Set(), tales = 0, moved = 0, maps = 0, lostThrough = 0, both = 0, rivalLive = 0, hardEnd = 0;
+  const pOf = (S, nd, end) => { const k = KD.list.find((x) => x.id === nd.kind), on = (tid) => !FIN[tid] || FIN[tid] === end, rw = nd.rival ? E.rivalWords(S) : null;
+    const by = nd.type === 'boss' ? KD.boss : KD, sw = k ? (on(k.soft) ? by.softBy * E.costOf(S.fighter, k.soft) : 0) - (on(k.hard) ? by.hardBy * E.costOf(S.fighter, k.hard) : 0) : 0;
+    return Math.min(CP.pMax, Math.max(nd.rival ? CP.rival.pMin : CP.pMin, 0.5 + (E.strengthOf(S) + sw - nd.foe - CP.rival.bite * (rw ? rw.live : 0)) / CP.spread)); };
+  for (let seed = 1; seed <= 30; seed++) { const S = E.newRun(seed * 13 + 5);
+    for (let guard = 0; S.run.history.length < 6 && guard < 80; guard++) {
+      const m = S.run.map, flat = m.cols.flat();
+      if (m.col < 0) { ok(!flat[0].kind, `seed ${seed}: the first mission has a kind`); ok(flat.every((nd) => (nd.type === 'boss' || (nd.type === 'fight' && nd.col > 0 && !nd.rival)) === !!E.kindOf(nd)), `seed ${seed}: a kind sits where it should not, or is missing`); ok(flat.filter((nd) => nd.rival).every((nd) => !nd.kind), `seed ${seed}: the rival has a kind`);
+        ok(new Set(flat.filter((nd) => nd.kind && nd.type === 'fight').map((nd) => nd.kind)).size >= 2, `seed ${seed}: the middle fights of a playthrough's map offer one kind only (Game Design: at least two, the boss not counted)`); maps++;
+        // the boss's kind comes from the seed and the playthrough alone: a run set to this playthrough by hand, with another fighter and another route, has the same boss
+        const r2 = E.newRun(S.run.seed).run; r2.playthrough = S.run.playthrough; ok(E.newMap(r2).cols[4][0].kind === flat[flat.length - 1].kind, `seed ${seed}: the boss's kind depends on the route or the play before it`);
+        ok(/This time it is .*Worth a quarter more against it/.test(E.nodeWords(S.run, flat[flat.length - 1].id, S.fighter, 'plain')), `seed ${seed}: the boss's words do not state its milder weights`); }
+      const r0 = S.run.rng, d0 = S.run.draws, noted = {};
+      for (const nd of flat) if (nd.type === 'fight' || nd.type === 'boss') { noted[nd.id] = {};
+        const k = E.kindOf(nd), ahead = nd.col > m.col;
+        for (const end of ENDS) { const ch = E.chanceAt(S, nd.id, end); noted[nd.id][end] = ch; ok(Math.abs(ch.p - pOf(S, nd, end)) < 1e-9 && ch.odds === Math.round(ch.p * 100), `seed ${seed}: the chance at ${nd.id} ending ${end} is not the stated sum`);
+          E.tellFight(S, nd, end, true, false, []); E.tellFight(S, nd, end, false, false, []);      // telling a fight draws nothing
+          const words = E.nodeWords(S.run, nd.id, S.fighter, end);
+          ok(!BADTEXT.test(words) && (!k || words.includes(k.name.slice(4))), `seed ${seed}: the words for ${nd.id} are broken: ${words}`);
+          ok(ahead ? words.includes(`Your chance now: ${ch.odds} in 100`) && (!(k && (FIN[k.soft] || FIN[k.hard])) || words.endsWith(', ending with ' + ENDSAY[end])) : !/Your chance now/.test(words), `seed ${seed}: the words for ${nd.id} give the wrong chance or ending, or a chance for a fight no longer ahead: ${words}`); }
+        const plain = noted[nd.id].plain.p;
+        if (k) { for (const tid of [k.soft, k.hard]) if (FIN[tid]) { const other = FIN[tid] === 'energy' ? 'melee' : 'energy'; if (!FIN[tid === k.soft ? k.hard : k.soft]) ok(Math.abs(noted[nd.id][other].p - plain) < 1e-9, `seed ${seed}: a finisher's side counted without that ending`); }
+          if (FIN[k.soft] && FIN[k.hard]) ok(E.kindSwing(S.fighter, nd, 'plain').sum === 0, `seed ${seed}: a plain last hit is not neutral against ${k.id}`);
+          if (E.kindSwing(S.fighter, nd, FIN[k.soft] || 'plain').sum !== 0) moved++; } }
+      ok(S.run.rng === r0 && S.run.draws === d0, `seed ${seed}: looking at a chance, a place's words or a tale moved the run's stream`);
+      const before = JSON.parse(JSON.stringify(S.fighter)), liveTracks = E.rivalWords(S).counters.filter((c) => c.live).map((c) => c.track), r = E.autoStep(S), st = r.step; if (st.result === 'visited') continue;
+      fights++; const nd = { kind: st.kind, type: st.type, col: st.col }, k = E.kindOf(nd), tale = st.tale || [], words = E.taleWords(st), won = st.result === 'won', last = tale[tale.length - 1] || [];
+      if (k) { kinded++; seen.add(k.id); }
+      // the fight was rolled at the chance the map showed for the ending it was fought with: the rule draws its ending, then the fight draws its roll
+      { const nt = noted[st.id][st.ending], me = { rng: r0, draws: d0 }; E.draw(me); ok(st.odds === nt.odds && (E.draw(me) < nt.p) === won, `seed ${seed}: ${st.id} was not rolled at the chance shown (${nt.odds}), or its step says another (${st.odds})`); }
+      ok(tale.length >= 2 && tale.length <= 4 && tale.every((b) => b.length <= 4), `seed ${seed}: a fight's tale is missing or misshapen: ${JSON.stringify(tale)}`); tales += tale.length;
+      ok(words.length === tale.length && words.every((w) => w && !BADTEXT.test(w) && !/  |your \.|your ,/.test(w)), `seed ${seed}: a tale's words are broken: ${words.join(' | ')}`);
+      ok(won ? ENDK.includes(last[0]) && last[1] === st.ending : last[0] === 'fell', `seed ${seed}: a tale does not end as the fight did`);
+      ok(tale.filter((b) => b[0] === 'brink').length === (st.brink ? 1 : 0) && tale.filter((b) => ENDK.includes(b[0]) || b[0] === 'fell').length === 1, `seed ${seed}: the brink or the ending is told wrongly`);
+      ok(tale.every((b) => (b[0] !== 'landed' || won) && (b[0] !== 'short' || !won)), `seed ${seed}: a won fight says a part was not enough, or a lost one that it landed clean`);
+      const sideOf = (b) => (b[0] === 'through' ? k && k.soft : b[0] === 'stopped' ? k && k.hard : null);
+      ok(tale.filter((b) => b[0] === 'through' || b[0] === 'stopped').every((b) => sideOf(b) === b[1] && E.costOf(before, b[1]) > 0 && (!FIN[b[1]] || (!won && FIN[b[1]] === st.ending))), `seed ${seed}: a beat says a track got through or was shrugged off that is not the kind's, or a finisher that was not the ending`);
+      ok(tale.filter((b) => b[0] === 'traded').length === (k ? 0 : 1), `seed ${seed}: blows are traded against a kind, or not in a plain fight`);
+      if (k && won) ok((last[0] === 'endThrough') === (FIN[k.soft] === st.ending && E.costOf(before, k.soft) > 0) && (last[0] === 'endBraced') === (FIN[k.hard] === st.ending && E.costOf(before, k.hard) > 0), `seed ${seed}: the ending's words do not fit the kind: ${last[0]} against ${k.id} ending ${st.ending}`);
+      if (k && !won && FIN[k.hard] === st.ending && E.costOf(before, k.hard) > 0) { hardEnd++; ok(tale.some((b) => b[0] === 'stopped' && b[1] === k.hard), `seed ${seed}: a fight lost on the finisher the kind shrugs off does not say so`); }
+      { const ti = tale.findIndex((b) => b[0] === 'through'), si = tale.findIndex((b) => b[0] === 'stopped' && !FIN[b[1]]); if (ti >= 0 && si >= 0) { both++; const sw = E.kindSwing(before, nd, st.ending); ok((ti < si) === (sw.soft >= sw.hard), `seed ${seed}: the kind's two sides are not told the bigger first`); } }
+      // the parts a beat names are the fighter's own, as they stood in the fight, and the words say them
+      tale.forEach((b, i) => { if (!B.includes(b[1])) return; const pk = before.build.picks, ids = b.slice(2);
+        ok(b[1] === 'style' ? ids.length === 2 && E.styleBlows(pk.style, 5).some((x) => x.path === ids[0] && x.limb === ids[1]) : b[1] === 'grabs' ? pk.grabs.some((g) => g.hold === ids[0]) : b[1] === 'special' ? pk.special.base === ids[0] : pk[b[1]].frame === ids[0], `seed ${seed}: a beat names a part the fighter did not have: ${JSON.stringify(b)}`);
+        ok(words[i].includes(partName(b[1], ids)), `seed ${seed}: a beat's words do not say its part: ${JSON.stringify(b)} said as "${words[i]}"`); });
+      if (ENDK.includes(last[0]) && st.ending !== 'plain') { const ft = st.ending === 'energy' ? 'finisherEnergy' : 'finisherMelee'; ok(last[2] === before.build.picks[ft].frame && words[words.length - 1].includes(ENDSAY[st.ending] + ', the ' + partName(ft, [last[2]])), `seed ${seed}: the ending names another finisher`); }
+      if (ENDK.includes(last[0]) && st.ending === 'plain') ok(words[words.length - 1] === 'You ended it with ' + ENDSAY.plain, `seed ${seed}: a plain ending is said wrongly`);
+      // a lost fight never says the opponent had no answer; and the rival's tale does not praise a track it had a live answer to
+      if (!won) { if (tale.some((b) => b[0] === 'through')) lostThrough++; ok(words.every((w) => !/has no answer/.test(w)), `seed ${seed}: a lost fight says the opponent had no answer`); }
+      if (st.rival && liveTracks.length) { rivalLive++; ok(tale.every((b) => b[0] !== 'landed' || !liveTracks.includes(b[1])), `seed ${seed}: the rival's tale praises a track it had an answer to`); }
+      const im = E.importState(JSON.parse(JSON.stringify(E.exportState(S)))); ok(im.ok && canon(im.state.run) === canon(S.run), `seed ${seed}: a save and load lost a fight's kind or tale`);
+    } }
+  ok(fights > 300 && kinded > 150 && seen.size === 6 && moved > 100 && maps >= 180 && lostThrough > 10 && both > 30 && rivalLive > 5 && hardEnd > 3, `sitting 6: too little was seen: ${fights} fights, ${kinded} against a kind, ${seen.size} kinds, ${moved} chances moved, ${maps} maps, ${lostThrough} lost with a side through, ${both} with both sides, ${rivalLive} rival fights with a live answer, ${hardEnd} lost on the shrugged-off finisher`);
+  // the same fight, entered twice from a saved state, tells the same tale; and the ending the player chose is the one told
+  for (let seed = 1; seed <= 20; seed++) for (const end of ENDS) { const S = E.newRun(seed), id = S.run.map.cols[0][0].id, snap = JSON.stringify(E.exportState(S));
+    const a = E.enter(S, id, end), S2 = E.importState(JSON.parse(snap)).state, b = E.enter(S2, id, end);
+    ok(canon(a.fight.tale) === canon(b.fight.tale) && a.fight.text === b.fight.text && S.run.map.steps[0].ending === end && !BADTEXT.test(a.fight.text), `seed ${seed}: a fight entered twice is told differently, or its words are broken`); }
+  // a save made with the boss's note open steps back to before the fight, the feat and what it unlocked included; fought again under another ending, it is the same roll at that ending's chance
+  { let handed = 0, bossSaid = 0;
+    for (let seed = 1; seed <= 40; seed++) { const S = E.newRun(seed * 3 + 2); for (let g = 0; g < 60 && S.run.history.length < 1 + (seed % 3); g++) E.autoStep(S);
+      const boss = S.run.map.cols[4][0]; for (let g = 0; g < 8 && !E.reachable(S.run).includes(boss.id); g++) E.autoStep(S); if (!E.reachable(S.run).includes(boss.id)) continue;
+      const k = E.kindOf(boss), pre = JSON.stringify(E.exportState(S)), was = canon([S.run.feat, S.run.bossWon, S.run.brinkWon, S.run.unlocked, S.run.coins]);
+      for (const end of ENDS) { const Z = E.importState(JSON.parse(pre)).state, me = { rng: Z.run.rng, draws: Z.run.draws }, ch = E.chanceAt(Z, boss.id, end), r = E.enter(Z, boss.id, end);
+        ok(r.fight.won === (E.draw(me) < ch.p), `seed ${seed}: the boss ending ${end} was not rolled at its own chance`);
+        if (k) { bossSaid++; ok(r.fight.text.startsWith(`${CP.boss}, this time ${low(k.name)}: your chance was ${ch.odds} in 100. `) && !/against/.test(r.fight.text.split(':')[0]), `seed ${seed}: the boss's fight is not said as "this time": ${r.fight.text}`); }
+        const back = E.importState(JSON.parse(JSON.stringify(E.exportState(Z)))); ok(back.ok, `seed ${seed}: a save with the boss's note open was refused`);
+        if (back.ok) { const R = back.state.run; ok(canon([R.feat, R.bossWon, R.brinkWon, R.unlocked, R.coins]) === was && R.map.steps.every((s) => s.closed) && E.reachable(R).includes(boss.id), `seed ${seed}: a save with the boss's note open (${end}, ${r.fight.won ? 'won' : 'lost'}) does not step back to before the fight`); if (r.fight.won) handed++; } }
+    }
+    ok(handed > 15 && bossSaid > 60, `the step back was barely tried: ${handed} won fights handed back, ${bossSaid} boss fights said`); }
+  // a file's kinds and tales: a kind only where a kind can be, a tale kept whole or not at all, nothing unknown said, names from the toy's own lists
+  { const S = E.newRun(77); for (let i = 0; i < 3; i++) E.autoPlaythrough(S); for (let g = 0; g < 30 && !S.run.map.steps.some((s) => s.kind); g++) { const ids = E.reachable(S.run), id = ids.find((x) => E.nodeOf(S.run, x).type === 'fight' && E.kindOf(E.nodeOf(S.run, x))) || ids[0]; E.enter(S, id, 'plain'); E.finish(S, null); }      // walk to a fight against a kind and stand past it
+    const good = JSON.stringify(E.exportState(S)), load = (edit) => { const ex = JSON.parse(good); edit(ex); return E.importState(ex); };
+    let at = null; const fought = (ex) => ex.toy.history[at[0]].steps[at[1]], hOf = (im) => im.state.run.history[at[0]].steps[at[1]];
+    const find = (want) => { const hs = JSON.parse(good).toy.history; for (let i = 0; i < hs.length; i++) for (let j = 0; j < hs[i].steps.length; j++) { const s = hs[i].steps[j]; if (s.result === want && s.col > 0 && !s.brink && s.tale && s.tale.length >= 3) return [i, j]; } return null; };
+    { const im = load((ex) => { ex.toy.map.cols[0][0].kind = 'kind_shell'; const rv = ex.toy.map.cols.flat().find((x) => x.rival); if (rv) rv.kind = 'kind_slip'; ex.toy.map.cols[4][0].kind = 'kind_nobody'; });
+      ok(im.ok && !im.state.run.map.cols[0][0].kind && im.state.run.map.cols.flat().filter((x) => x.rival).every((x) => !x.kind) && !im.state.run.map.cols[4][0].kind, 'a kind was read onto the first mission or the rival, or an unknown kind was kept');
+      ok(im.ok && !/before opponents/.test(im.note), 'a file of this build with one kind missing is called an earlier file'); }
+    for (const WANT of ['won', 'lost']) { at = find(WANT); ok(!!at, 'no ' + WANT + ' fight in the file to try odd tales on'); if (!at) continue;
+    const real = fought(JSON.parse(good)), wonStep = WANT === 'won';
+    const BAD = [
+      ['a beat of five entries', (t) => t.map((b, i) => (i ? b : b.concat(['hold_clinch', 'hold_clinch', 'hold_clinch']).slice(0, 5)))],
+      ['an id from another list', (t) => [[t[0][0], 'grabs', 'kind_shell']].concat(t.slice(1))],
+      ['a beat with no track', (t) => [['through', '']].concat(t.slice(1))],
+      ['a beat that is not a list', (t) => ['nope'].concat(t.slice(1))],
+      ['a number for a word', (t) => [[7, 'style', 'line', 'hand']].concat(t.slice(1))],
+      ['markup for an id', (t) => [['landed', 'special', '<script>']].concat(t.slice(1))],
+      ['an unknown word', (t) => [['shout', 'grabs']].concat(t.slice(1))],
+      ['the wrong closing', (t) => t.slice(0, -1).concat([wonStep ? ['fell', ''] : real.ending === 'plain' ? ['end', 'plain'] : ['end', real.ending, T[real.ending === 'energy' ? 'finisherEnergy' : 'finisherMelee'].frames[0].id]])],
+      ['two closings', (t) => t.slice(0, -1).concat([t[t.length - 1], t[t.length - 1]]).slice(-4)],
+      ['no closing', (t) => t.slice(0, -1).concat([['traded', 'style', 'line', 'hand'], ['traded', 'style', 'line', 'hand']]).slice(0, 4)],
+      ['a result the beats deny', (t) => [[wonStep ? 'short' : 'landed', 'special', 'special_spark_mine']].concat(t.slice(-1))],
+      ['five beats', (t) => [t[0], t[0], t[0], t[0]].concat(t.slice(-1))],
+      ['one beat', (t) => t.slice(-1)],
+      ['a finisher ending with no finisher named', (t) => (wonStep ? t.slice(0, -1).concat([['end', 'energy']]) : [['stopped', 'finisherEnergy']].concat(t.slice(-1)))],
+    ];
+    for (const [name, edit] of BAD) { const im = load((ex) => { const h = fought(ex); if (name === 'a finisher ending with no finisher named' && wonStep) h.ending = 'energy'; h.tale = edit(real.tale.map((b) => b.slice())); });
+      ok(im.ok && !hOf(im).tale, `a file's tale with ${name} was kept: ${im.ok ? JSON.stringify(hOf(im).tale) : 'refused'}`); }
+    { const im = load((ex) => { const h = fought(ex); h.brink = false; h.tale = h.tale.filter((b) => b[0] !== 'brink'); h.tale.splice(h.tale.length - 1, 0, ['brink', '']); h.tale = h.tale.slice(-4); }); ok(im.ok && !hOf(im).tale, 'a file\'s tale tells a brink its fight did not have'); }
+    { const im = load(() => {}); ok(im.ok && canon(hOf(im).tale) === canon(real.tale) && hOf(im).kind === real.kind, 'the toy\'s own tale or kind is not kept by a load'); }
+    }
+    { const im = load((ex) => { const h = fought(ex); h.kind = '<b>x</b>'; const first = ex.toy.history[0].steps[0]; first.kind = 'kind_shell'; const v = ex.toy.history[0].steps.find((s) => s.result === 'visited'); if (v) { v.kind = 'kind_slip'; v.tale = fought(JSON.parse(good)).tale; } const rv = ex.toy.history.flatMap((e) => e.steps).find((s) => s.rival); if (rv) rv.kind = 'kind_anvil'; });
+      const all = im.ok ? im.state.run.history.flatMap((e) => e.steps) : [];
+      ok(im.ok && !hOf(im).kind && !im.state.run.history[0].steps[0].kind && all.filter((s) => s.result === 'visited').every((s) => !s.kind && !s.tale) && all.filter((s) => s.rival).every((s) => !s.kind), 'a step in a file keeps a kind it could not have had: an unknown one, or one on the first mission, a place or the rival'); }
+    { const im = load((ex) => { const s = ex.toy.map.steps.find((x) => x.kind); if (s) s.kind = KD.list.find((k) => k.id !== s.kind).id; });
+      ok(im.ok && im.state.run.map.steps.every((s) => (s.kind || null) === (im.state.run.map.cols.flat().find((x) => x.id === s.id).kind || null) || s.result === 'visited') && im.state.run.map.steps.some((s) => s.kind), 'a step on the route says another kind than its place holds'); }
+    { const im = load((ex) => { for (const nd of ex.toy.map.cols.flat()) if (nd.name) nd.name = 'ANY WORDS A FILE CARES TO PUT'; for (const e of ex.toy.history) for (const s of e.steps) s.name = '<i>words</i>'; });
+      const names = im.ok ? im.state.run.map.cols.flat().map((x) => x.name).filter(Boolean).concat(im.state.run.history.flatMap((e) => e.steps.map((s) => s.name))) : ['refused'];
+      const own = [CP.first, CP.boss, CP.rival.name, 'A fight'].concat(CP.fights, TOY.venues.map((v) => v.name)); ok(im.ok && names.every((x) => own.includes(x)), 'a file\'s own words are kept as a place\'s name: ' + names.filter((x) => !own.includes(x)).slice(0, 2).join(' | ')); }
+    { const im = load((ex) => { ex.toy.map.cols[0][0].type = 'dojo'; }); ok(im.ok && /route could not be read/.test(im.note) && im.state.run.map.cols[0][0].type === 'fight', 'a route whose first place is not a fight was kept'); } }
+  // a file from before kinds: its route is as it was and is fought by the old sum, a note says so, and kinds turn up from the next playthrough
+  { const S = E.newRun(41); E.autoPlaythrough(S); E.autoStep(S); const ex = JSON.parse(JSON.stringify(E.exportState(S)));
+    for (const nd of ex.toy.map.cols.flat()) delete nd.kind; for (const s of ex.toy.map.steps) { delete s.kind; delete s.tale; } for (const e of ex.toy.history) for (const s of e.steps) { delete s.kind; delete s.tale; }
+    const im = E.importState(ex); ok(im.ok && /before opponents came in kinds/.test(im.note), 'a file from before kinds loads without its note');
+    if (im.ok) { const Z = im.state; ok(Z.run.map.cols.flat().every((nd) => !nd.kind), 'a file from before kinds was given kinds on the route it had');
+      for (const nd of Z.run.map.cols.flat()) if (nd.type === 'fight' || nd.type === 'boss') ok(Math.abs(E.chanceAt(Z, nd.id, 'energy').p - pOf(Z, Object.assign({}, nd, { kind: undefined }), 'plain')) < 1e-9, 'a fight without a kind is not settled by the plain sum');
+      E.autoPlaythrough(Z); ok(E.kindOf(Z.run.map.cols[4][0]) && !/before opponents/.test(E.importState(JSON.parse(JSON.stringify(E.exportState(Z)))).note), 'kinds do not turn up on the next playthrough of an earlier file'); }
+    const now = E.importState(JSON.parse(JSON.stringify(E.exportState(E.newRun(41))))); ok(now.ok && !/before opponents/.test(now.note), 'the toy\'s own file is taken for an earlier one'); }
+  // the page. These rows read the page's source: they hold that the pieces are there and wired, not how they behave; the browser run in the README is what saw them work
+  ok(html.includes("E.nodeWords(S.run, nd.id, S.fighter, ending)") && html.includes("E.chanceAt(S, nd.id, ending).odds") && html.includes("const kd = E.kindOf(nd);"), 'the map no longer shows a fight\'s kind and chance');
+  ok(html.includes("onclick: () => { ending = e.id; renderEnding(); renderMap(); }") && html.includes("end: (id) => { ending = id; renderEnding(); renderMap(); }"), 'choosing an ending no longer redraws the chances on the map');
+  ok(html.includes("watching ? 'Stop watching' : 'Watch it'") && /function taleSegs\(f, step\)/.test(html) && html.includes("const paneNow = () => (watching ? 'play' : cards ? 'fighter' : tab);"), 'a fight can no longer be watched');
+  ok(html.includes("if (watching && (!pending || !pending.fight)) { watching = false; play = null; }") && html.includes("function stopWatching() { watching = false; play = null;") && html.includes("tab = b.dataset.tab; if (watching) stopWatching(); render();") && html.includes("play = null; if (watching) stopWatching();"), 'watching can outlive its fight, hold the tabs, or leave its playback behind');
+  ok(html.includes("snap = -1; hover = -1; watching = true;") && html.includes("startPlay(pending.name, taleSegs(S.fighter, step));"), 'a watched fight may be played on another fighter than the one who fought');
+  ok(/#mapNote, #arenaCap \{ pointer-events:none;/.test(html) && html.includes("#mapNote.top { bottom:auto; top:8px; }") && html.includes("$('mapNote').className = col.length > 1 && nd.row === 2 ? 'top' : '';"), 'the note under the map can cover the place being pointed at');
+  ok(html.includes('<li><b>Opponents:</b>') && html.includes("E.taleWords(s).join('. ')") && html.includes("toast((r.note ? r.note + '.' : 'Loaded.')"), 'the how-to or the playthrough table no longer tells of kinds and tales, or a load\'s note runs into the next sentence');
+  // Legal, RL-360: the floating cloud is never stood on, ridden or flown on, and never called a nimbus. A row on words only: it reads the listed wordings, not the drawing
+  { const ON = '(?:rid(?:e|es|ing|den)|rode|st(?:and|ands|anding|ood) on|fl(?:y|ies|ying|ew|own) on|s(?:it|its|itting|at) on|mount(?:s|ed|ing)?|carried by|travel(?:s|led|ling)? on)';
+    const bad = (s) => /nimbus/i.test(s) || new RegExp(ON + '[^.<"]{0,40}cloud|cloud[^.<"]{0,40}(?:to ride|to stand on|to fly on|to sit on|is ridden|is stood on)', 'i').test(s);
+    ok(!bad(html), 'the cloud is ridden, stood on or flown on, or called a nimbus (Legal, RL-360)');
+    ok(['your fighter rode the cloud', 'stood on the cloud', 'was flying on the cloud', 'flew on the cloud', 'mount the cloud', 'a Nimbus', 'a cloud to ride', 'sat on a small cloud'].every(bad) && !bad('a small golden cloud that floats above their head and gently rains'), 'the row for the cloud does not catch the wordings it is meant to'); }
+  console.log(`sitting 6: ${fights} fights by the rule, ${kinded} against a kind, ${tales} beats told, ${moved} chances a kind moved, ${maps} maps`); }
 console.log(fails ? `${fails} FAILED` : 'all checks passed');
 process.exit(fails ? 1 : 0);
