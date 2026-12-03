@@ -1,6 +1,6 @@
 # The net checks' trial setup (Netcode, 2026-11-29)
 
-`rollback_check --setup=trial` and `desync_check --setup=trial` play matches with every trial switch on, as Orb's trial build has them (`tools/trial-switches.json`). Before this, the net checks played main's matches only, so they never ran the trial's systems.
+`rollback_check --setup=trial`, `desync_check --setup=trial` and `enet_check --setup=trial` play matches with every trial switch on, as Orb's trial build has them (`tools/trial-switches.json`). Before this, the net checks played main's matches only, so they never ran the trial's systems.
 
 ## What is on, and how
 
@@ -15,6 +15,10 @@
 - **A new sim switch fails the check** until `trial.gd` handles it, so a trial switch can't skip the net checks unnoticed.
 - **The input data** (`data/input/timing.json`) loads on first use. The right stick and the rest of main's input switches are on in these matches, as in the game.
 - **No intro**, so the ticks go to the fight. The world is main's default (the field world, planet 7).
+
+## Two processes over ENet (CI only)
+
+`enet_check --setup=trial` plays the trial in two Godot processes over a real ENet link (`enet_peer`, a host and a joiner on 127.0.0.1), each with the trial's switches applied, and compares both with the straight run in the check's own process: every confirmed tick's digest and output, and `SimHash` every 60 ticks. Its negative control flips one RNG bit in the joiner and must be caught. It counts the trial's events in the straight runs and fails if a kind never happened. Seed 2 has a stream, grabs and ballistic shots by tick 600 at every input delay from 2 to 8, so the CI rows play seed 2 for 900 ticks on lan and p200. Like every `enet_check` row, it runs in CI only: never on Orb's PC (it opens a port).
 
 ## The bots
 

@@ -21,6 +21,9 @@ extends SceneTree
 ## listener, with --timeout=S on both peers; it passes only if the peers never meet (a dropped call holds the slot).
 ## --slowdowns gives each peer's device (NetDelay.device) for its proposal. --hitch freezes the joiner for F frames at
 ## tick T, so time sync has to bring the peers back together.
+## --setup=trial plays Orb's trial switches (net/tools/trial.gd) in all three processes: this one's straight runs and both peers. It
+## counts the trial's events in the straight runs and fails if a kind never happened (seed 2 has all three by tick 600 at every
+## input delay from 2 to 8).
 ## --negative-control runs the same match with the joiner perturbed (one RNG bit flipped at the middle tick) and passes
 ## only if the check fails it: the digests part at that tick, and the peers' desync detection fires.
 
@@ -50,6 +53,14 @@ func _init() -> void:
 			"listen-stall": o.listenStall = int(kv[1])
 			"one-slot": o.oneSlot = true
 			"timeout": o.timeout = float(kv[1])
+	if o.setup == "trial":   # Orb's trial switches in this process too: the straight runs play them
+		var why: String = NetTrial.apply(true)
+		if why != "":
+			print("FAIL  " + why)
+			quit(1)
+			return
+		NetBot.trial = true
+		print(NetTrial.line())
 	print("Orb Combat EX ENet two-process check   Godot %s   seed %d   %d ticks   setup %s   devices x%s   %s%s" % [Engine.get_version_info().string,
 		o.seed, o.ticks, o.setup, " and x".join(o.slowdowns), "negative control" if o.negative else "hash every %d" % o.hashEvery,
 		("   hitch " + o.hitch) if o.hitch != "" else ""])
@@ -97,6 +108,12 @@ func _init() -> void:
 		print("%s  negative control: %d of %d perturbed matches caught" % ["PASS" if caught == runs else "FAIL", caught, runs])
 		quit(0 if caught == runs else 1)
 		return
+	if o.setup == "trial":
+		print(NetTrial.summary(NetStraight.trialCount))
+		var miss: Array = NetTrial.missing(NetStraight.trialCount)
+		if not miss.is_empty():
+			print("FAIL  --setup=trial tested no %s: none happened in the straight runs" % ", ".join(miss))
+			failures += 1
 	print("%s  %d two-process matches over ENet, %d ticks each, %d failure(s)" % ["PASS" if failures == 0 else "FAIL", runs, o.ticks, failures])
 	quit(0 if failures == 0 else 1)
 

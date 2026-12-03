@@ -8,7 +8,10 @@ const SETUPS: Dictionary = {   # rollback_check.gd's
 	"default": {},
 	"features": {"v2": [true, true], "forms": true, "brake": true, "flight": true, "hitstop": true, "ricochet": true},
 	"planet": {"planet": 7, "touch": 3},
+	"trial": NetTrial.SETUP,   # Orb's trial switches: the per-match ones here, the rest forced by NetTrial.apply in each process (enet_check, enet_peer)
 }
+
+static var trialCount: Dictionary = {}   # with the trial on (NetBot.trial): its events in the straight runs (NetTrial.tally)
 
 
 ## {digests: [tick - 1] -> "digest|out", hashes: {"tick": hash}, final}
@@ -23,6 +26,8 @@ static func run(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery:
 		for k in range(2):
 			ins.append(SimIntent.unpack(NetSession.NEUTRAL) if t < delay else NetSession.intentOf(bots[k].next(), bots[k].word))
 		SimCore.step(S, ins)
+		if NetBot.trial:
+			NetTrial.tally(S, trialCount)
 		var out: String = NetSession.outDigest(S)
 		S.out.feed.clear()
 		S.out.fx.clear()

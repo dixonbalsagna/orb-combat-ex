@@ -57,6 +57,12 @@ func _run(o: Dictionary) -> int:
 		push_error("enet_peer: --role=host|join and --out are required")
 		return 2
 	var slot: int = 0 if o.role == "host" else 1
+	if o.setup == "trial":   # Orb's trial switches in this peer, as enet_check's straight run has them
+		var why: String = NetTrial.apply(true)
+		if why != "":
+			push_error("enet_peer: " + why)
+			return 2
+		NetBot.trial = true
 	var setup: Dictionary = NetStraight.SETUPS[o.setup]
 	var ai := {"p1": false, "p2": false}
 	var S := SimCore.createSim()
