@@ -1,0 +1,27 @@
+== 913f3587 Medium, seeds 1-60
+matches 60; match length median 373 s
+act 2: reached in 60, median 122 s, range 86-174
+act 3: reached in 60, median 208 s, range 141-285
+act 4: reached in 60, median 303 s, range 202-401
+act 4 later than 345 s: 12; never: 0
+first brink: median 311 s over 60; act 4 before it 28 (46.7%); with act 4 forced by 345 s and nothing else moved 28 (46.7%)
+light blows a minute (both) 208.5; per minute of brawl 552.2; all blows a minute 241.5
+brawls a minute 7.77; mean brawl length 2.9 s
+== 913f3587 Medium, seeds 1-12
+matches 12; match length median 383 s
+act 2: reached in 12, median 117 s, range 106-146
+act 3: reached in 12, median 220 s, range 187-283
+act 4: reached in 12, median 318 s, range 211-392
+act 4 later than 345 s: 2; never: 0
+first brink: median 331 s over 12; act 4 before it 9 (75.0%); with act 4 forced by 345 s and nothing else moved 9 (75.0%)
+light blows a minute (both) 196.5; per minute of brawl 541.0; all blows a minute 229.9
+brawls a minute 7.62; mean brawl length 2.9 s
+== cf909e93 (14 November) Medium, seeds 1-12
+matches 12; match length median 421 s
+act 2: reached in 12, median 111 s, range 88-139
+act 3: reached in 12, median 189 s, range 158-278
+act 4: reached in 12, median 272 s, range 235-374
+act 4 later than 345 s: 1; never: 0
+first brink: median 318 s over 12; act 4 before it 11 (91.7%); with act 4 forced by 345 s and nothing else moved 11 (91.7%)
+light blows a minute (both) 292.0; per minute of brawl 615.8; all blows a minute 332.2
+brawls a minute 2.53; mean brawl length 11.4 s
