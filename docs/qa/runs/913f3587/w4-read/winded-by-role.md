@@ -18,3 +18,5 @@ For Game Design's recast row (`docs/design/rulings-2026-12-03.md`): no chaser wi
 | Medium 2006 default | 24.0% | 2 | 54 / 3 | 15 / 0 |
 
 **What the records can't say.** They hold who opened the gap over the whole match, not what each fighter was doing during the winded time. A winded spell lasts until the wind rests back, and it can be long (Easy 4009: one spell, 175 s of winded ticks; Medium 2002: one, 149 s), so part of that time may not be fleeing.
+
+**One match re-run with a finer count (2026-12-03, Easy 4009, `wave_read.gd` now records `windedBy`).** Of his 10,477 winded ticks he was opening the gap in 290 (3%), the Rival was in 4, and in 10,183 (97%) neither was. So he became winded as a fleer and then stayed winded for nearly three minutes of ordinary fighting. The other nine matches were not re-run.

@@ -186,6 +186,17 @@ const ctx = A => ({ A, runRecords: async () => [rec()] });
     const few = evaluate({ default: Array.from({ length: 5 }, (_, j) => mkRec(j)) });
     assert.strictEqual(few.find(r => r.id === 'zip.clean').status, 'PENDING');
   });
+  await t('flight strikes are read by their own table and not by the old zip table: price, tell and reach by button and path, travel, cut off, exits', async () => {
+    const strike = (over = {}) => ({ a: 0, t: 100, kind: 'light', fs: true, btn: 'x', path: 'line', link: 0, tell: 6, in: 4, dur: 22, d0: 6, price: 13, feedKi: 13, feedBh: 6, dmg: 20, guard: 0, out: 'far', outN: 4, exitBh: 1.5, wayBh: 3, inside: false, end: 'done', endTicks: 30, rinP: 1, routP: 1, rin: 1, rout: 1, reading: 0, mi: 1.5, mo: 1, ...over });
+    const run = zs => evaluate({ default: [rec({ koAt: 300, kiSpent: [100, 100], zips: zs, zipBrawlViol: 0, drops: { start: 0, land: 0, end: 0 } })] });
+    const good = run([strike(), strike({ kind: 'heavy', btn: 'y', path: 'zip', tell: 10, rinP: 12, routP: 10, feedKi: 18, out: 'home' }), strike({ kind: 'big', btn: 'b', path: 'over', link: 1, tell: 7, feedKi: 35 })]), g = k => good.find(r => r.id === k);
+    for (const k of ['fs.price', 'fs.tell', 'fs.reach', 'fs.travel', 'fs.cut', 'fs.exit']) assert.strictEqual(g(k).status, 'PASS', k + ' ' + g(k).value);
+    assert.strictEqual(g('zip.table').status, 'PENDING', 'no old zip in the set');
+    assert.strictEqual(g('zip.price'), undefined, 'the old zip rows do not read flight strikes');
+    const bad = run([strike({ feedKi: 30, tell: 8, rinP: 4, routP: 6, in: 2, feedBh: 12, end: 'stopped', endTicks: 1, inside: true })]), b = k => bad.find(r => r.id === k);
+    for (const k of ['fs.price', 'fs.tell', 'fs.reach', 'fs.travel', 'fs.cut', 'fs.exit']) assert.strictEqual(b(k).status, 'FAIL', k + ' ' + b(k).value);
+    assert.strictEqual(run([]).find(r => r.id === 'zip').status, 'PENDING');
+  });
   await t('5b.propSmash: PENDING while PROP SMASH is never offered; counted as Encounter counts it (the plan names it with a trailing space, KNOCK BACK and STAY do not count); 5 to 30% of offers passes', async () => {
     const plan = (text, chosen) => ({ type: 'launch_plan', actor: 0, target: 1, text, chosen });
     const mk = (j, evs) => withEvents(rec({ koAt: 360, launches: { UPPERCUT: 20, 'SMASH ACROSS': 10 } }), evs);

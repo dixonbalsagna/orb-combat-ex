@@ -680,7 +680,10 @@ function evaluate(A, { scale = 'testbed', cap = 900 } = {}) {   // cap is the ma
 // The table's numbers are the spec's (a zip strike 20 ki, a tell of 6 and a whole zip of 32 to 34 ticks; a zip heavy 30 ki, 10 and 52 to 54). PENDING while the build has no zip.
 const ZIP = { light: { price: 20, tell: 6, whole: [32, 34] }, heavy: { price: 30, tell: 10, whole: [52, 54] } };
 function zipBlock(R, D, wl, sum) {
+  // A flight strike (flightStrikes) starts with the same cues as the old LT zip; records.gd marks it (fs). The table rows below read the old zip only,
+  // flight strikes have their own (flightRows); the outcome rows and zip.brawl read both. Records made before 2026-12-03 carry no mark and read as old zips.
   const zips = D.flatMap(r => (r.zips || []).map(z => ({ ...z, seed: r.seed })));
+  const old = zips.filter(z => !z.fs);
   const mins = sum(D.map(r => r.koAt)) / 60;
   if (!zips.length) { R.pending('zip', '§2c', 'The zip rows: lands clean, countered, caught, ki share, the price and travel tests, the exit rules, no brawl without a catch or a counter', 'the build has no zip (no zip_light or zip_heavy cue in these records)'); return; }
   const n = zips.length, enough = n >= 40;
@@ -689,14 +692,25 @@ function zipBlock(R, D, wl, sum) {
   const guard = zips.filter(z => z.guard > 0 && z.dmg === 0).length, dodged = zips.filter(z => z.end === 'done' && z.dmg === 0 && z.guard === 0).length;
   const shot = zips.filter(z => z.end === 'shot' || z.end === 'stopped').length, outrun = zips.filter(z => z.end === 'outrun').length, down = zips.filter(z => z.end === 'down').length;
   const pct = k => (100 * k / n).toFixed(1) + '%';
-  R.info('zip.perMin', '§2c', 'Zips a minute, and by kind', `${(n / mins).toFixed(2)} a minute (${zips.filter(z => z.kind === 'light').length} strikes, ${zips.filter(z => z.kind === 'heavy').length} heavies over ${n})`, `${D.length} matches`);
+  R.info('zip.perMin', '§2c', 'Zips and flight strikes a minute, and by kind', `${(n / mins).toFixed(2)} a minute (${zips.filter(z => z.kind === 'light').length} strikes, ${zips.filter(z => z.kind === 'heavy').length} heavies, ${zips.filter(z => z.kind === 'big').length} big over ${n}; ${n - old.length} flight strikes)`, `${D.length} matches`);
   const rate = (id, what, k, lo, hi) => (enough ? R.rate(id, '§2c', what, { v: k / n, ci: wl(k, n), lo, hi }) : R.pending(id, '§2c', what, `${n} zips so far (at least 40 are needed): ${k} of them`));
   rate('zip.clean', 'Zips whose blow lands clean, against an opponent who answers (35 to 55%)', clean, 0.35, 0.55);
   rate('zip.countered', 'Zips countered by a tech or heavy strike (10 to 25%)', countered, 0.10, 0.25);
   rate('zip.caught', 'Zips that end with the zipper caught (20 to 35%)', caught, 0.20, 0.35);
-  const spent = sum(D.map(r => (r.kiSpent || [0, 0])[0] + (r.kiSpent || [0, 0])[1])), zipKi = sum(zips.map(z => kindOf(z).price));
-  if (spent > 0) R.point('zip.kiShare', '§2c', 'Ki spent on zips, as a share of all ki spent (at most 25%)', { v: zipKi / spent, hi: 0.25, unit: 'pct' });
+  const spent = sum(D.map(r => (r.kiSpent || [0, 0])[0] + (r.kiSpent || [0, 0])[1])), zipKi = sum(old.map(z => kindOf(z).price));
+  if (spent > 0 && old.length) R.point('zip.kiShare', '§2c', 'Ki spent on zips, as a share of all ki spent (at most 25%)', { v: zipKi / spent, hi: 0.25, unit: 'pct' });
   R.info('zip.reported', '§2c', 'Zips reported: blocked, dodged (a zip that completed and did no damage), stopped by a shot, outrun, knocked down, and every end', `blocked ${pct(guard)}, dodged ${pct(dodged)}, stopped by a shot ${pct(shot)}, outrun ${pct(outrun)}, down ${pct(down)}; ends ${JSON.stringify(zips.reduce((a, z) => { a[z.end || 'open'] = (a[z.end || 'open'] || 0) + 1; return a; }, {}))}`, `${n} zips in ${D.length} matches`);
+  if (old.length) oldZipRows(R, old); else R.pending('zip.table', '§2c', 'The old LT zip table rows: price, tell, ticks in reach, travel floor, stick exits', 'no LT zip in this set (flight strikes are on): see the fs rows');
+  flightRows(R, zips.filter(z => z.fs), spent, mins);
+  const viol = sum(D.map(r => r.zipBrawlViol || 0));
+  R.add({ id: 'zip.brawl', ref: '§2c', what: 'No brawl is announced during a zip or a flight strike unless the zipper is caught or countered (hard test)', status: viol ? 'FAIL' : 'PASS', value: viol ? `${viol} brawl_start cues during one with another text` : `0 over ${n}`, band: 'never', note: 'a brawl_start while it is open whose text is not caught or countered' });
+  const dr = { start: sum(D.map(r => (r.drops || {}).start || 0)), land: sum(D.map(r => (r.drops || {}).land || 0)), end: sum(D.map(r => (r.drops || {}).end || 0)) };
+  R.info('zip.drops', '§2c', 'The dropped state: drop_start, drop_land and drop_end (reported; every start should land and end, apart from a KO in the air)', `${dr.start} starts, ${dr.land} lands, ${dr.end} ends`, `${D.length} matches`);
+}
+
+// The old LT zip's own table (melee-press-feel.md section 2c): hard tests, over the zips that are not flight strikes.
+function oldZipRows(R, zips) {
+  const n = zips.length, kindOf = z => ZIP[z.kind] || ZIP.light;
   // hard tests
   // the price: the director prints it when the zip starts (feedKi, exact); the ki the zipper lost in that tick (price) also holds the regeneration and any gain of the same tick, so it is read as a check with a margin and its outliers are counted, not failed
   const haveFeed = zips.every(z => z.feedKi !== undefined);
@@ -721,14 +735,36 @@ function zipBlock(R, D, wl, sum) {
   R.add({ id: 'zip.reach', ref: '§2c', what: 'The ticks in reach before and after the blow are exactly the table: strike 4 and 6 (8 before when held), heavy 12 and 10 (4 off a rushed tap, two at most) (hard test)', status: (badPlan.length || badReach.length) ? 'FAIL' : (played.length ? 'PASS' : 'PENDING'), value: badPlan.length ? `${badPlan.length} of ${n} planned off the table, first: ${badPlan[0].kind} ${badPlan[0].rinP} before, ${badPlan[0].routP} after, seed ${badPlan[0].seed}` : (badReach.length ? `${badReach.length} of ${played.length} off the table, first: ${badReach[0].kind} reading ${badReach[0].reading}, ${badReach[0].rin} before, ${badReach[0].rout} after, seed ${badReach[0].seed}` : (played.length ? `${played.length} played zips and ${n} plans on the table` : 'no zip reached its blow yet (no zip_out)')), band: 'strike 4 and 6 (held 8 before); heavy 12 and 10', note: 'the plan is read at the press; the played ticks at zip_out. A zip countered or caught before its blow has no zip_out and is not read. The zip away shapes (4 and 4, 6 and 8) are accepted' });
   const floor = d => Math.max(4, Math.ceil(d / 3));
   const badTravel = zips.filter(z => (z.in > 0 && z.in < floor(z.d0)) || (z.outN >= 0 && z.outN < floor(z.wayBh)));
-  R.add({ id: 'zip.travel', ref: '§2c', what: 'Travel is never under the floor, each way: at least max(4, ceil(distance in bh / 3)) ticks (Legal RL-076, a hard test)', status: badTravel.length ? 'FAIL' : 'PASS', value: badTravel.length ? `${badTravel.length} of ${n} under the floor, first: way in ${badTravel[0].in} ticks over ${badTravel[0].d0} bh, way out ${badTravel[0].outN} over ${badTravel[0].wayBh} bh, seed ${badTravel[0].seed}` : `${n} of ${n} at or over the floor`, band: 'at least max(4, ceil(bh / 3)) ticks', note: 'the way in is the cue n over the start distance; the way out is zip_out n over the path from the zipper to the exit point' });
+  R.add({ id: 'zip.travel', ref: '§2c', what: 'Travel is never under the floor, each way: at least max(4, ceil(distance in bh / 3)) ticks (hard test; creative rulebook, was Legal RL-076)', status: badTravel.length ? 'FAIL' : 'PASS', value: badTravel.length ? `${badTravel.length} of ${n} under the floor, first: way in ${badTravel[0].in} ticks over ${badTravel[0].d0} bh, way out ${badTravel[0].outN} over ${badTravel[0].wayBh} bh, seed ${badTravel[0].seed}` : `${n} of ${n} at or over the floor`, band: 'at least max(4, ceil(bh / 3)) ticks', note: 'the way in is the cue n over the start distance; the way out is zip_out n over the path from the zipper to the exit point' });
   const out = zips.filter(z => z.out !== '' && z.out !== 'home');
   const badExit = out.filter(z => z.exitBh > 12.5 + 0.01 || z.inside);
   R.add({ id: 'zip.exit', ref: '§2c', what: 'No stick exit over 12.5 bh from the rival or inside the ground or a building; the home exit is exempt (hard test)', status: badExit.length ? 'FAIL' : (out.length ? 'PASS' : 'PENDING'), value: badExit.length ? `${badExit.length} of ${out.length} bad, first: ${badExit[0].out} exit ${badExit[0].exitBh} bh, inside ${badExit[0].inside}, seed ${badExit[0].seed}` : (out.length ? `${out.length} exits checked (${zips.length - out.length} home)` : 'no zip left by a stick exit yet'), band: 'at most 12.5 bh, never inside', note: 'inside is World blockedAt at the exit point with no margin' });
-  const viol = sum(D.map(r => r.zipBrawlViol || 0));
-  R.add({ id: 'zip.brawl', ref: '§2c', what: 'No brawl is announced during a zip unless the zipper is caught or countered (hard test)', status: viol ? 'FAIL' : 'PASS', value: viol ? `${viol} brawl_start cues during a zip with another text` : `0 over ${n} zips`, band: 'never', note: 'a brawl_start while the zip is open whose text is not caught or countered' });
-  const dr = { start: sum(D.map(r => (r.drops || {}).start || 0)), land: sum(D.map(r => (r.drops || {}).land || 0)), end: sum(D.map(r => (r.drops || {}).end || 0)) };
-  R.info('zip.drops', '§2c', 'The dropped state: drop_start, drop_land and drop_end (reported; every start should land and end, apart from a KO in the air)', `${dr.start} starts, ${dr.land} lands, ${dr.end} ends`, `${D.length} matches`);
+}
+
+// Flight strikes (playable-build.md section 1; data/director/interrupts.json zip.flightStrikes). X, Y, B: a tell of 6, 10, 14 ticks and 10, 15, 20 ki plus up to
+// 10 by distance; a chained link costs 1.5x the one before and may halve its tell (4 at least). The line and the arcs are in reach 1 tick each side; the zip and
+// the parting shot keep the zip's own (X 4 and 6, Y and B 12 and 10). The way in is at least max(4, ceil(bh / 3)) ticks.
+const FS = { x: { tell: 6, ki: 10, reach: [4, 6] }, y: { tell: 10, ki: 15, reach: [12, 10] }, b: { tell: 14, ki: 20, reach: [12, 10] } };
+function flightRows(R, z, spent, mins) {
+  const n = z.length;
+  if (!n) { R.pending('fs', '§flight', 'The flight strike rows: price, tell, ticks in reach, travel, speed, ki share, cut off, exits', 'no flight strike in these records (off, or records made before 2026-12-03)'); return; }
+  const hard = (id, what, bad, of, band, first, note = '') => R.add({ id, ref: '§flight', what, status: bad.length ? 'FAIL' : of ? 'PASS' : 'PENDING', value: bad.length ? `${bad.length} of ${of}, first: ${first(bad[0])}, seed ${bad[0].seed}` : `0 of ${of}`, band, note });
+  const by = f => Object.entries(z.reduce((a, x) => { a[f(x)] = (a[f(x)] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ');
+  R.info('fs.perMin', '§flight', 'Flight strikes a minute, by button and path', `${(n / mins).toFixed(2)} a minute (${by(x => x.btn)}; ${by(x => x.path)})`, `${n} strikes`);
+  const priced = z.filter(x => x.feedKi !== undefined), m = x => Math.pow(1.5, x.link || 0);
+  hard('fs.price', 'A flight strike costs a price inside its table range: the button\'s ki plus 0 to 10 by distance, times 1.5 a chain link (hard test)', priced.filter(x => x.feedKi < FS[x.btn].ki * m(x) - 0.5 || x.feedKi > (FS[x.btn].ki + 10) * m(x) + 0.5), priced.length, 'X 10-20, Y 15-25, B 20-30, x1.5 a link', x => `${x.btn} link ${x.link} paid ${x.feedKi}`, `the price as the director prints it (rounded); ${n - priced.length} strikes without a printed price are not read`);
+  const half = t => Math.max(4, Math.round(t / 2));
+  hard('fs.tell', 'A flight strike\'s tell is the table\'s ticks, or on a chain link half of it, 4 at least (hard test)', z.filter(x => !(x.tell === FS[x.btn].tell || (x.link > 0 && x.tell === half(FS[x.btn].tell)))), n, 'X 6, Y 10, B 14', x => `${x.btn} link ${x.link} tell ${x.tell}`);
+  const reach = x => (x.path === 'line' || x.path === 'over' || x.path === 'under' ? [1, 1] : FS[x.btn].reach);
+  hard('fs.reach', 'The planned ticks in reach before and after the blow are the path\'s (hard test)', z.filter(x => x.rinP !== reach(x)[0] || x.routP !== reach(x)[1]), n, 'line and arcs 1 and 1; zip and parting X 4 and 6, Y and B 12 and 10', x => `${x.btn} ${x.path} ${x.rinP} and ${x.routP}`);
+  const flown = z.filter(x => x.feedBh !== undefined && x.path !== 'over' && x.path !== 'under');
+  hard('fs.travel', 'The planned way in is never under max(4, ceil(bh / 3)) ticks for the distance at the press (hard test; creative rulebook)', flown.filter(x => x.in < Math.max(4, Math.ceil((x.feedBh - 0.5) / 3))), flown.length, 'at least max(4, ceil(bh / 3))', x => `${x.in} ticks over ${x.feedBh} bh`, 'arcs fly a loop and are not read; the distance is the printed one, rounded');
+  const fast = z.filter(x => (x.mi || 0) > 3.005 || (x.mo || 0) > 3.005);
+  R.info('fs.speed', '§flight', 'Flight strikes with a tick over 3 body heights of real travel (reported; with Animation, creative rulebook)', `${fast.length} of ${n}; the fastest tick ${Math.max(0, ...z.map(x => Math.max(x.mi || 0, x.mo || 0))).toFixed(2)} bh`, 'a moving target stretches the flight');
+  if (spent > 0) R.info('fs.kiShare', '§flight', 'Ki spent on flight strikes, as a share of all ki spent (no bar yet; the old zip\'s 25% was the zip\'s)', fmt.pct(sum(priced.map(x => x.feedKi)) / spent), 'by the printed prices');
+  hard('fs.cut', 'No flight strike is paid for and stopped within 2 ticks (hard test)', z.filter(x => x.end === 'stopped' && x.endTicks >= 0 && x.endTicks <= 2), n, 'none', x => `${x.btn} ${x.path} link ${x.link} after ${x.endTicks} tick`);
+  const out = z.filter(x => x.out !== '' && x.out !== 'home');
+  hard('fs.exit', 'No flight strike exit point over 12.5 bh from the rival or inside the ground or a building (the old zip\'s rule; no design line for flight strikes yet)', out.filter(x => x.exitBh > 12.5 + 0.01 || x.inside), out.length, 'at most 12.5 bh, never inside', x => `${x.path} exit ${x.exitBh} bh, inside ${x.inside}`, 'inside is World blockedAt with no margin, which counts a building within a blast\'s reach in depth; the zip path goes home and is exempt');
 }
 
 // ---- the double hit (brawl-second-pass.md section 7; brawl-plan.md section 9): a trade still level at 240 ticks ends with both fighters hit. rec.doubleHits (the double_hit cue), rec.doubles (damage to each at the landing and the

@@ -116,7 +116,7 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 	var fs: Array = S.fighters
 	r = {"seed": seed_, "arm": arm, "level": level, "names": [fs[0].name, fs[1].name], "T": 0.0, "ticks": 0, "winner": -1, "ko": null, "timeCap": false, "walled": false,
 		"tier": [1, 1], "away": [0, 0], "far": 0, "spells": [], "pursuits": [], "turned": [0, 0], "winded": [0, 0], "brinkOpens": [], "grabs": [], "grabRefused": {},
-		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "back": [{}, {}], "opening": [{}, {}], "script": script_mode, "windedTicks": [0, 0], "minWind": [100.0, 100.0], "windedAt": [], "fallsByTier": {}, "closes": [], "contests": [], "rallies": [], "chases": [], "backsBrink": []}
+		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "back": [{}, {}], "opening": [{}, {}], "script": script_mode, "windedTicks": [0, 0], "minWind": [100.0, 100.0], "windedAt": [], "windedBy": [[0, 0, 0], [0, 0, 0]], "fallsByTier": {}, "closes": [], "contests": [], "rallies": [], "chases": [], "backsBrink": []}
 	_grab = {}
 	_spell = [null, null]
 	_prev = [null, null]
@@ -556,6 +556,9 @@ func _feed(S, t: int) -> void:
 		if fw.fle != null and S.game.ko == null:
 			if fw.fle.winded:
 				r.windedTicks[i] += 1
+				# what was going on while winded: [he is opening the gap, the other is, neither] (the recast winded row)
+				var other_open: bool = fs[1 - i].fle != null and fs[1 - i].fle.opening
+				r.windedBy[i][0 if fw.fle.opening else (1 if other_open else 2)] += 1
 			r.minWind[i] = minf(float(r.minWind[i]), snappedf(float(fw.fle.wind), 0.1))
 	# flag 5 (Game Design): who opens the gap and turns his back, and why (read from the flee state, the computer's own stance and the dash he holds; nothing is called that could move the sim)
 	for i in range(2):

@@ -432,6 +432,7 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 		if (ticks & 255) == 0 and Time.get_ticks_msec() - wall0 > wall_ms:
 			walled = true
 			break
+		rec["_pp"] = [fs[0].x, fs[0].y, fs[1].x, fs[1].y]   # for a flight strike's fastest tick
 		if hub != null:
 			_human_step(S, hub, hum, ticks, hs)
 			rec["humanB"] = int(hs.bn)
@@ -800,16 +801,26 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 					rec.brawl.staggers[sk] = int(rec.brawl.staggers.get(sk, 0)) + 1
 				elif cq == "trade_break":
 					rec.brawl.tradeBreaks += 1
-				if cq == "zip_light" or cq == "zip_heavy":
+				if cq == "zip_light" or cq == "zip_heavy" or cq == "zip_big":
 					var za: int = int(e.actor)
 					if za >= 0 and za < 2:
 						var zr = fs[1 - za]
 						var dxz: float = SimWrap.sdx(fs[za].x, zr.x)
 						var dyz: float = zr.y - fs[za].y
-						rec.zips.append({"a": za, "t": S.tick, "kind": "light" if cq == "zip_light" else "heavy", "tell": int(_ei(e, "amount")), "in": int(_ei(e, "n")), "dur": int(_ei(e, "dur")), "rinP": int(_ei(e, "x")), "routP": int(_ei(e, "y")), "rin": -1, "rout": -1, "reading": -1,
+						rec.zips.append({"a": za, "t": S.tick, "kind": "light" if cq == "zip_light" else ("heavy" if cq == "zip_heavy" else "big"), "tell": int(_ei(e, "amount")), "in": int(_ei(e, "n")), "dur": int(_ei(e, "dur")), "rinP": int(_ei(e, "x")), "routP": int(_ei(e, "y")), "rin": -1, "rout": -1, "reading": -1,
 							"d0": snappedf(sqrt(dxz * dxz + dyz * dyz) / 75.0, 0.01), "price": snappedf(float(prev_ki[za]) - float(fs[za].ki), 0.01),
 							"dmg": 0.0, "guard": 0, "out": "", "outN": -1, "exitBh": -1.0, "wayBh": -1.0, "inside": false, "end": "", "endTicks": -1})
 						zopen[za] = rec.zips.size() - 1
+						# a flight strike (flightStrikes, zip.gd) shares these cue names with the old LT zip: its start cue names the button as the source, its text the path, k the chain link
+						var zsrc: String = str(e.get("source"))
+						if zsrc == "x" or zsrc == "y" or zsrc == "b":
+							var zn = rec.zips[zopen[za]]
+							zn["fs"] = true
+							zn["btn"] = zsrc
+							zn["path"] = str(e.get("text"))
+							zn["link"] = int(_ei(e, "k"))
+							zn["mi"] = 0.0   # the farthest he moved in one tick, in body heights: on the way in, then on the way out
+							zn["mo"] = 0.0
 				elif cq == "zip_out":
 					var zo: int = int(e.actor)
 					if zopen.has(zo):
@@ -946,6 +957,15 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 					var fparts: PackedStringArray = str(l.sub).split(";")
 					if fparts.size() >= 2:
 						rec.zips[fzi]["feedKi"] = float(fparts[1].strip_edges().replace(" ki", ""))
+		for l in S.out.feed:   # the flight strike's line: "<name> FLIGHT STRIKE", "<path>, <button>[, link n]; <d> bh; <price> ki; a tell of <n> ticks" (the distance and the price rounded)
+			for fi in range(2):
+				if str(l.tag) != str(fs[fi].name) + " FLIGHT STRIKE":
+					continue
+				var fzj: int = int(zopen[fi]) if zopen.has(fi) else int(zclosed.get(fi, -1))
+				var fp: PackedStringArray = str(l.sub).split(";")
+				if fzj >= 0 and fp.size() >= 4:
+					rec.zips[fzj]["feedBh"] = float(fp[1].strip_edges().replace(" bh", ""))
+					rec.zips[fzj]["feedKi"] = float(fp[2].strip_edges().replace(" ki", ""))
 		zclosed.clear()
 		S.out.feed.clear()
 		for dp in dpend:
@@ -958,6 +978,13 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 			if dkz > 0.0:
 				rec.kiSpent[zi] += dkz   # ki spent, a tick at a time (the regeneration in the same tick hides a little of it)
 			prev_ki[zi] = fs[zi].ki
+			if zopen.has(zi) and rec.zips[zopen[zi]].has("mi"):
+				var zm = rec.zips[zopen[zi]]
+				var pp: Array = rec["_pp"]
+				var mdx: float = SimWrap.sdx(float(pp[zi * 2]), fs[zi].x)
+				var mdy: float = fs[zi].y - float(pp[zi * 2 + 1])
+				var mkey: String = "mi" if str(zm.out) == "" else "mo"
+				zm[mkey] = maxf(float(zm[mkey]), snappedf(sqrt(mdx * mdx + mdy * mdy) / 75.0, 0.01))
 		if rec.bad != "":
 			break
 	rec.ticks = ticks
