@@ -101,6 +101,9 @@ func _coverage(seed: int, setup: Dictionary) -> Dictionary:
 	if S.fleeOn and f.fle != null:
 		for k in SimFlee.HASHED:
 			tryField.call("fle." + k, f.fle, k)
+	if S.wellOn and f.wel != null:   # the gravity well (SimWell.HASHED, read with the well on)
+		for k in SimWell.HASHED:
+			tryField.call("wel." + k, f.wel, k)
 	if S.formsOn and f.form != null:
 		for k in SimForms.HASHED:
 			tryField.call("form." + k, f.form, k)

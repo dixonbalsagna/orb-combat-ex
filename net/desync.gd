@@ -130,6 +130,10 @@ static func _digest(S: SimState) -> String:
 	if S.kickOn:   # the kick and the coin turn, as SimHash reads them
 		for f in S.fighters:
 			_fields(v, md, f.kik, SimKick.HASHED)
+	if S.wellOn:   # the gravity well and the draw's arm, as SimHash reads them
+		for f in S.fighters:
+			_fields(v, md, f.wel, SimWell.HASHED)
+		v.append(float(S.wellDraw))
 	if S.frame != null and not swingBlind:   # a field world's line, swing and store, as SimHash reads them; poses derive from these, so they aren't here. Any other match digests as before
 		_fields(v, md, S.frame, SimState.Frame.HASHED)
 		_fields(v, md, S.swing, SimSwing.HASHED)
