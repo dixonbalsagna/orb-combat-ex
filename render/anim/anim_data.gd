@@ -185,7 +185,7 @@ static func load_all() -> void:
 	var c_flag: bool = RenderAnim.chain_poses and not OS.get_cmdline_user_args().has("--no-chain-poses")
 	var r_flag: bool = RenderAnim.recoil_flips and not OS.get_cmdline_user_args().has("--no-recoil-flips")
 	var p_flag: bool = RenderAnim.press_ack and not OS.get_cmdline_user_args().has("--no-press-ack")
-	var n_flag: bool = RenderAnim.snap_poses and not OS.get_cmdline_user_args().has("--no-snap-poses")
+	var n_flag: bool = (RenderAnim.snap_poses and not OS.get_cmdline_user_args().has("--no-snap-poses")) or (RenderAnim.plant_poses and not OS.get_cmdline_user_args().has("--no-plant-poses"))
 	var q_flag: bool = RenderAnim.grip_feed and not OS.get_cmdline_user_args().has("--no-grip-feed")
 	var k_flag: bool = RenderAnim.grip_layer and not OS.get_cmdline_user_args().has("--no-grip-layer")
 	var s3_flag: bool = (OS.get_cmdline_user_args().has("--step3-cues") or RenderAnim.step3_cues) and not OS.get_cmdline_user_args().has("--no-step3-cues")

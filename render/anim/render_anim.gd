@@ -44,6 +44,7 @@ static var stick_pre: bool = true             # the right stick's strike drawn b
 static var strike_pre: Dictionary = {}       # slot -> {dir, depth} from the host each frame; {} with the quick read off
 static var beam_shove: bool = true            # the body of a beam's shove (Encounter's cue beam_shove on the one thrown back): thrown back, then digging in, fitted to the slide; --no-beam-shove is the before
 static var snap_poses: bool = true           # the gravity well's snap on the body (Encounter's lunge cue marked snap, snap_miss, charge_in_place; wave snap1; docs/animation/snap-poses.md); --no-snap-poses is the before
+static var plant_poses: bool = true          # the charge planted in place under grabCharge (Encounter's cue charge_plant): the look 4 ticks after the plant (docs/animation/charge-plant.md); --no-plant-poses is the before
 static var press_ack: bool = true            # the anticipation of a press that has to wait (Encounter's cue press_ack, text queued): the first frames of the wind-up on the press tick, handed over to the real one; --no-press-ack is the before
 static var flight_loco: bool = true           # flight locomotion (data/anim/locomotion.json): the lean spring, the braking flare, the dash's coil, the bank and the hover's breath, read from the sim's velocity; --no-flight-loco is the before
 static var ground_loco: bool = true           # ground locomotion (data/anim/ground_motion.json): the gait, the kick-off and the landing by surface, read from the sim's velocity and ground; --no-ground-loco is the before
@@ -157,6 +158,8 @@ static func _read_args() -> void:
 			beam_shove = false
 		elif a == "--no-snap-poses":
 			snap_poses = false
+		elif a == "--no-plant-poses":
+			plant_poses = false
 		elif a == "--no-press-ack":
 			press_ack = false
 		elif a == "--no-lead-in":
@@ -479,6 +482,8 @@ static func consume(S: SimState, events: Array) -> void:
 						if String(_ev(e, "source", "")) == "snap":
 							# the gravity well's snap: the same crouch, then the dart over the flight's own ticks (n)
 							fighter(S, S.fighters[who]).on_snap(int(roundf(float(_ev(e, "amount", 0.0)))), int(_ev(e, "n", 0)), t_cue)
+					elif kd == "charge_plant":
+						fighter(S, S.fighters[who]).on_charge_plant(String(e.text), t_cue)
 					elif kd == "snap_miss":
 						fighter(S, S.fighters[who]).on_snap_miss(String(e.text), t_cue)
 					elif kd == "charge_in_place":

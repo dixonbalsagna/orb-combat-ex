@@ -112,6 +112,7 @@ var _ack: Dictionary = {}               # the press-tick anticipation playing (o
 var _sn: Dictionary = {}                # the snap's dart (on_snap): sequence, the flight's start and end, the pitch, when it was let go
 var _sm: Dictionary = {}                # a snap's miss playing (on_snap_miss)
 var _ip: Dictionary = {}                # the charge held where he stands (on_charge_place)
+var _cp: Dictionary = {}                # a charge planted in place (on_charge_plant): when its look comes on, the chamber, how long he has charged, when it was let go
 var _str_w: float = 0.0                # the beam struggle's dig-in: how far he is being pushed back (0 to 1), eased
 var _str_lead: float = 0.0             # ... and how far he is winning (0 to 1)
 var _str_slide: float = 0.0            # ... and how far the drawn body has been dragged back along the ground, in model units
@@ -667,7 +668,7 @@ func on_lunge_crouch(weight: String, wind: int, T: float) -> void:
 	var id: String = String(A.get("fighters", {}).get(_fid, {}).get(cell, A.get("cells", {}).get(cell, {}).get("pose", "")))
 	if not AnimData.pose_exists(id):
 		return
-	_ack = {"pose": id, "w": float(L.get("w", 0.9)), "t0": T, "hold": float(wind) * DT, "enter": float(maxi(wind, 6)) * DT, "end": -1.0, "hits": _hit_n, "wind": float(windup_cue.get("T", -10.0))}
+	_ack = {"pose": id, "w": float(L.get("w", 0.9)), "t0": T, "hold": float(wind) * DT, "enter": float(maxi(wind, 6)) * DT, "end": -1.0, "hits": _hit_n, "wind": float(windup_cue.get("T", -10.0)), "lunge": true}
 	debug["lunge_crouches"] = int(debug.get("lunge_crouches", 0)) + 1
 
 
@@ -675,6 +676,9 @@ func on_lunge_crouch(weight: String, wind: int, T: float) -> void:
 ## body goes behind its lead forearm for the flight's ticks, pitched along the line to where the rush is taking him. `snap_miss` (text commit, drift or escape) plays how it failed, on his own body. `charge_in_place`
 ## holds the taunting set that sinks into a coil until the charge flies in (charge_light or charge_heavy), is let go (charge_feint) or something takes him. All of it is read; nothing is written to the sim. With the well
 ## off no such cue arrives and none of this runs. Ramps are 6 ticks or more (the snappy profile solves on twos).
+const SN_LOADED_ARM: Array = ["clavicle_r", "upper_arm_r", "forearm_r", "hand_r"]
+
+
 func _snap_id(block: Dictionary) -> String:
 	var m: Dictionary = block.get("fighters", block)
 	return String(m.get(pair_key, m.get("antihero", "")))
@@ -831,9 +835,87 @@ func _place_step(S: SimState, f, T: float, calm: float) -> void:
 	var ph: Array = AnimData.entries[String(_ip.id)].phases
 	var set_t: float = float(ph[0].get("ticks", 14)) * DT
 	var k: float = smoothstep(set_t, float(AnimData.entries[String(_ip.id)].dur) * DT, t)   # the taunt, then he sinks into the coil
-	_soft_mix(ph, [k], w, ["clavicle_r", "upper_arm_r", "forearm_r", "hand_r"])   # the loaded arm stays cocked as the taunt had it: blending to another solve of it swung the hand down past the hip
+	_soft_mix(ph, [k], w, SN_LOADED_ARM)   # the loaded arm stays cocked as the taunt had it: blending to another solve of it swung the hand down past the hip
 	if k >= 1.0 and not RenderAnim.reduced_motion:
 		hips.y += sin(t * 11.0) * float(C.get("breathe", 0.6))   # the coil pumps while it waits
+
+
+## The charge planted in place (docs/animation/charge-plant.md; data/anim/agency.json `charge_plant`; Game Design, grab-and-charges.md 2d). Encounter's cue `charge_plant` (text b or stick) comes on the tick he plants. The look
+## waits `delay_ticks` (4: the ticks Controls holds the pulse for), the lunge's crouch held under it, so a slow tap let go by then never shows a charge. Then a held start: the chamber of the blow he is winding
+## (B: the held coil of the charge in place; the stick: its charged piece's chamber for the direction as it is now, loading by the heavy's own hold row), on the charge's clock, and trembling once it is full. It lasts as long as the sim says he charges in place
+## (DirBrawl.inPlace): let go, dropped, lost or taken into a brawl, it gives way over `out_ticks`. Read only. With grabCharge off the cue is never sent.
+func on_charge_plant(text: String, T: float) -> void:
+	var C: Dictionary = AnimData.agency.get("charge_plant", {})
+	if C.is_empty() or not RenderAnim.plant_poses:
+		return
+	var t0: float = T + float(C.get("delay_ticks", 4)) * DT
+	_cp = {"kind": text, "t0": t0, "end": -1.0, "ks": "", "el": 0.0, "pl": T}
+	if not _ack.is_empty() and bool(_ack.get("lunge", false)):
+		_ack.end = -1.0
+		_ack.hold = maxf(float(_ack.hold), t0 - float(_ack.t0))
+	debug["plants"] = int(debug.get("plants", 0)) + 1
+
+
+func _plant_layer(S: SimState, f) -> void:
+	if _cp.is_empty():
+		return
+	var C: Dictionary = AnimData.agency.get("charge_plant", {})
+	if C.is_empty() or not RenderAnim.plant_poses:
+		_cp = {}
+		return
+	var T: float = S.T
+	var on: bool = DirBrawl.inPlace(f) and f.rush == null and f.stunTicks <= 0 and (f.state == "free" or f.state == "charging")
+	var t: float = T - float(_cp.t0)
+	if t < 0.0:
+		if not on:
+			_cp = {}   # let go before the look came on: nothing ever showed
+		return
+	if float(_cp.end) < 0.0:
+		if on:
+			var block: Dictionary = C.get("b", {})
+			if String(_cp.kind) == "stick":
+				var dir: int = DirStick._g(f, DirStick.ST_PEND) & 7
+				block = C.get("stick", {}).get(DirStick.NAMES[dir] if dir >= 1 and dir <= 4 else "toward", {})
+			var id: String = _snap_id(block)
+			if AnimData.keysets.has(id) or AnimData.entries.has(id):
+				_cp.ks = id
+			_cp.el = float(S.tick - (DirBrawl._hvG(f, DirBrawl.GC_IP) - 1))   # the charge's own clock, from the press
+		else:
+			_cp.end = T
+	if String(_cp.ks) == "":
+		if float(_cp.end) >= 0.0:
+			_cp = {}
+		return
+	var w: float = smoothstep(0.0, maxf(float(C.get("in_ticks", 6)), 6.0) * DT, t)
+	if float(_cp.end) >= 0.0:
+		var x: float = (T - float(_cp.end)) / (maxf(float(C.get("out_ticks", 6)), 6.0) * DT)
+		if x >= 1.0:
+			_cp = {}
+			return
+		w *= 1.0 - smoothstep(0.0, 1.0, x)
+	w *= float(C.get("weight", 0.95)) * (0.6 if RenderAnim.reduced_motion else 1.0)
+	var shake: float = _signed(S.tick, slot) * float(C.get("tremble", 0.5)) if (charge_full_t >= float(_cp.pl) and not RenderAnim.reduced_motion) else 0.0
+	if AnimData.entries.has(String(_cp.ks)):
+		# B: the held coil of the charge in place (wave snap1), from its set into its deep coil as the charge loads, the loaded arm kept as the set has it
+		var k: float = smoothstep(float(C.get("load_from", 14)), float(C.get("load_to", 44)), float(_cp.el))
+		_soft_mix(AnimData.entries[String(_cp.ks)].phases, [k], w, SN_LOADED_ARM)
+		hips.x += shake
+		return
+	var ks: Dictionary = AnimData.keysets[String(_cp.ks)]
+	var base_q: Array[Quaternion] = q.duplicate()
+	var base_h: Vector3 = hips
+	var base_c: Vector2 = curl
+	_set_pose(AnimData.pose(String(ks["keys"][0]["pose"])))
+	var row: Dictionary = AnimData.press.get("styles", {}).get("heavy", {})
+	if row.has("hold"):
+		var was: float = hold_coil
+		_hold_coil(row.hold, float(_cp.el), 200.0, -1.0, T, float(ks.get("hold_w", 1.0)))   # a stick charge keeps the body of its direction
+		hold_coil = was
+	hips.x += shake
+	for i in range(AnimRig.N):
+		q[i] = base_q[i].slerp(q[i], w)
+	hips = base_h.lerp(hips, w)
+	curl = base_c.lerp(curl, w)
 
 
 ## Flight locomotion (docs/animation/flight-locomotion.md; data/anim/locomotion.json). A free fighter moves with weight: an acceleration lean on a spring that overshoots (the shoulders lead, the pelvis, neck and head follow), a braking
@@ -1308,7 +1390,7 @@ func _ack_layer(S: SimState, f, dt: float) -> void:
 			why = "state " + String(f.state)
 		elif f.rush != null:
 			why = "rush"
-		elif T - float(_ack.t0) >= float(_ack.hold):
+		elif T - float(_ack.t0) >= float(_ack.hold) and not (bool(_ack.get("lunge", false)) and DirInterrupt.grabChargeOn() and DirBands.pending(f)):   # grabCharge: the director holds him in the crouch past the cue's ticks (a stick short of its dwell): the body stays down
 			why = "wait"
 		if why != "":
 			_ack.end = T
@@ -2963,6 +3045,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	_ack_layer(S, f, dt)
 	_pre_layer(S, f, dt)
 	_snap_layer(S, f, dt)
+	_plant_layer(S, f)
 	_loco_layer(S, f, dt)
 	_ground_layer(S, f, dt)
 	_pop_layer(S, f, dt)

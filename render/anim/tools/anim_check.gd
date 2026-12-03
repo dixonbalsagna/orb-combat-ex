@@ -3466,6 +3466,126 @@ func _test_snap_poses() -> void:
 	_standing = false
 
 
+## The charge planted in place (docs/animation/charge-plant.md), on the real sim with grabCharge forced on: slot `slot` holds B (or the strike stick toward) from tick 0 to `rel` from 8 body heights, every event fed to
+## the bodies. The look comes on `delay_ticks` after the sim's `charge_plant` (the ticks Controls holds the pulse for), the crouch held under it; a slow tap let go before shows nothing of it; it ends with the charge;
+## with the switch off nothing is drawn.
+func _plant_probe(slot: int, stick: bool, rel: int, on: bool, gc: int = 1, ticks: int = 110) -> Dictionary:
+	DirInterrupt.setGrabChargeForce(gc)
+	SimInputData.load_and_apply()
+	var level: String = DirAI.level
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 11, {"p1": slot != 0, "p2": slot != 1}, {"intro": false, "v2": [true, true]})
+	var P = S.fighters[slot]
+	var C = S.fighters[1 - slot]
+	C.ai = null
+	for f in S.fighters:
+		f.hp = 100000.0
+		f.ki = 100.0
+	C.x = SimWrap.wrap(P.x + (1.0 if slot == 0 else -1.0) * (float(DirData.contact().offset) + 8.0 * DirInterrupt.BH))
+	C.y = P.y
+	for _t in range(5):
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+	S.out.fx.clear()
+	S.out.feed.clear()
+	RenderAnim._fighters.clear()
+	RenderAnim.plant_poses = on
+	var res := {"plant": -1, "samples": [], "inplace": [], "nan": 0, "viol": 0, "ks": "", "delay_hz": 0}
+	for t in range(ticks):
+		var i := SimIntent.new()
+		if stick:
+			i.rsStart = t == 0
+			i.rsHeld = t < rel
+			i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(S.fighters[slot].x, S.fighters[1 - slot].x) >= 0.0 else SimStrikeRead.LEFT
+			i.rsRelease = t == rel
+			i.rsLevel = 1 if t >= 12 else 0
+		else:
+			i.sig = t == 0
+			i.sigHeld = t < rel
+		var ij: Array = [SimIntent.new(), SimIntent.new()]
+		ij[slot] = i
+		SimCore.step(S, ij)
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "charge_plant" and int(e.actor) == slot and int(res.plant) < 0:
+				res.plant = t
+		RenderAnim.consume(S, S.out.fx)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		var a: AnimFighter = RenderAnim.solve(S, S.fighters[slot])
+		RenderAnim.solve(S, S.fighters[1 - slot])
+		for b in range(AnimRig.N):
+			if is_nan(a.q[b].x) or is_nan(a.q[b].w):
+				res.nan += 1
+		res.viol += AnimJoints.violations(a.q, a._rd.shape_key).size()
+		res.samples.append([a.head_center() - a.socket("pelvis"), a.socket("pelvis"), a.socket("hand_r"), a.socket("hand_l")])
+		res.inplace.append(DirBrawl.inPlace(S.fighters[slot]))
+		if not a._cp.is_empty() and String(a._cp.ks) != "":
+			res.ks = String(a._cp.ks)
+	SimCore.dispose(S)
+	DirAI.level = level
+	DirInterrupt.setGrabChargeForce(-1)
+	RenderAnim.plant_poses = true
+	return res
+
+
+func _test_charge_plant() -> void:
+	AnimData.load_every_wave()
+	var bad: Array = []
+	var seen: Array = []
+	var delay: int = int(AnimData.agency.get("charge_plant", {}).get("delay_ticks", 4))
+	if delay != SimHaptics.PLANT_LOOK_TICKS:
+		bad.append("the look waits %d ticks and the pad's pulse %d" % [delay, SimHaptics.PLANT_LOOK_TICKS])
+	for slot in [0, 1]:
+		for stick in [false, true]:
+			var who: String = "%s %s" % ["P" if slot == 0 else "R", "stick" if stick else "B"]
+			var on: Dictionary = _plant_probe(slot, stick, 60, true)
+			var off: Dictionary = _plant_probe(slot, stick, 60, false)
+			var plant: int = int(on.plant)
+			if plant < 0:
+				bad.append("%s: held, he never planted" % who)
+				continue
+			var d: Array = _snap_diff(on, off)
+			var shown: int = -1
+			for k in range(plant + delay, d.size()):
+				if float(d[k]) > 8.0:
+					shown = k
+					break
+			var after: int = -1
+			for k in range(60, d.size()):
+				if float(d[k]) < 0.6:
+					after = k
+					break
+			var peak: float = 0.0
+			for k in range(plant + delay + 6, 58):
+				peak = maxf(peak, float(d[k]))
+			seen.append("%s: plants %d, shows %d, %s, %.0f off the stand, gone by %d" % [who, plant, shown, on.ks, peak, after])
+			if int(on.nan) > 0 or int(on.viol) > int(off.viol):
+				bad.append("%s: nan %d, joints past a limit %d (without it %d)" % [who, int(on.nan), int(on.viol), int(off.viol)])
+			if shown < plant + delay or shown > plant + delay + 8 or peak < 10.0:
+				bad.append("%s: planted at %d, the charge shows at %d (%d to %d wanted), %.1f units at most" % [who, plant, shown, plant + delay, plant + delay + 8, peak])
+			if after < 0 or after > 74:
+				bad.append("%s: let go at 60, still drawn at tick %d" % [who, after])
+			var row: Dictionary = AnimData.agency.charge_plant.stick.toward if stick else AnimData.agency.charge_plant.b
+			var want: String = String(row["protagonist" if slot == 0 else "antihero"])
+			if String(on.ks) != want:
+				bad.append("%s: draws %s, the data names %s" % [who, on.ks, want])
+			# between the plant and the look he is still down in the crouch, not stood up
+			var k0: int = plant + delay - 1
+			if (on.samples[k0][1] as Vector3).y > (off.samples[plant - 2][1] as Vector3).y + 2.0:
+				bad.append("%s: he stands up between the plant and the look (pelvis %.1f against the crouch's %.1f)" % [who, (on.samples[k0][1] as Vector3).y, (off.samples[plant - 2][1] as Vector3).y])
+			# a slow tap, let go two ticks after the plant: no charge is ever drawn
+			var tap: Dictionary = _plant_probe(slot, stick, plant + 2, true, 1, 60)
+			if String(tap.ks) != "":
+				bad.append("%s: let go at %d (planted %d), a charge was drawn (%s)" % [who, plant + 2, plant, tap.ks])
+		# the switch off: no plant, and the bodies are bit for bit the same
+		var g_on: Array = _snap_diff(_plant_probe(slot, false, 60, true, 0), _plant_probe(slot, false, 60, false, 0))
+		for k in range(g_on.size()):
+			if float(g_on[k]) > 0.001:
+				bad.append("slot %d, grabCharge off: differs by %.3f at tick %d" % [slot, float(g_on[k]), k])
+				break
+	_expect(bad.is_empty(), "the charge planted in place: it shows 4 ticks after the plant with the crouch held under it, never for a slow tap, ends with the charge and draws nothing with the switch off: %s" % str(bad))
+	print("charge plant: %s" % " | ".join(seen))
+
+
 func _test_press_ack() -> void:
 	_standing = true
 	AnimData.load_every_wave()
@@ -8315,6 +8435,7 @@ func _run() -> void:
 	_test_press_ack()
 	_test_beam_shove()
 	_test_snap_poses()
+	_test_charge_plant()
 	_test_stick_pre()
 	_test_lunge_crouch()
 	_test_locomotion()

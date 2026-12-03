@@ -7,6 +7,13 @@
   "drift": {"protagonist": "sn.drift_p", "antihero": "sn.drift_r"},
   "escape": {"protagonist": "sn.escape_p", "antihero": "sn.escape_r"}},
  "in_place": {"weight": 0.95, "in_ticks": 10, "out_ticks": 8, "max_ticks": 600, "breathe": 0.6, "fighters": {"protagonist": "sn.charge_p", "antihero": "sn.charge_r"}},
+ "charge_plant": {"delay_ticks": 4, "in_ticks": 6, "out_ticks": 6, "weight": 0.95, "tremble": 0.5, "load_from": 14, "load_to": 44,
+  "b": {"protagonist": "sn.charge_p", "antihero": "sn.charge_r"},
+  "stick": {
+   "up": {"protagonist": "pz.lifting_heave", "antihero": "rz.knee_launch"},
+   "down": {"protagonist": "pz.plunge_blade", "antihero": "rz.hammer_drop"},
+   "toward": {"protagonist": "pz.drive_palm", "antihero": "rz.plate_ram"},
+   "away": {"protagonist": "pz.turning_edge", "antihero": "rz.swing_elbow"}}},
  "knockback": {
   "slideShort": {
    "hold": "ag.hold.kb_short",
