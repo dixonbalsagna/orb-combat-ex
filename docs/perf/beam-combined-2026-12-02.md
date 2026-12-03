@@ -23,7 +23,31 @@ ms added over **base**, mean of two rounds (medians in brackets):
 - **The aura is about 0.6 ms of the flight frame** (1.25 minus 0.62). The parks need about 0.25 ms more from somewhere.
 - **The struggle frame does not price the aura.** The camera is pulled far out, the fighters are a few pixels tall, and the aura covers almost nothing there (+0.03). Read the flight frame for it.
 - **The slow end:** struggle +0.30, inside 1.5. Flight not readable (the base arm's 95th is the sync-off pairing, 32 ms).
-- **A pointer, not a reading:** VFX's `aura-medium` saved 0.24 ms on this look at Medium (`aura-medium-2026-12-02.md`), about the size needed. It does not apply at High, nothing like it has been timed there, and its look is VFX's and Orb's to judge.
+- **Two candidate cuts** are under "Where the aura's 0.6 ms goes" below. Neither is timed at High.
+
+## Where the aura's 0.6 ms goes (flight frame)
+
+From the two saved frames (with and without the look), VFX's shader (`render/vfx/look/`), the look's data and earlier readings. **Nothing new was timed, and the 0.6 ms cannot be split from a picture.**
+
+**What the picture gets for it.** The look changes about 2,000 pixels, 0.2% of the picture, none further than about 35 pixels from the body (past 2 levels of 255; one moment). Without the look the game's standing aura is drawn there (a faint wavy ring), so the 0.6 is the new look **less** the old aura. The right half of the aura lies under the beam.
+
+**What the shader does for it.** It runs on a rectangle reaching 80 world units out from the body, about 50,000 pixels here (estimated from the code). Every pixel works out the distance to the body's ten capsules. Every pixel within the 80 then searches for sparks, and at High searches a second time for the trail. The soft shell layer is skipped beyond about 25 units, so it is not the bulk.
+
+**Rough shares, from other readings in another scene** (the clash, not this frame; they do not add exactly):
+
+| Part | About | From |
+| :-- | --: | :-- |
+| The shake (`jitter`): it makes the spark search 9 grid cells instead of 4 at fight size | 0.24 ms | `aura-medium-2026-12-02.md`, at Medium |
+| The trail and the fourth noise detail (High only) | 0.1 ms | High against Medium, `look-cost-reread-2026-11-30.md` |
+| The rest: the distance field, the narrow search, the shell | 0.3 ms | the remainder |
+
+**Two cuts that should keep the look** (VFX's code and data; the look is theirs and Orb's to judge):
+
+1. **No shake at High**, as `aura-medium` does at Medium: `high.jitter` false in `data/look/energy-quality.json` (and the same default in `look_profile.gd`). VFX's gate at Medium found before and after the same. **Expect about 0.2 ms.** Not timed or look-gated at High. It touches every look, though only the sparks showed a saving.
+2. **A shorter reach for this look: about 60 world units instead of 80.** By the shader's arithmetic the sparks change a pixel by at most about 4 levels of 255 beyond 60, but up to about 17 at 40, so no shorter than 60. About a third fewer pixels do the work. **Expect 0.1 to 0.2 ms.** It has to be per look (the cloud and rain looks reach further) and grow with the tier and a struggle's swelling.
+
+- **Together, perhaps 0.35 ms,** which would take the flight frame from +1.25 to about +0.9, under the 1.0. That is an estimate with little room, not a result.
+- **Not offered:** dropping the trail at High (about 0.1 ms, and it changes the look).
 
 ## What is in the picture, and what is not
 
