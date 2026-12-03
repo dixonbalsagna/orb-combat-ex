@@ -17,7 +17,10 @@ extends SceneTree
 ##   5  cover: no shot through the ground or the water in computer matches on the planet (it fails when none met cover); a ridge and the water stop it
 ##   6  the lob: lands on still or straight targets 600 to 6,000; peaks lob.apexBh above the higher end; misses one that stops; clears a 2 bh wall;
 ##      over the arena's real buildings (structures on), the fighters flying 2.5 bh up over a town: it clears the buildings lower than its arc and lands
-##      on him (a bolt fired at him stops on one of them), and a tower above its peak stops it. On the ground: the sites a lob clears, reported
+##      on him (a bolt fired at him stops on one of them), and a tower above its peak stops it. On the ground: the sites a lob clears, reported.
+##      Over the roofs (lob.overRoofBh and towerLineBh, Game Design's C): from the ground it lands on him at every site where an arc
+##      overRoofBh over every roof fits under the cap, passing over each roof by half a body height or more; no lob passes a building over
+##      the tower line (on the ground or flying); the share of all sites it lands at, and its flight against the old peak, reported
 ##   7  the crater: a full heavy blast 2 bh, a tapped one smaller; one at a grounded target's feet; none from a hit in the air or another kind;
 ##      every charged shot that met the ground in the matches dug one
 ##   8  determinism: a match with the model on replays; a shot that flies and misses draws nothing from S.rng
@@ -945,7 +948,7 @@ const LOB_GAP: float = 3.0 * BH   # the fighters are this far outside the footpr
 ##   - where the building the site is made around has its roof half a body height above the lob's peak (and the arc clears the rest), it stops
 ##     the lob on its face, and he takes nothing.
 ## Reported, not a row: how many sites a lob clears with the fighters on the ground, and LOB_FLY up. The arena's buildings near the plane are 3 bh
-## tall or more, and a lob peaks 3 bh above the higher chest (lob.apexBh, Game Design's).
+## tall or more. Without lob.overRoofBh a lob peaks 3 bh above the higher chest (lob.apexBh), and from the ground it cleared none of them.
 func _row6Buildings() -> void:
 	var st0: bool = SimShots.structures
 	SimShots.structures = true
@@ -1032,6 +1035,7 @@ func _lobSite(S: SimState, ins: Array, bi: int, fly: float) -> Dictionary:
 	var y: float = float(sh.y)
 	var vx: float = float(sh.vx)
 	var vy: float = float(sh.vy)
+	var top0: float = y + vy * vy / (2.0 * g)   # the solved top
 	var peak: float = y
 	var over: Dictionary = {}
 	for t in range(int(sh.left) + 2):
@@ -1043,6 +1047,7 @@ func _lobSite(S: SimState, ins: Array, bi: int, fly: float) -> Dictionary:
 			var o = S.buildings[oi]
 			if absf(SimWrap.sdx(float(o.x), x)) <= float(o.w) * 0.5 + tr:
 				over[oi] = minf(float(over.get(oi, INF)), y)
+	var ticks: int = int(sh.total)
 	S.shots.erase(sh)
 	S.out.fx.clear()
 	S.out.feed.clear()
@@ -1062,7 +1067,7 @@ func _lobSite(S: SimState, ins: Array, bi: int, fly: float) -> Dictionary:
 		across = across or (roof >= line + 10.0 and WorldStructures.baseY(S, o) <= minf(ya, yb) + SimShots.chest - float(SimShots.bal.bolt.touch) - 10.0)
 		hTop = maxf(hTop, roof - foot)
 	var roofB: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
-	return {"bi": bi, "x": float(b.x), "w": float(b.w), "xa": xa, "ya": ya, "xb": xb, "yb": yb, "between": between, "n": between.size(), "roof": roofB, "h": hTop, "clear": clear, "peak": peak,
+	return {"bi": bi, "x": float(b.x), "w": float(b.w), "xa": xa, "ya": ya, "xb": xb, "yb": yb, "between": between, "n": between.size(), "roof": roofB, "h": hTop, "clear": clear, "peak": peak, "ticks": ticks, "top": top0,
 		"low": clear >= 0.5 * BH and across, "tall": roofB >= peak + 0.5 * BH and clearRest >= 0.5 * BH}
 
 
@@ -1091,6 +1096,117 @@ func _lobAt(site: Dictionary, kind: String, o: Dictionary) -> Dictionary:
 			r.on = oi
 	SimCore.dispose(S)
 	return r
+
+
+# ================================================================ 6, the lob over the roofs (lob.overRoofBh and towerLineBh)
+
+## The lob over the roofs (Game Design, docs/design/ballistic-shots.md, "The lob and a tower"; as built, C): it passes lob.overRoofBh over every
+## roof edge between its ends whose building is no taller than lob.towerLineBh (b.h, with SimShots.LOB_LINE_TOL), and rises at most to the tower
+## line plus overRoofBh over those buildings' ground. On the arena's sites as _lobSite makes them, structures on:
+##   - from the ground, at every site with no building over the tower line between them where the arc fits under the cap (its solved top below
+##     it), a lob fired at him lands on him, and its arc passes half a body height or more over every roof between (its touch allowed for);
+##   - at every site with a building over the line between them (on the ground, and LOB_FLY up), no lob passes it: none hits him, and none
+##     ends beyond the tallest one's far side;
+##   - reported: the share of all the ground sites where it lands, the capped ones, and its flight against the same lob without the rise
+##     (lob.apexBh above the higher end only): the median and the longest where it rises, and the sum for a roof on the tower line over level
+##     ground with both on the ground.
+func _row6Peak() -> void:
+	if SimShots.balOverRoof < 0.0:
+		_ok(false, "6: the lob's rise over the roofs is in the data (ballistic.lob.overRoofBh and towerLineBh)")
+		return
+	var st0: bool = SimShots.structures
+	SimShots.structures = true
+	var line: float = SimShots.balTowerLine + SimShots.LOB_LINE_TOL
+	var S := _sim()
+	var ins: Array = []
+	for bi in range(S.buildings.size()):
+		var b = S.buildings[bi]
+		if b.alive and WorldStructures.dz(b) <= WorldStructures.Z_REACH:
+			ins.append(bi)
+	var houseSites: Array = []   # [site, the old flight's ticks, the cap]
+	var towerSites: Array = []   # [site, the tallest building between, fly, the buildings over the line between]
+	var ground: int = 0          # all the ground sites
+	for fly in [0.0, LOB_FLY]:
+		for bi in ins:
+			var site: Dictionary = _lobSite(S, ins, bi, fly)
+			if site.is_empty():
+				continue
+			if fly == 0.0:
+				ground += 1
+			var tallest: int = -1
+			var cap: float = -INF
+			var towers: Array = []
+			for oi in site.between:
+				var o = S.buildings[oi]
+				if float(o.h) > line:
+					towers.append(oi)
+					if tallest < 0 or float(o.h) > float(S.buildings[tallest].h):
+						tallest = oi
+				else:
+					cap = maxf(cap, WorldStructures.baseY(S, o) + line + SimShots.balOverRoof)
+			if tallest >= 0:
+				towerSites.append([site, tallest, fly, towers])
+			elif fly == 0.0:
+				var keep: float = SimShots.balOverRoof
+				SimShots.balOverRoof = -1.0
+				var old: Dictionary = _lobSite(S, ins, bi, fly)
+				SimShots.balOverRoof = keep
+				houseSites.append([site, int(old.ticks), cap])
+	var towerX: Array = []
+	for t in towerSites:
+		var o = S.buildings[int(t[1])]
+		towerX.append([float(o.x), float(o.w)])
+	SimCore.dispose(S)
+	var fits: int = 0
+	var lands: int = 0
+	var landsAll: int = 0
+	var miss: Array = []
+	var capped: Array = []
+	var ratios: Array = []
+	var highest: Array = [0.0, 0, 0]   # the highest roof between above the higher foot, its ticks, the old ticks (sites that fit)
+	for c in houseSites:
+		var site: Dictionary = c[0]
+		var r: Dictionary = _lobAt(site, "lob", {"lobAt": 1})
+		var fit: bool = float(site.top) < float(c[2]) - 0.01
+		if String(r.cause) == "hit":
+			landsAll += 1
+		if fit:
+			fits += 1
+			if String(r.cause) == "hit" and float(site.clear) >= 0.5 * BH:
+				lands += 1
+			else:
+				miss.append("site %d ended '%s'%s, the arc %.2f bh over the closest roof" % [int(site.bi), String(r.cause), (" on building %d" % int(r.on)) if int(r.on) >= 0 else "", float(site.clear) / BH])
+			if int(site.ticks) > int(c[1]):
+				ratios.append(float(site.ticks) / float(c[1]))
+			if float(site.h) > float(highest[0]):
+				highest = [float(site.h), int(site.ticks), int(c[1])]
+		else:
+			capped.append("%d '%s'" % [int(site.bi), String(r.cause)])
+	var passed: Array = []
+	var onTower: int = 0
+	var ends: Dictionary = {}   # where the lobs at the tower sites ended
+	for i in range(towerSites.size()):
+		var site: Dictionary = towerSites[i][0]
+		var r: Dictionary = _lobAt(site, "lob", {"lobAt": 1})
+		var dir: float = 1.0 if SimWrap.sdx(float(site.xa), float(site.xb)) > 0.0 else -1.0
+		var far: float = SimWrap.sdx(float(site.xa), float(towerX[i][0])) * dir + float(towerX[i][1]) * 0.5
+		var at: float = SimWrap.sdx(float(site.xa), float(r.x)) * dir
+		if String(r.cause) == "hit" or at > far + 1.0:
+			passed.append("site %d (%.1f bh up) ended '%s' %.0f past the tower's far side" % [int(site.bi), float(towerSites[i][2]) / BH, String(r.cause), at - far])
+		elif int(r.on) >= 0 and (towerSites[i][3] as Array).has(int(r.on)):
+			onTower += 1
+		var e: String = "a tower" if int(r.on) >= 0 and (towerSites[i][3] as Array).has(int(r.on)) else ("a house" if int(r.on) >= 0 else String(r.cause))
+		ends[e] = int(ends.get(e, 0)) + 1
+	ratios.sort()
+	var med: float = float(ratios[ratios.size() / 2]) if not ratios.is_empty() else 0.0
+	var most: float = float(ratios[ratios.size() - 1]) if not ratios.is_empty() else 0.0
+	var atLine: float = sqrt((SimShots.balTowerLine + SimShots.balOverRoof - SimShots.chest) / SimShots.balApex)   # both on level ground: both legs scale alike
+	SimShots.structures = st0
+	print("ballistic: lob over the roofs: tower line %.1f bh (b.h), %.1f bh over the roofs; the ground sites: %d, of them %d with nothing over the line between (%d fit under the cap, %d capped), %d with a building over it; %d tower sites %.1f bh up" % [SimShots.balTowerLine / BH, SimShots.balOverRoof / BH, ground, houseSites.size(), fits, capped.size(), ground - houseSites.size(), towerSites.size() - (ground - houseSites.size()), LOB_FLY / BH])
+	print("ballistic: lob over the roofs (reported): from the ground it lands at %d of all %d ground sites (%.0f%%); the capped ones end: %s" % [landsAll, ground, 100.0 * float(landsAll) / float(maxi(1, ground)), ", ".join(capped) if not capped.is_empty() else "none"])
+	print("ballistic: lob over the roofs, the flight (reported): it rises at %d of the %d sites that fit; against the old peak the median %.2f times, the longest %.2f; the highest roof between, %.1f bh above the feet, %d ticks against %d; a roof on the tower line, both on level ground, %.2f times" % [ratios.size(), fits, med, most, float(highest[0]) / BH, int(highest[1]), int(highest[2]), atLine])
+	_ok(fits > 0 and lands == fits, "6: from the ground, a lob lands on him at every site where an arc 1 bh over every roof fits under the cap, passing half a body height or more over each: %d of %d%s" % [lands, fits, "" if miss.is_empty() else " (" + "; ".join(miss) + ")"])
+	_ok(not towerSites.is_empty() and passed.is_empty(), "6: no lob passes a building over the tower line: %d of %d sites (%d ended on a tower; all ended: %s)%s" % [passed.size(), towerSites.size(), onTower, str(ends), "" if passed.is_empty() else " (" + "; ".join(passed) + ")"])
 
 
 # ================================================================ 7: the crater
@@ -1231,6 +1347,7 @@ func _run_all() -> void:
 	_row5()
 	_row6()
 	_row6Buildings()
+	_row6Peak()
 	_row7()
 	_batchScripted()
 	SimShots.structures = st0

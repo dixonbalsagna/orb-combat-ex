@@ -37,7 +37,7 @@
     "dodgeWindowPasses": false,
     "stoppedByGround": true,
     "stoppedByWater": true,
-    "lob": {"apexBh": 3, "apexAbove": "higherEnd"},
+    "lob": {"apexBh": 3, "apexAbove": "higherEnd", "overRoofBh": 1, "towerLineBh": 10, "_lob": "Game Design, 2026-12-02 (ballistic-shots.md, The lob and a tower; as built, C): the arc passes overRoofBh over every roof edge between its ends whose building is no taller than towerLineBh (its own height; World's line, where houses end), and rises at most to towerLineBh plus overRoofBh over their ground, so a house too close to the thrower stays cover; a taller building is a tower, which stops the lob. It still peaks at least apexBh above the higher end. Without overRoofBh it peaks apexBh above the higher end only"},
     "crater": {"kinds": ["charged"], "fullBh": 2, "byEnergy": true, "atFeetWithinBh": 1},
     "kinds": {
       "bolt": {"gravity": 0, "drag": 0, "turnDeg": 3, "touchR": 14, "overFlat": 1.25},

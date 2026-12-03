@@ -32,7 +32,9 @@ class_name SimShots
 ##         found, one who changes it late is missed). Its `left` is the ticks to arrival, worked out each tick (the director's block windows read it);
 ##         its life is `life`.
 ##   LOB   a solved arc peaking lob.apexBh body heights above the higher end, to a point, or to where a fighter will be if he keeps his velocity
-##         ("lobAt"). It lands where it meets the ground or the water.
+##         ("lobAt"). With lob.overRoofBh (and structures on) it also passes that far over every roof between its ends whose building is no
+##         taller than lob.towerLineBh, rising at most to towerLineBh plus overRoofBh over their ground (a house too close to the thrower stays
+##         cover); a taller building, a tower, it doesn't rise over, and it stops the lob. It lands where it meets the ground or the water.
 ##   LINE  straight, with its row's gravity and drag.
 ## Only crater.kinds crater (the charged shot): where it meets the ground, hit or miss, and at a fighter's feet when it hits him within
 ## crater.atFeetWithinBh of the ground; a full one is crater.fullBh across in radius, others by their energy through World's law. A hit in the
@@ -68,6 +70,11 @@ static var balDodgePasses: bool = true  # ... dodgeWindowPasses: the director's 
 static var balGround: bool = true   # ... stoppedByGround
 static var balWater: bool = true    # ... stoppedByWater
 static var balApex: float = 225.0   # ... lob.apexBh, in units
+static var balOverRoof: float = -1.0   # ... lob.overRoofBh, in units: how far a lob passes over each roof between its ends (below 0: no rise)
+static var balTowerLine: float = 0.0   # ... lob.towerLineBh, in units: a building taller than this (its own height, b.h) is a tower, which a lob
+                                       # doesn't rise over
+const LOB_LINE_TOL: float = 0.5        # the tower line's tolerance, in units: planet 7's tallest houses stand at exactly 750 (10 bh), its lowest
+                                       # tower over the line at 751.4
 static var balCrater: Dictionary = {}   # ... crater: {kinds: {kind: true}, fullE (the energy of a fullBh crater), byEnergy, atFeet (units)}
 static var ballisticOverride: int = -1  # tests only: -1 the data's switch, 0 off, 1 on
 const BAL_HELP_DEG: float = 15.0        # the stick's help toward the solved lead (the beam's)
@@ -170,6 +177,11 @@ static func _loadBallistic(bj) -> void:
 	balApex = _num("ballistic.lob.apexBh", lj.get("apexBh", 3.0) if lj is Dictionary else 3.0, 0.0) * 75.0
 	if lj is Dictionary and String(lj.get("apexAbove", "higherEnd")) != "higherEnd":
 		_err("ballistic.lob.apexAbove: only \"higherEnd\" is known")
+	balOverRoof = -1.0
+	balTowerLine = 0.0
+	if lj is Dictionary and lj.has("overRoofBh"):   # Game Design, 2026-12-02: the lob passes over the roofs between, up to the tower line
+		balOverRoof = _num("ballistic.lob.overRoofBh", lj.overRoofBh, 0.0) * 75.0
+		balTowerLine = _num("ballistic.lob.towerLineBh", lj.get("towerLineBh"), 0.0) * 75.0
 	var cj = bj.get("crater", {})
 	if cj is Dictionary:
 		for k in cj.get("kinds", []):
@@ -363,8 +375,8 @@ static func fire(S: SimState, owner: int, kind: String, o: Dictionary = {}):
 		sh.total = sh.left
 		if _bal(sh):
 			if not o.has("px"):
-				_aimLob(sh, S.fighters[int(o.lobAt)], float(o.get("landDx", 0.0)))
-			_solveLob(sh)
+				_aimLob(S, sh, S.fighters[int(o.lobAt)], float(o.get("landDx", 0.0)))
+			_solveLob(S, sh)
 	else:
 		sh.mode = LINE
 		var ux0: float = float(o.get("ux", f.face))
@@ -443,23 +455,24 @@ static func _lead(dx: float, dy: float, tvx: float, tvy: float, sps: float) -> A
 
 
 ## Ballistic: a lob at fighter t lands where he will be at its landing if he keeps his velocity (his chest), landDx further along x (a lean).
-## The flight's time depends on the heights only, so a few rounds settle it.
-static func _aimLob(sh, t, landDx: float) -> void:
+## The flight's time depends on the heights only (and, with lob.overRoofBh, on the roofs between), so a few rounds settle it.
+static func _aimLob(S: SimState, sh, t, landDx: float) -> void:
 	var g: float = SimFighter.DROP_GRAV * float(bal[sh.kind].gravity)
 	var tt: float = 0.0
 	for k in range(8):
 		var py: float = float(t.y) + chest + float(t.vy) * tt
 		if g <= 0.0:
 			break
-		var top: float = maxf(sh.y, py) + maxf(balApex, 1.0)
+		var top: float = _lobTop(S, sh, SimWrap.wrap(float(t.x) + float(t.vx) * tt + landDx), py)
 		tt = sqrt(2.0 * (top - sh.y) / g) + sqrt(2.0 * (top - py) / g)
 	sh.px = SimWrap.wrap(float(t.x) + float(t.vx) * tt + landDx)
 	sh.py = float(t.y) + chest + float(t.vy) * tt
 
 
-## Ballistic: a lob's launch, solved so the arc under its gravity peaks lob.apexBh above the higher of its two ends and comes down on its point.
-## The flight's ticks go in `left` (and `total`); it lands where it meets the ground or the water; its life runs out at twice that, plus its kind's.
-static func _solveLob(sh) -> void:
+## Ballistic: a lob's launch, solved so the arc under its gravity peaks at _lobTop (lob.apexBh above the higher of its two ends, or higher to
+## pass over the roofs between) and comes down on its point. The flight's ticks go in `left` (and `total`); it lands where it meets the ground
+## or the water; its life runs out at twice that, plus its kind's.
+static func _solveLob(S: SimState, sh) -> void:
 	var g: float = SimFighter.DROP_GRAV * float(bal[sh.kind].gravity)
 	var dx: float = SimWrap.sdx(sh.x, sh.px)
 	if g <= 0.0:   # no gravity: a straight line at its kind's speed
@@ -469,7 +482,7 @@ static func _solveLob(sh) -> void:
 		sh.vy = (sh.py - sh.y) / d * sps if d > 0.0 else 0.0
 		sh.left = maxi(1, int(ceil(d / kinds[sh.kind].speed))) if d > 0.0 else 1
 	else:
-		var top: float = maxf(sh.y, sh.py) + maxf(balApex, 1.0)
+		var top: float = _lobTop(S, sh, sh.px, sh.py)
 		var up: float = sqrt(2.0 * g * (top - sh.y))
 		var tt: float = up / g + sqrt(2.0 * (top - sh.py) / g)   # up to the top, then down to the point
 		sh.vx = dx / tt
@@ -477,6 +490,64 @@ static func _solveLob(sh) -> void:
 		sh.left = maxi(1, int(ceil(tt * TPS)))
 	sh.total = sh.left
 	sh.life = sh.left * 2 + int(kinds[sh.kind].lifeTicks)
+
+
+## Ballistic: the top of a lob's arc from where it is to (x1, y1) (Game Design, docs/design/ballistic-shots.md, "The lob and a tower"; as built, C).
+## lob.apexBh above the higher end. With lob.overRoofBh and structures on, higher if it must be to pass overRoofBh over every roof between:
+##   - between: a standing building in reach of the shot's depth (WorldStructures.Z_REACH, as _building's), whose footprint at that depth (a
+##     turned one's as drawn, SimBox), widened by the lob's touch, meets the stretch from here to x1, and whose own height (b.h) is no more than
+##     lob.towerLineBh (LOB_LINE_TOL over it). A taller one is a tower: the lob doesn't rise over it, and _building stops it there;
+##   - the arc through both ends is y(s) = y0 + a s + k s (d - s) along the throw (s from here, d the stretch, a the chord's slope), its curvature
+##     k = g / (2 vx^2) = ((sqrt(top - y0) + sqrt(top - y1)) / d)^2 for a top; it's lowest over a footprint at its two edges, so each edge asks k
+##     to be at least (roof + overRoofBh - y0 - a s) / (s (d - s)), and the top is y0 + (a + k d)^2 / (4 k) for the largest;
+##   - it never rises above towerLineBh plus overRoofBh over the highest ground those buildings stand on: a house too close to an end, which
+##     would ask for a mortar, stays cover.
+## With no overRoofBh, or no building between, the same sum as ever, to the bit.
+static func _lobTop(S: SimState, sh, x1: float, y1: float) -> float:
+	var top: float = maxf(sh.y, y1) + maxf(balApex, 1.0)
+	if balOverRoof < 0.0 or not structures or S.buildings.is_empty():
+		return top
+	var dx: float = SimWrap.sdx(sh.x, x1)
+	var d: float = absf(dx)
+	if d < 2.0:   # straight up and down: no stretch to pass over
+		return top
+	var sg: float = 1.0 if dx > 0.0 else -1.0
+	var tr: float = float(bal[sh.kind].touch)
+	var y0: float = sh.y
+	var a: float = (y1 - y0) / d
+	var k0: float = (sqrt(top - y0) + sqrt(top - y1)) / d
+	k0 = k0 * k0
+	var k: float = k0
+	var cap: float = -INF
+	for bi in WorldStructures.near(S, SimWrap.wrap(sh.x + dx * 0.5), d * 0.5 + tr):
+		var b = S.buildings[bi]
+		if not b.alive or float(b.h) > balTowerLine + LOB_LINE_TOL:
+			continue   # fallen, or a tower: cover the lob doesn't rise over
+		var sq: bool = SimBox.square(b)
+		if absf(sh.z - b.z) - (b.d * 0.5 if sq else SimBox.halfZ(b)) > WorldStructures.Z_REACH:
+			continue
+		var lo: float = -(b.w * 0.5 + tr)
+		var hi: float = b.w * 0.5 + tr
+		if not sq:
+			SimBox.span(b, sh.z, tr, tr)
+			lo = SimBox.lo
+			hi = SimBox.hi
+		var c0: float = SimWrap.sdx(sh.x, b.x) * sg
+		var e0: float = c0 + (lo if sg > 0.0 else -hi)   # its footprint along the throw
+		var e1: float = c0 + (hi if sg > 0.0 else -lo)
+		if e1 < 0.0 or e0 > d:
+			continue
+		var base: float = WorldStructures.baseY(S, b)
+		var over: float = base + WorldStructures.curH(b) + balOverRoof
+		cap = maxf(cap, base + balTowerLine + LOB_LINE_TOL + balOverRoof)
+		var s0: float = clampf(e0, 1.0, d - 1.0)
+		var s1: float = clampf(e1, 1.0, d - 1.0)
+		k = maxf(k, (over - y0 - a * s0) / (s0 * (d - s0)))
+		k = maxf(k, (over - y0 - a * s1) / (s1 * (d - s1)))
+	if k <= k0:
+		return top
+	var ak: float = a + k * d
+	return maxf(top, minf(y0 + ak * ak / (4.0 * k), cap))
 
 
 ## Whole ticks for a shot to reach fighter t at the given speed (units a tick): at least 1, at most arriveTicks.
