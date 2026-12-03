@@ -328,7 +328,22 @@
               "enum": [
                 "higherEnd"
               ]
+            },
+            "overRoofBh": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Game Design, 2026-12-02: the lob peaks at least this far, in body heights, over the highest roof between its ends that is no taller than towerLineBh. Left out: it peaks apexBh above the higher end only."
+            },
+            "towerLineBh": {
+              "type": "number",
+              "minimum": 0,
+              "description": "World's tower line, in body heights: a building taller than this is a tower, which the lob does not rise over (it stops the lob). Needed with overRoofBh."
             }
+          },
+          "dependentRequired": {
+            "overRoofBh": [
+              "towerLineBh"
+            ]
           },
           "patternProperties": {
             "^_": true
