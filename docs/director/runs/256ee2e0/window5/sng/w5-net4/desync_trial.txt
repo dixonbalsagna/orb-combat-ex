@@ -1,0 +1,3 @@
+seed pick: seed 3, at 720 ticks and a checkpoint every 60, in 21.5 s (passed over 1: no streams, grabs; 2: nothing for stream to change)
+PASS  10 runs, 22 checkpoints matched, 0 failure(s)
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).

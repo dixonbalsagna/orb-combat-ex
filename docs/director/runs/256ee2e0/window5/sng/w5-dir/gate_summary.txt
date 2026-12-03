@@ -1,0 +1,17 @@
+gate: <scratch>/g/sng/w5-dir/a_press.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/arc.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/arrive.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/beam_trial.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/blur_loop.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/chase_tap.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/flee_brink.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/flight_strike.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/floorlift.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/follow.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/grab_charge.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/hold_answer.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/press_decides.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/shot_dodge.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/stick.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/stick_lunge.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/sng/w5-dir/wave1_levers.txt: no SCRIPT ERROR lines

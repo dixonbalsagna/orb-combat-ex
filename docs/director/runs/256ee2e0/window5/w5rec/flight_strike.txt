@@ -1,0 +1,79 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+      paths read: ["zip", "line", "parting", "over", "under", "line", "over", "parting", "under", "zip"]
+ok    the path by the stick's bearing: neutral the zip, toward the line, away the parting shot, the halves over and under (10 of 10)
+ok    the start cue's source is the button
+      x: zip_light, a tell of 6
+      y: zip_heavy, a tell of 10
+      b: zip_big, a tell of 14
+ok    X, Y and B: zip_light, zip_heavy and zip_big, tells of 6, 10 and 14
+      x at 3.00 bh: paid 9.92 (want 10.0, less a tick's regen)
+      x at 12.50 bh: paid 19.92 (want 20.0, less a tick's regen)
+      x at 7.75 bh: paid 14.92 (want 15.0, less a tick's regen)
+      y at 12.50 bh: paid 24.92 (want 25.0, less a tick's regen)
+      b at 12.50 bh: paid 29.92 (want 30.0, less a tick's regen)
+      b at 2.00 bh: paid 19.92 (want 20.0, less a tick's regen)
+ok    the price: X 10, Y 15, B 20, plus up to 10 rising from 3 bh to 12.5 bh
+ok    the range: at 1 bh it starts, at 13 bh it doesn't (today's long strike)
+      same tick true, 4 ticks true, 5 ticks false
+ok    the take-back: the same tick and 4 ticks after LT's press convert, 5 doesn't
+ok    the button first never converts, nor a press with LT already let go
+      a lunge in flight true; LT and X on one tick started true
+ok    LT and a face button on one tick during his own lunge: LT calls it off first, and the flight strike starts
+      from a brawl: started true (the brawl ended flight); LT held with no fresh press stays a blow true; no energy refused true
+ok    in a brawl, LT and X on one tick end it (brawl_end flight) and start the flight strike
+ok    in a brawl, LT held with no fresh LT press is the brawl's blow, and no energy is refused while the brawl goes on
+      ki 50 -> 51.93 (want about 51.84), cooldown 0, take_back cancel
+ok    the take-back of a paid dodge-cancel gives its 15 ki and its cooldown back, and ends the slip's protection
+ok    no energy: press_refused ki in its source, where UI's word and the pad's knock read it (its text the button), nothing starts, and LT's slip carries on
+      links [0, 1, 2, 3], tells [6, 4, 6, 4], prices of links 1 to 3 [19.6535087726097, 29.5219298255813, 44.3245614050385]
+ok    a press in a flight strike's last ticks starts the next link as it ends
+ok    a link's tell is halved (at least 4), and the third same path and button has its full tell
+ok    each link costs 1.5 times the one before
+      X's blow: [20.15, 17.1275] (2.5 light units is 20.15)
+ok    X is worth a medium's 2.5, and a link 0.85 of it
+      the rival's brawl opens on the link's start tick: price 19.65, ki 70.67 -> 90.49, stopped; a tick later: price 19.65, ki 70.76 -> 70.84, stopped
+ok    a chain's link stopped by the rival's brawl opening on its start tick gets its 19.7 ki back
+ok    ... one stopped a tick later, inside its tell, keeps its price as before (only a tick's regen comes back)
+ok    a press 6 ticks after a flight strike ends links; 16 ticks after, with no LT press, it's the button's own blow
+      ended countered; the counter's blow 60.45 (want 60.45); reeling true; state locked
+ok    a B timed to land at its arrival stops it: the striker takes 1.25 of it and reels, never sent
+      (a real B pressed a tick into a B flight strike's tell at 12.4 bh: countered; B's wind-up is 28 ticks)
+      a B thrown 3 ticks before an X arrives: countered; a B thrown in a Y's reach: countered 2 ticks later, reeling true
+ok    a B whose wind-up starts in the window before the arrival counters, and sends nothing
+ok    a B thrown in the ticks in reach before his blow stops him at once, and he reels
+      against a charged stick strike: countered
+ok    a charged stick strike stops it
+      ends ["done"]; the rival lost 23.0
+ok    a light doesn't stop it: his blow lands and the path completes
+      against a guard: done, rival stunned 0
+ok    a guard blocks the blow, and the path completes
+      ended missed, open for 20 ticks; a press then refused true; after it true; a press held through it thrown at its end true
+ok    a dodge makes it a miss: he's open for 20 ticks, his presses wait, and the latest is thrown as it ends
+      line: done, 1.50 bh past him, his other side
+ok    the line ends where it should
+      over: done, the blow 2.30 bh over him; ends 0.50 bh up behind him
+ok    the over ends where it should
+      under: done, the blow 1.30 bh under him; ends 0.50 bh up behind him
+ok    the under ends where it should
+      parting: done, 9.00 bh out (6 + 3)
+ok    the parting ends where it should
+      zip: done, back where he started
+ok    the zip ends where it should
+      the rival after X [0, true, "free"], Y [12, false, "free"], B [12, false, "free"] (most stun, reeled, state)
+ok    X reels him
+ok    Y staggers him; B staggers him by the one rule for B, never a send
+ok    with flight strikes on, LT + X in a brawl isn't the step strike (off, it is)
+      the computer's picks over 300 chances: paths { "line": 51, "over": 69, "zip": 62, "parting": 61, "under": 57 }, buttons { "y": 88, "x": 147, "b": 65 }
+ok    the computer picks every path, and every button, B included (about half X, 30% Y, 20% B)
+ok    at a rival who's pressing it still flies one, on the path it picked (zip)
+ok    never a press it can't pay for with its 20 ki kept back; a dearer button gives way to one it can
+      from a brawl: round a guard true (under); with no reason false; wanting out true (parting)
+ok    from a brawl: round a guard of a second the line or an arc, nothing with no reason, and the parting shot when it wants out
+ok    a chain link only when it can pay the next link and keep 20 back (full ki true; 30 ki false)
+ok    the zip's straight way in from 12 bh moves at most 3 bh a tick against a still rival (its plan 4 ticks, it moved on 4, the most 2.81 bh in one)
+ok    the line's straight way in from 12 bh moves at most 3 bh a tick against a still rival (its plan 4 ticks, it moved on 4, the most 2.80 bh in one)
+ok    off: LT + X is today's zip (its cue as it was), and not inside 3 bh
+FLIGHT STRIKE: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
