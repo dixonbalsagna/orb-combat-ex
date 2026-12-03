@@ -109,6 +109,9 @@ var _pre: Dictionary = {}               # the stick's pre-read pose easing in (_
 var _pre_w: float = 0.0
 var _pre_block: bool = false            # a pre-read that lapsed with no request: not drawn again until the stick lets go
 var _ack: Dictionary = {}               # the press-tick anticipation playing (on_press_ack): pose, weight, start, hold, end, the hits taken at the start
+var _sn: Dictionary = {}                # the snap's dart (on_snap): sequence, the flight's start and end, the pitch, when it was let go
+var _sm: Dictionary = {}                # a snap's miss playing (on_snap_miss)
+var _ip: Dictionary = {}                # the charge held where he stands (on_charge_place)
 var _str_w: float = 0.0                # the beam struggle's dig-in: how far he is being pushed back (0 to 1), eased
 var _str_lead: float = 0.0             # ... and how far he is winning (0 to 1)
 var _str_slide: float = 0.0            # ... and how far the drawn body has been dragged back along the ground, in model units
@@ -543,6 +546,10 @@ func on_agency(kind: String, T: float, e: Dictionary) -> void:
 				_seq = {"id": tid, "t0": T, "dur": float(AnimData.entries[tid].dur) / 60.0, "wt": float(tn.get("weight", 0.7)) * wt}
 				debug["agency"] = int(debug.get("agency", 0)) + 1
 		"charge_light", "charge_heavy", "charge_feint":
+			if not _ip.is_empty() and float(_ip.end) < 0.0:
+				_ip.end = T   # the charge held in place flies in, or is let go
+				if kind == "charge_feint":
+					return    # it never flew: there is nothing to peel off
 			var which: String = kind.substr(7)
 			var cc: Dictionary = A.get("charge", {}).get(which, {})
 			if cc.is_empty() or not AnimData.pose_exists(String(cc.hold)):
@@ -662,6 +669,171 @@ func on_lunge_crouch(weight: String, wind: int, T: float) -> void:
 		return
 	_ack = {"pose": id, "w": float(L.get("w", 0.9)), "t0": T, "hold": float(wind) * DT, "enter": float(maxi(wind, 6)) * DT, "end": -1.0, "hits": _hit_n, "wind": float(windup_cue.get("T", -10.0))}
 	debug["lunge_crouches"] = int(debug.get("lunge_crouches", 0)) + 1
+
+
+## The snap on the gravity well (docs/animation/snap-poses.md; data/anim/agency.json `snap`, `snap_miss`, `in_place`; wave snap1). Encounter's lunge cue marked `snap` (source) starts the DART: after the cue's crouch the
+## body goes behind its lead forearm for the flight's ticks, pitched along the line to where the rush is taking him. `snap_miss` (text commit, drift or escape) plays how it failed, on his own body. `charge_in_place`
+## holds the taunting set that sinks into a coil until the charge flies in (charge_light or charge_heavy), is let go (charge_feint) or something takes him. All of it is read; nothing is written to the sim. With the well
+## off no such cue arrives and none of this runs. Ramps are 6 ticks or more (the snappy profile solves on twos).
+func _snap_id(block: Dictionary) -> String:
+	var m: Dictionary = block.get("fighters", block)
+	return String(m.get(pair_key, m.get("antihero", "")))
+
+
+func on_snap(wind: int, out: int, T: float) -> void:
+	var C: Dictionary = AnimData.agency.get("snap", {})
+	if C.is_empty() or not RenderAnim.snap_poses or out < 1 or not AnimData.entries.has(_snap_id(C)):
+		return
+	_sm = {}
+	_sn = {"id": _snap_id(C), "t0": T + float(wind) * DT, "t1": T + float(wind + out) * DT, "end": -1.0, "phi": 0.0, "hits": _hit_n}
+	debug["snaps"] = int(debug.get("snaps", 0)) + 1
+
+
+func on_snap_miss(text: String, T: float) -> void:
+	var C: Dictionary = AnimData.agency.get("snap_miss", {})
+	if not _sn.is_empty() and float(_sn.end) < 0.0:
+		_sn.end = T
+	var id: String = _snap_id(C.get(text, C.get("drift", {}))) if not C.is_empty() else ""
+	if not RenderAnim.snap_poses or not AnimData.entries.has(id):
+		return
+	_sm = {"id": id, "text": text, "t0": T, "dur": float(AnimData.entries[id].dur) * DT, "end": -1.0, "hits": _hit_n, "wind": float(windup_cue.get("T", -10.0))}
+	debug["snap_miss_" + text] = int(debug.get("snap_miss_" + text, 0)) + 1
+
+
+func on_charge_place(T: float) -> void:
+	var C: Dictionary = AnimData.agency.get("in_place", {})
+	if C.is_empty() or not RenderAnim.snap_poses or not AnimData.entries.has(_snap_id(C)):
+		return
+	_sm = {}
+	_ip = {"id": _snap_id(C), "t0": T, "end": -1.0, "hits": _hit_n}
+	debug["charges_in_place"] = int(debug.get("charges_in_place", 0)) + 1
+
+
+## True when something has taken him from what he was doing: a blow, a state that draws itself, an approach or an exchange.
+func _snap_taken(S: SimState, f, hits: int) -> bool:
+	var st: String = f.state
+	return _hit_n != hits or st == "launched" or st == "down" or st == "dropped" or st == "locked" or _en_busy(S, f)
+
+
+func _snap_layer(S: SimState, f, dt: float) -> void:
+	if _sn.is_empty() and _sm.is_empty() and _ip.is_empty():
+		return
+	if not RenderAnim.snap_poses:
+		_sn = {}
+		_sm = {}
+		_ip = {}
+		return
+	var T: float = S.T
+	var calm: float = 0.6 if RenderAnim.reduced_motion else 1.0
+	if not _sn.is_empty():
+		_dart_step(S, f, T, dt, calm)
+	if not _sm.is_empty():
+		_miss_step(S, f, T, calm)
+	if not _ip.is_empty():
+		_place_step(S, f, T, calm)
+
+
+## A sequence's poses blended by `ks` (one per phase after the first, 0 to 1), then the whole laid over what the body is doing at weight w. The strike entries' own blend between phases is near instant; these are reactions and a held coil.
+func _soft_mix(ph: Array, ks: Array, w: float, keep: Array = []) -> void:
+	if w <= 0.001:
+		return
+	var base_q: Array[Quaternion] = q.duplicate()
+	var base_h: Vector3 = hips
+	var base_c: Vector2 = curl
+	_mix_pose(AnimData.pose(String(ph[0].pose)), 1.0)
+	for i in range(1, ph.size()):
+		var k: float = float(ks[i - 1])
+		if k > 0.001:
+			_mix_pose(AnimData.pose(String(ph[i].pose)), minf(k, 1.0))
+	var first: AnimPose = AnimData.pose(String(ph[0].pose))
+	for bn in keep:
+		q[AnimRig.index[bn]] = first.q[AnimRig.index[bn]]   # these bones stay as the first pose has them: they ride the trunk
+	if w < 0.999:
+		for i in range(AnimRig.N):
+			q[i] = base_q[i].slerp(q[i], w)
+		hips = base_h.lerp(hips, w)
+		curl = base_c.lerp(curl, w)
+
+
+func _dart_step(S: SimState, f, T: float, dt: float, calm: float) -> void:
+	var C: Dictionary = AnimData.agency.get("snap", {})
+	var t: float = T - float(_sn.t0)
+	if t < 0.0:
+		if _snap_taken(S, f, int(_sn.hits)):
+			_sn = {}
+		return   # the crouch: the lunge's own (on_lunge_crouch)
+	if float(_sn.end) < 0.0 and (_snap_taken(S, f, int(_sn.hits)) or (t > 3.0 * DT and f.rush == null) or T > float(_sn.t1) + 0.25):
+		_sn.end = T
+	var w: float = smoothstep(0.0, maxf(float(C.get("in_ticks", 6)), 6.0) * DT, t)
+	if float(_sn.end) >= 0.0:
+		var x: float = (T - float(_sn.end)) / (maxf(float(C.get("out_ticks", 6)), 6.0) * DT)
+		if x >= 1.0:
+			_sn = {}
+			return
+		w *= 1.0 - smoothstep(0.0, 1.0, x)
+	w *= float(C.get("weight", 0.9)) * calm
+	var ph: Array = AnimData.entries[String(_sn.id)].phases
+	var push: float = float(ph[0].get("ticks", 6)) * DT
+	_soft_mix(ph, [smoothstep(push - 3.0 * DT, push + 5.0 * DT, t)], w)
+	# the pitch along the line: where the rush is taking him, read, never written
+	var r = f.rush
+	if r != null and float(_sn.end) < 0.0:
+		var dx: float = SimWrap.sdx(f.x, (r.tgt.x + r.off) if r.tgt != null else r.px)
+		var dy: float = (r.tgt.y if r.tgt != null else r.py) - f.y
+		if dx * dx + dy * dy > 150.0 * 150.0:   # close to the end the line's angle jumps: the last one is kept
+			var top: float = deg_to_rad(float(C.get("pitch_max_deg", 50.0)))
+			_sn.phi = clampf(atan2(dy, absf(dx)), -top, top)
+	var phi: float = float(_sn.phi) * w
+	if absf(phi) > 0.001:
+		var py: float = FighterView.PIVOT_Y
+		q[0] = Quaternion(Vector3(0, 0, 1), phi) * q[0]
+		root_off += Vector3(py * sin(phi), py * (1.0 - cos(phi)), 0.0)
+
+
+func _miss_step(S: SimState, f, T: float, calm: float) -> void:
+	var C: Dictionary = AnimData.agency.get("snap_miss", {})
+	var t: float = T - float(_sm.t0)
+	var out: float = maxf(float(C.get("out_ticks", 6)), 6.0) * DT
+	if float(_sm.end) < 0.0:
+		# no punish window: he is free at once, so whatever he does next takes over
+		if _snap_taken(S, f, int(_sm.hits)) or f.rush != null or float(windup_cue.get("T", -10.0)) > float(_sm.wind) or not _ack.is_empty() or f.beamCharge != null \
+				or (t > 4.0 * DT and _lead_measure(S, f).length() > float(C.get("cut_speed", 900.0))) or t >= float(_sm.dur) - out:
+			_sm.end = T
+	var w: float = float(C.get("weight", 1.0)) * calm * smoothstep(0.0, 8.0 * DT, t)
+	if float(_sm.end) >= 0.0:
+		var x: float = (T - float(_sm.end)) / out
+		if x >= 1.0:
+			_sm = {}
+			return
+		w *= 1.0 - smoothstep(0.0, 1.0, x)
+	var ph: Array = AnimData.entries[String(_sm.id)].phases
+	var at: float = 0.0
+	var ks: Array = []
+	for i in range(ph.size() - 1):
+		at += float(ph[i].get("ticks", 8)) * DT
+		ks.append(smoothstep(at - 4.0 * DT, at + 4.0 * DT, t))
+	_soft_mix(ph, ks, w)
+
+
+func _place_step(S: SimState, f, T: float, calm: float) -> void:
+	var C: Dictionary = AnimData.agency.get("in_place", {})
+	var t: float = T - float(_ip.t0)
+	if float(_ip.end) < 0.0 and (_snap_taken(S, f, int(_ip.hits)) or f.rush != null or f.stunTicks > 0 or f.state == "charging" or t > float(C.get("max_ticks", 600)) * DT):
+		_ip.end = T
+	var w: float = smoothstep(0.0, maxf(float(C.get("in_ticks", 8)), 6.0) * DT, t)
+	if float(_ip.end) >= 0.0:
+		var x: float = (T - float(_ip.end)) / (maxf(float(C.get("out_ticks", 8)), 6.0) * DT)
+		if x >= 1.0:
+			_ip = {}
+			return
+		w *= 1.0 - smoothstep(0.0, 1.0, x)
+	w *= float(C.get("weight", 0.95)) * calm
+	var ph: Array = AnimData.entries[String(_ip.id)].phases
+	var set_t: float = float(ph[0].get("ticks", 14)) * DT
+	var k: float = smoothstep(set_t, float(AnimData.entries[String(_ip.id)].dur) * DT, t)   # the taunt, then he sinks into the coil
+	_soft_mix(ph, [k], w, ["clavicle_r", "upper_arm_r", "forearm_r", "hand_r"])   # the loaded arm stays cocked as the taunt had it: blending to another solve of it swung the hand down past the hip
+	if k >= 1.0 and not RenderAnim.reduced_motion:
+		hips.y += sin(t * 11.0) * float(C.get("breathe", 0.6))   # the coil pumps while it waits
 
 
 ## Flight locomotion (docs/animation/flight-locomotion.md; data/anim/locomotion.json). A free fighter moves with weight: an acceleration lean on a spring that overshoots (the shoulders lead, the pelvis, neck and head follow), a braking
@@ -2790,6 +2962,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	_grip_layer(S, f, dt)
 	_ack_layer(S, f, dt)
 	_pre_layer(S, f, dt)
+	_snap_layer(S, f, dt)
 	_loco_layer(S, f, dt)
 	_ground_layer(S, f, dt)
 	_pop_layer(S, f, dt)

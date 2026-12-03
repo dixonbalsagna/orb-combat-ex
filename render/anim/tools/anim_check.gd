@@ -3264,6 +3264,208 @@ func _test_beam_shove() -> void:
 	print("beam shove: %s" % " | ".join(seen))
 
 
+## The snap on the body (docs/animation/snap-poses.md), through the real event path with hand-made cues (the sim's well is not needed): the lunge's cue marked `snap` starts the dart (pitched up at a rival above), each
+## `snap_miss` text plays its own recovery, `charge_in_place` holds the coil until charge_light, charge_feint (no peel) or a blow ends it. Each shows, stays inside the joints, keeps a grounded foot on the floor, ramps with no
+## pop and hands back. A lunge cue that is not marked changes nothing, and so does --no-snap-poses.
+func _snap_cue(S: SimState, slot: int, kind: String, text: String, source: String, amount: float, n: int) -> SimState.FxEvent:
+	var e := SimState.FxEvent.new()
+	e.type = "cue"
+	e.tick = S.tick
+	e.actor = float(slot)
+	e.kind = kind
+	e.text = text
+	e.source = source
+	e.target = float(1 - slot)
+	e.amount = amount
+	e.n = n
+	return e
+
+
+## what: dart, dart_up, plain (a lunge with no mark), miss_commit, miss_drift, miss_escape, place, place_go (charge_light at 40), place_feint (charge_feint at 40), hit (drift, struck at 12)
+func _snap_probe(who: String, what: String, on: bool, reduced: bool = false) -> Dictionary:
+	main.start_match(4, {"p1": false, "p2": false})
+	for i in range(10):
+		main.frame(1.0 / 60.0)
+	var S: SimState = main.host.S
+	var f0 = S.fighters[0]
+	var f1 = S.fighters[1]
+	RenderAnim._fighters.clear()
+	f0.id = who
+	f1.id = "PROTAGONIST" if who == "RIVAL" else "RIVAL"
+	f0.x = 1000.0
+	f1.x = 1700.0
+	f0.y = WorldWater.floorAt(S, f0.x, f0.z)
+	f1.y = f0.y + (500.0 if what == "dart_up" else 0.0)
+	f0.state = "free"
+	f1.state = "free"
+	f0.vx = 0.0
+	f0.vy = 0.0
+	f0.rush = null
+	S.dirS.ex = null
+	RenderAnim.snap_poses = on
+	var was_reduced: bool = RenderAnim.reduced_motion
+	RenderAnim.reduced_motion = reduced
+	var res := {"nan": 0, "viol": 0, "samples": [], "foot": [], "peel": false}
+	for k in range(100):
+		S.tick = 9000 + k
+		S.T = 900.0 + float(k) / 60.0
+		var te := SimState.FxEvent.new()
+		te.type = "tick"
+		te.dt = 1.0 / 60.0
+		te.frozen = false
+		var evs: Array = [te]
+		if what == "dart" or what == "dart_up" or what == "plain":
+			if k == 4:
+				evs.append(_snap_cue(S, 0, "lunge_light", "lunge", "" if what == "plain" else "snap", 6.0, 20))
+			if k == 10:
+				f0.rush = SimState.Rush.new()
+				f0.rush.tgt = f1
+				f0.rush.off = -60.0
+				f0.rush.end = S.T + 20.0 / 60.0
+			if k == 30:
+				f0.rush = null
+		elif what.begins_with("miss_") or what == "hit":
+			if k == 4:
+				evs.append(_snap_cue(S, 0, "snap_miss", "drift" if what == "hit" else what.substr(5), "", 4.0, 0))
+			if what == "hit" and k == 12:
+				var d := SimState.FxEvent.new()
+				d.type = "damage"
+				d.tick = S.tick
+				d.victim = 0
+				d.attacker = 1
+				d.kind = "light"
+				d.region = "torso"
+				d.amount = 20.0
+				evs.append(d)
+		else:
+			if k == 4:
+				evs.append(_snap_cue(S, 0, "charge_in_place", "light", "", 0.0, 0))
+			if k == 40 and what == "place_go":
+				evs.append(_snap_cue(S, 0, "charge_light", "charge", "", 0.0, 12))
+				f0.rush = SimState.Rush.new()
+				f0.rush.end = S.T + 12.0 / 60.0
+			if k == 52 and what == "place_go":
+				f0.rush = null
+			if k == 40 and what == "place_feint":
+				evs.append(_snap_cue(S, 0, "charge_feint", "", "", 0.0, 0))
+		RenderAnim.consume(S, evs)
+		var a0: AnimFighter = RenderAnim.solve(S, f0)
+		RenderAnim.solve(S, f1)
+		for i in range(AnimRig.N):
+			if is_nan(a0.q[i].x) or is_nan(a0.q[i].w):
+				res.nan += 1
+		res.viol += AnimJoints.violations(a0.q, a0._rd.shape_key).size()
+		res.samples.append([a0.head_center() - a0.socket("pelvis"), a0.socket("pelvis"), a0.socket("hand_r"), a0.socket("hand_l")])
+		res.foot.append(minf(a0.socket("foot_r").y, a0.socket("foot_l").y))
+		if String(a0._ag_kind) == "charge_feint":
+			res.peel = true
+	RenderAnim.snap_poses = true
+	RenderAnim.reduced_motion = was_reduced
+	return res
+
+
+## the largest of the four reads between two runs at each tick
+func _snap_diff(a: Dictionary, b: Dictionary) -> Array:
+	var out: Array = []
+	for k in range(a.samples.size()):
+		var d: float = 0.0
+		for j in range(4):
+			d = maxf(d, ((a.samples[k][j] as Vector3) - (b.samples[k][j] as Vector3)).length())
+		out.append(d)
+	return out
+
+
+func _test_snap_poses() -> void:
+	_standing = true
+	AnimData.load_every_wave()
+	var bad: Array = []
+	var seen: Array = []
+	for who in ["PROTAGONIST", "RIVAL"]:
+		var line: Array = []
+		var shapes: Dictionary = {}
+		for what in ["dart", "dart_up", "miss_commit", "miss_drift", "miss_escape", "place"]:
+			var on: Dictionary = _snap_probe(who, what, true)
+			var off: Dictionary = _snap_probe(who, what, false)
+			var d: Array = _snap_diff(on, off)
+			var peak: float = 0.0
+			var step: float = 0.0
+			var head_step: float = 0.0   # the head and the pelvis: the body itself, which a ramp must not jump
+			var at: Array = [0, 0]
+			for k in range(d.size()):
+				peak = maxf(peak, float(d[k]))
+				if k > 4:
+					for j in range(4):
+						# what the layer adds to this tick's movement: the plain run's own motion (the idle's sweeps) is not the layer's
+						var dv: float = ((on.samples[k][j] as Vector3) - (on.samples[k - 1][j] as Vector3)).length() - ((off.samples[k][j] as Vector3) - (off.samples[k - 1][j] as Vector3)).length()
+						if j < 2 and dv > head_step:
+							head_step = dv
+							at[0] = k
+						elif j >= 2 and dv > step:
+							step = dv
+							at[1] = k
+			shapes[what] = on
+			line.append("%s %.0f (a tick: body %.1f, hands %.1f)" % [what, peak, head_step, step])
+			if int(on.nan) > 0 or int(on.viol) > int(off.viol):
+				bad.append("%s %s: nan %d, joints past a limit %d (the plain run %d)" % [who, what, int(on.nan), int(on.viol), int(off.viol)])
+			if peak < 8.0:
+				bad.append("%s %s: moves the body %.1f units at most (8 wanted)" % [who, what, peak])
+			if head_step > 12.0 or step > 24.0:
+				bad.append("%s %s: a jump in one tick (head or pelvis %.1f at %d, 12 at most; a hand %.1f at %d, 24 at most)" % [who, what, head_step, int(at[0]), step, int(at[1])])
+			if what != "place" and float(d[d.size() - 1]) > 0.6:
+				bad.append("%s %s: not handed back at the end (%.2f)" % [who, what, float(d[d.size() - 1])])
+			if what == "miss_drift" or what == "place":
+				for k in range(20, 24):
+					if absf(float(on.foot[k])) > 8.0:
+						bad.append("%s %s: the lower foot is %.1f off the floor at tick %d" % [who, what, float(on.foot[k]), k])
+						break
+		# the three misses and the dart are different things
+		var apart: float = 99.0
+		for pair in [["miss_commit", "miss_drift"], ["miss_commit", "miss_escape"], ["miss_drift", "miss_escape"]]:
+			var m: Array = _snap_diff(shapes[pair[0]], shapes[pair[1]])
+			var most: float = 0.0
+			for k in range(6, 24):
+				most = maxf(most, float(m[k]))
+			apart = minf(apart, most)
+		if apart < 8.0:
+			bad.append("%s: two of the misses differ by %.1f units at most (8 wanted)" % [who, apart])
+		# a rival above: the dart tips up
+		var up_y: float = (shapes["dart_up"].samples[24][0] as Vector3).y
+		var flat_y: float = (shapes["dart"].samples[24][0] as Vector3).y
+		if up_y - flat_y < 2.0:
+			bad.append("%s: the dart at a rival above does not tip up (head over pelvis %.1f against %.1f level)" % [who, up_y, flat_y])
+		# an unmarked lunge is the lunge as before, bit for bit
+		var p_on: Array = _snap_diff(_snap_probe(who, "plain", true), _snap_probe(who, "plain", false))
+		for k in range(p_on.size()):
+			if float(p_on[k]) > 0.001:
+				bad.append("%s: a lunge that is not marked snap differs by %.3f at tick %d" % [who, float(p_on[k]), k])
+				break
+		# what ends them
+		var hit: Array = _snap_diff(_snap_probe(who, "hit", true), _snap_probe(who, "hit", false))
+		if float(hit[24]) > 0.6:
+			bad.append("%s: a blow at tick 12 leaves the miss on at tick 24 (%.2f)" % [who, float(hit[24])])
+		for how in ["place_go", "place_feint"]:
+			var r_on: Dictionary = _snap_probe(who, how, true)
+			var r_off: Dictionary = _snap_probe(who, how, false)
+			var dd: Array = _snap_diff(r_on, r_off)
+			if how == "place_feint":
+				if r_on.peel:
+					bad.append("%s: a charge let go from its place plays the flight's peel" % who)
+				# the plain run peels (the agency's feint), so compare against its own stand once both are done
+				if float(dd[80]) > 0.6:
+					bad.append("%s %s: still on 40 ticks after (%.2f)" % [who, how, float(dd[80])])
+			elif float(dd[70]) > 0.6:
+				bad.append("%s %s: still on 30 ticks after (%.2f)" % [who, how, float(dd[70])])
+		# reduced motion draws it smaller
+		var p_full: float = ((_snap_probe(who, "place", true).samples[50][1] as Vector3) - (_snap_probe(who, "place", false).samples[50][1] as Vector3)).length()
+		var p_less: float = ((_snap_probe(who, "place", true, true).samples[50][1] as Vector3) - (_snap_probe(who, "place", false, true).samples[50][1] as Vector3)).length()
+		if p_less > 0.8 * p_full:
+			bad.append("%s: reduced motion draws the held charge's sink %.1f against %.1f" % [who, p_less, p_full])
+		seen.append("%s: %s; misses apart %.0f" % [who.substr(0, 1), ", ".join(line), apart])
+	_expect(bad.is_empty(), "the snap's body: dart, three misses and the charge in place show, stay in the joints, keep the floor and hand back: %s" % str(bad))
+	print("snap poses: %s" % " | ".join(seen))
+	_standing = false
+
+
 func _test_press_ack() -> void:
 	_standing = true
 	AnimData.load_every_wave()
@@ -8112,6 +8314,7 @@ func _run() -> void:
 	_test_recoil()
 	_test_press_ack()
 	_test_beam_shove()
+	_test_snap_poses()
 	_test_stick_pre()
 	_test_lunge_crouch()
 	_test_locomotion()
