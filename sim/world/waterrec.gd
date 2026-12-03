@@ -129,12 +129,14 @@ static func _twins(F: WorldField.Field, idx: int) -> Array:
 		var dz: float = (d2[2] - d0[2]) * _R()
 		if dx * dx + dy * dy + dz * dz > 0.25:
 			continue
-		var tw: int = g * s2 + j2 * F.side + i2
+		# the twin is filled where it is found: the flood and the dig read its height by number (F.h), and a node nothing had read yet is blank (the first match a process laid had other lakes than every later one)
+		var tw: int = g * s2 + j2 * F.side + i2 if twinsUnfilled else WorldField.ensure(F, g, i2, j2)
 		if not out.has(tw):
 			out.append(tw)
 	return out
 
 
+static var twinsUnfilled: bool = false   # tests only: a twin node is named but not read from the field, as before (lake_first_build_check --negative-control)
 static var _twinMemo: Dictionary = {}   # node -> its twins (the nodes of the same point on the next face of the cube); cleared by each lake
 
 
