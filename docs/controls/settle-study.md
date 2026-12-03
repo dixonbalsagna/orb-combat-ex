@@ -47,3 +47,12 @@ The rule must use only what the reader has on the crossing tick. Fifteen rules w
 - **A push that never reaches full** (a worn or short-throw pad, a deliberate 80% push) always reads at settle 1, as today. No one gets worse.
 - **The change, if ruled:** one branch in `strike_read.gd` (`_try_start` on the crossing tick when the deflection is at or over a data value, else the settle as today), two data keys (`strike.fastAt` 1.0; `settleQuick` stays 1), behind `switches.quickRead`. The input-timing schema is closed, so the new key needs Tools' schema line in the same change. The same for the brace's flick if wanted. Golden-neutral (no golden run goes through the reader).
 - **The mirrors (R32):** the D-pad, the arrows and the strike key are full the moment they are down, so they would read on the crossing tick, the same tick as a stick pushed to full, and one sooner than a stick that creeps. Game Design's call whether that still meets "same tick".
+
+## Built (Game Design's ruling (a), 2026-12-02)
+
+- **Behind `switches.fastSettle`, off on main** and on in Orb's trial build (trial switch `fast_settle`).
+- **The rule:** with it and the quick read, a push whose raw length is `strike.fastAt` (**0.98**) or more on the tick it passes the line, or any strike key, is read on that tick; any other waits `strike.settleQuick` (1), as before. `sim/input/strike_read.gd` (`_full`, `_settle_now`).
+- **Off, every push is read exactly as before** (the switch off, the quick read off, or no `strike.fastAt`).
+- **R32b, as re-worded:** the D-pad, the arrows, the shared keyboard's strike key and a pad's strike button answer on the same tick as a stick snapped to full.
+- **The pose's early lean** leads a push that arrives full by one tick instead of two when the switch is on, because the strike itself starts a tick sooner.
+- **The brace is unchanged** (its own settle, `left_hand.gd`).

@@ -38,6 +38,8 @@ var layer: int = 0                     # the stance mask at the crossing tick
 var aim: int = 0                       # the stick's sector right now (0 to 31), 0 when at rest
 var lag: int = 0                       # ticks the oldest pending edge waited (a freeze held it)
 
+const NEVER_FULL: float = 9.0          # a stick vector is never this long: no fast read
+
 var _cross_tick: int = 0
 var _start_tick: int = 0
 var _start_live: int = 0
@@ -53,6 +55,8 @@ var quant: float
 var on_at: float
 var off_at: float
 var settle: int
+var fast_at: float                     # the quick read: a push already this far out (raw) on its crossing tick is read there and then; NEVER without strike.fastAt
+var _settle_now: int = 0               # the settle of the push in progress: 0 for one that crossed full, else `settle`
 var dwell: int
 var ladder: Array
 var beam_ladder: Array
@@ -75,6 +79,9 @@ func _init() -> void:
 	on_at = SimInputData.tf(["strike", "on"], 0.60)
 	off_at = SimInputData.tf(["strike", "off"], 0.35)
 	settle = SimInputData.ti(["strike", "settleQuick"], 1) if SimInputData.quick_on() else SimInputData.ti(["strike", "settle"], 2)
+	# The adaptive settle (docs/controls/settle-study.md; Game Design, rule-of-cool-map.md "The stick's speed", round 2): a stick at full when it passes the line has arrived, so its direction is read on that tick;
+	# one still on its way is read after the settle, as it was. Behind switches.fastSettle (off), with the quick read.
+	fast_at = SimInputData.tf(["strike", "fastAt"], NEVER_FULL) if SimInputData.fast_settle_on() else NEVER_FULL
 	pre_at = SimInputData.tf(["strike", "preAt"], 0.25)
 	aim_trail = SimInputData.tf(["strike", "aimTrail"], 4.0) / 180.0 * SimMathx.PI
 	aim_latch = maxi(1, SimInputData.ti(["strike", "aimLatchTicks"], 3))
@@ -100,6 +107,11 @@ func deflection(x: float, y: float) -> float:
 		return 0.0
 	var r: float = clampf((m - dead) / (1.0 - dead), 0.0, 1.0)
 	return roundf(r * quant) / quant
+
+
+## Whether a push is already at full as it passes the line: a strike key (the D-pad's and the arrows' vectors are length 1 or more anyway) or a stick out at fast_at or further.
+func _full(x: float, y: float, pressed: bool) -> bool:
+	return fast_at < NEVER_FULL and (pressed or sqrt(x * x + y * y) >= fast_at)
 
 
 ## The screen quadrant of a stick vector (x right, y up), 45 degrees each; a tie goes to the vertical. NONE for a vector in the dead zone.
@@ -183,8 +195,9 @@ func step(x: float, y: float, mask: int, tick: int, live: int, floor_tick: int =
 				layer = mask
 				_peak = Vector2(x, y)
 				_peak_r = r
-				if settle <= 0:
-					_try_start(x, y, tick, live, floor_tick)   # the quick read at settle 0: the direction is taken on the crossing tick itself (docs/controls/responsiveness.md)
+				_settle_now = 0 if _full(x, y, pressed) else settle
+				if _settle_now <= 0:
+					_try_start(x, y, tick, live, floor_tick)   # read on the crossing tick itself: a push already at full (fastAt), or settle 0 (docs/controls/responsiveness.md)
 		CROSSED:
 			if r > _peak_r:
 				_peak = Vector2(x, y)
@@ -260,7 +273,7 @@ func _latched_aim() -> int:
 
 
 func _try_start(x: float, y: float, tick: int, live: int, floor_tick: int) -> void:
-	if tick < _cross_tick + settle or tick < floor_tick:
+	if tick < _cross_tick + _settle_now or tick < floor_tick:
 		return
 	var v: Vector2 = Vector2(x, y) if down else _peak
 	dir = quadrant(v.x, v.y)

@@ -270,6 +270,11 @@ static func quick_on() -> bool:
 	return right_stick_on() and bool(t(["switches", "quickRead"], false))
 
 
+## The adaptive settle (docs/controls/settle-study.md; switches.fastSettle, off): with the quick read, a push already at strike.fastAt on its crossing tick is read there and then.
+static func fast_settle_on() -> bool:
+	return quick_on() and bool(t(["switches", "fastSettle"], false))
+
+
 ## LT held, in the second word (docs/controls/dodge-held.md; switches.dodgeHeld, off): the intent says whether the dodge control is physically down this tick, so the flight strike's take-back can ask
 ## "LT still held at the face press". Needs the right-hand switch (the second word is its); off, every record is the one it always was.
 static func dodge_held_on() -> bool:
@@ -298,7 +303,7 @@ static func haptic_impact_on() -> bool:
 ## Reads the data as it is, sets the switches in memory and drops the caches; nothing is written.
 static func pin_switches_off() -> void:
 	var sw: Dictionary = timing.get("switches", {})
-	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "bNoBeamKeepRt", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld"]:
+	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "bNoBeamKeepRt", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle"]:
 		sw[k] = false
 	timing["switches"] = sw
 	clear_overrides()
