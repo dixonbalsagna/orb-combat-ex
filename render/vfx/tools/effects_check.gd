@@ -238,6 +238,7 @@ func _run() -> void:
 	_shared_register()
 	_crater_refused()
 	_look_l3()
+	_look_near()
 	_spark_reach()
 	_beam_trial()
 	_ghost_from_parts()
@@ -8100,6 +8101,28 @@ func _spark_reach() -> void:
 		lit += 1 if full > 0.0 else 0
 	_check(same and lit > 500, "on 4000 random sparks (%d lit) the bounded search finds the same brightest one as all nine cells" % lit)
 	_check(float(some_cells) < 0.75 * float(all_cells), "and looks at %.0f%% of them over this wide spread of shapes" % (100.0 * float(some_cells) / float(all_cells)))
+
+
+## A look spent close to the body is drawn to 60 world units, any other to 80 (docs/vfx/pending/aura-near).
+func _look_near() -> void:
+	print("the aura's near rectangle")
+	var cat: Dictionary = VfxLookProfile._json("res://data/look/energy-catalogue.json")
+	var got: Array = []
+	for id in ["blue_jump_sparks", "orb_first_find", "black_plasma_waves", "golden_cloud_atom_rain"]:
+		got.append(bool(VfxLookProfile.pack(cat, VfxLookProfile._json("res://data/look/presets/%s.json" % id)).get("near")))
+	_check(got == [true, true, false, false], "blue jump-sparks and Orb's first find are drawn near; black plasma (a rippling cloud) and the golden cloud (float and rain) keep the full reach")
+	var one := func(move: String, finish: String, far: float) -> bool:
+		var layer: Dictionary = {"shape": "sparks", "behaviour": move, "material": finish, "palette": "azure", "seed": 3, "sliders": {"reach": far}}
+		return bool(VfxLookProfile.pack(cat, {"parts": {"energy": {"v": 1, "layers": [layer]}}}).get("near"))
+	_check(one.call("jump", "glow", 1.0) and not one.call("jump", "glow", 1.2) and not one.call("jump", "prism", 1.0), "a jumping layer is near only as soft glow at reach 1 or less")
+	_check(one.call("arc", "plasma", 1.3) and not one.call("arc", "plasma", 1.5) and one.call("hug", "ink", 1.5) and not one.call("hug", "ink", 1.7), "arcing and clinging layers are near up to their reach limits")
+	_check(not one.call("ripple", "glow", 0.5) and not one.call("float", "glow", 0.5) and not one.call("rain", "glow", 0.5) and not bool(VfxLookProfile.pack(cat, {}).get("near")), "rippling, floating and raining layers keep the full reach, and so does an empty look")
+	# what an arc or a cling at those limits can still light, at the top tier's size, ends before the near fade begins (three quarters of the reach)
+	var top: float = VfxEnergyView.TOP_GROW * VfxEnergyView.UNIT
+	_check((0.08 + 0.26 + 0.07) * 1.3 * top <= 0.75 * VfxEnergyView.NEAR_REACH + 0.2 and (0.03 + 0.34 * 1.5) * top <= 0.75 * VfxEnergyView.NEAR_REACH + 0.2, "and those limits stop before the near fade begins")
+	var near_p: Dictionary = {"near": true}
+	var r: Array = [VfxEnergyView.reach_for({}, 1.0), VfxEnergyView.reach_for(near_p, 1.0), VfxEnergyView.reach_for(near_p, VfxEnergyView.TOP_GROW), VfxEnergyView.reach_for(near_p, VfxEnergyView.TOP_GROW * 1.2), VfxEnergyView.reach_for(near_p, 9.0)]
+	_check(r[0] == 80.0 and r[1] == 60.0 and r[2] == 60.0 and is_equal_approx(float(r[3]), 72.0) and r[4] == 80.0, "the near edge is 60 at every tier, goes out with a struggle's flare, and never past 80")
 
 
 func _look_l3() -> void:

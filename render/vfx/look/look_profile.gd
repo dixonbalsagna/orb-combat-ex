@@ -6,6 +6,13 @@ extends RefCounted
 
 const DIR: String = "res://data/look/"
 const MAX_LAYERS: int = 5
+## Layer movement codes (data/look/energy-catalogue.json `behaviours`) and the plain glow finish's code, for near().
+const MOVE_JUMP: int = 0
+const MOVE_ARC: int = 1
+const MOVE_RIPPLE: int = 2
+const MOVE_FLOAT: int = 3
+const MOVE_RAIN: int = 4
+const FINISH_GLOW: int = 0
 ## Which slider fills which place: B (power, size, speed, amount), C (reach, erratic, vibrate, detail), D (form, spin, colour shift, colour range), E (colour drift, weight, twist, warp).
 const IN_B: Array = ["power", "size", "speed", "density"]
 const IN_C: Array = ["reach", "erratic", "vibrate", "detail"]
@@ -156,7 +163,29 @@ static func pack(cat: Dictionary, profile: Dictionary) -> Dictionary:
 			out[pair[0]][n] = Vector3(float(v[0]), float(v[1]), float(v[2]))
 		n += 1
 	out["count"] = n
+	out["near"] = near(out)
 	return out
+
+
+## Whether every layer of a packed look is spent close to the body, so its rectangle may stop at VfxEnergyView.NEAR_REACH (60 world units) instead of REACH (80): docs/vfx/pending/aura-near. A layer that jumps off the body counts
+## only as soft glow with its reach slider at 1 or less (the sparks of blue jump-sparks, the look pair taken); one that arcs or clings stops dead by 45 units, under where the fade begins, up to the reach sliders below, at the top
+## tier's size. A layer that ripples, floats or rains goes further, so its look keeps 80. A player's own mix is read the same way, layer by layer.
+static func near(p: Dictionary) -> bool:
+	for i in range(int(p.get("count", 0))):
+		var move: int = int(p["A"][i].y)
+		var finish: int = int(p["A"][i].z)
+		var far: float = p["C"][i].x      # the layer's reach slider
+		if move == MOVE_JUMP:
+			if finish != FINISH_GLOW or far > 1.0001:
+				return false
+		elif move == MOVE_ARC:
+			if far > 1.3:                 # nothing past 0.41 * reach of a toy unit
+				return false
+		elif move == MOVE_RIPPLE or move == MOVE_FLOAT or move == MOVE_RAIN:
+			return false
+		elif far > 1.5:                   # clings: nothing past 0.03 + 0.34 * reach
+			return false
+	return int(p.get("count", 0)) > 0
 
 
 static func _entry(cat: Dictionary, kind: String, id: String, default_key: String) -> Dictionary:

@@ -5,6 +5,9 @@ extends Node3D
 
 const SLOTS: int = 2
 const REACH: float = 80.0        # one body height past the outline, the furthest anything of a look goes
+const NEAR_REACH: float = 60.0   # and for a look spent close to the body (VfxLookProfile.near): a third less rectangle to draw
+const TIER_GROW: float = 0.09    # how much bigger each tier draws the aura
+const TOP_GROW: float = 1.0 + 3.0 * TIER_GROW
 const UNIT: float = 65.6
 const BEHIND: float = 14.0       # how far behind its fighter the aura lies (the shader's depth)
 const ECHO_S: float = 0.18       # how long before now the faint earlier moment of a look with trails is
@@ -60,10 +63,17 @@ static func signals(hub: VfxHub, S: SimState, slot: int, a: float) -> Dictionary
 			tier = clampi(fm.old_tier if VfxTransform.beat_of(fm, t) == 0 else fm.tier, 1, 4)
 			draw_in = VfxTransform.aura_scale(fm, t)
 	var flare: float = hub.struggle.flare(slot) if hub.struggle_enabled else 0.0
-	var grow: float = (1.0 + 0.09 * float(tier - 1)) * (1.0 + flare) * draw_in
+	var grow: float = (1.0 + TIER_GROW * float(tier - 1)) * (1.0 + flare) * draw_in
 	if hub.flicker_enabled:
 		lvl *= VfxReact.flicker(f, hub.aura.clock, slot, hub.reduced_motion)
 	return {"level": lvl, "grow": grow, "tier": tier}
+
+
+## How far past the body's outline a look is drawn this frame, world units. A near look stops at NEAR_REACH at every tier; a struggle's flare, which draws the pattern bigger than the top tier does, takes the edge out with it.
+static func reach_for(packed: Dictionary, grow: float) -> float:
+	if not bool(packed.get("near", false)):
+		return REACH
+	return minf(REACH, NEAR_REACH * maxf(1.0, grow / TOP_GROW))
 
 
 ## Whether the other body stands so deep that the aura would be drawn over it (the aura lies BEHIND units behind its own fighter): then the aura is cut inside that body's outline.
@@ -93,14 +103,15 @@ func update(host: SimHost, a: float, pane) -> void:
 			_pane_mats = pane.mats
 			for q in _quads:
 				pane.mats.track(q.material_override)     # the globe's uniforms reach it
-		var box: Rect2 = caps.box.grow(REACH)
+		var reach: float = reach_for(VfxLookProfile.packed(), float(sg["grow"]))
+		var box: Rect2 = caps.box.grow(reach)
 		mat.set_shader_parameter("anchor", caps.anchor)
 		mat.set_shader_parameter("box", Vector4(box.position.x, box.position.y, box.size.x, box.size.y))
 		mat.set_shader_parameter("middle", caps.box.get_center())
 		mat.set_shader_parameter("seg", caps.seg)
 		mat.set_shader_parameter("rad", caps.rad)
 		mat.set_shader_parameter("unit", UNIT)
-		mat.set_shader_parameter("reach_limit", REACH)
+		mat.set_shader_parameter("reach_limit", reach)
 		mat.set_shader_parameter("level", float(sg["level"]))
 		mat.set_shader_parameter("grow", float(sg["grow"]))
 		mat.set_shader_parameter("uTime", fmod(float(S.T), 3600.0))      # the sim's own clock (LP4): frozen when it is, slowed with it, so a still reproduces
@@ -122,4 +133,4 @@ func update(host: SimHost, a: float, pane) -> void:
 				mat.set_shader_parameter("rad2", _rival.rad)
 		mat.set_shader_parameter("uCut", 1.0 if cut else 0.0)
 		mat.set_shader_parameter("layers_max", float(q["layers"]))
-		last[i] = {"level": float(sg["level"]), "grow": float(sg["grow"]), "echo": echo, "octaves": int(q["octaves"]), "box": box, "tier": sg["tier"], "cut": cut, "t": fmod(float(S.T), 3600.0)}
+		last[i] = {"level": float(sg["level"]), "grow": float(sg["grow"]), "echo": echo, "octaves": int(q["octaves"]), "box": box, "reach": reach, "tier": sg["tier"], "cut": cut, "t": fmod(float(S.T), 3600.0)}
