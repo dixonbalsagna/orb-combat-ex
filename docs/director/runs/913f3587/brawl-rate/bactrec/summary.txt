@@ -1,0 +1,9 @@
+cf909e93 minutes 70.0, brawl ticks 164851 (fighter-ticks 329702)
+  a fighter's brawl tick: press 9.1%, hold 5.8%, guard 16.0%, stunned 3.0%, nothing 66.1%
+  presses per fighter brawl-second: X 5.40, Y 0.02, B 0.05; refusals 0.000 a brawl tick
+  blows landed 0.104 a brawl tick, blocked 0.022; landed per press 0.57
+913f3587 minutes 95.6, brawl ticks 173316 (fighter-ticks 346632)
+  a fighter's brawl tick: press 3.7%, hold 3.5%, guard 10.2%, stunned 2.2%, nothing 80.4%
+  presses per fighter brawl-second: X 2.19, Y 0.04, B 0.02; refusals 0.000 a brawl tick
+  blows landed 0.065 a brawl tick, blocked 0.007; landed per press 0.87
+  flight-strike exits by the brawl's age: fs_guard@<1 1 (0%), fs_losing@<1 68 (12%), fs_losing@1-2 90 (16%), fs_losing@2-3 70 (13%), fs_losing@3-5 94 (17%), fs_losing@5-8 59 (11%), fs_losing@8-12 40 (7%), fs_losing@12+ 22 (4%), fs_parting@<1 15 (3%), fs_parting@1-2 31 (6%), fs_parting@2-3 17 (3%), fs_parting@3-5 22 (4%), fs_parting@5-8 19 (3%), fs_parting@8-12 5 (1%), fs_parting@12+ 4 (1%)
