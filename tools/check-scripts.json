@@ -4,6 +4,7 @@
   "reasons": {
     "audio/tools/warm_async_check.gd": "Audio's answer (2026-11-14): its timing rows fail under load, so a shared runner would give false failures; run by hand on a quiet machine when the warm-up changes.",
     "render/anim/tools/water_tile_check.gd": "Animation's (docs/animation/water-tile-check.md, the EP's brief of 2026-11-20): on the GW1b stack its `dry` row fails by itself (4 of 161 places up to 31.9 units from the drawn ground) and its `lake` and `shore` rows are findings of World's open lake and shore faults (GW2), so a CI line would be red from the first run. Run by hand with --strict; wire it when Animation and World have cleared the dry row (Tools, 2026-11-21).",
+    "sim/director/tools/ai_inputs_check.gd": "Encounter's (X-17 for A2, 2026-12-01; the EP): a candidate-day check, taken by hand on the candidate's export with the candidate's data (about 4.5 minutes plus the import), not a CI line. It reads that the computer uses only inputs a player has; its last line is the verdict.",
     "tools/flash/record_check.gd": "Tools (2026-12-01, match-flash-read): run by tools/flash/match-flash-read.mjs, against a saved match file, inside a scratch copy of that match's build; there is no match to replay in CI, and the driver's own self-test (match-flash-read-selftest.mjs, a CI line) checks how it is read. Run by hand when a saved match is read."
   },
   "ciGlobs": [

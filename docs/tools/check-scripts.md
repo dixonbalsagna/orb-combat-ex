@@ -1,6 +1,6 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-02)
 
-326 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **245 run in CI**, 24 more run in the landing gate only, 3 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+327 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **245 run in CI**, 24 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -11,7 +11,7 @@
 | render/tools | 29 | 5 | 19 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
 | sim/core/tools | 20 | 16 | 0 | 0 | 4 |
-| sim/director/tools | 57 | 19 | 1 | 0 | 37 |
+| sim/director/tools | 58 | 19 | 1 | 1 | 37 |
 | sim/input/test | 49 | 48 | 1 | 0 | 0 |
 | sim/world/tools | 106 | 106 | 0 | 0 | 0 |
 | tools/flash | 1 | 0 | 0 | 1 | 0 |
@@ -127,6 +127,7 @@
 | sim/core/tools/size_host_check.gd | CI |  |
 | sim/core/tools/two_states_check.gd | CI + gate |  |
 | sim/director/tools/a_press_check.gd | UNREVIEWED |  |
+| sim/director/tools/ai_inputs_check.gd | NOT RUN | Encounter's (X-17 for A2, 2026-12-01; the EP): a candidate-day check, taken by hand on the candidate's export with the candidate's data (about 4.5 minutes plus the import), not a CI line. It reads that the computer uses only inputs a player has; its last line is the verdict. |
 | sim/director/tools/aim_throw_check.gd | CI |  |
 | sim/director/tools/arc_check.gd | UNREVIEWED |  |
 | sim/director/tools/arrive_check.gd | UNREVIEWED |  |
