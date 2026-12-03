@@ -1078,5 +1078,59 @@
         ]
       }
     }
+  },
+
+  "sigMartial": {
+    "_about": "The martial signature's content (RT + a flick; docs/ep/proposals/signature-build-spec.md section 3.4 and its data block; Game Design's docs/design/signatures.md rulings 6, 10, 12 and 20). Combat's, parked as data only: no code reads it until Encounter builds DirSig (A-COMBAT-02's follow-on). One row a fighter, three variants by the rival's situation: ground (at most 54 ticks and 5 blows, a forced launch at the end), guard (at most 30 ticks: chip at a quarter and a knock-back, never a launch; no ignoreStance), air (one blow, the chase's heavy, Orb's in-air chain). Roles W and L as the finishers use them. A strike's piece names the fighter's own posed strike (docs/combat/pending/movegen/moveset.<fighter>.json); the director plays dmg and o, and the piece is the look Animation and Rendering play. Damage is Game Design's first value: ground 18, 18, 18, 24 and a 60 launcher, 138 in all, the energy signature's worth. The shares (sigMartial.launcher, .guarded, .air) are data/fight/power.json's to add when the code lands. Screened against Legal's rows with the generator's own checks (docs/combat/pending/sig-martial/README.md): no sequence rule broken, none of fist_drop, plate_hammer or palm_heave.",
+    "PROTAGONIST": {
+      "id": "sig_martial.protagonist",
+      "name": { "text": "Keeper's Stride", "placeholder": true, "source": "RL-340: an in-game placeholder; a store page or merchandise needs a formal search first" },
+      "interrupts": ["burst"],
+      "_spine": "the knife-hand chop and the palm heel come back in every variant on the ground (moveset-generator.md, martial B)",
+      "variants": {
+        "ground": { "beats": [
+          { "tick": 3,  "op": "strike", "args": { "a": "W", "d": "L", "dmg": 18, "piece": "strike.low_kick", "o": { "noParry": true } } },
+          { "tick": 12, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 18, "piece": "strike.hook_kick", "o": { "noParry": true } } },
+          { "tick": 21, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 18, "piece": "strike.knife_chop", "o": { "noParry": true } } },
+          { "tick": 30, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 24, "piece": "strike.palm_heel", "o": { "noParry": true, "stop": 0.12 } } },
+          { "tick": 42, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 60, "piece": "strike.rising_palm", "o": { "noParry": true, "big": true, "stop": 0.16, "shake": 14 } } },
+          { "tick": 44, "op": "launch", "args": { "force": 2600, "rev": false, "forced": true, "why": "signature", "share": "sigMartial.launcher" } },
+          { "tick": 54, "op": "nop" }
+        ] },
+        "guard": { "beats": [
+          { "tick": 3,  "op": "strike", "args": { "a": "W", "d": "L", "dmg": 4.5, "piece": "strike.knife_chop", "o": { "noParry": true } } },
+          { "tick": 10, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 4.5, "piece": "strike.palm_heel", "o": { "noParry": true } } },
+          { "tick": 17, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 4.5, "piece": "strike.back_chop", "o": { "noParry": true } } },
+          { "tick": 24, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 6, "piece": "strike.front_kick", "o": { "noParry": true, "kb": 300, "stop": 0.1 } } },
+          { "tick": 30, "op": "nop" }
+        ] },
+        "air": { "blow": "heavy", "force": 1600, "share": "sigMartial.air", "piece": "strike.spinning_back_kick" }
+      }
+    },
+    "RIVAL": {
+      "id": "sig_martial.rival",
+      "name": { "text": "Audience Granted", "placeholder": true, "source": "RL-340: an in-game placeholder; a store page or merchandise needs a formal search first" },
+      "interrupts": ["burst"],
+      "_spine": "the straight fist and the short elbow come back in every variant on the ground (moveset-generator.md, martial B)",
+      "variants": {
+        "ground": { "beats": [
+          { "tick": 3,  "op": "strike", "args": { "a": "W", "d": "L", "dmg": 18, "piece": "strike.cross_fist", "o": { "noParry": true } } },
+          { "tick": 12, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 18, "piece": "strike.short_elbow", "o": { "noParry": true } } },
+          { "tick": 21, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 18, "piece": "strike.spear_fist", "o": { "noParry": true } } },
+          { "tick": 30, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 24, "piece": "strike.hook", "o": { "noParry": true, "stop": 0.12 } } },
+          { "tick": 42, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 60, "piece": "strike.rising_knee", "o": { "noParry": true, "big": true, "stop": 0.16, "shake": 14 } } },
+          { "tick": 44, "op": "launch", "args": { "force": 2600, "rev": false, "forced": true, "why": "signature", "share": "sigMartial.launcher" } },
+          { "tick": 54, "op": "nop" }
+        ] },
+        "guard": { "beats": [
+          { "tick": 3,  "op": "strike", "args": { "a": "W", "d": "L", "dmg": 4.5, "piece": "strike.cross_fist", "o": { "noParry": true } } },
+          { "tick": 10, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 4.5, "piece": "strike.short_elbow", "o": { "noParry": true } } },
+          { "tick": 17, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 4.5, "piece": "strike.knee_hook", "o": { "noParry": true } } },
+          { "tick": 24, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 6, "piece": "strike.cross_arm_ram", "o": { "noParry": true, "kb": 300, "stop": 0.1 } } },
+          { "tick": 30, "op": "nop" }
+        ] },
+        "air": { "blow": "heavy", "force": 1600, "share": "sigMartial.air", "piece": "strike.dropping_elbow" }
+      }
+    }
   }
 }
