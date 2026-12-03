@@ -92,7 +92,7 @@
   .box { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:10px; }
   .box > header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
   #fightNote { display:none; border:1px solid var(--line); border-left:3px solid var(--camp); border-radius:8px; background:var(--panel); padding:8px 12px; }
-  #mapNote.top, #arenaCap.top { bottom:auto; top:8px; }
+  #mapNote.top { bottom:auto; top:26px; } #arenaCap.top { bottom:auto; top:8px; }
   #map .node .dglyph circle { fill:#0d1118; stroke:var(--line); stroke-width:1; }
   .dglyph circle { fill:#0d1118; stroke:var(--line); } .dglyph path { fill:none; stroke:#cfd8ea; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; } svg.dglyph { vertical-align:middle; margin:0 3px 0 10px; }
   #mapNote, #arenaCap { pointer-events:none; position:absolute; left:8px; right:8px; bottom:8px; font-size:13px; color:#fff; background:rgba(10,13,20,.78); border:1px solid var(--line); padding:4px 10px; border-radius:4px; }
@@ -105,6 +105,7 @@
   .node.at circle, .node.at rect { stroke:#fff; stroke-width:3; }
   .node text { fill:#dfe6f3; font:600 19px system-ui, Segoe UI, sans-serif; text-anchor:middle; pointer-events:none; }
   .node text.sub { fill:#aab4c8; font-weight:400; font-size:17px; }
+  #map text.role { fill:#8f9bb3; font:600 17px system-ui, Segoe UI, sans-serif; text-anchor:end; pointer-events:none; }
   .edge { stroke:#2a3242; stroke-width:2; fill:none; } .edge.walk { stroke:#6fbf7f; stroke-width:3; } .edge.open { stroke:var(--acc); stroke-dasharray:5 4; }
   #timeline { width:100%; border-collapse:collapse; font-size:12px; }
   #timeline th { text-align:left; color:var(--dim); font-weight:400; padding:2px 6px; border-bottom:1px solid var(--line); }
@@ -165,6 +166,7 @@
   <ol>
     <li><b>Campaign:</b> click a lit place on the map. Win a fight for a choice of cards; a place teaches three cards. Point at a card to see it on your fighter, then press Take.</li>
     <li><b>Opponents:</b> a fight on the map names the kind of opponent. Each kind has one track that is worth half again against it and one that is worth half (a quarter more and a quarter less against the boss), so what you build, and how you choose to end the fight, changes your chance. Point at a fight to see. After a fight, "Watch it" plays it back.</li>
+    <li><b>The route:</b> the five stops are a cold open, a rise, a twist, an escalation and a climax. The fights lie in order round the planet, each stop one district on, and the boss waits on its home ground. A Dojo, a temple or a laboratory is where it is, off that order.</li>
     <li><b>Districts:</b> every place on the map sits in a district, shown by its small shape. Win a fight and your signature leaves its mark there: one that runs along the ground cuts it (a ground vent always does), a level one scorches, one angled up leaves none. On the Moves tab, pick a "Ground" and play your signature to see the mark it leaves there.</li>
     <li><b>Coins:</b> fights pay coins, more for a harder fight. At a place the first "Dismiss all three" is free, then it costs coins; coins also buy a fourth card, or a part back from the shelf. Only 10 coins go on into the next playthrough.</li>
     <li><b>The rival</b> (R on the map, from the second playthrough): beat it and it comes back with an answer to the track you lean on most. Change your build and its answer misses.</li>
@@ -908,16 +910,19 @@
       "note": "First values, with Game Design's two changes of 2026-12-03: the boss is milder ('boss': a quarter more and a quarter less), because it is the one fight a route cannot avoid, and the middle fights of every playthrough's map offer at least two different kinds (the boss does not count toward the two; a single path may hold none). The boss's kind is drawn first, from the seed and the playthrough alone, never from the build; only the rival reads the build. Every fight in a middle column and the boss is against a kind of opponent, shown on the map before the player goes there; the first mission is a plain fight, and the rival has its answers instead. Against a kind, the points spent on its 'soft' track are worth 'softBy' more and those on its 'hard' track 'hardBy' less. A finisher's side counts only when the player ends the fight with that finisher; a plain last hit is always neutral. Kinds are drawn from a small stream of their own, so a seed's route and cards are what they were without them.",
       "softBy": 0.5, "hardBy": 0.5, "boss": {"softBy": 0.25, "hardBy": 0.25},
       "list": [
-        {"id":"kind_shell","name":"The Shell","line":"A guard that never drops","hard":"style","soft":"grabs"},
-        {"id":"kind_slip","name":"The Slip","line":"Never where you reach","hard":"grabs","soft":"special"},
-        {"id":"kind_crowder","name":"The Crowder","line":"On top of you from the first second","hard":"special","soft":"style"},
-        {"id":"kind_marksman","name":"The Marksman","line":"Answers a beam with a beam","hard":"signature","soft":"finisherMelee"},
-        {"id":"kind_anvil","name":"The Anvil","line":"Too heavy to throw down","hard":"finisherMelee","soft":"finisherEnergy"},
-        {"id":"kind_bulwark","name":"The Bulwark","line":"Braces behind a wall of its own energy","hard":"finisherEnergy","soft":"signature"}
+        {"id":"kind_shell","home":"mountains","name":"The Shell","line":"A guard that never drops","hard":"style","soft":"grabs"},
+        {"id":"kind_slip","home":"forest","name":"The Slip","line":"Never where you reach","hard":"grabs","soft":"special"},
+        {"id":"kind_crowder","home":"city","name":"The Crowder","line":"On top of you from the first second","hard":"special","soft":"style"},
+        {"id":"kind_marksman","home":"plains","name":"The Marksman","line":"Answers a beam with a beam","hard":"signature","soft":"finisherMelee"},
+        {"id":"kind_anvil","home":"desert","name":"The Anvil","line":"Too heavy to throw down","hard":"finisherMelee","soft":"finisherEnergy"},
+        {"id":"kind_bulwark","home":"ocean","name":"The Bulwark","line":"Braces behind a wall of its own energy","hard":"finisherEnergy","soft":"signature"}
       ]
     },
+    "roles": ["Cold open", "Rise", "Twist", "Escalation", "Climax"],
+    "rolesNote": "The five stops of a playthrough carry the roles the game's campaign design gives an episode's five stages. They are headings here: what each stage's places offer by role is the game's to make.",
     "districts": {
-      "note": "Seven of the game's biomes, by the game's own ids. Every place on the route sits in one. A named fight's district follows from its name, and the rest are drawn on a small stream of their own, so a seed's route, fights and cards are untouched; a district changes no fight's chance. 'variant' is the game's own name for a signature in that biome (the check holds them equal to the game's data). In a won fight the signature leaves its mark there: cut by one that runs along the ground (a ground vent always does), a scorch from a level one, nothing from one angled up. Each kind of place is one named hall, so it sits in one district for a playthrough, and on land.",
+      "ring": "One planet a fighter: the seven districts in an order drawn from the seed alone, the same on every playthrough, and it wraps. The route runs along it and ends on the boss's home ground (a kind's 'home'): each column is one district on, and the upper and lower places of a column lie one district back and one ahead. A fight takes the name that fits where it lies. Halls keep one district a playthrough, on land. None of this touches a chance, a card or the run's stream.",
+      "note": "Seven of the game's biomes, by the game's own ids. Every place on the route sits in one. A place's district follows from where it lies on the planet's ring (see 'ring'), a middle fight takes a name of its district, and only the halls draw theirs, on a small stream of their own; a district changes no fight's chance, no card and nothing the run draws. 'variant' is the game's own name for a signature in that biome (the check holds them equal to the game's data). In a won fight the signature leaves its mark there: cut by one that runs along the ground (a ground vent always does), a scorch from a level one, nothing from one angled up. Each kind of place is one named hall, so it sits in one district for a playthrough, and on land.",
       "list": [
         {"id":"ocean","name":"the ocean","scorch":"a line of steam","where":"over the ocean","variant":"HORIZON CLEAVE","cut":"the sea parts along the line","fights":["Seawall clash"]},
         {"id":"village","name":"the village","scorch":"a scorch","where":"in the village","variant":"BOULEVARD RAZE","cut":"the lane is scarred from end to end","fights":["Harbour brawl","Outskirts chase"]},
@@ -1822,8 +1827,8 @@ const ENGINE = function (CAT, TOY) {
   }
   const NAMES = [CP.first, CP.boss, RIV.name].concat(CP.fights, TOY.venues.map((v) => v.name));      // a place's name in a file is one of the toy's own, or it is given one
   const nameFor = (x, type) => (NAMES.includes(x) ? x : type === 'boss' ? CP.boss : known(TOY.venues, type) ? byId(TOY.venues, type).name : 'A fight');
-  // Districts: every place on the route sits in one of the game's biomes. A named fight's district follows from its name; the rest are drawn on a
-  // small stream of their own. Nothing here touches a fight's chance or the run's stream.
+  // Districts: every place on the route sits in one of the game's biomes. A place's district follows from where it lies on the planet's ring, a middle
+  // fight takes a name of its district, and only the halls draw theirs on a small stream of their own. Nothing here touches a fight's chance or the run's stream.
   const DIST = CP.districts, DEPTHS = ['cut', 'graze', 'over'], LAND = CP.districts.list.filter((d) => d.id !== 'ocean');
   const districtOf = (x) => (x && typeof x.district === 'string' && known(DIST.list, x.district) ? byId(DIST.list, x.district) : null);
   const districtByName = (name) => DIST.list.find((d) => d.fights.includes(name)) || null;
@@ -1831,6 +1836,23 @@ const ENGINE = function (CAT, TOY) {
   // How deep a signature goes: one that runs along the ground cuts the district's mark, a level one leaves a scorch, one angled up leaves none.
   const depthOf = (f) => { const s = f.build.picks.signature; return s.frame === 'sig_ground_vent' || s.parts.path.v === 'path_ground' ? 'cut' : s.parts.path.v === 'path_up' ? 'over' : 'graze'; };
   const sigName = (frame) => (known(T.signature.frames, frame) ? low(byId(T.signature.frames, frame).name) : low(T.signature.name));
+  function ringOf(run) {      // the planet's ring: the districts in an order of the seed's own, the same on every playthrough
+    const me = { rng: 1, draws: 0 }; let h = 2166136261; for (const ch of `planet:${run.seed}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; me.rng = h || 1;
+    const R = () => draw(me), ids = DIST.list.map((d) => d.id); R(); R();
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.min(i, Math.floor(R() * (i + 1))), x = ids[i]; ids[i] = ids[j]; ids[j] = x; }
+    return ids;
+  }
+  const bossOf = (run) => run.map.cols[run.map.cols.length - 1][0];
+  function hereWords(S) {      // where you stand; a hall is off the route's order, and is said as that
+    const m = S.run.map, nd = m.col < 0 ? m.cols[0][0] : nodeOf(S.run, m.at), at = districtOf(nd); if (!at) return '';
+    return m.col >= 0 && known(TOY.venues, nd.type) ? `You are at the ${low(byId(TOY.venues, nd.type).name)}, ${at.where}, off the route` : `You ${m.col < 0 ? 'start' : 'are'} ${at.where}`;
+  }
+  function onRing(run) {      // is this route laid along the ring to the boss's home, as a route of this build is? A file from before the ring is not
+    const cols = run.map.cols, ring = ringOf(run), b = bossOf(run), k = kindOf(b); if (!k || b.district !== k.home) return false; const s0 = ring.indexOf(k.home) - (cols.length - 1);
+    return cols.flat().every((nd) => known(TOY.venues, nd.type) || nd.district === ring[(((s0 + nd.col + (cols[nd.col].length === 1 ? 0 : nd.row - 1)) % ring.length) + ring.length) % ring.length]);
+  }
+  const ringWords = (S) => `This planet, going round: ${ringOf(S.run).map((id) => byId(DIST.list, id).name).join(', ')}, and round again` + (hereWords(S) ? '. ' + hereWords(S) : '');
+  function nextWords(run) { const b = bossOf(run), k = kindOf(b), d = districtOf(b); return k && d ? `Next time: ${low(k.name)}, ${d.where}` : ''; }      // the cliffhanger: who is coming, and where
   function markWords(step) {      // what a won fight's signature left on its district, said from the step's own ids
     const d = districtOf(step), m = step.mark; if (!d || !m) return ''; const sig = sigName(m[1]);
     return m[0] === 'cut' ? `Your ${sig} cut ${d.variant} into ${d.name}: ${d.cut}` : m[0] === 'graze' ? `Your ${sig} ran level over ${d.name} and left ${d.scorch}` : `Your ${sig}, angled up, left no mark on ${d.name}`;
@@ -1854,7 +1876,12 @@ const ENGINE = function (CAT, TOY) {
     for (const nd of cols.flat()) if (nd.type === 'fight' && nd.col > 0) { const kd = one(K, KINDS.list).id; if (!nd.rival) { nd.kind = kd; got.push(nd); } }      // the first mission is a plain fight, and the rival has its answers instead
     if (KINDS.list.length > 1 && got.length > 1 && got.every((nd) => nd.kind === got[0].kind)) got[got.length - 1].kind = one(K, KINDS.list.filter((k) => k.id !== got[0].kind)).id;      // the middle fights of a playthrough's map offer at least two different kinds; the boss does not count toward the two (Game Design)
     const D = districtStream(run), hall = {}; for (const v of TOY.venues) hall[v.id] = one(D, LAND).id;      // each kind of place is one named hall: one district for the playthrough, and on land
-    for (const nd of cols.flat()) { const pick = one(D, DIST.list).id, bn = nd.type === 'fight' && !nd.rival ? districtByName(nd.name) : null; nd.district = bn ? bn.id : hall[nd.type] || pick; }      // a named fight is where its name says; the first mission, the rival and the boss draw theirs
+    // The route runs along the planet's ring and ends on the boss's home ground: each column is one district on, and the upper and lower places of a
+    // column lie one district back and one ahead. A hall is where it is. A middle fight takes the name that fits where it lies.
+    const ring = ringOf(run), bossNd = cols[cols.length - 1][0], bk = kindOf(bossNd), s0 = ring.indexOf(bk && ring.includes(bk.home) ? bk.home : ring[0]) - (cols.length - 1);
+    for (const nd of cols.flat()) { if (hall[nd.type]) { nd.district = hall[nd.type]; continue; }
+      const d = byId(DIST.list, ring[(((s0 + nd.col + (cols[nd.col].length === 1 ? 0 : nd.row - 1)) % ring.length) + ring.length) % ring.length]); nd.district = d.id;
+      if (nd.type === 'fight' && nd.col > 0 && !nd.rival) nd.name = d.fights[Math.max(0, CP.fights.indexOf(nd.name)) % d.fights.length]; }
     return { cols, at: null, col: -1, steps: [] };
   }
   const nodeOf = (run, id) => run.map.cols.flat().find((x) => x.id === id) || null;
@@ -1868,7 +1895,8 @@ const ENGINE = function (CAT, TOY) {
   const answerWords = (g) => `${low(g.name)}${g.n > 1 ? `, ${g.n} answers` : ''} (${g.text}; ${g.n > 1 ? (g.live ? 'they bite now' : 'they miss now') : (g.live ? 'it bites now' : 'it misses now')})`;
   function nodeWords(run, id, f, ending) {      // the place's words, with its district said beside its name
     const w = nodeWords0(run, id, f, ending), d = districtOf(nodeOf(run, id)); if (!w || !d) return w;
-    const i = w.indexOf(': '); return i < 0 ? w : `${w.slice(0, i)}, ${d.where}${w.slice(i)}`;      // "Dune standoff, in the desert: a fight..."
+    const i = w.indexOf(': '), nd = nodeOf(run, id), k = kindOf(nd), home = nd.type === 'boss' && k && k.home === d.id ? ', its home ground' : '';
+    return i < 0 ? w : `${w.slice(0, i)}, ${d.where}${home}${w.slice(i)}`;      // "Dune standoff, in the desert: a fight..."
   }
   function nodeWords0(run, id, f, ending) {   // what a place on the route may give, for the preview (the fighter is needed for the rival's words and the chance)
     const nd = nodeOf(run, id); if (!nd) return '';
@@ -2142,6 +2170,7 @@ const ENGINE = function (CAT, TOY) {
       run.shelf = readShelf(t.shelf);
       const map = readMap(t.map, run); if (map) run.map = map; else { run.map = newMap(run); if (t.map) notes.push('The route could not be read, so a new one was drawn'); }
       if (map && !map.cols.flat().some((nd) => nd.kind)) notes.push('This file is from before opponents came in kinds. Its route is as it was, and kinds turn up from the next playthrough');
+      if (map && !onRing(run)) notes.push('This file is from before the planet\'s ring. Its route is as it was, and the route follows the ring from the next playthrough');
       run.history = [];
       if (Array.isArray(t.history) && t.history.length > 200) notes.push('Only the last 200 playthroughs were kept');
       if (Array.isArray(t.history)) for (const h of t.history.slice(-200)) {
@@ -2160,7 +2189,7 @@ const ENGINE = function (CAT, TOY) {
   return { TOY, CAT, T, BUILD, FRAMED, byId, copy, newRun, offer, deal, take, canTake, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked,
     costOf, budgetOf, overOf, spendOf, fits, roomOptions, makeRoom, putBack, shelfWords, exportState, importState, validateBuild, styleString, clean, draw, recipeOf, levelsOf, settle, openLevels,
     hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName, isOpen, lockOf, lockedWhy, earn, unlockList, optionName, feedbackFile, feedbackText, feedbackLimits: FB, bossesWon, reroll, shutAt, openAt, treeOf, choosePerk, offerAgain, appearanceOf, setAppearance, rerollAppearance, appearanceWords, fullName, fitAppearance, tintOpen, tierOpen, pieceOpen, drawnHair, styleBlows, gameRows, gameTally, gameOf, gameMarks, perkWords, heaviest, rivalWords, dismissPrice, walkAway, fourth, fourthPrice, shelfPrice, atPlace, mendBuild,
-    newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, kindOf, kindWords, kindSwing, chanceAt, tellFight, taleWords, districtOf, districtByName, depthOf, markWords, groundWords, marksSeen, marksWords, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
+    newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, kindOf, kindWords, kindSwing, chanceAt, tellFight, taleWords, districtOf, districtByName, depthOf, ringOf, ringWords, hereWords, nextWords, onRing, markWords, groundWords, marksSeen, marksWords, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
 };
 </script>
 
@@ -2705,7 +2734,7 @@ function h(tag, attrs, ...kids) {
   return el;
 }
 const svg = (tag, attrs, ...kids) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in (attrs || {})) { if (k.startsWith('on')) el.addEventListener(k.slice(2), attrs[k]); else el.setAttribute(k, attrs[k]); } for (const kid of kids) if (kid) el.append(kid); return el; };
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.display = 'none'; }, 5200); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => { t.style.display = 'none'; }, Math.max(5200, 320 * String(msg).split(' ').length)); }      // a long message stays up long enough to read
 const snapshot = () => undo.push(JSON.stringify({ S, viewLevel, cards, venueNow, pending })) > 60 && undo.shift();
 const closeOffer = () => { cards = null; venueNow = null; hover = -1; };
 const busy = () => !!cards || !!pending;
@@ -2957,6 +2986,7 @@ function renderMap() {
     const walked = stepOf(a.id) && stepOf(b.id), open = m.at === a.id && reach.includes(b.id);
     el.append(svg('path', { class: 'edge' + (walked ? ' walk' : open ? ' open' : ''), d: `M${X(c) + 44},${Y(a, c)} C${X(c) + 112},${Y(a, c)} ${X(c + 1) - 112},${Y(b, c + 1)} ${X(c + 1) - 44},${Y(b, c + 1)}` }));
   }
+  cols.forEach((col, c) => { const th = svg('text', { class: 'role', x: X(c) + 24, y: 15 }); th.textContent = TOY.campaign.roles[c] || ''; el.append(th); });      // each stop's role in the episode, over its column, ending clear of the district's shape at a place's corner
   cols.forEach((col, c) => col.forEach((nd) => {
     const st = stepOf(nd.id), go = reach.includes(nd.id), venue = TOY.venues.find((v) => v.id === nd.type);
     const cls = 'node' + (go ? ' go' : '') + (st ? (st.result === 'lost' ? ' lost' : ' done') : '') + (m.at === nd.id ? ' at' : '');
@@ -2985,7 +3015,7 @@ function enterNode(id) {
 }
 function closeNode(took, n0) {        // leave the node of the route; after the boss, say how the playthrough ended
   if (!pending) return false; pending = null; if (n0 === undefined) n0 = S.run.unlocked.length; const e = E.finish(S, took);
-  if (e) { viewLevel = Math.min(viewLevel, S.run.level); toast(`Playthrough ${e.playthrough} is over: the boss was ${e.boss === 'won' ? 'beaten' : 'not beaten'}.` + (e.boss === 'won' && !S.run.feat ? ' The feat still needs a fight won from the brink.' : '') + (e.learned ? ` The rival was beaten, and comes back with an answer to your ${low1(E.T[e.learned].name)}.` : '') + (e.left ? ` ${e.left} coin${e.left === 1 ? '' : 's'} could not be carried over: ${TOY.campaign.purse.carry} at most.` : '') + ` Playthrough ${S.run.playthrough} begins.` + earnedSince(n0)); }
+  if (e) { viewLevel = Math.min(viewLevel, S.run.level); toast(`Playthrough ${e.playthrough} is over: the boss was ${e.boss === 'won' ? 'beaten' : 'not beaten'}.` + (e.boss === 'won' && !S.run.feat ? ' The feat still needs a fight won from the brink.' : '') + (e.learned ? ` The rival was beaten, and comes back with an answer to your ${low1(E.T[e.learned].name)}.` : '') + (e.left ? ` ${e.left} coin${e.left === 1 ? '' : 's'} could not be carried over: ${TOY.campaign.purse.carry} at most.` : '') + (E.nextWords(S.run) ? ' ' + E.nextWords(S.run) + '.' : '') + ` Playthrough ${S.run.playthrough} begins.` + earnedSince(n0)); }
   return !!e;
 }
 function autoRun(kind) {
@@ -2993,7 +3023,7 @@ function autoRun(kind) {
   if (kind === 'step') { const r = E.autoStep(S); if (r && r.ended) ended++; }
   else { const n = kind === 'one' ? 1 : Math.max(1, Math.min(30, parseInt($('autoN').value, 10) || 1)); for (let i = 0; i < n; i++) if (E.autoPlaythrough(S)) ended++; }
   viewLevel = Math.min(viewLevel, S.run.level); render();
-  toast((ended ? `Played ${ended} playthrough${ended === 1 ? '' : 's'} by the rule. The table under the map shows what was taken.` : 'One step played by the rule.') + earnedSince(n0));
+  toast((ended ? `Played ${ended} playthrough${ended === 1 ? '' : 's'} by the rule. The table under the map shows what was taken.` : 'One step played by the rule.') + (ended && E.nextWords(S.run) ? ' ' + E.nextWords(S.run) + '.' : '') + earnedSince(n0));
 }
 function renderCampaign() {
   for (const id of ['bAuto1', 'bAutoP', 'bAutoN']) $(id).disabled = busy();
@@ -3005,7 +3035,8 @@ function renderCampaign() {
   const wonNow = S.run.map.steps.reduce((a, s) => a + (s.coins || 0), 0);
   tb.append(row(`${S.run.playthrough} (now)`, S.run.map.steps, '', S.run.level, `+${wonNow}, holding ${S.run.coins}`, E.spendOf(S.fighter), null, 'now'));
   $('purse').textContent = `Coins: ${S.run.coins}`;
-  const dk = $('districtKey'); dk.textContent = ''; dk.append(h('b', null, 'Districts:')); for (const d of TOY.campaign.districts.list) dk.append(glyphOf(d.id), d.name);
+  const dk = $('districtKey'); dk.textContent = ''; dk.append(h('b', null, 'This planet, going round:')); for (const id of E.ringOf(S.run)) dk.append(glyphOf(id), E.byId(TOY.campaign.districts.list, id).name);      // the key is the planet's ring, in its order
+  dk.append(', and round again.' + (E.hereWords(S) ? ' ' + E.hereWords(S) + '.' : '')); dk.title = E.ringWords(S) + '.';      // the same line in words alone, for a pointer or a reader
   $('marksNote').textContent = E.marksWords(S) + '.';
   const rw = E.rivalWords(S), rn = $('rivalNote'); rn.textContent = ''; rn.append(h('b', null, 'The rival. '), rw.text + '.' + (rw.groups.length ? ' Its answers: ' + rw.groups.map((g) => `${low1(g.name)}${g.n > 1 ? `, ${g.n} of them` : ''} (${g.text}; ${g.live ? 'biting now' : 'missing now'})`).join('; ') + '.' : ''));
   S.run.history.slice().reverse().forEach((e, k) => { const ix = S.run.history.length - 1 - k;
