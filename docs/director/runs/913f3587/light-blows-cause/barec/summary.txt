@@ -1,0 +1,9 @@
+cf909e93 minutes 70.0; brawls 224 (3.20 a minute), length mean 12.3 s, median 9.2 s; brawl ticks 53.0% of all; flight-strike reach (ZIP) ticks 0.0%
+  light blows a minute: in brawls 240.5, in flight strikes' reach 0.1
+  light per brawl tick by age: <1 s 0.101 (8% of ticks), 1-2 0.098 (8% of ticks), 2-3 0.103 (7% of ticks), 3-5 0.104 (13% of ticks), 5-8 0.103 (15% of ticks), 8-12 0.098 (16% of ticks), 12+ 0.104 (34% of ticks) ; all 0.1021
+  brawl ends a minute: ends:signature 1.80, launch 0.67, ends:double 0.40, ends:idle 0.29, next:finisher/BRAWL 0.04
+913f3587 minutes 95.6; brawls 741 (7.75 a minute), length mean 3.9 s, median 2.7 s; brawl ticks 45.1% of all; flight-strike reach (ZIP) ticks 1.8%
+  light blows a minute: in brawls 114.6, in flight strikes' reach 0.3
+  light per brawl tick by age: <1 s 0.071 (24% of ticks), 1-2 0.062 (18% of ticks), 2-3 0.061 (14% of ticks), 3-5 0.060 (18% of ticks), 5-8 0.059 (15% of ticks), 8-12 0.061 (8% of ticks), 12+ 0.061 (4% of ticks) ; all 0.0632
+  brawl ends a minute: fs_losing 4.63, fs_parting 1.18, ends:signature 1.07, launch 0.43, ends:beam 0.19, ends:idle 0.16, ends:knockback 0.06, next:finisher/BRAWL 0.02, fs_guard 0.01
+light per brawl tick: old 0.1021, new 0.0632 (-38%); the new age mix at the old rates -1%; the old mix at the new rates -40%

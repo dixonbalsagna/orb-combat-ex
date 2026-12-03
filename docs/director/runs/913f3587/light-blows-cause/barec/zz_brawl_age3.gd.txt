@@ -1,0 +1,134 @@
+extends SceneTree
+## Scratch probe (Encounter, 2026-12-03, never shipped): the light-blow fall's cause. The mood ledger's matches (Easy, the whole ring gen=3,
+## cols 4800, 900 s, seeds as given). Per tick: each brawl's age (ticks since it began), its ticks and light blows by age bucket; each
+## brawl's end, by what came next this tick: a flight strike by its thrower (its path from the start cue: the parting shot is DirZip.aiOut,
+## the others aiBrawl), with the reason read on the tick before (the rival guarding brawlGuardSec, or losing the run), or the brawl's
+## other ends. One line a match.  --path <tree> --script res://zz_brawl_age.gd -- <first seed> <count>
+
+const PLANETS: Array = [3, 7, 11, 13, 17, 19, 23, 25, 37, 31]
+const TOUCHES: Array = [0, 1, 2, 3]
+const CAPSEC: float = 900.0
+const EDGES: Array = [60, 120, 180, 300, 480, 720]   # age buckets in ticks: <1 s, 1-2, 2-3, 3-5, 5-8, 8-12, 12+
+var brS = null
+var hasRun: bool = false
+var guardT: int = 60
+
+
+func _initialize() -> void:
+	_go.call_deferred()
+
+
+func _setup(seed: int) -> Dictionary:
+	var i: int = maxi(seed - 1, 0)
+	return {"planet": int(PLANETS[i % PLANETS.size()]), "touch": int(TOUCHES[(i / PLANETS.size()) % TOUCHES.size()]), "arena": {"cols": 4800}, "planetGen": 3, "intro": false, "aiLevel": "easy"}
+
+
+func _go() -> void:
+	var a: PackedStringArray = OS.get_cmdline_user_args()
+	var s0: int = int(a[0]) if a.size() > 0 else 1
+	var n: int = int(a[1]) if a.size() > 1 else 1
+	var dai = load("res://sim/director/ai.gd")
+	dai.set("level", "easy")
+	brS = load("res://sim/director/brawl.gd")
+	hasRun = brS.get_script_constant_map().has("RUN")
+	var zs = load("res://sim/director/zip.gd")
+	if zs.has_method("fsCfg"):
+		guardT = int(float(zs.call("fsCfg").get("ai", {}).get("brawlGuardSec", 1.0)) * 60.0)
+	for seed in range(s0, s0 + n):
+		_match(seed)
+	print("BRAWLAGE done")
+	quit(0)
+
+
+func _bucket(age: int) -> int:
+	for k in range(EDGES.size()):
+		if age < int(EDGES[k]):
+			return k
+	return EDGES.size()
+
+
+func _match(seed: int) -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {}, _setup(seed))
+	var nb: int = EDGES.size() + 1
+	var bt: Array = []
+	var bl: Array = []
+	bt.resize(nb); bl.resize(nb); bt.fill(0); bl.fill(0)
+	var ends: Dictionary = {}
+	var lens: Array = []
+	var age: int = -1
+	var flags: Array = [[false, false], [false, false]]   # [guarded, losing] for fighter k, read before the step
+	var ticks: int = 0
+	var zt: int = 0
+	var zl: int = 0
+	while (S.T < CAPSEC or S.game.ko != null) and not (S.game.ko != null and S.game.koT > 3.0) and ticks < 200000:
+		for k in range(2):
+			var f = S.fighters[k]
+			var o = S.fighters[1 - k]
+			var g: bool = false
+			if "guardSince" in o.act:
+				g = int(o.act.guardSince) >= 0 and S.tick - int(o.act.guardSince) >= guardT
+			var l: bool = hasRun and int(brS.call("_g", o, int(brS.RUN))) > int(brS.call("_g", f, int(brS.RUN)))
+			flags[k] = [g, l]
+		var was: bool = age >= 0
+		var pre: Array = [flags[0].duplicate(), flags[1].duplicate()]
+		SimCore.step(S)
+		ticks += 1
+		var ex = S.dirS.ex
+		var zipq: bool = ex != null and str(ex.tpl) == "brawl" and str(ex.tag).begins_with("ZIP")   # a flight strike's reach (DirBrawl.beginQuiet): not a brawl
+		var br: bool = ex != null and str(ex.tpl) == "brawl" and not zipq
+		if zipq:
+			zt += 1
+		if br:
+			age = age + 1 if was else 0
+			bt[_bucket(age)] += 1
+		for e in S.out.fx:
+			if zipq and e.type == "damage" and e.number and str(e.get("mode")) == "brawl" and e.kind == "light":
+				zl += 1
+			if br and e.type == "damage" and e.number and str(e.get("mode")) == "brawl" and e.kind == "light":
+				bl[_bucket(age)] += 1
+		if was and not br:
+			lens.append(age + 1)
+			var why: String = "other"
+			for e in S.out.fx:
+				if e.type == "cue" and (str(e.kind) == "zip_light" or str(e.kind) == "zip_heavy" or str(e.kind) == "zip_big"):
+					var k2: int = int(e.actor)
+					var path: String = str(e.text)
+					if path == "parting":
+						why = "fs_parting"
+					else:
+						var pf: Array = pre[k2] if k2 >= 0 and k2 < 2 else [false, false]
+						why = "fs_" + ("both" if pf[0] and pf[1] else ("guard" if pf[0] else ("losing" if pf[1] else "neither")))
+					break
+				elif e.type == "launch" and why == "other":
+					why = "launch"
+			if why == "other" and S.game.ko != null:
+				why = "ko"
+			if why == "other":
+				for l in S.out.feed:
+					var tg: String = str(l.tag)
+					if tg.find("BRAWL ENDS") >= 0:
+						var w: PackedStringArray = str(l.sub).split(" ", false)
+						why = "ends:" + (str(w[0]).replace(":", "") if w.size() > 0 else "-")
+						break
+					elif tg.find("CLINCH") >= 0 or tg.find("REACHES") >= 0 or tg.find("THROWS") >= 0:
+						why = "grapple:" + tg.substr(tg.find(" ") + 1, 20)
+				if why == "other":
+					why = "next:" + ((str(ex.tpl) + "/" + str(ex.tag).split(" ")[0]) if ex != null else "none") + ("/zip" if (load("res://sim/director/zip.gd").call("zipping", S.fighters[0]) or load("res://sim/director/zip.gd").call("zipping", S.fighters[1])) else "")
+			ends[why] = int(ends.get(why, 0)) + 1
+			age = -1
+		elif not br:
+			age = -1
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var parts: Array = []
+	for k in range(nb):
+		parts.append("b%d=%d/%d" % [k, int(bt[k]), int(bl[k])])
+	var ep: Array = []
+	for k in ends.keys():
+		ep.append("%s=%d" % [k, int(ends[k])])
+	var ls: Array = []
+	for v in lens:
+		ls.append(str(v))
+	print("BRAWLAGE3 seed=%d T=%.1f ticks=%d zipq=%d/%d %s | ends %s | lens %s" % [seed, S.T, ticks, zt, zl, " ".join(parts), " ".join(ep), ",".join(ls)])
+	SimCore.dispose(S)
