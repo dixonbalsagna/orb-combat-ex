@@ -4,7 +4,9 @@ extends "res://sim/world/tools/check_base.gd"
 # Orb's 16:46 play (9 November): a crater 1,992 across on uneven ground crossed three hills, because a crater is added on top of the terrain. Proves, on a hilly place of planet 7: with the switch off the bowl has
 # humps (the bug, so the check is not vacuous); with it on, no hump inside 0.9 of the radius, the floor is the ground at the centre less the bowl's profile (within a unit), the ground beyond the fade (1.45 radii)
 # is exactly what it was, the store (and so the state's hash) is not changed by the switch, and a peer that never read the ground before the dig reads the same columns as one that did. --negative-control keeps
-# the switch off: the no-hump checks must fail.
+# the switch off: the no-hump checks must fail. Two bowls (the EP's review C-15): on hilly ground the second dug 0.8 of the first's radius along the line: the store is the same with the switch on or off (the dig
+# reads the ground without the level floors), no step along the line through both centres (the floor is blended by weight where bowls overlap), the same with a trench through the bowl. --old-rule puts the
+# dig's read and the one-bowl floor back: those rows must fail.
 var fails: int = 0
 var negative: bool = false
 const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
@@ -16,10 +18,12 @@ func ok(c: bool, w: String) -> void:
 		fails += 1
 
 
-func _mk() -> SimState:
+func _mk(touch: int = 1) -> SimState:
 	WorldClimate.useGen(3)
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, FIELD)
+	var fd: Dictionary = FIELD.duplicate()
+	fd["touch"] = touch
+	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, fd)
 	for t in range(5):
 		SimCore.step(S)
 	return S
@@ -87,6 +91,95 @@ func _hilly(S: SimState, want: int) -> Array:
 	return found
 
 
+## Two bowls on hilly ground (EP review C-15): the second dug 0.8 of the first's radius along the line, the switch the same for both. Returns the store's hash and the steepest step between samples 8 units apart along the line
+## through both centres, from 1.45 radii before the first to 1.45 after the second, with the ground at the two centres.
+func _two(x: float, flat: bool, trench: bool) -> Dictionary:
+	var S := _mk()
+	WorldCraters.setFlatten(flat)
+	var a = WorldCrater.dig(S, x, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)
+	var x2: float = SimWrap.wrap(x + 0.8 * a.r)
+	var b = WorldCrater.dig(S, x2, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)
+	var qa: Array = WorldStore.centreOf(S, 0)
+	var qb: Array = WorldStore.centreOf(S, 1)
+	var ga: float = WorldStore._fieldH(S, qa[0], qa[1], qa[2])
+	var gb: float = WorldStore._fieldH(S, qb[0], qb[1], qb[2])
+	if trench:   # a trench through the first bowl's middle, along the line, from 0.9 radii before it to 0.9 after
+		SimField.pointAt(S, SimWrap.wrap(x - 0.9 * a.r))
+		var pa: Array = [SimField.ox, SimField.oy, SimField.oz]
+		SimField.pointAt(S, SimWrap.wrap(x + 0.9 * a.r))
+		var pb: Array = [SimField.ox, SimField.oy, SimField.oz]
+		WorldStore.addTrench(S, pa, pb, 60.0, 40.0, 0.0, 0)
+	var lo: float = x - 1.45 * a.r
+	var hi: float = x + 0.8 * a.r + 1.45 * b.r
+	var worst: float = 0.0
+	var at: float = 0.0
+	var prev: float = NAN
+	var xs: float = lo
+	while xs <= hi:
+		SimField.pointAt(S, SimWrap.wrap(xs))
+		var h: float = _ground(S, [SimField.ox, SimField.oy, SimField.oz])
+		if not is_nan(prev) and absf(h - prev) > worst:
+			worst = absf(h - prev)
+			at = xs
+		prev = h
+		xs += 8.0
+	var out: Dictionary = {"hash": S.storeHash, "step": worst, "at": at, "ga": ga, "gb": gb, "r": a.r, "n": S.storeN}
+	SimCore.dispose(S)
+	return out
+
+
+## Rows for two bowls and a trench: on the first hilly place where the two centres' ground differs by 60 or more.
+func _overlap(cands: Array) -> void:
+	var pick: float = -1.0
+	var off: Dictionary = {}
+	for xc in cands:
+		off = _two(xc, false, false)
+		if absf(off.ga - off.gb) >= 60.0:
+			pick = xc
+			break
+	ok(pick >= 0.0, "a hilly place where two overlapping bowls stand on ground that differs by 60 or more at their centres is found (x %.0f, %.0f apart)" % [pick, absf(off.ga - off.gb)])
+	if pick < 0.0:
+		return
+	var on: Dictionary = _two(pick, true, false)
+	print("two bowls at x %.0f (r %.0f): ground at the centres %.0f and %.0f; steepest step in 8 units: switch off %.1f (at %.0f), on %.1f (at %.0f); store hash off/on %s" % [pick, off.r, off.ga, off.gb, off.step, off.at, on.step, on.at, str(off.hash == on.hash)])
+	ok(off.hash == on.hash and off.n == on.n, "two bowls: the store is the same on and off (the second dig reads the ground without the first's level floor): %d records each" % int(off.n))
+	ok(on.step <= maxf(2.0 * off.step, 30.0), "two bowls: no step along the line through both centres beyond the switch-off ground's own slopes (%.1f on, %.1f off, in 8 units): the floor is blended, not taken from one bowl" % [on.step, off.step])
+	var toff: Dictionary = _two(pick, false, true)
+	var ton: Dictionary = _two(pick, true, true)
+	ok(ton.step <= maxf(2.0 * toff.step, 30.0), "a trench through a levelled bowl: no step along the line (%.1f on, %.1f off, in 8 units)" % [ton.step, toff.step])
+	ok(toff.hash == ton.hash, "a trench through a levelled bowl: the store is the same on and off")
+
+
+## A bowl at a lake's shore (EP review C-15): planet 7, touch 3, the first lake on the line (its east shore at x 49,400, found by a scan for water over 1): the level floor on ground that falls into a lake. No step along the line through
+## the shore, and the store is the same on and off.
+func _shore() -> void:
+	var res: Dictionary = {}
+	for flat in [false, true]:
+		var S := _mk(3)
+		WorldCraters.setFlatten(flat)
+		var a = WorldCrater.dig(S, 49400.0, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)
+		var worst: float = 0.0
+		var wet: int = 0
+		var prev: float = NAN
+		var xs: float = 49400.0 - 1.45 * a.r
+		while xs <= 49400.0 + 1.45 * a.r:
+			SimField.pointAt(S, SimWrap.wrap(xs))
+			var p: Array = [SimField.ox, SimField.oy, SimField.oz]
+			var h: float = _ground(S, p)
+			if WorldField.recordWater(S, p[0], p[1], p[2], h) > 1.0:
+				wet += 1
+			if not is_nan(prev):
+				worst = maxf(worst, absf(h - prev))
+			prev = h
+			xs += 8.0
+		res[flat] = {"hash": S.storeHash, "step": worst, "wet": wet, "r": a.r}
+		SimCore.dispose(S)
+	print("a bowl at the shore (x 49400, r %.0f): steepest step in 8 units off %.1f, on %.1f; wet samples off %d, on %d" % [res[false].r, res[false].step, res[true].step, res[false].wet, res[true].wet])
+	ok(res[false].wet > 20, "a lake lies in the bowl's reach (%d wet samples with the switch off): the row is not vacuous" % res[false].wet)
+	ok(res[true].step <= maxf(2.0 * res[false].step, 30.0), "a bowl at a lake's shore: no step along the line through the shore (%.1f on, %.1f off, in 8 units)" % [res[true].step, res[false].step])
+	ok(res[false].hash == res[true].hash, "a bowl at a lake's shore: the store is the same on and off")
+
+
 func _dig(S: SimState, x: float, flat: bool):
 	WorldCraters.setFlatten(flat)
 	return WorldCrater.dig(S, x, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)   # a special: x9 energy, a radius of about 1,990
@@ -94,6 +187,9 @@ func _dig(S: SimState, x: float, flat: bool):
 
 func _init() -> void:
 	negative = OS.get_cmdline_user_args().has("--negative-control")
+	var oldRule: bool = OS.get_cmdline_user_args().has("--old-rule")   # the dig reads the level floors and the strongest bowl's floor alone: the rows for two bowls must fail
+	WorldStore.flatArgmax = oldRule
+	WorldGlobe.readFlat = oldRule
 	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
 	var S0 := _mk()
 	var cands: Array = _hilly(S0, 12)
@@ -111,6 +207,9 @@ func _init() -> void:
 	ok(results[true].dev < 3.0, "the floor is the centre's ground less the bowl's profile, within 3 units (%.2f; the line's chord against the arc)" % results[true].dev)
 	ok(results[false].hash == results[true].hash, "the switch is a read, not a record: the store's hash is the same on and off")
 	_peers(x)
+	if not negative:
+		_overlap(cands)
+		_shore()
 	WorldCraters.setFlatten(false)
 	print("CRATERFLATTEN: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
 	end_check(0)

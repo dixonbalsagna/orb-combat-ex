@@ -195,8 +195,8 @@ static func heightDelta(S, qx: float, qy: float, qz: float) -> float:
 
 
 ## heightDelta as if record `skip` were not in the store (the shaft cap and the settling read the ground without the record the new crater supersedes). -1 skips nothing.
-static func heightDeltaX(S, qx: float, qy: float, qz: float, skip: int) -> float:
-	var sum: float = _scan(S, qx, qy, qz, skip)
+static func heightDeltaX(S, qx: float, qy: float, qz: float, skip: int, flat: bool = true) -> float:
+	var sum: float = _scan(S, qx, qy, qz, skip, flat)
 	return combine(sum, _pg, _pl)
 
 
@@ -227,10 +227,11 @@ static func combine(sum: float, groove: float, lip: float) -> float:
 static var _pg: float = 0.0
 static var _pl: float = 0.0
 static var _pb: float = 0.0   # the crater records' profile alone (partsX's fourth)
+static var flatArgmax: bool = false   # tests only: the floor where bowls overlap is the strongest bowl's alone, as before the blend (crater_flatten_check --old-rule)
 
 
 ## The one scan of the records at a point (heightDeltaX and partsX are its two readers): returns the marks' sum and leaves the groove and the lip in _pg and _pl.
-static func _scan(S, qx: float, qy: float, qz: float, skip: int) -> float:
+static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = true) -> float:
 	_pg = 0.0
 	_pl = 0.0
 	_pb = 0.0
@@ -247,9 +248,8 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int) -> float:
 	var groove: float = 0.0
 	var lip: float = 0.0
 	var bowls: float = 0.0
-	var flat: bool = WorldCraters.globeFlatten()
-	var fk: int = -1        # the crater whose level floor holds here most (flatten)
-	var fw: float = 0.0
+	var flat: bool = flatOn and WorldCraters.globeFlatten()   # flatOn false: the ground without the level floors (the dig's own reads: the store records the same bowls with the switch on or off)
+	var fks: Array = []     # the craters whose level floor holds here, [index, weight] each (flatten)
 	for k in lst:
 		if k == skip or (not sup.is_empty() and sup.has(k)):
 			continue
@@ -275,10 +275,8 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int) -> float:
 					bowls += pu
 				if flat and kd == KIND_CRATER and u < WorldCraters.globeFlattenFade():   # the weight of the level floor: 1 inside the lip, easing to 0 at flattenFade
 					var fu: float = 1.0 - clampf((u - 1.0) / (WorldCraters.globeFlattenFade() - 1.0), 0.0, 1.0)
-					var wk: float = fu * fu * (3.0 - 2.0 * fu)
-					if wk > fw:
-						fw = wk
-						fk = k
+					fks.append(k)
+					fks.append(fu * fu * (3.0 - 2.0 * fu))
 		elif kd == KIND_HEAP:
 			var uh: float = d / S.store[o + 4]
 			if uh < 1.0:
@@ -290,8 +288,20 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int) -> float:
 				var ts: float = 1.0 - us * us
 				groove = minf(groove, -S.store[o + 5] * ts * ts)
 	# (combine: the lower of the groove and the marks alone left a cliff as high as the rim at the groove's edge, where the groove (about 0) took over from a rim (up to 0.4 of a bowl's depth).)
-	if fk >= 0:   # the level floor: the ground there is the ground at the crater's centre, not the hills under the bowl (delta = w x (the centre's ground - the ground here); the bowl's profile is already in sum)
-		sum += fw * (_centreGround(S, ent, fk) - _fieldH(S, qx, qy, qz))
+	if not fks.is_empty() and "planetRing" in S:   # (a bare record state, with no planet field to level to, keeps the bowls alone) the level floor: the ground there is the ground at the crater's centre, not the hills under the bowl (delta = w x (the centre's ground - the ground here); the bowl's profile is already in sum)
+		var fw: float = 0.0   # where bowls overlap the floor is the weights' mean of their centres' ground, at the largest weight: continuous where one bowl's hold gives way to another's (it was the strongest bowl's alone, a step at the changeover)
+		var wsum: float = 0.0
+		var gsum: float = 0.0
+		var fk: int = -1
+		for i in range(0, fks.size(), 2):
+			var wk: float = fks[i + 1]
+			wsum += wk
+			gsum += wk * _centreGround(S, ent, int(fks[i]))
+			if wk > fw:
+				fw = wk
+				fk = int(fks[i])
+		var floorG: float = _centreGround(S, ent, fk) if flatArgmax else gsum / wsum
+		sum += fw * (floorG - _fieldH(S, qx, qy, qz))
 	_pg = groove   # set last: the flatten above reads the field, which may read the store again
 	_pl = lip
 	_pb = bowls

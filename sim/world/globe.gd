@@ -58,13 +58,17 @@ static func pointAt(q: Array, b: Array, bi: int, dist: float) -> Array:
 	return [px / n, py / n, pz / n]
 
 
+## The dig reads the store's ground without the craters' level floors (crater flatten): the bowls it records are the same with the switch on or off, and the hash with them. True only in crater_flatten_check --old-rule.
+static var readFlat: bool = false
+
+
 ## The mean of the store's ground on a ring of `radius` units round q (eight fixed bearings), without record `skip`.
 static func ringMean(S, q: Array, radius: float, skip: int = -1) -> float:
 	var b: Array = basis(q)
 	var sum: float = 0.0
 	for bi in range(bearings().size()):
 		var p: Array = pointAt(q, b, bi, radius)
-		sum += WorldStore.heightDeltaX(S, p[0], p[1], p[2], skip)
+		sum += WorldStore.heightDeltaX(S, p[0], p[1], p[2], skip, readFlat)
 	return sum / float(bearings().size())
 
 
@@ -72,7 +76,7 @@ static func ringMean(S, q: Array, radius: float, skip: int = -1) -> float:
 static func relief(S, q: Array, ringR: float, skip: int = -1) -> float:
 	if int(S.storeN) == 0 or blind:
 		return 0.0
-	return ringMean(S, q, ringR, skip) - WorldStore.heightDeltaX(S, q[0], q[1], q[2], skip)
+	return ringMean(S, q, ringR, skip) - WorldStore.heightDeltaX(S, q[0], q[1], q[2], skip, readFlat)
 
 
 ## The steepest wall the ground would have with a bowl of radius R, depth d and rim hr added at q: the largest drop between neighbouring samples (WALL_STEPS bowl radii out along eight bearings) of the store's
@@ -88,7 +92,7 @@ static func steepest(S, q: Array, R: float, d: float, hr: float, skip: int = -1)
 			var h: float = WorldCrater.profile(u, d, hr)
 			if haveStore:
 				var p: Array = pointAt(q, b, bi, u * R) if u > 0.0 else q
-				h += WorldStore.heightDeltaX(S, p[0], p[1], p[2], skip)
+				h += WorldStore.heightDeltaX(S, p[0], p[1], p[2], skip, readFlat)
 			if si > 0:
 				worst = maxf(worst, absf(h - prev) / ((u - WALL_STEPS[si - 1]) * R))
 			prev = h

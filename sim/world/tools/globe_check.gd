@@ -338,7 +338,7 @@ func _clamps() -> void:
 				seen[2] += 1
 	ok(same, "heightDelta is combine(parts) at all %d points, and heightDeltaX(skip) is combine(partsX(skip))" % cnt)
 	ok(int(seen[0]) > 20 and int(seen[1]) > 20 and int(seen[2]) > 5, "the marks' sum, the groove and the lip are each read (%d, %d, %d points)" % [int(seen[0]), int(seen[1]), int(seen[2])])
-	# bowls: the crater records' profile alone: the same crater and scar without the heap read the same sum, which is the bowls with the heap; a merged mark is in the sum and not in the bowls
+	# bowls: the crater records' profile alone: the same crater and scar with and without the heap read the same bowls, and the heap shows in the sum and not in the bowls; a merged mark is in the sum and not in the bowls
 	var W2 := _mk()
 	_hit(W2, x, 0.2)
 	WorldStore.addScar(W2, q, q2, 30.0, 60.0, 5.0, 0, 12.0)
@@ -350,11 +350,11 @@ func _clamps() -> void:
 			var p2: Array = WorldGlobe.pointAt(pa2, b, 2, 20.0 * float(k))
 			var pw: PackedFloat64Array = WorldStore.parts(W, p2[0], p2[1], p2[2])
 			var pn: PackedFloat64Array = WorldStore.parts(W2, p2[0], p2[1], p2[2])
-			if pw[3] != pn[0] or pw[3] != pn[3]:
+			if pw[3] != pn[3]:   # the same craters' profile with and without the heap (the sum also carries the level floor's lift with globe.flatten on)
 				bowls_ok = false
-			if pw[0] != pw[3]:
+			if pw[0] != pn[0]:
 				heap_seen += 1
-	ok(bowls_ok and heap_seen > 5, "the bowls part is the craters' profile alone: with the heap added it is the sum without it, and the heap is in the sum and not in the bowls (%d points)" % heap_seen)
+	ok(bowls_ok and heap_seen > 5, "the bowls part is the craters' profile alone: the same with the heap added or not, and the heap is in the sum and not in the bowls (%d points)" % heap_seen)
 	var pm: PackedFloat64Array = WorldStore.parts(U, q[0], q[1], q[2])
 	ok(absf(pm[0] + 40.0) < 1.0e-9 and pm[3] == 0.0, "a merged mark is in the sum and not in the bowls (%.1f, %.1f)" % [pm[0], pm[3]])
 	var E := _mk()
