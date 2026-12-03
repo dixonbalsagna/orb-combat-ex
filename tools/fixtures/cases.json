@@ -44068,6 +44068,303 @@
       "expect": null
     },
     {
+      "id": "shots-lob-peak-ok",
+      "schema": "fight-shots.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/shots.json",
+          "set": {
+            "/ballistic": {
+              "enabled": false,
+              "kinds": {},
+              "lob": {
+                "apexBh": 3,
+                "apexAbove": "higherEnd",
+                "overRoofBh": 1,
+                "towerLineBh": 10,
+                "_lob": "a note"
+              }
+            }
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "shots-lob-peak-apex-only-ok",
+      "schema": "fight-shots.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/shots.json",
+          "set": {
+            "/ballistic": {
+              "enabled": false,
+              "kinds": {},
+              "lob": {
+                "apexBh": 3
+              }
+            }
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "shots-lob-peak-tower-line-alone-ok",
+      "schema": "fight-shots.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/shots.json",
+          "set": {
+            "/ballistic": {
+              "enabled": false,
+              "kinds": {},
+              "lob": {
+                "apexBh": 3,
+                "apexAbove": "higherEnd",
+                "towerLineBh": 10,
+                "_lob": "a note"
+              }
+            }
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "shots-lob-peak-over-roof-needs-tower-line",
+      "schema": "fight-shots.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/shots.json",
+          "set": {
+            "/ballistic": {
+              "enabled": false,
+              "kinds": {},
+              "lob": {
+                "apexBh": 3,
+                "apexAbove": "higherEnd",
+                "overRoofBh": 1,
+                "_lob": "a note"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "dependentRequired",
+        "pointer": "/ballistic/lob"
+      }
+    },
+    {
+      "id": "shots-lob-peak-apex-required",
+      "schema": "fight-shots.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/shots.json",
+          "set": {
+            "/ballistic": {
+              "enabled": false,
+              "kinds": {},
+              "lob": {
+                "apexAbove": "higherEnd",
+                "overRoofBh": 1,
+                "towerLineBh": 10,
+                "_lob": "a note"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/ballistic/lob"
+      }
+    },
+    {
+      "id": "shots-lob-peak-apex-zero",
+      "schema": "fight-shots.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/shots.json",
+          "set": {
+            "/ballistic": {
+              "enabled": false,
+              "kinds": {},
+              "lob": {
+                "apexBh": 0,
+                "apexAbove": "higherEnd",
+                "overRoofBh": 1,
+                "towerLineBh": 10,
+                "_lob": "a note"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/ballistic/lob/apexBh"
+      }
+    },
+    {
+      "id": "shots-lob-peak-apex-above-word",
+      "schema": "fight-shots.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/shots.json",
+          "set": {
+            "/ballistic": {
+              "enabled": false,
+              "kinds": {},
+              "lob": {
+                "apexBh": 3,
+                "apexAbove": "lowerEnd",
+                "overRoofBh": 1,
+                "towerLineBh": 10,
+                "_lob": "a note"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/ballistic/lob/apexAbove"
+      }
+    },
+    {
+      "id": "shots-lob-peak-over-roof-negative",
+      "schema": "fight-shots.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/shots.json",
+          "set": {
+            "/ballistic": {
+              "enabled": false,
+              "kinds": {},
+              "lob": {
+                "apexBh": 3,
+                "apexAbove": "higherEnd",
+                "overRoofBh": -1,
+                "towerLineBh": 10,
+                "_lob": "a note"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/ballistic/lob/overRoofBh"
+      }
+    },
+    {
+      "id": "shots-lob-peak-over-roof-type",
+      "schema": "fight-shots.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/shots.json",
+          "set": {
+            "/ballistic": {
+              "enabled": false,
+              "kinds": {},
+              "lob": {
+                "apexBh": 3,
+                "apexAbove": "higherEnd",
+                "overRoofBh": "1",
+                "towerLineBh": 10,
+                "_lob": "a note"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/ballistic/lob/overRoofBh"
+      }
+    },
+    {
+      "id": "shots-lob-peak-tower-line-negative",
+      "schema": "fight-shots.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/shots.json",
+          "set": {
+            "/ballistic": {
+              "enabled": false,
+              "kinds": {},
+              "lob": {
+                "apexBh": 3,
+                "apexAbove": "higherEnd",
+                "overRoofBh": 1,
+                "towerLineBh": -1,
+                "_lob": "a note"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/ballistic/lob/towerLineBh"
+      }
+    },
+    {
+      "id": "shots-lob-peak-tower-line-type",
+      "schema": "fight-shots.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/shots.json",
+          "set": {
+            "/ballistic": {
+              "enabled": false,
+              "kinds": {},
+              "lob": {
+                "apexBh": 3,
+                "apexAbove": "higherEnd",
+                "overRoofBh": 1,
+                "towerLineBh": "10",
+                "_lob": "a note"
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/ballistic/lob/towerLineBh"
+      }
+    },
+    {
+      "id": "shots-lob-peak-misspelt-key",
+      "schema": "fight-shots.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/shots.json",
+          "set": {
+            "/ballistic": {
+              "enabled": false,
+              "kinds": {},
+              "lob": {
+                "apexBh": 3,
+                "apexAbove": "higherEnd",
+                "overRoofBh": 1,
+                "towerLineBh": 10,
+                "_lob": "a note",
+                "overRoofBH": 1
+              }
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/ballistic/lob/overRoofBH"
+      }
+    },
+    {
       "id": "biomes-blast-mine-row-missing-warns",
       "schema": "biomes-blast.schema.json",
       "mutate": [
