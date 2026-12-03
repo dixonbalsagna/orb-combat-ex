@@ -1,0 +1,39 @@
+aura-near, VFX 2026-12-02, base 11400c1c + aura-reach
+
+box 60 against aura-reach alone (ar_diff):
+red none  | frames differing 60 of 60 (past 12 levels:  1) | most pixels in one frame: any 1431, past 4 2, past 12 1, past 24 0 | largest 13 of 255 | worst frame 6, box (177, 382, 332, 540)
+red light | frames differing 60 of 60 (past 12 levels:  0) | most pixels in one frame: any 1771, past 4 1, past 12 0, past 24 0 | largest 9 of 255 | worst frame 28, box (172, 377, 326, 537)
+red dark  | frames differing 60 of 60 (past 12 levels:  2) | most pixels in one frame: any 1013, past 4 4, past 12 1, past 24 0 | largest 17 of 255 | worst frame 6, box (179, 384, 322, 538)
+nor none  | frames differing 60 of 60 (past 12 levels:  2) | most pixels in one frame: any 1143, past 4 3, past 12 1, past 24 0 | largest 15 of 255 | worst frame 22, box (175, 376, 324, 534)
+nor light | frames differing 60 of 60 (past 12 levels:  0) | most pixels in one frame: any 1349, past 4 3, past 12 0, past 24 0 | largest 10 of 255 | worst frame 22, box (175, 376, 329, 534)
+nor dark  | frames differing 60 of 60 (past 12 levels:  3) | most pixels in one frame: any 734, past 4 3, past 12 1, past 24 0 | largest 19 of 255 | worst frame 22, box (176, 377, 324, 532)
+
+parked code against the box 60 build:
+box-red-none near-red-none frames 60 | worst frame past 4: 0.00% (f0), past 12: 0.00% (f0), past 24: 0.000% (f0) | largest difference 0 of 255
+box-nor-dark near-nor-dark frames 60 | worst frame past 4: 0.00% (f0), past 12: 0.00% (f0), past 24: 0.000% (f0) | largest difference 0 of 255
+
+flash:
+flreach-red: frames 150  verdict PASS  primary 1  area-15% 1  2s-memory 0  general 1  red 0
+flnear-red: frames 150  verdict PASS  primary 1  area-15% 1  2s-memory 0  general 1  red 0
+flreach-nor: frames 150  verdict PASS  primary 1  area-15% 1  2s-memory 0  general 1  red 0
+flnear-nor: frames 150  verdict PASS  primary 1  area-15% 1  2s-memory 0  general 1  red 0
+
+render checks:
+import 0
+after_check exit 0 scripterrors 0 | after check passed
+cue_check exit 0 scripterrors 0 | cue check passed
+depth_check exit 0 scripterrors 0 | depth check passed
+flash_check exit 0 scripterrors 0 | flash check passed
+flash_reg_check exit 0 scripterrors 0 | flash register check passed
+flight_check exit 0 scripterrors 0 | flight check passed
+ground_check exit 0 scripterrors 0 | ground check passed
+hud_words_check exit 0 scripterrors 0 | hud words check passed
+lane_check exit 0 scripterrors 0 | lane check passed
+open_check exit 0 scripterrors 0 | open check passed
+pane_check exit 0 scripterrors 0 | pane check passed
+patch_check exit 0 scripterrors 0 | patch check passed
+shape_check exit 0 scripterrors 0 | shape check passed
+sky_check exit 0 scripterrors 0 | sky check passed
+stage_check exit 0 scripterrors 0 | stage check passed
+determinism exit 0 scripterrors 0 | determinism passed
+done
