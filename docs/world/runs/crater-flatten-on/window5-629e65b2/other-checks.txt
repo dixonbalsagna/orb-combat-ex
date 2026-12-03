@@ -1,0 +1,10 @@
+a CRATERFLATTEN: 0 check(s) failed
+a GLOBE: 0 check(s) failed
+a STORE: 0 check(s) failed
+a FIELDCRATER: 0 check(s) failed
+a SIZES: 0 check(s) failed
+b CRATERFLATTEN: 0 check(s) failed
+b GLOBE: 0 check(s) failed
+b STORE: 0 check(s) failed
+b FIELDCRATER: 0 check(s) failed
+b SIZES: 0 check(s) failed
