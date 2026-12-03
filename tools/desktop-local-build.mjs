@@ -20,7 +20,7 @@
 // old), and, before the slow part, unless the testers' words are final (tools/site-tester.json) and the report-channel line is filled (.private/testers/report-channel.txt, git-ignored, read from your folder and
 // never written into the record). The testers' menu hides the modes testers cannot use. The files are orb-combat-ex-windows-x86_64.zip and orb-combat-ex-linux-x86_64.tar.gz in
 // homework/Files/desktop/<commit8>-testers, the names tools/store/itch-push.mjs reads. Nothing is uploaded: the upload is Orb's, by hand.
-// FEATURE SWITCHES (the EP, 2026-11-26): --feature <name>=on|off (repeatable) builds with a ui/data/features.json switch that main keeps otherwise (Orb's split-screen setting: --feature split_line_choice=on).
+// FEATURE SWITCHES (the EP, 2026-11-26): --feature <name>=on|off (repeatable) builds with a ui/data/features.json switch that main keeps otherwise (the developer keys: --feature dev_keys=on).
 // OWNER-PRIVATE ONLY: refused for --audience testers, so a friends' package is always exactly main. Only the scratch copy's features.json is edited, never the repository's; the lock and the routes check run on the
 // result; the record and build_info.json name every switch changed, and each is read back from the built program. The safety switches cannot be changed this way (the Reduce flashing lock and row, the capture
 // hook, testers_package). Such a build is filed apart (<commit8>-ORB-PRIVATE-switches, its archives ending -switches) so the first run and the tools keep taking the plain build.

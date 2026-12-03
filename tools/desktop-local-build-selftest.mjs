@@ -39,10 +39,10 @@ check('the developer keys are an owner\'s --feature, never a testers\' (Simulati
 check('a bad value, no value, the = form, a name twice and the fixed switches are refused', [['--feature', 'swing=yes'], ['--feature'], ['--feature=swing=on'], ['--feature', 'swing=on', '--feature', 'swing=off'], ...FIXED_FEATURES.map((f) => ['--feature', f + '=off'])].every((a) => featureArgs(a, 'owner').problems.length === 1));
 const featuresPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'ui', 'data', 'features.json');
 const real = readFileSync(featuresPath, 'utf8');
-const done = applyFeatures(real, [{ name: 'split_line_choice', on: true }]);
+const done = applyFeatures(real, [{ name: 'dev_keys', on: true }]);   // a switch main keeps off (it never lands), so one line must change
 const NL = String.fromCharCode(10);
 const diff = done.text.split(NL).filter((l, i) => l !== real.split(NL)[i]);
-check('one switch changes one line of the real features.json and nothing else (the note that names it is left alone)', diff.length === 1 && /"split_line_choice": true/.test(diff[0]) && JSON.parse(done.text).features.split_line_choice === true && done.changed[0].was === JSON.parse(real).features.split_line_choice && JSON.parse(done.text).note === JSON.parse(real).note, diff.join('|').slice(0, 200));
+check('one switch changes one line of the real features.json and nothing else (the note that names it is left alone)', diff.length === 1 && /"dev_keys": true/.test(diff[0]) && JSON.parse(done.text).features.dev_keys === true && done.changed[0].was === JSON.parse(real).features.dev_keys && JSON.parse(done.text).note === JSON.parse(real).note, diff.join('|').slice(0, 200));
 let threw = 0; for (const f of [{ name: 'no_such_switch', on: true }, { name: 'note', on: true }]) { try { applyFeatures(real, [f]); } catch { threw++; } }
 check('a name that is not a switch of this commit is refused', threw === 2);
 check('the built program is read back: the switch as asked, and not also the other way', packedHas(Buffer.from('x {"split_line_choice": true} y'), { name: 'split_line_choice', on: true }) && !packedHas(Buffer.from('{"split_line_choice": false}'), { name: 'split_line_choice', on: true }) && !packedHas(Buffer.from('nothing'), { name: 'split_line_choice', on: true }));
