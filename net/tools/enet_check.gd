@@ -129,7 +129,9 @@ func _play(o: Dictionary, pname: String, port: int, dir: String) -> Array:
 		if FileAccess.file_exists(out):
 			DirAccess.remove_absolute(out)
 		files.append(out)
-		var args: Array = ["--headless", "--path", root, "--script", "res://net/tools/enet_peer.gd", "--", "--role=" + role,
+		# Each peer writes its Godot log beside its out file, one per run (this process's id), for net/tools/addr_check.gd (Legal RL-338).
+		var logFile: String = dir.path_join("%s-%s-%d-%d.log" % [pname, role, port, OS.get_process_id()])
+		var args: Array = ["--headless", "--log-file", logFile, "--path", root, "--script", "res://net/tools/enet_peer.gd", "--", "--role=" + role,
 			"--port=%d" % port, "--out=" + out, "--seed=%d" % o.seed, "--ticks=%d" % o.ticks, "--setup=" + o.setup,
 			"--profile=" + pname, "--slowdown=" + str(o.slowdowns[0 if role == "host" else 1]), "--hash-every=%d" % o.hashEvery]
 		if o.lateHost > 0:

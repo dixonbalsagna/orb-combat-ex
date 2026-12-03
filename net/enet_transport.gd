@@ -45,7 +45,7 @@ static func listen(addr: String, port: int) -> NetEnetTransport:
 	t.listening = true
 	var e: int = t.conn.create_host_bound(addr, port, listenSlots, 1)
 	if e != OK:
-		t.failed = "listen on %s:%d failed (error %d)" % [addr, port, e]
+		t.failed = "listen on port %d failed (error %d)" % [port, e]   # never the address: it can reach a peer's out file or a log (Legal RL-338)
 	return t
 
 
@@ -59,7 +59,7 @@ static func dial(addr: String, port: int) -> NetEnetTransport:
 		return t
 	t.peer = t.conn.connect_to_host(addr, port, 1)
 	if t.peer == null:
-		t.failed = "connect to %s:%d failed" % [addr, port]
+		t.failed = "connect to port %d failed" % port
 	return t
 
 
