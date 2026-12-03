@@ -1,0 +1,6 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+FAIL  --seeds=auto: no seed of 1 to 24 covers the trial at 720 ticks and a checkpoint every 60 (1: no streams, grabs; 2: nothing for stream to change; 3: no grabs; 4: no streams, grabs; 5: no grabs; 6: no streams, grabs; 7: no streams, grabs; 8: nothing for stream to change; 9: no streams, grabs; 10: no streams, grabs, ballistic; 11: no streams, ballistic; 12: no ballistic; 13: no grabs, ballistic; 14: no streams, ballistic; 15: no grabs; 16: no streams, grabs; 17: no streams, grabs, ballistic; 18: no grabs; 19: nothing for stream to change; 20: no ballistic; 21: no grabs, ballistic; 22: no streams, ballistic; 23: no streams, ballistic; 24: no ballistic)
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+exit 1
