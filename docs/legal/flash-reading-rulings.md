@@ -51,6 +51,23 @@ The limits do not change: 2.5 primary; 3 for the area-15% and two-second reading
 
 **Also:** the sentence saying the broadcast method follows a swing "from one direction reversal to the next with no time limit" (`docs/tools/flash-check.md`, and the comment at the top of `tools/flash/wcag.js`) is not in BT.1702-3. Remove it. The two-second reading stays as our own sensitivity check.
 
+### 2a. Scenery sweeping past as the camera follows (RL-373, 3 December)
+
+**The question:** is counting a whole scene scrolling past what the standard means by flashing?
+
+**The standard does not say, either way.** WCAG 2.3.1 and BT.1702-3 define a flash as a pair of opposing changes in luminance and name no cause. Neither mentions motion, scrolling or a camera in that definition, and neither exempts them. BT.1702-3 says fast cuts are provocative "if they result in areas of the screen that flash": what counts there is what the screen does. So our count is a cautious reading of a text that is silent. It is not shown to be a mistake, and nothing says moving scenery is exempt.
+
+**The one smooth-motion exemption is narrower than the question.** It is in BT.1702-3's informative attachment, "used by some administrations", and it is about patterns: more than five light and dark pairs of stripes. Broad bands of five pairs or fewer are not a pattern under it. The exemption does not reach them and the pattern read would not test them, so setting them aside would leave them tested by nothing.
+
+**So:** work on the scenery. The analyser, the limits and the gate do not change. The set-aside in section 2 stays the only allowance, not adopted. Its basis is weakest for broad bands: if it ever changes a reading on such a stretch, Legal rules again before it counts.
+
+**Two checks that may inform, and change no gate by themselves:**
+
+- Tools runs `--set-aside` on rushcity 641-699 and 900-1001 and reports the share explained and why the rest counted. The six clips it was tried on are not named in anything Legal read.
+- A second analyser on one F window (IRIS, section 4; it still needs Orb's yes), with its known answers beside it.
+
+**Also ours, not the text's:** how we add up pixels that turn on consecutive frames into one area. Neither text gives a method for a moving edge.
+
 ## 3. Added now: the pattern read (RL-328)
 
 Our analyser cannot see a pattern hazard. From now a candidate's G4 record also needs this, using the numbers in ITU's attachment.
