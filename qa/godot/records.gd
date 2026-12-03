@@ -302,6 +302,11 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 			hbase["start"] = "crossing"
 		ai0 = {"p1": false, "p2": true}
 	SimCore.newMatch(S, seed, ai0, QaPlanet.setup(seed, hbase))   # QA_PLANET: a planet ring (qa_planet.gd); unset, the hand-made world
+	var lsu: Dictionary = QaPlanet.setup(seed, hbase)
+	var lai = load("res://sim/director/ai.gd")
+	var level_played: String = str(lsu.get("aiLevel", lai.get("level")))
+	if level_played == "" and lai.has_method("skill"):
+		level_played = str(lai.skill().get("level", ""))   # the data's own level
 	if hub != null:
 		hub.set_pad_has_right_stick(0, true)
 	var hs := {"x": false, "b": false, "bn": 0, "rb": false, "rbn": 0}
@@ -378,6 +383,7 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 		for mth in wsb.get_script_method_list():
 			if String(mth.name) == "blockedAt":
 				can_block = true
+	rec["level"] = level_played   # the computer's level for the match: easy, medium or hard
 	rec["zips"] = []
 	rec.brawl["zipBlows"] = 0   # brawl blows that are a zip's or a flight strike's own (source "zip"), counted in brawl.blows too
 	rec["kiSpent"] = [0.0, 0.0]
@@ -1039,8 +1045,10 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 		if place_seen.has(int(S.buildings[pbi].place)):
 			ph.n += 1
 			place_n[int(S.buildings[pbi].place)] = int(place_n.get(int(S.buildings[pbi].place), 0)) + 1
-	ph["worstLow"] = 0.0   # the one settlement that lost the largest share of its buildings at tiers 1 and 2
+	ph["worstLow"] = 0.0   # the one settlement that lost the largest share of its buildings at tiers 1 and 2; settlements under 10 buildings left out
 	for wid in place_n:
+		if int(place_n[wid]) < 10:
+			continue
 		var wf: Array = place_falls.get(wid, [0, 0, 0, 0])
 		ph.worstLow = maxf(float(ph.worstLow), float(int(wf[0]) + int(wf[1])) / float(place_n[wid]))
 	for pid in place_falls:

@@ -159,49 +159,33 @@ const ctx = A => ({ A, runRecords: async () => [rec()] });
     const full = evaluate({ default: Array.from({ length: 40 }, () => er({ launch: 30, knockback: 25, continue: 45 })) }), id2 = k => full.find(r => r.id === k);
     assert.strictEqual(id2('10.end.launch').status, 'PASS'); assert.strictEqual(id2('10.end.knockback').status, 'INFO'); assert.strictEqual(id2('10.end.continue').status, 'PASS'); assert.strictEqual(id2('10.end.separating').status, 'PENDING');   // waits for C2b
   });
-  await t('zip rows: PENDING without zip records; a good set judges clean 35 to 55, countered, caught, ki share, price, travel, exits, no brawl without a catch; a bad set fails the hard tests', async () => {
-    const none = evaluate({ default: [rec()] });
-    assert.strictEqual(none.find(r => r.id === 'zip').status, 'PENDING');
-    // 60 matches of 2 zips each: 120 zips, 55 clean, 18 countered (15%), 30 caught (25%), the rest done without damage
-    const zipOf = (i, end, dmg, over = {}) => ({ a: 0, t: 100 + i, kind: i % 3 === 0 ? 'heavy' : 'light', tell: i % 3 === 0 ? 10 : 6, in: 8, dur: i % 3 === 0 ? 53 : 33, d0: 8, price: i % 3 === 0 ? 30 : 20, dmg, guard: 0, out: 'home', outN: 10, exitBh: 8, wayBh: 8, inside: false, end, endTicks: 40, rinP: i % 3 === 0 ? 12 : 4, routP: i % 3 === 0 ? 10 : 6, rin: i % 3 === 0 ? 12 : 4, rout: i % 3 === 0 ? 10 : 6, reading: 0, ...over });
-    const ends = [];
-    for (let i = 0; i < 120; i++) ends.push(i < 55 ? ['done', 30] : i < 73 ? ['countered', 0] : i < 103 ? ['caught', 0] : ['done', 0]);
-    const mkRec = (j, over) => rec({ seed: j, koAt: 300, kiSpent: [1500, 1500], zips: [0, 1].map(k => { const [e, d] = ends[j * 2 + k]; return zipOf(j * 2 + k, e, d, over || {}); }), zipBrawlViol: 0, drops: { start: 1, land: 1, end: 1 } });
-    const good = evaluate({ default: Array.from({ length: 60 }, (_, j) => mkRec(j)) }), g = k => good.find(r => r.id === k);
-    for (const k of ['zip.clean', 'zip.countered', 'zip.caught', 'zip.kiShare', 'zip.price', 'zip.table', 'zip.reach', 'zip.travel', 'zip.brawl']) assert.strictEqual(g(k).status, 'PASS', k + ' ' + g(k).value);
-    assert.strictEqual(g('zip.exit').status, 'PENDING', 'only home exits: nothing to check yet');
-    const bad = evaluate({ default: Array.from({ length: 60 }, (_, j) => ({ ...mkRec(j, { price: 25, in: 2, out: 'far', exitBh: 14, inside: true }), zipBrawlViol: 1 })) }), b = k => bad.find(r => r.id === k);
-    for (const k of ['zip.price', 'zip.travel', 'zip.exit', 'zip.brawl']) assert.strictEqual(b(k).status, 'FAIL', k);
-    const badReach = evaluate({ default: Array.from({ length: 60 }, (_, j) => mkRec(j, { rin: 9, reading: 1 })) });
-    assert.strictEqual(badReach.find(r => r.id === 'zip.reach').status, 'FAIL', 'a strike in reach 9 ticks before its blow is off the table');
-    const heldOk = evaluate({ default: Array.from({ length: 60 }, (_, j) => mkRec(j, { kind: 'light', tell: 6, dur: 33, price: 20, rinP: 4, routP: 6, rin: 8, rout: 6, reading: 2 })) });
-    assert.strictEqual(heldOk.find(r => r.id === 'zip.reach').status, 'PASS', 'a held strike is in reach 8 ticks before its blow');
-    // the printed price: a set where every zip has it passes, a set where one ended in its first tick without it fails, and records without any feed line wait
-    const withFeed = (j, drop) => { const r = mkRec(j); r.zips.forEach((z, k) => { z.feedKi = z.price; if (drop && j === 0 && k === 0) { delete z.feedKi; z.endTicks = 1; } }); return r; };
-    const kept = evaluate({ default: Array.from({ length: 60 }, (_, j) => withFeed(j, false)) }), lost = evaluate({ default: Array.from({ length: 60 }, (_, j) => withFeed(j, true)) });
-    assert.strictEqual(kept.find(r => r.id === 'zip.price.kept').status, 'PASS');
-    assert.strictEqual(lost.find(r => r.id === 'zip.price.kept').status, 'FAIL', 'a zip that ended in its first tick without its printed price is reported');
-    assert.strictEqual(good.find(r => r.id === 'zip.price.kept').status, 'PENDING', 'records made without the director line wait');
-    // few zips: the rates wait for 40
-    const few = evaluate({ default: Array.from({ length: 5 }, (_, j) => mkRec(j)) });
-    assert.strictEqual(few.find(r => r.id === 'zip.clean').status, 'PENDING');
+  await t('flight strike outcomes: the zip bands at Medium and Hard, Easy reported; PENDING with no flight strike; no brawl without a catch; the zip rows are gone', async () => {
+    assert.strictEqual(evaluate({ default: [rec()] }).find(r => r.id === 'fs').status, 'PENDING');
+    const one = (i) => ({ a: 0, t: 100 + i, kind: 'light', fs: true, btn: 'x', path: 'line', link: 0, tell: 6, in: 4, feedKi: 13, feedBh: 6, dmg: i % 20 < 9 ? 20 : 0, guard: 0, out: 'far', exitBh: 1.5, inside: false, end: i % 20 < 9 ? 'done' : i % 20 < 12 ? 'countered' : i % 20 < 17 ? 'caught' : 'done', endTicks: 30, rinP: 1, routP: 1 });
+    const run = (level, viol) => evaluate({ default: Array.from({ length: 20 }, (_, j) => rec({ seed: j, level, koAt: 300, kiSpent: [1500, 1500], zips: Array.from({ length: 20 }, (_, i) => one(i)), zipBrawlViol: viol, drops: { start: 0, land: 0, end: 0 } })) });
+    const med = run('medium', 0), g = k => med.find(r => r.id === k);
+    for (const k of ['fs.clean.medium', 'fs.countered.medium', 'fs.caught.medium', 'fs.brawl']) assert.strictEqual(g(k).status, 'PASS', k + ' ' + g(k).value);
+    assert.strictEqual(g('fs.clean.hard').status, 'PENDING');
+    assert.ok(!med.some(r => r.id.startsWith('zip.') && r.ref === '§2c'), 'the zip rows are retired');
+    const easy = run('easy', 1), e = k => easy.find(r => r.id === k);
+    assert.strictEqual(e('fs.clean.easy').status, 'INFO'); assert.strictEqual(e('fs.clean.medium').status, 'PENDING'); assert.strictEqual(e('fs.brawl').status, 'FAIL');
   });
-  await t('flight strikes are read by their own table and not by the old zip table: price, tell and reach by button and path, travel, cut off, exits', async () => {
+  await t('flight strikes are read by their own table: price, tell and reach by button and path, travel, cut off, exits', async () => {
     const strike = (over = {}) => ({ a: 0, t: 100, kind: 'light', fs: true, btn: 'x', path: 'line', link: 0, tell: 6, in: 4, dur: 22, d0: 6, price: 13, feedKi: 13, feedBh: 6, dmg: 20, guard: 0, out: 'far', outN: 4, exitBh: 1.5, wayBh: 3, inside: false, end: 'done', endTicks: 30, rinP: 1, routP: 1, rin: 1, rout: 1, reading: 0, mi: 1.5, mo: 1, ...over });
     const run = zs => evaluate({ default: [rec({ koAt: 300, kiSpent: [100, 100], zips: zs, zipBrawlViol: 0, drops: { start: 0, land: 0, end: 0 } })] });
     const good = run([strike(), strike({ kind: 'heavy', btn: 'y', path: 'zip', tell: 10, rinP: 12, routP: 10, feedKi: 18, out: 'home' }), strike({ kind: 'big', btn: 'b', path: 'over', link: 1, tell: 7, feedKi: 35 })]), g = k => good.find(r => r.id === k);
     for (const k of ['fs.price', 'fs.tell', 'fs.reach', 'fs.travel', 'fs.cut', 'fs.exit']) assert.strictEqual(g(k).status, 'PASS', k + ' ' + g(k).value);
-    assert.strictEqual(g('zip.table').status, 'PENDING', 'no old zip in the set');
-    assert.strictEqual(g('zip.price'), undefined, 'the old zip rows do not read flight strikes');
     const bad = run([strike({ feedKi: 30, tell: 8, rinP: 4, routP: 6, in: 2, feedBh: 12, end: 'stopped', endTicks: 1, inside: true })]), b = k => bad.find(r => r.id === k);
     for (const k of ['fs.price', 'fs.tell', 'fs.reach', 'fs.travel', 'fs.cut', 'fs.exit']) assert.strictEqual(b(k).status, 'FAIL', k + ' ' + b(k).value);
-    assert.strictEqual(run([]).find(r => r.id === 'zip').status, 'PENDING');
+    assert.strictEqual(run([]).find(r => r.id === 'fs').status, 'PENDING');
   });
   await t('structure rows: buildings a minute by tier at 5 to 25 and 15 to 50, and the share of the places reached at tiers 1 and 2 at most 15%', async () => {
-    const mk = (perMin, low) => rec({ nStructs: 3400, strTimeline: [[0, 0, 3], [60, perMin, 3], [120, perMin + 3 * perMin, 4]], placesHit: { places: 3, n: 200, falls: [low, 0, 10, 40], outside: 5 } });
-    const g = k => evaluate({ default: [mk(10, 20)] }).find(r => r.id === k), b = k => evaluate({ default: [mk(30, 60)] }).find(r => r.id === k);
+    const mk = (perMin, low, worst = 0.1) => rec({ nStructs: 3400, strTimeline: [[0, 0, 3], [60, perMin, 3], [120, perMin + 3 * perMin, 4]], placesHit: { places: 3, n: 200, falls: [low, 0, 10, 40], outside: 5, worstLow: worst } });
+    const g = k => evaluate({ default: [mk(10, 20)] }).find(r => r.id === k), b = k => evaluate({ default: [mk(30, 60, 0.4)] }).find(r => r.id === k);
     assert.strictEqual(g('15.str.t3').status, 'PASS', g('15.str.t3').value); assert.strictEqual(g('15.str.t4').status, 'PASS', g('15.str.t4').value); assert.strictEqual(g('15.places.low').status, 'PASS', g('15.places.low').value);
     assert.strictEqual(b('15.str.t3').status, 'FAIL'); assert.strictEqual(b('15.str.t4').status, 'FAIL'); assert.strictEqual(b('15.places.low').status, 'FAIL', b('15.places.low').value);
+    const places = w => evaluate({ default: w.map(v => mk(10, 20, v)) }).find(r => r.id === '15.places.low').status;
+    assert.strictEqual(places([0.1, 0.12, 0.29]), 'PASS'); assert.strictEqual(places([0.1, 0.12, 0.31]), 'FAIL', 'one match over 30%'); assert.strictEqual(places([0.16, 0.2, 0.1]), 'FAIL', 'the median over 15%');
     assert.strictEqual(evaluate({ default: [rec()] }).find(r => r.id === '15.places.low').status, 'PENDING');
   });
   await t('5b.propSmash: PENDING while PROP SMASH is never offered; counted as Encounter counts it (the plan names it with a trailing space, KNOCK BACK and STAY do not count); 5 to 30% of offers passes', async () => {

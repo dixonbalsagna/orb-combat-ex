@@ -27,6 +27,8 @@ var r: Dictionary = {}
 var _pulse_at: int = -1000          # the tick of the script of the last struggle pulse
 var _pulse_new: bool = false
 var _grab: Dictionary = {}          # grabber slot -> the open grab
+var _fsOpen: Dictionary = {}       # the striker's slot -> {"hit": bool}: a flight strike from its start cue to zip_end
+var _after: Array = [null, null]   # in a winded stretch: its ticks so far with neither a flee spell of his nor of the other's (null: not winded)
 var _spell: Array = [null, null]
 var _prev: Array = [null, null]
 var _dmg_last: Array = [null, null] # the last damage on each slot
@@ -116,9 +118,11 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 	var fs: Array = S.fighters
 	r = {"seed": seed_, "arm": arm, "level": level, "names": [fs[0].name, fs[1].name], "T": 0.0, "ticks": 0, "winner": -1, "ko": null, "timeCap": false, "walled": false,
 		"tier": [1, 1], "away": [0, 0], "far": 0, "spells": [], "pursuits": [], "turned": [0, 0], "winded": [0, 0], "brinkOpens": [], "grabs": [], "grabRefused": {},
-		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "back": [{}, {}], "opening": [{}, {}], "script": script_mode, "windedTicks": [0, 0], "minWind": [100.0, 100.0], "windedAt": [], "windedBy": [[0, 0, 0], [0, 0, 0]], "fallsByTier": {}, "closes": [], "contests": [], "rallies": [], "chases": [], "backsBrink": []}
+		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "back": [{}, {}], "opening": [{}, {}], "script": script_mode, "windedTicks": [0, 0], "minWind": [100.0, 100.0], "windedAt": [], "windedBy": [[0, 0, 0], [0, 0, 0]], "windAfter": [], "fs": {"n": 0, "clean": 0, "countered": 0, "caught": 0, "ends": {}}, "fallsByTier": {}, "closes": [], "contests": [], "rallies": [], "chases": [], "backsBrink": []}
 	_grab = {}
 	_spell = [null, null]
+	_fsOpen = {}
+	_after = [null, null]
 	_prev = [null, null]
 	_dmg_last = [null, null]
 	_fin = {}
@@ -160,6 +164,10 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 	if not _struggle.is_empty():
 		_struggle.how = "unfinished"
 		r.struggles.append(_struggle)
+	for i in range(2):
+		if _after[i] != null:   # a match that ended without a KO
+			r.windAfter.append(snappedf(float(_after[i]) / 60.0, 0.01))
+			_after[i] = null
 	print("WAVE " + JSON.stringify(r))
 	SimCore.dispose(S)
 
@@ -367,6 +375,18 @@ func _feed(S, t: int) -> void:
 				continue
 			if who < 0 or who > 1:
 				continue
+			if (k == "zip_light" or k == "zip_heavy" or k == "zip_big") and (str(e.source) == "x" or str(e.source) == "y" or str(e.source) == "b"):
+				_fsOpen[who] = {"hit": false}   # a flight strike: the old zip's cues name no button
+				r.fs.n += 1
+			elif k == "zip_end" and _fsOpen.has(who):
+				_inc(r.fs.ends, x)
+				if bool(_fsOpen[who].hit):
+					r.fs.clean += 1
+				if x == "countered":
+					r.fs.countered += 1
+				elif x == "caught":
+					r.fs.caught += 1
+				_fsOpen.erase(who)
 			if k == "chase":
 				if x == "start":
 					var ck: Array = _lp.get(who, [-100000, ""])
@@ -425,6 +445,8 @@ func _feed(S, t: int) -> void:
 			var at: int = int(e.attacker)
 			if v >= 0 and v <= 1:
 				var kd: String = str(e.kind) + (("/" + str(e.weight)) if str(e.weight) != "" else "")
+				if _fsOpen.has(at) and bool(e.number) and float(e.amount) > 0.0 and str(e.kind) != "guard":
+					_fsOpen[at].hit = true   # clean: the striker dealt damage that was not through a guard while the strike was open
 				_dmg_last[v] = {"t": t, "kind": kd, "by": at}
 				if at >= 0 and at <= 1 and at != v:
 					_inc(r.dmg[at], str(e.kind), float(e.amount))
@@ -560,6 +582,23 @@ func _feed(S, t: int) -> void:
 				var other_open: bool = fs[1 - i].fle != null and fs[1 - i].fle.opening
 				r.windedBy[i][0 if fw.fle.opening else (1 if other_open else 2)] += 1
 			r.minWind[i] = minf(float(r.minWind[i]), snappedf(float(fw.fle.wind), 0.1))
+	# after a flee spell (rulings-2026-12-03.md): one figure for each winded stretch (from winded to the wind back, or the match's end): its time with neither a flee spell of his (so he is
+	# not fleeing) nor of the other's (so he is not chasing). A winded stretch starts inside his own spell, so this is the time after it. A spell is the flee rules' own count: the opening
+	# count above 0, or the back still turned. A spell that flickers back on does not split the stretch.
+	for i in range(2):
+		var fa = fs[i]
+		if fa.fle == null:
+			continue
+		if fa.fle.winded and S.game.ko == null:
+			if _after[i] == null:
+				_after[i] = 0
+			var mine: bool = int(fa.fle.openT) > 0 or bool(fa.fle.back)
+			var theirs: bool = fs[1 - i].fle != null and (int(fs[1 - i].fle.openT) > 0 or bool(fs[1 - i].fle.back))
+			if not mine and not theirs:
+				_after[i] += 1
+		elif _after[i] != null:
+			r.windAfter.append(snappedf(float(_after[i]) / 60.0, 0.01))
+			_after[i] = null
 	# flag 5 (Game Design): who opens the gap and turns his back, and why (read from the flee state, the computer's own stance and the dash he holds; nothing is called that could move the sim)
 	for i in range(2):
 		var f = fs[i]
