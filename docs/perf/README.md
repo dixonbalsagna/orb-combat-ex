@@ -36,7 +36,7 @@ Owner: Performance and Platform (`docs/directors/performance-platform.md`).
 | [meteor-first-2026-12-02.md](meteor-first-2026-12-02.md) | The first meteor with and without Rendering's warm-up patch: 129 ms on main, 31 to 37 with it (the frame with the one before: +1 to +3 over two medians, which passes A-RENDER-08's either/or rule) |
 | [tools/meteor/README.md](tools/meteor/README.md) | The first meteor's route into a match for timing (a staged scene on the capture hook; the 1 November page route stops at the start menu) |
 | [beam-width-cost-2026-12-02.md](beam-width-cost-2026-12-02.md) | The reading: VFX's cut still leaves +2.16 ms on the stage-6 flight frame (budget 1.0); its Medium settings at High would read +1.04; the three layers priced; with steps 1 and 2 (crescent fix in) +0.61 ms, inside; the carry-on +0.13; step 2 re-read on VFX's final patch: +0.59, no change |
-| [beam-combined-2026-12-02.md](beam-combined-2026-12-02.md) | The wide beam, one aura and blasts in one picture at High on the built-in Radeon: with VFX's parks the flight frame is +1.25 ms against 1.0 (the aura about 0.6 of it), the struggle +0.31; one aura only, blasts as today |
+| [beam-combined-2026-12-02.md](beam-combined-2026-12-02.md) | The wide beam, one aura and blasts in one picture at High on the built-in Radeon: with VFX's parks the flight frame is +1.25 ms against 1.0 (the aura about 0.6 of it), the struggle +0.31; one aura only, blasts as today. Window 5: VFX's `aura-reach` saves 0.13 (same picture), still +1.11; with no shake at High or box 60 too, +0.97 |
 | [crater-floor-reads-2026-12-02.md](crater-floor-reads-2026-12-02.md) | What World's flatten switch costs to read: the sim almost nothing, the picture 0.14 to 0.68 ms a frame (99th 1.0 to 3.7); 99% of the reads are the picture's, the front line over half; 70 to 85% of it looks removable; tools in `tools/crater-floor/` |
 | [beam-width-cost-plan-2026-12-01.md](beam-width-cost-plan-2026-12-01.md) | A-PERF-05: the wide beams have landed, so the second reading is planned on four builds of eed10810 (off, wide, cost, carry): what VFX's cut and carry-on look cost, where the cost sits (the three layers), the stream; prepared and checked headless, not timed |
 | [latency/README.md](latency/README.md) | A-CONTROLS-08: the press-to-picture probe for the exported desktop program (pad events down the game's own input path; guard, dash, strike); read 2026-12-02 on 8da9da50: re-read with the first answer counted: at the 95th guard 24 ms, dash 20, strike 39 (worst 40) to the frame handed to the renderer; the draw and display are not seen headless; with Controls' fast_settle on (7ac72811) the strike answers on tick 1: 95th 23 to 24 ms against 39 |
@@ -63,7 +63,7 @@ Owner: Performance and Platform (`docs/directors/performance-platform.md`).
 | `web-shell/` | The web page's phone block (`ocx-shell.js`, the manifest, placeholder icons, the site-builder patch) |
 | `img/` | Screenshots the notes cite |
 
-## Latest readings against their budgets (2026-12-02, build 7ac72811)
+## Latest readings against their budgets (2026-12-02, build 7ac72811 unless named)
 
 **The wide beams and the aura.** Budget (Look Profile spec, section 6): at most **1.0 ms** added to the average frame and **1.5 ms** at the slow end (95th). Built-in Radeon, web, High, Reduce flashing on; added over the old beam width with no look. "Parks" = VFX's pending beam fixes. Details: `beam-combined-2026-12-02.md`, `beam-width-cost-2026-12-02.md`.
 
@@ -72,6 +72,9 @@ Owner: Performance and Platform (`docs/directors/performance-platform.md`).
 | main, one aura, four blasts | +4.29 | **OVER by 3.29** | +0.81 / +0.70 | inside |
 | parks, one aura, four blasts | +1.25 | **OVER by 0.25** | +0.31 / +0.30 | inside |
 | parks, no aura, four blasts | +0.62 | inside, 0.38 to spare | +0.28 / +0.35 | inside |
+| parks + VFX's `aura-reach` (40d6d7ef) | +1.11 | **OVER by 0.11** | not read | |
+| + reach + no shake at High (changes the picture) | +0.97 | inside, 0.03 to spare | not read | |
+| + reach + box 60 (look pair still owed) | +0.97 | inside, 0.03 to spare | not read | |
 | beam only: first cut | +2.17 | **OVER by 1.17** | +0.74 / +0.90 | inside |
 | beam only: + step 1 | +1.14 | **OVER by 0.14** | +0.42 / +0.40 | inside |
 | beam only: + steps 1 and 2 | +0.59 | inside, 0.41 to spare | +0.27 / +0.50 | inside |

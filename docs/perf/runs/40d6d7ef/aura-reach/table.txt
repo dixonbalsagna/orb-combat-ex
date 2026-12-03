@@ -1,0 +1,9 @@
+base         rounds 18.273 18.275 18.293 | mean 18.280 p50 18.1 p95 32.4 | over base: mean 0.000 p50 0.00 p95 0.00 | vs parks -1.247 | vs nolook -0.605 | draws 332 all valid load 5/4 3/4 4/5
+parksnolook  rounds 18.889 18.865 18.902 | mean 18.885 p50 18.9 p95 20.6 | over base: mean 0.605 p50 0.80 p95 -11.80 | vs parks -0.642 | vs nolook 0.000 | draws 332 all valid load 3/8 5/6 5/2
+parks        rounds 19.517 19.543 19.523 | mean 19.528 p50 19.5 p95 20.6 | over base: mean 1.247 p50 1.40 p95 -11.80 | vs parks 0.000 | vs nolook 0.642 | draws 333 all valid load 2/2 3/7 4/3
+reach        rounds 19.401 19.396 19.387 | mean 19.395 p50 19.4 p95 20.4 | over base: mean 1.114 p50 1.30 p95 -12.00 | vs parks -0.133 | vs nolook 0.509 | draws 333 all valid load 5/6 5/7 7/4
+reachnj      rounds 19.245 19.249 19.255 | mean 19.250 p50 19.3 p95 20.9 | over base: mean 0.969 p50 1.20 p95 -11.50 | vs parks -0.278 | vs nolook 0.364 | draws 333 all valid load 8/3 3/5 6/4
+reachbox     rounds 19.244 19.256 19.254 | mean 19.251 p50 19.3 p95 20.5 | over base: mean 0.971 p50 1.20 p95 -11.90 | vs parks -0.276 | vs nolook 0.366 | draws 333 all valid load 3/4 3/6 6/4
+per round, parks minus reach: 0.116 0.147 0.136
+per round, reach minus reachnj: 0.156 0.147 0.132
+per round, reach minus reachbox: 0.157 0.140 0.133
