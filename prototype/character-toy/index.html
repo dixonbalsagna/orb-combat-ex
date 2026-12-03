@@ -92,7 +92,9 @@
   .box { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:10px; }
   .box > header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
   #fightNote { display:none; border:1px solid var(--line); border-left:3px solid var(--camp); border-radius:8px; background:var(--panel); padding:8px 12px; }
-  #mapNote.top { bottom:auto; top:8px; }
+  #mapNote.top, #arenaCap.top { bottom:auto; top:8px; }
+  #map .node .dglyph circle { fill:#0d1118; stroke:var(--line); stroke-width:1; }
+  .dglyph circle { fill:#0d1118; stroke:var(--line); } .dglyph path { fill:none; stroke:#cfd8ea; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; } svg.dglyph { vertical-align:middle; margin:0 3px 0 10px; }
   #mapNote, #arenaCap { pointer-events:none; position:absolute; left:8px; right:8px; bottom:8px; font-size:13px; color:#fff; background:rgba(10,13,20,.78); border:1px solid var(--line); padding:4px 10px; border-radius:4px; }
   .node { cursor:default; } .node.go { cursor:pointer; }
   .node circle, .node rect { fill:#1b2231; stroke:#3a455c; stroke-width:2; }
@@ -163,6 +165,7 @@
   <ol>
     <li><b>Campaign:</b> click a lit place on the map. Win a fight for a choice of cards; a place teaches three cards. Point at a card to see it on your fighter, then press Take.</li>
     <li><b>Opponents:</b> a fight on the map names the kind of opponent. Each kind has one track that is worth half again against it and one that is worth half (a quarter more and a quarter less against the boss), so what you build, and how you choose to end the fight, changes your chance. Point at a fight to see. After a fight, "Watch it" plays it back.</li>
+    <li><b>Districts:</b> every place on the map sits in a district, shown by its small shape. Win a fight and your signature leaves its mark there: one that runs along the ground cuts it (a ground vent always does), a level one scorches, one angled up leaves none. On the Moves tab, pick a "Ground" and play your signature to see the mark it leaves there.</li>
     <li><b>Coins:</b> fights pay coins, more for a harder fight. At a place the first "Dismiss all three" is free, then it costs coins; coins also buy a fourth card, or a part back from the shelf. Only 10 coins go on into the next playthrough.</li>
     <li><b>The rival</b> (R on the map, from the second playthrough): beat it and it comes back with an answer to the track you lean on most. Change your build and its answer misses.</li>
     <li><b>Transformations:</b> from the second playthrough the Dojo can open level 1. Each level then has a small tree: a Look, a Size and a Perk branch, one a Dojo visit.</li>
@@ -205,8 +208,10 @@
     <div id="campBox" class="box">
       <header><span><b>Play the route</b> <span id="purse" class="coins"></span> <span class="hint">Click a lit place on the map, or let the toy play by its rule.</span></span>
         <span class="row" style="margin:0"><button id="bAuto1" title="The toy picks the next place and a card, by its stated rule">Auto: one step</button><button id="bAutoP">Auto: finish this playthrough</button><button id="bAutoN">Auto: play</button><input id="autoN" type="number" min="1" max="30" value="5" style="width:56px">more</span></header>
-      <div class="hint" id="autoRule">In the table: F a fight, R the rival, D the Dojo, T the temple, L the laboratory, B the boss; a tick is a win and a cross a loss (also green and red); a plus means a card was taken. Point at a mark for its story. Fights pay coins, more for a harder fight; at a place coins buy a second dismiss, a fourth card, or a part back from the shelf. The automatic rule: go where there is most room to grow; take a transformation level, then a branch of its tree, when one is offered; on every second playthrough turn aside to meet the rival when it is the next stop (a Dojo with a level to give still comes first); otherwise take the card that adds most to a budget without straining it; otherwise a look. It only spends coins it could not carry over.</div>
+      <div class="hint" id="autoRule">In the table: F a fight, R the rival, D the Dojo, T the temple, L the laboratory, B the boss; a tick is a win and a cross a loss (also green and red); a plus means a card was taken. Point at a mark for its story. Fights pay coins, more for a harder fight; at a place coins buy a second dismiss, a fourth card, or a part back from the shelf. The automatic rule: go where there is most room to grow; take a transformation level, then a branch of its tree, when one is offered; on every second playthrough turn aside to meet the rival when it is the next stop (a Dojo with a level to give still comes first); otherwise take the card that adds most to a budget without straining it; otherwise a look. It only spends coins it could not carry over. It ends a fight with the finisher the opponent's kind is weak to, and never with the one that kind shrugs off.</div>
       <div class="hint" id="rivalNote"></div>
+      <div class="hint" id="districtKey"></div>
+      <div class="hint" id="marksNote"></div>
       <div id="tlWrap"><table id="timeline"></table></div>
     </div>
     <div id="hairBox" class="box">
@@ -224,6 +229,7 @@
     <div id="playBox" class="box">
       <header><span><b>Play a move</b> <span class="hint">Stick figures and a dummy act out what the sheet says. A change to a part changes what plays.</span></span><label class="hint"><input id="playSlow" type="checkbox"> Slow, to read each beat</label></header>
       <div id="playBtns"></div>
+      <div id="groundBtns" class="row"></div>
     </div>
   </div>
   <div id="side">
@@ -908,6 +914,18 @@
         {"id":"kind_marksman","name":"The Marksman","line":"Answers a beam with a beam","hard":"signature","soft":"finisherMelee"},
         {"id":"kind_anvil","name":"The Anvil","line":"Too heavy to throw down","hard":"finisherMelee","soft":"finisherEnergy"},
         {"id":"kind_bulwark","name":"The Bulwark","line":"Braces behind a wall of its own energy","hard":"finisherEnergy","soft":"signature"}
+      ]
+    },
+    "districts": {
+      "note": "Seven of the game's biomes, by the game's own ids. Every place on the route sits in one. A named fight's district follows from its name, and the rest are drawn on a small stream of their own, so a seed's route, fights and cards are untouched; a district changes no fight's chance. 'variant' is the game's own name for a signature in that biome (the check holds them equal to the game's data). In a won fight the signature leaves its mark there: cut by one that runs along the ground (a ground vent always does), a scorch from a level one, nothing from one angled up. Each kind of place is one named hall, so it sits in one district for a playthrough, and on land.",
+      "list": [
+        {"id":"ocean","name":"the ocean","scorch":"a line of steam","where":"over the ocean","variant":"HORIZON CLEAVE","cut":"the sea parts along the line","fights":["Seawall clash"]},
+        {"id":"village","name":"the village","scorch":"a scorch","where":"in the village","variant":"BOULEVARD RAZE","cut":"the lane is scarred from end to end","fights":["Harbour brawl","Outskirts chase"]},
+        {"id":"plains","name":"the plains","scorch":"a scorch","where":"on the plains","variant":"FIELD SCAR","cut":"a long furrow is left across the field","fights":["Old road meeting"]},
+        {"id":"city","name":"the city","scorch":"a scorch","where":"in the city","variant":"BOULEVARD RAZE","cut":"a street's length of scar is left between the towers","fights":["Sky ambush"]},
+        {"id":"forest","name":"the forest","scorch":"a scorch","where":"in the forest","variant":"FIRESTORM","cut":"the trees along the line burn","fights":["Canopy skirmish"]},
+        {"id":"desert","name":"the desert","scorch":"a scorch","where":"in the desert","variant":"GLASS TRENCH","cut":"the sand melts to a trench of glass","fights":["Dune standoff"]},
+        {"id":"mountains","name":"the mountains","scorch":"a scorch","where":"in the mountains","variant":"RIDGE BORE","cut":"it bores through the ridge and chips rain down","fights":["Ridge duel"]}
       ]
     },
     "feat": "Two candidate feats to weigh. Either way level 1 is never offered on a first playthrough.",
@@ -1804,6 +1822,23 @@ const ENGINE = function (CAT, TOY) {
   }
   const NAMES = [CP.first, CP.boss, RIV.name].concat(CP.fights, TOY.venues.map((v) => v.name));      // a place's name in a file is one of the toy's own, or it is given one
   const nameFor = (x, type) => (NAMES.includes(x) ? x : type === 'boss' ? CP.boss : known(TOY.venues, type) ? byId(TOY.venues, type).name : 'A fight');
+  // Districts: every place on the route sits in one of the game's biomes. A named fight's district follows from its name; the rest are drawn on a
+  // small stream of their own. Nothing here touches a fight's chance or the run's stream.
+  const DIST = CP.districts, DEPTHS = ['cut', 'graze', 'over'], LAND = CP.districts.list.filter((d) => d.id !== 'ocean');
+  const districtOf = (x) => (x && typeof x.district === 'string' && known(DIST.list, x.district) ? byId(DIST.list, x.district) : null);
+  const districtByName = (name) => DIST.list.find((d) => d.fights.includes(name)) || null;
+  function districtStream(run) { const me = { rng: 1, draws: 0 }; let h = 2166136261; for (const ch of `districts:${run.seed}:${run.playthrough}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; me.rng = h || 1; const R = () => draw(me); R(); R(); return R; }
+  // How deep a signature goes: one that runs along the ground cuts the district's mark, a level one leaves a scorch, one angled up leaves none.
+  const depthOf = (f) => { const s = f.build.picks.signature; return s.frame === 'sig_ground_vent' || s.parts.path.v === 'path_ground' ? 'cut' : s.parts.path.v === 'path_up' ? 'over' : 'graze'; };
+  const sigName = (frame) => (known(T.signature.frames, frame) ? low(byId(T.signature.frames, frame).name) : low(T.signature.name));
+  function markWords(step) {      // what a won fight's signature left on its district, said from the step's own ids
+    const d = districtOf(step), m = step.mark; if (!d || !m) return ''; const sig = sigName(m[1]);
+    return m[0] === 'cut' ? `Your ${sig} cut ${d.variant} into ${d.name}: ${d.cut}` : m[0] === 'graze' ? `Your ${sig} ran level over ${d.name} and left ${d.scorch}` : `Your ${sig}, angled up, left no mark on ${d.name}`;
+  }
+  function groundWords(f, id) { const d = byId(DIST.list, id), depth = depthOf(f); return depth === 'cut' ? `Over ${d.name} this leaves ${d.variant}: ${d.cut}` : depth === 'graze' ? `Over ${d.name} this leaves ${d.scorch}: it runs level` : `Over ${d.name} this leaves no mark: it is angled up`; }
+  const HISTORY = 200;      // a loaded file keeps its last 200 playthroughs, so the tally counts those: the page and a loaded file always agree
+  function marksSeen(S) { const got = []; for (const s of S.run.history.slice(-HISTORY).flatMap((e) => e.steps).concat(S.run.map.steps)) if (s.mark && s.mark[0] === 'cut' && districtOf(s) && !got.includes(s.district)) got.push(s.district); return DIST.list.filter((d) => got.includes(d.id)); }
+  function marksWords(S) { const got = marksSeen(S); return `Your signature has cut its mark into ${got.length} of ${DIST.list.length} districts${got.length ? ': ' + got.map((d) => d.name).join(', ') : ''}. A signature that runs along the ground cuts, and a ground vent always does; a level one scorches; one angled up leaves none`; }
   function newMap(run) {
     const R = () => draw(run), cols = [], mk = (col, row, type) => {
       const nd = { id: `p${run.playthrough}c${col}r${row}`, col, row, type };
@@ -1818,6 +1853,8 @@ const ENGINE = function (CAT, TOY) {
     const K = kindStream(run), got = []; cols[cols.length - 1][0].kind = one(K, KINDS.list).id;      // the boss's kind is drawn first, from the seed and the playthrough alone: never from the build, nor from the route
     for (const nd of cols.flat()) if (nd.type === 'fight' && nd.col > 0) { const kd = one(K, KINDS.list).id; if (!nd.rival) { nd.kind = kd; got.push(nd); } }      // the first mission is a plain fight, and the rival has its answers instead
     if (KINDS.list.length > 1 && got.length > 1 && got.every((nd) => nd.kind === got[0].kind)) got[got.length - 1].kind = one(K, KINDS.list.filter((k) => k.id !== got[0].kind)).id;      // the middle fights of a playthrough's map offer at least two different kinds; the boss does not count toward the two (Game Design)
+    const D = districtStream(run), hall = {}; for (const v of TOY.venues) hall[v.id] = one(D, LAND).id;      // each kind of place is one named hall: one district for the playthrough, and on land
+    for (const nd of cols.flat()) { const pick = one(D, DIST.list).id, bn = nd.type === 'fight' && !nd.rival ? districtByName(nd.name) : null; nd.district = bn ? bn.id : hall[nd.type] || pick; }      // a named fight is where its name says; the first mission, the rival and the boss draw theirs
     return { cols, at: null, col: -1, steps: [] };
   }
   const nodeOf = (run, id) => run.map.cols.flat().find((x) => x.id === id) || null;
@@ -1829,7 +1866,11 @@ const ENGINE = function (CAT, TOY) {
   }
   const trackNames = (list) => list.filter((x) => x !== 'formLevel').map((x) => low(T[x].name)).join(', ');
   const answerWords = (g) => `${low(g.name)}${g.n > 1 ? `, ${g.n} answers` : ''} (${g.text}; ${g.n > 1 ? (g.live ? 'they bite now' : 'they miss now') : (g.live ? 'it bites now' : 'it misses now')})`;
-  function nodeWords(run, id, f, ending) {   // what a place on the route may give, for the preview (the fighter is needed for the rival's words and the chance)
+  function nodeWords(run, id, f, ending) {      // the place's words, with its district said beside its name
+    const w = nodeWords0(run, id, f, ending), d = districtOf(nodeOf(run, id)); if (!w || !d) return w;
+    const i = w.indexOf(': '); return i < 0 ? w : `${w.slice(0, i)}, ${d.where}${w.slice(i)}`;      // "Dune standoff, in the desert: a fight..."
+  }
+  function nodeWords0(run, id, f, ending) {   // what a place on the route may give, for the preview (the fighter is needed for the rival's words and the chance)
     const nd = nodeOf(run, id); if (!nd) return '';
     const k = kindOf(nd), ch = f && nd.col > run.map.col ? chanceAt({ run, fighter: f }, id, ending) : null;      // only for a fight in a column still ahead
     const odds = ch ? `. Your chance now: ${ch.odds} in 100` + (k && (ENDTRACK[k.soft] || ENDTRACK[k.hard]) ? `, ending with ${endSay(ch.ending)}` : '') : '';
@@ -1845,7 +1886,7 @@ const ENGINE = function (CAT, TOY) {
   const featWords = (run) => (run.featRule === 'boss' ? `beat the boss${run.bossWon ? ' (done)' : ''}` : `beat the boss${run.bossWon ? ' (done)' : ''}, and win a fight from the brink${run.brinkWon ? ' (done)' : ''}`);
   function enter(S, id, ending) {    // step onto a node: a place deals three cards; a fight is settled, and a win deals its reward
     const run = S.run, m = run.map, nd = nodeOf(run, id), R = () => draw(run); if (!nd || !reachable(run).includes(id)) return null;
-    m.at = id; m.col = nd.col; const step = { id: nd.id, col: nd.col, type: nd.type, name: nd.name || byId(TOY.venues, nd.type).name, result: 'visited', took: null, closed: false, rng: run.rng, draws: run.draws }; m.steps.push(step);
+    m.at = id; m.col = nd.col; const step = { id: nd.id, col: nd.col, type: nd.type, name: nd.name || byId(TOY.venues, nd.type).name, result: 'visited', took: null, closed: false, rng: run.rng, draws: run.draws }; m.steps.push(step); if (nd.district) step.district = nd.district;
     if (nd.type !== 'fight' && nd.type !== 'boss') return { node: nd, fight: null, cards: offer(S, nd.type) };
     step.was = [run.feat, run.bossWon, run.brinkWon, run.unlocked.length];      // how things stood before the fight, for a save that steps back
     const ch = chanceAt(S, id, ending), rw = ch.rw, live = ch.live;      // the rival's answers make it harder only while they still fit the build; a kind weighs two tracks
@@ -1855,10 +1896,11 @@ const ENGINE = function (CAT, TOY) {
     if (brink) { step.brink = true; run.brinkWon = true; } if (won && nd.type === 'boss') run.bossWon = true; syncFeat(run); earn(S);
     step.coins = coinsFor(nd, won, odds, brink); run.coins += step.coins;
     step.tale = tellFight(S, nd, step.ending, won, brink, rw ? rw.counters.filter((c) => c.live).map((c) => c.track) : []);
+    if (won && districtOf(nd)) step.mark = [depthOf(S.fighter), S.fighter.build.picks.signature.frame];      // a won fight's signature leaves its mark on the district: how deep, and which kind of signature
     const text = `${nd.name}${k ? (nd.type === 'boss' ? ', this time ' : ', against ') + low(k.name) : ''}: your chance was ${odds} in 100. ` + taleWords(step).join('. ') + (won ? '' : `. No reward, and ${nd.type === 'boss' ? 'the playthrough ends here' : 'the route goes on'}`);
     const answer = rw && live ? rw.counters.filter((c) => c.live).pop().track : null;      // beating the rival pays with a card from the track it had countered: an answer to its answer
     const cards = !won ? [] : nd.type === 'boss' ? deal(S, 'boss', TOY.wildTracks, 3) : deal(S, 'fight', [answer || nd.reward], 2);
-    const more = (rw ? (live ? ` It had ${live} answer${live === 1 ? '' : 's'} to your ${rw.said}, which made it harder` : rw.counters.length ? ' Its answers missed: your build has moved on' : ' It knew nothing about you yet') + '.' : '') + ` ${step.coins} coin${step.coins === 1 ? '' : 's'}`;
+    const more = (rw ? (live ? ` It had ${live} answer${live === 1 ? '' : 's'} to your ${rw.said}, which made it harder` : rw.counters.length ? ' Its answers missed: your build has moved on' : ' It knew nothing about you yet') + '.' : '') + (step.mark ? ` ${markWords(step)}.` : '') + ` ${step.coins} coin${step.coins === 1 ? '' : 's'}`;
     return { node: nd, fight: { won, text: text + '.' + more, coins: step.coins, tale: step.tale }, cards };
   }
   function finish(S, took) {         // leave the node. After the boss the playthrough is written to the history and the next one starts
@@ -1894,7 +1936,11 @@ const ENGINE = function (CAT, TOY) {
       if (nd.type === 'boss') v = 1; else if (nd.type === 'fight') v = 2 + room([nd.reward]) + (nd.rival && run.playthrough % 2 === 0 ? 60 : 0);      // on every second playthrough the rule goes to meet the rival
       else { const ven = byId(TOY.venues, nd.type); v = room(ven.tracks) / 2 + (ven.tracks.includes('formLevel') && canUnlock(run) ? 50 : 0) + (ven.tracks.includes('formLevel') && treeOf(S).some((q) => q.open && (!q.look || !q.perk)) ? 20 : 0); }      // a branch of the tree is worth the trip
       if (v > bv) { bv = v; best = id; } }
-    const r = enter(S, best, one(R, TOY.endings).id); let cards = r.cards, took = null;
+    // Game Design: the rule reads the kind, as a sensible player would. The ending the kind is weak to, if the fighter has it; otherwise a plain last hit
+    // rather than the ending the kind resists; otherwise its own pick. Its own pick is still drawn, so the run's stream is as it was.
+    const own = one(R, TOY.endings).id, kd = kindOf(nodeOf(run, best)), softEnd = kd ? ENDTRACK[kd.soft] : null, hardEnd = kd ? ENDTRACK[kd.hard] : null;
+    const end = softEnd && costOf(S.fighter, kd.soft) > 0 ? softEnd : hardEnd && own === hardEnd ? 'plain' : own;
+    const r = enter(S, best, end); let cards = r.cards, took = null;
     const top = () => cards.reduce((a, c) => (scoreCard(S, c) > scoreCard(S, a) ? c : a), cards[0]);
     if (cards.length && scoreCard(S, top()) <= 0 && !r.fight && dismissPrice(S) === 0 && dismiss(S)) cards = offer(S, r.node.type);
     if (!r.fight && cards.length && run.coins - PURSE.fourth >= PURSE.carry) { const c4 = fourth(S, cards); if (c4) cards = cards.concat([c4]); }
@@ -2034,6 +2080,10 @@ const ENGINE = function (CAT, TOY) {
       if (whole(x.odds)) o.odds = x.odds; if (known(TOY.endings, x.ending)) o.ending = x.ending; if (x.brink === true) o.brink = true;
       if (x.rival === true) { o.rival = true; o.live = whole(x.live) ? clamp(x.live, 0, RIV.keep) : 0; } if (whole(x.coins)) o.coins = clamp(x.coins, 0, 99); if (whole(x.dismissed)) o.dismissed = clamp(x.dismissed, 0, 999); if (x.fourth === true) o.fourth = true;
       if (o.result !== 'visited' && (o.type === 'fight' || o.type === 'boss')) { if (!o.rival && (o.type === 'boss' || o.col > 0) && known(KINDS.list, x.kind)) o.kind = x.kind; const tl = readTale(x.tale, o); if (tl) o.tale = tl; }      // the kind of opponent, where a kind can be, and the fight's beats: ids only, checked as a whole
+      if (o.type !== 'fight' && o.type !== 'boss') o.result = 'visited';      // a place is visited, never won or lost, whatever a file says
+      { const bn = o.type === 'fight' && !o.rival ? districtByName(o.name) : null; if (bn) o.district = bn.id; else if (known(DIST.list, x.district) && (o.type === 'fight' || o.type === 'boss' || x.district !== 'ocean')) o.district = x.district; }      // the district: a named fight is where its name says, a hall is on land
+      // what a won fight's signature left there: a depth and a kind of signature, both from the toy's own lists, and agreeing (a ground vent always cuts)
+      if (o.district && o.result === 'won' && (o.type === 'fight' || o.type === 'boss') && Array.isArray(x.mark) && x.mark.length === 2 && DEPTHS.includes(x.mark[0]) && known(T.signature.frames, x.mark[1]) && (x.mark[1] !== 'sig_ground_vent' || x.mark[0] === 'cut')) o.mark = x.mark.slice();
       if (!o.closed) { if (whole(x.rng) && x.rng > 0 && whole(x.draws) && x.draws >= 0) { o.rng = x.rng >>> 0; o.draws = x.draws; } if (whole(x.spent)) o.spent = clamp(x.spent, 0, 999);
         if (Array.isArray(x.was) && x.was.length === 4 && x.was.slice(0, 3).every((b) => typeof b === 'boolean') && whole(x.was[3]) && x.was[3] >= 0) o.was = x.was.slice(); } return o; });
   }
@@ -2045,12 +2095,14 @@ const ENGINE = function (CAT, TOY) {
         const nd = { id: x.id.slice(0, 24), col: c, row: x.row, type: x.type };
         if (x.type === 'fight') { if (!CP.fightRewards.includes(x.reward) || !whole(x.foe)) throw 0; nd.name = nameFor(x.name, 'fight'); nd.reward = x.reward; nd.foe = x.foe; if (x.rival === true) nd.rival = true; else if (c > 0 && known(KINDS.list, x.kind)) nd.kind = x.kind; }
         if (x.type === 'boss') { if (!whole(x.foe)) throw 0; nd.name = CP.boss; nd.foe = x.foe; if (known(KINDS.list, x.kind)) nd.kind = x.kind; }
+        { const bn = nd.type === 'fight' && !nd.rival ? districtByName(nd.name) : null; if (bn) nd.district = bn.id; else if (known(DIST.list, x.district) && (nd.type === 'fight' || nd.type === 'boss' || x.district !== 'ocean')) nd.district = x.district; }      // a named fight is where its name says, whatever the file says; a hall is on land
         return nd; }); });
       if (cols[0].length !== 1 || cols[0][0].type !== 'fight' || cols[cols.length - 1].length !== 1 || cols[cols.length - 1][0].type !== 'boss' || new Set(cols.flat().map((x) => x.id)).size !== cols.flat().length) return null;
       for (let c = 0; c < cols.length - 1; c++) if (!cols[c].every((a) => cols[c + 1].some((b) => linked(a, b)))) return null;      // every place must lead somewhere
       if (cols.flat().filter((x) => x.rival).length > 1 || cols[0][0].rival) return null;      // one rival at most, and never the first mission
       const out = { cols, at: null, col: -1, steps: readSteps(m.steps) };
-      for (const s of out.steps) { const nd = cols.flat().find((x) => x.id === s.id); if (nd && nd.kind && s.result !== 'visited') s.kind = nd.kind; else delete s.kind; }      // a step on this route is against the kind its place holds, whatever the file says
+      for (const s of out.steps) { const nd = cols.flat().find((x) => x.id === s.id); if (nd && nd.kind && s.result !== 'visited') s.kind = nd.kind; else delete s.kind; if (nd && nd.district) s.district = nd.district; else { delete s.district; delete s.mark; }
+        if (nd) { s.type = nd.type; s.name = nd.name || byId(TOY.venues, nd.type).name; if (nd.type !== 'fight' && nd.type !== 'boss') { s.result = 'visited'; delete s.mark; delete s.tale; delete s.odds; delete s.ending; delete s.brink; } } }      // a step on this route is its place: its kind, its name, and nothing a place cannot have. A step on this route is against the kind its place holds, whatever the file says
       if (whole(m.col) && m.col >= 0 && m.col < cols.length && cols[m.col].some((x) => x.id === m.at) && out.steps.length === m.col + 1) { out.at = m.at; out.col = m.col; } else out.steps = [];
       const open = out.steps[out.steps.length - 1];
       if (open && !open.closed) {      // saved while standing on a node with its cards open: step back, so the node is entered again
@@ -2108,7 +2160,7 @@ const ENGINE = function (CAT, TOY) {
   return { TOY, CAT, T, BUILD, FRAMED, byId, copy, newRun, offer, deal, take, canTake, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked,
     costOf, budgetOf, overOf, spendOf, fits, roomOptions, makeRoom, putBack, shelfWords, exportState, importState, validateBuild, styleString, clean, draw, recipeOf, levelsOf, settle, openLevels,
     hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName, isOpen, lockOf, lockedWhy, earn, unlockList, optionName, feedbackFile, feedbackText, feedbackLimits: FB, bossesWon, reroll, shutAt, openAt, treeOf, choosePerk, offerAgain, appearanceOf, setAppearance, rerollAppearance, appearanceWords, fullName, fitAppearance, tintOpen, tierOpen, pieceOpen, drawnHair, styleBlows, gameRows, gameTally, gameOf, gameMarks, perkWords, heaviest, rivalWords, dismissPrice, walkAway, fourth, fourthPrice, shelfPrice, atPlace, mendBuild,
-    newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, kindOf, kindWords, kindSwing, chanceAt, tellFight, taleWords, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
+    newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, kindOf, kindWords, kindSwing, chanceAt, tellFight, taleWords, districtOf, districtByName, depthOf, markWords, groundWords, marksSeen, marksWords, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
 };
 </script>
 
@@ -2893,6 +2945,10 @@ function renderOffer() {
 // The campaign: the route, playing it by hand or by the toy's rule, and the record across playthroughs.
 // ---------------------------------------------------------------------------------------------------------------------
 const MARK = { fight: 'F', boss: 'B', dojo: 'D', temple: 'T', lab: 'L' };
+// A district's small shape: each is its own outline, so it is told apart without colour.
+const GLYPH = { ocean: 'M-7,-2 q3.5,-4 7,0 t7,0 M-7,4 q3.5,-4 7,0 t7,0', village: 'M-6,6 v-7 l6,-5 l6,5 v7 z', plains: 'M-8,4 h16 M-5,4 v-4 M0,4 v-6 M5,4 v-4', city: 'M-7,6 v-10 h5 v10 M0,6 v-13 h6 v13 M-8,6 h16',
+  forest: 'M0,-8 l6,9 h-12 z M0,1 v6', desert: 'M-8,5 q4,-9 8,-2 q3,-5 8,2 z M5,-6 a1.5,1.5 0 1 0 0.1,0', mountains: 'M-8,6 l5,-11 l4,7 l3,-5 l4,9 z' };
+const glyphOf = (id) => { const s = svg('svg', { viewBox: '-13 -13 26 26', width: 28, height: 28, class: 'dglyph' }); s.append(svg('circle', { r: 12 }), svg('path', { d: GLYPH[id] })); return s; };
 function renderMap() {
   const el = $('map'); el.textContent = ''; const m = S.run.map, cols = m.cols, reach = busy() ? [] : E.reachable(S.run);
   const X = (c) => 96 + c * (808 / (cols.length - 1)), Y = (nd, c) => (cols[c].length === 1 ? 200 : 60 + nd.row * 140);      // room under the bottom row for a fight's kind
@@ -2910,6 +2966,7 @@ function renderMap() {
     const t2 = svg('text', { class: 'sub', y: 17 }); t2.textContent = venue ? { dojo: 'Dojo', temple: 'Temple', lab: 'Lab' }[venue.id] : go ? `${E.chanceAt(S, nd.id, ending).odds} in 100` : nd.type === 'boss' ? 'Boss' : nd.rival ? 'Rival' : 'Fight'; g.append(t2);
     const t3 = svg('text', { class: 'sub', y: nd.type === 'boss' ? 68 : venue ? 54 : 58 }); t3.textContent = venue ? venue.place : nd.name; g.append(t3);
     const kd = E.kindOf(nd); if (kd) { const t4 = svg('text', { class: 'sub', y: nd.type === 'boss' ? 86 : 76 }); t4.textContent = kd.name; g.append(t4); }
+    const dd = E.districtOf(nd); if (dd) { const gl = svg('g', { class: 'dglyph', transform: `translate(${venue ? 44 : nd.type === 'boss' ? 42 : 34},${venue ? -34 : nd.type === 'boss' ? -36 : -30})` }); gl.append(svg('circle', { r: 12 }), svg('path', { d: GLYPH[dd.id] })); g.append(gl); }      // the district's shape, at the place's corner
     el.append(g);
   }));
   mapNote();
@@ -2943,11 +3000,13 @@ function renderCampaign() {
   const tb = $('timeline'); tb.textContent = '';
   tb.append(h('tr', null, h('th', null, 'Playthrough'), h('th', null, 'The route, and what was taken'), h('th', null, 'Boss'), h('th', null, 'Level'), h('th', null, 'Coins'), h('th', null, 'Budget used'), h('th', null, '')));
   const total = E.BUILD.reduce((a, t) => a + E.budgetOf(t), 0);
-  const chips = (steps) => steps.map((s) => h('span', { class: 'chip ' + (s.result === 'visited' ? '' : s.result) + (s.took ? ' took' : ''), title: `${s.name}${E.kindOf(s) ? (s.type === 'boss' ? ', this time ' : ', against ') + low1(E.kindOf(s).name) : ''}${s.result === 'visited' ? '' : ': ' + s.result}${s.brink ? ' from the brink' : ''}${s.coins ? `, ${s.coins} coin${s.coins === 1 ? '' : 's'}` : ''}${s.rival && s.live ? `. It had ${s.live} answer${s.live === 1 ? '' : 's'} that bit` : ''}${s.tale ? '. ' + E.taleWords(s).join('. ') : ''}${s.took ? '. Took: ' + s.took : '. Took nothing'}` }, (s.rival ? 'R' : MARK[s.type]) + (s.result === 'won' ? '✓' : s.result === 'lost' ? '✗' : '') + (s.took ? '+' : '')));
+  const chips = (steps) => steps.map((s) => h('span', { class: 'chip ' + (s.result === 'visited' ? '' : s.result) + (s.took ? ' took' : ''), title: `${s.name}${E.districtOf(s) ? ', ' + E.districtOf(s).where : ''}${E.kindOf(s) ? (s.type === 'boss' ? ', this time ' : ', against ') + low1(E.kindOf(s).name) : ''}${s.result === 'visited' ? '' : ': ' + s.result}${s.brink ? ' from the brink' : ''}${s.coins ? `, ${s.coins} coin${s.coins === 1 ? '' : 's'}` : ''}${s.rival && s.live ? `. It had ${s.live} answer${s.live === 1 ? '' : 's'} that bit` : ''}${s.tale ? '. ' + E.taleWords(s).join('. ') : ''}${s.mark ? '. ' + E.markWords(s) : ''}${s.took ? '. Took: ' + s.took : '. Took nothing'}` }, (s.rival ? 'R' : MARK[s.type]) + (s.result === 'won' ? '✓' : s.result === 'lost' ? '✗' : '') + (s.took ? '+' : '')));
   const row = (label, steps, boss, level, coins, spend, btn, cls) => h('tr', { class: cls || '' }, h('td', null, label), h('td', null, ...chips(steps)), h('td', null, boss), h('td', null, String(level)), h('td', null, coins), h('td', null, h('span', { class: 'meter' }, h('i', { style: `width:${Math.min(100, spend / total * 100)}%` })), `${spend} of ${total}`), h('td', null, btn));
   const wonNow = S.run.map.steps.reduce((a, s) => a + (s.coins || 0), 0);
   tb.append(row(`${S.run.playthrough} (now)`, S.run.map.steps, '', S.run.level, `+${wonNow}, holding ${S.run.coins}`, E.spendOf(S.fighter), null, 'now'));
   $('purse').textContent = `Coins: ${S.run.coins}`;
+  const dk = $('districtKey'); dk.textContent = ''; dk.append(h('b', null, 'Districts:')); for (const d of TOY.campaign.districts.list) dk.append(glyphOf(d.id), d.name);
+  $('marksNote').textContent = E.marksWords(S) + '.';
   const rw = E.rivalWords(S), rn = $('rivalNote'); rn.textContent = ''; rn.append(h('b', null, 'The rival. '), rw.text + '.' + (rw.groups.length ? ' Its answers: ' + rw.groups.map((g) => `${low1(g.name)}${g.n > 1 ? `, ${g.n} of them` : ''} (${g.text}; ${g.live ? 'biting now' : 'missing now'})`).join('; ') + '.' : ''));
   S.run.history.slice().reverse().forEach((e, k) => { const ix = S.run.history.length - 1 - k;
     tb.append(row(String(e.playthrough), e.steps, e.boss === 'won' ? 'Beaten' : 'Lost', e.level, `+${e.coins || 0}`, Object.values(e.spend).reduce((a, b) => a + b, 0), e.fighter ? h('button', { class: 'mini' + (snap === ix ? ' on' : ''), onclick: () => { snap = snap === ix ? -1 : ix; tab = 'fighter'; render(); } }, snap === ix ? 'Back to now' : 'See the fighter') : null)); });
@@ -2956,6 +3015,7 @@ function renderTabs() {
   if (watching && (!pending || !pending.fight)) { watching = false; play = null; }      // a fight is watched only while its note is up
   const on = paneNow();
   for (const b of $('tabs').querySelectorAll('button')) { b.className = b.dataset.tab === tab ? 'on' : ''; b.disabled = !!cards; }
+  $('groundBtns').style.display = watching ? 'none' : '';      // a watched fight stands on its own district's ground, so the row is put away
   $('tabNote').textContent = watching ? 'The fight is playing back.' + (cards ? ' Your cards are still open.' : '') : cards ? 'Cards are open, so the fighter is on show.' : '';
   $('mapPane').className = on === 'campaign' ? 'on' : ''; $('stage').className = on === 'fighter' ? 'on' : ''; $('arenaPane').className = on === 'play' ? 'on' : '';
   $('campBox').style.display = !cards && tab === 'campaign' ? 'block' : 'none';
@@ -3413,13 +3473,14 @@ function mixFig(a, b, k) { return { hair: a.hair, turn: mixN(a.turn || 0, b.turn
 // How each stance stands on the small figure before a move begins.
 const STANCE_POSE = { stance_squared: POSE.guard, stance_side: withPose(POSE.guard, { hr: [20, 4], hl: [12, -4] }), stance_folded: { lean: 0, cr: 0, hr: [7, -8], hl: [5, -11], fr: [7, 0], fl: [-7, 0] }, stance_hips: { lean: 0, cr: 0, hr: [6, -24], hl: [-5, -24], fr: [8, 0], fl: [-8, 0] }, stance_open: withPose(POSE.guard, { hr: [30, 6], hl: [6, -14] }), stance_fists: withPose(POSE.guard, { hr: [14, 8], hl: [9, 4] }) };
 const SG = (d, cap, F, D, more) => Object.assign({ d, cap, F: F || {}, D: D || {} }, more || {});
-let play = null;
+let play = null, groundNow = 'city';      // the ground the Moves stage stands on: one of the districts
 function freshArena() {
   const v = shown(), size = v.fighter.build.tune.size.table[v.level] / 1000, hc = E.byId(E.T.hair.colours, E.hairAt(v.fighter, v.level).colour).rgb;
-  return { F: { x: 400, y: GY, face: 1, rot: 0, turn: 0, size, hair: `rgb(${hc[0]},${hc[1]},${hc[2]})`, pose: STANCE_POSE[E.appearanceOf(v.fighter).stance.pick] || POSE.guard }, D: { x: 520, y: GY, face: -1, rot: 0, turn: 0, size: 1, pose: POSE.guard }, things: [], craters: [], puffs: [], fx: [], hit: [0, 0], shake: 0 };
+  return { F: { x: 400, y: GY, face: 1, rot: 0, turn: 0, size, hair: `rgb(${hc[0]},${hc[1]},${hc[2]})`, pose: STANCE_POSE[E.appearanceOf(v.fighter).stance.pick] || POSE.guard }, D: { x: 520, y: GY, face: -1, rot: 0, turn: 0, size: 1, pose: POSE.guard }, things: [], craters: [], puffs: [], fx: [], hit: [0, 0], shake: 0, ground: groundNow, scar: null };
 }
 const playWho = () => { const v = shown(); return JSON.stringify([v.fighter.build, v.level, E.hairAt(v.fighter, v.level), E.appearanceOf(v.fighter)]); };
-function startPlay(title, segs) { play = { title, segs, i: -1, t: 0, st: freshArena(), from: null, cap: title, done: false, who: playWho() }; }
+function startPlay(title, segs, ground) { play = { title, segs, i: -1, t: 0, st: freshArena(), from: null, cap: title, done: false, who: playWho() }; if (ground) play.st.ground = ground; }
+const markSeg = (district, depth, cap, frame) => SG(1.1, cap, { pose: POSE.guard }, {}, { start: (st) => { st.scar = { district, depth, vent: frame === 'sig_ground_vent' }; } });      // the signature's mark appears on the ground, and stays
 function stepPlay(dt) {
   const pl = play; if (!pl) return;
   if ($('playSlow').checked) dt *= 0.4;
@@ -3439,21 +3500,56 @@ function stepPlay(dt) {
   if (sg.arc) pl.st.D.y -= Math.sin(Math.PI * u) * sg.arc;
   if (sg.tick) sg.tick(k, pl.st);
 }
+const GROUND = { ocean: { sky: ['#0d1420', '#1b3147'], ground: '#143049' }, village: { sky: ['#10141d', '#272c3a'], ground: '#1f2430' }, plains: { sky: ['#0f151c', '#22303a'], ground: '#1b2a22' }, city: { sky: ['#10141d', '#232b3d'], ground: '#1a2130' },
+  forest: { sky: ['#0d1512', '#1c2e27'], ground: '#16241b' }, desert: { sky: ['#17130f', '#3a2f24'], ground: '#33291c' }, mountains: { sky: ['#11131a', '#2a2d3b'], ground: '#24262d' } };
+function drawBackdrop(g, id) {      // far shapes behind the two buildings, one set a district. Still shapes: nothing here moves
+  g.fillStyle = 'rgba(255,255,255,.05)';
+  if (id === 'mountains') { g.beginPath(); g.moveTo(-200, GY); for (const [x, y] of [[40, 250], [200, 330], [330, 210], [470, 320], [620, 190], [800, 330], [960, 240], [1200, GY]]) g.lineTo(x, y); g.closePath(); g.fill(); }
+  else if (id === 'forest') { for (let x = 20; x < 1000; x += 58) { const hh = 110 + ((x * 37) % 70); g.beginPath(); g.moveTo(x, GY - hh); g.lineTo(x + 30, GY); g.lineTo(x - 30, GY); g.closePath(); g.fill(); } }
+  else if (id === 'desert') { g.beginPath(); g.moveTo(-200, GY); g.quadraticCurveTo(150, GY - 120, 420, GY - 20); g.quadraticCurveTo(640, GY - 150, 1200, GY); g.closePath(); g.fill(); }
+  else if (id === 'village') { for (const x of [300, 420, 560, 660]) { g.fillRect(x, GY - 34, 46, 34); g.beginPath(); g.moveTo(x - 6, GY - 34); g.lineTo(x + 23, GY - 58); g.lineTo(x + 52, GY - 34); g.closePath(); g.fill(); } }
+  else if (id === 'city') { for (const [x, w, hh] of [[20, 60, 260], [260, 70, 300], [380, 50, 220], [470, 80, 330], [600, 60, 250], [900, 70, 290]]) g.fillRect(x, GY - hh, w, hh); }
+  else if (id === 'plains') g.fillRect(-200, GY - 8, 1400, 8);
+  else if (id === 'ocean') g.fillRect(-200, GY - 3, 1400, 3);
+}
+function drawGroundDetail(g, id) {
+  g.strokeStyle = 'rgba(255,255,255,.10)'; g.lineWidth = 1.5;
+  if (id === 'ocean') for (let x = 0; x < 1400; x += 46) { const y = GY + 14 + (x % 3) * 9; g.beginPath(); g.moveTo(x - 200, y); g.quadraticCurveTo(x - 189, y - 6, x - 178, y); g.stroke(); }
+  else if (id === 'plains') for (let x = 0; x < 1400; x += 17) { g.beginPath(); g.moveTo(x - 200, GY); g.lineTo(x - 198, GY - 6 - (x % 4)); g.stroke(); }
+  else if (id === 'desert') for (let x = 0; x < 1400; x += 70) { g.beginPath(); g.moveTo(x - 200, GY + 16); g.quadraticCurveTo(x - 170, GY + 8, x - 140, GY + 16); g.stroke(); }
+}
+function drawScar(g, sc) {      // what the signature left on this ground: a cut by district, a scorch, or nothing. Still shapes
+  if (sc.depth === 'over') return; const x0 = sc.vent ? 358 : 420, x1 = sc.vent ? 654 : 760, sea = sc.district === 'ocean';      // a ground vent's mark lies where it burst
+  if (sc.depth === 'graze') { g.fillStyle = sea ? 'rgba(214,232,244,.5)' : 'rgba(6,8,12,.85)'; g.fillRect(x0, GY, x1 - x0, 9); g.strokeStyle = sea ? '#e6f1f8' : '#8a7f72'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0, GY + 0.75); g.lineTo(x1, GY + 0.75); g.stroke(); return; }      // a scorch: a dark band with a pale edge; over the sea, a pale line of steam
+  if (sc.district === 'village') { g.fillStyle = '#0b0e14'; g.beginPath(); g.moveTo(x0 - 24, GY); g.lineTo(x1 + 24, GY); g.lineTo(x1, GY + 6); g.lineTo(x0, GY + 6); g.closePath(); g.fill(); g.strokeStyle = '#6b7386'; g.lineWidth = 2; g.setLineDash([14, 8]); g.beginPath(); g.moveTo(x0 - 18, GY + 1); g.lineTo(x1 + 18, GY + 1); g.stroke(); g.setLineDash([]); return; }      // the village: a wide, shallow scar along the lane
+  g.fillStyle = '#0b0e14'; g.beginPath(); g.moveTo(x0, GY); g.lineTo(x1, GY); g.lineTo(x1 - 14, GY + 12); g.lineTo(x0 + 14, GY + 12); g.closePath(); g.fill();
+  const acc = { ocean: '#7fb7e6', desert: '#bfe9ef', forest: '#d9793a', plains: '#6a573d', city: '#6b7386', village: '#6b7386', mountains: '#8b8f9c' }[sc.district] || '#6b7386';
+  g.strokeStyle = acc; g.lineWidth = 2; g.beginPath(); g.moveTo(x0 + 6, GY + 1); g.lineTo(x1 - 6, GY + 1); g.stroke();
+  if (sc.district === 'forest') { g.fillStyle = acc; for (let x = x0 + 10; x < x1; x += 34) { g.beginPath(); g.moveTo(x, GY); g.lineTo(x + 6, GY - 16 - (x % 9)); g.lineTo(x + 12, GY); g.closePath(); g.fill(); } }
+  if (sc.district === 'ocean') { g.beginPath(); g.moveTo(x0, GY - 2); g.quadraticCurveTo(x0 + 20, GY - 22, x0 + 44, GY - 2); g.moveTo(x1, GY - 2); g.quadraticCurveTo(x1 - 20, GY - 22, x1 - 44, GY - 2); g.stroke(); }
+  if (sc.district === 'city') { g.fillStyle = acc; for (let x = x0 + 20; x < x1; x += 46) g.fillRect(x, GY - 5 - (x % 4), 6, 5 + (x % 4)); }      // the city: blocks of rubble along the cut
+  if (sc.district === 'mountains') { g.fillStyle = acc; for (let x = x0 + 16; x < x1; x += 38) { g.beginPath(); g.moveTo(x, GY); g.lineTo(x + 5, GY - 9 - (x % 5)); g.lineTo(x + 10, GY); g.closePath(); g.fill(); } }      // the mountains: chips of rock
+  if (sc.district === 'desert') { g.strokeStyle = '#ffffff'; g.lineWidth = 1.5; for (let x = x0 + 24; x < x1; x += 52) { g.beginPath(); g.moveTo(x - 5, GY + 5); g.lineTo(x, GY + 1); g.lineTo(x + 5, GY + 5); g.lineTo(x, GY + 9); g.closePath(); g.stroke(); } }      // the desert: facets of glass
+  if (sc.district === 'plains') { g.strokeStyle = acc; g.lineWidth = 2; for (let x = x0 + 8; x < x1; x += 22) { g.beginPath(); g.moveTo(x, GY); g.lineTo(x - 6, GY - 5); g.moveTo(x + 8, GY + 12); g.lineTo(x + 14, GY + 17); g.stroke(); } }      // the plains: earth turned up on both sides of the furrow
+}
 function drawArena(dt) {
   const cv = $('arena'), cw = cv.clientWidth, ch = cv.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2); if (!cw) return;
   if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
   stepPlay(dt);
   const st = play ? play.st : freshArena(), g = cv.getContext('2d'), z = cw / 1000; g.setTransform(dpr * z, 0, 0, dpr * z, 0, 0);
-  const sky = g.createLinearGradient(0, 0, 0, 562); sky.addColorStop(0, '#10141d'); sky.addColorStop(1, '#232b3d'); g.fillStyle = sky; g.fillRect(0, 0, 1000, 562);
+  const GD = GROUND[st.ground] || GROUND.city, sky = g.createLinearGradient(0, 0, 0, 562); sky.addColorStop(0, GD.sky[0]); sky.addColorStop(1, GD.sky[1]); g.fillStyle = sky; g.fillRect(0, 0, 1000, 562);
   g.setTransform(dpr * z * ZOOM, 0, 0, dpr * z * ZOOM, dpr * z * (500 - 500 * ZOOM), dpr * z * (562 - (GY + 70) * ZOOM));      // closer in, with the ground kept near the bottom
   const pal = E.byId(CAT.palettes, E.recipeOf(shown().fighter).layers[0].palette), en = (a) => `rgba(${[0, 1, 2].map((i) => Math.round(255 * Math.min(1, Math.max(0, pal.a[i] + pal.b[i] * Math.cos(6.2831853 * (pal.c[i] * 0.25 + pal.d[i])))))).join(',')},${a})`;
+  drawBackdrop(g, st.ground);
   BLD.forEach((b, i) => {            // two buildings; one that is hit shakes for a moment and keeps its cracks
-    const ox = st.hit[i] ? Math.sin(time * 40) * 3 * st.shake : 0; g.fillStyle = '#2a3346'; g.fillRect(b.x + ox, GY - b.h, b.w, b.h); g.fillStyle = '#3b4763';
+    const ox = st.hit[i] ? Math.sin(time * 40) * 3 * st.shake : 0; g.fillStyle = '#2a3346'; g.fillRect(b.x + ox, GY - b.h, b.w, b.h); g.strokeStyle = '#3b4763'; g.lineWidth = 1.5; g.strokeRect(b.x + ox, GY - b.h, b.w, b.h); g.fillStyle = '#3b4763';
     for (let y = GY - b.h + 14; y < GY - 14; y += 26) for (let x = b.x + 10; x < b.x + b.w - 10; x += 20) g.fillRect(x + ox, y, 9, 13);
     if (st.hit[i]) { g.strokeStyle = '#11151e'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(b.x + ox, GY - 120); g.lineTo(b.x + 22 + ox, GY - 104); g.lineTo(b.x + 14 + ox, GY - 78); g.lineTo(b.x + 40 + ox, GY - 60); g.moveTo(b.x + 22 + ox, GY - 104); g.lineTo(b.x + 46 + ox, GY - 118); g.stroke(); }
   });
-  g.fillStyle = '#1a2130'; g.fillRect(-200, GY, 1400, 200);
+  g.fillStyle = GD.ground; g.fillRect(-200, GY, 1400, 200); drawGroundDetail(g, st.ground);
   for (const c of st.craters) { g.fillStyle = '#10141d'; g.beginPath(); g.ellipse(c.x, GY, c.r, c.r * 0.3, 0, 0, Math.PI); g.fill(); }
+  if (st.scar) drawScar(g, st.scar);      // the signature's mark, over a move's own craters
+  $('arenaCap').className = st.scar ? 'top' : '';      // while a mark is up its caption sits at the top, clear of it
   for (const o of st.things.concat(st.fx)) {
     g.lineWidth = 3; g.strokeStyle = en(0.9); g.fillStyle = en(o.dim ? 0.3 : 0.75);
     if (o.t === 'mine' || o.t === 'shot') { g.beginPath(); g.arc(o.x, o.y, o.r, 0, 6.2832); g.fill(); if (!o.dim && o.t === 'mine') { g.strokeStyle = en(0.3); g.beginPath(); g.arc(o.x, o.y, o.r + 5, 0, 6.2832); g.stroke(); } }
@@ -3605,21 +3701,24 @@ function taleSegs(f, step) {
     if (!s.length) s = miss();
     if (segs.length) segs.push(reset());
     s.forEach((sg, j) => segs.push(Object.assign({}, sg, { cap: j ? '' : `${i + 1} of ${step.tale.length}. ${words[i]}` }))); });
+  if (step.mark) segs.push(reset(), markSeg(step.district, step.mark[0], E.markWords(step), step.mark[1]));      // a won fight ends on the mark its signature left on the district
   return segs;
 }
 function watchFight() {
   if (!pending || !pending.fight || !pending.fight.tale) return;
   if (watching) { stopWatching(); return; }
   const step = S.run.map.steps[S.run.map.steps.length - 1]; snap = -1; hover = -1; watching = true;      // the stage shows the fighter who fought, not one looked back at
-  startPlay(pending.name, taleSegs(S.fighter, step)); play.after = `${step.tale.length} of ${step.tale.length}. ` + E.taleWords(step).pop(); render();      // it ends on its last beat: the note below already holds them all
+  startPlay(pending.name, taleSegs(S.fighter, step), step.district); play.after = step.mark ? E.markWords(step) : `${step.tale.length} of ${step.tale.length}. ` + E.taleWords(step).pop(); render();      // it ends on its last beat: the note below already holds them all
 }
 function renderPlay() {
   const box = $('playBtns'); box.textContent = ''; const f = shown().fighter, pk = f.build.picks;
-  const add = (label, build) => box.append(h('button', { onclick: () => { const segs = []; build(segs); startPlay(label, segs); } }, label));
+  const add = (label, build) => box.append(h('button', { onclick: () => { const segs = [], after = build(segs); startPlay(label, segs); if (typeof after === 'string') play.after = after; } }, label));
   add('Fighting style', (s) => styleSegs(pk.style, s));
   pk.grabs.forEach((gr, i) => add(`Grab ${i + 1}`, (s) => grabSegs(gr, s)));
   add('Special energy attack', (s) => specialSegs(pk.special, s));
-  for (const tid of E.FRAMED) add(E.T[tid].name, (s) => framedSegs(tid, pk[tid], s));
+  for (const tid of E.FRAMED) add(E.T[tid].name, (s) => { framedSegs(tid, pk[tid], s); if (tid === 'signature') { const gw = E.groundWords(f, groundNow); s.push(markSeg(groundNow, E.depthOf(f), gw, pk.signature.frame)); return gw; } });      // the signature ends on the mark it leaves on this ground, and its caption stays
+  const gb = $('groundBtns'); gb.textContent = ''; gb.append(h('span', { class: 'hint' }, 'Ground:'));
+  for (const d of TOY.campaign.districts.list) gb.append(h('button', { class: 'mini' + (groundNow === d.id ? ' on' : ''), onclick: () => { groundNow = d.id; play = null; renderPlay(); } }, d.name.replace(/^the /, '')));
   if (play && (watching || !play.done) && play.who === playWho()) return; play = null; if (watching) stopWatching();      // a fight being watched stays up when it ends, and stops being watched if the fighter on show changes      // a move still running is kept only while it is this fighter's
 }
 
@@ -3789,7 +3888,7 @@ function startersSheet(from, count, cols) {
   document.body.append(box); return count;
 }
 // Hooks for stills and checks: the same moves the buttons make.
-window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: (i) => { hairTarget = i; renderHair(); }, visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, preset: (i, lv, skin, mouth) => { let seed = 1; while (JSON.stringify(E.recipeOf(E.newRun(seed).fighter).layers.map((L) => [L.shape, L.palette])) !== JSON.stringify(TOY.presets[i].layers.map((L) => [L.shape, L.palette]))) seed++; newRun(seed); if (skin) { E.setAppearance(S, 'body', 'skin', skin); if (mouth) E.setAppearance(S, 'face', 'mouth', mouth); } S.run.level = lv; S.run.preview = true; viewLevel = lv; tab = 'fighter'; render(); return seed; }, enter: enterNode, watch: watchFight, endWith: (id) => { ending = id; renderEnding(); renderMap(); }, playTo: (sec) => { for (let i = 0; i < sec * 60; i++) stepPlay(1 / 60); drawArena(0); return play ? play.cap : ''; }, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
+window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: (i) => { hairTarget = i; renderHair(); }, visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, preset: (i, lv, skin, mouth) => { let seed = 1; while (JSON.stringify(E.recipeOf(E.newRun(seed).fighter).layers.map((L) => [L.shape, L.palette])) !== JSON.stringify(TOY.presets[i].layers.map((L) => [L.shape, L.palette]))) seed++; newRun(seed); if (skin) { E.setAppearance(S, 'body', 'skin', skin); if (mouth) E.setAppearance(S, 'face', 'mouth', mouth); } S.run.level = lv; S.run.preview = true; viewLevel = lv; tab = 'fighter'; render(); return seed; }, enter: enterNode, watch: watchFight, ground: (id) => { groundNow = id; play = null; renderPlay(); }, playMove: (i) => $('playBtns').querySelectorAll('button')[i].click(), endWith: (id) => { ending = id; renderEnding(); renderMap(); }, playTo: (sec) => { for (let i = 0; i < sec * 60; i++) stepPlay(1 / 60); drawArena(0); return play ? play.cap : ''; }, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
   set: (o) => { if (o.playthrough) { S.run.playthrough = o.playthrough; S.run.map = E.newMap(S.run); } if (o.feat !== undefined) S.run.feat = !!o.feat; gateMoved(); },
   level: (n) => { viewLevel = n; render(); }, end: (id) => { ending = id; renderEnding(); renderMap(); }, tab: (id) => { tab = id; render(); }, look: (i) => { snap = i; tab = 'fighter'; render(); },
   play: (i) => $('playBtns').children[i].click(), room: (i, j) => $('cards').children[i].querySelectorAll('.room button')[j].click(),
