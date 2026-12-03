@@ -25,6 +25,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { entriesOf, PLACEHOLDER } from '../version.mjs';
+import { besideProblems } from '../desktop-package.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..', '..');
@@ -166,7 +167,10 @@ export function realDeps(opts, scratch) {
       mkdirSync(to, { recursive: true });
       const r = process.platform === 'win32' ? spawnSync(winTar, ['-xf', file, '-C', to], { encoding: 'utf8' }) : channel === 'windows' ? spawnSync('unzip', ['-q', file, '-d', to], { encoding: 'utf8' }) : spawnSync('tar', ['-xzf', file, '-C', to], { encoding: 'utf8' });
       if (r.status !== 0) return { problem: 'does not unpack' };
-      const dir = join(to, ARCHIVES[channel].replace(/\.(zip|tar\.gz)$/, ''));
+      const folder = ARCHIVES[channel].replace(/\.(zip|tar\.gz)$/, '');
+      const beside = besideProblems(to, folder);   // a file added beside the folder never reaches the folder check
+      if (beside.length) return { problem: beside.join('; ') };
+      const dir = join(to, folder);
       try { return { dir, info: JSON.parse(readFileSync(join(dir, 'build_info.json'), 'utf8')) }; } catch { return { problem: 'holds no folder with a build_info.json' }; }
     },
     verify: (channel, dir, commit) => {

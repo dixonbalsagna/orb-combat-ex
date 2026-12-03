@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
-import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, routeProblems, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE } from './desktop-package.mjs';
+import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE } from './desktop-package.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -209,6 +209,15 @@ try {
     check('windows: a README without the log-files paragraph is refused (RL-342)', has(V('windows', winLike('windows', { readme: without })), /log-files paragraph/));
     check('windows: a README that speaks of a network the program does not hold is refused', has(V('windows', winLike('windows', { readme: readmeText('windows', notice, info, { private: true, net: true }) }), { private: true }), /holds no network/));
     check('windows: a packed network with no network paragraph is refused for that too', has(V('windows', winLike('windows', { extra: 'res://net/session.gd' })), /does not carry Legal's network paragraph/));
+  }
+  {
+    // nothing beside the folder in an archive (RL-320 (1))
+    const root = join(tmp, 'unpacked'), folder = 'orb-combat-ex-windows-x86_64';
+    mkdirSync(join(root, folder), { recursive: true });
+    check('an unpacked archive with only the package folder passes', besideProblems(root, folder).length === 0);
+    writeFileSync(join(root, 'override.cfg'), 'x'); writeFileSync(join(root, 'extra.pck'), 'x'); mkdirSync(join(root, 'mods'));
+    const b = besideProblems(root, folder);
+    check('an override.cfg, a pack or a folder beside the package folder is refused, one plain line naming each', b.length === 3 && b.every((l) => !l.includes(String.fromCharCode(10)) && /beside the package folder/.test(l)) && b.some((l) => l.startsWith('override.cfg ')) && b.some((l) => l.startsWith('extra.pck ')) && b.some((l) => l.startsWith('mods ')), b.join(' | '));
   }
   check('macos: a missing executable is found', has(V('macos', mac({ noExe: true })), /MacOS\/Orb Combat EX is missing/));
   check('macos: a missing pck is found', has(V('macos', mac({ noPck: true })), /\.pck is missing/));

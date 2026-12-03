@@ -4,7 +4,10 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { APPROVALS, ARCHIVES, approvalProblems, ciProblem, cmdFile, judge, readTarget, versionProblems } from './itch-push.mjs';
+import { APPROVALS, ARCHIVES, approvalProblems, ciProblem, cmdFile, judge, readTarget, versionProblems, realDeps } from './itch-push.mjs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { folderEntries, targz } from '../lib/targz.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -85,6 +88,19 @@ check('the two archive names are the workflow\'s', (() => { const wf = readFileS
   const c = spawnSync(process.execPath, [cli, '--dir', '.'], { encoding: 'utf8', env: { ...env, GITHUB_ACTIONS: 'true' } });
   check('the command exits 1 in CI', c.status === 1 && /running in CI/.test(c.stderr), c.stderr);
   check('an unknown word is a usage error', spawnSync(process.execPath, [cli, '--yes-really'], { encoding: 'utf8', env }).status === 2 && spawnSync(process.execPath, [cli], { encoding: 'utf8', env }).status === 2);
+}
+{
+  // the real unpack, on a made archive: a clean one is read; one with a file beside the folder is refused (RL-320)
+  const t = mkdtempSync(join(tmpdir(), 'itch-unpack-'));
+  const pkg = join(t, 'pkg');
+  mkdirSync(pkg, { recursive: true });
+  writeFileSync(join(pkg, 'build_info.json'), '{"commit":"abc1234"}');
+  const folder = ARCHIVES.linux.replace(/\.tar\.gz$/, '');
+  const make = (name, extra) => { const f = join(t, name); writeFileSync(f, targz([...folderEntries(pkg, folder), ...extra], 0)); return f; };
+  const clean = realDeps({}, join(t, 'a')).unpack('linux', make('clean.tar.gz', []));
+  const dirty = realDeps({}, join(t, 'b')).unpack('linux', make('dirty.tar.gz', [{ name: 'override.cfg', data: Buffer.from('x'), mode: 0o644 }]));
+  check('a clean archive unpacks to its folder; a file beside the folder is refused by name', !clean.problem && clean.info.commit === 'abc1234' && /override\.cfg is in the archive beside the package folder/.test(dirty.problem || ''), `${clean.problem || ''} | ${dirty.problem || ''}`);
+  rmSync(t, { recursive: true, force: true });
 }
 console.log(failed ? `itch-push self-test FAILED: ${failed} of ${ran}` : `itch-push self-test ok: ${ran} checks`);
 process.exit(failed ? 1 : 0);

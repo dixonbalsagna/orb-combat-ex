@@ -392,6 +392,11 @@ function packedScripts(root, o = {}) {
   return files;
 }
 
+/** What an unpacked archive holds beside the package folder: nothing may (a file added next to the folder never reaches the folder check). One plain line a name. */
+export function besideProblems(root, folder) {
+  return readdirSync(root).filter((n) => n !== folder).sort().map((n) => `${n} is in the archive beside the package folder "${folder}": nothing but that folder may be in it (Legal RL-320)`);
+}
+
 const ASTC_KEY = 'textures/vram_compression/import_etc2_astc';
 /** Sets textures/vram_compression/import_etc2_astc=true under [rendering] in <root>/project.godot: Godot refuses a universal or arm64 macOS export without it. The game imports no textures, so
  *  nothing else changes. Done to the CI checkout only, so project.godot in the repository (a flash-set trigger, RL-128) stays as it is. Returns true when it changed the file. */

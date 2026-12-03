@@ -81,6 +81,7 @@ check("the build runs the testers' preflight (words final, channel filled) befor
   rmSync(t, { recursive: true, force: true });
 }
 check('the build places the templates before the import, and the import and exports use the build\'s own data folders', src.indexOf('only: templatesNeeded(platforms)') > 0 && src.indexOf('only: templatesNeeded(platforms)') < src.indexOf("'--import'"));
+check('the build refuses anything beside the package folder in the unpacked archive, before it checks the folder (RL-320)', src.indexOf('besideProblems(chk, n.folder)') > 0 && src.indexOf('besideProblems(chk, n.folder)') < src.indexOf("[pkgTool, 'verify'"));
 check('the record lists the unpacked folder\'s files, and the switch rows come from the built program, not the tree (RL-320 (1); verify from packed data)', /the unpacked folder holds exactly/.test(src) && /switchReadback\(readFileSync\(bin\)/.test(src));
 console.log(`desktop-local-build selftest: ${n} checks, ${bad} failed`);
 process.exit(bad ? 1 : 0);
