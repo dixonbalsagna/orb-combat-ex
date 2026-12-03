@@ -186,14 +186,22 @@ static func weak(o) -> bool:
 
 
 ## DirBrawl._bigLanded, for a heavy charged to full. True when it went up the curve.
+## The send is a decisive win (spec-wounds.md section 1: the loser launched), as _send's launch is: it closes the sender's own opening on
+## the brink, and against a rival on the brink it is a set-up. A send that would finish him (open, or the time cap) isn't the curve's: it
+## goes the way of any other full charge (false here), and its launch beat plays the finisher.
 static func heavyFull(S: SimState, ex, f, o, a: Dictionary) -> bool:
 	if not on():
+		return false
+	if o.brink and (S.game.timeCap or (o.brinkOpen and o.brinkEx != ex.n)):
 		return false
 	var row: int = earned(S, f, o, a)
 	if row < 0:
 		return false
 	send(S, f, o, row, sideFor(S, f, o, row, int(a.get("aim", 0))))
 	DirInterrupt.si(ex.A, DirInterrupt.LAST_END, DirInterrupt.END_LAUNCH)
+	DirExchange.decisive(S, ex, f, o, "launch")
+	if DirBrawl.exOf(S) != ex:
+		return true
 	DirBrawl.end(S, ex, "launch")
 	return true
 
