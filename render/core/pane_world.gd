@@ -217,18 +217,12 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 		planet.blow_windows(S, host.vfx.react.blowouts)   # the facades' windows go out with VFX's glass
 	if source == null:
 		host.vfx.forestfire.kind_of = planet.trees.kind_at   # a burning tree's fire follows its crown (VFX, forest_fire.gd)
-	if PlanetView.pane_sweep:
-		# The building sweep by view: this pane's camera is placed for the frame, so its view is known. The first pane
-		# hands it to its refresh; a second pane's is swept now (its source refreshed first: main draws pane 0 first).
-		var src: PlanetView = planet if planet.source == null else planet.source
-		var cap: Array = _tiles.view_cap(S, host.ticks, cam_x, vp) if _tiles != null and _tiles.field == src.tile_field and src.cap_ready(S) else []
-		var sp: PackedFloat64Array = src.view_span(cam_rig, cam_x, planet) if cap.is_empty() else PackedFloat64Array([0.0, -1.0])
-		if planet.source != null:
-			src.see_more(S, sp, cap)
-		elif cap.is_empty():
-			planet.see(sp)
-		else:
-			planet.see_cap(cap)
+	# A second pane's first frame (Camera's strip opening at a clash) has no tile ground yet, so no view cap: its sweep
+	# would fall back to the frustum, which reaches about 100,000 units along the line (2,416 buildings, 40 ms on the web).
+	# It waits for the tile ground made below and sweeps by its cap (about 141). Nothing is drawn in between.
+	var sweep_late: bool = PlanetView.pane_sweep and planet.source != null and _tiles == null and RenderTileGround.on and planet.tile_field != null
+	if PlanetView.pane_sweep and not sweep_late:
+		_sweep(host, S, cam_x, vp)
 	planet.update(S, cam_x, host.impact.heat, host.impact.heat_changed)
 	if _tiles != null and _tiles.field != planet.tile_field:
 		_tiles.drop()
@@ -237,6 +231,8 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 		if _tiles == null:
 			_tiles = RenderTileGround.new(self, planet.tile_field)
 		_tiles.apply(host, cam_x, vp)
+		if sweep_late:
+			_sweep(host, S, cam_x, vp)
 	else:
 		planet.cull_to(cam_rig, vis_plane)   # the split's culling: chunks wholly on this pane's hidden side are not drawn
 	for i in range(fighter_views.size()):
@@ -1161,6 +1157,20 @@ func _screen_rect(v: FighterView) -> Rect2:
 	var b: Vector2 = cam_rig.unproject_position(top)
 	var h: float = absf(a.y - b.y)
 	return Rect2(Vector2(a.x - 0.3 * h, minf(a.y, b.y)), Vector2(0.6 * h, h)).grow(0.1 * h)
+
+
+## The building sweep by view: this pane's camera is placed for the frame, so its view is known. The first pane
+## hands it to its refresh; a second pane's is swept now (its source refreshed first: main draws pane 0 first).
+func _sweep(host: SimHost, S: SimState, cam_x: float, vp: Vector2) -> void:
+	var src: PlanetView = planet if planet.source == null else planet.source
+	var cap: Array = _tiles.view_cap(S, host.ticks, cam_x, vp) if _tiles != null and _tiles.field == src.tile_field and src.cap_ready(S) else []
+	var sp: PackedFloat64Array = src.view_span(cam_rig, cam_x, planet) if cap.is_empty() else PackedFloat64Array([0.0, -1.0])
+	if planet.source != null:
+		src.see_more(S, sp, cap)
+	elif cap.is_empty():
+		planet.see(sp)
+	else:
+		planet.see_cap(cap)
 
 
 ## Planet-scale cues and crowd legibility for this frame, from the zoom and the camera height (presentation only).
