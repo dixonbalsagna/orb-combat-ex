@@ -80,6 +80,17 @@ var partnerAt: float = PARTNER_AT
 var _koSeen: Dictionary = {}   # fight -> the session's frame after the tick on which its KO clock first read partnerAt (what this PC shows, not the sim's)
 var dropAfter: float = DROP_MS
 var desyncReport: String = ""   # the report saved by itself when the two PCs stopped agreeing (_onOutOfStep): its file's name, or ""
+const SILENT_MS: float = 3000.0   # nothing from the other PC this long: "silent" (UI's "Waiting for your friend"); it is gone at dropAfter
+const PRE_MATCH: Array = ["host_waiting", "host_ready", "join_calling", "join_warning", "join_ready"]
+var onNetState: Callable          # (Dictionary) -> void: UI's net_state stream (docs/ui/lan-cards.md section 8), at every change
+var stateLog: Array = []          # every net_state this PC raised, in order (the LAN log has each one's name, never its match or a code)
+var needWarning: bool = false     # a joining PC holds its hello until accept_warning() (Legal: the warning before ready); the game's Join card sets it
+var joinGiveUpMs: float = 0.0     # a joiner that has heard nothing this long fails "no_answer" (the plan's 15 s, once the Join card lists answering hosts); 0: it calls on, as the kit's does
+static var statesOff: bool = false   # tests only: no net_state at all (lan_check's control)
+var _ns: Dictionary = {}
+var _cancelled: bool = false
+var _openAt: float = -1.0
+var _noAnswer: bool = false
 static var desyncSaves: bool = true   # tests only: false saves nothing when the PCs stop agreeing (lan_check's control)
 var handOver: bool = true     # tests only: off for the negative control (a gone PC freezes the match)
 var droppedAt: int = -1        # the tick from which the computer plays the other PC's seat
@@ -149,6 +160,7 @@ func tick(i: SimIntent) -> bool:
 		_open()
 	if net == null:
 		_say("Couldn't connect: " + failed)
+		_emitState(-1.0)
 		return false
 	var held: bool = freezeRule and net.session != null and _frozenPast(gameHost.S, net.session.delay)
 	var send: SimIntent = _heldOnly(i) if held else i
@@ -366,6 +378,7 @@ func _open() -> void:
 		tr = t
 	net = NetHost.new(tr, S, local, key, NetDelay.device(1.0), pad)
 	shareMatch(not args.has("lan-join"))
+	holdForWarning()
 	if args.has("lan-delay"):
 		net.hs.opts = {"minDelay": int(args["lan-delay"])}   # on a LAN the chooser always says 2, as nothing is predicted there. The larger proposal wins, so one PC asking is enough
 	net.configure = setUp
@@ -436,6 +449,8 @@ func _report(now: float) -> void:
 		_logAt = now
 		_logTick = sess.frame if sess != null else -1
 		_log(now)
+	_giveUp(now)
+	_emitState(now)
 
 
 func _say(s: String) -> void:
@@ -526,6 +541,101 @@ func _notice(now: float, S: SimState) -> void:
 func _onOutOfStep() -> void:
 	if desyncSaves and net != null and net.session != null:
 		desyncReport = report("desync", "out of step at tick %d" % int(net.session.desync.get("tick", -1)))
+
+
+## UI's net_state now (docs/ui/lan-cards.md section 8), for the states that exist so far (the plan's steps 1 to 3). The code, the
+## games list and the rematch states come with steps 4 and 5. UI draws the words; this says only which state.
+func netState(now: float) -> Dictionary:
+	if _cancelled:
+		return {"state": "off"}
+	if net == null:
+		return {"state": "failed", "reason": "port" if local == 0 else "no_answer"} if failed != "" else {"state": "off"}
+	if _noAnswer:
+		return {"state": "failed", "reason": "no_answer"}
+	var hs: NetHandshake = net.hs
+	if hs.failed != "":
+		return {"state": "failed", "reason": hs.failReason}
+	var sess: NetSession = net.session
+	if sess == null:
+		if local == 0:
+			return {"state": "host_ready" if hs.heardAt >= 0.0 else "host_waiting"}
+		if hs.heardAt < 0.0:
+			return {"state": "join_calling"}
+		if hs.hold:
+			return {"state": "join_warning", "match": _matchInfo()}
+		return {"state": "join_ready"}
+	if not sess.desync.is_empty():
+		return {"state": "out_of_step", "saved": desyncReport != ""}
+	if droppedAt >= 0 or not net.tr.isOpen():
+		return {"state": "gone"}
+	if net.remotePaused:
+		return {"state": "paused_by_friend"}
+	if now >= 0.0 and net.heardAt >= 0.0 and now - net.heardAt > SILENT_MS:
+		return {"state": "silent"}
+	return {"state": "off"}
+
+
+## A change of state goes to UI (onNetState) and, by name only, to the LAN log. Two are passing events: "starting" when the match
+## begins (its first tick runs in the frame its session starts) and "back" when packets return after "silent".
+func _emitState(now: float) -> void:
+	if statesOff:
+		return
+	var s: Dictionary = netState(now)
+	var was: String = String(_ns.get("state", ""))
+	if String(s.state) == "off" and PRE_MATCH.has(was):
+		s = {"state": "starting"}
+	elif String(s.state) == "off" and was == "silent":
+		s = {"state": "back"}
+	if s == _ns:
+		return
+	_ns = s
+	stateLog.append(s.duplicate(true))
+	_note("net_state %s%s%s" % [s.state, (" " + String(s.reason)) if s.has("reason") else "", " saved" if bool(s.get("saved", false)) else ""])
+	if onNetState.is_valid():
+		onNetState.call(s)
+
+
+## What the warning card shows on the joining PC: the host's planet size and who plays whom (fighter ids; UI names them).
+func _matchInfo() -> Dictionary:
+	var S: SimState = gameHost.S
+	var me: int = int(SLOTS2[local]) if two else local
+	var other: int = int(SLOTS2[1 - local]) if two else 1 - local
+	var a = bodyAt(S, me) if two else S.fighters[me]
+	var b = bodyAt(S, other) if two else S.fighters[other]
+	return {"planet_size": WorldPlanetSize.nameOf(gameHost.setup_used), "you": String(a.id) if a != null else "", "friend": String(b.id) if b != null else ""}
+
+
+## The joining PC holds its hello until its player has read the warning (needWarning; UI's J3).
+func holdForWarning() -> void:
+	if needWarning and local != 0 and net != null:
+		net.hs.hold = true
+
+
+## UI's calls (docs/ui/lan-cards.md section 8) that exist so far. host(), find(), join(), play_again() and leave() come with steps 4 and 5.
+func accept_warning() -> void:
+	if net != null:
+		net.hs.hold = false
+
+
+func cancel() -> void:
+	_cancelled = true
+	if net != null:
+		net.close()
+
+
+func save_report() -> String:
+	return report("button", "")
+
+
+## A joiner that has heard nothing for joinGiveUpMs stops calling: "failed", "no_answer".
+func _giveUp(now: float) -> void:
+	if joinGiveUpMs <= 0.0 or local == 0 or net == null or net.session != null or net.hs.heardAt >= 0.0 or _noAnswer:
+		return
+	if _openAt < 0.0:
+		_openAt = now
+	elif now - _openAt >= joinGiveUpMs:
+		_noAnswer = true
+		net.close()
 
 
 func report(tag: String = "", note: String = "") -> String:

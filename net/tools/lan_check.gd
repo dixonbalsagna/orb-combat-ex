@@ -57,6 +57,12 @@ extends SceneTree
 ## and the match plays and agrees; hostile offers (no offer, a seed out of range, a computer player in no slot, an unknown planet
 ## size, a setup too big or too deep, three fights) are refused before anything is built. --negative-control: a joiner that
 ## answers the offer but keeps its own match (NetLan.adoptKeeps) must be refused.
+## UI's net_state (docs/ui/lan-cards.md section 8): the host waits, hears its friend and starts, and the joiner calls, is ready and
+## starts; a joining PC that needs the warning holds at join_warning (the host at host_ready) until accept_warning(), then the match
+## starts and agrees; a friend quiet 5 s is silent, then back, never gone; a friend gone is silent, then gone; a friend's pause is
+## paused_by_friend; out of step says whether the report was saved; a failed hello names its reason for UI's card (version, files,
+## world, slow) and a PC that can't open its link port or no_answer. --negative-control: with the events off (NetLan.statesOff) no
+## state reaches UI; with the warning gate ignored (NetHandshake.holdIgnored) the joining PC's match starts before its player read it.
 ## Verdict line: LAN: N check(s) failed
 
 var fails: int = 0
@@ -135,6 +141,10 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	var pauseLen: int = int(opts.get("pauseLen", 0))
 	var pure: bool = bool(opts.get("pure", false))   # no scripted hit-stops: the inputs are the whole match, so a saved replay can reproduce it
 	var breakAt: int = int(opts.get("breakAt", -1))   # the second PC's state broken after every run of this tick (one RNG bit): out of step
+	var goneUntil: int = int(opts.get("goneUntil", -1))   # ... and back from this frame: a quiet spell, not gone
+	var hostFrom: int = int(opts.get("hostFrom", 0))   # the first PC (the host) runs no frame before this one: the joiner is seen calling
+	var warnUntil: int = int(opts.get("warnUntil", -1))   # the second PC needs its player to read the warning: accept_warning() at this frame
+	var warnSeen: Array = []   # at warnUntil: [the first PC's session started, the second's, the first PC's state, the second's]
 	var goneAt: int = int(opts.get("goneAt", -1))   # the second PC is gone from this frame: no tick, nothing sent
 	var hostile: Hostile = null
 	var prof: Dictionary = NetLoopback.PROFILES[pname]
@@ -189,6 +199,9 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 		l.net = NetHost.new(link, st.S, k, key, NetDelay.device(1.0), l.pad)
 		l.adoptOffers = offerOn and k == 1
 		l.shareMatch(k == 0)
+		if warnUntil >= 0 and k == 1:
+			l.needWarning = true
+			l.holdForWarning()
 		if askDelay > 0 and k == 1:
 			l.net.hs.opts = {"minDelay": askDelay}
 		var kk: int = k
@@ -240,6 +253,9 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	var traded: int = -1
 	for frame in range(ticks):
 		clockMs[0] += 1000.0 / 60.0
+		if frame == warnUntil:
+			warnSeen = [lans[0].net.session != null, lans[1].net.session != null, String(lans[0].netState(clockMs[0]).state), String(lans[1].netState(clockMs[0]).state)]
+			lans[1].accept_warning()
 		for k in range(2):
 			var S: SimState = lans[k].gameHost.S
 			if twoFights and lans[k].net != null and lans[k].net.session != null:
@@ -256,7 +272,9 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 				lans[1].idle()
 				paused += 1
 				continue
-			if k == 1 and goneAt >= 0 and frame >= goneAt:
+			if k == 0 and frame < hostFrom:
+				continue   # the host hasn't started yet
+			if k == 1 and goneAt >= 0 and frame >= goneAt and (goneUntil < 0 or frame < goneUntil):
 				continue   # the second PC is gone
 			var reps: int = 1
 			if k == 1 and stallEvery > 0 and stallFor > 0 and frame > 0:
@@ -309,7 +327,7 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 			S.out.feed.clear()
 			S.out.fx.clear()
 	DirOutside.setForce(-1)
-	return {"lans": lans, "players": players, "fx": fx, "live": live, "wrongFight": wrongFight, "traded": traded, "actedBefore": actedBefore, "ownAt": ownAt, "otherAt": otherAt, "outside": outside, "pause": pause,
+	return {"warn": warnSeen, "lans": lans, "players": players, "fx": fx, "live": live, "wrongFight": wrongFight, "traded": traded, "actedBefore": actedBefore, "ownAt": ownAt, "otherAt": otherAt, "outside": outside, "pause": pause,
 		"ownLive": ownLive, "partnerAt": partnerAt, "crossAt": crossAt, "waitRun": waitRun[1], "stalled": stalled, "paused": paused,
 		"banners": banners, "hostile": hostile}
 
@@ -374,8 +392,11 @@ func _outOfStep() -> Array:
 	for fn in files:
 		var j = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(fn))) if fn != "" else null
 		marked = marked and j is Dictionary and (j.get("marks", []) as Array).any(func(m): return m is Dictionary and String(m.get("tag", "")) == "desync")
+	var saw: Array = []
+	for k in range(2):
+		saw.append((r.lans[k].stateLog as Array).any(func(x): return String(x.state) == "out_of_step" and bool(x.get("saved", false))))
 	_close(r)
-	return [found[0], found[1], String(files[0]), String(files[1]), marked]
+	return [found[0], found[1], String(files[0]), String(files[1]), marked, saw[0] and saw[1]]
 const OFFER: Dictionary = {"seed": 4242, "setup": {"v2": [true, true], "assists": [[], []], "intro": false, "touch": 1}}   # the host's own match for the offer rows: another seed and touch-down (another ring, so another world) than the joiner's. Not a Small planet yet: on it a first build and a later one in a process lay lake record 18 apart (World's, reported 2026-12-02), and the worlds would rightly be refused
 
 
@@ -429,7 +450,7 @@ func _offerRows() -> void:
 		if row[1] != null:
 			pk["offer"] = row[1]
 		hs.take(0.0, pk, sink)
-		ok(hs.failed == NetHandshake.OFFER_REFUSED and hs.offerWhy == String(row[0]) and built[0] == 0 and not hs.adopted,
+		ok(hs.failed == NetHandshake.OFFER_REFUSED and hs.failReason == "files" and hs.offerWhy == String(row[0]) and built[0] == 0 and not hs.adopted,
 			"offer: refused before anything is built: %s (said '%s')" % [row[0], hs.offerWhy])
 	print("  offer: %d hostile offers refused before anything was built" % bad.size())
 
@@ -446,6 +467,85 @@ static func _withSetup(o: Dictionary, k: String, v) -> Dictionary:
 	return c
 
 
+## The states a clean pair raises (UI's net_state, docs/ui/lan-cards.md section 8).
+func _statesOf(r: Dictionary) -> void:
+	var h: Array = (r.lans[0].stateLog as Array).map(func(x): return String(x.state))
+	var j: Array = (r.lans[1].stateLog as Array).map(func(x): return String(x.state))
+	print("  states: the host %s; the joiner %s" % [str(h), str(j)])
+	ok(_inOrder(h, ["host_waiting", "host_ready", "starting", "off"]) and _inOrder(j, ["join_ready", "starting", "off"]),
+		"states: the host waits, hears its friend and starts; the joiner is ready and starts (on the loopback the host answers within its first frame)")
+
+
+static func _inOrder(have: Array, want: Array) -> bool:
+	var i: int = 0
+	for s in have:
+		if i < want.size() and s == want[i]:
+			i += 1
+	return i == want.size()
+
+
+func _warnRun() -> Dictionary:
+	var keepT: int = ticks
+	ticks = 600
+	var r := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"warnUntil": 240})
+	ticks = keepT
+	return r
+
+
+## The other states: the warning, a quiet friend, a gone one, a paused one, and the reasons a hello fails or a PC can't play.
+func _stateRows() -> void:
+	var w: Dictionary = _warnRun()
+	var s0: NetSession = w.lans[0].net.session
+	print("  states, the warning: at frame 240 sessions %s and %s, states %s and %s; then checkpoints matched %d" % [w.warn[0], w.warn[1], w.warn[2], w.warn[3], s0.checksMatched if s0 != null else -1])
+	ok(w.warn.size() == 4 and not w.warn[0] and not w.warn[1] and w.warn[2] == "host_ready" and w.warn[3] == "join_warning" and s0 != null and w.lans[1].net.session != null and s0.checksMatched > 0 and s0.desync.is_empty(),
+		"states: the joining PC holds at join_warning (the host at host_ready) until its player accepts, then the match starts and agrees")
+	var jw: Array = (w.lans[1].stateLog as Array).filter(func(x): return String(x.state) == "join_warning")
+	ok(not jw.is_empty() and jw[0].match.has("planet_size") and String(jw[0].match.you) != "" and String(jw[0].match.friend) != "",
+		"states: join_warning carries the match for the warning card (%s)" % (str(jw[0].match) if not jw.is_empty() else "none"))
+	_close(w)
+	var keepT: int = ticks
+	ticks = 300
+	var c := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"hostFrom": 30})
+	var cj: Array = (c.lans[1].stateLog as Array).map(func(x): return String(x.state))
+	print("  states, the host 30 frames late: the joiner %s" % str(cj))
+	ok(_inOrder(cj, ["join_calling", "join_ready", "starting", "off"]) and c.lans[0].net.session != null, "states: the joiner calls until the host answers, then is ready and starts")
+	_close(c)
+	ticks = 600
+	var q := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"goneAt": 100, "goneUntil": 400})
+	var qh: Array = (q.lans[0].stateLog as Array).map(func(x): return String(x.state))
+	print("  states, the friend quiet 5 s: the host %s" % str(qh))
+	ok(_inOrder(qh, ["starting", "silent", "back"]) and not qh.has("gone") and q.lans[0].net.session.desync.is_empty(), "states: a friend quiet 5 s is silent at 3 s, then back, never gone, and the match agrees")
+	_close(q)
+	ticks = 700
+	var g := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"goneAt": 100})
+	var gh: Array = (g.lans[0].stateLog as Array).map(func(x): return String(x.state))
+	print("  states, the friend gone: the host %s" % str(gh))
+	ok(_inOrder(gh, ["starting", "silent", "gone"]), "states: a friend gone is silent at 3 s, then gone at 8 s")
+	_close(g)
+	ticks = 600
+	var p := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, 200, 120, {})
+	var ph: Array = (p.lans[0].stateLog as Array).map(func(x): return String(x.state))
+	print("  states, the friend paused: the host %s" % str(ph))
+	ok(ph.has("paused_by_friend"), "states: the friend's pause is paused_by_friend")
+	_close(p)
+	ticks = keepT
+	for row in [["version", {"hs": "hello", "v": NetHandshake.PROTO + 1, "match": "k", "delay": 2, "got": false}], ["files", {"hs": "hello", "v": NetHandshake.PROTO, "match": "x", "delay": 2, "got": false}],
+			["slow", {"hs": "hello", "v": NetHandshake.PROTO, "match": "k", "delay": 99, "got": false}]]:
+		var hs := NetHandshake.new("k", NetDelay.device(1.0))
+		var sink := NetLinkTransport.new(NetLoopback.Link.new(0.0, 0.0, 0.0, 1), NetLoopback.Link.new(0.0, 0.0, 0.0, 2), true)
+		hs.take(0.0, row[1], sink)
+		ok(hs.failReason == String(row[0]), "states: a hello refused for %s gives UI's card that reason (%s)" % [row[0], hs.failReason])
+	for k in range(2):
+		var st := Stand.new()
+		st.S = null
+		var nl := NetLan.new(st, {})
+		nl.local = k
+		nl.failed = "x"
+		var ns: Dictionary = nl.netState(0.0)
+		ok(String(ns.state) == "failed" and String(ns.get("reason", "")) == ("port" if k == 0 else "no_answer"), "states: a %s whose link didn't open is failed, %s (%s)" % ["host" if k == 0 else "joiner", "port" if k == 0 else "no_answer", str(ns)])
+	print("  states: the warning, quiet, gone, paused and the failure reasons checked")
+
+
 var _w0: SimState = null   # the first PC's world for the world rows, built once (_worldPair)
 
 
@@ -459,6 +559,7 @@ func _worldRows() -> void:
 		print("  worlds, the second PC's %-6s: '%s' and '%s'; %s against %s" % [row[0], a.worldDiff, b.worldDiff, NetWorld.line(a.world), NetWorld.line(b.world)])
 		ok(a.failed == NetHandshake.DIFFERENT_WORLDS and b.failed == NetHandshake.DIFFERENT_WORLDS and a.worldDiff.begins_with(String(row[1])) and b.worldDiff.begins_with(String(row[1])) and (String(row[2]) == "" or String(row[2]) in a.worldDiff) and p[0].session == null and p[1].session == null,
 			"worlds: a different %s is refused on both PCs, naming '%s'" % [row[0], row[1]])
+		ok(a.failReason == "world" and b.failReason == "world", "worlds: the reason for UI's card is world (%s, %s)" % [a.failReason, b.failReason])
 		if row[0] == "moved":
 			ok(a.world.s == b.world.s, "worlds: a far building moved leaves SimHash at tick 0 as it was, so only the towns part can see it")
 		_worldClose(p)
@@ -660,6 +761,21 @@ func _init() -> void:
 		print("control, a joiner that answers the host's offer but keeps its own match: failed '%s' and '%s'; sessions %s and %s" % [kh[0].failed.left(60), kh[1].failed.left(60), ka.lans[0].net.session != null, ka.lans[1].net.session != null])
 		ok(kh[0].failed != "" and kh[1].failed != "" and ka.lans[0].net.session == null and ka.lans[1].net.session == null, "a joiner that keeps its own match must be refused on both PCs")
 		_close(ka)
+		var keepS: int = ticks
+		ticks = 300
+		NetLan.statesOff = true
+		var so := _run("lan", true, true)
+		NetLan.statesOff = false
+		ticks = keepS
+		print("control, the net_state events off: the PCs raised %d and %d states" % [so.lans[0].stateLog.size(), so.lans[1].stateLog.size()])
+		ok(so.lans[0].stateLog.is_empty() and so.lans[1].stateLog.is_empty(), "with the events off, no state may reach UI, and the state rows would fail")
+		_close(so)
+		NetHandshake.holdIgnored = true
+		var hi: Dictionary = _warnRun()
+		NetHandshake.holdIgnored = false
+		print("control, the warning gate ignored: at frame 240 sessions %s and %s" % [hi.warn[0] if hi.warn.size() > 1 else "?", hi.warn[1] if hi.warn.size() > 1 else "?"])
+		ok(hi.warn.size() > 1 and bool(hi.warn[1]), "with the warning gate ignored, the joining PC's match must start before its player read the warning")
+		_close(hi)
 		print("LAN: %d check(s) failed" % fails)
 		quit(0 if fails == 0 else 1)
 		return
@@ -871,6 +987,7 @@ func _init() -> void:
 	ok(pre == "192.168.1.", "the /24 of an address (%s)" % pre)
 	ok(NetEnetTransport.allowed("192.168.1.7", pre) and not NetEnetTransport.allowed("192.168.2.7", pre) and not NetEnetTransport.allowed("192.168.11.7", pre) and not NetEnetTransport.allowed("203.0.113.5", pre), "the filter lets in only the /24 (not another network, not 192.168.11. which shares the prefix's first characters, not the internet)")
 	var plain := _run("lan", true, true)
+	_statesOf(plain)
 	ok(plain.lans[0].net.session.delay == 2, "on a LAN the chooser says 2 (%d)" % plain.lans[0].net.session.delay)
 	_close(plain)
 	var asked := _run("lan", true, true, 3)
@@ -882,7 +999,9 @@ func _init() -> void:
 	var os: Array = _outOfStep()
 	print("  out of step: found on both PCs %s and %s; reports saved by themselves '%s' and '%s'; marked desync %s" % [os[0], os[1], os[2], os[3], os[4]])
 	ok(os[0] and os[1] and os[2] != "" and os[3] != "" and os[4], "out of step: both PCs save a report by themselves, marked desync")
+	ok(os[5], "states: out of step on both PCs' net_state, with saved true")
 	_offerRows()
+	_stateRows()
 	print("LAN: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 

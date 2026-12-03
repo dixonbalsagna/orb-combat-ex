@@ -27,6 +27,7 @@ const PROTO: int = 10   # 2: game packets may carry the AI's takeovers (rollback
 
 static var keyPlain: bool = false   # tests only: the match key leaves out the data hash (transport_check's negative control)
 static var capDelay: bool = true    # tests only: off for lan_check's negative control (a huge proposal is taken)
+static var holdIgnored: bool = false   # tests only: the hello goes even while held (lan_check's control: a missing warning gate must be caught)
 static var worldBlind: bool = false # tests only: the hello's worlds are not compared (lan_check's negative control: a different ground must start)
 const DIFFERENT_WORLDS: String = "the two PCs built different worlds. Close both games and try again."   # Legal RL-343: "If it happens again, choose Save a report." comes back with UI's button, and not before
 const OFFER_REFUSED: String = "the two PCs have different game files. Use the same copy on both."   # Legal's RL-337 line for different game files: a host's match this copy can't build is one
@@ -45,6 +46,8 @@ var mine: Dictionary = {}       # NetDelay.choose's answer, once the pings are d
 var theirs: int = -1            # the other peer's proposal, once its hello arrived
 var delay: int = -1             # the agreed delay, once done
 var failed: String = ""
+var failReason: String = ""   # failed's kind, for UI's card (docs/ui/lan-cards.md section 7): "version", "files", "world" or "slow"
+var hold: bool = false         # a joiner's: its hello waits while true (UI's warning before ready; NetLan.accept_warning)
 var world: Dictionary = {}     # NetWorld.digest of this PC's match as built ({}: not sent, as in the loopback checks)
 var theirWorld: Dictionary = {}   # the other PC's, from its hello
 var worldDiff: String = ""     # which part of the two worlds differs (NetWorld.differs), for the log; the title says DIFFERENT_WORLDS
@@ -85,7 +88,11 @@ func step(now: float, tr: NetTransport) -> void:
 			_agree(now)
 		else:
 			tr.send(now, {"hs": "ping", "ts": now})
-	if not mine.is_empty() and not done() and not (adopt.is_valid() and not adopted):   # a joiner says hello once it has the host's match
+	if not mine.is_empty() and theirs >= 0:
+		_agree(now)   # a held joiner agrees on its first step after its player has read the warning; the host's next hello then has its answer
+		if done():
+			return
+	if not mine.is_empty() and not done() and not (adopt.is_valid() and not adopted) and (not hold or holdIgnored):   # a joiner says hello once it has the host's match, and once its player has read the warning
 		tr.send(now, _hello())
 
 
@@ -105,6 +112,7 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 				return
 			if int(pk.get("v", -1)) != PROTO:
 				failed = "protocol %s, this peer speaks %d" % [str(pk.get("v")), PROTO]
+				failReason = "version"
 				return
 			if adopt.is_valid() and not adopted:   # the host's match first: this PC builds its own from it, then compares as below
 				var o = pk.get("offer", null)
@@ -114,12 +122,14 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 				if bad != "":
 					offerWhy = bad
 					failed = OFFER_REFUSED
+					failReason = "files"
 					tr.send(now, _hello())   # once, with this PC's own match: the host refuses it too, and doesn't wait
 					return
 				adopted = true
 				_repings = true
 			if str(pk.get("match", "")) != matchKey:
 				failed = "the other peer is in another match (%s, this one %s)" % [str(pk.get("match")), matchKey]
+				failReason = "files"
 				tr.send(now, _hello())   # once: so the other PC refuses too, rather than waiting for a hello this one won't send
 				return
 			var w = pk.get("world", {})
@@ -128,11 +138,13 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 			if why != "":
 				worldDiff = why
 				failed = DIFFERENT_WORLDS
+				failReason = "world"
 				tr.send(now, _hello())   # once: so the other PC sees the two worlds too, even if this one had sent no hello yet (it stops sending once failed)
 				return
 			var asked = pk.get("delay", -1)
 			if not (asked is int or asked is float) or (capDelay and int(asked) > MAX_DELAY):
 				failed = "the other PC asked for an input wait of %s ticks; at most %d" % [str(asked).left(24), MAX_DELAY]
+				failReason = "slow"
 				return
 			theirs = int(asked)
 			_agree(now)
@@ -141,7 +153,7 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 
 
 func _agree(now: float) -> void:
-	if done() or mine.is_empty() or theirs < 0:
+	if done() or mine.is_empty() or theirs < 0 or (hold and not holdIgnored):   # held: not done, so no session and no answer, until the warning is read
 		return
 	delay = maxi(int(mine.delay), theirs) if pickLarger else mini(int(mine.delay), theirs)
 	doneAt = now
