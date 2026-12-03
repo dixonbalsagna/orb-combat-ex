@@ -1,0 +1,20 @@
+== 913f3587 Easy, slot 0 the scripted masher (QA_HUMAN=mash), seeds 1-12
+matches 12; match length median 175 s
+act 2: reached in 12, median 73 s, range 56-90
+act 3: reached in 12, median 99 s, range 82-130
+act 4: reached in 12, median 133 s, range 113-165
+act 4 later than 345 s: 0; never: 0
+first brink: median 133 s over 12; act 4 before it 1 (8.3%); with act 4 forced by 345 s and nothing else moved 1 (8.3%)
+light blows a minute (both) 549.0; per minute of brawl 850.6; all blows a minute 565.6
+brawls a minute 7.31; mean brawl length 5.4 s
+records.gd as at HEAD on the 913f3587 tree; QA_PLANET gen=3 whole ring planets 3,7,11,13,17,19,23,25,37,31 touches 0-3 cols 4800 level=easy
+FAIL 2.len.median 175.2 s
+FAIL mood.calm 7.2%
+FAIL mood.tense 10.4%
+FAIL mood.frenzied 82.4%
+FAIL mood.calmAct1 17.2%
+PASS mood.frenziedAct4 90.5%
+FAIL mood.act2 72.8 s
+FAIL mood.act3 98.6 s
+FAIL mood.act4 132.7 s
+FAIL mood.act4beforeBrink 8.3% [1.5%, 35.4%]

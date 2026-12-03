@@ -38,7 +38,25 @@ All 60 seeds on 913f3587: 208.5 light blows a minute, 552.2 a minute of brawl, b
 
 For comparison, §9 at Medium on 14 November (12 seeds): act 2 111 s, act 3 189 s, act 4 272 s, act 4 before the brink 91.7%, Calm 34.3%, Tense 44.9%, Frenzied 20.8%.
 
+## The Easy reference: a scripted masher against the Easy computer
+
+12 matches, seeds 1 to 12, the same tree and planets. Slot 0 is the scripted human (`QA_HUMAN=mash`: X every 8 ticks, the stick toward the foe), so the Easy computer follows a real presser. Figures: `runs/913f3587/mood-medium/easy-mash.txt`.
+
+| Row | Band | Medium (60) | Easy, masher (12) |
+| :--- | :--- | ---: | ---: |
+| Match length median | (reference) | 373 s | 175 s |
+| Act 2 / 3 / 4 starts, median | 90-150 / 150-240 / 270-345 s | 122 / 208 / 303 s | **73 / 99 / 133 s** |
+| Act 4 before the first brink | at least 80% | 46.7% | 8.3% (1 of 12) |
+| Calm | 20 to 40% | 53.5% | 7.2% |
+| Tense | 40 to 65% | 41.7% | 10.4% |
+| Frenzied | 5 to 20% | 4.8% | 82.4% |
+| Calm share of act 1 | at least 60% | 98.0% | 17.2% |
+| Light blows a minute, both | none ruled | 208.5 | 549.0 |
+| Brawls a minute; mean length | | 7.77; 2.9 s | 7.31; 5.4 s |
+
+The masher is not a stand-in for a player: it presses without pause, so the fight is Frenzied almost throughout and every act comes at about half its time. It shows how far a player's pressing can move these rows, with the computer-only Medium fight at the quiet end. The masher won 3 of 12.
+
 ## Limits
 
 - One batch of 60, one tree, the trial switches off. The 14 November comparison is 12 matches.
-- The scripted human at Easy (`QA_HUMAN=mash`), the ruling's reference, was not run: it needs a new probe.
+- No human has played any of this.
