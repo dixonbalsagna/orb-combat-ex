@@ -46,6 +46,7 @@ static var beam_shove: bool = true            # the body of a beam's shove (Enco
 static var snap_poses: bool = true           # the gravity well's snap on the body (Encounter's lunge cue marked snap, snap_miss, charge_in_place; wave snap1; docs/animation/snap-poses.md); --no-snap-poses is the before
 static var plant_poses: bool = true          # the charge planted in place under grabCharge (Encounter's cue charge_plant): the look 4 ticks after the plant (docs/animation/charge-plant.md); --no-plant-poses is the before
 static var brawl_charge: bool = true         # the brawl's charged stick on the body: the charged piece's chamber while held, and the contact drawn when the blow's send ends the exchange under it (docs/animation/brawl-charged-release.md); --no-brawl-charge is the before
+static var brawl_aim: bool = true            # that contact is solved onto the rival where he was hit; --no-brawl-aim leaves it as the pose has it
 static var press_ack: bool = true            # the anticipation of a press that has to wait (Encounter's cue press_ack, text queued): the first frames of the wind-up on the press tick, handed over to the real one; --no-press-ack is the before
 static var flight_loco: bool = true           # flight locomotion (data/anim/locomotion.json): the lean spring, the braking flare, the dash's coil, the bank and the hover's breath, read from the sim's velocity; --no-flight-loco is the before
 static var ground_loco: bool = true           # ground locomotion (data/anim/ground_motion.json): the gait, the kick-off and the landing by surface, read from the sim's velocity and ground; --no-ground-loco is the before
@@ -163,6 +164,8 @@ static func _read_args() -> void:
 			plant_poses = false
 		elif a == "--no-brawl-charge":
 			brawl_charge = false
+		elif a == "--no-brawl-aim":
+			brawl_aim = false
 		elif a == "--no-press-ack":
 			press_ack = false
 		elif a == "--no-lead-in":

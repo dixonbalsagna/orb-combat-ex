@@ -3673,8 +3673,126 @@ func _hands_apart(a: Array, b: Array) -> float:
 	return ((a[0] as Vector3) - (b[0] as Vector3)).length() + ((a[1] as Vector3) - (b[1] as Vector3)).length()
 
 
+## The landed blow's aim (docs/animation/brawl-charged-release.md): a blow that sends the rival ends the brawl on the tick it lands, so its contact is drawn by the landed layer, and the contact solve puts the
+## striking limb on him. Staged: two lights, then the finisher of the brawl by `how`: "launcher" (a B tapped into an open launcher window, the window and the rival's stun written by hand), "full" (B held to full
+## charge), "stick" (the right stick's toward charge). `aim` is the limb and the region to measure, "" on the first run (read off the blow as drawn).
+func _brawl_ender_probe(slot: int, how: String, on: bool, aim: Dictionary) -> Dictionary:
+	SimInputData.load_and_apply()
+	var profile: String = DirData.templatesProfile
+	DirData.templatesProfile = "dynamic"
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 11, {"p1": slot != 0, "p2": slot != 1}, {"intro": false, "v2": [true, true]})
+	var P = S.fighters[slot]
+	var C = S.fighters[1 - slot]
+	C.ai = null
+	for f in S.fighters:
+		f.hp = 100000.0
+		f.ki = 100.0
+	C.x = SimWrap.wrap(P.x + (1.0 if slot == 0 else -1.0) * float(DirData.contact().offset))
+	C.y = P.y
+	for _t in range(5):
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+	S.out.fx.clear()
+	S.out.feed.clear()
+	RenderAnim._fighters.clear()
+	var was: bool = RenderAnim.brawl_aim
+	RenderAnim.brawl_aim = on
+	var res := {"gone": false, "drawn": false, "dist": -1.0, "limb": "", "target": "", "viol": 0, "nan": 0, "hit": -1, "hash": ""}
+	for t in range(130):
+		var i := SimIntent.new()
+		var lt: bool = t >= 8 and t < 40 and (t - 8) % 16 < 3
+		if how == "stick":
+			lt = t >= 8 and t < 11
+		i.light = lt and (t - 8) % 16 == 0
+		i.lightHeld = lt
+		if how == "stick":
+			i.rsStart = t == 33
+			i.rsHeld = t >= 33 and t < 75
+			i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(P.x, C.x) >= 0.0 else SimStrikeRead.LEFT
+			i.rsRelease = t == 75
+			i.rsLevel = 1 if t >= 45 else 0
+		else:
+			var hold: int = 3 if how == "launcher" else 50
+			i.sig = t == 40
+			i.sigHeld = t >= 40 and t < 40 + hold
+			if t == 40:
+				C.stunTicks = 40
+				DirBrawl._s(P, DirBrawl.LC_UNTIL, S.tick + 40)
+		var ij: Array = [SimIntent.new(), SimIntent.new()]
+		ij[slot] = i
+		var ex0 = S.dirS.ex
+		SimCore.step(S, ij)
+		var hit: bool = false
+		for e in S.out.fx:
+			if e.type == "damage" and int(e.attacker) == slot and String(e.kind) != "impact":
+				hit = true
+		RenderAnim.consume(S, S.out.fx)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		var a: AnimFighter = RenderAnim.solve(S, P)
+		var o: AnimFighter = RenderAnim.solve(S, C)
+		for b in range(AnimRig.N):
+			if is_nan(a.q[b].x) or is_nan(a.q[b].w):
+				res.nan += 1
+		res.viol += AnimJoints.violations(a.q, a._rd.shape_key).size()
+		if hit and t > 40 and ex0 != null and S.dirS.ex != ex0:
+			res.gone = true
+			res.hit = t
+			res.drawn = int(a.debug.get("landed_draws", 0)) > 0
+			var limb: String = String(aim.get("limb", ""))
+			var target: String = String(aim.get("target", ""))
+			if limb == "" and not a._rl.is_empty():
+				limb = String(a._rl.limb)
+				if bool(a._rl.side) and limb.contains("_"):
+					limb = limb.substr(0, limb.length() - 1) + ("l" if limb.ends_with("r") else "r")
+				target = String(a._rl.target)
+			res.limb = limb
+			res.target = target
+			var sk: Dictionary = AnimData.sockets.get("limbs", {}).get(limb.get_slice("_", 0), {})
+			if not sk.is_empty() and String(sk.get("mode", "ik")) == "ik":
+				o._full_fk = false
+				var rp: Vector3 = o._region_point(target)
+				var mx: float = (SimWrap.sdx(P.x, C.x) + o.vface * rp.x) * a.vface
+				var surf: float = float(AnimData.sockets.get("regions", {}).get(target, {}).get("surface", 6.5))
+				var h: Vector3 = a.socket(limb)
+				res.dist = Vector2(mx - surf - float(sk.get("end_len", 6.0)) - h.x, (C.y - P.y) + rp.y - h.y).length()
+			break
+	res.hash = str(SimHash.stateHash(S).gameplay)
+	RenderAnim.brawl_aim = was
+	DirData.templatesProfile = profile
+	SimCore.dispose(S)
+	return res
+
+
+func _test_brawl_enders() -> void:
+	AnimData.load_every_wave()
+	var bad: Array = []
+	var seen: Array = []
+	for slot in [0, 1]:
+		for how in ["stick"]:
+			var who: String = "%s %s" % ["P" if slot == 0 else "R", how]
+			var on: Dictionary = _brawl_ender_probe(slot, how, true, {})
+			var off: Dictionary = _brawl_ender_probe(slot, how, false, on)
+			if not bool(on.gone):
+				bad.append("%s: the staging no longer ends the brawl on its hit" % who)
+				continue
+			if String(on.hash) != String(off.hash):
+				bad.append("%s: the sim differs with the fix on (%s against %s)" % [who, on.hash, off.hash])
+			seen.append("%s: %s to his %s, %.0f from him (was %.0f)" % [who, on.limb, on.target, float(on.dist), float(off.dist)])
+			if not bool(on.drawn):
+				bad.append("%s: the contact was not drawn on the damage tick" % who)
+			if float(on.dist) >= 0.0 and float(on.dist) > 12.0 and float(on.dist) > 0.5 * float(off.dist):
+				bad.append("%s: the %s is %.1f from the rival on the damage tick (%.1f without the fix)" % [who, on.limb, float(on.dist), float(off.dist)])
+			if int(on.nan) > 0 or int(on.viol) > int(off.viol):
+				bad.append("%s: nan %d, joints past a limit %d (without it %d)" % [who, int(on.nan), int(on.viol), int(off.viol)])
+	_expect(bad.is_empty(), "a brawl's enders: the contact is drawn on the damage tick and the striking limb is on the rival, the sim unmoved: %s" % str(bad))
+	print("brawl enders: %s" % " | ".join(seen))
+
+
 func _test_brawl_charge() -> void:
 	AnimData.load_every_wave()
+	var aim_was: bool = RenderAnim.brawl_aim
+	RenderAnim.brawl_aim = false   # this row reads the pose as authored; the aim at the rival is _test_brawl_enders'
 	var bad: Array = []
 	var seen: Array = []
 	for slot in [0, 1]:
@@ -3726,6 +3844,7 @@ func _test_brawl_charge() -> void:
 				bad.append("%s: on the damage tick the hands are %.1f from the contact (%.1f without the fix)" % [who, hit_on, hit_off])
 	_expect(bad.is_empty(), "the brawl's charged stick: the charged chamber while held, the contact on the damage tick, and the sim unmoved: %s" % str(bad))
 	print("brawl charge: %s" % " | ".join(seen))
+	RenderAnim.brawl_aim = aim_was
 
 
 func _test_press_ack() -> void:
@@ -8579,6 +8698,7 @@ func _run() -> void:
 	_test_snap_poses()
 	_test_charge_plant()
 	_test_brawl_charge()
+	_test_brawl_enders()
 	_test_stick_pre()
 	_test_lunge_crouch()
 	_test_locomotion()

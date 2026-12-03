@@ -24,6 +24,10 @@ While the right stick is held in a brawl the beat on screen is the **quick** pie
 
 **No timing change is asked of Encounter.** A one-tick release is what the player pressed for.
 
+## 3. Follow-up: the landed contact aimed at the rival
+
+The contact drawn after the exchange has ended was the pose as authored, so on the toward blow the hand sat high, by the rival's head. It now goes through the same contact solve as a strike in an exchange, with the point **latched where he was hit** (he is sent from there). Row `_test_brawl_enders`: the striking hand is 1 unit from him on the damage tick (21 to 22 without it). `--no-brawl-aim` turns it off.
+
 ## Measured (anim_check, `_test_brawl_charge`)
 
 Distance between the two hands as drawn and as the pose has them, in rig units; "was" is with `--no-brawl-charge`.
