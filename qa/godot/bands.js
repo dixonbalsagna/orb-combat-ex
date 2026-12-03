@@ -349,7 +349,7 @@ function evaluate(A, { scale = 'testbed', cap = 900 } = {}) {   // cap is the ma
   // settlements under 10 buildings left out: the median match 15% or less, no match over 30%. The pooled share and tiers 3 and 4 are reported.
   {
     const ph = D ? D.filter(r => r.placesHit && r.placesHit.n > 0) : [];
-    const what = 'The hardest-hit settlement's buildings fallen at tiers 1 and 2, a match: median 15% or less, none over 30% (settlements of 10 buildings or more)';
+    const what = 'Buildings fallen at tiers 1 and 2 in the hardest-hit settlement of each match: median 15% or less, none over 30% (settlements of 10 buildings or more)';
     if (!ph.length) R.pending('15.places.low', '§15', what, 'records without places reached (made before 2026-12-03)');
     else {
       const share = ks => mean(ph.map(r => sum(ks.map(k => r.placesHit.falls[k])) / r.placesHit.n));
