@@ -1429,11 +1429,11 @@ Mark column: **keep**, **rewrite** (Narrative drafts), or **cut**. A flag in the
 | 904 | Sound tags on lines | `options:options.captions.label` | |
 | 905 | Bracketed sound tags such as [wince] on spoken lines. | `options:options.captions.help` | |
 | 906 | Latched charge | `options:options.latch_charge.label` | |
-| 907 | A tap on Medium or Heavy starts its wind-up and the next press lets it go, for when holding a button is hard. Off: hold to charge. | `options:options.latch_charge.help` | |
+| 907 | A tap on a button that charges starts that blow's wind-up and the next press lets it go, for when holding a button is hard. Off: hold to charge. | `options:options.latch_charge.help` | |
 | 908 | Latched charge, player 2 | `options:options.latch_charge_p2.label` | |
 | 909 | The same for player two when two people play. Player one's is the one above. | `options:options.latch_charge_p2.help` | |
 | 910 | Charges off | `options:options.charges_off.label` | |
-| 911 | Every press is a tap: Medium and Heavy throw as soon as their wind-up ends, and holding does not charge. Off: hold to charge. | `options:options.charges_off.help` | |
+| 911 | Every press is a tap: a button that charges throws as soon as its wind-up ends, and holding does not charge. Off: hold to charge. | `options:options.charges_off.help` | |
 | 912 | Charges off, player 2 | `options:options.charges_off_p2.label` | |
 | 913 | The same for player two when two people play. Player one's is the one above. | `options:options.charges_off_p2.help` | |
 

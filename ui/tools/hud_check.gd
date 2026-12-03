@@ -7529,7 +7529,7 @@ func _three_strength_rules() -> void:
 	var keys_off := PackedStringArray()
 	for r in UiSettings.rows():
 		keys_off.append(str(r["key"]))
-	_ok(not keys_off.has("latch_charge") and not keys_off.has("charges_off") and labels_of.call(0, "arena") == before, "three strengths: with the flag off the rows are gone and the legend is as it was")
+	_ok(keys_off.has("latch_charge") and keys_off.has("charges_off") and labels_of.call(0, "arena") == before, "three strengths: with the flag off the two rows are still listed (a held button charges in this build too; G20 row C8) and the legend is as it was")
 	layer.queue_free()
 	hud.queue_free()
 	await process_frame

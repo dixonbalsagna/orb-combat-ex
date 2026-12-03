@@ -35,7 +35,7 @@ static func data() -> Dictionary:
 ## Options with no row in the browser (it has its own full screen): the window row. `web_forced` is a test's stand-in for the web feature tag; the game never sets it.
 const WEB_HIDDEN := ["window_mode"]
 static var web_forced: bool = false
-const HIDE_UNTIL := {"latch_charge": "three_strengths", "latch_charge_p2": "three_strengths", "charges_off": "three_strengths", "charges_off_p2": "three_strengths", "reduce_flashing": "reduce_flashing", "planet_map": "planet_map", "world_turning": "swing", "camera_split_line": "split_line_choice", "brace_style": "brace_live", "brace_style_p2": "brace_live", "unlock_all": "cosmetics", "show_recipe": "recipe_live", "info_flashes": "hiding", "transform_style": "forms_live", "transform_style_p2": "forms_live", "keep_hints": "tutorial_live"}
+const HIDE_UNTIL := {"reduce_flashing": "reduce_flashing", "planet_map": "planet_map", "world_turning": "swing", "camera_split_line": "split_line_choice", "brace_style": "brace_live", "brace_style_p2": "brace_live", "unlock_all": "cosmetics", "show_recipe": "recipe_live", "info_flashes": "hiding", "transform_style": "forms_live", "transform_style_p2": "forms_live", "keep_hints": "tutorial_live"}
 ## Rows for what a feature stops the HUD drawing: minimal_hud draws no damage ring, no beat ring and no planet strip, so their settings are not listed while it is on, and are back when it is off.
 const HIDE_WHILE := {"crown_always": "minimal_hud", "thickness": "minimal_hud", "brink_cue": "minimal_hud", "beat_ring": "minimal_hud", "region_label": "minimal_hud"}
 ## The touch controls' rows: listed only while the player is on touch (a phone, or a PC's touch screen once it has been touched). The HUD sets `touch_in_use` as Settings opens, so a change of
