@@ -92,6 +92,19 @@ A fix must keep Orb's rules: no dissolves, fades, slow wipes, full-screen blur o
 
 **What this adds up to:** no set of parked fixes is known to pass. S, D and L look fixable. F is 16 of 28 stretches, and **neither parked camera lever reaches most of it** (Camera, 2026-12-02): the nearest is option 0, not built. Calmer windows were tried and did not do it (Rendering, d346c3e9).
 
+## Camera's calmer layout, read in full
+
+`reduced-layout-calm` (e9100ace + grant da240591, switch on), Reduce flashing, on the 913f3587 code, full clips, both sizes. For kind D (the divider and the cut-in).
+
+| Clip | main 913f3587 | with it | |
+| :--- | :--- | :--- | :--- |
+| signaturedummy RIVAL | 3/4/2, over | **2.5/3/3 PASS** | the first clip a camera change turns to pass |
+| ai-RIVAL-36 | not read on this code yet (704a169f: 3/4/2.5) | 3/3/3, over | one stretch left, 1735-1790 |
+| rushcity | 4/4/3, over | 4/4/3.5, over | no gain: its stretches are free flight (F) |
+| ai-9 | 4.5/4.5/4, over | 4.5/4.5/4, over | no gain: F and S |
+
+It is worth landing for D (look gate permitting). It does nothing for F.
+
 ## Order of work
 
 1. **Tools, running now:** on 913f3587, the 10 camera-driven clips, then the 8 not read. About 5 to 6 hours of capture, one at a time.
