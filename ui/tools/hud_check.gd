@@ -147,6 +147,7 @@ func _run() -> void:
 	await _acc_rules()
 	await _legend_clear_rules()
 	await _answer_alert_rules()
+	await _answer_alert_split_rules()
 	await _brink_read_rules()
 	await _versus_flow_rules()
 	_first_press_words_rules()
@@ -488,6 +489,134 @@ func _legend_clear_rules() -> void:
 
 
 # --- The beam answer alert (docs/ui/beam-answer-alert.md): cues, settings, sets, the line and the caption, behind the feature answer_alert ---------------------------
+
+func _answer_alert_split_rules() -> void:
+	# Each player keeps their own alert, and an end closes the one it names (docs/ui/beam-answer-alert.md: one mark per half).
+	var hub := _hub()
+	hub.consume({"type": "cue", "kind": "beam_window", "text": "start", "actor": 1, "target": 0, "n": 90, "k": 1})
+	hub.consume({"type": "cue", "kind": "beam_window", "text": "start", "actor": 0, "target": 1, "n": 60, "k": 1})
+	var two: bool = int(hub.alert.get("target", -1)) == 1 and int(hub.alert_other.get("target", -1)) == 0
+	hub.consume({"type": "cue", "kind": "beam_window", "text": "end", "actor": 1, "target": 0})
+	var named: bool = hub.alert_other.has("end_t") and not hub.alert.has("end_t")
+	for i in range(10):
+		hub.advance(1.0 / 60.0)
+	var kept: bool = hub.alert_other.is_empty() and int(hub.alert.get("target", -1)) == 1
+	hub.consume({"type": "cue", "kind": "beam_window", "text": "start", "actor": 1, "target": 0, "n": 300, "k": 1})
+	hub.consume({"type": "cue", "kind": "beam_window", "text": "end", "actor": 1, "target": 0})
+	for i in range(10):
+		hub.advance(1.0 / 60.0)
+	var promoted: bool = int(hub.alert.get("target", -1)) == 1 and hub.alert_other.is_empty()
+	_ok(two and named and kept and promoted, "beam alert split: each player has their own alert, an end closes the one it names, and the other stays")
+	# Placement: line and caption wholly in the target's half, for dividers upright, leaning, narrow-sharing and flat, at every size.
+	var bad := PackedStringArray()
+	var touching := 0
+	var covered := 0
+	var tried := 0
+	var no_line := 0
+	var no_cap := 0
+	var eff := {"edge": "always", "edge_width": "medium", "caption": true, "caption_size": "medium", "caption_pos": "side"}
+	for sz in [Vector2(1000, 600), Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(3840, 2160)]:
+		var lay := UiLayout.new()
+		lay.compute(sz, false)
+		for cut in [[Vector2(0.5, 0.5), Vector2(1, 0)], [Vector2(0.5, 0.5), Vector2(0.95, -0.3)], [Vector2(0.5, 0.5), Vector2(0.9, 0.44)], [Vector2(0.3, 0.5), Vector2(1, 0)], [Vector2(0.7, 0.5), Vector2(1, 0)], [Vector2(0.5, 0.5), Vector2(0, 1)], [Vector2(0.5, 0.5), Vector2(0.4, -0.92)]]:
+			var sp := {"sep": 1.0, "fade": 1.0, "gap": 6.0 * lay.s, "c": sz * (cut[0] as Vector2), "n": (cut[1] as Vector2).normalized()}
+			for slot in [0, 1]:
+				var into: Vector2 = (sp["n"] as Vector2) * (1.0 if slot == 1 else -1.0)
+				for dir in [-1, 1]:
+					for pos_kind in ["side", "bottom"]:
+						for cs in ["small", "medium", "large"]:
+							var e: Dictionary = eff.duplicate()
+							e["caption_pos"] = pos_kind
+							e["caption_size"] = cs
+							var fs: int = UiText.px(18.0 * float(UiAnswerAlert.CAPTION_SCALE[cs]), lay.s)
+							var sc1: float = float(UiAnswerAlert.CAPTION_SCALE[cs])
+							var w: float = UiText.width(UiData.t("prompt.alert_incoming"), fs)
+							var row: float = UiText.width(UiData.t("prompt.alert_fire_back"), fs) + UiText.width(UiData.t("prompt.alert_dodge"), fs) + 3.0 * maxf(20.0 * lay.s * sc1, 16.0) * 1.4 + 28.0 * lay.s * sc1   # two answers with three button marks (RB, the stick, LT)
+							tried += 1
+							var lq: PackedVector2Array = UiAnswerAlert.split_line_shape(lay, dir, sz.y * 0.5, e, sp, slot)
+							var cr: Rect2 = UiAnswerAlert.split_caption_rect(lay, dir, sz.y * 0.5, e, w, row, sp, slot)
+							if cr.size.x <= 0.0 and cs != "small":
+								e["caption_size"] = "small"
+								var fs2: int = UiText.px(18.0 * float(UiAnswerAlert.CAPTION_SCALE["small"]), lay.s)
+								var sc2: float = float(UiAnswerAlert.CAPTION_SCALE["small"])
+								var row2: float = UiText.width(UiData.t("prompt.alert_fire_back"), fs2) + UiText.width(UiData.t("prompt.alert_dodge"), fs2) + 3.0 * maxf(20.0 * lay.s * sc2, 16.0) * 1.4 + 28.0 * lay.s * sc2
+								cr = UiAnswerAlert.split_caption_rect(lay, dir, sz.y * 0.5, e, UiText.width(UiData.t("prompt.alert_incoming"), fs2), row2, sp, slot)
+							if lq.is_empty():
+								no_line += 1
+							else:
+								for p in lq:
+									if (p - (sp["c"] as Vector2)).dot(into) < float(sp["gap"]) * 0.5 + 4.0 * lay.s - 0.6 or not Rect2(Vector2(-1, -1), sz + Vector2(2, 2)).has_point(p):
+										bad.append("line %s %s p%d" % [str(sz), str(cut), slot])
+										break
+							if cr.size.x <= 0.0:
+								no_cap += 1
+							elif not UiAnswerAlert.in_half(cr, sp, slot, lay.s) or not Rect2(Vector2(-1, -1), sz + Vector2(2, 2)).encloses(cr):
+								bad.append("caption %s %s p%d" % [str(sz), str(cut), slot])
+							# Where the shooter's side is the divider, both ends of the line are against it (it follows the lean), and the box stays clear of the arrow.
+							if not lq.is_empty() and absf(into.x) >= absf(into.y) and int(signf(-into.x)) == dir:
+								for pair in [[lq[0], lq[1]], [lq[3], lq[2]]]:
+									var near: float = minf((pair[0] - (sp["c"] as Vector2)).dot(into), (pair[1] - (sp["c"] as Vector2)).dot(into))
+									if near > float(sp["gap"]) * 0.5 + 4.0 * lay.s + 1.5:
+										touching += 1
+							if not lq.is_empty() and cr.size.x > 0.0 and pos_kind == "side":
+								var lw: float = lq[1].x - lq[0].x
+								var my: float = (lq[0].y + lq[3].y) * 0.5
+								var base_x: float = (lq[1].x + lq[2].x) * 0.5 if dir < 0 else (lq[0].x + lq[3].x) * 0.5
+								var alen: float = lw * 2.2 + 8.0 * lay.s
+								var abox := Rect2(base_x if dir < 0 else base_x - alen, my - alen * 0.6, alen, alen * 1.2)
+								if cr.intersects(abox):
+									covered += 1
+	_ok(bad.is_empty() and no_line == 0 and no_cap == 0 and touching == 0 and covered == 0, "beam alert split: %d placements, every line and caption inside its player's half and on screen, the line along the divider on the divider's side, the box clear of its arrow (out %d %s; no line %d; no caption %d; away %d; arrow covered %d)" % [tried, bad.size(), str(bad.slice(0, 3)), no_line, no_cap, touching, covered])
+	# In the HUD: two people in a split see one mark each; one camera shows the newest alone, as before; a solo shot counts as one camera.
+	UiData.set_feature("answer_alert", true)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = false
+	hud.set_option("alert_preset", "full")
+	hud.set_option("alert_preset_p2", "full")
+	var spot := [Vector2(300, 400), Vector2(980, 380)]
+	hud.anchor_fn = func(slot: int) -> Dictionary:
+		return {"pos": spot[slot], "h": 60.0, "visible": true}
+	var rec := {"sep": 1.0, "c": Vector2(640.0, 360.0), "n": Vector2(1.0, 0.0), "gap": 6.0, "fade": 1.0, "sigma": 1, "pointer": "split",
+		"ring": {"angle_A": 1.0, "angle_B": 2.0, "sigma": 1, "arc_A": 0.3, "arc_B": 0.3, "swing": 0.0, "sep": 1.0}}
+	var cur := [rec]
+	hud.split_fn = func() -> Dictionary: return cur[0]
+	var run := func(n: int) -> void:
+		for i in range(n):
+			hud.advance(1.0 / 60.0)
+			await process_frame
+	hud.hub.consume({"type": "cue", "kind": "beam_window", "text": "start", "actor": 1, "target": 0, "n": 600, "k": 1})
+	hud.hub.consume({"type": "cue", "kind": "beam_window", "text": "start", "actor": 0, "target": 1, "n": 600, "k": 1})
+	await run.call(4)
+	var marks: Array = hud._alert_marks
+	var sides := {}
+	for mk in marks:
+		sides[int(mk["a"]["target"])] = [int(mk["d"]["dir"]), bool(mk["d"]["off"])]
+	var split_two: bool = marks.size() == 2 and sides.get(0) == [1, true] and sides.get(1) == [-1, true] and hud._l_alert.sig != null
+	cur[0] = {}
+	await run.call(3)
+	var one_cam: bool = hud._alert_marks.size() == 1 and int(hud._alert_marks[0]["a"]["target"]) == 1
+	var solo: Dictionary = rec.duplicate()
+	solo["c"] = Vector2(1280.0, 360.0)   # a solo shot: the divider pushed off the screen
+	cur[0] = solo
+	await run.call(3)
+	var solo_one: bool = hud._alert_marks.size() == 1
+	cur[0] = rec
+	hud.hub.model(1).ai = true
+	await run.call(3)
+	var cpu_none: bool = hud._alert_marks.size() == 1 and int(hud._alert_marks[0]["a"]["target"]) == 0
+	UiData.set_feature("answer_alert", false)
+	await run.call(3)
+	var off: bool = hud._l_alert.sig == null and hud._alert_marks.is_empty()
+	_ok(split_two and one_cam and solo_one and cpu_none and off, "beam alert split (hud): one mark a half, each pointing at the other (%s); one camera and a solo shot show the newest alone; the computer's half has none; switched off, nothing (%s %s %s %s %s)" % [str(sides), str(split_two), str(one_cam), str(solo_one), str(cpu_none), str(off)])
+	hud.queue_free()
+	await process_frame
+	UiData.set_feature("answer_alert", null)
+
 
 func _answer_alert_rules() -> void:
 	var hub := _hub()

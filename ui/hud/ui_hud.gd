@@ -300,6 +300,7 @@ var _l_globe: UiLayer
 var _l_alert: UiLayer              # the beam answer alert's edge line and caption (UiAnswerAlert)
 var _alert_d: Dictionary = {}
 var _alert_eff: Dictionary = {}
+var _alert_marks: Array = []   # the alerts drawn this frame: one, or in split screen one a half
 var _alert_applying := false       # a preset is being applied: its rows must not turn it to Custom
 var _pm_state: Dictionary = {}     # the planet map's trail (UiPlanetMap.sample)
 var _pm_feed: Dictionary = {}
@@ -1168,46 +1169,71 @@ func _update_globe() -> void:
 
 ## The beam answer alert (docs/ui/beam-answer-alert.md): the edge line and the caption for the target of a beam that is gathering or has left a hand, behind the feature answer_alert. View only.
 func _update_alert() -> void:
-	var a: Dictionary = hub.alert
-	if not UiData.feature("answer_alert") or a.is_empty() or _lb >= 0.5 or not anchor_fn.is_valid():
+	_alert_marks = []
+	if not UiData.feature("answer_alert") or hub.alert.is_empty() or _lb >= 0.5 or not anchor_fn.is_valid():
 		_l_alert.update_sig(null)
 		return
+	# In split screen each half shows its own player's alert (one each); with one camera, the newest alone, as before.
+	var split: bool = _alert_split()
+	var sigs: Array = []
+	for a in ([hub.alert, hub.alert_other] if split else [hub.alert]):
+		var mk: Dictionary = _alert_mark(a, split)
+		if mk.is_empty():
+			continue
+		_alert_marks.append(mk)
+		sigs.append(UiAnswerAlert.sig(a, mk["eff"], mk["d"], bool(opts["reduced_motion"])) + ([int((_split["c"] as Vector2).x / 4.0), int((_split["c"] as Vector2).y / 4.0), int((_split["n"] as Vector2).angle() * 50.0)] if split else []))
+	if _alert_marks.is_empty():
+		_l_alert.update_sig(null)
+		return
+	_alert_d = _alert_marks[0]["d"]
+	_alert_eff = _alert_marks[0]["eff"]
+	_l_alert.update_sig(sigs[0] if sigs.size() == 1 else sigs)
+
+
+## The two halves are on screen (not a solo shot, where the divider is pushed off the edge).
+func _alert_split() -> bool:
+	return UiSplit.divider_visible(layout, _split, layout.s)
+
+
+## One alert's mark: {a, d, eff}, or {} when this one draws nothing (the computer's, or a kind the player did not ask for).
+func _alert_mark(a: Dictionary, split: bool) -> Dictionary:
+	if a.is_empty():
+		return {}
 	var t: int = int(a["target"])
 	var sh: int = int(a["shooter"])
 	var warn: bool = str(a["phase"]) == "warn"   # a beam from the other fight of a 2v2: no shooter here, no timing
 	if t < 0 or t >= hub.models.size() or (not warn and (sh < 0 or sh >= hub.models.size())) or hub.models[t].ai:
-		_l_alert.update_sig(null)
-		return
+		return {}
 	var eff: Dictionary = UiAnswerAlert.effective(opts, t)
 	if not UiAnswerAlert.wanted(a, eff):
-		_l_alert.update_sig(null)
-		return
+		return {}
+	var d: Dictionary
 	if warn:
 		eff = eff.duplicate()
 		eff["edge_width"] = "thin"   # RL-249: the warning line is thin whatever the player's width
-		_alert_d = UiAnswerAlert.side_hint(str(a.get("side", "")), _anchor(t), layout.vp)
+		d = UiAnswerAlert.side_hint(str(a.get("side", "")), _anchor(t), layout.vp)
 	else:
-		_alert_d = UiAnswerAlert.side(_anchor(t), _anchor(sh), layout.vp, hub.models[sh].left_side)
-	_alert_eff = eff
-	_l_alert.update_sig(UiAnswerAlert.sig(a, eff, _alert_d, bool(opts["reduced_motion"])))
+		d = UiAnswerAlert.side(_anchor(t), _anchor(sh), layout.vp, hub.models[sh].left_side)
+		if split and t < 2:
+			d["dir"] = UiSplit.rival_side(_split, t)   # the side the edge pointer says, as the fighters are on the planet
+			d["off"] = true   # he is in the other half, not in this player's picture
+	return {"a": a, "d": d, "eff": eff}
 
 
 func _paint_alert(ci: CanvasItem) -> void:
-	var a: Dictionary = hub.alert
-	if a.is_empty() or _alert_eff.is_empty():
-		return
-	var t: int = int(a["target"])
-	var sh: int = int(a["shooter"])
-	var warn: bool = str(a["phase"]) == "warn"
-	if t < 0 or t >= hub.models.size() or (not warn and (sh < 0 or sh >= hub.models.size())):
-		return
+	var split: bool = _alert_split()
 	var bodies: Array = []
 	for i in range(mini(2, hub.models.size())):
 		var bb: Rect2 = UiHints.body_box(_anchor(i), layout.vp)
 		if bb.size.x > 0.0:
 			bodies.append(bb)
-	var m: UiFighterModel = hub.models[t]
-	UiAnswerAlert.draw(ci, layout, a, _alert_eff, _alert_d, UiAnswerAlert.outside_col() if warn else hub.models[sh].aura, bodies, bool(opts["reduced_motion"]), UiHints.preset_id(m, _o()), t, m.device)
+	for mk in _alert_marks:
+		var a: Dictionary = mk["a"]
+		var t: int = int(a["target"])
+		var warn: bool = str(a["phase"]) == "warn"
+		var m: UiFighterModel = hub.models[t]
+		UiAnswerAlert.draw(ci, layout, a, mk["eff"], mk["d"], UiAnswerAlert.outside_col() if warn else hub.models[int(a["shooter"])].aura, bodies, bool(opts["reduced_motion"]), UiHints.preset_id(m, _o()), t, m.device,
+			_split if split and t < 2 else {})
 
 
 ## What a player chose for the beam alert, with Reduce flashing's limit applied: the host (VFX for the glint and the air, Audio for the note, Controls for the rumble) reads it for its own family.

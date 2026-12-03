@@ -74,6 +74,7 @@ var banner: Dictionary = {}      # {text, col, dur, age} or empty
 var struggle: Dictionary = {}    # the finisher struggle on the brink fighter: {actor, beats, half, resolve, t, res, end_t, last}
 var telegraph: Dictionary = {}   # the finisher's kind while it winds up: {actor, target, kind, age, end}; the read that answers it is a stance
 var alert: Dictionary = {}       # the beam answer alert (Encounter's beam_charge and beam_window cues, docs/ui/beam-answer-alert.md): {phase "charge" or "window", shooter, target, level, dur (seconds, hand to arrival), dodge_from (ticks before arrival the dodge opens), age}
+var alert_other: Dictionary = {}   # the same for the other player while `alert` is theirs-not-this-one: in split screen each half shows its own (Accessibility: one mark per half); the newest is `alert`
 var tug: Dictionary = {}         # the beam struggle (Encounter's beam_struggle, beam_pulse, beam_surge, beam_stray and beam_end cues, and Clash.mid): {a, d, end_n, k, pulse_t, age, mid (0 at a's hands to 1 at d's, -1 unknown), marks: [{slot, kind, age}], end, end_t}
 const TUG_MARK_LIFE := 0.45      # seconds a surge or a stray mark stays at the meeting point
 ## The cue caption (the accessibility option edge_captions): {text, left} where `left` is seconds, or -1 until the cue ends. The HUD draws it only when the option is on.
@@ -144,6 +145,7 @@ func reset() -> void:
 	hint = {}
 	tug = {}
 	alert = {}
+	alert_other = {}
 	sounds.reset()
 	beats = {}
 	match_over = false
@@ -1052,8 +1054,13 @@ const ALERT_RAMP := 6.0 / 60.0   # RL-227: the screen-edge line ramps in and out
 func _on_alert_cue(kind: String, d: Dictionary) -> void:
 	var start: bool = str(d.get("text", "start")).to_lower() != "end"
 	if not start:
-		if (kind == "beam_window" or str(alert.get("phase", "")) == "charge") and not alert.is_empty():
-			alert["end_t"] = 0.0   # the window closed (the front arrived or it was answered), or the gathering stopped: the caption goes at once, the edge line ramps out over ALERT_RAMP (Legal's RL-227)
+		# The end closes the alert of the player it names: with two alerts up (one each), the other one stays.
+		var who: int = int(d.get("target", -1))
+		var e: Dictionary = alert
+		if who >= 0 and not alert.is_empty() and int(alert["target"]) != who:
+			e = alert_other if not alert_other.is_empty() and int(alert_other["target"]) == who else {}
+		if (kind == "beam_window" or str(e.get("phase", "")) == "charge") and not e.is_empty():
+			e["end_t"] = 0.0   # the window closed (the front arrived or it was answered), or the gathering stopped: the caption goes at once, the edge line ramps out over ALERT_RAMP (Legal's RL-227)
 		return
 	if kind == "beam_window" and UiData.feature("beam_teach"):
 		var shooter: UiFighterModel = model(int(d.get("actor", 0)))
@@ -1063,7 +1070,12 @@ func _on_alert_cue(kind: String, d: Dictionary) -> void:
 		elif shooter != null and shooter.ai and target != null and not target.ai and not UiPrefs.get_bool("taught_fire_back"):
 			_teach(target, str(line_for.call(target, "prompt.teach_fire_back")) if line_for.is_valid() else UiData.t("prompt.teach_fire_back"), ["mode", "strike"], 4.0)   # the computer's first beam teaches the answer, once
 			UiPrefs.set_bool("taught_fire_back", true)
-	alert = {"phase": "window" if kind == "beam_window" else "charge", "shooter": int(d.get("actor", 0)), "target": int(d.get("target", 1)), "level": int(d.get("k", 1)),
+	var tg: int = int(d.get("target", 1))
+	if not alert.is_empty() and int(alert["target"]) != tg:
+		alert_other = alert   # the other player's warning stays theirs
+	elif not alert_other.is_empty() and int(alert_other["target"]) == tg:
+		alert_other = {}
+	alert = {"phase": "window" if kind == "beam_window" else "charge", "shooter": int(d.get("actor", 0)), "target": tg, "level": int(d.get("k", 1)),
 		"dur": maxf(float(d.get("n", 30)), 1.0) / 60.0, "dodge_from": int(d.get("amount", ALERT_DODGE_FROM)) if float(d.get("amount", 0.0)) > 0.0 else ALERT_DODGE_FROM, "age": 0.0}
 
 
@@ -1551,6 +1563,23 @@ func card_alpha(c: Card) -> float:
 	return a
 
 
+## One beam alert, a step older: {} once it is over.
+func _age_alert(a: Dictionary, sdt: float) -> Dictionary:
+	if a.is_empty():
+		return a
+	a["age"] = float(a["age"]) + sdt
+	if a.has("end_t"):
+		a["end_t"] = float(a["end_t"]) + sdt
+		if float(a["end_t"]) >= ALERT_RAMP:
+			return {}
+	elif str(a["phase"]) == "warn":
+		if float(a["age"]) >= float(a["until"]):
+			a["end_t"] = 0.0   # a beam from the other fight has no end cue: the hold is up, and the line ramps out over ALERT_RAMP
+	elif float(a["age"]) > (float(a["dur"]) + 0.5 if str(a["phase"]) == "window" else 6.0):
+		return {}   # an end cue that never came: the alert does not stay drawn
+	return a
+
+
 # --- Time ---------------------------------------------------------------------------------------------------------
 
 func advance(dt: float) -> void:
@@ -1591,17 +1620,11 @@ func advance(dt: float) -> void:
 			hint = {}
 		elif str(hint["id"]) == "launch" and float(hint["age"]) > 6.0:
 			hint = {}   # the launch hint is shown once and goes by itself
-	if not alert.is_empty():
-		alert["age"] = float(alert["age"]) + sdt
-		if alert.has("end_t"):
-			alert["end_t"] = float(alert["end_t"]) + sdt
-			if float(alert["end_t"]) >= ALERT_RAMP:
-				alert = {}
-		elif str(alert["phase"]) == "warn":
-			if float(alert["age"]) >= float(alert["until"]):
-				alert["end_t"] = 0.0   # a beam from the other fight has no end cue: the hold is up, and the line ramps out over ALERT_RAMP
-		elif float(alert["age"]) > (float(alert["dur"]) + 0.5 if str(alert["phase"]) == "window" else 6.0):
-			alert = {}   # an end cue that never came: the alert does not stay drawn
+	alert = _age_alert(alert, sdt)
+	alert_other = _age_alert(alert_other, sdt)
+	if alert.is_empty() and not alert_other.is_empty():
+		alert = alert_other
+		alert_other = {}
 	if not tug.is_empty():
 		tug["age"] = float(tug["age"]) + sdt
 		tug["pulse_t"] = float(tug["pulse_t"]) + sdt

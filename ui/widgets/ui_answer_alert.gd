@@ -151,8 +151,137 @@ static func sig(alert: Dictionary, eff: Dictionary, d: Dictionary, reduced: bool
 	return [str(alert["phase"]), int(d["dir"]), int(run_frac(alert, reduced) * 20.0), dodge_open(alert), bool(d["off"]), str(eff.get("edge")), str(eff.get("edge_width")), bool(eff.get("caption")), str(eff.get("caption_size")), str(eff.get("caption_pos")), int(float(d["y"]) / 4.0), reduced, int(line_alpha(alert) * 6.0), alert.has("end_t")]
 
 
+## --- Split screen: a mark stays inside its own player's half (Accessibility: one mark per half; docs/accessibility/beam-alert-review.md) ---
+## `sp` is Camera's split record (UiSplit). The half of slot 0 is the -n side of the divider, slot 1's the +n side. With no split record (one camera) none of this runs.
+
+## The direction into this player's half, and how far from the divider's line a mark must stay.
+static func _into(sp: Dictionary, slot: int) -> Vector2:
+	var n: Vector2 = (sp["n"] as Vector2).normalized()
+	return n if slot == 1 else -n
+
+
+static func _clear_of_divider(sp: Dictionary, s: float) -> float:
+	return float(sp.get("gap", 0.0)) * 0.5 + 4.0 * s
+
+
+## The whole rectangle is in this player's half (and clear of the divider).
+static func in_half(r: Rect2, sp: Dictionary, slot: int, s: float) -> bool:
+	var into: Vector2 = _into(sp, slot)
+	var c: Vector2 = sp["c"]
+	var m: float = _clear_of_divider(sp, s) - 0.5
+	for p in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+		if (p - c).dot(into) < m:
+			return false
+	return true
+
+
+## Move a rectangle into this player's half: across when the halves are left and right, up or down when they are one above the other. Rect2() when it cannot fit there on the screen.
+static func into_half(r: Rect2, sp: Dictionary, slot: int, lay: UiLayout) -> Rect2:
+	var into: Vector2 = _into(sp, slot)
+	var c: Vector2 = sp["c"]
+	var m: float = _clear_of_divider(sp, lay.s)
+	var out: Rect2 = r
+	if absf(into.x) >= absf(into.y):
+		# the nearest x the divider allows at both the rectangle's top and bottom
+		var x_top: float = c.x + (m - (r.position.y - c.y) * into.y) / into.x
+		var x_bot: float = c.x + (m - (r.end.y - c.y) * into.y) / into.x
+		if into.x > 0.0:
+			out.position.x = maxf(r.position.x, maxf(x_top, x_bot))
+		else:
+			out.position.x = minf(r.position.x, minf(x_top, x_bot) - r.size.x)
+	else:
+		var y_l: float = c.y + (m - (r.position.x - c.x) * into.x) / into.y
+		var y_r: float = c.y + (m - (r.end.x - c.x) * into.x) / into.y
+		if into.y > 0.0:
+			out.position.y = maxf(r.position.y, maxf(y_l, y_r))
+		else:
+			out.position.y = minf(r.position.y, minf(y_l, y_r) - r.size.y)
+	if out.position.x < -0.5 or out.position.y < -0.5 or out.end.x > lay.vp.x + 0.5 or out.end.y > lay.vp.y + 0.5 or not in_half(out, sp, slot, lay.s):
+		return Rect2()
+	return out
+
+
+## The edge line in split screen: at the edge of this player's own half on the shooter's side. Against the divider it follows the divider's lean; where the shooter's side is the screen's edge, or the halves are one above the
+## other, it stands upright at that edge, shorter when a half is low. Four corners (top left, top right, bottom right, bottom left), or none when it cannot fit.
+static func split_line_shape(lay: UiLayout, dir: int, y: float, eff: Dictionary, sp: Dictionary, slot: int) -> PackedVector2Array:
+	var base: Rect2 = line_rect(lay, dir, y, eff)
+	var into: Vector2 = _into(sp, slot)
+	var c: Vector2 = sp["c"]
+	var m: float = _clear_of_divider(sp, lay.s)
+	var w: float = base.size.x
+	var upright: bool = absf(into.x) >= absf(into.y)
+	for k in [1.0, 0.7, 0.45, 0.25]:
+		var r := Rect2(base.position.x, base.get_center().y - base.size.y * k * 0.5, w, base.size.y * k)
+		if upright and int(signf(-into.x)) == dir:
+			var xs: Array = []
+			for yy in [r.position.y, r.end.y]:
+				var xd: float = c.x + (m - (yy - c.y) * into.y) / into.x
+				xs.append(xd - w if into.x < 0.0 else xd)
+			if minf(float(xs[0]), float(xs[1])) >= -0.5 and maxf(float(xs[0]), float(xs[1])) + w <= lay.vp.x + 0.5:
+				return PackedVector2Array([Vector2(xs[0], r.position.y), Vector2(float(xs[0]) + w, r.position.y), Vector2(float(xs[1]) + w, r.end.y), Vector2(xs[1], r.end.y)])
+		var placed: Rect2 = into_half(r, sp, slot, lay)
+		if placed.size.x > 0.0:
+			return PackedVector2Array([placed.position, Vector2(placed.end.x, placed.position.y), placed.end, Vector2(placed.position.x, placed.end.y)])
+	return PackedVector2Array()
+
+
+## The strip's x on one of its long sides at a height (side 0 the left, 1 the right).
+static func _strip_x(q: PackedVector2Array, side: int, y: float) -> float:
+	var top: Vector2 = q[0] if side == 0 else q[1]
+	var bot: Vector2 = q[3] if side == 0 else q[2]
+	return lerpf(top.x, bot.x, (y - top.y) / maxf(bot.y - top.y, 0.001))
+
+
+## Whether the strip meets a body (looked at in slices, so a leaning line does not claim the whole box around it).
+static func _strip_meets(q: PackedVector2Array, bodies: Array) -> bool:
+	for i in range(6):
+		var ya: float = lerpf(q[0].y, q[3].y, i / 6.0)
+		var yb: float = lerpf(q[0].y, q[3].y, (i + 1) / 6.0)
+		var x0: float = minf(_strip_x(q, 0, ya), _strip_x(q, 0, yb))
+		var x1: float = maxf(_strip_x(q, 1, ya), _strip_x(q, 1, yb))
+		if _meets(Rect2(x0, ya, x1 - x0, yb - ya), bodies):
+			return true
+	return false
+
+
+## How far the arrow reaches in from the line.
+static func _arrow_len(line_w: float, s: float) -> float:
+	return line_w * 2.2 + 8.0 * s
+
+
+## The caption in split screen: beside the line (or centred in this half for the bottom place), wholly in this half. Rect2() when it cannot fit.
+static func split_caption_rect(lay: UiLayout, dir: int, y: float, eff: Dictionary, label_w: float, glyph_row_w: float, sp: Dictionary, slot: int) -> Rect2:
+	var r: Rect2 = caption_rect(lay, dir, y, eff, label_w, glyph_row_w)
+	if str(eff.get("caption_pos", "side")) == "bottom":
+		var into: Vector2 = _into(sp, slot)
+		var c: Vector2 = sp["c"]
+		if absf(into.x) >= absf(into.y):
+			var edge: float = c.x - (r.get_center().y - c.y) * into.y / into.x   # the divider's x at the caption's row
+			r.position.x = ((edge + lay.vp.x) * 0.5 if into.x > 0.0 else edge * 0.5) - r.size.x * 0.5
+	else:
+		var q: PackedVector2Array = split_line_shape(lay, dir, y, eff, sp, slot)
+		if not q.is_empty() and dir != 0:
+			var gap: float = _arrow_len(q[1].x - q[0].x, lay.s) + 6.0 * lay.s   # clear of the arrow
+			var my: float = r.get_center().y
+			r.position.x = _strip_x(q, 1, my) + gap if dir < 0 else _strip_x(q, 0, my) - gap - r.size.x
+	r.position.x = clampf(r.position.x, lay.safe.position.x, maxf(lay.safe.position.x, lay.safe.end.x - r.size.x))
+	var out: Rect2 = into_half(r, sp, slot, lay)
+	if str(eff.get("caption_pos", "side")) != "bottom" and dir != 0:
+		# A half too narrow for the box beside the line puts it at the half's bottom place, never over the arrow.
+		var q2: PackedVector2Array = split_line_shape(lay, dir, y, eff, sp, slot)
+		if not q2.is_empty() and out.size.x > 0.0:
+			var my2: float = (q2[0].y + q2[3].y) * 0.5
+			var alen: float = _arrow_len(q2[1].x - q2[0].x, lay.s)
+			var bx: float = _strip_x(q2, 1 if dir < 0 else 0, my2)
+			if out.intersects(Rect2(bx if dir < 0 else bx - alen, my2 - alen * 0.6, alen, alen * 1.2)):
+				var low: Dictionary = eff.duplicate()
+				low["caption_pos"] = "bottom"
+				return split_caption_rect(lay, dir, y, low, label_w, glyph_row_w, sp, slot)
+	return out
+
+
 ## Draw the line and the caption for a target. `bodies` are the fighters' torso boxes (UiHints.body_box): a mark that would meet one is not drawn.
-static func draw(ci: CanvasItem, lay: UiLayout, alert: Dictionary, eff: Dictionary, d: Dictionary, shooter_col: Color, bodies: Array, reduced: bool, preset: String, slot: int, device: String) -> void:
+static func draw(ci: CanvasItem, lay: UiLayout, alert: Dictionary, eff: Dictionary, d: Dictionary, shooter_col: Color, bodies: Array, reduced: bool, preset: String, slot: int, device: String, split: Dictionary = {}) -> void:
 	var dir: int = int(d["dir"])
 	var edge_mode: String = str(eff.get("edge", "offscreen"))
 	var show_line: bool = edge_mode == "always" or (edge_mode == "offscreen" and bool(d["off"]))
@@ -160,6 +289,9 @@ static func draw(ci: CanvasItem, lay: UiLayout, alert: Dictionary, eff: Dictiona
 	if show_line and la > 0.0:
 		shooter_col = Color(safe_colour(shooter_col), la)
 		for dd in ([-1, 1] if dir == 0 else [dir]):   # dir 0 (a beam from the other fight with no side said): the line on both edges, and no arrow
+			if not split.is_empty():
+				_draw_split_line(ci, lay, split_line_shape(lay, dd, float(d["y"]), eff, split, slot), dd, dir != 0, shooter_col, la, bodies)
+				continue
 			var lr: Rect2 = line_rect(lay, dd, float(d["y"]), eff)
 			if _meets(lr, bodies):
 				continue
@@ -197,8 +329,15 @@ static func draw(ci: CanvasItem, lay: UiLayout, alert: Dictionary, eff: Dictiona
 			sw += UiGlyphs.width_spec(sp, gh) + gh * 0.08
 		rows.append({"a": a, "specs": specs, "sw": sw})
 		row_w += sw + UiText.width(str(a["word"]), fs) + 14.0 * lay.s * sc
-	var cr: Rect2 = caption_rect(lay, dir, float(d["y"]), eff, title_w, row_w)
-	if _meets(cr, bodies):
+	var cr: Rect2 = caption_rect(lay, dir, float(d["y"]), eff, title_w, row_w) if split.is_empty() else split_caption_rect(lay, dir, float(d["y"]), eff, title_w, row_w, split, slot)
+	if cr.size.x <= 0.0 and str(eff.get("caption_size", "medium")) != "small":
+		# A half too narrow for the chosen size takes the small caption rather than none.
+		var small: Dictionary = eff.duplicate()
+		small["caption_size"] = "small"
+		small["edge"] = "off"   # the line is drawn already
+		draw(ci, lay, alert, small, d, shooter_col, bodies, reduced, preset, slot, device, split)
+		return
+	if cr.size.x <= 0.0 or _meets(cr, bodies):
 		return
 	var pad: float = 10.0 * lay.s * sc
 	UiIcons.rrect(ci, cr, 8.0 * lay.s, Color(UiLook.col(UiLook.SCRIM), 0.92), Color(UiLook.col(UiLook.EDGE), 0.9), 2.0)   # a solid backing plate, so it reads on any sky
@@ -222,6 +361,25 @@ static func draw(ci: CanvasItem, lay: UiLayout, alert: Dictionary, eff: Dictiona
 		var zone: float = clampf(float(alert["dodge_from"]) / 60.0 / maxf(float(alert["dur"]), 0.001), 0.0, 1.0)
 		var nx: float = bar.position.x + bar.size.x * zone
 		ci.draw_line(Vector2(nx, bar.position.y - 4.0 * lay.s), Vector2(nx, bar.end.y + 4.0 * lay.s), Color(UiLook.col(UiLook.EDGE)), 2.0)
+
+
+## The split screen's line: the same plate, colour and inward arrow as the one at the screen's edge, on the strip's four corners.
+static func _draw_split_line(ci: CanvasItem, lay: UiLayout, q: PackedVector2Array, dd: int, arrow: bool, col: Color, la: float, bodies: Array) -> void:
+	if q.is_empty() or _strip_meets(q, bodies):
+		return
+	var back := Color(0.04, 0.05, 0.08, 0.9 * la)
+	ci.draw_colored_polygon(PackedVector2Array([q[0] + Vector2(-2, -2), q[1] + Vector2(2, -2), q[2] + Vector2(2, 2), q[3] + Vector2(-2, 2)]), back)
+	ci.draw_colored_polygon(q, col)
+	if not arrow:
+		return
+	var side: int = 1 if dd < 0 else 0   # the strip's inner side
+	var my: float = (q[0].y + q[3].y) * 0.5
+	var base_x: float = _strip_x(q, side, my)
+	var tip: float = _arrow_len(q[1].x - q[0].x, lay.s)
+	var sgn: float = 1.0 if dd < 0 else -1.0
+	var tri := PackedVector2Array([Vector2(base_x, my - tip * 0.6), Vector2(base_x + sgn * tip, my), Vector2(base_x, my + tip * 0.6)])
+	ci.draw_colored_polygon(tri, col)
+	ci.draw_polyline(tri, back, 2.0, true)
 
 
 static func _meets(r: Rect2, bodies: Array) -> bool:
