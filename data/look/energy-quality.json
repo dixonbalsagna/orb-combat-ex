@@ -1,9 +1,9 @@
 {
  "version": 1,
- "_note": "What each quality level draws of a Look Profile's energy (docs/vfx/look-l3.md; look-profile-spec section 6). layers: how many of a look's layers, the first ones kept. octaves: the noise detail, 2 to 4. trail: whether a look with trails shows its faint earlier moment. jitter: whether the pattern shakes by its `erratic` slider (under a pixel at fight size).",
+ "_note": "What each quality level draws of a Look Profile's energy (docs/vfx/look-l3.md; look-profile-spec section 6). layers: how many of a look's layers, the first ones kept. octaves: the noise detail, 2 to 4. trail: whether a look with trails shows its faint earlier moment. jitter: whether the pattern shakes by its `erratic` slider (under a pixel at fight size). Medium has none: the shake made the sparks' search twice as wide, half of the blue look's cost there (L13, 2026-12-02).",
  "levels": {
   "high": {"layers": 5, "octaves": 4, "trail": true, "jitter": true},
-  "medium": {"layers": 4, "octaves": 3, "trail": false, "jitter": true},
+  "medium": {"layers": 4, "octaves": 3, "trail": false, "jitter": false},
   "low": {"layers": 3, "octaves": 2, "trail": false, "jitter": false}
  }
 }

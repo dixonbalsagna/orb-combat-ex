@@ -8119,7 +8119,7 @@ func _look_l3() -> void:
 	var med: Dictionary = VfxLookProfile.detail(VfxLook.Q_MED)
 	var low: Dictionary = VfxLookProfile.detail(VfxLook.Q_LOW)
 	_check([hi["layers"], hi["octaves"], hi["trail"], hi["jitter"]] == [5, 4, true, true] and float(hi["fill"]) == 0.0, "High draws five layers at full noise detail with the trail and the jitter")
-	_check([med["layers"], med["octaves"], med["trail"], med["jitter"]] == [4, 3, false, true] and is_equal_approx(float(med["fill"]), 0.03125), "Medium: four layers, one octave less, no trail; the mean of the lost detail added back (%.5f)" % float(med["fill"]))
+	_check([med["layers"], med["octaves"], med["trail"], med["jitter"]] == [4, 3, false, false] and is_equal_approx(float(med["fill"]), 0.03125), "Medium: four layers, one octave less, no trail and no jitter (it doubled the sparks' search); the mean of the lost detail added back (%.5f)" % float(med["fill"]))
 	_check([low["layers"], low["octaves"], low["trail"], low["jitter"]] == [3, 2, false, false] and is_equal_approx(float(low["fill"]), 0.09375), "Low: three layers, two octaves, no trail, no jitter, so it saves something on every look (%.5f added back)" % float(low["fill"]))
 	var pane_src: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/energy.gdshader")
 	var core_src: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/energy_core.gdshaderinc")

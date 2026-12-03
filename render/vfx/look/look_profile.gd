@@ -18,7 +18,7 @@ static var _worn: String = ""
 static var _packed: Dictionary = {}
 static var _ladder: Array = []
 ## What each quality level draws when the data file does not say (or cannot be read): low, medium, high.
-const LADDER: Array = [{"layers": 3, "octaves": 2, "trail": false, "jitter": false}, {"layers": 4, "octaves": 3, "trail": false, "jitter": true}, {"layers": 5, "octaves": 4, "trail": true, "jitter": true}]
+const LADDER: Array = [{"layers": 3, "octaves": 2, "trail": false, "jitter": false}, {"layers": 4, "octaves": 3, "trail": false, "jitter": false}, {"layers": 5, "octaves": 4, "trail": true, "jitter": true}]
 
 
 static func warm() -> void:
