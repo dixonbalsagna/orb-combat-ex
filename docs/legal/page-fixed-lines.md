@@ -107,3 +107,7 @@ These follow the desktop privacy line of addendum RL-204, which is unchanged. Wo
   > This copy can also connect to one other PC on your own home network, only after you choose to host or join a match. The two games send each other the match setup, your button presses and checks that they still agree. No names or files are sent, and nothing goes to the internet. If the two games stop agreeing, a report is saved by itself. If Windows asks, allow private networks only; the note that came with the game says how to remove that permission.
 
 Conditions: the network paragraph is true only while the link behaves as RL-338 says; anything else sent comes back to Legal first. It is not tester wording: a tester package may not pack the network (RL-339).
+
+## Addendum (2026-12-03, RL-364): the locked line on network pages in an unlocked build
+A build locked for everything keeps the line ending "in this version". A build that is not locked, where Reduce flashing is held only for network play, shows this instead, word for word:
+> Reduce flashing is on and cannot be turned off in a network match. It lowers some effects but does not remove the flagged scenes.
