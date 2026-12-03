@@ -753,12 +753,12 @@ func _profile(S: SimState, cam_x: float, width: float) -> void:
 		var pd: Vector3 = _pv * cos(a) + _hd * sin(a)
 		var h: float = field.height_at(pd)
 		# A dent on the line is the sim's, not the tile's: on a field world it's in the store, and a read of the sim's ground here would cost a cold column every time a swing moves the frame.
-		# The tile already carries the store's sum less its bowls (a level floor's lift): only the rest is added.
+		# The tile already carries the store's sum less its bowls (a level floor's lift): only the rest is added. WorldStore.marksLessCarried is that rest, read without the lift
+		# where the lift cancels out of it (combine(parts) - (parts[0] - parts[3]), to rounding), and as the whole read where a groove or a height limit makes the lift matter.
 		if h < 0.0:
 			_prof[k] = 0.0
 		elif field.field_world:
-			var pp: PackedFloat64Array = WorldStore.parts(S, pd.x, pd.y, pd.z)
-			_prof[k] = h + minf(WorldStore.combine(pp[0], pp[1], pp[2]) - (pp[0] - pp[3]), 0.0)
+			_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z), 0.0)
 		else:
 			_prof[k] = minf(h, WorldTerrain.groundY(S, SimWrap.wrap(cam_x + along)))
 	for k in range(64):

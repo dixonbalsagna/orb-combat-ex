@@ -840,7 +840,7 @@ func _body_at(f, fx: float, fc: int) -> Array:
 	var t: float = fx / SimConst.COL - float(fc)
 	var d: Vector3 = dir_at(fx, float(f.z) if "z" in f else 0.0, _S.frame)
 	var g: float = SimField.col(_S, posmod(fc, SimConst.NC)) * (1.0 - t) + SimField.col(_S, posmod(fc + 1, SimConst.NC)) * t   # the ground he stands on, store and all, as WorldTerrain.groundY reads it
-	var b: float = g - WorldStore.parts(_S, d.x, d.y, d.z)[3]   # less the bowls only: the tiles carry the rest of the store (_stand_ground)
+	var b: float = g - WorldStore.bowlsAt(_S, d.x, d.y, d.z)   # less the bowls only (parts()[3] bit for bit, without measuring a level floor's lift): the tiles carry the rest of the store (_stand_ground)
 	var r: float = maxf(height_at(d), 0.0) - (b if b >= WorldWater.SHORE_WET else maxf(b, 0.0))
 	var out: Array = []
 	for c in [fc, fc + (1 if t >= 0.5 else -1)]:
@@ -882,7 +882,7 @@ func _off_read(col: int, force: bool = false) -> bool:
 ## WorldStore.heightDelta there. The strip's deform is drawn by the rows, so it isn't in either.
 func _stand_ground(col: int, d: Vector3) -> float:
 	var g: float = 0.5 * (SimField.col(_S, col) + SimField.col(_S, (col + 1) % SimConst.NC))
-	return g - WorldStore.parts(_S, d.x, d.y, d.z)[3]   # less the bowls only: the tiles carry the grooves and a level floor's lift (one not yet baked: he stands on the drawn, unbaked ground)
+	return g - WorldStore.bowlsAt(_S, d.x, d.y, d.z)   # less the bowls only (parts()[3] bit for bit, the lift not measured): the tiles carry the grooves and a level floor's lift (one not yet baked: he stands on the drawn, unbaked ground)
 
 
 func _sim_ground(d: Vector3) -> float:
