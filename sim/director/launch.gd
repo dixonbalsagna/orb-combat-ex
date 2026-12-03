@@ -1292,9 +1292,10 @@ static func _lineSlope(_att, _tgt) -> float:
 ## A wall's place against the blow's line (Game Design, buildings.md section 10): [along, off, true distance]. along: its near side's
 ## distance along the line; off: the depth from the line to its footprint (0 when the line passes through it).
 static func _wallAt(tgt, b, s: float, slope: float) -> PackedFloat64Array:
-	var along: float = SimWrap.sdx(tgt.x, b.x) * s - b.w * 0.5
+	var sq: bool = SimBox.square(b)   # turned (SimBox): its near edge on his line and its depth's reach, as drawn
+	var along: float = SimWrap.sdx(tgt.x, b.x) * s - b.w * 0.5 if sq else SimWrap.sdx(tgt.x, SimBox.edge(b, float(tgt.z), s)) * s
 	var zl: float = float(tgt.z) + slope * along
-	var off: float = maxf(0.0, absf(float(b.z) - zl) - float(b.d) * 0.5)
+	var off: float = maxf(0.0, absf(float(b.z) - zl) - (float(b.d) * 0.5 if sq else SimBox.halfZ(b)))
 	return PackedFloat64Array([along, off, SimDetMath.hypot(along, off)])
 
 
@@ -1320,7 +1321,10 @@ static func _coneAt(S: SimState, tgt, bi: int, s: float, slope: float, fr) -> Pa
 	var bx: float = float(b.x)
 	var bz: float = float(b.z)
 	var q: PackedFloat64Array = S.bDir
-	if fr != null and q.size() == S.bX.size() * 3 and bi * 3 + 2 < q.size():
+	var placed: bool = fr != null and q.size() == S.bX.size() * 3 and bi * 3 + 2 < q.size()
+	var sq: bool = SimBox.footIn(S, fr if placed else null, bi)   # its footprint in that frame, as drawn there (SimBox; loaded for spanLoaded below)
+	var hz: float = SimBox.halfZLoaded()
+	if placed:
 		var nx: float = fr.ty * fr.pz - fr.tz * fr.py
 		var ny: float = fr.tz * fr.px - fr.tx * fr.pz
 		var nz: float = fr.tx * fr.py - fr.ty * fr.px
@@ -1329,9 +1333,14 @@ static func _coneAt(S: SimState, tgt, bi: int, s: float, slope: float, fr) -> Pa
 		var qz: float = q[bi * 3 + 2]
 		bz = SimField.R * WorldPlanet.asinf(qx * nx + qy * ny + qz * nz)
 		bx = SimWrap.wrap(fr.x0 + SimField.R * WorldPlanet.atan2f(qx * fr.tx + qy * fr.ty + qz * fr.tz, qx * fr.px + qy * fr.py + qz * fr.pz))
-	var along: float = SimWrap.sdx(tgt.x, bx) * s - b.w * 0.5
+	var along: float
+	if sq:
+		along = SimWrap.sdx(tgt.x, bx) * s - b.w * 0.5
+	else:
+		SimBox.spanLoaded(b.w, b.d, float(tgt.z) - bz, 0.0, 0.0)
+		along = SimWrap.sdx(tgt.x, SimWrap.wrap(bx + (SimBox.lo if s > 0.0 else SimBox.hi))) * s
 	var zl: float = float(tgt.z) + slope * along
-	var off: float = maxf(0.0, absf(bz - zl) - float(b.d) * 0.5)
+	var off: float = maxf(0.0, absf(bz - zl) - (float(b.d) * 0.5 if sq else hz))
 	return PackedFloat64Array([along, off, SimDetMath.hypot(along, off)])
 
 
@@ -1359,7 +1368,7 @@ static func _wall(S: SimState, att, tgt, s: float, dist: float):
 	var byTrue: bool = String(w.get("wallBy", "line")) == "trueDistance"
 	if not walked.is_empty():
 		var wb = S.buildings[int(walked[0])]
-		var wd: float = SimWrap.sdx(tgt.x, wb.x) * s - wb.w * 0.5
+		var wd: float = SimWrap.sdx(tgt.x, wb.x) * s - wb.w * 0.5 if SimBox.square(wb) else SimWrap.sdx(tgt.x, SimBox.edge(wb, float(tgt.z), s)) * s   # turned: its near edge on his line (SimBox)
 		if wd > 0.0 and wd <= float(walked[1]) and _inCone(w, _wallAt(tgt, wb, s, slope)):   # (a walked wall too stays inside the cone)
 			best = wb
 			bd = wd
@@ -1372,7 +1381,7 @@ static func _wall(S: SimState, att, tgt, s: float, dist: float):
 		var dx: float = SimWrap.sdx(tgt.x, b.x)
 		if dx * s <= 0.0:
 			continue
-		var d: float = absf(dx) - b.w * 0.5
+		var d: float = absf(dx) - b.w * 0.5 if SimBox.square(b) else SimWrap.sdx(tgt.x, SimBox.edge(b, float(tgt.z), s)) * s   # turned: its near edge on his line (SimBox)
 		if d <= 0.0:
 			continue
 		var dz: float = float(b.z) - float(tgt.z)
@@ -1408,7 +1417,7 @@ static func _wallPlan(S: SimState, att, tgt, s: float, w: Dictionary, best, bd: 
 		var fr: Dictionary = WorldBrunt.flightTo(S, tgt.x, tgt.y, s * sp, float(uy) * sp, 1.0, best, tgt.z)
 		if fr.ok and fr.spN >= WorldBrunt.AIM_MIN_SP and float(fr.y) >= WorldStructures.baseY(S, best) + float(w.clear) and _wallClear(S, tgt, s * sp, float(uy) * sp, float(fr.t), float(w.clear) * 0.25):
 			var chain: Array = WorldBrunt.chainPlan(S, WorldBrunt.tierOf(att, tgt), false, best, fr, 1.0)
-			var edge: float = SimWrap.wrap(best.x - s * best.w * 0.5)
+			var edge: float = SimWrap.wrap(best.x - s * best.w * 0.5) if SimBox.square(best) else SimBox.edge(best, WorldBrunt.faceZ(best), s)   # turned: the face as drawn, at the depth it's aimed at (SimBox)
 			return {"name": "KNOCK BACK", "ux": s, "uy": float(uy), "fm": 1.0, "sp": sp,
 				"brunt": {"b": best.idx, "hit": fr, "chain": chain, "mass": WorldBrunt.chainMass(S, chain), "z1": WorldBrunt.faceZ(best), "aimD": absf(SimWrap.sdx(tgt.x, edge))}}
 	return null

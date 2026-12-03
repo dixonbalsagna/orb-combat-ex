@@ -334,13 +334,13 @@ static func _towers(S: SimState, f, c: Dictionary) -> void:
 		var b = S.buildings[bi]
 		if not b.alive or _g(f, A_LASTB) == bi + 1 or WorldSettle.noTarget(b.landmark):
 			continue
-		if absf(SimWrap.sdx(f.x, b.x)) > b.w * 0.5 or absf(float(b.z) - float(f.z)) > b.d * 0.5:
+		if not SimBox.meets(b, f.x, float(f.z), 0.0, 0.0):   # its footprint as drawn (SimBox; square, the box's own sums)
 			continue
 		if f.y > WorldStructures.baseY(S, b) + WorldStructures.curH(b):
 			continue
 		_s(f, A_LASTB, bi + 1)
 		if _through.is_valid():
-			_through.call(S, f, b, f.y, SimWrap.wrap(b.x - signf(f.vx) * b.w * 0.5), signf(f.vx))
+			_through.call(S, f, b, f.y, SimWrap.wrap(b.x - signf(f.vx) * b.w * 0.5) if SimBox.square(b) else SimBox.edge(b, float(f.z), signf(f.vx)), signf(f.vx))
 		else:
 			WorldStructures.damageBuilding(S, b, float(b.maxhp) * float(c.towerShare), f.launchBy, "burst", f.x, 0.0)
 

@@ -53,7 +53,7 @@ static func _read(S: SimState, x: float, z: float, side: float) -> int:
 		if S.frame == null and WorldSettle.enabled() and b.row != 1.0 and b.row != 2.0:
 			continue
 		var dx: float = SimWrap.sdx(x, b.x) * side
-		var d: float = dx - b.w * 0.5
+		var d: float = dx - b.w * 0.5 if SimBox.square(b) else SimWrap.sdx(x, SimBox.edge(b, z, side)) * side   # turned (SimBox): its near edge at that depth, as drawn
 		var dz: float = float(b.z) - z
 		if dx > 0.0 and d <= reach and d < bd and dz <= WorldBrunt.BR_Z_FRONT and -dz <= WorldBrunt.BR_Z_BACK:
 			bd = d
@@ -79,7 +79,7 @@ static func landed(S: SimState, ex, f, o) -> void:
 	if t < 0 or not S.buildings[t].alive:
 		return
 	var b = S.buildings[t]
-	var gap: float = SimWrap.sdx(o.x, b.x) * side - b.w * 0.5
+	var gap: float = SimWrap.sdx(o.x, b.x) * side - b.w * 0.5 if SimBox.square(b) else SimWrap.sdx(o.x, SimBox.edge(b, float(o.z), side)) * side   # turned: its near edge at his depth (SimBox)
 	var step: float = minf(float(c.bhStep) * DirInterrupt.BH, gap - float(c.stopShort))
 	if step <= 0.0:
 		_s(f, W_N, _g(f, W_N) + 1)   # he's there: the lean still counts

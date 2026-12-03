@@ -95,7 +95,15 @@ static func placeClass(S: SimState, f, o) -> String:
 		return "water"
 	for bi in WorldStructures.near(S, o.x, 300.0):
 		var b = S.buildings[bi]
-		if b.alive and absf(SimWrap.sdx(o.x, b.x)) - b.w * 0.5 <= 300.0 and absf(float(b.z) - float(o.z)) - b.d * 0.5 <= 300.0:
+		if not b.alive:
+			continue
+		var nearFace: bool
+		if SimBox.square(b):
+			nearFace = absf(SimWrap.sdx(o.x, b.x)) - b.w * 0.5 <= 300.0 and absf(float(b.z) - float(o.z)) - b.d * 0.5 <= 300.0
+		else:   # turned (SimBox): within 300 of its ends and of its front or back, square to them, as drawn
+			SimBox.gap(b, o.x, float(o.z))
+			nearFace = SimBox.gu <= 300.0 and SimBox.gv <= 300.0
+		if nearFace:
 			return "face"
 	var look: String = WorldContact.lookAt(S, o.x)
 	if look == "ice" or look == "wet" or look == "slick":

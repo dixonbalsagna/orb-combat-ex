@@ -95,7 +95,8 @@ static func tick(S: SimState) -> void:
 			_s(f, WK_PLAN, 1 if SimRng.keyed(int(S.game.seed), "wallkick.ai", f.launchN * 4 + S.fighters.find(f)) < share else 0)
 		if _g(f, WK_ARM) == f.launchN + 1:
 			continue
-		var ticks: float = maxf(0.0, absf(dx) - b.w * 0.5) / (absf(f.vx) * SimConst.DT)
+		var gapX: float = absf(dx) - b.w * 0.5 if SimBox.square(b) else SimWrap.sdx(f.x, SimBox.edge(b, WorldBrunt.faceZ(b), signf(f.vx))) * signf(f.vx)   # turned (SimBox): to its face as drawn, at the depth he's aimed at
+		var ticks: float = maxf(0.0, gapX) / (absf(f.vx) * SimConst.DT)
 		if ticks > float(c.beforeTicks):
 			continue
 		var tap: bool = f.ai == null and f.input.dodge and f.stunTicks <= 0

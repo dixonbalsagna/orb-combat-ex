@@ -531,7 +531,7 @@ static func _swatRead(S: SimState, b, A, D) -> void:
 			if not bd.alive:
 				continue
 			var dx: float = absf(SimWrap.sdx(D.x, bd.x))
-			if dx < bestD and dx > bd.w * 0.5:
+			if dx < bestD and dx > SimBox.halfX(bd):   # past its footprint's width along the line, as drawn (SimBox)
 				bestD = dx
 				best = bd
 		if best != null:

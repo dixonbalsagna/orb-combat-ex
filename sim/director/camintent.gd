@@ -337,7 +337,7 @@ static func launched(S: SimState, tgt) -> void:
 	if tgt.aimB >= 0 and tgt.aimB < S.buildings.size() and S.buildings[tgt.aimB].alive:
 		var b = S.buildings[tgt.aimB]
 		var dir: float = SimMathx.jsign(tgt.vx)
-		var edge: float = SimWrap.wrap(b.x - dir * b.w * 0.5)
+		var edge: float = SimWrap.wrap(b.x - dir * b.w * 0.5) if SimBox.square(b) else SimBox.edge(b, WorldBrunt.faceZ(b), dir)   # turned (SimBox): the face as drawn, at the depth he's aimed at
 		var tr = SimFlight.track(tgt.x, tgt.y, tgt.vx, tgt.vy, tgt.aimB)
 		var most: int = n if n > 0 else 900
 		while tr.t < most:

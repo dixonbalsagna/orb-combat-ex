@@ -356,7 +356,7 @@ static func _sky(S: SimState, o) -> bool:
 		return false
 	for bi in WorldStructures.near(S, o.x, 0.0):
 		var b = S.buildings[bi]
-		if b.alive and absf(SimWrap.sdx(o.x, b.x)) <= b.w * 0.5 and b.h + WorldTerrain.groundY(S, b.x) > o.y:
+		if b.alive and absf(SimWrap.sdx(o.x, b.x)) <= SimBox.halfX(b) and b.h + WorldTerrain.groundY(S, b.x) > o.y:   # (its footprint's width along the line, as drawn: SimBox)
 			return false
 	return true
 
