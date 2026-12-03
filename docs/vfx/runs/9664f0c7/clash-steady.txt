@@ -1,0 +1,71 @@
+clash-steady, second and third parks, VFX 2026-12-03; final apply.patch sha1 8898c569
+clip: scenario ai, slots PROTAGONIST,REFERENCE, ?flashcap=1&planet=7&meteor=loud&tiles=1; seed 100, skip 3000, 360 ticks, build 704a169f
+
+final:
+z-red: frames 360  verdict PASS  primary 2  area-15% 2  2s-memory 2  general 2  red 0
+z-red-1024: frames 360  verdict PASS  primary 2.5  area-15% 2.5  2s-memory 2  general 2.5  red 0
+z-nor: frames 360  verdict FAIL  primary 4  area-15% 5  2s-memory 4  general 4  red 0
+before-red: frames 360  verdict FAIL  primary 3.5  area-15% 3.5  2s-memory 3  general 3.5  red 0
+before-red-1024: frames 360  verdict FAIL  primary 3.5  area-15% 4.5  2s-memory 2.5  general 3.5  red 0
+before-nor: frames 360  verdict FAIL  primary 4  area-15% 5  2s-memory 4  general 4  red 0
+before-nor-1024: frames 360  verdict FAIL  primary 3.5  area-15% 4  2s-memory 4  general 3.5  red 0
+before-nor   z-nor        frames 360 | worst frame past 4: 0.00% (f0), past 12: 0.00% (f0), past 24: 0.000% (f0) | largest difference 1 of 255
+
+today's main 9c7185e4 (seed 100 has no beam clash in 3,600 ticks; searched with a scratch hook):
+f-98 PROTAGONIST,REFERENCE 98 exit 0 clash: 
+f-74 PROTAGONIST,REFERENCE 74 exit 0 clash: 2713-3018
+f-4 PROTAGONIST,REFERENCE 4 exit 0 clash: 2926-3231
+f-49 PROTAGONIST,REFERENCE 49 exit 0 clash: 
+f-r36 RIVAL,REFERENCE 36 exit 0 clash: 123-428
+f-r100 RIVAL,REFERENCE 100 exit 0 clash: 869-1174
+f-pr7 PROTAGONIST,RIVAL 7 exit 0 clash: 3336-on
+f-pr39 PROTAGONIST,RIVAL 39 exit 0 clash: 
+m74-before-red: frames 420  verdict PASS  primary 1  area-15% 1  2s-memory 1  general 1  red 0
+z-m74: frames 420  verdict PASS  primary 1  area-15% 1  2s-memory 1  general 1  red 0
+m4-before-red: frames 420  verdict PASS  primary 1  area-15% 1  2s-memory 1  general 1  red 0
+z-m4: frames 420  verdict PASS  primary 1  area-15% 1  2s-memory 1  general 1  red 0
+
+variants (960x540, Reduce flashing, scratch switches):
+knot on the point, follow 0.6 / 0.9 s: o-pin, o-pin9; whole middle on the point: o-wide, o-wide9; knot only plus: p-k (knot swell held), p-b (no surge bursts), p-kb, p-f75, p-f45 = fin-red (follow 0.45; refused on its stills: the rays' centre lagged)
+all rays on the point: r-ry, r-ryrg (ring gap), s-ryb, s-ryk, s-rykb, s-ryf35, u-ryd (rays dimmed), u-rydb; inner rays only: u-w (taken), u-wb, u-wd
+o-pin: frames 360  verdict FAIL  primary 1.5  area-15% 3  2s-memory 3.5  general 1.5  red 0
+o-wide: frames 360  verdict FAIL  primary 3.5  area-15% 3.5  2s-memory 3.5  general 3.5  red 0
+o-pin9: frames 360  verdict OVER GATE  primary 3  area-15% 3  2s-memory 2.5  general 3  red 0
+o-wide9: frames 360  verdict FAIL  primary 3.5  area-15% 3.5  2s-memory 3.5  general 3.5  red 0
+p-k: frames 360  verdict FAIL  primary 2  area-15% 3  2s-memory 3.5  general 2  red 0
+p-b: frames 360  verdict PASS  primary 2  area-15% 3  2s-memory 1.5  general 2  red 0
+p-kb: frames 360  verdict PASS  primary 2  area-15% 3  2s-memory 1  general 2  red 0
+p-f75: frames 360  verdict PASS  primary 1.5  area-15% 3  2s-memory 2.5  general 1.5  red 0
+p-f45: frames 360  verdict PASS  primary 2  area-15% 2  2s-memory 2.5  general 2  red 0
+fin-red: frames 360  verdict PASS  primary 2  area-15% 2  2s-memory 2.5  general 2  red 0
+r-ry: frames 360  verdict FAIL  primary 2.5  area-15% 2.5  2s-memory 3.5  general 2.5  red 0
+r-ryrg: frames 360  verdict FAIL  primary 3.5  area-15% 3.5  2s-memory 2.5  general 3.5  red 0
+s-ryb: frames 360  verdict FAIL  primary 2  area-15% 3.5  2s-memory 2.5  general 2  red 0
+s-ryk: frames 360  verdict FAIL  primary 2.5  area-15% 3  2s-memory 3.5  general 2.5  red 0
+s-rykb: frames 360  verdict FAIL  primary 2  area-15% 3.5  2s-memory 2.5  general 2  red 0
+s-ryf35: frames 360  verdict FAIL  primary 2.5  area-15% 2.5  2s-memory 3.5  general 2.5  red 0
+u-w: frames 360  verdict PASS  primary 2  area-15% 2  2s-memory 2.5  general 2  red 0
+u-wb: frames 360  verdict FAIL  primary 2.5  area-15% 3.5  2s-memory 2  general 2.5  red 0
+u-ryd: frames 360  verdict FAIL  primary 2.5  area-15% 2.5  2s-memory 3.5  general 2.5  red 0
+u-rydb: frames 360  verdict PASS  primary 2.5  area-15% 2.5  2s-memory 2  general 2.5  red 0
+u-wd: frames 360  verdict PASS  primary 2.5  area-15% 2.5  2s-memory 2.5  general 2.5  red 0
+
+render checks:
+import 0
+after_check exit 0 scripterrors 0 | after check passed
+cue_check exit 0 scripterrors 0 | cue check passed
+depth_check exit 0 scripterrors 0 | depth check passed
+flash_check exit 0 scripterrors 0 | flash check passed
+flash_reg_check exit 0 scripterrors 0 | flash register check passed
+flight_check exit 0 scripterrors 0 | flight check passed
+ground_check exit 0 scripterrors 0 | ground check passed
+hud_words_check exit 0 scripterrors 0 | hud words check passed
+lane_check exit 0 scripterrors 0 | lane check passed
+open_check exit 0 scripterrors 0 | open check passed
+pane_check exit 0 scripterrors 0 | pane check passed
+patch_check exit 0 scripterrors 0 | patch check passed
+shape_check exit 0 scripterrors 0 | shape check passed
+sky_check exit 0 scripterrors 0 | sky check passed
+stage_check exit 0 scripterrors 0 | stage check passed
+determinism exit 0 scripterrors 0 | determinism passed
+done
