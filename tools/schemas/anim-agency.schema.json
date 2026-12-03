@@ -12,6 +12,183 @@
     "charge"
   ],
   "properties": {
+    "charge_plant": {
+      "description": "The charge planted in place (docs/animation/charge-plant.md).",
+      "type": "object",
+      "required": [
+        "delay_ticks",
+        "in_ticks",
+        "out_ticks",
+        "weight",
+        "tremble",
+        "b",
+        "stick",
+        "load_from",
+        "load_to"
+      ],
+      "properties": {
+        "delay_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "in_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "out_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "tremble": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "b": {
+          "description": "A pose sequence a fighter (the held charge): its first pose loads into its second.",
+          "type": "object",
+          "required": [
+            "protagonist",
+            "antihero"
+          ],
+          "properties": {
+            "protagonist": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+            },
+            "antihero": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "stick": {
+          "description": "By the stick's direction.",
+          "type": "object",
+          "required": [
+            "up",
+            "down",
+            "toward",
+            "away"
+          ],
+          "properties": {
+            "up": {
+              "description": "A key set a fighter: its chamber is the pose.",
+              "type": "object",
+              "required": [
+                "protagonist",
+                "antihero"
+              ],
+              "properties": {
+                "protagonist": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+                },
+                "antihero": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+                }
+              },
+              "additionalProperties": false,
+              "patternProperties": {
+                "^_": true
+              }
+            },
+            "down": {
+              "description": "A key set a fighter: its chamber is the pose.",
+              "type": "object",
+              "required": [
+                "protagonist",
+                "antihero"
+              ],
+              "properties": {
+                "protagonist": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+                },
+                "antihero": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+                }
+              },
+              "additionalProperties": false,
+              "patternProperties": {
+                "^_": true
+              }
+            },
+            "toward": {
+              "description": "A key set a fighter: its chamber is the pose.",
+              "type": "object",
+              "required": [
+                "protagonist",
+                "antihero"
+              ],
+              "properties": {
+                "protagonist": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+                },
+                "antihero": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+                }
+              },
+              "additionalProperties": false,
+              "patternProperties": {
+                "^_": true
+              }
+            },
+            "away": {
+              "description": "A key set a fighter: its chamber is the pose.",
+              "type": "object",
+              "required": [
+                "protagonist",
+                "antihero"
+              ],
+              "properties": {
+                "protagonist": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+                },
+                "antihero": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_~]+)*$"
+                }
+              },
+              "additionalProperties": false,
+              "patternProperties": {
+                "^_": true
+              }
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "load_from": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "load_to": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
     "snap": {
       "description": "The snap's dart (docs/animation/snap-poses.md).",
       "type": "object",
