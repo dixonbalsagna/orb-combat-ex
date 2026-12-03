@@ -2707,7 +2707,7 @@ static func inPlaceStart(S: SimState, f) -> bool:
 		return false
 	var o = rivalOf(S, f)
 	var req: int = DirInterrupt.gi(f, DirInterrupt.APPR_REQ)
-	if DirBands.band(f, o) != DirBands.MID or (req & DirBands.CHARGE) != 0:
+	if DirBands.wellBand(S, f, o) != DirBands.MID or (req & DirBands.CHARGE) != 0:   # (inside the gravity well, the well's middle band)
 		return false
 	var pt: int = DirInterrupt.gi(f, DirInterrupt.APPR_TICK)
 	var kind: int = 0
@@ -2791,7 +2791,7 @@ static func inPlaceTick(S: SimState, f) -> void:
 		return
 	var weight: int = SimAct.HEAVY if kind == 1 else SimAct.LIGHT
 	var ip: Dictionary = DirInterrupt.gcCharge().get("inPlace", {})
-	if full and DirBands.band(f, o) == DirBands.FAR:
+	if full and DirBands.wellBand(S, f, o) == DirBands.FAR:
 		DirBands.begin(S, f, o, weight, entry, pt, 0, kind == 1, {}, true)   # R6: past the mid band, the far band's heavy charge
 		if kind == 1:
 			_gcS(f, GC_IPK, GC_BFULL | GC_BGO | ((S.tick + 1) << 9))   # ... and lands as the full charge (the arrival's brawl lets it go at 1)
@@ -2902,7 +2902,7 @@ static func stickWaits(S: SimState, f) -> bool:
 	var ip: Dictionary = DirInterrupt.gcCharge().get("inPlace", {})
 	if not bool(ip.get("stickPlantAtDwell", false)) or not DirStick.pending(f) or f.input == null or not f.input.rsHeld:
 		return false
-	if DirBands.band(f, rivalOf(S, f)) != DirBands.MID or (DirInterrupt.gi(f, DirInterrupt.APPR_REQ) & DirBands.CHARGE) != 0:
+	if DirBands.wellBand(S, f, rivalOf(S, f)) != DirBands.MID or (DirInterrupt.gi(f, DirInterrupt.APPR_REQ) & DirBands.CHARGE) != 0:
 		return false
 	return DirStick.heldFor(S, f) < SimInputData.ti(["strike", "dwell"], 12)
 

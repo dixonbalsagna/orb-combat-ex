@@ -1468,6 +1468,23 @@ static func _aiPath(S: SimState, key: String, n: int, among: Array = []) -> int:
 
 
 ## The computer's share of flight strikes at its level: ai.json flightShare (the zip's zipShare is the zip's own, with the switch off).
+## The computer won't snap at a rival flying flat out (DirBands.aiNoSnap, the gravity well): LT with its button in place of the press,
+## as a player makes it. The flight strike when they're on (no share draw: the press is decided; its button and path keyed as ever),
+## else the zip in its band with the ki for it. The press keeps its button. True when it pressed.
+static func aiInstead(S: SimState, f, o, i: SimIntent) -> bool:
+	if not on() or zipping(f) or zipping(o) or DirBrawl.exOf(S) != null:
+		return false
+	if fsOn():
+		return _aiFly(S, f, o, i, -1, "fs.ai.nosnap", S.tick * S.fighters.size() + S.fighters.find(f), [], -1, true)
+	var c: Dictionary = cfg()
+	var d: float = DirBands.dist(f, o) / BH
+	if d < float(c.band.minBh) or d > float(c.band.maxBh) or f.ki < float(c.strike.ki):
+		return false
+	i.stanceMask |= LT
+	_s(f, AI_EXIT, 0)
+	return true
+
+
 static func _flightShare() -> float:
 	var lv: Dictionary = DirAI.lv()
 	return float(lv.get("flightShare", lv.get("zipShare", 0.0)))
@@ -1477,14 +1494,14 @@ static func _flightShare() -> float:
 ## flightShare, its button by ai.buttons (a dearer one it can't pay for gives way to a cheaper one) and its path by ai.paths, among
 ## `among` when the moment asks for some. Never a press it can't pay for with ai.kiReserve kept back (link: the chain's next link). It
 ## writes the press a player makes: LT held with X, Y or B. True when it pressed.
-static func _aiFly(S: SimState, f, o, i: SimIntent, path: int, key: String, n: int, among: Array = [], link: int = -1) -> bool:
+static func _aiFly(S: SimState, f, o, i: SimIntent, path: int, key: String, n: int, among: Array = [], link: int = -1, force: bool = false) -> bool:
 	if link < 0:
 		link = _nextLink(S, f)   # priced as the press will be
 	var fc: Dictionary = fsCfg()
 	var ai: Dictionary = fc.get("ai", {})
 	var d: float = DirBands.dist(f, o) / BH
 	var seed: int = int(S.game.seed)
-	if d > float(fc.rangeBh[1]) or SimRng.keyed(seed, key, n) >= _flightShare():
+	if d > float(fc.rangeBh[1]) or (not force and SimRng.keyed(seed, key, n) >= _flightShare()):
 		return false
 	var bt: Dictionary = ai.get("buttons", {"x": 1.0, "y": 0.0, "b": 0.0})
 	var bx: float = float(bt.get("x", 0.0))

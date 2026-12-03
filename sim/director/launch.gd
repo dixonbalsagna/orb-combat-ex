@@ -1459,5 +1459,6 @@ static func tick(S: SimState) -> void:
 
 ## No launch in the old profiles: the strike shoves the (locked) target back along the attacker's facing.
 static func knockBack(S: SimState, att, tgt) -> void:
+	SimWell.sent(tgt)   # the gravity well: a shove with no rush; no draw until his own next input
 	tgt.vx += att.face * KNOCKBACK
 	SimFx.ring(S, tgt.x, tgt.y + 34.0, 300.0, "#ffffff", 0.25, 12.0)

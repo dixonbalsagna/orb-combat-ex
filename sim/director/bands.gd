@@ -23,6 +23,8 @@ const CHARGE: int = 1 << 6    # APPR_REQ: the approach is a held charge
 const MEET: int = 1 << 7      # APPR_REQ: the approach is the answer to a taunt: both rush to the middle
 const CHARGED: int = 1 << 8   # APPR_REQ: ... and the rival was holding a heavy charge when he was met: he enters with an edge
 const FREE: int = 1 << 9      # APPR_REQ: the free approach a deflect earned: no shot stops it (DirBlast.hit)
+const SNAP: int = 1 << 10     # APPR_REQ: the approach is a snap, a press in the rival's gravity well (the well on; see the snap below)
+const COMMIT: int = 1 << 11   # APPR_REQ: ... and a slip committed it: it flies on to its point and follows the rival no more
 const PAYS: Array = ["half", "quarter", "eighth"]   # what an ignored far taunt pays: the first, the second, the third
 # The AI's answer to a rival who is coming, or to his taunt (DirInterrupt.AI_REACT).
 const R_NONE: int = 0
@@ -86,6 +88,251 @@ static func _hs(f, v: int) -> void:
 	if f.act.dirI.size() < _hb() + AH_N:
 		f.act.dirI.resize(_hb() + AH_N)
 	f.act.dirI[_hb() + AH_PRESS] = v
+
+
+# ---------------------------------------------------------------- the snap (the gravity well: docs/director/snap-rules-spec.md)
+
+## A press inside the rival's gravity well, or on its edge, snaps in: the middle band's approach at the well's speed (Game Design's S2
+## ruling 1). Its rules (Research's three questions, Game Design 2026-12-01): it follows the rival at most snap.trackMax over its flight;
+## a slip (his dodge, or LT pressed, while it flies) commits it; at the engage, a rival past engageBh + snap.missSlackBh is a miss; and
+## with the stick held away a press in the well is the far tap and never turns him. All of it only with the well on (S.wellOn) and its
+## snap (well.json snap.enabled): with the well off nothing here is read or written, and the bands are as they were.
+## The snap's slots on f.act.dirI, after DirShotDodge's, written only while the snap is on, so a match without the well sizes and hashes
+## the integers as before. On a snap's attacker: SN_AX, SN_AY where its end point was as it started moving (the anchor); SN_LX, SN_LY,
+## SN_LZ where it aimed on the last tick (the commit flies on to it); all in sixteenths of a unit. SN_F: the flags below.
+const SN_AX: int = 0
+const SN_AY: int = 1
+const SN_LX: int = 2
+const SN_LY: int = 3
+const SN_LZ: int = 4
+const SN_F: int = 5
+const SN_N: int = 6
+const SNF_LT: int = 1     # on the attacker: the defender's LT was down when last read (an LT press is its edge: LT held from before is none)
+const SNF_AWAY: int = 2   # on a taunter: his taunt began from a press held away inside the rival's well (snap-rules 2b)
+const SNF_HOLD: int = 4   # ... and its held charge waits where he stands while the stick stays away
+const SNF_ESC: int = 8    # on the attacker: the rival made a deliberate escape during this snap: flat out, or his flee run (Game Design 2026-12-02)
+const SN_FX: float = 16.0
+
+
+static func _sb() -> int:
+	return DirShotDodge._b() + DirShotDodge.N
+
+
+static func _sg(f, k: int) -> int:
+	var i: int = _sb() + k
+	return f.act.dirI[i] if i < f.act.dirI.size() else 0
+
+
+static func _ss(f, k: int, v: int) -> void:
+	DirPlane._size(f)
+	if f.act.dirI.size() < _sb() + SN_N:
+		f.act.dirI.resize(_sb() + SN_N)
+	f.act.dirI[_sb() + k] = v
+
+
+## The snap is on for this match: the well, and its snap (well.json snap.enabled).
+## The rival o flies flat out (Game Design 2026-12-02, the snap's miss rate): free, in no rush of his own, faster than ai.json snapFlee
+## times his plain flight (DirBrawl._flySpeed: his own speed, tier, legs and the sea, no stance, no dash). Pure.
+static func fliesFlat(S: SimState, o) -> bool:
+	return o.state == "free" and o.rush == null and SimDetMath.hypot(o.vx, o.vy) > float(DirAI.skill().snapFlee) * DirBrawl._flySpeed(S, o)
+
+
+## A deliberate escape from a snap that isn't a slip (a dodge or LT's press commit it): flat out, or his flee run (the flee rules'
+## turned back). A snap that misses him then is his escape, not a drift. Pure.
+static func escaping(S: SimState, o) -> bool:
+	return fliesFlat(S, o) or (S.fleeOn and o.fle != null and o.fle.back)
+
+
+## Would a press A makes now (the intent i) snap at D? The well on, A's press plain (no LT, no blast) and the press's band the
+## middle band (wellBand). A press the computer means to hold into a charge snaps there too: inside the well it isn't the far
+## band's tap. Pure: a counter-rush (DirRecoil.counter, DirWallKick.rushBlow) is begin's to read, as those reads spend it. The
+## computer reads this on its attack beat.
+static func snapWould(S: SimState, A, D, i: SimIntent) -> bool:
+	return snapOn(S) and A.wel != null and i.mode != 1 and (i.stanceMask & DirZip.LT) == 0 and wellBand(S, A, D) == MID
+
+
+## The computer doesn't snap at a rival flying flat out (Game Design 2026-12-02): its press goes in with LT, the flight strike (or
+## the zip), when it can pay for one in range; else it presses nothing this beat and follows him flat out.
+static func aiNoSnap(S: SimState, f, o, i: SimIntent) -> void:
+	var fly: bool = DirZip.aiInstead(S, f, o, i)
+	SimEvents.feed(S, f.name + " WON'T SNAP", o.name + " is flying flat out: " + ("it goes in with LT" if fly else "it follows him flat out"))
+	if fly:
+		return
+	i.light = false
+	i.heavy = false
+	i.lightHeld = false
+	i.heavyHeld = false
+	i.dash = true
+	var d: float = SimWrap.sdx(f.x, o.x)
+	i.mx = SimMathx.jsign(d) if d != 0.0 else 1.0
+
+
+static func snapOn(S: SimState) -> bool:
+	return S.wellOn and bool(SimWell.cfg().get("snap", {}).get("enabled", false))
+
+
+## The band with the well (S2's shape; docs/sim/well-api.md): outside the close band, the middle if A stands inside D's well or on its
+## edge (his zone against it, written once a tick; read straight from the distance before the first write), else the far. With the snap
+## off it is the band. The flight a press starts (begin) and grabCharge's crouch read this; a press reads pressBand, which adds the stick.
+static func wellBand(S: SimState, A, D) -> int:
+	var b: int = band(A, D)
+	if b == CLOSE or D == null or A.wel == null or not snapOn(S):
+		return b
+	var z: int = A.wel.zone
+	if z < 0:
+		z = SimWell.zoneNow(S, A, D)
+	return MID if z <= SimWell.EDGE else FAR
+
+
+## The band a press is read in (snap-rules 2): the well's, except that with A's stick held away from D (SimWell.heldAway, the same
+## holding away the walk-out reads) a press inside the well or on its edge is the far tap. It doesn't snap, and it doesn't turn him.
+static func pressBand(S: SimState, A, D) -> int:
+	var b: int = wellBand(S, A, D)
+	return FAR if (b == MID and heldAwayIn(S, A, D)) else b
+
+
+## A stands inside D's well or on its edge with his stick held away from him. False with the snap off.
+static func heldAwayIn(S: SimState, A, D) -> bool:
+	return snapOn(S) and D != null and A.wel != null and band(A, D) != CLOSE and wellBand(S, A, D) == MID and SimWell.heldAway(A, D)
+
+
+## LT down: the stance mask's manoeuvre bit (a player's dodge control sets it as it goes down).
+static func _ltDown(f) -> bool:
+	return f.input != null and (int(f.input.stanceMask) & SimStance.MANOEUVRE) != 0
+
+
+## Reads the defender's LT for A's snap, from its press through its crouch and flight: true on the tick it goes down.
+static func _ltPress(A, D) -> bool:
+	var fl: int = _sg(A, SN_F)
+	var lt: bool = _ltDown(D)
+	if lt != ((fl & SNF_LT) != 0):
+		_ss(A, SN_F, (fl & ~SNF_LT) | (SNF_LT if lt else 0))
+	return lt and (fl & SNF_LT) == 0
+
+
+static func _snapAim(A, x: float, y: float, z: float) -> void:
+	_ss(A, SN_LX, roundi(x * SN_FX))
+	_ss(A, SN_LY, roundi(y * SN_FX))
+	_ss(A, SN_LZ, roundi(z * SN_FX))
+
+
+## The snap starts moving (its rush, after the crouch): where its end point is now is its anchor, and its first aim.
+static func _snapAnchor(A, D) -> void:
+	if A.rush == null or D == null:
+		return
+	var x: float = SimWrap.wrap(D.x + A.rush.off)
+	_ss(A, SN_AX, roundi(x * SN_FX))
+	_ss(A, SN_AY, roundi(D.y * SN_FX))
+	_snapAim(A, x, D.y, D.z + A.rush.offZ)
+
+
+## Once a live tick while A's snap flies, after its crouch and before its engage. A slip commits it. Otherwise it follows D as any
+## approach does, but its end point never drifts more than snap.trackMax from the anchor, measured as a length (the shortest arc
+## along the street, the height plainly), so a diagonal drift isn't allowed more than a straight one. While the cap holds it, the
+## rush flies to the capped point.
+static func _snapTick(S: SimState, A, req: int) -> void:
+	var D = DirBrawl.rivalOf(S, A)
+	if D == null or A.rush == null:
+		return
+	if escaping(S, D):
+		_ss(A, SN_F, _sg(A, SN_F) | SNF_ESC)   # his deliberate escape: a miss now is his, not a drift
+	var lt: bool = _ltPress(A, D)
+	if (req & COMMIT) != 0:
+		return   # committed: it flies on to its point
+	if lt or D.act.dodgeTick == S.tick:
+		snapCommit(S, A, D, "LT" if lt else "his dodge")
+		return
+	var point: bool = A.rush.tgt == null
+	var first: bool = S.fighters.find(A) < S.fighters.find(D)   # he moves first in the tick: his rush steps before the rival does
+	var lead: float = D.vx * SimConst.DT if ((first or point) and D.rush == null and D.state == "free") else 0.0
+	var side: float = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(D.x, A.x)), SimMathx.jsign(A.rush.off))   # his own side of the rival, as it now is
+	var off: float = _endOff(S, D, side) + lead
+	A.rush.off = off
+	var ax: float = float(_sg(A, SN_AX)) / SN_FX
+	var ay: float = float(_sg(A, SN_AY)) / SN_FX
+	var dx: float = SimWrap.sdx(ax, D.x + off)
+	var dy: float = D.y - ay
+	var dr: float = SimDetMath.hypot(dx, dy)
+	var cap: float = float(SimWell.cfg().snap.trackMax) * BH
+	if dr <= cap and not point:
+		_snapAim(A, SimWrap.wrap(D.x + off), D.y, D.z + A.rush.offZ)
+		return   # inside the cap: it follows him
+	var k: float = minf(1.0, cap / maxf(dr, 0.001))
+	if not point:
+		A.rush.tgt = null
+		SimEvents.feed(S, A.name + " SNAP CAPPED", D.name + " has drifted " + SimMathx.fixed(dr / BH, 1) + " bh from where it aimed: it follows him no more than " + SimMathx.fixed(float(SimWell.cfg().snap.trackMax), 1) + " bh")
+	A.rush.px = SimWrap.wrap(ax + dx * k)
+	A.rush.py = ay + dy * k
+	A.rush.pz = D.z + A.rush.offZ
+	_snapAim(A, A.rush.px, A.rush.py, A.rush.pz)
+
+
+## A slip commits A's snap (snap-rules 1): D's dodge, or his LT pressed, while it flies. It flies on to the point it last aimed at and
+## follows him no more. One-way.
+static func snapCommit(S: SimState, A, D, how: String) -> void:
+	DirInterrupt.si(A, DirInterrupt.APPR_REQ, DirInterrupt.gi(A, DirInterrupt.APPR_REQ) | COMMIT)
+	A.rush.tgt = null
+	A.rush.px = float(_sg(A, SN_LX)) / SN_FX
+	A.rush.py = float(_sg(A, SN_LY)) / SN_FX
+	A.rush.pz = float(_sg(A, SN_LZ)) / SN_FX
+	SimEvents.feed(S, A.name + " SNAP COMMITTED", D.name + " slipped it with " + how + ": it flies on to where it aimed and follows him no more")
+
+
+## The engage of a snap (snap-rules 1, Game Design 2026-12-01): a rival further than engageBh + snap.missSlackBh is a miss. No exchange
+## starts: the approach drops, with the feed's line and the snap_miss cue (an overshoot and a brake, read on the attacker's own body;
+## its text "commit" or "drift", its target the rival's slot, its amount the distance in bh). No punish window. True when it missed.
+static func _snapMissed(S: SimState, A, req: int) -> bool:
+	var D = DirBrawl.rivalOf(S, A)
+	if D == null:
+		return false
+	var d: float = dist(A, D)
+	var lim: float = (float(data().engageBh) + float(SimWell.cfg().snap.missSlackBh)) * BH
+	if d <= lim:
+		return false
+	drop(S, A, "the snap missed: " + D.name + " is " + SimMathx.fixed(d / BH, 1) + " bh away, past " + SimMathx.fixed(lim / BH, 1) + ("; he slipped it" if (req & COMMIT) != 0 else ("; he escaped it, flat out or on a run" if (_sg(A, SN_F) & SNF_ESC) != 0 else "; he drifted past what it follows")))
+	SimFx.cue(S, A, "snap_miss", "commit" if (req & COMMIT) != 0 else ("escape" if (_sg(A, SN_F) & SNF_ESC) != 0 else "drift"), "")
+	var e = S.out.fx[S.out.fx.size() - 1]
+	e.target = float(S.fighters.find(D))
+	e.amount = d / BH
+	return true
+
+
+## The held charge that waits where he stands (snap-rules 2b, Game Design 2026-12-01): his taunt began from a press held away inside
+## the rival's well, and was held into a charge with the stick still away. It flies in (the charge's own flight, which turns him) on the
+## first tick the stick is at rest or toward him with the button still down; let go first, it ends for nothing. With grabCharge on or
+## off alike: grabCharge's charge in place is B's or the stick's, and a taunt's hold is X's or Y's.
+static func _holdTick(S: SimState, f) -> void:
+	var fl: int = _sg(f, SN_F)
+	if (fl & SNF_HOLD) == 0:
+		return
+	var o = DirBrawl.rivalOf(S, f)
+	var req: int = DirInterrupt.gi(f, DirInterrupt.APPR_REQ)
+	var w: int = req & 3
+	if o == null or S.game.ko != null or DirBrawl.exOf(S) != null or f.state != "free" or f.stunTicks > 0 or pending(f) or taunting(f):
+		_ss(f, SN_F, fl & ~SNF_HOLD)
+		SimEvents.feed(S, f.name + " CHARGE IN PLACE ENDS", "something else took him")
+		return
+	if not (f.input.heavyHeld if w == SimAct.HEAVY else f.input.lightHeld):
+		_ss(f, SN_F, fl & ~SNF_HOLD)
+		SimFx.cue(S, f, "charge_feint", "", "")
+		SimEvents.feed(S, f.name + " LETS THE CHARGE GO", "held away, it never flew: it costs nothing")
+		return
+	if SimWell.heldAway(f, o) or who(S) >= 0 or o.state == "launched" or o.state == "locked" or o.hidden:
+		return   # it waits where he stands
+	_ss(f, SN_F, fl & ~SNF_HOLD)
+	begin(S, f, o, w, ((req >> 2) & 3) - 1, DirInterrupt.gi(f, DirInterrupt.APPR_TICK), 0, true)   # the stick came back: it flies in
+
+
+## The director's own charges (docs/sim/well-api.md, SimWell.charged): his well swells while he holds one, as for a power-up or a beam's
+## gather. They are B's hold (grabCharge's charge in place, the brawl's heavy wound past its wind-up, the held charge above) and a stick
+## strike held past its dwell. Once a live tick, with the well on.
+static func _charges(S: SimState) -> void:
+	for f in S.fighters:
+		if f.wel == null:
+			continue
+		var chg: int = DirBrawl._g(f, DirBrawl.CHG)
+		if DirBrawl.inPlace(f) or chg == 1 or chg == 2 or (_sg(f, SN_F) & SNF_HOLD) != 0 or DirStick.chargedAt(S, f):
+			SimWell.charged(f)
 
 
 ## With the slip on: notes the dash's press (its first held tick: SimPower.slip has counted it as 1), and says the hold is on (the
@@ -194,7 +441,7 @@ static func _weightName(weight: int) -> String:
 static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, opn: int = 0, charge: bool = false, flight: Dictionary = {}, noCrouch: bool = false) -> void:
 	var c: Dictionary = data()
 	var d: float = dist(A, D)
-	var b: int = band(A, D)
+	var b: int = wellBand(S, A, D)   # (the gravity well: inside it the middle band reaches as far as the well and its edge)
 	var eng: float = float(c.engageBh) * BH
 	var m: Dictionary = c.lunge
 	if b == FAR:
@@ -205,6 +452,14 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
 	if not flight.is_empty():
 		m = flight   # grabCharge R4: a charge in place let go full flies over its own keys
 	var n: int = clampi(int(ceil(maxf(0.0, d - eng) / float(m.speed) * DirData.TICKS_PER_SEC)), int(m.minTicks), int(m.maxTicks))
+	var snap: bool = b == MID and not charge and not cr and flight.is_empty() and A.wel != null and snapOn(S)
+	if snap:
+		# The snap (the gravity well; Game Design's S2 ruling 1): the middle band's approach at the faster of the lunge's floorSpeed and
+		# flat out for his level, with no 20-tick ceiling, but never more than maxStepBh a tick. At tier 1 it is today's lunge.
+		var sw: Dictionary = SimWell.cfg().snap
+		var sp: float = maxf(float(sw.floorSpeed), SimPower.flatFor(S, A))
+		n = maxi(int(m.minTicks), int(ceil(maxf(0.0, d - eng) / sp * DirData.TICKS_PER_SEC)))
+		n = maxi(n, int(ceil(maxf(0.0, d - eng) / (float(sw.maxStepBh) * BH))))
 	# The mid-band lunge winds up before it moves (melee-press-feel.md section 2b): a crouch the defender can read.
 	var wind: int = int(c.lunge.get("windupTicks", {}).get("light" if DirStick.pending(A) else _weightName(weight), 0)) if (b == MID and not charge and not cr and not noCrouch) else 0   # (the counter-rush has no crouch; nor a charge in place's release)
 	if b == MID and weight == SimAct.HEAVY and not charge and not cr and not noCrouch and bool(DirInterrupt.gcCharge().get("heavyWindOnArrival", false)) and DirBrawl.bigLunge(A, pressTick):
@@ -228,8 +483,12 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
 	var free: bool = S.tick < DirInterrupt.gi(A, DirInterrupt.FREE_UNTIL)   # a deflect's free approach: this charge or lunge uses it
 	if free:
 		DirInterrupt.si(A, DirInterrupt.FREE_UNTIL, 0)
-	DirInterrupt.si(A, DirInterrupt.APPR_REQ, weight | ((entry + 1) << 2) | (opn << 4) | (CHARGE if charge else 0) | (FREE if free else 0))
+	DirInterrupt.si(A, DirInterrupt.APPR_REQ, weight | ((entry + 1) << 2) | (opn << 4) | (CHARGE if charge else 0) | (FREE if free else 0) | (SNAP if snap else 0))
 	DirInterrupt.si(A, DirInterrupt.APPR_TICK, pressTick)
+	if snap:
+		_ss(A, SN_F, (SNF_LT if _ltDown(D) else 0) | (SNF_ESC if escaping(S, D) else 0))   # LT held as he presses is no slip; flat out or on a run already, his escape
+		if wind == 0:
+			_snapAnchor(A, D)
 	SimFx.rush(S, A, D, S.tick + wind + n)
 	if charge or b == MID:
 		_startCue(S, A, D, ("charge_" if charge else "lunge_") + _weightName(weight), "charge" if charge else "lunge", wind, n)
@@ -237,6 +496,8 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
 		_startCue(S, A, D, "return", "charge" if charge else ("lunge" if b == MID else "far"), wind, n)   # for Camera to catch him, and VFX and Animation to show him coming
 	var what: String = ": CHARGES" if charge else (": LUNGE" if b == MID else ": FLIES IN")
 	SimEvents.feed(S, A.name + " " + String(DirExchange.KIND[weight]).to_upper() + what, NAMES[b] + " band, " + SimMathx.jstr(SimMathx.jround(d / BH)) + " bh; " + ("he winds up for " + str(wind) + " ticks; " if wind > 0 else "") + "the exchange starts at the wind-up, in " + str(wind + n) + " ticks")
+	if snap:
+		SimEvents.feed(S, A.name + " SNAP", SimMathx.jstr(SimMathx.jround(d / BH)) + " bh into a well of " + SimMathx.jstr(SimMathx.jround(float(D.wel.r) / BH)) + " bh, in " + str(wind + n) + " ticks")
 	_aiChoose(S, D, wind + n)
 
 
@@ -288,9 +549,17 @@ static func farPressNow(S: SimState, A, weight: int, entry: int) -> bool:
 	if (A.state != "free" and A.state != "charging") or A.stunTicks > 0 or DirInterrupt.opening(S, A) != 0 or DirRecoil.flipping(S, A) or DirWallKick.pushing(S, A):
 		return false
 	var D = SimRoster.opp(S, A)
-	if band(A, D) != FAR:
+	if pressBand(S, A, D) != FAR:
 		return false
 	A.state = "free"
+	if heldAwayIn(S, A, D):
+		# snap-rules 2: inside his well with the stick held away, the press is the far tap. No snap, no meeting and no flight, so
+		# it never turns him; against a taunting rival it plays the far kit. Its taunt's hold waits where he stands (_tauntTick).
+		SimEvents.feed(S, A.name + " HELD AWAY", "a far tap inside the well, " + SimMathx.jstr(SimMathx.jround(dist(A, D) / BH)) + " bh; the well is " + SimMathx.jstr(SimMathx.jround(float(D.wel.r) / BH)) + " bh")
+		if not taunting(A):
+			_ss(A, SN_F, (_sg(A, SN_F) & ~SNF_HOLD) | SNF_AWAY)
+		farPress(S, A, D, weight, entry, S.tick)
+		return true
 	if taunting(D):
 		meet(S, A, D, weight, entry, S.tick)
 	elif DirBrawl.pursues(S, A, D) or DirRecoil.due(S, A) or DirWallKick.due(S, A) or DirFollow.due(S, A):
@@ -352,6 +621,8 @@ static func endTaunt(S: SimState, T, answered: bool, how: String = "") -> void:
 	if not taunting(T):
 		return
 	DirInterrupt.si(T, DirInterrupt.TAUNT_AGE, 0)
+	if (_sg(T, SN_F) & SNF_AWAY) != 0:
+		_ss(T, SN_F, _sg(T, SN_F) & ~SNF_AWAY)
 	if how == "":
 		how = "accepted" if answered else "finished"
 	SimFx.cue(S, T, "taunt_end_" + how, "", "")
@@ -417,7 +688,13 @@ static func _tauntTick(S: SimState, f) -> void:
 	var w: int = req & 3
 	var held: bool = f.input.heavyHeld if w == SimAct.HEAVY else f.input.lightHeld
 	if held and age >= int(c.charge[_weightName(w)].holdTicks) and who(S) < 0 and o.state != "launched" and o.state != "locked" and not o.hidden:
+		var away: bool = (_sg(f, SN_F) & SNF_AWAY) != 0 and SimWell.heldAway(f, o)   # snap-rules 2b: a taunt from a press held away in the well
 		endTaunt(S, f, false, "takeoff_" + _weightName(w))
+		if away:
+			_ss(f, SN_F, _sg(f, SN_F) | SNF_HOLD)
+			SimFx.cue(S, f, "charge_in_place", _weightName(w), "")
+			SimEvents.feed(S, f.name + " HOLDS THE CHARGE", "the stick held away: it waits where he stands, and flies in when the stick comes back")
+			return
 		begin(S, f, o, w, ((req >> 2) & 3) - 1, DirInterrupt.gi(f, DirInterrupt.APPR_TICK), 0, true)   # it sends charge_light or charge_heavy (_startCue)
 		return
 	if age >= int(c.taunt.windowTicks) and not held:
@@ -436,11 +713,14 @@ static func _tauntTick(S: SimState, f) -> void:
 ## heavy, is not a release; and with the autoCharge assist a charge never feints.
 static func tick(S: SimState) -> void:
 	_bandTick(S)
+	if S.wellOn:
+		_charges(S)
 	for f in S.fighters:
 		var ra: int = DirInterrupt.gi(f, DirInterrupt.REACT_AT)
 		if ra > 0:
 			DirInterrupt.si(f, DirInterrupt.REACT_AT, ra - 1)
 		_tauntTick(S, f)
+		_holdTick(S, f)
 	for f in S.fighters:
 		if DirInterrupt.grabChargeOn():
 			DirBrawl.inPlaceTick(S, f)   # grabCharge 2b: the charge in place
@@ -463,6 +743,8 @@ static func tick(S: SimState) -> void:
 		DirInterrupt.si(f, DirInterrupt.APPR_LEFT, left)
 		if wind > 0:
 			# The lunge's wind-up: he holds his crouch, and moves when it ends.
+			if (req & SNAP) != 0:
+				_ltPress(f, DirBrawl.rivalOf(S, f))   # (LT pressed in the crouch and held is no slip in the flight)
 			wind -= 1
 			DirInterrupt.si(f, DirInterrupt.APPR_WIND, wind)
 			f.vx = 0.0
@@ -475,10 +757,15 @@ static func tick(S: SimState) -> void:
 				if DirInterrupt.grabChargeOn() and DirBrawl.inPlaceStart(S, f):
 					continue   # grabCharge R1: held past the crouch, he charges where he stands
 				_startRush(S, f, SimRoster.opp(S, f), left)
+				if (req & SNAP) != 0:
+					_snapAnchor(f, f.rush.tgt)
 			continue
 		if left == 0:
 			_engage(S, f)
 			return
+		if (req & SNAP) != 0:
+			_snapTick(S, f, req)   # capped homing, and the slip that commits it
+			continue
 		var o = f.rush.tgt if f.rush != null else null
 		if o != null:
 			var lead: float = o.vx * SimConst.DT if (S.fighters[0] == f and o.rush == null and o.state == "free") else 0.0
@@ -491,6 +778,8 @@ static func tick(S: SimState) -> void:
 ## is pressing too.
 static func _engage(S: SimState, f) -> void:
 	var req: int = DirInterrupt.gi(f, DirInterrupt.APPR_REQ)
+	if (req & SNAP) != 0 and _snapMissed(S, f, req):
+		return
 	if (req & CHARGE) != 0:
 		DirAlchemy.heldAt(f, DirInterrupt.gi(f, DirInterrupt.APPR_TICK), req & 3)
 	DirExchange.planEntry = ((req >> 2) & 3) - 1

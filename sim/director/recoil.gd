@@ -72,6 +72,8 @@ static func _ai() -> Dictionary:
 ## A knock-back has just been sent (DirLaunch.knock): tgt's window opens. kind: 1 the skid, 2 the upright slide, 3 the
 ## drift. dist: its length in units; endTick: when it is reckoned to end.
 static func knocked(S: SimState, att, tgt, dist: float, kind: int, endTick: int) -> void:
+	if tgt != null:
+		SimWell.sent(tgt)   # the gravity well: no draw for him, or the one who sent him, until his own next input
 	if not on() or tgt == null or not tgt.act.v2:
 		return
 	var c: Dictionary = cfg()

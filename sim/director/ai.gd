@@ -338,6 +338,10 @@ static func aiInput(S: SimState, f) -> void:
 				else:
 					i.light = false   # it holds this beat
 					i.heavy = false
+			# The gravity well (Game Design 2026-12-02, the snap's miss rate): it doesn't snap at a rival flying flat out (faster than
+			# ai.json snapFlee times his plain flight). It goes in with LT, the flight strike, when it can; else it follows him flat out.
+			if (i.light or i.heavy) and DirBands.snapWould(S, f, o, i) and DirBands.fliesFlat(S, o):
+				DirBands.aiNoSnap(S, f, o, i)
 		# Attack cadence (dynamic feel): AGGRESSIVE every 0.5 to 1.2 s, DEFENSIVE 1.0 to 2.0 s, the others 0.8 to 1.6 s.
 		# S2/S3b ran 1.2 to 2.5, 2.0 to 3.6 and 1.6 to 3.0; the prototype 0.35 to 1.0, 1.2 to 2.5 and 0.9 to 1.8.
 		a.atk = S.rng.range_(0.5, 1.2) if st == 0.0 else (S.rng.range_(1.0, 2.0) if st == 1.0 else S.rng.range_(0.8, 1.6))

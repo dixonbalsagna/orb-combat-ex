@@ -312,9 +312,9 @@ static func _start(S: SimState, A, kind: String) -> int:
 	# (a riposte, a reversal, a punish) begins its approach through the cooldown and is kept for the engage.
 	if kind != "sig" and not engaging and DirBands.on() and not fu:
 		var pt: int = planTick if planTick >= 0 else S.tick
-		var bd: int = DirBands.band(A, D)
+		var bd: int = DirBands.pressBand(S, A, D)   # (the gravity well: the press's band, with the stick held away inside it the far tap)
 		# The far taunt is a challenge: the rival's attack press while it plays answers it, and both rush to meet.
-		if DirBands.taunting(D) and opn == 0:
+		if DirBands.taunting(D) and opn == 0 and not DirBands.heldAwayIn(S, A, D):
 			if bd != DirBands.CLOSE:
 				DirBands.meet(S, A, D, KIND.find(kind), planEntry, pt)
 				return APPROACH

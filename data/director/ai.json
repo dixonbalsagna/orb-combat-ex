@@ -31,6 +31,7 @@
   "beamLook": {"split": 1.0, "walk": 1.0, "swat": 1.0},
   "_beam": "The beam plays (sim/director/beamplay.gd), drawn once as a signature starts charging at the AI. Per level: beamDodge, the chance its dodge is in time when it is dodging; beamWade, the chance it holds toward when it guards (the wade); beamLate, the chance of a late answer when it did not answer in the tell and can pay for one. Its perfect block against a beam uses perfectBlock (guard, press, heavyAdd) times perfectBlockMul. beamLook: the weights of the look of that perfect block",
   "mineMinKi": 40,
+  "snapFlee": 1.5,
   "_mine": "Per level, mineShare: the chance its attack beat in the far band lays a mine instead (it needs mineMinKi of ki). It does not avoid mines",
   "_timedPress": "Per level, timedPress: the chance each of its attack presses is timed (agency-pass.md section 22, where it is ai.timedShare: 15, 45 and 80%). A timed press adds to its flow and, in a blur string, counts toward locking the blur in; a press that is not sets both back",
   "approachCap": {"_note": "Rulings-2026-10-19b 4d with Camera's whip limit (docs/camera/whip-pan.md; sim/director/ai.gd _capApproach): in free flight at a human rival, the AI's speed is held at speed (units a second) by its stick's reach. vsHumanOnly: at another AI the demo's camera rides the flight and nothing is held. enabled false: nothing changes.", "enabled": false, "speed": 4000, "vsHumanOnly": true},

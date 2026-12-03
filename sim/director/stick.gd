@@ -521,7 +521,7 @@ static func _go(S: SimState, f, dir: int, mask: int, quiet: bool = false) -> voi
 static func _lungeLight(S: SimState, f) -> bool:
 	if not on() or not bool(cfg().get("lungeLight", {}).get("enabled", false)) or f.act.mode == 1 or DirBrawl.exOf(S) != null:
 		return false
-	return DirBands.band(f, DirBrawl.rivalOf(S, f)) == DirBands.MID
+	return DirBands.pressBand(S, f, DirBrawl.rivalOf(S, f)) == DirBands.MID   # (inside the gravity well a flick is the light snap)
 
 
 ## A press he couldn't act on: it goes on his first tick free inside bufferTicks; past that it's refused, said once.
