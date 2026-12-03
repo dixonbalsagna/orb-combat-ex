@@ -89,6 +89,7 @@ var ground: GroundField = null
 var _standing: Array = []            # [multimesh, instance, x, z] of what a crater can take
 var _crater_seen: int = 0
 var _crater_k: int = 0
+var _reseat_due: bool = false        # a tile was baked again with the crater flatten on: what stands is looked at again once the rebakes are done
 var _near_list: Array = []
 var _near_made: bool = false
 var _boot_f: int = 0
@@ -601,9 +602,10 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 				var col: float = px / SimConst.COL
 				h = lerpf(h, lerpf(float(_S.base[pc]), float(_S.base[(pc + 1) % SimConst.NC]), col - floor(col)), place_w)
 	if _job_marks:
-		# The store's marks less the sum the vertex stage's bowls draw (A1 clipping): grooves and lips, through World's one formula, float64 throughout.
+		# The store's marks less the bowls the vertex stage draws (A1 clipping; WorldStore.parts' fourth): grooves and lips, and with the crater
+		# flatten on the level floor's lift, through World's one formula, float64 throughout. (Nothing else is in the sum and not the bowls yet.)
 		var pp: PackedFloat64Array = WorldStore.parts(_S, dp[0], dp[1], dp[2])
-		h += WorldStore.combine(pp[0], pp[1], pp[2]) - pp[0]
+		h += WorldStore.combine(pp[0], pp[1], pp[2]) - pp[3]
 	if _job_recs and _job_wet and (place_w < 0.5 or _has_pads):   # with World's lots a place's ground is in the records and recordWater reads it: no band to keep the water out of (it hid every lake near a town)
 		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h)
 	if place_w > 0.5:
@@ -622,6 +624,8 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 
 func _store() -> void:
 	var slot: int = int(_layer.get(_job_key, -1))   # a rebake: the tile's own slot
+	if slot >= 0 and WorldCraters.globeFlatten():
+		_reseat_due = true   # a level floor may have moved this ground: _crater_slice sets what stands on it again
 	if slot < 0:
 		slot = _free_slot()
 	if slot < 0:
@@ -836,7 +840,7 @@ func _body_at(f, fx: float, fc: int) -> Array:
 	var t: float = fx / SimConst.COL - float(fc)
 	var d: Vector3 = dir_at(fx, float(f.z) if "z" in f else 0.0, _S.frame)
 	var g: float = SimField.col(_S, posmod(fc, SimConst.NC)) * (1.0 - t) + SimField.col(_S, posmod(fc + 1, SimConst.NC)) * t   # the ground he stands on, store and all, as WorldTerrain.groundY reads it
-	var b: float = g - WorldStore.parts(_S, d.x, d.y, d.z)[0]
+	var b: float = g - WorldStore.parts(_S, d.x, d.y, d.z)[3]   # less the bowls only: the tiles carry the rest of the store (_stand_ground)
 	var r: float = maxf(height_at(d), 0.0) - (b if b >= WorldWater.SHORE_WET else maxf(b, 0.0))
 	var out: Array = []
 	for c in [fc, fc + (1 if t >= 0.5 else -1)]:
@@ -878,7 +882,7 @@ func _off_read(col: int, force: bool = false) -> bool:
 ## WorldStore.heightDelta there. The strip's deform is drawn by the rows, so it isn't in either.
 func _stand_ground(col: int, d: Vector3) -> float:
 	var g: float = 0.5 * (SimField.col(_S, col) + SimField.col(_S, (col + 1) % SimConst.NC))
-	return g - WorldStore.parts(_S, d.x, d.y, d.z)[0]   # less the craters' sum only: the tiles carry the grooves (a groove not yet baked: he stands on the drawn, undug ground)
+	return g - WorldStore.parts(_S, d.x, d.y, d.z)[3]   # less the bowls only: the tiles carry the grooves and a level floor's lift (one not yet baked: he stands on the drawn, unbaked ground)
 
 
 func _sim_ground(d: Vector3) -> float:
@@ -907,13 +911,20 @@ func feet_left() -> int:
 	return _foots.size()
 
 
-## A crater takes what stands in it (Art: the cover inside a crater is removed), a few shapes a frame.
+## A crater takes what stands in it (Art: the cover inside a crater is removed), a few shapes a frame. By the bowl's own cut: with the crater
+## flatten on, what stays where a level floor moved the ground (the store's sum less its bowls, which the tiles carry) is set on the drawn
+## ground again (a shape the move puts in the sea goes, as at its first setting), and the pass runs again once the tiles a new mark reached
+## are baked again, so it reads them baked. With the flatten off nothing is moved and the pass is the same as ever.
 func _crater_slice() -> void:
 	if ground == null:
 		return
 	if ground.crater_gen != _crater_seen:
 		_crater_seen = ground.crater_gen
 		_crater_k = 0
+	elif _reseat_due and _crater_k >= _standing.size() and _rebake.is_empty() and _job_key < 0:
+		_reseat_due = false
+		_crater_k = 0
+	var flat: bool = WorldCraters.globeFlatten()
 	var n: int = mini(_crater_k + RenderLook.TILE_CRATER_CHECKS, _standing.size())
 	while _crater_k < n:
 		var e: Array = _standing[_crater_k]
@@ -921,7 +932,19 @@ func _crater_slice() -> void:
 		var xw: float = SimWrap.wrap(float(e[2]))
 		var i: int = int(xw / SimConst.COL) % SimConst.NC
 		var cd: Vector3 = dir_at(float(e[2]), float(e[3]), _S.frame0 if field_world else null)
-		if ground.offset_at(_S, i, xw, float(e[3])) + WorldStore.heightDelta(_S, cd.x, cd.y, cd.z) < -6.0 * RenderLook.WS:
+		var pp: PackedFloat64Array = WorldStore.parts(_S, cd.x, cd.y, cd.z)
+		var lift: float = pp[0] - pp[3]   # the level floor's (0 with the flatten off)
+		var gone: bool = ground.offset_at(_S, i, xw, float(e[3])) + WorldStore.combine(pp[0], pp[1], pp[2]) - lift < -6.0 * RenderLook.WS
+		if not gone and flat and lift != 0.0:
+			var fh: float = height_at(cd)
+			gone = fh < WorldWater.SHORE_WET or (field_world and WorldField.recordWater(_S, cd.x, cd.y, cd.z, fh) > 0.0)
+			if not gone:
+				var mt: MultiMesh = e[0]
+				var tt: Transform3D = mt.get_instance_transform(int(e[1]))
+				if tt.origin.y != fh:
+					tt.origin.y = fh
+					mt.set_instance_transform(int(e[1]), tt)
+		if gone:
 			var mm: MultiMesh = e[0]
 			var t: Transform3D = mm.get_instance_transform(int(e[1]))
 			t.basis = t.basis.scaled(Vector3.ZERO)

@@ -753,7 +753,14 @@ func _profile(S: SimState, cam_x: float, width: float) -> void:
 		var pd: Vector3 = _pv * cos(a) + _hd * sin(a)
 		var h: float = field.height_at(pd)
 		# A dent on the line is the sim's, not the tile's: on a field world it's in the store, and a read of the sim's ground here would cost a cold column every time a swing moves the frame.
-		_prof[k] = 0.0 if h < 0.0 else (h + minf(WorldStore.heightDelta(S, pd.x, pd.y, pd.z), 0.0) if field.field_world else minf(h, WorldTerrain.groundY(S, SimWrap.wrap(cam_x + along))))
+		# The tile already carries the store's sum less its bowls (a level floor's lift): only the rest is added.
+		if h < 0.0:
+			_prof[k] = 0.0
+		elif field.field_world:
+			var pp: PackedFloat64Array = WorldStore.parts(S, pd.x, pd.y, pd.z)
+			_prof[k] = h + minf(WorldStore.combine(pp[0], pp[1], pp[2]) - (pp[0] - pp[3]), 0.0)
+		else:
+			_prof[k] = minf(h, WorldTerrain.groundY(S, SimWrap.wrap(cam_x + along)))
 	for k in range(64):
 		_prof_rows[k] = _prof[k]
 	for r in range(1, 5):
