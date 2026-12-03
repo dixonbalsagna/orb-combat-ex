@@ -48,7 +48,8 @@
     "wounds": {
       "fadeWhenTurned": false,
       "turnedBackToCore": true,
-      "turnedBackWearMul": 1.0
+      "turnedBackWearMul": 1.0,
+      "fadeInSpell": false
     }
   }
 }

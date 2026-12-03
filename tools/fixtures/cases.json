@@ -297665,6 +297665,38 @@
       }
     },
     {
+      "id": "fight-vitals-type-fade-in-spell",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "set": {
+            "/flee/wounds/fadeInSpell": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/flee/wounds/fadeInSpell"
+      }
+    },
+    {
+      "id": "fight-vitals-key-required-fade-in-spell",
+      "schema": "fight-vitals.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/vitals.json",
+          "del": [
+            "/flee/wounds/fadeInSpell"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/flee/wounds"
+      }
+    },
+    {
       "id": "fight-vitals-wear-mul-range",
       "schema": "fight-vitals.schema.json",
       "mutate": [

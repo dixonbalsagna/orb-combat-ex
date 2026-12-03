@@ -249,7 +249,8 @@
           "required": [
             "fadeWhenTurned",
             "turnedBackToCore",
-            "turnedBackWearMul"
+            "turnedBackWearMul",
+            "fadeInSpell"
           ],
           "properties": {
             "fadeWhenTurned": {
@@ -262,6 +263,9 @@
               "type": "number",
               "minimum": 0,
               "maximum": 10
+            },
+            "fadeInSpell": {
+              "type": "boolean"
             }
           },
           "additionalProperties": false,
