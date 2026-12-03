@@ -1,0 +1,54 @@
+"""ml_sum.py <out dir>: the mood ledger's per-match lines summed per tree: mood points (units / 60) a match and a minute by source, the acts'
+times, the bands' shares, casualties. Scratch tool (Simulation)."""
+import re, sys, glob, statistics as st
+D = sys.argv[1]
+trees = {}
+for t in [x for x in ["cf909e93", "913f3587"] if glob.glob(D + "/" + x + "_*.txt")]:
+    rows = []
+    for p in sorted(glob.glob(D + "/" + t + "_*.txt")):
+        for l in open(p, encoding="utf-8", errors="replace"):
+            if not l.startswith("LEDGER seed"): continue
+            head, mid, cas, srcs = l.rstrip("\n").split(" | ")
+            h = head.split()
+            r = {"seed": int(h[2]), "T": float(h[8]), "ko": h[10] == "true", "act2": float(h[12]), "act3": float(h[14]), "act4": float(h[16]),
+                 "bands": [int(h[18]), int(h[19]), int(h[20])], "moodTicks": int(h[22])}
+            for kv in mid.split():
+                k, v = kv.split("="); r[k] = int(v)
+            m = re.search(r"casualties (\S+) pop0 (\S+) normPeople (\S+)", cas)
+            r["casualties"], r["pop0"], r["norm"] = float(m.group(1)), float(m.group(2)), float(m.group(3))
+            r["src"] = {}
+            for k, u, n in re.findall(r"\s*([^=]+?)=(-?\d+)/(\d+)(?=\s|$)", srcs):
+                r["src"][k.strip()] = (int(u), int(n))
+            r["src"]["casualty"] = (r["casualty"], 0)
+            r["src"]["(both aggressive, +1 a tick)"] = (r["aggressiveTicks"], 0)
+            rows.append(r)
+    trees[t] = rows
+def act(rows, k):
+    v = [r[k] for r in rows if r[k] >= 0]
+    return "%.1f s median (%d of %d reached)" % (st.median(v), len(v), len(rows)) if v else "never"
+names = sorted(set(k for t in trees.values() for r in t for k in r["src"]))
+out = []
+for t, rows in trees.items():
+    mins = sum(r["T"] for r in rows) / 60.0
+    tb = [sum(r["bands"][i] for r in rows) for i in range(3)]; tot = sum(tb)
+    out.append("%s: %d matches, %.1f s mean length, KO %d; act2 %s, act3 %s, act4 %s; bands calm %.1f%% tense %.1f%% frenzied %.1f%%; casualties a match %.2f, pop0 %.0f to %.0f" % (
+        t, len(rows), st.mean(r["T"] for r in rows), sum(r["ko"] for r in rows), act(rows, "act2"), act(rows, "act3"), act(rows, "act4"),
+        100 * tb[0] / tot, 100 * tb[1] / tot, 100 * tb[2] / tot, st.mean(r["casualties"] for r in rows), min(r["pop0"] for r in rows), max(r["pop0"] for r in rows)))
+out.append("")
+out.append("%-30s %14s %14s %14s %14s %12s" % ("source (points = units / 60)", "old a match", "new a match", "old a minute", "new a minute", "change/min"))
+tot = {}
+for k in names:
+    vals = []
+    for t, rows in trees.items():
+        mins = sum(r["T"] for r in rows) / 60.0
+        u = sum(r["src"].get(k, (0, 0))[0] for r in rows)
+        vals.append((u / 60.0 / len(rows), u / 60.0 / mins))
+        tot.setdefault(t, 0.0); tot[t] += u / 60.0 / mins
+    out.append("%-30s %14.1f %14.1f %14.2f %14.2f %+12.2f" % (k, vals[0][0], vals[1][0], vals[0][1], vals[1][1], vals[1][1] - vals[0][1]))
+rests = []
+for t, rows in trees.items():
+    mins = sum(r["T"] for r in rows) / 60.0
+    rests.append(sum(r["rest"] for r in rows) / 60.0 / mins)
+out.append("%-30s %14s %14s %14.2f %14.2f %+12.2f" % ("rest (decay, guarded, clamps)", "", "", rests[0], rests[1], rests[1] - rests[0]))
+out.append("%-30s %14s %14s %14.2f %14.2f %+12.2f" % ("all gains", "", "", tot["cf909e93"], tot["913f3587"], tot["913f3587"] - tot["cf909e93"]))
+print("\n".join(out))

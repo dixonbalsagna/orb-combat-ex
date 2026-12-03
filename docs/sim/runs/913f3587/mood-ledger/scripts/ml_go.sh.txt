@@ -1,0 +1,18 @@
+#!/bin/sh
+# ml_go.sh <scratchpad>: the mood ledger probe (mood_ledger.gd) on the 14 November tree and on window 4's, QA's seeds 1 to 12 at Easy, three
+# lanes of four seeds a tree, one tree at a time. Below normal, a fresh data folder per lane.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?}"; O="$NS/mlo"; mkdir -p "$O"
+for t in cf909e93 913f3587; do
+  cd "$NS/ml_$t" || exit 1
+  case "$(pwd -P)" in */scratchpad/ml_*) ;; *) echo refusing; exit 1 ;; esac
+  ORB_RUN_DATA="$NS/mldata_${t}_imp" timeout 900 bash tools/godot-run.sh --headless --path . --import > "$O/import_$t.txt" 2>&1
+  s=$(date +%s)
+  for lane in 1 5 9; do
+    ORB_RUN_DATA="$NS/mldata_${t}_$lane" timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/mood_ledger.gd -- $lane 4 > "$O/${t}_$lane.txt" 2>&1 &
+  done
+  wait
+  echo "$t: $(( $(date +%s) - s )) s; $(cat "$O"/${t}_*.txt | grep -c '^LEDGER seed') matches; script errors $(cat "$O"/${t}_*.txt | grep -c 'SCRIPT ERROR')"
+done
+echo "ml done"

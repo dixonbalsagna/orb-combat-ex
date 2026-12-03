@@ -1,0 +1,141 @@
+extends SceneTree
+## Scratch probe (Simulation, never shipped): the mood's impulse ledger. QA's batch matches (records.gd's: the computer on both sides at Easy,
+## the whole ring gen=3;planets=3,7,11,13,17,19,23,25,37,31;touches=0,1,2,3;cols=4800, 900 s of sim time, seeds as given), and on every tick
+## the mood counts, its impulses by source, read from this tick's events exactly as SimMood.tick reads them (mood.gd and mood.json are the same
+## in cf909e93 and 913f3587), with the units its own _imp and _impBlow give. Also: the casualty term (S.mood.casGiven), the ticks both
+## fighters stand aggressive (the rate's +1), the rest (decay and the guarded rate, as the balance), the acts' times and the bands' shares.
+##   bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/mood_ledger.gd -- <first seed> <count>
+
+const PLANETS: Array = [3, 7, 11, 13, 17, 19, 23, 25, 37, 31]
+const TOUCHES: Array = [0, 1, 2, 3]
+const CAPSEC: float = 900.0
+
+
+func _initialize() -> void:
+	_go.call_deferred()
+
+
+func _setup(seed: int) -> Dictionary:
+	var i: int = maxi(seed - 1, 0)
+	return {"planet": int(PLANETS[i % PLANETS.size()]), "touch": int(TOUCHES[(i / PLANETS.size()) % TOUCHES.size()]), "arena": {"cols": 4800}, "planetGen": 3, "intro": false, "aiLevel": "easy"}
+
+
+func _go() -> void:
+	var a: PackedStringArray = OS.get_cmdline_user_args()
+	var s0: int = int(a[0]) if a.size() > 0 else 1
+	var n: int = int(a[1]) if a.size() > 1 else 1
+	var dai = load("res://sim/director/ai.gd")   # as QA's records.gd sets the level
+	dai.set("level", "easy")
+	for seed in range(s0, s0 + n):
+		_match(seed)
+	print("LEDGER done")
+	quit(0)
+
+
+func _add(led: Dictionary, name: String, units: int) -> void:
+	var r: Array = led.get(name, [0, 0])
+	r[0] = int(r[0]) + units
+	r[1] = int(r[1]) + 1
+	led[name] = r
+
+
+## This tick's events, as SimMood.tick reads them, into the ledger by impulse name.
+func _tally(S: SimState, led: Dictionary, lastCombo: int) -> void:
+	var fs: Array = S.fighters
+	var fx: Array = S.out.fx
+	var i0: int = fx.size()
+	while i0 > 0 and fx[i0 - 1].tick == S.tick:
+		i0 -= 1
+	for k in range(i0, fx.size()):
+		var e = fx[k]
+		match e.type:
+			"damage":
+				if e.number and SimMood.BRAWL_FORMS.has(e.mode):
+					_add(led, SimMood.BRAWL_FORMS[e.mode], SimMood._impBlow(fs, SimMood.BRAWL_FORMS[e.mode], int(e.attacker)))
+				elif e.number and (e.kind == "light" or e.kind == "medium" or e.kind == "heavy"):
+					if e.mode == "brawl":
+						var nm: String = "brawlHeavy" if e.kind == "heavy" else ("brawlMedium" if e.kind == "medium" else "brawlLight")
+						_add(led, nm, SimMood._impBlow(fs, nm, int(e.attacker)))
+					elif e.mode == "skill":
+						_add(led, "skillStrike", SimMood._impBlow(fs, "skillStrike", int(e.attacker)))
+					else:
+						var nm2: String = "heavyStrike" if e.kind == "heavy" else "strike"
+						_add(led, nm2, SimMood._impBlow(fs, nm2, int(e.attacker)))
+				elif e.number and e.kind == "guard":
+					_add(led, "blocked", SimMood._impBlow(fs, "blocked", int(e.attacker)))
+			"cue":
+				if e.kind == "stagger" and e.text == "flurry":
+					_add(led, "flurryClose", SimMood._imp(fs, "flurryClose", int(e.target)))
+				elif e.kind == "guard_break":
+					_add(led, "guardBreak", SimMood._imp(fs, "guardBreak", int(e.target)))
+				elif e.kind == "double_hit":
+					_add(led, "clash(double hit)", SimMood._imp(fs, "clash", -1))
+			"knockback":
+				if int(e.attacker) >= 0:
+					_add(led, "knockback", SimMood._imp(fs, "knockback", int(e.attacker)))
+			"parry":
+				_add(led, "parry", SimMood._imp(fs, "parry", int(e.actor)))
+			"clash_draw":
+				_add(led, "clash(draw)", SimMood._imp(fs, "clash", int(e.actor)))
+			"decisive":
+				if e.kind == "clash" or e.kind == "beam_clash":
+					_add(led, "clash(decisive)", SimMood._imp(fs, "clash", int(e.winner)))
+				elif e.kind == "beam":
+					_add(led, "beamLands", SimMood._imp(fs, "beamLands", int(e.winner)))
+			"region_broken":
+				_add(led, "regionBroken", SimMood._imp(fs, "regionBroken", -1))
+			"building_hit":
+				var nm3: String = "buildingLaunch" if int(e.n) <= 1 else "buildingChain"
+				_add(led, nm3, SimMood._imp(fs, nm3, -1))
+			"building_fall":
+				_add(led, "(building falls, no mood)", 0)
+				if e.get("landmark") == true:
+					_add(led, "landmarkFall", SimMood._imp(fs, "landmarkFall", -1))
+			"finisher_start":
+				_add(led, "finisherStart", SimMood._imp(fs, "finisherStart", int(e.actor)))
+	var ex = S.dirS.ex
+	var combo: int = int(ex.combo) if ex != null else 0
+	if combo > lastCombo and lastCombo >= 1 and ex.tpl != "brawl":
+		_add(led, "chainLink", SimMood._imp(fs, "chainLink", fs.find(ex.A)))
+
+
+func _match(seed: int) -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {}, _setup(seed))
+	var led: Dictionary = {}
+	var cas: int = 0
+	var aggr: int = 0
+	var moodTicks: int = 0
+	var bandT: Array = [0, 0, 0]
+	var actAt: Array = [0.0, -1.0, -1.0, -1.0]
+	var v0: int = int(S.mood.v)
+	var ticks: int = 0
+	while (S.T < CAPSEC or S.game.ko != null) and not (S.game.ko != null and S.game.koT > 3.0) and ticks < 200000:
+		var mt: int = int(S.mood.t)
+		var cg: int = int(S.mood.casGiven)
+		var lc: int = int(S.mood.lastCombo)
+		SimCore.step(S)
+		ticks += 1
+		if int(S.mood.t) != mt:
+			moodTicks += 1
+			_tally(S, led, lc)
+			cas += int(S.mood.casGiven) - cg
+			if S.fighters[0].stance == 0.0 and S.fighters[1].stance == 0.0:
+				aggr += 1
+			bandT[int(S.mood.band)] += 1
+			for a in range(2, 5):
+				if int(S.mood.act) >= a and float(actAt[a - 1]) < 0.0:
+					actAt[a - 1] = S.T
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var gross: int = cas + aggr
+	var parts: Array = []
+	var keys: Array = led.keys()
+	keys.sort()
+	for k in keys:
+		gross += int(led[k][0])
+		parts.append("%s=%d/%d" % [k, int(led[k][0]), int(led[k][1])])
+	var rest: int = int(S.mood.v) - v0 - gross   # decay and the guarded rate (negative), the clamps
+	var w = S.world
+	print("LEDGER seed %d planet %d touch %d T %.1f ko %s act2 %.1f act3 %.1f act4 %.1f bands %d %d %d moodTicks %d | casualty=%d aggressiveTicks=%d rest=%d vEnd=%d | casualties %.2f pop0 %.1f normPeople %.2f | %s" % [seed, int(_setup(seed).planet), int(_setup(seed).touch), S.T, str(S.game.ko != null), float(actAt[1]), float(actAt[2]), float(actAt[3]), int(bandT[0]), int(bandT[1]), int(bandT[2]), moodTicks, cas, aggr, rest, int(S.mood.v), float(w.casualties) if w != null else -1.0, float(w.pop0) if w != null else -1.0, WorldCollateral.normPeople(S) if w != null else -1.0, " ".join(parts)])
+	SimCore.dispose(S)
