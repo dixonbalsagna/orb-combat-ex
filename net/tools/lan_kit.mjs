@@ -3,10 +3,43 @@
 //   node net/tools/lan_kit.mjs --tree=SCRATCH_COPY --out=FOLDER --godot=PATH\Godot_v4.7.2-stable_win64_console.exe --host-ip=192.168.1.20 [--build=NAME] [--no-export]
 // --build: only for a tree with no page stamp (build_info.json with an id); a kept build's tree has one, and the kit's stamp builds on it (A-NET-05).
 // --tree: a copy of main, or of the tree Tools' stack exported for the kept build (its sim_host steps through the black box's _bb_step).
+//   node net/tools/lan_kit.mjs --self-test     the folder's README words against Legal's file (docs/legal/page-fixed-lines.md), no build: exit 0 or 1
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
 import { spawnSync } from 'node:child_process';
+
+// The folder's README.txt: Legal's words for a build that packs the network, word for word (docs/legal/page-fixed-lines.md): the desktop privacy
+// line (addendum RL-204), then RL-342's log paragraph and its network paragraph. A build that packs the network never shows the first two
+// without the third. The network paragraph is true only while the link sends what RL-338 says, and a report is saved by itself when the two
+// games stop agreeing (NetLan._onOutOfStep).
+export const PRIVACY_WORDS = [
+  'This game has no accounts and does not collect or send any personal data. It saves your settings on your computer. Your operating system or antivirus may check the file on its own.',
+  'The game also keeps log files on your computer. When you save a report or a match, or after a run that did not close properly, it puts saved matches and copies of its logs in a report folder there. None of these files is sent anywhere unless you send it.',
+  'This copy can also connect to one other PC on your own home network, only after you choose to host or join a match. The two games send each other the match setup, your button presses and checks that they still agree. No names or files are sent, and nothing goes to the internet. If the two games stop agreeing, a report is saved by itself. If Windows asks, allow private networks only; the note that came with the game says how to remove that permission.',
+];
+const NO_ASSURANCE = /\b(safe|tested|verified|virus-free|compliant)\b/i;   // RL-204 condition 2: none of these anywhere in a package's words
+export function readmeLines() {
+  return ['Orb Combat EX: the LAN test folder (Orb and Orb 2 only)', '', 'PRIVACY', PRIVACY_WORDS[0], '', PRIVACY_WORDS[1], '', PRIVACY_WORDS[2]];
+}
+if (process.argv.includes('--self-test')) {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const legal = readFileSync(join(here, '..', '..', 'docs', 'legal', 'page-fixed-lines.md'), 'utf8');
+  const text = readmeLines().join('\n');
+  const checks = [
+    ['the privacy line is RL-204\'s, word for word', legal.includes(PRIVACY_WORDS[0])],
+    ['the log paragraph is RL-342\'s, word for word', legal.includes(PRIVACY_WORDS[1])],
+    ['the network paragraph is RL-342\'s, word for word', legal.includes(PRIVACY_WORDS[2])],
+    ['the README holds all three under PRIVACY, in order, the network paragraph with the other two', text.indexOf('PRIVACY') < text.indexOf(PRIVACY_WORDS[0]) && text.indexOf(PRIVACY_WORDS[0]) < text.indexOf(PRIVACY_WORDS[1]) && text.indexOf(PRIVACY_WORDS[1]) < text.indexOf(PRIVACY_WORDS[2])],
+    ['no assurance words (RL-204)', !NO_ASSURANCE.test(text)],
+    ['the note (READ ME FIRST) still carries no privacy line of its own', !/collects|sends nothing|no accounts/i.test(readFileSync(join(here, 'lan_words.txt'), 'utf8'))],
+  ];
+  const bad = checks.filter(([, ok]) => !ok);
+  for (const [what, ok] of checks) console.log(`${ok ? 'ok  ' : 'FAIL'}  ${what}`);
+  console.log(`lan_kit self-test: ${checks.length} checks, ${bad.length} failed`);
+  process.exit(bad.length ? 1 : 0);
+}
 
 const a = Object.fromEntries(process.argv.slice(2).map((s) => { const [k, ...v] = s.replace(/^--/, '').split('='); return [k, v.join('=')]; }));
 const stop = (m) => { console.error(m); process.exit(2); };
@@ -209,6 +242,7 @@ if (!words.includes("Fighters in the other fight can hit you, and your partner's
 if (!/opens a network link between the two PCs/.test(words)) stop('lan_words.txt: it must say a link opens');
 if (/collects|sends nothing|no accounts/i.test(words)) stop('lan_words.txt: RL-204\'s privacy line stays out of the kit');
 writeFileSync(join(out, 'READ ME FIRST.txt'), words.replace(/\r?\n/g, '\r\n'));
+writeFileSync(join(out, 'README.txt'), crlf(readmeLines()));   // Legal's words (RL-204, RL-342), as --self-test checks them
 // The folder's replay tree: the game's sim, data, net, project and class cache as exported, with the stamp, read-only.
 {
   const rt = join(out, 'tree');

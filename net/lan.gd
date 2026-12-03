@@ -74,6 +74,8 @@ var redials: int = 0
 var partnerAt: float = PARTNER_AT
 var _koSeen: Dictionary = {}   # fight -> the session's frame after the tick on which its KO clock first read partnerAt (what this PC shows, not the sim's)
 var dropAfter: float = DROP_MS
+var desyncReport: String = ""   # the report saved by itself when the two PCs stopped agreeing (_onOutOfStep): its file's name, or ""
+static var desyncSaves: bool = true   # tests only: false saves nothing when the PCs stop agreeing (lan_check's control)
 var handOver: bool = true     # tests only: off for the negative control (a gone PC freezes the match)
 var droppedAt: int = -1        # the tick from which the computer plays the other PC's seat
 var notices: int = 0           # banners shown about it
@@ -256,6 +258,7 @@ func setUp(sess: NetSession) -> void:
 	sess.presentOut = keepOut
 	tune(sess, net)
 	sess.hashChecks = true   # a saved match's checkpoints
+	sess.onDesync = func(_s: NetSession) -> void: _onOutOfStep()
 	sess.logRollbacks = true
 	if two:
 		sess.slotOf = SLOTS2
@@ -375,7 +378,7 @@ func _report(now: float) -> void:
 	elif sess == null:
 		_say("Waiting for the other PC")
 	elif not sess.desync.is_empty():
-		_say("OUT OF STEP at tick %d. Close both and tell the EP" % int(sess.desync.get("tick", -1)))
+		_say("OUT OF STEP at tick %d.%s Close both and tell the EP" % [int(sess.desync.get("tick", -1)), " A report was saved." if desyncReport != "" else ""])
 	elif not net.tr.isOpen() and droppedAt < 0:
 		_say("The other PC has gone")
 	elif net.paused:
@@ -480,6 +483,13 @@ func _notice(now: float, S: SimState) -> void:
 
 ## A report from this PC (the one press, or UI's panel): a mark at the present tick with a tag and a note, and a save with the replay
 ## up to the confirmed tick. Returns the file's name ("" before the match has started).
+## The two PCs stopped agreeing (NetSession.onDesync, once): a report is saved by itself, marked "desync" with the tick, as the folder's
+## README says (Legal RL-342). The title says "A report was saved." only if it was.
+func _onOutOfStep() -> void:
+	if desyncSaves and net != null and net.session != null:
+		desyncReport = report("desync", "out of step at tick %d" % int(net.session.desync.get("tick", -1)))
+
+
 func report(tag: String = "", note: String = "") -> String:
 	if net == null or net.session == null:
 		return ""

@@ -50,6 +50,9 @@ extends SceneTree
 ## The worlds (NetWorld, in the hello): a clean pair agrees, with all four parts sent; a pair whose second PC's ground, one far
 ## building's place, its building count or its match differs is refused on both PCs, with the testers' sentence and the part
 ## named. --negative-control: with the compare off (NetHandshake.worldBlind), the pair with another ground must start.
+## Out of step: with the second PC's state broken at one tick, both PCs find it and save a report by themselves (NetLan._onOutOfStep,
+## the folder README's sentence), marked "desync". --negative-control: with the save off (NetLan.desyncSaves), no report, and the check
+## must say so.
 ## Verdict line: LAN: N check(s) failed
 
 var fails: int = 0
@@ -127,6 +130,7 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	var pauseEvery: int = int(opts.get("pauseEvery", 0))   # the second PC's game paused pauseLen frames in every pauseEvery (idle() each frame), so some pause meets a late input
 	var pauseLen: int = int(opts.get("pauseLen", 0))
 	var pure: bool = bool(opts.get("pure", false))   # no scripted hit-stops: the inputs are the whole match, so a saved replay can reproduce it
+	var breakAt: int = int(opts.get("breakAt", -1))   # the second PC's state broken after every run of this tick (one RNG bit): out of step
 	var goneAt: int = int(opts.get("goneAt", -1))   # the second PC is gone from this frame: no tick, nothing sent
 	var hostile: Hostile = null
 	var prof: Dictionary = NetLoopback.PROFILES[pname]
@@ -201,6 +205,8 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 							if r.dirS != null:   # the record of the fight in S holds a blank
 								r.dirS.stop = 12.0 * SimConst.DT
 			sess.perturb = func(S: SimState, t: int) -> void:
+				if kk == 1 and t == breakAt:
+					S.rng.a ^= 1
 				live[kk][t] = S.stage.fights[1].T if twoFights and kk == 1 and S.stage.cur == 0 else S.T   # what the clock of this PC's fight read after tick t: it doesn't move on a frozen one
 		lans.append(l)
 		var p := Player.new()
@@ -342,6 +348,24 @@ static func tradePartners(S: SimState) -> bool:
 ## With two fights: when the fighter this PC plays last asked for a blow, read from the fight in S's fields.
 func _acted(l: NetLan) -> float:
 	return l.gameHost.S.fighters[l.hubSlot].lastAtkT
+
+
+## A 1v1 on lan with the second PC's state broken at tick 300: [found on PC 0, found on PC 1, PC 0's report, PC 1's report, both marked desync].
+func _outOfStep() -> Array:
+	var dir: String = OS.get_user_data_dir().path_join("lan_check_outofstep")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var keepT: int = ticks
+	ticks = 600
+	var r := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"pure": true, "saveDir": dir, "breakAt": 300})
+	ticks = keepT
+	var found: Array = [not r.lans[0].net.session.desync.is_empty(), not r.lans[1].net.session.desync.is_empty()]
+	var files: Array = [r.lans[0].desyncReport, r.lans[1].desyncReport]
+	var marked: bool = true
+	for fn in files:
+		var j = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(fn))) if fn != "" else null
+		marked = marked and j is Dictionary and (j.get("marks", []) as Array).any(func(m): return m is Dictionary and String(m.get("tag", "")) == "desync")
+	_close(r)
+	return [found[0], found[1], String(files[0]), String(files[1]), marked]
 
 
 var _w0: SimState = null   # the first PC's world for the world rows, built once (_worldPair)
@@ -546,6 +570,11 @@ func _init() -> void:
 		ok(wb[0].hs.done() and wb[1].hs.done() and wb[0].hs.failed == "" and wb[1].hs.failed == "", "with the worlds not compared, two PCs on different ground must start")
 		_worldClose(wb)
 		_worldDone()
+		NetLan.desyncSaves = false
+		var od: Array = _outOfStep()
+		NetLan.desyncSaves = true
+		print("control, out of step with the save off: found %s and %s, reports '%s' and '%s'" % [od[0], od[1], od[2], od[3]])
+		ok(od[0] and od[1] and od[2] == "" and od[3] == "", "with the save off, an out-of-step match must leave no report of its own")
 		print("LAN: %d check(s) failed" % fails)
 		quit(0 if fails == 0 else 1)
 		return
@@ -765,6 +794,9 @@ func _init() -> void:
 	print("  wait: 2 by the chooser, 3 when one PC asks")
 	_close(asked)
 	_worldRows()
+	var os: Array = _outOfStep()
+	print("  out of step: found on both PCs %s and %s; reports saved by themselves '%s' and '%s'; marked desync %s" % [os[0], os[1], os[2], os[3], os[4]])
+	ok(os[0] and os[1] and os[2] != "" and os[3] != "" and os[4], "out of step: both PCs save a report by themselves, marked desync")
 	print("LAN: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 

@@ -5,7 +5,7 @@ What this is: one fight between your two PCs, with one pad on each, or two fight
 WHO PLAYS: Only Orb and Orb 2 play and watch, one on each PC, with nobody else in either room. This build has a flashing-effects warning; each of you reads it first. Don't copy, record, share or post this folder, the screens or the main PC's address. Two fights share one globe, so craters and damage from the other fight can appear in the world. Fighters in the other fight can hit you, and your partner's fight isn't shown on your screen.
 
 BEFORE YOU START: ONE WINDOWS QUESTION, ONCE
-This is the only approval it needs, and only on the main PC. Windows blocks programs from being reached over the network unless you say so. So you're allowing this one game, on one network port, from addresses on your home network only (not ZeroTier). It's only for this test: step 8 takes it away, so don't skip that.
+This is the only approval it needs, and only on the main PC. Windows blocks programs from being reached over the network unless you say so. So you're allowing this one game, on one network port, from addresses on your home network only (not ZeroTier). It works even if Windows calls your home network public, which is why step 8 matters. It's only for this test: step 8 takes it away, so don't skip that.
 
 Both PCs must be on the same home network: no guest or shared Wi-Fi, no ZeroTier or other member network, no port forwarding, no tunnel.
 
@@ -32,7 +32,7 @@ TO COMPARE TWO FEELS
 Close both, then use "Host with a longer wait (main PC)" in step 2. The top of the window says "input wait 3 ticks". Your button presses land about 17 ms later, and the two PCs have less to correct when one of them stutters. Tell the EP which you'd rather play.
 
 IF A WINDOWS FIREWALL BOX APPEARS ANYWAY
-We haven't been able to test whether step 1 stops it. If "Windows Security Alert" appears on the main PC, click "Allow access", and tell the EP it appeared. Don't click Cancel: that blocks the game until the rule's removed. Step 8 takes away what that box adds as well.
+We haven't been able to test whether step 1 stops it. If "Windows Security Alert" appears on the main PC, leave only "Private networks" ticked, click "Allow access", and tell the EP it appeared. Don't click Cancel: that blocks the game until the rule's removed. If the other PC then can't connect, stop and tell the EP. Step 8 takes away what that box adds as well.
 
 WHAT DOESN'T WORK YET
 - One match only. When MATCH OVER shows, or the top of the window says "The match is over", close both windows, and start again for another. MATCH OVER may show on one PC only: close both anyway. In 2v2, if your fighter is knocked out while your partner still stands, the top says "You're out" and your screen follows your partner's fight.
