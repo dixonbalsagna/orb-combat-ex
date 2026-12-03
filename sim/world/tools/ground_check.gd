@@ -5,13 +5,13 @@ extends "res://sim/world/tools/check_base.gd"
 var fails: int = 0
 
 # gen 1 gameplay hashes at the given ticks, recorded before window 2 (base_hash.gd)
-const BASE: Dictionary = {   # re-pinned 2026-12-01 for window 3 (L4: wounds.json wearPerDamage 275 moves every match from tick 120; the five matches below; the turn row stands; reverting only that number gives the old hashes back, with pad-trim and the brink changes in), before that 2026-11-21 for GW1b (planet 7 only: the GW1b stack's play data moves its gen 1 hash; the other five stand); before that 2026-11-20 for GW1a; the planet 7 value was bisected (landing review W-1) to Encounter's launch-cone (commit 653f0046, sim/director/launch.gd and swing.gd: the AI-vs-AI match this row plays launches differently); the step before it, wall-cone, leaves 5b60d7a246a76524 as it was (the GW1a tree's fight, director and input data move the old play's hash: the director's ai, interrupts, launch, stick and swing with the fight data brake, hitstop and kick; bisected, docs/world/runs/checks-gw1a/gw1b-arena-flip/); before that 2026-11-08 for CD-05 (Simulation: casSeen left the fighter's hash; World: mass0 and massLost joined it): one-time moves, taken from the stack, not a tree with edits
-	"planet7/2400": "522bf9c73084100c",
-	"planet3/1200": "5cb9b7b3eb82b54a",
-	"planet25/4800": "6019f8078b14fd7c",
-	"planet11/2400": "ac095f95f0e77652",
-	"handmade": "eae18812bc446261",
-	"turn": "n=1 b76414d235362c67",
+const BASE: Dictionary = {   # re-pinned 2026-12-02 for window 4 (all six: L4's data/fight/wounds.json wearPerDamage 275 to 300 moves the five matches, the Protagonist's dmgMul 0.95 to 1.02 moves the five and the turn row; putting both numbers back on the window 4 tree gives all six old hashes, with the rest of window 4 in; docs/world/pending/ground-check-w4/), before that 2026-12-01 for window 3 (L4: wounds.json wearPerDamage 275 moves every match from tick 120; the five matches below; the turn row stands; reverting only that number gives the old hashes back, with pad-trim and the brink changes in), before that 2026-11-21 for GW1b (planet 7 only: the GW1b stack's play data moves its gen 1 hash; the other five stand); before that 2026-11-20 for GW1a; the planet 7 value was bisected (landing review W-1) to Encounter's launch-cone (commit 653f0046, sim/director/launch.gd and swing.gd: the AI-vs-AI match this row plays launches differently); the step before it, wall-cone, leaves 5b60d7a246a76524 as it was (the GW1a tree's fight, director and input data move the old play's hash: the director's ai, interrupts, launch, stick and swing with the fight data brake, hitstop and kick; bisected, docs/world/runs/checks-gw1a/gw1b-arena-flip/); before that 2026-11-08 for CD-05 (Simulation: casSeen left the fighter's hash; World: mass0 and massLost joined it): one-time moves, taken from the stack, not a tree with edits
+	"planet7/2400": "a259bd057d1067d0",
+	"planet3/1200": "a4bdbed56e386e8c",
+	"planet25/4800": "e3b4d654ee845d41",
+	"planet11/2400": "2d43bf2ff5991c36",
+	"handmade": "94328d900f43c46d",
+	"turn": "n=1 b3e342af336c91a6",
 }
 
 
