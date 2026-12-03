@@ -147,6 +147,19 @@ Windows are only 25 to 45% of what changes in a city pan (Rendering). Not looked
 
 A contrast drop that switches on with speed is not offered: it is a fade, which Orb rejects, and the change itself would count.
 
+**Legal's answer (RL-373):** the standard is silent on scrolling, so the work is on the scenery; no change to the analyser, a limit or a gate. Rendering leads the ground-band trial with World.
+
+**Motion set-aside on rushcity's two worst stretches** (`analyse-frames.js --set-aside`, 1024x768, 913f3587; RL-327, counts for no gate): **it sets aside 0% in both**, and the counts do not change (4/4/2 at 641-699, 3.5/3.5/2.5 at 900-1001, windows run alone). Why the changed pixels stay counted:
+
+| Reason | 641-699, by window / by frame | 900-1001, by window / by frame |
+| :--- | :--- | :--- |
+| layers moving against each other | 47% / 90% | 56% / 88% |
+| no match for the motion | 27% / 0% | 19% / 0% |
+| a step of a quarter of the repeat or more | 20% / 0% | 20% / 0% |
+| reversal | 6% / 10% | 6% / 12% |
+
+So these are not what the set-aside calls smooth one-direction motion. Both stretches are in a split screen, which may be why "layers" leads; that was not tested.
+
 **4. Recommendation and rough schedule**
 
 1. **Ask Legal the method question now.** It costs nothing and may change what F needs. Don't wait for it, and don't change the analyser to get a pass.
