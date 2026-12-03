@@ -91,6 +91,8 @@ var _ns: Dictionary = {}
 var _cancelled: bool = false
 var _openAt: float = -1.0
 var _noAnswer: bool = false
+var disc: NetDiscovery = null   # step 4: finding a game by its code (host, find, join); null in the kit, which dials an address
+var joinCode: String = ""       # the code this PC is calling: in memory and on screen only, never in the log (Legal RL-338)
 static var desyncSaves: bool = true   # tests only: false saves nothing when the PCs stop agreeing (lan_check's control)
 var handOver: bool = true     # tests only: off for the negative control (a gone PC freezes the match)
 var droppedAt: int = -1        # the tick from which the computer plays the other PC's seat
@@ -449,6 +451,7 @@ func _report(now: float) -> void:
 		_logAt = now
 		_logTick = sess.frame if sess != null else -1
 		_log(now)
+	_discover(now)
 	_giveUp(now)
 	_emitState(now)
 
@@ -549,7 +552,15 @@ func netState(now: float) -> Dictionary:
 	if _cancelled:
 		return {"state": "off"}
 	if net == null:
-		return {"state": "failed", "reason": "port" if local == 0 else "no_answer"} if failed != "" else {"state": "off"}
+		if failed != "":
+			return {"state": "failed", "reason": "port" if local == 0 else "no_answer"}
+		if disc != null and disc.finding:
+			return {"state": "join_looking", "games": disc.list(now)}
+		if joinCode != "":
+			return {"state": "join_calling", "code": joinCode}
+		if disc != null and disc.hosting:
+			return {"state": "host_waiting", "code": disc.code()}
+		return {"state": "off"}
 	if _noAnswer:
 		return {"state": "failed", "reason": "no_answer"}
 	var hs: NetHandshake = net.hs
@@ -558,9 +569,11 @@ func netState(now: float) -> Dictionary:
 	var sess: NetSession = net.session
 	if sess == null:
 		if local == 0:
-			return {"state": "host_ready" if hs.heardAt >= 0.0 else "host_waiting"}
+			if hs.heardAt >= 0.0:
+				return {"state": "host_ready"}
+			return {"state": "host_waiting", "code": disc.code()} if disc != null else {"state": "host_waiting"}
 		if hs.heardAt < 0.0:
-			return {"state": "join_calling"}
+			return {"state": "join_calling", "code": joinCode} if joinCode != "" else {"state": "join_calling"}
 		if hs.hold:
 			return {"state": "join_warning", "match": _matchInfo()}
 		return {"state": "join_ready"}
@@ -606,6 +619,52 @@ func _matchInfo() -> Dictionary:
 
 
 ## The joining PC holds its hello until its player has read the warning (needWarning; UI's J3).
+## Step 4, UI's Host: this PC hosts on its home-network address (me), and answers the joiners' "who" while it waits for one friend.
+## The game link opens on the next tick (_open, as the kit's Host shortcut does). link: the game's NetDiscoveryUdp; a Bus in the checks.
+func host(me: String, link: NetDiscovery.Link) -> void:
+	local = 0
+	hubSlot = 0
+	args["lan-host"] = me
+	disc = NetDiscovery.new(link, me)
+	disc.hosting = true
+
+
+## UI's Join card: look for games on the home network (join_looking, with the list).
+func find(me: String, link: NetDiscovery.Link) -> void:
+	local = 1
+	hubSlot = 0 if two else 1
+	disc = NetDiscovery.new(link, me)
+	disc.finding = true
+
+
+## UI's pick, or a typed code: call that game on this PC's home network. False if the code isn't one.
+func join(code: String) -> bool:
+	if disc == null:
+		return false
+	var addr: String = NetDiscovery.addrOf(code, NetDiscovery.prefixOf(disc.me))
+	if addr == "":
+		return false
+	joinCode = code
+	args["lan-join"] = addr
+	disc.finding = false
+	return true
+
+
+## The menus' frame, before there is a match to tick: discovery, and the state for UI.
+func poll(now: float) -> void:
+	_discover(now)
+	_emitState(now)
+
+
+## Discovery's frame. One friend: once one is heard, the host answers no one else (Legal RL-338).
+func _discover(now: float) -> void:
+	if disc == null:
+		return
+	if disc.hosting and net != null and (net.hs.heardAt >= 0.0 or net.session != null):
+		disc.hosting = false
+	disc.poll(now)
+
+
 func holdForWarning() -> void:
 	if needWarning and local != 0 and net != null:
 		net.hs.hold = true
@@ -619,6 +678,9 @@ func accept_warning() -> void:
 
 func cancel() -> void:
 	_cancelled = true
+	if disc != null:
+		disc.hosting = false
+		disc.finding = false
 	if net != null:
 		net.close()
 

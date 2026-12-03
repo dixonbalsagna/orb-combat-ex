@@ -63,6 +63,11 @@ extends SceneTree
 ## paused_by_friend; out of step says whether the report was saved; a failed hello names its reason for UI's card (version, files,
 ## world, slow) and a PC that can't open its link port or no_answer. --negative-control: with the events off (NetLan.statesOff) no
 ## state reaches UI; with the warning gate ignored (NetHandshake.holdIgnored) the joining PC's match starts before its player read it.
+## Finding a game by its code (NetDiscovery, step 4), on an in-memory home network: every code names its host's address and every one
+## letter typed wrong is refused; the joiner lists the host's game once, and nothing from a PC on another network, a code that isn't its
+## sender's, a malformed or oversized answer, another protocol or a full game; a game no longer heard greys, then goes; the host stops
+## answering once its friend is here (one friend), its host_waiting carries the code and the LAN log never does; join(code) calls the
+## code's address. --negative-control: with the answer checks off (NetDiscovery.checkOff) the bad answers are listed.
 ## Verdict line: LAN: N check(s) failed
 
 var fails: int = 0
@@ -183,6 +188,9 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 		l.handOver = bool(opts.get("handOver", true))
 		l.saveDir = String(opts.get("saveDir", ""))
 		l.dropAfter = float(opts.get("dropAfter", NetLan.DROP_MS))
+		if opts.has("disc") and k == 0:   # the host answers discovery on an in-memory home network while it waits (step 4)
+			l.disc = NetDiscovery.new((opts["disc"] as NetDiscovery.Bus).join("192.168.1.20"), "192.168.1.20")
+			l.disc.hosting = true
 		if opts.has("log") and k == 0:
 			l.args["lan-log"] = String(opts["log"])
 		l.clock = func() -> float: return clockMs[0]
@@ -546,6 +554,113 @@ func _stateRows() -> void:
 	print("  states: the warning, quiet, gone, paused and the failure reasons checked")
 
 
+## Discovery on an in-memory home network for two seconds: a host at .20, a host on another network, a PC at .66 sending bad answers,
+## and a joiner at .7. The joiner's list.
+func _findOnBus() -> Array:
+	var bus := NetDiscovery.Bus.new()
+	var host := NetDiscovery.new(bus.join("192.168.1.20"), "192.168.1.20")
+	host.hosting = true
+	var far := NetDiscovery.new(bus.join("192.168.2.30"), "192.168.2.30")
+	far.hosting = true
+	var spoof: NetDiscovery.Link = bus.join("192.168.1.66")
+	var joiner := NetDiscovery.new(bus.join("192.168.1.7"), "192.168.1.7")
+	joiner.finding = true
+	var P: int = NetHandshake.PROTO
+	var c66: String = NetDiscovery.codeOf("192.168.1.66")
+	var now: float = 0.0
+	for f in range(120):
+		now += 1000.0 / 60.0
+		host.poll(now)
+		far.poll(now)
+		if f == 30:
+			for pk in [{"d": "here", "v": P, "code": NetDiscovery.codeOf("192.168.1.20"), "state": "waiting"}, {"d": "here", "v": P, "state": "waiting"}, {"d": "here", "v": P, "code": "ZZZZ", "state": "waiting"},
+					{"d": "here", "v": P - 1, "code": c66, "state": "waiting"}, {"d": "here", "v": P, "code": c66, "state": "full"}, {"d": "here", "v": P, "code": c66, "state": "waiting", "pad": "x".repeat(400)}]:
+				spoof.send("192.168.1.7", pk)
+		joiner.poll(now)
+	return joiner.list(now)
+
+
+## Step 4: the codes, discovery's rules, one friend, the code kept out of the LAN log, and join(code).
+func _discoveryRows() -> void:
+	var seen: Dictionary = {}
+	var back: int = 0
+	var typos: int = 0
+	var refused: int = 0
+	for o in range(1, 255):
+		var c: String = NetDiscovery.codeOf("192.168.1.%d" % o)
+		seen[c] = true
+		if NetDiscovery.octetOf(c) == o:
+			back += 1
+		for i in range(NetDiscovery.CODE_LEN):
+			for L in NetDiscovery.LETTERS:
+				if L == c[i]:
+					continue
+				typos += 1
+				if NetDiscovery.octetOf(c.left(i) + L + c.substr(i + 1)) < 0:
+					refused += 1
+	print("  codes: %d of 254 name their address, %d different; %d of %d one-letter mistakes refused" % [back, seen.size(), refused, typos])
+	ok(back == 254 and seen.size() == 254, "codes: every home-network address 1 to 254 has its own code, which names it")
+	ok(refused == typos, "codes: every one letter typed wrong is refused")
+	ok(NetDiscovery.octetOf("") < 0 and NetDiscovery.octetOf("ACD") < 0 and NetDiscovery.octetOf("ACDEF") < 0 and NetDiscovery.octetOf("K7QM") < 0 and NetDiscovery.octetOf(1234) < 0
+			and NetDiscovery.octetOf(NetDiscovery.codeOf("192.168.1.0")) < 0 and NetDiscovery.octetOf(NetDiscovery.codeOf("192.168.1.255")) < 0, "codes: other lengths, letters and kinds, and the network's own .0 and .255, are not codes")
+	var l: Array = _findOnBus()
+	print("  discovery: the joiner listed %d game(s)" % l.size())
+	ok(l.size() == 1 and String(l[0].code) == NetDiscovery.codeOf("192.168.1.20") and String(l[0].state) == "waiting",
+		"discovery: the joiner lists the host's game once, and nothing from another network, a code not its sender's, a malformed, oversized, other-protocol or full answer")
+	var bus := NetDiscovery.Bus.new()
+	var h := NetDiscovery.new(bus.join("192.168.1.20"), "192.168.1.20")
+	h.hosting = true
+	var j := NetDiscovery.new(bus.join("192.168.1.7"), "192.168.1.7")
+	j.finding = true
+	var now: float = 0.0
+	var states: Array = []
+	for f in range(600):
+		now += 1000.0 / 60.0
+		if f == 60:
+			h.hosting = false
+		h.poll(now)
+		j.poll(now)
+		var jl: Array = j.list(now)
+		var s: String = "none" if jl.is_empty() else String(jl[0].state)
+		if states.is_empty() or states[-1] != s:
+			states.append(s)
+	print("  discovery: a host that stops answering is listed %s" % str(states))
+	ok(states == ["none", "waiting", "quiet", "none"] or states == ["waiting", "quiet", "none"], "discovery: a game no longer heard greys after 3 s and goes after 6 s")
+	var dbus := NetDiscovery.Bus.new()
+	var logPath: String = OS.get_user_data_dir().path_join("lan_check_disc.log")
+	if FileAccess.file_exists(logPath):
+		DirAccess.remove_absolute(logPath)
+	var keepT: int = ticks
+	ticks = 300
+	var r := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"disc": dbus, "log": logPath})
+	ticks = keepT
+	var hd: NetDiscovery = r.lans[0].disc
+	var firstWait: Array = (r.lans[0].stateLog as Array).filter(func(x): return String(x.state) == "host_waiting")
+	var third := NetDiscovery.new(dbus.join("192.168.1.9"), "192.168.1.9")
+	third.finding = true
+	var t: float = 0.0
+	for f in range(120):
+		t += 1000.0 / 60.0
+		third.poll(t)
+		hd.poll(t)
+	var logText: String = FileAccess.get_file_as_string(logPath) if FileAccess.file_exists(logPath) else ""
+	var code20: String = NetDiscovery.codeOf("192.168.1.20")
+	print("  discovery, the host's match: answering after its friend joined %s; a third PC listed %d; host_waiting with the code %s; the LAN log %d bytes, the code in it %s" % [hd.hosting, third.list(t).size(), not firstWait.is_empty() and String(firstWait[0].get("code", "")) == code20, logText.length(), logText.contains(code20)])
+	ok(not hd.hosting and third.list(t).is_empty(), "discovery: one friend: once the friend is here the host answers no one else")
+	ok(not firstWait.is_empty() and String(firstWait[0].get("code", "")) == code20, "discovery: host_waiting carries the host's code for its card")
+	ok(logText.length() > 0 and not logText.contains(code20) and not logText.contains("192.168.1."), "discovery: the LAN log holds neither the code nor an address (Legal RL-338)")
+	_close(r)
+	var st := Stand.new()
+	var nl := NetLan.new(st, {})
+	nl.find("192.168.1.7", NetDiscovery.Bus.new().join("192.168.1.7"))
+	var looking: String = String(nl.netState(0.0).state)
+	var badCode: bool = nl.join("ZZZZ")
+	var good: bool = nl.join(code20)
+	var ns: Dictionary = nl.netState(0.0)
+	ok(looking == "join_looking" and not badCode and good and String(nl.args.get("lan-join", "")) == "192.168.1.20" and nl.local == 1 and String(ns.state) == "join_calling" and String(ns.get("code", "")) == code20,
+		"discovery: find() looks, join() refuses a non-code and calls a code's address, and join_calling carries the code")
+
+
 var _w0: SimState = null   # the first PC's world for the world rows, built once (_worldPair)
 
 
@@ -776,6 +891,11 @@ func _init() -> void:
 		print("control, the warning gate ignored: at frame 240 sessions %s and %s" % [hi.warn[0] if hi.warn.size() > 1 else "?", hi.warn[1] if hi.warn.size() > 1 else "?"])
 		ok(hi.warn.size() > 1 and bool(hi.warn[1]), "with the warning gate ignored, the joining PC's match must start before its player read the warning")
 		_close(hi)
+		NetDiscovery.checkOff = true
+		var bad: Array = _findOnBus()
+		NetDiscovery.checkOff = false
+		print("control, discovery with the answer checks off: the joiner listed %d game(s)" % bad.size())
+		ok(bad.size() > 1, "with the answer checks off, a spoofed or malformed answer must be listed, and the discovery row would fail")
 		print("LAN: %d check(s) failed" % fails)
 		quit(0 if fails == 0 else 1)
 		return
@@ -1002,6 +1122,7 @@ func _init() -> void:
 	ok(os[5], "states: out of step on both PCs' net_state, with saved true")
 	_offerRows()
 	_stateRows()
+	_discoveryRows()
 	print("LAN: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 
