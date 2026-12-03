@@ -3694,13 +3694,23 @@ func _test_brawl_charge() -> void:
 			var hit_on: float = 1.0e9
 			var hit_off: float = 1.0e9
 			var mirror_of: Array = [false, false]
+			# the held pose: the piece's own chamber, or where the planted charge has its own sequence for this direction, that sequence's poses
+			var fighter_key: String = "protagonist" if slot == 0 else "antihero"
+			var seq: String = String(AnimData.agency.charge_plant.stick.get(DirStick.NAMES[dir], {}).get(fighter_key, ""))
+			var chambers: Array = []
+			if AnimData.entries.has(seq):
+				for ph in AnimData.entries[seq].phases:
+					chambers.append(String(ph.pose))
+			else:
+				chambers.append(String(ks.keys[0].pose))
 			for m in [false, true]:
-				var chamber: Array = _pose_pts(String(ks.keys[0].pose), m)
+				for pose_name in chambers:
+					var chamber: Array = _pose_pts(pose_name, m)
+					if _hands_apart(on.hold, chamber) < held_on:
+						held_on = _hands_apart(on.hold, chamber)
+						mirror_of[0] = m
+					held_off = minf(held_off, _hands_apart(off.hold, chamber))
 				var contact: Array = _pose_pts(String(ks.keys[1].pose), m)
-				if _hands_apart(on.hold, chamber) < held_on:
-					held_on = _hands_apart(on.hold, chamber)
-					mirror_of[0] = m
-				held_off = minf(held_off, _hands_apart(off.hold, chamber))
 				if _hands_apart(on.at_hit, contact) < hit_on:
 					hit_on = _hands_apart(on.at_hit, contact)
 					mirror_of[1] = m

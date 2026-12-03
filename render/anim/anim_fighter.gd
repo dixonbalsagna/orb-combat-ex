@@ -741,20 +741,21 @@ func _snap_layer(S: SimState, f, dt: float) -> void:
 
 
 ## A sequence's poses blended by `ks` (one per phase after the first, 0 to 1), then the whole laid over what the body is doing at weight w. The strike entries' own blend between phases is near instant; these are reactions and a held coil.
-func _soft_mix(ph: Array, ks: Array, w: float, keep: Array = []) -> void:
+func _soft_mix(ph: Array, ks: Array, w: float, keep: Array = [], mirrored: bool = false) -> void:
 	if w <= 0.001:
 		return
 	var base_q: Array[Quaternion] = q.duplicate()
 	var base_h: Vector3 = hips
 	var base_c: Vector2 = curl
-	_mix_pose(AnimData.pose(String(ph[0].pose)), 1.0)
+	_mix_pose(AnimData.pose(String(ph[0].pose), mirrored), 1.0)
 	for i in range(1, ph.size()):
 		var k: float = float(ks[i - 1])
 		if k > 0.001:
-			_mix_pose(AnimData.pose(String(ph[i].pose)), minf(k, 1.0))
-	var first: AnimPose = AnimData.pose(String(ph[0].pose))
+			_mix_pose(AnimData.pose(String(ph[i].pose), mirrored), minf(k, 1.0))
+	var first: AnimPose = AnimData.pose(String(ph[0].pose), mirrored)
 	for bn in keep:
-		q[AnimRig.index[bn]] = first.q[AnimRig.index[bn]]   # these bones stay as the first pose has them: they ride the trunk
+		var bone: String = String(bn).trim_suffix("_r") + "_l" if mirrored else String(bn)
+		q[AnimRig.index[bone]] = first.q[AnimRig.index[bone]]   # these bones stay as the first pose has them: they ride the trunk
 	if w < 0.999:
 		for i in range(AnimRig.N):
 			q[i] = base_q[i].slerp(q[i], w)
@@ -4057,6 +4058,13 @@ func _stick_hold_layer(S: SimState, f, dt: float) -> void:
 	var C: Dictionary = AnimData.agency.get("charge_plant", {})
 	_sh_w = move_toward(_sh_w, 1.0, dt * 60.0 / maxf(float(C.get("in_ticks", 6)), 6.0))
 	if _sh_w <= 0.001:
+		return
+	# where the planted charge has its own sequence for this direction (the Protagonist's toward stick), the brawl's hold draws that too: the piece's own chamber is an arm already stretched out
+	var dir: int = DirStick._g(f, DirStick.ST_DIR)
+	var seq: String = _snap_id(C.get("stick", {}).get(DirStick.NAMES[dir], {}))
+	if AnimData.entries.has(seq):
+		var k: float = smoothstep(float(C.get("load_from", 14)), float(C.get("load_to", 44)), float(DirStick.heldFor(S, f)))
+		_soft_mix(AnimData.entries[seq].phases, [k], smoothstep(0.0, 1.0, _sh_w), SN_LOADED_ARM, _held_side)
 		return
 	var ks: Dictionary = AnimData.keysets[_sh_ks]
 	var base_q: Array[Quaternion] = q.duplicate()
