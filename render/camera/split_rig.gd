@@ -3640,6 +3640,8 @@ var _many_pull: Array = [0.0, 0.0]                      # pane i's focus pull to
 var _many_partner: int = 1                              # the one's partner for framing: the nearest of the others, with a hold
 var _many_marks: Array = []                             # the bodies outside the frame this tick, [slot, side]
 var split_lookahead: bool = true                        # a pair flying apart fast splits on the size it will have (CamParams.SPLIT_LOOKAHEAD), after the ordinary dwell: the shared view no longer zooms out two or three times just before it splits (the pump, Orb's "zoom jumps"; docs/camera/pending/a2-pump). Off: as before
+var opening_keep: bool = true   # opening-keep: in the opening's seconds (no split lookahead) the one view keeps both fighters inside CamParams.OPEN_KEEP of its width (false: as before)
+var opening_keeps: int = 0      # ... ticks it moved the view (counted for the tests)
 var merged_out_ordinary: bool = true                    # the shared view zooms out at the ordinary comfort rate outside a transition (it had the transition's, 4% a tick); the scroll governor's zoom-out for speed keeps the faster one. Off: as before
 var split_look_ticks: int = 0                           # (ticks the coming separation counted for the split, for the tests)
 var merge_lookahead: bool = true                        # a pair moving apart fast is not merged on its present separation (docs/camera/rushcity.md); on since 2026-10-16 (rushcity: 2.5 / 3.5 / 1 -> 2 / 2 / 1)
@@ -4270,6 +4272,26 @@ func _update_cameras(S: SimState) -> void:
 		if merge_zoom_limit and not reduced_motion and _merging_now():
 			dzm = minf(dzm, CamParams.MZ_RATE)
 		_mz = exp(log(_mz) + dzm)
+		if opening_keep and time < CamParams.SPLIT_LOOK_FROM and sep <= 0.001 and solo_kind == "" and not fold_active and _lg_slot < 0 and not _lg_rel and _st_w <= 0.0 and not intro_active:
+			# opening-keep: no split comes for a fighter at the edge in these seconds, so the one view keeps both inside OPEN_KEEP of its width
+			# (where they are, not where they're heading: a dash's first tick has a speed spike, and leading it moved the aim 400 units in a tick)
+			# the bodies the one view frames: the rig's pair, the roster's first two (as _pair_speed; more only under many_framing)
+			var dk_hi: float = -1.0e18
+			var dk_lo: float = 1.0e18
+			for f in S.fighters.slice(0, 2):
+				var dk: float = SimWrap.sdx(_mx, f.x)
+				dk_hi = maxf(dk_hi, dk)
+				dk_lo = minf(dk_lo, dk)
+			# measured at the zoom that is shown (the outputs' comfort cap and the travel budget hold it behind this one's: a dash apart from a tight
+			# view had it at 0.78 against 0.66 here); the zoom itself is the comfort cap's, untouched
+			var z_k: float = maxf(_mz, _cur.cam_z[0] if (_cur != null and _cur.cam_z.size() > 0) else _mz)
+			var half_k: float = (0.5 - CamParams.OPEN_KEEP) * vw / maxf(z_k, 0.001)
+			var lo_k: float = dk_hi - half_k
+			var hi_k: float = dk_lo + half_k
+			if lo_k > 0.0 or hi_k < 0.0:
+				# the least move that has both inside, or where both can't be at that zoom, the pair centred
+				_mx = SimWrap.wrap(_mx + (clampf(0.0, lo_k, hi_k) if lo_k <= hi_k else 0.5 * (dk_lo + dk_hi)))
+				opening_keeps += 1
 	_pdy_m = mt.y - _pmy
 	_pmx = mt.x
 	_pmy = mt.y

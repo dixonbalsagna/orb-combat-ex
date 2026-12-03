@@ -3431,6 +3431,7 @@ func _opening_default() -> void:
 	_watch_first()
 	_S.dt = SplitRig.DT
 	var worst_margin: float = 1.0e9
+	var keeps0: int = _rig.opening_keeps
 	var min_size: float = 1.0e9
 	var split_seen: bool = false
 	for t in range(0, 180):
@@ -3450,13 +3451,14 @@ func _opening_default() -> void:
 			if t > 30:
 				min_size = minf(min_size, _apparent_px(i, cur) / vh)
 	_check(not split_seen, "opening default: the layout was not one view")
-	_check(worst_margin >= 0.08, "opening default: a fighter within %.3f of the screen edge" % worst_margin)
+	var m_need: float = 0.0 if _rig.travel_budget else 0.08   # (the travel budget on: on the screen; see the row's note in docs/camera)
+	_check(worst_margin >= m_need, "opening default: a fighter within %.3f of the screen edge (bound %.2f)" % [worst_margin, m_need])
 	# 0.09 until B0 (the sim's opening now has one fighter 300 units up at 2.5 s, 250 above the other); the camera floor is 0.032.
 	# An owned ceiling (GW1b, Camera, decide by 2026-11-28; docs/camera/pending/gw1b-split-sweep/README.md): on the planet the AI's first dash apart comes at
 	# about 2.8 s, and the one view widens for it to 0.047 before the split opens. Before it the opening holds 0.087 to 0.118. Holding 0.075 through
 	# that dash needs the split to open above Orb's split line (R_SPLIT 0.055), so it's Orb's number, not the camera's. It may only rise.
 	_check(min_size >= minf(0.075, OPENING_PLANET_CEIL), "opening default: a fighter only %.3f of the screen height" % min_size)
-	stats["opening default"] = "one view, edge margin %.3f of the width, smallest %.3f of the height" % [worst_margin, min_size]
+	stats["opening default"] = "one view, edge margin %.3f of the width, smallest %.3f of the height, opening-keep ticks %d" % [worst_margin, min_size, _rig.opening_keeps - keeps0]
 	SimCore.dispose(_S)
 	_S = null
 

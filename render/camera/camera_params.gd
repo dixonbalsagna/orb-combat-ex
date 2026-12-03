@@ -31,6 +31,7 @@ const MIN_OUT_OF_FRAME_AGE: float = 0.25   # ... or this, when a fighter is alre
 const CLOSING_LOOKAHEAD: float = 0.4   # do not open if the fighters will be back over the split line by then
 const SPLIT_LOOKAHEAD: float = 0.35    # a pair flying apart (SPLIT_LOOK_RATE) is judged on the size it will have this many seconds on: the split comes before the shared view has zoomed out for it
 const SPLIT_LOOK_RATE: float = 1500.0  # ... from this separation speed, units a second, smoothed (KNOCK_APART_RATE's)
+const OPEN_KEEP: float = 0.10          # opening-keep: in the opening's seconds both fighters stay this much of the width inside the one view's edges ...
 const SPLIT_LOOK_FROM: float = 3.0     # ... and neither this nor the shared view's ordinary zoom-out in a match's first seconds:the opening's framing is Orb's own question (split_sweep's OPENING_PLANET_CEIL), not this rule's
 const SEP_RATE_TAU: float = 0.15        # the separation rate the one view zooms ahead for is smoothed over this
 const SLAM_ZOOM_RATE: float = 3.0       # the slam's zoom rate cap, e-folds a second (it was unlimited: 17 and more)
