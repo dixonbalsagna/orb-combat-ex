@@ -1,6 +1,6 @@
 # Backlog (draft): one table keyed by register id
 
-_Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Production Operations drafts). Built for 2026-12-02 by tools/build-tracker.mjs from the audit's register (270 rows), the tracker's status and the corrective plan of 2026-11-07. Rows marked † are held to the EP's tables (see milestones.md). Status words as in the tracker; "not placed" is a row outside the milestones (the nice-to-have pool, or after Alpha)._
+_Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Production Operations drafts). Built for 2026-12-03 by tools/build-tracker.mjs from the audit's register (270 rows), the tracker's status and the corrective plan of 2026-11-07. Rows marked † are held to the EP's tables (see milestones.md). Status words as in the tracker; "not placed" is a row outside the milestones (the nice-to-have pool, or after Alpha)._
 
 **What is still missing from this draft.** The sources the EP passes: the EP's owed-by-owner list, QA's bug list (the register notes it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09: row A-QA-03) and the list of parked folders (494 uncommitted paths under pending/). Anything in those that has no register row goes in the last table, with a source and an owner; nothing is dropped.
 
@@ -116,7 +116,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-RENDER-02 | A2 | rendering-techart | M | major | landed |  | Two look bugs from Orb's play of 6a30b4c9, fighters clipping into the ground and a row of three humps in a… |
 | A-RENDER-03 | A2 | rendering-techart | S | major | reported |  | A thick black diagonal line across the whole picture, found when Tools replayed Orb's 'hump of ocean water'… |
 | A-RENDER-08 | A2 | rendering-techart | S | major | reported |  | The boot warm-up's list does not name the clash, meteor trail or blast-head shaders, the park that warms… |
-| A-SAVES-02 † | A2 | ui-ux | S | minor | not started |  | (see the full table) |
+| A-SAVES-02 † | A2 | ui-ux | S | minor | landed |  | (see the full table) |
 | A-TEXT-01 | A2 | ui-ux | S | major | not started |  | No record shows that Orb has seen the menu, how-to, hint, notice or settings text: the strings list made for… |
 | A-TOOLS-02 | A2 | tools-pipeline | M | blocker | reported |  | Nothing for itch.io exists: no page set-up note, key procedure, channel names, upload script or rehearsal… |
 | A-TOOLS-03 | A2 | tools-pipeline | S | blocker | reported |  | No rollback procedure or release checklist exists, so nothing says how testers are returned to the previous… |
@@ -323,4 +323,4 @@ From the corrective plan: none. Every item without a closing entry, or with an o
 
 **From QA's bug list** (qa/known-bugs.md; the register's row A-QA-03 says it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09, so it is not the whole bug list). Entries: KB-001 to KB-006 (the pinned prototype, open as coded, no release blocked) and GB-001 to GB-009. Not closed: GB-003 camera jolt on a knock-away (with Camera), GB-004 a design call, GB-005 mountain tumbles (with World), GB-007 rocks round a fast fighter (not reproduced), GB-009 the blaster's balance. Fixed but not re-verified in play: GB-002, GB-006. None has a register row; they are listed apart until QA's rows A-QA-03 and A-QA-07 re-read the list against the played build.
 
-**From the parked folders** (docs/*/pending, file counts read 2026-12-02): accessibility 5, animation 45, architecture 45, art 6, audio 81, camera 233, combat 165, controls 57, director 193, legal 1, marketing 1, narrative 20, net 16, perf 0, qa 8, rendering 152, sim 13, tools 205, ui 31, vfx 79, world 72 (1428 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
+**From the parked folders** (docs/*/pending, file counts read 2026-12-03): accessibility 5, animation 45, architecture 45, art 6, audio 81, camera 240, combat 165, controls 57, director 193, marketing 1, narrative 20, net 16, perf 0, qa 8, rendering 155, sim 13, tools 207, ui 32, vfx 83, world 72 (1444 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.

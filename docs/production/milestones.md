@@ -1,6 +1,6 @@
 # Milestone tracker
 
-_Live page. Last built from status.json for **2026-12-02**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
+_Live page. Last built from status.json for **2026-12-03**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
 
 **Nothing on this page decides anything.** The path to Alpha (docs/ep/alpha/audit-2026-11-13/04-path-to-alpha.md) is the audit's recommendation. Orb accepted the first group of the path's decisions on 2026-11-13 (table below); every other milestone, size and week range stays a recommendation until Orb approves it.
 
@@ -19,7 +19,7 @@ _Live page. Last built from status.json for **2026-12-02**. It is rebuilt every 
 | Milestone | What it proves | Rows | Not started | Briefed | Reported | Landed | Tokens (path) | Weeks (path) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | A1 (now) | Main is the game Orb plays | 77 | 13 | 5 | 11 | 48 | 55M | 2 to 4 |
-| A2 | Safe to hand out; two real Steam Decks have run it | 41 | 12 | 0 | 18 | 11 | 34M | 2 to 4 |
+| A2 | Safe to hand out; two real Steam Decks have run it | 41 | 11 | 0 | 18 | 12 | 34M | 2 to 4 |
 | A3 | The fight's new rules, and LAN inside the game | 27 | 21 | 0 | 3 | 3 | 53M | 3 to 5 |
 | A4 | Horde, teams, your own planet, the whole fighter | 19 | 19 | 0 | 0 | 0 | 57M | 2 to 3 |
 | A5 | A newcomer on a Deck, alone; the last numbers settle | 16 | 16 | 0 | 0 | 0 | 16M | 1.5 to 3 |
@@ -114,7 +114,8 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | 30 Nov | Wave 1 balance, the sound batch and first placeholder music, the beam stream, chase catches (all behind switches where the fight changes); the Deck bench kit; the friends' tester guide; the shot list | 23f4848b, c7fe144f, 23aa0098, 161fa537, 02142700, c8dd139e, 86d59e1a |
 | 1 Dec | Golden windows 2 and 3; the three picture faults explained; captions; box-turn buildings; the world check in the hello; the Linux counted reading and the match reader | af3c46a8, f7444032, 0b5dd7a6, 54bda7af, e333dce0, 3103ce5a, 70f38921, db3f3c5b, 3c7752c6 |
 | 2 Dec | One-press report zip; testers' package refuses extra files; sound proof on both programs; tester sheet lines; accessibility re-mark; LAN card plan and words | c0a81982, e9c6db34, e5826cd8, 1fc02300, 022439dd, 8d7dbf54, 874933b5 |
-| 2 Dec | Window 4: building turns and far streets; C8 and V5; report zip; restart check; package refuses extra files; LAN steps; gravity well and spell fade; beam stream; brink-close; crater flatten | 913f3587, f92de631, dbf09499, 0949300a, 9454fe81, 0ab6d5e8, 5ca0debd, 5667569b, b571893c, fbfdd8b7 |
+| 2 Dec | Window 4: building turns and far streets; C8 and V5; report zip; restart check; package refuses extra files; LAN steps; gravity well and spell fade; beam stream; brink-close; crater flatten; building-turn and far-street faults re-read closed | 913f3587, f92de631, dbf09499, 0949300a, 9454fe81, 0ab6d5e8, 5ca0debd, 5667569b, b571893c, fbfdd8b7, b0f06caa |
+| 3 Dec | Project runs keep their data in a separate dev folder | 0f08eb9a |
 
 ## What could move the date
 
@@ -408,7 +409,7 @@ _None open that this milestone needs._
 
 **What Orb can play.** The same game as A1 (no rule changes, so A1 replays still play), now as the package a tester would get: a notice before play, the AI disclosure on the first screen, a report that saves from the pad on any PC, and a crash file if the game dies. Orb also does the ten-minute listening pass.
 
-**Size (the path's estimate).** 34M (includes a 6M fix reserve for what the first tester round finds); 2 to 4 (the top of the range is the wait for Orb's account actions and two friends' evenings) weeks. **Rows:** 41: 12 not started, 0 briefed, 18 reported, 11 landed.
+**Size (the path's estimate).** 34M (includes a 6M fix reserve for what the first tester round finds); 2 to 4 (the top of the range is the wait for Orb's account actions and two friends' evenings) weeks. **Rows:** 41: 11 not started, 0 briefed, 18 reported, 12 landed.
 
 **Golden window.** none. No rule changes: a replay saved on the A1 build still plays on A2's.
 
