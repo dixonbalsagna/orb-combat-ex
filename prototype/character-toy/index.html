@@ -58,7 +58,7 @@
   #ending { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
   textarea { width:100%; height:130px; background:#0c0f16; color:#cfe0ff; border:1px solid var(--line); border-radius:6px; font:12px/1.35 ui-monospace, Consolas, monospace; padding:6px; }
   ol#taken { margin:4px 0; padding-left:20px; font-size:12px; color:#c5cfe2; max-height:120px; overflow-y:auto; }
-  #toast { position:fixed; left:36%; top:92px; transform:translateX(-50%); z-index:5; background:rgba(14,17,24,.92); border:1px solid var(--line); border-radius:6px; padding:6px 12px; font-size:13px; display:none; max-width:80%; max-height:40vh; overflow:hidden; }
+  #toast { position:fixed; left:36%; bottom:18px; transform:translateX(-50%); z-index:5; background:rgba(14,17,24,.92); border:1px solid var(--line); border-radius:6px; padding:6px 12px; font-size:13px; display:none; max-width:80%; max-height:40vh; overflow:hidden; }
   #fail { position:absolute; left:50%; top:0; right:0; bottom:0; display:none; padding:20px; background:#111; color:#ffb4b4; white-space:pre-wrap; font:12px ui-monospace, Consolas, monospace; overflow:auto; }
   footer { margin-top:14px; color:var(--dim); font-size:12px; }
   @media (max-width: 1100px) { #app { grid-template-columns:1fr; height:auto; } #cards, #venues { grid-template-columns:1fr; } }
@@ -92,6 +92,8 @@
   .box { border:1px solid var(--line); border-radius:8px; background:var(--panel); padding:10px; }
   .box > header { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
   #fightNote { display:none; border:1px solid var(--line); border-left:3px solid var(--camp); border-radius:8px; background:var(--panel); padding:8px 12px; }
+  #sheet .grp { margin:10px 0 2px; color:var(--dim); letter-spacing:.04em; }
+  #guide { margin:0 0 8px; }
   #mapNote.top { bottom:auto; top:26px; } #arenaCap.top { bottom:auto; top:8px; }
   #map .node .dglyph circle { fill:#0d1118; stroke:var(--line); stroke-width:1; }
   .dglyph circle { fill:#0d1118; stroke:var(--line); } .dglyph path { fill:none; stroke:#cfd8ea; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; } svg.dglyph { vertical-align:middle; margin:0 3px 0 10px; }
@@ -183,6 +185,7 @@
 <div id="app">
   <div id="left">
     <div id="howto"><span><b>Character Toy.</b> An early prototype, made with AI assistance. Click a lit place on the map; point at a card to see it on your fighter, then Take. <i>Every name, price and number is a placeholder.</i></span><span class="row"><button id="bHelp">How to play</button><button id="bFbOpen">Send feedback</button></span></div>
+    <div id="guide" class="box" style="display:none"></div>
     <div id="tabs">
       <button data-tab="campaign">Campaign</button><button data-tab="fighter">Fighter</button><button data-tab="play">Moves</button>
       <span class="hint" id="tabNote"></span>
@@ -240,6 +243,18 @@
     <div class="row"><input id="name" type="text" maxlength="40" placeholder="Name your fighter" aria-label="Your fighter's name" style="flex:1"></div>
     <div class="hint" id="fullName"></div>
 
+    <details open><summary>The sheet</summary>
+      <div class="hint"><span class="pill look">look</span>drawn only, never changes a fight. <span class="pill build">build</span>what the fighter can do, inside a budget.</div>
+      <div class="row"><label><input id="pin" type="checkbox"> Pin the beam</label><select id="family" disabled></select></div>
+      <div class="hint">Unpinned, the aura picks the beam: a new aura can mean a new beam. Pinned, the beam keeps its shape and only takes the new look.</div>
+      <div id="sheet"></div>
+    </details>
+
+    <details open><summary>End the fight with</summary>
+      <div id="ending"></div>
+      <div class="hint" id="endingText"></div>
+    </details>
+
     <details open><summary>The run <span class="pill campaign">campaign</span></summary>
       <div class="row">Playthrough <button id="bPtDown">&minus;</button><b id="pt"></b><button id="bPtUp">+</button>
         <label style="margin-left:10px"><input id="feat" type="checkbox"> Feat done</label></div>
@@ -255,22 +270,16 @@
       <div id="tree"></div>
     </details>
 
-    <details open id="unlockBox"><summary>Unlocks</summary>
+    <details id="unlockBox"><summary>Unlocks</summary>
       <div class="row"><label><input id="preview" type="checkbox"> <b>Unlock everything (preview)</b></label></div>
       <div class="hint">Some hair options, titles and aura tints are earned by playing. The switch opens them all, for trying things out; it does not change what you have earned.</div>
       <div id="unlocks"></div>
     </details>
 
-    <details open><summary>The sheet</summary>
-      <div class="hint"><span class="pill look">look</span>drawn only, never changes a fight. <span class="pill build">build</span>what the fighter can do, inside a budget.</div>
-      <div id="sheet"></div>
-      <div class="row"><label><input id="pin" type="checkbox"> Pin the beam</label><select id="family" disabled></select></div>
-      <div class="hint">Unpinned, the aura picks the beam: a new aura can mean a new beam. Pinned, the beam keeps its shape and only takes the new look.</div>
-    </details>
-
-    <details><summary>End the fight with</summary>
-      <div id="ending"></div>
-      <div class="hint" id="endingText"></div>
+    <details><summary>Save and load</summary>
+      <div class="row"><button id="bSave">Save file</button><input id="file" type="file" accept=".json,application/json"></div>
+      <textarea id="json" spellcheck="false"></textarea>
+      <div class="row"><button id="bApply">Use this text</button><button id="bCopy">Copy</button></div>
     </details>
 
     <details id="fbBox"><summary>Send feedback</summary>
@@ -289,12 +298,6 @@
       <div class="hint">For the people building the game. Each id this fighter holds, and whether the game has it today.</div>
       <div class="hint" id="gameTally"></div>
       <div id="gameRows"></div>
-    </details>
-
-    <details><summary>Save and load</summary>
-      <div class="row"><button id="bSave">Save file</button><input id="file" type="file" accept=".json,application/json"></div>
-      <textarea id="json" spellcheck="false"></textarea>
-      <div class="row"><button id="bApply">Use this text</button><button id="bCopy">Copy</button></div>
     </details>
     <footer id="foot">An early prototype, made with AI assistance (Claude). Prices, budgets and names are placeholders, not balance. It runs on your computer and sends nothing anywhere.</footer>
   </div>
@@ -2721,7 +2724,7 @@ let pending = null;           // the node of the route being stood on: { id, typ
 let hover = -1;               // the card being pointed at: its change is shown on the stage and the sheet
 let viewLevel = 0;            // the transformation level being looked at
 let snap = -1;                // looking back: the index of a finished playthrough whose fighter is on show, or -1 for now
-let ending = 'plain', watching = false;
+let ending = 'plain', watching = false, guideOff = false;
 let tab = 'campaign';
 const undo = [];
 let recipe = null, bodyDirty = true;
@@ -2759,12 +2762,17 @@ function refreshStage() {
 }
 
 function fileOf(tid) { return (E.T[tid] && E.T[tid].file) || 'build'; }
+const SHEET_ORDER = ['style', 'grabs', 'special', 'signature', 'finisherEnergy', 'finisherMelee', 'beam', 'size', 'shelf', 'energy', 'hair', 'body', 'face', 'outfit', 'stance', 'form'];
 function renderSheet() {
   const v = shown(), now = E.sheet(S);
   const rows = v.card ? E.sheet({ run: Object.assign({}, S.run, { level: v.card.next.level }), fighter: v.fighter }, v.fighter, v.card.next.shelf) : v.old ? E.sheet({ run: Object.assign({}, S.run, { level: v.old.level }), fighter: v.fighter }, v.fighter, []) : now;
   const box = $('sheet'); box.textContent = '';
   if (v.old) box.append(h('div', { class: 'trk chg' }, h('div', { class: 'tn' }, `Looking back at playthrough ${v.old.playthrough}`), h('div', { class: 'tx' }, 'This is the fighter as they stood at that boss. '), h('button', { class: 'mini', onclick: () => { snap = -1; render(); } }, 'Back to now')));
-  rows.forEach((r) => {
+  // The build comes first, in the order the cards and the opponents name it; how you look comes after. A row the list does not know keeps its place at the end.
+  const rank = (id) => { const i = SHEET_ORDER.indexOf(/^form\d+$/.test(id) ? 'form' : id); return i < 0 ? SHEET_ORDER.length : i; }, groupOf = (id) => (rank(id) < SHEET_ORDER.indexOf('energy') ? 'Your build' : 'How you look');
+  let group = '';
+  rows.map((r, i) => ({ r, i })).sort((x, y) => rank(x.r.id) - rank(y.r.id) || x.i - y.i).map((x) => x.r).forEach((r) => {
+    if (groupOf(r.id) !== group) { group = groupOf(r.id); box.append(h('div', { class: 'tn grp' }, group)); }
     const was = now.find((x) => x.id === r.id), changed = !v.old && (!was || was.text !== r.text || was.use !== r.use || was.locked !== r.locked || was.key !== r.key);
     const el = h('div', { class: 'trk' + (changed ? ' chg' : '') + (r.locked ? ' locked' : '') },
       h('div', { class: 'tn' }, h('span', null, h('span', { class: 'pill ' + r.file }, r.file), r.name + (r.locked ? ' (locked)' : '')), r.use ? h('span', { class: 'use' }, 'uses ' + r.use) : null),
@@ -3042,6 +3050,19 @@ function renderCampaign() {
   S.run.history.slice().reverse().forEach((e, k) => { const ix = S.run.history.length - 1 - k;
     tb.append(row(String(e.playthrough), e.steps, e.boss === 'won' ? 'Beaten' : 'Lost', e.level, `+${e.coins || 0}`, Object.values(e.spend).reduce((a, b) => a + b, 0), e.fighter ? h('button', { class: 'mini' + (snap === ix ? ' on' : ''), onclick: () => { snap = snap === ix ? -1 : ix; tab = 'fighter'; render(); } }, snap === ix ? 'Back to now' : 'See the fighter') : null)); });
 }
+// The guide: one prompt at a time on a first playthrough, worked out from where the player is. Nothing is kept: a fighter past the first playthrough has none.
+function guideNow() {
+  if (!opened || guideOff || S.run.playthrough !== 1 || S.run.history.length) return null;      // never before the first screen's button is pressed: the guide comes after that card, never instead of it (Legal's condition)
+  if (cards) return { n: 2, text: pending && pending.fight ? 'You won. Point at a card to see it on your fighter, then press Take, or take nothing.' : 'This place teaches. Point at a card to see it on your fighter, then Take one, or Leave.' };
+  if (pending && pending.fight) return pending.type === 'boss' ? null : { n: 2, text: 'You lost that one. The route goes on: press Carry on.' };      // a lost boss ends the playthrough, and its own note says so
+  if (tab !== 'campaign') return null;      // the next two point at the map, so they wait for the Campaign tab
+  if (S.run.map.col < 0) return { n: 1, text: 'Start here: click the lit First mission on the map.' };
+  return { n: 3, text: 'Now choose where to go next: point at a lit place to see what it gives and your chance.' };
+}
+function renderGuide() {
+  const g = guideNow(), el = $('guide'); el.style.display = g ? 'block' : 'none'; el.textContent = ''; if (!g) return;
+  el.append(g.text + ' ', h('button', { class: 'mini', onclick: () => { guideOff = true; renderGuide(); } }, 'Hide the guide'));
+}
 function renderTabs() {
   if (watching && (!pending || !pending.fight)) { watching = false; play = null; }      // a fight is watched only while its note is up
   const on = paneNow();
@@ -3058,7 +3079,7 @@ for (const b of $('tabs').querySelectorAll('button')) b.onclick = () => { tab = 
 $('bAuto1').onclick = () => autoRun('step'); $('bAutoP').onclick = () => autoRun('one'); $('bAutoN').onclick = () => autoRun('many');
 
 function syncJson() { $('json').value = JSON.stringify(E.exportState(S), null, 1); }
-function render() { renderTabs(); renderVenues(); renderOffer(); renderMap(); renderCampaign(); renderSheet(); renderLadder(); renderHair(); renderLook(); renderUnlocks(); renderGame(); renderPlay(); renderRun(); renderEnding(); refreshStage(); syncJson(); }
+function render() { renderGuide(); renderTabs(); renderVenues(); renderOffer(); renderMap(); renderCampaign(); renderSheet(); renderLadder(); renderHair(); renderLook(); renderUnlocks(); renderGame(); renderPlay(); renderRun(); renderEnding(); refreshStage(); syncJson(); }
 function stopWatching() { watching = false; play = null; renderTabs(); renderOffer(); }      // the playback is dropped with it, so it never comes back under the Moves tab
 function point(i) { if (hover === i) return; hover = i; if (watching && i >= 0) stopWatching(); renderSheet(); refreshStage(); renderGame(); }      // the team's list follows the fighter on show, as the sheet and the stage do
 
@@ -3081,7 +3102,7 @@ function loadText(txt) {
 $('bDismiss').onclick = dismissAll; $('bLeave').onclick = leave; $('bFourth').onclick = fourthCard; $('bRollLook').onclick = rollLook; $('gameBox').ontoggle = renderGame;
 // The first screen: shown every time the page opens, one button. Nothing animated is drawn until that button is pressed, and nothing is kept in the browser.
 let opened = false;
-function welcome(show) { $('welcome').style.display = show ? 'flex' : 'none'; $('app').inert = !!show; if (show) $('bStart').focus(); else opened = true; }
+function welcome(show) { $('welcome').style.display = show ? 'flex' : 'none'; $('app').inert = !!show; if (show) $('bStart').focus(); else { opened = true; renderGuide(); } }
 $('bStart').onclick = () => welcome(false);
 function help(show) { $('help').style.display = show ? 'flex' : 'none'; $('app').inert = !!show; (show ? $('bHelpClose') : $('bHelp')).focus(); }
 $('bHelp').onclick = () => help(true); $('bHelpClose').onclick = () => help(false);
@@ -3919,7 +3940,7 @@ function startersSheet(from, count, cols) {
   document.body.append(box); return count;
 }
 // Hooks for stills and checks: the same moves the buttons make.
-window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: (i) => { hairTarget = i; renderHair(); }, visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, preset: (i, lv, skin, mouth) => { let seed = 1; while (JSON.stringify(E.recipeOf(E.newRun(seed).fighter).layers.map((L) => [L.shape, L.palette])) !== JSON.stringify(TOY.presets[i].layers.map((L) => [L.shape, L.palette]))) seed++; newRun(seed); if (skin) { E.setAppearance(S, 'body', 'skin', skin); if (mouth) E.setAppearance(S, 'face', 'mouth', mouth); } S.run.level = lv; S.run.preview = true; viewLevel = lv; tab = 'fighter'; render(); return seed; }, enter: enterNode, watch: watchFight, ground: (id) => { groundNow = id; play = null; renderPlay(); }, playMove: (i) => $('playBtns').querySelectorAll('button')[i].click(), endWith: (id) => { ending = id; renderEnding(); renderMap(); }, playTo: (sec) => { for (let i = 0; i < sec * 60; i++) stepPlay(1 / 60); drawArena(0); return play ? play.cap : ''; }, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
+window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: (i) => { hairTarget = i; renderHair(); }, visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, preset: (i, lv, skin, mouth) => { let seed = 1; while (JSON.stringify(E.recipeOf(E.newRun(seed).fighter).layers.map((L) => [L.shape, L.palette])) !== JSON.stringify(TOY.presets[i].layers.map((L) => [L.shape, L.palette]))) seed++; newRun(seed); if (skin) { E.setAppearance(S, 'body', 'skin', skin); if (mouth) E.setAppearance(S, 'face', 'mouth', mouth); } S.run.level = lv; S.run.preview = true; viewLevel = lv; tab = 'fighter'; render(); return seed; }, enter: enterNode, guide: () => { const g = guideNow(); return g ? g.text : ''; }, watch: watchFight, ground: (id) => { groundNow = id; play = null; renderPlay(); }, playMove: (i) => $('playBtns').querySelectorAll('button')[i].click(), endWith: (id) => { ending = id; renderEnding(); renderMap(); }, playTo: (sec) => { for (let i = 0; i < sec * 60; i++) stepPlay(1 / 60); drawArena(0); return play ? play.cap : ''; }, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
   set: (o) => { if (o.playthrough) { S.run.playthrough = o.playthrough; S.run.map = E.newMap(S.run); } if (o.feat !== undefined) S.run.feat = !!o.feat; gateMoved(); },
   level: (n) => { viewLevel = n; render(); }, end: (id) => { ending = id; renderEnding(); renderMap(); }, tab: (id) => { tab = id; render(); }, look: (i) => { snap = i; tab = 'fighter'; render(); },
   play: (i) => $('playBtns').children[i].click(), room: (i, j) => $('cards').children[i].querySelectorAll('.room button')[j].click(),
