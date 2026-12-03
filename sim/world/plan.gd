@@ -89,14 +89,15 @@ static func farReach() -> float:
 ## A far place's laid plan (its buildings with their planet points and ground, its districts, its lots) is a pure function of the planet and the data, not of the ring: only a building's strip x and z read the ring,
 ## and they are two reads from its planet point. So the whole set is kept in the field cache (WorldFieldCache.writeBlob, one blob a planet, `var_to_bytes`) and a warm match start reads it back: the plans' geometry
 ## and the bake's ground reads, about 1 s native, are not done again. Not kept while rivers are on (a river cuts the ground the lots read, and it is read through the ring).
-const PLACES_REV: int = 5   # 3: no two footprints of a place overlap (2026-11-30): a kept layout from before holds buildings that stood in each other. 2: the layouts the kept places hold are made for their exact shift (docs/world/field-cache-determinism.md); rev 1 blobs hold the history-dependent ones; 4: a kept blob carries the ground it was laid on (groundDigest); 5: the blob holds several spots
+const PLACES_REV: int = 6   # 6: far towns' streets are turned to the starting line and their footprints judged in the strip's coordinates, as drawn (far-streets); 3: no two footprints of a place overlap (2026-11-30): a kept layout from before holds buildings that stood in each other. 2: the layouts the kept places hold are made for their exact shift (docs/world/field-cache-determinism.md); rev 1 blobs hold the history-dependent ones; 4: a kept blob carries the ground it was laid on (groundDigest); 5: the blob holds several spots
 const PLACES_SPOTS: int = 3             # the starting spots whose far towns are kept, a planet and size, the newest laid first; about 2 MB a spot at medium. A cache choice, not a rule of the world: not in data, whose hash keys the cache and the replay header
 static var lastGround: String = ""       # the last match's groundDigest (checks read the kept places back with it)
+static var freeTurnOff: bool = false      # tests only: far towns keep the planet's own street yaw, as before (the measure's 'before'; far_streets_check --negative-control)
 static var keptAnyGround: bool = false  # tests only: kept places are reused whatever ground they were laid on, as before (town_cache_key_check --negative-control)
 
 
 static func placesKey(P: WorldPlanet.Planet) -> String:
-	return "places|rev %d|seed %d|%s|%s|%s|%s%s" % [PLACES_REV, P.seed, WorldPlanet.dataHash(3), WorldField.dataHash(), WorldSettle.dataHash(), str(Engine.get_version_info().get("string", "")), _sizeTag() + ("|overlapping" if overlapAllowed else "")]
+	return "places|rev %d|seed %d|%s|%s|%s|%s%s" % [PLACES_REV, P.seed, WorldPlanet.dataHash(3), WorldField.dataHash(), WorldSettle.dataHash(), str(Engine.get_version_info().get("string", "")), _sizeTag() + ("|overlapping" if overlapAllowed else "") + ("|unturned" if freeTurnOff else "")]
 
 
 ## The planet's size in a key when it is not medium (the places are laid on the size's own ring and capped to its play height: docs/world/planet-sizes.md); medium's keys are as they were.
@@ -110,10 +111,10 @@ static func placesCached() -> bool:
 
 ## What of a match's own ground a far town's layout reads: the records standing when it is laid (every place's platform, in the order they are applied, and this spot's lakes and rivers). Which of a town's buildings are drowned or
 ## on a cliff, and its lots' heights, follow from them, so a town laid on one spot's ground is not the town another spot's match would lay: two machines with different histories must build the same one.
-static func groundDigest(S: SimState) -> String:
+static func groundDigest(S: SimState, circ: Dictionary = {}) -> String:
 	var h := HashingContext.new()
 	h.start(HashingContext.HASH_SHA256)
-	h.update(var_to_bytes(S.fieldRecs))
+	h.update(var_to_bytes([S.fieldRecs, circ]))   # and the ring: a far town's streets are turned to it (freeYaw)
 	lastGround = h.finish().hex_encode()
 	return lastGround
 
@@ -486,64 +487,41 @@ static func _claims(list: Array) -> Array:
 	return first + then + last
 
 
-## Do two footprints on the planet stand in one another? Each is a unit direction q, the unit tangent t its width runs along, a width w and a depth d. Read in the tangent plane at the first (they are near),
-## by separating axes. For places whose streets run different ways.
-static func _meet(R: float, qa: Array, ta: Array, wa: float, da: float, qb: Array, tb: Array, wb: float, db: float) -> bool:
-	var na: Array = WorldPlanet._cross(qa, ta)
-	var cx: float = ((qb[0] - qa[0]) * ta[0] + (qb[1] - qa[1]) * ta[1] + (qb[2] - qa[2]) * ta[2]) * R
-	var cy: float = ((qb[0] - qa[0]) * na[0] + (qb[1] - qa[1]) * na[1] + (qb[2] - qa[2]) * na[2]) * R
-	var bx: float = tb[0] * ta[0] + tb[1] * ta[1] + tb[2] * ta[2]
-	var by: float = tb[0] * na[0] + tb[1] * na[1] + tb[2] * na[2]
-	var bl: float = sqrt(bx * bx + by * by)
-	if bl < 1.0e-9:
-		return false
-	bx /= bl
-	by /= bl
-	for ax in [[1.0, 0.0], [0.0, 1.0], [bx, by], [-by, bx]]:
-		var ra: float = absf(ax[0]) * wa * 0.5 + absf(ax[1]) * da * 0.5
-		var rb: float = absf(bx * ax[0] + by * ax[1]) * wb * 0.5 + absf(-by * ax[0] + bx * ax[1]) * db * 0.5
-		if absf(cx * ax[0] + cy * ax[1]) >= ra + rb - 0.01:
-			return false
-	return true
+## The yaw of a far town's street axis. With plans.align (the first ring's) the street runs along the starting line at the town's centre, as the first ring's towns' do: a building is drawn square to the strip, so
+## streets along the strip keep the drawn boxes clear of one another. The strip's direction drifts across a town (the line's parallels), so a street lines up exactly only at its centre. Off, or on a place with no ring:
+## the planet's own yaw (yawOf).
+static func freeYaw(P: WorldPlanet.Planet, id: int, circ: Dictionary) -> float:
+	if not aligning() or circ.is_empty() or freeTurnOff:
+		return yawOf(P, id)
+	var c0: Array = [P.px[id], P.py[id], P.pz[id]]
+	var ee0: Array = WorldPlanet._unit(WorldPlanet._cross([0.0, 1.0, 0.0], c0))
+	var nn0: Array = WorldPlanet._cross(c0, ee0)
+	var t0: Array = ringTangent(circ, c0)
+	return WorldPlanet.atan2f(t0[0] * nn0[0] + t0[1] * nn0[1] + t0[2] * nn0[2], t0[0] * ee0[0] + t0[1] * ee0[1] + t0[2] * ee0[2])
 
 
-## The tangent a free place's street runs along at the unit direction q: the place's yaw (yawOf), carried to q.
-static func streetAt(P: WorldPlanet.Planet, id: int, yaw: float, q: Array) -> Array:
-	var c: Array = [P.px[id], P.py[id], P.pz[id]]
-	var ee: Array = WorldPlanet._unit(WorldPlanet._cross([0.0, 1.0, 0.0], c))
-	var nn: Array = WorldPlanet._cross(c, ee)
-	var cy: float = SimDetMath.cos(yaw)
-	var sy: float = SimDetMath.sin(yaw)
-	var t: Array = [cy * ee[0] + sy * nn[0], cy * ee[1] + sy * nn[1], cy * ee[2] + sy * nn[2]]
-	var k: float = t[0] * q[0] + t[1] * q[1] + t[2] * q[2]
-	return WorldPlanet._unit([t[0] - q[0] * k, t[1] - q[1] * k, t[2] - q[2] * k])
-
-
-## What stands on the planet, by cells of the unit cube scaled to units, so a footprint is only tried against its neighbours (no footprint is wider than a cell). An entry is [q, t, w, d].
+## What stands in the strip's coordinates, by cells along x (no footprint is wider than a cell), so a footprint is only tried against its neighbours. Footprints are judged as the view draws them: boxes
+## square to the strip at (x, z). An entry is [x, z, w, d].
 const _CELL: float = 1100.0
 
 
-static func _cellOf(R: float, q: Array) -> Vector3i:
-	return Vector3i(int(floor(q[0] * R / _CELL)), int(floor(q[1] * R / _CELL)), int(floor(q[2] * R / _CELL)))
-
-
-static func claimPlot(grid: Dictionary, R: float, q: Array, t: Array, w: float, d: float) -> void:
-	var key: Vector3i = _cellOf(R, q)
+static func stripClaim(grid: Dictionary, x: float, z: float, w: float, d: float) -> void:
+	var key: int = int(floor(x / _CELL))
 	if not grid.has(key):
 		grid[key] = []
-	grid[key].append([q, t, w, d])
+	grid[key].append([x, z, w, d])
 
 
-static func plotFree(grid: Dictionary, R: float, q: Array, t: Array, w: float, d: float) -> bool:
+static func stripFree(grid: Dictionary, x: float, z: float, w: float, d: float) -> bool:
 	if overlapAllowed:
 		return true
-	var key: Vector3i = _cellOf(R, q)
+	var span: float = float(SimConst.NC) * SimConst.COL
+	var cells: int = int(ceil(span / _CELL))
+	var key: int = int(floor(x / _CELL))
 	for i in range(-1, 2):
-		for j in range(-1, 2):
-			for k in range(-1, 2):
-				for o in grid.get(key + Vector3i(i, j, k), []):
-					if _meet(R, q, t, w, d, o[0], o[1], o[2], o[3]):
-						return false
+		for o in grid.get(posmod(key + i, cells), []):
+			if absf(sdx(float(o[0]), x, span)) < (float(o[2]) + w) * 0.5 - 0.01 and absf(float(o[1]) - z) < (float(o[3]) + d) * 0.5 - 0.01:
+				return false
 	return true
 
 
@@ -594,7 +572,7 @@ static func pointAtX(P: WorldPlanet.Planet, circ: Dictionary, x: float, z: float
 ## ground (the bake, with the platform) is in the sea is not laid. People are 0: a far town's people wait on Game Design's ruling (they would otherwise fill the lure buckets at x that has nothing near the line).
 ## Returns {"buildings": [generate's dicts + pi, dir, pdir], "dist": the plan's districts, "yaw", "geo"}.
 static func layFree(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary) -> Dictionary:
-	var yaw: float = yawOf(P, id)
+	var yaw: float = freeYaw(P, id, circ)
 	var geo: Dictionary = geometry(P, id, 0.0)
 	var span: float = float(SimConst.NC) * SimConst.COL
 	var kept: Array = []
@@ -632,8 +610,8 @@ static func layFree(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionar
 	var clear: Dictionary = {}
 	for i in _claims(kept):
 		var r: Dictionary = kept[i]
-		if _clears(stood, float(r.u), float(r.v), float(r.w), float(r.d), 0.0):
-			stood.append([r.u, r.v, r.w, r.d])
+		if _clears(stood, float(r.x), float(r.z), float(r.w), float(r.d), span):   # as drawn: in the strip's coordinates
+			stood.append([r.x, r.z, r.w, r.d])
 			clear[i] = true
 	var out: Array = []
 	for i in range(kept.size()):

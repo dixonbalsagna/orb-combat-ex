@@ -167,6 +167,16 @@ func _buildings(planet: int, touch: int, dig: int, trim: float = 8.0) -> Array:
 	return [n, wet, worst]
 
 
+## The buildings in the dug lakes' water over 1 with the trim, the corner test and the draw-down all off: what the control must find.
+func _unguarded(planet: int, touch: int) -> int:
+	WorldPlan.digCornersOff = true
+	WorldWaterRec.drainOverride = 0   # the draw-down off too: it would save the building the control is there to find
+	var bc: Array = _buildings(planet, touch, 1, -1.0)
+	WorldWaterRec.drainOverride = -1
+	WorldPlan.digCornersOff = false
+	return int(bc[1])
+
+
 func _init() -> void:
 	var cases: Array = [[7, 3], [12, 1], [3, 2]]
 	var cfg: Dictionary = WorldWaterRec.DIG_DEFAULTS
@@ -244,17 +254,13 @@ func _init() -> void:
 	for c in cases:
 		var bo: Array = _buildings(int(c[0]), int(c[1]), 0)
 		var bn: Array = _buildings(int(c[0]), int(c[1]), 1)
-		WorldPlan.digCornersOff = true
-		WorldWaterRec.drainOverride = 0   # the draw-down off too: it would save the building the control is there to find
-		var bc: Array = _buildings(int(c[0]), int(c[1]), 1, -1.0)
-		WorldWaterRec.drainOverride = -1
-		WorldPlan.digCornersOff = false
-		bsum_nocorner += int(bc[1])
+		bsum_nocorner += _unguarded(int(c[0]), int(c[1]))
 		print("      planet %d touch %d, places on the whole planet, lakeMax 8: dig off %d buildings, %d in water over 1 (deepest %.1f); dig on %d buildings, %d in water over 1 (deepest %.1f)" % [c[0], c[1], bo[0], bo[1], bo[2], bn[0], bn[1], bn[2]])
 		bsum_off += int(bo[1])
 		bsum_on += int(bn[1])
 		bworst = maxf(bworst, float(bn[2]))
 	ok(bsum_on == 0 and bworst <= 1.0, "no building stands in water over 1 in the dug lakes: the footprint's eight corners are tested (%d with the dig, %d without it; the deepest %.1f)" % [bsum_on, bsum_off, bworst])
+	bsum_nocorner += _unguarded(3, 0)   # a landing whose far towns (laid square to the line, far-streets) put buildings in the dug lakes' water when unguarded: the three above do not all
 	ok(bsum_nocorner > bsum_on, "control: without the trim, the corner test and the draw-down %d building(s) stand in the dug lakes' water over 1, so the row can fail" % bsum_nocorner)
 	WorldWaterRec.spillOverride = -1
 	WorldWaterRec.digOverride = -1

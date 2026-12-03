@@ -171,18 +171,17 @@ static func settleFree(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, hel
 			lots.append_array(WorldPlan.freeLots(S, P, int(rp.id), rp, 100000 + lots.size()))
 	var dOff: int = distOffset
 	var si: int = setOffset - 1
-	var ground: String = WorldPlan.groundDigest(S)   # before any lot is appended: what layFree reads
+	var ground: String = WorldPlan.groundDigest(S, circ)   # before any lot is appended: what layFree reads
 	var kept: Dictionary = WorldPlan.placesLoad(P, ground)   # a warm start: the far places as they were laid, ring-free (WorldPlan.placesRestore reads the ring for each building's x and z)
 	var fresh: Dictionary = {}
-	# what stands already: the first ring's buildings (ring: [direction, w, d] each, and the ones beyond its lanes). A far town's building that would stand in one of them, or in an earlier far town's, is not laid.
+	# what stands already: the first ring's buildings (ring: [x, z, w, d] each, and the ones beyond its lanes), judged as the view draws them: boxes square to the strip. A far town's building that would stand in one of them, or in an earlier far town's, is not laid.
 	# Tried after the town is laid or read back from the cache, which stays ring-free.
 	var grid: Dictionary = {}
 	for o in ring:
-		WorldPlan.claimPlot(grid, P.R, o[0], WorldPlan.ringTangent(circ, o[0]), o[1], o[2])
+		WorldPlan.stripClaim(grid, o[0], o[1], o[2], o[3])
 	if not rest.is_empty():
 		for i in range(rest.buildings.size()):
-			var rq: Array = rest.dirs[i]
-			WorldPlan.claimPlot(grid, P.R, rq, WorldPlan.ringTangent(circ, rq), rest.buildings[i].w, rest.buildings[i].d)
+			WorldPlan.stripClaim(grid, float(rest.buildings[i].x), float(rest.buildings[i].z), float(rest.buildings[i].w), float(rest.buildings[i].d))
 	# every far town is laid (or read back) first, and all their landmarks claim before any plain building: an earlier town's block never takes a later town's landmark's ground
 	var laid: Dictionary = {}   # pid -> [warm, the town, as laid, {index of a landmark that stands: its street's way}]
 	for pid in range(P.n):
@@ -195,10 +194,9 @@ static func settleFree(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, hel
 			var m: Dictionary = g0.buildings[k]
 			if int(m.landmark) <= 0:
 				continue
-			var way0: Array = WorldPlan.streetAt(P, pid, float(g0.yaw), m.dir)
-			if WorldPlan.plotFree(grid, P.R, m.dir, way0, float(m.w), float(m.d)):
-				WorldPlan.claimPlot(grid, P.R, m.dir, way0, float(m.w), float(m.d))
-				marks[k] = way0
+			if WorldPlan.stripFree(grid, float(m.x), float(m.z), float(m.w), float(m.d)):
+				WorldPlan.stripClaim(grid, float(m.x), float(m.z), float(m.w), float(m.d))
+				marks[k] = true
 		laid[pid] = [warm0, g0, [] if warm0 else g0.buildings.duplicate(true), marks]   # (as laid, before the people are shared out)
 	for pid in range(P.n):
 		if held.has(pid):
@@ -217,12 +215,11 @@ static func settleFree(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, hel
 				if laid[pid][3].has(k):
 					stand.append(b0)
 				continue
-			var way: Array = WorldPlan.streetAt(P, pid, float(g.yaw), b0.dir)
-			if WorldPlan.plotFree(grid, P.R, b0.dir, way, float(b0.w), float(b0.d)):
+			if WorldPlan.stripFree(grid, float(b0.x), float(b0.z), float(b0.w), float(b0.d)):
 				stand.append(b0)
-				fits.append([b0, way])
+				fits.append(b0)
 		for c in fits:
-			WorldPlan.claimPlot(grid, P.R, c[0].dir, c[1], float(c[0].w), float(c[0].d))
+			WorldPlan.stripClaim(grid, float(c.x), float(c.z), float(c.w), float(c.d))
 		if WorldPlan.farPeople():   # their people, by the place's share; asleep (popAlive 0) until the place is posed (WorldCollateral.wakeFar)
 			WorldSettle.assignPeople(stand, float(P.people[pid]) / maxf(wsum, 1.0))
 		for e in stand:
@@ -341,7 +338,7 @@ static func gen(S: SimState, setup: Dictionary) -> bool:
 			held_ids[ch[0]] = true
 		var standing: Array = []
 		for i in range(gen.dirs.size()):
-			standing.append([gen.dirs[i], gen.buildings[i].w, gen.buildings[i].d])
+			standing.append([float(gen.buildings[i].x), float(gen.buildings[i].z), float(gen.buildings[i].w), float(gen.buildings[i].d)])
 		var fr: Dictionary = settleFree(S, P, sl.circ, held_ids, gen.dlist.size(), chords.size(), gen.rest, wsum, standing)
 		if not gen.dirs.is_empty():   # the first ring's lots, from its own buildings only (read before any free lot exists), then the free places'
 			S.fieldRecs.append_array(WorldField.lotRecords(P, S, gen.buildings, gen.dirs, sl.circ))
