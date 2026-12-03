@@ -156,5 +156,5 @@ The six kinds make two even triangles: blows, grabs and special energy, and the 
 
 - **The finisher-only rule: yes.** Choosing the ending before the fight becomes a read of the kind, which is what Orb's "the player picks the ending" should mean. It does make finisher tracks upside-only (a plain last hit dodges the ×0.5), which is fine: finishers sit at half budget and are the player's flourish.
 - **Change 1: the boss is milder, ×1.25 and ×0.75, and its kind shows from the start of the playthrough.** It's the one fight a route can't avoid. At ×1.5 and ×0.5, a specialist who draws his counter as boss is decided by the draw, and the rival already counters his heaviest track. Shown early, the route can prepare for it (cards, the shelf, a buy-back).
-- **Change 2: every route offers at least two different kinds,** and the boss's kind is drawn without looking at the player's build. The rival is the only thing that reads the build.
+- **Change 2: every playthrough's map offers at least two different kinds among its middle fights** (the whole map, not each path, so there's a route to choose; clarified 2026-12-03), and the boss's kind is drawn without looking at the player's build. The rival is the only thing that reads the build.
 - The ×1.5 and ×0.5 for middle fights stay as first values (G).
