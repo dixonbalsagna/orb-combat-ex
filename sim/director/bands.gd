@@ -492,6 +492,8 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
 	SimFx.rush(S, A, D, S.tick + wind + n)
 	if charge or b == MID:
 		_startCue(S, A, D, ("charge_" if charge else "lunge_") + _weightName(weight), "charge" if charge else "lunge", wind, n)
+		if snap:
+			S.out.fx[S.out.fx.size() - 1].source = "snap"   # Animation's dart (docs/animation/snap-poses.md); the cue is otherwise the lunge's
 	if ret:
 		_startCue(S, A, D, "return", "charge" if charge else ("lunge" if b == MID else "far"), wind, n)   # for Camera to catch him, and VFX and Animation to show him coming
 	var what: String = ": CHARGES" if charge else (": LUNGE" if b == MID else ": FLIES IN")
