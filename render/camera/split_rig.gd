@@ -506,6 +506,8 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_fz = [0.0, 0.0]
 	_fzm = 0.0
 	_fzo = [0.0, 0.0]
+	_lpk_off = [Vector2.ZERO, Vector2.ZERO]
+	_lpk_v = [Vector2.ZERO, Vector2.ZERO]
 	_tb_cut_t = [-1.0e9, -1.0e9]
 	_tb_lost = [0.0, 0.0]
 	_lg_slot = -1
@@ -3640,6 +3642,10 @@ var _many_pull: Array = [0.0, 0.0]                      # pane i's focus pull to
 var _many_partner: int = 1                              # the one's partner for framing: the nearest of the others, with a hold
 var _many_marks: Array = []                             # the bodies outside the frame this tick, [slot, side]
 var split_lookahead: bool = true                        # a pair flying apart fast splits on the size it will have (CamParams.SPLIT_LOOKAHEAD), after the ordinary dwell: the shared view no longer zooms out two or three times just before it splits (the pump, Orb's "zoom jumps"; docs/camera/pending/a2-pump). Off: as before
+var lag_in_pane: bool = true    # lag-in-pane: in a full split each pane's fighter stays on his own side of the divider, lead room and trails included (false: as before)
+var lag_pane_holds: int = 0     # ... ticks it held a pane (counted for the tests)
+var _lpk_off: Array = [Vector2.ZERO, Vector2.ZERO]   # ... each pane's eased offset (world x, y)
+var _lpk_v: Array = [Vector2.ZERO, Vector2.ZERO]     # ... and its velocity a tick
 var opening_keep: bool = true   # opening-keep: in the opening's seconds (no split lookahead) the one view keeps both fighters inside CamParams.OPEN_KEEP of its width (false: as before)
 var opening_keeps: int = 0      # ... ticks it moved the view (counted for the tests)
 var merged_out_ordinary: bool = true                    # the shared view zooms out at the ordinary comfort rate outside a transition (it had the transition's, 4% a tick); the scroll governor's zoom-out for speed keeps the faster one. Off: as before
@@ -4475,6 +4481,7 @@ func _outputs(S: SimState) -> void:
 	if ft_offset != Vector2.ZERO:
 		_ft_outputs()
 	_mass_stage(_cut_now)   # before the travel budget: the budget keeps the last word on how far a picture moves in a tick
+	_lag_pane_keep(S)       # lag-in-pane: after the stages that trail him, before the budget
 	_travel_budget(S)
 
 
@@ -6011,6 +6018,58 @@ func _scape_mult() -> float:
 
 ## The camera's mass: each pane's drawn point (x, y) follows the follow's aim with a bounded change of velocity a tick
 ## (MASS_ACC of the width), kept within MASS_DEV of the width of the aim. Passes through (and keeps its state) where it is off.
+## lag-in-pane: in a full split, each pane's fighter is kept on his own side of the divider, LAG_DIV_KEEP of the width from it. The least
+## move of the pane's camera (after the lead room, the lag bound and the mass stage) that puts his chest there is the target (none where he is
+## already, and none outside a full split); an offset follows it with a bounded change of velocity, LAG_DIV_ACC of the width a tick, so it
+## eases in and out and never steps. A cut starts it at none.
+func _lag_pane_keep(S: SimState) -> void:
+	if not lag_in_pane:
+		return
+	var on: bool = _cur != null and sep >= 0.999 and solo_kind == "" and _ov_kind == "" and _slam_slot < 0 and not _cut_now and not intro_active and not fold_active
+	if on:
+		on = _cur.shows(0) and _cur.shows(1)
+	for i in range(2):
+		var o: Vector3 = _outs[i]
+		if _cut_now:
+			_lpk_off[i] = Vector2.ZERO
+			_lpk_v[i] = Vector2.ZERO
+			continue
+		var tgt: Vector2 = Vector2.ZERO
+		if on:
+			var f = S.fighters[i]
+			var side: float = 1.0 if i == 1 else -1.0   # pane 1 is the side (p - c).n > 0
+			var n_d: Vector2 = _cur.n
+			var need: float = _cur.feather + CamParams.LAG_DIV_KEEP * vw
+			var fdz: float = float(f.z) - float(_fzo[i])
+			var w: Vector3 = o
+			for _it in range(2):
+				var q: Vector2 = SplitFrame.project(w.x, w.y, w.z, _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, fdz)
+				var s_in: float = side * (q - _cur.c).dot(n_d)   # his distance inside his own side, px
+				if s_in >= need - 0.5:
+					break
+				var ds: float = maxf(w.z * _depth_s_at(f, float(_fzo[i]), w.z), 1.0e-4)   # px a world unit at his depth
+				var gap: float = need - s_in   # px he must move toward his own side, along side * n
+				if absf(n_d.x) >= absf(n_d.y):
+					# the camera moves across: he moves the other way on the screen
+					w = Vector3(SimWrap.wrap(w.x - side * signf(n_d.x) * gap / (ds * absf(n_d.x))), w.y, w.z)
+				else:
+					# up and down: a camera that rises draws him lower (screen y grows down)
+					w = Vector3(w.x, w.y + side * signf(n_d.y) * gap / (ds * absf(n_d.y)), w.z)
+			tgt = Vector2(SimWrap.sdx(o.x, w.x), w.y - o.y)
+		# the offset's ease: toward the target at the speed it can still stop from, its velocity changing by at most LAG_DIV_ACC of the width
+		var acc: float = CamParams.LAG_DIV_ACC * vw / maxf(o.z, 1.0e-3)   # world units a tick a tick at this zoom
+		var err: Vector2 = tgt - Vector2(_lpk_off[i])
+		var el: float = err.length()
+		var v_des: Vector2 = Vector2.ZERO if el < 1.0e-9 else err / el * minf(sqrt(2.0 * acc * el), el)
+		_lpk_v[i] = Vector2(_lpk_v[i]) + (v_des - Vector2(_lpk_v[i])).limit_length(acc)
+		_lpk_off[i] = Vector2(_lpk_off[i]) + Vector2(_lpk_v[i])
+		var off: Vector2 = _lpk_off[i]
+		if off != Vector2.ZERO:
+			_outs[i] = Vector3(SimWrap.wrap(o.x + off.x), o.y + off.y, o.z)
+			if on and tgt != Vector2.ZERO:
+				lag_pane_holds += 1
+
+
 func _mass_stage(was_cut: bool) -> void:
 	var on: bool = mass and _pk_mix <= 0.0 and not reduced_motion and not intro_active and not was_cut and (sep <= 0.001 or sep >= 0.999) and _slam_slot < 0 and _ov_kind == "" and (e < 0.001 or (solo_kind == "launch" and solo_w >= 0.999 and e >= 0.999)) and not fold_active
 	for i in range(2):
