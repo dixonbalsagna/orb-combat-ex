@@ -53,6 +53,10 @@ extends SceneTree
 ## Out of step: with the second PC's state broken at one tick, both PCs find it and save a report by themselves (NetLan._onOutOfStep,
 ## the folder README's sentence), marked "desync". --negative-control: with the save off (NetLan.desyncSaves), no report, and the check
 ## must say so.
+## The host's match (PROTO 10): a joiner that adopts builds the host's seed and setup (another seed and touch-down than its own)
+## and the match plays and agrees; hostile offers (no offer, a seed out of range, a computer player in no slot, an unknown planet
+## size, a setup too big or too deep, three fights) are refused before anything is built. --negative-control: a joiner that
+## answers the offer but keeps its own match (NetLan.adoptKeeps) must be refused.
 ## Verdict line: LAN: N check(s) failed
 
 var fails: int = 0
@@ -147,15 +151,18 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 		setup["outside"] = true   # NetLan.SETUP2X's key; until the sim reads it, forced
 	DirOutside.setForce(1 if together and not NetLan.outsideKeyed() else -1)
 	var aiNow: Dictionary = NetLan.AI2 if twoFights else NetLan.AI
+	var offerOn: bool = opts.has("offer")   # PROTO 10: the host's match is offered.seed and offered.setup; the joiner starts from NetLan's and adopts
 	for k in range(2):
 		var st := Stand.new()
 		st.S = SimCore.createSim()
-		SimCore.newMatch(st.S, NetLan.SEED, aiNow, setup)
+		var mySeed: int = int(opts.offer.seed) if offerOn and k == 0 else NetLan.SEED
+		var mySetup: Dictionary = (opts.offer.setup as Dictionary).duplicate(true) if offerOn and k == 0 else setup
+		SimCore.newMatch(st.S, mySeed, aiNow, mySetup)
 		if together and not pure:   # crosswise inside the first pair, each enemy of the other fight nearer to a player than his own rival, so the fights meet at once
 			var way: float = signf(SimWrap.sdx(st.S.fighters[0].x, st.S.fighters[1].x))
 			st.S.stage.fights[1].fighters[1].x = SimWrap.wrap(st.S.fighters[0].x + way * 150.0)
 			st.S.stage.fights[1].fighters[0].x = SimWrap.wrap(st.S.fighters[1].x - way * 150.0)
-		st.setup_used = setup
+		st.setup_used = mySetup
 		var l := NetLan.new(st, {"lan-2v2": true} if twoFights else {})
 		l.entered = entered
 		l.watchPartner = watch
@@ -170,7 +177,8 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 			l.args["lan-log"] = String(opts["log"])
 		l.clock = func() -> float: return clockMs[0]
 		l.local = k
-		var key: String = NetHandshake.keyOf(NetLan.SEED, aiNow, setup)
+		l.seed = mySeed
+		var key: String = NetHandshake.keyOf(mySeed, aiNow, mySetup)
 		var link: NetTransport = NetLinkTransport.new(ab if k == 0 else ba, ba if k == 0 else ab, true)
 		if k == 1 and opts.has("hostile"):
 			hostile = Hostile.new(ba, ab, true)
@@ -179,6 +187,8 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 			hostile.floodN = int(opts.get("floodN", 0))
 			link = hostile
 		l.net = NetHost.new(link, st.S, k, key, NetDelay.device(1.0), l.pad)
+		l.adoptOffers = offerOn and k == 1
+		l.shareMatch(k == 0)
 		if askDelay > 0 and k == 1:
 			l.net.hs.opts = {"minDelay": askDelay}
 		var kk: int = k
@@ -366,6 +376,74 @@ func _outOfStep() -> Array:
 		marked = marked and j is Dictionary and (j.get("marks", []) as Array).any(func(m): return m is Dictionary and String(m.get("tag", "")) == "desync")
 	_close(r)
 	return [found[0], found[1], String(files[0]), String(files[1]), marked]
+const OFFER: Dictionary = {"seed": 4242, "setup": {"v2": [true, true], "assists": [[], []], "intro": false, "touch": 1}}   # the host's own match for the offer rows: another seed and touch-down (another ring, so another world) than the joiner's. Not a Small planet yet: on it a first build and a later one in a process lay lake record 18 apart (World's, reported 2026-12-02), and the worlds would rightly be refused
+
+
+## PROTO 10: the joiner adopts the host's match (OFFER) and the match plays and agrees; then hostile offers are refused, each before
+## anything is built.
+func _offerRows() -> void:
+	var r := _run("lan", true, true, 0, false, true, true, -1, true, [], true, false, -1, 0, {"offer": OFFER})
+	var a: NetLan = r.lans[0]
+	var b: NetLan = r.lans[1]
+	var sa: NetSession = a.net.session
+	var sb: NetSession = b.net.session
+	print("  offer: the joiner adopted seed %d and touch-down %s (its own were %d and the default); %d buildings on both; checkpoints matched %d; failed '%s' and '%s'" % [b.seed, str(b.gameHost.setup_used.get("touch", "")), NetLan.SEED, b.gameHost.S.buildings.size(), sa.checksMatched if sa != null else -1, a.net.hs.failed.left(40), b.net.hs.failed.left(40)])
+	ok(b.net.hs.adopted and b.seed == int(OFFER.seed) and JSON.stringify(b.gameHost.setup_used, "", true) == JSON.stringify(a.gameHost.setup_used, "", true) and b.net.hs.matchKey == a.net.hs.matchKey,
+		"offer: the joiner built the host's match (its seed, setup and match key)")
+	var same: int = 0
+	var diff: int = 0
+	if sa != null and sb != null:
+		sa.hashesDone()
+		sb.hashesDone()
+		var hb: Dictionary = {}
+		for c in sb.hashFinal:
+			hb[int(c[0])] = String(c[1])
+		for c in sa.hashFinal:
+			if hb.has(int(c[0])):
+				if hb[int(c[0])] == String(c[1]):
+					same += 1
+				else:
+					diff += 1
+	print("  offer: the full SimHash at %d checkpoints both PCs hold: %d the same, %d not" % [same + diff, same, diff])
+	ok(sa != null and sb != null and sa.desync.is_empty() and sb.desync.is_empty() and sa.checksMatched > 0 and same > 0 and diff == 0,
+		"offer: the adopted match plays and the PCs agree (digests matched at every checkpoint, and the full SimHash at every checkpoint both hold)")
+	_close(r)
+	var good: Dictionary = NetOffer.of(4242, {"p1": false, "p2": false}, OFFER.setup)
+	ok(NetOffer.check(good) == "", "offer: a real offer passes the check")
+	var deep: Dictionary = good.duplicate(true)
+	deep.setup["assists"] = [[[["x"]]]]
+	var big: Dictionary = good.duplicate(true)
+	for i in range(70):
+		big.setup["k%d" % i] = i
+	var bad: Array = [["no offer", null], ["the seed", _with(good, "seed", -1)], ["the seed", _with(good, "seed", 1.5)], ["the computer players", _with(good, "ai", {"p9": true})],
+		["the planet size", _withSetup(good, "planetSize", "galaxy")], ["the setup's assists", deep], ["the setup", big], ["the fights", _withSetup(good, "fights", 3)], ["the setup's intro", _withSetup(good, "intro", "x".repeat(200))],
+		["the setup's keys", _withSetup(good, "a friend's PC", "x".repeat(200))]]   # a key the game doesn't know is not named in the log
+	for row in bad:
+		var built: Array = [0]
+		var hs := NetHandshake.new("k", NetDelay.device(1.0))
+		hs.adopt = func(_o) -> String:
+			built[0] += 1
+			return ""
+		var sink := NetLinkTransport.new(NetLoopback.Link.new(0.0, 0.0, 0.0, 1), NetLoopback.Link.new(0.0, 0.0, 0.0, 2), true)
+		var pk: Dictionary = {"hs": "hello", "v": NetHandshake.PROTO, "match": "k", "delay": 2, "got": false}
+		if row[1] != null:
+			pk["offer"] = row[1]
+		hs.take(0.0, pk, sink)
+		ok(hs.failed == NetHandshake.OFFER_REFUSED and hs.offerWhy == String(row[0]) and built[0] == 0 and not hs.adopted,
+			"offer: refused before anything is built: %s (said '%s')" % [row[0], hs.offerWhy])
+	print("  offer: %d hostile offers refused before anything was built" % bad.size())
+
+
+static func _with(o: Dictionary, k: String, v) -> Dictionary:
+	var c: Dictionary = o.duplicate(true)
+	c[k] = v
+	return c
+
+
+static func _withSetup(o: Dictionary, k: String, v) -> Dictionary:
+	var c: Dictionary = o.duplicate(true)
+	c.setup[k] = v
+	return c
 
 
 var _w0: SimState = null   # the first PC's world for the world rows, built once (_worldPair)
@@ -575,6 +653,13 @@ func _init() -> void:
 		NetLan.desyncSaves = true
 		print("control, out of step with the save off: found %s and %s, reports '%s' and '%s'" % [od[0], od[1], od[2], od[3]])
 		ok(od[0] and od[1] and od[2] == "" and od[3] == "", "with the save off, an out-of-step match must leave no report of its own")
+		NetLan.adoptKeeps = true
+		var ka := _run("lan", true, true, 0, false, true, true, -1, true, [], true, false, -1, 0, {"offer": OFFER})
+		NetLan.adoptKeeps = false
+		var kh: Array = [ka.lans[0].net.hs, ka.lans[1].net.hs]
+		print("control, a joiner that answers the host's offer but keeps its own match: failed '%s' and '%s'; sessions %s and %s" % [kh[0].failed.left(60), kh[1].failed.left(60), ka.lans[0].net.session != null, ka.lans[1].net.session != null])
+		ok(kh[0].failed != "" and kh[1].failed != "" and ka.lans[0].net.session == null and ka.lans[1].net.session == null, "a joiner that keeps its own match must be refused on both PCs")
+		_close(ka)
 		print("LAN: %d check(s) failed" % fails)
 		quit(0 if fails == 0 else 1)
 		return
@@ -797,6 +882,7 @@ func _init() -> void:
 	var os: Array = _outOfStep()
 	print("  out of step: found on both PCs %s and %s; reports saved by themselves '%s' and '%s'; marked desync %s" % [os[0], os[1], os[2], os[3], os[4]])
 	ok(os[0] and os[1] and os[2] != "" and os[3] != "" and os[4], "out of step: both PCs save a report by themselves, marked desync")
+	_offerRows()
 	print("LAN: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 

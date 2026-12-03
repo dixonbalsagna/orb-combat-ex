@@ -23,7 +23,7 @@ extends RefCounted
 ## Every ten seconds the log says how the frames went: the worst, those over 50 and 100 ms, the ticks the game loop dropped, the most re-run.
 
 const PORT: int = 47100
-const SEED: int = 77
+const SEED: int = 77            # the kit's own match; a host offers its match (seed, AI flags, setup) to a joiner that adopts (shareMatch)
 ## The energy model on for the LAN as the page has it (its setup word, sim/core/power.gd: the data stays off), with the page's launch travel of 1.5 (the stand-in's
 ## pre-play review, 2026-11-08: launches at top power outrun the camera at the data's 2.0), and the dash at any range ("dash": Simulation's power-dash, Game
 ## Design's overnight ruling (c); a sim without it ignores the word). Both PCs read the same setup, and the match key holds it.
@@ -65,6 +65,11 @@ var freezeRule: bool = true   # tests only: off for the negative control
 var keepOut: bool = true      # tests only: off for the negative control
 var peer: NetHost = null      # --lan-loop: the other PC, in this process, on a state of its own
 var peerS: SimState = null
+var seed: int = SEED            # this PC's match's seed: SEED, or the host's once adopted
+var matchAi: Dictionary = {}    # the host's AI flags once adopted ({}: aiFor(args))
+var adoptOffers: bool = false   # a joiner that builds its match from the host's offer (PROTO 10); lan_check's rows, and the game's Join card later
+var adoptFn: Callable           # (seed, ai, setup) -> void: the game's own match start for an adopted match, when it has one (its view); none: the sim's newMatch on gameHost.S
+static var adoptKeeps: bool = false   # tests only: a joiner that answers the offer but keeps its own match (lan_check's negative control: it must be refused)
 var _state: String = ""
 var _logAt: float = 0.0
 var _logTick: int = -1
@@ -334,7 +339,7 @@ static func _heldOnly(i: SimIntent) -> SimIntent:
 
 func _open() -> void:
 	var S: SimState = gameHost.S
-	var key: String = NetHandshake.keyOf(SEED, aiFor(args), gameHost.setup_used)
+	var key: String = NetHandshake.keyOf(seed, ai(), gameHost.setup_used)
 	var tr: NetTransport
 	if args.has("lan-loop"):
 		var prof: Dictionary = NetLoopback.PROFILES[String(args.get("lan-loop"))] if NetLoopback.PROFILES.has(String(args.get("lan-loop"))) else NetLoopback.PROFILES["lan"]
@@ -342,8 +347,8 @@ func _open() -> void:
 		var ba := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 13)
 		tr = NetLinkTransport.new(ab, ba, true)
 		peerS = SimCore.createSim()
-		SimCore.newMatch(peerS, SEED, aiFor(args), gameHost.setup_used)
-		peer = NetHost.new(NetLinkTransport.new(ba, ab, true), peerS, 1 - local, key, NetDelay.device(1.0), NetBot.new(SEED, 1 - local))
+		SimCore.newMatch(peerS, seed, ai(), gameHost.setup_used)
+		peer = NetHost.new(NetLinkTransport.new(ba, ab, true), peerS, 1 - local, key, NetDelay.device(1.0), NetBot.new(seed, 1 - local))
 		peer.configure = func(sess: NetSession) -> void:
 			tune(sess, peer)
 			if two:
@@ -360,9 +365,40 @@ func _open() -> void:
 			t.allowPrefix = prefixOf(addr)
 		tr = t
 	net = NetHost.new(tr, S, local, key, NetDelay.device(1.0), pad)
+	shareMatch(not args.has("lan-join"))
 	if args.has("lan-delay"):
 		net.hs.opts = {"minDelay": int(args["lan-delay"])}   # on a LAN the chooser always says 2, as nothing is predicted there. The larger proposal wins, so one PC asking is enough
 	net.configure = setUp
+
+
+## PROTO 10: a host offers its match in its hello (NetOffer); a joiner with adoptOffers builds its own from the host's. A joiner
+## without it ignores the offer, and the match keys must agree as before (the kit's two PCs both play SEED and NetLan's setup).
+func shareMatch(host: bool) -> void:
+	if host:
+		net.hs.offer = NetOffer.of(seed, ai(), gameHost.setup_used)
+	elif adoptOffers:
+		net.hs.adopt = func(o: Dictionary) -> String: return adoptMatch(o)
+
+
+## The host's match, built on this PC: its seed, AI flags and setup exactly, then the match key and the world the hello compares.
+func adoptMatch(o: Dictionary) -> String:
+	if not adoptKeeps:
+		seed = int(o.seed)
+		matchAi = (o.ai as Dictionary).duplicate(true)
+		var su: Dictionary = (o.setup as Dictionary).duplicate(true)
+		if adoptFn.is_valid():
+			adoptFn.call(seed, matchAi, su)
+		else:
+			SimCore.newMatch(gameHost.S, seed, matchAi, su)
+			gameHost.setup_used = su
+	net.hs.matchKey = NetHandshake.keyOf(seed, ai(), gameHost.setup_used)
+	net.hs.world = NetWorld.digest(gameHost.S)
+	return ""
+
+
+## This PC's match's AI flags: the host's once adopted, else the kit's.
+func ai() -> Dictionary:
+	return matchAi if not matchAi.is_empty() else aiFor(args)
 
 
 ## The /24 of an address, as a prefix: "192.168.1." for 192.168.1.20.
@@ -416,6 +452,8 @@ func _log(_now: float) -> void:
 		return
 	var sess: NetSession = net.session if net != null else null
 	var line: String = "%s; %s" % [Time.get_datetime_string_from_system(), _state]
+	if net != null and net.hs.offerWhy != "":   # the host's match refused: which part, game words only
+		line += "; the host's match refused: %s" % net.hs.offerWhy
 	if net != null and net.hs.worldDiff != "":   # the title says it plainly; the log says which part, and both PCs' worlds
 		line += "; the worlds differ: %s; this PC's %s, the other's %s" % [net.hs.worldDiff, NetWorld.line(net.hs.world), NetWorld.line(net.hs.theirWorld)]
 	if sess != null:
@@ -507,7 +545,7 @@ func save(reason: String) -> String:
 	var sess: NetSession = net.session
 	var S: SimState = gameHost.S
 	var upto: int = sess.finalTo
-	var rp: Dictionary = NetDesync.replayOf(sess, {"seed": SEED, "setup": gameHost.setup_used, "ai": aiFor(args)}, upto)
+	var rp: Dictionary = NetDesync.replayOf(sess, {"seed": seed, "setup": gameHost.setup_used, "ai": ai()}, upto)
 	var cps: Array = []
 	sess.hashesDone()   # the checkpoint hashes run on a worker thread (NetSession._hashLater)
 	for c in sess.hashFinal:

@@ -15,21 +15,22 @@ This covers the brief `docs/ep/alpha/audit-2026-11-13/05-directives/A1/netcode-o
 Decision 2 is a random planet each quick match, with a fixed one for a newcomer's first match and for tests.
 - **Through A1:** LAN keeps planet 7 (`NetLan.SETUP`). It's a test match between Orb's two PCs, and decision 2 keeps a fixed planet for tests. Nothing is built.
 - **In A3, with LAN inside the game (A-NET-02):** the host draws the planet's seed and sends it in the hello. The joiner adopts it, so both PCs build the same planet, and the seed is shown and saved in the report as it is in the solo quick match.
-- **What it takes:** one field in the hello and the joiner adopting it (PROTO 9 to 10, after GW1b's digest bump to 6, the beam stream's to 7, the beam in space's to 8 and the world in the hello to 9); the match key built from the agreed setup; `lan_check` rows for both PCs on the host's seed, with a control where the joiner keeps its own. The saved file already carries the setup in its replay, so the report and its replay follow with no change.
+- **Built** (park lan-setup-hello, PROTO 10): the host's hello offers its seed, AI flags and setup (`NetOffer`), and a joiner that adopts builds its own match from it. The size and the seed travel in the setup and the offer. The in-game Join card that turns adoption on is a later step of `docs/net/plans/lan-host-join.md`.
+- **What it took:** one field in the hello and the joiner adopting it (PROTO 9 to 10, after GW1b's digest bump to 6, the beam stream's to 7, the beam in space's to 8 and the world in the hello to 9); the match key built from the agreed setup; `lan_check` rows for both PCs on the host's seed, with a control where the joiner keeps its own. The saved file already carries the setup in its replay, so the report and its replay follow with no change.
 - **Cost:** about 0.1M tokens, no sim change and no change to the state fingerprint. A planet generated at match start also adds its build time to the join, which World's planet work measures.
 
 ## 4. Orb's first real LAN save through the report tool (A-SAVES-01), steps for QA
 
 There is no real LAN save yet: `saved\` in `orb-lan-6a30b4c9` and `orb-lan-6eec6a75` holds only its note. When Orb and Orb 2 play the LAN round:
 1. With the game closed on both PCs, Orb 2's `saved\` files and `lan-log-old.txt` are copied onto the main PC (a USB stick), into the LAN folder or Downloads.
-2. On the main PC, Orb double-clicks `Make my report folder.cmd` in the LAN folder. It gathers the newest 12 hours of files and films a clip of each report (Tools' `lan-report.mjs`; `docs/tools/lan-report.md`). The folder lands in `homework/Files/reports/orb-lan-report-*`.
+2. On the main PC, Orb double-clicks `Make my report.cmd` in the LAN folder (Tools' `make-report.mjs`, 2026-12-01; `docs/tools/make-report.md`). It gathers the game's reports and the LAN files there (saved matches, `lan-log-*.txt`), cleans each copy (paths, addresses, account and machine names) and writes one zip, `orb-report-<time>.zip`. It films no clips: the team makes them afterwards from the returned files (`docs/tools/lan-report.md`).
 3. QA checks every saved file against **the LAN folder's own tree/**, never main or a newer build:
    `node tools/preview/blackbox-verify.mjs <lan-....json> --tree "homework/Files/builds/orb-lan-6a30b4c9/tree"`.
    Files from `orb-lan-6a30b4c9` carry no build id, because they were made before A-NET-05. They play on that tree, but a stamped build refuses them as another build's, which is how it should be.
 4. QA reads the saves themselves: the two PCs' files should hold the same inputs; `marks` gives the ticks Orb reported; `frames.slow` against `frames.rollbacks`, and `net` (delay, rollbacks, deepest, checks matched), show any stutter.
 5. QA sends the EP the report folder's path and the verify lines. I read them together with both PCs' `lan-log` files and report.
 
-**Where the raw files stay (Legal RL-267).** Orb and Orb 2's saves, logs and clips stay where they land, in git-ignored `homework/`, and are read in place. An outside tester's raw files would live only in git-ignored `.private/testers/`; LAN is Orb and Orb 2 only for Alpha. None of them is copied into a tracked `docs/*/runs/` folder, a session's scratchpad, a brief or a report. What gets committed is a summary with no names and no paths: verdicts, tick counts, rollback and frame figures.
+**Where the raw files stay (Legal RL-267).** Orb and Orb 2's saves and logs, and the clips the team makes from them, stay where they land, in git-ignored `homework/`, and are read in place. An outside tester's raw files would live only in git-ignored `.private/testers/`; LAN is Orb and Orb 2 only for Alpha. None of them is copied into a tracked `docs/*/runs/` folder, a session's scratchpad, a brief or a report. What gets committed is a summary with no names and no paths: verdicts, tick counts, rollback and frame figures.
 
 ## 5. The Windows desktop build and net/ (A-TOOLS-01), a paragraph for Tools
 

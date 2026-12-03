@@ -60,11 +60,13 @@ These are the words for Legal and UI.
 | silent 3 s | "Waiting for your friend" | the line |
 | gone (8 s, or the link closed) | "Your friend left. The computer plays their side." | the line |
 | paused by the other | "Paused by your friend" | |
-| out of step | "Out of step: the two PCs stopped agreeing, so the match stopped. A report was saved." | the tick, and the report's file name without its folder |
+| out of step | "Out of step: the two PCs stopped agreeing, so the match stopped. A report was saved.", the last sentence only if the save succeeded (Legal RL-337) | the tick, and the report's file name without its folder |
 | match over | the card: Play again / Back. After pressing: "Waiting for your friend to press Play again" | |
 | the other went back | "Your friend went back to the menu." | |
 
 ## The failure notices
+
+**Legal's words (RL-337, `docs/legal/lan-words-and-terms.md`) are the ones to build, and they replace this table's draft:** the port line names no cause, "download" is "copy", and the worlds line (RL-343) ends "If it happens again, choose Save a report." once UI's button exists; until then it stops after "Close both games and try again." A host's match this copy can't build (step 2, PROTO 10) uses the "different game files" line.
 
 Each one shows on both PCs where it can, starting "Couldn't connect:" or "Couldn't start:", as today.
 
@@ -74,7 +76,7 @@ Each one shows on both PCs where it can, starting "Couldn't connect:" or "Couldn
 | this PC can't open its port | "Couldn't host: another program is using the game's network port. Close it, then try again." | "this PC's address has changed, or the port's in use" |
 | different versions (PROTO) | "Couldn't start: the two PCs have different versions of the game. Use the same download on both." | "protocol 8, this peer speaks 9" |
 | different game files (the match key's data hash) | "Couldn't start: the two PCs have different game files. Use the same download on both." | "the other peer is in another match (key, key)" |
-| different worlds | "Couldn't start: the two PCs built different worlds. Close both games and try again. If it happens again, say so in the report channel." | as now (70f38921; Legal had no concern, UI's wording) |
+| different worlds | "Couldn't start: the two PCs built different worlds. Close both games and try again." | on main since 70f38921, with "say so in the report channel" (UI's wording); Legal's RL-337 ending replaces it in step 2 |
 | a wait past 8 ticks asked | "Couldn't start: the connection between the PCs is too slow for a match." | "the other PC asked for an input wait of N ticks; at most 8" |
 
 The keys, versions and parts that today sit in those messages move to the LAN log, as numbers.
