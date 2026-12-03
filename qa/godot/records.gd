@@ -306,6 +306,9 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 		hub.set_pad_has_right_stick(0, true)
 	var hs := {"x": false, "b": false, "bn": 0, "rb": false, "rbn": 0}
 	var visited := {}   # place id -> true (see the loop below)
+	var place_seen := {}    # place id -> true once a fighter has been within plans.farReach of one of its buildings (tested every 30 ticks): the places the fight reached
+	var place_falls := {}   # place id -> buildings fallen there by the fight's higher tier at the fall, [t1, t2, t3, t4]
+	var place_reach: float = float(WorldField.data().get("plans", {}).get("farReach", 9000.0))
 	if QaPlanet.fellBack(S, seed):   # the slice failed and the match is the hand-made world: stop, never play it as a ring
 		return {}
 	if start_mode == "town":   # a start in town (Game Design 2026-11-06: sends 4 to 8 from a town start): both fighters start in a first-ring place of three buildings or more, the seed picking which; --start=crossing does nothing on a planet ring (59 of 60 matches identical to no start, 2026-11-07)
@@ -376,6 +379,7 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 			if String(mth.name) == "blockedAt":
 				can_block = true
 	rec["zips"] = []
+	rec.brawl["zipBlows"] = 0   # brawl blows that are a zip's or a flight strike's own (source "zip"), counted in brawl.blows too
 	rec["kiSpent"] = [0.0, 0.0]
 	rec["drops"] = {"start": 0, "land": 0, "end": 0}
 	rec["zipBrawlViol"] = 0
@@ -442,9 +446,18 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 		else:
 			rec["_stepped"] = SimCore.step(S)   # false on a hit-stop tick (the clock was held): the wall's fight freeze is the clock hold, not a set-piece pause
 		ticks += 1
+		if ticks % 30 == 1:
+			for ri in range(2):
+				for rbi in WorldStructures.near(S, fs[ri].x, place_reach):
+					var rb = S.buildings[rbi]
+					if absf(SimWrap.sdx(fs[ri].x, rb.x)) <= place_reach:
+						place_seen[int(rb.place)] = true
 		for e in S.out.fx:   # a place is VISITED once a fighter within 1,500 units of one of its buildings (true ground distance over the footprint, depth included) was there as it fell (Game Design 2026-11-06: broken by contact)
 			if e.type == "building_fall":
 				var fb = S.buildings[int(e.b)]
+				var pf: Array = place_falls.get(int(fb.place), [0, 0, 0, 0])
+				pf[clampi(maxi(int(fs[0].tier), int(fs[1].tier)), 1, 4) - 1] += 1
+				place_falls[int(fb.place)] = pf
 				var near_f: bool = false
 				for fi in range(2):
 					var fdx: float = maxf(absf(SimWrap.sdx(fs[fi].x, fb.x)) - fb.w * 0.5, 0.0)
@@ -793,6 +806,8 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 				elif cq == "blow":
 					var bk: String = str(e.get("text"))
 					rec.brawl.blows[bk] = int(rec.brawl.blows.get(bk, 0)) + 1
+					if str(e.get("source")) == "zip":
+						rec.brawl.zipBlows += 1
 				elif cq == "stagger":
 					var sk: String = str(e.get("text"))
 					var sks: String = str(e.get("source"))
@@ -1018,6 +1033,23 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 		rec.nReachedPlaces = nreached
 	if not ring.is_empty():
 		rec.ring = ring
+	var ph := {"places": place_seen.size(), "n": 0, "falls": [0, 0, 0, 0], "outside": 0}   # buildings in the places reached, and those fallen there by tier; falls elsewhere apart
+	var place_n := {}   # buildings by reached place
+	for pbi in range(S.buildings.size()):
+		if place_seen.has(int(S.buildings[pbi].place)):
+			ph.n += 1
+			place_n[int(S.buildings[pbi].place)] = int(place_n.get(int(S.buildings[pbi].place), 0)) + 1
+	ph["worstLow"] = 0.0   # the one settlement that lost the largest share of its buildings at tiers 1 and 2
+	for wid in place_n:
+		var wf: Array = place_falls.get(wid, [0, 0, 0, 0])
+		ph.worstLow = maxf(float(ph.worstLow), float(int(wf[0]) + int(wf[1])) / float(place_n[wid]))
+	for pid in place_falls:
+		for k in range(4):
+			if place_seen.has(pid):
+				ph.falls[k] += place_falls[pid][k]
+			else:
+				ph.outside += place_falls[pid][k]
+	rec.placesHit = ph
 	rec.structs = S.world.structuresLost
 	rec["visited"] = visited.size()
 	rec.nStructs = S.buildings.size()

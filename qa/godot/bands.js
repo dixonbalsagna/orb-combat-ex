@@ -333,13 +333,27 @@ function evaluate(A, { scale = 'testbed', cap = 900 } = {}) {   // cap is the ma
     }
   }
 
-  // Structures levelled per minute by the higher tier at the time (balance-targets 15; agency pass 15.6: the guard is at most 2% a minute at tier 1 and 4% at tier 2; tiers 3 and 4 keep their bands 3 to 10 and 6 to 20%)
+  // Structures, two rows (Game Design, docs/design/rulings-2026-12-03.md (b)): the share of all structures stopped meaning anything when the planet went from 244 to about 3,400.
+  // (1) buildings levelled a minute by the higher tier at the time, the old bands carried over at the old base of 244: tier 3 at 5 to 25, tier 4 at 15 to 50 (tiers 1 and 2 reported).
   if (D && D.every(r => r.strTimeline)) {
-    const per = tier => { let lost = 0, secs = 0, n = 0; for (const r of D) { const t = r.strTimeline; n += r.nStructs; for (let k = 1; k < t.length; k++) { if (t[k][2] === tier) { secs += t[k][0] - t[k - 1][0]; lost += t[k][1] - t[k - 1][1]; } } } return secs ? { rate: (lost / (n / D.length)) / (secs / 60) * 100, secs } : null; };
-    // tier 3's floor is re-based from 3 to 2 for the re-laid city (World, lanes-remeasure-plan.md sections 10 to 13: 118 buildings, rows 50 / 46 / 22, population 1,800 with 247 on the fight's sidewalk): fewer, broader buildings fall at 2.2 to 2.9% a minute at tier 3, where the old city's 88 towers fell at 1.5 to 3
-    for (const [tier, lo, hi] of [[1, 0, 2], [2, 0, 4], [3, 2, 10], [4, 6, 20]]) {
+    const per = tier => { let lost = 0, secs = 0; for (const r of D) { const t = r.strTimeline; for (let k = 1; k < t.length; k++) { if (t[k][2] === tier) { secs += t[k][0] - t[k - 1][0]; lost += t[k][1] - t[k - 1][1]; } } } return secs ? { rate: lost / (secs / 60), secs } : null; };
+    for (const [tier, lo, hi] of [[1], [2], [3, 5, 25], [4, 15, 50]]) {
       const r = per(tier);
-      if (r) R.point(`15.str.t${tier}`, '§15', `Structures levelled per minute at tier ${tier}, % of all structures (${lo ? lo + ' to ' : 'at most '}${hi}%)`, { v: r.rate, lo: lo || undefined, hi, unit: 'num', note: `${(r.secs / 60).toFixed(0)} match minutes at this tier` });
+      if (!r) continue;
+      const note = `${(r.secs / 60).toFixed(0)} match minutes at this tier`;
+      if (lo === undefined) R.info(`15.str.t${tier}`, '§15', `Buildings levelled a minute at tier ${tier} (reported)`, r.rate.toFixed(1), note);
+      else R.point(`15.str.t${tier}`, '§15', `Buildings levelled a minute at tier ${tier} (${lo} to ${hi})`, { v: r.rate, lo, hi, unit: 'num', note });
+    }
+  }
+  // (2) the share of the places the fight reached (every settlement a fighter came within plans.farReach of): tiers 1 and 2 at most 15% a match, tiers 3 and 4 reported.
+  {
+    const ph = D ? D.filter(r => r.placesHit && r.placesHit.n > 0) : [];
+    const what = 'Share of the buildings in the places the fight reached that fell while the fight was at tier 1 or 2 (at most 15%, a match)';
+    if (!ph.length) R.pending('15.places.low', '§15', what, 'records without places reached (made before 2026-12-03)');
+    else {
+      const share = ks => mean(ph.map(r => sum(ks.map(k => r.placesHit.falls[k])) / r.placesHit.n));
+      R.point('15.places.low', '§15', what, { v: share([0, 1]), hi: 0.15, unit: 'pct', note: `${ph.length} matches; mean places reached ${mean(ph.map(r => r.placesHit.places)).toFixed(1)}, ${mean(ph.map(r => r.placesHit.n)).toFixed(0)} buildings; falls outside them a match ${mean(ph.map(r => r.placesHit.outside)).toFixed(1)}; the hardest-hit single settlement lost ${fmt.pct(mean(ph.map(r => r.placesHit.worstLow || 0)))} on average, ${fmt.pct(Math.max(...ph.map(r => r.placesHit.worstLow || 0)))} at worst` });
+      R.info('15.places.high', '§15', 'The same share at tier 3 / tier 4 (reported)', `${fmt.pct(share([2]))} / ${fmt.pct(share([3]))}`, `${ph.length} matches`);
     }
   }
 
@@ -804,10 +818,18 @@ function secondPassRows(R, D, sum) {
   for (const [kind, names] of Object.entries(STRENGTH)) { const b = blowOf(names); parts.push(`${kind} ${b ? (100 * pbOf(names) / b).toFixed(2) : '-'} (${pbOf(names)} over ${b})`); }
   const typed = sum(Object.keys(ct).filter(k => k.startsWith('pbstrength:')).map(k => ct[k]));
   R.info('7.pb.byStrength', '§7 second pass', 'Perfect blocks per 100 blows by strength (reported; held as bands after the first three-strength baseline: lights 0.5 to 1.5, mediums 2 to 6, heavies 6 to 15 at medium)', typed ? parts.join('; ') : 'no perfect block carries its strength on this build (the stagger source)', `${D.length} matches; the total per 100 blows is retired as a band`);
-  // energy in the medium AI's brawl blows (5 to 15%): blows whose text names energy
-  const eKeys = Object.keys(blows).filter(k => /energy|bolt|blast/.test(k)), allB = sum(Object.values(blows));
-  if (eKeys.length && allB) R.point('10.energy.share', '§5b', "Energy blows as a share of the AI's brawl blows (5 to 15%)", { v: sum(eKeys.map(k => blows[k])) / allB, lo: 0.05, hi: 0.15, unit: 'pct' });
-  else R.pending('10.energy.share', '§5b', "Energy blows as a share of the AI's brawl blows (5 to 15%)", 'the build has no energy blow in reach (no brawl blow text names energy, a bolt or a blast)');
+  // energy (Game Design, rulings-2026-12-03.md (c)): every energy attack against all attacks, 5% or more. Energy attacks: shots (every projectile fired: blasts, lobs, mines and the rest),
+  // beams and streams (beam_fire), and the brawl's bolt and blast blows, which fire no projectile. All attacks adds the other brawl blows (a zip's or flight strike's own blow taken out)
+  // and every zip and flight strike once. Grabs are not counted.
+  const what = 'Energy attacks (shots, beams and streams, bolt and blast blows) as a share of all attacks, flight strikes among them (at least 5%)';
+  if (D.length && D.every(r => r.brawl && r.brawl.zipBlows !== undefined)) {
+    const eb = sum(Object.keys(blows).filter(k => /energy|bolt|blast/.test(k)).map(k => blows[k])), allB = sum(Object.values(blows));
+    const shots = sum(D.map(r => (r.fxCounts || {}).shot_fire || 0)), beams = sum(D.map(r => (r.cues || {}).beam_fire || 0));
+    const strikes = sum(D.map(r => (r.zips || []).length)), zipBlows = sum(D.map(r => r.brawl.zipBlows));
+    const energy = eb + shots + beams, all = energy + Math.max(0, allB - eb - zipBlows) + strikes;
+    if (all) R.point('10.energy.share', '§5b', what, { v: energy / all, lo: 0.05, unit: 'pct', note: `energy ${energy} (shots ${shots}, beams ${beams}, blows ${eb}) of ${all}; ${strikes} flight strikes and zips` });
+    else R.pending('10.energy.share', '§5b', what, 'no attack in these records');
+  } else R.pending('10.energy.share', '§5b', what, 'records that do not count flight-strike blows apart (made before 2026-12-03)');
   // the medium AI winds up a medium or a heavy 4 to 10 times in a minute of brawl
   const wu = sum(D.map(r => (r.cueText || {})['windup:start'] || 0)), hasWu = D.some(r => (r.cueText || {})['windup:start']);
   if (hasWu && mins > 0) R.point('10.windup.perMin', '§1 second pass', 'The AI winds up or charges a medium or a heavy, a minute of brawl, per fighter (4 to 10; an AI-against-AI match has two fighters, so the total is counted twice: ' + (wu / mins).toFixed(1) + ' in all)', { v: wu / mins / 2, lo: 4, hi: 10, unit: 'num' });

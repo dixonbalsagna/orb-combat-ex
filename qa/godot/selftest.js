@@ -197,6 +197,13 @@ const ctx = A => ({ A, runRecords: async () => [rec()] });
     for (const k of ['fs.price', 'fs.tell', 'fs.reach', 'fs.travel', 'fs.cut', 'fs.exit']) assert.strictEqual(b(k).status, 'FAIL', k + ' ' + b(k).value);
     assert.strictEqual(run([]).find(r => r.id === 'zip').status, 'PENDING');
   });
+  await t('structure rows: buildings a minute by tier at 5 to 25 and 15 to 50, and the share of the places reached at tiers 1 and 2 at most 15%', async () => {
+    const mk = (perMin, low) => rec({ nStructs: 3400, strTimeline: [[0, 0, 3], [60, perMin, 3], [120, perMin + 3 * perMin, 4]], placesHit: { places: 3, n: 200, falls: [low, 0, 10, 40], outside: 5 } });
+    const g = k => evaluate({ default: [mk(10, 20)] }).find(r => r.id === k), b = k => evaluate({ default: [mk(30, 60)] }).find(r => r.id === k);
+    assert.strictEqual(g('15.str.t3').status, 'PASS', g('15.str.t3').value); assert.strictEqual(g('15.str.t4').status, 'PASS', g('15.str.t4').value); assert.strictEqual(g('15.places.low').status, 'PASS', g('15.places.low').value);
+    assert.strictEqual(b('15.str.t3').status, 'FAIL'); assert.strictEqual(b('15.str.t4').status, 'FAIL'); assert.strictEqual(b('15.places.low').status, 'FAIL', b('15.places.low').value);
+    assert.strictEqual(evaluate({ default: [rec()] }).find(r => r.id === '15.places.low').status, 'PENDING');
+  });
   await t('5b.propSmash: PENDING while PROP SMASH is never offered; counted as Encounter counts it (the plan names it with a trailing space, KNOCK BACK and STAY do not count); 5 to 30% of offers passes', async () => {
     const plan = (text, chosen) => ({ type: 'launch_plan', actor: 0, target: 1, text, chosen });
     const mk = (j, evs) => withEvents(rec({ koAt: 360, launches: { UPPERCUT: 20, 'SMASH ACROSS': 10 } }), evs);
@@ -309,9 +316,9 @@ const ctx = A => ({ A, runRecords: async () => [rec()] });
     // the rows read from the AI's records
     const none = evaluate({ default: [rec()] });
     for (const k of ['10.energy.share', '10.windup.perMin']) assert.strictEqual(none.find(r => r.id === k).status, 'PENDING', k);
-    const mk = (j) => rec({ seed: j, koAt: 300, cues: { windup: 12 }, cueText: { 'windup:start': 12, 'pbstrength:light': 5, 'pbstrength:medium': 3 }, brawl: { ends: {}, blows: { light: 450, medium: 60, bolt: 30 }, staggers: {}, tradeBreaks: 0, lens: [1800, 1800], nblows: [] } });
+    const mk = (j) => rec({ seed: j, koAt: 300, cues: { windup: 12 }, cueText: { 'windup:start': 12, 'pbstrength:light': 5, 'pbstrength:medium': 3 }, brawl: { ends: {}, blows: { light: 450, medium: 60, bolt: 30 }, zipBlows: 10, staggers: {}, tradeBreaks: 0, lens: [1800, 1800], nblows: [] } });
     const rows = evaluate({ default: Array.from({ length: 50 }, (_, j) => mk(j)) }), r = k => rows.find(x => x.id === k);
-    assert.strictEqual(r('10.energy.share').status, 'PASS', 'energy ' + r('10.energy.share').value);   // 30 over 540 is 5.6%
+    assert.strictEqual(r('10.energy.share').status, 'PASS', 'energy ' + r('10.energy.share').value);   // 30 over 530 (the 10 zip blows taken out) is 5.7%
     assert.strictEqual(r('10.windup.perMin').status, 'PASS', 'windup ' + r('10.windup.perMin').value);  // 6 over 1 minute of brawl
     assert.ok(/medium/.test(r('7.pb.byStrength').value));
   });
