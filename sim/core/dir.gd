@@ -170,3 +170,8 @@ static func wallKickAt(S: SimState, f, b, edge: float, dir: float, spN: float) -
 ## DirWallKick.damageMul: a wall kick's slam, as a share of a slam.
 static func wallKickMul() -> float:
 	return _d("wallkick.gd").damageMul()
+
+
+## DirBeamSpace.on: whether the beam trial is on (its switch, or a check's force). SimBeamSeg.defaultOn reads it: the stream is part of the trial.
+static func beamTrialOn() -> bool:
+	return _d("beam_space.gd").on()

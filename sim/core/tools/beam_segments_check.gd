@@ -389,6 +389,24 @@ func _replay(seed: int) -> Array:
 	return [bool(res.ok), segBeams - seen0, "" if res.ok else String(res.reason) + " at tick " + str(res.firstBadTick)]
 
 
+## The stream is part of the beam trial (Game Design, wave1-balance-read.md section 7 item 5): a match whose setup names no "beamSeg" has it on
+## whenever the trial is, off when the trial is off (main's data), and a setup's own "beamSeg" wins either way. The replay's header agrees.
+func _followsTrial() -> void:
+	var got: Array = []
+	for force in [1, 0]:
+		DirBeamSpace.setForce(force)
+		for su in [{"intro": false}, {"intro": false, "beamSeg": false}, {"intro": false, "beamSeg": true}]:
+			var S := SimCore.createSim()
+			SimCore.newMatch(S, 3, {"p1": false, "p2": false}, su)
+			got.append(S.beamSegOn)
+			SimCore.dispose(S)
+	var hOn: String = str(SimReplay.dataHash({"intro": false}))
+	DirBeamSpace.setForce(1)
+	var hTrial: String = str(SimReplay.dataHash({"intro": false}))
+	var hSeg: String = str(SimReplay.dataHash({"intro": false, "beamSeg": true}))
+	ok(got == [true, false, true, false, false, true] and hTrial == hSeg and hTrial != hOn, "the stream follows the beam trial: trial on, a match with no setup key has it (%s), its own false keeps it off (%s); trial off, off (%s), its own true on (%s); the replay header reads the same (%s)" % [str(got[0]), str(got[1]), str(got[3]), str(got[5]), str(hTrial == hSeg and hTrial != hOn)])
+
+
 func _initialize() -> void:
 	_run_all.call_deferred()
 
@@ -405,6 +423,7 @@ func _run_all() -> void:
 		return
 	ok(not SimBeamSeg.enabled(), "the stream is off on main (data/fight/beamseg.json enabled false); cap %d, turn %.0f and %.0f degrees a second" % [SimBeamSeg.maxSeg, SimBeamSeg.turnPlain, SimBeamSeg.turnTop])
 	DirBeamSpace.setForce(1)
+	_followsTrial()
 	var offShot: Dictionary = _shot(3, 1500.0, "stands", false)
 	ok(not bool(offShot.segs) and offShot.out == "HIT", "with the stream off, the trial's beam has no segments and plays as before (%s, %.1f of %.1f)" % [offShot.out, float(offShot.dmg), float(offShot.total)])
 	# --- touch is damage, by the chain

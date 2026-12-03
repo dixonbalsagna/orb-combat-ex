@@ -27,8 +27,9 @@ extends RefCounted
 ## samples every tick where it flies, as before: over a place already carved, for the groove and the looks only (the dust, sparks, splash and
 ## fire at a held stream's impact, every tick), not to hurt the buildings there again.
 ##
-## The switch is data/fight/beamseg.json "enabled" (off), which SimCore.newMatch copies into S.beamSegOn unless the setup has its own
-## "beamSeg". Off, nothing here runs: no beam has segments, nothing more is hashed, and the file is not in a replay's data hash. Float64, the
+## The switch: on whenever the beam trial is (DirBeamSpace.on, read through SimDir.beamTrialOn; Game Design, wave1-balance-read.md section 7 item 5, 2026-12-01: the stream
+## is part of the trial, and its default when the trial's), or by data/fight/beamseg.json "enabled" (off), kept for tests and probes; SimCore.newMatch
+## copies it into S.beamSegOn (defaultOn) unless the setup has its own "beamSeg". Off, nothing here runs: no beam has segments, nothing more is hashed, and the file is not in a replay's data hash. Float64, the
 ## sim's own trig, no draw from S.rng.
 
 const FILE: String = "res://data/fight/beamseg.json"
@@ -80,6 +81,13 @@ static func _ensure() -> void:
 static func enabled() -> bool:
 	_ensure()
 	return on_
+
+
+## A match's stream when its setup names none: on with the beam trial (SimDir.beamTrialOn, by the director's path, so loading the core
+## doesn't compile the director), or by this file's own switch. SimCore.newMatch and the replay's data hash both read it, so a match and its
+## header agree.
+static func defaultOn() -> bool:
+	return enabled() or SimDir.beamTrialOn()
 
 
 static func dataHash() -> String:

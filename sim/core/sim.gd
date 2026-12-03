@@ -271,7 +271,7 @@ static func _mSetupsA(J: MatchJob) -> void:
 	SimBrake.setup(S)   # each fighter's brake state while the brake is on
 	S.fleeOn = setup.get("flee", SimFlee.enabled()) == true   # the flee rules and the wind: the data's switch (data/fight/vitals.json flee), or the setup's own for this match
 	SimFlee.setup(S)   # each fighter's wind while they are on
-	S.beamSegOn = setup.get("beamSeg", SimBeamSeg.enabled()) == true   # the beam stream: the data's switch (data/fight/beamseg.json), or the setup's own for this match
+	S.beamSegOn = setup.get("beamSeg", SimBeamSeg.defaultOn()) == true   # the beam stream: on with the beam trial, or by the data's switch (data/fight/beamseg.json), or the setup's own for this match
 	SimPower.setup(S, setup)   # one energy model: the data's switch (data/fight/power.json), or the setup's "power"; "flatOut" tries another base, "travel" another factor along the line
 	S.kickOn = setup.get("kick", SimKick.enabled()) == true   # the kick and the coin turn: the data's switch (data/fight/kick.json), or the setup's
 	SimKick.setup(S, setup)

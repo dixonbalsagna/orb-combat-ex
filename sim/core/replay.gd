@@ -257,7 +257,7 @@ static func dataHash(setup: Dictionary = {}) -> String:
 		h.text(SimBrake.dataHash())
 	if setup.get("flee", SimFlee.enabled()) == true:   # the flee rules and the wind: data/fight/vitals.json, only for a match with them on
 		h.text(SimFlee.dataHash())
-	if setup.get("beamSeg", SimBeamSeg.enabled()) == true:   # the beam stream: data/fight/beamseg.json, only for a match with it on
+	if setup.get("beamSeg", SimBeamSeg.defaultOn()) == true:   # the beam stream: data/fight/beamseg.json, only for a match with it on (with the beam trial, by default)
 		h.text(SimBeamSeg.dataHash())
 	if setup.get("power", SimPower.enabled()) == true:   # one energy model: data/fight/power.json, only for a match with it on
 		h.text(SimPower.dataHash())
