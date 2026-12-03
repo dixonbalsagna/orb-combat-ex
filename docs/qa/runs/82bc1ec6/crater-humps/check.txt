@@ -1,0 +1,16 @@
+# PR-049 re-read on main 82bc1ec6 (QA, 2026-12-03): a headless check of the sim's ground, no stills.
+# data/biomes/craters.json globe.flatten on 82bc1ec6 is false (World's crater-flatten-data.diff is parked for window 5; window 4 landed the code only).
+# World's sim/world/tools/crater_flatten_check.gd on a clean export of 82bc1ec6. The first run (--negative-control) keeps the switch off throughout, which is the game as shipped.
+== switch off
+humps in a bowl of radius 1991 at x 20200 (4 lines): switch off 4, on 4; the floor's deviation from the centre's ground less the profile: off 1230.9, on 1230.88
+  ok    with the switch off the bowl has humps (4): the bug, and the check can see it
+  FAIL  with the switch on no hump stands inside 0.9 of the radius (4)
+  ok    beyond the fade (1.45 radii and a margin for the line's arc) the ground is what it is with the switch off (0 columns differ)
+CRATERFLATTEN: 2 check(s) failed (negative control)
+== switch on
+humps in a bowl of radius 1991 at x 20200 (4 lines): switch off 4, on 0; the floor's deviation from the centre's ground less the profile: off 1230.9, on 1.31
+  ok    with the switch off the bowl has humps (4): the bug, and the check can see it
+  ok    with the switch on no hump stands inside 0.9 of the radius (0)
+  ok    beyond the fade (1.45 radii and a margin for the line's arc) the ground is what it is with the switch off (0 columns differ)
+  ok    a lake lies in the bowl's reach (250 wet samples with the switch off): the row is not vacuous
+CRATERFLATTEN: 0 check(s) failed
