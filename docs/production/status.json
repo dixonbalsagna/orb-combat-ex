@@ -477,7 +477,7 @@
     "A-RENDER-02": {
       "status": "landed",
       "ref": "0b5dd7a6",
-      "note": "Both faults have a still, a cause, an owner and a bug row. Feet fixed (2a0cbd78, 6440e907). The crater humps are not fixed: the switch is still off on main (window 4 landed the code only, fbfdd8b7); its data change is parked for window 5 and PR-049 stays open (b789d235)."
+      "note": "Both faults have a still, a cause, an owner and a bug row. Feet fixed (2a0cbd78, 6440e907). The crater humps are not fixed: the switch is still off on main (window 4 landed the code only, fbfdd8b7); its data change is parked for window 5 and PR-049 stays open (b789d235). This row is the cause and owner of each fault, and stays landed. The open crater hump is tracked as PR-049, to be closed by the crater-flatten-data change in window 5."
     },
     "A-RENDER-03": {
       "status": "reported",
