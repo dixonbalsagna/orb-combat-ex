@@ -2238,7 +2238,7 @@
         "^_": true
       }
     },
-    "mineMinKi": {
+    "snapFlee": {"type": "number", "minimum": 1, "description": "The gravity well (Game Design 2026-12-02), every level: the computer doesn't snap at a rival flying faster than this times his plain flight, and a snap that misses a rival flying that fast is his escape. Read only with the well on."}, "mineMinKi": {
       "type": "number",
       "minimum": 0,
       "description": "The ki below which the AI lays no mine."
