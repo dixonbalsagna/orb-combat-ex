@@ -4,7 +4,7 @@ _Built from status.json for 2026-12-03 by tools/build-tracker.mjs, with every ro
 
 ## The path to the alpha now: three lanes
 
-As of Wednesday 2 December, from git (main 4f0566b6) and the pages its commits name. "Switched off" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. "Not seen" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).
+As of Thursday 3 December, from git (main 4f0566b6; s473 landed since, to 7dc59822) and the pages its commits name. "Switched off" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. "Not seen" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).
 
 ### The package lane (A2: a safe package in two friends' hands)
 
@@ -67,7 +67,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | L10 | Lingering trails, shimmer, "Negative" | not named in the spec | after the alpha | Waits on: Orb finding the first version lacking. |
 | L11 | The look sent over LAN | not named in the spec | after the alpha | Waits on: LAN reaching players. |
 | L12 | Campaign rewards, per-tier overrides, sharing | not named in the spec | after the alpha | Waits on: a campaign, decision 17, Legal. |
-| L13 | The cost reading for L3 | Performance | part landed, switched off | the aura's look costs less at High and Low (9c2cce86); none at Medium. A quiet window for the rest. |
+| L13 | The cost reading for L3 | Performance | part landed, switched off | the aura's look costs less at High and Low (9c2cce86); none at Medium. A quiet window for the rest. Since, 3 December: s473 landed three more aura steps (ff2f908a, a5d561f8, 17e77697); no Medium reading on main after them is cited here. |
 | L14 | Reduced motion and colour-vision settings through the look | Accessibility, VFX | not started | Goes with L4. |
 | L15 | The creator's next parts, colours first | Art | after the alpha | Waits on: Art's second body colour. |
 
@@ -90,6 +90,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | 2 Dec | One-press report zip; testers' package refuses extra files; sound proof on both programs; tester sheet lines; accessibility re-mark; LAN card plan and words | c0a81982, e9c6db34, e5826cd8, 1fc02300, 022439dd, 8d7dbf54, 874933b5 |
 | 2 Dec | Window 4: building turns and far streets; C8 and V5; report zip; restart check; package refuses extra files; LAN steps; gravity well and spell fade; beam stream; brink-close; crater flatten code (switch off); building-turn and far-street faults re-read closed | 913f3587, f92de631, dbf09499, 0949300a, 9454fe81, 0ab6d5e8, 5ca0debd, 5667569b, b571893c, fbfdd8b7, b0f06caa |
 | 3 Dec | Project runs keep their data in a separate dev folder | 0f08eb9a |
+| 3 Dec | Snap, well latch, brawl pieces, lob peak, aura steps, ground read, warm-up and inset steps | 13795171, 30102284, e4afb5c7, bb613282, 17e77697, 352ef045, 115bcc1f, 7dc59822 |
 
 ## A1. Main is the game Orb plays — 77 rows
 
@@ -338,7 +339,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | A-PERF-05 | M | major |  |  | not started |  | The frame spikes Orb has felt since 2026-11-01 are still open: two causes were fixed on main but never re-measured, and the building sweep after a blow and the launch… |
 | A-RENDER-02 | M | major |  |  | landed | 0b5dd7a6 — Both faults have a still, a cause, an owner and a bug row. Feet fixed (2a0cbd78, 6440e907). The crater humps are not fixed: the switch is still off on main (window 4 landed the code only, fbfdd8b7); its data change is parked for window 5 and PR-049 stays open (b789d235). This row is the cause and owner of each fault, and stays landed. The open crater hump is tracked as PR-049, to be closed by the crater-flatten-data change in window 5. | Two look bugs from Orb's play of 6a30b4c9, fighters clipping into the ground and a row of three humps in a crater, have no still, no owner, no cause and no row in the… |
 | A-RENDER-03 | S | major |  |  | reported | 0b5dd7a6, 2638d156 (both halves explained; the hump fixed by 89106312) — The black line is the split divider, as designed. The ocean hump is GB-011's lake wall, fixed on main (89106312). The row closes with GB-011 when Orb confirms in play. | A thick black diagonal line across the whole picture, found when Tools replayed Orb's 'hump of ocean water' report, has stills but no cause and no owner, and the hump… |
-| A-RENDER-08 | S | major |  |  | reported | 63b70ab0 (Rendering's clash reading); patches warm-clash-meteor (sha1 c1d60cd7) and inset-first-sweep (sha1 f1777004) are parked, to land after the combined gate — Acceptance (EP, 2 December, either/or): the first use's frame, alone or together with the frame before it, costs no more than one median plus 4 ms, or two medians plus 4 ms; either holding is a pass. The clash and the meteor both pass on the parks, not on main. | The boot warm-up's list does not name the clash, meteor trail or blast-head shaders, the park that warms every first draw in the real pane has waited since 2026-10-22,… |
+| A-RENDER-08 | S | major |  |  | landed | 115bcc1f — Acceptance (EP, 2 December, either/or): the first use's frame, alone or together with the frame before it, costs no more than one median plus 4 ms, or two medians plus 4 ms; either holding is a pass. Both warm-up parks are on main since s473 (ae340199, 115bcc1f). The clash and meteor passes were measured on the parks (63b70ab0), not re-measured on main. | The boot warm-up's list does not name the clash, meteor trail or blast-head shaders, the park that warms every first draw in the real pane has waited since 2026-10-22,… |
 | A-UI-03 † | S | major |  |  | landed | 23d32119 | Developer keys are live in every build with no switch: F8 brings back the flash shapes from before Legal's conditions, F2 swaps in the old grey-box HUD with a health bar… |
 
 **tools-pipeline** (11)

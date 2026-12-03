@@ -19,7 +19,7 @@ _Live page. Last built from status.json for **2026-12-03**. It is rebuilt every 
 | Milestone | What it proves | Rows | Not started | Briefed | Reported | Landed | Tokens (path) | Weeks (path) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | A1 (now) | Main is the game Orb plays | 77 | 13 | 5 | 11 | 48 | 55M | 2 to 4 |
-| A2 | Safe to hand out; two real Steam Decks have run it | 41 | 11 | 0 | 18 | 12 | 34M | 2 to 4 |
+| A2 | Safe to hand out; two real Steam Decks have run it | 41 | 11 | 0 | 17 | 13 | 34M | 2 to 4 |
 | A3 | The fight's new rules, and LAN inside the game | 27 | 21 | 0 | 3 | 3 | 53M | 3 to 5 |
 | A4 | Horde, teams, your own planet, the whole fighter | 19 | 19 | 0 | 0 | 0 | 57M | 2 to 3 |
 | A5 | A newcomer on a Deck, alone; the last numbers settle | 16 | 16 | 0 | 0 | 0 | 16M | 1.5 to 3 |
@@ -29,7 +29,7 @@ _Live page. Last built from status.json for **2026-12-03**. It is rebuilt every 
 
 ## The path to the alpha now: three lanes
 
-As of Wednesday 2 December, from git (main 4f0566b6) and the pages its commits name. "Switched off" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. "Not seen" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).
+As of Thursday 3 December, from git (main 4f0566b6; s473 landed since, to 7dc59822) and the pages its commits name. "Switched off" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. "Not seen" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).
 
 ### The package lane (A2: a safe package in two friends' hands)
 
@@ -93,7 +93,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | L10 | Lingering trails, shimmer, "Negative" | not named in the spec | after the alpha | Waits on: Orb finding the first version lacking. |
 | L11 | The look sent over LAN | not named in the spec | after the alpha | Waits on: LAN reaching players. |
 | L12 | Campaign rewards, per-tier overrides, sharing | not named in the spec | after the alpha | Waits on: a campaign, decision 17, Legal. |
-| L13 | The cost reading for L3 | Performance | part landed, switched off | the aura's look costs less at High and Low (9c2cce86); none at Medium. A quiet window for the rest. |
+| L13 | The cost reading for L3 | Performance | part landed, switched off | the aura's look costs less at High and Low (9c2cce86); none at Medium. A quiet window for the rest. Since, 3 December: s473 landed three more aura steps (ff2f908a, a5d561f8, 17e77697); no Medium reading on main after them is cited here. |
 | L14 | Reduced motion and colour-vision settings through the look | Accessibility, VFX | not started | Goes with L4. |
 | L15 | The creator's next parts, colours first | Art | after the alpha | Waits on: Art's second body colour. |
 
@@ -116,6 +116,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | 2 Dec | One-press report zip; testers' package refuses extra files; sound proof on both programs; tester sheet lines; accessibility re-mark; LAN card plan and words | c0a81982, e9c6db34, e5826cd8, 1fc02300, 022439dd, 8d7dbf54, 874933b5 |
 | 2 Dec | Window 4: building turns and far streets; C8 and V5; report zip; restart check; package refuses extra files; LAN steps; gravity well and spell fade; beam stream; brink-close; crater flatten code (switch off); building-turn and far-street faults re-read closed | 913f3587, f92de631, dbf09499, 0949300a, 9454fe81, 0ab6d5e8, 5ca0debd, 5667569b, b571893c, fbfdd8b7, b0f06caa |
 | 3 Dec | Project runs keep their data in a separate dev folder | 0f08eb9a |
+| 3 Dec | Snap, well latch, brawl pieces, lob peak, aura steps, ground read, warm-up and inset steps | 13795171, 30102284, e4afb5c7, bb613282, 17e77697, 352ef045, 115bcc1f, 7dc59822 |
 
 ## What could move the date
 
@@ -409,7 +410,7 @@ _None open that this milestone needs._
 
 **What Orb can play.** The same game as A1 (no rule changes, so A1 replays still play), now as the package a tester would get: a notice before play, the AI disclosure on the first screen, a report that saves from the pad on any PC, and a crash file if the game dies. Orb also does the ten-minute listening pass.
 
-**Size (the path's estimate).** 34M (includes a 6M fix reserve for what the first tester round finds); 2 to 4 (the top of the range is the wait for Orb's account actions and two friends' evenings) weeks. **Rows:** 41: 11 not started, 0 briefed, 18 reported, 12 landed.
+**Size (the path's estimate).** 34M (includes a 6M fix reserve for what the first tester round finds); 2 to 4 (the top of the range is the wait for Orb's account actions and two friends' evenings) weeks. **Rows:** 41: 11 not started, 0 briefed, 17 reported, 13 landed.
 
 **Golden window.** none. No rule changes: a replay saved on the A1 build still plays on A2's.
 
@@ -446,7 +447,7 @@ _None open that this milestone needs._
 - **orb** (1): A-LEGAL-07
 - **performance-platform** (3): A-CONTROLS-08, A-PERF-01, A-PERF-03 [reported]
 - **qa-balance** (2): A-QA-02 [landed], A-QA-11
-- **rendering-techart** (4): A-PERF-05, A-RENDER-02 [landed], A-RENDER-03 [reported], A-RENDER-08 [reported]
+- **rendering-techart** (4): A-PERF-05, A-RENDER-02 [landed], A-RENDER-03 [reported], A-RENDER-08 [landed]
 - **tools-pipeline** (9): A-LEGAL-06 [reported], A-MARKET-01 [landed], A-MARKET-02 [reported], A-MARKET-03 [reported], A-MARKET-07 [reported], A-TOOLS-02 [reported], A-TOOLS-03 [reported], A-TOOLS-04 [landed], A-TOOLS-05 [reported]
 - **ui-ux** (5): A-ACCESS-02 [reported], A-LEGAL-13 [reported], A-TEXT-01, A-UI-07 [landed], A-UI-10 [reported]
 

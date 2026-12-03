@@ -78,7 +78,7 @@ Sizes: S about 0.25M tokens, M 1.2M, L 4M, XL 8M. **Now** means it can start tod
 - **Splitting sooner is a number in code** (`render/camera/camera_params.gd:7`), not a data switch. A friend of Orb's once asked for the opposite, a later split (`docs/ep/vision.md:237`), so the build should let Orb try both.
 - **The report server comes before any outside package,** and the store sitting before the rehearsal.
 
-## 2a. Where each job stands (2 December, after window 4, main 4f0566b6)
+## 2a. Where each job stands (3 December, after s473, main 7dc59822)
 
 Kept by Production Operations from the git log and the pages the commits name. Nothing was run. 10 jobs done, 4 in progress, 2 not started. "Done" means the job's own work is in; a candidate record or Orb's step may still be owed.
 
@@ -103,7 +103,7 @@ Kept by Production Operations from the git log and the pages the commits name. N
 
 *Note, 2 December, main 4f0566b6.* Window 4 landed (704a169f to 4f0566b6: 54 park commits and the golden 913f3587, certified target 82e639d8). No job changed state: 10 done, 4 in progress, 2 not started. On main with it: the camera fixes (7b324502, dd50a7fc), C8 and V5 (dbf09499, 0949300a), the report zip (9454fe81, 525882c4), the package refusing extra files (0ab6d5e8), the LAN parks (1d3da9db to 4c411fd1), the gravity well (5667569b), the spell fade (a0100b3e), the computer using only player inputs (564eae94, 9704eb9c), the brink-close (f0277833, bc272b9a, ae635612) and the beam stream in the beam trial (b571893c). Rendering's re-read (b0f06caa) closed the two picture faults that window 4 touched, building turns and far streets, on 913f3587; its open-faults page now has no row it marks as blocking the candidate.
 
-**Queued, not on main** (the EP's next batch, s473, still being assembled on 2 December): the snap set; the well latch; the brawl pieces; the lob peak; the aura reach (b74e93ae); World e51bd00e with Rendering's ground-read-nolift (b9900558). None of these counts toward a job or gate until it has a commit on main.
+**Since, 3 December: s473 landed** (98986b91 to 7dc59822, one commit per park; the EP reports the gate clean apart from known CI-mirror noise and the golden unmoved; CI was still running when this was written). On main with it: the snap set (13795171, 1dc4b9d1, e6ea764d); the well latch (30102284); the brawl pieces (736e4317, ba80e849, e4afb5c7); the lob peak (bb613282); the aura steps (ff2f908a, a5d561f8, 17e77697); the ground read (efdfe26a, 352ef045); the two warm-up parks (ae340199, 115bcc1f); the charge plant, palm chamber, fast settle and beam alert split (d5414372, 5181c0e2, 9f870f82, 9712622f). No job changed state. Still waiting outside main: the land-extra list, the animation chain, the LAN chain and window 5's tree.
 
 **Gates.** Legal's last count is 30 November (docs/legal/outside-tester-gates.md): 4 green or settled, 9 waiting only on the candidate's record, 1 waiting on Orb's read, 9 red. No candidate exists. The rows below are brought up to main 4f0566b6; no gate has changed colour.
 

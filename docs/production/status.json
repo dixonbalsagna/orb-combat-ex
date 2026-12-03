@@ -498,9 +498,9 @@
       "ref": "55139409 (Orb's ten-minute listening sheet; the listen is owed)"
     },
     "A-RENDER-08": {
-      "status": "reported",
-      "ref": "63b70ab0 (Rendering's clash reading); patches warm-clash-meteor (sha1 c1d60cd7) and inset-first-sweep (sha1 f1777004) are parked, to land after the combined gate",
-      "note": "Acceptance (EP, 2 December, either/or): the first use's frame, alone or together with the frame before it, costs no more than one median plus 4 ms, or two medians plus 4 ms; either holding is a pass. The clash and the meteor both pass on the parks, not on main."
+      "status": "landed",
+      "ref": "115bcc1f",
+      "note": "Acceptance (EP, 2 December, either/or): the first use's frame, alone or together with the frame before it, costs no more than one median plus 4 ms, or two medians plus 4 ms; either holding is a pass. Both warm-up parks are on main since s473 (ae340199, 115bcc1f). The clash and meteor passes were measured on the parks (63b70ab0), not re-measured on main."
     },
     "A-TOOLS-05": {
       "status": "reported",
@@ -765,7 +765,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of Wednesday 2 December, from git (main 4f0566b6) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
+    "note": "As of Thursday 3 December, from git (main 4f0566b6; s473 landed since, to 7dc59822) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
     "list": [
       {
         "id": "package",
@@ -1079,7 +1079,7 @@
             "The cost reading for L3",
             "Performance",
             "part landed, switched off",
-            "the aura's look costs less at High and Low (9c2cce86); none at Medium. A quiet window for the rest."
+            "the aura's look costs less at High and Low (9c2cce86); none at Medium. A quiet window for the rest. Since, 3 December: s473 landed three more aura steps (ff2f908a, a5d561f8, 17e77697); no Medium reading on main after them is cited here."
           ],
           [
             "L14",
@@ -1174,6 +1174,11 @@
       "3 Dec",
       "Project runs keep their data in a separate dev folder",
       "0f08eb9a"
+    ],
+    [
+      "3 Dec",
+      "Snap, well latch, brawl pieces, lob peak, aura steps, ground read, warm-up and inset steps",
+      "13795171, 30102284, e4afb5c7, bb613282, 17e77697, 352ef045, 115bcc1f, 7dc59822"
     ]
   ],
   "history": [
