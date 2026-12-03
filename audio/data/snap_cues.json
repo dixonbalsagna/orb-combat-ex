@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "note": "The sounds of the gravity well's snap (docs/audio/snap-sounds.md; audio/audio_snap.gd; Encounter's DirBands). Heard only with the well and its snap on: with the well off the sim sends none of these and nothing here is read into a match. `go`: the push-off as the dart leaves, after the lunge's crouch (the lunge's own whoosh still plays at the press). `miss`: the overshoot's brake, by the cue's text: commit (the rival slipped it), escape (the rival flew flat out or ran), drift (neither). `hold`: the loop while a held-away press charges where the fighter stands, rising until it is full. `sounds` are ImpactSynth recipes, `beds` AmbienceSynth loops. All our own synthesis, low and chunky (Orb, 2026-10-16).",
+  "enabled": true,
+  "go": {
+    "sound": "snap.go",
+    "light": {"gain_db": -3.0, "pitch": 1.06},
+    "heavy": {"gain_db": -1.5, "pitch": 0.9},
+    "priority": 56,
+    "cls": "snap",
+    "cap": 2,
+    "max_wait_ticks": 90
+  },
+  "miss": {
+    "sound": "snap.miss",
+    "commit": {"gain_db": -3.0, "pitch": 1.0},
+    "escape": {"gain_db": -5.0, "pitch": 0.9},
+    "drift": {"gain_db": -7.5, "pitch": 0.83},
+    "priority": 54,
+    "cls": "snap.miss",
+    "cap": 2
+  },
+  "hold": {
+    "sound": "amb.snaphold",
+    "gain_db": -14.0,
+    "gain_db_full": -9.0,
+    "full_ticks": 90,
+    "pitch_start": 0.92,
+    "pitch_full": 1.15,
+    "heavy_pitch": 0.86,
+    "heavy_db": 1.0,
+    "start_db": -30.0,
+    "ramp_ms": 120,
+    "update_every": 6,
+    "fade_ms": 150,
+    "ttl_ms": 600,
+    "priority": 50,
+    "cls": "snap.hold"
+  },
+  "beds": {
+    "snaphold": {
+      "rate": 12000,
+      "seconds": 2,
+      "seed": 431,
+      "peak_db": -10,
+      "layers": [
+        {"type": "hum", "f": 66, "partials": [[1, 1], [2, 0.8], [3, 0.6], [4, 0.35], [5, 0.2]], "beat": 10, "beat_depth": 0.55, "gain": 1.0},
+        {"type": "flutter", "filter": "lp", "f": 280, "q": 0.7, "rate_hz": 9, "depth": 0.6, "gain": 0.5}
+      ]
+    }
+  },
+  "sounds": {
+    "snap.go": {"rate": 32000, "variants": 3, "drive": 0.25, "peak_db": -9, "jitter": {"f": 0.05, "t60": 0.08, "gain": 0.08}, "layers": [
+      {"type": "tone", "f": 150, "f_to": 62, "tau": 0.03, "attack": 0.001, "t60": 0.13, "gain": 1.0, "drive": 1.0, "h2": 0.3},
+      {"type": "noise", "filter": "lp", "f": 950, "f_to": 300, "tau": 0.05, "q": 0.7, "attack": 0.004, "t60": 0.15, "gain": 0.5},
+      {"type": "rumble", "lp": 190, "attack": 0.002, "t60": 0.2, "gain": 0.55}
+    ]},
+    "snap.miss": {"rate": 24000, "variants": 2, "drive": 0.15, "peak_db": -11, "jitter": {"f": 0.05, "t60": 0.08, "gain": 0.08}, "layers": [
+      {"type": "noise", "filter": "lp", "f": 580, "f_to": 190, "tau": 0.11, "q": 0.7, "attack": 0.012, "t60": 0.3, "gain": 0.72},
+      {"type": "rumble", "lp": 170, "attack": 0.02, "t60": 0.32, "gain": 0.7, "wobble": 0.5, "wobble_hz": 18},
+      {"type": "tone", "f": 100, "f_to": 58, "tau": 0.05, "attack": 0.004, "t60": 0.14, "gain": 0.6, "h2": 0.25, "at": 0.09}
+    ]}
+  }
+}

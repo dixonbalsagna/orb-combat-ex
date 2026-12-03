@@ -4,7 +4,7 @@ extends Node
 ## bus, so after the limiter), and checks each: not silent, not clipped, about the right length. It also drives test tones
 ## through the master limiter: a quiet one must be lifted cleanly, a very loud one held under the ceiling without being squared.
 ## It first checks that the mix's buses and the master limiter are open, and after the base set it plays the newer sets (the brawl
-## pass's hits, the beam trial's sounds, the distant impact, the music), each switched on for the proof only, so a build that
+## pass's hits, the beam trial's sounds, the distant impact, the snap's, the music), each switched on for the proof only, so a build that
 ## has lost their data or their tracks fails here.
 ## It works with no sound card (the engine's dummy driver mixes all the same), so it proves the program, its data and the mixer;
 ## it does NOT prove that a given machine's speakers play it. Kept out of audio/tools/ so that it is in an exported program.
@@ -210,7 +210,7 @@ func _run() -> void:
 	bank.chunk_force = 1      # the brawl pass's recipes (data/chunk_cues.json): its hits, and a launch of its own
 	for id in ["impact.guard", "impact.double", "impact.launch"]:
 		await sound_row(id)
-	for id in ["beam.count", "beam.far.blast", "beam.far.collapse"]:      # the beam trial and the distant impact
+	for id in ["beam.count", "beam.far.blast", "beam.far.collapse", "snap.go", "snap.miss"]:      # the beam trial, the distant impact and the snap
 		await sound_row(id)
 	await quiet()
 	var far: AudioCues.Cue = cue("beam.far.crumble", -5.0)

@@ -18,6 +18,8 @@ const WORLD_PATH := "res://audio/data/world_cues.json"
 const SCENE_PATH := "res://audio/data/scene_cues.json"
 const BEAM_PATH := "res://audio/data/beam_trial_cues.json"
 const CHUNK_PATH := "res://audio/data/chunk_cues.json"
+const SNAP_PATH := "res://audio/data/snap_cues.json"
+const WELL_PATH := "res://data/fight/well.json"      # the gravity well's data: the snap's sounds are warmed only in a build that has it
 
 var impacts: Dictionary = {}
 var grunts: Dictionary = {}
@@ -30,6 +32,7 @@ var scene: Dictionary = {}        # scene_cues.json: the building and menu sound
 var chunk: Dictionary = {}        # chunk_cues.json: the brawl pass's hits (replacing impacts.json ids while on) and its launch
 var chunk_force: int = -1         # a tool's switch for them: -1 as the data says, 0 off, 1 on (set before anything is rendered)
 var beam: Dictionary = {}         # beam_trial_cues.json: the beam trial's sounds and its two loops (amb.drain, amb.press)
+var snap: Dictionary = {}         # snap_cues.json: the snap's two sounds and its held-charge loop (amb.snaphold)
 var _cache: Dictionary = {}       # "id#variant" -> AudioStreamWAV
 var render_ms: Dictionary = {}    # "id#variant" -> milliseconds it took to render
 var _queue: Array = []            # [id, variant] pairs still to render for warm_step()
@@ -71,6 +74,7 @@ func _init() -> void:
 	scene = load_json(SCENE_PATH)
 	beam = load_json(BEAM_PATH)
 	chunk = load_json(CHUNK_PATH)
+	snap = load_json(SNAP_PATH)
 
 
 static func load_json(path: String) -> Dictionary:
@@ -245,6 +249,11 @@ func extra_ids() -> Array:
 		for k in beam.get("sounds", {}):
 			out.append(String(k))
 		for k in beam.get("beds", {}):
+			out.append("amb." + String(k))
+	if bool(snap.get("enabled", false)) and FileAccess.file_exists(WELL_PATH):      # only in a build with the gravity well
+		for k in snap.get("sounds", {}):
+			out.append(String(k))
+		for k in snap.get("beds", {}):
 			out.append("amb." + String(k))
 	return out
 
@@ -502,6 +511,8 @@ func _recipe(id: String) -> Dictionary:
 		var bed: String = id.substr(4)
 		if beam.get("beds", {}).has(bed):
 			return beam.beds[bed]
+		if snap.get("beds", {}).has(bed):
+			return snap.beds[bed]
 		return scene.get("beds", {}).get(bed, world.get("beds", {}).get(bed, {}))
 	if id.begins_with("surf."):
 		return world.get("sounds", {}).get(id, {})
@@ -537,4 +548,4 @@ func _recipe(id: String) -> Dictionary:
 		return grunts.get("voices", {}).get(voice, {}).get("gestures", {}).get(gesture, {})
 	if chunk_on() and chunk.get("sounds", {}).has(id):
 		return chunk.sounds[id]
-	return impacts.get("sounds", {}).get(id, scene.get("sounds", {}).get(id, beam.get("sounds", {}).get(id, {})))
+	return impacts.get("sounds", {}).get(id, scene.get("sounds", {}).get(id, beam.get("sounds", {}).get(id, snap.get("sounds", {}).get(id, {}))))

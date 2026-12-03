@@ -60,6 +60,7 @@ var moments: AudioMoments             # a beam's charge and fire, the KO, the bi
 var scene: AudioScene                 # the wind bed and the buildings (audio_scene.gd), switches in data/scene_cues.json
 var score: AudioScore                 # what the music should be doing (audio_score.gd), nothing while data/music.json is off
 var beamtrial: AudioBeamTrial         # the beam trial's drain, pressure, count-in and surges (audio_beam_trial.gd), on only while the trial is
+var snap: AudioSnap                   # the gravity well's snap: the dart, the miss, the held charge (audio_snap.gd); silent with the well off
 
 
 func _init(p_bank: AudioBank = null) -> void:
@@ -73,6 +74,7 @@ func _init(p_bank: AudioBank = null) -> void:
 	coop = AudioCoop.new(self)
 	scene = AudioScene.new(self)
 	beamtrial = AudioBeamTrial.new(self)
+	snap = AudioSnap.new(self)
 	score = AudioScore.new(self)
 	reset(1)
 
@@ -90,6 +92,7 @@ func reset(p_seed: int) -> void:
 	coop.reset()
 	scene.reset()
 	beamtrial.reset()
+	snap.reset()
 	score.reset()
 
 
@@ -108,6 +111,7 @@ func consume(S: SimState, events: Array) -> Array:
 				tug.on_cue(S, e, out)
 				carry.on_cue(S, e, out)
 				coop.on_cue(S, e, out)
+				snap.on_cue(S, e, out)
 			"crater":
 				_crater(S, e, out)
 			"flash":
@@ -124,6 +128,7 @@ func consume(S: SimState, events: Array) -> Array:
 			moments.on_event(S, e, out)
 	tug.after(S, out)
 	beamtrial.after(S, out)
+	snap.after(S, out)
 	carry.after(S, out)
 	world.consume(S, events, out)
 	scene.consume(S, events, out)
