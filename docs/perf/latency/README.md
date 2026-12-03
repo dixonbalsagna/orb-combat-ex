@@ -38,6 +38,31 @@ The same build (8da9da50, strike settle 1: **before** Game Design's settle 0), t
 - Against Controls' 50 ms before the display: the strike's worst leaves about 11 ms for the draw, which this record does not see.
 - Runs: `../runs/8da9da50/latency/result-first-answer-run{1,2}.txt`.
 
+## Controls' fast_settle, off and on (2026-12-02, fourth quiet window)
+
+7ac72811 with `controls/pending/strike-fast-settle/` and Tools' grant patch for it, built as two Windows programs that differ by one trial switch: **off** has the other 10 rows on, **on** has all 11 (`prepare-switch.mjs`). Two runs each, 24 presses an action, all four valid (load 9% at most, no other Godot process). The first off run began before another session's capture had ended; it was voided and re-taken.
+
+**From a press at a random moment (modelled) to the frame with the first answer handed to the renderer, in ms** (run 1 / run 2):
+
+| Action | Switch | Ticks to the answer | Middle | 95th | Worst |
+| :-- | :-- | :-- | --: | --: | --: |
+| **Strike** | off | 2, every press | 30.0 / 30.6 | 39.2 / 39.5 | 39.4 / 40.8 |
+| **Strike** | **on** | **1, every press** | **13.6 / 13.0** | **23.6 / 23.0** | **25.8 / 23.7** |
+| Guard | off | 1 | 13.7 / 14.3 | 21.2 / 22.9 | 24.5 / 24.6 |
+| Guard | on | 1 | 13.8 / 14.5 | 23.9 / 22.1 | 25.0 / 22.6 |
+| Dash | off | 1 | 12.1 / 11.6 | 20.3 / 19.7 | 24.1 / 20.1 |
+| Dash | on | 1 | 14.2 / 12.1 | 21.4 / 20.4 | 24.4 / 21.4 |
+
+- **The strike answers one tick sooner, about 16 ms**, and now reads like guard and dash. That includes the strike from range that starts with the lunge (one in each run).
+- **Guard and dash are unchanged** (the differences are the spread of the random wait).
+- Against Controls' 50 ms before the display, the strike's 95th now leaves about 26 ms for the draw, where it left 11. The draw is still not seen headless.
+- **Speed only.** This says nothing about whether the faster settle reads wrong directions or doubles strikes; that is Controls' check.
+- Runs: `../runs/7ac72811/fast-settle/`.
+
+```
+node docs/perf/latency/prepare-switch.mjs --out <NEW scratch folder> --switch <row id> --patch <file>... [--rev HEAD]
+```
+
 ## What this measures
 
 `ocx_latency.gd` runs inside a COPY of the exported program (an `override.cfg` beside it loads it as an autoload, the way the Deck bench does; the program, the player's settings and saves are not touched). It starts a match (player one human, player two idle), claims player one's slot with a pad press, then presses each action 24 times: **guard** (LB held), **dash** (LT pulled) and **strike** (the right stick flicked right). The presses are pad events (`InputEventJoypadButton` / `InputEventJoypadMotion`, device 0) given to `Input.parse_input_event`, so they take the game's own `_input` path, the same one a real pad's events take after the operating system and the driver.

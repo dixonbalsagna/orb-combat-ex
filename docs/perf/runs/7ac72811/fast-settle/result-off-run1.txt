@@ -1,0 +1,48 @@
+Orb Combat EX press-to-picture probe (A-CONTROLS-08)
+build:  unknown 
+day: 2026-12-02
+system: Windows 10.0.26200
+display: headless (nothing is drawn: the draw and the display are not timed)
+processor: AMD Ryzen 7 9800X3D 8-Core Processor, 16 threads
+graphics: , gl_compatibility
+frame pace: 60 a second (Engine.max_fps; stands in for the display's refresh)
+how: pad events (device 0) given to Input.parse_input_event, player one human, player two idle, seed 12345, 24 presses per action at random frame phases, 0.09 s held
+
+== guard: 24 presses with a change, 0 with none ==
+FIRST ANSWER (the state changes, or the game's own cue for the press): ticks 1 / 1 / 1 (min / median / max); by { "state": 24 }
+  the game's input handling to the first answer's frame, handed on (mean / median / 95th / worst ms): 6.8 / 6.1 / 9.8 / 10.1
+  a real press at a random moment to the first answer's frame, handed on: 14.7 / 13.7 / 21.2 / 24.5
+sim ticks from the game's input handling to the first changed state: 1 / 1 / 1 (min / median / max)
+ms, mean / median / 95th / worst:
+  the game's input handling to the first changed tick: 1.8 / 1.6 / 2.3 / 4.4
+  the game's input handling to that tick's frame, handed on: 6.8 / 6.1 / 9.8 / 10.1
+  the game's input handling to its own press mark (press_ack cue): -
+  a real press at a random moment (adds the wait for the next input flush, 0 to 16.7 ms):
+    press to the first changed tick: 8.3 / 7.4 / 15.8 / 17.8
+    press to that tick's frame, handed on: 15.7 / 15.6 / 22.3 / 25.8
+
+== dash: 24 presses with a change, 0 with none ==
+FIRST ANSWER (the state changes, or the game's own cue for the press): ticks 1 / 1 / 1 (min / median / max); by { "state": 24 }
+  the game's input handling to the first answer's frame, handed on (mean / median / 95th / worst ms): 5.3 / 4.4 / 8.4 / 8.7
+  a real press at a random moment to the first answer's frame, handed on: 13.1 / 12.1 / 20.3 / 24.1
+sim ticks from the game's input handling to the first changed state: 1 / 1 / 1 (min / median / max)
+ms, mean / median / 95th / worst:
+  the game's input handling to the first changed tick: 1.7 / 1.5 / 1.7 / 4.9
+  the game's input handling to that tick's frame, handed on: 5.3 / 4.4 / 8.4 / 8.7
+  the game's input handling to its own press mark (press_ack cue): -
+  a real press at a random moment (adds the wait for the next input flush, 0 to 16.7 ms):
+    press to the first changed tick: 8.2 / 7.4 / 15.6 / 18.0
+    press to that tick's frame, handed on: 14.1 / 13.2 / 20.0 / 20.4
+
+== strike: 24 presses with a change, 0 with none ==
+FIRST ANSWER (the state changes, or the game's own cue for the press): ticks 2 / 2 / 2 (min / median / max); by { "lunge_light": 1, "state and press_ack": 23 }
+  the game's input handling to the first answer's frame, handed on (mean / median / 95th / worst ms): 22.9 / 22.4 / 25.9 / 27.4
+  a real press at a random moment to the first answer's frame, handed on: 30.7 / 30.0 / 39.2 / 39.4
+sim ticks from the game's input handling to the first changed state: 2 / 2 / 8 (min / median / max)
+ms, mean / median / 95th / worst:
+  the game's input handling to the first changed tick: 23.6 / 19.1 / 23.5 / 118.2
+  the game's input handling to that tick's frame, handed on: 27.1 / 22.5 / 27.4 / 121.1
+  the game's input handling to its own press mark (press_ack cue): 19.4 / 19.1 / 22.0 / 23.5
+  a real press at a random moment (adds the wait for the next input flush, 0 to 16.7 ms):
+    press to the first changed tick: 30.1 / 26.1 / 35.3 / 120.9
+    press to that tick's frame, handed on: 35.9 / 30.9 / 40.5 / 136.9

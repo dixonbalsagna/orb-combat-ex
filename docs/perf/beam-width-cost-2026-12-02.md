@@ -79,6 +79,19 @@ VFX's `apply.patch` 37f0affb on the same base; 12 of 12 runs valid. VFX re-cut i
 
 **The carry-on costs +0.13 ms** on the Radeon (two rounds, +0.11 and +0.15; one RTX round +0.27 on a 3 ms frame). Read on the first cut, with VFX's staging (the second fighter on the ground, frozen 6 ticks after the carry-on starts); the frames differ and the carry arm draws 6 more meshes (3 in each pane). Not read together with steps 1 and 2.
 
+### Step 2 on VFX's final patch (fourth slot)
+
+VFX moved the crescent discard into `beam_glow.gdshader` only (`apply.patch` 93eb5b4e), to try to win back the 0.15 ms. Read on 7ac72811; 12 of 12 runs valid. Records: `runs/7ac72811/beam-step2-final/`, table `runs/7ac72811/beam-table.txt`.
+
+| Arm | Flight (two rounds) | Third slot (37f0affb) | Struggle (one) |
+| :-- | --: | --: | --: |
+| First cut | +2.17 ms | +2.18 | +0.74 ms |
+| + step 1 | +1.14 ms | +1.16 | +0.42 ms |
+| **+ steps 1 and 2** | **+0.59 ms** | +0.61 | +0.27 ms |
+
+- **It did not win back the 0.15 ms.** Every arm reads within 0.02 ms of the third slot.
+- Still inside the 1.0 ms budget with no aura. With one, see `beam-combined-2026-12-02.md`: over in the flight frame.
+
 ## Not read
 
 - **The carry-on's cost** (in the first slot; read in the second, above). My staging missed it: the level shot at 0.7 s shows no carry-on, and the cost and carry frames are identical byte for byte (draws 330 and 336; time +0.00 ms). VFX's notes say a level shot whose front stops off screen looks the same. It needs a staging where the carry-on is on screen, from VFX, and a short second slot. It is not "free".
