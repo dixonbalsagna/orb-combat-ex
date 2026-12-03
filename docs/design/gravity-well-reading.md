@@ -126,3 +126,7 @@ With QA's five trial switches on, misses with no dodge or LT press were 10.5, 9.
   - Misses after a read are reported on their own line.
 - **The computer doesn't snap at a rival flying flat out** (faster than 1.5 times plain flight speed, G). It uses LT or the long strike instead. A computer whiffing snaps at a fleeing rival looks broken, and those are the presses a player would never make. Encounter's, in the computer's data, every level.
 - **Who builds:** Encounter (the snap's row definition and the computer's choice), paper until the well lands.
+
+### An "escape" miss carries the attacker on (2026-12-03, s473's look gate)
+
+**OK, with one change: the carry is momentum, not a lock.** On an "escape" miss only (rival fleeing flat out), the attacker keeps the snap's speed after him for a short beat, about pursuit's slip-away length, with no exchange and no second catch. **His stick and LT stay live from the first tick:** any input takes over at once (LT flies on flat out, stick away or neutral brakes), and with no input it carries the beat and eases off. "Drift" and "commit" misses keep the brake.
