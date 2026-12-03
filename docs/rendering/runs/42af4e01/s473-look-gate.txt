@@ -1,0 +1,35 @@
+# s473's before-landing look gate, the gravity well on (Rendering, 2026-12-02 night to 12-03; the EP's brief, A2).
+# BEFORE: main 42af4e01. AFTER: the EP's s473 tree (42af4e01 + the 28 parks of s473-list.txt), from its own HEAD. Both: git archives in scratch, the well on
+# (data/fight/well.json enabled; snap.enabled is already true in both, and only s473 has the snap's code). Scratch only, in both: two scripted scenes in
+# render/tools/flash_capture.gd (snapmiss, chargerel; below). For the aura pair also: the look trial on (data/look/look.json enabled, the Protagonist's
+# aura) and the effects quality pinned (--vfx-quality=2 High, 1 Medium, in the page's engine args).
+# Pictures: Tools' tools/flash/capture-web.mjs (one tick a frame), 960x540, one capture at a time; pairs by tools/flash/side-by-side.mjs; both flash modes.
+# They show the fighters: kept in scratch only (the report gives the path for Orb).
+
+## Where the new pieces engage: a scratch print in tools/flash/flash_worst.gd (AFTER, the page's words planet=7 meteor=loud tiles=1) listed the events
+#   ai, seed 9 (Grist against Loupe, both computer): a landed snap at 1792 (Loupe's heavy lunge, source "snap"); brawl ends by launch ("flight") at 1721,
+#     2015, 2304 and 2949. Seeds 7 and 4: landed snaps at 2785, 1691 and 3023. No snap missed and no right-stick charge in these: the computer doesn't
+#     charge the right stick, and doesn't snap at a rival flying flat out.
+#   snapmiss (scratch): player two flees flat out with the sprint held; player one taps light six ticks later. The snap at 156, snap_miss "escape" at 167.
+#   chargerel (scratch): player one walks into reach of the computer and holds the right stick toward it 60 ticks: stick_charge at 73, the release at
+#     120, the brawl ends by launch at 125 (again at 300/301 and 480/481).
+
+## The pairs (pixels differing BEFORE | AFTER, Reduce flashing on. Normal mode over the stretch: snap lands 13,096; misses 7,616,337; charged release
+## 236,079; ender 0; aura 748,392 at High and 747,598 at Medium, the same frames the most)
+#   moment                          stretch                         over the stretch     the most in a frame        what changes
+#   a snap that lands               ai seed 9, ticks 1771-1830      11,865               1,708 (tick 1809)          the rival's dart: leaning into the dash; not worse
+#   a snap that misses              snapmiss, 141-190               7,571,139            336,324 (tick 180)         the matches part: BEFORE's main pursues ("SLIPPED
+#                                                                                                                   AWAY"); AFTER's player one brakes and the rival flees.
+#                                                                                                                   From about tick 175 player one is out of the picture
+#                                                                                                                   (an edge marker "P1"), the split opening by 190: see below
+#   a charged release               chargerel, 61-140               230,359              8,949 (tick 126)           the contact: AFTER leans into the blow and meets the
+#                                                                                                                   rival at the spark; BEFORE reaches with a straight arm
+#   a brawl ender                   ai seed 9, 1701-1750            0                    0                          the ender at 1721 draws the same; s473's ender piece
+#                                                                                                                   (brawl-aim) engages on the charged release's launch (125)
+#   the aura in flight (charging)   chargerel, 61-140, look on      747,215 (High)       17,897 (tick 126)          the aura follows the new chamber pose; the same look
+#                                   at High and at Medium           746,527 (Medium)     17,888                     at both qualities; nothing reads worse
+#   (aura in plain flight, ai seed 9 3061-3120: 0 pixels at any quality; the standing aura shows only while charging or attacking)
+
+## Reading: nothing looks worse in the pieces themselves. One moment reads worse in play: after a missed snap against a rival fleeing flat out, the
+## attacker can leave the picture for about a third of a second before the split opens. This scripted case is the worst: player one lets go of the stick
+## after the miss. Whether that is acceptable is Camera's and Encounter's (the miss's brake, the split's timing), not a render fault.
