@@ -1,19 +1,19 @@
-# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-02)
+# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-03)
 
-327 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **245 run in CI**, 24 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+337 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **255 run in CI**, 24 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| audio/tools | 19 | 17 | 1 | 1 | 0 |
-| net/tools | 10 | 10 | 0 | 0 | 0 |
+| audio/tools | 20 | 18 | 1 | 1 | 0 |
+| net/tools | 12 | 12 | 0 | 0 | 0 |
 | render/anim/tools | 5 | 1 | 1 | 1 | 2 |
 | render/camera/tests | 18 | 18 | 0 | 0 | 0 |
 | render/tools | 29 | 5 | 19 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
-| sim/core/tools | 20 | 16 | 0 | 0 | 4 |
-| sim/director/tools | 58 | 19 | 1 | 1 | 37 |
-| sim/input/test | 49 | 48 | 1 | 0 | 0 |
-| sim/world/tools | 106 | 106 | 0 | 0 | 0 |
+| sim/core/tools | 22 | 18 | 0 | 0 | 4 |
+| sim/director/tools | 59 | 20 | 1 | 1 | 37 |
+| sim/input/test | 50 | 49 | 1 | 0 | 0 |
+| sim/world/tools | 109 | 109 | 0 | 0 | 0 |
 | tools/flash | 1 | 0 | 0 | 1 | 0 |
 | tools/l10n | 1 | 0 | 0 | 0 | 1 |
 | tools/userdata | 1 | 1 | 0 | 0 | 0 |
@@ -35,6 +35,7 @@
 | audio/tools/scene_check.gd | CI |  |
 | audio/tools/score_check.gd | CI |  |
 | audio/tools/sets_check.gd | CI |  |
+| audio/tools/snap_check.gd | CI |  |
 | audio/tools/status_check.gd | CI |  |
 | audio/tools/tone_check.gd | CI |  |
 | audio/tools/tug_check.gd | CI |  |
@@ -42,8 +43,10 @@
 | audio/tools/warm_check.gd | CI |  |
 | audio/tools/web_policy_check.gd | CI |  |
 | audio/tools/world_check.gd | CI |  |
+| net/tools/addr_check.gd | CI + gate |  |
 | net/tools/delay_check.gd | CI + gate |  |
 | net/tools/desync_check.gd | CI + gate |  |
+| net/tools/discovery_check.gd | CI + gate |  |
 | net/tools/enet_check.gd | CI + gate |  |
 | net/tools/lan_check.gd | CI |  |
 | net/tools/rollback_check.gd | CI + gate |  |
@@ -108,6 +111,7 @@
 | render/vfx/tools/hash_check.gd | CI |  |
 | sim/core/tools/ballistic_check.gd | CI |  |
 | sim/core/tools/beam_segments_check.gd | CI |  |
+| sim/core/tools/box_turn_check.gd | CI |  |
 | sim/core/tools/ceil_check.gd | UNREVIEWED |  |
 | sim/core/tools/coop_check.gd | UNREVIEWED |  |
 | sim/core/tools/cross_check.gd | CI |  |
@@ -126,6 +130,7 @@
 | sim/core/tools/replay_xproc_check.gd | CI + gate |  |
 | sim/core/tools/size_host_check.gd | CI |  |
 | sim/core/tools/two_states_check.gd | CI + gate |  |
+| sim/core/tools/well_check.gd | CI |  |
 | sim/director/tools/a_press_check.gd | UNREVIEWED |  |
 | sim/director/tools/ai_inputs_check.gd | NOT RUN | Encounter's (X-17 for A2, 2026-12-01; the EP): a candidate-day check, taken by hand on the candidate's export with the candidate's data (about 4.5 minutes plus the import), not a CI line. It reads that the computer uses only inputs a player has; its last line is the verdict. |
 | sim/director/tools/aim_throw_check.gd | CI |  |
@@ -173,6 +178,7 @@
 | sim/director/tools/relief_check.gd | UNREVIEWED |  |
 | sim/director/tools/shot_dodge_check.gd | CI |  |
 | sim/director/tools/sigvariants_check.gd | GATE |  |
+| sim/director/tools/snap_rules_check.gd | CI |  |
 | sim/director/tools/stance_check.gd | UNREVIEWED |  |
 | sim/director/tools/stick_check.gd | UNREVIEWED |  |
 | sim/director/tools/stick_lunge_check.gd | UNREVIEWED |  |
@@ -197,6 +203,7 @@
 | sim/input/test/chord_pick_test.gd | CI + gate |  |
 | sim/input/test/dash_handover_test.gd | CI + gate |  |
 | sim/input/test/dodge_held_test.gd | CI + gate |  |
+| sim/input/test/fast_settle_test.gd | CI + gate |  |
 | sim/input/test/flight_strike_b_test.gd | CI + gate |  |
 | sim/input/test/full_send_haptic_test.gd | CI + gate |  |
 | sim/input/test/grab_charge_rumble_test.gd | CI + gate |  |
@@ -239,6 +246,7 @@
 | sim/world/tools/beam_grid_check.gd | CI |  |
 | sim/world/tools/blastcheck.gd | CI + gate |  |
 | sim/world/tools/blockcheck.gd | CI + gate |  |
+| sim/world/tools/box_turn_world_check.gd | CI |  |
 | sim/world/tools/brunt_check.gd | CI + gate |  |
 | sim/world/tools/burial_check.gd | CI + gate |  |
 | sim/world/tools/bury_check.gd | CI |  |
@@ -261,6 +269,7 @@
 | sim/world/tools/everywhere_check.gd | CI |  |
 | sim/world/tools/far_check.gd | CI + gate |  |
 | sim/world/tools/far_people_check.gd | CI |  |
+| sim/world/tools/far_streets_check.gd | CI |  |
 | sim/world/tools/farmap_check.gd | CI + gate |  |
 | sim/world/tools/farsites_check.gd | CI + gate |  |
 | sim/world/tools/field_cache_check.gd | CI |  |
@@ -287,6 +296,7 @@
 | sim/world/tools/interior_check.gd | CI + gate |  |
 | sim/world/tools/isect_check.gd | CI + gate |  |
 | sim/world/tools/lake_dig_check.gd | CI |  |
+| sim/world/tools/lake_first_build_check.gd | CI |  |
 | sim/world/tools/lake_places_check.gd | CI |  |
 | sim/world/tools/lake_pool_check.gd | CI |  |
 | sim/world/tools/lake_shore_check.gd | CI |  |
