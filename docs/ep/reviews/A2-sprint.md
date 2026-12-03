@@ -103,7 +103,7 @@ Kept by Production Operations from the git log and the pages the commits name. N
 
 *Note, 2 December, main 4f0566b6.* Window 4 landed (704a169f to 4f0566b6: 54 park commits and the golden 913f3587, certified target 82e639d8). No job changed state: 10 done, 4 in progress, 2 not started. On main with it: the camera fixes (7b324502, dd50a7fc), C8 and V5 (dbf09499, 0949300a), the report zip (9454fe81, 525882c4), the package refusing extra files (0ab6d5e8), the LAN parks (1d3da9db to 4c411fd1), the gravity well (5667569b), the spell fade (a0100b3e), the computer using only player inputs (564eae94, 9704eb9c), the brink-close (f0277833, bc272b9a, ae635612) and the beam stream in the beam trial (b571893c).
 
-**In gate, not on main** (the EP's next batch, s473, as listed on 2 December): the snap set; the well latch; the brawl pieces; the lob peak; the aura reach (b74e93ae); World e51bd00e with Rendering's ground-read-nolift (b9900558). None of these counts toward a job or gate until it has a commit on main.
+**Queued, not on main** (the EP's next batch, s473, still being assembled on 2 December): the snap set; the well latch; the brawl pieces; the lob peak; the aura reach (b74e93ae); World e51bd00e with Rendering's ground-read-nolift (b9900558). None of these counts toward a job or gate until it has a commit on main.
 
 **Gates.** Legal's last count is 30 November (docs/legal/outside-tester-gates.md): 4 green or settled, 9 waiting only on the candidate's record, 1 waiting on Orb's read, 9 red. No candidate exists. The rows below are brought up to main 4f0566b6; no gate has changed colour.
 

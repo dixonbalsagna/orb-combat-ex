@@ -20,7 +20,7 @@ _Live page. Last built from status.json for **2026-12-02**. It is rebuilt every 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | A1 (now) | Main is the game Orb plays | 77 | 13 | 5 | 11 | 48 | 55M | 2 to 4 |
 | A2 | Safe to hand out; two real Steam Decks have run it | 41 | 12 | 0 | 18 | 11 | 34M | 2 to 4 |
-| A3 | The fight's new rules, and LAN inside the game | 27 | 21 | 0 | 6 | 0 | 53M | 3 to 5 |
+| A3 | The fight's new rules, and LAN inside the game | 27 | 21 | 0 | 3 | 3 | 53M | 3 to 5 |
 | A4 | Horde, teams, your own planet, the whole fighter | 19 | 19 | 0 | 0 | 0 | 57M | 2 to 3 |
 | A5 | A newcomer on a Deck, alone; the last numbers settle | 16 | 16 | 0 | 0 | 0 | 16M | 1.5 to 3 |
 | A6 | The Alpha candidate, frozen | 0 | 0 | 0 | 0 | 0 | 13M | 2.5 to 5 |
@@ -459,7 +459,7 @@ _6 more rows of this milestone are listed only on the full table (milestone-rows
 
 **What Orb can play.** The first build with new rules to press. Solo and two players on one PC as before; LAN 1v1 with the second PC started from the menu, with rematch and back to menu.
 
-**Size (the path's estimate).** 53M; 3 to 5 (the milestone most likely to overrun) weeks. **Rows:** 27: 21 not started, 0 briefed, 6 reported, 0 landed.
+**Size (the path's estimate).** 53M; 3 to 5 (the milestone most likely to overrun) weeks. **Rows:** 27: 21 not started, 0 briefed, 3 reported, 3 landed.
 
 **Golden window.** GW2 "The fight's rules" (11 rows: A-COMBAT-01, A-COMBAT-02, A-COMBAT-03, A-CONTROLS-05, A-ENERGY-01, A-ENERGY-03, A-ENERGY-10, A-WORLD-03, A-WORLD-04, A-WORLD-07, A-WORLD-10). The terrain rows ride in this window because World and Rendering are free while the fight teams work. Stop rule: if the gravity well's first cut is not playable at A3's midpoint, A3 ships its size and zones only and the snap moves to GW3, without holding the beam or the stamina loop.
 
@@ -491,7 +491,7 @@ _6 more rows of this milestone are listed only on the full table (milestone-rows
 - **encounter-systems** (4): A-AI-07 [reported], A-COMBAT-01, A-COMBAT-02, A-CONTROLS-05
 - **game-design** (1): A-ENERGY-01
 - **legal-ip** (1): A-LEGAL-04
-- **netcode-online** (8): A-MODES-04, A-MODES-05 [reported], A-MODES-10, A-NET-01, A-NET-02 [reported], A-NET-03, A-NET-04 [reported], A-PERF-02
+- **netcode-online** (8): A-MODES-04, A-MODES-05 [landed], A-MODES-10, A-NET-01, A-NET-02 [landed], A-NET-03, A-NET-04 [landed], A-PERF-02
 - **simulation-engine** (3): A-COMBAT-03, A-ENERGY-03, A-ENERGY-10
 - **ui-ux** (2): A-ENERGY-07, A-ENERGY-08
 - **vfx** (1): A-RENDER-13

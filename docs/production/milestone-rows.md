@@ -354,7 +354,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | A-TOOLS-02 | M | blocker |  | A-LEGAL-09 A-TOOLS-01 | reported | b154aea2 (upload script and store page checklist) | Nothing for itch.io exists: no page set-up note, key procedure, channel names, upload script or rehearsal record. |
 | A-TOOLS-03 | S | blocker |  | A-TOOLS-02 | reported | b154aea2 (roll-back files) | No rollback procedure or release checklist exists, so nothing says how testers are returned to the previous build or which earlier build is the one to return to. |
 | A-TOOLS-04 | M | blocker |  |  | landed | dc6079b3 — X-28 report logs and crash marker pushed (EP status Mon 23 Nov 16:53); crash check 7/7 on Windows and Linux. The EP did not say whether the hang half of the row is covered. | Nothing captures a crash or a hang: no game code writes a file when the game dies, the project sets no logging option, and match files are saved only on pause, match end… |
-| A-TOOLS-05 | M | blocker |  | A-UI-02 | reported | c0a81982, 53a0a6ce, 9454fe81, 525882c4 (make-report and the game's own report zip on main) | The one-press report folder works only on Orb's PC: its launcher is a Windows command file that runs Node against this PC's copy of the repository, has no size cap, and… |
+| A-TOOLS-05 | M | blocker |  | A-UI-02 | reported | c0a81982, 53a0a6ce, 9454fe81, 525882c4 (make-report and the game's own report zip on main) — Kept reported (EP, 2 December): no outside tester or Deck shown yet. | The one-press report folder works only on Orb's PC: its launcher is a Windows command file that runs Node against this PC's copy of the repository, has no size cap, and… |
 
 **ui-ux** (6)
 
@@ -385,7 +385,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A-AI-07 | S | major |  |  | reported | 564eae94, 9704eb9c (window 4) — The standing check that the computer uses only player inputs is on main. A run on a candidate is owed. About two thirds of the computer's beams are still RT + B (the interim input). | No standing check proves the computer uses only inputs a player has: on main its signature is still the old B request that locks its rival, the hold-and-release check is… |
+| A-AI-07 | S | major |  |  | reported | 564eae94, 9704eb9c (window 4) — Kept reported (EP, 2 December): the run on a candidate is owed, and about two thirds of the computer's beams are still RT + B (the interim input). | No standing check proves the computer uses only inputs a player has: on main its signature is still the old B request that locks its rival, the hold-and-release check is… |
 | A-COMBAT-01 | L | blocker | GW2 |  | not started |  | Beam option A is not built: a beam is still an exchange that always reaches its target and is decided by a timed press, not by position. |
 | A-COMBAT-02 | L | blocker | GW2 |  | not started |  | Signatures are not on Orb's inputs: RT + RB + a right-stick flick and RT + a flick cannot be pressed (the right stick is switched off in the input layer while RT is… |
 | A-CONTROLS-05 | M | major | GW2 |  | not started |  | The latest count of unanswered presses is from an older build: 225 of 760 presses not honoured (30 percent), 97 of them with no word or buzz, and no count exists for the… |
@@ -407,12 +407,12 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A-MODES-04 | L | blocker |  | A-MODES-01 | not started |  | LAN play is not part of the game a tester would get: it reaches the game only through text patches the LAN kit makes to a scratch copy, and is started by Windows… |
-| A-MODES-05 | M | blocker |  | A-MODES-04 | reported | 2dc00b8c (play again and leave, window 4) | A LAN match cannot be rematched or left to a menu: the program plays one match and tells both players to close both windows. |
+| A-MODES-05 | M | blocker |  | A-MODES-04 | landed | 2dc00b8c — Play again and leave. The EP ruled it landed, 2 December. | A LAN match cannot be rematched or left to a menu: the program plays one match and tells both players to close both windows. |
 | A-MODES-10 | M | major |  | A-MODES-04 A-MODES-06 | not started |  | Every LAN match is the same match: the seed, the planet and the fighters are constants in the LAN code, so nothing a player picks reaches a LAN game. |
 | A-NET-01 | S | major |  | A-MODES-04 | not started |  | No LAN match on the played build (6a30b4c9) has a record from two real PCs: its only LAN records are nine rows with the second PC simulated inside one program, and the… |
-| A-NET-02 | L | major |  | A-MODES-04 | reported | 1d3da9db, 0525d5f4, d7b37871 (LAN steps on main, window 4) | An outside tester could not set up LAN without help: the folder is built on the hosting PC with that PC's address written into the shortcuts, needs an administrator… |
+| A-NET-02 | L | major |  | A-MODES-04 | landed | d7b37871 — The LAN steps on main (also 1d3da9db, 0525d5f4). The EP ruled it landed, 2 December. A tester's first setup without help is checked under the A2 tester rows, not here. | An outside tester could not set up LAN without help: the folder is built on the hosting PC with that PC's address written into the shortcuts, needs an administrator… |
 | A-NET-03 | S | major |  |  | not started |  | A PC that falls silent is declared gone after 8 seconds, not the 5 seconds X-08 proposes, and no pulled-cable test on two real PCs is on record. |
-| A-NET-04 | S | major |  |  | reported | 5ca0debd (every LAN status as a state for UI, window 4) | Every LAN status except a dropped PC (waiting, could not connect, could not start, out of step, match over) is shown only in the window's title bar, and a detected state… |
+| A-NET-04 | S | major |  |  | landed | 5ca0debd — Every LAN status as a state for UI. The EP ruled it landed, 2 December. | Every LAN status except a dropped PC (waiting, could not connect, could not start, out of step, match over) is shown only in the window's title bar, and a detected state… |
 | A-PERF-02 | M | blocker |  | A-MODES-04 A-TOOLS-01 | not started |  | LAN play has no Linux build path: the LAN kit exports the Windows preset only, the Linux preset excludes the network code, and the launchers are Windows scripts. |
 
 **simulation-engine** (3)

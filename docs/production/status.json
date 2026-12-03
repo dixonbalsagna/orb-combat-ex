@@ -504,7 +504,8 @@
     },
     "A-TOOLS-05": {
       "status": "reported",
-      "ref": "c0a81982, 53a0a6ce, 9454fe81, 525882c4 (make-report and the game's own report zip on main)"
+      "ref": "c0a81982, 53a0a6ce, 9454fe81, 525882c4 (make-report and the game's own report zip on main)",
+      "note": "Kept reported (EP, 2 December): no outside tester or Deck shown yet."
     },
     "A-MARKET-07": {
       "status": "reported",
@@ -517,19 +518,22 @@
     "A-AI-07": {
       "status": "reported",
       "ref": "564eae94, 9704eb9c (window 4)",
-      "note": "The standing check that the computer uses only player inputs is on main. A run on a candidate is owed. About two thirds of the computer's beams are still RT + B (the interim input)."
+      "note": "Kept reported (EP, 2 December): the run on a candidate is owed, and about two thirds of the computer's beams are still RT + B (the interim input)."
     },
     "A-NET-02": {
-      "status": "reported",
-      "ref": "1d3da9db, 0525d5f4, d7b37871 (LAN steps on main, window 4)"
+      "status": "landed",
+      "ref": "d7b37871",
+      "note": "The LAN steps on main (also 1d3da9db, 0525d5f4). The EP ruled it landed, 2 December. A tester's first setup without help is checked under the A2 tester rows, not here."
     },
     "A-NET-04": {
-      "status": "reported",
-      "ref": "5ca0debd (every LAN status as a state for UI, window 4)"
+      "status": "landed",
+      "ref": "5ca0debd",
+      "note": "Every LAN status as a state for UI. The EP ruled it landed, 2 December."
     },
     "A-MODES-05": {
-      "status": "reported",
-      "ref": "2dc00b8c (play again and leave, window 4)"
+      "status": "landed",
+      "ref": "2dc00b8c",
+      "note": "Play again and leave. The EP ruled it landed, 2 December."
     }
   },
   "added": [

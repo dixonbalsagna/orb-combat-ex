@@ -140,12 +140,12 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-ENERGY-10 | A3 | simulation-engine | S | minor | not started |  | A new kind of meter cannot be added as data: the loader accepts only the two backburnered meter names. |
 | A-LEGAL-04 | A3 | legal-ip | M | major | not started |  | No ruling or package covers an outside tester playing the LAN modes: the locked package refuses any network… |
 | A-MODES-04 | A3 | netcode-online | L | blocker | not started |  | LAN play is not part of the game a tester would get: it reaches the game only through text patches the LAN… |
-| A-MODES-05 | A3 | netcode-online | M | blocker | reported |  | A LAN match cannot be rematched or left to a menu: the program plays one match and tells both players to… |
+| A-MODES-05 | A3 | netcode-online | M | blocker | landed |  | A LAN match cannot be rematched or left to a menu: the program plays one match and tells both players to… |
 | A-MODES-10 | A3 | netcode-online | M | major | not started |  | Every LAN match is the same match: the seed, the planet and the fighters are constants in the LAN code, so… |
 | A-NET-01 | A3 | netcode-online | S | major | not started |  | No LAN match on the played build (6a30b4c9) has a record from two real PCs: its only LAN records are nine… |
-| A-NET-02 | A3 | netcode-online | L | major | reported |  | An outside tester could not set up LAN without help: the folder is built on the hosting PC with that PC's… |
+| A-NET-02 | A3 | netcode-online | L | major | landed |  | An outside tester could not set up LAN without help: the folder is built on the hosting PC with that PC's… |
 | A-NET-03 | A3 | netcode-online | S | major | not started | CD-10 | A PC that falls silent is declared gone after 8 seconds, not the 5 seconds X-08 proposes, and no pulled-cable… |
-| A-NET-04 | A3 | netcode-online | S | major | reported |  | Every LAN status except a dropped PC (waiting, could not connect, could not start, out of step, match over)… |
+| A-NET-04 | A3 | netcode-online | S | major | landed |  | Every LAN status except a dropped PC (waiting, could not connect, could not start, out of step, match over)… |
 | A-PERF-02 | A3 | netcode-online | M | blocker | not started |  | LAN play has no Linux build path: the LAN kit exports the Windows preset only, the Linux preset excludes the… |
 | A-RENDER-13 | A3 | vfx | S | minor | not started |  | The zip and press effects draw marks on and round the fighters (a charge ring, a diamond, a double ring, a… |
 | A-WORLD-03 | A3 | world-environment | M | major | not started |  | Terrain step 2 (no shafts, settling, the record list) is built and parked but not on main, held because the… |
