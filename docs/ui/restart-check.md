@@ -27,6 +27,16 @@ Each run ends on a verdict line (`RESTART SAVE: 0 failed`, `RESTART CHECK: 0 fai
 
 When it is wired, its reason in `tools/check-scripts.json` is deleted (the ratchet's check asks for that); `unreviewedMax` stays.
 
+## The built program (2026-12-01; X-20's second half)
+
+A program ignores `--script`, and the presets leave `ui/tools/` out, so the checks live in `ui/tools/restart_check_core.gd` (a Node) and the script above only adds it. For a built program, Tools' `tools/restart/restart-program-check.mjs` takes a scratch copy of the commit, adds the core and a one-line probe (never in the game), exports the host's desktop preset as a release, and starts the **program** twice on one data folder of its own:
+
+```
+node tools/restart/restart-program-check.mjs --out restart-windows.md     (on Windows; on Linux it exports the Linux preset)
+```
+
+The program's own start (its start scene, then main) is what is tested, not a second copy of it. The desktop-builds workflow runs it on both runners. What it does not cover: closing by the window's own close button (the run closes by the pause menu's Quit), and a package as downloaded (it is the same preset, exported again with the check added).
+
 ## Found by it, and fixed
 
 - **Start put back what Settings had changed.** The start menu kept its own saved copy of "Move guide", "Screen shake" and "Captions" and applied it at every Start. The boxes now show what Settings holds, and Start leaves a player's "Always" for control hints alone.
@@ -34,4 +44,4 @@ When it is wired, its reason in `tools/check-scripts.json` is deleted (the ratch
 
 ## Not covered
 
-Linux (X-20 names Windows and Linux), a built package, and the window or full-screen choice (not on main).
+A package as downloaded (the program check exports the same preset again, with the check added).
