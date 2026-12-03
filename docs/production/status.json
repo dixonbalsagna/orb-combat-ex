@@ -477,7 +477,7 @@
     "A-RENDER-02": {
       "status": "landed",
       "ref": "0b5dd7a6",
-      "note": "Both faults have a still, a cause, an owner and a bug row. Feet fixed (2a0cbd78, 6440e907). The crater humps are open: World's flatten switch."
+      "note": "Both faults have a still, a cause, an owner and a bug row. Feet fixed (2a0cbd78, 6440e907). The crater humps: the flatten switch is on since window 4 (fbfdd8b7, 025bf57d); Orb has not confirmed it in play."
     },
     "A-RENDER-03": {
       "status": "reported",
@@ -504,7 +504,7 @@
     },
     "A-TOOLS-05": {
       "status": "reported",
-      "ref": "c0a81982, 53a0a6ce (make-report on main; the report zip with Legal's words is in gate)"
+      "ref": "c0a81982, 53a0a6ce, 9454fe81, 525882c4 (make-report and the game's own report zip on main)"
     },
     "A-MARKET-07": {
       "status": "reported",
@@ -513,6 +513,23 @@
     "A-MARKET-03": {
       "status": "reported",
       "ref": "a358d76d, f2eff4fb (a record of the Linux program's match; no clip is kept, none for Windows)"
+    },
+    "A-AI-07": {
+      "status": "reported",
+      "ref": "564eae94, 9704eb9c (window 4)",
+      "note": "The standing check that the computer uses only player inputs is on main. A run on a candidate is owed. About two thirds of the computer's beams are still RT + B (the interim input)."
+    },
+    "A-NET-02": {
+      "status": "reported",
+      "ref": "1d3da9db, 0525d5f4, d7b37871 (LAN steps on main, window 4)"
+    },
+    "A-NET-04": {
+      "status": "reported",
+      "ref": "5ca0debd (every LAN status as a state for UI, window 4)"
+    },
+    "A-MODES-05": {
+      "status": "reported",
+      "ref": "2dc00b8c (play again and leave, window 4)"
     }
   },
   "added": [
@@ -739,7 +756,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of Wednesday 2 December, from git (main ef97d9a4) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
+    "note": "As of Wednesday 2 December, from git (main 4f0566b6) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
     "list": [
       {
         "id": "package",
@@ -765,7 +782,7 @@
             "The tester-safety readings (gates G4, G5, G21)",
             "Tools; Camera, VFX, Rendering; Legal",
             "in progress",
-            "No passing reading; the longest job. Pass line restated (RL-318). The reduced-mode baseline reads 4 pass, 18 fail of 22 clips (e8a6cd2c). One whole match on the Linux program, drawn by software at 1280 by 800, reads 4 / 5.5 / 4.5 in locked Reduce mode, over the limits; it is not a G21 record (db3f3c5b, 3c783a0f); its worst stretch is traced (f35baaa5, 130cc30d). A pattern read is added to G4 and per-pixel counting kept; the smooth-motion set-aside is not adopted (2b52e5a4, 06e6f371). A saved match can now be read in the web build (3c7752c6). Tone, night-floor, near-sink, cap-every and crater-bowl trials adopted nothing (b3fb9f54, 6922dd4b, f6b78443, 9ae87f2f, 1c9ff07f). 2 December: a by-hand job records the exported Linux program's own computer match on a hidden display in locked Reduce mode (a358d76d, b059dfb1; first record f2eff4fb, 0e3db33d). It keeps a record only, no frame or clip; it is not a flash reading and not G21's record. Who and park: Tools; Camera, VFX, Rendering, Legal; no park.",
+            "No passing reading; the longest job. Pass line restated (RL-318). The reduced-mode baseline reads 4 pass, 18 fail of 22 clips (e8a6cd2c). One whole match on the Linux program, drawn by software at 1280 by 800, reads 4 / 5.5 / 4.5 in locked Reduce mode, over the limits; it is not a G21 record (db3f3c5b, 3c783a0f); its worst stretch is traced (f35baaa5, 130cc30d). A pattern read is added to G4 and per-pixel counting kept; the smooth-motion set-aside is not adopted (2b52e5a4, 06e6f371). A saved match can now be read in the web build (3c7752c6). Tone, night-floor, near-sink, cap-every and crater-bowl trials adopted nothing (b3fb9f54, 6922dd4b, f6b78443, 9ae87f2f, 1c9ff07f). 2 December: a by-hand job records the exported Linux program's own computer match on a hidden display in locked Reduce mode (a358d76d, b059dfb1; first record f2eff4fb, 0e3db33d). It keeps a record only, no frame or clip; it is not a flash reading and not G21's record. Window 4 is on main (golden 913f3587), so the picture a reading sees has changed. Tools' first cut of a G4 plan reads 14 of 22 clips on 704a169f, with 27 of 28 over-limit stretches driven by the camera (b22dfc09). Not a passing reading. Who and park: Tools; Camera, VFX, Rendering, Legal; no park.",
             true
           ],
           [
@@ -773,7 +790,7 @@
             "The package chain: testers' words file, refusals, upload and roll-back",
             "Tools",
             "in progress",
-            "Testers' words, refusals, upload and roll-back landed (2d2153a8, 186aa252, b154aea2); packed developer keys are now refused (89794311); report words updated (1ef4f649). An added override.cfg, extra .pck or unlisted file in the folder is refused (e9c6db34, RL-320). Parked 2 December: the same refusal for a file put in the zip or tar beside the folder. Left: the words file leaves draft on Orb's recorded yes; Orb's report-channel line; Orb's recorded approval; no package built for real; rehearsal waits on Orb's store sitting. Who and park: Tools; park docs/tools/pending/package-refuse-extras (65219d20)."
+            "Testers' words, refusals, upload and roll-back landed (2d2153a8, 186aa252, b154aea2); packed developer keys are now refused (89794311); report words updated (1ef4f649). An added override.cfg, extra .pck or unlisted file in the folder is refused (e9c6db34, RL-320). The same refusal for a file put in the zip or tar beside the folder landed in window 4 (0ab6d5e8). Left: the words file leaves draft on Orb's recorded yes; Orb's report-channel line; Orb's recorded approval; no package built for real; rehearsal waits on Orb's store sitting. Who and park: Tools; no park."
           ],
           [
             "A2-5",
@@ -787,14 +804,14 @@
             "The one-press bench a friend runs on a Deck",
             "Performance",
             "done",
-            "Kit built (02142700, 7d098f87, f76bfa21); Linux headless self-test passed (CI run 46509842344 on 9c2cce86). Cleared on conditions (RL-319): the first look on a real screen is in Orb's homework and comes before any friend gets it. No Deck run yet. Beam width costs +3.8 ms on the heaviest flight frame on the built-in Radeon, against a budget of 1.0 (60e9f174); the Linux self-test is on record (d4fa3ddf). 2 December: with VFX's cut the added cost reads +2.16 ms (1cdfe064); with VFX's two steps +0.46 ms, inside budget, provisional (fe559f74). Both were measured on parked work, not on main. Who and park: Performance; Legal."
+            "Kit built (02142700, 7d098f87, f76bfa21); Linux headless self-test passed (CI run 46509842344 on 9c2cce86). Cleared on conditions (RL-319): the first look on a real screen is in Orb's homework and comes before any friend gets it. No Deck run yet. Beam width costs +3.8 ms on the heaviest flight frame on the built-in Radeon, against a budget of 1.0 (60e9f174); the Linux self-test is on record (d4fa3ddf). 2 December: with VFX's cut the added cost reads +2.16 ms (1cdfe064); with VFX's two steps +0.46 ms, inside budget, provisional (fe559f74). Both were measured on parked work, not on main. Window 4 landed on 2 December; no cost reading on main after it is cited here. Who and park: Performance; Legal."
           ],
           [
             "A2-7",
             "UI's package batch: report panel on the pad, settings survive a restart, AI line, the lines for Orb to mark",
             "UI; Legal",
             "done",
-            "Report panel by pad, settings after a restart, AI line (9742bb85, e3f6abbe); full screen at start (56de8b10). Orb's marks on the words are owed. Who and park: UI; Legal."
+            "Report panel by pad, settings after a restart, AI line (9742bb85, e3f6abbe); full screen at start (56de8b10). Orb's marks on the words are owed. Window 4: settings survive a real restart of the built programs (4836f843, 408bb7cd; X-20); SAVE REPORT writes the zip, with Legal's words (9454fe81, 525882c4). Who and park: UI; Legal."
           ],
           [
             "A2-8",
@@ -815,14 +832,14 @@
             "The three unexplained picture faults",
             "Rendering",
             "done",
-            "Each of the three faults has a still, a cause and an owner (0b5dd7a6): the sinking feet are fixed; the crater humps are World's flatten switch; the black line is the split divider. QA marks PR-012, PR-027 and PR-048 fixed (7589777d, acba524d), for Orb to confirm in play. A floating cube and slab were the near-line rule leaving a tower's crown (7758769a) and are gone on screen (bec66b2c). Who and park: Rendering; World."
+            "Each of the three faults has a still, a cause and an owner (0b5dd7a6): the sinking feet are fixed; the crater humps are World's flatten switch; the black line is the split divider. QA marks PR-012, PR-027 and PR-048 fixed (7589777d, acba524d), for Orb to confirm in play. A floating cube and slab were the near-line rule leaving a tower's crown (7758769a) and are gone on screen (bec66b2c). Window 4 turned the flatten switch on for the crater humps (fbfdd8b7, 025bf57d); Orb has not confirmed it in play. Who and park: Rendering; World."
           ],
           [
             "A2-11",
             "The accessibility checklist and its record",
             "Accessibility",
             "done",
-            "Checklist (50b61ddf), first fixes (23d32119), captions (54bda7af); re-marked at 54bda7af (961958bf): 33 pass, 1 fail (C8), 5 missing, 9 unproven, 1 not applicable. Its record on a candidate belongs to job 15. 2 December: re-marked at 8d7dbf54, 50 rows: 38 pass, 3 fail (C8, C13, V5), 2 missing (H7, U4), 4 unproven, 3 not applicable. Legal set the friends' baseline (RL-356, 1cd3e453) and Accessibility signed C13, H7 and U4 as waiting, said before play (0e1dd995); the EP's agreement is to be recorded. C8 and V5 must be on main before a package is cut. Who and park: Accessibility."
+            "Checklist (50b61ddf), first fixes (23d32119), captions (54bda7af); re-marked at 54bda7af (961958bf): 33 pass, 1 fail (C8), 5 missing, 9 unproven, 1 not applicable. Its record on a candidate belongs to job 15. 2 December: re-marked at 8d7dbf54, 50 rows: 38 pass, 3 fail (C8, C13, V5), 2 missing (H7, U4), 4 unproven, 3 not applicable. Legal set the friends' baseline (RL-356, 1cd3e453) and Accessibility signed C13, H7 and U4 as waiting, said before play (0e1dd995); the EP's agreement is to be recorded. C8 and V5 must be on main before a package is cut. Window 4 landed the C8 and V5 fixes (dbf09499, 0949300a). The checklist has not been re-marked since, so the counts above are still the record. Who and park: Accessibility."
           ],
           [
             "A2-12",
@@ -899,14 +916,14 @@
             "Wind and the flee rules",
             "Simulation, Game Design",
             "landed, switched off",
-            "runners and the brink (31e7813d), wind for fleeing (23f4848b), the computer hunting a rival on the brink (f7444032, golden window 3). Window 4 and the brink-close (c56abd2f, window 5) are running."
+            "runners and the brink (31e7813d), wind for fleeing (23f4848b), the computer hunting a rival on the brink (f7444032, golden window 3). Window 4 and the brink-close landed (913f3587; f0277833, bc272b9a, ae635612)."
           ],
           [
             "Brief 6",
             "The beam as a stream of segments",
             "Simulation, Encounter",
-            "part landed, switched off",
-            "the beam as a bending stream and its carving (23aa0098, f8b0c756 records)."
+            "landed, switched off",
+            "the beam as a bending stream and its carving (23aa0098, f8b0c756 records); the stream joins the beam trial by default (b571893c, window 4)."
           ],
           [
             "GB-011",
@@ -1138,6 +1155,11 @@
       "2 Dec",
       "One-press report zip; testers' package refuses extra files; sound proof on both programs; tester sheet lines; accessibility re-mark; LAN card plan and words",
       "c0a81982, e9c6db34, e5826cd8, 1fc02300, 022439dd, 8d7dbf54, 874933b5"
+    ],
+    [
+      "2 Dec",
+      "Window 4: building turns and far streets; C8 and V5; report zip; restart check; package refuses extra files; LAN steps; gravity well and spell fade; beam stream; brink-close; crater flatten",
+      "913f3587, f92de631, dbf09499, 0949300a, 9454fe81, 0ab6d5e8, 5ca0debd, 5667569b, b571893c, fbfdd8b7"
     ]
   ],
   "history": [

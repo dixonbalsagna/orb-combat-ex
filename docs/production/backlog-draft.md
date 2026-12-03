@@ -126,7 +126,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-UI-03 † | A2 | rendering-techart | S | major | landed |  | (see the full table) |
 | A-UI-07 | A2 | ui-ux | S | major | landed |  | The feedback panel cannot be worked with a pad: a pad's only actions there are B or Start to close, so tags,… |
 | A-UI-10 | A2 | ui-ux | S | major | reported |  | Settings and remapped controls surviving a restart has never been tested across a real restart on Windows or… |
-| A-AI-07 | A3 | encounter-systems | S | major | not started |  | No standing check proves the computer uses only inputs a player has: on main its signature is still the old B… |
+| A-AI-07 | A3 | encounter-systems | S | major | reported |  | No standing check proves the computer uses only inputs a player has: on main its signature is still the old B… |
 | A-CAMERA-05 | A3 | camera | M | major | not started |  | The rig has no input naming this PC's player: the large pane goes to the one fighter of slots 0 and 1 with no… |
 | A-COMBAT-01 | A3 | encounter-systems | L | blocker | not started |  | Beam option A is not built: a beam is still an exchange that always reaches its target and is decided by a… |
 | A-COMBAT-02 | A3 | encounter-systems | L | blocker | not started |  | Signatures are not on Orb's inputs: RT + RB + a right-stick flick and RT + a flick cannot be pressed (the… |
@@ -140,12 +140,12 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-ENERGY-10 | A3 | simulation-engine | S | minor | not started |  | A new kind of meter cannot be added as data: the loader accepts only the two backburnered meter names. |
 | A-LEGAL-04 | A3 | legal-ip | M | major | not started |  | No ruling or package covers an outside tester playing the LAN modes: the locked package refuses any network… |
 | A-MODES-04 | A3 | netcode-online | L | blocker | not started |  | LAN play is not part of the game a tester would get: it reaches the game only through text patches the LAN… |
-| A-MODES-05 | A3 | netcode-online | M | blocker | not started |  | A LAN match cannot be rematched or left to a menu: the program plays one match and tells both players to… |
+| A-MODES-05 | A3 | netcode-online | M | blocker | reported |  | A LAN match cannot be rematched or left to a menu: the program plays one match and tells both players to… |
 | A-MODES-10 | A3 | netcode-online | M | major | not started |  | Every LAN match is the same match: the seed, the planet and the fighters are constants in the LAN code, so… |
 | A-NET-01 | A3 | netcode-online | S | major | not started |  | No LAN match on the played build (6a30b4c9) has a record from two real PCs: its only LAN records are nine… |
-| A-NET-02 | A3 | netcode-online | L | major | not started |  | An outside tester could not set up LAN without help: the folder is built on the hosting PC with that PC's… |
+| A-NET-02 | A3 | netcode-online | L | major | reported |  | An outside tester could not set up LAN without help: the folder is built on the hosting PC with that PC's… |
 | A-NET-03 | A3 | netcode-online | S | major | not started | CD-10 | A PC that falls silent is declared gone after 8 seconds, not the 5 seconds X-08 proposes, and no pulled-cable… |
-| A-NET-04 | A3 | netcode-online | S | major | not started |  | Every LAN status except a dropped PC (waiting, could not connect, could not start, out of step, match over)… |
+| A-NET-04 | A3 | netcode-online | S | major | reported |  | Every LAN status except a dropped PC (waiting, could not connect, could not start, out of step, match over)… |
 | A-PERF-02 | A3 | netcode-online | M | blocker | not started |  | LAN play has no Linux build path: the LAN kit exports the Windows preset only, the Linux preset excludes the… |
 | A-RENDER-13 | A3 | vfx | S | minor | not started |  | The zip and press effects draw marks on and round the fighters (a charge ring, a diamond, a double ring, a… |
 | A-WORLD-03 | A3 | world-environment | M | major | not started |  | Terrain step 2 (no shafts, settling, the record list) is built and parked but not on main, held because the… |
@@ -323,4 +323,4 @@ From the corrective plan: none. Every item without a closing entry, or with an o
 
 **From QA's bug list** (qa/known-bugs.md; the register's row A-QA-03 says it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09, so it is not the whole bug list). Entries: KB-001 to KB-006 (the pinned prototype, open as coded, no release blocked) and GB-001 to GB-009. Not closed: GB-003 camera jolt on a knock-away (with Camera), GB-004 a design call, GB-005 mountain tumbles (with World), GB-007 rocks round a fast fighter (not reproduced), GB-009 the blaster's balance. Fixed but not re-verified in play: GB-002, GB-006. None has a register row; they are listed apart until QA's rows A-QA-03 and A-QA-07 re-read the list against the played build.
 
-**From the parked folders** (docs/*/pending, file counts read 2026-12-02): accessibility 5, animation 37, architecture 45, art 6, audio 81, camera 231, combat 165, controls 57, director 191, legal 1, marketing 1, narrative 20, net 16, perf 0, qa 5, rendering 149, sim 8, tools 203, ui 27, vfx 77, world 68 (1393 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
+**From the parked folders** (docs/*/pending, file counts read 2026-12-02): accessibility 5, animation 45, architecture 45, art 6, audio 81, camera 233, combat 165, controls 57, director 193, legal 1, marketing 1, narrative 20, net 16, perf 0, qa 8, rendering 152, sim 13, tools 205, ui 31, vfx 79, world 72 (1428 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
