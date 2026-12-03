@@ -247691,6 +247691,80 @@
       "expect": null
     },
     {
+      "id": "director-ai-brinkhunt-close-ok",
+      "schema": "director-ai.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/ai.json",
+          "set": {
+            "/levels/easy/brinkHunt": {"press": 2.4, "urge": 5.5, "close": 0.1}
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "director-ai-brinkhunt-close-zero-ok",
+      "schema": "director-ai.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/ai.json",
+          "set": {
+            "/levels/easy/brinkHunt": {"press": 2.4, "urge": 5.5, "close": 0}
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "director-ai-brinkhunt-close-above-one",
+      "schema": "director-ai.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/ai.json",
+          "set": {
+            "/levels/easy/brinkHunt": {"press": 2.4, "urge": 5.5, "close": 1.1}
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/levels/easy/brinkHunt/close"
+      }
+    },
+    {
+      "id": "director-ai-brinkhunt-close-negative",
+      "schema": "director-ai.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/ai.json",
+          "set": {
+            "/levels/easy/brinkHunt": {"press": 2.4, "urge": 5.5, "close": -0.1}
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/levels/easy/brinkHunt/close"
+      }
+    },
+    {
+      "id": "director-ai-brinkhunt-close-wrong-type",
+      "schema": "director-ai.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/ai.json",
+          "set": {
+            "/levels/easy/brinkHunt": {"press": 2.4, "urge": 5.5, "close": "0.1"}
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/levels/easy/brinkHunt/close"
+      }
+    },
+    {
       "id": "director-interrupts-brawlr2-runby-required",
       "schema": "director-interrupts.schema.json",
       "mutate": [
