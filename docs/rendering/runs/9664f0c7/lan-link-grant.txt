@@ -1,0 +1,21 @@
+# Rendering's review of Netcode's grant-rendering-lan-link.patch (3bf4eefc; render/core/main.gd +62, sim_host.gd +9). Rendering, 2026-12-03. ACCEPTED.
+# Tree: main 9664f0c7 + UI's beam-alert-split (d9f3ae14), h7-split-words (2bb5898e), lan-cards (43174423) and Netcode's lan-link (59c5e90f), in that order
+# (BEFORE); + the grant (AFTER). Scratch git archive; each applies cleanly in that order.
+
+## Read
+# - No net class is named in code. The link is loaded by its path (const LAN_LINK "res://net/lan_link.gd", load(...).new(self)); lan_link and SimHost.lan
+#   are untyped and every call on them is dynamic. "NetLan" appears only in a comment.
+# - Inert with lan_play off. lan_play is not in ui/data/features.json, and UiData.feature() reads a missing key as false; nothing else sets it.
+#   - _ready: the link is made only with lan_play on, not web, the file present and not a tool's own scene (not manual).
+#   - frame(): polls only a link that exists.
+#   - SimHost.advance: idle()/view() only with a NetLan.
+#   - SimHost.tick: (lan.tick(...) if lan != null else SimCore.step(S, inputs)), so lan.hubSlot is never read when lan is null.
+#   - toggle_ai: returns early only with a NetLan.
+#   - lan_match, lan_start, lan_building, lan_reduced, lan_end are new and called only by the link.
+
+## Run
+# - Pixels, the grant's BEFORE and AFTER web exports, Tools' capture-web, 960x540: the ai scene seed 9 (ticks 201-300) and the clash (101-180), Reduce
+#   flashing on and off: 0 pixels differ in all 360 frames. (On the web the link can't load at all; this covers the per-tick branches.)
+# - The render-gate set on AFTER (docs/ep/gate/render-gates.sh's 25 runs one at a time, a fresh data folder, below-normal priority), then VFX's
+#   effects_check and validate: all exit 0; 0 shader or script errors. The gates run the desktop path, where the not-web guard holds and lan_play
+#   is off.
