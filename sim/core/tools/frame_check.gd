@@ -99,7 +99,9 @@ func _frameMath() -> void:
 			same += 1
 		worst = maxf(worst, d)
 	print("frame: the read against the laid strip: %d of %d the same, worst %.1f" % [same, n, worst])
-	ok(float(same) / float(n) > 0.7, "frame: most columns are the laid strip's (%d of %d)" % [same, n])
+	# most: more than half. The places and the rivers edit the read by design, so the share moves with them (it was over 0.7 until window 4's
+	# far streets, whose re-laid far towns took it from 486 to 470 of 686); a frame that misread the line would leave few columns the same
+	ok(float(same) / float(n) > 0.5, "frame: most columns are the laid strip's (%d of %d)" % [same, n])
 	var x: float = S.fighters[0].x
 	var before: float = WorldTerrain.groundY(S, x)
 	SimField.far()
