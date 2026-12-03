@@ -1,0 +1,24 @@
+# Follow-up to s473-look-gate.txt: Encounter's snap-escape-chase (an escape miss carries the attacker on), the same-match pair (Rendering, 2026-12-03).
+# BEFORE: my s473 tree (well on), as in the look gate. AFTER: the same + docs/director/pending/snap-escape-chase/ (grant-tools-escape-carry.patch 1fd9e975,
+# then snap-escape-chase.patch 0cd1abc8). The scratch scene snapmiss (s473-look-gate.txt): player two flees flat out with the sprint held; player one's
+# stick goes to rest at tick 150 and his light tap ends at 158, so his stick is AT REST by the miss and nothing he holds is input.
+# capture-web 960x540, ticks 131-250, both flash modes; side-by-side.mjs. Stills and GIFs show the fighters: scratch only.
+
+## Headless (AFTER, flash_worst's scratch print): the snap at 156, snap_miss "escape" at 167. Player one's speed: 3,733 at 170, 2,400 at 180, 1,067
+## at 190, 93 at 200, then about 0. Player two flies on at about 4,480 throughout. So the carry eases off as designed and the gap still grows.
+
+## Player one in the picture (Reduce flashing on; normal mode the same motion)
+#   tick    BEFORE (s473: the brake)                     AFTER (+ the carry)
+#   175     off the edge (marker "P1")                   in frame, carrying after the rival with a speed trail
+#   190     off; the split opening                       at the bottom-left edge, still in frame; no split yet
+#   193     off                                          half in frame at the left edge
+#   197     off                                          off (marker); the split opening
+#   204     back in the split's left pane                 off
+#   209     in the left pane                             back in the split's left pane
+#   Out of the picture: BEFORE about 25 ticks (175 to 200), AFTER about 12 (195 to 207), at the carry's end.
+
+## Reading
+# - He stays in the picture for most of the carry, but not all of it: about 0.2 s off at its end, where it was 0.4 s.
+# - 30 ticks reads right as momentum: a glide that settles, not floaty. The carry starts slower than a rival flying flat out (3,733 against 4,480)
+#   and eases to nothing, so a longer carry at this speed would only put the gap later. What's left is the split opening a little late (Camera's).
+# - Nothing looks worse: the same poses and trail as a free flight.
