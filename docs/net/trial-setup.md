@@ -43,7 +43,7 @@ With `NetBot.trial`, a bot also presses A about one tick in thirty, from a rando
 
 ## The CI rows: rollback on seed 2, desync on the seed they pick
 
-The rollback rows play seed 2 for 900 ticks (their control 600). The desync rows play 720 ticks with `--seeds=auto`: the check picks its seed and prints it ("seed pick: seed 3, ...").
+The rollback rows play seed 2 for 900 ticks (their control 600). The desync rows play 720 ticks with `--seeds=auto`: the check picks its seed and prints it ("seed pick: seed 3, ..."). It tries seeds 1 to 96 (`SEED_PICK_MAX`; 24 until s473, whose matches have fewer grabs: no seed of 1 to 24 covered the trial there, and seed 26 is the first that does, in about 76 s).
 
 **How it picks.** The first seed from 1 whose straight run, at the row's length and checkpoint spacing:
 - has a tick for every trial injection;

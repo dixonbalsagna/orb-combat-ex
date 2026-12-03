@@ -186,7 +186,7 @@ var trialOn: bool = false   # --setup=trial
 const TRIAL_INJECT: Array = ["stream", "beam_space", "ballistic", "flee_wind"]   # --setup=trial's injections
 const TRIAL_BLIND: Dictionary = {"stream": "stream-blind", "beam_space": "space-blind"}   # its negative control's digests without them, by the injection each must miss
 var trialCount: Dictionary = {}   # its events in the straight runs (NetTrial.tally)
-const SEED_PICK_MAX: int = 24   # --seeds=auto tries seeds 1 to this
+const SEED_PICK_MAX: int = 96   # --seeds=auto tries seeds 1 to this (24 until s473, whose matches have fewer grabs: no seed of 1 to 24 covered the trial)
 var aiFlags: Dictionary = {"p1": false, "p2": false}
 
 
