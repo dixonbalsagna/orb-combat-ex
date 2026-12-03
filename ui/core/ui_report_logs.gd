@@ -113,6 +113,29 @@ static func clean(text: String, names: Dictionary = {}) -> String:
 	return "\n".join(out)
 
 
+## What the scan still finds in a text: ["line N: <pattern id>"], an empty list when clean. The same patterns and names as `clean`, the engine's own banner lines left, as tools/report-scan.mjs reads a folder.
+static func findings(text: String, names: Dictionary = {}) -> PackedStringArray:
+	_load()
+	var nm: Dictionary = names if not names.is_empty() else machine_names()
+	var named: Array = []
+	for k in ["user", "pc"]:
+		var rx: RegEx = _name_rx(str(nm.get(k, "")))
+		if rx != null:
+			named.append({"id": k + "Name", "rx": rx})
+	var out := PackedStringArray()
+	var lines: PackedStringArray = text.split("\n")
+	for i in range(lines.size()):
+		var l: String = lines[i]
+		if _allow.any(func(a): return (a as RegEx).search(l) != null):
+			continue
+		for r in _rules + named:
+			var m: RegExMatch = (r["rx"] as RegEx).search(l)
+			if m != null and not ["127.0.0.1", "0.0.0.0"].has(m.get_string()):
+				out.append("line %d: %s" % [i + 1, str(r["id"])])
+				break
+	return out
+
+
 ## The last `keep` bytes of a file as text, whole lines only (a cut that lands inside a line drops that partial line), or "" when the file cannot be read.
 static func tail(path: String, keep: int) -> String:
 	var f := FileAccess.open(path, FileAccess.READ)

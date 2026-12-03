@@ -100,6 +100,7 @@ var _unplug_wait: bool = false         # the last dropped controller is back and
 var _unplug_opened: bool = false      # the drop opened the pause card (a controller coming back closes it again; a card the player opened stays until they close it)
 var _report_t: float = -100.0          # the HUD clock at the last report (one a second: a held chord or a second press must not save twice)
 var _pad_down: Dictionary = {}         # pad device -> {back, rb}: the View + RB chord
+var report_zip_fn: Callable = Callable()   # () -> Dictionary (UiReportZip.make): SAVE REPORT writes the one-press zip too. Set in _ready for a program on a screen; never headless (a tool's run) nor on the web
 var _fb_saved: String = ""             # the feedback panel's second state after SAVE REPORT: what happened
 var _report_hint_done: bool = false
 const REPORT_GAP := 1.0
@@ -326,6 +327,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(func(): _relayout())
 	UiData.ensure()
+	# The one-press report zip (docs/ui/report-zip.md): a program on a screen only. A headless run is a tool's, never a player's, and writes nothing (the report logs' rule); the web has its own download.
+	if not OS.has_feature("web") and DisplayServer.get_name() != "headless" and not report_zip_fn.is_valid():
+		report_zip_fn = func() -> Dictionary: return UiReportZip.make(UiReportLogs.REPORTS, UiReportLogs.LOGS, OS.get_executable_path().get_base_dir().path_join("saved") if report_lan else "")
 	opts.merge(UiData.option_defaults(), true)   # the options' defaults live in ui/data/options.json
 	UiLook.set_vision(str(opts["colour_vision"]))   # the preset is a per-process setting: a new HUD starts from its own option
 	UiText.size_mult = float(opts["text_size"])   # so is the text size
@@ -4048,11 +4052,15 @@ func report_now(slot: int) -> String:
 	return file
 
 
-## The panel's SAVE REPORT (a LAN build): the host saves it with the ticked tags (their ids, joined by commas) and the note, and the panel's second state says where.
+## The panel's SAVE REPORT: the host saves the match with the ticked tags (their ids, joined by commas) and the note; then, in a program on a computer, the report folder is written as one cleaned zip
+## (UiReportZip), and the panel's second state names it. A zip that could not be made (or that the scan would not pass) says so; the saved match stays where it was.
 func save_report() -> String:
 	if not lan_report_fn.is_valid():
 		return ""
 	var file: String = str(lan_report_fn.call(",".join(PackedStringArray(feedback_selected_tags())), _fb_text.text))
+	if file != "" and report_zip_fn.is_valid():
+		var z: Dictionary = report_zip_fn.call()
+		file = str(z.get("file", "")) if bool(z.get("ok", false)) else ""
 	_fb_saved = UiData.fmt("prompt.report_saved", {"file": file}) if file != "" else UiData.t("prompt.report_failed")
 	_fb_prev.text = feedback_report()
 	_fb_state = UiFeedback.STATE_COPIED

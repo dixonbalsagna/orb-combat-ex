@@ -101,6 +101,7 @@ func _run() -> void:
 	await _focus_pause_rules()
 	await _dead_row_rules()
 	_report_logs_rules()
+	await _report_zip_rules()
 	await _menus_rail_rules()
 	await _pause_clock_rules()
 	await _menus_a1_rules()
@@ -13006,6 +13007,98 @@ func _x28_rm_dir(dir: String) -> void:
 	for n in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir.path_join(n)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(dir))
+
+
+func _report_zip_rules() -> void:
+	var cfg: Dictionary = UiReportLogs.config()
+	if FileAccess.file_exists("res://tools/report-scan.json"):
+		var scan = JSON.parse_string(FileAccess.get_file_as_string("res://tools/report-scan.json"))
+		_ok(int(cfg["per_file_bytes"]) == int(scan["perFileBytes"]) and int(cfg["total_bytes"]) == int(scan["totalBytes"]) and cfg["text_extensions"] == scan["textExtensions"], "report zip: the limits and text types are tools/report-scan.json's")
+		_ok(cfg["known_files"] == scan["knownFiles"]["rx"], "report zip: the list of files it takes is tools/report-scan.json's knownFiles, word for word")
+	var base := "user://zip_test"
+	var reports: String = base + "/reports"
+	var logs: String = base + "/logs"
+	var saved: String = base + "/saved"
+	for d in [reports, logs, saved]:
+		if DirAccess.dir_exists_absolute(d):
+			_x28_rm_dir(d)
+		DirAccess.make_dir_recursive_absolute(d)
+	var bs: String = char(92)
+	var nm := {"user": "zorbo", "pc": "plinth"}
+	var put := func(path: String, text: String) -> void:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	put.call(reports + "/solo-abc12345-main-20261201-101010-report.json", JSON.stringify({"note": "from C:" + bs + "Users" + bs + "zorbo" + bs + "x on plinth, 192.168.1.9, a.b@example.test"}))
+	put.call(logs + "/godot.log", "Godot Engine v4.7.2\nopen D:" + bs + "Games" + bs + "save.dat\nhello zorbo at /home" + "/zorbo/.local\n")
+	put.call(saved + "/lan-log-old.txt", "peer 10.0.0.7 joined from PLINTH\n")
+	put.call(saved + "/holiday-photos.txt", "not a report")
+	put.call(reports + "/old.zip", "zzz")
+	put.call(reports + "/my-notes.txt", "something a person put in the folder")
+	put.call(reports + "/Log-This-Run.LOG.bak", "not a game file either")
+	var when := {"year": 2026, "month": 12, "day": 2, "hour": 3, "minute": 4, "second": 5}
+	var r: Dictionary = UiReportZip.make(reports, logs, saved, nm, when)
+	var names := PackedStringArray()
+	var all := ""
+	var reader := ZIPReader.new()
+	if bool(r["ok"]) and reader.open(reports + "/" + str(r["file"])) == OK:
+		for n in reader.get_files():
+			if n.ends_with("/"):
+				continue   # the folder's own entry
+			names.append(n)
+			all += reader.read_file(n).get_string_from_utf8() + "\n"
+		reader.close()
+	_ok(bool(r["ok"]) and str(r["file"]) == "orb-report-20261202-030405.zip" and names.size() == 4 and names.has("report/README.txt") and names.has("report/log-this-run.log") and names.has("report/solo-abc12345-main-20261201-101010-report.json") and names.has("report/lan-log-old.txt"),
+		"report zip: one zip with the note, the log, the saved match and the LAN log; only files the game names, no older zip, nothing a person put there (%s %s)" % [str(names), str(r["findings"])])
+	var leaked := PackedStringArray()
+	for bad in ["zorbo", "plinth", "PLINTH", "192.168", "10.0.0.7", "example.test", "Games"]:
+		if all.contains(bad):
+			leaked.append(bad)
+	_ok(leaked.is_empty() and all.contains("<user>") and all.contains("<path>") and all.contains("<removed>") and all.contains("Nothing in it was sent anywhere.") and all.contains("Not everything private can be caught for certain, so look through the files before you send them."), "report zip: no account or PC name, address, email or drive path is left inside, and the note says to look before sending (%s)" % str(leaked))
+	# A name the cleaner cannot take out of a file name is caught by the scan: no zip.
+	put.call(reports + "/lan-log-zorbo.txt", "x")
+	var r2: Dictionary = UiReportZip.make(reports, logs, "", nm, when)
+	var leaked_name := false
+	if bool(r2["ok"]) and reader.open(reports + "/" + str(r2["file"])) == OK:
+		for n in reader.get_files():
+			leaked_name = leaked_name or n.contains("zorbo")
+		reader.close()
+	_ok(not leaked_name and (bool(r2["ok"]) or not (r2["findings"] as PackedStringArray).is_empty()), "report zip: the account name in a file's name never reaches the zip (cleaned out of the name, or no zip)")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(reports + "/lan-log-zorbo.txt"))
+	_ok(FileAccess.get_file_as_string(logs + "/godot.log").contains("zorbo") and FileAccess.get_file_as_string(saved + "/lan-log-old.txt").contains("10.0.0.7"), "report zip: the originals are not changed")
+	_ok(UiReportLogs.findings("at C:" + bs + "Users" + bs + "zorbo" + bs + "x", nm).size() == 1 and UiReportLogs.findings("ip 127.0.0.1 ok", nm).is_empty() and UiReportLogs.findings("clean <user> <path>", nm).is_empty(), "report zip: the scan finds what is left and passes what is cleaned")
+	# The limits: a long log keeps its end, an over-large match file is left out and named, and the whole stays under the total.
+	var long_log := "first line\n" + "x".repeat(3000) + "\nlast line\n"
+	var items: Array = [{"name": "a.log", "text": long_log, "mtime": 1}, {"name": "big.json", "text": "y".repeat(3000), "mtime": 9}, {"name": "b.json", "text": "z".repeat(900), "mtime": 8}, {"name": "c.json", "text": "w".repeat(2500) , "mtime": 7}, {"name": "b.json", "text": "v".repeat(10), "mtime": 2}]
+	var c: Dictionary = UiReportZip.choose(items, 2600, UiReportZip.README_ROOM + 3000)
+	var kept := PackedStringArray()
+	for k in c["keep"]:
+		kept.append(str(k["name"]))
+	var lefts: PackedStringArray = c["left"]
+	_ok(Array(kept) == ["a.log", "b.json", "b-2.json"] and str((c["keep"][0] as Dictionary)["text"]).begins_with("[the start") and str((c["keep"][0] as Dictionary)["text"]).ends_with("last line\n") and lefts.size() == 2 and lefts[0].begins_with("big.json: over") and lefts[1].begins_with("c.json: the report was full"),
+		"report zip: logs first and cut to their end, newest next, the over-large and the overflow left out and named, same names numbered (%s %s)" % [str(kept), str(lefts)])
+	for d in [saved, logs, reports]:
+		_x28_rm_dir(d)
+	# The press: SAVE REPORT names the zip; a zip that fails says so; with no zip step (headless, web) it names the saved match as before.
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	_ok(not hud.report_zip_fn.is_valid(), "report zip: a headless run has no zip step of its own")
+	hud.lan_report_fn = func(_t: String, _n: String) -> String: return "report-1.json"
+	hud.show_feedback("pause")
+	hud.save_report()
+	var plain: String = hud._fb_saved
+	hud.report_zip_fn = func() -> Dictionary: return {"ok": true, "file": "orb-report-x.zip"}
+	var got: String = hud.save_report()
+	var zipped: String = hud._fb_saved
+	hud.report_zip_fn = func() -> Dictionary: return {"ok": false}
+	var got2: String = hud.save_report()
+	_ok(plain == UiData.fmt("prompt.report_saved", {"file": "report-1.json"}) and got == "orb-report-x.zip" and zipped == UiData.fmt("prompt.report_saved", {"file": "orb-report-x.zip"}) and got2 == "" and hud._fb_saved == UiData.t("prompt.report_failed"),
+		"report zip (hud): SAVE REPORT names the zip it wrote, and says it could not when it could not (%s | %s)" % [zipped, hud._fb_saved])
+	hud.queue_free()
+	await process_frame
 
 
 func _report_logs_rules() -> void:

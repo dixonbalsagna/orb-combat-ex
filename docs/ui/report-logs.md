@@ -55,3 +55,7 @@ The engine's own banner lines (`Godot Engine v...`, `Vulkan ...`, `OpenGL ES ...
 
 - A hang leaves no reason line in a log (Tools' note); nothing here changes that. The marker only says that the run did not end properly.
 - No words for the player: the game does not say "the last run did not close properly" anywhere yet. If Orb wants it said, it is a line on the first screen or the pause card, and Orb sees the words first.
+
+## The one-press zip (2026-12-02)
+
+SAVE REPORT on a program on a computer also writes this folder as one cleaned zip; see `docs/ui/report-zip.md`.

@@ -10,6 +10,10 @@
     "user": "<user>",
     "pc": "<removed>"
   },
+  "per_file_bytes": 4194304,
+  "total_bytes": 9437184,
+  "text_extensions": [".json", ".txt", ".log", ".md", ".csv"],
+  "known_files": ["^(?:lan|solo)-(?:[0-9a-f]{7,8}|unknown|dev)-(?:main|old)-\\d{8}-\\d{6}-(?:over|pause|quit|report|save|test)(?:-\\d+)?\\.json$", "^lan-log-[A-Za-z0-9_-]+\\.txt$", "^orb-first-play-\\d{8}-\\d{4}\\.json$", "^log-(?:this|last)-run\\.log$"],
   "patterns": [
     {
       "id": "windowsUserFolder",
