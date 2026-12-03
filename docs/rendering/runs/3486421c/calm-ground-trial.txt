@@ -1,0 +1,46 @@
+# Calmer ground bands and skyline under Reduce flashing, a trial for Orb (Rendering, 2026-12-03; the EP's brief from Tools' docs/tools/g4-plan.md "F: what's left").
+# Park docs/rendering/pending/calm-ground-trial/ (calm-ground-trial.patch, 128 lines, sha1 51baed3c; render/core look.gd, main.gd, planet_view.gd and
+# render/shaders/terrain.gdshaderinc). Built on main 3486421c (render, sim and data identical to 42af4e01).
+
+## The trial (off by default; the page word calmground turns it on, local builds only). Under Reduce flashing (PaneWorld.flash_calm), terrain.gdshaderinc:
+#   1. the bands (RenderLook.CALM_GROUND 0.85, 0.5, 0): lit and shade facets halfway to the mid tone; the rock's five steps and the three depth steps
+#      continuous; strata lines 0.85 instead of 0.62 (my parked calm-tones arm A, re-cut for today's ground);
+#   2. the value range (RenderLook.CALM_GROUND_RANGE 0.4, 0.28): after the world's light, a ground pixel keeps 40% of its distance in relative luminance
+#      from a reference of 0.28 under the same light; hue kept.
+# Versions read: t1 = part 1 alone (range 1); t3 = range 0.6; t2 = range 0.4 (the park).
+# The ground's colours are Art's (data/art/biomes.json through render/core/biome_look.gd); World's data has none, so no World grant.
+
+## Same match, BEFORE main 3486421c | AFTER the trial (calmground), Reduce flashing on. Tools' tools/flash/run-pixels.mjs --clip <id> --skip <s> --ticks <t>
+## --sizes 960x540,1024x768 --all-readings --jobs 1 --keep (page words planet=7 meteor=loud tiles=1), one capture at a time, below normal priority.
+## Each reading: primary / 15% lower / 2 s memory, at tick (frame n is tick skip + n).
+#   window                         reading       main 3486421c     t1 bands only     t3 range 0.6      t2 range 0.4 (park)
+#   rushcity skip 570, 300 ticks   960 s1        2.5/3/2 @124      2/2/2 @251        2.5/2.5/2 @62     2/3/0.5 @62
+#                                  960 s2        2.5/3/2 @124      2.5/3/2 @141      2.5/2.5/2 @62     1/1/0.5 @62
+#                                  1024 s1       3/4/2 @62         4/4/1 @155        4/4/4 @63         4/4/1 @63
+#                                  1024 s2       4/4/2 @62         3.5/3.5/1 @63     3.5/4/3 @123      3/3/1 @63
+#   rushcity skip 880, 140 ticks   960 s1        2.5/3/1 @76       2/1.5/1 @71       3/3/1 @73         1/1/0.5 @84
+#                                  960 s2        3/3/1 @70         2/1.5/1 @71       3/3/1 @72         1/1.5/0.5 @84
+#                                  1024 s1       2/2/0.5 @68       2/2/0.5 @69       2.5/2.5/0.5 @73   1/1/0.5 @81
+#                                  1024 s2       3/3/0.5 @68       2/2/0.5 @69       2.5/2.5/0.5 @73   1/1/0.5 @81
+#   ai-9 skip 600, 120 ticks       960 s1        3.5/3.5/- @63     3.5/3.5/- @64     1.5/1.5/- @64     1.5/1.5/- @64
+#                                  960 s2        3.5/3.5/- @63     3.5/3.5/- @64     1.5/1.5/- @64     1.5/1.5/- @64
+#                                  1024 s1       4.5/4.5/- @63     3.5/3.5/- @63     2.5/2.5/- @64     2.5/2.5/- @64
+#                                  1024 s2       4.5/4.5/- @63     3.5/3.5/- @63     2.5/2.5/- @64     2.5/2.5/- @64
+# Worst: rushcity 570 FAIL in every version (4 at 1024); rushcity 880 over 3 -> t1 PASS 2, t3 over 3, t2 PASS 1; ai-9 FAIL 4.5 -> t1 FAIL 3.5, t3 and t2 PASS 2.5.
+# Main reads as Camera's main (docs/camera/pending/reduced-flight-frame/runs/g4-pairs-both-sizes.txt: r570 4 at 1024, r880 3, a9 4.5).
+
+## What is left in rushcity 570 at 1024x768 (stills, frames 62-63 and 155): a ridge of pale village houses against the navy sky, and the split's divider
+## sweeping across sand, hill and sky. Neither is ground. (Camera's option 0 passes this window at 2; not read together with the trial.)
+## t3 against t1 on rushcity 880: the range at 0.6 leaves edges that main had well over the analyser's 0.10 step right at it, so the count rises.
+
+## Identity (Tools' capture-web, rushcity skip 880, 140 ticks, 960x540):
+#   the trial build with the switch off against main, Reduce flashing on: 140 frames, 0 differ.
+#   the switch on, Reduce flashing off (normal mode), against main: 140 frames, 0 differ.
+
+## Gates on main 3486421c + the patch (the switch off, as it ships): docs/ep/gate/render-gates.sh's 25 runs one at a time with a fresh data folder,
+## below-normal priority, then VFX's effects_check and validate:
+#   all 24 render checks (seam_sweep to dev_keys_check, feet_check three ways, determinism two), effects_check and validate exit 0; 0 shader or script errors.
+
+## Pictures: ../../pending/calm-ground-trial/img/ground-main-vs-trial.png (main | t2, crops with no fighters: rushcity 880 frame 100, rushcity 570 frame 62,
+## ai-9 600 frame 100, at 1024x768). The side-by-side stills and GIFs of the three windows (tools/flash/side-by-side.mjs, main against t1 and t2) show
+## the fighters and stay in scratch.
