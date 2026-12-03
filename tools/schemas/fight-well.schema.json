@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/fight-well",
+  "title": "fight-well (schema \"fight.well/1\")",
+  "description": "data/fight/well.json: the switch and numbers of the gravity well (sim/core/well.gd; the spec is docs/design/gravity-well-reading.md, the hooks docs/sim/well-api.md). Policy: closed; a key starting with _ is a comment.",
+  "type": "object",
+  "required": ["schema", "enabled", "size", "zones", "draw", "snap"],
+  "properties": {
+    "schema": { "const": "fight.well/1" },
+    "enabled": { "type": "boolean" },
+    "size": {
+      "type": "object",
+      "required": ["baseBh", "tierStep", "heft", "chargeGrow", "chargeRiseTicks", "chargeFallTicks", "minBh", "maxBh"],
+      "properties": {
+        "baseBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+        "tierStep": { "type": "number", "minimum": 0, "maximum": 2 },
+        "heft": {
+          "type": "object",
+          "required": ["base", "formStep"],
+          "properties": {
+            "base": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
+            "formStep": { "type": "number", "minimum": 0, "maximum": 1000 }
+          },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
+        "chargeGrow": { "type": "number", "minimum": 0, "maximum": 2 },
+        "chargeRiseTicks": { "type": "integer", "minimum": 1, "maximum": 600 },
+        "chargeFallTicks": { "type": "integer", "minimum": 1, "maximum": 600 },
+        "minBh": { "type": "number", "minimum": 0, "maximum": 100 },
+        "maxBh": { "type": "number", "minimum": 0, "maximum": 100 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "zones": {
+      "type": "object",
+      "required": ["edgeBh", "hysteresisBh", "either"],
+      "properties": {
+        "edgeBh": { "type": "number", "minimum": 0, "maximum": 50 },
+        "hysteresisBh": { "type": "number", "minimum": 0, "maximum": 10 },
+        "either": { "type": "boolean" }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "draw": {
+      "type": "object",
+      "required": ["mode", "cap", "fullAt", "quietTicks", "stopBh", "stopEaseBh", "awayDead", "awayShare"],
+      "properties": {
+        "mode": { "enum": ["off", "rest", "capped"] },
+        "cap": { "type": "number", "minimum": 0, "maximum": 1 },
+        "fullAt": { "type": "number", "minimum": 0, "exclusiveMaximum": 1 },
+        "quietTicks": { "type": "integer", "minimum": 1, "maximum": 600 },
+        "stopBh": { "type": "number", "minimum": 0, "maximum": 50 },
+        "stopEaseBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 50 },
+        "awayDead": { "type": "number", "minimum": 0, "maximum": 1 },
+        "awayShare": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "snap": {
+      "type": "object",
+      "required": ["enabled", "floorSpeed", "maxStepBh", "trackMax", "missSlackBh"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "floorSpeed": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
+        "maxStepBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 20 },
+        "trackMax": { "type": "number", "minimum": 0, "maximum": 50 },
+        "missSlackBh": { "type": "number", "minimum": 0, "maximum": 50 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    }
+  },
+  "additionalProperties": false,
+  "patternProperties": { "^_": true }
+}

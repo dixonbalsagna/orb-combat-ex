@@ -297221,6 +297221,195 @@
       }
     },
     {
+      "id": "fight-well-valid",
+      "schema": "fight-well.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/well.json",
+          "set": {
+            "/schema": "fight.well/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "fight-well-key-required-enabled",
+      "schema": "fight-well.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/well.json",
+          "del": [
+            "/enabled"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "fight-well-version",
+      "schema": "fight-well.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/well.json",
+          "set": {
+            "/schema": "fight.well/2"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "const",
+        "pointer": "/schema"
+      }
+    },
+    {
+      "id": "fight-well-type-enabled",
+      "schema": "fight-well.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/well.json",
+          "set": {
+            "/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "fight-well-draw-mode",
+      "schema": "fight-well.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/well.json",
+          "set": {
+            "/draw/mode": "always"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/draw/mode"
+      }
+    },
+    {
+      "id": "fight-well-draw-cap-range",
+      "schema": "fight-well.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/well.json",
+          "set": {
+            "/draw/cap": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/draw/cap"
+      }
+    },
+    {
+      "id": "fight-well-quiet-integer",
+      "schema": "fight-well.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/well.json",
+          "set": {
+            "/draw/quietTicks": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/draw/quietTicks"
+      }
+    },
+    {
+      "id": "fight-well-heft-base-zero",
+      "schema": "fight-well.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/well.json",
+          "set": {
+            "/size/heft/base": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/size/heft/base"
+      }
+    },
+    {
+      "id": "fight-well-heft-required",
+      "schema": "fight-well.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/well.json",
+          "del": [
+            "/size/heft/formStep"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/size/heft"
+      }
+    },
+    {
+      "id": "fight-well-unknown-key",
+      "schema": "fight-well.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/well.json",
+          "set": {
+            "/snap/outrun": true
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/snap/outrun"
+      }
+    },
+    {
+      "id": "fight-well-snap-track-negative",
+      "schema": "fight-well.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/well.json",
+          "set": {
+            "/snap/trackMax": -1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/snap/trackMax"
+      }
+    },
+    {
+      "id": "fight-well-snap-miss-required",
+      "schema": "fight-well.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/well.json",
+          "del": [
+            "/snap/missSlackBh"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/snap"
+      }
+    },
+    {
       "id": "fight-vitals-valid",
       "schema": "fight-vitals.schema.json",
       "mutate": [

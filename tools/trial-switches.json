@@ -83,6 +83,15 @@
       "from": false,
       "to": true,
       "needs": ["beam_trial"]
+    },
+    {
+      "id": "well",
+      "what": "the gravity well (Orb's own mechanic; docs/design/gravity-well-reading.md): each fighter has a well around him, 12.5 body heights at base, bigger with his tier, his form and while he charges, with an edge band past it; two fighters who let go of their sticks inside a well drift slowly together (at most a quarter of flying speed, never closer than 2.5 body heights, and never after a knock-back until they move again). The snap that pulls a press in is Encounter's, on top, and isn't in yet",
+      "owner": "Simulation (sim/core/well.gd; the snap: Encounter)",
+      "file": "data/fight/well.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
     }
   ]
 }

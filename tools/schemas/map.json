@@ -788,6 +788,10 @@
       "schema": "fight-kick.schema.json"
     },
     {
+      "match": "data/fight/well.json",
+      "schema": "fight-well.schema.json"
+    },
+    {
       "match": "data/fight/power.json",
       "schema": "fight-power.schema.json"
     },

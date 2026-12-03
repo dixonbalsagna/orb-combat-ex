@@ -1,0 +1,61 @@
+{
+  "schema": "fight.well/1",
+  "enabled": false,
+  "_enabled": "the gravity well (Orb's mechanic, 2026-11-08; the spec is docs/design/gravity-well-reading.md). Off on main, on in Orb's build (tools/trial-switches.json row well). A setup's \"well\" overrides it for a match. Off, nothing runs and nothing is hashed. Read by sim/core/well.gd (SimWell); the snap's numbers are Encounter's to read (docs/sim/well-api.md)",
+  "size": {
+    "baseBh": 12.5,
+    "_baseBh": "a tier 1 well's radius at base heft, in body heights (75 units): today's middle band's edge (bands.midBh)",
+    "tierStep": 0.1,
+    "_tierStep": "each tier past the first adds this share (Game Design's call 1)",
+    "heft": {
+      "base": 100,
+      "formStep": 25,
+      "_base": "heft is the physics packet's weight, 100 at base. It isn't on a fighter yet, so a fighter's heft is base plus formStep for each form step he has taken (forms on). The well grows as the square root of heft / base (Game Design's exponent 0.5): 100, 125, 150, 175 give 12.5, 14.0, 15.3, 16.5 bh at tier 1"
+    },
+    "chargeGrow": 0.25,
+    "_chargeGrow": "a fighter at full charge swells by this share (S2's ruling 5: 0.25 for the trial, 0 the lever). A charge is a power-up, a beam's gather, or one the director reports (B's hold, a strike's stages: SimWell.charged)",
+    "chargeRiseTicks": 30,
+    "chargeFallTicks": 15,
+    "_chargeRiseTicks": "the charge rises to full over chargeRiseTicks while he charges and falls over chargeFallTicks after",
+    "minBh": 4.5,
+    "maxBh": 20,
+    "_maxBh": "the radius is held between minBh (the brawl's breakBh) and maxBh (today's BOOST_NEAR, 1,500 units)"
+  },
+  "zones": {
+    "edgeBh": 3,
+    "_edgeBh": "the edge band past a well, where a tap still snaps in: no cliff",
+    "hysteresisBh": 0.5,
+    "_hysteresisBh": "a zone's edge is crossed only half this beyond it, so the zone doesn't flicker on an edge (as the bands do)",
+    "either": false,
+    "_either": "the second reading of Orb's 13 November answer: either of you inside the other's well and you both fight close"
+  },
+  "draw": {
+    "mode": "rest",
+    "_mode": "the trial's three arms. \"rest\" (S2's ruling 2, the default): only in silence, stick at rest and hands off, and never after a knock-back until the fighter's own next input. \"capped\" (Game Design's comparison arm): always, halved on a fighter holding away. \"off\" (Research's third arm, draw 0). A setup's \"wellDraw\" picks the arm for a match",
+    "cap": 0.25,
+    "_cap": "the most it moves a fighter, as a share of his plain flying speed (about 107 a second at base)",
+    "fullAt": 0.5,
+    "_fullAt": "nothing at the well's edge, full by this share of its radius",
+    "quietTicks": 12,
+    "_quietTicks": "\"rest\": it fades in over this many ticks of silence",
+    "stopBh": 2.5,
+    "stopEaseBh": 1,
+    "_stopBh": "it eases out over the last stopEaseBh before stopBh (where an approach ends) and never pushes into the rival",
+    "awayDead": 0.3,
+    "awayShare": 0.5,
+    "_awayDead": "\"capped\": a stick held beyond awayDead whose part away from the rival is at least awayShare of it is holding away (60 degrees)"
+  },
+  "snap": {
+    "_snap": "the snap's numbers, Encounter's to read (docs/director/snap-rules-spec.md; docs/sim/well-api.md). The core reads none of them",
+    "enabled": true,
+    "_enabled": "a press inside the rival's well or on its edge snaps in (only with the well on)",
+    "floorSpeed": 4000,
+    "_floorSpeed": "S2's ruling 1: the snap flies at the faster of today's lunge (4,000) and flat out for his level (SimPower.flatFor)",
+    "maxStepBh": 3,
+    "_maxStepBh": "never more than 3 body heights a tick (the creative rulebook's m02)",
+    "trackMax": 1.5,
+    "_trackMax": "body heights. Research's question 1 (Game Design, golden): the snap follows at most this much of his movement over its flight; a dodge or LT during it commits it",
+    "missSlackBh": 0.5,
+    "_missSlackBh": "Game Design (golden): at the engage, a rival further than engageBh plus this from the attacker is a missed snap, with no exchange"
+  }
+}
