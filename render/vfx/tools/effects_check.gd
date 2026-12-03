@@ -238,6 +238,7 @@ func _run() -> void:
 	_shared_register()
 	_crater_refused()
 	_look_l3()
+	_spark_reach()
 	_beam_trial()
 	_ghost_from_parts()
 	_clash_wave()
@@ -8053,6 +8054,54 @@ func _beam_trial() -> void:
 	SimCore.dispose(S)
 
 ## L3, the one-aura trial (docs/vfx/look-l3.md): the switch, the tolerant loader, the four looks, and the game's signals on the looked aura.
+## The aura's spark search looks only at the cells a spark can reach from (energy_core.gdshaderinc, parts()). The same arithmetic here, against all nine cells, on random sparks: the brightest is the same.
+func _spark_reach() -> void:
+	print("the aura's spark search")
+	var src: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/energy_core.gdshaderinc")
+	_check(src.contains("vec2 reach = streak * abs(dir) + vec2(rad + 0.55 * err + 0.001);") and src.contains("ceil(f - vec2(0.7) - reach)") and src.contains("floor(f - vec2(0.3) + reach)"), "the shader bounds the search as this test does")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261202
+	var same: bool = true
+	var all_cells: int = 0
+	var some_cells: int = 0
+	var lit: int = 0
+	for trial in range(4000):
+		var f := Vector2(rng.randf(), rng.randf())
+		var dir := Vector2.from_angle(rng.randf() * TAU)
+		if trial % 2 == 0:
+			dir = Vector2(0.0, -1.0)      # the jump's own way
+		var streak: float = rng.randf_range(0.0, 0.8)
+		var rad: float = rng.randf_range(0.11, 0.6)
+		var err: float = 0.0 if trial % 3 == 0 else rng.randf_range(0.0, 1.0)
+		var centres: Dictionary = {}
+		for y in range(-1, 2):
+			for x in range(-1, 2):
+				# 0.3 to 0.7 into the cell, then jittered by 1.1 * err * (noise - 0.5) each way; the extremes are drawn often
+				var edge := func() -> float: return [0.0, 1.0, rng.randf()][rng.randi() % 3]
+				centres[Vector2i(x, y)] = Vector2(x, y) + Vector2(0.5, 0.5) + 0.4 * Vector2(float(edge.call()) - 0.5, float(edge.call()) - 0.5) + err * 1.1 * Vector2(float(edge.call()) - 0.5, float(edge.call()) - 0.5)
+		var value := func(c: Vector2) -> float:
+			var r: Vector2 = f - c
+			var along: float = r.dot(dir)
+			var side: float = r.dot(Vector2(-dir.y, dir.x))
+			return 1.0 - smoothstep(0.0, rad, Vector2(maxf(absf(along) - streak, 0.0), side).length())
+		var full: float = 0.0
+		for k in centres:
+			full = maxf(full, float(value.call(centres[k])))
+		var reach := Vector2(streak * absf(dir.x), streak * absf(dir.y)) + Vector2.ONE * (rad + 0.55 * err + 0.001)
+		var lo := Vector2i(maxi(int(ceilf(f.x - 0.7 - reach.x)), -1), maxi(int(ceilf(f.y - 0.7 - reach.y)), -1))
+		var hi := Vector2i(mini(int(floorf(f.x - 0.3 + reach.x)), 1), mini(int(floorf(f.y - 0.3 + reach.y)), 1))
+		var part: float = 0.0
+		for y in range(lo.y, hi.y + 1):
+			for x in range(lo.x, hi.x + 1):
+				part = maxf(part, float(value.call(centres[Vector2i(x, y)])))
+				some_cells += 1
+		all_cells += 9
+		same = same and absf(full - part) < 1.0e-6
+		lit += 1 if full > 0.0 else 0
+	_check(same and lit > 500, "on 4000 random sparks (%d lit) the bounded search finds the same brightest one as all nine cells" % lit)
+	_check(float(some_cells) < 0.75 * float(all_cells), "and looks at %.0f%% of them over this wide spread of shapes" % (100.0 * float(some_cells) / float(all_cells)))
+
+
 func _look_l3() -> void:
 	print("the look trial (L3)")
 	VfxLookProfile.reset_for_test()

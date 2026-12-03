@@ -143,10 +143,11 @@ float parts(vec2 q, vec2 off, vec2 mv, float cs, float prob, float streak, float
 	vec2 dir = length(mv) > 0.001 ? normalize(mv) : vec2(0.0, 1.0);
 	float m = 0.0;
 	hsh = 0.5;
-	// only the cells whose bodies can reach this point: the nearer two each way unless a body is long enough (or jittery enough) to reach from further
-	bool wide = streak + rad + 0.55 * err > 0.79;
-	ivec2 lo = wide ? ivec2(-uNear) : ivec2(f.x < 0.5 ? -uNear : 0, f.y < 0.5 ? -uNear : 0);
-	ivec2 hi = wide ? ivec2(uNear) : lo + ivec2(uNear);
+	// only the cells whose bodies can reach this point, each way on its own. A body's middle is 0.3 to 0.7 into its cell, jitter moves it 0.55 * err at most, and it is lit within `rad` of a streak of half length
+	// `streak` along `dir`; a cell outside this range adds nothing, so the picture is the same as looking at all nine (effects_check has the proof by trial).
+	vec2 reach = streak * abs(dir) + vec2(rad + 0.55 * err + 0.001);
+	ivec2 lo = max(ivec2(ceil(f - vec2(0.7) - reach)), ivec2(-uNear));
+	ivec2 hi = min(ivec2(floor(f - vec2(0.3) + reach)), ivec2(uNear));
 	for (int y = lo.y; y <= hi.y; y++) {
 		for (int x = lo.x; x <= hi.x; x++) {
 			vec2 o = vec2(float(x), float(y));
