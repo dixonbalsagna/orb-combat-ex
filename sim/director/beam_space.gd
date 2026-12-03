@@ -502,6 +502,9 @@ static func _clashCheck(S: SimState) -> void:
 	A.state = "locked"
 	D.state = "locked"
 	DirExchange.install(S, ex)
+	for s in range(S.fighters.size()):   # the brink chapter: who was on the brink as it began, as every exchange start marks it
+		if S.fighters[s].brink:
+			ex.startBrink |= 1 << s
 	meetMid = mid
 	DirBeam.fbStart = firedBack(A) or firedBack(D)   # fireback-draws: a trial beam fired back at a trial beam; a plain air meet keeps the full power
 	DirBeam.startClash(S, ex, "", 0.0)
