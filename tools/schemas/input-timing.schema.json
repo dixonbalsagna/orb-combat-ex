@@ -956,6 +956,10 @@
       "type": "object",
       "description": "Parked behaviours (docs/controls/brake-and-grapple.md): each is off until its owner switches it on. Optional: absent is off.",
       "properties": {
+        "fastSettle": {
+          "type": "boolean",
+          "description": "The adaptive settle (docs/controls/settle-study.md; needs rightStick and quickRead): a push already at strike.fastAt on its crossing tick is read there and then. Off."
+        },
         "airBrakeGuard": {
           "type": "boolean",
           "description": "While the host says a Simple slot's fighter is sent, Guard held sets stanceMask bit 8, the air brake's (off)."
@@ -1134,7 +1138,13 @@
         "settleQuick": {
           "type": "integer",
           "minimum": 0,
-          "description": "The settle while switches.quickRead is on (1). 0 and 1 start on the same tick: the request starts at the build after the crossing at the soonest."
+          "description": "The settle while switches.quickRead is on (1): the direction is read this many ticks after the push passes the line (0: on that tick). With switches.fastSettle, a push already at fastAt there is read at once instead."
+        },
+        "fastAt": {
+          "type": "number",
+          "minimum": 0.75,
+          "maximum": 1,
+          "description": "The adaptive settle's line (0.98; docs/controls/settle-study.md), read only with switches.fastSettle: a stick this far out or further (raw length) on the tick it passes the line, or a strike key, is read on that tick."
         },
         "preAt": {
           "type": "number",

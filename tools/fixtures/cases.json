@@ -5352,6 +5352,80 @@
       }
     },
     {
+      "id": "input-timing-fastsettle-ok",
+      "schema": "input-timing.schema.json",
+      "mutate": [
+        {
+          "file": "data/input/timing.json",
+          "set": {
+            "/switches/fastSettle": true
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "input-timing-fastsettle-type",
+      "schema": "input-timing.schema.json",
+      "mutate": [
+        {
+          "file": "data/input/timing.json",
+          "set": {
+            "/switches/fastSettle": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/switches/fastSettle"
+      }
+    },
+    {
+      "id": "input-timing-fastat-ok",
+      "schema": "input-timing.schema.json",
+      "mutate": [
+        {
+          "file": "data/input/timing.json",
+          "set": {
+            "/strike/fastAt": 0.98
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "input-timing-fastat-low",
+      "schema": "input-timing.schema.json",
+      "mutate": [
+        {
+          "file": "data/input/timing.json",
+          "set": {
+            "/strike/fastAt": 0.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/strike/fastAt"
+      }
+    },
+    {
+      "id": "input-timing-fastat-over",
+      "schema": "input-timing.schema.json",
+      "mutate": [
+        {
+          "file": "data/input/timing.json",
+          "set": {
+            "/strike/fastAt": 1.1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/strike/fastAt"
+      }
+    },
+    {
       "id": "input-timing-version",
       "schema": "input-timing.schema.json",
       "mutate": [

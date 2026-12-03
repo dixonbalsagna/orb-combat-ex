@@ -92,6 +92,15 @@
       "path": ["enabled"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "fast_settle",
+      "what": "a strike flicked all the way out is read on that very tick, as guard and dash are; a push still on its way is read one tick later, as now",
+      "owner": "Controls (Game Design's ruling, rule-of-cool-map.md)",
+      "file": "data/input/timing.json",
+      "path": ["switches", "fastSettle"],
+      "from": false,
+      "to": true
     }
   ]
 }
