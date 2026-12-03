@@ -67,7 +67,7 @@ const LAST_AT: int = BASE + 15  # S.tick of his last attack press in this brawl
 const GUT: int = BASE + 16      # bit 1: his last pick went to the gut (Legal's rule: no two blows running to the gut); bit 2: the pick before it did, for a blow that is lost before it lands
 const AI_NEXT: int = BASE + 17  # the AI: S.tick of its next choice
 const AI_LEFT: int = BASE + 18  # ... the lights left in its string; -1 after a guard: its next choice is an attack
-const AI_CLOSE: int = BASE + 19 # ... 1 while its string still has its closing heavy to weigh
+const AI_CLOSE: int = BASE + 19 # ... brink-hunt's close: 1 while its string ends with the launcher, 2 while that launcher is pressed and not yet thrown
 const AI_GUARD: int = BASE + 20 # ... S.tick its guard ends
 const AI_HOLD: int = BASE + 21  # ... the live tick until which it holds its heavy's button
 const STR_K: int = BASE + 22   # blows he has thrown in his string
@@ -823,7 +823,10 @@ static func _throw(S: SimState, f, st: int, p: int, paid: bool, arrived: bool, a
 			paid = true
 	var lcOpen: bool = _g(f, LC_UNTIL) > 0 and (o.stunTicks > 0 or S.tick <= _g(f, LC_UNTIL))   # an opening: the window around the close
 	var any: bool = anywhere()   # launch anywhere (the thirteenth round), behind its switch
-	var lau: bool = st == 2 and not paid and (lcOpen or DirRally.dazed(S, o) or (any and _linked(S, f, p))) and not (any and _bMash(f, p)) and f.ki >= float(c.launcher.ki)
+	var hc: bool = st == 2 and f.ai != null and _g(f, AI_CLOSE) == 2   # brink-hunt's close: the computer's string ends with the launcher (no reel)
+	if st == 2 and f.ai != null:
+		_s(f, AI_CLOSE, 0)
+	var lau: bool = st == 2 and not paid and (lcOpen or DirRally.dazed(S, o) or (any and _linked(S, f, p)) or hc) and not (any and _bMash(f, p)) and f.ki >= float(c.launcher.ki)
 	var safety: int = _safety(S, f, o) if (lau and any) else 0   # 1 sure, 2 hard to answer, 3 answerable
 	if st > 0 and not paid:
 		# A press he can't pay for throws the strongest blow he can pay for (brawl-second-pass.md section 8): a B becomes
@@ -4329,6 +4332,13 @@ static func _aiPick(S: SimState, ex, f, bl: Dictionary) -> int:
 	return st
 
 
+## brink-hunt's close (Game Design, wave1-balance-read.md section 7 item 4): with its rival on the brink, a keyed draw at its level's
+## brinkHunt.close says whether the string it starts ends with the launcher. 0, or no key: never, and no draw.
+static func _huntClose(S: SimState, f, o, slot: int) -> bool:
+	var cl: float = float(DirAI.huntOf(o).get("close", 0.0))
+	return cl > 0.0 and SimRng.keyed(int(S.game.seed), "brawl.huntClose", S.tick * 2 + slot) < cl
+
+
 ## The AI presses a blow of that strength, as a player does: X, Y, or B with no stance held; with 4 added, with the
 ## energy family held. Its next choice comes when the blow has had its pace. A heavy that isn't a tap is charged at
 ## its level's share: the button stays down to the flash, and it lets go within charge.aiReleaseTicks of it.
@@ -4702,6 +4712,15 @@ static func aiInput(S: SimState, f) -> void:
 		# The next blow of its string, on its cadence whatever its line is doing, as a player taps: one it cannot
 		# throw at once is held.
 		_s(f, AI_LEFT, left - 1)
+		if left == 1 and _g(f, AI_CLOSE) == 1 and f.ki >= float(c.launcher.ki):
+			# brink-hunt's close (Game Design, wave1-balance-read.md section 7 item 4): its string's last press is the launcher, tapped.
+			_s(f, AI_CLOSE, 2)
+			_s(f, AI_RIP, 0)
+			_s(f, AI_GUARD, 0)
+			if anywhere():
+				_aiAim(S, f, o, i)
+			_aiPress(S, f, i, 2, bl, true)
+			return
 		_aiPress(S, f, i, _aiPick(S, ex, f, bl), bl)
 		return
 	if _g(f, LINE) != 0:
@@ -4747,6 +4766,7 @@ static func aiInput(S: SimState, f) -> void:
 		return
 	var n: Array = bl.get("string", [3, 5])
 	_s(f, AI_LEFT, int(S.rng.range_(float(n[0]), float(n[1]) + 0.999)) - 1)
+	_s(f, AI_CLOSE, 1 if _huntClose(S, f, o, slot) else 0)
 	# Each string has its own pace, between tapGap and tapGapMax: its pace isn't one number to fall short of.
 	var gmax: int = maxi(gap, int(bl.get("tapGapMax", gap)))
 	_s(f, AI_GAP, DirPace.gap(S, o, mini(gmax, gap + int(SimRng.keyed(seed, "brawl.tapgap", S.tick * 2 + slot) * float(gmax - gap + 1))), bl))   # paceMatch: never quicker than his own pace
