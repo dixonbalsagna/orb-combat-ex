@@ -562,7 +562,7 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, s: float, o: Di
 	var stage_done := false
 	var bx: float = box.position.x if left else rect.end.x - box.size.x
 	var shift: float = bx - box.position.x
-	UiIcons.rrect(ci, Rect2(bx, box.position.y, box.size.x, box.size.y), 8.0 * s, Color(UiLook.col(UiLook.SCRIM), 0.5 * alpha), Color(UiLook.col(UiLook.EDGE), 0.25 * alpha), 1.2)
+	UiIcons.rrect(ci, Rect2(bx, box.position.y, box.size.x, box.size.y), 8.0 * s, Color(UiLook.col(UiLook.SCRIM), UiLook.SCRIM_ALPHA * alpha), Color(UiLook.col(UiLook.EDGE), 0.25 * alpha), 1.2)   # SCRIM_ALPHA, not 0.5: the legend has no outline, so INK on it holds 4.5:1 over any scene (G20 row V5)
 	for r in p["rows"]:
 		var x: float = rect.position.x + float(p["pad"]) + shift
 		if bool(r.get("held", false)):
@@ -586,7 +586,7 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, s: float, o: Di
 		var ly: float = float(r["y"]) - UiText.height(fs) * 0.5 + UiText.ascent(fs)
 		var lw: float = UiText.draw(ci, str(r["label"]), Vector2(lx, ly), fs, Color(UiLook.col(UiLook.INK), ra), -1)
 		if str(r.get("note", "")) != "":
-			UiText.draw(ci, str(r["note"]), Vector2(lx + lw + gap, ly), fs, Color(UiLook.col(UiLook.INK_DIM), maxf(ra, 0.5 * alpha)), -1)
+			UiText.draw(ci, str(r["note"]), Vector2(lx + lw + gap, ly), fs, Color(UiLook.col(UiLook.INK), maxf(ra, 0.5 * alpha)), -1)
 		# The press that did nothing: a short grey mark on this button's glyph.
 		if ack_a > 0.0 and str(r.get("cell", "")) == m.press_ack_cell and m.press_ack_kind != "":
 			var gx: float = rect.position.x + float(p["pad"]) + shift

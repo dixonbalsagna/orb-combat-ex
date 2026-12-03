@@ -106,7 +106,7 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 	var reduced: bool = bool(o.get("reduced_motion", false))
 	# A light scrim: the plate is a quiet strip on the screen's edge, not a panel (Orb: nothing in the way of the fight).
 	var shown: Rect2 = Rect2(rect.position, Vector2(rect.size.x, float(pm["ego_y"]) + float(pm["ego_h"]) + pad * 0.6)) if minimal else rect   # the rows that go leave no empty band
-	UiIcons.rrect(ci, shown, 10.0 * s, _c(UiLook.alpha(UiLook.SCRIM, 0.5)), _c(UiLook.alpha(UiLook.EDGE, 0.22)), maxf(1.0, 1.2 * s))
+	UiIcons.rrect(ci, shown, 10.0 * s, _c(UiLook.alpha(UiLook.SCRIM, UiLook.SCRIM_ALPHA)), _c(UiLook.alpha(UiLook.EDGE, 0.22)), maxf(1.0, 1.2 * s))
 	# Landscape plates are compact: the stance chip shares the name's row, and the state chips share the pips' row.
 	# Portrait plates (a narrow phone) keep separate rows.
 	var combined: bool = not bool(pm["compact"])
@@ -136,14 +136,14 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 		if bool(r1["tag_pill"]):
 			if m.ai:
 				UiIcons.rrect(ci, Rect2(tx, ry + 1.0, tw_box, rh - 2.0), 5.0 * s, _c(Color(1, 1, 1, 0.12)), _c(UiLook.alpha(UiLook.EDGE, 0.5)), 1.0)
-				UiText.draw(ci, tag, Vector2(tx + 6.0 * s, _base(ry, rh, afs)), afs, dim, -1)
+				UiText.draw(ci, tag, Vector2(tx + 6.0 * s, _base(ry, rh, afs)), afs, ink, -1)   # full ink, not dim: dim on the scrim falls under 4.5:1 over bright scenery (G20 row V5)
 			else:
 				UiIcons.rrect(ci, Rect2(tx, ry + 1.0, tw_box, rh - 2.0), 5.0 * s, _c(Color(UiLook.col(UiLook.INK), 0.92)), _c(UiLook.alpha(UiLook.INK, 1.0)), 1.0)
 				UiText.draw(ci, tag, Vector2(tx + 6.0 * s, _base(ry, rh, afs)), afs, _c(UiLook.col(UiLook.INK_DARK)), -1)
 		else:
 			# A tight plate: the tag's text with a rule under it, no pill (the bright rule is the human's, the dim one the AI's).
 			var tcol: Color = dim if m.ai else ink
-			UiText.draw(ci, tag, Vector2(tx, _base(ry, rh, afs)), afs, tcol, -1)
+			UiText.draw(ci, tag, Vector2(tx, _base(ry, rh, afs)), afs, ink, -1)
 			ci.draw_rect(Rect2(tx, ry + rh - maxf(2.0, 2.0 * s), tw_box, maxf(2.0, 2.0 * s)), tcol)
 	var brink_word_late: bool = false   # brink_read: the words did not fit beside the mark on the name's row; the pips' row says them
 	if bool(r1["brink"]):
@@ -392,7 +392,7 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 	var name_w: float = UiText.width(tname, tfs)
 	if not combined and pips_w + 12.0 * s + name_w + (sig_w + 8.0 * s if (sig_show or beam_on) else 0.0) <= inner_w:
 		var nx: float = (x0 + pips_w + 12.0 * s) if left else (x1 - pips_w - 12.0 * s)
-		UiText.draw(ci, tname, Vector2(nx, _base(ry, rh, tfs)), tfs, dim, -1 if left else 1)
+		UiText.draw(ci, tname, Vector2(nx, _base(ry, rh, tfs)), tfs, ink, -1 if left else 1)
 	if m.brink and minimal and UiData.feature("brink_read") and (not bool(r1["brink"]) or brink_word_late):
 		# The narrowest plates drop the mark from the name's row (or keep it without its words); the brink read keeps it, on the pips' row between the pips and SIGNATURE: the words if they fit, the mark alone if not.
 		var kfs: int = int(pm["fs_state"])
