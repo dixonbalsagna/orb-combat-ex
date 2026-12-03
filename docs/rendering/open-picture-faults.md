@@ -5,7 +5,7 @@ Rendering, 2026-12-01, for the EP's candidate list (X-02; Production's next-jobs
 - Rendering's findings since;
 - QA's open rows that name the picture (`qa/known-bugs.md`).
 
-Read on main 39ccf172, before window 4 lands. Window 4 changes three of these rows (box-turn, far-streets and their picture), and they will be read again on it.
+Read on main 39ccf172, before window 4 landed. Its two rows (box-turn, far-streets) were read again on main 913f3587, window 4 landed, on 2 December (`runs/913f3587/w4-reread.txt`): both are closed below.
 
 **"Blocks the candidate"** is Rendering's recommendation, not a decision. Yes means: don't hand a commit to outside testers until the fix is in. The bar is whether a tester is misled about the fight (what they hit, where they stand) or a gate fails. Looking odd isn't enough. Rows marked "not re-read" are QA's report as filed; nobody has looked again at main.
 
@@ -13,9 +13,7 @@ Read on main 39ccf172, before window 4 lands. Window 4 changes three of these ro
 
 | Fault | Seen | Cause | Owner | State on main | Blocks? |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **After a swing, a building's drawn walls and the walls the sim uses part** (about 35 units on a house, 90 on a big block at the typical 27° turn) | Rendering's probe, `runs/2b52e5a4/swing-box-parting.txt` | The sim squares each box to the current line; the picture keeps it on the planet | Simulation and World (box-turn) | The fix is parked: Simulation's `docs/architecture/pending/box-turn/` and World's `box-turn-world`, in window 4 | **Yes.** A fighter is stopped by a wall he can't see, or flies through one he can. Cut the candidate after window 4. |
 | **Dark crater bowls sliding through a narrow split pane** count in the browser safety reading (Linux run, stretch 5) | `runs/3c783a0f/stretch5-scenery.txt`, `stretch5-bowl.txt` | The bowl's dark interior under a panning pane. A tone lever bought half a step at a look cost and was dropped | Camera (the pane's motion), with Rendering | Open inside G4 | **Through G4 only.** G4 blocks on its own; this is one of its counted causes, not a separate block. |
-| **Far towns' buildings drawn inside one another** at an angle to the line | `runs/2b52e5a4/far-town-overlap.txt` | Far towns were laid along their own street, but drawn square to the line | World | Fix parked: World's `far-streets` (far towns square to the line), window 4. Its floating cube was Rendering's and is fixed (70f38921) | No. It's distant scenery and misleads nothing. |
 | **A row of humps in a crater** (PR-049) | Orb, 9 Nov; `picture-faults.md` | The sim cuts a crater without levelling it | World | Fix parked: World's `crater-flatten-on` turns the switch on in window 5, with Rendering's `cover-on-flatten` (below) | No. It looks odd but is harmless. |
 | **The split divider reads as a stray black line over empty sky** (PR-039, part) | Orb, 8 Nov; `picture-faults.md` | As designed: two panes of the same dark sky | Camera and UI | Drawn the same today. A look question for Orb | No. |
 | **Crater floors and burn cuts are broad flat dark brown** (PR-038, the rest) | QA's re-read on main 50cb39e2, 2 Dec (`docs/qa/runs/50cb39e2/crater-rows/record.md`) | As Art drew them (`docs/art/crater-look.md`); the black fill under it is gone | Rendering (QA's row), Art's look | Open: Orb to say whether it is what they saw | No. |
@@ -34,6 +32,8 @@ Read on main 39ccf172, before window 4 lands. Window 4 changes three of these ro
 
 | Fault | Closed by |
 | :--- | :--- |
+| **After a swing, a building's drawn walls and the walls the sim uses part** (was a Yes) | Window 4's box-turn (913f3587). Re-read on main: 34,311 footprints near a fighter sit within 3.6 units of their drawn place (median 0.2), against a median of 115 for the old square box. `runs/913f3587/w4-reread.txt` |
+| **Far towns' buildings drawn inside one another** | Window 4's far-streets (913f3587). Re-read on main: 0 overlapping pairs on all 15 planet and size rows, against 10,366 on 2b52e5a4. `runs/913f3587/w4-reread.txt` |
 | Fighters sinking into the ground (PR-048, PR-012, PR-027) | feet-ground 2a0cbd78 and marks-baked 6440e907; checked in the render gates |
 | Crowns of far towers floating over the line (far-streets' cube) | whole-building-near, 70f38921 |
 | A flat foreground, split craters and jagged triangles on the near ground (GB-012, GB-013, GB-014) | fore-relief, eeb227bd. The crater split is only softened; it stays open above |
@@ -43,6 +43,6 @@ Read on main 39ccf172, before window 4 lands. Window 4 changes three of these ro
 
 ## Before the reading: what still changes the picture
 
-Window 4 brings World's far-streets (far towns re-laid), and through box-turn possibly where walls meet a fighter. Window 5 brings the crater flatten. Each changes what a reading sees, so the candidate's flash readings should be taken after them, not before.
+Window 4 (far-streets, box-turn) has landed (913f3587). Window 5 brings the crater flatten, which changes what a reading sees, so the candidate's flash readings should be taken after it, not before.
 
 The crater flatten needs Rendering's `pending/cover-on-flatten/` with it or before. Without it, the tile ground never draws the levelled floor: cover floats, and a fighter standing in a levelled bowl is drawn up to about 300 units off the ground he stands on. That would be a **Yes, blocks** row. It isn't listed above because main has the switch off.

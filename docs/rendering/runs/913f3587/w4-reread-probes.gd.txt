@@ -1,0 +1,172 @@
+# Rendering's three scratch probes for runs/913f3587/w4-reread.txt (not shipped; run headless in git archives of sim, data, net and project.godot through tools/godot-run.sh).
+
+# ===== res://probe/ov_drawn2.gd
+extends SceneTree
+## Rendering scratch probe (window 4 re-read): do any buildings stand in one another AS DRAWN? planet_view draws each building's plan box
+## (b.g.x, b.g.z, b.w by b.d) square to the first frame's strip. Every pair judged with overlap_check's slack (1 unit on both axes). The pool's
+## planets at each size, touch 3, seed 12345.
+##   godot --headless --path <tree> --script res://probe/ov_drawn2.gd
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	var total: int = 0
+	for p in [7, 12, 3, 13, 17]:
+		for sz in ["small", "medium", "big"]:
+			var S := SimCore.createSim()
+			SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"planet": p, "touch": 3, "planetGen": 3, "planetSize": sz})
+			var n: int = S.buildings.size()
+			var order: Array = range(n)
+			order.sort_custom(func(i, j): return S.buildings[i].g.x < S.buildings[j].g.x)
+			var wmax: float = 0.0
+			for b in S.buildings:
+				wmax = maxf(wmax, b.w)
+			var pairs: int = 0
+			var cross: int = 0
+			var ring: int = 0
+			var worst: Array = [0.0, 0.0, ""]
+			var places: Dictionary = {}
+			for ii in range(n):
+				var a = S.buildings[order[ii]]
+				for k in range(1, n):
+					var b = S.buildings[order[(ii + k) % n]]
+					var dxs: float = SimWrap.sdx(a.g.x, b.g.x)
+					if dxs > 0.5 * (a.w + wmax) + 1.0 or (k > 1 and dxs < 0.0):
+						break
+					var ox: float = 0.5 * (a.w + b.w) - absf(dxs)
+					var oz: float = 0.5 * (a.d + b.d) - absf(a.g.z - b.g.z)
+					if ox > 1.0 and oz > 1.0:
+						pairs += 1
+						if a.g.place != b.g.place:
+							cross += 1
+						if a.idx < S.bFirst or b.idx < S.bFirst:
+							ring += 1
+						places[a.g.place] = true
+						if minf(ox, oz) > minf(float(worst[0]), float(worst[1])):
+							worst = [ox, oz, "B%d and B%d (place %d, %d)" % [a.idx, b.idx, a.g.place, b.g.place]]
+			total += pairs
+			print("OVD planet %d %s: %d buildings (%d first ring); drawn overlaps %d pairs in %d places (first ring in %d, across places %d); worst %s %.0f by %.0f" % [p, sz, n, S.bFirst, pairs, places.size(), ring, cross, worst[2], float(worst[0]), float(worst[1])])
+	print("TOTAL drawn overlapping pairs: %d" % total)
+	quit(0)
+
+# ===== res://probe/box_part2.gd
+extends SceneTree
+## Rendering scratch probe (window 4 re-read): after a swing, does the sim's footprint (SimBox's parallelogram) sit on the building as drawn?
+## Drawn: the first frame's plan box (b.g.x, b.g.z, b.w by b.d; planet_view _set_building, less a few units of _back) carried through the planet
+## (SimField.placeIn on S.frame0, then SimField.strip in the line now). Sim: (b.x, b.z) +- (w/2)(fax, faz) +- (d/2)(fbx, fbz). AI against AI, planet 7
+## medium, touch 3, seeds 101-103, to the KO or 36,000 ticks; every 60 ticks once the line has turned, the buildings within 3,500 units of a fighter by planet point (inside the swing's poseBody 4,000: always posed).
+##   godot --headless --path <tree> --script res://probe/box_part2.gd
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	var all: Array = []
+	var outl: Array = []
+	var sq: Array = []   # the control: the same corners against a box square to the strip, the sim's footprint before window 4
+	var byTurn: Dictionary = {}
+	var worst: Array = [0.0, ""]
+	for sd in [101, 102, 103]:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, sd, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "planetGen": 3})
+		var cur: Array = []
+		cur.resize(SimStage.slotCount(S))
+		var samples: int = 0
+		var t: int = 0
+		while t < 36000 and S.game.ko == null:
+			SimCore.step(S, cur)
+			t += 1
+			if t % 60 != 0 or not SimBox.lineTurned(S):
+				continue
+			samples += 1
+			var f0 = S.fighters[0]
+			var fp: Array = []
+			for f in S.fighters:
+				SimField.placeAt(S, f.x, float(f.z) if "z" in f else 0.0)
+				fp.append([SimField.ox, SimField.oy, SimField.oz])
+			var cmin: float = cos(3500.0 / SimField.R)
+			for b in S.buildings:
+				if not b.alive:
+					continue
+				var i3: int = b.idx * 3
+				var near: bool = false
+				for q in fp:
+					if S.bDir[i3] * q[0] + S.bDir[i3 + 1] * q[1] + S.bDir[i3 + 2] * q[2] >= cmin:
+						near = true
+				if not near:
+					continue
+				var turn: float = rad_to_deg(atan2(b.faz, b.fax))
+				var part: float = 0.0
+				var partSq: float = 0.0
+				for s1 in [-1.0, 1.0]:
+					for s2 in [-1.0, 1.0]:
+						SimField.placeIn(S.frame0, SimWrap.wrap(b.g.x + s1 * 0.5 * b.w), b.g.z + s2 * 0.5 * b.d)
+						SimField.strip(S, SimField.ox, SimField.oy, SimField.oz)
+						var dx: float = SimWrap.sdx(SimWrap.wrap(b.x + s1 * 0.5 * b.w * b.fax + s2 * 0.5 * b.d * b.fbx), SimField.sx)
+						var dz: float = SimField.sz - (b.z + s1 * 0.5 * b.w * b.faz + s2 * 0.5 * b.d * b.fbz)
+						part = maxf(part, sqrt(dx * dx + dz * dz))
+						var qx: float = SimWrap.sdx(SimWrap.wrap(b.x + s1 * 0.5 * b.w), SimField.sx)
+						var qz: float = SimField.sz - (b.z + s2 * 0.5 * b.d)
+						partSq = maxf(partSq, sqrt(qx * qx + qz * qz))
+				all.append(part)
+				sq.append(partSq)
+				var k: int = int(absf(turn) / 15.0)
+				if not byTurn.has(k):
+					byTurn[k] = []
+				byTurn[k].append(part)
+				if part > 20.0 and outl.size() < 12:
+					outl.append("seed %d tick %d B%d (first ring %s) turn %.1f part %.1f square %.1f" % [sd, t, b.idx, str(b.idx < S.bFirst), turn, part, partSq])
+				if part > float(worst[0]):
+					worst = [part, "seed %d tick %d building %d turn %.1f w %.0f d %.0f" % [sd, t, b.idx, turn, b.w, b.d]]
+		print("MATCH seed %d: %d ticks, %d samples after a turn" % [sd, t, samples])
+	all.sort()
+	sq.sort()
+	var n: int = all.size()
+	if n == 0:
+		print("NO SAMPLES")
+		quit(0)
+		return
+	print("FOOTPRINTS read: %d; corner parting, units: median %.3f, 95th %.3f, 99th %.3f, max %.3f" % [n, all[n / 2], all[int(n * 0.95)], all[int(n * 0.99)], all[n - 1]])
+	print("CONTROL square box (before window 4): median %.1f, 95th %.1f, max %.1f" % [sq[sq.size() / 2], sq[int(sq.size() * 0.95)], sq[sq.size() - 1]])
+	var ks: Array = byTurn.keys()
+	ks.sort()
+	for k in ks:
+		var a: Array = byTurn[k]
+		a.sort()
+		print("  turn %d-%d deg: %d reads, median %.3f, max %.3f" % [k * 15, k * 15 + 15, a.size(), a[a.size() / 2], a[a.size() - 1]])
+	print("WORST %.3f: %s" % [float(worst[0]), worst[1]])
+	for o in outl:
+		print("OUTLIER " + o)
+	quit(0)
+
+# ===== res://probe/b583.gd
+extends SceneTree
+## Rendering scratch probe: the one far-off footprint of box_part2 (seed 103, tick 20,880, B583). Each tick from 20,840 to 20,960: B583's parting
+## (sim corners against drawn corners), whether it is in the swing's pose list, the swing's state, and each fighter's planet distance to it,
+## state and speed.
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 103, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "planetGen": 3})
+	var cur: Array = []
+	cur.resize(SimStage.slotCount(S))
+	for t in range(1, 20961):
+		SimCore.step(S, cur)
+		if t < 20840:
+			continue
+		var b = S.buildings[583]
+		var part: float = 0.0
+		for s1 in [-1.0, 1.0]:
+			for s2 in [-1.0, 1.0]:
+				SimField.placeIn(S.frame0, SimWrap.wrap(b.g.x + s1 * 0.5 * b.w), b.g.z + s2 * 0.5 * b.d)
+				SimField.strip(S, SimField.ox, SimField.oy, SimField.oz)
+				var dx: float = SimWrap.sdx(SimWrap.wrap(b.x + s1 * 0.5 * b.w * b.fax + s2 * 0.5 * b.d * b.fbx), SimField.sx)
+				var dz: float = SimField.sz - (b.z + s1 * 0.5 * b.w * b.faz + s2 * 0.5 * b.d * b.fbz)
+				part = maxf(part, sqrt(dx * dx + dz * dz))
+		var inList: bool = S.bList.has(583)
+		var sw = S.swing
+		var fs: String = ""
+		for f in S.fighters:
+			SimField.placeAt(S, f.x, float(f.z) if "z" in f else 0.0)
+			var c: float = S.bDir[583 * 3] * SimField.ox + S.bDir[583 * 3 + 1] * SimField.oy + S.bDir[583 * 3 + 2] * SimField.oz
+			fs += " | %s x %.0f vx %.0f dist %.0f" % [str(f.state), f.x, f.vx, acos(clampf(c, -1.0, 1.0)) * SimField.R]
+		print("T %d part %.1f inList %s swing active %s age %d n %d restT %d pivotX %.0f b.x %.0f b.z %.0f%s" % [t, part, str(inList), str(sw.active), sw.age, sw.n, sw.restT, sw.pivotX, b.x, b.z, fs])
+	quit(0)

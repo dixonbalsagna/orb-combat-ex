@@ -1,0 +1,31 @@
+# Window 4's two picture rows re-read on main 913f3587 (Rendering, 2026-12-02 21:00-; the EP's job after window 4 landed). Geometry, as the first
+# readings were (runs/2b52e5a4/swing-box-parting.txt and far-town-overlap.txt); no stills. Probes: w4-reread-probes.gd.txt, headless, in git archives of
+# sim, data, net and project.godot, one Godot run at a time. Each with a control that shows the old fault, so a zero means something.
+
+## 1. Far towns' buildings drawn inside one another (far-streets): gone
+# ov_drawn2: every pair of buildings judged as planet_view draws them (b.g.x, b.g.z, b.w by b.d, square to the first frame's strip), with
+# overlap_check's slack (1 unit both ways); the pool's planets 7, 12, 3, 13 and 17 at each size, touch 3, seed 12345.
+#                          main 913f3587          control: the same probe on 2b52e5a4 (before window 4)
+#   pairs drawn overlapping   0 on all 15 rows       10,366 (83 to 1,666 a row); its worst on planet 7 medium is B1819 and B1820, 213 by 207,
+#                                                    as the first reading found
+# The first ring's towns were already clear; now the free places are too.
+
+## 2. After a swing, a building's drawn walls and the sim's part (box-turn): gone
+# box_part2: AI against AI, planet 7 medium, touch 3, seeds 101-103, to the KO (30,411, 33,386 and 22,378 ticks); every 60 ticks once the line has
+# turned (1,423 samples), every standing building within 3,500 units of a fighter by its planet point (inside the swing's poseBody, 4,000, so one the
+# sim poses). Drawn: the plan box's corners carried through the planet (placeIn on frame0, strip in the line now). Sim: SimBox's parallelogram,
+# (b.x, b.z) +- (w/2)(fax, faz) +- (d/2)(fbx, fbz). The parting is the farthest corner apart.
+#                          SimBox (main)                       control: a box square to the strip (the sim's before window 4)
+#   34,311 footprints      median 0.2, 95th 1.5, 99th 2.1 units   median 114.6, 95th 614.6
+#   by the turn, 15-degree buckets 0 to 180: every bucket's largest 3.6 units or less, but one read (below)
+# The one read: seed 103, tick 20,880, B583, 4,975 units (the square box 4,967: the whole pose, not its shape). b583 traced it tick by tick:
+#   - a swing was turning; B583 was outside the swing's pose list, its pose kept from before the swing;
+#   - the nearer fighter flew toward it, 6,880 units at tick 20,840, 3,444 at 20,880 (inside poseBody);
+#   - at 20,884 the list was laid again (every 8 ticks) and B583 posed: parting 0.2 from then on.
+#   No body was within 3,000 units of it, drawn or stale, while the pose was stale. That is the list's design (Performance's: a stale pose is read
+#   only by the crowd's shelter and evacuation), not a wall a body can meet.
+# A probe that judged by the stored pose (b.x within 8,000 of fighter 0) took in stale buildings mid-swing and showed a long tail (99th 1,409); judged
+# by planet point, as the sim lists them, the tail is that one read.
+
+## Reading
+# Neither fault reads wrong on main. A body meets the wall it sees after a swing, to about 2 units; no far town stands in itself.
