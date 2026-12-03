@@ -764,9 +764,9 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control'
 
   net-5:
-    name: Network checks 6 of 6 (swing)
+    name: Network checks 6 of 6 (swing, the kick's desync)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; the swing pair measured 11.3 on run 45069273235 (5.5 and 5.8), 12 with the set-up
+    timeout-minutes: 45   # budget 30 min; 8.9 on run 46817280107 (the swing pair); with the kick's desync pair from net-3 (6.8 and 2.6, 2026-12-02): expected about 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -779,6 +779,11 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/swing_check.gd -- --right-stick'
       - name: Swing check, negative control (each deliberate break must be caught)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/swing_check.gd -- --negative-control'
+      # The kick under rollback, its desync pair (docs/net/rollback.md section 16): moved here from net-3 on 2026-12-02, when the LAN parks grew net-3's LAN pair
+      - name: Desync check with the kick on
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120'
+      - name: Desync check with the kick on, negative control
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control'
 
   # The second half of the network checks (split from the job above on 2026-11-14, when the one job took 49 minutes against its limit of 60): the second word, the two-PC compare, the LAN game side, the swing, the field world,
   # the kick, and the two-process ENet proofs (they open ports on 127.0.0.1, UDP 47100 and 47102, with no outside service: CI only, never on Orb's PC). The same steps as before, in the same order, none changed.
@@ -820,9 +825,9 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=planet2 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
 
   net-3:
-    name: Network checks 4 of 6 (LAN game side, field rollback, the kick)
+    name: Network checks 4 of 6 (LAN game side, field rollback, the kick's rollback)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; measured 19.9 on run 45069273235 (LAN game side pair 9.8, the kick steps 9.0, the field rollback control 0.7)
+    timeout-minutes: 45   # budget 30 min; 25.4 on run 46817280107; with the LAN parks the LAN pair is about 17.3, and the kick's desync pair (9.4) went to net-5: expected about 21
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -842,10 +847,6 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=kick --seeds=1 --ticks=300 --profiles=lan,p120,far'
       - name: Rollback check with the kick on, negative control
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=kick --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
-      - name: Desync check with the kick on
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120'
-      - name: Desync check with the kick on, negative control
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control'
 
   net-7:
     name: Network checks 7 (the trial setup's desync rows)
@@ -864,9 +865,9 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan --negative-control'
 
   net-4:
-    name: Network checks 5 of 6 (field desync, two-process ENet)
+    name: Network checks 5 of 6 (field desync, two-process ENet, LAN discovery, the log check)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; measured 12.9 on run 45069273235 (the field desync pair and the three ENet steps)
+    timeout-minutes: 45   # budget 30 min; 17.2 on run 46817280107 (the field desync pair and the five ENet steps); with enet-trial's two rows (about 5) and the discovery and log check pairs (under 1): expected about 23
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -888,6 +889,21 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=600 --profiles=lan --late-host=4000 --listen-stall=8000'
       - name: Two-process ENet match, calls left over, control (one slot, the old listener; the peers must not meet within 20 s)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=600 --profiles=lan --late-host=4000 --listen-stall=8000 --one-slot --timeout=20'
+      - name: Two-process ENet match, the trial setup (Orb's trial switches in both processes; streams, grabs and ballistic shots must happen; CI only, it opens a port)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --setup=trial --seed=2 --ticks=900 --profiles=lan,p200'
+      - name: Two-process ENet match, the trial setup, negative control (a perturbed joiner must be caught)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --setup=trial --seed=2 --ticks=900 --profiles=lan,p200 --negative-control'
+      # LAN discovery over real UDP sockets (docs/net/lan-v1.md): a host on 127.0.0.1 and a joiner on 127.0.0.2, port 47101 and the one after it, no outside service. CI only: never on Orb's PC (a firewall prompt).
+      - name: LAN discovery over UDP (a joiner lists the hosting PC's game once, then the two port-taken failures are provoked for the log check; CI only, it opens two ports)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/discovery_check.gd'
+      - name: LAN discovery over UDP, negative control (a PC that isn't hosting answers nothing)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/discovery_check.gd -- --negative-control'
+      # Legal RL-338: no address and no join code in the ENet peers' own logs and out files, or in Godot's own last logs (the two discovery runs above among them).
+      # It must run straight after them: Godot keeps a project's last 5 logs. It opens no socket, but it reads only what the steps above leave, so the EP's local mirror skips it.
+      - name: No address or join code in the logs (the ENet peers' own logs and out files, Godot's own last logs; Legal RL-338)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/addr_check.gd -- --need-peers=4 --need-discovery'
+      - name: No address or join code in the logs, negative control (planted documentation addresses must be found, clean lines not)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/addr_check.gd -- --negative-control'
 
   # World's checks (sim/world/tools): the 48 scripts that print a verdict line, listed in tools/world-checks.json (the probes, profiles, benches and soaks beside them are left out there, each with its reason).
   # Most of them end on a plain quit() (exit 0) whatever they found, so tools/gate.mjs --verdict reads the "NAME: N check(s) failed" line as the result and fails on a nonzero N, on no such line (a script that quit early) and on a SCRIPT ERROR.
