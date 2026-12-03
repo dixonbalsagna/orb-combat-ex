@@ -27,6 +27,13 @@ const SHADERS: Array = [
 	["res://render/vfx/shaders/beam_scar.gdshader", "multimesh"],  # VFX: the scar a beam leaves in the air (scar_view.gd)
 	["res://render/vfx/shaders/cloud.gdshader", "multimesh"],    # VFX: the blast cloud's body (docs/vfx/blast-cloud.md)
 	["res://render/vfx/shaders/cloud_core.gdshader", "multimesh"], # VFX: the blast cloud's fireball (additive)
+	["res://render/vfx/shaders/clash_air.gdshader", "mesh"],       # VFX: a beam clash's air, full (A-RENDER-08: first drawn at the clash scene's tick 141; set on
+	                                                                 # its node only at a clash, so the staged boot's sweep of the panes never met it)
+	["res://render/vfx/shaders/clash_air_lite.gdshader", "mesh"],  # VFX: the same air, lite
+	["res://render/vfx/shaders/clash_glow.gdshader", "mesh"],      # VFX: the clash's glow (tick 141)
+	["res://render/vfx/shaders/meteor.gdshader", "mesh"],          # VFX: the meteor trail (on by default since GW1a; an empty mesh until a fighter burns)
+	["res://render/vfx/shaders/energy_head.gdshader", "multimesh"],   # VFX: the heads of blasts, charged shots and travelling beams (energy_head.gd)
+	["res://render/vfx/shaders/struggle_trial.gdshader", "multimesh"],   # VFX: the beam trial's struggle (struggle_trial_view.gd)
 	["res://render/shaders/particle.gdshader", "multimesh"],     # Rendering: particles
 	["res://render/shaders/flash.gdshader", "multimesh"],        # Rendering: hit flashes
 	["res://render/shaders/glow.gdshader", "mesh"],              # Rendering: glows
