@@ -143,6 +143,12 @@ jobs:
           node tools/crash/crash-check.mjs --godot "$GODOT" --expect-report --out "${RUNNER_TEMP}/crash-linux.md" || rc=$?
           cat "${RUNNER_TEMP}/crash-linux.md" >> "$GITHUB_STEP_SUMMARY" || true
           exit "${rc:-0}"
+      # X-20 (UI and Tools): a scratch export of this commit with UI's restart check added is started twice on one data folder of its own: settings survive a real restart of the program. Uploads nothing.
+      - name: Settings survive a real restart of the Linux program
+        run: |
+          node tools/restart/restart-program-check.mjs --godot "$GODOT" --out "${RUNNER_TEMP}/restart-linux.md" || rc=$?
+          cat "${RUNNER_TEMP}/restart-linux.md" >> "$GITHUB_STEP_SUMMARY" || true
+          exit "${rc:-0}"
       # One folder per platform: the game, README.txt, NOTICES.txt, build_info.json. Windows and macOS as .zip, Linux as .tar.gz (the tar keeps the executable bit; an artifact zip does not).
       - name: Pack the three folders
         run: |
@@ -268,6 +274,12 @@ jobs:
       - name: The Windows build makes sound (the same fixed list of cues; A-AUDIO-04)
         working-directory: ${{ runner.temp }}/export/windows
         run: './orb-combat-ex.console.exe --headless -- --audio-proof | tee "${RUNNER_TEMP}/audio-proof-windows.txt"'
+      - name: Settings survive a real restart of the Windows program (X-20)
+        shell: bash
+        run: |
+          node tools/restart/restart-program-check.mjs --godot "$GODOT" --out "${RUNNER_TEMP}/restart-windows.md" || rc=$?
+          cat "${RUNNER_TEMP}/restart-windows.md" >> "$GITHUB_STEP_SUMMARY" || true
+          exit "${rc:-0}"
       - name: The Windows and Linux gameplay hashes match
         run: |
           w=$(grep -m1 "^gameplay hash at tick" "${RUNNER_TEMP}/bench-windows.txt" || true)

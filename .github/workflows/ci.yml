@@ -134,6 +134,8 @@ jobs:
         run: node tools/first-run/first-run-selftest.mjs
       - name: Forced-crash check self-test (the probe, the log reading; the check itself runs in the desktop builds workflow and by hand)
         run: node tools/crash/crash-check-selftest.mjs
+      - name: Restart-of-the-program check self-test (what a phase says, the probe; the check itself runs in the desktop builds workflow and by hand; X-20)
+        run: node tools/restart/restart-program-check-selftest.mjs
       - name: Report scan self-test (the size limit and the scan for folder paths, names, emails and addresses; path job 14)
         run: node tools/report-scan-selftest.mjs
       - name: Make-report self-test (one press makes one clean zip; the launcher runs with no repository)
