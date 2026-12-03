@@ -226,10 +226,11 @@ static func _hands(f) -> bool:
 
 ## The latch, for every body before any silence is read: launched, down, dropped, stunned, or a rush with no target (a send's
 ## slide or drift; an approach's has one) clears it; his own input once free sets it again. Returns whether something else
-## has him this tick.
+## has him this tick. A rush with no target while his approach is in hand is his own: a capped or committed snap flies to a point
+## (Encounter's snap rules), and its point rush ends before the approach does.
 static func _latch(f) -> bool:
 	var moved: bool = f.state == "launched" or f.state == "down" or f.state == "dropped" or f.stunTicks > 0 \
-		or (f.rush != null and f.rush.tgt == null)
+		or (f.rush != null and f.rush.tgt == null and not SimDir.approaching(f))
 	if moved:
 		f.wel.own = 0   # something else has him: no draw until he acts
 	elif f.state == "free" and f.rush == null and (f.heldMx != 0.0 or f.heldMy != 0.0 or _hands(f)):
