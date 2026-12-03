@@ -7,7 +7,7 @@
 - `lan-discovery` (`fce85cbba5a9`);
 - `lan-rematch` (`869705f19073`);
 - `enet-trial` (`b2124b838101`);
-- `net-addr-check` (`8a953ed5a282`).
+- `net-addr-check` (`412c632caade`).
 
 Every run went through `tools/godot-run.sh`, headless, below normal, at most 3 of my Godot processes at once. No SCRIPT ERROR lines. **No socket was opened:** `enet_check` and `discovery_check` are CI only, and the probe only compiled them.
 

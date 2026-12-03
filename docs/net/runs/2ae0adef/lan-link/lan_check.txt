@@ -1,0 +1,71 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  lan   peer 0: pressed 52, went 52, on a frozen tick 1, fx to the game 1663, rollbacks 0
+  lan   peer 1: pressed 52, went 52, on a frozen tick 1, fx to the game 1663, rollbacks 0
+  p120  peer 0: pressed 52, went 52, on a frozen tick 2, fx to the game 1541, rollbacks 88
+  p120  peer 1: pressed 52, went 52, on a frozen tick 2, fx to the game 1503, rollbacks 78
+  lan   two fights, peer 0: the other fight's events, 1181 ticks compared, 0 differ, 1771 events
+  lan   two fights, peer 1: the other fight's events, 1181 ticks compared, 0 differ, 1690 events
+  lan   two fights, peer 0: pressed 52, went 52, fx to the game 1692, rollbacks 0, checks matched 19
+  lan   two fights, peer 1: pressed 52, went 52, fx to the game 1773, rollbacks 0, checks matched 19
+  p120  two fights, peer 0: pressed 52, went 52, fx to the game 1734, rollbacks 89, checks matched 19
+  p120  two fights, peer 1: pressed 52, went 52, fx to the game 1749, rollbacks 79, checks matched 19
+  lan   a trade at tick 1: the PCs now hold fights 1 and 0, rollbacks 0, 0
+  p120  a trade at tick 1: the PCs now hold fights 1 and 0, rollbacks 1, 80
+  lan   hits across, the first player out at tick 100: his PC shows fight 1 from tick 459 (his fight's KO clock read 1.8 at tick 457), says "You're out. Your partner fights on"; the other says "Connected, input wait 2 ticks"
+  p120  hits across, the first player out at tick 100: his PC shows fight 1 from tick 459 (his fight's KO clock read 1.8 at tick 457), says "You're out. Your partner fights on"; the other says "Connected, input wait 2 ticks"
+  lan   a 60 s pause on the second PC: the first said { "Paused by the other player": 3540 }, the paused one sent 7200 packets, the first moved 9 ticks; after it frames 1182 and 1182, checks matched 19
+  p120  a 60 s pause on the second PC: the first said { "Paused by the other player": 3540 }, the paused one sent 7200 packets, the first moved 9 ticks; after it frames 1169 and 1169, checks matched 19
+  lan   2v2 together: rollbacks 0, 0, checks matched 19, blows from outside { "start": 8, "hit": 2 }
+  p120  2v2 together: rollbacks 88, 79, checks matched 19, blows from outside { "start": 3, "whiff": 2 }
+  lan   2v2 together, the second PC stuck 100 frames in all, paused 0: off its own fight 0 and 0, deepest rollbacks 6 and 0, longest wait 2, rollbacks 9 and 0
+  p120  2v2 together, the second PC stuck 100 frames in all, paused 228: off its own fight 0 and 0, deepest rollbacks 9 and 4, longest wait 2, rollbacks 72 and 5
+  log: 
+  NetLan.SETUP: the energy model, dash and slip on true, travel 1.50, 300 ticks in step true
+  NetLan.SETUP2: the energy model, dash and slip on true, travel 1.50, 300 ticks in step true
+  NetLan.SETUP2X: the energy model, dash and slip on true, travel 1.50, 300 ticks in step true
+  CD-10 a huge wait asked for: Couldn't start: the other PC asked for an input wait of 100000 ticks; at most 8
+  CD-10 slot : dropped 1 of 1 bad packets, frames 1182, checks matched 19, the second's inputs held 1183
+  CD-10 flood: dropped 3928 of 3932 bad packets, frames 1182, checks matched 19, the second's inputs held 1183
+  CD-10 1v1, the second PC gone at frame 600: the computer from tick 594, frame 1430 at the end, banners 6, title "The other PC has gone: the computer plays its fighter"
+  CD-10 2v2 together, the second PC gone at frame 600: the computer from tick 594, frame 1430 at the end, banners 6, title "The other PC has gone: the computer plays its fighter"
+  saved match, lan 1v1: 19 checkpoints, finals 2, play ["", ""], same true, toggles []
+  saved match, p120 1v1: 19 checkpoints, finals 0, play ["", ""], same true, toggles []
+  saved match, p120 2v2 together: 19 checkpoints, finals 0, play ["", ""], same true, toggles []
+  saved match, p120 2v2 together, the second PC gone at frame 600: 18 checkpoints, finals 1, play ["", ""], same false, toggles [[581.0, 2.0]]
+  A-NET-05, stamp 6a30b4c9-6627cb9d: files ["lan-6a30b4c9-main-20261203-014700-test.json", "lan-6a30b4c9-old-20261203-014704-test.json"]; own play ["", ""]; foreign build at -1 (build 6eec6a75-62e1fea3, home 6a30b4c9-6627cb9d); no stamp build
+  checkpoint hashes, 1v1 p120: old path 43 in the frame for 19 checkpoints (47.7 ms each on this machine), the fix 0 in the frame (0); replays the same true
+  checkpoint hashes, 2v2 together p120: old path 43 in the frame for 19 checkpoints (82.5 ms each on this machine), the fix 0 in the frame (0); replays the same true
+  states: the host ["host_waiting", "host_ready", "starting", "off"]; the joiner ["join_ready", "starting", "off"]
+  wait: 2 by the chooser, 3 when one PC asks
+  worlds, the second PC's ground: 'the ground' and 'the ground'; g 4a6e3700c737 t 0c41f863a96c s 8aa2a30a97f7 n 3423 against g d5e323d02af3 t 0c41f863a96c s 8aa2a30a97f7 n 3423
+  worlds, the second PC's moved : 'the towns, laid another way' and 'the towns, laid another way'; g 4a6e3700c737 t 0c41f863a96c s 8aa2a30a97f7 n 3423 against g 4a6e3700c737 t af3412c47a20 s 8aa2a30a97f7 n 3423
+  worlds, the second PC's fewer : 'the towns, 3423 buildings here and 3422 there' and 'the towns, 3422 buildings here and 3423 there'; g 4a6e3700c737 t 0c41f863a96c s 8aa2a30a97f7 n 3423 against g 4a6e3700c737 t 607e10352d1f s 66e1fd0a526f n 3422
+  worlds, the second PC's match : 'the match at its first tick' and 'the match at its first tick'; g 4a6e3700c737 t 0c41f863a96c s 8aa2a30a97f7 n 3423 against g 4a6e3700c737 t 0c41f863a96c s 3e40b6da0656 n 3423
+  worlds, a clean pair: both started; g 4a6e3700c737 t 0c41f863a96c s 8aa2a30a97f7 n 3423
+  out of step: found on both PCs true and true; reports saved by themselves 'lan-dev-main-20261203-014917-report.json' and 'lan-dev-old-20261203-014917-report.json'; marked desync true
+  offer: the joiner adopted seed 4242 and touch-down 1 (its own were 77 and the default); 3456 buildings on both; checkpoints matched 19; failed '' and ''
+  offer: the full SimHash at 19 checkpoints both PCs hold: 19 the same, 0 not
+  offer: 10 hostile offers refused before anything was built
+  states, the warning: at frame 240 sessions false and false, states host_ready and join_warning; then checkpoints matched 5
+  states, the host 30 frames late: the joiner ["join_calling", "join_ready", "starting", "off"]
+  states, the friend quiet 5 s: the host ["host_waiting", "host_ready", "starting", "off", "silent", "back", "off"]
+  states, the friend gone: the host ["host_waiting", "host_ready", "starting", "off", "silent", "gone"]
+  states, the friend paused: the host ["host_waiting", "host_ready", "starting", "off", "paused_by_friend", "off"]
+  states: the warning, quiet, gone, paused and the failure reasons checked
+  reduce flashing, the joiner's off to frame 200: at frame 199 sessions false and false, states host_ready and join_ready; then checkpoints matched 6
+  reduce flashing, the host's off to frame 200: at frame 199 sessions false and false, states host_ready and join_ready; then checkpoints matched 6
+  codes: 254 of 254 name their address, 254 different; 15240 of 15240 one-letter mistakes refused
+  discovery: the joiner listed 1 game(s)
+  discovery: a host that stops answering is listed ["none", "waiting", "quiet", "none"]
+  discovery, the host's match: answering after its friend joined false; a third PC listed 0; host_waiting with the code true; the LAN log 499 bytes, the code in it false
+  rematch: rematches 1 and 1, seeds the same true, checkpoints of the new match 6; states, the first PC ["host_waiting", "host_ready", "starting", "off", "friend_wants_rematch", "host_waiting", "host_ready", "starting", "off"]; the second ["join_ready", "starting", "off", "over_waiting", "join_calling", "join_ready", "starting", "off"]
+  rematch, the first PC's again lost: rematches 1 and 1, agreed true
+  leave after the match: the first PC ["host_waiting", "host_ready", "starting", "off", "friend_left"], rematches 0
+  leave in the match: the first PC ["host_waiting", "host_ready", "starting", "off", "friend_left"], the computer from tick 186, frame 582
+LAN: 0 check(s) failed
+WARNING: 693875 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 14 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+exit 0
