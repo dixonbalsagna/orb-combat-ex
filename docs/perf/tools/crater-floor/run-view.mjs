@@ -1,5 +1,6 @@
 // The game's own frame, headless, on a scratch tree hooked with hook-count.mjs --view: how many flattened-crater reads each frame makes, who makes them, and what they cost (Performance and Platform).
-//   node docs/perf/tools/crater-floor/run-view.mjs --tree <hooked scratch tree> --out <folder> [--jobs 2] [--frames 7200] [--report-only]
+//   node docs/perf/tools/crater-floor/run-view.mjs --tree <hooked scratch tree> --out <folder> [--jobs 2] [--frames 7200] [--case p12-s5-big] [--rep 1] [--report-only]
+// --case and --rep run one of the batch, so that two trees can be taken in turn (before, after, before, ...) rather than one whole batch after the other.
 // Each case runs twice (the counts must agree; the time of a frame is the smaller of the two), at below-normal priority, through tools/godot-run.sh with its data in --out.
 // Headless: the picture's own work is run but nothing is drawn. 1280x720.
 import { spawn } from 'node:child_process';
@@ -13,15 +14,16 @@ const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
 const fwd = (p) => resolve(p).split('\\').join('/');
 const TREE = opt('--tree'), OUT = opt('--out'), JOBS = Number(opt('--jobs', 2)), FRAMES = Number(opt('--frames', 7200));
+const CASE = opt('--case'), REP = Number(opt('--rep', 0));
 const BASH = process.env.ORB_BASH || 'C:/Program Files/Git/bin/bash.exe';
 const cases = [[7, 77], [12, 5], [3, 77]].flatMap(([p, s]) => [0, 60].map((b) => ({ p, s, b, name: `p${p}-s${s}-${b ? 'big' : 'plain'}` })));
 const file = (c, r) => join(OUT, `${c.name}-r${r}.json`);
 const snap = () => cpus().reduce((t, c) => ({ idle: t.idle + c.times.idle, all: t.all + c.times.user + c.times.nice + c.times.sys + c.times.irq + c.times.idle }), { idle: 0, all: 0 });
 
 if (!argv.includes('--report-only')) {
-  setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL);
+  if (!argv.includes('--normal-priority')) setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL);   // normal only in a quiet window, when the EP asks for it
   mkdirSync(OUT, { recursive: true });
-  const queue = [1, 2].flatMap((r) => cases.map((c) => ({ c, r }))).filter(({ c, r }) => !existsSync(file(c, r)));
+  const queue = [1, 2].flatMap((r) => cases.map((c) => ({ c, r }))).filter(({ c, r }) => !existsSync(file(c, r)) && (!CASE || c.name === CASE) && (!REP || r === REP));
   const loads = [];
   let last = snap();
   const tick = setInterval(() => { const n = snap(); loads.push(Math.round(100 * (1 - (n.idle - last.idle) / (n.all - last.all)))); last = n; }, 5000);
@@ -45,7 +47,9 @@ if (!argv.includes('--report-only')) {
   await Promise.all(Array.from({ length: JOBS }, (_, i) => worker(i)));
   clearInterval(tick);
   loads.sort((a, b) => a - b);
-  writeFileSync(join(OUT, 'load.txt'), `machine load over the batch, percent, every 5 s: min ${loads[0]}, median ${loads[loads.length >> 1]}, max ${loads[loads.length - 1]} (${JOBS} of these jobs included)\n`);
+  const loadText = `machine load over the batch, percent, every 5 s: min ${loads[0]}, median ${loads[loads.length >> 1]}, max ${loads[loads.length - 1]} (${JOBS} of these jobs included)\n`;
+  if (!CASE && !REP) writeFileSync(join(OUT, 'load.txt'), loadText);
+  else process.stdout.write(loadText);   // one run of a batch: the caller keeps the line
 }
 
 const pct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };

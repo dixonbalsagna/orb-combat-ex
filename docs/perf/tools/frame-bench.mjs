@@ -36,6 +36,7 @@ const MARK = opt('--mark', '');
 const TIME_LIMIT = Number(opt('--time-limit', 900));
 const OUT = opt('--out');
 const SLICE = argv.includes('--slice');
+const WARM_TICK = Number(opt('--warm-tick', 0));
 const SLICE_MODES = (opt('--slice-modes', 'equator,poles')).split(',');   // add equator_c8,poles_c8 for the coarse variants (every 8th column, the rest interpolated; scratch hook only)   // time World's 4,800-column planet-slice strip read through the scratch hook (window.__slicebench) instead of a scene
 const FREEZE = Number(opt('--freeze', 104));   // the tick a --layers run pauses the scene at (104: the signature scene's beam is up)
 const LAYERS = argv.includes('--layers');   // also measure with each layer cut (scratch hook window.__cut; needs an export that carries it)
@@ -131,12 +132,14 @@ try {
     fc.auto = true;
     for (let i = ${from}; i < ${to}; i++) {
       const t = await new Promise((r) => requestAnimationFrame(r));
-      if (last !== null && ${keep}) { rtt.push(t - last); const p = fc.perf; rows.push(p ? [p.tick_ms, p.fx_ms, p.view_ms, p.draws, p.objects, p.prims, p.parts, p.vmem, p.tmem, p.smem, p.rcpu, p.rgpu, p.pt || null, p.ev || ""] : []); }
+      if (last !== null && ${keep}) { rtt.push(t - last); const p = fc.perf; rows.push(p ? [p.tick_ms, p.fx_ms, p.view_ms, p.draws, p.objects, p.prims, p.parts, p.vmem, p.tmem, p.smem, p.rcpu, p.rgpu, p.pt || null, p.ev || "", p.q, p.tick] : []); }
       last = t;
     }
     fc.auto = false;
     return JSON.stringify({ rtt, rows, frames: ${to} - ${from}, ticks: fc.tick - tick0, error: fc.error, tick: fc.tick, scenario: fc.scenario });
   })()`;
+  // --warm-tick N: first let the scene run by itself to tick N (the match is built in the first frames, which can take seconds), then the warm frames
+  if (WARM_TICK) await page.eval(`(async () => { const fc = window.__flashcap; fc.auto = true; while (fc.tick < ${WARM_TICK} && !fc.error) await new Promise((r) => requestAnimationFrame(r)); fc.auto = false; })()`, true);
   await page.eval(loopJs(0, WARM, false), true);
   const hint = `cap-${slug(SESSION, 'nosession')}-framebench`;
   if (LAYERS) {
@@ -227,6 +230,9 @@ try {
   try { result.cull = JSON.parse(await page.eval('JSON.stringify(window.__cull || null)')); } catch { /* no cull hook */ }
   try { result.pbinfo = JSON.parse(await page.eval('JSON.stringify(window.__pbinfo || null)')); } catch { /* no pb scene */ }
   if (argv.includes('--save-rtt')) result.rtt = raw.rtt.map((x) => +x.toFixed(1));   // every frame time of the measured part, for an offline look at periods
+  // every measured frame as [tick, frame ms, tick ms, fx ms, view ms, particles, events] (the events need the evlog hook): frames with an event against frames without (burst-table.mjs)
+  result.qualityLevels = [...new Set(raw.rows.map((r) => r[14]).filter(Number.isFinite))];   // VFX's quality level seen in the measured frames (look hook: 2 is High)
+  if (argv.includes('--save-rows')) result.frameRows =raw.rtt.map((x, i) => { const r = raw.rows[i] || []; return [r[15] ?? null, +x.toFixed(2), r[0] ?? null, r[1] ?? null, r[2] ?? null, r[6] ?? null, r[13] || '']; });
   result.over_16_7 = raw.rtt.filter((x) => x > 16.7).length; result.over_25 = raw.rtt.filter((x) => x > 25).length;   // on a display-locked GPU run a frame is 16.7 or 33.3 ms: frames over 25 ms are the missed refreshes result.over_33_3 = raw.rtt.filter((x) => x > 33.3).length;
   result.tickReached = raw.tick;
   result.ticks_per_frame = +(raw.ticks / raw.frames).toFixed(3);   // 1 is one tick per animation frame, as in play

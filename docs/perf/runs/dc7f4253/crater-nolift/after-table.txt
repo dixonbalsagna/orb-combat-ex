@@ -1,0 +1,18 @@
+p7-s77-plain | 3600 frames | counts differ | flat reads 6664 (sim step 2) | us per read 3.0
+    picture: ms/frame mean 0.006 p95 0.04 p99 0.07 worst 6.00 (frame 0, 218 reads) | frames >=1 ms 1 >=4 ms 1 | view update ms mean 7.95 p99 10.6
+    who (reads, ms in all): other 44, 1 | tile bake 380, 8 | fighters stand 0, 0 | cover reseat 0, 0 | front line profile 6422, 14 | ground_at 204, 2
+p7-s77-big | 3600 frames | counts differ | flat reads 209474 (sim step 1724) | us per read 9.4
+    picture: ms/frame mean 0.538 p95 1.75 p99 2.51 worst 5.87 (frame 61, 386 reads) | frames >=1 ms 741 >=4 ms 6 | view update ms mean 7.30 p99 12.6
+    who (reads, ms in all): other 11436, 219 | tile bake 61526, 1204 | fighters stand 0, 0 | cover reseat 0, 0 | front line profile 146601, 785 | ground_at 17615, 82
+p12-s5-plain | 3600 frames | counts differ | flat reads 54507 (sim step 428) | us per read 4.6
+    picture: ms/frame mean 0.067 p95 0.24 p99 0.56 worst 2.32 (frame 0, 140 reads) | frames >=1 ms 4 >=4 ms 0 | view update ms mean 5.25 p99 10.3
+    who (reads, ms in all): other 2434, 36 | tile bake 3046, 43 | fighters stand 0, 0 | cover reseat 0, 0 | front line profile 42683, 143 | ground_at 12362, 63
+p12-s5-big | 3600 frames | counts differ | flat reads 143604 (sim step 1127) | us per read 6.4
+    picture: ms/frame mean 0.249 p95 1.26 p99 1.70 worst 4.14 (frame 60, 177 reads) | frames >=1 ms 357 >=4 ms 1 | view update ms mean 5.28 p99 10.8
+    who (reads, ms in all): other 6656, 96 | tile bake 51787, 790 | fighters stand 0, 0 | cover reseat 0, 0 | front line profile 111381, 294 | ground_at 2298, 21
+p3-s77-plain | 3600 frames | counts differ | flat reads 126665 (sim step 374) | us per read 8.2
+    picture: ms/frame mean 0.287 p95 1.13 p99 1.79 worst 4.00 (frame 0, 158 reads) | frames >=1 ms 208 >=4 ms 1 | view update ms mean 6.69 p99 11.7
+    who (reads, ms in all): other 1970, 41 | tile bake 23924, 489 | fighters stand 0, 0 | cover reseat 0, 0 | front line profile 106424, 608 | ground_at 14520, 184
+p3-s77-big | 3600 frames | counts differ | flat reads 33285 (sim step 1143) | us per read 7.8
+    picture: ms/frame mean 0.066 p95 0.23 p99 1.37 worst 3.96 (frame 0, 158 reads) | frames >=1 ms 100 >=4 ms 0 | view update ms mean 6.70 p99 12.4
+    who (reads, ms in all): other 3432, 63 | tile bake 9535, 216 | fighters stand 0, 0 | cover reseat 0, 0 | front line profile 24191, 49 | ground_at 1145, 5

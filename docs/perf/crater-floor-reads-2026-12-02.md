@@ -59,6 +59,29 @@ Three minutes of AI against AI, sim only, planets 7, 12 and 3, two seeds, with a
 - Mode level only. World reads the two slope modes within noise of it.
 - Two of the four patches change what is read (`cover-on-flatten`, `crater-floor-b`); a change to either means a re-count.
 
+## With the no-lift reads (window 6, 2026-12-03, quiet PC)
+
+**World's and Rendering's `ground-read-nolift` more than halve what a flattened crater adds to a frame: 56% over the six cases (49 to 85% by case).** Less than the 70 to 85% estimated above in four cases of six. Both have landed.
+
+dc7f4253 with the flatten switch on in data (scratch). **Before:** Rendering's three-file change taken out, World's in. **After:** the code as it is.
+
+| Case | Average: before → after | Saved | 95th | 99th | Worst |
+| :-- | :-- | --: | :-- | :-- | :-- |
+| planet 7, plain | 0.04 → 0.01 ms | 85% | 0.40 → 0.04 | 0.67 → 0.07 | 7.5 → 6.0 |
+| planet 7, big | 1.06 → 0.54 ms | 49% | 2.89 → 1.75 | 3.86 → 2.51 | 11.0 → 5.9 |
+| planet 12, plain | 0.23 → 0.07 ms | 71% | 0.65 → 0.24 | 0.92 → 0.56 | 2.9 → 2.3 |
+| planet 12, big | 0.62 → 0.25 ms | 60% | 2.03 → 1.26 | 3.00 → 1.70 | 4.3 → 4.1 |
+| planet 3, plain | 0.62 → 0.29 ms | 54% | 2.18 → 1.13 | 2.73 → 1.79 | 4.6 → 4.0 |
+| planet 3, big | 0.19 → 0.07 ms | 65% | 1.24 → 0.23 | 2.35 → 1.37 | 4.4 → 4.0 |
+
+- **By reader:** where a fighter stands now costs nothing. The front line and `ground_at` together cost 11 to 43% of what they did (planet 7 big: 2,495 to 867 ms over the run). **The tile bake is unchanged** (it needs the lift) and is now the largest part: about half of what is left in planet 7 big.
+- **The whole view update agrees:** its average fell by 0.07 to 0.5 ms, case by case close to the table.
+- **Read the times, not the counts.** After, a skipped read that has to fall back is counted twice, so "reads" and "us per read" do not compare across before and after.
+- **Not comparable case by case with the first reading above:** the fights have changed since 117a9f54 (planet 3 big reads far fewer now).
+- **The view update itself is over its budget in these runs,** with or without this: 5.3 to 8.0 ms average and 10 to 14 at the 99th, against 2.0 and 4 (`budgets.md`). The first reading showed the same sizes. Headless `--bench` at 1280x720; what makes it up was not looked into.
+- 12 pairs, before and after side by side, at normal priority: no Godot process or capture browser besides, machine load 47% at most. A frame's time is the smaller of its two runs.
+- Records: `runs/dc7f4253/crater-nolift/`.
+
 ## Method and files
 
 `tools/crater-floor/`: `hook-count.mjs` (counts and times the floor block in a scratch tree; `--view` for the game's frame), `count_match.gd` and `run.mjs` (ticks), `run-view.mjs` (frames). Tables: `runs/117a9f54/crater-floor/`. A frame's time is the smaller of its two runs.

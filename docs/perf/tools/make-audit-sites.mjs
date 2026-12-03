@@ -39,6 +39,7 @@
 //   evprof     evlog + the profiling timers (the CPU time of each section at a hitching tick)
 //   aura       base + VFX's parked 3D aura (apply.patch, grant-fighter-view.patch) and a page flag aura=1 (auradem=1: both shells at full level)
 //   lowprof    depthprof + a page flag lowq=1 (VFX quality low, automatic step off): the reduced-effects mode
+//   burst      evlog + VFX's quality held with the automatic step off (?vfxq=2 is High: ../look-cost/hook-look.mjs), and the collapse scene's blasts aimed at standing rows within reach (hook-burststage.mjs), for the collapse-burst case (burst-table.mjs)
 // The parked patches are applied with `git apply --ignore-whitespace`; when HEAD has moved so far that one no longer applies, the variant is reported and skipped (say so in the audit).
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -53,7 +54,7 @@ const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv
 const OUT = opt('--out');
 if (!OUT) { console.error('usage: node docs/perf/tools/make-audit-sites.mjs --out <folder> [--only a,b] [--godot <exe>] [--no-export]'); process.exit(2); }
 const only = opt('--only') ? opt('--only').split(',') : ['base', 'vfx', 'anim', 'both', 'baseprof', 'bothprof', 'depthprof', 'layerprof', 'lowprof', 'anim8'];
-const GODOT = opt('--godot', 'C:\\Users\\<user>\\AppData\\Local\\Programs\\Godot\\4.7.2\\Godot_v4.7.2-stable_win64_console.exe');
+const GODOT = opt('--godot', join(process.env.LOCALAPPDATA || '', 'Programs', 'Godot', '4.7.2', 'Godot_v4.7.2-stable_win64_console.exe'));
 const NOEXP = argv.includes('--no-export');
 const TEMPLATE = opt('--template');   // a custom web template zip for the Web preset, written into the scratch copy's export_presets.cfg only (never the repo's)
 const REV = opt('--rev', 'HEAD');   // any commit: the audit of two builds (for example a build Orb played and the one after it) builds each into its own --out folder
@@ -105,6 +106,7 @@ const SPEC = {
   a1f: { patches: [], hooks: ['warmasync2', 'bootprof2', 'warmmarksaudio2'] },
   evlog: { patches: [], hooks: ['perf', 'slice', 'evlog'] },
   evprof: { patches: [], hooks: ['perf', 'slice', 'prof', 'slicec8', 'evlog'] },
+  burst: { patches: [], hooks: ['perf', 'slice', 'evlog', 'look', 'burststage'] },
   aura: { patches: ['docs/vfx/pending/aura3d/apply.patch', 'docs/vfx/pending/aura3d/grant-fighter-view.patch'], hooks: ['perf', 'slice', 'aura'] },
   baseprof: { patches: [], hooks: ['perf', 'slice', 'prof', 'slicec8'] },
   bothprof: { patches: [VFX, ...ANIM], hooks: ['perf', 'slice', 'prof'] },
@@ -112,7 +114,7 @@ const SPEC = {
   layerprof: { patches: [], hooks: ['perf', 'slice', 'prof', 'slicec8', 'layers'] },
   lowprof: { patches: [], hooks: ['perf', 'slice', 'prof', 'slicec8', 'depth', 'lowq'] },
 };
-const HOOK = { perf: ['hook-perf.mjs'], slice: ['hook-slice.mjs', SLICE_LIB], prof: ['hook-prof.mjs'], slicec8: ['hook-slice-c8.mjs'], depth: ['hook-depth.mjs'], layers: ['hook-layers.mjs'], lowq: ['hook-lowq.mjs'], aura: ['hook-aura.mjs'], evlog: ['hook-evlog.mjs'], latency: ['hook-latency.mjs'], strip: ['hook-strip.mjs'], ring: ['hook-ring.mjs'], turn: ['hook-turn.mjs'], calm7b: ['hook-calm7b.mjs'], turnprof: ['hook-turnprof.mjs'], cullstat: ['hook-cullstat.mjs'], desert: ['hook-desert.mjs'], gen2: ['hook-gen2.mjs'], pbiome: ['hook-pbiome.mjs'], bootprof: ['hook-bootprof.mjs'], crumbs: ['hook-crumbs.mjs'], bootprof2: ['hook-bootprof2.mjs'], bootprof3: ['hook-bootprof3.mjs'], warmasync: ['hook-warmasync.mjs'], warmmarksaudio: ['hook-warmmarks-audio.mjs'], warmasync2: ['hook-warmasync2.mjs'], warmmarksaudio2: ['hook-warmmarks-audio2.mjs'] };
+const HOOK = { perf: ['hook-perf.mjs'], slice: ['hook-slice.mjs', SLICE_LIB], prof: ['hook-prof.mjs'], slicec8: ['hook-slice-c8.mjs'], depth: ['hook-depth.mjs'], layers: ['hook-layers.mjs'], lowq: ['hook-lowq.mjs'], aura: ['hook-aura.mjs'], evlog: ['hook-evlog.mjs'], latency: ['hook-latency.mjs'], strip: ['hook-strip.mjs'], ring: ['hook-ring.mjs'], turn: ['hook-turn.mjs'], calm7b: ['hook-calm7b.mjs'], turnprof: ['hook-turnprof.mjs'], cullstat: ['hook-cullstat.mjs'], desert: ['hook-desert.mjs'], gen2: ['hook-gen2.mjs'], pbiome: ['hook-pbiome.mjs'], bootprof: ['hook-bootprof.mjs'], crumbs: ['hook-crumbs.mjs'], bootprof2: ['hook-bootprof2.mjs'], bootprof3: ['hook-bootprof3.mjs'], warmasync: ['hook-warmasync.mjs'], warmmarksaudio: ['hook-warmmarks-audio.mjs'], warmasync2: ['hook-warmasync2.mjs'], warmmarksaudio2: ['hook-warmmarks-audio2.mjs'], look: ['../look-cost/hook-look.mjs'], burststage: ['hook-burststage.mjs'] };
 
 function godot(dir, args, log, limitS) {
   return new Promise((ok) => {

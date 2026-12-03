@@ -9,6 +9,7 @@
 //   step1  step12 with data/vfx/energy.json edge.glow_hollow set back to 0 (the detail cap alone, so the glow step's own saving reads)
 //   full   + cost + carry + docs/vfx/pending/beam-width-cost2/apply-after-carryon.patch   (everything parked for the beam, in its landing order)
 //   reach, reachnj, reachbox   full + aura-reach; with no shake at High; with the aura's box at 60 (see AURA below)
+//   reachnear   full + aura-reach + docs/vfx/pending/aura-near/apply.patch   (box 60 for the close-layer looks only)
 // The names head and prev are look-cost/build.mjs's, which then imports and exports them (it keeps a tree that already has a project.godot):
 //   node docs/perf/tools/beam-width/prepare2.mjs --out <folder> --rev <commit> --head wide --prev off [--template <web template zip>]
 //   node docs/perf/tools/look-cost/build.mjs --out <folder> --rev <commit> --prev <commit>
@@ -26,9 +27,10 @@ if (!OUT || !REV) { console.error('usage: prepare2.mjs --out <folder> --rev <com
 const COST = 'docs/vfx/pending/beam-width-cost/apply.patch', CARRY = 'docs/vfx/pending/carryon-look/apply.patch', COST2 = 'docs/vfx/pending/beam-width-cost2/apply.patch', COST2B = 'docs/vfx/pending/beam-width-cost2/apply-after-carryon.patch';
 // The aura's arms, 2026-12-02: reach = full + VFX's aura-reach (the same picture); reachnj and reachbox change pixels and are for timing only
 const AURA = 'docs/vfx/pending/aura-reach/apply.patch';
-const AURA_SET = [COST, CARRY, COST2B, AURA];
+const AURA_SET = [COST, CARRY, COST2B, AURA], NEAR = 'docs/vfx/pending/aura-near/apply.patch';
 const VARIANTS = { off: { patches: [], off: true }, wide: { patches: [] }, cost: { patches: [COST] }, carry: { patches: [COST, CARRY] }, step12: { patches: [COST, COST2] }, step1: { patches: [COST, COST2], noHollow: true }, full: { patches: [COST, CARRY, COST2B] },
   reach: { patches: AURA_SET },
+  reachnear: { patches: [COST, CARRY, COST2B, AURA, NEAR] },
   reachnj: { patches: AURA_SET, edit: ['data/look/energy-quality.json', '"trail": true, "jitter": true', '"trail": true, "jitter": false'] },
   reachbox: { patches: AURA_SET, edit: ['render/vfx/look/energy_view.gd', 'const REACH: float = 80.0', 'const REACH: float = 60.0'] } };
 const out = resolve(OUT);

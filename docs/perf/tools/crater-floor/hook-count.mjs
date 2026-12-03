@@ -61,20 +61,43 @@ if (process.argv.includes('--view')) {
     ['\t\tpfFlat += 1\n', '\t\tpfFlat += 1\n\t\tif pfDepth == 0:\n\t\t\tpfTagFlat[pfTag] += 1\n'],
     ['\t\t\tpfUs += Time.get_ticks_usec() - pfAt\n', '\t\t\tvar pfD: int = Time.get_ticks_usec() - pfAt\n\t\t\tpfUs += pfD\n\t\t\tpfTagUs[pfTag] += pfD\n'],
   ]);
-  for (const [rel, tag, count] of [['render/core/tile_field.gd', null, 0], ['render/core/tile_ground.gd', 4, 1], ['render/core/ground_field.gd', 5, 1]]) {
-    const f = join(tree, rel);
+  // A tree with World's and Rendering's ground-read-nolift (2026-12-02) reads through bowlsAt and marksLessCarried at four of these places: they are tagged the same way, and the guard's own field samples
+  // (_fieldBounds, outside the floor block) are timed with them, so pfUs holds all the new path pays for the field.
+  const store = readFileSync(join(tree, 'sim', 'world', 'store.gd'), 'utf8');
+  if (store.includes('static func marksLessCarried(')) {
+    edit('sim/world/store.gd', [
+      ['static func _scan(', 'static func pfBowlsAt(tag: int, S, qx: float, qy: float, qz: float) -> float:\n\tpfTag = tag\n\tvar r: float = bowlsAt(S, qx, qy, qz)\n\tpfTag = 0\n\treturn r\n\n\nstatic func pfMarks(tag: int, S, qx: float, qy: float, qz: float) -> float:\n\tpfTag = tag\n\tvar r: float = marksLessCarried(S, qx, qy, qz)\n\tpfTag = 0\n\treturn r\n\n\nstatic func _scan('],
+      ['\t\t\tvar b: PackedFloat64Array = _fieldBounds(S, fk)\n', '\t\t\tvar pfB0: int = Time.get_ticks_usec()\n\t\t\tpfDepth += 1\n\t\t\tvar b: PackedFloat64Array = _fieldBounds(S, fk)\n\t\t\tpfDepth -= 1\n\t\t\tif pfDepth == 0:\n\t\t\t\tvar pfBd: int = Time.get_ticks_usec() - pfB0\n\t\t\t\tpfUs += pfBd\n\t\t\t\tpfTagUs[pfTag] += pfBd\n'],
+    ]);
+  }
+  const tagged = [];
+  const reads = (s, name) => s.split(`WorldStore.${name}(`).length - 1;
+  const retag = (s, from, name, wrapper, t) => { tagged.push(`${name}:${t}`); return s.replace(from, () => from.replace(`WorldStore.${name}(`, `WorldStore.${wrapper}(${t}, `)); };
+  {
+    const rel = 'render/core/tile_field.gd', f = join(tree, rel);
     let s = readFileSync(f, 'utf8');
-    if (tag === null) {
-      for (const [from, t] of [['WorldStore.parts(_S, dp[0]', 1], ['WorldStore.parts(_S, d.x, d.y, d.z)[3]   # less the bowls only: the tiles carry the rest', 2], ['WorldStore.parts(_S, d.x, d.y, d.z)[3]   # less the bowls only: the tiles carry the grooves', 2], ['WorldStore.parts(_S, cd.x', 3]]) {
-        if (s.split(from).length !== 2) throw new Error(`${rel}: read not found once: ${from}`);
-        s = s.replace(from, () => from.replace('WorldStore.parts(', `WorldStore.pfParts(${t}, `));
-      }
-    } else {
-      if (s.split('WorldStore.parts(').length !== count + 1) throw new Error(`${rel}: expected ${count} read(s)`);
-      s = s.replace('WorldStore.parts(', `WorldStore.pfParts(${tag}, `);
+    const nolift = reads(s, 'bowlsAt');
+    const stand = ['WorldStore.parts(_S, d.x, d.y, d.z)[3]   # less the bowls only: the tiles carry the rest', 'WorldStore.parts(_S, d.x, d.y, d.z)[3]   # less the bowls only: the tiles carry the grooves'];
+    for (const [from, t] of [['WorldStore.parts(_S, dp[0]', 1], ['WorldStore.parts(_S, cd.x', 3], ...(nolift ? [] : stand.map((x) => [x, 2]))]) {
+      if (s.split(from).length !== 2) throw new Error(`${rel}: read not found once: ${from}`);
+      s = retag(s, from, 'parts', 'pfParts', t);
     }
+    if (nolift) {
+      if (nolift !== 2) throw new Error(`${rel}: expected 2 bowlsAt reads, found ${nolift}`);
+      for (let i = 0; i < 2; i++) s = retag(s, 'WorldStore.bowlsAt(', 'bowlsAt', 'pfBowlsAt', 2);
+    }
+    if (reads(s, 'parts') || reads(s, 'bowlsAt') || reads(s, 'marksLessCarried')) throw new Error(`${rel}: a store read is left untagged`);
     writeFileSync(f, s);
   }
+  for (const [rel, t] of [['render/core/tile_ground.gd', 4], ['render/core/ground_field.gd', 5]]) {
+    const f = join(tree, rel);
+    let s = readFileSync(f, 'utf8');
+    const [p, m] = [reads(s, 'parts'), reads(s, 'marksLessCarried')];
+    if (p + m !== 1) throw new Error(`${rel}: expected 1 read, found ${p} parts and ${m} marksLessCarried`);
+    s = p ? retag(s, 'WorldStore.parts(', 'parts', 'pfParts', t) : retag(s, 'WorldStore.marksLessCarried(', 'marksLessCarried', 'pfMarks', t);
+    writeFileSync(f, s);
+  }
+  console.log(`tagged ${tagged.join(' ')}`);
   edit('render/core/main.gd', [
     ['func _ready() -> void:\n\targs = parse_args()\n', 'func _ready() -> void:\n\targs = parse_args()\n\tif args.has("vpw"):\n\t\tget_window().size = Vector2i(int(args["vpw"]), int(args.get("vph", 720)))   # headless keeps a 64x64 window otherwise\n'],
     ['"cols": ["flat", "us", "simFlat", "simUs", "view_us", "sim_us", "tick", "store"], ', '"cols": ["flat", "us", "simFlat", "simUs", "view_us", "sim_us", "tick", "store"], "tags": ["other", "tile bake", "fighters stand", "cover reseat", "front line profile", "ground_at"], "tagFlat": Array(WorldStore.pfTagFlat), "tagUs": Array(WorldStore.pfTagUs), '],

@@ -1,0 +1,9 @@
+base       rounds mean 18.304 18.261 18.293 | p50 18.1 18.2 18.1 | mean 18.286 p50 18.1 p95 33 | over base: mean 0.000 p50 0.00 p95 0.00 | draws 332 all valid load 14/19 9/10 10/10
+reachbox   rounds mean 19.221 19.231 19.227 | p50 19.2 19.2 19.3 | mean 19.226 p50 19.2 p95 21.6 | over base: mean 0.940 p50 1.10 p95 -11.40 | draws 333 all valid load 10/10 12/13 11/12
+reachnear  rounds mean 19.221 19.229 19.272 | p50 19.2 19.2 19.2 | mean 19.241 p50 19.2 p95 22.1 | over base: mean 0.955 p50 1.10 p95 -10.90 | draws 333 all valid load 11/13 9/11 10/10
+head       rounds mean 22.413 22.391 22.423 | p50 22.4 22.5 22.4 | mean 22.409 p50 22.4 p95 25.3 | over base: mean 4.123 p50 4.30 p95 -7.70 | draws 335 all valid load 9/11 11/10 9/13
+per round, head minus reachnear: 3.192 3.162 3.151
+per round, reachnear minus reachbox: 0.000 -0.002 0.045
+headnolook rounds mean 22.096 22.103 22.107 | p50 22.2 22 22.1 | mean 22.102 p50 22.1 p95 25.1 | draws 334 | all valid
+head minus headnolook (the look on HEAD): mean +0.31, p50 +0.30, p95 +0.20
+pictures: reachnear against reachbox 0 px differ (rounds 1 and 2); head against reachnear 24% past 2 levels, 2.5% past 12, 0.05% past 40

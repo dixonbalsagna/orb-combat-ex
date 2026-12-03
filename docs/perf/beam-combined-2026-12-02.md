@@ -48,6 +48,27 @@ Flight frame only, High, built-in Radeon. Parks as above plus, per arm, VFX's `d
 - "No shake" is `high.jitter` false in `data/look/energy-quality.json`; "box 60" is `REACH` 80 to 60 in `render/vfx/look/energy_view.gd` (for every look, as built here). Both are scratch edits, made by `tools/beam-width/prepare2.mjs` (variants `reach`, `reachnj`, `reachbox`).
 - Records: `runs/40d6d7ef/aura-reach/`.
 
+## Aura-near, and the latest code (window 6, 2026-12-03)
+
+**VFX's `aura-near` reads the same as the box-60 arm: +0.96 ms against 1.0, to the pixel the same picture.** On the latest code (dc7f4253) the aura adds only 0.31 ms, but **the beam fixes are not in it, so the flight frame there is +4.12 ms.**
+
+Flight frame, High, built-in Radeon, three rounds, with the beam trial on. Added over base:
+
+| Arm | Build | Added, average | Added, median | Against 1.0 (average) |
+| :-- | :-- | --: | --: | :-- |
+| reach + box 60 (window 5's arm) | 40d6d7ef + parks | +0.94 | +1.1 | under by 0.06 |
+| **reach + `aura-near`** | 40d6d7ef + parks | **+0.96** | +1.1 | under by 0.04 |
+| latest code, no aura | dc7f4253 | +3.82 | +4.0 | **OVER** |
+| latest code, with the aura | dc7f4253 | +4.12 | +4.3 | **OVER by 3.12** |
+
+- **`aura-near` against box 60:** 0 pixels differ (rounds 1 and 2); averages 0.015 apart.
+- **Box 60 repeated:** +0.97 in window 5, +0.94 now. By the median every arm is still over.
+- **The aura on the latest code:** +0.31 average, +0.30 median (with against without, same build). `aura-reach` and `aura-near` are in it.
+- **Why the latest code reads high:** VFX's `beam-width-cost` still applies to it cleanly, so it has not landed, and neither have the carry-on and second cost patches built on it (their new settings and functions are not in the code). +3.82 without an aura matches the first reading of the wide beams (+3.8, `beam-width-2026-12-01.md`). With those parks the same frame without an aura read +0.61 (window 5).
+- The latest code's picture differs from the parks build's (24% of pixels past 2 levels of 255, 2.5% past 12): other work has landed since, and the parks are not in it. Not looked into.
+- 15 of 15 runs valid: load 19% at most, no Godot process, no other capture browser. Rounds agree to 0.05 ms.
+- Records: `runs/dc7f4253/aura-head/`.
+
 ## Where the aura's 0.6 ms goes (flight frame)
 
 From the two saved frames (with and without the look), VFX's shader (`render/vfx/look/`), the look's data and earlier readings. **Nothing new was timed, and the 0.6 ms cannot be split from a picture.**
