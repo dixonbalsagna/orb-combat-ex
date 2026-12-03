@@ -812,6 +812,10 @@
       "schema": "audio-beam-trial-cues.schema.json"
     },
     {
+      "match": "audio/data/snap_cues.json",
+      "schema": "audio-snap-cues.schema.json"
+    },
+    {
       "match": "audio/data/music.json",
       "schema": "audio-music.schema.json"
     },

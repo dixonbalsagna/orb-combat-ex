@@ -1,0 +1,319 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/audio-snap-cues",
+  "title": "audio snap cues (schema 1)",
+  "description": "audio/data/snap_cues.json: the gravity well's snap sounds: the push-off, the miss's brake by its text, the held charge's loop, and their recipes (audio/audio_snap.gd; docs/audio/snap-sounds.md). Version field: schema. Policy: closed except keys starting with an underscore; the recipes' layers are the synths' own and are not shaped here.",
+  "type": "object",
+  "required": [
+    "schema",
+    "note",
+    "enabled",
+    "go",
+    "miss",
+    "hold",
+    "beds",
+    "sounds"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "go": {
+      "type": "object",
+      "required": [
+        "sound",
+        "light",
+        "heavy",
+        "priority",
+        "cls",
+        "cap",
+        "max_wait_ticks"
+      ],
+      "properties": {
+        "sound": {
+          "type": "string",
+          "minLength": 1
+        },
+        "light": {
+          "type": "object",
+          "required": [
+            "gain_db",
+            "pitch"
+          ],
+          "properties": {
+            "gain_db": {
+              "type": "number",
+              "maximum": 6
+            },
+            "pitch": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "heavy": {
+          "type": "object",
+          "required": [
+            "gain_db",
+            "pitch"
+          ],
+          "properties": {
+            "gain_db": {
+              "type": "number",
+              "maximum": 6
+            },
+            "pitch": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cls": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cap": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_wait_ticks": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
+    "miss": {
+      "type": "object",
+      "required": [
+        "sound",
+        "commit",
+        "escape",
+        "drift",
+        "priority",
+        "cls",
+        "cap"
+      ],
+      "properties": {
+        "sound": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commit": {
+          "type": "object",
+          "required": [
+            "gain_db",
+            "pitch"
+          ],
+          "properties": {
+            "gain_db": {
+              "type": "number",
+              "maximum": 6
+            },
+            "pitch": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "escape": {
+          "type": "object",
+          "required": [
+            "gain_db",
+            "pitch"
+          ],
+          "properties": {
+            "gain_db": {
+              "type": "number",
+              "maximum": 6
+            },
+            "pitch": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "drift": {
+          "type": "object",
+          "required": [
+            "gain_db",
+            "pitch"
+          ],
+          "properties": {
+            "gain_db": {
+              "type": "number",
+              "maximum": 6
+            },
+            "pitch": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cls": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cap": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
+    "hold": {
+      "type": "object",
+      "required": [
+        "sound",
+        "gain_db",
+        "gain_db_full",
+        "full_ticks",
+        "pitch_start",
+        "pitch_full",
+        "heavy_pitch",
+        "heavy_db",
+        "start_db",
+        "ramp_ms",
+        "update_every",
+        "fade_ms",
+        "ttl_ms",
+        "priority",
+        "cls"
+      ],
+      "properties": {
+        "sound": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gain_db": {
+          "type": "number",
+          "maximum": 6
+        },
+        "gain_db_full": {
+          "type": "number",
+          "maximum": 6
+        },
+        "full_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "pitch_start": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pitch_full": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "heavy_pitch": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "heavy_db": {
+          "type": "number"
+        },
+        "start_db": {
+          "type": "number",
+          "maximum": 6
+        },
+        "ramp_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "update_every": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fade_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ttl_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cls": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
+    "beds": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "rate",
+          "seconds",
+          "peak_db",
+          "layers"
+        ]
+      }
+    },
+    "sounds": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "rate",
+          "variants",
+          "peak_db",
+          "layers"
+        ]
+      }
+    }
+  },
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  }
+}
