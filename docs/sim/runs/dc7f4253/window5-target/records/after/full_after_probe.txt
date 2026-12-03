@@ -1,0 +1,22 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+pair bake: 257 ms, 809 poses
+ok    seed 7, 900 ticks; seed 8, 900 ticks; seed 9, 900 ticks; seed 10, 900 ticks: at most 5 after-images are drawn round a fighter on any tick ([5, 5]; the limit is 5), and VFX's tally takes one to be shown 5 ticks
+ok    a match has a rush in it: the five are reached (5, seed 10), so the limit is tried
+ok    on every tick the number drawn round each fighter is the number VFX's tally reads for him (its peaks [5, 5])
+ok    eight alive round one fighter: 5 are drawn, and the three left out are the oldest
+PROBE probe: tick 900; sim x 100998.11 y 446.71; drawn x 101016.92 pose y 405.12 (alpha 0.00); view (-18.22719, 405.1232, 0.0); skipped 1
+PROBE part x 100986.11 y 446.71: owner 0 at 51.75
+PROBE part x 100848.11 y 446.71: owner 0 at 173.85
+PROBE part x 100818.11 y 446.71: owner 0 at 203.10
+PROBE part x 100788.11 y 446.71: owner 0 at 232.55
+PROBE part x 100758.11 y 446.71: owner 0 at 262.12
+PROBE part x 100728.11 y 446.71: owner 0 at 291.78 (skipped)
+FAIL  one within 24 units of its fighter is not drawn and takes no place: the five off him are all drawn (5)
+ok    a short beam's tail is where it always was (900 units at half a pixel a unit and wider views, bright), and a calm beam's at any size
+ok    a planet-crossing beam (32,058 units): its bright tail uncovers at most 1000 pixels a tick at any zoom (the cap is 1000; it was 34087 in one tick at 0.85 pixels a unit), only ever moves away, and its calm tail is where it always was
+after check FAILED (1)
+WARNING: 308 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 13 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

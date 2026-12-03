@@ -1,0 +1,37 @@
+#!/bin/sh
+# af2_go.sh <scratchpad>: the proposed after_check fix (after-drawn-place.patch, Rendering's file) on w5b: the base + the fix, the full W5
+# stack + the fix, and the full stack + the fix with particle_view's clear-distance skip taken out (a negative control: the row must
+# fail). One Godot job at a time, below normal, the tree's own godot-run.sh, a NEW data folder per run.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; O="$NS/w5g/after/proposal"; P="$NS/w5patches"; DD="$NS/w5data"
+FIX="$O/after-drawn-place.patch"
+cd "$NS/w5b" || exit 1
+case "$(pwd -P)" in */scratchpad/w5b) ;; *) echo refusing; exit 1 ;; esac
+newdata() { d="$DD/$1"; [ -e "$d" ] && { echo "data folder $1 exists: stop"; exit 1; }; printf '%s' "$d"; }
+STACK="arrival-clamp.patch zip-chain-refund.patch zip-straight-ticks.patch grant-tools-brawl-exit.patch brawl-exit.patch crater-flatten-data.diff ground-check-w5.diff"
+for spec in "base" "full $STACK" "neg $STACK"; do
+  set -- $spec; tag="$1"; shift
+  git reset -q --hard base && git clean -fdq || { echo "reset failed"; exit 1; }
+  for p in "$@"; do git -c core.autocrlf=false -c core.eol=lf apply --whitespace=nowarn "$P/$p" || { echo "$tag: $p does not apply"; exit 1; }; done
+  git -c core.autocrlf=false -c core.eol=lf apply "$FIX" || { echo "$tag: the fix does not apply"; exit 1; }
+  if [ "$tag" = neg ]; then
+    python -I - render/core/particle_view.gd <<'PY' || exit 1
+import sys
+p = sys.argv[1]; s = open(p, encoding="utf-8", newline="").read()
+a = "\t\tif float(own[1]) <= RenderLook.AFTER_CLEAR.x:\n\t\t\tcontinue\n"
+assert s.count(a) == 1
+open(p, "w", encoding="utf-8", newline="").write(s.replace(a, "\t\tif float(own[1]) <= RenderLook.AFTER_CLEAR.x:\n\t\t\tpass   # negative control: the clear distance's skip taken out\n"))
+print("neg: the clear-distance skip taken out")
+PY
+  fi
+  d=$(newdata "af2_imp_$tag") || exit 1
+  ORB_RUN_DATA="$d" timeout 900 bash tools/godot-run.sh --headless --path . --import > "$O/import_$tag.txt" 2>&1; rc=$?
+  echo "-- $tag ($(git status --short | wc -l) files; import exit $rc)"
+  d=$(newdata "af2_$tag") || exit 1
+  s=$(date +%s); ORB_RUN_DATA="$d" timeout 900 bash tools/godot-run.sh --path . --script res://render/tools/after_check.gd > "$O/${tag}_after_check.txt" 2>&1
+  echo "  after_check: exit $? in $(( $(date +%s) - s )) s; $(grep -c '^FAIL' "$O/${tag}_after_check.txt") FAIL"
+  grep '^ok\|^FAIL' "$O/${tag}_after_check.txt" | grep 'one within' | cut -c1-200
+done
+git reset -q --hard base && git clean -fdq && echo "w5b back at base"
+echo "af2 go done"

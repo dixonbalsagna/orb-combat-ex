@@ -1,0 +1,30 @@
+"""after_probe_make.py <tree> <mode>: writes render/tools/after_<mode>.gd from the tree's after_check.gd (scratch only, Simulation).
+probe: the row "one within 24 units of its fighter ..." as it is, plus a print of the fighter's sim place, his drawn place and each part's owner.
+fix:   the same row with the six parts placed off his DRAWN place (host.fighter_x / fighter_pose at the host's alpha) instead of the sim's."""
+import sys
+
+root, mode = sys.argv[1], sys.argv[2]
+p = root + "/render/tools/after_check.gd"
+s = open(p, encoding="utf-8", newline="").read()
+row_place = "\t\tp.x = SimWrap.wrap(f.x - (120.0 + 30.0 * float(i) if i > 0 else RenderLook.AFTER_CLEAR.x * 0.5)); p.y = f.y\n"
+assert s.count(row_place) == 1
+loop_head = "\t# One on its fighter takes no place: five off him and one within the clear distance.\n\thost.fxv.parts.clear()\n"
+assert s.count(loop_head) == 1
+if mode == "fix":
+    s = s.replace(loop_head, loop_head + "\tvar ax: float = host.fighter_x(0, host.alpha())   # PROBE fix: off his drawn place\n\tvar ay: float = host.fighter_pose(0, host.alpha()).y\n")
+else:
+    s = s.replace(loop_head, loop_head + "\tvar ax: float = f.x\n\tvar ay: float = f.y\n")
+s = s.replace(row_place, row_place.replace("f.x - (", "ax - (").replace("p.y = f.y", "p.y = ay"))
+exp = "\t_expect(_drawn(0) == 5 and pv._after_skip.is_empty(), \"one within"
+assert s.count(exp) == 1
+diag = """\tvar fv = main.pane.fighter_views[0]
+\tvar a0: float = host.alpha()
+\tvar camx: float = host.fighter_x(0, a0) - fv.position.x
+\tprint("PROBE %s: tick %d; sim x %.2f y %.2f; drawn x %.2f pose y %.2f (alpha %.2f); view %s; skipped %d" % ["MODE", host.ticks, f.x, f.y, host.fighter_x(0, a0), host.fighter_pose(0, a0).y, a0, str(fv.position), pv._after_skip.size()])
+\tfor q in host.fxv.parts:
+\t\tvar ow: Array = ParticleView._after_owner(RenderLook.col(q.col), SimWrap.sdx(camx, q.x), q.y, main.pane.fighter_views)
+\t\tprint("PROBE part x %.2f y %.2f: owner %d at %.2f%s" % [q.x, q.y, int(ow[0]), float(ow[1]), " (skipped)" if pv._after_skip.has(q) else ""])
+""".replace("MODE", mode)
+s = s.replace(exp, diag + exp)
+open(root + "/render/tools/after_%s.gd" % mode, "w", encoding="utf-8", newline="").write(s)
+print("after_%s.gd written" % mode)

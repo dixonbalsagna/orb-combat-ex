@@ -1,0 +1,66 @@
+#!/bin/sh
+# w5_go.sh <scratchpad>: window 5's golden target (the EP's brief, 2026-12-03). Trees: w5 = an export of the EP's w5a (8b2719c: main
+# dc7f4253 + the s475 stack + W5's pieces + World's ground-check-w5); w5b = an export of the EP's s475 (285ae6f), a scratch git repo
+# tagged base. The golden on w5 cold and warm (one file?), its moves against main's 82e639d8; the base golden on w5b (= 82e639d8?); each
+# W5 piece alone on the base (A arrival-clamp, R zip-chain-refund, S zip-straight-ticks, B brawl-exit + its Tools grant, C
+# crater-flatten-data) and its moves; then on w5 with the target in place: parity through gate.mjs, Rendering's 15, the determinism lint
+# and web parity's self-test. One Godot job at a time, below normal, every run through the tree's own tools/godot-run.sh with a NEW data
+# folder (the warm run reuses the cold run's). No deletes: each run's data folder is a new name.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; O="$NS/w5g"; P="$NS/w5patches"; DD="$NS/w5data"
+mkdir -p "$O" "$DD"
+MAIN="$O/golden_main.json"; cp "$NS/w5b/sim/core/test/golden.json" "$MAIN"
+echo "main's golden (the trees' as built): sha256 $(sha256sum < "$MAIN" | cut -c1-64)"
+newdata() { d="$DD/$1"; [ -e "$d" ] && { echo "data folder $1 exists: stop"; exit 1; }; printf '%s' "$d"; }
+imp() {   # tag
+  d=$(newdata "imp_$1") || exit 1
+  s=$(date +%s); ORB_RUN_DATA="$d" timeout 1500 bash tools/godot-run.sh --headless --path . --import > "$O/import_$1.txt" 2>&1
+  echo "$1 import: exit $? in $(( $(date +%s) - s )) s; parse errors $(grep -c 'Parse Error' "$O/import_$1.txt"); script errors $(grep -c 'SCRIPT ERROR' "$O/import_$1.txt")"
+}
+gold() {   # tag against [warm]
+  if [ "${3:-}" = warm ]; then d="$DD/gold_$1"; t="$1_warm"; else d=$(newdata "gold_$1") || exit 1; t="$1"; fi
+  s=$(date +%s); ORB_RUN_DATA="$d" timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden_$t.txt" 2>&1
+  echo "$t golden: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/golden_$t.txt"); $(grep 'wrote res://' "$O/golden_$t.txt" | cut -c1-150)"
+  cp sim/core/test/golden.json "$O/golden_$t.json"
+  echo "  sha256 $(sha256sum < "$O/golden_$t.json" | cut -c1-64)"
+  python -I "$NS/kick/golden_moves.py" "$2" "$O/golden_$t.json" > "$O/moves_$t.txt"
+  echo "  entries moved against $(sha256sum < "$2" | cut -c1-8): $(grep -c 'MOVES\|: MOVE$' "$O/moves_$t.txt")"
+  grep -E "MOVES|: MOVE$" "$O/moves_$t.txt" | cut -c1-230
+}
+echo "== w5: the full tree"
+cd "$NS/w5" || exit 1
+case "$(pwd -P)" in */scratchpad/w5) ;; *) echo refusing; exit 1 ;; esac
+imp t
+gold t "$MAIN"; gold t "$MAIN" warm
+cmp -s "$O/golden_t.json" "$O/golden_t_warm.json" && echo "  cold then warm: ONE file" || echo "  cold then warm: the files DIFFER"
+echo "== w5b: the base (s475) and each piece alone"
+cd "$NS/w5b" || exit 1
+case "$(pwd -P)" in */scratchpad/w5b) ;; *) echo refusing; exit 1 ;; esac
+imp base
+gold base "$MAIN"
+BASE="$O/golden_base.json"
+for spec in "A arrival-clamp.patch" "R zip-chain-refund.patch" "S zip-straight-ticks.patch" "B grant-tools-brawl-exit.patch brawl-exit.patch" "C crater-flatten-data.diff"; do
+  set -- $spec; tag="$1"; shift
+  git reset -q --hard base && git clean -fdq || { echo "reset failed"; exit 1; }
+  for p in "$@"; do git -c core.autocrlf=false -c core.eol=lf apply --whitespace=nowarn "$P/$p" || { echo "$tag: $p does not apply"; exit 1; }; done
+  echo "-- $tag: $* ($(git status --short | wc -l) files)"
+  imp "$tag"
+  gold "$tag" "$BASE"
+done
+git reset -q --hard base && git clean -fdq && echo "w5b back at base"
+echo "== w5 with the target in place"
+cd "$NS/w5" || exit 1
+cp "$O/golden_t.json" sim/core/test/golden.json
+d=$(newdata par) || exit 1
+s=$(date +%s); ORB_RUN_DATA="$d" node tools/gate.mjs -- bash tools/godot-run.sh --path . --script res://sim/core/tools/parity.gd > "$O/parity.txt" 2>&1
+echo "parity against it: exit $? in $(( $(date +%s) - s )) s; rows ok $(grep -c '^ok' "$O/parity.txt"), FAIL $(grep -c '^FAIL' "$O/parity.txt"); $(grep 'golden check' "$O/parity.txt" | tail -1 | cut -c1-160)"
+grep -n "^FAIL" "$O/parity.txt" | head -8 | cut -c1-240
+d=$(newdata rg) || exit 1
+ORB_RUN_DATA="$d" sh "$NS/rgates2.sh" "$NS/w5" "$O/rg" > "$O/rg.log" 2>&1
+echo "render15: $(grep -c 'exit 0' "$O/rg.log") of 15 exit 0; FAIL lines $(cat "$O"/rg/*.txt | grep -c '^FAIL')"
+grep -v "exit 0" "$O/rg.log" | grep -v "render gates done" | head -12 | cut -c1-230
+node tools/lint-determinism-selftest.mjs > "$O/lint_selftest.txt" 2>&1; echo "determinism lint self-test: exit $?; $(tail -1 "$O/lint_selftest.txt" | cut -c1-150)"
+node tools/lint-determinism.mjs > "$O/lint.txt" 2>&1; echo "determinism lint: exit $?; $(tail -1 "$O/lint.txt" | cut -c1-150)"
+node sim/core/tools/web_parity.mjs --self-test > "$O/web_parity_selftest.txt" 2>&1; echo "web parity self-test: exit $?; $(tail -1 "$O/web_parity_selftest.txt" | cut -c1-150)"
+echo "w5 go done"

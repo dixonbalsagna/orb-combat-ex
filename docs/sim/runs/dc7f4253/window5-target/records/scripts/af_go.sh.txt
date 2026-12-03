@@ -1,0 +1,31 @@
+#!/bin/sh
+# af_go.sh <scratchpad>: Rendering's after_check on w5b (s475) at the base, each W5 piece alone and the full stack (= w5), and on the full
+# stack a probe of the failing row (the fighter's sim and drawn place, each part's owner) and the row with the parts placed off his drawn
+# place. One Godot job at a time, below normal, the tree's own godot-run.sh, a NEW data folder per run.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; O="$NS/w5g/after"; P="$NS/w5patches"; DD="$NS/w5data"
+mkdir -p "$O"
+cd "$NS/w5b" || exit 1
+case "$(pwd -P)" in */scratchpad/w5b) ;; *) echo refusing; exit 1 ;; esac
+newdata() { d="$DD/$1"; [ -e "$d" ] && { echo "data folder $1 exists: stop"; exit 1; }; printf '%s' "$d"; }
+run() {   # tag script
+  d=$(newdata "af_$1_$2") || exit 1
+  s=$(date +%s); ORB_RUN_DATA="$d" timeout 900 bash tools/godot-run.sh --path . --script "res://render/tools/$2.gd" > "$O/$1_$2.txt" 2>&1
+  echo "  $2: exit $? in $(( $(date +%s) - s )) s; $(grep -c '^FAIL' "$O/$1_$2.txt") FAIL; $(grep 'one within' "$O/$1_$2.txt" | cut -c1-6)$(grep -o 'after check [A-Za-z]*.*' "$O/$1_$2.txt" | tail -1)"
+}
+for spec in "base" "A arrival-clamp.patch" "R zip-chain-refund.patch" "S zip-straight-ticks.patch" "B grant-tools-brawl-exit.patch brawl-exit.patch" "C crater-flatten-data.diff" "full arrival-clamp.patch zip-chain-refund.patch zip-straight-ticks.patch grant-tools-brawl-exit.patch brawl-exit.patch crater-flatten-data.diff ground-check-w5.diff"; do
+  set -- $spec; tag="$1"; shift
+  git reset -q --hard base && git clean -fdq || { echo "reset failed"; exit 1; }
+  for p in "$@"; do git -c core.autocrlf=false -c core.eol=lf apply --whitespace=nowarn "$P/$p" || { echo "$tag: $p does not apply"; exit 1; }; done
+  d=$(newdata "af_imp_$tag") || exit 1
+  ORB_RUN_DATA="$d" timeout 900 bash tools/godot-run.sh --headless --path . --import > "$O/import_$tag.txt" 2>&1; rc=$?
+  echo "-- $tag ($(git status --short | wc -l) files; import exit $rc)"
+  run "$tag" after_check
+  if [ "$tag" = full ] || [ "$tag" = base ]; then
+    python -I "$NS/kick/after_probe_make.py" . probe && run "$tag" after_probe && grep '^PROBE' "$O/${tag}_after_probe.txt" | cut -c1-260
+    python -I "$NS/kick/after_probe_make.py" . fix && run "$tag" after_fix && grep '^PROBE probe\|^PROBE fix' "$O/${tag}_after_fix.txt" | cut -c1-260
+  fi
+done
+git reset -q --hard base && git clean -fdq && echo "w5b back at base"
+echo "af go done"

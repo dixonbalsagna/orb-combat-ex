@@ -1,0 +1,13 @@
+ok   the same version and label: 0 difference(s), want 0
+ok   a custom build of the same version on the web: 0 difference(s), want 0
+ok   a custom build of the same version on both: 0 difference(s), want 0
+ok   another version on the web, a custom build: 1 difference(s), want 1 (DIFF web godot against golden.json: "4.7.3-stable (custom_build)" vs "4.7.2-stable (official)")
+ok   another version natively, an official build: 1 difference(s), want 1 (DIFF native godot against golden.json: "4.7.2-rc1 (official)" vs "4.7.2-stable (official)")
+ok   another version on both: 2 difference(s), want 2 (DIFF native godot against golden.json: "4.8-stable (official)" vs "4.7.2-stable (official)"; DIFF web godot against golden.json: "4.8-stable (official)" vs "4.7)
+ok   no engine string on the web: 1 difference(s), want 1 (DIFF web godot against golden.json: missing)
+ok   a custom build and a key that differs: 1 difference(s), want 1 (DIFF web constants against golden.json: {"w":9601} vs {"w":9600})
+ok   a custom build and a checkpoint that differs: 1 difference(s), want 1 (DIFF web matches.0 against golden.json: first checkpoint 1 (tick 60) differs in camera)
+ok   a custom build and an extra that differs: 1 difference(s), want 1 (DIFF web x.calm against native: first entry 1 of 2)
+ok   a custom build and a key golden.json lacks: 1 difference(s), want 1 (DIFF stray: not in golden.json)
+ok   the labels are printed: engine: golden.json 4.7.2-stable (official), native 4.7.2-stable (official), web 4.7.2-stable (custom_build) (the same version under another build label: not a difference)
+web parity self-test ok: 12 checks

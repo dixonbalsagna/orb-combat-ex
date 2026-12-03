@@ -1,0 +1,21 @@
+#!/bin/sh
+# w5_wp.sh <scratchpad>: web parity on w5 with the window 5 target in place: native and web (wasm) against sim/core/test/golden.json,
+# key by key (sim/core/tools/web_parity.mjs). The engine starts from the tool itself, so this shell's user:// is moved first through the
+# launcher's --print-env (a NEW data folder); the browser through Tools' launcher (its time limit, below normal, a session-named profile).
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?scratchpad}"; O="$NS/w5g"
+EXE="$(cygpath -u "$LOCALAPPDATA")/Programs/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe"
+[ -f "$EXE" ] || { echo "no engine at $EXE"; exit 1; }
+cd "$NS/w5" || exit 1
+case "$(pwd -P)" in */scratchpad/w5) ;; *) echo refusing; exit 1 ;; esac
+cmp -s sim/core/test/golden.json "$O/golden_t.json" || { echo "the target isn't in place: stop"; exit 1; }
+D="$NS/w5data/wp"; [ -e "$D" ] && { echo "wp data folder exists: stop"; exit 1; }
+W="$NS/w5wp"; [ -e "$W" ] && { echo "w5wp exists: stop"; exit 1; }
+export ORB_RUN_DATA="$D"
+eval "$(bash tools/godot-run.sh --print-env)"
+echo "user:// moved: APPDATA=$APPDATA"
+s=$(date +%s)
+node sim/core/tools/web_parity.mjs --godot "$(cygpath -w "$EXE")" --work "$(cygpath -w "$W")" --time-limit 3000 --session meridian-simulation-w5 > "$O/web_parity.txt" 2>&1
+echo "web parity: exit $? in $(( $(date +%s) - s )) s"
+grep -i -E "differ|pass|fail|golden keys|extras|labels" "$O/web_parity.txt" | tail -12 | cut -c1-220

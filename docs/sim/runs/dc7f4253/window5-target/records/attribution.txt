@@ -1,0 +1,27 @@
+entry | full tree (vs main) | A arrival-clamp | R zip-chain-refund | S zip-straight-ticks | B brawl-exit + grant | C crater-flatten-data
+tick0 | moves | - | - | - | - | moves
+tick0Values | moves | - | - | - | - | moves
+cripple | moves | - | - | - | - | moves
+intro | moves | moves | - | moves | moves | moves
+introComposed | moves | moves | - | moves | moves | moves
+matches[0] default seed 1 {"world": "arena"} | tick 120 | tick 120 | tick 17400 | tick 120 | tick 480 (ends 17908) | -
+matches[1] swap seed 1 (the planet) | tick 0 | tick 120 | tick 1320 | tick 120 | tick 360 | tick 0
+matches[2] mirror-villain seed 1 (the planet) | tick 0 (ticks 16557 -> 18000) | tick 120 (ends 18000) | tick 14520 (ends 18000) | tick 120 (ends 18000) | tick 480 (ends 18000) | tick 0 (ends 18000)
+matches[3] mirror-hero seed 1 (the planet) | tick 0 | tick 120 | tick 2280 | tick 120 | tick 480 | tick 0
+matches[4] default-flip seed 2 (the planet) | tick 0 | tick 120 | tick 600 | tick 240 | tick 240 | tick 0
+matches[5] swap-flip seed 2 (the planet) | tick 0 | tick 120 | tick 600 | tick 240 | tick 240 | tick 0
+matches[6] mirror-villain-flip seed 2 (the planet) | tick 0 | tick 120 | tick 600 | tick 240 | tick 240 | tick 0
+matches[7] mirror-hero-flip seed 2 (the planet) | tick 0 | tick 120 | tick 600 | tick 240 | tick 240 | tick 0
+matches[8] default seed 11 {"world": "arena"} | tick 120 (ticks 29223 -> 17500) | tick 120 (ends 34109) | tick 27720 | tick 120 (ends 37899) | tick 840 (ends 20862) | -
+replays[0] seed 11 | tick 120 | tick 120 | - | tick 120 | tick 120 | -
+replays[1] seed 12 | tick 720 | tick 720 | - | - | - | -
+planet match seed 4 | tick 0 | tick 120 | - | tick 600 | tick 1080 | tick 0
+
+entries the full tree moves: 17
+moved by the full tree and by no piece alone: none
+moved by a piece alone and not by the full tree: none
+A arrival-clamp: moves 14 alone; only it: replays[1] seed 12
+R zip-chain-refund: moves 9 alone; only it: none
+S zip-straight-ticks: moves 13 alone; only it: none
+B brawl-exit + grant: moves 13 alone; only it: none
+C crater-flatten-data: moves 13 alone; only it: tick0, tick0Values, cripple

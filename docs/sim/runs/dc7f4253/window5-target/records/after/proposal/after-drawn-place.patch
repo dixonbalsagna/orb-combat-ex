@@ -1,0 +1,23 @@
+diff --git a/render/tools/after_check.gd b/render/tools/after_check.gd
+index f11da82..d58e8e7 100644
+--- a/render/tools/after_check.gd
++++ b/render/tools/after_check.gd
+@@ -122,13 +122,16 @@ func _run() -> void:
+ 	for i in range(8):
+ 		skipped_old = skipped_old and pv._after_skip.has(made[i]) == (i >= 5)
+ 	_expect(_drawn(0) == RenderLook.AFTER_MAX and skipped_old, "eight alive round one fighter: %d are drawn, and the three left out are the oldest" % _drawn(0))
+-	# One on its fighter takes no place: five off him and one within the clear distance.
++	# One on its fighter takes no place: five off him and one within the clear distance, off his DRAWN place (the after-images'
++	# owner is read from the drawn fighter, which can be a tick behind the sim's, so a fast fighter's sim place is off his drawn one).
+ 	host.fxv.parts.clear()
++	var ax: float = host.fighter_x(0, host.alpha())
++	var ay: float = host.fighter_pose(0, host.alpha()).y
+ 	for i in range(6):
+ 		var p := SimFxView.Part.new()
+ 		p.type = "after"; p.life = 0.16; p.col = str(f.aura); p.face = f.face
+ 		p.age = DT * (0.2 + 0.3 * float(i))
+-		p.x = SimWrap.wrap(f.x - (120.0 + 30.0 * float(i) if i > 0 else RenderLook.AFTER_CLEAR.x * 0.5)); p.y = f.y
++		p.x = SimWrap.wrap(ax - (120.0 + 30.0 * float(i) if i > 0 else RenderLook.AFTER_CLEAR.x * 0.5)); p.y = ay
+ 		host.fxv.parts.append(p)
+ 	host.acc = 0.0
+ 	main.frame(0.0)

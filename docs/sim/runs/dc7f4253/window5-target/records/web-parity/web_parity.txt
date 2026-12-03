@@ -1,0 +1,12 @@
+[web-parity] copied the folder (not a repository)
+[web-parity] import: 22 s
+[web-parity] the probe, native: 326 s
+[web-parity] the web export: 17 s
+[web-parity] browser meridian-simulation-w5-w: time limit 3000 s of work (hard end 14:04:54, with 180 s allowed for a busy machine's start), CPU cap 25% of the machine, below-normal priority, profile <temp>\cap-meridian-simulation-w5-webparity-353e0b
+[web-parity] web: 30 of 53 keys after 43 s
+[web-parity] web: 40 of 53 keys after 254 s
+[web-parity] web: 50 of 53 keys after 365 s
+[web-parity] web: 53 of 53 keys after 390 s
+[web-parity] web: 53 keys in 390 s (Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36)
+[web-parity] engine: golden.json 4.7.2-stable (official), native 4.7.2-stable (official), web 4.7.2-stable (official)
+web parity passed: 45 golden keys identical to golden.json natively and on the web, 8 extras identical native and web

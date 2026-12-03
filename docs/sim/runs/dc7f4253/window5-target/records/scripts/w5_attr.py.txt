@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+# w5_attr.py <w5g dir>: window 5's attribution. The full tree's moves against main (moves_t.txt) and each piece's alone against the base
+# (moves_A/R/S/B/C.txt): for every entry, which pieces move it and from which tick; whether every entry the full tree moves is moved by a
+# piece alone, and whether anything a piece moves alone is unmoved in the full tree.
+import re, sys
+
+d = sys.argv[1]
+PIECES = [("A", "arrival-clamp"), ("R", "zip-chain-refund"), ("S", "zip-straight-ticks"), ("B", "brawl-exit + grant"), ("C", "crater-flatten-data")]
+
+
+def read(tag):
+    out = {}
+    for line in open("%s/moves_%s.txt" % (d, tag), encoding="utf-8"):
+        line = line.rstrip("\n")
+        m = re.match(r"^(.*?): (MOVES|MOVE|unchanged)(?: \((.*)\))?", line)
+        if not m:
+            continue
+        key, what, info = m.group(1), m.group(2), m.group(3) or ""
+        if what == "unchanged":
+            continue
+        t = re.search(r"\(tick (\d+)\)", info)
+        ticks = re.search(r"ticks (\d+) -> (\d+)", info)
+        out[key] = {"tick": int(t.group(1)) if t else None, "ticks": ticks.groups() if ticks else None, "info": info}
+    return out
+
+
+full = read("t")
+alone = {tag: read(tag) for tag, _ in PIECES}
+keys = list(full) + [k for tag, _ in PIECES for k in alone[tag] if k not in full]
+seen = []
+for k in keys:
+    if k not in seen:
+        seen.append(k)
+print("entry | full tree (vs main) | " + " | ".join("%s %s" % p for p in PIECES))
+for k in seen:
+    f = full.get(k)
+    cells = []
+    for tag, _ in PIECES:
+        a = alone[tag].get(k)
+        cells.append("-" if a is None else ("tick %s" % a["tick"] if a["tick"] is not None else "moves") + (" (ends %s)" % a["ticks"][1] if a["ticks"] else ""))
+    fc = "-" if f is None else ("tick %s" % f["tick"] if f["tick"] is not None else "moves") + (" (ticks %s -> %s)" % f["ticks"] if f["ticks"] else "")
+    print("%s | %s | %s" % (k, fc, " | ".join(cells)))
+orphans = [k for k in full if not any(k in alone[t] for t, _ in PIECES)]
+missing = [k for k in seen if k not in full]
+print()
+print("entries the full tree moves: %d" % len(full))
+print("moved by the full tree and by no piece alone: %s" % (", ".join(orphans) if orphans else "none"))
+print("moved by a piece alone and not by the full tree: %s" % (", ".join(missing) if missing else "none"))
+for tag, name in PIECES:
+    only = [k for k in alone[tag] if not any(k in alone[t] for t, _ in PIECES if t != tag)]
+    print("%s %s: moves %d alone; only it: %s" % (tag, name, len(alone[tag]), ", ".join(only) if only else "none"))
