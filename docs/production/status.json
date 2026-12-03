@@ -477,7 +477,7 @@
     "A-RENDER-02": {
       "status": "landed",
       "ref": "0b5dd7a6",
-      "note": "Both faults have a still, a cause, an owner and a bug row. Feet fixed (2a0cbd78, 6440e907). The crater humps: the flatten switch is on since window 4 (fbfdd8b7, 025bf57d); Orb has not confirmed it in play."
+      "note": "Both faults have a still, a cause, an owner and a bug row. Feet fixed (2a0cbd78, 6440e907). The crater humps are not fixed: the switch is still off on main (window 4 landed the code only, fbfdd8b7); its data change is parked for window 5 and PR-049 stays open (b789d235)."
     },
     "A-RENDER-03": {
       "status": "reported",
@@ -841,7 +841,7 @@
             "The three unexplained picture faults",
             "Rendering",
             "done",
-            "Each of the three faults has a still, a cause and an owner (0b5dd7a6): the sinking feet are fixed; the crater humps are World's flatten switch; the black line is the split divider. QA marks PR-012, PR-027 and PR-048 fixed (7589777d, acba524d), for Orb to confirm in play. A floating cube and slab were the near-line rule leaving a tower's crown (7758769a) and are gone on screen (bec66b2c). Window 4 turned the flatten switch on for the crater humps (fbfdd8b7, 025bf57d); Orb has not confirmed it in play. Who and park: Rendering; World."
+            "Each of the three faults has a still, a cause and an owner (0b5dd7a6): the sinking feet are fixed; the crater humps are World's flatten switch; the black line is the split divider. QA marks PR-012, PR-027 and PR-048 fixed (7589777d, acba524d), for Orb to confirm in play. A floating cube and slab were the near-line rule leaving a tower's crown (7758769a) and are gone on screen (bec66b2c). The crater humps are not fixed: the switch is still off on main (window 4 landed the code only, fbfdd8b7); its data change is parked for window 5 and PR-049 stays open (b789d235). Who and park: Rendering; World."
           ],
           [
             "A2-11",
@@ -1167,7 +1167,7 @@
     ],
     [
       "2 Dec",
-      "Window 4: building turns and far streets; C8 and V5; report zip; restart check; package refuses extra files; LAN steps; gravity well and spell fade; beam stream; brink-close; crater flatten; building-turn and far-street faults re-read closed",
+      "Window 4: building turns and far streets; C8 and V5; report zip; restart check; package refuses extra files; LAN steps; gravity well and spell fade; beam stream; brink-close; crater flatten code (switch off); building-turn and far-street faults re-read closed",
       "913f3587, f92de631, dbf09499, 0949300a, 9454fe81, 0ab6d5e8, 5ca0debd, 5667569b, b571893c, fbfdd8b7, b0f06caa"
     ],
     [
