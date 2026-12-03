@@ -1,0 +1,33 @@
+clash-steady on ai-RIVAL-100 ticks 1005-1060, VFX, 2026-12-03
+The EP's question: is the over-limit stretch Tools reads there the clash figure clash-steady calms?
+
+BUILD
+  main b4a2e73a. No file under sim, data, render, ui, audio, net or project.godot differs from 9c7185e4
+  (the build exported). AFTER adds docs/vfx/pending/clash-steady/apply.patch
+  (sha1 8898c569c911430187d053ce7b43b85dee3482d0), which still applies to main.
+  The four player files of the AFTER build were compared with main plus the patch: the same.
+
+MATCH
+  --scenario ai --slots RIVAL,REFERENCE --seed 100, ?flashcap=1&planet=7&meteor=loud&tiles=1,
+  --reduced --skip 868 --ticks 310 (ticks 868-1177; the analyser counts from about tick 928).
+  The match has one beam clash in this part: ticks 869-1174.
+
+READINGS (primary / 15% lower / 2 s memory; pass line RL-318: 2.5 / 3 / 3; red 0 in all)
+  size        main                 with clash-steady
+  1024x768    FAIL 2 / 4 / 2       PASS 2 / 2 / 2
+  960x540     not read             PASS 1 / 2 / 2.5
+
+  main at 1024x768 gives the same 15%-lower count (4) Tools reads, at ticks 1006-1049, so this short
+  window shows the same failure as the full clip.
+
+ANSWER
+  Yes: it is the clash figure. The patch changes only how a clash is drawn (with the player's
+  Reduce flashing or reduced motion on), and with it the stretch passes.
+
+NOT READ
+  Normal mode (the patch does not change its picture). 960x540 without the patch. The rest of
+  ai-RIVAL-100 (its other over-limit stretches are not the clash). The build with the camera batch.
+
+STILLS (not tracked: fighters)
+  docs/vfx/img/clash-steady/r100-contact-1024.png: before | after at ticks 1006, 1012, 1023, 1039,
+  1049, 1063. The knot and the converging rays stay where the beams meet.
