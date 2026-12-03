@@ -35,7 +35,8 @@
     "globe_check",
     "sea_level_check",
     "bury_check",
-    "floor_walk_probe"
+    "floor_walk_probe",
+    "far_streets_check"
   ],
   "leaveOut": {
     "globe_audit": "soak: 40 AI matches on gen 3 planets, steps over 1 body height in the store ground (the goal 0 to 6 a match); minutes long, run by hand at below-normal priority",
