@@ -26,6 +26,8 @@ Not covered, because B3 assumed depth lasts a second or two inside a solo shot:
 - **Things attached to a fighter that still sit on the plane:** head flashes, auras and glows, pose cues, and every VFX emitter placed from an event's `x` and `y`. After L0 every event carries `z`; `particle_view.gd` and VFX's hub must place by it. Beams are VFX's and need `oz` and `zs` (L5).
 - **The ground under a fighter at depth.** Today the drawn ground equals the sim's only on the plane row. Section 3.
 - **Occluders other than buildings:** trees, rubble heaps, formations, props and terrain ridges have no porthole.
+  - **Required work the day depth (fight lanes) is switched on.** Until then none can stand in front of a fighter: with depth off he stays on the plane and all of them stand behind it (0 of 28,800 fighter-ticks, `runs/82bc1ec6/prop-occlusion-read.txt`, 2026-12-03).
+  - The plan: the hole's include into `cover.gdshaderinc` (the cover and the trees share it) and the props' material, fed the same holes and patch as `building.gdshader` (`PlanetView.set_holes`). A shape between the camera and a fighter is found as `occluders()` finds a building. Then a cost measure for Performance: the hole's discard runs in every cover fragment.
 - **Two fighters in depth at once, for minutes.** The porthole was tuned for one brief flight.
 - **The crowd's startle and flight** measure distance along x only. They become plan distance.
 
