@@ -612,6 +612,16 @@
             "^_": true
           }
         },
+        "escapeCarry": {
+          "type": "object",
+          "description": "The gravity well (Game Design 2026-12-03): an escape miss carries the attacker on at the snap's speed for ticks, easing off; any input of his takes over. Only with the well on.",
+          "required": ["ticks"],
+          "properties": {
+            "ticks": {"type": "integer", "minimum": 0}
+          },
+          "patternProperties": {"^_": true},
+          "additionalProperties": false
+        },
         "hysteresisBh": {
           "type": "number",
           "minimum": 0,
