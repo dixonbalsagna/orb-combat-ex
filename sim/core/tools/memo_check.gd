@@ -15,9 +15,9 @@ func ok(c: bool, what: String) -> void:
 		print("FAIL  " + what)
 
 
-func _new(ai: bool, su: Dictionary = FIELD) -> SimState:
+func _new(ai: bool, su: Dictionary = FIELD, seed: int = 77) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 77, {"p1": ai, "p2": ai}, su)
+	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, su)
 	return S
 
 
@@ -131,9 +131,10 @@ func _records() -> void:
 	SimCore.dispose(S)
 
 
-## An AI fight: every memo against a fresh read, every 4th tick, and the binds it took against the records.
-func _fight(su: Dictionary) -> void:
-	var S := _new(true, su)
+## An AI fight: every memo against a fresh read, every 4th tick, and the binds it took against the records. The fight must write records of its own, or it doesn't test a record joining
+## the store in play: a seed whose fight stops digging (a director or world change can do that) is the check's premise lost, not a pass, so it fails until another seed is picked.
+func _fight(su: Dictionary, seed: int = 77) -> void:
+	var S := _new(true, su, seed)
 	var bad: int = 0
 	var n0: int = S.storeN
 	var b0: int = SimField._serial
@@ -149,9 +150,9 @@ func _fight(su: Dictionary) -> void:
 			checks += 1
 			if a > 0 and worst == 0:
 				worst = t
-	print("fight planet %d: %d ticks checked, %d stale (first %d); %d records, %d binds" % [int(su.planet), checks, bad, worst, S.storeN - n0, SimField._serial - b0])
+	print("fight planet %d seed %d: %d ticks checked, %d stale (first %d); %d records, %d binds" % [int(su.planet), seed, checks, bad, worst, S.storeN - n0, SimField._serial - b0])
 	ok(bad == 0, "planet %d: an AI fight's memos are what a read gives (%d stale, first at tick %d)" % [int(su.planet), bad, worst])
-	ok(S.storeN - n0 > 0, "planet %d: it wrote records" % int(su.planet))
+	ok(S.storeN - n0 > 0, "planet %d seed %d: it wrote records (none: this fight no longer tests the memos under its own records; pick a seed whose fight digs)" % [int(su.planet), seed])
 	SimCore.dispose(S)
 
 
@@ -226,6 +227,9 @@ func _init() -> void:
 	_records()
 	_forks()
 	_fight(FIELD)
-	_fight({"intro": false, "planet": 12, "touch": 1, "planetGen": 3})
+	# Planet 12 on seed 84 (Simulation, 2026-12-04, s476): since window 5 (the director's arrival clamp, zip and brawl-exit changes, and the crater flatten), seed 77's fight there
+	# trades 11 shots and digs nothing in 3,000 ticks, so it no longer tests a record joining the store in play. Seed 84's writes 43 (scorches, trenches and a crater, the first
+	# at tick 107); of seeds 78 to 85 it writes the most, of the most kinds (docs/sim/pending/s476-memo/README.md).
+	_fight({"intro": false, "planet": 12, "touch": 1, "planetGen": 3}, 84)
 	print("MEMO: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
