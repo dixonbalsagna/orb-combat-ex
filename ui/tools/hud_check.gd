@@ -148,6 +148,7 @@ func _run() -> void:
 	await _legend_clear_rules()
 	await _answer_alert_rules()
 	await _lan_card_rules()
+	await _lan_words_rules()
 	await _lan_flash_rules()
 	await _answer_alert_split_rules()
 	await _brink_read_rules()
@@ -638,6 +639,74 @@ func _lan_flash_rules() -> void:
 	UiData.set_feature("menus_rail", rail_before)
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = prefs_before
+
+
+## Accessibility's two fixes: a quiet game says so in words, and the code card's hints say what the keys do there.
+func _lan_words_rules() -> void:
+	var rail_before: bool = UiData.feature("menus_rail")
+	var modes_before: bool = UiData.feature("menu_modes")
+	var prefs_before: String = UiPrefs.path
+	UiPrefs.path = "user://ui_prefs_test_lanwords.json"
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	var hud: UiHud = await _lan_hud(Vector2(1280, 800))
+	hud.lan_link = _LanLink.new()
+	hud.show_start_menu(false)
+	_lan_row(hud, "lan")
+	_lan_row(hud, "join")
+	hud.net_state({"state": "join_looking", "games": [{"code": "KFQM", "state": "waiting"}, {"code": "ACDE", "state": "quiet"}]})
+	var labels: Array = (hud.lan.view()["rows"] as Array).map(func(r): return str(r["label"]))
+	_ok(labels[0] == "KFQM, waiting for a friend" and labels[1] == "ACDE, not answering", "lan list: a game that has stopped answering says so, not only by its shade (%s)" % str(labels))
+	_lan_row(hud, "type")
+	var words := func() -> Array: return (hud.menu_plan()["hints"] as Array).map(func(e): return str(e["word"]))
+	hud._set_device = "pad"
+	var first: Array = words.call()
+	var keys: Array = (hud.menu_plan()["hints"][0]["specs"] as Array).map(func(s): return str(s.get("dir", "")))
+	for i in range(3):
+		hud.menu_action("accept")
+	var last: Array = words.call()
+	hud.menu_action("down")   # the letter changes: still on the last box
+	var still: Array = words.call()
+	hud._menu_focus = hud._menu_rows().find("back")
+	var on_back: Array = words.call()
+	var back_word: String = UiData.t("prompt.rail_hint_back")
+	_ok(first == ["Change letter", "Next box", back_word] and keys == ["up", "down"] and last == ["Change letter", "Join", back_word] and still == last and on_back == [UiData.t("prompt.rail_hint_choose"), UiData.t("prompt.rail_hint_select"), back_word],
+		"lan code card: on a box the hints read Change letter (up and down) and Next box, on the last box Join; off the boxes the usual two (%s %s %s %s)" % [str(first), str(keys), str(last), str(on_back)])
+	hud._set_device = "kbd"
+	hud._menu_focus = 0
+	var caps: Array = (hud.menu_plan()["hints"][0]["specs"] as Array).map(func(s): return str(s.get("label", "")))
+	_ok(caps == ["Up", "Down"], "lan code card: a keyboard sees the Up and Down keys (%s)" % str(caps))
+	hud.queue_free()
+	await process_frame
+	var out := PackedStringArray()
+	for sz in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(3840, 2160)]:
+		for step in [1.0, 1.5]:
+			var h: UiHud = await _lan_hud(sz)
+			h.set_option("text_size", step)
+			h.lan_link = _LanLink.new()
+			h.show_start_menu(false)
+			if h._menu_modes_on():
+				for device in ["pad", "kbd"]:
+					h._set_device = device
+					for c in ["code", "looking"]:
+						h.lan.reset()
+						h.lan.card = c
+						h.lan.games = [{"code": "WWWW", "state": "quiet"}, {"code": "MMMM", "state": "waiting"}]
+						h._menu_go("lan", 3 if c == "code" else 0)
+						var pl: Dictionary = h.menu_plan()
+						var room: float = (pl["rail_rect"] as Rect2).size.x - float(pl["x0"]) * 2.0
+						var wide: bool = (pl["hints"] as Array).any(func(e): return float(e["w"]) > room + 0.5)
+						if not bool(pl["fits"]) or wide:
+							out.append("%s %s %s %s" % [c, device, str(sz), str(step)])
+			h.set_option("text_size", 1.0)
+			h.queue_free()
+			await process_frame
+	_ok(out.is_empty(), "lan words: the quiet row and the code card's hints fit at every size and text step, pad and keys (%s)" % str(out.slice(0, 6)))
+	UiData.rf_net_lock = false
+	UiModes.lan_ready = false
+	UiData.set_feature("menu_modes", modes_before)
+	UiData.set_feature("menus_rail", rail_before)
 	UiPrefs.path = prefs_before
 
 

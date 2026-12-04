@@ -65,7 +65,7 @@ static func metrics(vp: Vector2, s: float, dp: float) -> Dictionary:
 
 # --- The buttons for the player's own device -------------------------------------------------------------------------------
 
-## The hint strip's entries as glyph specs: ids are "accept", "back", "start", "move", "change" and "tabs"; `device` is "kbd" or "pad", `style` the player's glyph style. A pad shows the pad's marks, a keyboard its caps, never both.
+## The hint strip's entries as glyph specs: ids are "accept", "back", "start", "move", "change", "letter" (up and down only) and "tabs"; `device` is "kbd" or "pad", `style` the player's glyph style. A pad shows the pad's marks, a keyboard its caps, never both.
 static func hint_specs(device: String, id: String, style: String) -> Array:
 	var pad: bool = device != "kbd"
 	match id:
@@ -77,6 +77,8 @@ static func hint_specs(device: String, id: String, style: String) -> Array:
 			return [UiGlyphs.spec_control("pad:start", "xbox", style)] if pad else [{"kind": "key", "label": "P"}]
 		"move", "change":
 			return [{"kind": "dpad", "dir": "all", "label": ""}] if pad else [{"kind": "key", "label": "Arrows"}]
+		"letter":
+			return [{"kind": "dpad", "dir": "up", "label": ""}, {"kind": "dpad", "dir": "down", "label": ""}] if pad else [{"kind": "key", "label": "Up"}, {"kind": "key", "label": "Down"}]
 		"tabs":
 			return [UiGlyphs.spec_control("pad:lb", "xbox", style), UiGlyphs.spec_control("pad:rb", "xbox", style)] if pad else [{"kind": "key", "label": "Q"}, {"kind": "key", "label": "E"}]
 	return []

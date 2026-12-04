@@ -26,7 +26,13 @@ static func plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dictionary
 	var title_pos := Vector2(x0, y + UiText.ascent(fs_title))
 	y += lh_title * float(title_lines.size()) + gap * 3.0
 	var device: String = str(st.get("device", "kbd"))
-	var entries: Array = UiRail.hint_entries(device, str(st.get("style", "neutral")), [["move", UiData.t("prompt.rail_hint_choose")], ["accept", UiData.t("prompt.rail_hint_select")], ["back", UiData.t("prompt.rail_hint_back")]], maxf(26.0 * cs, 22.0), fs_small)
+	var pairs: Array = [["move", UiData.t("prompt.rail_hint_choose")], ["accept", UiData.t("prompt.rail_hint_select")], ["back", UiData.t("prompt.rail_hint_back")]]
+	var on_box: String = str(st.get("focus_id", ""))
+	if on_box.begins_with("slot"):
+		# On a box of the code: up and down change its letter; accept goes to the next box, and on the last one joins.
+		var last: bool = int(on_box.trim_prefix("slot")) >= UiLanFlow.CODE_LEN - 1
+		pairs = [["letter", UiLanFlow.word("hint_letter")], ["accept", UiLanFlow.word("hint_join" if last else "hint_next")], pairs[2]]
+	var entries: Array = UiRail.hint_entries(device, str(st.get("style", "neutral")), pairs, maxf(26.0 * cs, 22.0), fs_small)
 	var hint_gh: float = maxf(26.0 * cs, 22.0)
 	var hint_lines: Array = []
 	var line_w: float = 0.0

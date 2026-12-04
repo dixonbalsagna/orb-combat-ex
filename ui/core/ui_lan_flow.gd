@@ -93,7 +93,9 @@ func view() -> Dictionary:
 			lines = [{"t": word("starting"), "dim": false}]
 		"looking":
 			for g in games:
-				rows.append({"id": "game:" + str(g.get("code", "")), "label": word("game").replace("{code}", str(g.get("code", ""))), "enabled": str(g.get("state", "waiting")) == "waiting"})
+				var here: bool = str(g.get("state", "waiting")) == "waiting"
+				# A game that has stopped answering greys out and says so (the words carry it, not the shade alone).
+				rows.append({"id": "game:" + str(g.get("code", "")), "label": word("game" if here else "game_quiet").replace("{code}", str(g.get("code", ""))), "enabled": here})
 			rows.append({"id": "type", "label": word("type"), "enabled": true})
 			rows.append(back)
 			lines = [{"t": word("looking"), "dim": false}]

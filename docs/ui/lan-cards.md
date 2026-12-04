@@ -130,6 +130,8 @@ calls: host(setup), find(), join(code), accept_warning(), cancel(), play_again()
 
 New words for Orb, beyond the sections above: "Friend's fighter", "your friend", the tags "YOU" and "FRIEND", "Cancel".
 
+**Accessibility's two (2026-12-03):** a game in the list that has stopped answering reads "{code}, not answering"; on a box of the typed code the hints read "Change letter" (up and down) and "Next box", and on the last box "Join".
+
 ## 9. Size and checks, when it is built
 
 About three to four days for UI: the pages (N0, H1 to H3, J1 to J4, failures), the edge lines, the match-over states, the code entry, and `hud_check` rows: every state's words from data and equal to Legal's; every card reachable and left by pad and keys; the code never in a report or the saved choices (a check that searches both for it); J3 cannot be passed without the press; the text fits at every size and step; nothing over a fighter.
