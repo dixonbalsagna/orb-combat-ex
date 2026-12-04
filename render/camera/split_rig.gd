@@ -4418,13 +4418,16 @@ func _outputs(S: SimState) -> void:
 							z_held = maxf(CamParams.K_FACTOR * vh / d_need, z_held * 0.98)
 							dolly_near_caps += 1
 			var z_mis: float = absf(log(z_held) - log(o.z))
-			if w <= 0.0 and z_mis > 0.02 and _ov_kind == "":
+			if (w <= 0.0 or (w < 0.5 and true)) and z_mis > 0.02 and _ov_kind == "":
 				# The comfort limit held the drawn zoom back from the pane's own: aim the camera for the zoom that is drawn, so the
 				# focus still lands on his anchor. (Aimed for the target zoom, a pane zooming out for a fighter at 12,000 units a
 				# second put him 620 px off his anchor, 1.5 widths past the pane's edge, for the second the zoom took: seed 17.)
-				# Taken in as the mismatch grows (2% to 15%), so a small hold is the old picture and nothing pops.
+				# Taken in as the mismatch grows (2% to 15%), so a small hold is the old picture and nothing pops; and over the split's
+				# opening's second half (smoothstep of 1 - w from 0.5 to 1). Taken only once fully open, a pane whose zoom was held
+				# tight through the opening took it whole on the first full tick: 0.13 of the width (launch_shots_check, AI fight 1,
+				# tick 3231, on s476). Over the whole opening, the opening's own pan carried the catch on into a top-power chase's stop.
 				var aimed: Vector3 = _cam_from_focus(i, z_held, _anchors[i], fz_i)
-				var k_aim: float = smoothstep(0.02, 0.15, z_mis)
+				var k_aim: float = smoothstep(0.02, 0.15, z_mis) * (smoothstep(0.5, 1.0, 1.0 - w) if w > 0.0 else 1.0)
 				o = Vector3(SimWrap.wrap(o.x + SimWrap.sdx(o.x, aimed.x) * k_aim), lerpf(o.y, aimed.y, k_aim), z_held)
 			elif w >= 0.999 and z_mis > 0.02 and _ov_kind == "" and solo_kind == "" and keep_human:
 				# The one view's half of it: the drawn zoom is narrower than the view it aimed for, so a pair flying apart faster than the
