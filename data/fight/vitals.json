@@ -10,7 +10,8 @@
       0.6
     ],
     "legsBatteredMul": 0.85,
-    "restInExchange": 0,
+    "restInExchange": 0.25,
+    "_restInExchange": "0.25: row 4's lever (docs/design/energy-stamina-body.md), pulled 2026-12-03 for the wind that never came back after a run: Easy seed 4009 stayed winded 159 s, two thirds of it in brawls, where the wind rested not at all (docs/sim/runs/913f3587/wind-trace/). The flee rules only (off on main)",
     "flatOutPerSec": 6,
     "openPerSec": 4,
     "restDelaySec": 1.5,
