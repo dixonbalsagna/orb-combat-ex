@@ -38,7 +38,7 @@ A launcher that ends the brawl is drawn as a **rising strike in two beats**, wha
 
 | Beat | When | What |
 | :--- | :--- | :--- |
-| the hit | the damage tick, held through the freeze (about 7 ticks in the game) | the striking part is **in the blow's spark**, which the sim spawns 34 units above his feet (his waist) |
+| the hit | the damage tick, held through the freeze (about 7 ticks in the game) | the striking part is **in the blow's spark**, which the sim spawns `SimDamage.SPARK_UP` units above his feet (34, his waist; the render reads the constant) |
 | the follow-through | 4 real ticks from the first tick the clock moves again, then held | the arm carries on up past his chest and chin to the overhead reach; the hand lets go of the spark as it goes |
 
 The rise counts **real ticks**: the launch's slow motion makes the game clock take many times as long, and on that clock the arm was still forward when the camera had left.

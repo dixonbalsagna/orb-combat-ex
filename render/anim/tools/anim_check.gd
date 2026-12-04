@@ -3699,6 +3699,7 @@ func _brawl_ender_probe(slot: int, how: String, on: bool, aim: Dictionary) -> Di
 	RenderAnim.brawl_aim = on
 	RenderAnim.ender_contact = on
 	RenderAnim.ender_heavy = on
+	var spark_at: float = -1.0e12   # the height of the hit's spark, as the sim sends it on the damage tick
 	var res := {"gone": false, "drawn": false, "peak": -1000.0, "spark": -1000.0, "rise": false, "off_x": 0.0, "over_y": 0.0, "dist": -1.0, "limb": "", "target": "", "viol": 0, "nan": 0, "hit": -1, "hash": ""}
 	for t in range(130):
 		var i := SimIntent.new()
@@ -3728,6 +3729,8 @@ func _brawl_ender_probe(slot: int, how: String, on: bool, aim: Dictionary) -> Di
 		for e in S.out.fx:
 			if e.type == "damage" and int(e.attacker) == slot and String(e.kind) != "impact":
 				hit = true
+			if e.type == "spark" and String(e.col) == "#fff3c0" and absf(SimWrap.sdx(C.x, e.x)) < 1.0:
+				spark_at = float(e.y)
 		RenderAnim.consume(S, S.out.fx)
 		S.out.fx.clear()
 		S.out.feed.clear()
@@ -3764,7 +3767,7 @@ func _brawl_ender_probe(slot: int, how: String, on: bool, aim: Dictionary) -> Di
 				res.dist = Vector2(mx - surf - float(sk.get("end_len", 6.0)) - h.x, (C.y - P.y) + rp.y - h.y).length()
 				res.off_x = absf(mx - surf - float(sk.get("end_len", 6.0)) - h.x)
 				res.over_y = h.y - ((C.y - P.y) + rp.y)
-				res.spark = Vector2(SimWrap.sdx(P.x, C.x) * a.vface - h.x, (C.y - P.y) + 34.0 - h.y).length()   # how far the hand is from the blow's spark (SimDamage: 34 above his feet)
+				res.spark = Vector2(SimWrap.sdx(P.x, C.x) * a.vface - h.x, (spark_at - P.y) - h.y).length()   # how far the hand is from the blow's spark (no spark sent: far, and the row says so)
 				# the ticks after: the freeze, then the follow-through; how high the hand gets over his jaw
 				var jaw: float = (C.y - P.y) + o._region_point("jaw").y
 				for _k in range(22):

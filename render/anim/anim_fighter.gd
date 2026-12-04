@@ -116,7 +116,6 @@ var _cp: Dictionary = {}                # a charge planted in place (on_charge_p
 var _sh_w: float = 0.0                 # the brawl's held charged chamber: how much of it is drawn
 var _sh_ks: String = ""                # ... and its key set
 var _rl: Dictionary = {}                # a brawl blow as the strike layer last drew it (and whether it has landed): if the exchange ends under it, its contact is still drawn
-const SPARK_Y: float = 34.0              # a blow's spark is spawned this far above his feet (sim/core/damage.gd): where the rising strike's hand is on the hit
 const RISE_OVER: int = 4                  # ticks the rising strike takes from his middle to its full reach, once the hit's freeze is over
 const RISE_HOLD: int = 5                  # ... and ticks the reach is held before the return
 const ENDER_RISE: Dictionary = {"protagonist": "sn.ender_p", "antihero": "sn.ender_r"}   # a launcher's arm blow as it ends the brawl (a sequence: the hit, then carried up)
@@ -4215,7 +4214,7 @@ func _landed_layer(S: SimState, f, T: float) -> void:
 			_ci_back = not bool(_rl.charged)
 			if drawn_launcher:
 				if not _rl.has("spark"):
-					_rl["spark"] = Vector2(SimWrap.sdx(f.x, _ci_opp.x) * vface, (_ci_opp.y - f.y) + SPARK_Y)
+					_rl["spark"] = Vector2(SimWrap.sdx(f.x, _ci_opp.x) * vface, (_ci_opp.y - f.y) + SimDamage.SPARK_UP)
 				_ci_at_spark = true
 				_ci_spark = _rl.spark
 	debug["landed_draws"] = int(debug.get("landed_draws", 0)) + 1
