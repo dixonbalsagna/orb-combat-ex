@@ -52,6 +52,23 @@ static var _stride: int = 4
 static var _st: int = 8                     # farStride, the data's
 static var _bKey: int = 0                   # buildingGround's memo (outside the state): a building's ground, by index and level, for one state's points and store
 static var _bHave: Dictionary = {}
+static var _bbK := PackedInt64Array()      # ... a building's ground before the store's delta, by index and level (_bBase): for this field, level and set of World's records (_rs) and this state's points
+static var _bBase: Dictionary = {}
+static var _bBaseOld: Dictionary = {}       # ... the last set's, let go by warmStep on a later tick (a match's buildings take milliseconds to free, and the read that finds them stale may be a blast's)
+static var _bBaseOldT: int = -1
+static var _bxDir := PackedFloat64Array()  # the buildings by box of the planet (_bBoxStep, _bBoxReady): for these points, the numbers themselves
+static var _bxQ: float = 0.0
+static var _bxN: int = 0                    # ... how many of them are boxed so far (warmStep boxes BOX_STEP a tick)
+const BOX_STEP: int = 256
+static var _bwRs: int = -1                  # the warm-up of the buildings' kept ground (_baseStep): for this _rs and state, outward from the pair's bucket of the index (S.bIdx) when it began
+static var _bwSid: int = 0
+static var _bwSer: int = -1
+static var _bwK0: int = 0
+static var _bwJ: int = 0
+static var _bwI: int = 0
+const BASE_STEP: int = 8                    # ... grounds filled a tick (a fill is a field sample and World's records, about 25 us), and BASE_VISITS buildings looked at
+const BASE_VISITS: int = 512
+static var _bx: Dictionary = {}
 static var _m0 := PackedFloat64Array()
 static var _m1 := PackedFloat64Array()
 static var _s0 := PackedInt32Array()
@@ -63,6 +80,7 @@ static var _t1 := PackedInt32Array()
 static var _fs: int = 0                     # the frame's serial: a column's ground before the store keys on it (World's request), so a record joining the store, or a
 static var _recs = null                     # rollback's store, doesn't move it; a new frame, planet, level or set of records does
 static var _recN: int = -1
+static var _rs: int = 0                     # the field's, level's and records' serial: _fs without the frame (a building's own point doesn't move with the line)
 static var _m0f := PackedFloat64Array()     # ... that ground, the field and World's records, by coarse and fine column
 static var _m1f := PackedFloat64Array()
 static var _f0 := PackedInt32Array()
@@ -70,6 +88,7 @@ static var _f1 := PackedInt32Array()
 static var splitOff: bool = false           # tests only: every column read whole, as before (field_static_check)
 static var blindStore: bool = false         # tests only: a kept ground read without the store's delta (its negative control)
 static var kept: int = 0                    # tests only: reads that found a kept ground
+static var clearSkip: bool = false          # tests only: a record joining the store forgets no building's ground (the building rows' negative control)
 
 
 static func data() -> Dictionary:
@@ -213,6 +232,8 @@ static func _bind(S: SimState) -> void:
 	var fr = S.frame
 	var F = WorldField.of(_planet(fr.seed, fr.gen))
 	var same: bool = _nc == SimConst.NC and is_same(F, _F) and _stride == WorldField.bakeStride() and fr.px == _kp[0] and fr.py == _kp[1] and fr.pz == _kp[2] and fr.tx == _kp[3] and fr.ty == _kp[4] and fr.tz == _kp[5] and fr.x0 == _kp[6] and is_same(S.fieldRecs, _recs) and S.fieldRecs.size() == _recN
+	if not (_nc == SimConst.NC and is_same(F, _F) and _stride == WorldField.bakeStride() and is_same(S.fieldRecs, _recs) and S.fieldRecs.size() == _recN):
+		_rs += 1
 	if not same:   # only the store moved, or the ground before it is laid again too
 		_fs += 1
 		_recs = S.fieldRecs
@@ -272,7 +293,7 @@ static func storeGrew(S: SimState, h0: int, o: int) -> void:
 			_clearColumns(S, o, kind)
 	if bSame:
 		_bKey = S.storeHash ^ (S.get_instance_id() << 8) ^ S.bDir.size()
-		if height and not _bHave.is_empty():
+		if height and not _bHave.is_empty() and not clearSkip:
 			_clearBuildings(S, o, kind)
 
 
@@ -344,6 +365,20 @@ static func _clearBuildings(S: SimState, o: int, kind: int) -> void:
 		ey = S.store[o + 5] - ay
 		ez = S.store[o + 6] - az
 		e2 = ex * ex + ey * ey + ez * ez
+	if e2 == 0.0 and reach * _R_BOX() < 6.0 and _bBoxReady(S):   # a point's reach (a crater, a scorch): only the buildings in the boxes it reaches can be in it; the same ones go as the walk over every key below
+		var bx: Dictionary = _bx
+		for key in _boxesOf(ax, ay, az, reach * R * 1.01 + 1.0):
+			var arr = bx.get(key)
+			if arr == null:
+				continue
+			for i in arr:
+				var bdx: float = S.bDir[i * 3] - ax
+				var bdy: float = S.bDir[i * 3 + 1] - ay
+				var bdz: float = S.bDir[i * 3 + 2] - az
+				if bdx * bdx + bdy * bdy + bdz * bdz < r2:
+					_bHave.erase(i * 2)
+					_bHave.erase(i * 2 + 1)
+		return
 	for k in _bHave.keys():
 		var i: int = int(k) >> 1
 		var dx: float = S.bDir[i * 3] - ax
@@ -356,6 +391,36 @@ static func _clearBuildings(S: SimState, o: int, kind: int) -> void:
 			dz -= ez * t
 		if dx * dx + dy * dy + dz * dz < r2:
 			_bHave.erase(k)
+
+
+## The buildings' indices by box of the planet, as _boxesOf keys a reach (a box holds a point when floor(point * R / CEIL_BOX) is its key), for _clearBuildings: built from S.bDir a few
+## hundred a tick (warmStep), and used only once whole and still these points (compared whole: another state's or match's points start it again). Not state: _clearBuildings forgets the same
+## buildings with it or without it.
+static func _bBoxReady(S: SimState) -> bool:
+	if _bxQ == _R_BOX() and _bxN * 3 == S.bDir.size() and _bxDir.size() == S.bDir.size() and _bxDir == S.bDir:
+		return true
+	if _bxN * 3 == _bxDir.size():   # whole, but for other points: start again
+		_bxDir = PackedFloat64Array()
+		_bxN = 0
+	return false
+
+
+static func _bBoxStep(S: SimState, n: int) -> void:
+	var q: float = _R_BOX()
+	if _bxN == 0 or q != _bxQ or _bxDir.size() != S.bDir.size():
+		_bx = {}
+		_bxDir = S.bDir.duplicate()
+		_bxQ = q
+		_bxN = 0
+	var end: int = mini(_bxN + n, _bxDir.size() / 3)
+	for i in range(_bxN, end):
+		var key: int = _boxKey(int(floor(_bxDir[i * 3] * q)), int(floor(_bxDir[i * 3 + 1] * q)), int(floor(_bxDir[i * 3 + 2] * q)))
+		var a = _bx.get(key)
+		if a == null:
+			_bx[key] = [i]
+		else:
+			a.append(i)
+	_bxN = end
 
 
 ## The ground the sim stands on at direction ox, oy, oz, before a fight's strip marks: the field's height by the reader's level, World's records, the planet store.
@@ -488,8 +553,83 @@ static func buildingGround(S: SimState, i: int) -> float:
 	ox = S.bDir[i * 3]
 	oy = S.bDir[i * 3 + 1]
 	oz = S.bDir[i * 3 + 2]
-	var h: float = _ground(S, _stride if _far > 0 else 1)
+	var h: float = _ground(S, _stride if _far > 0 else 1) if splitOff else _bSplit(S, k, _stride if _far > 0 else 1)
 	_bHave[k] = h
+	return h
+
+
+## The kept building grounds (_bBase) are for this field, level and set of World's records (_rs, which _bind moves) and this state's points; another set starts a new memo, and the
+## last one is let go on a later tick (warmStep).
+static func _bBaseKeyed(S: SimState) -> void:
+	if not (_bbK.size() == 4 and _bbK[0] == _rs and _bbK[1] == S.get_instance_id() and _bbK[2] == S.bDir.size() and _bbK[3] == S.fieldRecs.size()):
+		_bbK = PackedInt64Array([_rs, S.get_instance_id(), S.bDir.size(), S.fieldRecs.size()])
+		if not _bBase.is_empty():
+			_bBaseOld = _bBase
+			_bBaseOldT = S.tick
+		_bBase = {}
+
+
+## Fills the buildings' kept ground at the far level (what an area's damage reads: WorldStructures.damageArea runs in far()), BASE_STEP a tick, the buckets of the index outward from the
+## pair's: so a blast near the fight reads only the store's delta. A kept ground moves with neither the line nor the store, so what's filled stays filled through a swing; but a swing
+## changes which buildings the index holds, so the walk starts over from the pair whenever the line is laid again (_serial), and another field, level, set of records or state
+## starts it over too. The value is what _bSplit would compute: not state.
+static func _baseStep(S: SimState) -> void:
+	if S.bIdx.size() != WorldStructures.BUCKETS or S.fighters.size() < 2:
+		return
+	_fresh(S)
+	_bBaseKeyed(S)
+	if _bwRs != _rs or _bwSid != S.get_instance_id() or _bwSer != _serial:
+		_bwRs = _rs
+		_bwSid = S.get_instance_id()
+		_bwSer = _serial
+		var mid: float = SimWrap.wrap(S.fighters[0].x + 0.5 * SimWrap.sdx(S.fighters[0].x, S.fighters[1].x))
+		_bwK0 = mini(int(mid / (SimConst.W / 128.0)), WorldStructures.BUCKETS - 1)
+		_bwJ = 0
+		_bwI = 0
+	var filled: int = 0
+	var seen: int = 0
+	while _bwJ < WorldStructures.BUCKETS and filled < BASE_STEP and seen < BASE_VISITS:
+		var off: int = (_bwJ + 1) / 2 * (1 if _bwJ % 2 == 1 else -1)
+		var bk: PackedInt32Array = S.bIdx[posmod(_bwK0 + off, WorldStructures.BUCKETS)]
+		if _bwI >= bk.size():
+			_bwJ += 1
+			_bwI = 0
+			continue
+		var i: int = bk[_bwI]
+		_bwI += 1
+		seen += 1
+		var k: int = i * 2 + 1
+		if _bBase.has(k) or i * 3 + 2 >= S.bDir.size():
+			continue
+		WorldField.sample(_F, S.bDir[i * 3], S.bDir[i * 3 + 1], S.bDir[i * 3 + 2], _stride)
+		var h: float = _F.oh
+		if not S.fieldRecs.is_empty():
+			h = WorldField.applyRecords(S, S.bDir[i * 3], S.bDir[i * 3 + 1], S.bDir[i * 3 + 2], h)
+		_bBase[k] = h
+		filled += 1
+
+
+## _ground at a building's own point (ox, oy, oz, from S.bDir), with the part before the store's delta kept, as _split keeps a column's: a building's point moves with neither the frame nor the store,
+## so a record joining the store (storeGrew forgets the buildings it reaches) re-reads only the store's delta there. The same bits as _ground's: the field, then World's records, then the store.
+## The kept part is for this field, level and set of records, and this state's points (S.bDir is never written once bound).
+static func _bSplit(S: SimState, k: int, step: int) -> float:
+	var qx: float = ox
+	var qy: float = oy
+	var qz: float = oz
+	_bBaseKeyed(S)
+	var h: float
+	var hb = _bBase.get(k)
+	if hb != null:
+		h = hb
+		kept += 1
+	else:
+		WorldField.sample(_F, qx, qy, qz, step)
+		h = _F.oh
+		if not S.fieldRecs.is_empty():
+			h = WorldField.applyRecords(S, qx, qy, qz, h)
+		_bBase[k] = h
+	if S.storeN > 0 and not (hb != null and blindStore):
+		h += WorldStore.heightDelta(S, qx, qy, qz)
 	return h
 
 
@@ -497,7 +637,16 @@ static func buildingGround(S: SimState, i: int) -> float:
 ## buildings' ground (WorldBrunt.candidates). Two thirds of a launch tick was these first reads (Performance, docs/perf/launch-ticks-2026-11-01.md). Nothing here is state: a value is
 ## what the read would compute in the same state, so a match is the same to the bit, warm or cold, whatever a rollback does. A swing lays the memos again (a crater only forgets the columns it reaches) and it starts over.
 static func warmStep(S: SimState) -> void:
-	if S.frame == null or S.depthOn:
+	if S.frame == null:
+		return
+	if _bxN * 3 < S.bDir.size() or _bxDir.size() != S.bDir.size():
+		_bBoxStep(S, BOX_STEP)   # the buildings by box, for a dig's forgetting (_clearBuildings)
+	if S.bDir.size() == S.buildings.size() * 3 and S.bDir.size() > 0 and not splitOff:
+		_baseStep(S)   # the buildings' kept ground near the pair, for a blast's reads
+	if _bBaseOldT >= 0 and S.tick != _bBaseOldT:
+		_bBaseOld = {}
+		_bBaseOldT = -1
+	if S.depthOn:
 		return
 	var d: Dictionary = data()
 	_ceilStep(S, int(d.warmCeil))

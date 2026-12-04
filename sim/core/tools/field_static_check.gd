@@ -4,7 +4,8 @@ extends SceneTree
 ##   computer fighters with craters dug every 1.5 s and two swings, on two planets
 ## - the same matches with the kept ground and without it: the same hash on every tick
 ## - re-reads after a dig find the kept ground; rough: what a re-read costs, kept against whole
-## --negative-control reads a kept ground without the store's delta, and the comparison must see it.
+## - every building's ground the memo holds (buildingGround: its kept part, and what a dig forgets by box of the planet) is its ground read whole, bit for bit
+## --negative-control reads a kept ground without the store's delta, and the comparison must see it; --negative-control-buildings has a dig forget no building's ground, and the building rows must see it.
 
 var fails: int = 0
 const WORLDS: Array = [{"intro": false, "planet": 7, "touch": 3, "planetGen": 3}, {"intro": false, "planet": 12, "touch": 3, "planetGen": 3}]
@@ -26,6 +27,23 @@ func _new(world: Dictionary) -> SimState:
 func _whole(S: SimState, i: int, far: bool) -> float:
 	SimField.pointAt(S, float(i) * SimConst.COL)
 	return SimField._ground(S, SimField._stride if far else 1)
+
+
+## Every building's ground the memo holds for this state's store, against its ground read whole. [reads, differ]
+func _compareB(S: SimState) -> Array:
+	if S.bDir.size() != S.buildings.size() * 3 or SimField._bKey != (S.storeHash ^ (S.get_instance_id() << 8) ^ S.bDir.size()):
+		return [0, 0]
+	var n: int = 0
+	var bad: int = 0
+	for k in SimField._bHave.keys():
+		var i: int = int(k) >> 1
+		SimField.ox = S.bDir[i * 3]
+		SimField.oy = S.bDir[i * 3 + 1]
+		SimField.oz = S.bDir[i * 3 + 2]
+		n += 1
+		if float(SimField._bHave[k]) != SimField._ground(S, SimField._stride if (int(k) & 1) == 1 else 1):
+			bad += 1
+	return [n, bad]
 
 
 ## A crater of 260 units at strip x.
@@ -66,6 +84,8 @@ func _match(world: Dictionary, splitOff: bool, compare: bool) -> Dictionary:
 	var hs: Array = []
 	var n: int = 0
 	var bad: int = 0
+	var bn: int = 0
+	var bbad: int = 0
 	var swung: int = 0
 	for t in range(TICKS):
 		if t % 90 == 45:
@@ -81,7 +101,11 @@ func _match(world: Dictionary, splitOff: bool, compare: bool) -> Dictionary:
 			var r: Array = _compare(S)
 			n += r[0]
 			bad += r[1]
-	var out: Dictionary = {"hs": hs, "n": n, "bad": bad, "kept": SimField.kept, "swung": swung, "store": S.storeN}
+		if compare and t % 90 == 46:   # the tick after each dig, before anything reads the buildings again
+			var rb: Array = _compareB(S)
+			bn += rb[0]
+			bbad += rb[1]
+	var out: Dictionary = {"hs": hs, "n": n, "bad": bad, "bn": bn, "bbad": bbad, "kept": SimField.kept, "swung": swung, "store": S.storeN}
 	SimCore.dispose(S)
 	SimField.splitOff = false
 	return out
@@ -119,6 +143,15 @@ func _time(world: Dictionary) -> Array:
 
 func _init() -> void:
 	WorldClimate.useGen(3)
+	if OS.get_cmdline_user_args().has("--negative-control-buildings"):
+		SimField.clearSkip = true
+		var rn: Dictionary = _match(WORLDS[0], false, true)
+		SimField.clearSkip = false
+		print("negative: a dig forgets no building's ground: %d of %d building reads differ" % [rn.bbad, rn.bn])
+		ok(rn.bbad > 0, "the building rows see a ground a dig should have forgotten")
+		print("FIELDSTATIC negative control (buildings): %d check(s) failed" % fails)
+		quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--negative-control"):
 		SimField.blindStore = true
 		var r: Dictionary = _match(WORLDS[0], false, true)
@@ -138,6 +171,8 @@ func _init() -> void:
 				break
 		print("planet %d: %d reads through the memos, %d differ from the ground read whole; %d found a kept ground; %d store records, %d swings" % [w.planet, a.n, a.bad, a.kept, a.store, a.swung])
 		ok(a.bad == 0, "planet %d: every memo read is the ground read whole (%d differ)" % [w.planet, a.bad])
+		print("planet %d: %d building grounds held by the memo after the digs, %d differ from the ground read whole" % [w.planet, a.bn, a.bbad])
+		ok(a.bn > 0 and a.bbad == 0, "planet %d: every building ground the memo holds is the ground read whole (%d of %d differ)" % [w.planet, a.bbad, a.bn])
 		ok(a.kept > 0, "planet %d: re-reads found the kept ground (%d)" % [w.planet, a.kept])
 		ok(a.swung > 0, "planet %d: the line swung (%d)" % [w.planet, a.swung])
 		ok(first < 0, "planet %d: the same hash on every tick, kept or not (first differs at %d)" % [w.planet, first])
