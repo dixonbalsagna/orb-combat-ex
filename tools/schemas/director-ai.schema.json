@@ -2208,6 +2208,17 @@
       "minimum": 0,
       "description": "Ticks the AI takes to answer."
     },
+    "brawlExit": {
+      "type": "object",
+      "description": "Game Design 2026-12-03: the computer leaves a brawl for a flight strike only when losing a run of losingRun points; no computer exit from a brawl before minSec of it, but on its own brink.",
+      "required": ["minSec", "losingRun"],
+      "properties": {
+        "minSec": {"type": "number", "minimum": 0},
+        "losingRun": {"type": "number", "minimum": 0}
+      },
+      "patternProperties": {"^_": true},
+      "additionalProperties": false
+    },
     "beamLook": {
       "type": "object",
       "required": [

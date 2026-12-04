@@ -4453,7 +4453,6 @@
                 "shareBand",
                 "buttons",
                 "kiReserve",
-                "brawlGuardSec",
                 "paths"
               ],
               "additionalProperties": false,
@@ -4519,11 +4518,6 @@
                   "type": "number",
                   "minimum": 0,
                   "description": "It never presses one, nor a chain link, without this much left after."
-                },
-                "brawlGuardSec": {
-                  "type": "number",
-                  "minimum": 0,
-                  "description": "From a brawl: a rival who has guarded this long gets the line or an arc."
                 }
               },
               "description": "The computer's picks."
