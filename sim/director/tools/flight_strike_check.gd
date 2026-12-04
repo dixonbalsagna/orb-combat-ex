@@ -43,6 +43,7 @@ func _init() -> void:
 	_results()
 	_stances()
 	_ai()
+	_straightSpeed()
 	DirZip.setFsForce(0)
 	_off()
 	DirZip.setFsForce(-1)
@@ -863,3 +864,29 @@ func _off() -> void:
 	var near: bool = _find(STARTS).is_empty()
 	SimCore.dispose(S)
 	_expect(asWas and near, "off: LT + X is today's zip (its cue as it was), and not inside 3 bh")
+
+
+## Animation (docs/animation/flight-strike-speed.md; the rulebook's m02, 3 bh a tick): no straight way in moves more than 3 bh a tick
+## against a still rival, at 12 bh, the edge of the range: the zip (the stick at rest) and the line (toward him). The arcs' loop has its
+## own steps. Reads every tick from the press until he's in reach.
+func _straightSpeed() -> void:
+	for st in [["zip", 0.0], ["line", 1.0]]:
+		var S := _pair(12.0)
+		var A = S.fighters[0]
+		_step(S, _press("x", float(st[1]), 0.0), null)
+		var most: float = 0.0
+		var moving: int = 0
+		var n: int = -1
+		for _k in range(80):
+			var x0: float = A.x
+			_step(S, _held(), null)
+			if n < 0 and DirZip._g(A, DirZip.PH) == 2:
+				n = DirZip._g(A, DirZip.WAYIN)
+			var dx: float = absf(SimWrap.sdx(x0, A.x))
+			most = maxf(most, dx)
+			if dx > 1.0:
+				moving += 1
+			if DirZip._g(A, DirZip.PH) >= 3 or DirZip._g(A, DirZip.PH) == 0:
+				break
+		SimCore.dispose(S)
+		_expect(n > 0 and most <= 3.0 * BH + 0.5, "the %s's straight way in from 12 bh moves at most 3 bh a tick against a still rival (its plan %d ticks, it moved on %d, the most %.2f bh in one)" % [st[0], n, moving, most / BH])

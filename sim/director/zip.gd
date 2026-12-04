@@ -555,7 +555,8 @@ static func _fsGo(S: SimState, f, D) -> void:
 		var r := SimState.Rush.new()
 		r.tgt = D
 		r.off = DirMelee.sideOff(f, D, float(DirData.contact().offset), "own")
-		r.end = S.T + float(n) * SimConst.DT
+		r.end = S.T + float(n + 1) * SimConst.DT   # n moving ticks: its first step is the next tick's, and it lands on the count's last (it
+		# was n - 1, a 12 bh strike 3.74 bh a tick against rulebook m02's 3; Animation, flight-strike-speed.md; the arcs' loop has its n)
 		f.rush = r
 	_s(f, WAYIN, n)
 	_s(f, PH, 2)
