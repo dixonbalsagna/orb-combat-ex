@@ -85,8 +85,20 @@ static func bind(S: SimState, f, ex) -> void:
 	if not on() or ex == null:
 		return
 	var a: int = _g(f, B_THROW) & THROW_MASK
+	if a != 0 and f.ai != null and ex.D != null and _off(a, f.x, f.y, ex.D.x, ex.D.y):
+		_s(f, B_THROW, 0)   # the computer's stick only ever aims at its rival: a throw no longer at him is stale (its release waited on
+		return               # another exchange while he crossed over; s476's neutral_aim seed 2 fired 79 degrees wide): a shot at him
 	if a != 0:
 		_s(f, B_THROW, a | ((ex.n + 1) << 6))
+
+
+## Is sector a (plus 1) more than assistDeg off the way from (ox, oy) to (tx, ty)? Pure.
+static func _off(a: int, ox: float, oy: float, tx: float, ty: float) -> bool:
+	var r: float = float(a - 1) * 11.25 * SimMathx.PI / 180.0
+	var dx: float = SimWrap.sdx(ox, tx)
+	var dy: float = ty - oy
+	var L: float = SimDamage.jor(SimDetMath.hypot(dx, dy), 1.0)
+	return (SimDetMath.cos(r) * dx + SimDetMath.sin(r) * dy) / L < SimDetMath.cos(float(cfg().assistDeg) * SimMathx.PI / 180.0)
 
 
 ## At the beam's fire (DirBeamPlay.fire): the direction it was thrown, or [] for a shot at him (none thrown, a throw that isn't this beam's,

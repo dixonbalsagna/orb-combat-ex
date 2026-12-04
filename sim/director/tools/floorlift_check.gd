@@ -102,14 +102,17 @@ func _track(S: SimState, n: int, into: Dictionary = {}) -> Dictionary:
 			if f.y <= WorldTerrain.groundY(S, f.x, f.z) + EPS:
 				continue
 			var at: String = "%s %s at %.0f (moved %.0f), from %.1f to %.1f (floor %.1f where his tick began, %.1f where it ended, ground %.1f) %s rush, %s" % [f.name, String(f.state), f.x, SimWrap.sdx(float(p[0]), f.x), float(p[1]), f.y, float(p[5]), WorldWater.floorAt(S, f.x, f.z), WorldTerrain.groundY(S, f.x, f.z), "on a" if bool(p[6]) else "no", _last(S)]
-			if bool(p[7]) or f.state == "down" or ((f.state == "free" or f.state == "locked") and rise <= maxf(maxf(f.vy, float(p[8])), _flown(S, f, p)) * SimConst.DT + 1.0e-3):   # a launch's last tick, ending down off the ground; his own flight or the pair's drift (he keeps the stick, row 9)
+			var fl1: float = WorldWater.floorAt(S, f.x, f.z)
+			var flStep: float = WorldWater.floorAt(S, SimWrap.wrap(float(p[0]) + float(p[9]) * SimConst.DT), f.z)   # where his own step put him: the core clamps him there, before the director's lines
+			var climb: float = maxf(0.0, maxf(fl1, flStep) - float(p[5]))
+			# His own flight or the pair's drift, by their velocity, plus the floor's climb under him: a drift that ends on a floor that rose
+			# under him is clamped up onto it by that much (s476, the fight row: a locked brawl pair drifting up 23.84 a tick ended on a floor
+			# 2.8 higher, a rise of 25.0, and the test read the whole of it as a 22.13 lift).
+			if bool(p[7]) or f.state == "down" or ((f.state == "free" or f.state == "locked") and rise <= maxf(maxf(f.vy, float(p[8])), _flown(S, f, p)) * SimConst.DT + climb + 1.0e-3):   # a launch's last tick, ending down off the ground; his own flight or the pair's drift (he keeps the stick, row 9)
 				if rise > float(r.own):
 					r.own = rise
 					r.ownAt = at
 				continue
-			var fl1: float = WorldWater.floorAt(S, f.x, f.z)
-			var flStep: float = WorldWater.floorAt(S, SimWrap.wrap(float(p[0]) + float(p[9]) * SimConst.DT), f.z)   # where his own step put him: the core clamps him there, before the director's lines
-			var climb: float = maxf(0.0, maxf(fl1, flStep) - float(p[5]))
 			if climb > float(r.get("climb", 0.0)):
 				r.climb = climb
 				r.climbAt = at
