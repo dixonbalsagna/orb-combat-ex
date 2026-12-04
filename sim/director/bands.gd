@@ -438,8 +438,18 @@ static func arrive(S: SimState, f, dt: float) -> void:
 	step = minf(room, maxf(step, float(c.get("floorUnits", 4.0))))
 	var cut: float = vc - step / dt
 	if cut > 0.0:
-		f.vx -= cut * ux
-		f.vy -= cut * uy
+		# Only speed taken away (Game Design, rulings-2026-12-02.md 1, window 5): removing the closing part of a diagonal dash used to
+		# leave more on the other axis than the stick asked for (a dash up and across at a rival below climbed 3,127 a second against
+		# the stick's 2,507). Each axis now ends between nothing and what his own flight gave it this tick, never turned round.
+		var vx0: float = f.vx
+		var vy0: float = f.vy
+		f.vx = _shrink(vx0 - cut * ux, vx0)
+		f.vy = _shrink(vy0 - cut * uy, vy0)
+
+
+## v held between 0 and was: no faster on its axis than it was, and not turned round. Pure.
+static func _shrink(v: float, was: float) -> float:
+	return clampf(v, minf(0.0, was), maxf(0.0, was))
 
 
 ## The band a press by a on b falls in now. It is held state (both fighters carry it), set once a live tick with
