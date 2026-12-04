@@ -722,7 +722,9 @@ static func _heapRow(S: SimState, b, anyRow: bool) -> float:
 ## (burn 1: the tree view draws a charred stump), with the fire cue. "fell": felled, no fire. "snap": felled with the crowns dropping (a debris cue at the crown), no fire. "none": the trees stand.
 static func damageArea(S: SimState, x: float, y: float, r0: float, dmg: float, cause, beam: bool = false, evt: float = 0.0, capLeft: int = -1, keep: float = 0.0, reachMul: float = -1.0, treeMode: String = "area") -> int:
 	SimField.far()
+	WorldCollateral.shelterScope(1)   # every scatter in it asks for shelter from x: its candidates are read once (WorldCollateral.shelter)
 	var r: int = _damageAreaRead(S, x, y, r0, dmg, cause, beam, evt, capLeft, keep, reachMul, treeMode)
+	WorldCollateral.shelterScope(-1)
 	SimField.near()
 	return r
 

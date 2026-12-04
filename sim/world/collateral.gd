@@ -283,10 +283,46 @@ static func heavy(S: SimState, x: float) -> void:
 	S.world.heavyT = S.T
 
 
+## Inside an area's damage (WorldStructures.damageArea, its scope) every shelter is asked from the blast's own x, once for each building it empties. The buildings near it, their distance and whether
+## they're far are read once a scope and an x (nothing moves inside it); each ask then reads only what can change, standing and room. The same building is chosen: the first nearest in near()'s order.
+static var _shOpen: int = 0
+static var _shX: float = NAN
+static var _shB := PackedInt32Array()
+static var _shD := PackedFloat64Array()
+
+
+static func shelterScope(d: int) -> void:
+	_shOpen = maxi(0, _shOpen + d)
+	_shX = NAN
+
+
 ## The nearest standing building outside the danger zone that can take n more people, or -1.
 static func shelter(S: SimState, cx: float, n: float) -> int:
 	if not RELOCATE:
 		return -1
+	if _shOpen > 0:
+		if _shX != cx:   # (NAN at a scope's start: never equal)
+			_shX = cx
+			_shB = PackedInt32Array()
+			_shD = PackedFloat64Array()
+			for bi in WorldStructures.near(S, cx, SHELTER_MAX):
+				if isFar(S, bi):
+					continue
+				var d0: float = absf(SimWrap.sdx(cx, S.buildings[bi].x))
+				if d0 < SHELTER_MIN or d0 > SHELTER_MAX:
+					continue
+				_shB.append(bi)
+				_shD.append(d0)
+		var best0: int = -1
+		var bd0: float = 1e18
+		for j in range(_shB.size()):
+			var b0 = S.buildings[_shB[j]]
+			if not b0.alive or b0.popAlive + n > SHELTER_CAP * b0.pop:
+				continue
+			if _shD[j] < bd0:
+				bd0 = _shD[j]
+				best0 = _shB[j]
+		return best0
 	var best: int = -1
 	var bd: float = 1e18
 	for bi in WorldStructures.near(S, cx, SHELTER_MAX):
