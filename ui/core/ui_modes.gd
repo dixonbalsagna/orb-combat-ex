@@ -35,8 +35,14 @@ static func mode(id: String) -> Dictionary:
 	return {}
 
 
+## Whether the host gave the HUD a network link (UiHud.lan_link): only a build that packs the network does, and only there can "Play over a network" be chosen.
+static var lan_ready: bool = false
+
+
 ## Whether a mode can be started now.
 static func ready(id: String) -> bool:
+	if id == "lan" and lan_ready:
+		return true
 	return str(mode(id).get("state", "coming")) == "ready"
 
 

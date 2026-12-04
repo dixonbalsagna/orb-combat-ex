@@ -147,6 +147,8 @@ func _run() -> void:
 	await _acc_rules()
 	await _legend_clear_rules()
 	await _answer_alert_rules()
+	await _lan_card_rules()
+	await _lan_flash_rules()
 	await _answer_alert_split_rules()
 	await _brink_read_rules()
 	await _versus_flow_rules()
@@ -487,6 +489,416 @@ func _legend_clear_rules() -> void:
 	hud.queue_free()
 	await process_frame
 
+
+# --- Play over a network (docs/ui/lan-cards.md): the cards, the lines and the match-over states, against a stand-in link --------------------------------------------------------
+
+class _LanLink extends RefCounted:
+	var calls: Array = []
+	var slot: int = 0
+	var report: String = ""
+	var take_code: bool = true
+	func host(cfg: Dictionary) -> void:
+		calls.append(["host", cfg])
+	func find() -> void:
+		calls.append(["find"])
+	func join(code: String) -> bool:
+		calls.append(["join", code])
+		return take_code
+	func accept_warning() -> void:
+		calls.append(["accept_warning"])
+	func cancel() -> void:
+		calls.append(["cancel"])
+	func play_again() -> void:
+		calls.append(["play_again"])
+	func leave() -> void:
+		calls.append(["leave"])
+	func save_report() -> String:
+		calls.append(["save_report"])
+		return report
+	func local_slot() -> int:
+		return slot
+	func count(name: String) -> int:
+		return calls.filter(func(c): return c[0] == name).size()
+
+
+func _lan_hud(size: Vector2) -> UiHud:
+	var hud := UiHud.new()
+	hud.size = size
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = false
+	return hud
+
+
+func _lan_row(hud: UiHud, id: String) -> bool:
+	var rows: Array = hud._menu_rows()
+	var i: int = rows.find(id)
+	if i < 0:
+		return false
+	hud._menu_focus = i
+	hud.menu_action("accept")
+	return true
+
+
+func _lan_focused(hud: UiHud) -> String:
+	var rows: Array = hud._menu_rows()
+	return str(rows[clampi(hud._menu_focus, 0, rows.size() - 1)])
+
+
+func _lan_words(hud: UiHud) -> String:
+	var out := ""
+	for ln in hud.lan.view()["lines"]:
+		out += str(ln["t"]) + " | "
+	return out
+
+
+## Whether this network setup page has no Reduce flashing switch and says exactly `line` under the buttons, with the option held on.
+func _lan_page_says(hud: UiHud, line: String) -> bool:
+	var p: Dictionary = hud.menu_plan()
+	var switch_there: bool = (p["items"] as Array).any(func(i): return str(i["row"]) == "reduce_flashing")
+	return not switch_there and not hud._menu_rows().has("reduce_flashing") and " ".join(p["sub_lines"] as PackedStringArray) == line and bool(hud.opts["reduce_flashing"])
+
+
+## Network play keeps Reduce flashing locked on (Legal RL-362; RL-230, RL-253 (3)): checked in a build without the lock, for a player who turned it off.
+func _lan_flash_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var rail_before: bool = UiData.feature("menus_rail")
+	var modes_before: bool = UiData.feature("menu_modes")
+	UiPrefs.path = "user://ui_prefs_test_lanrf.json"
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	UiData.set_feature("lock_reduce_flashing", false)
+	var hud: UiHud = await _lan_hud(Vector2(1280, 800))
+	var link := _LanLink.new()
+	hud.lan_link = link
+	var heard: Array = []
+	hud.option_changed.connect(func(k, v): if k == "reduce_flashing": heard.append(v))
+	hud.settings_set("reduce_flashing", false)
+	hud.show_start_menu(false)
+	var locked_line: String = UiData.t("prompt.menu_rf_net")   # this build is not locked (RL-364)
+	var page_ok := func() -> bool:
+		var p: Dictionary = hud.menu_plan()
+		var words: String = " ".join(p["sub_lines"] as PackedStringArray)
+		var switch_there: bool = (p["items"] as Array).any(func(i): return str(i["row"]) == "reduce_flashing")
+		return not switch_there and not hud._menu_rows().has("reduce_flashing") and words == locked_line and not words.contains("Turning it off") and bool(hud.opts["reduce_flashing"]) and bool(hud._menu_cfg["reduce_flashing"])
+	_lan_row(hud, "lan")
+	_lan_row(hud, "host")
+	var host_ok: bool = page_ok.call()
+	_lan_row(hud, "start")
+	var sent: bool = bool((link.calls[link.calls.size() - 1][1] as Dictionary)["reduce_flashing"])
+	hud._lan_open()
+	_lan_row(hud, "join")
+	hud.net_state({"state": "join_warning", "match": {"planet_size": "medium", "you": "RIVAL", "friend": "PROTAGONIST"}})
+	var join_ok: bool = page_ok.call()
+	_ok(host_ok and join_ok and sent, "lan flashing, unlocked build: Host and Join show no Reduce flashing switch and Legal's network-match line only, and the host's match is set up with it on (%s %s %s)" % [str(host_ok), str(join_ok), str(sent)])
+	_lan_row(hud, "start")
+	hud.net_state({"state": "starting"})
+	var in_match: bool = hud.lan.in_match and bool(hud.opts["reduce_flashing"]) and bool(heard[heard.size() - 1])
+	var no_row: bool = not UiSettings.rows().any(func(r): return str(r.get("key", "")) == "reduce_flashing")
+	hud.settings_set("reduce_flashing", false)
+	var held: bool = bool(hud.opts["reduce_flashing"])
+	var kept: Dictionary = UiPrefs.get_value("options", {})
+	_ok(in_match and no_row and held, "lan flashing: on through the match, with no Settings row and an Off ignored (%s %s %s)" % [str(in_match), str(no_row), str(held)])
+	hud.show_pause_menu()
+	hud.pause_menu_choose("menu")   # back to Host or Join: still network play
+	var still: bool = UiData.rf_locked() and bool(hud.opts["reduce_flashing"])
+	_lan_row(hud, "back")
+	var returned: bool = not UiData.rf_locked() and not bool(hud.opts["reduce_flashing"]) and not bool(heard[heard.size() - 1])
+	_lan_row(hud, "solo")
+	var switch_back: bool = hud._menu_rows().has("reduce_flashing") and not bool(hud._menu_cfg["reduce_flashing"])
+	_ok(still and returned and switch_back, "lan flashing: leaving gives the player's own Off back, and the other setup pages have the switch again (%s %s %s)" % [str(still), str(returned), str(switch_back)])
+	_ok(kept.has("reduce_flashing") and not bool(kept["reduce_flashing"]), "lan flashing: the saved choice is never overwritten by the network's lock")
+	# A build locked for everything: the same pages keep "in this version".
+	UiData.set_feature("lock_reduce_flashing", true)
+	locked_line = UiData.t("prompt.menu_rf_locked")
+	hud.hide_photo_notice(false)
+	hud.show_start_menu(false)
+	_lan_row(hud, "lan")
+	_lan_row(hud, "host")
+	var host_locked: bool = _lan_page_says(hud, locked_line)
+	hud._lan_open()
+	_lan_row(hud, "join")
+	hud.net_state({"state": "join_warning", "match": {"planet_size": "medium", "you": "RIVAL", "friend": "PROTAGONIST"}})
+	var join_locked: bool = _lan_page_says(hud, locked_line)
+	_ok(host_locked and join_locked and locked_line.contains("in this version"), "lan flashing, locked build: Host and Join show no switch and the \"in this version\" line (%s %s)" % [str(host_locked), str(join_locked)])
+	var law: String = FileAccess.get_file_as_string("res://docs/legal/page-fixed-lines.md")
+	_ok(law == "" or (law.contains("> " + UiData.t("prompt.menu_rf_net")) and UiData.t("prompt.menu_rf_net").contains("in a network match")), "lan flashing: the network-match line is Legal's fixed line, word for word")
+	hud._lan_leave()
+	hud.hide_photo_notice(false)
+	hud.queue_free()
+	await process_frame
+	UiData.rf_net_lock = false
+	UiModes.lan_ready = false
+	UiData.set_feature("lock_reduce_flashing", null)
+	UiData.set_feature("menu_modes", modes_before)
+	UiData.set_feature("menus_rail", rail_before)
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = prefs_before
+
+
+func _lan_card_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var rail_before: bool = UiData.feature("menus_rail")
+	var modes_before: bool = UiData.feature("menu_modes")
+	UiPrefs.path = "user://ui_prefs_test_lan.json"
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	# The words are Legal's, word for word, and the code's letters Netcode's.
+	var law: String = FileAccess.get_file_as_string("res://docs/legal/lan-words-and-terms.md")
+	var bad := PackedStringArray()
+	for k in ["no_answer", "port", "version", "files", "world", "slow"]:
+		if law != "" and not law.contains('"' + UiLanFlow.word("fail_" + k).replace("{code}", "K7QM") + '"'):
+			bad.append(k)
+	_ok(bad.is_empty() and UiLanFlow.word("fail_world").ends_with("choose Save a report.") and UiLanFlow.word("save_report") == "Save a report", "lan words: the six failure lines are Legal's table, word for word (%s)" % str(bad))
+	if ResourceLoader.exists("res://net/discovery.gd"):
+		var disc = load("res://net/discovery.gd")
+		_ok(UiLanFlow.CODE_LETTERS == disc.LETTERS and UiLanFlow.CODE_LEN == disc.CODE_LEN, "lan code: the letters that can be typed and the length are Netcode's")
+	# With no link the row is as before; with one it can be chosen.
+	var hud: UiHud = await _lan_hud(Vector2(1280, 800))
+	hud.net_state({"state": "silent"})
+	var plain: bool = not UiModes.ready("lan") and hud.lan.card == "" and not hud.is_start_menu_open()
+	var link := _LanLink.new()
+	hud.lan_link = link
+	_ok(plain and UiModes.ready("lan") and hud._menu_modes_on(), "lan: no link, the row says Coming and states are ignored; with a link it can be chosen")
+	hud.show_start_menu(false)
+	_lan_row(hud, "lan")
+	var n0: bool = hud._menu_page == "lan" and hud._menu_rows() == ["host", "join", "back"] and _lan_focused(hud) == "host" and link.calls.is_empty()
+	_ok(n0, "lan: A on Play over a network shows Host, Join, Back, and nothing is asked of the link yet")
+	# Join: the list, a greyed game, the call, the warning that cannot be passed without the press.
+	_lan_row(hud, "join")
+	hud.net_state({"state": "join_looking", "games": [{"code": "K7QM", "state": "waiting"}, {"code": "ACDE", "state": "quiet"}]})
+	var list_ok: bool = hud._menu_rows() == ["game:K7QM", "type", "back"] and (hud.lan.view()["rows"] as Array).size() == 4 and link.count("find") == 1
+	hud._menu_focus = 0
+	hud.menu_action("accept")
+	var calling: bool = hud.lan.card == "calling" and _lan_words(hud).contains("Calling K7QM") and link.calls[link.calls.size() - 1] == ["join", "K7QM"]
+	_ok(list_ok and calling, "lan join: games listed in the order heard, a quiet one greyed and not pickable; picking one calls it")
+	var warn := {"state": "join_warning", "match": {"planet_size": "medium", "you": "RIVAL", "friend": "PROTAGONIST"}}
+	hud.net_state(warn)
+	var j3: bool = hud._menu_page == UiMenu.PAGE_SETUP and str(hud._menu_cfg["mode"]) == "lan_join" and not hud._menu_rows().has("intros") and _lan_focused(hud) == "start" and not hud._menu_rows().has("f1") and hud._menu_rows().has("back") and str(hud._menu_cfg["p1_fighter"]) == "RIVAL" and str(hud._menu_cfg["p2_fighter"]) == "PROTAGONIST"
+	var jp: Dictionary = hud.menu_plan()
+	var legal_notice: bool = not (jp["notice_lines"] as PackedStringArray).is_empty()
+	hud.net_state(warn)
+	hud.menu_action("up")
+	hud.menu_action("down")
+	var held: bool = link.count("accept_warning") == 0
+	_lan_row(hud, "start")
+	var accepted: bool = link.count("accept_warning") == 1 and hud.lan.card == "getting" and _lan_words(hud).contains("Getting ready")
+	hud.net_state({"state": "join_ready"})
+	hud.net_state({"state": "join_building"})
+	var building: bool = _lan_words(hud).contains("Building the world")
+	_ok(j3 and legal_notice and held and accepted and building, "lan join: the warning page (the host's picks read only, Legal's notice, I understand, start lit) is passed only by the press (%s %s %s %s %s)" % [str(j3), str(legal_notice), str(held), str(accepted), str(building)])
+	link.slot = 1
+	var started: Array = []
+	hud.menu_started.connect(func(c): started.append(c))
+	hud.net_state({"state": "starting"})
+	hud.advance(1.0 / 60.0)
+	var tags: bool = hud.hub.model(1).net_tag == "YOU" and hud.hub.model(0).net_tag == "FRIEND"
+	_ok(not hud.is_start_menu_open() and hud.lan.in_match and tags and started.is_empty(), "lan: the menus go when the match starts (no local match is asked for), your plate says YOU and theirs FRIEND")
+	for i in range(30):
+		hud.advance(1.0 / 60.0)
+	_ok(hud._humans() == 1 and hud.join_note() == "" and hud._l_hints[0].sig == null, "lan: the friend is at their own PC: one person at this screen, no join note, no controls legend of theirs (%d '%s')" % [hud._humans(), hud.join_note()])
+	# The one line in a match.
+	var me: UiFighterModel = hud.hub.model(1)
+	hud.net_state({"state": "silent"})
+	for i in range(240):
+		hud.advance(1.0 / 60.0)
+	var silent: bool = me.teach == "Waiting for your friend" and me.teach_left > 0.0
+	hud.net_state({"state": "back"})
+	var back: bool = me.teach == "" and me.teach_left <= 0.0
+	hud.net_state({"state": "paused_by_friend"})
+	hud.advance(1.0 / 60.0)
+	var paused_line: bool = me.teach == "Paused by your friend"
+	hud.show_pause_menu()
+	var pm: Dictionary = hud.pause_menu_plan()
+	var ids: Array = hud._pm_ids()
+	var paused_card: bool = str(pm["facts_lines"]).contains("Paused by your friend") and not ids.has("new") and ids.has("resume")
+	hud.pause_menu_choose("resume")
+	hud.net_state({"state": "off"})
+	hud.net_state({"state": "gone"})
+	hud.advance(1.0 / 60.0)
+	var gone: bool = me.teach.begins_with("Your friend left.") and hud.hub.model(0).net_tag == UiData.t("state.ai")
+	for i in range(420):
+		hud.advance(1.0 / 60.0)
+	var gone_passes: bool = me.teach_left <= 0.0 and hud.hub.model(0).net_tag == UiData.t("state.ai")
+	_ok(silent and back and paused_line and paused_card and gone and gone_passes, "lan match: waiting and paused lines stay while the link says so; no New match on the pause card; a friend who left says so for 6 s and their plate turns CPU (%s %s %s %s %s %s)" % [str(silent), str(back), str(paused_line), str(paused_card), str(gone), str(gone_passes)])
+	# Match over: Play again needs both.
+	hud.net_state({"state": "starting"})
+	hud.show_pause_menu(true)
+	var again0: int = link.count("play_again")
+	hud.pause_menu_choose("again")
+	var over: Dictionary = hud.pause_menu_plan()
+	var greyed: bool = false
+	for it in over["items"]:
+		greyed = greyed or (str(it.get("id", "")) == "again" and not bool(it.get("enabled", true)))
+	hud.pause_menu_choose("again")
+	var menu_word := ""
+	for it in over["items"]:
+		if str(it.get("id", "")) == "menu":
+			menu_word = str(it["label"])
+	var at: int = hud.pause_menu_focus()
+	hud.pause_menu_action("back")
+	var no_hint: bool = not (over["hints"] as Array).any(func(e): return str(e.get("word", "")) == UiData.t("prompt.rail_hint_again")) and hud.pause_menu_focus() == at
+	var waiting_ok: bool = no_hint and hud.is_pause_menu_open() and link.count("play_again") == again0 + 1 and greyed and menu_word == "Back to menu" and str(hud._pm_ids()[hud.pause_menu_focus()]) != "again" and str(over["facts_lines"]).contains("press Play again")
+	hud.net_state({"state": "friend_wants_rematch"})
+	var wants: bool = str(hud.pause_menu_plan()["facts_lines"]).contains("wants to play again")
+	hud.net_state({"state": "friend_left"})
+	var left: bool = str(hud.pause_menu_plan()["facts_lines"]).contains("went back to the menu") and not hud._pm_ids().has("again") and hud._pm_ids().has("menu")
+	var leaves: int = link.count("leave")
+	hud.pause_menu_choose("menu")
+	var to_n0: bool = link.count("leave") == leaves + 1 and hud.is_start_menu_open() and hud.lan.card == "n0" and not hud.lan.in_match
+	_ok(waiting_ok and wants and left and to_n0, "lan match over: Play again once, greyed, the card says who is waited for; a friend who went back takes Play again away; Back to menu tells the link and returns to Host or Join (%s %s %s %s)" % [str(waiting_ok), str(wants), str(left), str(to_n0)])
+	# Host: picks, the notice, the code large, cancel keeps the picks.
+	_lan_row(hud, "host")
+	var rows_h: Array = hud._menu_rows()
+	var host_page: bool = hud._menu_page == UiMenu.PAGE_SETUP and not rows_h.has("intros") and rows_h.has("f1") and rows_h.has("f2") and not rows_h.has("ai") and not rows_h.has("p2") and UiMenu._label("f2", hud._menu_cfg) == "Friend's fighter"
+	hud._menu_focus = rows_h.find("f1")
+	hud.menu_action("right")
+	var picked: String = str(hud._menu_cfg["p1_fighter"])
+	_lan_row(hud, "start")
+	var hosted: bool = link.count("host") == 1 and str((link.calls[link.calls.size() - 1][1] as Dictionary)["p1_fighter"]) == picked and hud.lan.card == "waiting" and started.is_empty()
+	hud.net_state({"state": "host_waiting", "code": "K7QM"})
+	var code_shown: bool = str(hud.menu_plan()["code"]) == "K7QM" and int(hud.menu_plan()["code_fs"]) > int(hud.menu_plan()["fs_n"]) * 2 and _lan_words(hud).contains("Your friend picks this code")
+	hud.net_state({"state": "host_ready"})
+	var ready_card: bool = str(hud.menu_plan()["code"]) == "" and _lan_words(hud).contains("Your friend is here")
+	_lan_row(hud, "cancel")
+	var cancelled: bool = link.count("cancel") == 1 and hud._menu_page == UiMenu.PAGE_SETUP and str(hud._menu_cfg["p1_fighter"]) == picked
+	hud.net_state({"state": "host_waiting", "code": "K7QM"})
+	hud.net_state({"state": "starting"})   # NetLan says "starting" after a Cancel: no match
+	var late: bool = hud._menu_page == UiMenu.PAGE_SETUP and hud.is_start_menu_open() and not hud.lan.in_match   # states after Cancel open and start nothing
+	_ok(host_page and hosted and code_shown and ready_card and cancelled and late, "lan host: the picks page, then the code large, gone once the friend is here; Cancel stops and keeps the picks (%s %s %s %s %s %s)" % [str(host_page), str(hosted), str(code_shown), str(ready_card), str(cancelled), str(late)])
+	# Type a code: pad steps and a keyboard.
+	hud._lan_open()
+	_lan_row(hud, "join")
+	_lan_row(hud, "type")
+	var slots0: bool = hud._menu_rows() == ["slot0", "slot1", "slot2", "slot3", "back"] and hud.lan.typed_code() == "AAAA"
+	hud.menu_action("up")
+	hud.menu_action("right")
+	hud.menu_action("down")
+	var stepped: bool = hud.lan.typed_code() == "CXAA"
+	var refused: bool = not hud.lan.type_letter("B") and not hud.lan.type_letter("O") and not hud.lan.type_letter("1")
+	hud.lan.slot = 0
+	for ch in "k7":
+		hud.lan.type_letter(ch)
+	for ch in ["k", "q", "m"]:
+		var ev := InputEventKey.new()
+		ev.pressed = true
+		ev.unicode = ch.unicode_at(0)
+		ev.keycode = ch.to_upper().unicode_at(0)
+		hud._menu_input(ev)
+	var typed: String = hud.lan.typed_code()
+	hud._menu_focus = 3
+	hud.menu_action("accept")
+	var called: bool = link.calls[link.calls.size() - 1] == ["join", typed] and hud.lan.card == "calling"
+	_ok(slots0 and stepped and refused and typed.length() == 4 and typed.begins_with("K") and called, "lan type a code: four slots, up and down step, only the code's letters can be typed, A on the last calls it (%s %s %s %s %s)" % [str(slots0), str(stepped), str(refused), typed, str(called)])
+	# The failure cards.
+	var fail_bad := PackedStringArray()
+	for r in ["no_answer", "port", "version", "files", "world", "slow"]:
+		hud._lan_open()
+		_lan_row(hud, "join")
+		hud.net_state({"state": "failed", "reason": r, "code": "K7QM"})
+		var want_save: bool = UiLanFlow.SAVE_REASONS.has(r)
+		if not (_lan_words(hud).begins_with(UiLanFlow.word("fail_" + r).replace("{code}", "K7QM")) and hud._menu_rows()[0] == "back" and _lan_focused(hud) == "back" and hud._menu_rows().has("report") == want_save):
+			fail_bad.append(r)
+	hud._lan_open()
+	_lan_row(hud, "join")
+	hud.net_state({"state": "failed", "reason": "world"})
+	hud.report_zip_fn = func() -> Dictionary: return {"ok": true, "file": "orb-report-x.zip"}
+	_lan_row(hud, "report")
+	var saved_line: bool = _lan_words(hud).contains("orb-report-x.zip") and link.count("save_report") == 1
+	hud.report_zip_fn = func() -> Dictionary: return {"ok": false}
+	_lan_row(hud, "report")
+	var failed_line: bool = _lan_words(hud).contains(UiData.t("prompt.report_failed"))
+	hud.report_zip_fn = Callable()
+	_ok(fail_bad.is_empty() and saved_line and failed_line, "lan failures: each card is Legal's line with Back lit; the Couldn't start cards carry Save a report, which says the file or that it could not (%s %s %s)" % [str(fail_bad), str(saved_line), str(failed_line)])
+	# Out of step: the match stops on a card; the last sentence only when a report was saved.
+	hud._lan_open()
+	hud.hide_photo_notice(false)
+	hud.lan.reset()
+	hud.net_state({"state": "starting"})   # no card up: nothing
+	var idle: bool = not hud.lan.in_match
+	hud.lan.card = "getting"
+	hud.net_state({"state": "starting"})
+	hud.net_state({"state": "out_of_step", "saved": true})
+	var oos: bool = hud.is_start_menu_open() and hud.lan.card == "out" and _lan_words(hud).contains("A report was saved.") and hud._menu_rows() == ["menu"]
+	hud.lan.saved = false
+	var no_saved: bool = not _lan_words(hud).contains("A report was saved.")
+	_lan_row(hud, "menu")
+	_ok(idle and oos and no_saved and hud.lan.card == "n0" and not hud.lan.in_match, "lan out of step: a card with Back to menu; \"A report was saved\" only if it was (%s %s)" % [str(oos), str(no_saved)])
+	# The code is never written: not the settings file, not the report.
+	var prefs: String = FileAccess.get_file_as_string(UiPrefs.path)
+	var report: String = hud.feedback_report() + JSON.stringify(hud.match_record())
+	_ok(not prefs.contains("K7QM") and not report.contains("K7QM") and not prefs.contains(typed) and not report.contains(typed) and not prefs.contains("lan_join"), "lan code: neither the saved choices nor a report holds a join code, and no network mode is remembered")
+	hud.hide_photo_notice(false)
+	hud.queue_free()
+	await process_frame
+	# Every card fits, at every size and text step.
+	var out := PackedStringArray()
+	var tried := 0
+	var games: Array = [{"code": "K7QM", "state": "waiting"}, {"code": "ACDE", "state": "waiting"}, {"code": "FHJK", "state": "quiet"}, {"code": "MNPR", "state": "waiting"}]
+	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(2560, 1440), Vector2(3840, 2160)]:
+		for step in [1.0, 1.25, 1.5]:
+			var h: UiHud = await _lan_hud(sz)
+			h.set_option("text_size", step)
+			var lk := _LanLink.new()
+			h.lan_link = lk
+			h.show_start_menu(false)
+			if not h._menu_modes_on():
+				h.queue_free()
+				await process_frame
+				continue
+			for c in ["n0", "waiting", "ready", "starting", "looking", "code", "calling", "getting", "failed", "out"]:
+				h.lan.reset()
+				h.lan.card = c
+				h.lan.code = "WWWW"
+				h.lan.games = games
+				h.lan.reason = "world"
+				h.lan.saved = true
+				h.lan.report_line = UiData.fmt("prompt.report_saved", {"file": "orb-report-20261203-101010.zip"})
+				h._menu_go("lan", 0)
+				tried += 1
+				var pl: Dictionary = h.menu_plan()
+				if not bool(pl["fits"]):
+					out.append("%s %s %s" % [c, str(sz), str(step)])
+			for md in ["lan", "lan_join"]:
+				h._menu_cfg["mode"] = md
+				h._menu_cfg["players"] = 1
+				h._menu_cfg["planet_size"] = "medium"
+				h._menu_go(UiMenu.PAGE_SETUP, 0)
+				tried += 1
+				var sp: Dictionary = h.menu_plan()
+				var solo_cfg: Dictionary = h._menu_cfg.duplicate()
+				solo_cfg["mode"] = "solo"
+				var base: Dictionary = UiMenu.rail_plan(h.layout.vp, h.layout.s, h.dp, {"cfg": solo_cfg, "page": UiMenu.PAGE_SETUP, "focus": 0})
+				if not bool(sp["fits"]) and bool(base["fits"]):
+					out.append("%s setup %s %s" % [md, str(sz), str(step)])
+			h.hide_photo_notice(false)
+			h.lan.reset()
+			h.lan.in_match = true
+			for o in ["waiting", "wants", "left"]:
+				h.lan.over = o
+				h.show_pause_menu(true)
+				tried += 1
+				if not bool(h.pause_menu_plan()["fits"]):
+					out.append("over %s %s %s" % [o, str(sz), str(step)])
+				h._pm_close("test")
+			h.set_option("text_size", 1.0)
+			h.queue_free()
+			await process_frame
+	_ok(out.is_empty() and tried >= 100, "lan: every card, the two setup pages and the match-over states fit at every size and text step (%d tried; out %d %s)" % [tried, out.size(), str(out.slice(0, 6))])
+	UiData.rf_net_lock = false
+	UiModes.lan_ready = false
+	UiData.set_feature("menu_modes", modes_before)
+	UiData.set_feature("menus_rail", rail_before)
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = prefs_before
 
 # --- The beam answer alert (docs/ui/beam-answer-alert.md): cues, settings, sets, the line and the caption, behind the feature answer_alert ---------------------------
 

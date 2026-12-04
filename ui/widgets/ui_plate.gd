@@ -122,7 +122,7 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, pm: Dictionary,
 	var ry: float = rect.position.y + float(pm["name_y"])
 	var rh: float = float(pm["name_h"])
 	var nb: float = _base(ry, rh, fs)
-	var tag_text: String = UiData.t("state.ai") if m.ai else m.you_label   # AI for an AI fighter, a bright YOU (P1 and P2 for two players) for a human one, so it is never in doubt
+	var tag_text: String = m.net_tag if m.net_tag != "" else (UiData.t("state.ai") if m.ai else m.you_label)   # AI for an AI fighter, a bright YOU (P1 and P2 for two players) for a human one, so it is never in doubt
 	var word: String = UiStance.word(m.stance_kind)   # the five stances (UiStance): the held buttons, for both fighters
 	if m.stance_armed > 0.0:
 		word = UiStance.armed_word()   # an armed stance is neither held nor latched: it is for the next blow only

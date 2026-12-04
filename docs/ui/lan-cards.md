@@ -1,6 +1,6 @@
 # Play over a network: the cards and the screen words (UI & UX, paper, 2026-12-02; the EP's addendum a)
 
-On Netcode's plan `docs/net/plans/lan-host-join.md`, with Legal's words and screen rules `docs/legal/lan-words-and-terms.md` (RL-337 to 339). **Paper only: nothing is built.** It replaces section 4's network part of `lan-friend.md`. Words marked **(Legal)** are Legal's, word for word; **(plan)** are Netcode's, which Legal passed as written; **(new)** are UI's, passed by Legal (RL-343), still for Orb's read.
+On Netcode's plan `docs/net/plans/lan-host-join.md`, with Legal's words and screen rules `docs/legal/lan-words-and-terms.md` (RL-337 to 339). **The screens are built (2026-12-03; section 8a); the game does not yet connect them to Netcode's link, so the row still says Coming in every build.** It replaces section 4's network part of `lan-friend.md`. Words marked **(Legal)** are Legal's, word for word; **(plan)** are Netcode's, which Legal passed as written; **(new)** are UI's, passed by Legal (RL-343), still for Orb's read.
 
 ## 1. Rules every card keeps
 
@@ -102,6 +102,33 @@ calls: host(setup), find(), join(code), accept_warning(), cancel(), play_again()
 
 - `join_warning` is a state of its own: Netcode waits in it for `accept_warning()` before sending ready.
 - `silent` at 3 s and `back` when packets return; UI holds no timer of its own for the link.
+
+## 8a. What is built, and the link it takes (2026-12-03)
+
+`ui/core/ui_lan_flow.gd` (which card is up, what the link last said, the code being typed), `ui/widgets/ui_lan.gd` (the cards on the Rail), and the glue in `ui/hud/ui_hud.gd`. No net class is named in `ui/`.
+
+**To switch it on, the game (Netcode's and Rendering's code, not written) gives the HUD one object, `ui_hud.lan_link`, and passes it the states:**
+
+| Member | What it must do |
+| :--- | :--- |
+| `host(cfg)` | make the match from the menu's choices (`p1_fighter`, `p2_fighter`, `planet_size`, the boxes) and open a hosting `NetLan` with discovery |
+| `find()`, `join(code) -> bool` | look for games; call one (`needWarning` on, so it holds until the warning is passed) |
+| `accept_warning()`, `play_again()`, `leave()` | as `NetLan`'s |
+| `cancel()` | stop. `NetLan.cancel()` is final, so the next Host or Join needs a new one |
+| `save_report() -> String` | `NetLan.save_report()`; it returns "" before a match, and the HUD then writes the one-press zip |
+| `local_slot() -> int` | the fighter this PC plays |
+| (states) | `NetLan.onNetState` -> `ui_hud.net_state`; call `NetLan.poll(now)` every menu frame; on `starting`, start the match's picture; set `ui_hud.report_lan` |
+
+**Where the build differs from the sections above:**
+- A friend who pauses shows as the line; it is the pause card's first line if this player opens it. The card does not open by itself (that would pause this side too).
+- The two network setup pages have no Intros box: a network match plays none.
+- **Reduce flashing is locked on** from Host or Join until the player leaves (Legal RL-362; RL-230, RL-253 (3)): no switch on these pages or in Settings, the line is Legal's (a locked build keeps "in this version"; an unlocked one says "in a network match", RL-364), and the player's saved choice is untouched and returns. J3's box list above reads without it. The wiring needs nothing for this: the option arrives on as any other change does (`option_changed`).
+- Calling, then Cancel, returns to Host or Join, not to the list.
+- After Play again the highlight moves to Save this match; the card keeps Save this match and Send feedback, and says "Back to menu".
+- The friend's controls, markers, join note and beam alert are not drawn on this screen; the pause card has no New match.
+- A `starting` that arrives after Cancel is ignored (`NetLan` reports its "off" that way after `cancel()`).
+
+New words for Orb, beyond the sections above: "Friend's fighter", "your friend", the tags "YOU" and "FRIEND", "Cancel".
 
 ## 9. Size and checks, when it is built
 

@@ -159,6 +159,13 @@ var _pm_confirm := false              # New match is asking "Start a new match?"
 var _pm_world := ""                  # which planet this match plays on (the host's report context), read when the pause card opens
 var _pm_quit := false                 # the pause card is asking "Close the game?"
 var _pm_focus := 0                    # index into UiPause.ids(_pm_confirm)
+## Play over a network (docs/ui/lan-cards.md): the host's link object (see UiLanFlow), or null in a build with no network. With one, the mode row can be chosen.
+var lan_link: Object = null:
+	set(v):
+		lan_link = v
+		UiModes.lan_ready = v != null
+var lan := UiLanFlow.new()
+var _lan_rf_before: bool = true   # the player's own Reduce flashing while network play holds it on
 var _pm_down := ""                    # the button a press started on (a release over the same one chooses it)
 var _l_remap: UiLayer
 var _rm_open := false
@@ -636,6 +643,7 @@ func _advance(dt: float) -> void:
 		hub.sounds.clear()
 	hub.reduced_motion = bool(opts["reduced_motion"])
 	_split = split_fn.call() if split_fn.is_valid() else {}
+	_lan_step()
 	_step_swap(dt)
 	hub.advance(dt)
 	if hub.match_over and (not _menu_last_cfg.is_empty() or (UiData.feature("versus_flow") and _humans() >= 1)):   # a session that came through the menu, or (versus_flow) any match a human played: the computer-only demo stays quiet
@@ -1026,7 +1034,7 @@ func _update_layers() -> void:
 			m.you_label = UiHints.you_label(hub.models, m)
 			if _prev_ai[m.slot] and not m.ai:
 				_hint_t0[m.slot] = -1.0e6 if (UiData.feature("minimal_hud") and _match_no > 1) else hub.t_now
-			if _join_ready and m.slot == 1 and _prev_ai[1] != m.ai and hub.models.size() >= 2:
+			if _join_ready and m.slot == 1 and _prev_ai[1] != m.ai and hub.models.size() >= 2 and not lan.in_match:
 				# Player two joined, or was handed back to the AI: a brief note, and (on a join) both players' legends and badges show again.
 				_join_note = {"kind": "left" if m.ai else "joined", "age": 0.0}
 				if not m.ai:
@@ -1037,7 +1045,7 @@ func _update_layers() -> void:
 			_legend_step(m, prompts_on)
 			var ha: float = float((_legend_g[clampi(m.slot, 0, 1)] as Dictionary)["a"])   # the legend is for a keyboard or a pad; the YOU marker is for every screen
 			var yk: Dictionary = _you_marker(m)
-			if float(yk["a"]) > 0.01 and anchor_fn.is_valid():
+			if float(yk["a"]) > 0.01 and anchor_fn.is_valid() and not _remote(m.slot):
 				var an: Dictionary = _anchor(m.slot)
 				var ap: Vector2 = an.get("pos", Vector2.ZERO)
 				var ea: Dictionary = UiHints.edge_arrow(an, layout.safe, layout.s)
@@ -1045,7 +1053,7 @@ func _update_layers() -> void:
 					you_sig.append([m.slot, m.you_label, int(ap.x * 0.5), int(ap.y * 0.5), int(float(an.get("h", 0.0)) * 0.5), int(float(yk["a"]) * 10.0), bool(an.get("visible", true)), bool(yk["compact"]), m.aura.to_html(false), int((ea.get("pos", Vector2.ZERO) as Vector2).x * 0.5), int((ea.get("pos", Vector2.ZERO) as Vector2).y * 0.5)])
 			_quiet_step(m)
 			var covered: bool = (UiData.feature("legend_clear") and ha > 0.01 and _legend_covers(m)) or bool(_quiet_on[clampi(m.slot, 0, 1)])   # a body is under the legend: it is not drawn (a clean cut, never a dissolve)
-			_l_hints[m.slot].update_sig(null if covered else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null)
+			_l_hints[m.slot].update_sig(null if covered or _remote(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null)
 	_l_you.update_sig(you_sig if not you_sig.is_empty() else null)
 	_join_step(hub.t_now - _join_prev_t, _dt)
 	_join_prev_t = hub.t_now
@@ -1059,7 +1067,7 @@ func _update_layers() -> void:
 		_l_touchctl.update_sig(null)
 	for m in hub.models:
 		if m.slot < _l_prompts.size():
-			_l_prompts[m.slot].update_sig(UiPrompts.sig(m, prompts_on, touch_on, UiHints.preset_id(m, _o())) if (UiPrompts.has_content(m, prompts_on, touch_on) and layout.prompts[m.slot].size.y > 0.0 and not (m.slot == 1 and not _join_note.is_empty()) and not bool(_quiet_on[clampi(m.slot, 0, 1)])) else null)
+			_l_prompts[m.slot].update_sig(UiPrompts.sig(m, prompts_on, touch_on, UiHints.preset_id(m, _o())) if (UiPrompts.has_content(m, prompts_on, touch_on) and not _remote(m.slot) and layout.prompts[m.slot].size.y > 0.0 and not (m.slot == 1 and not _join_note.is_empty()) and not bool(_quiet_on[clampi(m.slot, 0, 1)])) else null)
 		_l_pause.update_sig([layout.pause_btn, layout.touch_ui] if layout.pause_btn.size.y > 0.0 else null)
 	_update_form(reduced)
 	_update_launch()
@@ -1075,7 +1083,7 @@ func _update_layers() -> void:
 	_turn_step()
 	_l_turn.update_sig(UiTurn.sig(turn_plan()) if _turn_open else null)
 	if _menu_kind and _notice_open:
-		_l_notice.update_sig(UiMenu.sig(menu_plan()) if (not _set_open and not is_loading()) else null)   # not while a planet is being made: the loading screen shows alone (its input is the loading screen's)
+		_l_notice.update_sig((UiLan.sig(menu_plan()) if _menu_page == "lan" else UiMenu.sig(menu_plan())) if (not _set_open and not is_loading()) else null)   # not while a planet is being made: the loading screen shows alone (its input is the loading screen's)
 	else:
 		_l_notice.update_sig(UiNotice.sig(notice_plan()) if (_notice_open and (_notice_gate and not _set_open or not _notice_gate)) else null)
 	_l_gate_back.update_sig([_set_open] if (_notice_open and _notice_gate) else null)
@@ -1202,7 +1210,7 @@ func _alert_mark(a: Dictionary, split: bool) -> Dictionary:
 	var t: int = int(a["target"])
 	var sh: int = int(a["shooter"])
 	var warn: bool = str(a["phase"]) == "warn"   # a beam from the other fight of a 2v2: no shooter here, no timing
-	if t < 0 or t >= hub.models.size() or (not warn and (sh < 0 or sh >= hub.models.size())) or hub.models[t].ai:
+	if t < 0 or t >= hub.models.size() or (not warn and (sh < 0 or sh >= hub.models.size())) or hub.models[t].ai or _remote(t):
 		return {}
 	var eff: Dictionary = UiAnswerAlert.effective(opts, t)
 	if not UiAnswerAlert.wanted(a, eff):
@@ -1820,7 +1828,11 @@ func show_start_menu(mid_match: bool = false) -> void:
 	if _notice_open:
 		return
 	AudioVoices.music_screen("menu")   # the menu's loop, mid-match too (docs/audio/music-system.md); silent while the music is off
+	if not lan.in_match:
+		_lan_lock(false)
 	_menu_load()
+	if not lan.in_match:
+		lan.card = ""
 	_menu_kind = true
 	_menu_mid = mid_match
 	_menu_focus = 0
@@ -1871,6 +1883,9 @@ func menu_plan() -> Dictionary:
 		_menu_prev = _menu_seen
 		_menu_seen = _menu_focus
 		_menu_bar_t0 = _ut
+	if _menu_page == "lan":
+		var ids: Array = lan.row_ids()
+		return UiLan.plan(layout.vp, layout.s, dp, {"view": lan.view(), "focus_id": str(ids[clampi(_menu_focus, 0, ids.size() - 1)]) if not ids.is_empty() else "", "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "reduced": bool(opts["reduced_motion"]), "version": _menu_version})
 	return UiMenu.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"tip": UiData.t("prompt.pad_tip") if (_menu_tip and _menu_page == UiMenu.PAGE_MODES and _pads_connected() == 0) else "", "ai_line": UiData.t("prompt.ai_line"), "focus": _menu_focus, "cfg": _menu_cfg, "mid_match": _menu_mid, "safe": layout.safe, "pad_missing": missing, "not_now": _menu_not_now_allowed(), "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "prev": _menu_prev, "bar_since": _ut - _menu_bar_t0, "reduced": bool(opts["reduced_motion"]), "page": _menu_form(), "version": _menu_version})
 
 
@@ -1884,6 +1899,8 @@ func _menu_form() -> String:
 
 func _menu_rows() -> Array:
 	var page: String = _menu_form()
+	if page == "lan":
+		return lan.row_ids()
 	if page != "":
 		return UiMenu.rows_page(page, _menu_cfg, _menu_mid, _menu_not_now_allowed())
 	return UiMenu.rows(_menu_cfg, _menu_mid, _menu_not_now_allowed())
@@ -1893,6 +1910,9 @@ func _menu_rows() -> Array:
 func request_quit() -> void:
 	if not UiData.feature("menu_modes"):
 		quit_requested.emit()
+		return
+	if _notice_open and _menu_kind and _menu_page == "lan":
+		_lan_back()
 		return
 	if _notice_open and _menu_kind and (_menu_page != "" or UiPause.quit_listed()):
 		_menu_go(UiMenu.PAGE_QUIT, 1)
@@ -1951,6 +1971,19 @@ func _menu_fighter_step(row: String, d: int) -> void:
 
 ## What a press, Enter or A does on a row of the A1 pages.
 func _menu_activate(row: String) -> void:
+	if _menu_page == "lan":
+		_lan_activate(row)
+		return
+	if row == "lan" and UiModes.ready("lan") and lan_link != null:
+		_lan_open()
+		return
+	if _menu_page == UiMenu.PAGE_SETUP and str(_menu_cfg.get("mode", "")).begins_with("lan"):
+		if row == "start":
+			_lan_start()
+			return
+		if row == "back":
+			_lan_back()
+			return
 	if not UiModes.mode(row).is_empty():
 		if UiModes.ready(row):
 			_menu_cfg["players"] = UiModes.players(row)
@@ -1968,6 +2001,7 @@ func _menu_activate(row: String) -> void:
 			else:
 				_menu_go("", maxi(UiMenu.rows(_menu_cfg, _menu_mid, _menu_not_now_allowed()).find("quit"), 0))
 		"quit_yes":
+			_lan_leave()
 			quit_requested.emit()
 		"back":
 			if _menu_page == UiMenu.PAGE_SETUP:
@@ -1995,6 +2029,26 @@ func _menu_activate(row: String) -> void:
 
 ## The A1 pages' d-pad, keys and Enter: Up and Down wrap at both ends, Left and Right change only the lit row's own value, Back goes up a page.
 func _menu_page_action(act: String, row: String, rows: Array) -> void:
+	if _menu_page == "lan":
+		var on_slot: bool = row.begins_with("slot")
+		if on_slot and (act == "up" or act == "down"):
+			lan.slot = int(row.trim_prefix("slot"))
+			lan.step_letter(1 if act == "up" else -1)
+		elif act == "up" or act == "left":
+			_menu_focus = UiMenu.moved(_menu_focus, -1, rows.size(), true)
+		elif act == "down" or act == "right":
+			_menu_focus = UiMenu.moved(_menu_focus, 1, rows.size(), true)
+		elif act == "accept":
+			_lan_activate(row)
+			return
+		elif act == "back":
+			_lan_back()
+			return
+		_menu_invalidate()
+		return
+	if act == "back" and _menu_page == UiMenu.PAGE_SETUP and str(_menu_cfg.get("mode", "")).begins_with("lan"):
+		_lan_back()
+		return
 	match act:
 		"up":
 			_menu_focus = UiMenu.moved(_menu_focus, -1, rows.size(), true)
@@ -2142,6 +2196,22 @@ func _menu_press(h: Dictionary) -> void:
 	_menu_invalidate()
 
 
+## The menu's boxes take effect (Settings' own options). Returns the choices as applied.
+func _menu_apply_boxes() -> Dictionary:
+	var cfg: Dictionary = _menu_cfg.duplicate()
+	if UiData.rf_locked():
+		cfg["reduce_flashing"] = true   # locked on (Legal's addendum 10): the box is not offered, and nothing saved or sent can say Off
+	if not UiData.rf_net_lock:   # network play's lock is not the player's choice: it is not saved
+		settings_set("reduce_flashing", bool(cfg["reduce_flashing"]))
+	var shake_now: float = float(opts["camera_shake"])
+	settings_set("camera_shake", (shake_now if shake_now > 0.0 else 2.0) if bool(cfg["shake"]) else 0.0)
+	settings_set("edge_captions", bool(cfg["edge_captions"]))
+	settings_set("captions", bool(cfg["captions"]))
+	var hints_now: String = str(opts["control_hints"])
+	settings_set("control_hints", (hints_now if hints_now != "off" else "auto") if bool(cfg["guide"]) else "off")   # the box is on or off: a player's "always" stays
+	return cfg
+
+
 ## Start: the checkboxes take effect and are remembered, the choices are filed in the prefs, the host is told, and the menu goes (the match is released by the hold's end).
 func _menu_start() -> void:
 	if UiData.feature("versus_flow") and int(_menu_cfg.get("players", 1)) == 2 and str(_menu_cfg.get("p2", "kb")) == "pad" and _pads_connected() < (2 if str(_menu_cfg.get("p1", "kb")) == "pad" else 1):
@@ -2149,16 +2219,7 @@ func _menu_start() -> void:
 	if UiData.feature("versus_flow") and _menu_via_pad and int(_menu_cfg.get("players", 1)) == 1 and str(_menu_cfg.get("p1", "kb")) == "kb" and _pads_connected() > 0:
 		_menu_cfg["p1"] = "pad"   # Start was pressed on a pad with Player 1 still on the keyboard (a saved choice): the person is on the pad, and slot 1 must not be left to nobody
 	_menu_fix_pair()
-	var cfg: Dictionary = _menu_cfg.duplicate()
-	if UiData.rf_locked():
-		cfg["reduce_flashing"] = true   # locked on (Legal's addendum 10): the box is not offered, and nothing saved or sent can say Off
-	settings_set("reduce_flashing", bool(cfg["reduce_flashing"]))
-	var shake_now: float = float(opts["camera_shake"])
-	settings_set("camera_shake", (shake_now if shake_now > 0.0 else 2.0) if bool(cfg["shake"]) else 0.0)
-	settings_set("edge_captions", bool(cfg["edge_captions"]))
-	settings_set("captions", bool(cfg["captions"]))
-	var hints_now: String = str(opts["control_hints"])
-	settings_set("control_hints", (hints_now if hints_now != "off" else "auto") if bool(cfg["guide"]) else "off")   # the box is on or off: a player's "always" stays
+	var cfg: Dictionary = _menu_apply_boxes()
 	UiPrefs.set_value("menu", cfg)
 	_menu_last_cfg = cfg.duplicate()
 	_over_shown = false
@@ -2180,6 +2241,11 @@ func _menu_hint_device(d: String) -> void:
 
 
 func _menu_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and _menu_page == "lan" and lan.card == "code" and event.unicode > 0 and lan.type_letter(char(event.unicode)):
+		_menu_focus = lan.slot   # (A, D and W are letters of codes: typing comes before the menu's keys here; the arrows still move)
+		_menu_invalidate()
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey:
 		if event.pressed and not event.echo:
 			_menu_via_pad = false
@@ -2220,6 +2286,274 @@ func _menu_input(event: InputEvent) -> void:
 			if not h.is_empty():
 				_menu_press(h)
 	get_viewport().set_input_as_handled()
+
+
+# --- Play over a network (docs/ui/lan-cards.md; UiLanFlow holds what the cards say, UiLan draws them) ---------------------------------------
+
+## The link's state changed (the host passes NetLan.onNetState here): the card, line or match-over state that goes with it.
+func net_state(d: Dictionary) -> void:
+	if lan_link == null:
+		return
+	var was_card: String = lan.card
+	var was_line: String = lan.line
+	var st: String = str(d.get("state", ""))
+	var show: bool = lan.take(d)
+	if st == "starting" and lan.in_match:
+		_lan_lock(true)
+		# The match is on: the menus go (a rematch closes the match-over card), and the tags and lines start clean.
+		if _pm_open:
+			_pm_close("again")
+		if _notice_open and _menu_kind:
+			_menu_page = ""
+			hide_photo_notice(false)
+		_over_shown = false
+		_over_t = 0.0
+	elif show:
+		_lan_show(was_card)
+	if lan.in_match:
+		_lan_line(was_line)
+		if _pm_open:
+			_l_pmenu.invalidate()
+
+
+## Put the card the flow is on onto the screen: the setup page for the joining PC's warning, the Rail's network card otherwise.
+func _lan_show(was_card: String) -> void:
+	if not (_notice_open and _menu_kind):
+		var keep: String = lan.card
+		if _pm_open:
+			_pm_close("menu")
+		show_start_menu(false)
+		lan.card = keep
+		was_card = ""
+	_lan_lock(true)
+	if lan.card == "warning":
+		if not (_menu_page == UiMenu.PAGE_SETUP and str(_menu_cfg.get("mode", "")) == "lan_join"):
+			_menu_cfg["mode"] = "lan_join"
+			_menu_cfg["players"] = 1
+			_menu_cfg["p1_fighter"] = UiModes.fighter_of(lan.match_info.get("you", ""), 1)
+			_menu_cfg["p2_fighter"] = UiModes.fighter_of(lan.match_info.get("friend", ""), 0)
+			if str(lan.match_info.get("planet_size", "")) != "":
+				_menu_cfg["planet_size"] = str(lan.match_info.get("planet_size", ""))
+			_menu_go(UiMenu.PAGE_SETUP, maxi(UiMenu.rows_page(UiMenu.PAGE_SETUP, _menu_cfg, false, false).find("start"), 0))   # the focus starts on I understand, start
+		return
+	if _menu_page != "lan" or was_card != lan.card:
+		_menu_go("lan", 0)
+	else:
+		_menu_invalidate()
+
+
+## Hold Reduce flashing on while network play is up, or give the player their own choice back (RL-362). Nothing is saved either way.
+func _lan_lock(on: bool) -> void:
+	if on == UiData.rf_net_lock:
+		if on:
+			_menu_cfg["reduce_flashing"] = true
+		return
+	if on:
+		_lan_rf_before = bool(opts["reduce_flashing"])
+		UiData.rf_net_lock = true
+		set_option("reduce_flashing", true)
+		_menu_cfg["reduce_flashing"] = true
+	else:
+		UiData.rf_net_lock = false
+		set_option("reduce_flashing", true if UiData.rf_locked() else _lan_rf_before)
+		if _menu_cfg.has("reduce_flashing"):
+			_menu_cfg["reduce_flashing"] = bool(opts["reduce_flashing"])
+
+
+## A on "Play over a network": Host or Join.
+func _lan_open() -> void:
+	_lan_lock(true)
+	lan.reset()
+	lan.card = "n0"
+	_menu_go("lan", 0)
+
+
+func _lan_leave() -> void:
+	if lan_link != null and (lan.in_match or lan.card != ""):
+		lan_link.leave()
+	lan.reset()
+	_lan_lock(false)
+
+
+func _lan_card(name: String) -> void:
+	lan.card = name
+	_menu_go("lan", 0)
+
+
+func _lan_activate(row: String) -> void:
+	if lan_link == null or not lan.row_ids().has(row):
+		return   # a greyed game cannot be picked
+	if row.begins_with("slot"):
+		var i: int = int(row.trim_prefix("slot"))
+		if i < UiLanFlow.CODE_LEN - 1:
+			lan.slot = i + 1
+			_menu_focus = lan.slot
+			_menu_invalidate()
+		else:
+			_lan_call(lan.typed_code())
+		return
+	if row.begins_with("game:"):
+		_lan_call(row.trim_prefix("game:"))
+		return
+	match row:
+		"host":
+			_menu_cfg["mode"] = "lan"
+			_menu_cfg["players"] = 1
+			_menu_fix_pair()
+			lan.card = ""
+			_menu_go(UiMenu.PAGE_SETUP, 0)
+		"join":
+			lan.games = []
+			_lan_card("looking")
+			lan_link.find()
+		"type":
+			lan.typed = [0, 0, 0, 0]
+			lan.slot = 0
+			_lan_card("code")
+		"report":
+			_lan_report()
+		"cancel", "back", "menu":
+			_lan_back()
+
+
+## Call a game by its code. A code the link will not take (not one of the home network's) leaves the card as it is.
+func _lan_call(code: String) -> void:
+	if bool(lan_link.join(code)):
+		lan.code = code
+		_lan_card("calling")
+
+
+## I understand, start: the host opens the game and waits; the joining PC says it has read the warning.
+func _lan_start() -> void:
+	if lan_link == null:
+		return
+	var joining: bool = str(_menu_cfg.get("mode", "")) == "lan_join"
+	var cfg: Dictionary = _menu_apply_boxes()
+	cfg["intros"] = false   # a network match plays none (Netcode's setup)
+	if joining:
+		lan.building = false
+		_lan_card("getting")
+		lan_link.accept_warning()
+	else:
+		lan.code = ""
+		_lan_card("waiting")
+		lan_link.host(cfg)
+
+
+## Back, on a card or on the network's setup page: one step out, telling the link to stop where it was doing something.
+func _lan_back() -> void:
+	if _menu_page == UiMenu.PAGE_SETUP:
+		if str(_menu_cfg.get("mode", "")) == "lan_join" and lan_link != null:
+			lan_link.leave()
+		_lan_open()
+		return
+	match lan.card:
+		"n0":
+			lan.reset()
+			_lan_lock(false)
+			_menu_go(UiMenu.PAGE_MODES, maxi(UiMenu.rows_page(UiMenu.PAGE_MODES, _menu_cfg, _menu_mid, _menu_not_now_allowed()).find("lan"), 0))
+		"waiting", "ready", "starting":
+			if lan_link != null:
+				lan_link.cancel()   # stops answering; the picks are kept
+			lan.card = ""
+			_menu_go(UiMenu.PAGE_SETUP, 0)
+		"code":
+			_lan_card("looking")
+		"out":
+			_lan_leave()
+			_lan_open()
+		_:
+			if lan_link != null and lan.card != "failed":
+				lan_link.cancel()
+			_lan_open()
+
+
+## Save a report on a failure card (Legal RL-343): the link's own file when it has one, then the one-press zip; the card says which, or that it could not.
+func _lan_report() -> void:
+	var file: String = str(lan_link.save_report())
+	if report_zip_fn.is_valid():
+		var z: Dictionary = report_zip_fn.call()
+		file = str(z.get("file", "")) if bool(z.get("ok", false)) else file
+	lan.report_line = UiData.fmt("prompt.report_saved", {"file": file}) if file != "" else UiData.t("prompt.report_failed")
+	_menu_invalidate()
+
+
+## The slot a network friend plays: their controls, legend and markers are theirs, on their screen, not this one.
+func _remote(slot: int) -> bool:
+	return lan.in_match and slot < 2 and slot != _lan_slot()
+
+
+func _lan_slot() -> int:
+	return clampi(int(lan_link.local_slot()), 0, 1) if lan_link != null else 0
+
+
+## Every frame of a network match: the two plates' tags.
+func _lan_step() -> void:
+	var me: int = _lan_slot()
+	for i in range(mini(2, hub.models.size())):
+		var m: UiFighterModel = hub.models[i]
+		var tag: String = ""
+		if lan.in_match:
+			tag = UiLanFlow.word("you") if i == me else (UiData.t("state.ai") if lan.gone else UiLanFlow.word("friend_tag"))
+		m.net_tag = tag
+	if lan.in_match and (lan.line == "silent" or lan.line == "paused"):
+		_lan_line(lan.line)
+
+
+## The one network line, in the legend's teaching row (where "Report saved" shows). It stays while the link says so; "gone" shows for 6 s.
+func _lan_line(was: String) -> void:
+	var m: UiFighterModel = hub.model(_lan_slot())
+	if m == null:
+		return
+	if lan.line == "silent" or lan.line == "paused":
+		if m.teach != UiLanFlow.word(lan.line) or m.teach_left < 0.5:
+			hub.say(m, UiLanFlow.word(lan.line), 2.0)
+	elif lan.line == "gone":
+		if was != "gone":
+			hub.say(m, UiLanFlow.word("gone"), 6.0)
+	elif m.teach == UiLanFlow.word("silent") or m.teach == UiLanFlow.word("paused"):
+		m.teach = ""
+		m.teach_left = 0.0
+
+
+## What the pause and match-over card says first on a network: who is waited for, or that the friend has paused or left.
+func _lan_pause_lines() -> Array:
+	if not lan.in_match:
+		return []
+	if _pm_over:
+		match lan.over:
+			"waiting":
+				return [UiLanFlow.word("wait_again")]
+			"wants":
+				return [UiLanFlow.word("wants_again")]
+			"left":
+				return [UiLanFlow.word("left_menu")]
+		return []
+	return [UiLanFlow.word("paused")] if lan.line == "paused" else []
+
+
+## The entries a network match does without: New match and Player two leaves (they would part the two PCs), and Play again once the friend has gone.
+func _lan_hidden() -> Array:
+	if not lan.in_match:
+		return []
+	var out: Array = ["new", "p2_leave"]
+	if lan.over == "left" or (lan.gone and _pm_over):
+		out.append("again")
+	return out
+
+
+## Move the focus to the first entry that neither plays again nor leaves (Save this match, as shipped).
+func _pm_focus_harmless() -> void:
+	var ids: Array = _pm_ids()
+	for i in range(ids.size()):
+		if not ["again", "menu", "quit"].has(str(ids[i])):
+			_pm_focus = i
+			return
+
+
+## The pause card's entries as shown.
+func _pm_ids() -> Array:
+	return UiPause.shown(UiPause.ids(_pm_confirm, _humans() >= 2, _pm_over, _pm_quit), {"hide": _lan_hidden()})
 
 
 # --- The "turn your phone" card (docs/ui/hud-spec.md section 56) ---------------------------------------------------------------------
@@ -2359,7 +2693,10 @@ func _paint_loading(ci: CanvasItem) -> void:
 func _paint_notice(ci: CanvasItem) -> void:
 	if _menu_kind and _notice_open:
 		if not is_loading():
-			UiMenu.draw(ci, menu_plan())   # while a planet is being made the start menu waits: it would answer no press (they all go to the loading screen) and hide the loading screen's words
+			if _menu_page == "lan":
+				UiLan.draw(ci, menu_plan())
+			else:
+				UiMenu.draw(ci, menu_plan())   # while a planet is being made the start menu waits: it would answer no press (they all go to the loading screen) and hide the loading screen's words
 		return
 	if _notice_open and (_notice_gate and not _set_open or not _notice_gate):
 		UiNotice.draw(ci, notice_plan())
@@ -2636,7 +2973,7 @@ func pause_menu_plan() -> Dictionary:
 		_pm_prev = _pm_seen
 		_pm_seen = _pm_focus
 		_pm_bar_t0 = _ut
-	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "two": _humans() >= 2, "join": join_due(), "join_kbd": _join_kbd, "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
+	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "two": _humans() >= 2, "join": join_due(), "join_kbd": _join_kbd, "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": {"menu": UiLanFlow.word("back_menu")} if lan.in_match else {}, "disabled": ["again"] if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
 		"device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _pm_t0, "prev": _pm_prev, "bar_since": _ut - _pm_bar_t0, "reduced": bool(opts["reduced_motion"]), "win": _over_win_line() if _pm_over else "", "version": _version_line(_pm_over), "world": _pm_world})
 
 
@@ -2667,9 +3004,22 @@ func pause_menu_choose(id: String) -> void:
 			_pm_confirm = true
 			_pm_focus = 1   # Keep playing is where the focus starts: the match is not lost by a stray Enter
 		"menu":
+			if lan.in_match:
+				_pm_close("menu")
+				_lan_leave()
+				show_start_menu(false)
+				_lan_open()   # back to Host or Join (docs/ui/lan-cards.md section 6)
+				return
 			_pm_close("menu")
 			show_start_menu(not hub.match_over)   # mid-match, Back returns to the fight; after a match there is nothing to return to
 		"again":
+			if lan.in_match:
+				if lan.over != "waiting" and lan.over != "left" and lan_link != null:
+					lan_link.play_again()   # the card stays: both must press it
+					lan.over = "waiting"
+					_pm_focus_harmless()   # off the greyed button, and not onto one that leaves
+				_l_pmenu.invalidate()
+				return
 			_pm_close("again")
 			if _menu_last_cfg.is_empty():
 				new_match_requested.emit()
@@ -2693,6 +3043,7 @@ func pause_menu_choose(id: String) -> void:
 			_pm_focus = maxi(UiPause.ids(false, _humans() >= 2, _pm_over).find("quit"), 0)
 		"quit_yes":
 			_pm_quit = false
+			_lan_leave()
 			quit_requested.emit()
 		"p2_leave":
 			player_two_leave_requested.emit()
@@ -2705,7 +3056,7 @@ func pause_menu_action(act: String) -> void:
 		return
 	AudioVoices.ui("confirm" if act == "accept" else ("back" if act == "back" else "move"))
 	var p: Dictionary = pause_menu_plan()
-	var list: Array = UiPause.ids(_pm_confirm, _humans() >= 2, _pm_over, _pm_quit)
+	var list: Array = _pm_ids()
 	_pm_focus = clampi(_pm_focus, 0, list.size() - 1)
 	match act:
 		"up":
@@ -2723,6 +3074,8 @@ func pause_menu_action(act: String) -> void:
 				pause_menu_choose("quit_no")
 			elif _pm_confirm:
 				pause_menu_choose("new_no")
+			elif _pm_over and lan.in_match and (lan.over == "waiting" or _lan_hidden().has("again")):
+				pass   # nothing to go back to: Play again is greyed or gone
 			elif _pm_over and UiData.feature("versus_flow"):
 				_pm_focus = maxi(list.find("again"), 0)   # the match is over: there is nothing to resume, and the card is shown once. Back brings the focus to Play again
 			else:
@@ -2794,7 +3147,7 @@ func _pause_input(event: InputEvent) -> void:
 			var id: String = UiPause.hit(pause_menu_plan(), event.position)
 			if event.pressed:
 				_pm_down = id
-				var list: Array = UiPause.ids(_pm_confirm, _humans() >= 2, _pm_over, _pm_quit)
+				var list: Array = _pm_ids()
 				if id != "" and list.has(id):
 					_pm_focus = list.find(id)
 					_l_pmenu.invalidate()
@@ -2978,6 +3331,8 @@ func _paint_settings(ci: CanvasItem) -> void:
 
 ## Change an option from the screen: through set_option (the clamp and option_changed), and remembered.
 func settings_set(key: String, value) -> void:
+	if key == "reduce_flashing" and UiData.rf_net_lock:
+		return   # network play holds it on: nothing is changed and the player's saved choice is left alone
 	if key == "reduce_flashing" and UiData.rf_locked():
 		value = true   # locked on (Legal's addendum 10): the Settings screen and the saved file cannot turn it off
 	set_option(key, value)
@@ -4494,10 +4849,11 @@ func _alert_changed(key: String, value) -> void:
 	_alert_applying = false
 
 
+## The people at this screen. A network friend is a person, but at their own PC.
 func _humans() -> int:
 	var n := 0
 	for m in hub.models:
-		if not m.ai:
+		if not m.ai and not _remote(m.slot):
 			n += 1
 	return n
 

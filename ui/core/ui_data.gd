@@ -485,7 +485,11 @@ static func feature(key: String) -> bool:
 ## Whether Reduce flashing is locked on (Legal's addendum 10, RL-156): the toggle is shown nowhere, a saved Off is ignored, and the game plays the reduced look. Only the capture
 ## hook (render/tools/flash_capture.gd) sets the option by itself, to measure the other mode; no screen, key or saved file can.
 static func rf_locked() -> bool:
-	return feature("lock_reduce_flashing")
+	return rf_net_lock or feature("lock_reduce_flashing")
+
+
+## Network play keeps it locked whatever the build (Legal RL-230, RL-253 (3), RL-362): the HUD sets this from Host or Join until the player leaves.
+static var rf_net_lock: bool = false
 
 
 ## Override a flag for this run (tests and demos); pass null to clear the override.

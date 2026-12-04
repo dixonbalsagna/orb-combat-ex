@@ -115,6 +115,7 @@ var gauge_full: bool = false           # the rival's run of unanswered blows is 
 var launcher_open: bool = false        # this fighter may launch the staggered rival now (the `launcher_open` cue): B's glyph is lit
 var parry_clean: float = 0.0        # retired (timing presses are gone): always 0
 var you_label: String = ""           # YOU (or P1 and P2) for a human fighter, "" for an AI: set by the HUD, shown on the plate
+var net_tag: String = ""             # a network match's tag instead (YOU, FRIEND, or CPU once the friend has gone); "" everywhere else
 var weight: String = "light"         # the sticky attack weight, "light" or "heavy" (Game Design R9); the plate and the stance ring show it
 var weight_fallback_t: float = 99.0  # seconds since a heavy fell back to light for lack of Charge (a mark shows for 1.5 s)
 var sig_queued: bool = false         # a signature is queued as an intent: the director fires it at its next opening

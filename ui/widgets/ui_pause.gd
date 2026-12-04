@@ -31,6 +31,12 @@ static func ids(confirm: bool, two: bool = false, over: bool = false, quit_ask: 
 	return base
 
 
+## The entries less the ones `st.hide` names (a network match has no New match: it would break the two PCs apart).
+static func shown(list: Array, st: Dictionary) -> Array:
+	var hide: Array = st.get("hide", [])
+	return list if hide.is_empty() else list.filter(func(x): return not hide.has(x))
+
+
 ## Whether the pause list and the match-over list carry a Quit row: with the A1 menus on, on a build that can close (not the browser, which has no window to close).
 static func quit_listed() -> bool:
 	return UiData.feature("menu_modes") and (quit_row_shown or not OS.has_feature("web"))
@@ -55,7 +61,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 	var quit_ask: bool = bool(st.get("quit_ask", false))
 	var confirm: bool = bool(st.get("confirm", false)) or quit_ask
 	var over: bool = bool(st.get("over", false))
-	var list: Array = ids(confirm and not quit_ask, bool(st.get("two", false)), over, quit_ask)
+	var list: Array = shown(ids(confirm and not quit_ask, bool(st.get("two", false)), over, quit_ask), st)
 	var status: String = str(st.get("status", "")) if not confirm else ""   # a short line under the buttons (Save this match says what happened); it takes the join line's place for its moment
 	var notice: String = str(st.get("notice", "")) if not confirm else ""   # a dropped controller's notice (the pause it caused); it comes first and takes the join line's place
 	var where_text: String = str(st.get("where", "")) if not confirm else ""   # where saved reports go (a LAN build)
@@ -121,7 +127,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 		var row: int = i / cols
 		var r := Rect2(card.position.x + pad + float(col) * (bw + gap), card.position.y + pad + title_h + float(row) * (tm + gap), bw, tm)
 		var id: String = str(list[i])
-		items.append({"id": id, "label": label(id), "key": UiData.t("prompt." + str(KEYS[id])) if (KEYS.has(id) and not touch) else "", "rect": r})
+		items.append({"id": id, "label": str((st.get("relabel", {}) as Dictionary).get(id, label(id))), "key": UiData.t("prompt." + str(KEYS[id])) if (KEYS.has(id) and not touch) else "", "rect": r})
 	var fits: bool = UiRail.holds(Rect2(Vector2.ZERO, vp), card) and UiText.width(title, fs_title) <= cw - 2.0 * pad
 	for jl in join_lines:
 		if UiText.width(str(jl), fs_small) > cw - 2.0 * pad + 0.5:
@@ -164,7 +170,7 @@ static func moved(p: Dictionary, focus: int, dx: int, dy: int) -> int:
 
 static func sig(p: Dictionary) -> Array:
 	if p.has("rail"):
-		return ["rail", str(p["title"]), str(p.get("version", "")), int((p["card"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(p["focus"]), p["confirm"], p["two"], p["join"], str(p["facts_lines"]), str(p["join_lines"]), p["device"], p["style"], int(float(p["slide"]) * 40.0), int(float(p["bar_t"]) * 40.0), int(float(p["bar_y"]))]
+		return ["rail", str(p["title"]), str(p.get("version", "")), int((p["card"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(p["focus"]), p["confirm"], p["two"], p["join"], str(p["facts_lines"]), str(p["join_lines"]), str((p["items"] as Array).map(func(i): return [i["id"], i.get("enabled", true)])), p["device"], p["style"], int(float(p["slide"]) * 40.0), int(float(p["bar_t"]) * 40.0), int(float(p["bar_y"]))]
 	return [int((p["card"] as Rect2).size.x), int((p["card"] as Rect2).size.y), int(p["cs"] * 100.0), p["touch"], int(p["focus"]), p["confirm"], p["two"], p["join"], str(p["facts_lines"]), str(p["join_lines"])]
 
 
@@ -221,7 +227,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var confirm: bool = bool(st.get("confirm", false)) or quit_ask
 	var over: bool = bool(st.get("over", false))
 	var two: bool = bool(st.get("two", false))
-	var list: Array = ids(confirm and not quit_ask, two, over, quit_ask)
+	var list: Array = shown(ids(confirm and not quit_ask, two, over, quit_ask), st)
 	var device: String = str(st.get("device", "kbd"))
 	var style: String = str(st.get("style", "neutral"))
 	var reduced: bool = bool(st.get("reduced", false))
@@ -255,7 +261,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var labels: Array = []
 	var keys: Array = []
 	for id in list:
-		labels.append(UiData.t("prompt.rail_p2_leave") if str(id) == "p2_leave" else label(str(id)))
+		labels.append(str((st.get("relabel", {}) as Dictionary).get(str(id), UiData.t("prompt.rail_p2_leave") if str(id) == "p2_leave" else label(str(id)))))
 		keys.append(UiData.t("prompt." + str(KEYS[id])) if (KEYS.has(id) and device == "kbd" and not over) else "")
 	var fs_r: int = fs_row
 	var lo: int = maxi(int(floor(float(fs_row) * 0.8)), 12)
@@ -275,13 +281,15 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	for i in range(list.size()):
 		var r := Rect2(rx, first_y + float(i) * (rh + gap), row_w, rh)
 		row_ys.append(r.position.y)
-		items.append({"id": str(list[i]), "label": str(labels[i]), "key": str(keys[i]), "rect": r})
+		items.append({"id": str(list[i]), "label": str(labels[i]), "key": str(keys[i]), "rect": r, "enabled": not (st.get("disabled", []) as Array).has(str(list[i]))})
 	var rows_end: float = first_y + float(list.size()) * (rh + gap) - gap
 	# The hint strip: what the player's own device presses, wrapped inside the rail.
 	var hint_gh: float = maxf(26.0 * cs, 22.0)
 	var hint_fs: int = fs_small
 	var back_word: String = UiData.t("prompt.pause_quit_no") if quit_ask else UiData.t("prompt.rail_hint_keep") if confirm else (UiData.t("prompt.rail_hint_again") if (over and UiData.feature("versus_flow")) else UiData.t("prompt.rail_hint_resume"))
 	var pairs: Array = [["move", UiData.t("prompt.rail_hint_choose")], ["accept", UiData.t("prompt.rail_hint_select")], ["back", back_word]]
+	if over and not confirm and ((st.get("disabled", []) as Array).has("again") or (st.get("hide", []) as Array).has("again")):
+		pairs.pop_back()   # Back would only point at a Play again that is greyed or gone
 	var entries: Array = UiRail.hint_entries(device, style, pairs, hint_gh, hint_fs)
 	var hint_lines: Array = []   # each [first entry, one past the last] on one line
 	var line_w: float = 0.0
@@ -403,7 +411,7 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 	for it in items:
 		var r: Rect2 = (it as Dictionary)["rect"]
 		var lit: bool = absf(r.position.y - by) < r.size.y * 0.5
-		UiRail.draw_row_text(ci, Rect2(r.position + shift, r.size), str(it["label"]), str(it["key"]), lit, int(p["fs_body"]), int(p["fs_small"]))
+		UiRail.draw_row_text(ci, Rect2(r.position + shift, r.size), str(it["label"]), str(it["key"]), lit, int(p["fs_body"]), int(p["fs_small"]), bool((it as Dictionary).get("enabled", true)))
 	var entries: Array = p["hints"]
 	if str(p["version"]) != "":
 		UiText.draw(ci, str(p["version"]), (p["version_pos"] as Vector2) + shift, int(p["fs_small"]), Color(dim, 0.8), -1)

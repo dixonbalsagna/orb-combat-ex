@@ -236,6 +236,8 @@ func _ready() -> void:
 		if str(args["feedback"]) == "copied":
 			hud.feedback_fn = func(): return {"commit": "02c8fd3", "date": "2026-09-30", "seed": 123456, "time": 222.0}
 			hud.copy_feedback()
+	if args.has("netcard"):
+		_net_card(str(args["netcard"]))
 	if args.has("settings"):
 		hud.show_settings()
 		var want: int = int(args["settings"]) if str(args["settings"]).is_valid_int() else 0
@@ -302,6 +304,56 @@ func _ready() -> void:
 				hud.menu_action("down")
 			elif hud.is_pause_menu_open():
 				hud.pause_menu_action("down")
+
+
+## --netcard=n0|host|waiting|looking|code|warning|failed|line|over : the network cards, lines and match-over states (docs/ui/lan-cards.md), with a stand-in link that does nothing.
+class DemoLink extends RefCounted:
+	func host(_c: Dictionary) -> void: pass
+	func find() -> void: pass
+	func join(_c: String) -> bool: return true
+	func accept_warning() -> void: pass
+	func cancel() -> void: pass
+	func play_again() -> void: pass
+	func leave() -> void: pass
+	func save_report() -> String: return ""
+	func local_slot() -> int: return 0
+
+
+func _net_card(v: String) -> void:
+	UiData.set_feature("menu_modes", true)
+	hud.lan_link = DemoLink.new()
+	if v == "line" or v == "over":
+		hud.hub.model(1).ai = false
+		hud.lan.card = "getting"
+		hud.net_state({"state": "starting"})
+		if v == "line":
+			hud.net_state({"state": "silent"})
+		else:
+			hud.show_pause_menu(true)
+			hud.pause_menu_choose("again")
+		return
+	hud.show_start_menu(false)
+	hud._lan_open()
+	match v:
+		"host":
+			hud._lan_activate("host")
+		"waiting":
+			hud.lan.card = "waiting"
+			hud.net_state({"state": "host_waiting", "code": "KFQM"})
+		"looking":
+			hud.lan.card = "looking"
+			hud.net_state({"state": "join_looking", "games": [{"code": "KFQM", "state": "waiting"}, {"code": "ACDE", "state": "quiet"}]})
+		"code":
+			hud.lan.typed = [14, 5, 0, 0]
+			hud.lan.slot = 2
+			hud.lan.card = "code"
+			hud._menu_go("lan", 2)
+		"warning":
+			hud.lan.card = "getting"
+			hud.net_state({"state": "join_warning", "match": {"planet_size": "medium", "you": "RIVAL", "friend": "PROTAGONIST"}})
+		"failed":
+			hud.lan.card = "calling"
+			hud.net_state({"state": "failed", "reason": "world"})
 
 
 func _parse_args() -> Dictionary:

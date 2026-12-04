@@ -69,7 +69,8 @@ static func notice(_cfg: Dictionary = {}) -> String:
 ## carries Legal's sentence from addendum 10 and "off" says plainly that full effects are on.
 static func rf_line(cfg: Dictionary) -> String:
 	if UiData.rf_locked():
-		return word("rf_locked")
+		# A build locked for everything says "in this version"; one held only for network play says "in a network match" (Legal RL-364).
+		return word("rf_locked" if UiData.feature("lock_reduce_flashing") else "rf_net")
 	return word("rf_on" if bool(cfg.get("reduce_flashing", true)) else "rf_off")
 
 
@@ -114,6 +115,21 @@ static func rows_page(page: String, cfg: Dictionary, mid_match: bool, not_now: b
 		PAGE_QUIT:
 			out = ["quit_yes", "quit_no"]
 		_:
+			if str(cfg.get("mode", "")) == "lan_join":
+				# The joining PC's warning page (Legal: before ready): the host's picks are read only, this player's own boxes, I understand, start.
+				out = checks()
+				out.erase("intros")   # a network match plays none
+				out.append_array(["start", "back"])
+				return out
+			if str(cfg.get("mode", "")) == "lan":
+				# Host a match: the host's picks, no computer and no second player on this PC.
+				out = ["p1", "f1", "f2"]
+				if UiModes.size_row():
+					out.append("psize")
+				out.append_array(checks())
+				out.erase("intros")
+				out.append_array(["start", "back"])
+				return out
 			out = ["p1", "f1"]
 			if int(cfg.get("players", 1)) == 2:
 				out.append("p2")
@@ -688,25 +704,30 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var kv: Array = []
 	var you_val: String = word("pad" if str(cfg.get("p1", "kb")) == "pad" else "kb") + ", " + word("p1")
 	var against_val: String = ""
-	if int(cfg.get("players", 1)) == 2:
+	var net: bool = str(cfg.get("mode", "")).begins_with("lan")
+	if net:
+		against_val = UiData.t("prompt.lan_friend")
+	elif int(cfg.get("players", 1)) == 2:
 		against_val = word("pad" if str(cfg.get("p2", "kb")) == "pad" else "kb") + ", " + word("p2")
 	else:
 		against_val = UiData.t("prompt.rail_the_computer") + ", " + word("ai_" + level_of(cfg.get("ai_level", DEFAULT_LEVEL)))
 	if page == PAGE_SETUP:
 		you_val = UiData.display_name(str(cfg.get("p1_fighter", ""))) + ", " + you_val
 		against_val = UiData.display_name(str(cfg.get("p2_fighter", ""))) + ", " + against_val
-		if UiModes.size_row():
+		if UiModes.size_row() or (str(cfg.get("mode", "")) == "lan_join" and str(cfg.get("planet_size", "")) != ""):
 			kv.append([word("psize"), UiModes.size_label(str(cfg.get("planet_size", "")))])
 	kv.append([UiData.t("prompt.rail_you"), you_val])
 	kv.append([UiData.t("prompt.rail_against"), against_val])
 	var note_text: String = ""
-	if int(cfg.get("players", 1)) == 1:
+	if net:
+		pass
+	elif int(cfg.get("players", 1)) == 1:
 		note_text = word("one_note")
 	elif str(cfg.get("p1", "kb")) == "kb" and str(cfg.get("p2", "kb")) == "kb":
 		note_text = word("both_kb")
 	elif bool(st.get("pad_missing", false)):
 		note_text = word("no_pad")
-	if page == PAGE_SETUP and not UiModes.mirror_ok():
+	if page == PAGE_SETUP and not UiModes.mirror_ok() and str(cfg.get("mode", "")) != "lan_join":
 		note_text = (note_text + " " if note_text != "" else "") + UiData.t("prompt.no_mirror")
 	var sub_lines: PackedStringArray = UiText.wrap(rf_line(cfg), fs_small, cw)
 	var lh_s: float = UiText.height(fs_small) * 1.2
@@ -803,6 +824,8 @@ static func _is_cycle(id: String) -> bool:
 
 ## A rail row's label: the fighter rows say whose they are ("Computer's fighter" when the computer plays).
 static func _label(id: String, cfg: Dictionary) -> String:
+	if id == "f2" and str(cfg.get("mode", "")) == "lan":
+		return UiData.t("prompt.lan_friend_fighter")
 	if id == "f2":
 		return word("f2" if int(cfg.get("players", 1)) == 2 else "fc")
 	if id == "psize":
