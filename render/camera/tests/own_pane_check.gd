@@ -3,7 +3,8 @@ extends "res://tools/flash/flash_worst.gd"
 ## modes, Reduce flashing on (the default view) and off, and fails when a fighter is out of the pane that's his for more than
 ## launch_shots_check's limit (15 ticks). Fully open, his pane is his slot, as launch_shots_check reads it; from the split's first tick and in the
 ## one view before it, he must be in some drawn picture (launch_shots_check counts nothing until the split is fully open). Its rows are
-## staged sends; these are the scenes' real launches. Exempt, as there: a slam, the peak launch, and a fighter who isn't a running solo shot's subject.
+## staged sends; these are the scenes' real launches. Exempt, as there: a slam, the peak launch, and a fighter who isn't a running solo shot's subject;
+## and the beam struggle's winner at the brink, as the rig's own split trigger exempts him (s476: W5's longer struggles held him there 20 and 85 ticks).
 ##   godot --headless --path . --script res://render/camera/tests/own_pane_check.gd -- [--clips=clash,signature,launchai] [--modes=normal,reduced] [--measure]
 ## Ends with `own_pane_check: N checks passed` or a line per failure.
 
@@ -70,6 +71,8 @@ func _run() -> void:
 static func off_his_pane(fr: SplitFrame, rig: SplitRig, f, i: int) -> bool:
 	if rig._slam_slot >= 0 or rig._pk_phase != "" or not (rig.solo_kind == "" or rig.solo_slot == i):
 		return false
+	if i == rig._brink_win:
+		return false   # the beam struggle's winner at the brink: off the one view's edge by design, his beam comes in from it (the rig's own split trigger skips him too)
 	if fr.sep >= 0.999 and fr.shows(i):
 		return not _in_pane(fr, rig, f, i, 1.0)
 	for p in range(2):
