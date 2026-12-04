@@ -3,7 +3,7 @@
 // it names the routes it knows and fails on each one that is not shut. It cannot prove there is no other route: a new way in is a new rule here.
 //
 //   routes of a visitor: a URL word (the page's `?word`), a saved setting (the prefs file), a screen or key (the settings screen, a debug key), the capture hook.
-//   1. the flag itself: UiData.rf_locked() reads features.lock_reduce_flashing; no production code overrides a feature (UiData.set_feature);
+//   1. the flag itself: UiData.rf_locked() reads features.lock_reduce_flashing (network play's lock may be or'ed in front of it); no production code overrides a feature (UiData.set_feature);
 //   2. the option: every production write of "reduce_flashing" (set_option, settings_set, opts[...] =) that is not the literal true sits in a function that asks UiData.rf_locked();
 //   3. the register: no production code sets reduced_flashing, force_reduced or flash_calm to a literal false or to a negation (the copy from the option is the only way);
 //   4. a debug key: flash_legacy (F8, "the flashes' shapes before Legal's conditions") is not written in a function that does not ask UiData.rf_locked();
@@ -54,7 +54,8 @@ export function scanRoutes(root, opts = {}) {
 
   // 1. the flag
   const ud = text.get('ui/core/ui_data.gd');
-  if (!ud || !/func rf_locked\(\)\s*->\s*bool:\s*\n\s*return feature\("lock_reduce_flashing"\)/.test(ud)) bad('ui/core/ui_data.gd: rf_locked() is not "return feature(\\"lock_reduce_flashing\\")" (the flag the lock reads)');
+  // `rf_net_lock or` is network play's own lock (Legal RL-362): it can only add the lock. The build's flag must still be read, and nothing may follow it on the line
+  if (!ud || !/func rf_locked\(\)\s*->\s*bool:\s*\n\s*return (?:rf_net_lock or )?feature\("lock_reduce_flashing"\)[ \t]*(?:#[^\n]*)?\r?(?:\n|$)/.test(ud)) bad('ui/core/ui_data.gd: rf_locked() is not "return feature(\\"lock_reduce_flashing\\")", with or without "rf_net_lock or" before it (the flag the lock reads)');
   for (const [f, t] of text) {
     if (f === 'ui/core/ui_data.gd') continue;
     const m = /\bset_feature\s*\(/.exec(t);

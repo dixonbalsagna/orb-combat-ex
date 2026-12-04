@@ -5,8 +5,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { scanRoutes } from './site-routes.mjs';
 import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
-import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE } from './desktop-package.mjs';
+import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE } from './desktop-package.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -351,6 +352,35 @@ try {
     check('routes: a packed script that switches the lock off is found', R({ files: { 'ui/demo/hud_demo.gd': readFileSync(join(repo, 'ui', 'demo', 'hud_demo.gd'), 'utf8') + `${NL}func _e4() -> void:${NL}\tUiData.set_feature("lock_reduce_flashing", false)${NL}` } }).some((m) => /switches the lock off/.test(m)));
     check('routes: a network class in a packed script is found', R({ files: { 'render/core/main.gd': main + `${NL}var _h = HTTPRequest.new()${NL}` } }).some((m) => /network class/.test(m)));
     check('routes: a reference to res://net in a packed script is found', R({ files: { 'render/core/main.gd': main + `${NL}var _s = preload("res://net/session.gd")${NL}` } }).some((m) => /network class or res:\/\/net/.test(m)));
+    // network play's lock (RL-362): "rf_net_lock or" in front of the build's flag passes; anything that drops the flag or takes it back does not
+    const uiData = readFileSync(join(repo, 'ui', 'core', 'ui_data.gd'), 'utf8');
+    const RF = /(static func rf_locked\(\) -> bool:\r?\n)\treturn [^\r\n]*/;
+    const rfTree = (line) => {
+      const d = mkdtempSync(join(tmpdir(), 'rf-'));
+      try {
+        mkdirSync(join(d, 'ui', 'core'), { recursive: true });
+        writeFileSync(join(d, 'ui', 'core', 'ui_data.gd'), uiData.replace(RF, (_, head) => `${head}\t${line}`));
+        return scanRoutes(d).filter((m) => /rf_locked\(\) is not/.test(m));
+      } finally { rmSync(d, { recursive: true, force: true }); }
+    };
+    check('routes: rf_locked() returning the flag passes, with and without network play\'s lock in front (RL-362)', RF.test(uiData) && rfTree('return feature("lock_reduce_flashing")').length === 0 && rfTree('return rf_net_lock or feature("lock_reduce_flashing")').length === 0);
+    check('routes: rf_locked() that drops the build\'s flag, or can take it back, is found', ['return rf_net_lock', 'return rf_net_lock and feature("lock_reduce_flashing")', 'return feature("lock_reduce_flashing") and rf_net_lock', 'return not rf_net_lock or feature("lock_reduce_flashing")', 'return rf_net_lock or feature("lock_reduce_flashing") and false', 'return rf_net_lock or feature("other")'].every((l) => rfTree(l).length === 1));
+    // every class_name under net/ is refused in a packed script (RL-374 (4)), the names read from the folder
+    const classes = netClassNames(repo);
+    check('routes: the class names under net/ are read from the folder, its tools included', ['NetLan', 'NetDiscovery', 'NetDiscoveryUdp', 'NetOffer', 'NetWorld', 'NetStraight', 'NetTrial', 'NetSession'].every((c) => classes.includes(c)), JSON.stringify(classes));
+    const missed = classes.filter((c) => !R({ files: { 'render/core/main.gd': `${main}${NL}var _n = ${c}.new()${NL}` } }).some((m) => /network class/.test(m) && m.includes(`(var _n = ${c}.new())`)));
+    check('routes: each of them in a packed script is found', classes.length > 0 && missed.length === 0, JSON.stringify(missed));
+    const withLine = (line) => R({ files: { 'render/core/main.gd': `${main}${NL}${line}${NL}` } }).some((m) => /network class/.test(m) && m.includes(`(${line.slice(0, 60)})`));
+    check('routes: a class named only in a trailing comment is not code, and one after a "#" inside a string is', !withLine('var _n = 1   # NetLan holds it') && withLine('var _s = "#" + str(NetLan)') && withLine("var _t = 'a\\'#' + str(NetOffer)"));
+    {
+      const d = mkdtempSync(join(tmpdir(), 'netnames-'));
+      try {
+        mkdirSync(join(d, 'net', 'deeper'), { recursive: true });
+        writeFileSync(join(d, 'net', 'a.gd'), 'class_name BrandNew extends Node\n# class_name NotThis\n');
+        writeFileSync(join(d, 'net', 'deeper', 'b.gd'), '@tool\n@icon("x.svg") class_name Deeper\n');
+        check('routes: a class added under net/ is picked up with no list to edit; a comment is not', netClassNames(d).join() === 'BrandNew,Deeper' && netClassNames(join(d, 'none')).length === 0, JSON.stringify(netClassNames(d)));
+      } finally { rmSync(d, { recursive: true, force: true }); }
+    }
     check('routes: a preset that does not exclude net/* is found, each of the three', ['Windows Desktop', 'Linux', 'macOS'].every((name) => {
       const lines = presetsOk.split(NL); let inPreset = false;
       const mutated = lines.map((l) => { if (/^name="/.test(l)) inPreset = l === `name="${name}"`; return inPreset && l.startsWith('exclude_filter="') ? l.replace('net/*, ', '').replace('net/*', '') : l; }).join(NL);

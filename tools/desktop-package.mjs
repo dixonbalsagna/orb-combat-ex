@@ -234,7 +234,33 @@ export const SIX_WORDS = ['bench', 'frames', 'shot', 'nonotice', 'flashcap', 'st
 // what could lift the lock or the reduced register: a write of the lock flag, of the debug key, of the option to anything, or of the register
 const LIFT = /"lock_reduce_flashing"|flash_legacy\s*=(?!=)|set_option\(\s*"reduce_flashing"|settings_set\(\s*"reduce_flashing"|\[\s*"reduce_flashing"\s*\]\s*=(?!=)|\b(reduced_flashing|force_reduced|flash_calm)\s*=(?!=)/;
 const ARG_READS = /\b(args\.has\(|args\[|args\.get\(|OS\.get_cmdline|get_cmdline_user_args|notice_args_text|arg_names)/;
-const NET_TOKENS = /\b(HTTPRequest|HTTPClient|ENet[A-Za-z]*|PacketPeer[A-Za-z]*|UDPServer|TCPServer|StreamPeer(TCP|TLS)|WebSocket[A-Za-z]*|WebRTC[A-Za-z]*|MultiplayerAPI|MultiplayerPeer|Net(Session|Host|Transport|Bot|Delay|Desync|Handshake|Loopback|Snapshot|Spectator|TimeSync|AiDriver|LinkTransport|EnetTransport))\b|res:\/\/net\b/;
+// the engine's network classes and res://net; the project's own network classes are every class_name under net/, read from the folder (Legal RL-374 (4)), never a list kept by hand
+const NET_TOKENS = /\b(HTTPRequest|HTTPClient|ENet[A-Za-z]*|PacketPeer[A-Za-z]*|UDPServer|TCPServer|StreamPeer(TCP|TLS)|WebSocket[A-Za-z]*|WebRTC[A-Za-z]*|MultiplayerAPI|MultiplayerPeer)\b|res:\/\/net\b/;
+
+/** Every class_name declared in a .gd under <root>/net, its subfolders included ([] when there is no net folder). */
+export function netClassNames(root) {
+  const out = new Set();
+  const walkNet = (d) => {
+    let ents = [];
+    try { ents = readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      if (e.isDirectory()) walkNet(join(d, e.name));
+      else if (e.name.endsWith('.gd')) for (const m of readFileSync(join(d, e.name), 'utf8').matchAll(/^[ \t]*(?:@\w+(?:\([^)\n]*\))?[ \t]+)*class_name[ \t]+([A-Za-z_]\w*)/gm)) out.add(m[1]);
+    }
+  };
+  walkNet(join(root, 'net'));
+  return [...out].sort();
+}
+
+/** A GDScript line without its comment: a "#" outside a string starts one, and comments are not in a packed script. */
+export function codeOfLine(line) {
+  let quote = null;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quote) { if (c === '\\') i++; else if (c === quote) quote = null; } else if (c === '"' || c === "'") quote = c; else if (c === '#') return line.slice(0, i);
+  }
+  return line;
+}
 
 /** The presets of an export_presets.cfg text as { name, exclude: [globs] }. */
 export function presetsOf(text) {
@@ -321,7 +347,9 @@ export function routeProblems(root, o = {}) {
   }
   if (o.flashOnly) return out;
   // 5. no network, no online play in what is packed (RL-204 condition 1): no network class in any packed script, nothing from res://net, net/ excluded from every desktop preset
-  for (const rel of files) { const t = read(rel); if (t === null) continue; t.split(String.fromCharCode(10)).forEach((l, i) => { if (!/^\s*#/.test(l) && NET_TOKENS.test(l)) out.push(`${rel}:${i + 1} names a network class or res://net (${l.trim().slice(0, 60)}): the privacy line says the game makes no network connection`); }); }
+  const own = netClassNames(root);
+  const ownRx = own.length ? new RegExp(`\\b(${own.join('|')})\\b`) : null;
+  for (const rel of files) { const t = read(rel); if (t === null) continue; t.split(String.fromCharCode(10)).forEach((l, i) => { if (!/^\s*#/.test(l) && (NET_TOKENS.test(l) || ownRx?.test(codeOfLine(l)))) out.push(`${rel}:${i + 1} names a network class or res://net (${l.trim().slice(0, 60)}): the privacy line says the game makes no network connection`); }); }
   const proj = read('project.godot');
   if (proj && /res:\/\/net\b/.test(proj)) out.push('project.godot names res://net (an autoload or a setting): online play would be loaded at start');
   const presets = presetsOf(o.presets ?? read('export_presets.cfg') ?? '');
