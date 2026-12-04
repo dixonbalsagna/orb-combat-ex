@@ -863,10 +863,12 @@ jobs:
       - name: Rollback check with the kick on, negative control
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=kick --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
 
+  # The trial setup's desync row, one profile a job since 2026-12-03 (the EP's lever): with lan and p120 in one row it took 30.8 minutes on run 47067731910
+  # (20.6 on the run before, the runner's speed), and net-7 37.6 against its budget of 30. Each job picks the same seed (--seeds=auto reads the straight runs only).
   net-7:
-    name: Network checks 7 (the trial setup's desync rows)
+    name: Network checks 7 (the trial setup's desync row on lan, and its control)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; about 26 estimated (trial-digest-beam: desync row about 18, its trial-only control about 7, at 720 ticks)
+    timeout-minutes: 45   # budget 30 min; 37.6 on run 47067731910 with both profiles (the row 30.8, the control 6.1); with p120 in net-8: expected about 22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -874,10 +876,24 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
-      - name: Desync check, the trial setup (the trial''s injections are caught at a checkpoint; the check picks its seed)
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan,p120'
+      - name: Desync check, the trial setup, on lan (the trial''s injections are caught at a checkpoint; the check picks its seed)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan'
       - name: Desync check, the trial setup, negative control (the trial''s own blind digests, on lan; the check picks its seed)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan --negative-control'
+
+  net-8:
+    name: Network checks 8 (the trial setup's desync row on p120)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; the p120 half of net-7's row before the split (30.8 with both on run 47067731910): expected about 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Desync check, the trial setup, on p120 (the trial''s injections are caught at a checkpoint under rollback; the check picks its seed)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=p120'
 
   net-4:
     name: Network checks 5 of 6 (field desync, two-process ENet, LAN discovery, the log check)
