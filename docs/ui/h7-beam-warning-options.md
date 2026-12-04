@@ -18,11 +18,11 @@ The mock pictures show grey blocks where the fighters would be. They are in `doc
 ![A](img/run/h7-beam-warning/a.png)
 
 - **You see:** a thin line at the edge of the screen on the shooter's side, with a small arrow. Beside it, a box: BEAM CHARGING, then BEAM INCOMING with your own FIRE BACK and DODGE buttons and a bar that runs down. DODGE stays dim until dodging would work (about the last quarter second).
-- **Split screen:** it should sit at the edge of your own half. **As built it does not:** it uses the whole screen's edge, so the left player's line could land in the right player's half. A small fix, needed first (found by reading the code, not by playing).
+- **Split screen:** the line and box sit inside your own half, the line along the dividing line. The box is held back when it would touch a fighter, and a half has less room.
 - **Reduced flashing (on by default):** the line is never thicker than medium. It never blinks, and is never white, gold or red.
 - **One thing against your rule:** the line comes in and goes out over a tenth of a second instead of snapping on. Legal asked for that.
 - **Good:** the corner of your eye catches the edge while you watch the fight, and it says which side. **Bad:** the box sits near the fight (it is held back whenever it would touch a fighter).
-- **Work:** small. The split-screen fix, new starting settings, then switch it on.
+- **Work:** small. New starting settings, then switch it on.
 
 **The starting settings matter.** As built, a new player gets only the line, and only when the shooter is off screen, so in most of a match they would see nothing. I would start everyone with: line always, box on, warning from the first moment of the charge.
 
