@@ -12,7 +12,9 @@ extends SceneTree
 ##  - the director's calls into the well: a knock-back's sent() and the held charge's charged();
 ##  - Game Design 2026-12-02 (the snap's miss rate): flying away flat out (over ai.json snapFlee times plain flight) or on a flee run marks
 ##    the snap, and its miss is "escape", not "drift"; flying away at plain speed is none; the computer doesn't snap at a rival flying
-##    flat out: LT with its button when it can (the flight strike or the zip), else no press and it follows him flat out.
+##    flat out: LT with its button when it can (the flight strike or the zip), else no press and it follows him flat out;
+##  - Game Design 2026-12-03: an escape miss carries him on at the snap's speed, easing off, with no exchange; LT held or the stick away
+##    takes over on his first tick (he flies on, or brakes); a drift miss keeps the brake.
 ## The last line is the verdict: "SNAP RULES: N check(s) failed".
 
 const BH: float = 75.0
@@ -42,6 +44,7 @@ func _init() -> void:
 	_calls()
 	_escape()
 	_computer()
+	_carry()
 	DirInterrupt.setGrabChargeForce(-1)
 	print("SNAP RULES: %d check(s) failed" % failed)
 	quit(1 if failed > 0 else 0)
@@ -405,4 +408,65 @@ func _computer() -> void:
 		fed += str(l.tag) + ": " + str(l.sub) + " | "
 	S.out.feed.clear()
 	ok(not i.light and not i.heavy and (i.stanceMask & DirZip.LT) == 0 and i.dash and i.mx == 1.0 and fed.find("follows him flat out") >= 0, "... no ki for it: no press, and it follows him flat out (%s)" % fed)
+	SimCore.dispose(S)
+
+
+## Game Design 2026-12-03: an escape miss carries him on, as momentum. mode "none" (no input: the snap's button still held), "lt" (LT held
+## and the stick toward him, flat out), "away" (the stick away from him). {started, ct1: the carry's end after his first tick, v: his speed
+## along the line toward the rival for 8 ticks after the miss, sp: the snap's speed, ex: an exchange started, fed}.
+func _carryRun(mode: String) -> Dictionary:
+	var S := _pair(15.0)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	var r: Dictionary = {"started": false, "ct1": -1, "v": [], "sp": maxf(float(SimWell.cfg().snap.floorSpeed), SimPower.flatFor(S, A)), "ex": false, "fed": ""}
+	if _toFlight(S, 0.0, 8) <= 0:
+		SimCore.dispose(S)
+		return r
+	for _t in range(60):
+		if not DirBands.pending(A):
+			break
+		var di := _in(false, 1.0, false, 8)
+		di.dash = true
+		_step(S, _in(false, 0.0, true), di)
+	r.started = DirBands._sg(A, DirBands.SN_CT) > 0
+	for t in range(8):
+		var ai := _in(false, 0.0, true)
+		if mode == "lt":
+			ai = _in(false, 1.0, true, 8)
+			ai.dash = true
+		elif mode == "away":
+			ai = _in(false, -1.0, true)
+		var di := _in(false, 1.0, false, 8)
+		di.dash = true
+		var x0: float = A.x
+		_step(S, ai, di)
+		(r.v as Array).append(SimWrap.sdx(x0, A.x) / SimConst.DT)
+		if t == 0:
+			r.ct1 = DirBands._sg(A, DirBands.SN_CT)
+		r.ex = bool(r.ex) or DirBrawl.exOf(S) != null
+	for l in feed:
+		if l.find("CARRIES ON") >= 0 or l.find("TAKES OVER") >= 0:
+			r.fed += l.substr(l.find(" ") + 1) + " | "
+	SimCore.dispose(S)
+	return r
+
+
+func _carry() -> void:
+	var n: int = int(DirBands.data().escapeCarry.ticks)
+	var a: Dictionary = _carryRun("none")
+	var v: Array = a.v
+	ok(bool(a.started) and (a.fed as String).find("CARRIES ON") >= 0 and not bool(a.ex), "an escape miss carries him on (escapeCarry %d ticks): fed, no exchange (%s)" % [n, a.fed])
+	ok(v.size() == 8 and float(v[0]) > 0.9 * float(a.sp) and float(v[0]) <= float(a.sp) + 1.0 and float(v[7]) < float(v[0]) and float(v[7]) > 0.6 * float(a.sp) and int(a.ct1) > 0, "... with no input it keeps the snap's speed after him and eases off: %.0f, then %.0f after 8 ticks (the snap's %.0f), still carrying" % [float(v[0]) if v.size() > 0 else -1.0, float(v[7]) if v.size() > 7 else -1.0, float(a.sp)])
+	var b: Dictionary = _carryRun("lt")
+	var vb: Array = b.v
+	ok(bool(b.started) and int(b.ct1) == 0 and (b.fed as String).find("TAKES OVER") >= 0 and vb.size() == 8 and float(vb[7]) > float(vb[1]) and float(vb[7]) > 0.0, "LT held (the stick toward him) takes over on his first tick, and he flies on after him under his own flight: %.0f, then %.0f (%s)" % [float(vb[1]) if vb.size() > 1 else -1.0, float(vb[7]) if vb.size() > 7 else -1.0, b.fed])
+	var c: Dictionary = _carryRun("away")
+	var vc: Array = c.v
+	ok(bool(c.started) and int(c.ct1) == 0 and (c.fed as String).find("TAKES OVER") >= 0 and vc.size() == 8 and float(vc[7]) < 0.0 and float(vc[7]) < float(v[7]), "the stick away takes over on his first tick and brakes: %.0f after 8 ticks, against %.0f carried" % [float(vc[7]) if vc.size() > 7 else 0.0, float(v[7]) if v.size() > 7 else 0.0])
+	var S := _pair(15.0)
+	var A = S.fighters[0]
+	_toFlight(S)
+	_toEngage(S, 2.5 * BH / float(maxi(1, DirInterrupt.gi(A, DirInterrupt.APPR_LEFT) + 1)))
+	var miss: Dictionary = _cue("snap_miss", 0)
+	ok(not miss.is_empty() and miss.text == "drift" and DirBands._sg(A, DirBands.SN_CT) == 0, "a drift miss keeps the brake: no carry (%s)" % str(miss.get("text", "caught")))
 	SimCore.dispose(S)

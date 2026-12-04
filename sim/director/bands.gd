@@ -106,7 +106,10 @@ const SN_LX: int = 2
 const SN_LY: int = 3
 const SN_LZ: int = 4
 const SN_F: int = 5
-const SN_N: int = 6
+const SN_CT: int = 6     # after an escape miss: the tick his carry ends (0: none); Game Design 2026-12-03
+const SN_CVX: int = 7    # ... the carry's velocity at its start, in sixteenths of a unit a second
+const SN_CVY: int = 8
+const SN_N: int = 9
 const SNF_LT: int = 1     # on the attacker: the defender's LT was down when last read (an LT press is its edge: LT held from before is none)
 const SNF_AWAY: int = 2   # on a taunter: his taunt began from a press held away inside the rival's well (snap-rules 2b)
 const SNF_HOLD: int = 4   # ... and its held charge waits where he stands while the stick stays away
@@ -294,7 +297,61 @@ static func _snapMissed(S: SimState, A, req: int) -> bool:
 	var e = S.out.fx[S.out.fx.size() - 1]
 	e.target = float(S.fighters.find(D))
 	e.amount = d / BH
+	if (req & COMMIT) == 0 and (_sg(A, SN_F) & SNF_ESC) != 0:
+		_carryStart(S, A, D)
 	return true
+
+
+## An escape miss carries him on (Game Design 2026-12-03): no exchange and no second catch, but he keeps the snap's speed after the
+## fleeing rival for bands.escapeCarry.ticks, easing off to nothing, as main's pursuit kept the attacker chasing a target that slipped
+## away. It's momentum, not a lock: _carryTick hands it to his own flight on the first tick he gives any input. Drift and commit
+## misses keep the brake.
+static func _carryStart(S: SimState, A, D) -> void:
+	var n: int = int(data().get("escapeCarry", {}).get("ticks", 0))
+	if n <= 0:
+		return
+	var sw: Dictionary = SimWell.cfg().snap
+	var sp: float = maxf(float(sw.floorSpeed), SimPower.flatFor(S, A))   # the snap's own speed (begin)
+	var dx: float = SimWrap.sdx(A.x, D.x)
+	var dy: float = D.y - A.y
+	var dd: float = maxf(SimDetMath.hypot(dx, dy), 0.001)
+	_ss(A, SN_CVX, int(roundf(sp * dx / dd * SN_FX)))
+	_ss(A, SN_CVY, int(roundf(sp * dy / dd * SN_FX)))
+	_ss(A, SN_CT, S.tick + n)
+	SimEvents.feed(S, A.name + " CARRIES ON", "after " + D.name + " at the snap's speed, easing off over " + str(n) + " ticks, unless he takes over")
+
+
+## Any input of his this tick (Game Design: his stick and LT stay live from the first tick): the stick off rest, a held stance or
+## trigger (LT, guard, sprint, power, the dash, a charge), or a fresh press. A button held from the snap's own press is none.
+static func _carryInput(i: SimIntent) -> bool:
+	return i.mx != 0.0 or i.my != 0.0 or i.stanceMask != 0 or i.guard or i.guardPress or i.dodge or i.dodgeHeld or i.sprint or i.power or i.powerPress or i.dash or i.charge or i.light or i.heavy or i.sig or i.escape or i.context or i.transform or i.rsStart or i.brace
+
+
+## The carry's tick, inside his own free step after the stick has steered him (SimFighter.stepFighter, through SimDir.arrive): with no
+## input his velocity is the carry's, eased from the whole of it on its first tick toward nothing on its last; any input ends it at
+## once and leaves this tick's steering as it is: LT flies on, the stick away or let back to rest brakes, as his own flight does.
+static func _carryTick(S: SimState, f) -> void:
+	if not _carryWatch(S, f):
+		return
+	var k: float = float(_sg(f, SN_CT) - S.tick) / float(maxi(1, int(data().escapeCarry.ticks)))
+	f.vx = float(_sg(f, SN_CVX)) / SN_FX * k
+	f.vy = float(_sg(f, SN_CVY)) / SN_FX * k
+
+
+## Whether f's carry still runs this tick. It ends, once and for good, when its ticks are up, or the first tick he gives any input or
+## isn't in his own free flight (a charge, a rush, a hit): read in his step (_carryTick) and again in the bands' tick, so a tick his
+## free step skips still ends it.
+static func _carryWatch(S: SimState, f) -> bool:
+	var end: int = _sg(f, SN_CT)
+	if end <= 0:
+		return false
+	var left: int = end - S.tick
+	if left > 0 and f.state == "free" and f.rush == null and f.input != null and not _carryInput(f.input):
+		return true
+	_ss(f, SN_CT, 0)
+	if left > 0:
+		SimEvents.feed(S, f.name + " TAKES OVER", ("his own flight from here, " if f.state == "free" and f.rush == null else "the carry ends (" + String(f.state) + "), ") + str(left) + " ticks before its end")
+	return false
 
 
 ## The held charge that waits where he stands (snap-rules 2b, Game Design 2026-12-01): his taunt began from a press held away inside
@@ -354,6 +411,8 @@ static func slipCarry(S: SimState, f) -> bool:
 
 
 static func arrive(S: SimState, f, dt: float) -> void:
+	if S.wellOn:
+		_carryTick(S, f)   # an escape miss's carry, before the arrival reads his flight (its own switch, the well's)
 	if not arriveOn() or f.state != "free" or f.rush != null or f.input == null or dt <= 0.0:
 		return
 	var hold: bool = slipHold(S, f)   # (it notes the press, so it is asked first)
@@ -723,6 +782,8 @@ static func tick(S: SimState) -> void:
 			DirInterrupt.si(f, DirInterrupt.REACT_AT, ra - 1)
 		_tauntTick(S, f)
 		_holdTick(S, f)
+		if S.wellOn:
+			_carryWatch(S, f)   # an escape miss's carry ends on any input, though his free step didn't run
 	for f in S.fighters:
 		if DirInterrupt.grabChargeOn():
 			DirBrawl.inPlaceTick(S, f)   # grabCharge 2b: the charge in place
