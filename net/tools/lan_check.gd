@@ -63,6 +63,9 @@ extends SceneTree
 ## paused_by_friend; out of step says whether the report was saved; a failed hello names its reason for UI's card (version, files,
 ## world, slow) and a PC that can't open its link port or no_answer. --negative-control: with the events off (NetLan.statesOff) no
 ## state reaches UI; with the warning gate ignored (NetHandshake.holdIgnored) the joining PC's match starts before its player read it.
+## Reduce flashing (Legal RL-362): with either PC's Reduce flashing off (a joiner whose saved setting is off, then a host), no match
+## starts on either PC; once its game holds it on, the match starts and agrees. --negative-control: with the gate ignored
+## (NetLan.rfBlind), the PC with it off starts.
 ## Finding a game by its code (NetDiscovery, step 4), on an in-memory home network: every code names its host's address and every one
 ## letter typed wrong is refused; the joiner lists the host's game once, and nothing from a PC on another network, a code that isn't its
 ## sender's, a malformed or oversized answer, another protocol or a full game; a game no longer heard greys, then goes; the host stops
@@ -154,6 +157,8 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	var goneUntil: int = int(opts.get("goneUntil", -1))   # ... and back from this frame: a quiet spell, not gone
 	var hostFrom: int = int(opts.get("hostFrom", 0))   # the first PC (the host) runs no frame before this one: the joiner is seen calling
 	var warnUntil: int = int(opts.get("warnUntil", -1))   # the second PC needs its player to read the warning: accept_warning() at this frame
+	var rfOff: Array = opts.get("rfOff", [-1, -1])   # [which PC, the frame until which its Reduce flashing is off] (Legal RL-362)
+	var rfSeen: Array = []   # the frame before: [the first PC's session started, the second's, the first PC's state, the second's]
 	var koAt: int = int(opts.get("koAt", -1))   # the first match ends at this tick: the second fighter KO'd, on every run of the tick (a rematch doesn't repeat it)
 	var again: Array = opts.get("again", [-1, -1])   # the frame each PC presses Play again
 	var leaveAt: Array = opts.get("leave", [-1, -1])   # [which PC, the frame it leaves]
@@ -217,6 +222,9 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 		l.shareMatch(k == 0)
 		if opts.has("quietAgain") and k == 0:
 			l.sendAgain = false
+		if k == int(rfOff[0]):
+			var offUntil: float = float(rfOff[1]) * 1000.0 / 60.0
+			l.mayPlayFn = func() -> bool: return clockMs[0] > offUntil   # a joiner whose saved setting is off, until its game holds it on
 		if warnUntil >= 0 and k == 1:
 			l.needWarning = true
 			l.holdForWarning()
@@ -278,6 +286,8 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 				lans[kk2].play_again()
 		if int(leaveAt[0]) >= 0 and frame == int(leaveAt[1]):
 			lans[int(leaveAt[0])].leave()
+		if frame == int(rfOff[1]) - 1:
+			rfSeen = [lans[0].net.session != null, lans[1].net.session != null, String(lans[0].netState(clockMs[0]).state), String(lans[1].netState(clockMs[0]).state)]
 		if frame == warnUntil:
 			warnSeen = [lans[0].net.session != null, lans[1].net.session != null, String(lans[0].netState(clockMs[0]).state), String(lans[1].netState(clockMs[0]).state)]
 			lans[1].accept_warning()
@@ -354,7 +364,7 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 			S.out.feed.clear()
 			S.out.fx.clear()
 	DirOutside.setForce(-1)
-	return {"warn": warnSeen, "lans": lans, "players": players, "fx": fx, "live": live, "wrongFight": wrongFight, "traded": traded, "actedBefore": actedBefore, "ownAt": ownAt, "otherAt": otherAt, "outside": outside, "pause": pause,
+	return {"rf": rfSeen, "warn": warnSeen, "lans": lans, "players": players, "fx": fx, "live": live, "wrongFight": wrongFight, "traded": traded, "actedBefore": actedBefore, "ownAt": ownAt, "otherAt": otherAt, "outside": outside, "pause": pause,
 		"ownLive": ownLive, "partnerAt": partnerAt, "crossAt": crossAt, "waitRun": waitRun[1], "stalled": stalled, "paused": paused,
 		"banners": banners, "hostile": hostile}
 
@@ -978,6 +988,12 @@ func _init() -> void:
 		print("control, a rematch with its again lost and the rounds not told apart: rematches %d and %d, failed '%s' and '%s', agreed %s" % [rb.lans[0].rematches, rb.lans[1].rematches, rb.lans[0].net.hs.failed.left(40), rb.lans[1].net.hs.failed.left(40), rbOk])
 		ok(not rbOk, "with the rounds not told apart, the rematch whose again was lost must fail")
 		_close(rb)
+		NetLan.rfBlind = true
+		var rfb: Dictionary = _rfRun(1)
+		NetLan.rfBlind = false
+		print("control, the Reduce flashing gate ignored, the joiner's off to frame 200: at frame 199 sessions %s and %s" % [rfb.rf[0] if rfb.rf.size() > 1 else "?", rfb.rf[1] if rfb.rf.size() > 1 else "?"])
+		ok(rfb.rf.size() > 1 and bool(rfb.rf[1]), "with the gate ignored, a PC with Reduce flashing off must start its match")
+		_close(rfb)
 		print("LAN: %d check(s) failed" % fails)
 		quit(0 if fails == 0 else 1)
 		return
@@ -1204,10 +1220,33 @@ func _init() -> void:
 	ok(os[5], "states: out of step on both PCs' net_state, with saved true")
 	_offerRows()
 	_stateRows()
+	_rfRows()
 	_discoveryRows()
 	_rematchRows()
 	print("LAN: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
+
+
+func _rfRun(k: int) -> Dictionary:
+	var keepT: int = ticks
+	ticks = 600
+	var r := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"rfOff": [k, 200]})
+	ticks = keepT
+	return r
+
+
+## Legal RL-362: no match starts while either PC's Reduce flashing is off; it starts once that PC's game holds it on.
+func _rfRows() -> void:
+	for k in [1, 0]:
+		var r: Dictionary = _rfRun(k)
+		var s0: NetSession = r.lans[0].net.session
+		var s1: NetSession = r.lans[1].net.session
+		var after: bool = s0 != null and s1 != null and s0.checksMatched > 0 and s0.desync.is_empty() and s1.desync.is_empty()
+		print("  reduce flashing, the %s's off to frame 200: at frame 199 sessions %s and %s, states %s and %s; then checkpoints matched %d" % ["joiner" if k == 1 else "host",
+			r.rf[0] if r.rf.size() > 3 else "?", r.rf[1] if r.rf.size() > 3 else "?", r.rf[2] if r.rf.size() > 3 else "?", r.rf[3] if r.rf.size() > 3 else "?", s0.checksMatched if s0 != null else -1])
+		ok(r.rf.size() > 3 and not bool(r.rf[0]) and not bool(r.rf[1]) and after,
+			"reduce flashing: with the %s's off, no match starts on either PC; once on, it starts and agrees (RL-362)" % ("joiner" if k == 1 else "host"))
+		_close(r)
 
 
 ## A setup's energy model on two PCs: [on, travel, in step]. Each PC starts its match from the setup and plays 300 ticks of the computer against the

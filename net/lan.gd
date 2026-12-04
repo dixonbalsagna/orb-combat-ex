@@ -74,6 +74,14 @@ var sendAgain: bool = true      # tests only: false sends no "again" (lan_check:
 var _byeLeft: int = -1          # frames left to say bye before closing (leave)
 const BYE_FRAMES: int = 30
 var adoptFn: Callable           # (seed, ai, setup) -> void: the game's own match start for an adopted match, when it has one (its view); none: the sim's newMatch on gameHost.S
+var buildingFn: Callable        # () -> bool: the game is still building the match adoptFn started (its planet loads over frames; NetLanLink). The match key and the world are
+                                # taken, and a rematch's link opened, once it says false; none: adoptFn builds at once
+var openFn: Callable            # (host: bool, addr: String) -> NetTransport, null if it can't open: a check's in-memory link (lan_cards_check); none: ENet on the port
+var mayPlayFn: Callable         # () -> bool: this PC shows the match with Reduce flashing on and locked (Legal RL-362; the game's, through NetLanLink).
+                                # While false no match starts: the handshake holds (NetHandshake.blocked). None: no gate (the checks' other rows)
+static var rfBlind: bool = false   # tests only: the gate ignored (lan_check's control: a PC with Reduce flashing off must then start)
+var _adoptPending: bool = false # the host's match is being built here (UI's join_building)
+var _rematchPending: bool = false   # the next match is being built here: no tick runs until it is, then its link opens (_rematchOpen)
 static var adoptKeeps: bool = false   # tests only: a joiner that answers the offer but keeps its own match (lan_check's negative control: it must be refused)
 var _state: String = ""
 var _logAt: float = 0.0
@@ -86,7 +94,7 @@ var _koSeen: Dictionary = {}   # fight -> the session's frame after the tick on 
 var dropAfter: float = DROP_MS
 var desyncReport: String = ""   # the report saved by itself when the two PCs stopped agreeing (_onOutOfStep): its file's name, or ""
 const SILENT_MS: float = 3000.0   # nothing from the other PC this long: "silent" (UI's "Waiting for your friend"); it is gone at dropAfter
-const PRE_MATCH: Array = ["host_waiting", "host_ready", "join_calling", "join_warning", "join_ready"]
+const PRE_MATCH: Array = ["host_waiting", "host_ready", "join_calling", "join_building", "join_warning", "join_ready"]
 var onNetState: Callable          # (Dictionary) -> void: UI's net_state stream (docs/ui/lan-cards.md section 8), at every change
 var stateLog: Array = []          # every net_state this PC raised, in order (the LAN log has each one's name, never its match or a code)
 var needWarning: bool = false     # a joining PC holds its hello until accept_warning() (Legal: the warning before ready); the game's Join card sets it
@@ -161,6 +169,9 @@ static func aiFor(args_: Dictionary) -> Dictionary:
 
 ## One fixed tick. True if the session took this intent and any press in it went.
 func tick(i: SimIntent) -> bool:
+	_adoptDone()
+	if _adoptPending or _rematchPending:
+		return false   # the match is being built: no tick runs on the one before it
 	if i == null:   # the hub's slot holds the computer for a moment (a trade, before the pad moves)
 		i = SimIntent.new()
 	if net == null and failed == "":
@@ -169,6 +180,7 @@ func tick(i: SimIntent) -> bool:
 		_say("Couldn't connect: " + failed)
 		_emitState(-1.0)
 		return false
+	_gate()
 	var held: bool = freezeRule and net.session != null and _frozenPast(gameHost.S, net.session.delay)
 	var send: SimIntent = _heldOnly(i) if held else i
 	pad.packed = SimIntent.pack(send)
@@ -299,9 +311,10 @@ static func tune(sess: NetSession, host: NetHost) -> void:
 
 ## A frame while the game is paused (SimHost.advance, as the kit patches it): the link and the packets go on, no tick runs, and the other PC is told.
 func idle() -> void:
-	if net == null:
+	if net == null or _adoptPending or _rematchPending:
 		return
 	var now: float = clock.call() if clock.is_valid() else float(Time.get_ticks_usec()) / 1000.0
+	_gate()
 	_keepCalling(now)
 	net.idle(now)
 	if peer != null:
@@ -376,13 +389,19 @@ func _open() -> void:
 		var host: bool = args.has("lan-host")
 		var addr: String = String(args.get("lan-host" if host else "lan-join", ""))
 		_addr = addr
-		var t: NetEnetTransport = NetEnetTransport.listen(addr, PORT) if host else NetEnetTransport.dial(addr, PORT)
-		if t.failed != "":
-			failed = "this PC's address has changed, or the port's in use"   # the address stays out of the log (Legal RL-230)
-			return
-		if host:
-			t.allowPrefix = prefixOf(addr)
-		tr = t
+		if openFn.is_valid():   # a check's in-memory link in place of the port
+			tr = openFn.call(host, addr)
+			if tr == null:
+				failed = "the port's in use"
+				return
+		else:
+			var t: NetEnetTransport = NetEnetTransport.listen(addr, PORT) if host else NetEnetTransport.dial(addr, PORT)
+			if t.failed != "":
+				failed = "this PC's address has changed, or the port's in use"   # the address stays out of the log (Legal RL-230)
+				return
+			if host:
+				t.allowPrefix = prefixOf(addr)
+			tr = t
 	net = NetHost.new(tr, S, local, key, NetDelay.device(1.0), pad)
 	shareMatch(not args.has("lan-join"))
 	holdForWarning()
@@ -402,18 +421,43 @@ func shareMatch(host: bool) -> void:
 
 ## The host's match, built on this PC: its seed, AI flags and setup exactly, then the match key and the world the hello compares.
 func adoptMatch(o: Dictionary) -> String:
-	if not adoptKeeps:
+	var built: bool = int(o.seed) == seed and (o.ai as Dictionary) == ai() and (o.setup as Dictionary) == gameHost.setup_used   # a rematch's offer: this PC built that match already
+	if not adoptKeeps and not built:
 		seed = int(o.seed)
 		matchAi = (o.ai as Dictionary).duplicate(true)
 		var su: Dictionary = (o.setup as Dictionary).duplicate(true)
 		if adoptFn.is_valid():
 			adoptFn.call(seed, matchAi, su)
+			if buildingFn.is_valid() and bool(buildingFn.call()):   # the game builds it over frames: the hello waits for it (_adoptDone)
+				_adoptPending = true
+				net.hs.adoptPending = true
+				return ""
 		else:
 			SimCore.newMatch(gameHost.S, seed, matchAi, su)
 			gameHost.setup_used = su
 	net.hs.matchKey = NetHandshake.keyOf(seed, ai(), gameHost.setup_used)
 	net.hs.world = NetWorld.digest(gameHost.S)
 	return ""
+
+
+## The match the game was building is built: an adopted one's key and world for the hello, or a rematch's link. Each frame while one is.
+func _adoptDone() -> void:
+	if not (_adoptPending or _rematchPending) or (buildingFn.is_valid() and bool(buildingFn.call())):
+		return
+	if _adoptPending:
+		_adoptPending = false
+		if net != null:
+			net.hs.matchKey = NetHandshake.keyOf(seed, ai(), gameHost.setup_used)
+			net.hs.world = NetWorld.digest(gameHost.S)
+			net.hs.built()
+	if _rematchPending:
+		_rematchPending = false
+		_rematchOpen()
+
+
+## Whether this PC has the host's match built (a joiner that adopts), so the game's ticks may go through this from now (NetLanLink).
+func adoptBuilt() -> bool:
+	return net != null and net.hs.adopted and not _adoptPending
 
 
 ## This PC's match's AI flags: the host's once adopted, else the kit's.
@@ -555,7 +599,7 @@ func _onOutOfStep() -> void:
 ## UI's net_state now (docs/ui/lan-cards.md section 8), for the states that exist so far (the plan's steps 1 to 3). The code, the
 ## games list and the rematch states come with steps 4 and 5. UI draws the words; this says only which state.
 func netState(now: float) -> Dictionary:
-	if _cancelled:
+	if _cancelled or _rematchPending:
 		return {"state": "off"}
 	if net == null:
 		if failed != "":
@@ -578,7 +622,9 @@ func netState(now: float) -> Dictionary:
 			if hs.heardAt >= 0.0:
 				return {"state": "host_ready"}
 			return {"state": "host_waiting", "code": disc.code()} if disc != null else {"state": "host_waiting"}
-		if hs.heardAt < 0.0:
+		if _adoptPending:
+			return {"state": "join_building"}
+		if hs.heardAt < 0.0 or (adoptOffers and not hs.adopted):   # a PC that adopts has no match to warn about before the host's offer
 			return {"state": "join_calling", "code": joinCode} if joinCode != "" else {"state": "join_calling"}
 		if hs.hold:
 			return {"state": "join_warning", "match": _matchInfo()}
@@ -609,9 +655,9 @@ func _emitState(now: float) -> void:
 		return
 	var s: Dictionary = netState(now)
 	var was: String = String(_ns.get("state", ""))
-	if String(s.state) == "off" and PRE_MATCH.has(was):
+	if String(s.state) == "off" and PRE_MATCH.has(was) and not _cancelled:   # after cancel() or leave(), "off" is off
 		s = {"state": "starting"}
-	elif String(s.state) == "off" and was == "silent":
+	elif String(s.state) == "off" and was == "silent" and not _cancelled:
 		s = {"state": "back"}
 	if s == _ns:
 		return
@@ -666,9 +712,41 @@ func join(code: String) -> bool:
 
 ## The menus' frame, before there is a match to tick: discovery, and the state for UI.
 func poll(now: float) -> void:
+	_adoptDone()
 	_discover(now)
 	_afterMatch(now)
 	_emitState(now)
+
+
+## A joining PC's frame while its game's ticks don't go through this yet (NetLanLink, until the host's match is built here): the call,
+## the handshake up to the host's offer and the warning, and the states. No tick of the sim runs here.
+func pump(now: float) -> void:
+	_adoptDone()
+	if net == null and failed == "" and not _cancelled and args.has("lan-join"):
+		_open()
+	if net != null and net.session == null and not _cancelled and not _noAnswer:
+		_gate()
+		_keepCalling(now)
+		net.frame(now, FOREVER)
+	_discover(now)
+	_giveUp(now)
+	_emitState(now)
+
+
+## Legal RL-362: no match starts while this PC's Reduce flashing isn't locked on (mayPlayFn). Each frame before the link's, so a match
+## (and a rematch) waits for it; the LAN log says when it holds and when it lets go.
+func _gate() -> void:
+	if net == null or not mayPlayFn.is_valid():
+		return
+	var b: bool = not rfBlind and not bool(mayPlayFn.call())
+	if b != net.hs.blocked:
+		net.hs.blocked = b
+		_note("held: Reduce flashing is not locked on here (Legal RL-362)" if b else "Reduce flashing locked on: not held")
+
+
+## Saying bye after leave(): true until it has closed.
+func leaving() -> bool:
+	return _byeLeft > 0
 
 
 ## Discovery's frame. One friend: once one is heard, the host answers no one else (Legal RL-338).
@@ -721,15 +799,23 @@ func _rematch(_now: float) -> void:
 	wantAgain = false
 	seed = SimRng.deriveSeed(seed, "rematch")
 	var su: Dictionary = (gameHost.setup_used as Dictionary).duplicate(true)
+	if net.session != null:
+		net.session.close()   # the last match's checkpoint hashes awaited and its copies let go; the link stays open
 	if adoptFn.is_valid():
 		adoptFn.call(seed, ai(), su)
+		if buildingFn.is_valid() and bool(buildingFn.call()):   # the game builds it over frames: its link opens when it is built (_adoptDone)
+			_rematchPending = true
+			return
 	else:
 		SimCore.newMatch(gameHost.S, seed, ai(), su)
 		gameHost.setup_used = su
+	_rematchOpen()
+
+
+## The rematch's link, once its match is built: a new handshake of the next round over the same link, and this PC's per-match state cleared.
+func _rematchOpen() -> void:
 	var tr: NetTransport = net.tr
 	var conf: Callable = net.configure
-	if net.session != null:
-		net.session.close()   # the last match's checkpoint hashes awaited and its copies let go; the link stays open
 	net = NetHost.new(tr, gameHost.S, local, NetHandshake.keyOf(seed, ai(), gameHost.setup_used), NetDelay.device(1.0), pad)
 	net.hs.round = rematches
 	net.configure = conf

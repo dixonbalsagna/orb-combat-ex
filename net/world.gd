@@ -18,9 +18,9 @@ const TOWN: Array = ["x", "z", "w", "d", "h", "row", "floors", "kind", "district
 static func digest(S: SimState) -> Dictionary:
 	var g := HashingContext.new()
 	g.start(HashingContext.HASH_MD5)
-	g.update(S.base.to_byte_array())
-	g.update(S.water.to_byte_array())
-	g.update(var_to_bytes(S.fieldRecs))
+	_put(g, S.base.to_byte_array())
+	_put(g, S.water.to_byte_array())
+	_put(g, var_to_bytes(S.fieldRecs))
 	return {"g": g.finish().hex_encode(), "t": _towns(S), "s": str(SimHash.stateHash(S).gameplay), "n": S.buildings.size()}
 
 
@@ -40,16 +40,22 @@ static func _towns(S: SimState) -> String:
 				TYPE_STRING:
 					var b: PackedByteArray = String(x).to_utf8_buffer()
 					b.append(0)
-					md.update(b)
+					_put(md, b)
 				_:
 					v.append(-1.0)
 	v.append(S.trees.size())
 	for t in S.trees:
 		v.append(t.x)
 		v.append(t.h)
-	md.update(v.to_byte_array())
-	md.update(S.bDir.to_byte_array())   # each far building's planet point, where World laid it
+	_put(md, v.to_byte_array())
+	_put(md, S.bDir.to_byte_array())   # each far building's planet point, where World laid it
 	return md.finish().hex_encode()
+
+
+## Bytes into a digest. An empty part (a world with no water or no towns: the arena) adds nothing, as before, without the engine's error line.
+static func _put(ctx: HashingContext, b: PackedByteArray) -> void:
+	if not b.is_empty():
+		ctx.update(b)
 
 
 ## "" when a and b are the same world (or neither PC sent one: the loopback checks), else which part differs, for the log.

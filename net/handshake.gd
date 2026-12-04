@@ -61,6 +61,9 @@ var adopt: Callable            # a joiner's: func(offer) -> String, builds this 
 var adopted: bool = false
 var offerWhy: String = ""      # which part of the host's offer was refused (NetOffer.check, or adopt's answer), for the log; the title says OFFER_REFUSED
 var _repings: bool = false     # measure the round trips again after the build: pongs that waited for it measured the build, not the link
+var adoptPending: bool = false # a joiner's: adopt started a build that runs over frames (NetLan); no hello and no compare until built()
+var blocked: bool = false      # this PC may not play now (Legal RL-362: its Reduce flashing isn't locked on; NetLan.mayPlayFn): it sends no
+                               # hello and agrees to nothing, so no match starts on either PC (a host's hello is its offer too)
 var doneAt: float = -1.0
 var heardAt: float = -1.0       # when the first packet from the other peer arrived
 
@@ -97,7 +100,7 @@ func step(now: float, tr: NetTransport) -> void:
 		_agree(now)   # a held joiner agrees on its first step after its player has read the warning; the host's next hello then has its answer
 		if done():
 			return
-	if not mine.is_empty() and not done() and not (adopt.is_valid() and not adopted) and (not hold or holdIgnored):   # a joiner says hello once it has the host's match, and once its player has read the warning
+	if not mine.is_empty() and not done() and not (adopt.is_valid() and not adopted) and not adoptPending and not blocked and (not hold or holdIgnored):   # a joiner says hello once it has the host's match, and once its player has read the warning
 		tr.send(now, _hello())
 
 
@@ -143,6 +146,8 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 					return
 				adopted = true
 				_repings = true
+			if adoptPending:
+				return   # its match is still being built here: the host's next hellos are compared once it is
 			if str(pk.get("match", "")) != matchKey:
 				failed = "the other peer is in another match (%s, this one %s)" % [str(pk.get("match")), matchKey]
 				failReason = "files"
@@ -168,8 +173,14 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 				tr.send(now, _hello())
 
 
+## The match adopt started is built (matchKey and world set): the hellos go, and the round trips are measured again.
+func built() -> void:
+	adoptPending = false
+	_repings = true
+
+
 func _agree(now: float) -> void:
-	if done() or mine.is_empty() or theirs < 0 or (hold and not holdIgnored):   # held: not done, so no session and no answer, until the warning is read
+	if done() or mine.is_empty() or theirs < 0 or blocked or (hold and not holdIgnored):   # held: not done, so no session and no answer, until the warning is read
 		return
 	delay = maxi(int(mine.delay), theirs) if pickLarger else mini(int(mine.delay), theirs)
 	doneAt = now

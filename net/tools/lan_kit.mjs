@@ -83,7 +83,9 @@ function patch(rel, edits) {
 
 const hostText = readFileSync(join(tree, 'render/core/sim_host.gd'), 'utf8');
 const stepCall = hostText.includes('\tif _bb_step(inputs):') ? '_bb_step(inputs)' : 'SimCore.step(S, inputs)';   // the kept build records through the black box; on a PC it stays off
-patch('render/core/sim_host.gd', [
+// A tree whose SimHost steps through a NetLan already (Rendering's lines for Play over a network, the lan-link park) has them: patched once only.
+if (hostText.includes('\nvar lan = null ')) console.log('render/core/sim_host.gd steps through a NetLan already (the game\'s own lines): not patched');
+else patch('render/core/sim_host.gd', [
   ['var read_ahead_cols: int = 0', 'var lan = null   # the private LAN test (net/lan.gd): it steps the sim\nvar read_ahead_cols: int = 0'],
   [`\tif ${stepCall}:`, `\tif (lan.tick(inputs[lan.hubSlot]) if lan != null else ${stepCall}):`],
   ['func advance(frame_dt: float, vw: float, vh: float) -> int:\n\tif paused:\n', 'func advance(frame_dt: float, vw: float, vh: float) -> int:\n\tif paused:\n\t\tif lan != null:\n\t\t\tlan.idle()   # the link and the packets go on through a pause, so the other PC waits instead of losing the link\n'],
