@@ -753,7 +753,10 @@ static func applyRecords(S, qx: float, qy: float, qz: float, h: float, planet = 
 			if rec.has("dug"):
 				out = WorldWaterRec.dugGround(of(P), rec, qx, qy, qz, out)
 			if bool(rec.get("tight", false)):
-				out += WorldWaterRec.shoreFill(of(P), rec, qx, qy, qz, height(P, qx, qy, qz))
+				if WorldWaterRec.shoreCell(of(P), rec, qx, qy, qz):
+					out += WorldWaterRec.shoreFill(of(P), rec, qx, qy, qz, height(P, qx, qy, qz))
+				else:
+					out += 0.0   # what shoreFill gives off the lake's cells, whatever the ground: the planet's height there (the dearest read of the pass) is only read on one
 	if padW > 0.0:   # the pads: toward their weighted mean height, by the smaller of one and the total weight (one pad: its height inside its footprint exactly; two overlapping: their weighted mean, smooth, whatever the order)
 		# Rows' lots are trimmed against their own row's neighbours only (_blends), so another row's or town's bank can reach into a footprint. Where more than one lot reaches a point, a flat outranks a bank: a building keeps its own
 		# ground. Two flats on one spot still share it evenly. One lot alone reads as before, to the bit.

@@ -554,6 +554,17 @@ static func shoreFill(F: WorldField.Field, rec: Dictionary, qx: float, qy: float
 	return maxf(0.0, minf(canon, float(rec.level)) - own)
 
 
+## Whether the point's cell has a corner spill lake rec holds: off one, shoreFill is 0 whatever the ground (_canonGround is INF), so a caller needn't read the planet's height for it.
+## The cell is shoreFill's own (the same locate and the same four nodes).
+static func shoreCell(F: WorldField.Field, rec: Dictionary, qx: float, qy: float, qz: float) -> bool:
+	WorldField._locate(qx, qy, qz, F.N)
+	var i: int = clampi(int(WorldField._la), 0, F.N - 1)
+	var j: int = clampi(int(WorldField._lb), 0, F.N - 1)
+	var nodes: Dictionary = rec.nodes
+	var k00: int = WorldField._lf * F.side * F.side + j * F.side + i
+	return nodes.has(k00) or nodes.has(k00 + 1) or nodes.has(k00 + F.side) or nodes.has(k00 + F.side + 1)
+
+
 ## The ground of a spill lake's cell at (u, v) as its four corners make it (the two triangles, a dug node at its floor), or INF for a cell with no corner the lake holds.
 static func _canonGround(F: WorldField.Field, rec: Dictionary, face: int, i: int, j: int, u: float, v: float) -> float:
 	var nodes: Dictionary = rec.nodes
