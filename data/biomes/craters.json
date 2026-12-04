@@ -22,7 +22,7 @@
     "settle": true,
     "settleGrooves": false,
     "furrow": false,
-    "flatten": false,
+    "flatten": true,
     "flattenFade": 1.45
   },
   "classes": {
