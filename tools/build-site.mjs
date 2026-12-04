@@ -95,7 +95,7 @@ if (config.interim) {
   // the measured commit: the recorded pass holds for this commit's content, with the interim and its waivers, and agrees with site.json
   const verifyInterimRecord = () => {
     const out = [];
-    try { out.push(...verifyReleasePass(undefined, opt('--commit') || 'HEAD')); } catch (e) { out.push(`the recorded pass could not be checked: ${e.message}`); }
+    try { out.push(...verifyReleasePass(undefined, opt('--commit') || 'HEAD', undefined, { builds: [webDir] })); } catch (e) { out.push(`the recorded pass could not be checked: ${e.message}`); }
     const rec = interimOf();
     if (!rec) out.push('tools/flash/release-pass.json has no "interim" block: the interim is recorded in the pass file with its waivers and its expiry');
     else {
@@ -107,7 +107,7 @@ if (config.interim) {
   if (owner) {
     // report only: what the recorded run says about this commit is printed, and never stops the build
     let rep = [];
-    try { rep = verifyReleasePass(undefined, opt('--commit') || 'HEAD'); } catch (e) { rep = [`the recorded pass could not be checked: ${e.message}`]; }
+    try { rep = verifyReleasePass(undefined, opt('--commit') || 'HEAD', undefined, { builds: [webDir] }); } catch (e) { rep = [`the recorded pass could not be checked: ${e.message}`]; }
     console.log(`OWNER-APPROVED (${owner}): no recorded run is required; report only, the record says ${rep.length ? rep.length + ' thing(s):' : 'nothing against this commit'}`);
     for (const r of rep.slice(0, 12)) console.log(`  report-only: ${r}`);
   } else if (!args.includes('--local') || process.env.GITHUB_ACTIONS) problems.push(...verifyInterimRecord());
@@ -150,7 +150,7 @@ if (config.interim) {
 if (!args.includes('--local') || process.env.GITHUB_ACTIONS) {
   const problems = [];
   if (!(typeof config.approved === 'string' && /^\d{4}-\d{2}-\d{2}/.test(config.approved))) problems.push('tools/site.json has no "approved" date: the site goes online only on Orb\'s word, recorded there');
-  try { problems.push(...verifyReleasePass(undefined, opt('--commit') || 'HEAD')); } catch (e) { problems.push(`the recorded pass could not be checked: ${e.message}`); }
+  try { problems.push(...verifyReleasePass(undefined, opt('--commit') || 'HEAD', undefined, { builds: [webDir] })); } catch (e) { problems.push(`the recorded pass could not be checked: ${e.message}`); }
   if (problems.length) {
     console.error('error: the playable site is not allowed online:');
     for (const p of problems) console.error(`  ${p}`);

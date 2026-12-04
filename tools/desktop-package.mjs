@@ -272,7 +272,8 @@ export function audioProofProblems(read, scripts) {
   if (/res:\/\/render\//.test(code(proof))) out.push(`${proof} loads something under res://render/: the sound proof must reach no match and no picture`);
   return out;
 }
-/** Problems that would make a desktop test build refuse to run (an array of strings; empty when every check holds). `o.files` overrides file texts by relative path (a test). */
+/** Problems that would make a desktop test build refuse to run (an array of strings; empty when every check holds). `o.files` overrides file texts by relative path (a test).
+ *  `o.flashOnly`: only what keeps Reduce flashing locked (1 to 4), for the release check's one-mode record (flash/release-pass.mjs, RL-358); no network, preset, testers or feedback rule. */
 export function routeProblems(root, o = {}) {
   const out = [];
   const read = (rel) => (o.files && rel in o.files ? o.files[rel] : (existsSync(join(root, rel)) ? readFileSync(join(root, rel), 'utf8') : null));
@@ -318,6 +319,7 @@ export function routeProblems(root, o = {}) {
     if (text === null) continue;
     text.split(String.fromCharCode(10)).forEach((l, i) => { if (/set_feature\(\s*"lock_reduce_flashing"\s*,\s*(false|null)/.test(l)) out.push(`${rel}:${i + 1} switches the lock off (${l.trim().slice(0, 70)}) in a script that is packed`); });
   }
+  if (o.flashOnly) return out;
   // 5. no network, no online play in what is packed (RL-204 condition 1): no network class in any packed script, nothing from res://net, net/ excluded from every desktop preset
   for (const rel of files) { const t = read(rel); if (t === null) continue; t.split(String.fromCharCode(10)).forEach((l, i) => { if (!/^\s*#/.test(l) && NET_TOKENS.test(l)) out.push(`${rel}:${i + 1} names a network class or res://net (${l.trim().slice(0, 60)}): the privacy line says the game makes no network connection`); }); }
   const proj = read('project.godot');

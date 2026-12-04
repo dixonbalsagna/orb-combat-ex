@@ -2,6 +2,13 @@
 //
 //   node tools/flash/release-pass.mjs --record --summary <run-pixels summary.json> [--commit <sha>]    write tools/flash/release-pass.json from a full required-set run
 //   node tools/flash/release-pass.mjs --verify [--commit <sha>]                                       check it against a commit (default HEAD); exit 1 with the reasons if it does not hold
+//   a LOCKED build (Legal RL-358): add --locked --build <web export dir, index.pck or program> to --record, and --build <...> to --verify
+//
+// A ONE-MODE record (Legal's RL-358, docs/legal/flash-normal-mode-ruling.md, 2026-12-03): a build that ships with Reduce flashing LOCKED on is read in that mode alone. The record then carries
+//   `locked` with the words "Reduce flashing locked; normal mode not read", its rows are the `-reduced` clips only, and it holds only while BOTH are shown for the build players get, not for a plan:
+//   the lock reads true (and the capture hook false) in the build's OWN packed data, the build was made from the commit under check, and no route back to normal mode is found in that commit's tree
+//   with the lock applied (the desktop and site route scans, and no writer of the option or the flag in sim/, net/ or audio/, where a replay or a join would live). A static scan cannot prove there
+//   is no other route. Without `locked` a record needs both modes, whatever the build. The warning's words and what pages and README offer are checked elsewhere (desktop-package.mjs, the site checks).
 //
 // What the record holds, and what makes it stale:
 //   contentHash      the git tree and blob ids of everything the player runs: every top-level entry of the commit except the ones export_presets.cfg excludes (prototype, qa, research,
@@ -25,10 +32,13 @@
 // closer than DIP_GAP_TICKS (the cap on dips: the flash count already includes each dip, this keeps them from coming in a train).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requiredClips } from './clips.mjs';
+import { lockReduceFlashing, routeProblems } from '../desktop-package.mjs';
+import { packedValue } from '../desktop-local-build.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(here, '..', '..');
@@ -181,19 +191,85 @@ export function modeProblems(rows) {
 }
 
 /** The nightly-style seeds a record carries (`extraSeeds`: the seeds, the largest primary reading, the rows): at least 22 seeds, 1008 and 1009 among them, none over 3 on the primary reading, each read in its own mode. */
-export function extraSeedProblems(x) {
+export function extraSeedProblems(x, locked = false) {
   if (!x || !Array.isArray(x.seeds)) return [`the record has no nightly-style seeds (extraSeeds): seeds ${EXTRA_SEEDS_MUST.join(' and ')} and at least ${EXTRA_SEEDS_MIN - EXTRA_SEEDS_MUST.length} further, on the same commit (Legal RL-156)`];
   const out = [];
   const seeds = new Set(x.seeds);
   if (seeds.size < EXTRA_SEEDS_MIN) out.push(`only ${seeds.size} nightly-style seeds are recorded; ${EXTRA_SEEDS_MIN} are needed (1008, 1009 and 20 more)`);
   for (const s of EXTRA_SEEDS_MUST) if (!seeds.has(s)) out.push(`nightly-style seed ${s} is not in the record`);
   const rows = Array.isArray(x.rows) ? x.rows : [];
-  for (const s of seeds) for (const m of ['normal', 'reduced']) if (!rows.some((r) => r.id === `ai-${s}-${m}`)) out.push(`nightly-style seed ${s} has no ${m} row`);
+  for (const s of seeds) for (const m of locked ? ['reduced'] : ['normal', 'reduced']) if (!rows.some((r) => r.id === `ai-${s}-${m}`)) out.push(`nightly-style seed ${s} has no ${m} row`);
   for (const r of rows) {
     if (typeof r.primary !== 'number' || r.primary > 3) out.push(`${r.id} reads ${r.primary} on the primary reading (over 3 is a fail, not a waiver)`);
     if (r.reduceFlashing !== /-reduced$/.test(r.id)) out.push(`${r.id}: the game did not report the mode of the clip (Reduce flashing ${r.reduceFlashing})`);
   }
   return out;
+}
+
+export const LOCKED_STATEMENT = 'Reduce flashing locked; normal mode not read';   // Legal RL-358 condition 5, word for word
+export const isReducedId = (id) => /-reduced$/.test(id);
+
+/** The builds named by --build as { name, bytes }: a file as it is (an index.pck, or a program with the pck embedded), or a web export folder's index.pck. */
+export function readBuilds(paths) {
+  return paths.map((p) => {
+    let file = resolve(p);
+    if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.pck');
+    if (!existsSync(file)) throw new Error(`--build ${p}: no such file${file.endsWith('index.pck') ? ' (a folder must be a web export holding index.pck)' : ''}`);
+    return { name: basename(file), bytes: readFileSync(file) };
+  });
+}
+
+/** Why these builds are not locked builds of commit `sha`, read from their own packed data (RL-358 condition 1). Pure. */
+export function buildLockProblems(builds, sha) {
+  const out = [];
+  if (!builds || !builds.length) return ['a one-mode record needs the build players get (--build): the lock is read from its packed data, not from a plan (Legal RL-358)'];
+  for (const b of builds) {
+    const lock = packedValue(b.bytes, 'lock_reduce_flashing'), hook = packedValue(b.bytes, 'capture_hook');
+    if (lock !== true) out.push(`${b.name}: lock_reduce_flashing reads ${lock === null ? 'nowhere, or both ways,' : lock} in its packed data: this build is not locked, so both modes are needed (RL-358)`);
+    if (hook !== false) out.push(`${b.name}: capture_hook reads ${hook === null ? 'nowhere, or both ways,' : hook} in its packed data: a build players get has it false (it can set the mode)`);
+    const m = /\{"commit":"([0-9a-f]{7,40})","date":/.exec(Buffer.from(b.bytes).toString('latin1'));
+    if (!m) out.push(`${b.name}: no build_info commit in its packed data, so it cannot be told which commit it was made from`);
+    else if (!String(sha).startsWith(m[1])) out.push(`${b.name} was built from ${m[1]}, not from the commit under check (${String(sha).slice(0, 8)})`);
+  }
+  return out;
+}
+
+// a replay, a join or a saved match would have to write the option or the flag to turn the lock off: in these folders any such write is a route
+const OTHER_FOLDERS = ['sim', 'net', 'audio'];
+const LOCK_WRITE = /set_feature\(\s*"lock_reduce_flashing"|set_option\(\s*"reduce_flashing"|settings_set\(\s*"reduce_flashing"|\[\s*"reduce_flashing"\s*\]\s*=(?!=)|\b(reduced_flashing|force_reduced|flash_calm)\s*=(?!=)/;
+
+/** The routes back to normal mode found in a tree whose lock is on (RL-358 condition 2). */
+export function routesIn(root) {
+  const out = routeProblems(root, { flashOnly: true });
+  const walk = (rel) => {
+    let ents = [];
+    try { ents = readdirSync(join(root, rel), { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      const r = `${rel}/${e.name}`;
+      if (e.isDirectory()) { if (!/^(tools|tests|test|demo)$/.test(e.name)) walk(r); } else if (e.name.endsWith('.gd')) {
+        readFileSync(join(root, r), 'utf8').split('\n').forEach((l, i) => { if (!/^\s*#/.test(l) && LOCK_WRITE.test(l)) out.push(`${r}:${i + 1} writes the Reduce flashing option, flag or register (${l.trim().slice(0, 60)}): a replay, a join or a saved match could reach normal mode`); });
+      }
+    }
+  };
+  for (const d of OTHER_FOLDERS) walk(d);
+  return out;
+}
+
+/** routesIn for a commit: its scripts and data copied out, the lock applied as the export applies it. */
+export function routeProblemsAt(root, sha) {
+  const paths = ['ui', 'render', ...OTHER_FOLDERS, 'data', 'project.godot', 'export_presets.cfg'];
+  const have = git(root, ['ls-tree', '--name-only', sha]).split('\n');
+  const work = mkdtempSync(join(tmpdir(), 'release-lock-'));
+  try {
+    execFileSync('git', ['-c', 'core.autocrlf=false', 'archive', '--format=tar', '-o', join(work, 'a.tar'), sha, '--', ...paths.filter((p) => have.includes(p))], { cwd: root, maxBuffer: 1 << 28 });
+    execFileSync('tar', ['-xf', 'a.tar'], { cwd: work });   // relative names: GNU tar reads "C:" in -f as a remote host
+    lockReduceFlashing(work);
+    return routesIn(work);
+  } catch (e) {
+    return [`the routes could not be checked: ${e.message.split('\n')[0]}`];
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 }
 
 /** The reasons a record does not hold for the hashes of a commit and the required clip ids (an empty list: it holds). Pure, so it can be tested without git. */
@@ -215,6 +291,16 @@ export function problemsWith(record, now, ids, opts = {}) {
   for (const k of ['contentHash', 'requiredSetHash', 'analyserHash', 'hookHash']) {
     if (record[k] !== now[k]) out.push(`${k} differs: the pass was recorded for other ${{ contentHash: 'game content (what the player runs changed since)', requiredSetHash: 'required set (tools/flash/sources.json changed)', analyserHash: 'analyser (wcag.js or verdict.js changed)', hookHash: 'capture staging (render/tools/flash_capture.gd changed)' }[k]}`);
   }
+  // RL-358: a one-mode record, for a locked build only. The evidence (opts.lock: { builds, sha, routes }) comes from the build and the commit, never from the record
+  const locked = record.locked && typeof record.locked === 'object' ? record.locked : null;
+  if (locked) {
+    if (locked.statement !== LOCKED_STATEMENT) out.push(`a one-mode record must say "${LOCKED_STATEMENT}" (Legal RL-358)`);
+    const L = opts.lock || {};
+    out.push(...buildLockProblems(L.builds, L.sha));
+    if (!Array.isArray(L.routes)) out.push('the routes back to normal mode were not checked (RL-358)');
+    else out.push(...L.routes.map((m) => `route to normal mode: ${m}`));
+    ids = ids.filter(isReducedId);
+  }
   const rows = Array.isArray(record.rows) ? record.rows : [];
   const have = new Set(rows.map((r) => r.id));
   for (const id of ids) if (!have.has(id)) out.push(`the record has no row for required clip ${id}`);
@@ -230,7 +316,7 @@ export function problemsWith(record, now, ids, opts = {}) {
   // the hook that left Reduce flashing on made every earlier record calm in both modes: a record holds only if it was made with the fixed hook (RL-156), and the pass file prints the mode per clip
   if (record.hookFixed !== true) out.push("the record was measured before the capture hook set the game's Reduce flashing from the clip's mode (2026-10-17): every clip of it is the calm look, so it is not a pass of full effects (Legal RL-156)");
   for (const m of modeProblems(rows)) out.push(m);
-  if (!ownerRec) for (const m of extraSeedProblems(record.extraSeeds)) out.push(m);
+  if (!ownerRec) for (const m of extraSeedProblems(record.extraSeeds, !!locked)) out.push(m);
   // the HUD's own rate, a separate line of the pass (k06), and the seeds with the rule that picked them
   if (!record.hud || typeof record.hud.perSecond !== 'number') out.push('the record has no HUD line (the HUD\'s own flicker rate from hud_check, against ' + HUD_LIMIT + ' a second)');
   else if (record.hud.perSecond > HUD_LIMIT) out.push(`the HUD's own rate is ${record.hud.perSecond} a second (the limit is ${HUD_LIMIT})`);
@@ -244,6 +330,12 @@ export function verify(root = REPO, sha = 'HEAD', file = RECORD, opts = {}) {
   let record;
   try { record = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { return [`tools/flash/release-pass.json is not valid JSON: ${e.message}`]; }
   const ids = requiredClips(JSON.parse(showAt(root, sha, 'tools/flash/sources.json')), JSON.parse(showAt(root, sha, 'data/fighters/roster.json'))).map((c) => c.id);
+  if (record.locked) {
+    const full = git(root, ['rev-parse', sha]);
+    let builds = [];
+    try { builds = readBuilds(opts.builds || []); } catch (e) { return [e.message]; }
+    return problemsWith(record, hashesAt(root, sha), ids, { ...opts, lock: { builds, sha: full, routes: routeProblemsAt(root, full) } });
+  }
   return problemsWith(record, hashesAt(root, sha), ids, opts);
 }
 
@@ -264,8 +356,9 @@ export function rowOf(entry) {
 function main(argv) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const sha = opt('--commit') || 'HEAD';
+  const buildPaths = argv.flatMap((a, i) => (a === '--build' && argv[i + 1] ? [argv[i + 1]] : []));
   if (argv.includes('--verify')) {
-    const problems = verify(REPO, sha);
+    const problems = verify(REPO, sha, RECORD, { builds: buildPaths });
     if (problems.length) { for (const p of problems) console.error(`release pass: ${p}`); return 1; }
     const im = interimOf();
     console.log(`release pass holds for ${sha}: ${im ? `the INTERIM record (${im.legal}, until ${im.expires}) matches the game content, the required set, the analyser and the staging; the waivers are recorded` : 'the recorded full-set pass matches the game content, the required set, the analyser and the staging, and every clip is PASS'}`);
@@ -274,10 +367,19 @@ function main(argv) {
   if (argv.includes('--record')) {
     const sum = opt('--summary');
     if (!sum) { console.error('usage: node tools/flash/release-pass.mjs --record --summary <summary.json> [--commit <sha>]'); return 2; }
-    const entries = JSON.parse(readFileSync(sum, 'utf8'));
-    const ids = requiredClips().map((c) => c.id);
+    const isLocked = argv.includes('--locked');
+    const entries = JSON.parse(readFileSync(sum, 'utf8')).filter((e) => !isLocked || isReducedId(e.id));
+    const ids = requiredClips().map((c) => c.id).filter((id) => !isLocked || isReducedId(id));
     const rows = entries.filter((e) => !e.error).map(rowOf);
     const bad = [];
+    let locked = null;
+    if (isLocked) {
+      const full = git(REPO, ['rev-parse', sha]);
+      let builds = [];
+      try { builds = readBuilds(buildPaths); } catch (e) { console.error(e.message); return 2; }
+      bad.push(...buildLockProblems(builds, full), ...routeProblemsAt(REPO, full).map((m) => `route to normal mode: ${m}`));
+      locked = { statement: LOCKED_STATEMENT, legal: 'RL-358', builds: builds.map((b) => ({ name: b.name, sha256: createHash('sha256').update(b.bytes).digest('hex') })), routes: 'none found by the static scans' };
+    }
     // clips re-captured at another seed or start (run-pixels summary.json of those clips; --how says how: "seed 7" or "skip 600")
     const rcs = opt('--recaptures');
     if (rcs) {
@@ -311,7 +413,7 @@ function main(argv) {
       const erows = es.filter((e) => !e.error && e.result).map((e) => ({ id: e.id, primary: e.result.general.flashes, red: e.result.red.flashes, reduceFlashing: e.mode ? e.mode.reduce_flashing : undefined }));
       const eseeds = [...new Set(erows.map((r) => Number((/^ai-(\d+)-/.exec(r.id) || [])[1])).filter(Number.isFinite))].sort((a, b) => a - b);
       extraSeeds = { seeds: eseeds, clips: erows.length, maxPrimary: Math.max(0, ...erows.map((r) => r.primary)), rows: erows };
-      if (!interim || !interim.owner) for (const m of extraSeedProblems(extraSeeds)) bad.push(m);
+      if (!interim || !interim.owner) for (const m of extraSeedProblems(extraSeeds, isLocked)) bad.push(m);
     } else if (!interim || !interim.owner) bad.push('no nightly-style seeds: pass --extra <the run-pixels summary of seeds 1008, 1009 and 20 more> (Legal RL-156)');
     const hudRate = opt('--hud-rate');
     const hud = hudRate === undefined ? null : { perSecond: Number(hudRate), limit: HUD_LIMIT, source: opt('--hud-source') || 'ui/tools/hud_check.gd' };
@@ -341,12 +443,12 @@ function main(argv) {
         redAboveZero: rows.filter((r) => r.red !== 0).map((r) => ({ id: r.id, red: r.red })),
       };
     }
-    const record = { hookFixed: true, extraSeeds, _why: 'A recorded full-set pass of the pixel check (tools/flash/release-pass.mjs --record). tools/build-site.mjs refuses to publish the playable site unless this file matches the commit being published and every row is PASS. Do not edit by hand.', commit: full, recorded: new Date().toISOString().slice(0, 10), ...hashesAt(REPO, full), rows: ids.map((id) => rows.find((r) => r.id === id)), hud, seedPick, ...(interim ? { interim } : {}) };
+    const record = { hookFixed: true, extraSeeds, _why: 'A recorded full-set pass of the pixel check (tools/flash/release-pass.mjs --record). tools/build-site.mjs refuses to publish the playable site unless this file matches the commit being published and every row is PASS. Do not edit by hand.', commit: full, recorded: new Date().toISOString().slice(0, 10), ...hashesAt(REPO, full), rows: ids.map((id) => rows.find((r) => r.id === id)), hud, seedPick, ...(interim ? { interim } : {}), ...(locked ? { locked } : {}) };
     writeFileSync(RECORD, JSON.stringify(record, null, 2) + '\n');
-    console.log(`recorded ${interim && interim.owner ? `an OWNER record (${interim.owner}; ${interim.standing.pass} of ${interim.standing.clips} clips PASS, ${interim.standing.overThree.length} over 3 on the primary)` : interim ? `an INTERIM pass (${interim.legal}, until ${interim.expires}; ${interim.standing.pass} of ${interim.standing.clips} clips PASS)` : `a pass of ${ids.length} clips`} for ${full.slice(0, 8)} in tools/flash/release-pass.json`);
+    console.log(`recorded ${interim && interim.owner ? `an OWNER record (${interim.owner}; ${interim.standing.pass} of ${interim.standing.clips} clips PASS, ${interim.standing.overThree.length} over 3 on the primary)` : interim ? `an INTERIM pass (${interim.legal}, until ${interim.expires}; ${interim.standing.pass} of ${interim.standing.clips} clips PASS)` : `a pass of ${ids.length} clips${locked ? ` (${LOCKED_STATEMENT})` : ''}`} for ${full.slice(0, 8)} in tools/flash/release-pass.json`);
     return 0;
   }
-  console.error('usage: node tools/flash/release-pass.mjs (--record --summary <summary.json> [--recaptures <summary.json> --how "seed N"] [--seconds <summary.json>] --hud-rate <n> [--hud-source <text>] --seed-pick <pick.json> | --verify) [--commit <sha>]\n  interim: --record ... --interim RL-<n> --from <date> --expires <date>  (the waivers of Legal\'s RL-136 are recorded in the file)');
+  console.error('usage: node tools/flash/release-pass.mjs (--record --summary <summary.json> [--locked --build <dir or file>] [--recaptures <summary.json> --how "seed N"] [--seconds <summary.json>] --hud-rate <n> [--hud-source <text>] --seed-pick <pick.json> | --verify [--build <dir or file> for a locked record]) [--commit <sha>]\n  interim: --record ... --interim RL-<n> --from <date> --expires <date>  (the waivers of Legal\'s RL-136 are recorded in the file)');
   return 2;
 }
 

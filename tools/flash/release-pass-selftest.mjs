@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { contentHash, hashesAt, problemsWith, DIP_GAP_TICKS, verdictOf, effective, INTERIM_WAIVES, modeProblems, CANARY, extraSeedProblems } from './release-pass.mjs';
+import { contentHash, hashesAt, problemsWith, DIP_GAP_TICKS, verdictOf, effective, INTERIM_WAIVES, modeProblems, CANARY, extraSeedProblems, LOCKED_STATEMENT, buildLockProblems, routesIn, routeProblemsAt, readBuilds } from './release-pass.mjs';
+import { lockReduceFlashing } from '../desktop-package.mjs';
 import { setFor } from './which-set.mjs';
 import { webPresetChanged } from './web-preset.mjs';
 import { fileURLToPath } from 'node:url';
@@ -223,6 +224,54 @@ check('effective readings are the worse of the two captures', JSON.stringify(eff
   const w = worstSeedsOf(rec, 'A,B');
   check('the worst seeds of a record are read from the ai rows by the worse reading', w.length === 2 && w[0].seed === 5 && w[0].reading === 3 && w[1].seed === 9);
   check('the scan output is parsed', parseScan('seed   6: 3600 ticks sig {"PROTAGONIST":1,"RIVAL":2} beams {"CLASH":1,"HIT":2} {"building_fall":4,"shot_hit":11,"transform":4}').length === 1);
+}
+
+// RL-358: a one-mode record, for a locked build only
+{
+  const SHA = '913f358700000000000000000000000000000000';
+  const packed = (lock, hook = false, commit = '913f358') => ({ name: 'index.pck', bytes: Buffer.from(`x {"lock_reduce_flashing": ${lock}, "capture_hook": ${hook}} \0 {"commit":"${commit}","date":"unknown"} x`) });
+  const rIds = ['collapse-normal', 'collapse-reduced'];
+  const base = { hookFixed: true, h: 1, contentHash: 'c', requiredSetHash: 'r', analyserHash: 'a', hookHash: 'k' };
+  const nowL = { contentHash: 'c', requiredSetHash: 'r', analyserHash: 'a', hookHash: 'k' };
+  const seeds = [1008, 1009, ...Array.from({ length: 20 }, (_, i) => i + 1)];
+  const extra = (modes) => ({ seeds, rows: seeds.flatMap((s) => modes.map((m) => ({ id: `ai-${s}-${m}`, primary: 1, red: 0, reduceFlashing: m === 'reduced' }))) });
+  const rowL = (id) => ({ id, verdict: 'PASS', primary: 1, areaLower: 1, stricter: 1, red: 0, reduceFlashing: /-reduced$/.test(id), flashCalm: /-reduced$/.test(id), probe: { 1: id }, guard: { framesPerSecond: 10 }, marginal: '0/2' });
+  const one = { ...base, locked: { statement: LOCKED_STATEMENT }, rows: [rowL('collapse-reduced')], extraSeeds: extra(['reduced']), hud: { perSecond: 1 }, seedPick: { seeds: [1] } };
+  const lock = (builds, routes = []) => ({ lock: { builds, sha: SHA, routes } });
+  const p = (rec, o) => problemsWith(rec, nowL, rIds, o);
+  check('a locked build with a one-mode record holds', p(one, lock([packed(true)])).length === 0, p(one, lock([packed(true)])).join(' | '));
+  check('an UNLOCKED build with a one-mode record fails', p(one, lock([packed(false)])).some((m) => /not locked, so both modes are needed/.test(m)));
+  check('one unlocked build among several fails', p(one, lock([packed(true), packed(false)])).some((m) => /not locked/.test(m)));
+  check('a one-mode record with no build to read fails: a plan is not the lock', p(one, lock([])).some((m) => /needs the build players get/.test(m)) && p(one, {}).some((m) => /needs the build players get/.test(m)));
+  check('a build that does not say whether it is locked fails', p(one, lock([{ name: 'x', bytes: Buffer.from('{"commit":"913f358","date":"d"}') }])).some((m) => /nowhere, or both ways/.test(m)));
+  check('a locked build with the capture hook on fails', p(one, lock([packed(true, true)])).some((m) => /capture_hook reads true/.test(m)));
+  check('a locked build of another commit fails', p(one, lock([packed(true, false, 'abcdef0')])).some((m) => /was built from abcdef0/.test(m)));
+  check('a build with no commit in it fails', buildLockProblems([{ name: 'x', bytes: Buffer.from('{"lock_reduce_flashing": true, "capture_hook": false}') }], SHA).some((m) => /no build_info commit/.test(m)));
+  check('a route to normal mode fails the record', p(one, lock([packed(true)], ['somewhere writes it'])).some((m) => /route to normal mode: somewhere/.test(m)));
+  check('routes not checked is not a pass', p(one, { lock: { builds: [packed(true)], sha: SHA } }).some((m) => /were not checked/.test(m)));
+  check('the record must say the words', p({ ...one, locked: { statement: 'locked' } }, lock([packed(true)])).some((m) => /must say "Reduce flashing locked; normal mode not read"/.test(m)));
+  check('without `locked`, one mode is not enough, whatever the build', p({ ...one, locked: undefined }, lock([packed(true)])).some((m) => /no row for required clip collapse-normal/.test(m)));
+  check('a locked record with a normal-mode row is refused (it says normal mode was not read)', p({ ...one, rows: [rowL('collapse-reduced'), rowL('collapse-normal')] }, lock([packed(true)])).some((m) => /collapse-normal, which is not in the required set/.test(m)));
+  check('a locked record still needs every reduced clip', p({ ...one, rows: [] }, lock([packed(true)])).some((m) => /no row for required clip collapse-reduced/.test(m)));
+  check('a locked record still fails on a clip that is not PASS', p({ ...one, rows: [{ ...rowL('collapse-reduced'), verdict: 'OVER GATE', primary: 3 }] }, lock([packed(true)])).some((m) => /is OVER GATE, not PASS/.test(m)));
+  check('the extra seeds of a locked record are the reduced ones; unlocked needs both', extraSeedProblems(extra(['reduced']), true).length === 0 && extraSeedProblems(extra(['reduced'])).some((m) => /has no normal row/.test(m)));
+
+  // the route scan on this repository's own tree, the lock applied, and with a route planted
+  const repo = join(here, '..', '..');
+  const found = routeProblemsAt(repo, 'HEAD');
+  check('this repository at HEAD, locked, shows no route to normal mode', found.length === 0, found.slice(0, 4).join(' | '));
+  const t = mkdtempSync(join(tmpdir(), 'release-lock-test-'));
+  try {
+    mkdirSync(join(t, 'net'), { recursive: true }); mkdirSync(join(t, 'sim', 'tools'), { recursive: true });
+    writeFileSync(join(t, 'net', 'join.gd'), 'func f(h):\n\th.set_option("reduce_flashing", false)\n');
+    writeFileSync(join(t, 'sim', 'replay.gd'), '# flash_calm = false\nfunc g(r):\n\tr.flash_calm = false\n');
+    writeFileSync(join(t, 'sim', 'tools', 'probe.gd'), 'func h(r):\n\tr.flash_calm = false\n');
+    const r = routesIn(t);
+    check('a join that writes the option is found', r.some((m) => /net\/join\.gd:2 writes/.test(m)));
+    check('a replay that writes the register is found, its comment and a tool script are not', r.some((m) => /sim\/replay\.gd:3 writes/.test(m)) && !r.some((m) => /replay\.gd:1 |probe\.gd/.test(m)));
+    mkdirSync(join(t, 'web'), { recursive: true }); writeFileSync(join(t, 'web', 'index.pck'), 'p');
+    check('--build takes a web export folder (its index.pck) or a file, and refuses what is not there', readBuilds([join(t, 'web')])[0].name === 'index.pck' && readBuilds([join(t, 'net', 'join.gd')])[0].name === 'join.gd' && (() => { try { readBuilds([join(t, 'no')]); return false; } catch (e) { return /no such file/.test(e.message); } })());
+  } finally { rmSync(t, { recursive: true, force: true }); }
 }
 
 console.log(failed ? `release-pass self-test FAILED: ${failed} of ${ran}` : `release-pass self-test ok: ${ran} checks`);
