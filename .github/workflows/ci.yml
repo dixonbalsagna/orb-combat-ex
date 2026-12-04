@@ -140,6 +140,11 @@ jobs:
         run: node tools/report-scan-selftest.mjs
       - name: Make-report self-test (one press makes one clean zip; the launcher runs with no repository)
         run: node tools/make-report-selftest.mjs
+      # The text tools (Accessibility and Localization; docs/accessibility/l10n-plan.md): no step ran them, and a self-test sat failing on main unnoticed (2026-12-03). Node only, a few seconds.
+      - name: String inventory and pseudo-locale self-tests
+        run: node tools/l10n/strings.mjs --self-test && node tools/l10n/pseudo.mjs --self-test
+      - name: Pseudo-locale is current with the strings (after a text change, node tools/l10n/pseudo.mjs --write goes in the same commit)
+        run: node tools/l10n/pseudo.mjs --check
       # The copy of the kept builds and play files to a second place (docs/tools/backup.md; A-TOOLS-09): node and temporary folders only
       - name: Backup tool self-test (the copy, a second run, verify, the restore and its refusal)
         run: node tools/backup-kept-selftest.mjs
