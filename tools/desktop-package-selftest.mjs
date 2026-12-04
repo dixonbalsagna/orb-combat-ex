@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { scanRoutes } from './site-routes.mjs';
 import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
-import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE } from './desktop-package.mjs';
+import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE } from './desktop-package.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -279,6 +279,7 @@ try {
     for (const [p, build] of [['windows', (x) => winLike('windows', x)], ['linux', (x) => winLike('linux', x)], ['macos', (x) => mac(x)]]) {
       check(`${p}: a package carrying a script from res://net/ is found (the privacy line depends on no online play)`, has(V(p, build({ extra: 'res://net/session.gd' })), /res:\/\/net\//));
       check(`${p}: a package whose features.json has the capture hook on is found (RL-196)`, has(V(p, build({ extra: '"capture_hook": true' })), /capture_hook true/));
+      check(`${p}: a package with lan_play on and no network code is found (RL-374)`, has(V(p, build({ extra: '"lan_play": true' })), /lan_play true/) && !has(V(p, build({ extra: '"lan_play": false' })), /lan_play/));
       check(`${p}: a package whose file list cannot be read says so instead of passing`, has(V(p, build({ noPaths: true })), /file list could not be read/));
     }
   }
@@ -380,6 +381,41 @@ try {
         writeFileSync(join(d, 'net', 'deeper', 'b.gd'), '@tool\n@icon("x.svg") class_name Deeper\n');
         check('routes: a class added under net/ is picked up with no list to edit; a comment is not', netClassNames(d).join() === 'BrandNew,Deeper' && netClassNames(join(d, 'none')).length === 0, JSON.stringify(netClassNames(d)));
       } finally { rmSync(d, { recursive: true, force: true }); }
+    }
+    // Legal's RL-374: the one guarded path to the link, and each condition with a case that fails
+    {
+      const T = String.fromCharCode(9);
+      const bare = main.split(NL).filter((l) => !l.includes('LAN_LINK')).join(NL);
+      const GUARD = 'if not manual and UiData.feature("lan_play") and not OS.has_feature("web") and ResourceLoader.exists(LAN_LINK):';
+      const block = ({ decl = LAN_CONST, guard = GUARD, body = ['lan_link = load(LAN_LINK).new(self)'], after = [] } = {}) => [decl, 'func _lan() -> void:', T + guard, ...body.map((b) => T + T + b), ...after.map((a) => T + a)].join(NL);
+      const withMain = (o, more = {}) => R({ files: { 'render/core/main.gd': bare + NL + block(o) + NL, ...more } });
+      const good = withMain();
+      check('lan: the one constant in main.gd, loaded behind lan_play, not web and the exists test, passes (a trailing comment on it too)', good.length === 0 && withMain({ decl: LAN_CONST + '   # the link' }).length === 0, JSON.stringify(good));
+      const found = (list, re) => list.some((m) => re.test(m));
+      check('lan: another path into net/, a second copy of the path, and the constant under another name are found', found(withMain({ decl: 'const LAN_LINK := "res://net/session.gd"' }), /names a network class or res:\/\/net/) && found(withMain({ after: ['var again = load("res://net/lan_link.gd")'] }), /res:\/\/net/) && found(withMain({ decl: 'const OTHER := "res://net/lan_link.gd"' }), /res:\/\/net/));
+      const hudSrc = readFileSync(join(repo, 'ui', 'hud', 'ui_hud.gd'), 'utf8');
+      check('lan: the same constant in another script, and another script using LAN_LINK, are found', found(withMain({}, { 'ui/hud/ui_hud.gd': hudSrc + NL + LAN_CONST + NL }), /only render\/core\/main\.gd may name/) && found(withMain({}, { 'ui/hud/ui_hud.gd': hudSrc + NL + 'var x = load(Main.LAN_LINK)' + NL }), /only render\/core\/main\.gd may name/));
+      check('lan: res://net in a packed data or scene file is found', found(withMain({}, { 'ui/data/extra.json': '{ "p": "res://net/lan_link.gd" }' }), /ui\/data\/extra\.json:1 names res:\/\/net/) && found(withMain({}, { 'render/extra.tscn': 'path="res://net/lan.gd"' }), /extra\.tscn:1 names res:\/\/net/));
+      const bad = [
+        ['without lan_play', GUARD.replace('UiData.feature("lan_play") and ', '')], ['without the web test', GUARD.replace('not OS.has_feature("web") and ', '')],
+        ['without the exists test', GUARD.replace(' and ResourceLoader.exists(LAN_LINK)', '')], ['with an "or"', GUARD.replace('if not manual and ', 'if args.has("lan") or ')],
+        ['negated as a group', GUARD.replace('if not manual and ', 'if not (manual and ').replace(/:$/, ' and true):')], ['with web allowed', GUARD.replace('not OS.has_feature("web")', 'OS.has_feature("web")')],
+      ];
+      const passed = bad.filter(([, g]) => !found(withMain({ guard: g }), /outside its guarded load/)).map(([n]) => n);
+      check('lan: a load behind a guard that is missing a term or can be got round is found', passed.length === 0, JSON.stringify(passed));
+      check('lan: a load after the block, in its else, by preload, and the path handed elsewhere are found', [{ after: ['var l = load(LAN_LINK)'] }, { after: ['else:', T + 'var l = load(LAN_LINK)'] }, { body: ['var l = preload(LAN_LINK)'] }, { body: ['var p := LAN_LINK'] }, { body: ['var l = ResourceLoader.load(LAN_LINK)'] }].every((c) => found(withMain(c), /outside its guarded load/)));
+      const feats = (v) => withMain({}, { 'ui/data/features.json': lockedFeatures.replace(/("features"\s*:\s*\{)/, `$1 "lan_play": ${v},`) });
+      check('lan: lan_play off or absent passes, on (or anything that is not false) is found', good.length === 0 && feats('false').length === 0 && found(feats('true'), /lan_play is on/) && found(feats('"false"'), /lan_play is on/));
+      const demo = readFileSync(join(repo, 'ui', 'demo', 'hud_demo.gd'), 'utf8');
+      const inDemo = (line) => withMain({}, { 'ui/demo/hud_demo.gd': demo + NL + 'func _e9(args, key) -> void:' + NL + T + line + NL });
+      check('lan: a packed script turning lan_play on, by name, by an argument\'s name, by a joined name or through the store, is found', found(inDemo('UiData.set_feature("lan_play", true)'), /names lan_play/) && found(inDemo('UiData.set_feature(key, true)'), /not written out/) && found(inDemo('UiData.set_feature("lan_" + "play", true)'), /not written out/) && found(inDemo('var f = UiData.set_feature'), /not written out/) && found(inDemo('UiData._feature_override[key] = true'), /feature flags' store/) && found(inDemo('UiData._features[key] = true'), /feature flags' store/));
+      const ud = readFileSync(join(repo, 'ui', 'core', 'ui_data.gd'), 'utf8').split(String.fromCharCode(13)).join('');
+      const inData = (text) => withMain({}, { 'ui/core/ui_data.gd': text });
+      check('lan: flags filled from a saved file, or overridden outside set_feature(), are found', found(inData(ud + NL + 'static func _load_user() -> void:' + NL + T + '_features.merge(_read("user://features.json"), true)' + NL), /somewhere else/) && found(inData(ud + NL + 'static func _on(k: String) -> void:' + NL + T + '_feature_override[k] = true' + NL), /outside set_feature/) && found(inData(ud.replace('res://ui/data/features.json', 'user://features.json')), /another file/));
+      const lanOn = { 'ui/data/features.json': lockedFeatures.replace(/("features"\s*:\s*\{)/, '$1 "lan_play": true,') };
+      const netRule = (m) => /lan_play|res:\/\/net/.test(m);
+      check('lan: the one-mode flash record (flashOnly) asks none of the network rules', routeProblems(repo, { presets: presetsOk, files: lanOn }).some(netRule) && !routeProblems(repo, { flashOnly: true, presets: presetsOk, files: lanOn }).some(netRule));
+      check('lan: with the constant in, a preset that packs net/ is still found', withMain({}, {}).length === 0 && found(R({ files: { 'render/core/main.gd': bare + NL + block() + NL }, presets: presetsOk.split('net/*, ').join('') }), /does not exclude net/));
     }
     check('routes: a preset that does not exclude net/* is found, each of the three', ['Windows Desktop', 'Linux', 'macOS'].every((name) => {
       const lines = presetsOk.split(NL); let inPreset = false;

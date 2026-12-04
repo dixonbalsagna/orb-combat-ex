@@ -262,6 +262,58 @@ export function codeOfLine(line) {
   return line;
 }
 
+// Legal's RL-374: one path to Netcode's link may stay in a package that holds no network code: this constant, in this file, loaded only behind lan_play, not web and the exists test.
+export const LAN_FILE = 'render/core/main.gd';
+export const LAN_CONST = 'const LAN_LINK := "res://net/lan_link.gd"';
+const LAN_TERMS = ['UiData.feature("lan_play")', 'not OS.has_feature("web")', 'ResourceLoader.exists(LAN_LINK)'];
+
+/** Whether a line opens the block the link may be loaded in: an `if` whose condition is a plain "and" chain holding the three terms (other terms only narrow it). */
+function isLanGuard(code) {
+  const m = /^\t+if (.+):$/.exec(code);
+  if (!m || /(^|[^A-Za-z0-9_])or($|[^A-Za-z0-9_])|\|\|/.test(m[1])) return false;
+  const terms = m[1].split(' and ').map((t) => t.trim());
+  return LAN_TERMS.every((t) => terms.includes(t)) && terms.every((t) => t.split('(').length === t.split(')').length);
+}
+
+/** RL-374's conditions on the link's path and on lan_play, over the packed scripts. `allowed` is the line of LAN_FILE (from 0) that may name res://net, or -1. Pure but for `read`. */
+export function lanProblems(read, scripts) {
+  const problems = [];
+  let allowed = -1;
+  for (const rel of scripts) {
+    const text = read(rel);
+    if (text === null) continue;
+    const lines = text.split(String.fromCharCode(13)).join('').split(String.fromCharCode(10));
+    let guard = -1, fn = '';
+    lines.forEach((line, i) => {
+      const code = codeOfLine(line).trimEnd();
+      if (!code.trim()) return;
+      const indent = /^\t*/.exec(code)[0].length;
+      if (guard >= 0 && indent <= guard) guard = -1;
+      const f = /^(?:static )?func (\w+)/.exec(code);
+      if (f) fn = f[1]; else if (indent === 0) fn = '';
+      const at = `${rel}:${i + 1}`, said = code.trim().slice(0, 60);
+      // the path's name
+      if (/\bLAN_LINK\b/.test(code)) {
+        if (rel !== LAN_FILE) problems.push(`${at} uses LAN_LINK (${said}): only ${LAN_FILE} may name the link (RL-374)`);
+        else if (code === LAN_CONST && allowed < 0) allowed = i;
+        else if (isLanGuard(code)) guard = indent;
+        else if (guard < 0 || /\bLAN_LINK\b/.test(code.replace(/(?<![A-Za-z0-9_.])load\(LAN_LINK\)/g, ''))) problems.push(`${at} uses LAN_LINK outside its guarded load (${said}): it is loaded only inside \`if ... ${LAN_TERMS.join(' and ')}:\` (RL-374)`);
+      }
+      // lan_play: read, never set
+      if (code.replace(/\bfeature\("lan_play"\)/g, '').includes('lan_play')) problems.push(`${at} names lan_play other than by reading it with feature() (${said}): no packed script, argument or saved file may turn it on (RL-374)`);
+      if (/\bset_feature\b/.test(code) && !/^static func set_feature\(/.test(code) && code.replace(/\bset_feature\(\s*"[A-Za-z0-9_]+"\s*,/g, '').match(/\bset_feature\b/)) problems.push(`${at} sets a feature whose name is not written out (${said}): it could be lan_play (RL-374)`);
+      if (rel !== 'ui/core/ui_data.gd') {
+        if (/\b_feature_override\b|\._features\b/.test(code)) problems.push(`${at} reaches into the feature flags' store (${said}): it could turn lan_play on (RL-374)`);
+      } else {
+        if (/\b_features\s*(\[[^\]]*\]\s*)?=(?!=)|\b_features\.(merge|assign|set|get_or_add)\(/.test(code) && code.trim() !== '_features = _read(FEATURES_PATH).get("features", {})') problems.push(`${at} fills the feature flags from somewhere else (${said}): they are read from features.json only (RL-374)`);
+        if (/\b_feature_override\s*(\[[^\]]*\]\s*)?=(?!=)|\b_feature_override\.(merge|assign|set|get_or_add)\(/.test(code) && fn !== 'set_feature' && !/^static var /.test(code)) problems.push(`${at} overrides a feature outside set_feature() (${said}) (RL-374)`);
+        if (/^const FEATURES_PATH\b/.test(code) && code !== 'const FEATURES_PATH := "res://ui/data/features.json"') problems.push(`${at} reads the feature flags from another file (${said}): a saved file could turn lan_play on (RL-374)`);
+      }
+    });
+  }
+  return { allowed, problems };
+}
+
 /** The presets of an export_presets.cfg text as { name, exclude: [globs] }. */
 export function presetsOf(text) {
   const out = [];
@@ -347,9 +399,19 @@ export function routeProblems(root, o = {}) {
   }
   if (o.flashOnly) return out;
   // 5. no network, no online play in what is packed (RL-204 condition 1): no network class in any packed script, nothing from res://net, net/ excluded from every desktop preset
+  //    and play over a network is off or absent in a build that packs no network code (RL-374 (2))
+  if (feat && feat.lan_play !== undefined && feat.lan_play !== false) out.push('ui/data/features.json lan_play is on: play over a network is off or absent in every build without net/ (RL-374)');
+  const lan = lanProblems(read, files);
+  out.push(...lan.problems);
   const own = netClassNames(root);
   const ownRx = own.length ? new RegExp(`\\b(${own.join('|')})\\b`) : null;
-  for (const rel of files) { const t = read(rel); if (t === null) continue; t.split(String.fromCharCode(10)).forEach((l, i) => { if (!/^\s*#/.test(l) && (NET_TOKENS.test(l) || ownRx?.test(codeOfLine(l)))) out.push(`${rel}:${i + 1} names a network class or res://net (${l.trim().slice(0, 60)}): the privacy line says the game makes no network connection`); }); }
+  for (const rel of files) { const t = read(rel); if (t === null) continue; t.split(String.fromCharCode(10)).forEach((l, i) => { if (!/^\s*#/.test(l) && !(rel === LAN_FILE && i === lan.allowed) && (NET_TOKENS.test(l) || ownRx?.test(codeOfLine(l)))) out.push(`${rel}:${i + 1} names a network class or res://net (${l.trim().slice(0, 60)}): the privacy line says the game makes no network connection`); }); }
+  //    and no other packed text file holds a path into net/ (RL-374 (1): "any other res://net text, in any file")
+  for (const rel of new Set([...packedFiles(root, o, /\.(tscn|tres|json|cfg|gdshader|gdshaderinc)$/), ...Object.keys(o.files || {}).filter((k) => /\.(tscn|tres|json|cfg|gdshader)$/.test(k))])) {
+    const t = rel === 'export_presets.cfg' ? null : read(rel);
+    if (t === null || !t.includes('res://net')) continue;
+    t.split(String.fromCharCode(10)).forEach((l, i) => { if (/res:\/\/net\b/.test(l)) out.push(`${rel}:${i + 1} names res://net (${l.trim().slice(0, 60)}): the privacy line says the game makes no network connection`); });
+  }
   const proj = read('project.godot');
   if (proj && /res:\/\/net\b/.test(proj)) out.push('project.godot names res://net (an autoload or a setting): online play would be loaded at start');
   const presets = presetsOf(o.presets ?? read('export_presets.cfg') ?? '');
@@ -406,6 +468,9 @@ export function testersMenu(modes, testers) {
 
 /** The scripts a desktop preset packs: every .gd under the root except the preset's own exclude globs and net/ (checked apart). */
 function packedScripts(root, o = {}) {
+  return packedFiles(root, o, /\.gd$/);
+}
+function packedFiles(root, o, want) {
   const presets = presetsOf(o.presets ?? (existsSync(join(root, 'export_presets.cfg')) ? readFileSync(join(root, 'export_presets.cfg'), 'utf8') : ''));
   const globs = [...(presets.find((x) => x.name === 'Windows Desktop')?.exclude ?? []), '.godot/*', '.git/*', 'net/*'];
   const rx = globs.map(globToRegex);
@@ -415,7 +480,8 @@ function packedScripts(root, o = {}) {
       const rel = d ? `${d}/${e.name}` : e.name;
       if (rx.some((r) => r.test(rel + (e.isDirectory() ? '/' : '')))) continue;
       if (e.isDirectory() && existsSync(join(root, rel, '.gdignore'))) continue;   // the engine skips a folder with a .gdignore (homework/, art/): its scripts are not in the pack, and a local checkout holds kept builds there (A-TOOLS-01, 2026-11-14)
-      if (e.isDirectory()) walkDir(rel); else if (e.name.endsWith('.gd')) files.push(rel);
+      if (e.isDirectory() && e.name.startsWith('.')) continue;   // the engine does not scan a dot folder
+      if (e.isDirectory()) walkDir(rel); else if (want.test(e.name)) files.push(rel);
     }
   };
   walkDir('');
@@ -596,6 +662,7 @@ export function verifyDir(platform, dir, o = {}) {
     if (b.includes('res://net/') && !said.includes(`${LOG_FILES}\n${NETWORK}\n`)) out.push("the package packs the network, and README.txt does not carry Legal's network paragraph after the log-files paragraph (RL-342)");
     if (!b.includes('res://net/') && said.includes(NETWORK)) out.push('README.txt says this copy can connect to another PC, but the program holds no network (RL-342)');
     if (b.includes('res://net/')) out.push('the package carries scripts from res://net/ (online play): the privacy line says the game makes no network connection, so net/ must stay out of the export (exclude_filter "net/*")');
+    if (!b.includes('res://net/') && /"lan_play"\s*:\s*true/.test(b)) out.push('the package carries features.lan_play true and no network code: play over a network is off in every package without net/ (RL-374)');
     // RL-196's build-time fix: the capture hook is a feature of the measurement export only
     if (/"capture_hook"\s*:\s*true/.test(b)) out.push('the package carries features.capture_hook true: the capture hook (and window.__flashcap) would be attachable in it (RL-196)');
   }
