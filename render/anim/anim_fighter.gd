@@ -116,6 +116,14 @@ var _cp: Dictionary = {}                # a charge planted in place (on_charge_p
 var _sh_w: float = 0.0                 # the brawl's held charged chamber: how much of it is drawn
 var _sh_ks: String = ""                # ... and its key set
 var _rl: Dictionary = {}                # a brawl blow as the strike layer last drew it (and whether it has landed): if the exchange ends under it, its contact is still drawn
+const SPARK_Y: float = 34.0              # a blow's spark is spawned this far above his feet (sim/core/damage.gd): where the rising strike's hand is on the hit
+const RISE_OVER: int = 4                  # ticks the rising strike takes from his middle to its full reach, once the hit's freeze is over
+const RISE_HOLD: int = 5                  # ... and ticks the reach is held before the return
+const ENDER_RISE: Dictionary = {"protagonist": "sn.ender_p", "antihero": "sn.ender_r"}   # a launcher's arm blow as it ends the brawl (a sequence: the hit, then carried up)
+const ENDER_KICK: Dictionary = {"protagonist": "pu.su_ball_heave", "antihero": "ru.su_knee"}   # ... and its leg blow (a key set that already reads as a rising strike)
+var _ci_back: bool = false              # ... and the body is set back for it rather than the limb folded (not the charged stick's, whose look is brawl-aim's)
+var _ci_at_spark: bool = false          # ... and the hit is aimed at the blow's spark, not at a region of him (`_ci_spark`: forward and up from this body, latched on the hit)
+var _ci_spark: Vector2 = Vector2.ZERO
 var _ci_landed: bool = false            # this tick's contact solve is for such a blow: the point he is hit at is latched, as a styled blow's held beat is
 var _str_w: float = 0.0                # the beam struggle's dig-in: how far he is being pushed back (0 to 1), eased
 var _str_lead: float = 0.0             # ... and how far he is winning (0 to 1)
@@ -2934,6 +2942,8 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	_ci_wb = 0.0
 	_ci_out = false
 	_ci_landed = false
+	_ci_back = false
+	_ci_at_spark = false
 	_rushing = false
 	_contact_now = false
 	_tc_left = -1.0
@@ -3598,12 +3608,13 @@ func _exchange_layers(S: SimState, f, ex, T: float) -> void:
 	var dtc: float = tq2 - tc2
 	var blow_id: int = int(ex.n) * 64 + int(strikes[best][1])
 	var charged_l: bool = int(bargs.get("stickL", 0)) > 0
-	if RenderAnim.brawl_charge and charged_l:
-		# a charged stick blow, let go: what is needed to finish drawing it, and whether this frame already showed its contact
+	if (RenderAnim.brawl_charge and charged_l) or (RenderAnim.ender_contact and bool(strikes[best][2].get("brawl", false)) and (bool(bargs.get("launcher", false)) or RenderAnim.ender_heavy)):
+		# a brawl blow (a charged stick's let-go, or a launcher, and with ender_heavy any blow that may end the brawl as it lands): what is needed to finish drawing it, and whether this frame already showed its contact
 		var seen_contact: bool = dtc >= 0.0 or (not _rl.is_empty() and int(_rl.id) == blow_id and bool(_rl.drawn))
 		var hit_at: int = int(_rl.hit) if not _rl.is_empty() and int(_rl.id) == blow_id else -1
 		_rl = {"id": blow_id, "ks": ksid, "side": side, "tc": tc2, "H": H, "F": F, "R": R, "over": float(prof.get("overshoot", 0.1)) * (0.6 + 0.8 * bw2), "drawn": seen_contact, "hit": hit_at, "tick": S.tick,
 			"charged": charged_l, "limb": String(ks.get("limb", "hand_r")), "limb2": String(ks.get("limb2", "")), "target": String(ks.get("target", "chest")) if RenderAnim.force_target == "" else RenderAnim.force_target,
+			"launcher": bool(bargs.get("launcher", false)), "aim": int(bargs.get("aim", 0)),
 			"step": float(ks.get("step_max", -1.0)), "step_k": float(mrule.get("step", 1.0)), "ci_end": float(ks.get("ci_end", -1.0)), "opp": S.fighters.find(ex.D if role == "A" else ex.A), "dmg": float(strikes[best][2].get("dmg", 0.0))}
 	if _seen_tc != blow_id:
 		# a blow the sim announced fewer than 4 ticks ahead cannot be wound up (the pose pops to its contact key)
@@ -4095,12 +4106,14 @@ func on_landed(tick: int) -> void:
 		_rl.hit = tick
 
 
-## A charged stick release that sends the rival ends the brawl on the tick it lands: the exchange is gone before the strike layer has drawn the contact key
+## A blow that sends or knocks the rival away ends the brawl on the tick it lands (a launcher; a charged stick release; a charged heavy, drawn only with ender_heavy): the exchange is gone before the strike layer has drawn the contact key
 ## even once, so the body stood a tick short of it through the hit-stop and eased back. When that happens to a blow that landed, its contact is drawn from the damage tick, then its follow-through and its
 ## return, with the strike's own timings, as the strike layer would have, and the contact solve puts the striking limb on him where he was hit.
 func _landed_layer(S: SimState, f, T: float) -> void:
 	var st: String = f.state
-	if not RenderAnim.brawl_charge or bool(_rl.drawn) or int(_rl.hit) < 0 or st == "launched" or st == "down" or st == "dropped" or f.rush != null or not AnimData.keysets.has(String(_rl.ks)):
+	var wanted: bool = RenderAnim.ender_contact or (RenderAnim.brawl_charge and bool(_rl.charged))
+	# `tc`: the blow has to have been due. A hit of the blow before can mark the next one's wind-up, which has not landed
+	if not wanted or bool(_rl.drawn) or int(_rl.hit) < 0 or float(_rl.tc) > T + 2.0 * DT or st == "launched" or st == "down" or st == "dropped" or f.rush != null or not AnimData.keysets.has(String(_rl.ks)):
 		_rl = {}
 		return
 	var dtc: float = maxf(T - float(_rl.tc), 0.0)
@@ -4111,8 +4124,49 @@ func _landed_layer(S: SimState, f, T: float) -> void:
 		_rl = {}
 		return
 	var ks: Dictionary = AnimData.keysets[String(_rl.ks)]
-	var pk: AnimPose = AnimData.pose(String(ks["keys"][1]["pose"]), bool(_rl.side))
-	var pf: AnimPose = AnimData.pose(String(ks["keys"][2]["pose"]), bool(_rl.side))
+	var pk_id: String = String(ks["keys"][1]["pose"])
+	var pf_id: String = String(ks["keys"][2]["pose"])
+	var side_now: bool = bool(_rl.side)
+	var limb_now: String = String(_rl.limb)
+	var limb2_now: String = String(_rl.limb2)
+	var target_now: String = String(_rl.target)
+	var rise: bool = false       # the rising strike: its hand is solved onto him on the hit and let go as the arm carries on up
+	var drawn_launcher: bool = false   # the hit is drawn for a launcher (rising strike, kick or knee): its striking part is aimed at the spark
+	var reach_him: float = 1.0
+	# a launcher that ends the brawl reads as a rising strike landing, whatever piece was thrown (aimed down it keeps its own)
+	if RenderAnim.ender_contact and bool(_rl.launcher) and not bool(_rl.charged) and int(_rl.aim) != 3:
+		drawn_launcher = true
+		var kind: String = limb_now.get_slice("_", 0)
+		if kind == "foot":
+			var kid: String = String(ENDER_KICK.get(pair_key, ""))
+			if AnimData.keysets.has(kid):
+				var kk: Dictionary = AnimData.keysets[kid]
+				pk_id = String(kk["keys"][1]["pose"])
+				pf_id = String(kk["keys"][2]["pose"])
+				limb_now = String(kk.get("limb", "foot_r"))
+				limb2_now = ""
+				target_now = String(kk.get("target", "gut"))
+		elif kind != "knee":
+			var sid: String = String(ENDER_RISE.get(pair_key, ""))
+			if AnimData.entries.has(sid):
+				pk_id = String(AnimData.entries[sid].phases[0].pose)
+				pf_id = String(AnimData.entries[sid].phases[1].pose)
+				side_now = vface < 0.0   # the striking arm on the camera's side whichever way he faces: the hit frame is held, and a far arm is hidden by the two bodies
+				limb_now = "hand_r"
+				limb2_now = ""
+				target_now = "gut"   # the blow's spark is at his waist (SimDamage): the hand starts the rise there
+				rise = true
+	# what is drawn, for the checks: the striking part with its side, and the region it is for
+	_rl["shown"] = limb_now.substr(0, limb_now.length() - 1) + ("l" if limb_now.ends_with("r") else "r") if side_now and limb_now.contains("_") else limb_now
+	_rl["shown_target"] = target_now
+	_rl["rise"] = rise
+	if rise:
+		Fw = maxf(Fw, float(RISE_OVER + RISE_HOLD) * DT)
+		if dtc >= Fw + R:
+			_rl = {}
+			return
+	var pk: AnimPose = AnimData.pose(pk_id, side_now)
+	var pf: AnimPose = AnimData.pose(pf_id, side_now)
 	var base_q: Array[Quaternion] = q.duplicate()
 	var base_h: Vector3 = hips
 	var base_c: Vector2 = curl
@@ -4120,6 +4174,14 @@ func _landed_layer(S: SimState, f, T: float) -> void:
 		_set_pose(pk)
 		var u: float = clampf((dtc - H) / maxf(Fw - H, DT), 0.0, 1.0)
 		var w3: float = _ease_out_back(u, float(_rl.over))
+		if rise:
+			if not _rl.has("t_hit"):
+				_rl["t_hit"] = T
+			if not _rl.has("go") and T > float(_rl.t_hit) + 0.0001:
+				_rl["go"] = S.tick
+			u = clampf(float(S.tick - int(_rl.go) + 1) / float(RISE_OVER), 0.0, 1.0) if _rl.has("go") else 0.0
+			w3 = u * u * (3.0 - 2.0 * u)
+			reach_him = 1.0 - w3   # the hand leaves the spark as it goes up
 		AnimPose.mix(q, pf.q, w3)
 		hips = pk.hips.lerp(pf.hips, w3)
 		curl = pk.curl.lerp(pf.curl, w3)
@@ -4138,18 +4200,24 @@ func _landed_layer(S: SimState, f, T: float) -> void:
 		if float(_rl.ci_end) >= 0.0:
 			cw = 1.0 - smoothstep(H, maxf(H + DT, float(_rl.ci_end) * DT), dtc)
 		if cw > 0.001:
-			_ci_w = cw
+			_ci_w = cw * reach_him
 			_ci_wb = cw
-			_ci_limb = String(_rl.limb)
-			_ci_limb2 = String(_rl.limb2)
-			_ci_target = String(_rl.target)
-			_ci_side = bool(_rl.side)
+			_ci_limb = limb_now
+			_ci_limb2 = limb2_now
+			_ci_target = target_now
+			_ci_side = side_now
 			_ci_step = float(_rl.step)
 			_ci_step_k = float(_rl.step_k)
 			_ci_opp = S.fighters[int(_rl.opp)]
 			_ci_tc = float(_rl.tc)
 			_ci_dmg = float(_rl.dmg)
 			_ci_landed = true
+			_ci_back = not bool(_rl.charged)
+			if drawn_launcher:
+				if not _rl.has("spark"):
+					_rl["spark"] = Vector2(SimWrap.sdx(f.x, _ci_opp.x) * vface, (_ci_opp.y - f.y) + SPARK_Y)
+				_ci_at_spark = true
+				_ci_spark = _rl.spark
 	debug["landed_draws"] = int(debug.get("landed_draws", 0)) + 1
 
 
@@ -4691,6 +4759,9 @@ func _contact_ik(S: SimState, f) -> void:
 		_contact_one(S, f, _ci_limb2, true)
 
 
+const LANDED_BACK: float = 40.0         # the furthest the body is set back for such a blow (model units)
+
+
 ## One striking limb onto the defender. A second limb of the same blow (second = true) reaches from where the first left the body:
 ## the hips' lunge is already in the pose and the step-in in `_step_x`, so it only asks for what is still missing.
 func _contact_one(S: SimState, f, base_limb: String, second: bool) -> void:
@@ -4736,6 +4807,8 @@ func _contact_one(S: SimState, f, base_limb: String, second: bool) -> void:
 				my = _ci_latch[li].y
 	var surf: float = float(AnimData.sockets.get("regions", {}).get(_ci_target, {}).get("surface", 6.5))
 	var tgt := Vector3(mx - surf - end_len - _smear_now(S.T) - _pr_dx - (_step_x if second else 0.0), my, float(sk.get("reach_z", 5.0)) * zs)
+	if _ci_at_spark and not second:
+		tgt = Vector3(_ci_spark.x - end_len, _ci_spark.y, tgt.z)
 	var ix: Dictionary = AnimRig.index
 	var a: int
 	var b: int
@@ -4785,6 +4858,17 @@ func _contact_one(S: SimState, f, base_limb: String, second: bool) -> void:
 		if back > 0.0:
 			step = -back * _ci_wb
 			debug["retreats"] = int(debug.get("retreats", 0)) + 1
+	# a blow that has ended the brawl is landed from closer than its key was drawn for: the limb is not folded back to reach him, the body is set back until the limb as drawn ends on him
+	if _ci_landed and _ci_back and not second:
+		var over: float = (_strike_tip(sk, a, b, c).x if aim else gp[c].x) - tgt.x
+		if over > 0.0:
+			# ... but never so far back that the limb no longer reaches him (a hook's tip lies past a target it comes round to)
+			if _ci_w > 0.001:
+				var d5: Vector3 = tgt - gp[a]
+				var off2: float = d5.y * d5.y + d5.z * d5.z
+				over = minf(over, maxf(sqrt(reach * reach - off2) - d5.x - 1.0, 0.0)) if off2 < reach * reach else 0.0
+			lunge = 0.0
+			step = -minf(over, LANDED_BACK) * _ci_wb
 	_step_x = (_step_x + step) if second else step
 	var ik_t: Vector3 = tgt - Vector3(lunge + step + _pr_carry, 0.0, 0.0)   # the body drives on by the carry: the hand, held where it landed, is that much nearer the shoulder; the lunge was judged without it
 	var qa0: Quaternion = q[a]

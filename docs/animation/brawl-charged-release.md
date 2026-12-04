@@ -28,6 +28,43 @@ While the right stick is held in a brawl the beat on screen is the **quick** pie
 
 The contact drawn after the exchange has ended was the pose as authored, so on the toward blow the hand sat high, by the rival's head. It now goes through the same contact solve as a strike in an exchange, with the point **latched where he was hit** (he is sent from there). Row `_test_brawl_enders`: the striking hand is 1 unit from him on the damage tick (21 to 22 without it). `--no-brawl-aim` turns it off.
 
+## 4. The other brawl enders have the same cut-off
+
+In 24 computer matches (one minute each), 22 hits ended a brawl: **19 never drew their contact** (16 launchers, 3 charged heavies; the other 3 had no blow of the attacker's on screen). The sim ends the exchange on the contact tick itself, so the strike layer stops one tick short every time.
+
+### Launchers (`--no-ender-contact` to turn off)
+
+A launcher that ends the brawl is drawn as a **rising strike in two beats**, whatever piece was thrown:
+
+| Beat | When | What |
+| :--- | :--- | :--- |
+| the hit | the damage tick, held through the freeze (about 7 ticks in the game) | the striking part is **in the blow's spark**, which the sim spawns 34 units above his feet (his waist) |
+| the follow-through | 4 real ticks from the first tick the clock moves again, then held | the arm carries on up past his chest and chin to the overhead reach; the hand lets go of the spark as it goes |
+
+The rise counts **real ticks**: the launch's slow motion makes the game clock take many times as long, and on that clock the arm was still forward when the camera had left.
+
+| The piece's limb | What is drawn |
+| :--- | :--- |
+| hand, elbow, head | the fighter's rising strike, `sn.ender_p` (open palm) or `sn.ender_r` (fist): `hit` is sunk low with the elbow under the hand, `up` the reach (one arm, both feet down, the hand not above 80) |
+| foot | Protagonist: `pu.su_ball_heave`'s rising kick. Anti-hero: `ru.su_knee`'s knee; both aimed at the spark |
+| knee | its own, aimed at the spark |
+
+Aimed **down** (stick quarter 3) it keeps its own key.
+
+**Why not redraw each piece:** there are 17 launcher pieces (8 and 9), most are in the charged heavy's pool too, and many are falls, hooks or turns by design. One ender drawing leaves every piece as it is everywhere else.
+
+**The folded arm** was mostly the aim: at the hit the fighters are much closer than the keys assume (the straight arm of `pu.su_blade_jaw` would end 34 units past his jaw), so the solve folded the limb back to reach him. For these landed blows the body is set back instead, as far as the limb still reaches (`LANDED_BACK`, 40 units at most).
+
+### Charged heavies: built, OFF (`--ender-heavy`)
+
+The same drawing, each with its own key. By eye over the 23: **8 clearly better** (`su_edge_step`, `su_blade_jaw`, `su_edge_unwind`, `su_palm_heave`, `su_ball_heave`; `su_ram`, `su_knee`, `su_fist_heave`), 5 about the same, **10 worse than today** (`su_drive`, `su_elbow_jaw`, `su_blade_fall`; `su_heel`, `su_plate`, `su_hook`, `su_elbow_heave`, `su_hammer`, `su_edge_legs`, `su_fist_unwind`): folded or bent over the rival, or standing off him. So they are left as today until their keys are redrawn.
+
+### Check
+
+`_test_brawl_enders`: staged launcher, full charge and stick for both fighters, and an arm launcher of each forced to the rising strike (the hand within 16 of the spark on the hit, 6 as built, and over his jaw afterwards, 11 and 13); the sim hash is the same on and off, no joint past a limit.
+
+Stills of every launcher and heavy, not in git: `docs/animation/private-img/brawl-enders/` (`launchers.png` and `launchers-fallback.png` at the hit, the `-plus11.png` pair after the rise, `rise.png` tick by tick; `heavies.png`, `heavies-fallback.png`). Not captured: a launcher aimed toward, away or down, and flying (these brawls stand).
+
 ## Measured (anim_check, `_test_brawl_charge`)
 
 Distance between the two hands as drawn and as the pose has them, in rig units; "was" is with `--no-brawl-charge`.
@@ -52,4 +89,4 @@ The check also holds that the hold and the hit are on the same side, and that th
 
 ## Not measured
 
-Stage 3, a release that has to close a gap (more lead), the away direction, up in the check (it is only in the stills), and whether other blows that end a brawl on their damage tick are cut off the same way.
+Stage 3, a release that has to close a gap (more lead), the away direction, up in the check (it is only in the stills).

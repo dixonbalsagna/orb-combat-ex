@@ -82,6 +82,22 @@ export const sequences = {
       orig: 'the same, sunk further and wound tighter as the charge fills' },
   ] },
 
+  // ---- the launcher that ends a brawl (docs/animation/brawl-charged-release.md): an arm blow's hit is drawn as one rising strike from the ground, whatever arm piece was thrown. `hit` is the frame the blow
+  // lands and the freeze holds: sunk low, the hand coming up into his middle, where the spark is. `up` is the follow-through: the legs drive and the arm carries on up and through. One arm up and the other
+  // low in guard, both feet down (no leap), the hand not above 80
+  ender_p: { dur: 24, phases: [
+    { id: 'hit', ticks: 6, sketch: { family: 'upright_lunge', lean: 12, hip_twist: 10, hips: [14, -15, 0], spine: { lean: 4, twist: 18 }, head: { pitch: -16 }, hand_r: [37, 43, 8], pole_hand_r: [-2, -16, 6], hand_l: [22, 46, -10], foot_r: [-13, 2.5, 10], foot_l: [25, 2.5, -8], ...OPEN },
+      orig: 'sunk over both feet with the open palm coming up from under into the other middle, the elbow low, the eyes already going up' },
+    { id: 'up', sketch: { family: 'upright_lunge', lean: -4, hip_twist: 10, hips: [12, -5, 0], spine: { lean: -6, twist: 20 }, head: { pitch: -12 }, hand_r: [35, 76, 8], pole_hand_r: [2, -14, 6], hand_l: [20, 50, -10], foot_r: [-10, 5, 10], foot_l: [24, 2.5, -8], ...OPEN },
+      orig: 'driving up off both feet: the open palm gone up and through on a straight rising line, the other hand low in guard, the rear heel off the ground' },
+  ] },
+  ender_r: { dur: 24, phases: [
+    { id: 'hit', ticks: 6, sketch: { family: 'upright_lunge', lean: 18, hip_twist: 14, hips: [14, -17, 0], spine: { lean: 6, twist: 30 }, head: { pitch: -12 }, hand_r: [37, 42, 9], pole_hand_r: [0, -18, 6], hand_l: [18, 48, -10], foot_r: [-18, 2.5, 11], foot_l: [25, 2.5, -8], ...FIST },
+      orig: 'dropped low and tight with the fist coming up from under into the other middle, the elbow below it, the other fist close' },
+    { id: 'up', sketch: { family: 'upright_lunge', lean: 4, hip_twist: 16, hips: [12, -6, 0], spine: { lean: -4, twist: 40 }, head: { pitch: -16 }, hand_r: [39, 80, 9], pole_hand_r: [4, -18, 6], hand_l: [13, 48, -11], foot_r: [-14, 4, 11], foot_l: [24, 2.5, -8], ...FIST },
+      orig: 'the fist carried on up and through, the legs straightening under it, the other fist low and back' },
+  ] },
+
   // ---- the charge held where he stands: the taunting set, deepening into the coil
   charge_p: { dur: 40, phases: [
     { id: 'set', ticks: 14, sketch: { family: 'upright', lean: -6, hips: [-3, -6, 0], spine: { lean: -4, twist: 18 }, head: { pitch: -8, yaw: -6, roll: 12 }, hand_r: [-4, 57, 17], pole_hand_r: [-8, -6, 12], hand_l: [15, 59, -5], foot_r: [-15, 2.5, 11], foot_l: [13, 2.5, -8], ...OPEN },
