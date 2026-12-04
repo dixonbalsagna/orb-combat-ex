@@ -882,7 +882,6 @@
           "b": 0.2
         },
         "kiReserve": 20,
-        "brawlGuardSec": 1.0,
         "paths": [
           1,
           1,

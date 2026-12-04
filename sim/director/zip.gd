@@ -1545,7 +1545,10 @@ static func _nextLink(S: SimState, f) -> int:
 
 
 ## The computer in a brawl, about to press a blow (DirBrawl._aiPress): a flight strike in its place when it's losing the run (any path) or
-## the rival has guarded for ai.brawlGuardSec (the line or an arc gets round a guard), at its share. Its line must be free.
+## Game Design 2026-12-03 (rulings-2026-12-03.md): only when it's losing a real run, the rival at least ai.json brawlExit.losingRun
+## points ahead of it, and not before brawlExit.minSec of the brawl but on its own brink (DirBrawl.aiMayLeave); the rival's guard no
+## longer sends it out (it was 4.6 a minute of Easy's brawl ends, most under 5 s, and one landed blow made it 'losing'). At its share.
+## Its line must be free.
 static func aiBrawl(S: SimState, f, i: SimIntent, st: int) -> bool:
 	if not fsOn() or f.ai == null or (st & 4) != 0:
 		return false
@@ -1553,12 +1556,12 @@ static func aiBrawl(S: SimState, f, i: SimIntent, st: int) -> bool:
 	if not DirBrawl.isBrawl(ex) or ex.branch != "" or DirBrawl.quiet(ex) or not DirBrawl._free(S, f):
 		return false
 	var o = DirBrawl.rivalOf(S, f)
-	var guardT: int = int(float(fsCfg().get("ai", {}).get("brawlGuardSec", 1.0)) * DirData.TICKS_PER_SEC)
-	var guarded: bool = o.act.guardSince >= 0 and S.tick - o.act.guardSince >= guardT if o.act.v2 else (o.stance == 1.0 and DirInterrupt.gi(o, DirInterrupt.GUARDED) >= 2)
-	var losing: bool = DirBrawl._g(o, DirBrawl.RUN) > DirBrawl._g(f, DirBrawl.RUN)
-	if not guarded and not losing:
+	if not DirBrawl.aiMayLeave(S, ex, f):
 		return false
-	return _aiFly(S, f, o, i, -1, "fs.ai.brawl", S.tick * 2 + S.fighters.find(f), [LINE_P, OVER_P, UNDER_P] if guarded else [])
+	var run: int = int(roundf(float(DirAI.skill().brawlExit.losingRun) * float(DirBrawl.RUN_U)))
+	if DirBrawl._g(o, DirBrawl.RUN) - DirBrawl._g(f, DirBrawl.RUN) < run:
+		return false
+	return _aiFly(S, f, o, i, -1, "fs.ai.brawl", S.tick * 2 + S.fighters.find(f), [])
 
 
 ## The computer wants out of a brawl (DirBrawl._aiPart): the parting shot in place of the walk, at its share. One draw a decision.

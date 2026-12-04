@@ -3629,13 +3629,20 @@ static func _aiNudge(S: SimState, ex, f, attack: bool) -> void:
 static func _aiPart(S: SimState, ex, f, o, bl: Dictionary) -> bool:
 	var p: int = _g(f, AI_PART)
 	var offered: bool = o.stunTicks <= 0 and _away(ex, o, f)
-	if p == 0 and offered and _g(f, LINE) == 0:   # it weighs when it has no blow of its own on the way
+	if p == 0 and offered and _g(f, LINE) == 0 and aiMayLeave(S, ex, f):   # it weighs when it has no blow of its own on the way
 		var yes: bool = SimRng.keyed(int(S.game.seed), "brawl.walk", S.tick * 2 + (0 if f == ex.A else 1)) < float(bl.get("walkOut", 0.0))
 		p = S.tick + 2 * int(cfg().partTicks) if yes else -1
 	elif p > 0 and (S.tick > p or not offered):
 		p = -1   # it didn't come off: back to the fight
 	_s(f, AI_PART, p)
 	return p > 0
+
+
+## May the computer f leave this brawl now (Game Design 2026-12-03, rulings-2026-12-03.md): not before ai.json brawlExit.minSec of
+## it (the exchange's own clock), every exit alike (the walk, the parting shot, a flight strike out), but on its own brink. The flee
+## rules' escape and being sent don't come this way. Pure.
+static func aiMayLeave(S: SimState, ex, f) -> bool:
+	return f.brink or ex.t >= float(DirAI.skill().brawlExit.minSec)
 
 
 ## True when a `sig` press of f's is B, the heavy (brawl-second-pass.md sections 2 and 5): no stance is held. With a

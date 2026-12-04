@@ -748,7 +748,7 @@ func _stances() -> void:
 ## the flight strike on that path.
 ## The computer's own (playable-build.md section 1, ruled 2026-11-07): one keyed draw a chance at its level's flightShare; buttons by ai.buttons
 ## (B among them), paths by ai.paths; a rival who's pressing doesn't stop it in the middle band; never a press it can't pay for with ai.kiReserve
-## kept back; from a brawl when the rival has guarded (the line or an arc) or it's losing the run; the parting shot when it wants out; a chain
+## kept back; from a brawl only when it's losing a real run, past brawlExit.minSec (Game Design 2026-12-03); the parting shot when it wants out; a chain
 ## link only with the next one and the reserve in hand.
 func _ai() -> void:
 	var S := _pair(6.0)
@@ -808,23 +808,41 @@ func _ai() -> void:
 	D = S.fighters[1]
 	D.ai = SimState.AiState.new()
 	S.tick += 100   # (a match old enough for a guard of 70 ticks)
+	# Game Design 2026-12-03 (rulings-2026-12-03.md): out of a brawl only when losing a real run (ai.json brawlExit.losingRun points), never
+	# on the rival's guard, and no computer exit before brawlExit.minSec of the brawl (its exchange's clock) but on its own brink.
+	var bx = DirBrawl.exOf(S)
+	var minSec: float = float(DirAI.skill().brawlExit.minSec)
+	var runPts: float = float(DirAI.skill().brawlExit.losingRun)
+	bx.t = minSec + 1.0   # a brawl past its minimum
+	DirBrawl._s(A, DirBrawl.RUN, 0)
+	DirBrawl._s(D, DirBrawl.RUN, 0)
 	A.act.guardSince = S.tick - 70
 	A.input.guard = true
 	A.stance = 1.0
-	var i5 := SimIntent.new()
-	var g: bool = DirZip.aiBrawl(S, D, i5, 0)
-	var gp: String = DirZip.PATHS[DirZip._g(D, DirZip.AI_EXIT) - 1] if g else "-"
+	var g: bool = DirZip.aiBrawl(S, D, SimIntent.new(), 0)
 	A.act.guardSince = -1
+	A.input.guard = false
 	A.stance = 0.0
+	DirBrawl._s(A, DirBrawl.RUN, DirBrawl.RUN_U)   # one landed blow ahead: not a run
+	var one: bool = DirZip.aiBrawl(S, D, SimIntent.new(), 0)
+	DirBrawl._s(A, DirBrawl.RUN, int(roundf(runPts * float(DirBrawl.RUN_U))))   # a run of losingRun points
+	var run: bool = DirZip.aiBrawl(S, D, SimIntent.new(), 0)
+	bx.t = minSec - 1.0
+	var early: bool = DirZip.aiBrawl(S, D, SimIntent.new(), 0)
+	var leaveEarly: bool = DirBrawl.aiMayLeave(S, bx, D)
+	D.brink = true
+	var brinkOut: bool = DirZip.aiBrawl(S, D, SimIntent.new(), 0)
+	D.brink = false
+	bx.t = minSec + 1.0
+	var leaveLate: bool = DirBrawl.aiMayLeave(S, bx, D)
 	DirBrawl._s(A, DirBrawl.RUN, 0)
-	DirBrawl._s(D, DirBrawl.RUN, 0)
-	var i6 := SimIntent.new()
-	var calm: bool = not DirZip.aiBrawl(S, D, i6, 0)
+	var calm: bool = not DirZip.aiBrawl(S, D, SimIntent.new(), 0)
 	var i7 := SimIntent.new()
 	var out: bool = DirZip.aiOut(S, D, i7, S.tick)
 	var op: String = DirZip.PATHS[DirZip._g(D, DirZip.AI_EXIT) - 1] if out else "-"
-	print("      from a brawl: round a guard %s (%s); with no reason %s; wanting out %s (%s)" % [str(g), gp, str(not calm), str(out), op])
-	_expect(bool(r[1]) and g and ["line", "over", "under"].has(gp) and calm and out and op == "parting", "from a brawl: round a guard of a second the line or an arc, nothing with no reason, and the parting shot when it wants out")
+	print("      from a brawl: the rival guarding %s; one blow down %s; a run of %.0f down %s; the same before %.1f s %s, on its own brink %s; with no reason %s; wanting out %s (%s)" % [str(g), str(one), runPts, str(run), minSec, str(early), str(brinkOut), str(not calm), str(out), op])
+	_expect(bool(r[1]) and not g and not one and run and not early and brinkOut and calm, "from a brawl (Game Design 2026-12-03): the rival's guard no longer sends it out, nor one landed blow; a run of %.0f points does past %.1f s of the brawl, and before that only on its own brink; nothing with no reason" % [runPts, minSec])
+	_expect(not leaveEarly and leaveLate and out and op == "parting", "... no computer exit before %.1f s of a brawl (the walk and the parting shot read DirBrawl.aiMayLeave); the parting shot when it wants out" % minSec)
 	SimCore.dispose(S)
 	# a chain link only with the next link and the reserve in hand
 	var ch: Array = []
