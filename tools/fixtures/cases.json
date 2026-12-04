@@ -22266,6 +22266,108 @@
       "expect": null
     },
     {
+      "id": "director-interrupts-escape-carry-ok",
+      "schema": "director-interrupts.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/interrupts.json",
+          "set": {
+            "/bands/escapeCarry": {
+              "ticks": 30,
+              "_note": "a comment"
+            }
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "director-interrupts-escape-carry-off-ok",
+      "schema": "director-interrupts.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/interrupts.json",
+          "set": {
+            "/bands/escapeCarry": {
+              "ticks": 0
+            }
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "director-interrupts-escape-carry-no-ticks",
+      "schema": "director-interrupts.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/interrupts.json",
+          "set": {
+            "/bands/escapeCarry": {}
+          }
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/bands/escapeCarry"
+      }
+    },
+    {
+      "id": "director-interrupts-escape-carry-negative",
+      "schema": "director-interrupts.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/interrupts.json",
+          "set": {
+            "/bands/escapeCarry": {
+              "ticks": -1
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/bands/escapeCarry/ticks"
+      }
+    },
+    {
+      "id": "director-interrupts-escape-carry-fraction",
+      "schema": "director-interrupts.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/interrupts.json",
+          "set": {
+            "/bands/escapeCarry": {
+              "ticks": 1.5
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/bands/escapeCarry/ticks"
+      }
+    },
+    {
+      "id": "director-interrupts-escape-carry-misspelt",
+      "schema": "director-interrupts.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/interrupts.json",
+          "set": {
+            "/bands/escapeCarry": {
+              "ticks": 30,
+              "tick": 1
+            }
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/bands/escapeCarry/tick"
+      }
+    },
+    {
       "id": "director-interrupts-schema-version",
       "schema": "director-interrupts.schema.json",
       "mutate": [
