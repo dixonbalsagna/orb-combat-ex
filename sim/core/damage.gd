@@ -3,6 +3,7 @@ class_name SimDamage
 ## (ignoreStance, big, stop, shake, kb, noParry); a missing key reads as JS undefined.
 
 const STANCE_MUL: Array = [1.12, 0.38, 1.0, 1.25]
+const SPARK_UP: float = 34.0   # a hit's spark is spawned this far above the struck fighter's feet; the render reads it to put a launcher's hand in the spark
 ## D1b: the meters' damage effects (menace's damage_mul, anguish's comeback and composure) are A.md, and the tier's
 ## damage step is A.ld (data/fighters/<id>/meters.json and ladder.json).
 
@@ -95,7 +96,7 @@ static func hit(S: SimState, ex, A, D, dmg: float, o = null) -> float:
 	A.ki = SimMathx.jmin(100.0, A.ki + dd * 0.04)
 	D.power = SimMathx.jmin(100.0, D.power + dd * D.ld.taken)   # ladder.json takenPerDamage, dealtPerDamage: a hit feeds both ladders
 	A.power = SimMathx.jmin(100.0, A.power + dd * A.ld.dealt)
-	SimFx.spark(S, D.x, D.y + 34.0, 18 if o.get("big", false) else 9, "#fff3c0", 600.0, D.z)
+	SimFx.spark(S, D.x, D.y + SPARK_UP, 18 if o.get("big", false) else 9, "#fff3c0", 600.0, D.z)
 	SimClock.hold(S, SimHitstop.forHit(S, o, jor(o.get("stop", 0.0), 0.05)) if S.hitstopOn else (SimHitstop.cutPassed(S, o, jor(o.get("stop", 0.0), 0.05), ex.kind if ex != null else "") if S.hsAny else jor(o.get("stop", 0.0), 0.05)), A, D)   # hit-stop by weight: the table's for o.weight
 	SimFx.shake(S, jor(o.get("shake", 0.0), 6.0), D.x, D.z)
 	var fam: String = SimWounds.family(ex, D, o, dStance)
