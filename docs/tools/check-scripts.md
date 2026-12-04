@@ -1,11 +1,11 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-04)
 
-337 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **255 run in CI**, 24 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+338 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **256 run in CI**, 24 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | audio/tools | 20 | 18 | 1 | 1 | 0 |
-| net/tools | 12 | 12 | 0 | 0 | 0 |
+| net/tools | 13 | 13 | 0 | 0 | 0 |
 | render/anim/tools | 5 | 1 | 1 | 1 | 2 |
 | render/camera/tests | 18 | 18 | 0 | 0 | 0 |
 | render/tools | 29 | 5 | 19 | 0 | 5 |
@@ -48,6 +48,7 @@
 | net/tools/desync_check.gd | CI + gate |  |
 | net/tools/discovery_check.gd | CI + gate |  |
 | net/tools/enet_check.gd | CI + gate |  |
+| net/tools/lan_cards_check.gd | CI |  |
 | net/tools/lan_check.gd | CI |  |
 | net/tools/rollback_check.gd | CI + gate |  |
 | net/tools/spectator_check.gd | CI + gate |  |
