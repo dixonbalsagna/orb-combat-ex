@@ -574,7 +574,7 @@ static func _bBaseKeyed(S: SimState) -> void:
 ## changes which buildings the index holds, so the walk starts over from the pair whenever the line is laid again (_serial), and another field, level, set of records or state
 ## starts it over too. The value is what _bSplit would compute: not state.
 static func _baseStep(S: SimState) -> void:
-	if S.bIdx.size() != WorldStructures.BUCKETS or S.fighters.size() < 2:
+	if S.bIdx.size() != WorldStructures.BUCKETS or S.fighters.is_empty():
 		return
 	_fresh(S)
 	_bBaseKeyed(S)
@@ -582,7 +582,16 @@ static func _baseStep(S: SimState) -> void:
 		_bwRs = _rs
 		_bwSid = S.get_instance_id()
 		_bwSer = _serial
-		var mid: float = SimWrap.wrap(S.fighters[0].x + 0.5 * SimWrap.sdx(S.fighters[0].x, S.fighters[1].x))
+		var mid: float = 0.0   # the fighters' middle: the first's x, moved by the mean of every fighter's way from it (two: halfway between them)
+		var way: float = 0.0
+		var nf: int = 0
+		for f in S.fighters:
+			if nf == 0:
+				mid = f.x
+			else:
+				way += SimWrap.sdx(mid, f.x)
+			nf += 1
+		mid = SimWrap.wrap(mid + way / float(nf))
 		_bwK0 = mini(int(mid / (SimConst.W / 128.0)), WorldStructures.BUCKETS - 1)
 		_bwJ = 0
 		_bwI = 0
