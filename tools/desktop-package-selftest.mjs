@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { scanRoutes } from './site-routes.mjs';
 import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
-import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE } from './desktop-package.mjs';
+import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE } from './desktop-package.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -98,7 +98,7 @@ try {
     check('lock: the command locks an export without .git', ok.status === 0 && /"lock_reduce_flashing": true/.test(feat(plain)), ok.stderr);
     // the EP's case: an export that runs its OWN copy of the script on itself (its tools folder is in it)
     const own = mkTree(false); mkdirSync(join(own, 'tools'), { recursive: true });
-    for (const n of ['desktop-package.mjs', 'site-routes.mjs', 'third-party.mjs']) writeFileSync(join(own, 'tools', n), readFileSync(join(here, n)));
+    for (const n of ['desktop-package.mjs', 'site-routes.mjs', 'site-name-scan.mjs', 'third-party.mjs']) writeFileSync(join(own, 'tools', n), readFileSync(join(here, n)));
     const self = spawnSync(process.execPath, [join(own, 'tools', 'desktop-package.mjs'), 'lock', '--root', own], { encoding: 'utf8', env });
     check('lock: an export running its own copy of the script on itself is a scratch tree, not refused', self.status === 0 && /"lock_reduce_flashing": true/.test(feat(own)), self.stderr);
   }
@@ -145,11 +145,22 @@ try {
     if (over.info !== null) writeFileSync(join(dir, 'build_info.json'), JSON.stringify(over.info ?? info));
     for (const f of over.files ?? []) { mkdirSync(join(dir, f, '..'), { recursive: true }); writeFileSync(join(dir, f), 'x'); }   // files a mutation adds (the manifest rows)
   };
+  // a real pack (format 4, as Godot 4.7 writes it): the header, the files' bytes, then the list of paths
+  const makePck = (paths, data) => {
+    const u32 = (v) => { const b = Buffer.alloc(4); b.writeUInt32LE(v); return b; };
+    const header = Buffer.alloc(112);
+    header.write('GDPC', 0, 'latin1'); header.writeUInt32LE(4, 4); header.writeUInt32LE(4, 8); header.writeUInt32LE(7, 12); header.writeUInt32LE(2, 16); header.writeUInt32LE(2, 20);
+    header.writeBigUInt64LE(112n, 24); header.writeBigUInt64LE(BigInt(112 + data.length), 32);
+    const entry = (p) => { const name = Buffer.alloc(Math.ceil((Buffer.byteLength(p) + 1) / 4) * 4); name.write(p); return Buffer.concat([u32(name.length), name, Buffer.alloc(36)]); };
+    return Buffer.concat([header, data, u32(paths.length), ...paths.map(entry)]);
+  };
+  const sized = (pack) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(pack.length)); return b; };
   const winLike = (platform, over = {}) => {
     const dir = join(tmp, `pkg-${platform}-${Math.random().toString(36).slice(2)}`);
     writeCommon(dir, platform, over);
     const magic = platform === 'windows' ? Buffer.from('MZ') : Buffer.from([0x7f, 0x45, 0x4c, 0x46]);
-    const body = Buffer.concat([over.magic ?? magic, pad(20), lockText(over.lock ?? true, over.extra ?? "", over.noPaths !== true), pad(20), Buffer.from(over.footer ?? 'GDPC')]);
+    const pack = makePck(['ui/data/features.json', ...(over.packed ?? [])], Buffer.concat([lockText(over.lock ?? true, over.extra ?? "", over.noPaths !== true), pad(20)]));
+    const body = Buffer.concat([over.magic ?? magic, pad(20), pack, sized(pack), Buffer.from(over.footer ?? 'GDPC')]);
     if (over.noGame !== true) writeFileSync(join(dir, NAMES[platform]), body);
     if (platform === 'linux') try { chmodSync(join(dir, NAMES.linux), 0o755); } catch { /* windows */ }
     return dir;
@@ -162,7 +173,9 @@ try {
     writeFileSync(join(c, 'Info.plist'), over.plist ?? '<plist><dict><key>CFBundleIdentifier</key>\n<string>io.github.example.game</string><key>LSMinimumSystemVersionByArchitecture</key></dict></plist>');
     const fat = Buffer.alloc(8); fat.writeUInt32BE(0xcafebabe, 0); fat.writeUInt32BE(over.slices ?? 2, 4);
     if (over.noExe !== true) { writeFileSync(join(c, 'MacOS', 'Orb Combat EX'), Buffer.concat([over.fat ?? fat, pad(20)])); try { chmodSync(join(c, 'MacOS', 'Orb Combat EX'), 0o755); } catch { /* windows */ } }
-    if (over.noPck !== true) writeFileSync(join(c, 'Resources', 'Orb Combat EX.pck'), Buffer.concat([Buffer.from(over.pckMagic ?? 'GDPC'), pad(20), lockText(over.lock ?? true, over.extra ?? "", over.noPaths !== true)]));
+    const macPack = makePck(['ui/data/features.json', ...(over.packed ?? [])], Buffer.concat([pad(20), lockText(over.lock ?? true, over.extra ?? "", over.noPaths !== true)]));
+    macPack.write(over.pckMagic ?? 'GDPC', 0, 'latin1');
+    if (over.noPck !== true) writeFileSync(join(c, 'Resources', 'Orb Combat EX.pck'), macPack);
     if (over.noSig !== true) writeFileSync(join(c, '_CodeSignature', 'CodeResources'), 'x');
     return dir;
   };
@@ -228,6 +241,13 @@ try {
   check('macos: a pck that does not start with GDPC is found', has(V('macos', mac({ pckMagic: 'XXXX' })), /GDPC/));
   check('macos: an Info.plist with no bundle identifier is found', has(V('macos', mac({ plist: '<plist/>' })), /bundle identifier/));
   check('macos: a package with Reduce flashing not locked fails the locked check', has(V('macos', mac({ lock: false }), { locked: true }), /NOT locked on/));
+  // the project's records never ship (audit/ was found inside builds): the pack's own list is read
+  for (const p of ['windows', 'linux', 'macos']) {
+    const mk = (over) => (p === 'macos' ? mac(over) : winLike(p, over));
+    check(`${p}: a package whose pack holds a file under audit/ is refused, in either spelling of the path`, has(V(p, mk({ packed: ['audit/2026-11-07/evidence/claims-inventory.json'] })), /holds 1 file under audit\//) && has(V(p, mk({ packed: ['res://audit/report.md', 'res://Audit/x.txt'] })), /holds 2 files under audit\//));
+    check(`${p}: a pack with no such file is not refused for it, a folder only named like it too`, !has(V(p, mk({ packed: ['ui/audit/a.json', 'auditor/b.json', 'data/audit.json'] })), /under audit\//));
+  }
+  check('a program whose pack list cannot be read is refused, not read as clean', has(V('windows', (() => { const d = winLike('windows'); writeFileSync(join(d, NAMES.windows), Buffer.concat([Buffer.from('MZ'), pad(200), Buffer.from('GDPC')])); return d; })()), /pack list could not be read/) && (() => { try { packPaths(Buffer.alloc(200)); return false; } catch { return true; } })());
   check('a platform that does not exist, and a folder that does not exist, are errors', has(verifyDir('beos', tmp), /not one of/) && has(verifyDir('windows', join(tmp, 'nope')), /does not exist/));
   // Legal's RL-204 words and checks
   {
@@ -421,6 +441,12 @@ try {
       const lines = presetsOk.split(NL); let inPreset = false;
       const mutated = lines.map((l) => { if (/^name="/.test(l)) inPreset = l === `name="${name}"`; return inPreset && l.startsWith('exclude_filter="') ? l.replace('net/*, ', '').replace('net/*', '') : l; }).join(NL);
       return R({ presets: mutated }).some((m) => m.includes(`"${name}" preset does not exclude net/*`));
+    }));
+    check('routes: the four presets in the tree exclude audit/*, and each one that does not is found', ['Web', 'Windows Desktop', 'Linux', 'macOS'].every((name) => {
+      if (!presetsOf(realPresets).find((x) => x.name === name)?.exclude.includes('audit/*')) return false;
+      let inPreset = false;
+      const mutated = presetsOk.split(NL).map((l) => { if (/^name="/.test(l)) inPreset = l.trim() === `name="${name}"`; return inPreset && l.startsWith('exclude_filter="') ? l.replace(', audit/*', '') : l; }).join(NL);
+      return R({ presets: mutated }).some((m) => m.includes(`"${name}" preset does not exclude audit/*`));
     }));
     check('routes: no macOS preset is found', R({ presets: realPresets.split('[preset.2]')[0] }).some((m) => /no "macOS" preset/.test(m)));
     check('routes: the command exits 1 on the repository as it stands (features.json is unlocked in the repository; the workflow locks its own checkout) and says why', (() => { const r = spawnSync(process.execPath, [join(here, 'desktop-package.mjs'), 'routes', '--root', repo], { encoding: 'utf8' }); return r.status === 1 && /lock_reduce_flashing is not true/.test(r.stderr); })());

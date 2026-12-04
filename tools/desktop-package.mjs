@@ -24,6 +24,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSy
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanRoutes } from './site-routes.mjs';
+import { packFiles } from './site-name-scan.mjs';
 import { inProgram, inTree, loadSnippets, noticeProblems, noticeSection } from './third-party.mjs';
 
 const HERE = import.meta.dirname;
@@ -314,6 +315,23 @@ export function lanProblems(read, scripts) {
   return { allowed, problems };
 }
 
+// Folders that hold the project's records and never ship (the audit of 2026-11-07 was found inside builds on 2026-12-03: no preset excluded it): every preset excludes them, and a built pack holding one is refused.
+export const NEVER_PACKED = ['audit'];
+
+/** The paths in a built program's pack: the pack inside an exported program (the pack, its size in 8 bytes, "GDPC"), or a .pck's own bytes. Throws when the list cannot be read. */
+export function packPaths(bytes) {
+  let pack = bytes;
+  if (bytes.toString('latin1', 0, 4) !== 'GDPC') {
+    const n = bytes.length;
+    const size = n >= 12 && bytes.toString('latin1', n - 4) === 'GDPC' ? Number(bytes.readBigUInt64LE(n - 12)) : -1;
+    if (!(size >= 64) || size > n - 12) throw new Error('no pack where the program says one is');
+    pack = bytes.subarray(n - 12 - size, n - 12);
+  }
+  const paths = packFiles(pack).map((f) => f.path);
+  if (!paths.length) throw new Error('the pack lists no file');
+  return paths;
+}
+
 /** The presets of an export_presets.cfg text as { name, exclude: [globs] }. */
 export function presetsOf(text) {
   const out = [];
@@ -419,6 +437,11 @@ export function routeProblems(root, o = {}) {
     const p = presets.find((x) => x.name === name);
     if (!p) out.push(`export_presets.cfg has no "${name}" preset`);
     else if (!p.exclude.includes('net/*')) out.push(`export_presets.cfg: the "${name}" preset does not exclude net/* (online play stays out of the package: RL-204 condition 1)`);
+  }
+  //    and the records that never ship are excluded by every preset, the web one too
+  for (const name of ['Web', 'Windows Desktop', 'Linux', 'macOS']) {
+    const p = presets.find((x) => x.name === name);
+    for (const d of NEVER_PACKED) if (p && !p.exclude.includes(`${d}/*`)) out.push(`export_presets.cfg: the "${name}" preset does not exclude ${d}/* (those records never ship)`);
   }
   // 5b. the testers' package (path to Alpha 1 job 14): with o.testers true the flag must be on in this tree and the menu must hide every row testers cannot use; with false the flag must be off (Orb's own build shows every row)
   if (o.testers !== undefined) {
@@ -665,6 +688,15 @@ export function verifyDir(platform, dir, o = {}) {
     if (!b.includes('res://net/') && /"lan_play"\s*:\s*true/.test(b)) out.push('the package carries features.lan_play true and no network code: play over a network is off in every package without net/ (RL-374)');
     // RL-196's build-time fix: the capture hook is a feature of the measurement export only
     if (/"capture_hook"\s*:\s*true/.test(b)) out.push('the package carries features.capture_hook true: the capture hook (and window.__flashcap) would be attachable in it (RL-196)');
+  }
+  // the project's records are in no package: read from the pack's own file list
+  if (lockHolder) {
+    let paths = null;
+    try { paths = packPaths(readFileSync(lockHolder)); } catch (e) { out.push(`the package's pack list could not be read (${e.message}), so nothing proves that no file under ${NEVER_PACKED.join('/, ')}/ is in it`); }
+    for (const d of paths ? NEVER_PACKED : []) {
+      const rx = new RegExp(`^(res://)?${d}/`, 'i'), held = paths.filter((p) => rx.test(p));
+      if (held.length) out.push(`the package holds ${held.length} file${held.length === 1 ? '' : 's'} under ${d}/ (${held[0]}): those records never ship, and export_presets.cfg excludes ${d}/* in every preset`);
+    }
   }
   if (lockHolder && o.locked !== undefined) {
     const b = readFileSync(lockHolder).toString('latin1');
