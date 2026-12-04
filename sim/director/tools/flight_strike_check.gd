@@ -7,7 +7,8 @@ extends SceneTree
 ## - the take-back: 0 to 4 ticks after LT's press, LT held; the button first never; a paid dodge-cancel's energy and cooldown back;
 ##   no energy refuses with the knock and leaves LT's own move alone
 ## - chains: a press in the last ticks starts the next link with its tell halved, dearer and worth less; the third same path and
-##   button has its full tell; a press soon after the end links too
+##   button has its full tell; a press soon after the end links too; a link stopped by the rival's brawl opening on its start tick
+##   gets its ki back, one stopped a tick later doesn't
 ## - counters: a timed B and a charged stick strike stop it (the striker reels, never sent); a light doesn't; a guard blocks and the
 ##   path completes; a dodge is a miss that leaves him open
 ## - where each path ends; X's, Y's and B's results; the stances' LT lane steps aside; the computer picks paths; off, the zip as it was
@@ -30,6 +31,7 @@ func _init() -> void:
 	_refund()
 	_noKi()
 	_chain()
+	_chainBrawl()
 	_after()
 	_counter()
 	_thrown()
@@ -336,6 +338,52 @@ func _noKi() -> void:
 	var slip: bool = A.act.dodgeTick > 0
 	_expect(none and String(r.get("src", "")) == "ki" and String(r.get("text", "")) == "x" and slip, "no energy: press_refused ki in its source, where UI's word and the pad's knock read it (its text the button), nothing starts, and LT's slip carries on")
 	SimCore.dispose(S)
+
+
+## QA's regression sort, 2026-12-03 row 1: a chain's next link starts as the last ends, and the rival's brawl opens later on that
+## tick. late 0: the brawl opens on the link's start tick, so the link never has a tick of its own: stopped, its ki back. late 1:
+## a tick later, inside its tell: stopped, and its price kept as before. [the link's price, ki before it, ki after the stop, the end].
+func _chainBrawlRun(late: int) -> Array:
+	var S := _pair(6.0)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	_step(S, _press("x"), null)
+	var k0: float = -1.0
+	var paid: float = 0.0
+	for _k in range(240):
+		var i := _held()
+		i.light = S.tick % 2 == 0
+		var before: float = A.ki
+		var n0: int = _all(STARTS).size()
+		_step(S, i, null)
+		if _all(STARTS).size() > n0 and _all(STARTS).size() == 2:
+			k0 = before
+			paid = before - A.ki
+			break
+	if k0 < 0.0:
+		SimCore.dispose(S)
+		return [0.0, -1.0, -1.0, "no link"]
+	for _k in range(late):
+		_step(S, _held(), null)
+	var ex = DirExchange.newEx(D, A, "probe")   # the rival's press opens a brawl on him
+	S.dirS.ex = ex
+	A.state = "locked"
+	D.state = "locked"
+	DirBrawl.begin(S, ex, "light")
+	var kStop: float = A.ki
+	cues.clear()   # (the last link's own end is already in it)
+	var end: String = _run(S, 3)
+	var kAfter: float = A.ki
+	SimCore.dispose(S)
+	return [paid, kStop, kAfter, end]
+
+
+func _chainBrawl() -> void:
+	var a: Array = _chainBrawlRun(0)
+	var b: Array = _chainBrawlRun(1)
+	print("      the rival's brawl opens on the link's start tick: price %.2f, ki %.2f -> %.2f, %s; a tick later: price %.2f, ki %.2f -> %.2f, %s" % [float(a[0]), float(a[1]), float(a[2]), String(a[3]), float(b[0]), float(b[1]), float(b[2]), String(b[3])])
+	_expect(String(a[3]) == "stopped" and float(a[0]) > 1.0 and absf((float(a[2]) - float(a[1])) - float(a[0])) < 0.5,"a chain's link stopped by the rival's brawl opening on its start tick gets its %.1f ki back" % float(a[0]))
+	_expect(String(b[3]) == "stopped" and float(b[0]) > 1.0 and float(b[2]) - float(b[1]) < 0.5, "... one stopped a tick later, inside its tell, keeps its price as before (only a tick's regen comes back)")
 
 
 ## A chain of zips on X: a press kept in the last ticks starts each next link.
