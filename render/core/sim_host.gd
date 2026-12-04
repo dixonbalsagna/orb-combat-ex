@@ -79,6 +79,7 @@ const READ_AHEAD_UNIT_US: int = 20      # one of World's units
 const READ_AHEAD_FRAME_US: int = 16667  # the frame it is measured against (60 a second)
 const READ_AHEAD_LATE_US: int = 22000    # a frame that took longer than this (under about 45 a second) reads nothing: the machine is behind
 var read_ahead: bool = true             # a tool that wants no side work turns it off
+var lan = null   # Play over a network: Netcode's NetLan while a network match is on (its link sets it, net/lan_link.gd): the match's ticks go through it. Never set in a build without the network
 var read_ahead_cols: int = 0            # columns read ahead so far (for a tool)
 
 
@@ -234,6 +235,8 @@ func load_step() -> bool:
 ## Run as many fixed ticks as the frame time allows (overview.md: acc += min(0.1, frame)). Returns the tick count.
 func advance(frame_dt: float, vw: float, vh: float) -> int:
 	if paused:
+		if lan != null:
+			lan.idle()   # the link and the packets go on through a pause, so the other PC waits instead of losing the link
 		_was_paused = true
 		if _skip_intro == 1:
 			_skip_intro = 0   # the press that opened the pause menu or an overlay is not a skip
@@ -251,6 +254,8 @@ func advance(frame_dt: float, vw: float, vh: float) -> int:
 		acc -= SimConst.DT
 		n += 1
 	_read_ahead(frame_dt, Time.get_ticks_usec() - t0)
+	if lan != null:
+		lan.view()   # the picture is of this PC's fight, whatever ran since the last tick
 	return n
 
 
@@ -505,7 +510,7 @@ func tick(vw: float, vh: float) -> void:
 		_skip_intro = 0
 	var t0: int = Time.get_ticks_usec()
 	recorder.before_step(S, inputs)   # reads the tick's intents; SimCore.step below gets the very same inputs
-	if SimCore.step(S, inputs):
+	if (lan.tick(inputs[lan.hubSlot]) if lan != null else SimCore.step(S, inputs)):
 		hub.consumed()
 	elif pausing or pre:
 		# A set piece runs for seconds: what is pressed during it is dropped, and on its last frozen tick every hold is
@@ -642,6 +647,8 @@ func release_all() -> void:
 
 
 func toggle_ai(idx: int) -> void:
+	if lan != null:
+		return   # a pad leaving must not hand one PC's fighter to its AI: the PCs would part
 	recorder.toggle(S, idx)
 	SimCore.toggleAI(S, idx)
 

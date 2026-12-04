@@ -112,6 +112,11 @@ var _last_usec: int = 0
 var _bench_two := PackedFloat64Array()     # wall-clock frame ms while two full panes are drawn
 var _bench_other := PackedFloat64Array()   # ... and otherwise
 var ui_hud: UiHud                 # UI's HUD
+## Play over a network (docs/ui/lan-cards.md section 8a): Netcode's link (net/lan_link.gd), loaded by its path only in a build that packs the
+## network and switches it on (ui/data/features.json lan_play), never on the web. Nothing here names a net class: a build without net/ (every
+## public one, Legal RL-204) runs as before, and the menu's row says Coming.
+const LAN_LINK := "res://net/lan_link.gd"
+var lan_link = null
 var barks: NarrativeBarks = null   # Narrative's live barks: null while data/narrative/live_barks.json has "enabled": false
 var _overlay_resume: bool = false  # the pause state the How to play card, the feedback panel or the Settings screen found when it opened
 var _touch_last: bool = false     # touch was the last input device (UI's touch_ui option)
@@ -197,6 +202,16 @@ func _ready() -> void:
 	if not OS.has_feature("web"):
 		ui_hud.lan_report_fn = _record_report   # A-UI-02: a solo or couch match is kept as a file in user://reports/ (MatchRecorder); the web page has its own download
 		UiReportLogs.start(MatchRecorder.DIR)   # X-28: the report folder also gets the game's logs; a start after a run that did not close properly puts the dead run's log there at once (ui/core/ui_report_logs.gd)
+	if not manual and UiData.feature("lan_play") and not OS.has_feature("web") and ResourceLoader.exists(LAN_LINK):
+		lan_link = load(LAN_LINK).new(self)
+		lan_link.onState = ui_hud.net_state   # the link's states, to the cards
+		ui_hud.lan_link = lan_link
+		ui_hud.report_lan = true   # the report zip takes the saved folder beside the game, where a network match is kept
+		var own_report: Callable = ui_hud.lan_report_fn
+		ui_hud.lan_report_fn = func(tags: String, note: String, reason: String = "report") -> String:
+			if lan_link.in_match():
+				return lan_link.report(tags, note)   # a network match is kept by its link, with both PCs' presses
+			return own_report.call(tags, note, reason) if own_report.is_valid() else ""
 	# The pause menu's "hand player two back to the AI" entry.
 	ui_hud.player_two_leave_requested.connect(_on_player_two_leave)
 	ui_hud.form_prompt_shown.connect(_on_form_prompt)
@@ -835,6 +850,8 @@ func _crumb() -> void:
 
 ## One displayed frame: run the ticks this frame time allows, then draw at the interpolation point.
 func frame(delta: float) -> void:
+	if lan_link != null:
+		lan_link.poll()   # the network link's frame, a planet loading too: the match to start, the call and the states for the cards
 	if host.loading() or not _build_queue.is_empty():
 		_step_load()   # the match's pieces, then (the boot) the panes'
 		host.audio_cues.bank.warm_quiet = 1   # nothing is played while the match starts: the audio warm-up's quiet budget
@@ -1491,6 +1508,51 @@ func _on_menu_started(cfg: Dictionary) -> void:
 			host.hub.slot_pad[s] = -1
 		host.hub.claimed[s] = true
 	started = true
+
+
+## Play over a network: what Netcode's link asks of the game (net/lan_link.gd). The match the menu's choices make, as {seed, setup}:
+## Start's planet and fighters, no intro (a network match plays none) and the computer's level named, so both PCs play it at one.
+func lan_match(cfg: Dictionary) -> Dictionary:
+	var sd: int = _menu_seed if (_menu_seed >= 0 and WorldDefault.planetDefault() and not cfg.has("planet")) else fresh_seed()
+	_menu_seed = sd
+	_planet_next = planet_part(cfg)
+	_size_picked = str(cfg.get("planet_size", ""))
+	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
+	var su := _planet_setup()
+	su.merge(_slots_part())
+	su["intro"] = false
+	su["aiLevel"] = _ai_level
+	_planet_next = {}
+	_menu_seed = -1
+	return {"seed": sd, "setup": su}
+
+
+## A network match from a setup (the host's, or the one this PC adopts from the host): this PC's player on the hub's `slot` (a joining
+## PC plays the second fighter), the other slot left to the link. Its planet may load over frames (lan_building).
+func lan_start(seed: int, ai: Dictionary, setup: Dictionary, slot: int) -> void:
+	start_match(seed, ai, setup)
+	var pads: Array = Input.get_connected_joypads()
+	for s in range(2):
+		var mine: bool = s == slot
+		host.hub.slot_device[s] = "pad" if mine and not pads.is_empty() else "kb"
+		host.hub.slot_pad[s] = int(pads[0]) if mine and not pads.is_empty() else -1
+		host.hub.claimed[s] = mine
+	split_rig.test_human_slot = slot   # this PC's player is the human for the camera; the other fighter is a person too, on the other PC
+	started = true
+
+
+func lan_building() -> bool:
+	return host.loading() or not _build_queue.is_empty()
+
+
+## Legal RL-362: a network match plays with Reduce flashing on and locked (UI holds it from Host or Join); the link starts none otherwise.
+func lan_reduced() -> bool:
+	return UiData.rf_locked() and bool(ui_hud.opts.get("reduce_flashing", false))
+
+
+## The network match is over for this PC (left, or cancelled): the camera reads the sim again.
+func lan_end() -> void:
+	split_rig.test_human_slot = -2
 
 
 ## P, a pad's Start and the touch pause button: UI's pause menu. With the greybox HUD (F2) UI's HUD is hidden, its menu
