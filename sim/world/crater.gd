@@ -430,7 +430,7 @@ static func _dig(S: SimState, x: float, energy: float, cause, kind: String, dirx
 			_furrow(S, qg, xw, R, d, dirx, cause, lv)
 	var pre := PackedFloat32Array()   # the deform before this crater, for the furrow's target
 	pre.resize(2 * n + 1)
-	var pinD: PackedByteArray = WorldStructures.pinned(S, c0, n)   # the rim and apron skip footings (T4 extended)
+	var pinD: PackedByteArray = WorldStructures.pinned(S, c0, n) if not live else PackedByteArray()   # the rim and apron skip footings (T4 extended); a crater the store holds writes no strip column, so it reads none
 	for k in (range(-n, n + 1) if not live else []):
 		var i: int = (c0 + k + NC) % NC
 		# u from the true distance to the centre, so the profile is centred on x and not on its column
