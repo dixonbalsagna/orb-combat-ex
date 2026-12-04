@@ -779,9 +779,9 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control'
 
   net-5:
-    name: Network checks 6 of 6 (swing, the kick's desync)
+    name: Network checks 6 of 6 (swing, the kick's desync, the LAN cards)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 8.9 on run 46817280107 (the swing pair); with the kick's desync pair from net-3 (6.8 and 2.6, 2026-12-02): expected about 18
+    timeout-minutes: 45   # budget 30 min; 19.2 on run 47067731910 (the swing pair and the kick's desync pair); with the LAN cards pair (about 1 with its set-up): about 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -799,6 +799,11 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120'
       - name: Desync check with the kick on, negative control
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control'
+      # UI's network cards on NetLan's own states (docs/ui/lan-cards.md section 8a): two links over in-memory links, each with UI's HUD, pressed as a player presses it. No socket
+      - name: LAN cards on the link (host, join, the six failures, out of step, play again, cancel, Reduce flashing held on)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd'
+      - name: LAN cards on the link, negative control (the states held back, the cards must miss them)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd -- --negative-control'
 
   # The second half of the network checks (split from the job above on 2026-11-14, when the one job took 49 minutes against its limit of 60): the second word, the two-PC compare, the LAN game side, the swing, the field world,
   # the kick, and the two-process ENet proofs (they open ports on 127.0.0.1, UDP 47100 and 47102, with no outside service: CI only, never on Orb's PC). The same steps as before, in the same order, none changed.
@@ -842,7 +847,7 @@ jobs:
   net-3:
     name: Network checks 4 of 6 (LAN game side, field rollback, the kick's rollback)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 25.4 on run 46817280107; with the LAN parks the LAN pair is about 17.3, and the kick's desync pair (9.4) went to net-5: expected about 21
+    timeout-minutes: 45   # budget 30 min; 17.9 on run 47067731910 (with the LAN parks); lan_check's Reduce flashing rows (three 600-tick runs) add about 1: about 19
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
