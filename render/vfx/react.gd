@@ -235,13 +235,7 @@ func on_crater(S: SimState, e, hub) -> void:
 	if float(e.energy) < p("windows", "min_energy") and not (special != null and float(special) > 0.5):
 		return
 	var reach: float = p("windows", "reach_t4") if tier >= 4 else p("windows", "reach_t3")
-	var cand: Array = []
-	for b in S.buildings:
-		if not b.alive or int(b.floors) < int(p("windows", "min_floors")):
-			continue
-		var d: float = absf(SimWrap.sdx(float(e.x), b.x))
-		if d <= reach + b.w * 0.5:
-			cand.append([d, b])
+	var cand: Array = _near_tall(S, float(e.x), reach)
 	if cand.is_empty():
 		return
 	cand.sort_custom(func(a, c): return a[0] < c[0])
@@ -273,13 +267,7 @@ func on_crater(S: SimState, e, hub) -> void:
 ## more for each level (at most `floors_max`), at the shock's own speed. The same jobs and blow-outs as a crater's wave; no register ask (glass is not a flash).
 func on_wave(S: SimState, x: float, level: int, hub) -> void:
 	var reach: float = 4.0 * VfxLook.BH
-	var cand: Array = []
-	for b in S.buildings:
-		if not b.alive or int(b.floors) < int(p("windows", "min_floors")):
-			continue
-		var d: float = absf(SimWrap.sdx(x, b.x))
-		if d <= reach + b.w * 0.5:
-			cand.append([d, b])
+	var cand: Array = _near_tall(S, x, reach)
 	if cand.is_empty():
 		return
 	cand.sort_custom(func(a, c): return a[0] < c[0])
@@ -305,6 +293,26 @@ func on_wave(S: SimState, x: float, level: int, hub) -> void:
 		blow_buildings += 1
 	while blowouts.size() > 64:
 		blowouts.pop_front()
+
+
+## The standing buildings of `min_floors` or more within reach of x (to their nearer wall), as [distance, building], in the sim's order. The
+## data's floor count is read once, not once a building, and the distance is tested first: the walk is over every building on the planet,
+## in a blast's frame (Rendering's breakdown of the collapse burst, 2026-12-03).
+func _near_tall(S: SimState, x: float, reach: float) -> Array:
+	var cand: Array = []
+	var min_floors: int = int(p("windows", "min_floors"))
+	var W: float = SimConst.W
+	var half: float = SimConst.HALF
+	for b in S.buildings:
+		var d: float = fmod(b.x - x, W)   # SimWrap.sdx(x, b.x), written out: the call costs more than the sum
+		if d > half:
+			d -= W
+		elif d < -half:
+			d += W
+		d = absf(d)
+		if d <= reach + b.w * 0.5 and b.alive and int(b.floors) >= min_floors:
+			cand.append([d, b])
+	return cand
 
 
 ## Drop blow-outs whose time is long past (Rendering reads them while the windows are out).
