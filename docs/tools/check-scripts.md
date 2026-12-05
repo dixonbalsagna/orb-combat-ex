@@ -1,13 +1,13 @@
-# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-04)
+# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-05)
 
-338 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **256 run in CI**, 24 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+339 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **257 run in CI**, 24 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | audio/tools | 20 | 18 | 1 | 1 | 0 |
 | net/tools | 13 | 13 | 0 | 0 | 0 |
 | render/anim/tools | 5 | 1 | 1 | 1 | 2 |
-| render/camera/tests | 18 | 18 | 0 | 0 | 0 |
+| render/camera/tests | 19 | 19 | 0 | 0 | 0 |
 | render/tools | 29 | 5 | 19 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
 | sim/core/tools | 22 | 18 | 0 | 0 | 4 |
@@ -69,6 +69,7 @@
 | render/camera/tests/own_pane_check.gd | CI |  |
 | render/camera/tests/peak_retry_check.gd | CI |  |
 | render/camera/tests/peak_shot_check.gd | CI |  |
+| render/camera/tests/reduced_pan_cap_check.gd | CI |  |
 | render/camera/tests/reset_frame_check.gd | CI |  |
 | render/camera/tests/split_share_check.gd | CI |  |
 | render/camera/tests/split_vision_check.gd | CI |  |
