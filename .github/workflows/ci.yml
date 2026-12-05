@@ -422,6 +422,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/launch_shots_check.gd'
       - name: Camera own pane check (the player always sees himself, in the real scenes, both modes)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/own_pane_check.gd'
+      - name: Camera reduced pan cap check (under Reduce flashing a launched body's follow eases down to its cap, never loses anyone the rig keeps, never cuts; with Reduce flashing off, or the switch off, the picture is the rig's tick for tick)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/reduced_pan_cap_check.gd'
       - name: 'Struggle view (a beam struggle joins the split and keeps the knot in one view; Camera a3)'
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/struggle_view_check.gd'
       - name: 'Struggle far (a struggle 3,000 and 1,500 apart: no fighter outside his pane, the knot in view after the join)'
