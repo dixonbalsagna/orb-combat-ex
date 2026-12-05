@@ -371,6 +371,28 @@ func flooded(S: SimState, i: int) -> bool:
 func _shore_near(S: SimState, moved: PackedInt32Array) -> void:
 	var nc: int = SimConst.NC
 	var k: int = RenderLook.SHORE_COLS
+	if RenderLook.SHORE_RUNS:
+		# The changed columns in runs (sorted; two closer than 2k + 1 share one): each run's columns k either side, as below. A run with
+		# no water within 2k of it has no shore: every column reads NO_SHORE, as _shore_at would, without a walk (a blast in a dry city).
+		var mv: PackedInt32Array = moved.duplicate()
+		mv.sort()
+		var s: int = 0
+		while s < mv.size():
+			var e: int = s
+			while e + 1 < mv.size() and mv[e + 1] - mv[e] <= 2 * k + 1:
+				e += 1
+			var a: int = mv[s] - k
+			var z: int = mv[e] + k
+			var dry: bool = true
+			for c in range(a - k, z + k + 1):
+				if S.water[posmod(c, nc)] >= WorldWater.MIN_DEPTH:
+					dry = false
+					break
+			for c in range(a, z + 1):
+				var i: int = posmod(c, nc)
+				shore[i] = NO_SHORE if dry else _shore_at(S, i)
+			s = e + 1
+		return
 	var todo := PackedByteArray()
 	todo.resize(nc)
 	var list := PackedInt32Array()

@@ -454,6 +454,9 @@ const RUBBLE_EDGE: float = 30.0 * WS     # a rubble heap eases off over this dep
 const RUBBLE_TINT_H: float = 20.0        # heap height at which the rubble tint is full
 const RUBBLE := "#6f675d"                # rubble: broken concrete and brick dust
 const SHORE_COLS: int = 16               # a land vertex this many columns from water (twice the band mesh's widest stride) keeps its level
+## The shore levels of changed ground in runs (GroundField._shore_near): a run with no water within twice SHORE_COLS reads no shore without
+## a walk. The same levels; off: column by column, as before.
+const SHORE_RUNS: bool = true
 ## A water chunk is drawn only while a column holding water lies within this many columns of its own (PlanetView
 ## _water_show; Performance's audit, 2026-10-16): the shore's reach or the far meander's, whichever is wider, and a
 ## few columns of slack, as water spreads a column a step at most and a second pane may see a change a frame late.
@@ -644,6 +647,10 @@ const TILE_FOOT_CAP: float = 320.0
 const TILE_FOOT_READS: int = 6
 const TILE_FOOT_SCAN: int = 64
 const TILE_FOOT_NEAR: float = 0.985
+## A visit on the tile ground keeps the building's last tile reads (PlanetView._footing): a blow changes the sim's ground (its base is read
+## again, exactly) but no tile, and new tiles' heights reach the footings through the slice above. Without it, a blast's frame read nine tile
+## heights for every building on its dirty columns (129 in the staged collapse) whenever any tile had been stored since. Off: as before.
+const TILE_FOOT_KEEP: bool = true
 const TILE_NEAR_DEFAULT: int = 3           # a tower near the line: 3 the rule and sink (Orb's Q and W), until Orb picks
 
 ## The split's culling (planet_view.gd cull_to): a pane leaves out of its draw the ground's and water's chunks that lie
@@ -658,6 +665,9 @@ const SPLIT_CULL_ON: bool = true
 const PANE_SWEEP_ON: bool = true
 const SWEEP_SLICE: int = 16
 const VISIT_SPARE_US: int = 2000   # a frame's building visits off the screen: the time they may take; the rest wait for the next frames (PlanetView._visit_budgeted)
+## In view, the buildings whose only change is the ground under them (a blast's dirty columns; nothing hit them, their people as shown) are
+## set at most this many a frame; the rest wait with the ones off the screen (PlanetView._visit_budgeted). 0: all at once, as before.
+const VIEW_MOVED_N: int = 24
 const SWEEP_TILE_PAD: float = 640.0   # on the tile ground, past a building's own reach: what the finest tile's test allows the ground
 const SWEEP_PAD: float = 200.0
 const DRIFT_DEG_PER_MIN: float = 3.0

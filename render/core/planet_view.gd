@@ -89,7 +89,8 @@ var _bin_field: RenderTileField = null  # the ground the table was made for
 var _dirs := PackedVector3Array()      # each building's planet point, as drawn
 var _touched: Dictionary = {}          # buildings this frame's events named or threw debris at (consume)
 var _owed: Dictionary = {}             # buildings still owed figures at their last visit (people on their way to it)
-var _later: Dictionary = {}            # buildings off the screen whose visit was put off (the frame's VISIT_SPARE_US ran out), oldest first
+var _moved_left: int = 0               # this frame's in-view visits left for buildings whose ground alone changed (RenderLook.VIEW_MOVED_N)
+var _later: Dictionary = {}            # buildings whose visit was put off (off the screen: the frame's VISIT_SPARE_US ran out; in view: VIEW_MOVED_N), oldest first
 var _moved_owed: Dictionary = {}       # ... of them, the ones whose ground changed meanwhile
 var _view_at := PackedInt32Array()     # per building: the last frame its visit could not wait (_visit_list: in view, or the sim changed it)
 var deferred: int = 0                  # visits put off this frame (a readout)
@@ -945,6 +946,7 @@ func refresh(S: SimState, force: bool) -> void:
 		_sweep_index(S)
 	all = all or _xs.size() != n
 	deferred = 0
+	_moved_left = RenderLook.VIEW_MOVED_N
 	if all and not force and not back and pane_sweep and not _see_all and not _span.is_empty():
 		# Every building wanted (a first sweep of them, or one asked for) with the view known: what it can show now,
 		# the rest put off and visited over the next frames, as a pane comes to them or as the budget allows.
@@ -1043,7 +1045,7 @@ func _visit(S: SimState, bi: int, dirty: PackedByteArray, dchg: bool, force: boo
 			_falls[bi] = [float(_fold[1]) + delay, seen[0]]
 	var footed: bool = force
 	if moved or force:
-		var fo: Vector2 = _footing(S, b, bi)
+		var fo: Vector2 = _footing(S, b, bi, RenderLook.TILE_FOOT_KEEP and not force)
 		footed = footed or fo != _foot[bi]
 		_foot[bi] = fo
 	# A fallen building is set once, when it falls (and while it sinks): its height is not compared, so the fallen
@@ -1061,11 +1063,18 @@ func _visit(S: SimState, bi: int, dirty: PackedByteArray, dchg: bool, force: boo
 ## The visits of a frame: the ones that cannot wait (_view_at: what this pane can show, and what the sim changed or set
 ## going) whole; the rest (off the screen: the slice, and ground that changed beyond the view) while
 ## RenderLook.VISIT_SPARE_US lasts, the ones put off longest first. What is left waits for a later frame (_later), and a
-## pane that can show one visits it first (see_more): a building off the screen can lag a few frames, never one in view.
+## pane that can show one visits it first (see_more): a building off the screen can lag a few frames, never one in view
+## that anything changed. One in view whose ground alone changed (a blast's dirty columns reach a whole stand of them) is
+## stood on it RenderLook.VIEW_MOVED_N a frame, the rest a frame or a few later.
 func _visit_budgeted(S: SimState, list: PackedInt32Array, dirty: PackedByteArray, dchg: bool) -> void:
 	var rest := PackedInt32Array()
 	for bi in list:
 		if _view_at[bi] == _frame:
+			if RenderLook.VIEW_MOVED_N > 0 and _moved_only(S, bi, dirty, dchg):
+				if _moved_left <= 0:
+					_defer(S, bi, dirty, dchg)
+					continue
+				_moved_left -= 1
 			_visit(S, bi, dirty, dchg, false)
 		else:
 			rest.append(bi)
@@ -1084,6 +1093,21 @@ func _visit_budgeted(S: SimState, list: PackedInt32Array, dirty: PackedByteArray
 			return
 		_visit(S, rest[k], dirty, dchg, false)
 		RenderTileField.spend(RenderLook.VISIT_STEADY_US)
+
+
+## Whether building bi's visit would only stand it on ground that changed (RenderLook.VIEW_MOVED_N): its ground is dirty, and it is as
+## last set (standing or fallen, floors, hit points, not sinking or dropping) with its people as shown (_visit's own test, less the ground).
+func _moved_only(S: SimState, bi: int, dirty: PackedByteArray, dchg: bool) -> bool:
+	if not view_fast or _falls.has(bi) or _drops.has(bi):
+		return false
+	var b: SimState.Building = S.buildings[bi]
+	var seen: Array = _bld_seen[bi]
+	if b.alive != seen[1] or b.fmask != seen[2] or (b.alive and b.hp != seen[3]):
+		return false
+	if not ((dchg and _foot_dirty(dirty, b)) or _moved_owed.has(bi)):
+		return false
+	var have: int = clampi(int(b.popAlive), 0, _crowd_first[bi + 1] - _crowd_first[bi])
+	return _shown[bi] >= 0 and have == _shown[bi]
 
 
 ## A visit put off: the building waits in _later (a pane that can show it visits it at once: its frame stamp is not this
@@ -1433,7 +1457,13 @@ func see_more(S: SimState, span: PackedFloat64Array, cap: Array = []) -> void:
 	_grow.clear()
 	var runs: int = flight.started
 	for bi in list:
-		_visit(S, bi, ground.dirty, false, false)   # the refresh visited every building on ground that changed
+		if RenderLook.VIEW_MOVED_N > 0 and _moved_only(S, bi, ground.dirty, false):
+			if _moved_left <= 0:
+				_visit_at[bi] = -1   # its ground alone changed and the frame's share is spent: it waits with the others (_moved_owed keeps why)
+				_later[bi] = true
+				continue
+			_moved_left -= 1
+		_visit(S, bi, ground.dirty, false, false)   # the refresh visited every building on ground that changed (or put it off: _moved_owed)
 	_grow_pass(S)
 	_upload_cuts()
 	if flight.started != runs:
@@ -1632,8 +1662,9 @@ func _crowd_still(bi: int) -> bool:
 	return _cv_ver[bi] == tile_field.version
 
 
-## The lowest and highest ground under a building's footprint (its corners, edges and centre, as drawn).
-func _footing(S: SimState, b, bi: int = -1) -> Vector2:
+## The lowest and highest ground under a building's footprint (its corners, edges and centre, as drawn). keep: on the
+## tile ground, the building's last tile reads stand even if a tile has been stored since (RenderLook.TILE_FOOT_KEEP).
+func _footing(S: SimState, b, bi: int = -1, keep: bool = false) -> Vector2:
 	var zd: Vector2 = _depth(b)
 	var lo: float = INF
 	var hi: float = -INF
@@ -1642,7 +1673,7 @@ func _footing(S: SimState, b, bi: int = -1) -> Vector2:
 		# The tiles' heights change only when a tile is stored (version), so building bi's reads are kept until one is.
 		_tiles_seen()
 		var kept: bool = bi >= 0 and bi < _ft_ver.size()
-		if kept and _ft_ver[bi] == tile_field.version:
+		if kept and (_ft_ver[bi] == tile_field.version or (keep and _ft_ver[bi] >= 0)):
 			lo = _ft_lo[bi]
 			hi = _ft_hi[bi]
 		else:
