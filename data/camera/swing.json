@@ -4,6 +4,8 @@
   "splitShare": 0.7,
   "_splitShare": "against a CPU, the player's pane takes this share of the split, 0.5 to 1; 0 is even. Orb's first play asked for about 0.7 (docs/camera/split-unequal.md); both of Orb's 9 November builds played 0.7, and it is main's since A-CAMERA-01",
   "pieces": {
+    "reducedPanCap": false,
+    "_reducedPanCap": "off on main; a trial switch: with Reduce flashing on, a launched body's chase pans and zooms no faster than CamParams.PAN_CAP_REDUCED, eased, never losing a fighter (docs/camera/pending/reduced-pan-cap)",
     "swingView": true,
     "peakLaunch": true,
     "launchDirector": true,

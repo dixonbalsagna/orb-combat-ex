@@ -510,6 +510,10 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_lpk_v = [Vector2.ZERO, Vector2.ZERO]
 	_tb_cut_t = [-1.0e9, -1.0e9]
 	_tb_lost = [0.0, 0.0]
+	_pc_valid = false
+	_pc_behind = [false, false]
+	_pc_rel = [0.0, 0.0]
+	_pc_relz = [0.0, 0.0]
 	_lg_slot = -1
 	_lg_rel = false
 	_vsm = [0.0, 0.0]
@@ -3689,6 +3693,19 @@ var _zr_now: float = 1.2                               # this tick's comfort rat
 var _od_shown: Array = [false, false]
 var _tgt_prev: Array = [Vector3.ZERO, Vector3.ZERO]    # the unlimited target of last tick
 var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has had a subject outside its picture, held back by the budget
+var reduced_pan_cap: bool = CamPlaces.piece("reducedPanCap")   # with Reduce flashing on, a launched body's chase pans and zooms no faster than PAN_CAP_REDUCED, eased, never losing a fighter (data/camera/swing.json pieces; docs/camera/pending/reduced-pan-cap)
+var _pc_prev: Array = [Vector3.ZERO, Vector3.ZERO]   # each pane's displayed camera last tick, as the cap left it
+var _pc_tgt: Array = [Vector3.ZERO, Vector3.ZERO]    # ... and what it was aiming for
+var _pc_step: Array = [0.0, 0.0]                     # its travel last tick
+var _pc_behind: Array = [false, false]               # the cap left it short of its aim: it catches up, eased
+var _pc_valid: bool = false
+var _pc_off: Array = [Vector3.ZERO, Vector3.ZERO]    # what it still held back when it let go (x, y and ln z from the aim) ...
+var _pc_rel: Array = [0.0, 0.0]                     # ... and how much of that is left to ease out, 1 to 0 over PAN_CAP_REL: its pan ...
+var _pc_m: Array = [0.0, 0.0]                       # the aim's own travel last tick
+var _pc_relz: Array = [0.0, 0.0]                    # ... and its zoom, over PAN_CAP_REL_Z at the pan's pace (it is small, and a held zoom scales every pan)
+var pan_cap_ticks: int = 0                           # pane-ticks the cap held a picture back
+var pan_cap_gave: int = 0                            # pane-ticks it gave way to keep a fighter in
+var pan_cap_gave_now: bool = false                   # it gave way this tick (for the check)
 var _tb_cut_t: Array = [-1.0e9, -1.0e9]                # when each pane last cut for the budget
 var travel_limited: int = 0                            # ticks a pane's displayed camera was held to the budget (counted for the tests)
 var travel_cuts: int = 0                               # cuts the budget made (counted for the tests)
@@ -4485,7 +4502,237 @@ func _outputs(S: SimState) -> void:
 		_ft_outputs()
 	_mass_stage(_cut_now)   # before the travel budget: the budget keeps the last word on how far a picture moves in a tick
 	_lag_pane_keep(S)       # lag-in-pane: after the stages that trail him, before the budget
+	_pan_cap(S)             # reduced-pan-cap: after lag-in-pane (it holds behind an aim that keeps each fighter on his side), before the budget
 	_travel_budget(S)
+
+
+## reduced-pan-cap (the EP's lever after Rendering's m-runs note item 4): under Reduce flashing, while a fighter is launched, each pane's
+## displayed travel a tick eases down to PAN_CAP_REDUCED; its step changes by at most PAN_CAP_ACC a tick, so the cap never jolts in or out,
+## and when the launch is over the picture catches up the same way, no faster than its aim plus TRAVEL_CATCH and braking in time to land on
+## it. It never cuts and never loses a fighter the aim keeps: where the held picture would bring him within PAN_CAP_SOFT of his picture's
+## edge (the screen's, or the divider's as last drawn), the step grows by up to PAN_CAP_GIVE a tick toward what keeps him there, and at
+## PAN_CAP_PAD it takes the least step that keeps him in. A cut, a cut-in's camera, the intro, the fold, a zip, a body's own shot and the
+## slam's door and the peak launch's shot are left alone, as the travel budget leaves the others, and so are the split's opening and closing
+## and the swing, which are moves of their own; when one of them takes a held picture, what the cap held back eases out over PAN_CAP_REL
+## (its zoom over PAN_CAP_REL_Z), the pan no faster than its aim or the cap. A send sharper than PAN_CAP_LET it follows, its step growing as
+## the aim's does.
+func _pan_cap(S: SimState) -> void:
+	pan_cap_gave_now = false
+	var on: bool = reduced_pan_cap and flash_reduced
+	var launched: bool = false   # (a fighter of the pair launched)
+	for f in S.fighters.slice(0, 2):
+		launched = launched or f.state == "launched"
+	var free_cam: bool = _cut_now or _ov_kind != "" or intro_active or fold_active or _lg_slot >= 0 or _lg_rel or solo_kind != "" or (_slam_slot >= 0 and e > 0.0) or _pk_mix > 0.0 or (sep > 0.001 and sep < 0.999) or swing_t >= 0.0   # (the peak launch's own shot, the split's opening and closing, the swing)
+	for i in range(2):
+		var tgt: Vector3 = _outs[i]
+		if not _pc_valid or _cut_now or not _pane_shown(i):
+			_pc_step[i] = _travel(_pc_prev[i], tgt) if (_pc_valid and not _cut_now) else 0.0
+			_pc_prev[i] = tgt
+			_pc_tgt[i] = tgt
+			_pc_behind[i] = false
+			_pc_rel[i] = 0.0
+			_pc_relz[i] = 0.0
+			_pc_m[i] = _pc_step[i]
+			continue
+		var pd: Vector3 = _pc_prev[i]
+		var m_was: float = float(_pc_m[i])
+		_pc_m[i] = _travel(_pc_tgt[i], tgt)   # (the aim's own motion this tick)
+		if not on or free_cam or not (launched or bool(_pc_behind[i])):
+			# not holding: the picture is its aim, plus what the cap still held back when it let go, easing out
+			if bool(_pc_behind[i]):
+				var ta: Vector3 = _pc_tgt[i]
+				_pc_off[i] = Vector3(SimWrap.sdx(ta.x, pd.x), pd.y - ta.y, log(pd.z) - log(ta.z))   # (as far from the aim as it was last tick)
+				_pc_rel[i] = 1.0
+				_pc_relz[i] = 1.0
+			var out: Vector3 = tgt
+			if float(_pc_rel[i]) > 0.0 or float(_pc_relz[i]) > 0.0:
+				# the pan no faster than the aim itself plus TRAVEL_CATCH, or the cap, and its step changing no more than the aim's own does
+				# (or PAN_CAP_ACC while the aim is steady): while the aim moves fast or jolts, the rest goes slower, the zoom at the same pace
+				var r0: float = float(_pc_rel[i])
+				var z0: float = float(_pc_relz[i])
+				var m_now: float = float(_pc_m[i])
+				var lim_s: float = maxf(m_now + CamParams.TRAVEL_CATCH, CamParams.PAN_CAP_REDUCED)
+				var lim_j: float = maxf(absf(m_now - m_was), CamParams.PAN_CAP_ACC)
+				var s_ok: float = 0.0
+				for s_try in [1.0, 0.75, 0.5, 0.3, 0.15]:
+					var st: float = _travel(pd, _pc_rel_at(i, tgt, maxf(0.0, r0 - s_try * DT / CamParams.PAN_CAP_REL), maxf(0.0, z0 - s_try * DT / CamParams.PAN_CAP_REL_Z)))
+					if st <= lim_s and absf(st - float(_pc_step[i])) <= lim_j:
+						s_ok = s_try
+						break
+				_pc_rel[i] = maxf(0.0, r0 - s_ok * DT / CamParams.PAN_CAP_REL)
+				_pc_relz[i] = maxf(0.0, z0 - s_ok * DT / CamParams.PAN_CAP_REL_Z)
+				out = _pc_rel_at(i, tgt, float(_pc_rel[i]))
+				# never lost here either: the least move that keeps the fighters the aim keeps (as the hold's last resort), and the rest
+				# eases out from there
+				var need_r: Array = _pc_need(S, i, tgt)
+				if not _pc_safe(S, i, out, need_r) and _pc_safe(S, i, tgt, need_r):
+					out = _pc_rescue(S, i, pd, out, tgt, 0.0, need_r)
+					_pc_off[i] = Vector3(SimWrap.sdx(tgt.x, out.x), out.y - tgt.y, log(out.z) - log(tgt.z))
+					_pc_rel[i] = 1.0
+					_pc_relz[i] = 1.0
+					pan_cap_gave += 1
+					pan_cap_gave_now = true
+			_pc_step[i] = _travel(pd, out)
+			_pc_prev[i] = out
+			_pc_tgt[i] = tgt
+			_pc_behind[i] = false
+			_outs[i] = out
+			continue
+		_pc_rel[i] = 0.0
+		_pc_relz[i] = 0.0   # (holding again: it carries on from the picture as drawn)
+		var t: float = _travel(pd, tgt)
+		var lim: Vector3 = tgt
+		if launched or bool(_pc_behind[i]):
+			var prev_s: float = float(_pc_step[i])
+			var m: float = float(_pc_m[i])   # the aim's own motion this tick
+			var fast: bool = m > CamParams.PAN_CAP_LET   # (a sharper send than the cap holds: followed, its step growing as fast as the aim's does)
+			var grow: float = maxf(CamParams.PAN_CAP_JERK, m - m_was) if fast else CamParams.PAN_CAP_ACC
+			var allow: float = minf(prev_s + grow, m + sqrt(2.0 * CamParams.PAN_CAP_ACC * maxf(t - m, 0.0)))   # grow slowly; brake in time to land on the aim
+			allow = minf(allow, (m + CamParams.TRAVEL_CATCH) if (fast or not launched) else maxf(CamParams.PAN_CAP_REDUCED, prev_s - CamParams.PAN_CAP_ACC))   # down to the cap, eased; catching up, no faster than the aim plus TRAVEL_CATCH
+			# While the aim brakes it catches up nothing: its step is at most the aim's own, and what it is behind waits until the brake is over. Caught up
+			# in the brake, its step stopped harder than the rig's own did when the aim stopped (a top-power send, tick 81: 0.107 against 0.104, on 4d920283).
+			var braking: bool = m < m_was
+			if braking:
+				allow = minf(allow, maxf(m, CamParams.PAN_CAP_REDUCED))
+			if t > allow and t > 1.0e-6:
+				var nd: Array = _pc_need(S, i, tgt)   # (the fighters the aim itself has in his picture)
+				var need: Array = nd[0]
+				var k: float = _pc_k(pd, tgt, allow / t, allow)
+				lim = _pc_at(pd, tgt, k)
+				# giving way, eased: toward the step that keeps them PAN_CAP_SOFT inside and leaves the picture no more than PAN_CAP_LAG
+				# short of its aim, growing by at most PAN_CAP_GIVE a tick
+				var k_want: float = k
+				if not _pc_keeps(S, i, lim, need, CamParams.PAN_CAP_SOFT):
+					k_want = _pc_least(S, i, pd, tgt, k, need, CamParams.PAN_CAP_SOFT)
+				if _travel(lim, tgt) > CamParams.PAN_CAP_LAG:
+					var lo: float = k
+					var hi: float = 1.0
+					for _n in range(12):
+						var mid: float = 0.5 * (lo + hi)
+						if _travel(_pc_at(pd, tgt, mid), tgt) <= CamParams.PAN_CAP_LAG:
+							hi = mid
+						else:
+							lo = mid
+					k_want = maxf(k_want, hi)
+				if k_want > k:
+					var give: float = minf(_travel(pd, _pc_at(pd, tgt, k_want)), allow if braking else maxf(allow, prev_s) + CamParams.PAN_CAP_GIVE)   # (none in a brake: the last resort below still keeps them)
+					if give > allow:
+						k = _pc_k(pd, tgt, give / t, give)
+						lim = _pc_at(pd, tgt, k)
+						pan_cap_gave += 1
+						pan_cap_gave_now = true
+				if not _pc_safe(S, i, lim, nd):
+					lim = _pc_rescue(S, i, pd, lim, tgt, k, nd)   # the last resort: never lost
+					pan_cap_gave += 1
+					pan_cap_gave_now = true
+				if _travel(lim, tgt) > 1.0e-6:
+					pan_cap_ticks += 1
+		_pc_behind[i] = _travel(lim, tgt) > 0.0005
+		_pc_step[i] = _travel(pd, lim)
+		_pc_prev[i] = lim
+		_pc_tgt[i] = tgt
+		_outs[i] = lim   # (the rig's own zoom state, _oz, stays its aim's: the cap only draws behind it, so letting go leaves no lag in the aim)
+	_pc_valid = true
+
+
+## The last resort: the least move from the held picture `lim` that keeps them (`_pc_safe`), along the way to the aim, or in its height and
+## zoom only, or across only, whichever travels least from `pd` (a fighter at his aim's own edge in height doesn't jump the picture across).
+func _pc_rescue(S: SimState, i: int, pd: Vector3, lim: Vector3, tgt: Vector3, k: float, nd: Array) -> Vector3:
+	var best: Vector3 = _pc_at(pd, tgt, maxf(_pc_least(S, i, pd, tgt, k, nd[0], CamParams.PAN_CAP_PAD), _pc_least(S, i, pd, tgt, k, nd[1], 0.0)))
+	var best_t: float = _travel(pd, best) if _pc_safe(S, i, best, nd) else INF
+	for axis in [0, 1]:   # 0: height and zoom only; 1: across only
+		var far: Vector3 = Vector3(lim.x, tgt.y, tgt.z) if axis == 0 else Vector3(tgt.x, lim.y, lim.z)
+		if not _pc_safe(S, i, far, nd):
+			continue
+		var lo: float = 0.0
+		var hi: float = 1.0
+		for _n in range(12):
+			var mid: float = 0.5 * (lo + hi)
+			if _pc_safe(S, i, _pc_at(lim, far, mid), nd):
+				hi = mid
+			else:
+				lo = mid
+		var c: Vector3 = _pc_at(lim, far, hi)
+		if _travel(pd, c) < best_t:
+			best = c
+			best_t = _travel(pd, c)
+	return best
+
+
+## The aim plus what the cap held back when it let go, at `rel` of its pan left and `relz` of its zoom (_pc_relz when not given; eased).
+func _pc_rel_at(i: int, tgt: Vector3, rel: float, relz: float = -1.0) -> Vector3:
+	var k: float = smoothstep(0.0, 1.0, rel)
+	var o: Vector3 = Vector3(_pc_off[i].x * k, _pc_off[i].y * k, _pc_off[i].z * smoothstep(0.0, 1.0, float(_pc_relz[i]) if relz < 0.0 else relz))
+	return Vector3(SimWrap.wrap(tgt.x + o.x), tgt.y + o.y, tgt.z * exp(o.z))
+
+
+## The camera k of the way from a to b, in x, y and ln z.
+func _pc_at(a: Vector3, b: Vector3, k: float) -> Vector3:
+	return Vector3(SimWrap.wrap(a.x + SimWrap.sdx(a.x, b.x) * k), a.y + (b.y - a.y) * k, exp(log(a.z) + (log(b.z) - log(a.z)) * k))
+
+
+## The share of the way from a to b that travels `allow` (the position term is taken at the moving zoom: three passes, as the budget's).
+func _pc_k(a: Vector3, b: Vector3, k0: float, allow: float) -> float:
+	var k: float = k0
+	for _pass in range(3):
+		var tl: float = _travel(a, _pc_at(a, b, k))
+		if tl <= 0.00001:
+			break
+		k *= allow / tl
+	return clampf(k, 0.0, 1.0)
+
+
+## Whether fighter fi has his chest `pad` (of the width and the height) inside pane i's picture from camera c: in one view, on the screen;
+## in a split, only the pane's own fighter counts, on the screen and on his side of the divider as last drawn.
+func _pc_in(S: SimState, i: int, c: Vector3, fi: int, pad: float) -> bool:
+	var split: bool = sep >= 0.5 and _cur != null and bool(_cur.active[0]) and bool(_cur.active[1])
+	if split and fi != i:
+		return false
+	var mx: float = pad * vw
+	var my: float = pad * vh
+	var f = S.fighters[fi]
+	var p: Vector2 = SplitFrame.project(c.x, c.y, c.z * _punch_mult(), _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - float(_fzo[i]))   # (as the frame draws it: with the punch)
+	if p.x < mx or p.x > vw - mx or p.y < my or p.y > vh - my:
+		return false
+	if split:
+		var side: float = (p - _cur.c).dot(_cur.n)
+		if (i == 0 and side > -mx) or (i == 1 and side < mx):
+			return false
+	return true
+
+
+## Which fighters pane i's aim has PAN_CAP_PAD inside its picture, and which it has in it at all: [those, these].
+func _pc_need(S: SimState, i: int, tgt: Vector3) -> Array:
+	return [[_pc_in(S, i, tgt, 0, CamParams.PAN_CAP_PAD), _pc_in(S, i, tgt, 1, CamParams.PAN_CAP_PAD)], [_pc_in(S, i, tgt, 0, 0.0), _pc_in(S, i, tgt, 1, 0.0)]]
+
+
+## Whether camera c keeps them so: the first PAN_CAP_PAD inside, the others in.
+func _pc_safe(S: SimState, i: int, c: Vector3, nd: Array) -> bool:
+	return _pc_keeps(S, i, c, nd[0], CamParams.PAN_CAP_PAD) and _pc_keeps(S, i, c, nd[1], 0.0)
+
+
+## Whether camera c keeps each fighter in `need` `pad` inside pane i's picture.
+func _pc_keeps(S: SimState, i: int, c: Vector3, need: Array, pad: float) -> bool:
+	for fi in range(2):
+		if bool(need[fi]) and not _pc_in(S, i, c, fi, pad):
+			return false
+	return true
+
+
+## The least share of the way from a to b, from k up, that keeps the fighters in `need` `pad` inside (1 when even b doesn't).
+func _pc_least(S: SimState, i: int, a: Vector3, b: Vector3, k: float, need: Array, pad: float) -> float:
+	if not _pc_keeps(S, i, b, need, pad):
+		return 1.0
+	var lo: float = k
+	var hi: float = 1.0
+	for _n in range(12):
+		var mid: float = 0.5 * (lo + hi)
+		if _pc_keeps(S, i, _pc_at(a, b, mid), need, pad):
+			hi = mid
+		else:
+			lo = mid
+	return hi
+
 
 
 ## The pane's displayed travel in a tick, in widths of the screen: the camera's step at the new zoom, in x and y together, and
