@@ -1,0 +1,25 @@
+# World's crater-flatten-rest (docs/world/pending/crater-flatten-rest/): Rendering's review of the grant, the look gate and the render checks (2026-12-04, the EP's brief).
+
+## The grant: ACCEPT, as cut (grant-rendering-lift.patch, sha1 848970f1, two lines of render/core/tile_field.gd)
+# - The tile bake (_field_node) carries combine(sum, groove, lip, lift) - bowls, and the cover pass (_crater_slice) tests offset + combine(..., lift) - (sum - bowls):
+#   both now pass parts()'s fifth figure (the level floor's lift) to combine, so neither cuts the lift at the store's limits and both agree with heightDelta.
+# - These are Rendering's only two direct calls to WorldStore.combine. The other reads (marksLessCarried in ground_field.gd and tile_ground.gd, heightDelta, bowlsAt)
+#   are World's functions and are updated inside their diff. Nothing else in render/ needs a change.
+# - Both patches apply on 76cd8a9b (git apply --check); together on a scratch copy, 0 CR.
+
+## The look gate: x 87,200 on planet 7 (touch 1), a special crater dug there (WorldCrater.dig, 17.2, "impact", special; radius about 1,990), at tick 5, frozen at tick 305
+# Trees: BEFORE = 76cd8a9b; AFTER = 76cd8a9b + crater-flatten-rest.diff + grant-rendering-lift.patch. Both with the pose patch (World's
+#   docs/world/runs/crater-flatten-on/pose/ recipe plus a scratch word nobld that hides the building meshes; crater-flatten-rest-pose.diff.txt here). The flatten is on
+#   (lvl=1) in both. The fighters and the HUD are hidden. x 87,200 and x 90,400 both stand in a city: towers stood in the bowl and hid the floor, so they are hidden
+#   in both halves alike; the ground, the cover, the crowd and the water are as drawn.
+# Page: planet=7&touch=1&wx=87200&wy=-720&wz=0.2&wpitch=50&dig=1&lvl=1&nobld=1 (normal: &rfoff=1), 1280x720, tools/machine/capture.mjs still, 240 s after load, one at a time.
+# Pixels: Reduce flashing 143,776 differ; normal 139,604. The after build's two modes differ from each other by 17,937 (the mode is taken).
+# Where: the floor's low side (lower right of the frame), where the lift passed +960. BEFORE the hill shows through there as pale rock lumps across the level floor and
+#   its apron; AFTER it is one level apron like the rest of the ring. The fallen trees on that hump are taken by the cover pass; the ones on the floor's far edge (upper
+#   left) are stood on the moved ground. Inside the bowl, a few pixels. Nothing dissolves or fades; nothing looks worse.
+# Pictures: docs/rendering/img/crater-flatten-rest/x87200-reduced-before-after.png, x87200-normal-before-after.png (before | after), x87200-reduced-changed-pixels.png
+#   (the after frame dimmed, each differing pixel ringed). No fighters in any of them.
+
+## The render checks on 76cd8a9b + both patches (Rendering's 15, one at a time, below-normal priority, tools/godot-run.sh, a fresh data folder):
+#   import 0; after, depth, flash, flash_reg, flight, ground, hud_words, lane, open, pane, patch, shape, sky, stage, cue (--profile=spaced): all exit 0, 0 FAIL lines;
+#   no script or shader errors in any log.
