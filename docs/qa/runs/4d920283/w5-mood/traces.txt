@@ -1,0 +1,40 @@
+# Brawls that end without a brawl_end cue: Easy masher, seed 12, 4d920283. BR = the cue; EX = the director's exchange changing, with that tick's events.
+BR 17 brawl_start text= actor=0 ko=false ex=BRAWL
+BR 1001 brawl_end text=flight actor=0 ko=false ex=none
+BR 1031 brawl_start text= actor=0 ko=false ex=BRAWL
+BR 1691 brawl_end text=flight actor=0 ko=false ex=none
+BR 1971 brawl_start text= actor=0 ko=false ex=BRAWL
+BR 2107 brawl_end text=signature actor=0 ko=false ex=RIVAL.SIG over plains (FIELD SCAR)
+BR 2385 brawl_start text= actor=0 ko=false ex=BRAWL
+BR 3963 brawl_end text=signature actor=0 ko=false ex=RIVAL.SIG over plains (FIELD SCAR)
+BR 4306 brawl_start text= actor=0 ko=false ex=BRAWL
+BR 6827 brawl_end text=flight actor=0 ko=false ex=none
+BR 7083 brawl_start text= actor=0 ko=false ex=BRAWL
+BR 8418 brawl_end text=flight actor=0 ko=false ex=none
+BR 8465 brawl_start text= actor=0 ko=false ex=BRAWL
+BR 8715 brawl_end text=signature actor=0 ko=false ex=RIVAL.SIG over plains (FIELD SCAR)
+BR 9314 brawl_start text= actor=0 ko=false ex=BRAWL
+BR 9636 brawl_end text=break actor=0 ko=false ex=BRAWL
+BR 12083 brawl_start text= actor=0 ko=false ex=BRAWL
+BR 12248 brawl_end text=signature actor=0 ko=false ex=RIVAL.SIG over mountains (RIDGE BORE)
+BR 12734 brawl_start text= actor=0 ko=false ex=BRAWL
+BR 12939 brawl_end text=break actor=0 ko=false ex=BRAWL
+BR 13479 brawl_start text= actor=0 ko=false ex=BRAWL
+BR 13480 brawl_end text=signature actor=0 ko=false ex=RIVAL.SIG over mountains (RIDGE BORE)
+EX 13817 BRAWL | cue:brawl_start:, cue:blow:light, attack:light:, cue:press_ack:started, cue:trade:, cue:blow:light
+BR 13817 brawl_start text= actor=0 ko=false ex=BRAWL
+EX 14538 none | exchange_end:continue:
+EX 14562 BRAWL | cue:brawl_start:, cue:blow:light, attack:light:
+BR 14562 brawl_start text= actor=0 ko=false ex=BRAWL
+BR 14635 brawl_end text=break actor=0 ko=false ex=BRAWL
+EX 15011 none | exchange_end:continue:
+EX 15017 BRAWL | cue:brawl_start:, cue:blow:light, attack:light:, cue:press_ack:started
+BR 15017 brawl_start text= actor=0 ko=false ex=BRAWL
+EX 15603 none | exchange_end:continue:
+EX 15709 BRAWL | cue:brawl_start:, cue:blow:light, attack:light:
+BR 15709 brawl_start text= actor=0 ko=false ex=BRAWL
+BR 15942 brawl_end text=signature actor=0 ko=false ex=RIVAL.SIG over plains (FIELD SCAR)
+BR 16186 brawl_start text= actor=1 ko=false ex=BRAWL
+
+# Seed 48, Medium: the one match whose first brink came before act 4.
+acts: 2 form @119 s, 3 regionBreak @177, 4 limbBattered @185; first brink @177.0 (the region break's own tick, act 3); KO @220

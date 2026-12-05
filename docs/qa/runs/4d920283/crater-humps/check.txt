@@ -1,0 +1,20 @@
+# PR-049 on main 4d920283 (data/biomes/craters.json globe.flatten = true). World's crater_flatten_check.gd functions on a clean export; one special crater (radius 1991) at each hilly place its search finds, 4 lines through the bowl.
+# 'off'/'on' force the switch; the as-shipped lines force nothing. humps: as the check counts them; dev: how far the floor is from level, units.
+data flatten on load: true
+forced x=17000 off humps 0 dev 154.2 | on humps 0 dev 1.3
+forced x=20200 off humps 4 dev 1230.9 | on humps 0 dev 1.3
+forced x=26200 off humps 4 dev 1795.1 | on humps 0 dev 1.3
+forced x=48600 off humps 3 dev 339.1 | on humps 0 dev 1.3
+forced x=54000 off humps 1 dev 224.9 | on humps 0 dev 1.3
+forced x=57200 off humps 0 dev 651.3 | on humps 0 dev 1.3
+forced x=74400 off humps 0 dev 958.3 | on humps 0 dev 1.3
+forced x=77600 off humps 0 dev 515.6 | on humps 0 dev 1.3
+forced x=80800 off humps 2 dev 790.6 | on humps 0 dev 1.3
+forced x=84000 off humps 7 dev 452.3 | on humps 0 dev 1.3
+forced x=87200 off humps 15 dev 1236.0 | on humps 2 dev 415.8
+forced x=90400 off humps 11 dev 895.2 | on humps 2 dev 75.0
+as shipped x=20200 humps 0 dev 1.3 (flatten read true)
+as shipped x=87200 humps 2 dev 415.8 (flatten read true)
+# World's check as written (forces the switch both ways): 0 failed
+humps in a bowl of radius 1991 at x 20200 (4 lines): switch off 4, on 0; the floor's deviation from the centre's ground less the profile: off 1230.9, on 1.31
+CRATERFLATTEN: 0 check(s) failed
