@@ -2935,7 +2935,9 @@ func _update_layout() -> void:
 			target = 0.0
 		# A split that opens because a fighter has left the shared view, or because one was knocked away, opens fast: at
 		# the normal rate the fighter was off the screen for most of it (0.3 s at 10,000 units a second is 3,000 units).
-		var t_open: float = CamParams.T_OPEN_URGENT if (_view_lost or chase_slot >= 0) else CamParams.T_OPEN
+		# ... and so does one just after a snap missed a fleeing rival (the well on; docs/camera/pending/snap-miss-fast-open): at the normal rate his pane's
+		# edge cut half of him for six ticks before it eased to him.
+		var t_open: float = CamParams.T_OPEN_URGENT if (_view_lost or chase_slot >= 0 or time - _snap_miss_t <= CamParams.SNAP_MISS_SPLIT_WINDOW) else CamParams.T_OPEN
 		var rate: float = 1.0 / (t_open if target > sep else CamParams.T_CLOSE)
 		if reduced_motion:
 			rate *= 1.5
