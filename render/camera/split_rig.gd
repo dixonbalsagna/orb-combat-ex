@@ -187,6 +187,10 @@ var _punch_len: float = CamParams.LIVE_PUNCH_LEN
 var panel_mode: String = "full"          # the player's setting: "full", "still" (a frozen strip) or "off"; reduced motion means still
 var panel_flash_off: Array = []   # [] since 2026-10-19 (the strips play as in d3f1ca0e); ["signature"] was: the strips that do not open while Reduce flashing is on (CamParams.PANEL_KINDS names): a signature strip opens on the fire beat, so its opening and its closing are two whole-strip steps that bracket the beam's own in one second (docs/camera/panel-flash.md); [] is the player's setting alone
 var panels: int = 0                      # panel cut-ins started (counted for the tests and QA)
+var reduced_layout_calm: bool = CamPlaces.piece("reducedLayoutCalm")   # reduced-layout-calm: under Reduce flashing the layout changes at most once a second (off on main: a trial switch)
+var layout_calm_holds: int = 0             # ... what it held: strips kept open or not opened, swings waited, reopenings waited (counted for the tests)
+var _lc_last_t: float = -1.0e9             # ... the last layout change: the split's opening or closing, a strip's close
+var _lc_swap_ease: bool = false            # ... a held flip swapped in the one view this tick: the anchors ease, no cut
 var panels_dropped: int = 0              # panel requests refused: the ration, a stronger panel running, no free band
 var panel_log: Array = []                # [match time, kind, slot] of each panel started
 var _pn: Dictionary = {}                 # the running panel: kind, slot, prio, dur, t, band
@@ -483,6 +487,8 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_flash = 0.0
 	_push = [-1.0, -1.0]
 	_pn = {}
+	_lc_last_t = -1.0e9
+	_lc_swap_ease = false
 	intro_active = false
 	_in_phase = ""
 	_in_stare_t = -1
@@ -920,7 +926,8 @@ func _update_trigger(S: SimState) -> void:
 			_begin_solo("hold", 1 - _launch_victim, 2, 0.0, S)
 			return
 		# A fighter already lost off the edge of the one view does not wait out the dwell or the full merged age.
-		var age_ok: bool = _layout_age >= CamParams.MIN_MERGED_AGE or (out_of_frame and _layout_age >= CamParams.MIN_OUT_OF_FRAME_AGE)
+		var min_age: float = maxf(CamParams.MIN_MERGED_AGE, CamParams.LAYOUT_GAP_REDUCED) if _lc_on() else CamParams.MIN_MERGED_AGE   # (reduced-layout-calm)
+		var age_ok: bool = _layout_age >= min_age or (out_of_frame and _layout_age >= CamParams.MIN_OUT_OF_FRAME_AGE)
 		# A fighter knocked out of the shared view that is still flying apart (two humans: each on his own pane): no
 		# waiting for the layout's age. Right after a slam closed the split the age was 0, so the split opened 0.25 s after
 		# he left, with him 9,000 units away and out of his pane for the opening (the jolt scan's remaining failures).
@@ -1016,6 +1023,11 @@ func _is_human(S: SimState, k: int) -> bool:
 	return S.fighters[k].ai == null
 
 
+## reduced-layout-calm: on with its switch and Reduce flashing.
+func _lc_on() -> bool:
+	return reduced_layout_calm and flash_reduced
+
+
 func _set_split(want: bool, why: String = "trigger") -> void:
 	if want == split_wanted:
 		return
@@ -1025,6 +1037,9 @@ func _set_split(want: bool, why: String = "trigger") -> void:
 	_layout_age = 0.0
 	_below_t = 0.0
 	_above_t = 0.0
+	_lc_last_t = time
+	if _lc_on() and not _pn.is_empty() and float(_pn["t"]) < float(_pn["dur"]) - CamParams.PANEL_CLOSE_REDUCED:
+		_pn["dur"] = float(_pn["t"]) + CamParams.PANEL_CLOSE_REDUCED   # reduced-layout-calm: a strip closes with the split's change, one change not two
 	_mode_changes.append(time)
 	_mode_reasons.append(("split " if want else "merge ") + why)
 
@@ -1178,14 +1193,23 @@ func _update_orientation(S: SimState) -> void:
 		var hidden: bool = (e >= CamParams.INSTANT_SWAP_E and sliver <= 0.0)
 		var full: bool = sep >= 0.999 and _slam_slot < 0
 		var swap_now: bool = (sep <= 0.02 and e <= 0.02) or hidden
-		if swap_now and _cut_gate("side_swap", 1.0) != "cut":
+		var lc_one: bool = _lc_on() and sep <= 0.02 and e <= 0.02   # (reduced-layout-calm: in the one view the sides swap without a cut)
+		if swap_now and not lc_one and _cut_gate("side_swap", 1.0) != "cut":
 			pass   # refused by the register: the sides swap later
 		elif swap_now:
 			sigma_u = cand
 			sigma_shown = cand
 			_flip_age = 0.0
 			theta = _theta_of(sigma_shown, phi)
-			_mark_cut("side_swap", true)   # the divider is all but invisible here: the frame is not interpolated into the new sides
+			if lc_one:
+				_lc_swap_ease = true   # reduced-layout-calm: the anchors ease into the new sides, as at a shot's handover
+				layout_calm_holds += 1
+			else:
+				_mark_cut("side_swap", true)   # the divider is all but invisible here: the frame is not interpolated into the new sides
+		elif full and _lc_on():
+			layout_calm_holds += 1   # reduced-layout-calm: no swing; the sides swap unseen once the panes are one view
+			theta = _theta_of(sigma_shown, phi)
+			return
 		elif full:
 			sigma_u = cand
 			_flip_age = 0.0
@@ -2142,14 +2166,22 @@ func _panel_request(S: SimState, kind: String, slot: int) -> void:
 	if bool(k["earned"]) and time - _pn_earned_t < CamParams.PANEL_EARNED_GAP:
 		panels_dropped += 1
 		return
-	if not _pn.is_empty() and int(k["prio"]) <= int(_pn["prio"]):
+	var held: bool = _lc_on() and not bool(k["earned"]) and not _pn.is_empty() and float(_pn["t"]) >= float(CamParams.PANEL_KINDS[String(_pn["kind"])]["dur"])
+	if not _pn.is_empty() and int(k["prio"]) <= int(_pn["prio"]) and not held:   # (reduced-layout-calm: a peak replaces a strip only held open)
 		panels_dropped += 1
+		return
+	if _lc_on() and bool(k["earned"]) and time - _lc_last_t < CamParams.LAYOUT_GAP_REDUCED:
+		panels_dropped += 1   # reduced-layout-calm: an earned strip not within a second of the last layout change (the peaks always play)
+		layout_calm_holds += 1
 		return
 	var band: int = _panel_band(S)
 	if band < 0:
 		panels_dropped += 1
 		return
 	_pn = {"kind": kind, "slot": slot, "prio": int(k["prio"]), "dur": float(k["dur"]), "t": 0.0, "band": band}
+	if _lc_on() and float(_pn["dur"]) < CamParams.LAYOUT_GAP_REDUCED + CamParams.PANEL_CLOSE_REDUCED:
+		_pn["dur"] = CamParams.LAYOUT_GAP_REDUCED + CamParams.PANEL_CLOSE_REDUCED   # reduced-layout-calm: open a second before it closes
+		layout_calm_holds += 1
 	if bool(k["earned"]):
 		_pn_earned_t = time
 	panels += 1
@@ -2171,6 +2203,7 @@ func _update_panel(S: SimState) -> void:
 	_pn["t"] = float(_pn["t"]) + DT
 	if float(_pn["t"]) >= float(_pn["dur"]):
 		_pn = {}
+		_lc_last_t = time   # (reduced-layout-calm: a strip's close is a layout change)
 
 
 func _panel_rect(band: int) -> Rect2:
@@ -4349,7 +4382,8 @@ func _outputs(S: SimState) -> void:
 	_slam_handover()
 	# a shot handing the screen to another pane this tick (the slot a shot takes changed): the only step an anchor's ease takes in; a layout's
 	# change of sides or divider has its own rules and lands at once
-	var handover: bool = e_slot != _ho_eslot or solo_slot != _ho_solo
+	var handover: bool = e_slot != _ho_eslot or solo_slot != _ho_solo or _lc_swap_ease   # (reduced-layout-calm: a swap in the one view eases)
+	_lc_swap_ease = false
 	_ho_eslot = e_slot
 	_ho_solo = solo_slot
 	for i in range(2):

@@ -9,6 +9,8 @@
     "swingView": true,
     "peakLaunch": true,
     "launchDirector": true,
+    "reducedLayoutCalm": false,
+    "_reducedLayoutCalm": "off on main; a trial switch: with Reduce flashing on, the layout changes at most once a second (a cut-in strip stays open a second, closes with the split's change, opens no sooner than a second after one; the split doesn't reopen within a second unless someone is out of the picture; a full split doesn't swing, the sides swap unseen in the one view). docs/camera/pending/reduced-layout-calm",
     "closeBrawl": true,
     "readable": true,
     "followThrough": true,
