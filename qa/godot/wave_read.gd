@@ -28,6 +28,7 @@ var _pulse_at: int = -1000          # the tick of the script of the last struggl
 var _pulse_new: bool = false
 var _grab: Dictionary = {}          # grabber slot -> the open grab
 var _fsOpen: Dictionary = {}       # the striker's slot -> {"hit": bool}: a flight strike from its start cue to zip_end
+var _moodT: int = -1               # S.mood.t at the last tick counted: the mood only counts on its own ticks (not in a hit freeze)
 var _after: Array = [null, null]   # in a winded stretch: its ticks so far with neither a flee spell of his nor of the other's (null: not winded)
 var _spell: Array = [null, null]
 var _prev: Array = [null, null]
@@ -118,11 +119,12 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 	var fs: Array = S.fighters
 	r = {"seed": seed_, "arm": arm, "level": level, "names": [fs[0].name, fs[1].name], "T": 0.0, "ticks": 0, "winner": -1, "ko": null, "timeCap": false, "walled": false,
 		"tier": [1, 1], "away": [0, 0], "far": 0, "spells": [], "pursuits": [], "turned": [0, 0], "winded": [0, 0], "brinkOpens": [], "grabs": [], "grabRefused": {},
-		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "back": [{}, {}], "opening": [{}, {}], "script": script_mode, "windedTicks": [0, 0], "minWind": [100.0, 100.0], "windedAt": [], "windedBy": [[0, 0, 0], [0, 0, 0]], "windAfter": [], "fs": {"n": 0, "clean": 0, "countered": 0, "caught": 0, "ends": {}}, "fallsByTier": {}, "closes": [], "contests": [], "rallies": [], "chases": [], "backsBrink": []}
+		"beamFire": [0, 0], "beamOut": [], "struggles": [], "shots": [{}, {}], "dmg": [{}, {}], "launches": [0, 0], "buildingHits": 0, "falls": 0, "swings": [], "mid": {}, "brinkIn": [], "back": [{}, {}], "opening": [{}, {}], "script": script_mode, "windedTicks": [0, 0], "minWind": [100.0, 100.0], "windedAt": [], "windedBy": [[0, 0, 0], [0, 0, 0]], "windAfter": [], "mood": [0, 0, 0], "actAt": [-1.0, -1.0, -1.0], "brinkAct": 0, "fs": {"n": 0, "clean": 0, "countered": 0, "caught": 0, "ends": {}}, "fallsByTier": {}, "closes": [], "contests": [], "rallies": [], "chases": [], "backsBrink": []}
 	_grab = {}
 	_spell = [null, null]
 	_fsOpen = {}
 	_after = [null, null]
+	_moodT = -1
 	_prev = [null, null]
 	_dmg_last = [null, null]
 	_fin = {}
@@ -572,6 +574,16 @@ func _feed(S, t: int) -> void:
 				_spell[i] = null
 			elif t - int(s.last) >= AFTER:
 				_closeSpell(S, i, "got away" if gap > CLOSE else "came back, no blow")
+	# the mood (spec-wounds section 9): ticks in each band (calm, tense, frenzied), when acts 2, 3 and 4 began, and the act on the first brink's own tick (rulings-2026-12-04.md)
+	var mt: int = int(S.mood.t)
+	if mt != _moodT and S.game.ko == null:
+		_moodT = mt
+		r.mood[int(S.mood.band)] += 1
+		for a in range(2, 5):
+			if int(S.mood.act) >= a and float(r.actAt[a - 2]) < 0.0:
+				r.actAt[a - 2] = snappedf(float(S.T), 0.01)
+	if int(r.brinkAct) == 0 and (bool(fs[0].brink) or bool(fs[1].brink)):
+		r.brinkAct = int(S.mood.act)
 	# the wind (R2, R3): how long each fighter is winded, and how low it gets
 	for i in range(2):
 		var fw = fs[i]

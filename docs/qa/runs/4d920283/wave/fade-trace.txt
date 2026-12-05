@@ -1,0 +1,15 @@
+# The seven on-arm matches with wear lowered inside a flee spell: every such tick (wave_probe.gd with one print)
+== seed level arm: 1003 easy default
+FADE tick=13888 T=199.82 f=1 d=-66000.0 wear=[539999, 534000, 477800, 529213] ko=<null> fx=["finisher_contest:::-1.0", "banner::RIVAL HOLDS ON:-1.0", "brink_close:survived::1.0", "rally:second_wind::1.0", "region_stage:::1.0", "brink_exit:::1.0", "cue:breaks_hold::1.0", "tick:::-1.0"]
+== seed level arm: 3002 medium swap
+FADE tick=17857 T=259.40 f=1 d=-66000.0 wear=[539999, 534000, 540000, 376972] ko=<null> fx=["finisher_contest:::-1.0", "banner::PROTAGONIST HOLDS ON:-1.0", "brink_close:survived::1.0", "rally:second_wind::1.0", "region_stage:::1.0", "brink_exit:::1.0", "cue:breaks_hold::1.0", "tick:::-1.0"]
+== seed level arm: 3009 medium default
+FADE tick=21336 T=309.07 f=0 d=-66000.0 wear=[539999, 534000, 409277, 539999] ko=<null> fx=["finisher_contest:::-1.0", "banner::PROTAGONIST HOLDS ON:-1.0", "brink_close:survived::0.0", "rally:second_wind::0.0", "region_stage:::0.0", "brink_exit:::0.0", "cue:breaks_hold::0.0", "tick:::-1.0"]
+== seed level arm: 4003 easy default
+FADE tick=15102 T=219.98 f=0 d=-66000.0 wear=[539999, 534000, 462094, 539999] ko=<null> fx=["finisher_contest:::-1.0", "banner::PROTAGONIST HOLDS ON:-1.0", "brink_close:survived::0.0", "rally:second_wind::0.0", "region_stage:::0.0", "brink_exit:::0.0", "cue:breaks_hold::0.0", "tick:::-1.0"]
+== seed level arm: 4008 medium swap
+FADE tick=16370 T=236.02 f=1 d=-42157.0 wear=[539999, 534000, 312460, 346306] ko=<null> fx=["finisher_contest:::-1.0", "banner::PROTAGONIST HOLDS ON:-1.0", "brink_close:survived::1.0", "rally:second_wind::1.0", "region_stage:::1.0", "brink_exit:::1.0", "cue:breaks_hold::1.0", "tick:::-1.0"]
+== seed level arm: 4012 easy default
+FADE tick=14430 T=210.00 f=1 d=-66000.0 wear=[539999, 534000, 366250, 287464] ko=<null> fx=["finisher_contest:::-1.0", "banner::RIVAL HOLDS ON:-1.0", "brink_close:survived::1.0", "rally:second_wind::1.0", "region_stage:::1.0", "brink_exit:::1.0", "cue:breaks_hold::1.0", "collateral_state:::-1.0", "tick:::-1.0"]
+== seed level arm: 4012 medium swap
+FADE tick=19040 T=279.82 f=0 d=-66000.0 wear=[539999, 534000, 303288, 520364] ko=<null> fx=["finisher_contest:::-1.0", "banner::RIVAL HOLDS ON:-1.0", "brink_close:survived::0.0", "rally:second_wind::0.0", "region_stage:::0.0", "brink_exit:::0.0", "cue:breaks_hold::0.0", "tick:::-1.0"]
