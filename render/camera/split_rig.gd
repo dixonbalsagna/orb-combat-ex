@@ -250,6 +250,7 @@ var rally_turns: int = 0
 var _rally_on: bool = false                # a rally is live: the launch shot on its body persists from link to link
 var _rally_body: int = -1                  # the fighter in flight (the rally's sent body)
 var _rally_last_t: float = -1.0e9
+var _snap_miss_t: float = -1.0e9          # when a snap last missed a fleeing rival (cue snap_miss "escape"): the split after it skips the dwell (SNAP_MISS_SPLIT_WINDOW)
 var _rally_kind: String = ""               # the last link's base kind (chase, overtake, spike, bank, energy, world, grab)
 var _rally_r_hold: float = -1.0            # a grab in flight holds the shot's size (Legal e12: nothing zoomed over a fighter held in the air)
 var _la_v: Vector2 = Vector2.ZERO          # the launch anchor's spring speed in a rally, shares of the screen a second
@@ -576,6 +577,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_rally_on = false
 	_rally_body = -1
 	_rally_last_t = -1.0e9
+	_snap_miss_t = -1.0e9
 	_rally_kind = ""
 	_rally_r_hold = -1.0
 	_la_v = Vector2.ZERO
@@ -942,6 +944,9 @@ func _update_trigger(S: SimState) -> void:
 			dwell = 0.0   # (the one view drawn at its floor, the governor's zoom-out for speed included: holding can't zoom out any more)
 		if r_now < maxf(rs, minf(CamParams.R_SPLIT * _split_k, rm)) and _drawn_off(S):   # (at the later line: still the standard line here, under the merge line)
 			dwell = 0.0   # (a fighter off the one view drawn: its zoom lags the aimed one, so the aimed picture can hold him while the screen doesn't)
+		if S.wellOn and time - _snap_miss_t <= CamParams.SNAP_MISS_SPLIT_WINDOW and look_below and _sep_rate > CamParams.KNOCK_APART_RATE:
+			dwell = 0.0   # (the gravity well on, just after a snap missed a fleeing rival: the one view's zoom-out trails the gap, and the attacker
+			#  left the screen before the dwell ran out; docs/camera/pending/snap-miss-split)
 		var held: bool = nocut_hold and not out_of_frame and not knocked_apart and _no_cut(S)
 		if held and _below_t >= dwell and age_ok and guard_ok:
 			nocut_holds += 1
@@ -1595,6 +1600,8 @@ func _read_events(S: SimState, events: Array) -> void:
 				_rally_turn(S, int(_ef(ev, "target", -1)))
 			elif mk == "rally_end":
 				_rally_on = false
+			elif mk == "snap_miss" and String(_ef(ev, "text", "")) == "escape":
+				_snap_miss_t = time
 			elif mk == "cam_intent" and intent_feed:
 				_read_intent(S, ev)
 			if mk == "lunge_light" or mk == "lunge_heavy" or mk == "charge_light" or mk == "charge_heavy" or mk == "zip_light" or mk == "zip_heavy":
