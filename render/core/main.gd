@@ -1518,8 +1518,7 @@ func lan_match(cfg: Dictionary) -> Dictionary:
 	_planet_next = planet_part(cfg)
 	_size_picked = str(cfg.get("planet_size", ""))
 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
-	var su := _planet_setup()
-	su.merge(_slots_part())
+	var su: Dictionary = _match_setup(sd)   # the planet and fighters through the starts' own entry, so a page that routes them routes this one too (the joining PC builds the host's setup whole)
 	su["intro"] = false
 	su["aiLevel"] = _ai_level
 	_planet_next = {}
