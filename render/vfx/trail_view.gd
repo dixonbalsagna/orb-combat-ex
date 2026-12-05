@@ -15,6 +15,7 @@ var mark_count: int = 0   # ... and marks
 var shots_view := VfxShotsView.new()   # the energy blasts (shots_view.gd): a child, updated with this view, so it needs nothing of the layer
 var dust_view := VfxDustView.new()   # the tremor's dust curtains (dust_view.gd), a child like the shots view
 var cloud_view := VfxCloudView.new()   # the blast cloud (cloud_view.gd), a child like the dust view
+var carry_view := VfxCarryView.new()   # a trial beam's carry-on past where its front stopped (carry_view.gd)
 var scar_view := VfxScarView.new()   # the scar a beam leaves in the air (scar_view.gd), a child like the dust view
 var meteor_view := VfxMeteorView.new()   # the meteor trail (meteor_view.gd), a child like the scar view; drawn only while the hub's switch is on
 var cam_dist: float = 3000.0   # the pane camera's distance to the fighter plane (set by the layer), for the perspective scale at depth
@@ -46,6 +47,8 @@ func _ready() -> void:
 	add_child(cloud_view)
 	scar_view.name = "Scar"
 	add_child(scar_view)
+	carry_view.name = "Carry"
+	add_child(carry_view)
 	meteor_view.name = "Meteor"
 	add_child(meteor_view)
 
@@ -59,6 +62,9 @@ func update(hub: VfxHub, host: SimHost, a: float, cam_x: float, zoom: float, hal
 	meteor_view.visible = hub.meteor_enabled
 	if hub.meteor_enabled:
 		meteor_view.update(hub, host, a, cam_x, zoom, half_w, cam_dist)
+	carry_view.visible = hub.carry_enabled
+	if hub.carry_enabled:
+		carry_view.update(hub, host, cam_x, zoom)
 	scar_view.visible = hub.scar_enabled
 	if hub.scar_enabled:
 		scar_view.update(hub, cam_x, zoom)

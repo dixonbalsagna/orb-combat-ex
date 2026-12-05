@@ -95,6 +95,8 @@ var blastcloud := VfxBlastCloud.new()          # the catastrophe tier's blast cl
 var struggle := VfxBeamStruggle.new()           # the beam struggle carried by the beams themselves: who pushes, the beat, the surges (beam_struggle.gd; BeamView draws it)
 var struggle_enabled: bool = true
 var struggle_trial := VfxStruggleTrial.new()      # the beam trial's look (struggle_trial.gd; docs/vfx/beam-trial-look.md): only with the sim's beam-in-space switch on, which is what raises its cues and marks its beams
+var carry_enabled: bool = true                 # a trial beam's carry-on drawn running past where its front stopped, ending on a burst (beam_carry.gd, carry_view.gd)
+var carry := VfxBeamCarry.new()
 var scars := VfxBeamScar.new()                    # the scar each beam leaves in the air as its tail draws back (beam_scar.gd, scar_view.gd; Orb 2026-10-19), behind the same flags as the beams
 var scar_enabled: bool = true
 var energy_heads_enabled: bool = VfxLook.HEADS_DEFAULT or VfxEnergyHeads.page_on()   # the blasts' heads and impacts in the beam's language (energy_head.gd; docs/vfx/energy-language.md): off by default (a local preview page can turn it on with ?heads=1)
@@ -190,6 +192,7 @@ func reset(S: SimState, p_seed: int) -> void:
 	tremor.reset()
 	blastcloud.reset()
 	scars.reset()
+	carry.reset()
 	meteor.reset()
 	struggle.reset()
 	struggle_trial.reset()
@@ -438,6 +441,15 @@ func _consume(S: SimState, events: Array) -> void:
 		debris.quality = quality
 		debris.reduced = reduced_motion
 		shots.on_events(S, events, debris, water if water_enabled else null, quality, reduced_motion)
+	if carry_enabled:
+		carry.step(S, events)
+		if shots_enabled:
+			debris.quality = quality
+			debris.reduced = reduced_motion
+			for c in carry.bursts:
+				shots.carry_burst(S, debris, float(c[0]), float(c[1]), float(c[2]), float(c[3]), c[4])
+	else:
+		carry.reset()
 	if clash_wave_enabled:
 		clash_wave.on_events(S, events, debris, quality, reduced_motion)
 		clash_wave.step(S, frozen, debris, quality, reduced_motion)

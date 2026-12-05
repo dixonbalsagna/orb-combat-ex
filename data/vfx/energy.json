@@ -105,6 +105,12 @@
   "under_core": 0.75,
   "under_body": 0.97
  },
+ "carry": {
+  "_note": "A trial beam's carry-on ends on a burst (render/vfx/beam_carry.gd, docs/vfx/carryon.md): its blast radius is the beam's drawn half-width times burst_k and never under burst_min_bh fighter heights; the ring in the beam's colour is ring_k times that.",
+  "burst_k": 2.4,
+  "burst_min_bh": 1.5,
+  "ring_k": 1.7
+ },
  "layers": [
   {
    "k": 1.8,

@@ -227,6 +227,7 @@ func _run() -> void:
 	_beam_along()
 	_beam_width()
 	_beam_cost()
+	_beam_carry()
 	_meteor()
 	_flight_lines()
 	_perf_level()
@@ -8884,6 +8885,120 @@ func _beam_cost() -> void:
 		same = same and get_p.call(old[j], "skip_in") == 0.0 and get_p.call(old[j], "use_fil") == 1.0 and get_p.call(old[j], "use_enoise") == 1.0 and get_p.call(old[j], "use_cells") == 1.0 and get_p.call(old[j], "gone") == 0.0
 	_check(same, "a beam that is not the trial's leaves nothing out, at any quality")
 	VfxBeamLook.quality = was
+
+
+func _beam_carry() -> void:
+	print("a trial beam's carry-on is drawn to its burst")
+	DirBeamSpace.setForce(1)
+	for arm in [[false, 0, false, "a straight beam"], [true, 12, false, "a turned stream"], [false, 0, true, "a beam whose life ends mid-carry"]]:
+		var r: Dictionary = _carry_shot(bool(arm[0]), int(arm[1]), bool(arm[2]))
+		var what: String = String(arm[3])
+		_check(int(r.starts) == 1 and int(r.run) > 0, "%s: one line from its start, running %d ticks" % [what, int(r.run)])
+		_check(bool(r.forward) and float(r.reached) > 0.0, "%s: its head only runs out (to %.0f)" % [what, float(r.reached)])
+		_check(int(r.bursts) == 1, "%s: one burst where it ends (%d)" % [what, int(r.bursts)])
+		_check(bool(r.atEnd), "%s: the burst is at the far end the sim names" % what)
+		_check(bool(r.joined) and not bool(r.joinedAfter), "%s: the beam's front end is square while the line runs from it, and not after" % what)
+		_check(int(r.layers) == 3 and bool(r.wide) and bool(r.square), "%s: drawn as the beam's three layers, as wide as its hit, square where it takes over" % what)
+		_check((bool(r.tailRan) or bool(arm[2])) and int(r.left) == 0, "%s: then %s" % [what, "it goes with the beam, whose strength is nothing by then" if bool(arm[2]) else "the tail runs after it and the line is gone"])
+	var with_it: Dictionary = _carry_shot(false, 0, false)
+	var without: Dictionary = _carry_shot(false, 0, false, false)
+	_check(String(with_it.hash) == String(without.hash) and String(with_it.hash) != "", "drawing it changes nothing in the game: the same state with and without (%s)" % String(with_it.hash))
+	DirBeamSpace.setForce(-1)
+
+
+## The sim's own carry-on (as sim/director/tools/carryon_check.gd fires it), with a hub and a carry view on it.
+func _carry_shot(seg: bool, steer: int, cut: bool, draw: bool = true) -> Dictionary:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "beamSeg": seg})
+	var h := VfxHub.new()
+	h.reset(S, 11)
+	var view := VfxCarryView.new()
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for f in S.fighters:
+		f.ai = null
+		f.act.v2 = true
+		f.hp = 1.0e9
+		f.ki = 100.0
+		f.tier = 4.0
+		if "power" in f:
+			f.power = 100.0
+	for _k in range(5):
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+	var ay: float = WorldTerrain.groundY(S, A.x, A.z) + 600.0
+	var dx: float = SimWrap.wrap(A.x + 3000.0)
+	for _k in range(40):
+		A.y = ay
+		D.x = dx
+		D.y = WorldTerrain.groundY(S, dx, D.z) + 2.0
+		for f in S.fighters:
+			f.vx = 0.0
+			f.vy = 0.0
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+	S.out.fx.clear()
+	var holdT: int = int(DirBeamMove.cfg().stageTicks[2]) + 2
+	var r := {"starts": 0, "run": 0, "forward": true, "reached": 0.0, "bursts": 0, "atEnd": false, "joined": false, "joinedAfter": false, "layers": 0, "wide": false, "square": false, "tailRan": false, "left": 0}
+	var last: float = 0.0
+	var endAt := Vector2.INF
+	for t in range(holdT + 200):
+		var a := SimIntent.new()
+		if t > holdT:
+			a.rsAim = steer
+		else:
+			a.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.LEFT
+			a.rsMask = DirStick.RB
+			a.stanceMask = DirStick.RB
+			a.rsAim = DirBeamSpace.sectorTo(S, A, D)
+			a.rsStart = t == 0
+			a.rsHeld = t < holdT
+			a.rsRelease = t == holdT
+		SimCore.step(S, [a, SimIntent.new()])
+		for e in S.out.fx:
+			if String(e.type) == "cue" and String(e.kind) == "carry_on":
+				if String(e.text) == "start":
+					r.starts = int(r.starts) + 1
+					if cut:
+						var cb = DirSigAfter._main(S, A)
+						cb.life = cb.t + 3.0 * SimConst.DT
+				elif String(e.text) == "end" or String(e.text) == "cut":
+					endAt = Vector2(float(e.x1), float(e.y1))
+		if not draw:
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if DirSigAfter._main(S, A) == null and t > holdT + 20:
+				break
+			continue
+		h.consume(S, S.out.fx)
+		r.bursts = int(r.bursts) + h.carry.bursts.size()
+		for c in h.carry.bursts:
+			r.atEnd = endAt != Vector2.INF and absf(SimWrap.sdx(endAt.x, float(c[0]))) < 1.0 and absf(float(c[1]) - endAt.y) < 1.0
+		var l = h.carry.line_of(0)
+		if l != null:
+			if l.done_t < 0.0:
+				r.run = int(r.run) + 1
+				if l.at < last - 1.0 and not seg:
+					r.forward = false
+				last = l.at
+				r.reached = maxf(float(r.reached), l.at)
+				r.joined = bool(r.joined) or VfxBeamCarry.is_joined(A)
+				if l.at > 200.0 and view.place(0, S, l, l.x, 0.2, true) == 1:
+					var body: MeshInstance3D = view._pool[0][1]
+					r.layers = view._pool[0].size()
+					var m: ShaderMaterial = body.material_override
+					r.wide = absf(body.transform.basis.x.length() - VfxBeamWidth.edge_of(DirBeamSpace.half(3)) * 2.0) < 0.5
+					r.square = float(m.get_shader_parameter("flat_tail")) == 1.0 and float(m.get_shader_parameter("flat_head")) == 0.0
+			else:
+				r.tailRan = bool(r.tailRan) or l.tail > 0.0
+				r.joinedAfter = bool(r.joinedAfter) or VfxBeamCarry.is_joined(A)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if DirSigAfter._main(S, A) == null and t > holdT + 20:
+			break
+	r.left = h.carry.lines.size()
+	r["hash"] = str(SimHash.stateHash(S).get("gameplay", SimHash.stateHash(S)))
+	view.free()
+	SimCore.dispose(S)
+	return r
 
 
 func _beam_look() -> void:

@@ -211,6 +211,23 @@ func _flash(S: SimState, source: String, x: float, y: float, z: float, size: flo
 	_add("flash", x, y, z, size, life, col)
 
 
+## The burst a beam's carry-on ends on (beam_carry.gd), sized by the beam: the energy blast's own flames, sparks, smoke and scorch (asking the register as any burst does), and a ring in the beam's lane colour.
+## half: the beam's drawn half-width. who: its firer.
+func carry_burst(S: SimState, d: VfxDebris, x: float, y: float, z: float, half: float, who) -> void:
+	var r: float = maxf(VfxBeamLook.carry("burst_min_bh") * VfxLook.BH, half * VfxBeamLook.carry("burst_k"))
+	var ground: float = WorldTerrain.groundY(S, x)
+	var at: String = "air"
+	if y < WorldWater.seaTop(S, x) + r * 0.5 and WorldWater.seaTop(S, x) > ground:
+		at = "water"
+	elif y < ground + r * 0.5:
+		at = "ground"
+		y = maxf(y, ground)
+	var col: Color = lane_of_body(who)
+	if explode_enabled:
+		_explode(S, d, x, y, z, r, at, "burst", col)
+	_add("ring", x, y, z, r * VfxBeamLook.carry("ring_k"), p("shots", "hit_life") * 1.4, col)
+
+
 ## A flame burst is a full flash and asks the register; refused, it is sparks and smoke only (VfxExplode's "spark" mode).
 func _explode(S: SimState, d: VfxDebris, x: float, y: float, z: float, radius: float, surface: String, mode: String = "burst", lane: Color = Color(0.0, 0.0, 0.0, 0.0)) -> int:
 	if mode == "burst" and flashes != null:

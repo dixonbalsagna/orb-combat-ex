@@ -56,6 +56,10 @@ uniform float use_fil = 1.0;      // 0: no filaments
 uniform float use_enoise = 1.0;   // 0: no turbulence on the soft edge
 uniform float use_cells = 1.0;    // 0: the pattern keeps its edge shape and loses the cells inside
 uniform float gone = 0.0;         // 1: the layer fills no pixel (the sheath at low quality)
+// A beam and its carry-on (beam_carry.gd) are two prisms drawn as one beam: the ends where they meet are square, and the carry-on's pattern starts where the beam's stops.
+uniform float flat_head = 0.0;    // the head end is not rounded
+uniform float flat_tail = 0.0;    // the tail end is not rounded
+uniform float phase_off = 0.0;    // the pattern's place along the beam at this prism's tail
 // A place along the beam comes from the mesh (0 the tail, 1 the head), never from UV.y: CylinderMesh gives its side only the first half of UV.y (the caps take the other), so UV.y ran a beam's length from its middle
 // to its head. Nothing is drawn on the two caps.
 varying float v_along;
@@ -161,7 +165,7 @@ void vertex() {
 		}
 	}
 	if (wob > 0.0) {
-		float sw = (vn(vec2(s0 * 0.011 - time * flow * 0.012, seed + 3.0)) - 0.5) * 2.0;
+		float sw = (vn(vec2((s0 + phase_off) * 0.011 - time * flow * 0.012, seed + 3.0)) - 0.5) * 2.0;
 		v.xz *= 1.0 + wob * sw;
 	}
 	if (bent > 0.5) {
@@ -201,8 +205,9 @@ void fragment() {
 	}
 	float from_tail = v_along * len;
 	float lat = (UV.x < 0.5 ? UV.x : 1.0 - UV.x) * 2.0;           // across the prism, mirrored so there is no seam
-	float travel = from_tail - time * flow;
-	float rip = sin((from_tail - time * hz * wavelength) * 6.2831853 / max(wavelength, 1.0) + seed);
+	float tex_at = from_tail + phase_off;      // the place along the whole beam, for what travels in it
+	float travel = tex_at - time * flow;
+	float rip = sin((tex_at - time * hz * wavelength) * 6.2831853 / max(wavelength, 1.0) + seed);
 	bool covered = by_lat > 0.5 && lat_x < skip_in;      // under another layer: the plain two-tint ripple, no noise
 	float n1 = 0.5;
 	float f1 = 0.5;      // long thin streaks along the beam
@@ -230,12 +235,12 @@ void fragment() {
 	float pat_cell = -1.0;
 	if (pat > 0.5 && !covered) {
 		float rad = sqrt(max(1.0 - facing * facing, 0.0));
-		float ph = fract((from_tail - time * flow * 0.25) / max(pat_scale, 1.0) + seed * 0.17);
+		float ph = fract((tex_at - time * flow * 0.25) / max(pat_scale, 1.0) + seed * 0.17);
 		float shape = pat < 1.5 ? sqrt(max(1.0 - pow(2.0 * ph - 1.0, 2.0), 0.0)) : 1.0 - abs(2.0 * ph - 1.0);
 		float wmax = 1.0 - pat_a * (1.0 - shape);
 		pat_edge = 1.0 - smoothstep(wmax - (pat < 1.5 ? 0.10 : 0.03), wmax, rad);
 		if (use_cells > 0.5) {
-			vec3 wc = worley2(vec2((from_tail - time * flow * 0.25) / max(pat_scale, 1.0) * 1.3, rad * 1.6 + seed), pat < 1.5);
+			vec3 wc = worley2(vec2((tex_at - time * flow * 0.25) / max(pat_scale, 1.0) * 1.3, rad * 1.6 + seed), pat < 1.5);
 			float feat = pat < 1.5 ? (1.0 - smoothstep(0.0, 0.1, abs(wc.x - 0.3))) - 0.25 : -(1.0 - smoothstep(0.015, 0.075, wc.y - wc.x)) * 1.3 + 0.15;
 			pat_tex = 1.0 + pat_k * feat;
 			pat_ring = pat < 1.5 ? (1.0 - smoothstep(0.0, 0.1, abs(wc.x - 0.3))) : 0.0;
@@ -243,8 +248,8 @@ void fragment() {
 		}
 	}
 	// a pressed head is cut flat where it meets the other beam, not rounded off (press.w)
-	float head_cap = mix(smoothstep(0.0, cap_e, len - from_tail), 1.0, clamp(press.w * 1.6, 0.0, 1.0));
-	float ends = smoothstep(0.0, cap_e, from_tail) * head_cap;
+	float head_cap = mix(smoothstep(0.0, cap_e, len - from_tail), 1.0, clamp(press.w * 1.6 + flat_head, 0.0, 1.0));
+	float ends = max(smoothstep(0.0, cap_e, from_tail), flat_tail) * head_cap;
 	float swell = 1.0 + heel * exp(-from_tail / 70.0);
 	float wl = 1.0 + wv0.w * wbump(from_tail, wv0) + wv1.w * wbump(from_tail, wv1);
 	// the pattern is told apart by HUE, not brightness: the two tints have the same luminance, so a ring of the boil takes the second tint and a facet of the crystal takes its own flat mix of the two,
@@ -277,8 +282,8 @@ void fragment() {
 		// rounded ends (a head pressed flat in a struggle keeps its flat face)
 		float rr = min(round_u, len * 0.2);
 		float in_by = rr * (1.0 - sqrt(max(1.0 - lat_x * lat_x, 0.0)));
-		float head_in = mix(smoothstep(-6.0, 6.0, len - from_tail - in_by), 1.0, clamp(press.w * 1.6, 0.0, 1.0));
-		ends = smoothstep(-6.0, 6.0, from_tail - in_by) * head_in;
+		float head_in = mix(smoothstep(-6.0, 6.0, len - from_tail - in_by), 1.0, clamp(press.w * 1.6 + flat_head, 0.0, 1.0));
+		ends = max(smoothstep(-6.0, 6.0, from_tail - in_by), flat_tail) * head_in;
 	}
 	if (v_cap > 0.5) {
 		ends = 0.0;       // no disc at either end

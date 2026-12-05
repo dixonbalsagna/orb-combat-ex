@@ -22,6 +22,7 @@ const DEFAULTS: Dictionary = {
 		"empress": {"core": 0.4},
 	},
 	"edge": {"rim_units": 14.0, "fill": 0.62, "sheath_k": 1.2, "depth_cap": 100.0, "overhang": 24.0, "round": 0.6, "ease_ticks": 4.0, "tier_lighten": 0.03, "pat_k_u": 1.6, "under_core": 0.75, "under_body": 0.97},
+	"carry": {"burst_k": 2.4, "burst_min_bh": 1.5, "ring_k": 1.7},
 	"layers": [
 		{"k": 1.8, "px": 2.0, "alpha": 0.12, "soft": 1.0, "len_k": 0.3, "turb_k": 1.6, "lum_amp": 0.16, "sat": 2.2, "val": 0.7, "lighten": 0.0, "flow_k": 0.8, "wob": 0.22, "pat_w": 0.0},
 		{"k": 1.4, "px": 2.0, "alpha": 0.95, "soft": 0.4, "len_k": 0.26, "turb_k": 1.0, "lum_amp": 0.07, "sat": 2.0, "val": 0.88, "lighten": 0.0, "flow_k": 1.0, "wob": 0.12, "pat_w": 1.0},
@@ -158,6 +159,14 @@ static func edge(key: String) -> float:
 	return float(DEFAULTS["edge"][key])
 
 
+## A number of the carry-on's burst (data/vfx/energy.json `carry`).
+static func carry(key: String) -> float:
+	var g = _group("carry")
+	if g is Dictionary and g.has(key):
+		return float(g[key])
+	return float(DEFAULTS["carry"][key])
+
+
 ## The share of a drawn half-width that a fighter's bright core takes: his own, held to 0.4 to 1.0 (Game Design: his flavour shapes the core, never the edge).
 static func core_share(f, short: bool = false) -> float:
 	return clampf(float(flavour(f, short).get("core", 0.45)), 0.4, 1.0)
@@ -259,3 +268,7 @@ static func set_layer(m: ShaderMaterial, f, lane: Color, i: int, k: float, calm:
 	m.set_shader_parameter("use_enoise", 1.0 if q >= 2 or (q == 1 and i != 0) else 0.0)
 	m.set_shader_parameter("use_cells", 1.0 if q >= 2 or (q == 1 and i == 2) else 0.0)
 	m.set_shader_parameter("gone", 1.0 if q <= 0 and i == 0 else 0.0)
+	# a carry-on goes on from this beam's front end: square, so the two read as one (carry_view.gd sets its own prisms' ends after this)
+	m.set_shader_parameter("flat_head", 1.0 if by_edge and VfxBeamCarry.is_joined(f) else 0.0)
+	m.set_shader_parameter("flat_tail", 0.0)
+	m.set_shader_parameter("phase_off", 0.0)
