@@ -75,22 +75,22 @@
       "from": "Measured 2026-11-14 (hardware, 960x540, export of f1f91f45): the full clip reads its worst second at ticks 78 to 125 (events 78, 81, 82, 86, 112, 115, 125), so the window starts at tick 1 and runs 180 ticks. The reading is on the line of 3 and moves by half a flash to one flash from run to run: the full clip read 3.5 and then 3, the window read 3, 2.5 and 2.5 (the reduced window matched its full reading exactly). Treat a signature window as a tripwire within one flash of the line, not as the clip's number."
     },
     "rushcity-normal": {
-      "skip": 284,
+      "skip": 856,
       "ticks": 240,
       "capMin": 240,
       "holds": [
         "shot_hit"
       ],
-      "from": "Re-pinned 2026-12-02: window 4 moved the match (the old window, ticks 641 to 880, held no shot_hit). Game of main 913f3587, nightly page words, hardware, full clip: the nightly's size (960x540) reads primary 3, area-15% 3, two-second memory 3, red 0, worst second ticks 405 to 452; the four readings' worst is primary 4 / area-15% 4 / memory 3 at ticks 641 to 699, seen at 1024x768 only, which the nightly does not capture. The window of 240 ticks from 285 holds ticks 405 to 452 with 120 ticks of lead-in and the shot hits at 405, 416 and 427 (window-check on a local headless run). Not captured as a window on its own when written."
+      "from": "Re-pinned 2026-12-04: window 5 (s476) moved the match; the old window (ticks 285 to 524) held one shot hit and no longer the worst second. Game of main 4d920283, nightly page words, hardware, full clip: PASS in both modes, primary 2 / area-15% 2 / two-second memory 2 (normal; reduced 2 / 2 / 1), red 0. At the nightly's size (960x540) the worst second is ticks 1016 to 1091. The window of 240 ticks from 857 counts ticks 917 to 1096: the whole worst second, 159 ticks of lead-in before it, and the shot hits at 923 and 931. Read alone as a window at 960x540: 2 / 2 / 1, both modes."
     },
     "rushcity-reduced": {
-      "skip": 284,
+      "skip": 856,
       "ticks": 240,
       "capMin": 240,
       "holds": [
         "shot_hit"
       ],
-      "from": "As rushcity-normal (full clip, both modes, read locally: at 960x540 the same worst second, ticks 405 to 452, at 3 / 3 / 3; the second reading there has ticks 915 to 963 equal to it)."
+      "from": "As rushcity-normal (full clip and the window alone, both modes, read locally; the reduced full clip also reads 2 at ticks 260 to 319, which this window does not hold)."
     }
   },
   "defaultCapMin": 45
