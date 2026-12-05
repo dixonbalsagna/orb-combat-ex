@@ -5,6 +5,8 @@ extends SceneTree
 ## - the same matches with the kept ground and without it: the same hash on every tick
 ## - re-reads after a dig find the kept ground; rough: what a re-read costs, kept against whole
 ## - every building's ground the memo holds (buildingGround: its kept part, and what a dig forgets by box of the planet) is its ground read whole, bit for bit
+## - over levelled floors (craters.json globe.flatten), where the planet's table bounds a stretch (planetCeilAt speaks) the far reads (groundCeilAt) are never above it, and it still speaks off them
+## --negative-control-ceil bounds a levelled floor as before (SimField.ceilFlatOff), and the ceiling row must see a read above the table.
 ## --negative-control reads a kept ground without the store's delta, and the comparison must see it; --negative-control-buildings has a dig forget no building's ground, and the building rows must see it.
 
 var fails: int = 0
@@ -27,6 +29,80 @@ func _new(world: Dictionary) -> SimState:
 func _whole(S: SimState, i: int, far: bool) -> float:
 	SimField.pointAt(S, float(i) * SimConst.COL)
 	return SimField._ground(S, SimField._stride if far else 1)
+
+
+## The planet's table ready to speak (planetCeilAt's own conditions, but a stretch's): its tiles and World's records done for this field and world.
+func _tableReady(S: SimState) -> bool:
+	return SimField._ctF == SimField._F and SimField._ctK >= 6 * SimField._ctN * SimField._ctN and SimField._crW == S.worldId and SimField._crN == S.fieldRecs.size() and SimField._crI >= SimField._crN
+
+
+## Big special craters (a radius of about 1,990) on hilly ground on planet 7, levelled (globe.flatten on, as craters.json ships), the table warmed: every stretch out to 4 radii of each
+## crater, the table's bound against the far reads. [stretches the table spoke for, stretches read above it, the most by, craters]
+func _ceilFlat() -> Array:
+	var was: bool = WorldCraters.globeFlatten()
+	WorldCraters.setFlatten(true)
+	var fd: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
+	var S0 := SimCore.createSim()
+	SimCore.newMatch(S0, 77, {"p1": false, "p2": false}, fd)
+	var cands: Array = []   # hilly places on the line: ground from 60 up, rising 260 or more within 2,000 units, 3,000 apart (World's crater_flatten_check picks them so)
+	var step: float = 200.0
+	var nh: int = int(float(SimConst.NC) * SimConst.COL / step)
+	var hs: Array = []
+	for i in range(nh):
+		SimField.pointAt(S0, float(i) * step)
+		hs.append(WorldStore._fieldH(S0, SimField.ox, SimField.oy, SimField.oz))
+	for i in range(10, nh - 10):
+		var lo: float = 1.0e30
+		var hi: float = -1.0e30
+		for j in range(-10, 11):
+			lo = minf(lo, hs[i + j])
+			hi = maxf(hi, hs[i + j])
+		if lo > 60.0 and hi - lo >= 260.0 and hi < 2500.0 and (cands.is_empty() or float(i) * step - float(cands[cands.size() - 1]) > 3000.0):
+			cands.append(float(i) * step)
+			if cands.size() >= 12:
+				break
+	SimCore.dispose(S0)
+	cands.append(92400.0)
+	var n: int = int(SimField.data().ceilCols)
+	var said: int = 0
+	var bad: int = 0
+	var worst: float = 0.0
+	var dug: int = 0
+	for x in cands:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, fd)
+		for t in range(5):
+			SimCore.step(S)
+		var rec = WorldCrater.dig(S, x, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)   # a special: x9 energy
+		if rec == null:
+			SimCore.dispose(S)
+			continue
+		dug += 1
+		SimField._fresh(S)
+		WorldField.bakeStep(SimField._F, 1 << 40)
+		var tries: int = 0
+		while tries < 4000 and not _tableReady(S):
+			SimField._ceilStep(S, 100000)
+			SimField.warmStep(S)
+			if tries % 10 == 0:
+				SimCore.step(S)
+			tries += 1
+		var c0: int = int((x - 4.0 * rec.r) / SimConst.COL)
+		var c1: int = int((x + 4.0 * rec.r) / SimConst.COL)
+		var c: int = c0 - posmod(c0, n)
+		while c <= c1:
+			var cs: int = posmod(c, SimConst.NC)
+			var p: float = SimField.planetCeilAt(S, cs)
+			if p != INF:
+				said += 1
+				var g: float = SimField.groundCeilAt(S, cs)
+				if g > p:
+					bad += 1
+					worst = maxf(worst, g - p)
+			c += n
+		SimCore.dispose(S)
+	WorldCraters.setFlatten(was)
+	return [said, bad, worst, dug]
 
 
 ## Every building's ground the memo holds for this state's store, against its ground read whole. [reads, differ]
@@ -143,6 +219,15 @@ func _time(world: Dictionary) -> Array:
 
 func _init() -> void:
 	WorldClimate.useGen(3)
+	if OS.get_cmdline_user_args().has("--negative-control-ceil"):
+		SimField.ceilFlatOff = true
+		var rc: Array = _ceilFlat()
+		SimField.ceilFlatOff = false
+		print("negative: a levelled floor bounded as before: %d of %d stretches read above the table, by up to %.1f" % [int(rc[1]), int(rc[0]), float(rc[2])])
+		ok(int(rc[1]) > 0, "the ceiling row sees a read above the table over a levelled floor")
+		print("FIELDSTATIC negative control (ceiling): %d check(s) failed" % fails)
+		quit(1 if fails > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--negative-control-buildings"):
 		SimField.clearSkip = true
 		var rn: Dictionary = _match(WORLDS[0], false, true)
@@ -178,5 +263,9 @@ func _init() -> void:
 		ok(first < 0, "planet %d: the same hash on every tick, kept or not (first differs at %d)" % [w.planet, first])
 		var tm: Array = _time(w)
 		print("  rough, a re-read of a column a dig forgot: kept %.1f us, whole %.1f us" % [tm[0], tm[1]])
+	var cf: Array = _ceilFlat()
+	print("levelled floors: %d big craters on hilly ground; the table spoke for %d stretches out to 4 radii; %d read above it, by up to %.1f" % [int(cf[3]), int(cf[0]), int(cf[1]), float(cf[2])])
+	ok(int(cf[3]) >= 3 and int(cf[0]) > 0, "the table still speaks round levelled floors (%d stretches, %d craters)" % [int(cf[0]), int(cf[3])])
+	ok(int(cf[1]) == 0, "over levelled floors the far reads are never above the table (%d stretches read above it, by up to %.1f)" % [int(cf[1]), float(cf[2])])
 	print("FIELDSTATIC: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)

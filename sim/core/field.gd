@@ -41,6 +41,7 @@ static var _crI: int = 0
 static var _cr: Dictionary = {}
 static var _riseH: int = -1                # ... what the store's rims can add, by box: for the store with this hash
 static var _rise: Dictionary = {}
+static var _crat: Dictionary = {}          # ... and the craters (their store offsets) whose reach (REACH_R radii) touches each box: a levelled floor's bound (planetCeilAt)
 static var _changes: int = 0               # counts every change a memo keyed on serialOf must see: a bind, and a record joining the store
 static var _nc: int = 0
 static var _wCur: int = 0                   # the warm-up (warmStep): the next coarse column, the next building ...
@@ -88,6 +89,7 @@ static var _f1 := PackedInt32Array()
 static var splitOff: bool = false           # tests only: every column read whole, as before (field_static_check)
 static var blindStore: bool = false         # tests only: a kept ground read without the store's delta (its negative control)
 static var kept: int = 0                    # tests only: reads that found a kept ground
+static var ceilFlatOff: bool = false        # tests only: planetCeilAt bounds a levelled floor as it did before (field_static_check --negative-control-ceil)
 static var clearSkip: bool = false          # tests only: a record joining the store forgets no building's ground (the building rows' negative control)
 
 
@@ -762,10 +764,28 @@ static func planetCeilAt(S: SimState, col_: int) -> float:
 	var iy: int = int(floor(qy * r))
 	var iz: int = int(floor(qz * r))
 	var rise: float = 0.0
+	# A levelled floor (craters.json globe.flatten): inside flattenFade radii of a crater's centre a read's ground is pulled toward the ground at the centre (WorldStore._scan's lift),
+	# which can stand above every node round a stretch on a slope, and above its rim. The table can't bound that without a read, so it says nothing (INF) for a stretch a levelled floor
+	# can reach: its reads are within half a stretch of its middle along the line, so a crater whose centre is further than flattenFade radii and half a stretch from the middle can't
+	# touch one. The caller then reads groundCeilAt, as a machine with the table cold does (Simulation, 2026-12-04: World found a read 31 units over the table on main, 78 with crater-flatten-rest).
+	var flat: bool = WorldCraters.globeFlatten() and not ceilFlatOff
+	var fade: float = WorldCraters.globeFlattenFade()
+	var half: float = (0.5 * float(n) + 2.0) * SimConst.COL
+	var rq: float = float(SimConst.PLANET_NC) * SimConst.COL / (2.0 * SimMathx.PI)   # the store's own radius (WorldStore._R)
 	for dx in range(-1, 2):
 		for dy in range(-1, 2):
 			for dz in range(-1, 2):
 				var key: int = _boxKey(ix + dx, iy + dy, iz + dz)
+				if flat:
+					var cl = _crat.get(key)
+					if cl != null:
+						for o in cl:
+							var ex: float = (qx - S.store[o + 1]) * rq
+							var ey: float = (qy - S.store[o + 2]) * rq
+							var ez: float = (qz - S.store[o + 3]) * rq
+							var reach: float = S.store[o + 4] * fade + half
+							if ex * ex + ey * ey + ez * ez < reach * reach:
+								return INF
 				var v = _cr.get(key)
 				if v != null:
 					if v == INF:
@@ -816,14 +836,19 @@ static func _boxesOf(qx: float, qy: float, qz: float, reach: float) -> Array:
 ## A crater's rim added to the boxes it reaches. Past u = 2 a crater adds nothing, and nowhere does it add more than its rim (WorldCrater.profile). The scorches and trenches only dig.
 static func _riseAdd(S: SimState, o: int) -> void:
 	var hr: float = S.store[o + 6]
-	if hr <= 0.0:
-		return
 	for key in _boxesOf(S.store[o + 1], S.store[o + 2], S.store[o + 3], S.store[o + 4] * WorldStore.REACH_R):
-		_rise[key] = float(_rise.get(key, 0.0)) + hr
+		if hr > 0.0:
+			_rise[key] = float(_rise.get(key, 0.0)) + hr
+		var cl = _crat.get(key)
+		if cl == null:
+			_crat[key] = [o]
+		else:
+			cl.append(o)
 
 
 static func _riseBuild(S: SimState) -> void:
 	_rise.clear()
+	_crat.clear()
 	for k in range(S.storeN):
 		var o: int = k * WorldStore.STRIDE
 		if int(S.store[o]) == WorldStore.KIND_CRATER:
