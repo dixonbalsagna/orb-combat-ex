@@ -50,6 +50,8 @@ A fighter's special case (a form, a branch, a state the sim can read off him) is
 
 Still drawn, still energy: the same rings, fronts and colours at 0.82 of the strength, the rings at 0.55 Hz (0.9 normally), the fronts at 0.7 of their rate, half the displacement (`distort_calm`), and an eruption at most every 40 ticks. Every rate is inside Legal's (2 Hz, 1.5 Hz calm; the schema bounds them). It moves edges and hue; the only brightness that moves is a ring crest passing a point at 0.9 Hz or slower. No dissolve, fade or full-screen blur anywhere.
 
+With either setting on, the wide ring figure, its size and the outer part of the rays also **follow the meeting point slowly** (`data/vfx/clash.json` `calm_follow_s`, 0.45 s; 0 turns it off), so a surge's throw does not sweep ring edges across the screen; the knot, the inner part of the rays and bursts, and the beams stay on the point (landed 2026-12-05, c184b290).
+
 ## Where it lives
 
 | File | What |

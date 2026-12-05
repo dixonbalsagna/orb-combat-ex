@@ -17,6 +17,6 @@ So the sight comes first and the sound a moment later, as a distant blow does. A
 
 **Not covered:** normal flashing only (Reduce flashing draws the beam at 86% strength; Camera found framing identical between the two); the computer at its default level; no capture.
 
-The carry-on's own drawing (`docs/vfx/pending/carryon-look/`) still serves the few stops that are on screen.
+The carry-on's own drawing (`render/vfx/beam_carry.gd`, landed 2026-12-05, f6777d85) still serves the few stops that are on screen.
 
 Run record: `docs/vfx/runs/714c4621/carry-pair/`.
