@@ -1,0 +1,51 @@
+# A building-fall burst's frame, by function, and the park burst-visits (Rendering, 2026-12-03; the EP's brief after Performance's docs/perf/building-falls-2026-12-03.md).
+# Scene: Performance's staged collapse (docs/perf/tools/make-audit-sites.mjs variant burst: hook-burststage.mjs aims the blasts into the thickest stand), seed 12345, web
+# build of 84f2563a, 1280x720, High (vfxq=2), Reduce flashing on, built-in Radeon; docs/perf/tools/frame-bench.mjs --scene collapse --warm-tick 45 --save-rows, one browser at a time.
+# The worst frame is the FIRST blast of each pair (ticks 91 and 541: a crater, 17 or 18 damage stages, 18 or 29 debris), not the falls 3 ticks later (ticks 94 and 544: about 44 ms).
+
+## 1. Where the picture's 40 to 45 ms go (timers in a scratch copy: every call in the host's tick consumers, VFX's consume, the pane's render, the planet view's update,
+##    refresh and consume, and the ground's update, summed a frame; then single lines below them). Base build, run valid by the load rule (47/60%); timers add about 3 ms.
+##    "extra" = that frame less the median of the frames with no blast event. Quiet frame 23.8 ms (view 15.1, fx 2.7).
+#                                                     tick 91 (frame 74.8)    tick 541 (frame 70.9)
+#   the blast's own sim work (WorldStructures.explode, beside the tick)    5.9                     8.1
+#   VIEW (render_view) extra                                 20.3                    15.6
+#     planet view: building visits in view (vb.view)          10.6                     4.5
+#       re-reading footings, 129 / 57 buildings (vi.footing)   6.8                     2.7    the buildings on the blast's dirty columns: nine tile heights and the sim's base each
+#       setting buildings, 46 / 39 (vi.set_building)           2.7                     2.3    the stage changes, and sinking or dropping tops
+#       figures, 129 / 57 (vi.set_crowd; runners 1.0)          2.0                     -
+#     planet view: visits off the screen (vb.later)            1.5                     -      budgeted
+#     ground: shore levels of changed columns (_shore_near)    1.9                     2.2
+#     crowd startle near the blows (_startle)                  1.4                     1.2
+#     tile ground apply                                        2.1                     1.8
+#     the pane's sweep (second pane's visits)                  -                       2.6
+#   FX (the host's consumers) extra                          ~11.9                   ~15.5
+#     VFX: windows blown out along a crater (react.on_crater)  5.7                     5.4
+#       of which the walk over every building on the planet   5.3                     5.1    (VfxReact: p() read once a building)
+#     VFX: debris bits (debris.step)                           0.8                     3.8
+#     VFX: earth, stages, cracks                               2.8                     3.7
+#     reference fx, UI's consume, Camera's rig, Animation      2.3                     2.4
+# Counts: 274 and 424 buildings visited in the frame; 245 and 376 of them in view.
+# Rendering's share of the burst's extra is about 18 ms of 30; VFX's about 10; UI, Camera and the reference consumer about 2.
+
+## 2. The park burst-visits (landed in s477: 334ba01a, and VFX's grant e35a7748): Rendering's three changes and a grant for VFX's walk. Same scene, same conditions.
+#   timers (valid runs: base 47/60%, park 43/56%; quiet frame 23.8 and 22.5):  tick 91: 74.8 -> 62.1 ms (view 35.5 -> 28.9, fx 14.6 -> 13.7)
+#                                                                              tick 541: 70.9 -> 71.2 ms (view 30.8 -> 28.1, fx 18.2 -> 16.6)
+#     footings in the blast frame 129 -> 55 (6.8 -> 2.0 ms), the rest over ticks 92 to 95 (38, 38, 40, 21); in-view visits 11.4 -> 5.9 ms; ground update 2.7 -> 0.9 ms at 91
+#     (dry); at 541 water is near, so the shore walk stays (2.2 -> 1.6); VFX's walk 5.3 -> 4.1 ms (data read once; this build had not yet written out the wrap distance).
+#   no timers, the final park (three runs each, alternated, the machine at 31 to 53%, so both sides read above Performance's quiet 56 / 65):
+#     tick 91:  base 74.7 / 74.9 / 78.7 (middle 74.9)   park 62.2 / 81.3 / 68.5 (middle 68.5)
+#     tick 541: base 93.8 / 84.7 / 92.6 (middle 92.6)   park 53.0 / 72.7 / 75.6 (middle 72.7)
+#   The frame does NOT come under 33 ms. On this staged reading the floor is the quiet frame (19 ms in Performance's quiet run) plus the blast's own sim work in the same
+#   frame (9.5 to 11.3 ms): about 29 to 30 ms before any picture work. Under 33 leaves 3 to 4 ms for the burst's picture work (view and fx over their quiet
+#   medians), which is about 32 ms today (20.3 + 11.9 at tick 91, timed) and about 25 with the park (14.2 + 11.1).
+
+## 3. Look (Tools' capture-web, 960x540, ticks 86-125 and 536-575, both flash modes, Reduce flashing first): base against the park.
+#   Reduce flashing: 35 of 40 frames differ after the first blast (most 121 px of 518,400), 31 of 40 after the second (most 19); normal: 35 (most 118) and 31 (most 27).
+#   Almost all are one colour level (61,66,76 -> 62,66,76) on the facades and edges of the towers standing on the blast's ground: their bases set a frame to a few later
+#   (VIEW_MOVED_N) and their tile reads kept until the tile slice reads them again (TILE_FOOT_KEEP), so a part's extent moves by a fraction of a pixel. Gone by about
+#   tick 125. Nothing dissolves, fades or pops; by eye the halves are the same. Picture: ../../img/burst-visits/tower-before-after.png (crops with no fighters).
+#   The shore runs and VFX's walk give the same values by construction.
+
+## 4. Gates on 84f2563a + both patches (the render-gate set one at a time, below-normal priority, a fresh data folder; VFX's effects_check; validate):
+#   all 24 render checks (seam_sweep to dev_keys_check, feet_check three ways, determinism two), effects_check and validate exit 0; no script or shader errors.
+# The timers used (scratch only, never the repo's code): burst-visits-tools/ (hook-rt.mjs, hook-rt2.mjs, rt-sum.mjs; usage in each file's head).

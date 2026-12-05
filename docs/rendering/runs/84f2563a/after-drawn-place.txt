@@ -1,0 +1,10 @@
+# after_check's "one within 24 units of its fighter takes no place" row, off his drawn place (Rendering, 2026-12-03; the EP's ask for window 5).
+# Patch (on main by 59ddae54): Simulation's proposal as it is (sha1 b097d6aa, 7 lines, render/tools/after_check.gd).
+# Trees: W5's w5a (8b2719c, archived clean) + the patch; 84f2563a (archived) + the patch. Rendering's 15 checks one at a time, below-normal priority, tools/godot-run.sh, a fresh data folder each tree.
+
+## w5a + patch:      import 0; after, depth, flash, flash_reg, flight, ground, hud_words, lane, open, pane, patch, shape, sky, stage, cue (--profile=spaced): all exit 0, 0 FAIL lines.
+##                   after_check: "ok    one within 24 units of its fighter is not drawn and takes no place: the five off him are all drawn (5)"; "after check passed".
+## 84f2563a + patch: import 0; the same 15: all exit 0, 0 FAIL lines; the row ok; "after check passed".
+## Negative control (w5a + patch, ParticleView._after_budget's "if float(own[1]) <= RenderLook.AFTER_CLEAR.x: continue" taken out; the file put back after, checked):
+##                   after_check exit 1: "FAIL  one within 24 units of its fighter is not drawn and takes no place: the five off him are all drawn (5)".
+## No script or shader errors in any log.
