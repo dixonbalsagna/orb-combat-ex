@@ -49,6 +49,13 @@ uniform float rim = 0.0;
 uniform float fill = 1.0;
 uniform float round_u = 0.0;
 varying float v_lat;
+// What a layer leaves out where nobody would see it (the cost of a wide beam, 2026-12-01: three see-through layers lie over the same pixels). Only a beam drawn by its hit sets these (beam_look.gd); the defaults
+// leave every other beam as it was.
+uniform float skip_in = 0.0;      // inside this radius (a share of the layer's own) another layer covers it or washes it out: no noise and no pattern, only the two-tint ripple
+uniform float use_fil = 1.0;      // 0: no filaments
+uniform float use_enoise = 1.0;   // 0: no turbulence on the soft edge
+uniform float use_cells = 1.0;    // 0: the pattern keeps its edge shape and loses the cells inside
+uniform float gone = 0.0;         // 1: the layer fills no pixel (the sheath at low quality)
 // A place along the beam comes from the mesh (0 the tail, 1 the head), never from UV.y: CylinderMesh gives its side only the first half of UV.y (the caps take the other), so UV.y ran a beam's length from its middle
 // to its head. Nothing is drawn on the two caps.
 varying float v_along;
@@ -83,26 +90,33 @@ float vn(vec2 p) {
 	return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-// A 2D cellular distance: x the nearest feature point, y the second nearest, z a hash of the nearest cell.
-vec3 worley2(vec2 p) {
+// A 2D cellular distance: x the nearest feature point, y the second nearest, z a hash of the nearest cell. A cell is hashed only if its nearest side is closer than what could still change the answer, so most of
+// the nine never are; the picture is the same. `ring` (the boil) reads only x, and only below 0.4, so its search starts there.
+vec3 worley2(vec2 p, bool ring) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
-	float d1 = 8.0;
+	float d1 = ring ? 0.1601 : 8.0;
 	float d2 = 8.0;
 	float id = 0.0;
-	for (int y = -1; y <= 1; y++) {
-		for (int x = -1; x <= 1; x++) {
-			vec2 g = vec2(float(x), float(y));
-			vec2 o = vec2(h21(i + g + seed), h21(i + g + seed + 17.0));
-			vec2 r = g + o - f;
-			float d = dot(r, r);
-			if (d < d1) {
-				d2 = d1;
-				d1 = d;
+	for (int k = 0; k < 9; k++) {
+		int c = k == 0 ? 4 : (k <= 4 ? k - 1 : k);      // the middle cell first, then the rest
+		vec2 g = vec2(float(c % 3 - 1), float(c / 3 - 1));
+		vec2 near = max(max(g - f, f - g - 1.0), vec2(0.0));
+		float reach = ring ? d1 : d2;
+		if (dot(near, near) >= reach) {
+			continue;
+		}
+		vec2 o = vec2(h21(i + g + seed), h21(i + g + seed + 17.0));
+		vec2 r = g + o - f;
+		float d = dot(r, r);
+		if (d < d1) {
+			d2 = d1;
+			d1 = d;
+			if (!ring) {
 				id = h21(i + g + seed * 1.3);
-			} else if (d < d2) {
-				d2 = d;
 			}
+		} else if (d < d2) {
+			d2 = d;
 		}
 	}
 	return vec3(sqrt(d1), sqrt(d2), id);
@@ -174,6 +188,9 @@ void vertex() {
 	} else {
 		POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(v, 1.0));
 	}
+	if (gone > 0.5) {
+		POSITION = vec4(2.0, 2.0, 2.0, 1.0);      // outside the view
+	}
 }
 
 void fragment() {
@@ -186,12 +203,22 @@ void fragment() {
 	float lat = (UV.x < 0.5 ? UV.x : 1.0 - UV.x) * 2.0;           // across the prism, mirrored so there is no seam
 	float travel = from_tail - time * flow;
 	float rip = sin((from_tail - time * hz * wavelength) * 6.2831853 / max(wavelength, 1.0) + seed);
-	float n1 = vn(vec2(travel * 0.012, lat * 1.7 + seed));
-	float f1 = vn(vec2(travel * 0.0035 + 11.0, lat * 6.0 + seed * 2.3));    // long thin streaks along the beam
+	bool covered = by_lat > 0.5 && lat_x < skip_in;      // under another layer: the plain two-tint ripple, no noise
+	float n1 = 0.5;
+	float f1 = 0.5;      // long thin streaks along the beam
+	if (!covered) {
+		n1 = vn(vec2(travel * 0.012, lat * 1.7 + seed));
+		if (use_fil > 0.5) {
+			f1 = vn(vec2(travel * 0.0035 + 11.0, lat * 6.0 + seed * 2.3));
+		}
+	}
 	float m = clamp(0.5 + 0.38 * rip + 0.5 * (n1 - 0.5) + fil * (f1 - 0.5), 0.0, 1.0);
 	vec3 col = mix(tint_a.rgb, tint_b.rgb, m);
 	// the edge: shape turbulence, strongest where the edge is
-	float nn = vn(vec2(travel * 0.02 + 7.0, lat * 2.3 + seed * 1.7));
+	float nn = 0.5;      // 0.5 turns nothing: mix(1.0, 1.0, ...)
+	if (!covered && use_enoise > 0.5 && turb > 0.0) {
+		nn = vn(vec2(travel * 0.02 + 7.0, lat * 2.3 + seed * 1.7));
+	}
 	float edge = pow(facing, soft) * mix(1.0, 0.35 + 1.3 * nn, turb * (1.0 - facing));
 	float shim = 1.0 + lum_amp * (0.6 * rip + (n1 - 0.5) + 0.8 * (f1 - 0.5));
 	float cap_e = min(cap, len * 0.14);     // the rounded ends never take more than a seventh of the beam each: a short beam (a point-blank one) stays solid in the middle, not a soft smear
@@ -201,17 +228,19 @@ void fragment() {
 	float pat_tex = 1.0;
 	float pat_ring = 0.0;
 	float pat_cell = -1.0;
-	if (pat > 0.5) {
+	if (pat > 0.5 && !covered) {
 		float rad = sqrt(max(1.0 - facing * facing, 0.0));
 		float ph = fract((from_tail - time * flow * 0.25) / max(pat_scale, 1.0) + seed * 0.17);
 		float shape = pat < 1.5 ? sqrt(max(1.0 - pow(2.0 * ph - 1.0, 2.0), 0.0)) : 1.0 - abs(2.0 * ph - 1.0);
 		float wmax = 1.0 - pat_a * (1.0 - shape);
 		pat_edge = 1.0 - smoothstep(wmax - (pat < 1.5 ? 0.10 : 0.03), wmax, rad);
-		vec3 wc = worley2(vec2((from_tail - time * flow * 0.25) / max(pat_scale, 1.0) * 1.3, rad * 1.6 + seed));
-		float feat = pat < 1.5 ? (1.0 - smoothstep(0.0, 0.1, abs(wc.x - 0.3))) - 0.25 : -(1.0 - smoothstep(0.015, 0.075, wc.y - wc.x)) * 1.3 + 0.15;
-		pat_tex = 1.0 + pat_k * feat;
-		pat_ring = pat < 1.5 ? (1.0 - smoothstep(0.0, 0.1, abs(wc.x - 0.3))) : 0.0;
-		pat_cell = pat < 1.5 ? -1.0 : wc.z;
+		if (use_cells > 0.5) {
+			vec3 wc = worley2(vec2((from_tail - time * flow * 0.25) / max(pat_scale, 1.0) * 1.3, rad * 1.6 + seed), pat < 1.5);
+			float feat = pat < 1.5 ? (1.0 - smoothstep(0.0, 0.1, abs(wc.x - 0.3))) - 0.25 : -(1.0 - smoothstep(0.015, 0.075, wc.y - wc.x)) * 1.3 + 0.15;
+			pat_tex = 1.0 + pat_k * feat;
+			pat_ring = pat < 1.5 ? (1.0 - smoothstep(0.0, 0.1, abs(wc.x - 0.3))) : 0.0;
+			pat_cell = pat < 1.5 ? -1.0 : wc.z;
+		}
 	}
 	// a pressed head is cut flat where it meets the other beam, not rounded off (press.w)
 	float head_cap = mix(smoothstep(0.0, cap_e, len - from_tail), 1.0, clamp(press.w * 1.6, 0.0, 1.0));
@@ -220,7 +249,7 @@ void fragment() {
 	float wl = 1.0 + wv0.w * wbump(from_tail, wv0) + wv1.w * wbump(from_tail, wv1);
 	// the pattern is told apart by HUE, not brightness: the two tints have the same luminance, so a ring of the boil takes the second tint and a facet of the crystal takes its own flat mix of the two,
 	// a mosaic of two close hues with no step in luminance at all (Legal fx03); the only brightness the pattern moves is `pat_k`, 6% at most
-	if (pat > 0.5) {
+	if (pat > 0.5 && !covered && use_cells > 0.5) {
 		col = pat < 1.5 ? mix(col, tint_b.rgb, clamp(pat_ring * 0.9, 0.0, 1.0)) : mix(tint_a.rgb, tint_b.rgb, clamp(pat_cell * 0.9 + 0.05, 0.0, 1.0));
 	}
 	if (press.y > 0.0) {

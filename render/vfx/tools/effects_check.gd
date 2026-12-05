@@ -226,6 +226,7 @@ func _run() -> void:
 	_beam_look()
 	_beam_along()
 	_beam_width()
+	_beam_cost()
 	_meteor()
 	_flight_lines()
 	_perf_level()
@@ -8845,6 +8846,44 @@ func _beam_width() -> void:
 	_check(seen_c[2] == [s1, s6, s6], "a stage-6 fire-back at a stage-1 beam never narrows: %s" % str(seen_c[2]))
 	_check(seen_c[3] == [s3, s3, s3], "level stages stay level: %s" % str(seen_c[3]))
 	SimCore.dispose(S)
+
+
+func _beam_cost() -> void:
+	print("a wide beam works out only what shows")
+	var P := {"id": "PROTAGONIST"}
+	var lane := Color("#8fd6ff")
+	var half: float = VfxBeamWidth.stage_edge(6)
+	var was: int = VfxBeamLook.quality
+	var get_p := func(m: ShaderMaterial, n: String) -> float:
+		return float(m.get_shader_parameter(n))
+	var make := func(q: int, h: float) -> Array:
+		VfxBeamLook.quality = q
+		var out: Array = []
+		for j in range(3):
+			var m := VfxBeamLook.new_material(j)
+			VfxBeamLook.set_layer(m, P, lane, j, 1.0, true, 3.0, 4000.0, true, 0.0, false, h)
+			out.append(m)
+		return out
+	var hi: Array = make.call(2, half)
+	var core_share: float = VfxBeamLook.thickness(P, 0.0, 2, 1.0, false, 4000.0, half) / (half * 2.0)
+	var body_skip: float = get_p.call(hi[1], "skip_in")
+	_check(body_skip > 0.0 and body_skip < core_share, "the body skips its noise only inside the core on top of it (%.2f of the body, the core %.2f)" % [body_skip, core_share])
+	var sheath_th: float = VfxBeamLook.thickness(P, 0.0, 0, 1.0, false, 4000.0, half)
+	_check(get_p.call(hi[0], "skip_in") * sheath_th * 0.5 <= half and get_p.call(hi[2], "skip_in") == 0.0, "the sheath skips only under the body, and the core, on top of all, skips nothing")
+	var whole: bool = true
+	for j in range(3):
+		whole = whole and get_p.call(hi[j], "use_fil") == 1.0 and get_p.call(hi[j], "use_enoise") == 1.0 and get_p.call(hi[j], "use_cells") == 1.0 and get_p.call(hi[j], "gone") == 0.0
+	_check(whole, "at high quality nothing else is left out")
+	var med: Array = make.call(1, half)
+	_check(get_p.call(med[1], "use_fil") == 0.0 and get_p.call(med[1], "use_cells") == 0.0 and get_p.call(med[2], "use_cells") == 1.0 and get_p.call(med[0], "use_enoise") == 0.0 and get_p.call(med[0], "gone") == 0.0, "at medium the filaments, the body's cells and the sheath's edge noise go; the core keeps its cells")
+	var low: Array = make.call(0, half)
+	_check(get_p.call(low[0], "gone") == 1.0 and get_p.call(low[2], "use_cells") == 0.0 and get_p.call(low[1], "gone") == 0.0 and get_p.call(low[1], "rim") > 0.0 and get_p.call(low[2], "pat_a") > 0.0, "at low the sheath fills nothing and the cells go; the body, its rim and the pattern's edge shape stay")
+	var old: Array = make.call(0, -1.0)
+	var same: bool = true
+	for j in range(3):
+		same = same and get_p.call(old[j], "skip_in") == 0.0 and get_p.call(old[j], "use_fil") == 1.0 and get_p.call(old[j], "use_enoise") == 1.0 and get_p.call(old[j], "use_cells") == 1.0 and get_p.call(old[j], "gone") == 0.0
+	_check(same, "a beam that is not the trial's leaves nothing out, at any quality")
+	VfxBeamLook.quality = was
 
 
 func _beam_look() -> void:

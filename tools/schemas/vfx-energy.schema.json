@@ -128,7 +128,9 @@
         "round": {"type": "number", "minimum": 0, "maximum": 1},
         "ease_ticks": {"type": "number", "minimum": 1, "maximum": 4},
         "tier_lighten": {"type": "number", "minimum": 0, "maximum": 0.03},
-        "pat_k_u": {"type": "number", "minimum": 0, "maximum": 4}
+        "pat_k_u": {"type": "number", "minimum": 0, "maximum": 4},
+        "under_core": {"type": "number", "minimum": 0, "maximum": 0.8},
+        "under_body": {"type": "number", "minimum": 0, "maximum": 1}
       },
       "additionalProperties": false,
       "patternProperties": {"^_": true}

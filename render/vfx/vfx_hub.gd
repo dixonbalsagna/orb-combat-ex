@@ -399,6 +399,7 @@ func _consume(S: SimState, events: Array) -> void:
 		for e in events:
 			if e.type == "damage" and (e.kind == "heavy" or e.kind == "medium") and e.number:
 				_speed_heavy(S, e)
+	VfxBeamLook.quality = quality
 	debris.now = fx_now(S)
 	earth.entrance_now = false
 	earth.biomefx = biomefx if biomefx_enabled else null

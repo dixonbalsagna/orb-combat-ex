@@ -92,7 +92,7 @@
   }
  },
  "edge": {
-  "_note": "A beam of the trial is drawn by its hit (render/vfx/beam_width.gd; docs/vfx/beam-width.md): its half-width is the hit half-width plus the sim's body radius less the drawn body's (never from these). rim_units: the crisp band on the body's edge; fill: the body's alpha inside it, as a share; sheath_k: how far past the edge the faint glow reaches; depth_cap: the prism's width in depth, so a wide beam stays on the fighting plane; overhang: how far the prism reaches past the beam's two ends together; round: the ends' radius as a share of the half-width; ease_ticks: how fast a lit beam reaches a new width; tier_lighten: how much lighter the core is for each tier above 1. pat_k_u: the fighter's pattern is never smaller than this many half-widths of the layer. A fighter's `core` (beam.*) is the bright core's share of the half-width.",
+  "_note": "A beam of the trial is drawn by its hit (render/vfx/beam_width.gd; docs/vfx/beam-width.md): its half-width is the hit half-width plus the sim's body radius less the drawn body's (never from these). rim_units: the crisp band on the body's edge; fill: the body's alpha inside it, as a share; sheath_k: how far past the edge the faint glow reaches; depth_cap: the prism's width in depth, so a wide beam stays on the fighting plane; overhang: how far the prism reaches past the beam's two ends together; round: the ends' radius as a share of the half-width; ease_ticks: how fast a lit beam reaches a new width; tier_lighten: how much lighter the core is for each tier above 1. pat_k_u: the fighter's pattern is never smaller than this many half-widths of the layer. A fighter's `core` (beam.*) is the bright core's share of the half-width. under_core and under_body keep a wide beam cheap: the body works out no noise within under_core of the core's width, and the sheath none within under_body of the body's edge (what is on top hides it).",
   "rim_units": 14,
   "fill": 0.62,
   "sheath_k": 1.2,
@@ -101,7 +101,9 @@
   "round": 0.6,
   "ease_ticks": 4,
   "tier_lighten": 0.03,
-  "pat_k_u": 1.6
+  "pat_k_u": 1.6,
+  "under_core": 0.75,
+  "under_body": 0.97
  },
  "layers": [
   {

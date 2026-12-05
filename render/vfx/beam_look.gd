@@ -21,7 +21,7 @@ const DEFAULTS: Dictionary = {
 		"reference": {"width_k": 0.8, "core": 0.42, "hue_shift": 12.0, "hz": 0.5, "wavelength": 160.0, "flow": 40.0, "turb": 0.04, "heel": 0.1, "seed": 5.3, "wob_k": 0.2, "fil": 0.2, "soft_k": 1.0},
 		"empress": {"core": 0.4},
 	},
-	"edge": {"rim_units": 14.0, "fill": 0.62, "sheath_k": 1.2, "depth_cap": 100.0, "overhang": 24.0, "round": 0.6, "ease_ticks": 4.0, "tier_lighten": 0.03, "pat_k_u": 1.6},
+	"edge": {"rim_units": 14.0, "fill": 0.62, "sheath_k": 1.2, "depth_cap": 100.0, "overhang": 24.0, "round": 0.6, "ease_ticks": 4.0, "tier_lighten": 0.03, "pat_k_u": 1.6, "under_core": 0.75, "under_body": 0.97},
 	"layers": [
 		{"k": 1.8, "px": 2.0, "alpha": 0.12, "soft": 1.0, "len_k": 0.3, "turb_k": 1.6, "lum_amp": 0.16, "sat": 2.2, "val": 0.7, "lighten": 0.0, "flow_k": 0.8, "wob": 0.22, "pat_w": 0.0},
 		{"k": 1.4, "px": 2.0, "alpha": 0.95, "soft": 0.4, "len_k": 0.26, "turb_k": 1.0, "lum_amp": 0.07, "sat": 2.0, "val": 0.88, "lighten": 0.0, "flow_k": 1.0, "wob": 0.12, "pat_w": 1.0},
@@ -33,6 +33,8 @@ const DEFAULTS: Dictionary = {
 
 static var _data: Dictionary = {}
 static var _loaded: bool = false
+## The hub's quality (VfxLook.Q_LOW to Q_HIGH), set by it: what a wide beam of the trial leaves out below high.
+static var quality: int = 2
 
 
 static func warm() -> void:
@@ -243,3 +245,17 @@ static func set_layer(m: ShaderMaterial, f, lane: Color, i: int, k: float, calm:
 		else:
 			m.set_shader_parameter("pat", float(fl["pat"]))
 			m.set_shader_parameter("pat_a", float(fl["pat_a"]))
+	# what nobody would see is not worked out (the cost of a wide beam): the body under the core, and the sheath under the body, are the plain ripple. Below high quality more goes: at medium the filaments,
+	# the sheath's edge noise and the body's cells; at low the sheath altogether, the body's edge noise and the core's cells (the pattern's edge shape and the rim stay).
+	var skip: float = 0.0
+	if by_edge and i == 1:
+		var core_th: float = thickness(f, 0.0, 2, 1.0, short, length, half)
+		skip = clampf(core_th / (half * 2.0), 0.0, 1.0) * edge("under_core")
+	elif by_edge and i == 0:
+		skip = half / half_u * edge("under_body")
+	var q: int = quality if by_edge else 2
+	m.set_shader_parameter("skip_in", skip)
+	m.set_shader_parameter("use_fil", 1.0 if q >= 2 else 0.0)
+	m.set_shader_parameter("use_enoise", 1.0 if q >= 2 or (q == 1 and i != 0) else 0.0)
+	m.set_shader_parameter("use_cells", 1.0 if q >= 2 or (q == 1 and i == 2) else 0.0)
+	m.set_shader_parameter("gone", 1.0 if q <= 0 and i == 0 else 0.0)
