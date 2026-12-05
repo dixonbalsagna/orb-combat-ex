@@ -24,6 +24,8 @@ var _clash = null
 var _bursts: Array = []
 var _seen: Dictionary = {}
 var last: Dictionary = {}      # the last frame's composition, for the tests and the debug feed
+## Reduce flashing or reduced motion: where the air stands, which follows the meeting point and its size slowly (`calm_follow_s`). {t: the sim's time of the last frame, x and y in the world, r: the radius}; empty: none yet.
+var _held: Dictionary = {}
 
 
 func _init() -> void:
@@ -82,6 +84,7 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
 		_clash = c
 		_bursts.clear()
 		_seen.clear()
+		_held.clear()
 	var hub = host.vfx if host != null else null
 	var sk = hub.struggle if hub != null else null
 	var quality: int = hub.quality if hub != null else VfxLook.Q_HIGH
@@ -92,6 +95,28 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
 	var lead: float = sk.push if on_struggle else clampf((mid - 0.5) * 2.0, -1.0, 1.0)
 	var knot: float = sk.knot_level if on_struggle else smoothstep(0.0, 0.8, S.T - c.t0) * 0.5
 	var R: float = VfxClashLook.radius_of(sa["power"], sd["power"]) * (1.0 + 0.15 * knot) + 30.0 / maxf(z, 0.05)
+	# Calm: the air is a figure as big as the screen, and a surge throws the meeting point: following it at once put the whole figure somewhere else in a few ticks, which the flash analyser counts and the eye reads as pulsing.
+	# So it follows slowly, in the world (the camera's own movement is not slowed). The knot of light stays on the meeting point (`core_off`), and so does everything the beams draw.
+	var knot_at: Vector2 = m
+	var air_x: float = SimWrap.wrap(c.A.x + SimWrap.sdx(c.A.x, c.D.x) * mid)
+	var follow: float = VfxClashLook.fp("calm_follow_s")
+	# the player's own settings only: a clash the flash register drew calm in normal mode is drawn where it was before (read 2026-12-02: following slowly there read no better). With no host (a tool), `calm` says it.
+	var steady: bool = calm if hub == null else (hub.reduced_motion or hub.reduced_flashing)
+	if steady and follow > 0.0:
+		if _held.is_empty() or S.T < float(_held["t"]):
+			_held = {"t": S.T, "x": air_x, "y": m.y, "r": R}
+		else:
+			var k: float = 1.0 - exp(-(S.T - float(_held["t"])) / follow)
+			_held["x"] = SimWrap.wrap(float(_held["x"]) + SimWrap.sdx(float(_held["x"]), air_x) * k)
+			_held["y"] = lerpf(float(_held["y"]), m.y, k)
+			_held["r"] = lerpf(float(_held["r"]), R, k)
+			_held["t"] = S.T
+		m += Vector2(SimWrap.sdx(air_x, float(_held["x"])), float(_held["y"]) - m.y)
+		air_x = float(_held["x"])
+		R = float(_held["r"])
+	else:
+		_held.clear()
+	var core_off: Vector2 = (knot_at - m) / R
 	visible = true
 	position = Vector3(m.x, m.y, RenderLook.Z_BEAMS + VfxClashLook.fp("z_off") + mz)      # behind the beams' own prisms (z_off below 0): the two heads press in front of the air, not under it
 	scale = Vector3(R, R, R)
@@ -164,6 +189,7 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
 		mat.set_shader_parameter("spikes_pp", VfxClashLook.fp("spikes_per_power"))
 		mat.set_shader_parameter("distort", distort)
 		mat.set_shader_parameter("lens", VfxClashLook.fp("lens"))
+		mat.set_shader_parameter("core_off", core_off)
 		mat.set_shader_parameter("keep_a", Vector4(ka.x, ka.y, kr, 0.0))
 		mat.set_shader_parameter("keep_d", Vector4(kd.x, kd.y, kr, 0.0))
 		mat.set_shader_parameter("bst0", b0)
@@ -176,7 +202,7 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
 	VfxBeamStruggle.press_quality = quality
 	VfxBeamStruggle.press_seed = [seed_v, seed_v + 7.3]
 	# the beam trial: the knot, the beads and the strokes, in the beams' own space (this node stands at the meeting point, scaled by R, so the batch undoes that)
-	_trial.transform = Transform3D(Basis().scaled(Vector3.ONE / R), -position / R)
+	_trial.transform = Transform3D(Basis().scaled(Vector3.ONE / R), -position / R)      # undoes this node's place, so the strokes are drawn where the beams are
 	var pa: float = sk.width_k(0) if on_struggle else 1.0
 	var pd: float = sk.width_k(1) if on_struggle else 1.0
 	var wa: float = VfxBeamLook.thickness(c.A, (26.0 + c.A.tier * 8.0) * pa, 1, z, false, a_pos.distance_to(m)) * 0.5
@@ -187,9 +213,9 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
 		wa = ha * pa * VfxBeamLook.core_share(c.A)
 		wd = hd * pd * VfxBeamLook.core_share(c.D)
 		knot_w = maxf(ha * pa, hd * pd)
-	_trial.draw_trial(hub.struggle_trial if hub != null else null, a_pos, d_pos, m, mz, wa, wd, sa, sd, lead, S.T, soft, z, knot_w)
-	_end = {"S": S, "T": S.T, "x": SimWrap.wrap(c.A.x + SimWrap.sdx(c.A.x, c.D.x) * mid), "y": m.y, "z": position.z, "R": R, "strength": strength, "A": c.A, "D": c.D, "strip": strip_hw}
-	last = {"a": sa, "d": sd, "lead": lead, "knot": knot, "radius": R, "screen": screen, "bursts": live.size(), "soft": soft, "strength": strength, "ring_hz": ring_hz, "front_hz": front_hz}
+	_trial.draw_trial(hub.struggle_trial if hub != null else null, a_pos, d_pos, knot_at, mz, wa, wd, sa, sd, lead, S.T, soft, z, knot_w)
+	_end = {"S": S, "T": S.T, "x": air_x, "y": m.y, "z": position.z, "R": R, "strength": strength, "A": c.A, "D": c.D, "strip": strip_hw}
+	last = {"a": sa, "d": sd, "lead": lead, "knot": knot, "radius": R, "screen": screen, "bursts": live.size(), "soft": soft, "strength": strength, "ring_hz": ring_hz, "front_hz": front_hz, "at": Vector2(position.x, position.y), "core_off": core_off}
 
 
 ## The struggle that was on is gone: draw its glow and air in to the point they stood on, on the sim's clock (so it holds through a hit-stop, as the rest of the picture does). Size only: the strength is what it was, and

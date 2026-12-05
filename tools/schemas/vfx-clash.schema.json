@@ -137,6 +137,11 @@
           "type": "number",
           "minimum": 0
         },
+        "calm_follow_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
         "spikes": {
           "type": "number",
           "minimum": 0

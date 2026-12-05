@@ -31,6 +31,7 @@ uniform float front_hz = 0.7;
 uniform float knot = 0.4;               // 0 to 1: the struggle's swell
 uniform float core_r = 0.15;
 uniform float core_pk = 0.7;
+uniform vec2 core_off = vec2(0.0);      // where the meeting point is from the quad's centre, in the quad's units: not zero only when the air follows it slowly (Reduce flashing). The knot, and the inner part of the rays and bursts, are drawn about it
 uniform float glow = 0.9;
 uniform float glow_cap = 0.66;
 uniform float lighten = 0.1;
@@ -186,9 +187,12 @@ void fragment() {
 		fv = 0.35 * smoothstep(1.0, 0.0, r);
 	}
 	// rays erupting out of the point, more of them and brighter with power and the struggle's knot
-	vec2 dr = p / max(r, 0.001);
+	// the inner part of what converges (rays, a surge's burst) is drawn about the meeting point, the outer part about the quad: with core_off zero, pr is p
+	vec2 pr = p - core_off * (1.0 - smoothstep(0.15, 0.75, length(p - core_off)));
+	float rr_in = length(pr);
+	vec2 dr = pr / max(rr_in, 0.001);
 	float spn = (spikes + spikes_pp * pw) * 0.5;
-	float rays = pow(smoothstep(0.55, 1.0, vn(dr * spn + seed + time * 0.2)), 1.6) * smoothstep(1.0, 0.12, r) * (0.3 + 0.7 * (1.0 - r));
+	float rays = pow(smoothstep(0.55, 1.0, vn(dr * spn + seed + time * 0.2)), 1.6) * smoothstep(1.0, 0.12, rr_in) * (0.3 + 0.7 * max(1.0 - rr_in, 0.0));
 	vec3 col = base * ring * (0.7 * lk.w) * (0.45 + pw);
 	col += c1 * fv * (0.65 + 0.5 * pw);
 	col += acc * rays * spk * (0.35 + 0.65 * knot) * (0.5 + 0.7 * pw);
@@ -209,9 +213,9 @@ void fragment() {
 	col = mix(col, cmix.rgb * (ring * 0.9 + fv * 0.7 + rays * 1.1 + 0.18), seam * 0.65);
 	// the knot at the point: a boiling core, never a flat disc and never white (the lane colours, lightened a tenth at most)
 	float cr = core_r * (1.0 + core_pk * knot);
-	float core = (1.0 - smoothstep(cr * 0.3, cr, r)) * (0.6 + 0.25 * vn(p * 7.0 + vec2(time * 0.4, seed)) + 0.15 * sin(ph * TWO_PI * 2.0));
+	float core = (1.0 - smoothstep(cr * 0.3, cr, length(p - core_off))) * (0.6 + 0.25 * vn(p * 7.0 + vec2(time * 0.4, seed)) + 0.15 * sin(ph * TWO_PI * 2.0));
 	col += mix(cmix.rgb, mix(acc_a.rgb, acc_d.rgb, 0.5), 0.3) * (1.0 + lighten) * core * 0.6;
-	col += burst_col(bst0, p, r) + burst_col(bst1, p, r);
+	col += burst_col(bst0, pr, rr_in) + burst_col(bst1, pr, rr_in);
 	// the energy a pixel carries decides its alpha; its colour is the hue of what is there at a brightness capped by `glow_cap` (mixed over the scene, not added to it: added over a bright sky it would go white)
 	float mx = max(col.r, max(col.g, col.b));
 	float e = clamp(mx / 0.55, 0.0, 1.0);

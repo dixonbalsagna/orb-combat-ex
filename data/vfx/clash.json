@@ -35,6 +35,7 @@
     "burst_amp": 0.7,
     "calm_strength": 0.82,
     "calm_rise_s": 0.3,
+    "calm_follow_s": 0.45,
     "spikes": 6,
     "spikes_per_power": 4
   },

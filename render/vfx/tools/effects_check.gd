@@ -6127,6 +6127,44 @@ func _clash_look() -> void:
 	var vc := VfxClashView.new()
 	vc.update(S, c, ap, dp, m, 0.0, 0.5, 1.0, true, 1.0)
 	_check(vc.visible and float(vc.last["strength"]) < 1.0 and float(vc.last["ring_hz"]) < float(v.last["ring_hz"]) and float(vc.last["ring_hz"]) <= 1.5, "reduced flashing: still drawn, softer (%.2f against 1) and slower (%.2f Hz against %.2f)" % [vc.last["strength"], vc.last["ring_hz"], v.last["ring_hz"]])
+	# calm: the air follows the meeting point slowly, so a surge that throws the point does not throw the whole figure; the knot stays on the point
+	var vf := VfxClashView.new()
+	var vq := VfxClashView.new()
+	S.T = 1.0
+	vf.update(S, c, ap, dp, m, 0.0, 0.5, 1.0, true, 1.0)
+	vq.update(S, c, ap, dp, m, 0.0, 0.5, 1.0, false, 1.0)
+	var still: bool = vf.position.x == m.x and (vf.last["core_off"] as Vector2) == Vector2.ZERO
+	var thrown := Vector2(m.x + SimWrap.sdx(c.A.x, c.D.x) * 0.3, m.y)
+	S.T = 1.0 + 1.0 / 60.0
+	vf.update(S, c, ap, dp, thrown, 0.0, 0.8, 1.0, true, 1.0)
+	vq.update(S, c, ap, dp, thrown, 0.0, 0.8, 1.0, false, 1.0)
+	var jump: float = thrown.x - m.x
+	var moved: float = vf.position.x - m.x
+	var knot_x: float = vf.position.x + (vf.last["core_off"] as Vector2).x * vf.scale.x
+	_check(still and absf(moved) < 0.1 * absf(jump) and absf(vq.position.x - thrown.x) < 0.01, "calm: a thrown meeting point moves the air only %.0f of %.0f in a tick; in the full form it moves at once" % [moved, jump])
+	_check(absf(knot_x - thrown.x) < 0.5, "and the knot of light is on the meeting point (%.1f against %.1f)" % [knot_x, thrown.x])
+	for i in range(180):
+		S.T += 1.0 / 60.0
+		vf.update(S, c, ap, dp, thrown, 0.0, 0.8, 1.0, true, 1.0)
+	_check(absf(vf.position.x - thrown.x) < 0.02 * absf(jump), "and within three seconds the air has caught it up")
+	var clash_src: String = FileAccess.get_file_as_string("res://render/vfx/shaders/clash_core.gdshaderinc")
+	_check(clash_src.contains("vec2 pr = p - core_off * (1.0 - smoothstep(0.15, 0.75, length(p - core_off)));") and clash_src.contains("burst_col(bst0, pr, rr_in)") and clash_src.contains("length(p - core_off))) * (0.6"), "the knot and the inner rays and bursts are drawn about the meeting point")
+	# in normal mode a clash the register drew calm stays on its point, as before
+	var vk := VfxClashView.new()
+	var hub_n := VfxHub.new()
+	hub_n.reset(S, 6)
+	S.T = 1.0
+	vk.update(S, c, ap, dp, m, 0.0, 0.5, 1.0, true, 1.0, {"vfx": hub_n})
+	S.T = 1.0 + 1.0 / 60.0
+	vk.update(S, c, ap, dp, thrown, 0.0, 0.8, 1.0, true, 1.0, {"vfx": hub_n})
+	var at_once: bool = absf(vk.position.x - thrown.x) < 0.01 and (vk.last["core_off"] as Vector2) == Vector2.ZERO
+	hub_n.reduced_flashing = true
+	S.T = 1.0 + 2.0 / 60.0
+	vk.update(S, c, ap, dp, thrown, 0.0, 0.8, 1.0, true, 1.0, {"vfx": hub_n})
+	S.T = 1.0 + 3.0 / 60.0
+	vk.update(S, c, ap, dp, m, 0.0, 0.5, 1.0, true, 1.0, {"vfx": hub_n})
+	_check(at_once and absf(vk.position.x - thrown.x) < 0.1 * absf(jump), "with a host, only the player's settings slow it: a calm clash in normal mode is on its point at once")
+	S.T = 1.0
 	# the distortion's form follows the quality; the lite form has no screen read
 	_check(v.uses_screen(VfxLook.Q_HIGH) and not v.uses_screen(VfxLook.Q_LOW), "the distortion (a screen read) at medium and high; the lite form at low")
 	v.screen_read = 0
