@@ -19,6 +19,7 @@
         "swingView": { "type": "boolean" },
         "peakLaunch": { "type": "boolean" },
         "launchDirector": { "type": "boolean" },
+        "reducedLayoutCalm": { "type": "boolean" },
         "closeBrawl": { "type": "boolean" },
         "readable": { "type": "boolean" },
         "followThrough": { "type": "boolean" },

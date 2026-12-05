@@ -20,6 +20,15 @@
       "to": true
     },
     {
+      "id": "reduced_layout_calm",
+      "what": "a calmer screen with Reduce flashing on (the default): the split, the divider and the close-up strips change at most once a second (a strip stays open a second, the divider doesn't swing round when the fighters pass, the split doesn't reopen straight after closing unless someone is out of the picture); with Reduce flashing off, as it was",
+      "owner": "Camera (docs/camera/pending/reduced-layout-calm)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "reducedLayoutCalm"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "music",
       "what": "the music (a first pass, nobody has heard it yet): a menu loop, the fight's music following the match, and any tracks dropped into the music folder",
       "owner": "Audio and Music (docs/audio/music-system.md)",
