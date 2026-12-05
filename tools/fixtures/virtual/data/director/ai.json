@@ -13,6 +13,10 @@
   "sigPick": 0.025,
   "reactTicks": 12,
   "answerTicks": 12,
+  "brawlExit": {
+    "minSec": 5.0,
+    "losingRun": 3
+  },
   "_sigPick": "the chance an AI attack is the signature, with 50 ki and the cooldown over: about 3 signatures a match (band 2 to 4)",
   "perfectBlock": {
     "guard": 0.25,

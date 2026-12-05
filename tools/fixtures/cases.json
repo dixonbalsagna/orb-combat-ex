@@ -34247,6 +34247,22 @@
       }
     },
     {
+      "id": "director-ai-brawl-exit-required",
+      "schema": "director-ai.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/ai.json",
+          "del": [
+            "/brawlExit"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
       "id": "director-ai-answer-ticks-required",
       "schema": "director-ai.schema.json",
       "mutate": [
