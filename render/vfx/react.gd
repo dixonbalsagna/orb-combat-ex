@@ -18,6 +18,10 @@ const DEFAULTS: Dictionary = {
 	"speed": {"lines": 7, "ticks": 6, "dist_bh": 3.6, "len_min_bh": 1.4, "len_max_bh": 3.0, "spread_bh": 1.15, "gap_min_bh": 0.35, "gap_max_bh": 0.8, "width_bh": 0.04, "alpha": 0.7, "rim_alpha": 0.4, "min_gap_ticks": 6, "dedupe_ticks": 0, "alive_max": 4},
 }
 
+## The windows wave's index (_near_tall): which buildings have `min_floors` or more, listed once for each building array of the sim, INDEX_PER_TICK buildings a tick from step() so that no
+## tick pays for the whole planet. A wave then reads where those stand from the sim's own poses (S.bX), which are current in a swing too, and asks only the ones near it for anything else.
+const INDEX_PER_TICK: int = 256
+
 static var _data: Dictionary = {}
 static var _loaded: bool = false
 
@@ -34,6 +38,13 @@ var _still := PackedInt32Array([0, 0])
 var _away := PackedInt32Array([0, 0])
 var _set: Array = [null, null]                  # VfxHub.CrackSet per slot
 var _busy: Array = [false, false]               # the slot was charging or transforming this tick (the world stands down)
+var wave_indexed: int = 0                       # counters for the tests: waves that found their buildings through the index, and by the full walk
+var wave_walked: int = 0
+var _tall_of: Array = []                        # the sim's building array the index is of (a new match or the calm turn makes a new one)
+var _tall := PackedInt32Array()                 # the indices in it of the buildings of min_floors or more, ascending
+var _still_x := PackedFloat64Array()            # every building's x, for a world where buildings never move (no S.bX)
+var _tall_wmax: float = 0.0                     # the widest of them
+var _tall_at: int = 0                           # buildings listed so far
 
 
 static func warm() -> void:
@@ -69,6 +80,13 @@ func reset() -> void:
 	_away = PackedInt32Array([0, 0])
 	_set = [null, null]
 	_busy = [false, false]
+	wave_indexed = 0
+	wave_walked = 0
+	_tall_of = []
+	_tall = PackedInt32Array()
+	_still_x = PackedFloat64Array()
+	_tall_wmax = 0.0
+	_tall_at = 0
 	warm()
 
 
@@ -133,6 +151,7 @@ static func jitter(f, tick: int, slot: int, reduced: bool) -> float:
 ## Once per consume(), on unfrozen ticks (it holds through a hit-stop and a pause): rubble and the standing cracks.
 ## hub: the VfxHub (for its crack sets); forms: the transformations in play.
 func step(S: SimState, hub, forms: Array) -> void:
+	index_step(S)
 	var q: float = VfxLook.QUALITY_SHARDS[clampi(hub.quality, 0, 2)] * (0.5 if hub.reduced_motion else 1.0)
 	var bh: float = VfxLook.BH
 	for i in range(mini(2, S.fighters.size())):
@@ -295,15 +314,21 @@ func on_wave(S: SimState, x: float, level: int, hub) -> void:
 		blowouts.pop_front()
 
 
-## The standing buildings of `min_floors` or more within reach of x (to their nearer wall), as [distance, building], in the sim's order. The
-## data's floor count is read once, not once a building, and the distance is tested first: the walk is over every building on the planet,
-## in a blast's frame (Rendering's breakdown of the collapse burst, 2026-12-03).
+## The standing buildings of `min_floors` or more within reach of x (to their nearer wall), as [distance, building], in the sim's order. Through the index when it is ready, else by walking
+## every building on the planet; either way the last test is the same one, in the same order. The data's floor count is read once and the distance is tested first (Rendering's breakdown
+## of the collapse burst, 2026-12-03).
 func _near_tall(S: SimState, x: float, reach: float) -> Array:
+	var src: Array = S.buildings
+	if _index_ready(S):
+		src = _index_near(S, x, reach)
+		wave_indexed += 1
+	else:
+		wave_walked += 1
 	var cand: Array = []
 	var min_floors: int = int(p("windows", "min_floors"))
 	var W: float = SimConst.W
 	var half: float = SimConst.HALF
-	for b in S.buildings:
+	for b in src:
 		var d: float = fmod(b.x - x, W)   # SimWrap.sdx(x, b.x), written out: the call costs more than the sum
 		if d > half:
 			d -= W
@@ -313,6 +338,53 @@ func _near_tall(S: SimState, x: float, reach: float) -> Array:
 		if d <= reach + b.w * 0.5 and b.alive and int(b.floors) >= min_floors:
 			cand.append([d, b])
 	return cand
+
+
+## One tick's share of the index. A building's floor count and width are fixed for its array; where it stands is not listed here.
+func index_step(S: SimState) -> void:
+	var n: int = S.buildings.size()
+	if not is_same(_tall_of, S.buildings) or _tall_at > n:
+		_tall_of = S.buildings
+		_tall = PackedInt32Array()
+		_still_x = PackedFloat64Array()
+		_still_x.resize(n)
+		_tall_wmax = 0.0
+		_tall_at = 0
+	if _tall_at >= n:
+		return
+	var end: int = mini(_tall_at + INDEX_PER_TICK, n)
+	var min_floors: int = int(p("windows", "min_floors"))
+	for i in range(_tall_at, end):
+		var b = S.buildings[i]
+		_still_x[i] = b.x
+		if int(b.floors) >= min_floors:
+			_tall.append(i)
+			_tall_wmax = maxf(_tall_wmax, b.w)
+	_tall_at = end
+
+
+## Is the whole of the sim's building array listed, and are its poses the ones its records read? Reads only.
+func _index_ready(S: SimState) -> bool:
+	var n: int = S.buildings.size()
+	return n > 0 and is_same(_tall_of, S.buildings) and _tall_at == n and (S.bX.is_empty() or (S.bX.size() == n and S.bound()))
+
+
+## The listed buildings that can be within reach of x, in the sim's order: told from their x alone, with room for the widest.
+func _index_near(S: SimState, x: float, reach: float) -> Array:
+	var px: PackedFloat64Array = _still_x if S.bX.is_empty() else S.bX
+	var W: float = SimConst.W
+	var half: float = SimConst.HALF
+	var far: float = reach + _tall_wmax * 0.5 + 1.0
+	var out: Array = []
+	for i in _tall:
+		var d: float = fmod(px[i] - x, W)
+		if d > half:
+			d -= W
+		elif d < -half:
+			d += W
+		if d <= far and d >= -far:
+			out.append(S.buildings[i])
+	return out
 
 
 ## Drop blow-outs whose time is long past (Rendering reads them while the windows are out).

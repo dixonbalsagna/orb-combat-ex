@@ -195,6 +195,7 @@ func _run() -> void:
 	_transform(S)
 	_aura()
 	_react()
+	_wave_index()
 	_speed()
 	_earth()
 	_biome_fx()
@@ -781,6 +782,111 @@ func _aura() -> void:
 			same = false
 			print("    differs: standing.%s" % k)
 	_check(same, "data/vfx/aura.json and the built-in defaults agree")
+
+
+## The windows wave's index (react.gd): it must answer exactly what walking every building answers, the same buildings, distances and order, on the staged collapse and on three match worlds,
+## in a swing too, and stand aside until a new match's buildings are listed.
+func _wave_index() -> void:
+	print("the windows wave's index")
+	var reaches: Array = [4.0 * VfxLook.BH, VfxReact.p("windows", "reach_t3"), VfxReact.p("windows", "reach_t4")]
+	var S := SimCore.createSim()
+	var R := VfxReact.new()
+	var asked: int = 0
+	var found: int = 0
+	var wrong: int = 0
+	var unfilled: int = 0
+	for seed in [12345, 4, 7]:
+		SimCore.newMatch(S, seed, {}, RenderTileGround.setup_of({}) if RenderTileGround.on else {})
+		var ticks_to_fill: int = 0
+		while not R._index_ready(S) and ticks_to_fill < 100:
+			R.index_step(S)
+			ticks_to_fill += 1
+		if ticks_to_fill >= 100 or ticks_to_fill < 2:
+			unfilled += 1
+		var xs: Array = [0.0, 1.0, SimConst.W - 1.0, SimConst.W - 2000.0, 2000.0]
+		for i in range(0, S.buildings.size(), 29):
+			xs.append(S.buildings[i].x)
+		if seed == 12345:
+			# the staged collapse (Performance's burst scene): a tier 3 blast into the thickest stand near the pair, then asked again round it with the fallen gone
+			var bx: float = _thickest(S, S.fighters[0].x)
+			S.fighters[0].tier = 3.0
+			var up: int = 0
+			for b in S.buildings:
+				up += 1 if b.alive else 0
+			for k in range(3):
+				WorldStructures.explode(S, bx, WorldTerrain.groundY(S, bx) + 40.0, 800.0, S.fighters[0])
+			for b in S.buildings:
+				up -= 1 if b.alive else 0
+			_check(up > 0 and R._index_ready(S), "the staged blast brings buildings down (%d) and leaves the index ready" % up)
+			for k in range(-6, 7):
+				xs.append(SimWrap.wrap(bx + 450.0 * float(k)))
+		for x in xs:
+			for reach in reaches:
+				var got: Array = R._near_tall(S, float(x), float(reach))
+				var want: Array = _walk_tall(S, float(x), float(reach))
+				asked += 1
+				found += want.size()
+				wrong += 0 if _same_tall(got, want) else 1
+	_check(unfilled == 0, "the index is listed over several ticks, never in one")
+	_check(wrong == 0 and found > 1000 and R.wave_indexed == asked and R.wave_walked == 0, "through the index: the same buildings in the same order as walking them all (%d asks on the staged scene and three seeds, %d buildings found, %d wrong)" % [asked, found, wrong])
+	# a swing moves the buildings every tick: the index reads their poses as they are, so it answers for the new places at once
+	var was: float = S.buildings[0].x
+	for i in range(0, S.bX.size(), 3):
+		S.bX[i] = SimWrap.wrap(S.bX[i] + 7000.0)
+	var moved: bool = S.bX.size() > 0 and S.buildings[0].x != was
+	var x0: float = S.buildings[0].x
+	var indexed: int = R.wave_indexed
+	var same: int = 0
+	for reach in reaches:
+		same += 1 if _same_tall(R._near_tall(S, x0, float(reach)), _walk_tall(S, x0, float(reach))) else 0
+	_check(moved and same == reaches.size() and R.wave_indexed == indexed + reaches.size(), "the buildings moved under it (a swing): still through the index, and still the same buildings")
+	# another match's buildings: not ready until listed again, and the walk answers meanwhile
+	SimCore.newMatch(S, 99, {}, RenderTileGround.setup_of({}) if RenderTileGround.on else {})
+	var walked: int = R.wave_walked
+	var early: bool = not R._index_ready(S) and _same_tall(R._near_tall(S, S.buildings[0].x, 3200.0), _walk_tall(S, S.buildings[0].x, 3200.0)) and R.wave_walked == walked + 1
+	for k in range(100):
+		R.index_step(S)
+	_check(early and R._index_ready(S) and _same_tall(R._near_tall(S, S.buildings[0].x, 3200.0), _walk_tall(S, S.buildings[0].x, 3200.0)), "a new match's buildings: it walks them until they are listed, and answers the same either way")
+
+
+## The walk as it was before the index, written here with SimWrap.sdx: the answer to hold the index to.
+func _walk_tall(S: SimState, x: float, reach: float) -> Array:
+	var cand: Array = []
+	for b in S.buildings:
+		if not b.alive or int(b.floors) < int(VfxReact.p("windows", "min_floors")):
+			continue
+		var d: float = absf(SimWrap.sdx(x, b.x))
+		if d <= reach + b.w * 0.5:
+			cand.append([d, b])
+	return cand
+
+
+func _same_tall(a: Array, b: Array) -> bool:
+	if a.size() != b.size():
+		return false
+	for i in range(a.size()):
+		if a[i][0] != b[i][0] or not is_same(a[i][1], b[i][1]):
+			return false
+	return true
+
+
+## The x with the most standing buildings within 900 units, among those within 5,000 of mid.
+func _thickest(S: SimState, mid: float) -> float:
+	var near: Array = []
+	for b in S.buildings:
+		if b.alive and absf(SimWrap.sdx(mid, b.x)) < 5900.0:
+			near.append(b)
+	var best: float = mid
+	var most: int = 0
+	for b in near:
+		var n: int = 0
+		for c in near:
+			if absf(SimWrap.sdx(b.x, c.x)) < 900.0:
+				n += 1
+		if n > most:
+			most = n
+			best = b.x
+	return best
 
 
 ## The reactions to power (docs/vfx/react-plan.md): the flicker when worn, and from tier 3 rubble, standing cracks and windows
