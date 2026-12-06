@@ -1,0 +1,18 @@
+== mash: 0 of 6 matches identical
+  seed 1: DIFFERENT (KO 238 / 222 s, brawl blows 2187 / 2284, brawls 21 / 18)
+  seed 2: DIFFERENT (KO 210 / 196 s, brawl blows 2052 / 2031, brawls 18 / 15)
+  seed 3: DIFFERENT (KO 197 / 193 s, brawl blows 1984 / 1707, brawls 19 / 16)
+  seed 4: DIFFERENT (KO 211 / 247 s, brawl blows 1782 / 2275, brawls 15 / 20)
+  seed 5: DIFFERENT (KO 235 / 172 s, brawl blows 1999 / 1769, brawls 18 / 15)
+  seed 6: DIFFERENT (KO 194 / 182 s, brawl blows 1878 / 1813, brawls 18 / 16)
+== rbeam: 0 of 6 matches identical
+  seed 1: DIFFERENT (KO 183 / 183 s, brawl blows 1552 / 1567, brawls 14 / 16)
+  seed 2: DIFFERENT (KO 211 / 203 s, brawl blows 1365 / 1371, brawls 18 / 14)
+  seed 3: DIFFERENT (KO 195 / 237 s, brawl blows 1591 / 1533, brawls 13 / 19)
+  seed 4: DIFFERENT (KO 231 / 242 s, brawl blows 1512 / 1576, brawls 21 / 25)
+  seed 5: DIFFERENT (KO 199 / 199 s, brawl blows 1457 / 1378, brawls 16 / 19)
+  seed 6: DIFFERENT (KO 199 / 222 s, brawl blows 1586 / 1584, brawls 15 / 20)
+== cpu: 0 of 3 matches identical
+  seed 1: DIFFERENT (KO 296 / 360 s, brawl blows 1680 / 1643, brawls 20 / 22)
+  seed 2: DIFFERENT (KO 329 / 351 s, brawl blows 1728 / 1476, brawls 26 / 22)
+  seed 3: DIFFERENT (KO 345 / 274 s, brawl blows 1855 / 1522, brawls 22 / 13)

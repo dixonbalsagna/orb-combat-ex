@@ -1,0 +1,10 @@
+22:37:12 w8o cpu exit 0 in 114 s, 0 script errors
+22:38:00 w8o rbeam exit 0 in 164 s, 0 script errors
+22:38:01 w8o mash exit 0 in 167 s, 0 script errors
+22:39:10 w8n cpu exit 0 in 116 s, 0 script errors
+22:40:53 w8n mash exit 0 in 171 s, 0 script errors
+22:40:53 w8n rbeam exit 0 in 173 s, 0 script errors
+22:44:59 w8o rbeam exit 0 in 162 s, 0 script errors
+22:45:00 w8o mash exit 0 in 165 s, 0 script errors
+22:45:05 w8n rbeam exit 0 in 165 s, 0 script errors
+22:47:40 w8n mash exit 0 in 160 s, 0 script errors
