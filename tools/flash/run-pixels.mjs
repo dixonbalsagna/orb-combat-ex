@@ -6,6 +6,8 @@
 //   godot --headless --path . --script res://tools/flash/flash_worst.gd -- --out=<flash>            (the headless runs for the cross-check)
 //   node tools/flash/run-pixels.mjs --dir <site> --path "/index.html?flashcap=1" --out <clips> [--flash <flash>] [--jobs 3] [--only mash,clash] [--clip collapse-normal] [--keep | --keep-ranges] [--sizes 960x540,1024x768] [--all-readings]
 //   --all-readings: read the AI-seed clips four times too (they are read at the first size and full size, and the rest only from a primary of 2.5, Legal 2026-10-30)
+//   Staging (the default for an AI-seed clip) is OFF, and every size asked for is read, when: --all-readings; --sizes names two or more sizes (the caller asked for them); or the run is a window of a clip (--skip or --ticks),
+//   which is a trial reading and not a clip's own. A staged clip that read once says so on its line and in summary.json (`staged: true`).
 //
 // Writes <out>/<id>/ (the first size's frames and clip.json; the other sizes' are <out>/<id>@<size>/), <out>/summary.json (result = the worst of the four readings, readings = each of them) and a table. Frames of clips that show no failure are deleted unless --keep. Exit 0 when every clip shows
 // no failure under the reading (docs/tools/flash-check.md) and every cross-check agrees, 1 otherwise. On Git Bash set MSYS_NO_PATHCONV=1 or quote --path.
@@ -15,7 +17,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { requiredClips } from './clips.mjs';
-import { SIZES, parseSize, readClip } from './readings.mjs';
+import { SIZES, STAGED_TRIGGER, parseSize, readClip } from './readings.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const V = createRequire(import.meta.url)('./verdict.js');
@@ -32,6 +34,8 @@ const CLIP_TIMEOUT_S = Number(opt('--clip-timeout', 3600));
 const ONLY = opt('--only') ? opt('--only').split(',') : null;
 const SIZE_LIST = (opt('--sizes') || SIZES.join(',')).split(',').map((s) => parseSize(s.trim()).text);   // the first is the primary: its folder keeps the clip's id (RL-209)
 const TICKS_OVERRIDE = opt('--ticks') ? Number(opt('--ticks')) : 0;   // a shorter clip, for a speed measurement (the verdict then covers only those ticks)
+// Staging (an AI-seed clip read once at the first size when its primary is under 2.5, Legal 2026-10-30) is for a whole clip read at the default sizes. A caller who names two or more sizes, a window of a clip, or --all-readings gets every reading.
+const STAGING = !argv.includes('--all-readings') && !(opt('--sizes') && SIZE_LIST.length > 1) && !(SKIP > 0 || TICKS_OVERRIDE > 0);
 if (!DIR || !OUT) { console.error('usage: node tools/flash/run-pixels.mjs --dir <site> --path "/index.html?flashcap=1" --out <clips> [--flash <headless runs>] [--jobs 3] [--only a,b] [--clip id,id] [--keep | --keep-ranges] [--software] [--budget] [--hold] [--merge-zoom] [--ticks N] [--skip N] [--variant N] [--seeds a,b,c] [--legacy-hook] [--cpu-cap 40] [--clip-timeout 3600] [--sizes 960x540,1024x768] [--all-readings]'); process.exit(2); }
 const src = JSON.parse(readFileSync(join(here, 'sources.json'), 'utf8'));
 const CLIP = opt('--clip') ? opt('--clip').split(',') : null;
@@ -95,7 +99,7 @@ async function one(job) {
     return JSON.parse(readFileSync(json, 'utf8'))[0].result;
   };
   let read;   // the AI-seed clips are read at 16:9 full size first and the rest of the four only from a primary of 2.5 (Legal, 2026-10-30)
-  try { read = await readClip({ job, sizes: SIZE_LIST, capture, analyse, staged: job.scenario === 'ai' && !argv.includes('--all-readings') }); } catch (e) { return { ...job, error: e.message }; }
+  try { read = await readClip({ job, sizes: SIZE_LIST, capture, analyse, staged: job.scenario === 'ai' && STAGING }); } catch (e) { return { ...job, error: e.message }; }
   const result = read.result;
   const clip = read.captures[0].clip;   // the primary size's: the headless cross-check and the mode read-back are taken from it
   const dir = read.captures[0].dir;
@@ -130,7 +134,7 @@ async function one(job) {
     } else if (!bad && !argv.includes('--keep')) for (const f of readdirSync(cap.dir)) if (/\.png$/i.test(f)) rmSync(join(cap.dir, f));
   }
   const fps = Math.min(...read.captures.map((c) => c.clip.framesPerSecond).filter((x) => typeof x === 'number'));   // the slowest capture: a starved one voids the clip (RL-131)
-  return { ...job, seconds: Math.round((Date.now() - t0) / 1000), result, readings: read.result.readings, sizes: SIZE_LIST, cross, kept, mode: clip.mode || null, probe: clip.probe || null,
+  return { ...job, seconds: Math.round((Date.now() - t0) / 1000), result, readings: read.result.readings, sizes: SIZE_LIST, staged: read.staged === true && read.readings.length === 1, cross, kept, mode: clip.mode || null, probe: clip.probe || null,
     guard: { ...(clip.guard || {}), loadBefore: clip.loadBefore, loadAfter: clip.loadAfter, framesPerSecond: Number.isFinite(fps) ? fps : clip.framesPerSecond }, captures: read.captures.map((c) => ({ size: c.size, framesPerSecond: c.clip.framesPerSecond, loadBefore: c.clip.loadBefore, loadAfter: c.clip.loadAfter })) };
 }
 
@@ -142,7 +146,7 @@ await Promise.all(Array.from({ length: JOBS }, async () => {
     const r = await one(job);
     results.push(r);
     if (r.captured) { console.log(`${job.id}: captured`); continue; }
-    console.log(r.error ? `${job.id}: CAPTURE FAILED: ${r.error}` : `${job.id}: ${r.result.combined.verdict}, primary ${r.result.general.flashes} general ${r.result.red.flashes} red, area-15% ${r.result.combined.lower}, 2 s memory ${r.result.combined.stricter === null ? 'n/a' : r.result.combined.stricter}, ${r.result.dips.list.length} dips, ${r.seconds}s${r.result.worstOf > 1 ? `, worst of ${r.result.worstOf} readings (${r.result.worst.size} at scale ${r.result.worst.scale})` : ''}${r.cross && !r.cross.missing ? `, register count ${r.cross.agrees ? 'agrees' : 'DIFFERS'} with the headless run (${(100 * r.cross.share).toFixed(1)}% of ticks)` : ''}`);
+    console.log(r.error ? `${job.id}: CAPTURE FAILED: ${r.error}` : `${job.id}: ${r.result.combined.verdict}, primary ${r.result.general.flashes} general ${r.result.red.flashes} red, area-15% ${r.result.combined.lower}, 2 s memory ${r.result.combined.stricter === null ? 'n/a' : r.result.combined.stricter}, ${r.result.dips.list.length} dips, ${r.seconds}s${r.result.worstOf > 1 ? `, worst of ${r.result.worstOf} readings (${r.result.worst.size} at scale ${r.result.worst.scale})` : ''}${r.staged ? `, read ONCE (staged: ${r.result.worst.size} at scale ${r.result.worst.scale} only, its primary being under ${STAGED_TRIGGER}; --all-readings reads the rest)` : ''}${r.cross && !r.cross.missing ? `, register count ${r.cross.agrees ? 'agrees' : 'DIFFERS'} with the headless run (${(100 * r.cross.share).toFixed(1)}% of ticks)` : ''}`);
   }
 }));
 if (argv.includes('--capture-only')) { console.log(`captured ${results.length} clips into ${OUT}; analyse them with analyse-frames.js`); process.exit(results.some((r) => r.error) ? 1 : 0); }

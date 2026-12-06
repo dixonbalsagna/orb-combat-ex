@@ -17,7 +17,7 @@ No fix aimed at these counts has landed since the baseline (e8a6cd2c, on 81c44e5
 
 ## Fresh read on d493a7f1 (2026-12-06): the table that supersedes the ones below
 
-All 42 clips, full length, Reduce flashing on, the nightly's page words, both sizes (960x540 and 1024x768) at four readings a clip, the worst counted; one capture at a time, below normal priority, on this PC's graphics card. d493a7f1 is window 6's main (the game files are the same on main since). Counts are primary / 15% lower / 2 s memory. Ticks are 60 a second.
+All 42 clips, full length, Reduce flashing on, the nightly's page words, both sizes (960x540 and 1024x768) at four readings a clip, the worst counted; one capture at a time, below normal priority, on this PC's graphics card. **Staged AI clips:** run-pixels reads an AI-seed clip once, at 960x540 full size, when that primary is under 2.5, and adds the rest of the four only from 2.5 (Legal, 2026-10-30; `--all-readings` turns it off). Ten passing clips were read that way, once: ai-RIVAL-15, ai-PROTAGONIST-8, ai-RIVAL-100, ai-39, ai-4, ai-106, ai-PROTAGONIST-100, ai-PROTAGONIST-98, ai-RIVAL-29, ai-RIVAL-88 (primary 1.5 to 2, area-15% up to 2.5). The other 32 have all four readings. d493a7f1 is window 6's main (the game files are the same on main since). Counts are primary / 15% lower / 2 s memory. Ticks are 60 a second.
 
 | | |
 | :--- | :--- |

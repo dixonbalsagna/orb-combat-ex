@@ -75,6 +75,19 @@ try {
   rmSync(join(d, 'out'), { recursive: true, force: true });
   r = run(['--keep', '--all-readings'], { STUB_LOW: '1' }, 'ai-4-reduced');
   check('--all-readings reads an AI-seed clip four times too', summary().readings.length === 4);
+  // the size fault (Camera, 2026-12-06): a run that names its sizes, or a window of a clip, is read at every size
+  rmSync(join(d, 'out'), { recursive: true, force: true });
+  r = run(['--keep'], { STUB_LOW: '1' }, 'ai-4-reduced');
+  check('a staged clip that read once says so on its line and in summary.json', /read ONCE .staged: 960x540 at scale 1 only/.test(r.stdout) && summary().staged === true, r.stdout);
+  rmSync(join(d, 'out'), { recursive: true, force: true });
+  r = run(['--keep', '--sizes', '960x540,1024x768'], { STUB_LOW: '1' }, 'ai-4-reduced');
+  check('--sizes naming two sizes reads an AI-seed clip at both (four readings, two captures) even with a low primary, and does not say staged', summary().readings.length === 4 && summary().captures.length === 2 && summary().staged === false && !/read ONCE/.test(r.stdout), r.stdout);
+  rmSync(join(d, 'out'), { recursive: true, force: true });
+  r = run(['--keep', '--skip', '100', '--ticks', '60'], { STUB_LOW: '1' }, 'ai-4-reduced');
+  check('a window of an AI-seed clip (--skip, --ticks) is read at every size too', summary().readings.length === 4 && summary().captures.length === 2 && summary().staged === false, JSON.stringify(summary().readings.length));
+  rmSync(join(d, 'out'), { recursive: true, force: true });
+  r = run(['--keep', '--sizes', '1024x768'], { STUB_LOW: '1' }, 'ai-4-reduced');
+  check('one size named is still staged (the nightly form): read once, low primary', summary().readings.length === 1 && summary().staged === true, r.stdout);
 
   r = run(['--sizes', '960by540']);
   check('a malformed size is refused before anything runs', r.status !== 0 && /a size looks like/.test(r.stdout + r.stderr), r.stdout + r.stderr);
