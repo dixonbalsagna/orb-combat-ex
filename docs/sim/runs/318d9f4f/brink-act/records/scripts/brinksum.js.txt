@@ -1,0 +1,22 @@
+// SCRATCH (Simulation, brink-act re-cut): QA's brink row from records.gd batches, per seed, as qa/godot/bands.js counts it
+// (the act at the first brink_enter's tick, 0.05 s allowed), with QA's own evaluate() for the row's verdict.
+//   QA_REPO=<repo> node brinksum.js <label=records.json> ...
+const fs = require('fs');
+const { evaluate } = require(process.env.QA_REPO + '/qa/godot/bands.js');
+for (const arg of process.argv.slice(2)) {
+  const [label, file] = arg.split('=');
+  const R = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const rows = [];
+  for (const r of R) {
+    let act = 1; const st = {}; const changes = [];
+    for (const e of (r.events || [])) if (e.type === 'act_change') { act = e.n; if (st[act] === undefined) st[act] = e.t; changes.push(`${e.t.toFixed(1)}s act ${e.n} (${e.kind || '?'})`); }
+    const b = (r.events || []).find(e => e.type === 'brink_enter');
+    let at = null;
+    if (b) { at = 1; for (const e of (r.events || [])) if (e.type === 'act_change' && e.t <= b.t + 0.05) at = e.n; }
+    rows.push(`  seed ${String(r.seed !== undefined ? r.seed : "?").padStart(3)}: length ${r.koAt.toFixed(0)} s; first brink ${b ? b.t.toFixed(1) + ' s, act ' + at + (st[4] !== undefined && st[4] <= b.t + 0.05 ? ' (in act 4)' : ' (NOT in act 4)') : 'none'}; acts: ${changes.join(', ')}`);
+  }
+  const ev = Object.fromEntries(evaluate({ default: R }, { scale: 'game', cap: 900 }).map(x => [x.id, x]));
+  const row = ev['mood.brinkAct4'];
+  console.log(`== ${label}: ${R.length} matches; mood.brinkAct4 ${row ? row.status + ' ' + row.value : 'absent'}`);
+  for (const l of rows) console.log(l);
+}

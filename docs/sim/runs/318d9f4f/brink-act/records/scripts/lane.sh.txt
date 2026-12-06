@@ -1,0 +1,15 @@
+#!/bin/sh
+# lane.sh <scratchpad> <tree m|p> <first seed> <count>: import (NEW data folder), brink_act_check, then QA's records.gd at Medium, computer against computer
+# (QA's window 5 setup: docs/qa/runs/4d920283/w5-mood/w5mood.sh). Below normal; the tree's own godot-run.sh, a NEW data folder per run.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?}"; TR="${2:?}"; S0="${3:?}"; N="${4:?}"; O="$NS/ba/out"; DD="$NS/ba/data"
+cd "$NS/ba/$TR" || exit 1
+case "$(pwd -P)" in */scratchpad/ba/*) ;; *) echo refusing; exit 1 ;; esac
+nd() { d="$DD/${TR}_$1"; [ -e "$d" ] && { echo "exists $d" >&2; exit 1; }; printf '%s' "$d"; }
+if [ ! -d .godot ]; then d=$(nd imp) || exit 1; ORB_RUN_DATA="$d" timeout 1500 bash tools/godot-run.sh --headless --path . --import > "$O/${TR}_import.txt" 2>&1; echo "$TR import: exit $?"; fi
+d=$(nd check) || exit 1; s=$(date +%s); ORB_RUN_DATA="$d" timeout 2400 node tools/gate.mjs --verdict -- bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/brink_act_check.gd > "$O/${TR}_check.txt" 2>&1; echo "$TR brink_act_check: exit $? in $(( $(date +%s) - s )) s"
+grep "^ok\|^FAIL\|BRINK ACT\|^gate" "$O/${TR}_check.txt" | cut -c1-260
+P="gen=3;planets=3,7,11,13,17,19,23,25,37,31;touches=0,1,2,3;cols=4800"
+d=$(nd rec) || exit 1; s=$(date +%s); QA_PLANET="$P;level=medium" ORB_RUN_DATA="$d" timeout 7200 bash tools/godot-run.sh --headless --path . --script res://qa/godot/records.gd -- $N $S0 --arm=default --out="$(cygpath -m "$O/${TR}_rec.json")" > "$O/${TR}_rec.log" 2>&1
+echo "$TR records $S0..$((S0 + N - 1)): exit $? in $(( $(date +%s) - s )) s; errors $(grep -c 'SCRIPT ERROR' "$O/${TR}_rec.log")"

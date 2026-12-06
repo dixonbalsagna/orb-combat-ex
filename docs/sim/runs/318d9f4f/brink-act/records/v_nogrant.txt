@@ -1,0 +1,4 @@
+warning  audio/data/coop_cues.json  [no-schema] no schema for this folder (see tools/schemas/map.json); not validated
+warning  audio/data/moment_cues.json  [no-schema] no schema for this folder (see tools/schemas/map.json); not validated
+error  data/fight/mood.json:66 /actBeats/toTop  [additionalProperties] unknown property "toTop"
+326 files checked, 1 error, 2 warnings
