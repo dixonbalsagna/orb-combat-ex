@@ -1,0 +1,15 @@
+23:10:44 nh_mash exit 0 in 161 s, 0 script errors
+23:13:29 nh_rbeam exit 0 in 165 s, 0 script errors
+23:17:51 old_cpu_a exit 0 in 584 s, 0 script errors
+23:21:57 new_cpu_a exit 0 in 669 s, 0 script errors
+23:22:28 old_cpu_b exit 0 in 539 s, 0 script errors
+23:27:37 new_cpu_b exit 0 in 586 s, 0 script errors
+23:29:20 rerun_nh_mash1 exit 0 in 29 s, 0 script errors
+23:29:26 rerun_old_mash1 exit 0 in 35 s, 0 script errors
+23:32:15 probe_nhd exit 0 in 28 s, 0 script errors
+23:33:15 probe_note exit 0 in 32 s, 0 script errors
+--- redo on nh12 ---
+23:36:37 nh12_mash exit 0 in 148 s, 0 script errors
+23:39:14 nh12_rbeam exit 0 in 157 s, 0 script errors
+23:42:56 nh12_cpu_b exit 0 in 523 s, 0 script errors
+23:45:08 nh12_cpu_a exit 0 in 511 s, 0 script errors
