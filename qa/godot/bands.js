@@ -699,11 +699,12 @@ function zipBlock(R, D, wl, sum) {
   const z = D.flatMap(r => (r.zips || []).filter(x => x.fs).map(x => ({ ...x, seed: r.seed, level: r.level })));
   const mins = sum(D.map(r => r.koAt)) / 60;
   if (!z.length) { R.pending('fs', '§flight', 'The flight strike rows: lands clean, countered, caught, price, tell, ticks in reach, travel, speed, ki share, cut off, exits, no brawl without a catch', 'no flight strike in these records (off, or records made before 2026-12-03)'); return; }
-  const OUT = [['fs.clean', 'Flight strikes whose blow lands clean (35 to 55%)', x => x.dmg > 0, 0.35, 0.55], ['fs.countered', 'Flight strikes countered (10 to 25%)', x => x.end === 'countered', 0.10, 0.25], ['fs.caught', 'Flight strikes that end with the striker caught (reported, no bar: a strike carries through blows that are not counters by design)', x => x.end === 'caught']];
+  const OUT = [['fs.clean', 'Flight strikes whose blow lands clean (Medium 35 to 55%, Hard 20 to 45%: Game Design 2026-12-04)', x => x.dmg > 0, 0.35, 0.55], ['fs.countered', 'Flight strikes countered (10 to 25%)', x => x.end === 'countered', 0.10, 0.25], ['fs.caught', 'Flight strikes that end with the striker caught (reported, no bar: a strike carries through blows that are not counters by design)', x => x.end === 'caught']];
   const levels = [...new Set(z.map(x => x.level || 'unrecorded'))];
-  for (const [id, what, is, lo, hi] of OUT) {
+  for (const [id, what, is, lo0, hi0] of OUT) {
     for (const lv of ['medium', 'hard']) {
       const at = z.filter(x => x.level === lv), k = at.filter(is).length;
+      const lo = lv === 'hard' && id === 'fs.clean' ? 0.20 : lo0, hi = lv === 'hard' && id === 'fs.clean' ? 0.45 : hi0; // Hard guards, counters and slips better: its clean band is 20 to 45 (rulings-2026-12-04.md (4))
       if (lo === undefined) { if (at.length) R.info(`${id}.${lv}`, '§flight', `${what}, ${lv}`, fmt.pct(k / at.length), `${at.length} flight strikes`); }
       else if (at.length >= 40) R.rate(`${id}.${lv}`, '§flight', `${what}, ${lv}`, { v: k / at.length, ci: wl(k, at.length), lo, hi });
       else R.pending(`${id}.${lv}`, '§flight', `${what}, ${lv}`, `${at.length} flight strikes at ${lv} in these records (at least 40 are needed)`);
