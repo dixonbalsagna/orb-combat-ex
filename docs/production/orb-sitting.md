@@ -68,7 +68,7 @@ Closes G9 and G14 (the friends' words are read and agreed).
 
 1. Open `homework\1 Urgent\2 Read - what your friends are told (5 min).md`. It is the note word for word.
 2. Wherever it has a note in square brackets asking you something, answer **yes or no** in the chat to the EP.
-3. One of them is the deletion promise: *If you ask, Orb will delete your report files and messages from the report server, and Orb's own copies, within 14 days. Discord and the AI tools may keep copies under their own rules, and Orb cannot remove what someone else has already saved.* Legal recommends yes. If you say no, that sentence comes out before anyone gets the note.
+3. One of them is the deletion promise: *If you ask, Orb will delete your report files and messages from the report channel, and Orb's own copies, within 14 days. Discord and those AI services may keep copies under their own rules, and Orb cannot remove what someone else has already saved.* Legal recommends yes. If you say no, that sentence comes out before anyone gets the note.
 4. The note's first paragraph is Legal's fixed safety wording. Legal owns it: read it, you are not asked to rule on it.
 
 ## 5. Say yes to the EP (3 minutes)
