@@ -1,0 +1,25 @@
+commit d493a7f1
+probe generator sha1 3d24768643448d1e60ec7bdbd5bdf46b5047f57b
+d493a7f1 Records: window 6 target run, brawl-tail read and aura run
+ec4ed6cb Tools: check-scripts table after s478
+7e6ada5c VFX: w6-aura (apply.patch)
+d8e2966f Animation: w6-reach (w6-reach.patch)
+9cab61d4 Simulation: window 6 golden (certified target 2d3a2e23)
+fe1ead3f Simulation: l4-260 (grant-world-ground-check-w6.patch)
+67c6aa57 Simulation: l4-260 (l4-260.patch)
+c027b93f Encounter: medium-perfect (medium-perfect-035.patch)
+32cd78d0 Encounter: medium-perfect (bark-seeds.patch)
+e5af4095 Encounter: brawl-end-cue (brawl-end-cue.patch)
+7d3673ac World: crater-flatten-rest (grant-rendering-lift.patch)
+283f8e69 World: crater-flatten-rest (crater-flatten-rest.diff)
+f080027f Simulation: brink-act (grant-tools-brink-act.patch)
+3673327c Simulation: brink-act (brink-act.patch)
+90de9af5 Rendering: burst-visits and after-drawn-place records (look picture and timer hooks moved out of the landed park)
+--- keys
+53:      "fadeInSpell": false,
+54:      "_fadeInSpell": "F7 (a) (Game Design, wave1-balance-read.md section 7 item 1, 2026-12-01): false, no wear fades on either fighter while a running spell is on in his fight, the flee or the chase, as the flee rules count it (a fighter's opening count above 0, or his back still turned). A chase is the fight, not a rest. true is F7 as it was: only the turned back holds the fade. The pre-set, if Hard on is still over 480 by more than 30 s: (b), a longer quiet wait before low-wear fade"
+29:  "wearPerDamage": 260.0,
+30:  "_wearPerDamage": "260 (Game Design's window 6 ruling, docs/design/rulings-2026-12-04.md, the window 5 wave read section (1), 2026-12-04: every level got shorter in window 5, Medium 323 / 304 s with a 10th percentile of 247 / 240; about +15%, Hard on about 500, under 510, with Medium's brawl perfectMul 0.30 beside it; not 275 alone, which leaves Medium under 360, and not 250, which puts Hard on at about 521; if Hard on passes 510 in the in-window read, 270). It was 300 (Game Design's ruling on QA's window-3 re-read, docs/design/wave1-balance-read.md section 7 item 1, 2026-12-01: L4's one more step, the next step ruled at 275; after window 3, Hard off 491, Medium on 513 and Hard on 583 s were still over 480, the lowest 10th percentile 350 s; one step only, since a second would take Medium off (436 s, 10th percentile 350) under the 300 s floor). It was 275 (Game Design's wave 1 balance read, docs/design/wave1-balance-read.md section 6 item 1, 2026-11-30: length lever L4, on top of L1 and L3, overtime from 6:00 at 0.40 and breath 60; pulled to 275 after Simulation's rough read at 250, 8 a cell, medians 492 to 559 s, all over 480; its rows a median of 360 to 480 s at Medium and Hard with the trial switches off and on, and a 10th percentile of at least 300 s; the next step 300 if a median stays over 480 with the floor holding). It was 225 (250 was read, not landed). Before that: 330 (Game Design, 2026-10-05, on the brawl's riposte build: with the second breath waiting for quiet, brinks came sooner and the 10th-percentile length fell to 293 s; at 330 it reads 316 and 319 s, medians 408 and 450 s). It was 350 (QA's combined list on 9da6e07, docs/qa/baseline-9da6e07.md: median length 492 to 469 s, first brink 417 to 387 s). It was 336, k 0.056 x 6000 (QA's +8% on the first agency build, docs/qa/baseline-agency1.md, accepted in agency-pass.md section 13), and 312 before that (QA's Q10 re-tune, docs/qa/retune-q10.md)",
+10:  "stats": { "care": 0.0, "dmgMul": 1.02, "spd": 1.0, "maxhp": 1600.0 },
+10:  "stats": { "care": 0.0, "dmgMul": 1.02, "spd": 0.95, "maxhp": 1600.0 },
+3
