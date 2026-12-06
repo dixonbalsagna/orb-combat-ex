@@ -461,6 +461,17 @@ try {
     const page = norm(readFileSync(join(here, '..', 'docs', 'legal', 'tester-folder-notices.md'), 'utf8'));
     const missing = everyString.filter((x) => !page.includes(norm(x)));
     check("testers' words: every string is on Legal's page word for word (docs/legal/tester-folder-notices.md)", missing.length === 0, missing.join(' | '));
+    // RL-376 (A-LEGAL-12): the one set of privacy words (docs/legal/privacy-words.md). The README's constants are its first three blocks; the testers' sections and the tester note carry the rest, word for word.
+    {
+      const nl = String.fromCharCode(10), cr = String.fromCharCode(13);
+      const canon = readFileSync(join(here, '..', 'docs', 'legal', 'privacy-words.md'), 'utf8').split(cr).join('');
+      const blockOf = (id) => { const m = new RegExp('\\*\\*' + id + '\\.[^' + nl + ']*' + nl + nl + '> ([^' + nl + ']+)' + nl).exec(canon); return m ? m[1] : null; };
+      const pw = Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [n, blockOf('PW-' + n)]));
+      check("privacy words: PRIVACY, LOG_FILES and NETWORK are blocks PW-1, PW-2 and PW-3 of Legal's one set, word for word (docs/legal/privacy-words.md)", pw[1] === PRIVACY && pw[2] === LOG_FILES && pw[3] === NETWORK, JSON.stringify(Object.values(pw).map((x) => x && x.slice(0, 20))));
+      check("privacy words: the testers' README sections carry PW-5 (who build, at its end) and PW-4 then PW-6 (what leaves, at its start and end), word for word", Boolean(pw[4] && pw[5] && pw[6]) && t.tester[0].p.endsWith(pw[5]) && t.tester[2].p.startsWith(pw[4]) && t.tester[2].p.endsWith(pw[6]));
+      const note = readFileSync(join(here, '..', 'docs', 'legal', 'alpha-tester-note.md'), 'utf8').split(cr).join('');
+      check('privacy words: the tester note carries PW-1, PW-2, PW-4, PW-5 and PW-6 word for word', [1, 2, 4, 5, 6].every((n) => pw[n] && note.includes(pw[n])));
+    }
     const GOOD = 'the private test channel you were invited to with your key';
     check('report channel: a plain description passes', channelProblem(GOOD) === null);
     const NL = String.fromCharCode(10);

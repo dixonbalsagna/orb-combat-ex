@@ -99,6 +99,8 @@ Conditions:
 **Page settings that must be off (kept private, so no tester's words or names appear there):** comments, ratings and the community tab; devlog posts; any public download counter or "who downloaded" display; any link to a report channel. The words "private test" appear only by what the page is, with no invite link.
 
 ## Addendum (2026-12-02, RL-342): saved reports and the two-PC link, in builds for a computer
+*Since 2026-12-06 (RL-376) these words and the desktop line above are blocks PW-1 to PW-3 of `privacy-words.md`, the one set; the words here are unchanged.*
+
 These follow the desktop privacy line of addendum RL-204, which is unchanged. Word for word. The browser build keeps its own words.
 
 - **Every desktop build** (in-game About page and package README), as a second paragraph:

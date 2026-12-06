@@ -25,12 +25,13 @@ This is a private test of an early fighting game. It is rough and it will break.
 
 ## Your privacy
 
-- **Nothing leaves your computer unless you send it.**
+*These are Legal's one set of privacy words (`docs/legal/privacy-words.md`), each block word for word. Do not reword a block here.*
+
+- This game has no accounts and does not collect or send any personal data. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. **[Orb: added so the note, the game and its README say the same words, ok?]**
+- The game also keeps log files on your computer. When you save a report or a match, or after a run that did not close properly, it puts saved matches and copies of its logs in a report folder there. None of these files is sent anywhere unless you send it. **[Orb: ok?]**
 - **itch.io.** You download the game through itch.io, a separate service run by another company, with its own rules and privacy policy. It will see your download. If you claim your key with a free itch.io account, Orb will see your account name, so use one with no personal details if you prefer. The game itself collects and sends nothing about you. **[Orb: changed since you saw it, ok?]**
-- **The report folder** holds your saved matches and copies of the game's own log files, also copied after a run that did not close properly. SAVE REPORT packs the folder into one zip, including matches you saved earlier. The game removes folder paths, your account name and your PC's name from those copies and from the zip, but it can't promise to catch everything, so check before you send. **[Orb: ok?]**
-- **AI tools.** What you send is read with the help of AI services run by another company, so its contents leave Orb's computer. **[Orb: ok?]**
-- **Discord.** Reports go to Orb's private Discord server. Discord is another company with its own rules; it sees what you post, and the others in the server see your Discord name and your report. Put no personal details in a report: no real name, address, email or account names.
-- **Deleting.** If you want your reports deleted, tell Orb. Orb will delete your report files and messages from the report server, and Orb's own copies, within 14 days. Discord and those AI services may keep copies under their own rules, and Orb cannot remove what someone else has already saved. **[Orb: yes or no to this promise?]**
+- **Sending a report.** Nothing leaves your computer unless you send it. The game does not send reports by itself. Orb's private report channel is on Discord, a service run by another company, with its own rules and privacy policy. The people in the channel can read your report and see your name there. What you send is also read with the help of AI services run by another company, so its contents leave Orb's computer. SAVE REPORT packs the whole report folder into one zip file, including matches you saved earlier. The game removes folder paths and your account and computer names from the log copies and from the zip, but it may not catch everything, so look before you send. Please put no personal details in a report: no real name, address, email or account names. **[Orb: ok?]**
+- **Deleting.** If you ask, Orb will delete your report files and messages from the report channel, and Orb's own copies, within 14 days. Discord and those AI services may keep copies under their own rules, and Orb cannot remove what someone else has already saved. **[Orb: yes or no to this promise?]**
 
 ## Credits
 
