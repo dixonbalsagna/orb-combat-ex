@@ -1,6 +1,6 @@
-# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-05)
+# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-06)
 
-339 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **257 run in CI**, 24 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+340 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **258 run in CI**, 24 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -10,7 +10,7 @@
 | render/camera/tests | 19 | 19 | 0 | 0 | 0 |
 | render/tools | 29 | 5 | 19 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
-| sim/core/tools | 22 | 18 | 0 | 0 | 4 |
+| sim/core/tools | 23 | 19 | 0 | 0 | 4 |
 | sim/director/tools | 59 | 20 | 1 | 1 | 37 |
 | sim/input/test | 50 | 49 | 1 | 0 | 0 |
 | sim/world/tools | 109 | 109 | 0 | 0 | 0 |
@@ -114,6 +114,7 @@
 | sim/core/tools/ballistic_check.gd | CI |  |
 | sim/core/tools/beam_segments_check.gd | CI |  |
 | sim/core/tools/box_turn_check.gd | CI |  |
+| sim/core/tools/brink_act_check.gd | CI |  |
 | sim/core/tools/ceil_check.gd | UNREVIEWED |  |
 | sim/core/tools/coop_check.gd | UNREVIEWED |  |
 | sim/core/tools/cross_check.gd | CI |  |
