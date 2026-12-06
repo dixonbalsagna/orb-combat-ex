@@ -698,6 +698,7 @@ func _test_riposte() -> void:
 
 ## The flurry look study's three strengths (docs/animation/flurry-study.md): X light (speed), Y medium, B super, and the burst's gap rule. `contacts` are ticks; `extra` is merged into every beat (windup).
 var _tier_dist: float = 60.0    # how far apart a tier scene stages the two (the closing rule's slack beyond striking distance is added to it)
+var _tier_dy: float = 0.0   # how much higher than the attacker a tier scene stages the defender
 var _tier_damage: bool = false   # a tier scene sends the damage event of every blow, so the defender reacts as in the study scene (the heads close on each other in a run)
 
 
@@ -725,6 +726,7 @@ func _tier_scene(S: SimState, who: String, style: String, pieces: Array, contact
 		f.vx = 0.0
 		f.vy = 0.0
 		f.state = "free"
+	f1.y += _tier_dy
 	var ex := DirExchange.newEx(f0, f1, kind)
 	ex.n = 970
 	ex.tag = "TIER"
@@ -5799,6 +5801,45 @@ func _test_pop() -> void:
 	print("pop: %s" % " | ".join(seen))
 
 
+## A blow in reach can still end short where the arm cannot turn that far (docs/animation/contact-makeup.md): the Anti-hero's cross onto a head a little above, 30 units off. The body makes the difference up
+## (`RenderAnim.contact_makeup`). Staged, so it does not depend on which blows a seed's match happens to throw.
+func _test_contact_makeup() -> void:
+	AnimData.load_every_wave()
+	main.start_match(4, {"p1": false, "p2": false})
+	for i in range(10):
+		main.frame(1.0 / 60.0)
+	var S: SimState = main.host.S
+	var ground_was: bool = RenderAnim.ground_feet
+	var styles_was: bool = RenderAnim.press_styles
+	var checks_was: bool = RenderAnim.debug_checks
+	var made_was: bool = RenderAnim.contact_makeup
+	var dist_was: float = _tier_dist
+	RenderAnim.ground_feet = false
+	RenderAnim.press_styles = true
+	RenderAnim.debug_checks = true
+	var gaps := {}
+	for on in [false, true]:
+		RenderAnim.contact_makeup = on
+		_tier_dist = 30.0
+		_tier_dy = 12.0
+		_tier_scene(S, "antihero", "speed", ["cross"], [30], {}, "light")
+		var d: Dictionary = RenderAnim.fighter(S, S.fighters[0]).debug
+		var worst: float = -1.0
+		for i in range(0, d.gaps.size(), 2):
+			if float(d.gaps[i + 1]) <= 0.0:   # the blows the solve counts as in reach
+				worst = maxf(worst, float(d.gaps[i]))
+		gaps[on] = worst
+	_tier_dy = 0.0
+	_tier_dist = dist_was
+	RenderAnim.contact_makeup = made_was
+	RenderAnim.debug_checks = checks_was
+	RenderAnim.press_styles = styles_was
+	RenderAnim.ground_feet = ground_was
+	_expect(float(gaps[false]) > 3.0, "contact make-up: the staged cross ends %.2f short without it (over 3, or the case no longer tests it)" % float(gaps[false]))
+	_expect(float(gaps[true]) >= 0.0 and float(gaps[true]) <= 3.0, "contact make-up: the staged cross ends %.2f short with it (3 allowed)" % float(gaps[true]))
+	print("contact make-up: the staged cross ends %.2f short without it, %.2f with it" % [gaps[false], gaps[true]])
+
+
 func _test_pulled() -> void:
 	AnimData.load_every_wave()
 	main.start_match(4, {"p1": false, "p2": false})
@@ -8760,6 +8801,7 @@ func _run() -> void:
 	_test_pair_ready()
 	_test_tick_fast()
 	_test_pulled()
+	_test_contact_makeup()
 	_test_lead_in()
 	_test_follow_through()
 	_test_solve_carry()

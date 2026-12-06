@@ -4759,6 +4759,9 @@ func _contact_ik(S: SimState, f) -> void:
 
 
 const LANDED_BACK: float = 40.0         # the furthest the body is set back for such a blow (model units)
+const MAKEUP_ALLOW: float = 2.5         # how far short of an in-reach target a hand or foot may end before the body makes it up (model units; anim_check allows 3)
+const MAKEUP_MAX: float = 12.0          # the furthest the body moves to make that up (model units)
+const MAKEUP_FROM: float = 0.75         # the contact weight the make-up starts at; it is whole at 1
 
 
 ## One striking limb onto the defender. A second limb of the same blow (second = true) reaches from where the first left the body:
@@ -4842,7 +4845,8 @@ func _contact_one(S: SimState, f, base_limb: String, second: bool) -> void:
 	# above or below the arm's reach whatever the lunge (a defender on another level): the excess is what is left over
 	var excess: float = need - lunge_max - step_max
 	if side2 >= reach * reach:
-		excess = sqrt(side2) - reach
+		# off the line by more than the arm is long: the forward distance the lunge and the step cannot cover counts too (it was dropped, and a knee 3.3 short filed as in reach)
+		excess = Vector2(maxf(d3.x - lunge_max - step_max, 0.0), sqrt(side2)).length() - reach
 	elif need <= 0.0 and d3.length() > reach:
 		excess = d3.length() - reach   # the target is behind the shoulder (the fighters overlap): no step forward helps
 	var lunge: float = minf(need, lunge_max) * _ci_wb
@@ -4899,6 +4903,19 @@ func _contact_one(S: SimState, f, base_limb: String, second: bool) -> void:
 		gap = maxf(0.0, (ik_t - gp[c]).length() if S.depthOn else Vector2(ik_t.x - gp[c].x, ik_t.y - gp[c].y).length())
 		if gap > 0.0 and (gp[c] - gp[a]).length() > (ik_t - gp[a]).length():
 			gap = 0.0   # the limb folds no further than its joint allows, so it ends past a target that is nearer than that (inside the defender), not short of it
+		# a target the limb is long enough to reach can still be one its shoulder or hip cannot turn to (a jab steeply up at a head): what the joint leaves short, the body makes up
+		# only at the contact: the weight comes in over the blend's last quarter, so the wind-up and the follow-through keep the pose they had
+		var mw: float = smoothstep(MAKEUP_FROM, 1.0, _ci_w)
+		if RenderAnim.contact_makeup and not _ci_out and mw > 0.0 and excess <= 0.0 and gap > MAKEUP_ALLOW:
+			var short := Vector2(ik_t.x - gp[c].x, ik_t.y - gp[c].y)
+			var far: float = short.length()
+			if far > MAKEUP_ALLOW:
+				var move: Vector2 = short * (minf(far - MAKEUP_ALLOW, MAKEUP_MAX) / far)
+				hips.x += move.x * mw
+				hips.y += move.y * mw
+				gap = maxf(0.0, gap - move.length() * mw)
+				debug["makeups"] = int(debug.get("makeups", 0)) + 1
+				debug["makeup_max"] = maxf(float(debug.get("makeup_max", 0.0)), move.length())
 	if _ci_out:
 		q[a] = qa0
 		q[b] = qb0   # the last blow's limb is no longer ours to place: only the body's lunge and step go on
