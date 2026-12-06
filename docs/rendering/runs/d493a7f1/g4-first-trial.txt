@@ -1,0 +1,36 @@
+# G4 first trial: Camera's option 0 together with calm-ground, on Tools' three worst F windows (Rendering, 2026-12-05; the EP's brief after window 6).
+# Trees (main d493a7f1): X = main + docs/rendering/pending/calm-ground-trial/calm-ground-trial.patch (51baed3c; off unless the page word calmground);
+#   Y = X + docs/camera/pending/reduced-pan-cap-flight/reduced-pan-cap-flight.patch (14c1e2c2), data/camera/swing.json pieces.reducedPanCap and reducedPanCapFlight
+#   true (read back from Y's packed build: both true). Camera's Tools grant left out (schema and trial list only).
+# Readings: Tools' run-pixels on the nightly page (/index.html?flashcap=1), Reduce flashing, --sizes 960x540,1024x768 --all-readings, each window with a 20-tick lead
+#   (frame n is tick skip + n), one capture at a time. main = X without the word; option 0 = Y without it; both = Y with &calmground=1.
+
+## Each reading: primary / 15% lower / 2 s memory, at frame.            960 s1          960 s2          1024 s1         1024 s2         worst
+#   ai-RIVAL-REFERENCE-15  skip 1246, 116 ticks (1266-1356)  main      1/1/- @96       1/1/- @96       0.5/0.5/- @69   0.5/0.5/- @84   1 PASS
+#                                                            option 0  1/1/- @96       1/1/- @96       0.5/0.5/- @69   0.5/0.5/- @84   1 PASS (no frame differs from main)
+#                                                            both      1/1/- @96       1/1/- @70       1/1/- @69       1/1/- @69       1 PASS
+#   ai-PROTAGONIST-REFERENCE-8  skip 691, 102 ticks (711-787) main     1/1/- @86       1/1/- @86       1.5/1.5/- @83   1.5/1.5/- @83   1.5 PASS
+#                                                            option 0  1/1/- @86       1/1/- @90       1.5/1.5/- @84   1.5/1.5/- @84   1.5 PASS (63 of 102 frames differ from main)
+#                                                            both      1/1/- @86       1/1/- @86       1.5/1.5/- @84   1.5/1.5/- @84   1.5 PASS
+#   ai-PROTAGONIST-REFERENCE-13  skip 2408, 138 ticks (2428-2539) main 4/4/0.5 @63     4/4/0.5 @63     2.5/2.5/0.5 @61 2.5/3.5/0.5 @61 4 FAIL (and 15% lower 3.5)
+#                                                            option 0  the same as main to the pixel (no frame differs)                          4 FAIL
+#                                                            both      1.5/1.5/0.5 @64 2/2.5/0.5 @63   1.5/1.5/0.5 @62 1.5/2.5/0.5 @62 2 PASS
+
+## The first two windows no longer fail on main. Tools' readings (7.5 and 5.5) are from 913f3587 and 84f2563a; windows 5 and 6 have moved golden matches since, so these
+## AI fights are not the same now. Their current over-limit stretches are not known; they need a full reading on d493a7f1.
+## Option 0 changed no frame in two windows (the flight cap's trigger, a chase in free flight, did not come up), and in the third did not change the count.
+## In ai-PROTAGONIST-13 2428-2539 the whole gain is calm-ground's: 4 to 2 at 960x540, 15% lower 3.5 to 2.5.
+
+## Normal mode (Tools' capture-web, 960x540): main (X) against Y with calmground, the two pan-cap switches on:
+#   ai-PROTAGONIST-REFERENCE-13 2409-2546: 138 frames, 0 differ.  ai-PROTAGONIST-REFERENCE-8 692-793: 102 frames, 0 differ.  (clip.json: reduce_flashing false.)
+#   Both trials act under Reduce flashing only; normal mode is the same picture.
+
+## Stills (fighters in them: git-ignored, docs/rendering/img/g4-first-trial/, kept on this PC): main | both
+#   p13-reduced-t2471-main-vs-both.png (960x540, the window's worst frame), p13-reduced-t2471-1024-main-vs-both.png, r15-reduced-t1315-main-vs-both.png (1024x768),
+#   p13-normal-t2471-main-vs-both-identical.png (normal mode: the same).
+#   Where it engages: every frame of each Reduce-flashing window (116, 102 and 138 differ). The ground is darker and flatter in value, as in calm-ground-trial's README:
+#   the look cost stands, and with Reduce flashing on by default it is the default look.
+
+## The switch-only park: docs/rendering/pending/calm-ground-on/calm-ground-on.patch (sha1 af74155d, 1 line: CALM_GROUND_TRIAL true), on top of calm-ground-trial.patch.
+## Rendering's 15 checks on d493a7f1 + both (the switch on; one at a time, below-normal priority, a fresh data folder): after, cue (--profile=spaced), depth, flash,
+## flash_reg, flight, ground, hud_words, lane, open, pane, patch, shape, sky, stage: all exit 0, 0 FAIL lines; no script or shader errors.
