@@ -6,7 +6,7 @@ _Live page. Last built from status.json for **2026-12-06**. It is rebuilt every 
 
 ## Where the project is
 
-**Milestone A2, "Safe to hand out; two real Steam Decks have run it".** 41 rows: 11 not started, 0 briefed, 17 reported, 13 landed.
+**Milestone A2, "Safe to hand out; two real Steam Decks have run it".** 41 rows: 7 not started, 1 briefed, 18 reported, 15 landed.
 
 **Budget.** The week reset Sat 5 Dec; the previous week ended at about 80% all-models, start not known (EP, 6 Dec). All-models meter 8% at about 02:30 PST Sun 6 Dec; plan Ultra; next reset Sat 12 Dec 03:00 UTC (EP). The free extra weekly reset is still to use before 10 December. Weekly figures: token-record.md.
 
@@ -19,9 +19,9 @@ _Live page. Last built from status.json for **2026-12-06**. It is rebuilt every 
 | Milestone | What it proves | Rows | Not started | Briefed | Reported | Landed | Tokens (path) | Weeks (path) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | A1 | Main is the game Orb plays | 77 | 13 | 5 | 11 | 48 | 55M | 2 to 4 |
-| A2 (now) | Safe to hand out; two real Steam Decks have run it | 41 | 11 | 0 | 17 | 13 | 34M | 2 to 4 |
+| A2 (now) | Safe to hand out; two real Steam Decks have run it | 41 | 7 | 1 | 18 | 15 | 34M | 2 to 4 |
 | A3 | The fight's new rules, and LAN inside the game | 27 | 21 | 0 | 3 | 3 | 53M | 3 to 5 |
-| A4 | Horde, teams, your own planet, the whole fighter | 19 | 19 | 0 | 0 | 0 | 57M | 2 to 3 |
+| A4 | Horde, teams, your own planet, the whole fighter | 19 | 16 | 3 | 0 | 0 | 57M | 2 to 3 |
 | A5 | A newcomer on a Deck, alone; the last numbers settle | 16 | 16 | 0 | 0 | 0 | 16M | 1.5 to 3 |
 | A6 | The Alpha candidate, frozen | 0 | 0 | 0 | 0 | 0 | 13M | 2.5 to 5 |
 
@@ -29,7 +29,7 @@ _Live page. Last built from status.json for **2026-12-06**. It is rebuilt every 
 
 ## The path to the alpha now: three lanes
 
-As of Friday 4 December, from git (main 4f0566b6; s473, s475b and s476 landed since, to 4d920283) and the pages its commits name. "Switched off" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. "Not seen" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).
+As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, window 6 and window 7 landed since, to dcffd79e) and the pages its commits name. "Switched off" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. "Not seen" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).
 
 ### The package lane (A2: a safe package in two friends' hands)
 
@@ -50,7 +50,7 @@ _Source: docs/ep/reviews/A2-sprint.md_
 | A2-12 | Legal's gate page current and the candidate's record folder | Legal, EP | done | Gate page's G20 row current to 2 December (1cd3e453); the rest as of 1 December (G4's pattern read RL-328; G20 row level with the checklist 62d2dde1); record folder laid out (docs/legal/runs/next-candidate). 4 December: G20's row moved to waiting only on the candidate's record (1d60d6de). Who and park: Legal, EP. |
 | A2-13 | The two-pad checklist run and signed | Controls; Orb and Orb 2 | in progress | Checklist and headless pre-check 39 of 39 (f9cf7911). Not yet run by two people. Who and park: Controls done; Orb and Orb 2 to run; no park. |
 | A2-14 | The shot list as one data file | Community, Tools | done | Shot list and first archive entry (86d59e1a, 0e253033); owner, mode and scene added (8e708c52); the shot-list check is in CI (89794311). A shot whose replay no longer plays now has a rule and a check (9df3d1eb, 6262c80b). Who and park: Community, Tools. |
-| A2-15 | The candidate: one commit, every gate green, a record for each | EP, Legal, Tools | not started | Waits on the jobs above. Who and park: EP, Legal, Tools. |
+| A2-15 | The candidate: one commit, every gate green, a record for each | EP, Legal, Tools | not started | waits on the jobs above. Tools ran a rehearsal of the candidate steps on d493a7f1, which is not the candidate: 7 gates pass, G4 fails, the rest are blocked with named next steps (dc26466f; its CI runs read, 15d4694c). |
 | A2-16 | Orb's line, the upload, the keys, the friends' evening | Orb | not started | After the candidate and Orb's sittings. Who and park: Orb. |
 
 _1 more job of this lane is listed only on the full table (milestone-rows.md); it carries no question for Orb._
@@ -62,7 +62,7 @@ _Source: docs/ep/proposals/combat-overhaul-directive.md, section 6; qa/known-bug
 | Item | What | Owner | State | Evidence, or what it waits on |
 | --- | --- | --- | --- | --- |
 | Brief 1 | Grab and charge retune | Game Design, Encounter; Combat reviews | landed, switched off | grab and charges (b0b6eebf). Orb has not judged it. |
-| Brief 2 | The beam you can read (a trial) | Encounter; Game Design, VFX, UI, Audio | landed, switched off | the readable beam trial (b0b6eebf), wave 1 parts (31e7813d), balance and follow-ups (23f4848b, c7fe144f, 57ff62df), beams drawn as wide as they hit, the stream felling buildings and carve by tier (54bda7af). The stream joins the trial (QA's six switches). Orb must see it before it is adopted. |
+| Brief 2 | The beam you can read (a trial) | Encounter; Game Design, VFX, UI, Audio | landed, switched off | the readable beam trial (b0b6eebf), wave 1 parts (31e7813d), balance and follow-ups (23f4848b, c7fe144f, 57ff62df), beams drawn as wide as they hit, the stream felling buildings and carve by tier (54bda7af). The stream joins the trial (QA's six switches). Orb must see it before it is adopted. Since, 6 December: beam detail is parked for window 8 (docs/ui/pending/beam-detail, docs/vfx/pending/beam-detail). |
 | Brief 3 | Which turn ran, then the visible swing and the never-lost camera rules | Encounter, World, Camera | part landed, switched off | the landmark swing (31e7813d), the camera joining a far struggle (23aa0098), chase catches (161fa537), buildings keeping their turn after a swing with the lane gate (3103ce5a, 67cc0803, 07cef573). Camera's a3 never-lost rules are not on main: held for Orb (EP, 2 December). |
 | Brief 4 | Ballistic shots, steps 1 to 3 (lands off) | Simulation, Game Design | landed, switched off | ballistic shots (622f7c09), section 10 in wave 1 (31e7813d). |
 | Brief 5 | Wind and the flee rules | Simulation, Game Design | landed, switched off | runners and the brink (31e7813d), wind for fleeing (23f4848b), the computer hunting a rival on the brink (f7444032, golden window 3). Window 4 and the brink-close landed (913f3587; f0277833, bc272b9a, ae635612). |
@@ -83,7 +83,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | --- | --- | --- | --- | --- |
 | L1 | The full catalogue, limits and schemas | VFX, Game Design, Tools | not started | Waits on: Orb keeping L3. |
 | L2 | The look carried in a replay | Simulation, VFX, Tools | one piece landed | owner tag on five aura-coloured effects, drawing only (74155a9e). The rest waits on Orb keeping L3. |
-| L3 | The trial: one aura | VFX; Animation, Rendering | landed, switched off | look profiles drive a fighter's aura (31e7813d). Orb has not judged it in the game. |
+| L3 | The trial: one aura | VFX; Animation, Rendering | landed, switched off | look profiles drive a fighter's aura (31e7813d). Orb has not judged it in the game. Since, 6 December: aura trails are parked for window 8, landing off, with the stand-in's two reads for Orb's eye (docs/vfx/pending/aura-trails; 929c43f9, 4408efad). |
 | L4 | Shots through the shader; beam colour and pattern from the look | VFX | not started | Waits on: L1. |
 | L5 | The Style screen and the saved looks | UI; Rendering, Narrative | not started | Waits on: L3 kept; the preview's beam after L4. |
 | L6 | Legal's rows | Legal | not started | Goes with L1. |
@@ -119,6 +119,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | 3 Dec | Snap, well latch, brawl pieces, lob peak, aura steps, ground read, warm-up and inset steps | 13795171, 30102284, e4afb5c7, bb613282, 17e77697, 352ef045, 115bcc1f, 7dc59822 |
 | 4 Dec | Medium close setting, escape chase carry, easy computer match, wind rest, brawl enders and sparks, locked-build record, wording and check steps | 2ea73e4f, 52d8da13, c4fd0a3a, 94f59cb9, 655ada2b, 514638f1, 63e088a9, 30da519a |
 | 4 Dec | Window 5: package network lock; LAN cards and link; arrival, zip and brawl exit fixes; crater flatten on; blast cost; camera and computer-beam fixes | d46df9b8, 3b488b6a, 8f2b6b25, ee68d8b3, 3c6ba52a, 443a8b71, d9bc1198, 8ed31010 |
+| 6 Dec | Window 7 (Medium brink hunt, brink note, records); A-QA-11 older bugs re-checked; A-LEGAL-12 privacy words; Tools' what-changed list; candidate rehearsal; G4 fresh read and collapse bisect | c35adcbe, 33246f2f, dcffd79e, 6c843db1, 2a038fb8, 7ead0e3d, dc26466f, 6e88d660, df3e87a3 |
 
 ## What could move the date
 
@@ -398,11 +399,11 @@ _None open that this milestone needs._
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
-| ADD-A1-01 | world-environment | Selectable planet sizes (Orb counts A1 with small, medium and big): each generates, plays and holds the shipped quality on Orb's PC, and its frame cost is read in a quiet window. | reported | ac4ba152 (medium, GW1c); 85b2b9b2 and 3db4a4f8 (small, medium and big offered, 26 Nov) | Orb, 2026-11-13 night (ideas-log ID-22) |
+| ADD-A1-01 | world-environment | Selectable planet sizes (Orb counts A1 with small, medium and big): each generates, plays and holds the shipped quality on Orb's PC, and its frame cost is read in a quiet window. | reported | ac4ba152 (medium, GW1c); 85b2b9b2 and 3db4a4f8 (small, medium and big offered, 26 Nov); a clear opening on every size parked as touchClear (docs/world/pending/opening-distance, window 8) | Orb, 2026-11-13 night (ideas-log ID-22) |
 | ADD-A1-02 | world-environment | Terrain (World, with Camera): terrain step 2 (globe-step2) re-cut so Camera's chase check passes, then the path's terrain rows. | not started | planned in docs/ep/sprints/A1-sprint.md | Orb, 2026-11-13 night (ideas-log ID-22) |
 | ADD-A1-03 | world-environment | Destruction (World, with VFX): craters and trenches drawn where you stand, and buildings breaking at every tier without the rebound Orb saw. | reported | 5263c1a6 (plan); GW1b riders 088264b3 (wall cone) and 78081692 (bounce count) | Orb, 2026-11-13 night (ideas-log ID-22) |
 | ADD-A1-04 | rendering-techart | Clipping (Rendering, with Animation): fighters' feet meet the drawn ground, and no fighter sinks into a crater or a building. | reported | ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0% | Orb, 2026-11-13 night (ideas-log ID-22) |
-| ADD-A1-05 | encounter-systems | Launch rebound bug (Encounter Systems, with World): a fighter that bounces off something in the background must not ricochet on an unrealistic path. Done test: no launch rebound leaves a structure or terrain at an angle or speed the contact cannot explain, read over seeded launches, plus Orb's eye at A1. | reported | 088264b3 (wall cone), 78081692 (bounce count) | Orb, 2026-11-14 (ideas-log ID-24) |
+| ADD-A1-05 | encounter-systems | Launch rebound bug (Encounter Systems, with World): a fighter that bounces off something in the background must not ricochet on an unrealistic path. Done test: no launch rebound leaves a structure or terrain at an angle or speed the contact cannot explain, read over seeded launches, plus Orb's eye at A1. | reported | 088264b3 (wall cone), 78081692 (bounce count); window 8 parks: the bounce cap reads the launch's tier (bc6383db ruling; docs/world/pending/bounce-cap, docs/sim/pending/launch-tier) | Orb, 2026-11-14 (ideas-log ID-24) |
 
 ## A2. Safe to hand out; two real Steam Decks have run it — the milestone the project is in
 
@@ -412,7 +413,7 @@ _None open that this milestone needs._
 
 **What Orb can play.** The same game as A1 (no rule changes, so A1 replays still play), now as the package a tester would get: a notice before play, the AI disclosure on the first screen, a report that saves from the pad on any PC, and a crash file if the game dies. Orb also does the ten-minute listening pass.
 
-**Size (the path's estimate).** 34M (includes a 6M fix reserve for what the first tester round finds); 2 to 4 (the top of the range is the wait for Orb's account actions and two friends' evenings) weeks. **Rows:** 41: 11 not started, 0 briefed, 17 reported, 13 landed.
+**Size (the path's estimate).** 34M (includes a 6M fix reserve for what the first tester round finds); 2 to 4 (the top of the range is the wait for Orb's account actions and two friends' evenings) weeks. **Rows:** 41: 7 not started, 1 briefed, 18 reported, 15 landed.
 
 **Golden window.** none. No rule changes: a replay saved on the A1 build still plays on A2's.
 
@@ -442,14 +443,14 @@ _None open that this milestone needs._
 
 - **accessibility-localization** (1): A-ACCESS-01 [reported]
 - **audio-music** (2): A-AUDIO-03 [reported], A-AUDIO-04 [reported]
-- **camera** (1): A-CAMERA-03
+- **camera** (1): A-CAMERA-03 [reported]
 - **controls-feel** (2): A-CONTROLS-03 [landed], A-CONTROLS-07
 - **ep** (1): A-ACCESS-04
-- **legal-ip** (4): A-LEGAL-03 [landed], A-LEGAL-05 [reported], A-LEGAL-12, A-TOOLS-06 [landed]
+- **legal-ip** (4): A-LEGAL-03 [landed], A-LEGAL-05 [reported], A-LEGAL-12 [landed], A-TOOLS-06 [landed]
 - **orb** (1): A-LEGAL-07
 - **performance-platform** (3): A-CONTROLS-08, A-PERF-01, A-PERF-03 [reported]
-- **qa-balance** (2): A-QA-02 [landed], A-QA-11
-- **rendering-techart** (4): A-PERF-05, A-RENDER-02 [landed], A-RENDER-03 [reported], A-RENDER-08 [landed]
+- **qa-balance** (2): A-QA-02 [landed], A-QA-11 [landed]
+- **rendering-techart** (4): A-PERF-05 [briefed], A-RENDER-02 [landed], A-RENDER-03 [reported], A-RENDER-08 [landed]
 - **tools-pipeline** (9): A-LEGAL-06 [reported], A-MARKET-01 [landed], A-MARKET-02 [reported], A-MARKET-03 [reported], A-MARKET-07 [reported], A-TOOLS-02 [reported], A-TOOLS-03 [reported], A-TOOLS-04 [landed], A-TOOLS-05 [reported]
 - **ui-ux** (5): A-ACCESS-02 [reported], A-LEGAL-13 [reported], A-TEXT-01, A-UI-07 [landed], A-UI-10 [reported]
 
@@ -509,7 +510,7 @@ _6 more rows of this milestone are listed only on the full table (milestone-rows
 
 **What Orb can play.** Horde for one or two players; couch 2v2 and 2v2 alone with a computer partner; LAN 2v2; a planet set up from a seed and three dials; every held-button row doing its own thing.
 
-**Size (the path's estimate).** 57M (about 10M less with the smaller versions proposed); 2 to 3 weeks. **Rows:** 19: 19 not started, 0 briefed, 0 reported, 0 landed.
+**Size (the path's estimate).** 57M (about 10M less with the smaller versions proposed); 2 to 3 weeks. **Rows:** 19: 16 not started, 3 briefed, 0 reported, 0 landed.
 
 **Golden window.** GW3 "Many bodies and the full fighter" (10 rows: A-AI-01, A-AI-06, A-AI-08, A-AI-09, A-CODE-05, A-COMBAT-04, A-COMBAT-06, A-COMBAT-12, A-MODES-02, A-WORLD-02). The last window that takes rule changes. After it closes, an idea that changes a rule waits for after Alpha.
 
@@ -542,13 +543,13 @@ _6 more rows of this milestone are listed only on the full table (milestone-rows
 - **art** (2): A-ANIM-01, A-ANIM-02
 - **combat-choreography** (1): A-COMBAT-04
 - **controls-feel** (1): A-CONTROLS-01
-- **encounter-systems** (4): A-AI-01, A-AI-06, A-AI-08, A-AI-09
-- **game-design** (2): A-COMBAT-06, A-MODES-02
+- **encounter-systems** (4): A-AI-01 [briefed], A-AI-06, A-AI-08, A-AI-09
+- **game-design** (2): A-COMBAT-06, A-MODES-02 [briefed]
 - **netcode-online** (1): A-NET-06
 - **qa-balance** (1): A-QA-06
 - **rendering-techart** (2): A-MODES-03, A-MODES-09
 - **simulation-engine** (2): A-CODE-05, A-COMBAT-12
-- **world-environment** (2): A-WORLD-02, A-WORLD-09
+- **world-environment** (2): A-WORLD-02 [briefed], A-WORLD-09
 
 ## A5. A newcomer on a Deck, alone; the last numbers settle
 

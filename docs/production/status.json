@@ -539,6 +539,41 @@
       "status": "landed",
       "ref": "0f08eb9a",
       "note": "Closed by the EP, 3 December: project runs keep their data in a separate dev folder (0f08eb9a), and the package is built locked (the desktop build workflow, the packaging tool and the LAN kit refuse an unlocked build). UI's probe on 9c272908: a saved Reduce flashing Off cannot reach a packaged program."
+    },
+    "A-QA-11": {
+      "status": "landed",
+      "ref": "6c843db1",
+      "note": "QA re-checked GB-002, GB-003, GB-005, GB-006 and GB-007 on 7ead0e3d: all hold fixed (docs/qa/runs/7ead0e3d/gb-recheck). On main; the EP rules it landed, 6 December."
+    },
+    "A-LEGAL-12": {
+      "status": "landed",
+      "ref": "2a038fb8",
+      "note": "Legal's RL-376: one set of privacy words (PW-1 to PW-6) carried word for word by the testers' README and the tester note (2a038fb8). The EP rules it landed, 6 December; the sitting page's part 4 uses the same words (f7d3012f)."
+    },
+    "A-CAMERA-03": {
+      "status": "reported",
+      "ref": "989c0d17",
+      "note": "Camera's 1280 by 800 readings on main and with the fix are on main (989c0d17); the fix itself is parked (docs/camera/pending/1280x800) and rides window 8. Landed when it does."
+    },
+    "A-PERF-05": {
+      "status": "briefed",
+      "ref": "docs/rendering/pending/collapse-spike (parked, rides window 8)",
+      "note": "Part of the row: the collapse-spike fix is parked for window 8. Tools bisected the collapse step to the window 5 landing, a match change and not a camera fault (df3e87a3, c73c0cc1), and re-recorded the collapse-normal nightly (16ab8686). The beam-width cost and the Medium aura cost (L13) are still open, so the row is not reported."
+    },
+    "A-WORLD-02": {
+      "status": "briefed",
+      "ref": "ffa53902 (World's proposal), c6358d02 (Game Design's ruling)",
+      "note": "A4 work started early. The planet dials are ruled (five steps, plain words, a town in reach at every step) and parked (docs/world/pending/planet-dials, docs/rendering/pending/planet-key-dials) for window 9. The setup screen and the rest of the row are not built."
+    },
+    "A-MODES-02": {
+      "status": "briefed",
+      "ref": "b3aec583 (first-size rules); Legal RL-378 to RL-380; parks for window 9",
+      "note": "A4 work started early. Game Design ruled the first size (three weak enemies, eight waves, b3aec583). Horde words drafted (1f90b69e) and Legal has passed the words, the three enemies and the captions (RL-378, RL-379, RL-380). Parked, all for window 9: the core (docs/sim/pending/horde-first-size), the director, the camera, UI (horde-ui, horde-captions), sounds, effects (horde-fx, horde-draw), poses and strikes. None of it is on main; the row stays briefed until the pieces land and a match is played."
+    },
+    "A-AI-01": {
+      "status": "briefed",
+      "ref": "docs/director/pending/horde-director (parked, rides window 9)",
+      "note": "The horde director is parked (with horde-lunge-pace) for window 9. Not on main."
     }
   },
   "added": [
@@ -548,7 +583,7 @@
       "owner": "world-environment",
       "what": "Selectable planet sizes (Orb counts A1 with small, medium and big): each generates, plays and holds the shipped quality on Orb's PC, and its frame cost is read in a quiet window.",
       "status": "reported",
-      "ref": "ac4ba152 (medium, GW1c); 85b2b9b2 and 3db4a4f8 (small, medium and big offered, 26 Nov)",
+      "ref": "ac4ba152 (medium, GW1c); 85b2b9b2 and 3db4a4f8 (small, medium and big offered, 26 Nov); a clear opening on every size parked as touchClear (docs/world/pending/opening-distance, window 8)",
       "source": "Orb, 2026-11-13 night (ideas-log ID-22)",
       "note": "Part landed: the three sizes are offered on main; the hold on small and big ended with that window. Not shown as done: a quiet-window frame cost for each size (a big frame bench is recorded, 3fada71d) and Orb's second click."
     },
@@ -588,7 +623,7 @@
       "owner": "encounter-systems",
       "what": "Launch rebound bug (Encounter Systems, with World): a fighter that bounces off something in the background must not ricochet on an unrealistic path. Done test: no launch rebound leaves a structure or terrain at an angle or speed the contact cannot explain, read over seeded launches, plus Orb's eye at A1.",
       "status": "reported",
-      "ref": "088264b3 (wall cone), 78081692 (bounce count)",
+      "ref": "088264b3 (wall cone), 78081692 (bounce count); window 8 parks: the bounce cap reads the launch's tier (bc6383db ruling; docs/world/pending/bounce-cap, docs/sim/pending/launch-tier)",
       "source": "Orb, 2026-11-14 (ideas-log ID-24)",
       "note": "Part landed (2026-11-22): the riders are in GW1b; the wall hold is still held for Orb's play, so the done test (seeded launches plus Orb's eye) is not met."
     }
@@ -765,7 +800,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b and s476 landed since, to 4d920283) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
+    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, window 6 and window 7 landed since, to dcffd79e) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
     "list": [
       {
         "id": "package",
@@ -791,7 +826,7 @@
             "The tester-safety readings (gates G4, G5, G21)",
             "Tools; Camera, VFX, Rendering; Legal",
             "in progress",
-            "No passing reading; the longest job. Pass line restated (RL-318). The reduced-mode baseline reads 4 pass, 18 fail of 22 clips (e8a6cd2c). One whole match on the Linux program, drawn by software at 1280 by 800, reads 4 / 5.5 / 4.5 in locked Reduce mode, over the limits; it is not a G21 record (db3f3c5b, 3c783a0f); its worst stretch is traced (f35baaa5, 130cc30d). A pattern read is added to G4 and per-pixel counting kept; the smooth-motion set-aside is not adopted (2b52e5a4, 06e6f371). A saved match can now be read in the web build (3c7752c6). Tone, night-floor, near-sink, cap-every and crater-bowl trials adopted nothing (b3fb9f54, 6922dd4b, f6b78443, 9ae87f2f, 1c9ff07f). 2 December: a by-hand job records the exported Linux program's own computer match on a hidden display in locked Reduce mode (a358d76d, b059dfb1; first record f2eff4fb, 0e3db33d). It keeps a record only, no frame or clip; it is not a flash reading and not G21's record. Window 4 is on main (golden 913f3587), so the picture a reading sees has changed. Tools' first cut of a G4 plan reads 14 of 22 clips on 704a169f, with 27 of 28 over-limit stretches driven by the camera (b22dfc09). Not a passing reading. Legal, 3 December (RL-358, d634db1a): a candidate with Reduce flashing locked on is read for G4 in that mode alone, 42 locked-mode clips rather than 84; any other candidate is read in both modes, outright, on the same limits. After s473, all 42 locked-mode clips are read: 15 pass, 27 are over (3c814812); still red. The release check's one-mode record for a locked build is on main (63e088a9). Window 5 (s476) changed the picture and the fights, so the 15 pass / 27 over count describes the picture before it. Who and park: Tools; Camera, VFX, Rendering, Legal; no park.",
+            "No passing reading; the longest job. Pass line restated (RL-318). The reduced-mode baseline reads 4 pass, 18 fail of 22 clips (e8a6cd2c). One whole match on the Linux program, drawn by software at 1280 by 800, reads 4 / 5.5 / 4.5 in locked Reduce mode, over the limits; it is not a G21 record (db3f3c5b, 3c783a0f); its worst stretch is traced (f35baaa5, 130cc30d). A pattern read is added to G4 and per-pixel counting kept; the smooth-motion set-aside is not adopted (2b52e5a4, 06e6f371). A saved match can now be read in the web build (3c7752c6). Tone, night-floor, near-sink, cap-every and crater-bowl trials adopted nothing (b3fb9f54, 6922dd4b, f6b78443, 9ae87f2f, 1c9ff07f). 2 December: a by-hand job records the exported Linux program's own computer match on a hidden display in locked Reduce mode (a358d76d, b059dfb1; first record f2eff4fb, 0e3db33d). It keeps a record only, no frame or clip; it is not a flash reading and not G21's record. Window 4 is on main (golden 913f3587), so the picture a reading sees has changed. Tools' first cut of a G4 plan reads 14 of 22 clips on 704a169f, with 27 of 28 over-limit stretches driven by the camera (b22dfc09). Not a passing reading. Legal, 3 December (RL-358, d634db1a): a candidate with Reduce flashing locked on is read for G4 in that mode alone, 42 locked-mode clips rather than 84; any other candidate is read in both modes, outright, on the same limits. After s473, all 42 locked-mode clips are read: 15 pass, 27 are over (3c814812); still red. The release check's one-mode record for a locked build is on main (63e088a9). Window 5 (s476) changed the picture and the fights, so the 15 pass / 27 over count describes the picture before it. Who and park: Tools; Camera, VFX, Rendering, Legal; no park. 6 December: a fresh read of the 42 locked-mode clips on d493a7f1 (window 6): 24 pass, 14 fail, 4 over (6e88d660); still red. Tools bisected the collapse step to the window 5 landing, a match change and not a camera fault (df3e87a3, c73c0cc1).",
             true
           ],
           [
@@ -876,7 +911,7 @@
             "The candidate: one commit, every gate green, a record for each",
             "EP, Legal, Tools",
             "not started",
-            "Waits on the jobs above. Who and park: EP, Legal, Tools."
+            "waits on the jobs above. Tools ran a rehearsal of the candidate steps on d493a7f1, which is not the candidate: 7 gates pass, G4 fails, the rest are blocked with named next steps (dc26466f; its CI runs read, 15d4694c)."
           ],
           [
             "A2-16",
@@ -904,7 +939,7 @@
             "The beam you can read (a trial)",
             "Encounter; Game Design, VFX, UI, Audio",
             "landed, switched off",
-            "the readable beam trial (b0b6eebf), wave 1 parts (31e7813d), balance and follow-ups (23f4848b, c7fe144f, 57ff62df), beams drawn as wide as they hit, the stream felling buildings and carve by tier (54bda7af). The stream joins the trial (QA's six switches). Orb must see it before it is adopted."
+            "the readable beam trial (b0b6eebf), wave 1 parts (31e7813d), balance and follow-ups (23f4848b, c7fe144f, 57ff62df), beams drawn as wide as they hit, the stream felling buildings and carve by tier (54bda7af). The stream joins the trial (QA's six switches). Orb must see it before it is adopted. Since, 6 December: beam detail is parked for window 8 (docs/ui/pending/beam-detail, docs/vfx/pending/beam-detail)."
           ],
           [
             "Brief 3",
@@ -1009,7 +1044,7 @@
             "The trial: one aura",
             "VFX; Animation, Rendering",
             "landed, switched off",
-            "look profiles drive a fighter's aura (31e7813d). Orb has not judged it in the game."
+            "look profiles drive a fighter's aura (31e7813d). Orb has not judged it in the game. Since, 6 December: aura trails are parked for window 8, landing off, with the stand-in's two reads for Orb's eye (docs/vfx/pending/aura-trails; 929c43f9, 4408efad)."
           ],
           [
             "L4",
@@ -1189,6 +1224,11 @@
       "4 Dec",
       "Window 5: package network lock; LAN cards and link; arrival, zip and brawl exit fixes; crater flatten on; blast cost; camera and computer-beam fixes",
       "d46df9b8, 3b488b6a, 8f2b6b25, ee68d8b3, 3c6ba52a, 443a8b71, d9bc1198, 8ed31010"
+    ],
+    [
+      "6 Dec",
+      "Window 7 (Medium brink hunt, brink note, records); A-QA-11 older bugs re-checked; A-LEGAL-12 privacy words; Tools' what-changed list; candidate rehearsal; G4 fresh read and collapse bisect",
+      "c35adcbe, 33246f2f, dcffd79e, 6c843db1, 2a038fb8, 7ead0e3d, dc26466f, 6e88d660, df3e87a3"
     ]
   ],
   "history": [

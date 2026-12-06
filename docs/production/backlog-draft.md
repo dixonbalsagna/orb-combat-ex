@@ -91,7 +91,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-AUDIO-03 | A2 | audio-music | S | major | reported |  | Nothing in the area is proved by ear: Audio's pages say nobody has listened, and Orb's latest word… |
 | A-AUDIO-04 | A2 | audio-music | S | major | reported |  | Sound on the Alpha's platforms (a Windows desktop build, Linux, the Steam Deck) is not evidenced: every proof… |
 | A-CAMERA-02 † | A2 | camera | S | major | landed | CD-04 | (see the full table) |
-| A-CAMERA-03 | A2 | camera | S | major | not started |  | No camera test or saved record runs at the Steam Deck's 1280 by 800: every camera test fixes 1280 by 720, and… |
+| A-CAMERA-03 | A2 | camera | S | major | reported |  | No camera test or saved record runs at the Steam Deck's 1280 by 800: every camera test fixes 1280 by 720, and… |
 | A-CONTROLS-03 | A2 | controls-feel | S | major | landed |  | A pad unplugged mid-match does not pause or show a notice: player two's fighter is handed to the computer and… |
 | A-CONTROLS-07 | A2 | controls-feel | S | major | not started |  | The Steam Deck's built-in controls have never been tried: no run on a Deck or through Steam's pad layer is on… |
 | A-CONTROLS-08 | A2 | performance-platform | S | minor | not started |  | The press-to-picture latency record is not current: it measures the browser build with keyboard presses on 22… |
@@ -101,7 +101,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-LEGAL-06 | A2 | tools-pipeline | M | major | reported |  | Legal asked that report files be checked for account names and file paths before a tester sends them, and no… |
 | A-LEGAL-07 | A2 | orb | S | major | not started |  | The report channel is undecided: the owner's words were to convert an existing server, Legal's first flag… |
 | A-LEGAL-08 † | A2 | tools-pipeline | M | major | landed | CD-09 | (see the full table) |
-| A-LEGAL-12 | A2 | legal-ip | S | minor | not started |  | The privacy words differ between the package README, the in-game About page and the tester note, and none of… |
+| A-LEGAL-12 | A2 | legal-ip | S | minor | landed |  | The privacy words differ between the package README, the in-game About page and the tester note, and none of… |
 | A-LEGAL-13 | A2 | ui-ux | S | minor | reported |  | (see the full table) |
 | A-MARKET-01 | A2 | tools-pipeline | S | major | landed |  | There is no fixed shot list: the recipe file covers three of the six named shots and has no recipe for a… |
 | A-MARKET-02 | A2 | tools-pipeline | S | major | reported |  | No job renders the shots at a milestone and no archive exists: clips land in a git-ignored folder with no… |
@@ -110,9 +110,9 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-MARKET-07 | A2 | tools-pipeline | S | minor | reported |  | No rule says what happens to a shot when an old replay stops playing: a replay is refused on different data,… |
 | A-PERF-01 | A2 | performance-platform | M | blocker | not started |  | No Linux build has ever drawn a picture or run on a Steam Deck, so whether it starts, whether every shader… |
 | A-PERF-03 | A2 | performance-platform | M | blocker | reported |  | There is no one-click bench a Deck tester can run that saves a file: the existing kits are Windows batch and… |
-| A-PERF-05 | A2 | rendering-techart | M | major | not started |  | The frame spikes Orb has felt since 2026-11-01 are still open: two causes were fixed on main but never… |
+| A-PERF-05 | A2 | rendering-techart | M | major | briefed |  | The frame spikes Orb has felt since 2026-11-01 are still open: two causes were fixed on main but never… |
 | A-QA-02 | A2 | qa-balance | M | blocker | landed |  | No soak test exists for the Godot game: nothing records crashes, hangs, script errors over hours or memory… |
-| A-QA-11 | A2 | qa-balance | S | minor | not started |  | Five older bug entries (GB-002, GB-003, GB-005, GB-006, GB-007) are open or fixed but never re-checked in… |
+| A-QA-11 | A2 | qa-balance | S | minor | landed |  | Five older bug entries (GB-002, GB-003, GB-005, GB-006, GB-007) are open or fixed but never re-checked in… |
 | A-RENDER-02 | A2 | rendering-techart | M | major | landed |  | Two look bugs from Orb's play of 6a30b4c9, fighters clipping into the ground and a row of three humps in a… |
 | A-RENDER-03 | A2 | rendering-techart | S | major | reported |  | A thick black diagonal line across the whole picture, found when Tools replayed Orb's 'hump of ocean water'… |
 | A-RENDER-08 | A2 | rendering-techart | S | major | landed |  | The boot warm-up's list does not name the clash, meteor trail or blast-head shaders, the park that warms… |
@@ -153,7 +153,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-WORLD-06 | A3 | world-environment | S | major | reported |  | X-14's three times the crater width at the top tier is not met for the same blow and no check asserts any… |
 | A-WORLD-07 | A3 | world-environment | L | major | not started |  | A skid trench on the planet is cut at one fixed half width of 32 units (about one body height across) at… |
 | A-WORLD-10 | A3 | world-environment | L | major | reported |  | A body that hits a building or an outcrop still bounces back like a ping-pong ball, which Orb reported on… |
-| A-AI-01 | A4 | encounter-systems | L | blocker | not started |  | There is no computer control for many weak enemies: henchmen are paper only, the one-versus-many director… |
+| A-AI-01 | A4 | encounter-systems | L | blocker | briefed |  | There is no computer control for many weak enemies: henchmen are paper only, the one-versus-many director… |
 | A-AI-06 | A4 | encounter-systems | M | major | not started |  | The computer never throws a right-stick strike, the main attack of Orb's scheme: the only right-stick input… |
 | A-AI-08 | A4 | encounter-systems | M | major | not started |  | There is no computer ally: the only 2v2 line-up puts both computers on the enemy team, and no menu or host… |
 | A-AI-09 | A4 | encounter-systems | S | minor | not started |  | The computer's level is one value for the whole match, not one per fighter, so an ally weaker or stronger… |
@@ -165,12 +165,12 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-COMBAT-06 | A4 | game-design | L | major | not started |  | Transformations are the shared three-tier ladder for both fighters: the Protagonist's own forms are switched… |
 | A-COMBAT-12 | A4 | simulation-engine | S | minor | not started |  | A live transformation blocks new exchanges but damage has no transformation guard, so 'respected' is not… |
 | A-CONTROLS-01 | A4 | controls-feel | M | major | not started |  | Couch 2v2 with four pads cannot be played: the input hub holds two human slots per PC and every pad routine… |
-| A-MODES-02 | A4 | game-design | XL | blocker | not started |  | The co-op horde mode does not exist: there is no horde design page, the henchmen page says it is paper only,… |
+| A-MODES-02 | A4 | game-design | XL | blocker | briefed |  | The co-op horde mode does not exist: there is no horde design page, the henchmen page says it is paper only,… |
 | A-MODES-03 | A4 | rendering-techart | L | blocker | not started |  | Couch 2v2 cannot be started: the game's host only ever starts a two-body match, the input hub has two player… |
 | A-MODES-09 | A4 | rendering-techart | L | major | not started |  | LAN 2v2 exists only as two humans, one on each PC, against two computer fighters, and each screen shows only… |
 | A-NET-06 | A4 | netcode-online | S | minor | not started |  | LAN 2v2 has been played on two real PCs only in its team form and only on the 2026-11-07 build; the apart… |
 | A-QA-06 | A4 | qa-balance | M | major | not started |  | QA has no script or band for team play or the horde, though the balance page sets 45 to 55% for every 2v2… |
-| A-WORLD-02 | A4 | world-environment | L | blocker | not started |  | Custom planet setup has nothing under it: the generator takes a seed only, the planet's size is a constant,… |
+| A-WORLD-02 | A4 | world-environment | L | blocker | briefed |  | Custom planet setup has nothing under it: the generator takes a seed only, the planet's size is a constant,… |
 | A-WORLD-09 | A4 | world-environment | S | major | not started |  | The planet hash comparison X-11 asks for is not a check: the fingerprint tool prints lines with no verdict… |
 | A-AI-02 | A5 | game-design | S | major | not started |  | Easy is too hard for a scripted player using Orb's scheme: it won 19 of 40 (47.5%) on the tree that became… |
 | A-AUDIO-02 | A5 | audio-music | M | major | not started |  | No sound exists for a building being damaged or collapsing, bystanders scattering, the gravity well, or any… |
@@ -298,7 +298,7 @@ The plan's own closing column, read as written; "register row" is the row the au
 | CD-11 | Secret scanning, push protection, branch protection | no closing entry | A-LEGAL-15 |
 | CD-12 | Desktop workflows can't publish an unlocked build | closed (has a commit or record) | A-TOOLS-01 |
 | CD-13 | One store-readiness list with owners | no closing entry | A-LEGAL-14 |
-| CD-14 | Accessibility (cue captions, Hit pause wired or removed, brace_key on pads, ship main's… | no closing entry | A-ACCESS-02 A-ACCESS-04 |
+| CD-14 | Accessibility (cue captions, Hit pause wired or removed, brace_key on pads, ship main's… | closed (has a commit or record) | A-ACCESS-02 A-ACCESS-04 |
 | CD-15 | Pose and look rules move to a creative rulebook | closed (has a commit or record) | none |
 | CD-16 | Close the stale rows; commit RL-247 or remove citations to it; RL-248 to 255 back in the… | closed (has a commit or record) | none |
 | CD-17 | Correct the overstated records | closed (has a commit or record) | none |
@@ -323,4 +323,4 @@ From the corrective plan: none. Every item without a closing entry, or with an o
 
 **From QA's bug list** (qa/known-bugs.md; the register's row A-QA-03 says it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09, so it is not the whole bug list). Entries: KB-001 to KB-006 (the pinned prototype, open as coded, no release blocked) and GB-001 to GB-009. Not closed: GB-003 camera jolt on a knock-away (with Camera), GB-004 a design call, GB-005 mountain tumbles (with World), GB-007 rocks round a fast fighter (not reproduced), GB-009 the blaster's balance. Fixed but not re-verified in play: GB-002, GB-006. None has a register row; they are listed apart until QA's rows A-QA-03 and A-QA-07 re-read the list against the played build.
 
-**From the parked folders** (docs/*/pending, file counts read 2026-12-06): accessibility 7, animation 48, architecture 45, art 6, audio 81, camera 358, combat 165, controls 57, design 5, director 223, marketing 1, narrative 20, net 0, perf 0, qa 10, rendering 160, sim 172, tools 231, ui 40, vfx 78, world 74 (1781 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
+**From the parked folders** (docs/*/pending, file counts read 2026-12-06): accessibility 7, animation 53, architecture 45, art 6, audio 93, camera 362, combat 165, controls 57, design 2, director 225, legal 0, marketing 1, narrative 20, net 0, perf 8, qa 10, rendering 166, sim 182, tools 237, ui 53, vfx 85, world 82 (1859 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
