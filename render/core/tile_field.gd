@@ -605,7 +605,7 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 		# The store's marks less the bowls the vertex stage draws (A1 clipping; WorldStore.parts' fourth): grooves and lips, and with the crater
 		# flatten on the level floor's lift, through World's one formula, float64 throughout. (Nothing else is in the sum and not the bowls yet.)
 		var pp: PackedFloat64Array = WorldStore.parts(_S, dp[0], dp[1], dp[2])
-		h += WorldStore.combine(pp[0], pp[1], pp[2]) - pp[3]
+		h += WorldStore.combine(pp[0], pp[1], pp[2], pp[4]) - pp[3]
 	if _job_recs and _job_wet and (place_w < 0.5 or _has_pads):   # with World's lots a place's ground is in the records and recordWater reads it: no band to keep the water out of (it hid every lake near a town)
 		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h)
 	if place_w > 0.5:
@@ -934,7 +934,7 @@ func _crater_slice() -> void:
 		var cd: Vector3 = dir_at(float(e[2]), float(e[3]), _S.frame0 if field_world else null)
 		var pp: PackedFloat64Array = WorldStore.parts(_S, cd.x, cd.y, cd.z)
 		var lift: float = pp[0] - pp[3]   # the level floor's (0 with the flatten off)
-		var gone: bool = ground.offset_at(_S, i, xw, float(e[3])) + WorldStore.combine(pp[0], pp[1], pp[2]) - lift < -6.0 * RenderLook.WS
+		var gone: bool = ground.offset_at(_S, i, xw, float(e[3])) + WorldStore.combine(pp[0], pp[1], pp[2], pp[4]) - lift < -6.0 * RenderLook.WS
 		if not gone and flat and lift != 0.0:
 			var fh: float = height_at(cd)
 			gone = fh < WorldWater.SHORE_WET or (field_world and WorldField.recordWater(_S, cd.x, cd.y, cd.z, fh) > 0.0)
