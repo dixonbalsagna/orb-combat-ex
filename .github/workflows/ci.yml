@@ -373,6 +373,8 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/kick_check.gd'
       - name: Gravity well check (sizes, zones, every arm of the draw, the switch; two runs, a rollback and a replay with the well on)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/well_check.gd'
+      - name: Brink act beat (entering the brink raises the act to its top, announced; off, the beats alone; the brink plays in act 4 in computer matches at Medium; about 2 min)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/brink_act_check.gd'
       - name: Replays across processes (each level's replay plays in a fresh process, whatever the recording process ran first)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/replay_xproc_check.gd'
       - name: Replays across processes, negative control (four deliberate breaks must be caught)

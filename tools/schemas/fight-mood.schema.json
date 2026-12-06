@@ -382,6 +382,16 @@
         "formSteps": {
           "type": "boolean",
           "description": "Q10: when true the act is 1 + the larger of (form steps, wound beats) + the every beats; when false it is 1 + every beat."
+        },
+        "toTop": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "Beats that raise the act to its top (act.max), once a match: brink, entering the brink (Game Design, rulings-2026-12-03 and -04 item 2, the raise only). Empty or left out: none.",
+          "items": {
+            "enum": [
+              "brink"
+            ]
+          }
         }
       },
       "additionalProperties": false,
