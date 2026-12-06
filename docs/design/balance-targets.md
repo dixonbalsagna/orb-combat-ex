@@ -253,7 +253,7 @@ Measured with the fixed-stance probe in `stance-matrix.md` §6. It uses two iden
   - The pursuit slip rate is **35 to 65%** (today 50%, QA §7).
   - The beam escape rate against ESCAPE is **20 to 50%** (today 28%, QA §7).
 - **Parries:** 5 to 15 per 100 melee exchanges (today 9.1, QA §8).
-- **Chains:** 15 to 35 per 100 melee exchanges (today 23.8, QA §8).
+- **Chains:** retired 2026-12-06 (was 15 to 35 per 100 melee exchanges, today 23.8, QA §8; the agency pass made it 10 to 30). Brawls now carry the melee and open no chain windows. The chain rows are in `rulings-2026-12-05.md`, "R1 and R2a, re-cut".
 - **Not a dominance test:** time spent per stance by winners and losers (QA §9), because the AI picks its stance from HP (`index.html:L815`).
 
 ## 8. Story beats (per game-scale match, 1v1)
@@ -269,7 +269,7 @@ Measured with the fixed-stance probe in `stance-matrix.md` §6. It uses two iden
 | Lead changes: which fighter has more region stages lost flips | Median at least 2 | Not measured |
 | Signatures fired | 2 to 5 per match, median 3: the 120 s cooldown (§13), plus the last stand's free signature (`spec-wounds.md` §1b). It was 2 to 4 | Not measured at G0 |
 | Beam clashes | **Re-based at G0:** 30 to 60% of signatures fired end in a CLASH. The old 2 to 8 per match predates the cooldown | 10.2 per match at G0, with no cooldown in the sim |
-| Chains | 15 to 35 per 100 melee exchanges | 23.8 |
+| Chains | Retired 2026-12-06 (was 15 to 35 per 100 melee exchanges): see `rulings-2026-12-05.md`, "R1 and R2a, re-cut" | 23.8 |
 
 ## 9. The prototype's balance gap (the KAI gap)
 
