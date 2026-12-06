@@ -1,0 +1,28 @@
+entry | full tree (vs main) | P1 brink-act | P2 crater-flatten-rest | P3 brawl-end-cue | P4b medium-perfect 0.35 | P5 L4 260
+cripple | moves | - | - | - | - | moves
+fightHash | moves | moves | - | - | - | -
+intro | moves | - | - | - | - | moves
+introComposed | moves | - | - | - | moves | moves
+wounds | moves | - | - | - | - | moves
+rosterHash | moves | - | - | - | - | moves
+matches[0] default seed 1 {"world": "arena"} | tick 120 | - | - | - | tick 1320 | tick 120
+matches[1] swap seed 1 (the planet) | tick 120 | tick 16800 | tick 17040 | - | tick 2520 | tick 120
+matches[2] mirror-villain seed 1 (the planet) | tick 120 | tick 14280 | - | - | tick 1320 | tick 120
+matches[3] mirror-hero seed 1 (the planet) | tick 360 | - | - | - | tick 1560 | tick 360
+matches[4] default-flip seed 2 (the planet) | tick 120 | tick 16800 | - | - | tick 120 | tick 120
+matches[5] swap-flip seed 2 (the planet) | tick 120 | - | - | - | tick 120 | tick 120
+matches[6] mirror-villain-flip seed 2 (the planet) | tick 120 | tick 16680 | - | - | tick 120 | tick 120
+matches[7] mirror-hero-flip seed 2 (the planet) | tick 120 | tick 17040 | - | - | tick 120 | tick 120
+matches[8] default seed 11 {"world": "arena"} | tick 120 (ticks 17500 -> 22856) | tick 14040 | - | - | tick 840 (ends 29390) | tick 120 (ends 25602)
+replays[0] seed 11 | tick 120 | - | - | - | - | tick 120
+replays[1] seed 12 | tick 120 | - | - | - | - | tick 120
+planet match seed 4 | tick 480 | - | - | - | tick 1320 | tick 480
+
+entries the full tree moves: 18
+moved by the full tree and by no piece alone: none
+moved by a piece alone and not by the full tree: none
+P1 brink-act: moves 7 alone; only it: fightHash
+P2 crater-flatten-rest: moves 1 alone; only it: none
+P3 brawl-end-cue: moves 0 alone; only it: none
+P4b medium-perfect 0.35: moves 11 alone; only it: none
+P5 L4 260: moves 17 alone; only it: cripple, intro, wounds, rosterHash, replays[0] seed 11, replays[1] seed 12

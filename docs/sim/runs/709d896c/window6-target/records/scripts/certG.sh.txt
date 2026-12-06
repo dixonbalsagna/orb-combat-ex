@@ -1,0 +1,24 @@
+#!/bin/sh
+# certG.sh <scratchpad>: window 6's golden on the final tree (cold, then warm in the same data folder), its moves against main's, the target in place, parity through gate.mjs,
+# Rendering's 15, then World's checks (shard 1/2). Below normal, the tree's own godot-run.sh, NEW data folders (the warm run reuses the cold run's, as the recipe asks).
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?}"; W="$NS/w6"; O="$W/certout"; DD="$W/data"; mkdir -p "$O"
+cd "$W/cert" || exit 1
+case "$(pwd -P)" in */scratchpad/w6/cert) ;; *) echo refusing; exit 1 ;; esac
+cp sim/core/test/golden.json "$O/golden_main.json"; echo "main's golden: sha256 $(sha256sum < "$O/golden_main.json" | cut -c1-64)"
+ORB_RUN_DATA="$DD/cert_imp" timeout 1500 bash tools/godot-run.sh --headless --path . --import > "$O/import.txt" 2>&1; echo "import: exit $?"
+s=$(date +%s); ORB_RUN_DATA="$DD/cert_gold" timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden_cold.txt" 2>&1; echo "golden cold: exit $? in $(( $(date +%s) - s )) s; errors $(grep -c 'SCRIPT ERROR' "$O/golden_cold.txt"); $(grep 'wrote res://' "$O/golden_cold.txt" | cut -c1-160)"
+cp sim/core/test/golden.json "$O/golden_cold.json"
+s=$(date +%s); ORB_RUN_DATA="$DD/cert_gold" timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden_warm.txt" 2>&1; echo "golden warm: exit $? in $(( $(date +%s) - s )) s"
+cp sim/core/test/golden.json "$O/golden_warm.json"
+cmp -s "$O/golden_cold.json" "$O/golden_warm.json" && echo "  cold then warm: ONE file, sha256 $(sha256sum < "$O/golden_cold.json" | cut -c1-64)" || echo "  cold then warm: the files DIFFER"
+python -I "$NS/kick/golden_moves.py" "$O/golden_main.json" "$O/golden_cold.json" > "$O/moves_vs_main.txt" 2>&1; head -20 "$O/moves_vs_main.txt" | cut -c1-200
+cp "$O/golden_cold.json" sim/core/test/golden.json
+s=$(date +%s); ORB_RUN_DATA="$DD/cert_parity" node tools/gate.mjs -- bash tools/godot-run.sh --path . --script res://sim/core/tools/parity.gd > "$O/parity.txt" 2>&1
+echo "parity: exit $? in $(( $(date +%s) - s )) s; ok rows $(grep -c '^ok' "$O/parity.txt"), FAIL $(grep -c '^FAIL' "$O/parity.txt"); $(grep 'golden check' "$O/parity.txt" | tail -1 | cut -c1-120)"
+grep -n "^FAIL" "$O/parity.txt" | head -6 | cut -c1-220
+ORB_RUN_DATA="$DD/cert_render" sh "$W/rgates2.sh" "$W/cert" "$O/render15" > "$O/render15.log" 2>&1
+echo "render15: $(grep -c 'exit 0' "$O/render15.log") of 15 exit 0"; grep -v "exit 0" "$O/render15.log" | grep -v "render gates done" | head -8 | cut -c1-200
+sh "$W/wc.sh" "$NS" 1/2
+echo "certG done"

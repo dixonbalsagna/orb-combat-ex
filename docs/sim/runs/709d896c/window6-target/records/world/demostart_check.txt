@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    the default start is START_X (89600) and the gap as before
+  ok    a crossing lies within 200 units of the pair's middle (x 50101, crossing [50100.888671875, 0.0, 0.0])
+  ok    the gap between them is START_GAP (900)
+  nearest building edge to the pair's middle: 191 units
+  ran 3600 ticks, ko false, tick 3600
+  buildings gone after 3600 ticks: 0 of 118
+  ok    no NaN in a fighter's position
+  ok    no NaN in a fighter's position
+DEMOSTART: 0 check(s) failed
+gate: bash --script res://sim/world/tools/demostart_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/demostart_check.gd: the verdict line reports no failures

@@ -1,0 +1,12 @@
+#!/bin/sh
+# certN.sh <scratchpad>: Netcode's rollback and desync checks on the final tree (cert2), then World's checks shard 2/2 (on cert, after certG's golden runs). Below normal, NEW data folders.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?}"; W="$NS/w6"; O="$W/certout"; DD="$W/data"; mkdir -p "$O"
+cd "$W/cert2" || exit 1
+case "$(pwd -P)" in */scratchpad/w6/cert2) ;; *) echo refusing; exit 1 ;; esac
+ORB_RUN_DATA="$DD/cert2_imp" timeout 1500 bash tools/godot-run.sh --headless --path . --import > "$O/import2.txt" 2>&1; echo "import cert2: exit $?"
+s=$(date +%s); ORB_RUN_DATA="$DD/cert2_rollback" timeout 7200 bash tools/godot-run.sh --headless --path . --script res://net/tools/rollback_check.gd > "$O/rollback.txt" 2>&1; echo "rollback: exit $? in $(( $(date +%s) - s )) s; $(grep '^PASS\|^FAIL' "$O/rollback.txt" | tail -1 | cut -c1-120)"
+s=$(date +%s); ORB_RUN_DATA="$DD/cert2_desync" timeout 7200 bash tools/godot-run.sh --headless --path . --script res://net/tools/desync_check.gd > "$O/desync.txt" 2>&1; echo "desync: exit $? in $(( $(date +%s) - s )) s; $(grep '^PASS\|^FAIL' "$O/desync.txt" | tail -1 | cut -c1-120)"
+sh "$W/wc.sh" "$NS" 2/2
+echo "certN done"

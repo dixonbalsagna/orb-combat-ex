@@ -1,0 +1,172 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Orb Combat EX desync check   Godot 4.7.2-stable (official)   setup default   900 ticks   checkpoint every 60   delay 2
+  ok   coverage: 56 of 56 fighter fields SimHash reads move the digest
+seed 1  straight: 15 checkpoints, digest 2438 us mean, SimHash.stateHash 24996 us
+  ok   clean   lan     checkpoints matched  14  rollbacks    0  
+  ok   clean   p40     checkpoints matched  14  rollbacks    0  
+  ok   clean   p80j    checkpoints matched  14  rollbacks  521  
+  ok   clean   p120    checkpoints matched  14  rollbacks  547  
+  ok   clean   p160    checkpoints matched  14  rollbacks  543  
+  ok   clean   p200    checkpoints matched  14  rollbacks  510  
+  ok   clean   p200c   checkpoints matched  14  rollbacks  686  
+  ok   clean   asym    checkpoints matched  14  rollbacks  333  
+  ok   clean   far     checkpoints matched  14  rollbacks  485  
+  ok   rng         lan     desync at 360 (agreed to 300): first field S.rng.a (2993414456 vs 2993414457), 3 field(s) listed
+  ok   rng         p40     desync at 360 (agreed to 300): first field S.rng.a (2993414456 vs 2993414457), 3 field(s) listed
+  ok   rng         p80j    desync at 360 (agreed to 300): first field S.rng.a (2993414456 vs 2993414457), 3 field(s) listed
+  ok   rng         p120    desync at 360 (agreed to 300): first field S.rng.a (2993414456 vs 2993414457), 3 field(s) listed
+  ok   rng         p160    desync at 360 (agreed to 300): first field S.rng.a (2993414456 vs 2993414457), 3 field(s) listed
+  ok   rng         p200    desync at 360 (agreed to 300): first field S.rng.a (2993414456 vs 2993414457), 3 field(s) listed
+  ok   rng         p200c   desync at 360 (agreed to 300): first field S.rng.a (2993414456 vs 2993414457), 3 field(s) listed
+  ok   rng         asym    desync at 360 (agreed to 300): first field S.rng.a (2993414456 vs 2993414457), 3 field(s) listed
+  ok   rng         far     desync at 360 (agreed to 300): first field S.rng.a (2993414456 vs 2993414457), 3 field(s) listed
+  ok   building_hp lan     desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp p40     desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp p80j    desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp p120    desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp p160    desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp p200    desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp p200c   desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp asym    desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp far     desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_marks lan     desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks p40     desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks p80j    desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks p120    desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks p160    desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks p200    desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks p200c   desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks asym    desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks far     desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_fdmg lan     desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg p40     desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg p80j    desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg p120    desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg p160    desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg p200    desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg p200c   desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg asym    desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg far     desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   terrain     lan     desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     p40     desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     p80j    desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     p120    desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     p160    desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     p200    desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     p200c   desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     asym    desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     far     desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   mood        lan     desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        p40     desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        p80j    desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        p120    desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        p160    desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        p200    desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        p200c   desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        asym    desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        far     desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   director    lan     desync at 360 (agreed to 300): first field S.T (5.43333333333332 (bits 4015bbbbbbbbbbac) vs 5.44999999999999 (bits 4015ccccccccccbd)), 8 field(s) listed
+  ok   director    p40     desync at 360 (agreed to 300): first field S.T (5.43333333333332 (bits 4015bbbbbbbbbbac) vs 5.44999999999999 (bits 4015ccccccccccbd)), 8 field(s) listed
+  ok   director    p80j    desync at 360 (agreed to 300): first field S.T (5.43333333333332 (bits 4015bbbbbbbbbbac) vs 5.44999999999999 (bits 4015ccccccccccbd)), 8 field(s) listed
+  ok   director    p120    desync at 360 (agreed to 300): first field S.T (5.43333333333332 (bits 4015bbbbbbbbbbac) vs 5.44999999999999 (bits 4015ccccccccccbd)), 8 field(s) listed
+  ok   director    p160    desync at 360 (agreed to 300): first field S.T (5.43333333333332 (bits 4015bbbbbbbbbbac) vs 5.44999999999999 (bits 4015ccccccccccbd)), 8 field(s) listed
+  ok   director    p200    desync at 360 (agreed to 300): first field S.T (5.43333333333332 (bits 4015bbbbbbbbbbac) vs 5.44999999999999 (bits 4015ccccccccccbd)), 8 field(s) listed
+  ok   director    p200c   desync at 360 (agreed to 300): first field S.T (5.43333333333332 (bits 4015bbbbbbbbbbac) vs 5.44999999999999 (bits 4015ccccccccccbd)), 8 field(s) listed
+  ok   director    asym    desync at 360 (agreed to 300): first field S.T (5.43333333333332 (bits 4015bbbbbbbbbbac) vs 5.44999999999999 (bits 4015ccccccccccbd)), 8 field(s) listed
+  ok   director    far     desync at 360 (agreed to 300): first field S.T (5.43333333333332 (bits 4015bbbbbbbbbbac) vs 5.44999999999999 (bits 4015ccccccccccbd)), 8 field(s) listed
+  ok   fighter_hp  lan     desync at 360 (agreed to 300): first field S.fighters[1].hp (1555.86488359089 (bits 40984f75a40b46f1) vs 1556.86488359089 (bits 40985375a40b46f1)), 1 field(s) listed
+  ok   fighter_hp  p40     desync at 360 (agreed to 300): first field S.fighters[1].hp (1555.86488359089 (bits 40984f75a40b46f1) vs 1556.86488359089 (bits 40985375a40b46f1)), 1 field(s) listed
+  ok   fighter_hp  p80j    desync at 360 (agreed to 300): first field S.fighters[1].hp (1555.86488359089 (bits 40984f75a40b46f1) vs 1556.86488359089 (bits 40985375a40b46f1)), 1 field(s) listed
+  ok   fighter_hp  p120    desync at 360 (agreed to 300): first field S.fighters[1].hp (1555.86488359089 (bits 40984f75a40b46f1) vs 1556.86488359089 (bits 40985375a40b46f1)), 1 field(s) listed
+  ok   fighter_hp  p160    desync at 360 (agreed to 300): first field S.fighters[1].hp (1555.86488359089 (bits 40984f75a40b46f1) vs 1556.86488359089 (bits 40985375a40b46f1)), 1 field(s) listed
+  ok   fighter_hp  p200    desync at 360 (agreed to 300): first field S.fighters[1].hp (1555.86488359089 (bits 40984f75a40b46f1) vs 1556.86488359089 (bits 40985375a40b46f1)), 1 field(s) listed
+  ok   fighter_hp  p200c   desync at 360 (agreed to 300): first field S.fighters[1].hp (1555.86488359089 (bits 40984f75a40b46f1) vs 1556.86488359089 (bits 40985375a40b46f1)), 1 field(s) listed
+  ok   fighter_hp  asym    desync at 360 (agreed to 300): first field S.fighters[1].hp (1555.86488359089 (bits 40984f75a40b46f1) vs 1556.86488359089 (bits 40985375a40b46f1)), 1 field(s) listed
+  ok   fighter_hp  far     desync at 360 (agreed to 300): first field S.fighters[1].hp (1555.86488359089 (bits 40984f75a40b46f1) vs 1556.86488359089 (bits 40985375a40b46f1)), 1 field(s) listed
+seed 2  straight: 15 checkpoints, digest 2249 us mean, SimHash.stateHash 24643 us
+  ok   clean   lan     checkpoints matched  14  rollbacks    0  
+  ok   clean   p40     checkpoints matched  14  rollbacks    0  
+  ok   clean   p80j    checkpoints matched  14  rollbacks  561  
+  ok   clean   p120    checkpoints matched  14  rollbacks  614  
+  ok   clean   p160    checkpoints matched  14  rollbacks  594  
+  ok   clean   p200    checkpoints matched  14  rollbacks  556  
+  ok   clean   p200c   checkpoints matched  14  rollbacks  760  
+  ok   clean   asym    checkpoints matched  14  rollbacks  367  
+  ok   clean   far     checkpoints matched  14  rollbacks  525  
+  ok   rng         lan     desync at 360 (agreed to 300): first field S.rng.a (3689191324 vs 3689191325), 5 field(s) listed
+  ok   rng         p40     desync at 360 (agreed to 300): first field S.rng.a (3689191324 vs 3689191325), 5 field(s) listed
+  ok   rng         p80j    desync at 360 (agreed to 300): first field S.rng.a (3689191324 vs 3689191325), 5 field(s) listed
+  ok   rng         p120    desync at 360 (agreed to 300): first field S.rng.a (3689191324 vs 3689191325), 5 field(s) listed
+  ok   rng         p160    desync at 360 (agreed to 300): first field S.rng.a (3689191324 vs 3689191325), 5 field(s) listed
+  ok   rng         p200    desync at 360 (agreed to 300): first field S.rng.a (3689191324 vs 3689191325), 5 field(s) listed
+  ok   rng         p200c   desync at 360 (agreed to 300): first field S.rng.a (3689191324 vs 3689191325), 5 field(s) listed
+  ok   rng         asym    desync at 360 (agreed to 300): first field S.rng.a (3689191324 vs 3689191325), 5 field(s) listed
+  ok   rng         far     desync at 360 (agreed to 300): first field S.rng.a (3689191324 vs 3689191325), 5 field(s) listed
+  ok   building_hp lan     desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp p40     desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp p80j    desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp p120    desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp p160    desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp p200    desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp p200c   desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp asym    desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_hp far     desync at 360 (agreed to 300): first field S.bHp[0] (143.673060158297 (bits 4061f589b5750401) vs 144.673060158297 (bits 40621589b5750401)), 1 field(s) listed
+  ok   building_marks lan     desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks p40     desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks p80j    desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks p120    desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks p160    desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks p200    desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks p200c   desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks asym    desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_marks far     desync at 360 (agreed to 300): first field S.bMarks[0] (1 vs 0), 1 field(s) listed
+  ok   building_fdmg lan     desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg p40     desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg p80j    desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg p120    desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg p160    desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg p200    desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg p200c   desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg asym    desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   building_fdmg far     desync at 360 (agreed to 300): first field S.bFdmg[0].size() (3 vs 0), 1 field(s) listed
+  ok   terrain     lan     desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     p40     desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     p80j    desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     p120    desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     p160    desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     p200    desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     p200c   desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     asym    desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   terrain     far     desync at 360 (agreed to 300): first field S.deform[1600] (0.0010000000475 (bits 3f50624de0000000) vs 0.0), 1 field(s) listed
+  ok   mood        lan     desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        p40     desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        p80j    desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        p120    desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        p160    desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        p200    desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        p200c   desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        asym    desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   mood        far     desync at 360 (agreed to 300): first field S.mood.casGiven (1 vs 0), 1 field(s) listed
+  ok   director    lan     desync at 360 (agreed to 300): first field S.T (5.13333333333332 vs 5.14999999999999 (bits 401499999999998b)), 8 field(s) listed
+  ok   director    p40     desync at 360 (agreed to 300): first field S.T (5.13333333333332 vs 5.14999999999999 (bits 401499999999998b)), 8 field(s) listed
+  ok   director    p80j    desync at 360 (agreed to 300): first field S.T (5.13333333333332 vs 5.14999999999999 (bits 401499999999998b)), 8 field(s) listed
+  ok   director    p120    desync at 360 (agreed to 300): first field S.T (5.13333333333332 vs 5.14999999999999 (bits 401499999999998b)), 8 field(s) listed
+  ok   director    p160    desync at 360 (agreed to 300): first field S.T (5.13333333333332 vs 5.14999999999999 (bits 401499999999998b)), 8 field(s) listed
+  ok   director    p200    desync at 360 (agreed to 300): first field S.T (5.13333333333332 vs 5.14999999999999 (bits 401499999999998b)), 8 field(s) listed
+  ok   director    p200c   desync at 360 (agreed to 300): first field S.T (5.13333333333332 vs 5.14999999999999 (bits 401499999999998b)), 8 field(s) listed
+  ok   director    asym    desync at 360 (agreed to 300): first field S.T (5.13333333333332 vs 5.14999999999999 (bits 401499999999998b)), 8 field(s) listed
+  ok   director    far     desync at 360 (agreed to 300): first field S.T (5.13333333333332 vs 5.14999999999999 (bits 401499999999998b)), 8 field(s) listed
+  ok   fighter_hp  lan     desync at 360 (agreed to 300): first field S.fighters[1].hp (1395.87198700522 (bits 4095cf7cea2957c0) vs 1396.87198700522 (bits 4095d37cea2957c0)), 1 field(s) listed
+  ok   fighter_hp  p40     desync at 360 (agreed to 300): first field S.fighters[1].hp (1395.87198700522 (bits 4095cf7cea2957c0) vs 1396.87198700522 (bits 4095d37cea2957c0)), 1 field(s) listed
+  ok   fighter_hp  p80j    desync at 360 (agreed to 300): first field S.fighters[1].hp (1395.87198700522 (bits 4095cf7cea2957c0) vs 1396.87198700522 (bits 4095d37cea2957c0)), 1 field(s) listed
+  ok   fighter_hp  p120    desync at 360 (agreed to 300): first field S.fighters[1].hp (1395.87198700522 (bits 4095cf7cea2957c0) vs 1396.87198700522 (bits 4095d37cea2957c0)), 1 field(s) listed
+  ok   fighter_hp  p160    desync at 360 (agreed to 300): first field S.fighters[1].hp (1395.87198700522 (bits 4095cf7cea2957c0) vs 1396.87198700522 (bits 4095d37cea2957c0)), 1 field(s) listed
+  ok   fighter_hp  p200    desync at 360 (agreed to 300): first field S.fighters[1].hp (1395.87198700522 (bits 4095cf7cea2957c0) vs 1396.87198700522 (bits 4095d37cea2957c0)), 1 field(s) listed
+  ok   fighter_hp  p200c   desync at 360 (agreed to 300): first field S.fighters[1].hp (1395.87198700522 (bits 4095cf7cea2957c0) vs 1396.87198700522 (bits 4095d37cea2957c0)), 1 field(s) listed
+  ok   fighter_hp  asym    desync at 360 (agreed to 300): first field S.fighters[1].hp (1395.87198700522 (bits 4095cf7cea2957c0) vs 1396.87198700522 (bits 4095d37cea2957c0)), 1 field(s) listed
+  ok   fighter_hp  far     desync at 360 (agreed to 300): first field S.fighters[1].hp (1395.87198700522 (bits 4095cf7cea2957c0) vs 1396.87198700522 (bits 4095d37cea2957c0)), 1 field(s) listed
+objects alive before 1753, after 1754
+PASS  162 runs, 252 checkpoints matched, 0 failure(s)
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

@@ -1,0 +1,17 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+--- bystanders on the world players get (the data as shipped, no pin)
+      the match: generation 3, 3423 buildings, 1799 people alive
+  seed 7: 16 structures lost, villain menace 0.0 power 11.9, mass lost 16 of 12779
+  seed 8: 16 structures lost, villain menace 0.0 power 6.3, mass lost 30 of 12779
+BYSTANDERS (the world players get (the data as shipped, no pin)): 144.0 people ran in the scatter runs, none died
+--- bystanders on the older world (WorldPin.shipped(true))
+      the match: generation 3, 250 buildings, 1799 people alive
+  seed 7: 16 structures lost, villain menace 0.0 power 12.1, mass lost 16 of 850
+  seed 8: 16 structures lost, villain menace 0.0 power 10.5, mass lost 20 of 850
+BYSTANDERS (the older world (WorldPin.shipped(true))): 144.0 people ran in the scatter runs, none died
+BYSTANDERS: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/bystanders_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/bystanders_check.gd: the verdict line reports no failures

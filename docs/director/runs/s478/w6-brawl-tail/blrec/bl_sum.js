@@ -1,0 +1,25 @@
+// node bl_sum.js <dir> <label=tree> ...   Brawl lengths from the probe's rec.brawl.byWhy ([live ticks, why]), default + swap seatings.
+const fs = require('fs');
+const dir = process.argv[2];
+const sets = process.argv.slice(3).map(x => { const [label, tree] = x.split('='); const R = ['default', 'swap'].flatMap(a => { const f = `${dir}/${tree}_${a}.json`; return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).map(r => ({ ...r, seat: a })) : []; }); return { label, R }; });
+const q = (a, p) => { if (!a.length) return NaN; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * (s.length - 1) + 0.5))]; };
+const sec = t => (t / 60).toFixed(1);
+const isFin = w => w === 'finisher' || /^\(none:finisher\)/.test(w);
+const rows = [];
+const row = (name, f) => rows.push([name, ...sets.map(s => f(s.R))]);
+const all = R => R.flatMap(r => r.brawl.byWhy.map(([t, w]) => ({ t, w, seed: r.seed, seat: r.seat })));
+row('matches (default + swap)', R => `${R.filter(r => r.seat === 'default').length} + ${R.filter(r => r.seat === 'swap').length}`);
+row('timed out / wall capped', R => R.filter(r => r.timeout).length + ' / ' + R.filter(r => r.wallCapped).length);
+row('match length median, s', R => q(R.map(r => r.koAt), 0.5).toFixed(0));
+row('brawls (all, with or without a cue)', R => all(R).length);
+row('  of them with no brawl_end cue', R => all(R).filter(b => b.w.startsWith('(')).length);
+row('brawl length p50 / p90 / p99 / max, s (all)', R => { const l = all(R).map(b => b.t); return `${sec(q(l, .5))} / ${sec(q(l, .9))} / ${sec(q(l, .99))} / ${sec(Math.max(...l))}`; });
+row('the same without finisher-ended brawls (main\'s cue count), s', R => { const l = all(R).filter(b => !isFin(b.w)).map(b => b.t); return `${sec(q(l, .5))} / ${sec(q(l, .9))} / ${sec(q(l, .99))} / ${sec(Math.max(...l))}`; });
+row('brawl mean, s (all)', R => { const l = all(R).map(b => b.t); return sec(l.reduce((a, b) => a + b, 0) / l.length); });
+row('brawls over 30 s / over 45 s', R => { const l = all(R); return `${l.filter(b => b.t > 1800).length} / ${l.filter(b => b.t > 2700).length}`; });
+row('finisher-ended brawls: n, p50, max s', R => { const l = all(R).filter(b => isFin(b.w)).map(b => b.t); return l.length ? `${l.length}, ${sec(q(l, .5))}, ${sec(Math.max(...l))}` : '0'; });
+row('how brawls over 30 s end', R => { const o = {}; for (const b of all(R).filter(b => b.t > 1800)) o[b.w] = (o[b.w] || 0) + 1; return Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || '-'; });
+row('the five longest (s, why, seed/seat)', R => all(R).sort((a, b) => b.t - a.t).slice(0, 5).map(b => `${sec(b.t)} ${b.w} ${b.seed}${b.seat[0]}`).join('; '));
+console.log('| | ' + sets.map(s => s.label).join(' | ') + ' |');
+console.log('| :--- |' + sets.map(() => ' ---: |').join(''));
+for (const r of rows) console.log('| ' + r.join(' | ') + ' |');

@@ -1,0 +1,38 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    sizes.json is clean as shipped ([])
+      the cap keys in the shipped data: off (this check turns them on in memory)
+  ok    tiny: no point of 20,000 is over 0.3 of the radius, in the surface (tallest 1698) or in the field with its detail (1670); the cap 1956, R 6519
+  ok    tiny: and the cap acts: without it the tallest is 6769 (1.04 R)
+  ok    tiny: the lines scale by the planet's tallest capped peak (1701, under the cap 1956; the 20,000 sampled points reach 1698) over 6,739: 0.2524
+  ok    tiny: the mountain line (808) and the highland line (581) are the same share of the peak as on medium of its tallest relief (0.475 and 0.341), and under it
+  ok    tiny: the tallest ground reaches the mountain line: 100 of the 100 tallest points are mountain biome
+  ok    tiny: the tallest capped peak is as cold as medium's tallest relief (a fall of 1.1232 against 1.1232): the snow and the tree line reach the top
+  ok    tiny: the 100 tallest points keep their taper (82 distinct heights to half a unit, 198 from the lowest to the highest of them)
+  ok    tiny: no column of a gen 2 ring match with B plates is over the cap or held flat at it (tallest 1503, 0 at the cap; without the cap 5795, so the row sees the difference)
+  ok    tiny: no column of a gen 2 ring match on the fast path (no B plates) is over the cap or held flat at it (tallest 1504, 0 at the cap; without the cap 3457, so the row sees the difference)
+  ok    tiny: no column of a gen 3 ring match is over the cap or held flat at it (tallest 1502, 0 at the cap; without the cap 5786, so the row sees the difference)
+  ok    small: no point of 20,000 is over 0.3 of the radius, in the surface (tallest 3356) or in the field with its detail (3362); the cap 3911, R 13038
+  ok    small: and the cap acts: without it the tallest is 7087 (0.54 R)
+  ok    small: the lines scale by the planet's tallest capped peak (3357, under the cap 3911; the 20,000 sampled points reach 3356) over 6,739: 0.4981
+  ok    small: the mountain line (1594) and the highland line (1146) are the same share of the peak as on medium of its tallest relief (0.475 and 0.341), and under it
+  ok    small: the tallest ground reaches the mountain line: 100 of the 100 tallest points are mountain biome
+  ok    small: the tallest capped peak is as cold as medium's tallest relief (a fall of 1.1232 against 1.1232): the snow and the tree line reach the top
+  ok    small: the 100 tallest points keep their taper (93 distinct heights to half a unit, 447 from the lowest to the highest of them)
+  ok    small: no column of a gen 2 ring match with B plates is over the cap or held flat at it (tallest 3187, 0 at the cap; without the cap 6661, so the row sees the difference)
+  ok    small: no column of a gen 2 ring match on the fast path (no B plates) is over the cap or held flat at it (tallest 3121, 0 at the cap; without the cap 5228, so the row sees the difference)
+  ok    small: no column of a gen 3 ring match is over the cap or held flat at it (tallest 3184, 0 at the cap; without the cap 6643, so the row sees the difference)
+  ok    medium: no cap, and the heights are bit for bit what they are without the code (all 20,000 equal)
+  ok    big: no cap, and the heights are bit for bit what they are without the code (all 20,000 equal)
+  ok    huge: no cap, and the heights are bit for bit what they are without the code (all 20,000 equal)
+  ok    control (old lines): with the lines of medium unscaled, 0 of the 100 tallest points of tiny are mountain biome (its tallest ground is under the unscaled line), so the mountain row can fail
+  ok    control (the first scale, by the cap): the highest peak is only 0.977 colder than the sea level on tiny and 0.964 on small, against 1.123 for medium's tallest relief: no snow at the top, so the temperature row can fail
+  ok    tiny: the squeeze is monotone, its own under the knee, never over the cap (1956)
+  ok    small: the squeeze is monotone, its own under the knee, never over the cap (3911)
+  ok    tiny: the planet data key follows the cap (off, knee 0.7 and knee 0.6 are three keys), so a saved planet is a miss when the numbers change
+  ok    medium: the key is exactly what it was with the cap keys on in the data
+RELIEFCAP: 0 check(s) failed
+WARNING: 71 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/relief_cap_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/relief_cap_check.gd: the verdict line reports no failures

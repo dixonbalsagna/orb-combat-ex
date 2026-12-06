@@ -1,0 +1,3 @@
+att/base: exit 0 in 16 s; PINS {"handmade":"8c7d34c7c16e173d","planet11/2400":"7d768249f33d9a56","planet25/4800":"ecd5e2c6a00f98a4","planet3/1200":"8ad3358681769fa1","planet7/2400":"a259bd057d1067d0","turn":"n=1 b3e342af336c91a6"}
+att/piece1: exit 0 in 14 s; PINS {"handmade":"8c7d34c7c16e173d","planet11/2400":"7d768249f33d9a56","planet25/4800":"ecd5e2c6a00f98a4","planet3/1200":"8ad3358681769fa1","planet7/2400":"a259bd057d1067d0","turn":"n=1 b3e342af336c91a6"}
+att/piece2: exit 0 in 14 s; PINS {"handmade":"8c7d34c7c16e173d","planet11/2400":"7d768249f33d9a56","planet25/4800":"ecd5e2c6a00f98a4","planet3/1200":"8ad3358681769fa1","planet7/2400":"a259bd057d1067d0","turn":"n=1 b3e342af336c91a6"}

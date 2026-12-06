@@ -1,0 +1,3 @@
+lane A off medium default: exit 0 in 293 s; matches 12; errors 0
+lane A off medium swap: exit 0 in 295 s; matches 12; errors 0
+lane A on medium default: exit 0 in 315 s; matches 12; errors 0

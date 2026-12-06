@@ -1,0 +1,7 @@
+perfectMul 0.30 (Encounter's medium-perfect.patch), L4 260: seeds 1001 to 1012, both seatings, 24 a cell
+| cell | n | median s | p10 s | p90 s | shortest | longest | time cap | walled |
+| :-- | --: | --: | --: | --: | --: | --: | --: | --: |
+| medium off | 24 | 359 | 279 | 473 | 265 | 488 | 0 | 0 |
+| medium on | 24 | 362 | 261 | 415 | 240 | 456 | 0 | 0 |
+| hard off | 24 | 462 | 398 | 547 | 341 | 593 | 0 | 0 |
+| hard on | 24 | 477 | 427 | 583 | 341 | 619 | 0 | 0 |

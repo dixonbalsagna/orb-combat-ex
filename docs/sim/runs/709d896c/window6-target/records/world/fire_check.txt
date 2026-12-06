@@ -1,0 +1,20 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    fire.json is clean ([])
+  ok    fire.json ships with the fires off
+  ok    the hand-made world has 66 trees, the densest flammable stretch at x 75034
+  ok    forest burns (1), desert does not (0)
+  ok    with the fires off a blast fells 5 trees and nothing catches
+  ok    with the fires on 3 tree(s) just beyond the felled ring catch, all in the band and on flammable ground (the felled ones, inside it, are not burning)
+  ok    a fire harms nobody: the fighters' hp, the casualties and the structures lost are the same as with it off
+  ok    after 1080 ticks every fire is out: 3 tree(s) burnt (dead, burn 1) of the 3 lit at the blast, at most 3 burning at once
+  ok    no tree on unflammable ground burnt
+  ok    a burning forest is the same twice (3 burnt)
+  ok    a burning tree standing in water goes out and stands
+  ok    a fire in a dense stand spreads: one lit tree burns 40 of its 40 flammable neighbours (26 at the peak), then all is out
+  ok    with no fire lit, the fires on or off leave the same state
+  ok    a tick with fires burning costs 39 us (66 trees in the world)
+  ok    the fire follows the tree mode: area 3, burn 3, fell 0, snap 0, none 0 tree(s) catch
+FIRE: 0 check(s) failed
+gate: bash --script res://sim/world/tools/fire_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/fire_check.gd: the verdict line reports no failures

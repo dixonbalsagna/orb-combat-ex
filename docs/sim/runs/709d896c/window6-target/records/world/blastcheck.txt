@@ -1,0 +1,20 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+== blast: what a shot does where it ends ==
+  ok    the data loads ([])
+  ok    bolt tier 1 draws nothing from the rng
+  bolt on open ground (vertical hit) by tier:  t1 R 53 depth 12  t2 R 60 depth 13  t3 R 69 depth 15  t4 R 79 depth 17
+  ok    lob tier 1 draws nothing from the rng
+  lob on open ground (vertical hit) by tier:  t1 R 108 depth 24  t2 R 123 depth 27  t3 R 141 depth 31  t4 R 160 depth 35
+  ok    charged tier 1 draws nothing from the rng
+  charged on open ground (vertical hit) by tier:  t1 R 137 depth 30  t2 R 156 depth 34  t3 R 178 depth 39  t4 R 203 depth 45
+  ok    a glancing charged shot digs a shallower bowl than a vertical one (19 against 30 units)
+  at the foot of a 20-floor front-row tower, buildings levelled by kind and tier: bolt t1: levelled 0, the tower at 100% hp; bolt t4: levelled 0, the tower at 100% hp; lob t1: levelled 0, the tower at 100% hp; lob t4: levelled 0, the tower at 99% hp; charged t1: levelled 0, the tower at 100% hp; charged t4: levelled 0, the tower at 97% hp;
+  ok    a shot into water leaves a splash and no crater
+  cost: a bolt's end 985 us, 
+  a charged shot's end 392 us
+BLAST: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/blastcheck.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/blastcheck.gd: the verdict line reports no failures

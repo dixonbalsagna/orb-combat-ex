@@ -1,0 +1,18 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok   a beam sample is a scorch record
+  ok   with no frame the strip's groove and burn are written as ever
+  ok   the same sample again, five times, adds no record
+  ok   a sample 200 units on is a record
+  ok   the store reads the burn and the groove's target depth at the sample (0.80, -76.80)
+  ok   and the ground delta is the groove, never deeper however often it is crossed (-76.80)
+  ok   nothing beyond its half width
+  ok   with a frame the strip's groove is not dug, and the burn is still written
+  ok   after the turn the burn is under the new line where it was made (98 columns)
+  ok   the same beam makes the same store hash
+  ok   a gen 2 beam never touches the store
+FIELDSCORCH: 0 check(s) failed
+WARNING: 10 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/field_scorch_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/field_scorch_check.gd: the verdict line reports no failures

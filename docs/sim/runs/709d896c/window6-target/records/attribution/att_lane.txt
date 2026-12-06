@@ -1,0 +1,5 @@
+base golden: exit 0 in 219 s; errors 0; sha256 dccd3be88df3ac35
+piece1 golden: exit 0 in 217 s; errors 0; sha256 cc93b3b5c0c1cb1f
+piece2 golden: exit 0 in 212 s; errors 0; sha256 9d29254e26a437c7
+piece3 golden: exit 0 in 219 s; errors 0; sha256 dccd3be88df3ac35
+piece5 golden: exit 0 in 218 s; errors 0; sha256 21e637bfb916ad78

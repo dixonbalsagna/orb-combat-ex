@@ -1,0 +1,23 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    planet 7 small touch 3: 1025 buildings, 0 under water; 0 standing faces (worst 0); 3 lakes, 2790 wet points
+  ok    planet 7 medium touch 3: 3423 buildings, 0 under water; 0 standing faces (worst 0); 2 lakes, 2258 wet points
+  ok    planet 7 big touch 3: 7412 buildings, 0 under water; 0 standing faces (worst 0); 12 lakes, 29073 wet points
+  ok    planet 12 medium touch 3: 3240 buildings, 0 under water; 0 standing faces (worst 0); 3 lakes, 4414 wet points
+  ok    planet 12 big touch 3: 7602 buildings, 0 under water; 0 standing faces (worst 0); 4 lakes, 3285 wet points
+  ok    planet 3 small touch 3: 860 buildings, 0 under water; 0 standing faces (worst 0); 0 lakes, 0 wet points
+  ok    planet 3 medium touch 3: 3482 buildings, 0 under water; 0 standing faces (worst 0); 3 lakes, 1283 wet points
+  ok    planet 3 big touch 3: 7413 buildings, 0 under water; 0 standing faces (worst 0); 4 lakes, 3536 wet points
+  ok    planet 13 small touch 3: 1183 buildings, 0 under water; 0 standing faces (worst 0); 1 lakes, 1049 wet points
+  ok    planet 13 medium touch 3: 3352 buildings, 0 under water; 0 standing faces (worst 0); 4 lakes, 4652 wet points
+  ok    planet 13 big touch 3: 7097 buildings, 0 under water; 0 standing faces (worst 0); 3 lakes, 1342 wet points
+  ok    planet 17 small touch 3: 671 buildings, 0 under water; 0 standing faces (worst 0); 1 lakes, 546 wet points
+  ok    planet 17 medium touch 3: 3258 buildings, 0 under water; 0 standing faces (worst 0); 2 lakes, 8150 wet points
+  ok    planet 17 big touch 3: 7285 buildings, 0 under water; 0 standing faces (worst 0); 9 lakes, 21972 wet points
+  note  not played on the field, so no lake record to check (the strip): planet 12 small touch 3 (120 buildings)
+  ok    there are still lakes: 51 with water across the pool's planets and sizes, 84350 wet grid points (a lake per planet and 2,000 points per planet at the least)
+LAKEPOOL: 0 check(s) failed
+WARNING: 49 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/lake_pool_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/lake_pool_check.gd: the verdict line reports no failures

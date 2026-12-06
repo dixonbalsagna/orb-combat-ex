@@ -1,0 +1,4 @@
+cert: exit 0 in 14 s; PINS {"handmade":"4abd48c7c114a516","planet11/2400":"fbe50e494ca11bdd","planet25/4800":"ad4494c63b589a58","planet3/1200":"fd1a698687561fc7","planet7/2400":"a570ca85f1a54e7c","turn":"n=1 b3e342af336c91a6"}
+att/piece3: exit 0 in 14 s; PINS {"handmade":"8c7d34c7c16e173d","planet11/2400":"7d768249f33d9a56","planet25/4800":"ecd5e2c6a00f98a4","planet3/1200":"8ad3358681769fa1","planet7/2400":"a259bd057d1067d0","turn":"n=1 b3e342af336c91a6"}
+att/piece4b: exit 0 in 13 s; PINS {"handmade":"8c7d34c7c16e173d","planet11/2400":"7d768249f33d9a56","planet25/4800":"ecd5e2c6a00f98a4","planet3/1200":"8ad3358681769fa1","planet7/2400":"a259bd057d1067d0","turn":"n=1 b3e342af336c91a6"}
+att/piece5: exit 0 in 13 s; PINS {"handmade":"4abd48c7c114a516","planet11/2400":"fbe50e494ca11bdd","planet25/4800":"ad4494c63b589a58","planet3/1200":"fd1a698687561fc7","planet7/2400":"a570ca85f1a54e7c","turn":"n=1 b3e342af336c91a6"}

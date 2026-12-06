@@ -1,0 +1,2 @@
+lane B off hard default: exit 0 in 366 s; matches 12; errors 0
+lane B off hard swap: exit 0 in 357 s; matches 12; errors 0

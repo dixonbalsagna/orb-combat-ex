@@ -1,0 +1,33 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+== blockedAt ==
+  ok    open air 2 bh above the ground is clear
+  ok    half a body height above the ground is blocked (the margin)
+  ok    inside the ground is blocked
+  ok    just over 1 bh above the ground is clear
+  ok    inside a standing house is blocked
+  ok    half a body height off its wall is blocked (the margin)
+  ok    1.5 bh off its wall is clear
+  ok    2 bh above its roof is clear
+  ok    a house at 20% hit points is stage 3
+  ok    inside a shell (below its current height) is blocked
+  ok    within a body height over a shell's top is blocked
+  ok    at the old roof height above a shell (158 of 359) is clear
+  ok    the house is gone
+  ok    inside the footprint of a fallen house at its old mid height is clear
+  ok    on its rubble heap (ground) is blocked
+  ok    inside a whole tower is blocked
+  ok    the centre of one cleared floor is open for a margin of 0.4 floor (60 of 150 units)
+  ok    and for the full margin it is open only if the floor is 2 bh (floor 150, 2 bh 150)
+  ok    the middle of two cleared floors (300 units) is open for 1 bh
+  ok    a standing floor below is blocked
+  ok    a point in the cleared floors but against the wall is blocked
+  ok    400 points and their wrapped twins (x +- W) agree
+  ok    2 bh over the ground either side of the seam is clear
+  ok    no draw, no change, no event
+  cost: 27.0 us a probe in the city, 10.2 us over open ground; 24 probes 647 and 245 us
+BLOCK: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/blockcheck.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/blockcheck.gd: the verdict line reports no failures

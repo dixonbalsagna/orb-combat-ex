@@ -1,0 +1,21 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    plates-b.json is clean ([])
+  ok    land.json ships with b off
+  ok    the file's numbers are the class defaults (Research's PB)
+  ok    setB turns the switch on in this process
+  ok    a gen 1 planet's ground is the same bit for bit with the switch on
+  ok    seed 3: the plates (cells' plates, crust lift 0.035361, first centre, first hotspot) are Research's
+  ok    seed 3: 240 points of the ground agree with the JS (largest height difference 4.547473508864641e-13, volcanic 9.335150111689644e-18, 213 exactly equal, 68 percent land)
+  ok    seed 7: the plates (cells' plates, crust lift 0.023180, first centre, first hotspot) are Research's
+  ok    seed 7: 240 points of the ground agree with the JS (largest height difference 4.547473508864641e-13, volcanic 9.005654295207721e-18, 212 exactly equal, 50 percent land)
+  ok    seed 123456: the plates (cells' plates, crust lift 0.034213, first centre, first hotspot) are Research's
+  ok    seed 123456: 240 points of the ground agree with the JS (largest height difference 4.547473508864641e-13, volcanic 2.7755575615628914e-17, 214 exactly equal, 64 percent land)
+  ok    a fresh planet object of the same seed reads the same (a pure function of the seed)
+  ok    along 18 rings (3 seeds, 6 latitudes) the largest step between neighbouring columns is 484 units (column 4031); a ground read costs 51 us
+  ok    window 13: where B's volcanic score is over 0.55 on land (120 points on planet 7) the fine biome is volcanic (92), or too cold or a beach for it (28)
+B: 0 check(s) failed
+WARNING: 16 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/b_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/b_check.gd: the verdict line reports no failures

@@ -1,0 +1,18 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok   a new gen 3 state starts with an empty store
+  ok   a paved slide is a crack record and a trench record in the store
+  ok   and the strip's S.crack is written as ever (0.80)
+  ok   the store reads the crack's intensity on its path
+  ok   and nothing 120 units to the side of it
+  ok   and nothing past its end
+  ok   an unpaved slide adds no crack (it still cuts its trench)
+  ok   after the turn the crack is under the new line where it was made (4 columns, middle column 0.80)
+  ok   and the old line's columns no longer carry it in the air
+  ok   the same slides make the same store hash
+  ok   a gen 2 slide never touches the store
+FIELDCRACK: 0 check(s) failed
+WARNING: 10 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/field_crack_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/field_crack_check.gd: the verdict line reports no failures

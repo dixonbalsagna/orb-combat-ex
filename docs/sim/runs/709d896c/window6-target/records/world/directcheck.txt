@@ -1,0 +1,36 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+== shots meet buildings ==
+  house maxhp 127 floors 2 h 338 | tower maxhp 1603 floors 14 h 2137
+  bolt     to level the house by tier:  t1 34 (first shows at 11)  t2 17 (first shows at 6)  t3 9 (first shows at 3)  t4 6 (first shows at 2)
+  shard    to level the house by tier:  t1 34 (first shows at 11)  t2 17 (first shows at 6)  t3 9 (first shows at 3)  t4 6 (first shows at 2)
+  arc      to level the house by tier:  t1 10 (first shows at 4)  t2 5 (first shows at 2)  t3 3 (first shows at 1)  t4 2 (first shows at 1)
+  lob      to level the house by tier:  t1 5 (first shows at 2)  t2 3 (first shows at 1)  t3 2 (first shows at 1)  t4 1 (first shows at 1)
+  charged  to level the house by tier:  t1 3 (first shows at 1)  t2 2 (first shows at 1)  t3 1 (first shows at 1)  t4 1 (first shows at 1)
+  bolt     at 15% of a 14-floor tower, shots to level / floors standing after 10 shots:  t1 standing 14/14  (t1 stands after 60)  t4 standing 14/14  (t4 stands after 60)
+  bolt     at 50% of a 14-floor tower, shots to level / floors standing after 10 shots:  t1 standing 14/14  (t1 stands after 60)  t4 standing 14/14  (t4 stands after 60)
+  bolt     at 90% of a 14-floor tower, shots to level / floors standing after 10 shots:  t1 standing 14/14  (t1 stands after 60)  t4 standing 14/14  (t4 stands after 60)
+  charged  at 15% of a 14-floor tower, shots to level / floors standing after 10 shots:  t1 standing 14/14  (t1 stands after 60)  t4 standing 14/14  (t4 levelled at 13)
+  charged  at 50% of a 14-floor tower, shots to level / floors standing after 10 shots:  t1 standing 14/14  (t1 stands after 60)  (t4 stands after 60)
+  charged  at 90% of a 14-floor tower, shots to level / floors standing after 10 shots:  t1 standing 14/14  (t1 stands after 60)  (t4 stands after 60)
+  lob      at 15% of a 14-floor tower, shots to level / floors standing after 10 shots:  t1 standing 14/14  (t1 stands after 60)  t4 standing 14/14  (t4 levelled at 22)
+  lob      at 50% of a 14-floor tower, shots to level / floors standing after 10 shots:  t1 standing 14/14  (t1 stands after 60)  t4 standing 14/14  (t4 stands after 60)
+  lob      at 90% of a 14-floor tower, shots to level / floors standing after 10 shots:  t1 standing 14/14  (t1 stands after 60)  (t4 stands after 60)
+  ok    a charged shot flying over a house's roof does nothing to it
+  ok    and one at its wall does (hp 77 of 127, wear pool -1)
+  shot_end events: building building
+  tower (1603 hp), tier-1 bolts before the first shows: 134 (wear pool then -1)
+  burst   0 above the ground, crater by kind (tier 1):  bolt R53 d12 |  charged R137 d30 |  mine R139 d31 |
+  burst 150 above the ground, crater by kind (tier 1):  bolt R36 d8 |  charged R92 d20 |  mine R112 d25 |
+  burst 300 above the ground, crater by kind (tier 1):  bolt none |  charged none |  mine R75 d17 |
+  burst 450 above the ground, crater by kind (tier 1):  bolt none |  charged none |  mine none |
+  ground mine tier 1: R139 depth 31 (762 us)
+  ground mine tier 4: R206 depth 45 (905 us)
+  a field of 12 ground mines 110 units apart: 12 craters recorded, deepest ground 0 below base, 13334 us in all
+  a tier-1 ground mine at a tower's foot: tower 1573 of 1603 hp
+  and at a house: stands (92 of 127 hp)
+DIRECT: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/directcheck.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/directcheck.gd: the verdict line reports no failures

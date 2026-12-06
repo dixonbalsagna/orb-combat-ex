@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok   a cold gen 3 planet may not start a match
+ERROR: SimCore.newMatch: planet 4246 (gen 3) is not made: load it first (SimPlanetLoad)
+   at: push_error (core/variant/variant_utility.cpp:1023)
+   GDScript backtrace (most recent call first):
+       [0] beginMatch (res://sim/core/sim.gd:87)
+       [1] newMatch (res://sim/core/sim.gd:64)
+       [2] _init (res://sim/world/tools/field_load_check.gd:33)
+  ok   strict: the sim refuses to make the planet cold
+  ok   a load of a gen 3 setup is a gen 3 load
+  ok   the stepped load finishes (531 steps of 250 units; phases { "climate": 79, "places": 154, "ring": 298 })
+  ok   progress never goes back
+  ok   the bake is whole when the load is done
+  ok   the load made the planet ready for a match
+  ok   strict: the match starts on the loaded gen 3 planet
+  ok   a whole-budget load finishes in one call
+  ok   the bake's hash is the same (e43d98c89e9982a5)
+  ok   the stepped load and the whole load start the same state (f676b3d9be587435)
+  ok   a warm load reads the bake from the cache and has the same bake hash (62 steps)
+  ok   and reads no node of the planet's function at all: the planet, the bake and the ring's nodes all came from the cache (2696 nodes and 689 sub-nodes pooled)
+  ok   and starts the same state as the cold load did
+FIELDLOAD: 0 check(s) failed
+WARNING: 13 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/field_load_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/field_load_check.gd: the verdict line reports no failures

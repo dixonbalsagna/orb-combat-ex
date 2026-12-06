@@ -1,0 +1,22 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    at a crossing's middle home is the crossing (kind 1, 47475.0, 0.0)
+  ok    in a street, off a crossing: the lane's middle, x kept (kind 0, hz 0.0)
+  ok    in a block row at street level: the nearest street's middle (kind 2, hz 0.0)
+  ok    in a cross street between two streets: the nearest street's middle (kind 2)
+  ok    in an avenue the room is the whole band (-2190 to 165)
+  ok    in a street between blocks the room is the street (-165 to 165)
+  ok    above every roof the room is the band again
+  ok    nearestFace agrees with brute force on 4000 random points (2685 with a face in reach, 0 disagree)
+  cost: nearestFace 86.1 us a call (4000 calls)
+  cost: home 3.6 us a call
+  cost: depthRoom 25.9 us a call
+  cost: crossingNear (3 bh) 8.6 us a call
+  ok    a crossing within 3 bh of a point near one is found ([47475.021484375, 0.0, 111.803398874989])
+  ok    a body 40 units over a roof stands on it (roof at 3038)
+  ok    a body inside the building's height reads the ground (the roof is not under it)
+  ok    a body beside the footprint does not stand on its roof
+  cost: standingAt 13.9 us a call
+DEPTHREADS: 0 check(s) failed
+gate: bash --script res://sim/world/tools/depthreads_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/depthreads_check.gd: the verdict line reports no failures

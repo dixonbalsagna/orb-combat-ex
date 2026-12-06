@@ -1,0 +1,29 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+      plans.lakeDig in the shipped data: a row is there (this check forces the dig on with the code's numbers)
+      planet 7 touch 3: 6 lakes; spill only: 59 water nodes; dug: 2 lakes dug, 567 water nodes, 993 dug nodes (0 on a face edge, 0 twins stored), 0 of 290 shore links open (worst 0.0), deepest dug point 204.1, steepest bowl 0.226, edge step 0.00; the match is made in 5224 ms (spill only 4568)
+      planet 12 touch 1: 2 lakes; spill only: 23 water nodes; dug: 2 lakes dug, 237 water nodes, 668 dug nodes (52 on a face edge, 26 twins stored), 0 of 188 shore links open (worst 0.0), deepest dug point 141.5, steepest bowl 0.235, edge step 0.35; the match is made in 4588 ms (spill only 3791)
+      planet 3 touch 2: 4 lakes; spill only: 19 water nodes; dug: 2 lakes dug, 313 water nodes, 747 dug nodes (26 on a face edge, 13 twins stored), 0 of 184 shore links open (worst 0.0), deepest dug point 138.8, steepest bowl 0.226, edge step 0.62; the match is made in 4936 ms (spill only 4349)
+  ok   the dig digs: 6 of 12 lakes dug (2408 dug nodes)
+  ok   and holds more water than the spill alone: 1117 water nodes against 101
+  ok   0 open shore links on the dug ground: 0
+  ok   no dug point is deeper than 300 under its lake's level (the deepest 204.1, every dug node sampled)
+  ok   the bowl is no steeper than 0.33 between its nodes (the steepest 0.235)
+      face edges: 78 dug nodes lie on an edge of the cube's faces, 39 twins stored, the biggest step of the dug amount across an edge 0.62
+  ok   the ground does not step across an edge of the cube's faces where a bowl crosses it (the dug amount differs by 0.62 at most, the dig being up to 300)
+  ok   control (no walls): the lakes as the plan made them have 642 open shore links, so the row above can fail
+  ok   control (at most 300): a dig allowed to 1,000 on a steeper bowl is deeper than 300 (1000), so the depth row can fail
+  ok   control: a dig allowed to 100 stays within it (97.2) and the depth is read, not assumed
+  ok   control (edges): without the twins the ground steps across an edge by 210.1, so the edge row can fail
+  ok   control: minNodes above every lake digs no lake and gives the spill's water (0 dug lakes, 59 against 59 nodes)
+  ok   control: the dig off digs nothing
+      planet 7 touch 3, places on the whole planet, lakeMax 8: dig off 3424 buildings, 0 in water over 1 (deepest 0.0); dig on 3423 buildings, 0 in water over 1 (deepest 0.0)
+      planet 12 touch 1, places on the whole planet, lakeMax 8: dig off 3278 buildings, 0 in water over 1 (deepest 0.0); dig on 3276 buildings, 0 in water over 1 (deepest 0.0)
+      planet 3 touch 2, places on the whole planet, lakeMax 8: dig off 3472 buildings, 0 in water over 1 (deepest 0.0); dig on 3472 buildings, 0 in water over 1 (deepest 0.0)
+  ok   no building stands in water over 1 in the dug lakes: the footprint's eight corners are tested (0 with the dig, 0 without it; the deepest 0.0)
+  ok   control: without the trim, the corner test and the draw-down 28 building(s) stand in the dug lakes' water over 1, so the row can fail
+LAKEDIG: 0 check(s) failed
+WARNING: 76 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/lake_dig_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/lake_dig_check.gd: the verdict line reports no failures

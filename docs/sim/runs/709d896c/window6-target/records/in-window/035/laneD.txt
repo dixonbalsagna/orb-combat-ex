@@ -1,0 +1,2 @@
+lane D off35 medium default: exit 0 in 278 s; matches 12; errors 0
+lane D off35 medium swap: exit 0 in 286 s; matches 12; errors 0

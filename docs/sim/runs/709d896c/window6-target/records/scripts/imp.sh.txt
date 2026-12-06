@@ -1,0 +1,4 @@
+#!/bin/sh
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="$1"; W="$NS/w6"
+for TR in off on; do cd "$W/$TR" || exit 1; ORB_RUN_DATA="$W/data/imp_$TR" timeout 1500 bash tools/godot-run.sh --headless --path . --import > "$W/out/imp_$TR.txt" 2>&1; echo "import $TR: exit $?"; done

@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    random points, seeds and scales (60000 points): _vn is the reference's number
+  ok    a walk along a line, again, and back (54000 reads, three seeds interleaved): the same
+  ok    5,000 seeds (more than the memo's slots): exact across the restart
+  ok    3 octaves of it (_fbm, 4000 points): the same
+NOISE: 0 check(s) failed
+gate: bash --script res://sim/world/tools/noise_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/noise_check.gd: the verdict line reports no failures

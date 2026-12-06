@@ -1,0 +1,14 @@
+#!/bin/sh
+# att.sh <scratchpad> <name> [piece diff]: an export of window 6's base (main + ceil-flatten + Tools' ci-line), with one piece applied (or none), imported, then golden.gd once.
+# The golden lands in w6/gold/golden_<name>.json. Below normal, the tree's own godot-run.sh, NEW data folders.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?}"; N="${2:?}"; P="${3:-}"; W="$NS/w6"; T="$W/att/$N"
+[ -e "$T" ] && { echo "exists $T"; exit 1; }
+mkdir -p "$T" && (cd "$W/t" && git -c core.autocrlf=false archive base -- . ':(exclude)docs' ':(exclude)art' ':(exclude)research' ':(exclude)homework' | tar -x -C "$T") || exit 1
+cd "$T" || exit 1
+if [ -n "$P" ]; then git -c core.autocrlf=false apply --whitespace=nowarn "$P" || { echo "$N: the piece does not apply"; exit 1; }; fi
+ORB_RUN_DATA="$W/data/att_${N}_imp" timeout 1500 bash tools/godot-run.sh --headless --path . --import > "$W/out/att_${N}_import.txt" 2>&1
+s=$(date +%s); ORB_RUN_DATA="$W/data/att_${N}_gold" timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$W/out/att_${N}_golden.txt" 2>&1
+echo "$N golden: exit $? in $(( $(date +%s) - s )) s; errors $(grep -c 'SCRIPT ERROR' "$W/out/att_${N}_golden.txt"); sha256 $(sha256sum < sim/core/test/golden.json | cut -c1-16)"
+cp sim/core/test/golden.json "$W/gold/golden_$N.json"

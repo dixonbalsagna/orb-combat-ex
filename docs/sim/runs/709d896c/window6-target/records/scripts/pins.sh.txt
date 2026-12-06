@@ -1,0 +1,10 @@
+#!/bin/sh
+# pins.sh <scratchpad> <tree>...: ground_check with the six pinned values printed (a scratch copy at the tree's root), a NEW data folder each, below normal.
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="$1"; shift; W="$NS/w6"
+for T in "$@"; do
+  cd "$W/$T" || continue
+  tag=$(echo "$T" | tr '/' '_')
+  s=$(date +%s); ORB_RUN_DATA="$W/data/pins_$tag" timeout 2400 bash tools/godot-run.sh --headless --path . --script res://gc_pins.gd > "$W/out/pins_$tag.txt" 2>&1
+  echo "$T: exit $? in $(( $(date +%s) - s )) s; $(grep '^PINS' "$W/out/pins_$tag.txt" | cut -c1-260)"
+done

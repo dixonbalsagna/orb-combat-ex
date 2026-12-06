@@ -1,0 +1,37 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    planet 7 medium: peaks: 32 (7150 to 1566); 0 under 1500, 0 pairs closer than 4000, 0 out of order, 0 topped by the ground round them
+  ok    planet 7 medium: fields and values: 385 entries over the eyes, 0 malformed, 0 with a wrong kind, radius, centre, count, top or seenTo (tops within 0.000)
+  ok    planet 7 medium: sight: 0 landmarks of 86 returned out of sight or missed in sight
+  ok    planet 7 medium: a city falling: 192 standing, top 6328; its tallest down: 191, top 5828; all down: still returned with 0, top 154 (the ground 154)
+  ok    planet 12 medium: peaks: 31 (4681 to 1537); 0 under 1500, 0 pairs closer than 4000, 0 out of order, 0 topped by the ground round them
+  ok    planet 12 medium: fields and values: 351 entries over the eyes, 0 malformed, 0 with a wrong kind, radius, centre, count, top or seenTo (tops within 0.000)
+  ok    planet 12 medium: sight: 0 landmarks of 86 returned out of sight or missed in sight
+  ok    planet 12 medium: a city falling: 164 standing, top 5042; its tallest down: 163, top 4994; all down: still returned with 0, top 233 (the ground 233)
+  ok    planet 3 medium: peaks: 32 (10318 to 1972); 0 under 1500, 0 pairs closer than 4000, 0 out of order, 0 topped by the ground round them
+  ok    planet 3 medium: fields and values: 392 entries over the eyes, 0 malformed, 0 with a wrong kind, radius, centre, count, top or seenTo (tops within 0.000)
+  ok    planet 3 medium: sight: 0 landmarks of 86 returned out of sight or missed in sight
+  ok    planet 3 medium: a city falling: 162 standing, top 5349; its tallest down: 161, top 4992; all down: still returned with 0, top 285 (the ground 285)
+  ok    planet 13 medium: peaks: 22 (5965 to 1522); 0 under 1500, 0 pairs closer than 4000, 0 out of order, 0 topped by the ground round them
+  ok    planet 13 medium: fields and values: 338 entries over the eyes, 0 malformed, 0 with a wrong kind, radius, centre, count, top or seenTo (tops within 0.000)
+  ok    planet 13 medium: sight: 0 landmarks of 77 returned out of sight or missed in sight
+  ok    planet 13 medium: a city falling: 197 standing, top 5920; its tallest down: 196, top 5414; all down: still returned with 0, top 446 (the ground 446)
+  ok    planet 17 medium: peaks: 24 (7590 to 1528); 0 under 1500, 0 pairs closer than 4000, 0 out of order, 0 topped by the ground round them
+  ok    planet 17 medium: fields and values: 337 entries over the eyes, 0 malformed, 0 with a wrong kind, radius, centre, count, top or seenTo (tops within 0.000)
+  ok    planet 17 medium: sight: 0 landmarks of 79 returned out of sight or missed in sight
+  ok    planet 17 medium: a city falling: 142 standing, top 5624; its tallest down: 141, top 5596; all down: still returned with 0, top 126 (the ground 126)
+  ok    planet 7 small: peaks: 12 (7150 to 1503); 0 under 1500, 0 pairs closer than 4000, 0 out of order, 0 topped by the ground round them
+  ok    planet 7 small: fields and values: 195 entries over the eyes, 0 malformed, 0 with a wrong kind, radius, centre, count, top or seenTo (tops within 0.000)
+  ok    planet 7 small: sight: 0 landmarks of 28 returned out of sight or missed in sight
+  ok    planet 7 small: a city falling: 166 standing, top 4210; its tallest down: 165, top 4195; all down: still returned with 0, top 167 (the ground 167)
+  ok    planet 7 big: peaks: 32 (6405 to 3338); 0 under 1500, 0 pairs closer than 4000, 0 out of order, 0 topped by the ground round them
+  ok    planet 7 big: fields and values: 336 entries over the eyes, 0 malformed, 0 with a wrong kind, radius, centre, count, top or seenTo (tops within 0.000)
+  ok    planet 7 big: sight: 0 landmarks of 144 returned out of sight or missed in sight
+  ok    planet 7 big: a city falling: 196 standing, top 5492; its tallest down: 195, top 5270; all down: still returned with 0, top 271 (the ground 271)
+  ok    pure: the state hashes the same after a call, and the answer is the same inside far reads, warm or cold
+  ok    pure: 240 ticks with the calls end as 240 without
+LANDMARKS: 0 check(s) failed
+WARNING: 31 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/landmarks_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/landmarks_check.gd: the verdict line reports no failures

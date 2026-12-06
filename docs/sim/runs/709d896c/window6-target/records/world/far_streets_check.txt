@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    axis: the street axis of each of 47 far towns is the strip's x direction at its centre, 0.0000 degrees off at the worst
+  ok    drawn: with the claim rule off, 260 overlapping pairs of far buildings, against 797 with the planet's own yaw
+FARSTREETS: 0 check(s) failed
+WARNING: 10 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/far_streets_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/far_streets_check.gd: the verdict line reports no failures

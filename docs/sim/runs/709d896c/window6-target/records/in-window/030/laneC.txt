@@ -1,0 +1,3 @@
+lane C on hard default: exit 0 in 462 s; matches 12; errors 0
+lane C on hard swap: exit 0 in 476 s; matches 12; errors 0
+lane C on medium swap: exit 0 in 309 s; matches 12; errors 0

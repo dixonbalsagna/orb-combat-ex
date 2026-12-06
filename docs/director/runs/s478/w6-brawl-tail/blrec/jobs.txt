@@ -1,0 +1,8 @@
+13:09:37 m59 swap exit 0 in 723 s, 0 script errors
+13:10:17 m59 default exit 0 in 765 s, 0 script errors
+13:11:23 w6 default exit 0 in 827 s, 0 script errors
+13:23:20 w6p15 default exit 0 in 823 s, 0 script errors
+13:24:20 w6 swap exit 0 in 843 s, 0 script errors
+13:24:58 w6p15 swap exit 0 in 815 s, 0 script errors
+13:35:22 w6l4 swap exit 0 in 722 s, 0 script errors
+13:36:18 w6l4 default exit 0 in 718 s, 0 script errors

@@ -1,0 +1,18 @@
+// len.js <out folder> [tag prefix]: the length table of the in-window read, QA's way (qa/wave-read.js: q(a, p) = sorted[floor(p n)]), from wave_read.gd's WAVE lines.
+const fs = require('fs'), path = require('path');
+const dir = process.argv[2], pre = process.argv[3] || 'wave_';
+const q = (a, p) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.floor(p * b.length))] : NaN; };
+const cells = {};
+for (const f of fs.readdirSync(dir).filter((f) => f.startsWith(pre) && f.endsWith('.txt'))) {
+  const [, tr, lv, arm] = f.replace('.txt', '').split('_');
+  for (const line of fs.readFileSync(path.join(dir, f), 'utf8').split('\n')) {
+    if (line.startsWith('WAVE {')) { const r = JSON.parse(line.slice(5)); const k = `${lv} ${tr}`; (cells[k] = cells[k] || []).push(r); }
+    if (line.startsWith('WAVE_RUN ')) { const w = JSON.parse(line.slice(9)); if (!w.done || w.done !== w.n) console.log(`!! ${f}: done ${w.done} of ${w.n}`); }
+  }
+}
+console.log('| cell | n | median s | p10 s | p90 s | shortest | longest | time cap | walled |');
+console.log('| :-- | --: | --: | --: | --: | --: | --: | --: | --: |');
+for (const k of ['medium off', 'medium on', 'hard off', 'hard on']) {
+  const ms = cells[k] || []; const T = ms.map((m) => m.T);
+  console.log(`| ${k} | ${ms.length} | ${q(T, 0.5).toFixed(0)} | ${q(T, 0.1).toFixed(0)} | ${q(T, 0.9).toFixed(0)} | ${Math.min(...T).toFixed(0)} | ${Math.max(...T).toFixed(0)} | ${ms.filter((m) => m.timeCap).length} | ${ms.filter((m) => m.walled).length} |`);
+}

@@ -1,0 +1,37 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+--- the energy model and the dash OFF (main before GW1a)
+  ok   brunt.json loads clean ([])
+  ok   the data's defaults are today's behaviour (lodgeHold world, wallRebound 0.25, wallStop 1.0, wallDepthHold 0.0, repeatMarks 0.0)
+  ok   16 wall slams staged on towers (seeds 1 to 8, tiers 1 to 3)
+      today: the whole fight frozen 0.50 s at the hit; pushed 1810 units off the face (more than 150 off in 16 of 16); depth home in 50 ticks
+      set on: the whole fight frozen 0.00 s; pushed 18 units off the face (more than 150 off in 0 of 16); depth home in 49 ticks
+  ok   today the fight freezes at the hit and he is thrown off the face (16 of 16)
+  ok   set on: nothing freezes the whole fight (only he is held)
+  ok   set on: he stays at the face for the hold (18 units off on average)
+  ok   set on: his depth stays for the hold and then eases home (49 ticks)
+  ok   the same slam twice gives one hash
+      three sends at one tower, 24 towers: 0 fall with the building's memory off, 24 with repeatMarks 2; 12 and 24 lost a floor or fell
+  ok   the building remembers: repeats break it (0 fall off, 24 of 24 with repeatMarks 2)
+--- the energy model and the dash ON (the energy model and the dash on, the staging at launch travel 2.0)
+  ok   brunt.json loads clean ([])
+  ok   the data's defaults are today's behaviour (lodgeHold world, wallRebound 0.25, wallStop 1.0, wallDepthHold 0, repeatMarks 0)
+  ok   24 wall slams staged on towers (seeds 1 to 8, tiers 1 to 3)
+      today: the whole fight frozen 0.54 s at the hit; pushed 119 units off the face (more than 150 off in 0 of 24); depth home in 49 ticks
+      set on: the whole fight frozen 0.00 s; pushed 18 units off the face (more than 150 off in 0 of 24); depth home in 44 ticks
+  ok   with the energy model on, until the wall-hold data: the fight still freezes at the hit (0.54 s) and he is pushed 119 units off the face (the throw is no longer the 1,154 of the old path; ceiling 150 on the average, it may only come down)
+  ok   set on: nothing freezes the whole fight (only he is held)
+  ok   set on: he stays at the face for the hold (18 units off on average)
+  ok   set on: his depth stays for the hold and then eases home (44 ticks)
+  ok   the same slam twice gives one hash
+      three sends at one tower, 24 towers: 0 fall with the building's memory off, 12 with repeatMarks 2; 0 and 24 lost a floor or fell
+  ok   with the energy model on a mark is one model tier of the building's mass and a held hit does heldMul 2 (Game Design, buildings.md section 9; memory_model_check): three sends at the model's energy break the covered floors of 24 of 24 towers with the memory against 0 without (12 and 0 fall)
+--- at the shipped launch travel 1.5 (the energy model and the dash on, staged 2,250 from the tower)
+  ok   24 wall slams staged on towers at the shipped travel (seeds 1 to 8, tiers 1 to 3, 2,250 units out: the slams that end as a wall, the tier-1 ones; at least 12 of 24 at travel 2.0 and 3,000 units)
+  ok   at the shipped travel, with the energy model on and the wall-hold data as it stands: the fight freezes at the hit (0.54 s) and he is pushed 112 units off the face (at most 150 on average)
+  ok   at the shipped travel the same slam twice gives one hash
+WALLHOLD: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/wall_hold_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/wall_hold_check.gd: the verdict line reports no failures

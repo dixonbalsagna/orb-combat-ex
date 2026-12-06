@@ -1,0 +1,2 @@
+lane E on35 medium default: exit 0 in 303 s; matches 12; errors 0
+lane E on35 medium swap: exit 0 in 304 s; matches 12; errors 0

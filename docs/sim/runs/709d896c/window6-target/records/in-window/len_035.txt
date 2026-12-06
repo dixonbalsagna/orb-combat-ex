@@ -1,0 +1,5 @@
+perfectMul 0.35 (medium-perfect-035.patch), L4 260, Medium only: seeds 1001 to 1012, both seatings, 24 a cell
+| cell | n | median s | p10 s | p90 s | shortest | longest | time cap | walled |
+| :-- | --: | --: | --: | --: | --: | --: | --: | --: |
+| medium off | 24 | 363 | 314 | 449 | 233 | 492 | 0 | 0 |
+| medium on | 24 | 343 | 278 | 419 | 224 | 433 | 0 | 0 |

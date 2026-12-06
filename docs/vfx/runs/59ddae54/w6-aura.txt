@@ -1,0 +1,41 @@
+w6-aura run record, VFX, 2026-12-05
+Patch: docs/vfx/pending/w6-aura/apply.patch, sha1 9e6880379ddd59af858050cefc370d0b13da1bd2, 0 CR.
+
+Tree: a clone of the gate's s478 repo + Animation's w6-reach + this patch. One Godot at a time, below normal, fresh ORB_RUN_DATA, through tools/godot-run.sh.
+
+check-scripts table --check   exit 0 (340 scripts; ratchet 54, unchanged)
+import                        exit 0, 0 script errors
+effects_check                 passed, 1308 ok, 0 FAIL
+golden.gd                     sha256 starts 2d3a2e23, golden.json diff empty
+validate                      344 files, 0 errors, 2 warnings
+validate self-test            10434 of 10434
+lint-determinism              exit 0
+ratchet-two-fighter           364 against a baseline of 365
+after, depth, flash, flash_reg, open, pane, shape, stage checks   all passed
+determinism, plain and --intro   passed
+VFX hash_check                passed
+CI node steps                 68 passed. 3 only printed usage, because my loop gave them no argument:
+                              flash/window-check (needs flash_worst files), smoke/mode-smoke --godot,
+                              world-checks --shard (a CI matrix value). Not run.
+flash_worst                   NOT COMPLETED: stopped by my own 40-minute limit (exit 124) after 67 run files,
+                              so its check-log reading (17 problems on an unfinished folder) is not a result.
+                              The gate has to run it.
+
+Acceptance of the earlier cuts is not carried over: b8a5117c and c4a2c744 are superseded.
+
+Browser captures (Tools' launcher, one at a time, below normal, 960x540, scenario "ai")
+Before = window 6 without this patch. After = window 6 with it. Pixel analyser (tools/flash/analyse-frames.js).
+
+clip            seed  ticks        Reduce flashing   before / after, general   red   verdict
+main            6     61-480       on                0.5 / 0.5                 0     PASS
+main            6     61-480       off               0.5 / 0.5                 0     PASS
+exchange end    14    2831-2940    on                0.5 / 0.5                 0     PASS (short clip)
+exchange end    14    2831-2940    off               0.5 / 0.5                 0     PASS (short clip)
+long exchange   3     1781-1870    on                0 / 0                     0     PASS (short clip)
+long exchange   3     1781-1870    off               0 / 0                     0     PASS (short clip)
+Also captured: seed 5 ticks 251-360 (not a true end; not used) and seed 4 ticks 1931-2010 (both fighters begin
+a transformation as the exchange ends, which keeps both auras up in either build; not used).
+
+Seed 6, ticks 230-320, read headless: the Protagonist (not the starter) holds a catch on the Anti-hero from before
+230 to about 275; the caught Anti-hero's aura is out by 250, the holder keeps theirs, and the Anti-hero's is back
+with their next blow at about 310.

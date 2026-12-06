@@ -1,0 +1,33 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+== building stages ==
+  ok    the data loads ([])
+  ok    stage by hit points 1.0 .95 .89 .7 .64 .5 .36 .34 .1 gives [0, 0, 1, 1, 2, 2, 2, 3, 3]
+  ok    a building that is not alive is stage 4
+  ok    a whole tower is stage 0
+  ok    a tower with a cut floor is stage 2 (2)
+  ok    5% of the hit points is no change of stage, so no event
+  ok    crossing 90% sends one event 0 to 1 ([[0, 0, 1, 0]])
+  ok    a blow past two thresholds sends one event 1 to 3 ([[0, 1, 3, 0]])
+  ok    the last blow sends one event 3 to 4 ([[0, 3, 4, 0]])
+  ok    a building levelled at once is one event 0 to 4 ([[0, 0, 4, 0]])
+  ok    floors punched out of a tower: one event from stage 0 ([[13, 0, 2, 2]])
+  ok    the stage change draws nothing from the rng
+  ok    the cap is on (leaveFrac 0.10)
+  ok    a huge blast leaves the house at 10% of its hit points (alive true, hp 14.5 of 144.7)
+  ok    the second blast finishes it
+  ok    a beam is not capped: one pass levels it
+  ok    a building already under the share is finished by one blast
+  ok    a house a hair above the cap (hp -999985.532693984 of cap 14.4673060158297) is finished by the next blast
+  ok    40 houses of different hit points: the second blast finishes every one the first left (0 left standing)
+  ok    a whole tower is stage 0 before its floor is damaged
+  ok    a tower with a damaged floor (no cut floor) is stage 2 (2)
+  ok    one floors hit leaves a tower of 8 floors at 50% of its hit points at least (cap 0.50 of the core)
+  ok    the core cap is read (0.50)
+  ok    the structure references are 9% and 2% of the starting structure mass (1150.1 and 255.6 of 12779)
+  ok    the foreground row is empty while settlements.json foreground is false (0 buildings in row 0)
+STAGE: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/stagecheck.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/stagecheck.gd: the verdict line reports no failures
