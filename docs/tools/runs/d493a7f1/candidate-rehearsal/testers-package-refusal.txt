@@ -1,0 +1,3 @@
+desktop-local-build --audience testers --platform windows --commit d493a7f1, run 2026-12-06 (Tools):
+exit 1
+desktop-local-build REFUSED: there is no committed docs/ep/approvals/desktop-test-builds.txt: Orb's recorded yes to desktop test builds is missing

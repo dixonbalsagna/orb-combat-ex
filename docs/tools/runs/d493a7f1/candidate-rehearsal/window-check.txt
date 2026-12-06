@@ -1,0 +1,11 @@
+ok   collapse-normal: building_fall in ticks 61 to 300
+ok   collapse-reduced: building_fall in ticks 61 to 300
+ok   clash-normal: beam_outcome:CLASH in ticks 61 to 240
+ok   clash-reduced: beam_outcome:CLASH in ticks 61 to 240
+ok   clash-night-normal: beam_outcome:CLASH in ticks 61 to 240
+ok   clash-night-reduced: beam_outcome:CLASH in ticks 61 to 240
+ok   signature-normal: beam_outcome in ticks 61 to 180
+ok   signature-reduced: beam_outcome in ticks 61 to 180
+ok   rushcity-normal: shot_hit in ticks 917 to 1096
+ok   rushcity-reduced: shot_hit in ticks 917 to 1096
+window check ok: all 10 nightly windows hold their event

@@ -1,0 +1,55 @@
+Owner-private desktop build (tools/desktop-local-build.mjs), windows and linux
+commit d493a7f18ba5ea97ab70cf0e070f10b18d0903e9 (2026-12-05); on main
+made 2026-12-06T10:28:46.428Z
+made on Windows
+
+ok   the commit unpacked into a scratch copy (the working tree is not read): <scratch>\tree
+ok   lock Reduce flashing on (scratch copy only): lock_reduce_flashing set true in <scratch>\tree/ui/data/features.json
+ok   version number into the export presets: version fields set in <scratch>\tree/export_presets.cfg: application/file_version="0.1.2.0", application/product_version="0.1.2.0", application/version="0.1.2"
+ok   routes check (lock, bypass words, no net/, feedback target): desktop routes check ok: the route scan is clean; the lock is true and the capture hook false in features.json; the six bypass words are the reviewed ones and r
+ok   build_info.json written: wrote <scratch>\tree\build_info.json: commit d493a7f, date 2026-12-05, version 0.1.2
+ok   the export templates placed in the build's own data folder: 5 file(s)
+ok   import: exit 0
+ok   the project's own bench prints a gameplay hash: gameplay hash at tick 2400: b35bcd12702072f5
+ok   export "Windows Desktop" (release, Compatibility, x86_64, pck embedded): 121197488 bytes
+ok   the windows program's bench prints the same gameplay hash as the project's: gameplay hash at tick 2400: b35bcd12702072f5 | gameplay hash at tick 2400: b35bcd12702072f5
+ok   windows: README.txt, NOTICES.txt and build_info.json (owner notice, ORB-PRIVATE line): desktop package: README.txt, NOTICES.txt and build_info.json (d493a7f, 2026-12-05) written to <scratch>\pkg-windows\orb-combat-ex-ORB-PRIVATE-windows-x86_64 for windows
+     windows: lock_reduce_flashing true (asked true)
+     windows: capture_hook false (asked false)
+     windows: testers_package false (asked false)
+     windows: dev_keys false (reported only)
+ok   windows: read from the built program's own data: the safety switches are as the audience needs
+ok   windows: zipped: 45056329 bytes
+ok   windows: unzipped somewhere new, the way a player does
+ok   windows: the archive holds the one folder and nothing beside it (RL-320)
+ok   windows: the folder verifies (files, magic bytes, embedded pck, notices, lock, ORB-PRIVATE line): desktop package ok (windows): the files, the executable's magic bytes, the embedded pck, build_info.json, README.txt and NOTICES.txt hold. This was read, not run: a Windows build cannot be started on 
+windows: the unpacked folder holds exactly (Legal RL-320 (1)): NOTICES.txt 87824, README.txt 2111, build_info.json 59, orb-combat-ex.exe 121197488
+
+file orb-combat-ex-ORB-PRIVATE-windows-x86_64-d493a7f1.zip
+size 45056329 bytes
+sha256 ebd1f8d01d9947287989bd3b07b8bbe474c53c73cb51b2b3b25f7596e656d49c
+version 0.1.2
+bench gameplay hash at tick 2400: b35bcd12702072f5 (the program was played here)
+
+ok   export "Linux" (release, Compatibility, x86_64, pck embedded): 85448416 bytes
+note bench: the linux program was NOT played on this PC (it is not a Windows program); the project's own bench here printed gameplay hash at tick 2400: b35bcd12702072f5, and the desktop-builds.yml run plays the Linux program on a Linux runner and compares its hash
+ok   linux: README.txt, NOTICES.txt and build_info.json (owner notice, ORB-PRIVATE line): desktop package: README.txt, NOTICES.txt and build_info.json (d493a7f, 2026-12-05) written to <scratch>\pkg-linux\orb-combat-ex-ORB-PRIVATE-linux-x86_64 for linux
+     linux: lock_reduce_flashing true (asked true)
+     linux: capture_hook false (asked false)
+     linux: testers_package false (asked false)
+     linux: dev_keys false (reported only)
+ok   linux: read from the built program's own data: the safety switches are as the audience needs
+ok   linux: archived as .tar.gz (the program 0755, the rest 0644): 36030559 bytes
+ok   linux: the program has its executable bit inside the archive: 755
+ok   linux: unpacked somewhere new with the system tar, the way a player does
+ok   linux: the archive holds the one folder and nothing beside it (RL-320)
+ok   linux: the folder verifies (files, magic bytes, embedded pck, notices, lock, ORB-PRIVATE line): desktop package ok (linux): the files, the executable's magic bytes, the embedded pck, build_info.json, README.txt and NOTICES.txt hold.
+linux: the unpacked folder holds exactly (Legal RL-320 (1)): NOTICES.txt 87824, README.txt 1957, build_info.json 59, orb-combat-ex.x86_64 85448416
+
+file orb-combat-ex-ORB-PRIVATE-linux-x86_64-d493a7f1.tar.gz
+size 36030559 bytes
+sha256 fcf67206458fbc9fefb6ceeeab402fd35211af7d728967eb79c14a6401101c79
+version 0.1.2
+bench: the linux program was NOT played on this PC (it is not a Windows program); the project's own bench here printed gameplay hash at tick 2400: b35bcd12702072f5, and the desktop-builds.yml run plays the Linux program on a Linux runner and compares its hash
+
+For Orb and Orb 2 only. Move it by a drive, the home network or a private message. Never a public link.
