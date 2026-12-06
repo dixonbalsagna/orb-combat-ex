@@ -4,7 +4,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 
 ## How to mark it
 
-- **main** column: what main does. **Read from the code and data, and where a row says so, proven by a headless run or a still; nothing was played by a person.** First marked at 31e7813d. On 2026-11-30, at 23aa0098, rows C6, C14, C15, P4, V8, V9, M3, H1 and U3 were marked again, at c7fe144f rows C5, C14, V1, V2, V8 and H4, on 2026-12-01 at 54bda7af (captions) rows C14, H1, H2, H3, H6 and H7, and on 2026-12-02 at 3c7752c6 rows C8, C13, P5, V2, V3, V5, V7, V10, M7, H5 and H7 (runs and stills: `a2-proof-2026-12-02.md`), and at 13fecd34, by reading only, rows C12, V4, V10, H1 and H6 (`g20-open-rows.md`). **On 2026-12-03 every row was marked again at 30f9c097**, with the evidence for each in `runs/30f9c097/rows.md`.
+- **main** column: what main does. **Read from the code and data, and where a row says so, proven by a headless run or a still; nothing was played by a person.** First marked at 31e7813d. On 2026-11-30, at 23aa0098, rows C6, C14, C15, P4, V8, V9, M3, H1 and U3 were marked again, at c7fe144f rows C5, C14, V1, V2, V8 and H4, on 2026-12-01 at 54bda7af (captions) rows C14, H1, H2, H3, H6 and H7, and on 2026-12-02 at 3c7752c6 rows C8, C13, P5, V2, V3, V5, V7, V10, M7, H5 and H7 (runs and stills: `a2-proof-2026-12-02.md`), and at 13fecd34, by reading only, rows C12, V4, V10, H1 and H6 (`g20-open-rows.md`). **On 2026-12-03 every row was marked again at 30f9c097**, with the evidence for each in `runs/30f9c097/rows.md`. **On 2026-12-06 every row was marked again on the rehearsal candidate d493a7f1** (`runs/d493a7f1/rows.md`): no mark changed, and the rows whose words or evidence did are named there (V5, V7, V10, H7, M1, M2, C7, C10). That is still a re-mark of main's data, not the package record.
   - **PASS** = built, and found in the code.
   - **FAIL** = something is there and it does not do the job.
   - **MISSING** = not there.
@@ -59,7 +59,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 | V7 | The two fighters tell apart without colour | The fighters on screen | Grey versions of match stills: dark hair and top against light hair and top, in four scenes | PASS | |
 | V8 | Find your own fighter when off screen | Display → Mark my fighter (default Always) | Fly far apart: an arrow in your color at the edge points to your fighter, and the help says so. No marker is drawn over a fighter (ADR 0010); telling the two apart on screen is V7 | PASS | |
 | V9 | Thicker damage rings | Damage ring thickness; Always show damage rings (not listed while `minimal_hud` is on) | No damage ring is drawn, so there is nothing to thicken. How well damage reads without rings is part of V7 | N/A | |
-| V10 | Damage and stance read without colour | No colour carries either: wear is marks (scuffs, bruises, tears, `render/core/damage_look.gd`), a hanging arm, a favoured leg and breathing (`render/anim/anim_fighter.gd` 5305 on); stance is the pose alone (the head badge and guard arc are off, `render/core/look.gd` 860 and 867) | Whether they can be read is a person's call: tester sheet A3 | UNPROVEN | |
+| V10 | Damage and stance read without colour | No colour carries either: wear is marks (scuffs, bruises, tears, `render/core/damage_look.gd`), a hanging arm, a favoured leg and breathing (`render/anim/anim_fighter.gd` `_wear_motion` 5795 on, at d493a7f1); stance is the pose alone (the head badge and guard arc are off, `render/core/look.gd` 870 and 877) | Whether they can be read is a person's call: tester sheet A3 | UNPROVEN | |
 
 ## 4. Motion and flashing
 
@@ -83,7 +83,7 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 | H4 | Volume controls | Sound → Master, Effects, Voice (Music volume appears when music is on) | Set each to 0%: it is silent. `restart_check.gd` covers that volume stays | PASS | |
 | H5 | Mono sound | Sound → Mono sound | `docs/accessibility/tools/pause_mono_probe.gd`: on puts an enabled stereo effect with pan_pullout 0 on the master bus, off removes it. Not heard by a person | PASS | |
 | H6 | Play with the sound off | Captions name what is only heard (`docs/ui/sound-captions.md` lists what has no caption and why); the struggle's beat is also drawn in the beams (`render/vfx/beam_struggle.gd` 7), every second pulse under Reduce flashing (line 12) | A person plays muted: tester sheet A4 | UNPROVEN | |
-| H7 | A visual warning for an incoming beam | The designed alert is built and off (`features.json` `answer_alert`; its events are live). Its split-screen part (`beam-alert-split`) lands with s473 and does not switch it on | Settings shows no Beam alerts rows. In part only: with Captions on, a charging and a fired beam are named | MISSING | |
+| H7 | A visual warning for an incoming beam | The designed alert is built and off (`features.json` `answer_alert`; its events are live). Its split-screen part (`beam-alert-split`, 9712622f, and its words 7dec3a94) is on main and does not switch it on | Settings shows no Beam alerts rows. In part only: with Captions on, a charging and a fired beam are named | MISSING | |
 | H8 | Vibration can be turned off | Accessibility → Vibration | Off: no rumble from anything (all of it goes through this switch) | PASS | |
 
 ## 6. Understanding
@@ -94,6 +94,19 @@ Accessibility and Localization. Written 2026-11-29 against main **31e7813d**. A2
 | U2 | How to play, any time | F1, or pause → How to play | It opens and the fight waits | PASS | |
 | U3 | The controls legend can stay up | Settings → Controls → Control hints: Always. (Keep tutorial hints up is not listed: there is no guided first match yet) | Choose Always: the full legend stays through the match | PASS | |
 | U4 | A place to try things without being hit | Start menu, Practice | The row reads "coming" | MISSING | |
+
+## Corrective item CD-14, part by part (A-ACCESS-04; Accessibility's read at d493a7f1, 2026-12-06)
+
+CD-14 (`docs/ep/corrective-plan-2026-11-07.md` line 22, owner UI with Accessibility, Controls and Audio, wave 2; done-test "hud_check covers cue captions; no option without a consumer"). Its four parts, as they stand:
+
+| Part | State | Where and which commit | Left, and who owns it |
+| :-- | :-- | :-- | :-- |
+| 1. Cue captions | **Done** | UI's captions landed in 54bda7af (`ui/data/sound_captions.json`, `docs/ui/sound-captions.md`, the Captions row; rows H2 and H3). `hud_check` covers them (180 caption lines in `ui/tools/hud_check.gd`, 0 failed at d493a7f1). Voices, heavy hits, a beam charging and fired, a struggle, a knock-out and an open launch are named | Nothing for the base game. Watch: the gravity well's snap sounds have none (the well is off on main). UI and Audio, the day the well is switched on for anyone |
+| 2. Hit pause wired or removed | **Done by removing the row; the choice is still Orb's** | The Hit pause row is hidden in every build (`ui/data/settings.json` `hidden`, 23aa0098; `hud_check` asserts it, so no dead row is left). The saved option `hitstop_scale` stays in `ui/data/options.json` with no reader. Ruled in `hit-pause-ruling.md`: the pause is the sim's clock (`SimClock.hold`), so it cannot be a view setting (checklist M7, N/A) | Wiring it into the sim changes the state hash and so is Simulation and Engine's, in a window after A2 (GW2), and only on Orb's word; no such word is on record. If Orb wants it hidden for good, UI deletes the saved option. Owner: UI (delete) or Simulation (wire), through the EP |
+| 3. brace_key on pads | **Done** | `data/input/layouts.json`: the Arena pad layout binds `brace_key` to L3 (`strikeBindings`, line 140); the keyboard presets bind their own brace keys. 8db493cb (2026-10-31, Controls). `sim/input/test/strike_hub_test.gd` (lines 209 to 238; 63 checks, 0 failed) shows the pad lists the brace button as bound and a conflict names it. "Button only" therefore never strands a pad player | Brace itself is not live (`brace_live` false, the Brace style rows are hidden): nothing is lost to a pad player today. The button must stay bound before brace goes live. Owner: Controls |
+| 4. Ship main's fixes with the next pin | **Open; nothing to ship to yet** | The public site is offline (`tools/site.json` `offline: true`) and there is no pin. The fixes of parts 1 to 3 are on main, which is what the friends' package carries (a testers' package is exactly main) | Closes when a package or a pin is cut from a main that has them: d493a7f1 does. Owner: Tools (the package), after Orb's recorded yes (G8) |
+
+Summary for the progress cell: three of four parts are done (captions 54bda7af, Hit pause row hidden 23aa0098, pad brace 8db493cb); the fourth waits on a package or pin that does not exist yet (Tools, after G8); Orb's choice to hide Hit pause for good or wire it later is open. `runs/d493a7f1/rows.md` has the evidence.
 
 ## What to route: every FAIL and MISSING
 
@@ -106,6 +119,8 @@ Sizes as in the A2 page: S about 0.25M tokens, M 1.2M, L 4M.
 | U4 | Practice mode (the mode list reads "coming") | UI, Encounter, Game Design | L | Can wait |
 
 Small wording fix with no row of its own: the Vibration help still says it buzzes only for "you can transform"; it now switches off every rumble (UI, S).
+
+Also to watch: the gravity well's snap sounds have no caption (`docs/audio/snap-sounds.md`); the well is off on main, so nothing is heard in a friends' package, but H2 and H6 are marked again the day it is switched on for anyone (UI and Audio).
 
 To keep for later: when brace goes live, a pad needs a default brace button before "Button only" is offered (`swing-motion.md`).
 
