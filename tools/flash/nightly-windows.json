@@ -9,7 +9,7 @@
       "holds": [
         "building_fall"
       ],
-      "from": "2026-11-26, game of main 4db9917b: buildings fall at ticks 93, 243 and 543 only; the window holds the first two and the full clip's worst second (local reading, hardware 960x540: window 1 / 0 / 1 / 1, the full clip 1). Replaces ticks 991 to 1170, which held no falling building."
+      "from": "2026-11-26, game of main 4db9917b: buildings fall at ticks 93, 243 and 543 only; the window holds the first two (the staged blasts; local reading then, hardware 960x540: window 1 / 0 / 1 / 1, the full clip 1). CORRECTED 2026-12-06: it does NOT hold the full clip's worst second on later matches. On 59ddae54 and d493a7f1 the full clip reads 3 / 3.5 / 3 in normal mode and 3 / 4 to 4.5 / 4 in reduced mode (ticks about 741 to 1128, camera-driven; docs/tools/pending/collapse-normal/), while this window reads 2 / 2 / 1 and 1 / 1 / 0.5. It is the staged-blast tripwire, and no sim event marks the true worst second. Replaces ticks 991 to 1170, which held no falling building."
     },
     "collapse-reduced": {
       "skip": 0,
@@ -18,7 +18,7 @@
       "holds": [
         "building_fall"
       ],
-      "from": "as collapse-normal (window 1 / 0 / 1 / 0.5, the full clip 1). Replaces ticks 1341 to 1500, which held no falling building."
+      "from": "as collapse-normal (the staged-blast tripwire; window 1 / 0 / 1 / 0.5 then and now, 1 / 1 / 0.5 on 6d2874cd; NOT the full clip's worst second, which reads 3 / 4 to 4.5 / 4 in reduced mode on 59ddae54 and d493a7f1). Replaces ticks 1341 to 1500, which held no falling building."
     },
     "clash-normal": {
       "skip": 0,
