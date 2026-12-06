@@ -328,7 +328,7 @@ func _clamps() -> void:
 			var pt: PackedFloat64Array = WorldStore.parts(W, p[0], p[1], p[2])
 			var px: PackedFloat64Array = WorldStore.partsX(W, p[0], p[1], p[2], 0)
 			cnt += 1
-			if WorldStore.heightDelta(W, p[0], p[1], p[2]) != WorldStore.combine(pt[0], pt[1], pt[2]) or WorldStore.heightDeltaX(W, p[0], p[1], p[2], 0) != WorldStore.combine(px[0], px[1], px[2]):
+			if WorldStore.heightDelta(W, p[0], p[1], p[2]) != WorldStore.combine(pt[0], pt[1], pt[2], pt[4]) or WorldStore.heightDeltaX(W, p[0], p[1], p[2], 0) != WorldStore.combine(px[0], px[1], px[2], px[4]):
 				same = false
 			if pt[0] != 0.0:
 				seen[0] += 1
@@ -359,7 +359,7 @@ func _clamps() -> void:
 	ok(absf(pm[0] + 40.0) < 1.0e-9 and pm[3] == 0.0, "a merged mark is in the sum and not in the bowls (%.1f, %.1f)" % [pm[0], pm[3]])
 	var E := _mk()
 	var pe: PackedFloat64Array = WorldStore.parts(E, q[0], q[1], q[2])
-	ok(pe.size() == 4 and pe[0] == 0.0 and pe[1] == 0.0 and pe[2] == 0.0 and pe[3] == 0.0 and WorldStore.combine(pe[0], pe[1], pe[2]) == 0.0, "an empty store has no parts")
+	ok(pe.size() == 5 and pe[0] == 0.0 and pe[1] == 0.0 and pe[2] == 0.0 and pe[3] == 0.0 and pe[4] == 0.0 and WorldStore.combine(pe[0], pe[1], pe[2], pe[4]) == 0.0, "an empty store has no parts")
 
 
 ## A groove through a rim leaves no cliff at its edge.

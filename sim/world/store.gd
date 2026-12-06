@@ -189,7 +189,7 @@ static func add(S, px: float, py: float, pz: float, r: float, depth: float, rim:
 
 
 ## The height the store adds at a unit direction: the bowls, rims and aprons of the craters (and merged marks) there, a heap's cone, the deepest groove of the trenches, scars and scorch (grooves never sum) and the
-## highest lip of a trench; a record another supersedes is not read. Held between the floor and the ceiling (the strip's, craters.json globe).
+## highest lip of a trench; a record another supersedes is not read. The marks are held between the floor and the ceiling (the strip's, craters.json globe); a level floor's lift is not a mark and is not held (combine).
 static func heightDelta(S, qx: float, qy: float, qz: float) -> float:
 	return heightDeltaX(S, qx, qy, qz, -1)
 
@@ -197,12 +197,12 @@ static func heightDelta(S, qx: float, qy: float, qz: float) -> float:
 ## heightDelta as if record `skip` were not in the store (the shaft cap and the settling read the ground without the record the new crater supersedes). -1 skips nothing.
 static func heightDeltaX(S, qx: float, qy: float, qz: float, skip: int, flat: bool = true) -> float:
 	var sum: float = _scan(S, qx, qy, qz, skip, flat)
-	return combine(sum, _pg, _pl)
+	return combine(sum, _pg, _pl, _pf)
 
 
-## heightDelta's parts at a unit direction, read only, before they are combined: [sum, groove, lip, bowls]. sum: the marks' sum (the bowls, rims and aprons of the craters and merged marks, a heap's cone, and, with craters.json
+## heightDelta's parts at a unit direction, read only, before they are combined: [sum, groove, lip, bowls, lift]. lift: the level floor's part of sum (0 where no floor holds), which combine needs. sum: the marks' sum (the bowls, rims and aprons of the craters and merged marks, a heap's cone, and, with craters.json
 ## globe.flatten on, the level floor's lift); groove: the deepest groove (trench, scar, scorch; 0 for none); lip: the highest lip of a trench; bowls: the crater records' profile alone (what a vertex stage that draws craters
-## draws: no merged mark, no heap, no flatten lift), so sum - bowls is what the tiles must carry besides the grooves. `combine` turns the first three into the height; heightDelta is combine(parts).
+## draws: no merged mark, no heap, no flatten lift), so sum - bowls is what the tiles must carry besides the grooves. `combine` turns sum, groove, lip and lift into the height; heightDelta is combine(parts[0], parts[1], parts[2], parts[4]).
 ## Rendering (A1): the tiles carry heightDelta less the sum, the part the vertex stage's bowls do not draw. Not clamped here (combine holds the floor and the ceiling). A PackedFloat64Array, not a Vector3: a Vector3 is
 ## 32-bit and the store's height is read at 64 bits.
 static func parts(S, qx: float, qy: float, qz: float) -> PackedFloat64Array:
@@ -212,14 +212,13 @@ static func parts(S, qx: float, qy: float, qz: float) -> PackedFloat64Array:
 ## parts as if record `skip` were not in the store, as heightDeltaX.
 static func partsX(S, qx: float, qy: float, qz: float, skip: int) -> PackedFloat64Array:
 	var sum: float = _scan(S, qx, qy, qz, skip)
-	return PackedFloat64Array([sum, _pg, _pl, _pb])
+	return PackedFloat64Array([sum, _pg, _pl, _pb, _pf])
 
 
 ## ===================================================================== the picture's reads
 ## With craters.json globe.flatten on, a read inside a flattened crater samples the field once more, to measure how far the floor moved the ground. Two reads for the picture skip that sample where the answer does not need it.
 ## Read only: nothing hashed is touched, and the sim's own reads are heightDelta and parts, as before.
 
-const LIFT_MARGIN: float = 200.0     # how far past a crater's 17 field samples its ground is allowed to go when a height limit is ruled out (measured: 52 at most, 40 special craters on the steepest places of planets 7, 3 and 12)
 static var fellBack: bool = false    # whether the last marksLessCarried took the whole read (crater_flatten_check reads it)
 static var noGuard: bool = false     # tests only: marksLessCarried never takes the whole read (crater_flatten_check --no-guard)
 
@@ -230,61 +229,34 @@ static func bowlsAt(S, qx: float, qy: float, qz: float) -> float:
 	return _pb
 
 
-## combine(p[0], p[1], p[2]) - (p[0] - p[3]) of p = parts(...): the marks less what the tiles carry. Where no groove runs and no height limit can bite, the floor's lift cancels out of it, so it is not measured (the answer is
-## the same to rounding); otherwise this is the whole read (bit for bit). Where no floor holds it is bit for bit either way.
+## combine(p[0], p[1], p[2], p[4]) - (p[0] - p[3]) of p = parts(...): the marks less what the tiles carry. Where no groove runs and the marks without the floor's lift are inside the height limits, the lift cancels out of it (a
+## limit never cuts the lift: combine), so it is not measured and the answer is the same to rounding; otherwise this is the whole read (bit for bit). Where no floor holds it is bit for bit either way.
 static func marksLessCarried(S, qx: float, qy: float, qz: float) -> float:
 	fellBack = false
 	var sum: float = _scan(S, qx, qy, qz, -1, true, true)
-	var groove: float = _pg   # copied at once: the field reads below may read the store again
+	var groove: float = _pg
 	var lip: float = _pl
 	var bowls: float = _pb
-	var w: float = _lw
-	var floorG: float = _lf
-	var fk: int = _lk
-	if w > 0.0 and not noGuard:
-		var clear: bool = false
-		if not groove < 0.0:   # a groove's cut depends on whether the marks are above or below the ground: the lift decides it
-			var b: PackedFloat64Array = _fieldBounds(S, fk)
-			var lo: float = sum + lip + minf(0.0, w * (floorG - b[1] - LIFT_MARGIN))   # the least and the most the whole read's marks and lip can be: the lift is w x (the floor's ground - the ground here)
-			var hi: float = sum + lip + maxf(0.0, w * (floorG - b[0] + LIFT_MARGIN))
-			clear = lo >= WorldCraters.globeFloor() and hi <= WorldCraters.globeCeil()
-		if not clear:
+	if _lw > 0.0 and not noGuard:
+		# a groove's cut depends on whether the marks are above or below the ground, which the lift decides; marks past a limit are cut by it, and by how much depends on the lift too
+		if groove < 0.0 or sum + lip > WorldCraters.globeCeil() or sum + lip < WorldCraters.globeFloor():
 			fellBack = true
 			sum = _scan(S, qx, qy, qz, -1)
 			groove = _pg
 			lip = _pl
 			bowls = _pb
-	return combine(sum, groove, lip) - (sum - bowls)
-
-
-## The lowest and highest field ground at crater k's centre and 8 points each at 1 radius and at the fade's edge (memoised in the derived index, as _centreGround: a pure function of the record and the field).
-static func _fieldBounds(S, k: int) -> PackedFloat64Array:
-	var ent: Dictionary = _index(S)
-	if not ent.has("fb"):
-		ent["fb"] = {}
-	if ent.fb.has(k):
-		return ent.fb[k]
-	var o: int = k * STRIDE
-	var q: Array = [S.store[o + 1], S.store[o + 2], S.store[o + 3]]
-	var bas: Array = WorldGlobe.basis(q)
-	var lo: float = _centreGround(S, ent, k)
-	var hi: float = lo
-	for ring in [1.0, WorldCraters.globeFlattenFade()]:
-		for bi in range(8):
-			var p: Array = WorldGlobe.pointAt(q, bas, bi, ring * S.store[o + 4])
-			var h: float = _fieldH(S, p[0], p[1], p[2])
-			lo = minf(lo, h)
-			hi = maxf(hi, h)
-	var out := PackedFloat64Array([lo, hi])
-	ent.fb[k] = out
-	return out
+	return combine(sum, groove, lip, _pf) - (sum - bowls)
 
 
 ## The height three parts make: a groove is cut to its depth below the ground: where the marks are below the original ground (sum <= 0) it takes the lower of the two, where they stand above it (a rim, an apron, a heap) it
 ## cuts down from there; the lip is added; held between the floor and the ceiling (craters.json globe). The one place the formula is written.
-static func combine(sum: float, groove: float, lip: float) -> float:
+## lift: the level floor's part of sum. The limits hold the marks, never the lift (the floor's move of the field's own ground, which can be further than a mark may be: cut by a limit, the hills showed through; PR-049's last two
+## craters). So a limit is moved out by the lift on its side: wherever neither limit cut before, the height is bit for bit what it was.
+static func combine(sum: float, groove: float, lip: float, lift: float = 0.0) -> float:
 	var h: float = ((minf(sum, groove) if sum <= 0.0 else sum + groove) if groove < 0.0 else sum) + lip
-	return clampf(h, WorldCraters.globeFloor(), WorldCraters.globeCeil())
+	if flatClipped:
+		lift = 0.0
+	return clampf(h, WorldCraters.globeFloor() + minf(lift, 0.0), WorldCraters.globeCeil() + maxf(lift, 0.0))
 
 
 ## The deepest groove, the highest lip and the crater bowls alone of the last _scan (its other results: the sum is the return value). Written at the very end of a scan, after any read inside it, and read at once by the caller: no
@@ -292,18 +264,19 @@ static func combine(sum: float, groove: float, lip: float) -> float:
 static var _pg: float = 0.0
 static var _pl: float = 0.0
 static var _pb: float = 0.0   # the crater records' profile alone (partsX's fourth)
-static var _lw: float = 0.0   # a peeking scan's: the level floor's weight at the point (0: none holds there), its ground and the crater with that weight
-static var _lf: float = 0.0
-static var _lk: int = -1
+static var _pf: float = 0.0   # the level floor's lift in the sum (partsX's fifth; 0 for a peeking scan, which doesn't measure it)
+static var _lw: float = 0.0   # a peeking scan's: the level floor's weight at the point (0: none holds there)
+static var flatClipped: bool = false   # tests only: the limits cut the lift as well, as before (crater_flatten_check --clipped-floor)
 static var flatArgmax: bool = false   # tests only: the floor where bowls overlap is the strongest bowl's alone, as before the blend (crater_flatten_check --old-rule)
 
 
 ## The one scan of the records at a point (heightDeltaX, partsX and the picture's reads): returns the marks' sum and leaves the groove and the lip in _pg and _pl. peek (marksLessCarried alone): the floor's lift is not
-## measured or added; its weight, its ground and its crater are left in _lw, _lf and _lk.
+## measured or added; its weight is left in _lw. Otherwise the lift added is left in _pf.
 static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = true, peek: bool = false) -> float:
 	_pg = 0.0
 	_pl = 0.0
 	_pb = 0.0
+	_pf = 0.0
 	_lw = 0.0
 	if int(S.storeN) == 0:
 		return 0.0
@@ -320,9 +293,8 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = 
 	var bowls: float = 0.0
 	var flat: bool = flatOn and WorldCraters.globeFlatten()   # flatOn false: the ground without the level floors (the dig's own reads: the store records the same bowls with the switch on or off)
 	var fks: Array = []     # the craters whose level floor holds here, [index, weight] each (flatten)
-	var lw: float = 0.0     # peek's results
-	var lf: float = 0.0
-	var lk: int = -1
+	var lw: float = 0.0     # peek's result
+	var lift: float = 0.0
 	for k in lst:
 		if k == skip or (not sup.is_empty() and sup.has(k)):
 			continue
@@ -373,19 +345,17 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = 
 			if wk > fw:
 				fw = wk
 				fk = int(fks[i])
-		var floorG: float = _centreGround(S, ent, fk) if flatArgmax else gsum / wsum
 		if peek:
 			lw = fw
-			lf = floorG
-			lk = fk
 		else:
-			sum += fw * (floorG - _fieldH(S, qx, qy, qz))
+			var floorG: float = _centreGround(S, ent, fk) if flatArgmax else gsum / wsum
+			lift = fw * (floorG - _fieldH(S, qx, qy, qz))
+			sum += lift
 	_pg = groove   # set last: the flatten above reads the field, which may read the store again
 	_pl = lip
 	_pb = bowls
+	_pf = lift
 	_lw = lw
-	_lf = lf
-	_lk = lk
 	return sum
 
 

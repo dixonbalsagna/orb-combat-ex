@@ -7,7 +7,9 @@ extends "res://sim/world/tools/check_base.gd"
 # the switch off: the no-hump checks must fail. Two bowls (the EP's review C-15): on hilly ground the second dug 0.8 of the first's radius along the line: the store is the same with the switch on or off (the dig
 # reads the ground without the level floors), no step along the line through both centres (the floor is blended by weight where bowls overlap), the same with a trench through the bowl. --old-rule puts the
 # dig's read and the one-bowl floor back: those rows must fail. The picture's reads (WorldStore.bowlsAt and marksLessCarried, which skip measuring the floor's lift) are held to parts() point by point over three bowls: a
-# hillside, one with a trench through it and one where the ceiling bites; --no-guard takes marksLessCarried's whole read away: its rows must fail.
+# hillside, one with a trench through it, one where the lift carries the floor past the ceiling and one whose rim meets a low ceiling; --no-guard takes marksLessCarried's whole read away: its rows must fail.
+# The height limits hold the marks and not the floor's lift (PR-049's last two craters, x 87,200 and 90,400, where the lift is past the ceiling): no hump and a level floor there, and the same under a low floor limit.
+# --clipped-floor puts the old limits back (the lift cut too): those rows must fail, as they do with --negative-control.
 var fails: int = 0
 var negative: bool = false
 const FIELD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3}
@@ -181,6 +183,37 @@ func _shore() -> void:
 	ok(res[false].hash == res[true].hash, "a bowl at a lake's shore: the store is the same on and off")
 
 
+## Where the level floor's lift is further than a mark may be (PR-049's last two craters): the limits must not cut it. Counts the floor points (inside 0.9 r, 4 lines) whose delta stands past a limit, so the row is not vacuous.
+func _past(x: float) -> int:
+	var S := _mk()
+	var rec = _dig(S, x, not negative)
+	var q: Array = WorldStore.centreOf(S, 0)
+	var bas: Array = WorldGlobe.basis(q)
+	var n: int = 0
+	for bi in range(4):
+		for st in range(-60, 61):
+			var d: float = 0.9 * rec.r * float(st) / 60.0
+			var p: Array = q if d == 0.0 else WorldGlobe.pointAt(q, bas, bi if d > 0.0 else (bi + 4) % 8, absf(d))
+			var raw: float = WorldStore._scan(S, p[0], p[1], p[2], -1)
+			if raw > WorldCraters.globeCeil() or raw < WorldCraters.globeFloor():
+				n += 1
+	SimCore.dispose(S)
+	return n
+
+
+func _rest() -> void:
+	for case in [[87200.0, -2080.0, "past the ceiling"], [90400.0, -2080.0, "past the ceiling"], [20200.0, -600.0, "under a floor limit of -600"]]:
+		WorldCraters.setGlobe(case[1], 960.0, 1.25, 0, true)
+		var r: Dictionary = _measure(case[0])
+		var n: int = _past(case[0])
+		print("x %.0f, the floor's lift %s: delta past a limit at %d floor points; humps off %d, on %d; the floor off level by %.1f off, %.2f on" % [case[0], case[2], n, r[false].humps, r[true].humps, r[false].dev, r[true].dev])
+		if not negative:
+			ok(n > 4, "x %.0f: the case is real, the floor stands %s (%d points)" % [case[0], case[2], n])
+		ok(r[true].humps == 0 and r[true].dev < 3.0, "x %.0f, the lift %s: no hump and a level floor (%d humps, off by %.2f)" % [case[0], case[2], r[true].humps, r[true].dev])
+		ok(r[false].hash == r[true].hash, "x %.0f: the store's hash is the same on and off" % case[0])
+	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
+
+
 ## One flattened special crater at x (touch 3), read at 480 points out to 1.45 radii: the picture's reads against parts().
 func _reads(x: float, flat: bool, trench: bool) -> Dictionary:
 	var S := _mk(3)
@@ -200,17 +233,23 @@ func _reads(x: float, flat: bool, trench: bool) -> Dictionary:
 	for bi in range(8):
 		for st in range(1, 61):
 			pts.append(WorldGlobe.pointAt(q, bas, bi, 1.45 * a.r * float(st) / 60.0))
-	var o: Dictionary = {"n": pts.size(), "bowls": 0, "off": 0.0, "exact": 0, "cheap": 0, "fell": 0, "grooved": 0, "groovedFell": 0, "limit": 0, "limitFell": 0, "lifted": 0, "same": true}
+	var o: Dictionary = {"n": pts.size(), "bowls": 0, "off": 0.0, "exact": 0, "cheap": 0, "fell": 0, "grooved": 0, "groovedFell": 0, "limit": 0, "limitFell": 0, "carried": 0, "carriedFell": 0, "lifted": 0, "same": true}
 	for p in pts:
 		var cheapB: float = WorldStore.bowlsAt(S, p[0], p[1], p[2])   # read first, so nothing the whole read leaves behind can answer it
 		var cheapM: float = WorldStore.marksLessCarried(S, p[0], p[1], p[2])
 		var fell: bool = WorldStore.fellBack
 		var pp: PackedFloat64Array = WorldStore.parts(S, p[0], p[1], p[2])
-		var whole: float = WorldStore.combine(pp[0], pp[1], pp[2]) - (pp[0] - pp[3])
+		var whole: float = WorldStore.combine(pp[0], pp[1], pp[2], pp[4]) - (pp[0] - pp[3])
 		var bare: float = WorldStore._scan(S, p[0], p[1], p[2], -1, false)
 		var lifted: bool = pp[0] != bare
 		var grooved: bool = pp[1] < 0.0
-		var limit: bool = pp[0] + pp[2] > WorldCraters.globeCeil() or pp[0] + pp[2] < WorldCraters.globeFloor()
+		var marks: float = pp[0] - pp[4] + pp[2]   # without the lift
+		var limit: bool = marks > WorldCraters.globeCeil() or marks < WorldCraters.globeFloor()
+		var carried: bool = not limit and not grooved and (pp[0] + pp[2] > WorldCraters.globeCeil() or pp[0] + pp[2] < WorldCraters.globeFloor())   # the lift alone takes it past a limit
+		if lifted and carried:
+			o.carried += 1
+			if fell:
+				o.carriedFell += 1
 		if cheapB != pp[3]:
 			o.bowls += 1
 		o.off = maxf(o.off, absf(cheapM - whole))
@@ -235,21 +274,26 @@ func _reads(x: float, flat: bool, trench: bool) -> Dictionary:
 	return o
 
 
-## The picture's reads (bowlsAt, marksLessCarried): a hillside bowl, one with a trench through it, and one where the ceiling bites (x 92,400, touch 3).
+## The picture's reads (bowlsAt, marksLessCarried): a hillside bowl, one with a trench through it, one where the lift carries the floor past the ceiling (x 92,400, touch 3) and one whose rim meets a ceiling of 20.
 func _picture(x: float) -> void:
 	WorldStore.noGuard = OS.get_cmdline_user_args().has("--no-guard")
 	var hill: Dictionary = _reads(x, true, false)
 	var cut: Dictionary = _reads(x, true, true)
 	var high: Dictionary = _reads(92400.0, true, false)
 	var off: Dictionary = _reads(x, false, true)
-	print("the picture's reads, %d points a bowl: lifted points read without the whole read: hillside %d of %d, with a trench %d of %d, at the ceiling %d of %d" % [hill.n, hill.cheap, hill.lifted, cut.cheap, cut.lifted, high.cheap, high.lifted])
-	ok(hill.bowls + cut.bowls + high.bowls + off.bowls == 0, "bowlsAt is parts()[3] bit for bit at every point of the four bowls (%d differ)" % (hill.bowls + cut.bowls + high.bowls + off.bowls))
-	ok(maxf(hill.off, maxf(cut.off, high.off)) < 1.0e-6, "marksLessCarried is the whole read's answer to rounding at every point (off by %.9f at most: hillside %.9f, trench %.9f, ceiling %.9f)" % [maxf(hill.off, maxf(cut.off, high.off)), hill.off, cut.off, high.off])
+	WorldCraters.setGlobe(-2080.0, 20.0, 1.25, 0, true)
+	var low: Dictionary = _reads(x, true, false)
+	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
+	print("the picture's reads, %d points a bowl: lifted points read without the whole read: hillside %d of %d, with a trench %d of %d, lifted past the ceiling %d of %d, rim at a low ceiling %d of %d" % [hill.n, hill.cheap, hill.lifted, cut.cheap, cut.lifted, high.cheap, high.lifted, low.cheap, low.lifted])
+	ok(hill.bowls + cut.bowls + high.bowls + low.bowls + off.bowls == 0, "bowlsAt is parts()[3] bit for bit at every point of the five bowls (%d differ)" % (hill.bowls + cut.bowls + high.bowls + low.bowls + off.bowls))
+	var worst: float = maxf(maxf(hill.off, cut.off), maxf(high.off, low.off))
+	ok(worst < 1.0e-6, "marksLessCarried is the whole read's answer to rounding at every point (off by %.9f at most: hillside %.9f, trench %.9f, lifted past the ceiling %.9f, low ceiling %.9f)" % [worst, hill.off, cut.off, high.off, low.off])
 	ok(hill.lifted > 100 and hill.cheap * 10 >= hill.lifted * 7, "on a hillside bowl the floor's lift is skipped at 7 lifted points in 10 or more (%d of %d)" % [hill.cheap, hill.lifted])
 	ok(cut.grooved > 10 and cut.groovedFell == cut.grooved, "where a groove runs over a lifted floor it takes the whole read (%d of %d)" % [cut.groovedFell, cut.grooved])
-	ok(high.limit > 10 and high.limitFell == high.limit, "where the ceiling bites it takes the whole read (%d of %d)" % [high.limitFell, high.limit])
+	ok(high.carried > 10 and high.carriedFell == 0, "where only the lift takes the floor past the ceiling nothing is cut and the lift is still skipped (%d points, %d took the whole read)" % [high.carried, high.carriedFell])
+	ok(low.limit > 10 and low.limitFell == low.limit, "where the marks themselves meet a limit it takes the whole read (%d of %d)" % [low.limitFell, low.limit])
 	ok(off.fell == 0 and off.lifted == 0 and off.exact == off.n, "with the switch off it never takes the whole read and answers bit for bit (%d of %d)" % [off.exact, off.n])
-	ok(hill.same and cut.same and high.same, "the picture's reads leave the store and the state's hash as they were")
+	ok(hill.same and cut.same and high.same and low.same, "the picture's reads leave the store and the state's hash as they were")
 	WorldStore.noGuard = false
 
 
@@ -261,6 +305,7 @@ func _dig(S: SimState, x: float, flat: bool):
 func _init() -> void:
 	negative = OS.get_cmdline_user_args().has("--negative-control")
 	var oldRule: bool = OS.get_cmdline_user_args().has("--old-rule")   # the dig reads the level floors and the strongest bowl's floor alone: the rows for two bowls must fail
+	WorldStore.flatClipped = OS.get_cmdline_user_args().has("--clipped-floor")   # the limits cut the lift too, as before: the rows for the last two craters must fail
 	WorldStore.flatArgmax = oldRule
 	WorldGlobe.readFlat = oldRule
 	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
@@ -280,10 +325,12 @@ func _init() -> void:
 	ok(results[true].dev < 3.0, "the floor is the centre's ground less the bowl's profile, within 3 units (%.2f; the line's chord against the arc)" % results[true].dev)
 	ok(results[false].hash == results[true].hash, "the switch is a read, not a record: the store's hash is the same on and off")
 	_peers(x)
+	_rest()
 	if not negative:
 		_overlap(cands)
 		_shore()
 		_picture(x)
+	WorldStore.flatClipped = false
 	WorldCraters.setFlatten(false)
 	print("CRATERFLATTEN: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
 	end_check(0)
