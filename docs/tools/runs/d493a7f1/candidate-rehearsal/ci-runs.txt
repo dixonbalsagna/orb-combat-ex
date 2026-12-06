@@ -1,0 +1,39 @@
+Candidate d493a7f1 (full id d493a7f18ba5ea97ab70cf0e070f10b18d0903e9): the two workflow runs the EP dispatched on 2026-12-06 (Tools read them from the run logs the same day).
+Both checked out that exact commit (the run's own "ref:" line and "git checkout" line; the run page's head sha de96cf66 is only the branch head the dispatch was made from).
+Nothing was uploaded by desktop-builds (Legal RL-262). The Linux reading kept one small artifact (numbers, the program's lines, the saved match; no frame, still, clip or program), expires 2026-12-07 13:17 UTC.
+
+== Desktop builds, run 47639186719 (workflow_dispatch, owner-private audience) ==
+conclusion: success; both jobs success
+  Desktop builds (Windows, Linux, macOS), export, pack and check: success
+  Windows build made and started on a Windows runner (nothing uploaded): success
+the lock and the routes:
+  lock_reduce_flashing set true in ui/data/features.json
+  desktop routes check ok: the route scan is clean; the lock is true and the capture hook false; the six bypass words are the reviewed ones and reach no write of the lock; no network class is packed and net/ is excluded
+the program's bench (seed 4, 2400 ticks), three places, one hash:
+  the project run on the runner (Linux):           gameplay hash at tick 2400: b35bcd12702072f5
+  the exported Linux program on the runner:        gameplay hash at tick 2400: b35bcd12702072f5 (equal to the project's)
+  the exported Windows program on a Windows runner: gameplay hash at tick 2400: b35bcd12702072f5
+  and the owner-private build made on this PC (owner-private-build-record.txt): b35bcd12702072f5. Four places, one value.
+the program's own checks on the runner: crash-check linux 0 failed (7 of 7 steps ok; the logs pass the report scan: 9 files, 0 findings); restart-program-check linux 0 failed (settings kept across a restart in the game's own folder); the sound proof all ok
+the three packages, made and verified (desktop-package.mjs verify, owner-private notice, commit d493a7f18ba5): the files, the executable's magic bytes, the embedded pck, build_info.json, README.txt and NOTICES.txt hold, for windows, linux and macos. The Windows and macOS packages were read, not started, by that step (a Linux runner cannot start them)
+  orb-combat-ex-windows-x86_64.zip    45,095,406 bytes  sha256 0693137a4e31e94857e5c4656b2f001b6eb1a04871dee59957f922a1282970e7
+  orb-combat-ex-linux-x86_64.tar.gz   35,437,619 bytes  sha256 c483458302d573f16f6644a7ca6401e84fc6b0b3d2b0a75b4426403d9c22374e
+  orb-combat-ex-macos-universal.zip   67,488,903 bytes  sha256 74c643188df006ad1268e637984ee2da9f7db9767955141dc2832988c62bccb7
+  (the sizes and sha256 differ from the owner-private build made on this PC, as two builds on two machines do; what is the same is the bench hash)
+the Windows program started on a Windows runner (Windows Server 2025): the job passed, which means the game was still running after 30 seconds and the screen held at least 8 distinct colours in a sample (both throw otherwise). This is a runner, not a person (G23 stays open for Linux; no Windows person's start is claimed).
+
+== Linux reading, run 47639189021 (workflow_dispatch, counted-one) ==
+conclusion: success (one job, all 17 steps success)
+what it is: an online build machine, "not a counted reading, RL-299": the Linux program (embedded pack) started as on a stick, the first start, then one match drawn on a hidden screen of 1280x800 at 60 a second, software GL (Mesa llvmpipe), Reduce flashing locked on.
+  the program's headless result: b35bcd12702072f5 at tick 2400 (equal to the build's)
+  the first start: the list of modes, Against the computer shows the flashing warning, then "I understand, start" (the script's pressing, not a person's: G23's person answers are "not answered")
+  the match: seed 12523705, 23380 ticks, player one by recorded inputs (94 attacks, 78 beams), player two the computer, to a result; shows beam, clash or struggle, signature, building down, knockout; MATCH EVENTS: all five seen
+  the recording moves: 23942 pictures from frame 955, 23597 different; the scene changes by 41.5 % of its cells between samples
+  the kit ended with 0 after 4218 s; 24898 frames
+the analyser's reading of the whole recording (menu, warning and card included), reduced mode, 1280x800, scale 1:
+  general 4 | red 0 | area-15% 5 | 2 s memory 5 | margin 1/8 | verdict FAIL (over 3 on the primary reading, with the area threshold 15% lower, and with a two-second memory; over the 2.5 gate)
+  10 stretches over the gate on the primary reading (ticks about, where the match was at tick 0 at frame 955):
+    17-62 (3.5), 4253-4314 (3), 5108-5130 (4; 5 with the area threshold lower), 12520-12592 (3.5), 12925-12978 (3.5), 13113-13202 (4; 5 with the longer memory), 16356-16410 (3), 17056-17123 (3), 17280-17336 (3; 3.5 lower threshold), 22894-22952 (3)
+  the flash register's lines at each: mostly body_hit asked and refused (reduced mode), cut_in_panel and hard_cut granted at 12460, 13116, 17241, 22877; two stretches show "nothing" asked
+  read: this is a method proof at a size and on a machine that are not G4's (not 960x540 or 1024x768; online software GL; the AI-vs-AI match here is one seed), so it is not a G4 reading. It does say the desktop files' own picture, played as a whole match, also has stretches over the gate in reduced mode, in line with G4's FAIL on the same commit.
+the saved match (replay record, build d493a7f 2026-12-05) is in the run's artifact, not in the repository. The report scan (tools/report-scan.mjs) on it has not been taken: downloading the artifact needs a yes (see README G13).
