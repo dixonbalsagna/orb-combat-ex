@@ -66,3 +66,28 @@ From the sheets, at about 100 pixels tall:
 
 - "Reduced motion" didn't reach the look at the first review, and nothing in this patch changes that (not re-checked on main). Now there is a moving ghost for it not to reach.
 - A wide move's rectangle grows with the shift (up to 400 units), so the fast move in item 1 is also the costly one. Item 1's fix bounds both.
+
+## Second read: the re-cut (c0459092), about 07:35 PST the same day
+
+Read: the park's README and the changed lines of the patch, the record's re-cut section, and the four new sheets. Not run.
+
+**Ready for Orb's judgement in window 8: yes.**
+
+| First read's item | Now |
+| :--- | :--- |
+| 1. The ghost in a fast move | **Closed.** Held at 60 units back and faded to half at speed. In the sheet the unbounded ghost hangs apart as I feared; bounded, at three and six times the distance, it stays attached and fainter |
+| 2. The small end | **Closed for gold and for Orb's find.** At 45 and 90 pixels the gold glow reads as an aura, soft and wide, not an outline. Blue: see below |
+| The golden glow read cream | **Closed.** It reads gold, over the pale wall too (a little mustard against the dark window) |
+| 3 and 4. The play page's lines | **Still needed** (Effects quality on High; hold charge, move and strike; standing still shows no trail on purpose) |
+
+**Blue jump sparks is the weak one now.** At 45 pixels it is a blue-grey haze with a few faint rays; the sparks that named it are nearly gone. At 90 it is a glow with sparks. I would not build the per-look floor number before Orb plays:
+- Orb's build wears Orb's find (`data/look/look.json`), so blue is not what Orb judges by play in window 8.
+- If the play page shows the four looks in pictures, say it plainly: "the blue one is more glow than sparks at the moment; say if you want the sparks back."
+- The number is right to build afterwards, as a field of the look with a default, so a thin look a player mixes later is not washed by one global glow. That is L1's shape, not this park's.
+
+**Three gaps in the record, for the gate and not for Orb:**
+- The hash check on the final code has no result line ("see the line below when it ends", and no line follows).
+- The long worst-case flash clip was not re-read on the re-cut, and Orb's find in normal mode now reads 1.5 on the short clip where it read 0.5 before the patch (inside the limit).
+- No sheet shows the black plasma or a full four-look pair on the final floor numbers (0.6, 1.7, 0.9); the fast-move sheet is on the step before (0.5, 1.5, 0.8) and looks right.
+
+Cost is still unread, and no sheet shows Medium.
