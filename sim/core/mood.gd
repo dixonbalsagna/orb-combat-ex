@@ -4,7 +4,8 @@ class_name SimMood
 ## integer (S.mood, f.style) and hashed. It reads this tick's events and a few state values and writes only its own
 ## state and its events (mood_band, act_change, style_label, crowd_state), so no other code changes behaviour until
 ## something reads its outputs: S.mood.aggression (the director's scale, Encounter's Q4) and S.mood.crowd (World).
-## The act is counted here and nowhere else: act() = min(max, 1 + beats). wounds.gd reports every stage change through
+## The act is counted here and nowhere else: act() = min(max, 1 + beats), or its top once a toTop beat has come (actBeats.toTop: entering
+## the brink, Game Design rulings-2026-12-03 and -04 item 2: the climax plays in act 4, the raise only). wounds.gd reports every stage change through
 ## onStage(), and mood.json's actBeats decide which are beats (M1b: every region break and transformation; the first limb
 ## battered, the first core bruised and the first core battered, once per match each).
 ## Numbers are data: data/fight/mood.json (fight.mood/1) and data/fight/style.json (fight.style/1), loaded once per
@@ -15,8 +16,9 @@ const STYLE_PATH: String = "res://data/fight/style.json"
 const BANDS: Array = ["calm", "tense", "frenzied"]
 const LABELS: Array = ["turtle", "rusher", "runner", "charger", "sniper", "mixer"]   # label index -> name
 const BRAWL_FORMS: Dictionary = {"brawl_light": "brawlLight", "brawl_medium": "brawlMedium", "brawl_heavy": "brawlHeavy"}   # a weight named on a hit's form -> its impulse
-const CAUSES: Array = ["regionBreak", "form", "limbBattered", "coreBruised", "coreBattered"]   # act beats (act_change kind)
+const CAUSES: Array = ["regionBreak", "form", "limbBattered", "coreBruised", "coreBattered", "brink"]   # act beats (act_change kind)
 const ONCE: Array = ["limbBattered", "coreBruised", "coreBattered"]                       # S.mood.onceMask bits
+const TOP: Array = ["brink"]   # actBeats.toTop: beats that raise the act to its top, once a match; S.mood.onceMask bits after ONCE's
 ## Style measures, by index into the per-second counters.
 const M_S0: int = 0          # ticks in AGGRESSIVE ... M_S0 + 3: ESCAPE
 const M_LIGHT: int = 4       # exchanges started, by weight at the start
@@ -49,6 +51,7 @@ static var defs: Array = []         # per LABELS index: the label's numbers
 static var priority: Array = []     # label indices, first wins
 static var beatsEvery: Array = []
 static var beatsOnce: Array = []
+static var beatsTop: Array = []
 static var formSteps: bool = false   # Q10 (actBeats.formSteps): the act takes the larger of the form track and the wound track
 static var windowS: int = 60
 static var minFill: int = 30
@@ -74,7 +77,12 @@ static func _ensure() -> void:
 		mj = {}
 		sj = {}
 	h.text("mood")
-	FighterData._canon(h, mj)
+	var mh = mj
+	var abh = mj.get("actBeats") if mj is Dictionary else null
+	if abh is Dictionary and abh.has("toTop") and abh.toTop is Array and abh.toTop.is_empty():   # an empty toTop plays no part, so it stamps nothing
+		mh = mj.duplicate(true)
+		mh.actBeats.erase("toTop")
+	FighterData._canon(h, mh)
 	h.text("style")
 	FighterData._canon(h, sj)
 	_hash = h.hex()
@@ -145,6 +153,12 @@ static func _loadMood(j: Dictionary) -> void:
 			beatsOnce.append(k)
 		else:
 			_err("mood.actBeats.oncePerMatch: unknown beat " + str(k))
+	beatsTop = []
+	for k in ab.get("toTop", []):
+		if TOP.has(k):
+			beatsTop.append(k)
+		else:
+			_err("mood.actBeats.toTop: unknown beat " + str(k))
 	formSteps = ab.get("formSteps", null) == true
 	if not (ab.get("formSteps", null) is bool):
 		_err("mood.actBeats.formSteps must be true or false")
@@ -256,6 +270,9 @@ static func _zeros(n: int) -> Array:
 ## The act (1 to act.max): 1 + beats. The one source of truth for acts (wounds.gd's damping and crippling read it).
 static func act(S: SimState) -> int:
 	_ensure()
+	for b in range(TOP.size()):
+		if (S.mood.onceMask & (1 << (ONCE.size() + b))) != 0:
+			return mood.actMax   # a toTop beat has come: the top act from then on
 	if not formSteps:
 		return mini(mood.actMax, 1 + S.mood.beats)
 	# Q10 (spec-wounds.md section 8b): 1 + the larger of (form steps, wound beats) + region breaks. Form steps are the
@@ -306,6 +323,18 @@ static func _once(S: SimState, name: String) -> void:
 	if beatsOnce.has(name) and (S.mood.onceMask & bit) == 0:
 		S.mood.onceMask |= bit
 		beat(S, name)
+
+
+## wounds.gd: f has entered the brink (SimWounds.updateStages). With actBeats.toTop listing it, the act goes to its top, once a match,
+## announced with act_change kind "brink" on this tick's mood tick; an act already at its top stays, with nothing announced.
+static func onBrink(S: SimState, f) -> void:
+	_ensure()
+	if not SimRoster.isPrincipal(S, f) or not beatsTop.has("brink"):
+		return
+	var bit: int = 1 << (ONCE.size() + TOP.find("brink"))
+	if (S.mood.onceMask & bit) == 0:
+		S.mood.onceMask |= bit
+		S.mood.cause = CAUSES.find("brink")
 
 
 ## An act beat (cause: a CAUSES name). A transformation (F1) calls beat(S, "form") when actBeats.every lists it.

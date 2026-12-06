@@ -62,7 +62,9 @@
       "coreBruised"
     ],
     "_note": "Q10 (spec-wounds section 8b): act = 1 + the larger of (form steps, wound beats) + region breaks, capped at act.max. The core becoming battered was a third once-a-match wound beat until 2026-10-05: with the ladder slowed, three wound beats made act 4 by themselves at about 245 s, so it was taken out (it still shows on the body and feeds the mood). formSteps switches the form track on: the most ladder steps any one fighter has taken. oncePerMatch is the wound track: the first time either fighter reaches each (a limb is the arms or the legs). every lists what adds to the act each time: a region break, either fighter. With formSteps false the act is 1 + every beat.",
-    "formSteps": true
+    "formSteps": true,
+    "toTop": ["brink"],
+    "_toTop": "Game Design, rulings-2026-12-03 (The Medium mood read) and rulings-2026-12-04 item 2 (the raise only): entering the brink raises the act to its top (act.max), if it isn't there already, once a match, announced with act_change kind \"brink\". The brink is the climax, so it plays in act 4: act 4's aggression and its mood floor (a floor for the decay, not a rise) hold from the brink's tick. The lift (a rise to act 4's floor and a brinkEnter impulse) is a pre-set, not here. Empty or left out: the beats alone, as before"
   },
   "bands": {
     "tense": 1800,

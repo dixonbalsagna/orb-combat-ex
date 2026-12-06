@@ -227,6 +227,7 @@ static func updateStages(S: SimState, f) -> void:
 		f.brinkSetups = 0
 		if brink:
 			SimFx.brinkEnter(S, f)
+			SimMood.onBrink(S, f)   # the brink is an act beat (mood.json actBeats.toTop): the climax raises the act to its top
 			SimFighter.lastStandOpen(S, f)   # the last stand: the first brink of the match
 		else:
 			SimFx.brinkExit(S, f)
