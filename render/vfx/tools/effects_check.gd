@@ -708,6 +708,39 @@ func _aura() -> void:
 	S.dirS.ex = null
 	for k in range(60):
 		_tick(S, h, [])
+	# In a brawl the aura bridges the pauses between blows: a longer hold, which keeps a full aura and never brings one back.
+	var bh: int = int(VfxAura.p("standing", "brawl_hold_ticks"))
+	var br := SimState.Exchange.new()
+	br.A = f
+	br.D = S.fighters[1]
+	br.tpl = DirBrawl.TPL
+	br.branch = ""
+	S.dirS.ex = br
+	f.state = "charging"
+	for k in range(12):
+		_tick(S, h, [])
+	f.state = "free"
+	for k in range(bh):
+		_tick(S, h, [])
+	var bridged: float = h.aura.level[0]
+	for k in range(30):
+		_tick(S, h, [])
+	var gone: float = h.aura.level[0]
+	S.dirS.ex = null
+	f.state = "charging"
+	for k in range(12):
+		_tick(S, h, [])
+	f.state = "free"
+	for k in range(hold + 6):
+		_tick(S, h, [])
+	var easing: float = h.aura.level[0]
+	S.dirS.ex = br
+	for k in range(6):
+		_tick(S, h, [])
+	_check(bh > hold and bridged == 1.0 and gone == 0.0 and easing > 0.0 and easing < 1.0 and h.aura.level[0] < easing, "in a brawl it holds %d ticks after the last blow and then eases out (%.2f, %.2f); one already easing out is not brought back (%.2f to %.2f)" % [bh, bridged, gone, easing, h.aura.level[0]])
+	S.dirS.ex = null
+	for k in range(60):
+		_tick(S, h, [])
 	f.beamCharge = 1.0
 	for k in range(4):
 		_tick(S, h, [])
@@ -746,30 +779,69 @@ func _aura() -> void:
 	f.state = "charging"
 	_tick(S, h, [VfxMock.ev("transform", {"actor": 0, "tier": 3.0, "source": "ai", "dur": 3.0, "version": "full"})])
 	_check(h.aura.level[0] == 0.0, "the slot's own transformation cuts it (that effect draws the aura)")
-	# The real sim: over a minute of AI play the aura comes and goes, it is not constant.
-	var S2 := SimCore.createSim()
-	SimCore.newMatch(S2, 12345)
-	var h2 := VfxHub.new()
-	h2.reset(S2, 12345)
-	var on_ticks: int = 0
-	var off_ticks: int = 0
-	var switches: int = 0
-	var last_on: bool = false
-	for k in range(3600):
-		SimCore.step(S2)
-		h2.consume(S2, S2.out.fx)
-		S2.out.fx.clear()
-		S2.out.feed.clear()
-		var on: bool = h2.aura.level[0] > 0.5
-		if on:
-			on_ticks += 1
-		else:
-			off_ticks += 1
-		if on != last_on:
-			switches += 1
-		last_on = on
-	SimCore.dispose(S2)
-	_check(on_ticks > 60 and off_ticks > 600 and switches >= 4, "in a real minute the aura is on for %d ticks and off for %d, switching %d times" % [on_ticks, off_ticks, switches])
+	# The real sim: a minute of AI play in each of three matches, both fighters: the aura comes and goes, it is never constant. No one match carries the row
+	# (a golden window changes what any one minute holds: one of them can be a single long brawl). And in a brawl each fighter is read by their own blows.
+	var minutes: Array = []
+	var comes_and_goes: bool = true
+	var all_off: int = 0
+	var all_switches: int = 0
+	var other_swings: int = 0      # ticks the fighter who did NOT start a live brawl had a blow under way, and how many of those read as attacking
+	var other_read: int = 0
+	var starter_rests: int = 0     # ticks the fighter who started it had nothing under way, and how many of those read as not attacking
+	var starter_read: int = 0
+	var blinks: int = 0            # times an aura went out and was back within half a second
+	for sd in [12345, 4, 7]:
+		var S2 := SimCore.createSim()
+		SimCore.newMatch(S2, sd)
+		var h2 := VfxHub.new()
+		h2.reset(S2, sd)
+		var on_ticks: Array = [0, 0]
+		var switches: Array = [0, 0]
+		var last_on: Array = [false, false]
+		var off_at: Array = [-1, -1]
+		for k in range(3600):
+			SimCore.step(S2)
+			h2.consume(S2, S2.out.fx)
+			S2.out.fx.clear()
+			S2.out.feed.clear()
+			var ex2 = S2.dirS.ex
+			var brawl: bool = ex2 != null and DirBrawl.isBrawl(ex2) and ex2.branch == ""
+			for i in range(2):
+				var on: bool = h2.aura.level[i] > 0.5
+				if on:
+					on_ticks[i] += 1
+				if on != bool(last_on[i]):
+					switches[i] += 1
+					if not on:
+						off_at[i] = k
+					elif int(off_at[i]) >= 0 and k - int(off_at[i]) < 30:
+						blinks += 1
+				last_on[i] = on
+				var g = S2.fighters[i]
+				if not brawl or g.hidden or g.state == "down" or g.state == "launched" or (ex2.A != g and ex2.D != g):
+					continue
+				if ex2.D == g and DirBrawl.beatAt(S2, g) >= 0:
+					other_swings += 1
+					if VfxAura.is_active(S2, g):
+						other_read += 1
+				var own_beam: bool = false
+				for b in S2.beams:
+					if b.A == g:
+						own_beam = true
+				if ex2.A == g and not VfxAura.swinging(S2, g) and g.state != "charging" and g.beamCharge == null and g.rush == null and S2.game.clash == null and not own_beam:
+					starter_rests += 1
+					if not VfxAura.is_active(S2, g):
+						starter_read += 1
+		SimCore.dispose(S2)
+		for i in range(2):
+			comes_and_goes = comes_and_goes and on_ticks[i] > 60 and 3600 - on_ticks[i] > 60 and switches[i] >= 2
+			all_off += 3600 - on_ticks[i]
+			all_switches += switches[i]
+			minutes.append("%d f%d %d/%d/%d" % [sd, i, on_ticks[i], 3600 - on_ticks[i], switches[i]])
+	# each of the six minutes must have it both on and off; how much it comes and goes is weighed over all six, since a minute can be nearly all one brawl
+	_check(comes_and_goes and all_off > 1300 and all_switches >= 30, "in three real minutes each fighter's aura comes and goes, and it is not constant: off %d of 21600 ticks, switching %d times (seed fighter on/off/switches: %s)" % [all_off, all_switches, ", ".join(minutes)])
+	_check(blinks <= 24, "and it does not blink: gone and back within half a second %d times in those six fighter-minutes (24 at most)" % blinks)
+	_check(other_swings > 0 and other_read == other_swings and starter_rests > 0 and starter_read == starter_rests, "in a brawl each is read by their own blows: the one who did not start it is attacking while theirs is under way (%d of %d ticks), and the one who did is not while they have none (%d of %d)" % [other_read, other_swings, starter_read, starter_rests])
 	SimCore.dispose(S)
 	var saved: Dictionary = VfxAura._data
 	VfxAura._data = {}

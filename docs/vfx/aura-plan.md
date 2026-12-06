@@ -9,10 +9,11 @@ Read each host tick from sim state already available, per fighter:
 - the fighter is **charging** (`state == "charging"`, the charge hold);
 - or a **beam charge** is running (`beamCharge`);
 - or the fighter is the **attacker of the running exchange** (`S.dirS.ex.A`: a strike, heavy or signature; the defender does not get it);
+- or, **in a brawl**, where both attack whoever began it, the fighter has a blow under way: on its way (`DirBrawl.beatAt`), winding or charging (`DirBrawl.winding`), or a catch held (`DirGrapple.now`). In a brawl a full aura stays up for 50 ticks after the last blow (`brawl_hold_ticks`) instead of 18, so it does not blink between blows; a longer pause (a long stagger, a guard) still eases it out (2026-12-05; before this only the one who began the brawl had it, for the whole brawl);
 - or a **rush** is on (`rush`);
 - or the fighter's **own beam** is out (`S.beams`, `b.A`).
 
-Not while hidden, down or launched (knocked about), and not during the fighter's own transformation (the transformation draws its own aura, and the standing one starts again after it). In a real AI-against-AI minute (seed 12345) it was on for about 40% of the ticks, in 13 separate spells.
+Not while hidden, down or launched (knocked about), and not during the fighter's own transformation (the transformation draws its own aura, and the standing one starts again after it). In real AI-against-AI minutes most of it is brawling, so each fighter has it on for roughly 75 to 95% of the ticks (three matches, 2026-12-05).
 
 ## How it looks
 

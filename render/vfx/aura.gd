@@ -4,13 +4,16 @@ extends RefCounted
 ## charges or attacks, eased in and out, weaker than the transformation's own, and is otherwise off. "Charging or attacking"
 ## is read from sim state already available each tick: the charge hold (state "charging"), the beam charge
 ## (`beamCharge`), the fighter is the attacker of the running exchange (a strike, a heavy, a signature), a rush is on, or
-## the fighter's own beam is out. A short hold after the last such tick keeps it from blinking between strike beats.
+## the fighter's own beam is out. A brawl is the one exchange both are attacking in, whoever began it, so there each
+## fighter is read by their own blows (`swinging`). A short hold after the last such tick keeps it from blinking between
+## strike beats; in a brawl, where the next blow is often most of a second away, an aura that is full stays up longer
+## (`brawl_hold_ticks`). The longer hold only keeps what is there: it never brings one back.
 ## The level eases per host tick (not on frozen ticks: it holds through a hit-stop), and it is cut while the fighter's own
 ## transformation is playing (transform.gd draws the aura then). Shapes come from the transformation's per-tier table.
 ## Presentation only: reads the sim, writes nothing, draws no randomness.
 
 const DEFAULTS: Dictionary = {
-	"standing": {"ease_in_ticks": 8, "ease_out_ticks": 24, "hold_ticks": 18, "alpha": 0.4, "fill_scale": 0.5, "pulse": 0.03, "pulse_ticks": 50, "min_tier": 1},
+	"standing": {"ease_in_ticks": 8, "ease_out_ticks": 24, "hold_ticks": 18, "brawl_hold_ticks": 50, "alpha": 0.4, "fill_scale": 0.5, "pulse": 0.03, "pulse_ticks": 50, "min_tier": 1},
 }
 
 static var _data: Dictionary = {}
@@ -66,13 +69,27 @@ static func is_active(S: SimState, f) -> bool:
 	var cl = S.game.clash
 	if cl != null and (cl.A == f or cl.D == f):
 		return true       # in a beam clash both hold their aura up (the loser flares: beam_struggle.gd)
-	var ex = S.dirS.ex
-	if ex != null and ex.A == f:
+	var ex = DirBrawl.exOf(S)
+	if in_brawl(S, f):
+		if swinging(S, f):
+			return true       # a live brawl: neither is "the attacker", each is attacking while their own blow is under way
+	elif ex != null and ex.A == f and not (DirBrawl.isBrawl(ex) and ex.branch == ""):
 		return true
 	for b in S.beams:
 		if b.A == f:
 			return true
 	return false
+
+
+## f is one of the two in a brawl that is still live (a finisher or a launch ends it).
+static func in_brawl(S: SimState, f) -> bool:
+	return DirBrawl.inBrawl(S, f) and DirBrawl.exOf(S).branch == ""
+
+
+## In a brawl: a blow of f's is on its way, f is winding or charging one, or f holds a catch. All three are the
+## director's read-only questions.
+static func swinging(S: SimState, f) -> bool:
+	return DirBrawl.beatAt(S, f) >= 0 or not DirBrawl.winding(S, f).is_empty() or String(DirGrapple.now(S, f).get("role", "")) == "catcher"
 
 
 ## Once per consume(): ease each slot's level toward its target. forms: the transformations in play (VfxTransform.Form).
@@ -100,7 +117,8 @@ func step(S: SimState, frozen: bool, forms: Array) -> void:
 			_hold[i] = 0
 		else:
 			_hold[i] = mini(_hold[i] + 1, 100000)
-		if on or _hold[i] <= int(p("standing", "hold_ticks")):
+		var bridged: bool = level[i] >= 1.0 and _hold[i] <= int(p("standing", "brawl_hold_ticks")) and in_brawl(S, f) and not f.hidden and f.state != "down" and f.state != "launched"
+		if on or _hold[i] <= int(p("standing", "hold_ticks")) or bridged:
 			if level[i] <= 0.0 and on:
 				started += 1
 			level[i] = minf(level[i] + 1.0 / maxf(p("standing", "ease_in_ticks"), 1.0), 1.0)

@@ -30,6 +30,11 @@
           "minimum": 0,
           "description": "Ticks it stays up after the last charge or attack."
         },
+        "brawl_hold_ticks": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "In a brawl, the ticks a full aura stays up after the fighter's last blow, so it does not blink between blows. It never brings one back."
+        },
         "alpha": {
           "type": "number",
           "minimum": 0,
