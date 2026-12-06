@@ -1,0 +1,1423 @@
+palette
+  ok   glass mid comes from data/art/effects.json (9fd6e4)
+  ok   desert dust mid is Art's (e0c48a)
+  ok   the ocean takes no cracks
+  ok   city crack line is Art's (1f2329)
+  ok   haze is Art's (cfe6f0)
+cracks and vents
+  ok   a crater of energy 14 was dug
+  ok   one crack set a record, but the two entrance craters get none: only the dug one (1 sets, 3 records)
+  ok   fissure vents are scheduled (2 jobs)
+  ok   the vents ran and threw dust (2 bits)
+  ok   sets rebuilt long after their records have no vents
+  ok   a set queued this tick is not built this tick (1 pending, 0 builds)
+  ok   after 2 ticks it is due (made 0, now 3)
+embers
+  ok   GLASS TRENCH sheds embers (9)
+  ok   FIRESTORM sheds embers (8)
+  ok   HORIZON CLEAVE sheds embers (7)
+  ok   FIELD SCAR sheds embers (9)
+pool
+  ok   the debris pool stays within 460 (196)
+floors
+  ok   a skyscraper (11) and a small building (0) exist
+  ok   a floor punch throws shards and window glass (63)
+  ok   no decal for a skyscraper punch (Rendering cuts the tunnel)
+  ok   building_hit alone (no floor_hit) still bursts (51)
+  ok   floor_hit crack throws something (12)
+  ok   floor_hit dent throws something (5)
+  ok   a pancake of 5 floors schedules its bursts and a ring, the top floor firing at once (5 left)
+  ok   the pancake ran top to bottom and threw dust and shrapnel (36)
+  ok   a heavy hit on a small building leaves two holes (2)
+  ok   the pool holds under repeated pancakes and punches (458)
+ribbon straightness
+  ok   slope 0.0: ribbon points lie on the flight line (worst off-line 0.000 units)
+  ok   slope 0.6: ribbon points lie on the flight line (worst off-line 0.000 units)
+ribbon depth
+  ok   the ribbon starts at the head's depth and runs back through the depths it came from (-770 to -651)
+break ring
+  ok   one break ring on reaching full speed (1)
+water v2: fills, waves and douse
+  ok   a crater to fill was dug
+  ok   a fill with a front speed opens a running front
+  ok   the front throws a foam lip and spray at each end as it runs (60 lips, 86 streaks alive)
+  ok   pouring over a crater's rim is a burst, once (1)
+  ok   the front ends at its extent or its duration, and a rim bursts only once (1)
+  ok   two fronts that meet make one bore splash (1)
+  ok   a table seep (front speed 0) is a few bubbles of foam and no front (4 bits)
+  ok   the wave sends its six pulses and is done (6)
+  ok   the wave's crossing of the crater's rim is a burst (1)
+  ok   a douse is a few small pale puffs of steam, never a bank (5)
+  ok   reduced motion throws fewer
+  ok   a flood of cues stays inside the fronts' cap, the spray cap and the pool (0 fronts, 147 streaks, 184 bits)
+  ok   a held sim (hit-stop, a pause) holds the front
+  ok   the same cues give the same bits
+water
+  ok   open sea found at x=6000
+  ok   the effect scale grows with speed and tier (2.63 vs 0.45)
+  ok   a skip throws spray and foam (37 bits, 35 spray)
+  ok   the fifth skip is smaller than the first (28 < 37)
+  ok   a splash of 8 (a skip's own) is not also a plunge
+  ok   a plunge throws more than a skip (62 > 37)
+  ok   the plunge schedules its rebound
+  ok   the rebound jet follows (115 more)
+  ok   low quality throws less (13 < 37)
+  ok   a beam over the sea throws spray along its length (720 hits, 323 bits)
+  ok   the spray stays within its cap (260) and the pool within 460
+  ok   a fast low flight leaves a wake (2)
+  ok   no wake when slow, high or hidden
+  ok   water_enabled off throws nothing
+  ok   with the floor off a splash on the sea is the plunge, as it was
+  ok   with the floor on the same splash is a landing on the sheet (a slap), not a plunge
+  ok   the slap throws spray, foam and flat rings and schedules no rebound (27 bits)
+  ok   the sheet's spray stays lower than a plunge's column (51 against 275 units)
+  ok   the grapple's down throw splashes bigger than a landing (44 against 27 bits)
+  ok   a throw's cue far from the splash is not its (27 bits, as a landing's)
+  ok   reduced motion draws fewer (15 against 27) and one ring
+  ok   low quality draws fewer (11 against 27)
+  ok   the same splash draws the same bits twice (44)
+  ok   the switch (sheet_splash_enabled) puts the plunge back with the floor on
+  ok   a splash of 8 (a skip's own) is not a slap either
+  ok   with the data's own floor setting (floor on) a splash on the sea is a slap on the sheet, as in the played build
+  ok   missing data falls back to the defaults
+  ok   data/vfx/water.json and the built-in defaults agree
+transformation
+  ok   full: gather 60, break 30, settle 90 ticks as in section 10.8 (60/30/90)
+  ok   short: gather 24, break 18, settle 48 ticks as in section 10.8 (24/18/48)
+  ok   live: gather 10, break 14, settle 24 ticks as in section 10.8 (10/14/24)
+  ok   a longer full version (a final-form reveal, 4 s) scales every beat (80/40/120)
+  ok   a full version's clock runs through frozen (paused) ticks (age 100 after 100)
+  ok   tick 100 of a full version is in the settle
+  ok   the form ends after its 180 ticks
+  ok   a live version holds on a hit-stop (age 2 after 2 live and 2 frozen ticks)
+  ok   the aura is drawn in over the gather and is full size at the break
+  ok   the new aura is strongest at the break, holds, and eases out at the end (0.90, 0.00)
+  ok   each tier has its own aura shape (4 distinct)
+  ok   both fighters can transform at once
+  ok   a slot has one form at a time; the newest wins
+  ok   transform_enabled off starts nothing
+  ok   missing data falls back to the defaults
+  ok   data/vfx/transform.json and the built-in defaults agree
+standing aura
+  ok   free fighters have no standing aura after 30 ticks
+  ok   charging eases the aura in over 8 ticks (0.13, 0.25, 0.38 ... 1.00)
+  ok   only the charging fighter has it
+  ok   it holds 18 ticks after the charge ends, so it does not blink between beats
+  ok   then it eases out to zero (0.96 ... 0.00)
+  ok   being the attacker of the running exchange turns it on, being the defender does not
+  ok   in a brawl it holds 50 ticks after the last blow and then eases out (1.00, 0.00); one already easing out is not brought back (0.75 to 0.50)
+  ok   a beam charge turns it on
+  ok   a beam of its own turns it on
+  ok   a hidden fighter has none
+  ok   a frozen tick holds the level (0.50)
+  ok   the slot's own transformation cuts it (that effect draws the aura)
+  ok   in three real minutes each fighter's aura comes and goes, and it is not constant: off 2666 of 21600 ticks, switching 64 times (seed fighter on/off/switches: 12345 f0 3235/365/7, 12345 f1 3359/241/5, 4 f0 2674/926/23, 4 f1 2836/764/19, 7 f0 3439/161/5, 7 f1 3391/209/5)
+  ok   and it does not blink: gone and back within half a second 10 times in those six fighter-minutes (24 at most)
+  ok   in a brawl each is read by their own blows: the one who did not start it is attacking while theirs is under way (1691 of 1691 ticks), and the one who did is not while they have none (6661 of 6661)
+  ok   missing data falls back to the defaults
+  ok   data/vfx/aura.json and the built-in defaults agree
+reactions to power
+  ok   a fighter who is not worn has a steady aura
+  ok   a battered core makes the aura drop out (16 of 300 ticks, lowest 0.60)
+  ok   a broken core on the brink drops it deeper (0.20 against 0.60)
+  ok   the flicker is a pure function of the tick, and the two slots do not flicker in step
+  ok   the wear flicker begins at most 3 dropouts in any second across both fighters (Legal k05)
+  ok   reduced motion: a steady dimming, no flicker (0.60)
+  ok   tier 2: no rubble, nothing at all from the world
+  ok   rubble lifts from tier 3 and more of it at tier 4 (16, 35 in 4 s)
+  ok   rubble is scattered on both sides, never spawned straight under him, and rising (7 left, 13 right, 20 rising, nearest spawn 19 units)
+  ok   the world stands down while he charges (Legal's stacking rule)
+  ok   nothing for a hidden fighter
+  ok   nothing while he is high in the air
+  ok   reduced motion throws less rubble (17 < 35)
+  ok   rubble stays within its cap (20 of 36)
+  ok   no cracks before he has stood still for half a second
+  ok   standing still at tier 3 starts a web of cracks under him
+  ok   it fades in and stays while he stands (1.00)
+  ok   after he walks away it stays a moment, fades and is removed (after 150 ticks)
+  ok   no standing cracks below tier 3
+  ok   none while charging either
+  ok   a big impact blows the windows of the block (6 of the 93 buildings of three floors or more within 1800 units listed for Rendering)
+  ok   the shock travels: the farther buildings go later (0.05 s spread)
+  ok   the glass flies and the pool holds (144 thrown, 16 live)
+  ok   the list is pruned after a few seconds
+  ok   nothing below tier 3
+  ok   a small impact blows nothing
+  ok   the owner's tier decides (the other fighter is tier 1)
+  ok   react_enabled off does nothing
+  ok   red, gold and white auras are drawn in Art's Anti-hero violet (9a80d8)
+  ok   a cool aura colour is kept as it is
+  ok   missing data falls back to the defaults
+  ok   data/vfx/react.json and the built-in defaults agree
+the windows wave's index
+  ok   the staged blast brings buildings down (14) and leaves the index ready
+  ok   the index is listed over several ticks, never in one
+  ok   through the index: the same buildings in the same order as walking them all (1155 asks on the staged scene and three seeds, 54979 buildings found, 0 wrong)
+  ok   the buildings moved under it (a swing): still through the index, and still the same buildings
+  ok   a new match's buildings: it walks them until they are listed, and answers the same either way
+speed lines
+  ok   a heavy that lands starts one streak
+  ok   it points along the blow, from the attacker (to the right) toward the hit (-1.00)
+  ok   still playing after five ticks, hit-stop ticks included
+  ok   gone after six
+  ok   a light hit, or a heavy landing with no number (a landing or collision), starts none
+  ok   a launch starts a streak
+  ok   pointing along his launch (0.96, 0.29)
+  ok   a heavy that launches is one streak, not two
+  ok   two hits two ticks apart on different fighters give one streak (the gap)
+  ok   and the next after the gap gives another
+  ok   a heavy waits for the end of its exchange (nothing yet)
+  ok   the exchange's last landed heavy gets the one streak when it ends (x 20050)
+  ok   an exchange with a launch has the launch's streak and nothing else (1)
+  ok   a sig exchange tagged '' gets a panel, so no streak (2 suppressed)
+  ok   a heavy exchange tagged 'RIPOSTE' gets a panel, so no streak (1 suppressed)
+  ok   a hit with a limb_break event gets a panel, so no streak
+  ok   a hit with a ko event gets a panel, so no streak
+  ok   a hit with a finisher_start event gets a panel, so no streak
+  ok   a won clash (decisive) gets a panel too
+  ok   a long exchange does not hold its heavy's streak for more than 45 ticks
+  ok   a riposte that does not launch has its last heavy's streak
+  ok   a clash that is not won (no decisive event) has its heavy's streak
+  ok   twelve scripted exchanges: 12 streaks (4 heavies, 3 launches, 2 launches each with a follow-up heavy of its own, 1 of two heavies), 3 hits left to panels (the signature, the riposte and its launch), 5 heavies left without because they are the blow that launched
+    (live, for the record: 9.0 streaks a minute, 1 panelled, 3 second hits capped)
+  ok   in two real minutes of play the speed lines fire (18)
+  ok   speedlines_enabled off starts none
+earth, material and fire
+  ok   a debris event of 12 throws up to 12 chunks (10)
+  ok   they tumble (every chunk spins) and are drawn as earth (9 of 10)
+  ok   grey ground debris takes the biome's own earth colour (a8adb6)
+  ok   a tower's debris is steel and concrete, drawn with the shared rim
+  ok   a house's debris keeps its wood colour
+  ok   the pool holds under a flood of debris (457)
+  ok   low quality throws fewer (2)
+  ok   reference_events leaves the reference consumer only what this hub does not draw (1 of 4)
+  ok   with the effects off it returns every event
+  ok   earth_enabled off throws nothing
+  ok   debris at a building that fell in the tick is left to the fall's own effect
+  ok   a dust event throws puffs in the biome's own dust colours (5 puffs, a8adb6)
+  ok   a coloured dust event (a glass trench) keeps its own hue
+  ok   fire events throw flames, within the cap (40 made, 40 alive of 40)
+  ok   with a little smoke (10 puffs)
+  ok   reduced motion: fewer flames and no smoke (30)
+  ok   a slam throws clods and dust (14 chunks, 7 puffs on soil)
+  ok   sand throws fewer chunks and more dust (7, 11 against 14, 7)
+  ok   paving throws sharper, more chunks (16)
+  ok   a faster landing throws more (30 against 5)
+  ok   a skid throws its surface back along the way he came
+  ok   a bounce and a leave over water throw no earth
+  ok   a bounce throws clods and dust (6)
+  ok   leaving a lip throws chunks along his leaving vector, forward and up (7, 7)
+  ok   leaving a crest throws only dust
+  ok   a tumble that ends in the air (water) throws nothing
+  ok   a tumble and a journey that stop leave a settling cloud (5)
+  ok   a journey that ends at a wall bursts chunks
+  ok   the pool holds under a flood of contact events (447)
+  ok   a crater throws its ejecta as tumbling chunks and lifts dust off the rim (16 chunks, 15 puffs)
+  ok   a small impact throws less
+  ok   where a slide stops, a burst of dust and chunks off the berm (10)
+  ok   a sliding body sprays his surface back, more when fast, none when nearly stopped (29, 4, 0)
+  ok   real ground-contact events (data/biomes/contact.json enabled): 29 events handled, 510 chunks and puffs thrown
+  ok   missing data falls back to the defaults
+  ok   data/vfx/earth.json and the built-in defaults agree
+biome effects
+  ok   Art's fifteen biomes all have a plume the effects can draw (15 ids, missing ejecta for [])
+  ok   the plume specs are Art's: desert sand, volcanic embers, jungle steam, a wet beach, a ringed sea ice
+  ok   a village, the city and a name Art has not drawn have no plume: nothing added
+  ok   with no fine ids in the match the stored biome's name is read (desert, forest, mountains, plains, city)
+  ok   in the city the biome effects add nothing
+  ok   the open ocean's plume is the water effects' own: nothing added here
+  ok   a crater in the desert: one column and one burst star (1 columns, 1 stars)
+  ok   the puffs are Art's desert colours (16 of 25 puffs in lit, mid or shade)
+  ok   the column stands up out of the ground (312 units from foot to top)
+  ok   the star is gone in two ticks: one still burst, never a flicker
+  ok   a white puff and a black puff on green count at full weight (1.00, 1.00)
+  ok   a puff the ground's own colour counts 0.3 and one a little off it in between
+  ok   in all fifteen biomes every plume colour with a step of 10% or more from its ground has weight 1.0
+  ok   a second crater within a second has no star (1 stars)
+  ok   a slam and the crater it digs make one column, not two (1)
+  ok   tier 4 builds a taller plume and throws well over one and a half times the chunks of tier 1 (top 337 against 177; 22 against 12 chunks)
+  ok   a slow landing throws less (3 against 14 chunks)
+  ok   reduced motion: fewer bits and no star (46 against 80 bits)
+  ok   ocean: nothing added
+  ok   forest and jungle throw leaf diamonds, and the jungle's ground steams (26, 26 leaves, 3 steam)
+  ok   tundra, taiga, ice sheet and sea ice throw snow crystals
+  ok   the sea ice has its ring of black water and the beach its ring of wet sand, the desert none
+  ok   volcanic ground throws ash flakes and ember CHIPS (steady), never the pulsing ember bit (16 ash, 0 ember bits)
+  ok   the ember chips are Art's orange (14)
+  ok   savanna tumbles grass, the wetland flings reed, the desert's dune face slumps in streaks
+  ok   every biome but the open ocean builds a column
+  ok   the same crater gives the same bits
+  ok   a bounce in the forest sheds leaves (6)
+  ok   a slide's end in the mountains throws rock ({ "puff": 10, "chunk": 21 })
+  ok   debris that lands stays two seconds on (2 chunks), and leaves and chunks are all gone in nine (0 leaves, 0 chunks left)
+  ok   a flood of impacts stays inside the pool's cap (460 of 460)
+biome effects on the planet
+  ok   the planet has a desert, a forest and mountains or highland on dry ground (found ["forest", "desert", "mountains"])
+  ok   a crater in the planet's desert: one column and one burst star (1 columns, 1 stars)
+  ok   the planet's desert puffs are Art's desert colours (16 of 25 puffs in lit, mid or shade)
+  ok   the column stands up out of the planet's ground (312 units from foot to top)
+  ok   on the planet tier 4 builds a taller plume and throws well over one and a half times the chunks of tier 1 (top 684 against 524; 22 against 12 chunks)
+  ok   a bounce in the planet's forest sheds leaves (6)
+  ok   a slide's end in the planet's mountains throws rock ({ "puff": 10, "chunk": 21 })
+  ok   on the planet debris that lands stays two seconds on (2 chunks), and leaves and chunks are all gone in nine (0 leaves, 0 chunks left)
+biome ambient life
+  ok   every biome that has an ambient recipe is one of Art's, and every recipe it names exists (15 biomes, wrong: [])
+  ok   the recipes' colours are tokens or hexes
+  ok   tundra: snow drifts in the air (51 flakes, 51 of a cap of 60)
+  ok   the city (no recipe) has no ambient flecks
+  ok   the desert's heat is motes of warm light rising (28 rising)
+  ok   volcanic ground has ash falling (44 falling)
+  ok   the forest drops a few leaves (9, cap 24)
+  ok   reduced motion halves it (28 against 51)
+  ok   low quality makes less (19 against 51)
+  ok   nothing is made while the sim is held (a hit-stop, a pause)
+  ok   the same ticks give the same drift
+  ok   it is made about the fighters, not across the world
+  ok   the switch (biome_ambient_enabled) stops it
+  ok   as shipped it is off until Orb has seen it (VfxLook.BIOME_AMBIENT_DEFAULT false: nothing drifts)
+biome scars
+  ok   every plume kind of Art's has a scar answer (missing [])
+  ok   the desert's scar colours are Art's glass: dark green-black and a pale edge
+  ok   a beam along sand throws glints and dark glass chips ({ "chunk": 55, "ash": 64 })
+  ok   off ice: melt steam and slate chips ({ "puff": 36, "chunk": 46 })
+  ok   on volcanic ground: steady orange chips in Art's edge colour (22), never the pulsing ember bit
+  ok   on soil: black char flakes ({ "ash": 57 })
+  ok   in the city nothing is added
+  ok   a stronger beam throws no less (106 against 50)
+  ok   reduced motion throws fewer
+  ok   a tick with eight scorch samples stays near the per-tick cap (6)
+variant debris
+  ok   the ten new rows each have emitters for every fx kind of their row and none beyond (10 rows; gaps [])
+  ok   no built name (HORIZON CLEAVE, BOULEVARD RAZE, FIELD SCAR, FIRESTORM, GLASS TRENCH, RIDGE BORE) has variant debris (stray [])
+  ok   the built names draw the same bits with the switch on as off, and nothing of a variant's own draws with it off (differ: [])
+  ok   ICEFIELD THAW draws dust, steam ({ "puff": 88, "snow": 57, "chunk": 29 })
+  ok   FLOE SPLIT draws dust, shards ({ "puff": 24, "shard": 85, "spray": 32 })
+  ok   VINE SHEAR draws dust, steam ({ "puff": 75, "splinter": 53, "leaf": 56 })
+  ok   GRASSLAND BLAZE draws dust, fire ({ "puff": 57, "splinter": 65, "cinder": 55 })
+  ok   FROST HEAVE draws dust, plates ({ "puff": 32, "chunk": 34, "plate": 56 })
+  ok   PINE BREAK draws dust, powder ({ "puff": 69, "splinter": 30, "snow": 141 })
+  ok   MIRE BOIL draws dust, steam ({ "puff": 89, "chunk": 56, "spray": 38 })
+  ok   SHORE SCOUR draws dust, spray ({ "puff": 25, "chunk": 44, "spray": 84 })
+  ok   SCREE RUN draws dust ({ "puff": 39, "chunk": 94 })
+  ok   CRUST SEAR draws dust, embers, ash ({ "puff": 25, "chunk": 57, "ash": 84 })
+  ok   no two of the ten throw the same pieces in the same colours ([])
+  ok   FLOE SPLIT throws ice shards in the sea ice's colours (56)
+  ok   FROST HEAVE throws thin flat plates (35)
+  ok   CRUST SEAR: steady orange chips (31) and ash, never the pulsing ember bit
+  ok   SHORE SCOUR and MIRE BOIL throw water streaks
+  ok   GRASSLAND BLAZE: cinders under the ember budget and tumbling straw
+  ok   a row's dust puffs are its own fx.dust colour (PINE BREAK e8f1f6)
+  ok   a stronger beam throws no less (252 against 121), reduced motion fewer (90 against 166)
+  ok   a tick with eight scorch samples stays near the per-tick cap of 8 (worst 8)
+  ok   a long ICEFIELD THAW asks the flash register nothing (0 rows)
+forest fire
+  ok   a forest with nothing burning makes nothing
+  ok   a burning tree makes flames, embers and smoke ({ "flame": 12, "ember": 4, "smoke": 2 })
+  ok   the flames are steady orange and sit in the tree's crown (4 of 4)
+  ok   a tree catches up over its first tenth, burns full, and dies down at the end
+  ok   a charred tree (burn 1, dead) makes nothing
+  ok   a felled tree (burn 0, dead) makes nothing
+  ok   a stand of 60 burning gives flames to at most max_trees (24 of 60)
+  ok   the flames stay under their cap, which leaves the explosions their room (peak 36, cap 36, earth's 40)
+  ok   reduced motion makes fewer flames (6 against 12) and no smoke
+  ok   the switch (forest_fire_enabled) stops it
+  ok   a fire beyond the framing's span makes nothing (but is counted)
+  ok   the same burning tree draws the same fire twice (3 flames)
+  ok   the embers stay under the pool's cap (3)
+  ok   every tree kind has a crown read from its cover mesh (start, end, widths)
+  ok   a palm's and an acacia's crown sits high on a bare trunk, a fir's reaches nearly to the ground
+  ok   an acacia's umbrella is wider than a fir's tip
+  ok   the fire sinks with the char line and reaches down the trunk, never below the crown's foot at the top (1.00, 0.65, 0.30)
+  ok   the flames follow the kind's crown: a palm's start high up (112), a fir's low (44)
+  ok   with no kind hook every tree is the broadleaf
+aftermaths
+  ok   with the aftermaths' switch off the state has no arrays
+  ok   with the switch off nothing is drawn
+  ok   a fire line makes flames, smoke and embers ({ "flame": 71, "fember": 31, "fsmoke": 17 })
+  ok   the flames are steady orange and sit along the strip (12 of 12)
+  ok   a fire line dies down as it ends (15 against 71 flames)
+  ok   a long fire line keeps the flames under their cap (peak 26, cap 26, earth's 40)
+  ok   reduced motion makes fewer flames (36 against 71) and no smoke
+  ok   the same strip draws the same fire twice (12 flames)
+  ok   the switch (after_enabled) stops it
+  ok   a strip beyond the framing's span makes nothing
+  ok   a glowing strip sends up embers (39 made, 14 alive, under the pool's cap)
+  ok   a strip that has cooled (its end time passed) sends up no more
+  ok   a snow dump makes a powder curtain and ground puffs ({ "snow": 60, "spuff": 5 })
+  ok   the powder stays under its cap (59)
+  ok   a settled rubble strip (no scree run going) makes nothing
+  ok   while the scree run goes, chunks and dust come down the slope ({ "scree": 19, "sdust": 11 })
+  ok   a trench with no water at its sides has no walls to draw
+  ok   the parted sea's walls throw spray and foam ({ "spray": 24, "foam": 4 })
+  ok   a wet shore is foamiest at the start of its wet time (11 fresh, 0 old)
+  ok   a split floe's lead has a sea smoke (none in reduced motion)
+  ok   glaze, cleared, plates, burnt, crust and flooded ground draw nothing of VFX's (Rendering's looks)
+trails across contacts
+  ok   the outer band is thin and pale (width 0.34 bh, alpha 0.36), so a ribbon reads as a trail and not a solid shape
+  ok   a fast dive has a long history and a strong trail (16 points, k 0.98)
+  ok   a contact keeps one point of the path
+  ok   the ribbon after the landing starts at the contact and is a short taper to the fighter, not the dive's arc (140 against 1500 units)
+  ok   and it ends at the fighter: every point of it is within 200 units of the head
+  ok   after eight ticks of slowing, a trail on the ground has faded (k 0.19 from 0.99) and one in the air has not (0.62 from 0.99)
+  ok   land, bounce and journey_end each break the landing fighter's trail, and only his (3)
+  ok   leaving the ground does not (the flight after it is the new trail)
+intro and last stand
+  ok   a default match has two entrance craters and no crack set for them: their fine cracks read as dark dashes at the side-on camera (2 craters, 0 sets)
+  ok   the effects clock is the sim's time plus the intro's ticks (1.52 s at 90 ticks)
+  ok   an entrance landing throws clods, a skirt and column of dust and one ring (16 chunks, 15 puffs, 1 ring)
+  ok   a landing with no fall before it (the skipped intro) throws nothing
+  ok   reduced motion: fewer pieces and no ring (15 against 31)
+  ok   the landing's dust lives at most 1.28 s (limit 1.5) and rises at most 53 u/s
+  ok   the ring is a ground ring (flat) and ends within 2.5 crater radii (421 of 490)
+  ok   every puff and chunk of the landing has cleared within 100 ticks (75)
+  ok   with the floor on an entrance landing in deep water (r 0) is a splash on the sheet, no clods (23 bits, 0 chunks)
+  ok   the entrance splash lives at most 1.20 s (limit 1.5), cleared by the staredown
+  ok   the entrance splash is smaller than a landing's (23 against 27 bits)
+  ok   a crater dug (r 196): the earth's landing as before, no splash
+  ok   a landing with no fall before it (the skipped intro) throws no splash either
+  ok   reduced motion: fewer pieces (11 against 23)
+  ok   the switch off: the landing as before
+  ok   with the floor off the landing is the earth's, as it was
+  ok   no crack set for an entrance crater of a played intro either
+  ok   an earth chunk at rest has at most 0.3 s left (-1.00)
+  ok   a fighter in the intro's fall has his trail but no break ring (0 rings, k 1.00)
+  ok   a job scheduled in the intro runs while S.T stands still (2 bits)
+  ok   the ring comes up on the fighter who reached the brink (1.00), and only on him
+  ok   the window counts his free time: it holds on frozen ticks
+  ok   it fades when the window expires on its own (0.27)
+  ok   when it is used, one ring leaves him (12 ticks)
+  ok   an actor out of range is ignored
+  ok   with the aura effects off there is no mark
+intro fall
+  ok   the played intro falls (4 falls seen, 1196 fighter-ticks in the intro state)
+  ok   no wind mark stands beside a fighter in the intro's fall (most seen at once: 0)
+levitating rocks
+  ok   no rocks below tier 3, 5 at tier 3, 10 at tier 4
+  ok   fewer at low quality, never past the pool of 12
+  ok   the level comes up at tier 3 and stays at zero at tier 2 (1.00, 0.00)
+  ok   none while he charges (Legal's stacking rule)
+  ok   none while he is hidden
+  ok   none high in the air, away from the ground they come from
+  ok   they sink when he moves fast (1.00 to 0.00)
+  ok   a transformation of that slot takes them down
+  ok   flag off: nothing runs
+  ok   the pieces are an uneven cloud, not a ring (spacing varies by 62%, distances 1.1 to 2.5 heights)
+  ok   the same seed gives the same cloud, each fighter his own
+  ok   the flag is on by default
+  ok   few: at most 10 shown at tier 4, 12 in the pool
+  ok   small: no piece over 45 units, 0.60 of a fighter's height (largest 33)
+  ok   each drifts its own way: both directions (8 and 2), all ten speeds differ, all slow (0.05 to 0.22 rad/s)
+  ok   never spiralling: every piece keeps its own distance from him over a minute of drift
+  ok   never rising in a column: each stays at its own height (a bob of 0.07 only), the highest 1.93 heights up
+  ok   missing data falls back to the defaults
+  ok   data/vfx/power.json and the built-in defaults agree
+levitating rocks: left behind in world space (GB-007)
+  ok   he is 'still' only below about a walking pace (6 fighter heights a second), not at a dash (14 to 18)
+  ok   standing, the rocks are up (1.00)
+  ok   the moment he dashes none stays attached to him (level 0 after 1 ticks)
+  ok   forty ticks into the dash none rides beside him: the nearest drawn piece is 496 units from him (3 fighter heights is 225)
+  ok   and a second later they are all gone (fallen and faded)
+  ok   a standing fighter who starts to charge: every piece has gone within a second and a half, none left in a field round him
+  ok   speed hovering about the limit does not make the rocks flicker on and off (1 releases in 300 ticks)
+  ok   and standing still again they come all the way up, not a few stuck at part (1.00)
+blast amplification
+  ok   no extra at tier 1, more at each tier above
+  ok   on by default, for power-up craters at the break too (Legal, RL-059)
+  ok   more bits to the pool at each tier (extra 0, 6, 12, 20)
+  ok   one shock ring at tiers 2 and 3, a second behind it at tier 4 ([0, 1, 1, 2])
+  ok   the pebble fall and the settling dust have all come due and run within two seconds
+  ok   tier 4 throws a good handful of rim chunks (6)
+  ok   at the break: one amplification, scaled by tier (a second ring at tier 4)
+  ok   tier 3: one ring, rim chunks
+  ok   nothing in the gather (the crater two ticks into it)
+  ok   none for a power-up that comes with no transformation (a charge's power-up)
+  ok   one crater a transformation: a second in the same form gets none
+  ok   none for a power-up in the air
+  ok   blast_powerup_enabled off: none
+  ok   no fighter's gather has a scream or a crouch now: the off list is empty
+  ok   a fighter on the off list (a scream or a fists-at-sides crouch in his gather) gets none
+  ok   the rocks are stood down through the transformation (level 0.00)
+  ok   the ring lies flat on the ground (1 ring, all flat)
+  ok   the chunks are thrown and fall: 6, all under gravity, none rising (that is the rubble lift's)
+  ok   none from a fighter who is charging
+  ok   none for a crater nobody caused (an entrance crater)
+  ok   two craters in one tick make one amplification (the rate limit)
+  ok   reduced motion keeps the debris and drops the shock rings
+  ok   missing data falls back to the defaults
+  ok   data/vfx/power.json (blast) and the built-in defaults agree
+pressure rings
+  ok   no ring at tier 1, bigger at each tier above
+  ok   on by default (a ring of air is not one of Legal's seven marks)
+  ok   tier 1: none
+  ok   tier 2: a ring at the dash, the hard turn and the hard stop (1, 1, 1)
+  ok   tier 4 adds a second ring to each (6 rings against 3 at tier 3)
+  ok   the ring grows with the tier, not the speed (114, 135, 161 units)
+  ok   it lies across his line of travel (narrow axis along the dash)
+  ok   no second ring at quality low (3)
+  ok   no second ring with reduced motion (3)
+  ok   none for a launched fighter (a hit is not a dash)
+  ok   none while hidden
+  ok   none for ordinary movement under the dash speed
+  ok   stutter-stepping is rationed by the cooldown (3 rings)
+  ok   flag off: none
+  ok   missing data falls back to the defaults
+  ok   data/vfx/power.json (pressure) and the built-in defaults agree
+energy blasts
+  ok   on by default
+  ok   a shot in S.shots is drawn: 2 shots, 17 quads
+  ok   none drawn once S.shots is empty (after shot_end)
+  ok   32 live shots in one draw (272 quads of 380)
+  ok   interpolated between ticks: 60, 30 and 0 units back at 0, half and 1 (60, 30, 0)
+  ok   a shot fired this tick sits at its start
+  ok   held where it is through a hit-stop (the shots do not move then)
+  ok   a seeking shot's slight arc starts and ends on its line (22.5 at the middle)
+  ok   a bolt is small with a short tail; a charged shot is bigger by its power and its charge, with a halo (17, 37, 40 units)
+  ok   each shot is in its owner's lane colour (8fd6ff and 9a80d8)
+  ok   the cores stay coloured: no white, gold or red (Legal)
+  ok   a hit: a flash and a ring (["flash", "ring"])
+  ok   a guard: a splash fanning back toward the shooter (dx -1)
+  ok   a deflect: a ring in the deflector's colour (9a80d8)
+  ok   a dodge: nothing at him (the shot flies on)
+  ok   'shrug' has its small flash
+  ok   'stop' has its small flash
+  ok   a trade: a burst with a ring in each fighter's colour
+  ok   a trade's burst is drawn (10 quads)
+  ok   the effects are gone after their life
+  ok   a shot that ends on the ground throws dust and chunks (14 bits)
+  ok   a shot that ends on the water is handled
+  ok   blast_charge starts the charge on his hand
+  ok   it builds over the 30 ticks (0.18 at 8, 0.96 at 33)
+  ok   blast_full marks it complete
+  ok   the charge is drawn on the hand (6 quads)
+  ok   the shot leaving ends the charge
+  ok   and it fades off the hand
+  ok   blast_cancel ends it
+  ok   charge_stopped ends it
+  ok   the Anti-hero's charge is plates along the forearm, the hero's thin rings (plates, rings)
+  ok   both charges drawn, and no disc (a sphere) among the quads
+  ok   shots_enabled off: nothing
+  ok   missing data falls back to the defaults
+blast explosions
+  ok   on by default
+  ok   Game Design's radii: a bolt 0.5 bh, an arc 1, a tapped charged shot 1.5, a full one 2 (38, 75, 113, 150 units)
+  ok   times 1.25 at the shooter's tier 3 and 1.5 at tier 4
+  ok   the smoke stays 2, 3, 4 and 5 seconds by size, for show
+  ok   more of everything for a charged shot than a bolt (15, 32 bits)
+  ok   a ground burst has flame, sparks, smoke, chunks and a ring ({ 8: 5, 6: 12, 4: 7, 3: 7, 5: 1 })
+  ok   the ring lies flat on the ground
+  ok   the chunks are thrown and fall
+  ok   the scorch smoulders: 8 wisps queued over the next seconds, and the flames come in two later waves (2)
+  ok   they come due and run (18 more bits), then it is over
+  ok   on a fighter: flame, sparks, smoke; no chunks, ring or scorch
+  ok   a guard or a deflect: sparks and smoke, no flame
+  ok   on water: steam, no flame
+  ok   twenty bursts at once: 48 flames (cap 48), 12 sparks (cap 100), 316 bits (cap 460)
+  ok   thinned at quality low (13 against 32 bits); no ring with reduced motion
+  ok   a shot that misses and meets the ground explodes in flame and sparks (1 explosion)
+  ok   a bolt that hits a fighter bursts into flame
+  ok   a guard throws sparks and smoke, not flame
+  ok   a dodge: no explosion at him
+  ok   explosions_enabled off: the old dust and flash only
+  ok   a knocked-loose shot trails smoke (30 puffs in 30 ticks), a plain one none
+  ok   and it is drawn tumbling: a turning cross of light on it and a straight tail in place of the flavoured ribbon (7 quads against 9)
+  ok   a new mine is arming
+  ok   it arms after 30 ticks
+  ok   both are drawn (14 quads: KAI's rings in the air, VORR's plates on the ground)
+  ok   the mines are hexagonal plates and a caltrop's hexagonal hub, never a glowing sphere (6 hexagons, 1 filled ellipses: the hovering one's shadow)
+  ok   each fighter has his own look (rings 5 quads, plates 10)
+  ok   mine_fuse puts it on the fuse
+  ok   mine_end: the blast, and it is gone
+  ok   a ground mine's blast is a ground burst
+  ok   mine_place and mine_armed (the events a sim would send) are read
+  ok   missing data falls back to the defaults
+blasts, round two: mines, wild deflects, spray, buildings, air bursts
+  ok   the sim lays a hovering mine and a ground mine
+  ok   a mine is not drawn as a shot in flight: it has its own look (6 hexagons, 0 shots)
+  ok   at gameplay zoom a mine is distinct from a bolt: hexagons and a plate 69 units wide against a bolt's 34 round body
+  ok   arming is dim, armed is bright (alpha 0.28 then 0.95)
+  ok   mine_trip: a flash now and a fuse of 8 ticks, and the fuse shows a warning ring (7 quads against 5)
+  ok   a mine hovering high blows in an air burst, 2 bh across (no chunks, no ground ring: { 8: 4, 6: 10, 4: 1 })
+  ok   a ground mine blows in a ground burst (chunks and a flat ring)
+  ok   and its blast radius is shown as a ring
+  ok   a tier 4 owner's mine blows 1.5 times as wide (225 units)
+  ok   a mine that runs out of life fizzles: sparks and a ring, no flame, no blast
+  ok   a shot stopped by a building throws its concrete chips and dust, bigger for a charged shot (18 bits against 9), and leaves no ground ring
+  ok   a stray bolt out of life bursts in the air (flame, sparks, smoke) and, if it is low, as a ground burst
+  ok   a wild deflect: one knock-off flash (shot_hit's deflect and shot_deflect are one), and no mark on the ground for the landing (1 flash, 0 mark)
+  ok   the knock-off is in the deflector's colour
+  ok   a wild shot is drawn tumbling even if the sim has not counted a deflect (9 quads against the plain shot's 11)
+  ok   and it trails smoke while it flies (30 puffs)
+  ok   where it lands it explodes in a ground burst, the shooter's charged radius (150 units)
+  ok   twelve bolts in twelve ticks (a full spray) leave at most 1 muzzle rings alive, not twelve
+  ok   twelve mines and twenty bolts in one draw: 193 quads of 380, all 20 bolts drawn
+beam plays
+  ok   on by default
+  ok   the beam crosses: its head is drawn in front of it and moves on every tick for 23 ticks (x -654 to 1248)
+  ok   it leaves thin rings behind its head as it goes (7)
+  ok   and when the beam has crossed the head is gone
+  ok   beam_fire: a launch at the muzzle
+  ok   beam_swat: a slash that sweeps round to the swatted beam's own line, the beam he sends off from where he stands (angle 0.82)
+  ok   a swat thins the beam's own ground dust round it (700 units) so the play is seen
+  ok   thin_puffs lets go the puff near and keeps the far one
+  ok   beam_split: the parting, and the sim adds two forks to the state (3 beams)
+  ok   and the forks of a split are crossing beams of their own, each drawn with its head (2)
+  ok   beam_walk is a clean bow wave (a tall ring and two parting wedges: 3 quads); beam_wade is a rough fan of guard blades and a spray with no ring (7 quads)
+  ok   while he walks the effect stays on him (it moved with him 200 units)
+  ok   beam_arrive: the walk ends, a flat ring and a puff of dust where he lands against the attacker
+  ok   a walk that never gets its arrival cue ends of itself (70 ticks)
+  ok   beam_shove: a wedge of the blast in front of him pointing the way he goes and a flat ring at his feet, both behind him in depth (not over his body), dust off his feet while he slides (6 puffs) and it ends after 0.3 s
+  ok   beam_shove in the air: the wedge only, no ring on the ground and no dust
+  ok   beam_shove is off with shove_on 0
+  ok   beam_late: the beam is cut where its head had got to (x 37659) and his answer runs out to that point
+  ok   each play has its own effect (sweep, part, bow wave, guard fan, cut and answer) and each is drawn (quads: { "launch": 2, "swat": 15, "split": 18, "walk": 3, "wade": 7, "late": 12 })
+  ok   the effects take the fighters' lane colours (8fd6ff, 9a80d8)
+  ok   the busiest tick draws 41 quads of 380
+  ok   beamplay_enabled off: nothing
+glasses glare
+  ok   on by default
+  ok   the wearer is the rival's slot (the Anti-hero replaces VORR), not the Protagonist
+  ok   the lens colour c0a0ee is a pale violet: not white, blue over green, violet at a glance (luma 0.68)
+  ok   the wedge colour d8c2f8 is a pale violet: not white, blue over green, violet at a glance (luma 0.79)
+  ok   the halo colour a47ee8 is a pale violet: not white, blue over green, violet at a glance (luma 0.56)
+  ok   the Protagonist's taunt makes no glare
+  ok   the rival's taunt starts a full glare
+  ok   attack in 3 ticks, held 17 ticks (0.4 s is 24)
+  ok   and it is gone after 25 ticks (clears)
+  ok   a glare draws its halo, lens and wedge (3 quads)
+  ok   nothing without a glare (0)
+  ok   a signature's wind-up makes a glint
+  ok   inside the cooldown the next two are not made (not every exchange)
+  ok   after it a taunt glares again
+  ok   cue chin_plant: a full glare
+  ok   cue pride_threshold: a full glare
+  ok   cue glare: a full glare
+  ok   a seal break glares inside the cooldown, with a crack across the lens
+  ok   a frozen tick holds the glare (hit-stop and pause)
+  ok   none during his transformation
+  ok   none during a crouch-and-scream charge
+  ok   none inside a rubble ring
+  ok   reduced motion: on or off, no ramp
+  ok   glare_enabled off: nothing
+  ok   a hidden fighter shows no glare
+press styles
+  ok   off by default (it matches Animation's press-styles flag, also off)
+  ok   styles: heavy, block, mash is speed, timed is tech, a light with no log is speed
+  ok   a beam's damage is not a press
+pair bake: 568 ms, 809 poses
+  ok   mash: a blur of soft discs and a streak and a ring (7 quads)
+  ok   the contact is on the victim's front, between the fighters (80 of 90)
+  ok   and it is gone in its 8 ticks
+  ok   timed: two echoes (Legal f01: never more than 2 of a limb alive; a perfect blow's third is not drawn), a line and a diamond, popping off from the back (quads by tick [12, 12, 12, 12, 12, 6, 6, 6, 1])
+  ok   the rival's blow runs the other way (toward the left)
+  ok   a heavy's wind-up ring waits for its last 10 ticks (0 quads at the start)
+  ok   then it is one thin hollow ring shrinking onto the fist (Legal m07)
+  ok   the release ends the wind-up and draws ghosts, a crescent and two rings (22 quads)
+  ok   a knockback starts the target's flight (30 ticks)
+  ok   and he is drawn with ghosts along his path (15 quads)
+  ok   block: a shield line and a flash (3 quads), and nobody moved
+  ok   the shield is the defender's, facing the attacker
+  ok   reduced motion: no blur discs and one echo (9 quads, against 7 and 17)
+  ok   with the hand-off the style is Animation's (tech, over a light blow's own read), the pose pair is real (16 joints) and it asks for 3 ghosts
+  ok   the fist's path is Animation's (7 points) and the contact is where the tip ends (58)
+  ok   real echoes are whole bodies: 26 quads at the blow (two echoes)
+  ok   the old pose's anchor comes from the position history (-18.0 units back)
+  ok   a speed blow with the real path draws its blur along it (12 quads)
+  ok   the wind-up follows Animation's phase and ticks to contact (t 12 of 24)
+  ok   and it falls back to the cue's timer when Animation's phase ends
+  ok   press_enabled off: nothing
+  ok   the busiest tick draws 64 quads of 380
+LT zip
+  ok   behind the press styles' flag, off by default
+  ok   a light lunge cue starts a speed zip (wind-up 8, move 10, exit back to the start)
+  ok   a heavy lunge cue starts a heavy zip
+  ok   the cue's own reading, exit point, strike ticks and way-out ticks are read
+  ok   the tell is a ground line that follows the ground, and a tick at its end (13 quads)
+  ok   the heavy's ring waits for the last 10 ticks of the wind-up (13 quads at its start)
+  ok   speed travel: ghosts and two bands along the path (12 quads)
+  ok   straight up draws a vertical band along the path (12 quads)
+  ok   a diagonal draws a slanted band (12 quads)
+  ok   heavy travel: stacked ghosts and one wide band (11 quads)
+  ok   and it leaves as a speed zip along the way out (12 quads)
+  ok   the travel minimum is max(4, ceil(distance in body heights / 3)) ticks (4, 4, 5, 10)
+  ok   a cue with a 2-tick travel is counted as breaking the minimum (the sim sets the ticks)
+  ok   a tech zip of 5 ticks each way breaks nothing
+  ok   the echoes always stand between the start and the body, never ahead of him or at the arrival point before he gets there
+  ok   the echoes are drawn during the travel, staggered (the third comes as the first pops, so a tick holds two of them at most): quads by travel tick [11, 6, 11, 11, 6]
+  ok   the tally reads the zip leg's echoes as limb-ghosts: never more than two at once (peak 2)
+  ok   and they pop off back to front after it (quads by tick [6, 1, 1, 1, 1, 1, 0])
+  ok   on the way out the echoes trail the body along the drawn path to the exit (11 quads)
+  ok   five ghosts on the real path, each 16 units behind the last (a third of overlap on a 24-wide body)
+  ok   a stationary body has no ghost (no copy left standing)
+  ok   ghost opacity is 0.35 at most and the press styles' heavy ghosts last 8 ticks at most
+  ok   no zip quad in travel is more than 0.35 opaque (max 0.30)
+  ok   at most 5 filled ghosts (2 filled heads)
+  ok   and nothing of the zip is drawn once it ends (the smear is gone within 8 ticks)
+  ok   the heavy's ring shows only in the last 10 ticks of the wind-up (13 quads early, 14 late)
+  ok   a counter stops the zip where it is
+  ok   a tech counter: a hard bar across his path and a diamond (2 quads)
+  ok   a heavy counter: the bar and a double ring
+  ok   the outcome marks sit at or below the chest, never on the face (Legal m08)
+  ok   caught in reach: a closing ring and two brackets (3 quads)
+  ok   guard broken: four fragments and a flash (5 quads)
+  ok   and the marks are gone in their lives
+  ok   reduced motion: two ghosts and one band (6 quads against 12)
+  ok   press_enabled off: nothing
+  ok   the busiest tick draws 8 quads of 380
+zip on real cues
+  ok   a real zip strike goes through tell, way in, reach and way out (["tell", "in", "reach", "out"])
+  ok   the cues arrive once each: start, the blow's mark and zip_end done
+  ok   it draws a tell (18 quads), a trail on the way in (12) and out (20), never more than 20 of 380
+  ok   it breaks no travel floor ({  }) and is gone when it ends
+  ok   a real zip heavy goes through tell, way in, reach and way out (["tell", "in", "reach", "out"])
+  ok   the cues arrive once each: start, the blow's mark and zip_end done
+  ok   it draws a tell (18 quads), a trail on the way in (12) and out (19), never more than 24 of 380
+  ok   it breaks no travel floor ({  }) and is gone when it ends
+    strike: phases ["tell", "in", "reach", "out"], quads: tell 18, way in 12, way out 20, at the blow 20, most 20
+    heavy: phases ["tell", "in", "reach", "out"], quads: tell 18, way in 12, way out 19, at the blow 24, most 24
+  ok   zip_end countered: the counter mark
+  ok   zip_end countered draws 2 quads
+  ok   zip_end caught: the caught mark
+  ok   zip_end caught draws 3 quads
+  ok   zip_end shot: the shot mark
+  ok   zip_end shot draws 5 quads
+  ok   zip_end down: the down mark
+  ok   zip_end down draws 1 quads
+  ok   zip_end done: no mark
+  ok   zip_end done draws 0 quads
+  ok   zip_end outrun: no mark
+  ok   zip_end outrun draws 0 quads
+  ok   zip_end stopped: the shot mark
+  ok   zip_end stopped draws 5 quads
+  ok   the strike's blow mark: 5 quads (one bar, and the tell)
+  ok   the heavy's blow mark: 7 quads (two bars, and the tell)
+riposte
+  ok   a sure riposte starts a committed line, and no echo
+  ok   it waits: nothing is drawn until the last 6 ticks (0 quads now)
+  ok   in the last 6 ticks before the contact the line is drawn: one thin hard line (1 quads)
+  ok   at the contact: four brackets on the target, with the blow's own look (17 quads)
+  ok   and everything is gone in its ticks
+  ok   a riposte that is not sure adds no mark
+  ok   a reversal leaves one wire echo of the sidestep (5 quads)
+energy in reach
+  ok   a bolt lights the palm with the blow: a ring with its darker edge and two streaks (4 quads)
+  ok   the contact ends the lit palm and starts the crack, the rim on both and the spill
+  ok   the first landing gets the full flash: crack 4 (a core and a glow each), ring, flash, rim 2 (8 quads; the spill streaks grow from nothing)
+  ok   after 4 ticks the flash and the rim are gone, the crack, ring and spill remain (10 quads)
+  ok   everything is gone in its ticks
+  ok   the blast's gather waits for the last 10 ticks of its wind-up
+  ok   then a closing ring with its edge and three streaks, never a disc (5 quads)
+  ok   a clean blast carries him, smokes after, and scorches where its line meets the ground
+  ok   the blast's landing: crack, ring, flash, rim, a cone of 5 streaks, the scorch (9 quads)
+  ok   only the drawn scorch outlives it
+  ok   on a guard it is a shot: nothing is carried and nothing spills
+  ok   30 bolts mashed from both fighters: 30 landings, 8 full flashes, never more than 3 in a second (the limit is 3)
+  ok   a mash never draws more than 22 quads at once
+  ok   with an explosion's flash already on the screen, the energy flash (0.15) still fits every 20 ticks: 4 in the next 70, the weight never above 2.5 in a second
+  ok   reduced motion: no full flash and fewer quads (7 against 8)
+  ok   launcher_open gets the mark
+  ok   B now is two chevrons, each of two lines with a light edge under it, and the opening's ring on his chest (10 quads)
+  ok   the launch ends the mark and sends him off
+  ok   the send-off: a flat ring, three lifting streaks and a trail (4 quads)
+  ok   and it is gone in its ticks
+flash registry
+  ok   weights summing to 2.5 at most in a second: two whole flashes and no third ([true, true, false, false, false])
+  ok   the window slides: a second later a flash is granted again
+  ok   the low-priority class takes at most 1.5 of the 2.5, and the big event still gets its slot ([true, true, true, true, true, false, true])
+  ok   Rendering's small flashes are weighted by their source (0.17, 0.07, 0.2, 0.4 and a beam's 1.0 sum to 1.84), and all five are granted ([true, true, true, true, true])
+  ok   a mash of body hits: six in a second and then the rate ceiling ([true, true, true, true, true, true, false, false])
+  ok   a flash is weighted by its area (4,000 px is 0.18, 40,000 px is 1), and a step under 0.10 costs nothing and is not counted as a flash (sum 1.18)
+  ok   the red test refuses a saturated red and passes both fighters' aura colours
+  ok   a red flash is never granted, and the log says why
+  ok   reduced flashing: a budget of 1.0, and none for the low-priority sources ([false, true, false])
+  ok   a flash another system draws is counted and never refused
+  ok   energy: a 3-second mash is granted 8 full flashes, never more than 3 in a second
+  ok   block: five blocks in a few ticks, each a small ring (0.05): all five flash (5, 0)
+  ok   shot hits: eight in a row, each a flash of about 0.16 of the threshold: the rate ceiling of six leaves two without a flash ring (granted 6, refused 2)
+  ok   a refused hit still draws its ring, and no flash
+  ok   explosions: twelve hits in a few ticks, 6 bursts and 6 downgraded to sparks
+  ok   transformation: with the second's slots taken the break's flash is refused (scale 0.0)
+  ok   transformation: on a quiet screen the flash is granted once (scale 1.0)
+  ok   guard break: eight in a few ticks, each a small ring: the rate ceiling of six leaves two without their flash (2)
+  ok   every family at once for 2 seconds: granted 12, refused 63, never more than 6 flashes and a weight of 0.65 in a second (2.5 at most)
+  ok   the log has a row for every ask, with its weight and the running sum (75 rows)
+  ok   reduced flashing: a weight of at most 0.50 a second (1.0), a rate of 3 and no energy or hit-ring flash (granted { "explosion": 6 })
+the three-strength brawl
+  ok   a medium's wind-up waits for its last 10 ticks (0 quads at once)
+  ok   then a ring and its edge close on the hand (2 quads)
+  ok   stopped by a blow: the ring breaks into four fragments (4 quads)
+  ok   and they are gone in their ticks
+  ok   a heavy's wind-up shows its ring from the press (2 quads)
+  ok   the committed line joins it in the last 6 ticks (2 quads at the middle, 3 near the landing)
+  ok   a heavy held past its 28 ticks keeps its ring, small and steady, with no committed line (2 quads)
+  ok   charge_full: one thin ring and its edge leave the hand with three short ticks, through the register (7 quads with the held ring)
+  ok   and the flash is gone in 4 ticks, the held ring stays
+  ok   charge_full refused by the register draws no flash
+  ok   lost: the ring fades (1 quad)
+  ok   thrown: the ring is gone and the blow's own looks take over
+  ok   the burst's smear thins with its gaps: [1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.0, 0.0]
+  ok   the hands alternate through the burst, though every beat asked for the right ([0, 1, 0, 1, 0, 1, 0, 1])
+  ok   a mash from both fighters: most limb-ghosts at once 3 (4 at most), most of one limb 2 (2 at most), 5 smears withheld (f01)
+  ok   a perfect timed blow shows its three echoes in sequence (the third as the first pops) and never more than 2 alive at once (most 2, 3 seen)
+  ok   the double hit shows nothing before its landing (0 quads)
+  ok   at the landing a crack, ring and sparks on each face line, one small flash and dust (17 quads)
+  ok   and the double hit is gone in its ticks
+  ok   a miss draws its whiff for each cause
+  ok   the empty arc is 6 pieces, each a dark core on a light edge (12 quads)
+  ok   and it is gone in 8 ticks
+  ok   launcher_open: B now is two chevrons, each of two lines with a light edge under it, and the opening's ring on his chest (10 quads)
+  ok   launcher_close takes them away
+  ok   energy_land with k 0 gets no full flash, with k 1 it may (the register decides)
+small energy attacks' explosions
+  ok   a bolt's blast on the ground: flames now (2), two later waves queued (2), and smoke (3 puffs)
+  ok   refused by the register (Reduce flashing, the default) the flames still go off: a 'calm' blast keeps them and loses some cinders
+  ok   a guard's or a deflect's blast (spark) is still sparks and smoke only
+  ok   the later waves come due and add their flames (2, then 5 alive)
+  ok   a point-blank bolt that hits on the ground: flames now (1), two later waves and one small puff of smoke (1 puffs)
+  ok   a burst on a body smokes near the ground and not in the air
+  ok   and not in a beam struggle
+  ok   a point-blank bolt that hits in the air puts up no smoke (flames and sparks only)
+  ok   a point-blank bolt that meets a guard is sparks and smoke only
+  ok   the smallest blast keeps the floor of its scale (0.62)
+the beams' look
+  ok   a fighter's flavour is his roster id's (protagonist, rival, default)
+  ok   the training dummy has his own quiet flavour, an unknown id the default
+  ok   the Anti-hero (the roster's RIVAL) has a short-beam flavour, the Protagonist has none (he keeps his own)
+  ok   a beam of 0.7 s or less is short, the signature's 0.95 s is not, and a `short` field decides when there is one
+  ok   the default beam is a real width: its body is 48 units against the old 43
+  ok   one particular attack keeps a thin beam: the Anti-hero's short beam is 20 against his signature's 53
+  ok   a beam of 110 units never has a layer wider than a third of its length (body 31, sheath 35)
+  ok   a long beam keeps its full width (the cap only bites on a short one)
+  ok   the Rival's second tint is an orchid-magenta at 292 degrees: inside his 260 to 320, outside the Protagonist's 150 to 250
+  ok   a magenta-forward aura (hue 300) keeps the Rival's second tint at 320 or less (320)
+  ok   the Protagonist's tritan lane takes -30 (a steel blue 220), not +30 (a violet 280 the Anti-hero's)
+  ok   the two tints of a layer have the same luminance (worst difference 0.0001)
+  ok   no layer of any flavour is white, the core included
+  ok   the ripple is 2 Hz or slower and its brightness moves by at most a tenth (1.10 Hz, 0.04)
+  ok   a calm beam (refused, or Reduce flashing) is the same beam a little dimmer, not a thin line (0.86 against 1.00)
+  ok   the sheath adds its glow and the body and core are alpha-blended: layers do not add up to white
+  ok   the core is drawn after the sheath
+  ok   the flash register weighs each beam by its own width (protagonist 1.61, rival 1.54, his short beam 0.56, the dummy 1.12)
+a beam's length is the mesh's
+  ok   no place along a beam is read from UV.y (the mesh gives its side only 0.5 of it), and nothing is drawn on the caps
+a beam's width is its hit's
+  ok   the drawn half-width is the hit half-width plus the sim's body radius less the drawn body's, at every stage: [51.0, 76.0, 101.0, 126.0, 151.0, 176.0]
+  ok   neither the fighter, the tier's width, the zoom nor a short length moves the body's edge off it
+  ok   a fighter's flavour is his core's share of it, 0.4 to 1.0, the Empress's the thinnest: [0.5, 0.46, 0.42, 0.4, 0.45, 0.45]
+  ok   a beam that is not the trial's keeps its old width
+  ok   an old beam (no speed, no hit width) gets no half-width
+  ok   a lit beam whose width changes eases to the new one within 4 ticks: [51.0, 70.5312500000001, 113.500000000001, 156.46875, 176.0, 176.0]
+  ok   a head of any front stays inside the edge
+  ok   the scar of a trial beam keeps its share of the drawn width (102, 352 against its widths); any other beam's is as it was
+  ok   a stage-1 fire-back at a stage-6 beam swells from its own width to its rival's over the count-in: [176.0, 51.0, 176.0]
+  ok   the same stage-1 beam that answered nothing keeps its own: [51.0]
+  ok   a stage-6 fire-back at a stage-1 beam never narrows: [51.0, 176.0, 176.0]
+  ok   level stages stay level: [101.0, 101.0, 101.0]
+a wide beam works out only what shows
+  ok   the body skips its noise only inside the core on top of it (0.38 of the body, the core 0.50)
+  ok   the sheath skips only under the body, and the core, on top of all, skips nothing
+  ok   at high quality nothing else is left out
+  ok   at medium the filaments, the body's cells and the sheath's edge noise go; the core keeps its cells
+  ok   at low the sheath fills nothing and the cells go; the body, its rim and the pattern's edge shape stay
+  ok   a beam that is not the trial's leaves nothing out, at any quality
+a trial beam's carry-on is drawn to its burst
+  ok   a straight beam: one line from its start, running 13 ticks
+  ok   a straight beam: its head only runs out (to 29900)
+  ok   a straight beam: one burst where it ends (1)
+  ok   a straight beam: the burst is at the far end the sim names
+  ok   a straight beam: the beam's front end is square while the line runs from it, and not after
+  ok   a straight beam: drawn as the beam's three layers, as wide as its hit, square where it takes over
+  ok   a straight beam: then the tail runs after it and the line is gone
+  ok   a turned stream: one line from its start, running 13 ticks
+  ok   a turned stream: its head only runs out (to 28526)
+  ok   a turned stream: one burst where it ends (1)
+  ok   a turned stream: the burst is at the far end the sim names
+  ok   a turned stream: the beam's front end is square while the line runs from it, and not after
+  ok   a turned stream: drawn as the beam's three layers, as wide as its hit, square where it takes over
+  ok   a turned stream: then the tail runs after it and the line is gone
+  ok   a beam whose life ends mid-carry: one line from its start, running 4 ticks
+  ok   a beam whose life ends mid-carry: its head only runs out (to 9200)
+  ok   a beam whose life ends mid-carry: one burst where it ends (1)
+  ok   a beam whose life ends mid-carry: the burst is at the far end the sim names
+  ok   a beam whose life ends mid-carry: the beam's front end is square while the line runs from it, and not after
+  ok   a beam whose life ends mid-carry: drawn as the beam's three layers, as wide as its hit, square where it takes over
+  ok   a beam whose life ends mid-carry: then it goes with the beam, whose strength is nothing by then
+  ok   drawing it changes nothing in the game: the same state with and without (14cf3454a85c5553)
+the meteor trail
+  ok   the compiled frame equals data/vfx/meteor.json (differs:)
+  ok   the Protagonist's trail is a rolling boil, the Anti-hero's lances and facets (wall/boil, lances/facets)
+  ok   the Anti-hero's is the narrower needle that lasts longer (0.80 against 1.15 wide, linger 1.3)
+  ok   an unknown id takes the default row
+  ok   a situation (tier 4 or more) widens the Cyborg's row; a new fighter is a data row (1.35 against 1.20)
+  ok   the Protagonist's trail is wider in a later form (1.40 against 1.15)
+  ok   fronts and textures map to the shader's ids
+  ok   cool by tier: 0.00 0.00 0.30 0.70, and a fifth would not exceed the fourth (0.70)
+  ok   form steps add at most 0.3 and the sum stays inside 1
+  ok   a situation can set the rule of cool outright
+  ok   the air thins with height (1, 0.41, 0.000)
+  ok   above the air the burn keeps its floor of 0.6 (Orb: enough to look cool when the camera zooms; 0.60)
+  ok   a tier-4 launch at 12,000 u/s is at full burn (0.70), the same fighter's own max-speed flight at 6,100 u/s a faint trail (0.25)
+  ok   no burn at tier 1 at any speed, none under the ramp's start
+  ok   a point only narrows, cools and dims with age, and a tail ends in a point (0.000 at its life)
+  ok   the heat never reaches white
+  ok   a tier-4 fighter flung at 12,000 u/s burns (60 points in a live run, burn 0.42); a tier-1 one does not (0.00)
+  ok   the points are in the ring's own coordinates (x on the wrap)
+  ok   when he stops the run is ended and the trail stays in the world (1 runs)
+  ok   the trail is gone after its life (0 runs left after 14 s)
+  ok   a replay lays the same points (45)
+  ok   low quality with Reduce flashing lays fewer points and lives half as long, never under 2 s (23 against 45, 2.0 s)
+  ok   on the planet the ring's turn moves the frame, not the points: all kept, and the burning head (30 to 30 points)
+  ok   on the arena the ring's turn drops the points beyond the zone and keeps the burning head (30 to 5 points)
+  ok   a planet direction maps back to the strip x and depth it was laid at, and is a unit vector (worst error 0.000000 units)
+  ok   the point at x0 is the frame's own point
+  ok   turning the frame about its pivot moves a far point in depth by R asin(sin a sin turn) (-1165.8 against 1165.8) and along the line
+  ok   on a field world each point carries its planet direction (30 points, one mapping so far)
+  ok   a frame at rest costs no mapping (1 mappings over 5 more ticks)
+  ok   a turned frame carries every point with the planet (mapped again once, depths now up to 2544 units)
+  ok   the ring's turn leaves a field world's points alone (33 to 33)
+  ok   the old blade gives way once his burn is at 0.3 (tick 14 of the launch) and not for the tier-1 fighter
+  ok   and it comes back when the burn is gone
+  ok   the sheath at the head is under two thirds of a body height (58 px of 96) and widens to its ceiling 107 px a few body heights back (82 at two)
+  ok   far out, where a body is a few pixels, the cap lets the floor stand (2.9 px)
+  ok   loud keeps a wide ribbon at full strength (wide_k 1.0) and dims by the camera's speed (pan_k 0.1); quiet is the base (wide_k 0.3, no pan dimming); an unknown word is the base
+  ok   off the web, or on a page without the word, the switch reads nothing
+  ok   the meteor trail is on by default (GW1a), with the loud profile
+  ok   with no word, the default runs the loud profile (a wide ribbon at full strength, dimmed by the camera's sweep): wide_k 1.0 pan_k 0.1
+  ok   with the switch off the model never steps
+  ok   with it on, the hub lays the path (30 points)
+  ok   the core stays at least 3 px wide at 1,280 across 4,200 to 53,000 (3.79)
+  ok   the burn is for a sent body at tier 4 or a real meteor: sent at 4 true, flying at 4 false, sent at 3 false, sent at 1 false, on a meteor curve at 2 true
+  ok   a tier-4 fighter at 12,000 a second lays no ribbon while he flies himself (0 points) and lays one when he is sent (30)
+  ok   the core grows with the view's width: as it was at 4,200 and 12,000 (18.1 and 6.3 px), 6.3 at 31,000 (was 3.0), 9.6 at 50,000 and past (was 3.0, the floor x 3.2)
+  ok   the trail cools by 0.25 of its age at 50,000 across and by all of it at 4,200 and 12,000
+  ok   the view builds a ribbon of 222 vertices from the run
+the flight lines
+  ok   strength by tier: none at 1 and 2 (even with form steps), 0.50 at 3, 0.80 at 4
+  ok   each form step adds a tenth, and it stops at 1 (0.90 one step in, 1.00 at nine)
+  ok   a tier-4 flier at flat out reads 0.80 as a flight line, where the meteor's own product left 0.00: the term is its own
+  ok   the line starts at 80% of flat out and is full at flat out (0.50 at 90%)
+  ok   the line is x0.7 as long on the ground and x1.5 from 8,000 up (1.10 at 4,000)
+  ok   Grist's line takes a braid with each form step (0.34, 0.67, 1.00) and widens as it cools (x1.3)
+  ok   Loupe's is a needle of fewer knots (x5 apart) that narrows (x0.3), colder, and lasts x1.3
+  ok   the Empress's is a taut wire arc with a gold rim that draws tight and settles when she stops
+  ok   the Cyborg's gaps are fixed in the world and close with each molt (1.00, 0.75, 0.50, 0.25) while the line thickens
+  ok   with the lines off no flight key is read, and none leaks into a row either way
+  ok   no rim is white or red, and gold is the Empress's alone (Legal RL-221: gold is a ribbon rim only)
+  ok   the meteor trail's own rows are as they were (the Cyborg's 1.35 at tier 4, no braid)
+  ok   a tier-4 flier at flat out burns 0.79 as a flight line against 0.00 as a burn alone
+  ok   no line at half speed, at tier 2, or with the stick let go; tier 3 draws it at half strength (0.49)
+  ok   on the ground the line is x0.71 as long, at 9,000 x1.50 and 80% as wide
+  ok   the Anti-hero's line is drawn from 19 knots where the Protagonist's takes 32
+  ok   round a corner and an arc the drawn line stays within a body height (75 units) of his true path (the worst is 22)
+  ok   the Empress's arc settles toward the line between its ends as she stops (middle 300, then 150, then 0)
+  ok   the speed streak stays at tier 2 (56, and 56 with the lines on), stops for a tier-3 fighter while the lines are on (0), and is as it was with the lines off (56)
+  ok   the flight lines are off by default (the ribbon runs for the meteor's burn, which follows its own default)
+  ok   with the switch on the hub lays the line (19 points) and the burn is not laid
+  ok   the Empress's ribbon is drawn with her gold rim (0.79, 0.64, 0.15; strength 0.90)
+  ok   the Cyborg's ribbon is drawn with its gaps open, a dull core and sparks (1.00, 0.50, 1.00)
+the Performance level
+  ok   the compiled caps equal data/vfx/perf.json (differs:)
+  ok   the flight streaks are the same as before the hoist (672 streaks over 12 views)
+  ok   the Performance level is off by default
+  ok   with it off a burst of 400 is kept whole (the tick's budget is 460; 400 kept) and nothing is queued or skipped
+  ok   on, the pool's cap is 80 (was 460)
+  ok   a burst of 400 lands at most 90 bits this tick and queues 60 for the next (spill cap 60)
+  ok   the queue is let in a few a tick (60 so far), the pool stays under its cap (80 of 80)
+  ok   a spawn far from both fighters is not made (1 skipped), and the next one is the very bit it would have been
+  ok   dust far behind the fighter plane is not made
+  ok   on, two of five due jobs run in a tick and three wait (3 left); off, all five run (0 left)
+the beam struggle carried by the beams
+  ok   a clash with no struggle (Clash.mid -1) is drawn as it was: widths 1
+  ok   an even struggle: both beams as wide
+  ok   the winner's beam is thicker, the loser's is not thinner (it buckles instead), and the shift is eased (1.008 then 1.024)
+  ok   it settles inside the limits (1.18 and 1.00)
+  ok   the loser has lost ground (0.65) and the winner has not (0.00)
+  ok   the buckling is in the loser's beam only (winner 0.00, loser 0.65; bow 70, quiver 24, bulge 0.70)
+  ok   its rates are 2 Hz or slower (Legal): the bow at 0.70 and the quiver at 1.60
+  ok   the data's rates are 2 Hz or slower too
+  ok   under Reduce flashing or Reduced motion the buckling is smaller and slower (bow 35 against 70, quiver rate 0.96 against 1.60)
+  ok   it grows as he loses ground (0.03, 0.22, 0.65)
+  ok   a beam that is not in a struggle (cleared) does not buckle
+  ok   the loser's aura flares (0.180) and the winner's does not (0.000)
+  ok   a slot outside the clash is not touched
+  ok   the meeting point swells slowly (0.00 at once, 0.60 after a second, the most in a tick 0.014)
+  ok   the beat's swell leaves 14 ticks before the pulse (left at 1026, pulse at 1040)
+  ok   and it is at the meeting point on the pulse (1000 of 1000)
+  ok   both beams carry it (the rival's side too)
+  ok   a surge: one swell down the presser's own beam (not his rival's), and the point swells a little more
+  ok   a stray: a pinch down his own beam (a negative swell), shape only
+  ok   a sharp surge's swell is bigger
+  ok   calm: of two pulses shown at once only one has a swell (1)
+  ok   calm: a second mark within 40 ticks is not made (the point's movement still shows each press)
+  ok   the alpha a swell adds stays under a tenth (0.08)
+  ok   when the clash ends the beams and auras are as they were
+  ok   the old struggle rings are not made while the beams carry it
+  ok   and they are made when the switch is off
+the beam clash: composition from data
+  ok   two fighters compose two different looks: front wall and lances, texture boil and facets
+  ok   the textures are the beams' own patterns (boil, facets)
+  ok   each side keeps its own lane colour
+  ok   a fighter with no row gets the default row (front wall)
+  ok   a data row alone makes a new fighter (empress: front wire, her own lane colour)
+  ok   a situation (tier 4) changes the row (spike_k 1.3 at tier 2, 1.6 at tier 4)
+  ok   a path off the fighter reads what is there and is null for what is not
+  ok   a form he has taken shows (ring_k 1.15 to 1.40, power 0.22 to 0.62)
+  ok   power grows with the tier (0.22 to 0.88) inside its cap
+  ok   more power moves more air, inside the cap
+  ok   the pair's mix of opposite hues stays a colour (s 0.80)
+  ok   every row names a front and a texture the shader has
+  ok   the rings and fronts move at Legal's rates (0.90 Hz, 0.55 calm)
+  ok   a beat's swell and a stray start no eruption, and a second surge within the gap starts none (1)
+  ok   a wave is planned once (1)
+  ok   a later surge starts its own, and the first has ended (1)
+  ok   the same waves and times plan the same eruptions
+the beam clash: the view
+  ok   no clash: nothing is drawn
+  ok   a clash is drawn at the meeting point, sized by its power (radius 269)
+  ok   more power behind the beams is a bigger disc (269 to 330)
+  ok   the lead follows the meeting point (A ahead: 0.60)
+  ok   two views of the same tick draw the same (driven by the sim's clock, not the wall clock)
+  ok   it comes up over 0.4 s and goes down over 0.5 s, never a step (0.16 at 0.1 s in, 0.10 0.1 s from the end)
+  ok   reduced flashing: still drawn, softer (0.82 against 1) and slower (0.55 Hz against 0.90)
+  ok   calm: a thrown meeting point moves the air only 5 of 150 in a tick; in the full form it moves at once
+  ok   and the knot of light is on the meeting point (400.0 against 400.0)
+  ok   and within three seconds the air has caught it up
+  ok   the knot and the inner rays and bursts are drawn about the meeting point
+  ok   with a host, only the player's settings slow it: a calm clash in normal mode is on its point at once
+  ok   the distortion (a screen read) at medium and high; the lite form at low
+  ok   the lite form can be forced
+  ok   the air keeps clear of both bodies (keep zones at -0.93 and 0.93 of the radius, size 0.39)
+  ok   a surge erupts at the point as its swell arrives (none before, 1 after)
+  ok   and it has ended within a second
+  ok   ended early: on the tick it ends the glow is as it was (a hit-stop holds it)
+  ok   half way it is smaller, at the same strength, on the same point of the world as the camera moves (134 of 269)
+  ok   the patch kept clear of a body stays its size and follows him (80 from the point, 105 wide)
+  ok   and gone after 0.25 s
+  ok   no run-out without the camera's place, or after a struggle that ran its whole course: both go as before
+  ok   the two beams draw in from the hands to the point and are gone after 0.25 s (385, 199 half way)
+  ok   the switch off hides it
+  ok   a pressed head flares, flattens and sheds eddies, the more powerful side's the more (flare 0.81 against 0.66, eddies 0.23 against 0.17)
+  ok   a surge and a built knot deepen the eddies (0.56 from 0.23)
+  ok   a point of a beam sees an eddy go by at 0.71 Hz at the most (Legal 2 Hz; held to 0.9)
+  ok   under Reduce flashing or reduced motion the eddies are shallower and slower (0.28 at 55 from 0.56 at 91)
+  ok   the lite level keeps the flare and the sheet and draws no eddy noise
+  ok   the middle level draws the eddies' shape without their hue
+  ok   with no clash nothing is pressed
+  ok   no fighter's clash colours are white (RL-221); the Empress's row is moss, not gold
+the blasts' heads in the beam's language
+  ok   every front's head is longer than it is wide: no ball, no disc (RL-225)
+  ok   the Anti-hero's needle is thinner than the Protagonist's wedge (3.5 against 1.4)
+  ok   an impact throws a sheaf of lances, a pressure fan, or a few long arcs by the front (8, 5, 3)
+  ok   the heads are off by default
+  ok   two fighters draw two different heads from the same composition the clash uses
+  ok   the view holds at its cap (96)
+the beam's front
+  ok   a beam still travelling out draws one front, a finished one none (1, 1)
+  ok   the head leads the tip of the body, most of it ahead (centre 1217, tip 1200, length 166)
+  ok   a front that has only just left the hand is a small head that grows, not a whole shape in the hand (16 against 207)
+  ok   the head's quad and its shader agree on the halo (1.25 long, 1.7 wide)
+  ok   two fronts meeting: both heads at the meeting point on the clash's first tick, nose on it (600 of 600), under half the size by tick five (33 against 140), none after six ticks
+beams are placed on the planet
+  ok   the beams, their heads, the struggle's marks, the clash's air and the scar all place themselves as the fighters are placed (missing: [])
+  ok   all seven shaders parse with the placement included
+  ok   a beam drawn away from its flat bounds is not culled by them
+  ok   the scar's strip has 12 pieces along it, so a long one follows the planet and does not lie straight under its beam
+the other fight
+  ok   the second fight has a hub of its own, fed every tick from the host's push of its own events (1336 events, 165 hits, sparks, dust and cues, 99 pieces made, 805 of its unheld ticks)
+  ok   the switch changes nothing of the sim (one hash) nor of the main hub's work (0 pieces both ways); off, no other hub exists
+  ok   feeding drains nothing of the other fight's events and leaves fight 0 in S after every call
+  ok   Animation's view of fight 1 (RenderAnim.fight_view), which the other hub reads, holds fight 1's own bodies, events and clock and S's shared world by reference; S, the fight's record and the current fight are as they were
+the shared register
+  ok   normal: the other fight's first beam is granted, its second gives way and its calm form is counted; the own fight's beam is not refused (true false true, calm 1)
+  ok   the sum is the own beam, the other's beam and the other's calm form (2.20), under the 2.5 gate; the channels are counted apart
+  ok   a hundred refused asks never hold more than 0.3 of calm weight (0.20), the rest are left to the source's calm form and counted in calm_unfit (99)
+  ok   reduced: the other fight's beam is calm and counted (1.20), the own fight's weight-1 beam is granted (true)
+  ok   4,000 ticks of saturating random asks (the own fight at its caps all the time, the other fight asking on half the ticks: far more than any fight makes): the own fight keeps 124 of the 172 flashes it gets alone beside the other fight's (321 differences, 234 refused by the gate over the sum, counted)
+  ok   the log's worst sum over any second, both fights together, is 2.49: under the 2.5 gate
+  ok   an other fight off screen counts for nothing (0.0); the tick it swings into view its last second is counted (1.0)
+  ok   what happened off screen more than a second before it comes into view is not counted (2 kept, 0 counted)
+  ok   two catastrophe events with the same counter, one in each fight, are two events (ids are made per channel), the second not refused for the first
+  ok   the other fight's catastrophe event waits out the gap of the own fight's (cat_gap); the own fight's is not held by the other's (ok)
+  ok   normal: both fights' catastrophe events in the same second: the light on screen peaks at 1.00 of one event's 1.00 and the steepest tick is 0.103 (the floor's is 0.104)
+  ok   calm: both fights' catastrophe events in the same second: the light on screen peaks at 0.60 of one event's 0.60 and the steepest tick is 0.036 (the floor's is 0.063)
+  ok   the other fights' effects are off by default, on a desktop run and on the page
+  ok   switching the other fights on locks Reduce flashing on, whatever the setting is written as
+  ok   the other fight's hub holds the main hub's register on channel 2 (fight 1 + 1), and the register has one clock: the main hub's (1500 ticks on, 1500 off)
+  ok   with the other fight drawn, the own fight's asks are the same rows as without it (2 against 2), none refused by the sum, and the sim's hash is the same
+  ok   1,500 ticks of two computer fights: the sum over both stays under 2.5 (worst 0.34), with 6 rows from the other fight in the one register ({ 2: { "granted": 3, "refused": 3, "calm": 3, "weight": 0.27290861083457 }, 0: { "granted": 2, "refused": 0, "calm": 0, "weight": 0.33526702093938 } })
+  ok   the other fight's beam is told full, then calm (counted), then later when the calm form does not fit; the own fight's beam is still full (full calm later full)
+  ok   a flash that does not fit is told how long to wait (60 ticks for one of weight 2)
+  ok   after the wait it asked for (60 ticks) the whole flash is granted
+  ok   normal: two whole-screen cuts in a second are cut, the third is told ease (wait 58); a cut under the step threshold costs nothing; the sum stays under 2.5 (2.0)
+  ok   reduced: one whole-screen cut a second; the second is told ease (wait 59): the frame eases or holds, never a dissolve
+  ok   cuts that change a hundredth of the frame are weighed by their area: all 4 fit in a second
+  ok   a hard cut is the screen's own whatever channel was set around it, and the channel is put back
+  ok   normal: a whole-screen cut every 20 ticks for 10 s: the worst second weighs 2.00 (limit 2.5), 10 cuts eased or held
+  ok   reduced: a whole-screen cut every 20 ticks for 10 s: the worst second weighs 1.00 (limit 1.0), 20 cuts eased or held
+  ok   an ask before the first begin_tick is judged reduced when reset says so: one whole-screen cut, the second told ease (1.00)
+  ok   the hub's register, flashing set before reset: asks before the first begin_tick are judged reduced (second ease, 1.00)
+  ok   the hub's register, flashing set after reset: asks before the first begin_tick are judged reduced (second ease, 1.00)
+  ok   the hub's register, motion forced after reset: asks before the first begin_tick are judged reduced (second ease, 1.00)
+  ok   setting off: both cuts asked before the first tick are cut, on the normal budget (2.0)
+  ok   a feeder hub's setting never changes the screen's register: that is the main hub's
+a refused crater
+  ok   a refused crater throws ejecta and rim dust (17 pieces, at least 5)
+  ok   at a share of a crater's (17 against 31)
+  ok   no biome column and no burst star: those are the crater's own
+  ok   no cracks and no holes: there is no bowl
+  ok   a real crater is not counted as a refused one
+  ok   with the earth effects off a refused crater draws nothing of its own
+  ok   the same refused crater gives the same bits
+  ok   a small blow still throws the least (6, from 17)
+the look trial (L3)
+  ok   the switch is off on main: the view makes nothing and no fighter is looked
+  ok   all four looks load with every layer they name
+  ok   only the fighter the switch names wears it
+  ok   a stranger's file is read tolerantly: five layers drawn of six, sliders clamped, the seed made a whole positive number, an unknown shape the default
+  ok   with it on the view holds one rectangle a slot, hidden until a body needs it, so the boot warm-up finds its program
+  ok   it shows when the game's aura does and not at rest, at full strength from the first tier; a higher tier swells it (1.00, then 1.18)
+  ok   through a transformation: the old tier drawn in through the gather (0.29), the new tier in one frame at the break (1.09)
+  ok   a rival more than 14 units deeper than the looked fighter is cut out of the aura; nearer ones are in front of it by depth
+  ok   the ?look= and --look= words are read only where the game honours its bypass words (never a public page or a build players get)
+  ok   High draws five layers at full noise detail with the trail and the jitter
+  ok   Medium: four layers, one octave less, no trail and no jitter (it doubled the sparks' search); the mean of the lost detail added back (0.03125)
+  ok   Low: three layers, two octaves, no trail, no jitter, so it saves something on every look (0.09375 added back)
+  ok   the layers are walked once a pixel: the trail is no second pass
+  ok   the shader parses and takes the ladder's uniforms (53 in all)
+the aura's near rectangle
+  ok   blue jump-sparks and Orb's first find are drawn near; black plasma (a rippling cloud) and the golden cloud (float and rain) keep the full reach
+  ok   a jumping layer is near only as soft glow at reach 1 or less
+  ok   arcing and clinging layers are near up to their reach limits
+  ok   rippling, floating and raining layers keep the full reach, and so does an empty look
+  ok   and those limits stop before the near fade begins
+  ok   the near edge is 60 at every tier, goes out with a struggle's flare, and never past 80
+the aura's spark search
+  ok   the shader bounds the search as this test does
+  ok   on 4000 random sparks (2549 lit) the bounded search finds the same brightest one as all nine cells
+  ok   and looks at 42% of them over this wide spread of shapes
+the beam trial's struggle
+  ok   a point of a beam sees a pushing stroke pass 1.88 times a second at most 2
+  ok   a struggle with no beams in space (every struggle with the trial off) leaves the trial's look off
+  ok   two beams in space: the model is on, a bead leaves the hands at once (pulse every 30 ticks, 2 count-in)
+  ok   a bead moves at one speed, is at the knot on the pulse and the next leaves as it arrives; each arrival knocks the knot (3)
+  ok   a count-in press off the pulse does not knock the knot, a flick on the pulse does (0.31)
+  ok   the strokes run on the side whose stick is toward the rival and stop when he lets go (0.94, then 0.00; the other 0.00)
+  ok   the meet cue says where the fronts met (0.75); the knot slides only where the data asks (true)
+  ok   without the slide the knot is drawn on the sim's point
+  ok   the knot starts where the fronts met, is half way at half the count-in and on the sim's point at its end (60 ticks)
+  ok   it moves one way, never more than 0.0062 of the line in a tick: a slide, not a jump
+  ok   a meeting at a fighter's hands is drawn no nearer him than 0.08 of the line
+  ok   when the struggle is over nothing of it is kept
+  ok   the batch is the knot and a bead a side (3), with 2 strokes more while one pushes; the knot stands on the sim's point
+  ok   no struggle, nothing drawn
+  ok   a body in a beam sheds slivers every tick, more when it hurts more (36, then 60), none otherwise, all with finite paths
+the ghost tally reads the drawn list
+  ok   read from the drawn list: the one past its shown life and the spark are not counted (2 alive)
+  ok   through a six-tick freeze the tally keeps reading the list: 2 alive, none counted down (2)
+  ok   the number alive in the tally is the number the view draws (2, 2)
+  ok   with no host the hub has no view and the tally counts down as before
+the clash's shockwave
+  ok   a cue without World's fields reads the crater by tier and ending: 3096 units at the top tier on a draw, 880 at the lowest on a win
+  ok   World's ring cues (15 in 5 s, with 15 pulses) draw at most one ring in 2 s (3, 12 skipped), none for a pulse, behind the fighters, 1 to 3 body heights wide (the last 195 units)
+  ok   a growth ring rises over at least 6 ticks (0.10 s)
+  ok   one release for the end cue (a second in the same tick is ignored): nothing in its own tick, then a ring out to the bowl (1200 units) with a rise of 0.30 s and a fall of 1.10 s, a softer second inside it (2 rings), and a dust dome (13 puffs)
+  ok   the dust dome is at most 6 body heights across (225 units radius, 225 allowed)
+  ok   an air burst is one thin ring at the glass radius (2,000) and the burn in the air (4 puffs of smoke), and no dust
+  ok   a scorch (no ground in the cue: read from r 0 and dug 0.3) is a thin ring, the burn in the air and a little dust (3 against 13 for the bowl)
+  ok   a cue without World's fields still draws the release by tier (the fallback)
+  ok   off by default: nothing is made
+a shot from outside
+  ok   a shot from outside is its shooter's, in the other fight (p3), not this fight's last fighter's; an own shot is its owner's; none is null
+  ok   the lane colour is the shooter's, the default where there is no body
+crack heights
+  ok   a wrong height read does not stand a crack up: with every fifth vertex read 5,000 above, 9,000 below or infinite, the strip stays between -1500 below and 400 above the ground (limits -1500 and 400)
+the beams' own patterns
+  ok   the Protagonist's beam is the boil (1), the Anti-hero's the facets (2); his thin needle and everyone else's stay plain (0)
+  ok   no pattern moves the brightness by more than 3% (the rest is shape and hue) or cuts the edge deeper than half the radius
+  ok   the shimmer and the pattern together move the body and the core by at most a tenth, and the sheath's glow has no pattern
+  ok   the sheath has no pattern; the body and the core carry the Anti-hero's
+  ok   the calm form halves the pattern's brightness and keeps its silhouette
+  ok   the two fighters' patterns differ in kind, scale and depth
+  ok   the shader tells the pattern apart by the second tint and moves the brightness only by pat_k
+the scar a beam leaves in the air
+  ok   a beam makes one scar, once (1)
+  ok   the scar reaches as far as the head did (1000)
+  ok   a point is burned when the tail passes it, not before (the firer's end at 0.4 s)
+  ok   the far end is burned as the beam's life ends
+  ok   the scar stays where the beam was fired (anchored in the world)
+  ok   when the beam has gone its scar stays (and is marked ended)
+  ok   half way through the healing it is still there
+  ok   healed all along, it is dropped (0 left)
+  ok   the scar only ever thins (never grows back), from the full width to 0.45 of it
+  ok   far away the scar is never thinner than 3 pixels
+  ok   at most 10 scars at once (10)
+  ok   a restart (the clock going back) starts the scars afresh
+the beam as a stream
+  ok   a beam without segments is not a stream
+  ok   the chain is read from the hand end and cut where a segment is missing (2 pieces)
+  ok   two pieces at most are drawn, and nothing past where the beam is stopped
+  ok   the chain is drawn through 26 points at equal steps
+  ok   each piece takes the beam's own three prisms and materials, bent: no mesh of its own (2 slots)
+  ok   a bent prism is placed by the shader, with its own bounds for culling
+  ok   the slot is a straight prism again for the next straight beam
+  ok   while the stream pours its scar follows the chain and nothing is burned
+  ok   when the pour ends the line is burned from the hand outward at the beam's speed (200 units in 0.050 s)
+  ok   its scar is 12 strips along the line, in the one draw the scars share (12)
+multi-fight and choreography
+  ok   duel level 1: the shockwave ring from level 3 only
+  ok   duel level 1 asks the register for nothing (no disc)
+  ok   duel level 2: the shockwave ring from level 3 only
+  ok   duel level 2 asks the register for nothing (no disc)
+  ok   duel level 3: the shockwave ring from level 3 only
+  ok   duel level 3 asks the register for nothing (no disc)
+  ok   duel level 5: the shockwave ring from level 3 only
+  ok   duel level 5 asks the register for nothing (no disc)
+  ok   duel level 8: the shockwave ring from level 3 only
+  ok   duel level 8 asks the register for nothing (no disc)
+  ok   the duel's mark grows with the level (quads at 1, 2, 3, 5, 8: [7, 8, 9, 11, 12])
+  ok   a new level replaces the last mark: one at a time
+  ok   and the duel's marks are gone in their ticks
+  ok   reduced motion draws fewer sparks and one ring (7 against 12)
+  ok   the windows of a tower within 4 bh blow out from level 3 (0 at level 2, 6 at 3)
+  ok   an amplified send at level 8 sends both and draws more than level 2 (20 against 7 quads), no flash
+  ok   the cash-in's tell is a line and four corner brackets (9 quads)
+  ok   at the contact a double ring, a crossed crack and a cut (16 quads), no register ask
+  ok   and it is gone in 10 ticks
+  ok   a trail while he chases (3 quads), and each blow adds brackets and a ring (13)
+  ok   the end of the chase takes the trail away
+  ok   the striking hand shines steadily while the window is open (3, then 3 quads)
+  ok   and the shine is gone when the follow-up is made (perfect_made), or the window broken (perfect_broken)
+  ok   a medium's or a heavy's window has no shine: only a light's holds
+  ok   perfect_broken ends it too
+  ok   the hand's edge waits and shows in the 4 ticks before the release (0, then 2 quads)
+  ok   volleys 1 and 2 land with a rim and a ring and ask for nothing (1, then 3 quads)
+  ok   the last volley takes the barrage's one full flash, a disc of at most 0.5 of the register's weight (0.35)
+  ok   reduced motion: the last volley keeps the ring and the rim and loses the flash
+  ok   a guard's bolt lights his palm as any fighter's does, with no register ask (4 quads)
+  ok   an interjection's tell is two chevrons, and the committed line joins them in its last 6 ticks (4, then 5 quads)
+  ok   a bolt interjection keeps the chevrons and no line (4 quads)
+  ok   a return from a send draws his approach as a thin trail (3 quads)
+  ok   a tech breaks the chase: the trail goes and a mark shows where they part
+  ok   an opening shows a thin ring on his chest with the B-now chevrons, and it does not pulse (10, then 10 quads)
+  ok   and the opening's ring goes with the close
+  ok   no clash, nothing drawn (the marks sit on the meeting point)
+  ok   the struggle opens with one thin ring at the meeting point (1 quads)
+  ok   the marks follow Clash.mid (the point at -21 and at 21)
+  ok   a pulse leaves a ring and the next one's contraction is already coming (3 quads on it, 1 a beat later)
+  ok   a surge is a ring on his beam and a bulge at the point; a sharp one is the same, bigger (3 quads)
+  ok   a stray is a hiccup across his own beam: a short broken line, nothing flickers
+  ok   none of it asks the flash register: thin rings and lines only
+  ok   overwhelmed: thin rings run down the winner's beam to the loser (3 quads)
+  ok   detonate: two rings at the point and a fire there in waves, as any blast's (2 quads, 4 flames)
+  ok   the rate list holds the struggle's beat, surge and stray, the opening ring, the shine and the chase's trail, each at 1.5 Hz or slower when calm (strokes only)
+  ok   under Reduce flashing the struggle's rings leave at most twice in any second (2) and its surge and stray marks at most twice (2): 1.5 Hz
+  ok   under Reduce motion the struggle's rings leave at most twice in any second (2) and its surge and stray marks at most twice (2): 1.5 Hz
+  ok   on time: one ring at the point
+  ok   a cue for a body the state does not hold draws nothing
+the combined ghost count
+  ok   a perfect tech blow, tick by tick: two echoes alive for 5 ticks (the third comes as the first pops), one for 3, none after ([2, 2, 2, 2, 2, 1, 1, 1, 0, 0, 0, 0])
+  ok   never more than 2 of a limb or 4 in all (peak 2, one limb 2)
+  ok   a rush's after-images (one a tick, each shown 5 ticks) are counted for his fighter: 5 alive at once, none for the other
+  ok   and they are gone when their ticks are over
+  ok   a blow and a rush at once: limb ghosts still 2, Rendering's counted on the rusher (limb 2, his after-images 5)
+  ok   five of Rendering's after-images shown and a perfect blow's two echoes asked for: the echoes yield, five in all (asked 7, drawn 5)
+  ok   and never more than five on him in any tick (peak 5)
+  ok   Rendering's are held at five (RenderLook.AFTER_MAX) whatever is sent: the tally reads 5 shown of 10 alive, and never an excess that is not drawn (0 ticks over)
+  ok   with five of Rendering's shown VFX's flying-target ghosts give way entirely (fly_n 0) and the fighter stands at exactly five (5)
+  ok   an after-image still under his feet (10 units off) is alive but not shown, so it takes no place of the budget
+  ok   a zip leg's three echoes: two alive at most at any instant, one in the gap (2 2 1 2 1 0)
+  ok   swept in twentieths of a tick, never more than two of a zip leg's echoes at once (2)
+colour-blind presets
+  ok   protan: the aura's lane colour is Art's pair for the two fighters (30a6a6, 6b0bcb) [PROTAGONIST,RIVAL]
+  ok   protan: the press looks, the zip and energy in reach (lane_of) read it
+  ok   protan: the trails' accent reads it
+  ok   protan: the shots and the beam read it
+  ok   protan: and it is not the default look
+  ok   deutan: the aura's lane colour is Art's pair for the two fighters (35b6ab, 5b0bcb) [PROTAGONIST,RIVAL]
+  ok   deutan: the press looks, the zip and energy in reach (lane_of) read it
+  ok   deutan: the trails' accent reads it
+  ok   deutan: the shots and the beam read it
+  ok   deutan: and it is not the default look
+  ok   tritan: the aura's lane colour is Art's pair for the two fighters (9c90d5, 6b0bcb) [PROTAGONIST,RIVAL]
+  ok   tritan: the press looks, the zip and energy in reach (lane_of) read it
+  ok   tritan: the trails' accent reads it
+  ok   tritan: the shots and the beam read it
+  ok   tritan: and it is not the default look
+  ok   with the option off the table is empty and every lane colour is exactly what it was
+  ok   (the fighters' own colours are read, not replaced)
+the wall outcome
+  ok   a wall hit stays in, as a crack does; a punch and a collapse come out
+  ok   one ring on the near face and none on the far one for a wall hit (1), a crack (1); two for a heavy hit (2)
+  ok   and fewer bits than a hit that comes out (14 against 88)
+the register's reserve
+  ok   a beam, its cut-in and a clash are granted and the head's pulses give way ([true, true, true, false, false, false, false], sum 2.4751)
+  ok   with the clash first, the decorative cut-in is the one refused ([true, true, false])
+  ok   a mash of body hits alone never passes 2.0 of weight in a second (1.02)
+  ok   reduced mode keeps its whole 1.0: one weight-1 flash fits
+the catastrophe light class
+  ok   a rise under 0.3 s and a fall under 1 s are raised to the floors (18 and 60 ticks): { "peak": 1.0, "rise": 18, "fall": 60 }
+  ok   a longer rise and fall are kept
+  ok   the calm form: peak x0.6, rise x1.7 and never under 0.5 s, fall x1.5 ({ "peak": 0.6, "rise": 31, "fall": 90 })
+  ok   in the darkest sky the peak is 0.65 of the asked (0.650)
+  ok   ash outside 0 to 1 is clamped
+  ok   the level of a 18-tick rise and 60-tick fall is 0 outside, 1 at the peak
+  ok   the level of a 31-tick rise and 90-tick fall is 0 outside, 1 at the peak
+  ok   the level of a 36-tick rise and 144-tick fall is 0 outside, 1 at the peak
+  ok   the level of a 30-tick rise and 120-tick fall is 0 outside, 1 at the peak
+  ok   the level only rises to the peak and only falls after it
+  ok   no tick steps more than 1.875 / min(rise, fall) of the peak (the steepest is 0.999 of that)
+  ok   a floor rise takes its 0.3 s: 1 tick in is nothing, halfway is half
+  ok   the first catastrophe event is granted at its asked shape
+  ok   a second event 119 ticks after the first is refused (cat_gap) and draws no light (cat_gap, 119 ticks on)
+  ok   an event 120 ticks after the first is granted (ok)
+  ok   an event asked again by id (another pane, the window) takes its first answer and counts nothing more
+  ok   a glow under 0.05 of the threshold is a far_impact, not a catastrophe event, and does not take the gap
+  ok   far_impact is a low-priority source; the split is 0.05
+  ok   a red glow is refused and takes no gap: an amber one the same tick is granted
+  ok   under Reduce flashing the first event is granted calm: peak 0.60, rise 31
+  ok   under Reduce flashing a second event 200 ticks later keeps its body and loses its light (cat_calm_repeat)
+  ok   ... and one 240 ticks after the first is granted
+  ok   a peak is 'near' for 30 ticks either side of its peak tick and not before or after
+  ok   answers and events are forgotten after 600 ticks
+  ok   a reset forgets them
+  ok   normal: 21 granted catastrophe events in 4,000 hashed ticks, none closer than the gap (120 ticks)
+  ok   normal: the ordinary budget still holds over the hammer (worst weight 2.080)
+  ok   calm: 12 granted catastrophe events in 4,000 hashed ticks, none closer than the gap (240 ticks)
+  ok   calm: the ordinary budget still holds over the hammer (worst weight 1.000)
+  ok   the same asks give the same log (determinism), and the two modes differ
+the tremor's dust
+  ok   data/vfx/catastrophe.json and the built-in defaults agree
+  ok   at most 160 sprites (60, 110, 160 by quality) and an alpha of at most 0.5
+  ok   an onset of at least 1 s and a settling of at least 4 s; the calm form is slower (60 and 240 ticks, calm 90 and 300)
+  ok   normal: the envelope is 0 outside, 1 on the plateau and only rises then falls
+  ok   normal: no tick steps the dust's brightness by more than 0.0094 (a flash needs 0.1)
+  ok   calm: the envelope is 0 outside, 1 on the plateau and only rises then falls
+  ok   calm: no tick steps the dust's brightness by more than 0.0062 (a flash needs 0.1)
+  ok   the onset takes its second: halfway is half
+  ok   the most opacity any column of the layout reaches is 0.480 (at most 0.50) over three zooms, three qualities and ten seeds
+  ok   one sprite's alpha is at most 0.129 (the plan's 0.5 caps their sum, which the check above holds)
+  ok   a sprite is a pure function of its index, the seed and the view, and stands behind the fighters' plane
+  ok   the dust is a warm grey (red share 0.36)
+  ok   the shiver is at most 6% of the alpha and its two slow sines (0.83 and 1.37 rad/s, wander 0.31 and 0.17) are not harmonics of one another
+  ok   with no tremor cue nothing runs and nothing is thrown
+  ok   a tremor cue starts one run
+  ok   the dust rises from nothing over its onset to full (0.000 to 1.000), with 2 bits of rubble in the first half second and 122 in all (at most 40 a second)
+  ok   the run is dropped once it has settled
+  ok   the tremor asks nothing of the flash register (dust is dark and slow: no flash, no catastrophe light event)
+  ok   the same cue gives the same rubble: 59 bits, the first at x 77622.04 both times (determinism)
+  ok   the calm form throws less rubble (44 against 99 bits in 3 s) and its onset is slower (90 ticks against 60)
+the blast cloud
+  ok   data/vfx/catastrophe.json (blast_cloud) and the built-in defaults agree
+  ok   the ladder is 400, 260, 140 sprites by quality and 24 for the far impostor (at most 400)
+  ok   each layout has its groups adding to the budget, every u inside 0 to 1, and is a pure function
+  ok   no colour of the fire-to-smoke ramp is red: the largest R/(R+G+B) is 0.65 on the stored values or the linear ones (the analyser's line is 0.8)
+  ok   an unlit cloud stops at amber and the cold end is the smoke colour
+  ok   the stem rises from nothing to 14,000 units in about 20 s (13355 at 20 s)
+  ok   the cap, its ring and the ground wall only grow, and arrive at their sizes
+  ok   the smoke fades in over a second and out over its last eight; the steepest tick is 0.0212 of opacity
+  ok   without a cue nothing runs and the register is never asked
+  ok   a cue starts a run that has not landed: no light is asked before the landing
+  ok   it lands on its tick and asks the register once, for one catastrophe light event (rise 36, fall 144 ticks, granted true)
+  ok   the fireball's light rises to its peak and falls, the steepest tick 0.0520 of it (a flash needs 0.1)
+  ok   a second cloud within 2 s is drawn without its light (refused: cat_gap)
+  ok   at most 2 clouds at once
+  ok   under Reduce flashing the light is the calm form: peak 0.60, rise 62 and fall 216 ticks
+  ok   in the darkest sky the light's peak is 0.65 of the asked
+  ok   the same cue gives the same cloud (determinism)
+stage changes in one tick
+  ok   five towers change stage in one tick: 1 draw at once, the rest follow within 12 ticks (5 in all)
+  ok   and the debris is 65 bits in all, 25 slabs none over 61 units (a slab of a facade's panel size, 28 to 70 at the base scale)
+  ok   the first tick drew less than the whole (22 of 65)
+depth
+  ok   scorch embers are made at the event's depth (7 bits, nearest 6 at the plane and -994 at -1000)
+  ok   a skim's spray and ring are at the event's depth (24 bits)
+  ok   with no camera distance every depth is the plane's (depth off)
+  ok   a flash in the middle street covers 0.54 of the plane's pixels a unit (area 0.29) and 1.19 in the front street (docs/fighters-in-depth.md: 54% and 119%)
+  ok   the same blast weighs 0.39 at the plane and 0.11 in the middle street
+  ok   a zip records the depth he starts at and the target's (0 to -300)
+  ok   a window row is thrown without a query (6 slivers) and not at all where the patch or an opened floor says it is not seen (0)
+panes
+  ok   the grid is the look's: 60 buildings in 3 looks, columns every pitch, every nearest pane inside its wall
+  ok   more than one district look is in the city (3)
+  ok   6 slivers of a window row start within a third of their pane's size of its centre (worst 0.43 of a half pane)
+the scorch column's area budget
+  ok   embers: the needles' area stays at 4985 of 5165 units squared at the close framing (110530 with no budget)
+  ok   dust: a beam's puffs stay at 19161 of 19370 units squared (654288 with no budget)
+  ok   and the column is still there (5 needles at most, 19161 of puff area)
+press looks under load
+  ok   six blows a second from each fighter, all speed, estimated: at most 14 quads (of 380) and 2 effects at once
+  ok   six blows a second from each fighter, all tech, estimated: at most 19 quads (of 380) and 3 effects at once
+  ok   six blows a second from each fighter, all heavy, estimated: at most 41 quads (of 380) and 4 effects at once
+  ok   six blows a second from each fighter, all mixed, estimated: at most 33 quads (of 380) and 3 effects at once
+  ok   six blows a second from each fighter, all reduced, estimated: at most 12 quads (of 380) and 2 effects at once
+  ok   six blows a second from each fighter, all speed, with Animation's poses: at most 24 quads (of 380) and 2 effects at once
+  ok   six blows a second from each fighter, all tech, with Animation's poses: at most 40 quads (of 380) and 3 effects at once
+  ok   six blows a second from each fighter, all heavy, with Animation's poses: at most 66 quads (of 380) and 4 effects at once
+  ok   six blows a second from each fighter, all mixed, with Animation's poses: at most 63 quads (of 380) and 3 effects at once
+  ok   six blows a second from each fighter, all reduced, with Animation's poses: at most 22 quads (of 380) and 2 effects at once
+  ok   the filled heavy ghosts: 3 (at most 5), the most opaque 0.24 (0.35 at most)
+  ok   and none is left 10 ticks after the blow (gone within 8)
+    estimates speed: 120 blows in 10 s, at most 14 quads and 2 effects at once
+    estimates tech: 120 blows in 10 s, at most 19 quads and 3 effects at once
+    estimates heavy: 120 blows in 10 s, at most 41 quads and 4 effects at once
+    estimates mixed: 120 blows in 10 s, at most 33 quads and 3 effects at once
+    estimates reduced: 120 blows in 10 s, at most 12 quads and 2 effects at once
+    real poses speed: 120 blows in 10 s, at most 24 quads and 2 effects at once
+    real poses tech: 120 blows in 10 s, at most 40 quads and 3 effects at once
+    real poses heavy: 120 blows in 10 s, at most 66 quads and 4 effects at once
+    real poses mixed: 120 blows in 10 s, at most 63 quads and 3 effects at once
+    real poses reduced: 120 blows in 10 s, at most 22 quads and 2 effects at once
+press and zip on real director output
+    real matches: { "lunge": 3, "charge": 1, "tells": 4, "beat": 2, "blows": 0, "agree": 2, "disagree": 0, "glints": 1457, "short": 0, "stage_events": 133, "max_bits": 460, "steps": { "0_1": 41, "1_2": 17, "0_2": 20, "2_3": 26, "0_3": 9, "3_4": 17, "1_3": 3 } }, styles from beats ["heavy"]
+  ok   the AI matches send real lunge or charge cues (3 lunges, 1 charges)
+  ok   each real cue's tell draws (a ground line and its tick) the tick it starts (4 of 4)
+  ok   every blow with a beat style reads that style: 2 blows, 2 agree, 0 disagree
+  ok   the beat option puts a glint on each blow (1457)
+  ok   a tech blow keeps one echo distance and count from idle and at the end of a zip (24 and 24 units)
+  ok   and it draws the same quads tick by tick ([12, 12, 12, 12, 12, 6, 6, 6, 1] against [12, 12, 12, 12, 12, 6, 6, 6, 1])
+building stages
+  ok   the world has buildings to stage (3423 standing)
+  ok   on by default
+  ok   0 to 1: a glass shower and nothing else (7 bits)
+  ok   1 to 2: a shed and a dust skirt, no glass and no smoke
+  ok   1 to 2 in a tick with that building's floor_hit draws no shed of its own
+  ok   2 to 3: the cladding stripped, a skirt and a belch of smoke (8 bits)
+  ok   0 to 3: glass, then the big shed and the smoke, one shed only
+  ok   0 to 2: glass and the small shed
+  ok   1 to 3: no glass (it was out already), the shed and the smoke
+  ok   to 4 draws nothing (building_fall carries the collapse)
+  ok   69 events in one tick stay inside the pool (15 bits of 460, 15 spawned, 0 events skipped by the budget)
+  ok   and all 69 were read
+  ok   quality low and reduced motion draw fewer bits (5 and 8 against 15)
+  ok   the test building is a shell by its hit points (stage 3)
+  ok   a shell smokes by state: 4 puffs in 100 ticks, never more than 12 alive
+  ok   and it stops when the building is gone
+  ok   no plume in reduced motion
+  ok   stages_enabled off: nothing
+  ok   a staged match in the re-laid city (seed 12345, 3000 ticks, blasts through the front row): 118 building_stage events read, steps { "0_2": 8, "0_3": 48, "2_3": 9, "3_4": 51, "0_1": 1, "1_2": 1 }, busiest tick 17, glass 57, sheds 66, plumes 9; the pool never past its cap (460 of 460)
+the sim's rings, small
+  ok   both rings reach the consumer (2)
+  ok   the power-up's ring (1,300 a second, 0.8 s) ends at 76 units, a body and a half, not 1060
+  ok   a slow ring is cut by the same share
+  ok   the sim's own events are untouched (audio and the hash read them)
+  ok   with the switch off the rings are as they were
+the ring's turn
+  ok   the share kept is 1 in the inner quarter, falls smoothly, and is 0 at the edge
+  ok   a hole beyond the zone is gone, the ones inside keep a share of their opacity by distance (2 left, 0.26)
+  ok   a crack set beyond the zone is gone, the inner one stays
+  ok   a beam's scar beyond the zone is gone, the inner one stays at full width
+  ok   a scar across the zone's fade narrows by its distance (0.26 of its width)
+  ok   the resting debris beyond the zone is gone at once
+  ok   the event is handled on its own tick
+  ok   without the event, nothing changes
+effects check passed
+ERROR: Pages in use exist at exit in PagedAllocator: N20RasterizerSceneDummy21GeometryInstanceDummyE
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.
+WARNING: Leaked instance dependency: Bug - did not call instance_notify_deleted when freeing.

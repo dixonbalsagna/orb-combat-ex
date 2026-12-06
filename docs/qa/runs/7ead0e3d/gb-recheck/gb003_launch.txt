@@ -1,0 +1,21 @@
+tier 1 up              release 0.006 jolt 0.011 zoom 0.0037 lost 0 (run 0) whips 0 cuts {  }
+tier 2 up              release 0.003 jolt 0.003 zoom 0.0063 lost 0 (run 0) whips 0 cuts {  }
+tier 3 up              release 0.003 jolt 0.016 zoom 0.0022 lost 0 (run 0) whips 0 cuts {  }
+tier 4 up              release 0.007 jolt 0.027 zoom 0.0039 lost 0 (run 0) whips 0 cuts {  }
+meteor (old send)      release 0.003 jolt 0.014 zoom 0.0040 lost 9 (run 9) whips 0 cuts {  }
+flat 5,000             release 0.006 jolt 0.009 zoom 0.0109 lost 0 (run 0) whips 0 cuts {  }
+flat 10,800            release 0.083 jolt 0.021 zoom 0.0071 lost 7 (run 7) whips 0 cuts {  }
+flat 26,700            release 0.156 jolt 0.031 zoom 0.0012 lost 6 (run 6) whips 0 cuts {  }
+meteor, the curve      release 0.099 jolt 0.026 zoom 0.0035 lost 44 (run 44) whips 0 cuts {  }
+through a tower        release 0.021 jolt 0.042 zoom 0.0073 lost 0 (run 0) whips 0 cuts {  }
+flat-out chase         release 0.000 jolt 0.007 zoom 0.0072 lost 4 (run 3) whips 0 cuts {  }
+in frame, tier 1, 9000 release 0.099 jolt 0.021 zoom 0.0024 lost 7 (run 7) whips 0 cuts {  }
+    out of his picture: at most 9 ticks tick 40: opening, 
+in frame, tier 2, 6000 release 0.040 jolt 0.037 zoom 0.0109 lost 8 (run 8) whips 0 cuts {  }
+    out of his picture: at most 11 ticks tick 43: opening, 
+in frame, tier 1, 9900 release 0.031 jolt 0.021 zoom 0.0020 lost 5 (run 5) whips 0 cuts {  }
+    out of his picture: at most 8 ticks tick 39: opening, 
+AI fight 1             release 0.006 jolt 0.046 zoom 0.0109 lost 0 (run 0) whips 0 cuts { "side_swap": 2, "rush_pin": 1 }
+AI fight 2             release 0.006 jolt 0.031 zoom 0.0076 lost 0 (run 0) whips 0 cuts { "side_swap": 2 }
+AI fight 3             release 0.013 jolt 0.033 zoom 0.0071 lost 0 (run 0) whips 0 cuts { "side_swap": 3, "rush_pin": 1 }
+launch_shots_check: 1242 checks passed

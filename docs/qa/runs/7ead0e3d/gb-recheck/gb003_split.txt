@@ -1,0 +1,479 @@
+Split sweep  1280x720
+  victim lost: real match 10 journey from t=26.33 s, victim slot 1, 10 ticks off the screen of 137, path 3459 u, off from t=28.40 to 28.55 (/-1 opening sep 0.20 e 0.00 chase -1)
+  victim lost: real match 17 full journey from t=390.98 s, victim slot 0, 33 ticks off the screen of 154, path 11391 u, off from t=391.35 to 391.88 (launch/0 solo sep 1.00 e 1.00 chase -1)
+  victim lost: real match 17 full journey from t=465.10 s, victim slot 1, 32 ticks off the screen of 209, path 13417 u, off from t=466.35 to 466.87 (launch/1 solo sep 0.00 e 1.00 chase -1)
+  victim lost: real match 3 pitch 49 full journey from t=256.78 s, victim slot 0, 32 ticks off the screen of 229, path 6522 u, off from t=257.32 to 257.83 (launch/0 solo sep 1.00 e 1.00 chase -1)
+  victim lost: real match 3 pitch 49 full journey from t=304.20 s, victim slot 0, 16 ticks off the screen of 30, path 1916 u, off from t=304.43 to 304.68 (launch/0 solo sep 0.00 e 1.00 chase -1)
+  victim lost: real match 3 pitch 49 full journey from t=317.77 s, victim slot 0, 7 ticks off the screen of 43, path 828 u, off from t=318.35 to 318.45 (/-1 slam sep 0.00 e 0.99 chase -1)
+  victim lost: real match 3 pitch 49 full journey from t=327.62 s, victim slot 0, 34 ticks off the screen of 321, path 13795 u, off from t=328.47 to 329.02 (launch/0 solo sep 0.00 e 1.00 chase -1)
+  victim lost: real match 3 pitch 49 full journey from t=381.13 s, victim slot 0, 80 ticks off the screen of 235, path 13537 u, off from t=381.37 to 382.93 (launch/0 solo sep 0.00 e 1.00 chase -1)
+  victim lost: real match 3 full (rig sees slot 0 as the human) journey from t=381.13 s, victim slot 0, 34 ticks off the screen of 235, path 13537 u, off from t=381.43 to 381.98 (launch/0 solo sep 0.00 e 1.00 chase -1)
+  victim lost: real match 3 full (rig sees two humans) journey from t=381.13 s, victim slot 0, 64 ticks off the screen of 235, path 13537 u, off from t=381.38 to 382.47 (/-1 split sep 1.00 e 0.00 chase 0)
+  victim lost: real match 10 pitch 49 full (rig sees two humans) journey from t=107.07 s, victim slot 0, 7 ticks off the screen of 150, path 1626 u, off from t=107.35 to 107.45 (/-1 slam sep 0.00 e 0.99 chase -1)
+  victim lost: real match 10 pitch 49 full (rig sees two humans) journey from t=259.25 s, victim slot 1, 56 ticks off the screen of 163, path 5299 u, off from t=259.57 to 260.48 (/-1 split sep 1.00 e 0.00 chase 1)
+  victim lost: real match 10 pitch 49 full (rig sees two humans) journey from t=300.07 s, victim slot 0, 63 ticks off the screen of 82, path 4504 u, off from t=300.32 to 301.40 (/-1 split sep 1.00 e 0.00 chase 0)
+  victim lost: real match 10 pitch 49 full (rig sees two humans) journey from t=350.48 s, victim slot 0, 57 ticks off the screen of 333, path 10961 u, off from t=352.18 to 353.12 (/-1 split sep 1.00 e 0.00 chase 0)
+  victim lost: real match 10 pitch 49 full (rig sees two humans) journey from t=372.70 s, victim slot 1, 64 ticks off the screen of 194, path 8542 u, off from t=372.90 to 374.00 (/-1 split sep 1.00 e 0.00 chase 1)
+  victim lost: real match 10 pitch 49 full (rig sees two humans) journey from t=403.87 s, victim slot 1, 34 ticks off the screen of 114, path 10311 u, off from t=404.77 to 405.32 (/-1 split sep 1.00 e 0.00 chase 1)
+  victim lost: real match 10 pitch 49 full (rig sees two humans) journey from t=408.95 s, victim slot 0, 99 ticks off the screen of 169, path 10366 u, off from t=409.15 to 411.25 (/-1 split sep 1.00 e 0.00 chase 0)
+frames checked  1007089, checks 2941
+max fighter_off_pane_s             0.9861  (hybrid two humans split, t=4.50 s)
+max travel_per_tick                0.0450  (depth front street at pitch 49 one view, t=4.70 s)
+max zoom_rate                      33.9776  (real match 17 full, t=424.38 s)
+max camera_step_when_calm          0.0117  (real match 3 pitch 49 full, t=195.40 s)
+out and back dy=0                  splits 1 merges 1 swings 0 slams 0, merged opening split closing merged
+max divider_deg_per_s_outside_swing 124.5542  (antipode right reduced motion, t=9.80 s)
+max anchor_step                    0.0260  (antipode right reduced motion, t=9.75 s)
+out and back dy=2000               splits 1 merges 0 swings 0 slams 0, split
+out and back dy=-2000              splits 1 merges 0 swings 0 slams 0, split
+antipode right                     splits 1 merges 0 swings 1 slams 0, split swing split
+antipode right reduced motion      splits 1 merges 0 swings 1 slams 0, split swing split
+antipode left                      splits 1 merges 0 swings 1 slams 0, split swing split
+antipode there and back            splits 1 merges 0 swings 2 slams 0, split swing split swing split
+antipode jitter 0.5 m              splits 1 merges 0 swings 0 slams 0, split
+antipode jitter 3 m                splits 1 merges 0 swings 27 slams 0, split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split swing split
+pass-through                       splits 1 merges 0 swings 1 slams 0, split swing split
+pass-through dead band             splits 1 merges 0 swings 0 slams 0, split
+split line jitter                  splits 1 merges 0 swings 0 slams 0, merged opening split
+max divider_step                   0.0843  (real match 10 pitch 49 full (rig sees two humans), t=106.58 s)
+slam                               splits 1 merges 1 swings 0 slams 1, split slam merged
+slam off                           splits 1 merges 1 swings 0 slams 0, split closing merged
+slam feint                         splits 1 merges 0 swings 0 slams 0, split slam split
+launch far 1677                    splits 1 merges 0 swings 0 slams 0, merged opening split
+lag bound launch far 10816         worst 6.360 of the width, off the screen at most 55 ticks, whips 0, safety cuts 0, budget cuts 3, ticks held back 156
+launch far 10816                   splits 1 merges 0 swings 0 slams 0, merged solo split
+lag bound launch far 26718         worst 12.655 of the width, off the screen at most 35 ticks, whips 0, safety cuts 0, budget cuts 2, ticks held back 95
+launch far 26718                   splits 1 merges 0 swings 0 slams 0, merged solo split
+lag bound launch far 45606         worst 16.828 of the width, off the screen at most 26 ticks, whips 0, safety cuts 0, budget cuts 2, ticks held back 84
+launch far 45606                   splits 1 merges 0 swings 0 slams 0, merged solo split
+lag bound launch split 26718       worst 8.993 of the width, off the screen at most 35 ticks, whips 0, safety cuts 0, budget cuts 2, ticks held back 103
+launch split 26718                 splits 1 merges 0 swings 0 slams 0, split solo split
+lag bound launch split 45606       worst 11.975 of the width, off the screen at most 26 ticks, whips 0, safety cuts 0, budget cuts 1, ticks held back 43
+launch split 45606                 splits 1 merges 0 swings 0 slams 0, split solo split
+launch up and down 10816           splits 1 merges 1 swings 0 slams 0, merged solo merged
+transformation                     splits 1 merges 0 swings 0 slams 0, split solo split
+tier-up push                       splits 0 merges 0 swings 0 slams 0, merged
+fold                               splits 1 merges 0 swings 0 slams 0, split solo opening split
+angle shot                         splits 0 merges 0 swings 0 slams 0, merged
+detail power-up angle              lowest -7.00 degrees, largest step 0.389 a tick, cuts 0
+power-up angle                     splits 0 merges 0 swings 0 slams 0, merged
+detail takeover divider eased      moving ticks 40, first step 10.3 px, largest 36.0 px (linear 24.0)
+takeover divider eased             splits 1 merges 0 swings 0 slams 0, split solo split
+detail slam door whip              door frames 12, first step 3.3 px, last 3.3, largest 98.2, landed at 35, contact at 36
+slam door whip                     splits 1 merges 1 swings 0 slams 1, split slam merged
+detail sell push                   peak x1.062, the largest dip while selling 0.0132, back to x1.000
+sell push                          splits 0 merges 0 swings 0 slams 0, merged
+detail rally follow                with / without the rally framing: cuts 3 / 3, body off 33 / 49, chaser off 14 / 29, held true, the body's largest change of screen speed 1.220 / 1.524 of the width a tick
+rally follow                       splits 2 merges 1 swings 0 slams 0, merged solo split merged solo split
+detail rally turn                  with / without the rally framing: cuts 1 / 4, body off 55 / 66, chaser off 14 / 29, held true, the body's largest change of screen speed 1.220 / 1.524 of the width a tick
+rally turn                         splits 3 merges 2 swings 0 slams 0, merged solo merged opening split merged solo split
+detail rally grab holds the size   size target over the hold 0.6024 to 0.6024
+rally grab holds the size          splits 1 merges 1 swings 0 slams 0, merged solo merged
+detail landscape shot              village to plains at x 28800, shot at tick 304, widest x0.723, lowest angle -4.00, step 0.17, smallest fighter 63 px (from 86), travel 0.0129
+landscape shot                     splits 0 merges 0 swings 0 slams 0, merged
+detail landscape shot let go by a hit village to plains at x 28800, shot at tick 304, widest x0.728, lowest angle -4.00, step 0.17, smallest fighter 64 px (from 86), travel 0.0129
+landscape shot let go by a hit     splits 0 merges 0 swings 0 slams 0, merged
+arena turn arena turn, one view    split false, zoom 1.152 / 1.152 to 0.695 / 0.695, back to 1.148 / 1.148, largest step back 0.0159
+arena turn, one view               splits 0 merges 0 swings 0 slams 0, merged
+arena turn arena turn, split       split true, zoom 0.667 / 0.816 to 0.403 / 0.492, back to 0.658 / 0.805, largest step back 0.0135
+arena turn, split                  splits 1 merges 0 swings 0 slams 0, split
+solo follow                        splits 1 merges 1 swings 0 slams 0, merged solo merged
+hard cut                           splits 1 merges 0 swings 0 slams 0, merged opening split
+shake per pane                     splits 1 merges 0 swings 0 slams 0, split
+depth min px depth foreground one view 62.4 px, worst off-screen 3647 px, 37 ticks off in a run of at most 37
+depth foreground one view          splits 1 merges 0 swings 0 slams 0, merged solo split
+depth min px depth foreground split 57.2 px, worst off-screen 1550 px, 34 ticks off in a run of at most 34
+depth foreground split             splits 1 merges 0 swings 0 slams 0, split solo split
+depth min px depth front street one view 57.8 px, worst off-screen 1684 px, 59 ticks off in a run of at most 34
+depth front street one view        splits 1 merges 0 swings 0 slams 0, merged solo split
+depth min px depth front street split 49.8 px, worst off-screen 723 px, 47 ticks off in a run of at most 31
+depth front street split           splits 1 merges 0 swings 0 slams 0, split solo split
+depth min px depth mid row one view 36.4 px, worst off-screen 1569 px, 52 ticks off in a run of at most 33
+depth mid row one view             splits 1 merges 0 swings 0 slams 0, merged solo split
+depth min px depth mid row split   32.8 px, worst off-screen 1160 px, 29 ticks off in a run of at most 29
+depth mid row split                splits 1 merges 0 swings 0 slams 0, split solo split
+depth min px depth back row one view 25.5 px, worst off-screen 1889 px, 31 ticks off in a run of at most 30
+depth back row one view            splits 1 merges 0 swings 0 slams 0, merged solo split
+depth min px depth back row split  23.6 px, worst off-screen 1999 px, 28 ticks off in a run of at most 28
+depth back row split               splits 1 merges 0 swings 0 slams 0, split solo split
+depth min px depth front street at pitch 11 one view 56.8 px, worst off-screen 1695 px, 59 ticks off in a run of at most 34
+depth front street at pitch 11 one view splits 1 merges 0 swings 0 slams 0, merged solo split
+depth min px depth front street at pitch 11 split 49.5 px, worst off-screen 737 px, 48 ticks off in a run of at most 32
+depth front street at pitch 11 split splits 1 merges 0 swings 0 slams 0, split solo split
+depth min px depth block row 2 at pitch 11 one view 30.9 px, worst off-screen 1470 px, 50 ticks off in a run of at most 32
+depth block row 2 at pitch 11 one view splits 1 merges 0 swings 0 slams 0, merged solo split
+depth min px depth block row 2 at pitch 11 split 29.0 px, worst off-screen 1702 px, 30 ticks off in a run of at most 30
+depth block row 2 at pitch 11 split splits 1 merges 0 swings 0 slams 0, split solo split
+depth min px depth front street at pitch 49 one view 35.8 px, worst off-screen 2340 px, 67 ticks off in a run of at most 34
+depth front street at pitch 49 one view splits 1 merges 0 swings 0 slams 0, merged solo split
+depth min px depth front street at pitch 49 split 31.3 px, worst off-screen 1464 px, 58 ticks off in a run of at most 34
+depth front street at pitch 49 split splits 1 merges 0 swings 0 slams 0, split solo split
+depth min px depth block row 2 at pitch 49 one view 15.5 px, worst off-screen 846 px, 55 ticks off in a run of at most 34
+depth block row 2 at pitch 49 one view splits 1 merges 0 swings 0 slams 0, merged solo split
+depth min px depth block row 2 at pitch 49 split 13.5 px, worst off-screen 475 px, 55 ticks off in a run of at most 34
+depth block row 2 at pitch 49 split splits 1 merges 0 swings 0 slams 0, split solo split
+dolly drift dolly off is inert     min size 1000000000.000, size changes 0.077 a second at most, focus 0, off 0 px
+dolly off is inert                 splits 0 merges 0 swings 0 slams 0, merged
+dolly drift dolly drift 1.2 bh a second to the middle street min size 0.982, size changes 0.035 a second at most, focus 1012, off 0 px
+dolly drift 1.2 bh a second to the middle street splits 0 merges 0 swings 0 slams 0, merged
+dolly drift dolly drift 1.2 bh a second to the back street min size 0.982, size changes 0.035 a second at most, focus 2025, off 0 px
+dolly drift 1.2 bh a second to the back street splits 0 merges 0 swings 0 slams 0, merged
+dolly sidestep                     min size 0.967, size changes 0.252 a second at most
+dolly sidestep 4 bh a second       splits 0 merges 0 swings 0 slams 0, merged
+dolly crossing                     midpoint 0.000 of the width from the centre, camera outside the avenue on 0 ticks, mode merged
+dolly pair at a crossing           splits 0 merges 0 swings 0 slams 0, merged
+dolly launch                       focus at most 210 units from him, smallest 0.87, behind the lens 0 ticks
+dolly launch across a street       splits 1 merges 0 swings 0 slams 0, merged opening split
+detail dolly near facade free      closest the lens got to the face 344 units, fastest it closed 1.53 of its distance a second, cap held 0 ticks, smallest 0.86 of plane size, off the screen 0 ticks
+dolly near facade free             splits 0 merges 0 swings 0 slams 0, merged
+detail dolly near facade cap       closest the lens got to the face 344 units, fastest it closed 0.60 of its distance a second, cap held 62 ticks, smallest 0.76 of plane size, off the screen 0 ticks
+dolly near facade cap              splits 0 merges 0 swings 0 slams 0, merged
+detail launch spike that dies      holds 0, hold cuts 0, pans 0, cut frames 1, ended in phase 0, merging ticks 0, fastest zoom-in while merging 0.0000
+launch spike that dies             splits 1 merges 0 swings 0 slams 0, merged solo split
+detail launch fast then slow       holds 1, hold cuts 1, pans 0, cut frames 2, ended in phase 0, merging ticks 0, fastest zoom-in while merging 0.0000
+launch fast then slow              splits 1 merges 0 swings 0 slams 0, merged solo split
+detail launch fast then slow with the merge zoom limit holds 1, hold cuts 1, pans 0, cut frames 2, ended in phase 0, merging ticks 0, fastest zoom-in while merging 0.0000
+launch fast then slow with the merge zoom limit splits 1 merges 0 swings 0 slams 0, merged solo split
+detail launch short with the merge zoom limit holds 0, hold cuts 0, pans 0, cut frames 0, ended in phase 0, merging ticks 0, fastest zoom-in while merging 0.0000
+launch short with the merge zoom limit splits 0 merges 0 swings 0 slams 0, merged
+detail many bodies walk            worst travel 0.0109, worst zoom step 0.0108, off screen 0, markers [], mode merged
+many bodies walk                   splits 0 merges 0 swings 0 slams 0, merged
+detail many bodies tag             worst travel 0.0450, worst zoom step 0.0206, off screen 0, markers [[2, 1]], mode merged
+many bodies tag                    splits 0 merges 0 swings 0 slams 0, merged
+detail many bodies launched        worst travel 0.0000, worst zoom step 0.0000, off screen 0, markers [[3, 0]], mode merged
+many bodies launched               splits 0 merges 0 swings 0 slams 0, merged
+detail many bodies split           worst travel 0.0000, worst zoom step 0.0001, off screen 0, markers [], mode split
+many bodies split                  splits 1 merges 0 swings 0 slams 0, split
+detail beam struggle framing off   focus lean 0 units, view tightened 0.120, worst travel 0.0041 at tick 12, off screen 0, the winner off the edge 0 (brink 0 ticks)
+beam struggle framing off          splits 0 merges 0 swings 0 slams 0, merged
+detail beam struggle framing on    focus lean 343 units, view tightened 0.470, worst travel 0.0162 at tick 79, off screen 0, the winner off the edge 142 (brink 199 ticks)
+beam struggle framing on           splits 0 merges 0 swings 0 slams 0, merged
+detail beam struggle build and release zoom x1.043 at 1 s 40, x1.080 at the end (3 s 20), released 0.027 of 0.080 in 8 ticks, back to x1.000, worst travel 0.0041
+beam struggle build and release    splits 0 merges 0 swings 0 slams 0, merged
+detail launch hold on 6600 u/s     max travel while the rule is on 0.0000 (any tick 0.0450 at -116 of 120) of the width a tick, 2 cut frames, holds 1, pans 0, hold cuts 1, off his pane at most 116 ticks, back 0 ticks after landing
+launch hold on 6600 u/s            splits 1 merges 0 swings 0 slams 0, merged solo split
+detail launch hold off 6600 u/s    max travel while the rule is on 0.0000 (any tick 0.0450 at -45 of 120) of the width a tick, 3 cut frames, holds 0, pans 0, hold cuts 0, off his pane at most 47 ticks, back 9 ticks after landing
+launch hold off 6600 u/s           splits 1 merges 0 swings 0 slams 0, merged solo split
+detail launch hold on 9000 u/s     max travel while the rule is on 0.0000 (any tick 0.0450 at -118 of 120) of the width a tick, 2 cut frames, holds 1, pans 0, hold cuts 1, off his pane at most 118 ticks, back 0 ticks after landing
+launch hold on 9000 u/s            splits 1 merges 0 swings 0 slams 0, merged solo split
+detail launch hold on 3000 u/s     max travel while the rule is on 0.0000 (any tick 0.0450 at -31 of 120) of the width a tick, 2 cut frames, holds 0, pans 0, hold cuts 0, off his pane at most 0 ticks, back 0 ticks after landing
+launch hold on 3000 u/s            splits 1 merges 0 swings 0 slams 0, merged opening split
+detail stage chain of 2            off his pane 0 ticks, max travel 0.0000 of the width a tick (tick -1), 0 cut frames (safety 0, budget 0, rush 0), stage moves 2, smash ticks 0
+stage chain of 2                   splits 1 merges 0 swings 0 slams 0, merged solo split
+detail stage chain of 3            off his pane 0 ticks, max travel 0.0251 of the width a tick (tick 34), 0 cut frames (safety 0, budget 1, rush 0), stage moves 3, smash ticks 0
+stage chain of 3                   splits 1 merges 0 swings 0 slams 0, merged solo split
+detail stage chain of 5            off his pane 0 ticks, max travel 0.0343 of the width a tick (tick 41), 0 cut frames (safety 0, budget 1, rush 0), stage moves 5, smash ticks 0
+stage chain of 5                   splits 1 merges 0 swings 0 slams 0, merged solo split
+last stand one view                splits 2 merges 1 swings 0 slams 0, merged solo merged solo
+last stand split                   splits 1 merges 0 swings 0 slams 0, split
+last stand reduced                 splits 0 merges 0 swings 0 slams 0, merged
+last stand over a shot             splits 1 merges 1 swings 0 slams 0, merged solo merged
+intro shots full                   cuts [0, 36, 84, 114, 144, 239, 263, 287], sizes 71 / 75 / 71 px, bell x1.037, shake 9.4 zs [1.04266858100891, 1.08166538029909, 1.04226911067963, 1.041748046875, 1.04098236560822, 1.03867197036743]
+intro full                         splits 2 merges 2 swings 0 slams 0, merged solo merged solo merged
+intro shots humans                 cuts [0, 36, 84, 114, 144, 239, 263, 287], sizes 71 / 75 / 71 px, bell x1.037, shake 9.4 zs [1.04266858100891, 1.08166538029909, 1.04226911067963, 1.041748046875, 1.04098236560822, 1.03867197036743]
+intro humans                       splits 2 merges 2 swings 0 slams 0, merged solo merged solo merged
+intro shots reduced                cuts [0, 36, 84, 114, 144]
+intro reduced                      splits 1 merges 1 swings 0 slams 0, merged solo merged
+intro shots skip                   cuts [0, 20], fade 0.79
+intro skip                         splits 1 merges 1 swings 0 slams 0, merged solo merged
+panel signature                    splits 0 merges 0 swings 0 slams 0, merged
+panel ration and priority          splits 0 merges 0 swings 0 slams 0, merged
+rush rush long rush                cuts [5], pane moved at most 4.0 u a tick, slam false, incoming read right 17/17, first eta 0.28 s
+rush long rush                     splits 1 merges 1 swings 0 slams 0, split closing merged
+rush rush short rush               cuts [], pane moved at most 62.3 u a tick, slam false, incoming read right 11/11, first eta 0.18 s
+rush short rush                    splits 1 merges 0 swings 0 slams 0, split
+rush rush long rush reduced        cuts [5], pane moved at most 4.0 u a tick, slam false, incoming read right 17/17, first eta 0.28 s
+rush long rush reduced             splits 1 merges 1 swings 0 slams 0, split closing merged
+rush rush very fast rush           cuts [5], pane moved at most 3.6 u a tick, slam false, incoming read right 12/12, first eta 0.20 s
+rush very fast rush                splits 1 merges 1 swings 0 slams 0, split closing merged
+incoming closing                   splits 1 merges 0 swings 0 slams 0, split
+rush rush charge                   cuts [5], pane moved at most 6.6 u a tick, slam false, incoming read right 17/17, first eta 0.28 s
+rush charge                        splits 1 merges 1 swings 0 slams 0, split closing merged
+brawl brawl drift                  centred true: cuts 0, layout changed 0 ticks, off 0 ticks, camera jerk 0.006 of the width
+brawl drift                        splits 0 merges 0 swings 0 slams 0, merged
+brawl brawl drift across the seam  centred true: cuts 0, layout changed 0 ticks, off 0 ticks, camera jerk 0.006 of the width
+brawl drift across the seam        splits 0 merges 0 swings 0 slams 0, merged
+brawl brawl drift across the seam, the fighters' midpoint centred false: cuts 0, layout changed 0 ticks, off 0 ticks, camera jerk 0.018 of the width
+brawl drift across the seam, the fighters' midpoint splits 0 merges 0 swings 0 slams 0, merged
+double hit result                  close-ups [1, 0, 1], open at the contact 1.00, shut by tick 46, main zoom 1.136 at the contact to 0.778 24 ticks later, off 0, cuts 0
+double hit                         splits 0 merges 0 swings 0 slams 0, merged
+transformation transformation calm, refused by the register cuts 0, lowest pitch -8.0, pitch step 0.35, zoom step 0.040, height step 0.006 of the screen, ended at 134
+transformation calm, refused by the register splits 1 merges 1 swings 0 slams 0, merged solo merged
+transformation transformation calm, reduced flashing cuts 0, lowest pitch -8.0, pitch step 0.35, zoom step 0.040, height step 0.006 of the screen, ended at 134
+transformation calm, reduced flashing splits 1 merges 1 swings 0 slams 0, merged solo merged
+scroll governor scroll governor fast step 100 u/tick: scenery 0.045 of the width a tick at most, zoom 1.15 to 0.52 (smallest 0.52, floor 0.31), jerk 0.006, off 68
+scroll governor fast               splits 0 merges 0 swings 0 slams 0, merged
+scroll governor scroll governor fast, reduced flashing step 100 u/tick: scenery 0.030 of the width a tick at most, zoom 1.15 to 0.73 (smallest 0.73, floor 0.31), jerk 0.002, off 112
+scroll governor fast, reduced flashing splits 0 merges 0 swings 0 slams 0, merged
+scroll governor scroll governor fast, reduced motion step 100 u/tick: scenery 0.030 of the width a tick at most, zoom 1.15 to 0.72 (smallest 0.72, floor 0.31), jerk 0.002, off 123
+scroll governor fast, reduced motion splits 0 merges 0 swings 0 slams 0, merged
+scroll governor scroll governor slow step 20 u/tick: scenery 0.018 of the width a tick at most, zoom 1.15 to 1.15 (smallest 1.15, floor 0.31), jerk 0.006, off 0
+scroll governor slow               splits 0 merges 0 swings 0 slams 0, merged
+escape escape 2500 normal          escaper off 0, chaser off 0, ends merged
+escape 2500 normal                 splits 0 merges 0 swings 0 slams 0, merged
+escape escape 2500 reduced         escaper off 0, chaser off 0, ends merged
+escape 2500 reduced                splits 0 merges 0 swings 0 slams 0, merged
+escape escape 3500 normal          escaper off 0, chaser off 0, ends merged
+escape 3500 normal                 splits 0 merges 0 swings 0 slams 0, merged
+escape escape 3500 reduced         escaper off 0, chaser off 0, ends merged
+escape 3500 reduced                splits 0 merges 0 swings 0 slams 0, merged
+escape escape 4500 normal          escaper off 0, chaser off 0, ends split
+escape 4500 normal                 splits 1 merges 0 swings 0 slams 0, merged opening split
+escape escape 4500 reduced         escaper off 0, chaser off 0, ends split
+escape 4500 reduced                splits 1 merges 0 swings 0 slams 0, merged opening split
+escape escape 5000 normal          escaper off 0, chaser off 0, ends split
+escape 5000 normal                 splits 1 merges 0 swings 0 slams 0, merged opening split
+escape escape 5000 reduced         escaper off 0, chaser off 0, ends split
+escape 5000 reduced                splits 1 merges 0 swings 0 slams 0, merged opening split
+zip zip home                       holds 1, cuts 0, layout changed on 0 ticks, zoom moved 0.000, camera jerk 0.000 of the width, zipper off 0, margins top 0.703 low 0.297
+zip home                           splits 0 merges 0 swings 0 slams 0, merged
+zip zip far side                   holds 1, cuts 0, layout changed on 0 ticks, zoom moved 0.202, camera jerk 0.037 of the width, zipper off 0, margins top 0.506 low 0.209
+zip far side                       splits 0 merges 0 swings 0 slams 0, merged
+zip zip point over                 holds 1, cuts 0, layout changed on 0 ticks, zoom moved 0.382, camera jerk 0.004 of the width, zipper off 0, margins top 0.414 low 0.224
+zip point over                     splits 0 merges 0 swings 0 slams 0, merged
+zip zip point under                holds 1, cuts 0, layout changed on 0 ticks, zoom moved 0.382, camera jerk 0.004 of the width, zipper off 0, margins top 0.487 low 0.138
+zip point under                    splits 0 merges 0 swings 0 slams 0, merged
+zip zip home at 49 degrees         holds 0, cuts 0, layout changed on 51 ticks, zoom moved 0.546, camera jerk 0.026 of the width, zipper off 0, margins top 0.620 low 0.281
+zip home at 49 degrees             splits 6 merges 5 swings 0 slams 1, merged opening split closing opening split closing opening split closing opening split slam merged opening split closing opening
+zip zip far side at 49 degrees     holds 0, cuts 2, layout changed on 48 ticks, zoom moved 0.546, camera jerk 0.166 of the width, zipper off 0, margins top 0.576 low 0.243
+zip far side at 49 degrees         splits 6 merges 5 swings 0 slams 1, merged opening split closing opening split closing opening split closing opening split slam merged opening split closing opening
+zip zip home across the seam       holds 1, cuts 0, layout changed on 0 ticks, zoom moved 0.000, camera jerk 0.000 of the width, zipper off 0, margins top 0.703 low 0.297
+zip home across the seam           splits 0 merges 0 swings 0 slams 0, merged
+zip zip far side across the seam   holds 1, cuts 0, layout changed on 0 ticks, zoom moved 0.202, camera jerk 0.037 of the width, zipper off 0, margins top 0.506 low 0.209
+zip far side across the seam       splits 0 merges 0 swings 0 slams 0, merged
+zip zip home, split closing        holds 0, cuts 0, layout changed on 0 ticks, zoom moved 0.511, camera jerk 0.020 of the width, zipper off 0, margins top 0.620 low 0.297
+zip home, split closing            splits 1 merges 1 swings 0 slams 0, split closing merged
+zip zip far side, split closing at 49 degrees holds 0, cuts 3, layout changed on 0 ticks, zoom moved 0.475, camera jerk 0.437 of the width, zipper off 0, margins top 0.579 low 0.262
+zip far side, split closing at 49 degrees splits 3 merges 2 swings 0 slams 0, split closing opening split closing opening
+zip zip caught                     holds 1, cuts 0, layout changed on 0 ticks, zoom moved 0.033, camera jerk 0.006 of the width, zipper off 0, margins top 0.703 low 0.297
+zip caught                         splits 0 merges 0 swings 0 slams 0, merged
+zip zip shot down                  holds 1, cuts 0, layout changed on 41 ticks, zoom moved 0.402, camera jerk 0.034 of the width, zipper off 0, margins top 0.677 low 0.071
+zip shot down                      splits 1 merges 0 swings 0 slams 0, merged opening split
+zip zip outrun                     holds 1, cuts 0, layout changed on 0 ticks, zoom moved 0.033, camera jerk 0.006 of the width, zipper off 0, margins top 0.703 low 0.297
+zip outrun                         splits 0 merges 0 swings 0 slams 0, merged
+lunge lunge zip one view           holds 1, cuts 0, layout changed on 0 ticks, zoom moved 0.000, camera moved 0.000 of the width, off its pane 0 ticks, back within 0.0 px, aimed 20 ticks (wrong 0)
+lunge zip one view                 splits 0 merges 0 swings 0 slams 0, merged
+lunge lunge zip one view at 49 degrees unheld holds 0, cuts 0, layout changed on 10 ticks, zoom moved 0.088, camera moved 0.460 of the width, off its pane 0 ticks, back within 0.0 px, aimed 0 ticks (wrong 0)
+lunge zip one view at 49 degrees unheld splits 6 merges 5 swings 0 slams 0, merged opening split closing opening split closing opening split closing opening split closing opening split closing opening split
+lunge lunge zip one view unheld    holds 0, cuts 0, layout changed on 0 ticks, zoom moved 0.132, camera moved 0.228 of the width, off its pane 0 ticks, back within 0.0 px, aimed 0 ticks (wrong 0)
+lunge zip one view unheld          splits 0 merges 0 swings 0 slams 0, merged
+lunge lunge one way one view       holds 0, cuts 0, layout changed on 0 ticks, zoom moved 0.034, camera moved 0.230 of the width, off its pane 0 ticks, back within 281.6 px, aimed 20 ticks (wrong 0)
+lunge one way one view             splits 0 merges 0 swings 0 slams 0, merged
+lunge lunge one way split          holds 0, cuts 0, layout changed on 0 ticks, zoom moved 0.088, camera moved 0.401 of the width, off its pane 0 ticks, back within 0.0 px, aimed 20 ticks (wrong 0)
+lunge one way split                splits 1 merges 0 swings 0 slams 0, split
+lunge lunge one way one view at 49 degrees holds 0, cuts 0, layout changed on 58 ticks, zoom moved 0.546, camera moved 0.310 of the width, off its pane 0 ticks, back within 221.7 px, aimed 20 ticks (wrong 0)
+lunge one way one view at 49 degrees splits 4 merges 4 swings 0 slams 1, merged opening split closing opening split closing opening split closing opening split slam merged
+panel clash beams                  splits 0 merges 0 swings 0 slams 0, merged
+panel beam play swat               1 panel, 0 refused
+panel beam play split              1 panel, 0 refused
+panel beam play walk               1 panel, 0 refused
+panel beam plays                   splits 0 merges 0 swings 0 slams 0, merged
+panel event and beam are one       splits 0 merges 0 swings 0 slams 0, merged
+panel riposte                      splits 0 merges 0 swings 0 slams 0, merged
+panel floor 0.156                  splits 0 merges 0 swings 0 slams 0, merged
+panel floor 0.190                  splits 0 merges 0 swings 0 slams 0, merged
+panel floor 0.209                  splits 0 merges 0 swings 0 slams 0, merged
+panel floor 0.269                  splits 0 merges 0 swings 0 slams 0, merged
+panel modes                        splits 0 merges 0 swings 0 slams 0, merged
+panel reduced flashing             splits 0 merges 0 swings 0 slams 0, merged
+anchor report slew                 splits 0 merges 0 swings 0 slams 0, merged
+panel band panel band dx 400 dy 0  top
+panel band dx 400 dy 0             splits 0 merges 0 swings 0 slams 0, merged
+panel band panel band dx 400 dy 700 top
+panel band dx 400 dy 700           splits 1 merges 0 swings 0 slams 0, split
+panel band panel band dx 1500 dy 1200 top
+panel band dx 1500 dy 1200         splits 1 merges 0 swings 0 slams 0, split
+panel band panel band dx 400 dy 2000 top
+panel band dx 400 dy 2000          splits 1 merges 0 swings 0 slams 0, split
+panel band panel band dx 6000 dy 0 top
+panel band dx 6000 dy 0            splits 1 merges 0 swings 0 slams 0, split
+panel band panel band dx 1500 dy 3500 top
+panel band dx 1500 dy 3500         splits 1 merges 0 swings 0 slams 0, split
+shot wreck shot winner in the wreckage, right dir 1, score 35434, sizes 100 / 74 / 29 px, x 384
+shot winner in the wreckage, right splits 1 merges 1 swings 0 slams 0, merged solo merged
+shot wreck shot winner in the wreckage, left dir -1, score 29533, sizes 100 / 74 / 29 px, x 896
+shot winner in the wreckage, left  splits 1 merges 1 swings 0 slams 0, merged solo merged
+shot wreck shot winner in the wreckage, none dir 0, score 0, sizes 100 / 74 / 29 px, x 640
+shot winner in the wreckage, none  splits 1 merges 1 swings 0 slams 0, merged solo merged
+shot wreck shot winner in the wreckage, reduced motion dir 1, score 35434, sizes 100 / 29 / 29 px, x 384
+shot winner in the wreckage, reduced motion splits 1 merges 1 swings 0 slams 0, merged solo merged
+detail shot transformation full    cuts [59], sizes 86 / 103 / 52 / 79 px, pitch -3.5 / -8.0 / -8.0, worst step 0.35, end tick 134
+shot transformation full           splits 1 merges 1 swings 0 slams 0, merged solo merged
+shot low angle, setting 0          pitch -7.8, zoom 0.39, camera 15.0 units above his feet
+shot transformation low angle, zoom setting 0 splits 1 merges 0 swings 0 slams 0, merged solo
+shot low angle, setting 3          pitch -7.9, zoom 0.49, camera 15.0 units above his feet
+shot transformation low angle, zoom setting 3 splits 1 merges 0 swings 0 slams 0, merged solo
+shot low angle, setting 10         pitch -8.0, zoom 0.86, camera 21.6 units above his feet
+shot transformation low angle, zoom setting 10 splits 1 merges 0 swings 0 slams 0, merged solo
+shot transformation short          splits 1 merges 1 swings 0 slams 0, merged solo merged
+shot live transformation step      splits 0 merges 0 swings 0 slams 0, merged
+shot world pause pull-out          splits 0 merges 0 swings 0 slams 0, merged
+shot finisher sizes (px)           83 to 111
+shot finisher                      splits 1 merges 1 swings 0 slams 0, merged solo merged
+shot crippling cut-in and cooldown splits 9 merges 8 swings 0 slams 0, merged solo merged solo merged solo merged solo merged solo merged solo merged solo merged solo merged solo
+shot building smash cut-in         splits 1 merges 1 swings 0 slams 0, merged solo merged
+shot beam struggle push            splits 0 merges 0 swings 0 slams 0, merged
+hybrid hybrid hold and cut (launch_follow hold) holds 60, cut ticks 31, cut frames 2, human off 0 px, split false, victim in picture 0, human 60
+hybrid hold and cut (launch_follow hold) splits 1 merges 0 swings 0 slams 0, merged solo split
+hybrid hybrid keeps the computer in a pane holds 0, cut ticks 0, cut frames 1, human off 0 px, split true, victim in picture 11, human 60
+hybrid keeps the computer in a pane splits 1 merges 0 swings 0 slams 0, merged opening split
+hybrid launched human chases       splits 1 merges 0 swings 0 slams 0, merged solo split
+hybrid hybrid two humans split     holds 0, cut ticks 0, cut frames 1, human off 0 px, split true, victim in picture 5, human 60
+hybrid two humans split            splits 1 merges 0 swings 0 slams 0, merged opening split
+merged vs reference camera         0.0000 px, 0.0000 px, zoom 0.82286 vs 0.82286
+projection vs CameraRig            worst 0.0010 px over 3 pitches, 3 zooms, 6 points
+real match 3                       3600 ticks: merged 2857, opening 89, split 526, closing 128; layout changes 8, slams 0, cut-ins 0, panels 2 (2.0 a minute, 1 refused) ["riposte", "signature"]
+layout changes real match 3        8 in 60 s (8.0 a minute), the closest 1.40 s apart, 1 within a second of a big event (3 such events)
+dips real match 3                  5 brightness dips in 60 s, the closest 0.02 s apart, at most 2 in any second
+journeys net real match 3          end to end: mean 1207 u (16 bh), median 1299 u, 90th 1515 u, 0 (0%) over 4,000 u; 2.3 s long on average
+journeys real match 3              3 launches, path mean 2356 u (31 bh), 90th 4143 u, longest 4143 u, 1 (33%) over 4,000 u; attacker off screen 10 of 409 ticks (1 journeys over 0.1 s, worst 10 ticks), victim lost 0 ticks (0 journeys, worst 0) and 0 off by design (the hold, set pieces); no UI pointer on 0 attacker and 0 victim off ticks
+bounce reading real match 3        1 bounces watched for 40 ticks: world rise mean 40 u (0.54 bh), screen excursion mean 45 px (0.06 of the screen height); of 1 with a rise over 0.4 bh, 1 moved on the screen at least half as much as the world did
+jolts real match 3                 none over 0.05 screen widths of camera motion, 0.06 zoom or 0.05 divider in a tick
+rushes real match 3                25 (7 started in a split): distance median 80 / 90th 571 / max 4461 u; ticks median 9 / max 60; speed median 750 / 90th 4185 / max 4461 u/s; 0 at 20,000 u/s or more
+beam plays real match 3            { "beam_aim": 1, "attack_sig": 1, "beam_stage": 1, "beam_charge": 2, "beam_shove": 1, "beam_window": 2, "beam_fire": 1, "beam_late": 1, "beam_struggle": 1, "beam_pulse": 1, "beam_surge": 2, "beam_end": 1 }; 1 signature panels
+contact real match 3               { "bounce": 1, "left_ground": 4, "journey_end": 3, "land": 5, "tumble_end": 1 }; 1 bounce pushes
+real match 10                      3600 ticks: merged 2955, opening 117, slam 43, split 328, closing 157; layout changes 12, slams 1, cut-ins 0, panels 5 (5.0 a minute, 0 refused) ["signature", "clash", "signature", "signature", "signature"]
+layout changes real match 10       12 in 60 s (12.0 a minute), the closest 0.48 s apart, 2 within a second of a big event (9 such events)
+dips real match 10                 11 brightness dips in 60 s, the closest 0.02 s apart, at most 4 in any second
+journeys net real match 10         end to end: mean 2595 u (35 bh), median 3194 u, 90th 3403 u, 0 (0%) over 4,000 u; 2.1 s long on average
+journeys real match 10             3 launches, path mean 2925 u (39 bh), 90th 3791 u, longest 3791 u, 0 (0%) over 4,000 u; attacker off screen 10 of 378 ticks (1 journeys over 0.1 s, worst 10 ticks), victim lost 10 ticks (1 journeys, worst 10) and 0 off by design (the hold, set pieces); no UI pointer on 0 attacker and 0 victim off ticks
+bounce reading real match 10       2 bounces watched for 40 ticks: world rise mean 62 u (0.83 bh), screen excursion mean 140 px (0.20 of the screen height); of 2 with a rise over 0.4 bh, 2 moved on the screen at least half as much as the world did
+jolt sizes real match 10           camera jerk 0.05 to 0.1: 1, 0.1 to 0.2: 0, 0.2 to 0.4: 0, over 0.4: 0
+jolts real match 10                1: camera: chase (a launch or knock-back in progress) 1 (worst 0.051 at t=28.08, closing/)
+rushes real match 10               21 (4 started in a split): distance median 89 / 90th 675 / max 4325 u; ticks median 9 / max 60; speed median 753 / 90th 4227 / max 4325 u/s; 0 at 20,000 u/s or more
+beam plays real match 10           { "beam_aim": 13, "attack_sig": 4, "beam_stage": 1, "beam_charge": 8, "beam_window": 8, "beam_fire": 4, "beam_late": 1, "beam_struggle": 1, "beam_surge": 19, "beam_pulse": 15, "beam_end": 1, "beam_shove": 3, "beam_wade": 1, "beam_arrive": 1 }; 4 signature panels
+contact real match 10              { "land": 5, "left_ground": 5, "tumble_end": 2, "journey_end": 3, "bounce": 2 }; 2 bounce pushes
+real match 17                      3600 ticks: merged 2726, opening 119, split 595, closing 160; layout changes 10, slams 0, cut-ins 0, panels 3 (3.0 a minute, 0 refused) ["signature", "riposte", "signature"]
+layout changes real match 17       10 in 60 s (10.0 a minute), the closest 1.20 s apart, 1 within a second of a big event (4 such events)
+dips real match 17                 5 brightness dips in 60 s, the closest 0.02 s apart, at most 2 in any second
+journeys net real match 17         end to end: mean 1454 u (19 bh), median 1308 u, 90th 2533 u, 0 (0%) over 4,000 u; 2.1 s long on average
+journeys real match 17             3 launches, path mean 2076 u (28 bh), 90th 2572 u, longest 2572 u, 0 (0%) over 4,000 u; attacker off screen 0 of 378 ticks (0 journeys over 0.1 s, worst 0 ticks), victim lost 0 ticks (0 journeys, worst 0) and 0 off by design (the hold, set pieces); no UI pointer on 0 attacker and 0 victim off ticks
+jolts real match 17                none over 0.05 screen widths of camera motion, 0.06 zoom or 0.05 divider in a tick
+rushes real match 17               11 (3 started in a split): distance median 92 / 90th 385 / max 385 u; ticks median 6 / max 50; speed median 1155 / 90th 3295 / max 3480 u/s; 0 at 20,000 u/s or more
+beam plays real match 17           { "attack_sig": 2, "beam_charge": 4, "beam_shove": 2, "beam_window": 4, "beam_fire": 2 }; 2 signature panels
+contact real match 17              { "land": 5, "journey_end": 3, "left_ground": 2, "tumble_end": 1 }; 0 bounce pushes
+real match 3 human 1               3600 ticks: merged 2596, opening 124, split 674, closing 160, slam 46; layout changes 13, slams 1, cut-ins 0, panels 1 (1.0 a minute, 0 refused) ["signature"]
+layout changes real match 3 human 1 13 in 60 s (13.0 a minute), the closest 1.00 s apart, 1 within a second of a big event (2 such events)
+dips real match 3 human 1          7 brightness dips in 60 s, the closest 0.02 s apart, at most 2 in any second
+journeys net real match 3 human 1  end to end: mean 1017 u (14 bh), median 1865 u, 90th 1865 u, 0 (0%) over 4,000 u; 1.0 s long on average
+journeys real match 3 human 1      2 launches, path mean 1241 u (17 bh), 90th 1874 u, longest 1874 u, 0 (0%) over 4,000 u; attacker off screen 5 of 123 ticks (0 journeys over 0.1 s, worst 5 ticks), victim lost 0 ticks (0 journeys, worst 0) and 0 off by design (the hold, set pieces); no UI pointer on 0 attacker and 0 victim off ticks
+jolt sizes real match 3 human 1    camera jerk 0.05 to 0.1: 1, 0.1 to 0.2: 1, 0.2 to 0.4: 0, over 0.4: 0
+jolts real match 3 human 1         2: camera: zip (the cue's window) 2 (worst 0.101 at t=12.03, merged/)
+rushes real match 3 human 1        27 (9 started in a split): distance median 187 / 90th 4959 / max 14027 u; ticks median 15 / max 66; speed median 844 / 90th 4959 / max 14027 u/s; 0 at 20,000 u/s or more
+beam plays real match 3 human 1    { "attack_sig": 1, "beam_charge": 2, "beam_shove": 1, "beam_window": 2, "beam_fire": 1 }; 1 signature panels
+contact real match 3 human 1       { "land": 2, "left_ground": 1, "tumble_end": 1, "journey_end": 1 }; 0 bounce pushes
+real match 10 human 0              3600 ticks: merged 3600; layout changes 0, slams 0, cut-ins 0, panels 1 (1.0 a minute, 0 refused) ["signature"]
+layout changes real match 10 human 0 0 in 60 s (0.0 a minute), the closest -1.00 s apart, 0 within a second of a big event (2 such events)
+dips real match 10 human 0         0 brightness dips in 60 s, the closest -1.00 s apart, at most 0 in any second
+journeys net real match 10 human 0 end to end: mean 1202 u (16 bh), median 1331 u, 90th 1331 u, 0 (0%) over 4,000 u; 1.5 s long on average
+journeys real match 10 human 0     2 launches, path mean 1294 u (17 bh), 90th 1374 u, longest 1374 u, 0 (0%) over 4,000 u; attacker off screen 0 of 178 ticks (0 journeys over 0.1 s, worst 0 ticks), victim lost 0 ticks (0 journeys, worst 0) and 0 off by design (the hold, set pieces); no UI pointer on 0 attacker and 0 victim off ticks
+bounce reading real match 10 human 0 1 bounces watched for 40 ticks: world rise mean 27 u (0.36 bh), screen excursion mean 85 px (0.12 of the screen height); of 0 with a rise over 0.4 bh, 0 moved on the screen at least half as much as the world did
+jolts real match 10 human 0        none over 0.05 screen widths of camera motion, 0.06 zoom or 0.05 divider in a tick
+rushes real match 10 human 0       15 (0 started in a split): distance median 58 / 90th 398 / max 405 u; ticks median 1 / max 26; speed median 3480 / 90th 3783 / max 3904 u/s; 0 at 20,000 u/s or more
+beam plays real match 10 human 0   { "attack_sig": 1, "beam_charge": 2, "beam_shove": 1, "beam_window": 2, "beam_fire": 1 }; 1 signature panels
+contact real match 10 human 0      { "land": 4, "left_ground": 3, "bounce": 1, "tumble_end": 2, "journey_end": 2 }; 1 bounce pushes
+real match 17 human 1              3600 ticks: merged 3485, opening 25, split 58, closing 32; layout changes 2, slams 0, cut-ins 0, panels 1 (1.0 a minute, 0 refused) ["signature"]
+layout changes real match 17 human 1 2 in 60 s (2.0 a minute), the closest 1.38 s apart, 1 within a second of a big event (2 such events)
+dips real match 17 human 1         0 brightness dips in 60 s, the closest -1.00 s apart, at most 0 in any second
+journeys net real match 17 human 1 end to end: mean 3393 u (45 bh), median 3393 u, 90th 3393 u, 0 (0%) over 4,000 u; 2.5 s long on average
+journeys real match 17 human 1     1 launches, path mean 3795 u (51 bh), 90th 3795 u, longest 3795 u, 0 (0%) over 4,000 u; attacker off screen 0 of 153 ticks (0 journeys over 0.1 s, worst 0 ticks), victim lost 0 ticks (0 journeys, worst 0) and 0 off by design (the hold, set pieces); no UI pointer on 0 attacker and 0 victim off ticks
+bounce reading real match 17 human 1 1 bounces watched for 40 ticks: world rise mean 92 u (1.22 bh), screen excursion mean 68 px (0.10 of the screen height); of 1 with a rise over 0.4 bh, 1 moved on the screen at least half as much as the world did
+jolts real match 17 human 1        none over 0.05 screen widths of camera motion, 0.06 zoom or 0.05 divider in a tick
+rushes real match 17 human 1       16 (0 started in a split): distance median 91 / 90th 502 / max 727 u; ticks median 4 / max 18; speed median 2631 / 90th 3480 / max 5456 u/s; 0 at 20,000 u/s or more
+beam plays real match 17 human 1   { "attack_sig": 1, "beam_charge": 2, "beam_shove": 1, "beam_window": 2, "beam_fire": 1 }; 1 signature panels
+contact real match 17 human 1      { "bounce": 1, "left_ground": 2, "land": 1, "journey_end": 1 }; 1 bounce pushes
+real match 3 pitch 49              3600 ticks: merged 2543, opening 110, split 755, closing 192; layout changes 12, slams 0, cut-ins 0, panels 2 (2.0 a minute, 1 refused) ["riposte", "signature"]
+layout changes real match 3 pitch 49 12 in 60 s (12.0 a minute), the closest 1.20 s apart, 2 within a second of a big event (3 such events)
+dips real match 3 pitch 49         14 brightness dips in 60 s, the closest 0.02 s apart, at most 3 in any second
+journeys net real match 3 pitch 49 end to end: mean 1207 u (16 bh), median 1299 u, 90th 1515 u, 0 (0%) over 4,000 u; 2.3 s long on average
+journeys real match 3 pitch 49     3 launches, path mean 2356 u (31 bh), 90th 4143 u, longest 4143 u, 1 (33%) over 4,000 u; attacker off screen 55 of 409 ticks (2 journeys over 0.1 s, worst 33 ticks), victim lost 4 ticks (0 journeys, worst 4) and 0 off by design (the hold, set pieces); no UI pointer on 0 attacker and 0 victim off ticks
+bounce reading real match 3 pitch 49 1 bounces watched for 40 ticks: world rise mean 40 u (0.54 bh), screen excursion mean 26 px (0.04 of the screen height); of 1 with a rise over 0.4 bh, 1 moved on the screen at least half as much as the world did
+jolts real match 3 pitch 49        none over 0.05 screen widths of camera motion, 0.06 zoom or 0.05 divider in a tick
+rushes real match 3 pitch 49       25 (7 started in a split): distance median 80 / 90th 571 / max 4461 u; ticks median 9 / max 60; speed median 750 / 90th 4185 / max 4461 u/s; 0 at 20,000 u/s or more
+beam plays real match 3 pitch 49   { "beam_aim": 1, "attack_sig": 1, "beam_stage": 1, "beam_charge": 2, "beam_shove": 1, "beam_window": 2, "beam_fire": 1, "beam_late": 1, "beam_struggle": 1, "beam_pulse": 1, "beam_surge": 2, "beam_end": 1 }; 1 signature panels
+contact real match 3 pitch 49      { "bounce": 1, "left_ground": 4, "journey_end": 3, "land": 5, "tumble_end": 1 }; 1 bounce pushes
+real match 17 full                 29929 ticks: merged 19474, opening 605, split 5403, closing 591, slam 636, solo 3220; layout changes 74, slams 18, cut-ins 6, panels 30 (3.6 a minute, 1 refused) ["signature", "riposte", "signature", "signature", "signature", "riposte", "signature", "riposte", "riposte", "riposte", "signature", "clash", "signature", "clash", "crippling", "signature", "signature", "signature", "clash", "crippling", "signature", "clash", "signature", "signature", "finisher", "signature", "signature", "crippling", "finisher", "ko"]
+layout changes real match 17 full  74 in 499 s (8.9 a minute), the closest 0.38 s apart, 4 within a second of a big event (43 such events)
+dips real match 17 full            56 brightness dips in 499 s, the closest 0.02 s apart, at most 5 in any second
+journeys net real match 17 full    end to end: mean 3643 u (49 bh), median 2924 u, 90th 8678 u, 10 (42%) over 4,000 u; 2.5 s long on average
+journeys real match 17 full        24 launches, path mean 4246 u (57 bh), 90th 9110 u, longest 13417 u, 12 (50%) over 4,000 u; attacker off screen 1337 of 3547 ticks (11 journeys over 0.1 s, worst 209 ticks), victim lost 67 ticks (2 journeys, worst 33) and 0 off by design (the hold, set pieces); no UI pointer on 0 attacker and 0 victim off ticks
+bounce reading real match 17 full  9 bounces watched for 40 ticks: world rise mean 97 u (1.30 bh), screen excursion mean 135 px (0.19 of the screen height); of 8 with a rise over 0.4 bh, 7 moved on the screen at least half as much as the world did
+biggest jolts real match 17 full   0.26 t=251.3 merged/ zip (the cue's window) sep 0.00 e 0.00
+jolt sizes real match 17 full      camera jerk 0.05 to 0.1: 6, 0.1 to 0.2: 1, 0.2 to 0.4: 1, over 0.4: 0
+jolts real match 17 full           8: camera: chase (a launch or knock-back in progress) 1 (worst 0.052 at t=173.65, solo/launch); camera: zip (the cue's window) 2 (worst 0.262 at t=251.33, merged/); camera: rush (the approach and the slam's door) 4 (worst 0.081 at t=344.22, solo/launch); camera: other 1 (worst 0.052 at t=327.73, split/)
+bounce hops real match 17 full     7 hops moved 142 px on the screen on average; 2 slides left out
+rushes real match 17 full          176 (44 started in a split): distance median 157 / 90th 2689 / max 25702 u; ticks median 15 / max 94; speed median 757 / 90th 4162 / max 25702 u/s; 1 at 20,000 u/s or more
+launch read real match 17 full     724 launched-fighter ticks on screen: height median 78 / 5th 49 / min 29 px (at 720p); under 40 px on 16 (2%); room ahead under 0.15 of the width on 20 (3%)
+beam plays real match 17 full      { "attack_sig": 15, "beam_charge": 30, "beam_shove": 9, "beam_window": 26, "beam_fire": 14, "beam_wade": 1, "beam_arrive": 1, "beam_struggle": 6, "beam_surge": 116, "beam_pulse": 90, "beam_end": 6, "beam_late": 5, "beam_aim": 87, "beam_stage": 8, "beam_wide": 1 }; 15 signature panels
+contact real match 17 full         { "land": 31, "journey_end": 23, "left_ground": 23, "tumble_end": 9, "bounce": 11 }; 8 bounce pushes
+real match 3 pitch 49 full         23922 ticks: merged 16619, opening 629, split 3626, closing 516, slam 525, solo 2007; layout changes 88, slams 21, cut-ins 2, panels 21 (3.2 a minute, 2 refused) ["signature", "clash", "signature", "signature", "clash", "signature", "signature", "signature", "riposte", "crippling", "signature", "clash", "signature", "signature", "clash", "crippling", "signature", "signature", "signature", "finisher", "ko"]
+layout changes real match 3 pitch 49 full 88 in 399 s (13.2 a minute), the closest 0.12 s apart, 18 within a second of a big event (36 such events)
+dips real match 3 pitch 49 full    16 brightness dips in 399 s, the closest 0.02 s apart, at most 2 in any second
+journeys net real match 3 pitch 49 full end to end: mean 3367 u (45 bh), median 1877 u, 90th 11487 u, 3 (23%) over 4,000 u; 2.2 s long on average
+journeys real match 3 pitch 49 full 13 launches, path mean 3968 u (53 bh), 90th 13537 u, longest 13795 u, 4 (31%) over 4,000 u; attacker off screen 800 of 1727 ticks (4 journeys over 0.1 s, worst 318 ticks), victim lost 169 ticks (5 journeys, worst 80) and 0 off by design (the hold, set pieces); no UI pointer on 0 attacker and 1 victim off ticks
+bounce reading real match 3 pitch 49 full 7 bounces watched for 40 ticks: world rise mean 98 u (1.30 bh), screen excursion mean 59 px (0.08 of the screen height); of 7 with a rise over 0.4 bh, 5 moved on the screen at least half as much as the world did
+jolt sizes real match 3 pitch 49 full camera jerk 0.05 to 0.1: 11, 0.1 to 0.2: 3, 0.2 to 0.4: 0, over 0.4: 0
+jolts real match 3 pitch 49 full   14: camera: layout change (closing to opening) 2 (worst 0.077 at t=91.97, opening/); camera: zip (the cue's window) 9 (worst 0.130 at t=169.12, merged/); camera: rush (the approach and the slam's door) 3 (worst 0.066 at t=318.33, slam/)
+bounce hops real match 3 pitch 49 full 5 hops moved 68 px on the screen on average; 2 slides left out
+rushes real match 3 pitch 49 full  130 (34 started in a split): distance median 151 / 90th 978 / max 7704 u; ticks median 11 / max 72; speed median 870 / 90th 3622 / max 18045 u/s; 0 at 20,000 u/s or more
+launch read real match 3 pitch 49 full 311 launched-fighter ticks on screen: height median 83 / 5th 56 / min 44 px (at 720p); under 40 px on 0 (0%); room ahead under 0.15 of the width on 31 (10%)
+beam plays real match 3 pitch 49 full { "attack_sig": 12, "beam_charge": 24, "beam_struggle": 6, "beam_pulse": 90, "beam_surge": 118, "beam_end": 6, "beam_shove": 9, "beam_window": 22, "beam_fire": 11, "beam_late": 5, "beam_walk": 2, "beam_arrive": 4, "beam_wade": 2, "beam_aim": 29, "beam_stage": 5 }; 12 signature panels
+contact real match 3 pitch 49 full { "bounce": 7, "left_ground": 15, "land": 16, "journey_end": 10, "tumble_end": 4 }; 7 bounce pushes
+real match 10 human 1 full         17674 ticks: merged 10746, opening 536, split 4535, closing 512, slam 482, swing 144, solo 719; layout changes 56, slams 12, cut-ins 1, panels 8 (1.6 a minute, 0 refused) ["signature", "signature", "signature", "signature", "signature", "crippling", "finisher", "ko"]
+layout changes real match 10 human 1 full 56 in 295 s (11.4 a minute), the closest 0.37 s apart, 2 within a second of a big event (10 such events)
+dips real match 10 human 1 full    31 brightness dips in 295 s, the closest 0.02 s apart, at most 2 in any second
+journeys net real match 10 human 1 full end to end: mean 1215 u (16 bh), median 1397 u, 90th 2774 u, 0 (0%) over 4,000 u; 2.1 s long on average
+journeys real match 10 human 1 full 10 launches, path mean 1758 u (23 bh), 90th 2894 u, longest 2894 u, 0 (0%) over 4,000 u; attacker off screen 292 of 1241 ticks (2 journeys over 0.1 s, worst 280 ticks), victim lost 0 ticks (0 journeys, worst 0) and 72 off by design (the hold, set pieces); no UI pointer on 0 attacker and 0 victim off ticks
+bounce reading real match 10 human 1 full 4 bounces watched for 40 ticks: world rise mean 91 u (1.22 bh), screen excursion mean 69 px (0.10 of the screen height); of 4 with a rise over 0.4 bh, 4 moved on the screen at least half as much as the world did
+jolt sizes real match 10 human 1 full camera jerk 0.05 to 0.1: 2, 0.1 to 0.2: 0, 0.2 to 0.4: 0, over 0.4: 0
+jolts real match 10 human 1 full   2: camera: rush (the approach and the slam's door) 2 (worst 0.079 at t=127.57, slam/)
+rushes real match 10 human 1 full  110 (42 started in a split): distance median 187 / 90th 4002 / max 9395 u; ticks median 15 / max 61; speed median 1081 / 90th 4358 / max 9395 u/s; 0 at 20,000 u/s or more
+beam plays real match 10 human 1 full { "attack_sig": 5, "beam_charge": 10, "beam_shove": 4, "beam_window": 10, "beam_fire": 5, "beam_aim": 5, "beam_stage": 3 }; 5 signature panels
+contact real match 10 human 1 full { "land": 10, "journey_end": 8, "left_ground": 7, "bounce": 4, "tumble_end": 3 }; 4 bounce pushes
+real match 3 full (rig sees slot 0 as the human) 23922 ticks: merged 19676, opening 230, split 1690, closing 128, slam 227, solo 1971; layout changes 24, slams 7, cut-ins 3, panels 21 (3.2 a minute, 2 refused) ["signature", "clash", "signature", "signature", "clash", "signature", "signature", "signature", "riposte", "crippling", "signature", "clash", "signature", "signature", "clash", "crippling", "signature", "signature", "signature", "finisher", "ko"]
+layout changes real match 3 full (rig sees slot 0 as the human) 24 in 399 s (3.6 a minute), the closest 0.80 s apart, 4 within a second of a big event (36 such events)
+dips real match 3 full (rig sees slot 0 as the human) 4 brightness dips in 399 s, the closest 0.03 s apart, at most 2 in any second
+journeys net real match 3 full (rig sees slot 0 as the human) end to end: mean 3367 u (45 bh), median 1877 u, 90th 11487 u, 3 (23%) over 4,000 u; 2.2 s long on average
+journeys real match 3 full (rig sees slot 0 as the human) 13 launches, path mean 3968 u (53 bh), 90th 13537 u, longest 13795 u, 4 (31%) over 4,000 u; attacker off screen 780 of 1727 ticks (4 journeys over 0.1 s, worst 316 ticks), victim lost 34 ticks (1 journeys, worst 34) and 0 off by design (the hold, set pieces); no UI pointer on 0 attacker and 0 victim off ticks
+bounce reading real match 3 full (rig sees slot 0 as the human) 7 bounces watched for 40 ticks: world rise mean 98 u (1.30 bh), screen excursion mean 98 px (0.14 of the screen height); of 7 with a rise over 0.4 bh, 7 moved on the screen at least half as much as the world did
+jolt sizes real match 3 full (rig sees slot 0 as the human) camera jerk 0.05 to 0.1: 2, 0.1 to 0.2: 0, 0.2 to 0.4: 0, over 0.4: 0
+jolts real match 3 full (rig sees slot 0 as the human) 2: camera: brawl drift (the centre's focus) 1 (worst 0.050 at t=256.80, solo/launch); camera: rush (the approach and the slam's door) 1 (worst 0.065 at t=304.27, solo/launch)
+rushes real match 3 full (rig sees slot 0 as the human) 130 (16 started in a split): distance median 151 / 90th 978 / max 7704 u; ticks median 11 / max 72; speed median 870 / 90th 3622 / max 18045 u/s; 0 at 20,000 u/s or more
+launch read real match 3 full (rig sees slot 0 as the human) 418 launched-fighter ticks on screen: height median 93 / 5th 65 / min 64 px (at 720p); under 40 px on 0 (0%); room ahead under 0.15 of the width on 4 (1%)
+beam plays real match 3 full (rig sees slot 0 as the human) { "attack_sig": 12, "beam_charge": 24, "beam_struggle": 6, "beam_pulse": 90, "beam_surge": 118, "beam_end": 6, "beam_shove": 9, "beam_window": 22, "beam_fire": 11, "beam_late": 5, "beam_walk": 2, "beam_arrive": 4, "beam_wade": 2, "beam_aim": 29, "beam_stage": 5 }; 12 signature panels
+contact real match 3 full (rig sees slot 0 as the human) { "bounce": 7, "left_ground": 15, "land": 16, "journey_end": 10, "tumble_end": 4 }; 7 bounce pushes
+real match 3 full (rig sees two humans) 23922 ticks: merged 19697, opening 259, split 2460, closing 160, slam 219, solo 1127; layout changes 28, slams 7, cut-ins 2, panels 21 (3.2 a minute, 2 refused) ["signature", "clash", "signature", "signature", "clash", "signature", "signature", "signature", "riposte", "crippling", "signature", "clash", "signature", "signature", "clash", "crippling", "signature", "signature", "signature", "finisher", "ko"]
+layout changes real match 3 full (rig sees two humans) 28 in 399 s (4.2 a minute), the closest 0.50 s apart, 6 within a second of a big event (36 such events)
+dips real match 3 full (rig sees two humans) 9 brightness dips in 399 s, the closest 0.02 s apart, at most 3 in any second
+journeys net real match 3 full (rig sees two humans) end to end: mean 3367 u (45 bh), median 1877 u, 90th 11487 u, 3 (23%) over 4,000 u; 2.2 s long on average
+journeys real match 3 full (rig sees two humans) 13 launches, path mean 3968 u (53 bh), 90th 13537 u, longest 13795 u, 4 (31%) over 4,000 u; attacker off screen 63 of 1727 ticks (2 journeys over 0.1 s, worst 34 ticks), victim lost 69 ticks (1 journeys, worst 64) and 0 off by design (the hold, set pieces); no UI pointer on 0 attacker and 1 victim off ticks
+bounce reading real match 3 full (rig sees two humans) 7 bounces watched for 40 ticks: world rise mean 98 u (1.30 bh), screen excursion mean 100 px (0.14 of the screen height); of 7 with a rise over 0.4 bh, 7 moved on the screen at least half as much as the world did
+jolts real match 3 full (rig sees two humans) none over 0.05 screen widths of camera motion, 0.06 zoom or 0.05 divider in a tick
+rushes real match 3 full (rig sees two humans) 130 (16 started in a split): distance median 151 / 90th 978 / max 7704 u; ticks median 11 / max 72; speed median 870 / 90th 3622 / max 18045 u/s; 0 at 20,000 u/s or more
+launch read real match 3 full (rig sees two humans) 388 launched-fighter ticks on screen: height median 93 / 5th 66 / min 54 px (at 720p); under 40 px on 0 (0%); room ahead under 0.15 of the width on 23 (6%)
+beam plays real match 3 full (rig sees two humans) { "attack_sig": 12, "beam_charge": 24, "beam_struggle": 6, "beam_pulse": 90, "beam_surge": 118, "beam_end": 6, "beam_shove": 9, "beam_window": 22, "beam_fire": 11, "beam_late": 5, "beam_walk": 2, "beam_arrive": 4, "beam_wade": 2, "beam_aim": 29, "beam_stage": 5 }; 12 signature panels
+contact real match 3 full (rig sees two humans) { "bounce": 7, "left_ground": 15, "land": 16, "journey_end": 10, "tumble_end": 4 }; 7 bounce pushes
+real match 10 pitch 49 full (rig sees two humans) 28444 ticks: merged 19350, opening 735, split 5676, closing 724, slam 603, solo 1320, swing 36; layout changes 94, slams 20, cut-ins 2, panels 30 (3.8 a minute, 2 refused) ["signature", "clash", "signature", "signature", "riposte", "signature", "signature", "signature", "riposte", "signature", "clash", "signature", "clash", "signature", "riposte", "signature", "crippling", "signature", "clash", "signature", "signature", "crippling", "signature", "signature", "finisher", "signature", "signature", "crippling", "finisher", "ko"]
+layout changes real match 10 pitch 49 full (rig sees two humans) 94 in 474 s (11.9 a minute), the closest 0.15 s apart, 13 within a second of a big event (43 such events)
+dips real match 10 pitch 49 full (rig sees two humans) 57 brightness dips in 474 s, the closest 0.02 s apart, at most 4 in any second
+journeys net real match 10 pitch 49 full (rig sees two humans) end to end: mean 3497 u (47 bh), median 2022 u, 90th 10278 u, 7 (41%) over 4,000 u; 2.0 s long on average
+journeys real match 10 pitch 49 full (rig sees two humans) 17 launches, path mean 4218 u (56 bh), 90th 10366 u, longest 10961 u, 7 (41%) over 4,000 u; attacker off screen 133 of 2062 ticks (3 journeys over 0.1 s, worst 47 ticks), victim lost 391 ticks (7 journeys, worst 99) and 40 off by design (the hold, set pieces); no UI pointer on 0 attacker and 1 victim off ticks
+bounce reading real match 10 pitch 49 full (rig sees two humans) 7 bounces watched for 40 ticks: world rise mean 307 u (4.10 bh), screen excursion mean 254 px (0.35 of the screen height); of 6 with a rise over 0.4 bh, 5 moved on the screen at least half as much as the world did
+biggest jolts real match 10 pitch 49 full (rig sees two humans) 0.41 t=173.0 slam/ rush (the approach and the slam's door) sep 0.21 e 0.79 | 0.37 t=173.0 slam/ rush (the approach and the slam's door) sep 0.10 e 0.90
+jolt sizes real match 10 pitch 49 full (rig sees two humans) camera jerk 0.05 to 0.1: 7, 0.1 to 0.2: 0, 0.2 to 0.4: 1, over 0.4: 1
+jolts real match 10 pitch 49 full (rig sees two humans) 9: camera: brawl drift (the centre's focus) 1 (worst 0.061 at t=78.60, split/); camera: rush (the approach and the slam's door) 5 (worst 0.405 at t=172.98, slam/); camera: zip (the cue's window) 2 (worst 0.058 at t=383.43, merged/); camera: other 1 (worst 0.058 at t=356.10, split/)
+rushes real match 10 pitch 49 full (rig sees two humans) 189 (43 started in a split): distance median 135 / 90th 1557 / max 10234 u; ticks median 13 / max 70; speed median 750 / 90th 4012 / max 17300 u/s; 0 at 20,000 u/s or more
+launch read real match 10 pitch 49 full (rig sees two humans) 466 launched-fighter ticks on screen: height median 71 / 5th 40 / min 23 px (at 720p); under 40 px on 23 (5%); room ahead under 0.15 of the width on 58 (12%)
+beam plays real match 10 pitch 49 full (rig sees two humans) { "beam_aim": 27, "attack_sig": 17, "beam_stage": 10, "beam_charge": 34, "beam_window": 30, "beam_fire": 15, "beam_late": 4, "beam_struggle": 6, "beam_surge": 97, "beam_pulse": 79, "beam_end": 6, "beam_shove": 9, "beam_swat": 2, "beam_wade": 2, "beam_arrive": 2, "beam_split": 2 }; 17 signature panels
+contact real match 10 pitch 49 full (rig sees two humans) { "bounce": 7, "left_ground": 16, "land": 20, "journey_end": 15, "tumble_end": 5 }; 7 bounce pushes
+intro real                         events { "intro_start": 1, "entrance_fall": 2, "entrance_land": 2, "staredown_start": 1, "clock_start": 1 }, cuts [0, 36, 84, 114, 144, 239, 263, 287], faller off 0 ticks, two-shot starts off 0 ticks
+intro composed                     14 intros: split view off-screen subject ticks 0 (two-shot 0), divider ticks 0; one view off-screen subject ticks 0, smallest zoom 0.494 (floor 0.307)
+intro resize double_drop 0         divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize latecomer 0           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize latecomer 1           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize long_look 1           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+opening default                    one view, edge margin 0.053 of the width, smallest 0.077 of the height, opening-keep ticks 9
+crossing start                     one view, edge margin 0.168 of the width, smallest 0.099 of the height, 0 dips, 0 cuts in the look, 0 of 20 closing ticks off the avenue
+crossing start staredown 72        one view, edge margin 0.121 of the width, smallest 0.099 of the height, 0 dips, 0 cuts in the look, 0 of 20 closing ticks off the avenue
+sim hash with and without the rig  8f190b51dda819be == 8f190b51dda819be
+split sweep passed

@@ -1,0 +1,11 @@
+pair bake: 322 ms, 809 poses
+seed 4 done
+seed 12345 done
+seed 7 done
+seed 99 done
+seed 5 done
+seed 6 done
+seed 8 done
+seed 9 done
+== feet first (speed over 500, not a tumble over 3.0 rad/s) ==
+fighter-frames 48000, fast 3739, feet leading in a tumble (allowed) 89, feet leading and not a tumble 0, braking in the air (exempt) 0
