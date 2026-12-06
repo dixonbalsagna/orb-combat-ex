@@ -57,9 +57,21 @@ Against the older read (15 pass, 27 over on 913f3587 and 84f2563a): **nine more 
 - **signaturedummy PROTAGONIST, 3474-3590 (read 3 in the window; the clip reads 3.5).** The split divider swinging across the screen (diagonal, then straight) as one fighter is flung past pale towers and a ruined block. Kind D with F. The RIVAL clip has the same ticks, so the same kind.
 - **Did not reproduce as a window** (read 0.5 to 2, passing): ai-43 1100-1190, transform 250-330, ai-RIVAL-36 3185-3305, ai-7 1290-1390, signaturedummy 915-985, ai-PROTAGONIST-13 2440-2520, ai-PROTAGONIST-4 2250-2335. They do read over the line in the full clip, so something from the picture before the window matters (a camera that eases over the seconds before it, or the picture clock), and a window cut from the match does not hold it. **A stretch must be read in the full clip.** (The run-pixels size fault is a separate matter; both are on the Tools list.) plumedesert could not be re-captured as a window (the capture failed on the scene; not a clip of seed type).
 
-**Collapse step (narrowed 2026-12-06 by two bracket reads):** the full collapse-reduced clip reads 3/4/4 on 59ddae54, d8e2966f, d493a7f1 (Tools) and on 6c843db1 (VFX; 2/2/1.5 on bb14dc26). The two exports bracketing window 5, read in full at both sizes: **514638f1 (before window 5) 2/2.5/2 PASS; f674af00 (after it) 3/4/4 FAIL**, with the same stretches as d493a7f1 (ticks 741-839, 927-957, 1074-1128 at 960x540). So the step is the window 5 landing, **31 commits** (514638f1..f674af00: Camera's s476-w5 and launch-jolt patches, Simulation's blast-cost and the window 5 golden, Encounter's s476-w5, World's crater-flatten, Rendering's after-drawn-place). It is camera-driven (no staged blast in the stretches), but the commits that moved the match and Camera's own window 5 patches are in the same 31 and are not separated.
-- **Proposed owner:** Camera (the follow motion), with Rendering (the contrast); the same cause as the other camera-driven clips, so it belongs in their G4 trial brief, not a collapse-only job.
-- **Would a further bisect pay?** One more step would: five full reads (about 12 minutes each, about an hour) narrow 31 commits to one, and say whether it is Camera's w5 patches (a camera fault they can own) or the match change (Simulation's window 5, no camera lever). The EP decides; it is a Tools job on exports I can build.
+**Collapse step (bisected 2026-12-06):** the full collapse-reduced clip reads 3/4/4 on 59ddae54, d8e2966f, d493a7f1 (Tools) and on 6c843db1 (VFX; 2/2/1.5 on bb14dc26). Window 5 (514638f1..f674af00, 31 commits) was bisected with full reads at both sizes:
+
+| Commit | What it is | Reading (primary / 15% / 2 s) |
+| :--- | :--- | :--- |
+| 514638f1 | before window 5 | 2 / 2.5 / 2 pass |
+| 7d942f58 (15) | Encounter: zip-chain-refund | 2 / 2.5 / 1.5 pass |
+| **3d2d1956 (16)** | **Encounter: zip-straight-ticks** (`sim/director/zip.gd`, 3 lines) | **3 / 3 / 3 over the gate** (first bad) |
+| fec033ca (17) | Encounter: brawl-exit grant | 3 / 3 / 3 over the gate |
+| ee68d8b3 (19) | World: crater-flatten-data (`data/biomes/craters.json`, one line) | 3 / 4 / 4 fail |
+| a0cea3f8 (23) | Simulation: blast-cost | 3 / 4 / 4 fail |
+| f674af00 (31) | the end of window 5 | 3 / 4 / 4 fail |
+
+- **First crossing: 3d2d1956, Encounter's zip-straight-ticks, a sim change to the match** (3 lines in `zip.gd`). It is not Camera's: Camera's two window 5 patches (1f133c35, d9bc1198, commits 28 and 29) come after it, and the clip was already over the gate before them. The clip is a computer-against-computer match with staged blasts, so a change to how the computer flies moves what the camera follows; the worst stretches are the same camera-driven kind (no staged blast).
+- **A second step, 3/3/3 to 3/4/4, lies in commits 18 to 19** (Encounter's brawl-exit, 8f2b6b25, which changes `zip.gd` and `brawl.gd`, or World's one-line craters.json, ee68d8b3). Commit 18 was not read; a sixth read would say which.
+- **Owner:** the step is Encounter's match change, so the collapse clip's reading moved with the fight, not with a camera or look change. The F stretches it now shows are the same kind as the other camera-driven clips, so Camera and Rendering's G4 trial still covers them, but there is no collapse-only camera fault to fix, and no revert is asked: the new play is Encounter's design.
 
 ## The causes (from the 913f3587 read; kinds of the new stretches are above)
 
