@@ -19,7 +19,7 @@ Counts are register rows (reported means the work is finished and waiting to be 
 | A5 | A newcomer can install and play alone | 16 | 0 | 0 | 16 | 16M, 1.5 to 3 weeks |
 | A6 | The candidate, frozen | 0 | 0 | 0 | 0 | 13M, 2.5 to 5 weeks |
 
-- **A1:** a desktop build exists, the medium planet is the normal world and the three picture faults are explained. The last whole-finish count (25 November) was 16 of 44 exit parts, 21 once the medium planet landed; a newer count by exit line (a1-finish-count-2026-12-06.md) reads 6 of 10 met, 3 partly and 1 open, so A1's end is not marked.
+- **A1:** a desktop build exists, the medium planet is the normal world and the three picture faults are explained. The last whole-finish count (25 November) was 16 of 44 exit parts, 21 once the medium planet landed; a newer count by exit line (a1-finish-count-2026-12-06.md) reads 6 of 10 met, 3 partly and 1 open, and the Executive Producer has marked A1 ended with the open lines carried into A2 by name.
 - **A2:** 10 of its 16 jobs are done, 4 are in progress and 2 are not started. What is left is mostly yours and the friends' (parts 1 to 6 of the sitting page, `orb-sitting.md`), the check of the candidate, and the Deck.
 - **A3 onward:** nothing meaningful yet, except some work done ahead (LAN steps, the gravity well, the beam stream).
 

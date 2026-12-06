@@ -2,7 +2,7 @@
   "_about": "The one file the tracker's status comes from. The Executive Producer's status messages change this file (Production Operations edits it), then `node docs/production/tools/build-tracker.mjs` rebuilds milestones.md and milestone-rows.md. Allowed row statuses: not started, briefed, reported, landed. A landed row needs a commit id in ref; a reported row needs a report or record in ref.",
   "asOf": "2026-12-06",
   "audit": "docs/ep/alpha/audit-2026-11-13",
-  "current": "A1",
+  "current": "A2",
   "defaultStatus": {
     "status": "not started",
     "ref": ""
@@ -761,7 +761,7 @@
     }
   },
   "notes": [
-    "A1's finish line, 6 December (a1-finish-count-2026-12-06.md): by the ten exit lines, 6 met, 3 partly, 1 open; A1's end is not marked. The 25 November count (16 of 44 exit parts) used a finer grain that was never saved as a list, so the two are not comparable. The row counts above are the register's 77 rows, a different count.",
+    "A1 ended on 6 December (EP ruling, committed d47b8a2a): by the ten exit lines 6 were met, 3 partly and 1 open (a1-finish-count-2026-12-06.md), and every open line is carried into A2 by name: X-33, the working tree (the EP's, tidied after window 7); A-PERF-04 and A-PERF-06, the frame record and loading times on Orb's PC (Performance); spike closing lines S2, S3 and S5 (their current owners); and Orb's second click for small and big (on Orb's list). The 25 November count (16 of 44 exit parts) used a finer grain that was never saved as a list, so the two are not comparable. The row counts above are the register's 77 rows, a different count.",
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {

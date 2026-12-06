@@ -6,20 +6,20 @@ _Live page. Last built from status.json for **2026-12-06**. It is rebuilt every 
 
 ## Where the project is
 
-**Milestone A1, "Main is the game Orb plays".** 77 rows: 13 not started, 5 briefed, 11 reported, 48 landed.
+**Milestone A2, "Safe to hand out; two real Steam Decks have run it".** 41 rows: 11 not started, 0 briefed, 17 reported, 13 landed.
 
 **Budget.** The week reset Sat 5 Dec; the previous week ended at about 80% all-models, start not known (EP, 6 Dec). All-models meter 8% at about 02:30 PST Sun 6 Dec; plan Ultra; next reset Sat 12 Dec 03:00 UTC (EP). The free extra weekly reset is still to use before 10 December. Weekly figures: token-record.md.
 
 **Waves.** Wave 1 from Sat 28 Nov: combat directive briefs 1 to 3, GB-011, the picture faults, build 0.1.2 and QA's baseline, with the stand-in on the Look Profile. 
 
-**Note.** A1's finish line, 6 December (a1-finish-count-2026-12-06.md): by the ten exit lines, 6 met, 3 partly, 1 open; A1's end is not marked. The 25 November count (16 of 44 exit parts) used a finer grain that was never saved as a list, so the two are not comparable. The row counts above are the register's 77 rows, a different count.
+**Note.** A1 ended on 6 December (EP ruling, committed d47b8a2a): by the ten exit lines 6 were met, 3 partly and 1 open (a1-finish-count-2026-12-06.md), and every open line is carried into A2 by name: X-33, the working tree (the EP's, tidied after window 7); A-PERF-04 and A-PERF-06, the frame record and loading times on Orb's PC (Performance); spike closing lines S2, S3 and S5 (their current owners); and Orb's second click for small and big (on Orb's list). The 25 November count (16 of 44 exit parts) used a finer grain that was never saved as a list, so the two are not comparable. The row counts above are the register's 77 rows, a different count.
 
 **Note.** Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov).
 
 | Milestone | What it proves | Rows | Not started | Briefed | Reported | Landed | Tokens (path) | Weeks (path) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A1 (now) | Main is the game Orb plays | 77 | 13 | 5 | 11 | 48 | 55M | 2 to 4 |
-| A2 | Safe to hand out; two real Steam Decks have run it | 41 | 11 | 0 | 17 | 13 | 34M | 2 to 4 |
+| A1 | Main is the game Orb plays | 77 | 13 | 5 | 11 | 48 | 55M | 2 to 4 |
+| A2 (now) | Safe to hand out; two real Steam Decks have run it | 41 | 11 | 0 | 17 | 13 | 34M | 2 to 4 |
 | A3 | The fight's new rules, and LAN inside the game | 27 | 21 | 0 | 3 | 3 | 53M | 3 to 5 |
 | A4 | Horde, teams, your own planet, the whole fighter | 19 | 19 | 0 | 0 | 0 | 57M | 2 to 3 |
 | A5 | A newcomer on a Deck, alone; the last numbers settle | 16 | 16 | 0 | 0 | 0 | 16M | 1.5 to 3 |
@@ -177,7 +177,7 @@ The builds, play files, reports and clips Orb keeps are about 2.9 GB in one git-
 
 # The milestones
 
-## A1. Main is the game Orb plays — the milestone the project is in
+## A1. Main is the game Orb plays
 
 **Goal.** A fresh copy of the repository, with one command, makes the Windows and Linux desktop builds of the game Orb played on 9 November; that build opens on a list of modes with a fighter pick and can be quit with the pad; and the biggest unknowns in the fight have each been tried small.
 
@@ -404,7 +404,7 @@ _None open that this milestone needs._
 | ADD-A1-04 | rendering-techart | Clipping (Rendering, with Animation): fighters' feet meet the drawn ground, and no fighter sinks into a crater or a building. | reported | ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0% | Orb, 2026-11-13 night (ideas-log ID-22) |
 | ADD-A1-05 | encounter-systems | Launch rebound bug (Encounter Systems, with World): a fighter that bounces off something in the background must not ricochet on an unrealistic path. Done test: no launch rebound leaves a structure or terrain at an angle or speed the contact cannot explain, read over seeded launches, plus Orb's eye at A1. | reported | 088264b3 (wall cone), 78081692 (bounce count) | Orb, 2026-11-14 (ideas-log ID-24) |
 
-## A2. Safe to hand out; two real Steam Decks have run it
+## A2. Safe to hand out; two real Steam Decks have run it — the milestone the project is in
 
 **Goal.** Every gate on the "before an outside tester plays" list is green on a commit, and two friends have each installed that build on a Steam Deck from the real restricted itch.io page with a key and a full draft of the tester guide, played 30 minutes with the Deck's own controls, run the one-press bench and sent back two files.
 

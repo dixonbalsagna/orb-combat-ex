@@ -184,12 +184,14 @@ function backupSection() {
 // ---- milestones.md (the page Orb opens) ----
 const decRows = DECISIONS.map(d => [d[0], d[1], d[2], status.decisions[d[0]].status, status.decisions[d[0]].words]);
 const a1 = rows.A1;
+const curM = MILESTONES.find(m => m.id === status.current) || MILESTONES[0];
+const curRows = rows[curM.id];
 const notesText = (status.notes || []).map(n => '\n\n**Note.** ' + n).join('');
 const orbPage = [
   `# Milestone tracker`,
   `_Live page. Last built from status.json for **${status.asOf}**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._`,
   `**Nothing on this page decides anything.** The path to Alpha (docs/ep/alpha/audit-2026-11-13/04-path-to-alpha.md) is the audit's recommendation. Orb accepted the first group of the path's decisions on 2026-11-13 (table below); every other milestone, size and week range stays a recommendation until Orb approves it.`,
-  `## Where the project is\n\n**Milestone A1, "${MILESTONES[0].title}".** ${a1.length} rows: ${count(a1, 'not started')} not started, ${count(a1, 'briefed')} briefed, ${count(a1, 'reported')} reported, ${count(a1, 'landed')} landed.\n\n**Budget.** ${status.budget.line}\n\n**Waves.** ${status.waves.wave1} ${status.waves.wave2}${notesText}\n\n${summaryTable()}\n\n${switchSection()}`,
+  `## Where the project is\n\n**Milestone ${curM.id}, "${curM.title}".** ${curRows.length} rows: ${count(curRows, 'not started')} not started, ${count(curRows, 'briefed')} briefed, ${count(curRows, 'reported')} reported, ${count(curRows, 'landed')} landed.\n\n**Budget.** ${status.budget.line}\n\n**Waves.** ${status.waves.wave1} ${status.waves.wave2}${notesText}\n\n${summaryTable()}\n\n${switchSection()}`,
   lanesSection(false),
   `## What could move the date\n\nThe three risks the path names (full list, owners, early signs and guards in risk-register.md):\n\n1. **Main cannot simply be made into the game Orb plays.** Closed on the data count: it reached zero with GW1a.\n2. **The Steam Deck says no to something** (a graphics driver, a frame rate under 30, text too small, controls not arriving as a pad). Watch: spike S5 in A1, the first real session in A2.\n3. **The fight rework is a class bigger than estimated** (the beam, the signature inputs, the stamina loop and the gravity well all change the same code). Watch: spikes S1 and S2 in A1 and the stop rule at A3's midpoint.\n\nAlso watched: the wait for people (two friends, twice), the weekly token limit, one Executive Producer session holding the project's state, and the year-end holidays, which fall inside every range and are not counted.`,
   `## Orb's decisions, in the path's numbering\n\n${table(['#', 'Decision', 'Needed before', 'Status', 'Orb\'s words'], decRows.map(r => [r[0], r[1], r[2], r[3], r[4] || '(not answered yet)']))}`,

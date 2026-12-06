@@ -21,9 +21,13 @@ Production Operations, for the Executive Producer. A recommendation: nothing her
 
 **Count: 6 met (lines 1, 3, 4, 5, 6, 8), 3 partly (7, 9, 10), 1 open (2).** Of those six, lines 1 and 3 are met only by a register row whose evidence I did not reopen.
 
+## Ruling (EP, 6 December, d47b8a2a)
+
+**A1 is marked ended, and every open line is carried into A2 by name:** X-33 (the working tree; the EP's, after window 7); A-PERF-04 and A-PERF-06 (Performance); the closing lines for S2, S3 and S5 (their current owners); Orb's second click for small and big (Orb's list). Lines 1 and 3 stand as the register has them. What follows is the count's own reading, written before the ruling.
+
 ## What the count supports
 
-**It doesn't support marking A1 ended.** A1's goal is that main is the game Orb plays and the build exists, and that is true in substance. But three lines are partly done and one is open, and two of those are small: Orb's one click on a numbered build (version on screen, frame record, loading times, menu stills), and the Executive Producer's own housekeeping (adopting the backlog, the working tree).
+**By itself it doesn't support marking A1 ended.** A1's goal is that main is the game Orb plays and the build exists, and that is true in substance. But three lines are partly done and one is open, and two of those are small: Orb's one click on a numbered build (version on screen, frame record, loading times, menu stills), and the Executive Producer's own housekeeping (adopting the backlog, the working tree).
 
 ## What would close it, smallest first
 
