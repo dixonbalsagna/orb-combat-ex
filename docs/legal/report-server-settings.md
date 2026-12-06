@@ -5,7 +5,7 @@ Legal, 2026-11-25. A screen, not legal advice. For the private Discord server wh
 ## Set these (about 20 minutes)
 
 1. **A new server.** Don't reuse one that has people or history. Call it "Orb Combat EX testers (working title)". No character art for the icon or anywhere else.
-2. **Your own account:** no real name or photo, and two-step sign-in turned on. Your friends will see this account.
+2. **Your own account:** no real name or photo, and two-step sign-in turned on. Your friends will see this account. **A server profile may stand in for changing the account (RL-375):** in this server only, set a server nickname and a server picture with no real name and no real photo, and keep your username free of your real name. Then have someone you trust in the server open your profile and say whether any real name or photo shows anywhere. If Discord does not offer you a server picture without paying, the picture on the account itself must not be a real photo.
 3. **Keep it unlisted:** don't turn on "Community" (that is what lets a server be found), keep the server widget off, and never post a link anywhere.
 4. **Members can't invite:** in Roles, @everyone, turn off "Create Invite". Also off: mentioning @everyone, creating threads, and every "Manage" permission.
 5. **One channel.** Delete the others, voice channels too. Friends can read it, post in it and attach files. They will see each other's names and reports.
