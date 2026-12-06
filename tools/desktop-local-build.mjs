@@ -28,6 +28,8 @@
 // Owner-private only, scratch copy only, like --feature (the two can be given together). After each export every row of the list is read back out of the built program's own data: the ones asked for must
 // be on and all the others off. The record and build_info.json name them.
 //   node tools/desktop-local-build.mjs --trial
+// WHAT CHANGED (the EP, 2026-12-06): a switch build's record lists every switch that differs from the previous Orb build (the newest other record beside it, or --previous <record or folder>), each with its
+// owner's plain-words line from tools/trial-switches.json (tools/build-changes.mjs); a changed switch with no line stops the build.
 // THE DEVELOPER KEYS are not a trial row (they never land on main): Orb's own build takes them by name, --trial --feature dev_keys=on. A testers' package refuses --feature, and its check refuses packed dev keys.
 // Godot runs at below-normal priority and headless (no window). Node built-ins, git, tar and PowerShell only.
 import { spawn, spawnSync } from 'node:child_process';
@@ -44,6 +46,7 @@ import { besideProblems } from './desktop-package.mjs';
 import { APPROVALS, approvalProblems } from './store/itch-push.mjs';
 import { CHANNEL_FILE } from './desktop-package.mjs';
 import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
+import { RECORD_FILE, changeList, findPrevious, switchSetOf, tableAt, tableLines } from './build-changes.mjs';
 import { userdataEnv } from './lib/userdata.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -270,6 +273,20 @@ async function main() {
     x = await node([join(tree, 'tools', 'write-build-info.mjs'), '--commit', sha, '--date', date]); step('build_info.json written', x.code === 0, x.out.trim());
     const info = JSON.parse(readFileSync(join(tree, 'build_info.json'), 'utf8'));
     if (switched) { if (trialWanted !== null) info.trial = trialChosen.map((r) => r.id); info.features = Object.fromEntries(changed.map((f) => [f.name, f.on])); writeFileSync(join(tree, 'build_info.json'), JSON.stringify(info) + '\n'); step('build_info.json names the switches changed', true, JSON.stringify({ features: info.features, trial: info.trial })); }
+    // what changed since the previous Orb build (the EP, 2026-12-06): every switch that differs, each with its owner's plain-words line; one without a line stops the build here
+    if (switched && !testers) {
+      const prevArg = opt('--previous', null);
+      let prev = null;
+      if (prevArg) { const p = resolve(prevArg); const prevRec = existsSync(p) && statSync(p).isDirectory() ? join(p, RECORD_FILE) : p; prev = existsSync(prevRec) ? { set: switchSetOf(readFileSync(prevRec, 'utf8')) } : null; if (!prev || !prev.set || !prev.set.sha) step('--previous names a build record with a switch list', false, prevArg); }
+      else prev = findPrevious(dirname(out), sha);
+      if (!prev) rec.push('what changed: no earlier Orb build record with a switch list was found beside this one (nothing to compare)');
+      else {
+        const cur = { sha, trial: info.trial || [], features: info.features || {} };
+        const r2 = changeList(prev.set, cur, tableLines(readFileSync(join(tree, 'tools', 'trial-switches.json'), 'utf8')), tableAt(prev.set.sha, REPO));
+        step(`what changed since the previous Orb build (${prev.set.sha.slice(0, 8)}): every switch that differs has a plain-words line`, r2.missing.length === 0, r2.missing.length ? `no line for ${r2.missing.join(', ')}: add its \`what\` row to tools/trial-switches.json (\`featureLines\` for a feature switch)` : `${r2.lines.length} differ, ${r2.same} the same`);
+        for (const l of r2.lines) { console.log(`     ${l}`); rec.push(`     ${l}`); }
+      }
+    }
     // before the slow part: a draft, or a missing or placeholder report channel, stops here. The README it makes is thrown away; neither the line nor the README goes into the record
     if (testers) { x = await node([pkgTool, 'text', '--platform', 'windows', '--out', join(scratch, 'preflight'), '--build-info', join(tree, 'build_info.json'), '--testers', '--channel-file', channelFile]); step('the testers\' words are final and the report channel is filled', x.code === 0, x.code === 0 ? '' : x.out.trim().split(/\r?\n/).pop().slice(0, 300)); rmSync(join(scratch, 'preflight'), { recursive: true, force: true }); }
 
