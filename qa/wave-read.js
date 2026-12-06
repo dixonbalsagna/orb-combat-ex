@@ -107,6 +107,14 @@ row('... how a shot ends', ms => { const o = {}; for (const m of ms) for (const 
 for (const [key, what, lo, hi] of [['clean', 'lands clean', 35, 55], ['countered', 'countered', 10, 25], ['caught', 'striker caught']]) {
   row(`${key === 'clean' ? '**FLIGHT STRIKES** ' : '... '}${what} (${lo === undefined ? 'reported, no bar' : key === 'clean' ? 'Medium 35 to 55%, Hard 20 to 45%; Easy reported' : `${lo} to ${hi}%; Easy reported`})`, ms => { const r = ms.filter(m => m.fs); const n = sum(r, m => m.fs.n); if (!n) return '-'; const k = sum(r, m => m.fs[key]), v = 100 * k / n; const lv = r[0].level; const [l2, h2] = key === 'clean' && lv === 'hard' ? [20, 45] : [lo, hi]; return `${lv === 'easy' || lo === undefined ? '' : v >= l2 && v <= h2 ? 'PASS ' : 'FAIL '}${v.toFixed(1)}% (n=${n})`; });
 }
+// 15.places.low (rulings-2026-12-05.md section 3): each match's hardest-hit settlement (World's place, 10 buildings or more) by the share of its buildings that fell at tiers 1 and 2 (the fight at tier 1 or 2 at every stage change
+// of the building up to its fall); median 15% or less, none over 30%; binds at Medium (96 matches a cell). The old count (the fall event's tier) and the by-fall-tier count are printed beside it.
+row('**PLACES** hardest-hit settlement at tiers 1 and 2, median / highest / matches over 30% (15 or less / none; binds at Medium) [the count; by the fall tier; the old count]', ms => {
+  const r = ms.filter(m => m.placesLow); if (!r.length) return '-';
+  const one = k => { const v = r.map(m => 100 * m.placesLow.worst[k]); return { md: q(v, 0.5), mx: Math.max(...v), over: v.filter(x => x > 30).length }; };
+  const a = one(1), b = one(0), c = one(2), f = x => `${x.md.toFixed(1)} / ${x.mx.toFixed(1)} / ${x.over} of ${r.length}`;
+  return `${r[0].level === 'medium' ? (a.md <= 15 && a.over === 0 ? 'PASS ' : 'FAIL ') : ''}${f(a)} [${f(b)}; ${f(c)}]`;
+});
 // the mood and the acts (spec-wounds section 9; the bands bind at Medium, computer against computer: rulings-2026-12-04.md); only runs that record them
 const mr = ms => ms.filter(m => m.mood && sum(m.mood, v => v) > 0);
 row('**MOOD** share of match time calm / tense / frenzied % (20-40 / 40-65 / 5-20; binds at Medium)', ms => { const r = mr(ms); if (!r.length) return '-'; const t = [0, 1, 2].map(i => sum(r, m => m.mood[i])), all = t[0] + t[1] + t[2]; const v = t.map(x => 100 * x / all); const ok = [v[0] >= 20 && v[0] <= 40, v[1] >= 40 && v[1] <= 65, v[2] >= 5 && v[2] <= 20]; return `${v.map(x => x.toFixed(1)).join(' / ')}${ms[0].level === 'medium' ? ' (' + ok.map(o => (o ? 'PASS' : 'FAIL')).join(' / ') + ')' : ''}`; });

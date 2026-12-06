@@ -1,0 +1,12 @@
+off matches 96 over 30%: 10
+ place sizes of the over-30 settlements (n buildings): 29,29,29,38,39,61,61,61,61,61
+ falls in them: 24,9,20,10,21,19,12,9,13,19  T: 380,394,294,375,405,277,389,395,356,262
+ fall tiers in those matches (fallsByTier): {"1":11,"2":15,"3":63,"4":57} {"1":14,"2":25,"3":11,"4":85} {"1":14,"2":20,"3":8} {"1":8,"2":11,"3":5,"4":14} {"1":11,"2":10,"3":26,"4":9} {"1":9,"2":18,"3":9,"4":19}
+ how often each place is the hardest-hit (place:count): 5:42 44:33 35:7 3:2 10:2 38:2
+ places with a low-tier fall: median size 195 ; under 40 buildings 21 of 166
+on matches 96 over 30%: 5
+ place sizes of the over-30 settlements (n buildings): 29,29,36,38,61
+ falls in them: 21,19,9,12,13  T: 411,269,289,446,273
+ fall tiers in those matches (fallsByTier): {"1":9,"2":13,"4":117} {"1":8,"2":26,"3":16} {"1":9,"2":10,"3":10,"4":74} {"2":24,"3":8,"4":84} {"1":9,"2":4,"3":50,"4":5}
+ how often each place is the hardest-hit (place:count): 5:52 44:12 35:9 18:4 3:3 6:2
+ places with a low-tier fall: median size 195 ; under 40 buildings 22 of 134

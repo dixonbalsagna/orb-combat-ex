@@ -314,6 +314,14 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 	var place_seen := {}    # place id -> true once a fighter has been within plans.farReach of one of its buildings (tested every 30 ticks): the places the fight reached
 	var place_falls := {}   # place id -> buildings fallen there by the fight's higher tier at the fall, [t1, t2, t3, t4]
 	var place_reach: float = float(WorldField.data().get("plans", {}).get("farReach", 9000.0))
+	# 15.places.low (rulings-2026-12-05.md section 3): a settlement is World's place (Building.place); the places reached are World's rule (docs/world/places-reached.md: the first ring's from tick 0, a far
+	# place once a fighter has been within place_reach of it); a fall is LOW-TIER only if the fight was at tier 1 or 2 at every stage change of that building up to and at its fall; falls are read from the
+	# buildings (a blast past the event cap folds its falls into a count and emits no building_fall each). The old count (the fall event's tier) is kept as worstLowOld, beside it.
+	var pl_stage := {}    # building index -> the highest fight tier at a stage change of it
+	var pl_dead := PackedByteArray()
+	pl_dead.resize(S.buildings.size())
+	var pl_lost: int = int(S.world.structuresLost)
+	var pl_low := {}      # place id -> low-tier falls by the building's whole life
 	if QaPlanet.fellBack(S, seed):   # the slice failed and the match is the hand-made world: stop, never play it as a ring
 		return {}
 	if start_mode == "town":   # a start in town (Game Design 2026-11-06: sends 4 to 8 from a town start): both fighters start in a first-ring place of three buildings or more, the seed picking which; --start=crossing does nothing on a planet ring (59 of 60 matches identical to no start, 2026-11-07)
@@ -458,6 +466,19 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 					var rb = S.buildings[rbi]
 					if absf(SimWrap.sdx(fs[ri].x, rb.x)) <= place_reach:
 						place_seen[int(rb.place)] = true
+		var pl_ft: int = maxi(int(fs[0].tier), int(fs[1].tier))
+		for pe in S.out.fx:   # stage changes first: a fall's own stage change is emitted just after its building_fall, in the same tick
+			if pe.type == "building_stage":
+				pl_stage[int(pe.b)] = maxi(int(pl_stage.get(int(pe.b), 0)), pl_ft)
+		if int(S.world.structuresLost) != pl_lost:
+			pl_lost = int(S.world.structuresLost)
+			if pl_dead.size() < S.buildings.size():
+				pl_dead.resize(S.buildings.size())
+			for pbi2 in range(S.buildings.size()):
+				if pl_dead[pbi2] == 0 and not S.buildings[pbi2].alive:
+					pl_dead[pbi2] = 1
+					if maxi(pl_ft, int(pl_stage.get(pbi2, 0))) <= 2:
+						pl_low[int(S.buildings[pbi2].place)] = int(pl_low.get(int(S.buildings[pbi2].place), 0)) + 1
 		for e in S.out.fx:   # a place is VISITED once a fighter within 1,500 units of one of its buildings (true ground distance over the footprint, depth included) was there as it fell (Game Design 2026-11-06: broken by contact)
 			if e.type == "building_fall":
 				var fb = S.buildings[int(e.b)]
@@ -1054,12 +1075,24 @@ func run_match(seed: int, arm: String, cap: int, capsec: float, wall_ms: int = 3
 		if place_seen.has(int(S.buildings[pbi].place)):
 			ph.n += 1
 			place_n[int(S.buildings[pbi].place)] = int(place_n.get(int(S.buildings[pbi].place), 0)) + 1
-	ph["worstLow"] = 0.0   # the one settlement that lost the largest share of its buildings at tiers 1 and 2; settlements under 10 buildings left out
-	for wid in place_n:
-		if int(place_n[wid]) < 10:
+	ph["worstLowOld"] = 0.0   # the old count: the fall event's tier, the places a fighter came within reach of
+	ph["worstLow"] = 0.0   # the one settlement that lost the largest share of its buildings at tiers 1 and 2 (the count above); settlements under 10 buildings left out
+	var nring_p: int = S.bFirst if S.bFirst > 0 else S.buildings.size()   # the first ring's buildings (places everywhere: S.bFirst)
+	var pl_n := {}   # buildings by place; the places reached: the first ring's, and a far place once a fighter came within reach
+	var pl_ring := {}
+	for pbi3 in range(S.buildings.size()):
+		var pid3: int = int(S.buildings[pbi3].place)
+		pl_n[pid3] = int(pl_n.get(pid3, 0)) + 1
+		if pbi3 < nring_p:
+			pl_ring[pid3] = true
+	for wid in pl_n:
+		if int(pl_n[wid]) < 10:
 			continue
-		var wf: Array = place_falls.get(wid, [0, 0, 0, 0])
-		ph.worstLow = maxf(float(ph.worstLow), float(int(wf[0]) + int(wf[1])) / float(place_n[wid]))
+		if place_seen.has(wid):
+			var wf: Array = place_falls.get(wid, [0, 0, 0, 0])
+			ph.worstLowOld = maxf(float(ph.worstLowOld), float(int(wf[0]) + int(wf[1])) / float(pl_n[wid]))
+		if place_seen.has(wid) or pl_ring.has(wid):
+			ph.worstLow = maxf(float(ph.worstLow), float(int(pl_low.get(wid, 0))) / float(pl_n[wid]))
 	for pid in place_falls:
 		for k in range(4):
 			if place_seen.has(pid):

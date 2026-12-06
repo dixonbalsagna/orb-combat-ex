@@ -44,6 +44,17 @@ var _lp: Dictionary = {}           # slot -> [tick, chosen]: the launch planner'
 var _rally: Dictionary = {}
 var _chase: Dictionary = {}          # slot -> the chase running: {kind (the send that opened it), catches}
 var _chain: Dictionary = {}          # slot -> the last chase that ended: {kind, link, end}, so the next tap inside 40 ticks is the same chain
+# 15.places.low (rulings-2026-12-05.md section 3). A SETTLEMENT is World's place: Building.place, the planet's place index (planet_world.settle; WorldCollateral._farInfo groups the far places by the same field),
+# and the places reached are World's rule (docs/world/places-reached.md): the first ring's places from tick 0, a far place once a fighter has been within plans.farReach of one of its buildings
+# (tested every 30 ticks). Under 10 buildings a settlement is left out. A fall is a LOW-TIER fall only if the fight was at tier 1 or 2 at every stage change of that building up to and at its fall
+# (a building started at tier 3 that falls later is not one). Falls are read from the buildings (a blast past the event cap folds its falls into a count and emits no building_fall each).
+var _pl_seen: Dictionary = {}     # place id -> true once reached by the far rule
+var _pl_stage: Dictionary = {}    # building index -> the highest fight tier at a stage change of it
+var _pl_dead: PackedByteArray = PackedByteArray()   # 1 once seen fallen
+var _pl_lost: int = 0             # S.world.structuresLost at the last scan
+var _pl_n: Dictionary = {}        # place id -> its buildings
+var _pl_ring: Dictionary = {}     # place id -> true for the first ring's places
+var _pl_low: Dictionary = {}      # place id -> [low-tier falls by the fall's tier, by the building's whole life, by the old count (events, the fall's tier)]
 var _openCause: Array = ["", ""]     # why he was last opening the gap (flee rules): "escape" his escape stance; "dash, not escaping" a dash away in another stance (the lure's mark, ai.gd; a beam step-out too); "no dash" anything else
 
 
@@ -139,6 +150,7 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 	_rally = {}
 	_chase = {}
 	_chain = {}
+	_places_start(S)
 	var t: int = 0
 	var wall0: int = Time.get_ticks_msec()
 	while (S.T < capsec or S.game.ko != null) and not (S.game.ko != null and S.game.koT > 3.0) and t < 200000:
@@ -153,6 +165,7 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 			_drive(S, hub, t, st, held)
 		t += 1
 		_feed(S, t)
+		_places(S, t)
 		S.out.fx.clear()   # this run is the sim's host: it drains the event and feed lists, or they grow for the whole match and every tick is read again
 		S.out.feed.clear()
 	r.ticks = t
@@ -170,6 +183,7 @@ func _match(seed_: int, capsec: float, wall_ms: int) -> void:
 		if _after[i] != null:   # a match that ended without a KO
 			r.windAfter.append(snappedf(float(_after[i]) / 60.0, 0.01))
 			_after[i] = null
+	_places_end(S)
 	print("WAVE " + JSON.stringify(r))
 	SimCore.dispose(S)
 
@@ -336,6 +350,77 @@ func _btn(hub: SimInputHub, held: Dictionary, name: String, down: bool) -> void:
 
 func _inc(d: Dictionary, k: String, by: float = 1.0) -> void:
 	d[k] = d.get(k, 0) + by
+
+
+func _places_start(S) -> void:
+	_pl_seen = {}
+	_pl_stage = {}
+	_pl_n = {}
+	_pl_ring = {}
+	_pl_low = {}
+	_pl_dead = PackedByteArray()
+	_pl_dead.resize(S.buildings.size())
+	_pl_lost = int(S.world.structuresLost)
+	var nring: int = S.bFirst if S.bFirst > 0 else S.buildings.size()   # the first ring's buildings: S.bFirst (places everywhere); all of them with none
+	for bi in range(S.buildings.size()):
+		var pid: int = int(S.buildings[bi].place)
+		_pl_n[pid] = int(_pl_n.get(pid, 0)) + 1
+		if bi < nring:
+			_pl_ring[pid] = true
+
+
+func _places(S, t: int) -> void:
+	var fs: Array = S.fighters
+	var ft: int = maxi(int(fs[0].tier), int(fs[1].tier))
+	if t % 30 == 1:
+		var reach: float = float(WorldField.data().get("plans", {}).get("farReach", 9000.0))
+		for ri in range(2):
+			for rbi in WorldStructures.near(S, fs[ri].x, reach):
+				var rb = S.buildings[rbi]
+				if absf(SimWrap.sdx(fs[ri].x, rb.x)) <= reach:
+					_pl_seen[int(rb.place)] = true
+	for e in S.out.fx:   # stage changes first: a fall's own stage change is emitted just after its building_fall, in the same tick
+		if e.type == "building_stage":
+			var sb: int = int(e.b)
+			_pl_stage[sb] = maxi(int(_pl_stage.get(sb, 0)), ft)
+		elif e.type == "building_fall" and ft <= 2:
+			var op: int = int(S.buildings[int(e.b)].place)
+			var orow: Array = _pl_low.get(op, [0, 0, 0])
+			orow[2] += 1
+			_pl_low[op] = orow
+	var lost: int = int(S.world.structuresLost)
+	if lost != _pl_lost:
+		_pl_lost = lost
+		if _pl_dead.size() < S.buildings.size():
+			_pl_dead.resize(S.buildings.size())
+		for bi in range(S.buildings.size()):
+			if _pl_dead[bi] == 0 and not S.buildings[bi].alive:
+				_pl_dead[bi] = 1
+				var pid: int = int(S.buildings[bi].place)
+				var row: Array = _pl_low.get(pid, [0, 0, 0])
+				if ft <= 2:
+					row[0] += 1
+				if maxi(ft, int(_pl_stage.get(bi, 0))) <= 2:
+					row[1] += 1
+				_pl_low[pid] = row
+
+
+func _places_end(S) -> void:
+	var worst: Array = [0.0, 0.0, 0.0]
+	var list: Array = []
+	var n_reached: int = 0
+	for pid in _pl_n:
+		if not (_pl_seen.has(pid) or _pl_ring.has(pid)):
+			continue
+		n_reached += 1
+		if int(_pl_n[pid]) < 10:
+			continue
+		var row: Array = _pl_low.get(pid, [0, 0, 0])
+		for k in range(3):
+			worst[k] = maxf(float(worst[k]), float(row[k]) / float(_pl_n[pid]))
+		if int(row[0]) + int(row[1]) + int(row[2]) > 0:
+			list.append([int(pid), int(_pl_n[pid]), int(row[0]), int(row[1]), int(row[2])])
+	r["placesLow"] = {"reached": n_reached, "seen": _pl_seen.size(), "worst": [snappedf(worst[0], 0.0001), snappedf(worst[1], 0.0001), snappedf(worst[2], 0.0001)], "list": list}   # worst: by the fall's tier, by the building's whole life (the count), the old count; list: [place, buildings, the three falls]
 
 
 func _endGrab(a: int, how: String) -> void:
