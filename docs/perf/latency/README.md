@@ -84,6 +84,8 @@ The operating system, the pad's own polling and the driver (before the game sees
 
 The same file prints the extra lines (`frame_post_draw`) when it finds a display. A person starts the program as the Deck kit does and sends the file. Before this goes to a friend: the result holds only today's fields (Legal, RL-319), so the new fields (the stage lines above) go to Legal first; and it is its own download, never inside the testers' package. **Ruling (EP, 2026-12-01):** no windowed run on Orb's PC while Orb is away; whether to allow one is Orb's call. Until then the drawn half is a by-hand row for a person on a PC or a Deck, and any new result line goes to Legal through the EP.
 
+**Update 2026-12-06:** the windowed run is now a one-click folder for Orb, parked in `../pending/orb-one-click/` (loading, frame times and this probe with a window, one file). The probe's face press is now the light attack (X); before it was south ("context"), which attacks nothing.
+
 ## Commands
 
 ```

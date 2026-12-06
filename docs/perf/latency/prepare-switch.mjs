@@ -53,8 +53,8 @@ for (const name of ONLY) {
   const list = tool.loadList(readFileSync(join(dir, tool.LIST_FILE), 'utf8'));
   if (list.problems.length) throw new Error(list.problems.join('; '));
   if (!list.rows.some((r) => r.id === SWITCH)) throw new Error(`no row "${SWITCH}" in the tree's trial switches`);
-  const ids = list.rows.map((r) => r.id).filter((id) => name === 'on' || id !== SWITCH);
-  const chosen = tool.choose(list.rows, ids.join(','));
+  const ids = list.rows.map((r) => r.id).filter((id) => name === 'plain' ? false : (name === 'on' || id !== SWITCH));   // "plain": no row on, the program as main has it
+  const chosen = ids.length ? tool.choose(list.rows, ids.join(',')) : [];
   for (const line of tool.applyRows(dir, chosen)) console.log(`${name}: ${line}`);
   mkdirSync(join(dir, 'build', 'win'), { recursive: true });
   console.log(`${name}: import`);

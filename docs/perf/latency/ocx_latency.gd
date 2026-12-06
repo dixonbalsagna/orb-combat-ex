@@ -149,7 +149,7 @@ func _press(action: String) -> void:
 		"strike":
 			_axis(JOY_AXIS_RIGHT_X, 1.0)
 		"face":
-			_btn(JOY_BUTTON_A, true)
+			_btn(JOY_BUTTON_X, true)   # the light attack (west); south is "context"
 
 
 func _release(action: String) -> void:
@@ -161,7 +161,7 @@ func _release(action: String) -> void:
 		"strike":
 			_axis(JOY_AXIS_RIGHT_X, 0.0)
 		"face":
-			_btn(JOY_BUTTON_A, false)
+			_btn(JOY_BUTTON_X, false)
 
 
 func _run() -> void:
@@ -173,7 +173,7 @@ func _run() -> void:
 		main.ui_hud.hide_howto()
 	main.host.drained.connect(_on_drained)
 	await _frames(20)
-	_btn(JOY_BUTTON_A, true)    # a throwaway press claims player one's slot
+	_btn(JOY_BUTTON_A, true)   # a throwaway press claims player one's slot (south: "context", no attack)
 	await _frames(6)
 	_btn(JOY_BUTTON_A, false)
 	await _frames(SETTLE_FRAMES)

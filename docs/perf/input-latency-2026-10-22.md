@@ -1,5 +1,7 @@
 # Input-to-screen latency of the web build (2026-10-22)
 
+> **Superseded (2026-12-06) for the desktop program and the pad scheme by [latency/README.md](latency/README.md).** This record is the browser build, with keyboard presses, before the right-stick scheme. It stays as the web-side history.
+
 Owner: Performance and Platform, for the EP (standing brief, item 1). Build: clean `git archive` of HEAD, the web export, a scratch hook (`hook-latency.mjs`, the `lat` variant of `make-audit-sites.mjs`), run by `latency-bench.mjs` through the guarded browser launcher. Valid by the load rule in every config below.
 
 ## What was measured, and how
