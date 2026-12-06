@@ -1,0 +1,3 @@
+00:01:29 match_end exit 0 in 94 s: MATCH END: 0 check(s) failed
+00:02:20 floorlift exit 1 in 50 s: FLOORLIFT: 1 check(s) failed
+00:02:20 lane done

@@ -1,0 +1,10 @@
+23:59:36 smoke1 exit 0 in 36 s, 0 script errors
+--- full read ---
+00:08:23 mr0_d1 exit 0 in 512 s, 0 script errors
+00:08:38 mr0_d16 exit 0 in 525 s, 0 script errors
+00:10:50 mr0_s1 exit 0 in 510 s, 0 script errors
+00:16:12 mr1_d1 exit 0 in 469 s, 0 script errors
+00:17:30 mr1_d16 exit 0 in 532 s, 0 script errors
+00:19:24 mr1_s1 exit 0 in 514 s, 0 script errors
+00:25:00 mr0_s16 exit 0 in 528 s, 0 script errors
+00:25:56 mr1_s16 exit 0 in 506 s, 0 script errors

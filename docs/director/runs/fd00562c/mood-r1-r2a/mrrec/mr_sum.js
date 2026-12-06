@@ -1,0 +1,26 @@
+// node mr_sum.js <dir>: the mood window's read, from the chain probe (rec.ch), mr0 (HEAD + noHuman 12) against mr1 (+ R1 and R2a).
+const fs = require('fs'); const d = process.argv[2];
+const load = t => ['d1', 'd16', 's1', 's16'].flatMap(k => { const f = `${d}/${t}_${k}.json`; return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : []; });
+const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(p * (s.length - 1) + 0.5)]; };
+const B = ['Calm', 'Tense', 'Frenzied'], STN = ['AGG', 'DEF', 'EVA', 'ESC'];
+const arms = [['now (HEAD + noHuman 12)', load('mr0')], ['mood window (R1 + R2a)', load('mr1')]];
+const rows = [];
+const row = (name, f) => rows.push([name, ...arms.map(([, R]) => f(R))]);
+const sum = (R, g) => R.reduce((s, r) => s + g(r), 0);
+const bandMin = (R, b) => sum(R, r => r.ch.bandT[b]) / 3600;
+const ends = R => R.flatMap(r => r.ch.ends.filter(e => e[2] === 1));
+row('matches', R => R.length);
+row('match length median / p10, s', R => `${q(R.map(r => r.koAt), .5).toFixed(0)} / ${q(R.map(r => r.koAt), .1).toFixed(0)}`);
+row('share of time Calm / Tense / Frenzied', R => { const t = [0, 1, 2].map(b => sum(R, r => r.ch.bandT[b])); const T = t.reduce((a, b) => a + b, 0); return t.map(x => (100 * x / T).toFixed(0) + '%').join(' / '); });
+row('computer chains (chain_end)', R => ends(R).length);
+row('chain length: 2 / 3 / 4+ (band: 2 in 55-75%, 4+ at most 10%)', R => { const e = ends(R), n = e.length; const c = k => e.filter(x => (k === 4 ? x[1] >= 4 : x[1] === k)).length; return `${(100 * c(2) / n).toFixed(0)}% / ${(100 * c(3) / n).toFixed(0)}% / ${(100 * c(4) / n).toFixed(0)}%`; });
+row('chains a minute, all', R => (ends(R).length / (sum(R, r => r.koAt) / 60)).toFixed(2));
+for (const b of [0, 1, 2]) row(`chains a minute in ${B[b]}`, R => (ends(R).filter(e => e[0] === b).length / bandMin(R, b)).toFixed(2));
+for (const b of [1, 2]) row(`blitzes a minute in ${B[b]}`, R => { const n = R.flatMap(r => r.ch.blitz).filter(x => x[0] === b).length; return `${(n / bandMin(R, b)).toFixed(2)} (${n})`; });
+row('chain windows a minute (computer)', R => (R.flatMap(r => r.ch.win.filter(w => w[4] === 1)).length / (sum(R, r => r.koAt) / 60)).toFixed(2));
+row('act 1 Calm: computer windows by its stance', R => { const w = R.flatMap(r => r.ch.win.filter(x => x[4] === 1 && x[0] === 0 && x[1] === 1)); const n = w.length; return `${n}: ` + [0, 1, 2, 3].map(s => `${STN[s]} ${(100 * w.filter(x => x[2] === s).length / Math.max(1, n)).toFixed(0)}%`).join(', '); });
+row('act 1 Calm: computer chains a minute', R => { const m = sum(R, r => r.ch.bandT1[0]) / 3600; return (ends(R).filter(e => e[0] === 0 && e[3] === 1).length / m).toFixed(2); });
+row('timed out', R => R.filter(r => r.timeout).length);
+console.log('| | ' + arms.map(a => a[0]).join(' | ') + ' |');
+console.log('| :--- |' + arms.map(() => ' ---: |').join(''));
+for (const r of rows) console.log('| ' + r.join(' | ') + ' |');
