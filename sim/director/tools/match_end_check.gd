@@ -30,8 +30,34 @@ func _init() -> void:
 		var c: Dictionary = _last()
 		print("      two players who never fight: the cap %s at %.1f min, ends at %.1f min by %s, %s fell, a finisher before it %s" % [str(c.cap), c.capMin, c.min, c.by, c.fell, str(c.fin)])
 		_expect(c.cap and c.ko and c.fell == "the one with more wear" and c.fin, "the last event after the time cap: the one with less wear gets his finisher and the other falls")
+	_brawlFinisher()
 	print("MATCH END: %d check(s) failed" % failed)
 	quit(1 if failed > 0 else 0)
+
+
+## A finisher that takes a brawl over ends it: every brawl_start has its brawl_end, and this one says "finisher"
+## (QA's window 5 read, 2026-12-04: 27 of 1,178 Medium brawls closed with none, each one taken over by a finisher).
+func _brawlFinisher() -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 21, {"p1": false, "p2": false}, SETUP)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	var ex = DirExchange.newEx(A, D, "probe")
+	S.dirS.ex = ex
+	A.state = "locked"
+	D.state = "locked"
+	DirBrawl.begin(S, ex, "light")
+	DirExchange.startFinisher(S, ex, A, D)
+	var starts: int = 0
+	var ends: Array = []
+	for e in S.out.fx:
+		if String(e.type) == "cue" and String(e.kind) == "brawl_start":
+			starts += 1
+		elif String(e.type) == "cue" and String(e.kind) == "brawl_end":
+			ends.append(String(e.text))
+	print("      a finisher in a brawl: the exchange is now %s, %d brawl_start, brawl_end %s" % [ex.tpl, starts, str(ends)])
+	_expect(ex.tpl == "finisher" and starts == 1 and ends == ["finisher"], "a finisher that takes a brawl over ends it: one brawl_end, \"finisher\"")
+	SimCore.dispose(S)
 
 
 func _expect(ok: bool, what: String) -> void:

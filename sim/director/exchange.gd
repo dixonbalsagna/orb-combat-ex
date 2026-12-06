@@ -1017,8 +1017,11 @@ static func finisherPlanned(ex) -> bool:
 	return false
 
 
-## The finisher replaces the rest of the exchange: pending beats are dropped and the chain window closes.
+## The finisher replaces the rest of the exchange: pending beats are dropped and the chain window closes. A brawl it takes
+## over ends first, with its cue ("finisher"): DirData.planFinisher rewrites the exchange's tpl and branch, and DirBrawl.over
+## turns away anything that is no longer a running brawl (QA's window 5 read: 27 Medium brawls had no brawl_end).
 static func startFinisher(S: SimState, ex, W, L) -> void:
+	DirBrawl.over(S, ex, "finisher")
 	DirAlchemy.markFlow(W)   # his flow as his finisher starts: it comes off the rival's chance to survive it
 	for b in ex.beats:
 		if not b.done:
