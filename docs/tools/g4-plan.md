@@ -1,6 +1,6 @@
 # G4: the way to a passing reading on a candidate
 
-Tools, 2026-12-03 (A2 job 3). Numbers are from full readings, Reduce flashing on, unless a row says otherwise: 29 clips on 913f3587 and 13 on 84f2563a (after s473). **All 42 are now read.** s473 moved no match (fighters' positions, hp, ki and state every half second are the same in the 41 clips that can be run headless), so both sets describe the same fights. Check: four passing clips with a count near the line, last read on 913f3587, were read again on 84f2563a (four names ring, signature, both mashdummy) and gave the same counts.
+Tools, 2026-12-03 (A2 job 3); the fresh read on d493a7f1 of 2026-12-06 is the section "Fresh read on d493a7f1" below and supersedes the 913f3587 tables. Numbers in the older tables are from full readings, Reduce flashing on, unless a row says otherwise: 29 clips on 913f3587 and 13 on 84f2563a (after s473). **All 42 are now read.** s473 moved no match (fighters' positions, hp, ki and state every half second are the same in the 41 clips that can be run headless), so both sets describe the same fights. Check: four passing clips with a count near the line, last read on 913f3587, were read again on 84f2563a (four names ring, signature, both mashdummy) and gave the same counts.
 
 ## Where it stands
 
@@ -9,13 +9,59 @@ Tools, 2026-12-03 (A2 job 3). Numbers are from full readings, Reduce flashing on
 | G4 | red |
 | Pass line (Legal, RL-318) | primary at most 2.5; the 15%-lower count and the two-second memory at most 3 each; no red |
 | What G4 needs | for a candidate with Reduce flashing **locked** (the friends' package is): the release reading of its **42 reduced clips**, plus the release rule's extra seeds, second captures and sensitive re-captures, plus the pattern read (RL-328). An unlocked build needs both modes |
-| Read | all 42: **15 pass, 27 are over** (67 over-limit stretches) |
+| Read | **on d493a7f1 (2026-12-06, all 42): 24 pass, 14 fail, 4 over the gate** (see "Fresh read on d493a7f1" below). The older read, on 913f3587 and 84f2563a: 15 pass, 27 over (67 stretches); its tables further down are history |
 | Of the 27 | 6 are over only by a primary of 3 (ai-7, clash, plumeice, plumevolc, both blastdummy): one change in a second too many |
 | Normal mode | not needed for a locked candidate (RL-358) |
 
 No fix aimed at these counts has landed since the baseline (e8a6cd2c, on 81c44e52). Clips that moved did so because later golden windows made them different fights.
 
-## The causes
+## Fresh read on d493a7f1 (2026-12-06): the table that supersedes the ones below
+
+All 42 clips, full length, Reduce flashing on, the nightly's page words, both sizes (960x540 and 1024x768) at four readings a clip, the worst counted; one capture at a time, below normal priority, on this PC's graphics card. d493a7f1 is window 6's main (the game files are the same on main since). Counts are primary / 15% lower / 2 s memory. Ticks are 60 a second.
+
+| | |
+| :--- | :--- |
+| Pass | **24** |
+| Fail (over 3 anywhere) | **14** |
+| Over the gate only (primary 3, both sensitivity counts at most 3) | **4** (the three plume scenes and ai-PROTAGONIST-49) |
+| Red | 0 everywhere, except ring-four-names at 0.5 (as before; the tool counts it as a pass) |
+
+Against the older read (15 pass, 27 over on 913f3587 and 84f2563a): **nine more clips pass and the worst counts fell** (ai-RIVAL-15 7.5 to 2; ai-PROTAGONIST-13 5/7/6.5 to 3.5/3.5/4.5; ai-PROTAGONIST-8, ai-39, ai-4, ai-104, ai-106, rushcity, both blastdummy and clash). **No camera or look fix landed in that time that is aimed at these counts.** The clips changed because windows 4, 5 and 6 moved the matches (the computer's play), so they are different fights. Treat the improvement as a different draw, not a cure: the same kind of stretch is still there in 18 clips.
+
+**Clips not passing** (worst reading; every stretch over the line, with the sizes that show it):
+
+| Clip (all `-reduced`) | State | Reading | Stretches (ticks; what counts) |
+| :--- | :--- | :--- | :--- |
+| ai-PROTAGONIST-74 | FAIL | **5.5/5.5/5.5** | 2870-2944 (all three) |
+| transform | FAIL | 3.5/5/2 | 256-321 (primary 3.5, 15% 5) |
+| ai-PROTAGONIST-13 | FAIL | 3.5/3.5/4.5 | 1132-1149 (primary 3); 2444-2512 (15% 3.5, 2 s 4.5, primary 3.5) |
+| ai-9 | FAIL | 4.5/4.5/3.5 | 156-215 (3.5); 602-715 (4.5, 15% 4.5, 2 s 3.5); 792-826 (3); 964-979 (3) |
+| ai-43 | FAIL | 4.5/4.5/4 | 994-1062 (3.5); 1107-1178 (4.5, 15% 4.5, 2 s 4) |
+| ai-7 | FAIL | 3.5/4.5/3 | 1207-1244 (3); 1294-1386 (3.5, 15% 4.5); 2462-2492 (3); 2972-3031 (3); 3263-3300 (3, 15% 4); 3466-3507 (3) |
+| ai-RIVAL-36 | FAIL | 3.5/4.5/3.5 | 3188-3297 (15% 4.5, primary 3.5, 2 s 3.5) |
+| collapse | FAIL | 3/4/4 | 741-839 (2 s 4, 15% 4, primary 3); 927-971 (primary 3, 2 s 3.5); 1031-1128 (15% 3.5, primary 3) |
+| ai-RIVAL-107 | FAIL | 3.5/4/3 | 2684-2742 (15% 4, primary 3); 3087-3146 (primary 3.5, 15% 3.5) |
+| ai-PROTAGONIST-4 | FAIL | 3/4/3 | 2256-2329 (15% 4, primary 3) |
+| signaturedummy RIVAL | FAIL | 3.5/4/3.5 | 920-977 (15% 4, primary 3); 1065-1113 (15% 3.5); 2368-2424 (2 s 3.5); 3521-3590 (3.5); 5019-5073 (2 s 3.5) |
+| signaturedummy PROTAGONIST | FAIL | 3.5/4/3.5 | 921-977 (15% 4, primary 3); 1065-1112 (15% 3.5); 2368-2424 (2 s 3.5); 3474-3590 (3.5) |
+| clash-night | FAIL | 2.5/3.5/2.5 | 651-716 (15% 3.5, at 1024x768 only) |
+| ring, three names | FAIL | 3/3.5/3 | 2604-2659 (15% 3.5); 3178-3200 (primary 3) |
+| ai-PROTAGONIST-49 | over gate | 3/2.5/3 | 1956-2004 (primary 3, 960x540) |
+| plumedesert, plumeice, plumevolc | over gate | 3/3/1.5 each | 648-688 and 799-854 (primary 3, 960x540 at scale 2) |
+
+**The 24 that pass:** ai-RIVAL-15 2/2/2, ai-PROTAGONIST-8 2/2/2, ai-RIVAL-100 2/2/1.5, ai-39 1.5/2/1.5, rushcity 2/2/1, ai-104 2.5/2.5/2.5, ai-4 1.5/2.5/1, ai-106 2/2/2, ai-PROTAGONIST-100 2/2/1.5, blastdummy PROTAGONIST 2.5/3/2, blastdummy RIVAL 2/2/2, clash 2.5/2.5/2.5, clashcity 1/2/0.5, launchai 2.5/2.5/1, mash 1.5/1.5/0.5, mashcity 1/1/0.5, mashdummy PROTAGONIST 2/2/1, mashdummy RIVAL 2/3/2, ring four names 2.5/3/2.5 (red 0.5), signature 2.5/2.5/1, signaturecity 2/2/2.5, ai-PROTAGONIST-98 2/2/2, ai-RIVAL-29 1.5/1.5/1.5, ai-RIVAL-88 1.5/2.5/1.5. Six of them read exactly 2.5 on the primary reading (ai-104, clash, launchai, signature, blastdummy PROTAGONIST, ring four names): one change in a second too many fails them, so they are not safe.
+
+**What is on screen** (short re-captures of the stretch, 1024x768, picture kept outside the repository). Only three of the ten windows retried reproduced their stretch; the other seven read 0.5 to 2 (below), so the cause of those is not seen here:
+- **ai-PROTAGONIST-74, 2870-2944 (the worst, read 4 in the window).** A beam signature: the cut-in panel closing, then the camera running along a pale ridge against the dark sky as the struck fighter is carried off, with the beam alert chip. Kind D with F.
+- **ai-9, 602-715 (read 4.5).** Split screen, both fighters flying fast through the city: the camera follows each past huge pale towers with lit windows, the divider between the panes. Kind F, exactly the case the plan names.
+- **signaturedummy PROTAGONIST, 3474-3590 (read 3 in the window; the clip reads 3.5).** The split divider swinging across the screen (diagonal, then straight) as one fighter is flung past pale towers and a ruined block. Kind D with F. The RIVAL clip has the same ticks, so the same kind.
+- **Did not reproduce as a window** (read 0.5 to 2, passing): ai-43 1100-1190, transform 250-330, ai-RIVAL-36 3185-3305, ai-7 1290-1390, signaturedummy 915-985, ai-PROTAGONIST-13 2440-2520, ai-PROTAGONIST-4 2250-2335. They do read over the line in the full clip, so something from the picture before the window matters (a camera that eases over the seconds before it, or the picture clock), and a window cut from the match does not hold it. **A stretch must be read in the full clip.** (The run-pixels size fault is a separate matter; both are on the Tools list.) plumedesert could not be re-captured as a window (the capture failed on the scene; not a clip of seed type).
+
+**Collapse step:** the full collapse clip read 2/2.5/2 (pass) on 913f3587 and reads 3/4/4 on 59ddae54, d8e2966f, d493a7f1 (Tools) and on 6c843db1 (VFX; 2/2/1.5 on bb14dc26). It is camera-driven, with no staged blast in its worst stretches (741-839, 927-971, 1031-1128). Three readings of the same tree agree, so it is a real step in those 215 commits (913f3587 to 59ddae54), and golden windows 4 and 5 moved the match inside them.
+- **Proposed owner:** Camera (the follow motion), with Rendering (the contrast); it is the same cause as the 14 other camera-driven clips, not a collapse-only fault.
+- **Would a bisect pay? Not as a full one.** It would land on a golden window that moved the match, which explains the step and gives no lever. The cheap version does pay: two full reduced reads of the exports that already exist, 514638f1 (before window 5) and f674af00 (after it), about 10 minutes each, say whether the step is window 4 or window 5 (or neither). That is the whole job; if both read 3 it is window 4 or earlier, and a bisect of a golden window is Simulation's.
+
+## The causes (from the 913f3587 read; kinds of the new stretches are above)
 
 Kinds are judged from stills; none is proven by switching its cause off, except where a trial below says so.
 
@@ -54,7 +100,7 @@ Counts are primary / 15% lower / 2 s memory. Ticks are 60 a second.
 | ring, four names | 2.5/3/2, red 0.5 | not read | **2.5/3/2.5, red 0.5 PASS** | |
 | ring, three names | passed | not read | **2.5/2.5/2 PASS** | |
 | signature | passed | not read | **1.5/2.5/1 PASS** | |
-| collapse | passed | not read | **2/2.5/2 PASS** | |
+| collapse | passed | not read | **2/2.5/2 PASS** (STALE: now 3/4/4 FAIL on d493a7f1; the step is in 913f3587..59ddae54, camera-driven) | |
 
 **The other 23** (no earlier column: first full reading on this code, or passed before):
 
@@ -75,9 +121,9 @@ Counts are primary / 15% lower / 2 s memory. Ticks are 60 a second.
 | blastdummy RIVAL | **3/3/2** | 1430-1482 R |
 | pass: mash 1.5/1.5/0.5, mashcity 1/1/0.5, signaturecity 1.5/2.5/0.5, mashdummy PROTAGONIST 2/3/2.5, mashdummy RIVAL 2/3/2, launchai 2/2/2, clashcity 1/2.5/1, ai-PROTAGONIST-98 2/3/2, ai-RIVAL-29 2.5/2.5/2, ai-RIVAL-88 2/2/1 | | |
 
-**Collapse:** its worst second is not the tick-93 burst of falls (that reads about 1.5). It is around ticks 696-758 and 1346-1388.
+**Collapse (STALE, 2026-12-06):** this note is of 913f3587. On d493a7f1 the worst stretches are at ticks 741-839, 927-971 and 1031-1128 (3/4/4, below).
 
-**The nightly's rushcity value is not the clip's.** Window 4 moved the match, and the two rushcity windows were re-pinned (71e46521) to ticks 285 to 524. The nightly captures at 960x540 only, so it reads about 3 there. That comes from the picture size and a moved match; **it is not a fix**. The full read is still over: 4 and 4, at 1024x768 (ticks 641 to 699).
+**The nightly's rushcity value is not the clip's.** Window 4 moved the match, and the two rushcity windows were re-pinned (71e46521) to ticks 285 to 524. The nightly captures at 960x540 only, so it reads about 3 there. That comes from the picture size and a moved match; **it is not a fix**. The full read was over at 4 and 4 on 913f3587 (ticks 641 to 699). STALE: on d493a7f1 rushcity reads 2/2/1 (pass) in the full clip, and the nightly window reads 2/2/1 in both modes.
 
 ## Normal mode: not needed for a locked candidate
 
