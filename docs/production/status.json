@@ -1,6 +1,6 @@
 {
   "_about": "The one file the tracker's status comes from. The Executive Producer's status messages change this file (Production Operations edits it), then `node docs/production/tools/build-tracker.mjs` rebuilds milestones.md and milestone-rows.md. Allowed row statuses: not started, briefed, reported, landed. A landed row needs a commit id in ref; a reported row needs a report or record in ref.",
-  "asOf": "2026-12-04",
+  "asOf": "2026-12-06",
   "audit": "docs/ep/alpha/audit-2026-11-13",
   "current": "A1",
   "defaultStatus": {
@@ -654,7 +654,7 @@
     "CD-05": "6eec6a75: bystanders scatter and the meters read destruction; the audit counts it closed in practice (EP, 2026-11-13). No register row needed."
   },
   "budget": {
-    "line": "The week reset Fri 27 Nov 19:00. All-models meter 20% at 10:34 Sat 28 Nov (EP). Orb is away for a day and has given full tokens until Fri 4 Dec (EP, 1 Dec); the free extra weekly reset is still to use before 10 December. Weekly figures: token-record.md."
+    "line": "The week reset Sat 5 Dec; the previous week ended at about 80% all-models, start not known (EP, 6 Dec). All-models meter 8% at about 02:30 PST Sun 6 Dec; plan Ultra; next reset Sat 12 Dec 03:00 UTC (EP). The free extra weekly reset is still to use before 10 December. Weekly figures: token-record.md."
   },
   "waves": {
     "wave1": "Wave 1 from Sat 28 Nov: combat directive briefs 1 to 3, GB-011, the picture faults, build 0.1.2 and QA's baseline, with the stand-in on the Look Profile.",
@@ -761,7 +761,7 @@
     }
   },
   "notes": [
-    "A1's finish line, at 25 November (docs/ep/reviews/A2-sprint.md): 16 of 44 exit parts met, 21 once the medium planet landed with its five records. No newer count has been made (EP, 28 November). The row counts above are the register's 77 rows, a different count.",
+    "A1's finish line, 6 December (a1-finish-count-2026-12-06.md): by the ten exit lines, 6 met, 3 partly, 1 open; A1's end is not marked. The 25 November count (16 of 44 exit parts) used a finer grain that was never saved as a list, so the two are not comparable. The row counts above are the register's 77 rows, a different count.",
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {

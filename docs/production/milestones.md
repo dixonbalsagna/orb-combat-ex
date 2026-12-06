@@ -1,6 +1,6 @@
 # Milestone tracker
 
-_Live page. Last built from status.json for **2026-12-04**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
+_Live page. Last built from status.json for **2026-12-06**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
 
 **Nothing on this page decides anything.** The path to Alpha (docs/ep/alpha/audit-2026-11-13/04-path-to-alpha.md) is the audit's recommendation. Orb accepted the first group of the path's decisions on 2026-11-13 (table below); every other milestone, size and week range stays a recommendation until Orb approves it.
 
@@ -8,11 +8,11 @@ _Live page. Last built from status.json for **2026-12-04**. It is rebuilt every 
 
 **Milestone A1, "Main is the game Orb plays".** 77 rows: 13 not started, 5 briefed, 11 reported, 48 landed.
 
-**Budget.** The week reset Fri 27 Nov 19:00. All-models meter 20% at 10:34 Sat 28 Nov (EP). Orb is away for a day and has given full tokens until Fri 4 Dec (EP, 1 Dec); the free extra weekly reset is still to use before 10 December. Weekly figures: token-record.md.
+**Budget.** The week reset Sat 5 Dec; the previous week ended at about 80% all-models, start not known (EP, 6 Dec). All-models meter 8% at about 02:30 PST Sun 6 Dec; plan Ultra; next reset Sat 12 Dec 03:00 UTC (EP). The free extra weekly reset is still to use before 10 December. Weekly figures: token-record.md.
 
 **Waves.** Wave 1 from Sat 28 Nov: combat directive briefs 1 to 3, GB-011, the picture faults, build 0.1.2 and QA's baseline, with the stand-in on the Look Profile. 
 
-**Note.** A1's finish line, at 25 November (docs/ep/reviews/A2-sprint.md): 16 of 44 exit parts met, 21 once the medium planet landed with its five records. No newer count has been made (EP, 28 November). The row counts above are the register's 77 rows, a different count.
+**Note.** A1's finish line, 6 December (a1-finish-count-2026-12-06.md): by the ten exit lines, 6 met, 3 partly, 1 open; A1's end is not marked. The 25 November count (16 of 44 exit parts) used a finer grain that was never saved as a list, so the two are not comparable. The row counts above are the register's 77 rows, a different count.
 
 **Note.** Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov).
 

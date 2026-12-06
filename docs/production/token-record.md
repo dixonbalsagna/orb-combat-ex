@@ -48,6 +48,10 @@
 
 **Note, EP (Tue 1 Dec):** Orb is away for a day and has given full tokens until Fri 4 Dec; the priority is a high-quality, solid alpha. No meter reading given.
 
+**Week from Fri 27 Nov 19:00, closed (EP, Sun 6 Dec):** the week that reset on 5 December ended at about 80% all-models, start not known. The EP's own log has 74% on 3 Dec and 76% on 3 Dec evening. Fable meter, tokens briefed and rows landed: not given.
+
+**Reading, EP (Sun 6 Dec, about 02:30 PST):** all-models 8%, plan Ultra, the next reset Sat 12 Dec 03:00 UTC. From now on the EP sends the meter at each Saturday reset, so each week has both ends.
+
 ## The rate basis the EP gave (to convert tokens to meter points)
 
 - About **1.6 all-models points per 1M tokens on the largest (Fable) model**; about **1 point per 1M on the smaller models** most directors run on. (The audit measured the first: 11 points for 7.0M tokens.)

@@ -19,7 +19,7 @@ Counts are register rows (reported means the work is finished and waiting to be 
 | A5 | A newcomer can install and play alone | 16 | 0 | 0 | 16 | 16M, 1.5 to 3 weeks |
 | A6 | The candidate, frozen | 0 | 0 | 0 | 0 | 13M, 2.5 to 5 weeks |
 
-- **A1:** a desktop build exists, the medium planet is the normal world and the three picture faults are explained. The last whole-finish count (25 November) was 16 of 44 exit parts, 21 once the medium planet landed; no newer count has been made, so A1's finish is not officially marked.
+- **A1:** a desktop build exists, the medium planet is the normal world and the three picture faults are explained. The last whole-finish count (25 November) was 16 of 44 exit parts, 21 once the medium planet landed; a newer count by exit line (a1-finish-count-2026-12-06.md) reads 6 of 10 met, 3 partly and 1 open, so A1's end is not marked.
 - **A2:** 10 of its 16 jobs are done, 4 are in progress and 2 are not started. What is left is mostly yours and the friends' (parts 1 to 6 of the sitting page, `orb-sitting.md`), the check of the candidate, and the Deck.
 - **A3 onward:** nothing meaningful yet, except some work done ahead (LAN steps, the gravity well, the beam stream).
 
@@ -42,10 +42,10 @@ These are the only figures on record in token-record.md. **The record still has 
 | --- | --- | --- | --- |
 | 13 Nov | 2% at the audit's start, 26% at 21:52 Friday | 3% to 49% | the audit alone: about 18.5M tokens, about 1.3 points per million |
 | 20 Nov | 65% on 23 Nov, 83% on 26 Nov at 12:53 | not given | end reading not given; busy week, up to 1.5 points an hour |
-| 27 Nov | 8% on 28 Nov at 04:30, 20% at 10:34 | not given | about 0.5 points an hour once only the critical path ran |
-| 4 Dec onward | not given | not given | full tokens until 4 December (EP, 1 December); no reading recorded |
+| 27 Nov | 8% on 28 Nov at 04:30, 20% at 10:34; about 80% at the week's end (reset 5 Dec) | not given | start of the week not known; the EP's log has 74% on 3 Dec and 76% that evening |
+| 4 Dec | 8% at about 02:30 PST on 6 Dec | not given | plan Ultra; next reset Sat 12 Dec 03:00 UTC; the EP now sends the meter at each Saturday reset, so both ends will be on record |
 
-The rate basis the Executive Producer gave: about 1.6 points a million on the largest model, about 1 on the smaller ones. The path assumed 35M tokens of finished director work a week (range 25M to 50M), which is about 60 to 80% of the weekly allowance. **What I can't tell from the record is whether that pace held.** The two readings I can compare (the weeks of 20 and 27 November) say the allowance was most of the way used in the busy week and well under half by the next Saturday morning. So one reading is needed, for each of the last two weeks: the meter at the start and end of the week, and the tokens briefed. Without it, the date range above rests on the rows landing, not on the allowance.
+The rate basis the Executive Producer gave: about 1.6 points a million on the largest model, about 1 on the smaller ones. The path assumed 35M tokens of finished director work a week (range 25M to 50M), which is about 60 to 80% of the weekly allowance. **What I can't tell from the record is whether that pace held.** The weeks of 20 and 27 November both ended at about 80% or more, so the allowance was used. What is still missing is the start of those weeks and the tokens briefed in each. The Executive Producer will now send both ends each Saturday; until a full week is on record, the date range above rests on the rows landing, not on the allowance.
 
 ## What would move the date most
 
@@ -59,6 +59,6 @@ Your steps (the Discord server, three friends, the itch.io pages, the note, the 
 
 ## What I need to make this better
 
-- The meter at the start and end of each of the last two weeks, and the tokens briefed, from the Executive Producer.
-- A new A1 finish count (it is 11 days old).
+- Both ends of each week from the 12 December reset, and the tokens briefed (from the Executive Producer).
+- A1's finish count is now made (a1-finish-count-2026-12-06.md): 6 of 10 exit lines met, 3 partly, 1 open, so A1's end is not yet marked.
 - Whether to count a holiday pause inside the range.
