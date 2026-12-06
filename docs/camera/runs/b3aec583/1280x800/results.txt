@@ -1,0 +1,73 @@
+A-CAMERA-03: the camera at 1280x800 (the Steam Deck). Main b3aec583 (render/camera unchanged to 69452b8f), headless, each run isolated (tools/godot-run.sh, fresh ORB_RUN_DATA).
+The checks take --size=WxH (1280x720 by default).
+
+== MAIN b3aec583 at 1280x720 and 1280x800 ==
+chase_rush_check       720  chase_rush_check: 254 checks passed
+chase_rush_check       800  chase_rush_check: 254 checks, 9 failed
+launch_shots_check     720  launch_shots_check: 1242 checks passed
+launch_shots_check     800  launch_shots_check: 1248 checks passed
+split_share_check      720  split_share_check: 26 checks passed
+split_share_check      800  split_share_check: 26 checks passed
+struggle_view_check    720  struggle_view_check: 17 checks passed
+struggle_view_check    800  struggle_view_check: 17 checks passed
+struggle_far_check     720  struggle_far_check: 11 checks passed
+struggle_far_check     800  struggle_far_check: 11 checks passed
+cross_ko_check         720  cross_ko_check: 21 checks passed
+cross_ko_check         800  cross_ko_check: 21 checks passed
+split_sweep            720  split sweep passed
+split_sweep            800  split sweep FAILED (5)
+seam_sweep             720  seam sweep passed
+seam_sweep             800  seam sweep passed
+
+-- main's failures at 1280x800:
+FAIL energy model, base, seed 2, 0 after the send, 4 taps, share 0.7: the picture stepped 0.061 of the width
+FAIL energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7: the picture stepped 0.070 of the width
+FAIL energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7: a jolt of 0.039 (tick 62 merged)
+FAIL energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: a jolt of 0.036 (tick 66 merged)
+FAIL energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7: a jolt of 0.032 (tick 62 merged)
+FAIL energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0: a jolt of 0.036 (tick 66 merged)
+FAIL energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7: the picture stepped 0.070 of the width
+FAIL energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7: a jolt of 0.039 (tick 62 merged)
+FAIL energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0: the picture stepped 0.276 of the width
+FAIL  rally turn: the body off the screen 74 ticks (66 without)
+FAIL  rally turn: the body off the screen 74 ticks (66 without)
+FAIL  launch hold on 9000 u/s: 0 safety cuts, 1 hold cuts, 3 cut frames
+FAIL  launch hold on 9000 u/s: 0 safety cuts, 1 hold cuts, 3 cut frames
+FAIL  opening default: a fighter within -0.012 of the screen edge (bound 0.00)
+
+== FIX (the size height, docs/camera/pending/1280x800) on b3aec583 ==
+== suite 1280x720
+chase_rush_check       chase_rush_check: 254 checks passed 
+cross_ko_check         cross_ko_check: 21 checks passed 
+cut_register_check     cut_register_check: 73 checks passed 
+flight_shots_check     flight_shots_check: 693 checks passed 
+launch_shots_check     launch_shots_check: 1242 checks passed 
+own_pane_check         own_pane_check: 12 checks passed 
+peak_retry_check       peak_retry_check: 1 check passed 
+peak_shot_check        peak_shot_check: 24 checks passed 
+reduced_pan_cap_check  reduced_pan_cap_check: 141 checks passed 
+reset_frame_check      reset_frame_check: 8 checks passed 
+split_share_check      split_share_check: 26 checks passed 
+split_vision_check     split_vision_check: 13 checks passed 
+struggle_far_check     struggle_far_check: 11 checks passed 
+struggle_view_check    struggle_view_check: 17 checks passed 
+swing_fight_check      swing_fight_check: 10 checks passed 
+swing_places_check     swing_places_check: 33 checks passed 
+swing_read_check       swing_read_check: 14420 checks passed 
+swing_real_check       swing_real_check: 48 checks passed 
+swing_shot_check       swing_shot_check: 164 checks passed 
+split_sweep            split sweep passed 
+suite-done
+== 1280x800
+t7b_chase_rush_check_800       chase_rush_check: 254 checks passed 
+t7b_launch_shots_check_800     launch_shots_check: 1242 checks passed 
+t7b_split_share_check_800      split_share_check: 26 checks passed 
+t7b_struggle_view_check_800    struggle_view_check: 17 checks passed 
+t7b_struggle_far_check_800     struggle_far_check: 11 checks passed 
+t7b_cross_ko_check_800         cross_ko_check: 21 checks passed 
+t7b_ss800                      split sweep passed 
+t7b_seam800                    seam sweep passed 
+== gates
+exit 0: 25
+  (gates: Rendering's checks, exit 0 on 25 of 25)
+chase_rush_check at 1280x720 reads as main's, line for line.
