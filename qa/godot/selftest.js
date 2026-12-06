@@ -187,7 +187,9 @@ const ctx = A => ({ A, runRecords: async () => [rec()] });
     assert.strictEqual(g('15.str.t3').status, 'PASS', g('15.str.t3').value); assert.strictEqual(g('15.str.t4').status, 'PASS', g('15.str.t4').value); assert.strictEqual(g('15.places.low').status, 'PASS', g('15.places.low').value);
     assert.strictEqual(b('15.str.t3').status, 'FAIL'); assert.strictEqual(b('15.str.t4').status, 'FAIL'); assert.strictEqual(b('15.places.low').status, 'FAIL', b('15.places.low').value);
     const places = w => evaluate({ default: w.map(v => mk(10, 20, v)) }).find(r => r.id === '15.places.low').status;
-    assert.strictEqual(places([0.1, 0.12, 0.29]), 'PASS'); assert.strictEqual(places([0.1, 0.12, 0.31]), 'FAIL', 'one match over 30%'); assert.strictEqual(places([0.16, 0.2, 0.1]), 'FAIL', 'the median over 15%');
+    assert.strictEqual(places([0.1, 0.12, 0.29]), 'PASS'); assert.strictEqual(places([0.1, 0.12, 0.31]), 'FAIL', 'one in three over 30% is over a tenth');
+    const mostly = n => Array.from({ length: 20 }, (_, i) => (i < n ? 0.4 : 0.1));
+    assert.strictEqual(places(mostly(2)), 'PASS', '2 of 20 over 30% is a tenth'); assert.strictEqual(places(mostly(3)), 'FAIL', '3 of 20 over 30%'); assert.strictEqual(places([...mostly(0).slice(1), 0.51]), 'FAIL', 'one match over 50%'); assert.strictEqual(places([...mostly(0).slice(1), 0.5]), 'PASS', 'exactly 50% is not over it'); assert.strictEqual(places([0.16, 0.2, 0.1]), 'PASS', 'the median is reported, not barred');
     assert.strictEqual(evaluate({ default: [rec()] }).find(r => r.id === '15.places.low').status, 'PENDING');
   });
   await t('mood.brinkAct4: the act at the first brink\'s tick is 4 in every match (the same tick counts), and one brink before act 4 fails it', async () => {

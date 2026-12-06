@@ -1,0 +1,5 @@
+Medium off, seed 1010, default seating (window 6, d493a7f1): the match with the most low-tier falls in one settlement.
+Place 44 holds 61 buildings: 19 in the first ring (lane buildings, 9 fell) and 42 free-place buildings (15 fell). 24 of 61 fell = 39.3%.
+Falls at tiers 1 and 2 in the whole match: 26 (fallsByTier 1:11, 2:15; tiers 3 and 4: 63 and 57); 24 of the 26 in place 44.
+The three counts (by the fall's tier, by the building's whole life, the old count) are all 24.
+Place 35 (29 buildings, all free-place): 0 fell in this match. The most any 29-building town lost at low tier in the 192 Medium matches: 10 of 29 (34.5%), seed 2004, swap seating, place 35.

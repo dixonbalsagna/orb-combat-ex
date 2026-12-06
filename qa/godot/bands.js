@@ -346,15 +346,15 @@ function evaluate(A, { scale = 'testbed', cap = 900 } = {}) {   // cap is the ma
     }
   }
   // (2) per settlement (Game Design, 2026-12-03): of the places the fight reached (every settlement a fighter came within plans.farReach of), each match's hardest-hit one at tiers 1 and 2,
-  // settlements under 10 buildings left out: the median match 15% or less, no match over 30%. The pooled share and tiers 3 and 4 are reported.
+  // settlements under 10 buildings left out. The bar (Game Design, rulings-2026-12-05.md, c4b00ca9): over 30% in at most 10% of matches, none ever over 50% (P3's line, a town razed at low tier); the median is reported. The pooled share and tiers 3 and 4 are reported.
   {
     const ph = D ? D.filter(r => r.placesHit && r.placesHit.n > 0) : [];
-    const what = 'Buildings fallen at tiers 1 and 2 in the hardest-hit settlement of each match: median 15% or less, none over 30% (settlements of 10 buildings or more)';
+    const what = 'Buildings fallen at tiers 1 and 2 in the hardest-hit settlement of each match: over 30% in at most 10% of matches, none over 50% (settlements of 10 buildings or more)';
     if (!ph.length) R.pending('15.places.low', '§15', what, 'records without places reached (made before 2026-12-03)');
     else {
       const share = ks => mean(ph.map(r => sum(ks.map(k => r.placesHit.falls[k])) / r.placesHit.n));
-      const worst = ph.map(r => r.placesHit.worstLow || 0), md = median(worst), mx = Math.max(...worst);
-      R.add({ id: '15.places.low', ref: '§15', what, status: md <= 0.15 && mx <= 0.30 ? 'PASS' : 'FAIL', value: `median ${fmt.pct(md)}, highest ${fmt.pct(mx)}; ${worst.filter(v => v > 0.30).length} of ${worst.length} matches over 30%`, band: 'median at most 15%, none over 30%', note: `pooled over the places reached ${fmt.pct(share([0, 1]))} a match; mean places reached ${mean(ph.map(r => r.placesHit.places)).toFixed(1)}, ${mean(ph.map(r => r.placesHit.n)).toFixed(0)} buildings; falls outside them a match ${mean(ph.map(r => r.placesHit.outside)).toFixed(1)}` });
+      const worst = ph.map(r => r.placesHit.worstLow || 0), md = median(worst), mx = Math.max(...worst), over30 = worst.filter(v => v > 0.30).length, over50 = worst.filter(v => v > 0.50).length;
+      R.add({ id: '15.places.low', ref: '§15', what, status: over30 / worst.length <= 0.10 && over50 === 0 ? 'PASS' : 'FAIL', value: `${over30} of ${worst.length} matches over 30% (${fmt.pct(over30 / worst.length)}), ${over50} over 50%; highest ${fmt.pct(mx)}, median ${fmt.pct(md)}`, band: 'over 30% in at most 10% of matches, none over 50%', note: `pooled over the places reached ${fmt.pct(share([0, 1]))} a match; mean places reached ${mean(ph.map(r => r.placesHit.places)).toFixed(1)}, ${mean(ph.map(r => r.placesHit.n)).toFixed(0)} buildings; falls outside them a match ${mean(ph.map(r => r.placesHit.outside)).toFixed(1)}` });
       R.info('15.places.high', '§15', 'The same share at tier 3 / tier 4 (reported)', `${fmt.pct(share([2]))} / ${fmt.pct(share([3]))}`, `${ph.length} matches`);
     }
   }

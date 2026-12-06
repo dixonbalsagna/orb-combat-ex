@@ -109,11 +109,11 @@ for (const [key, what, lo, hi] of [['clean', 'lands clean', 35, 55], ['countered
 }
 // 15.places.low (rulings-2026-12-05.md section 3): each match's hardest-hit settlement (World's place, 10 buildings or more) by the share of its buildings that fell at tiers 1 and 2 (the fight at tier 1 or 2 at every stage change
 // of the building up to its fall); median 15% or less, none over 30%; binds at Medium (96 matches a cell). The old count (the fall event's tier) and the by-fall-tier count are printed beside it.
-row('**PLACES** hardest-hit settlement at tiers 1 and 2, median / highest / matches over 30% (15 or less / none; binds at Medium) [the count; by the fall tier; the old count]', ms => {
+row('**PLACES** hardest-hit settlement at tiers 1 and 2: matches over 30% (at most 10%) / over 50% (none) / highest / median (binds at Medium; rulings-2026-12-05.md) [the count; by the fall tier; the old count]', ms => {
   const r = ms.filter(m => m.placesLow); if (!r.length) return '-';
-  const one = k => { const v = r.map(m => 100 * m.placesLow.worst[k]); return { md: q(v, 0.5), mx: Math.max(...v), over: v.filter(x => x > 30).length }; };
-  const a = one(1), b = one(0), c = one(2), f = x => `${x.md.toFixed(1)} / ${x.mx.toFixed(1)} / ${x.over} of ${r.length}`;
-  return `${r[0].level === 'medium' ? (a.md <= 15 && a.over === 0 ? 'PASS ' : 'FAIL ') : ''}${f(a)} [${f(b)}; ${f(c)}]`;
+  const one = k => { const v = r.map(m => 100 * m.placesLow.worst[k]); return { md: q(v, 0.5), mx: Math.max(...v), over: v.filter(x => x > 30).length, over50: v.filter(x => x > 50).length }; };
+  const a = one(1), b = one(0), c = one(2), f = x => `${x.over} of ${r.length} (${(100 * x.over / r.length).toFixed(1)}%) / ${x.over50} / ${x.mx.toFixed(1)} / ${x.md.toFixed(1)}`;
+  return `${r[0].level === 'medium' ? (a.over / r.length <= 0.10 && a.over50 === 0 ? 'PASS ' : 'FAIL ') : ''}${f(a)} [${f(b)}; ${f(c)}]`;
 });
 // the mood and the acts (spec-wounds section 9; the bands bind at Medium, computer against computer: rulings-2026-12-04.md); only runs that record them
 const mr = ms => ms.filter(m => m.mood && sum(m.mood, v => v) > 0);
