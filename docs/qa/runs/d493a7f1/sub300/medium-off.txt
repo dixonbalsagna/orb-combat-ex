@@ -1,0 +1,24 @@
+medium off matches 96
+under 300 s      n=12  T med 282  climb med 240  brink med 27  climb share of match 89%  winner dmg share med 52%  share>=75%: 0  winner never on brink: 7  no brink for loser: 0
+300 s or more    n=84  T med 365  climb med 316  brink med 51  climb share of match 86%  winner dmg share med 53%  share>=75%: 0  winner never on brink: 22  no brink for loser: 0
+all              n=96  T med 359  climb med 309  brink med 51  climb share of match 86%  winner dmg share med 53%  share>=75%: 0  winner never on brink: 29  no brink for loser: 0
+climb quartile cut: under300 climb<= 241 ; rest climb median 316
+under-300 matches: fast climb (<150 s) 0, short brink (<45 s) 7, both 0, neither 5
+rest: fast climb 0 of 84, short brink 33
+ko finisher why under300: {"launch":7,"beam":1,"barrage":4} by winner: {"RIVAL":7,"PROTAGONIST":5} rest by winner: {"RIVAL":37,"PROTAGONIST":47}
+under 300 list (seed arm T climb brink share):
+  1012 default T 233 climb 203 brink 30 share 51% winner RIVAL (never on brink)
+  3011 default T 261 climb 238 brink 24 share 52% winner PROTAGONIST
+  4011 swap T 262 climb 211 brink 51 share 56% winner RIVAL (never on brink)
+  2001 default T 266 climb 252 brink 15 share 54% winner PROTAGONIST (never on brink)
+  3007 swap T 277 climb 225 brink 52 share 49% winner RIVAL
+  4002 default T 282 climb 230 brink 51 share 49% winner RIVAL
+  3006 default T 282 climb 272 brink 10 share 53% winner RIVAL (never on brink)
+  4003 swap T 283 climb 258 brink 25 share 51% winner RIVAL
+  4008 default T 287 climb 267 brink 20 share 51% winner PROTAGONIST (never on brink)
+  2010 default T 294 climb 239 brink 55 share 50% winner PROTAGONIST (never on brink)
+  2005 default T 294 climb 241 brink 53 share 53% winner RIVAL (never on brink)
+  1007 swap T 300 climb 283 brink 17 share 52% winner PROTAGONIST
+shortfall: T median under300 282 vs rest 365 = 83 s; climb 240 vs 316 = 76 s; brink 27 vs 51 = 24 s
+winner never on brink: under300 7/12 (T med 282, brink med 30, climb med 241); winner also on brink 5 (T med 282, brink 25)
+rest: winner never on brink 22/84 (T med 359, brink med 45, climb med 314)

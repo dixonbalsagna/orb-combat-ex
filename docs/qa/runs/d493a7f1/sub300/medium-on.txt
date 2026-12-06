@@ -1,0 +1,34 @@
+medium on matches 96
+under 300 s      n=22  T med 269  climb med 231  brink med 28  climb share of match 89%  winner dmg share med 52%  share>=75%: 0  winner never on brink: 12  no brink for loser: 0
+300 s or more    n=74  T med 367  climb med 309  brink med 49  climb share of match 87%  winner dmg share med 52%  share>=75%: 0  winner never on brink: 11  no brink for loser: 0
+all              n=96  T med 348  climb med 292  brink med 44  climb share of match 88%  winner dmg share med 52%  share>=75%: 0  winner never on brink: 23  no brink for loser: 0
+climb quartile cut: under300 climb<= 235 ; rest climb median 309
+under-300 matches: fast climb (<150 s) 0, short brink (<45 s) 19, both 0, neither 3
+rest: fast climb 0 of 74, short brink 30
+ko finisher why under300: {"knockback":2,"launch":11,"beam_clash":4,"barrage":4,"blast":1} by winner: {"PROTAGONIST":11,"RIVAL":11} rest by winner: {"RIVAL":32,"PROTAGONIST":42}
+under 300 list (seed arm T climb brink share):
+  1007 default T 224 climb 201 brink 23 share 52% winner PROTAGONIST (never on brink)
+  4010 swap T 236 climb 217 brink 19 share 52% winner RIVAL (never on brink)
+  3006 swap T 239 climb 204 brink 35 share 55% winner PROTAGONIST (never on brink)
+  1008 default T 239 climb 222 brink 17 share 49% winner RIVAL
+  3010 swap T 243 climb 206 brink 38 share 51% winner RIVAL
+  2008 swap T 249 climb 227 brink 22 share 52% winner RIVAL (never on brink)
+  3003 default T 251 climb 235 brink 17 share 51% winner PROTAGONIST (never on brink)
+  3012 swap T 256 climb 212 brink 44 share 52% winner RIVAL (never on brink)
+  4002 default T 262 climb 238 brink 24 share 52% winner PROTAGONIST
+  2010 swap T 269 climb 239 brink 29 share 52% winner RIVAL (never on brink)
+  2004 default T 269 climb 226 brink 43 share 53% winner RIVAL
+  2003 default T 269 climb 245 brink 25 share 53% winner RIVAL
+  4011 swap T 273 climb 210 brink 63 share 51% winner PROTAGONIST
+  2012 swap T 273 climb 215 brink 58 share 52% winner PROTAGONIST (never on brink)
+  1006 swap T 278 climb 254 brink 24 share 52% winner PROTAGONIST
+  1012 default T 281 climb 254 brink 27 share 53% winner PROTAGONIST
+  2005 default T 282 climb 239 brink 43 share 53% winner RIVAL (never on brink)
+  1010 swap T 285 climb 211 brink 74 share 53% winner RIVAL
+  3008 default T 289 climb 257 brink 32 share 52% winner PROTAGONIST
+  1008 swap T 290 climb 266 brink 24 share 53% winner RIVAL (never on brink)
+  4003 swap T 293 climb 260 brink 33 share 53% winner PROTAGONIST (never on brink)
+  4006 default T 300 climb 275 brink 24 share 49% winner PROTAGONIST (never on brink)
+shortfall: T median under300 269 vs rest 367 = 98 s; climb 231 vs 309 = 78 s; brink 28 vs 49 = 21 s
+winner never on brink: under300 12/22 (T med 262, brink med 27, climb med 231); winner also on brink 10 (T med 271, brink 29)
+rest: winner never on brink 11/74 (T med 343, brink med 25, climb med 291)
