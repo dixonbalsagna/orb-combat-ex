@@ -1,0 +1,5 @@
+#!/bin/sh
+NS="${1:?}"; LANE="${2:?}"; TR="${3:?}"; W="$NS/w7"
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+sh "$W/wave.sh" "$NS" "$LANE" "$TR:medium:default" "$TR:medium:swap" "$TR:hard:default" "$TR:hard:swap"
+echo "lane $LANE done"

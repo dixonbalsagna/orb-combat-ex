@@ -1,0 +1,10 @@
+// sw.mjs <tree>: QA's six wave-read switches on, with tools/trial-switches.mjs's own applyRows (scratch).
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+const root = process.argv[2];
+const m = await import(pathToFileURL(root + '/tools/trial-switches.mjs').href);
+const { rows } = m.loadList(readFileSync(root + '/tools/trial-switches.json', 'utf8'));
+const want = ['landmark_swing', 'beam_trial', 'grab_charge', 'ballistic_shots', 'flee_rules', 'beam_segments'];
+const chosen = rows.filter((r) => want.includes(r.id));
+if (chosen.length !== want.length) { console.error('rows found: ' + chosen.map((r) => r.id)); process.exit(1); }
+for (const l of m.applyRows(root, chosen)) console.log(l);

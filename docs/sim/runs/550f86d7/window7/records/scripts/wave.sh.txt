@@ -1,0 +1,13 @@
+#!/bin/sh
+# wave.sh <scratchpad> <lane> <tree:level:seating>...: QA's wave_read.gd, 12 matches from seed 1001 each. The tree's own godot-run.sh, a NEW data folder per run.
+set -u
+NS="${1:?}"; LANE="${2:?}"; shift 2; W="$NS/w7"
+for spec in "$@"; do
+  TR=${spec%%:*}; rest=${spec#*:}; LV=${rest%%:*}; ARM=${rest#*:}
+  sh "$W/imp.sh" "$W" "$TR"
+  cd "$W/$TR" || exit 1
+  case "$(pwd -P)" in */scratchpad/w7/*) ;; *) echo refusing; exit 1 ;; esac
+  d="$W/data/wave_${TR}_${LV}_$ARM"; [ -e "$d" ] && { echo "exists $d"; continue; }
+  s=$(date +%s); ORB_RUN_DATA="$d" timeout 5400 bash tools/godot-run.sh --headless --path . --script res://qa/godot/wave_read.gd -- 12 1001 --level=$LV --arm=$ARM > "$W/out/wave_${TR}_${LV}_$ARM.txt" 2>&1
+  echo "lane $LANE $TR $LV $ARM: exit $? in $(( $(date +%s) - s )) s; matches $(grep -c '^WAVE {' "$W/out/wave_${TR}_${LV}_$ARM.txt"); errors $(grep -c 'SCRIPT ERROR' "$W/out/wave_${TR}_${LV}_$ARM.txt")"
+done

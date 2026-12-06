@@ -1,0 +1,6 @@
+import boff: exit 0
+lane X boff medium default: exit 0 in 357 s; matches 12; errors 0
+lane X boff medium swap: exit 0 in 388 s; matches 12; errors 0
+lane X boff hard default: exit 0 in 451 s; matches 12; errors 0
+lane X boff hard swap: exit 0 in 443 s; matches 12; errors 0
+lane X done

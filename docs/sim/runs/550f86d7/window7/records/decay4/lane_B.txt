@@ -1,0 +1,12 @@
+import att_p1: exit 0
+att_p1 golden: exit 0 in 291 s; errors 0; sha256 2d3a2e23b910459e
+import att_p2: exit 0
+att_p2 golden: exit 0 in 286 s; errors 0; sha256 553e05e91447ad63
+import off: exit 0
+lane B off medium default: exit 0 in 334 s; matches 12; errors 0
+lane B off medium swap: exit 0 in 360 s; matches 12; errors 0
+import on: exit 0
+lane B on medium default: exit 0 in 386 s; matches 12; errors 0
+lane B on medium swap: exit 0 in 395 s; matches 12; errors 0
+lane B off hard default: exit 0 in 435 s; matches 12; errors 0
+lane B off hard swap: exit 0 in 454 s; matches 12; errors 0

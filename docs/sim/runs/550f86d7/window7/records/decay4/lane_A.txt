@@ -1,0 +1,26 @@
+main's golden: sha256 2d3a2e23b910459e969f80c01801d4282a191ee9d045f258f1df1662a18469d1
+import cert: exit 0
+golden cold: exit 0 in 291 s; errors 0; wrote res://sim/core/test/golden.json: 60 constants, 8 rng streams, 6 tick-0 states, 9 matches (166856 ticks), 2 replays in 280.0 s
+golden warm: exit 0 in 284 s
+  cold then warm: ONE file, sha256 553e05e91447ad63acd614c276fd960786c5eec2511e10515a6434a0c50091ce
+mood: MOVES
+fightHash: MOVES
+introComposed: MOVES
+matches[0] default seed 1 {"world": "arena"}: MOVES (first checkpoint 3 (tick 360) differs in state; light moves; final moves)
+matches[1] swap seed 1 (the planet): MOVES (first checkpoint 3 (tick 360) differs in state; light moves; final moves)
+matches[2] mirror-villain seed 1 (the planet): MOVES (first checkpoint 3 (tick 360) differs in state; light moves; final moves)
+matches[3] mirror-hero seed 1 (the planet): MOVES (first checkpoint 3 (tick 360) differs in state; light moves; final moves)
+matches[4] default-flip seed 2 (the planet): MOVES (first checkpoint 1 (tick 120) differs in state; light moves; final moves)
+matches[5] swap-flip seed 2 (the planet): MOVES (first checkpoint 1 (tick 120) differs in state; light moves; final moves)
+matches[6] mirror-villain-flip seed 2 (the planet): MOVES (first checkpoint 1 (tick 120) differs in state; light moves; final moves)
+matches[7] mirror-hero-flip seed 2 (the planet): MOVES (first checkpoint 1 (tick 120) differs in state; light moves; final moves)
+matches[8] default seed 11 {"world": "arena"}: MOVES (first checkpoint 1 (tick 120) differs in state; light moves; final moves)
+replays[0] seed 11: MOVES (first checkpoint 1 (tick 120) differs in state)
+replays[1] seed 12: MOVES (first checkpoint 1 (tick 120) differs in state; light moves; final moves)
+planet slices: unchanged
+planet tick-0 states: unchanged
+planet match seed 4: MOVES (first checkpoint 4 (tick 480) differs in state; light moves; final moves)
+parity: exit 0 in 1014 s; ok rows 89, FAIL 0; golden check passed
+render15: 15 of 15 exit 0
+certG done
+  WORLD FAIL: craters_check

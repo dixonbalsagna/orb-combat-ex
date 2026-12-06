@@ -1,0 +1,19 @@
+#!/bin/sh
+# tq.sh <scratchpad> <wait log> <wait line> <lane> [golden] <tree:level:seating>...: after a lane of mine ends (so I stay at three Godot jobs), the Tense 1600 read:
+# optionally golden once on tcert (compared to the byte with main's), then QA's wave_read.gd runs. Below normal, NEW data folders.
+set -u
+NS="${1:?}"; WL="${2:?}"; WT="${3:?}"; LANE="${4:?}"; shift 4; W="$NS/w7"
+until grep -q "$WT" "$WL" 2>/dev/null; do sleep 30; done
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+if [ "${1:-}" = golden ]; then shift
+  O="$W/tout"; mkdir -p "$O"; sh "$W/imp.sh" "$W" tcert
+  cd "$W/tcert" || exit 1
+  case "$(pwd -P)" in */scratchpad/w7/tcert) ;; *) echo refusing; exit 1 ;; esac
+  cp sim/core/test/golden.json "$O/golden_main.json"
+  s=$(date +%s); ORB_RUN_DATA="$W/data/tcert_gold" timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden.txt" 2>&1; echo "tense 1600 golden: exit $? in $(( $(date +%s) - s )) s; errors $(grep -c 'SCRIPT ERROR' "$O/golden.txt")"
+  cp sim/core/test/golden.json "$O/golden_t16.json"
+  if cmp -s "$O/golden_main.json" "$O/golden_t16.json"; then echo "  tense 1600 golden: the SAME as main's"; else echo "  tense 1600 golden: MOVES, sha256 $(sha256sum < "$O/golden_t16.json" | cut -c1-16)"; python -I "$NS/kick/golden_moves.py" "$O/golden_main.json" "$O/golden_t16.json" > "$O/moves.txt"; grep -v unchanged "$O/moves.txt" | cut -c1-160; fi
+  cp "$O/golden_main.json" sim/core/test/golden.json
+fi
+sh "$W/wave.sh" "$NS" "$LANE" "$@"
+echo "lane $LANE done"

@@ -1,0 +1,6 @@
+import bcert: exit 0
+golden: exit 0 in 302 s; errors 0; wrote res://sim/core/test/golden.json: 60 constants, 8 rng streams, 6 tick-0 states, 9 matches (166856 ticks), 2 replays in 290.8 s
+  golden: the SAME file as main's, sha256 2d3a2e23b910459e969f80c01801d4282a191ee9d045f258f1df1662a18469d1
+parity: exit 0 in 1061 s; ok rows 89, FAIL 0; golden check passed
+craters_check: exit 0 in 30 s; gate: bash --script res://sim/world/tools/craters_check.gd: the verdict line reports no failures
+b1 done

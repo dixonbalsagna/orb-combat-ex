@@ -1,0 +1,18 @@
+#!/bin/sh
+# b1.sh <scratchpad>: window 7 as re-cut (main + medium-brink + Encounter's w7-brink-note): golden once, compared to the byte with main's, then parity (main's golden in place) and World's craters_check.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?}"; W="$NS/w7"; O="$W/bout"; DD="$W/data"; mkdir -p "$O"
+cd "$W/bcert" || exit 1
+case "$(pwd -P)" in */scratchpad/w7/bcert) ;; *) echo refusing; exit 1 ;; esac
+cp sim/core/test/golden.json "$O/golden_main.json"
+sh "$W/imp.sh" "$W" bcert
+s=$(date +%s); ORB_RUN_DATA="$DD/bcert_gold" timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$O/golden.txt" 2>&1; echo "golden: exit $? in $(( $(date +%s) - s )) s; errors $(grep -c 'SCRIPT ERROR' "$O/golden.txt"); $(grep 'wrote res://' "$O/golden.txt" | cut -c1-170)"
+cp sim/core/test/golden.json "$O/golden_w7b.json"
+if cmp -s "$O/golden_main.json" "$O/golden_w7b.json"; then echo "  golden: the SAME file as main's, sha256 $(sha256sum < "$O/golden_w7b.json" | cut -c1-64)"; else echo "  golden: DIFFERS from main's"; python -I "$NS/kick/golden_moves.py" "$O/golden_main.json" "$O/golden_w7b.json" | grep -v unchanged | head -12; fi
+cp "$O/golden_main.json" sim/core/test/golden.json
+s=$(date +%s); ORB_RUN_DATA="$DD/bcert_parity" node tools/gate.mjs -- bash tools/godot-run.sh --path . --script res://sim/core/tools/parity.gd > "$O/parity.txt" 2>&1
+echo "parity: exit $? in $(( $(date +%s) - s )) s; ok rows $(grep -c '^ok' "$O/parity.txt"), FAIL $(grep -c '^FAIL' "$O/parity.txt"); $(grep 'golden check' "$O/parity.txt" | tail -1 | cut -c1-120)"
+s=$(date +%s); ORB_RUN_DATA="$DD/bcert_craters" timeout 2400 node tools/gate.mjs --verdict -- bash tools/godot-run.sh --headless --path . --script res://sim/world/tools/craters_check.gd > "$O/craters_check.txt" 2>&1
+echo "craters_check: exit $? in $(( $(date +%s) - s )) s; $(grep 'verdict line' "$O/craters_check.txt" | cut -c1-140)"
+echo "b1 done"

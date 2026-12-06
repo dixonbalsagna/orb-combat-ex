@@ -1,0 +1,14 @@
+ok   the four spellings are counted in shipped files
+ok   tests, tools, probes, checks and files outside the roots are not counted
+ok   the honest form (a loop over the list, fighters[10]) is not counted
+ok   the same count passes
+ok   one more fails and names the file
+ok   an honest fix (fewer) passes and says what shrank
+ok   moving a reference to a new file is free while the total does not rise
+ok   --write makes a baseline
+ok   a check against it passes
+ok   a rise exits 1 and says which file grew
+ok   --write refuses to raise the baseline
+ok   --write lowers it after a fix
+ok   an unknown option exits 2
+ratchet self-test ok

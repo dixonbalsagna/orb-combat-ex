@@ -1,0 +1,9 @@
+#!/bin/sh
+# att.sh <scratchpad> <tree>: an attribution tree (main + one piece), imported, then golden.gd once; the golden lands in w7/gold/golden_<tree>.json.
+set -u
+NS="${1:?}"; T="${2:?}"; W="$NS/w7"
+sh "$W/imp.sh" "$W" "$T"
+cd "$W/$T" || exit 1
+s=$(date +%s); ORB_RUN_DATA="$W/data/gold_$T" timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$W/out/gold_$T.txt" 2>&1
+echo "$T golden: exit $? in $(( $(date +%s) - s )) s; errors $(grep -c 'SCRIPT ERROR' "$W/out/gold_$T.txt"); sha256 $(sha256sum < sim/core/test/golden.json | cut -c1-16)"
+cp sim/core/test/golden.json "$W/gold/golden_$T.json"

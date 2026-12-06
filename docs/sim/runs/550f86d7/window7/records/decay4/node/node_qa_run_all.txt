@@ -1,0 +1,129 @@
+Meridian regression suite   node v24.19.0   2026-12-06
+== tables
+  ok    world size and biome table match the prototype
+  ok    stance names match the prototype
+  ok    the roster is KAI (hero, P1) and VORR (villain, P2) at 1600 hp
+  ok    no fighter has gold or yellow hair (Legal RL-014)
+  ok    the feed parser recognises every director event it is meant to  ({"attacks":812,"launches":140,"beams":156,"biomes":156,"parries":50,"chains":180,"hides":28,"tiers":199,"ko":40})
+tables: 5 passed, 0 failed
+
+== determinism
+  ok    same seed twice in one process gives identical records  (8 seeds)
+  ok    a match does not depend on the ones played before it (newMatch resets all carry-over state)  (12 seeds)
+  ok    different seeds give different matches  (30 distinct)
+  ok    adjacent seeds 2k and 2k+1 are not merged (old clock seeding forced the low bit)
+  ok    the game reports the seed it was given
+  ok    unseeded newMatch() is the same code path as newMatch(clockSeed)  (3 clock values)
+  ok    every arm is deterministic
+  ok    golden hashes match (simulation behaviour unchanged)  (11 matches)
+determinism: 8 passed, 0 failed
+
+== seam
+  ok    fly east across the seam  (1 crossing, camera max step 299.4)
+  ok    fly west across the seam  (1 crossing, camera max step 299.4)
+  ok    dash east across the seam while climbing  (1 crossing, camera max step 294.4)
+  ok    dash west across the seam while diving  (1 crossing, camera max step 294.4)
+  ok    launched fighter crosses the seam eastward  (1 crossing)
+  ok    launched fighter crosses the seam westward  (1 crossing)
+  ok    terrain is continuous across the seam  (seam step 0.22, worst nearby 0.54)
+  ok    a crater straddling the seam is symmetric about it  (centre depth 26.0)
+  ok    AI vs AI matches started astride the seam stay finite and continuous  (24 matches, 266 crossings, max step 135 units)
+seam: 9 passed, 0 failed
+
+== soak
+  ok    1000 matches, arm default, seeds 1..1000  (P1 41%, avg 58s, 0 timeouts, 771 crossed the seam)
+  ok    100 matches, arm swap, seeds 20001..20100  (P1 51%, avg 57s, 0 timeouts, 69 crossed the seam)
+  ok    100 matches, arm mirror-villain, seeds 30001..30100  (P1 53%, avg 47s, 0 timeouts, 37 crossed the seam)
+  ok    100 matches, arm mirror-hero, seeds 40001..40100  (P1 48%, avg 56s, 0 timeouts, 90 crossed the seam)
+soak: 4 passed, 0 failed
+
+== diff
+  ok    compareMetrics: equal values give z = 0
+  ok    compareMetrics: z uses both standard errors
+  ok    compareMetrics: metrics that appear or vanish are flagged, and exact changes with no spread are infinite
+  ok    a run bit-identical to the baseline compares nothing and exits 0
+  ok    an unchanged simulation, re-run on the first 100 seeds of each arm, raises no strict flag  (0 MOVED and 4 moved of 120)
+  ok    a real balance change (VORR damage x1.5) is flagged, including the win rate, and --fail exits 1
+  ok    a change that only reshuffles random numbers (one extra draw per spark) raises no strict flag
+  ok    a baseline without per-metric data is refused with instructions
+diff: 8 passed, 0 failed
+
+== known-bugs
+  ok    the instrumented scratch copy plays out bit-for-bit like the real prototype
+  ok    KB-001 present: a signature vs an ESCAPE defender hits LESS often as the attacker out-tiers it  (attacker leads by 3: 36.4% hit, trails by 3: 65.8%)
+  ok    KB-002 present: the 1.35x damage against a charging defender never applies  (defender is "locked" when hit; light 36.4 = 26 x 1.4, signature 230, no x1.35)
+  ok    KB-003 present: a parried exchange still opens a chain window; the chain costs ki, shows a banner and deals nothing  (seed 1: parried, then "2 HIT CHAIN", -6.0 ki, 0 damage, feed "CHAIN x2 ended")
+  ok    KB-004 present: the chain strike after GUARD HOLDS ignores the guard  (seed 1: guarded hits 9.88 each, chain strike 73.92 (x7.5, no x0.38))
+  ok    KB-005 present: a dodged signature teleports the defender up 300 units and leaves it frozen for about 0.9 s  (seed 4: +300 units in one step at 0.82 s, then motionless for 0.87 s (52 steps))
+  ok    KB-006 present: a rush flies through mountains and through standing buildings  (mountains: 25 of 36 steps up to 547 units inside the ground; city: 25 of 38 steps inside towers, up to 473 units deep)
+  ok    qa/known-bugs.md and these checks list the same bugs  (KB-001 confirmed, KB-002 confirmed, KB-003 confirmed, KB-004 confirmed, KB-005 confirmed, KB-006 confirmed)
+known-bugs: 8 passed, 0 failed
+
+== selftest
+  ok    known-bugs check KB-001 notices when the bug is fixed  (reports "appears fixed")
+  ok    known-bugs check KB-002 notices when the bug is fixed  (reports "appears fixed")
+  ok    known-bugs check KB-003 notices when the bug is fixed  (reports "appears fixed")
+  ok    known-bugs check KB-004 notices when the bug is fixed  (reports "appears fixed")
+  ok    known-bugs check KB-005 notices when the bug is fixed  (reports "appears fixed")
+  ok    known-bugs check KB-006 notices when the bug is fixed  (reports "appears fixed")
+  ok    seam tests catch: shortest-arc distance without wrap  (failed as it should)
+  ok    seam tests catch: position wrap lets negative x through  (failed as it should)
+  ok    determinism tests catch: RNG seeded from the clock even when a seed is given  (failed as it should)
+  ok    determinism tests catch: Math.random in the sim  (failed as it should)
+  ok    determinism tests catch: newMatch forgets to reset the launch history  (failed as it should)
+  ok    soak tests catch: NaN in fighter power  (failed as it should)
+  ok    soak tests catch: casualties can exceed the population  (failed as it should)
+  ok    soak tests catch: buildings heal when hit hard  (failed as it should)
+  ok    the unmutated prototype passes the same tests (control)
+selftest: 15 passed, 0 failed
+
+== godot qa selftest
+  ok    every slice-dependent skeleton is PENDING on records with no wounds or hazard events
+  ok    W2 passes when a KO follows brink_enter then finisher_start, and fails when there is no finisher
+  ok    W4 fails when a region is rallied twice, and when survival stays above 0 after a third rally
+  ok    H1 fails on a hazard-caused break; H2 fails on a tier-1 hazard casualty; H3 fails on 4 fronts in frame
+  ok    W3 stays PENDING until finisher_start exists; W5 reports INFO from S1 events and bands once S2 lands
+  ok    C1 and C2 stay PENDING until an evacuation event exists, then fail on an over-budget window and an over-ceiling match
+  ok    lock-break rows: one 2.5 s break passes, a 5 s break and a repeat inside 6 s fail; hazard_telegraph alone does not switch on the hazard tests
+  ok    Stage C: 22 script tests and 6 batch checks exist, PENDING without press_ack; with the event but no script file they stay PENDING
+  ok    mood and style rows: PENDING without M1 events; with them the act, band and label maths give PASS on a good match and FAIL on a bad one
+  ok    a test with events present but no body stays PENDING, never PASS
+  ok    the band evaluator marks the Protagonist below 45% as FAIL and 50% as PASS, and lists structures by row once rows exist
+  ok    landing rows: the 19 bands judge slide, slam, caught, water, brunt; the 20 rows (bounce class, lips, bounces, tumbles) stay PENDING until the bounce, land, left_ground or tumble_end events exist, then judge
+  ok    journey_end rows (second landing ruling): halted, wall, slam, caught, bounced launches, bounces per journey, seen flights, capped and long journeys judge good and bad mixes
+  ok    exchange endings: the launch share is judged against 25 to 35%; the knock-back share is retired (reported only), continue stays PENDING until exchange_end events give it, then judges 40 to 50; the separating share waits for C2b
+  ok    flight strike outcomes: the zip bands at Medium and Hard, Easy reported; PENDING with no flight strike; no brawl without a catch; the zip rows are gone
+  ok    flight strikes are read by their own table: price, tell and reach by button and path, travel, cut off, exits
+  ok    structure rows: buildings a minute by tier at 5 to 25 and 15 to 50, and the share of the places reached at tiers 1 and 2 at most 15%
+  ok    mood.brinkAct4: the act at the first brink's tick is 4 in every match (the same tick counts), and one brink before act 4 fails it
+  ok    5b.propSmash: PENDING while PROP SMASH is never offered; counted as Encounter counts it (the plan names it with a trailing space, KNOCK BACK and STAY do not count); 5 to 30% of offers passes
+  ok    swing rows: PENDING without swing events; a good set passes the share, counts, variety and nudge rows; one cause, a toll that raises the count and a nudge over its limits fail them
+  ok    double hit rows: PENDING without double hits; a good set judges 0.5 to 2 a match, 40 to 70% of matches, at most 4, both hit; a bad set fails the hard tests
+  ok    C1 rows: PENDING on a build with no C1; a good set passes the centre, the walk-outs and the drop; a bad set fails the hard tests
+  ok    second-pass rows: dead stick and the held stick against the AI; perfect blocks by strength, energy share and wind-ups read from cues, PENDING without them
+  ok    three-strength and playtest rows: flurries, route, giving ground, energy, burst, the double hit presser; PENDING on a build without the cues, hard tests fail on a bad set
+  ok    perfect blocks a minute: easy 0.5 to 2.5, hard 2 to 6.5, and the order hard 1.5 x medium, medium 1.2 x easy
+  ok    crossing rows: bodies into buildings 4 to 8, wall slams 1 to 3, the depth rows PENDING while depth is off
+  ok    eleventh-round rows: the newcomer inside 60 s (75% at medium), the return reported, charged blows perfect-blocked 2 to 5% at medium, the answers rise by level, no reaction to a release and no stale mark; the beam struggle PENDING; an invalid job is not a measurement
+  ok    2026-10-17 rows: the building and landing bands (4 to 15, halted of ground endings, long launches off buildings, lip 0.4), the full launches (route 4 to 12, on him 4 to 10, AI v AI 6 to 12), the design list as data
+  ok    2026-10-22 rulings: the spammer answered 50 to 80% and the string launcher 20 to 50% (1b), guard and grab at the brink in 30 to 70% of matches with 1.5 times the damage of guard only (2026-10-23), the clinch median 35 to 60, max 60, time-outs under 30%, throws 2 to 5 (1c), the route bands under launch anywhere (5e)
+  ok    recoil flips: 2 to 6 a minute from the recoil cue, counter-rushes reported, PENDING on a build without the cue
+  ok    the chase and the wall kick: chases a match 1 to 4 and at least 60% catch; wall kicks 1 to 4; PENDING without the cues
+  ok    item 19 split rows: a first launcher thrown inside 60 s and one landed inside 120 s, 75% each; PENDING without thrown times; the masher answer row (item 21) reads the perfect-block share
+  ok    L17: the lit-B newcomer wins 10 to 50% against medium and 50 to 95% against easy
+  ok    the rally rows (rulings-2026-10-23d section 7): dazes 2-8, rallies 3-10, links median 2-4, repeats at most 25%, auto-tech at most 20%, turns 15-40%, time at most 25%; PENDING without the cues; the full launches count a rally once
+  ok    the autopsy (QA_AUTOPSY=1, field "at"): damage by source, launch spacing, KOs near an anywhere action, the HP at the first one; matches without the field are skipped
+  ok    the campaign rows (campaign.md section 7): PENDING without a record; episode 40-50 min, places 322-806, turns 40-60%, rescues 30-60%, rematches 50-75%, no repeated template in an episode and at most 3 in an arc
+godot qa selftest: 36 passed, 0 failed
+
+summary
+  PASS  tables         0.6s 
+  PASS  determinism    1.8s 
+  PASS  seam           0.6s 
+  PASS  soak           18.1s 
+  PASS  diff           10.7s 
+  PASS  known-bugs     0.5s 
+  PASS  selftest       7.5s 
+  PASS  godot-selftest 0.2s 
+
+all 8 test files passed

@@ -1,0 +1,38 @@
+== godot qa selftest
+  ok    every slice-dependent skeleton is PENDING on records with no wounds or hazard events
+  ok    W2 passes when a KO follows brink_enter then finisher_start, and fails when there is no finisher
+  ok    W4 fails when a region is rallied twice, and when survival stays above 0 after a third rally
+  ok    H1 fails on a hazard-caused break; H2 fails on a tier-1 hazard casualty; H3 fails on 4 fronts in frame
+  ok    W3 stays PENDING until finisher_start exists; W5 reports INFO from S1 events and bands once S2 lands
+  ok    C1 and C2 stay PENDING until an evacuation event exists, then fail on an over-budget window and an over-ceiling match
+  ok    lock-break rows: one 2.5 s break passes, a 5 s break and a repeat inside 6 s fail; hazard_telegraph alone does not switch on the hazard tests
+  ok    Stage C: 22 script tests and 6 batch checks exist, PENDING without press_ack; with the event but no script file they stay PENDING
+  ok    mood and style rows: PENDING without M1 events; with them the act, band and label maths give PASS on a good match and FAIL on a bad one
+  ok    a test with events present but no body stays PENDING, never PASS
+  ok    the band evaluator marks the Protagonist below 45% as FAIL and 50% as PASS, and lists structures by row once rows exist
+  ok    landing rows: the 19 bands judge slide, slam, caught, water, brunt; the 20 rows (bounce class, lips, bounces, tumbles) stay PENDING until the bounce, land, left_ground or tumble_end events exist, then judge
+  ok    journey_end rows (second landing ruling): halted, wall, slam, caught, bounced launches, bounces per journey, seen flights, capped and long journeys judge good and bad mixes
+  ok    exchange endings: the launch share is judged against 25 to 35%; the knock-back share is retired (reported only), continue stays PENDING until exchange_end events give it, then judges 40 to 50; the separating share waits for C2b
+  ok    flight strike outcomes: the zip bands at Medium and Hard, Easy reported; PENDING with no flight strike; no brawl without a catch; the zip rows are gone
+  ok    flight strikes are read by their own table: price, tell and reach by button and path, travel, cut off, exits
+  ok    structure rows: buildings a minute by tier at 5 to 25 and 15 to 50, and the share of the places reached at tiers 1 and 2 at most 15%
+  ok    mood.brinkAct4: the act at the first brink's tick is 4 in every match (the same tick counts), and one brink before act 4 fails it
+  ok    5b.propSmash: PENDING while PROP SMASH is never offered; counted as Encounter counts it (the plan names it with a trailing space, KNOCK BACK and STAY do not count); 5 to 30% of offers passes
+  ok    swing rows: PENDING without swing events; a good set passes the share, counts, variety and nudge rows; one cause, a toll that raises the count and a nudge over its limits fail them
+  ok    double hit rows: PENDING without double hits; a good set judges 0.5 to 2 a match, 40 to 70% of matches, at most 4, both hit; a bad set fails the hard tests
+  ok    C1 rows: PENDING on a build with no C1; a good set passes the centre, the walk-outs and the drop; a bad set fails the hard tests
+  ok    second-pass rows: dead stick and the held stick against the AI; perfect blocks by strength, energy share and wind-ups read from cues, PENDING without them
+  ok    three-strength and playtest rows: flurries, route, giving ground, energy, burst, the double hit presser; PENDING on a build without the cues, hard tests fail on a bad set
+  ok    perfect blocks a minute: easy 0.5 to 2.5, hard 2 to 6.5, and the order hard 1.5 x medium, medium 1.2 x easy
+  ok    crossing rows: bodies into buildings 4 to 8, wall slams 1 to 3, the depth rows PENDING while depth is off
+  ok    eleventh-round rows: the newcomer inside 60 s (75% at medium), the return reported, charged blows perfect-blocked 2 to 5% at medium, the answers rise by level, no reaction to a release and no stale mark; the beam struggle PENDING; an invalid job is not a measurement
+  ok    2026-10-17 rows: the building and landing bands (4 to 15, halted of ground endings, long launches off buildings, lip 0.4), the full launches (route 4 to 12, on him 4 to 10, AI v AI 6 to 12), the design list as data
+  ok    2026-10-22 rulings: the spammer answered 50 to 80% and the string launcher 20 to 50% (1b), guard and grab at the brink in 30 to 70% of matches with 1.5 times the damage of guard only (2026-10-23), the clinch median 35 to 60, max 60, time-outs under 30%, throws 2 to 5 (1c), the route bands under launch anywhere (5e)
+  ok    recoil flips: 2 to 6 a minute from the recoil cue, counter-rushes reported, PENDING on a build without the cue
+  ok    the chase and the wall kick: chases a match 1 to 4 and at least 60% catch; wall kicks 1 to 4; PENDING without the cues
+  ok    item 19 split rows: a first launcher thrown inside 60 s and one landed inside 120 s, 75% each; PENDING without thrown times; the masher answer row (item 21) reads the perfect-block share
+  ok    L17: the lit-B newcomer wins 10 to 50% against medium and 50 to 95% against easy
+  ok    the rally rows (rulings-2026-10-23d section 7): dazes 2-8, rallies 3-10, links median 2-4, repeats at most 25%, auto-tech at most 20%, turns 15-40%, time at most 25%; PENDING without the cues; the full launches count a rally once
+  ok    the autopsy (QA_AUTOPSY=1, field "at"): damage by source, launch spacing, KOs near an anywhere action, the HP at the first one; matches without the field are skipped
+  ok    the campaign rows (campaign.md section 7): PENDING without a record; episode 40-50 min, places 322-806, turns 40-60%, rescues 30-60%, rematches 50-75%, no repeated template in an episode and at most 3 in an arc
+godot qa selftest: 36 passed, 0 failed

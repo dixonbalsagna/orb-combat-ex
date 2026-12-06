@@ -1,0 +1,6 @@
+import bon: exit 0
+lane Y bon medium default: exit 0 in 415 s; matches 12; errors 0
+lane Y bon medium swap: exit 0 in 410 s; matches 12; errors 0
+lane Y bon hard default: exit 0 in 563 s; matches 12; errors 0
+lane Y bon hard swap: exit 0 in 609 s; matches 12; errors 0
+lane Y done

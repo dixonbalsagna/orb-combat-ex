@@ -1,0 +1,26 @@
+// len7.js <dir>[=<label>[=<tree map>]]...: the in-window table QA's way (qa/wave-read.js: q(a, p) = sorted[floor(p n)]; the mood shares as wave-read.js's MOOD row),
+// from wave_read.gd's WAVE lines. Files wave_<tree>_<level>_<seating>.txt; tree names off*/eoff = switches off, on*/eon = switches on.
+const fs = require('fs'), path = require('path');
+const q = (a, p) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.floor(p * b.length))] : NaN; };
+const rows = [];
+for (const spec of process.argv.slice(2)) {
+  const [dir, label, only, lvs] = spec.split('=');
+  const cells = {};
+  for (const f of fs.readdirSync(dir).filter((f) => /^wave_.*\.txt$/.test(f))) {
+    const [, tr, lv] = f.replace('.txt', '').split('_');
+    if (only && !only.split(',').includes(tr)) continue; if (lvs && !lvs.split(',').includes(lv)) continue;
+    const arm = /off/.test(tr) ? 'off' : 'on';
+    for (const line of fs.readFileSync(path.join(dir, f), 'utf8').split('\n')) {
+      if (line.startsWith('WAVE {')) { const r = JSON.parse(line.slice(5)); const k = `${lv} ${arm}`; (cells[k] = cells[k] || []).push(r); }
+      if (line.startsWith('WAVE_RUN ')) { const w = JSON.parse(line.slice(9)); if (!w.done || w.done !== w.n) console.log(`!! ${f}: done ${w.done} of ${w.n}`); }
+    }
+  }
+  for (const k of ['easy off', 'easy on', 'medium off', 'medium on', 'hard off', 'hard on']) {
+    const ms = cells[k]; if (!ms) continue; const T = ms.map((m) => m.T);
+    const mr = ms.filter((m) => m.mood && m.mood.reduce((a, b) => a + b, 0) > 0); const t = [0, 1, 2].map((i) => mr.reduce((a, m) => a + m.mood[i], 0)); const all = t[0] + t[1] + t[2];
+    rows.push(`| ${label} | ${k} | ${ms.length} | ${q(T, 0.5).toFixed(0)} | ${q(T, 0.1).toFixed(0)} | ${q(T, 0.9).toFixed(0)} | ${ms.filter((m) => m.timeCap).length} | ${all ? t.map((x) => (100 * x / all).toFixed(1)).join(' / ') : '-'} |`);
+  }
+}
+console.log('| tree | cell | n | median s | p10 s | p90 s | time cap | mood calm / tense / frenzied % |');
+console.log('| :-- | :-- | --: | --: | --: | --: | --: | :-- |');
+for (const r of rows) console.log(r);

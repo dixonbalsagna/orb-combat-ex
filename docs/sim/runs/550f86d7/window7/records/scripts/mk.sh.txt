@@ -1,0 +1,8 @@
+#!/bin/sh
+# mk.sh <w7 dir> <name> <tag> [on]: an export of the scratch tree's tag into <w7>/<name>; "on" turns QA's six wave-read switches on (sw.mjs).
+set -u
+W="${1:?}"; N="${2:?}"; TAG="${3:?}"; T="$W/$N"
+[ -e "$T" ] && { echo "exists $T"; exit 1; }
+mkdir -p "$T" && (cd "$W/t" && git -c core.autocrlf=false archive "$TAG" | tar -x -C "$T") || exit 1
+if [ "${4:-}" = on ]; then node "$W/sw.mjs" "$T" | sed "s/^/  $N: /"; fi
+echo "$N: $TAG $( [ "${4:-}" = on ] && echo '+ switches on')"

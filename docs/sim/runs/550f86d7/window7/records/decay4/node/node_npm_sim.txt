@@ -1,0 +1,74 @@
+
+> test
+> node core/tools/run-all.js
+
+note: Godot not found at <the Godot exe> (set GODOT to run the GDScript parity stage)
+Meridian sim suite   node v24.19.0
+
+== unit: --test
+✔ the sim state has no cosmetic lane (6.3584ms)
+✔ emitting fx events never changes gameplay (the events can be dropped) (773.241ms)
+✔ a consumer cannot feed back: gameplay is the same with or without one, whatever its seed (620.0324ms)
+✔ every emitted event type is documented and consumed (1909.8717ms)
+✔ the reference consumer is deterministic (235.8593ms)
+✔ AI vs AI: every tick identical to the prototype (2266.729ms)
+✔ keyboard-driven matches: every tick identical to the prototype (937.5146ms)
+✔ golden hashes and QA records (one match per arm) (7169.2133ms)
+✔ negative control: one extra draw in the prototype spark() is caught (19.8933ms)
+✔ the same seed gives the same match, tick by tick, in both lanes (514.5539ms)
+✔ two sims stepped alternately match two sims run alone (no shared state) (343.4986ms)
+✔ a recorded human-vs-AI match replays bit for bit from JSON (36.5315ms)
+✔ a tampered replay is caught by a checkpoint soon after the change (22.8604ms)
+✔ fly east across the seam (12.7585ms)
+✔ fly west across the seam (4.9159ms)
+✔ dash east across the seam while climbing (3.7817ms)
+✔ dash west across the seam while diving (3.1686ms)
+✔ launched fighter crosses the seam eastward (4.5708ms)
+✔ launched fighter crosses the seam westward (2.556ms)
+✔ AI vs AI matches started astride the seam stay finite and continuous (271.388ms)
+✔ rng: next and range reproduce the prototype mulberry32 and R() (19.4647ms)
+✔ wrap: always in [0, W), periodic, idempotent up to rounding (7.3722ms)
+✔ wrap: the exact formula, including its last-bit rounding on in-range values (4.7492ms)
+✔ sdx: in [-HALF, HALF], equals the brute-force shortest arc, antisymmetric except at exactly HALF (13.8757ms)
+✔ shortest arc across the seam at every separation (31.8876ms)
+✔ motion across the seam: every step moves exactly v*DT the short way (1.7697ms)
+✔ terrain is continuous across the seam, and a crater on the seam is symmetric (7.0054ms)
+✔ camera follows the short way across the seam and never jumps (1.344ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10617.6993
+
+== parity: parity.js
+Meridian parity: port vs prototype/index.html   node v24.19.0
+ok    probe: the instrumented prototype matches the plain one (4 matches)
+ok    lockstep: 170 matches, 724062 ticks, every tick identical (gameplay, banner, damage numbers, shake, camera, feed); digest b065b73d22653c12
+ok    keys: 13 matches driven by scripted key events (30371 ticks), every tick identical
+ok    records: QA runMatch records identical for 170 matches
+ok    golden: 11 golden hashes reproduced by the port
+time  probe 0.2s   lockstep 71.0s   keys 3.3s   records 5.6s   golden 0.2s
+
+parity passed
+
+== soak: soak.js 1000
+ok    soak (det math, split fx), port: 1000 matches, 4102551 ticks in 16.7 s  (16.7 ms/match, 245308 ticks/s, 4.1 us/tick incl. QA checks), 0 timeouts
+
+== golden: golden.js --check
+ok    the frozen JS core reproduces its golden record
+
+summary
+  PASS  unit     10.7s 
+  PASS  parity   80.3s 
+  PASS  soak     16.8s 
+  PASS  golden   0.6s 
+
+all 4 stages passed
+npm notice
+npm notice New major version of npm available! 11.17.0 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
