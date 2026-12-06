@@ -10,7 +10,7 @@ extends SceneTree
 ## The emitter's own properties (off, the hash, the drains) are the same on any match, so they run on the --full seeds only (4242: it
 ## fires all three beats); every seed plays the read-checked match (each read holds, the control, the beats fire), the ones the beats
 ## need (GW1b follow-up: 10 matches, not 30; CI's step had grown to 26 minutes).
-##   godot --headless --path . --script res://sim/director/tools/bark_reads_check.gd -- [--seeds=12345,777,31337,4242,2026] [--full=4242] [--ticks=54000]
+##   godot --headless --path . --script res://sim/director/tools/bark_reads_check.gd -- [--seeds=12345,777,31337,4242,2026,3,4,8] [--full=4242] [--ticks=54000]
 ## Last line: "bark_reads_check: passed" or "bark_reads_check: FAILED (n)".
 
 const READS: Array = ["low_health_swing", "exchange_break", "after_chain"]
@@ -155,7 +155,8 @@ func _line(l: Dictionary) -> String:
 
 
 func _initialize() -> void:
-	var seeds: Array = [12345, 777, 31337, 4242, 2026]   # (five: with the launch cone the three beats are rarer, and each must fire in the seeded matches)
+	var seeds: Array = [12345, 777, 31337, 4242, 2026, 3, 4, 8]   # (with the launch cone the three beats are rarer, and each must fire in the seeded matches;
+	# 3, 4 and 8 for exchange_break, which fires about once in five matches: window 6's Medium perfectMul 0.30 took the first five's one firing away)
 	var full: Array = [4242]   # the emitter's own properties, on one seed
 	var ticks: int = 54000
 	for a in OS.get_cmdline_user_args():
