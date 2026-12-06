@@ -132,7 +132,7 @@
       "beamDodge": 0.55,
       "dashOut": 0.6,
       "brinkEscape": 0.8,
-      "brinkHunt": {"press": 2.8, "urge": 4.5, "close": 0.2},
+      "brinkHunt": {"press": 2.6, "urge": 5.0, "close": 0.15},
       "beamWade": 0.5,
       "beamLate": 0.1,
       "buriedBurst": 0.5,
