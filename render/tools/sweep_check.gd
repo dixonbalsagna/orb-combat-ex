@@ -11,7 +11,7 @@ extends SceneTree
 ## 2. the views themselves, with geometry of their own: a building whose parts or figures' spots overlap a pane camera's
 ##    frustum seen from above (its eight corners' hull, every height) must be in that pane's view.
 ## Scenes: the hand-made world with the pair set down beside its tallest tower at tier 3 (the collapse clip's start: the
-## city comes down in view, its people flee and shelter), and gen 2's planet 7 (touch 3) as it plays; AI against AI,
+## city comes down in view, its people flee and shelter), and gen 2's planet 7 (touch 3, on the old opening: planet.json touchClear 0) as it plays; AI against AI,
 ## with the split attached (a second pane's view is swept in its own draw), at 1 and at 4 ticks a frame. Then two
 ## failing controls, which must fail: the sweep cut to its slice alone (PlanetView.ctl_slice_only; check 1 must see
 ## the difference), and with the props' depths narrowed (check 2 must see the buildings the view leaves out).
@@ -29,6 +29,12 @@ var ctl_found: bool = false   # the last control found what it was built to miss
 
 
 func _initialize() -> void:
+	# The old opening (window 8): planet 7 touch 3's rows stand on the ring as it was before planet.json touchClear (World's clear opening puts
+	# the touch-down on a forest shore with no building in view, so check 2 and control B would see nothing). touchClear 0 in memory, and the
+	# made planets forgotten (they are memoised by seed and keep the data they were made with). Each check is its own process: nothing to put back.
+	# World's WorldPin.oldOpening() does the same for its checks; the clear opening has its own check, sim/world/tools/touch_clear_check.gd.
+	WorldPlanet.cfg()["touchClear"] = 0.0
+	WorldPlanet.forget()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ticks="):
 			ticks = int(a.substr(8))

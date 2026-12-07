@@ -6,6 +6,7 @@ extends SceneTree
 ##    row the water shader reads). At least one world keeps some out.
 ## 2. Art's shape: planet 21's krummholz at column 2440 (a dry hollow behind the lake's lip, 5.5 units under its level)
 ##    stood under the sheet. The lip draws no sheet there now, so it stands, on dry land, with the rule on and off.
+##    Planet 21 plays the old opening (planet.json touchClear 0) for this row's ring; the other worlds play the opening as it ships.
 ## 3. nothing else moves: with the rule off (CoverView.ctl_in_water) the same world places the same shapes, in the same
 ##    order at the same places, plus those it kept out. So the control sees shapes in the water (check 1 can fail).
 ## 4. gen 1 and the hand-made world: no lakes, nothing kept out, the same shapes with the rule on and off.
@@ -20,6 +21,7 @@ const ART_COL: int = 2440
 
 var main: Node
 var fails: int = 0
+var _clear_was = null   # planet.json touchClear while planet 21 plays the old opening (_old_opening)
 
 
 func _initialize() -> void:
@@ -49,6 +51,8 @@ func _run() -> void:
 	var mirrored: int = 0
 	var others_mirrored: int = 0
 	for pl in GEN2:
+		if pl == ART_PLANET:
+			_old_opening(true)   # Art's shape stands on planet 21 touch 3's ring as it was before planet.json touchClear
 		var r: Dictionary = _both(1, {"planet": pl, "touch": 3, "planetGen": 2, "intro": false})
 		kept += int(r.in_water)
 		for e in main.planet.cover.laid:
@@ -61,6 +65,7 @@ func _run() -> void:
 		ok(int(r.bad) == 0 and int(r.control_bad) == int(r.in_water) and bool(r.rest_same), "gen 2 planet %d: %d lakes and rivers; of %d shapes %d stand in their water with the rule off (%d of them on dry columns under the sheet), none with it on; every other shape is where it was" % [pl, int(r.lakes), int(r.control_count), int(r.control_bad), int(r.control_dry)])
 		if pl == ART_PLANET:
 			ok(int(r.art_off) > 0 and int(r.art_on) == int(r.art_off) and bool(r.art_dry), "Art's shape: planet %d's krummholz on column %d, behind the lake's lip: no sheet over it, %d with the rule off, %d with it on" % [pl, ART_COL, int(r.art_off), int(r.art_on)])
+			_old_opening(false)
 	ok(kept > 0 and in_control == kept, "rivers and lakes: %d land shapes kept out across %d gen 2 worlds; the control sees them all (%d)" % [kept, GEN2.size(), in_control])
 	ok(krummholz > 0 and mirrored == 0 and others_mirrored > 0, "no flip: of %d krummholz across the gen 2 worlds %d are mirrored; %d shapes of other kinds are" % [krummholz, mirrored, others_mirrored])
 	for pl in GEN1:
@@ -72,6 +77,22 @@ func _run() -> void:
 	CoverView.record = false
 	print("cover water check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
 	quit(0 if fails == 0 else 1)
+
+
+## The old opening (window 8), for planet 21's matches only: Art's shape (column 2440) stands on its ring as it was before
+## planet.json touchClear (World's clear opening moves the touch-down, and the column is no longer behind a lake's lip). touchClear
+## 0 in memory, then put back; the other worlds play the opening as it ships. Planets are memoised by seed and keep the data they
+## were made with, so the made ones are forgotten both times. World's WorldPin.oldOpening() pins its checks the same way.
+func _old_opening(on: bool) -> void:
+	var cfg: Dictionary = WorldPlanet.cfg()
+	if on:
+		_clear_was = cfg.get("touchClear", null)
+		cfg["touchClear"] = 0.0
+	elif _clear_was == null:
+		cfg.erase("touchClear")
+	else:
+		cfg["touchClear"] = _clear_was
+	WorldPlanet.forget()
 
 
 ## One world's cover with the rule on, then off.

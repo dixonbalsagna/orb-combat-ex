@@ -1,6 +1,6 @@
 extends SceneTree
 ## Flight check: evacuation as drawn (render/core/crowd_flight.gd) against World's evacuate events. Real AI matches
-## run through the full scene, one tick per frame, and every frame the check tests:
+## run through the full scene, one tick per frame, on the default fight's old opening beside a town (planet.json touchClear 0), and every frame the check tests:
 ## 1. standing: no building shows more figures at home than the people it has (popAlive, up to its figures), so no one
 ##    a blow took is left standing where it fell and an emptied district has no one; and it shows fewer only while it
 ##    waits, for a shelterer still running to it or for its next figure's own run to end;
@@ -10,6 +10,7 @@ extends SceneTree
 ## 3. runners: per building, the runners started are no more than the events' n and no fewer than the events' n or
 ##    the figures that left it, whichever is smaller, within ROUND_TOL (figures are whole people; a building that
 ##    sheltered others, World's RELOCATE, holds more people than figures).
+## And over the seeds: someone fled (runners and people in the events), or checks 1 to 3 saw nothing and the check fails.
 ##   godot --headless --path . --script res://render/tools/flight_check.gd [-- --seeds=4,12345,7 --ticks=5400]
 
 const ROUND_TOL := 2.0
@@ -26,6 +27,12 @@ var step_usec: Array = []
 
 
 func _initialize() -> void:
+	# The old opening (window 8): the default fight as it opened before planet.json touchClear, beside a town. World's clear opening puts it on
+	# a forest shore away from towns, where no one flees (0 runners in all three seeds), so the check would read nothing. touchClear 0 in memory,
+	# and the made planets forgotten (they are memoised by seed and keep the data they were made with). Each check is its own process: nothing
+	# to put back. World's WorldPin.oldOpening() does the same for its checks; the clear opening has its own check, sim/world/tools/touch_clear_check.gd.
+	WorldPlanet.cfg()["touchClear"] = 0.0
+	WorldPlanet.forget()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seeds="):
 			seeds = Array(a.substr(8).split(",")).map(func(s): return int(s))
@@ -62,6 +69,8 @@ func _run() -> void:
 	print("runners %d for events totalling %.1f people; worst building off by %.2f (limit %.1f); most at once %d" % [started, events_n, worst_round, ROUND_TOL, most_runners])
 	print("flight step per frame: p99 %d us, max %d us (headless: no GPU upload)" % [p99, step_usec[-1] if step_usec.size() > 0 else 0])
 	print("runners to shelter in another building: %d; building-frames a shelter waited for them: %d" % [sheltered, owed_frames])
+	if started == 0 or events_n <= 0.0:
+		fails.append("nothing to read: no one fled in any seed (%d runners, %.1f people in the events), so checks 1 to 3 saw nothing" % [started, events_n])
 	if fails.is_empty():
 		print("\nflight check passed")
 	else:

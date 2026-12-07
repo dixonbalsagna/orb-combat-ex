@@ -2,7 +2,8 @@ extends SceneTree
 ## Lake water check: water draws across a lake's whole interior, and only on a ring with lakes
 ## (render/shaders/water.gdshaderinc, PlanetView's lake_on; docs/rendering/biomes.md).
 ## 1. gen 2: the water material's lake_on is 1, and the interior the old test left undrawn (a wet
-##    column off the sea, not dug, not at sea level) is there. Planet 7's tundra column, the reported picture, is one.
+##    column off the sea, not dug, not at sea level) is there. Planet 7's tundra column, the reported picture, is one
+##    (planet 7 plays the old opening, planet.json touchClear 0, for this row's ring; the other worlds play the opening as it ships).
 ## 2. gen 1 and the hand-made world: no lakes and lake_on 0, so the shader's new paths are shut.
 ## 2b. A lake's lip: on gen 2, no column past a lake's first land at its level has that level unless the land stands above
 ##    it, on the two sweeps and on the one-column answer alike, which agree everywhere. Gen 1 floods on as ever.
@@ -19,6 +20,7 @@ const REPORTED_PLANET: int = 7
 
 var main: Node
 var fails: int = 0
+var _clear_was = null   # planet.json touchClear while planet 7 plays the old opening (_old_opening)
 
 
 func _initialize() -> void:
@@ -42,6 +44,8 @@ func _run() -> void:
 	await process_frame
 	main.started = true
 	for pl in GEN2:
+		if pl == REPORTED_PLANET:
+			_old_opening(true)   # the reported picture stands on planet 7 touch 3's ring as it was before planet.json touchClear
 		var S: SimState = _start(1, {"planet": pl, "touch": 3, "planetGen": 2, "intro": false})
 		var lakes: Array = S.planetRing.get("lakes", [])
 		var undrawn: int = _old_test_left(S)
@@ -51,6 +55,7 @@ func _run() -> void:
 			_under(S)
 			var c: int = _fine_centre("tundra")
 			ok(c >= 0 and S.water[c] >= WorldWater.MIN_DEPTH and S.base[c] >= WorldWater.RESERVOIR_BASE, "the reported picture: planet %d's tundra column %d is wet off the sea, %.1f deep" % [pl, c, S.water[c] if c >= 0 else 0.0])
+			_old_opening(false)
 	for pl in GEN1:
 		var S: SimState = _start(1, {"planet": pl, "touch": 3, "planetGen": 1, "intro": false})
 		ok(_lake_on() == 0.0 and S.planetRing.get("lakes", []).is_empty() and GroundField.under_level(S, S.fighters[0].x, -1.0e6) == GroundField.NO_SHORE, "gen 1 planet %d: no lakes, lake_on 0, and no one is under" % pl)
@@ -62,6 +67,22 @@ func _run() -> void:
 	ok(RenderLook.LAKE_BANDS.y == below and RenderLook.LAKE_BANDS.x == below * 0.5, "the bands read the ruling: the bed hides from %.1f, opaque from %.1f (wade.below %.1f)" % [RenderLook.LAKE_BANDS.x, RenderLook.LAKE_BANDS.y, below])
 	print("lake water check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
 	quit(0 if fails == 0 else 1)
+
+
+## The old opening (window 8), for planet 7's match only: the reported picture (its tundra column) and the rows read with it stand
+## on its ring as it was before planet.json touchClear (World's clear opening moves the touch-down, and the ring has no tundra).
+## touchClear 0 in memory, then put back; the other worlds play the opening as it ships. Planets are memoised by seed and keep the
+## data they were made with, so the made ones are forgotten both times. World's WorldPin.oldOpening() pins its checks the same way.
+func _old_opening(on: bool) -> void:
+	var cfg: Dictionary = WorldPlanet.cfg()
+	if on:
+		_clear_was = cfg.get("touchClear", null)
+		cfg["touchClear"] = 0.0
+	elif _clear_was == null:
+		cfg.erase("touchClear")
+	else:
+		cfg["touchClear"] = _clear_was
+	WorldPlanet.forget()
 
 
 func _start(seed: int, setup: Dictionary) -> SimState:
