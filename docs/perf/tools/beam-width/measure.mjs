@@ -17,7 +17,7 @@ const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
 const SITE = opt('--site'), LABEL = opt('--label', 'run'), SCENE = opt('--scene', 'bwflight'), Q = Number(opt('--q', 2)), IGPU = argv.includes('--igpu');
 const [W, H] = opt('--size', '1280x720').split('x').map(Number);
-const WORDS = { bwstage: opt('--stage', '6'), bwgap: opt('--gap', '3000'), bwtier: opt('--tier', '4'), bwseg: opt('--seg', '0'), bwhide: opt('--hide', '0'), bwlayers: opt('--layers', '7'), bwt: opt('--t', '0.35'), bwground: opt('--ground', '0'), bwcarry: opt('--carry', '0'), bwshots: opt('--shots', '0') };
+const WORDS = { bwstage: opt('--stage', '6'), bwgap: opt('--gap', '3000'), bwtier: opt('--tier', '4'), bwseg: opt('--seg', '0'), bwhide: opt('--hide', '0'), bwlayers: opt('--layers', '7'), bwt: opt('--t', '0.35'), bwground: opt('--ground', '0'), bwcarry: opt('--carry', '0'), bwshots: opt('--shots', '0'), bwlight: opt('--light', '0') };
 const LOOK = opt('--look', '');
 const REDUCED = !argv.includes('--normal');   // Reduce flashing on is the default players have
 const PAUSED = Number(opt('--paused', 360)), SEED = 12345, OUT = opt('--out'), SHOT = opt('--shot');

@@ -6,6 +6,7 @@
 // bwseg (0) the beam as a stream (setup beamSeg); bwhide (0) 1 hides BeamView at the frame (the same picture without the beams BeamView draws);
 // bwlayers (7) which of BeamView's three prisms are drawn at the frame, as bits: 1 the sheath, 2 the body, 4 the core (a layer left out is not drawn by any camera; the picture is staged, the cost is what is read).
 // bwshots (0) keeps up to that many blasts in the air once P1's beam is there: one "bolt" every 4 ticks, the two fighters in turn, each at the other (SimShots.fire; the 2026-12-02 combined reading).
+// bwlight (0) 1 calls VfxHub.set_beam_detail("light") every step (Beam detail: Light, shown to players as Simple; only where the park docs/vfx/pending/beam-detail is applied; 2026-12-06);
 // bwground (0) 1 stands P2 on the ground and does not lift them; bwcarry (0) freezes the flight frame that many ticks after the beam's carry_on cue "start" instead of at bwt (VFX's staging, docs/vfx/beam-width-answer-2026-12-02.md).
 // The scene writes into the sim (positions held, hp, ki, tier), the same in every arm: it is staging, not play.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -132,6 +133,8 @@ func _bw_drive(struggle: bool, t: int, S: SimState) -> void:
 			_bw_ready = b != null and float(b.t) >= _bwk("bwt", 0.35)
 		if _bw_ready:
 			_bw_ready_tick = t
+	if _bwk("bwlight", 0.0) > 0.0 and host.vfx.has_method("set_beam_detail"):
+		host.vfx.set_beam_detail("light")
 	if _bw_ready and _bwk("bwhide", 0.0) > 0.0:
 		for v in _bw_find():
 			v.visible = false

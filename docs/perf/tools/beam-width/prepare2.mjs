@@ -29,6 +29,7 @@ const COST = 'docs/vfx/pending/beam-width-cost/apply.patch', CARRY = 'docs/vfx/p
 const AURA = 'docs/vfx/pending/aura-reach/apply.patch';
 const AURA_SET = [COST, CARRY, COST2B, AURA], NEAR = 'docs/vfx/pending/aura-near/apply.patch';
 const VARIANTS = { off: { patches: [], off: true }, wide: { patches: [] }, cost: { patches: [COST] }, carry: { patches: [COST, CARRY] }, step12: { patches: [COST, COST2] }, step1: { patches: [COST, COST2], noHollow: true }, full: { patches: [COST, CARRY, COST2B] },
+  bdbefore: { patches: ['docs/perf/runs/77c7f294e/patches/beam-detail-reversed.patch'] },
   reach: { patches: AURA_SET },
   reachnear: { patches: [COST, CARRY, COST2B, AURA, NEAR] },
   reachnj: { patches: AURA_SET, edit: ['data/look/energy-quality.json', '"trail": true, "jitter": true', '"trail": true, "jitter": false'] },

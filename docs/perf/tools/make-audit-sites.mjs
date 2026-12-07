@@ -107,6 +107,7 @@ const SPEC = {
   evlog: { patches: [], hooks: ['perf', 'slice', 'evlog'] },
   evprof: { patches: [], hooks: ['perf', 'slice', 'prof', 'slicec8', 'evlog'] },
   burst: { patches: [], hooks: ['perf', 'slice', 'evlog', 'look', 'burststage'] },
+  burstold: { patches: ['docs/perf/runs/77c7f294e/patches/collapse-spike-reversed.patch'], hooks: ['perf', 'slice', 'evlog', 'look', 'burststage'] },
   aura: { patches: ['docs/vfx/pending/aura3d/apply.patch', 'docs/vfx/pending/aura3d/grant-fighter-view.patch'], hooks: ['perf', 'slice', 'aura'] },
   baseprof: { patches: [], hooks: ['perf', 'slice', 'prof', 'slicec8'] },
   bothprof: { patches: [VFX, ...ANIM], hooks: ['perf', 'slice', 'prof'] },

@@ -1,0 +1,50 @@
+Orb Combat EX bench result (A2)
+build:  unknown 
+day: 2026-12-07
+system: Windows Windows 10.0.26200
+steam deck: not reported
+processor: AMD Ryzen 7 9800X3D 8-Core Processor, 16 threads
+graphics: , gl_compatibility
+fixed processor job: 12 ms (smaller is faster)
+
+== first start (an empty data folder: a first start) ==
+bench shader cache folder empty at the start: yes
+loading, launch to the menu on screen: 14.8 s
+loading, launch to the menu ready (all pieces built): 14.8 s
+loading, Start to match loaded: 0.9 s
+loading, Start to control (the opening scene included): 5.8 s
+loading, a new match (seed 12345) to loaded: 1.3 s
+
+-- as played (screen sync on, as the game starts) --
+window 0x0, screen unknown Hz
+frames 1192 over 10 s of match; average 119.3 frames a second
+frame ms: mean 8.4, median 8.3, 95th 12.9, 99th 17.5, worst 74.0
+frames missing 30 a second (over 34 ms): 0.08%; missing 40 (over 25.5 ms): 0.08%; over 50 ms: 1
+slowest whole second: 100 frames; game speed 1.00 of real time; pauses 0
+slowest second began at match time 0:00
+render processor ms: mean 0.0, median 0.0, 95th 0.0, 99th 0.0, worst 0.0
+render graphics ms: not reported by this driver
+draw calls: mean 0.0, median 0.0, 95th 0.0, 99th 0.0, worst 0.0
+effect quality levels in force (0 low to 2 high): [2]; animation: high
+READ 30 held: YES  (rule: at most 1 frame in 100 over 34 ms, no second under 29 frames, game speed 0.97 or more)
+(self-test: headless, short; these frame numbers judge nothing)
+
+-- uncapped (screen sync asked off: what a frame costs) --
+window 0x0, screen unknown Hz
+frames 585 over 5 s of match; average 116.8 frames a second
+frame ms: mean 8.6, median 8.5, 95th 11.8, 99th 13.9, worst 19.7
+frames missing 30 a second (over 34 ms): 0.00%; missing 40 (over 25.5 ms): 0.00%; over 50 ms: 0
+slowest whole second: 101 frames; game speed 1.00 of real time; pauses 0
+slowest second began at match time 0:00
+render processor ms: mean 0.0, median 0.0, 95th 0.0, 99th 0.0, worst 0.0
+render graphics ms: not reported by this driver
+draw calls: mean 0.0, median 0.0, 95th 0.0, 99th 0.0, worst 0.0
+effect quality levels in force (0 low to 2 high): [2]; animation: high
+sync really off: yes
+READ 40 within reach: YES  (rule: 99 frames in 100 cost 25.5 ms or less)
+(self-test: headless, short; these frame numbers judge nothing)
+
+== second start (the same data folder: a later start) ==
+bench shader cache folder empty at the start: yes
+loading, launch to the menu on screen: 10.9 s
+loading, launch to the menu ready (all pieces built): 10.9 s

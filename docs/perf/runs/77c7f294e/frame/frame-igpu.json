@@ -1,0 +1,24 @@
+{
+ "label": "plain-igpu",
+ "throttle": 1,
+ "igpu": true,
+ "frames": 2400,
+ "size": "1280x720",
+ "bench": {
+  "audio": "1 played, 0 dropped",
+  "draw calls": "mean 164.041  p50 153.000  p95 257.000  p99 267.000  max 273.000",
+  "frame ms (vsync off)": "mean 15.312  p50 15.100  p95 20.100  p99 22.800  max 35.200",
+  "frame ms, other": "mean 15.132  p50 15.000  p95 19.900  p99 22.700  max 35.200",
+  "frame ms, two full panes": "mean 19.006  p50 19.000  p95 21.500  p99 23.400  max 26.400",
+  "fx+camera ms (per tick)": "mean 2.264  p50 1.800  p95 6.100  p99 7.500  max 10.400",
+  "hash": "9c6124d06fc31b11",
+  "head": "gl_compatibility | WebKit WebGL | Web | 1280x720 | 2340 frames after 60 warm-up | sim ticks 2400, final T 35.4 s",
+  "render cpu ms": "mean 0.284  p50 0.300  p95 0.500  p99 0.600  max 1.200",
+  "render gpu ms": "mean 0.000  p50 0.000  p95 0.000  p99 0.000  max 0.000",
+  "sim tick ms (per tick)": "mean 1.225  p50 0.900  p95 2.900  p99 3.700  max 6.100",
+  "split": "on; two full panes in 5% of frames",
+  "ticks": 2400,
+  "view update ms / frame": "mean 8.887  p50 8.800  p95 12.000  p99 13.300  max 17.000"
+ },
+ "gpu": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+}

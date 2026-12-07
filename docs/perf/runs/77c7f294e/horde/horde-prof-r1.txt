@@ -1,0 +1,11 @@
+PROF wave 0: 19 ticks, mean 1.345 ms, p50 1.321, p99 2.626, max 2.626
+PROF wave 1: 1682 ticks, mean 0.760 ms, p50 0.792, p99 1.549, max 3.970
+PROF wave 2: 2031 ticks, mean 0.746 ms, p50 0.804, p99 1.158, max 2.931
+PROF wave 3: 2355 ticks, mean 0.777 ms, p50 0.810, p99 1.307, max 3.302
+PROF wave 4: 2736 ticks, mean 0.786 ms, p50 0.821, p99 1.211, max 2.935
+PROF wave 5: 2929 ticks, mean 0.829 ms, p50 0.857, p99 1.255, max 3.772
+PROF wave 6: 3379 ticks, mean 0.810 ms, p50 0.839, p99 1.291, max 3.590
+PROF wave 7: 3391 ticks, mean 0.798 ms, p50 0.802, p99 1.440, max 4.382
+PROF wave 8: 3103 ticks, mean 0.883 ms, p50 0.865, p99 1.288, max 4.177
+PROF wave 8 is shorter than a minute (3103 ticks): its ticks, mean 0.883 ms, p99 1.288 ms
+PROF the run: end 1 at wave 8, 21625 ticks (alone)

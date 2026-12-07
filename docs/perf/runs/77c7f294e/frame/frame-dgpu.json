@@ -1,0 +1,24 @@
+{
+ "label": "plain-dgpu",
+ "throttle": 1,
+ "igpu": false,
+ "frames": 2400,
+ "size": "1280x720",
+ "bench": {
+  "audio": "1 played, 0 dropped",
+  "draw calls": "mean 164.041  p50 153.000  p95 257.000  p99 267.000  max 273.000",
+  "frame ms (vsync off)": "mean 14.627  p50 14.400  p95 19.600  p99 22.300  max 27.800",
+  "frame ms, other": "mean 14.532  p50 14.200  p95 19.500  p99 22.100  max 27.800",
+  "frame ms, two full panes": "mean 16.571  p50 15.900  p95 22.300  p99 23.900  max 27.300",
+  "fx+camera ms (per tick)": "mean 2.238  p50 1.700  p95 6.200  p99 7.400  max 10.000",
+  "hash": "9c6124d06fc31b11",
+  "head": "gl_compatibility | WebKit WebGL | Web | 1280x720 | 2340 frames after 60 warm-up | sim ticks 2400, final T 35.4 s",
+  "render cpu ms": "mean 0.284  p50 0.300  p95 0.500  p99 0.600  max 1.200",
+  "render gpu ms": "mean 0.000  p50 0.000  p95 0.000  p99 0.000  max 0.000",
+  "sim tick ms (per tick)": "mean 1.201  p50 0.900  p95 2.700  p99 3.800  max 6.800",
+  "split": "on; two full panes in 5% of frames",
+  "ticks": 2400,
+  "view update ms / frame": "mean 8.925  p50 8.700  p95 12.200  p99 13.400  max 17.400"
+ },
+ "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+}

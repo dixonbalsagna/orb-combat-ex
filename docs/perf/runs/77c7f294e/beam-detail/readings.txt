@@ -1,0 +1,12 @@
+bwflight-before-r1: paused mean 17.335 p50 17.4 ms, draws 370 look 0 shots 0 | tick 190 halves [176] beams [6] | load 7/18 godots 0/2 captures 0/0 VALID 
+bwflight-before-r2: paused mean 17.336 p50 17.3 ms, draws 370 look 0 shots 0 | tick 190 halves [176] beams [6] | load 7/4 godots 0/0 captures 0/0 VALID 
+bwflight-full-r1: paused mean 17.463 p50 17.5 ms, draws 370 look 0 shots 0 | tick 190 halves [176] beams [6] | load 10/6 godots 2/0 captures 0/0 VALID 
+bwflight-full-r2: paused mean 17.496 p50 17.5 ms, draws 370 look 0 shots 0 | tick 190 halves [176] beams [6] | load 9/8 godots 2/0 captures 0/0 VALID 
+bwflight-light-r1: paused mean 15.743 p50 15.7 ms, draws 370 look 0 shots 0 | tick 190 halves [176] beams [6] | load 17/7 godots 2/0 captures 0/0 VALID 
+bwflight-light-r2: paused mean 15.793 p50 15.7 ms, draws 370 look 0 shots 0 | tick 190 halves [176] beams [6] | load 4/9 godots 0/2 captures 0/0 VALID 
+bwstruggle-before-r1: paused mean 9.89 p50 9.9 ms, draws 339 look 0 shots 0 | tick 266 halves [176,176] beams [6,1] | load 5/4 godots 0/0 captures 0/0 VALID 
+bwstruggle-before-r2: paused mean 9.891 p50 9.9 ms, draws 339 look 0 shots 0 | tick 266 halves [176,176] beams [6,1] | load 5/9 godots 0/0 captures 0/0 VALID 
+bwstruggle-full-r1: paused mean 9.904 p50 9.9 ms, draws 339 look 0 shots 0 | tick 266 halves [176,176] beams [6,1] | load 5/4 godots 0/0 captures 0/0 VALID 
+bwstruggle-full-r2: paused mean 9.922 p50 9.9 ms, draws 339 look 0 shots 0 | tick 266 halves [176,176] beams [6,1] | load 4/3 godots 0/0 captures 0/0 VALID 
+bwstruggle-light-r1: paused mean 9.434 p50 9.5 ms, draws 339 look 0 shots 0 | tick 266 halves [176,176] beams [6,1] | load 3/4 godots 0/0 captures 0/0 VALID 
+bwstruggle-light-r2: paused mean 9.45 p50 9.5 ms, draws 339 look 0 shots 0 | tick 266 halves [176,176] beams [6,1] | load 4/2 godots 0/0 captures 0/0 VALID 

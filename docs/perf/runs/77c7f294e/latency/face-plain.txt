@@ -1,0 +1,22 @@
+Orb Combat EX press-to-picture probe (A-CONTROLS-08)
+build:  unknown 
+day: 2026-12-07
+system: Windows 10.0.26200
+display: headless (nothing is drawn: the draw and the display are not timed)
+processor: AMD Ryzen 7 9800X3D 8-Core Processor, 16 threads
+graphics: , gl_compatibility
+frame pace: 60 a second (Engine.max_fps; stands in for the display's refresh)
+how: pad events (device 0) given to Input.parse_input_event, player one human, player two idle, seed 12345, 24 presses per action at random frame phases, 0.09 s held
+
+== face: 24 presses with a change, 0 with none ==
+FIRST ANSWER (the state changes, or the game's own cue for the press): ticks 1 / 1 / 1 (min / median / max); by { "lunge_light": 1, "state and press_ack": 23 }
+  the game's input handling to the first answer's frame, handed on (mean / median / 95th / worst ms): 8.6 / 8.3 / 12.1 / 13.9
+  a real press at a random moment to the first answer's frame, handed on: 16.4 / 16.5 / 25.4 / 26.1
+sim ticks from the game's input handling to the first changed state: 1 / 1 / 6 (min / median / max)
+ms, mean / median / 95th / worst:
+  the game's input handling to the first changed tick: 6.2 / 2.9 / 4.5 / 78.0
+  the game's input handling to that tick's frame, handed on: 11.8 / 8.3 / 13.9 / 85.9
+  the game's input handling to its own press mark (press_ack cue): 3.1 / 2.9 / 4.2 / 4.5
+  a real press at a random moment (adds the wait for the next input flush, 0 to 16.7 ms):
+    press to the first changed tick: 12.6 / 9.1 / 20.2 / 80.7
+    press to that tick's frame, handed on: 20.6 / 17.3 / 29.9 / 101.6

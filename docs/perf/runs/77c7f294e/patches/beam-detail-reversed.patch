@@ -1,0 +1,277 @@
+diff --git a/data/vfx/energy.json b/data/vfx/energy.json
+index e8b1af3d2..a86399047 100644
+--- a/data/vfx/energy.json
++++ b/data/vfx/energy.json
+@@ -92,7 +92,7 @@
+   }
+  },
+  "edge": {
+-  "_note": "A beam of the trial is drawn by its hit (render/vfx/beam_width.gd; docs/vfx/beam-width.md): its half-width is the hit half-width plus the sim's body radius less the drawn body's (never from these). rim_units: the crisp band on the body's edge; fill: the body's alpha inside it, as a share; sheath_k: how far past the edge the faint glow reaches; depth_cap: the prism's width in depth, so a wide beam stays on the fighting plane; overhang: how far the prism reaches past the beam's two ends together; round: the ends' radius as a share of the half-width; ease_ticks: how fast a lit beam reaches a new width; tier_lighten: how much lighter the core is for each tier above 1. pat_k_u: the fighter's pattern is never smaller than this many half-widths of the layer. A fighter's `core` (beam.*) is the bright core's share of the half-width. under_core and under_body keep a wide beam cheap: the body works out no noise within under_core of the core's width, and the sheath none within under_body of the body's edge (what is on top hides it). The next two are Light's, the player's \"Beam detail\" setting (Settings; render/vfx/beam_look.gd `light`); Full, the default, uses neither. wide_quality_cap: the highest effects quality a wide beam takes its detail from in Light (1 is medium: at high it cost twice the budget). glow_hollow 1: in Light the sheath fills nothing within under_body of the body's edge.",
++  "_note": "A beam of the trial is drawn by its hit (render/vfx/beam_width.gd; docs/vfx/beam-width.md): its half-width is the hit half-width plus the sim's body radius less the drawn body's (never from these). rim_units: the crisp band on the body's edge; fill: the body's alpha inside it, as a share; sheath_k: how far past the edge the faint glow reaches; depth_cap: the prism's width in depth, so a wide beam stays on the fighting plane; overhang: how far the prism reaches past the beam's two ends together; round: the ends' radius as a share of the half-width; ease_ticks: how fast a lit beam reaches a new width; tier_lighten: how much lighter the core is for each tier above 1. pat_k_u: the fighter's pattern is never smaller than this many half-widths of the layer. A fighter's `core` (beam.*) is the bright core's share of the half-width. under_core and under_body keep a wide beam cheap: the body works out no noise within under_core of the core's width, and the sheath none within under_body of the body's edge (what is on top hides it).",
+   "rim_units": 14,
+   "fill": 0.62,
+   "sheath_k": 1.2,
+@@ -103,9 +103,7 @@
+   "tier_lighten": 0.03,
+   "pat_k_u": 1.6,
+   "under_core": 0.75,
+-  "under_body": 0.97,
+-  "wide_quality_cap": 1,
+-  "glow_hollow": 1
++  "under_body": 0.97
+  },
+  "carry": {
+   "_note": "A trial beam's carry-on ends on a burst (render/vfx/beam_carry.gd, docs/vfx/carryon.md): its blast radius is the beam's drawn half-width times burst_k and never under burst_min_bh fighter heights; the ring in the beam's colour is ring_k times that.",
+diff --git a/render/vfx/beam_look.gd b/render/vfx/beam_look.gd
+index f5f039465..237dac064 100644
+--- a/render/vfx/beam_look.gd
++++ b/render/vfx/beam_look.gd
+@@ -21,7 +21,7 @@ const DEFAULTS: Dictionary = {
+ 		"reference": {"width_k": 0.8, "core": 0.42, "hue_shift": 12.0, "hz": 0.5, "wavelength": 160.0, "flow": 40.0, "turb": 0.04, "heel": 0.1, "seed": 5.3, "wob_k": 0.2, "fil": 0.2, "soft_k": 1.0},
+ 		"empress": {"core": 0.4},
+ 	},
+-	"edge": {"rim_units": 14.0, "fill": 0.62, "sheath_k": 1.2, "depth_cap": 100.0, "overhang": 24.0, "round": 0.6, "ease_ticks": 4.0, "tier_lighten": 0.03, "pat_k_u": 1.6, "under_core": 0.75, "under_body": 0.97, "wide_quality_cap": 1.0, "glow_hollow": 1.0},
++	"edge": {"rim_units": 14.0, "fill": 0.62, "sheath_k": 1.2, "depth_cap": 100.0, "overhang": 24.0, "round": 0.6, "ease_ticks": 4.0, "tier_lighten": 0.03, "pat_k_u": 1.6, "under_core": 0.75, "under_body": 0.97},
+ 	"carry": {"burst_k": 2.4, "burst_min_bh": 1.5, "ring_k": 1.7},
+ 	"layers": [
+ 		{"k": 1.8, "px": 2.0, "alpha": 0.12, "soft": 1.0, "len_k": 0.3, "turb_k": 1.6, "lum_amp": 0.16, "sat": 2.2, "val": 0.7, "lighten": 0.0, "flow_k": 0.8, "wob": 0.22, "pat_w": 0.0},
+@@ -36,9 +36,6 @@ static var _data: Dictionary = {}
+ static var _loaded: bool = false
+ ## The hub's quality (VfxLook.Q_LOW to Q_HIGH), set by it: what a wide beam of the trial leaves out below high.
+ static var quality: int = 2
+-## The player's "Beam detail": false is Full (today's look, the default), true is Light, a wide beam of the trial drawn cheaper (`edge.wide_quality_cap`, `edge.glow_hollow`, and the crystal's flat tint where its cells are
+-## left out). Set by the hub (`beam_light`) every step; only uniforms differ, so flipping it builds and compiles no shader.
+-static var light: bool = false
+ 
+ 
+ static func warm() -> void:
+@@ -265,18 +262,12 @@ static func set_layer(m: ShaderMaterial, f, lane: Color, i: int, k: float, calm:
+ 		skip = clampf(core_th / (half * 2.0), 0.0, 1.0) * edge("under_core")
+ 	elif by_edge and i == 0:
+ 		skip = half / half_u * edge("under_body")
+-	var q: int = (mini(quality, int(edge("wide_quality_cap"))) if light else quality) if by_edge else 2      # Light: a wide beam's detail stops at medium's (at high it cost twice the budget, Performance 2026-12-02)
++	var q: int = quality if by_edge else 2
+ 	m.set_shader_parameter("skip_in", skip)
+ 	m.set_shader_parameter("use_fil", 1.0 if q >= 2 else 0.0)
+ 	m.set_shader_parameter("use_enoise", 1.0 if q >= 2 or (q == 1 and i != 0) else 0.0)
+ 	m.set_shader_parameter("use_cells", 1.0 if q >= 2 or (q == 1 and i == 2) else 0.0)
+ 	m.set_shader_parameter("gone", 1.0 if q <= 0 and i == 0 else 0.0)
+-	var hollow: bool = light and by_edge and i == 0 and edge("glow_hollow") > 0.5      # Light: the sheath is drawn only past the body
+-	m.set_shader_parameter("hollow", 1.0 if hollow else 0.0)
+-	# the body under it: its radius against this layer's, and its ends' rounding (thickness(.., 1, ..) is half * 2; its round_u below is that half * edge.round)
+-	m.set_shader_parameter("under_r", half / (thickness(f, 0.0, 0, 1.0, short, -1.0, half) * 0.5) if hollow else 1.0)
+-	m.set_shader_parameter("under_round", thickness(f, 0.0, 1, 1.0, short, -1.0, half) * 0.5 * edge("round") if hollow else 0.0)
+-	m.set_shader_parameter("plain_facets", 1.0 if light and by_edge else 0.0)      # Light: the crystal with its cells left out takes its tints' mix, not the ripple's stripes
+ 	# a carry-on goes on from this beam's front end: square, so the two read as one (carry_view.gd sets its own prisms' ends after this)
+ 	m.set_shader_parameter("flat_head", 1.0 if by_edge and VfxBeamCarry.is_joined(f) else 0.0)
+ 	m.set_shader_parameter("flat_tail", 0.0)
+diff --git a/render/vfx/shaders/beam_core.gdshaderinc b/render/vfx/shaders/beam_core.gdshaderinc
+index 85399f614..22e6788cc 100644
+--- a/render/vfx/shaders/beam_core.gdshaderinc
++++ b/render/vfx/shaders/beam_core.gdshaderinc
+@@ -56,10 +56,6 @@ uniform float use_fil = 1.0;      // 0: no filaments
+ uniform float use_enoise = 1.0;   // 0: no turbulence on the soft edge
+ uniform float use_cells = 1.0;    // 0: the pattern keeps its edge shape and loses the cells inside
+ uniform float gone = 0.0;         // 1: the layer fills no pixel (the sheath at low quality)
+-uniform float hollow = 0.0;       // 1 (Light): the layer fills nothing inside skip_in where the body covers it (a wide beam's glow, drawn only past the body: filling under it cost more than it showed)
+-uniform float under_r = 1.0;      // a hollow layer: the body's radius as a share of this layer's
+-uniform float under_round = 0.0;  // ... and the radius the body's two ends are rounded by (the body's round_u)
+-uniform float plain_facets = 0.0; // 1 (Light): the crystal with its cells left out takes its two tints' mix
+ // A beam and its carry-on (beam_carry.gd) are two prisms drawn as one beam: the ends where they meet are square, and the carry-on's pattern starts where the beam's stops.
+ uniform float flat_head = 0.0;    // the head end is not rounded
+ uniform float flat_tail = 0.0;    // the tail end is not rounded
+@@ -204,20 +200,6 @@ void vertex() {
+ void fragment() {
+ 	float facing = abs(dot(normalize(NORMAL), ortho > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(VIEW)));
+ 	float lat_x = min(abs(v_lat), 1.0);
+-#ifdef SHEATH
+-	// compiled into the glow's shader alone: the body and the core would carry this code and its discard for nothing. Both Full and Light run this one program; `hollow` is a uniform
+-	if (hollow > 0.5 && by_lat > 0.5 && lat_x < skip_in) {
+-		// only where the body is really there: its ends are rounded by a smaller radius than this layer's, so past them the glow stays (Rendering, 2026-12-02)
+-		float lb = min(lat_x / max(under_r, 0.001), 1.0);
+-		float in_end = min(under_round, len * 0.2) * (1.0 - sqrt(max(1.0 - lb * lb, 0.0))) + 6.0;      // + 6: the body's end is soft over that much
+-		float at = v_along * len;
+-		bool past_tail = at > in_end || flat_tail > 0.5;
+-		bool past_head = len - at > in_end || press.w * 1.6 >= 1.0 || flat_head > 0.5;      // a pressed head is cut flat: the body goes to the end
+-		if (past_tail && past_head) {
+-			discard;      // not worked out and not blended
+-		}
+-	}
+-#endif
+ 	if (by_lat > 0.5) {
+ 		facing = sqrt(1.0 - lat_x * lat_x);
+ 	}
+@@ -272,9 +254,6 @@ void fragment() {
+ 	float wl = 1.0 + wv0.w * wbump(from_tail, wv0) + wv1.w * wbump(from_tail, wv1);
+ 	// the pattern is told apart by HUE, not brightness: the two tints have the same luminance, so a ring of the boil takes the second tint and a facet of the crystal takes its own flat mix of the two,
+ 	// a mosaic of two close hues with no step in luminance at all (Legal fx03); the only brightness the pattern moves is `pat_k`, 6% at most
+-	if (pat > 1.5 && plain_facets > 0.5 && (covered || use_cells < 0.5)) {
+-		col = mix(tint_a.rgb, tint_b.rgb, 0.5);      // Light: the crystal with no cells: what its mosaic averages to (the ripple alone stood out as even stripes)
+-	}
+ 	if (pat > 0.5 && !covered && use_cells > 0.5) {
+ 		col = pat < 1.5 ? mix(col, tint_b.rgb, clamp(pat_ring * 0.9, 0.0, 1.0)) : mix(tint_a.rgb, tint_b.rgb, clamp(pat_cell * 0.9 + 0.05, 0.0, 1.0));
+ 	}
+diff --git a/render/vfx/shaders/beam_glow.gdshader b/render/vfx/shaders/beam_glow.gdshader
+index 7e201b7c3..57fd3e0bf 100644
+--- a/render/vfx/shaders/beam_glow.gdshader
++++ b/render/vfx/shaders/beam_glow.gdshader
+@@ -2,5 +2,4 @@
+ shader_type spatial;
+ render_mode unshaded, blend_add, depth_draw_never, cull_front;
+ 
+-#define SHEATH
+ #include "res://render/vfx/shaders/beam_core.gdshaderinc"
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index b5c33cde0..a29e60bfe 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -228,7 +228,6 @@ func _run() -> void:
+ 	_beam_along()
+ 	_beam_width()
+ 	_beam_cost()
+-	_beam_detail()
+ 	_beam_carry()
+ 	_meteor()
+ 	_flight_lines()
+@@ -9034,8 +9033,6 @@ func _beam_cost() -> void:
+ 	var lane := Color("#8fd6ff")
+ 	var half: float = VfxBeamWidth.stage_edge(6)
+ 	var was: int = VfxBeamLook.quality
+-	var was_light: bool = VfxBeamLook.light
+-	VfxBeamLook.light = false      # Full, today's look: these rows are as they were
+ 	var get_p := func(m: ShaderMaterial, n: String) -> float:
+ 		return float(m.get_shader_parameter(n))
+ 	var make := func(q: int, h: float) -> Array:
+@@ -9066,84 +9063,6 @@ func _beam_cost() -> void:
+ 		same = same and get_p.call(old[j], "skip_in") == 0.0 and get_p.call(old[j], "use_fil") == 1.0 and get_p.call(old[j], "use_enoise") == 1.0 and get_p.call(old[j], "use_cells") == 1.0 and get_p.call(old[j], "gone") == 0.0
+ 	_check(same, "a beam that is not the trial's leaves nothing out, at any quality")
+ 	VfxBeamLook.quality = was
+-	VfxBeamLook.light = was_light
+-
+-
+-func _beam_detail() -> void:
+-	print("beam detail: Full is today's look, Light is the cheaper wide beam")
+-	var P := {"id": "PROTAGONIST"}
+-	var lane := Color("#8fd6ff")
+-	var half: float = VfxBeamWidth.stage_edge(6)
+-	var was: int = VfxBeamLook.quality
+-	var was_light: bool = VfxBeamLook.light
+-	var get_p := func(m: ShaderMaterial, n: String) -> float:
+-		return float(m.get_shader_parameter(n))
+-	var make := func(light: bool, q: int, h: float) -> Array:
+-		VfxBeamLook.light = light
+-		VfxBeamLook.quality = q
+-		var out: Array = []
+-		for j in range(3):
+-			var m := VfxBeamLook.new_material(j)
+-			VfxBeamLook.set_layer(m, P, lane, j, 1.0, true, 3.0, 4000.0, true, 0.0, false, h)
+-			out.append(m)
+-		return out
+-	var full_ok: bool = true
+-	for q in range(3):
+-		var f: Array = make.call(false, q, half)
+-		for j in range(3):
+-			full_ok = full_ok and get_p.call(f[j], "hollow") == 0.0 and get_p.call(f[j], "plain_facets") == 0.0 and get_p.call(f[j], "under_round") == 0.0 and get_p.call(f[j], "under_r") == 1.0
+-	_check(full_ok, "Full (the default) draws a wide beam as it always was: no hollow sheath and no flat crystal tint at any quality")
+-	var full_hi: Array = make.call(false, 2, half)
+-	_check(get_p.call(full_hi[1], "use_fil") == 1.0 and get_p.call(full_hi[1], "use_cells") == 1.0 and get_p.call(full_hi[0], "use_enoise") == 1.0, "Full at high keeps the rings or facets, the filaments and the sheath's edge noise")
+-	var hi: Array = make.call(true, 2, half)
+-	var med: Array = make.call(true, 1, half)
+-	var capped: bool = true
+-	for j in range(3):
+-		for n in ["use_fil", "use_enoise", "use_cells", "gone", "hollow"]:
+-			capped = capped and get_p.call(hi[j], n) == get_p.call(med[j], n)
+-	_check(capped, "Light: a wide beam at high quality is drawn with medium's detail (edge.wide_quality_cap)")
+-	_check(get_p.call(hi[0], "hollow") == 1.0 and get_p.call(hi[1], "hollow") == 0.0 and get_p.call(hi[2], "hollow") == 0.0, "Light: the sheath alone is hollow: nothing of it is filled under the body")
+-	_check(absf(get_p.call(hi[0], "under_round") - get_p.call(hi[1], "round_u")) < 0.01 and get_p.call(hi[0], "under_round") < get_p.call(hi[0], "round_u"), "Light: it is cut by the body's own rounded ends (%.0f), not its own larger ones (%.0f)" % [get_p.call(hi[0], "under_round"), get_p.call(hi[0], "round_u")])
+-	_check(absf(get_p.call(hi[0], "under_r") * VfxBeamLook.thickness(P, 0.0, 0, 1.0, false, -1.0, half) * 0.5 - half) < 0.01, "Light: and by the body's radius")
+-	_check(get_p.call(hi[1], "plain_facets") == 1.0, "Light: a crystal whose cells are left out takes its tints' mix")
+-	var low: Array = make.call(true, 0, half)
+-	_check(get_p.call(low[0], "gone") == 1.0 and get_p.call(low[2], "use_cells") == 0.0 and get_p.call(low[1], "gone") == 0.0 and get_p.call(low[1], "rim") > 0.0, "Light at low: the sheath fills nothing and the cells go; the body, its rim and the pattern's edge shape stay")
+-	var old: Array = make.call(true, 2, -1.0)
+-	var same: bool = true
+-	for j in range(3):
+-		same = same and get_p.call(old[j], "hollow") == 0.0 and get_p.call(old[j], "plain_facets") == 0.0 and get_p.call(old[j], "skip_in") == 0.0 and get_p.call(old[j], "use_fil") == 1.0 and get_p.call(old[j], "use_enoise") == 1.0 and get_p.call(old[j], "use_cells") == 1.0 and get_p.call(old[j], "gone") == 0.0
+-	_check(same, "Light leaves a beam that is not the trial's as it was, at any quality")
+-	# a flip builds nothing: both settings draw with the same three shaders, and only uniforms differ, so nothing compiles the first time it is switched in a match
+-	var same_shader: bool = true
+-	for j in range(3):
+-		same_shader = same_shader and full_hi[j].shader == hi[j].shader
+-	_check(same_shader, "Full and Light draw with the same shaders: a switch in a match compiles nothing")
+-	var glow: String = FileAccess.get_file_as_string("res://render/vfx/shaders/beam_glow.gdshader")
+-	var body: String = FileAccess.get_file_as_string("res://render/vfx/shaders/beam.gdshader")
+-	var inc: String = FileAccess.get_file_as_string("res://render/vfx/shaders/beam_core.gdshaderinc")
+-	_check(glow.contains("#define SHEATH") and not body.contains("#define SHEATH") and inc.contains("#ifdef SHEATH") and not inc.contains("#ifdef LIGHT") and not glow.contains("#ifdef LIGHT"), "the glow's cut is compiled into the sheath's shader alone, and Full and Light are not two programs")
+-	_check(inc.contains("pat > 1.5 && plain_facets > 0.5 && (covered || use_cells < 0.5)"), "the crystal's flat tint is Light's alone (plain_facets)")
+-	# the hub carries the setting to the look every step, and a flip back is as it was
+-	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 4)
+-	var h := VfxHub.new()
+-	h.reset(S, 4)
+-	var tk := SimState.FxEvent.new()
+-	tk.type = "tick"
+-	tk.dt = SimConst.DT
+-	tk.frozen = false
+-	_check(not h.beam_light, "the hub starts on Full")
+-	h.set_beam_detail("light")
+-	h.consume(S, [tk])
+-	var on: bool = VfxBeamLook.light
+-	h.set_beam_detail("full")
+-	h.consume(S, [tk])
+-	var off: bool = not VfxBeamLook.light
+-	h.set_beam_detail("ultra")
+-	_check(on and off and not h.beam_light, "the hub's set_beam_detail(\"light\") draws Light, (\"full\") draws Full again, and a word it does not know is Full")
+-	SimCore.dispose(S)
+-	VfxBeamLook.quality = was
+-	VfxBeamLook.light = was_light
+ 
+ 
+ func _beam_carry() -> void:
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index b5f706d5b..f4b373a17 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -40,7 +40,6 @@ class Hole:
+ var enabled: bool = true
+ var quality: int = VfxLook.Q_HIGH
+ var max_quality: int = VfxLook.Q_HIGH
+-var beam_light: bool = false        # the player's "Beam detail" (Settings): false Full, today's look; true Light, a wide beam of the trial drawn cheaper (VfxBeamLook.light; docs/vfx/beam-look.md). Presentation only
+ var auto_quality: bool = true       # step down when frames run slow, and back up when they recover (presentation only)
+ var force_reduced: bool = false     # tools: reduced motion whatever the player's option says
+ var reduced_motion: bool = false:   # the player's option (main sets it every frame); force_reduced wins
+@@ -280,12 +279,6 @@ func consume(S: SimState, events: Array) -> void:
+ 	stat_consume_max = maxi(stat_consume_max, dt_us)
+ 
+ 
+-## The Settings screen's Beam detail (UI's row `beam_detail`, which the host passes here): "light" draws a wide beam of the trial cheaper, anything else is Full, today's look. Drawing only; flipping it
+-## builds no shader (docs/vfx/beam-look.md).
+-func set_beam_detail(mode: String) -> void:
+-	beam_light = mode == "light"
+-
+-
+ ## An other fight's hub feeds the screen's register (RL-249 (1)): it holds the main hub's object in place of one of its own and asks it on channel `ch`. Called once, after reset, by stage_feed.gd.
+ func adopt_register(reg: VfxFlashRegistry, ch: int) -> void:
+ 	flashes = reg
+@@ -410,7 +403,6 @@ func _consume(S: SimState, events: Array) -> void:
+ 			if e.type == "damage" and (e.kind == "heavy" or e.kind == "medium") and e.number:
+ 				_speed_heavy(S, e)
+ 	VfxBeamLook.quality = quality
+-	VfxBeamLook.light = beam_light
+ 	debris.now = fx_now(S)
+ 	earth.entrance_now = false
+ 	earth.biomefx = biomefx if biomefx_enabled else null
+diff --git a/tools/schemas/vfx-energy.schema.json b/tools/schemas/vfx-energy.schema.json
+index f712676c4..1009a671a 100644
+--- a/tools/schemas/vfx-energy.schema.json
++++ b/tools/schemas/vfx-energy.schema.json
+@@ -130,9 +130,7 @@
+         "tier_lighten": {"type": "number", "minimum": 0, "maximum": 0.03},
+         "pat_k_u": {"type": "number", "minimum": 0, "maximum": 4},
+         "under_core": {"type": "number", "minimum": 0, "maximum": 0.8},
+-        "under_body": {"type": "number", "minimum": 0, "maximum": 1},
+-        "wide_quality_cap": {"type": "integer", "minimum": 0, "maximum": 2},
+-        "glow_hollow": {"type": "integer", "minimum": 0, "maximum": 1}
++        "under_body": {"type": "number", "minimum": 0, "maximum": 1}
+       },
+       "additionalProperties": false,
+       "patternProperties": {"^_": true}
