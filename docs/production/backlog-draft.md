@@ -1,6 +1,6 @@
 # Backlog (draft): one table keyed by register id
 
-_Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Production Operations drafts). Built for 2026-12-06 by tools/build-tracker.mjs from the audit's register (270 rows), the tracker's status and the corrective plan of 2026-11-07. Rows marked † are held to the EP's tables (see milestones.md). Status words as in the tracker; "not placed" is a row outside the milestones (the nice-to-have pool, or after Alpha)._
+_Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Production Operations drafts). Built for 2026-12-07 by tools/build-tracker.mjs from the audit's register (270 rows), the tracker's status and the corrective plan of 2026-11-07. Rows marked † are held to the EP's tables (see milestones.md). Status words as in the tracker; "not placed" is a row outside the milestones (the nice-to-have pool, or after Alpha)._
 
 **What is still missing from this draft.** The sources the EP passes: the EP's owed-by-owner list, QA's bug list (the register notes it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09: row A-QA-03) and the list of parked folders (494 uncommitted paths under pending/). Anything in those that has no register row goes in the last table, with a source and an owner; nothing is dropped.
 
@@ -87,14 +87,14 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-WORLD-14 | A1 | orb | S | minor | landed |  | No default world is decided: Orb's solo copy opens on planet 7 through a shortcut's page word, LAN fixes… |
 | A-ACCESS-01 | A2 | accessibility-localization | S | major | reported |  | There is no accessibility pass or record newer than 2026-10-31 and no runs folder for the area, so the… |
 | A-ACCESS-02 | A2 | ui-ux | S | minor | reported | CD-14 | The Hit pause slider is still shown on the Accessibility page and still has no reader outside the user… |
-| A-ACCESS-04 | A2 | ep | S | minor | not started | CD-14 | Corrective item CD-14 has an empty progress cell and no commit or record names it since 2026-11-07, although… |
+| A-ACCESS-04 | A2 | ep | S | minor | reported | CD-14 | Corrective item CD-14 has an empty progress cell and no commit or record names it since 2026-11-07, although… |
 | A-AUDIO-03 | A2 | audio-music | S | major | reported |  | Nothing in the area is proved by ear: Audio's pages say nobody has listened, and Orb's latest word… |
 | A-AUDIO-04 | A2 | audio-music | S | major | reported |  | Sound on the Alpha's platforms (a Windows desktop build, Linux, the Steam Deck) is not evidenced: every proof… |
 | A-CAMERA-02 † | A2 | camera | S | major | landed | CD-04 | (see the full table) |
-| A-CAMERA-03 | A2 | camera | S | major | reported |  | No camera test or saved record runs at the Steam Deck's 1280 by 800: every camera test fixes 1280 by 720, and… |
+| A-CAMERA-03 | A2 | camera | S | major | landed |  | No camera test or saved record runs at the Steam Deck's 1280 by 800: every camera test fixes 1280 by 720, and… |
 | A-CONTROLS-03 | A2 | controls-feel | S | major | landed |  | A pad unplugged mid-match does not pause or show a notice: player two's fighter is handed to the computer and… |
 | A-CONTROLS-07 | A2 | controls-feel | S | major | not started |  | The Steam Deck's built-in controls have never been tried: no run on a Deck or through Steam's pad layer is on… |
-| A-CONTROLS-08 | A2 | performance-platform | S | minor | not started |  | The press-to-picture latency record is not current: it measures the browser build with keyboard presses on 22… |
+| A-CONTROLS-08 | A2 | performance-platform | S | minor | briefed |  | The press-to-picture latency record is not current: it measures the browser build with keyboard presses on 22… |
 | A-LEGAL-01 † | A2 | camera | XL | blocker | reported | CD-04 | (see the full table) |
 | A-LEGAL-03 | A2 | legal-ip | S | major | landed |  | The list of gates that must be green before an outside tester plays did not exist before this audit, and… |
 | A-LEGAL-05 | A2 | legal-ip | S | major | reported |  | The tester note is a draft for the owner to send, its review row is still open on two conditions, and nothing… |
@@ -323,4 +323,4 @@ From the corrective plan: none. Every item without a closing entry, or with an o
 
 **From QA's bug list** (qa/known-bugs.md; the register's row A-QA-03 says it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09, so it is not the whole bug list). Entries: KB-001 to KB-006 (the pinned prototype, open as coded, no release blocked) and GB-001 to GB-009. Not closed: GB-003 camera jolt on a knock-away (with Camera), GB-004 a design call, GB-005 mountain tumbles (with World), GB-007 rocks round a fast fighter (not reproduced), GB-009 the blaster's balance. Fixed but not re-verified in play: GB-002, GB-006. None has a register row; they are listed apart until QA's rows A-QA-03 and A-QA-07 re-read the list against the played build.
 
-**From the parked folders** (docs/*/pending, file counts read 2026-12-06): accessibility 7, animation 53, architecture 45, art 6, audio 93, camera 362, combat 165, controls 57, design 2, director 225, legal 0, marketing 1, narrative 20, net 0, perf 8, qa 10, rendering 166, sim 182, tools 237, ui 53, vfx 85, world 82 (1859 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
+**From the parked folders** (docs/*/pending, file counts read 2026-12-07): accessibility 7, animation 54, architecture 45, art 6, audio 93, camera 360, combat 165, controls 59, design 2, director 223, legal 0, marketing 1, narrative 20, net 0, perf 8, qa 10, rendering 164, sim 181, tools 237, ui 51, vfx 78, world 76 (1840 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.

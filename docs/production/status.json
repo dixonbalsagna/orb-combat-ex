@@ -1,6 +1,6 @@
 {
   "_about": "The one file the tracker's status comes from. The Executive Producer's status messages change this file (Production Operations edits it), then `node docs/production/tools/build-tracker.mjs` rebuilds milestones.md and milestone-rows.md. Allowed row statuses: not started, briefed, reported, landed. A landed row needs a commit id in ref; a reported row needs a report or record in ref.",
-  "asOf": "2026-12-06",
+  "asOf": "2026-12-07",
   "audit": "docs/ep/alpha/audit-2026-11-13",
   "current": "A2",
   "defaultStatus": {
@@ -551,29 +551,39 @@
       "note": "Legal's RL-376: one set of privacy words (PW-1 to PW-6) carried word for word by the testers' README and the tester note (2a038fb8). The EP rules it landed, 6 December; the sitting page's part 4 uses the same words (f7d3012f)."
     },
     "A-CAMERA-03": {
-      "status": "reported",
-      "ref": "989c0d17",
-      "note": "Camera's 1280 by 800 readings on main and with the fix are on main (989c0d17); the fix itself is parked (docs/camera/pending/1280x800) and rides window 8. Landed when it does."
+      "status": "landed",
+      "ref": "b38470f88",
+      "note": "Camera's 1280 by 800 framing landed in window 8 (b38470f88); readings before and after (989c0d17). The EP reports the window landed, 7 December."
     },
     "A-PERF-05": {
       "status": "briefed",
-      "ref": "docs/rendering/pending/collapse-spike (parked, rides window 8)",
-      "note": "Part of the row: the collapse-spike fix is parked for window 8. Tools bisected the collapse step to the window 5 landing, a match change and not a camera fault (df3e87a3, c73c0cc1), and re-recorded the collapse-normal nightly (16ab8686). The beam-width cost and the Medium aura cost (L13) are still open, so the row is not reported."
+      "ref": "0ef738d7b (part: the collapse spike)",
+      "note": "Part of the row: the collapse spike fix landed in window 8 (0ef738d7b); Tools had traced the step to a match change (df3e87a3, c73c0cc1). The beam-width cost and the Medium aura cost (L13) are still open, so the row stays briefed."
     },
     "A-WORLD-02": {
       "status": "briefed",
       "ref": "ffa53902 (World's proposal), c6358d02 (Game Design's ruling)",
-      "note": "A4 work started early. The planet dials are ruled (five steps, plain words, a town in reach at every step) and parked (docs/world/pending/planet-dials, docs/rendering/pending/planet-key-dials) for window 9. The setup screen and the rest of the row are not built."
+      "note": "A4 work started early. The planet dials are ruled (five steps, plain words, a town in reach at every step) and parked (docs/world/pending/planet-dials, docs/rendering/pending/planet-key-dials) for window 9. The setup screen and the rest of the row are not built. 7 December: window 9 is next and waits only on VFX's horde-fx re-cut (EP)."
     },
     "A-MODES-02": {
       "status": "briefed",
       "ref": "b3aec583 (first-size rules); Legal RL-378 to RL-380; parks for window 9",
-      "note": "A4 work started early. Game Design ruled the first size (three weak enemies, eight waves, b3aec583). Horde words drafted (1f90b69e) and Legal has passed the words, the three enemies and the captions (RL-378, RL-379, RL-380). Parked, all for window 9: the core (docs/sim/pending/horde-first-size), the director, the camera, UI (horde-ui, horde-captions), sounds, effects (horde-fx, horde-draw), poses and strikes. None of it is on main; the row stays briefed until the pieces land and a match is played."
+      "note": "A4 work started early. Game Design ruled the first size (three weak enemies, eight waves, b3aec583). Horde words drafted (1f90b69e) and Legal has passed the words, the three enemies and the captions (RL-378, RL-379, RL-380). Parked, all for window 9: the core (docs/sim/pending/horde-first-size), the director, the camera, UI (horde-ui, horde-captions), sounds, effects (horde-fx, horde-draw), poses and strikes. None of it is on main; the row stays briefed until the pieces land and a match is played. 7 December: window 9 is next and waits only on VFX's horde-fx re-cut (EP)."
     },
     "A-AI-01": {
       "status": "briefed",
       "ref": "docs/director/pending/horde-director (parked, rides window 9)",
-      "note": "The horde director is parked (with horde-lunge-pace) for window 9. Not on main."
+      "note": "The horde director is parked (with horde-lunge-pace) for window 9. Not on main. 7 December: window 9 is next and waits only on VFX's horde-fx re-cut (EP)."
+    },
+    "A-ACCESS-04": {
+      "status": "reported",
+      "ref": "6d2874cd",
+      "note": "CD-14 progress cell filled by Accessibility (6d2874cd): three of four parts done, the fourth waits on G8. The EP corrects the row to reported, 6 December."
+    },
+    "A-CONTROLS-08": {
+      "status": "briefed",
+      "ref": "Performance (tonight's quiet window)",
+      "note": "Briefed to Performance, which reads the press-to-picture latency in tonight's quiet window, with the drawn half in Orb's one-click kit (EP, 6 December)."
     }
   },
   "added": [
@@ -583,7 +593,7 @@
       "owner": "world-environment",
       "what": "Selectable planet sizes (Orb counts A1 with small, medium and big): each generates, plays and holds the shipped quality on Orb's PC, and its frame cost is read in a quiet window.",
       "status": "reported",
-      "ref": "ac4ba152 (medium, GW1c); 85b2b9b2 and 3db4a4f8 (small, medium and big offered, 26 Nov); a clear opening on every size parked as touchClear (docs/world/pending/opening-distance, window 8)",
+      "ref": "ac4ba152 (medium, GW1c); 85b2b9b2 and 3db4a4f8 (small, medium and big offered, 26 Nov); a clear opening on every size (touchClear on) landed in window 8 (4613fe5b1)",
       "source": "Orb, 2026-11-13 night (ideas-log ID-22)",
       "note": "Part landed: the three sizes are offered on main; the hold on small and big ended with that window. Not shown as done: a quiet-window frame cost for each size (a big frame bench is recorded, 3fada71d) and Orb's second click."
     },
@@ -613,7 +623,7 @@
       "owner": "rendering-techart",
       "what": "Clipping (Rendering, with Animation): fighters' feet meet the drawn ground, and no fighter sinks into a crater or a building.",
       "status": "reported",
-      "ref": "ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%",
+      "ref": "ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; open: feet_check --size=big --split fails (a fighter drawn sunk about 0.7 s on a big planet), Rendering fixes it after window 9",
       "source": "Orb, 2026-11-13 night (ideas-log ID-22)",
       "note": "Reported (EP status 5, Sat 14 Nov 05:50)."
     },
@@ -623,7 +633,7 @@
       "owner": "encounter-systems",
       "what": "Launch rebound bug (Encounter Systems, with World): a fighter that bounces off something in the background must not ricochet on an unrealistic path. Done test: no launch rebound leaves a structure or terrain at an angle or speed the contact cannot explain, read over seeded launches, plus Orb's eye at A1.",
       "status": "reported",
-      "ref": "088264b3 (wall cone), 78081692 (bounce count); window 8 parks: the bounce cap reads the launch's tier (bc6383db ruling; docs/world/pending/bounce-cap, docs/sim/pending/launch-tier)",
+      "ref": "088264b3 (wall cone), 78081692 (bounce count); window 8 landed the bounce cap by power tier (4966002fb), launches scaled by tier (d0dde31a9) and no chase catch on a B send until the body is down (cfb501229)",
       "source": "Orb, 2026-11-14 (ideas-log ID-24)",
       "note": "Part landed (2026-11-22): the riders are in GW1b; the wall hold is still held for Orb's play, so the done test (seeded launches plus Orb's eye) is not met."
     }
@@ -800,7 +810,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, window 6 and window 7 landed since, to dcffd79e) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
+    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6, 7 and 8 landed since, to 77c7f294e) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
     "list": [
       {
         "id": "package",
@@ -939,7 +949,7 @@
             "The beam you can read (a trial)",
             "Encounter; Game Design, VFX, UI, Audio",
             "landed, switched off",
-            "the readable beam trial (b0b6eebf), wave 1 parts (31e7813d), balance and follow-ups (23f4848b, c7fe144f, 57ff62df), beams drawn as wide as they hit, the stream felling buildings and carve by tier (54bda7af). The stream joins the trial (QA's six switches). Orb must see it before it is adopted. Since, 6 December: beam detail is parked for window 8 (docs/ui/pending/beam-detail, docs/vfx/pending/beam-detail)."
+            "the readable beam trial (b0b6eebf), wave 1 parts (31e7813d), balance and follow-ups (23f4848b, c7fe144f, 57ff62df), beams drawn as wide as they hit, the stream felling buildings and carve by tier (54bda7af). The stream joins the trial (QA's six switches). Orb must see it before it is adopted. Since, 7 December: window 8 landed the Beam detail setting, Full or Simple, under the beam trial (b4193da3e)."
           ],
           [
             "Brief 3",
@@ -1044,7 +1054,7 @@
             "The trial: one aura",
             "VFX; Animation, Rendering",
             "landed, switched off",
-            "look profiles drive a fighter's aura (31e7813d). Orb has not judged it in the game. Since, 6 December: aura trails are parked for window 8, landing off, with the stand-in's two reads for Orb's eye (docs/vfx/pending/aura-trails; 929c43f9, 4408efad)."
+            "look profiles drive a fighter's aura (31e7813d). Orb has not judged it in the game. Since, 7 December: window 8 landed aura trails readable at fight size (8cad649ed); the stand-in's two reads are for Orb's eye (929c43f9, 4408efad)."
           ],
           [
             "L4",
@@ -1229,6 +1239,11 @@
       "6 Dec",
       "Window 7 (Medium brink hunt, brink note, records); A-QA-11 older bugs re-checked; A-LEGAL-12 privacy words; Tools' what-changed list; candidate rehearsal; G4 fresh read and collapse bisect",
       "c35adcbe, 33246f2f, dcffd79e, 6c843db1, 2a038fb8, 7ead0e3d, dc26466f, 6e88d660, df3e87a3"
+    ],
+    [
+      "7 Dec",
+      "Window 8 (golden 8759ed65): clear opening, bounce cap and launches by power tier, Medium computer-only pace, B-send chase ruling, Beam detail setting, collapse spike fix, Camera 1280x800, aura trails",
+      "6d3f3f712, 4613fe5b1, 4966002fb, d0dde31a9, b4193da3e, 0ef738d7b, b38470f88, 8cad649ed, cfb501229, 77c7f294e"
     ]
   ],
   "history": [
