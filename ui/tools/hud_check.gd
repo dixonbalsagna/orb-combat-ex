@@ -3138,6 +3138,40 @@ func _refusal_reason_words_rules() -> void:
 	var computer_quiet: bool = hc.model(1).teach == ""
 	_ok(words_ok and press_ok, "refusal reasons: each new code says its word (locked, launched, down, stunned, queue_full, not_yours, recovering, set_piece, chord, busy, not_ready, charging, warding), press_refused queue_full and not_ready too, and only the first three times (%s)" % str(bad))
 	_ok(computer_quiet, "refusal reasons: the computer is never told")
+	_horde_refuse_rules()
+
+
+## The horde's two refusals (Controls' horde-refusals: a signature or the stick's beam in a horde match, `horde_sig`; the grab, `horde_grab`): one line for both, "Not in this mode".
+func _horde_refuse_rules() -> void:
+	var line: String = UiData.t("prompt.refuse_horde_sig")
+	var h1 := _refusal_rules_hub()
+	h1.consume({"type": "cue", "kind": "press_refused", "actor": 0, "source": "horde_sig"})
+	var sig_press: String = h1.model(0).teach
+	var h2 := _refusal_rules_hub()
+	h2.consume({"type": "cue", "kind": "stick_refused", "actor": 0, "text": "beam", "source": "horde_sig"})
+	var sig_stick: String = h2.model(0).teach
+	var h3 := _refusal_rules_hub()
+	h3.consume({"type": "cue", "kind": "press_refused", "actor": 0, "source": "horde_grab"})
+	var grab: String = h3.model(0).teach
+	_ok(line == "Not in this mode" and UiData.t("prompt.refuse_horde_grab") == line and sig_press == line and sig_stick == line and grab == line and int(h1.stats.get("refusal_unread_horde_sig", 0)) == 0 and int(h3.stats.get("refusal_unread_horde_grab", 0)) == 0, "horde refusals: the signature, the stick's beam and the grab each say Not in this mode, and none is counted as unread (%s | %s | %s)" % [sig_press, sig_stick, grab])
+	# The stick's beam sends both cues in one tick: one word, said once.
+	var h4 := _refusal_rules_hub()
+	h4.consume({"type": "cue", "kind": "press_refused", "actor": 0, "source": "horde_sig"})
+	h4.consume({"type": "cue", "kind": "stick_refused", "actor": 0, "text": "beam", "source": "horde_sig"})
+	_ok(int(h4.refuse_n.get("0:horde_sig", 0)) == 1 and h4.model(0).teach == line, "horde refusals: the stick's beam, refused by both cues in one frame, says the word once")
+	# The first three times per reason, then only the pad's knock; a computer-played seat is never told.
+	var h5 := _refusal_rules_hub()
+	var said := 0
+	for i in range(5):
+		h5.advance(1.0 / 60.0)
+		h5.model(0).teach = ""
+		h5.consume({"type": "cue", "kind": "press_refused", "actor": 0, "source": "horde_grab"})
+		if h5.model(0).teach == line:
+			said += 1
+	var h6 := _refusal_rules_hub()
+	h6.consume({"type": "cue", "kind": "press_refused", "actor": 1, "source": "horde_sig"})
+	_ok(said == 3 and h6.model(1).teach == "", "horde refusals: the first three times per reason, then nothing (said %d), and the computer is never told" % said)
+	_ok(line.length() <= 16 and not line.to_lower().contains("kill") and not line.to_lower().contains("death"), "horde refusals: the line is no longer than the longest refusal word (Too many presses)")
 
 
 # --- A first KO in a 2v2, as the sim's own event object: not the match's end (norm() must carry `over` and `winners` from an FxEvent; the dictionary tests above could not see it) ---------------
