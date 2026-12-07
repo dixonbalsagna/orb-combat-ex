@@ -176,6 +176,22 @@ static func _cache(j: Dictionary) -> void:
 			_kTab[ti * _kNM + mi] = int(j.table[ti][mi])
 
 
+## The equator's warmth in force: climate.json temp.eq, or the planet dial's (WorldDials). useEq(NAN) puts the data's back.
+static func useEq(v: float) -> void:
+	if not _loaded:
+		_load()
+	if is_nan(v):
+		_kEq = float(_d.temp.eq) if _d.has("temp") else _kEq
+	else:
+		_kEq = v
+
+
+static func eqNow() -> float:
+	if not _loaded:
+		_load()
+	return _kEq
+
+
 ## The generation planets are made by now: a tool's or a setup's choice, else the data's.
 static func genNow() -> int:
 	return curGen if curGen > 0 else int(data().get("gen", 1))

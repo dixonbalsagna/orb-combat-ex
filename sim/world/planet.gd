@@ -53,8 +53,8 @@ static func dataHash(gen: int = 0) -> String:
 	if not _cLoaded:
 		_cLoad()
 	if (gen if gen > 0 else WorldClimate.genNow()) >= 2:
-		return _cHash + "/g2/" + WorldClimate.dataHash() + "/" + WorldLand.dataHash() + "/" + WorldSites.dataHash() + ("/r" + WorldRivers.dataHash() if WorldRivers.enabled() else "") + ("/f" + WorldField.dataHash() if (gen if gen > 0 else WorldClimate.genNow()) >= 3 else "") + WorldPlanetSize.reliefKey()   # a gen 2 planet's slices are not a gen 1 planet's, and follow climate.json and land.json; a gen 3 planet's follow field.json as well
-	return _cHash + WorldPlanetSize.reliefKey()
+		return _cHash + "/g2/" + WorldClimate.dataHash() + "/" + WorldLand.dataHash() + "/" + WorldSites.dataHash() + ("/r" + WorldRivers.dataHash() if WorldRivers.enabled() else "") + ("/f" + WorldField.dataHash() if (gen if gen > 0 else WorldClimate.genNow()) >= 3 else "") + WorldPlanetSize.reliefKey() + WorldDials.key()   # a gen 2 planet's slices are not a gen 1 planet's, and follow climate.json and land.json; a gen 3 planet's follow field.json as well
+	return _cHash + WorldPlanetSize.reliefKey() + WorldDials.key()
 
 
 static func _cLoad() -> void:
@@ -328,7 +328,7 @@ class Planet extends RefCounted:
 
 ## The memo's key: the seed and the generation, and the planet's size when it is not medium (a planet is a pure function of its seed, the data and its size: docs/world/planet-sizes.md). Medium's key is today's.
 static func _key(seed: int, gn: int) -> int:
-	return (seed * 4 + gn) ^ ((SimConst.PLANET_NC - SimConst.PLANET_NC_MEDIUM) << 40)
+	return (seed * 4 + gn) ^ ((SimConst.PLANET_NC - SimConst.PLANET_NC_MEDIUM) << 40) ^ (WorldDials.keyInt() << 52)
 
 
 ## Memoised by the seed: the planet is a pure function of it and of the data.
@@ -367,6 +367,7 @@ static func _newPlanet(seed: int, gn: int) -> Planet:
 			P.c = P.c.duplicate()
 			for k in pl:
 				P.c[k] = pl[k]
+	P.c = WorldDials.over(P.c)   # the planet dials: city and town counts, sea level (the same dictionary with no dial on)
 	P.L = float(SimConst.PLANET_NC) * SimConst.COL
 	P.R = P.L / (2.0 * SimMathx.PI)
 	return P

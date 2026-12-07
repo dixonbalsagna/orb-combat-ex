@@ -264,6 +264,7 @@ static func specOf(circ: Dictionary) -> Dictionary:
 
 static func gen(S: SimState, setup: Dictionary) -> bool:
 	WorldClimate.useGen(int(setup.get("planetGen", 0)))   # the generation this match's planet is made by: its setup's, else the data's (gen 1 unless Orb has flipped it)
+	WorldDials.use(setup)   # the planet dials this match's planet is made with (data/biomes/dials.json; step 0 and the switch off change nothing)
 	WorldBiomes.fineCols = PackedByteArray()
 	var seed: int = int(setup.planet)
 	var touch: int = int(setup.get("touch", 0))

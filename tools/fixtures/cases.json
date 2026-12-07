@@ -295881,6 +295881,62 @@
       }
     },
     {
+      "id": "dials-enabled-not-boolean",
+      "schema": "biomes-dials.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/dials.json",
+          "set": {"/enabled":"yes"}
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "dials-cities-four-steps",
+      "schema": "biomes-dials.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/dials.json",
+          "set": {"/cities":[0.33,0.58,1,1.5]}
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/cities"
+      }
+    },
+    {
+      "id": "dials-climate-too-hot",
+      "schema": "biomes-dials.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/dials.json",
+          "set": {"/climate/4":9}
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/climate/4"
+      }
+    },
+    {
+      "id": "dials-water-not-number",
+      "schema": "biomes-dials.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/dials.json",
+          "set": {"/water/0":"dry"}
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/water/0"
+      }
+    },
+    {
       "id": "water-enabled-not-boolean",
       "schema": "biomes-water.schema.json",
       "mutate": [

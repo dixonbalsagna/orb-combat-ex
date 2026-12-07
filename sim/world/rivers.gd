@@ -203,7 +203,7 @@ class Flow extends RefCounted:
 					var y: float = -1.0 + (float(r) + 0.5) * 2.0 / float(h)
 					var c: float = sqrt(maxf(0.0, 1.0 - y * y))
 					var band: float = float(mp.wBand) * WorldClimate.bandWet(y) + float(mp.bias)
-					var tEq: float = float(tp.eq) * SimDetMath.pow(c, float(tp.pow))
+					var tEq: float = WorldClimate.eqNow() * SimDetMath.pow(c, float(tp.pow))
 					for k in range(w):
 						var i: int = r * w + k
 						px[i] = c * _cs[k]

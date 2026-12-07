@@ -52,7 +52,9 @@ static func mayStart(setup: Dictionary) -> bool:
 		return true
 	var nc0: int = SimConst.PLANET_NC
 	SimConst.setPlanet(WorldPlanetSize.colsOf(setup))   # the planet is made, and asked for, at the size the setup names (World, data/biomes/sizes.json); the host's own static goes back
+	var dials0: Array = WorldDials.use(setup)   # the planet dials this setup names: its planet is the one made with them
 	var ok: bool = ready(int(setup.planet), g)
+	WorldDials.restore(dials0)
 	SimConst.setPlanet(nc0)
 	return ok
 
@@ -84,6 +86,7 @@ class Job extends RefCounted:
 	var _poolStored: bool = false
 	var _places: int = 0
 	var _setup: Dictionary = {}
+	var _dialSetup: Dictionary = {}   # the setup the planet dials are read from (WorldDials.use around each piece, as the size is bound)
 	var _cols: int = 0             # the match's arena, in columns (0: no ring to read)
 	var _ring: Dictionary = {}     # its ring, when the arena names one
 	var _rj = null                 # World's RingJob over it
@@ -96,8 +99,11 @@ class Job extends RefCounted:
 		gen = g
 		var nc0: int = SimConst.PLANET_NC
 		_nc = WorldPlanetSize.colsOf(setup) if setup.has("planet") else nc0
+		_dialSetup = setup.duplicate()   # a copy: a host that edits its dictionary after the load starts must not change the planet
 		SimConst.setPlanet(_nc)
+		var dials0: Array = WorldDials.use(setup)
 		_begin(sd, g, setup)
+		WorldDials.restore(dials0)
 		SimConst.setPlanet(nc0)
 
 	func _begin(sd: int, g: int, setup: Dictionary) -> void:
@@ -133,7 +139,9 @@ class Job extends RefCounted:
 	func step(units: int) -> bool:
 		var nc0: int = SimConst.PLANET_NC
 		SimConst.setPlanet(_nc)
+		var dials0: Array = WorldDials.use(_dialSetup)
 		var r: bool = _step(units)
+		WorldDials.restore(dials0)
 		SimConst.setPlanet(nc0)
 		return r
 

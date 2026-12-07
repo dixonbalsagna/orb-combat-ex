@@ -536,6 +536,10 @@
       "schema": "biomes-craters.schema.json"
     },
     {
+      "match": "data/biomes/dials.json",
+      "schema": "biomes-dials.schema.json"
+    },
+    {
       "match": "data/biomes/fire.json",
       "schema": "biomes-fire.schema.json"
     },

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/biomes-dials",
+  "title": "biomes.dials/1",
+  "description": "data/biomes/dials.json: the planet dials, three steps of five a setup names (WorldDials; docs/world/planet-dials.md; Game Design ruling 2026-12-06). Each list is indexed by step + 2. Policy: additionalProperties false (a key the sim does not read is an error).",
+  "type": "object",
+  "required": ["schema", "_about", "enabled", "cities", "climate", "water", "bearings"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "biomes.dials/1" },
+    "_about": { "type": "string" },
+    "enabled": { "type": "boolean", "description": "false: every step reads as 0 (the shipped value on main)." },
+    "cities": {
+      "type": "array", "minItems": 5, "maxItems": 5,
+      "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 4 },
+      "description": "A multiplier of the planet's city and town counts at each step; step 0 is 1."
+    },
+    "climate": {
+      "type": "array", "minItems": 5, "maxItems": 5,
+      "items": { "type": "number", "minimum": 0.3, "maximum": 2 },
+      "description": "climate.json temp.eq at each step (the equator's warmth); step 0 is today's."
+    },
+    "bearings": {
+      "type": "array", "minItems": 5, "maxItems": 5,
+      "items": { "type": "integer", "minimum": 0, "maximum": 64 },
+      "description": "planet.json randomBearings at each cities step (the candidate rings through the opening); 0 keeps the planet's own. Fewer places need more candidates before one meets the picker's minimum."
+    },
+    "water": {
+      "type": "array", "minItems": 5, "maxItems": 5,
+      "items": { "type": "number", "minimum": -1, "maximum": 1 },
+      "description": "planet.json seaShift at each step (the sea level; larger is more land); step 0 is today's."
+    }
+  }
+}
