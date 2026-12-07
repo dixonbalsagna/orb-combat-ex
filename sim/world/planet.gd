@@ -924,6 +924,9 @@ static func touchPoint(P: Planet, touch: int) -> Array:
 	var tries: int = int(c.touchTries) if int(c.touchLand) != 0 else 1
 	var p: Array = []
 	var reach: float = WorldPlanetSize.spawnReach()
+	var clear: float = float(c.get("touchClear", 0.0))   # touchClear (units, 0 is off): the touch-down is at least this far from the nearest place's edge, whatever the size
+	if clear > 0.0 and tries > 1:
+		return _touchClear(P, touch, tries, clear, bandReach(P))
 	var best: Array = []
 	var bestD: float = 1.0e30
 	for k in range(tries):
@@ -943,6 +946,52 @@ static func touchPoint(P: Planet, touch: int) -> Array:
 				bestD = dn
 				best = p
 	return best if not best.is_empty() else p
+
+
+## The farthest the touch-down may be from the nearest place's edge when touchClear is on: the size's spawnReach, else (medium has none) planet.json touchReach, a base send's reach. 0 is no limit.
+static func bandReach(P: Planet) -> float:
+	var r: float = WorldPlanetSize.spawnReach()
+	return r if r > 0.0 else float(P.c.get("touchReach", 0.0))
+
+
+## touchPoint with touchClear on. The first touchTries draws are the old ones (a planet whose old pick already stands clear keeps it); then touchScan more, from their own keys (touch-x, touch-y), so no draw is another touch's. A land point (not sea ice or an ice sheet) is taken when it is at least `clear` from every place's edge, for a size with a spawnReach no farther than that, and some ring through it meets the picker's strict minimum (_ringFeasible: the setup would not fall back to the hand-made world). If none is, the point that breaks the band least that some ring can be played through is taken, the earliest on a tie: short of the floor counts by the shortfall, past the reach always counts as worse than any shortfall (a fight is never out of range of a town).
+static func _touchClear(P: Planet, touch: int, tries: int, clear: float, reach: float) -> Array:
+	var c: Dictionary = P.c
+	var total: int = tries + int(c.get("touchScan", 0))
+	var short: Array = []   # [breach, draw index, point] of the land draws that do not stand clear
+	var p: Array = []
+	for k in range(total):
+		var a: float
+		var b: float
+		if k < tries:
+			a = SimRng.keyed(P.seed, "touch-a", touch * 64 + k)
+			b = SimRng.keyed(P.seed, "touch-b", touch * 64 + k)
+		else:
+			a = SimRng.keyed(P.seed, "touch-x", touch * 512 + k)
+			b = SimRng.keyed(P.seed, "touch-y", touch * 512 + k)
+		p = unitFromDraws(a, b)
+		surfAt(P, p[0], p[1], p[2])
+		if P.outH < 0.0 or P.outB == BIO_SEA_ICE or P.outB == BIO_ICE_SHEET:   # no place is built on ice, so the ground far from places is the ice cap unless it is shut out
+			continue
+		var dn: float = nearestPlace(P, p)
+		var v: float = maxf(clear - dn, 0.0)
+		if reach > 0.0 and dn > reach:
+			v = 1.0e6 + (dn - reach)   # past the reach is worse than short of the floor (a fight is never out of range of a town)
+		if v <= 0.0:
+			if _ringFeasible(P, p, touch):
+				return p
+			continue   # clear of the places but no ring through it meets the minimums
+		short.append([v, k, p])
+	short.sort_custom(func(x, y): return x[0] < y[0] or (x[0] == y[0] and x[1] < y[1]))
+	for e in short:   # none stands clear: the point that breaks the band least, among those that can be played
+		if _ringFeasible(P, e[2], touch):
+			return e[2]
+	return short[0][2] if not short.is_empty() else p
+
+
+## Whether any candidate ring through T meets the picker's strict minimum (every place standing): the test sliceFor makes, so a setup on this opening plays the planet and does not fall back to the hand-made world.
+static func _ringFeasible(P: Planet, T: Array, touch: int) -> bool:
+	return bool(pickThrough(P, T, touch).ok)
 
 
 ## The candidate circles through T, in a seeded order: through each standing city, and randomBearings of random bearing. Each is {n, u, v, idx} (idx: the order drawn).

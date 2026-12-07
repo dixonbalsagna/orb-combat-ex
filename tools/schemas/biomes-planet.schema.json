@@ -126,6 +126,9 @@
     "relaxLand",
     "touchLand",
     "touchTries",
+    "touchClear",
+    "touchScan",
+    "touchReach",
     "craterCap",
     "foldDepthMax",
     "damagedPermille",
@@ -623,6 +626,21 @@
     "touchTries": {
       "type": "integer",
       "description": "redraws"
+    },
+    "touchClear": {
+      "type": "number",
+      "minimum": 0,
+      "description": "units; 0 is off. The touch-down is at least this far from the nearest place edge, for every planet size (World, 2026-12-06)"
+    },
+    "touchReach": {
+      "type": "number",
+      "minimum": 0,
+      "description": "units; with touchClear on, the farthest the touch-down may be from the nearest place edge for a size with no spawnReach (medium); a base send's reach"
+    },
+    "touchScan": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "extra draws after touchTries when touchClear is on; if none stands clear the touch that breaks the band least is taken"
     },
     "craterCap": {
       "type": "integer",
