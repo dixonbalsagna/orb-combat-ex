@@ -329,10 +329,17 @@ const REFUSALS: Dictionary = {
 	"too_close": {"word": "Too close", "owner": "encounter", "what": "a quick RB flick in a brawl: the heavy blast can't go in an exchange he is in (stick_refused source close)"},
 	"cooling": {"word": "Cooling", "owner": "encounter", "what": "the stick's beam met the signature's wait (stick_refused source cooling)"},
 	"soon": {"word": "Soon", "owner": "encounter", "what": "the beam is waiting for its target to be free to act, up to maxWaitTicks (stick_refused source soon)"},
+	"horde_sig": {"word": "Not now", "owner": "encounter", "what": "the signature, or the stick's beam, pressed in a horde match: refused in its first size (press_refused, or stick_refused, source horde_sig)"},
+	"horde_grab": {"word": "Not now", "owner": "encounter", "what": "the grab pressed in a horde match: refused in its first size (press_refused, source horde_grab)"},
 	"other": {"word": "Not now", "owner": "controls", "what": "a refusal whose text this table does not know"},
 }
 ## The director's stick_refused cue reasons (the cue's `source`; its `text` is the stick's direction), as codes.
 const REFUSAL_TEXT: Dictionary = {"ki": "no_energy", "taken": "hit", "late": "too_late", "replaced": "replaced", "chase": "no_reach", "answered": "answered", "dodged": "dodged", "cancel": "cancelled", "refused": "not_yours", "close": "too_close", "cooling": "cooling", "soon": "soon"}
+
+
+## The seat (0 or 1) a horde cue names by its keys ("p1" or "p2"), or -1.
+static func _seat_of_keys(keys: String) -> int:
+	return 0 if keys == "p1" else (1 if keys == "p2" else -1)
 
 
 ## The reason code for a refusal cue's reason (its `source`, hud-spec sections 84 and 85): a known code passes through, the director's words map (REFUSAL_TEXT), a number (a state mask) is "busy", anything else "other".
@@ -619,6 +626,18 @@ static func requests(name: String, actor: int, target: int, text: String, amount
 			if not SimInputData.refusal_cues_on() or actor < 0 or actor > 1:
 				return []
 			return [{"slot": actor, "kind": "stick_refused", "scale": 1.0, "reason": refusal_code(source if source != "" else text)}]
+		"horde_down":
+			# The horde (sim/director/horde.gd, first size): a seat is put down. The seat's pad sags, as a lost charge does: no punch (the blow that did it has had its thud, hit_taken). A pack body (a slot over 1) has no pad.
+			if not SimInputData.haptic_impact_on() or actor < 0 or actor > 1:
+				return []
+			return [{"slot": actor, "kind": "charge_lapsed", "scale": 1.0}]
+		"horde_wind":
+			# A pack body winds up a blow at a seat (actor = the pack body; text = the seat's keys, "p1" or "p2"; source "behind" when the seat faces away). Only the one the player cannot see is told: a low thud on that seat's pad, the
+			# incoming cue (switches.hapticIncoming). One in front is on the screen.
+			var seat: int = _seat_of_keys(text)
+			if source != "behind" or seat < 0 or not SimInputData.haptic_incoming_on():
+				return []
+			return [{"slot": seat, "kind": "incoming_low", "scale": 1.0}]
 		"lunge_light", "lunge_heavy":
 			if actor >= 0 and actor <= 1:
 				_heard_lunge[actor] = true   # no pulse of its own here (the close's surge is event_requests'): the hub needs to know the press lunged
