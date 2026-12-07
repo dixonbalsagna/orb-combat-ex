@@ -9,9 +9,11 @@ Short lines at the bottom edge: the moment's own line lowest, then at most two s
 | Heard | Line | Priority |
 | :--- | :--- | ---: |
 | a knock-out; the meteor's landing | Knock-out; Huge impact | 100; 98 |
+| the horde: a player goes down | {name}: down | 96 |
 | the brink (the sim's own moment; Audio's call for it in 2v2 when that is on) | {name}: nearly beaten | 95 |
 | a beam charging; fired (which takes the charging line down) | {name}: beam charging; beam fired | 92; 90 |
 | the beam trial's danger knock | Beam: danger | 88 |
+| the horde: a player is back up; a pack body's blow winding up from behind; a player's body wearing down (the last legs say "nearly beaten", the brink's line) | {name}: back up; Attack from behind (with its side); {name}: wearing down | 84; 82; 72 |
 | a struggle's pulse; the trial's count-in | Beam: pulse; Beam: count-in | 80 |
 | a held blow full | {name}: fully charged | 70 |
 | a heavy wind-up; energy gathering | {name}: heavy blow coming; energy gathering | 66; 60 |
@@ -27,7 +29,7 @@ Short lines at the bottom edge: the moment's own line lowest, then at most two s
 
 Charging, firing, winding up, bolts, voices and a ready form also say **(off screen, left)** or **right** when that fighter is off the screen. The distant sounds have no fighter, so the side is where they sound against the camera (the strip's own view, the width Audio tests a far sound against): the blast Audio skips because the carry-on ended in sight is not captioned either.
 
-**No line:** light and medium hits (too many to read, and seen), rushes (constant in a fight, and seen), loops (their start is enough or the plate says it, as with IN THE BEAM), menu sounds, ambience, footsteps and surfaces, window and wall breaks, and the struggle's own lock sound (the moment's line says it).
+**No line:** light and medium hits (too many to read, and seen), rushes (constant in a fight, and seen), loops (their start is enough or the plate says it, as with IN THE BEAM), menu sounds, ambience, footsteps and surfaces, window and wall breaks, and the struggle's own lock sound (the moment's line says it). The horde's wave, rest, end, a join and the pack's arrivals, wind-ups and falls have no line either: the banner, the result card and the plates show them, or there are too many (`docs/ui/horde-ui.md`).
 
 Which sound gets which word is data: `ui/data/sound_captions.json`, matched on Audio's voice class and sound. A sound Audio adds has no line until it is added there. `hud_check` fails if a rule names a class or sound Audio no longer has, or a grunt caption has no word.
 

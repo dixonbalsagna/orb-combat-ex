@@ -115,6 +115,7 @@ func _run() -> void:
 	await _save_reason_rules()
 	await _boot_load_menu_rules()
 	await _plain_words_rules()
+	await _horde_caption_rules()
 	await _launch_marks_rules()
 	await _tug_rules()
 	await _struggle_record_rules()
@@ -14638,6 +14639,78 @@ func _snd_step(hud: UiHud, n: int = 1, dt: float = 1.0 / 60.0) -> void:
 	for i in range(n):
 		hud.advance(dt)
 		await process_frame
+
+
+## The horde's four captions (docs/ui/sound-captions.md; Audio's horde-sounds classes): a player down, back up, a pack body's blow from behind, a player's body wearing down; the last legs are the brink's line; nothing else of the horde is captioned.
+func _horde_caption_rules() -> void:
+	var ids := {"horde.down": "snd_horde_down", "horde.up": "snd_horde_up", "horde.behind": "snd_horde_behind", "horde.worn": "snd_horde_worn"}
+	var got := {}
+	for cls in ids:
+		got[cls] = UiSoundCaptions.rule_for(_snd_cue(cls, cls))
+	var prio: Array = [int(got["horde.down"].get("priority", 0)), int(got["horde.up"].get("priority", 0)), int(got["horde.behind"].get("priority", 0)), int(got["horde.worn"].get("priority", 0))]
+	var ok_rules := true
+	for cls in ids:
+		ok_rules = ok_rules and str(got[cls].get("word", "")) == str(ids[cls])
+	_ok(ok_rules and prio == [96, 84, 82, 72] and bool(got["horde.down"].get("who", false)) and bool(got["horde.up"].get("who", false)) and bool(got["horde.worn"].get("who", false)) and bool(got["horde.behind"].get("side", false)) and not bool(got["horde.behind"].get("who", false)), "horde captions: four rules, down 96, back up 84, from behind 82 (a side, no name), wearing down 72")
+	_ok(UiSoundCaptions.words(got["horde.down"], "Grist", 0) == "Grist: down" and UiSoundCaptions.words(got["horde.up"], "Grist", 0) == "Grist: back up" and UiSoundCaptions.words(got["horde.worn"], "Grist", 0) == "Grist: wearing down" and UiSoundCaptions.words(got["horde.behind"], "", 0) == "Attack from behind" and UiSoundCaptions.words(got["horde.behind"], "", -1) == "Attack from behind (off screen, left)", "horde captions: the words are as agreed, and the side is said off the screen")
+	var silent := PackedStringArray()
+	for cls in ["horde.wave", "horde.arrive", "horde.rest", "horde.over", "horde.join", "horde.wind", "horde.swing", "horde.fall"]:
+		if not UiSoundCaptions.rule_for(_snd_cue(cls, cls)).is_empty():
+			silent.append(cls)
+	_ok(silent.is_empty(), "horde captions: no line for the wave, the rest, the end, a join, the pack's arrivals and moves (%s)" % ", ".join(silent))
+	var brink: Dictionary = UiSoundCaptions.rule_for(_snd_cue("coop.brink", "coop.brink"))
+	_ok(str(brink.get("word", "")) == "snd_brink" and UiSoundCaptions.words(brink, "Grist", 0) == "Grist: nearly beaten", "horde captions: the last legs are the brink's own line, Nearly beaten")
+	var low := ""
+	for k in ["down", "back up", "behind", "wearing down"]:
+		low += " " + k
+	var death := false
+	for w in ["kill", "dead", "death", "die", "slain", "wiped", "survive", "casualty"]:
+		death = death or low.contains(w)
+	_ok(not death, "horde captions: no death word")
+	# Urgent: a player going down takes a place at once, over lines that are younger than half a second.
+	var q := UiSoundCaptions.new()
+	q.enabled = true
+	q.offer("worn.0", "A: wearing down", got["horde.worn"])
+	q.offer("behind.-1", "Attack from behind", got["horde.behind"])
+	q.offer("horde_down.1", "B: down", got["horde.down"])
+	var urgent: Array = Array(q.texts())
+	urgent.sort()
+	_ok(urgent == ["A: wearing down", "B: down"] or urgent == ["Attack from behind", "B: down"], "horde captions: a player going down takes a place at once (%s)" % str(urgent))
+	# In the HUD: the named ones name the fighter nearest the sound, and the blow from behind says its side.
+	var minimal_before: bool = UiData.feature("minimal_hud")   # put back what the run had (the older rules look at the full HUD)
+	UiData.set_feature("minimal_hud", true)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var pos: Array = [Vector2(400, 360), Vector2(880, 360)]
+	hud.anchor_fn = func(i: int) -> Dictionary: return {"pos": pos[i], "h": 120.0, "visible": true}
+	hud.set_option("edge_captions", true)
+	await _snd_step(hud)
+	var n0: String = hud.hub.model(0).name
+	var n1: String = hud.hub.model(1).name
+	var fake := {"fighters": [{"x": 0.0, "y": 0.0}, {"x": 900.0, "y": 0.0}]}
+	var lines := []
+	for spec in [["horde.down", 900.0], ["horde.up", 0.0], ["horde.worn", 900.0]]:
+		hud.hub.sounds.clear()
+		hud.sound_captions([_snd_cue(str(spec[0]), str(spec[0]), float(spec[1]))], _SndWorld.new(fake))
+		lines.append(" ".join(hud.hub.sounds.texts()))
+	_ok(lines == [n1 + ": down", n0 + ": back up", n1 + ": wearing down"], "horde captions: down, back up and wearing down name the fighter nearest the sound (%s)" % str(lines))
+	hud.strip_fn = func() -> Dictionary: return {"cam_x": 1000.0, "cam_w": 800.0}
+	var behind := []
+	for x in [1100.0, 100.0, 1900.0]:
+		hud.hub.sounds.clear()
+		hud.sound_captions([_snd_cue("horde.behind", "horde.behind", x)])
+		behind.append(" ".join(hud.hub.sounds.texts()))
+	_ok(behind == ["Attack from behind", "Attack from behind (off screen, left)", "Attack from behind (off screen, right)"], "horde captions: a blow from behind says its side when it is off the screen (%s)" % str(behind))
+	hud.set_option("edge_captions", false)
+	hud.hub.sounds.clear()
+	hud.sound_captions([_snd_cue("horde.down", "horde.down", 900.0)], _SndWorld.new(fake))
+	_ok(hud.hub.sounds.texts().is_empty(), "horde captions: with Captions off nothing is drawn")
+	hud.queue_free()
+	await process_frame
+	UiData.set_feature("minimal_hud", minimal_before)
 
 
 func _sound_captions_rules() -> void:
