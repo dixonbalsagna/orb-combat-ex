@@ -15,8 +15,33 @@ func _ok(c: bool, what: String) -> void:
 		print("FAIL ", what)
 
 
+var _old_on: bool = false   # the staged rows' old opening is in force (_old_opening)
+var _clear_was = null       # planet.json touchClear as it ships, while it is
+
+
+## The old opening (window 8) for the staged rows: they write the bodies' places and speeds from the match's opening and were tuned on it, and World's
+## clear opening (planet.json touchClear) moves the touch-down (planet 7 touch 1 now opens with the pair 1,530 units apart in height, so a staged
+## row would start split). touchClear 0 in memory for them; the rows a match plays itself (AI) play the opening as it ships. Planets are memoised
+## by seed and keep the data they were made with, so the made ones are forgotten at each switch. As Rendering's render-old-opening and World's
+## WorldPin.oldOpening(); the clear opening has its own check, sim/world/tools/touch_clear_check.gd.
+func _old_opening(on: bool) -> void:
+	if on == _old_on:
+		return
+	_old_on = on
+	var cfg: Dictionary = WorldPlanet.cfg()
+	if on:
+		_clear_was = cfg.get("touchClear", null)
+		cfg["touchClear"] = 0.0
+	elif _clear_was == null:
+		cfg.erase("touchClear")
+	else:
+		cfg["touchClear"] = _clear_was
+	WorldPlanet.forget()
+
+
 ## A staged flight apart and back: returns what the divider and the fighters did.
 func _run(share: float, human: int, side: float) -> Dictionary:
+	_old_opening(true)   # (window 8: two bodies flown 300 apart, 500 above the ground, must merge at the end; on the clear opening planet 7 touch 1 is a slope)
 	var S: SimState = SimCore.createSim()
 	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false})
 	S.dt = SplitRig.DT
@@ -67,6 +92,7 @@ func _run(share: float, human: int, side: float) -> Dictionary:
 
 ## Real AI fights at 70/30, the player in slot 0: he never leaves his own pane. The CPU's narrow pane is reported, not failed: he can leave it for a moment.
 func _real() -> void:
+	_old_opening(false)   # (window 8: the real fights play the opening as it ships)
 	var worst: Array = [0, 0]
 	for seed in [1, 2, 3]:
 		var S: SimState = SimCore.createSim()

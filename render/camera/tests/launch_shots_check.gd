@@ -22,6 +22,8 @@ const RELEASE_TICKS: int = 10
 ## down in a tick as the split opened, and the shared view's height, led by its target's velocity, landed on it in that tick) is 0.042: a height
 ## target that jumps is eased to, not led (CamParams.M_YJOLT). Fight 2's 0.263 was the landscape shot's lean flipping sides, fixed.
 const KNOWN_JOLT: Dictionary = {}
+var _old_on: bool = false   # the staged rows' old opening is in force (_old_opening)
+var _clear_was = null       # planet.json touchClear as it ships, while it is
 
 
 func _ok(cond: bool, what: String) -> void:
@@ -31,7 +33,28 @@ func _ok(cond: bool, what: String) -> void:
 		print("FAIL ", what)
 
 
+## The old opening (window 8) for the staged rows: they write the bodies' places and speeds from the match's opening and were tuned on it, and World's
+## clear opening (planet.json touchClear) moves the touch-down (planet 7 touch 1 now opens with the pair 1,530 units apart in height, so a staged
+## row would start split). touchClear 0 in memory for them; the rows a match plays itself (AI) play the opening as it ships. Planets are memoised
+## by seed and keep the data they were made with, so the made ones are forgotten at each switch. As Rendering's render-old-opening and World's
+## WorldPin.oldOpening(); the clear opening has its own check, sim/world/tools/touch_clear_check.gd.
+func _old_opening(on: bool) -> void:
+	if on == _old_on:
+		return
+	_old_on = on
+	var cfg: Dictionary = WorldPlanet.cfg()
+	if on:
+		_clear_was = cfg.get("touchClear", null)
+		cfg["touchClear"] = 0.0
+	elif _clear_was == null:
+		cfg.erase("touchClear")
+	else:
+		cfg["touchClear"] = _clear_was
+	WorldPlanet.forget()
+
+
 func _match(tier: float, ai: bool = false, seed: int = 77, planet: int = 7) -> SimState:
+	_old_opening(not ai)   # (window 8: a staged row plays the old opening, an AI row the opening as it ships)
 	var S: SimState = SimCore.createSim()
 	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, {"planet": planet, "touch": 1, "planetGen": 3, "intro": false})
 	S.dt = DT

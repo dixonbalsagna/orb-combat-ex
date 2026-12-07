@@ -339,6 +339,12 @@ func _initialize() -> void:
 			var wh: PackedStringArray = a_sz.substr(7).split("x")
 			VW = float(wh[0])
 			VH = float(wh[1])
+	# The old opening (window 8): every row here is a staged chase from planet 7 touch 2's opening (the rival's AI off, the presses
+	# scripted), tuned on it; World's clear opening (planet.json touchClear) moves the touch-down. touchClear 0 in memory, and the made planets
+	# forgotten (memoised by seed with the data they were made with). Each check is its own process: nothing to put back. As Rendering's
+	# render-old-opening; the clear opening has its own check, sim/world/tools/touch_clear_check.gd.
+	WorldPlanet.cfg()["touchClear"] = 0.0
+	WorldPlanet.forget()
 	DirChaseTap.setForce(1)
 	DirArc.setForce(1)
 	for wait in [0, 8, 20]:
