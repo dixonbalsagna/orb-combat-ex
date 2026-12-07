@@ -176,6 +176,9 @@ func update(hub: VfxHub, host, a: float, cam_x: float, zoom: float, half_w: floa
 		n = _press(n, S, hub, host, cam_x, half_w, a, bh, minpx, alpha)
 		n = _zip(n, S, hub, host, cam_x, half_w, a, bh, minpx, alpha)
 		n = _reach(n, S, hub, host, cam_x, half_w, a, bh, minpx, alpha)
+	# Horde, first size: the pack's entrance streak, a worn seat's motes and a fall's low streaks (cue-driven: nothing is drawn unless a horde's cues came).
+	if hub.horde_enabled and not hub.horde.idle():
+		n = _horde(n, S, hub, host, cam_x, half_w, a, bh, minpx, alpha)
 	# The rival's glasses glare, over his face.
 	if hub.glare_enabled:
 		n = _glare(n, S, hub, host, cam_x, half_w, a, bh, minpx)
@@ -1625,6 +1628,81 @@ func _head_of(S: SimState, host, i: int, a: float) -> Vector4:
 
 ## The glare (glare.gd): the lens goes opaque in a pale violet wedge (frame C, the bare wedge), a lighter wedge cut across it, and a deeper violet rim.
 ## A glint (a signature's wind-up) is a slash crossing a half-opaque lens; a seal break adds a crack. Every shape is hard-edged and in his violet.
+## Horde, first size (horde.gd; docs/vfx/horde-fx.md). Thin tapering streaks, small bits and low streaks, all behind the bodies and in their own lane colours: no disc, no ring over a fighter, no flash, no bar.
+func _horde(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float, a: float, bh: float, minpx: float, alpha: float) -> int:
+	var hd: VfxHorde = hub.horde
+	var red: bool = hub.reduced_motion
+	hd.shown = 0
+	# The entrance: two bands taper off the body back along the straight line it flew, shorter and fainter as it slows.
+	for ar: VfxHorde.Arrival in hd.arrivals:
+		if n >= CAP - 20:
+			break
+		var st: float = maxf(ar.age - (1.0 - a), 0.0)
+		var u: float = clampf(st / ar.life, 0.0, 1.0)
+		var cur: Vector2 = Vector2(SimWrap.sdx(cam_x, host.fighter_x(ar.slot, a)), host.fighter_pose(ar.slot, a).y)
+		var origin: Vector2 = Vector2(SimWrap.sdx(cam_x, ar.sx), ar.sy)
+		if absf(cur.x) > half_w + 12.0 * bh and absf(origin.x) > half_w + 12.0 * bh:
+			continue
+		var dv: Vector2 = cur - origin
+		var dist: float = dv.length()
+		if dist < VfxHorde.p("arrive", "min_travel"):
+			continue
+		var back: Vector2 = -dv / dist
+		var slow: float = smoothstep(0.65, 1.0, u)      # the entrance slows at its end: the bands shorten and fade only then, so they are at full strength when the body comes into the picture
+		var ln: float = minf(dist, VfxHorde.p("arrive", "trail_bh") * bh) * (1.0 - 0.5 * slow)
+		var az: float = host.fighter_z(ar.slot, a) + Z_FX - 12.0
+		var col: Color = ar.col.lightened(0.12)
+		col.a = alpha * VfxHorde.p("arrive", "alpha") * (1.0 - slow)
+		hd.shown += 1
+		for kk in [VfxHorde.p("arrive", "head_k"), VfxHorde.p("arrive", "hip_k")]:
+			var w: float = maxf(VfxHorde.p("arrive", "band_w") * (0.8 if kk > 0.6 else 1.0), minpx * 1.5)
+			n = _wedge(n, cur + Vector2(0.0, bh * float(kk)), back, ln, w, az, col)
+	# The worn read: a few small motes drift off a worn seat's body and fall, behind and below him: more of them at each stage, never a bar or a marker over him.
+	for slot in hd.stage:
+		if n >= CAP - 20:
+			break
+		var si: int = int(slot)
+		if si < 0 or si >= S.fighters.size():
+			continue
+		var gx: float = SimWrap.sdx(cam_x, host.fighter_x(si, a))
+		if absf(gx) > half_w + 3.0 * bh:
+			continue
+		var gy: float = host.fighter_pose(si, a).y
+		var stg: int = int(hd.stage[slot])
+		var count: int = VfxHorde.mote_count(stg, red)
+		var wz: float = host.fighter_z(si, a) + Z_FX - 14.0
+		var wc: Color = VfxPress.lane_of(S, si).lightened(0.2)
+		var clock: float = float(S.T)
+		var sz: float = VfxHorde.p("worn", "size")
+		hd.shown += 1
+		for j in range(count):
+			var m: Vector3 = VfxHorde.mote_at(si, j, count, clock)
+			var mc: Color = wc
+			mc.a = alpha * VfxHorde.p("worn", "alpha") * sin(PI * m.x)
+			var at := Vector2(gx + m.y * bh, gy + bh * (m.z - VfxHorde.p("worn", "fall_bh") * m.x * m.x))
+			n = _put(n, at, Vector2(0.0, 1.0), maxf(sz * 1.8, minpx * 1.6), maxf(sz * 0.7, minpx * 1.2), wz, mc, 0.5, 0.5, SHAPE_STREAK)
+	# A fall: three short low streaks fan up off the place it fell (the dust is the debris pool's); nobody is shown to die, nothing fades the body.
+	for fl: VfxHorde.Fall in hd.falls:
+		if n >= CAP - 10:
+			break
+		var fst: float = maxf(fl.age - (1.0 - a), 0.0)
+		var fu: float = clampf(fst / fl.life, 0.0, 1.0)
+		var fx0: float = SimWrap.sdx(cam_x, fl.x)
+		if absf(fx0) > half_w + 4.0 * bh:
+			continue
+		var fc: Color = fl.col.lightened(0.1)
+		fc.a = alpha * VfxHorde.p("fall", "alpha") * (1.0 - fu)
+		var cnt: int = int(VfxHorde.p("fall", "streaks"))
+		var fz: float = Z_FX - 12.0
+		hd.shown += 1
+		for k in range(cnt):
+			var ang: float = lerpf(0.2, PI - 0.2, float(k) / float(maxi(cnt - 1, 1)))
+			var fd := Vector2(cos(ang), sin(ang))
+			var fl_len: float = VfxHorde.p("fall", "streak_bh") * bh * (0.4 + 0.6 * fu)
+			n = _wedge(n, Vector2(fx0, fl.y + 6.0) + fd * (0.15 * bh), fd, fl_len, maxf(4.0, minpx * 1.5), fz, fc)
+	return n
+
+
 func _glare(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float, a: float, bh: float, minpx: float) -> int:
 	var gl: VfxGlare = hub.glare
 	for i in range(mini(2, S.fighters.size())):

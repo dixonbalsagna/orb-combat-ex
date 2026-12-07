@@ -233,6 +233,7 @@ func _run() -> void:
 	_beam_cost()
 	_beam_detail()
 	_beam_carry()
+	_horde_fx()
 	_meteor()
 	_flight_lines()
 	_perf_level()
@@ -9189,6 +9190,89 @@ func _beam_detail() -> void:
 	SimCore.dispose(S)
 	VfxBeamLook.quality = was
 	VfxBeamLook.light = was_light
+
+
+func _horde_fx() -> void:
+	print("horde, first size: the entrance streak, the worn read and the fall")
+	VfxHorde._loaded = false
+	VfxHorde._data = {}
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"horde": false})      # an ordinary match whatever the horde's data switch says: these rows feed the cues by hand
+	var hub := VfxHub.new()
+	hub.reset(S, 4)
+	_check(hub.horde.idle() and hub.horde_enabled, "in an ordinary match the horde's effects are idle: nothing is made until its cues come")
+	var mk := func(kind: String, text: String, actor: int) -> SimState.FxEvent:
+		var e := SimState.FxEvent.new()
+		e.type = "cue"
+		e.kind = kind
+		e.text = text
+		e.actor = float(actor)
+		return e
+	var hd := VfxHorde.new()
+	hd.on_events(S, [mk.call("energy_reach", "bolt", 0), mk.call("windup", "", 1)], false, null)
+	_check(hd.idle(), "other cues make nothing")
+	hd.on_events(S, [mk.call("horde_arrive", "fodder", 1)], false, null)
+	_check(hd.arrivals.size() == 1 and is_equal_approx(hd.arrivals[0].life, 16.0) and absf(hd.arrivals[0].sx - float(S.fighters[1].x)) < 0.01, "an arrival's streak lasts the entrance's 16 ticks and starts where the body came in")
+	for k in range(15):
+		hd.step(S, false)
+	var still_there: bool = hd.arrivals.size() == 1
+	hd.step(S, false)
+	_check(still_there and hd.arrivals.is_empty(), "it is gone after the 16 ticks")
+	hd.on_events(S, [mk.call("horde_arrive", "grunt", 1)], false, null)
+	for k in range(30):
+		hd.step(S, true)
+	_check(hd.arrivals.size() == 1 and hd.arrivals[0].age == 0.0, "a held sim (hit-stop, a pause) holds the streak")
+	if "out" in S.fighters[1]:      # the horde's away bodies (a fallen or not-yet-sent place): its streak ends the tick it goes away
+		S.fighters[1].out = true
+		hd.step(S, false)
+		var ended: bool = hd.arrivals.is_empty()
+		S.fighters[1].out = false
+		_check(ended, "an arrival whose body goes away (the horde's `out`) ends its streak at once")
+	hd.reset()
+	hd.on_events(S, [mk.call("horde_worn", "half", 0)], false, null)
+	var s1: int = int(hd.stage.get(0, 0))
+	hd.on_events(S, [mk.call("horde_worn", "quarter", 0)], false, null)
+	var s2: int = int(hd.stage.get(0, 0))
+	hd.on_events(S, [mk.call("horde_worn", "half", 0)], false, null)
+	var s2b: int = int(hd.stage.get(0, 0))
+	hd.on_events(S, [mk.call("horde_last", "", 0)], false, null)
+	var s3: int = int(hd.stage.get(0, 0))
+	hd.on_events(S, [mk.call("horde_last", "", 1)], false, null)
+	hd.on_events(S, [mk.call("horde_up", "", 0)], false, null)
+	var after_up: bool = hd.stage.has(0)
+	hd.on_events(S, [mk.call("horde_down", "", 1)], false, null)
+	_check([s1, s2, s2b, s3] == [1, 2, 2, 3] and not after_up and not hd.stage.has(1), "the worn read goes half, a quarter, the last legs, never back down on its own, and a seat that gets up or goes down sheds nothing")
+	hd.on_events(S, [mk.call("horde_worn", "half", 0), mk.call("horde_over", "", -1)], false, null)
+	_check(hd.stage.is_empty(), "the run's end clears it")
+	var c1: int = VfxHorde.mote_count(1, false)
+	var c2: int = VfxHorde.mote_count(2, false)
+	var c3: int = VfxHorde.mote_count(3, false)
+	_check(c1 >= 1 and c1 < c2 and c2 < c3 and VfxHorde.mote_count(3, true) < c3 and VfxHorde.mote_count(1, true) >= 1, "more motes at each stage (%d, %d, %d), fewer in reduced motion" % [c1, c2, c3])
+	var ma: Vector3 = VfxHorde.mote_at(0, 2, c3, 12.5)
+	var mb: Vector3 = VfxHorde.mote_at(0, 2, c3, 12.5)
+	var mc: Vector3 = VfxHorde.mote_at(0, 3, c3, 12.5)
+	_check(ma == mb and ma != mc and ma.x >= 0.0 and ma.x < 1.0 and absf(ma.y) <= VfxHorde.p("worn", "spread_bh") + 0.001, "a mote is a pure function of its seat, its number and the clock: the same tick draws the same picture, and the motes differ from one another")
+	var made_before: int = int(hub.horde.made.get("puff", 0))
+	hub.horde.on_events(S, [mk.call("horde_fall", "sent", 1)], false, hub.debris)
+	_check(hub.horde.falls.size() == 1 and int(hub.horde.made.get("puff", 0)) == made_before + 1, "a fall leaves low streaks and one puff of dust where the body fell")
+	hub.horde.on_events(S, [mk.call("horde_fall", "launched", 1)], false, hub.debris)
+	_check(hub.horde.falls.size() == 1 and int(hub.horde.made.get("puff", 0)) == made_before + 1 and int(hub.horde.made.get("launched", 0)) == 1, "a heavy's launched fall adds nothing of its own: the launch and the world's landing events (dust by biome, a splash over water) carry it")
+	var shipped: Dictionary = VfxHorde._json_for_test()
+	var keys_ok: bool = true
+	for g in VfxHorde.DEFAULTS:
+		var have: Dictionary = shipped.get(g, {})
+		for kk in (VfxHorde.DEFAULTS[g] as Dictionary):
+			keys_ok = keys_ok and have.has(kk)
+		for kk in have:
+			keys_ok = keys_ok and (VfxHorde.DEFAULTS[g] as Dictionary).has(kk)
+	_check(keys_ok, "data/vfx/horde.json and the shipped defaults name the same keys")
+	_check(VfxHorde.p("arrive", "alpha") <= 0.8 and VfxHorde.p("worn", "alpha") <= 0.8 and VfxHorde.p("fall", "alpha") <= 0.8 and VfxHorde.p("arrive", "life") == 16.0, "every mark is faint (alpha 0.8 at most) and the entrance is the design's 16 ticks")
+	var view_src: String = FileAccess.get_file_as_string("res://render/vfx/shots_view.gd")
+	var a0: int = view_src.find("func _horde(")
+	var a1: int = view_src.find("func _glare(", a0)
+	var body: String = view_src.substr(a0, a1 - a0)
+	_check(a0 > 0 and not body.contains("SHAPE_DISC") and not body.contains("SHAPE_RING") and not body.contains("SHAPE_HEX"), "the horde's marks are streaks and small bits only: no disc, no ring and no hoop over a fighter")
+	_check(not body.contains("flashes") and not body.contains("allow_full"), "and no flash: nothing of the horde's asks the flash register")
 
 
 func _beam_carry() -> void:

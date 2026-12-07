@@ -612,6 +612,10 @@
       "schema": "vfx-react.schema.json"
     },
     {
+      "match": "data/vfx/horde.json",
+      "schema": "vfx-horde.schema.json"
+    },
+    {
       "match": "data/vfx/earth.json",
       "schema": "vfx-earth.schema.json"
     },

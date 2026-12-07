@@ -90,6 +90,8 @@ var reduced_flashing: bool = false:             # UI's reduced-flashing setting:
 	set(v):
 		reduced_flashing = v or (other_fights_enabled and calm_lock)
 		_tell_register()
+var horde := VfxHorde.new()                      # the horde's cue effects (horde.gd): a pack body's entrance streak, a worn seat's motes, a fall's dust; nothing until its cues come
+var horde_enabled: bool = true
 var inreach := VfxReach.new()                   # energy arts in reach and the launcher's marks (reach.gd), behind the same flag
 var tremor := VfxTremor.new()                  # the catastrophe tier's tremor: dust curtains and rubble (tremor.gd, dust_view.gd), on its cue
 var blastcloud := VfxBlastCloud.new()          # the catastrophe tier's blast cloud: stem, cap, dust wall and the one fireball light (blast_cloud.gd, cloud_view.gd), on its cue
@@ -190,6 +192,7 @@ func reset(S: SimState, p_seed: int) -> void:
 	stages.reset()
 	zip.reset()
 	inreach.reset()
+	horde.reset()
 	tremor.reset()
 	blastcloud.reset()
 	scars.reset()
@@ -474,6 +477,9 @@ func _consume(S: SimState, events: Array) -> void:
 		debris.reduced = reduced_motion
 		stages.step(S, frozen, debris, Callable(self, "front_z"), quality, reduced_motion)
 		stages.on_events(S, events, debris, Callable(self, "front_z"), quality, reduced_motion)
+	if horde_enabled:
+		horde.step(S, frozen)
+		horde.on_events(S, events, reduced_motion, debris)
 	if press_enabled:
 		press.beat_glint = beat_glint_enabled
 		press.step(S, frozen)

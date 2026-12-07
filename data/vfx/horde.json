@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "_note": "Horde, first size: the effects of three cues (render/vfx/horde.gd; docs/vfx/horde-fx.md). arrive: a pack body's entrance (life: ticks it lasts, 16 as the design's streak; trail_bh: the longest the bands run behind it, in body heights; band_w: their width in world units; head_k and hip_k: the two bands' heights as a share of a body; alpha; min_travel: under this many units from where it came in nothing is drawn). worn: the motes a worn seat sheds (half_per_s, quarter_per_s, last_per_s: motes a second at each stage; life_s: how long one lasts; fall_bh: how far it falls; size in world units; alpha; spread_bh: how far to the side of the body's middle they start, at most; reduced_k: the share kept in reduced motion). fall: life in ticks, the low streaks (streaks, streak_bh) and the dust puff (size, life in seconds). Drawing only: no sim state, hash or network key.",
+  "arrive": {
+    "life": 16,
+    "trail_bh": 6.0,
+    "band_w": 10.0,
+    "head_k": 0.78,
+    "hip_k": 0.42,
+    "alpha": 0.7,
+    "min_travel": 40.0
+  },
+  "worn": {
+    "half_per_s": 4.0,
+    "quarter_per_s": 8.0,
+    "last_per_s": 14.0,
+    "life_s": 0.9,
+    "fall_bh": 0.9,
+    "size": 10.0,
+    "alpha": 0.75,
+    "spread_bh": 0.5,
+    "reduced_k": 0.5
+  },
+  "fall": {
+    "life": 12,
+    "streaks": 3,
+    "streak_bh": 0.8,
+    "puff_size": 22.0,
+    "puff_life": 0.7,
+    "alpha": 0.6
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/vfx-horde",
+  "title": "Horde effects (version 1)",
+  "description": "data/vfx/horde.json: the effects of three of the horde's cues: a pack body's entrance streak, a worn seat's motes, and a fall's dust and low streaks (docs/vfx/horde-fx.md). Drawing only. Version field: version. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "required": ["version", "arrive", "worn", "fall"],
+  "additionalProperties": false,
+  "patternProperties": {"^_": true},
+  "properties": {
+    "version": {"const": 1},
+    "arrive": {
+      "type": "object",
+      "required": ["life", "trail_bh", "band_w", "head_k", "hip_k", "alpha", "min_travel"],
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "properties": {
+        "life": {"type": "number", "minimum": 4, "maximum": 40},
+        "trail_bh": {"type": "number", "minimum": 0.5, "maximum": 12},
+        "band_w": {"type": "number", "minimum": 1, "maximum": 20},
+        "head_k": {"type": "number", "minimum": 0, "maximum": 1.2},
+        "hip_k": {"type": "number", "minimum": 0, "maximum": 1.2},
+        "alpha": {"type": "number", "minimum": 0, "maximum": 0.8},
+        "min_travel": {"type": "number", "minimum": 0, "maximum": 400}
+      }
+    },
+    "worn": {
+      "type": "object",
+      "required": ["half_per_s", "quarter_per_s", "last_per_s", "life_s", "fall_bh", "size", "alpha", "spread_bh", "reduced_k"],
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "properties": {
+        "half_per_s": {"type": "number", "minimum": 0, "maximum": 30},
+        "quarter_per_s": {"type": "number", "minimum": 0, "maximum": 30},
+        "last_per_s": {"type": "number", "minimum": 0, "maximum": 30},
+        "life_s": {"type": "number", "minimum": 0.2, "maximum": 2},
+        "fall_bh": {"type": "number", "minimum": 0, "maximum": 2},
+        "size": {"type": "number", "minimum": 1, "maximum": 12},
+        "alpha": {"type": "number", "minimum": 0, "maximum": 0.8},
+        "spread_bh": {"type": "number", "minimum": 0.3, "maximum": 0.8},
+        "reduced_k": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "fall": {
+      "type": "object",
+      "required": ["life", "streaks", "streak_bh", "puff_size", "puff_life", "alpha"],
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "properties": {
+        "life": {"type": "number", "minimum": 4, "maximum": 40},
+        "streaks": {"type": "number", "minimum": 0, "maximum": 6},
+        "streak_bh": {"type": "number", "minimum": 0.2, "maximum": 2},
+        "puff_size": {"type": "number", "minimum": 4, "maximum": 60},
+        "puff_life": {"type": "number", "minimum": 0.2, "maximum": 2},
+        "alpha": {"type": "number", "minimum": 0, "maximum": 0.8}
+      }
+    }
+  }
+}

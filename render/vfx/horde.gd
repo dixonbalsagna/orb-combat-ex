@@ -1,0 +1,183 @@
+class_name VfxHorde
+extends RefCounted
+## Horde, first size: the effects side of three of its cues (Simulation's park docs/sim/pending/horde-first-size/, the design docs/design/horde-first-size.md; docs/vfx/horde-fx.md).
+## Presentation only: it reads cues and fighters, draws no random number, never writes the sim. It does nothing until the horde's cues come, and they come only in a horde match, so with the
+## horde's switch off nothing here runs and no picture changes. Drawn by shots_view.gd `_horde`.
+##
+##   the entrance   `horde_arrive` (actor the pack body, text its kind): the body streaks in from 40 bh away at 3.2 x flat out for 16 ticks. Two thin tapering streak bands trail it along the
+##                  straight line it flies (head and hip height), in its own lane colour, gone as it slows. No disc, no flash.
+##   the worn read  `horde_worn` (actor the seat, text half or quarter) and `horde_last` (actor the seat): while a seat's body is worn it sheds a few small motes in its lane colour that
+##                  drift off the body and fall, more of them each stage (half, a quarter, the last legs). Never a bar, a ring or a marker over the fighter: the motes are behind and below
+##                  him, and a still picture shows the same motes. `horde_up` and `horde_down` end it for that seat.
+##   the fall       `horde_fall` (actor the pack body, text how it went): a puff of dust and three short low streaks where it fell, for a drop in place or a short send. A heavy's `launched` fall adds nothing: the launch
+##                  and the world's own landing events (dust by biome, a splash over water) carry it. Nobody dies: no red, nothing fades or dissolves, the
+##                  fallen body is Rendering's (it lies where it fell and is taken away once it is out of view).
+## Rendering draws the pack bodies (horde-draw) and Animation the poses; this reads their places from the sim and draws behind them.
+
+const DEFAULTS: Dictionary = {
+	"arrive": {"life": 16.0, "trail_bh": 6.0, "band_w": 10.0, "head_k": 0.78, "hip_k": 0.42, "alpha": 0.7, "min_travel": 40.0},
+	"worn": {"half_per_s": 4.0, "quarter_per_s": 8.0, "last_per_s": 14.0, "life_s": 0.9, "fall_bh": 0.9, "size": 10.0, "alpha": 0.75, "spread_bh": 0.5, "reduced_k": 0.5},
+	"fall": {"life": 12.0, "streaks": 3.0, "streak_bh": 0.8, "puff_size": 22.0, "puff_life": 0.7, "alpha": 0.6},
+}
+
+## One pack body's entrance.
+class Arrival:
+	var slot: int = 0
+	var sx: float = 0.0          # where it came in (world x, y at the cue)
+	var sy: float = 0.0
+	var age: float = 0.0
+	var life: float = 16.0
+	var col: Color = Color.WHITE
+
+## One fall's marks.
+class Fall:
+	var slot: int = 0
+	var x: float = 0.0
+	var y: float = 0.0
+	var age: float = 0.0
+	var life: float = 12.0
+	var col: Color = Color.WHITE
+
+var arrivals: Array = []
+var falls: Array = []
+var stage: Dictionary = {}       # seat slot -> how worn its body reads: 1 half, 2 a quarter, 3 the last legs (absent: not worn)
+var made: Dictionary = {}        # for the checks: what was made, by kind
+var shown: int = 0               # quads drawn last frame
+
+static var _data: Dictionary = {}
+static var _loaded: bool = false
+
+
+## For the checks: the shipped file as a dictionary (empty when absent).
+static func _json_for_test() -> Dictionary:
+	var path := "res://data/vfx/horde.json"
+	if not FileAccess.file_exists(path):
+		return {}
+	var v = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return v if v is Dictionary else {}
+
+
+static func warm() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	var path := "res://data/vfx/horde.json"
+	if FileAccess.file_exists(path):
+		var v = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if v is Dictionary:
+			_data = v
+
+
+## One number of a group (data/vfx/horde.json, with the shipped defaults when the file or a key is missing).
+static func p(group: String, key: String) -> float:
+	warm()
+	var g = _data.get(group)
+	if g is Dictionary and g.has(key):
+		return float(g[key])
+	return float(DEFAULTS[group][key])
+
+
+func reset() -> void:
+	arrivals.clear()
+	falls.clear()
+	stage.clear()
+	made.clear()
+	shown = 0
+
+
+## True when there is nothing to draw: with the horde off this is always so.
+func idle() -> bool:
+	return arrivals.is_empty() and falls.is_empty() and stage.is_empty()
+
+
+func step(S: SimState, frozen: bool) -> void:
+	if frozen:
+		return
+	var i: int = 0
+	while i < arrivals.size():
+		var a: Arrival = arrivals[i]
+		a.age += 1.0
+		var gone: bool = a.slot < 0 or a.slot >= S.fighters.size() or S.fighters[a.slot].get("out") == true
+		if a.age >= a.life or gone:
+			arrivals.remove_at(i)
+		else:
+			i += 1
+	var j: int = 0
+	while j < falls.size():
+		var f: Fall = falls[j]
+		f.age += 1.0
+		if f.age >= f.life:
+			falls.remove_at(j)
+		else:
+			j += 1
+
+
+func on_events(S: SimState, events: Array, reduced: bool, debris) -> void:
+	for e in events:
+		if String(e.type) != "cue":
+			continue
+		var k: String = String(e.kind)
+		if not k.begins_with("horde_"):
+			continue
+		var slot: int = int(float(e.actor))
+		match k:
+			"horde_arrive":
+				if slot >= 0 and slot < S.fighters.size():
+					var a := Arrival.new()
+					a.slot = slot
+					a.sx = float(S.fighters[slot].x)
+					a.sy = float(S.fighters[slot].y)
+					a.life = p("arrive", "life")
+					a.col = VfxPress.lane_of(S, slot)
+					arrivals.append(a)
+					made["arrive"] = int(made.get("arrive", 0)) + 1
+			"horde_worn":
+				stage[slot] = maxi(int(stage.get(slot, 0)), 2 if String(e.text) == "quarter" else 1)
+				made["worn"] = int(made.get("worn", 0)) + 1
+			"horde_last":
+				stage[slot] = 3
+				made["last"] = int(made.get("last", 0)) + 1
+			"horde_up", "horde_down":
+				stage.erase(slot)
+			"horde_over":
+				stage.clear()
+			"horde_fall":
+				if String(e.text) == "launched":
+					made["launched"] = int(made.get("launched", 0)) + 1      # a heavy launches it for real: the launch (reach.gd) and the world's landing (earth.gd: dust by biome, water.gd: a splash) carry it, so nothing is added here
+				elif slot >= 0 and slot < S.fighters.size():
+					var f := Fall.new()
+					f.slot = slot
+					f.x = float(S.fighters[slot].x)
+					f.y = float(S.fighters[slot].y)
+					f.life = p("fall", "life")
+					f.col = VfxPress.lane_of(S, slot)
+					falls.append(f)
+					made["fall"] = int(made.get("fall", 0)) + 1
+					if debris != null and int(debris.quality) > 0:
+						debris.smoke(f.x, f.y + 10.0, float(S.fighters[slot].z), p("fall", "puff_size"), p("fall", "puff_life"))
+						made["puff"] = int(made.get("puff", 0)) + 1
+
+
+## How many motes a worn seat sheds at once: the rate a second times a mote's life, so the picture holds the same count however long it has been going.
+static func mote_count(st: int, reduced: bool) -> int:
+	var per_s: float = p("worn", "half_per_s") if st == 1 else (p("worn", "quarter_per_s") if st == 2 else p("worn", "last_per_s"))
+	if reduced:
+		per_s *= p("worn", "reduced_k")
+	return maxi(1, int(round(per_s * p("worn", "life_s"))))
+
+
+## One mote of a worn seat at the sim's clock: a pure function of the slot, the mote's number and the clock (no random number, and the same picture on the same tick), as
+## [phase 0..1, sideways offset in body heights, start height in body heights]. The mote rises a little and falls.
+static func mote_at(slot: int, j: int, count: int, clock: float) -> Vector3:
+	var life: float = maxf(p("worn", "life_s"), 0.1)
+	var ph: float = fposmod(clock / life + float(j) / float(maxi(count, 1)) + _unit(slot * 31 + j * 7), 1.0)
+	var u: float = _unit(slot * 17 + j * 13 + 5)
+	var spread: float = p("worn", "spread_bh")
+	var side: float = (-1.0 if u < 0.5 else 1.0) * (0.55 + 0.45 * absf(u * 2.0 - 1.0)) * spread      # off to a side of the body, never behind its middle where it would be hidden
+	var h0: float = 0.35 + 0.5 * _unit(slot * 11 + j * 3 + 2)
+	return Vector3(ph, side, h0)
+
+
+## A fixed number in 0..1 from an integer: the mote's own place in its cycle (not a random draw: the same every time).
+static func _unit(i: int) -> float:
+	return fposmod(sin(float(i) * 12.9898 + 4.1414) * 43758.5453, 1.0)
