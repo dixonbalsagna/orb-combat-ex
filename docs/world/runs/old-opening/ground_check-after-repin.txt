@@ -1,0 +1,3 @@
+  ok    after the turn the stored columns are still the fine ones' aliases and every tree stands on dry, treed ground of the new fine biomes (13 trees)
+  ok    the gen 2 turn is a pure function of the setup (the same hash twice, 9ed0419a9b2fe677)
+GROUND: 0 check(s) failed

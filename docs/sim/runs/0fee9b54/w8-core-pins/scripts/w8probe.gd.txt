@@ -1,0 +1,78 @@
+extends SceneTree
+## Simulation's probe (scratch only): frame_check's restBy and building-depth rows, traced, on the clear opening or (--old) the old one.
+
+func _init() -> void:
+	if OS.get_cmdline_user_args().has("--old"):
+		WorldPin.oldOpening()
+	print("opening: touchClear %s" % str(WorldPlanet.cfg().get("touchClear", "none")))
+	_restBy()
+	_poses()
+	quit(0)
+
+
+func start3() -> SimState:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 77, {"p1": true, "p2": true}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false})
+	return S
+
+
+func _restBy() -> void:
+	var S5 := start3()
+	for f in S5.fighters:
+		f.y = 3000.0
+	print("restBy: fighters x %.1f %.1f, z %.1f %.1f, apart %.1f" % [S5.fighters[0].x, S5.fighters[1].x, S5.fighters[0].z, S5.fighters[1].z, absf(SimWrap.sdx(S5.fighters[0].x, S5.fighters[1].x))])
+	SimSwing.ask(S5, {"deg": 15.0, "cause": "small", "blow": true})
+	SimSwing.ask(S5, {"deg": 15.0, "cause": "small"})
+	SimSwing.ask(S5, {"deg": 90.0, "cause": "launch"})
+	for k in range(30):
+		SimSwing.tick(S5)
+		S5.tick += 1
+	SimSwing.rest(S5, 12)
+	var t5: int = 0
+	while S5.swing.active and t5 < 100:
+		SimSwing.tick(S5)
+		S5.tick += 1
+		t5 += 1
+	print("rest: %d ticks" % t5)
+	SimSwing.ask(S5, {"deg": 180.0, "cause": "launch", "restBy": 105})
+	print("ask at tick %d: deg %.3f in %.2f ticks, restT %d" % [S5.tick, S5.swing.deg, S5.swing.ticks, S5.swing.restT])
+	var e5: int = 0
+	while S5.swing.active and e5 < 400:
+		var px: float = SimSwing._pivot(S5)
+		var lim: float = SimSwing._limit(S5, px)
+		var r0: int = S5.swing.restT
+		var k0: float = S5.swing.ticks
+		var tk: int = S5.tick
+		SimSwing.tick(S5)
+		S5.tick += 1
+		e5 += 1
+		if e5 <= 2 or e5 % 15 == 0 or S5.swing.restT != r0 or S5.swing.ticks != k0 or not S5.swing.active or e5 >= 100:
+			print("e%d (tick %d): tau %.3f of %.3f, rate %.2f, the law %.2f, clamps %d, restT %d, active %s, standing %s %s" % [e5, tk, S5.swing.tau, S5.swing.ticks, S5.swing.rate, lim, int(S5.swing.clamps), S5.swing.restT, str(S5.swing.active), str(SimSwing._standing(S5, S5.fighters[0])), str(SimSwing._standing(S5, S5.fighters[1]))])
+	print("restBy: at rest after %d ticks" % e5)
+
+
+func _poses() -> void:
+	var S := start3()
+	var bs: Array = []
+	for k in range(2):
+		var b := SimState.Building.new()
+		b.x = S.fighters[0].x + 900.0 * float(k + 1)
+		b.z = -300.0
+		b.w = 100.0; b.d = 100.0; b.h = 200.0; b.maxhp = 100.0; b.hp = 100.0; b.floors = 3; b.fmask = 7; b.kind = "tower"; b.alive = true
+		bs.append(b)
+	S.buildings = bs
+	S.bDir = PackedFloat64Array()
+	WorldStructures.buildIndex(S)
+	S.bindStructures()
+	var b0 = S.buildings[0]
+	for f in S.fighters:
+		f.y = 3000.0
+	var px: float = SimSwing._pivot(S)
+	print("poses: fighters x %.1f %.1f; building 0 at x %.1f; the pivot %.1f, the building %.1f from it" % [S.fighters[0].x, S.fighters[1].x, b0.x, px, SimWrap.sdx(px, b0.x)])
+	SimSwing.ask(S, {"deg": 30.0, "rate": 60.0, "cause": "launch"})
+	var t: int = 0
+	while S.swing.active and t < 2000:
+		SimSwing.tick(S)
+		S.tick += 1
+		t += 1
+	print("poses: after %d ticks building 0 at x %.1f, z %.1f (moved %.1f in depth)" % [t, b0.x, b0.z, b0.z + 300.0])

@@ -1,0 +1,8 @@
+00:43:49 chase_rush exit 1 in 181 s: FAIL chain swing 1, seed 8, B2: the chain went on past the second catch, or missed it: 3 catches (PROP SMASH/aimed/up > DRIVE DOWN/free/down > PROP SMASH/aimed/up)
+00:43:49 lane done
+01:08:49 chase_tap exit 1 in 32 s: CHASE: 1 check(s) failed
+01:08:49 lane done
+01:14:00 full_send exit 1 in 14 s: FULL SEND: 1 check(s) failed
+01:14:00 lane done
+01:14:30 full_send_old exit 0 in 16 s: FULL SEND: 0 check(s) failed
+01:14:30 lane done

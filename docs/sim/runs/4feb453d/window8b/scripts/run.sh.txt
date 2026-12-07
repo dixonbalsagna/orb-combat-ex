@@ -1,0 +1,13 @@
+#!/bin/sh
+# run.sh <tree> <name> <script> [args...]: one headless Godot run via the tree's own godot-run.sh, a NEW data folder, output to w8p/out/<name>.txt. Below normal.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+SP="<scratchpad>"
+TR="${1:?}"; N="${2:?}"; SC="${3:?}"; shift 3
+mkdir -p "$SP/w8p/out" "$SP/w8p/data"
+cd "$TR" || exit 1
+case "$(pwd -P)" in */scratchpad/w8p/*) ;; *) echo refusing; exit 1 ;; esac
+d="$SP/w8p/data/$N"; [ -e "$d" ] && { echo "exists $d"; exit 1; }
+s=$(date +%s)
+ORB_RUN_DATA="$d" timeout "${TMO:-3600}" bash tools/godot-run.sh --headless --path . --script "$SC" "$@" > "$SP/w8p/out/$N.txt" 2>&1
+echo "$N: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$SP/w8p/out/$N.txt"); $(grep -v '^$\|^WARNING\|^   at\|^Godot Engine\|leaked' "$SP/w8p/out/$N.txt" | tail -1 | cut -c1-160)"

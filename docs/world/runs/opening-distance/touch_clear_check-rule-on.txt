@@ -1,0 +1,32 @@
+
+  ok   medium planet 3 touch 0 with the rule on plays the planet (not the hand-made world)
+  ok   medium planet 3 touch 1 with the rule on plays the planet
+  ok   medium planet 3 touch 2 with the rule on plays the planet
+  ok   medium planet 7 touch 0 with the rule on plays the planet (not the hand-made world)
+  ok   medium planet 7 touch 1 with the rule on plays the planet
+  ok   medium planet 7 touch 2 with the rule on plays the planet
+  ok   medium planet 11 touch 0 with the rule on plays the planet (not the hand-made world)
+  ok   medium planet 11 touch 1 with the rule on plays the planet
+  ok   medium planet 11 touch 2 with the rule on plays the planet
+  ok   small planet 3 touch 0 with the rule on plays the planet (not the hand-made world)
+  ok   small planet 3 touch 1 with the rule on plays the planet
+  ok   small planet 3 touch 2 with the rule on plays the planet
+  ok   small planet 7 touch 0 with the rule on plays the planet (not the hand-made world)
+  ok   small planet 7 touch 1 with the rule on plays the planet
+  ok   small planet 7 touch 2 with the rule on plays the planet
+  ok   small planet 11 touch 0 with the rule on plays the planet (not the hand-made world)
+  ok   small planet 11 touch 1 with the rule on plays the planet
+  ok   small planet 11 touch 2 with the rule on plays the planet
+  ok   big planet 3 touch 0 with the rule on plays the planet (not the hand-made world)
+  ok   big planet 3 touch 1 with the rule on plays the planet
+  ok   big planet 3 touch 2 with the rule on plays the planet
+  ok   big planet 7 touch 0 with the rule on plays the planet (not the hand-made world)
+  ok   big planet 7 touch 1 with the rule on plays the planet
+  ok   big planet 7 touch 2 with the rule on plays the planet
+  ok   big planet 11 touch 0 with the rule on plays the planet (not the hand-made world)
+  ok   big planet 11 touch 1 with the rule on plays the planet
+  ok   big planet 11 touch 2 with the rule on plays the planet
+  ok   with touchClear 0 the pick is the old pick bit for bit (72 of 72)
+  ok   with it on: land, repeatable, the first clear draw or else the least in breach, the old pick kept when clear (72 rows, 71 clear, 4 old picks kept)
+  ok   most openings can stand clear (71 of 72)
+TOUCHCLEAR: 0 check(s) failed

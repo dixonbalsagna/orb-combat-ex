@@ -1,0 +1,34 @@
+"""w8_pin.py <tree>: window 8's probe pins (the EP's gate s480). World's clear opening (touchClear-on, planet.json touchClear 4876) moves where a planet's
+fight starts, so floorlift_check's ring, beds and drops, and sigafter_probe's rows (named by seed, touch and x), moved with it: floorlift's table control
+read 0.00, and the moved sample met the lake-bed case the mood window's in-bed park fixes; sigafter's sea ice and highland rows missed their ground.
+Both checks run on the old opening, as parity's rows do (_oldOpening: touchClear 0, the made planets forgotten). Check-only, this process only."""
+import sys, os
+T = sys.argv[1]
+
+HELPER = ("## World's clear opening (planet.json touchClear, on from window 8) moves where a planet's fight starts, so the ground this check measures moves\n"
+          "## with it. It runs on the old opening, as parity's rows do: touchClear 0, and the planets made so far forgotten (a planet keeps the data it was\n"
+          "## made with). This process only (EP's gate s480, 2026-12-06).\n"
+          "func _oldOpening() -> void:\n"
+          "\tWorldPlanet.cfg()[\"touchClear\"] = 0.0\n"
+          "\tWorldPlanet.forget()\n"
+          "\n\n")
+
+
+def edit(rel, pairs):
+    p = os.path.join(T, rel)
+    s = open(p, encoding="utf-8").read()
+    for a, b in pairs:
+        assert s.count(a) == 1, "%s: %d x %r" % (rel, s.count(a), a[:80])
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+
+
+edit("sim/director/tools/floorlift_check.gd", [
+    ("func _init() -> void:\n\tvar matches: int = 6\n",
+     HELPER + "func _init() -> void:\n\t_oldOpening()   # (the ring, beds and drops were measured on the old opening)\n\tvar matches: int = 6\n"),
+])
+edit("sim/director/tools/sigafter_probe.gd", [
+    ("func _init() -> void:\n\tfor a in OS.get_cmdline_user_args():\n\t\tif a == \"--ci\":\n",
+     HELPER + "func _init() -> void:\n\t_oldOpening()   # (each row names its ground by seed, touch and x on the old opening)\n\tfor a in OS.get_cmdline_user_args():\n\t\tif a == \"--ci\":\n"),
+])
+print("w8_pin ok")

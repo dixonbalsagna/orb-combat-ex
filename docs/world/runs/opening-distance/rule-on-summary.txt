@@ -1,0 +1,1 @@
+SUMMARY grid {"clear":35,"ice":0,"mtn":22,"n":40,"noring":0} seven {"clear":41,"ice":0,"mtn":25,"n":41,"noring":0}

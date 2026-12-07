@@ -1,0 +1,4 @@
+gate: <scratch>/g/w4/w8bc/chase_rush.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/w8bc/chase_tap.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/w8bc/full_send.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/w8bc/full_send_old.txt: no SCRIPT ERROR lines

@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+parity3b (scratch probe): the three rows through _oldOpening; touchClear key present true
+ok    shots
+ok    a match starts on the floor of a lake or the sea
+ok    the aftermaths
+after: touchClear key present true, value 4876.0
+
+three rows passed
+WARNING: 13 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

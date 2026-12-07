@@ -1,0 +1,30 @@
+00:49:39 follow exit 0 in 41 s: FOLLOW: 0 check(s) failed
+00:49:39 chase_tap exit 0 in 42 s: CHASE: 0 check(s) failed
+00:50:39 flight_strike exit 0 in 60 s: FLIGHT STRIKE: 0 check(s) failed
+00:50:56 carry_round exit 0 in 17 s: CARRY ROUND: 0 check(s) failed
+00:52:35 chase_rush exit 0 in 175 s: 
+00:54:01 launch_shots exit 0 in 86 s: 
+00:54:18 aim_throw exit 0 in 17 s: AIM THROW: 0 check(s) failed
+00:54:32 grab_charge exit 0 in 216 s: GRAB CHARGE: 0 check(s) failed
+01:00:28 bark_reads exit 0 in 370 s: 
+01:03:47 beam_trial exit 0 in 199 s: BEAM TRIAL: 0 check(s) failed
+01:03:54 hold_answer exit 0 in 562 s: HOLD ANSWER: 0 check(s) failed
+01:04:04 blur_loop exit 0 in 17 s: BLUR LOOP: 0 check(s) failed
+01:04:22 carryon exit 0 in 18 s: CARRY ON: 0 check(s) failed
+01:04:43 flee_brink exit 0 in 21 s: FLEE BRINK: 0 check(s) failed
+01:05:34 floorlift exit 0 in 51 s: FLOORLIFT: 0 check(s) failed
+01:05:34 lane done
+01:05:50 launch_cone exit 0 in 116 s: LAUNCH CONE: 0 check(s) failed
+01:07:07 match_end exit 0 in 77 s: MATCH END: 0 check(s) failed
+01:07:41 neutral_aim exit 0 in 34 s: NEUTRAL AIM: 0 check(s) failed
+01:08:00 plane exit 0 in 18 s: PLANE: 0 check(s) failed
+01:08:29 press_decides exit 0 in 29 s: PRESS: 0 check(s) failed
+01:11:02 shot_dodge exit 0 in 153 s: SHOT DODGE: 0 check(s) failed
+01:11:33 snap_rules exit 0 in 30 s: SNAP RULES: 0 check(s) failed
+01:11:55 stray_beam exit 0 in 22 s: STRAY BEAMS: 0 check(s) failed
+01:13:14 swing_landmark exit 0 in 79 s: SWING LANDMARK: 0 check(s) failed
+01:13:28 full_send exit 1 in 14 s: FULL SEND: 1 check(s) failed
+01:13:50 phrase exit 0 in 21 s: PHRASE: 0 check(s) failed
+01:13:50 lane done
+01:15:09 full_send2 exit 0 in 15 s: FULL SEND: 0 check(s) failed
+01:15:10 lane done

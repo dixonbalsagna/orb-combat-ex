@@ -1,0 +1,10 @@
+#!/bin/sh
+# certE.sh <scratchpad>: render determinism on cert2 as CI runs it (gate.mjs without --verdict: its verdict is "determinism passed"). Below normal, a NEW data folder.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?}"; W="$NS/w8"; O="$W/certout"
+cd "$W/cert2" || exit 1
+case "$(pwd -P)" in */scratchpad/w8/cert2) ;; *) echo refusing; exit 1 ;; esac
+s=$(date +%s); ORB_RUN_DATA="$W/data/cert2_rdet_ci" timeout 1800 node tools/gate.mjs -- bash tools/godot-run.sh --headless --path . --script res://render/tools/determinism.gd > "$O/rdet_ci.txt" 2>&1
+echo "render determinism (CI's way): exit $? in $(( $(date +%s) - s )) s; $(grep 'determinism passed\|determinism FAILED\|FAIL' "$O/rdet_ci.txt" | head -2 | tr '\n' ' ')"
+echo "certE done"

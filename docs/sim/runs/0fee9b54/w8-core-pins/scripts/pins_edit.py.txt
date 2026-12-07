@@ -1,0 +1,78 @@
+import sys
+root = sys.argv[1]
+HELPER = '''func _oldOpening(row: Callable):
+	var cfg: Dictionary = WorldPlanet.cfg()
+	var had: bool = cfg.has("touchClear")
+	var was = cfg.get("touchClear", 0.0)
+	cfg["touchClear"] = 0.0
+	WorldPlanet.forget()
+	var r = row.call()
+	if had:
+		cfg["touchClear"] = was
+	else:
+		cfg.erase("touchClear")
+	WorldPlanet.forget()
+	return r
+'''
+def edit(rel, pairs):
+    p = root + '/' + rel
+    s = open(p, encoding='utf8', newline='').read()
+    for a, b in pairs:
+        assert s.count(a) == 1, (rel, a[:80])
+        s = s.replace(a, b)
+    open(p, 'w', encoding='utf8', newline='').write(s)
+
+FS_DOC = ('## Window 8: World\'s clear opening (planet.json touchClear, docs/world/pending/opening-distance/) moves planet 7\'s opening, and planet 7\'s rows stand on the\n'
+          '## old opening\'s ground: its buildings near the fight (at the clear opening the building row reads 0 of 0) and the hilly places its levelled floors are dug on (the\n'
+          '## ceiling\'s negative control finds 0 of 115 stretches above the table there). So planet 7\'s rows and their negative controls run with touchClear 0, and planet 12\'s\n'
+          '## on the opening as shipped (Simulation\'s w8-core-pins, as parity\'s _oldOpening). The made planets are forgotten before and after: planets are memoised by\n'
+          '## seed, and from gen 2 a planet copies the data when it is made.\n')
+edit('sim/core/tools/field_static_check.gd', [
+    ('func _new(world: Dictionary) -> SimState:', FS_DOC + HELPER + '\n\nfunc _new(world: Dictionary) -> SimState:'),
+    ('\t\tvar rc: Array = _ceilFlat()\n', '\t\tvar rc: Array = _oldOpening(_ceilFlat)\n'),
+    ('\t\tvar rn: Dictionary = _match(WORLDS[0], false, true)\n', '\t\tvar rn: Dictionary = _oldOpening(func(): return _match(WORLDS[0], false, true))\n'),
+    ('\t\tvar r: Dictionary = _match(WORLDS[0], false, true)\n', '\t\tvar r: Dictionary = _oldOpening(func(): return _match(WORLDS[0], false, true))\n'),
+    ('\tfor w in WORLDS:\n\t\tvar a: Dictionary = _match(w, false, true)\n',
+     '\tfor w in WORLDS:\n\t\tif int(w.planet) == 7:\n\t\t\t_oldOpening(func(): _world(w))\n\t\telse:\n\t\t\t_world(w)\n'
+     '\tvar cf: Array = _oldOpening(_ceilFlat)\n'
+     '\tprint("levelled floors: %d big craters on hilly ground; the table spoke for %d stretches out to 4 radii; %d read above it, by up to %.1f" % [int(cf[3]), int(cf[0]), int(cf[1]), float(cf[2])])\n'
+     '\tok(int(cf[3]) >= 3 and int(cf[0]) > 0, "the table still speaks round levelled floors (%d stretches, %d craters)" % [int(cf[0]), int(cf[3])])\n'
+     '\tok(int(cf[1]) == 0, "over levelled floors the far reads are never above the table (%d stretches read above it, by up to %.1f)" % [int(cf[1]), float(cf[2])])\n'
+     '\tprint("FIELDSTATIC: %d check(s) failed" % fails)\n'
+     '\tquit(1 if fails > 0 else 0)\n\n\n'
+     '## One world\'s rows: the match with the kept ground and without it, the building grounds, the re-reads, the swings, the hash, the rough timing.\n'
+     'func _world(w: Dictionary) -> void:\n\t\tvar a: Dictionary = _match(w, false, true)\n'),
+])
+# the old tail after the loop body moves: drop it (it now sits above _world)
+p = root + '/sim/core/tools/field_static_check.gd'
+s = open(p, encoding='utf8', newline='').read()
+tail = ('\t\tvar tm: Array = _time(w)\n\t\tprint("  rough, a re-read of a column a dig forgot: kept %.1f us, whole %.1f us" % [tm[0], tm[1]])\n'
+        '\tvar cf: Array = _ceilFlat()\n'
+        '\tprint("levelled floors: %d big craters on hilly ground; the table spoke for %d stretches out to 4 radii; %d read above it, by up to %.1f" % [int(cf[3]), int(cf[0]), int(cf[1]), float(cf[2])])\n'
+        '\tok(int(cf[3]) >= 3 and int(cf[0]) > 0, "the table still speaks round levelled floors (%d stretches, %d craters)" % [int(cf[0]), int(cf[3])])\n'
+        '\tok(int(cf[1]) == 0, "over levelled floors the far reads are never above the table (%d stretches read above it, by up to %.1f)" % [int(cf[1]), float(cf[2])])\n'
+        '\tprint("FIELDSTATIC: %d check(s) failed" % fails)\n'
+        '\tquit(1 if fails > 0 else 0)\n')
+assert s.count(tail) == 1, 'tail'
+s = s.replace(tail, '\t\tvar tm: Array = _time(w)\n\t\tprint("  rough, a re-read of a column a dig forgot: kept %.1f us, whole %.1f us" % [tm[0], tm[1]])\n')
+# the moved body is indented two tabs; as a function body it takes one
+i = s.index('func _world(w: Dictionary) -> void:\n')
+j = s.index('\t\tprint("  rough, a re-read', i)
+j = s.index('\n', j) + 1
+body = s[i:j]
+lines = body.split('\n')
+out = [lines[0]] + [l[1:] if l.startswith('\t\t') else l for l in lines[1:]]
+s = s[:i] + '\n'.join(out) + s[j:]
+open(p, 'w', encoding='utf8', newline='').write(s)
+
+FC_DOC = ('## Window 8: World\'s clear opening (planet.json touchClear, docs/world/pending/opening-distance/) moves planet 7\'s opening. The swing rows stage a pair lifted to\n'
+          '## y 3,000 (start3: planet 7, touch 1); at the clear opening the second fighter stands on a mountainside there, so the far-pair law slows the swing and its pivot\n'
+          '## moves to him. restBy\'s plan is then cut short by the law, by its own rule (66.7 of 90 degrees, at rest at its tick: 106 counted here, as this harness asks\n'
+          '## and ticks on the same tick where a step ticks the swing first), and a test building planted 900 out stands on the pivot and hardly moves in depth (40 of 50).\n'
+          '## So _swing and _poses run with touchClear 0, the stage they were written on (Simulation\'s w8-core-pins, as parity\'s _oldOpening). The made planets are\n'
+          '## forgotten before and after: planets are memoised by seed, and from gen 2 a planet copies the data when it is made.\n')
+edit('sim/core/tools/frame_check.gd', [
+    ('func setup3(seed: int = 7) -> Dictionary:', FC_DOC + HELPER + '\n\nfunc setup3(seed: int = 7) -> Dictionary:'),
+    ('\t_match()\n\t_swing()\n\t_rollback()\n\t_poses()\n', '\t_match()\n\t_oldOpening(_swing)\n\t_rollback()\n\t_oldOpening(_poses)\n'),
+])
+print('pins edit ok')

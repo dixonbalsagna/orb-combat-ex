@@ -1,0 +1,9 @@
+20:38:50 floor exit 1 in 62 s: FLOORLIFT: 3 check(s) failed
+20:38:50 lane done
+20:42:51 floor exit 0 in 48 s: FLOORLIFT: 0 check(s) failed
+20:43:38 floor_full exit 0 in 47 s: FLOORLIFT: 0 check(s) failed
+20:43:38 lane done
+20:44:53 sigaft exit 0 in 170 s: SIGAFTER: 0 check(s) failed
+20:44:53 lane done
+20:45:48 floor_inbed exit 0 in 47 s: FLOORLIFT: 0 check(s) failed
+20:45:48 lane done

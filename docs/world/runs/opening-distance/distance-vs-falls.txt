@@ -1,0 +1,18 @@
+planet 7 touch 3 |    -73 u | n 12 err 0 | tier 1+2 falls a match 21.3 | hardest-hit median 13.8% max 39.3% over30 1 over50 0
+planet 7 touch 2 |    157 u | n 12 err 0 | tier 1+2 falls a match 19.3 | hardest-hit median 12.8% max 33.3% over30 1 over50 0
+planet 13 touch 3 |    309 u | n 12 err 0 | tier 1+2 falls a match 15.8 | hardest-hit median 11.9% max 47.1% over30 2 over50 0
+planet 7 touch 0 |    554 u | n 12 err 0 | tier 1+2 falls a match 12.2 | hardest-hit median 10.4% max 56.7% over30 2 over50 1
+planet 13 touch 0 |   1776 u | n 12 err 0 | tier 1+2 falls a match 16.4 | hardest-hit median 23.1% max 46.2% over30 4 over50 0
+planet 13 touch 1 |   4766 u | n 12 err 0 | tier 1+2 falls a match 14.0 | hardest-hit median 20.7% max 55.2% over30 3 over50 1
+planet 7 touch 1 |   6043 u | n 12 err 0 | tier 1+2 falls a match 15.8 | hardest-hit median 21.1% max 52.6% over30 3 over50 1
+planet 11 touch 2 |   6426 u | n 12 err 0 | tier 1+2 falls a match 8.3 | hardest-hit median 4.8% max 34.5% over30 3 over50 0
+planet 13 touch 2 |   8244 u | n 12 err 0 | tier 1+2 falls a match 4.4 | hardest-hit median 10.0% max 24.2% over30 0 over50 0
+planet 11 touch 3 |  11995 u | n 12 err 0 | tier 1+2 falls a match 4.4 | hardest-hit median 8.8% max 41.5% over30 1 over50 0
+planet 11 touch 0 |  12241 u | n 12 err 0 | tier 1+2 falls a match 1.8 | hardest-hit median 0.0% max 6.9% over30 0 over50 0
+planet 11 touch 1 |  13782 u | n 12 err 0 | tier 1+2 falls a match 14.6 | hardest-hit median 18.2% max 59.1% over30 4 over50 1
+planet 17 touch 2 |  14642 u | n 12 err 0 | tier 1+2 falls a match 3.5 | hardest-hit median 2.9% max 35.3% over30 1 over50 0
+planet 23 touch 1 |  15226 u | n 12 err 0 | tier 1+2 falls a match 8.2 | hardest-hit median 19.4% max 37.8% over30 2 over50 0
+under 1,000 u: 4 openings, 48 matches: tier 1+2 falls a match 17.1; over 30%: 6 (12.5%); over 50%: 1
+1,000 to 7,000 u: 4 openings, 48 matches: tier 1+2 falls a match 13.6; over 30%: 13 (27.1%); over 50%: 2
+7,000 u and more: 6 openings, 72 matches: tier 1+2 falls a match 6.1; over 30%: 8 (11.1%); over 50%: 1
+11,000 u and more: 5 openings, 60 matches: tier 1+2 falls a match 6.5; over 30%: 8 (13.3%); over 50%: 1

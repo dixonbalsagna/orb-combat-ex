@@ -1,0 +1,4 @@
+gate: <scratch>/g/w4/w8b/aim_throw.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/w8b/chase_rush.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/w8b/chase_tap.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/w8b/launch_shots.txt: no SCRIPT ERROR lines

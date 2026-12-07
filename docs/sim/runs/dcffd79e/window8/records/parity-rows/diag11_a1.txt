@@ -1,0 +1,6 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+touchClear 0.0; ground at 40000:702, 40200:705, 40400:711, 40600:721, 41000:767
+bolt from x 40000 y 3040: now x 40600 y 3040, shots left 1; events: shot_fire cause= x=40000.0
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

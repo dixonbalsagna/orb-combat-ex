@@ -1,0 +1,15 @@
+#!/bin/sh
+# certC.sh <scratchpad>: window 8's attribution, main + each piece alone (a1 nohuman, a2 touchClear a-c, a3 bounce-cap, a4 bounce-cap + the launch tier), one at a time:
+# imported, then golden.gd once; the golden lands in w8/gold/golden_<tree>.json. Below normal, NEW data folders.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?}"; W="$NS/w8"
+for T in a1 a2 a3 a4; do
+  sh "$W/imp.sh" "$W" "$T"
+  ( cd "$W/$T" || exit 1
+    case "$(pwd -P)" in */scratchpad/w8/a[1-4]) ;; *) echo refusing; exit 1 ;; esac
+    s=$(date +%s); ORB_RUN_DATA="$W/data/gold_$T" timeout 3600 bash tools/godot-run.sh --headless --path . --script res://sim/core/tools/golden.gd > "$W/out/gold_$T.txt" 2>&1
+    echo "$T golden: exit $? in $(( $(date +%s) - s )) s; errors $(grep -c 'SCRIPT ERROR' "$W/out/gold_$T.txt"); sha256 $(sha256sum < sim/core/test/golden.json | cut -c1-16)"
+    cp sim/core/test/golden.json "$W/gold/golden_$T.json" )
+done
+echo "certC done"

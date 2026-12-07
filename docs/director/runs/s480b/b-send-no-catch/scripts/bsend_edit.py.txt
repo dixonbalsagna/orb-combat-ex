@@ -1,0 +1,49 @@
+"""bsend_edit.py <tree>: Game Design's ruling 2026-12-07 (docs/design/rulings-2026-12-07.md): no chase catches a body still on a B send's journey,
+skidding or flying, until it's down. A chase's catch whose blow is B (CH_W 3: a tap's B, or the rally's spike) marks its chaser (the tap's T_KNOCK,
+2: his last send was the chain's full stop), as a knock-back already marks him (1). A body he sent so isn't a chase's target (DirChaseTap._target)
+while it's in the air or skidding; his next send clears the mark (DirChaseTap.sent). The LT and queued routes ask the same (DirChase.takes,
+startQueued). No new slot: the mark is a value of one the tap already sizes."""
+import sys, os
+T = sys.argv[1]
+
+
+def edit(rel, pairs):
+    p = os.path.join(T, rel)
+    s = open(p, encoding="utf-8").read()
+    for a, b in pairs:
+        assert s.count(a) == 1, "%s: %d x %r" % (rel, s.count(a), a[:80])
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+
+
+edit("sim/director/chase_tap.gd", [
+    ("const T_KNOCK: int = 8  # 1 when his last launch was a knock-back\n",
+     "const T_KNOCK: int = 8  # 1 when his last launch was a knock-back; 2 when it was a chase's B, the chain's full stop (Game Design, 2026-12-07)\n"),
+    ("\tif D.state != \"launched\" or D.launchBy != A or D.launchSpecial or _g(A, T_KNOCK) == 1:\n\t\treturn null\n\treturn D\n",
+     "\tif D.state != \"launched\" or D.launchBy != A or D.launchSpecial or _g(A, T_KNOCK) != 0:\n\t\treturn null   # (a knock-back isn't a send; a B send's journey is the defender's until he's down: Game Design, 2026-12-07)\n\treturn D\n"
+     "\n\n"
+     "## A chase's catch whose blow was B (DirChase._catch, after its send): the chain's full stop. The body it sent can't be caught again, by a fresh\n"
+     "## press or a held one, while it's on that journey, flying or skidding, until it's down (Game Design's rulings-2026-12-07: B at a catch ends the\n"
+     "## chain, and the end of a send gives the defender the controller back). His next send clears it (sent).\n"
+     "static func ended(A) -> void:\n"
+     "\tif on():\n"
+     "\t\t_s(A, T_KNOCK, 2)\n"
+     "\n\n"
+     "## True while D is on a journey A's chase ended with B (ended): no chase of A's may take him until he's down.\n"
+     "static func bJourney(A, D) -> bool:\n"
+     "\treturn on() and D.state == \"launched\" and D.launchBy == A and _g(A, T_KNOCK) == 2\n"),
+])
+
+edit("sim/director/chase.gd", [
+    # the catch: B ends the chain (after the send: sent() has just set the mark for this launch)
+    ("\t\tDirRally.onLink(S, A, D, kind, r.best)   # 23d 6: a rally's link\n",
+     "\t\tDirRally.onLink(S, A, D, kind, r.best)   # 23d 6: a rally's link\n"
+     "\t\tif _g(A, CH_W) == 3:\n"
+     "\t\t\tDirChaseTap.ended(A)   # B at a catch is the chain's full stop: no chase takes this journey (Game Design, 2026-12-07)\n"),
+    # the LT route and the queued start ask the same
+    ("\tif (A.input.stanceMask & DirZip.LT) == 0 or D.state != \"launched\" or D.launchBy != A or D.launchSpecial:\n\t\treturn false\n",
+     "\tif (A.input.stanceMask & DirZip.LT) == 0 or D.state != \"launched\" or D.launchBy != A or D.launchSpecial or DirChaseTap.bJourney(A, D):\n\t\treturn false\n"),
+    ("\tif chasing(A) or D.state != \"launched\" or D.launchBy != A or D.launchSpecial:\n\t\treturn\n\tvar heavy: bool = k == 2\n",
+     "\tif chasing(A) or D.state != \"launched\" or D.launchBy != A or D.launchSpecial or DirChaseTap.bJourney(A, D):\n\t\treturn\n\tvar heavy: bool = k == 2\n"),
+])
+print("bsend_edit ok")

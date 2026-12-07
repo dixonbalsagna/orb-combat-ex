@@ -1,0 +1,6 @@
+20:38:44 floor exit 0 in 56 s: FLOORLIFT: 0 check(s) failed
+20:38:44 lane done
+20:40:59 sigaft exit 0 in 191 s: SIGAFTER: 0 check(s) failed
+20:40:59 lane done
+20:46:53 floor_newinbed exit 1 in 52 s: FLOORLIFT: 2 check(s) failed
+20:46:53 lane done

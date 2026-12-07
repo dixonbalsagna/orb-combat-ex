@@ -1,0 +1,32 @@
+== qa0.json (60 matches)
+  FAIL 2.len.median          295.6 s
+  FAIL 2.len.p10             246.0 s
+  PASS 2.len.p90             374.8 s
+  FAIL 5c.mix.halted:        61.9% [56.0%, 67.9%]
+  FAIL 5c.mix.against        2.6% [0.8%, 4.4%]
+  FAIL 5c.mix.slam:          23.6% [18.6%, 28.6%]
+  FAIL 5c.mix.caught         4.3% [2.4%, 6.2%]
+  PASS 5c.largest            halt 42.7%, wall 2.6%, slam 23.6%, caught 4.3%, water 6.1%, brunt 16.4%
+  PASS 5c.bounced            24.3% [18.6%, 30.1%]
+  PASS 5c.bounces.cap        0 cases of 1065
+  INFO 5c.bounces.capByTier  0 of 238 / 0 of 172 / 0 of 369 / 0 of 286
+  PASS 5c.firstContacts.low  0 cases of 330
+  FAIL 5c.mix.slam.tier      tiers 3-4 20.0% (n=230) against tiers 1-2 30.8% (n=117)
+  INFO 5c.mix.byTier         33.3%; 64.9% / 28.1%; 67.3% / 20.5%; 59.2% / 19.5%; 58.1%
+  PASS 5c.firstContacts.end  0 cases of 934
+  INFO 5c.firstContacts.mix.t1skid or tumble 88%, bounce 0%, slam 12%, stop 0% (n=195)
+  INFO 5c.firstContacts.mix.t2skid or tumble 87%, bounce 0%, slam 13%, stop 0% (n=135)
+  INFO 5c.firstContacts.mix.t3skid or tumble 59%, bounce 29%, slam 12%, stop 0% (n=223)
+  INFO 5c.firstContacts.mix.t4skid or tumble 56%, bounce 20%, slam 24%, stop 0% (n=121)
+  PASS 5c.mix.water          6.1% [3.1%, 9.0%]
+  FAIL 5c.mix.brunt          16.4% [12.7%, 20.1%]
+  INFO 5c.other              3.7%
+  INFO 5c.stop               0.6%
+  INFO 5c.all                slide 53.8%, slam 18.8%, caught 5.3%, bounce 0.0%, water 9.6%, brunt 5.4%, none 3.8%
+  PASS 5c.lip                0.42
+  FAIL 5c.terrain            0.60
+  PASS 5c.capped             0.0%
+  PASS 5c.long               0.0%
+  PASS 5c.bounces            1.19
+  INFO 5c.detail             1371 units, 235.3 wide; 6.0 slams; 3.1 skims
+  firstContact totals: slam 62, slide 110, bounce 27

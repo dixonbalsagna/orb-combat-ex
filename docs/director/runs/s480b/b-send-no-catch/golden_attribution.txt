@@ -1,0 +1,10 @@
+Which change moves the golden (regenerated on copies of s480b + Camera's w8-camera-checks):
+- the B fix alone (w8b): golden sha256 8759ed657cda3502ecf2365c3e4ab2fd46459ab2961fc36ef74da374c118f4f4
+- the B fix + the hang's spare (w8b2): golden sha256 8759ed657cda3502ecf2365c3e4ab2fd46459ab2961fc36ef74da374c118f4f4
+- the tree's own golden (12246aeb): 12246aeb670fa88059cb18d7937c1833636fc79a7326b11dd18217ab589709d3
+Rows that differ from the tree's own golden (golden_cmp.py):
+replay 1  ticks 2400 (same)  light DIFFERENT  checkpoints equal 9 of 21 (first part equal 9)
+cripple    same
+rosterHash same
+fightHash  same
+RESULT: 1 DIFFER

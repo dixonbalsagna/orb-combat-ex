@@ -1,0 +1,1 @@
+determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read.gd, sim/world/campaign.gd, sim/world/settlements.gd)

@@ -1,0 +1,4 @@
+gate: <scratch>/g/w4/w8base/floor.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/w8base/floor_full.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/w8base/floor_inbed.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/w8base/sigaft.txt: no SCRIPT ERROR lines

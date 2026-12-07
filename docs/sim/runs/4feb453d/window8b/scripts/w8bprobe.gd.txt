@@ -1,0 +1,40 @@
+extends SceneTree
+## Simulation's probe (scratch only): the golden's human-input replay (seed 12, 2,400 ticks, both seats scripted, the hand-made arena), run as
+## SimGolden.goldenRun runs it, printing every tick's director feed and chase, catch, launch and send events from tick --from to --to,
+## and the fighters' state each tick there, so two code versions can be compared line for line.
+
+func _init() -> void:
+	var a: Dictionary = {}
+	for x in OS.get_cmdline_user_args():
+		if x.begins_with("--") and x.contains("="):
+			var kv: PackedStringArray = x.substr(2).split("=", true, 1)
+			a[kv[0]] = kv[1]
+	var t0: int = int(a.get("from", "700"))
+	var t1: int = int(a.get("to", "1100"))
+	var rp: Dictionary = SimGolden.scriptedReplay(12, 2400, true, [])
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, int(rp.seed), rp.ai, {"world": "arena"})
+	SimGolden.applyArm("default", S.fighters)
+	var cur: Array = [null, null]
+	var ii: int = 0
+	var steps: int = 0
+	while steps < int(rp.ticks) and steps <= t1:
+		while ii < rp.inputs.size() and int(rp.inputs[ii][0]) == steps:
+			cur[int(rp.inputs[ii][1])] = SimGolden._intent(rp.inputs[ii][2])
+			ii += 1
+		SimCore.step(S, cur)
+		steps += 1
+		if steps >= t0:
+			var fs: Array = []
+			for f in S.fighters:
+				fs.append("%s %s x %.1f y %.1f hp %.1f" % [String(f.id), String(f.state), f.x, f.y, f.hp])
+			print("T%d | %s" % [steps, " | ".join(fs)])
+			for l in S.out.feed:
+				print("T%d FEED %s %s" % [steps, String(l.tag), String(l.sub)])
+			for e in S.out.fx:
+				var ty: String = String(e.type)
+				if ty in ["cue", "launch", "chase", "catch", "send", "hit", "rush", "slide", "land", "knock"]:
+					print("T%d FX %s kind %s text %s actor %d target %d victim %d" % [steps, ty, String(e.kind), String(e.text), int(e.actor), int(e.target), int(e.victim)])
+		S.out.feed.clear()
+		S.out.fx.clear()
+	quit(0)

@@ -1,0 +1,393 @@
+render-old-opening, Rendering, 2026-12-06 (window 8). Trees: copies of the EP's s480 (HEAD a681ef0a), without its git folder.
+  n: s480 as gated (planet.json touchClear 4876) + render-old-opening.patch's sweep_check pin (the first run); then the full patch (n2)
+  o: s480 with planet.json touchClear 0, nothing else changed (the old opening)
+Every run: tools/godot-run.sh, a fresh data folder per tree, one Godot job at a time, below-normal priority (run.sh, run2.sh, probe.sh).
+
+== 1. Rendering's gates on both trees (run.sh): exit codes
+n import exit 0
+o import exit 0
+n sweep_check exit 0 (0 FAIL lines, 162 s)
+o sweep_check exit 0 (0 FAIL lines, 164 s)
+SWEEPDONE
+n props_check exit 0 (0 FAIL lines, 39 s)
+o props_check exit 0 (0 FAIL lines, 36 s)
+n cover_water_check exit 1 (1 FAIL lines, 26 s)
+o cover_water_check exit 0 (0 FAIL lines, 27 s)
+n lake_water_check exit 1 (1 FAIL lines, 26 s)
+o lake_water_check exit 0 (0 FAIL lines, 27 s)
+n match_recorder_check exit 0 (0 FAIL lines, 29 s)
+o match_recorder_check exit 0 (0 FAIL lines, 35 s)
+n seam_sweep exit 0 (0 FAIL lines, 19 s)
+o seam_sweep exit 0 (0 FAIL lines, 18 s)
+n ground_check exit 0 (0 FAIL lines, 78 s)
+o ground_check exit 0 (0 FAIL lines, 78 s)
+n flight_check exit 0 (0 FAIL lines, 199 s)
+o flight_check exit 0 (0 FAIL lines, 228 s)
+n flash_check exit 0 (0 FAIL lines, 163 s)
+o flash_check exit 0 (0 FAIL lines, 191 s)
+n pane_check exit 0 (0 FAIL lines, 75 s)
+o pane_check exit 0 (0 FAIL lines, 81 s)
+n lane_check exit 0 (0 FAIL lines, 29 s)
+o lane_check exit 0 (0 FAIL lines, 32 s)
+n drawn_check exit 0 (0 FAIL lines, 29 s)
+o drawn_check exit 0 (0 FAIL lines, 32 s)
+n ground_link_check exit 0 (0 FAIL lines, 35 s)
+o ground_link_check exit 0 (0 FAIL lines, 40 s)
+n feet_check exit 0 (0 FAIL lines, 225 s)
+o feet_check exit 0 (0 FAIL lines, 256 s)
+n feet_check_small exit 0 (0 FAIL lines, 244 s)
+o feet_check_small exit 0 (0 FAIL lines, 247 s)
+n feet_check_big exit 1 (2 FAIL lines, 409 s)
+o feet_check_big exit 0 (0 FAIL lines, 386 s)
+n determinism exit 0 (0 FAIL lines, 478 s)
+o determinism exit 0 (0 FAIL lines, 548 s)
+n determinism_intro exit 0 (0 FAIL lines, 77 s)
+o determinism_intro exit 0 (0 FAIL lines, 84 s)
+n cue_check exit 0 (0 FAIL lines, 192 s)
+o cue_check exit 0 (0 FAIL lines, 233 s)
+n patch_check exit 0 (0 FAIL lines, 19 s)
+o patch_check exit 0 (0 FAIL lines, 20 s)
+n shape_check exit 0 (0 FAIL lines, 17 s)
+o shape_check exit 0 (0 FAIL lines, 16 s)
+n sky_check exit 0 (0 FAIL lines, 21 s)
+o sky_check exit 0 (0 FAIL lines, 20 s)
+n flash_reg_check exit 0 (0 FAIL lines, 170 s)
+o flash_reg_check exit 0 (0 FAIL lines, 196 s)
+n depth_check exit 0 (0 FAIL lines, 21 s)
+o depth_check exit 0 (0 FAIL lines, 22 s)
+n open_check exit 0 (0 FAIL lines, 30 s)
+o open_check exit 0 (0 FAIL lines, 30 s)
+n after_check exit 0 (0 FAIL lines, 28 s)
+o after_check exit 0 (0 FAIL lines, 25 s)
+n hud_words_check exit 0 (0 FAIL lines, 14 s)
+o hud_words_check exit 0 (0 FAIL lines, 14 s)
+n stage_check exit 0 (0 FAIL lines, 26 s)
+o stage_check exit 0 (0 FAIL lines, 28 s)
+n dev_keys_check exit 0 (0 FAIL lines, 31 s)
+o dev_keys_check exit 0 (0 FAIL lines, 34 s)
+DONE
+
+== 2. Logs compared, n against o (timings, the pair bake and exit noise left out)
+same  after_check.log
+DIFF  cover_water_check.log
+DIFF  cue_check.log
+same  depth_check.log
+DIFF  determinism.log
+same  determinism_intro.log
+same  dev_keys_check.log
+DIFF  drawn_check.log
+DIFF  feet_check.log
+DIFF  feet_check_big.log
+DIFF  feet_check_small.log
+DIFF  flash_check.log
+DIFF  flash_reg_check.log
+DIFF  flight_check.log
+same  ground_check.log
+same  ground_link_check.log
+same  hud_words_check.log
+DIFF  lake_water_check.log
+same  lane_check.log
+same  match_recorder_check.log
+same  open_check.log
+DIFF  pane_check.log
+same  patch_check.log
+DIFF  props_check.log
+same  seam_sweep.log
+same  shape_check.log
+DIFF  sky_check.log
+DIFF  stage_check.log
+same  sweep_check.log
+
+-- sweep_check: o (<) against n (>)
+
+-- flight_check: o (<) against n (>)
+3,5c3,5
+< runners 285 for events totalling 840.8 people; worst building off by 1.00 (limit 2.0); most at once 89
+< flight step per frame: p99 149 us, max 622 us (headless: no GPU upload)
+< runners to shelter in another building: 206; building-frames a shelter waited for them: 2228
+---
+> runners 0 for events totalling 0.0 people; worst building off by 0.00 (limit 2.0); most at once 0
+> flight step per frame: p99 3 us, max 52 us (headless: no GPU upload)
+> runners to shelter in another building: 0; building-frames a shelter waited for them: 0
+
+-- cover_water_check: o (<) against n (>)
+2,11c2,11
+< ok    gen 2 planet 21: 4 lakes and rivers; of 1079 shapes 61 stand in their water with the rule off (5 of them on dry columns under the sheet), none with it on; every other shape is where it was
+< ok    Art's shape: planet 21's krummholz on column 2440, behind the lake's lip: no sheet over it, 1 with the rule off, 1 with it on
+< ok    gen 2 planet 7: 6 lakes and rivers; of 1345 shapes 161 stand in their water with the rule off (6 of them on dry columns under the sheet), none with it on; every other shape is where it was
+< ok    gen 2 planet 47: 3 lakes and rivers; of 1251 shapes 98 stand in their water with the rule off (3 of them on dry columns under the sheet), none with it on; every other shape is where it was
+< ok    gen 2 planet 3: 10 lakes and rivers; of 1184 shapes 267 stand in their water with the rule off (22 of them on dry columns under the sheet), none with it on; every other shape is where it was
+< ok    gen 2 planet 11: 2 lakes and rivers; of 1613 shapes 83 stand in their water with the rule off (3 of them on dry columns under the sheet), none with it on; every other shape is where it was
+< ok    rivers and lakes: 670 land shapes kept out across 5 gen 2 worlds; the control sees them all (670)
+< ok    no flip: of 223 krummholz across the gen 2 worlds 0 are mirrored; 3067 shapes of other kinds are
+< ok    gen 1 planet 7: no lakes, nothing kept out, the same 774 shapes with the rule on and off
+< ok    gen 1 planet 21: no lakes, nothing kept out, the same 1100 shapes with the rule on and off
+---
+> ok    gen 2 planet 21: 9 lakes and rivers; of 1383 shapes 219 stand in their water with the rule off (9 of them on dry columns under the sheet), none with it on; every other shape is where it was
+> FAIL  Art's shape: planet 21's krummholz on column 2440, behind the lake's lip: no sheet over it, 0 with the rule off, 0 with it on
+> ok    gen 2 planet 7: 2 lakes and rivers; of 1277 shapes 80 stand in their water with the rule off (1 of them on dry columns under the sheet), none with it on; every other shape is where it was
+> ok    gen 2 planet 47: 7 lakes and rivers; of 1448 shapes 228 stand in their water with the rule off (25 of them on dry columns under the sheet), none with it on; every other shape is where it was
+> ok    gen 2 planet 3: 10 lakes and rivers; of 1971 shapes 621 stand in their water with the rule off (31 of them on dry columns under the sheet), none with it on; every other shape is where it was
+> ok    gen 2 planet 11: 6 lakes and rivers; of 2067 shapes 280 stand in their water with the rule off (17 of them on dry columns under the sheet), none with it on; every other shape is where it was
+> ok    rivers and lakes: 1428 land shapes kept out across 5 gen 2 worlds; the control sees them all (1428)
+> ok    no flip: of 284 krummholz across the gen 2 worlds 0 are mirrored; 3881 shapes of other kinds are
+> ok    gen 1 planet 7: no lakes, nothing kept out, the same 762 shapes with the rule on and off
+> ok    gen 1 planet 21: no lakes, nothing kept out, the same 1365 shapes with the rule on and off
+14c14
+< cover water check passed
+---
+> cover water check FAILED (1)
+
+-- lake_water_check: o (<) against n (>)
+2c2
+< ok    gen 2 planet 21: 4 lakes and rivers, lake_on 1, 134 interior columns the old test left undrawn
+---
+> ok    gen 2 planet 21: 9 lakes and rivers, lake_on 1, 407 interior columns the old test left undrawn
+4c4
+< ok    gen 2 planet 7: 6 lakes and rivers, lake_on 1, 231 interior columns the old test left undrawn
+---
+> ok    gen 2 planet 7: 2 lakes and rivers, lake_on 1, 116 interior columns the old test left undrawn
+6c6
+< ok    under_level: column 0, 360.2 deep: the level below it, none above it
+---
+> ok    under_level: column 0, 277.9 deep: the level below it, none above it
+11,12c11,12
+< ok    the reported picture: planet 7's tundra column 3029 is wet off the sea, 16.5 deep
+< ok    gen 2 planet 47: 3 lakes and rivers, lake_on 1, 163 interior columns the old test left undrawn
+---
+> FAIL  the reported picture: planet 7's tundra column -1 is wet off the sea, 0.0 deep
+> ok    gen 2 planet 47: 7 lakes and rivers, lake_on 1, 372 interior columns the old test left undrawn
+14c14
+< ok    gen 2 planet 3: 10 lakes and rivers, lake_on 1, 396 interior columns the old test left undrawn
+---
+> ok    gen 2 planet 3: 10 lakes and rivers, lake_on 1, 883 interior columns the old test left undrawn
+16c16
+< ok    gen 2 planet 11: 2 lakes and rivers, lake_on 1, 144 interior columns the old test left undrawn
+---
+> ok    gen 2 planet 11: 6 lakes and rivers, lake_on 1, 398 interior columns the old test left undrawn
+23c23
+< lake water check passed
+---
+> lake water check FAILED (1)
+
+-- feet_check_big: o (<) against n (>)
+2,13c2,13
+< ok   seed 1: 77 standing samples, 0 over 8 units, the worst 0.9 (0 outside every pane, not read)
+< ok   seed 2: 69 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+< ok   seed 3: 36 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+< ok   seed 4: 116 standing samples, 0 over 8 units, the worst 0.9 (0 outside every pane, not read)
+< ok   seed 5: 341 standing samples, 2 over 8 units, the worst 22.5 (0 outside every pane, not read)
+< ok   seed 6: 28 standing samples, 0 over 8 units, the worst 0.9 (0 outside every pane, not read)
+< ok   seed 7: 68 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+< ok   seed 8: 287 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+< ok   seed 9: 36 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+< ok   seed 10: 466 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+< ok   10 seeds: 1524 standing samples, 2 over 8 units (0.1%, at most 3%), the worst 22.5 (at most 25)
+< feet check passed
+---
+> ok   seed 1: 212 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+> ok   seed 2: 29 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+> ok   seed 3: 125 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+> ok   seed 4: 67 standing samples, 2 over 8 units, the worst 11.0 (0 outside every pane, not read)
+> ok   seed 5: 185 standing samples, 2 over 8 units, the worst 24.0 (0 outside every pane, not read)
+> ok   seed 6: 291 standing samples, 3 over 8 units, the worst 15.6 (0 outside every pane, not read)
+> ok   seed 7: 8 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+> FAIL seed 8: 105 standing samples, 41 over 8 units, the worst 29.1 (0 outside every pane, not read)
+> ok   seed 9: 231 standing samples, 0 over 8 units, the worst 1.8 (0 outside every pane, not read)
+> ok   seed 10: 0 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+> FAIL 10 seeds: 1253 standing samples, 48 over 8 units (3.8%, at most 3%), the worst 29.1 (at most 25)
+> feet check FAILED
+
+-- feet_check_small: o (<) against n (>)
+2,12c2,12
+< ok   seed 1: 337 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+< ok   seed 2: 265 standing samples, 0 over 8 units, the worst 2.4 (0 outside every pane, not read)
+< ok   seed 3: 217 standing samples, 0 over 8 units, the worst 0.9 (0 outside every pane, not read)
+< ok   seed 4: 296 standing samples, 0 over 8 units, the worst 0.9 (0 outside every pane, not read)
+< ok   seed 5: 220 standing samples, 0 over 8 units, the worst 0.9 (0 outside every pane, not read)
+< ok   seed 6: 976 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+< ok   seed 7: 145 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+< ok   seed 8: 60 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+< ok   seed 9: 14 standing samples, 0 over 8 units, the worst 0.4 (0 outside every pane, not read)
+< ok   seed 10: 40 standing samples, 0 over 8 units, the worst 0.4 (0 outside every pane, not read)
+< ok   10 seeds: 2570 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 2.4 (at most 25)
+---
+> ok   seed 1: 0 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+> ok   seed 2: 46 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+> ok   seed 3: 0 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+> ok   seed 4: 73 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+> ok   seed 5: 75 standing samples, 0 over 8 units, the worst 0.3 (0 outside every pane, not read)
+> ok   seed 6: 0 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+> ok   seed 7: 16 standing samples, 0 over 8 units, the worst 0.3 (0 outside every pane, not read)
+> ok   seed 8: 0 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+> ok   seed 9: 0 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+> ok   seed 10: 35 standing samples, 0 over 8 units, the worst 0.7 (0 outside every pane, not read)
+> ok   10 seeds: 245 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+
+-- feet_check: o (<) against n (>)
+2,12c2,12
+< ok   seed 1: 370 standing samples, 0 over 8 units, the worst 1.0
+< ok   seed 2: 120 standing samples, 0 over 8 units, the worst 1.9
+< ok   seed 3: 442 standing samples, 0 over 8 units, the worst 0.7
+< ok   seed 4: 434 standing samples, 0 over 8 units, the worst 0.9
+< ok   seed 5: 758 standing samples, 0 over 8 units, the worst 1.9
+< ok   seed 6: 176 standing samples, 0 over 8 units, the worst 1.9
+< ok   seed 7: 395 standing samples, 0 over 8 units, the worst 1.0
+< ok   seed 8: 323 standing samples, 0 over 8 units, the worst 1.0
+< ok   seed 9: 99 standing samples, 0 over 8 units, the worst 0.5
+< ok   seed 10: 182 standing samples, 0 over 8 units, the worst 1.9
+< ok   10 seeds: 3299 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.9 (at most 25)
+---
+> ok   seed 1: 801 standing samples, 0 over 8 units, the worst 1.0
+> ok   seed 2: 385 standing samples, 0 over 8 units, the worst 0.9
+> ok   seed 3: 419 standing samples, 0 over 8 units, the worst 2.6
+> ok   seed 4: 249 standing samples, 0 over 8 units, the worst 1.0
+> ok   seed 5: 163 standing samples, 0 over 8 units, the worst 1.0
+> ok   seed 6: 48 standing samples, 0 over 8 units, the worst 0.8
+> ok   seed 7: 268 standing samples, 0 over 8 units, the worst 1.0
+> ok   seed 8: 160 standing samples, 0 over 8 units, the worst 1.0
+> ok   seed 9: 34 standing samples, 0 over 8 units, the worst 0.8
+> ok   seed 10: 231 standing samples, 0 over 8 units, the worst 1.0
+> ok   10 seeds: 2758 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 2.6 (at most 25)
+
+-- props_check: o (<) against n (>)
+2c2
+< ok    off: with the biome block off, gen 2 planet 7 lays no props and no copy carries any, through 600 ticks of AI play (the ring has 126)
+---
+> ok    off: with the biome block off, gen 2 planet 7 lays no props and no copy carries any, through 600 ticks of AI play (the ring has 95)
+4,7c4,7
+< ok    laid: gen 2 planet 7 lays 126 props of the ring's 126 ({  } not drawn: no Art shape), all standing, in all 5 prop copies
+< ok    sized: planet 7's 23 flat props as wide as World's size, 30 capped props in proportion under their caps (tallest { "tuft": 0.44786194317016, "scrub": 0.68110084696086 } heights), 73 others as tall as World's size
+< ok    laid: gen 2 planet 47 lays 155 props of the ring's 155 ({  } not drawn: no Art shape), all standing, in all 5 prop copies
+< ok    sized: planet 47's 62 flat props as wide as World's size, 0 capped props in proportion under their caps (tallest {  } heights), 93 others as tall as World's size
+---
+> ok    laid: gen 2 planet 7 lays 95 props of the ring's 95 ({  } not drawn: no Art shape), all standing, in all 5 prop copies
+> ok    sized: planet 7's 22 flat props as wide as World's size, 0 capped props in proportion under their caps (tallest {  } heights), 73 others as tall as World's size
+> ok    laid: gen 2 planet 47 lays 187 props of the ring's 187 ({  } not drawn: no Art shape), all standing, in all 5 prop copies
+> ok    sized: planet 47's 21 flat props as wide as World's size, 69 capped props in proportion under their caps (tallest { "tuft": 0.44298395234718, "scrub": 0.5147985556725 } heights), 97 others as tall as World's size
+9,10c9,10
+< ok    broken: 6 PROP SMASH launches played, 2 broke a prop; on the frame each broke, the prop was gone from the view 2 times and its column drew what matchProps says stands there; no other prop changed (0 differences)
+< ok    control: with the props' update switched off, 0 of 2 broken props were gone on their frame (check 3 sees it)
+---
+> ok    broken: 6 PROP SMASH launches played, 4 broke a prop; on the frame each broke, the prop was gone from the view 4 times and its column drew what matchProps says stands there; no other prop changed (0 differences)
+> ok    control: with the props' update switched off, 0 of 4 broken props were gone on their frame (check 3 sees it)
+
+-- drawn_check: o (<) against n (>)
+5c5
+< ok   lowered: the rule lowers 25 of the 25 lifted points in front (and 0 of the 35 at their own ground; eye 2230 at depth 8514)
+---
+> ok   lowered: the rule lowers 26 of the 26 lifted points in front (and 0 of the 35 at their own ground; eye 725 at depth 1569)
+
+== 3. The EP's s480 run of feet_check --size=big --split (4 lanes at once) against n's
+   EP: FAIL seed 8: 105 standing samples, 28 over 8 units, the worst 11.2 / ok 10 seeds: 1253 standing samples, 35 over 8 units (2.8%, at most 3%), the worst 24.0 (at most 25) / passed
+   n:  FAIL seed 8: 105 standing samples, 41 over 8 units, the worst 29.1 / FAIL 10 seeds: 1253 standing samples, 48 over 8 units (3.8%, at most 3%), the worst 29.1 (at most 25) / FAILED
+
+== 4. The feet probe (probe.sh: feet_check with each bad sample printed; scratch only), seeds 8 and 10 at big, split
+
+  t 397 f 1 x 150418 col 4700 z 0.0 st launched foot -29.9 drawn -4.5 (tile -4.5 off 0.0 bowls 0.0) lift 0.0 gap 25.5 level 2 biome - sea false cam 150827
+  t 398 f 1 x 150418 col 4700 z 0.0 st launched foot -29.9 drawn -4.5 (tile -4.5 off 0.0 bowls 0.0) lift 0.0 gap 25.5 level 2 biome - sea false cam 150816
+  t 399 f 1 x 150418 col 4700 z 0.0 st launched foot -29.9 drawn -4.5 (tile -4.5 off 0.0 bowls 0.0) lift 0.0 gap 25.5 level 2 biome - sea false cam 150809
+  t 400 f 1 x 150418 col 4700 z 0.0 st launched foot -29.9 drawn -4.5 (tile -4.5 off 0.0 bowls 0.0) lift 0.0 gap 25.5 level 2 biome - sea false cam 150806
+  t 401 f 1 x 150418 col 4700 z 0.0 st launched foot -29.9 drawn -4.5 (tile -4.5 off 0.0 bowls 0.0) lift 0.0 gap 25.5 level 2 biome - sea false cam 150804
+  t 402 f 1 x 150409 col 4700 z 0.0 st launched foot -29.8 drawn -4.1 (tile -4.1 off 0.0 bowls 0.0) lift 0.0 gap 25.8 level 2 biome - sea false cam 150804
+  t 403 f 1 x 150401 col 4700 z 0.0 st launched foot -29.7 drawn -3.7 (tile -3.7 off 0.0 bowls 0.0) lift 0.0 gap 26.0 level 2 biome - sea false cam 150799
+  t 404 f 1 x 150394 col 4699 z 0.0 st launched foot -29.5 drawn -2.2 (tile -2.2 off 0.0 bowls 0.0) lift 0.0 gap 27.3 level 2 biome - sea false cam 150792
+  t 405 f 1 x 150386 col 4699 z 0.0 st launched foot -29.3 drawn -0.6 (tile -0.6 off 0.0 bowls 0.0) lift 0.0 gap 28.6 level 2 biome - sea false cam 150784
+  t 406 f 1 x 150380 col 4699 z 0.0 st launched foot -29.1 drawn 0.8 (tile 0.8 off 0.0 bowls 0.0) lift 0.8 gap 29.1 level 2 biome - sea false cam 150776
+  t 407 f 1 x 150373 col 4699 z 0.0 st launched foot -28.9 drawn 2.1 (tile 2.1 off 0.0 bowls 0.0) lift 2.1 gap 28.9 level 2 biome - sea false cam 150768
+  t 408 f 1 x 150367 col 4698 z 0.0 st launched foot -28.6 drawn 3.4 (tile 3.4 off 0.0 bowls 0.0) lift 3.4 gap 28.6 level 2 biome - sea false cam 150761
+  t 409 f 1 x 150362 col 4698 z 0.0 st launched foot -28.3 drawn 4.5 (tile 4.5 off 0.0 bowls 0.0) lift 4.5 gap 28.3 level 2 biome - sea false cam 150753
+  t 410 f 1 x 150357 col 4698 z 0.0 st launched foot -28.1 drawn 5.6 (tile 5.6 off 0.0 bowls 0.0) lift 5.6 gap 28.1 level 2 biome - sea false cam 150747
+  t 411 f 1 x 150353 col 4698 z 0.0 st launched foot -27.8 drawn 6.5 (tile 6.5 off 0.0 bowls 0.0) lift 6.5 gap 27.8 level 2 biome - sea false cam 150741
+  t 412 f 1 x 150349 col 4698 z 0.0 st launched foot -27.6 drawn 7.4 (tile 7.4 off 0.0 bowls 0.0) lift 7.4 gap 27.6 level 2 biome - sea false cam 150735
+  t 413 f 1 x 150345 col 4698 z 0.0 st launched foot -27.4 drawn 8.1 (tile 8.1 off 0.0 bowls 0.0) lift 8.1 gap 27.4 level 2 biome - sea false cam 150730
+  t 414 f 1 x 150342 col 4698 z 0.0 st launched foot -27.2 drawn 8.8 (tile 8.8 off 0.0 bowls 0.0) lift 8.8 gap 27.2 level 2 biome - sea false cam 150726
+  t 415 f 1 x 150340 col 4698 z 0.0 st launched foot -27.1 drawn 9.3 (tile 9.3 off 0.0 bowls 0.0) lift 9.3 gap 27.1 level 2 biome - sea false cam 150722
+  t 416 f 1 x 150338 col 4698 z 0.0 st launched foot -27.0 drawn 9.7 (tile 9.7 off 0.0 bowls 0.0) lift 9.7 gap 27.0 level 2 biome - sea false cam 150719
+  t 418 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150722
+  t 419 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150726
+  t 420 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150725
+  t 421 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150723
+  t 422 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150722
+  t 423 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150721
+  t 424 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150721
+  t 425 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150720
+  t 426 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150720
+  t 427 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150719
+  t 428 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150719
+  t 429 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150718
+  t 430 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150718
+  t 431 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150717
+  t 432 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150717
+  t 433 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150717
+  t 434 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150716
+  t 435 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150716
+  t 436 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150715
+  t 437 f 1 x 150336 col 4698 z 0.0 st down foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150715
+  t 438 f 1 x 150336 col 4698 z 0.0 st free foot -3.2 drawn 33.6 (tile 9.9 off 23.7 bowls 0.0) lift 9.9 gap 26.9 level 2 biome - sea false cam 150715
+FAIL seed 8: 105 standing samples, 41 over 8 units, the worst 29.1 (0 outside every pane, not read)
+ok   seed 10: 0 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+FAIL 2 seeds: 105 standing samples, 41 over 8 units (39.0%, at most 3%), the worst 29.1 (at most 25)
+feet check FAILED
+
+== 5. The full patch on n (run2.sh): exit codes
+cover_water_check exit 0 (0 FAIL lines, 31 s)
+lake_water_check exit 0 (0 FAIL lines, 29 s)
+flight_check exit 0 (0 FAIL lines, 242 s)
+
+-- flight_check pinned (n2) against o: the same, bar the step timing
+Flight check  16200 frames over seeds [4, 12345, 7]
+runners 285 for events totalling 840.8 people; worst building off by 1.00 (limit 2.0); most at once 89
+flight step per frame: p99 166 us, max 514 us (headless: no GPU upload)
+runners to shelter in another building: 206; building-frames a shelter waited for them: 2228
+flight check passed
+
+-- cover_water_check pinned (n2)
+
+ok    gen 2 planet 21: 4 lakes and rivers; of 1079 shapes 61 stand in their water with the rule off (5 of them on dry columns under the sheet), none with it on; every other shape is where it was
+ok    Art's shape: planet 21's krummholz on column 2440, behind the lake's lip: no sheet over it, 1 with the rule off, 1 with it on
+ok    gen 2 planet 7: 2 lakes and rivers; of 1277 shapes 80 stand in their water with the rule off (1 of them on dry columns under the sheet), none with it on; every other shape is where it was
+ok    gen 2 planet 47: 7 lakes and rivers; of 1448 shapes 228 stand in their water with the rule off (25 of them on dry columns under the sheet), none with it on; every other shape is where it was
+ok    gen 2 planet 3: 10 lakes and rivers; of 1971 shapes 621 stand in their water with the rule off (31 of them on dry columns under the sheet), none with it on; every other shape is where it was
+ok    gen 2 planet 11: 6 lakes and rivers; of 2067 shapes 280 stand in their water with the rule off (17 of them on dry columns under the sheet), none with it on; every other shape is where it was
+ok    rivers and lakes: 1270 land shapes kept out across 5 gen 2 worlds; the control sees them all (1270)
+ok    no flip: of 260 krummholz across the gen 2 worlds 0 are mirrored; 3776 shapes of other kinds are
+ok    gen 1 planet 7: no lakes, nothing kept out, the same 762 shapes with the rule on and off
+ok    gen 1 planet 21: no lakes, nothing kept out, the same 1365 shapes with the rule on and off
+ok    the hand-made world, match seed 1: no lakes, nothing kept out, the same 1350 shapes with the rule on and off
+ok    the hand-made world, match seed 12345: no lakes, nothing kept out, the same 1350 shapes with the rule on and off
+cover water check passed
+
+-- lake_water_check pinned (n2)
+
+ok    gen 2 planet 21: 9 lakes and rivers, lake_on 1, 407 interior columns the old test left undrawn
+ok    gen 2 planet 21's lips: the sweeps and the one-column answer differ on 0 columns, 0 low columns hold a level past a lip
+ok    gen 2 planet 7: 6 lakes and rivers, lake_on 1, 231 interior columns the old test left undrawn
+ok    gen 2 planet 7's lips: the sweeps and the one-column answer differ on 0 columns, 0 low columns hold a level past a lip
+ok    under_level: column 0, 360.2 deep: the level below it, none above it
+ok    under_level: none in water under the first step
+ok    under_level: open sea at column 0: the sea's level below it, none above it
+ok    AnimBody.set_under: his two passes after the water go on with the level and come off
+ok    both passes are in the boot's warm-up
+ok    the reported picture: planet 7's tundra column 3029 is wet off the sea, 16.5 deep
+ok    gen 2 planet 47: 7 lakes and rivers, lake_on 1, 372 interior columns the old test left undrawn
+ok    gen 2 planet 47's lips: the sweeps and the one-column answer differ on 0 columns, 0 low columns hold a level past a lip
+ok    gen 2 planet 3: 10 lakes and rivers, lake_on 1, 883 interior columns the old test left undrawn
+ok    gen 2 planet 3's lips: the sweeps and the one-column answer differ on 0 columns, 0 low columns hold a level past a lip
+ok    gen 2 planet 11: 6 lakes and rivers, lake_on 1, 398 interior columns the old test left undrawn
+ok    gen 2 planet 11's lips: the sweeps and the one-column answer differ on 0 columns, 0 low columns hold a level past a lip
+ok    gen 1 planet 7: no lakes, lake_on 0, and no one is under
+ok    gen 1 planet 21: no lakes, lake_on 0, and no one is under
+ok    the hand-made world, match seed 1: lake_on 0, and no one is under
+ok    the hand-made world, match seed 12345: lake_on 0, and no one is under
+ok    the bands read the ruling: the bed hides from 37.5, opaque from 75.0 (wade.below 75.0)
+lake water check passed
+
+-- sweep_check pinned (n, the first run) against o: the same
+
+-- the control (flight_ctl: flight_check with the pin's two lines taken out, scratch only): the floor row must fail on the clear opening
+runners 0 for events totalling 0.0 people; worst building off by 0.00 (limit 2.0); most at once 0
+runners to shelter in another building: 0; building-frames a shelter waited for them: 0
+FAIL  nothing to read: no one fled in any seed (0 runners, 0.0 people in the events), so checks 1 to 3 saw nothing
+flight check FAILED (1)
+flight_ctl exit 1 (1 FAIL lines, 209 s)

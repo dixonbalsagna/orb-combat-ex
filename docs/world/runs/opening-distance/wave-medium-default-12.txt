@@ -1,0 +1,2 @@
+rule off: n 12 | tier 1+2 falls a match 15.8 | hardest-hit median 16.4% max 24.6% over30 0 over50 0 | places seen/reached 9,10,13,13,7,9,12,22,13,11,17,8
+rule on (final code and data): n 12 | tier 1+2 falls a match 4.0 | hardest-hit median 0.0% max 48.4% over30 1 over50 0 | places seen/reached 11,11,11,11,11,8,9,12,10,12,10,15

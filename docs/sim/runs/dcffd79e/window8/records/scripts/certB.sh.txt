@@ -1,0 +1,17 @@
+#!/bin/sh
+# certB.sh <scratchpad>: window 8's second export (the same final tree): Rendering's 15, render determinism, then the stack's own checks
+# (launch_tier_check and its negative control, World's power_world_check and touch_clear_check) through gate.mjs --verdict. Below normal, NEW data folders.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?}"; W="$NS/w8"; O="$W/certout"; DD="$W/data"
+sh "$W/imp.sh" "$W" cert2
+cd "$W/cert2" || exit 1
+case "$(pwd -P)" in */scratchpad/w8/cert2) ;; *) echo refusing; exit 1 ;; esac
+ORB_RUN_DATA="$DD/cert2_render" sh "$W/rgates2.sh" "$W/cert2" "$O/render15" > "$O/render15.log" 2>&1
+echo "render15: $(grep -c 'exit 0' "$O/render15.log") of 15 exit 0"; grep -v "exit 0" "$O/render15.log" | grep -v "render gates done" | head -8 | cut -c1-200
+for spec in "rdet res://render/tools/determinism.gd" "ltier res://sim/core/tools/launch_tier_check.gd" "ltier_neg res://sim/core/tools/launch_tier_check.gd -- --negative-control" "pworld res://sim/world/tools/power_world_check.gd" "tclear res://sim/world/tools/touch_clear_check.gd"; do
+  set -- $spec; n="$1"; sc="$2"; shift 2
+  s=$(date +%s); ORB_RUN_DATA="$DD/cert2_$n" timeout 1800 node tools/gate.mjs --verdict -- bash tools/godot-run.sh --headless --path . --script "$sc" "$@" > "$O/$n.txt" 2>&1
+  echo "$n: exit $? in $(( $(date +%s) - s )) s; FAIL $(grep -c '^FAIL' "$O/$n.txt"); errors $(grep -c 'SCRIPT ERROR' "$O/$n.txt"); $(grep -v '^$\|^WARNING\|^   at\|^Godot Engine\|leaked' "$O/$n.txt" | tail -1 | cut -c1-150)"
+done
+echo "certB done"

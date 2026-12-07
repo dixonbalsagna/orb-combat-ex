@@ -1,0 +1,20 @@
+#!/bin/sh
+# gate1.sh <lane> : w8-core-pins on my copy of the EP's s480b, run as CI runs them (tools/gate.mjs, the tree's own godot-run.sh), a NEW data folder each. Below normal.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+SP="<scratchpad>"; W="$SP/w8p"; O="$W/out"; mkdir -p "$O" "$W/data"
+cd "$W/b" || exit 1
+case "$(pwd -P)" in */scratchpad/w8p/b) ;; *) echo refusing; exit 1 ;; esac
+g() { n="$1"; v="$2"; shift 2; d="$W/data/$n"; [ -e "$d" ] && { echo "exists $d"; return; }; s=$(date +%s)
+  if [ "$v" = verdict ]; then ORB_RUN_DATA="$d" timeout 3000 node tools/gate.mjs --verdict -- bash tools/godot-run.sh --headless --path . --script "$@" > "$O/$n.txt" 2>&1
+  else ORB_RUN_DATA="$d" timeout 3000 node tools/gate.mjs -- bash tools/godot-run.sh --headless --path . --script "$@" > "$O/$n.txt" 2>&1; fi
+  echo "$n: exit $? in $(( $(date +%s) - s )) s; script errors $(grep -c 'SCRIPT ERROR' "$O/$n.txt"); FAIL rows $(grep -c '^FAIL' "$O/$n.txt"); $(grep -E 'check\(s\) failed|checks, [0-9]+ failed|breaks caught' "$O/$n.txt" | tail -1 | cut -c1-120)"; }
+case "${1:?}" in
+  fs) g fs verdict res://sim/core/tools/field_static_check.gd
+      g fs_neg plain res://sim/core/tools/field_static_check.gd -- --negative-control
+      g fs_neg_ceil plain res://sim/core/tools/field_static_check.gd -- --negative-control-ceil
+      g fs_neg_bld plain res://sim/core/tools/field_static_check.gd -- --negative-control-buildings ;;
+  fc) g fc plain res://sim/core/tools/frame_check.gd
+      g fc_neg plain res://sim/core/tools/frame_check.gd -- --negative-control ;;
+esac
+echo "lane $1 done"

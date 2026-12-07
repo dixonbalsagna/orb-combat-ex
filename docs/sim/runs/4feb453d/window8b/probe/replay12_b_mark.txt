@@ -1,0 +1,60 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T1005 MARK the chaser's blow CH_W 1, T_KNOCK 0, bJourney false, the body launched
+T1005 | PROTAGONIST free x 92944.4 y 497.6 hp 1540.7 | RIVAL launched x 92700.0 y 492.0 hp 1398.2
+T1006 MARK the chaser's blow CH_W 3, T_KNOCK 0, bJourney false, the body launched
+T1006 | PROTAGONIST free x 92909.5 y 496.8 hp 1540.7 | RIVAL launched x 92691.4 y 477.8 hp 1398.2
+T1006 FX cue kind press_ack text chase actor 0 target -1 victim -1
+T1007 MARK the chaser's blow CH_W 3, T_KNOCK 0, bJourney false, the body launched
+T1007 | PROTAGONIST free x 92873.2 y 493.6 hp 1540.7 | RIVAL launched x 92683.0 y 463.3 hp 1398.2
+T1008 MARK the chaser's blow CH_W 3, T_KNOCK 0, bJourney false, the body launched
+T1008 | PROTAGONIST free x 92841.5 y 488.6 hp 1540.7 | RIVAL launched x 92674.6 y 448.6 hp 1398.2
+T1009 MARK the chaser's blow CH_W 3, T_KNOCK 0, bJourney false, the body launched
+T1009 | PROTAGONIST free x 92808.1 y 480.6 hp 1540.7 | RIVAL launched x 92666.3 y 433.6 hp 1398.2
+T1010 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1010 | PROTAGONIST free x 92772.6 y 468.8 hp 1540.7 | RIVAL launched x 92658.1 y 418.3 hp 1263.6
+T1010 FX cue kind chase_ready text  actor 0 target -1 victim -1
+T1010 FX launch kind  text  actor 1 target 0 victim -1
+T1010 FX cue kind chase text catch actor 0 target 1 victim -1
+T1011 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1011 | PROTAGONIST free x 92772.6 y 468.8 hp 1540.7 | RIVAL launched x 92658.1 y 418.3 hp 1263.6
+T1012 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1012 | PROTAGONIST free x 92772.6 y 468.8 hp 1540.7 | RIVAL launched x 92658.1 y 418.3 hp 1263.6
+T1013 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1013 | PROTAGONIST free x 92772.6 y 468.8 hp 1540.7 | RIVAL launched x 92658.1 y 418.3 hp 1263.6
+T1014 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1014 | PROTAGONIST free x 92772.6 y 468.8 hp 1540.7 | RIVAL launched x 92658.1 y 418.3 hp 1263.6
+T1015 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1015 | PROTAGONIST free x 92772.6 y 468.8 hp 1540.7 | RIVAL launched x 92658.1 y 418.3 hp 1263.6
+T1016 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1016 | PROTAGONIST free x 92737.8 y 459.8 hp 1540.7 | RIVAL launched x 92645.5 y 411.3 hp 1263.6
+T1017 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1017 | PROTAGONIST free x 92690.2 y 494.6 hp 1540.7 | RIVAL launched x 92633.0 y 404.0 hp 1263.6
+T1018 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1018 | PROTAGONIST free x 92626.2 y 532.7 hp 1540.7 | RIVAL launched x 92620.7 y 396.4 hp 1263.6
+T1019 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1019 | PROTAGONIST free x 92565.7 y 573.7 hp 1540.7 | RIVAL launched x 92608.5 y 388.6 hp 1263.6
+T1020 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1020 | PROTAGONIST free x 92507.6 y 617.2 hp 1540.7 | RIVAL launched x 92596.4 y 380.5 hp 1263.6
+T1021 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1021 | PROTAGONIST free x 92450.7 y 662.9 hp 1540.7 | RIVAL launched x 92584.5 y 372.1 hp 1263.6
+T1022 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1022 | PROTAGONIST free x 92394.1 y 662.7 hp 1540.7 | RIVAL launched x 92572.6 y 363.4 hp 1263.6
+T1023 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1023 | PROTAGONIST free x 92336.5 y 662.7 hp 1540.7 | RIVAL launched x 92560.9 y 354.5 hp 1263.6
+T1024 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1024 | PROTAGONIST free x 92277.5 y 662.7 hp 1540.7 | RIVAL launched x 92549.3 y 345.2 hp 1263.6
+T1025 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1025 | PROTAGONIST free x 92218.4 y 662.7 hp 1540.7 | RIVAL launched x 92537.8 y 335.7 hp 1263.6
+T1026 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1026 | PROTAGONIST free x 92159.4 y 662.7 hp 1540.7 | RIVAL launched x 92526.4 y 326.0 hp 1263.6
+T1026 FX cue kind press_refused text  actor 1 target -1 victim -1
+T1027 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1027 | PROTAGONIST free x 92100.4 y 668.3 hp 1540.7 | RIVAL launched x 92515.1 y 315.9 hp 1263.6
+T1028 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1028 | PROTAGONIST free x 92041.3 y 678.9 hp 1540.7 | RIVAL launched x 92504.0 y 305.6 hp 1263.6
+T1029 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1029 | PROTAGONIST free x 91982.3 y 694.0 hp 1540.7 | RIVAL launched x 92492.9 y 295.0 hp 1263.6
+T1030 MARK the chaser's blow CH_W 3, T_KNOCK 2, bJourney true, the body launched
+T1030 | PROTAGONIST free x 91923.2 y 713.0 hp 1540.7 | RIVAL launched x 92482.0 y 284.1 hp 1263.6
+T1031 | PROTAGONIST free x 91864.2 y 735.4 hp 1540.7 | RIVAL launched x 92471.2 y 272.9 hp 1263.6

@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    sent at tier 2, the sender at tier 3 in flight: no ground bounce in eight sends (0)
+ok    the stamp is the launch's tier through the journey (2.0 to 2.0)
+ok    the stamp is cleared once the journey is over (0.0)
+ok    the same eight sends at tier 3 from the launch bounce (8): the row can see a bounce
+LAUNCH TIER: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

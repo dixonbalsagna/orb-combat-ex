@@ -1,0 +1,31 @@
+PASS  a ring with every band of depth: planet 7, touch 1
+PASS  in the bed: a clinch's parting along a rising bed under his floor moved him 46.50 and leaves him 0.000 inside the bed (0 or less)
+PASS  in the bed: a step in along a rising bed under his floor moved him 26.00 and leaves him 0.000 inside the bed (0 or less)
+PASS  table: on the bed about 20.4 deep: drop's largest lift 0.00, launch's 0.00, limit 7.5; control (riseTicks 1, no limit) 0.00 and 0.00
+PASS  table: on the bed about 45.4 deep: drop's largest lift 0.00, launch's 0.00, limit 7.5; control (riseTicks 1, no limit) 0.00 and 75.00
+PASS  table: on the bed about 64.1 deep: drop's largest lift 0.00, launch's 0.00, limit 7.5; control (riseTicks 1, no limit) 53.28 and 0.00
+PASS  table: on the bed about 77.2 deep: drop's largest lift 0.00, launch's 0.00, limit 7.5; control (riseTicks 1, no limit) 0.00 and 0.00
+PASS  table: on the bed about 100.0 deep: drop's largest lift 0.00, launch's 0.00, limit 7.5; control (riseTicks 1, no limit) 0.00 and 0.00
+FAIL  table: the control sees the pop: a drop about 45.4 deep lifts 0.00 in one tick, about 64.1 deep 53.28 (first measured at 15.81 and 53.17)
+PASS  moves: pop: under his floor 3 ticks, largest lift 0.00 a tick, limit 7.5
+PASS  moves: spike: under his floor 12 ticks, largest lift 7.50 a tick, limit 7.5
+PASS  moves: thrown apart: under his floor 23 ticks, largest lift 0.00 a tick, limit 7.5
+PASS  moves: step in: under his floor 8 ticks, largest lift 7.50 a tick, limit 7.5
+PASS  moves: heavy recoil: under his floor 6 ticks, largest lift 4.69 a tick, limit 7.5
+PASS  moves: pop flip: under his floor 4 ticks, largest lift 0.00 a tick, limit 7.5; its own height 21.16
+PASS  moves: recoil flip: under his floor 4 ticks, largest lift 0.00 a tick, limit 7.5; its own height 21.16
+PASS  moves: knock-back: under his floor 17 ticks, largest lift 0.00 a tick, limit 7.5
+PASS  moves: contact: under his floor 9 ticks, largest lift 7.50 a tick, limit 7.5
+PASS  moves: dodge: under his floor 7 ticks, largest lift 7.50 a tick, limit 7.5
+PASS  moves: meet: under his floor 37 ticks, largest lift 7.39 a tick, limit 7.5
+PASS  moves: zip's way out: under his floor 9 ticks, largest lift 7.50 a tick, limit 7.5
+PASS  moves: a brawl's pull: under his floor 10 ticks, largest lift 7.50 a tick, limit 7.5
+PASS  moves: the control sees it: with riseTicks 1 the largest lift is 62.08 a tick, 12 ticks over 7.5
+FAIL  fight: 20160 AI ticks on the bed, 30716 of them under his floor, 925 reposes in a brawl: largest lift 7.66 a tick, 6 over the limit 7.5 (RIVAL locked at 41394 (moved 5), from 2622.6 to 2631.8 (floor 2630.2 where his tick began, 2631.8
+PASS  fight: the control sees it: with riseTicks 1 the largest lift is 75.00 a tick (RIVAL free at 41465 (moved 55), from 2555.1 to 2630.1 (floor 2633.2 where his tick began, 2633.2 where it ended, ground 2537.3) no rush, no exchange)
+PASS  throw: shallow: flat on his floor (0.000 off it), open 20 ticks, 1 splash, the ground moved 0.00
+PASS  throw: shoulder: flat on his floor (0.000 off it), open 20 ticks, 1 splash, the ground moved 0.00
+PASS  throw: sheet: flat on his floor (0.000 off it), open 20 ticks, 1 splash, the ground moved 0.00
+PASS  offer: MARSH SWALLOW at mud 37.8 deep: offered true with the floor off, false with it on; at mud 0.0 deep: true and true (planet 21, touch 3)
+FLOORLIFT: 2 check(s) failed
+WARNING: 19 ObjectDB instances were leaked at exit (run with `--verbose` for details).

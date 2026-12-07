@@ -1,0 +1,28 @@
+extends SceneTree
+## Scratch probe (Simulation, window 8): parity's straight bolt in the quiet match (seed 5, the default world), structures and scatter off as the row has them.
+
+func _init() -> void:
+	FighterData.quiet = true
+	SimShots.structures = false
+	SimShots.scatter = false
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false})
+	var a = S.fighters[0]
+	var b = S.fighters[1]
+	a.x = 40000.0; a.y = 3000.0
+	b.x = 70000.0; b.y = 9000.0
+	var g: Array = []
+	for x in [40000.0, 40200.0, 40400.0, 40600.0, 41000.0]:
+		g.append("%d:%.0f" % [int(x), WorldTerrain.groundY(S, x)])
+	print("touchClear %s; ground at %s" % [str(WorldPlanet.cfg().get("touchClear", 0.0)), ", ".join(g)])
+	var sh = SimShots.fire(S, 0, "bolt", {"ux": 1.0, "uy": 0.0})
+	var x0: float = sh.x
+	for t in range(11):
+		SimShots.step(S, SimConst.DT)
+	var ev: Array = []
+	for e in S.out.fx:
+		if str(e.type).begins_with("shot"):
+			ev.append("%s cause=%s x=%s" % [str(e.type), str(e.get("cause")), str(e.get("x"))])
+	print("bolt from x %.0f y %.0f: now x %.0f y %.0f, shots left %d; events: %s" % [x0, sh.y, sh.x, sh.y, S.shots.size(), "; ".join(ev)])
+	SimCore.dispose(S)
+	quit(0)

@@ -1,0 +1,17 @@
+Final trees (HEAD c6358d02 export + patches; scratch trees t = code patch, rule off; on = code + data patch, rule on). One Godot job at a time per tree, through tools/godot-run.sh, fresh ORB_RUN_DATA, below-normal priority.
+
+RULE OFF (touchClear 0, touchScan 160, touchReach 6600 in data):
+  touch_clear_check   TOUCHCLEAR: 0 check(s) failed
+  planet_check        PLANET: 0 check(s) failed
+  size_check          SIZES: 0 check(s) failed (earlier run of the same code)
+  world_default_check, ringpick_check, planet_world_check, planet_cache_check: 0 failed (earlier run, same data as shipped)
+  sim/core/tools/parity.gd: golden check passed (final tree)
+
+RULE ON (touchClear 4876 + planet_vectors.json re-pinned):
+  touch_clear_check   TOUCHCLEAR: 0 check(s) failed
+  size_check          SIZES: 0 check(s) failed (45 spawns all within 6600 of a place, farthest 6587)
+  world_default_check WORLDDEFAULT: 0 check(s) failed
+  ringpick_check      RINGPICK: 0 check(s) failed
+  planet_check        PLANET: 0 check(s) failed after planet_check.gd -- --write (the 8 pick rows moved)
+  planet_world_check, planet_cache_check: 0 failed (earlier run of the same data)
+  parity.gd: golden check FAILS, as expected: tick-0 state seed 1 (default planet 7 touch 3) and "planet worlds (golden): slice 7/3"; Simulation re-certifies in window 8.

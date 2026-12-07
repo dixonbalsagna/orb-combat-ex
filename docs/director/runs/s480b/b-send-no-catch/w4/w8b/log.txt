@@ -1,0 +1,6 @@
+00:42:22 launch_shots exit 0 in 94 s: 
+00:42:22 lane done
+00:43:51 chase_rush exit 0 in 183 s: 
+00:44:28 chase_tap exit 1 in 37 s: CHASE: 1 check(s) failed
+00:44:28 lane done
+00:44:30 aim_throw exit 0 in 23 s: AIM THROW: 0 check(s) failed

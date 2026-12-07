@@ -1,0 +1,29 @@
+#!/bin/sh
+# collect.sh <scratchpad> <repo>: window 8's records into docs/sim/runs/dcffd79e/window8/ (a NEW folder), then scrubbed by the caller.
+set -u
+NS="${1:?}"; R="${2:?}"; W="$NS/w8"; O="$W/certout"; D="$R/docs/sim/runs/dcffd79e/window8"
+[ -e "$D" ] && { echo "exists $D"; exit 1; }
+mkdir -p "$D/records/attribution" "$D/records/parity-rows" "$D/records/node" "$D/records/node-with-pin" "$D/records/scripts" "$D/records/stack-checks" || exit 1
+cp "$O/golden_cold.json" "$D/golden-target.json"
+cp "$O/moves_vs_main.txt" "$D/golden-moves-vs-main.txt"
+cp "$O/golden_cold.txt" "$O/golden_warm.txt" "$D/records/"
+cp "$W/out/imp_cert.txt" "$D/records/import_cert.txt"
+cp "$O/parity.txt" "$D/records/parity_without_pin.txt"
+cp "$O/parity_final4.txt" "$D/records/parity.txt"
+cp "$O/parity_final.txt" "$D/records/parity_pin_first_cut.txt"
+cp -r "$O/render15" "$D/records/render15"; cp "$O/render15.log" "$D/records/render15.log"
+cp "$O/rdet_ci.txt" "$D/records/stack-checks/render_determinism.txt"
+cp "$O/rdet.txt" "$D/records/stack-checks/render_determinism_with_verdict_flag.txt"
+cp "$O/ltier.txt" "$D/records/stack-checks/launch_tier_check.txt"; cp "$O/ltier_neg.txt" "$D/records/stack-checks/launch_tier_check_negative_control.txt"
+cp "$O/pworld.txt" "$D/records/stack-checks/power_world_check.txt"; cp "$O/tclear.txt" "$D/records/stack-checks/touch_clear_check.txt"
+cp "$O/node/"*.txt "$D/records/node/"; cp "$O/node4/"*.txt "$D/records/node-with-pin/"
+for a in a1 a2 a3 a4; do cp "$W/out/gold_$a.txt" "$D/records/attribution/golden_$a.txt"; cp "$W/gold/moves_$a.txt" "$D/records/attribution/moves_$a.txt"; done
+cp "$W/gold/stamp_a3_a4.txt" "$D/records/attribution/launch_tier_vs_bounce_cap.txt"
+for f in p3_a1 p3_a2 p3_a3 p3_a4 p3_cert p3b_cert p3b_a1 p3c_cert3 p3c_cert p3c_a1 diag10_cert diag10_a1 diag11_cert diag11_a1; do cp "$W/out/$f.txt" "$D/records/parity-rows/$f.txt"; done
+for f in certA.sh certB.sh certC.sh certD.sh certE.sh certF.sh imp.sh rgates2.sh run.sh stampfx.py collect.sh; do cp "$W/$f" "$D/records/scripts/$f.txt"; done
+for f in diag10.gd diag11.gd; do cp "$W/probe/$f" "$D/records/scripts/$f.txt"; done
+cp "$W/probe/mk_parity3.txt" "$D/records/scripts/mk_parity3.txt"
+cp "$NS/kick/golden_moves.py" "$D/records/scripts/golden_moves.py.txt"
+cp "$W/certA.log" "$W/certB.log" "$W/certC.log" "$W/certD.log" "$W/certE.log" "$W/certF.log" "$D/records/scripts/"
+( cd "$D" && sha256sum golden-target.json > golden-target.json.sha256 )
+echo "collected into $D: $(find "$D" -type f | wc -l) files"

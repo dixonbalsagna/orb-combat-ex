@@ -1,0 +1,18 @@
+"""hang_edit.py <tree>: the catch's hang keeps a body up at least minAirTicks on sloped ground (Camera's split of chase_tap_check on s480b, 2026-12-07:
+on the new opening's slope the paced flight landed at 39 of minAirTicks 40; the pace aimed at n + 3, and a smaller step lands a hair sooner). 5 to
+spare: on that ground the paced flight landed 4 ticks short of its aim (39 of 43), and n + 5 holds it with a tick over (Camera tried n + 4: 40,
+on the line)."""
+import sys, os
+p = os.path.join(sys.argv[1], "sim/director/chase_tap.gd")
+s = open(p, encoding="utf-8").read()
+pairs = [
+    ("\tvar pace: float = maxf(phys, 1.0) / float(n + 3)   # (3 to spare: a smaller step lands a hair sooner)\n",
+     "\tvar pace: float = maxf(phys, 1.0) / float(n + 5)   # (5 to spare: a smaller step lands a hair sooner, and on a slope sooner still: 4 ticks short of n + 3 on the\n"
+     "\t# default opening's ground, Camera's split of chase_tap_check, 2026-12-07)\n"),
+    ("\tvar ticks: int = n + 3\n", "\tvar ticks: int = n + 5\n"),
+]
+for a, b in pairs:
+    assert s.count(a) == 1, a[:60]
+    s = s.replace(a, b)
+open(p, "w", encoding="utf-8", newline="\n").write(s)
+print("hang_edit ok")

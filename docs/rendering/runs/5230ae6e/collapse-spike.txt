@@ -1,0 +1,46 @@
+# A-PERF-05 (blocks X-23): the building-fall frame and the park collapse-spike (Rendering, 2026-12-06).
+# The line: docs/perf/budgets.md, frame time, hard limit: no frame over 50 ms after the warm-up. Performance's read on dc7f4253: 56.0 to 56.5 ms at tick 91, 65.1 to 65.5 at 541.
+# Since then on main: burst-visits (s477, 334ba01a) and VFX's wave-index (234bfb24).
+# Scene: Performance's staged collapse (docs/perf/tools/make-audit-sites.mjs --only burst: hook-burststage.mjs), seed 12345, 1280x720, High (vfxq=2), Reduce flashing,
+# frame-bench.mjs --scene collapse --warm-tick 45 --save-rows; builds of c6358d02 (render code as on 5230ae6e).
+
+## Today's match: only the first stand is blasted (ticks 91, 94, 97: 17 damage stages, 18 debris, a crater, 16 evacuations; 14 falls at 94). Windows 5 and 6 moved the
+## fight: at tick 541 the pair is no longer near a stand of six (the hook blasts nothing there), so Performance's second burst is gone from this read.
+
+## The blast frame (tick 91), by timers (the breakdown tools of runs/84f2563a/burst-visits-tools), main c6358d02; the machine saturated (77 to 93%), so shares only:
+#   Rendering, about 15 ms over a quiet frame: in-view building visits about 8 (stage changes 3.2 to 3.5, footings 3.1, figures 3.0 to 3.1 of which the runners 2.1 to 2.5),
+#     visits off the screen 2.9 to 3.3, the startle pass 2.5 to 3.3, the tile ground 3.1 to 4.2 (its fill by the capture's work clock 1.8, the new crater's profile 1.7,
+#     the crater pass 0.6, the marks' re-ask 0.5), the ground's update 0.9 to 1.3.
+#   VFX, about 9 ms: debris bits 3.4 to 3.8; cracks, earth, stages about 3; the windows wave 0.7 to 0.9 (its index); the reference consumer 0.8 to 1.2.
+#   UI's consume, Camera's rig: about 2. The blast's own sim work: 5.6 to 6.7 ms.
+
+## The park (docs/rendering/pending/collapse-spike/collapse-spike.patch, 122 lines, sha1 94e2daf2; look.gd and planet_view.gd; applies on 5230ae6e):
+#   OFFSCREEN_YIELD: a frame whose in-view share for ground-only buildings ran out leaves the visits off the screen for the next frame (never two frames running).
+#   STARTLE_ONCE: the startle pass looks at each figure once, against the blows that reach its building (the same figures, time and colour).
+# Timers on the park (saturated again, 93 to 96%): at tick 91 the off-screen visits are not there (they come at 92 and 94 as usual) and the startle pass reads 2.0 ms
+# (2.5 to 3.3 on main); at 94, 1.3 ms.
+
+## Look: Tools' capture-web, the staged collapse, ticks 86 to 125, 960x540: main against the park, Reduce flashing 0 of 40 frames differ; normal 0 of 40 differ.
+## The pictures are unchanged, so both flash modes count as before.
+
+## Checks on 5230ae6e + the patch (one at a time, below-normal priority, tools/godot-run.sh, a fresh data folder):
+#   Rendering's 15 (after, cue --profile=spaced, depth, flash, flash_reg, flight, ground, hud_words, lane, open, pane, patch, shape, sky, stage): all exit 0, 0 FAIL lines,
+#   no script or shader errors.
+#   The state hash: render/tools/determinism.gd plain and --intro on the patched tree and on 5230ae6e itself: both pass, and their logs are the same line for line
+#   (seed 12345, 90 checkpoints to tick 5400, final 50ddb8e520b02828; seed 4, final a356b280877b5a36; 60 Hz, 144 Hz and jitter all the same as the sim alone).
+
+## Readings (untimed builds, main against the park, alternated, three each):
+#   No quiet window came in an hour of waiting (load under 35%); these ran at 35 to 71% (frame-bench's load rule: 4 of 6 valid). Quiet frames read p50 20.5 to 24 ms here
+#   against Performance's quiet 19, so both sides read a little high.
+#   the worst frame of the blast (tick 90/91), frame ms (fx / view / the blast's own work):
+#     main  55.4 (11.7 / 31.6 / 8.9) INVALID by load;  55.6 (12.1 / 31.4 / 8.2);  55.3 (11.3 / 27.3 / 8.8) [60.5 at 93 in that run]   middle 55.6
+#     park  60.7 (12.1 / 26.3 / 9.2);  53.6 (11.8 / 26.3 / 8.1) INVALID by load;  53.6 (11.2 / 25.3 / 8.1)                         middle 53.6
+#   The scripts (fx + view + the blast) drop from 47.4 to 52.2 ms to 44.6 to 47.6 (view 27 to 32 -> 25 to 26). The rest of the frame, outside the game's timers (the
+#   browser's frame, the draw's hand-off), reads 3 to 13 ms from run to run, and takes back most of the gain in the whole frame.
+#   **The line is missed by about 3.6 ms on this read** (park middle 53.6; range 53.6 to 60.7). Performance's quiet re-read decides.
+
+## Also over 50 ms in the same read, not the fall: tick 102 and 103 (an act_change: VFX's layer update 22.6 ms at 103, the tile ground's work-clocked fill 19 ms at
+## 102 while the crater's tiles rebake), and ticks 640 to 761 (view 30 to 63 ms on both builds). For Performance's quiet read to separate.
+
+## What is left in the blast frame (the park's timers, saturated): the blast's own sim work 8 to 9 ms; VFX about 9 (debris bits 3.2 to 3.8; cracks, earth, stages 3);
+## Rendering's view about 11 over a quiet frame (in-view visits 7: the runners' start 2.5, the footings 1.5, the stage changes 1.3; the startle pass 2.0; tile ground 1).

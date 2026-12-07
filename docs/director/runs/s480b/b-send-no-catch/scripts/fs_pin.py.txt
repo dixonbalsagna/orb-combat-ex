@@ -1,0 +1,21 @@
+"""fs_pin.py <tree>: full_send_check's planet row on the old opening (window 8). On World's clear opening (touchClear-on) the planet row's slam lands where
+no crater is dug (r 0, 0); with touchClear 0 it digs (r 369, 478). The row is one fixed place, written for ground that digs; it runs on the old
+opening, as parity's rows and w8-probe-pins do (touchClear 0, the made planets forgotten). Check-only, this process only."""
+import sys, os
+p = os.path.join(sys.argv[1], "sim/director/tools/full_send_check.gd")
+s = open(p, encoding="utf-8").read()
+a = "func _init() -> void:\n\tWorldPin.arena()   # the rows were written for the hand-made arena (GW1b moved the default world to the planet)\n"
+assert s.count(a) == 1
+b = ("## World's clear opening (planet.json touchClear, on from window 8) moves where a planet's fight starts, so the planet row's place moves with it\n"
+     "## (on the new opening its slam lands where no crater is dug). It runs on the old opening, as parity's rows do: touchClear 0, and the planets\n"
+     "## made so far forgotten. This process only (window 8, 2026-12-07).\n"
+     "func _oldOpening() -> void:\n"
+     "\tWorldPlanet.cfg()[\"touchClear\"] = 0.0\n"
+     "\tWorldPlanet.forget()\n"
+     "\n\n"
+     "func _init() -> void:\n"
+     "\t_oldOpening()   # (the planet row's place was measured on the old opening)\n"
+     "\tWorldPin.arena()   # the rows were written for the hand-made arena (GW1b moved the default world to the planet)\n")
+s = s.replace(a, b)
+open(p, "w", encoding="utf-8", newline="\n").write(s)
+print("fs_pin ok")

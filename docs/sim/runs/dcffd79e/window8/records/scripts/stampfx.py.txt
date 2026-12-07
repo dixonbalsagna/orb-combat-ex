@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""stampfx.py <a.json> <b.json>: per match/replay, checkpoints whose view or camera hash differ (the state hash part is left out, so a field added
+to the state hash alone shows 0), the tick counts, and whether 'light' and 'final' match ignoring state."""
+import json, sys
+a = json.load(open(sys.argv[1])); b = json.load(open(sys.argv[2]))
+def rows(x):
+    out = [('matches[%d] %s seed %s' % (i, m.get('arm'), m.get('seed')), m) for i, m in enumerate(x['matches'])]
+    out += [('replays[%d] seed %s' % (i, r.get('seed')), r) for i, r in enumerate(x.get('replays', []))]
+    pm = x.get('planet', {}).get('match')
+    if isinstance(pm, dict):
+        out.append(('planet match', pm))
+    return out
+for (na, ma), (nb, mb) in zip(rows(a), rows(b)):
+    ca, cb = ma.get('checkpoints', []), mb.get('checkpoints', [])
+    vc = sum(1 for p, q in zip(ca, cb) if p.split(':')[1:] != q.split(':')[1:])
+    st = sum(1 for p, q in zip(ca, cb) if p.split(':')[0] != q.split(':')[0])
+    print('%-40s ticks %s/%s  checkpoints %d/%d  view+camera differ %d  state differ %d  light %s' % (
+        na, ma.get('ticks'), mb.get('ticks'), len(ca), len(cb), vc, st, 'same' if ma.get('light') == mb.get('light') else 'MOVES'))

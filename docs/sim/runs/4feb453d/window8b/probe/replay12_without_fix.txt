@@ -1,0 +1,593 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T600 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL down x 93793.3 y -15.1 hp 1446.4
+T600 FX cue kind press_ack text refused actor 1 target -1 victim -1
+T601 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL down x 93793.3 y -15.1 hp 1446.4
+T602 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL down x 93793.3 y -15.1 hp 1446.4
+T603 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL down x 93793.3 y -15.1 hp 1446.4
+T604 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL down x 93793.3 y -15.1 hp 1446.4
+T605 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL down x 93793.3 y -15.1 hp 1446.4
+T605 FX cue kind press_ack text refused actor 1 target -1 victim -1
+T606 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL down x 93793.3 y -15.1 hp 1446.4
+T607 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL down x 93793.3 y -15.1 hp 1446.4
+T608 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93793.3 y -15.1 hp 1446.4
+T609 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93853.3 y -15.1 hp 1446.4
+T610 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93915.2 y -15.1 hp 1446.4
+T610 FX cue kind power_start text  actor 0 target -1 victim -1
+T611 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93978.9 y -15.1 hp 1446.4
+T612 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94044.5 y -15.1 hp 1446.4
+T613 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94112.0 y -15.1 hp 1446.4
+T614 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94181.4 y -15.1 hp 1446.4
+T614 FX cue kind press_ack text refused actor 1 target -1 victim -1
+T615 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94252.6 y -15.1 hp 1446.4
+T616 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94325.7 y -15.1 hp 1446.4
+T617 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94400.7 y -15.1 hp 1446.4
+T618 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94475.7 y -15.1 hp 1446.4
+T619 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94550.7 y -15.1 hp 1446.4
+T620 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94625.7 y -15.1 hp 1446.4
+T621 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94700.7 y -15.1 hp 1446.4
+T622 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94775.7 y -15.1 hp 1446.4
+T623 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94842.2 y -15.1 hp 1446.4
+T624 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94901.4 y -15.1 hp 1446.4
+T625 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94953.9 y -15.1 hp 1446.4
+T626 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 95000.5 y -15.1 hp 1446.4
+T627 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 95041.9 y -15.1 hp 1446.4
+T628 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 95078.6 y -15.1 hp 1446.4
+T629 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 95111.3 y -15.1 hp 1446.4
+T630 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 95140.2 y -15.1 hp 1446.4
+T631 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 95080.2 y -15.1 hp 1446.4
+T632 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 95018.4 y -15.1 hp 1446.4
+T633 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94954.6 y -15.1 hp 1446.4
+T634 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94889.0 y -15.1 hp 1446.4
+T635 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94821.5 y -15.1 hp 1446.4
+T636 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94752.2 y -15.1 hp 1446.4
+T637 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94680.9 y -15.1 hp 1446.4
+T638 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94607.8 y -15.1 hp 1446.4
+T639 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94532.8 y -15.1 hp 1446.4
+T640 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94457.8 y -15.1 hp 1446.4
+T641 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94382.8 y -15.1 hp 1446.4
+T642 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94307.9 y -15.1 hp 1446.4
+T643 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94232.9 y -15.1 hp 1446.4
+T644 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94157.9 y -15.1 hp 1446.4
+T645 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94082.9 y -15.1 hp 1446.4
+T646 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 94007.9 y -15.1 hp 1446.4
+T646 FX cue kind power_start text  actor 0 target -1 victim -1
+T647 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93932.9 y -15.1 hp 1446.4
+T648 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93865.3 y -15.1 hp 1446.4
+T649 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93804.2 y -15.1 hp 1446.4
+T650 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93749.0 y -15.1 hp 1446.4
+T650 FEED PROTAGONIST LIGHT: LUNGE mid band, 6 bh; he winds up for 6 ticks; the exchange starts at the wind-up, in 11 ticks
+T650 FEED PROTAGONIST APPROACH ENDS he was stopped on the way
+T650 FX rush kind  text  actor 0 target 1 victim -1
+T650 FX cue kind lunge_light text lunge actor 0 target 1 victim -1
+T650 FX cue kind press_ack text started actor 0 target 1 victim -1
+T651 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93698.9 y -15.1 hp 1446.4
+T652 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93653.4 y -15.1 hp 1446.4
+T653 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93614.0 y -15.1 hp 1446.4
+T654 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93580.0 y -15.1 hp 1446.4
+T655 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93550.9 y -15.1 hp 1446.4
+T656 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93536.1 y -15.1 hp 1446.4
+T657 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93528.8 y -15.1 hp 1446.4
+T658 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93523.1 y -14.4 hp 1446.4
+T659 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93518.7 y -13.2 hp 1446.4
+T660 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93515.7 y -11.5 hp 1446.4
+T661 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93513.7 y -9.3 hp 1446.4
+T662 | PROTAGONIST charging x 93335.5 y 7.7 hp 1600.0 | RIVAL free x 93512.7 y -6.7 hp 1446.4
+T663 | PROTAGONIST locked x 93373.8 y 3.1 hp 1600.0 | RIVAL locked x 93512.7 y -6.7 hp 1446.4
+T663 FEED BRAWL PROTAGONIST and RIVAL in reach: every press is a blow
+T663 FX cue kind brawl_start text  actor 0 target 1 victim -1
+T663 FX cue kind blow text light actor 0 target 1 victim -1
+T663 FX rush kind  text  actor 0 target 1 victim -1
+T663 FX cue kind press_ack text started actor 0 target 1 victim -1
+T664 | PROTAGONIST free x 93373.2 y 4.7 hp 1600.0 | RIVAL free x 93512.1 y -5.1 hp 1446.4
+T664 FEED BRAWL ENDS left: 1 and 0 blows in 2 ticks
+T664 FEED PROTAGONIST DODGE-CANCEL the exchange ends with no winner
+T664 FX cue kind brawl_end text left actor 0 target 1 victim -1
+T664 FX cue kind dodge_cancel text  actor 0 target -1 victim -1
+T665 | PROTAGONIST charging x 93373.2 y 4.7 hp 1600.0 | RIVAL free x 93512.9 y -4.4 hp 1446.4
+T666 | PROTAGONIST locked x 93356.6 y 21.4 hp 1600.0 | RIVAL locked x 93513.6 y -3.8 hp 1446.4
+T666 FEED PRESSES RIVAL: L L H H L (combo), with the stick away; read: taps  |  PROTAGONIST: L H H L L (combo), with the stick away; read: taps
+T666 FEED PIECES RIVAL strike.rising_elbow  (RIVAL: combo; PROTAGONIST: combo)
+T666 FEED RIVAL LIGHT vs CHARGING CHARGE INTERRUPT
+T666 FX cue kind press_ack text started actor 1 target 0 victim -1
+T666 FX rush kind  text  actor 1 target 0 victim -1
+T667 | PROTAGONIST locked x 93340.8 y 37.1 hp 1600.0 | RIVAL locked x 93505.4 y -0.9 hp 1446.4
+T668 | PROTAGONIST locked x 93326.0 y 52.0 hp 1600.0 | RIVAL locked x 93496.1 y 3.2 hp 1446.4
+T668 FX cue kind tell text  actor 0 target -1 victim -1
+T669 | PROTAGONIST locked x 93312.0 y 66.0 hp 1600.0 | RIVAL locked x 93485.6 y 8.4 hp 1446.4
+T670 | PROTAGONIST locked x 93298.8 y 79.2 hp 1600.0 | RIVAL locked x 93473.9 y 14.9 hp 1446.4
+T671 | PROTAGONIST locked x 93286.3 y 91.6 hp 1600.0 | RIVAL locked x 93460.9 y 22.5 hp 1446.4
+T672 | PROTAGONIST locked x 93274.6 y 103.4 hp 1600.0 | RIVAL locked x 93446.7 y 31.5 hp 1446.4
+T673 | PROTAGONIST locked x 93263.5 y 114.4 hp 1600.0 | RIVAL locked x 93431.0 y 41.9 hp 1446.4
+T674 | PROTAGONIST locked x 93253.1 y 124.9 hp 1600.0 | RIVAL locked x 93413.9 y 53.7 hp 1446.4
+T675 | PROTAGONIST locked x 93243.2 y 134.7 hp 1600.0 | RIVAL locked x 93395.1 y 67.2 hp 1446.4
+T676 | PROTAGONIST locked x 93233.9 y 144.0 hp 1600.0 | RIVAL locked x 93374.5 y 82.6 hp 1446.4
+T677 | PROTAGONIST locked x 93225.2 y 152.8 hp 1600.0 | RIVAL locked x 93351.6 y 100.1 hp 1446.4
+T678 | PROTAGONIST locked x 93216.9 y 161.1 hp 1600.0 | RIVAL locked x 93326.1 y 120.5 hp 1446.4
+T679 | PROTAGONIST locked x 93209.1 y 168.9 hp 1600.0 | RIVAL locked x 93296.6 y 144.7 hp 1446.4
+T680 | PROTAGONIST locked x 93201.7 y 176.2 hp 1600.0 | RIVAL locked x 93259.7 y 176.2 hp 1446.4
+T681 | PROTAGONIST locked x 93194.8 y 183.2 hp 1588.5 | RIVAL locked x 93259.7 y 176.2 hp 1446.4
+T682 | PROTAGONIST locked x 93194.8 y 183.2 hp 1588.5 | RIVAL locked x 93259.7 y 176.2 hp 1446.4
+T683 | PROTAGONIST locked x 93194.8 y 183.2 hp 1588.5 | RIVAL locked x 93259.7 y 176.2 hp 1446.4
+T684 | PROTAGONIST locked x 93194.8 y 183.2 hp 1588.5 | RIVAL locked x 93259.7 y 176.2 hp 1446.4
+T685 | PROTAGONIST locked x 93184.8 y 189.7 hp 1588.5 | RIVAL locked x 93259.7 y 176.2 hp 1446.4
+T686 | PROTAGONIST locked x 93175.4 y 195.9 hp 1588.5 | RIVAL locked x 93259.7 y 176.2 hp 1446.4
+T686 FEED STAYS IN REACH a light: the brawl goes on
+T687 | PROTAGONIST locked x 93166.5 y 201.7 hp 1588.5 | RIVAL locked x 93259.7 y 176.2 hp 1446.4
+T688 | PROTAGONIST locked x 93158.1 y 207.2 hp 1588.5 | RIVAL locked x 93259.7 y 176.2 hp 1446.4
+T689 | PROTAGONIST locked x 93150.1 y 212.4 hp 1588.5 | RIVAL locked x 93259.7 y 176.2 hp 1446.4
+T689 FX rush kind  text  actor 1 target 0 victim -1
+T690 | PROTAGONIST locked x 93142.7 y 217.3 hp 1588.5 | RIVAL locked x 93262.9 y 178.3 hp 1446.4
+T691 | PROTAGONIST locked x 93135.6 y 221.9 hp 1588.5 | RIVAL locked x 93265.7 y 180.6 hp 1446.4
+T692 | PROTAGONIST locked x 93129.0 y 226.2 hp 1588.5 | RIVAL locked x 93268.1 y 183.1 hp 1446.4
+T693 | PROTAGONIST locked x 93122.7 y 230.3 hp 1588.5 | RIVAL locked x 93270.1 y 185.9 hp 1446.4
+T694 | PROTAGONIST locked x 93116.8 y 234.2 hp 1588.5 | RIVAL locked x 93271.8 y 188.9 hp 1446.4
+T695 | PROTAGONIST locked x 93111.2 y 237.8 hp 1588.5 | RIVAL locked x 93273.1 y 192.2 hp 1446.4
+T696 | PROTAGONIST locked x 93106.0 y 241.3 hp 1588.5 | RIVAL locked x 93274.0 y 195.7 hp 1446.4
+T697 | PROTAGONIST locked x 93101.0 y 244.5 hp 1588.5 | RIVAL locked x 93274.5 y 199.4 hp 1446.4
+T698 | PROTAGONIST locked x 93096.3 y 247.6 hp 1588.5 | RIVAL locked x 93274.7 y 203.4 hp 1446.4
+T699 | PROTAGONIST locked x 93091.9 y 250.5 hp 1588.5 | RIVAL locked x 93274.4 y 207.7 hp 1446.4
+T700 | PROTAGONIST locked x 93087.8 y 253.2 hp 1588.5 | RIVAL locked x 93273.8 y 212.3 hp 1446.4
+T701 | PROTAGONIST locked x 93083.8 y 255.8 hp 1588.5 | RIVAL locked x 93272.7 y 217.1 hp 1446.4
+T702 | PROTAGONIST locked x 93080.1 y 258.2 hp 1588.5 | RIVAL locked x 93271.1 y 222.2 hp 1446.4
+T702 FX cue kind press_refused text  actor 1 target -1 victim -1
+T703 | PROTAGONIST locked x 93076.6 y 260.5 hp 1588.5 | RIVAL locked x 93269.0 y 227.7 hp 1446.4
+T703 FX cue kind power_start text  actor 0 target -1 victim -1
+T704 | PROTAGONIST locked x 93073.3 y 262.6 hp 1588.5 | RIVAL locked x 93266.4 y 233.5 hp 1446.4
+T705 | PROTAGONIST locked x 93070.2 y 264.7 hp 1588.5 | RIVAL locked x 93263.2 y 239.8 hp 1446.4
+T706 | PROTAGONIST locked x 93067.3 y 266.6 hp 1588.5 | RIVAL locked x 93259.2 y 246.5 hp 1446.4
+T707 | PROTAGONIST locked x 93064.5 y 268.4 hp 1588.5 | RIVAL locked x 93254.3 y 253.8 hp 1446.4
+T708 | PROTAGONIST locked x 93061.9 y 270.1 hp 1588.5 | RIVAL locked x 93248.1 y 261.9 hp 1446.4
+T709 | PROTAGONIST locked x 93059.5 y 271.7 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T710 | PROTAGONIST locked x 93057.1 y 273.2 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T711 | PROTAGONIST locked x 93054.9 y 274.7 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T712 | PROTAGONIST locked x 93052.9 y 276.0 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T713 | PROTAGONIST locked x 93050.9 y 277.3 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T714 | PROTAGONIST locked x 93049.1 y 278.5 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T715 | PROTAGONIST locked x 93047.4 y 279.6 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T716 | PROTAGONIST locked x 93045.7 y 280.7 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T717 | PROTAGONIST locked x 93044.2 y 281.7 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T718 | PROTAGONIST locked x 93042.7 y 282.7 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T719 | PROTAGONIST locked x 93041.4 y 283.6 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T720 | PROTAGONIST locked x 93040.1 y 284.4 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T721 | PROTAGONIST locked x 93038.9 y 285.2 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T721 FEED PIECES RIVAL strike.sweep  (RIVAL: combo; PROTAGONIST: combo)
+T722 | PROTAGONIST locked x 93037.7 y 286.0 hp 1588.5 | RIVAL locked x 93239.5 y 271.7 hp 1446.4
+T722 FX rush kind  text  actor 1 target 0 victim -1
+T723 | PROTAGONIST locked x 93036.6 y 286.7 hp 1588.5 | RIVAL locked x 93226.3 y 273.1 hp 1446.4
+T724 | PROTAGONIST locked x 93035.6 y 287.3 hp 1588.5 | RIVAL locked x 93213.0 y 274.5 hp 1446.4
+T725 | PROTAGONIST locked x 93034.6 y 288.0 hp 1588.5 | RIVAL locked x 93199.6 y 276.0 hp 1446.4
+T726 | PROTAGONIST locked x 93033.7 y 288.6 hp 1588.5 | RIVAL locked x 93186.2 y 277.6 hp 1446.4
+T727 | PROTAGONIST locked x 93032.9 y 289.1 hp 1588.5 | RIVAL locked x 93172.5 y 279.2 hp 1446.4
+T728 | PROTAGONIST locked x 93032.0 y 289.7 hp 1588.5 | RIVAL locked x 93158.8 y 281.0 hp 1446.4
+T729 | PROTAGONIST locked x 93031.3 y 290.2 hp 1588.5 | RIVAL locked x 93144.9 y 282.8 hp 1446.4
+T730 | PROTAGONIST locked x 93030.6 y 290.6 hp 1588.5 | RIVAL locked x 93130.8 y 284.8 hp 1446.4
+T731 | PROTAGONIST locked x 93029.9 y 291.1 hp 1588.5 | RIVAL locked x 93116.5 y 286.9 hp 1446.4
+T732 | PROTAGONIST locked x 93029.2 y 291.5 hp 1588.5 | RIVAL locked x 93101.9 y 289.2 hp 1446.4
+T733 | PROTAGONIST locked x 93028.6 y 291.9 hp 1578.9 | RIVAL locked x 93086.6 y 291.9 hp 1446.4
+T734 | PROTAGONIST locked x 93028.6 y 291.9 hp 1578.9 | RIVAL locked x 93086.6 y 291.9 hp 1446.4
+T735 | PROTAGONIST locked x 93028.6 y 291.9 hp 1578.9 | RIVAL locked x 93086.6 y 291.9 hp 1446.4
+T736 | PROTAGONIST locked x 93028.6 y 291.9 hp 1578.9 | RIVAL locked x 93086.6 y 291.9 hp 1446.4
+T737 | PROTAGONIST locked x 93028.6 y 291.9 hp 1578.9 | RIVAL locked x 93086.6 y 291.9 hp 1446.4
+T738 | PROTAGONIST locked x 93028.6 y 291.9 hp 1578.9 | RIVAL locked x 93086.6 y 291.9 hp 1446.4
+T739 | PROTAGONIST locked x 93024.6 y 292.3 hp 1578.9 | RIVAL locked x 93086.6 y 291.9 hp 1446.4
+T740 | PROTAGONIST locked x 93020.8 y 292.6 hp 1578.9 | RIVAL locked x 93086.6 y 291.9 hp 1446.4
+T741 | PROTAGONIST locked x 93017.2 y 292.9 hp 1578.9 | RIVAL locked x 93086.6 y 291.9 hp 1446.4
+T742 | PROTAGONIST locked x 93013.8 y 293.3 hp 1578.9 | RIVAL locked x 93086.6 y 291.9 hp 1446.4
+T742 FEED STAYS IN REACH a light: the brawl goes on
+T743 | PROTAGONIST locked x 93010.6 y 293.6 hp 1578.9 | RIVAL locked x 93086.6 y 291.9 hp 1446.4
+T744 | PROTAGONIST locked x 93007.6 y 293.8 hp 1578.9 | RIVAL locked x 93086.6 y 291.9 hp 1446.4
+T745 | PROTAGONIST locked x 93004.8 y 294.1 hp 1578.9 | RIVAL locked x 93086.6 y 291.9 hp 1446.4
+T745 FX rush kind  text  actor 1 target 0 victim -1
+T746 | PROTAGONIST locked x 93002.1 y 294.3 hp 1578.9 | RIVAL locked x 93091.4 y 292.0 hp 1446.4
+T746 FEED PIECES RIVAL strike.backfist  (RIVAL: combo; PROTAGONIST: combo)
+T747 | PROTAGONIST locked x 92999.6 y 294.6 hp 1578.9 | RIVAL locked x 93096.0 y 292.1 hp 1446.4
+T747 FX rush kind  text  actor 1 target 0 victim -1
+T748 | PROTAGONIST locked x 92997.2 y 294.8 hp 1578.9 | RIVAL locked x 93092.3 y 292.4 hp 1446.4
+T749 | PROTAGONIST locked x 92995.0 y 295.0 hp 1578.9 | RIVAL locked x 93088.4 y 292.7 hp 1446.4
+T750 | PROTAGONIST locked x 92992.9 y 295.2 hp 1578.9 | RIVAL locked x 93084.2 y 292.9 hp 1446.4
+T751 | PROTAGONIST locked x 92990.9 y 295.4 hp 1578.9 | RIVAL locked x 93079.8 y 293.2 hp 1446.4
+T752 | PROTAGONIST locked x 92989.0 y 295.6 hp 1578.9 | RIVAL locked x 93075.1 y 293.6 hp 1446.4
+T753 | PROTAGONIST locked x 92987.2 y 295.7 hp 1578.9 | RIVAL locked x 93070.1 y 293.9 hp 1446.4
+T754 | PROTAGONIST locked x 92985.5 y 295.9 hp 1578.9 | RIVAL locked x 93064.8 y 294.3 hp 1446.4
+T755 | PROTAGONIST locked x 92983.9 y 296.0 hp 1578.9 | RIVAL locked x 93059.1 y 294.8 hp 1446.4
+T756 | PROTAGONIST locked x 92982.4 y 296.2 hp 1578.9 | RIVAL locked x 93052.9 y 295.2 hp 1446.4
+T757 | PROTAGONIST locked x 92981.0 y 296.3 hp 1578.9 | RIVAL locked x 93046.0 y 295.8 hp 1446.4
+T757 FX cue kind press_refused text  actor 1 target -1 victim -1
+T758 | PROTAGONIST locked x 92979.7 y 296.4 hp 1578.9 | RIVAL locked x 93037.7 y 296.4 hp 1446.4
+T759 | PROTAGONIST locked x 92978.5 y 296.5 hp 1568.7 | RIVAL locked x 93037.7 y 296.4 hp 1446.4
+T760 | PROTAGONIST locked x 92978.5 y 296.5 hp 1568.7 | RIVAL locked x 93037.7 y 296.4 hp 1446.4
+T761 | PROTAGONIST locked x 92978.5 y 296.5 hp 1568.7 | RIVAL locked x 93037.7 y 296.4 hp 1446.4
+T762 | PROTAGONIST locked x 92978.5 y 296.5 hp 1568.7 | RIVAL locked x 93037.7 y 296.4 hp 1446.4
+T763 | PROTAGONIST locked x 92978.5 y 296.5 hp 1568.7 | RIVAL locked x 93037.7 y 296.4 hp 1446.4
+T764 | PROTAGONIST locked x 92978.5 y 296.5 hp 1568.7 | RIVAL locked x 93037.7 y 296.4 hp 1446.4
+T765 | PROTAGONIST locked x 92973.8 y 296.7 hp 1568.7 | RIVAL locked x 93037.7 y 296.4 hp 1446.4
+T766 | PROTAGONIST locked x 92969.4 y 296.8 hp 1568.7 | RIVAL locked x 93037.7 y 296.4 hp 1446.4
+T767 | PROTAGONIST locked x 92965.3 y 296.9 hp 1568.7 | RIVAL locked x 93037.7 y 296.4 hp 1446.4
+T767 FEED STAYS IN REACH a light: the brawl goes on
+T767 FX cue kind press_refused text  actor 1 target -1 victim -1
+T768 | PROTAGONIST locked x 92961.4 y 296.9 hp 1568.7 | RIVAL locked x 93037.7 y 296.4 hp 1446.4
+T769 | PROTAGONIST locked x 92957.7 y 297.0 hp 1568.7 | RIVAL locked x 93037.7 y 296.4 hp 1446.4
+T770 | PROTAGONIST locked x 92954.3 y 297.1 hp 1568.7 | RIVAL locked x 93037.7 y 296.4 hp 1446.4
+T770 FX rush kind  text  actor 1 target 0 victim -1
+T771 | PROTAGONIST locked x 92951.0 y 297.2 hp 1568.7 | RIVAL locked x 93042.4 y 296.5 hp 1446.4
+T772 | PROTAGONIST locked x 92947.9 y 297.3 hp 1568.7 | RIVAL locked x 93046.9 y 296.5 hp 1446.4
+T773 | PROTAGONIST locked x 92945.0 y 297.3 hp 1568.7 | RIVAL locked x 93051.2 y 296.6 hp 1446.4
+T774 | PROTAGONIST locked x 92942.3 y 297.4 hp 1568.7 | RIVAL locked x 93055.4 y 296.6 hp 1446.4
+T775 | PROTAGONIST locked x 92939.7 y 297.5 hp 1568.7 | RIVAL locked x 93059.4 y 296.7 hp 1446.4
+T776 | PROTAGONIST locked x 92937.3 y 297.5 hp 1568.7 | RIVAL locked x 93063.3 y 296.7 hp 1446.4
+T777 | PROTAGONIST locked x 92935.0 y 297.6 hp 1568.7 | RIVAL locked x 93067.0 y 296.8 hp 1446.4
+T778 | PROTAGONIST locked x 92932.8 y 297.6 hp 1568.7 | RIVAL locked x 93070.5 y 296.8 hp 1446.4
+T779 | PROTAGONIST locked x 92930.7 y 297.7 hp 1568.7 | RIVAL locked x 93073.8 y 296.9 hp 1446.4
+T780 | PROTAGONIST locked x 92928.8 y 297.7 hp 1568.7 | RIVAL locked x 93077.0 y 297.0 hp 1446.4
+T781 | PROTAGONIST locked x 92927.0 y 297.8 hp 1568.7 | RIVAL locked x 93080.0 y 297.1 hp 1446.4
+T782 | PROTAGONIST locked x 92925.3 y 297.8 hp 1568.7 | RIVAL locked x 93082.8 y 297.1 hp 1446.4
+T783 | PROTAGONIST locked x 92923.6 y 297.8 hp 1568.7 | RIVAL locked x 93085.4 y 297.2 hp 1446.4
+T784 | PROTAGONIST locked x 92922.1 y 297.9 hp 1568.7 | RIVAL locked x 93087.8 y 297.3 hp 1446.4
+T785 | PROTAGONIST locked x 92920.7 y 297.9 hp 1568.7 | RIVAL locked x 93090.0 y 297.4 hp 1446.4
+T785 FX cue kind power_start text  actor 0 target -1 victim -1
+T786 | PROTAGONIST locked x 92919.3 y 297.9 hp 1568.7 | RIVAL locked x 93091.8 y 297.5 hp 1446.4
+T787 | PROTAGONIST locked x 92918.0 y 298.0 hp 1568.7 | RIVAL locked x 93093.4 y 297.6 hp 1446.4
+T788 | PROTAGONIST locked x 92916.8 y 298.0 hp 1568.7 | RIVAL locked x 93094.5 y 297.8 hp 1446.4
+T788 FEED PIECES RIVAL strike.hook  (RIVAL: combo; PROTAGONIST: blur)
+T789 | PROTAGONIST locked x 92915.7 y 298.0 hp 1568.7 | RIVAL locked x 93095.1 y 297.9 hp 1446.4
+T789 FX rush kind  text  actor 1 target 0 victim -1
+T790 | PROTAGONIST locked x 92914.6 y 298.0 hp 1568.7 | RIVAL locked x 93084.0 y 297.9 hp 1446.4
+T791 | PROTAGONIST locked x 92913.6 y 298.1 hp 1568.7 | RIVAL locked x 93072.7 y 297.9 hp 1446.4
+T792 | PROTAGONIST locked x 92912.6 y 298.1 hp 1568.7 | RIVAL locked x 93061.4 y 297.9 hp 1446.4
+T793 | PROTAGONIST locked x 92911.7 y 298.1 hp 1568.7 | RIVAL locked x 93049.9 y 298.0 hp 1446.4
+T794 | PROTAGONIST locked x 92910.9 y 298.1 hp 1568.7 | RIVAL locked x 93038.4 y 298.0 hp 1446.4
+T795 | PROTAGONIST locked x 92910.1 y 298.2 hp 1568.7 | RIVAL locked x 93026.6 y 298.0 hp 1446.4
+T796 | PROTAGONIST locked x 92909.3 y 298.2 hp 1568.7 | RIVAL locked x 93014.8 y 298.0 hp 1446.4
+T797 | PROTAGONIST locked x 92908.6 y 298.2 hp 1568.7 | RIVAL locked x 93002.7 y 298.1 hp 1446.4
+T798 | PROTAGONIST locked x 92907.9 y 298.2 hp 1568.7 | RIVAL locked x 92990.5 y 298.1 hp 1446.4
+T799 | PROTAGONIST locked x 92907.3 y 298.2 hp 1568.7 | RIVAL locked x 92977.9 y 298.2 hp 1446.4
+T800 | PROTAGONIST locked x 92906.7 y 298.2 hp 1568.7 | RIVAL locked x 92964.7 y 298.2 hp 1446.4
+T801 | PROTAGONIST locked x 92906.1 y 298.2 hp 1557.1 | RIVAL locked x 92964.7 y 298.2 hp 1446.4
+T802 | PROTAGONIST locked x 92906.1 y 298.2 hp 1557.1 | RIVAL locked x 92964.7 y 298.2 hp 1446.4
+T803 | PROTAGONIST locked x 92906.1 y 298.2 hp 1557.1 | RIVAL locked x 92964.7 y 298.2 hp 1446.4
+T804 | PROTAGONIST locked x 92906.1 y 298.2 hp 1557.1 | RIVAL locked x 92964.7 y 298.2 hp 1446.4
+T805 | PROTAGONIST locked x 92906.1 y 298.2 hp 1557.1 | RIVAL locked x 92964.7 y 298.2 hp 1446.4
+T806 | PROTAGONIST locked x 92906.1 y 298.2 hp 1557.1 | RIVAL locked x 92964.7 y 298.2 hp 1446.4
+T807 | PROTAGONIST locked x 92902.1 y 298.3 hp 1557.1 | RIVAL locked x 92964.7 y 298.2 hp 1446.4
+T808 | PROTAGONIST locked x 92898.4 y 298.3 hp 1557.1 | RIVAL locked x 92964.7 y 298.2 hp 1446.4
+T809 | PROTAGONIST locked x 92894.8 y 298.3 hp 1557.1 | RIVAL locked x 92964.7 y 298.2 hp 1446.4
+T809 FEED STAYS IN REACH a light: the brawl goes on
+T810 | PROTAGONIST locked x 92891.5 y 298.3 hp 1557.1 | RIVAL locked x 92964.7 y 298.2 hp 1446.4
+T811 | PROTAGONIST locked x 92888.3 y 298.3 hp 1557.1 | RIVAL locked x 92964.7 y 298.2 hp 1446.4
+T812 | PROTAGONIST locked x 92885.3 y 298.3 hp 1557.1 | RIVAL locked x 92964.7 y 298.2 hp 1446.4
+T812 FX rush kind  text  actor 1 target 0 victim -1
+T813 | PROTAGONIST locked x 92882.5 y 298.3 hp 1557.1 | RIVAL locked x 92969.6 y 298.2 hp 1446.4
+T814 | PROTAGONIST locked x 92879.9 y 298.3 hp 1557.1 | RIVAL locked x 92974.3 y 298.2 hp 1446.4
+T815 | PROTAGONIST locked x 92877.4 y 298.3 hp 1557.1 | RIVAL locked x 92979.0 y 298.2 hp 1446.4
+T815 FEED PIECES RIVAL strike.short_knee  (RIVAL: combo; PROTAGONIST: blur)
+T816 | PROTAGONIST locked x 92875.0 y 298.3 hp 1557.1 | RIVAL locked x 92983.4 y 298.3 hp 1446.4
+T816 FX rush kind  text  actor 1 target 0 victim -1
+T817 | PROTAGONIST locked x 92872.8 y 298.4 hp 1557.1 | RIVAL locked x 92978.6 y 298.3 hp 1446.4
+T818 | PROTAGONIST locked x 92870.7 y 298.4 hp 1557.1 | RIVAL locked x 92973.6 y 298.3 hp 1446.4
+T819 | PROTAGONIST locked x 92868.7 y 298.4 hp 1557.1 | RIVAL locked x 92968.4 y 298.3 hp 1446.4
+T820 | PROTAGONIST locked x 92866.8 y 298.4 hp 1557.1 | RIVAL locked x 92963.0 y 298.3 hp 1446.4
+T821 | PROTAGONIST locked x 92865.1 y 298.4 hp 1557.1 | RIVAL locked x 92957.3 y 298.3 hp 1446.4
+T822 | PROTAGONIST locked x 92863.4 y 298.4 hp 1557.1 | RIVAL locked x 92951.3 y 298.3 hp 1446.4
+T823 | PROTAGONIST locked x 92861.8 y 298.4 hp 1557.1 | RIVAL locked x 92945.0 y 298.3 hp 1446.4
+T824 | PROTAGONIST locked x 92860.4 y 298.4 hp 1557.1 | RIVAL locked x 92938.3 y 298.3 hp 1446.4
+T825 | PROTAGONIST locked x 92859.0 y 298.4 hp 1557.1 | RIVAL locked x 92931.2 y 298.4 hp 1446.4
+T826 | PROTAGONIST locked x 92857.7 y 298.4 hp 1557.1 | RIVAL locked x 92923.4 y 298.4 hp 1446.4
+T827 | PROTAGONIST locked x 92856.4 y 298.4 hp 1557.1 | RIVAL locked x 92914.4 y 298.4 hp 1446.4
+T828 | PROTAGONIST locked x 92855.2 y 298.4 hp 1544.9 | RIVAL locked x 92914.4 y 298.4 hp 1446.4
+T829 | PROTAGONIST locked x 92855.2 y 298.4 hp 1544.9 | RIVAL locked x 92914.4 y 298.4 hp 1446.4
+T830 | PROTAGONIST locked x 92855.2 y 298.4 hp 1544.9 | RIVAL locked x 92914.4 y 298.4 hp 1446.4
+T831 | PROTAGONIST locked x 92855.2 y 298.4 hp 1544.9 | RIVAL locked x 92914.4 y 298.4 hp 1446.4
+T832 | PROTAGONIST locked x 92855.2 y 298.4 hp 1544.9 | RIVAL locked x 92914.4 y 298.4 hp 1446.4
+T833 | PROTAGONIST locked x 92855.2 y 298.4 hp 1544.9 | RIVAL locked x 92914.4 y 298.4 hp 1446.4
+T834 | PROTAGONIST locked x 92850.7 y 298.4 hp 1544.9 | RIVAL locked x 92914.4 y 298.4 hp 1446.4
+T835 | PROTAGONIST locked x 92846.4 y 298.4 hp 1544.9 | RIVAL locked x 92914.4 y 298.4 hp 1446.4
+T836 | PROTAGONIST locked x 92842.3 y 298.4 hp 1540.7 | RIVAL locked x 92914.4 y 298.4 hp 1446.4
+T836 FEED BLUR ENDER the light after 4 landed strikes: the blur closes with its own knock-back
+T837 | PROTAGONIST locked x 92834.0 y 298.4 hp 1540.7 | RIVAL locked x 92914.4 y 298.4 hp 1446.4
+T838 | PROTAGONIST locked x 92825.7 y 298.4 hp 1540.7 | RIVAL locked x 92914.4 y 298.4 hp 1446.4
+T839 | PROTAGONIST free x 92817.5 y 298.4 hp 1540.7 | RIVAL free x 92914.4 y 298.4 hp 1446.4
+T839 FEED CHAIN x5 ended RIVAL landed 5 linked exchanges
+T839 FX rush kind  text  actor 1 target 0 victim -1
+T840 | PROTAGONIST free x 92809.2 y 298.4 hp 1540.7 | RIVAL free x 92914.4 y 298.4 hp 1446.4
+T841 | PROTAGONIST free x 92800.9 y 298.4 hp 1540.7 | RIVAL free x 92914.4 y 298.4 hp 1446.4
+T841 FX cue kind power_start text  actor 0 target -1 victim -1
+T842 | PROTAGONIST free x 92792.6 y 298.4 hp 1540.7 | RIVAL free x 92914.4 y 298.4 hp 1446.4
+T843 | PROTAGONIST free x 92784.3 y 298.4 hp 1540.7 | RIVAL free x 92914.4 y 298.4 hp 1446.4
+T844 | PROTAGONIST free x 92776.0 y 298.4 hp 1540.7 | RIVAL free x 92914.4 y 298.4 hp 1446.4
+T845 | PROTAGONIST free x 92767.7 y 298.4 hp 1540.7 | RIVAL free x 92914.4 y 298.4 hp 1446.4
+T846 | PROTAGONIST locked x 92759.4 y 298.4 hp 1540.7 | RIVAL locked x 92914.4 y 298.4 hp 1446.4
+T846 FEED PRESSES RIVAL: H L L H H (combo) level; read: taps, good  |  PROTAGONIST: L L L L L (blur), with the stick toward; read: taps
+T846 FEED PIECES PROTAGONIST strike.rising_elbow  (RIVAL: combo; PROTAGONIST: blur)
+T846 FEED RIVAL HEAVY vs AGGRESSIVE HEAVY CLASH — COUNTERED
+T846 FX cue kind press_ack text started actor 1 target 0 victim -1
+T846 FX rush kind  text  actor 1 target 0 victim -1
+T847 | PROTAGONIST locked x 92751.1 y 298.4 hp 1540.7 | RIVAL locked x 92908.9 y 298.4 hp 1446.4
+T848 | PROTAGONIST locked x 92742.8 y 298.4 hp 1540.7 | RIVAL locked x 92902.9 y 298.4 hp 1446.4
+T849 | PROTAGONIST locked x 92734.6 y 298.4 hp 1540.7 | RIVAL locked x 92896.4 y 298.4 hp 1446.4
+T850 | PROTAGONIST locked x 92726.3 y 298.4 hp 1540.7 | RIVAL locked x 92889.4 y 298.4 hp 1446.4
+T851 | PROTAGONIST locked x 92718.0 y 298.4 hp 1540.7 | RIVAL locked x 92881.8 y 298.4 hp 1446.4
+T852 | PROTAGONIST locked x 92709.7 y 298.4 hp 1540.7 | RIVAL locked x 92873.7 y 298.4 hp 1446.4
+T853 | PROTAGONIST locked x 92701.4 y 298.4 hp 1540.7 | RIVAL locked x 92864.9 y 298.4 hp 1446.4
+T854 | PROTAGONIST locked x 92693.1 y 298.4 hp 1540.7 | RIVAL locked x 92855.4 y 298.4 hp 1446.4
+T855 | PROTAGONIST locked x 92684.8 y 298.4 hp 1540.7 | RIVAL locked x 92845.2 y 298.4 hp 1446.4
+T856 | PROTAGONIST locked x 92684.8 y 298.4 hp 1540.7 | RIVAL locked x 92834.9 y 298.4 hp 1446.4
+T857 | PROTAGONIST locked x 92684.8 y 298.4 hp 1540.7 | RIVAL locked x 92824.7 y 298.4 hp 1446.4
+T858 | PROTAGONIST locked x 92684.8 y 298.4 hp 1540.7 | RIVAL locked x 92814.5 y 298.4 hp 1446.4
+T859 | PROTAGONIST locked x 92684.8 y 298.4 hp 1540.7 | RIVAL locked x 92804.2 y 298.4 hp 1446.4
+T860 | PROTAGONIST locked x 92684.8 y 298.4 hp 1540.7 | RIVAL locked x 92794.0 y 298.4 hp 1446.4
+T860 FX cue kind power_start text  actor 0 target -1 victim -1
+T861 | PROTAGONIST locked x 92684.8 y 298.4 hp 1540.7 | RIVAL locked x 92783.8 y 298.4 hp 1446.4
+T862 | PROTAGONIST locked x 92684.8 y 298.4 hp 1540.7 | RIVAL locked x 92773.5 y 298.4 hp 1446.4
+T863 | PROTAGONIST locked x 92684.8 y 298.4 hp 1540.7 | RIVAL locked x 92763.3 y 298.4 hp 1446.4
+T864 | PROTAGONIST locked x 92684.8 y 298.4 hp 1540.7 | RIVAL locked x 92753.1 y 298.4 hp 1446.4
+T865 | PROTAGONIST locked x 92684.8 y 298.4 hp 1540.7 | RIVAL locked x 92742.8 y 298.4 hp 1446.4
+T865 FX cue kind glance text  actor -1 target -1 victim -1
+T866 | PROTAGONIST locked x 92677.7 y 298.4 hp 1540.7 | RIVAL locked x 92749.9 y 298.4 hp 1446.4
+T867 | PROTAGONIST locked x 92671.1 y 298.4 hp 1540.7 | RIVAL locked x 92756.6 y 298.4 hp 1446.4
+T868 | PROTAGONIST locked x 92664.8 y 298.4 hp 1540.7 | RIVAL locked x 92762.9 y 298.4 hp 1446.4
+T869 | PROTAGONIST locked x 92658.8 y 298.4 hp 1540.7 | RIVAL locked x 92768.8 y 298.4 hp 1446.4
+T870 | PROTAGONIST locked x 92653.2 y 298.4 hp 1540.7 | RIVAL locked x 92774.4 y 298.4 hp 1446.4
+T871 | PROTAGONIST locked x 92648.0 y 298.4 hp 1540.7 | RIVAL locked x 92779.7 y 298.4 hp 1446.4
+T872 | PROTAGONIST locked x 92643.0 y 298.4 hp 1540.7 | RIVAL locked x 92784.7 y 298.4 hp 1446.4
+T873 | PROTAGONIST locked x 92638.3 y 298.4 hp 1540.7 | RIVAL locked x 92789.4 y 298.4 hp 1446.4
+T874 | PROTAGONIST locked x 92633.8 y 298.4 hp 1540.7 | RIVAL locked x 92793.8 y 298.4 hp 1446.4
+T875 | PROTAGONIST locked x 92629.7 y 298.4 hp 1540.7 | RIVAL locked x 92798.0 y 298.4 hp 1446.4
+T875 FX rush kind  text  actor 1 target 0 victim -1
+T875 FX cue kind brace text  actor -1 target -1 victim -1
+T876 | PROTAGONIST locked x 92625.7 y 298.4 hp 1540.7 | RIVAL locked x 92792.0 y 298.4 hp 1446.4
+T877 | PROTAGONIST locked x 92622.0 y 298.4 hp 1540.7 | RIVAL locked x 92785.7 y 298.4 hp 1446.4
+T878 | PROTAGONIST locked x 92618.5 y 298.4 hp 1540.7 | RIVAL locked x 92779.3 y 298.4 hp 1446.4
+T879 | PROTAGONIST locked x 92615.2 y 298.4 hp 1540.7 | RIVAL locked x 92772.7 y 298.4 hp 1446.4
+T880 | PROTAGONIST locked x 92612.1 y 298.4 hp 1540.7 | RIVAL locked x 92765.8 y 298.4 hp 1446.4
+T881 | PROTAGONIST locked x 92609.1 y 298.4 hp 1540.7 | RIVAL locked x 92758.8 y 298.4 hp 1446.4
+T882 | PROTAGONIST locked x 92606.3 y 298.4 hp 1540.7 | RIVAL locked x 92751.5 y 298.4 hp 1446.4
+T883 | PROTAGONIST locked x 92603.7 y 298.4 hp 1540.7 | RIVAL locked x 92744.0 y 298.4 hp 1446.4
+T884 | PROTAGONIST locked x 92601.3 y 298.4 hp 1540.7 | RIVAL locked x 92736.3 y 298.4 hp 1446.4
+T885 | PROTAGONIST locked x 92598.9 y 298.4 hp 1540.7 | RIVAL locked x 92728.4 y 298.4 hp 1446.4
+T886 | PROTAGONIST locked x 92596.7 y 298.4 hp 1540.7 | RIVAL locked x 92720.2 y 298.4 hp 1446.4
+T887 | PROTAGONIST locked x 92594.7 y 298.4 hp 1540.7 | RIVAL locked x 92711.8 y 298.4 hp 1446.4
+T888 | PROTAGONIST locked x 92592.7 y 298.4 hp 1540.7 | RIVAL locked x 92703.0 y 298.4 hp 1446.4
+T889 | PROTAGONIST locked x 92590.9 y 298.4 hp 1540.7 | RIVAL locked x 92694.0 y 298.4 hp 1446.4
+T890 | PROTAGONIST locked x 92589.1 y 298.4 hp 1540.7 | RIVAL locked x 92684.6 y 298.4 hp 1446.4
+T891 | PROTAGONIST locked x 92587.5 y 298.4 hp 1540.7 | RIVAL locked x 92674.8 y 298.4 hp 1446.4
+T892 | PROTAGONIST locked x 92585.9 y 298.4 hp 1540.7 | RIVAL locked x 92664.5 y 298.4 hp 1446.4
+T893 | PROTAGONIST locked x 92584.5 y 298.4 hp 1540.7 | RIVAL locked x 92653.5 y 298.4 hp 1446.4
+T894 | PROTAGONIST locked x 92583.1 y 298.4 hp 1540.7 | RIVAL locked x 92641.1 y 298.4 hp 1424.7
+T895 | PROTAGONIST locked x 92583.1 y 298.4 hp 1540.7 | RIVAL locked x 92641.1 y 298.4 hp 1424.7
+T896 | PROTAGONIST locked x 92583.1 y 298.4 hp 1540.7 | RIVAL locked x 92641.1 y 298.4 hp 1424.7
+T897 | PROTAGONIST locked x 92583.1 y 298.4 hp 1540.7 | RIVAL locked x 92641.1 y 298.4 hp 1424.7
+T898 | PROTAGONIST locked x 92583.1 y 298.4 hp 1540.7 | RIVAL locked x 92641.1 y 298.4 hp 1424.7
+T899 | PROTAGONIST locked x 92583.1 y 298.4 hp 1540.7 | RIVAL locked x 92641.1 y 298.4 hp 1424.7
+T900 | PROTAGONIST locked x 92583.1 y 298.4 hp 1540.7 | RIVAL locked x 92641.1 y 298.4 hp 1424.7
+T901 | PROTAGONIST locked x 92583.1 y 298.4 hp 1540.7 | RIVAL locked x 92641.1 y 298.4 hp 1424.7
+T902 | PROTAGONIST locked x 92583.1 y 298.4 hp 1540.7 | RIVAL locked x 92641.1 y 298.4 hp 1424.7
+T903 | PROTAGONIST locked x 92581.8 y 298.4 hp 1540.7 | RIVAL locked x 92644.5 y 298.4 hp 1424.7
+T904 | PROTAGONIST locked x 92580.6 y 298.4 hp 1540.7 | RIVAL locked x 92647.8 y 298.4 hp 1424.7
+T905 | PROTAGONIST locked x 92579.4 y 298.4 hp 1540.7 | RIVAL launched x 92650.9 y 298.4 hp 1424.7
+T905 FEED LAUNCH: UPPERCUT (earned: a clash won) UPPERCUT 6  |  SMASH ACROSS -75
+T905 FX cue kind chase_ready text  actor 0 target -1 victim -1
+T905 FX launch kind  text  actor 1 target 0 victim -1
+T906 | PROTAGONIST locked x 92578.3 y 298.4 hp 1540.7 | RIVAL launched x 92655.3 y 314.4 hp 1424.7
+T907 | PROTAGONIST locked x 92577.3 y 298.4 hp 1540.7 | RIVAL launched x 92659.7 y 330.1 hp 1424.7
+T908 | PROTAGONIST locked x 92576.3 y 298.4 hp 1540.7 | RIVAL launched x 92664.0 y 345.6 hp 1424.7
+T908 FX rush kind  text  actor 0 target 1 victim -1
+T909 | PROTAGONIST locked x 92571.7 y 300.8 hp 1540.7 | RIVAL launched x 92668.3 y 360.7 hp 1424.7
+T910 | PROTAGONIST locked x 92567.3 y 303.9 hp 1540.7 | RIVAL launched x 92672.6 y 375.6 hp 1424.7
+T911 | PROTAGONIST locked x 92563.2 y 307.9 hp 1540.7 | RIVAL launched x 92676.8 y 390.2 hp 1424.7
+T912 | PROTAGONIST locked x 92559.3 y 312.8 hp 1540.7 | RIVAL launched x 92681.0 y 404.6 hp 1424.7
+T913 | PROTAGONIST locked x 92555.6 y 318.5 hp 1540.7 | RIVAL launched x 92685.1 y 418.6 hp 1424.7
+T914 | PROTAGONIST locked x 92552.3 y 325.2 hp 1540.7 | RIVAL launched x 92689.2 y 432.4 hp 1424.7
+T915 | PROTAGONIST locked x 92549.2 y 332.8 hp 1540.7 | RIVAL launched x 92693.3 y 445.9 hp 1424.7
+T916 | PROTAGONIST locked x 92546.4 y 341.5 hp 1540.7 | RIVAL launched x 92697.3 y 459.1 hp 1424.7
+T917 | PROTAGONIST locked x 92544.0 y 351.3 hp 1540.7 | RIVAL launched x 92701.2 y 472.0 hp 1424.7
+T918 | PROTAGONIST locked x 92541.9 y 362.3 hp 1540.7 | RIVAL launched x 92705.2 y 484.7 hp 1424.7
+T919 | PROTAGONIST locked x 92540.2 y 374.5 hp 1540.7 | RIVAL launched x 92709.1 y 497.1 hp 1424.7
+T920 | PROTAGONIST locked x 92539.0 y 388.2 hp 1540.7 | RIVAL launched x 92712.9 y 509.2 hp 1424.7
+T921 | PROTAGONIST locked x 92538.2 y 403.3 hp 1540.7 | RIVAL launched x 92716.7 y 521.0 hp 1424.7
+T922 | PROTAGONIST locked x 92538.0 y 420.1 hp 1540.7 | RIVAL launched x 92720.5 y 532.6 hp 1424.7
+T923 | PROTAGONIST locked x 92538.4 y 438.8 hp 1540.7 | RIVAL launched x 92724.3 y 543.8 hp 1424.7
+T924 | PROTAGONIST locked x 92539.6 y 459.8 hp 1540.7 | RIVAL launched x 92728.0 y 554.8 hp 1424.7
+T925 | PROTAGONIST locked x 92541.7 y 483.6 hp 1540.7 | RIVAL launched x 92731.6 y 565.6 hp 1424.7
+T926 | PROTAGONIST locked x 92545.0 y 510.9 hp 1540.7 | RIVAL launched x 92735.3 y 576.0 hp 1424.7
+T927 | PROTAGONIST locked x 92550.1 y 543.5 hp 1540.7 | RIVAL launched x 92738.9 y 586.2 hp 1424.7
+T928 | PROTAGONIST locked x 92558.9 y 586.2 hp 1540.7 | RIVAL launched x 92742.4 y 596.0 hp 1424.7
+T929 | PROTAGONIST free x 92558.9 y 586.2 hp 1540.7 | RIVAL launched x 92745.9 y 605.7 hp 1424.7
+T930 | PROTAGONIST free x 92564.1 y 546.1 hp 1540.7 | RIVAL launched x 92749.4 y 615.0 hp 1424.7
+T931 | PROTAGONIST free x 92564.1 y 568.3 hp 1540.7 | RIVAL launched x 92752.9 y 624.0 hp 1424.7
+T932 | PROTAGONIST free x 92564.1 y 595.2 hp 1540.7 | RIVAL launched x 92756.3 y 632.8 hp 1424.7
+T933 | PROTAGONIST free x 92564.1 y 628.5 hp 1540.7 | RIVAL launched x 92759.7 y 641.3 hp 1424.7
+T934 | PROTAGONIST free x 92565.6 y 670.2 hp 1540.7 | RIVAL launched x 92763.0 y 649.5 hp 1424.7
+T935 | PROTAGONIST free x 92576.5 y 716.6 hp 1540.7 | RIVAL launched x 92766.4 y 657.5 hp 1424.7
+T936 | PROTAGONIST free x 92600.4 y 764.2 hp 1540.7 | RIVAL launched x 92769.6 y 665.1 hp 1424.7
+T937 | PROTAGONIST free x 92618.8 y 764.2 hp 1540.7 | RIVAL launched x 92772.9 y 672.5 hp 1424.7
+T938 | PROTAGONIST free x 92634.2 y 764.2 hp 1540.7 | RIVAL launched x 92776.1 y 679.6 hp 1424.7
+T939 | PROTAGONIST free x 92646.6 y 764.2 hp 1540.7 | RIVAL launched x 92779.3 y 686.5 hp 1424.7
+T940 | PROTAGONIST free x 92659.1 y 764.2 hp 1540.7 | RIVAL launched x 92782.5 y 693.0 hp 1424.7
+T941 | PROTAGONIST free x 92671.6 y 764.2 hp 1540.7 | RIVAL launched x 92785.6 y 699.3 hp 1424.7
+T942 | PROTAGONIST free x 92684.2 y 764.2 hp 1540.7 | RIVAL launched x 92788.7 y 705.3 hp 1424.7
+T943 | PROTAGONIST free x 92697.1 y 764.2 hp 1540.7 | RIVAL launched x 92791.8 y 711.0 hp 1424.7
+T944 | PROTAGONIST free x 92710.2 y 764.2 hp 1540.7 | RIVAL launched x 92794.8 y 716.4 hp 1424.7
+T945 | PROTAGONIST free x 92723.7 y 764.2 hp 1540.7 | RIVAL launched x 92797.8 y 721.6 hp 1424.7
+T946 | PROTAGONIST free x 92738.0 y 764.2 hp 1540.7 | RIVAL launched x 92800.8 y 726.5 hp 1424.7
+T947 | PROTAGONIST free x 92753.7 y 764.2 hp 1540.7 | RIVAL launched x 92803.7 y 731.1 hp 1424.7
+T948 | PROTAGONIST free x 92768.1 y 764.2 hp 1540.7 | RIVAL launched x 92806.6 y 735.4 hp 1424.7
+T949 | PROTAGONIST free x 92785.6 y 764.2 hp 1540.7 | RIVAL launched x 92809.5 y 739.5 hp 1424.7
+T950 | PROTAGONIST free x 92811.5 y 764.2 hp 1540.7 | RIVAL launched x 92812.4 y 743.2 hp 1424.7
+T951 | PROTAGONIST free x 92863.1 y 808.1 hp 1540.7 | RIVAL launched x 92815.2 y 746.7 hp 1424.7
+T952 | PROTAGONIST free x 92916.2 y 853.2 hp 1540.7 | RIVAL launched x 92818.0 y 750.0 hp 1424.7
+T953 | PROTAGONIST free x 92970.7 y 899.6 hp 1540.7 | RIVAL launched x 92820.8 y 752.9 hp 1424.7
+T954 | PROTAGONIST free x 93026.8 y 947.2 hp 1540.7 | RIVAL launched x 92823.5 y 755.6 hp 1424.7
+T955 | PROTAGONIST free x 93084.3 y 996.1 hp 1540.7 | RIVAL launched x 92826.2 y 757.9 hp 1424.7
+T956 | PROTAGONIST free x 93143.2 y 1046.2 hp 1540.7 | RIVAL launched x 92828.9 y 760.1 hp 1424.7
+T957 | PROTAGONIST free x 93202.2 y 1096.4 hp 1540.7 | RIVAL launched x 92831.6 y 761.9 hp 1424.7
+T958 | PROTAGONIST free x 93261.2 y 1146.5 hp 1540.7 | RIVAL launched x 92834.2 y 763.4 hp 1424.7
+T959 | PROTAGONIST free x 93320.2 y 1196.6 hp 1540.7 | RIVAL launched x 92836.9 y 764.7 hp 1424.7
+T960 | PROTAGONIST free x 93379.2 y 1246.7 hp 1540.7 | RIVAL launched x 92839.4 y 765.7 hp 1424.7
+T961 | PROTAGONIST free x 93438.1 y 1296.9 hp 1540.7 | RIVAL launched x 92842.0 y 766.4 hp 1424.7
+T961 FEED PROTAGONIST CHASES after RIVAL's flight (0 ki): at 1900 u/s
+T961 FX cue kind chase text start actor 0 target 1 victim -1
+T962 | PROTAGONIST free x 93414.3 y 1275.7 hp 1540.7 | RIVAL launched x 92844.5 y 766.9 hp 1424.7
+T963 | PROTAGONIST free x 93390.6 y 1254.5 hp 1540.7 | RIVAL launched x 92847.0 y 767.0 hp 1424.7
+T964 | PROTAGONIST free x 93366.9 y 1233.3 hp 1540.7 | RIVAL launched x 92849.5 y 766.9 hp 1424.7
+T965 | PROTAGONIST free x 93342.3 y 1211.1 hp 1540.7 | RIVAL launched x 92852.0 y 766.5 hp 1424.7
+T966 | PROTAGONIST free x 93317.8 y 1188.8 hp 1540.7 | RIVAL launched x 92854.4 y 765.8 hp 1424.7
+T967 | PROTAGONIST free x 93293.4 y 1166.6 hp 1540.7 | RIVAL launched x 92856.8 y 764.9 hp 1424.7
+T968 | PROTAGONIST free x 93269.1 y 1144.3 hp 1540.7 | RIVAL launched x 92859.2 y 763.7 hp 1424.7
+T969 | PROTAGONIST free x 93245.0 y 1121.9 hp 1540.7 | RIVAL launched x 92861.6 y 762.2 hp 1424.7
+T970 | PROTAGONIST free x 93221.1 y 1099.4 hp 1540.7 | RIVAL launched x 92863.9 y 760.4 hp 1424.7
+T971 | PROTAGONIST free x 93197.2 y 1076.8 hp 1540.7 | RIVAL launched x 92866.3 y 758.3 hp 1424.7
+T972 | PROTAGONIST free x 93173.6 y 1054.0 hp 1540.7 | RIVAL launched x 92868.6 y 756.0 hp 1424.7
+T972 FX cue kind press_ack text refused actor 1 target -1 victim -1
+T973 | PROTAGONIST free x 93150.1 y 1031.1 hp 1540.7 | RIVAL launched x 92870.8 y 753.4 hp 1424.7
+T973 FX cue kind press_ack text refused actor 1 target -1 victim -1
+T973 FX cue kind press_ack text chase actor 0 target -1 victim -1
+T974 | PROTAGONIST free x 93126.9 y 1008.0 hp 1540.7 | RIVAL launched x 92873.1 y 750.5 hp 1424.7
+T974 FX cue kind press_ack text chase actor 0 target -1 victim -1
+T975 | PROTAGONIST free x 93103.8 y 984.6 hp 1540.7 | RIVAL launched x 92875.3 y 747.3 hp 1424.7
+T976 | PROTAGONIST free x 93080.9 y 960.8 hp 1540.7 | RIVAL launched x 92877.5 y 743.9 hp 1424.7
+T977 | PROTAGONIST free x 93058.3 y 936.7 hp 1540.7 | RIVAL launched x 92879.7 y 740.1 hp 1424.7
+T978 | PROTAGONIST free x 93036.0 y 912.2 hp 1540.7 | RIVAL launched x 92881.9 y 736.1 hp 1424.7
+T979 | PROTAGONIST free x 93014.0 y 887.0 hp 1540.7 | RIVAL launched x 92884.0 y 731.8 hp 1424.7
+T979 FX cue kind press_ack text chase actor 0 target -1 victim -1
+T980 | PROTAGONIST free x 92992.3 y 861.1 hp 1540.7 | RIVAL launched x 92886.1 y 727.3 hp 1424.7
+T981 | PROTAGONIST free x 92971.1 y 834.4 hp 1540.7 | RIVAL launched x 92888.2 y 722.5 hp 1424.7
+T982 | PROTAGONIST free x 92950.4 y 806.4 hp 1540.7 | RIVAL launched x 92890.3 y 717.3 hp 1398.2
+T982 FX cue kind chase_ready text  actor 0 target -1 victim -1
+T982 FX launch kind  text  actor 1 target 0 victim -1
+T982 FX cue kind chase text catch actor 0 target 1 victim -1
+T983 | PROTAGONIST free x 92950.4 y 806.4 hp 1540.7 | RIVAL launched x 92890.3 y 717.3 hp 1398.2
+T984 | PROTAGONIST free x 92950.4 y 806.4 hp 1540.7 | RIVAL launched x 92890.3 y 717.3 hp 1398.2
+T985 | PROTAGONIST free x 92950.4 y 806.4 hp 1540.7 | RIVAL launched x 92890.3 y 717.3 hp 1398.2
+T986 | PROTAGONIST free x 92981.7 y 750.6 hp 1540.7 | RIVAL launched x 92879.9 y 708.7 hp 1398.2
+T987 | PROTAGONIST free x 93018.7 y 693.4 hp 1540.7 | RIVAL launched x 92869.5 y 699.8 hp 1398.2
+T988 | PROTAGONIST free x 93060.8 y 639.9 hp 1540.7 | RIVAL launched x 92859.3 y 690.6 hp 1398.2
+T989 | PROTAGONIST free x 93107.2 y 589.0 hp 1540.7 | RIVAL launched x 92849.1 y 681.2 hp 1398.2
+T990 | PROTAGONIST free x 93157.4 y 540.0 hp 1540.7 | RIVAL launched x 92839.1 y 671.4 hp 1398.2
+T991 | PROTAGONIST free x 93210.7 y 491.8 hp 1540.7 | RIVAL launched x 92829.2 y 661.4 hp 1398.2
+T992 | PROTAGONIST free x 93266.4 y 443.8 hp 1540.7 | RIVAL launched x 92819.3 y 651.1 hp 1398.2
+T993 | PROTAGONIST free x 93323.9 y 394.9 hp 1540.7 | RIVAL launched x 92809.6 y 640.5 hp 1398.2
+T993 FEED PROTAGONIST CHASES after RIVAL's flight (20 ki): at 1900 u/s
+T993 FX cue kind chase text start actor 0 target 1 victim -1
+T994 | PROTAGONIST free x 93293.6 y 409.3 hp 1540.7 | RIVAL launched x 92800.0 y 629.7 hp 1398.2
+T994 FX cue kind press_refused text  actor 0 target -1 victim -1
+T995 | PROTAGONIST free x 93264.6 y 422.3 hp 1540.7 | RIVAL launched x 92790.4 y 618.5 hp 1398.2
+T996 | PROTAGONIST free x 93235.0 y 434.5 hp 1540.7 | RIVAL launched x 92781.0 y 607.1 hp 1398.2
+T997 | PROTAGONIST free x 93204.7 y 446.1 hp 1540.7 | RIVAL launched x 92771.6 y 595.5 hp 1398.2
+T998 | PROTAGONIST free x 93173.8 y 456.7 hp 1540.7 | RIVAL launched x 92762.3 y 583.5 hp 1398.2
+T999 | PROTAGONIST free x 93142.1 y 466.5 hp 1540.7 | RIVAL launched x 92753.2 y 571.3 hp 1398.2
+T1000 | PROTAGONIST free x 93109.7 y 475.2 hp 1540.7 | RIVAL launched x 92744.1 y 558.7 hp 1398.2
+T1001 | PROTAGONIST free x 93076.5 y 482.8 hp 1540.7 | RIVAL launched x 92735.1 y 545.9 hp 1398.2
+T1002 | PROTAGONIST free x 93042.3 y 489.1 hp 1540.7 | RIVAL launched x 92726.2 y 532.9 hp 1398.2
+T1003 | PROTAGONIST free x 93010.7 y 493.5 hp 1540.7 | RIVAL launched x 92717.4 y 519.5 hp 1398.2
+T1004 | PROTAGONIST free x 92978.1 y 496.4 hp 1540.7 | RIVAL launched x 92708.6 y 505.9 hp 1398.2
+T1005 | PROTAGONIST free x 92944.4 y 497.6 hp 1540.7 | RIVAL launched x 92700.0 y 492.0 hp 1398.2
+T1006 | PROTAGONIST free x 92909.5 y 496.8 hp 1540.7 | RIVAL launched x 92691.4 y 477.8 hp 1398.2
+T1006 FX cue kind press_ack text chase actor 0 target -1 victim -1
+T1007 | PROTAGONIST free x 92873.2 y 493.6 hp 1540.7 | RIVAL launched x 92683.0 y 463.3 hp 1398.2
+T1008 | PROTAGONIST free x 92841.5 y 488.6 hp 1540.7 | RIVAL launched x 92674.6 y 448.6 hp 1398.2
+T1009 | PROTAGONIST free x 92808.1 y 480.6 hp 1540.7 | RIVAL launched x 92666.3 y 433.6 hp 1398.2
+T1010 | PROTAGONIST free x 92772.6 y 468.8 hp 1540.7 | RIVAL launched x 92658.1 y 418.3 hp 1263.6
+T1010 FX cue kind chase_ready text  actor 0 target -1 victim -1
+T1010 FX launch kind  text  actor 1 target 0 victim -1
+T1010 FX cue kind chase text catch actor 0 target 1 victim -1
+T1011 | PROTAGONIST free x 92772.6 y 468.8 hp 1540.7 | RIVAL launched x 92658.1 y 418.3 hp 1263.6
+T1012 | PROTAGONIST free x 92772.6 y 468.8 hp 1540.7 | RIVAL launched x 92658.1 y 418.3 hp 1263.6
+T1013 | PROTAGONIST free x 92772.6 y 468.8 hp 1540.7 | RIVAL launched x 92658.1 y 418.3 hp 1263.6
+T1014 | PROTAGONIST free x 92772.6 y 468.8 hp 1540.7 | RIVAL launched x 92658.1 y 418.3 hp 1263.6
+T1015 | PROTAGONIST free x 92772.6 y 468.8 hp 1540.7 | RIVAL launched x 92658.1 y 418.3 hp 1263.6
+T1016 | PROTAGONIST free x 92737.8 y 459.8 hp 1540.7 | RIVAL launched x 92645.5 y 411.3 hp 1263.6
+T1017 | PROTAGONIST free x 92690.2 y 494.6 hp 1540.7 | RIVAL launched x 92633.0 y 404.0 hp 1263.6
+T1018 | PROTAGONIST free x 92626.2 y 532.7 hp 1540.7 | RIVAL launched x 92620.7 y 396.4 hp 1263.6
+T1019 | PROTAGONIST free x 92565.7 y 573.7 hp 1540.7 | RIVAL launched x 92608.5 y 388.6 hp 1263.6
+T1020 | PROTAGONIST free x 92507.6 y 617.2 hp 1540.7 | RIVAL launched x 92596.4 y 380.5 hp 1263.6
+T1021 | PROTAGONIST free x 92450.7 y 662.9 hp 1540.7 | RIVAL launched x 92584.5 y 372.1 hp 1263.6
+T1022 | PROTAGONIST free x 92394.1 y 662.7 hp 1540.7 | RIVAL launched x 92572.6 y 363.4 hp 1263.6
+T1023 | PROTAGONIST free x 92336.5 y 662.7 hp 1540.7 | RIVAL launched x 92560.9 y 354.5 hp 1263.6
+T1024 | PROTAGONIST free x 92277.5 y 662.7 hp 1540.7 | RIVAL launched x 92549.3 y 345.2 hp 1263.6
+T1025 | PROTAGONIST free x 92218.4 y 662.7 hp 1540.7 | RIVAL launched x 92537.8 y 335.7 hp 1263.6
+T1026 | PROTAGONIST free x 92159.4 y 662.7 hp 1540.7 | RIVAL launched x 92526.4 y 326.0 hp 1263.6
+T1026 FX cue kind press_refused text  actor 1 target -1 victim -1
+T1027 | PROTAGONIST free x 92100.4 y 668.3 hp 1540.7 | RIVAL launched x 92515.1 y 315.9 hp 1263.6
+T1027 FEED PROTAGONIST CHASES after RIVAL's flight (45 ki): at 1900 u/s
+T1027 FX cue kind chase text start actor 0 target 1 victim -1
+T1028 | PROTAGONIST free x 92124.8 y 647.6 hp 1540.7 | RIVAL launched x 92504.0 y 305.6 hp 1263.6
+T1029 | PROTAGONIST free x 92148.5 y 626.2 hp 1540.7 | RIVAL launched x 92492.9 y 295.0 hp 1263.6
+T1030 | PROTAGONIST free x 92171.4 y 604.1 hp 1540.7 | RIVAL launched x 92482.0 y 284.1 hp 1263.6
+T1031 | PROTAGONIST free x 92193.6 y 581.3 hp 1540.7 | RIVAL launched x 92471.2 y 272.9 hp 1263.6
+T1032 | PROTAGONIST free x 92215.0 y 557.5 hp 1540.7 | RIVAL launched x 92460.4 y 261.4 hp 1263.6
+T1033 | PROTAGONIST free x 92235.4 y 532.9 hp 1540.7 | RIVAL launched x 92449.8 y 249.7 hp 1263.6
+T1034 | PROTAGONIST free x 92254.9 y 507.1 hp 1540.7 | RIVAL launched x 92439.3 y 237.7 hp 1263.6
+T1035 | PROTAGONIST free x 92273.3 y 480.2 hp 1540.7 | RIVAL launched x 92428.9 y 225.4 hp 1263.6
+T1036 | PROTAGONIST free x 92290.6 y 451.9 hp 1540.7 | RIVAL launched x 92418.6 y 212.9 hp 1263.6
+T1037 | PROTAGONIST free x 92306.6 y 422.0 hp 1540.7 | RIVAL launched x 92408.4 y 200.0 hp 1263.6
+T1038 | PROTAGONIST free x 92321.2 y 390.3 hp 1540.7 | RIVAL launched x 92398.3 y 186.9 hp 1263.6
+T1039 | PROTAGONIST free x 92334.0 y 356.4 hp 1540.7 | RIVAL launched x 92388.3 y 173.5 hp 1263.6
+T1040 | PROTAGONIST free x 92343.1 y 325.9 hp 1540.7 | RIVAL launched x 92378.4 y 159.9 hp 1263.6
+T1041 | PROTAGONIST free x 92350.1 y 292.7 hp 1540.7 | RIVAL launched x 92368.6 y 145.9 hp 1263.6
+T1042 | PROTAGONIST free x 92354.8 y 256.0 hp 1540.7 | RIVAL launched x 92358.9 y 131.7 hp 1128.9
+T1042 FX cue kind chase_ready text  actor 0 target -1 victim -1
+T1042 FX launch kind  text  actor 1 target 0 victim -1
+T1042 FX cue kind chase text catch actor 0 target 1 victim -1
+T1043 | PROTAGONIST free x 92354.8 y 256.0 hp 1540.7 | RIVAL launched x 92358.9 y 131.7 hp 1128.9
+T1044 | PROTAGONIST free x 92354.8 y 256.0 hp 1540.7 | RIVAL launched x 92358.9 y 131.7 hp 1128.9
+T1045 | PROTAGONIST free x 92354.8 y 256.0 hp 1540.7 | RIVAL launched x 92358.9 y 131.7 hp 1128.9
+T1046 | PROTAGONIST free x 92354.8 y 256.0 hp 1540.7 | RIVAL launched x 92358.9 y 131.7 hp 1128.9
+T1047 | PROTAGONIST free x 92354.8 y 256.0 hp 1540.7 | RIVAL launched x 92358.9 y 131.7 hp 1128.9
+T1048 | PROTAGONIST free x 92359.1 y 228.6 hp 1540.7 | RIVAL launched x 92362.1 y 143.0 hp 1128.9
+T1049 | PROTAGONIST free x 92363.2 y 207.9 hp 1540.7 | RIVAL launched x 92365.2 y 153.9 hp 1128.9
+T1050 | PROTAGONIST free x 92365.6 y 192.8 hp 1540.7 | RIVAL launched x 92368.3 y 164.7 hp 1128.9
+T1051 | PROTAGONIST free x 92366.4 y 182.3 hp 1540.7 | RIVAL launched x 92371.3 y 175.1 hp 1128.9
+T1052 | PROTAGONIST free x 92366.0 y 175.2 hp 1540.7 | RIVAL launched x 92374.3 y 185.2 hp 1128.9
+T1053 | PROTAGONIST free x 92364.5 y 170.6 hp 1540.7 | RIVAL launched x 92377.3 y 195.1 hp 1128.9
+T1054 | PROTAGONIST free x 92362.2 y 167.2 hp 1540.7 | RIVAL launched x 92380.3 y 204.7 hp 1128.9
+T1055 | PROTAGONIST free x 92359.3 y 164.1 hp 1540.7 | RIVAL launched x 92383.2 y 214.0 hp 1128.9
+T1056 | PROTAGONIST free x 92355.9 y 160.6 hp 1540.7 | RIVAL launched x 92386.1 y 223.1 hp 1128.9
+T1057 | PROTAGONIST free x 92352.1 y 156.9 hp 1540.7 | RIVAL launched x 92389.0 y 231.8 hp 1128.9
+T1058 | PROTAGONIST free x 92347.9 y 154.2 hp 1540.7 | RIVAL launched x 92391.8 y 240.3 hp 1128.9
+T1059 | PROTAGONIST free x 92343.4 y 152.5 hp 1540.7 | RIVAL launched x 92394.6 y 248.5 hp 1128.9
+T1060 | PROTAGONIST free x 92339.3 y 151.7 hp 1540.7 | RIVAL launched x 92397.4 y 256.5 hp 1128.9
+T1061 | PROTAGONIST free x 92335.8 y 151.7 hp 1540.7 | RIVAL launched x 92400.2 y 264.1 hp 1128.9
+T1062 | PROTAGONIST free x 92332.6 y 152.3 hp 1540.7 | RIVAL launched x 92402.9 y 271.5 hp 1128.9
+T1063 | PROTAGONIST free x 92329.8 y 153.6 hp 1540.7 | RIVAL launched x 92405.6 y 278.6 hp 1128.9
+T1064 | PROTAGONIST free x 92327.3 y 155.4 hp 1540.7 | RIVAL launched x 92408.3 y 285.4 hp 1128.9
+T1065 | PROTAGONIST free x 92325.1 y 157.7 hp 1540.7 | RIVAL launched x 92411.0 y 291.9 hp 1128.9
+T1066 | PROTAGONIST free x 92323.1 y 160.4 hp 1540.7 | RIVAL launched x 92413.6 y 298.2 hp 1128.9
+T1067 | PROTAGONIST free x 92321.4 y 163.4 hp 1540.7 | RIVAL launched x 92416.2 y 304.2 hp 1128.9
+T1068 | PROTAGONIST free x 92319.8 y 166.9 hp 1540.7 | RIVAL launched x 92418.8 y 309.9 hp 1128.9
+T1069 | PROTAGONIST free x 92318.5 y 170.6 hp 1540.7 | RIVAL launched x 92421.3 y 315.3 hp 1128.9
+T1070 | PROTAGONIST free x 92317.2 y 174.6 hp 1540.7 | RIVAL launched x 92423.8 y 320.5 hp 1128.9
+T1071 | PROTAGONIST free x 92316.1 y 178.8 hp 1540.7 | RIVAL launched x 92426.3 y 325.4 hp 1128.9
+T1072 | PROTAGONIST free x 92315.2 y 183.2 hp 1540.7 | RIVAL launched x 92428.8 y 330.0 hp 1128.9
+T1073 | PROTAGONIST free x 92314.3 y 187.9 hp 1540.7 | RIVAL launched x 92431.3 y 334.3 hp 1128.9
+T1074 | PROTAGONIST free x 92313.6 y 192.6 hp 1540.7 | RIVAL launched x 92433.7 y 338.3 hp 1128.9
+T1075 | PROTAGONIST free x 92312.9 y 197.6 hp 1540.7 | RIVAL launched x 92436.1 y 342.1 hp 1128.9
+T1076 | PROTAGONIST free x 92312.3 y 202.6 hp 1540.7 | RIVAL launched x 92438.5 y 345.6 hp 1128.9
+T1077 | PROTAGONIST free x 92312.3 y 222.6 hp 1540.7 | RIVAL launched x 92440.8 y 348.8 hp 1128.9
+T1078 | PROTAGONIST free x 92312.3 y 243.7 hp 1540.7 | RIVAL launched x 92443.2 y 351.7 hp 1128.9
+T1078 FX cue kind press_refused text  actor 0 target -1 victim -1
+T1079 | PROTAGONIST free x 92312.3 y 269.1 hp 1540.7 | RIVAL launched x 92445.5 y 354.4 hp 1128.9
+T1080 | PROTAGONIST free x 92312.3 y 300.3 hp 1540.7 | RIVAL launched x 92447.7 y 356.7 hp 1128.9
+T1081 | PROTAGONIST free x 92312.3 y 338.8 hp 1540.7 | RIVAL launched x 92450.0 y 358.8 hp 1128.9
+T1082 | PROTAGONIST free x 92312.3 y 384.3 hp 1540.7 | RIVAL launched x 92452.2 y 360.7 hp 1128.9
+T1083 | PROTAGONIST free x 92312.3 y 432.0 hp 1540.7 | RIVAL launched x 92454.5 y 362.2 hp 1128.9
+T1084 | PROTAGONIST free x 92312.3 y 481.0 hp 1540.7 | RIVAL launched x 92456.7 y 363.5 hp 1128.9
+T1085 | PROTAGONIST free x 92312.3 y 531.2 hp 1540.7 | RIVAL launched x 92458.8 y 364.5 hp 1128.9
+T1086 | PROTAGONIST free x 92312.3 y 581.5 hp 1540.7 | RIVAL launched x 92461.0 y 365.2 hp 1128.9
+T1087 | PROTAGONIST free x 92312.3 y 631.7 hp 1540.7 | RIVAL launched x 92463.1 y 365.6 hp 1128.9
+T1088 | PROTAGONIST free x 92312.3 y 681.9 hp 1540.7 | RIVAL launched x 92465.2 y 365.7 hp 1128.9
+T1089 | PROTAGONIST free x 92312.3 y 732.1 hp 1540.7 | RIVAL launched x 92467.3 y 365.6 hp 1128.9
+T1090 | PROTAGONIST free x 92312.3 y 782.4 hp 1540.7 | RIVAL launched x 92469.4 y 365.2 hp 1128.9
+T1091 | PROTAGONIST free x 92312.3 y 832.6 hp 1540.7 | RIVAL launched x 92471.4 y 364.5 hp 1128.9
+T1092 | PROTAGONIST free x 92312.3 y 882.8 hp 1540.7 | RIVAL launched x 92473.5 y 363.6 hp 1128.9
+T1093 | PROTAGONIST free x 92312.3 y 933.1 hp 1540.7 | RIVAL launched x 92475.5 y 362.3 hp 1128.9
+T1094 | PROTAGONIST free x 92312.3 y 983.3 hp 1540.7 | RIVAL launched x 92477.4 y 360.8 hp 1128.9
+T1095 | PROTAGONIST free x 92312.3 y 1033.5 hp 1540.7 | RIVAL launched x 92479.4 y 359.0 hp 1128.9
+T1096 | PROTAGONIST free x 92312.3 y 1083.8 hp 1540.7 | RIVAL launched x 92481.4 y 357.0 hp 1128.9
+T1097 | PROTAGONIST free x 92312.3 y 1129.1 hp 1540.7 | RIVAL launched x 92483.3 y 354.6 hp 1128.9
+T1097 FX cue kind press_ack text refused actor 1 target -1 victim -1
+T1098 | PROTAGONIST free x 92312.3 y 1169.9 hp 1540.7 | RIVAL launched x 92485.2 y 352.0 hp 1128.9
+T1099 | PROTAGONIST free x 92312.3 y 1206.9 hp 1540.7 | RIVAL launched x 92487.1 y 349.1 hp 1128.9
+T1100 | PROTAGONIST free x 92312.3 y 1240.5 hp 1540.7 | RIVAL launched x 92489.0 y 345.9 hp 1128.9
+T1100 FX cue kind press_ack text chase_no_ki actor 0 target -1 victim -1
+T1101 | PROTAGONIST free x 92312.3 y 1270.9 hp 1540.7 | RIVAL launched x 92490.8 y 342.5 hp 1128.9

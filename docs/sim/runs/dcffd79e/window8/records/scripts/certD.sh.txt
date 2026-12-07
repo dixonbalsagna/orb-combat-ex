@@ -1,0 +1,14 @@
+#!/bin/sh
+# certD.sh <scratchpad>: window 8 with Simulation's parity-old-opening.patch on top (cert3, an export of scratch commit 5dd51fa, the target in place):
+# imported, then parity through gate.mjs. Below normal, the tree's own godot-run.sh, NEW data folders.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+NS="${1:?}"; W="$NS/w8"; O="$W/certout"; DD="$W/data"
+sh "$W/imp.sh" "$W" cert3
+cd "$W/cert3" || exit 1
+case "$(pwd -P)" in */scratchpad/w8/cert3) ;; *) echo refusing; exit 1 ;; esac
+echo "target in place: sha256 $(sha256sum < sim/core/test/golden.json | cut -c1-64)"
+s=$(date +%s); ORB_RUN_DATA="$DD/cert3_parity" node tools/gate.mjs -- bash tools/godot-run.sh --path . --script res://sim/core/tools/parity.gd > "$O/parity_final.txt" 2>&1
+echo "parity: exit $? in $(( $(date +%s) - s )) s; ok rows $(grep -c '^ok' "$O/parity_final.txt"), FAIL $(grep -c '^FAIL' "$O/parity_final.txt"); $(grep 'golden check' "$O/parity_final.txt" | tail -1 | cut -c1-120)"
+grep -n "^FAIL" "$O/parity_final.txt" | head -6 | cut -c1-220
+echo "certD done"

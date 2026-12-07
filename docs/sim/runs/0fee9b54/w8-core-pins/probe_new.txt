@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+opening: touchClear 4876.0
+restBy: fighters x 76350.0 77250.0, z 0.0 0.0, apart 900.0
+rest: 12 ticks
+ask at tick 42: deg 90.000 in 105.00 ticks, restT 147
+e1 (tick 42): tau 1.000 of 105.000, rate 0.15, the law 636.62, clamps 0, restT 147, active true, standing false true
+e2 (tick 43): tau 2.000 of 105.000, rate 0.99, the law 636.62, clamps 0, restT 147, active true, standing false true
+e15 (tick 56): tau 15.000 of 105.000, rate 48.87, the law 636.62, clamps 0, restT 147, active true, standing false true
+e30 (tick 71): tau 30.000 of 105.000, rate 60.00, the law 636.62, clamps 0, restT 147, active true, standing false true
+e45 (tick 86): tau 45.000 of 105.000, rate 60.00, the law 636.62, clamps 0, restT 147, active true, standing false true
+e60 (tick 101): tau 60.000 of 105.000, rate 60.00, the law 636.62, clamps 0, restT 147, active true, standing false true
+e75 (tick 116): tau 74.159 of 105.000, rate 9.55, the law 9.55, clamps 1, restT 147, active true, standing true true
+e77 (tick 118): tau 1.000 of 30.000, rate 9.54, the law 9.55, clamps 1, restT -1, active true, standing true true
+e90 (tick 131): tau 14.000 of 30.000, rate 5.49, the law 9.55, clamps 1, restT -1, active true, standing true true
+e100 (tick 141): tau 24.000 of 30.000, rate 1.15, the law 9.55, clamps 1, restT -1, active true, standing true true
+e101 (tick 142): tau 25.000 of 30.000, rate 0.85, the law 9.55, clamps 1, restT -1, active true, standing true true
+e102 (tick 143): tau 26.000 of 30.000, rate 0.58, the law 9.55, clamps 1, restT -1, active true, standing true true
+e103 (tick 144): tau 27.000 of 30.000, rate 0.36, the law 9.55, clamps 1, restT -1, active true, standing true true
+e104 (tick 145): tau 28.000 of 30.000, rate 0.19, the law 9.55, clamps 1, restT -1, active true, standing true true
+e105 (tick 146): tau 29.000 of 30.000, rate 0.07, the law 9.55, clamps 1, restT -1, active true, standing true true
+e106 (tick 147): tau 30.000 of 30.000, rate 0.00, the law 9.55, clamps 1, restT -1, active false, standing true true
+restBy: at rest after 106 ticks
+poses: fighters x 76350.0 77250.0; building 0 at x 77250.0; the pivot 77250.0, the building 0.0 from it
+poses: after 45 ticks building 0 at x 77100.0, z -259.8 (moved 40.2 in depth)
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

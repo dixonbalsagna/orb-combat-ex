@@ -1,0 +1,37 @@
+aura-trails run record, VFX, 2026-12-06
+Park docs/vfx/pending/aura-trails/: apply.patch sha1 c045909214f8ce830da1b52b873523eb6c09f297 (9 files, 0 CR), re-cut after the stand-in's review; the first cut 8b17d42951150289ac1fe7192952dce643ff55b7 was checked as below up to the next section and is superseded. Tested on a scratch copy of main 6c843db1 (the commits since are documents only); applies to 15d4694c.
+
+CHECKS (scratch copy of 6c843db1 + the patch; one Godot at a time, below normal, fresh data folders)
+  effects_check                 passed (one new row of mine first failed on a wrong expectation about the history after a jump: fixed in the check, not in the code)
+  VFX hash_check                off: passed; on (--look=orb_first_find): passed
+  validate                      344 files, 0 errors, 2 warnings
+  trial-switches --check        ok, 13 rows fit the tree (look.json untouched)
+  pseudo-locale, check-scripts table (340, ratchet 54), lint-determinism, ratchet-two-fighter (364 of 365): all ok
+  Web export                    import 0, export 0, 0 script or shader errors
+
+PICTURES (web, 960x540, chargehold, seed 12345, fighter 0 charging and striking, Reduce flashing on and off; before = the build without the patch, after = with it; docs/vfx/img/aura-trails-floor/, not tracked: fighters)
+  Pairs differ (pixels past 12 levels in the 300x160 crop, frames 88 and 104, reduced): orb's find 4476 and 8776; blue sparks 3183 and 4279; black plasma 5345 and 9947; golden cloud 3362 and 4690. No look: 0 of 255 in 120 frames.
+
+FLASH, short clips (120 frames, analyser; no two-second cross-check at this length): PASS in all 18 clips, both modes. Before and after read the same (primary 0.5, red 0) except Orb's find after, whose area-15% reads 1.5 where it read 0.5 (inside the limit of 3).
+FLASH, collapse (the long worst case; run-pixels, worst of 4 readings; pass line primary 2.5, others 3), primary / area / 2 s memory:
+                                   reduced             normal
+  BEFORE my patch, no look         3 / 4 / 4  FAIL     not run
+  BEFORE my patch, Orb's find      3.5 / 3.5 / 4.5 FAIL  not run
+  AFTER, Orb's find                3.5 / 3.5 / 4  FAIL  3 / 3.5 / 3 FAIL
+  AFTER, black plasma              3 / 4 / 4  FAIL      3 / 4 / 3 FAIL
+  So collapse FAILS on main at 6c843db1 with NO look at all, and the patch reads the same as before it (within a reading's noise). The earlier record on bb14dc26 read 2 / 2 / 1.5 (docs/vfx/runs/e616c961/look-l3-recut.txt). The cause is in main, not the aura; I did not look for it.
+A flash reading is not a clearance (docs/tools/flash-check.md).
+
+FIRST USE (capture page, skips the staged boot; Chrome, the capture's 25% CPU cap): a 60-frame clip in which the aura appears reads 31 s with no look and 29 to 31 s with Orb's find or the black plasma, before and after the patch alike: no stall separable in this recipe. The earlier record's 9 to 12 s was read another way and I did not reproduce its method. Desktop (OpenGL) not measured; Godot runs here are headless.
+
+NOT DONE
+  Performance's costing (High and Medium; the numbers I expect are in the park README).
+  Whether the aura now reads to Orb at play size: I judged from stills; the trial's question to Orb stands.
+
+RE-CUT (2026-12-06 later, the stand-in's review: ghost bounded, floor tuned) on the same scratch copy:
+  effects_check passed (3 rows added; one source-reading row updated to the new shader text); validate 344 files 0 errors; trial-switches --check ok (13 rows); web export clean.
+  VFX hash_check on the final code (patch c045909214f8ce830da1b52b873523eb6c09f297, scratch copy of main 6c843db1): off: passed; on (--look=orb_first_find): passed.
+  Flash, short clips, the final build (chargehold seed 12345, 120 frames, analyser): PASS in all 8, both modes. Primary 0.5 in all but Orb's find, normal mode, which reads 1.5 (it read 0.5 before the patch); area-15% 1.5 for Orb's find (reduced and normal), 0.5 for the rest.
+  Pictures: ghost-fast-move, floor-45px, floor-90px, golden-gold-not-cream (docs/vfx/img/aura-trails-floor/). The ghost sheet's x3 and x6 clips came from a scratch build (a page word multiplying the ghost's distance, not in the patch) with the earlier floor values.
+  Sheets of all four looks on the final floor numbers (halo 0.6, halo_sat 1.7, halo_cover 0.9; chargehold, before | after, fighter about 100 px tall; not tracked: fighters): docs/vfx/img/aura-trails-floor/all-four-final-reduced-2x.png, all-four-final-normal-2x.png (frame 104, Reduce flashing on and off), and all-four-final-reduced-1x.png, all-four-final-normal-1x.png (frames 88 and 104). Black plasma included. Changed pixels past 12 levels in the 300x160 crop at frame 104: orb 8610 / 8469 (reduced / normal), blue 4085 / 4033, plasma 9791 / 9648, golden 5815 / 5707.
+  NOT RE-READ on the re-cut: the long worst-case clip (collapse). It fails on main with no look at all (3 / 4 / 4), and the first cut read the same as before it; the re-cut changes only the ghost's distance and the floor's colour and cover.

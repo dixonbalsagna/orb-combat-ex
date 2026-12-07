@@ -1,0 +1,36 @@
+beam-detail run record, VFX, 2026-12-06
+Park docs/vfx/pending/beam-detail/: apply.patch sha1 3742ae8762e1b3e936d7307b22a34f814d3d9e8a (0 CR; applies to main 6c843db1).
+Tested with UI's parked row (docs/ui/pending/beam-detail/beam-detail.patch and beam-detail-grant.patch): all three apply cleanly together, in the order UI, grant, VFX.
+
+CHECKS (a fresh copy of main + the three patches; one Godot at a time, below normal, fresh data folders)
+  effects_check                 passed (the _beam_cost rows run on Full as they were; 14 new _beam_detail rows)
+  VFX hash_check                passed
+  validate                      344 files, 0 errors, 2 warnings
+  pseudo-locale --check         current (12 files)
+  check-scripts table --check   exit 0 (340 scripts; ratchet 54, unchanged)
+  lint-determinism              exit 0
+  ratchet-two-fighter           364 against a baseline of 365
+  UI hud_check                  8939 checks, 0 failed
+  UI text_size_check            2738 checks, 0 failed
+  restart_check (script, save and check)   0 failed both. This headless form runs 4 and 7 checks; UI's 20-setting program run is tools/restart/restart-program-check.mjs (not re-run by me).
+  Probe (scratch): Settings -> Light sets VfxHub.beam_light, -> Full clears it, and a saved Light loaded by UiHud.load_saved_options reaches it (the grant's has_method test passes).
+  Web export of the combined copy: import 0, export 0, 0 script or shader errors (the earlier trees, main and cost2 and this patch before the hub method, also exported clean).
+
+PICTURES (beam duel scenes, web, 960x540, seed 11; scratch copies with the capture hook and the trial switched on; Light was set with a scratch page word, not part of the patch)
+  f6 = one stage-6 beam in flight; st = a struggle; g = a shot into the ground. -base = main; -full = Full; -light = Light; -c2 = beam-width-cost2's patch (apply-after-carryon) on main
+  Measured as the largest difference in any colour channel (tools: diff2-style: the biggest of the red, green and blue differences in each pixel; share = pixels past 12 levels in the worst frame).
+  Light against main (the loss), largest difference of 255 (worst share of the picture past 12 levels):
+    reduced  f6 63 (5.09%)  st 68 (1.20%)  g 63 (1.16%)      normal  f6 75 (5.81%)  st 77 (1.38%)  g 76 (1.31%)
+  These are the same figures, to the digit, as cost2's own record on main 84f2563a (docs/vfx/runs/84f2563a/beam-width-recut.txt: 63 / 5.09%, 75 / 5.81%, 68 / 1.20%, 63 / 1.16%, 76 / 1.31%), so the loss is unchanged: same scene, same seed and size, same patch.
+  CORRECTION (2026-12-06, the EP asked why the first draft read 31 to 37 and 0.1 to 0.6%): the first draft measured the difference of the grey (luminance) picture, which hides a change of colour: the bands change mostly in hue and saturation. 31 / 0.36% is the same pair of clips measured that way. The first draft's figures were the wrong measure; nothing in main, the scene or the patch had changed. The earlier captures (bw474hk, 84f2563a) give 63 / 5.09% by this measure and 31 / 0.36% by the grey one, from the same pictures.
+  Full against main (largest channel difference of 255): 1 in five of the six clips (a single pixel in one frame), 0 in g normal. For f6 reduced, main captured twice more is identical to Full (0 of 255, 90 frames) and the two repeats are identical to each other, so that pixel was the first capture's; the other scenes' single pixels were not re-captured.
+  Light against cost2's own picture (largest channel): 1 in four clips, 0 in two (a single pixel each, the same noise).
+  Stills: docs/vfx/img/beam-detail/full-vs-light-reduced.png, full-vs-light-normal.png (not tracked: fighters)
+
+FLASH (pixel analyser, primary / area, before = after on every clip, both modes, all four variants)
+  f6 0/0 ; st 0.5/0.5 ; g 0.5/0.5 : PASS in all 24 clips (too short for the two-second cross-check)
+
+NOT DONE / NOT MEASURED
+  Performance's costing of Light (Performance's, after this).
+  A timed flip in a browser: a switch is uniforms only (same three shaders, an effects_check row), so nothing compiles; not timed.
+  The Light cost for each effects-quality level; at Medium and Low a wide beam already drew with Medium's detail, so Light adds the hollow glow and the flat tint there.

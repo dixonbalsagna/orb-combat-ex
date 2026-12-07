@@ -1,0 +1,17 @@
+arena_check rc=0 gate=0 | ARENA: 0 check(s) failed
+beam_grid_check rc=0 gate=0 | BEAMGRID: 0 check(s) failed
+burial_check rc=0 gate=0 | BURIAL: 0 check(s) failed
+crater_flatten_check rc=0 gate=0 | CRATERFLATTEN: 0 check(s) failed
+density_check rc=0 gate=0 | DENSITY: 0 check(s) failed
+epoch_check rc=0 gate=0 | EPOCH: 0 check(s) failed
+field_water_check rc=0 gate=0 | FIELDWATER: 0 check(s) failed
+floor_rise_check rc=0 gate=0 | FLOORRISE: 0 check(s) failed
+globe_check rc=0 gate=0 | GLOBE: 0 check(s) failed
+ground_check rc=0 gate=1 | GROUND: 2 check(s) failed
+ground_props_check rc=0 gate=0 | GROUNDPROPS: 0 check(s) failed
+lake_dig_check rc=0 gate=0 | LAKEDIG: 0 check(s) failed
+lake_places_check rc=0 gate=0 | LAKEPLACES: 0 check(s) failed
+rivers_check rc=0 gate=0 | RIVERS: 0 check(s) failed
+surface_check rc=0 gate=0 | SURFACE: 0 check(s) failed
+wall_hold_check rc=0 gate=0 | WALLHOLD: 0 check(s) failed
+wrecks_check rc=0 gate=0 | WRECKS: 0 check(s) failed

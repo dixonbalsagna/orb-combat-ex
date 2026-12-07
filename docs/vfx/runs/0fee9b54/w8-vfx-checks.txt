@@ -1,0 +1,17 @@
+w8-vfx-checks run record, VFX, 2026-12-07
+Park docs/vfx/pending/w8-vfx-checks/apply.patch sha1 eeb3bf1407c749e2683649898483784fec3f1c55 (render/vfx/tools/effects_check.gd and hash_check.gd; 0 CR).
+Tree: a clone of the EP's s480b (window 8) + the patch. One Godot at a time, below normal, fresh ORB_RUN_DATA, through tools/godot-run.sh.
+
+import                      exit 0, 0 script errors
+effects_check               passed (open sea found at x=6000; the staged blast brings 14 buildings down; the dry trench has no walls; two-fight rows on seeds 12345 (0 rows from the other fight) and 7 (10 rows), rules held on both)
+hash_check                  passed; every run "same as the sim alone"; effects ran: max trail strength 0.95, 667 marks, 126268 ribbon segments in 86406 ticks
+check-scripts table         exit 0 (342 scripts, ratchet 54, unchanged)
+lint-determinism            exit 0
+ratchet-two-fighter         364 against a baseline of 365
+
+Cause probe (scratch, s480c = old opening): the two-fight block alone, seed 12345, first register row of the other fight:
+  all of window 8                                tick 2686 (0 rows by tick 1500)
+  without launch-tier                            tick 2686
+  without launch-tier and w8-medium-nohuman      tick 526
+  without w8-medium-nohuman only                 tick 526
+  bounce-cap removed as well made no difference. aura-trails, beam-detail, collapse-spike are drawing only and were not removed: the cause is the sim data line.

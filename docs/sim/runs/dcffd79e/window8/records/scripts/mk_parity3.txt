@@ -1,0 +1,16 @@
+The three-row probes (parity3.gd, parity3b.gd) are copies of the tree's own sim/core/tools/parity.gd with only _init replaced (scratch trees only, never the repo):
+  python: s = parity.gd's text; a = s.index('func _init() -> void:
+'); b = s.index('## A folder of fixtures and everything in it, gone.
+'); s[:a] + BODY + s[b:]
+parity3 BODY (before the pin):
+  func _init() -> void:
+  	_dropFixtures(fixtures)
+  	check("shots", _plainShots())
+  	check("a match starts on the floor of a lake or the sea", _floorStart())
+  	check("the aftermaths", _aftermaths())
+  	_dropFixtures(fixtures)
+  	quit(1 if failures else 0)
+parity3b BODY (with parity-old-opening.patch applied): the same three rows through _oldOpening(...), printing whether planet.json's touchClear key is there before and after.
+parity3c BODY (the full run's case): a default-world match made first (seed 5, as an earlier row makes it; the ground at x 40000 printed), then the
+  three rows through _oldOpening, then a new default-world match: the ground at x 40000 and touchClear printed (the world is back as it was).
+  p3c_cert3: the first cut (no forget) on the stack; p3c_cert: this cut on the stack; p3c_a1: this cut on main's world (main + nohuman).

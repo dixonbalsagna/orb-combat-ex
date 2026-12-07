@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+opening: touchClear 0.0
+restBy: fighters x 76350.0 77250.0, z 0.0 0.0, apart 900.0
+rest: 12 ticks
+ask at tick 42: deg 90.000 in 105.00 ticks, restT 147
+e1 (tick 42): tau 1.000 of 105.000, rate 0.15, the law 1273.24, clamps 0, restT 147, active true, standing false false
+e2 (tick 43): tau 2.000 of 105.000, rate 0.99, the law 1273.24, clamps 0, restT 147, active true, standing false false
+e15 (tick 56): tau 15.000 of 105.000, rate 48.87, the law 1273.24, clamps 0, restT 147, active true, standing false false
+e30 (tick 71): tau 30.000 of 105.000, rate 60.00, the law 1273.24, clamps 0, restT 147, active true, standing false false
+e45 (tick 86): tau 45.000 of 105.000, rate 60.00, the law 1273.24, clamps 0, restT 147, active true, standing false false
+e60 (tick 101): tau 60.000 of 105.000, rate 60.00, the law 1273.24, clamps 0, restT 147, active true, standing false false
+e75 (tick 116): tau 75.000 of 105.000, rate 60.00, the law 1273.24, clamps 0, restT 147, active true, standing false false
+e90 (tick 131): tau 90.000 of 105.000, rate 60.00, the law 1273.24, clamps 0, restT 147, active true, standing false false
+e100 (tick 141): tau 100.000 of 105.000, rate 34.47, the law 1273.24, clamps 0, restT 147, active true, standing false false
+e101 (tick 142): tau 101.000 of 105.000, rate 25.53, the law 1273.24, clamps 0, restT 147, active true, standing false false
+e102 (tick 143): tau 102.000 of 105.000, rate 16.95, the law 1273.24, clamps 0, restT 147, active true, standing false false
+e103 (tick 144): tau 103.000 of 105.000, rate 9.45, the law 1273.24, clamps 0, restT 147, active true, standing false false
+e104 (tick 145): tau 104.000 of 105.000, rate 3.75, the law 1273.24, clamps 0, restT 147, active true, standing false false
+e105 (tick 146): tau 105.000 of 105.000, rate 0.00, the law 1273.24, clamps 0, restT -1, active false, standing false false
+restBy: at rest after 105 ticks
+poses: fighters x 76350.0 77250.0; building 0 at x 77250.0; the pivot 76800.0, the building 450.0 from it
+poses: after 45 ticks building 0 at x 77039.7, z -484.8 (moved -184.8 in depth)
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

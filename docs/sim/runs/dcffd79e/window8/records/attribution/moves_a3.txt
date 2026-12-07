@@ -1,0 +1,14 @@
+matches[0] default seed 1 {"world": "arena"}: MOVES (first checkpoint 93 (tick 11160) differs in state+view+camera; light moves; final moves)
+matches[1] swap seed 1 (the planet): MOVES (first checkpoint 10 (tick 1200) differs in state+view+camera; light moves; final moves)
+matches[2] mirror-villain seed 1 (the planet): MOVES (first checkpoint 15 (tick 1800) differs in state+view+camera; light moves; final moves)
+matches[3] mirror-hero seed 1 (the planet): MOVES (first checkpoint 44 (tick 5280) differs in state+view+camera; light moves; final moves)
+matches[4] default-flip seed 2 (the planet): MOVES (first checkpoint 13 (tick 1560) differs in state+view+camera; light moves; final moves)
+matches[5] swap-flip seed 2 (the planet): MOVES (first checkpoint 66 (tick 7920) differs in state+view+camera; light moves; final moves)
+matches[6] mirror-villain-flip seed 2 (the planet): MOVES (first checkpoint 50 (tick 6000) differs in state+view+camera; light moves; final moves)
+matches[7] mirror-hero-flip seed 2 (the planet): MOVES (first checkpoint 13 (tick 1560) differs in state+view+camera; light moves; final moves)
+matches[8] default seed 11 {"world": "arena"}: MOVES (first checkpoint 16 (tick 1920) differs in state+view+camera; ticks 22856 -> 31293; light moves; final moves)
+replays[0] seed 11: MOVES (first checkpoint 11 (tick 1320) differs in state+view+camera; light moves; final moves)
+replays[1] seed 12: MOVES (first checkpoint 5 (tick 600) differs in state+view+camera; light moves; final moves)
+planet slices: unchanged
+planet tick-0 states: unchanged
+planet match seed 4: unchanged

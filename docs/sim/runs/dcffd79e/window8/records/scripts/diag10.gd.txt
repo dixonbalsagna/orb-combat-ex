@@ -1,0 +1,50 @@
+extends SceneTree
+## Scratch probe (Simulation, window 8): parity's fire line across the seam, exactly as the row lays it; the columns whose marks differ.
+
+func _marks(c: int) -> Array:
+	var F := SimCore.createSim()
+	SimCore.newMatch(F, 3, {}, {"intro": false})
+	F.base.fill(30.0)
+	F.deform.fill(0.0)
+	F.rubble.fill(0.0)
+	F.scorch.fill(0.0)
+	F.craters.clear()
+	F.trees.clear()
+	WorldWater.init(F)
+	for k in range(0, 41, 4):
+		WorldCrater.scorch(F, (float(c + k) + 0.5) * SimConst.COL, 2.5, "FIELD SCAR", null)
+	WorldAfter.lay(F, {"kind": "fireLine", "spreadTicks": 15, "durTicks": 240, "reachCols": 12}, (float(c) + 0.5) * SimConst.COL, (float(c + 40) + 0.5) * SimConst.COL, -1)
+	for t in range(200):
+		WorldWater.step(F)
+	var g: Array = []
+	for i in range(SimConst.NC):
+		g.append(WorldTerrain.groundY(F, (float(i) + 0.5) * SimConst.COL))
+	var r: Array = [Array(F.aftermath), g, Array(F.water)]
+	SimCore.dispose(F)
+	return r
+
+func _init() -> void:
+	FighterData.quiet = true
+	WorldAfter.on()   # its data loaded first (a first load sets the switch from the data)
+	WorldAfter.K_ON = true   # as the row: the switch is off in the data
+	var Z := SimCore.createSim()
+	SimCore.newMatch(Z, 3, {}, {"intro": false})
+	SimCore.dispose(Z)
+	var NC: int = SimConst.NC
+	var a: Array = _marks(NC - 20)
+	var b: Array = _marks(80)
+	if a[0].size() != NC or b[0].size() != NC:
+		print("aftermath sized %d and %d, not %d" % [a[0].size(), b[0].size(), NC])
+		quit(1)
+		return
+	var shift: int = posmod(80 - (NC - 20), NC)
+	print("touchClear %s; burning: seam line %d, other line %d" % [str(WorldPlanet.cfg().get("touchClear", 0.0)), a[0].count(WorldAfter.BURNING), b[0].count(WorldAfter.BURNING)])
+	var d: Array = []
+	for i in range(NC):
+		var k: int = posmod(i + shift, NC)
+		if a[0][i] != b[0][k]:
+			d.append("%d(+%d): %d vs %d, ground %.0f vs %.0f, water %.0f vs %.0f" % [i, posmod(i - (NC - 20), NC), a[0][i], b[0][k], a[1][i], b[1][k], a[2][i], b[2][k]])
+	print("%d columns differ (column (offset from the line's start): seam mark vs other, ground, water):" % d.size())
+	for s in d.slice(0, 24):
+		print("  " + s)
+	quit(0)

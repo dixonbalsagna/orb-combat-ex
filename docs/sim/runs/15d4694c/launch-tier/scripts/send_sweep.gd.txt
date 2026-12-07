@@ -1,0 +1,36 @@
+extends SceneTree
+func _init() -> void:
+	for sp in [2400.0, 3600.0, 4800.0]:
+		var row: String = "SPEED %.0f:" % sp
+		for ang in [0.3, 0.45, 0.6, 0.75, 0.9, 1.05, 1.2]:
+			var S := SimCore.createSim()
+			SimCore.newMatch(S, 31, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "touch": 2, "planetGen": 3})
+			for i in range(30):
+				SimCore.step(S)
+			var A = S.fighters[0]
+			var D = S.fighters[1]
+			A.tier = 3.0
+			D.x = SimWrap.wrap(A.x + 600.0)
+			D.y = WorldTerrain.groundY(S, D.x) + 400.0
+			SimDir.doLaunch(S, A, D, {"ux": SimDetMath.cos(ang), "uy": -SimDetMath.sin(ang)}, 1000.0)
+			D.vx = sp * SimDetMath.cos(ang)
+			D.vy = -sp * SimDetMath.sin(ang)
+			S.out.fx.clear()
+			var nb: int = 0
+			var first: String = ""
+			for t in range(400):
+				SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+				for e in S.out.fx:
+					if int(e.get("actor")) == 1 and (e.type == "bounce" or e.type == "land"):
+						if first == "":
+							first = e.type
+						if e.type == "bounce":
+							nb += 1
+				S.out.fx.clear()
+				S.out.feed.clear()
+				if D.launchBy == null and t > 2:
+					break
+			row += " a%.2f:%s/%d" % [ang, first, nb]
+			SimCore.dispose(S)
+		print(row)
+	quit(0)
