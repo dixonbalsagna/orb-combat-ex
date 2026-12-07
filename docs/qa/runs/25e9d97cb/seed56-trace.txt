@@ -1,0 +1,3 @@
+§5c Easy batch (QA_PLANET as in scripts/run.sh), seed 56, arm default, window 8 (25e9d97cb). A scratch copy of sim/director/zip.gd printed from _tell's stop branch.
+record:  a=0 btn=y path=zip link=0 d0=0.77 BH t=7174 tell=10 price=14.92 ki (printed 15) end=stopped endTicks=0
+at the stop: tick=7174 ko=false exchange=false state=free stunTicks=48 left=10 len=10 brawl=false ki=85.08 opponent=RIVAL (free)
