@@ -1,0 +1,10 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Orb Combat EX rollback check   Godot 4.7.2-stable (official)   setup lan   1500 ticks   delay 2   hash every 30   verify mode
+calm turn: the director's, switched on in this process
+seed 2  delay 2  straight: 0 exchanges, 1500 ticks with feed or fx, replay verified, KO false, aliases none
+  ok   lan     delay 2  hashes   100  outs  3000  rollbacks     0  resim      0  max depth  0  stalls    0  lost    0/3000  
+  ok   p120    delay 2  hashes   100  outs  3000  rollbacks   999  resim   2142  max depth  4  stalls    0  lost   89/3004  
+objects alive before 1745, after 1760
+PASS  2 sessions, 200 confirmed-tick hash comparisons, 0 failure(s)
+exit 0

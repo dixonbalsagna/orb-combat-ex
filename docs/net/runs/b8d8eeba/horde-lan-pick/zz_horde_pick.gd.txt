@@ -1,0 +1,84 @@
+extends SceneTree
+## Probe (scratch only): Netcode's horde-lan-pick through the real main scene. Versus, a Horde start, New match after each, and the network match's setup
+## (main.lan_match, then main.lan_start as NetLanLink starts it), each read from the setup the host used and the sim it built. The rows expect the grant;
+## on a tree without it they say what that tree does.
+##   godot --headless --path <tree> --script res://zz_horde_pick.gd
+
+var fails: int = 0
+var checks: int = 0
+var main
+
+
+func _ok(cond: bool, what: String) -> void:
+	checks += 1
+	if not cond:
+		fails += 1
+		print("FAIL  " + what)
+	else:
+		print("ok    " + what)
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _built() -> void:
+	var n: int = 0
+	while (main.host.loading() or not main._build_queue.is_empty()) and n < 3000:
+		await process_frame
+		n += 1
+
+
+func _row(what: String, want: bool) -> void:
+	await _built()
+	var su: Dictionary = main.host.setup_used
+	var on: bool = main.host.S.hordeOn
+	var named: String = str(su["horde"]) if su.has("horde") else "(none)"
+	_ok(on == want and su.has("horde") and bool(su["horde"]) == want, "%s: setup's horde %s, the sim's hordeOn %s, %d bodies (want %s)" % [what, named, on, main.host.S.fighters.size(), want])
+
+
+func _run() -> void:
+	var sw: bool = SimHorde.enabled()
+	print("switch: SimHorde.enabled() %s, UiData.horde_on() %s" % [sw, UiData.horde_on()])
+	_ok(sw == UiData.horde_on(), "the sim's switch and UI's read agree")
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vp)
+	main = load("res://render/main.tscn").instantiate()
+	main.manual = true
+	vp.add_child(main)
+	await process_frame
+	main.manual = false
+	main.start_match(1234)
+	await _row("a match before any menu (the boot's, or N)", false)
+	main._on_menu_started({"players": 1, "p1": "kb", "p2": "kb", "intros": false})
+	await _row("Versus, intros off", false)
+	main._on_menu_started({"players": 1, "p1": "kb", "p2": "kb", "intros": true})
+	await _row("Versus, intros on", false)
+	main.start_match(1235)
+	await _row("New match after Versus", false)
+	main._on_menu_started({"players": 1, "p1": "kb", "p2": "kb", "intros": false, "mode": "horde"})
+	await _row("Horde, intros off", true)
+	main.start_match(1236)
+	await _row("New match after Horde", true)
+	main._on_menu_started({"players": 1, "p1": "kb", "p2": "kb", "intros": true, "mode": "horde"})
+	await _row("Horde, intros on", true)
+	# the network match, as NetLanLink makes it: lan_match from the menu's choices, then lan_start with NetLan.AI on the host's slot
+	var m: Dictionary = main.lan_match({"players": 1, "p1": "kb", "p2": "kb", "mode": "lan"})
+	var lsu: Dictionary = m.setup
+	_ok(lsu.has("horde") and bool(lsu["horde"]) == sw, "lan_match after a Horde start: the setup's horde is the switch (%s)" % [str(lsu.get("horde", "(none)"))])
+	main.lan_start(int(m.seed), NetLan.AI, lsu, 0)
+	await _row("the network match after a Horde start", sw)
+	main._on_menu_started({"players": 1, "p1": "kb", "p2": "kb", "intros": false})
+	await _built()
+	var m2: Dictionary = main.lan_match({"players": 1, "p1": "kb", "p2": "kb", "mode": "lan"})
+	_ok(m2.setup.has("horde") and bool(m2.setup["horde"]) == sw, "lan_match after a Versus start: the setup's horde is the switch (%s)" % [str(m2.setup.get("horde", "(none)"))])
+	main.lan_start(int(m2.seed), NetLan.AI, m2.setup, 1)
+	await _row("the network match after Versus, as the joining PC", sw)
+	if sw:
+		var S: SimState = main.host.S
+		_ok(S.fighters.size() == 5 and not S.fighters[0].out and not S.fighters[1].out and S.fighters[0].ai == null and S.fighters[1].ai == null, "the network horde run: five bodies, both seats people and in the fight from the start")
+	main.lan_end()
+	print("HORDE PICK PROBE: %d check(s), %d failed" % [checks, fails])
+	quit(1 if fails > 0 else 0)

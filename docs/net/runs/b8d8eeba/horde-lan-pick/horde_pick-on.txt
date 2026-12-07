@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+switch: SimHorde.enabled() true, UiData.horde_on() true
+ok    the sim's switch and UI's read agree
+pair bake: 290 ms, 809 poses
+ok    a match before any menu (the boot's, or N): setup's horde false, the sim's hordeOn false, 2 bodies (want false)
+ok    Versus, intros off: setup's horde false, the sim's hordeOn false, 2 bodies (want false)
+ok    Versus, intros on: setup's horde false, the sim's hordeOn false, 2 bodies (want false)
+ok    New match after Versus: setup's horde false, the sim's hordeOn false, 2 bodies (want false)
+ok    Horde, intros off: setup's horde true, the sim's hordeOn true, 5 bodies (want true)
+ok    New match after Horde: setup's horde true, the sim's hordeOn true, 5 bodies (want true)
+ok    Horde, intros on: setup's horde true, the sim's hordeOn true, 5 bodies (want true)
+ok    lan_match after a Horde start: the setup's horde is the switch (true)
+ok    the network match after a Horde start: setup's horde true, the sim's hordeOn true, 5 bodies (want true)
+ok    lan_match after a Versus start: the setup's horde is the switch (true)
+ok    the network match after Versus, as the joining PC: setup's horde true, the sim's hordeOn true, 5 bodies (want true)
+ok    the network horde run: five bodies, both seats people and in the fight from the start
+HORDE PICK PROBE: 13 check(s), 0 failed
+exit 0

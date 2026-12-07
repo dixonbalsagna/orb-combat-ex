@@ -1,0 +1,66 @@
+extends SceneTree
+## Probe (scratch only): with data/fight/horde.json switched on, is the LAN match (NetLan.SETUP, both seats people, as the link starts it) a horde run,
+## and what happens in it with the network checks' bots on both seats? Two straight runs of one seed must give the same digests.
+##   godot --headless --path <tree> --script res://zz_horde_lan.gd -- [--ticks=3600] [--seed=2]
+
+func _run(seed: int, ticks: int, tally: Dictionary) -> Array:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, NetLan.AI, NetLan.SETUP)
+	if tally.is_empty():
+		var outs: Array = []
+		for f in S.fighters:
+			outs.append(f.out)
+		print("match: hordeOn %s, %d bodies, away at tick 0: %s, seat AI: %s %s" % [S.hordeOn, S.fighters.size(), outs, S.fighters[0].ai != null, S.fighters[1].ai != null])
+	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
+	var digests: Array = []
+	var maxWave: int = 0
+	for t in range(ticks):
+		var ins: Array = []
+		for k in range(2):
+			ins.append(NetSession.intentOf(bots[k].next(), bots[k].word))
+		var t0: int = Time.get_ticks_usec()
+		SimCore.step(S, ins)
+		tally["us"] = int(tally.get("us", 0)) + Time.get_ticks_usec() - t0
+		for e in S.out.fx:
+			var kind: String = str(e.kind)
+			if kind.begins_with("horde_"):
+				tally[kind] = int(tally.get(kind, 0)) + 1
+		S.out.feed.clear()
+		S.out.fx.clear()
+		if S.hordeOn:
+			maxWave = maxi(maxWave, S.horde.wave)
+		if t % 60 == 59:
+			digests.append(NetDesync.digest(S))
+		if SimCore.ended(S):
+			break
+	if S.hordeOn:
+		tally["wave"] = maxWave
+		tally["felled"] = S.horde.felled
+		tally["over"] = S.horde.over
+		tally["seat_downs"] = [S.fighters[0].hd.downs, S.fighters[1].hd.downs]
+		tally["seat_taken"] = [S.fighters[0].hd.taken, S.fighters[1].hd.taken]
+	tally["ticks"] = S.tick
+	SimCore.dispose(S)
+	return digests
+
+
+func _init() -> void:
+	var ticks: int = 3600
+	var seed: int = 2
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ticks="):
+			ticks = int(a.substr(8))
+		elif a.begins_with("--seed="):
+			seed = int(a.substr(7))
+	print("switch: SimHorde.enabled() %s" % SimHorde.enabled())
+	var t1: Dictionary = {}
+	var d1: Array = _run(seed, ticks, t1)
+	var t2: Dictionary = {"quiet": true}
+	var d2: Array = _run(seed, ticks, t2)
+	var us: int = int(t1.get("us", 0))
+	t1.erase("us")
+	print("run 1: %s" % [t1])
+	print("step: mean %.2f ms over %d ticks" % [float(us) / 1000.0 / float(maxi(int(t1.get("ticks", 1)), 1)), int(t1.get("ticks", 0))])
+	var same: bool = d1 == d2
+	print("two straight runs of seed %d: %d digests each, the same: %s" % [seed, d1.size(), same])
+	quit(0 if same else 1)

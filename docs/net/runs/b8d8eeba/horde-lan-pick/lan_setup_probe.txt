@@ -1,0 +1,8 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+switch: SimHorde.enabled() true
+match: hordeOn true, 5 bodies, away at tick 0: [false, false, true, true, true], seat AI: false false
+run 1: { "horde_blow": 122, "horde_wave": 2, "horde_arrive": 91, "horde_wind": 104, "horde_pack": 64, "horde_fall": 150, "horde_rest": 1, "wave": 2, "felled": 89, "over": 0, "seat_downs": [0, 0], "seat_taken": [11, 14], "ticks": 3600 }
+step: mean 1.48 ms over 3600 ticks
+two straight runs of seed 2: 60 digests each, the same: true
+exit 0
