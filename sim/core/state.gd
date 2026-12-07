@@ -1205,6 +1205,8 @@ class Fighter:
 	var spin: float = 0.0
 	var bounces: float = 0.0
 	var launchBy = null      # Fighter or null
+	var launchTier: float = 0.0   # the sender's tier at the launch, for settle's bounce cap (Game Design, rulings-2026-12-06): stamped by the launch,
+	                              # 0 while there is no sender (cleared at the start of the step after the journey ends: SimFighter.stepFighter)
 	var lastAtkT: float = -99.0
 	var hurtT: float = -99.0
 	var keys: String = ""

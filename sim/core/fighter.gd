@@ -696,6 +696,8 @@ static func lockedKeep(dt: float) -> float:
 
 
 static func stepFighter(S: SimState, f, dt: float) -> void:
+	if f.launchBy == null:
+		f.launchTier = 0.0   # the journey is over (every end clears the sender): the launch's tier goes with it
 	var o = SimRoster.opp(S, f)
 	var x0: float = f.x   # where the tick found him: with depth on, the contact rule sweeps his step from here
 	var y0: float = f.y

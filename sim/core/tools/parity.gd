@@ -80,7 +80,7 @@ func _init() -> void:
 	check("the intro's default facts and the take", _introDefault())
 	check("the last stand", _lastStand())
 	check("a hidden fighter is found when he charges or is launched", _foundAnnounced())
-	check("shots", _plainShots())
+	check("shots", _oldOpening(_plainShots))
 	check("shots: buildings, wild deflects, the spray, mines", _arena(_shots2))
 	check("agency lines", _agencyLines())
 	check("a clash's meeting point", _clashMid())
@@ -97,7 +97,7 @@ func _init() -> void:
 	check("the replay header covers a planet's data", _arena(_planetHeader))   # its "no planet" is the arena; its planets are named
 	check("the intent's second word in the hash and the replay", _rightWord())
 	check("a struggle, as the host reads it", _inStruggle())
-	check("a match starts on the floor of a lake or the sea", _floorStart())
+	check("a match starts on the floor of a lake or the sea", _oldOpening(_floorStart))
 	_mainWorld(true)   # the run's and the campaign's rows run on the world switches they were built on (main's, before GW1a; the campaign isn't in Alpha)
 	check("the run's ground", _runGround())
 	check("the run's state and carry", _runState())
@@ -106,7 +106,7 @@ func _init() -> void:
 	check("the planet's load", _arena(_planetLoad))   # its running match is the arena; its planet is named
 	check("the calm turn on gen 2", _calmGen2())
 	check("the match's start in pieces", _arena(_matchStart))   # its two starts with no planet are the arena's; its planet start is named
-	check("the aftermaths", _aftermaths())
+	check("the aftermaths", _oldOpening(_aftermaths))
 	check("the curve's shared functions, the brake's control back, the camera feed", _arena(_shared))   # predict() reads a field world's far ground, so its touchdown can come a tick early there: the same tick is the arena's
 	check("the air brake", _brake())
 	check("forms: five steps and the slingshot", _forms())
@@ -152,6 +152,27 @@ func _arena(row: Callable) -> String:
 	WorldDefault.K_MODE = "arena"
 	var r = row.call()
 	WorldDefault.K_MODE = m0
+	return r
+
+
+## A row written on the default planet's opening as it was before the clear opening (World, window 8: planet.json touchClear), run with touchClear
+## 0 and the setting put back after. Its fixed places stand on that opening's ground: the plain shots' bolt at 3,000 (the clear opening puts a
+## mountainside of 3,226 under it), planet 3's start in a lake (the clear opening never starts in water), and the two fire lines on like ground
+## (the clear opening puts the sea beside the one at column 80). The opening rule has its own check, sim/world/tools/touch_clear_check.gd.
+## The made planets are forgotten before the row and after it: the memo is by seed (WorldPlanet.make), and a planet keeps the data it was made
+## with (from gen 2 on it copies it), so an earlier row's planet would keep the clear opening, and a later row must not meet one made on the old.
+func _oldOpening(row: Callable) -> String:
+	var cfg: Dictionary = WorldPlanet.cfg()
+	var had: bool = cfg.has("touchClear")
+	var was = cfg.get("touchClear", 0.0)
+	cfg["touchClear"] = 0.0
+	WorldPlanet.forget()
+	var r = row.call()
+	if had:
+		cfg["touchClear"] = was
+	else:
+		cfg.erase("touchClear")
+	WorldPlanet.forget()
 	return r
 
 

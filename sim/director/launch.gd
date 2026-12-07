@@ -998,6 +998,7 @@ static func doLaunch(S: SimState, att, tgt, plan: Dictionary, force: float, spec
 	if String(plan.get("name", "")) != "KNOCK BACK":
 		DirBrawl.launched(S, tgt)   # the brawl's launcher rests on him after any launch
 	tgt.launchBy = att
+	tgt.launchTier = att.tier   # the launch's tier: the journey keeps it if the sender tiers up in flight (settle's bounce cap; Game Design, rulings-2026-12-06)
 	DirFollow.sent(S, att)   # row 42: for a while, his far press flies after him
 	DirChaseTap.sent(S, att, plan)
 	tgt.bounces = 0.0

@@ -98,6 +98,7 @@ class Body:
 	var wetT: int = 0            # ticks under the surface since the launch took him in (the surfacing rule: WorldFill.surfaceOn)
 	var hopped: bool = false
 	var tier: float = 1.0
+	var capTier: float = 0.0       # the sender's tier at the launch (Fighter.launchTier), for settle's bounce cap; 0: the tier above
 	var done: bool = false
 	var end: String = ""
 	var capped: bool = false
@@ -669,7 +670,7 @@ static func _powerBounces() -> int:
 
 
 static func _bounceCap(S: SimState, b: Body) -> int:
-	var tierCap: int = int(K_PERTIER[clampi(int(b.tier), 1, 4) - 1])   # contact.json settle.perTier when settle is on (0, 0, 1, 1), else bounce.perTier
+	var tierCap: int = int(K_PERTIER[clampi(int(b.capTier if b.capTier > 0.0 else b.tier), 1, 4) - 1])   # the launch's tier (Game Design, rulings-2026-12-06)   # contact.json settle.perTier when settle is on (0, 0, 1, 1), else bounce.perTier
 	if S.powerOn:   # the power model's one bounce a send and settle's cap by tier stack: the lower of the two, then he digs in or skids (Game Design, wave1-balance-read section 7 item 7)
 		return mini(_powerBounces(), tierCap)
 	return tierCap
@@ -1027,6 +1028,7 @@ static func toBody(S: SimState, f) -> Body:
 	b.feet = f.slideFeet
 	var by = f.launchBy if f.launchBy != null else SimRoster.opp(S, f)
 	b.tier = by.tier
+	b.capTier = f.launchTier
 	b.slideD = f.slideD
 	b.lips = f.jLips
 	b.rics = SimRicochet.inRow(f)

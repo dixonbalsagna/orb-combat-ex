@@ -493,6 +493,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/aim_throw_check.gd'
       - name: "Launch cone check (computer against computer on planet 7: no launch aimed at a building more than 20 degrees off the blow's line; Game Design's QA row, B-17)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/launch_cone_check.gd'
+      - name: "Launch tier (settle's bounce cap reads the launch's tier: a sender who tiers up in flight doesn't make the journey bounce; Game Design, rulings-2026-12-06; under 1 min)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/launch_tier_check.gd'
+      - name: Launch tier, negative control (the stamp cleared, the cap reads the live tier, and the tier-up sends must bounce)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/launch_tier_check.gd -- --negative-control'
       # Controls' input tests (docs/controls/check-scripts-answers.md): all of sim/input/test except b_no_beam_layouts_test (245 s: the landing gate and a nightly), 44 scripts, 3 at a time; each through tools/gate.mjs so a
       # SCRIPT ERROR under exit 0 fails it. xargs exits non-zero when any one fails. tools/check-scripts.json's ciGlobs makes the table count them.
       - name: Controls input tests (44 of 45, 3 at a time; the 245 s layout scan stays in the landing gate)
