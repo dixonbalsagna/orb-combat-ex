@@ -1,0 +1,50 @@
+"""hz_probe2.py <tree>: hz_probe.py's scratch copy of horde_gates.gd (sim/core/tools/hz_gates_probe.gd, never shipped), plus two counters per run:
+hzJumps, a body in the fight on both sides of a tick that moved more than 1,000 u in it (hzJumpAt, the first such tick), and hzHoming, a rush
+homing on an away body at a tick's end (Camera's find, 2026-12-06)."""
+import sys, os
+T = sys.argv[1]
+src = os.path.join(T, "sim/core/tools/horde_gates.gd")
+dst = os.path.join(T, "sim/core/tools/hz_gates_probe.gd")
+assert not os.path.exists(dst)
+s = open(src, encoding="utf-8").read()
+
+
+def rep(a, b):
+    global s
+    assert s.count(a) == 1, (s.count(a), a[:80])
+    s = s.replace(a, b)
+
+
+rep('\t\tfor e in S.out.fx:\n\t\t\tmatch e.type:\n',
+    '\t\tfor e in S.out.fx:\n'
+    '\t\t\tif e.type == "launch_plan" and int(e.actor) >= 0 and int(e.actor) < SimHorde.seats and int(e.target) >= SimHorde.seats:\n'
+    '\t\t\t\tc.hzFalls += 1\n'
+    '\t\t\t\tc.hzChosen[String(e.chosen)] = int(c.hzChosen.get(String(e.chosen), 0)) + 1\n'
+    '\t\t\t\tif String(e.text).contains("BUILDING SMASH"):\n'
+    '\t\t\t\t\tc.hzOffered += 1\n'
+    '\t\t\tif e.type == "building_hit" and int(e.actor) >= SimHorde.seats:\n'
+    '\t\t\t\tc.hzBHits += 1\n'
+    '\t\t\tif e.type == "cue" and String(e.kind) == "horde_fall" and String(e.text) == "launched":\n'
+    '\t\t\t\tc.hzLaunched += 1\n'
+    '\t\t\tmatch e.type:\n')
+rep('\t\tvar pre: Array = []\n\t\tfor s in range(SimHorde.seats):\n',
+    '\t\tvar hzPos: Array = []\n'
+    '\t\tfor f0 in S.fighters:\n'
+    '\t\t\thzPos.append([f0.x, f0.y, f0.out])\n'
+    '\t\tvar pre: Array = []\n\t\tfor s in range(SimHorde.seats):\n')
+rep('\t\t# G6: an exchange, a locked seat\n',
+    '\t\tfor k in range(S.fighters.size()):\n'
+    '\t\t\tvar f1 = S.fighters[k]\n'
+    '\t\t\tif not bool(hzPos[k][2]) and not f1.out and SimDetMath.hypot(SimWrap.sdx(float(hzPos[k][0]), f1.x), f1.y - float(hzPos[k][1])) > 1000.0:\n'
+    '\t\t\t\tc.hzJumps += 1   # in the fight on both sides of the tick, and more than 1,000 u in it\n'
+    '\t\t\t\tif c.hzJumpAt < 0:\n'
+    '\t\t\t\t\tc.hzJumpAt = t\n'
+    '\t\t\tif not f1.out and f1.rush != null and f1.rush.tgt != null and f1.rush.tgt.out:\n'
+    '\t\t\t\tc.hzHoming += 1   # a rush homing on an away body at the end of the tick\n'
+    '\t\t# G6: an exchange, a locked seat\n')
+i = s.find("var c := {")
+assert i >= 0, "no var c"
+j = s.find("{", i)
+s = s[:j + 1] + '"hzFalls": 0, "hzJumps": 0, "hzJumpAt": -1, "hzHoming": 0, "hzOffered": 0, "hzBHits": 0, "hzLaunched": 0, "hzChosen": {}, ' + s[j + 1:]
+open(dst, "w", encoding="utf-8", newline="\n").write(s)
+print("hz_probe2 ok")

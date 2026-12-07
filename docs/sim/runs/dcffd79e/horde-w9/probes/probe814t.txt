@@ -1,0 +1,925 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+TRACE t7338 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7339 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7340 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7341 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7342 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7343 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7344 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7345 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7346 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7347 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7348 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7349 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7350 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7351 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7352 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7353 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7354 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7355 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7356 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7357 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7358 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7359 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7360 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7361 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7362 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7363 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TFX t7363 cue kind press_refused actor 0 victim -1 x 0 y 0 text  outcome 
+TFX t7363 cue kind stick_refused actor 1 victim -1 x 0 y 0 text up outcome 
+TRACE t7364 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7365 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7366 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7367 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7368 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7369 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7370 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7371 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7372 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7373 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7374 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7375 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7376 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7377 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7378 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7379 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7380 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7381 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7382 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7383 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7384 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7385 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7386 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7387 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7388 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7389 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7390 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7391 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7392 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7393 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7394 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7395 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7396 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7397 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7398 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7399 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7400 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TFX t7400 cue kind press_refused actor 0 victim -1 x 0 y 0 text  outcome 
+TFX t7400 cue kind horde_blow actor 1 victim -1 x 0 y 0 text air outcome 
+TRACE t7401 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7402 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7403 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7404 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7405 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7406 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7407 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7408 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7409 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7410 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7411 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7412 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7413 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7414 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7415 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7416 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7417 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7418 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7419 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7420 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7421 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7422 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7423 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7424 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7425 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7426 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7427 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7428 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7429 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7430 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7431 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7432 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7433 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7434 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7435 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7436 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7437 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TFX t7437 cue kind blast_charge actor 1 victim -1 x 0 y 0 text  outcome 
+TFX t7437 cue kind horde_blow actor 0 victim -1 x 0 y 0 text air outcome 
+TRACE t7438 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7439 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7440 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7441 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7442 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7443 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7444 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7445 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7446 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7447 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7448 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7449 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7450 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7451 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7452 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7453 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7454 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7455 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7456 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7457 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7458 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7459 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7460 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7461 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7462 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7463 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7464 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7465 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7466 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7467 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7468 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7469 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7470 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7471 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7472 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7473 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7474 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TFX t7474 cue kind blast_windup actor 1 victim -1 x 0 y 0 text  outcome 
+TFX t7474 cue kind press_refused actor 0 victim -1 x 0 y 0 text  outcome 
+TRACE t7475 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7476 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7477 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7478 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7479 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7480 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7481 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7482 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7483 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7484 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7485 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7486 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7487 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7488 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7489 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7490 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7491 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7492 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7493 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7494 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7495 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7496 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7497 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7498 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7499 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7500 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7501 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7502 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7503 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7504 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7505 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7506 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7507 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7508 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7509 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7510 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7511 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TFX t7511 cue kind blast_windup actor 1 victim -1 x 0 y 0 text  outcome 
+TRACE t7512 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7513 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7514 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7515 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7516 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7517 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7518 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7519 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7520 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7521 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7522 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7523 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7524 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7525 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7526 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7527 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7528 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7529 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7530 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7531 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7532 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7533 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7534 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7535 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7536 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7537 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7538 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7539 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7540 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7541 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7542 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7543 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7544 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7545 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7546 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7547 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7548 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TFX t7548 cue kind blast_charge actor 0 victim -1 x 0 y 0 text  outcome 
+TFX t7548 cue kind horde_blow actor 1 victim -1 x 0 y 0 text air outcome 
+TRACE t7549 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7550 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7551 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7552 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7553 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7554 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7555 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7556 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7557 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7558 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7559 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7560 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7561 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7562 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7563 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7564 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7565 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7566 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7567 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7568 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7569 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7570 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7571 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TRACE t7572 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TFX t7572 cue kind horde_wave actor -1 victim -1 x 0 y 0 text 5 outcome 
+TRACE t7573 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TFX t7573 cue kind horde_arrive actor 2 victim -1 x 0 y 0 text speedster outcome 
+TRACE t7574 x 80477.2 y 2372.8 ground 1623.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 6211
+TFX t7574 kick kind  actor 0 victim -1 x 80436 y 2349 text  outcome 
+TFX t7574 kick kind  actor 1 victim -1 x 80477 y 2373 text  outcome 
+TRACE t7575 x 80522.1 y 2370.5 ground 1627.5 vx 2697.9 vy -138.8 out false state free hd.kind 0 hd.phase 2 dashT 1 kik.t1 7575
+TRACE t7576 x 80568.5 y 2368.4 ground 1642.9 vx 2782.3 vy -129.5 out false state free hd.kind 0 hd.phase 2 dashT 2 kik.t1 7575
+TRACE t7577 x 80616.3 y 2366.4 ground 1665.8 vx 2866.6 vy -120.2 out false state free hd.kind 0 hd.phase 2 dashT 3 kik.t1 7575
+TRACE t7578 x 80665.5 y 2364.5 ground 1676.3 vx 2950.9 vy -111.2 out false state free hd.kind 0 hd.phase 2 dashT 4 kik.t1 7575
+TRACE t7579 x 80716.0 y 2362.8 ground 1688.4 vx 3035.2 vy -102.4 out false state free hd.kind 0 hd.phase 2 dashT 5 kik.t1 7575
+TRACE t7580 x 80768.0 y 2361.2 ground 1701.4 vx 3119.5 vy -94.0 out false state free hd.kind 0 hd.phase 2 dashT 6 kik.t1 7575
+TRACE t7581 x 80821.4 y 2359.8 ground 1702.6 vx 3203.8 vy -85.8 out false state free hd.kind 0 hd.phase 2 dashT 7 kik.t1 7575
+TRACE t7582 x 80865.0 y 2358.6 ground 1704.5 vx 2614.7 vy -69.9 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7582 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TFX t7582 cue kind horde_blow actor 1 victim -1 x 0 y 0 text start outcome 
+TRACE t7583 x 80898.5 y 2357.7 ground 1708.4 vx 2007.6 vy -53.5 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7584 x 80921.8 y 2357.1 ground 1712.1 vx 1400.5 vy -37.1 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7585 x 80940.6 y 2356.6 ground 1715.0 vx 1124.6 vy -29.8 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7585 cue kind stick_refused actor 1 victim -1 x 0 y 0 text up outcome 
+TRACE t7586 x 80957.2 y 2356.2 ground 1717.7 vx 998.6 vy -26.4 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7587 x 80972.0 y 2355.8 ground 1719.9 vx 886.7 vy -23.5 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7588 x 80985.1 y 2355.4 ground 1721.9 vx 787.3 vy -20.8 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7589 x 80996.8 y 2355.1 ground 1723.7 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7589 kick kind  actor 2 victim -1 x 81311 y 2349 text  outcome 
+TRACE t7590 x 81010.3 y 2354.8 ground 1725.8 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7591 x 81021.2 y 2356.7 ground 1727.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7592 x 81029.2 y 2358.5 ground 1728.8 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7592 cue kind horde_arrive actor 3 victim -1 x 0 y 0 text fodder outcome 
+TRACE t7593 x 81035.7 y 2360.4 ground 1729.8 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7594 x 81041.1 y 2362.2 ground 1730.7 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7595 x 81046.0 y 2364.1 ground 1731.4 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7596 x 81050.6 y 2366.0 ground 1732.1 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7597 x 81054.9 y 2367.8 ground 1732.8 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7598 x 81059.3 y 2369.9 ground 1733.4 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7598 kick kind  actor 2 victim -1 x 81161 y 2393 text  outcome 
+TRACE t7599 x 81063.6 y 2372.3 ground 1734.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7600 x 81067.9 y 2374.8 ground 1734.7 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7601 x 81078.1 y 2377.4 ground 1736.2 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7602 x 81095.2 y 2380.0 ground 1738.5 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7603 x 81119.3 y 2382.6 ground 1741.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7604 x 81151.1 y 2385.1 ground 1745.1 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7605 x 81191.3 y 2387.7 ground 1749.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7606 x 81241.5 y 2390.3 ground 1752.2 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7606 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7607 x 81304.9 y 2392.8 ground 1755.9 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7608 x 81348.4 y 2394.1 ground 1758.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7608 kick kind  actor 3 victim -1 x 81068 y 2395 text  outcome 
+TFX t7608 cue kind horde_blow actor 1 victim -1 x 0 y 0 text start outcome 
+TRACE t7609 x 81391.9 y 2395.4 ground 1760.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7610 x 81391.9 y 2395.4 ground 1760.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7610 cue kind horde_fall actor 2 victim -1 x 0 y 0 text dropped outcome 
+TRACE t7611 x 81391.9 y 2395.4 ground 1760.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7612 x 81391.9 y 2395.4 ground 1760.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7612 cue kind horde_blow actor 1 victim -1 x 0 y 0 text start outcome 
+TFX t7612 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TFX t7612 cue kind horde_arrive actor 2 victim -1 x 0 y 0 text fodder outcome 
+TFX t7612 cue kind horde_arrive actor 4 victim -1 x 0 y 0 text fodder outcome 
+TRACE t7613 x 81391.9 y 2395.4 ground 1760.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7614 x 81391.9 y 2395.4 ground 1760.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7615 x 81391.9 y 2395.4 ground 1760.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7616 x 81391.9 y 2395.4 ground 1760.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7617 x 81391.9 y 2395.4 ground 1760.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7618 x 81391.9 y 2395.4 ground 1760.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7619 x 81391.9 y 2395.4 ground 1760.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7620 x 81381.6 y 2363.6 ground 1759.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7620 kick kind  actor 3 victim -1 x 81303 y 2302 text  outcome 
+TRACE t7621 x 81371.3 y 2332.9 ground 1759.1 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7621 cue kind horde_blow actor 1 victim -1 x 0 y 0 text whiff outcome 
+TRACE t7622 x 81361.0 y 2299.9 ground 1758.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7622 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TFX t7622 cue kind press_refused actor 1 victim -1 x 0 y 0 text  outcome 
+TRACE t7623 x 81361.0 y 2299.9 ground 1758.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7624 x 81361.0 y 2299.9 ground 1758.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7625 x 81361.0 y 2299.9 ground 1758.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7626 x 81361.0 y 2299.9 ground 1758.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7627 x 81361.0 y 2299.9 ground 1758.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7627 cue kind horde_blow actor 1 victim -1 x 0 y 0 text start outcome 
+TRACE t7628 x 81361.0 y 2299.9 ground 1758.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7628 kick kind  actor 2 victim -1 x 81061 y 2300 text  outcome 
+TFX t7628 kick kind  actor 4 victim -1 x 81661 y 2300 text  outcome 
+TRACE t7629 x 81361.0 y 2299.9 ground 1758.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7630 x 81361.0 y 2299.9 ground 1758.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7631 x 81361.0 y 2299.9 ground 1758.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7632 x 81361.0 y 2299.9 ground 1758.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7633 x 81361.0 y 2299.9 ground 1758.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7634 x 81361.0 y 2299.9 ground 1758.6 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7635 x 81348.6 y 2289.3 ground 1758.0 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7635 cue kind horde_wind actor 3 victim -1 x 0 y 0 text p2 outcome 
+TFX t7635 kick kind  actor 3 victim -1 x 81266 y 2268 text  outcome 
+TFX t7635 cue kind chase_ready actor 0 victim -1 x 0 y 0 text  outcome 
+TFX t7635 launch kind  actor 3 victim -1 x 0 y 0 text  outcome 
+TFX t7635 cue kind horde_fall actor 3 victim -1 x 0 y 0 text launched outcome 
+TFX t7635 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7636 x 81336.1 y 2278.8 ground 1757.4 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7636 cue kind horde_blow actor 1 victim -1 x 0 y 0 text whiff outcome 
+TRACE t7637 x 81336.1 y 2278.8 ground 1757.4 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7638 x 81336.1 y 2278.8 ground 1757.4 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7639 x 81336.1 y 2278.8 ground 1757.4 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7640 x 81336.1 y 2278.8 ground 1757.4 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7641 x 81336.1 y 2278.8 ground 1757.4 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7642 x 81336.1 y 2278.8 ground 1757.4 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7642 cue kind horde_blow actor 1 victim -1 x 0 y 0 text start outcome 
+TFX t7642 kick kind  actor 4 victim -1 x 81337 y 2423 text  outcome 
+TRACE t7643 x 81336.1 y 2278.8 ground 1757.4 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7644 x 81336.1 y 2278.8 ground 1757.4 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7644 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7645 x 81336.1 y 2278.8 ground 1757.4 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7646 x 81336.1 y 2278.8 ground 1757.4 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7646 cue kind horde_leave actor 1 victim -1 x 0 y 0 text  outcome 
+TFX t7646 cue kind horde_lone actor -1 victim -1 x 0 y 0 text 16 outcome 
+TFX t7646 cue kind horde_fall actor 2 victim -1 x 0 y 0 text dropped outcome 
+TRACE t7647 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7648 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7648 cue kind horde_arrive actor 2 victim -1 x 0 y 0 text fodder outcome 
+TRACE t7649 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7650 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7651 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7652 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7653 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7654 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7655 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7656 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7657 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7657 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TFX t7657 cue kind horde_wind actor 4 victim -1 x 0 y 0 text p1 outcome 
+TRACE t7658 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7658 kick kind  actor 4 victim -1 x 81708 y 2173 text  outcome 
+TRACE t7659 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7660 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7661 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7662 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7662 cue kind horde_blow actor 0 victim -1 x 0 y 0 text off outcome 
+TRACE t7663 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7664 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7664 kick kind  actor 2 victim -1 x 81182 y 2148 text  outcome 
+TRACE t7665 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7666 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7667 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7668 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7669 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7670 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7671 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7671 cue kind horde_pack actor 0 victim -1 x 0 y 0 text guarded outcome 
+TRACE t7672 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7673 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7674 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7675 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7676 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7676 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7677 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7678 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7678 kick kind  actor 2 victim -1 x 81519 y 2020 text  outcome 
+TRACE t7679 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7680 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7681 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7682 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7683 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7684 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7685 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7686 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7686 land kind tumble actor 3 victim -1 x 80237 y 1652 text  outcome 
+TRACE t7687 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7688 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7689 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7690 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7691 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7691 cue kind horde_fall actor 3 victim -1 x 0 y 0 text sent outcome 
+TRACE t7692 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7693 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7693 cue kind horde_wind actor 2 victim -1 x 0 y 0 text p1 outcome 
+TFX t7693 kick kind  actor 2 victim -1 x 81301 y 2031 text  outcome 
+TFX t7693 cue kind horde_arrive actor 3 victim -1 x 0 y 0 text fodder outcome 
+TRACE t7694 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7695 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7696 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7696 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7697 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7698 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7699 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7699 cue kind horde_wind actor 4 victim -1 x 0 y 0 text p1 outcome 
+TFX t7699 kick kind  actor 4 victim -1 x 81375 y 2165 text  outcome 
+TRACE t7700 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7701 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7701 kick kind  actor 2 victim -1 x 81537 y 2144 text  outcome 
+TRACE t7702 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7703 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7704 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7704 cue kind horde_blow actor 0 victim -1 x 0 y 0 text off outcome 
+TRACE t7705 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7705 kick kind  actor 2 victim -1 x 81411 y 2153 text  outcome 
+TRACE t7706 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7706 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7707 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7707 cue kind horde_pack actor 0 victim -1 x 0 y 0 text hit outcome 
+TRACE t7708 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7708 kick kind  actor 3 victim -1 x 81815 y 2127 text  outcome 
+TRACE t7709 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7709 kick kind  actor 4 victim -1 x 81509 y 2026 text  outcome 
+TRACE t7710 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7711 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7712 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7713 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7714 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7715 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7715 cue kind horde_pack actor 0 victim -1 x 0 y 0 text hit outcome 
+TRACE t7716 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7717 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7718 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7719 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7720 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7721 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7721 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7722 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7722 kick kind  actor 3 victim -1 x 81490 y 2265 text  outcome 
+TRACE t7723 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7723 cue kind horde_fall actor 4 victim -1 x 0 y 0 text dropped outcome 
+TRACE t7724 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7725 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7725 cue kind horde_arrive actor 4 victim -1 x 0 y 0 text bruiser outcome 
+TRACE t7726 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7727 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7728 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7729 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7730 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7731 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7732 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7732 kick kind  actor 2 victim -1 x 81731 y 2098 text  outcome 
+TRACE t7733 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7733 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7734 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7735 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7735 kick kind  actor 3 victim -1 x 81725 y 2267 text  outcome 
+TRACE t7736 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7737 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7738 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7739 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7739 kick kind  actor 3 victim -1 x 81688 y 2199 text  outcome 
+TRACE t7740 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7740 kick kind  actor 4 victim -1 x 81232 y 2131 text  outcome 
+TRACE t7741 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7741 kick kind  actor 3 victim -1 x 81688 y 2259 text  outcome 
+TRACE t7742 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7743 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7743 kick kind  actor 3 victim -1 x 81688 y 2199 text  outcome 
+TRACE t7744 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7745 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7746 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7747 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7747 cue kind chase_ready actor 0 victim -1 x 0 y 0 text  outcome 
+TFX t7747 launch kind  actor 2 victim -1 x 0 y 0 text  outcome 
+TFX t7747 cue kind horde_fall actor 2 victim -1 x 0 y 0 text launched outcome 
+TFX t7747 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7748 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7749 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7750 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7751 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7752 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7752 kick kind  actor 3 victim -1 x 81797 y 2302 text  outcome 
+TRACE t7753 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7753 kick kind  actor 4 victim -1 x 81487 y 2046 text  outcome 
+TRACE t7754 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7755 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7756 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7757 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7758 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7758 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7759 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7760 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7761 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7762 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7763 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7764 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7765 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7766 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7766 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7767 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7768 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7769 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7770 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7770 kick kind  actor 3 victim -1 x 81374 y 1881 text  outcome 
+TFX t7770 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7771 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7772 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7773 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7774 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7775 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7776 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7777 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7778 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7779 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7780 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7781 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7782 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7782 kick kind  actor 3 victim -1 x 81566 y 1904 text  outcome 
+TFX t7782 kick kind  actor 4 victim -1 x 81314 y 1932 text  outcome 
+TFX t7782 cue kind horde_fall actor 4 victim -1 x 0 y 0 text sent outcome 
+TFX t7782 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7783 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7784 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7784 cue kind horde_wind actor 3 victim -1 x 0 y 0 text p1 outcome 
+TRACE t7785 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7786 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7787 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7787 cue kind horde_fall actor 4 victim -1 x 0 y 0 text sent outcome 
+TRACE t7788 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7789 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7789 cue kind horde_arrive actor 4 victim -1 x 0 y 0 text fodder outcome 
+TFX t7789 cue kind horde_blow actor 0 victim -1 x 0 y 0 text off outcome 
+TRACE t7790 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7791 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7792 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7793 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7794 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7795 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7796 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7797 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7798 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7798 cue kind horde_pack actor 3 victim -1 x 0 y 0 text miss outcome 
+TRACE t7799 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7800 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7801 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7802 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7803 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7803 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7804 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7804 kick kind  actor 4 victim -1 x 81558 y 1925 text  outcome 
+TRACE t7805 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7806 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7807 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7808 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7809 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7810 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7811 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7812 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7812 cue kind horde_fall actor 3 victim -1 x 0 y 0 text dropped outcome 
+TFX t7812 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7813 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7814 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7814 cue kind horde_arrive actor 3 victim -1 x 0 y 0 text speedster outcome 
+TRACE t7815 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7816 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7817 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7818 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7819 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7820 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7821 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7822 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7823 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7824 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7824 cue kind horde_fall actor 4 victim -1 x 0 y 0 text sent outcome 
+TFX t7824 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7825 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7826 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7827 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7828 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7829 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7829 kick kind  actor 3 victim -1 x 81190 y 2013 text  outcome 
+TFX t7829 cue kind horde_fall actor 4 victim -1 x 0 y 0 text sent outcome 
+TRACE t7830 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7831 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7831 cue kind horde_arrive actor 4 victim -1 x 0 y 0 text fodder outcome 
+TRACE t7832 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7833 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7834 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7835 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7836 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7837 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7838 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7839 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7840 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7841 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7842 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7843 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7843 kick kind  actor 3 victim -1 x 80785 y 1791 text  outcome 
+TRACE t7844 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7845 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7846 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7846 kick kind  actor 4 victim -1 x 80470 y 1838 text  outcome 
+TRACE t7847 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7848 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7849 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7850 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7850 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7851 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7852 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7853 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7854 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7855 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7856 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7856 kick kind  actor 4 victim -1 x 80631 y 1837 text  outcome 
+TRACE t7857 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7858 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7859 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7860 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7861 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7862 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7863 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7863 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7864 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7865 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7866 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7867 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7868 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7869 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7870 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7871 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7871 kick kind  actor 4 victim -1 x 80307 y 1768 text  outcome 
+TRACE t7872 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7873 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7874 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7875 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7875 cue kind horde_wind actor 4 victim -1 x 0 y 0 text p1 outcome 
+TRACE t7876 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7877 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7878 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7879 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7879 cue kind horde_wind actor 3 victim -1 x 0 y 0 text p1 outcome 
+TFX t7879 kick kind  actor 3 victim -1 x 80528 y 1629 text  outcome 
+TRACE t7880 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7881 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7881 land kind tumble actor 2 victim -1 x 78662 y 1436 text  outcome 
+TFX t7881 cue kind press_refused actor 0 victim -1 x 0 y 0 text  outcome 
+TRACE t7882 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7883 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7884 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7884 kick kind  actor 4 victim -1 x 80554 y 1640 text  outcome 
+TRACE t7885 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7886 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7887 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7887 kick kind  actor 3 victim -1 x 80273 y 1635 text  outcome 
+TRACE t7888 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7889 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7890 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7891 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7891 kick kind  actor 4 victim -1 x 80384 y 1632 text  outcome 
+TRACE t7892 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7893 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7893 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7894 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7895 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7895 cue kind horde_fall actor 3 victim -1 x 0 y 0 text dropped outcome 
+TFX t7895 cue kind horde_pack actor 0 victim -1 x 0 y 0 text hit outcome 
+TRACE t7896 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7897 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7897 cue kind horde_arrive actor 3 victim -1 x 0 y 0 text bruiser outcome 
+TRACE t7898 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7899 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7900 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7901 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7902 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7903 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7904 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7904 cue kind horde_fall actor 2 victim -1 x 0 y 0 text sent outcome 
+TRACE t7905 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7906 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7906 cue kind horde_arrive actor 2 victim -1 x 0 y 0 text fodder outcome 
+TRACE t7907 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7908 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7909 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7910 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7911 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7912 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7912 kick kind  actor 3 victim -1 x 80770 y 1701 text  outcome 
+TRACE t7913 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7914 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7915 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7916 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7917 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7918 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7918 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7919 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7920 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7920 cue kind horde_wind actor 4 victim -1 x 0 y 0 text p1 outcome 
+TFX t7920 kick kind  actor 4 victim -1 x 80707 y 1685 text  outcome 
+TRACE t7921 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7921 kick kind  actor 2 victim -1 x 80170 y 1682 text  outcome 
+TRACE t7922 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7923 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7924 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7925 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7926 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7927 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7928 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7929 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7929 kick kind  actor 4 victim -1 x 80383 y 1638 text  outcome 
+TRACE t7930 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7930 kick kind  actor 2 victim -1 x 80412 y 1604 text  outcome 
+TRACE t7931 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7931 cue kind horde_blow actor 0 victim -1 x 0 y 0 text off outcome 
+TRACE t7932 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7932 kick kind  actor 3 victim -1 x 80239 y 1759 text  outcome 
+TRACE t7933 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7934 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7934 cue kind horde_pack actor 4 victim -1 x 0 y 0 text miss outcome 
+TRACE t7935 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7936 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7937 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7937 kick kind  actor 3 victim -1 x 80206 y 1883 text  outcome 
+TRACE t7938 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7939 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7939 kick kind  actor 2 victim -1 x 80213 y 1679 text  outcome 
+TFX t7939 kick kind  actor 3 victim -1 x 80206 y 1831 text  outcome 
+TRACE t7940 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7941 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7942 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7943 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7944 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7945 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7946 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7947 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7948 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7948 kick kind  actor 2 victim -1 x 80174 y 1682 text  outcome 
+TRACE t7949 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7949 kick kind  actor 3 victim -1 x 80304 y 1864 text  outcome 
+TRACE t7950 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7951 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7952 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7952 kick kind  actor 3 victim -1 x 80243 y 1866 text  outcome 
+TRACE t7953 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7953 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7954 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7955 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7956 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7957 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7957 kick kind  actor 2 victim -1 x 80133 y 1669 text  outcome 
+TRACE t7958 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7959 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7959 kick kind  actor 4 victim -1 x 80492 y 1674 text  outcome 
+TRACE t7960 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7961 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7961 kick kind  actor 2 victim -1 x 80133 y 1669 text  outcome 
+TRACE t7962 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7962 kick kind  actor 3 victim -1 x 80374 y 1875 text  outcome 
+TFX t7962 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7963 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7964 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7965 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7966 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7967 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7968 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7968 kick kind  actor 2 victim -1 x 80093 y 1893 text  outcome 
+TFX t7968 kick kind  actor 4 victim -1 x 80601 y 1720 text  outcome 
+TRACE t7969 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7970 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7971 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7971 kick kind  actor 2 victim -1 x 80093 y 1808 text  outcome 
+TRACE t7972 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7973 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7974 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7974 kick kind  actor 2 victim -1 x 80093 y 1893 text  outcome 
+TRACE t7975 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7976 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7976 kick kind  actor 2 victim -1 x 80093 y 1833 text  outcome 
+TRACE t7977 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7978 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7979 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7979 kick kind  actor 2 victim -1 x 80093 y 1918 text  outcome 
+TRACE t7980 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7981 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7981 kick kind  actor 2 victim -1 x 80093 y 1858 text  outcome 
+TFX t7981 kick kind  actor 4 victim -1 x 80366 y 1770 text  outcome 
+TRACE t7982 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7983 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7983 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7984 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7984 kick kind  actor 2 victim -1 x 80093 y 1943 text  outcome 
+TRACE t7985 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7985 kick kind  actor 4 victim -1 x 80403 y 1706 text  outcome 
+TFX t7985 cue kind horde_fall actor 3 victim -1 x 0 y 0 text dropped outcome 
+TRACE t7986 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7986 kick kind  actor 2 victim -1 x 80093 y 1883 text  outcome 
+TRACE t7987 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7987 kick kind  actor 4 victim -1 x 80403 y 1766 text  outcome 
+TFX t7987 cue kind horde_arrive actor 3 victim -1 x 0 y 0 text fodder outcome 
+TRACE t7988 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7988 kick kind  actor 2 victim -1 x 80093 y 1943 text  outcome 
+TRACE t7989 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7990 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7990 kick kind  actor 2 victim -1 x 80093 y 1883 text  outcome 
+TRACE t7991 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7992 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7992 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t7993 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7993 kick kind  actor 2 victim -1 x 80093 y 1968 text  outcome 
+TRACE t7994 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7995 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7995 kick kind  actor 2 victim -1 x 80093 y 1908 text  outcome 
+TRACE t7996 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7997 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t7997 kick kind  actor 2 victim -1 x 80093 y 1968 text  outcome 
+TFX t7997 kick kind  actor 4 victim -1 x 80291 y 1739 text  outcome 
+TRACE t7998 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t7999 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8000 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8001 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8002 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8002 kick kind  actor 3 victim -1 x 80616 y 1884 text  outcome 
+TRACE t8003 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8004 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8005 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8005 cue kind horde_fall actor 4 victim -1 x 0 y 0 text sent outcome 
+TFX t8005 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t8006 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8006 kick kind  actor 2 victim -1 x 80202 y 1961 text  outcome 
+TRACE t8007 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8008 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8008 cue kind horde_wind actor 2 victim -1 x 0 y 0 text p1 outcome 
+TRACE t8009 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8010 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8010 cue kind horde_fall actor 4 victim -1 x 0 y 0 text sent outcome 
+TRACE t8011 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8011 kick kind  actor 3 victim -1 x 80540 y 1711 text  outcome 
+TRACE t8012 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8012 cue kind horde_arrive actor 4 victim -1 x 0 y 0 text fodder outcome 
+TRACE t8013 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8014 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8015 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8015 cue kind horde_fall actor 3 victim -1 x 0 y 0 text dropped outcome 
+TFX t8015 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t8016 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8017 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8017 cue kind horde_arrive actor 3 victim -1 x 0 y 0 text bruiser outcome 
+TRACE t8018 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8019 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8020 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8021 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8022 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8023 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8024 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8024 cue kind horde_fall actor 2 victim -1 x 0 y 0 text dropped outcome 
+TRACE t8025 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8026 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8026 cue kind horde_arrive actor 2 victim -1 x 0 y 0 text speedster outcome 
+TRACE t8027 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8027 kick kind  actor 4 victim -1 x 80947 y 1761 text  outcome 
+TRACE t8028 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8028 cue kind horde_blow actor 0 victim -1 x 0 y 0 text start outcome 
+TRACE t8029 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8029 cue kind blast_windup actor 0 victim -1 x 0 y 0 text  outcome 
+TRACE t8030 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8031 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8032 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8032 kick kind  actor 3 victim -1 x 80347 y 1761 text  outcome 
+TRACE t8033 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8034 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8035 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8036 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TRACE t8037 x 81336.1 y 30000.0 ground 1757.4 vx 0.0 vy 0.0 out true state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8037 cue kind horde_join actor 1 victim -1 x 0 y 0 text back outcome 
+TRACE t8038 x 83612.1 y 1694.8 ground 2344.3 vx 0.0 vy 0.0 out false state free hd.kind 0 hd.phase 2 dashT 0 kik.t1 7575
+TFX t8038 kick kind  actor 1 victim -1 x 83612 y 1695 text  outcome 
+TFX t8038 cue kind horde_fall actor 4 victim -1 x 0 y 0 text dropped outcome 
+JUMP t8038 slot 1 from (83612, 1695) to (83567, 2334), 641 units
+BEFORE name=RIVAL role=villain col=#a52a2a aura=#9a80d8 hair=#181818 care=0.0 dmgMul=1.02 spd=0.95 maxhp=1600.0 sigName=RIVAL.SIG hp=1585.0 x=83612.0996905201 y=1694.81251781059 vx=0.0 vy=0.0 face=1.0 ki=100.0 power=8.75895925913149 tier=1.0 stance=0.0 state=free stateT=0.0 hidden=false hideT=0.0 hiddenFor=0.0 menace=0.0 anguish=0.0 hasAnguish=false hasMenace=true menaceSeen=0.0 menaceQuiet=1849 wear=[0, 0, 0, 0] stage=[0, 0, 0, 0] brink=false stunTicks=0 rally=second_wind rallied=0 rallies=0 rallyCool=0 breathWear=0 id=RIVAL limbBreaks=0 lastStandUsed=false lastStandLeft=0 brinkSetups=0 brinkOpen=false brinkEx=-1 flightHits=0 interior=<null> act={v2=true queue=[] guardSince=-1 dodgeTick=6088 dodgeCool=0 burstCool=0 mode=0 assist=0 formReady=false burstFired=false flow=0 breakIn=-1 dirI=[0, 0, 0, 0, -1, 0, -100000, 0, -100000, -1, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -100000, 0, 0, 0, 0, 0, 0, 0, -100000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, } style={cur=[58, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] buckets=[23, 0, 0, 0, 0, 0, 0, 22, 0, 0, 0, 60, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 60, 0, 0, 0, 0, 0, 0, bi=37 filled=37 win=[2129, 42, 12, 0, 0, 0, 0, 87, 0, 3, 0] total=[2129, 42, 12, 0, 0, 0, 0, 87, 0, 3, 0] label=-1 leaveT=0 enterT=[0, 18, 0, 0, 0, 0] leftAt=[-100000, -100000, -100000, -100000, -100000, -100000] shiftAt=-100000 runKind=-1 runLen=0 runMax=0 sigLanded=0} kik={boost=0.0 t=0 turn=0 off=0 t1=7575 t2=6211 no=false} hd={kind=0 phase=2 t=0 worth=0.0 at=0 w=1 buf=0 ready=0 ln=-1 due=7650 dg=6088 dgOk=1 was=1 taken=5 downs=0 worn=0} wel=<null> brk={n=0 t=0 v0=0.0 at=0 no=false on=false marks=0 told=false} fle=<null> form=<null> flt=<null> rics=0 dashT=0 slipT=0 slipV=2891.62402441969 ricN=0 fd=<null> wd={wearPerDamage=260.0 brinkRegion=[false, true, false, false] spill=[true, false, true, true] cripRegions=[2, 3] cripBlows=["heavy", "beam", "guard_break", "chain"] cripBase=0.04 cripTierAhead=0.03 cripLateAct=3 cripLateBonus=0.03 cripDefensive=-0.03 cripMax=1 lastStandTicks=1200 cripSurgePower=10.0 cripLegWeight=0.8 armsBrokenLightMul=1.15 armsBrokenMediumMul=1.0 guardArms=0.7 guardLegs=0.3 blockArmShare=0.5 blockArmCap=180000 shotArmShare=0.5 shotArmCap=180000 legsBrokenGuardScale=0.8 act1Damping=1.0 overtimeStart=360.0 overtimePerMin=0.4 overtimeCap=3.0 stageAt=[180000, 360000, 540000] fadeOut=25 fadeBreath=60 breathAfter=4.0 fadeHidden=300 hiddenFloor=354000 focusWear=30.0 family={ "light": [12.0, 4.0, 8.0, 8.0], "medium": [8.0, 8.0, 7.0, 9.0], "heavy": [1.0, 3.0, 1.0, 3.0], "guard": [0.0, 0.0, 1.0, 0.0], "spread": [1.0, 1.0, 1.0, 1.0] } coreKiRegen=0.7 legsSpeed=0.85 legsLockBreak=2.0 staggerTicks=12 dazeTicks=24 armsGuardMul=0.55 armsBrokenMul=0.8 headParryNarrow=0.2 headDefence=0.08 legsSlip=0.1 rallyWear=534000 rallyCool=900 profile=plain} md={menaceRegen=0.0 menaceRegenCap=1.0 menaceDmgCap=0.0 menaceBeam=0.0 menaceDecay=0.4 menaceDelay=240 anguishRegen=0.0 anguishRegenCap=-1.0 anguishDecay=0.0 menaceDestroyed=0.0 worldPower=0.0 menaceCrater=0.0 menaceCraterBh=3.0 menaceEmptied=[0.0, 0.0, 0.0] menaceBreak=0.0 menaceBrink=0.0 anguishNear=3000.0 anguishDestroyedOther=0.0 anguishDestroyedSelf=0.0 anguishEmptied=0.0 anguishFailed=0.0 composureBelow=0.0 composureBonus=0.0 comeback=0.5} ld={fill=0.05 charge=2.0 taken=0.006 dealt=0.0037 stepKinds=["pausing", "pausing", "pausing"] thresholds=[35.0, 65.0, 100.0] manualTierUp=true speed=0.1 damage=0.09 launch=0.16 areaR=130.0 areaRPerTier=60.0 areaDmg=90.0 areaDmgPerTier=100.0 reachStructure=[1.0, 1.0, 1.6, 1.8] reachRingCap=-1.0 beamStructure=[0.25, 0.5, 1.0, 1.5] beamLevelCapShare=[0.01, 0.03, 0.08, 0.2] beamOvershoot=[600.0, 1200.0, 2400.0, 4000.0]} finisher=rival sigCooldown=120.0 sigReadyT=0.0 ambush=false rush=<null> rot=0.0 spin=0.0 bounces=0.0 launchBy=<null> lastAtkT=127.383333333327 hurtT=115.249999999995 keys=p2 out=false ai=<null> beamCharge=<null> wet=false wetT=0 launchT=1.0 slide=0.0 slideX0=0.0 slideD=0.0 slideE=0.0 slideDmg=0.0 slideAcc=0.0 aimB=-1 wallZ=0 aimX0=0.0 aimZ0=0.0 aimZ1=0.0 aimD=1.0 chainEvt=0.0 z=0.0 zT=0.0 vz=0.0 vzX=0.0 zWay=false splashed=[] launchSpecial=false boon= launchPower=1.0 jContacts=0 jT=0 jV0=0.0 tumbleT=-1 dropT=0 heldMx=0.0 heldMy=0.0 contactT=0 launchN=0 jLips=0 embedT=0 embedCool=-1000000000.0 ctrlT=-1 skateV=0.0 skateDir=1.0 skateTv=1.0 slideFeet=false hopped=false slideEvt=0.0 lastSeen=<null> ambushUntil=0.0 input={mx=0.0 my=0.0 guard=false guardPress=false dodge=false sprint=false power=false powerPress=false powerTap=false mode=-1 light=false heavy=false sig=false upgrade=0 special=0 context=false transform=false lightHeld=false heavyHeld=false escape=false waited=0 stanceMask=0 contextHeld=false sigHeld=false rsHeld=false rsStart=false rsRelease=false rsCancel=false rsDir=0 rsLevel=0 rsMask=0 rsAim=0 rsLag=0 brace=false braceDir=0 dodgeHeld=false dash=false charge=false stance=-1.0} dPrev=<null> canHide=false lockBackT=-99.0 exT=0.0 breathT=115.249999999995
+GROUND before x 83612.1: 2344.3; after x 83567.1: 2334.3; at the midpoint: 2338.5
+AFTER  name=RIVAL role=villain col=#a52a2a aura=#9a80d8 hair=#181818 care=0.0 dmgMul=1.02 spd=0.95 maxhp=1600.0 sigName=RIVAL.SIG hp=1585.0 x=83567.1129807997 y=2334.30874537261 vx=-2699.20258322031 vy=964.650017058901 face=-1.0 ki=100.0 power=8.75979259246482 tier=1.0 stance=0.0 state=free stateT=0.0 hidden=false hideT=0.0 hiddenFor=0.0 menace=0.0 anguish=0.0 hasAnguish=false hasMenace=true menaceSeen=0.0 menaceQuiet=1850 wear=[0, 0, 0, 0] stage=[0, 0, 0, 0] brink=false stunTicks=0 rally=second_wind rallied=0 rallies=0 rallyCool=0 breathWear=0 id=RIVAL limbBreaks=0 lastStandUsed=false lastStandLeft=0 brinkSetups=0 brinkOpen=false brinkEx=-1 flightHits=0 interior=<null> act={v2=true queue=[] guardSince=-1 dodgeTick=6088 dodgeCool=0 burstCool=0 mode=0 assist=0 formReady=false burstFired=false flow=0 breakIn=-1 dirI=[0, 0, 0, 0, -1, 0, -100000, 0, -100000, -1, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -100000, 3, 0, 0, 0, 0, 0, 0, -100000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, } style={cur=[59, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0] buckets=[23, 0, 0, 0, 0, 0, 0, 22, 0, 0, 0, 60, 0, 0, 0, 0, 0, 0, 15, 0, 0, 0, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 60, 0, 0, 0, 0, 0, 0, bi=37 filled=37 win=[2129, 42, 12, 0, 0, 0, 0, 87, 0, 3, 0] total=[2129, 42, 12, 0, 0, 0, 0, 87, 0, 3, 0] label=-1 leaveT=0 enterT=[0, 18, 0, 0, 0, 0] leftAt=[-100000, -100000, -100000, -100000, -100000, -100000] shiftAt=-100000 runKind=-1 runLen=0 runMax=0 sigLanded=0} kik={boost=3.4414557619598 t=2 turn=0 off=0 t1=8039 t2=7575 no=false} hd={kind=0 phase=2 t=0 worth=0.0 at=0 w=1 buf=0 ready=0 ln=-1 due=7650 dg=6088 dgOk=1 was=1 taken=5 downs=0 worn=0} wel=<null> brk={n=0 t=0 v0=0.0 at=0 no=false on=false marks=0 told=false} fle=<null> form=<null> flt=<null> rics=0 dashT=1 slipT=0 slipV=2891.62402441969 ricN=0 fd=<null> wd={wearPerDamage=260.0 brinkRegion=[false, true, false, false] spill=[true, false, true, true] cripRegions=[2, 3] cripBlows=["heavy", "beam", "guard_break", "chain"] cripBase=0.04 cripTierAhead=0.03 cripLateAct=3 cripLateBonus=0.03 cripDefensive=-0.03 cripMax=1 lastStandTicks=1200 cripSurgePower=10.0 cripLegWeight=0.8 armsBrokenLightMul=1.15 armsBrokenMediumMul=1.0 guardArms=0.7 guardLegs=0.3 blockArmShare=0.5 blockArmCap=180000 shotArmShare=0.5 shotArmCap=180000 legsBrokenGuardScale=0.8 act1Damping=1.0 overtimeStart=360.0 overtimePerMin=0.4 overtimeCap=3.0 stageAt=[180000, 360000, 540000] fadeOut=25 fadeBreath=60 breathAfter=4.0 fadeHidden=300 hiddenFloor=354000 focusWear=30.0 family={ "light": [12.0, 4.0, 8.0, 8.0], "medium": [8.0, 8.0, 7.0, 9.0], "heavy": [1.0, 3.0, 1.0, 3.0], "guard": [0.0, 0.0, 1.0, 0.0], "spread": [1.0, 1.0, 1.0, 1.0] } coreKiRegen=0.7 legsSpeed=0.85 legsLockBreak=2.0 staggerTicks=12 dazeTicks=24 armsGuardMul=0.55 armsBrokenMul=0.8 headParryNarrow=0.2 headDefence=0.08 legsSlip=0.1 rallyWear=534000 rallyCool=900 profile=plain} md={menaceRegen=0.0 menaceRegenCap=1.0 menaceDmgCap=0.0 menaceBeam=0.0 menaceDecay=0.4 menaceDelay=240 anguishRegen=0.0 anguishRegenCap=-1.0 anguishDecay=0.0 menaceDestroyed=0.0 worldPower=0.0 menaceCrater=0.0 menaceCraterBh=3.0 menaceEmptied=[0.0, 0.0, 0.0] menaceBreak=0.0 menaceBrink=0.0 anguishNear=3000.0 anguishDestroyedOther=0.0 anguishDestroyedSelf=0.0 anguishEmptied=0.0 anguishFailed=0.0 composureBelow=0.0 composureBonus=0.0 comeback=0.5} ld={fill=0.05 charge=2.0 taken=0.006 dealt=0.0037 stepKinds=["pausing", "pausing", "pausing"] thresholds=[35.0, 65.0, 100.0] manualTierUp=true speed=0.1 damage=0.09 launch=0.16 areaR=130.0 areaRPerTier=60.0 areaDmg=90.0 areaDmgPerTier=100.0 reachStructure=[1.0, 1.0, 1.6, 1.8] reachRingCap=-1.0 beamStructure=[0.25, 0.5, 1.0, 1.5] beamLevelCapShare=[0.01, 0.03, 0.08, 0.2] beamOvershoot=[600.0, 1200.0, 2400.0, 4000.0]} finisher=rival sigCooldown=120.0 sigReadyT=0.0 ambush=false rush=<null> rot=0.0 spin=0.0 bounces=0.0 launchBy=<null> lastAtkT=127.383333333327 hurtT=115.249999999995 keys=p2 out=false ai=<null> beamCharge=<null> wet=false wetT=0 launchT=1.0 slide=0.0 slideX0=0.0 slideD=0.0 slideE=0.0 slideDmg=0.0 slideAcc=0.0 aimB=-1 wallZ=0 aimX0=0.0 aimZ0=0.0 aimZ1=0.0 aimD=1.0 chainEvt=0.0 z=0.0 zT=0.0 vz=0.0 vzX=0.0 zWay=false splashed=[] launchSpecial=false boon= launchPower=1.0 jContacts=0 jT=0 jV0=0.0 tumbleT=-1 dropT=0 heldMx=-1.0 heldMy=0.42045098062128 contactT=0 launchN=0 jLips=0 embedT=0 embedCool=-1000000000.0 ctrlT=-1 skateV=0.0 skateDir=1.0 skateTv=1.0 slideFeet=false hopped=false slideEvt=0.0 lastSeen=<null> ambushUntil=0.0 input={mx=-1.0 my=0.42045098062128 guard=false guardPress=false dodge=false sprint=false power=false powerPress=false powerTap=false mode=0 light=false heavy=false sig=false upgrade=0 special=0 context=false transform=false lightHeld=false heavyHeld=false escape=false waited=0 stanceMask=0 contextHeld=false sigHeld=false rsHeld=false rsStart=false rsRelease=false rsCancel=false rsDir=0 rsLevel=0 rsMask=0 rsAim=0 rsLag=0 brace=false braceDir=0 dodgeHeld=false dash=true charge=false stance=-1.0} dPrev=<null> canHide=false lockBackT=-99.0 exT=0.0 breathT=115.249999999995
+FX type=kick x=83612.0996905201 y=1694.81251781059 n=0 col= spd=0.0 gr=0.0 life=0.0 r0=0.0 face=0.0 ground=0.0 amount=0.0 text= dur=0.0 k=0.0 dt=0.0 frozen=false r=0.0 rGlass=0.0 dug=0.0 shape= depth=0.0 rim=0.0 energy=0.0 skid=0.0 cause= w=0.0 power=0.0 variant= tick=8039 actor=1.0 attacker=-1.0 victim=-1.0 kind= number=false tier=0.0 onGround=false cover= winner=-1.0 winners=[] loser=-1.0 region= stage=0 owner=-1.0 special=false x1=0.0 pop=0.0 b=-1.0 dest=-1.0 cx=0.0 reason= mode= weight= delay=0.0 rubble=0.0 landmark=false room=0.0 budget=0.0 left=0.0 over=false ratio=0.0 keep=0.0 link=0 ux=0.0 uy=0.0 surface= vn=0.0 vt=0.0 sina=0.0 vx=0.0 vy=0.0 slope=0.0 contacts=0 lips=0 nb=0 z=0.0 z1=0.0 y1=0.0 from=-1.0 to=-1.0 outcome= floor=-1 h=0.0 target=-1.0 chance=0.0 survived=false defStance= template= ambush=false chosen= id=0 version= gather=0.0 stance= angle= event= p=0.0 source= eta=0.0 hold=0.0 run=0 run_to=0 nx=0.0 ny=0.0 punch=false end= t=0.0 stop=0
+FX type=after x=81516.8380526236 y=1862.9929100591 n=0 col=#c6bade spd=0.0 gr=0.0 life=0.16 r0=0.0 face=-1.0 ground=0.0 amount=0.0 text= dur=0.0 k=0.0 dt=0.0 frozen=false r=0.0 rGlass=0.0 dug=0.0 shape= depth=0.0 rim=0.0 energy=0.0 skid=0.0 cause= w=0.0 power=0.0 variant= tick=8039 actor=-1.0 attacker=-1.0 victim=-1.0 kind= number=false tier=0.0 onGround=false cover= winner=-1.0 winners=[] loser=-1.0 region= stage=0 owner=2.0 special=false x1=0.0 pop=0.0 b=-1.0 dest=-1.0 cx=0.0 reason= mode= weight= delay=0.0 rubble=0.0 landmark=false room=0.0 budget=0.0 left=0.0 over=false ratio=0.0 keep=0.0 link=0 ux=0.0 uy=0.0 surface= vn=0.0 vt=0.0 sina=0.0 vx=0.0 vy=0.0 slope=0.0 contacts=0 lips=0 nb=0 z=0.0 z1=0.0 y1=0.0 from=-1.0 to=-1.0 outcome= floor=-1 h=0.0 target=-1.0 chance=0.0 survived=false defStance= template= ambush=false chosen= id=0 version= gather=0.0 stance= angle= event= p=0.0 source= eta=0.0 hold=0.0 run=0 run_to=0 nx=0.0 ny=0.0 punch=false end= t=0.0 stop=0
+FX type=spark x=80428.5438356498 y=1685.1418636533 n=9 col=#fff3c0 spd=600.0 gr=0.0 life=0.0 r0=0.0 face=0.0 ground=0.0 amount=0.0 text= dur=0.0 k=0.0 dt=0.0 frozen=false r=0.0 rGlass=0.0 dug=0.0 shape= depth=0.0 rim=0.0 energy=0.0 skid=0.0 cause= w=0.0 power=0.0 variant= tick=8039 actor=-1.0 attacker=-1.0 victim=-1.0 kind= number=false tier=0.0 onGround=false cover= winner=-1.0 winners=[] loser=-1.0 region= stage=0 owner=-1.0 special=false x1=0.0 pop=0.0 b=-1.0 dest=-1.0 cx=0.0 reason= mode= weight= delay=0.0 rubble=0.0 landmark=false room=0.0 budget=0.0 left=0.0 over=false ratio=0.0 keep=0.0 link=0 ux=0.0 uy=0.0 surface= vn=0.0 vt=0.0 sina=0.0 vx=0.0 vy=0.0 slope=0.0 contacts=0 lips=0 nb=0 z=0.0 z1=0.0 y1=0.0 from=-1.0 to=-1.0 outcome= floor=-1 h=0.0 target=-1.0 chance=0.0 survived=false defStance= template= ambush=false chosen= id=0 version= gather=0.0 stance= angle= event= p=0.0 source= eta=0.0 hold=0.0 run=0 run_to=0 nx=0.0 ny=0.0 punch=false end= t=0.0 stop=0
+FX type=shake x=80428.5438356498 y=0.0 n=0 col= spd=0.0 gr=0.0 life=0.0 r0=0.0 face=0.0 ground=0.0 amount=0.0 text= dur=0.0 k=6.0 dt=0.0 frozen=false r=0.0 rGlass=0.0 dug=0.0 shape= depth=0.0 rim=0.0 energy=0.0 skid=0.0 cause= w=0.0 power=0.0 variant= tick=8039 actor=-1.0 attacker=-1.0 victim=-1.0 kind= number=false tier=0.0 onGround=false cover= winner=-1.0 winners=[] loser=-1.0 region= stage=0 owner=-1.0 special=false x1=0.0 pop=0.0 b=-1.0 dest=-1.0 cx=0.0 reason= mode= weight= delay=0.0 rubble=0.0 landmark=false room=0.0 budget=0.0 left=0.0 over=false ratio=0.0 keep=0.0 link=0 ux=0.0 uy=0.0 surface= vn=0.0 vt=0.0 sina=0.0 vx=0.0 vy=0.0 slope=0.0 contacts=0 lips=0 nb=0 z=0.0 z1=0.0 y1=0.0 from=-1.0 to=-1.0 outcome= floor=-1 h=0.0 target=-1.0 chance=0.0 survived=false defStance= template= ambush=false chosen= id=0 version= gather=0.0 stance= angle= event= p=0.0 source= eta=0.0 hold=0.0 run=0 run_to=0 nx=0.0 ny=0.0 punch=false end= t=0.0 stop=0
+FX type=damage x=80428.5438356498 y=1741.1418636533 n=0 col=#ffffff spd=0.0 gr=0.0 life=0.0 r0=0.0 face=0.0 ground=0.0 amount=29.7024 text= dur=0.0 k=0.0 dt=0.0 frozen=false r=0.0 rGlass=0.0 dug=0.0 shape= depth=0.0 rim=0.0 energy=0.0 skid=0.0 cause= w=0.0 power=0.0 variant= tick=8039 actor=-1.0 attacker=0.0 victim=4.0 kind=light number=true tier=1.0 onGround=false cover= winner=-1.0 winners=[] loser=-1.0 region=core stage=0 owner=-1.0 special=false x1=0.0 pop=0.0 b=-1.0 dest=-1.0 cx=0.0 reason= mode= weight= delay=0.0 rubble=0.0 landmark=false room=0.0 budget=0.0 left=0.0 over=false ratio=0.0 keep=0.0 link=0 ux=0.0 uy=0.0 surface= vn=0.0 vt=0.0 sina=0.0 vx=0.0 vy=0.0 slope=0.0 contacts=0 lips=0 nb=0 z=0.0 z1=0.0 y1=0.0 from=-1.0 to=-1.0 outcome= floor=-1 h=0.0 target=-1.0 chance=0.0 survived=false defStance= template= ambush=false chosen= id=0 version= gather=0.0 stance= angle= event= p=0.0 source= eta=0.0 hold=0.0 run=0 run_to=0 nx=0.0 ny=0.0 punch=false end= t=0.0 stop=0
+FX type=cue x=0.0 y=0.0 n=0 col= spd=0.0 gr=0.0 life=0.0 r0=0.0 face=0.0 ground=0.0 amount=0.0 text=dropped dur=0.0 k=0.0 dt=0.0 frozen=false r=0.0 rGlass=0.0 dug=0.0 shape= depth=0.0 rim=0.0 energy=0.0 skid=0.0 cause= w=0.0 power=0.0 variant= tick=8039 actor=4.0 attacker=-1.0 victim=-1.0 kind=horde_fall number=false tier=0.0 onGround=false cover= winner=-1.0 winners=[] loser=-1.0 region= stage=0 owner=-1.0 special=false x1=0.0 pop=0.0 b=-1.0 dest=-1.0 cx=0.0 reason= mode= weight= delay=0.0 rubble=0.0 landmark=false room=0.0 budget=0.0 left=0.0 over=false ratio=0.0 keep=0.0 link=0 ux=0.0 uy=0.0 surface= vn=0.0 vt=0.0 sina=0.0 vx=0.0 vy=0.0 slope=0.0 contacts=0 lips=0 nb=0 z=0.0 z1=0.0 y1=0.0 from=-1.0 to=-1.0 outcome= floor=-1 h=0.0 target=-1.0 chance=0.0 survived=false defStance= template= ambush=false chosen= id=0 version= gather=0.0 stance= angle= event= p=0.0 source=fodder eta=0.0 hold=0.0 run=0 run_to=0 nx=0.0 ny=0.0 punch=false end= t=0.0 stop=0
+FX type=tick x=0.0 y=0.0 n=0 col= spd=0.0 gr=0.0 life=0.0 r0=0.0 face=0.0 ground=0.0 amount=0.0 text= dur=0.0 k=0.0 dt=0.01666666666667 frozen=false r=0.0 rGlass=0.0 dug=0.0 shape= depth=0.0 rim=0.0 energy=0.0 skid=0.0 cause= w=0.0 power=0.0 variant= tick=8039 actor=-1.0 attacker=-1.0 victim=-1.0 kind= number=false tier=0.0 onGround=false cover= winner=-1.0 winners=[] loser=-1.0 region= stage=0 owner=-1.0 special=false x1=0.0 pop=0.0 b=-1.0 dest=-1.0 cx=0.0 reason= mode= weight= delay=0.0 rubble=0.0 landmark=false room=0.0 budget=0.0 left=0.0 over=false ratio=0.0 keep=0.0 link=0 ux=0.0 uy=0.0 surface= vn=0.0 vt=0.0 sina=0.0 vx=0.0 vy=0.0 slope=0.0 contacts=0 lips=0 nb=0 z=0.0 z1=0.0 y1=0.0 from=-1.0 to=-1.0 outcome= floor=-1 h=0.0 target=-1.0 chance=0.0 survived=false defStance= template= ambush=false chosen= id=0 version= gather=0.0 stance= angle= event= p=0.0 source= eta=0.0 hold=0.0 run=0 run_to=0 nx=0.0 ny=0.0 punch=false end= t=0.0 stop=0
+RUN {"c":{"awayHit":0,"awayMoved":0,"blasts":34,"deathWords":0,"ex":0,"gated":0,"held":0,"homing":0,"jumps":1,"locked":0,"packGrab":0,"packHits":16,"packKnock":0,"packLaunch":0,"placePower":0,"pushed":0,"refused":35,"stepMax":354.148882889256,"stunAny":0,"toggles":3},"casualties":0.0,"downs":[0,0],"end":0,"felled":272,"hash":"5f5c1f061a86fea0","i":814,"level":"medium","lost":[0.034,0.009],"mode":"join","runT":8040,"seed":1814,"taken":[11,5],"ticks":8040,"wave":5,"world":{"cols":4800,"gen":3,"planet":7}}
+TOTAL {"awayHit":0,"awayMoved":0,"blasts":34,"casualties":0.0,"deathWords":0,"ended":0,"ex":0,"gated":0,"held":0,"homing":0,"jumps":1,"locked":0,"packGrab":0,"packHits":16,"packKnock":0,"packLaunch":0,"placePower":0,"pushed":0,"refused":35,"replays":0,"replaysOk":0,"runs":1,"stepMax":354.148882889256,"stunAny":0} in 18 s
+FAIL  G3: every run ended by a ruled end (0 of 1)
+ok    G4: recorded runs replay to the same hash (0 of 0)
+ok    G6: no exchange ever ran (0 ticks) and no seat was locked (0)
+ok    G7: away bodies inert (0 changed, 0 hit) and places' power 0 (0 ticks above)
+ok    G8: 0 seat ticks gated (0), 0 pack launches (0), knock-backs (0) or grabs (0), 0 whole-fight holds (0)
+FAIL  G8b: no rush homed on an away body at a tick's end (0) and no seat or pack body in the fight moved more than 600 units in a tick (1 jumps; the largest step 354)
+ok    G8: no seat pushed against its held stick with a pack body in reach (0; the sim has no body-against-body collision)
+ok    G9: 0 bystander deaths (0) and no death word in a horde cue (0)
+HORDE GATES: 2 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

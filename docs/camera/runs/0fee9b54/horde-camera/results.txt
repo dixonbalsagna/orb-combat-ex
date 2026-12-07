@@ -1,0 +1,71 @@
+# Horde camera re-park (f8c8de60), 2026-12-07
+Tree: copy of the EP's window 8 tree s480b (main 0fee9b54 + window 8 list) + horde-core 99df9a88, horde-director 03d2817e, horde-lunge-pace ae99b752, grants 85af72a9 36abb245 29926294, horde-fixtures d8647c4c + horde-camera f8c8de60 + w8-camera-checks 10778acb. No stopgap. Every Godot run through tools/godot-run.sh with a fresh data folder, below normal priority, at most 3 at once.
+
+## Switch off: the camera suite (1280x720, as CI)
+chase_rush_check       254 checks, 8 failed: only the B2 chain rows, swing 1, seeds 1 to 8 (World's bounce-cap; Game Design ruled 2026-12-07, Encounter is fixing the chase; w8-camera-checks README)
+cross_ko_check         cross_ko_check: 21 checks passed 
+cut_register_check     cut_register_check: 73 checks passed 
+flight_shots_check     flight_shots_check: 726 checks passed 
+launch_shots_check     launch_shots_check: 1081 checks passed 
+own_pane_check         own_pane_check: 12 checks passed 
+peak_retry_check       peak_retry_check: 1 check passed 
+peak_shot_check        peak_shot_check: 24 checks passed 
+reduced_pan_cap_check  reduced_pan_cap_check: 141 checks passed 
+reset_frame_check      reset_frame_check: 8 checks passed 
+split_share_check      split_share_check: 26 checks passed 
+split_vision_check     split_vision_check: 13 checks passed 
+struggle_far_check     struggle_far_check: 11 checks passed 
+struggle_view_check    struggle_view_check: 17 checks passed 
+swing_fight_check      swing_fight_check: 10 checks passed 
+swing_places_check     swing_places_check: 33 checks passed 
+swing_read_check       swing_read_check: 14420 checks passed 
+swing_real_check       swing_real_check: 48 checks passed 
+swing_shot_check       swing_shot_check: 164 checks passed 
+split_sweep            split sweep passed 
+
+## Switch off: Rendering's gates
+25 of 25 exit 0
+seam_sweep exit 0
+ground_check exit 0
+feet_check exit 0
+flight_check exit 0
+feet_check_small exit 0
+flash_check exit 0
+pane_check exit 0
+lane_check exit 0
+drawn_check exit 0
+ground_link_check exit 0
+feet_check_big exit 0
+sky_check exit 0
+flash_reg_check exit 0
+depth_check exit 0
+open_check exit 0
+determinism exit 0
+after_check exit 0
+hud_words_check exit 0
+stage_check exit 0
+determinism_intro exit 0
+dev_keys_check exit 0
+cue_check exit 0
+patch_check exit 0
+shape_check exit 0
+validate exit 0
+
+## Switch on: horde_view_read --from=0 --to=1000 (three lanes 0-334, 334-667, 667-1000; every RUN line in read-1000.txt)
+runs 1000 {'alone': 502, 'two': 249, 'join': 249}
+parked ticks 0
+seam crossed 1000 largest seam step 0.042
+pack seen 99.73%
+pack out max 20 p99 15 over15 5 over15 by kind {'alone': 0, 'two': 4, 'join': 1}
+seat out max 19 p99 6 over15 1 over15 by kind {'alone': 0, 'two': 1, 'join': 0}
+step max 0.399 p99 0.347 over0.5 0
+  step alone max 0.162
+  step two max 0.201
+  step join max 0.399
+
+FAIL  run 270 (seed 1270, easy, two, reduced): a pack body in reach out of the picture 16 ticks (slot 4 ticks 2948 to 2963, opening sep 0.08, phase 5, free)
+FAIL  run 366 (seed 1366, easy, two, reduced): a pack body in reach out of the picture 20 ticks (slot 2 ticks 1875 to 1894, merged sep 0.00, phase 2, free)
+FAIL  run 715 (seed 1715, medium, two, normal): a seat out of the picture 19 ticks (slot 0 ticks 62 to 80, merged sep 0.00, phase 2, free)
+FAIL  run 787 (seed 1787, medium, two, normal): a pack body in reach out of the picture 18 ticks (slot 2 ticks 2857 to 2874, merged sep 0.00, phase 2, free)
+FAIL  run 887 (seed 1887, hard, join, normal): a pack body in reach out of the picture 18 ticks (slot 4 ticks 2456 to 2473, opening sep 0.20, phase 5, free)
+FAIL  run 966 (seed 1966, easy, two, reduced): a pack body in reach out of the picture 17 ticks (slot 3 ticks 2046 to 2062, opening sep 0.08, phase 5, free)

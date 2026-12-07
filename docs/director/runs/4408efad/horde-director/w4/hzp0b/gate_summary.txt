@@ -1,0 +1,1 @@
+gate: <scratch>/g/w4/hzp0b/r0.txt: no SCRIPT ERROR lines

@@ -1,0 +1,60 @@
+# horde-draw (Rendering, 2026-12-06): readings. Trees: "base" = 929c43f9 + Simulation's five horde patches (docs/sim/pending/horde-first-size/); "park" = base + horde-draw.patch.
+# Every Godot run one at a time, at below-normal priority, through tools/godot-run.sh, with a fresh data folder. Captures through Tools' capture-web, one at a time.
+
+## render/tools/horde_draw_check.gd on the park (the pool at 12)
+alone: 2400 ticks, 118 knock-outs, 0 pictures drawn, at most 0 at once, 0 taken in view; away body-frames 5226, in the run 6774 (0 of them over 10000 up, flying); the camera's height, middle 16008
+two: 1800 ticks, 73 knock-outs, 27 pictures drawn, at most 11 at once, 0 taken in view; away body-frames 2551, in the run 6449 (1322 of them over 10000 up, flying); the camera's height, middle 7065
+shaders: 4 in the horde's bodies and pictures, 3 in a plain match's; new to the horde and not warmed: []
+HORDE DRAW: 39431 check(s), 0 failed
+# The same with the pool at 24, to read the demand: two at most 11 at once, 0 taken in view (with 8: at most 8, 9 taken in view).
+
+## The negative control: neg_probe.gd on the base (no park), the alone run's pad
+NEG: ticks 2400, away body-frames 5226: drawn 5226, shadow drawn 5226; any body drawn above 10,000: 5226 frames, of them in the run (on the way): 118
+# Every away body-frame drawn, with its shadow; 118 frames of a body in the run drawn above 10,000 (one per refill: the new body drawn between the parked place and the fight).
+
+## Switch off (the horde's data switch off, as on main): Rendering's 15 checks on the park
+import exit 0
+after_check exit 0 (0 FAIL lines)
+depth_check exit 0 (0 FAIL lines)
+flash_check exit 0 (0 FAIL lines)
+flash_reg_check exit 0 (0 FAIL lines)
+flight_check exit 0 (0 FAIL lines)
+ground_check exit 0 (0 FAIL lines)
+hud_words_check exit 0 (0 FAIL lines)
+lane_check exit 0 (0 FAIL lines)
+open_check exit 0 (0 FAIL lines)
+pane_check exit 0 (0 FAIL lines)
+patch_check exit 0 (0 FAIL lines)
+shape_check exit 0 (0 FAIL lines)
+sky_check exit 0 (0 FAIL lines)
+stage_check exit 0 (0 FAIL lines)
+cue_check exit 0 (0 FAIL lines)
+DONE
+
+## Switch off: the state hash, render/tools/determinism.gd plain and --intro, park and base
+park: determinism exit 0 determinism_intro exit 0   base: determinism exit 0 determinism_intro exit 0 
+seed 12345: 90 checkpoints to tick 5400, final 50ddb8e520b02828
+seed 4: 90 checkpoints to tick 5400, final a356b280877b5a36
+determinism passed
+The logs, park against base: the same line for line but the pair bake's time.
+
+## Pictures: capture-web, Tools' mash scene (both seats human, mashing), seed 12345, 960x540, vfxq=2; web exports of base and park. caps.sh, cw.sh.
+# The capture hook took a scratch-only page word, horde=1, that adds "horde": true to the match's setup (not in the park).
+# Switch off (no word), ticks 0-239: Reduce flashing 0 of 240 frames differ; normal 0 of 240 differ.
+# Switch on (horde=1), ticks 0-599: every frame differs, Reduce flashing and normal alike. skydiff.mjs on three frames (Reduce flashing):
+#   tick 001: 111117 px differ; by 1-2 levels 111117, 3-5 0, 6-10 0, 11-20 0, over 20 0; largest 1
+#   tick 300: 150485 px differ; by 1-2 levels 142869, 3-5 0, 6-10 8, 11-20 320, over 20 7288; largest 179
+#   tick 599: 1849 px differ; by 1-2 levels 26, 3-5 18, 6-10 45, 11-20 95, over 20 1665; largest 175
+#   The sky's light by 1 or 2 levels (its middle is now the bodies in the fight, not the parked ones); the rest is the fallen pictures.
+# Stills (fighters in them: git-ignored, docs/rendering/img/horde-draw/, kept on this PC): on-reduced-t300-main-vs-park.png, on-normal-t300-main-vs-park.png,
+#   on-reduced-t300-crop-main-vs-park.png (the pictures lying where the pack fell), off-reduced-t120-main-vs-park-identical.png.
+
+## Flash, switch on: Tools' run-pixels on the park's web export, the mash clip with the scratch page word horde=1, both modes, sizes 960x540 and 1024x768, all readings.
+#   node tools/flash/run-pixels.mjs --dir <park site> --path "/play/index.html?flashcap=1&horde=1" --out <scratch> --only mash --jobs 1 --sizes 960x540,1024x768 --all-readings
+#   (On Git Bash: MSYS_NO_PATHCONV=1, and the site and out paths in C:/ form; a /c/ path reaches node as C:\c\..., and the page then has no __flashcap.)
+mash-normal: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1, 0 dips, 738s, worst of 4 readings (960x540 at scale 1)
+mash-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1, 0 dips, 721s, worst of 4 readings (960x540 at scale 1)
+clip                     ticks  general  red  area-15%  2 s mem  margin  dips  verdict
+mash-normal               1800        2    0         2        1     0/4     0  PASS
+mash-reduced              1800        2    0         2        1     0/4     0  PASS
+# Every register count agrees with the headless run. An automated check, not a clearance.

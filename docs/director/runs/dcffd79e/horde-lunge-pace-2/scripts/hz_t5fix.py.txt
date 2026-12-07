@@ -1,0 +1,19 @@
+"""hz_t5fix.py <tree>: horde_check T5's join row reads the joining seat's stick: on the two ticks after the join, seat 1's pad holds the stick
+(the hunter pad sends no stick when a body is within 0.7 of the lunge's reach, so whether it moved depended on where the pack was)."""
+import sys, os
+p = os.path.join(sys.argv[1], "sim/director/tools/horde_check.gd")
+s = open(p, encoding="utf-8").read()
+a = ("\t_recStep(rec, t0 + 1)\n"
+     "\t_recStep(rec, t0 + 2)\n"
+     "\tok(b.x != x0 or absf(b.vx) > 0.0, \"... and reading its pad (it moves under its own stick)\")\n")
+assert s.count(a) == 1
+b = ("\tfor t in [t0 + 1, t0 + 2]:\n"
+     "\t\tvar held := SimIntent.new()\n"
+     "\t\theld.mx = 1.0   # the joining pad holds its stick (the hunter pad holds none with a body near, so the row read where the pack was)\n"
+     "\t\trec.step([_hunter(S, 0, t, \"x\"), held, null, null, null])\n"
+     "\t\tS.out.fx.clear()\n"
+     "\t\tS.out.feed.clear()\n"
+     "\tok(b.x != x0 or absf(b.vx) > 0.0, \"... and reading its pad (it moves under its own stick)\")\n")
+s = s.replace(a, b)
+open(p, "w", encoding="utf-8", newline="\n").write(s)
+print("hz_t5fix ok")

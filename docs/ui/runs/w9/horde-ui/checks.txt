@@ -1,0 +1,8 @@
+# main df3e87a3 + horde-ui (the grant not loaded by hud_check); second cut: an away seat or place shows nothing
+hud_check: 8944 checks, 0 failed (new: 6 away rows, all fail with the filters taken out)
+text_size_check: 2702 checks, 0 failed
+restart_check: 0 failed both phases (save, check), patch applied (the switch is off in it)
+desktop-package-selftest: ok 248 checks
+pseudo.mjs --check: current (no new string)
+content screen: 0 failing hits
+host probe (first cut, grant applied): mode horde -> setup horde true, kept for a new match; solo after -> no horde

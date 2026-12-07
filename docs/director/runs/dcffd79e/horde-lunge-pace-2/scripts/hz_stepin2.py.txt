@@ -1,0 +1,57 @@
+"""hz_stepin2.py <tree> [fix|rows|all]: on top of horde-lunge-pace (20b4f072). Animation's stills (2026-12-06): an X step-in moved 25 units in one
+tick from 90, 68 from 120, 48 from 160, 26 from 250. The cause is a rush's end one tick short: a rush made in the director moves on the ticks after
+it, whose clock has already moved on, so a flight of m ticks moved in m - 1 and stood the last tick; X's step-in (its blow 2 ticks after the press)
+moved once. Fix: the seat's rush ends at S.T + (the blow's tick - this tick + 1) x DT (_rushEnd), so it moves on every tick up to the blow's tick,
+evenly, and arrives on it. The in-reach step-in still starts the tick after the press: made at the press, it moved the seat before that tick's
+dodge, guard or pack blow was read, and Simulation's agency reading (a seat pushed against its held stick) counted 4 in run 635.
+rows: horde_check T9 (X pressed from 58 to 250 units), and T8's bound back to the lunge's own step (the 68.9 it read was this same tick short)."""
+import sys, os
+T = sys.argv[1]
+WHAT = sys.argv[2] if len(sys.argv) > 2 else "all"
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def edit(rel, pairs):
+    p = os.path.join(T, rel)
+    s = open(p, encoding="utf-8").read()
+    for a, b in pairs:
+        assert s.count(a) == 1, "%s: %d x %r" % (rel, s.count(a), a[:80])
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+
+
+if WHAT in ("fix", "all"):
+    edit("sim/director/horde.gd", [
+        ("\tr.end = S.T + float(maxi(1, h.at - S.tick)) * SimConst.DT\n"
+         "\tA.rush = r\n",
+         "\tr.end = _rushEnd(S, h.at)\n"
+         "\tA.rush = r\n"),
+        ("\tr.end = S.T + float(A.hd.at - S.tick) * SimConst.DT\n",
+         "\tr.end = _rushEnd(S, A.hd.at)\n"
+         "\n\n"
+         "## The end of a seat's rush, made in the director, that arrives on tick `at`. A rush steps with the fighters, after the clock has moved, so it\n"
+         "## moves on the ticks after this one: ending it a tick past `at` makes it move on every tick up to `at`, in even steps, and arrive on it\n"
+         "## (Animation's stills, 2026-12-06: ending it on `at` moved it one tick short, so its last move took the rest, an X step-in 25 to 68 units in\n"
+         "## one tick, and it stood on the blow's tick).\n"
+         "static func _rushEnd(S: SimState, at: int) -> float:\n"
+         "\treturn S.T + float(maxi(1, at - S.tick) + 1) * SimConst.DT\n"),
+    ])
+    print("hz_stepin2 fix ok")
+
+if WHAT in ("rows", "all"):
+    p = os.path.join(T, "sim/director/tools/horde_check.gd")
+    s = open(p, encoding="utf-8").read()
+    a = "\t_t8()\n\tprint(\"HORDE:"
+    assert s.count(a) == 1
+    s = s.replace(a, "\t_t8()\n\t_t9()\n\tprint(\"HORDE:")
+    a2 = "func _init() -> void:\n"
+    assert s.count(a2) == 1
+    s = s.replace(a2, open(os.path.join(HERE, "hz_t9b.gd"), encoding="utf-8").read() + "\n\n" + a2)
+    a3 = ('ok(flew and most <= lunge * 1.1, "%s: no step of the flight is longer than the lunge\'s, with a tenth for the ground a rush rides up over (%.1f, against %.1f)" % [tag, most, lunge * 1.1])')
+    assert s.count(a3) == 1
+    s = s.replace(a3, 'ok(flew and most <= lunge + 0.5, "%s: no step of the flight is longer than the lunge\'s (%.1f, against %.1f)" % [tag, most, lunge])')
+    s = s.replace("## T8: a lunge is paced by distance at the lunge's speed, and stops once its body is beyond the lunge's reach.\n",
+                  "## T8: a lunge is paced by distance at the lunge's speed, and stops once its body is beyond the lunge's reach.\n"
+                  "## T9: X pressed from 58 to 250 units: the seat moves on every tick up to the blow's, evenly, and arrives at contact.\n", 1)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+    print("hz_stepin2 rows ok")

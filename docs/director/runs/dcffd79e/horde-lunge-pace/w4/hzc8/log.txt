@@ -1,0 +1,4 @@
+12:09:17 horde exit 1 in 176 s: FAIL  T8a (its body streaks off): no step of the flight is longer than the lunge's (858.5, against 66.7)
+12:09:17 lane done
+12:18:37 horde2 exit 1 in 183 s: FAIL  T8a (its body streaks off): the flight stops once the body is beyond the lunge's reach, and the blow is spent at once as a whiff, before its own tick (whiffs 1, spent at tick 44, due 44)
+12:18:37 lane done

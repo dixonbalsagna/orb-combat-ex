@@ -1,0 +1,6 @@
+08:31:44 horde exit 0 in 204 s: 
+08:32:04 jump exit 0 in 20 s: HORDE JUMP: 0 check(s) failed
+08:32:23 jumpneg exit 0 in 19 s: HORDE JUMP: 0 check(s) failed
+08:32:23 lane done
+08:35:57 gates exit 0 in 457 s: HORDE GATES: 0 check(s) failed
+08:35:57 lane done

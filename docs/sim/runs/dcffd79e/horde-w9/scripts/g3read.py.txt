@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""g3read.py <old runs.txt> <lane output>...: window 9's horde G3 read. Each lane's verdict lines (G3 to G9, G8b), the runs' RUN lines:
+how many, how they ended, the largest step (and its run), steps over 400/500/600, run length against the old G3 run for run (same index i:
+same seed, level and mode), by mode and level."""
+import json, sys, statistics as st
+def runs(p):
+    return [json.loads(l[4:]) for l in open(p, encoding='utf8', errors='replace') if l.startswith('RUN {')]
+old = {r['i']: r for r in runs(sys.argv[1])}
+new = []
+for p in sys.argv[2:]:
+    lane = p.replace(chr(92), '/').split('/')[-1]
+    rs = runs(p)
+    new += rs
+    print('== %s: %d runs' % (lane, len(rs)))
+    for l in open(p, encoding='utf8', errors='replace'):
+        if l.startswith(('ok    G', 'FAIL', 'HORDE GATES', 'SCRIPT ERROR')):
+            print('   ' + l.rstrip()[:230])
+idx = sorted(r['i'] for r in new)
+print('runs: %d, indices %d to %d, missing %s, doubled %s' % (len(new), idx[0], idx[-1], sorted(set(range(1000)) - set(idx))[:10], sorted(i for i in set(idx) if idx.count(i) > 1)[:10]))
+ends = {}
+for r in new:
+    ends[r['end']] = ends.get(r['end'], 0) + 1
+print('ends (end code: runs): %s' % ends)
+sm = sorted(((float(r['c']['stepMax']), r['i'], r['mode'], r['level']) for r in new), reverse=True)
+print('largest steps: %s' % ', '.join('%.0f (run %d, %s, %s)' % s for s in sm[:6]))
+for line in (400, 500, 600):
+    print('runs with a step over %d: %d' % (line, sum(1 for s in sm if s[0] > line)))
+tot = {}
+for r in new:
+    for k, v in r['c'].items():
+        if k != 'stepMax':
+            tot[k] = tot.get(k, 0) + v
+print('counters summed: ' + json.dumps(tot, sort_keys=True))
+rp = [r['replay'] for r in new if r.get('replay')]
+print('replays: %d, ok %d' % (len(rp), sum(1 for x in rp if x.get('ok'))))
+rat = [(r['ticks'] / old[r['i']]['ticks'], r) for r in new if r['i'] in old and old[r['i']]['ticks'] > 0]
+q = sorted(x[0] for x in rat)
+def qq(a, f): return a[min(len(a) - 1, int(f * len(a)))]
+print('run length against the last G3 (4408efad), run for run: median %.3f, p10 %.3f, p90 %.3f, min %.3f, max %.3f (%d runs)' % (st.median(q), qq(q, 0.1), qq(q, 0.9), q[0], q[-1], len(q)))
+for key in ('mode', 'level'):
+    g = {}
+    for x, r in rat:
+        g.setdefault(r[key], []).append(x)
+    print('  by %s: %s' % (key, ', '.join('%s %.3f (%d)' % (k, st.median(v), len(v)) for k, v in sorted(g.items()))))
+print('run length, seconds (60 ticks): median new %.1f, old %.1f' % (st.median([r['ticks'] for r in new]) / 60.0, st.median([old[r['i']]['ticks'] for r in new if r['i'] in old]) / 60.0))

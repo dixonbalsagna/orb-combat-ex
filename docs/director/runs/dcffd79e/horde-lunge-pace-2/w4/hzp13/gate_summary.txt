@@ -1,0 +1,1 @@
+gate: <scratch>/g/w4/hzp13/gap.txt: no SCRIPT ERROR lines

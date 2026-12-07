@@ -1,0 +1,5 @@
+#!/bin/sh
+# laneC.sh (window 9 horde G3): gate runs 666 to 1000. One Godot job, below normal.
+SP="<scratchpad>"
+TMO=30000 sh "$SP/w9/run.sh" "$SP/w9/rc" gates_C res://sim/core/tools/horde_gates.gd -- --from=666 --to=1000 --every=50 --g5=0
+echo "lane C done"

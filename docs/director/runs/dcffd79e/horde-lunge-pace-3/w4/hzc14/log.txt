@@ -1,0 +1,5 @@
+17:18:16 f814 exit 1 in 43 s: HORDE GATES: 1 check(s) failed
+17:18:57 f934 exit 1 in 41 s: HORDE GATES: 1 check(s) failed
+17:18:57 lane done
+17:20:54 horde exit 1 in 201 s: FAIL  T12: and not inside the ground (295.1 inside, seat 0 stands 295 below that ground)
+17:20:54 lane done

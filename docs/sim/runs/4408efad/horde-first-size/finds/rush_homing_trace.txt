@@ -1,0 +1,74 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+RUSH t700 slot 4 new rush by director/horde.gd:636, target 0 (out false), end in 0.250 s, off 300
+RUSH t704 slot 0 new rush by director/horde.gd:482, target 3 (out false), end in 0.100 s, off -58
+RUSH t716 slot 0 new rush by director/horde.gd:482, target 3 (out false), end in 0.050 s, off -58
+RUSH t721 slot 3 new rush by director/horde.gd:636, target 0 (out false), end in 0.250 s, off 300
+RUSH t730 slot 0 new rush by director/horde.gd:482, target 4 (out false), end in 0.067 s, off 58
+RUSH t736 slot 4 new rush by director/horde.gd:636, target 0 (out false), end in 0.250 s, off -300
+TICK t740 S.tick 741 | 
+   slot 0 out false phase 2 state free at (74858, 1646) rush none
+   slot 1 out true phase 0 state free at (77250, 30000) rush none
+   slot 2 out false phase 2 state free at (74853, 1712) rush none
+   slot 3 out false phase 2 state free at (75082, 1560) rush none
+   slot 4 out false phase 1 state free at (72629, 1646) rush by director/horde.gd:636 at slot 0 (out false)
+TICK t741 S.tick 742 | 
+   slot 0 out false phase 2 state free at (74858, 1646) rush none
+   slot 1 out true phase 0 state free at (77250, 30000) rush none
+   slot 2 out false phase 2 state free at (74859, 1703) rush none
+   slot 3 out false phase 2 state free at (75082, 1592) rush none
+   slot 4 out false phase 1 state free at (72822, 1646) rush by director/horde.gd:636 at slot 0 (out false)
+TICK t742 S.tick 743 | 
+   slot 0 out false phase 2 state free at (74858, 1646) rush none
+   slot 1 out true phase 0 state free at (77250, 30000) rush none
+   slot 2 out false phase 2 state free at (74863, 1698) rush none
+   slot 3 out false phase 2 state free at (75082, 1620) rush none
+   slot 4 out false phase 1 state free at (73015, 1646) rush by director/horde.gd:636 at slot 0 (out false)
+TICK t743 S.tick 744 | 
+   slot 0 out false phase 2 state free at (74858, 1646) rush none
+   slot 1 out true phase 0 state free at (77250, 30000) rush none
+   slot 2 out false phase 2 state free at (74864, 1699) rush none
+   slot 3 out false phase 2 state free at (75082, 1645) rush none
+   slot 4 out false phase 1 state free at (73208, 1646) rush by director/horde.gd:636 at slot 0 (out false)
+TICK t744 S.tick 745 | 
+   slot 0 out false phase 2 state free at (74858, 1646) rush none
+   slot 1 out true phase 0 state free at (77250, 30000) rush none
+   slot 2 out false phase 2 state free at (74864, 1706) rush none
+   slot 3 out false phase 2 state free at (75082, 1613) rush none
+   slot 4 out false phase 1 state free at (73401, 1646) rush by director/horde.gd:636 at slot 0 (out false)
+RUSH t745 slot 0 new rush by director/horde.gd:482, target 2 (out false), end in 0.050 s, off -58
+TICK t745 S.tick 746 | 
+   slot 0 out false phase 2 state free at (74858, 1646) rush by director/horde.gd:482 at slot 2 (out false)
+   slot 1 out true phase 0 state free at (77250, 30000) rush none
+   slot 2 out false phase 2 state free at (74864, 1717) rush none
+   slot 3 out false phase 2 state free at (75082, 1585) rush none
+   slot 4 out false phase 1 state free at (73594, 1646) rush by director/horde.gd:636 at slot 0 (out false)
+TICK t746 S.tick 747 | horde_fall:dropped:a2
+   slot 0 out false phase 2 state free at (74832, 1681) rush by director/horde.gd:482 at slot 2 (out true)
+   slot 1 out true phase 0 state free at (77250, 30000) rush none
+   slot 2 out true phase 0 state free at (74864, 30000) rush none
+   slot 3 out false phase 2 state free at (75082, 1560) rush none
+   slot 4 out false phase 1 state free at (73781, 1653) rush by director/horde.gd:636 at slot 0 (out false)
+TICK t747 S.tick 748 | 
+   slot 0 out false phase 2 state free at (74806, 30000) rush none
+   slot 1 out true phase 0 state free at (77250, 30000) rush none
+   slot 2 out true phase 0 state free at (74864, 30000) rush none
+   slot 3 out false phase 2 state free at (75045, 1592) rush none
+   slot 4 out false phase 1 state free at (73963, 8740) rush by director/horde.gd:636 at slot 0 (out false)
+RUSH t748 slot 2 new rush by director/horde.gd:636, target 0 (out false), end in 0.250 s, off -300
+TICK t748 S.tick 749 | horde_arrive:fodder:a2, horde_blow:whiff:a0
+   slot 0 out false phase 2 state free at (74806, 24000) rush none
+   slot 1 out true phase 0 state free at (77250, 30000) rush none
+   slot 2 out false phase 1 state free at (71806, 24000) rush by director/horde.gd:636 at slot 0 (out false)
+   slot 3 out false phase 2 state free at (75006, 1624) rush none
+   slot 4 out false phase 1 state free at (74144, 13826) rush by director/horde.gd:636 at slot 0 (out false)
+TICK t749 S.tick 750 | 
+   slot 0 out false phase 2 state free at (74759, 24000) rush none
+   slot 1 out true phase 0 state free at (77250, 30000) rush none
+   slot 2 out false phase 1 state free at (71995, 24000) rush by director/horde.gd:636 at slot 0 (out false)
+   slot 3 out false phase 2 state free at (75006, 1658) rush none
+   slot 4 out false phase 1 state free at (74301, 18913) rush by director/horde.gd:636 at slot 0 (out false)
+RUSH t769 slot 0 new rush by director/horde.gd:482, target 2 (out false), end in 0.033 s, off 58
+RUSH t773 slot 2 new rush by director/horde.gd:636, target 0 (out false), end in 0.250 s, off 300
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

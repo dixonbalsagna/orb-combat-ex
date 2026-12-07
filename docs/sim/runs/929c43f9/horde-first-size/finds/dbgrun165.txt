@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+TOGGLES join 2820 leave 4589 back 5021
+AWAYMOVED t4593 S.tick 4594 slot 1 hd.phase 2 ai true
+  before [73887.4704462377, 30000.0, 0.0, 0.0, 0.0, 9.19776387626666, 100.0, 1596.24, 1.0, "free", 0]
+  after  [73887.4704462377, 30000.0, 0.0, 0.0, 0.0, 9.19776387626666, 99.0, 1596.24, 1.0, "free", 0]
+  events coin_plant:::a3.0, shot_fire:bolt::a1.0, tick:::a-1.0
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

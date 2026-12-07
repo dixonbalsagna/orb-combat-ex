@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PROF wave 0: 19 ticks, mean 1.224 ms, p50 1.222, p99 1.819, max 1.819
+PROF wave 1: 1866 ticks, mean 0.848 ms, p50 0.827, p99 1.693, max 6.815
+PROF wave 2: 2117 ticks, mean 0.853 ms, p50 0.816, p99 1.658, max 6.479
+PROF wave 3: 2388 ticks, mean 0.908 ms, p50 0.865, p99 1.676, max 6.200
+PROF wave 4: 2593 ticks, mean 0.910 ms, p50 0.853, p99 1.768, max 2.898
+PROF wave 5: 3129 ticks, mean 0.900 ms, p50 0.855, p99 1.543, max 4.106
+PROF wave 6: 3644 ticks, mean 0.924 ms, p50 0.875, p99 1.573, max 6.107
+PROF wave 7: 3341 ticks, mean 0.902 ms, p50 0.857, p99 1.660, max 5.596
+PROF wave 8: 3047 ticks, mean 0.962 ms, p50 0.896, p99 1.570, max 4.912
+PROF wave 8 is shorter than a minute (3047 ticks): its ticks, mean 0.962 ms, p99 1.570 ms
+PROF the run: end 1 at wave 8, 22144 ticks (alone)
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

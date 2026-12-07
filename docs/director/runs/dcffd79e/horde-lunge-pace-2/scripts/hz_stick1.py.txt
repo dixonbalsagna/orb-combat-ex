@@ -1,0 +1,77 @@
+"""hz_stick1.py <tree> [fix|rows|all]: Controls' note (EP, 2026-12-06): in a horde match the stick's beam sent press_refused and stick_refused, both
+horde_sig, on one tick (DirStick._start). Every other stick refusal is stick_refused alone, with its reason; so is this one now. rows: horde_check
+T3's refusal count reads stick_refused's reasons too (so the beam's refusal is counted whichever way it's pressed), and T10: the stick's beam in a
+horde match is refused with one cue on its tick."""
+import sys, os
+T = sys.argv[1]
+WHAT = sys.argv[2] if len(sys.argv) > 2 else "all"
+
+
+def edit(rel, pairs):
+    p = os.path.join(T, rel)
+    s = open(p, encoding="utf-8").read()
+    for a, b in pairs:
+        assert s.count(a) == 1, "%s: %d x %r" % (rel, s.count(a), a[:80])
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+
+
+if WHAT in ("fix", "all"):
+    edit("sim/director/stick.gd", [
+        ("\t\tif DirHorde.on(S):\n"
+         "\t\t\tDirExchange.refused(S, f, \"horde_sig\")\n"
+         "\t\t\tSimFx.cue(S, f, \"stick_refused\", NAMES[dir], \"horde_sig\")   # the horde: the stick's beam is refused in the trial, said\n",
+         "\t\tif DirHorde.on(S):\n"
+         "\t\t\tSimFx.cue(S, f, \"stick_refused\", NAMES[dir], \"horde_sig\")   # the horde: the stick's beam is refused in the trial, said once (as every stick refusal)\n"),
+    ])
+    print("hz_stick1 fix ok")
+
+ROW = '''## T10 (Controls' note, 2026-12-06): the stick's beam in a horde match is refused with one cue on its tick: stick_refused horde_sig, as every
+## stick refusal is said, and no press_refused beside it.
+func _t10() -> void:
+	print("-- T10: the stick's beam is refused once")
+	var S: SimState = _t7match()
+	_t7step(S, 120)
+	var i := SimIntent.new()
+	i.rsStart = true
+	i.rsHeld = true
+	i.rsMask = 2   # RB: the stick's beam
+	i.rsDir = 1
+	S.fighters[0].hp = S.fighters[0].maxhp
+	SimCore.step(S, [i, SimIntent.new(), null, null, null])
+	var stickN: int = 0
+	var pressN: int = 0
+	for e in S.out.fx:
+		if e.type == "cue" and int(e.actor) == 0 and String(e.source) == "horde_sig":
+			if String(e.kind) == "stick_refused":
+				stickN += 1
+			elif String(e.kind) == "press_refused":
+				pressN += 1
+	S.out.fx.clear()
+	S.out.feed.clear()
+	ok(stickN == 1 and pressN == 0, "T10: the stick's beam is refused with one cue on its tick (stick_refused horde_sig %d, press_refused horde_sig %d)" % [stickN, pressN])
+	SimCore.dispose(S)
+
+
+func _init() -> void:
+'''
+
+if WHAT in ("rows", "all"):
+    p = os.path.join(T, "sim/director/tools/horde_check.gd")
+    s = open(p, encoding="utf-8").read()
+    pairs = [
+        ("\t\t\t\telif e.kind == \"press_refused\":\n"
+         "\t\t\t\t\tr.refused[e.source] = int(r.refused.get(e.source, 0)) + 1\n",
+         "\t\t\t\telif e.kind == \"press_refused\" or e.kind == \"stick_refused\":\n"
+         "\t\t\t\t\tr.refused[e.source] = int(r.refused.get(e.source, 0)) + 1   # (the stick's refusals are said as stick_refused, the buttons' as press_refused)\n"),
+        ("func _init() -> void:\n", ROW),
+        ("\t_t9()\n\tprint(\"HORDE:", "\t_t9()\n\t_t10()\n\tprint(\"HORDE:"),
+        ("## T9: X pressed from 58 to 250 units: the seat moves on every tick up to the blow's, evenly, and arrives at contact.\n",
+         "## T9: X pressed from 58 to 250 units: the seat moves on every tick up to the blow's, evenly, and arrives at contact.\n"
+         "## T10: the stick's beam is refused with one cue on its tick.\n"),
+    ]
+    for a, b in pairs:
+        assert s.count(a) == 1, a[:60]
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+    print("hz_stick1 rows ok")

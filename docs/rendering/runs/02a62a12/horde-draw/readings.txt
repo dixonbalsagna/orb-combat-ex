@@ -1,0 +1,132 @@
+# horde-draw, the pool re-cut (Rendering, 2026-12-07): readings
+# Trees (scratch, git -c core.autocrlf=false):
+#   w9/t: a copy of the EP's s482 (main 02a62a12e + the window 9 list, with horde-draw 734acaf8 and Camera's horde-camera f8c8de60), no .git.
+#     For the attribution and the probe its pool was raised in scratch (64, then 256) so nothing is taken and each run shows its true peak.
+#   h2/park: main 0fee9b54 + the horde chain + horde-draw; re-cut to 549a6693 (h2/was734 keeps the 734acaf8 files for the delta).
+# Every Godot run one job at a time (2 Windows processes), at below-normal priority, through tools/godot-run.sh with a fresh data folder (ORB_RUN_DATA),
+# headless. Captures through Tools' capture-web, one at a time (cw.sh). Scripts in this folder: attr.sh, runc.sh, pile.sh, cost.sh, run64.sh, web.sh, cw.sh, fd.sh,
+# pxdiff.js, crop.js; the probe horde_pile_probe.gd (scratch only, as it last ran: the split and cost lines came after the seed runs, the counting is unchanged);
+# hook.diff, the scratch page word horde=1 (render/tools/flash_capture.gd), in the web exports only.
+
+## 1. Attribution: horde_draw_check on w9/t with the pool at 64 (attr.sh runs a and b; run c was cut short by the app's relaunch and re-run with runc.sh)
+a-gated exit 0 (117 s)
+alone: 2400 ticks, 118 knock-outs, 0 pictures drawn, at most 0 at once, 0 taken in view; away body-frames 5427, in the run 6573 (0 of them over 10000 up, flying); the camera's height, middle 15437
+two: 1800 ticks, 87 knock-outs, 69 pictures drawn, at most 27 at once, 0 taken in view; away body-frames 2579, in the run 6421 (0 of them over 10000 up, flying); the camera's height, middle 601
+two, poses off: 900 ticks, 67 knock-outs, 66 pictures drawn, at most 25 at once, 0 taken in view; away body-frames 456, in the run 4044 (0 of them over 10000 up, flying); the camera's height, middle 335
+camera reversed
+b-nocamera exit 0 (111 s)
+alone: 2400 ticks, 118 knock-outs, 0 pictures drawn, at most 0 at once, 0 taken in view; away body-frames 5427, in the run 6573 (0 of them over 10000 up, flying); the camera's height, middle 15437
+two: 1800 ticks, 87 knock-outs, 69 pictures drawn, at most 27 at once, 0 taken in view; away body-frames 2579, in the run 6421 (0 of them over 10000 up, flying); the camera's height, middle 601
+two, poses off: 900 ticks, 67 knock-outs, 66 pictures drawn, at most 25 at once, 0 taken in view; away body-frames 456, in the run 4044 (0 of them over 10000 up, flying); the camera's height, middle 335
+camera back
+c-oldopening exit 0 (116 s)
+alone: 2400 ticks, 118 knock-outs, 0 pictures drawn, at most 0 at once, 0 taken in view; away body-frames 5427, in the run 6573 (0 of them over 10000 up, flying); the camera's height, middle 15996
+two: 1800 ticks, 88 knock-outs, 69 pictures drawn, at most 11 at once, 0 taken in view; away body-frames 2579, in the run 6421 (0 of them over 10000 up, flying); the camera's height, middle 1732
+two, poses off: 900 ticks, 67 knock-outs, 66 pictures drawn, at most 10 at once, 0 taken in view; away body-frames 383, in the run 4117 (0 of them over 10000 up, flying); the camera's height, middle 1667
+
+## 2. The pile probe: whole two-player runs, both seats throughout, the check's pad (a light every 8 ticks, a heavy every 50th), pool 256, the shipped opening (touchClear 4876)
+# seed 4, whole run (pile.sh "")
+probe: seed 4, poses true, still false, pool 256, touchClear 4876.0
+one picture's build, headless: 747 us
+run: 15317 ticks, ended by cleared at wave 8, 744 knock-outs, taken in view 0
+peak in view: 27 at tick 385 (wave 1)
+  wave 0: peak 0 in view, 0 knock-outs
+  wave 1: peak 27 in view, 67 knock-outs
+  wave 2: peak 26 in view, 74 knock-outs
+  wave 3: peak 16 in view, 81 knock-outs
+  wave 4: peak 6 in view, 87 knock-outs
+  wave 5: peak 14 in view, 97 knock-outs
+  wave 6: peak 13 in view, 103 knock-outs
+  wave 7: peak 5 in view, 115 knock-outs
+  wave 8: peak 5 in view, 120 knock-outs
+  frames with more than 24 in view: 39
+  frames with more than 32 in view: 0
+  frames with more than 36 in view: 0
+  frames with more than 40 in view: 0
+  frames with more than 48 in view: 0
+  frames with more than 64 in view: 0
+  frames with more than 96 in view: 0
+  frames with more than 128 in view: 0
+  frames by count in view: 0-7: 13713, 8-15: 1294, 16-23: 219, 24-31: 91, 32-39: 0, 40-47: 0, 48-55: 0, 56-63: 0
+# seed 4, no heavy presses (--still)
+run: 15120 ticks, ended by cleared at wave 8, 744 knock-outs, taken in view 0
+peak in view: 21 at tick 301 (wave 1)
+  frames with more than 24 in view: 0
+# seed 4, split screen, each pane its own pool, ticks 0-4000 (--split --ticks=4000)
+probe: seed 4, poses true, still false, split true (2 panes), pool 256, touchClear 4876.0
+run: 4000 ticks, ended by ticks at wave 3, 206 knock-outs, taken in view 0
+peak in view: 27 at tick 2027 (wave 2)
+  wave 0: peak 0 in view, 0 knock-outs
+  wave 1: peak 25 in view, 67 knock-outs
+  wave 2: peak 27 in view, 74 knock-outs
+  wave 3: peak 17 in view, 65 knock-outs
+# ten more seeds, whole runs
+seed 7: peak in view: 46 at tick 634 (wave 1); run: 15523 ticks, ended by cleared at wave 8, 744 knock-outs, taken in view 0; frames with more than 24 in view: 279
+seed 11: peak in view: 44 at tick 3898 (wave 3); run: 15466 ticks, ended by cleared at wave 8, 743 knock-outs, taken in view 0; frames with more than 24 in view: 530
+seed 12345: peak in view: 41 at tick 1990 (wave 2); run: 15406 ticks, ended by cleared at wave 8, 744 knock-outs, taken in view 0; frames with more than 24 in view: 448
+seed 5: peak in view: 31 at tick 696 (wave 1); run: 15439 ticks, ended by cleared at wave 8, 744 knock-outs, taken in view 0; frames with more than 24 in view: 72
+seed 21: peak in view: 29 at tick 5030 (wave 4); run: 15435 ticks, ended by cleared at wave 8, 744 knock-outs, taken in view 0; frames with more than 24 in view: 90
+seed 3: peak in view: 28 at tick 569 (wave 1); run: 15505 ticks, ended by cleared at wave 8, 744 knock-outs, taken in view 0; frames with more than 24 in view: 144
+seed 2: peak in view: 24 at tick 9660 (wave 6); run: 15443 ticks, ended by cleared at wave 8, 744 knock-outs, taken in view 0; frames with more than 24 in view: 0
+seed 1: peak in view: 23 at tick 331 (wave 1); run: 15543 ticks, ended by cleared at wave 8, 744 knock-outs, taken in view 0; frames with more than 24 in view: 0
+seed 8: peak in view: 20 at tick 893 (wave 1); run: 15527 ticks, ended by cleared at wave 8, 744 knock-outs, taken in view 0; frames with more than 24 in view: 0
+seed 47: peak in view: 14 at tick 3450 (wave 3); run: 15425 ticks, ended by cleared at wave 8, 744 knock-outs, taken in view 0; frames with more than 24 in view: 0
+
+## 3. Cost of the pool, headless, one pane (cost.sh): start_match in a manual run builds the whole match in one call; three runs each
+pool 24: start_match (manual: the whole build): 2187 ms, static memory +9.6 MB probe: seed 4, poses true, still false, split false (1 panes), pool 24, touchClear 4876.0 one picture's static memory, headless: 284 KB one picture's build, headless: 999 us 
+pool 64: start_match (manual: the whole build): 2248 ms, static memory +20.9 MB probe: seed 4, poses true, still false, split false (1 panes), pool 64, touchClear 4876.0 one picture's static memory, headless: 284 KB one picture's build, headless: 479 us 
+pool 24: start_match (manual: the whole build): 2163 ms, static memory +9.6 MB probe: seed 4, poses true, still false, split false (1 panes), pool 24, touchClear 4876.0 one picture's static memory, headless: 284 KB one picture's build, headless: 654 us 
+pool 64: start_match (manual: the whole build): 2201 ms, static memory +20.9 MB probe: seed 4, poses true, still false, split false (1 panes), pool 64, touchClear 4876.0 one picture's static memory, headless: 284 KB one picture's build, headless: 651 us 
+pool 24: start_match (manual: the whole build): 2153 ms, static memory +9.6 MB probe: seed 4, poses true, still false, split false (1 panes), pool 24, touchClear 4876.0 one picture's static memory, headless: 284 KB one picture's build, headless: 664 us 
+pool 64: start_match (manual: the whole build): 2164 ms, static memory +20.9 MB probe: seed 4, poses true, still false, split false (1 panes), pool 64, touchClear 4876.0 one picture's static memory, headless: 284 KB one picture's build, headless: 691 us 
+
+## 4. The swap proof
+# h2: base files + the new horde-draw.patch = h2/park (all 9 files the same). Old and new full patches differ only in the pool line and the check's lines.
+# w9/t restored to s482 (diff -rq against s482, without .godot and .git: no difference); then git apply -R 734acaf8 and git apply 549a6693 (both --check first);
+# s482's look.gd and horde_draw_check.gd + horde-pool-64.patch 2591be48 = the same two files; diff -rq against s482: only those two differ.
+
+## 5. horde_draw_check on w9/t = s482 with 549a6693 (run64.sh), then controls with the scratch pool at 24 and 40
+pool 64: exit 0 (132 s)
+alone: 2400 ticks, 118 knock-outs, 0 pictures drawn, at most 0 at once (a pool of 64), 0 taken in view; away body-frames 5427, in the run 6573 (0 of them over 10000 up, flying); the camera's height, middle 15437
+two: 1800 ticks, 87 knock-outs, 69 pictures drawn, at most 27 at once (a pool of 64), 0 taken in view; away body-frames 2579, in the run 6421 (0 of them over 10000 up, flying); the camera's height, middle 601
+two, poses off: 900 ticks, 67 knock-outs, 66 pictures drawn, at most 25 at once (a pool of 64), 0 taken in view; away body-frames 456, in the run 4044 (0 of them over 10000 up, flying); the camera's height, middle 335
+two, seed 7: 900 ticks, 67 knock-outs, 67 pictures drawn, at most 46 at once (a pool of 64), 0 taken in view; away body-frames 329, in the run 4171 (0 of them over 10000 up, flying); the camera's height, middle 317
+HORDE DRAW: 117905 check(s), 0 failed
+pool 24: exit 1 (135 s)
+alone: 2400 ticks, 118 knock-outs, 0 pictures drawn, at most 0 at once (a pool of 24), 0 taken in view; away body-frames 5427, in the run 6573 (0 of them over 10000 up, flying); the camera's height, middle 15437
+two: 1800 ticks, 87 knock-outs, 69 pictures drawn, at most 24 at once (a pool of 24), 3 taken in view; away body-frames 2579, in the run 6421 (0 of them over 10000 up, flying); the camera's height, middle 601
+two, poses off: 900 ticks, 67 knock-outs, 66 pictures drawn, at most 24 at once (a pool of 24), 4 taken in view; away body-frames 456, in the run 4044 (0 of them over 10000 up, flying); the camera's height, middle 335
+two, seed 7: 900 ticks, 67 knock-outs, 67 pictures drawn, at most 24 at once (a pool of 24), 26 taken in view; away body-frames 329, in the run 4171 (0 of them over 10000 up, flying); the camera's height, middle 317
+FAIL  two: no picture taken while in view (3) (1 frames)
+FAIL  two, poses off: no picture taken while in view (4) (1 frames)
+FAIL  two, seed 7: no picture taken while in view (26) (1 frames)
+HORDE DRAW: 111239 check(s), 3 failed
+pool 40: exit 1 (131 s)
+alone: 2400 ticks, 118 knock-outs, 0 pictures drawn, at most 0 at once (a pool of 40), 0 taken in view; away body-frames 5427, in the run 6573 (0 of them over 10000 up, flying); the camera's height, middle 15437
+two: 1800 ticks, 87 knock-outs, 69 pictures drawn, at most 27 at once (a pool of 40), 0 taken in view; away body-frames 2579, in the run 6421 (0 of them over 10000 up, flying); the camera's height, middle 601
+two, poses off: 900 ticks, 67 knock-outs, 66 pictures drawn, at most 25 at once (a pool of 40), 0 taken in view; away body-frames 456, in the run 4044 (0 of them over 10000 up, flying); the camera's height, middle 335
+two, seed 7: 900 ticks, 67 knock-outs, 67 pictures drawn, at most 40 at once (a pool of 40), 6 taken in view; away body-frames 329, in the run 4171 (0 of them over 10000 up, flying); the camera's height, middle 317
+FAIL  two, seed 7: no picture taken while in view (6) (1 frames)
+HORDE DRAW: 117291 check(s), 1 failed
+
+## 6. The look gate: web exports of w9/t (+ hook.diff) at pool 24 and 64 (web.sh); Tools' mash scene with horde=1, match seed 7, --skip 300, 600 ticks (ticks 301-900), 960x540, vfxq=2
+s7-p24-r exit 0 frames 600
+s7-p64-r exit 0 frames 600
+s7-p24-r vs s7-p64-r: 143 of 600 frames differ; the first: frame-000458.png
+s7-p24-n exit 0 frames 600
+s7-p64-n exit 0 frames 600
+s7-p24-n vs s7-p64-n: 143 of 600 frames differ; the first: frame-000458.png
+# the differing pixels, frame by frame (pxdiff.js; frame 458 = tick 758): first and largest, Reduce flashing then normal
+458 181 px, box 680,416-742,431
+579 771 px, box 525,458-948,487
+458 181 px, box 680,416-742,431
+579 771 px, box 525,458-948,487
+# stills (fighters in them: git-ignored, docs/rendering/img/horde-draw/, kept on this PC), tools/flash/side-by-side.mjs (left pool 24, right pool 64) and crop.js (pool 24 above 64):
+#   pool64-on-reduced-t758-pool24-vs-pool64.png, pool64-on-reduced-t879-pool24-vs-pool64.png, pool64-on-normal-t879-pool24-vs-pool64.png,
+#   pool64-on-reduced-t758-crop-pool24-over-pool64.png, pool64-on-reduced-t879-crop-pool24-over-pool64.png, pool64-on-normal-t879-crop-pool24-over-pool64.png
+
+## 7. Flash: tools/flash/analyse-frames.js on the four clips
+s7-p24-r (reduced)            600   480x270      0.5    0       0.5      0.5     0/1     0  PASS
+s7-p64-r (reduced)            600   480x270      0.5    0       0.5      0.5     0/1     0  PASS
+s7-p24-n                      600   480x270      0.5    0       0.5      0.5     0/1     0  PASS
+s7-p64-n                      600   480x270      0.5    0       0.5      0.5     0/1     0  PASS

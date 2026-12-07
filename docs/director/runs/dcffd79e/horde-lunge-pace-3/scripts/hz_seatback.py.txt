@@ -1,0 +1,75 @@
+"""hz_seatback.py <tree> [fix|rows|all]: Simulation's window 9 G3 (runs 814 and 934): a seat coming back (DirHorde._seats, the else branch) was put
+at the other seat's height with no floor, and stood 650 to 784 units inside a hill until its next press. Now it's put on the floor at its new place
+when that's higher (a first join goes through SimHorde.fresh, which has the floor). rows: horde_check T12."""
+import sys, os
+T = sys.argv[1]
+WHAT = sys.argv[2] if len(sys.argv) > 2 else "all"
+
+if WHAT in ("fix", "all"):
+    p = os.path.join(T, "sim/director/horde.gd")
+    s = open(p, encoding="utf-8").read()
+    a = ("\t\t\telse:\n"
+         "\t\t\t\tP.x = x\n"
+         "\t\t\t\tP.y = y\n")
+    assert s.count(a) == 1
+    b = ("\t\t\telse:\n"
+         "\t\t\t\tP.x = x\n"
+         "\t\t\t\tP.y = maxf(y, SimFighter.floorFor(S, P, x, 0.0))   # never inside the ground at its new place (Simulation's G3, runs 814 and 934)\n")
+    s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+    print("hz_seatback fix ok")
+
+ROW = '''## T12 (Simulation's G3, 2026-12-06, runs 814 and 934): a seat coming back is put beside the other seat, at its height, but never inside the ground:
+## seat 0 stands low in a valley, 40 bh from ground well above it; seat 1 leaves and comes back there.
+func _t12() -> void:
+	print("-- T12: a seat coming back is never inside the ground")
+	var S: SimState = _t7match()
+	_t7step(S, 30)
+	var A = S.fighters[0]
+	var B = S.fighters[1]
+	SimCore.toggleAI(S, 1)   # seat 1 leaves
+	_t7step(S, 2)
+	var off: float = float(SimHorde.data().respawn.spawnBh) * DirBands.BH
+	var x0: float = -1.0
+	var x: float = 0.0
+	while x < SimConst.W:
+		if WorldTerrain.groundY(S, SimWrap.wrap(x + off)) - WorldTerrain.groundY(S, x) > 300.0:
+			x0 = x
+			break
+		x += 250.0
+	ok(B.out and x0 >= 0.0, "T12: seat 1 away, and a valley 40 bh short of higher ground (at %.0f)" % x0)
+	if x0 < 0.0:
+		SimCore.dispose(S)
+		return
+	A.x = x0
+	A.y = WorldTerrain.groundY(S, x0) + 10.0
+	A.vx = 0.0
+	A.vy = 0.0
+	A.rush = null
+	SimCore.toggleAI(S, 1)   # seat 1 comes back
+	SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+	S.out.fx.clear()
+	S.out.feed.clear()
+	var inside: float = WorldTerrain.groundY(S, B.x) - B.y
+	ok(not B.out and absf(SimWrap.sdx(A.x, B.x)) > off * 0.9, "T12: seat 1 is back, beside seat 0 (%.0f away)" % absf(SimWrap.sdx(A.x, B.x)))
+	ok(inside <= 0.5, "T12: and not inside the ground (%.1f inside, seat 0 stands %.0f below that ground)" % [inside, WorldTerrain.groundY(S, B.x) - A.y])
+	SimCore.dispose(S)
+
+
+func _init() -> void:
+'''
+
+if WHAT in ("rows", "all"):
+    p = os.path.join(T, "sim/director/tools/horde_check.gd")
+    s = open(p, encoding="utf-8").read()
+    pairs = [
+        ("func _init() -> void:\n", ROW),
+        ("\t_t11()\n\tprint(\"HORDE:", "\t_t11()\n\t_t12()\n\tprint(\"HORDE:"),
+        ("## T11: late in a run (the clock moved on), X still lands on its tick.\n",
+         "## T11: late in a run (the clock moved on), X still lands on its tick.\n## T12: a seat coming back is never inside the ground.\n"),
+    ]
+    for a, b in pairs:
+        assert s.count(a) == 1, a[:60]
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+    print("hz_seatback rows ok")

@@ -1,0 +1,23 @@
+// node hz_sum.js <probe log> <Simulation's runs.txt>: the heavy falls' launch plans in the probe's runs, and each run's length against the
+// same run (index) in Simulation's 1,000 (the draft: the plain launch).
+const fs = require('fs');
+const runs = f => fs.readFileSync(f, 'utf8').split(/\r?\n/).filter(l => l.startsWith('RUN ')).map(l => JSON.parse(l.slice(4)));
+const P = runs(process.argv[2]);
+const D = new Map(runs(process.argv[3]).map(r => [r.i, r]));
+const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(p * (s.length - 1) + 0.5)]; };
+let falls = 0, offered = 0, bhits = 0, launched = 0, jumps = 0, homing = 0; const chosen = {};
+const dl = [], pl = [], diff = [];
+let same = 0, endSame = 0;
+for (const r of P) {
+  const c = r.c; falls += c.hzFalls; offered += c.hzOffered; bhits += c.hzBHits; launched += c.hzLaunched;
+  jumps += c.hzJumps || 0; homing += c.hzHoming || 0;
+  for (const [k, v] of Object.entries(c.hzChosen)) chosen[k] = (chosen[k] || 0) + v;
+  const d = D.get(r.i);
+  if (d) { dl.push(d.runT / 60); pl.push(r.runT / 60); diff.push((r.runT - d.runT) / 60); if (r.end === d.end) endSame++; if (r.runT === d.runT) same++; }
+}
+console.log(`runs ${P.length} (matched in the draft's records: ${dl.length}; same end ${endSame}; same length ${same})`);
+console.log(`heavy falls planned ${falls} (horde_fall launched cues ${launched}); a building offered in ${offered} (${(100 * offered / Math.max(1, falls)).toFixed(1)}%)`);
+console.log(`chosen: ${Object.entries(chosen).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v} (${(100 * v / falls).toFixed(1)}%)`).join(', ')}`);
+console.log(`building hits by a pack body: ${bhits}`);
+if (jumps || homing || P.some(r => 'hzJumps' in r.c)) console.log(`jumps over 1,000 u in a tick: ${jumps}; rush ticks homing on an away body: ${homing}; first jump ticks: ${P.map(r => r.c.hzJumpAt).filter(t => t >= 0).join(', ') || 'none'}`);
+if (dl.length) console.log(`run length, s: draft median ${q(dl, .5).toFixed(2)} p10 ${q(dl, .1).toFixed(2)} p90 ${q(dl, .9).toFixed(2)}; this tree median ${q(pl, .5).toFixed(2)} p10 ${q(pl, .1).toFixed(2)} p90 ${q(pl, .9).toFixed(2)}; per-run change median ${q(diff, .5).toFixed(2)} (min ${Math.min(...diff).toFixed(2)}, max ${Math.max(...diff).toFixed(2)})`);

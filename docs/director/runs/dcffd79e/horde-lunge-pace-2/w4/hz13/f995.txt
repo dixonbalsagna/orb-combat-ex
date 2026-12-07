@@ -1,0 +1,10 @@
+ok    G3: every run ended by a ruled end (1 of 1)
+ok    G4: recorded runs replay to the same hash (0 of 0)
+ok    G6: no exchange ever ran (0 ticks) and no seat was locked (0)
+ok    G7: away bodies inert (0 changed, 0 hit) and places' power 0 (0 ticks above)
+ok    G8: 0 seat ticks gated (0), 0 pack launches (0), knock-backs (0) or grabs (0), 0 whole-fight holds (0)
+ok    G8b: no rush homed on an away body at a tick's end (0) and no seat or pack body in the fight moved more than 1000 units in a tick (0 jumps; the largest step 374)
+ok    G8: no seat pushed against its held stick with a pack body in reach (0; the sim has no body-against-body collision)
+ok    G9: 0 bystander deaths (0) and no death word in a horde cue (0)
+HORDE GATES: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).

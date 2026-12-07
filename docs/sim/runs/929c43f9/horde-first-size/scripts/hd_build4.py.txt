@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Horde first size, step 4 (Simulation, 2026-12-06): a blast on the pack is read from the shot's own event (shot_hit: its kind and outcome),
+not the damage event (a bolt's plain landing names no weight). python hd_build4.py <tree>"""
+import sys, os
+root = sys.argv[1]
+p = os.path.join(root, 'sim/director/horde.gd')
+s = open(p, encoding='utf8', newline='').read()
+a = '''		var e = fx[n]
+		if e.type != "damage" or String(e.kind) != "blast":
+			continue
+		var k: int = int(e.victim)
+		if k < SimHorde.seats or k >= S.fighters.size():
+			continue
+		var M = S.fighters[k]
+		if M.out or M.hd.kind == 0 or M.hd.phase < 1 or M.hd.phase > 5:
+			continue   # away, a seat, or already sent: a blast on it counts for nothing
+		var a: int = int(e.attacker)
+		var A = S.fighters[a] if a >= 0 and a < SimHorde.seats else null
+		var big: bool = String(e.weight) == "heavy"
+'''
+b = '''		var e = fx[n]
+		if e.type != "shot_hit" or String(e.outcome) != "hit":
+			continue   # a shot that met a body and landed (SimFx.shotHit: its kind, its owner, the outcome)
+		var k: int = int(e.victim)
+		if k < SimHorde.seats or k >= S.fighters.size():
+			continue
+		var M = S.fighters[k]
+		if M.out or M.hd.kind == 0 or M.hd.phase < 1 or M.hd.phase > 5:
+			continue   # away, a seat, or already sent: a blast on it counts for nothing
+		var a: int = int(e.actor)
+		var A = S.fighters[a] if a >= 0 and a < SimHorde.seats else null
+		var big: bool = String(e.kind) == "charged"   # the charged shot counts 2.5; a bolt, an arc, a spread's pellet or a mine 1
+'''
+assert s.count(a) == 1
+s = s.replace(a, b)
+s = s.replace("## weight (page section 1: a bolt 1, a charged shot 2.5, horde.json blow.shot). Read from the tick's damage events, as SimMood.tick reads them\n",
+              "## weight (page section 1: a bolt 1, a charged shot 2.5, horde.json blow.shot). Read from the tick's shot events, as SimMood.tick reads its events\n")
+open(p, 'w', encoding='utf8', newline='').write(s)
+print('hd_build4 applied to', root)

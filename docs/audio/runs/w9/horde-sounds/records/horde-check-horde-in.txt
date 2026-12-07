@@ -1,0 +1,49 @@
+
+the horde is IN this build
+--- the sounds
+ok    horde_cues.json is enabled (it makes no sound until the sim sends a horde cue)
+ok    horde.wave   renders: 0.86 s, peak -7.0 dB
+ok    horde.heart  renders: 0.36 s, peak -9.0 dB
+ok    horde.down   renders: 0.74 s, peak -6.0 dB
+ok    horde.up     renders: 0.60 s, peak -8.0 dB
+ok    every rule is whole, names sounds the bank has, and sits between -20 and -1 dB; every silence has its reason (24 rules, 4 silent) 
+ok    the frequent sounds (arriving, winding up, swinging, falling) stay under a heavy hit's rung (the most 52, a heavy hit is 60)
+ok    what the player must not miss is higher: down over the wave's horn, a blow from behind over a plain wind-up
+ok    the warm-up renders them in a build with the horde (4 of 4)
+     wrote horde-new-sounds.wav: 10.0 s, 9 horde sounds, peak 0.3 dB, error 0
+--- the cues
+ok    every cue of the contract (15 of them, 30 texts) is a sound or a named silence, and does what its rule says 
+     silent on purpose: horde_blow/off, horde_lone/, horde_pack/guarded, horde_pack/hit
+ok    a horde cue the data does not know makes no sound (and the real match below fails the check if it ever sends one)
+ok    a wind-up from behind is louder (-6.1 over -13.4 dB), lower and doubled, and ranks higher
+ok    the wave's horn is in the middle of the screen, from no one
+ok    and the whole mapper hands it on
+ok    an arrival is heard by kind: a bruiser lower (0.78), a speedster higher (1.36) than a fodder (1.15)
+ok    a body sent by a medium blow falls once: its landing (the same word again) is silent
+ok    a body launched by a heavy falls once, and its landing is silent
+ok    every body dropped where it stands is heard
+ok    a place that refilled and is sent again is heard again
+ok    a bruiser falls heavier than a fodder (-3.4 over -7.4 dB)
+ok    the last legs share the brink's caption class, so one line says it
+ok    worn down: the quarter is louder and lower than the half (-5.0 over -9.1 dB)
+ok    the end has its own sound for each of cleared, down and time
+--- switched off
+ok    with the file's `enabled` false no horde cue makes any sound
+--- a real horde match
+     12000 ticks played; the horde cues the sim sent: horde_arrive/bruiser x31, horde_arrive/fodder x352, horde_arrive/speedster x7, horde_blow/air x481, horde_blow/off x127, horde_blow/start x837, horde_blow/whiff x63, horde_fall/dropped x310, horde_fall/sent x160, horde_join/back x1, horde_join/fresh x1, horde_leave/ x1, horde_lone/6 x1, horde_pack/blocked x7, horde_pack/dodged x12, horde_pack/hit x53, horde_pack/miss x13, horde_rest/1 x2, horde_rest/2 x2, horde_rest/3 x2, horde_wave/1 x2, horde_wave/2 x2, horde_wave/3 x2, horde_wind/p1 x170, horde_wind/p2 x58
+ok    every horde cue the sim sent is in the data 
+ok    the match sent horde_wave/1
+ok    the match sent horde_arrive/fodder
+ok    the match sent horde_wind/
+ok    the match sent horde_blow/start
+ok    the match sent horde_fall/dropped
+ok    the match sent horde_pack/hit
+ok    and each was heard: { "horde.wave": 6, "horde.arrive": 390, "horde.swing": 837, "horde.behind": 128, "horde.fall": 470, "horde.wind": 164, "horde.rest": 6, "horde.join": 3 }
+ok    the sim's state is the same with the sound read or not
+     wrote horde-play.wav: 41.0 s, 2004 horde sounds, peak 1.3 dB, error 0
+--- a player who takes it
+     ended on tick 3201, over = 2; sent: horde_worn/half, horde_worn/quarter, horde_last/, horde_down/, horde_over/down
+ok    the body wore down by its stages to the last legs, the player went down, and the run ended (over = 2)
+ok    and each was heard once: the two wear stages, the last legs, the fall (two layers) and the end (two layers) { "horde.wave": 1, "horde.arrive": 3, "horde.wind": 66, "horde.behind": 18, "horde.worn": 2, "coop.brink": 1, "horde.down": 2, "horde.over": 2 }
+     wrote horde-wear-down.wav: 12.4 s, 26 horde sounds, peak 2.0 dB, error 0
+HORDE SOUND: 0 check(s) failed

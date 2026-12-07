@@ -1,0 +1,13 @@
+diff --git a/render/tools/flash_capture.gd b/render/tools/flash_capture.gd
+index d90b4af..c09f08c 100644
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -202,6 +202,8 @@ func _finish_begin() -> void:
+ ## the one energy model on, when the build has it. No word, no key: the setup stays empty and the clip is the one the hook always made.
+ func _film_setup() -> Dictionary:
+ 	var su: Dictionary = {}
++	if _page_flag("horde"):
++		su["horde"] = true   # (scratch only: Rendering's horde-draw stills)
+ 	if _page_flag("peak"):
+ 		su["startTier"] = 4
+ 	elif _page_kv("tier") != "":

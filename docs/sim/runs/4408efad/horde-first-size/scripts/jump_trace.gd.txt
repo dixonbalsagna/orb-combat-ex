@@ -1,0 +1,35 @@
+extends "res://sim/core/tools/horde_gates.gd"
+## SCRATCH (Simulation): gate run 356 (Hard, two from the start) traced round its jump at t5223. Not for landing.
+func _init() -> void:
+	var i: int = 356
+	var seed: int = 1000 + i
+	var su: Dictionary = PLAYS.duplicate(true)
+	su["aiLevel"] = LEVELS[i % 3]
+	su = WorldDefault.apply(su, seed, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, su)
+	var pads: Array = []
+	for s in range(2):
+		var p := Pad.new()
+		p.seat = s
+		p.seed = seed * 31 + s
+		pads.append(p)
+	for t in range(5230):
+		var ins: Array = [null, null, null, null, null]
+		for p in pads:
+			ins[p.seat] = _intent(S, p, t)
+		SimCore.step(S, ins)
+		if t >= 5216 and t <= 5225:
+			var f = S.fighters[4]
+			var ev: Array = []
+			for e in S.out.fx:
+				if int(e.get("actor")) == 4 or int(e.get("victim")) == 4 or (e.type == "cue" and String(e.kind).begins_with("horde")):
+					ev.append("%s:%s:%s" % [e.type, String(e.get("kind")), String(e.get("text"))])
+			var gy: float = WorldTerrain.groundY(S, f.x)
+			print("T%d slot4 (%.0f, %.0f) ground %.0f vx %.0f vy %.0f state %s phase %d out %s rush %s | %s" % [t, f.x, f.y, gy, f.vx, f.vy, f.state, f.hd.phase, str(f.out), ("%s at slot %d off %.0f end %.3f" % [f.rush.maker, S.fighters.find(f.rush.tgt), f.rush.off, f.rush.end - S.T]) if f.rush != null and f.rush.tgt != null else ("point %s (%.0f, %.0f)" % [f.rush.maker, f.rush.px, f.rush.py] if f.rush != null else "none"), ", ".join(ev)])
+			for s in range(2):
+				var P = S.fighters[s]
+				print("     seat %d (%.0f, %.0f) state %s" % [s, P.x, P.y, P.state])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	quit(0)

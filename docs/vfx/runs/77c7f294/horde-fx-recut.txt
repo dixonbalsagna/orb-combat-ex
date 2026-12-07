@@ -1,0 +1,17 @@
+horde-fx re-cut run record, VFX, 2026-12-07
+Park docs/vfx/pending/horde-fx/apply.patch sha1 8aa0cf7fc7f69a703d82e1f1568f77f10caae64a (8 files, 0 CR), re-cut on main 77c7f294e after window 8 changed effects_check. grant-tools-map.patch 080377ec unchanged.
+Change from 6831d660: the new base, and the test only: the horde rows start an ordinary match whatever the horde's data switch says (with the switch on one row failed because the seat it used is an away body), plus one row that an away body's entrance ends at once.
+
+APPLY: all 28 patches of the window 9 list (s482) apply in order with it in place, with grant-tools-map and Tools' horde-fx-cases; validate 351 files, 0 errors.
+Trees: a scratch copy of main 77c7f294e + horde-core, horde-director, horde-lunge-pace, grant-controls-control, grant-netcode-desync, grant-tools-schema-ci, horde-fixtures + the re-cut (+ grant-tools-map). Switch "on" = data/fight/horde.json enabled true.
+
+effects_check
+  switch off                         passed, 0 fails, 0 script errors
+  switch on                          the 16 horde rows pass; the check as a whole FAILS (34 rows, 521 script errors): rows written for a two-fighter duel (beam carry-ons a horde refuses, zips and exchanges that never start, entrance craters, the aura of two duellists; 512 of the errors are one test helper after an earlier stub failed). Not a switch-on gate.
+  whole window 9 list, switch off    passed, 0 fails, 0 script errors
+hash_check
+  switch off                         passed (hashes as the sim alone; effects ran: max trail strength 0.95)
+  switch on                          FAILS: "DIFFERS first at tick 60" in every rendered run, IDENTICALLY without horde-fx (same two hashes), so not horde-fx.
+    Cause (probe): the game starts each match with its input hub's setup (both seats on the stick's act path, act.v2); hash_check's plain sim does not. In a duel the computer turns it on at tick 1 so they agree; in a horde the seats start away (out), nothing turns it on, and the hash includes it from then on. A check's setup, not an effect writing the sim.
+    Tried in scratch (NOT in the patch): the plain sim given the hub's setup: all rendered runs "same as the sim alone" with the switch on. The check still exits 1 there: with both seats the computer no wave starts (the seats stay away), 0 trail marks, so its coverage condition says it proves nothing.
+Node checks (switch off tree): validate 346 files 0 errors; check-scripts table 345, ratchet 54; lint-determinism 0; ratchet-two-fighter 364 of 365.

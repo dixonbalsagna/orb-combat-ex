@@ -1,0 +1,32 @@
+
+the horde is NOT in this build
+--- the sounds
+ok    horde_cues.json is enabled (it makes no sound until the sim sends a horde cue)
+ok    horde.wave   renders: 0.86 s, peak -7.0 dB
+ok    horde.heart  renders: 0.36 s, peak -9.0 dB
+ok    horde.down   renders: 0.74 s, peak -6.0 dB
+ok    horde.up     renders: 0.60 s, peak -8.0 dB
+ok    every rule is whole, names sounds the bank has, and sits between -20 and -1 dB; every silence has its reason (24 rules, 4 silent) 
+ok    the frequent sounds (arriving, winding up, swinging, falling) stay under a heavy hit's rung (the most 52, a heavy hit is 60)
+ok    what the player must not miss is higher: down over the wave's horn, a blow from behind over a plain wind-up
+ok    the warm-up renders them in no build without the horde (0 of 4)
+--- the cues
+ok    every cue of the contract (15 of them, 30 texts) is a sound or a named silence, and does what its rule says 
+     silent on purpose: horde_blow/off, horde_lone/, horde_pack/guarded, horde_pack/hit
+ok    a horde cue the data does not know makes no sound (and the real match below fails the check if it ever sends one)
+ok    a wind-up from behind is louder (-6.1 over -13.4 dB), lower and doubled, and ranks higher
+ok    the wave's horn is in the middle of the screen, from no one
+ok    and the whole mapper hands it on
+ok    an arrival is heard by kind: a bruiser lower (0.78), a speedster higher (1.36) than a fodder (1.15)
+ok    a body sent by a medium blow falls once: its landing (the same word again) is silent
+ok    a body launched by a heavy falls once, and its landing is silent
+ok    every body dropped where it stands is heard
+ok    a place that refilled and is sent again is heard again
+ok    a bruiser falls heavier than a fodder (-3.4 over -7.4 dB)
+ok    the last legs share the brink's caption class, so one line says it
+ok    worn down: the quarter is louder and lower than the half (-5.0 over -9.1 dB)
+ok    the end has its own sound for each of cleared, down and time
+--- switched off
+ok    with the file's `enabled` false no horde cue makes any sound
+skip  the real horde match needs the horde; the rows above stand on their own
+HORDE SOUND: 0 check(s) failed

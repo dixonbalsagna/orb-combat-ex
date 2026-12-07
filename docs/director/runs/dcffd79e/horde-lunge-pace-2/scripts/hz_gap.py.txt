@@ -1,0 +1,25 @@
+"""hz_gap.py <tree>: after hz_probe2.py, add to hz_gates_probe.gd a reading of each seat's pack blow that lands (a damage event, a seat on a pack body):
+the gap centre to centre at the hit, and how much farther it is than the brawl's reach (contact.reach) plus the mark's own move on that tick.
+Counters: hzLand (blows landed), hzGap (buckets: <= 59, <= 68, <= 76, <= 87, more), hzOver (gap > reach + the mark's move + 0.5), hzGapMax."""
+import sys, os
+T = sys.argv[1]
+p = os.path.join(T, "sim/core/tools/hz_gates_probe.gd")
+s = open(p, encoding="utf-8").read()
+a = '\t\t\tif e.type == "building_hit" and int(e.actor) >= SimHorde.seats:\n'
+assert s.count(a) == 1
+b = ('\t\t\tif e.type == "damage" and int(e.attacker) >= 0 and int(e.attacker) < SimHorde.seats and int(e.victim) >= SimHorde.seats and String(e.region) == "core":\n'
+     '\t\t\t\tvar sa = S.fighters[int(e.attacker)]\n'
+     '\t\t\t\tvar vy0: float = float(e.y) - 90.0\n'
+     '\t\t\t\tvar gp: float = SimDetMath.hypot(SimWrap.sdx(sa.x, float(e.x)), vy0 - sa.y)\n'
+     '\t\t\t\tvar ms: float = SimDetMath.hypot(SimWrap.sdx(float(hzPos[int(e.victim)][0]), float(e.x)), vy0 - float(hzPos[int(e.victim)][1]))\n'
+     '\t\t\t\tc.hzLand += 1\n'
+     '\t\t\t\tc.hzGapMax = maxf(c.hzGapMax, gp)\n'
+     '\t\t\t\tvar bk: int = 0 if gp <= 59.0 else (1 if gp <= 68.0 else (2 if gp <= 76.0 else (3 if gp <= 87.0 else 4)))\n'
+     '\t\t\t\tc.hzGap[bk] += 1\n'
+     '\t\t\t\tif gp > float(DirData.contact().reach) + ms + 0.5:\n'
+     '\t\t\t\t\tc.hzOver += 1\n'
+     + a)
+s = s.replace(a, b)
+s = s.replace('"hzFalls": 0, "hzJumps": 0,', '"hzFalls": 0, "hzLand": 0, "hzGap": [0, 0, 0, 0, 0], "hzOver": 0, "hzGapMax": 0.0, "hzJumps": 0,', 1)
+open(p, "w", encoding="utf-8", newline="\n").write(s)
+print("hz_gap ok")

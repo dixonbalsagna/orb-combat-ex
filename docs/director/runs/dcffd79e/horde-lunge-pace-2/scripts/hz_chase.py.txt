@@ -1,0 +1,24 @@
+"""hz_chase.py <tree>: after hz_stepin2.py. _pace paces a lunge at the lunge's speed plus the body's own move a tick (at most the lunge's again): a
+body in the fight circles at 0.7 to 1.0 of flat out (47 to 58 units a tick), nearly the lunge's 66.7, so a flight held to the lunge's speed alone
+closed on it at 9 to 20 a tick, and each blow waited while it chased: runs took 1.7 times as long (Encounter's read of the step-in tree; the
+lunge-pace tree's 1.01 was the rush ending a tick short, its last move taking the rest). A body moved by a rush (an arrival's streak) has no speed
+of its own here, so it still outruns the lunge, and the flight stops beyond reach."""
+import sys, os
+p = os.path.join(sys.argv[1], "sim/director/horde.gd")
+s = open(p, encoding="utf-8").read()
+a = "\tvar n: int = maxi(1, int(ceil(path / (_lungeSpeed(S) * SimConst.DT) - 1.0e-9)))\n"
+assert s.count(a) == 1
+b = ("\tvar chase: float = minf(_lungeSpeed(S), SimDetMath.hypot(r.tgt.vx, r.tgt.vy)) * SimConst.DT   # the body's own move a tick, at most the lunge's: a lunge keeps up with a body in the fight\n"
+     "\tvar n: int = maxi(1, int(ceil(path / (_lungeSpeed(S) * SimConst.DT + chase) - 1.0e-9)))\n")
+s = s.replace(a, b)
+a2 = ("## A seat's lunge in flight, paced by distance at the lunge's speed (Simulation's G3, 2026-12-06: a body that moved off during the wind-up\n"
+      "## was reached in the ticks the first distance allowed, up to 991 units in a tick). The blow's tick is never sooner than the remaining path at\n"
+      "## the lunge's speed, so no step of the flight is longer than the lunge's own.")
+assert s.count(a2) == 1
+b2 = ("## A seat's lunge in flight, paced by distance (Simulation's G3, 2026-12-06: a body that moved off during the wind-up was reached in the ticks\n"
+      "## the first distance allowed, up to 991 units in a tick). The blow's tick is never sooner than the remaining path allows at the lunge's speed\n"
+      "## plus the body's own move a tick (at most the lunge's again, so a lunge keeps up with a body circling at nearly its speed), so no step of the\n"
+      "## flight is longer than that.")
+s = s.replace(a2, b2)
+open(p, "w", encoding="utf-8", newline="\n").write(s)
+print("hz_chase ok")

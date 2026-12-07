@@ -1,0 +1,16 @@
+"""hz_blowcount.py <tree>: on hz_gates_probe.gd (after hz_probe2.py), count each seat's horde_blow cues by text (start, whiff, air, off), the seats'
+melee hits on the pack (damage with region core from a seat), and the press_ack/refusals, per run (c.hzBlow)."""
+import sys, os
+p = os.path.join(sys.argv[1], "sim/core/tools/hz_gates_probe.gd")
+s = open(p, encoding="utf-8").read()
+a = '\t\t\tif e.type == "building_hit" and int(e.actor) >= SimHorde.seats:\n'
+assert s.count(a) == 1
+b = ('\t\t\tif e.type == "cue" and String(e.kind) == "horde_blow":\n'
+     '\t\t\t\tc.hzBlow[String(e.text)] = int(c.hzBlow.get(String(e.text), 0)) + 1\n'
+     '\t\t\tif e.type == "damage" and int(e.attacker) >= 0 and int(e.attacker) < SimHorde.seats and int(e.victim) >= SimHorde.seats and String(e.region) == "core":\n'
+     '\t\t\t\tc.hzBlow["hit"] = int(c.hzBlow.get("hit", 0)) + 1\n'
+     + a)
+s = s.replace(a, b)
+s = s.replace('"hzFalls": 0,', '"hzFalls": 0, "hzBlow": {},', 1)
+open(p, "w", encoding="utf-8", newline="\n").write(s)
+print("hz_blowcount ok")

@@ -1,0 +1,110 @@
+# horde-draw re-cut on horde-strikes (Rendering, 2026-12-06): readings.
+# Trees (scratch exports, git -c core.autocrlf=false):
+#   base = main 0fee9b54 + the horde chain, in order: horde-core a5d0a824, horde-director 03d2817e, horde-lunge-pace 20b4f072, grant-controls-control 85af72a9,
+#          grant-netcode-desync 36abb245, grant-tools-schema-ci f658c2e5, horde-poses 519a1a5b + its grant 0f7a88be, horde-strikes 33c1b951 + its grant 37847d33;
+#   park = base + horde-draw.patch (a729525a with the pool at 12; 734acaf8 with the pool at 24, the final park, run4.sh); old = base + the first park (1525d58e) with the new check (the negative control); p24 = park with HORDE_FALLEN_MAX 24 (scratch only).
+# Every Godot run one at a time, at below-normal priority, through tools/godot-run.sh, with a fresh data folder (run1.sh, run2.sh, run3.sh, g15.sh, det.sh, build.sh). Captures through Tools' capture-web, one at a time (caps.sh, cw.sh).
+
+## render/tools/horde_draw_check.gd on the park (final, run3.sh)
+pair bake: 277 ms, 809 poses
+alone: 2400 ticks, 118 knock-outs, 0 pictures drawn, at most 0 at once, 0 taken in view; away body-frames 5104, in the run 6896 (0 of them over 10000 up, flying); the camera's height, middle 15779
+two: 1800 ticks, 79 knock-outs, 56 pictures drawn, at most 12 at once, 9 taken in view; away body-frames 2561, in the run 6439 (0 of them over 10000 up, flying); the camera's height, middle 2954
+two: picture-frames read for the lying pose 4263, going limp 170
+two, poses off: 900 ticks, 60 knock-outs, 58 pictures drawn, at most 12 at once, 18 taken in view; away body-frames 238, in the run 4262 (0 of them over 10000 up, flying); the camera's height, middle 2152
+two, poses off: picture-frames read for the lying pose 4244, going limp 0
+shaders: 4 in the horde's bodies and pictures, 3 in a plain match's; new to the horde and not warmed: []
+HORDE DRAW: 60919 check(s), 0 failed
+
+## The negative control: the same check on "old" (the first park, which lays the last pose on its side)
+pair bake: 270 ms, 809 poses
+alone: 2400 ticks, 118 knock-outs, 0 pictures drawn, at most 0 at once, 0 taken in view; away body-frames 5104, in the run 6896 (0 of them over 10000 up, flying); the camera's height, middle 15779
+two: 1800 ticks, 79 knock-outs, 56 pictures drawn, at most 12 at once, 9 taken in view; away body-frames 2561, in the run 6439 (0 of them over 10000 up, flying); the camera's height, middle 2954
+two: picture-frames read for the lying pose 4380, going limp 0
+two, poses off: 900 ticks, 60 knock-outs, 58 pictures drawn, at most 12 at once, 18 taken in view; away body-frames 238, in the run 4262 (0 of them over 10000 up, flying); the camera's height, middle 2152
+two, poses off: picture-frames read for the lying pose 4246, going limp 0
+shaders: 4 in the horde's bodies and pictures, 3 in a plain match's; new to the horde and not warmed: []
+FAIL  two: a fallen picture not in its lying pose (4380 frames)
+FAIL  two: no picture taken while in view (9) (1 frames)
+FAIL  two, poses off: no picture taken while in view (18) (1 frames)
+HORDE DRAW: 60989 check(s), 3 failed
+# The lying-pose row fails in every picture-frame read (4,380 of 4,380). The taken-in-view row was a fail then; the final check makes it a note (the EP: keep 12, the oldest goes).
+
+## The demand: the same check on p24 (the pool at 24)
+pair bake: 251 ms, 809 poses
+alone: 2400 ticks, 118 knock-outs, 0 pictures drawn, at most 0 at once, 0 taken in view; away body-frames 5104, in the run 6896 (0 of them over 10000 up, flying); the camera's height, middle 15779
+two: 1800 ticks, 79 knock-outs, 56 pictures drawn, at most 20 at once, 0 taken in view; away body-frames 2561, in the run 6439 (0 of them over 10000 up, flying); the camera's height, middle 2954
+two: picture-frames read for the lying pose 4771, going limp 170
+two, poses off: 900 ticks, 60 knock-outs, 58 pictures drawn, at most 20 at once, 0 taken in view; away body-frames 238, in the run 4262 (0 of them over 10000 up, flying); the camera's height, middle 2152
+two, poses off: picture-frames read for the lying pose 4747, going limp 0
+shaders: 4 in the horde's bodies and pictures, 3 in a plain match's; new to the horde and not warmed: []
+HORDE DRAW: 62961 check(s), 0 failed
+# With the chain the camera stays near the ground (middle height 2,954 with two players, 7,065 on the first park): in the first park the seat was carried up by a lunge
+# homing on a parked body (1,322 frames over 10,000; Simulation's G8b, fixed by SimHorde.unaim), and the camera followed. So more pictures stay in view: at most 20 at once.
+
+## Rendering's 15 checks on the park, switch off (g15.sh)
+import exit 0
+after_check exit 0 (0 FAIL lines)
+depth_check exit 0 (0 FAIL lines)
+flash_check exit 0 (0 FAIL lines)
+flash_reg_check exit 0 (0 FAIL lines)
+flight_check exit 0 (0 FAIL lines)
+ground_check exit 0 (0 FAIL lines)
+hud_words_check exit 0 (0 FAIL lines)
+lane_check exit 0 (0 FAIL lines)
+open_check exit 0 (0 FAIL lines)
+pane_check exit 0 (0 FAIL lines)
+patch_check exit 0 (0 FAIL lines)
+shape_check exit 0 (0 FAIL lines)
+sky_check exit 0 (0 FAIL lines)
+stage_check exit 0 (0 FAIL lines)
+cue_check exit 0 (0 FAIL lines)
+DONE
+
+## The state hash: render/tools/determinism.gd, plain and --intro (det.sh)
+# park
+determinism exit 0
+determinism_intro exit 0
+seed 12345: 90 checkpoints to tick 5400, final 50ddb8e520b02828
+seed 4: 90 checkpoints to tick 5400, final a356b280877b5a36
+# base
+determinism exit 0
+determinism_intro exit 0
+seed 12345: 90 checkpoints to tick 5400, final 50ddb8e520b02828
+seed 4: 90 checkpoints to tick 5400, final a356b280877b5a36
+# The logs, park against base, plain and --intro: the same line for line but the pair bake's time.
+
+## Pictures: capture-web, Tools' mash scene (both seats human, mashing), seed 12345, 960x540, vfxq=2; web exports of base, old and park (caps.sh, cw.sh).
+# The capture hook took a scratch-only page word, horde=1, that adds "horde": true to the match's setup (not in the park).
+# Switch off (no word), ticks 0-239, base against park: Reduce flashing 0 of 240 frames differ; normal 0 of 240 differ.
+# Switch on (horde=1), ticks 0-599, old against park: Reduce flashing 534 of 600 differ; normal 534 of 600 differ. Frames 1 to 62 are the same in both modes; the first
+#   that differs is 63, the first fallen picture. Every difference is the fallen pictures: flat on the ground in Animation's lying pose, where the old lay the last pose on its side.
+# Stills (fighters in them: git-ignored, docs/rendering/img/horde-draw/, kept on this PC), made with tools/flash/side-by-side.mjs (left the first park 1525d58e, right a729525a):
+#   recut-on-reduced-t300-old-vs-new.png, recut-on-reduced-t540-old-vs-new.png, recut-on-normal-t300-old-vs-new.png; recut-off-reduced-t120-main-vs-new-identical.png.
+
+## Flash, switch on: Tools' run-pixels on the park's web export, the mash clip with the scratch page word horde=1, both modes, sizes 960x540 and 1024x768, all readings.
+#   node tools/flash/run-pixels.mjs --dir <park site> --path "/play/index.html?flashcap=1&horde=1" --out <scratch> --only mash --jobs 1 --sizes 960x540,1024x768 --all-readings
+#   (On Git Bash: MSYS_NO_PATHCONV=1, and the site and out paths in C:/ form.)
+mash-normal: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1, 0 dips, 751s, worst of 4 readings (960x540 at scale 1)
+mash-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1, 0 dips, 734s, worst of 4 readings (960x540 at scale 1)
+clip                     ticks  general  red  area-15%  2 s mem  margin  dips  verdict
+mash-normal               1800        2    0         2        1     1/4     0  PASS
+mash-reduced              1800        2    0         2        1     1/4     0  PASS
+# Every register count agrees with the headless run. An automated check, not a clearance. (The first park read margin 0/4 on its tree.)
+
+## The pool at 24 (the EP, 2026-12-06: no picture taken while in view; the row a real check again on the two-player runs). The final park, 734acaf8 (run4.sh).
+pair bake: 598 ms, 809 poses
+alone: 2400 ticks, 118 knock-outs, 0 pictures drawn, at most 0 at once, 0 taken in view; away body-frames 5104, in the run 6896 (0 of them over 10000 up, flying); the camera's height, middle 15779
+two: 1800 ticks, 79 knock-outs, 56 pictures drawn, at most 20 at once, 0 taken in view; away body-frames 2561, in the run 6439 (0 of them over 10000 up, flying); the camera's height, middle 2954
+two: picture-frames read for the lying pose 4771, going limp 170
+two, poses off: 900 ticks, 60 knock-outs, 58 pictures drawn, at most 20 at once, 0 taken in view; away body-frames 238, in the run 4262 (0 of them over 10000 up, flying); the camera's height, middle 2152
+two, poses off: picture-frames read for the lying pose 4747, going limp 0
+shaders: 4 in the horde's bodies and pictures, 3 in a plain match's; new to the horde and not warmed: []
+HORDE DRAW: 62961 check(s), 0 failed
+# Switch on, the pool at 12 (a729525a) against 24, the mash clip with horde=1, 600 frames: Reduce flashing 200 of 600 differ, normal 200 of 600; the first that differs is
+#   388 in both, the first time the pool of 12 took a body away in view. Still: recut-on-reduced-t540-pool12-vs-pool24.png (git-ignored).
+# Switch off: HORDE_FALLEN_MAX is read only in SimHost._horde_events and PaneWorld._bs_fallen, both behind S.hordeOn, so the switch-off reads above stand.
+# Flash, the pool at 24 (run-pixels on the pool-24 export, as above):
+mash-normal: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1, 0 dips, 738s, worst of 4 readings (960x540 at scale 1)
+mash-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1, 0 dips, 708s, worst of 4 readings (960x540 at scale 1)
+mash-normal               1800        2    0         2        1     1/4     0  PASS  n/a
+mash-reduced              1800        2    0         2        1     1/4     0  PASS  n/a

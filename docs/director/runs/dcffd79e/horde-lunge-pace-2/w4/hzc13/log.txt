@@ -1,0 +1,2 @@
+13:52:31 horde exit 1 in 208 s: FAIL  T11 X from 250, the clock 457.7 s on: moves on every tick from its flight's first (7) to the blow's (-1), evenly (inf to 0.0), none longer than the lunge's (66.7)
+13:52:32 lane done

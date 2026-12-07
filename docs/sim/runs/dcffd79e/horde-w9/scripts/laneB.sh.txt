@@ -1,0 +1,6 @@
+#!/bin/sh
+# laneB.sh (window 9 horde G3): Encounter's horde_check, then gate runs 333 to 666. One Godot job, below normal.
+SP="<scratchpad>"
+TMO=1800 sh "$SP/w9/run.sh" "$SP/w9/rc" horde_check res://sim/director/tools/horde_check.gd
+TMO=30000 sh "$SP/w9/run.sh" "$SP/w9/rc" gates_B res://sim/core/tools/horde_gates.gd -- --from=333 --to=666 --every=50 --g5=0
+echo "lane B done"

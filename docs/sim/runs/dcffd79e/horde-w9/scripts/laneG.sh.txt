@@ -1,0 +1,7 @@
+#!/bin/sh
+# laneG.sh: window 9's final chain: CI's jump row and its negative control, then horde_check. Below normal.
+SP="<scratchpad>"
+TMO=600 sh "$SP/w9/run.sh" "$SP/w9/rf" f_jump_row res://sim/core/tools/horde_gates.gd -- --jump-row
+TMO=600 sh "$SP/w9/run.sh" "$SP/w9/rf" f_jump_row_neg res://sim/core/tools/horde_gates.gd -- --jump-row --negative-control
+TMO=1200 sh "$SP/w9/run.sh" "$SP/w9/rf" f_horde_check res://sim/director/tools/horde_check.gd
+echo "lane G done"

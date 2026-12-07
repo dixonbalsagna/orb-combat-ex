@@ -1,0 +1,6 @@
+08:16:35 b5 exit 0 in 731 s: HORDE GATES: 0 check(s) failed
+08:16:35 lane done
+08:23:53 trace6 exit 1 in 19 s: HORDE GATES: 1 check(s) failed
+08:23:53 lane done
+08:24:24 trace6b exit 1 in 18 s: HORDE GATES: 1 check(s) failed
+08:24:24 lane done

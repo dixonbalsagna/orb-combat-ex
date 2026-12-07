@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Horde first size, step 2 (Simulation, 2026-12-06): what the first gate batch found. python hd_build2.py <tree>"""
+import sys, os
+root = sys.argv[1]
+
+
+def edit(rel, pairs):
+    p = os.path.join(root, rel)
+    s = open(p, encoding='utf8', newline='').read()
+    assert '\r\n' not in s, rel
+    for a, b in pairs:
+        assert s.count(a) == 1, (rel, s.count(a), a[:120])
+        s = s.replace(a, b)
+    open(p, 'w', encoding='utf8', newline='').write(s)
+
+
+# the core: a hit feeds no pack body's power (G7: a place's power is 0; a felled place kept the power its last hit gave it)
+edit('sim/core/damage.gd', [
+    ('\tD.power = SimMathx.jmin(100.0, D.power + dd * D.ld.taken)   # ladder.json takenPerDamage, dealtPerDamage: a hit feeds both ladders\n'
+     '\tA.power = SimMathx.jmin(100.0, A.power + dd * A.ld.dealt)\n',
+     '\tif not (S.hordeOn and D.hd.kind != 0):   # (the horde: a pack body\'s power stays at nothing, sim/core/horde.gd)\n'
+     '\t\tD.power = SimMathx.jmin(100.0, D.power + dd * D.ld.taken)   # ladder.json takenPerDamage, dealtPerDamage: a hit feeds both ladders\n'
+     '\tif not (S.hordeOn and A.hd.kind != 0):\n'
+     '\t\tA.power = SimMathx.jmin(100.0, A.power + dd * A.ld.dealt)\n'),
+])
+
+# the director (Encounter's draft): a transformation's break pushes back the rival in reach, never an away body (G7: with no pack body in the
+# fight a seat's mark is an away place, parked straight above where it fell, so it was "in reach" along the ring)
+edit('sim/director/exchange.gd', [
+    ('\tvar o = SimRoster.opp(S, f)\n\tvar d: float = SimWrap.sdx(f.x, o.x)\n\tif absf(d) < TRANSFORM_PUSH_R and (o.state == "free" or o.state == "charging"):\n',
+     '\tvar o = SimRoster.opp(S, f)\n'
+     '\tif S.hordeOn and o.out:\n'
+     '\t\treturn   # the horde: an away body is inert (sim/core/horde.gd); with no pack body in the fight the mark is an away place\n'
+     '\tvar d: float = SimWrap.sdx(f.x, o.x)\n\tif absf(d) < TRANSFORM_PUSH_R and (o.state == "free" or o.state == "charging"):\n'),
+])
+print('hd_build2 applied to', root)

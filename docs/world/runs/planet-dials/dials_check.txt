@@ -1,0 +1,24 @@
+
+  ok   step 0 of each dial is today's planet (cities x1, temp.eq 1.02, seaShift 0.15)
+  ok   the steps run one way: more cities, hotter, less land (the water list falls)
+  ok   climate and water: the between-steps are halfway (Game Design (a))
+  ok   cities: the between-steps are the square roots of the ends (0.77, 1.22)
+  ok   switch off: every dial reads 0, no key, the data hash is as it was
+  ok   switch off: the equator's warmth and the planet's own numbers are the data's
+  ok   switch on, every dial 0: the same planet bit for bit (the memo's own, key empty, hash as before)
+  ok   125 settings: 125 data hashes (the planet cache's and the replay's) and 125 memo keys (125, 125)
+  ok   Sparse and Dry: 7 cities, 26 towns, seaShift 0.3
+  ok   every opening of the 6 extremes and 8 corners (168: 4 planets x touches 0 to 2) has a town in reach (6600) and a ring the picker accepts without relaxing
+  ok   Cold: the ice, tundra and taiga share is x1.44 of Normal's (at least a third more)
+  ok   Hot: the desert share is x1.42 of Normal's (at least a third more)
+  ok   Dry: the land share grows by 0.152 (at least a third of today's sea share 0.335)
+  ok   Ocean: the land share is x0.58 of Normal's (down by at least a third)
+  ok   corner -2,-2,-2: the match plays the planet, 2186 structures on its ring
+  ok   corner -2,-2,2: the match plays the planet, 2211 structures on its ring
+  ok   corner -2,2,-2: the match plays the planet, 2224 structures on its ring
+  ok   corner -2,2,2: the match plays the planet, 2034 structures on its ring
+  ok   corner 2,-2,-2: the match plays the planet, 4598 structures on its ring
+  ok   corner 2,-2,2: the match plays the planet, 3362 structures on its ring
+  ok   corner 2,2,-2: the match plays the planet, 4466 structures on its ring
+  ok   corner 2,2,2: the match plays the planet, 3036 structures on its ring
+DIALS: 0 check(s) failed

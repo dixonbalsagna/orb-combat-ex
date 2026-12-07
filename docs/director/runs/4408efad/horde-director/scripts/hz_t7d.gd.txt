@@ -1,0 +1,52 @@
+## (d) seat 0's lunge still winding up when seat 1 fells its body (the gate pad's run 6, ticks 1142-1150): the lunge never flies, after the body or
+## after the one its mark moves to, and its blow is spent at its tick.
+func _t7windup() -> void:
+	var S: SimState = _t7match()
+	var A = S.fighters[0]
+	var B = S.fighters[1]
+	var M = null
+	for _t in range(900):
+		for k in range(SimHorde.seats, S.fighters.size()):
+			if M == null and not S.fighters[k].out and S.fighters[k].hd.phase == 2:
+				M = S.fighters[k]
+		if M != null:
+			break
+		_t7step(S, 1)
+	ok(M != null, "T7d: a pack body in the fight")
+	if M == null:
+		SimCore.dispose(S)
+		return
+	for k in range(SimHorde.seats, S.fighters.size()):
+		if S.fighters[k].hd.phase == 3:
+			DirHorde._spoil(S, S.fighters[k])
+	for i in range(S.horde.lane.size()):
+		S.horde.lane[i] = S.tick + 100000   # (the check's: no pack blow comes due on the seats, so none spoils the lunge)
+	A.x = SimWrap.wrap(M.x - 6.0 * DirBands.BH)   # inside the lunge's reach, past the step-in: a wind-up, then the flight
+	A.y = M.y
+	A.face = 1.0
+	A.vx = 0.0
+	A.vy = 0.0
+	A.state = "free"
+	A.rush = null
+	A.hd.at = 0
+	A.hd.buf = 0
+	DirHorde._throw(S, A, 1)
+	M = DirBrawl.rivalOf(S, A)
+	var winding: bool = A.hd.at != 0 and A.hd.t > S.tick and A.rush == null
+	var x0: float = A.x
+	var y0: float = A.y
+	var far: float = 0.0
+	var due: int = A.hd.at
+	if winding:
+		S.horde.up = 99   # (the check's: this fall clears no wave)
+		B.x = SimWrap.wrap(M.x + DirBands.BH)
+		B.y = M.y
+		B.face = -1.0
+		DirHorde._fell(S, B, M, 1)   # the partner's light drops it during seat 0's wind-up
+		for _t in range(maxi(1, due - S.tick) + 5):
+			_t7step(S, 1)
+			far = maxf(far, maxf(absf(A.y - y0), absf(SimWrap.sdx(x0, A.x))))
+	ok(winding, "T7d: a lunge winding up at the body when the partner fells it")
+	ok(winding and far < DirBands.BH, "T7d: the lunge never flies, after it or after another body (%.0f u at most from where it was, against %.0f)" % [far, DirBands.BH])
+	ok(winding and A.hd.at == 0, "T7d: its blow is spent at its tick")
+	SimCore.dispose(S)

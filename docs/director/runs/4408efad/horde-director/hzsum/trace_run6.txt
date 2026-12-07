@@ -1,0 +1,10 @@
+Run 6 (two seats) on hz5, ticks 1125-1152: the horde cues (wind and pack cues left out) and the first jumps.
+CUE t 1126 horde_blow whiff  actor 0.0 | seat0 mark 2 at 0 t 0 x 76211 | slot2 x 75987 out false ph 2
+CUE t 1132 horde_blow start p3 actor 1.0 | seat0 mark 2 at 0 t 0 x 76211 | slot2 x 76141 out false ph 5
+CUE t 1133 horde_blow off  actor 1.0 | seat0 mark 2 at 0 t 0 x 76211 | slot2 x 76141 out false ph 5
+CUE t 1142 horde_blow start p3 actor 0.0 | seat0 mark 2 at 1152 t 1149 x 76211 | slot2 x 76141 out false ph 5
+CUE t 1143 horde_blow start p3 actor 1.0 | seat0 mark 2 at 1152 t 1149 x 76211 | slot2 x 76141 out false ph 5
+CUE t 1145 horde_fall dropped fodder actor 2.0 | seat0 mark 2 at 1152 t 1149 x 76211 | slot2 x 76141 out true ph 0
+CUE t 1147 horde_arrive fodder p1 actor 2.0 | seat0 mark 2 at 1152 t 1149 x 76211 | slot2 x 79211 out false ph 1
+JUMP t 1149 k 0 kind 0 phase 2 state free from (76259, 1637) to (77611, 1637) rush true tgt 2 at 1152 mark 2 tick 1150
+JUMP t 1150 k 0 kind 0 phase 2 state free from (77611, 1637) to (78879, 1637) rush true tgt 2 at 1152 mark 2 tick 1151

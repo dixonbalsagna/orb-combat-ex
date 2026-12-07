@@ -1,0 +1,31 @@
+Planner fix + unaim calls (hz5: a scratch stand-in for SimHorde.unaim, before Simulation's re-park), gate runs 0-23, with the jump and homing counters.
+runs 24 (matched in the draft's records: 24; same end 24; same length 0)
+heavy falls planned 893 (horde_fall launched cues 893); a building offered in 86 (9.6%)
+chosen: DRIVE DOWN 346 (38.7%), SMASH ACROSS 310 (34.7%), PROP SMASH 73 (8.2%), CLIFFSIDE 69 (7.7%), UPPERCUT 45 (5.0%), BUILDING SMASH 38 (4.3%), DOWNHILL 12 (1.3%)
+building hits by a pack body: 38
+jumps over 1,000 u in a tick: 44; rush ticks homing on an away body: 0; first jump ticks: 1149, 1956, 20195, 15891, 12421, 6394, 11960, 6965, 5950, 18987, 9113
+run length, s: draft median 385.88 p10 365.63 p90 401.73; this tree median 356.92 p10 343.82 p90 368.68; per-run change median -25.50 (min -61.58, max 0.45)
+run 0 alone: jumps 0, first at -1, building hits 2
+run 1 alone: jumps 0, first at -1, building hits 3
+run 2 alone: jumps 0, first at -1, building hits 1
+run 3 alone: jumps 0, first at -1, building hits 1
+run 4 alone: jumps 0, first at -1, building hits 3
+run 5 alone: jumps 0, first at -1, building hits 1
+run 6 two: jumps 9, first at 1149, building hits 1
+run 7 two: jumps 0, first at -1, building hits 4
+run 8 two: jumps 7, first at 1956, building hits 4
+run 9 join: jumps 2, first at 20195, building hits 5
+run 10 join: jumps 3, first at 15891, building hits 2
+run 11 join: jumps 4, first at 12421, building hits 0
+run 12 alone: jumps 0, first at -1, building hits 1
+run 13 alone: jumps 0, first at -1, building hits 0
+run 14 alone: jumps 0, first at -1, building hits 0
+run 15 alone: jumps 0, first at -1, building hits 0
+run 16 alone: jumps 0, first at -1, building hits 0
+run 17 alone: jumps 0, first at -1, building hits 0
+run 18 two: jumps 6, first at 6394, building hits 1
+run 19 two: jumps 3, first at 11960, building hits 0
+run 20 two: jumps 1, first at 6965, building hits 4
+run 21 join: jumps 5, first at 5950, building hits 3
+run 22 join: jumps 2, first at 18987, building hits 1
+run 23 join: jumps 2, first at 9113, building hits 1

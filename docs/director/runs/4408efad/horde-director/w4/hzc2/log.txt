@@ -1,0 +1,2 @@
+08:05:48 horde exit 1 in 203 s: FAIL  T6: a heavy's fall draws nothing from the match's stream (40 of 40 drew)
+08:05:48 lane done

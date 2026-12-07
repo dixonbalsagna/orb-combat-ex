@@ -1,0 +1,6 @@
+12:06:22 validate: 345 files checked, 0 errors, 2 warnings exit 0 
+12:06:22 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+12:06:23 ratchet exit 0: two-fighter ratchet ok: 364 against a baseline of 365 (1 below it: run --write to take it back)
+12:21:47 parity exit 0: golden check passed
+12:25:45 golden exit 0: regenerated against main's: BYTE-EQUAL
+12:25:45 lane done

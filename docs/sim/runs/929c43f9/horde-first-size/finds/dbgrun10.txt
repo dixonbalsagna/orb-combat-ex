@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+TOGGLES join 6224 leave 8920 back 9662
+AWAYMOVED t8921 S.tick 8922 slot 1 hd.phase 2 ai true
+  before [74188.3482748046, 30000.0, 0.0, 0.0, 0.0, 16.3271437802655, 100.0, 1555.3, 1.0, "free", 0]
+  after  [74188.3482748046, 30000.0, 0.0, -1800.0, 0.0, 16.3271437802655, 100.0, 1555.3, 1.0, "free", 0]
+  events cue:buried_rise::a3.0, ring:::a-1.0, cue:burst::a3.0, tick:::a-1.0
+AWAYMOVED t8921 S.tick 8922 slot 3 hd.phase 0 ai true
+  before [74315.4436320073, 30000.0, 0.0, 0.0, 0.0, 0.0, 69.3395999999998, 1164.22449389747, 1.0, "down", 0]
+  after  [74315.4436320073, 30000.0, 0.0, 0.0, 0.0, 0.0, 39.3395999999998, 1164.22449389747, 1.0, "free", 0]
+  events cue:buried_rise::a3.0, ring:::a-1.0, cue:burst::a3.0, tick:::a-1.0
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

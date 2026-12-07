@@ -1,0 +1,27 @@
+horde-fx run record, VFX, 2026-12-06
+Park docs/vfx/pending/horde-fx/: apply.patch sha1 6831d660043a660a90d868f3d4d5d5c7f9adc4fe (8 files, 0 CR; the first cut 6623f05c8abb0fd054e58c50a6678ed51f1bcc83 is superseded), grant-tools-map.patch sha1 080377ec8fc2f6adbbe656022bbd45429b8558f3. Both apply to main 16ab8686. Tested on a scratch copy of main 08:30 (documents-only commits since).
+
+CHECKS (scratch copy; one Godot at a time, below normal, fresh data folders)
+  effects_check                 passed (_horde_fx rows: idle with no cue, other cues make nothing, a 16-tick entrance held by a held sim, the worn stages and their ends, more motes at each stage and fewer in reduced motion, a mote a pure function of seat, number and clock, a fall's streaks and one puff, data and defaults name the same keys, every alpha 0.8 at most, no disc/ring/hoop in the draw code, no flash register)
+  validate                      345 files, 0 errors, 2 warnings (with the map entry; without it horde.json is only "no schema")
+  check-scripts table (340, ratchet 54), lint-determinism, ratchet-two-fighter (364 of 365): ok
+  web export                    import 0, export 0, 0 script or shader errors
+  VFX hash_check                passed
+
+SWITCH OFF: an ordinary AI match (seed 6, 150 frames, Reduce flashing on, 960x540) on the build with the horde effects present but idle, against the same build with them disabled (page word hfx=0, scratch): largest channel difference 0 of 255 in all 150 frames. With no horde cue nothing is made or drawn.
+
+SWITCH ON (scratch capture scene `hordefx`, not in the patch: it fires the horde's cues on an AI match and flies a body in over 16 ticks; 960x540, 200 frames from tick 26; before = hfx=0, after = on)
+  Flash, analyser (primary / red / area-15% / 2 s memory): reduced before 0.5 / 0 / 0.5 / 0.5 PASS, after 0.5 / 0 / 0.5 / 0.5 PASS; full effects before 0.5 / 0 / 0.5 / 0.5 PASS, after the same. The same before and after in both modes. The clips are 200 frames (3.3 s): the 2-second memory reads, nothing longer.
+  Pictures (docs/vfx/img/horde-fx/, not tracked: fighters), pixels past 12 levels in the crop, reduced / full effects:
+    entrance   tick 49: 43 / 46 (the body is entering the frame), tick 51: 824 / 783, tick 53: 766 / 719
+    worn       half (tick 112) 29 / 59, a quarter (tick 135) 105 / 295, last legs (tick 160) 356 / 846
+    fall       tick 180: 690 / 1174, tick 188: 522 / 1303
+  Not looked at in the entrance's first ticks: the body is 40 bh away and outside a fight-distance frame (the brief's camera part).
+
+NOT DONE
+  A real horde match: the sim's horde is not on main, so every effect was shown with cues fired by a scratch scene; no match was played with it. Rendering's horde-draw and Camera's part were not available.
+  Performance's reading (the draw is about 12 quads for a seat at the last legs, 2 to 3 for an entrance).
+  The long worst-case flash clip (collapse), which fails on main (Tools'); the horde effects add nothing to it with no cue.
+  VFX hash_check on the scratch copy with the patch: passed.
+
+RE-CUT (2026-12-06 later, after Rendering's horde-draw): a heavy's `launched` fall adds nothing of its own (the launch and the world's landing events draw it), one row added to _horde_fx. effects_check passed, validate 345 files 0 errors, web export clean. The hash_check and the pictures are those of the first cut: the change is an early branch in the cue handler, and the clips fired a `sent` fall (a drop in place or a short send), which is unchanged. No shader added.

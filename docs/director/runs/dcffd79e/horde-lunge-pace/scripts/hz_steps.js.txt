@@ -1,0 +1,19 @@
+// node hz_steps.js <Simulation's runs.txt> <gate logs...>: each run's largest step (stepMax), jumps and homing on this tree against the same run in
+// Simulation's G3 on the final chain (horde-director 03d2817e, before the lunge pace). Runs that didn't finish are left out.
+const fs = require('fs');
+const runs = f => fs.readFileSync(f, 'utf8').split(/\r?\n/).filter(l => l.startsWith('RUN ')).map(l => JSON.parse(l.slice(4)));
+const D = new Map(runs(process.argv[2]).map(r => [r.i, r]));
+const P = process.argv.slice(3).flatMap(f => runs(f));
+let over = 0, overBefore = 0, worst = 0, jumps = 0, homing = 0, ends = 0;
+const rows = [];
+for (const r of P.sort((a, b) => a.i - b.i)) {
+  const d = D.get(r.i);
+  const s = r.c.stepMax, b = d ? d.c.stepMax : NaN;
+  if (s > 600) over++;
+  if (b > 600) overBefore++;
+  worst = Math.max(worst, s); jumps += r.c.jumps; homing += r.c.homing;
+  if (r.end >= 1 && r.end <= 3) ends++;
+  rows.push(`run ${r.i} ${r.mode} ${r.level}: largest step ${s.toFixed(0)} (G3 before: ${isNaN(b) ? '?' : b.toFixed(0)}), jumps ${r.c.jumps}, homing ${r.c.homing}, end ${r.end}`);
+}
+console.log(`${P.length} runs: largest step over 600 in ${over} (before: ${overBefore}); the largest ${worst.toFixed(0)}; jumps ${jumps}; homing ${homing}; ruled ends ${ends} of ${P.length}`);
+for (const l of rows) console.log(l);

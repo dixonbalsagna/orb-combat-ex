@@ -1,0 +1,30 @@
+"""hz_t11.py <tree>: horde_check T11 (after T9 is in the tree): T9's X presses late in a run (the match clock moved on by 300 to 611 seconds, so its
+rounding is a late run's): each blow still lands, a hit, at contact on its own tick. Encounter's trace of the folded tree (run 1, wave 7): the
+rush's last move fell a hair past the blow's tick, _pace put the blow off every tick, and the run slowed to 1.6 times as long."""
+import sys, os
+p = os.path.join(sys.argv[1], "sim/director/tools/horde_check.gd")
+s = open(p, encoding="utf-8").read()
+pairs = [
+    ("func _t9one(d0: float) -> void:\n\tvar tag: String = \"T9 X from %.0f\" % d0\n",
+     "func _t9one(d0: float, late: float = 0.0) -> void:\n\tvar tag: String = (\"T11 X from %.0f, the clock %.1f s on\" % [d0, late]) if late > 0.0 else (\"T9 X from %.0f\" % d0)\n"),
+    ("\tvar mi: int = S.fighters.find(M)\n\tvar steps: Array = []\n",
+     "\tvar mi: int = S.fighters.find(M)\n\tif late > 0.0:\n\t\tS.T += late   # (the check's: a late run's clock, and its rounding)\n\tvar steps: Array = []\n"),
+    ("\t_t10()\n\tprint(\"HORDE:", "\t_t10()\n\t_t11()\n\tprint(\"HORDE:"),
+    ("func _init() -> void:\n",
+     "## T11: T9's presses late in a run (the clock moved on), where its rounding can leave a rush's last move a hair past the blow's tick: each\n"
+     "## blow still lands, a hit, at contact on its own tick (Encounter's trace, 2026-12-06: the blow was put off every tick, and runs slowed 1.6x).\n"
+     "func _t11() -> void:\n"
+     "\tprint(\"-- T11: late in a run, X still lands on its tick\")\n"
+     "\tfor late in [300.0, 457.7, 611.3]:\n"
+     "\t\tfor d in [87.0, 120.0, 250.0]:\n"
+     "\t\t\t_t9one(d, late)\n"
+     "\n\n"
+     "func _init() -> void:\n"),
+    ("## T10: the stick's beam is refused with one cue on its tick.\n",
+     "## T10: the stick's beam is refused with one cue on its tick.\n## T11: late in a run (the clock moved on), X still lands on its tick.\n"),
+]
+for a, b in pairs:
+    assert s.count(a) == 1, a[:70]
+    s = s.replace(a, b)
+open(p, "w", encoding="utf-8", newline="\n").write(s)
+print("hz_t11 ok")

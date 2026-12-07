@@ -1,0 +1,14 @@
+import sys
+for p in sys.argv[1:]:
+    s = open(p, encoding="utf-8").read()
+    reps = [
+        ('ok(flew and most <= lunge + 1.0, "%s: no step of the flight is longer than the lunge\'s (%.1f, against %.1f)" % [tag, most, lunge])',
+         'ok(flew and most <= lunge * 1.1, "%s: no step of the flight is longer than the lunge\'s, with a tenth for the ground a rush rides up over (%.1f, against %.1f)" % [tag, most, lunge * 1.1])'),
+        ('ok(stopped and whiff == 1 and spentAt >= 0, "%s: the flight stops once the body is beyond the lunge\'s reach, and the blow is spent at once as a whiff (whiffs %d, spent at tick %d)" % [tag, whiff, spentAt])',
+         'ok(stopped and whiff == 1 and spentAt >= 0 and spentAt < due, "%s: the flight stops once the body is beyond the lunge\'s reach, and the blow is spent at once as a whiff, before its own tick (whiffs %d, spent at tick %d, due %d)" % [tag, whiff, spentAt, due])'),
+    ]
+    for a, b in reps:
+        assert s.count(a) == 1, (p, a[:60])
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+    print("ok", p)

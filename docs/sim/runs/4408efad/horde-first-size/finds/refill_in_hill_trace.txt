@@ -1,0 +1,34 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+T5216 slot4 (75250, 424) ground 424 vx 2208 vy 0 state free phase 2 out false rush none | 
+     seat 0 (75166, 531) state free
+     seat 1 (75252, 649) state free
+T5217 slot4 (75282, 419) ground 417 vx 1960 vy -267 state free phase 2 out false rush none | 
+     seat 0 (75237, 477) state free
+     seat 1 (75271, 574) state free
+T5218 slot4 (75317, 412) ground 412 vx 2054 vy 0 state free phase 2 out false rush none | 
+     seat 0 (75340, 421) state free
+     seat 1 (75306, 497) state free
+T5219 slot4 (75352, 428) ground 428 vx 0 vy 0 state free phase 5 out false rush none | damage:light:, cue:horde_blow:start
+     seat 0 (75375, 435) state free
+     seat 1 (75375, 435) state free
+T5220 slot4 (75352, 30000) ground 428 vx 0 vy 0 state free phase 0 out true rush none | damage:light:, cue:horde_fall:dropped, cue:horde_blow:start
+     seat 0 (75375, 435) state free
+     seat 1 (75375, 435) state free
+T5221 slot4 (75352, 30000) ground 428 vx 0 vy 0 state free phase 0 out true rush none | cue:horde_blow:whiff
+     seat 0 (75375, 435) state free
+     seat 1 (75375, 435) state free
+T5222 slot4 (78375, 435) ground 1397 vx 0 vy 0 state free phase 1 out false rush director/horde.gd:659 at slot 0 off 300 end 0.250 | cue:horde_blow:start, cue:horde_arrive:fodder
+     seat 0 (75375, 435) state free
+     seat 1 (75375, 435) state free
+T5223 slot4 (78182, 1422) ground 1422 vx 0 vy 0 state free phase 1 out false rush director/horde.gd:659 at slot 0 off 300 end 0.233 | 
+     seat 0 (75375, 435) state free
+     seat 1 (75375, 435) state free
+T5224 slot4 (77989, 1407) ground 1407 vx 0 vy 0 state free phase 1 out false rush director/horde.gd:659 at slot 0 off 300 end 0.217 | 
+     seat 0 (75375, 435) state free
+     seat 1 (75375, 435) state free
+T5225 slot4 (77796, 1390) ground 1390 vx 0 vy 0 state free phase 1 out false rush director/horde.gd:659 at slot 0 off 300 end 0.200 | 
+     seat 0 (75375, 435) state free
+     seat 1 (75375, 435) state free
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

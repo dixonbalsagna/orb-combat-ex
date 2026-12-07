@@ -1,0 +1,77 @@
+"""hz_pace.py <tree> [fix|rows|all]: on top of horde-director 03d2817e. A seat's lunge is paced by distance at the lunge's speed (Simulation's G3 on
+the final chain, 2026-12-06: when the pressed body moved off during the wind-up, _fly still timed the flight to the blow's tick, so it covered
+about 1,500 units in 2 or 3 ticks; run 635's steps were 780 and 991, and 28 of the 1,000 runs had one over 600, mostly joins, where the first
+press meets an arrival's streak). Every tick of the flight (DirHorde._pace, from _fly and then each tick), the blow's tick is never sooner than the
+remaining path at the lunge's speed allows, so no step is longer than the lunge's; and a body that has gone beyond the lunge's reach ends the
+flight where it is, and the blow is spent at once as a whiff. rows: horde_check T8."""
+import sys, os
+T = sys.argv[1]
+WHAT = sys.argv[2] if len(sys.argv) > 2 else "all"
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def edit(rel, pairs):
+    p = os.path.join(T, rel)
+    s = open(p, encoding="utf-8").read()
+    for a, b in pairs:
+        assert s.count(a) == 1, "%s: %d x %r" % (rel, s.count(a), a[:80])
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+
+
+if WHAT in ("fix", "all"):
+    edit("sim/director/horde.gd", [
+        # each tick of the flight, before the blow's tick is read
+        ("\t\tif h.at != 0 and S.tick >= h.at:\n"
+         "\t\t\tif h.kind == 0:\n"
+         "\t\t\t\t_land(S, f)   # a player's pack blow\n",
+         "\t\tif h.kind == 0 and h.at != 0 and h.t == 0 and f.rush != null:\n"
+         "\t\t\t_pace(S, f)   # the lunge in flight: never faster than the lunge, never past its reach\n"
+         "\t\tif h.at != 0 and S.tick >= h.at:\n"
+         "\t\t\tif h.kind == 0:\n"
+         "\t\t\t\t_land(S, f)   # a player's pack blow\n"),
+        # _fly: paced from its first tick
+        ("\tr.end = S.T + float(maxi(1, h.at - S.tick)) * SimConst.DT\n"
+         "\tA.rush = r\n"
+         "\tA.vx = 0.0\n"
+         "\tA.vy = 0.0\n",
+         "\tr.end = S.T + float(maxi(1, h.at - S.tick)) * SimConst.DT\n"
+         "\tA.rush = r\n"
+         "\tA.vx = 0.0\n"
+         "\tA.vy = 0.0\n"
+         "\t_pace(S, A)\n"
+         "\n\n"
+         "## A seat's lunge in flight, paced by distance at the lunge's speed (Simulation's G3, 2026-12-06: a body that moved off during the wind-up\n"
+         "## was reached in the ticks the first distance allowed, up to 991 units in a tick). The blow's tick is never sooner than the remaining path at\n"
+         "## the lunge's speed, so no step of the flight is longer than the lunge's own. A body that has gone beyond the lunge's reach (an arrival's\n"
+         "## streak outruns it) ends the flight where it is, and the blow is spent at once as a whiff.\n"
+         "static func _pace(S: SimState, A) -> void:\n"
+         "\tvar r = A.rush\n"
+         "\tif r == null or r.tgt == null:\n"
+         "\t\treturn\n"
+         "\tvar path: float = SimDetMath.hypot(SimWrap.sdx(A.x, SimWrap.wrap(r.tgt.x + r.off)), r.tgt.y - A.y)\n"
+         "\tif path > lungeReach(S):\n"
+         "\t\tA.rush = null\n"
+         "\t\tA.hd.at = S.tick   # spent now, as a whiff (_land runs after this, on this tick)\n"
+         "\t\treturn\n"
+         "\tvar n: int = maxi(1, int(ceil(path / (_lungeSpeed(S) * SimConst.DT) - 1.0e-9)))\n"
+         "\tif S.tick + n > A.hd.at:\n"
+         "\t\tA.hd.at = S.tick + n\n"
+         "\tr.end = S.T + float(A.hd.at - S.tick) * SimConst.DT\n"),
+    ])
+    print("hz_pace fix ok")
+
+if WHAT in ("rows", "all"):
+    p = os.path.join(T, "sim/director/tools/horde_check.gd")
+    s = open(p, encoding="utf-8").read()
+    a = "\t_t7()\n\tprint(\"HORDE:"
+    assert s.count(a) == 1
+    s = s.replace(a, "\t_t7()\n\t_t8()\n\tprint(\"HORDE:")
+    a2 = "func _init() -> void:\n"
+    assert s.count(a2) == 1
+    s = s.replace(a2, open(os.path.join(HERE, "hz_t8.gd"), encoding="utf-8").read() + "\n\n" + a2)
+    s = s.replace("## T7: no rush homes on a body that has gone (felled, away, or a seat let go), and a lunge winding up at a body that falls never flies.\n",
+                  "## T7: no rush homes on a body that has gone (felled, away, or a seat let go), and a lunge winding up at a body that falls never flies.\n"
+                  "## T8: a lunge is paced by distance at the lunge's speed, and stops once its body is beyond the lunge's reach.\n", 1)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+    print("hz_pace rows ok")

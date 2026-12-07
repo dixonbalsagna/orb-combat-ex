@@ -1,0 +1,2 @@
+gate: <scratch>/g/hz13gold/golden.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/hz13gold/parity.txt: no SCRIPT ERROR lines

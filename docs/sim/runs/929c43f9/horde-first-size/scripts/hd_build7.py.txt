@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Horde first size, step 7 (Simulation, 2026-12-06): a parked body carries no pending action of the director's (G7: a seat that left with a
+blast on its way fired it while away), the well is off in a horde match (its rival is slot 1 - k: in a horde match a partner or an away seat),
+and a blast from a seat that has left credits nobody. python hd_build7.py <tree>"""
+import sys, os
+root = sys.argv[1]
+
+
+def edit(rel, pairs):
+    p = os.path.join(root, rel)
+    s = open(p, encoding='utf8', newline='').read()
+    assert '\r\n' not in s, rel
+    for a, b in pairs:
+        assert s.count(a) == 1, (rel, s.count(a), a[:120])
+        s = s.replace(a, b)
+    open(p, 'w', encoding='utf8', newline='').write(s)
+
+
+edit('sim/core/horde.gd', [
+    ('\tif f.hd != null and f.hd.kind != 0:\n\t\tf.power = 0.0   # a place keeps no power while away (G7; a seat\'s is its own and is kept for its return)\n',
+     '\tif f.hd != null and f.hd.kind != 0:\n\t\tf.power = 0.0   # a place keeps no power while away (G7; a seat\'s is its own and is kept for its return)\n'
+     '\tf.act.dirI = PackedInt32Array()   # no pending action of the director\'s goes with it (a blast on its way, a charge, a hold): a new body\'s integers\n'
+     '\tf.beamCharge = null\n'),
+])
+edit('sim/core/well.gd', [
+    ('static func _other(S: SimState, k: int) -> int:\n\tif k >= 2 or S.fighters.size() < 2:\n',
+     'static func _other(S: SimState, k: int) -> int:\n\tif k >= 2 or S.fighters.size() < 2 or S.hordeOn:   # (the horde: slots 0 and 1 are partners, or one is away; no well in the first size)\n'),
+])
+edit('sim/director/horde.gd', [
+    ('\t\tvar A = S.fighters[a] if a >= 0 and a < SimHorde.seats else null\n\t\tvar big: bool = String(e.kind) == "charged"',
+     '\t\tvar A = S.fighters[a] if a >= 0 and a < SimHorde.seats and not S.fighters[a].out else null   # (a shot of a seat that has left credits nobody)\n\t\tvar big: bool = String(e.kind) == "charged"'),
+])
+print('hd_build7 applied to', root)

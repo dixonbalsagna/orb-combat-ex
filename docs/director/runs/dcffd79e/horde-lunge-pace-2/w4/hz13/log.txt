@@ -1,0 +1,39 @@
+13:52:31 horde exit 1 in 208 s: FAIL  the downed player gets up when the wave is cleared, with 400 of the body (0 at tick 4700)
+13:52:32 lane done
+13:56:17 horde2 exit 0 in 194 s: 
+13:56:17 lane done
+13:57:24 f635 exit 0 in 44 s: HORDE GATES: 0 check(s) failed
+13:58:09 f153 exit 0 in 45 s: HORDE GATES: 0 check(s) failed
+13:58:38 lone exit 0 in 118 s: HORDE LONE: 0 check(s) failed
+13:58:53 f885 exit 0 in 44 s: HORDE GATES: 0 check(s) failed
+13:59:08 build exit 0 in 29 s: HORDE BUILD: 0 check(s) failed
+13:59:27 jump exit 0 in 19 s: HORDE JUMP: 0 check(s) failed
+13:59:36 f47 exit 0 in 43 s: HORDE GATES: 0 check(s) failed
+13:59:46 jumpneg exit 0 in 19 s: HORDE JUMP: 0 check(s) failed
+13:59:46 lane done
+14:00:17 f923 exit 0 in 41 s: HORDE GATES: 0 check(s) failed
+14:00:27 f93 exit 0 in 40 s: HORDE GATES: 0 check(s) failed
+14:00:57 f765 exit 0 in 40 s: HORDE GATES: 0 check(s) failed
+14:01:08 f142 exit 0 in 41 s: HORDE GATES: 0 check(s) failed
+14:01:39 f539 exit 0 in 42 s: HORDE GATES: 0 check(s) failed
+14:01:52 f273 exit 0 in 43 s: HORDE GATES: 0 check(s) failed
+14:02:23 f8 exit 0 in 44 s: HORDE GATES: 0 check(s) failed
+14:02:33 f310 exit 0 in 41 s: HORDE GATES: 0 check(s) failed
+14:03:05 f138 exit 0 in 42 s: HORDE GATES: 0 check(s) failed
+14:03:14 f323 exit 0 in 40 s: HORDE GATES: 0 check(s) failed
+14:03:44 f421 exit 0 in 38 s: HORDE GATES: 0 check(s) failed
+14:03:54 f345 exit 0 in 39 s: HORDE GATES: 0 check(s) failed
+14:04:26 f659 exit 0 in 41 s: HORDE GATES: 0 check(s) failed
+14:04:34 f357 exit 0 in 40 s: HORDE GATES: 0 check(s) failed
+14:05:07 f46 exit 0 in 41 s: HORDE GATES: 0 check(s) failed
+14:05:17 f395 exit 0 in 43 s: HORDE GATES: 0 check(s) failed
+14:05:46 f58 exit 0 in 39 s: HORDE GATES: 0 check(s) failed
+14:05:58 f454 exit 0 in 41 s: HORDE GATES: 0 check(s) failed
+14:06:27 f83 exit 0 in 41 s: HORDE GATES: 0 check(s) failed
+14:06:28 lane done
+14:06:38 f514 exit 0 in 40 s: HORDE GATES: 0 check(s) failed
+14:07:16 f850 exit 0 in 37 s: HORDE GATES: 0 check(s) failed
+14:07:59 f874 exit 0 in 42 s: HORDE GATES: 0 check(s) failed
+14:08:43 f947 exit 0 in 44 s: HORDE GATES: 0 check(s) failed
+14:09:27 f995 exit 0 in 43 s: HORDE GATES: 0 check(s) failed
+14:09:27 lane done

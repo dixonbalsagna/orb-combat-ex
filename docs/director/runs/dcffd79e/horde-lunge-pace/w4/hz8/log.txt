@@ -1,0 +1,37 @@
+12:09:18 horde exit 1 in 177 s: FAIL  T8a (its body streaks off): no step of the flight is longer than the lunge's (68.9, against 66.7)
+12:11:10 lone exit 0 in 112 s: HORDE LONE: 0 check(s) failed
+12:11:38 build exit 0 in 28 s: HORDE BUILD: 0 check(s) failed
+12:11:57 jump exit 0 in 19 s: HORDE JUMP: 0 check(s) failed
+12:12:15 jumpneg exit 0 in 18 s: HORDE JUMP: 0 check(s) failed
+12:12:16 lane done
+12:15:33 horde2 exit 0 in 187 s: 
+12:15:34 lane done
+12:27:22 f539 exit 0 in 42 s: HORDE GATES: 0 check(s) failed
+12:27:23 f8 exit 0 in 43 s: HORDE GATES: 0 check(s) failed
+12:27:23 f273 exit 0 in 43 s: HORDE GATES: 0 check(s) failed
+12:28:05 f765 exit 0 in 43 s: HORDE GATES: 0 check(s) failed
+12:28:06 f310 exit 0 in 43 s: HORDE GATES: 0 check(s) failed
+12:28:07 f46 exit 0 in 44 s: HORDE GATES: 0 check(s) failed
+12:28:47 f850 exit 0 in 42 s: HORDE GATES: 0 check(s) failed
+12:28:48 f47 exit 0 in 41 s: HORDE GATES: 0 check(s) failed
+12:28:48 f323 exit 0 in 42 s: HORDE GATES: 0 check(s) failed
+12:29:28 f874 exit 0 in 41 s: HORDE GATES: 0 check(s) failed
+12:29:28 f58 exit 0 in 40 s: HORDE GATES: 0 check(s) failed
+12:29:28 f345 exit 0 in 40 s: HORDE GATES: 0 check(s) failed
+12:30:07 f357 exit 0 in 39 s: HORDE GATES: 0 check(s) failed
+12:30:08 f885 exit 0 in 40 s: HORDE GATES: 0 check(s) failed
+12:30:08 f83 exit 0 in 40 s: HORDE GATES: 0 check(s) failed
+12:30:47 f93 exit 0 in 39 s: HORDE GATES: 0 check(s) failed
+12:30:47 f395 exit 0 in 39 s: HORDE GATES: 0 check(s) failed
+12:30:48 f923 exit 0 in 40 s: HORDE GATES: 0 check(s) failed
+12:31:25 f421 exit 0 in 37 s: HORDE GATES: 0 check(s) failed
+12:31:27 f947 exit 0 in 39 s: HORDE GATES: 0 check(s) failed
+12:31:27 f138 exit 0 in 40 s: HORDE GATES: 0 check(s) failed
+12:32:02 f454 exit 0 in 37 s: HORDE GATES: 0 check(s) failed
+12:32:06 f995 exit 0 in 39 s: HORDE GATES: 0 check(s) failed
+12:32:06 lane done
+12:32:06 f142 exit 0 in 39 s: HORDE GATES: 0 check(s) failed
+12:32:39 f514 exit 0 in 37 s: HORDE GATES: 0 check(s) failed
+12:32:40 lane done
+12:32:44 f153 exit 0 in 38 s: HORDE GATES: 0 check(s) failed
+12:32:44 lane done

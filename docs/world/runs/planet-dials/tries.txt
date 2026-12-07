@@ -1,0 +1,13 @@
+The ends as first guessed (Game Design's starting values) and what moved them. Cities Sparse is the cities multiplier at step -2; "bad" counts openings (touches 0 to 2 on 10 planets) with no place within 6,600 or no ring the picker accepts without relaxing.
+
+Sparse x0.33 (4 cities, 15 towns), alone:              4 of 30 bad (seed 17: all three; seed 23: one)
+Sparse x0.40 (5 cities, 18 towns), alone and corners:  0 bad alone; corner Sparse+Hot+Ocean: 2 of 30 (seed 19)
+Sparse x0.45 (5 cities, 19-20 towns), 24 bearings:     Sparse+Hot+Ocean 1 seed bad, Sparse+Ocean 1 seed bad
+Sparse x0.33 with 24 candidate bearings:               Sparse 1, Sparse+Hot+Ocean 4, Sparse+Ocean 2, Sparse+Cold+Ocean 2 seeds bad (bearings alone do not save 4 cities)
+Sparse x0.50 (6 cities, 21 towns):                     Sparse+Hot+Ocean 2 seeds bad, Sparse+Ocean 1
+Sparse x0.60 (7 cities, 24-26 towns), 24 bearings:     0 bad on all 15 settings   <- shipped
+Cold, temp.eq 0.80: cold share x1.29 of Normal (needs 1.33)   -> 0.75: x1.41 (shipped)
+Hot, temp.eq 1.25: desert share x1.49 (passes; kept)
+Dry, seaShift 0.30: land +0.118 (a third of today's sea share is 0.092; passes; kept)
+Ocean, seaShift -0.05: land x0.72 (needs 0.667)             -> -0.10: land x0.652 (shipped)
+Crowded x1.5: 16 cities but only 42 towns (not 66): the land is full; the structures on a ring are about 2x Sparse's.

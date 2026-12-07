@@ -1,0 +1,32 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+SEAT1 t4440 (80824, 30000) state free hd.at 0 hd.t 0 tick 4441 rush none
+SEAT1 t4441 (80824, 30000) state free hd.at 0 hd.t 0 tick 4442 rush none
+SEAT1 t4442 (84415, 3578) state free hd.at 0 hd.t 0 tick 4443 rush none
+SEAT1 t4443 (84415, 3578) state free hd.at 4453 hd.t 4450 tick 4444 rush none
+SEAT1 t4444 (84415, 3578) state free hd.at 4453 hd.t 4450 tick 4445 rush none
+SEAT1 t4445 (84415, 3578) state free hd.at 4453 hd.t 4450 tick 4446 rush none
+SEAT1 t4446 (84415, 3578) state free hd.at 4453 hd.t 4450 tick 4447 rush none
+SEAT1 t4447 (84415, 3578) state free hd.at 4453 hd.t 4450 tick 4448 rush none
+SEAT1 t4448 (84413, 3578) state free hd.at 4453 hd.t 4450 tick 4449 rush none
+SEAT1 t4449 (84411, 3578) state free hd.at 4453 hd.t 0 tick 4450 rush director/horde.gd:505 tgt 3 at (82792, 3549) off 58 end in 0.050 s dur 0.000
+SEAT1 t4450 (83631, 3563) state free hd.at 4453 hd.t 0 tick 4451 rush director/horde.gd:505 tgt 3 at (82581, 3542) off 58 end in 0.033 s dur 0.033
+SEAT1 t4451 (82639, 3542) state free hd.at 4453 hd.t 0 tick 4452 rush none
+   all: 0:81228,3506->81228,3506 | 1:83631,3563->82639,3542 | 2:81927,3577->81965,3573 | 3:82581,3542->82371,3535 | 4:81640,3328->81640,3338
+   events: after::a-1.0, after::a-1.0
+   seat1 input dash false mx -1.00 state free stateT 0.00 vx 0 vy 0
+BIG t4451 slot 1 991 units from (83631, 3563) to (82639, 3542) ground 2013 state free phase 2 rush none toggles at 1187/3411/4442
+SEAT1 t4452 (82639, 3542) state free hd.at 0 hd.t 0 tick 4453 rush none
+RUN {"c":{"awayHit":0,"awayMoved":0,"blasts":180,"deathWords":0,"ex":0,"gated":0,"held":0,"homing":0,"jumps":0,"locked":0,"packGrab":0,"packHits":74,"packKnock":0,"packLaunch":0,"placePower":0,"pushed":0,"refused":254,"stepMax":991.407626733864,"stunAny":0,"toggles":3},"casualties":0.0,"downs":[0,0],"end":1,"felled":719,"hash":"badfb56df46619ab","i":635,"level":"hard","lost":[0.1,0.14],"mode":"join","runT":21753,"seed":1635,"taken":[40,34],"ticks":21753,"wave":8,"world":{"cols":4800,"gen":3,"planet":7}}
+TOTAL {"awayHit":0,"awayMoved":0,"blasts":180,"casualties":0.0,"deathWords":0,"ended":1,"ex":0,"gated":0,"held":0,"homing":0,"jumps":0,"locked":0,"packGrab":0,"packHits":74,"packKnock":0,"packLaunch":0,"placePower":0,"pushed":0,"refused":254,"replays":0,"replaysOk":0,"runs":1,"stepMax":991.407626733864,"stunAny":0} in 31 s
+ok    G3: every run ended by a ruled end (1 of 1)
+ok    G4: recorded runs replay to the same hash (0 of 0)
+ok    G6: no exchange ever ran (0 ticks) and no seat was locked (0)
+ok    G7: away bodies inert (0 changed, 0 hit) and places' power 0 (0 ticks above)
+ok    G8: 0 seat ticks gated (0), 0 pack launches (0), knock-backs (0) or grabs (0), 0 whole-fight holds (0)
+ok    G8b: no rush homed on an away body at a tick's end (0) and no seat or pack body in the fight moved more than 1000 units in a tick (0 jumps; the largest step 991)
+ok    G8: no seat pushed against its held stick with a pack body in reach (0; the sim has no body-against-body collision)
+ok    G9: 0 bystander deaths (0) and no death word in a horde cue (0)
+HORDE GATES: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

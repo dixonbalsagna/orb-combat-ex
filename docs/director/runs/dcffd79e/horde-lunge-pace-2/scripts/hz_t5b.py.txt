@@ -1,0 +1,19 @@
+"""hz_t5b.py <tree>: horde_check T5's going-down row: seat 0, at its last legs, stands idle (no presses) while it waits for a pack blow, so the blow
+that downs it comes; the hunter pad kept striking every winding body first, and with blows landing on their own tick none reached it in the window."""
+import sys, os
+p = os.path.join(sys.argv[1], "sim/director/tools/horde_check.gd")
+s = open(p, encoding="utf-8").read()
+a = ("\tfor t in range(t0 + 901, t0 + 4000):\n"
+     "\t\tvar inDown: bool = a.hd.phase == 7\n"
+     "\t\tvar hpd: float = a.hp\n"
+     "\t\t_recStep(rec, t)\n")
+assert s.count(a) == 1
+b = ("\tfor t in range(t0 + 901, t0 + 4000):\n"
+     "\t\tvar inDown: bool = a.hd.phase == 7\n"
+     "\t\tvar hpd: float = a.hp\n"
+     "\t\trec.step([SimIntent.new() if a.ai == null else null, _hunter(S, 1, t + 7, \"x\") if S.fighters[1].ai == null else null, null, null, null])   # seat 0 stands (its last legs): the pack's blow that downs it comes\n"
+     "\t\tS.out.fx.clear()\n"
+     "\t\tS.out.feed.clear()\n")
+s = s.replace(a, b)
+open(p, "w", encoding="utf-8", newline="\n").write(s)
+print("hz_t5b ok")

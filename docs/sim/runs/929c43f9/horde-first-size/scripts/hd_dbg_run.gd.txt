@@ -1,0 +1,60 @@
+extends "res://sim/core/tools/horde_gates.gd"
+## SCRATCH (Simulation): gate run i replayed with a print on each tick an away body changed. Not for landing.
+##   -- --i=10
+
+
+func _init() -> void:
+	var i: int = 10
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--i="):
+			i = int(a.substr(4))
+	var lv: String = LEVELS[i % 3]
+	var mode: int = (i / 3) % 4
+	var seed: int = 1000 + i
+	var su: Dictionary = PLAYS.duplicate(true)
+	su["aiLevel"] = lv
+	su = WorldDefault.apply(su, seed, true)
+	var two: bool = mode == 2
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": not two}, su)
+	var joinAt: int = -1
+	var leaveAt: int = -1
+	var backAt: int = -1
+	if mode == 3:
+		joinAt = 600 + int(_r(seed, "gate.join", 0) * 8400.0)
+		if _r(seed, "gate.leave", 0) < 0.5:
+			leaveAt = joinAt + 900 + int(_r(seed, "gate.leave", 1) * 1800.0)
+			backAt = leaveAt + 300 + int(_r(seed, "gate.leave", 2) * 900.0)
+	print("TOGGLES join %d leave %d back %d" % [joinAt, leaveAt, backAt])
+	var pads: Array = []
+	for s in range(2):
+		var p := Pad.new()
+		p.seat = s
+		p.seed = seed * 31 + s
+		pads.append(p)
+	for t in range(50000):
+		if t == joinAt or t == leaveAt or t == backAt:
+			SimCore.toggleAI(S, 1)
+		var ins: Array = [null, null, null, null, null]
+		for p in pads:
+			ins[p.seat] = _intent(S, p, t)
+		var away: Dictionary = {}
+		for k in range(S.fighters.size()):
+			if S.fighters[k].out:
+				away[k] = _still(S.fighters[k])
+		SimCore.step(S, ins)
+		var came: Dictionary = {}
+		for e in S.out.fx:
+			if e.type == "cue" and (String(e.kind) == "horde_arrive" or String(e.kind) == "horde_join"):
+				came[int(e.actor)] = true
+		for k in away.keys():
+			if S.fighters[k].out and not came.has(k) and _still(S.fighters[k]) != away[k]:
+				var ev: Array = []
+				for e in S.out.fx:
+					ev.append("%s:%s:%s:a%s" % [e.type, String(e.get("kind")), String(e.get("text")), str(e.get("actor"))])
+				print("AWAYMOVED t%d S.tick %d slot %d hd.phase %d ai %s\n  before %s\n  after  %s\n  events %s" % [t, S.tick, k, S.fighters[k].hd.phase, str(S.fighters[k].ai != null), str(away[k]), str(_still(S.fighters[k])), ", ".join(ev)])
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if SimCore.ended(S):
+			break
+	quit(0)

@@ -1,0 +1,66 @@
+--- rc/sim/core/tools/horde_gates.gd	2026-12-06 14:30:45.013221500 -0800
++++ pr/sim/core/tools/horde_gates.gd	2026-12-06 17:06:35.437397800 -0800
+@@ -226,10 +226,23 @@
+ 		var at: Array = []
+ 		for f in S.fighters:
+ 			at.append([f.x, f.y, f.out])
++		var snap: Array = []
++		var tr0: int = int(args.get("at", "-1")) - int(args.get("trace", "0"))
++		if int(args.get("trace", "0")) > 0 and t >= tr0 and t <= int(args.get("at", "-1")):
++			var sl: int = int(args.get("slot", "1"))
++			var g = S.fighters[sl]
++			print("TRACE t%d x %.1f y %.1f ground %.1f vx %.1f vy %.1f out %s state %s hd.kind %d hd.phase %d dashT %d kik.t1 %d" % [t, g.x, g.y, WorldTerrain.groundY(S, g.x), g.vx, g.vy, str(g.out), String(g.state), int(g.hd.kind) if g.hd != null else -1, int(g.hd.phase) if g.hd != null else -1, int(g.dashT), int(g.kik.t1) if g.kik != null else -1])
++		if t == int(args.get("at", "-1")):
++			for f0 in S.fighters:
++				snap.append(_props(f0, 1))
+ 		if rec != null:
+ 			rec.step(ins)
+ 		else:
+ 			SimCore.step(S, ins)
++		if int(args.get("trace", "0")) > 0 and t >= tr0 and t <= int(args.get("at", "-1")):
++			for e in S.out.fx:
++				if e.type == "cue" or e.type == "kick" or e.type == "lodge" or e.type == "building_hit" or e.type == "launch" or e.type == "floor_hit" or e.type == "land":
++					print("TFX t%d %s kind %s actor %d victim %d x %.0f y %.0f text %s outcome %s" % [t, String(e.type), String(e.kind), int(e.actor), int(e.victim), float(e.x), float(e.y), String(e.text), String(e.outcome)])
+ 		if inject and int(c.get("injected", 0)) == 0:   # the negative control: park the body a seat is rushing at, by the core's park alone
+ 			for s in range(SimHorde.seats):
+ 				var A = S.fighters[s]
+@@ -270,6 +283,12 @@
+ 				c.jumps += 1
+ 				if c.jumps <= 3:
+ 					print("JUMP t%d slot %d from (%.0f, %.0f) to (%.0f, %.0f), %.0f units" % [t, k, float(at[k][0]), float(at[k][1]), f.x, f.y, step])
++				if snap.size() > k:
++					print("BEFORE ", snap[k])
++					print("GROUND before x %.1f: %.1f; after x %.1f: %.1f; at the midpoint: %.1f" % [float(at[k][0]), WorldTerrain.groundY(S, float(at[k][0])), f.x, WorldTerrain.groundY(S, f.x), WorldTerrain.groundY(S, (float(at[k][0]) + f.x) * 0.5)])
++					print("AFTER  ", _props(f, 1))
++					for e in S.out.fx:
++						print("FX ", str(e) if typeof(e) == TYPE_DICTIONARY else _props(e, 0))
+ 			else:
+ 				c.stepMax = maxf(float(c.stepMax), step)
+ 		for k in range(SimHorde.seats, S.fighters.size()):
+@@ -488,3 +507,26 @@
+ 	ok(tot.casualties == 0.0 and tot.deathWords == 0, "G9: 0 bystander deaths (%.0f) and no death word in a horde cue (%d)" % [tot.casualties, tot.deathWords])
+ 	print("HORDE GATES: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
++
++
++func _props(o, depth: int) -> String:
++	if o == null:
++		return "null"
++	var parts: Array = []
++	for p in o.get_property_list():
++		if (int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE) == 0:
++			continue
++		var v = o.get(p.name)
++		var ty: int = typeof(v)
++		if ty == TYPE_OBJECT:
++			if v == null:
++				parts.append("%s=null" % p.name)
++			elif depth > 0 and p.name != "tgt":
++				parts.append("%s={%s}" % [p.name, _props(v, depth - 1)])
++			else:
++				parts.append("%s=obj" % p.name)
++		elif ty == TYPE_DICTIONARY or ty == TYPE_ARRAY or ty == TYPE_PACKED_FLOAT64_ARRAY or ty == TYPE_PACKED_INT32_ARRAY:
++			parts.append("%s=%s" % [p.name, str(v).left(160)])
++		else:
++			parts.append("%s=%s" % [p.name, str(v)])
++	return " ".join(parts)

@@ -1,0 +1,6 @@
+#!/bin/sh
+# exp.sh <name> <tag>: an export of the horde scratch tree's tag into hd/<name>, for runs (never run in the work tree).
+SP="<scratchpad>"
+N="${1:?}"; TAG="${2:?}"; D="$SP/hd/$N"
+[ -e "$D" ] && { echo "exists $D"; exit 1; }
+mkdir -p "$D" && git -C "$SP/hd/t" -c core.autocrlf=false archive "$TAG" | tar -x -C "$D" && echo "exported $TAG to $N"

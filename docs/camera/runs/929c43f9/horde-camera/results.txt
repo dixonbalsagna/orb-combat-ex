@@ -1,0 +1,46 @@
+Horde camera (docs/camera/pending/horde-camera), Camera, 2026-12-06.
+
+Tree for the reads: main 929c43f9 plus:
+- Simulation's horde park (docs/sim/pending/horde-first-size, all five patches);
+- the 1280x800 park;
+- horde-camera.patch;
+- Camera's scratch stopgap for the sim's seat-into-the-park fault (a rush aimed at a body that goes away is ended). The stopgap is not in the park.
+
+Every run was headless, below normal priority, with a fresh data folder per lane.
+
+== The read: render/camera/tests/horde_view_read.gd --from=0 --to=1000 (read-1000.txt: a RUN line per run, then the FAIL lines)
+
+What each run is:
+- 3,600 live ticks, with Simulation's gate setup and pad. Run i is seed 1000 + i.
+- Levels are even across Easy, Medium and Hard.
+- Seating: 502 alone, 249 two players from the start, 249 with a second pad joining (half of those leave and come back) inside the window.
+- Reduce flashing is on for even runs and off for odd runs.
+- After the live window, a seam pass: the sim is held, and the seats and the pack in the fight are carried across x = 0 / W at 25 units a tick, as render/tools/seam_sweep.gd does.
+
+| Reading | Result |
+| :--- | :--- |
+| An away body (parked 30,000 up) inside a drawn picture | 0 ticks in 1,000 runs |
+| The seam | every run crossed it; the largest step there was 0.038 of the width (the limit is 0.5): no pop |
+| The pack in the fight within 8 body heights of its seat | in a drawn picture 99.55% of those ticks. Longest stretch out of every picture: max 22 ticks, p99 17, p95 15. 42 runs go over 15 ticks (own_pane_check's limit): 38 with a join, 2 two-player, 2 alone |
+| A seat in the match | out of every picture at most 20 ticks (p99 16); 27 runs over 15 (26 with a join) |
+| The live picture's step a tick, cuts aside | max 1.18 of the width, p99 0.71. 61 runs over 0.5: 8 alone (a lunge of about 1,000 units a tick at a far pack body, followed by the one view), 33 two-player, 20 with a join (split openings and closings) |
+| A seat sent by the sim (the sim find) | 0 runs (the stopgap) |
+
+== Without the stopgap (sim-find-smoke.txt: 12 runs, 2,000 ticks, the camera before its later rules)
+
+In 11 of 12 runs a seat was moved 3,500 to 28,500 units in one tick, from tick 52 on, in every seating. The cause: a seat's rush (SimFighter) homes on its target. When the target falls mid-rush, DirHorde._away calls SimHorde.park and the target is parked 30,000 straight up, so the seat follows it up (clamped to 24,000). A seat that leaves while a rush is aimed at it (horde.gd:167) does the same.
+
+== Clean tree (main 929c43f9 + the horde park's five patches + the 1280x800 park + horde-camera.patch, no stopgap)
+
+- Every patch applies.
+- Camera suite at 1280x720: all 19 checks pass, and split_sweep passes.
+- Rendering's gates: 25 of 25 exit 0.
+- horde_view_read.gd --from=0 --to=24: the sim find stops all 24 runs (expected without a sim fix).
+
+== Look gate (web builds of the scratch tree: main's rig against the fix; stills in git-ignored docs/camera/img/default-view-stack/horde/)
+
+- Switch off (signature, skip 1140, 60 ticks, 1280x720): byte-identical, 60 of 60 frames, in both flash modes.
+- Switch on (scratch page word horde=1 in the capture hook, not parked; ai-9, skip 420, 180 ticks): the halves differ in every frame, in both modes.
+  - Main's rig splits the lone player's screen and frames the parked seat (black sky).
+  - The fix holds one view with the player and the pack of three.
+- A first try through the clip kit's --from-match played an ordinary match, because the page has no replay hook for a horde setup. It was discarded.

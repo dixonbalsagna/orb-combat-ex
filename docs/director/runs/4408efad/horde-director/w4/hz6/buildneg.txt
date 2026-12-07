@@ -1,0 +1,4 @@
+ok    a fodder is in the fight
+ok    NEGATIVE CONTROL: a blast that counts nothing fells nothing
+HORDE BUILD: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).

@@ -1,0 +1,2 @@
+ok    G5: res://sim/core/horde.gd draws only by key (0 keyed draws, 0 from a stream)
+ok    G5: res://sim/director/horde.gd draws only by key (3 keyed draws, 0 from a stream)

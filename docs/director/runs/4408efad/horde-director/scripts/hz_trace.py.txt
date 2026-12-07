@@ -1,0 +1,19 @@
+"""hz_trace.py <tree>: after hz_probe2.py, copy the tree's hz_gates_probe.gd to hz_gates_trace.gd with a print at each jump (scratch only):
+the body, its side and phase, its state, the move, its rush and target, and this tick's cues and launches."""
+import sys, os
+T = sys.argv[1]
+src = os.path.join(T, "sim/core/tools/hz_gates_probe.gd")
+dst = os.path.join(T, "sim/core/tools/hz_gates_trace.gd")
+s = open(src, encoding="utf-8").read()
+a = "\t\t\t\tc.hzJumps += 1   # in the fight on both sides of the tick, and more than 1,000 u in it\n"
+assert s.count(a) == 1
+b = a + (
+    "\t\t\t\tvar rt: int = S.fighters.find(f1.rush.tgt) if f1.rush != null and f1.rush.tgt != null else -9\n"
+    "\t\t\t\tprint(\"JUMP t %d k %d kind %d phase %d state %s from (%.0f, %.0f) to (%.0f, %.0f) rush %s tgt %d at %d mark %d tick %d\" % [t, k, f1.hd.kind, f1.hd.phase, f1.state, float(hzPos[k][0]), float(hzPos[k][1]), f1.x, f1.y, str(f1.rush != null), rt, f1.hd.at, S.horde.mark[k], S.tick])\n"
+    "\t\t\t\tfor e in S.out.fx:\n"
+    "\t\t\t\t\tif e.type == \"cue\" or e.type == \"launch\" or e.type == \"launch_plan\" or e.type == \"damage\":\n"
+    "\t\t\t\t\t\tprint(\"    ev %s kind %s text %s actor %s target %s victim %s chosen %s\" % [str(e.type), str(e.get(\"kind\")), str(e.get(\"text\")), str(e.get(\"actor\")), str(e.get(\"target\")), str(e.get(\"victim\")), str(e.get(\"chosen\"))])\n"
+)
+s = s.replace(a, b)
+open(dst, "w", encoding="utf-8", newline="\n").write(s)
+print("hz_trace ok")

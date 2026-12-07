@@ -1,0 +1,7 @@
+gate: <scratch>/g/w4/hz14/build.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/hz14/f814.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/hz14/f934.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/hz14/horde.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/hz14/jump.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/hz14/jumpneg.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/hz14/lone.txt: no SCRIPT ERROR lines

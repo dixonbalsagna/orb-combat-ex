@@ -1,0 +1,5 @@
+# main 16ab8686 + Audio's horde-sounds + horde-captions
+hud_check: 8940 checks, 0 failed
+text_size_check: 2702 checks, 0 failed
+desktop-package-selftest: ok 248 checks
+pseudo.mjs --check: current (patch applied)

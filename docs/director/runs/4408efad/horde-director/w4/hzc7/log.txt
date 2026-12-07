@@ -1,0 +1,2 @@
+08:35:38 horde exit 1 in 196 s: FAIL  T7d: the lunge never flies, after it or after another body (1767 u at most from where it was, against 75)
+08:35:39 lane done

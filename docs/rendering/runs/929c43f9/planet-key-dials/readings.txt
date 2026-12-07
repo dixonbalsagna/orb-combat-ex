@@ -1,0 +1,70 @@
+# planet-key-dials (Rendering, 2026-12-06): readings. Tree: 929c43f9 + World's opening-distance grant and touchClear.patch, planet-dials.patch and its two grants ("base"), then the park ("park").
+# One Godot job at a time, below-normal priority, tools/godot-run.sh, a fresh data folder per run.
+
+## pk_probe.gd on the park
+ok    off: dials.json enabled is false
+ok    off: the key with no dials is the old key, byte for byte (4242/2/0/{
+ok    off: dials named in the setup do not move the key (the planet is the same)
+ok    on: switched on for the probe
+ok    on: no dials named: the old key
+ok    on: every dial at 0: the old key
+ok    on: 125 settings give 125 keys (got 125)
+ok    on: a step past the end is clamped as World clamps it (one planet, one key)
+key with dials: 4242/2/0/{
+ok    prefetch: Sparse starts making ahead
+ok    prefetch: Sparse again leaves the work as it is
+ok    prefetch: the dial moved to Crowded starts over
+ok    prefetch: and back to Normal starts over again
+ok    start: Start with Dry after Ocean was made ahead loads Dry, not Ocean's work
+ok    start: Start with Ocean after Ocean was made ahead takes up that work
+PK PROBE: 14 check(s), 0 failed
+
+## pk_probe.gd on the base (the negative control: no dials in the key)
+ok    off: dials.json enabled is false
+ok    off: the key with no dials is the old key, byte for byte (4242/2/0/{
+ok    off: dials named in the setup do not move the key (the planet is the same)
+ok    on: switched on for the probe
+ok    on: no dials named: the old key
+ok    on: every dial at 0: the old key
+FAIL  on: 125 settings give 125 keys (got 1)
+ok    on: a step past the end is clamped as World clamps it (one planet, one key)
+ok    prefetch: Sparse starts making ahead
+ok    prefetch: Sparse again leaves the work as it is
+FAIL  prefetch: the dial moved to Crowded starts over
+FAIL  prefetch: and back to Normal starts over again
+FAIL  start: Start with Dry after Ocean was made ahead loads Dry, not Ocean's work
+ok    start: Start with Ocean after Ocean was made ahead takes up that work
+PK PROBE: 14 check(s), 4 failed
+
+## The checks that read the key, on the park
+import exit 0
+pk_probe exit 0
+size_host_check exit 0
+load_check exit 0
+
+## Rendering's 15 checks on the park
+import exit 0
+after_check exit 0 (0 FAIL lines)
+depth_check exit 0 (0 FAIL lines)
+flash_check exit 0 (0 FAIL lines)
+flash_reg_check exit 0 (0 FAIL lines)
+flight_check exit 0 (0 FAIL lines)
+ground_check exit 0 (0 FAIL lines)
+hud_words_check exit 0 (0 FAIL lines)
+lane_check exit 0 (0 FAIL lines)
+open_check exit 0 (0 FAIL lines)
+pane_check exit 0 (0 FAIL lines)
+patch_check exit 0 (0 FAIL lines)
+shape_check exit 0 (0 FAIL lines)
+sky_check exit 0 (0 FAIL lines)
+stage_check exit 0 (0 FAIL lines)
+cue_check exit 0 (0 FAIL lines)
+DONE
+
+## The state hash: render/tools/determinism.gd, park and base
+park: determinism exit 0 determinism_intro exit 0 
+base: determinism exit 0 determinism_intro exit 0 
+seed 12345: 90 checkpoints to tick 5400, final 50ddb8e520b02828
+seed 4: 90 checkpoints to tick 5400, final a356b280877b5a36
+determinism passed
+The logs, park against base: the same line for line but the pair bake's time (plain 205 against 515 ms, --intro 402 against 718 ms).

@@ -1,0 +1,7 @@
+Trees set aside on the way (gate runs against G3's records):
+- hz9: the step-in made at the press (option A as briefed): runs 635 and 153 FAIL G8 (a seat pushed against its held stick: 4 and 3 ticks).
+f635.txt:FAIL  G8: no seat pushed against its held stick with a pack body in reach (4; the sim has no body-against-body collision)
+f153.txt:FAIL  G8: no seat pushed against its held stick with a pack body in reach (3; the sim has no body-against-body collision)
+- hz10: the rush's end a tick later, no chase, no due-blow guard: runs 0-11 and 28 flagged runs:
+  flagged runs: run length against G3 median 1.71 (1.65 to 1.92), 28 runs
+  runs 0-11: 0: 43200 (G3 20766) TIME, 1: 38851 (G3 21882), 2: 37555 (G3 21471), 3: 43200 (G3 20607) TIME, 4: 39060 (G3 21550), 5: 37697 (G3 21830), 6: 37753 (G3 21729), 7: 35588 (G3 21993), 8: 35770 (G3 21442), 9: 37841 (G3 20284), 10: 36063 (G3 20918), 11: 35729 (G3 21651)

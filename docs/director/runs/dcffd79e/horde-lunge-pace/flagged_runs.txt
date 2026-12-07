@@ -1,0 +1,28 @@
+The lunge pace (hz8: main dcffd79e + horde-core a5d0a824 + horde-director 03d2817e + this + the grants): Simulation's 28 runs with a step over 600 in G3, each run alone, against G3's records (before the pace).
+26 runs: largest step over 600 in 0 (before: 26); the largest 480; jumps 0; homing 0; ruled ends 26 of 26
+run 8 two hard: largest step 366 (G3 before: 655), jumps 0, homing 0, end 1
+run 46 join medium: largest step 457 (G3 before: 746), jumps 0, homing 0, end 1
+run 47 join hard: largest step 433 (G3 before: 828), jumps 0, homing 0, end 1
+run 58 join medium: largest step 418 (G3 before: 689), jumps 0, homing 0, end 1
+run 83 join hard: largest step 402 (G3 before: 731), jumps 0, homing 0, end 1
+run 93 join easy: largest step 397 (G3 before: 740), jumps 0, homing 0, end 1
+run 138 two easy: largest step 381 (G3 before: 649), jumps 0, homing 0, end 1
+run 142 join medium: largest step 384 (G3 before: 604), jumps 0, homing 0, end 1
+run 153 join easy: largest step 428 (G3 before: 937), jumps 0, homing 0, end 1
+run 273 join easy: largest step 407 (G3 before: 933), jumps 0, homing 0, end 1
+run 310 join medium: largest step 413 (G3 before: 631), jumps 0, homing 0, end 1
+run 323 join hard: largest step 424 (G3 before: 727), jumps 0, homing 0, end 1
+run 345 join easy: largest step 428 (G3 before: 933), jumps 0, homing 0, end 1
+run 357 join easy: largest step 361 (G3 before: 677), jumps 0, homing 0, end 1
+run 395 join hard: largest step 395 (G3 before: 652), jumps 0, homing 0, end 1
+run 421 alone medium: largest step 433 (G3 before: 633), jumps 0, homing 0, end 1
+run 454 join medium: largest step 419 (G3 before: 933), jumps 0, homing 0, end 1
+run 514 join medium: largest step 356 (G3 before: 655), jumps 0, homing 0, end 1
+run 539 join hard: largest step 480 (G3 before: 933), jumps 0, homing 0, end 1
+run 765 join easy: largest step 359 (G3 before: 909), jumps 0, homing 0, end 1
+run 850 join medium: largest step 471 (G3 before: 767), jumps 0, homing 0, end 1
+run 874 join medium: largest step 419 (G3 before: 623), jumps 0, homing 0, end 1
+run 885 join easy: largest step 403 (G3 before: 942), jumps 0, homing 0, end 1
+run 923 join hard: largest step 403 (G3 before: 808), jumps 0, homing 0, end 1
+run 947 join hard: largest step 440 (G3 before: 662), jumps 0, homing 0, end 1
+run 995 join hard: largest step 427 (G3 before: 748), jumps 0, homing 0, end 1

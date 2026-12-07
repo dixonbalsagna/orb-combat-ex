@@ -1,0 +1,9 @@
+ok    QA's row: a medium pad left alone at mid-wave clears it in at least 8 of 10 (10 of 10)
+ok    at the down: one player up, the gap back to the one-player 113 (from 90)
+ok    at the down: the wave's remaining count x 1/countMul (40 -> 33)
+ok    at the down: the live bodies keep their toughness
+ok    after the down: a new spawn comes at one-player toughness (1.0)
+ok    the next wave: two-player values back, seat 0 up (gap 90)
+ok    two runs of seed 1 give one hash (99c9ca16bfc7e6ee)
+HORDE LONE: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).

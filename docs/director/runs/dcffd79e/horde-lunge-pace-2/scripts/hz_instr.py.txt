@@ -1,0 +1,40 @@
+"""hz_instr.py <tree>: SCRATCH instrumentation only (never parked). DirHorde._pace sends a cue zz_push (text: ticks pushed) when it moves a blow's tick
+later, and zz_reach when it ends a flight beyond reach; the probe (after hz_probe2.py and hz_blowcount.py) counts them per run, and the ticks from
+each seat blow's start to its landing (hit or whiff), as hzDur (sum) and hzDurN."""
+import sys, os
+T = sys.argv[1]
+p = os.path.join(T, "sim/director/horde.gd")
+s = open(p, encoding="utf-8").read()
+a = "\tif S.tick + n > A.hd.at:\n\t\tA.hd.at = S.tick + n\n"
+assert s.count(a) == 1
+s = s.replace(a, "\tif S.tick + n > A.hd.at:\n\t\tSimFx.cue(S, A, \"zz_push\", str(S.tick + n - A.hd.at), \"\")\n\t\tA.hd.at = S.tick + n\n")
+a2 = "\t\tA.rush = null\n\t\tA.hd.at = S.tick   # spent now"
+assert s.count(a2) == 1
+s = s.replace(a2, "\t\tSimFx.cue(S, A, \"zz_reach\", \"\", \"\")\n" + a2)
+open(p, "w", encoding="utf-8", newline="\n").write(s)
+q = os.path.join(T, "sim/core/tools/hz_gates_probe.gd")
+t = open(q, encoding="utf-8").read()
+a3 = '\t\t\tif e.type == "cue" and String(e.kind) == "horde_blow":\n'
+assert t.count(a3) == 1
+b3 = ('\t\t\tif e.type == "cue" and String(e.kind) == "zz_push":\n'
+      '\t\t\t\tc.hzPush += 1\n'
+      '\t\t\t\tc.hzPushT += int(String(e.text))\n'
+      '\t\t\tif e.type == "cue" and String(e.kind) == "zz_reach":\n'
+      '\t\t\t\tc.hzReach += 1\n'
+      '\t\t\tif e.type == "cue" and String(e.kind) == "horde_blow" and int(e.actor) >= 0 and int(e.actor) < SimHorde.seats:\n'
+      '\t\t\t\tvar sk: int = int(e.actor)\n'
+      '\t\t\t\tif String(e.text) == "start":\n'
+      '\t\t\t\t\tc.hzStartT[sk] = S.tick\n'
+      '\t\t\t\telif String(e.text) == "whiff" and int(c.hzStartT[sk]) >= 0:\n'
+      '\t\t\t\t\tc.hzDur += S.tick - int(c.hzStartT[sk])\n'
+      '\t\t\t\t\tc.hzDurN += 1\n'
+      '\t\t\t\t\tc.hzStartT[sk] = -1\n'
+      '\t\t\tif e.type == "damage" and int(e.attacker) >= 0 and int(e.attacker) < SimHorde.seats and int(e.victim) >= SimHorde.seats and String(e.region) == "core" and int(c.hzStartT[int(e.attacker)]) >= 0:\n'
+      '\t\t\t\tc.hzDur += S.tick - int(c.hzStartT[int(e.attacker)])\n'
+      '\t\t\t\tc.hzDurN += 1\n'
+      '\t\t\t\tc.hzStartT[int(e.attacker)] = -1\n'
+      + a3)
+t = t.replace(a3, b3)
+t = t.replace('"hzFalls": 0,', '"hzFalls": 0, "hzPush": 0, "hzPushT": 0, "hzReach": 0, "hzDur": 0, "hzDurN": 0, "hzStartT": [-1, -1],', 1)
+open(q, "w", encoding="utf-8", newline="\n").write(t)
+print("hz_instr ok")

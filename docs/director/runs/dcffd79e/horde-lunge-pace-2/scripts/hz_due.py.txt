@@ -1,0 +1,18 @@
+"""hz_due.py <tree>: after hz_chase.py. _pace never puts off a blow that is due. With the rush ending a tick past the blow's tick, its last move lands
+on the blow's tick when the time left is one tick to the float; late in a run the clock's rounding can leave it a hair over, so the rush lives
+through the blow's tick, _pace ran on that tick, saw one more tick wanted and put the blow off, again every tick (Encounter's trace, run 1 wave 7:
+a seat at contact, its blow put off for 20 ticks, then chasing a circling body with it; runs took 1.6 times as long). Now on the blow's tick _pace
+leaves it to _land, which reads where he is (as it always has) and ends the rush; and a seat already at his mark needs no tick more (n 0)."""
+import sys, os
+p = os.path.join(sys.argv[1], "sim/director/horde.gd")
+s = open(p, encoding="utf-8").read()
+a = ("\tvar chase: float = minf(_lungeSpeed(S), SimDetMath.hypot(r.tgt.vx, r.tgt.vy)) * SimConst.DT   # the body's own move a tick, at most the lunge's: a lunge keeps up with a body in the fight\n"
+     "\tvar n: int = maxi(1, int(ceil(path / (_lungeSpeed(S) * SimConst.DT + chase) - 1.0e-9)))\n")
+assert s.count(a) == 1
+b = ("\tif S.tick >= A.hd.at:\n"
+     "\t\treturn   # the blow is due: _land reads where he is (a rush the clock's rounding kept alive a hair past its last move ends there)\n"
+     "\tvar chase: float = minf(_lungeSpeed(S), SimDetMath.hypot(r.tgt.vx, r.tgt.vy)) * SimConst.DT   # the body's own move a tick, at most the lunge's: a lunge keeps up with a body in the fight\n"
+     "\tvar n: int = int(ceil(path / (_lungeSpeed(S) * SimConst.DT + chase) - 1.0e-9))   # the ticks he still needs (0: he's there)\n")
+s = s.replace(a, b)
+open(p, "w", encoding="utf-8", newline="\n").write(s)
+print("hz_due ok")

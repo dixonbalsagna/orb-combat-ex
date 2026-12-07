@@ -1,0 +1,7 @@
+The draft (main 929c43f9 + the five patches as parked at 6d02d939), run 0 (seed 1000, Easy, alone: Camera's case), with the jump and homing counters.
+runs 1 (matched in the draft's records: 1; same end 1; same length 1)
+heavy falls planned 0 (horde_fall launched cues 35); a building offered in 0 (0.0%)
+chosen: 
+building hits by a pack body: 0
+jumps over 1,000 u in a tick: 33; rush ticks homing on an away body: 16; first jump ticks: 747
+run length, s: draft median 380.97 p10 380.97 p90 380.97; this tree median 380.97 p10 380.97 p90 380.97; per-run change median 0.00 (min 0.00, max 0.00)

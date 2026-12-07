@@ -1,0 +1,91 @@
+## T8 (Simulation's G3, 2026-12-06): a lunge is paced by distance at the lunge's speed. (a) Its body streaks off during the wind-up, faster than
+## the lunge (an arrival's streak, 3,000 units in 16 ticks): no step of the flight is longer than the lunge's, the flight stops once the body is
+## beyond the lunge's reach, and the blow is spent at once as a whiff. (b) A lunge at a still body lands, a hit, on the tick it was due.
+func _t8() -> void:
+	print("-- T8: a lunge is paced by distance")
+	for streak in [true, false]:
+		_t8one(streak)
+
+
+func _t8one(streak: bool) -> void:
+	var tag: String = "T8a (its body streaks off)" if streak else "T8b (a still body)"
+	var S: SimState = _t7match()
+	var A = S.fighters[0]
+	var M = null
+	for _t in range(900):
+		for k in range(SimHorde.seats, S.fighters.size()):
+			if M == null and not S.fighters[k].out and S.fighters[k].hd.phase == 2:
+				M = S.fighters[k]
+		if M != null:
+			break
+		_t7step(S, 1)
+	ok(M != null, "%s: a pack body in the fight" % tag)
+	if M == null:
+		SimCore.dispose(S)
+		return
+	for k in range(SimHorde.seats, S.fighters.size()):
+		if S.fighters[k].hd.phase == 3:
+			DirHorde._spoil(S, S.fighters[k])
+	for i in range(S.horde.lane.size()):
+		S.horde.lane[i] = S.tick + 100000   # (the check's: no pack blow comes due on the seats, so none spoils the lunge)
+	M.hd.phase = 5   # still while the seat presses (reeling, no input)
+	M.hd.t = S.tick + 100000
+	M.vx = 0.0
+	M.vy = 0.0
+	M.rush = null
+	A.x = SimWrap.wrap(M.x - 2.0 * DirBands.BH)   # past the step-in, inside the lunge's reach: a wind-up, then the flight
+	A.y = M.y
+	A.face = 1.0
+	A.vx = 0.0
+	A.vy = 0.0
+	A.state = "free"
+	A.rush = null
+	A.hd.at = 0
+	A.hd.buf = 0
+	DirHorde._throw(S, A, 1)
+	M = DirBrawl.rivalOf(S, A)
+	var mi: int = S.fighters.find(M)
+	var due: int = A.hd.at
+	if streak:
+		M.hd.phase = 1   # an arrival's streak, away from the seat
+		var r := SimState.Rush.new()
+		r.px = SimWrap.wrap(M.x + 3000.0)
+		r.py = M.y
+		r.pz = M.z
+		r.end = S.T + 16.0 * SimConst.DT
+		M.rush = r
+	var lunge: float = DirHorde._lungeSpeed(S) * SimConst.DT
+	var most: float = 0.0
+	var flew: bool = false
+	var stopped: bool = false
+	var whiff: int = 0
+	var hit: bool = false
+	var spentAt: int = -1
+	for _t in range(60):
+		A.hp = A.maxhp
+		var x0: float = A.x
+		var y0: float = A.y
+		var was: bool = A.rush != null
+		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "whiff" and int(e.actor) == 0:
+				whiff += 1
+			if e.type == "damage" and int(e.victim) == mi and int(e.attacker) == 0:
+				hit = true
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if was or A.rush != null:
+			most = maxf(most, SimDetMath.hypot(SimWrap.sdx(x0, A.x), A.y - y0))
+		if A.rush != null and A.rush.tgt == M:
+			flew = true
+		if flew and A.rush == null and spentAt < 0 and A.hd.at == 0:
+			spentAt = S.tick
+			stopped = not hit
+		if spentAt >= 0:
+			break
+	ok(flew and most <= lunge * 1.1, "%s: no step of the flight is longer than the lunge's, with a tenth for the ground a rush rides up over (%.1f, against %.1f)" % [tag, most, lunge * 1.1])
+	if streak:
+		ok(stopped and whiff == 1 and spentAt >= 0 and spentAt < due, "%s: the flight stops once the body is beyond the lunge's reach, and the blow is spent at once as a whiff, before its own tick (whiffs %d, spent at tick %d, due %d)" % [tag, whiff, spentAt, due])
+	else:
+		ok(hit and spentAt == due, "%s: the lunge lands, a hit, on the tick it was due (%s, tick %d, due %d)" % [tag, "hit" if hit else "no hit", spentAt, due])
+	SimCore.dispose(S)

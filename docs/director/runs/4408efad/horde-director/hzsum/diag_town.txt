@@ -1,0 +1,43 @@
+Over the densest town (horde_check T6's setup), 40 places: candidates, in the cone, aimable at the horde's force and at 2x and 4x.
+town at 44563 (483 buildings within 900 WS), 3308 buildings in all, cone 20 deg, force 1414.6, tier 1.00, power 0.0, depthOn false, frame true
+  place  0: near 50, candidates 5, ahead 2, in the cone 2, aimable at the force 0, at 2x 0, at 4x 2
+  place  1: near 50, candidates 5, ahead 2, in the cone 2, aimable at the force 0, at 2x 1, at 4x 2
+  place  2: near 46, candidates 5, ahead 2, in the cone 2, aimable at the force 0, at 2x 1, at 4x 2
+  place  3: near 46, candidates 6, ahead 3, in the cone 3, aimable at the force 0, at 2x 2, at 4x 2
+  place  4: near 46, candidates 6, ahead 3, in the cone 3, aimable at the force 0, at 2x 2, at 4x 2
+  place  5: near 47, candidates 6, ahead 3, in the cone 3, aimable at the force 0, at 2x 2, at 4x 2
+  place  6: near 43, candidates 6, ahead 3, in the cone 3, aimable at the force 0, at 2x 2, at 4x 2
+  place  7: near 43, candidates 5, ahead 3, in the cone 3, aimable at the force 0, at 2x 2, at 4x 2
+  place  8: near 47, candidates 4, ahead 3, in the cone 3, aimable at the force 1, at 2x 2, at 4x 2
+  place  9: near 47, candidates 3, ahead 3, in the cone 3, aimable at the force 1, at 2x 2, at 4x 3
+  place 10: near 44, candidates 3, ahead 3, in the cone 3, aimable at the force 2, at 2x 2, at 4x 3
+  place 11: near 44, candidates 3, ahead 3, in the cone 3, aimable at the force 2, at 2x 2, at 4x 3
+  place 12: near 47, candidates 3, ahead 3, in the cone 2, aimable at the force 1, at 2x 2, at 4x 2
+  place 13: near 45, candidates 3, ahead 3, in the cone 2, aimable at the force 1, at 2x 2, at 4x 2
+  place 14: near 45, candidates 4, ahead 3, in the cone 1, aimable at the force 0, at 2x 1, at 4x 1
+  place 15: near 45, candidates 5, ahead 3, in the cone 1, aimable at the force 1, at 2x 1, at 4x 1
+  place 16: near 48, candidates 5, ahead 3, in the cone 1, aimable at the force 1, at 2x 1, at 4x 1
+  place 17: near 48, candidates 6, ahead 3, in the cone 0, aimable at the force 0, at 2x 0, at 4x 0
+  place 18: near 48, candidates 5, ahead 3, in the cone 0, aimable at the force 0, at 2x 0, at 4x 0
+  place 19: near 52, candidates 6, ahead 3, in the cone 0, aimable at the force 0, at 2x 0, at 4x 0
+  place 20: near 52, candidates 6, ahead 3, in the cone 0, aimable at the force 0, at 2x 0, at 4x 0
+  place 21: near 52, candidates 6, ahead 3, in the cone 0, aimable at the force 0, at 2x 0, at 4x 0
+  place 22: near 52, candidates 6, ahead 3, in the cone 0, aimable at the force 0, at 2x 0, at 4x 0
+  place 23: near 52, candidates 6, ahead 3, in the cone 0, aimable at the force 0, at 2x 0, at 4x 0
+  place 24: near 52, candidates 6, ahead 3, in the cone 1, aimable at the force 0, at 2x 0, at 4x 0
+  place 25: near 52, candidates 6, ahead 3, in the cone 3, aimable at the force 0, at 2x 0, at 4x 1
+  place 26: near 52, candidates 5, ahead 3, in the cone 3, aimable at the force 0, at 2x 0, at 4x 1
+  place 27: near 52, candidates 6, ahead 3, in the cone 3, aimable at the force 0, at 2x 0, at 4x 1
+  place 28: near 52, candidates 6, ahead 3, in the cone 3, aimable at the force 0, at 2x 0, at 4x 1
+  place 29: near 52, candidates 6, ahead 3, in the cone 3, aimable at the force 0, at 2x 1, at 4x 3
+  place 30: near 52, candidates 6, ahead 3, in the cone 3, aimable at the force 0, at 2x 1, at 4x 3
+  place 31: near 52, candidates 6, ahead 3, in the cone 3, aimable at the force 0, at 2x 0, at 4x 3
+  place 32: near 52, candidates 6, ahead 3, in the cone 3, aimable at the force 0, at 2x 0, at 4x 3
+  place 33: near 52, candidates 6, ahead 3, in the cone 2, aimable at the force 0, at 2x 0, at 4x 2
+  place 34: near 52, candidates 6, ahead 3, in the cone 2, aimable at the force 0, at 2x 0, at 4x 1
+  place 35: near 52, candidates 6, ahead 3, in the cone 2, aimable at the force 0, at 2x 0, at 4x 0
+  place 36: near 52, candidates 6, ahead 3, in the cone 2, aimable at the force 0, at 2x 0, at 4x 0
+  place 37: near 52, candidates 6, ahead 3, in the cone 2, aimable at the force 0, at 2x 0, at 4x 0
+  place 38: near 52, candidates 6, ahead 3, in the cone 2, aimable at the force 0, at 2x 0, at 4x 1
+  place 39: near 52, candidates 6, ahead 3, in the cone 2, aimable at the force 0, at 2x 0, at 4x 1
+places with any: near 40, candidates 40, ahead 40, in the cone 33, aimable 8, aimable at 4x 29 (of 40)

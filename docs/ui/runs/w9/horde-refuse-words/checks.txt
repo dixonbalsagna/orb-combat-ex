@@ -1,0 +1,9 @@
+# main c73c0cc1 + horde-ui (0.1 cut 89db1e8bc226) + this patch
+hud_check: 8948 checks, 0 failed (4 new rows: the three reasons say the word, the stick's beam once, three times then silent and the computer never told, the line's length)
+text_size_check: 2702 checks, 0 failed
+desktop-package-selftest: ok 248 checks
+pseudo.mjs --check: current (the patch carries the pseudo file)
+strings self-test: all passed
+content screen: 0 failing hits
+data job: 34 of 35 in the scratch copy (it has no .git); check-scripts-table run in the repo: ok (the patch adds no script)
+composes: applies after horde-ui, with horde-captions and with beam-detail

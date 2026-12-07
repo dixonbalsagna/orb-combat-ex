@@ -1,0 +1,7 @@
+#!/bin/sh
+# laneA.sh (window 9 horde G3): the jump row and its negative control at G8b's new line (600), then gate runs 0 to 333 (G5 on). One Godot job, below normal.
+SP="<scratchpad>"
+TMO=600 sh "$SP/w9/run.sh" "$SP/w9/rc" jump_row res://sim/core/tools/horde_gates.gd -- --jump-row
+TMO=600 sh "$SP/w9/run.sh" "$SP/w9/rc" jump_row_neg res://sim/core/tools/horde_gates.gd -- --jump-row --negative-control
+TMO=30000 sh "$SP/w9/run.sh" "$SP/w9/rc" gates_A res://sim/core/tools/horde_gates.gd -- --from=0 --to=333 --every=50
+echo "lane A done"

@@ -1,0 +1,16 @@
+after_check: exit 0 in 40 s; FAIL lines 0; script errors 0; after check passed
+cue_check: exit 0 in 270 s; FAIL lines 0; script errors 0; cue check passed
+depth_check: exit 0 in 22 s; FAIL lines 0; script errors 0; depth check passed
+flash_check: exit 0 in 200 s; FAIL lines 0; script errors 0; flash check passed
+flash_reg_check: exit 0 in 190 s; FAIL lines 0; script errors 0; flash register check passed
+flight_check: exit 0 in 253 s; FAIL lines 0; script errors 0; flight check passed
+ground_check: exit 0 in 94 s; FAIL lines 0; script errors 0; ground check passed
+hud_words_check: exit 0 in 19 s; FAIL lines 0; script errors 0; hud words check passed
+lane_check: exit 0 in 40 s; FAIL lines 0; script errors 0; lane check passed
+open_check: exit 0 in 36 s; FAIL lines 0; script errors 0; open check passed
+pane_check: exit 0 in 92 s; FAIL lines 0; script errors 0; pane check passed
+patch_check: exit 0 in 24 s; FAIL lines 0; script errors 0; patch check passed
+shape_check: exit 0 in 18 s; FAIL lines 0; script errors 0; shape check passed
+sky_check: exit 0 in 23 s; FAIL lines 0; script errors 0; sky check passed
+stage_check: exit 0 in 33 s; FAIL lines 0; script errors 0; stage check passed
+render gates done

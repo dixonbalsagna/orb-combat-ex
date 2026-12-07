@@ -1,0 +1,37 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+POWER t54 slot 2 power 0.179 out true phase 0 | damage:light, cue:horde_fall, cue:horde_blow
+POWER t55 slot 2 power 0.179 out true phase 0 | 
+POWER t64 slot 3 power 0.179 out true phase 0 | damage:light, cue:horde_fall, cue:horde_blow
+POWER t65 slot 3 power 0.179 out true phase 0 | 
+POWER t90 slot 2 power 0.179 out true phase 0 | damage:light, cue:horde_fall, cue:horde_blow
+POWER t91 slot 2 power 0.179 out true phase 0 | 
+POWER t103 slot 3 power 0.179 out true phase 0 | damage:light, cue:horde_fall
+POWER t104 slot 3 power 0.179 out true phase 0 | cue:horde_wind
+CUE t259 press_refused  horde_sig
+CUE t333 press_refused  horde_sig
+CUE t555 press_refused  horde_sig
+CUE t629 press_refused  horde_sig
+CUE t851 press_refused  horde_sig
+CUE t925 press_refused  horde_sig
+CUE t1110 press_refused  horde_sig
+CUE t2886 press_refused  horde_sig
+STUN t6327 stun 48 state free mode -1 in {"ch":true,"ctx":false,"h":false,"l":false,"lh":false,"rs":false,"sig":false} | 
+VXDBG after stepFighter of slot 0 (free) t6338
+AWAY t6337 slot 2 before [74420.847730275, 30000.0, 0.0, 0.0, 0.0, 0.17904773333333, 66.0833333333333, 1570.2976, 1.0, "free", 0] after [74420.847730275, 30000.0, 0.0, -900.0, 0.0, 0.17904773333333, 66.0833333333333, 1570.2976, 1.0, "free", 0]
+VXDBG before well t6339
+VXDBG after stepFighter of slot 0 (free) t6339
+VXDBG before well t6340
+VXDBG after stepFighter of slot 0 (free) t6340
+VXDBG before well t6341
+VXDBG after stepFighter of slot 0 (free) t6341
+VXDBG before well t6342
+VXDBG after stepFighter of slot 0 (free) t6342
+VXDBG before well t6343
+VXDBG after stepFighter of slot 0 (free) t6343
+VXDBG before well t6344
+VXDBG after stepFighter of slot 0 (free) t6344
+VXDBG before well t6345
+VXDBG after stepFighter of slot 0 (free) t6345
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

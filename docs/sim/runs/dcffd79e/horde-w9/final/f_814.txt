@@ -1,0 +1,16 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+RUN {"c":{"awayHit":0,"awayMoved":0,"blasts":138,"deathWords":0,"ex":0,"gated":0,"held":0,"homing":0,"jumps":0,"locked":0,"lodgeMax":0.0,"lodges":0,"packGrab":0,"packHits":49,"packKnock":0,"packLaunch":0,"placePower":0,"pushed":0,"refused":100,"stepMax":360.675358545891,"stunAny":0,"toggles":3},"casualties":0.0,"downs":[0,0],"end":1,"felled":677,"hash":"d3a23ad7add32472","i":814,"level":"medium","lost":[0.124,0.053],"mode":"join","runT":19563,"seed":1814,"taken":[30,19],"ticks":19563,"wave":8,"world":{"cols":4800,"gen":3,"planet":7}}
+TOTAL {"awayHit":0,"awayMoved":0,"blasts":138,"casualties":0.0,"deathWords":0,"ended":1,"ex":0,"gated":0,"held":0,"homing":0,"jumps":0,"locked":0,"lodgeMax":0.0,"lodges":0,"packGrab":0,"packHits":49,"packKnock":0,"packLaunch":0,"placePower":0,"pushed":0,"refused":100,"replays":0,"replaysOk":0,"runs":1,"stepMax":360.675358545891,"stunAny":0} in 31 s
+ok    G3: every run ended by a ruled end (1 of 1)
+ok    G4: recorded runs replay to the same hash (0 of 0)
+ok    G6: no exchange ever ran (0 ticks) and no seat was locked (0)
+ok    G7: away bodies inert (0 changed, 0 hit) and places' power 0 (0 ticks above)
+ok    G8: 0 seat ticks gated (0), 0 pack launches (0), knock-backs (0) or grabs (0), 0 whole-fight holds (0)
+ok    G8b: no rush homed on an away body at a tick's end (0) and no seat or pack body in the fight moved more than 650 units in a tick (0 jumps; the largest step 361)
+note  G8b's lodge row: 0 ticks a body was lodged in a building (World's lodge puts it past the face in one tick; the largest 0 units) were placements, not steps (the EP, window 9)
+ok    G8: no seat pushed against its held stick with a pack body in reach (0; the sim has no body-against-body collision)
+ok    G9: 0 bystander deaths (0) and no death word in a horde cue (0)
+HORDE GATES: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

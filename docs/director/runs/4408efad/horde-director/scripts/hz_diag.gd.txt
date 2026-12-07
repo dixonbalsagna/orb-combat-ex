@@ -1,0 +1,71 @@
+extends SceneTree
+## Scratch (Encounter, not parked): why a heavy's fall over a town is rarely offered a building. For 40 places a step apart over the densest town
+## (horde_check T6's setup): World's candidates (distance and rows), those inside the planner's cone, and those World can aim at with the horde's
+## force, and with 2x and 4x it. The seat's tier and the force are printed.
+
+func _init() -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})
+	var A = S.fighters[0]
+	var M = null
+	for _t in range(600):
+		for k in range(SimHorde.seats, S.fighters.size()):
+			if M == null and not S.fighters[k].out and S.fighters[k].hd.phase >= 2:
+				M = S.fighters[k]
+		if M != null:
+			break
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		S.out.fx.clear()
+	var xs: Array = []
+	for b in S.buildings:
+		if b.alive:
+			xs.append(float(b.x))
+	var best: int = -1
+	var town: float = 0.0
+	for i in range(xs.size()):
+		var n: int = 0
+		for x2 in xs:
+			if absf(SimWrap.sdx(float(xs[i]), float(x2))) < 900.0 * SimConst.WS:
+				n += 1
+		if n > best:
+			best = n
+			town = float(xs[i])
+	var cone: float = float(DirLaunch.data().knockBack.get("wall", {}).get("wallCone", 0.0))
+	var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
+	var tierF: float = SimForms.launchMul(S, A)
+	print("town at %.0f (%d buildings within 900 WS), %d buildings in all, cone %.0f deg, force %.1f, tier %.2f, power %.1f, depthOn %s, frame %s" % [town, best, S.buildings.size(), cone, force, A.tier, A.power, str(S.depthOn), str(S.frame != null)])
+	var tot := [0, 0, 0, 0, 0, 0]
+	for k in range(40):
+		var x: float = SimWrap.wrap(town + float(k - 20) * 41.0 * SimConst.WS)
+		M.x = x
+		M.y = WorldTerrain.groundY(S, x) + 160.0
+		A.x = SimWrap.wrap(x - 60.0)
+		A.y = M.y
+		A.face = 1.0
+		var near: int = WorldStructures.near(S, M.x, WorldBrunt.BR_MAX).size()
+		var cands: Array = WorldBrunt.candidates(S, M)
+		var fwd: int = 0
+		var inCone: int = 0
+		var aim1: int = 0
+		var aim2: int = 0
+		var aim4: int = 0
+		for bi in cands:
+			if SimWrap.sdx(M.x, S.buildings[bi].x) < 0.0:
+				continue
+			fwd += 1
+			if cone > 0.0 and not DirLaunch._inConeDeg(cone, DirLaunch._coneAt(S, M, bi, 1.0, 0.0, DirSwing.actualFrame(S))):
+				continue
+			inCone += 1
+			if WorldBrunt.aim(S, A, M, S.buildings[bi], force, tierF, false) != null:
+				aim1 += 1
+			if WorldBrunt.aim(S, A, M, S.buildings[bi], force * 2.0, tierF, false) != null:
+				aim2 += 1
+			if WorldBrunt.aim(S, A, M, S.buildings[bi], force * 4.0, tierF, false) != null:
+				aim4 += 1
+		var row := [near, cands.size(), fwd, inCone, aim1, aim4]
+		for i in range(6):
+			tot[i] += 1 if row[i] > 0 else 0
+		print("  place %2d: near %d, candidates %d, ahead %d, in the cone %d, aimable at the force %d, at 2x %d, at 4x %d" % [k, near, cands.size(), fwd, inCone, aim1, aim2, aim4])
+	print("places with any: near %d, candidates %d, ahead %d, in the cone %d, aimable %d, aimable at 4x %d (of 40)" % tot)
+	SimCore.dispose(S)
+	quit(0)

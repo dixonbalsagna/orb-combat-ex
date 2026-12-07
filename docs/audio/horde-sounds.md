@@ -1,0 +1,69 @@
+# The horde's sounds (Audio and Music, 2026-12-06)
+
+Sounds for the horde's first size (`docs/sim/pending/horde-first-size/README.md`; Encounter's cues in `sim/director/horde.gd`). **Heard only in a horde match.** With the horde switch off the sim sends none of these cues and the match sounds as before. All of it is made by code that AI wrote; **nobody has listened to it.**
+
+Code: `audio/audio_horde.gd`. Numbers: `audio/data/horde_cues.json`. Check: `audio/tools/horde_sound_check.gd`. No outside audio: the four new sounds are our own synthesis, the rest are the brawl's existing ones at their own pitch and level.
+
+## Cue to sound
+
+Chunky and lower (Orb): the pack's frequent sounds are quiet, short and capped, so a crowd never piles up; what a player must not miss is louder and ranks higher.
+
+| The sim says | Sound | Why it is that |
+| :--- | :--- | :--- |
+| `horde_wave` | `horde.wave`: a low two-note horn, 0.9 s, in the middle of the screen | the wave starts; the UI's wave line says which |
+| `horde_arrive` (fodder, bruiser, speedster) | the entrance's whoosh at the body: higher for a fodder, lower and a little louder for a bruiser, highest for a speedster | quiet and capped at 3: bodies arrive about twice a second late on |
+| `horde_wind` | the wind-up's gather at the pack body, by its kind | the tell for a blow coming; quiet, capped at 3 |
+| `horde_wind`, "behind" | a louder, lower gather with a knock under it, ranked above the hits | **the one the player cannot see.** It is a caption too |
+| `horde_pack` "miss", "dodged" | the brawl's whiff (the dodge a little louder) | the pack's blow found nothing |
+| `horde_pack` "blocked" | the brawl's perfect-block thud | the strong block, timed: the brawl's own sound for it |
+| `horde_pack` "hit", "guarded" | **silent on purpose** | the blow's own damage already makes the hit or the blocked sound |
+| `horde_blow` "start" | a quiet whoosh at the player, higher for a light blow, lower for a heavy | the swing's answer on the press, before it lands |
+| `horde_blow` "air", "whiff" | the brawl's whiff | a swing at nothing, or one that came up short |
+| `horde_blow` "off" | **silent on purpose** | the dodge or guard that called it off has its own sound |
+| `horde_fall` "dropped" | a low thump at the body; a bruiser heavier, a speedster higher | a body felled by a light blow |
+| `horde_fall` "sent" | the same, with a whoosh under it | a medium blow sends it 1 bh |
+| `horde_fall` "launched" | the heavy hit, low | a heavy blow launches it; the launch's own sounds come with it |
+| `horde_fall` "sent", the second time | **silent on purpose** | the same word comes again when the body lands and goes away; it has fallen once |
+| `horde_worn` "half", "quarter" | `horde.heart`: two low thumps, 0.4 s; the quarter louder and lower | the player's body wearing down; each said once |
+| `horde_last` | the same thumps, lowest and loudest, on the brink's caption line | the last legs: one more blow puts them down |
+| `horde_down` | `horde.down`: a falling tone with a thud, 0.7 s | a player goes down |
+| `horde_up` | `horde.up`: a rising swell, 0.6 s | a downed partner is up again at the wave's end |
+| `horde_join` "fresh", "back" | the beam trial's rising surge, quiet | a pad took a seat |
+| `horde_leave` | its falling surge, quiet | a pad let go |
+| `horde_rest` | the ring's low settle, quiet, in the middle of the screen | the breather between waves |
+| `horde_lone` | **silent on purpose** | the pack thins quietly, as the rule says; a sound would read as danger, and the wave line shows the new count |
+| `horde_over` "cleared" | the horn and the swell, higher | the run is won |
+| `horde_over` "down" | the fall and the settle, lower | every player is down |
+| `horde_over` "time" | the settle, lowest | the backstop |
+
+No sound is silent without its reason in the data (`horde_cues.json`, the `silent` keys), and the check reads them.
+
+## Captions (to agree with UI through the EP)
+
+The sounds that carry meaning and are not already shown get a line; Accessibility watches H2 and H6. Captions are matched on a sound's voice class, so the lines are rows in `ui/data/sound_captions.json` and words in `terms.json`. A ready draft is in the park (`grant-ui-horde-captions.patch`), data only, for UI to read and run `hud_check` on.
+
+| Class | Line | Priority | Why |
+| :--- | :--- | ---: | :--- |
+| `horde.down` | {name}: down | 96 | a player goes down; no other sound says it |
+| `horde.up` | {name}: back up | 84 | the same, getting up |
+| `horde.behind` | Attack from behind (with its side) | 82 | **the case a sound-off player cannot see** |
+| `horde.worn` | {name}: wearing down | 72 | the body's stages are pictures (VFX, Animation) and these thumps |
+| `coop.brink` (the last legs) | {name}: nearly beaten | 95 | the brink's own line, so one line says it |
+| `miss`, `block.perfect` | Miss, Perfect block | 22, 58 | the brawl's existing lines |
+
+**No line, and what shows it:** the wave (the wave line), the breather (its line), the end (the result card), a join and a leave (the join note), arrivals, wind-ups, swings and falls (seen, and too many to read), and the silent ones above.
+
+## Not decided here
+
+- **The music.** `AudioScore` reads a horde match as any match; no horde music or sting is added. If Orb wants the waves to have a tune, that is a brief.
+- **Counts.** In the check's real match (200 seconds, a pad that presses four times a second, which is more than most players) a minute held about 250 swings, 117 arrivals, 141 falls, 49 plain wind-ups and 38 from behind. That is a busy ear, with the hits on top. If it is too dense once heard, the levels and caps are one number each in the data.
+
+## To listen for, once a horde match can be played
+
+| # | Do | Listen for |
+| --: | :--- | :--- |
+| 1 | Start a horde match and fight a wave. | A horn as the wave starts. Do the arrivals, wind-ups and falls make a crowd you can hear, or a clutter? |
+| 2 | Stand with your back to a wave's pack. | The knock that says "from behind". Is it clear without being annoying? |
+| 3 | Let the pack hit you until you wear down. | Two soft thumps at half and quarter, a slower one at the last legs, a fall when you go down. |
+| 4 | Clear a wave. | The settle. Then the horn again. |
+| 5 | Any of them | Anything tinny, or lost under the music? |

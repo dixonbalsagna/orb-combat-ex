@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+AWAYHIT t13882 victim 3 attacker 0.0 kind blast weight  amount 14.9 mode  region arms | ins {"ch":false,"h":false,"l":false,"mode":0,"rs":false,"sig":false}
+   events: cue:horde_arrive, spark:, shake:, damage:blast, shot_hit:bolt, shot_end:bolt, cue:horde_fall, tick:
+AWAYMOVED t13882 slot 3 before [62133.5083611903, 30000.0, 0.0, 0.0, 0.0, 0.0, 66.5304, 1570.2976, 1.0, "free", 0] after [59063.2841008921, 30000.0, 0.0, 0.0, 0.0, 0.0, 60.0, 1585.1488, 1.0, "free", 0]
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

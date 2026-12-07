@@ -1,0 +1,6 @@
+Planner fix only (hz2: draft 6d02d939 + the planner fix), gate runs 0-23, against the draft's 1,000-run records (same runs).
+runs 24 (matched in the draft's records: 24; same end 24; same length 0)
+heavy falls planned 860 (horde_fall launched cues 860); a building offered in 4 (0.5%)
+chosen: DRIVE DOWN 372 (43.3%), SMASH ACROSS 338 (39.3%), CLIFFSIDE 85 (9.9%), DOWNHILL 35 (4.1%), UPPERCUT 15 (1.7%), PROP SMASH 13 (1.5%), BUILDING SMASH 2 (0.2%)
+building hits by a pack body: 2
+run length, s: draft median 385.88 p10 365.63 p90 401.73; this tree median 382.08 p10 362.75 p90 394.78; per-run change median -3.92 (min -22.17, max 10.63)

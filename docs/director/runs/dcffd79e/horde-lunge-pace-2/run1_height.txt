@@ -1,0 +1,31 @@
+Seat 0's height and the felled count every 3000 ticks of run 1: hzt8 (the first cut 20b4f072), hzt12 (with the rush's end a tick later and the chase, no due-blow guard), hzt13 (the final tree).
+== hzt8
+ALT t 0 wave 0 felled 0 seat0 y 1260 ground 1260 state free rush false at 0 phase 2 nearest -1
+ALT t 3000 wave 2 felled 118 seat0 y 4681 ground 1067 state free rush false at 0 phase 2 nearest -1
+ALT t 6000 wave 3 felled 185 seat0 y 5556 ground 540 state free rush false at 0 phase 2 nearest -1
+ALT t 9000 wave 5 felled 266 seat0 y 5918 ground 425 state free rush false at 0 phase 2 nearest 45
+ALT t 12000 wave 6 felled 347 seat0 y 6899 ground 1212 state free rush false at 12006 phase 2 nearest 14
+ALT t 15000 wave 6 felled 424 seat0 y 4604 ground 709 state free rush false at 0 phase 2 nearest -1
+ALT t 18000 wave 7 felled 518 seat0 y 5962 ground 591 state free rush false at 0 phase 2 nearest 242
+ALT t 21000 wave 8 felled 590 seat0 y 4421 ground 433 state free rush false at 0 phase 2 nearest 58
+== hzt12
+ALT t 0 wave 0 felled 0 seat0 y 1260 ground 1260 state free rush false at 0 phase 2 nearest -1
+ALT t 3000 wave 2 felled 115 seat0 y 3002 ground 1300 state free rush true at 3003 phase 2 nearest 86
+ALT t 6000 wave 4 felled 195 seat0 y 3629 ground 1251 state free rush true at 6003 phase 2 nearest 119
+ALT t 9000 wave 5 felled 286 seat0 y 4340 ground 1248 state free rush true at 9004 phase 2 nearest 58
+ALT t 12000 wave 6 felled 378 seat0 y 4841 ground 1272 state free rush false at 12010 phase 2 nearest 142
+ALT t 15000 wave 7 felled 461 seat0 y 6658 ground 1243 state free rush false at 15018 phase 2 nearest 736
+ALT t 18000 wave 7 felled 486 seat0 y 8977 ground 1530 state free rush true at 18003 phase 2 nearest 47
+ALT t 21000 wave 7 felled 494 seat0 y 3930 ground 2301 state free rush true at 21002 phase 2 nearest 41
+ALT t 24000 wave 7 felled 510 seat0 y 10394 ground 1303 state free rush true at 24002 phase 2 nearest 64
+ALT t 27000 wave 7 felled 520 seat0 y 9926 ground 432 state free rush false at 0 phase 2 nearest -1
+ALT t 30000 wave 8 felled 530 seat0 y 7663 ground 142 state free rush true at 30002 phase 2 nearest 106
+ALT t 33000 wave 8 felled 602 seat0 y 9426 ground 522 state free rush false at 0 phase 2 nearest 138
+== hzt13
+ALT t 0 wave 0 felled 0 seat0 y 1260 ground 1260 state free rush false at 0 phase 2 nearest -1
+ALT t 3000 wave 2 felled 118 seat0 y 804 ground 394 state free rush false at 0 phase 2 nearest -1
+ALT t 6000 wave 4 felled 215 seat0 y 1976 ground 1306 state free rush false at 6005 phase 2 nearest 73
+ALT t 9000 wave 5 felled 302 seat0 y 2009 ground 1049 state free rush true at 9004 phase 2 nearest 86
+ALT t 12000 wave 6 felled 390 seat0 y 1336 ground 1311 state free rush true at 12003 phase 2 nearest 178
+ALT t 15000 wave 7 felled 475 seat0 y 1582 ground 1116 state free rush false at 15005 phase 2 nearest 201
+ALT t 18000 wave 8 felled 563 seat0 y 1916 ground 1459 state free rush false at 0 phase 2 nearest 249

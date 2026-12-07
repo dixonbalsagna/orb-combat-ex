@@ -1,0 +1,150 @@
+"""hz_rows.py <tree>: horde_check's T6 rows, a heavy's fall through buildings (Encounter's review of the horde director draft, 2026-12-06)."""
+import sys, os
+T = sys.argv[1]
+p = os.path.join(T, "sim/director/tools/horde_check.gd")
+s = open(p, encoding="utf-8").read()
+
+ROWS = '''## T6, a heavy's fall (Game Design's page section 1: "a heavy launches it for real, through buildings, by the launch that exists"; Encounter's
+## review of the draft, 2026-12-06). Over a town, forty places a step apart: the launch planner plans it, never the knock-back, and a building
+## in the blow's cone is offered (BUILDING SMASH). A body sent at one goes through it: the building is struck, the body goes away once it has
+## landed, and nobody dies. The fall draws nothing from the match's stream (G5: its draws are keyed on the run's falls).
+func _t6() -> void:
+	var S: SimState = _horde(5)
+	var A = S.fighters[0]
+	var M = _inFight(S, 600)
+	ok(M != null, "T6: a pack body in the fight")
+	if M == null:
+		SimCore.dispose(S)
+		return
+	var town: float = _town(S)
+	var tried: int = 0
+	var planned: int = 0
+	var offered: int = 0
+	var chosen: int = 0
+	var knock: int = 0
+	var drew: int = 0
+	var went: int = 0
+	var struck: int = 0
+	var away: int = 0
+	var names: Dictionary = {}
+	var cas0: float = S.world.casualties
+	for k in range(40):
+		if M == null:
+			break
+		var x: float = SimWrap.wrap(town + float(k - 20) * 41.0 * SimConst.WS)
+		_ready(S, A, M, x)
+		S.out.fx.clear()
+		S.horde.up = 99   # (the check's: no fall here clears a wave)
+		var a0: int = S.rng.a
+		DirHorde._fell(S, A, M, 3)
+		if S.rng.a != a0:
+			drew += 1
+		tried += 1
+		var e = null
+		for ev in S.out.fx:
+			if ev.type == "launch_plan":
+				e = ev
+		if e == null:
+			continue
+		planned += 1
+		var best: String = String(e.chosen)
+		names[best] = int(names.get(best, 0)) + 1
+		if String(e.text).contains("BUILDING SMASH"):
+			offered += 1
+		if best == "KNOCK BACK":
+			knock += 1
+		if best != "BUILDING SMASH":
+			continue
+		chosen += 1
+		if went >= 3:
+			continue
+		var bi: int = int(String(e.text).split("|")[0].split(" ")[1].split("#")[1])   # the best first: "BUILDING SMASH#bi score"
+		var b = S.buildings[bi]
+		var hp0: float = b.hp
+		went += 1
+		for _t in range(900):
+			A.hp = A.maxhp   # (the check's: the seat stays up while the flight is followed)
+			SimCore.step(S, [SimIntent.new(), null, null, null, null])
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if M.out:
+				break
+		if b.hp < hp0 or not b.alive:
+			struck += 1
+		if M.out:
+			away += 1
+		M = _inFight(S, 900)
+	print("      T6: %d falls over the town, chosen: %s" % [tried, str(names)])
+	ok(tried == 40 and planned == tried and knock == 0, "T6: a heavy's fall is planned by the launch planner, never the knock-back (%d of %d planned, %d knock-backs)" % [planned, tried, knock])
+	ok(offered > 0 and chosen > 0, "T6: a building in the blow's cone is offered (%d of %d places over the town) and taken (%d)" % [offered, tried, chosen])
+	ok(went > 0 and struck == went and away == went, "T6: sent at a building, the body goes through it (%d of %d struck) and goes away once it has landed (%d)" % [struck, went, away])
+	ok(S.world.casualties == cas0 and cas0 == 0.0, "T6: nobody dies (bystander deaths %.0f)" % S.world.casualties)
+	ok(drew == 0, "T6: a heavy's fall draws nothing from the match's stream (%d of %d drew)" % [drew, tried])
+	SimCore.dispose(S)
+
+
+## The first pack body in the fight, stepping an idle pad up to `ticks` ticks for one; null if none comes.
+func _inFight(S: SimState, ticks: int):
+	for _t in range(ticks):
+		for k in range(SimHorde.seats, S.fighters.size()):
+			var f = S.fighters[k]
+			if not f.out and f.hd.phase >= 2 and f.hd.phase <= 5:
+				return f
+		S.fighters[0].hp = S.fighters[0].maxhp
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+	return null
+
+
+## The middle of the densest town (launch_cuts_check's way): the building with the most others within 900 world units.
+func _town(S: SimState) -> float:
+	var xs: Array = []
+	for b in S.buildings:
+		if b.alive:
+			xs.append(float(b.x))
+	var best: int = -1
+	var bx: float = 0.0
+	for i in range(xs.size()):
+		var n: int = 0
+		for x2 in xs:
+			if absf(SimWrap.sdx(float(xs[i]), float(x2))) < 900.0 * SimConst.WS:
+				n += 1
+		if n > best:
+			best = n
+			bx = float(xs[i])
+	return bx
+
+
+## The seat a step behind the pack body at x, in the air over the ground, facing it; both free and still, the body in the fight.
+func _ready(S: SimState, A, M, x: float) -> void:
+	M.x = x
+	M.y = WorldTerrain.groundY(S, x) + 160.0
+	A.x = SimWrap.wrap(x - 60.0)
+	A.y = M.y
+	A.face = 1.0
+	for f in [A, M]:
+		f.vx = 0.0
+		f.vy = 0.0
+		f.state = "free"
+		f.rush = null
+		f.stunTicks = 0
+		f.hd.at = 0
+		f.hd.t = 0
+	M.hd.phase = 2
+
+
+func _init() -> void:
+'''
+
+a = "func _init() -> void:\n"
+assert s.count(a) == 1
+s = s.replace(a, ROWS)
+b = "\t_t5()\n\tprint(\"HORDE: %d check(s), %d failed\" % [checks, fails])\n"
+assert s.count(b) == 1
+s = s.replace(b, "\t_t5()\n\t_t6()\n\tprint(\"HORDE: %d check(s), %d failed\" % [checks, fails])\n")
+s = s.replace("## T1: the switch off leaves a match as it was; on, five slots, the seats and the places, away bodies parked and inert, two runs one hash.\n",
+              "## T1: the switch off leaves a match as it was; on, five slots, the seats and the places, away bodies parked and inert, two runs one hash.\n"
+              "## T6: a heavy's fall is sent by the launch planner, through a building in the blow's cone, with keyed draws.\n", 1)
+open(p, "w", encoding="utf-8", newline="\n").write(s)
+print("hz_rows ok")

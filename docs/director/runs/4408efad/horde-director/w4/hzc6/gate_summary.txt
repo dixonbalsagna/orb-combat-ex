@@ -1,0 +1,2 @@
+gate: <scratch>/g/w4/hzc6/horde.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/hzc6/jump.txt: no SCRIPT ERROR lines

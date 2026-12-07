@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Horde first size (Simulation, 2026-12-06, the EP's brief; Game Design's page docs/design/horde-first-size.md): on a tree with Encounter's trial
+applied (t1-t4 + lone, no switches), the build's own changes. python hd_build.py <tree>"""
+import sys, os, json
+root = sys.argv[1]
+
+
+def edit(rel, pairs):
+    p = os.path.join(root, rel)
+    s = open(p, encoding='utf8', newline='').read()
+    assert '\r\n' not in s, rel
+    for a, b in pairs:
+        assert s.count(a) == 1, (rel, s.count(a), a[:120])
+        s = s.replace(a, b)
+    open(p, 'w', encoding='utf8', newline='').write(s)
+
+
+# ---------------------------------------------------------------- the core (Simulation)
+
+# the pause bank: in a horde match a set piece (a transformation) plays live, so nothing pauses the whole fight (page section 6; G8)
+edit('sim/core/pause.gd', [
+    ('static func request(S: SimState, kind: int, slot: int, final: bool = false) -> Dictionary:\n\t_ensure()\n\tvar p = S.pause\n',
+     'static func request(S: SimState, kind: int, slot: int, final: bool = false) -> Dictionary:\n\t_ensure()\n'
+     '\tif S.hordeOn:   # the horde: nothing pauses the whole fight (docs/design/horde-first-size.md section 6); a set piece plays live\n'
+     '\t\t_gather(S, kind, slot, LIVE)\n'
+     '\t\treturn {"version": LIVE, "ticks": liveTicks}\n'
+     '\tvar p = S.pause\n'),
+])
+
+# the intro: a horde match starts flat (the pair's entrance would bring in an away seat and dig its crater)
+edit('sim/core/intro.gd', [
+    ('\tvar mode = su.get("intro", "skip")   # a match that does not say starts from the intro\'s end state, as the game does\n',
+     '\tvar mode = su.get("intro", "skip")   # a match that does not say starts from the intro\'s end state, as the game does\n'
+     '\tif su.get("horde", SimHorde.enabled()) == true:\n'
+     '\t\tmode = false   # the horde: the flat start (the pair\'s entrance would land an away seat and dig its crater; sim/core/horde.gd)\n'),
+])
+
+# the step: a blast that met a pack body this tick counts as a pack blow of its weight (the shots land after the director's tick)
+edit('sim/core/sim.gd', [
+    ('\tSimShots.step(S, dt)   # energy blasts in flight: they move, trade, and meet fighters and the ground\n',
+     '\tSimShots.step(S, dt)   # energy blasts in flight: they move, trade, and meet fighters and the ground\n'
+     '\tif S.hordeOn:\n'
+     '\t\tDirHorde.shots(S)   # the horde: this tick\'s blasts on the pack count as pack blows of their weight (sim/director/horde.gd)\n'),
+])
+
+# a seat's worn stage, for the last-legs cue and the two before it
+edit('sim/core/state.gd', [
+    ('\tvar downs: int = 0                # a seat: times down\n',
+     '\tvar downs: int = 0                # a seat: times down\n'
+     '\tvar worn: int = 0                 # a seat: the body\'s stage said so far: 0 none, 1 half left, 2 a quarter left, 3 on its last legs\n'),
+])
+edit('sim/core/horde.gd', [
+    ('const HASHED_BODY: Array = ["kind", "phase", "t", "worth", "at", "w", "buf", "ready", "ln", "due", "dg", "dgOk", "was", "taken", "downs"]',
+     'const HASHED_BODY: Array = ["kind", "phase", "t", "worth", "at", "w", "buf", "ready", "ln", "due", "dg", "dgOk", "was", "taken", "downs", "worn"]'),
+])
+
+# ---------------------------------------------------------------- the director (Encounter's; a draft port of their trial)
+
+edit('sim/director/horde.gd', [
+    # the seats each live tick: the body's stage, said once each way down
+    ('\t\tif h.kind == 0:\n\t\t\tif f.act.dodgeTick != h.dg:',
+     '\t\tif h.kind == 0:\n\t\t\t_worn(S, f)\n\t\t\tif f.act.dodgeTick != h.dg:'),
+    # energy for a knock-out, behind its key (Orb's question 6)
+    ('\tR.felled += 1\n\tR.up -= 1\n\t_spoil(S, M)\n',
+     '\tR.felled += 1\n\tR.up -= 1\n\t_spoil(S, M)\n'
+     '\tif A != null and A.hd.kind == 0 and bool(_c().energyOnFall.enabled):   # energy for a knock-out (page section 4; off until Orb answers question 6)\n'
+     '\t\tA.ki = SimMathx.jmin(100.0, A.ki + float(_c().energyOnFall.fodder if M.hd.kind == 1 else _c().energyOnFall.grunt))\n'),
+    # a partner who gets up says the stage they are at, without saying it again
+    ('\t\t\tP.hp = minf(P.maxhp, float(_c().down.backBody))\n\t\t\tSimFx.cue(S, P, "horde_up", "", "")\n',
+     '\t\t\tP.hp = minf(P.maxhp, float(_c().down.backBody))\n\t\t\tP.hd.worn = _stage(P)\n\t\t\tSimFx.cue(S, P, "horde_up", "", "")\n'),
+    ('static func _end(S: SimState, which: int) -> void:\n',
+     '## How worn a seat\'s body is: 0 more than half left, 1 half or less, 2 a quarter or less, 3 on its last legs (the body spent, or the core broken).\n'
+     'static func _stage(P) -> int:\n'
+     '\tif P.hp <= 0.0 or P.brink:\n'
+     '\t\treturn 3\n'
+     '\tif P.hp <= 0.25 * P.maxhp:\n'
+     '\t\treturn 2\n'
+     '\treturn 1 if P.hp <= 0.5 * P.maxhp else 0\n'
+     '\n\n'
+     '## A seat\'s body read (page section 4): the last legs said with a cue of their own (horde_last), and the two stages before it (horde_worn, half and\n'
+     '## quarter), each once on the way down; the body never refills in a run, so a stage is said at most once until a partner gets up.\n'
+     'static func _worn(S: SimState, P) -> void:\n'
+     '\tvar st: int = _stage(P)\n'
+     '\tif st <= P.hd.worn:\n'
+     '\t\treturn\n'
+     '\tP.hd.worn = st\n'
+     '\tif st == 3:\n'
+     '\t\tSimFx.cue(S, P, "horde_last", "", "")\n'
+     '\telse:\n'
+     '\t\tSimFx.cue(S, P, "horde_worn", "half" if st == 1 else "quarter", "")\n'
+     '\n\n'
+     '## This tick\'s blasts on the pack (SimCore.step, after the shots): a blast that lands on a pack body in the fight counts as a pack blow of its\n'
+     '## weight (page section 1: a bolt 1, a charged shot 2.5, horde.json blow.shot). Read from the tick\'s damage events, as SimMood.tick reads them\n'
+     '## (only this tick\'s: the list is the host\'s to drain). A bolt that fells drops the body; a charged shot sends it 1 bh. A blast spoils a wind-up.\n'
+     'static func shots(S: SimState) -> void:\n'
+     '\tif not S.hordeOn or S.horde.over != 0:\n'
+     '\t\treturn\n'
+     '\tvar fx: Array = S.out.fx\n'
+     '\tvar i0: int = fx.size()\n'
+     '\twhile i0 > 0 and fx[i0 - 1].tick == S.tick:\n'
+     '\t\ti0 -= 1\n'
+     '\tfor n in range(i0, fx.size()):\n'
+     '\t\tvar e = fx[n]\n'
+     '\t\tif e.type != "damage" or String(e.kind) != "blast":\n'
+     '\t\t\tcontinue\n'
+     '\t\tvar k: int = int(e.victim)\n'
+     '\t\tif k < SimHorde.seats or k >= S.fighters.size():\n'
+     '\t\t\tcontinue\n'
+     '\t\tvar M = S.fighters[k]\n'
+     '\t\tif M.out or M.hd.kind == 0 or M.hd.phase < 1 or M.hd.phase > 5:\n'
+     '\t\t\tcontinue   # away, a seat, or already sent: a blast on it counts for nothing\n'
+     '\t\tvar a: int = int(e.attacker)\n'
+     '\t\tvar A = S.fighters[a] if a >= 0 and a < SimHorde.seats else null\n'
+     '\t\tvar big: bool = String(e.weight) == "heavy"\n'
+     '\t\tM.hd.worth -= float(_c().blow.shot.heavy if big else _c().blow.shot.light)\n'
+     '\t\t_spoil(S, M)\n'
+     '\t\tif M.hd.worth <= 0.0:\n'
+     '\t\t\t_fell(S, A, M, 2 if big else 1)\n'
+     '\t\t\tif S.horde.over != 0:\n'
+     '\t\t\t\treturn\n'
+     '\t\telif M.hd.phase != 1:\n'
+     '\t\t\tM.hd.phase = 5   # struck and still up: it reels, as from a blow of its weight\n'
+     '\t\t\tM.hd.t = S.tick + int(_c().hold.medium if big else _c().hold.light) + int(_c().play.reelTicks)\n'
+     '\n\n'
+     'static func _end(S: SimState, which: int) -> void:\n'),
+])
+
+# ---------------------------------------------------------------- the data (Game Design's page; values as the trial's ruled arm)
+p = os.path.join(root, 'data/fight/horde.json')
+d = json.load(open(p, encoding='utf8'))
+d['result']['felled'] = False
+open(p, 'w', encoding='utf8', newline='\n').write(json.dumps(d, indent=2) + '\n')
+print('hd_build applied to', root)

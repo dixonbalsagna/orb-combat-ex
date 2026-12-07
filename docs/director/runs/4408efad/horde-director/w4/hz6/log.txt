@@ -1,0 +1,9 @@
+08:19:47 horde exit 0 in 187 s: 
+08:21:54 lone exit 0 in 127 s: HORDE LONE: 0 check(s) failed
+08:22:25 build exit 0 in 31 s: HORDE BUILD: 0 check(s) failed
+08:22:41 buildneg exit 0 in 16 s: HORDE BUILD: 0 check(s) failed
+08:23:03 jump exit 0 in 22 s: HORDE JUMP: 0 check(s) failed
+08:23:23 jumpneg exit 0 in 20 s: HORDE JUMP: 0 check(s) failed
+08:23:24 lane done
+08:27:25 gates exit 1 in 436 s: HORDE GATES: 1 check(s) failed
+08:27:25 lane done

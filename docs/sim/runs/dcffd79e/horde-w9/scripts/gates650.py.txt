@@ -1,0 +1,40 @@
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf8', newline='').read()
+def rep(a, b):
+    global s
+    assert s.count(a) == 1, a[:60]
+    s = s.replace(a, b)
+rep("##       units in it. The largest step otherwise is kept, for the margin;\n",
+    "##       units in it. The largest step otherwise is kept, for the margin. A tick that places a body is not a step: an arrival's or a join's\n"
+    "##       (its cue), and a lodge's (World's `lodge` event: the brunt chain puts the body where it ends, past a building's face, in that tick;\n"
+    "##       the EP's ruling, window 9). Lodge ticks are counted on their own row;\n")
+rep("## G8b's line: 600 since window 9 (the EP), once a seat's lunge is paced by its distance (Encounter's horde-lunge-pace; the largest step in its 40 runs is 489).\n"
+    "const JUMP: float = 600.0",
+    "## G8b's line: 650 in window 9 (the EP), once a seat's lunge is paced by its distance (Encounter's horde-lunge-pace). One kind of step above 600 is\n"
+    "## left: a rush held up by the floor over a ridge drops past its edge in one tick (SimFighter.stepRush; 604 in window 9's G3, run 598).\n"
+    "## docs/sim/pending/rush-drop-cap/ caps it, and the line goes back to 600 when that lands (the mood window).\n"
+    "const JUMP: float = 650.0")
+rep('"packHits": 0, "jumps": 0, "stepMax": 0.0, "homing": 0}\n\tvar end: int = 0',
+    '"packHits": 0, "jumps": 0, "stepMax": 0.0, "homing": 0, "lodges": 0, "lodgeMax": 0.0}\n\tvar end: int = 0')
+rep('\t\tvar came: Dictionary = {}\n\t\tfor e in S.out.fx:\n\t\t\tif e.type == "cue" and (String(e.kind) == "horde_arrive" or String(e.kind) == "horde_join"):\n\t\t\t\tcame[int(e.actor)] = true\n',
+    '\t\tvar came: Dictionary = {}\n\t\tvar lodged: Dictionary = {}   # G8b: World\'s lodge placed the body this tick\n\t\tfor e in S.out.fx:\n\t\t\tif e.type == "cue" and (String(e.kind) == "horde_arrive" or String(e.kind) == "horde_join"):\n\t\t\t\tcame[int(e.actor)] = true\n\t\t\telif e.type == "lodge":\n\t\t\t\tlodged[int(e.actor)] = true\n')
+rep("\t\t\tvar step: float = SimDetMath.hypot(SimWrap.sdx(float(at[k][0]), f.x), f.y - float(at[k][1]))\n\t\t\tif step > JUMP:",
+    "\t\t\tvar step: float = SimDetMath.hypot(SimWrap.sdx(float(at[k][0]), f.x), f.y - float(at[k][1]))\n"
+    "\t\t\tif lodged.has(k):   # a placement, not a step: counted on its own row\n"
+    "\t\t\t\tc.lodges += 1\n"
+    "\t\t\t\tc.lodgeMax = maxf(float(c.lodgeMax), step)\n"
+    "\t\t\t\tcontinue\n"
+    "\t\t\tif step > JUMP:")
+rep('(%d jumps; the largest step %.0f)" % [int(r.c.homing), JUMP, int(r.c.jumps), float(r.c.stepMax)])',
+    '(%d jumps; the largest step %.0f; %d lodge ticks placed, not counted)" % [int(r.c.homing), JUMP, int(r.c.jumps), float(r.c.stepMax), int(r.c.lodges)])')
+rep('"refused": 0, "jumps": 0, "stepMax": 0.0, "homing": 0}',
+    '"refused": 0, "jumps": 0, "stepMax": 0.0, "homing": 0, "lodges": 0, "lodgeMax": 0.0}')
+rep('"refused", "jumps", "homing"]:', '"refused", "jumps", "homing", "lodges"]:')
+rep("\t\ttot.stepMax = maxf(float(tot.stepMax), float(r.c.stepMax))\n",
+    "\t\ttot.stepMax = maxf(float(tot.stepMax), float(r.c.stepMax))\n\t\ttot.lodgeMax = maxf(float(tot.lodgeMax), float(r.c.lodgeMax))\n")
+rep('(%d jumps; the largest step %.0f)" % [tot.homing, JUMP, tot.jumps, float(tot.stepMax)])\n',
+    '(%d jumps; the largest step %.0f)" % [tot.homing, JUMP, tot.jumps, float(tot.stepMax)])\n'
+    '\tprint("note  G8b\'s lodge row: %d ticks a body was lodged in a building (World\'s lodge puts it past the face in one tick; the largest %.0f units) were placements, not steps (the EP, window 9)" % [int(tot.lodges), float(tot.lodgeMax)])\n')
+open(p, 'w', encoding='utf8', newline='').write(s)
+print('gates650 edit ok')

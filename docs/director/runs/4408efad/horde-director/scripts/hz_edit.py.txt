@@ -1,0 +1,80 @@
+"""hz_edit.py <tree>: Encounter's change to Simulation's horde director draft (6d02d939), the open item: a heavy's fall is sent by the
+launch planner (DirLaunch.chooseLaunch, never the knock-back), so a building in the blow's cone is a target (BUILDING SMASH) as in any
+fight. Its draws are keyed on the run's falls: chooseLaunch's noise and doLaunch's spin take an optional key (-1, the default: the match's
+stream, as now, so nothing moves with the horde off). The draft's plain launch drew its spin from the stream (doLaunch), which the gates
+tool's source read of the horde files could not see."""
+import sys, os
+T = sys.argv[1]
+
+
+def edit(rel, pairs):
+    p = os.path.join(T, rel)
+    s = open(p, encoding="utf-8").read()
+    for a, b in pairs:
+        assert s.count(a) == 1, "%s: %d x %r" % (rel, s.count(a), a[:80])
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+
+
+edit("sim/director/launch.gd", [
+    ("## candidate: the slam digs a crater at every tier.\n"
+     "static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false, sends: String = \"\", tilt: int = 0, noKnock: bool = false, fresh: bool = false, crater: bool = false) -> Dictionary:\n",
+     "## candidate: the slam digs a crater at every tier.\n"
+     "## drawKey (the horde's, docs/design/horde-first-size.md G5): 0 or more, each candidate's noise is a keyed draw on it, never the match's\n"
+     "## stream; -1, the stream, as ever.\n"
+     "static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false, sends: String = \"\", tilt: int = 0, noKnock: bool = false, fresh: bool = false, crater: bool = false, drawKey: int = -1) -> Dictionary:\n"),
+    ("\tfor k in c:\n"
+     "\t\tk.s += S.rng.range_(0.0, NOISE)\n",
+     "\tvar ci: int = 0\n"
+     "\tfor k in c:\n"
+     "\t\tif drawKey < 0:\n"
+     "\t\t\tk.s += S.rng.range_(0.0, NOISE)\n"
+     "\t\telse:\n"
+     "\t\t\tk.s += NOISE * SimRng.keyed(int(S.game.seed), \"launch.noise\", drawKey * 4096 + ci)   # a keyed plan (the horde's): no draw from the match's stream\n"
+     "\t\tci += 1\n"),
+    ("## special marks a signature, a finisher or a break launch: its ground impact may leave a big crater (world/crater.gd).\n"
+     "static func doLaunch(S: SimState, att, tgt, plan: Dictionary, force: float, special: bool = false) -> void:\n",
+     "## special marks a signature, a finisher or a break launch: its ground impact may leave a big crater (world/crater.gd).\n"
+     "## drawKey: as chooseLaunch's (the spin a keyed draw on it; -1, the match's stream, as ever).\n"
+     "static func doLaunch(S: SimState, att, tgt, plan: Dictionary, force: float, special: bool = false, drawKey: int = -1) -> void:\n"),
+    ("\ttgt.spin = (1.0 if plan.ux >= 0.0 else -1.0) * S.rng.range_(8.0, 16.0)\n",
+     "\tif drawKey < 0:\n"
+     "\t\ttgt.spin = (1.0 if plan.ux >= 0.0 else -1.0) * S.rng.range_(8.0, 16.0)\n"
+     "\telse:\n"
+     "\t\ttgt.spin = (1.0 if plan.ux >= 0.0 else -1.0) * (8.0 + 8.0 * SimRng.keyed(int(S.game.seed), \"launch.spin\", drawKey))   # a keyed launch (the horde's)\n"),
+])
+
+edit("sim/director/horde.gd", [
+    ("## A pack body's toughness is spent: counted once. A light drops it where it stands (away at once); a medium sends it 1 bh; a heavy launches it\n"
+     "## for real, by the launch the knock-out's fallback uses (damage.gd ko). A sent body goes away when it lands, and is never picked or counted again.\n",
+     "## A pack body's toughness is spent: counted once. A light drops it where it stands (away at once); a medium sends it 1 bh; a heavy launches it\n"
+     "## for real, through buildings, by the launch that exists (_send). A sent body goes away when it lands, and is never picked or counted again.\n"),
+    ("\telse:\n"
+     "\t\tM.hd.phase = 6\n"
+     "\t\tM.rush = null\n"
+     "\t\tSimDir.doLaunch(S, A, M, {\"ux\": A.face * 0.9, \"uy\": 0.5}, SimPower.sendForce(S, A, 1800.0, \"koFallback\"))\n"
+     "\t\tSimFx.cue(S, M, \"horde_fall\", \"launched\", SimHorde.KINDS[M.hd.kind])\n",
+     "\telse:\n"
+     "\t\tM.hd.phase = 6\n"
+     "\t\tM.rush = null\n"
+     "\t\t_send(S, A, M)\n"
+     "\t\tSimFx.cue(S, M, \"horde_fall\", \"launched\", SimHorde.KINDS[M.hd.kind])\n"),
+    ("## A place goes away: its wind-up spoiled, parked straight up, out; it refills after respawn.ticks while the wave has bodies to send.\n",
+     "## A heavy's fall (Game Design's page section 1: \"through buildings, by the launch that exists\"): the launch planner, as any launch in a fight.\n"
+     "## It offers what a fight's launch is offered, a building in the blow's cone among it (BUILDING SMASH: through it and on, by World's\n"
+     "## flight; the world's rule for who is inside), and never the knock-back: a fall is a send. The stick plays no part (no tilt). The force\n"
+     "## is the knock-out fallback's, as the draft's plain launch had it. Its draws are keyed on the run's falls, never the match's stream (G5).\n"
+     "static func _send(S: SimState, A, M) -> void:\n"
+     "\tvar force: float = SimPower.sendForce(S, A, 1800.0, \"koFallback\")\n"
+     "\tvar r: Dictionary = DirLaunch.chooseLaunch(S, A, M, force, false, \"\", 0, true, false, false, S.horde.felled)\n"
+     "\tvar all: PackedStringArray = []\n"
+     "\tfor k in r.all:\n"
+     "\t\tall.append(k.name + (\"#\" + str(k.brunt.b) if k.has(\"brunt\") else \"\") + \" \" + SimMathx.jstr(SimMathx.jround(k.s)))\n"
+     "\tSimFx.launchPlan(S, A, M, \"|\".join(all), r.best.name)   # the debug feed's line, as a fight's launch gives it\n"
+     "\tS.dirS.lastLaunch2 = S.dirS.lastLaunch\n"
+     "\tS.dirS.lastLaunch = r.best.name   # the planner's repeat penalty reads the last two, as in a fight\n"
+     "\tDirLaunch.doLaunch(S, A, M, r.best, force, false, S.horde.felled)\n"
+     "\n\n"
+     "## A place goes away: its wind-up spoiled, parked straight up, out; it refills after respawn.ticks while the wave has bodies to send.\n"),
+])
+print("hz_edit ok")

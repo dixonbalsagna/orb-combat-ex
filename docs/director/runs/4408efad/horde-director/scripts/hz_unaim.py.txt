@@ -1,0 +1,166 @@
+"""hz_unaim.py <tree> [fix|rows|all]: Camera's find (EP, 2026-12-06, final split): a rush kept homing on a body that had gone, so its mover flew up
+after it (seed 1000: seat 0's lunge at slot 2, parked by _away at tick 746). Simulation's helper SimHorde.unaim(S, f) ends every rush aimed at f;
+DirHorde calls it where a body goes: _away (beside park), a seat let go (beside park), and _fell (a felled body is never picked again: a sent one
+isn't away until it lands). rows: horde_check T7, the three cases (a mark dropped, a mark sent, a seat leaving with a place arriving at it)."""
+import sys, os
+T = sys.argv[1]
+WHAT = sys.argv[2] if len(sys.argv) > 2 else "all"
+
+
+def edit(rel, pairs):
+    p = os.path.join(T, rel)
+    s = open(p, encoding="utf-8").read()
+    for a, b in pairs:
+        assert s.count(a) == 1, "%s: %d x %r" % (rel, s.count(a), a[:80])
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+
+
+if WHAT in ("fix", "all"):
+    edit("sim/director/horde.gd", [
+        ("\t\t\tSimHorde.park(P)\n\t\t\tSimFx.cue(S, P, \"horde_leave\", \"\", \"\")\n",
+         "\t\t\tSimHorde.park(P)\n\t\t\tSimHorde.unaim(S, P)   # parked: an entrance flying at the seat would follow it up\n\t\t\tSimFx.cue(S, P, \"horde_leave\", \"\", \"\")\n"),
+        ("\tR.felled += 1\n\tR.up -= 1\n\t_spoil(S, M)\n",
+         "\tR.felled += 1\n\tR.up -= 1\n\t_spoil(S, M)\n\tSimHorde.unaim(S, M)   # felled: never picked again, so no lunge flies on after it (a sent body isn't away until it lands)\n"),
+        ("\tf.hd.t = S.tick + int(_c().respawn.ticks)\n\tSimHorde.park(f)\n",
+         "\tf.hd.t = S.tick + int(_c().respawn.ticks)\n\tSimHorde.park(f)\n\tSimHorde.unaim(S, f)   # parked 30,000 up: a rush still homing on it would fly its mover there (Camera's find, 2026-12-06)\n"),
+    ])
+
+if WHAT in ("rows", "all"):
+    ROWS = '''## T7 (Camera's find, 2026-12-06): no rush homes on a body that has gone. A seat's lunge in flight when the partner fells its mark, (a) dropped
+## where it stands and parked, (c) sent by a heavy: the lunge's flight ends that tick and the seat never goes after the body (the blow whiffs at its
+## tick). (b) A place's entrance at a seat that leaves: the entrance ends, and the place never rises toward the parked seat.
+func _t7() -> void:
+	print("-- T7: no rush homes on a body that has gone")
+	for w in [1, 3]:
+		_t7lunge(w)
+	_t7leave()
+
+
+func _t7match() -> SimState:
+	var su: Dictionary = PLAYS.duplicate(true)
+	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 21, {"p1": false, "p2": false}, su)
+	return S
+
+
+## Both seats played, both kept up; `ticks` steps with idle pads.
+func _t7step(S: SimState, ticks: int) -> void:
+	for _t in range(ticks):
+		for s in range(SimHorde.seats):
+			S.fighters[s].hp = S.fighters[s].maxhp
+		SimCore.step(S, [SimIntent.new(), null if S.fighters[1].ai != null else SimIntent.new(), null, null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+
+
+## (a) w 1, (c) w 3: seat 0 lunges at a body; seat 1 fells it with a blow of weight w while the lunge flies.
+func _t7lunge(w: int) -> void:
+	var S: SimState = _t7match()
+	var A = S.fighters[0]
+	var B = S.fighters[1]
+	var M = null
+	for _t in range(900):
+		for k in range(SimHorde.seats, S.fighters.size()):
+			if M == null and not S.fighters[k].out and S.fighters[k].hd.phase == 2:
+				M = S.fighters[k]
+		if M != null:
+			break
+		_t7step(S, 1)
+	var tag: String = "T7%s (%s)" % ["a" if w == 1 else "c", "the mark dropped" if w == 1 else "the mark sent by a heavy"]
+	ok(M != null, "%s: a pack body in the fight" % tag)
+	if M == null:
+		SimCore.dispose(S)
+		return
+	for k in range(SimHorde.seats, S.fighters.size()):
+		if S.fighters[k].hd.phase == 3:
+			DirHorde._spoil(S, S.fighters[k])
+	for i in range(S.horde.lane.size()):
+		S.horde.lane[i] = S.tick + 100000   # (the check's: no pack blow comes due on the seats while the lunge is read, so none spoils it)
+	A.x = SimWrap.wrap(M.x - 6.0 * DirBands.BH)   # inside the lunge's reach, past the step-in: the lunge flies
+	A.y = M.y
+	A.face = 1.0
+	A.vx = 0.0
+	A.vy = 0.0
+	A.state = "free"
+	A.rush = null
+	A.hd.at = 0
+	A.hd.buf = 0
+	DirHorde._throw(S, A, 1)
+	M = DirBrawl.rivalOf(S, A)   # the body the lunge picked (the nearest in reach)
+	var flying: bool = false
+	for _t in range(40):
+		_t7step(S, 1)
+		if A.rush != null and A.rush.tgt == M:
+			flying = true
+			break
+	var y0: float = A.y
+	var x0: float = A.x
+	var far: float = 0.0
+	var on: int = 0
+	if flying:
+		S.horde.up = 99   # (the check's: this fall clears no wave)
+		B.x = SimWrap.wrap(M.x - DirBands.BH)
+		B.y = M.y
+		B.face = 1.0
+		DirHorde._fell(S, B, M, w)   # the partner's blow: a light drops it (away, parked); a heavy sends it (launched, not yet away)
+		on = 1 if A.rush != null else 0
+		for _t in range(30):
+			_t7step(S, 1)
+			far = maxf(far, maxf(A.y - y0, absf(SimWrap.sdx(x0, A.x))))
+	ok(flying, "%s: a lunge in flight at the body when it falls" % tag)
+	ok(flying and on == 0 and A.rush == null, "%s: the lunge's flight ends on the fall's tick" % tag)
+	ok(flying and far < DirBands.BH, "%s: the seat never goes after the body (%.0f u at most from where it was, against %.0f)" % [tag, far, DirBands.BH])
+	SimCore.dispose(S)
+
+
+## (b) seat 1 leaves with a place arriving at it.
+func _t7leave() -> void:
+	var S: SimState = _t7match()
+	var A = S.fighters[0]
+	var B = S.fighters[1]
+	for k in range(SimHorde.seats, S.fighters.size()):
+		S.horde.mark[k] = 0   # (the check's: whichever place refills next arrives at seat 1, the one with no body on it)
+	var E = null
+	for _t in range(3000):
+		for k in range(SimHorde.seats, S.fighters.size()):
+			var f = S.fighters[k]
+			if not f.out and f.hd.phase == 1 and f.rush != null and f.rush.tgt == B:
+				E = f
+		if E != null:
+			break
+		for k in range(SimHorde.seats, S.fighters.size()):
+			if not S.fighters[k].out and S.fighters[k].hd.phase >= 2 and S.fighters[k].hd.phase <= 5:
+				S.horde.up = 99
+				DirHorde.fell(S, k)   # (the check's: bodies fall so places refill, until one arrives at seat 1)
+				break
+		_t7step(S, 1)
+	ok(E != null, "T7b: a place arriving at seat 1")
+	if E != null:
+		var ey: float = E.y
+		var etop: float = E.y
+		SimCore.toggleAI(S, 1)   # seat 1 leaves
+		for _t in range(30):
+			_t7step(S, 1)
+			etop = maxf(etop, E.y)
+		ok(B.out and (E.rush == null or E.rush.tgt != B),"T7b: seat 1 away, and no rush of the arriving place homes on it")
+		ok(etop - maxf(ey, A.y) < 4.0 * DirBands.BH, "T7b: the place never rises toward the parked seat (%.0f u above its start or seat 0 at most)" % (etop - maxf(ey, A.y)))
+	SimCore.dispose(S)
+
+
+func _init() -> void:
+'''
+    p = os.path.join(T, "sim/director/tools/horde_check.gd")
+    s = open(p, encoding="utf-8").read()
+    a = "func _init() -> void:\n"
+    assert s.count(a) == 1
+    s = s.replace(a, ROWS)
+    b = "\t_t6()\n\tprint(\"HORDE:"
+    assert s.count(b) == 1
+    s = s.replace(b, "\t_t6()\n\t_t7()\n\tprint(\"HORDE:")
+    s = s.replace("## T6: a heavy's fall is sent by the launch planner, through a building in the blow's cone, with keyed draws.\n",
+                  "## T6: a heavy's fall is sent by the launch planner, through a building in the blow's cone, with keyed draws.\n"
+                  "## T7: no rush homes on a body that has gone (felled, away, or a seat let go).\n", 1)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+print("hz_unaim ok (%s)" % WHAT)

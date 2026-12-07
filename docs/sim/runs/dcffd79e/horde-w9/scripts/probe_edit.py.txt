@@ -1,0 +1,35 @@
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf8', newline='').read()
+a = "\t\tif rec != null:\n\t\t\trec.step(ins)\n"
+assert s.count(a) == 1
+s = s.replace(a, "\t\tvar snap: Array = []\n\t\tif t == int(args.get(\"at\", \"-1\")):\n\t\t\tfor f0 in S.fighters:\n\t\t\t\tsnap.append(_props(f0, 1))\n" + a)
+b = "\t\t\t\t\tprint(\"JUMP t%d slot %d from (%.0f, %.0f) to (%.0f, %.0f), %.0f units\" % [t, k, float(at[k][0]), float(at[k][1]), f.x, f.y, step])\n"
+assert s.count(b) == 1
+s = s.replace(b, b + "\t\t\t\tif snap.size() > k:\n\t\t\t\t\tprint(\"BEFORE \", snap[k])\n\t\t\t\t\tprint(\"AFTER  \", _props(f, 1))\n\t\t\t\t\tfor e in S.out.fx:\n\t\t\t\t\t\tprint(\"FX \", str(e) if typeof(e) == TYPE_DICTIONARY else _props(e, 0))\n")
+s += '''
+
+func _props(o, depth: int) -> String:
+	if o == null:
+		return "null"
+	var parts: Array = []
+	for p in o.get_property_list():
+		if (int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE) == 0:
+			continue
+		var v = o.get(p.name)
+		var ty: int = typeof(v)
+		if ty == TYPE_OBJECT:
+			if v == null:
+				parts.append("%s=null" % p.name)
+			elif depth > 0 and p.name != "tgt":
+				parts.append("%s={%s}" % [p.name, _props(v, depth - 1)])
+			else:
+				parts.append("%s=obj" % p.name)
+		elif ty == TYPE_DICTIONARY or ty == TYPE_ARRAY or ty == TYPE_PACKED_FLOAT64_ARRAY or ty == TYPE_PACKED_INT32_ARRAY:
+			parts.append("%s=%s" % [p.name, str(v).left(160)])
+		else:
+			parts.append("%s=%s" % [p.name, str(v)])
+	return " ".join(parts)
+'''
+open(p, 'w', encoding='utf8', newline='').write(s)
+print('probe edit ok')

@@ -1,0 +1,36 @@
+"""hz_windup.py <tree> [fix|rows|all]: after hz_unaim.py. A seat's lunge still winding up at a body that falls never flies: _marks would move the
+seat's mark to the nearest body in the fight, anywhere (or, with none, back to the first place's slot, refilled 40 bh away), and _fly would fly at
+it in the ticks the fallen body's distance allowed. Encounter's trace of the gate pad, run 6 (two seats), ticks 1142-1150: seat 0 wound up at slot
+2, seat 1 dropped it, the slot refilled 3,000 u away, and the flight covered that in 3 ticks (1,350 u a tick). The blow whiffs at its tick, as
+_land says for a mark that has gone. rows: horde_check T7d."""
+import sys, os
+T = sys.argv[1]
+WHAT = sys.argv[2] if len(sys.argv) > 2 else "all"
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+if WHAT in ("fix", "all"):
+    p = os.path.join(T, "sim/director/horde.gd")
+    s = open(p, encoding="utf-8").read()
+    a = "\tSimHorde.unaim(S, M)   # felled: never picked again, so no lunge flies on after it (a sent body isn't away until it lands)\n"
+    assert s.count(a) == 1
+    b = a + ("\tfor q in range(SimHorde.seats):\n"
+             "\t\tvar Q = S.fighters[q]\n"
+             "\t\tif not Q.out and S.horde.mark[q] == k and Q.hd.at != 0 and Q.hd.t > 0:\n"
+             "\t\t\tQ.hd.t = 0   # a lunge still winding up at it never flies: its mark moves to the nearest body, anywhere; the blow whiffs at its tick\n")
+    s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+    print("hz_windup fix ok")
+
+if WHAT in ("rows", "all"):
+    p = os.path.join(T, "sim/director/tools/horde_check.gd")
+    s = open(p, encoding="utf-8").read()
+    a = "\tfor w in [1, 3]:\n\t\t_t7lunge(w)\n\t_t7leave()\n"
+    assert s.count(a) == 1
+    s = s.replace(a, a + "\t_t7windup()\n")
+    a2 = "## (b) seat 1 leaves with a place arriving at it.\n"
+    assert s.count(a2) == 1
+    s = s.replace(a2, open(os.path.join(HERE, "hz_t7d.gd"), encoding="utf-8").read() + "\n\n" + a2)
+    s = s.replace("## T7: no rush homes on a body that has gone (felled, away, or a seat let go).\n",
+                  "## T7: no rush homes on a body that has gone (felled, away, or a seat let go), and a lunge winding up at a body that falls never flies.\n", 1)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+    print("hz_windup rows ok")

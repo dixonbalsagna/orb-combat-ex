@@ -1,0 +1,39 @@
+extends "res://sim/core/tools/horde_gates.gd"
+## SCRATCH (Simulation): Camera's case, gate run 0 (seed 1000, Easy, alone, the gate pad) on the pre-fix tree; every rush stamped with its maker.
+func _init() -> void:
+	var seed: int = 1000
+	var su: Dictionary = PLAYS.duplicate(true)
+	su["aiLevel"] = "easy"
+	su = WorldDefault.apply(su, seed, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
+	var p := Pad.new()
+	p.seat = 0
+	p.seed = seed * 31
+	var last: Array = [null, null, null, null, null]
+	for t in range(800):
+		var ins: Array = [_intent(S, p, t), null, null, null, null]
+		var at: Array = []
+		for f in S.fighters:
+			at.append([f.x, f.y, f.out, f.state, f.hd.phase])
+		SimCore.step(S, ins)
+		for k in range(S.fighters.size()):
+			var f = S.fighters[k]
+			var r = f.rush
+			if r != last[k]:
+				last[k] = r
+				if t >= 700 and r != null:
+					print("RUSH t%d slot %d new rush by %s, target %s (out %s), end in %.3f s, off %.0f" % [t, k, r.maker, str(S.fighters.find(r.tgt)) if r.tgt != null else "a point", str(r.tgt.out) if r.tgt != null else "-", r.end - S.T, r.off])
+		var ev: Array = []
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind).begins_with("horde"):
+				ev.append("%s:%s:a%d" % [String(e.kind), String(e.text), int(e.actor)])
+		if t >= 740 and t <= 749:
+			var line: String = "TICK t%d S.tick %d | %s" % [t, S.tick, ", ".join(ev)]
+			for k in range(S.fighters.size()):
+				var f = S.fighters[k]
+				line += "\n   slot %d out %s phase %d state %s at (%.0f, %.0f) rush %s" % [k, str(f.out), f.hd.phase, f.state, f.x, f.y, ("by %s at slot %d (out %s)" % [f.rush.maker, S.fighters.find(f.rush.tgt), str(f.rush.tgt.out)]) if f.rush != null and f.rush.tgt != null else ("point" if f.rush != null else "none")]
+			print(line)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	quit(0)
