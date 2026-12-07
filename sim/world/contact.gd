@@ -669,9 +669,10 @@ static func _powerBounces() -> int:
 
 
 static func _bounceCap(S: SimState, b: Body) -> int:
-	if S.powerOn:   # the power model: one bounce a send at most, whatever the tier, then he digs in or skids
-		return _powerBounces()
-	return int(K_PERTIER[clampi(int(b.tier), 1, 4) - 1])
+	var tierCap: int = int(K_PERTIER[clampi(int(b.tier), 1, 4) - 1])   # contact.json settle.perTier when settle is on (0, 0, 1, 1), else bounce.perTier
+	if S.powerOn:   # the power model's one bounce a send and settle's cap by tier stack: the lower of the two, then he digs in or skids (Game Design, wave1-balance-read section 7 item 7)
+		return mini(_powerBounces(), tierCap)
+	return tierCap
 
 
 static func _spinFor(b: Body, vt: float) -> float:

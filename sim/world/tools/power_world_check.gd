@@ -97,11 +97,18 @@ func _init() -> void:
 	ok(is_equal_approx(WorldBrunt.tierFactorOf(on, base, 4.0, false), float(tf[0])) and is_equal_approx(WorldBrunt.tierFactorOf(on, top, 1.0, false), float(tf[3])), "on: the level decides, not the tier: base %.2f, top %.2f" % [WorldBrunt.tierFactorOf(on, base, 4.0, false), WorldBrunt.tierFactorOf(on, top, 1.0, false)])
 	var fm: float = WorldBrunt.tierFactorOf(on, mid, 1.0, false)
 	ok(fm > float(tf[0]) and fm < float(tf[3]) and is_equal_approx(WorldBrunt.lodgeSecondsOf(on, top, 1.0, false), float(ls[3])) and is_equal_approx(WorldBrunt.lodgeSecondsOf(off, top, 4.0, false), float(ls[3])), "on: a middle level reads between the rows (%.2f), and the hold follows the level (%.1f s at the top)" % [fm, WorldBrunt.lodgeSecondsOf(on, top, 1.0, false)])
-	# the terrain: at most one bounce a send
+	# the terrain: at most one bounce a send, and never more than settle's cap for the sender's tier (the two rulings stack: Game Design, wave1-balance-read section 7 item 7)
 	var b4 := WorldContact.launchBody(0.0, 0.0, 0.0, 0.0, 1.0, 4.0)
 	var b1 := WorldContact.launchBody(0.0, 0.0, 0.0, 0.0, 1.0, 1.0)
 	ok(WorldContact._bounceCap(off, b4) == 3 and WorldContact._bounceCap(off, b1) == 1, "off: the bounces a send may take go with the tier (tier 4: %d, tier 1: %d)" % [WorldContact._bounceCap(off, b4), WorldContact._bounceCap(off, b1)])
-	ok(WorldContact._bounceCap(on, b4) == 1 and WorldContact._bounceCap(on, b1) == 1, "on: one bounce a send at most, whatever the tier")
+	var quota = WorldContact.K_PERTIER
+	WorldContact.K_PERTIER = WorldContact.data().settle.perTier   # the quota the game loads (settle on); WorldPin.shipped put the pre-GW1a one back for this check
+	var b2 := WorldContact.launchBody(0.0, 0.0, 0.0, 0.0, 1.0, 2.0)
+	var b3 := WorldContact.launchBody(0.0, 0.0, 0.0, 0.0, 1.0, 3.0)
+	var caps: Array = [WorldContact._bounceCap(on, b1), WorldContact._bounceCap(on, b2), WorldContact._bounceCap(on, b3), WorldContact._bounceCap(on, b4)]
+	var settle: Array = WorldContact.data().get("settle", {}).get("perTier", [])
+	ok(settle.size() == 4 and caps == [mini(1, int(settle[0])), mini(1, int(settle[1])), mini(1, int(settle[2])), mini(1, int(settle[3]))], "on: a send may take the lower of the energy model's one bounce and settle's tier cap: tiers 1 to 4 may take %s (settle %s)" % [str(caps), str(settle)])
+	WorldContact.K_PERTIER = quota
 	var x0: float = float(on.fighters[0].x)
 	var worst_on: int = 0
 	var worst_off: int = 0
@@ -120,6 +127,21 @@ func _init() -> void:
 		worst_off = maxi(worst_off, _count(jf, "bounce"))
 		max_c_off = maxi(max_c_off, int(jf.n))
 	ok(worst_on <= 1 and max_c_on <= 3 + 6, "on: no journey of eight shallow tier-4 sends bounces off the ground more than once (%d; off: %d), and the contacts of the worst are %d (off: %d)" % [worst_on, worst_off, max_c_on, max_c_off])
+	# the same eight sends at tiers 1 and 2 never bounce off the ground; at tier 3 they can (the row can see a bounce)
+	WorldContact.K_PERTIER = WorldContact.data().settle.perTier
+	var lowN: int = 0
+	var highN: int = 0
+	for tier in [1.0, 2.0, 3.0]:
+		for k in range(8):
+			var ang: float = 0.12 + 0.05 * float(k)
+			var bo = WorldContact.launchBody(x0, WorldTerrain.groundY(on, x0) + 400.0, 3200.0 * 2.0 * cos(ang), -3200.0 * sin(ang), 2.0, tier)
+			var nb_: int = int(WorldContact.journey(on, bo).bounces)   # the ground bounces taken (a water skim and a ricochet glance are counted apart)
+			if tier < 3.0:
+				lowN += nb_
+			else:
+				highN += nb_
+	ok(lowN == 0 and highN > 0, "on: eight shallow sends at tier 1 and at tier 2 bounce off the ground %d times in all; the same at tier 3, %d" % [lowN, highN])
+	WorldContact.K_PERTIER = quota
 	print("POWERWORLD: %d check(s) failed" % fails)
 	end_check(0 if fails == 0 else 1)
 
