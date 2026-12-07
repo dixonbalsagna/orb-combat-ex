@@ -9752,6 +9752,112 @@
       }
     },
     {
+      "id": "vfx-horde-live-valid",
+      "schema": "vfx-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/horde.json",
+          "set": {
+            "/version": 1
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "vfx-horde-version-required",
+      "schema": "vfx-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/horde.json",
+          "del": [
+            "/version"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "vfx-horde-unknown-group",
+      "schema": "vfx-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/horde.json",
+          "set": {
+            "/embers": {}
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/embers"
+      }
+    },
+    {
+      "id": "vfx-horde-unknown-key",
+      "schema": "vfx-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/horde.json",
+          "set": {
+            "/arrive/glow": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/arrive/glow"
+      }
+    },
+    {
+      "id": "vfx-horde-arrive-alpha-above-max",
+      "schema": "vfx-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/horde.json",
+          "set": {
+            "/arrive/alpha": 0.9
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/arrive/alpha"
+      }
+    },
+    {
+      "id": "vfx-horde-worn-life-below-min",
+      "schema": "vfx-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/horde.json",
+          "set": {
+            "/worn/life_s": 0.1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/worn/life_s"
+      }
+    },
+    {
+      "id": "vfx-horde-underscore-key-ok",
+      "schema": "vfx-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/horde.json",
+          "set": {
+            "/worn/_why": "x"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
       "id": "vfx-transform-live-valid",
       "schema": "vfx-transform.schema.json",
       "mutate": [
