@@ -3368,6 +3368,128 @@
       "expect": null
     },
     {
+      "id": "anim-horde-live-valid",
+      "schema": "anim-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/horde.json",
+          "set": {
+            "/schema": "anim.horde/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "anim-horde-schema-const",
+      "schema": "anim-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/horde.json",
+          "set": {
+            "/schema": "anim.horde/2"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "const",
+        "pointer": "/schema"
+      }
+    },
+    {
+      "id": "anim-horde-wind-required",
+      "schema": "anim-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/horde.json",
+          "del": [
+            "/wind"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "anim-horde-unknown-key",
+      "schema": "anim-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/horde.json",
+          "set": {
+            "/glow": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/glow"
+      }
+    },
+    {
+      "id": "anim-horde-wind-weight-above-one",
+      "schema": "anim-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/horde.json",
+          "set": {
+            "/wind_weight": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/wind_weight"
+      }
+    },
+    {
+      "id": "anim-horde-wind-out-zero",
+      "schema": "anim-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/horde.json",
+          "set": {
+            "/wind_out_ticks": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/wind_out_ticks"
+      }
+    },
+    {
+      "id": "anim-horde-swing-out-not-integer",
+      "schema": "anim-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/horde.json",
+          "set": {
+            "/swing_out_ticks": 2.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/swing_out_ticks"
+      }
+    },
+    {
+      "id": "anim-horde-underscore-key-ok",
+      "schema": "anim-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/horde.json",
+          "set": {
+            "/_why": "x"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
       "id": "anim-poses-family",
       "schema": "anim-poses.schema.json",
       "mutate": [
