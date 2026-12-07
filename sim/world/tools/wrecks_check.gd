@@ -156,6 +156,7 @@ func _run(model: bool) -> void:
 
 
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	_run(false)
 	_run(true)
 	print("WRECKS: %d check(s) failed" % fails)

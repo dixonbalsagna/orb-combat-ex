@@ -35,6 +35,7 @@ func riversOf(S: SimState) -> Array:
 
 
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	ok(WorldRivers.dataErrors().is_empty(), "rivers.json is clean (%s)" % str(WorldRivers.dataErrors()))
 	ok(not WorldRivers.enabled(), "rivers.json ships with the rivers off")
 	ok(WorldRivers.depthOf(1.0e9) == WorldRivers.K_DMAX and WorldRivers.K_DMAX < WorldWater.HIDE_MIN_DEPTH, "the deepest river (%.0f units) is under the depth that hides a fighter (%.0f): a river is always waded" % [WorldRivers.K_DMAX, WorldWater.HIDE_MIN_DEPTH])

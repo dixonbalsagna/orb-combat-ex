@@ -39,6 +39,7 @@ func _read(planet: int, touch: int, lake_max: float) -> Array:
 
 
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	# the lakes as the plan makes them: plans.lakeSpill (lake-shore) would shrink them to the real basins and leave no town in water to find; the key is set in memory only, whether or not the file has it
 	var plans: Dictionary = WorldField.data().get("plans", {})
 	var spill_was = plans.get("lakeSpill", null)

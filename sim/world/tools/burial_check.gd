@@ -74,6 +74,7 @@ func column(S: SimState, depth: float, openSea: bool) -> float:
 
 
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	var half: float = WorldFill.wadeBelow() * 0.5
 	WorldFill.setFloor(false)
 	var H := SimCore.createSim()

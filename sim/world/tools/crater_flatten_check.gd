@@ -303,6 +303,7 @@ func _dig(S: SimState, x: float, flat: bool):
 
 
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	negative = OS.get_cmdline_user_args().has("--negative-control")
 	var oldRule: bool = OS.get_cmdline_user_args().has("--old-rule")   # the dig reads the level floors and the strongest bowl's floor alone: the rows for two bowls must fail
 	WorldStore.flatClipped = OS.get_cmdline_user_args().has("--clipped-floor")   # the limits cut the lift too, as before: the rows for the last two craters must fail

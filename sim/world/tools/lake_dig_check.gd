@@ -178,6 +178,7 @@ func _unguarded(planet: int, touch: int) -> int:
 
 
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	var cases: Array = [[7, 3], [12, 1], [3, 2]]
 	var cfg: Dictionary = WorldWaterRec.DIG_DEFAULTS
 	var maxD: float = float(cfg.maxDepth)

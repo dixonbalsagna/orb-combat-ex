@@ -74,6 +74,7 @@ func _duel(planet: int, touch: int, x: float, gap: float, off: bool, plays: bool
 
 
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	var planet: int = 7
 	var touch: int = 3
 	for a in OS.get_cmdline_user_args():

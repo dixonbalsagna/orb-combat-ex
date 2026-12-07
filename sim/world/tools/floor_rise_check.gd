@@ -37,6 +37,7 @@ func _inside(dash: bool) -> float:
 
 
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	neg = OS.get_cmdline_user_args().has("--negative-control")
 	WorldClimate.useGen(2)
 	WorldFill.K_ON = true

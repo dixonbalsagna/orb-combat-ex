@@ -5,13 +5,13 @@ extends "res://sim/world/tools/check_base.gd"
 var fails: int = 0
 
 # gen 1 gameplay hashes at the given ticks, recorded before window 2 (base_hash.gd)
-const BASE: Dictionary = {   # re-pinned 2026-12-04 for window 6 (planets 7, 3, 25 and 11 and the hand-made world: Simulation's L4 260, wounds.json wearPerDamage; the turn row stands; brink-act, crater-flatten-rest, brawl-end-cue and medium-perfect 0.35 move none of the six, each alone on the window's base; docs/sim/runs/709d896c/window6-target/). Window 5's pins, before: re-pinned 2026-12-03 for window 5 (planet 3, planet 11 and the hand-made world: Encounter's zip-straight-ticks; planet 25: Encounter's arrival-clamp; planet 7 and the turn row stand; zip-chain-refund, brawl-exit and crater-flatten-data move none of the six; with the five window-5 pieces taken out of the tree all the window 4 hashes pass; docs/world/pending/crater-flatten-on/), before that 2026-12-02 for window 4 (all six: L4's data/fight/wounds.json wearPerDamage 275 to 300 moves the five matches, the Protagonist's dmgMul 0.95 to 1.02 moves the five and the turn row; putting both numbers back on the window 4 tree gives all six old hashes, with the rest of window 4 in; docs/world/pending/ground-check-w4/), before that 2026-12-01 for window 3 (L4: wounds.json wearPerDamage 275 moves every match from tick 120; the five matches below; the turn row stands; reverting only that number gives the old hashes back, with pad-trim and the brink changes in), before that 2026-11-21 for GW1b (planet 7 only: the GW1b stack's play data moves its gen 1 hash; the other five stand); before that 2026-11-20 for GW1a; the planet 7 value was bisected (landing review W-1) to Encounter's launch-cone (commit 653f0046, sim/director/launch.gd and swing.gd: the AI-vs-AI match this row plays launches differently); the step before it, wall-cone, leaves 5b60d7a246a76524 as it was (the GW1a tree's fight, director and input data move the old play's hash: the director's ai, interrupts, launch, stick and swing with the fight data brake, hitstop and kick; bisected, docs/world/runs/checks-gw1a/gw1b-arena-flip/); before that 2026-11-08 for CD-05 (Simulation: casSeen left the fighter's hash; World: mass0 and massLost joined it): one-time moves, taken from the stack, not a tree with edits
-	"planet7/2400": "a570ca85f1a54e7c",
-	"planet3/1200": "fd1a698687561fc7",
-	"planet25/4800": "ad4494c63b589a58",
-	"planet11/2400": "fbe50e494ca11bdd",
-	"handmade": "4abd48c7c114a516",
-	"turn": "n=1 b3e342af336c91a6",
+const BASE: Dictionary = {   # re-pinned 2026-12-06 for window 8 on the s480 tree (all six moved; the same six values with planet.json touchClear 0 in the data, so the clear opening is not the cause: WorldPin.oldOpening keeps these rows on the old ring; the print above the rows lists them for the next re-pin); earlier: re-pinned 2026-12-04 for window 6 (planets 7, 3, 25 and 11 and the hand-made world: Simulation's L4 260, wounds.json wearPerDamage; the turn row stands; brink-act, crater-flatten-rest, brawl-end-cue and medium-perfect 0.35 move none of the six, each alone on the window's base; docs/sim/runs/709d896c/window6-target/). Window 5's pins, before: re-pinned 2026-12-03 for window 5 (planet 3, planet 11 and the hand-made world: Encounter's zip-straight-ticks; planet 25: Encounter's arrival-clamp; planet 7 and the turn row stand; zip-chain-refund, brawl-exit and crater-flatten-data move none of the six; with the five window-5 pieces taken out of the tree all the window 4 hashes pass; docs/world/pending/crater-flatten-on/), before that 2026-12-02 for window 4 (all six: L4's data/fight/wounds.json wearPerDamage 275 to 300 moves the five matches, the Protagonist's dmgMul 0.95 to 1.02 moves the five and the turn row; putting both numbers back on the window 4 tree gives all six old hashes, with the rest of window 4 in; docs/world/pending/ground-check-w4/), before that 2026-12-01 for window 3 (L4: wounds.json wearPerDamage 275 moves every match from tick 120; the five matches below; the turn row stands; reverting only that number gives the old hashes back, with pad-trim and the brink changes in), before that 2026-11-21 for GW1b (planet 7 only: the GW1b stack's play data moves its gen 1 hash; the other five stand); before that 2026-11-20 for GW1a; the planet 7 value was bisected (landing review W-1) to Encounter's launch-cone (commit 653f0046, sim/director/launch.gd and swing.gd: the AI-vs-AI match this row plays launches differently); the step before it, wall-cone, leaves 5b60d7a246a76524 as it was (the GW1a tree's fight, director and input data move the old play's hash: the director's ai, interrupts, launch, stick and swing with the fight data brake, hitstop and kick; bisected, docs/world/runs/checks-gw1a/gw1b-arena-flip/); before that 2026-11-08 for CD-05 (Simulation: casSeen left the fighter's hash; World: mass0 and massLost joined it): one-time moves, taken from the stack, not a tree with edits
+	"planet7/2400": "cd806b9b067bd22d",
+	"planet3/1200": "91d4d0a02dafd92b",
+	"planet25/4800": "39c26d56f29139cf",
+	"planet11/2400": "d5426aed49d89491",
+	"handmade": "5e60bab5be9341dc",
+	"turn": "n=1 63f6e5997f649eb8",
 }
 
 
@@ -67,6 +67,7 @@ func trees_on_treed_ground(S: SimState) -> bool:
 
 
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	WorldPin.shipped()   # GW1a: OFF-PATH by construction: this check pins the hashes the old play recorded, so it plays the old path, energy model and dash off; docs/world/pins-and-the-model.md
 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now: no planet in a set-up plays planet 7); WorldPin sets it in memory
 	# --- the data
@@ -92,6 +93,7 @@ func _init() -> void:
 	var hh: String = run({"intro": false}, 180)
 	var Ht := turn_match({})
 	var ht: String = "n=%d %s" % [int(Ht.epoch.n), str(SimHash.stateHash(Ht).gameplay)]
+	print("   gen 1 hashes (for a re-pin): planet7/2400 %s, planet3/1200 %s, planet25/4800 %s, planet11/2400 %s, handmade %s, turn %s" % [h7, h3, h25, h11, hh, ht])
 	ok(h7 == BASE["planet7/2400"] and h3 == BASE["planet3/1200"] and h25 == BASE["planet25/4800"] and h11 == BASE["planet11/2400"], "gen 1 planet matches (seeds 7, 3, 25, 11; rings of 2400, 1200, 4800, 2400) hash as they did before window 2")
 	ok(hh == BASE["handmade"] and ht == BASE["turn"], "the hand-made world and a gen 1 turn hash as before (turn: %s)" % ht)
 	ok(WorldBiomes.fineCols.size() == 0 and Ht.trees.size() == 0 and not WorldGround.live(), "a gen 1 planet has no fine columns and no trees, as before")

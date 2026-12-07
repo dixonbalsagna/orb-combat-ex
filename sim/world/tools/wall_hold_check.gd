@@ -232,6 +232,7 @@ func _shipped() -> void:
 
 
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	_run(false)
 	_run(true)
 	_shipped()

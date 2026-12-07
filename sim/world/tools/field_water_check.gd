@@ -21,6 +21,7 @@ func _match(planet: int, touch: int) -> SimState:
 
 
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	WorldPin.shipped(true)   # GW1a: the energy model and the dash stay on, as in Orb's build (this check passes with them on); the rest of the pin keeps the path main shipped before the data went on; docs/world/pins-and-the-model.md
 	WorldWaterRec.spillOverride = 0   # this check reads the records against the ring plan's own water, which the lakes held before GB-011 (the spill and the dig bring a lake to what the land holds: lake_pool_check, lake_shore_check and lake_dig_check read those)
 	WorldWaterRec.digOverride = 0

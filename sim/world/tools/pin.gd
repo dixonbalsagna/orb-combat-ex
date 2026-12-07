@@ -60,6 +60,12 @@ static func launchTravelShipped() -> void:
 		SimPower.launchTravel = float(_travel0)
 
 
+## Tests only (window 8): the default world's opening and every planet's touch-down as they were before planet.json touchClear (the clear opening, docs/world/pending/opening-distance/). A check whose rows stand on the old ring (fixed columns, lakes, towns, pinned hashes of planet 7 touch 3) calls it first. Planets are memoised by seed and copy the data when made, so the memo is cleared too. Memory only: each check is its own process, so nothing is put back.
+static func oldOpening() -> void:
+	WorldPlanet.cfg()["touchClear"] = 0.0
+	WorldPlanet.forget()
+
+
 ## Tests only (GW1b): a setup that names no planet plays the hand-made arena, as it did before the default world moved to the round planet (data/biomes/world.json mode). For a check that tests the arena or a default world.
 static func arena() -> void:
 	WorldDefault.setForTest("arena", false)
