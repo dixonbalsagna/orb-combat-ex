@@ -6,6 +6,8 @@ extends RefCounted
 
 ## Hold for secs, merged with the stop in force: the longer one holds, they never add. a and b: the fighters it holds.
 static func hold(S: SimState, secs: float, _a = null, _b = null) -> void:
+	if S.hordeOn and not SimHorde.wholeFight:
+		return   # the horde: nothing holds the whole fight; a struck pack body's hold is its own reel (sim/director/horde.gd)
 	S.dirS.stop = SimMathx.jmax(S.dirS.stop, secs)
 
 

@@ -130,6 +130,17 @@ static func _digest(S: SimState) -> String:
 	if S.kickOn:   # the kick and the coin turn, as SimHash reads them
 		for f in S.fighters:
 			_fields(v, md, f.kik, SimKick.HASHED)
+	if S.hordeOn:   # the horde (sim/core/horde.gd), as SimHash reads it: each body's part and its away flag, then the run; only when on, so a match without it digests as before
+		for f in S.fighters:
+			_fields(v, md, f.hd, SimHorde.HASHED_BODY)
+			v.append(1.0 if f.out else 0.0)
+		_fields(v, md, S.horde, SimHorde.HASHED_RUN)
+		for x in S.horde.mix:
+			v.append(float(x))
+		for x in S.horde.mark:
+			v.append(float(x))
+		for x in S.horde.lane:
+			v.append(float(x))
 	if S.wellOn:   # the gravity well and the draw's arm, as SimHash reads them
 		for f in S.fighters:
 			_fields(v, md, f.wel, SimWell.HASHED)

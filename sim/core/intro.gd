@@ -302,6 +302,8 @@ static func setup(S: SimState, su: Dictionary) -> void:
 	_ensure()
 	S.intro = SimState.IntroState.new()
 	var mode = su.get("intro", "skip")   # a match that does not say starts from the intro's end state, as the game does
+	if su.get("horde", SimHorde.enabled()) == true:
+		mode = false   # the horde: the flat start (the pair's entrance would land an away seat and dig its crater; sim/core/horde.gd)
 	var req = null   # what to compose, when it plays
 	if mode is Dictionary:
 		var pl = mode.get("play", true)

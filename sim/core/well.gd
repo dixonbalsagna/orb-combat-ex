@@ -136,7 +136,7 @@ static func _zone(d: float, rj: float, was: int) -> int:
 
 ## The other body of f's fight (slot k): the other of the pair. Bodies past the pair have no well to read (-1).
 static func _other(S: SimState, k: int) -> int:
-	if k >= 2 or S.fighters.size() < 2:
+	if k >= 2 or S.fighters.size() < 2 or S.hordeOn:   # (the horde: slots 0 and 1 are partners, or one is away; no well in the first size)
 		return -1
 	return 1 - k
 

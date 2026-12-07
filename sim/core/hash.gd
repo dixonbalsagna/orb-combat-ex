@@ -202,6 +202,9 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 			_obj(out, f.brk, SimBrake.HASHED)
 		if S.fleeOn:   # the flee rules and the wind: only when on, so a match without them hashes as before
 			_obj(out, f.fle, SimFlee.HASHED)
+		if S.hordeOn:   # the horde: only when on, so a match without it hashes as before
+			_obj(out, f.hd, SimHorde.HASHED_BODY)
+			out.append(1.0 if f.out else 0.0)
 		if S.kickOn:   # the kick: only when on, so a match without it hashes as before
 			_obj(out, f.kik, SimKick.HASHED)
 			out.append(S.kickInstant); out.append(float(S.kickClimb))
@@ -230,6 +233,11 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 				for x in arr:
 					out.append(float(x))
 			_obj(out, st, ["bi", "filled", "label", "leaveT", "shiftAt", "runKind", "runLen", "runMax", "sigLanded"])
+	if S.hordeOn:   # the horde's run: only when on
+		_obj(out, S.horde, SimHorde.HASHED_RUN)
+		for v in S.horde.mix: out.append(float(v))
+		for v in S.horde.mark: out.append(float(v))
+		for v in S.horde.lane: out.append(float(v))
 	_obj(out, S.world, ["pop0", "mass0", "massLost", "casualties", "structuresLost", "craters", "slides", "evacuated", "cbSec", "cbSum", "maxTier", "evtKind", "evtLeft", "evtToken", "evtDead", "evtEvac", "tokenSeq", "heavyX", "heavyT", "stateT"])
 	# present and peopleLeft are set at the stage's start and never change mid-match
 	if S.world.farMask != 0:

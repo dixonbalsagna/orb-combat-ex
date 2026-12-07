@@ -62,4 +62,6 @@ static func slotsOk(slots) -> bool:
 ## The other fighter: anything that is not fighters[0] gets fighters[0], as in the prototype. With more than two bodies
 ## that makes the first the opponent of every other, and the second his: the one versus many.
 static func opp(S: SimState, f) -> SimState.Fighter:
+	if S.hordeOn and S.horde != null:
+		return S.fighters[S.horde.mark[S.fighters.find(f)]]   # the horde: the body's mark (sim/core/horde.gd)
 	return S.fighters[1] if S.fighters[0] == f else S.fighters[0]

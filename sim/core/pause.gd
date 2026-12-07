@@ -162,6 +162,9 @@ static func frozenTick(S: SimState) -> bool:
 ## marks a final-form reveal, whose full version may run to full.finalLengthS when the bank covers it.
 static func request(S: SimState, kind: int, slot: int, final: bool = false) -> Dictionary:
 	_ensure()
+	if S.hordeOn:   # the horde: nothing pauses the whole fight (docs/design/horde-first-size.md section 6); a set piece plays live
+		_gather(S, kind, slot, LIVE)
+		return {"version": LIVE, "ticks": liveTicks}
 	var p = S.pause
 	if kind == TIMECAP:
 		if capTicks > 0:

@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/fight-horde",
+  "title": "fight-horde (schema \"fight.horde/1\")",
+  "description": "data/fight/horde.json: the switch and numbers of Horde's first size (docs/design/horde-first-size.md; sim/core/horde.gd, sim/director/horde.gd). Policy: closed; a key starting with _ is a comment.",
+  "type": "object",
+  "required": ["schema", "enabled", "seats", "places", "pack", "play", "blow", "hold", "respawn", "waves", "rest", "down", "two", "energyOnFall", "result", "cap"],
+  "properties": {
+    "schema": { "const": "fight.horde/1" },
+    "enabled": { "type": "boolean" },
+    "seats": { "const": 2 },
+    "places": { "const": 3 },
+    "pack": {
+      "type": "object",
+      "required": ["fodder", "bruiser", "speedster", "twoPlayers"],
+      "properties": {
+        "fodder": { "$ref": "#/$defs/kind" },
+        "bruiser": { "$ref": "#/$defs/kind" },
+        "speedster": { "$ref": "#/$defs/kind" },
+        "twoPlayers": {
+          "type": "object",
+          "required": ["toughMul", "gapMul"],
+          "properties": {
+            "toughMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "gapMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 }
+          },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "play": {
+      "type": "object",
+      "required": ["perPlayer", "gapTicks", "spacingTicks", "settleTicks", "openTicks", "reelTicks", "behindWindupMin", "seenBh", "leashBh", "crowdBh", "dodgeAgainTicks", "perfectReelTicks"],
+      "properties": {
+        "perPlayer": { "$ref": "#/$defs/byLevelInt" },
+        "gapTicks": { "$ref": "#/$defs/byLevelInt" },
+        "spacingTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "settleTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "openTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "reelTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "behindWindupMin": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "seenBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 200 },
+        "leashBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+        "crowdBh": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "minItems": 2, "maxItems": 2 },
+        "dodgeAgainTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "perfectReelTicks": { "type": "integer", "minimum": 0, "maximum": 600 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "blow": {
+      "type": "object",
+      "required": ["worth", "sendBh", "shot"],
+      "properties": {
+        "worth": {
+          "type": "object",
+          "required": ["light", "medium", "heavy"],
+          "properties": {
+            "light": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+            "medium": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+            "heavy": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }
+          },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
+        "sendBh": {
+          "type": "object",
+          "required": ["medium", "heavy"],
+          "properties": {
+            "medium": { "type": "number", "minimum": 0, "maximum": 100 },
+            "heavy": { "type": "number", "minimum": 0, "maximum": 100 }
+          },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
+        "shot": {
+          "type": "object",
+          "required": ["light", "heavy"],
+          "properties": {
+            "light": { "type": "number", "minimum": 0, "maximum": 100 },
+            "heavy": { "type": "number", "minimum": 0, "maximum": 100 }
+          },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "hold": {
+      "type": "object",
+      "required": ["light", "medium", "heavy", "wholeFight"],
+      "properties": {
+        "light": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "medium": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "heavy": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "wholeFight": { "type": "boolean" }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "respawn": {
+      "type": "object",
+      "required": ["ticks", "spawnBh", "speedMul", "staggerTicks", "parkBh"],
+      "properties": {
+        "ticks": { "type": "integer", "minimum": 0, "maximum": 3600 },
+        "spawnBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+        "speedMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 20 },
+        "staggerTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+        "parkBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 2000 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "waves": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "required": ["fodder", "bruiser", "speedster"],
+        "properties": {
+          "fodder": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "bruiser": { "type": "integer", "minimum": 0, "maximum": 10000 },
+          "speedster": { "type": "integer", "minimum": 0, "maximum": 10000 }
+        },
+        "additionalProperties": false,
+        "patternProperties": { "^_": true }
+      }
+    },
+    "rest": {
+      "type": "object",
+      "required": ["ticks", "backBody"],
+      "properties": {
+        "ticks": { "type": "integer", "minimum": 1, "maximum": 36000 },
+        "backBody": { "type": "number", "minimum": 0, "maximum": 100000 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "down": {
+      "type": "object",
+      "required": ["onLastBlow", "backAtWaveEnd", "backBody", "bodyShare"],
+      "properties": {
+        "onLastBlow": { "type": "boolean" },
+        "backAtWaveEnd": { "type": "boolean" },
+        "backBody": { "type": "number", "minimum": 0, "maximum": 100000 },
+        "bodyShare": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "two": {
+      "type": "object",
+      "required": ["countMul", "lone"],
+      "properties": {
+        "countMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+        "lone": { "type": "boolean" }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "energyOnFall": {
+      "type": "object",
+      "required": ["enabled", "fodder", "grunt"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "fodder": { "type": "number", "minimum": 0, "maximum": 100 },
+        "grunt": { "type": "number", "minimum": 0, "maximum": 100 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "result": {
+      "type": "object",
+      "required": ["felled"],
+      "properties": { "felled": { "type": "boolean" } },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "cap": {
+      "type": "object",
+      "required": ["seconds"],
+      "properties": { "seconds": { "type": "number", "exclusiveMinimum": 0, "maximum": 7200 } },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    }
+  },
+  "additionalProperties": false,
+  "patternProperties": { "^_": true },
+  "$defs": {
+    "kind": {
+      "type": "object",
+      "required": ["fighter", "worth", "speedMul", "blow", "guarded"],
+      "properties": {
+        "fighter": { "type": "string", "minLength": 1 },
+        "worth": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+        "speedMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 5 },
+        "blow": {
+          "type": "object",
+          "required": ["reachBh", "windup", "damage", "flinchTicks"],
+          "properties": {
+            "reachBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 50 },
+            "windup": { "type": "integer", "minimum": 1, "maximum": 600 },
+            "damage": { "type": "number", "minimum": 0, "maximum": 2000 },
+            "flinchTicks": { "type": "integer", "minimum": 0, "maximum": 600 }
+          },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
+        "guarded": {
+          "type": "object",
+          "required": ["reboundTicks"],
+          "properties": { "reboundTicks": { "type": "integer", "minimum": 0, "maximum": 600 } },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "byLevelInt": {
+      "type": "object",
+      "required": ["easy", "medium", "hard"],
+      "properties": {
+        "easy": { "type": "integer", "minimum": 0, "maximum": 3600 },
+        "medium": { "type": "integer", "minimum": 0, "maximum": 3600 },
+        "hard": { "type": "integer", "minimum": 0, "maximum": 3600 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    }
+  }
+}

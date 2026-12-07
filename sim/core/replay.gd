@@ -261,6 +261,8 @@ static func dataHash(setup: Dictionary = {}) -> String:
 		h.text(SimBeamSeg.dataHash())
 	if setup.get("power", SimPower.enabled()) == true:   # one energy model: data/fight/power.json, only for a match with it on
 		h.text(SimPower.dataHash())
+	if setup.get("horde", SimHorde.enabled()) == true:   # the horde: data/fight/horde.json, only for a match with it on
+		h.text(SimHorde.dataHash())
 	if setup.get("kick", SimKick.enabled()) == true:   # the kick and the coin turn: data/fight/kick.json, only for a match with them on
 		h.text(SimKick.dataHash())
 	if setup.get("well", SimWell.enabled()) == true:   # the gravity well: data/fight/well.json, only for a match with it on

@@ -49,6 +49,8 @@ static func hurt(S: SimState, f, amt: float, by, fam: String = "spread", kind: S
 
 
 static func hit(S: SimState, ex, A, D, dmg: float, o = null) -> float:
+	if S.hordeOn and (D.out or D.hd.phase == 7):
+		return 0.0   # the horde: away or down, nothing lands on them, whatever threw it
 	if o == null:
 		o = {}
 	var m: float = A.dmgMul * SimForms.damageMul(S, A)   # the tier's step (with forms: his own steps, by the coil's factor on his form)
@@ -93,9 +95,12 @@ static func hit(S: SimState, ex, A, D, dmg: float, o = null) -> float:
 		D.state = "free"
 	if dStance == 1.0 and not o.get("ignoreStance", false):
 		D.ki = SimMathx.jmax(0.0, D.ki - dd * 0.08)
-	A.ki = SimMathx.jmin(100.0, A.ki + dd * 0.04)
-	D.power = SimMathx.jmin(100.0, D.power + dd * D.ld.taken)   # ladder.json takenPerDamage, dealtPerDamage: a hit feeds both ladders
-	A.power = SimMathx.jmin(100.0, A.power + dd * A.ld.dealt)
+	if not (S.hordeOn and A.out):   # (the horde: an away body is inert, so a shot of its own that lands after it left feeds it nothing)
+		A.ki = SimMathx.jmin(100.0, A.ki + dd * 0.04)
+	if not (S.hordeOn and D.hd.kind != 0):   # (the horde: a pack body's power stays at nothing, sim/core/horde.gd)
+		D.power = SimMathx.jmin(100.0, D.power + dd * D.ld.taken)   # ladder.json takenPerDamage, dealtPerDamage: a hit feeds both ladders
+	if not (S.hordeOn and (A.hd.kind != 0 or A.out)):
+		A.power = SimMathx.jmin(100.0, A.power + dd * A.ld.dealt)
 	SimFx.spark(S, D.x, D.y + SPARK_UP, 18 if o.get("big", false) else 9, "#fff3c0", 600.0, D.z)
 	SimClock.hold(S, SimHitstop.forHit(S, o, jor(o.get("stop", 0.0), 0.05)) if S.hitstopOn else (SimHitstop.cutPassed(S, o, jor(o.get("stop", 0.0), 0.05), ex.kind if ex != null else "") if S.hsAny else jor(o.get("stop", 0.0), 0.05)), A, D)   # hit-stop by weight: the table's for o.weight
 	SimFx.shake(S, jor(o.get("shake", 0.0), 6.0), D.x, D.z)
@@ -137,7 +142,7 @@ static func hit(S: SimState, ex, A, D, dmg: float, o = null) -> float:
 
 
 static func ko(S: SimState, D, A) -> void:
-	if S.game.ko != null:
+	if S.game.ko != null or S.hordeOn:   # (the horde: a pack body's fall and a seat going down are the run's own)
 		return
 	# One versus many: only a principal's KO ends the match. A guard's fall is the director's (he leaves the field, and
 	# his place reopens after its cooldown). A principal felled by a guard's blow loses to the principal that guard

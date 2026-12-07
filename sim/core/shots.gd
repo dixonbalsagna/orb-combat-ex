@@ -738,6 +738,8 @@ static func _explode(S: SimState, sh) -> void:
 		for f in S.fighters:
 			if f.state == "intro" or f.out:
 				continue
+			if S.hordeOn and f != S.fighters[sh.owner] and SimHorde.side(S, S.fighters.find(f)) == SimHorde.side(S, sh.owner):
+				continue   # the horde: a mine's blast passes its layer's partner
 			var dx: float = SimWrap.sdx(sh.x, f.x)
 			var dy: float = f.y + chest - sh.y
 			if dx * dx + dy * dy <= rr:
@@ -1059,7 +1061,7 @@ static func _stepRead(S: SimState, dt: float) -> void:
 			if sh.fuse < 0 and sh.arm <= 0 and (S.game.ko == null or xf):
 				var tr: float = kinds[sh.kind].mine.trigR
 				for k in range(S.fighters.size()):
-					if k == sh.owner or S.fighters[k].state == "intro" or S.fighters[k].out:
+					if k == sh.owner or S.fighters[k].state == "intro" or S.fighters[k].out or (S.hordeOn and sh.owner >= 0 and SimHorde.side(S, k) == SimHorde.side(S, sh.owner)):
 						continue
 					var ty: float = S.fighters[k].y + chest - sh.y
 					if absf(ty) > tr:
@@ -1084,6 +1086,8 @@ static func _stepRead(S: SimState, dt: float) -> void:
 			for k in range(S.fighters.size()):
 				if (k == sh.owner and not sh.wild) or (sh.passed & (1 << k)) != 0 or (k == sh.safe and safeNow):
 					continue
+				if S.hordeOn and sh.owner >= 0 and k != sh.owner and SimHorde.side(S, k) == SimHorde.side(S, sh.owner):
+					continue   # the horde: a shot passes a body of its shooter's side, wild or not (a deflected shot flies as its deflector's); its owner as one-on-one
 				if sh.owner < 0 and not sh.wild and SimCross.teamOf(sh.from) == SimCross.team(S.fighters[k]):
 					continue   # 2v2: a shot from outside passes its shooter's partner
 				var f = S.fighters[k]

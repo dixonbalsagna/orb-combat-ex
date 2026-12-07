@@ -207,7 +207,8 @@ static func _mFighters(J: MatchJob) -> void:
 	dispose(S)
 	S.stage = null
 	var fights: int = SimStage.fightsOf(setup)   # two AI fights on one line (sim/core/stage.gd), else one
-	var slots: Array = setup.get("slots", SimStage.slotsFor() if fights == 2 else FighterData.order().slice(0, 2))
+	var horde: bool = setup.get("horde", SimHorde.enabled()) == true   # the horde: five fixed slots, the seats then the places (sim/core/horde.gd)
+	var slots: Array = SimHorde.slots(setup) if horde else setup.get("slots", SimStage.slotsFor() if fights == 2 else FighterData.order().slice(0, 2))
 	if not SimRoster.slotsOk(slots):
 		# slots that are not 2 to MAX_BODIES fighters the data has (the roster's or the bench's): the default pairing plays
 		if not FighterData.quiet:
@@ -227,7 +228,7 @@ static func _mFighters(J: MatchJob) -> void:
 	for k in range(2, slots.size()):
 		var gx: float = SimWrap.wrap(S.fighters[1].x + away * SimRoster.GUARD_SPACING * float(k - 1))
 		var key: String = "p%d" % (k + 1)
-		S.fighters.append(SimRoster.createFighter(FighterData.def(slots[k]), gx, key, ai.get(key, fights == 2) == true))
+		S.fighters.append(SimRoster.createFighter(FighterData.def(slots[k]), gx, key, horde or ai.get(key, fights == 2) == true))
 	if setup.has("names"):
 		for k in range(mini(setup.names.size(), S.fighters.size())):
 			S.fighters[k].name = setup.names[k]
@@ -278,6 +279,7 @@ static func _mSetupsA(J: MatchJob) -> void:
 	S.wellOn = setup.get("well", SimWell.enabled()) == true   # the gravity well: the data's switch (data/fight/well.json), or the setup's; "wellDraw" the draw's arm
 	SimWell.setup(S, setup)
 	SimKick.setup(S, setup)
+	S.hordeOn = setup.get("horde", SimHorde.enabled()) == true   # the horde: the data's switch (data/fight/horde.json), or the setup's
 	J.phase = 4
 
 
@@ -310,6 +312,7 @@ static func _mSetupsC(J: MatchJob) -> void:
 			f.y = maxf(60.0, WorldWater.floorAt(S, f.x))
 	SimPause.reset(S)        # Q10: the pause bank
 	SimShots.reset(S)        # no shots in flight
+	SimHorde.setup(S, setup)   # the horde's run and each body's part; away bodies parked (after the floor's start above, which would set them down)
 	J.phase = 6
 
 
@@ -447,10 +450,14 @@ static func _fightTick(S: SimState, inputs, dtReal: float, dt: float) -> bool:
 	if S.wellOn:
 		SimWell.tick(S)   # the wells: each fighter's zone against the rival's well, and the draw, from the bodies as the tick began
 	for f in S.fighters:
+		if S.hordeOn and f.out:
+			continue   # the horde: an away body is not stepped (no power fills, no tier rises, no pause from an empty slot)
 		SimFighter.stepFighter(S, f, dt)
 	DirExchange.dirUpdate(S, dt)
 	DirBeam.beamStep(S, dt)
 	SimShots.step(S, dt)   # energy blasts in flight: they move, trade, and meet fighters and the ground
+	if S.hordeOn:
+		DirHorde.shots(S)   # the horde: this tick's blasts on the pack count as pack blows of their weight (sim/director/horde.gd)
 	WorldWater.step(S)
 	SimMood.tick(S)   # M1: reads this tick's events; writes only its own state and events
 	if S.cata != null and S.cata.ashLeft > 0:
@@ -477,6 +484,8 @@ static func _fightTick(S: SimState, inputs, dtReal: float, dt: float) -> bool:
 ## The match is over: its KO; or, with hits across two fights on (sim/core/cross.gd), a team with nobody standing, as one fight's KO
 ## isn't the match's end. What a host asks.
 static func ended(S: SimState) -> bool:
+	if S.hordeOn:
+		return S.horde.over != 0   # the horde: the run's own end, never a KO
 	if S.stage != null and S.stage.cross:
 		return S.stage.over >= 0
 	return S.game.ko != null

@@ -6,6 +6,8 @@ class_name SimControl
 static func control(S: SimState, f, intent) -> void:
 	var i: SimIntent = f.input
 	SimIntent.clearIntent(i)
+	if S.hordeOn and (f.out or f.hd.phase == 7):
+		return   # the horde: away or down, no input is read
 	if S.game.ko != null and not (S.stage != null and SimCross.on(S) and not f.out):
 		return   # (2v2: his fight is finished and he's standing: he goes on, to the other fight)
 	if f.ai != null:

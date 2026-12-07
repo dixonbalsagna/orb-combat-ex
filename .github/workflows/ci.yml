@@ -536,6 +536,18 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/box_turn_check.gd -- --negative-control'
       - name: 'Beam segments (behind its switch: the beam as a stream that bends, touch is damage; CI size, under 1 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/beam_segments_check.gd -- --ci'
+      - name: 'Horde build (behind its switch, off: a blast counts as a pack blow, energy for a knock-out on its key, the body read, no pause, a flat start, a place with no power; Simulation, horde-first-size; under 1 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd'
+      - name: Horde build, negative control (a blast that counts nothing must fell nothing)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd -- --negative-control'
+      - name: 'Horde (behind its switch: the switch off leaves a match as it was; five slots, away bodies inert, falls and refills, the waves, the guards that keep every exchange from starting, joining and leaving; Encounter, about 4 min)'
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd'
+      - name: 'Horde, one player left up (the pack plays one-player values at once, with its negative control inside; Encounter, about 3 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_lone_check.gd'
+      - name: "Horde jump row (no seat or pack body in the fight moves more than 650 units in a tick: no rush homes on a body parked away; Camera's find; under 1 min)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row'
+      - name: Horde jump row, negative control (rushes left homing on away bodies must make a body jump)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row --negative-control'
 
   godot-roll-render:
     name: Godot headless checks 3 of 3 (rollback, field rollback)

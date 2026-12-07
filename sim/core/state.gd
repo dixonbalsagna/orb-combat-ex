@@ -90,6 +90,8 @@ var powerFlat: float = 5000.0         # ... flat-out flight's base for this matc
 var powerTravel: float = 2.0          # ... a send's factor along the line for this match: launchTravel, or the setup's "travel" (the page's slider)
 var dashOn: bool = false              # ... LT held is fast at any range: power.json's dash, or the setup's "dash" (only with the model on)
 var slipOn: bool = false              # ... the slip's brake: power.json's dash.slip, or the setup's "slip" (only with the dash on)
+var hordeOn: bool = false             # the horde (sim/core/horde.gd): data/fight/horde.json's switch, or the setup's "horde"
+var horde = null                      # ... HordeRun while S.hordeOn, null otherwise
 var kickOn: bool = false              # the kick and the coin turn (sim/core/kick.gd): data/fight/kick.json's switch, or the setup's "kick"
 var kickInstant: float = 0.8          # ... its share of top speed on the first tick: the data's, or the setup's "instant"
 var kickClimb: int = 8                # ... and its ticks to top speed: the data's, or the setup's "climbTicks"
@@ -1092,6 +1094,42 @@ class WellState:
 	var dy: int = 0
 
 
+## The horde's run, while S.hordeOn (sim/core/horde.gd).
+class HordeRun:
+	var wave: int = 0                 # the wave now, from 1; 0 before the first
+	var up: int = 0                   # bodies of this wave not yet down (sent or still to come)
+	var mix := PackedInt32Array()     # bodies of this wave still to send: fodder, bruiser, speedster
+	var rest: int = 0                 # ticks left of the breather; 0 while a wave is on
+	var t: int = 0                    # live ticks of the run
+	var over: int = 0                 # 0 running, 1 every wave cleared, 2 every player down, 3 the backstop
+	var sent: int = 0                 # bodies sent in so far: the keyed draws' counter
+	var felled: int = 0               # for the result
+	var mark := PackedInt32Array()    # for each slot, the slot it is fighting now
+	var lane := PackedInt32Array()    # for each seat, `places` lanes: the tick the lane is free from; -1 while a wind-up holds it
+	var size2: int = 0                # 1: this wave's count was sized for two (both seats played at its start)
+	var lone: int = 0                 # 1: only one player has been up this wave: the pack plays one-player values until the next wave
+
+
+## A body's part in the horde's run, while S.hordeOn; null otherwise, as f.kik is.
+class HordeBody:
+	var kind: int = 0                 # 0 a seat, 1 fodder, 2 bruiser, 3 speedster
+	var phase: int = 0                # 0 away, 1 arriving, 2 in the fight, 3 winding up, 4 open, 5 reeling, 6 sent, 7 down (a seat only)
+	var t: int = 0                    # the tick this phase ends, or the tick a place refills; 0 none
+	var worth: float = 0.0            # toughness left
+	var at: int = 0                   # the tick this body's own pack blow lands; 0 none
+	var w: int = 0                    # that blow's weight: 1 light, 2 medium, 3 heavy
+	var buf: int = 0                  # a seat: one kept press's weight; 0 none
+	var ready: int = 0                # a place: the tick from which it may wind up
+	var ln: int = -1                  # a place: the lane it holds at its mark while it winds up; -1 none
+	var due: int = -100000            # a seat: the latest tick a pack blow is due to land on them
+	var dg: int = -100000             # a seat: the last dodge tap seen
+	var dgOk: int = 0                 # a seat: 1 when that tap was clean
+	var was: int = 0                  # a seat: 1 once a pad has taken it in this run
+	var taken: int = 0                # a seat: pack blows that landed, for the result
+	var downs: int = 0                # a seat: times down
+	var worn: int = 0                 # a seat: the body's stage said so far: 0 none, 1 half left, 2 a quarter left, 3 on its last legs
+
+
 ## A fighter's kick and coin turn while S.kickOn (sim/core/kick.gd).
 class KickState:
 	var boost: float = 0.0     # the most the traversal has given this flight (SimKick._kept); 0 none
@@ -1182,6 +1220,7 @@ class Fighter:
 	var act := ActState.new()        # I2a: what the fighter's presses mean now (sim/core/act.gd)
 	var style = null                 # M1: StyleState (sim/core/mood.gd)
 	var kik = null                   # the kick: KickState while S.kickOn (sim/core/kick.gd), null otherwise
+	var hd = null                    # the horde: HordeBody while S.hordeOn (sim/core/horde.gd), null otherwise
 	var wel = null                   # the gravity well: WellState while S.wellOn (sim/core/well.gd), null otherwise
 	var brk = null                   # the air brake: BrakeState while S.brakeOn (sim/core/brake.gd), null otherwise
 	var fle = null                   # the flee rules and the wind: FleeState while S.fleeOn (sim/core/flee.gd), null otherwise
