@@ -5,8 +5,8 @@ extends SceneTree
 ##   godot --headless --path . --script res://render/camera/tests/launch_shots_check.gd -- [--fights=3] [--ticks=3600] [--measure]
 ## --measure prints and doesn't fail. Ends with `launch_shots_check: N checks passed` or a line per failure.
 
-const VW: float = 1280.0
-const VH: float = 720.0
+var VW: float = 1280.0   # (--size=WxH)
+var VH: float = 720.0
 const DT: float = 1.0 / 60.0
 
 var fails: int = 0
@@ -377,6 +377,11 @@ func _who(S: SimState, rig: SplitRig) -> int:
 
 
 func _initialize() -> void:
+	for a_sz in OS.get_cmdline_user_args():
+		if a_sz.begins_with("--size="):   # the screen the rig frames, WxH (1280x800: the Steam Deck); 1280x720 by default
+			var wh: PackedStringArray = a_sz.substr(7).split("x")
+			VW = float(wh[0])
+			VH = float(wh[1])
 	var nf: int = 3
 	var tf: int = 3600
 	for a in OS.get_cmdline_user_args():

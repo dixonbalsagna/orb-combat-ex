@@ -1,6 +1,8 @@
 extends SceneTree
 ## The unequal split (docs/camera/split-unequal.md): against a CPU the player's pane takes the larger share, each fighter stays in his own pane, the line eases with the panes, and two humans or the switch off stay even.
 ##   godot --headless --path . --script res://render/camera/tests/split_share_check.gd
+var VW: float = 1280.0   # the screen the rig frames (--size=WxH)
+var VH: float = 720.0
 
 var fails: int = 0
 var checks: int = 0
@@ -21,7 +23,7 @@ func _run(share: float, human: int, side: float) -> Dictionary:
 	var rig := SplitRig.new()
 	rig.split_share = share
 	rig.test_human_slot = human
-	rig.reset(S, 1280.0, 720.0)
+	rig.reset(S, VW, VH)
 	var x0: float = S.fighters[0].x
 	var out: Dictionary = {"biggest": 0.0, "wide": 0.0, "in0": 0, "in1": 0, "split": 0, "merged_end": false, "largest_share": 0.0}
 	var last_c: float = NAN
@@ -43,21 +45,21 @@ func _run(share: float, human: int, side: float) -> Dictionary:
 		SimCore.step(S)
 		S.out.fx.clear()
 		S.out.feed.clear()
-		rig.step(S, 1280.0, 720.0, [])
+		rig.step(S, VW, VH, [])
 		var fr: SplitFrame = rig.current()
 		if not is_nan(last_c):
-			out.biggest = maxf(float(out.biggest), absf(fr.c.x - last_c) / 1280.0)
+			out.biggest = maxf(float(out.biggest), absf(fr.c.x - last_c) / VW)
 		last_c = fr.c.x
 		if fr.sep >= 0.999 and fr.e <= 0.001:
 			out.split = int(out.split) + 1
 			var a: Vector2 = fr.screen_pos(0, S.fighters[0].x, S.fighters[0].y + CamParams.CHEST)
 			var b: Vector2 = fr.screen_pos(1, S.fighters[1].x, S.fighters[1].y + CamParams.CHEST)
-			if fr.weight1(a) == 0.0 and a.x > 0.0 and a.x < 1280.0:
+			if fr.weight1(a) == 0.0 and a.x > 0.0 and a.x < VW:
 				out.in0 = int(out.in0) + 1
-			if fr.weight1(b) == 1.0 and b.x > 0.0 and b.x < 1280.0:
+			if fr.weight1(b) == 1.0 and b.x > 0.0 and b.x < VW:
 				out.in1 = int(out.in1) + 1
 			# pane 1's share of the middle row, at the line
-			var share1: float = 1.0 - fr.c.x / 1280.0 if fr.n.x >= 0.0 else fr.c.x / 1280.0
+			var share1: float = 1.0 - fr.c.x / VW if fr.n.x >= 0.0 else fr.c.x / VW
 			out.largest_share = share1
 		out.merged_end = fr.sep <= 0.001
 	return out
@@ -77,21 +79,21 @@ func _real() -> void:
 		rig.readable = true
 		rig.split_share = 0.7
 		rig.test_human_slot = 0
-		rig.reset(S, 1280.0, 720.0)
+		rig.reset(S, VW, VH)
 		var run: Array = [0, 0]
 		for t in range(3600):
 			SimCore.step(S)
 			var ev: Array = S.out.fx.duplicate()
 			S.out.fx.clear()
 			S.out.feed.clear()
-			rig.step(S, 1280.0, 720.0, ev)
+			rig.step(S, VW, VH, ev)
 			var fr: SplitFrame = rig.current()
 			for i in range(2):
 				var gone: bool = false
 				if fr.sep >= 0.999 and fr.e <= 0.001 and rig._slam_slot < 0 and rig._pk_phase == "":
 					var f = S.fighters[i]
 					var sp: Vector2 = fr.screen_pos(i, f.x, f.y + CamParams.CHEST)
-					gone = sp.x < 0.0 or sp.x > 1280.0 or sp.y < 0.0 or sp.y > 720.0 or fr.weight1(sp) != (1.0 if i == 1 else 0.0)
+					gone = sp.x < 0.0 or sp.x > VW or sp.y < 0.0 or sp.y > VH or fr.weight1(sp) != (1.0 if i == 1 else 0.0)
 				run[i] = int(run[i]) + 1 if gone else 0
 				worst[i] = maxi(int(worst[i]), int(run[i]))
 	print("real fights at 70/30: the player out of his pane at most %d ticks, the CPU out of his at most %d" % [worst[0], worst[1]])
@@ -105,7 +107,7 @@ func _even() -> void:
 	var rig := SplitRig.new()
 	rig.split_share = 0.7
 	rig.test_human_slot = 1
-	rig.reset(S, 1280.0, 720.0)
+	rig.reset(S, VW, VH)
 	rig.sep = 1.0
 	rig.split_wanted = true
 	var n := Vector2(1.0, 0.0)
@@ -122,6 +124,11 @@ func _even() -> void:
 
 
 func _initialize() -> void:
+	for a_sz in OS.get_cmdline_user_args():
+		if a_sz.begins_with("--size="):   # the screen the rig frames, WxH (1280x800: the Steam Deck); 1280x720 by default
+			var wh: PackedStringArray = a_sz.substr(7).split("x")
+			VW = float(wh[0])
+			VH = float(wh[1])
 	var off: Dictionary = _run(0.0, 1, 1.0)
 	var even: Dictionary = _run(0.7, -1, 1.0)
 	_ok(absf(float(even.largest_share) - 0.5) < 0.03, "two humans stay even: pane 1 has %.2f" % even.largest_share)

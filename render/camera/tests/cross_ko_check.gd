@@ -10,6 +10,8 @@ extends SceneTree
 ## - a computer winner flies to the other fight (outside forced on): he stays in his picture, the moves ease, the lead
 ##   eases in over FOCUS_EASE
 ## The picture's step change (jolt) of a pane shown on both ticks, outside a cut, is read against the rig's 0.06.
+var VW: float = 1280.0   # the screen the rig frames (--size=WxH)
+var VH: float = 720.0
 
 const JOLT_LIMIT: float = 0.06
 const OFF_LIMIT: int = 15        # ticks a body may be out of his own picture (launch-director.md, in frame)
@@ -40,7 +42,7 @@ func _new(seed: int, cross: bool, ai: Array = [false, false, false, false]) -> S
 	rig = SplitRig.new()
 	for k in ["swing_view", "peak_launch", "launch_director", "close_brawl", "readable", "follow_through", "flight_reveal"]:
 		rig.set(k, true)   # as main.gd sets the rig with tiles
-	rig.reset(S, 1280.0, 720.0)
+	rig.reset(S, VW, VH)
 	prev = null
 	last = [null, null]
 	rec = {"kinds": [], "ko_begins": 0, "wreck_slot": -1, "ko_slot": -1, "across_slot": -1, "jolt": 0.0, "jolt_at": "", "back_at": -1,
@@ -73,7 +75,7 @@ func _steps(S: SimState, n: int, watch = null) -> void:
 			rec.travel = float(rec.travel) + absf(SimWrap.sdx(wx, float(watch.x)))
 		var was: String = rig.solo_kind
 		var w0: float = absf(float(rig.get("_ac_w") if rig.get("_ac_w") != null else 0.0))
-		rig.step(S, 1280.0, 720.0, S.out.fx)
+		rig.step(S, VW, VH, S.out.fx)
 		for i in range(S.stage.fights.size()):
 			var o = S.out if i == S.stage.cur else S.stage.fights[i].out
 			o.fx.clear()
@@ -112,7 +114,7 @@ func _read(S: SimState, watch) -> void:
 				last[i] = null
 				continue   # a pane coming into view, or the split opening or closing: a layout change, eased by its own rule, not a camera step
 			var z: float = f.cam_z[i]
-			var s0 := Vector2(SimWrap.sdx(prev.cam_x[i], f.cam_x[i]) * z / 1280.0, (f.cam_y[i] - prev.cam_y[i]) * z / 1280.0)
+			var s0 := Vector2(SimWrap.sdx(prev.cam_x[i], f.cam_x[i]) * z / VW, (f.cam_y[i] - prev.cam_y[i]) * z / VW)
 			if last[i] == null:
 				last[i] = s0   # its first step: a jolt needs two
 				continue
@@ -140,7 +142,7 @@ func _read(S: SimState, watch) -> void:
 		for i in range(2):
 			if f.shows(i):
 				var p: Vector2 = f.screen_pos(i, watch.x, watch.y + CamParams.CHEST, float(watch.z))
-				if p.x >= 0.0 and p.x <= 1280.0 and p.y >= 0.0 and p.y <= 720.0 and (f.sep < 0.5 or i == k or f.e > 0.5):
+				if p.x >= 0.0 and p.x <= VW and p.y >= 0.0 and p.y <= VH and (f.sep < 0.5 or i == k or f.e > 0.5):
 					seen = true
 		rec.off_run = 0 if (seen or int(rec.back_at) < 0) else int(rec.off_run) + 1   # from the hand back: the close-up is the loser's
 		rec.off_max = maxi(int(rec.off_max), int(rec.off_run))
@@ -230,6 +232,11 @@ func _flight() -> void:
 
 
 func _initialize() -> void:
+	for a_sz in OS.get_cmdline_user_args():
+		if a_sz.begins_with("--size="):   # the screen the rig frames, WxH (1280x800: the Steam Deck); 1280x720 by default
+			var wh: PackedStringArray = a_sz.substr(7).split("x")
+			VW = float(wh[0])
+			VH = float(wh[1])
 	_firstThenLast()
 	_otherOnly()
 	_rejoin()

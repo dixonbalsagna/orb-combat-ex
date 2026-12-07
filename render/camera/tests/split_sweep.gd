@@ -4564,7 +4564,7 @@ func _static_equals_reference() -> void:
 	for _i in range(900):
 		_S.T += SplitRig.DT
 		_rig.step(_S, vw, vh)
-		ref.camStep(_S, SplitRig.DT, vw, vh)
+		ref.camStep(_S, SplitRig.DT, vw, minf(vh, vw * CamParams.SIZE_ASPECT))   # (sized as the rig sizes: a 16:10 screen frames as 16:9)
 	var fr: SplitFrame = _rig.current()
 	var dx: float = absf(SimWrap.sdx(fr.cam_x[0], ref.x)) * ref.z
 	var dy: float = absf(fr.cam_y[0] - ref.y) * ref.z

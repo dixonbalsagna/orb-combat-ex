@@ -40,6 +40,7 @@ const SLAM_ZOOM_RATE: float = 3.0       # the slam's zoom rate cap, e-folds a se
 const ZOOM_OUT_LOOKAHEAD: float = 0.3  # the one-view camera zooms for the separation it will have this soon, if growing
 const FRAME_MARGIN: float = 0.46       # a fighter farther than this fraction of vw from the one-view centre opens the split at once
 const BODY_H: float = 75.0             # a fighter's height in world units (FighterView.HEIGHT)
+const SIZE_ASPECT: float = 0.5625    # the rig sizes the fighters by the screen's height, at most this times its width (16:9): a taller screen (the Steam Deck's 16:10) frames as 16:9 does, with more room above and below
 const REF_MARGIN_X: float = 700.0      # the reference camera's constants
 const REF_MARGIN_Y: float = 500.0
 const REF_TIER: float = 0.06

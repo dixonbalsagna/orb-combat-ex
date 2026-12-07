@@ -7,8 +7,8 @@ extends SceneTree
 ##   godot --headless --path . --script res://render/camera/tests/struggle_view_check.gd
 ## Ends with `struggle_view_check: N checks passed` or a line per failure.
 
-const VW: float = 1280.0
-const VH: float = 720.0
+var VW: float = 1280.0   # (--size=WxH)
+var VH: float = 720.0
 
 var fails: int = 0
 var checks: int = 0
@@ -61,6 +61,11 @@ func _on_screen(rig: SplitRig, S: SimState) -> bool:
 
 
 func _initialize() -> void:
+	for a_sz in OS.get_cmdline_user_args():
+		if a_sz.begins_with("--size="):   # the screen the rig frames, WxH (1280x800: the Steam Deck); 1280x720 by default
+			var wh: PackedStringArray = a_sz.substr(7).split("x")
+			VW = float(wh[0])
+			VH = float(wh[1])
 	var S: SimState = SimCore.createSim()
 	SimCore.newMatch(S, 3, {"p1": true, "p2": true}, {"intro": false})
 	S.dt = SplitRig.DT

@@ -9,6 +9,8 @@ extends SceneTree
 ## Staging: with SplitRig.struggle_one_view off, 3,000 apart, the knot is in one view on under half the struggle (main's split, VFX's pictures).
 ##   godot --headless --path . --script res://render/camera/tests/struggle_far_check.gd
 ## Ends with `struggle_far_check: N checks passed` or a line per failure.
+var VW: float = 1280.0   # the screen the rig frames (--size=WxH)
+var VH: float = 720.0
 
 const DT: float = 1.0 / 60.0
 const T_FIRE: int = 60
@@ -30,8 +32,13 @@ func _ok(cond: bool, what: String) -> void:
 
 
 func _initialize() -> void:
+	for a_sz in OS.get_cmdline_user_args():
+		if a_sz.begins_with("--size="):   # the screen the rig frames, WxH (1280x800: the Steam Deck); 1280x720 by default
+			var wh: PackedStringArray = a_sz.substr(7).split("x")
+			VW = float(wh[0])
+			VH = float(wh[1])
 	vpn = SubViewport.new()
-	vpn.size = Vector2i(1280, 720)
+	vpn.size = Vector2i(int(VW), int(VH))
 	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vpn)
 	_all.call_deferred()

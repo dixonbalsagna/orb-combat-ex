@@ -32,6 +32,8 @@ var sent_at: float = 0.0
 var plan: String = ""
 var fails: int = 0
 var checks: int = 0
+var VW: float = 1280.0   # the screen the rig frames (--size=WxH)
+var VH: float = 720.0
 
 
 func _ok(c: bool, what: String) -> void:
@@ -107,7 +109,7 @@ func _make(sd: int, share: float) -> SimState:
 	rig.readable = true
 	rig.split_share = share
 	rig.test_human_slot = 0
-	rig.reset(S, 1280.0, 720.0)
+	rig.reset(S, VW, VH)
 	prev = null
 	last = [Vector2.ZERO, Vector2.ZERO]
 	lastA = Vector2(S.fighters[0].x, S.fighters[0].y)
@@ -159,7 +161,7 @@ func _step(S: SimState, watch: bool = true) -> void:
 	hub.on_events(S.out.fx)
 	S.out.fx.clear()
 	S.out.feed.clear()
-	rig.step(S, 1280.0, 720.0, ev)
+	rig.step(S, VW, VH, ev)
 	var f: SplitFrame = rig.current()
 	if watch:
 		_read(S, f)
@@ -189,16 +191,16 @@ func _read(S: SimState, f: SplitFrame) -> void:
 		rec.cuts[why] = int(rec.cuts.get(why, 0)) + 1
 	var pa: Vector2 = f.screen_pos(0, A.x, A.y + CamParams.CHEST, float(A.z))   # where he's drawn: with his depth (Orb's data takes the chase into depth)
 	var pd: Vector2 = f.screen_pos(1, D.x, D.y + CamParams.CHEST, float(D.z))
-	var a_in: bool = (f.shows(0) and pa.x >= 0.0 and pa.x <= 1280.0 and pa.y >= 0.0 and pa.y <= 720.0 and f.weight1(pa) < 1.0)
-	var d_in: bool = (f.shows(1) and pd.x >= 0.0 and pd.x <= 1280.0 and pd.y >= 0.0 and pd.y <= 720.0 and f.weight1(pd) > 0.0) or (f.sep < 0.5 and pd.x >= 0.0 and pd.x <= 1280.0 and pd.y >= 0.0 and pd.y <= 720.0)
+	var a_in: bool = (f.shows(0) and pa.x >= 0.0 and pa.x <= VW and pa.y >= 0.0 and pa.y <= VH and f.weight1(pa) < 1.0)
+	var d_in: bool = (f.shows(1) and pd.x >= 0.0 and pd.x <= VW and pd.y >= 0.0 and pd.y <= VH and f.weight1(pd) > 0.0) or (f.sep < 0.5 and pd.x >= 0.0 and pd.x <= VW and pd.y >= 0.0 and pd.y <= VH)
 	rec.off_a_run = 0 if a_in else int(rec.off_a_run) + 1
 	rec.off_d_run = 0 if d_in else int(rec.off_d_run) + 1
 	rec.off_a = maxi(int(rec.off_a), int(rec.off_a_run))
 	rec.off_d = maxi(int(rec.off_d), int(rec.off_d_run))
-	rec.rmin = minf(float(rec.rmin), f.cam_z[0] * CamParams.BODY_H / 720.0)
+	rec.rmin = minf(float(rec.rmin), f.cam_z[0] * CamParams.BODY_H / VH)
 	if prev != null and not f.cut:
 		var z: float = f.cam_z[0]
-		var s0 := Vector2(SimWrap.sdx(prev.cam_x[0], f.cam_x[0]) * z / 1280.0, (f.cam_y[0] - prev.cam_y[0]) * z / 1280.0)
+		var s0 := Vector2(SimWrap.sdx(prev.cam_x[0], f.cam_x[0]) * z / VW, (f.cam_y[0] - prev.cam_y[0]) * z / VW)
 		var j: float = (s0 - Vector2(last[0])).length()
 		rec.step = maxf(float(rec.step), s0.length())
 		if j > float(rec.jolt):
@@ -207,7 +209,7 @@ func _read(S: SimState, f: SplitFrame) -> void:
 		rec.zj = maxf(float(rec.zj), absf(log(f.cam_z[0] / prev.cam_z[0])))
 		last[0] = s0
 		if trace:
-			print("  %d %s sep %.2f e %.2f slot %d r %.3f step %.3f j %.3f A %s %.0f,%.0f D %s %.0f,%.0f a@%.0f,%.0f in %s chase %d slam %d" % [S.tick, mode, f.sep, f.e, f.e_slot, z * 75.0 / 720.0, s0.length(), j, A.state, SimWrap.sdx(lastA.x, A.x), A.y, D.state, D.vx, D.vy, pa.x, pa.y, a_in, rig.chase_slot, rig._slam_slot])
+			print("  %d %s sep %.2f e %.2f slot %d r %.3f step %.3f j %.3f A %s %.0f,%.0f D %s %.0f,%.0f a@%.0f,%.0f in %s chase %d slam %d" % [S.tick, mode, f.sep, f.e, f.e_slot, z * 75.0 / VH, s0.length(), j, A.state, SimWrap.sdx(lastA.x, A.x), A.y, D.state, D.vx, D.vy, pa.x, pa.y, a_in, rig.chase_slot, rig._slam_slot])
 
 
 func _toSend(S: SimState) -> bool:
@@ -332,6 +334,11 @@ func _chainRow(sd: int, mode: String, sw: int) -> void:
 
 
 func _initialize() -> void:
+	for a_sz in OS.get_cmdline_user_args():
+		if a_sz.begins_with("--size="):   # the screen the rig frames, WxH (1280x800: the Steam Deck); 1280x720 by default
+			var wh: PackedStringArray = a_sz.substr(7).split("x")
+			VW = float(wh[0])
+			VH = float(wh[1])
 	DirChaseTap.setForce(1)
 	DirArc.setForce(1)
 	for wait in [0, 8, 20]:

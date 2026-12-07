@@ -22,6 +22,7 @@ var pane_request_fn: Callable = Callable()   # (slot) -> {"kind": "normal" | "se
 # --- view ---
 var vw: float = 1280.0
 var vh: float = 720.0
+var vh_s: float = 720.0   # the height the rig sizes by: vh, at most vw * SIZE_ASPECT (a 16:10 screen frames as 16:9, with more room)
 
 # --- orientation (section 5) ---
 var u: float = 0.0                     # held signed separation slot 0 to slot 1, shortest way, hysteretic
@@ -428,6 +429,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_pl = CamPlaces.frame_of(S) if swing_view else PackedFloat64Array()   # the new match's sim frame, as cut() takes it: the first frame was placed through the last match's (the tile ground popped for a frame on Play again; Rendering, 2026-11-26)
 	vw = maxf(p_vw, 2.0)   # a view of no size (a page still loading, a hidden pane) must not leave a zero in the zoom maths
 	vh = maxf(p_vh, 2.0)
+	vh_s = minf(vh, vw * CamParams.SIZE_ASPECT)
 	var A = S.fighters[0]
 	var B = S.fighters[1]
 	u = SimWrap.sdx(A.x, B.x)
@@ -794,14 +796,15 @@ func cut(S: SimState) -> void:
 static func zoom_u(vw_: float, vh_: float, ad: float, dy: float, tier: float, m: float = 1.0, floored: bool = false) -> float:
 	var span_x: float = ad + CamParams.FIT_MARGIN_X / m
 	var span_y: float = dy + CamParams.REF_MARGIN_Y
-	var zcap: float = CamParams.R_MAX * m * vh_ / CamParams.BODY_H
-	var z: float = minf(vw_ / span_x, vh_ * 0.8 / span_y)
+	var hs_: float = minf(vh_, vw_ * CamParams.SIZE_ASPECT)   # (sized by at most 16:9's height)
+	var zcap: float = CamParams.R_MAX * m * hs_ / CamParams.BODY_H
+	var z: float = minf(vw_ / span_x, hs_ * 0.8 / span_y)
 	if CamParams.ZONE_W > 0.0:
 		z = minf(z, CamParams.ZONE_W * vw_ / maxf(ad, 1.0))
 	z = minf(z, zcap)
 	z *= 1.0 - CamParams.REF_TIER * (tier - 1.0)
 	if floored:
-		z = maxf(z, CamParams.R_FLOOR * vh_ / CamParams.BODY_H)
+		z = maxf(z, CamParams.R_FLOOR * hs_ / CamParams.BODY_H)
 	return clampf(z, z_min(vw_), zcap)
 
 
@@ -811,7 +814,7 @@ func _m() -> float:
 
 
 func _zcap() -> float:
-	return CamParams.R_MAX * _m() * vh / CamParams.BODY_H
+	return CamParams.R_MAX * _m() * vh_s / CamParams.BODY_H
 
 
 ## The vertical extent of the pair on the screen, in world units: their height difference, and at a pitch their depth
@@ -830,11 +833,11 @@ func _metric(S: SimState) -> float:
 	var A = S.fighters[0]
 	var B = S.fighters[1]
 	var z: float = zoom_u(vw, vh, minf(absf(u), SimConst.HALF), _pair_dy(A, B), maxf(A.tier, B.tier))
-	return CamParams.BODY_H * z / vh
+	return CamParams.BODY_H * z / vh_s
 
 
 func _r_split() -> float:
-	return maxf(CamParams.R_SPLIT * _split_k * _line_f(), CamParams.MIN_PX / vh)
+	return maxf(CamParams.R_SPLIT * _split_k * _line_f(), CamParams.MIN_PX / vh_s)
 
 
 func _r_merge() -> float:
@@ -880,7 +883,7 @@ func _update_trigger(S: SimState) -> void:
 	var rs: float = _r_split()
 	var rm: float = _r_merge()
 	if S.game.clash != null:
-		rs = minf(rs, maxf(CamParams.R_BEAM_MIN, CamParams.MIN_PX * 0.66 / vh))
+		rs = minf(rs, maxf(CamParams.R_BEAM_MIN, CamParams.MIN_PX * 0.66 / vh_s))
 		rm = minf(rm, rs * 1.15)
 	# The closing guard: fighters that will be back over the split line soon do not open a split.
 	var closing: float = (_prev_ad - ad) / DT
@@ -890,7 +893,7 @@ func _update_trigger(S: SimState) -> void:
 	var guard_ok: bool = true
 	if closing > 0.0:
 		var z_pred: float = zoom_u(vw, vh, maxf(0.0, ad - closing * CamParams.CLOSING_LOOKAHEAD), _pair_dy(A, B), maxf(A.tier, B.tier))
-		guard_ok = CamParams.BODY_H * z_pred / vh < rs
+		guard_ok = CamParams.BODY_H * z_pred / vh_s < rs
 	_prev_ad = ad
 	if fold_active:
 		_set_split(false, "fold")
@@ -917,14 +920,14 @@ func _update_trigger(S: SimState) -> void:
 		var look_below: bool = false
 		if split_lookahead and time >= CamParams.SPLIT_LOOK_FROM and _sep_rate > CamParams.SPLIT_LOOK_RATE and r_now >= rs:
 			var ad_s: float = minf(SimConst.HALF, ad + _sep_rate * CamParams.SPLIT_LOOKAHEAD)
-			look_below = CamParams.BODY_H * zoom_u(vw, vh, ad_s, _pair_dy(A, B), maxf(A.tier, B.tier)) / vh < rs
+			look_below = CamParams.BODY_H * zoom_u(vw, vh, ad_s, _pair_dy(A, B), maxf(A.tier, B.tier)) / vh_s < rs
 			if look_below:
 				split_look_ticks += 1
 		_below_t = _below_t + DT if (r_now < rs or look_below) else 0.0
 		var out_of_frame: bool = _view_lost
 		# The hybrid launch rule: when the human knocked the opponent out of the shared view, stay with the human instead
 		# of splitting; the impact cut follows (camera-v2.md section 3).
-		if _launch_victim >= 0 and (out_of_frame or r_now <= maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh)) and S.fighters[_launch_victim].state == "launched":
+		if _launch_victim >= 0 and (out_of_frame or r_now <= maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh_s)) and S.fighters[_launch_victim].state == "launched":
 			_begin_solo("hold", 1 - _launch_victim, 2, 0.0, S)
 			return
 		# A fighter already lost off the edge of the one view does not wait out the dwell or the full merged age.
@@ -938,9 +941,9 @@ func _update_trigger(S: SimState) -> void:
 			age_ok = true
 		# While they are still moving apart the shared zoom-out holds a little longer (a wide "flying around the world" beat).
 		# It runs only between the split line and the floor: below the floor the shared view cannot zoom out any more.
-		var floor_r: float = maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh)
+		var floor_r: float = maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh_s)
 		var dwell: float = CamParams.SPLIT_DWELL + (CamParams.WIDE_HOLD if _sep_rate > 500.0 and r_now > floor_r and not look_below else 0.0)
-		if r_now <= floor_r or CamParams.BODY_H * _mz / vh <= floor_r * 1.02:
+		if r_now <= floor_r or CamParams.BODY_H * _mz / vh_s <= floor_r * 1.02:
 			dwell = 0.0   # (the one view drawn at its floor, the governor's zoom-out for speed included: holding can't zoom out any more)
 		if r_now < maxf(rs, minf(CamParams.R_SPLIT * _split_k, rm)) and _drawn_off(S):   # (at the later line: still the standard line here, under the merge line)
 			dwell = 0.0   # (a fighter off the one view drawn: its zoom lags the aimed one, so the aimed picture can hold him while the screen doesn't)
@@ -959,7 +962,7 @@ func _update_trigger(S: SimState) -> void:
 		var r_merge_now: float = r_now
 		if merge_lookahead and _sep_rate > 0.0:
 			var ad_p: float = minf(SimConst.HALF, ad + _sep_rate * CamParams.MERGE_LOOKAHEAD)
-			r_merge_now = minf(r_now, CamParams.BODY_H * zoom_u(vw, vh, ad_p, _pair_dy(A, B), maxf(A.tier, B.tier)) / vh)
+			r_merge_now = minf(r_now, CamParams.BODY_H * zoom_u(vw, vh, ad_p, _pair_dy(A, B), maxf(A.tier, B.tier)) / vh_s)
 		_above_t = _above_t + DT if (r_merge_now > rm and (chase_slot < 0 or (readable and float(_rd_t[chase_slot]) >= CamParams.READ_AFTER))) else 0.0   # not while one is being chased
 		if _above_t >= CamParams.MERGE_DWELL and _layout_age >= CamParams.MIN_SPLIT_AGE:
 			if nocut_hold and _no_cut(S):
@@ -1060,7 +1063,7 @@ func _slam_step(S: SimState) -> bool:
 		return false
 	# Nor when one view cannot hold the pair (their size on the screen below the floor: a pair 2,600 units apart in depth
 	# at 49 degrees): the door would shut on a view with one of them off the bottom of the screen for the dwell.
-	if r_now < maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh) and _slam_slot < 0:
+	if r_now < maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh_s) and _slam_slot < 0:
 		return false
 	for k in range(2):
 		var f = S.fighters[k]
@@ -1391,7 +1394,7 @@ func _rd_on(i: int) -> bool:
 ## The one view's zoom for a slow pair: a tighter margin, at most the readable size.
 func _read_z(ahead: float, dy: float) -> float:
 	var tight: float = minf(vw / (ahead + CamParams.FIT_MARGIN_X * CamParams.READ_MARGIN / _m()), vh * 0.8 / (dy + CamParams.REF_MARGIN_Y * CamParams.READ_MARGIN))
-	return minf(tight, CamParams.R_READ * _m() * vh / CamParams.BODY_H)
+	return minf(tight, CamParams.R_READ * _m() * vh_s / CamParams.BODY_H)
 
 
 ## For the check: the size this pane should have reached under the rule, or 0 if the rule doesn't hold for it. A body's own shot (a form, a KO) keeps its size.
@@ -1405,7 +1408,7 @@ func read_size(S: SimState, i: int) -> float:
 	var me = S.fighters[i]
 	var o = S.fighters[1 - i]
 	var d: float = absf(SimWrap.sdx(me.x, o.x))
-	return _read_z(d, _pair_dy(me, o)) * CamParams.BODY_H / vh
+	return _read_z(d, _pair_dy(me, o)) * CamParams.BODY_H / vh_s
 
 
 ## The middle of the fight on the line: the roster's fighters about the first, wrapped.
@@ -2031,7 +2034,7 @@ func _update_solo(S: SimState) -> void:
 			_ac_won = won_i
 			_zo[won_i] = _own_zoom_target(S, won_i)   # ... at his own size, not the close-up's
 			if float(_vsm[won_i]) > CamParams.ACROSS_WIDE_SPEED:
-				_zo[won_i] = minf(float(_zo[won_i]), CamParams.ACROSS_WIDE_R * vh / CamParams.BODY_H)   # ... or wide, if he's flying: the pane is hidden, so it opens wide
+				_zo[won_i] = minf(float(_zo[won_i]), CamParams.ACROSS_WIDE_R * vh_s / CamParams.BODY_H)   # ... or wide, if he's flying: the pane is hidden, so it opens wide
 				_oz[won_i] = _zo[won_i]
 				_ozs[won_i] = _zo[won_i]   # the zoom's own ease starts there too
 				_ozv[won_i] = 0.0
@@ -2311,7 +2314,7 @@ func _place_dx(S: SimState, x_from: float, thing, x: float, z: float = 0.0) -> f
 ## will have, nearer counting more. Sets wreck_dir (+1 right, -1 left, 0 when little is in view) and wreck_score.
 func _wreck_scan(S: SimState, w: int) -> void:
 	var wf = S.fighters[w]
-	var zf: float = CamParams.R_WRECK * _m() * vh / CamParams.BODY_H
+	var zf: float = CamParams.R_WRECK * _m() * vh_s / CamParams.BODY_H
 	var reach: float = CamParams.WRECK_REACH * vw / maxf(zf, 0.01)
 	var side: Array = [0.0, 0.0]   # [left, right]
 	for c in S.craters:
@@ -2436,7 +2439,7 @@ func _start_overlay(kind: String, slot: int, pt: Vector3, r0: float, r1: float, 
 func _overlay_cam(S: SimState) -> Vector3:
 	var p: float = clampf(_ov_t / maxf(_ov_dur, 0.01), 0.0, 1.0)
 	var r: float = lerpf(_ov_r0, _ov_r1, smoothstep(0.0, 1.0, p)) * _m()
-	var z: float = clampf(r * vh / CamParams.BODY_H / cos(deg_to_rad(_pitch_now)), z_min(vw), _zcap() * 1.5)
+	var z: float = clampf(r * vh_s / CamParams.BODY_H / cos(deg_to_rad(_pitch_now)), z_min(vw), _zcap() * 1.5)
 	var fx: float = _ov_pt.x
 	var fy: float = _ov_pt.y
 	var fz: float = _ov_pt.z
@@ -2798,7 +2801,7 @@ func _rally_r_open(S: SimState, i: int, r: float) -> float:
 	var c = S.fighters[1 - i]
 	var dx: float = absf(SimWrap.sdx(f.x, c.x)) + CamParams.BODY_H * 0.5
 	var dy: float = absf(float(c.y) - float(f.y)) + CamParams.BODY_H
-	var r_fit: float = minf(CamParams.RALLY_FIT_X * vw / dx, CamParams.RALLY_FIT_Y * vh / dy) * CamParams.BODY_H / vh
+	var r_fit: float = minf(CamParams.RALLY_FIT_X * vw / dx, CamParams.RALLY_FIT_Y * vh_s / dy) * CamParams.BODY_H / vh_s
 	if r_fit >= r:
 		return r
 	var w_in: float = smoothstep(CamParams.RALLY_MIN_R * 0.75, CamParams.RALLY_MIN_R, r_fit)
@@ -3100,7 +3103,7 @@ func _merged_target(S: SimState) -> Vector3:
 	if A.state != "launched" and B.state != "launched":
 		gov_m = _scroll_gov(maxf(_vsm_m, _gov_armed()), z * pz)   # the picture's scale is the zoom times the pitch's: that is what the scenery crosses at
 	_gov_bind_m = gov_m < 0.999
-	z = clampf(z * mult * pz * _wide_mult() * _scape_mult() * _turn_mult() * gov_m, z_min(vw) if sv_hold else maxf(z_min(vw), maxf(CamParams.R_FLOOR * vh / CamParams.BODY_H, many_z) * pz), _zcap() * pz * (1.0 + CamParams.TIER_PUSH))
+	z = clampf(z * mult * pz * _wide_mult() * _scape_mult() * _turn_mult() * gov_m, z_min(vw) if sv_hold else maxf(z_min(vw), maxf(CamParams.R_FLOOR * vh_s / CamParams.BODY_H, many_z) * pz), _zcap() * pz * (1.0 + CamParams.TIER_PUSH))
 	if _ant_w > 0.001 and _st_w <= 0.0 and not fold_active and _lg_slot < 0 and not _lg_rel:
 		# anticipation: toward the coming contact, both fighters kept inside 0.42 of the width
 		var sh_a: float = CamParams.ANT_SHIFT * _ant_w * SimWrap.sdx(mx, _ant_x)
@@ -3117,7 +3120,7 @@ func _merged_target(S: SimState) -> Vector3:
 		var locked: bool = A.state == "locked" and B.state == "locked" and absf(SimWrap.sdx(A.x, B.x)) < CamParams.CLOSE_GAP and solo_kind == "" and not fold_active
 		_cb_w = minf(1.0, _cb_w + DT / CamParams.CLOSE_IN) if locked else maxf(0.0, _cb_w - DT / CamParams.CLOSE_OUT)
 		if _cb_w > 0.0:
-			var r_here: float = z * CamParams.BODY_H / vh
+			var r_here: float = z * CamParams.BODY_H / vh_s
 			var tier_k: float = 1.0 - CamParams.REF_TIER * (maxf(float(A.tier), float(B.tier)) - 1.0)
 			var r_to: float = CamParams.CLOSE_R * m_close() * tier_k
 			if r_to > r_here:
@@ -3303,7 +3306,7 @@ func _many_pane_tick(S: SimState, i: int) -> void:
 	var f = S.fighters[i]
 	var half: float = lerpf(1.0, 0.5, smoothstep(0.0, 1.0, sep))
 	var vw_pane: float = vw * half
-	var z_base: float = CamParams.R_PANE * _m() * vh / CamParams.BODY_H
+	var z_base: float = CamParams.R_PANE * _m() * vh_s / CamParams.BODY_H
 	var ps: int = clampi(_many_partner, 1, n - 1)
 	var lo: float = 0.0
 	var hi: float = 0.0
@@ -3420,7 +3423,7 @@ func _own_zoom_target(S: SimState, i: int) -> float:
 						r = CamParams.INTRO_FACE_R * m
 					_:
 						var zf: float = CamParams.INTRO_LAND_FIT * vw / (2.0 * maxf(_in_crater_r, 60.0))
-						r = clampf(zf * CamParams.BODY_H / vh, CamParams.INTRO_R_LAND_MIN, CamParams.INTRO_R_LAND_MAX) * m
+						r = clampf(zf * CamParams.BODY_H / vh_s, CamParams.INTRO_R_LAND_MIN, CamParams.INTRO_R_LAND_MAX) * m
 			"wreck":
 				var wp: float = 1.0 if reduced_motion else clampf(solo_t / CamParams.WRECK_T, 0.0, 1.0)
 				r = lerpf(CamParams.R_WRECK_0, CamParams.R_WRECK, smoothstep(0.0, 1.0, wp)) * m
@@ -3428,12 +3431,12 @@ func _own_zoom_target(S: SimState, i: int) -> float:
 	if _rd_on(i) and not (solo_kind != "" and solo_kind != "across" and solo_slot == i):
 		r = maxf(r, CamParams.R_READ * m)
 		alt_f = 1.0
-	var z: float = r * vh / CamParams.BODY_H * tier_f * alt_f
+	var z: float = r * vh_s / CamParams.BODY_H * tier_f * alt_f
 	z *= _push_mult(i) * _hit_mult(i) * _arr_mult(i) * _turn_mult()
 	if f.state != "launched" and chase_slot != i and not (solo_kind != "" and solo_kind != "across" and solo_slot == i):
-		var zfl: float = (CamParams.READ_FAST if readable else CamParams.R_FLOOR) * vh / CamParams.BODY_H
+		var zfl: float = (CamParams.READ_FAST if readable else CamParams.R_FLOOR) * vh_s / CamParams.BODY_H
 		if i == _ac_won and float(_vsm[i]) > CamParams.ACROSS_WIDE_SPEED:
-			zfl = CamParams.ACROSS_WIDE_R * vh / CamParams.BODY_H   # a finished fight's winner flying across the world: wide while he's really flying, as a flat send's
+			zfl = CamParams.ACROSS_WIDE_R * vh_s / CamParams.BODY_H   # a finished fight's winner flying across the world: wide while he's really flying, as a flat send's
 		if many_framing and S.fighters.size() > 2:
 			zfl = maxf(zfl, CamParams.MANY_PIX_FLOOR / CamParams.BODY_H)   # a pane's pixel floor in a many-body match (a share of a phone's height is 12 px)
 		var gv: float = _scroll_gov(maxf(maxf(float(_vsm[i]), _gov_armed()), _body_speed(f)), z * pz)
@@ -3444,7 +3447,7 @@ func _own_zoom_target(S: SimState, i: int) -> float:
 		# 0.06 of the width a tick, and a cliff face against sunlit sand swept 23,000 pixels twice in 14 ticks at ai seed
 		# 4 (Tools: 3 flashes, the pair 6 and 5% over the area threshold). The same governor as any pursuit (the scenery no
 		# faster than SCROLL_MAX of the width a tick), with a floor of his size: LAUNCH_FLOOR of the height.
-		var zl: float = (CamParams.READ_FAST if readable else CamParams.LAUNCH_FLOOR) * vh / CamParams.BODY_H
+		var zl: float = (CamParams.READ_FAST if readable else CamParams.LAUNCH_FLOOR) * vh_s / CamParams.BODY_H
 		var gvl: float = _scroll_gov(maxf(float(_vsm[i]), _body_speed(f)), z * pz)
 		_gov_bind[i] = gvl < 0.999
 		z = maxf(z * gvl, minf(z, zl))
@@ -3455,7 +3458,7 @@ func _own_zoom_target(S: SimState, i: int) -> float:
 		z *= 1.0 + CamParams.LAND_PUSH * sin(PI * clampf(_land_t / 0.3, 0.0, 1.0))
 	var zmax: float = _zcap() * (1.0 + CamParams.TIER_PUSH)
 	if solo_kind == "transform" or solo_kind == "ko" or solo_kind == "finisher" or solo_kind == "wreck" or solo_kind == "intro":
-		zmax = maxf(zmax, CamParams.R_CLOSE * m * vh / CamParams.BODY_H)   # a close-up may go past the cap
+		zmax = maxf(zmax, CamParams.R_CLOSE * m * vh_s / CamParams.BODY_H)   # a close-up may go past the cap
 	# A fighter in depth (Fighter.z, positive toward the camera) draws at s = d / (d + w) of his plane size, d = K / zoom.
 	# The zoom that gives the apparent height the plane zoom z would have is 1 / (1/z - w / K); where that cannot be
 	# reached (the back row) the cap is used, the biggest he can be.
@@ -3989,7 +3992,7 @@ func _update_cameras(S: SimState) -> void:
 		if launch_hold and not reduced_motion:
 			lh_ph = int(_lh[i])
 			var spd_l: float = sqrt(vxm * vxm + vym * vym)
-			var z_fl: float = CamParams.LAUNCH_FLOOR * vh / CamParams.BODY_H
+			var z_fl: float = CamParams.LAUNCH_FLOOR * vh_s / CamParams.BODY_H
 			# A launch through buildings is the spectacle: a stage's, with the dolly on, and the rule leaves it for the chain and
 			# 2.5 s after. With the dolly off there is no stage, and a launch is judged by its speed alone (the clip's victim at
 			# 32,000 units a second crosses a city of buildings: the follow at 0.06 to 0.09 of the width a tick was the failure).
