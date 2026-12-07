@@ -89,7 +89,7 @@ static func takes(S: SimState, A, kind: String) -> bool:
 		DirBrawl._ev(S, A, "press_ack", "chase", DirBrawl._cell(kind)).n = S.tick
 		return true
 	var D = SimRoster.opp(S, A)
-	if (A.input.stanceMask & DirZip.LT) == 0 or D.state != "launched" or D.launchBy != A or D.launchSpecial:
+	if (A.input.stanceMask & DirZip.LT) == 0 or D.state != "launched" or D.launchBy != A or D.launchSpecial or DirChaseTap.bJourney(A, D):
 		return false
 	if A.state != "free" or A.stunTicks > 0 or S.dirS.ex != null or S.game.ko != null:
 		return false
@@ -126,7 +126,7 @@ static func startQueued(S: SimState, A, D, k: int) -> void:
 	if k == 3:
 		_spikePress(S, A)
 		return
-	if chasing(A) or D.state != "launched" or D.launchBy != A or D.launchSpecial:
+	if chasing(A) or D.state != "launched" or D.launchBy != A or D.launchSpecial or DirChaseTap.bJourney(A, D):
 		return
 	var heavy: bool = k == 2
 	if A.ki < _price(heavy):
@@ -316,6 +316,8 @@ static func _catch(S: SimState, A, D) -> void:
 		DirSwing.atSend(S, A, D, r.best)
 		DirBrawl.markKind(S, D, lkind)
 		DirRally.onLink(S, A, D, kind, r.best)   # 23d 6: a rally's link
+		if _g(A, CH_W) == 3:
+			DirChaseTap.ended(A)   # B at a catch is the chain's full stop: no chase takes this journey (Game Design, 2026-12-07)
 		if DirChaseTap.on() and A.ai == null:
 			DirChaseTap.caught(S, A, D)   # (he's on a new launch number now)
 			DirChaseTap.hang(S, A, D, kind == "spike")

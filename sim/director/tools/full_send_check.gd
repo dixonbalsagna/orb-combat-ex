@@ -18,7 +18,16 @@ var failed: int = 0
 const PLANET: Dictionary = {"planet": 7}   # the default world's planet, named (the rows above pin the arena)
 
 
+## World's clear opening (planet.json touchClear, on from window 8) moves where a planet's fight starts, so the planet row's place moves with it
+## (on the new opening its slam lands where no crater is dug). It runs on the old opening, as parity's rows do: touchClear 0, and the planets
+## made so far forgotten. This process only (window 8, 2026-12-07).
+func _oldOpening() -> void:
+	WorldPlanet.cfg()["touchClear"] = 0.0
+	WorldPlanet.forget()
+
+
 func _init() -> void:
+	_oldOpening()   # (the planet row's place was measured on the old opening)
 	WorldPin.arena()   # the rows were written for the hand-made arena (GW1b moved the default world to the planet)
 	DirStick.setForce(1)
 	DirBeamMove.setStrikeForce(0)

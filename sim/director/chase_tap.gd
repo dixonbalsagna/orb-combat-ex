@@ -19,7 +19,7 @@ const T_LAND: int = 4   # the live tick the body's flight was last forecast to e
 const T_READ: int = 5   # the live tick of that forecast, plus 1
 const T_HOLD: int = 6   # a press waiting for his first free tick: 1 X, 2 Y, 3 B, plus 4 x (its live tick + 1)
 const T_PAID: int = 7   # what this chase has cost him, x 16
-const T_KNOCK: int = 8  # 1 when his last launch was a knock-back
+const T_KNOCK: int = 8  # 1 when his last launch was a knock-back; 2 when it was a chase's B, the chain's full stop (Game Design, 2026-12-07)
 const T_RISE: int = 9   # on the chaser: the live tick his blow reached the landing, plus 1, while it waits for him to get up
 const T_RISEW: int = 10 # ... and its blow: 1 the strike, 2 the heavy; plus 4 while he rushes to him, and T_RISE is then its arrival, plus 1
 const T_HK: int = 11    # on the body sent: his hang's pace, x 4096 (0: none)
@@ -79,9 +79,22 @@ static func sent(S: SimState, att, plan: Dictionary) -> void:
 ## The one he sent, in the air, that a tap can go after; null if none.
 static func _target(S: SimState, A):
 	var D = DirBrawl.rivalOf(S, A)
-	if D.state != "launched" or D.launchBy != A or D.launchSpecial or _g(A, T_KNOCK) == 1:
-		return null
+	if D.state != "launched" or D.launchBy != A or D.launchSpecial or _g(A, T_KNOCK) != 0:
+		return null   # (a knock-back isn't a send; a B send's journey is the defender's until he's down: Game Design, 2026-12-07)
 	return D
+
+
+## A chase's catch whose blow was B (DirChase._catch, after its send): the chain's full stop. The body it sent can't be caught again, by a fresh
+## press or a held one, while it's on that journey, flying or skidding, until it's down (Game Design's rulings-2026-12-07: B at a catch ends the
+## chain, and the end of a send gives the defender the controller back). His next send clears it (sent).
+static func ended(A) -> void:
+	if on():
+		_s(A, T_KNOCK, 2)
+
+
+## True while D is on a journey A's chase ended with B (ended): no chase of A's may take him until he's down.
+static func bJourney(A, D) -> bool:
+	return on() and D.state == "launched" and D.launchBy == A and _g(A, T_KNOCK) == 2
 
 
 ## X, Y or B, as this chase reads it; 0 for anything else. B is a bare B: with the energy family or RT held it's still what it was.
@@ -355,9 +368,10 @@ static func hang(S: SimState, A, D, spike: bool) -> void:
 	var phys: float = float(land.get("t", 99.0)) * DirData.TICKS_PER_SEC
 	if phys >= float(n):
 		return
-	var pace: float = maxf(phys, 1.0) / float(n + 3)   # (3 to spare: a smaller step lands a hair sooner)
+	var pace: float = maxf(phys, 1.0) / float(n + 5)   # (5 to spare: a smaller step lands a hair sooner, and on a slope sooner still: 4 ticks short of n + 3 on the
+	# default opening's ground, Camera's split of chase_tap_check, 2026-12-07)
 	var least: float = float(cfg().get("hangMinPace", 0.0))
-	var ticks: int = n + 3
+	var ticks: int = n + 5
 	if least > 0.0 and pace < least:
 		pace = least   # Tools' film: no slower than this, so a short send hangs less than minAirTicks
 		ticks = int(ceil(maxf(phys, 1.0) / pace)) + 1
