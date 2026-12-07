@@ -108,6 +108,8 @@ static func rows() -> Array:
 				continue
 			if key == "reduce_flashing" and UiData.rf_locked():
 				continue   # locked on (Legal's addendum 10): the toggle is not offered
+			if key == "beam_detail" and not UiData.beam_trial():
+				continue   # Simple changes only the trial's beams: without the trial the row would do nothing and read as broken
 			var kind: String = TOGGLE if o["default"] is bool else (SLIDER if o.has("min") else CHOICE)
 			var need2: String = str(needs.get(key, ""))
 			var help: String = str(o.get("help", ""))

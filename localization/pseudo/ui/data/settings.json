@@ -117,6 +117,7 @@
       "items": [
         "window_mode",
         "vfx_quality",
+        "beam_detail",
         "hud_sides",
         "you_marker",
         "info_flashes",
@@ -377,6 +378,10 @@
       "high": "[Ĥíĝĥ]",
       "medium": "[Méďíüm]",
       "low": "[Ĺöŵ]"
+    },
+    "beam_detail": {
+      "full": "[Füĺĺ]",
+      "light": "[Šímpĺé]"
     },
     "control_hints": {
       "auto": "[Åüţö]",

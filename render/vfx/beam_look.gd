@@ -21,7 +21,7 @@ const DEFAULTS: Dictionary = {
 		"reference": {"width_k": 0.8, "core": 0.42, "hue_shift": 12.0, "hz": 0.5, "wavelength": 160.0, "flow": 40.0, "turb": 0.04, "heel": 0.1, "seed": 5.3, "wob_k": 0.2, "fil": 0.2, "soft_k": 1.0},
 		"empress": {"core": 0.4},
 	},
-	"edge": {"rim_units": 14.0, "fill": 0.62, "sheath_k": 1.2, "depth_cap": 100.0, "overhang": 24.0, "round": 0.6, "ease_ticks": 4.0, "tier_lighten": 0.03, "pat_k_u": 1.6, "under_core": 0.75, "under_body": 0.97},
+	"edge": {"rim_units": 14.0, "fill": 0.62, "sheath_k": 1.2, "depth_cap": 100.0, "overhang": 24.0, "round": 0.6, "ease_ticks": 4.0, "tier_lighten": 0.03, "pat_k_u": 1.6, "under_core": 0.75, "under_body": 0.97, "wide_quality_cap": 1.0, "glow_hollow": 1.0},
 	"carry": {"burst_k": 2.4, "burst_min_bh": 1.5, "ring_k": 1.7},
 	"layers": [
 		{"k": 1.8, "px": 2.0, "alpha": 0.12, "soft": 1.0, "len_k": 0.3, "turb_k": 1.6, "lum_amp": 0.16, "sat": 2.2, "val": 0.7, "lighten": 0.0, "flow_k": 0.8, "wob": 0.22, "pat_w": 0.0},
@@ -36,6 +36,9 @@ static var _data: Dictionary = {}
 static var _loaded: bool = false
 ## The hub's quality (VfxLook.Q_LOW to Q_HIGH), set by it: what a wide beam of the trial leaves out below high.
 static var quality: int = 2
+## The player's "Beam detail": false is Full (today's look, the default), true is Light, a wide beam of the trial drawn cheaper (`edge.wide_quality_cap`, `edge.glow_hollow`, and the crystal's flat tint where its cells are
+## left out). Set by the hub (`beam_light`) every step; only uniforms differ, so flipping it builds and compiles no shader.
+static var light: bool = false
 
 
 static func warm() -> void:
@@ -262,12 +265,18 @@ static func set_layer(m: ShaderMaterial, f, lane: Color, i: int, k: float, calm:
 		skip = clampf(core_th / (half * 2.0), 0.0, 1.0) * edge("under_core")
 	elif by_edge and i == 0:
 		skip = half / half_u * edge("under_body")
-	var q: int = quality if by_edge else 2
+	var q: int = (mini(quality, int(edge("wide_quality_cap"))) if light else quality) if by_edge else 2      # Light: a wide beam's detail stops at medium's (at high it cost twice the budget, Performance 2026-12-02)
 	m.set_shader_parameter("skip_in", skip)
 	m.set_shader_parameter("use_fil", 1.0 if q >= 2 else 0.0)
 	m.set_shader_parameter("use_enoise", 1.0 if q >= 2 or (q == 1 and i != 0) else 0.0)
 	m.set_shader_parameter("use_cells", 1.0 if q >= 2 or (q == 1 and i == 2) else 0.0)
 	m.set_shader_parameter("gone", 1.0 if q <= 0 and i == 0 else 0.0)
+	var hollow: bool = light and by_edge and i == 0 and edge("glow_hollow") > 0.5      # Light: the sheath is drawn only past the body
+	m.set_shader_parameter("hollow", 1.0 if hollow else 0.0)
+	# the body under it: its radius against this layer's, and its ends' rounding (thickness(.., 1, ..) is half * 2; its round_u below is that half * edge.round)
+	m.set_shader_parameter("under_r", half / (thickness(f, 0.0, 0, 1.0, short, -1.0, half) * 0.5) if hollow else 1.0)
+	m.set_shader_parameter("under_round", thickness(f, 0.0, 1, 1.0, short, -1.0, half) * 0.5 * edge("round") if hollow else 0.0)
+	m.set_shader_parameter("plain_facets", 1.0 if light and by_edge else 0.0)      # Light: the crystal with its cells left out takes its tints' mix, not the ripple's stripes
 	# a carry-on goes on from this beam's front end: square, so the two read as one (carry_view.gd sets its own prisms' ends after this)
 	m.set_shader_parameter("flat_head", 1.0 if by_edge and VfxBeamCarry.is_joined(f) else 0.0)
 	m.set_shader_parameter("flat_tail", 0.0)

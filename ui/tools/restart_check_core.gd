@@ -11,7 +11,7 @@ extends Node
 const EXPECT := "user://restart_check_expect.json"
 const WAIT_MS := 180000   # the longest it waits for the game to be ready
 ## Each setting and which way the first run steps it from its default.
-const STEPS := [["camera_zoom", "left"], ["camera_shake", "right"], ["camera_launch_follow", "right"], ["camera_panels", "right"], ["split_solo", "accept"], ["vfx_quality", "left"],
+const STEPS := [["camera_zoom", "left"], ["camera_shake", "right"], ["camera_launch_follow", "right"], ["camera_panels", "right"], ["split_solo", "accept"], ["vfx_quality", "left"], ["beam_detail", "right"],
 	["join_prompt", "accept"], ["volume_master", "left"], ["volume_effects", "left"], ["volume_voice", "left"], ["mono_audio", "accept"], ["colour_vision", "right"], ["text_size", "right"],
 	["window_mode", "right"], ["reduced_motion", "accept"], ["edge_captions", "accept"], ["control_hints", "right"], ["pad_preset", "right"], ["haptics", "accept"]]
 
@@ -27,6 +27,7 @@ var use_current_scene := false
 
 func _ready() -> void:
 	root = get_tree().root
+	UiData.beam_trial_override = true   # the check changes every setting the screen can offer, and Beam detail is listed only with the beam trial on
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--phase="):
 			phase = a.substr(8)

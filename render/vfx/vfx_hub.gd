@@ -40,6 +40,7 @@ class Hole:
 var enabled: bool = true
 var quality: int = VfxLook.Q_HIGH
 var max_quality: int = VfxLook.Q_HIGH
+var beam_light: bool = false        # the player's "Beam detail" (Settings): false Full, today's look; true Light, a wide beam of the trial drawn cheaper (VfxBeamLook.light; docs/vfx/beam-look.md). Presentation only
 var auto_quality: bool = true       # step down when frames run slow, and back up when they recover (presentation only)
 var force_reduced: bool = false     # tools: reduced motion whatever the player's option says
 var reduced_motion: bool = false:   # the player's option (main sets it every frame); force_reduced wins
@@ -279,6 +280,12 @@ func consume(S: SimState, events: Array) -> void:
 	stat_consume_max = maxi(stat_consume_max, dt_us)
 
 
+## The Settings screen's Beam detail (UI's row `beam_detail`, which the host passes here): "light" draws a wide beam of the trial cheaper, anything else is Full, today's look. Drawing only; flipping it
+## builds no shader (docs/vfx/beam-look.md).
+func set_beam_detail(mode: String) -> void:
+	beam_light = mode == "light"
+
+
 ## An other fight's hub feeds the screen's register (RL-249 (1)): it holds the main hub's object in place of one of its own and asks it on channel `ch`. Called once, after reset, by stage_feed.gd.
 func adopt_register(reg: VfxFlashRegistry, ch: int) -> void:
 	flashes = reg
@@ -403,6 +410,7 @@ func _consume(S: SimState, events: Array) -> void:
 			if e.type == "damage" and (e.kind == "heavy" or e.kind == "medium") and e.number:
 				_speed_heavy(S, e)
 	VfxBeamLook.quality = quality
+	VfxBeamLook.light = beam_light
 	debris.now = fx_now(S)
 	earth.entrance_now = false
 	earth.biomefx = biomefx if biomefx_enabled else null

@@ -1233,6 +1233,10 @@ func _on_option_changed(key: String, value) -> void:
 		host.vfx.auto_quality = str(value) == "auto"
 		if str(value) != "auto":
 			host.vfx.quality = {"low": VfxLook.Q_LOW, "medium": VfxLook.Q_MED, "high": VfxLook.Q_HIGH}.get(str(value), VfxLook.Q_HIGH)
+	elif key == "beam_detail":
+		# UI's Settings row Beam detail (docs/ui/beam-detail.md): "full" (today's look) or "light" (the wide beam without the faint rings). VFX's switch takes the word; where VFX has none yet this does nothing.
+		if host.vfx != null and host.vfx.has_method("set_beam_detail"):
+			host.vfx.set_beam_detail(str(value))
 	elif key == "pad_preset":
 		host.hub.set_pad_preset(str(value), 0)
 	elif key == "pad_preset_p2":

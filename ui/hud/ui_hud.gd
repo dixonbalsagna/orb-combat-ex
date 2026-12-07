@@ -86,6 +86,7 @@ var opts: Dictionary = {
 	"touch_ui": false,         # touch is the last input device (the host sets it; on by default on a phone): a stance ring, a pause button, 48 dp targets
 	"window_mode": "fullscreen",   # the desktop game's window: "fullscreen" (the default) or "windowed"; the host applies it (render/core/main.gd _apply_display); no row on the web
 	"vfx_quality": "auto",     # auto, high, medium or low; VFX reads it (docs/vfx/plan.md), the HUD only carries it
+	"beam_detail": "full",     # full (today's look) or light (the wide beam without the faint rings); the host passes it to VFX (docs/ui/beam-detail.md)
 	"force_redraw": false,     # bench only: redraw every layer every frame, to measure what the caching saves
 }
 var insets := Vector4.ZERO     # left, top, right, bottom safe-area insets from the host (phone notches)

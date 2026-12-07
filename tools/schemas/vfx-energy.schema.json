@@ -130,7 +130,9 @@
         "tier_lighten": {"type": "number", "minimum": 0, "maximum": 0.03},
         "pat_k_u": {"type": "number", "minimum": 0, "maximum": 4},
         "under_core": {"type": "number", "minimum": 0, "maximum": 0.8},
-        "under_body": {"type": "number", "minimum": 0, "maximum": 1}
+        "under_body": {"type": "number", "minimum": 0, "maximum": 1},
+        "wide_quality_cap": {"type": "integer", "minimum": 0, "maximum": 2},
+        "glow_hollow": {"type": "integer", "minimum": 0, "maximum": 1}
       },
       "additionalProperties": false,
       "patternProperties": {"^_": true}

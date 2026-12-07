@@ -2,4 +2,5 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_front;
 
+#define SHEATH
 #include "res://render/vfx/shaders/beam_core.gdshaderinc"

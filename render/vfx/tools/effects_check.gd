@@ -228,6 +228,7 @@ func _run() -> void:
 	_beam_along()
 	_beam_width()
 	_beam_cost()
+	_beam_detail()
 	_beam_carry()
 	_meteor()
 	_flight_lines()
@@ -9033,6 +9034,8 @@ func _beam_cost() -> void:
 	var lane := Color("#8fd6ff")
 	var half: float = VfxBeamWidth.stage_edge(6)
 	var was: int = VfxBeamLook.quality
+	var was_light: bool = VfxBeamLook.light
+	VfxBeamLook.light = false      # Full, today's look: these rows are as they were
 	var get_p := func(m: ShaderMaterial, n: String) -> float:
 		return float(m.get_shader_parameter(n))
 	var make := func(q: int, h: float) -> Array:
@@ -9063,6 +9066,84 @@ func _beam_cost() -> void:
 		same = same and get_p.call(old[j], "skip_in") == 0.0 and get_p.call(old[j], "use_fil") == 1.0 and get_p.call(old[j], "use_enoise") == 1.0 and get_p.call(old[j], "use_cells") == 1.0 and get_p.call(old[j], "gone") == 0.0
 	_check(same, "a beam that is not the trial's leaves nothing out, at any quality")
 	VfxBeamLook.quality = was
+	VfxBeamLook.light = was_light
+
+
+func _beam_detail() -> void:
+	print("beam detail: Full is today's look, Light is the cheaper wide beam")
+	var P := {"id": "PROTAGONIST"}
+	var lane := Color("#8fd6ff")
+	var half: float = VfxBeamWidth.stage_edge(6)
+	var was: int = VfxBeamLook.quality
+	var was_light: bool = VfxBeamLook.light
+	var get_p := func(m: ShaderMaterial, n: String) -> float:
+		return float(m.get_shader_parameter(n))
+	var make := func(light: bool, q: int, h: float) -> Array:
+		VfxBeamLook.light = light
+		VfxBeamLook.quality = q
+		var out: Array = []
+		for j in range(3):
+			var m := VfxBeamLook.new_material(j)
+			VfxBeamLook.set_layer(m, P, lane, j, 1.0, true, 3.0, 4000.0, true, 0.0, false, h)
+			out.append(m)
+		return out
+	var full_ok: bool = true
+	for q in range(3):
+		var f: Array = make.call(false, q, half)
+		for j in range(3):
+			full_ok = full_ok and get_p.call(f[j], "hollow") == 0.0 and get_p.call(f[j], "plain_facets") == 0.0 and get_p.call(f[j], "under_round") == 0.0 and get_p.call(f[j], "under_r") == 1.0
+	_check(full_ok, "Full (the default) draws a wide beam as it always was: no hollow sheath and no flat crystal tint at any quality")
+	var full_hi: Array = make.call(false, 2, half)
+	_check(get_p.call(full_hi[1], "use_fil") == 1.0 and get_p.call(full_hi[1], "use_cells") == 1.0 and get_p.call(full_hi[0], "use_enoise") == 1.0, "Full at high keeps the rings or facets, the filaments and the sheath's edge noise")
+	var hi: Array = make.call(true, 2, half)
+	var med: Array = make.call(true, 1, half)
+	var capped: bool = true
+	for j in range(3):
+		for n in ["use_fil", "use_enoise", "use_cells", "gone", "hollow"]:
+			capped = capped and get_p.call(hi[j], n) == get_p.call(med[j], n)
+	_check(capped, "Light: a wide beam at high quality is drawn with medium's detail (edge.wide_quality_cap)")
+	_check(get_p.call(hi[0], "hollow") == 1.0 and get_p.call(hi[1], "hollow") == 0.0 and get_p.call(hi[2], "hollow") == 0.0, "Light: the sheath alone is hollow: nothing of it is filled under the body")
+	_check(absf(get_p.call(hi[0], "under_round") - get_p.call(hi[1], "round_u")) < 0.01 and get_p.call(hi[0], "under_round") < get_p.call(hi[0], "round_u"), "Light: it is cut by the body's own rounded ends (%.0f), not its own larger ones (%.0f)" % [get_p.call(hi[0], "under_round"), get_p.call(hi[0], "round_u")])
+	_check(absf(get_p.call(hi[0], "under_r") * VfxBeamLook.thickness(P, 0.0, 0, 1.0, false, -1.0, half) * 0.5 - half) < 0.01, "Light: and by the body's radius")
+	_check(get_p.call(hi[1], "plain_facets") == 1.0, "Light: a crystal whose cells are left out takes its tints' mix")
+	var low: Array = make.call(true, 0, half)
+	_check(get_p.call(low[0], "gone") == 1.0 and get_p.call(low[2], "use_cells") == 0.0 and get_p.call(low[1], "gone") == 0.0 and get_p.call(low[1], "rim") > 0.0, "Light at low: the sheath fills nothing and the cells go; the body, its rim and the pattern's edge shape stay")
+	var old: Array = make.call(true, 2, -1.0)
+	var same: bool = true
+	for j in range(3):
+		same = same and get_p.call(old[j], "hollow") == 0.0 and get_p.call(old[j], "plain_facets") == 0.0 and get_p.call(old[j], "skip_in") == 0.0 and get_p.call(old[j], "use_fil") == 1.0 and get_p.call(old[j], "use_enoise") == 1.0 and get_p.call(old[j], "use_cells") == 1.0 and get_p.call(old[j], "gone") == 0.0
+	_check(same, "Light leaves a beam that is not the trial's as it was, at any quality")
+	# a flip builds nothing: both settings draw with the same three shaders, and only uniforms differ, so nothing compiles the first time it is switched in a match
+	var same_shader: bool = true
+	for j in range(3):
+		same_shader = same_shader and full_hi[j].shader == hi[j].shader
+	_check(same_shader, "Full and Light draw with the same shaders: a switch in a match compiles nothing")
+	var glow: String = FileAccess.get_file_as_string("res://render/vfx/shaders/beam_glow.gdshader")
+	var body: String = FileAccess.get_file_as_string("res://render/vfx/shaders/beam.gdshader")
+	var inc: String = FileAccess.get_file_as_string("res://render/vfx/shaders/beam_core.gdshaderinc")
+	_check(glow.contains("#define SHEATH") and not body.contains("#define SHEATH") and inc.contains("#ifdef SHEATH") and not inc.contains("#ifdef LIGHT") and not glow.contains("#ifdef LIGHT"), "the glow's cut is compiled into the sheath's shader alone, and Full and Light are not two programs")
+	_check(inc.contains("pat > 1.5 && plain_facets > 0.5 && (covered || use_cells < 0.5)"), "the crystal's flat tint is Light's alone (plain_facets)")
+	# the hub carries the setting to the look every step, and a flip back is as it was
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4)
+	var h := VfxHub.new()
+	h.reset(S, 4)
+	var tk := SimState.FxEvent.new()
+	tk.type = "tick"
+	tk.dt = SimConst.DT
+	tk.frozen = false
+	_check(not h.beam_light, "the hub starts on Full")
+	h.set_beam_detail("light")
+	h.consume(S, [tk])
+	var on: bool = VfxBeamLook.light
+	h.set_beam_detail("full")
+	h.consume(S, [tk])
+	var off: bool = not VfxBeamLook.light
+	h.set_beam_detail("ultra")
+	_check(on and off and not h.beam_light, "the hub's set_beam_detail(\"light\") draws Light, (\"full\") draws Full again, and a word it does not know is Full")
+	SimCore.dispose(S)
+	VfxBeamLook.quality = was
+	VfxBeamLook.light = was_light
 
 
 func _beam_carry() -> void:

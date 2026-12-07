@@ -56,6 +56,10 @@ uniform float use_fil = 1.0;      // 0: no filaments
 uniform float use_enoise = 1.0;   // 0: no turbulence on the soft edge
 uniform float use_cells = 1.0;    // 0: the pattern keeps its edge shape and loses the cells inside
 uniform float gone = 0.0;         // 1: the layer fills no pixel (the sheath at low quality)
+uniform float hollow = 0.0;       // 1 (Light): the layer fills nothing inside skip_in where the body covers it (a wide beam's glow, drawn only past the body: filling under it cost more than it showed)
+uniform float under_r = 1.0;      // a hollow layer: the body's radius as a share of this layer's
+uniform float under_round = 0.0;  // ... and the radius the body's two ends are rounded by (the body's round_u)
+uniform float plain_facets = 0.0; // 1 (Light): the crystal with its cells left out takes its two tints' mix
 // A beam and its carry-on (beam_carry.gd) are two prisms drawn as one beam: the ends where they meet are square, and the carry-on's pattern starts where the beam's stops.
 uniform float flat_head = 0.0;    // the head end is not rounded
 uniform float flat_tail = 0.0;    // the tail end is not rounded
@@ -200,6 +204,20 @@ void vertex() {
 void fragment() {
 	float facing = abs(dot(normalize(NORMAL), ortho > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(VIEW)));
 	float lat_x = min(abs(v_lat), 1.0);
+#ifdef SHEATH
+	// compiled into the glow's shader alone: the body and the core would carry this code and its discard for nothing. Both Full and Light run this one program; `hollow` is a uniform
+	if (hollow > 0.5 && by_lat > 0.5 && lat_x < skip_in) {
+		// only where the body is really there: its ends are rounded by a smaller radius than this layer's, so past them the glow stays (Rendering, 2026-12-02)
+		float lb = min(lat_x / max(under_r, 0.001), 1.0);
+		float in_end = min(under_round, len * 0.2) * (1.0 - sqrt(max(1.0 - lb * lb, 0.0))) + 6.0;      // + 6: the body's end is soft over that much
+		float at = v_along * len;
+		bool past_tail = at > in_end || flat_tail > 0.5;
+		bool past_head = len - at > in_end || press.w * 1.6 >= 1.0 || flat_head > 0.5;      // a pressed head is cut flat: the body goes to the end
+		if (past_tail && past_head) {
+			discard;      // not worked out and not blended
+		}
+	}
+#endif
 	if (by_lat > 0.5) {
 		facing = sqrt(1.0 - lat_x * lat_x);
 	}
@@ -254,6 +272,9 @@ void fragment() {
 	float wl = 1.0 + wv0.w * wbump(from_tail, wv0) + wv1.w * wbump(from_tail, wv1);
 	// the pattern is told apart by HUE, not brightness: the two tints have the same luminance, so a ring of the boil takes the second tint and a facet of the crystal takes its own flat mix of the two,
 	// a mosaic of two close hues with no step in luminance at all (Legal fx03); the only brightness the pattern moves is `pat_k`, 6% at most
+	if (pat > 1.5 && plain_facets > 0.5 && (covered || use_cells < 0.5)) {
+		col = mix(tint_a.rgb, tint_b.rgb, 0.5);      // Light: the crystal with no cells: what its mosaic averages to (the ripple alone stood out as even stripes)
+	}
 	if (pat > 0.5 && !covered && use_cells > 0.5) {
 		col = pat < 1.5 ? mix(col, tint_b.rgb, clamp(pat_ring * 0.9, 0.0, 1.0)) : mix(tint_a.rgb, tint_b.rgb, clamp(pat_cell * 0.9 + 0.05, 0.0, 1.0));
 	}

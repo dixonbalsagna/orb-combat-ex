@@ -110,6 +110,7 @@ func _run() -> void:
 	await _pad_tip_rules()
 	await _menu_sound_rules()
 	await _split_line_rules()
+	await _beam_detail_rules()
 	await _sound_captions_rules()
 	await _save_reason_rules()
 	await _boot_load_menu_rules()
@@ -14145,6 +14146,79 @@ func _split_line_hud() -> UiHud:
 	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
 	hud.load_saved_options()
 	return hud
+
+
+## The Settings row "Beam detail" (Full or Light), next to Effects quality (docs/ui/beam-detail.md).
+func _beam_detail_rules() -> void:
+	var od: Dictionary = UiData.options()["beam_detail"]
+	UiPrefs.path = "user://ui_prefs_test_beamdetail.json"
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	# The row is for the trial's beams, so it is listed only with the beam trial on, and is gone with it off.
+	UiData.beam_trial_override = false
+	var off_listed: bool = UiSettings.rows().any(func(r): return str(r["key"]) == "beam_detail")
+	UiData.beam_trial_override = true
+	var on_listed: bool = UiSettings.rows().any(func(r): return str(r["key"]) == "beam_detail")
+	_ok(not off_listed and on_listed, "beam detail: listed only while the beam trial is on (it changes only the trial's beams), hidden with it off (off %s, on %s)" % [str(off_listed), str(on_listed)])
+	var hud: UiHud = await _split_line_hud()
+	var items: Array = []
+	for sec in UiData.settings()["sections"]:
+		if sec["id"] == "display":
+			items = sec["items"]
+	_ok(od["default"] == "full" and od["choices"] == ["full", "light"] and od["group"] == "display" and str(od["label"]) == "Beam detail" and str(hud.opts["beam_detail"]) == "full" and items.find("beam_detail") == items.find("vfx_quality") + 1, "beam detail: Full or Light, Full by default (the pictures are as they were), the row right after Effects quality")
+	var row: Dictionary = {}
+	for r in UiSettings.rows():
+		if str(r["key"]) == "beam_detail":
+			row = r
+	_ok(not row.is_empty() and bool(row["enabled"]) and row["kind"] == UiSettings.CHOICE and UiSettings.value_word(row, hud.opts) == "Full", "beam detail: the row is listed, live, and reads Full")
+	var simple: Dictionary = hud.opts.duplicate()
+	simple["beam_detail"] = "light"
+	_ok(UiSettings.value_word(row, simple) == "Simple" and str(row["help"]).begins_with("How much detail the beams draw. Full is the usual look. Simple leaves out the faint pattern in the beam's glow, so it can run faster on a slow computer and looks a little flatter. The beam's width and its alerts stay the same."), "beam detail: the saved light reads Simple, and the help is the agreed words")
+	# By pad alone and by keys: the same steps (left, right, accept) change it, wrapping between the two values.
+	var seen := PackedStringArray()
+	hud.show_settings()
+	for act in ["right", "left", "accept", "accept"]:
+		hud._settings_focus_key("beam_detail")
+		hud.settings_action(act)
+		seen.append(str(hud.opts["beam_detail"]))
+	_ok(seen == PackedStringArray(["light", "full", "light", "full"]), "beam detail: right, left and accept change it from the Settings screen, by pad or keys (%s)" % str(seen))
+	# It is sent to the host the way every option is, so VFX hears the change and the first value at start.
+	var heard: Array = []
+	hud.option_changed.connect(func(k, v): if k == "beam_detail": heard.append(v))
+	hud.settings_set("beam_detail", "light")
+	_ok(heard == ["light"], "beam detail: the host hears the change (option_changed)")
+	hud.queue_free()
+	await process_frame
+	# Saved, and read back in a later session; a value the data does not list is Full.
+	var again: UiHud = await _split_line_hud()
+	_ok(str(again.opts["beam_detail"]) == "light", "beam detail: the choice is remembered in a later session")
+	again.queue_free()
+	await process_frame
+	UiPrefs.set_value("options", {"beam_detail": "ultra"})
+	var odd: UiHud = await _split_line_hud()
+	_ok(str(odd.opts["beam_detail"]) == "full", "beam detail: a saved value the data does not list is Full")
+	var in_restart: bool = false
+	for st in preload("res://ui/tools/restart_check_core.gd").STEPS:
+		in_restart = in_restart or str(st[0]) == "beam_detail"
+	_ok(in_restart, "beam detail: it is on restart_check's list of settings")
+	var bad := PackedStringArray()
+	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]:
+		for step in [1.0, 1.5]:
+			UiText.size_mult = step
+			var lay := UiLayout.new()
+			lay.compute(sz, false)
+			var idx: int = UiSettings.rows().find(row)
+			var p: Dictionary = UiSettings.plan(sz, lay.s, 1.0, false, {"focus": idx, "scroll": 0.0}, odd.opts)
+			if idx < 0 or not bool(p["fits"]):
+				bad.append("%s x%s" % [str(sz), str(step)])
+	UiText.size_mult = 1.0
+	_ok(bad.is_empty(), "beam detail: the Settings screen fits with the row focused and its help below, at 1280x720, 1280x800 and 1920x1080, Normal and Larger text (%s)" % str(bad))
+	odd.queue_free()
+	await process_frame
+	UiData.beam_trial_override = null
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = "user://ui_prefs.json"
 
 
 func _split_line_rules() -> void:
