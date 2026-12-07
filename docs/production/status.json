@@ -558,22 +558,22 @@
     "A-PERF-05": {
       "status": "briefed",
       "ref": "0ef738d7b (part: the collapse spike)",
-      "note": "Part of the row: the collapse spike fix landed in window 8 (0ef738d7b); Tools had traced the step to a match change (df3e87a3, c73c0cc1). The beam-width cost and the Medium aura cost (L13) are still open, so the row stays briefed."
+      "note": "Part of the row: the collapse spike fix landed in window 8 (0ef738d7b); Tools had traced the step to a match change (df3e87a3, c73c0cc1). The beam-width cost and the Medium aura cost (L13) are still open, so the row stays briefed. Performance's collapse reading on 77c7f294e is void and still open (231957c03)."
     },
     "A-WORLD-02": {
       "status": "briefed",
-      "ref": "ffa53902 (World's proposal), c6358d02 (Game Design's ruling)",
-      "note": "A4 work started early. The planet dials are ruled (five steps, plain words, a town in reach at every step) and parked (docs/world/pending/planet-dials, docs/rendering/pending/planet-key-dials) for window 9. The setup screen and the rest of the row are not built. 7 December: window 9 is next and waits only on VFX's horde-fx re-cut (EP)."
+      "ref": "d462a819b (first slice, off on main)",
+      "note": "A4 work started early. The planet dials are ruled (five steps, plain words, a town in reach at every step). The setup screen and the rest of the row are not built. 7 December: window 9 landed the dials' first slice, switched off (d462a819b; Rendering 0bb1e3cd8)."
     },
     "A-MODES-02": {
       "status": "briefed",
-      "ref": "b3aec583 (first-size rules); Legal RL-378 to RL-380; parks for window 9",
-      "note": "A4 work started early. Game Design ruled the first size (three weak enemies, eight waves, b3aec583). Horde words drafted (1f90b69e) and Legal has passed the words, the three enemies and the captions (RL-378, RL-379, RL-380). Parked, all for window 9: the core (docs/sim/pending/horde-first-size), the director, the camera, UI (horde-ui, horde-captions), sounds, effects (horde-fx, horde-draw), poses and strikes. None of it is on main; the row stays briefed until the pieces land and a match is played. 7 December: window 9 is next and waits only on VFX's horde-fx re-cut (EP)."
+      "ref": "2b5961254 (first size, off on main)",
+      "note": "A4 work started early. Window 9 landed the horde's first size on main behind one switch, off (2b5961254 to 2c8af7532; CI green on fdc0ed4dc): three weak fighters at a time, with director, camera, UI, sounds, effects, poses and strikes, and Pile-On for two over the network (2c8af7532). Rules b3aec583; Legal RL-378 to RL-380 and RL-382. Orb has a private LAN horde build (fdc0ed4d) and has not judged it. This is the first size, not the whole mode, so the row stays briefed."
     },
     "A-AI-01": {
-      "status": "briefed",
-      "ref": "docs/director/pending/horde-director (parked, rides window 9)",
-      "note": "The horde director is parked (with horde-lunge-pace) for window 9. Not on main. 7 December: window 9 is next and waits only on VFX's horde-fx re-cut (EP)."
+      "status": "reported",
+      "ref": "6541773fa",
+      "note": "The horde's director side landed in window 9 (6541773fa, with 79cd309e9 for the lunge and step-in), switched off on main. Not yet played by Orb."
     },
     "A-ACCESS-04": {
       "status": "reported",
@@ -581,9 +581,9 @@
       "note": "CD-14 progress cell filled by Accessibility (6d2874cd): three of four parts done, the fourth waits on G8. The EP corrects the row to reported, 6 December."
     },
     "A-CONTROLS-08": {
-      "status": "briefed",
-      "ref": "Performance (tonight's quiet window)",
-      "note": "Briefed to Performance, which reads the press-to-picture latency in tonight's quiet window, with the drawn half in Orb's one-click kit (EP, 6 December)."
+      "status": "reported",
+      "ref": "231957c03",
+      "note": "Performance read it in the quiet window on 77c7f294e (docs/perf/quiet-window-2026-12-07.md): press to the game's first answer is under 50 ms, drawing not included. The drawn half is in Orb's one-click kit, which is waiting."
     }
   },
   "added": [
@@ -623,7 +623,7 @@
       "owner": "rendering-techart",
       "what": "Clipping (Rendering, with Animation): fighters' feet meet the drawn ground, and no fighter sinks into a crater or a building.",
       "status": "reported",
-      "ref": "ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; open: feet_check --size=big --split fails (a fighter drawn sunk about 0.7 s on a big planet), Rendering fixes it after window 9",
+      "ref": "ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; open: feet_check --size=big --split fails (a fighter drawn sunk about 0.7 s on a big planet), Rendering fixes it now that window 9 is in",
       "source": "Orb, 2026-11-13 night (ideas-log ID-22)",
       "note": "Reported (EP status 5, Sat 14 Nov 05:50)."
     },
@@ -810,7 +810,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6, 7 and 8 landed since, to 77c7f294e) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
+    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 9 landed since, to fdc0ed4dc) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
     "list": [
       {
         "id": "package",
@@ -1244,6 +1244,11 @@
       "7 Dec",
       "Window 8 (golden 8759ed65): clear opening, bounce cap and launches by power tier, Medium computer-only pace, B-send chase ruling, Beam detail setting, collapse spike fix, Camera 1280x800, aura trails",
       "6d3f3f712, 4613fe5b1, 4966002fb, d0dde31a9, b4193da3e, 0ef738d7b, b38470f88, 8cad649ed, cfb501229, 77c7f294e"
+    ],
+    [
+      "7 Dec",
+      "Window 9, all switched off on main: the horde's first size, the planet dials' first slice, Pile-On over the network; CI green",
+      "2b5961254, 6541773fa, d462a819b, 2c8af7532, aba514809, fdc0ed4dc"
     ]
   ],
   "history": [

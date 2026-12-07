@@ -94,7 +94,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-CAMERA-03 | A2 | camera | S | major | landed |  | No camera test or saved record runs at the Steam Deck's 1280 by 800: every camera test fixes 1280 by 720, and… |
 | A-CONTROLS-03 | A2 | controls-feel | S | major | landed |  | A pad unplugged mid-match does not pause or show a notice: player two's fighter is handed to the computer and… |
 | A-CONTROLS-07 | A2 | controls-feel | S | major | not started |  | The Steam Deck's built-in controls have never been tried: no run on a Deck or through Steam's pad layer is on… |
-| A-CONTROLS-08 | A2 | performance-platform | S | minor | briefed |  | The press-to-picture latency record is not current: it measures the browser build with keyboard presses on 22… |
+| A-CONTROLS-08 | A2 | performance-platform | S | minor | reported |  | The press-to-picture latency record is not current: it measures the browser build with keyboard presses on 22… |
 | A-LEGAL-01 † | A2 | camera | XL | blocker | reported | CD-04 | (see the full table) |
 | A-LEGAL-03 | A2 | legal-ip | S | major | landed |  | The list of gates that must be green before an outside tester plays did not exist before this audit, and… |
 | A-LEGAL-05 | A2 | legal-ip | S | major | reported |  | The tester note is a draft for the owner to send, its review row is still open on two conditions, and nothing… |
@@ -153,7 +153,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-WORLD-06 | A3 | world-environment | S | major | reported |  | X-14's three times the crater width at the top tier is not met for the same blow and no check asserts any… |
 | A-WORLD-07 | A3 | world-environment | L | major | not started |  | A skid trench on the planet is cut at one fixed half width of 32 units (about one body height across) at… |
 | A-WORLD-10 | A3 | world-environment | L | major | reported |  | A body that hits a building or an outcrop still bounces back like a ping-pong ball, which Orb reported on… |
-| A-AI-01 | A4 | encounter-systems | L | blocker | briefed |  | There is no computer control for many weak enemies: henchmen are paper only, the one-versus-many director… |
+| A-AI-01 | A4 | encounter-systems | L | blocker | reported |  | There is no computer control for many weak enemies: henchmen are paper only, the one-versus-many director… |
 | A-AI-06 | A4 | encounter-systems | M | major | not started |  | The computer never throws a right-stick strike, the main attack of Orb's scheme: the only right-stick input… |
 | A-AI-08 | A4 | encounter-systems | M | major | not started |  | There is no computer ally: the only 2v2 line-up puts both computers on the enemy team, and no menu or host… |
 | A-AI-09 | A4 | encounter-systems | S | minor | not started |  | The computer's level is one value for the whole match, not one per fighter, so an ally weaker or stronger… |
@@ -323,4 +323,4 @@ From the corrective plan: none. Every item without a closing entry, or with an o
 
 **From QA's bug list** (qa/known-bugs.md; the register's row A-QA-03 says it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09, so it is not the whole bug list). Entries: KB-001 to KB-006 (the pinned prototype, open as coded, no release blocked) and GB-001 to GB-009. Not closed: GB-003 camera jolt on a knock-away (with Camera), GB-004 a design call, GB-005 mountain tumbles (with World), GB-007 rocks round a fast fighter (not reproduced), GB-009 the blaster's balance. Fixed but not re-verified in play: GB-002, GB-006. None has a register row; they are listed apart until QA's rows A-QA-03 and A-QA-07 re-read the list against the played build.
 
-**From the parked folders** (docs/*/pending, file counts read 2026-12-07): accessibility 7, animation 54, architecture 45, art 6, audio 93, camera 360, combat 165, controls 59, design 2, director 223, legal 0, marketing 1, narrative 20, net 0, perf 8, qa 10, rendering 164, sim 181, tools 237, ui 51, vfx 78, world 76 (1840 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
+**From the parked folders** (docs/*/pending, file counts read 2026-12-07): accessibility 7, animation 48, architecture 45, art 6, audio 81, camera 358, combat 165, controls 57, design 2, director 219, legal 0, marketing 1, narrative 20, net 0, perf 8, qa 14, rendering 160, sim 176, tools 231, ui 39, vfx 75, world 74 (1786 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
