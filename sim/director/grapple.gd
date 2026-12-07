@@ -165,6 +165,9 @@ static func takesA(S: SimState, f) -> bool:
 ## A outside a brawl: in the close band it starts a brawl with the catch as its first blow, as X starts one with a blow; anywhere else it's the
 ## far band's taunt, on its own ladder. False when he can't act, or it's not his to take: the empty-button cue says so.
 static func press(S: SimState, f) -> bool:
+	if on() and DirHorde.on(S):
+		DirExchange.refused(S, f, "horde_grab")   # the horde: the grab is not in the first version, said
+		return true
 	if not on() or DirBrawl.inBrawl(S, f) or S.dirS.ex != null or S.game.ko != null or DirBands.who(S) >= 0:
 		return false
 	if (f.state != "free" and f.state != "charging") or f.stunTicks > 0:

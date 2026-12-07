@@ -186,6 +186,8 @@ static func tick(S: SimState) -> void:
 		return
 	var c: Dictionary = data()
 	for f in S.fighters:
+		if S.hordeOn and f.out:
+			continue   # the horde: an away body is inert (sim/core/horde.gd): a sent place buried by its launch does not rise while parked
 		var was: int = DirInterrupt.gi(f, DirInterrupt.BURY_WAS)
 		if was == 0 and not buried(f):
 			continue   # not buried, and not on his way up: nothing to do (his record already reads 0)

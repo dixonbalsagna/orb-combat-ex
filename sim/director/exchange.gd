@@ -54,6 +54,8 @@ static func _request(S: SimState, A, kind: String) -> void:
 		return
 	if DirDriver.takes(S, A, kind):
 		return   # RB + B: the Driver gathers
+	if DirHorde.takes(S, A, kind):
+		return   # the horde: a press is a pack blow, never a request (sim/director/horde.gd)
 	if DirOutside.takes(S, A, kind):
 		return   # 2v2: a blow from outside, on an enemy of the other fight
 	var big: bool = DirBrawl.isB(A, kind)   # B with no stance held is the heavy (brawl-second-pass.md section 2)
@@ -174,6 +176,8 @@ static func install(S: SimState, ex) -> void:
 ## A zip's arrival (DirZip): the exchange its ticks in reach run in. It is made as _start makes one, with no approach,
 ## no cooldown and no template; the zip fills it (DirBrawl.beginQuiet). A zipper has no guard in reach.
 static func startZip(S: SimState, A, D, kind: String):
+	if S.hordeOn:
+		return null   # the horde: no exchange (reached only through DirZip.takes; belt and braces)
 	var ex := newEx(A, D, kind)
 	A.exT = S.T
 	D.exT = S.T
@@ -238,7 +242,7 @@ static func _queues(S: SimState) -> void:
 		if not f.act.v2:
 			continue
 		var up: int = f.input.upgrade
-		if up > 0 and DirBrawl.takes(S, f, "heavy" if up == 1 else "sig"):
+		if up > 0 and (DirHorde.takes(S, f, "heavy" if up == 1 else "sig") or DirBrawl.takes(S, f, "heavy" if up == 1 else "sig")):   # (the horde is asked first, as the brawl is)
 			continue   # in a brawl the hold's edge is a heavy press of its own
 		if up > 0 and not SimAct.upgrade(f, SimAct.HEAVY if up == 1 else SimAct.SIG) and not DirBands.upgrade(S, f, SimAct.HEAVY if up == 1 else SimAct.SIG) and not DirBlast.upgrade(S, f, SimAct.HEAVY if up == 1 else SimAct.SIG):
 			SimAct.push(f, SimAct.HEAVY if up == 1 else SimAct.SIG, f.act.mode, 0, S.tick)
@@ -259,6 +263,8 @@ static func _queues(S: SimState) -> void:
 ## Starts A's attack if the director can take it now. STARTED: an exchange began. DROPPED: the request was spent without
 ## one (no ki for a signature, the signature still recharging, lock lost). WAIT: not yet (a queued request keeps waiting).
 static func _start(S: SimState, A, kind: String) -> int:
+	if S.hordeOn:
+		return DROPPED   # the horde: in a horde match nothing starts an exchange; the request is spent (sim/director/horde.gd)
 	if S.dirS.ex != null or S.game.ko != null:
 		return WAIT
 	# An approach is on (DirBands): every request waits for its end, except the rival's signature, which ends it.
@@ -732,6 +738,7 @@ static func dirUpdate(S: SimState, dt: float) -> void:
 	DirSwing.tick(S, dt)   # the choreographer's swing (docs/world/ring-any-angle/encounter.md)
 	DirStick.tick(S, dt)   # the right stick's strike (docs/design/right-hand-attacks-rulings.md section 2)
 	DirOutside.tick(S, dt)   # 2v2: a blow from outside lands on an opening, waits or whiffs
+	DirHorde.tick(S, dt)   # the horde: the run, the waves, the refills, the pack (sim/director/horde.gd)
 
 
 static func _update(S: SimState, dt: float) -> void:
@@ -743,7 +750,7 @@ static func _update(S: SimState, dt: float) -> void:
 	if SimCross.on(S):   # 2v2: one cap for both fights, on the stage's clock (Simulation's cross.json timeCapAt, S.stage.clock)
 		cap = SimCross.timeCap()
 		now = S.stage.clock
-	if cap > 0.0 and not S.game.timeCap and now >= cap:
+	if cap > 0.0 and not S.game.timeCap and now >= cap and not S.hordeOn:   # (the horde: the run has its own backstop, horde.json cap)
 		S.game.timeCap = true
 		SimPause.request(S, SimPause.TIMECAP, -1)   # Q10 (granted): the planet giving way always pauses, outside the bank
 		SimEvents.feed(S, "TIME CAP", "every decisive win on the brink is a finisher")
@@ -905,6 +912,8 @@ static func decisiveShot(S: SimState, W, L, n: int, brink0: bool, why: String = 
 ## The finisher after a decisive shot: there is no exchange to take over, so one starts here, the shooter its
 ## attacker. He closes in as any finisher's winner does. It needs the shooter free; otherwise the rival stays open.
 static func _shotFinisher(S: SimState, W, L) -> void:
+	if S.hordeOn:
+		return   # the horde: no exchange
 	if S.dirS.ex != null or (W.state != "free" and W.state != "charging") or W.stunTicks > 0:
 		return
 	DirBands.endTaunt(S, W, false, "cut")
@@ -996,6 +1005,8 @@ static func _transforms(S: SimState) -> void:
 ## the burst pushes a rival in reach back. It draws nothing and starts nothing; it only sets the rival's velocity.
 static func formBreak(S: SimState, f) -> void:
 	var o = SimRoster.opp(S, f)
+	if S.hordeOn and o.out:
+		return   # the horde: an away body is inert (sim/core/horde.gd); with no pack body in the fight the mark is an away place
 	var d: float = SimWrap.sdx(f.x, o.x)
 	if absf(d) < TRANSFORM_PUSH_R and (o.state == "free" or o.state == "charging"):
 		o.vx = (1.0 if d >= 0.0 else -1.0) * TRANSFORM_PUSH

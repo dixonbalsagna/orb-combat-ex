@@ -452,6 +452,10 @@ static func _start(S: SimState, f, i) -> void:
 	var dir: int = relative(S, f, int(i.rsDir))
 	var mask: int = int(i.rsMask)
 	if (mask & RB) != 0:
+		if DirHorde.on(S):
+			DirExchange.refused(S, f, "horde_sig")
+			SimFx.cue(S, f, "stick_refused", NAMES[dir], "horde_sig")   # the horde: the stick's beam is refused in the trial, said
+			return
 		if dir == TOWARD and DirBeamPlay.stickAnswer(S, f):
 			var told: bool = false
 			for k in range(S.out.fx.size() - 1, -1, -1):
@@ -507,6 +511,8 @@ static func _go(S: SimState, f, dir: int, mask: int, quiet: bool = false) -> voi
 	askRefused = false
 	DirExchange.requestAttack(S, f, "light" if lunge else "heavy")   # from the middle band with lungeLight, the light lunge: it lands as a light
 	asking = false
+	if DirHorde.on(S):
+		_s(f, ST_PEND, 0)   # the horde took the press as a pack blow: nothing is pending, so no late refusal is said
 	if askRefused:
 		askRefused = false
 		_s(f, ST_PEND, 0)

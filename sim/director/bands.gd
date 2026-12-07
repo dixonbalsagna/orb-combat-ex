@@ -415,6 +415,8 @@ static func arrive(S: SimState, f, dt: float) -> void:
 		_carryTick(S, f)   # an escape miss's carry, before the arrival reads his flight (its own switch, the well's)
 	if not arriveOn() or f.state != "free" or f.rush != null or f.input == null or dt <= 0.0:
 		return
+	if S.hordeOn and f.hd.kind != 0:
+		return   # the horde: the pack's own play steps it in to its 1.5 bh reach; the dash's ease would hold it at engageBh (2.5 bh)
 	var hold: bool = slipHold(S, f)   # (it notes the press, so it is asked first)
 	if not f.input.dash and not hold and not slipCarry(S, f):
 		return   # neither the dash held nor its slip's carry: his own flight
@@ -471,6 +473,11 @@ static func _bandAt(d: float, cur: int) -> int:
 
 
 static func _bandTick(S: SimState) -> void:
+	if S.hordeOn:   # the horde: each body's band is to its own mark
+		for f in S.fighters:
+			if not f.out:
+				DirInterrupt.si(f, DirInterrupt.BAND, _bandAt(dist(f, DirBrawl.rivalOf(S, f)), DirInterrupt.gi(f, DirInterrupt.BAND) - 1) + 1)
+		return
 	var a = S.fighters[0]
 	var b = S.fighters[1]
 	var nb: int = _bandAt(dist(a, b), DirInterrupt.gi(a, DirInterrupt.BAND) - 1)

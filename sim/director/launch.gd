@@ -180,7 +180,9 @@ static func craterOffered(S: SimState, A, D) -> bool:
 ## MOUNTAINSIDE), SMASH ACROSS always offered, and no "no launch".
 ## crater (the stick's slam, stick.json fullSend.craterSlam): CRATER SLAM is offered whatever its gates say, and it is the only
 ## candidate: the slam digs a crater at every tier.
-static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false, sends: String = "", tilt: int = 0, noKnock: bool = false, fresh: bool = false, crater: bool = false) -> Dictionary:
+## drawKey (the horde's, docs/design/horde-first-size.md G5): 0 or more, each candidate's noise is a keyed draw on it, never the match's
+## stream; -1, the stream, as ever.
+static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false, sends: String = "", tilt: int = 0, noKnock: bool = false, fresh: bool = false, crater: bool = false, drawKey: int = -1) -> Dictionary:
 	_gBegin()
 	chooseN += 1
 	var g: float = WorldTerrain.groundY(S, D.x)
@@ -283,8 +285,13 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
 					if k.has("brunt"):
 						k.s += float(town.get("stickWins", 0.0))   # the player's stick is a vote that wins: a building on the side he leans to is taken when a plan to it exists
 	var preferW: float = float(DirBrawl.la().get("fresh", {}).get("preferW", 0.0)) if DirBrawl.anywhere() else 0.0   # launch anywhere: a fresh kind is preferred
+	var ci: int = 0
 	for k in c:
-		k.s += S.rng.range_(0.0, NOISE)
+		if drawKey < 0:
+			k.s += S.rng.range_(0.0, NOISE)
+		else:
+			k.s += NOISE * SimRng.keyed(int(S.game.seed), "launch.noise", drawKey * 4096 + ci)   # a keyed plan (the horde's): no draw from the match's stream
+		ci += 1
 		if preferW > 0.0 and k.name != "KNOCK BACK":
 			k.s -= preferW * float(DirBrawl.freshMarks(S, D, DirBrawl.kindOfSend(k)))
 		if k.name == "KNOCK BACK":
@@ -988,7 +995,8 @@ static func _predictFlightRead(S: SimState, x0: float, y0: float, vx0: float, vy
 
 
 ## special marks a signature, a finisher or a break launch: its ground impact may leave a big crater (world/crater.gd).
-static func doLaunch(S: SimState, att, tgt, plan: Dictionary, force: float, special: bool = false) -> void:
+## drawKey: as chooseLaunch's (the spin a keyed draw on it; -1, the match's stream, as ever).
+static func doLaunch(S: SimState, att, tgt, plan: Dictionary, force: float, special: bool = false, drawKey: int = -1) -> void:
 	var fm: float = plan.fm if plan.has("fm") else 1.0
 	var whole: bool = plan.has("dist")   # one energy model: a knock's length is ruled
 	var f: float = SimPower.fit(S, force, 0.0 if whole else plan.ux, 0.0 if whole else plan.uy) * SimPower.fm(S, fm) * SimForms.launchMul(S, att) * (1.0 if whole else DirBrawl.planFresh(S, tgt, plan))   # D1b: ladder.json (forms: his own steps)
@@ -1015,7 +1023,10 @@ static func doLaunch(S: SimState, att, tgt, plan: Dictionary, force: float, spec
 	tgt.slide = 0.0
 	tgt.vx = plan.ux * f * tgt.launchT
 	tgt.vy = plan.uy * f
-	tgt.spin = (1.0 if plan.ux >= 0.0 else -1.0) * S.rng.range_(8.0, 16.0)
+	if drawKey < 0:
+		tgt.spin = (1.0 if plan.ux >= 0.0 else -1.0) * S.rng.range_(8.0, 16.0)
+	else:
+		tgt.spin = (1.0 if plan.ux >= 0.0 else -1.0) * (8.0 + 8.0 * SimRng.keyed(int(S.game.seed), "launch.spin", drawKey))   # a keyed launch (the horde's)
 	if plan.get("name", "") == "CRATER SLAM":
 		_sizeCraterT(S)
 		S.dirS.craterT[S.fighters.find(att)] = S.T

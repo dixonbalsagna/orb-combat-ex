@@ -98,7 +98,7 @@ static func _toBrink(S: SimState, f) -> void:
 
 ## Once a live tick, after the time cap's own check.
 static func tick(S: SimState) -> void:
-	if not on() or S.game.ko != null:
+	if not on() or S.game.ko != null or DirHorde.on(S):   # (the horde: the one-on-one ending would open one player's brink to the other)
 		return
 	var pair: Array = [S.fighters[0], S.fighters[1]]
 	for k in [0, 1]:

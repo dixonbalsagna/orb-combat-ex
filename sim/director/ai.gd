@@ -56,6 +56,8 @@ static func aiInput(S: SimState, f) -> void:
 	# unless it holds one on purpose (forms: _formHold).
 	f.act.v2 = true
 	i.mode = 0   # the physical family, unless this tick's press is a blast (below)
+	if DirHorde.aiInput(S, f, i):
+		return   # the horde: the pack's own play, and an empty seat presses nothing
 	if DirOutside.aiAnswer(S, f, i):
 		return   # 2v2: a beam of the other fight has it first on its line: it dodges
 	if DirBeamSpace.aiStepOut(S, f, i):
