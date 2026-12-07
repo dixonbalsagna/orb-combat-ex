@@ -1,19 +1,19 @@
 # The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-07)
 
-342 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **260 run in CI**, 24 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+349 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **266 run in CI**, 25 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| audio/tools | 20 | 18 | 1 | 1 | 0 |
+| audio/tools | 21 | 19 | 1 | 1 | 0 |
 | net/tools | 13 | 13 | 0 | 0 | 0 |
 | render/anim/tools | 5 | 1 | 1 | 1 | 2 |
 | render/camera/tests | 19 | 19 | 0 | 0 | 0 |
-| render/tools | 29 | 5 | 19 | 0 | 5 |
+| render/tools | 30 | 5 | 20 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
-| sim/core/tools | 24 | 20 | 0 | 0 | 4 |
-| sim/director/tools | 59 | 20 | 1 | 1 | 37 |
-| sim/input/test | 50 | 49 | 1 | 0 | 0 |
-| sim/world/tools | 110 | 110 | 0 | 0 | 0 |
+| sim/core/tools | 25 | 21 | 0 | 0 | 4 |
+| sim/director/tools | 61 | 22 | 1 | 1 | 37 |
+| sim/input/test | 51 | 50 | 1 | 0 | 0 |
+| sim/world/tools | 111 | 111 | 0 | 0 | 0 |
 | tools/flash | 1 | 0 | 0 | 1 | 0 |
 | tools/l10n | 1 | 0 | 0 | 0 | 1 |
 | tools/userdata | 1 | 1 | 0 | 0 | 0 |
@@ -30,6 +30,7 @@
 | audio/tools/carry_check.gd | CI |  |
 | audio/tools/chunk_check.gd | CI |  |
 | audio/tools/coop_check.gd | CI |  |
+| audio/tools/horde_sound_check.gd | CI |  |
 | audio/tools/host_check.gd | GATE |  |
 | audio/tools/moments_check.gd | CI |  |
 | audio/tools/scene_check.gd | CI |  |
@@ -95,6 +96,7 @@
 | render/tools/flight_check.gd | GATE |  |
 | render/tools/ground_check.gd | GATE |  |
 | render/tools/ground_link_check.gd | GATE |  |
+| render/tools/horde_draw_check.gd | GATE |  |
 | render/tools/hud_words_check.gd | GATE |  |
 | render/tools/lake_water_check.gd | CI |  |
 | render/tools/lane_check.gd | GATE |  |
@@ -124,6 +126,7 @@
 | sim/core/tools/flee_check.gd | CI |  |
 | sim/core/tools/fork_check.gd | CI |  |
 | sim/core/tools/frame_check.gd | CI |  |
+| sim/core/tools/horde_build_check.gd | CI |  |
 | sim/core/tools/kick_check.gd | CI |  |
 | sim/core/tools/launch_tier_check.gd | CI |  |
 | sim/core/tools/loop_check.gd | UNREVIEWED |  |
@@ -161,6 +164,8 @@
 | sim/director/tools/full_send_check.gd | UNREVIEWED |  |
 | sim/director/tools/grab_charge_check.gd | CI |  |
 | sim/director/tools/hold_answer_check.gd | CI |  |
+| sim/director/tools/horde_check.gd | CI |  |
+| sim/director/tools/horde_lone_check.gd | CI |  |
 | sim/director/tools/knock_wall_check.gd | UNREVIEWED |  |
 | sim/director/tools/launch_cone_check.gd | CI |  |
 | sim/director/tools/launch_cost_check.gd | UNREVIEWED |  |
@@ -213,6 +218,7 @@
 | sim/input/test/grab_charge_rumble_test.gd | CI + gate |  |
 | sim/input/test/haptics_test.gd | CI + gate |  |
 | sim/input/test/hold_toggle_test.gd | CI + gate |  |
+| sim/input/test/horde_refusals_test.gd | CI + gate |  |
 | sim/input/test/hub_test.gd | CI + gate |  |
 | sim/input/test/impact_haptics_test.gd | CI + gate |  |
 | sim/input/test/inert_knock_test.gd | CI + gate |  |
@@ -268,6 +274,7 @@
 | sim/world/tools/demostart_check.gd | CI + gate |  |
 | sim/world/tools/density_check.gd | CI + gate |  |
 | sim/world/tools/depthreads_check.gd | CI + gate |  |
+| sim/world/tools/dials_check.gd | CI |  |
 | sim/world/tools/directcheck.gd | CI + gate |  |
 | sim/world/tools/epoch_check.gd | CI + gate |  |
 | sim/world/tools/everywhere_check.gd | CI |  |
