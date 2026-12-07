@@ -49,7 +49,16 @@ const KNOWN_OPEN: Dictionary = {
 }
 
 
+## World's clear opening (planet.json touchClear, on from window 8) moves where a planet's fight starts, so the ground this check measures moves
+## with it. It runs on the old opening, as parity's rows do: touchClear 0, and the planets made so far forgotten (a planet keeps the data it was
+## made with). This process only (EP's gate s480, 2026-12-06).
+func _oldOpening() -> void:
+	WorldPlanet.cfg()["touchClear"] = 0.0
+	WorldPlanet.forget()
+
+
 func _init() -> void:
+	_oldOpening()   # (each row names its ground by seed, touch and x on the old opening)
 	for a in OS.get_cmdline_user_args():
 		if a == "--ci":
 			ci = true
