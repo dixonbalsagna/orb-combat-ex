@@ -4325,9 +4325,14 @@ func _test_water_stance_run() -> void:
 ## The stance on water on the globe ground (docs/animation/water-tile-check.md). `_test_water_stance` picks its water out of S.water, which is all zero on a planet slice, so it runs on the strip ground; this is its globe-ground twin: the
 ## match is the planet slice the globe ground starts (`RenderTileGround.on`), the pair is put at a deep sea place, a place where the sim waits at a lake's level, and a place below sea level the sim calls dry (a wade), with the water floor
 ## on, and the body must read as standing (no airborne weight, both grounded, within 8 units of the floor) at each. Where the feet are against the DRAWN water is `tools/water_tile_check.gd`'s (it needs the tile field).
+## The row stands on the planet's old opening: the default fight now opens on a forest shore (planet.json touchClear), where the ring has no lake to stand a pair on. So the opening is pinned for this row (touchClear 0 in memory and
+## the memoised planets forgotten, as World's WorldPin.oldOpening does) and put back after it; the stance does not depend on where the fight opens, only on there being water of each kind to stand on.
 func _test_water_stance_globe() -> void:
 	var was_tiles: bool = RenderTileGround.on
 	var was_floor: bool = WorldFill.floorOn()
+	var was_touch = WorldPlanet.cfg().get("touchClear", 0.0)
+	WorldPlanet.cfg()["touchClear"] = 0.0
+	WorldPlanet.forget()
 	RenderTileGround.on = true
 	RenderAnim._fighters.clear()
 	main.start_match(7, {"p1": false, "p2": false})
@@ -4369,6 +4374,8 @@ func _test_water_stance_globe() -> void:
 			bad.append("%s (column %d): airborne weight %.2f, grounded %d of 2, %.0f off the floor" % [kind, int(cols[0]), r.air, r.grounded, r.h])
 	WorldFill.setFloor(was_floor)
 	RenderTileGround.on = was_tiles
+	WorldPlanet.cfg()["touchClear"] = was_touch
+	WorldPlanet.forget()
 	_expect(bad.is_empty(), "standing on the water, globe ground: the pair holds the ground stance at a deep sea, a lake and a wade with the floor on: %s" % str(bad))
 	print("water stance, globe ground: %s" % " | ".join(seen))
 
