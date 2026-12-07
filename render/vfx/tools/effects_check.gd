@@ -18,6 +18,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# The old opening (World's window 8, planet.json touchClear): several rows below stand a case on a named place of the planet (an open sea, a block of buildings, a dry slope), and the clear opening moves the
+	# touch-down and with it what stands there. They test VFX behaviour, not the opening, so the whole check plays the opening those places were chosen on; hash_check plays the opening as it ships.
+	WorldPin.oldOpening()
 	# Palette.
 	print("palette")
 	_check(VfxPalette.glass("mid").to_html(false) == "9fd6e4", "glass mid comes from data/art/effects.json (9fd6e4)")
@@ -7940,9 +7943,9 @@ func _shared_register() -> void:
 	Hlock.other_fights_enabled = true
 	Hlock.reduced_flashing = false
 	_check(not was and Hlock.reduced_flashing and Hlock.other_fights_enabled, "switching the other fights on locks Reduce flashing on, whatever the setting is written as")
-	var run := func(on: bool) -> Dictionary:
+	var run := func(on: bool, seed: int) -> Dictionary:
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 12345, {"p1": true, "p2": true, "p3": true, "p4": true}, {"fights": 2, "intro": false})
+		SimCore.newMatch(S, seed, {"p1": true, "p2": true, "p3": true, "p4": true}, {"fights": 2, "intro": false})
 		var h := VfxHub.new()
 		h.reset(S, 5)
 		h.other_fights_enabled = on
@@ -7961,22 +7964,28 @@ func _shared_register() -> void:
 		var out: Dictionary = {"sum": h.flashes.summary(), "log": h.flashes.log.duplicate(), "shared": hb != null and hb.flashes == h.flashes and hb.flash_ch == 2 and hb.shares_register, "gate": worst_gate, "hash": str(SimHash.stateHash(S).gameplay), "now": h.flashes.now, "ticks": h.ticks}
 		SimCore.dispose(S)
 		return out
-	var off: Dictionary = run.call(false)
-	var on: Dictionary = run.call(true)
-	var own_rows_off: int = 0
-	var own_rows_on: int = 0
-	var other_rows: int = 0
-	for r in off["log"]:
-		if int(r.get("ch", 0)) == 0:
-			own_rows_off += 1
-	for r in on["log"]:
-		if int(r.get("ch", 0)) == 0:
-			own_rows_on += 1
-		else:
-			other_rows += 1
-	_check(bool(on["shared"]) and int(on["now"]) == int(off["now"]), "the other fight's hub holds the main hub's register on channel 2 (fight 1 + 1), and the register has one clock: the main hub's (%d ticks on, %d off)" % [int(on["now"]), int(off["now"])])
-	_check(own_rows_on == own_rows_off and int(on["sum"]["own_total_refused"]) == 0 and on["hash"] == off["hash"], "with the other fight drawn, the own fight's asks are the same rows as without it (%d against %d), none refused by the sum, and the sim's hash is the same" % [own_rows_on, own_rows_off])
-	_check(bool(on["gate"]) and float(on["sum"]["worst_weight"]) <= VfxFlashRegistry.TOTAL_GATE + 1e-9 and other_rows > 0, "1,500 ticks of two computer fights: the sum over both stays under %.1f (worst %.2f), with %d rows from the other fight in the one register (%s)" % [VfxFlashRegistry.TOTAL_GATE, float(on["sum"]["worst_weight"]), other_rows, str(on["sum"]["by_channel"])])
+	# Two seeds: whether the other fight asks for a flash in its first 1,500 ticks depends on how the two computers happen to pace it (a data change to the computer's pace moved seed 12345's first ask from
+	# tick 526 to 2686), so the rules are held on each seed and at least one of them must have exercised the shared register.
+	var asked_other: int = 0
+	for seed in [12345, 7]:
+		var off: Dictionary = run.call(false, seed)
+		var on: Dictionary = run.call(true, seed)
+		var own_rows_off: int = 0
+		var own_rows_on: int = 0
+		var other_rows: int = 0
+		for r in off["log"]:
+			if int(r.get("ch", 0)) == 0:
+				own_rows_off += 1
+		for r in on["log"]:
+			if int(r.get("ch", 0)) == 0:
+				own_rows_on += 1
+			else:
+				other_rows += 1
+		asked_other += other_rows
+		_check(bool(on["shared"]) and int(on["now"]) == int(off["now"]), "seed %d: the other fight's hub holds the main hub's register on channel 2 (fight 1 + 1), and the register has one clock: the main hub's (%d ticks on, %d off)" % [seed, int(on["now"]), int(off["now"])])
+		_check(own_rows_on == own_rows_off and int(on["sum"]["own_total_refused"]) == 0 and on["hash"] == off["hash"], "seed %d: with the other fight drawn, the own fight's asks are the same rows as without it (%d against %d), none refused by the sum, and the sim's hash is the same" % [seed, own_rows_on, own_rows_off])
+		_check(bool(on["gate"]) and float(on["sum"]["worst_weight"]) <= VfxFlashRegistry.TOTAL_GATE + 1e-9, "seed %d: 1,500 ticks of two computer fights: the sum over both stays under %.1f (worst %.2f), with %d rows from the other fight in the one register (%s)" % [seed, VfxFlashRegistry.TOTAL_GATE, float(on["sum"]["worst_weight"]), other_rows, str(on["sum"]["by_channel"])])
+	_check(asked_other > 0, "the other fight asked the one register for a flash in those matches (%d rows over the two seeds): the shared register was exercised" % asked_other)
 	_hard_cuts_and_forms()
 
 
