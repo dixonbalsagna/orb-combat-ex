@@ -900,6 +900,17 @@ const TURN_RATE_DEG: float = 240.0
 const SLIDE_LEAN: float = 0.35           # radians: a sliding fighter stays upright, leaning back against the slide
 const SLIDE_CROUCH: float = 6.0          # and crouches this much
 const HIDDEN_ALPHA: float = 0.22
+## The horde (Simulation's horde-first-size; docs/rendering/pending/horde-draw/). Read only while the sim's S.hordeOn: outside a horde match none of it runs.
+## An away body (parked straight up, out of the run) is not drawn. A slot that moved more than HORDE_JUMP_Y up or down in one tick was parked or made
+## fresh, and is drawn where it is, never between. A pack body knocked out leaves its fallen picture where it fell (Game Design's page section 5: never
+## faded or dissolved, taken away once out of view): one of HORDE_FALLEN_MAX views a pane builds with the match, in Animation's lying pose
+## (RenderAnim.lying_pose; with the horde poses off, the last pose laid on its side HORDE_FALLEN_LIFT over the ground); one knocked out in the air
+## drops there first at the sim's drop gravity (SimFighter.DROP_GRAV). A picture whose body, padded by
+## HORDE_FALLEN_PAD of the screen, is wholly off this pane's screen is taken away.
+const HORDE_JUMP_Y: float = 10000.0
+const HORDE_FALLEN_MAX: int = 64   # the EP, 2026-12-07: no picture taken while in view (two players pressing held 46 at most, over eleven seeds' whole runs)
+const HORDE_FALLEN_LIFT: float = 10.0
+const HORDE_FALLEN_PAD: float = 0.05
 const HIT_FLASH_S: float = 0.12
 ## A hit the shared flash register refuses the white body for: the outline lights in this colour for HIT_FLASH_S (a
 ## thin line, not a flash). (A beam it refuses, and every beam under reduced flashing, is drawn calm by VFX's beam look: the

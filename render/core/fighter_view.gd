@@ -295,6 +295,69 @@ func snap_damage(forget: bool = false) -> void:
 		_dmg_worst = [0, 0, 0, 0]
 
 
+## The horde: a new body in this view's slot (an arrival, or a seat's first join; PaneWorld.render): none of the last body's marks, turn or cue pose.
+func horde_fresh(f) -> void:
+	snap_damage(true)
+	_turn = f.face
+	_pose = _pose_angle(f)
+	_cue = {}
+	if anim_body != null:
+		anim_body.applied_version = -1   # RenderAnim.horde_fresh builds the slot's body again: the next solve's bones are written whatever its version
+
+
+## The horde's fallen picture (PaneWorld._horde_fallen): this view, one of the pane's pool, shows a knocked-out pack body in Animation's lying pose
+## (RenderAnim.lying_pose at t seconds after the knock-out; it lies flat by itself, so the pivot stands as for any pose), in the facing and marks of
+## src as last drawn. With the horde poses off (--no-horde-poses: no lying pose) it is src's pose as last drawn, laid on its side with the head away
+## from where it faced. Only the body is drawn (no aura, orb, badge, guard, ripple, flash or cue). Returns whether the pose is Animation's (lie_pose moves it on).
+func lie(src: FighterView, face: float, t: float) -> bool:
+	for n in [aura, orb_outer, orb_core, badge, guard, ripple, flare, spark, cue_ring, flash_view]:
+		n.visible = false
+	for s in streaks:
+		s.visible = false
+	body.basis = src.body.basis
+	head.position = src.head.position
+	var p: AnimPose = RenderAnim.lying_pose(t) if anim_body != null and src.anim_body != null else null
+	if p != null:
+		pivot.rotation = Vector3.ZERO
+		pivot.position.y = PIVOT_Y
+	else:
+		pivot.rotation = Vector3(0.0, 0.0, PI * 0.5 * (1.0 if face >= 0.0 else -1.0))
+		pivot.position.y = RenderLook.HORDE_FALLEN_LIFT
+	if anim_body != null and src.anim_body != null:
+		if p != null:
+			anim_body.apply(p.q, p.hips, p.curl)
+		else:
+			var a: Skeleton3D = src.anim_body.skel
+			var b: Skeleton3D = anim_body.skel
+			for i in range(mini(a.get_bone_count(), b.get_bone_count())):
+				b.set_bone_pose(i, a.get_bone_pose(i))
+		anim_body.rotation = src.anim_body.rotation
+		anim_body.applied_version = -1
+		var bm := anim_body.mi.material_override as ShaderMaterial
+		bm.set_shader_parameter("damage", src._dmg_sent if src._dmg_sent.x >= 0.0 else Vector4.ZERO)
+		bm.set_shader_parameter("damage_detail", maxf(src._dmg_detail, 0.0))
+		bm.set_shader_parameter("hit_mix", 0.0)
+	return p != null
+
+
+## The fallen picture's lying pose t seconds after the knock-out (Animation's stagger going limp, then flat on the back).
+func lie_pose(t: float) -> void:
+	var p: AnimPose = RenderAnim.lying_pose(t) if anim_body != null else null
+	if p != null:
+		anim_body.apply(p.q, p.hips, p.curl)
+
+
+## Where the fallen picture lies this frame: vx along this pane's camera, y as drawn (the bend and the tiles' lift taken off), wy the ground's height
+## in the world at x, z its depth.
+func lie_at(S: SimState, x: float, vx: float, y: float, wy: float, z: float) -> void:
+	depth = z
+	position = Vector3(vx, y, z)
+	if anim_body != null:
+		anim_body.set_anchor(pivot.global_position)
+		var under: float = GroundField.under_level(S, x, wy)
+		anim_body.set_under(under > GroundField.NO_SHORE * 0.5, under)
+
+
 ## A cue from Combat (RenderLook.CUE_POSES), started at sim time T; kinds with no pose are ignored.
 ## flare_ok: the shared flash register granted the cue's flare (refused, the pose, spark and ring still play).
 func cue(kind: String, T: float, flare_ok: bool = true) -> void:

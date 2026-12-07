@@ -29,6 +29,12 @@ var shadows: Array = []            # per fighter: the ground shadow under him (r
 var other_views: Array = []        # 2v2: the other fights' bodies (SimHost.draw_others), a view each
 var other_shadows: Array = []      # ... and their shadows
 var _other_for: Array = []         # ... the body each view was built for
+var fallen_views: Array = []       # the horde: the pool of fallen pictures, built with a horde match (RenderLook.HORDE_FALLEN_MAX; _horde_fallen)
+var _fallen_at: Array = []         # ... what each shows: [x, y at the fall, the ground's y, z, the time it fell, its pose still moving], or [] when free
+var _fallen_settle: float = 0.0    # ... seconds after a knock-out at which Animation's lying pose is still (its data's in_ticks)
+var _fallen_seen: int = -1         # ... the host's last fall this pane has taken (-1: none yet, so it starts from the host's latest)
+var fallen_stolen: int = 0         # ... falls that took a picture still in view, every view being in use (for the checks)
+var _fresh_seen := PackedInt32Array()   # the horde: per slot, the new bodies this pane has seen (SimHost.horde_fresh)
 var source: PaneWorld = null       # a second pane: the first, whose world it draws
 var view_cam_x: float = 0.0        # this frame's camera's wrapped world x
 var drift: float = 0.0             # the slow drift's angle this frame (radians; World's window 2), set by main; 0 off
@@ -127,6 +133,8 @@ func build_steps(S: SimState) -> Array:
 	steps.append(_bs_fighters_begin)
 	for i in range(S.fighters.size()):
 		steps.append(_bs_fighter.bind(S, i))
+	if S.hordeOn:
+		steps.append(_bs_fallen.bind(S))
 	steps.append(_bs_vfx.bind(S))
 	return steps
 
@@ -143,11 +151,34 @@ func _bs_fighters_begin() -> bool:
 	_other_for.clear()
 	for sh in other_shadows:
 		sh.visible = false
+	for v in fallen_views:
+		fighters_root.remove_child(v)
+		v.free()
+	fallen_views.clear()
+	_fallen_at.clear()
+	_fallen_seen = -1
+	_fresh_seen = PackedInt32Array()
 	return true
 
 
 func _bs_fighter(S: SimState, i: int) -> bool:
 	_build_fighter(S, i)
+	return true
+
+
+## The horde: the pool of fallen pictures, built with the match so that nothing is built in a fight, from the pack's body (the last place's fighter).
+func _bs_fallen(S: SimState) -> bool:
+	var f = S.fighters[S.fighters.size() - 1]
+	for j in range(RenderLook.HORDE_FALLEN_MAX):
+		var fv := FighterView.new()
+		fighters_root.add_child(fv)
+		fv.markers = false
+		fv.build(f)
+		fv.visible = false
+		fallen_views.append(fv)
+		_fallen_at.append([])
+	RenderAnim.lying_pose(0.0)   # its wave read now, not at the first fall
+	_fallen_settle = float(AnimData.horde.get("fallen", {}).get("in_ticks", 0)) / 60.0
 	return true
 
 
@@ -235,8 +266,16 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 			_sweep(host, S, cam_x, vp)
 	else:
 		planet.cull_to(cam_rig, vis_plane)   # the split's culling: chunks wholly on this pane's hidden side are not drawn
+	if S.hordeOn:
+		_horde_fallen(host, a, cam_x, vp)   # first: a new fall's picture takes its slot's pose as last drawn, before the slot's view moves on
 	for i in range(fighter_views.size()):
 		var v: FighterView = fighter_views[i]
+		if host.away(i):   # the horde: an away body (parked straight up, out of the run) is not drawn, nor its shadow
+			v.visible = false
+			shadows[i].visible = false
+			continue
+		if S.hordeOn:
+			_horde_fresh(host, i, v)
 		var pose: Vector3 = host.fighter_pose(i, a)
 		var wx: float = host.fighter_x(i, a)
 		var vx: float = SimWrap.sdx(cam_x, wx)
@@ -301,6 +340,8 @@ func _sky_drive(host: SimHost, a: float, cam_x: float) -> void:
 		planet.set_world_light(host.sky.world, host.sky.win)
 		_wl_body = host.sky.world[RenderLook.WORLD_LAYERS.find("bodies")]
 	for v in fighter_views:
+		v.set_world_light(_wl_body)
+	for v in fallen_views:
 		v.set_world_light(_wl_body)
 	# A town's glow comes into view over at least SKY_GLOW_IN_S, however fast the camera brings the town onto the
 	# screen, and leaves the same way; a pane that was not being drawn starts from what is in front of it.
@@ -434,7 +475,7 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 	for i in range(n):
 		var v: FighterView = fighter_views[i]
 		var c: Vector3 = v.position + Vector3(0.0, FighterView.HEIGHT * 0.5, 0.0)
-		var vis: bool = not cam_rig.is_position_behind(c)
+		var vis: bool = not cam_rig.is_position_behind(c) and not (S.hordeOn and S.fighters[i].out)   # (the horde: an away body is not drawn)
 		var p: Vector2 = cam_rig.unproject_position(c) if vis else Vector2.ZERO
 		vis = vis and near_view.has_point(p)
 		chest.append(c)
@@ -1060,6 +1101,84 @@ static func _shadow_mesh() -> PlaneMesh:
 ## the higher he flies. It is what shows where he is over the ground when a launch carries him into the rows.
 func _place_shadow(S: SimState, i: int, wx: float, vx: float, y: float, z: float, shown: bool = true) -> void:
 	_shadow_at(shadows[i], S, wx, vx, y, z, shown)
+
+
+## The horde: a new body in slot i (SimHost.horde_fresh moved) starts with none of the last body's marks, turn or cue pose.
+func _horde_fresh(host: SimHost, i: int, v: FighterView) -> void:
+	if _fresh_seen.size() != host.horde_fresh.size():
+		_fresh_seen = host.horde_fresh.duplicate()
+	if i < _fresh_seen.size() and _fresh_seen[i] != host.horde_fresh[i]:
+		_fresh_seen[i] = host.horde_fresh[i]
+		v.horde_fresh(host.S.fighters[i])
+
+
+## The horde's fallen pictures (Game Design's page section 5: a pack body knocked out lies where it fell, is never faded or dissolved, and its picture
+## is taken away once it is out of view). A new fall (SimHost.fallen) takes a free view of the pool, else the oldest (counted in fallen_stolen), with
+## Animation's lying pose in its slot's facing and marks as last drawn (FighterView.lie: a light's body goes limp over the pose's own few ticks, a sent
+## one lies as it fell). One knocked out in the air drops to the ground under it (the land, or the water's top) at the sim's drop gravity, then lies still. A picture wholly off this pane's screen is taken away; another pane keeps its own.
+## Presentation only: it reads the sim.
+func _horde_fallen(host: SimHost, a: float, cam_x: float, vp: Vector2) -> void:
+	var S: SimState = host.S
+	var now: float = (float(host.ticks) + a) * SimConst.DT
+	if _fallen_seen < 0:
+		_fallen_seen = host.fallen_seq
+	for e in host.fallen:
+		if int(e[0]) <= _fallen_seen:
+			continue
+		_fallen_seen = int(e[0])
+		var k: int = int(e[1])
+		if k >= fighter_views.size() or fallen_views.is_empty():
+			continue
+		var j: int = -1
+		for q in range(_fallen_at.size()):
+			if (_fallen_at[q] as Array).is_empty():
+				j = q
+				break
+		if j < 0:
+			j = 0
+			for q in range(_fallen_at.size()):
+				if float(_fallen_at[q][4]) < float(_fallen_at[j][4]):
+					j = q
+			fallen_stolen += 1
+		var x: float = float(e[2])
+		var z: float = float(e[4])
+		var g: float = maxf(WorldTerrain.groundY(S, x, z), WorldWater.surfaceAt(S, x))
+		var fv: FighterView = fallen_views[j]
+		var t0: float = 0.0 if String(e[7]) == "dropped" else 1.0e9   # a light knocks the body out as it goes; a sent body has lain in the felled pose since its fall
+		var moving: bool = fv.lie(fighter_views[k], float(e[6]), t0) and t0 < _fallen_settle
+		_fallen_at[j] = [x, maxf(float(e[3]), g), g, z, now, moving]
+		fv.visible = true
+	var near := Rect2(-RenderLook.HORDE_FALLEN_PAD * vp, (1.0 + 2.0 * RenderLook.HORDE_FALLEN_PAD) * vp)
+	for j in range(fallen_views.size()):
+		var at: Array = _fallen_at[j]
+		if at.is_empty():
+			continue
+		var fv: FighterView = fallen_views[j]
+		var x: float = float(at[0])
+		var t: float = maxf(now - float(at[4]), 0.0)
+		if bool(at[5]):
+			fv.lie_pose(t)
+			at[5] = t < _fallen_settle
+		var y: float = maxf(float(at[2]), float(at[1]) - 0.5 * SimFighter.DROP_GRAV * t * t)
+		var vx: float = SimWrap.sdx(cam_x, x)
+		var z: float = float(at[3])
+		var sag: float = mats.sag(vx, z)
+		if _tiles != null:
+			sag -= _tiles.field.lift(x, y, z)
+		fv.lie_at(S, x, vx, y - sag, y, z)
+		if not _lying_seen(fv, near):
+			fv.visible = false
+			_fallen_at[j] = []
+
+
+## Whether any of a lying body is on this pane's screen: its middle or either end, inside near (the screen, padded).
+func _lying_seen(fv: FighterView, near: Rect2) -> bool:
+	var c: Vector3 = fv.pivot.global_position
+	var half := Vector3(FighterView.HEIGHT * 0.6, 0.0, 0.0)
+	for p in [c, c + half, c - half]:
+		if not cam_rig.is_position_behind(p) and near.has_point(cam_rig.unproject_position(p)):
+			return true
+	return false
 
 
 ## 2v2: the other fights' bodies, each with a view and a shadow of its own, drawn through Animation's read-only view of

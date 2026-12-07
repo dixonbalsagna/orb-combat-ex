@@ -81,6 +81,9 @@ const READ_AHEAD_LATE_US: int = 22000    # a frame that took longer than this (u
 var read_ahead: bool = true             # a tool that wants no side work turns it off
 var lan = null   # Play over a network: Netcode's NetLan while a network match is on (its link sets it, net/lan_link.gd): the match's ticks go through it. Never set in a build without the network
 var read_ahead_cols: int = 0            # columns read ahead so far (for a tool)
+var fallen: Array = []                  # the horde: pack bodies knocked out this match, [seq, slot, x, y, z, rot, face, how], the last RenderLook.HORDE_FALLEN_MAX (_horde_events): each pane takes those past its own seq
+var fallen_seq: int = 0
+var horde_fresh := PackedInt32Array()   # the horde: per slot, the new bodies made in it this match (an arrival, a seat's first join): a pane drops the last body's marks when it moves
 
 
 func _init() -> void:
@@ -132,6 +135,9 @@ func _started(su: Dictionary, remember: bool) -> void:
 	_beam_ok.clear()
 	clash_flash = true
 	_clash_on = false
+	fallen.clear()
+	horde_fresh.resize(S.fighters.size())
+	horde_fresh.fill(0)
 	if remember:
 		_intro_file(su)
 	cam.reset()
@@ -464,6 +470,45 @@ func _ask_body(i: int) -> bool:
 	return false
 
 
+## The horde, from this tick's events (read only; Simulation's sim/core/horde.gd and Encounter's sim/director/horde.gd): a pack body that went away
+## (its horde_fall cue with the body now out: dropped, or landed after it was sent) leaves its fallen picture where it was drawn last, before the
+## sim parked it (_cur, the last tick's capture); the first cue of a send or a launch, the body still flying, leaves none. An arrival, or a seat's
+## first join, is a new body in its slot.
+func _horde_events() -> void:
+	var n: int = S.fighters.size()
+	for e in S.out.fx:
+		if e.type != "cue":
+			continue
+		var k: int = int(e.actor)
+		if k < 0 or k >= n:
+			continue
+		var f = S.fighters[k]
+		if e.kind == "horde_fall" and f.out and f.hd != null and int(f.hd.kind) != 0:
+			var o: int = k * 3
+			var oz: int = n * 3 + 3 + k
+			fallen_seq += 1
+			fallen.append([fallen_seq, k, _cur[o], _cur[o + 1], _cur[oz] if oz < _cur.size() else 0.0, _cur[o + 2], float(f.face), String(e.text)])   # how: "dropped" (knocked out this tick) or "sent" (landed after its fall)
+		elif (e.kind == "horde_arrive" or (e.kind == "horde_join" and e.text == "fresh")) and k < horde_fresh.size():
+			horde_fresh[k] += 1
+	while fallen.size() > RenderLook.HORDE_FALLEN_MAX:
+		fallen.pop_front()
+
+
+## The horde: slot i is away (parked straight up, out of the run until it refills or its player comes back), and is not drawn. False outside a horde
+## match (a 2v2 body that is out is drawn as before).
+func away(i: int) -> bool:
+	return S.hordeOn and i >= 0 and i < S.fighters.size() and S.fighters[i].out
+
+
+## The horde: slot i was parked or made fresh between the last two captures (it moved more than RenderLook.HORDE_JUMP_Y up or down in a tick), so
+## it is drawn where it is now, never between the parked place and the fight. False outside a horde match.
+func _jumped(i: int) -> bool:
+	if not S.hordeOn:
+		return false
+	var o: int = i * 3 + 1
+	return o < _prev.size() and o < _cur.size() and absf(_cur[o] - _prev[o]) > RenderLook.HORDE_JUMP_Y
+
+
 ## Whether fighter i has yet to start his fall in the running intro. The sim holds him high above his start spot
 ## until his fall beat, and the views keep him out of sight until then (PaneWorld.render). Read from the state every
 ## time (the timeline is the sim's own, which it keeps by template, gap and parts), so a skip or a seek needs nothing
@@ -553,6 +598,8 @@ func tick(vw: float, vh: float) -> void:
 	flashes_due.emit(S.out.fx)
 	_ask_beams()
 	_ask_hits()
+	if S.hordeOn:
+		_horde_events()
 	hub.on_events(S.out.fx)   # a KO puts both players' toggled holds away (Game Design, 2026-10-28); a launch keeps them
 	S.out.fx.clear()
 	if fxv.shake > 0.5:
@@ -668,9 +715,12 @@ func take_players() -> void:
 		input_note.emit(n)
 
 
-## Interpolated fighter pose [x, y, rot]; x follows the shortest arc, so crossing the seam never lerps the long way.
+## Interpolated fighter pose [x, y, rot]; x follows the shortest arc, so crossing the seam never lerps the long way. (The horde: a slot parked or
+## made fresh this tick is where it is now, _jumped.)
 func fighter_pose(i: int, a: float) -> Vector3:
 	var o: int = i * 3
+	if _jumped(i):
+		a = 1.0
 	return Vector3(_wlerp(_prev[o], _cur[o], a), lerpf(_prev[o + 1], _cur[o + 1], a), lerpf(_prev[o + 2], _cur[o + 2], a))
 
 
@@ -687,6 +737,8 @@ func camera_x(a: float) -> float:
 
 
 func fighter_x(i: int, a: float) -> float:
+	if _jumped(i):
+		a = 1.0
 	return _wlerp(_prev[i * 3], _cur[i * 3], a)
 
 
@@ -694,6 +746,8 @@ func fighter_x(i: int, a: float) -> float:
 ## positive toward the camera).
 func fighter_z(i: int, a: float) -> float:
 	var o: int = S.fighters.size() * 3 + 3 + i
+	if _jumped(i):
+		a = 1.0
 	return lerpf(_prev[o], _cur[o], a) if o < _prev.size() and o < _cur.size() else 0.0
 
 

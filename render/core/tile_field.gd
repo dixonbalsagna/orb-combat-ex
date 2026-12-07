@@ -293,11 +293,26 @@ func boot_near(budget_us: int) -> bool:
 ## Where the fighters are along the line: their middle, by the shortest arc from the first (the near tiles are made
 ## around it, and the test turn's pivot is there).
 static func middle_x(S: SimState) -> float:
+	if S.hordeOn:
+		return live_middle(S)
 	var x0: float = float(S.fighters.front().x)
 	var sum: float = 0.0
 	for f in S.fighters:
 		sum += SimWrap.sdx(x0, float(f.x))
 	return SimWrap.wrap(x0 + sum / float(S.fighters.size()))
+
+
+## The horde: the middle of the bodies in the fight, by the shortest arc from the first; an away body (parked straight up, its x where it left) is not
+## one. Every body, should none be in the fight.
+static func live_middle(S: SimState) -> float:
+	var live: Array = S.fighters.filter(func(f): return not f.out)
+	if live.is_empty():
+		live = S.fighters
+	var x0: float = float(live.front().x)
+	var sum: float = 0.0
+	for f in live:
+		sum += SimWrap.sdx(x0, float(f.x))
+	return SimWrap.wrap(x0 + sum / float(live.size()))
 
 
 ## The tile of level L a direction falls in.

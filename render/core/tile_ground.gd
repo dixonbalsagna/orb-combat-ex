@@ -368,6 +368,9 @@ func _water_marks(S: SimState, tk: int) -> void:
 		var wn: int = 0
 		for i in range(S.fighters.size()):
 			var f = S.fighters[i]
+			if S.hordeOn and f.out:
+				_mark_y.erase(i)   # the horde: an away body marks no water, and a new body there starts with no rise to ring
+				continue
 			var fx: float = float(f.x)
 			var top: float = field.water_top(field.dir_at(fx, 0.0, S.frame))
 			if top < -1.0e8:

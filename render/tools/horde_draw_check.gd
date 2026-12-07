@@ -1,0 +1,212 @@
+extends SceneTree
+## Horde draw check (docs/rendering/pending/horde-draw/; Simulation's horde-first-size): the game's main scene, headless, plays horde matches with a
+## pad on the human seats (a light every 8 ticks, a heavy every 50th) and reads what the first pane draws every frame:
+## 1. away: an away body (SimHost.away) is not drawn, nor its shadow; every body in the run is drawn;
+## 2. no in-between: no body in the run is drawn at the parked height, or further than HORDE_JUMP_Y from where the sim has it (on its way from the
+##    parked place); a body launched high is drawn where it flies;
+## 3. fresh: a new body in a slot (an arrival) carries none of the last body's damage marks, and is drawn with its own solve (Animation's horde_fresh);
+## 4. fallen: with two players, pictures are drawn; one taken away is off the screen; and, with both seats standing and pressing (the most that pile
+##    up in one place), none is taken while in view (the pool's fallen_stolen; HORDE_FALLEN_MAX is 64; 46 at most were in view, over eleven seeds). Alone, the camera still
+##    frames the empty seat parked straight up until Camera's horde part, so the ground is off the screen and no picture is asked for. A picture
+##    that has settled lies in Animation's lying pose (RenderAnim.lying_pose) on an upright pivot; with the horde poses off, laid on its side;
+## 5. the warm-up: every shader the horde's bodies and pictures draw is one a plain match draws, or one RenderWarmup draws at boot;
+## 6. switch off: a match without the horde builds no pictures and has no away body.
+## Runs: alone (seat 2 empty, away) for 2,400 ticks; two players for 1,800 ticks, seat 2 leaving at 600 and back at 1,000; two players with the
+## horde poses off (RenderAnim.horde_poses, as --no-horde-poses) for 900 ticks; two players on match seed 7 for 900 ticks, both seats throughout (of the
+## eleven seeds read over whole runs, the most fallen pictures in view at once: 46, at tick 634).
+##   godot --headless --path . --script res://render/tools/horde_draw_check.gd
+## Exits 0 when every check passes; the last line is "HORDE DRAW: N check(s) failed".
+
+var main: Node
+var fails: Dictionary = {}
+var checks: int = 0
+var notes: Array = []
+var detail: Array = []
+
+
+func _initialize() -> void:
+	var vpn := SubViewport.new()
+	vpn.size = Vector2i(1280, 720)
+	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vpn)
+	main = load("res://render/main.tscn").instantiate()
+	main.manual = true
+	vpn.add_child(main)
+	_run.call_deferred()
+
+
+func _ok(cond: bool, what: String) -> void:
+	checks += 1
+	if not cond:
+		fails[what] = int(fails.get(what, 0)) + 1
+
+
+func _pad(t: int) -> SimIntent:
+	var i := SimIntent.new()
+	i.mode = 0
+	if t % 50 == 0:
+		i.heavy = true
+	elif t % 8 == 0:
+		i.light = true
+	return i
+
+
+## The shaders drawn under the pane's fighters (the bodies' passes, and the pictures'), into out.
+static func _shaders(n: Node, out: Dictionary) -> void:
+	if n is GeometryInstance3D and (n as Node3D).is_visible_in_tree():
+		var m: Material = (n as GeometryInstance3D).material_override
+		while m != null:
+			if m is ShaderMaterial and (m as ShaderMaterial).shader != null:
+				out[(m as ShaderMaterial).shader.resource_path] = true
+			m = m.next_pass
+	for c in n.get_children():
+		_shaders(c, out)
+
+
+## Whether a fallen picture lies as it should: with the horde poses on, Animation's settled lying pose (lie, RenderAnim.lying_pose(); every bone but
+## the fingers, and the hips) on an upright pivot; with them off, a pose laid on its side.
+static func _lies_as(fv: FighterView, lie: AnimPose) -> bool:
+	if lie == null:
+		return absf(absf(fv.pivot.rotation.z) - PI * 0.5) < 1.0e-4
+	if fv.pivot.rotation.length() > 1.0e-6 or absf(fv.pivot.position.y - FighterView.PIVOT_Y) > 1.0e-4:
+		return false
+	var sk: Skeleton3D = fv.anim_body.skel
+	for i in range(AnimRig.N):
+		if i != int(AnimRig.index["fingers_l"]) and i != int(AnimRig.index["fingers_r"]) and sk.get_bone_pose_rotation(i).angle_to(lie.q[i]) > 1.0e-3:
+			return false
+	return sk.get_bone_pose_position(1).is_equal_approx(AnimRig.rest_local[1] + lie.hips)
+
+
+func _play(name: String, ticks: int, two: bool, leave: int, back: int, seen: Dictionary, poses: bool = true, match_seed: int = 4) -> void:
+	RenderAnim.horde_poses = poses
+	main.start_match(match_seed, {"p1": false, "p2": not two}, {"horde": true})
+	var lie: AnimPose = RenderAnim.lying_pose()
+	_ok((lie != null) == poses, "%s: Animation's lying pose there with the horde poses on, and not with them off" % name)
+	var lie_rows: int = 0
+	var moved: int = 0
+	var host: SimHost = main.host
+	var S: SimState = host.S
+	var pw: PaneWorld = main.pane
+	_ok(S.hordeOn and S.fighters.size() == 5, "%s: a horde match of five slots" % name)
+	_ok(pw.fallen_views.size() == RenderLook.HORDE_FALLEN_MAX, "%s: the pane built its %d fallen pictures" % [name, RenderLook.HORDE_FALLEN_MAX])
+	var shown: Dictionary = {}      # a fall's time -> drawn at least once
+	var was_vis: Array = []
+	was_vis.resize(pw.fallen_views.size())
+	was_vis.fill(false)
+	var fresh_seen: PackedInt32Array = host.horde_fresh.duplicate()
+	var falls0: int = host.fallen_seq
+	var away_frames: int = 0
+	var live_frames: int = 0
+	var max_shown: int = 0
+	var high_frames: int = 0
+	var cam_y: Array = []
+	for t in range(ticks):
+		if t == leave:
+			host.toggle_ai(1)
+		if t == back:
+			host.toggle_ai(1)
+		host.film_in = [_pad(t), _pad(t + 4) if S.fighters[1].ai == null else null]
+		main.frame(1.0 / 60.0)
+		if S.horde.over != 0:
+			notes.append("%s: the run ended at tick %d (%s)" % [name, host.ticks, ["", "cleared", "down", "time"][S.horde.over]])
+			break
+		for i in range(S.fighters.size()):
+			var v: FighterView = pw.fighter_views[i]
+			if host.away(i):
+				away_frames += 1
+				_ok(not v.visible and not pw.shadows[i].visible, "%s: an away body or its shadow drawn" % name)
+			else:
+				live_frames += 1
+				_ok(v.visible, "%s: a body in the run not drawn" % name)
+				var f = S.fighters[i]
+				var drawn_y: float = host.fighter_pose(i, host.alpha()).y
+				var parked: float = SimHorde.parkBh * SimHorde.BH_UNITS
+				var bad: bool = absf(drawn_y - parked) < 1.0 or absf(drawn_y - float(f.y)) > RenderLook.HORDE_JUMP_Y
+				_ok(not bad, "%s: a body drawn at the parked height or on its way" % name)
+				if bad and detail.size() < 6:
+					detail.append("%s tick %d slot %d kind %d phase %d state %s: sim y %.0f, drawn y %.0f" % [name, host.ticks, i, f.hd.kind, f.hd.phase, f.state, f.y, drawn_y])
+				if float(f.y) > RenderLook.HORDE_JUMP_Y:
+					high_frames += 1
+				_shaders(v, seen)
+			if i < host.horde_fresh.size() and host.horde_fresh[i] != fresh_seen[i]:
+				fresh_seen[i] = host.horde_fresh[i]
+				_ok(v._dmg_worst == [0, 0, 0, 0], "%s: a new body drawn with the last body's marks" % name)
+				if v.anim_body != null and not host.away(i):
+					_ok(v.anim_body.applied_version == RenderAnim.fighter(S, S.fighters[i]).version, "%s: a new body drawn with a solve other than its own" % name)
+		var n_vis: int = 0
+		for j in range(pw.fallen_views.size()):
+			var fv: FighterView = pw.fallen_views[j]
+			var at: Array = pw._fallen_at[j]
+			if fv.visible:
+				n_vis += 1
+				_ok(not at.is_empty(), "%s: a picture drawn with nothing to show" % name)
+				shown[float(at[4])] = true
+				_shaders(fv, seen)
+				if at.size() > 5 and bool(at[5]):
+					moved += 1   # a light's body still going limp
+				else:
+					lie_rows += 1
+					_ok(_lies_as(fv, lie), "%s: a fallen picture not in its lying pose" % name)
+			elif was_vis[j]:
+				# taken away this frame: nothing of it may be on the screen
+				var c: Vector3 = fv.pivot.global_position
+				var vp: Vector2 = pw.get_viewport().get_visible_rect().size
+				var on: bool = false
+				for p in [c, c + Vector3(54, 0, 0), c - Vector3(54, 0, 0)]:
+					if not pw.cam_rig.is_position_behind(p) and Rect2(Vector2.ZERO, vp).has_point(pw.cam_rig.unproject_position(p)):
+						on = true
+				_ok(not on, "%s: a picture taken away while on the screen" % name)
+			was_vis[j] = fv.visible
+		max_shown = maxi(max_shown, n_vis)
+		cam_y.append(host.camera(1.0).y)
+	cam_y.sort()
+	var falls: int = host.fallen_seq - falls0
+	notes.append("%s: %d ticks, %d knock-outs, %d pictures drawn, at most %d at once (a pool of %d), %d taken in view; away body-frames %d, in the run %d (%d of them over %d up, flying); the camera's height, middle %.0f" % [name, host.ticks, falls, shown.size(), max_shown, RenderLook.HORDE_FALLEN_MAX, pw.fallen_stolen, away_frames, live_frames, high_frames, int(RenderLook.HORDE_JUMP_Y), float(cam_y[cam_y.size() / 2]) if not cam_y.is_empty() else NAN])
+	_ok(falls >= 5, "%s: at least five knock-outs to read (got %d)" % [name, falls])
+	if two:   # alone, the camera still frames the empty seat parked straight up (Camera's horde part), so the fight's ground is off the screen
+		_ok(shown.size() >= 1, "%s: a fallen picture drawn" % name)
+		_ok(pw.fallen_stolen == 0, "%s: no picture taken while in view (%d)" % [name, pw.fallen_stolen])
+	_ok(away_frames > 0 and live_frames > 0, "%s: both away and live bodies were read" % name)
+	if two:
+		notes.append("%s: picture-frames read for the lying pose %d, going limp %d" % [name, lie_rows, moved])
+		_ok(lie_rows > 0, "%s: pictures read for the lying pose" % name)
+	RenderAnim.horde_poses = true
+
+
+func _run() -> void:
+	await process_frame
+	# 6, and the plain match's shaders: a match without the horde
+	main.start_match(4, {"p1": true, "p2": true})
+	var plain: Dictionary = {}
+	for t in range(240):
+		main.frame(1.0 / 60.0)
+		for v in main.pane.fighter_views:
+			_shaders(v, plain)
+	_ok(not main.host.S.hordeOn and main.pane.fallen_views.is_empty(), "off: a plain match builds no fallen pictures")
+	var any_away: bool = false
+	for i in range(main.host.S.fighters.size()):
+		any_away = any_away or main.host.away(i)
+	_ok(not any_away, "off: a plain match has no away body")
+	var seen: Dictionary = {}
+	_play("alone", 2400, false, -1, -1, seen)
+	_play("two", 1800, true, 600, 1000, seen)
+	_play("two, poses off", 900, true, -1, -1, seen, false)   # --no-horde-poses: no lying pose from Animation, so the last pose laid on its side
+	_play("two, seed 7", 900, true, -1, -1, seen, true, 7)   # the most in view of the seeds read: the pool's margin
+	# 5: every shader drawn in the horde is a plain match's or the warm-up's
+	var warm: Dictionary = {}
+	for e in RenderWarmup.SHADERS:
+		warm[str(e[0])] = true
+	var extra: Array = []
+	for k in seen.keys():
+		if not plain.has(k) and not warm.has(k):
+			extra.append(k)
+	notes.append("shaders: %d in the horde's bodies and pictures, %d in a plain match's; new to the horde and not warmed: %s" % [seen.size(), plain.size(), str(extra)])
+	_ok(extra.is_empty(), "warm-up: a shader the horde draws that neither a plain match nor the warm-up draws")
+	for n in notes:
+		print(n)
+	for d in detail:
+		print("  ", d)
+	for w in fails.keys():
+		print("FAIL  %s (%d frames)" % [w, fails[w]])
+	print("HORDE DRAW: %d check(s), %d failed" % [checks, fails.size()])
+	quit(1 if fails.size() > 0 else 0)

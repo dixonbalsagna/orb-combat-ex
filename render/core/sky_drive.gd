@@ -401,6 +401,8 @@ func reset(S: SimState) -> void:
 	_scan_t = -INF
 	var n: int = S.fighters.size()
 	spawn_x = SimWrap.wrap(S.fighters[0].x + 0.5 * SimWrap.sdx(S.fighters[0].x, S.fighters[n - 1].x)) if n > 0 else 0.0
+	if S.hordeOn and n > 0:
+		spawn_x = RenderTileField.live_middle(S)   # the horde: the bodies in the fight, not the parked places
 	_make_towns(S)
 
 
@@ -478,6 +480,8 @@ func _light(S: SimState, t: float) -> void:
 		for f in S.fighters:
 			acc += SimWrap.sdx(x0, f.x)
 		mid = SimWrap.wrap(x0 + acc / float(n))
+		if S.hordeOn:
+			mid = RenderTileField.live_middle(S)   # the horde: the bodies in the fight, not the parked ones
 	var want: float = target(mid)
 	var dt: float = t - _wl_t
 	if is_nan(_wl_t) or dt < 0.0 or dt > 0.5 or not is_nan(hold_phase) or world.is_empty():
