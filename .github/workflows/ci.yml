@@ -705,6 +705,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/chunk_check.gd'
       - name: Audio snap check (the snap's push-off, miss and held-charge sounds; real snaps only in a build with the gravity well)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/snap_check.gd'
+      - name: Audio horde check (the horde's sounds, every cue a sound or a named silence; a real horde match only in a build with the horde)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/horde_sound_check.gd'
       - name: Audio proof from the project (a fixed list of sounds comes out of the mixer, not silent, not clipped; A-AUDIO-04)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/audio_proof_main.gd'
       - name: VFX effects check (the effects that have no picture test)

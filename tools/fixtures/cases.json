@@ -303798,6 +303798,99 @@
       "expect": null
     },
     {
+      "id": "audio-horde-cues-valid",
+      "schema": "audio-horde-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/horde_cues.json",
+          "set": {
+            "/schema": 1
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "audio-horde-cues-cues-required",
+      "schema": "audio-horde-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/horde_cues.json",
+          "del": [
+            "/cues"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "audio-horde-cues-unknown-rule-key",
+      "schema": "audio-horde-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/horde_cues.json",
+          "set": {
+            "/cues/horde_wave/*/loudness": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/cues/horde_wave/*/loudness"
+      }
+    },
+    {
+      "id": "audio-horde-cues-priority-zero",
+      "schema": "audio-horde-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/horde_cues.json",
+          "set": {
+            "/cues/horde_wave/*/priority": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/cues/horde_wave/*/priority"
+      }
+    },
+    {
+      "id": "audio-horde-cues-layer-gain-over",
+      "schema": "audio-horde-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/horde_cues.json",
+          "set": {
+            "/cues/horde_wave/*/layers/0/gain_db": 12
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/cues/horde_wave/*/layers/0/gain_db"
+      }
+    },
+    {
+      "id": "audio-horde-cues-kind-not-listed",
+      "schema": "audio-horde-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/horde_cues.json",
+          "set": {
+            "/cues/horde_arrive/*/kind": "colour"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/cues/horde_arrive/*/kind"
+      }
+    },
+    {
       "id": "audio-snap-cues-miss-required",
       "schema": "audio-snap-cues.schema.json",
       "mutate": [

@@ -816,6 +816,10 @@
       "schema": "audio-beam-trial-cues.schema.json"
     },
     {
+      "match": "audio/data/horde_cues.json",
+      "schema": "audio-horde-cues.schema.json"
+    },
+    {
       "match": "audio/data/snap_cues.json",
       "schema": "audio-snap-cues.schema.json"
     },

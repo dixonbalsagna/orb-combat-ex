@@ -59,6 +59,7 @@ var coop: AudioCoop                   # the brink's call, the clash push, the pa
 var moments: AudioMoments             # a beam's charge and fire, the KO, the big blows, a launch, the meteor's landing (audio_moments.gd), parked behind data/moment_cues.json `enabled`
 var scene: AudioScene                 # the wind bed and the buildings (audio_scene.gd), switches in data/scene_cues.json
 var score: AudioScore                 # what the music should be doing (audio_score.gd), nothing while data/music.json is off
+var horde: AudioHorde                 # the horde's sounds (audio_horde.gd): its cues only come in a horde match
 var beamtrial: AudioBeamTrial         # the beam trial's drain, pressure, count-in and surges (audio_beam_trial.gd), on only while the trial is
 var snap: AudioSnap                   # the gravity well's snap: the dart, the miss, the held charge (audio_snap.gd); silent with the well off
 
@@ -76,6 +77,7 @@ func _init(p_bank: AudioBank = null) -> void:
 	beamtrial = AudioBeamTrial.new(self)
 	snap = AudioSnap.new(self)
 	score = AudioScore.new(self)
+	horde = AudioHorde.new(self)
 	reset(1)
 
 
@@ -94,6 +96,7 @@ func reset(p_seed: int) -> void:
 	beamtrial.reset()
 	snap.reset()
 	score.reset()
+	horde.reset()
 
 
 ## One tick's events, in order. Returns the cues to play.
@@ -108,6 +111,7 @@ func consume(S: SimState, events: Array) -> Array:
 			"cue":
 				brawl.on_cue(S, e, out)
 				beamtrial.on_cue(S, e, out)
+				horde.on_cue(S, e, out)
 				tug.on_cue(S, e, out)
 				carry.on_cue(S, e, out)
 				coop.on_cue(S, e, out)

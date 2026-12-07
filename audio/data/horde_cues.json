@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "note": "The sounds of the horde, first size (docs/audio/horde-sounds.md; audio/audio_horde.gd; the cues are Encounter's, in sim/director/horde.gd). Heard only in a horde match: with the horde switch off the sim sends none of these and nothing here is read into a match. `cues` maps each sim cue by its text (and its source, where the text does not say: 'behind' on a wind-up) to a rule: `layers` (existing sounds first, each at its own level and pitch; the four `sounds` below are new recipes), or `silent` with the reason. `kind` says where a pack body's kind is read (text, source, or the body itself) and `kind_pitch` and `kind_db` shape the rule by it; `weight_pitch` shapes a swing by the blow's weight (1 light, 2 medium, 3 heavy); `ambient` plays it in the middle of the screen. A rule's `cls` is the voice class UI's captions match on: `caption` names the line proposed for it. All our own synthesis, low and chunky (Orb, 2026-10-16). The cheap, frequent sounds (a pack body arriving, winding up, falling) are quiet and capped so a crowd never piles up.",
+  "enabled": true,
+  "cues": {
+    "horde_wave": {
+      "*": {"layers": [{"sound": "horde.wave", "gain_db": -5.0, "pitch": 1.0}], "priority": 72, "cls": "horde.wave", "cap": 1, "ambient": true}
+    },
+    "horde_arrive": {
+      "*": {"layers": [{"sound": "rush.whoosh", "gain_db": -9.0, "pitch": 1.0}], "kind": "text", "kind_pitch": {"fodder": 1.15, "bruiser": 0.8, "speedster": 1.4}, "kind_db": {"fodder": -1.0, "bruiser": 2.0, "speedster": 0.0}, "priority": 38, "cls": "horde.arrive", "cap": 3}
+    },
+    "horde_wind": {
+      "*": {"layers": [{"sound": "windup.medium", "gain_db": -13.0, "pitch": 1.15}], "kind": "actor", "kind_pitch": {"fodder": 1.0, "bruiser": 0.8, "speedster": 1.15}, "priority": 42, "cls": "horde.wind", "cap": 3},
+      "*/behind": {"layers": [{"sound": "windup.medium", "gain_db": -7.0, "pitch": 0.85}, {"sound": "beam.count", "gain_db": -9.0, "pitch": 0.8}], "priority": 66, "cls": "horde.behind", "cap": 1, "caption": "[attack from behind]"}
+    },
+    "horde_pack": {
+      "hit": {"silent": "the blow's own damage makes its hit sound (the brawl's)"},
+      "guarded": {"silent": "the guarded blow's own damage makes its blocked sound (the brawl's)"},
+      "miss": {"layers": [{"sound": "impact.whiff", "gain_db": -9.0, "pitch": 0.85}], "priority": 36, "cls": "miss", "cap": 2, "caption": "[miss]"},
+      "dodged": {"layers": [{"sound": "impact.whiff", "gain_db": -6.0, "pitch": 1.0}], "priority": 38, "cls": "miss", "cap": 2, "caption": "[miss]"},
+      "blocked": {"layers": [{"sound": "block.perfect", "gain_db": -3.0, "pitch": 1.0}], "priority": 80, "cls": "block.perfect", "cap": 1, "caption": "[perfect block]"}
+    },
+    "horde_blow": {
+      "start": {"layers": [{"sound": "rush.whoosh", "gain_db": -11.0, "pitch": 1.0}], "weight_pitch": {"1": 1.25, "2": 1.05, "3": 0.85}, "priority": 44, "cls": "horde.swing", "cap": 2},
+      "air": {"layers": [{"sound": "impact.whiff", "gain_db": -9.0, "pitch": 1.2}], "priority": 34, "cls": "miss", "cap": 2, "caption": "[miss]"},
+      "whiff": {"layers": [{"sound": "impact.whiff", "gain_db": -7.0, "pitch": 1.0}], "priority": 36, "cls": "miss", "cap": 2, "caption": "[miss]"},
+      "off": {"silent": "the dodge or guard that called the blow off has its own sound"}
+    },
+    "horde_fall": {
+      "dropped": {"layers": [{"sound": "impact.medium", "gain_db": -8.0, "pitch": 0.8}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.8, "speedster": 1.15}, "kind_db": {"fodder": 0.0, "bruiser": 4.0, "speedster": 1.0}, "priority": 46, "cls": "horde.fall", "cap": 3},
+      "sent": {"layers": [{"sound": "impact.medium", "gain_db": -6.0, "pitch": 0.8}, {"sound": "rush.whoosh", "gain_db": -9.0, "pitch": 0.8}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.8, "speedster": 1.15}, "kind_db": {"fodder": 0.0, "bruiser": 4.0, "speedster": 1.0}, "priority": 48, "cls": "horde.fall", "cap": 3},
+      "launched": {"layers": [{"sound": "impact.heavy", "gain_db": -4.0, "pitch": 0.75}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.85, "speedster": 1.1}, "kind_db": {"fodder": 0.0, "bruiser": 2.0, "speedster": 0.0}, "priority": 52, "cls": "horde.fall", "cap": 3}
+    },
+    "horde_worn": {
+      "half": {"layers": [{"sound": "horde.heart", "gain_db": -10.0, "pitch": 1.0}], "priority": 70, "cls": "horde.worn", "cap": 1, "caption": "[wearing down]"},
+      "quarter": {"layers": [{"sound": "horde.heart", "gain_db": -6.0, "pitch": 0.92}], "priority": 71, "cls": "horde.worn", "cap": 1, "caption": "[wearing down]"}
+    },
+    "horde_last": {
+      "*": {"layers": [{"sound": "horde.heart", "gain_db": -2.0, "pitch": 0.8}], "priority": 94, "cls": "coop.brink", "cap": 1, "caption": "[nearly beaten]"}
+    },
+    "horde_down": {
+      "*": {"layers": [{"sound": "horde.down", "gain_db": -3.0, "pitch": 1.0}, {"sound": "impact.heavy", "gain_db": -7.0, "pitch": 0.6}], "priority": 90, "cls": "horde.down", "cap": 1, "caption": "[down]"}
+    },
+    "horde_up": {
+      "*": {"layers": [{"sound": "horde.up", "gain_db": -6.0, "pitch": 1.0}], "priority": 70, "cls": "horde.up", "cap": 1, "caption": "[back up]"}
+    },
+    "horde_join": {
+      "*": {"layers": [{"sound": "beam.up", "gain_db": -8.0, "pitch": 1.0}], "priority": 60, "cls": "horde.join", "cap": 1}
+    },
+    "horde_leave": {
+      "*": {"layers": [{"sound": "beam.down", "gain_db": -8.0, "pitch": 1.0}], "priority": 60, "cls": "horde.join", "cap": 1}
+    },
+    "horde_rest": {
+      "*": {"layers": [{"sound": "arena.shift", "gain_db": -8.0, "pitch": 0.75}], "priority": 60, "cls": "horde.rest", "cap": 1, "ambient": true}
+    },
+    "horde_lone": {
+      "*": {"silent": "the pack thins quietly: a sound would read as danger, and the wave line shows the new count"}
+    },
+    "horde_over": {
+      "cleared": {"layers": [{"sound": "horde.wave", "gain_db": -6.0, "pitch": 1.25}, {"sound": "horde.up", "gain_db": -8.0, "pitch": 1.2}], "priority": 85, "cls": "horde.over", "cap": 1, "ambient": true},
+      "down": {"layers": [{"sound": "horde.down", "gain_db": -2.0, "pitch": 0.8}, {"sound": "arena.shift", "gain_db": -6.0, "pitch": 0.6}], "priority": 85, "cls": "horde.over", "cap": 1, "ambient": true},
+      "time": {"layers": [{"sound": "arena.shift", "gain_db": -6.0, "pitch": 0.55}], "priority": 85, "cls": "horde.over", "cap": 1, "ambient": true}
+    }
+  },
+  "sounds": {
+    "horde.wave": {"rate": 32000, "variants": 1, "drive": 0.4, "peak_db": -7, "layers": [
+      {"type": "tone", "f": 73, "f_to": 73, "tau": 0.2, "attack": 0.012, "t60": 0.7, "gain": 1.0, "drive": 1.2, "h2": 0.5, "h3": 0.25},
+      {"type": "tone", "f": 110, "f_to": 110, "tau": 0.2, "attack": 0.03, "t60": 0.55, "gain": 0.7, "h2": 0.4},
+      {"type": "rumble", "lp": 160, "attack": 0.02, "t60": 0.8, "gain": 0.6}
+    ]},
+    "horde.heart": {"rate": 24000, "variants": 1, "drive": 0.2, "peak_db": -9, "layers": [
+      {"type": "tone", "f": 70, "f_to": 44, "tau": 0.04, "attack": 0.002, "t60": 0.14, "gain": 1.0, "h2": 0.2},
+      {"type": "tone", "f": 62, "f_to": 40, "tau": 0.04, "attack": 0.002, "t60": 0.16, "gain": 0.8, "h2": 0.2, "at": 0.19},
+      {"type": "rumble", "lp": 120, "attack": 0.005, "t60": 0.3, "gain": 0.4}
+    ]},
+    "horde.down": {"rate": 32000, "variants": 1, "drive": 0.3, "peak_db": -6, "layers": [
+      {"type": "tone", "f": 130, "f_to": 38, "tau": 0.22, "attack": 0.004, "t60": 0.7, "gain": 1.0, "h2": 0.35, "drive": 0.8},
+      {"type": "noise", "filter": "lp", "f": 500, "f_to": 150, "tau": 0.1, "q": 0.7, "attack": 0.002, "t60": 0.25, "gain": 0.5},
+      {"type": "rumble", "lp": 130, "attack": 0.01, "t60": 0.6, "gain": 0.7}
+    ]},
+    "horde.up": {"rate": 32000, "variants": 1, "drive": 0.2, "peak_db": -8, "layers": [
+      {"type": "tone", "f": 58, "f_to": 108, "tau": 0.25, "attack": 0.04, "t60": 0.5, "gain": 1.0, "h2": 0.2},
+      {"type": "rumble", "lp": 150, "attack": 0.08, "t60": 0.5, "gain": 0.5},
+      {"type": "noise", "filter": "lp", "f": 220, "f_to": 380, "tau": 0.15, "q": 0.7, "attack": 0.05, "t60": 0.3, "gain": 0.18}
+    ]}
+  }
+}
