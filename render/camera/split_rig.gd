@@ -422,16 +422,70 @@ var _prev: SplitFrame = SplitFrame.new()
 var _started: bool = false
 
 
+## The bodies the rig frames, by slot (docs/camera/pending/horde-camera). Outside a horde match it is S.fighters itself. In a horde match an
+## away body (`f.out`: a seat nobody plays, or a place between its bodies, parked far above the fight) counts for nothing: its slot is stood
+## in for by the home seat (the first seat that is in the match), so it adds nothing to any frame, and while a player is alone the rig's pair
+## is that seat twice (one view, no split); its weight in every framing set is held at 0 (`_F_out`), so a body that arrives eases in. The
+## many-body framing is on: the pack is framed with the seats as one versus many frames its guards (docs/camera/one-v-many.md).
+func _roster(S: SimState) -> Array:
+	_horde = S.hordeOn
+	_F_out.fill(false)
+	if not _horde:
+		return S.fighters
+	var n: int = S.fighters.size()
+	var home = null
+	for k in range(mini(SimHorde.seats, n)):
+		if not S.fighters[k].out:
+			home = S.fighters[k]
+			break
+	if home == null:
+		return S.fighters   # (no seat in the match: nothing to frame round)
+	var r: Array = S.fighters.duplicate()
+	for k in range(n):
+		if S.fighters[k].out:
+			r[k] = home
+			if k < _F_out.size():
+				_F_out[k] = true
+	return r
+
+
+## A rush's target as the rig reads it. In a horde match only a rush at the pair counts (the door, the pin and the arrival are the pair's
+## shots); a rush at a pack body is followed as any move is, and one at a body gone away (a place that falls mid-rush is parked far above
+## the fight) would take them up there with it.
+func _rt(r):
+	if r == null or r.tgt == null:
+		return null
+	if _horde and (r.tgt.out or (r.tgt != _F[0] and r.tgt != _F[1])):
+		return null
+	return r.tgt
+
+
+## A horde match: whether pack body k is in the fight (in it, winding up, open or reeling) within HORDE_REACH_BH of the seat it fights.
+## Such a body is framed as the one's partner is: weight 1, the zoom going out for it down to the pixel floor.
+func _in_reach(S: SimState, k: int) -> bool:
+	if k < SimHorde.seats or k >= _F.size() or bool(_F_out[k]):
+		return false
+	var f = _F[k]
+	if f.hd == null or f.hd.phase < 2 or f.hd.phase > 5:
+		return false
+	var m: int = int(S.horde.mark[k])
+	if m < 0 or m >= SimHorde.seats or bool(_F_out[m]):
+		return false
+	return DirBands.dist(_F[m], f) <= CamParams.HORDE_REACH_BH * CamParams.BODY_H
+
+
 # ---------------------------------------------------------------------------------------------------- public
 
 func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+	_F = _roster(S)
+	_F_pair = [_F[0], _F[1]] if _horde else []
 	_line_k = _line_target()   # a new match takes the split line at once
 	_pl = CamPlaces.frame_of(S) if swing_view else PackedFloat64Array()   # the new match's sim frame, as cut() takes it: the first frame was placed through the last match's (the tile ground popped for a frame on Play again; Rendering, 2026-11-26)
 	vw = maxf(p_vw, 2.0)   # a view of no size (a page still loading, a hidden pane) must not leave a zero in the zoom maths
 	vh = maxf(p_vh, 2.0)
 	vh_s = minf(vh, vw * CamParams.SIZE_ASPECT)
-	var A = S.fighters[0]
-	var B = S.fighters[1]
+	var A = _F[0]
+	var B = _F[1]
 	u = SimWrap.sdx(A.x, B.x)
 	_prev_d = u
 	_prev_ad = absf(u)
@@ -635,6 +689,9 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 ## Advance one sim tick. `events` are that tick's fx events (tier_up, cinematic_start, cinematic_end, fold_start,
 ## unfold, relocate are read; the rest ignored).
 func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
+	_F = _roster(S)
+	var seated: bool = _horde and _F_pair.size() == 2 and (_F[0] != _F_pair[0] or _F[1] != _F_pair[1])   # a horde match: a seat joined or left, and the pair is other bodies now
+	_F_pair = [_F[0], _F[1]] if _horde else []
 	if p_vw < 2.0 or p_vh < 2.0:
 		return   # no view to frame yet (hidden, or not laid out): keep the last frame; the first real size resets
 	if not _started or p_vw != vw or p_vh != vh:
@@ -661,6 +718,8 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
 			cut = true
 		elif String(_ef(ev, "type", "")) == "arena_turn" and turn_cut and not intro_active:
 			cut = true   # the ring's turn: every camera snaps to the wide on its tick (_read_events starts the wide)
+	if seated:
+		cut = true   # a seat joining or leaving changes the pair at once: a change of space, cut as a relocation is
 	if cut and _cut_gate("relocate") != "cut":
 		cut = false   # refused by the register: no snap; the follow catches up (a whip, or a cut when there's room)
 	if swing_view:
@@ -686,7 +745,7 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
 	if readable:
 		for i0 in range(2):
 			# (by where he's got to as well: a rush moves a body without its velocity)
-			var f0 = S.fighters[i0]
+			var f0 = _F[i0]
 			var moved: float = Vector2(SimWrap.sdx(float(_rd_p[i0].x), f0.x), f0.y - float(_rd_p[i0].y)).length() / DT
 			_rd_p[i0] = Vector2(f0.x, f0.y)
 			_rd_t[i0] = float(_rd_t[i0]) + DT if maxf(_body_speed(f0), moved) < CamParams.READ_SPEED else 0.0
@@ -720,6 +779,10 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
 	_intent_tick(S)
 	_pace_tick(S)
 	_update_cameras(S)
+	if cut and seated and _slam_slot < 0:
+		sep = 1.0 if (split_wanted and not fold_active) else 0.0   # a seat's join or leave cuts to the layout it settles on: no opening or closing after the cut, with the pair off every picture meanwhile
+	if cut and seated:
+		_wp_t = [-1, -1]   # ... and lands where it is aimed: a whip started this tick toward the new seat would replay from the old focus after the snap
 	if cut:
 		_snap_cameras(S)
 	_cut_fade = maxf(0.0, _cut_fade - DT)
@@ -749,7 +812,7 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
 		_handed = -1
 	_cut_now = false
 	for i in range(2):
-		_prev_state[i] = S.fighters[i].state
+		_prev_state[i] = _F[i].state
 
 
 ## The frame to draw, interpolated between the last two ticks (alpha in 0..1).
@@ -777,6 +840,7 @@ func launch_decision_at(t: float) -> bool:
 
 ## Re-seat everything on the fighters at once (a relocation or a replay seek).
 func cut(S: SimState) -> void:
+	_F = _roster(S)
 	_snap_cameras(S)
 	_cur.cut = true
 	if swing_view:
@@ -830,8 +894,8 @@ func _pair_dy(A, B) -> float:
 
 ## r: a fighter's height as a fraction of the screen height in the one-view (reference) framing.
 func _metric(S: SimState) -> float:
-	var A = S.fighters[0]
-	var B = S.fighters[1]
+	var A = _F[0]
+	var B = _F[1]
 	var z: float = zoom_u(vw, vh, minf(absf(u), SimConst.HALF), _pair_dy(A, B), maxf(A.tier, B.tier))
 	return CamParams.BODY_H * z / vh_s
 
@@ -874,8 +938,8 @@ func _update_trigger(S: SimState) -> void:
 	if _pk_phase != "" and _pk_phase != "back":
 		split_wanted = false
 		return   # one frame, never a split: the point is the two of them and the planet together
-	var A = S.fighters[0]
-	var B = S.fighters[1]
+	var A = _F[0]
+	var B = _F[1]
 	var ad: float = absf(u)
 	if split_ignores_power:
 		# zoom_u's own power term, so it cancels; over time, so a power-up doesn't open or close the split on its tick
@@ -897,6 +961,10 @@ func _update_trigger(S: SimState) -> void:
 	_prev_ad = ad
 	if fold_active:
 		_set_split(false, "fold")
+		_slam_slot = -1
+		return
+	if _horde and A == B:
+		_set_split(false, "alone")   # a horde match with one player: the pair is one body, so one view (a split would show him twice)
 		_slam_slot = -1
 		return
 	if solo_kind != "":
@@ -927,7 +995,7 @@ func _update_trigger(S: SimState) -> void:
 		var out_of_frame: bool = _view_lost
 		# The hybrid launch rule: when the human knocked the opponent out of the shared view, stay with the human instead
 		# of splitting; the impact cut follows (camera-v2.md section 3).
-		if _launch_victim >= 0 and (out_of_frame or r_now <= maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh_s)) and S.fighters[_launch_victim].state == "launched":
+		if _launch_victim >= 0 and (out_of_frame or r_now <= maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh_s)) and _F[_launch_victim].state == "launched":
 			_begin_solo("hold", 1 - _launch_victim, 2, 0.0, S)
 			return
 		# A fighter already lost off the edge of the one view does not wait out the dwell or the full merged age.
@@ -992,7 +1060,7 @@ func _outside_one_view(S: SimState) -> bool:
 	for i in range(2):
 		if i == _brink_win:
 			continue   # the struggle's winner at the brink: off the edge by design, his beam comes in from it
-		var f = S.fighters[i]
+		var f = _F[i]
 		var px: float = absf(SimWrap.sdx(_mx, f.x)) * _mz
 		var py: float = vh * CamParams.PLANE_Y - (f.y + CamParams.CHEST - _my) * _mz
 		if px > CamParams.FRAME_MARGIN * vw or py < 0.04 * vh or py > 0.96 * vh:
@@ -1008,7 +1076,7 @@ func _drawn_off(S: SimState) -> bool:
 	for i in range(2):
 		if i == _brink_win:
 			continue
-		var f = S.fighters[i]
+		var f = _F[i]
 		var dp: Vector2 = _cur.screen_pos(0, f.x, f.y + CamParams.CHEST, float(f.z))
 		if dp.x < 0.0 or dp.x > vw or dp.y < 0.0 or dp.y > vh:
 			return true
@@ -1028,7 +1096,7 @@ func _human_slot(S: SimState) -> int:
 func _is_human(S: SimState, k: int) -> bool:
 	if test_human_slot != -2:
 		return k == test_human_slot
-	return S.fighters[k].ai == null
+	return _F[k].ai == null
 
 
 ## reduced-layout-calm: on with its switch and Reduce flashing.
@@ -1066,10 +1134,10 @@ func _slam_step(S: SimState) -> bool:
 	if r_now < maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh_s) and _slam_slot < 0:
 		return false
 	for k in range(2):
-		var f = S.fighters[k]
-		if readable and f.rush != null and f.rush.tgt != null and f.rush.tgt.state == "launched":
+		var f = _F[k]
+		if readable and f.rush != null and _rt(f.rush) != null and _rt(f.rush).state == "launched":
 			continue   # the door lands on someone who stays there; he'd only open again as the blow sends him on
-		if f.rush != null and f.rush.tgt != null and not _rush_pin[k]:   # a long rush has no door: his pane is already at the arrival
+		if f.rush != null and _rt(f.rush) != null and not _rush_pin[k]:   # a long rush has no door: his pane is already at the arrival
 			var rem: float = f.rush.end - S.T
 			if rem <= CamParams.SLAM_WINDOW and rem >= -DT:
 				_slam_slot = k
@@ -1081,11 +1149,11 @@ func _slam_step(S: SimState) -> bool:
 
 
 func _slam_run(S: SimState) -> void:
-	var f = S.fighters[_slam_slot]
+	var f = _F[_slam_slot]
 	var window: float = CamParams.SLAM_WINDOW
 	var slam_time: float = CamParams.SLAM_TIME_REDUCED if reduced_motion else CamParams.SLAM_TIME   # reduced motion: a near-cut
 	var rem: float = _slam_last_rem
-	var alive: bool = f.rush != null and f.rush.tgt != null
+	var alive: bool = f.rush != null and _rt(f.rush) != null
 	if alive:
 		rem = f.rush.end - S.T
 		_slam_last_rem = rem
@@ -1157,8 +1225,8 @@ func orientation_pending() -> bool:
 
 
 func _update_orientation(S: SimState) -> void:
-	var A = S.fighters[0]
-	var B = S.fighters[1]
+	var A = _F[0]
+	var B = _F[1]
 	var d: float = SimWrap.sdx(A.x, B.x)
 	var delta: float = d - _prev_d
 	if delta > SimConst.HALF:
@@ -1281,11 +1349,11 @@ func _read_move_cue(S: SimState, ev, kind: String) -> void:
 	_lg_rel = false
 	_lg_cap = time + CamParams.ZIP_HOLD_MAX
 	_lg_until = minf(time + total * DT + CamParams.ZIP_HOLD_MARGIN, _lg_cap)
-	var d: float = SimWrap.sdx(S.fighters[la].x, S.fighters[lt].x)
+	var d: float = SimWrap.sdx(_F[la].x, _F[lt].x)
 	_lg_sep = minf(absf(d), SimConst.HALF)
-	_lg_mid = S.fighters[la].x + d * 0.5
-	var ya: float = S.fighters[la].y
-	var yb: float = S.fighters[lt].y
+	_lg_mid = _F[la].x + d * 0.5
+	var ya: float = _F[la].y
+	var yb: float = _F[lt].y
 	_lg_box = [minf(-d * 0.5, d * 0.5), maxf(-d * 0.5, d * 0.5), minf(ya, yb), maxf(ya, yb)]
 	_lg_f = [0.5 * (float(_lg_box[0]) + float(_lg_box[1])), float(_lg_box[1]) - float(_lg_box[0]), 0.5 * (float(_lg_box[2]) + float(_lg_box[3])), float(_lg_box[3]) - float(_lg_box[2])]
 	lunge_holds += 1
@@ -1310,9 +1378,9 @@ func _double_hit(S: SimState, ev) -> void:
 	if not _pn.is_empty() and String(_pn["kind"]) == "double" and not _pn.has("cx"):
 		_dbl_last_t = time
 		double_panels += 1
-		_pn["cx"] = float(_ef(ev, "x", S.fighters[a].x))
-		_pn["cy"] = float(_ef(ev, "y", S.fighters[a].y))
-		_pn["pw"] = absf(SimWrap.sdx(S.fighters[0].x, S.fighters[1].x)) + 2.0 * CamParams.PANEL_BODY
+		_pn["cx"] = float(_ef(ev, "x", _F[a].x))
+		_pn["cy"] = float(_ef(ev, "y", _F[a].y))
+		_pn["pw"] = absf(SimWrap.sdx(_F[0].x, _F[1].x)) + 2.0 * CamParams.PANEL_BODY
 		_pn["t"] = -(ahead - float(CamParams.DOUBLE_OPEN_BEFORE)) * DT   # it opens DOUBLE_OPEN_BEFORE ticks before the contact
 
 
@@ -1332,14 +1400,14 @@ func _zip_out(S: SimState, ev) -> void:
 	var a: int = int(_ef(ev, "actor", -1))
 	if a != _lg_slot or a < 0 or a > 1:
 		return
-	var f = S.fighters[a]
+	var f = _F[a]
 	var ex: float = float(_ef(ev, "x", f.x))
 	var ey: float = float(_ef(ev, "y", f.y))
 	var bx: float = SimWrap.sdx(f.x, ex)
 	var by: float = ey - f.y
 	# From the blow on the frame is what is left of the zip: the rival and the way out (not where he began: a far-side exit
 	# ends on the other side, and keeping the start in would zoom the whole pair out for nothing).
-	var rv = S.fighters[_lg_tgt]
+	var rv = _F[_lg_tgt]
 	_lg_box = [SimWrap.sdx(_lg_mid, rv.x), SimWrap.sdx(_lg_mid, rv.x), rv.y, rv.y]
 	# The path: the straight line to the exit, sampled (the bow is a body height or two, a fraction of the screen's height at
 	# these zooms, so it is left out of the zoom's box and the sweep checks the bowed way out keeps its margin instead).
@@ -1399,31 +1467,32 @@ func _read_z(ahead: float, dy: float) -> float:
 
 ## For the check: the size this pane should have reached under the rule, or 0 if the rule doesn't hold for it. A body's own shot (a form, a KO) keeps its size.
 func read_size(S: SimState, i: int) -> float:
+	_F = _roster(S)
 	if not _rd_on(i) or solo_kind != "" or _slam_slot >= 0:
 		return 0.0
 	if sep > 0.5:
-		return CamParams.R_READ * _m() * (1.0 - CamParams.REF_TIER * (float(S.fighters[i].tier) - 1.0))
+		return CamParams.R_READ * _m() * (1.0 - CamParams.REF_TIER * (float(_F[i].tier) - 1.0))
 	if not _rd_on(1 - i):
 		return 0.0
-	var me = S.fighters[i]
-	var o = S.fighters[1 - i]
+	var me = _F[i]
+	var o = _F[1 - i]
 	var d: float = absf(SimWrap.sdx(me.x, o.x))
 	return _read_z(d, _pair_dy(me, o)) * CamParams.BODY_H / vh_s
 
 
 ## The middle of the fight on the line: the roster's fighters about the first, wrapped.
 func _pair_mid(S: SimState) -> float:
-	var x0: float = float(S.fighters.front().x)
+	var x0: float = float(_F.front().x)
 	var off: float = 0.0
-	for f in S.fighters:
+	for f in _F:
 		off += SimWrap.sdx(x0, f.x)
-	return SimWrap.wrap(x0 + off / float(S.fighters.size()))
+	return SimWrap.wrap(x0 + off / float(_F.size()))
 
 
 ## The faster of the pair's two bodies: the roster's first two.
 func _pair_speed(S: SimState) -> float:
 	var v: float = 0.0
-	for f in S.fighters.slice(0, 2):
+	for f in _F.slice(0, 2):
 		v = maxf(v, _body_speed(f))
 	return v
 
@@ -1450,8 +1519,8 @@ func _scroll_gov(speed: float, z: float, headroom: float = CamParams.GOV_HEADROO
 ## middle (BRAWL_RELEASE), and a brawl's start takes the live middle, so neither is a step.
 func _update_brawl_focus(S: SimState) -> void:
 	var c: Dictionary = _brawl_centre(S)
-	var A = S.fighters[0]
-	var B = S.fighters[1]
+	var A = _F[0]
+	var B = _F[1]
 	var d: float = SimWrap.sdx(A.x, B.x)
 	var kb: float = 1.0 - exp(-DT / CamParams.BRAWL_FOCUS_TAU)
 	if not c.is_empty():
@@ -1490,7 +1559,7 @@ func _update_lunge(S: SimState) -> void:
 		return
 	if _lg_slot >= 0:
 		var over: bool = time >= _lg_until or solo_kind != "" or fold_active or intro_active
-		for f in S.fighters:
+		for f in _F:
 			if f.state == "launched" or f.state == "down" or f.state == "ko" or f.state == "dropped":
 				over = true
 		if over:
@@ -1499,11 +1568,11 @@ func _update_lunge(S: SimState) -> void:
 	var tgt: Array = []
 	if _lg_slot >= 0:
 		for k in [_lg_slot, _lg_tgt]:   # the zip's own pair: in a match of more bodies a far one isn't in its frame (the ring of five swung across town to him)
-			_lg_extend(S.fighters[k].x, S.fighters[k].y)
+			_lg_extend(_F[k].x, _F[k].y)
 		tgt = [0.5 * (float(_lg_box[0]) + float(_lg_box[1])), float(_lg_box[1]) - float(_lg_box[0]), 0.5 * (float(_lg_box[2]) + float(_lg_box[3])), float(_lg_box[3]) - float(_lg_box[2])]
 	else:
-		var A = S.fighters[0]
-		var B = S.fighters[1]
+		var A = _F[0]
+		var B = _F[1]
 		var d: float = SimWrap.sdx(A.x, B.x)
 		tgt = [SimWrap.sdx(_lg_mid, A.x + d * 0.5), absf(d), (A.y + B.y) * 0.5, _pair_dy(A, B)]
 		_lg_rel_t += DT
@@ -1518,9 +1587,9 @@ func _update_lunge(S: SimState) -> void:
 func _rush_far(S: SimState, ra: int, rt: int) -> bool:
 	if readable:
 		return false   # no cut ahead: his pane stays his, or he's out of his own picture for the whole rush
-	var rf = S.fighters[ra]
+	var rf = _F[ra]
 	var r_off: float = float(rf.rush.off) if rf.rush != null else 0.0
-	var dr: float = absf(SimWrap.sdx(rf.x, S.fighters[rt].x + r_off))   # to the arrival point
+	var dr: float = absf(SimWrap.sdx(rf.x, _F[rt].x + r_off))   # to the arrival point
 	return dr * maxf(_zo[ra], 0.001) >= CamParams.RUSH_CUT_SCREENS * vw
 
 
@@ -1543,8 +1612,8 @@ func _rush_commit(S: SimState) -> void:
 		_rush_wait[i] = int(_rush_wait[i]) - 1
 		if int(_rush_wait[i]) > 0:
 			continue
-		var rf = S.fighters[i]
-		if rf.rush == null or rf.rush.tgt == null or _rush_pin[i]:
+		var rf = _F[i]
+		if rf.rush == null or _rt(rf.rush) == null or _rush_pin[i]:
 			continue
 		var rt: int = 1 - i
 		if sep > 0.999 and solo_kind == "" and _ov_kind == "" and not fold_active and not intro_active and _slam_slot < 0 and time >= float(_nopin_until[i]) and _rush_far(S, i, rt):
@@ -1749,7 +1818,7 @@ func _read_events(S: SimState, events: Array) -> void:
 				if v >= 0 and v < 2:
 					_aim[v] = Vector2(float(_ef(ev, "x1", 0.0)), float(_ef(ev, "y1", 0.0)))
 					_bld_evt_t[v] = time
-					_stage_set(v, float(_ef(ev, "x", S.fighters[v].x)), float(_ef(ev, "y", S.fighters[v].y)), float(_ef(ev, "x1", 0.0)), float(_ef(ev, "y1", 0.0)))
+					_stage_set(v, float(_ef(ev, "x", _F[v].x)), float(_ef(ev, "y", _F[v].y)), float(_ef(ev, "x1", 0.0)), float(_ef(ev, "y1", 0.0)))
 			"building_hit":
 				# B2: an impact push, inside the sim's hold (0.35 s on the first hit, 0.12 s on each further one).
 				var hv: int = int(_ef(ev, "victim", -1))
@@ -1934,7 +2003,7 @@ func _begin_solo(kind: String, slot: int, prio: int, sl: float, S: SimState = nu
 		_zo[slot] = _own_zoom_target(S, slot)
 		_mark_cut("intro" if kind == "intro" else "solo_cut_in", true)
 	elif (kind == "launch" or kind == "hold") and S != null and sep < 0.5:
-		var lf = S.fighters[slot]
+		var lf = _F[slot]
 		solo_w = 1.0
 		var pi: int = slot if (_cur != null and _cur.shows(slot)) else 0
 		if _cur != null and _cur.shows(pi):
@@ -1985,7 +2054,7 @@ func _end_solo(S: SimState) -> void:
 func _update_solo(S: SimState) -> void:
 	# Polling the sim for launches until Encounter's launch event exists (S2).
 	for i in range(2):
-		var f = S.fighters[i]
+		var f = _F[i]
 		if f.state == "launched" and (_prev_state[i] != "launched" or _launch_evt[i]):
 			var sp: float = sqrt(f.vx * f.vx + f.vy * f.vy)
 			if sp >= CamParams.LAUNCH_MIN_SPEED and not fold_active:
@@ -2001,21 +2070,21 @@ func _update_solo(S: SimState) -> void:
 				elif solo_kind == "":
 					_begin_solo("launch", i, 2, 0.0, S)
 	_launch_evt = [false, false]
-	if _rally_on and (S.fighters[0].state == "launched" or S.fighters[1].state == "launched"):
+	if _rally_on and (_F[0].state == "launched" or _F[1].state == "launched"):
 		_rally_last_t = time
 	elif _rally_on and time - _rally_last_t > CamParams.RALLY_GAP:
 		_rally_on = false   # no link came after the landing: the rally is over (its own end cue may come first)
-	if _launch_victim >= 0 and S.fighters[_launch_victim].state != "launched" and solo_kind != "hold" and solo_kind != "cut":
+	if _launch_victim >= 0 and _F[_launch_victim].state != "launched" and solo_kind != "hold" and solo_kind != "cut":
 		_launch_victim = -1
 	if chase_slot >= 0:
-		if S.fighters[chase_slot].state != "launched":
+		if _F[chase_slot].state != "launched":
 			_chase_land_t += DT
 			if _chase_land_t > CamParams.LAND_HOLD:
 				chase_slot = -1
 		else:
 			_chase_land_t = 0.0
 	for ai in range(2):
-		if _aim[ai] != null and S.fighters[ai].state != "launched":
+		if _aim[ai] != null and _F[ai].state != "launched":
 			_aim[ai] = null
 	var xko: bool = S.stage != null and S.stage.cross   # 2v2, hits across fights: a KO can leave the match going on
 	if S.game.ko != null and solo_kind != "ko" and solo_kind != "wreck" and not fold_active and not (xko and S.game.ko == _ko_shown):
@@ -2028,9 +2097,9 @@ func _update_solo(S: SimState) -> void:
 			var won_i: int = 1 - _ko_slot(S)
 			_snap_focus(S, won_i)   # the winner's pane opens on him: he may be flying off already (a computer winner goes at once)
 			_mp[won_i] = null
-			var wf = S.fighters[won_i]
-			if wf.rush != null and wf.rush.tgt != null:   # a rush moves him with no velocity: the pane's speed is the rush's, or the governor reads him as still
-				_vsm[won_i] = absf(SimWrap.sdx(wf.x, wf.rush.tgt.x)) / maxf(float(wf.rush.end) - S.T, DT)
+			var wf = _F[won_i]
+			if wf.rush != null and _rt(wf.rush) != null:   # a rush moves him with no velocity: the pane's speed is the rush's, or the governor reads him as still
+				_vsm[won_i] = absf(SimWrap.sdx(wf.x, _rt(wf.rush).x)) / maxf(float(wf.rush.end) - S.T, DT)
 			_ac_won = won_i
 			_zo[won_i] = _own_zoom_target(S, won_i)   # ... at his own size, not the close-up's
 			if float(_vsm[won_i]) > CamParams.ACROSS_WIDE_SPEED:
@@ -2059,7 +2128,7 @@ func _update_solo(S: SimState) -> void:
 	if solo_kind == "":
 		return
 	solo_t += DT
-	var f = S.fighters[solo_slot]
+	var f = _F[solo_slot]
 	match solo_kind:
 		"launch":
 			if solo_phase == "follow":
@@ -2085,7 +2154,7 @@ func _update_solo(S: SimState) -> void:
 		"hold":
 			# On the attacker until the impact (a building hit, or the landing, or the cap), then the cut to the victim.
 			var v: int = _launch_victim
-			if v < 0 or _impact_evt[v] or S.fighters[v].state != "launched" or solo_t >= CamParams.HOLD_MAX:
+			if v < 0 or _impact_evt[v] or _F[v].state != "launched" or solo_t >= CamParams.HOLD_MAX:
 				if v >= 0 and _cut_gate("hold_to_victim") == "cut":
 					_start_cut(S, v)
 				else:
@@ -2107,7 +2176,7 @@ func _update_solo(S: SimState) -> void:
 
 ## The KO'd body's pane slot, from the list (0 for the first body, 1 otherwise: the same answer as before, without naming two fighters).
 func _ko_slot(S: SimState) -> int:
-	return 0 if S.fighters.find(S.game.ko) == 0 else 1
+	return 0 if _F.find(S.game.ko) == 0 else 1
 
 
 ## 2v2 with hits across fights: the standing winner of a finished fight (his fight keeps its KO until the rejoin) has his
@@ -2122,7 +2191,7 @@ func _across_tick(S: SimState) -> void:
 	var won: int = -1
 	if S.game.ko != null and not SimCore.ended(S):
 		for k in range(2):
-			if S.fighters[k] != S.game.ko and not bool(S.fighters[k].get("out")):
+			if _F[k] != S.game.ko and not bool(_F[k].get("out")):
 				won = k
 	_ac_won = won
 	if solo_kind == "across" and (won < 0 or solo_slot != won):
@@ -2137,9 +2206,9 @@ func _across_tick(S: SimState) -> void:
 	# doesn't flip the frame); the lead eases at one whole lead a FOCUS_EASE, so a turn round goes through the middle.
 	var to: float = 0.0
 	if solo_kind == "across":
-		var D = DirOutside.focusAcross(S, S.fighters[solo_slot], SimConst.W * 0.5)
+		var D = DirOutside.focusAcross(S, _F[solo_slot], SimConst.W * 0.5)
 		if D != null:
-			var dx: float = SimWrap.sdx(S.fighters[solo_slot].x, D.x)
+			var dx: float = SimWrap.sdx(_F[solo_slot].x, D.x)
 			to = signf(dx) * smoothstep(CamParams.ACROSS_NEAR, CamParams.ACROSS_NEAR * 10.0, absf(dx))
 	_ac_w = move_toward(_ac_w, to, DT / CamParams.FOCUS_EASE)
 
@@ -2206,7 +2275,7 @@ func _update_panel(S: SimState) -> void:
 		live[id] = true
 		if not _beams_seen.has(id):
 			if time - _derived_beams_t > DT * 1.5:   # not a beam the swat or the split just made
-				_panel_request(S, "signature", S.fighters.find(b.A))
+				_panel_request(S, "signature", _F.find(b.A))
 	_beams_seen = live
 	if _pn.is_empty():
 		return
@@ -2241,7 +2310,7 @@ func _panel_band(S: SimState) -> int:
 		var r: Rect2 = _panel_rect(band).grow(8.0)
 		var free: bool = true
 		for k in range(2):
-			var f = S.fighters[k]
+			var f = _F[k]
 			var pi: int = k if _cur.shows(k) else 0
 			var feet: Vector2 = _cur.screen_pos(pi, f.x, f.y, float(f.z))
 			var head: Vector2 = _cur.screen_pos(pi, f.x, f.y + CamParams.BODY_H, float(f.z))
@@ -2269,7 +2338,7 @@ func _panel_frame(S: SimState) -> Dictionary:
 	var slot: int = int(_pn["slot"])
 	var rect: Rect2 = _panel_rect(int(_pn["band"]))
 	var ph: float = rect.size.y
-	var f = S.fighters[slot]
+	var f = _F[slot]
 	var z: float = CamParams.PANEL_FILL * ph / CamParams.PANEL_BODY
 	if not still:
 		z *= 1.0 + CamParams.PANEL_PUSH * clampf(t / dur, 0.0, 1.0)
@@ -2313,7 +2382,7 @@ func _place_dx(S: SimState, x_from: float, thing, x: float, z: float = 0.0) -> f
 ## lost (their face area, scaled by how much is gone) and the knockback trenches, inside the part of the screen that side
 ## will have, nearer counting more. Sets wreck_dir (+1 right, -1 left, 0 when little is in view) and wreck_score.
 func _wreck_scan(S: SimState, w: int) -> void:
-	var wf = S.fighters[w]
+	var wf = _F[w]
 	var zf: float = CamParams.R_WRECK * _m() * vh_s / CamParams.BODY_H
 	var reach: float = CamParams.WRECK_REACH * vw / maxf(zf, 0.01)
 	var side: Array = [0.0, 0.0]   # [left, right]
@@ -2444,7 +2513,7 @@ func _overlay_cam(S: SimState) -> Vector3:
 	var fy: float = _ov_pt.y
 	var fz: float = _ov_pt.z
 	if _ov_slot >= 0:
-		var f = S.fighters[_ov_slot]
+		var f = _F[_ov_slot]
 		fx = f.x
 		fy = f.y + CamParams.CHEST
 		fz = float(f.z)
@@ -2561,7 +2630,7 @@ func _intro_adopt(S: SimState) -> void:
 	var held: Array = [false, false]
 	var falling: int = -1
 	for i in range(2):
-		var f = S.fighters[i]
+		var f = _F[i]
 		if f.state == "intro" or f.state == "waiting":
 			var g: float = WorldTerrain.groundY(S, f.x)
 			if f.y >= g + SimIntro.fallHeight - 1.0:
@@ -2572,13 +2641,13 @@ func _intro_adopt(S: SimState) -> void:
 	split_wanted = false
 	sep = 0.0
 	if falling >= 0:
-		var fg: float = WorldTerrain.groundY(S, S.fighters[falling].x)
+		var fg: float = WorldTerrain.groundY(S, _F[falling].x)
 		_intro_fall(S, falling, fg, fg + SimIntro.fallHeight)
 	elif held[0] != held[1]:
 		var a: int = 1 if held[0] else 0
 		var cr: float = 150.0
 		for c in S.craters:
-			if absf(SimWrap.sdx(c.x, S.fighters[a].x)) < 8.0:
+			if absf(SimWrap.sdx(c.x, _F[a].x)) < 8.0:
 				cr = c.r
 		_intro_land(S, a, cr)
 	elif not held[0] and not held[1]:
@@ -2593,7 +2662,7 @@ func _intro_fall(S: SimState, a: int, ground_y: float, top_y: float) -> void:
 		return   # refused by the register: the camera stays, and he drops into the frame
 	if reduced_motion:
 		# The camera does not fall with him: it waits, level and still, on the spot he will land on, and he drops into frame.
-		var f = S.fighters[a]
+		var f = _F[a]
 		_ov_kind = "intro"
 		_ov_t = 0.0
 		_ov_dur = 5.0
@@ -2797,8 +2866,8 @@ func _rally_r(S: SimState, i: int, r: float) -> float:
 
 
 func _rally_r_open(S: SimState, i: int, r: float) -> float:
-	var f = S.fighters[i]
-	var c = S.fighters[1 - i]
+	var f = _F[i]
+	var c = _F[1 - i]
 	var dx: float = absf(SimWrap.sdx(f.x, c.x)) + CamParams.BODY_H * 0.5
 	var dy: float = absf(float(c.y) - float(f.y)) + CamParams.BODY_H
 	var r_fit: float = minf(CamParams.RALLY_FIT_X * vw / dx, CamParams.RALLY_FIT_Y * vh_s / dy) * CamParams.BODY_H / vh_s
@@ -2821,7 +2890,7 @@ func _rally_turn(S: SimState, nb: int) -> void:
 	if solo_kind != "launch" or solo_slot != ob or ob == nb or _cur == null or (e > 0.001 and e < 0.999):
 		return   # (no rally shot running, or its pane still opening: his send starts its own launch shot, from what is on the screen)
 	var pi: int = ob if _cur.shows(ob) else (0 if _cur.shows(0) else 1)
-	var f = S.fighters[nb]
+	var f = _F[nb]
 	var sp: Vector2 = _cur.screen_pos(pi, f.x, f.y + CamParams.CHEST, float(f.z))
 	_snap_focus(S, nb)
 	_zo[nb] = _cur.cam_z[pi]
@@ -2963,7 +3032,7 @@ func _update_layout() -> void:
 # ---------------------------------------------------------------------------------------------------- cameras
 
 func _snap_focus(S: SimState, i: int) -> void:
-	var f = S.fighters[i]
+	var f = _F[i]
 	_fx[i] = f.x
 	_fy[i] = f.y + CamParams.CHEST
 	_ppx[i] = f.x
@@ -3007,8 +3076,8 @@ func _struggle_tick(S: SimState) -> void:
 			_st_mid += (m - _st_mid) * (1.0 - exp(-DT / CamParams.STRUGGLE_MID_TAU))
 	_st_on = on
 	if on:
-		_st_a = maxi(0, S.fighters.find(cl.A))
-		_st_d = maxi(0, S.fighters.find(cl.D))
+		_st_a = maxi(0, _F.find(cl.A))
+		_st_d = maxi(0, _F.find(cl.D))
 	_st_w = move_toward(_st_w, 1.0 if on else 0.0, DT / CamParams.STRUGGLE_FADE)
 	# the brink's weight and its winner (who may leave the one view's edge without opening the split)
 	_brink_w = smoothstep(0.0, 1.0, _st_w) * smoothstep(CamParams.STRUGGLE_BRINK_0, CamParams.STRUGGLE_BRINK_1, absf(_st_mid - 0.5) * 2.0) if struggle_brink else 0.0
@@ -3023,8 +3092,8 @@ func _merged_target(S: SimState) -> Vector3:
 	if fold_active:
 		var fit: float = minf(vw, vh) / (CamParams.FOLD_FIT * maxf(_fold.z, 1.0))
 		return Vector3(_fold.x, _fold.y, clampf(fit, z_min(vw), _zcap()))
-	var A = S.fighters[0]
-	var B = S.fighters[1]
+	var A = _F[0]
+	var B = _F[1]
 	var d: float = SimWrap.sdx(A.x, B.x)
 	var mx: float = A.x + d * 0.5
 	var my: float = clampf((A.y + B.y) * 0.5 + 40.0, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
@@ -3047,7 +3116,7 @@ func _merged_target(S: SimState) -> Vector3:
 		ahead = maxf(ahead, CamParams.DOUBLE_SLIDE_SPAN)   # the pull-back starts at the contact, to hold both slides (6 bh each way)
 	var many_z: float = 0.0
 	_many_marks = []
-	if many_framing and S.fighters.size() > 2:
+	if (many_framing or _horde) and _F.size() > 2:
 		var ms: Dictionary = _many_set(S, mx, ahead, dy_pair, y_mid)
 		mx = float(ms["mx"])
 		ahead = float(ms["ahead"])
@@ -3062,8 +3131,8 @@ func _merged_target(S: SimState) -> Vector3:
 	if _st_w > 0.0:
 		# the struggle: the focus leans toward the meeting point, and the view tightens as the decision nears (all of it eased in and out by _st_w)
 		var sw_st: float = smoothstep(0.0, 1.0, _st_w)
-		var ca = S.fighters[_st_a]
-		var cd = S.fighters[_st_d]
+		var ca = _F[_st_a]
+		var cd = _F[_st_d]
 		var meet: float = SimWrap.wrap(ca.x + _st_mid * SimWrap.sdx(ca.x, cd.x))
 		var shift: float = CamParams.STRUGGLE_FOCUS * sw_st * SimWrap.sdx(mx, meet)
 		# the lean never takes a fighter toward the edge of the one view (a fighter lost off its edge opens the split): both stay inside 0.42 of the width
@@ -3199,16 +3268,20 @@ func _merged_target(S: SimState) -> Vector3:
 ## centre by at most MANY_PULL of the width. Returns the target's mx, span (ahead), vertical spread and mid height, and
 ## fills `_many_marks`.
 func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) -> Dictionary:
-	var one = S.fighters[0]
-	var n: int = mini(S.fighters.size(), _many_w.size())
+	var one = _F[0]
+	var n: int = mini(_F.size(), _many_w.size())
 	var near_k: int = 1
 	var near_d: float = 1.0e18
 	for k in range(1, n):
-		var dk: float = absf(SimWrap.sdx(one.x, S.fighters[k].x))
+		if _horde and k >= 2 and bool(_F_out[k]):
+			continue   # (a horde match: an away place is nobody's partner)
+		var dk: float = absf(SimWrap.sdx(one.x, _F[k].x))
 		if dk < near_d:
 			near_d = dk
 			near_k = k
-	var cur_d: float = absf(SimWrap.sdx(one.x, S.fighters[clampi(_many_partner, 1, n - 1)].x))
+	var cur_d: float = absf(SimWrap.sdx(one.x, _F[clampi(_many_partner, 1, n - 1)].x))
+	if _horde and bool(_F_out[clampi(_many_partner, 1, n - 1)]) and clampi(_many_partner, 1, n - 1) >= 2:
+		cur_d = 1.0e18   # (the partner went away: the nearest takes over)
 	if near_d + CamParams.MANY_PARTNER_BH * CamParams.BODY_H < cur_d:
 		_many_partner = near_k
 	var ps: int = clampi(_many_partner, 1, n - 1)
@@ -3216,13 +3289,13 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 	var hi: float = 0.0
 	var y_lo: float = float(one.y)
 	var y_hi: float = float(one.y)
-	var r1: float = SimWrap.sdx(one.x, S.fighters[1].x)
+	var r1: float = SimWrap.sdx(one.x, _F[1].x)
 	lo = minf(lo, r1)
 	hi = maxf(hi, r1)
-	y_lo = minf(y_lo, float(S.fighters[1].y))
-	y_hi = maxf(y_hi, float(S.fighters[1].y))
+	y_lo = minf(y_lo, float(_F[1].y))
+	y_hi = maxf(y_hi, float(_F[1].y))
 	var tier: float = 1.0
-	for f in S.fighters:
+	for f in _F:
 		tier = maxf(tier, float(f.tier))
 	var m: float = _m()
 	var rel_mid: float = SimWrap.sdx(one.x, mx)
@@ -3235,16 +3308,19 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 	for k in range(2, n):
 		if k != ps:
 			rest.append(k)
-	rest.sort_custom(func(a, b): return absf(SimWrap.sdx(one.x, S.fighters[a].x) - rel_mid) < absf(SimWrap.sdx(one.x, S.fighters[b].x) - rel_mid))
+	rest.sort_custom(func(a, b): return absf(SimWrap.sdx(one.x, _F[a].x) - rel_mid) < absf(SimWrap.sdx(one.x, _F[b].x) - rel_mid))
 	order.append_array(rest)
 	if ps == 1:
 		order.push_front(-1)   # the second principal is already in; his weight stays 1
-	var fz: float = (float(S.fighters[0].z) + float(S.fighters[1].z)) * 0.5
+	var fz: float = (float(_F[0].z) + float(_F[1].z)) * 0.5
 	var members: Array = []   # [slot, weight]
 	for k in order:
 		if k < 0:
 			continue
-		var g = S.fighters[k]
+		if _horde and bool(_F_out[k]):
+			_many_w[k] = 0.0   # away (a horde match): no weight, so a body that arrives in this slot eases in
+			continue
+		var g = _F[k]
 		var gy: float = float(g.y)
 		var rk: float = SimWrap.sdx(one.x, g.x)
 		var tgt: float = 0.0
@@ -3255,8 +3331,8 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 			side = 0
 		elif absf(float(g.z) - fz) > CamParams.MANY_DEPTH:
 			tgt = 0.0   # out of the frame for sizing; drawn if he is on the screen
-		elif k == ps:
-			tgt = 1.0
+		elif k == ps or (_horde and _in_reach(S, k)):
+			tgt = 1.0   # (a horde match: the pack in reach, as the partner)
 		else:
 			var nlo: float = minf(lo, rk)
 			var nhi: float = maxf(hi, rk)
@@ -3285,7 +3361,7 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 	var rel_f: float = SimWrap.sdx(one.x, fx)
 	var half: float = maxf(absf(rel_f), absf(r1 - rel_f))
 	for mw in members:
-		half = maxf(half, float(mw[1]) * absf(SimWrap.sdx(one.x, S.fighters[int(mw[0])].x) - rel_f))
+		half = maxf(half, float(mw[1]) * absf(SimWrap.sdx(one.x, _F[int(mw[0])].x) - rel_f))
 	return {"mx": fx, "ahead": minf(SimConst.HALF, maxf(ahead, 2.0 * half)), "dy": maxf(dy, y_hi - y_lo), "y_mid": (y_lo + y_hi) * 0.5 if not _bc_on else y_mid}
 
 
@@ -3298,12 +3374,12 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 func _many_pane_tick(S: SimState, i: int) -> void:
 	_many_pzf[i] = 1.0
 	_many_pull[i] = 0.0
-	var n: int = mini(S.fighters.size(), 5)
-	if not many_framing or n <= 2:
+	var n: int = mini(_F.size(), 5)
+	if not (many_framing or _horde) or n <= 2:
 		return
 	var pw: Array = _many_pw[i]
-	var one = S.fighters[0]
-	var f = S.fighters[i]
+	var one = _F[0]
+	var f = _F[i]
 	var half: float = lerpf(1.0, 0.5, smoothstep(0.0, 1.0, sep))
 	var vw_pane: float = vw * half
 	var z_base: float = CamParams.R_PANE * _m() * vh_s / CamParams.BODY_H
@@ -3313,24 +3389,29 @@ func _many_pane_tick(S: SimState, i: int) -> void:
 	var y_lo: float = float(f.y)
 	var y_hi: float = float(f.y)
 	var tier: float = 1.0
-	for g in S.fighters:
+	for g in _F:
 		tier = maxf(tier, float(g.tier))
 	var z_floor_p: float = CamParams.MANY_PIX_PRINCIPAL / CamParams.BODY_H
 	var z_lim: float = maxf(z_floor_p, z_base * CamParams.MANY_KEEP)
 	var cands: Array = []
 	for k in range(2, n):
 		var mine: bool = false
-		if i == 0:
-			mine = k == ps or absf(SimWrap.sdx(one.x, S.fighters[k].x)) + CamParams.MANY_ASSIGN_BH * CamParams.BODY_H < absf(SimWrap.sdx(S.fighters[1].x, S.fighters[k].x))
+		if _horde and bool(_F_out[k]):
+			pw[k] = 0.0   # away (a horde match): no weight
+			continue
+		if _horde:
+			mine = int(S.horde.mark[k]) == i   # a horde match: a place goes with the seat it is fighting
+		elif i == 0:
+			mine = k == ps or absf(SimWrap.sdx(one.x, _F[k].x)) + CamParams.MANY_ASSIGN_BH * CamParams.BODY_H < absf(SimWrap.sdx(_F[1].x, _F[k].x))
 		else:
-			mine = k != ps and not (absf(SimWrap.sdx(one.x, S.fighters[k].x)) + CamParams.MANY_ASSIGN_BH * CamParams.BODY_H < absf(SimWrap.sdx(S.fighters[1].x, S.fighters[k].x)))
+			mine = k != ps and not (absf(SimWrap.sdx(one.x, _F[k].x)) + CamParams.MANY_ASSIGN_BH * CamParams.BODY_H < absf(SimWrap.sdx(_F[1].x, _F[k].x)))
 		if mine:
 			cands.append(k)
 		else:
 			pw[k] = move_toward(float(pw[k]), 0.0, CamParams.MANY_RATE)
-	cands.sort_custom(func(a, b): return absf(SimWrap.sdx(f.x, S.fighters[a].x)) < absf(SimWrap.sdx(f.x, S.fighters[b].x)))
+	cands.sort_custom(func(a, b): return absf(SimWrap.sdx(f.x, _F[a].x)) < absf(SimWrap.sdx(f.x, _F[b].x)))
 	for k in cands:
-		var g = S.fighters[k]
+		var g = _F[k]
 		var rk: float = SimWrap.sdx(f.x, g.x)
 		var gy: float = float(g.y)
 		var tgt: float = 0.0
@@ -3339,7 +3420,7 @@ func _many_pane_tick(S: SimState, i: int) -> void:
 		else:
 			var span_c: float = maxf(hi, rk) - minf(lo, rk)
 			var zc: float = zoom_u(vw_pane, vh, span_c, maxf(0.0, maxf(y_hi, gy) - minf(y_lo, gy)), tier, _m(), false)
-			var lim_k: float = z_floor_p if (k == ps and i == 0) else z_lim   # the one's partner is held down to the principal's pixel floor, the others to three quarters of the pane's size
+			var lim_k: float = z_floor_p if ((k == ps and i == 0) or (_horde and _in_reach(S, k))) else z_lim   # the one's partner is held down to the principal's pixel floor, the others to three quarters of the pane's size
 			tgt = smoothstep(CamParams.MANY_JOIN * lim_k, CamParams.MANY_LEAVE * lim_k, zc)
 		var w: float = move_toward(float(pw[k]), tgt, CamParams.MANY_RATE)
 		pw[k] = w
@@ -3368,7 +3449,7 @@ func _snap_merged(S: SimState) -> void:
 
 
 func _own_zoom_target(S: SimState, i: int) -> float:
-	var f = S.fighters[i]
+	var f = _F[i]
 	var m: float = _m()
 	var r: float = CamParams.R_PANE * m
 	var pz: float = 1.0 / cos(deg_to_rad(_pitch_now))   # a pitched camera foreshortens a standing fighter by cos(pitch)
@@ -3437,7 +3518,7 @@ func _own_zoom_target(S: SimState, i: int) -> float:
 		var zfl: float = (CamParams.READ_FAST if readable else CamParams.R_FLOOR) * vh_s / CamParams.BODY_H
 		if i == _ac_won and float(_vsm[i]) > CamParams.ACROSS_WIDE_SPEED:
 			zfl = CamParams.ACROSS_WIDE_R * vh_s / CamParams.BODY_H   # a finished fight's winner flying across the world: wide while he's really flying, as a flat send's
-		if many_framing and S.fighters.size() > 2:
+		if (many_framing or _horde) and _F.size() > 2:
 			zfl = maxf(zfl, CamParams.MANY_PIX_FLOOR / CamParams.BODY_H)   # a pane's pixel floor in a many-body match (a share of a phone's height is 12 px)
 		var gv: float = _scroll_gov(maxf(maxf(float(_vsm[i]), _gov_armed()), _body_speed(f)), z * pz)
 		_gov_bind[i] = gv < 0.999
@@ -3467,7 +3548,7 @@ func _own_zoom_target(S: SimState, i: int) -> float:
 		var k: float = CamParams.K_FACTOR * vh
 		var den: float = 1.0 / z - w / k
 		z = zmax if den <= 1.0 / zmax else 1.0 / den
-	if many_framing:
+	if many_framing or _horde:
 		z = maxf(z * float(_many_pzf[i]), minf(z, CamParams.MANY_PIX_PRINCIPAL / CamParams.BODY_H))   # the bodies assigned to this pane, down to the principal's pixel floor
 	return clampf(z * pz, z_min(vw), zmax * pz)
 
@@ -3504,11 +3585,11 @@ func _anchor(S: SimState, i: int) -> Vector2:
 	var target: Vector2 = rest
 	var solo_pt: Vector2 = Vector2(vw * 0.5, vh * 0.62)
 	if (solo_kind == "launch" or solo_kind == "hold") and solo_slot == i:
-		var f = S.fighters[i]
+		var f = _F[i]
 		var want: float = CamParams.LAUNCH_TRAIL if f.vx >= 0.0 else 1.0 - CamParams.LAUNCH_TRAIL
 		if solo_kind == "hold" and _launch_victim >= 0:
 			# The attacker stands on the side away from where the opponent was thrown, so the throw has room.
-			var to_v: float = SimWrap.sdx(f.x, S.fighters[_launch_victim].x)
+			var to_v: float = SimWrap.sdx(f.x, _F[_launch_victim].x)
 			want = 0.4 if to_v >= 0.0 else 0.6
 		if _rally_on and solo_kind == "launch" and i == _rally_body:
 			# A rally's anchor moves on a critically damped spring: an overtake's reversal and a spike's drop start and land eased.
@@ -3532,7 +3613,7 @@ func _anchor(S: SimState, i: int) -> Vector2:
 			"fall":
 				solo_pt = Vector2(vw * 0.5, vh * CamParams.INTRO_FALL_ANCHOR_Y)
 			"face":
-				solo_pt = Vector2(vw * (0.42 if S.fighters[i].face >= 0.0 else 0.58), vh * 0.66)
+				solo_pt = Vector2(vw * (0.42 if _F[i].face >= 0.0 else 0.58), vh * 0.66)
 			_:
 				solo_pt = Vector2(vw * 0.5, vh * (CamParams.INTRO_LAND_ANCHOR_Y if not reduced_motion else 0.62))
 	if solo_kind == "wreck" and solo_slot == i:
@@ -3614,7 +3695,7 @@ func _depth_s_at(f, fz0: float, z: float) -> float:
 
 ## The perspective scale of fighter i at the depth he has now, for the pane's current zoom.
 func _depth_s(S: SimState, i: int, z: float) -> float:
-	var zz: float = float(S.fighters[i].z) - float(_fz[i])
+	var zz: float = float(_F[i].z) - float(_fz[i])
 	if zz == 0.0:
 		return 1.0
 	var d: float = CamParams.K_FACTOR * vh / z
@@ -3683,6 +3764,10 @@ var flash_bundle: bool = false                          # OFF since 2026-10-19 (
 var flash_bundle_reduced_only: bool = true              # ... on only while the reduced-flashing setting is on (the default of the game: EP's decision of 2026-10-16); the ordinary mode is what it was
 var _fb_prev: int = -1                                  # the bundle's last state (-1 not yet seen)
 var many_framing: bool = false                         # one versus many (docs/camera/one-v-many.md): the shared view frames the principals and the bodies that fit; off by default
+var _F: Array = []                                      # the bodies the rig frames, by slot (_roster): S.fighters, or a horde match's camera roster
+var _F_out: Array = [false, false, false, false, false] # a horde match: the slots whose body is away, stood in for by the home seat, with no weight in any framing set
+var _horde: bool = false                                # a horde match (S.hordeOn): many-body framing on, away bodies stood in for
+var _F_pair: Array = []                                 # a horde match: the two bodies the rig's pair was last tick (a join or a leave changes them: a relocation's cut)
 var _many_w: Array = [1.0, 1.0, 0.0, 0.0, 0.0]          # each body's weight in the framing set, moved toward its target by MANY_RATE a tick (no step when one joins or leaves)
 var _many_dbg: Array = []
 var _many_pw: Array = [[0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0]]   # pane i's weight for body k in his framing set (moves at MANY_RATE a tick)
@@ -3774,8 +3859,8 @@ func _update_focus_depth(S: SimState) -> void:
 			_fz = [0.0, 0.0]
 			_fzm = 0.0
 		return
-	var A = S.fighters[0]
-	var B = S.fighters[1]
+	var A = _F[0]
+	var B = _F[1]
 	var flight: bool = A.state == "launched" or B.state == "launched" or chase_slot >= 0 or solo_kind == "launch"
 	var cap: float = (CamParams.DOLLY_CAP_FLIGHT if flight else CamParams.DOLLY_CAP_BRAWL) * DT
 	var k: float = 1.0 - exp(-DT / CamParams.DOLLY_TAU)
@@ -3786,7 +3871,7 @@ func _update_focus_depth(S: SimState) -> void:
 	# So the focus takes DOLLY_FEED of the target's own step this tick, outright, and eases the rest: the onset and the stop
 	# are each (1 - DOLLY_FEED) of the drift (3.8% a second), and a steady drift's lag settles at 22 units.
 	for i in range(2):
-		var ti: float = clampf(float(S.fighters[i].z), CamParams.DOLLY_Z_BACK, CamParams.DOLLY_Z_FRONT)
+		var ti: float = clampf(float(_F[i].z), CamParams.DOLLY_Z_BACK, CamParams.DOLLY_Z_FRONT)
 		var di: float = clampf(ti - float(_fzt[i]), -cap, cap)
 		_fzt[i] = ti
 		var fi: float = float(_fz[i]) + CamParams.DOLLY_FEED * di + clampf((ti - float(_fz[i])) * k, -cap, cap)
@@ -3853,9 +3938,9 @@ func _snap_focus_depth(S: SimState) -> void:
 		_fzm = 0.0
 		return
 	for i in range(2):
-		_fz[i] = clampf(float(S.fighters[i].z), CamParams.DOLLY_Z_BACK, CamParams.DOLLY_Z_FRONT)
+		_fz[i] = clampf(float(_F[i].z), CamParams.DOLLY_Z_BACK, CamParams.DOLLY_Z_FRONT)
 		_fzt[i] = _fz[i]
-	_fzm = clampf((float(S.fighters[0].z) + float(S.fighters[1].z)) * 0.5, CamParams.DOLLY_Z_BACK, CamParams.DOLLY_Z_FRONT)
+	_fzm = clampf((float(_F[0].z) + float(_F[1].z)) * 0.5, CamParams.DOLLY_Z_BACK, CamParams.DOLLY_Z_FRONT)
 	_fzmt = _fzm
 
 
@@ -3885,7 +3970,7 @@ func _pane_is_shown_alone(i: int) -> bool:
 func _lh_catching(S: SimState, i: int) -> bool:
 	if not launch_hold or reduced_motion or _land_t > CamParams.LAND_HOLD + CamParams.LH_CATCH_MAX:
 		return false
-	var f = S.fighters[i]
+	var f = _F[i]
 	var ex: float = SimWrap.sdx(_fx[i], f.x) * _zo[i]
 	var ey: float = (f.y + CamParams.CHEST - _fy[i]) * _zo[i]
 	return sqrt(ex * ex + ey * ey) / vw > CamParams.LH_CATCH_W
@@ -3916,7 +4001,7 @@ func _update_stage(S: SimState) -> void:
 	for i in range(2):
 		if not bool(_stg_on[i]):
 			continue
-		var f = S.fighters[i]
+		var f = _F[i]
 		_stg_age[i] = int(_stg_age[i]) + 1
 		var off: bool = (not depth_dolly) or reduced_motion or int(_stg_age[i]) > CamParams.STAGE_MAX
 		if f.state != "launched":
@@ -3938,7 +4023,7 @@ func _update_cameras(S: SimState) -> void:
 	_struggle_tick(S)
 	_update_focus_depth(S)
 	_update_stage(S)
-	_pair_near = sqrt(pow(SimWrap.sdx(S.fighters[0].x, S.fighters[1].x), 2.0) + pow(S.fighters[1].y - S.fighters[0].y, 2.0)) < CamParams.MZ_NEAR
+	_pair_near = sqrt(pow(SimWrap.sdx(_F[0].x, _F[1].x), 2.0) + pow(_F[1].y - _F[0].y, 2.0)) < CamParams.MZ_NEAR
 	if _slam_slot >= 0:
 		_slam_run(S)
 	var stiff: bool = _slam_slot >= 0 and e > 0.0
@@ -3950,7 +4035,7 @@ func _update_cameras(S: SimState) -> void:
 	var zrate: float = CamParams.ZOOM_RATE_TRANS if transition else CamParams.ZOOM_RATE
 	_zr_now = zrate
 	for i in range(2):
-		var f = S.fighters[i]
+		var f = _F[i]
 		var tau_x: float = CamParams.TAU_X
 		var tau_y: float = CamParams.TAU_Y
 		var freeze: bool = false
@@ -4093,7 +4178,7 @@ func _update_cameras(S: SimState) -> void:
 			freeze = true   # a rush's pane waits RUSH_COMMIT_TICKS before its cut ahead: still, not following him (the whip of a pane chasing 18,000 units a second was 63 more rush jolts in the sweep)
 		if _rush_pin[i]:
 			var rp = f.rush
-			if rp == null or (rp.tgt == null and not bool(_pin_point[i])) or solo_kind != "" or sep < 0.999:
+			if rp == null or (_rt(rp) == null and not bool(_pin_point[i])) or solo_kind != "" or sep < 0.999:
 				_rush_pin[i] = false
 				_pin_point[i] = false
 				# The rush ended before he got there (a parry, a knock-back): a pane aimed far from him cuts back to him once,
@@ -4105,12 +4190,12 @@ func _update_cameras(S: SimState) -> void:
 					rush_cuts += 1
 			else:
 				_rush_pin_t[i] = time
-				if bool(_pin_point[i]) and rp.tgt == null:
+				if bool(_pin_point[i]) and _rt(rp) == null:
 					_fx[i] = SimWrap.wrap(rp.px)
 					_fy[i] = rp.py + CamParams.CHEST
 				else:
-					_fx[i] = SimWrap.wrap(rp.tgt.x + rp.off)
-					_fy[i] = rp.tgt.y + CamParams.CHEST
+					_fx[i] = SimWrap.wrap(_rt(rp).x + rp.off)
+					_fy[i] = _rt(rp).y + CamParams.CHEST
 				freeze = true
 		if not freeze:
 			# The lag bound (camera-v2.md section 2). e is the fighter's offset from where the camera is aiming, in screen
@@ -4314,7 +4399,7 @@ func _update_cameras(S: SimState) -> void:
 		var tau_m: float = lerpf(CamParams.MERGED_TAU, CamParams.SLAM_TAU, sw) if stiff else CamParams.MERGED_TAU
 		var edge: float = 0.0
 		for fi in range(2):
-			edge = maxf(edge, absf(SimWrap.sdx(_mx, S.fighters[fi].x)) * _mz / vw)
+			edge = maxf(edge, absf(SimWrap.sdx(_mx, _F[fi].x)) * _mz / vw)
 		if edge > 0.30:
 			tau_m /= 1.0 + CamParams.LAG_GAIN * (minf(edge, 0.46) - 0.30) / 0.16
 		var km: float = 1.0 - exp(-DT / tau_m)
@@ -4346,7 +4431,7 @@ func _update_cameras(S: SimState) -> void:
 			# the bodies the one view frames: the rig's pair, the roster's first two (as _pair_speed; more only under many_framing)
 			var dk_hi: float = -1.0e18
 			var dk_lo: float = 1.0e18
-			for f in S.fighters.slice(0, 2):
+			for f in _F.slice(0, 2):
 				var dk: float = SimWrap.sdx(_mx, f.x)
 				dk_hi = maxf(dk_hi, dk)
 				dk_lo = minf(dk_lo, dk)
@@ -4389,7 +4474,7 @@ func _slam_handover() -> void:
 
 
 func _outputs(S: SimState) -> void:
-	_sim_f = S.fighters.slice(0, 2)
+	_sim_f = _F.slice(0, 2)
 	var w: float = 1.0 - _smootherstep(sep)
 	_slam_handover()
 	# a shot handing the screen to another pane this tick (the slot a shot takes changed): the only step an anchor's ease takes in; a layout's
@@ -4418,7 +4503,7 @@ func _outputs(S: SimState) -> void:
 		_anch_ok[i] = true
 		# (read only by the blends below: _blend_cam takes the shared camera whole at w = 1, so in one view only a shot's subject needs his)
 		if not lean_step or w < 1.0 or (solo_slot == i and solo_w > 0.0):
-			_owns[i] = _cam_from_focus(i, _zo[i], _anchors[i], float(S.fighters[i].z) - float(_fz[i]))
+			_owns[i] = _cam_from_focus(i, _zo[i], _anchors[i], float(_F[i].z) - float(_fz[i]))
 	var shared: Vector3 = Vector3(_mx, _my, _mz)
 	var fz_sh: float = _fzm
 	if solo_slot >= 0 and solo_w > 0.0:
@@ -4436,13 +4521,13 @@ func _outputs(S: SimState) -> void:
 		var sv_pt: Vector2 = Vector2(-1.0e9, 0.0)   # (the struggle's join: where fighter i is placed on the screen, kept at the drawn zoom below)
 		var fzo_i: float = lerpf(float(_fz[i]), fz_sh, w)   # the depth the displayed camera is defined at
 		_fzo[i] = fzo_i
-		var fz_i: float = float(S.fighters[i].z) - fzo_i
+		var fz_i: float = float(_F[i].z) - fzo_i
 		if w > 0.0 and w < 1.0 and (_pitch_now != 0.0 or absf(fz_i) > 1.0 or absf(float(_fz[i]) - fz_sh) > 1.0 or _sv_hold) and solo_kind == "" and _ov_kind == "":   # (_sv_hold: the trial's struggle joins a pair up to the ring apart, and a camera blend slid both out of their panes mid-join)
 			# At a pitch or in depth the screen is not linear in the camera's y: blending the cameras let the fighter
 			# leave the screen mid-blend (a pair 2,600 units apart in depth at 49 degrees: fighter 0 190 px below the
 			# bottom while the split opened). Blend where he is on the screen instead: the camera that puts him at
 			# the mix of his place in the shared view and his anchor, at the blended zoom.
-			var f_i = S.fighters[i]
+			var f_i = _F[i]
 			var ps: Vector2 = SplitFrame.project(shared.x, shared.y, shared.z, _pitch_now, vw, vh, f_i.x, f_i.y + CamParams.CHEST, float(f_i.z) - fz_sh)
 			o = _cam_at(f_i.x, f_i.y + CamParams.CHEST, fz_i, o.z, ps.lerp(_anchors[i], 1.0 - w))
 			if _sv_hold:
@@ -4454,7 +4539,7 @@ func _outputs(S: SimState) -> void:
 			var cap_up: float = cap
 			if merge_zoom_limit and not reduced_motion and _merging_now():
 				cap_up = minf(cap, CamParams.READ_MZ if readable else CamParams.MZ_RATE)
-			if _sw_ticks >= CamParams.SWING_SHOT_TICKS and S.fighters[i].state == "launched":
+			if _sw_ticks >= CamParams.SWING_SHOT_TICKS and _F[i].state == "launched":
 				cap_up = 0.0   # no zoom in during a swing on a body in the air (camera.md section 2; Legal e12)
 			var cap_dn: float = 0.0 if (_sw_tall and _sw_ticks > 0 and solo_kind == "") else cap   # tall land near: no pull out either
 			cap_up = maxf(0.0, cap_up - maxf(0.0, d_push))   # (the push's share of this frame's change, see above)
@@ -4464,7 +4549,7 @@ func _outputs(S: SimState) -> void:
 			if sv_pt.x > -1.0e8 and absf(log(z_held) - log(o.z)) > 1.0e-6:
 				# the struggle's join: the comfort cap holds the zoom narrower than the blend's, so aim for the zoom that is drawn with fighter i
 				# on the same screen point (at the blend's zoom and aim he slid out of his pane for 6 ticks from 3,000 apart)
-				var f_sv = S.fighters[i]
+				var f_sv = _F[i]
 				o = _cam_at(f_sv.x, f_sv.y + CamParams.CHEST, fz_i, z_held, sv_pt)
 			# The approach cap's other half: the lens (the focus depth plus the camera's distance to it) is the same whatever moves
 			# it, so a zoom that comes in while the focus goes deeper is held when the lens would close on the face ahead faster
@@ -4498,7 +4583,7 @@ func _outputs(S: SimState) -> void:
 				# the frame at the drawn zoom, taken in as the mismatch grows (2% to 15%), so nothing pops. No human, or two: as before.
 				var hs: int = _human_slot(S)
 				if hs >= 0:
-					var fh = S.fighters[hs]
+					var fh = _F[hs]
 					var ph: Vector2 = SplitFrame.project(o.x, o.y, z_held, _pitch_now, vw, vh, fh.x, fh.y + CamParams.CHEST, float(fh.z) - fzo_i)   # where he's drawn: with his depth and the pitch
 					var px: float = ph.x
 					var m_in: float = CamParams.KEEP_HUMAN_IN * vw
@@ -4566,7 +4651,7 @@ func _pan_cap(S: SimState) -> void:
 	pan_cap_gave_now = false
 	var on: bool = reduced_pan_cap and flash_reduced
 	var launched: bool = false   # (a fighter of the pair launched)
-	for f in S.fighters.slice(0, 2):
+	for f in _F.slice(0, 2):
 		launched = launched or f.state == "launched"
 	var free_cam: bool = _cut_now or _ov_kind != "" or intro_active or fold_active or _lg_slot >= 0 or _lg_rel or solo_kind != "" or (_slam_slot >= 0 and e > 0.0) or _pk_mix > 0.0 or (sep > 0.001 and sep < 0.999) or swing_t >= 0.0   # (the peak launch's own shot, the split's opening and closing, the swing)
 	for i in range(2):
@@ -4736,7 +4821,7 @@ func _pc_in(S: SimState, i: int, c: Vector3, fi: int, pad: float) -> bool:
 		return false
 	var mx: float = pad * vw
 	var my: float = pad * vh
-	var f = S.fighters[fi]
+	var f = _F[fi]
 	var p: Vector2 = SplitFrame.project(c.x, c.y, c.z * _punch_mult(), _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - float(_fzo[i]))   # (as the frame draws it: with the punch)
 	if p.x < mx or p.x > vw - mx or p.y < my or p.y > vh - my:
 		return false
@@ -4803,7 +4888,7 @@ func _subject_leaving(S: SimState, i: int, cam: Vector3) -> bool:
 	var half: float = lerpf(0.5 * vw, minf(a.x, vw - a.x), split_w)
 	var cx: float = lerpf(0.5 * vw, a.x, split_w)
 	for k in subj:
-		var f = S.fighters[int(k)]
+		var f = _F[int(k)]
 		var ps: Vector2 = SplitFrame.project(cam.x, cam.y, cam.z, _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - float(_fzo[i]))
 		if absf(ps.x - cx) > half - pad or ps.y < pad or ps.y > vh - pad:
 			return true
@@ -4815,7 +4900,7 @@ func _subject_leaving(S: SimState, i: int, cam: Vector3) -> bool:
 func _point_rush_end(S: SimState, i: int) -> Vector2:
 	if sep < 0.999 or solo_kind != "":
 		return Vector2(NAN, NAN)
-	var rp = S.fighters[i].rush
+	var rp = _F[i].rush
 	if rp == null or rp.tgt != null or float(rp.end) <= S.T:
 		return Vector2(NAN, NAN)
 	return Vector2(SimWrap.wrap(rp.px), rp.py)
@@ -4959,12 +5044,12 @@ func _mode_name() -> String:
 ## when aimed, or closing fast and off the pane (not `shown`). `side` is +1 when he is to the right in the world,
 ## `screen_dir` the unit vector on the screen from the fighter to him (he may be far off it).
 func _incoming_for(S: SimState, i: int, f: SplitFrame) -> Dictionary:
-	var me = S.fighters[i]
-	var other = S.fighters[1 - i]
+	var me = _F[i]
+	var other = _F[1 - i]
 	var d: float = SimWrap.sdx(me.x, other.x)
 	var dist: float = sqrt(d * d + pow(other.y - me.y, 2.0))
 	var r = other.rush
-	var aimed: bool = r != null and r.tgt == me
+	var aimed: bool = r != null and _rt(r) == me
 	# A lunge's wind-up (he stands still, no rush yet): the countdown starts at the cue, not when he moves.
 	var winding: bool = not aimed and r == null and S.T < _lg_strike and ((_lg_slot == 1 - i and _lg_tgt == i) or (_wd_slot == 1 - i and _wd_tgt == i and time <= _wd_until))
 	var closing: float = maxf(0.0, -_sep_rate)
@@ -5002,9 +5087,9 @@ func _incoming_for(S: SimState, i: int, f: SplitFrame) -> Dictionary:
 func _clear_demand(S: SimState, f: SplitFrame, i: int, region: Rect2) -> Dictionary:
 	var subj: Array = [0, 1] if (f.sep < 0.5 and solo_slot < 0) else ([solo_slot] if solo_slot >= 0 else [i])
 	var n_base: int = subj.size()
-	if many_framing and S.fighters.size() > 2 and solo_slot < 0:
+	if (many_framing or _horde) and _F.size() > 2 and solo_slot < 0:
 		# the bodies in the framing set are acted on too (one versus many): the shared view's set, or the pane's assigned bodies
-		for mk in range(2, mini(S.fighters.size(), 5)):
+		for mk in range(2, mini(_F.size(), 5)):
 			var wk: float = float(_many_w[mk]) if f.sep < 0.5 else float(_many_pw[i][mk])
 			if wk >= 0.5:
 				subj.append(mk)
@@ -5014,7 +5099,7 @@ func _clear_demand(S: SimState, f: SplitFrame, i: int, region: Rect2) -> Diction
 	var h_ref: float = 0.0
 	var pts: Array = []
 	for k in subj:
-		var fk = S.fighters[int(k)]
+		var fk = _F[int(k)]
 		var pos: Vector2 = f.screen_pos(i, fk.x, fk.y + CamParams.CHEST, float(fk.z))
 		var h: float = maxf(f.apparent_height(i, fk.x, fk.y, float(fk.z)), 8.0)
 		h_ref = maxf(h_ref, h)
@@ -5040,7 +5125,7 @@ func _clear_demand(S: SimState, f: SplitFrame, i: int, region: Rect2) -> Diction
 	if n_base == 2:
 		pass   # both boxes are in pts; the bounding rectangle spans the gap
 	elif n_base == 1 and f.sep >= 0.5:
-		var rv = S.fighters[1 - i]
+		var rv = _F[1 - i]
 		var rp: Vector2 = f.screen_pos(i, rv.x, rv.y + CamParams.CHEST, float(rv.z))
 		var own: Vector2 = pts[0][0]
 		var d: Vector2 = rp - own
@@ -5116,7 +5201,7 @@ func _make_clear(S: SimState, f: SplitFrame, i: int, two_up: bool) -> Dictionary
 		target = dm["box"]
 	# the floor: today's hole round each subject (the rectangle is never smaller)
 	if hole_r > 0.0:
-		var fl: Vector2 = f.screen_pos(i, S.fighters[i].x, S.fighters[i].y + CamParams.CHEST, float(S.fighters[i].z))
+		var fl: Vector2 = f.screen_pos(i, _F[i].x, _F[i].y + CamParams.CHEST, float(_F[i].z))
 		var fr: Rect2 = Rect2(fl - Vector2.ONE * hole_r, Vector2.ONE * hole_r * 2.0)
 		target = fr if target.size == Vector2.ZERO else target.merge(fr)
 	# the lead: toward where the action goes, by its speed times CLEAR_LEAD, at most CLEAR_LEAD_MAX of the width
@@ -5257,7 +5342,7 @@ func _make_frame(S: SimState) -> SplitFrame:
 				a_rep = Vector2(_anchors_rep[i]) + d_rep.normalized() * lim_rep
 		_anchors_rep[i] = a_rep
 		f.anchor[i] = a_rep
-		f.ring[i] = SimWrap.wrap(S.fighters[i].x) / SimConst.W * TAU
+		f.ring[i] = SimWrap.wrap(_F[i].x) / SimConst.W * TAU
 		if pane_request_fn.is_valid():
 			var req = pane_request_fn.call(i)
 			if req is Dictionary and req.has("kind"):
@@ -5283,11 +5368,11 @@ func _make_frame(S: SimState) -> SplitFrame:
 		elif e_slot == 1:
 			show0 = false
 	f.active = [show0, show1]
-	if many_framing and S.fighters.size() > 2 and sep >= 0.5:
+	if (many_framing or _horde) and _F.size() > 2 and sep >= 0.5:
 		# in a split view a body is off the frame when neither pane shows him (the merged set's list is for the one view)
 		var marks: Array = []
-		for mk in range(2, mini(S.fighters.size(), 5)):
-			var mg = S.fighters[mk]
+		for mk in range(2, mini(_F.size(), 5)):
+			var mg = _F[mk]
 			var seen: bool = false
 			for pi in range(2):
 				if (f.sees(pi, mg.x, mg.y, float(mg.z)) if lean_step else bool(f.hud_anchor(pi, mg.x, mg.y, float(mg.z))["visible"])):
@@ -5298,7 +5383,7 @@ func _make_frame(S: SimState) -> SplitFrame:
 		f.many_off = marks
 	var two_up: bool = show0 and show1
 	for ci in range(2):
-		var cf = S.fighters[ci]
+		var cf = _F[ci]
 		var h_px: float = f.apparent_height(ci, cf.x, cf.y, float(cf.z))
 		var rad: float = maxf(CamParams.CUTAWAY_MIN_PX, CamParams.CUTAWAY_K * h_px)
 		if solo_kind == "transform" and _tf_phase == "break" and _tf_ver == "full" and not _tf_calm:
@@ -5338,7 +5423,7 @@ func _update_pane_lead(S: SimState) -> void:
 	var n: Vector2 = Vector2(cos(theta), sin(theta))
 	for i in range(2):
 		var tgt: float = 0.0
-		var f = S.fighters[i]
+		var f = _F[i]
 		if merged_lead and not reduced_motion and sep >= 0.999 and e < 0.001 and solo_kind == "" and ((chase_slot != i and f.state != "launched") or (lead_ahead and (split_share <= 0.0 or i == _sh_slot))) and _lg_slot < 0:
 			var w: float = smoothstep(CamParams.PANE_LEAD_V0, CamParams.PANE_LEAD_V1, absf(f.vx))
 			var lead_x: float = CamParams.PANE_LEAD_X
@@ -5360,9 +5445,9 @@ func _update_pane_lead(S: SimState) -> void:
 
 func _update_merged_lead(S: SimState) -> void:
 	var tgt: float = 0.0
-	if merged_lead and not reduced_motion and S.fighters.size() >= 2:
-		var A = S.fighters[0]
-		var B = S.fighters[1]
+	if merged_lead and not reduced_motion and _F.size() >= 2:
+		var A = _F[0]
+		var B = _F[1]
 		var same: bool = signf(A.vx) == signf(B.vx) and A.state != "launched" and B.state != "launched"
 		var vm: float = 0.0
 		var lead_on: bool = false
@@ -5405,8 +5490,8 @@ func _intent_tick(S: SimState) -> void:
 			var kind: String = String(c[1])
 			var w: float = float(CamParams.ANT_W.get(kind, 0.0))
 			var d: int = int(c[2])
-			if w > tgt and d >= 0 and d < S.fighters.size():
-				var victim = S.fighters[d]
+			if w > tgt and d >= 0 and d < _F.size():
+				var victim = _F[d]
 				tgt = w
 				_ant_x = float(victim.x)
 				_ant_y = float(victim.y) + CamParams.CHEST
@@ -5440,7 +5525,7 @@ func _intent_tick(S: SimState) -> void:
 				_ant_x = float(victim.x)
 				_ant_y = float(victim.y) + CamParams.CHEST
 				_ant_pw = float(CamParams.ANT_PUSH_W.get(kind, 1.0))
-				intent_now = "%s in %d ticks on slot %d" % [kind, int(round(ahead)), S.fighters.find(victim)]
+				intent_now = "%s in %d ticks on slot %d" % [kind, int(round(ahead)), _F.find(victim)]
 	if tgt > 0.0 and _ant_w < 0.05:
 		ant_starts += 1
 	var tau: float = CamParams.ANT_TAU_IN if tgt > _ant_w else CamParams.ANT_TAU_OUT
@@ -5813,7 +5898,7 @@ func _peak_tick(S: SimState) -> void:
 	if _pk_phase == "":
 		_pk_mix = maxf(0.0, _pk_mix - DT / CamParams.PEAK_BACK_MIN)
 		for i in range(2):
-			var f = S.fighters[i]
+			var f = _F[i]
 			if f.state == "launched" and _pk_prev_state[i] != "launched":
 				_pk_retry = false
 				_peak_begin(S, i)
@@ -5821,13 +5906,13 @@ func _peak_tick(S: SimState) -> void:
 					return   # still in the hit-stop: he leaves when it ends, so this launch is still new next tick
 				break
 		for i in range(2):
-			_pk_prev_state[i] = S.fighters[i].state
+			_pk_prev_state[i] = _F[i].state
 		return
 	for i in range(2):
-		_pk_prev_state[i] = S.fighters[i].state
+		_pk_prev_state[i] = _F[i].state
 	_pk_t += DT
-	var f = S.fighters[_pk_slot]
-	var L = S.fighters[1 - _pk_slot]
+	var f = _F[_pk_slot]
+	var L = _F[1 - _pk_slot]
 	var gh: float = float(L.y)
 	var rise: float = maxf(0.0, float(f.y) - gh)
 	var ad: float = absf(SimWrap.sdx(L.x, f.x))
@@ -5899,8 +5984,8 @@ func _peak_tick(S: SimState) -> void:
 
 
 func _peak_begin(S: SimState, i: int) -> void:
-	var f = S.fighters[i]
-	var L = S.fighters[1 - i]
+	var f = _F[i]
+	var L = _F[1 - i]
 	var vx: float = float(f.vx) / maxf(float(f.launchT), 0.001)
 	var flat: bool = launch_director and flat_mode != "" and float(f.vy) < CamParams.PEAK_STEEP * absf(vx) and sqrt(vx * vx + float(f.vy) * float(f.vy)) >= CamParams.FLAT_SPEED
 	if S.dirS.stop > 0.0 or intro_active or fold_active or (float(f.vy) <= 0.0 and not flat):
@@ -5967,7 +6052,7 @@ func _peak_reduced(S: SimState) -> void:
 ## it ends early, eased, the moment he stops. Fixed lengths from the flight, never from what's in the frame (RL-213). Nothing in it reads people.
 func _reveal_tick(S: SimState) -> void:
 	for i in range(2):
-		var f = S.fighters[i]
+		var f = _F[i]
 		var fast: bool = _body_speed(f) >= CamParams.REVEAL_SPEED and float(f.y) - WorldTerrain.groundY(S, f.x) > CamParams.REVEAL_LOW
 		_rv_fly[i] = float(_rv_fly[i]) + DT if fast else 0.0
 	if _rv_t < 0.0:
@@ -5993,7 +6078,7 @@ func _reveal_tick(S: SimState) -> void:
 
 ## Whether the view opening out would show any land: over open sea it would be an empty frame, so he stays at follow size with his speed lines.
 func _reveal_has_land(S: SimState, i: int) -> bool:
-	var f = S.fighters[i]
+	var f = _F[i]
 	var dir: float = signf(float(f.vx))
 	for ahead in [0.0, 1500.0, 3000.0]:
 		if _biome_at(S, SimWrap.wrap(float(f.x) + dir * float(ahead))) != "ocean":
@@ -6005,8 +6090,8 @@ func _reveal_has_land(S: SimState, i: int) -> bool:
 func _reveal_outputs(S: SimState) -> void:
 	if _rv_slot < 0:
 		return
-	var f = S.fighters[_rv_slot]
-	var L = S.fighters[1 - _rv_slot]
+	var f = _F[_rv_slot]
+	var L = _F[1 - _rv_slot]
 	var ring_k: float = SimConst.W / CamParams.PEAK_RING
 	var top: float = (CamParams.REVEAL_W if minf(float(f.tier), float(L.tier)) >= CamParams.REVEAL_TIER else CamParams.REVEAL_W_LOW) * ring_k
 	if readable:
@@ -6030,7 +6115,7 @@ func _reveal_outputs(S: SimState) -> void:
 ## out and a softer back. It reads the speed he had a tick ago, so it needs nothing from the sim.
 func _ft_tick(S: SimState) -> void:
 	for i in range(2):
-		var f = S.fighters[i]
+		var f = _F[i]
 		var v := Vector2(float(f.vx) / maxf(float(f.launchT), 0.001), float(f.vy))
 		var was: Vector2 = _ft_v[i]
 		_ft_v[i] = v
@@ -6104,8 +6189,8 @@ func _zoom_ease() -> void:
 
 ## The shot's camera over whatever the fight's framing has: it frames the pair, the launcher low in the frame, and comes back to it.
 func _peak_outputs(S: SimState) -> void:
-	var f = S.fighters[_pk_slot]
-	var L = S.fighters[1 - _pk_slot]
+	var f = _F[_pk_slot]
+	var L = _F[1 - _pk_slot]
 	var z: float = (vw / vh) / 1.778 * vw / maxf(_pk_w, 1.0)   # height-for-height at any screen shape
 	var half: float = 0.45 * vw / z
 	var d_lf: float = SimWrap.sdx(L.x, f.x)
@@ -6263,7 +6348,7 @@ func _swing_cut() -> bool:
 ## section 7: 10 units on a 1 in 2 slope).
 func _swing_past_limit(S: SimState, off: float) -> bool:
 	var pv: float = _pl[6]
-	for f in S.fighters:
+	for f in _F:
 		if f.state == "launched" or float(f.y) - WorldTerrain.groundY(S, f.x) > 4.0:
 			continue
 		if absf(SimWrap.sdx(pv, f.x)) * CamParams.SWING_SLOPE * off > CamParams.SWING_FOOT:
@@ -6332,7 +6417,7 @@ func _lag_pane_keep(S: SimState) -> void:
 			continue
 		var tgt: Vector2 = Vector2.ZERO
 		if on:
-			var f = S.fighters[i]
+			var f = _F[i]
 			var side: float = 1.0 if i == 1 else -1.0   # pane 1 is the side (p - c).n > 0
 			var n_d: Vector2 = _cur.n
 			var need: float = _cur.feather + CamParams.LAG_DIV_KEEP * vw

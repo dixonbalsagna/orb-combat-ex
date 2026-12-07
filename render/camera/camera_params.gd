@@ -567,6 +567,7 @@ const MANY_PULL: float = 0.15         # the group's bounding centre pulls the fo
 const MANY_ASSIGN_BH: float = 4.0     # a body belongs to the second principal's pane unless he is this many body heights nearer the one (the partner always goes with the one)
 const MANY_PANE_PULL: float = 0.15    # a pane's focus is pulled toward the centre of its assigned bodies by at most this much of the pane's width
 const MANY_PARTNER_BH: float = 1.0    # the partner is the nearest of the others to the one; another takes over only when this much nearer
+const HORDE_REACH_BH: float = 8.0     # a horde match: a pack body in the fight this many body heights from the seat it fights is framed as the partner is (weight 1, down to the pixel floor)
 const LH_SKY_ALT: float = 1500.0      # the rule does not engage for a body this high above the ground (units): the picture under a high flight is sky, which a chase does not change
 const LH_SLOW: float = 0.8             # ... and ends when his speed has been under this share of the threshold ...
 const LH_SLOW_TICKS: int = 6           # ... for this many ticks (or he has landed): one cut if he is far, else the ordinary follow takes him
