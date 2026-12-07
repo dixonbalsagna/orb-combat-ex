@@ -1,6 +1,6 @@
-# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-06)
+# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-07)
 
-340 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **258 run in CI**, 24 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
+342 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **260 run in CI**, 24 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -10,10 +10,10 @@
 | render/camera/tests | 19 | 19 | 0 | 0 | 0 |
 | render/tools | 29 | 5 | 19 | 0 | 5 |
 | render/vfx/tools | 2 | 2 | 0 | 0 | 0 |
-| sim/core/tools | 23 | 19 | 0 | 0 | 4 |
+| sim/core/tools | 24 | 20 | 0 | 0 | 4 |
 | sim/director/tools | 59 | 20 | 1 | 1 | 37 |
 | sim/input/test | 50 | 49 | 1 | 0 | 0 |
-| sim/world/tools | 109 | 109 | 0 | 0 | 0 |
+| sim/world/tools | 110 | 110 | 0 | 0 | 0 |
 | tools/flash | 1 | 0 | 0 | 1 | 0 |
 | tools/l10n | 1 | 0 | 0 | 0 | 1 |
 | tools/userdata | 1 | 1 | 0 | 0 | 0 |
@@ -125,6 +125,7 @@
 | sim/core/tools/fork_check.gd | CI |  |
 | sim/core/tools/frame_check.gd | CI |  |
 | sim/core/tools/kick_check.gd | CI |  |
+| sim/core/tools/launch_tier_check.gd | CI |  |
 | sim/core/tools/loop_check.gd | UNREVIEWED |  |
 | sim/core/tools/memo_check.gd | CI |  |
 | sim/core/tools/places_check.gd | CI + gate |  |
@@ -344,6 +345,7 @@
 | sim/world/tools/switchon_check.gd | CI + gate |  |
 | sim/world/tools/through_check.gd | CI |  |
 | sim/world/tools/tier_ratio_check.gd | CI |  |
+| sim/world/tools/touch_clear_check.gd | CI |  |
 | sim/world/tools/town_cache_key_check.gd | CI |  |
 | sim/world/tools/upper_floor_check.gd | CI |  |
 | sim/world/tools/wall_check.gd | CI + gate |  |
