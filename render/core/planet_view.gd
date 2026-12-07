@@ -89,6 +89,7 @@ var _bin_field: RenderTileField = null  # the ground the table was made for
 var _dirs := PackedVector3Array()      # each building's planet point, as drawn
 var _touched: Dictionary = {}          # buildings this frame's events named or threw debris at (consume)
 var _owed: Dictionary = {}             # buildings still owed figures at their last visit (people on their way to it)
+var _yielded: bool = false              # the last frame's off-screen visits were put off (RenderLook.OFFSCREEN_YIELD)
 var _moved_left: int = 0               # this frame's in-view visits left for buildings whose ground alone changed (RenderLook.VIEW_MOVED_N)
 var _later: Dictionary = {}            # buildings whose visit was put off (off the screen: the frame's VISIT_SPARE_US ran out; in view: VIEW_MOVED_N), oldest first
 var _moved_owed: Dictionary = {}       # ... of them, the ones whose ground changed meanwhile
@@ -856,6 +857,9 @@ func _settle(S: SimState) -> void:
 func _startle(S: SimState) -> void:
 	var R: float = RenderLook.STARTLE_R
 	var seen: Dictionary = {}
+	if RenderLook.STARTLE_ONCE:
+		_startle_once(S, R)
+		_blows.clear()   # the same as below, each figure looked at once
 	for bx in _blows:
 		var key: int = int(floor(SimWrap.wrap(bx) / (R * 0.5)))   # a beam's scorch comes in runs of nearby blows
 		if seen.has(key):
@@ -893,6 +897,49 @@ func _startle(S: SimState) -> void:
 		_startled.erase(ci)
 		if not flight.running(ci):
 			_crowd.set_instance_color(ci, Color.WHITE)
+
+
+## _startle's blows, each building and each of its figures looked at once (RenderLook.STARTLE_ONCE): a blow a key as there, the
+## buildings each reaches as there, then each figure against the blows that reach its building until one is within R. The same
+## figures are startled with the same time; a blast's 18 blows walked the same figures over and over.
+func _startle_once(S: SimState, R: float) -> void:
+	var seen: Dictionary = {}
+	var by: Dictionary = {}          # building -> the blows that reach it, in their order
+	var order := PackedInt32Array()
+	for bx in _blows:
+		var key: int = int(floor(SimWrap.wrap(bx) / (R * 0.5)))
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var cand := PackedInt32Array()
+		if _xs.size() == S.buildings.size():
+			_near_x(S, bx, R + _wmax + RenderLook.CROWD_SPREAD, cand)
+		else:
+			cand = PackedInt32Array(range(S.buildings.size()))
+		for bi in cand:
+			if _shown[bi] <= 0:
+				continue
+			var b = S.buildings[bi]
+			if absf(SimWrap.sdx(bx, b.x)) > R + b.w + RenderLook.CROWD_SPREAD:
+				continue
+			if not by.has(bi):
+				by[bi] = []
+				order.append(bi)
+			by[bi].append(bx)
+	var until: float = S.T + RenderLook.STARTLE_S
+	for bi in order:
+		var bl: Array = by[bi]
+		for j in range(_shown[bi]):
+			var ci: int = _crowd_first[bi] + j
+			var cx: float = _crowd_x[ci]
+			for bx in bl:
+				if absf(SimWrap.sdx(bx, cx)) < R:
+					if not flight.running(ci):
+						if not _startled.has(ci):
+							_crowd.set_instance_color(ci, Color(0.0, 1.0, 1.0, 1.0))
+						_startled[ci] = until
+						_calm_at = minf(_calm_at, until)
+					break
 
 
 ## Crowd legibility for this frame: boost scales each figure about its feet; outline is the shell width in units.
@@ -1068,16 +1115,26 @@ func _visit(S: SimState, bi: int, dirty: PackedByteArray, dchg: bool, force: boo
 ## stood on it RenderLook.VIEW_MOVED_N a frame, the rest a frame or a few later.
 func _visit_budgeted(S: SimState, list: PackedInt32Array, dirty: PackedByteArray, dchg: bool) -> void:
 	var rest := PackedInt32Array()
+	var put_off: bool = false   # this frame's in-view share for ground-only buildings ran out (a blast's frame)
 	for bi in list:
 		if _view_at[bi] == _frame:
 			if RenderLook.VIEW_MOVED_N > 0 and _moved_only(S, bi, dirty, dchg):
 				if _moved_left <= 0:
 					_defer(S, bi, dirty, dchg)
+					put_off = true
 					continue
 				_moved_left -= 1
 			_visit(S, bi, dirty, dchg, false)
 		else:
 			rest.append(bi)
+	# A frame that put in-view buildings off has no time for the ones off the screen either: they wait one frame (never two
+	# running, so a long change of the ground can't starve them). Off the screen, so the picture is the same.
+	if RenderLook.OFFSCREEN_YIELD and put_off and not _yielded:
+		_yielded = true
+		for bi in rest:
+			_defer(S, bi, dirty, dchg)
+		return
+	_yielded = false
 	var t0: int = RenderTileField.clock_us()   # a capture's visits by the work clock (RenderTileField.steady_fill)
 	if not _later.is_empty():
 		for bi in _later.keys():   # oldest first; a visit takes it out

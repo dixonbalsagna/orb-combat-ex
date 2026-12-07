@@ -668,6 +668,9 @@ const VISIT_SPARE_US: int = 2000   # a frame's building visits off the screen: t
 ## In view, the buildings whose only change is the ground under them (a blast's dirty columns; nothing hit them, their people as shown) are
 ## set at most this many a frame; the rest wait with the ones off the screen (PlanetView._visit_budgeted). 0: all at once, as before.
 const VIEW_MOVED_N: int = 24
+## A frame whose in-view share above ran out (a blast's frame) leaves its visits off the screen for the next frame, never two frames running
+## (PlanetView._visit_budgeted). Off the screen, so the picture is the same; off: as before.
+const OFFSCREEN_YIELD: bool = true
 const SWEEP_TILE_PAD: float = 640.0   # on the tile ground, past a building's own reach: what the finest tile's test allows the ground
 const SWEEP_PAD: float = 200.0
 const DRIFT_DEG_PER_MIN: float = 3.0
@@ -781,6 +784,8 @@ const RUN_BOB: float = 1.1
 ## over the head, a small crouch and a tremble (figure units), until the flight takes them or they calm down.
 const STARTLE_R: float = 150.0 * WS
 const STARTLE_S: float = 4.0
+## The startle pass looks at each figure once, against the blows that reach its building (PlanetView._startle_once): the same figures, the same time; off: blow by blow, as before.
+const STARTLE_ONCE: bool = true
 const STARTLE_ARMS: float = 2.4          # radians the arms swing up, over the head
 const STARTLE_CROUCH: float = 0.1        # share of the height they drop
 const STARTLE_TREMBLE: float = 0.3
