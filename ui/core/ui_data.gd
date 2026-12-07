@@ -34,6 +34,36 @@ static var beam_trial_override = null
 static var _beam_trial_read: int = -1
 
 
+## Whether Horde is switched on (Simulation's data/fight/horde.json `enabled`; off on main, on in Orb's build). Read once; `horde_override` is for checks: null reads the file. Only then does the mode list offer the mode.
+const HORDE_DATA := "res://data/fight/horde.json"
+static var horde_override = null
+static var _horde_read: Dictionary = {}
+
+
+static func _horde_file() -> Dictionary:
+	if _horde_read.is_empty():
+		var j = JSON.parse_string(FileAccess.get_file_as_string(HORDE_DATA)) if FileAccess.file_exists(HORDE_DATA) else null
+		_horde_read = j if j is Dictionary else {"_none": true}
+	return _horde_read
+
+
+static func horde_on() -> bool:
+	if horde_override != null:
+		return bool(horde_override)
+	return bool(_horde_file().get("enabled", false))
+
+
+## How many waves a run has (the data's list), or 0 with no data. `horde_waves_override` is for checks (-1 reads the file).
+static var horde_waves_override: int = -1
+
+
+static func horde_waves() -> int:
+	if horde_waves_override >= 0:
+		return horde_waves_override
+	var w = _horde_file().get("waves", [])
+	return (w as Array).size() if w is Array else 0
+
+
 static func beam_trial() -> bool:
 	if beam_trial_override != null:
 		return bool(beam_trial_override)

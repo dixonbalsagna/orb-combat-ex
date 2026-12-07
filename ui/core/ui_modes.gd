@@ -39,8 +39,23 @@ static func mode(id: String) -> Dictionary:
 static var lan_ready: bool = false
 
 
+## What the list reads for a mode: its row's own words, except Horde, which reads Narrative's words (prompt.horde_label and prompt.horde_detail) while it is switched on, so the list is as it was with the switch off.
+static func label_of(m: Dictionary) -> String:
+	if str(m.get("id", "")) == "horde" and UiData.horde_on():
+		return UiData.t("prompt.horde_label")
+	return str(m.get("label", m.get("id", "")))
+
+
+static func detail_of(m: Dictionary) -> String:
+	if str(m.get("id", "")) == "horde" and UiData.horde_on():
+		return UiData.t("prompt.horde_detail")
+	return str(m.get("detail", ""))
+
+
 ## Whether a mode can be started now.
 static func ready(id: String) -> bool:
+	if id == "horde":
+		return UiData.horde_on()   # Simulation's switch: off, the row says Coming as it does today
 	if id == "lan" and lan_ready:
 		return true
 	return str(mode(id).get("state", "coming")) == "ready"

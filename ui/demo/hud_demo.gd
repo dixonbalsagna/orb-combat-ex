@@ -236,6 +236,10 @@ func _ready() -> void:
 		if str(args["feedback"]) == "copied":
 			hud.feedback_fn = func(): return {"commit": "02c8fd3", "date": "2026-09-30", "seed": 123456, "time": 222.0}
 			hud.copy_feedback()
+	if args.has("horde"):
+		_horde_demo(str(args["horde"]))
+	if args.has("hordemode"):
+		UiData.horde_override = true
 	if args.has("netcard"):
 		_net_card(str(args["netcard"]))
 	if args.has("settings"):
@@ -354,6 +358,30 @@ func _net_card(v: String) -> void:
 		"failed":
 			hud.lan.card = "calling"
 			hud.net_state({"state": "failed", "reason": "world"})
+
+
+## --horde=wave|last|cleared|cleared2|partner|down|down2|time : a horde run's banner or result card (docs/ui/horde-ui.md), from the cues the sim sends.
+func _horde_demo(v: String) -> void:
+	UiData.horde_waves_override = 8   # no horde.json on main yet: the run's eight waves, as Simulation's data will say
+	var cue := func(kind: String, text: String = "", actor: int = -1) -> void:
+		hud.hub.consume({"type": "cue", "kind": kind, "text": text, "source": "", "actor": actor})
+	if v == "wave" or v == "last":
+		cue.call("horde_wave", "3" if v == "wave" else "8")
+		hud.hub.banner["dur"] = 600.0   # held on for the still (in play it is 2.4 s)
+		return
+	hud.hub.model(1).ai = false
+	var two: bool = ["cleared2", "partner", "down2"].has(v)
+	if two:
+		cue.call("horde_join", "fresh", 1)
+	cue.call("horde_wave", "8" if v.begins_with("cleared") or v == "partner" else "6")
+	if v == "partner":
+		cue.call("horde_down", "", 1)
+	if v.begins_with("down"):
+		cue.call("horde_down", "", 0)
+		if two:
+			cue.call("horde_down", "", 1)
+	cue.call("horde_over", "cleared" if (v.begins_with("cleared") or v == "partner") else ("time" if v == "time" else "down"))
+	hud.hub.winner = -1
 
 
 func _parse_args() -> Dictionary:

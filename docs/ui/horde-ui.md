@@ -1,0 +1,34 @@
+# Horde in the game's screens (UI & UX, 2026-12-06; the EP's brief; Simulation's `horde-first-size`)
+
+**For Orb's build only, behind Simulation's horde switch** (`data/fight/horde.json` `enabled`, off on main). With the switch off nothing here shows: the mode list reads "Horde" and "Coming" as it does today.
+
+## What a player sees, with the switch on
+
+- **The mode list** has the mode ready, with Narrative's words (Legal passed them, RL-378): the name **"Pile-On"** (a placeholder: Orb picks; it is one word, `prompt.horde_label` in `ui/data/terms.json`) and "Clear eight waves of weaker fighters, alone or with a friend."
+- **Setup:** the same page as against the computer (your device and fighter, the computer's level, the boxes). Its second fighter row reads "Player 2 fighter" (a second player may join the run). Start sends the match with `mode: "horde"` and one player; a second player joins as in any one-player match, and the sim's join cue does the rest.
+- **The wave banner**, on each `horde_wave`: **WAVE n OF 8**, and **LAST WAVE** on the last. The total is the data's number of waves.
+- **An away place shows nothing.** A seat nobody plays (or a player who left) and a pack place with no body in it are parked far above the fight, so UI draws none of what belongs to them: no plate, no legend, no prompt row, no YOU mark, no distance pointer (with a seat away there is no rival to point at) and no edge marker for the camera's list of bodies left out. A pack body's marker shows from its arrival, stays while it flies after a launch, and goes when it is dropped or lands. In a match with no horde cue (every other match) nothing changes: all of it is read from `hub.horde`, which is empty until a horde cue arrives.
+- **The result card** on `horde_over` (the match-over card that exists, with its usual other lines), the headline as its title and one line under it:
+
+| Ending | Headline | Line under it |
+| :--- | :--- | :--- |
+| Wave 8 cleared, one player | Wave 8 cleared | You cleared all eight waves. |
+| Cleared, two players, both up | Wave 8 cleared | You cleared all eight together. |
+| Cleared, two, one down at the end | Wave 8 cleared | {name} was down, and shares the win. |
+| Everyone down, one player | Down in wave {n} | You were down before the wave ended. |
+| Everyone down, two | Down in wave {n} | Both of you were down in wave {n}. |
+| The 12:00 backstop | Time | Twelve minutes are up. The run stops here. |
+
+"Eight" and "8" follow the data. A player who left before the end counts as not there; one who was down and got up counts as up. Play again and Main menu are the card's usual two.
+
+## How it reads the sim (read only)
+
+`horde_wave` (text: the wave), `horde_join` and `horde_leave` (actor: the seat), `horde_down` and `horde_up` (actor), `horde_arrive` (actor: the pack body) and `horde_fall` (actor; text `dropped`, `sent` or `launched`: a sent or launched body is away at its second `sent`, when it lands), `horde_over` (text: `cleared`, `down` or `time`). The other horde cues are for the picture and the sound. UI adds nothing to the sim and hashes nothing.
+
+## The one thing outside `ui/`
+
+`render/core/main.gd` has to put `"horde": true` in the match's setup when the menu's choice is the horde mode (`horde-ui-grant.patch`, Rendering's file): remembered for New match and Play again, like the computer's level. Without it Start would play an ordinary match.
+
+## Not here
+
+The knocked-out count (Orb's question 7), the join note, and how the pack is drawn and the away seat is left out of the picture (Rendering, Camera, VFX). The wave line and card words are the ones Legal passed; any other horde word is not in `ui/data`.

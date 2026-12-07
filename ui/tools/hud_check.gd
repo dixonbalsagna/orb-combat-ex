@@ -149,6 +149,7 @@ func _run() -> void:
 	await _legend_clear_rules()
 	await _answer_alert_rules()
 	await _lan_card_rules()
+	await _horde_ui_rules()
 	await _lan_words_rules()
 	await _lan_flash_rules()
 	await _answer_alert_split_rules()
@@ -709,6 +710,217 @@ func _lan_words_rules() -> void:
 	UiData.set_feature("menu_modes", modes_before)
 	UiData.set_feature("menus_rail", rail_before)
 	UiPrefs.path = prefs_before
+
+
+## Horde's start from the mode list, its wave banner and its six result cards (docs/ui/horde-ui.md; Narrative's words, Legal RL-378), with Simulation's switch off and on.
+func _horde_ui_rules() -> void:
+	var rail_before: bool = UiData.feature("menus_rail")
+	var modes_before: bool = UiData.feature("menu_modes")
+	var prefs_before: String = UiPrefs.path
+	UiPrefs.path = "user://ui_prefs_test_horde.json"
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	UiData.horde_waves_override = 8
+	# Switch off: the row and everything else as it is today.
+	UiData.horde_override = false
+	var row: Dictionary = UiModes.mode("horde")
+	_ok(not UiModes.ready("horde") and UiModes.label_of(row) == "Horde" and UiModes.detail_of(row) == "You and a friend against waves of weaker fighters.", "horde: with the switch off the row reads Horde and Coming, as today")
+	UiData.horde_override = true
+	var lab: String = UiModes.label_of(row)
+	var det: String = UiModes.detail_of(row)
+	_ok(UiModes.ready("horde") and lab == "Pile-On" and det == "Clear eight waves of weaker fighters, alone or with a friend." and lab.length() <= 24 and det.length() <= 66, "horde: with the switch on the row is ready, with Narrative's words inside the limits (%s)" % lab)
+	# By pad alone, from the main menu to a horde match and back.
+	var hud: UiHud = await _lan_hud(Vector2(1280, 800))
+	var started: Array = []
+	hud.menu_started.connect(func(c): started.append(c))
+	hud.show_start_menu(false)
+	var rows: Array = hud._menu_rows()
+	hud._menu_focus = rows.find("horde")
+	hud.menu_action("accept")
+	var setup_rows: Array = hud._menu_rows()
+	var on_setup: bool = hud._menu_page == UiMenu.PAGE_SETUP and str(hud._menu_cfg["mode"]) == "horde" and int(hud._menu_cfg["players"]) == 1 and setup_rows.has("p1") and setup_rows.has("f1") and setup_rows.has("start") and UiMenu._label("f2", hud._menu_cfg) == "Player 2 fighter"
+	var jp: Dictionary = hud.menu_plan()
+	hud.menu_action("back")
+	var back_to_list: bool = hud._menu_page == UiMenu.PAGE_MODES and str(hud._menu_rows()[hud._menu_focus]) == "horde"
+	hud.menu_action("accept")
+	_lan_row(hud, "start")
+	var cfg: Dictionary = started[0] if not started.is_empty() else {}
+	_ok(on_setup and back_to_list and started.size() == 1 and str(cfg.get("mode", "")) == "horde" and int(cfg.get("players", 0)) == 1 and bool(jp["fits"]), "horde: the pad takes the main menu to the setup page, back to the list, and Start sends the run (mode horde, one player) (%s %s %s)" % [str(on_setup), str(back_to_list), str(cfg.get("mode", ""))])
+	# The wave banner: WAVE n OF 8, and LAST WAVE on the eighth.
+	var banners := PackedStringArray()
+	var cue := func(kind: String, text: String = "", actor: int = -1) -> void:
+		hud.hub.consume({"type": "cue", "kind": kind, "text": text, "source": "", "actor": actor})
+	for n in range(1, 9):
+		cue.call("horde_wave", str(n))
+		banners.append(str(hud.hub.banner.get("text", "")))
+	_ok(banners[0] == "WAVE 1 OF 8" and banners[6] == "WAVE 7 OF 8" and banners[7] == "LAST WAVE", "horde: the banner reads WAVE n OF 8, and LAST WAVE on the last (%s)" % str(banners))
+	# The six result cards: Narrative's headline and line, word for word.
+	var cases := [
+		["alone, cleared", [], 8, "cleared", [], "Wave 8 cleared", "You cleared all eight waves."],
+		["two, both up", [1], 8, "cleared", [], "Wave 8 cleared", "You cleared all eight together."],
+		["two, one down", [1], 8, "cleared", [1], "Wave 8 cleared", "%s was down, and shares the win."],
+		["alone, down", [], 6, "down", [0], "Down in wave 6", "You were down before the wave ended."],
+		["two, both down", [1], 6, "down", [0, 1], "Down in wave 6", "Both of you were down in wave 6."],
+		["the backstop", [], 3, "time", [], "Time", "Twelve minutes are up. The run stops here."],
+	]
+	var bad := PackedStringArray()
+	for c in cases:
+		hud.hub.reset()
+		for sl in c[1]:
+			cue.call("horde_join", "fresh", int(sl))
+		cue.call("horde_wave", str(c[2]))
+		for sl in c[4]:
+			cue.call("horde_down", "", int(sl))
+		cue.call("horde_over", str(c[3]))
+		var want_line: String = str(c[6]) % str(hud.hub.models[1].name) if str(c[6]).contains("%s") else str(c[6])
+		var facts: Array = hud.over_facts()
+		if hud.hub.horde_head() != str(c[5]) or hud.hub.horde_line() != want_line or hud._over_win_line() != str(c[5]) or facts.size() < 2 or str(facts[1]) != want_line or not hud.hub.match_over:
+			bad.append(str(c[0]))
+	hud.hub.reset()
+	cue.call("horde_join", "fresh", 1)
+	cue.call("horde_leave", "", 1)
+	cue.call("horde_wave", "8")
+	cue.call("horde_over", "cleared")
+	var left_alone: bool = hud.hub.horde_line() == "You cleared all eight waves."
+	hud.hub.reset()
+	cue.call("horde_join", "fresh", 1)
+	cue.call("horde_down", "", 1)
+	cue.call("horde_up", "", 1)
+	cue.call("horde_wave", "8")
+	cue.call("horde_over", "cleared")
+	var up_again: bool = hud.hub.horde_line() == "You cleared all eight together."
+	_ok(bad.is_empty() and left_alone and up_again, "horde: the six result cards read as Narrative wrote them; a player who left counts as alone and one who got up as up (%s)" % str(bad))
+	# No death word on any of them.
+	var all_words := ""
+	for k in ["cleared", "cleared_alone", "cleared_together", "cleared_partner", "down", "down_alone", "down_both", "time", "time_line", "wave", "last", "label", "detail"]:
+		all_words += " " + UiData.t("prompt.horde_" + k).to_lower()
+	var death := false
+	for w in ["kill", "dead", "death", "die", "slain", "wiped", "survive", "casualty"]:
+		death = death or all_words.contains(w)
+	_ok(not death, "horde: no death word in any of Horde's words")
+	hud.queue_free()
+	await process_frame
+	# The card over a real HUD: it opens, carries the headline and the line, and every piece fits at every size and text step.
+	var out := PackedStringArray()
+	var tried := 0
+	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(3840, 2160)]:
+		for step in [1.0, 1.25, 1.5]:
+			var h: UiHud = await _lan_hud(sz)
+			h.set_option("text_size", step)
+			var cu := func(kind: String, text: String = "", actor: int = -1) -> void:
+				h.hub.consume({"type": "cue", "kind": kind, "text": text, "source": "", "actor": actor})
+			h.hub.model(1).ai = false
+			for c in cases:
+				h.hub.reset()
+				if h.is_pause_menu_open():
+					h._pm_close("test")
+				h.advance(0.02)   # the HUD sees a match that is not over, and will open the next card
+				for sl in c[1]:
+					cu.call("horde_join", "fresh", int(sl))
+				cu.call("horde_wave", str(c[2]))
+				for sl in c[4]:
+					cu.call("horde_down", "", int(sl))
+				cu.call("horde_over", str(c[3]))
+				h._menu_last_cfg = {"mode": "horde"}
+				for i in range(400):
+					h.advance(1.0 / 60.0)
+					if h.is_pause_menu_open():
+						break
+				tried += 1
+				var pl: Dictionary = h.pause_menu_plan()
+				var said: bool = str(pl.get("title", "")) == str(c[5]) or (pl.has("title_lines") and " ".join(pl["title_lines"] as PackedStringArray) == str(c[5]))
+				var want_l: String = str(c[6]) % str(h.hub.models[1].name) if str(c[6]).contains("%s") else str(c[6])
+				var facts_text: String = " ".join(pl["facts_lines"] as PackedStringArray)
+				if not h.is_pause_menu_open() or not said or not facts_text.contains(want_l) or not bool(pl["fits"]):
+					out.append("%s %s %s (open %s, said %s, line %s, fits %s)" % [str(c[0]), str(sz), str(step), str(h.is_pause_menu_open()), str(said), str(facts_text.contains(want_l)), str(pl["fits"])])
+			# the banner and the list
+			h.hub.reset()
+			cu.call("horde_wave", "8")
+			var lay: UiLayout = h.layout
+			var fsb: int = UiText.px(clampf(lay.vp.x * 0.03, 30.0, 46.0) / maxf(lay.s, 0.01), lay.s, 22.0)
+			tried += 1
+			if UiText.width("WAVE 8 OF 8", fsb) > lay.vp.x * 0.4:
+				out.append("banner %s %s" % [str(sz), str(step)])
+			if h._pm_open:
+				h._pm_close("test")
+			h.show_start_menu(false)
+			tried += 1
+			var lp: Dictionary = h.menu_plan()
+			if h._menu_modes_on() and not bool(lp["fits"]):
+				out.append("list %s %s" % [str(sz), str(step)])
+			h.hide_photo_notice(false)
+			h.set_option("text_size", 1.0)
+			h.queue_free()
+			await process_frame
+	_ok(out.is_empty() and tried >= 60, "horde: the banner, the six cards and the mode list fit at every size and text step (%d tried; %s)" % [tried, str(out.slice(0, 6))])
+	await _horde_away_rules()
+	UiData.horde_override = null
+	UiData.horde_waves_override = -1
+	UiData.set_feature("menu_modes", modes_before)
+	UiData.set_feature("menus_rail", rail_before)
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = prefs_before
+
+
+## A horde match's away places (docs/ui/horde-ui.md): a seat nobody plays and a pack place between its bodies show no plate, no legend, no pointer and no edge marker; a normal match is as it was.
+func _horde_away_rules() -> void:
+	root.size = Vector2i(1280, 720)
+	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var vp2: Vector2 = hud.layout.vp
+	hud.anchor_fn = func(slot: int) -> Dictionary:   # the second body is off the screen on the right, so the first one's pointer is drawn
+		return {"pos": Vector2(vp2.x * (0.4 if slot == 0 else 1.5), vp2.y * 0.55), "h": vp2.y * 0.11, "visible": slot == 0}
+	hud.split_fn = func() -> Dictionary:
+		return {"sep": 0.0, "c": vp2 * 0.5, "n": Vector2(1.0, 0.0), "pointer": "always", "dist_bh": 12.0, "sigma": 1.0,
+			"ring": {"angle_A": 1.0, "angle_B": 1.0 + 900.0 / SimConst.W * TAU, "sigma": 1, "arc_A": 0.3, "arc_B": 0.3, "swing": 0.0, "sep": 0.0}, "incoming": [{}, {}],
+			"many_off": [[2, 1], [3, -1], [4, 0]]}
+	var cue := func(kind: String, text: String = "", actor: int = -1) -> void:
+		hud.hub.consume({"type": "cue", "kind": kind, "text": text, "source": "", "actor": actor})
+	var settle := func() -> void:
+		for i in range(int(UiMany.HOLD * 60.0) + 20):
+			hud.advance(1.0 / 60.0)
+	var marks := func() -> int:
+		return (hud._l_many.sig as Array).size() if hud._l_many.sig != null else 0
+	# An ordinary match: both plates, the pointer, and a marker for each body left out.
+	settle.call()
+	var normal: bool = hud._l_plate[0].sig != null and hud._l_plate[1].sig != null and not hud._chips.is_empty() and int(marks.call()) == 3 and not hud.hub.horde_away(1) and not hud.hub.horde_away(4)
+	_ok(normal, "horde away: an ordinary match shows both plates, the pointer and all three markers (plates %s %s, chips %d, markers %d)" % [str(hud._l_plate[0].sig != null), str(hud._l_plate[1].sig != null), hud._chips.size(), int(marks.call())])
+	# A horde match, one player, no pack body in yet: the seat and the three places are away, so nothing of theirs is drawn.
+	cue.call("horde_wave", "1")
+	settle.call()
+	_ok(hud._l_plate[0].sig != null and hud._l_plate[1].sig == null and hud._chips.is_empty() and int(marks.call()) == 0 and hud.hub.horde_away(1) and hud.hub.horde_away(2) and not hud.hub.horde_away(0), "horde away: an empty seat and the places with no body show no plate, no pointer and no marker, the player's own plate stays")
+	# Two bodies arrive: their markers (numbered as before) are back, only theirs.
+	cue.call("horde_arrive", "weak", 2)
+	cue.call("horde_arrive", "weak", 4)
+	settle.call()
+	var two_marks: bool = int(marks.call()) == 2
+	# The one at slot 3 is never in the fight: no marker for it, whatever the camera lists.
+	_ok(two_marks and not hud.hub.horde_away(2) and hud.hub.horde_away(3) and not hud.hub.horde_away(4), "horde away: a marker for each pack body in the fight, none for a place with nobody (markers %d)" % int(marks.call()))
+	# A second player joins: their plate and the pointer are back; leaving takes them away again.
+	cue.call("horde_join", "fresh", 1)
+	settle.call()
+	var joined: bool = hud._l_plate[1].sig != null and not hud._chips.is_empty()
+	cue.call("horde_leave", "", 1)
+	settle.call()
+	var left: bool = hud._l_plate[1].sig == null and hud._chips.is_empty() and hud._l_hints[1].sig == null
+	_ok(joined and left, "horde away: a seat that joins has its plate and the pointer; one that leaves has none (joined %s, left %s)" % [str(joined), str(left)])
+	# A body dropped where it stood goes away at once; a sent one stays while it flies and goes when it lands.
+	cue.call("horde_fall", "dropped", 2)
+	cue.call("horde_fall", "launched", 4)
+	var flying: bool = not hud.hub.horde_away(4) and hud.hub.horde_away(2)
+	cue.call("horde_fall", "sent", 4)
+	_ok(flying and hud.hub.horde_away(4), "horde away: a dropped body is away, a launched one is in the picture while it flies and away when it lands")
+	# The next match, and a match that is not a horde, as before.
+	hud.hub.reset()
+	hud.advance(0.02)
+	settle.call()
+	_ok(hud.hub.horde.is_empty() and not hud.hub.horde_away(1) and not hud.hub.horde_away(3) and hud._l_plate[1].sig != null and not hud._chips.is_empty() and int(marks.call()) == 3, "horde away: the next match, with no horde cue, shows everything as an ordinary match does")
+	hud.queue_free()
+	await process_frame
 
 
 func _lan_card_rules() -> void:

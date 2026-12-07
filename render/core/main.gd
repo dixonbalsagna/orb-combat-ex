@@ -473,17 +473,23 @@ func _match_setup(seed: int = 0) -> Dictionary:
 	su.merge(_planet_setup())
 	su.merge(_ai_part())
 	su.merge(_slots_part())
+	su.merge(_horde_part())
 	return su
 
 
 ## The computer's level, from the start menu's choice (UI: the menu config's ai_level). It is part of every match's setup after the menu has run ("aiLevel", read by SimCore), so New match
 ## and Play again keep it; "" until then, when the setup carries none and the match runs at the data's own level.
 var _ai_level: String = ""
+var _horde: bool = false   # the start menu's mode is Horde (UI: cfg.mode "horde"): every match of the run carries "horde" in its setup (docs/ui/horde-ui.md); Simulation's switch decides whether the sim plays it
 var _size_picked: String = ""   # the menu's size row at the last Start (World's sizes.json): New match keeps it (_planet_setup); "" before any Start
 
 
 func _ai_part() -> Dictionary:
 	return {"aiLevel": _ai_level} if _ai_level != "" else {}
+
+
+func _horde_part() -> Dictionary:
+	return {"horde": true} if _horde else {}
 
 
 ## The two fighters the start menu's pick names (UI: the menu config's p1_fighter and p2_fighter, roster ids). Part of every match's setup after the menu has run ("slots", read and checked by SimCore:
@@ -1488,6 +1494,7 @@ func _on_menu_started(cfg: Dictionary) -> void:
 	_menu_seed = sd
 	_planet_next = planet_part(cfg)
 	_ai_level = str(cfg.get("ai_level", ""))
+	_horde = str(cfg.get("mode", "")) == "horde"
 	_size_picked = str(cfg.get("planet_size", ""))
 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
 	if bool(cfg.get("intros", true)):
@@ -1496,6 +1503,7 @@ func _on_menu_started(cfg: Dictionary) -> void:
 		var su := _planet_setup()
 		su.merge(_ai_part())
 		su.merge(_slots_part())
+		su.merge(_horde_part())
 		start_match(sd, ai, su)
 	_planet_next = {}
 	_menu_seed = -1

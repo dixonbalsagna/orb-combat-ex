@@ -13,7 +13,7 @@ const HOLD := 0.5   # seconds a marker stays after the camera stops listing it
 
 
 ## The bodies the record says are off the frame: [{slot, side}], at most four, in slot order, de-duplicated. The two principals are never marked here (the ordinary pointer is theirs).
-static func listed(sp: Dictionary) -> Array:
+static func listed(sp: Dictionary, skip: Dictionary = {}) -> Array:
 	var out: Array = []
 	var arr = sp.get("many_off")
 	if not (arr is Array):
@@ -24,7 +24,7 @@ static func listed(sp: Dictionary) -> Array:
 			continue
 		var slot: int = int((e as Array)[0])
 		var side: int = clampi(int((e as Array)[1]), -1, 1)
-		if slot < 2 or seen.has(slot):
+		if slot < 2 or seen.has(slot) or skip.has(slot):   # `skip`: the slots with nobody in them (a horde match's away places)
 			continue
 		seen[slot] = true
 		out.append({"slot": slot, "side": side})
@@ -44,12 +44,12 @@ static func mark_size(lay: UiLayout) -> Vector2:
 
 ## The markers to draw: [{slot, side, pos, size, dir, label}]. Left and right markers stack down the edge of the fighters' space from its middle, outward in turn
 ## (one above the middle, one below, ...); an above marker sits at the top of the space. Each is moved off the touch buttons (the layout's own rectangles) and off every other marker.
-static func marks(lay: UiLayout, sp: Dictionary) -> Array:
+static func marks(lay: UiLayout, sp: Dictionary, skip: Dictionary = {}) -> Array:
 	var out: Array = []
 	var cz: Rect2 = lay.clear_zone
 	if cz.size.x <= 0.0 or cz.size.y <= 0.0:
 		return out   # no fighters' space on this screen
-	if UiFast.on and listed(sp).is_empty():
+	if UiFast.on and listed(sp, skip).is_empty():
 		return out   # two bodies in the frame, the usual fight: nothing to place, and the touch buttons' boxes below are not worth building for it
 	var sz: Vector2 = mark_size(lay)
 	var gap: float = 6.0 * lay.s
@@ -58,7 +58,7 @@ static func marks(lay: UiLayout, sp: Dictionary) -> Array:
 		if lay.touch_ctrl.has(k):
 			boxes.append(UiTouchControls.rect_of(lay.touch_ctrl[k]).grow(2.0 * lay.s))
 	var counts := {-1: 0, 0: 0, 1: 0}
-	for e in listed(sp):
+	for e in listed(sp, skip):
 		var side: int = int(e["side"])
 		var n: int = int(counts[side])
 		counts[side] = n + 1

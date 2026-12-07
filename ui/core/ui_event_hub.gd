@@ -71,6 +71,7 @@ var barks: Array = []            # visible Bark
 var bark_wait: Array = []        # queued Bark
 var feed: Array = []             # {t, tag, sub}
 var banner: Dictionary = {}      # {text, col, dur, age} or empty
+var horde: Dictionary = {}       # a horde run (Simulation's horde cues): {wave, present {slot: bool}, pack {slot: 1 in the fight | 2 flying}, down {slot: bool}, end "" | cleared | down | time}; empty in every other match
 var struggle: Dictionary = {}    # the finisher struggle on the brink fighter: {actor, beats, half, resolve, t, res, end_t, last}
 var telegraph: Dictionary = {}   # the finisher's kind while it winds up: {actor, target, kind, age, end}; the read that answers it is a stance
 var alert: Dictionary = {}       # the beam answer alert (Encounter's beam_charge and beam_window cues, docs/ui/beam-answer-alert.md): {phase "charge" or "window", shooter, target, level, dur (seconds, hand to arrival), dodge_from (ticks before arrival the dodge opens), age}
@@ -140,6 +141,7 @@ func reset() -> void:
 	bark_wait.clear()
 	feed.clear()
 	banner = {}
+	horde = {}
 	struggle = {}
 	telegraph = {}
 	hint = {}
@@ -467,6 +469,8 @@ func consume(e) -> void:
 				_on_press_ack(m, {"kind": str(d.get("text", "")), "cell": str(d.get("source", ""))})
 			elif ck == "windup":
 				_on_windup(m, d)
+			elif ck.begins_with("horde_"):
+				_on_horde(ck, d, actor)
 			elif ck == "launcher_open" and m != null:
 				m.launcher_open = true
 			elif ck == "launcher_close" and m != null:
@@ -1042,6 +1046,95 @@ func _teach(m: UiFighterModel, text: String, acts: Array, secs: float) -> void:
 ## A plain line in the legend's teaching row for a moment (the HUD's own confirmations: a report saved). Read only for the sim.
 func say(m: UiFighterModel, text: String, secs: float) -> void:
 	_teach(m, text, [], secs)
+
+
+## A horde run's cues that UI reads (Simulation's horde-first-size, docs/ui/horde-ui.md): horde_wave (text the wave, shown as a banner), horde_join and horde_leave (a second player in or out), horde_down and horde_up (a player down, and on their feet again at a cleared wave), horde_over (text cleared, down or time: the run is over, the result card is next). The other horde cues are for the picture and the sound. Read only.
+func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
+	if horde.is_empty():
+		horde = {"wave": 0, "present": {0: true}, "pack": {}, "down": {}, "end": ""}
+	match ck:
+		"horde_wave":
+			horde["wave"] = int(str(d.get("text", "0")))
+			var total: int = maxi(UiData.horde_waves(), int(horde["wave"]))
+			var words: String = UiData.t("prompt.horde_last") if int(horde["wave"]) >= total else UiData.fmt("prompt.horde_wave", {"n": int(horde["wave"]), "total": total})
+			banner = {"text": words, "col": UiLook.INK, "dur": 2.4, "age": 0.0}
+		"horde_join":
+			if actor >= 0:
+				(horde["present"] as Dictionary)[actor] = true
+		"horde_leave":
+			if actor >= 0:
+				(horde["present"] as Dictionary)[actor] = false
+		"horde_arrive":
+			if actor >= 2:
+				(horde["pack"] as Dictionary)[actor] = 1   # a pack body comes into the fight
+		"horde_fall":
+			if actor >= 2:
+				var pk: Dictionary = horde["pack"]
+				var how_f: String = str(d.get("text", ""))
+				if how_f == "dropped" or (how_f == "sent" and int(pk.get(actor, 0)) == 2):
+					pk.erase(actor)   # dropped where it stood, or a sent body has landed: the place goes away
+				else:
+					pk[actor] = 2   # sent or launched: still flying, so still in the picture
+		"horde_down":
+			if actor >= 0:
+				(horde["down"] as Dictionary)[actor] = true
+		"horde_up":
+			if actor >= 0:
+				(horde["down"] as Dictionary)[actor] = false
+		"horde_over":
+			var how: String = str(d.get("text", ""))
+			if ["cleared", "down", "time"].has(how):
+				horde["end"] = how
+				match_over = true   # no one is knocked out: the result card is the next screen
+
+
+## A horde match's slot with nobody in it: a seat nobody plays (or a player let go), or a pack place between its bodies. Such a body is parked far above the fight, so it has no plate, no legend, no pointer and no edge marker. False in every other match.
+func horde_away(slot: int) -> bool:
+	if horde.is_empty():
+		return false
+	if slot < 2:
+		return not bool((horde["present"] as Dictionary).get(slot, false))
+	return not (horde["pack"] as Dictionary).has(slot)
+
+
+## The result card's headline for a horde run that has ended, or "".
+func horde_head() -> String:
+	var total: int = maxi(UiData.horde_waves(), int(horde.get("wave", 0)))
+	match str(horde.get("end", "")):
+		"cleared":
+			return UiData.fmt("prompt.horde_cleared", {"total": total})
+		"down":
+			return UiData.fmt("prompt.horde_down", {"n": int(horde.get("wave", 0))})
+		"time":
+			return UiData.t("prompt.horde_time")
+	return ""
+
+
+## The one line under it: alone or together, whether a partner was down at the end (named, and sharing the win), and for the backstop that the run ends there.
+func horde_line() -> String:
+	var present: Dictionary = horde.get("present", {})
+	var down: Dictionary = horde.get("down", {})
+	var seats: Array = []
+	for k in present:
+		if bool(present[k]):
+			seats.append(int(k))
+	var total: int = maxi(UiData.horde_waves(), int(horde.get("wave", 0)))
+	match str(horde.get("end", "")):
+		"cleared":
+			if seats.size() >= 2:
+				for sl in seats:
+					if bool(down.get(sl, false)):
+						var nm: String = str(models[sl].name) if sl >= 0 and sl < models.size() else ""
+						return UiData.fmt("prompt.horde_cleared_partner", {"name": nm})
+				return UiData.fmt("prompt.horde_cleared_together", {"words": UiHorde.number_word(total)})
+			return UiData.fmt("prompt.horde_cleared_alone", {"words": UiHorde.number_word(total)})
+		"down":
+			if seats.size() >= 2:
+				return UiData.fmt("prompt.horde_down_both", {"n": int(horde.get("wave", 0))})
+			return UiData.t("prompt.horde_down_alone")
+		"time":
+			return UiData.t("prompt.horde_time_line")
+	return ""
 
 
 ## The beam answer alert's two cues. `beam_charge` text start or end: the shooter (`actor`) gathers a beam at the target, a warning and not the window. `beam_window` text start or end: the beam has left

@@ -713,7 +713,8 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 		against_val = UiData.t("prompt.rail_the_computer") + ", " + word("ai_" + level_of(cfg.get("ai_level", DEFAULT_LEVEL)))
 	if page == PAGE_SETUP:
 		you_val = UiData.display_name(str(cfg.get("p1_fighter", ""))) + ", " + you_val
-		against_val = UiData.display_name(str(cfg.get("p2_fighter", ""))) + ", " + against_val
+		if str(cfg.get("mode", "")) != "horde":
+			against_val = UiData.display_name(str(cfg.get("p2_fighter", ""))) + ", " + against_val   # (a horde run is against the pack: no fighter to name)
 		if UiModes.size_row() or (str(cfg.get("mode", "")) == "lan_join" and str(cfg.get("planet_size", "")) != ""):
 			kv.append([word("psize"), UiModes.size_label(str(cfg.get("planet_size", "")))])
 	kv.append([UiData.t("prompt.rail_you"), you_val])
@@ -824,6 +825,8 @@ static func _is_cycle(id: String) -> bool:
 
 ## A rail row's label: the fighter rows say whose they are ("Computer's fighter" when the computer plays).
 static func _label(id: String, cfg: Dictionary) -> String:
+	if id == "f2" and str(cfg.get("mode", "")) == "horde":
+		return word("f2")   # a second player may join a horde run: this is their fighter, not a computer's
 	if id == "f2" and str(cfg.get("mode", "")) == "lan":
 		return UiData.t("prompt.lan_friend_fighter")
 	if id == "f2":
@@ -1023,10 +1026,10 @@ static func rail_list_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> 
 		var sid: String = str(id)
 		var md: Dictionary = UiModes.mode(sid)
 		if not md.is_empty():
-			labels.append(str(md.get("label", sid)))
+			labels.append(UiModes.label_of(md))
 			var ready: bool = UiModes.ready(sid)
 			values.append("" if ready else UiData.t("prompt.mode_coming"))
-			details.append(str(md.get("detail", "")))
+			details.append(UiModes.detail_of(md))
 			enabled.append(ready)
 		else:
 			var lab: String = sid

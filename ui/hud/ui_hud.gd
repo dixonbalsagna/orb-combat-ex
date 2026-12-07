@@ -910,12 +910,12 @@ func _update_layers() -> void:
 			continue
 		var full: bool = m.charge >= m.sig_cost
 		var pulse: int = int(_t * 8.0) if (not reduced and m.brink and not UiData.feature("brink_read")) else 0   # brink_read: the mark is steady, so the plate does not redraw to pulse it
-		_l_plate[m.slot].update_sig([m.name, m.ai, m.stance, m.tier, int(m.momentum), int(m.charge), int(m.ego), m.hidden, m.lost_trail,
+		_l_plate[m.slot].update_sig(null if hub.horde_away(m.slot) else [m.name, m.ai, m.stance, m.tier, int(m.momentum), int(m.charge), int(m.ego), m.hidden, m.lost_trail,
 			m.charging, m.chain_n if m.chain_t >= 0.0 else 0, m.brink, m.shame, full, _plate_alpha(m), pulse, m.you_label, m.in_beam_left > 0.0,
 			m.weight, (m.blow_kind if (UiStance.three() and m.blow_t < UiPlate.BLOW_HOLD) else ""), m.open_left > 0.0, (m.land_kind if m.land_t < UiPlate.LAND_HOLD else ""),
 			(m.run_n if m.run_t < UiPlate.RUN_HOLD else 0), m.launcher_known and m.launcher_ready, m.launcher_known and UiStance.launch_marks(), m.weight_fallback_t < 1.5, m.run_n >= m.run_to, (int(m.launcher_rest_left) if (m.launcher_known and not m.launcher_ready and UiStance.launch_marks()) else -1), m.sig_queued, m.sig_funded, int(m.sig_cap_t * 6.0) if m.sig_funded else 0, m.sig_note if m.sig_note_t < 1.4 else "",
 			0 if reduced else int(clampf(1.0 - m.stance_flash_t / 0.8, 0.0, 1.0) * 5.0), int(m.last_stand_left * 6.0), int(m.last_stand_dur), m.energy, m.stance_kind, int(clampf(m.stance_armed, 0.0, 1.0) * 12.0) if (m.stance_armed > 0.0 and not reduced) else (1 if m.stance_armed > 0.0 else 0)])
-		_l_sil[m.slot].update_sig(_sil_sig(m, reduced) if layout.silhouette_on else null)
+		_l_sil[m.slot].update_sig(_sil_sig(m, reduced) if (layout.silhouette_on and not hub.horde_away(m.slot)) else null)
 
 	var a_damage: float = lerpf(UiLook.DAMAGE_REST_ALPHA, 1.0, clampf(1.0 - hub.damage_age / UiLook.DAMAGE_SHOW, 0.0, 1.0)) * (0.45 if cin else 1.0)
 	if UiData.feature("minimal_hud"):
@@ -968,8 +968,11 @@ func _update_layers() -> void:
 			_inc_keep = [null, null]
 		elif UiData.feature("minimal_hud"):
 			chips = UiSplit.chips_off_bodies(layout, chips, _anchors, _chip_big)   # nothing over a body, a launched one included
-		# The bodies the camera left out of the frame (more than two in the fight): one steady marker each.
-		_many_marks = UiMany.held(UiMany.marks(layout, _split), _many_keep, _t)
+		if hub.horde_away(0) or hub.horde_away(1):
+			chips = []   # a horde match with a seat away: nobody to point at, and no pointer for a body that is not in the fight
+			_inc_keep = [null, null]
+		# The bodies the camera left out of the frame (more than two in the fight): one steady marker each (not a horde match's away places).
+		_many_marks = UiMany.held(UiMany.marks(layout, _split, _many_skip()), _many_keep, _t)
 	else:
 		_chip_big = false
 		_inc_keep = [null, null]
@@ -1046,7 +1049,7 @@ func _update_layers() -> void:
 			_legend_step(m, prompts_on)
 			var ha: float = float((_legend_g[clampi(m.slot, 0, 1)] as Dictionary)["a"])   # the legend is for a keyboard or a pad; the YOU marker is for every screen
 			var yk: Dictionary = _you_marker(m)
-			if float(yk["a"]) > 0.01 and anchor_fn.is_valid() and not _remote(m.slot):
+			if float(yk["a"]) > 0.01 and anchor_fn.is_valid() and not _remote(m.slot) and not hub.horde_away(m.slot):
 				var an: Dictionary = _anchor(m.slot)
 				var ap: Vector2 = an.get("pos", Vector2.ZERO)
 				var ea: Dictionary = UiHints.edge_arrow(an, layout.safe, layout.s)
@@ -1054,7 +1057,7 @@ func _update_layers() -> void:
 					you_sig.append([m.slot, m.you_label, int(ap.x * 0.5), int(ap.y * 0.5), int(float(an.get("h", 0.0)) * 0.5), int(float(yk["a"]) * 10.0), bool(an.get("visible", true)), bool(yk["compact"]), m.aura.to_html(false), int((ea.get("pos", Vector2.ZERO) as Vector2).x * 0.5), int((ea.get("pos", Vector2.ZERO) as Vector2).y * 0.5)])
 			_quiet_step(m)
 			var covered: bool = (UiData.feature("legend_clear") and ha > 0.01 and _legend_covers(m)) or bool(_quiet_on[clampi(m.slot, 0, 1)])   # a body is under the legend: it is not drawn (a clean cut, never a dissolve)
-			_l_hints[m.slot].update_sig(null if covered or _remote(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null)
+			_l_hints[m.slot].update_sig(null if covered or _remote(m.slot) or hub.horde_away(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null)
 	_l_you.update_sig(you_sig if not you_sig.is_empty() else null)
 	_join_step(hub.t_now - _join_prev_t, _dt)
 	_join_prev_t = hub.t_now
@@ -1068,7 +1071,7 @@ func _update_layers() -> void:
 		_l_touchctl.update_sig(null)
 	for m in hub.models:
 		if m.slot < _l_prompts.size():
-			_l_prompts[m.slot].update_sig(UiPrompts.sig(m, prompts_on, touch_on, UiHints.preset_id(m, _o())) if (UiPrompts.has_content(m, prompts_on, touch_on) and not _remote(m.slot) and layout.prompts[m.slot].size.y > 0.0 and not (m.slot == 1 and not _join_note.is_empty()) and not bool(_quiet_on[clampi(m.slot, 0, 1)])) else null)
+			_l_prompts[m.slot].update_sig(UiPrompts.sig(m, prompts_on, touch_on, UiHints.preset_id(m, _o())) if (UiPrompts.has_content(m, prompts_on, touch_on) and not _remote(m.slot) and not hub.horde_away(m.slot) and layout.prompts[m.slot].size.y > 0.0 and not (m.slot == 1 and not _join_note.is_empty()) and not bool(_quiet_on[clampi(m.slot, 0, 1)])) else null)
 		_l_pause.update_sig([layout.pause_btn, layout.touch_ui] if layout.pause_btn.size.y > 0.0 else null)
 	_update_form(reduced)
 	_update_launch()
@@ -2479,6 +2482,16 @@ func _lan_report() -> void:
 	_menu_invalidate()
 
 
+## The pack places a horde match has nobody in: UiMany leaves their markers out. Empty in every other match.
+func _many_skip() -> Dictionary:
+	var out := {}
+	if not hub.horde.is_empty():
+		for k in range(2, 8):
+			if hub.horde_away(k):
+				out[k] = true
+	return out
+
+
 ## The slot a network friend plays: their controls, legend and markers are theirs, on their screen, not this one.
 func _remote(slot: int) -> bool:
 	return lan.in_match and slot < 2 and slot != _lan_slot()
@@ -2909,6 +2922,8 @@ func unplug_notice() -> String:
 
 ## The result line for the Rail's match-over title ("Grist wins", or "No contest: nobody played"), or "" when there is none.
 func _over_win_line() -> String:
+	if not hub.horde.is_empty() and hub.horde_head() != "":
+		return hub.horde_head()   # a horde run's result: the headline (Narrative's words, Legal RL-378)
 	if UiData.feature("versus_flow") and hub.no_contest:
 		return UiData.t("prompt.over_no_contest")
 	return hub.win_line() if UiData.feature("versus_flow") else ""
@@ -2917,7 +2932,9 @@ func _over_win_line() -> String:
 ## What the match-over card says the fight did to the world (damage_facts on): the exact counts the chip no longer shows during the fight. Plain words, one line each. Nothing here counts people (RL-257).
 func over_facts() -> Array:
 	var wins: Array = []
-	if UiData.feature("versus_flow") and hub.no_contest:
+	if not hub.horde.is_empty() and hub.horde_head() != "":
+		wins = [hub.horde_head(), hub.horde_line()]   # the headline is the card's title (skipped below it); the line goes under it
+	elif UiData.feature("versus_flow") and hub.no_contest:
 		wins = [UiData.t("prompt.over_no_contest")]
 	elif UiData.feature("versus_flow") and hub.win_line() != "":
 		wins = [hub.win_line()]   # the KO banner names him for three seconds; the card keeps it (a 2v2 names the winning team, cross_end)
