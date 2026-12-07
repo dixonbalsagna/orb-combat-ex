@@ -8410,8 +8410,44 @@ func _look_l3() -> void:
 	var med: Dictionary = VfxLookProfile.detail(VfxLook.Q_MED)
 	var low: Dictionary = VfxLookProfile.detail(VfxLook.Q_LOW)
 	_check([hi["layers"], hi["octaves"], hi["trail"], hi["jitter"]] == [5, 4, true, true] and float(hi["fill"]) == 0.0, "High draws five layers at full noise detail with the trail and the jitter")
-	_check([med["layers"], med["octaves"], med["trail"], med["jitter"]] == [4, 3, false, false] and is_equal_approx(float(med["fill"]), 0.03125), "Medium: four layers, one octave less, no trail and no jitter (it doubled the sparks' search); the mean of the lost detail added back (%.5f)" % float(med["fill"]))
+	_check([med["layers"], med["octaves"], med["trail"], med["jitter"]] == [4, 3, true, false] and is_equal_approx(float(med["fill"]), 0.03125), "Medium: four layers, one octave less, a lighter trail and no jitter (the jitter doubled the sparks' search); the mean of the lost detail added back (%.5f)" % float(med["fill"]))
 	_check([low["layers"], low["octaves"], low["trail"], low["jitter"]] == [3, 2, false, false] and is_equal_approx(float(low["fill"]), 0.09375), "Low: three layers, two octaves, no trail, no jitter, so it saves something on every look (%.5f added back)" % float(low["fill"]))
+	_check(float(hi["trail_share"]) == 1.0 and int(hi["echo_oct"]) == 3 and is_equal_approx(float(med["trail_share"]), 0.55) and int(med["echo_oct"]) == 2 and float(low["trail_share"]) == 0.0, "the trail: full at High, a lighter share at Medium (a soft shape's earlier moment with one octave fewer), none at Low")
+	_check(float(hi["halo"]) > 0.0 and float(med["halo"]) > 0.0 and float(low["halo"]) > 0.0 and float(hi["halo_px"]) >= 4.0, "the floor at fight distance is on at every level, at least four pixels wide")
+	var trails_ok: bool = true
+	var leads_ok: bool = true
+	for id in ["blue_jump_sparks", "black_plasma_waves", "golden_cloud_atom_rain", "orb_first_find"]:
+		var rawp: Dictionary = VfxLookProfile._json("res://data/look/presets/%s.json" % id)
+		trails_ok = trails_ok and float(rawp["parts"]["energy"]["trail"]) >= 0.25
+		VfxLookProfile.set_for_test(id, String(S.fighters[0].id))
+		leads_ok = leads_ok and Vector3(VfxLookProfile.packed().get("lead", Vector3.ZERO)).length() > 0.5
+	VfxLookProfile.reset_for_test()
+	_check(trails_ok, "every one of the four looks has a trail a player can see (0.25 or more of the trail slider; the golden cloud and Orb's find too)")
+	_check(leads_ok, "every look has a lead colour for the floor")
+	var hist: Array = []
+	var shift0: Vector2 = VfxEnergyView.body_shift(hist, 10.0, Vector2(100.0, 50.0))
+	for k in range(1, 20):
+		VfxEnergyView.body_shift(hist, 10.0 + 0.02 * k, Vector2(100.0 + 10.0 * k, 50.0))      # 500 units a second to the right
+	var moved: Vector2 = VfxEnergyView.body_shift(hist, 10.4, Vector2(300.0, 50.0))
+	_check(shift0 == Vector2.ZERO and absf(moved.x + 90.0) <= 11.0 and moved.y == 0.0, "the trail follows the body: none at the first place, then the place it was 0.18 s ago (%.0f units behind)" % moved.x)
+	var still: Array = []
+	var still_ok: bool = true
+	for k in range(30):
+		still_ok = still_ok and VfxEnergyView.body_shift(still, 5.0 + 0.02 * k, Vector2(40.0, 40.0)) == Vector2.ZERO
+	_check(still_ok, "a body that stands still has no shift")
+	var far: Vector2 = VfxEnergyView.body_shift(hist, 10.42, Vector2(300.0 + 5000.0, 50.0))
+	var after_jump: Vector2 = VfxEnergyView.body_shift(hist, 10.44, Vector2(5310.0, 50.0))
+	_check(far == Vector2.ZERO and after_jump.length() <= 20.0, "a jump (the seam of the wrapped world, a cut) draws no trail across it: the history starts again from the new place (%.0f units after the next step)" % after_jump.length())
+	var gap: Vector2 = VfxEnergyView.body_shift(hist, 20.0, Vector2(900.0, 90.0))
+	var back: Vector2 = VfxEnergyView.body_shift(hist, 1.0, Vector2(10.0, 10.0))
+	_check(gap == Vector2.ZERO and back == Vector2.ZERO, "after the aura was not shown for a while, or the clock ran back (a new match), there is no stale trail")
+	var near_g: Vector2 = VfxEnergyView.bound_shift(Vector2(-30.0, 10.0))
+	var far_g: Vector2 = VfxEnergyView.bound_shift(Vector2(-500.0, 100.0))
+	_check(near_g == Vector2(-30.0, 10.0) and absf(far_g.length() - VfxEnergyView.GHOST_MAX) < 0.01 and far_g.x < 0.0 and far_g.y > 0.0 and absf(far_g.y / far_g.x + 0.2) < 0.001, "the ghost sits no further back than GHOST_MAX (%.0f units) in the direction the body came from, however fast the move; a short one is as it was" % VfxEnergyView.GHOST_MAX)
+	_check(VfxEnergyView.ghost_fade(40.0) == 1.0 and is_equal_approx(VfxEnergyView.ghost_fade(3.0 * VfxEnergyView.GHOST_MAX), 0.5) and VfxEnergyView.ghost_fade(90.0) < 1.0 and VfxEnergyView.ghost_fade(90.0) > VfxEnergyView.ghost_fade(150.0) and VfxEnergyView.ghost_fade(900.0) == 0.5, "the faster the move the fainter the ghost: all of it up to GHOST_MAX, half at three times that and over")
+	_check(float(hi["halo_sat"]) >= 1.0 and float(hi["halo_cover"]) >= 0.0 and float(hi["halo_cover"]) <= 1.0 and float(low["halo_sat"]) == float(hi["halo_sat"]), "the floor's saturation and cover are on at every level, in range")
+	var pane_src2: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/energy.gdshader")
+	_check(pane_src2.contains("body_dist(at - shiftW)") and pane_src2.contains("hc * hfloor") and pane_src2.contains("halo_cover") and pane_src2.contains("max(e.rgb,"), "the earlier moment is drawn round the body where it was, and the floor is the stronger of the look and a glow that never covers the body")
 	var pane_src: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/energy.gdshader")
 	var core_src: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/energy_core.gdshaderinc")
 	_check(pane_src.count("energy_at(") == 1 and core_src.count("energy_at(") == 1, "the layers are walked once a pixel: the trail is no second pass")

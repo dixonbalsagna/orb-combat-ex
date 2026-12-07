@@ -61,6 +61,31 @@
         "trail": {
           "type": "boolean"
         },
+        "trail_share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "halo": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "halo_px": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "halo_sat": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "halo_cover": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
         "jitter": {
           "type": "boolean"
         }

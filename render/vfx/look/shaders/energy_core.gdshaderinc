@@ -27,6 +27,7 @@ uniform float uTime = 0.0;     // the sim's clock, seconds: frozen when the sim 
 uniform float uLinger = 0.0;   // the look's trail slider: streaks stretch (version 1 keeps no last frame)
 uniform float uEcho = 0.0;     // how strong the one earlier moment is (0: none)
 uniform float uEchoS = 0.18;   // how long before now it is, seconds
+uniform int uEchoOct = 3;      // the noise detail the earlier moment of a soft shape is worked out with: one fewer than now at High, two at Medium (the trail's cost)
 
 // --------------------------------------------------------------------------------------------------- noise (our own)
 float h21(vec2 p) {
@@ -55,15 +56,20 @@ float vnoise(vec2 p) {
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-float fbm(vec2 p) {
+// oct octaves of noise: the mean of the detail left out is added back (uFill for the level's own octaves), so a cloud covers as much with less detail
+float fbm_o(vec2 p, int oct) {
 	float amp = 0.5;
 	float sum = 0.0;
-	for (int i = 0; i < uOctaves; i++) {
+	for (int i = 0; i < oct; i++) {
 		sum += amp * vnoise(p);
 		p = vec2(p.x * 1.7 - p.y * 1.1, p.x * 1.1 + p.y * 1.7) + vec2(5.31, 2.17);
 		amp *= 0.5;
 	}
-	return sum + uFill;
+	return sum + (oct == uOctaves ? uFill : (exp2(-float(oct)) - 0.0625) * 0.5);
+}
+
+float fbm(vec2 p) {
+	return fbm_o(p, uOctaves);
 }
 
 float n1(float x) {
@@ -302,7 +308,7 @@ float lines_at(vec2 q, vec2 slow, float k, float det, float wv) {
 
 // SHAPE: how much energy is at this point, 0 to about 1; and in `echo` how much was there a moment ago (`qe`, `mve`, `Te`: the same point then), for a look with trails. The soft shapes (shell, cloud, forms) answer with what is
 // there now: their earlier moment shows through the movement's own fade, which the caller works out for both.
-float shape_of(int sh, vec2 q, vec2 mv, vec2 qe, vec2 mve, float T, float Te, vec4 B, vec4 C, vec4 D, float seed, float g_d, int bh, float err, float vib, float px, out float hsh, out float echo, out float echo_h) {
+float shape_of(int sh, vec2 q, vec2 mv, vec2 qe, vec2 mve, float T, float Te, vec4 B, vec4 C, vec4 D, float seed, float g_d, float g_de, int bh, float err, float vib, float px, out float hsh, out float echo, out float echo_h) {
 	float size = B.y;
 	float spd = B.z;
 	float dens = B.w;
@@ -314,6 +320,8 @@ float shape_of(int sh, vec2 q, vec2 mv, vec2 qe, vec2 mve, float T, float Te, ve
 	echo = 0.0;
 	bool body = !(bh == 3 || bh == 4);
 	float now = 0.0;
+	vec2 offe = mve * Te * spd;      // where the movement had carried the pattern then
+	bool own_echo = false;           // a soft shape works out its own earlier moment below: the same field at the earlier place and time, with fewer octaves (the cost)
 	if (sh == 1) {
 		float cs = 0.06 * size;
 		float streak = (0.14 + det * 0.22) * (1.0 + 2.0 * uLinger);
@@ -358,8 +366,19 @@ float shape_of(int sh, vec2 q, vec2 mv, vec2 qe, vec2 mve, float T, float Te, ve
 		float f = fbm(u + 1.5 * vec2(fbm(u + vec2(0.0, T * 0.15)), fbm(u + vec2(5.2, -T * 0.12))));
 		hsh = f;
 		now = smoothstep(0.42 - 0.16 * dens - (bh == 3 ? 0.14 : 0.0), 0.8, f) * 1.3;      // the cloud over the head is a fuller one: it is small, and must read as a cloud
+		if (uEcho > 0.001) {
+			vec2 ue = (qe + offe * 0.5) * 2.4 / size + vec2(seed);
+			float fe = fbm_o(ue + 1.5 * vec2(fbm_o(ue + vec2(0.0, Te * 0.15), uEchoOct), fbm_o(ue + vec2(5.2, -Te * 0.12), uEchoOct)), uEchoOct);
+			echo = smoothstep(0.42 - 0.16 * dens - (bh == 3 ? 0.14 : 0.0), 0.8, fe) * 1.3;
+			echo_h = fe;
+			own_echo = true;
+		}
 	} else if (sh == 6) {
 		now = forms(q, off, 0.2 * size, dens * 0.6, D.x, err, vib, T, seed, px, hsh);
+		if (uEcho > 0.001) {
+			echo = forms(qe, offe, 0.2 * size, dens * 0.6, D.x, err, vib, Te, seed, px, echo_h);
+			own_echo = true;
+		}
 	} else if (sh == 7) {
 		float k = 40.0 * dens / size;
 		float wob = bh == 1 ? 0.25 * reach : 0.0;                              // lines a second the arc's wobble adds through the bending noise
@@ -379,9 +398,17 @@ float shape_of(int sh, vec2 q, vec2 mv, vec2 qe, vec2 mve, float T, float Te, ve
 		float n = fbm((q + off) * vec2(3.0, 5.0) / size + vec2(seed));
 		hsh = n;
 		now = (body ? exp(-max(g_d, 0.0) / (0.11 * size)) * step(-0.05, g_d) : 1.0) * (0.45 + 0.75 * n);
+		if (uEcho > 0.001) {
+			float ne = fbm_o((qe + offe) * vec2(3.0, 5.0) / size + vec2(seed), uEchoOct);
+			echo = (body ? exp(-max(g_de, 0.0) / (0.11 * size)) * step(-0.05, g_de) : 1.0) * (0.45 + 0.75 * ne);
+			echo_h = ne;
+			own_echo = true;
+		}
 	}
-	echo = now;
-	echo_h = hsh;
+	if (!own_echo) {
+		echo = now;
+		echo_h = hsh;
+	}
 	return now;
 }
 
@@ -408,14 +435,14 @@ void finish(int mt, float m, float aux, vec3 col, float pw, float tc, inout vec3
 }
 
 // All the layers at a point: light (rgb) and darkness (a), before the limits. With uEcho, each is the larger of now and the faint earlier moment.
-vec4 energy_at(vec2 p0, float g_d, float layers_max, float grain_all, float px_all, float now) {
+vec4 energy_at(vec2 p0, float g_d, float g_de, vec2 shift, float layers_max, float grain_all, float px_all, float now) {
 	vec3 L = vec3(0.0);
 	float Dk = 0.0;
 	vec3 Le = vec3(0.0);
 	float Dke = 0.0;
 	bool trail = uEcho > 0.001;
 	float then = now - uEchoS;
-	vec2 pe0 = p0 - vec2(0.0, 0.2 * uEchoS);      // a little lower: the toy's lingering light drifts upward
+	vec2 pe0 = p0 - shift - vec2(0.0, 0.2 * uEchoS);      // the aura round the body where it was `shift` ago (the view keeps the body's last places), and a little lower: the toy's lingering light drifts upward
 	int layers = min(uCount, int(layers_max));
 	for (int i = 0; i < layers; i++) {
 		vec4 A = uA[i];
@@ -451,7 +478,7 @@ vec4 energy_at(vec2 p0, float g_d, float layers_max, float grain_all, float px_a
 		float enve = 0.0;
 		if (trail) {
 			vec2 pe = pe0 + vib * 0.010 * vec2(sin(then * 57.0 + seed * 3.0), cos(then * 51.0 + seed * 5.0));
-			behave(bh, pe, g_d, along_of(pe), then, C.x, seed, D.y, qe, mve, enve);
+			behave(bh, pe, g_de, along_of(pe), then, C.x, seed, D.y, qe, mve, enve);
 			qe.x += Ev.z * qe.y * 4.0;
 			qe += bent;
 		}
@@ -464,7 +491,7 @@ vec4 energy_at(vec2 p0, float g_d, float layers_max, float grain_all, float px_a
 		// the fine shapes only: their features are made a little bigger on a small figure (sparks and forms least, or they thin out); clouds and bands are broad already
 		float gk = sh == 1 ? 0.2 : (sh == 6 ? 0.06 : ((sh == 2 || sh == 7) ? 0.6 : 0.0));
 		float grain = 1.0 + (grain_all - 1.0) * gk;
-		float raw = shape_of(sh, q / grain, mv / grain, qe / grain, mve / grain, T, then, B, C, D, seed, g_d, bh, err, vib, 1.4 * px_all / grain, hsh, echo, hsh_e);
+		float raw = shape_of(sh, q / grain, mv / grain, qe / grain, mve / grain, T, then, B, C, D, seed, g_d, g_de, bh, err, vib, 1.4 * px_all / grain, hsh, echo, hsh_e);
 		float m = env < 0.004 ? 0.0 : clamp(raw * env, 0.0, 1.5);
 		float me = enve < 0.004 ? 0.0 : clamp(echo * enve, 0.0, 1.5);
 		if (m < 0.004 && me < 0.004) {

@@ -5,7 +5,7 @@
  "parts": {
   "energy": {
    "v": 1,
-   "trail": 0.08,
+   "trail": 0.4,
    "layers": [
     {
      "shape": "cloud",

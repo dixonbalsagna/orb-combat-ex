@@ -1,9 +1,9 @@
 {
  "version": 1,
- "_note": "What each quality level draws of a Look Profile's energy (docs/vfx/look-l3.md; look-profile-spec section 6). layers: how many of a look's layers, the first ones kept. octaves: the noise detail, 2 to 4. trail: whether a look with trails shows its faint earlier moment. jitter: whether the pattern shakes by its `erratic` slider (under a pixel at fight size). Medium has none: the shake made the sparks' search twice as wide, half of the blue look's cost there (L13, 2026-12-02).",
+ "_note": "What each quality level draws of a Look Profile's energy (docs/vfx/look-l3.md; look-profile-spec section 6). layers: how many of a look's layers, the first ones kept. octaves: the noise detail, 2 to 4. trail: whether a look with trails shows its faint earlier moment; trail_share: how strong it is at this level, a share of the look's own (Medium's is lighter, and its soft shapes work it out with fewer octaves). halo and halo_px: the floor at fight distance, a soft glow round the body in the look's first layer's colour, at least halo_px screen pixels wide and halo bright, never over the body: halo_sat pushes its colour further from grey (a gold cloud reads gold, not cream) and halo_cover is how much of the scene behind it the floor hides (so it reads over a pale wall); the look is the stronger of it and the floor, so a look that already shows well is not changed. jitter: whether the pattern shakes by its `erratic` slider (under a pixel at fight size). Medium has none: the shake made the sparks' search twice as wide, half of the blue look's cost there (L13, 2026-12-02).",
  "levels": {
-  "high": {"layers": 5, "octaves": 4, "trail": true, "jitter": true},
-  "medium": {"layers": 4, "octaves": 3, "trail": false, "jitter": false},
-  "low": {"layers": 3, "octaves": 2, "trail": false, "jitter": false}
+  "high": {"layers": 5, "octaves": 4, "trail": true, "trail_share": 1.0, "halo": 0.6, "halo_px": 6, "halo_sat": 1.7, "halo_cover": 0.9, "jitter": true},
+  "medium": {"layers": 4, "octaves": 3, "trail": true, "trail_share": 0.55, "halo": 0.6, "halo_px": 6, "halo_sat": 1.7, "halo_cover": 0.9, "jitter": false},
+  "low": {"layers": 3, "octaves": 2, "trail": false, "trail_share": 0.0, "halo": 0.6, "halo_px": 6, "halo_sat": 1.7, "halo_cover": 0.9, "jitter": false}
  }
 }

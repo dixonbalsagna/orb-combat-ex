@@ -25,7 +25,7 @@ static var _worn: String = ""
 static var _packed: Dictionary = {}
 static var _ladder: Array = []
 ## What each quality level draws when the data file does not say (or cannot be read): low, medium, high.
-const LADDER: Array = [{"layers": 3, "octaves": 2, "trail": false, "jitter": false}, {"layers": 4, "octaves": 3, "trail": false, "jitter": false}, {"layers": 5, "octaves": 4, "trail": true, "jitter": true}]
+const LADDER: Array = [{"layers": 3, "octaves": 2, "trail": false, "trail_share": 0.0, "halo": 0.0, "halo_px": 6.0, "halo_sat": 1.0, "halo_cover": 0.0, "jitter": false}, {"layers": 4, "octaves": 3, "trail": true, "trail_share": 0.55, "halo": 0.0, "halo_px": 6.0, "halo_sat": 1.0, "halo_cover": 0.0, "jitter": false}, {"layers": 5, "octaves": 4, "trail": true, "trail_share": 1.0, "halo": 0.0, "halo_px": 6.0, "halo_sat": 1.0, "halo_cover": 0.0, "jitter": true}]
 
 
 static func warm() -> void:
@@ -107,7 +107,7 @@ static func _json(path: String) -> Dictionary:
 	return v if v is Dictionary else {}
 
 
-## What a quality level (VfxLook.Q_LOW to Q_HIGH) draws: {layers, octaves, trail, jitter, fill}. `fill` is the mean of the noise detail left out, which the shader adds back so a cloud covers as much with less detail.
+## What a quality level (VfxLook.Q_LOW to Q_HIGH) draws: {layers, octaves, trail, trail_share, echo_oct, halo, halo_px, halo_sat, halo_cover, jitter, fill}. `fill` is the mean of the noise detail left out, which the shader adds back so a cloud covers as much with less detail.
 static func detail(quality: int) -> Dictionary:
 	if _ladder.is_empty():
 		var levels = _json(DIR + "energy-quality.json").get("levels")
@@ -118,8 +118,14 @@ static func detail(quality: int) -> Dictionary:
 				d.merge(levels[name], true)
 			d["layers"] = clampi(int(d["layers"]), 1, MAX_LAYERS)
 			d["octaves"] = clampi(int(d["octaves"]), 2, 4)
-			d["trail"] = bool(d["trail"])
+			d["trail_share"] = clampf(float(d.get("trail_share", 1.0 if bool(d["trail"]) else 0.0)), 0.0, 1.0)
+			d["trail"] = bool(d["trail"]) and float(d["trail_share"]) > 0.0
+			d["echo_oct"] = maxi(2, int(d["octaves"]) - 1)      # the earlier moment of a soft shape is worked out with one octave fewer (two at the least): the trail's cost
 			d["jitter"] = bool(d["jitter"])
+			d["halo"] = clampf(float(d["halo"]), 0.0, 1.0)
+			d["halo_px"] = clampf(float(d["halo_px"]), 1.0, 20.0)
+			d["halo_sat"] = clampf(float(d["halo_sat"]), 1.0, 3.0)
+			d["halo_cover"] = clampf(float(d["halo_cover"]), 0.0, 1.0)
 			d["fill"] = (pow(0.5, float(d["octaves"])) - 0.0625) * 0.5
 			_ladder.append(d)
 	return _ladder[clampi(quality, 0, 2)]
@@ -164,7 +170,27 @@ static func pack(cat: Dictionary, profile: Dictionary) -> Dictionary:
 		n += 1
 	out["count"] = n
 	out["near"] = near(out)
+	out["lead"] = lead_color(out)
 	return out
+
+
+## The colour of the look's first layer, the middle of its colour range, brightened to a light colour (the floor's glow at fight distance takes it, so a look that is thin at 45 to 90 pixels still has its own colour round the body). A
+## look with no layer has none (zero).
+static func lead_color(p: Dictionary) -> Vector3:
+	if int(p.get("count", 0)) < 1:
+		return Vector3.ZERO
+	var d: Vector4 = p["D"][0]
+	var t: float = d.z + 0.5 * d.w
+	var a: Vector3 = p["pa"][0]
+	var b: Vector3 = p["pb"][0]
+	var c: Vector3 = p["pc"][0]
+	var e: Vector3 = p["pd"][0]
+	var col := Vector3(a.x + b.x * cos(TAU * (c.x * t + e.x)), a.y + b.y * cos(TAU * (c.y * t + e.y)), a.z + b.z * cos(TAU * (c.z * t + e.z)))
+	col = Vector3(clampf(col.x, 0.0, 1.0), clampf(col.y, 0.0, 1.0), clampf(col.z, 0.0, 1.0))
+	var hi: float = maxf(col.x, maxf(col.y, col.z))
+	if hi < 0.05:
+		return Vector3.ZERO
+	return col / hi * 0.9
 
 
 ## Whether every layer of a packed look is spent close to the body, so its rectangle may stop at VfxEnergyView.NEAR_REACH (60 world units) instead of REACH (80): docs/vfx/pending/aura-near. A layer that jumps off the body counts
