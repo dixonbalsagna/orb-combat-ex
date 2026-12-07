@@ -14,7 +14,7 @@ run(){ n=$1; shift; "$G" --headless --path . --script res://render/tools/$n.gd "
 ( run seam_sweep -- --size=1280x720; run ground_check; run flight_check; run flash_check; run pane_check; run lane_check; run drawn_check -- --tiles; run ground_link_check ) &
 ( run feet_check; TAG=_small run feet_check -- --size=small --split; TAG=_big run feet_check -- --size=big --split ) &
 ( run determinism; TAG=_intro run determinism -- --intro --seeds=2 --ticks=900; run cue_check -- --profile=spaced; run patch_check; run shape_check ) &
-( run sky_check; run flash_reg_check; run depth_check; run open_check; run after_check; run hud_words_check; run stage_check; run dev_keys_check ) &
+( run sky_check; run flash_reg_check; run depth_check; run open_check; run after_check; run hud_words_check; run stage_check; run dev_keys_check; run horde_draw_check ) &
 wait
 (cd "$1" && node tools/validate.js > "$O/validate.log" 2>&1; echo "validate exit $?" >> "$O/results.txt")
 echo DONE >> "$O/results.txt"
