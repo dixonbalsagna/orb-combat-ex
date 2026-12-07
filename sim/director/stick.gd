@@ -453,8 +453,7 @@ static func _start(S: SimState, f, i) -> void:
 	var mask: int = int(i.rsMask)
 	if (mask & RB) != 0:
 		if DirHorde.on(S):
-			DirExchange.refused(S, f, "horde_sig")
-			SimFx.cue(S, f, "stick_refused", NAMES[dir], "horde_sig")   # the horde: the stick's beam is refused in the trial, said
+			SimFx.cue(S, f, "stick_refused", NAMES[dir], "horde_sig")   # the horde: the stick's beam is refused in the trial, said once (as every stick refusal)
 			return
 		if dir == TOWARD and DirBeamPlay.stickAnswer(S, f):
 			var told: bool = false

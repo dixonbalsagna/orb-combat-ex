@@ -116,6 +116,8 @@ static func tick(S: SimState, dt: float) -> void:
 			if h.phase == 1 and f.rush == null:
 				h.phase = 2   # arrived, 4 bh out: in the fight, free to wind up after the settle
 				h.ready = S.tick + int(_c().play.settleTicks)
+		if h.kind == 0 and h.at != 0 and h.t == 0 and f.rush != null:
+			_pace(S, f)   # the lunge in flight: paced by distance, never past its reach
 		if h.at != 0 and S.tick >= h.at:
 			if h.kind == 0:
 				_land(S, f)   # a player's pack blow
@@ -149,7 +151,7 @@ static func _seats(S: SimState) -> void:
 				h.was = 1
 			else:
 				P.x = x
-				P.y = y
+				P.y = maxf(y, SimFighter.floorFor(S, P, x, 0.0))   # never inside the ground at its new place (Simulation's G3, runs 814 and 934)
 				P.vx = 0.0
 				P.vy = 0.0
 			P.out = false
@@ -505,10 +507,42 @@ static func _fly(S: SimState, A) -> void:
 	var r := SimState.Rush.new()
 	r.tgt = M
 	r.off = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(M.x, A.x)), -A.face) * _offset()
-	r.end = S.T + float(maxi(1, h.at - S.tick)) * SimConst.DT
+	r.end = _rushEnd(S, h.at)
 	A.rush = r
 	A.vx = 0.0
 	A.vy = 0.0
+	_pace(S, A)
+
+
+## A seat's lunge in flight, paced by distance (Simulation's G3, 2026-12-06: a body that moved off during the wind-up was reached in the ticks
+## the first distance allowed, up to 991 units in a tick). The blow's tick is never sooner than the remaining path allows at the lunge's speed
+## plus the body's own move a tick (at most the lunge's again, so a lunge keeps up with a body circling at nearly its speed), so no step of the
+## flight is longer than that. A body that has gone beyond the lunge's reach (an arrival's streak outruns it) ends the flight where it is,
+## and the blow is spent at once as a whiff.
+static func _pace(S: SimState, A) -> void:
+	var r = A.rush
+	if r == null or r.tgt == null:
+		return
+	var path: float = SimDetMath.hypot(SimWrap.sdx(A.x, SimWrap.wrap(r.tgt.x + r.off)), r.tgt.y - A.y)
+	if path > lungeReach(S):
+		A.rush = null
+		A.hd.at = S.tick   # spent now, as a whiff (_land runs after this, on this tick)
+		return
+	if S.tick >= A.hd.at:
+		return   # the blow is due: _land reads where he is (a rush the clock's rounding kept alive a hair past its last move ends there)
+	var chase: float = minf(_lungeSpeed(S), SimDetMath.hypot(r.tgt.vx, r.tgt.vy)) * SimConst.DT   # the body's own move a tick, at most the lunge's: a lunge keeps up with a body in the fight
+	var n: int = int(ceil(path / (_lungeSpeed(S) * SimConst.DT + chase) - 1.0e-9))   # the ticks he still needs (0: he's there)
+	if S.tick + n > A.hd.at:
+		A.hd.at = S.tick + n
+	r.end = _rushEnd(S, A.hd.at)
+
+
+## The end of a seat's rush, made in the director, that arrives on tick `at`. A rush steps with the fighters, after the clock has moved, so it
+## moves on the ticks after this one: ending it a tick past `at` makes it move on every tick up to `at`, in even steps, and arrive on it
+## (Animation's stills, 2026-12-06: ending it on `at` moved it one tick short, so its last move took the rest, an X step-in 25 to 68 units in
+## one tick, and it stood on the blow's tick).
+static func _rushEnd(S: SimState, at: int) -> float:
+	return S.T + float(maxi(1, at - S.tick) + 1) * SimConst.DT
 
 
 ## The nearest body of the pack inside the lunge's reach, on the stick's side when the stick is held.
