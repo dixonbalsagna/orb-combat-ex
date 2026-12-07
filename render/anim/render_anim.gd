@@ -43,6 +43,7 @@ static var recoil_flips: bool = true          # recoil exits and ricochets (docs
 static var stick_pre: bool = true             # the right stick's strike drawn before the request starts (Controls' hub.strike_pre(slot), published only with switches.quickRead): the host fills `strike_pre`; --no-stick-pre is the before
 static var strike_pre: Dictionary = {}       # slot -> {dir, depth} from the host each frame; {} with the quick read off
 static var beam_shove: bool = true            # the body of a beam's shove (Encounter's cue beam_shove on the one thrown back): thrown back, then digging in, fitted to the slide; --no-beam-shove is the before
+static var horde_poses: bool = true          # a horde match's pack and players on the body: the wind-up tells, the swing, the reel, the fallen and downed poses, the flinch, the worn stages (docs/animation/horde-poses.md); --no-horde-poses is the before. Nothing changes with the horde switch off
 static var snap_poses: bool = true           # the gravity well's snap on the body (Encounter's lunge cue marked snap, snap_miss, charge_in_place; wave snap1; docs/animation/snap-poses.md); --no-snap-poses is the before
 static var plant_poses: bool = true          # the charge planted in place under grabCharge (Encounter's cue charge_plant): the look 4 ticks after the plant (docs/animation/charge-plant.md); --no-plant-poses is the before
 static var brawl_charge: bool = true         # the brawl's charged stick on the body: the charged piece's chamber while held, and the contact drawn when the blow's send ends the exchange under it (docs/animation/brawl-charged-release.md); --no-brawl-charge is the before
@@ -161,6 +162,8 @@ static func _read_args() -> void:
 			stick_pre = false
 		elif a == "--no-beam-shove":
 			beam_shove = false
+		elif a == "--no-horde-poses":
+			horde_poses = false
 		elif a == "--no-snap-poses":
 			snap_poses = false
 		elif a == "--no-plant-poses":

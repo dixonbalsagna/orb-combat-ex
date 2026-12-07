@@ -2910,6 +2910,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 			hips = hips.lerp(rp.hips, lw)
 			curl = curl.lerp(rp.curl, lw)
 	_agency_layer(S, f, T)
+	_horde_layer(S, f, T)
 	_energy_layer(S, f, T)
 	if not _gest.is_empty():
 		_gesture_layer(S, f, T)
@@ -2998,11 +2999,11 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 		audit["B"] = AnimJoints.violations(q, _rd.shape_key)
 	# 5c. the active ragdoll: the body's own motion on top of the pose (the pose is in charge while a blow is thrown)
 	if _rd.out_w > 0.001:
-		_rd.apply(q, _rd.out_w * (0.3 if (_part != "" or _ci_w > 0.001) else 1.0), _rd_scale())
+		_rd.apply(q, _rd.out_w * (0.3 if (_part != "" or _ci_w > 0.001 or _hd_snap) else 1.0), _rd_scale())   # (a horde tell or swing is in charge too: the raised fists were let down by the passive ragdoll)
 	if RenderAnim.joint_audit:
 		audit["C"] = AnimJoints.violations(q, _rd.shape_key)
 	# 5d00. flight overhaul (unit G): the burst and the brake poses, the bank, the shudder of a nearby impact
-	if RenderAnim.layer("flight"):
+	if RenderAnim.layer("flight") and not _hd_snap:   # (a horde tell or swing is the pose in full: the burst and brake poses swept the raised fists back down)
 		_flight_layers(T, f)
 	# 5d01. the winner in the wreckage (unit K)
 	if RenderAnim.layer("personality"):
@@ -4937,6 +4938,147 @@ func _contact_one(S: SimState, f, base_limb: String, second: bool) -> void:
 			debug["notes"].append("tick %d %s (%s): target %.0f u ahead, short by %.1f (need %.1f, lunge %.1f, step %.1f), %s %s dmg %.0f" % [S.tick, ex.kind if ex != null else "-", ex.tag if ex != null else "-", mx, gap, need, lunge, step, _ci_target, limb, _ci_dmg])
 
 
+# ------------------------------------------------------------------ the horde (docs/animation/horde-poses.md; data/anim/horde.json; wave horde1)
+
+const HORDE_KINDS: Array = ["", "fodder", "bruiser", "speedster"]
+var _hd_ph: int = -1               # the phase of this body's horde part when last seen (sim/director/horde.gd: 0 away, 1 arriving, 2 in the crowd, 3 winding up, 4 open after its blow, 5 reeling, 6 felled, 7 down)
+var _hd_seq: Dictionary = {}       # the sequence playing: id, t0, dur, wt, out (ticks it eases out over), hold (the last phase holds), fade_t0 (a spoiled wind-up easing away)
+var _hd_t0: float = -1.0           # when the phase's own picture began (the reel's window, the fall's ramp)
+var _hd_end: float = -1.0          # when the reel's window ends
+var _hd_taken: int = 0             # a seat's blows taken, when last seen
+var _hd_fl_t0: float = -1.0        # a seat's flinch from a pack blow: when it began, how long (ticks)
+var _hd_fl_n: int = 0
+var _hd_worn: float = 0.0          # the worn read's weight, eased toward its stage's
+var _hd_T: float = -1.0            # the time of the last solve
+var _hd_snap: bool = false         # this solve plays one of the horde's authored beats: the join smoothing leaves it alone
+
+
+## The horde's pictures on this body, read from its part in the run (f.hd; sim/director/horde.gd) and never written. Nothing happens with the horde switch off (S.hordeOn): the first line.
+func _horde_layer(S: SimState, f, T: float) -> void:
+	var H: Dictionary = AnimData.horde
+	_hd_snap = false
+	if not RenderAnim.horde_poses or not S.hordeOn or f.hd == null or H.is_empty():
+		_hd_ph = -1
+		return
+	AnimData.ensure_wave("horde1")
+	var h = f.hd
+	var calm: float = 0.6 if RenderAnim.reduced_motion else 1.0   # only the body's reactions (the flinch, the reel) are calmer under reduced motion: the tells, the worn read and the falls carry what the player must read, so they stay whole
+	var dtv: float = clampf(T - _hd_T, 0.0, 0.1) if _hd_T >= 0.0 else 0.0
+	_hd_T = T
+	if h.phase != _hd_ph:
+		_horde_enter(S, f, h, H, T)
+		_hd_ph = h.phase
+	var dq: float = 1.0 / float(_prof.get("solve_hz", 60.0))
+	# the worn read (a seat): the stance sags in stages, never a bar. The stage is the sim's (horde_worn: half, quarter; horde_last), the weight eases to it
+	if h.kind == 0:
+		var sw: Array = H.worn.stage_weight
+		var target: float = float(sw[clampi(int(h.worn), 0, sw.size() - 1)])
+		_hd_worn = move_toward(_hd_worn, target, dtv / maxf(float(H.worn.ease_ticks) * DT, DT))
+		if _hd_worn > 0.001:
+			_mix_pose(AnimData.pose(String(H.worn.pose)), _hd_worn)
+		# the flinch of a pack blow that landed: the blow the seat was throwing is spoiled (sim), the body shows it for flinchTicks of the blow's own kind (a picture only)
+		if int(h.taken) != _hd_taken:
+			if int(h.taken) > _hd_taken:
+				_hd_fl_n = _horde_flinch_ticks(S, f)
+				_hd_fl_t0 = T
+			_hd_taken = int(h.taken)
+		if _hd_fl_t0 >= 0.0:
+			var fl: Dictionary = H.flinch
+			var fn: float = float(_hd_fl_n) * DT
+			if T - _hd_fl_t0 >= fn:
+				_hd_fl_t0 = -1.0
+			else:
+				_horde_window(String(fl.pose), T - _hd_fl_t0, float(fl.in_ticks) * DT, fn - float(fl.out_ticks) * DT, fn, float(fl.weight) * calm)
+	# the sequence: a wind-up tell, a swing, a get-up
+	if not _hd_seq.is_empty():
+		var t0: float = float(_hd_seq.t0)
+		var dur: float = float(_hd_seq.dur)
+		var w: float = float(_hd_seq.wt)
+		var out: float = float(_hd_seq.get("out", 0)) * DT
+		if out > 0.0:
+			w *= 1.0 - smoothstep(dur - out, dur, T - t0)
+		if _hd_seq.has("fade_t0"):
+			var fd: float = float(H.get("wind_out_ticks", 4)) * DT
+			w *= 1.0 - smoothstep(0.0, fd, T - float(_hd_seq.fade_t0))
+			if T - float(_hd_seq.fade_t0) >= fd:
+				_hd_seq = {}
+				w = 0.0
+		if not _hd_seq.is_empty() and T > t0 + dur + 0.1 and not bool(_hd_seq.get("hold", false)):
+			_hd_seq = {}
+			w = 0.0
+		if w > 0.001:
+			var tq: float = minf(T, t0 + dur - 0.001) if bool(_hd_seq.get("hold", false)) else T   # a wind-up holds its loaded pose until the blow comes due
+			_entry_layer(t0, dur, String(_hd_seq.id), tq, dq, w)
+			_hd_snap = true
+	# the reel: struck and still up
+	if h.phase == 5 and h.kind != 0 and _hd_end > _hd_t0:
+		var rl: Dictionary = H.reel
+		_horde_window(String(rl.pose), T - _hd_t0, float(rl.in_ticks) * DT, _hd_end - _hd_t0 - float(rl.out_ticks) * DT, _hd_end - _hd_t0, float(rl.weight) * calm)
+	# the fallen (a pack body knocked out: sent or launched, never killed) and the downed seat: limp, and it stays while the sim keeps the phase
+	if h.phase == 6 or h.phase == 7:
+		var fk: Dictionary = H.fallen if h.phase == 6 else H.down
+		_hd_snap = true   # (a body that is out cold is not flown, braced or smoothed back to the pose it fell from)
+		var fw: float = smoothstep(0.0, float(fk.in_ticks) * DT, T - _hd_t0)
+		if h.phase == 6 and fw < 1.0:
+			_mix_pose(AnimData.pose(String(H.fallen.stagger)), (1.0 - fw) * float(H.fallen.stagger_weight))
+		_mix_pose(AnimData.pose(String(fk.pose)), fw * float(fk.weight))
+
+
+## A new phase of the body's horde part begins.
+func _horde_enter(S: SimState, f, h, H: Dictionary, T: float) -> void:
+	var was: int = _hd_ph
+	var now: int = int(h.phase)
+	var kn: String = HORDE_KINDS[clampi(int(h.kind), 0, 3)]
+	if was == 3 and now != 4 and not _hd_seq.is_empty():
+		_hd_seq["fade_t0"] = T   # a wind-up spoiled before it came due eases away
+	else:
+		_hd_seq = {}
+	_hd_t0 = T
+	if now == 3 and h.kind != 0:
+		var id: String = String(H.wind.get(kn, ""))
+		if AnimData.entries.has(id):
+			_hd_seq = {"id": id, "t0": T, "dur": float(maxi(1, int(h.at) - S.tick)) * DT, "wt": float(H.wind_weight), "hold": true}
+			debug["horde_winds"] = int(debug.get("horde_winds", 0)) + 1
+	elif now == 4 and h.kind != 0:
+		var sid: String = String(H.swing.get(kn, ""))
+		if AnimData.entries.has(sid):
+			_hd_seq = {"id": sid, "t0": T, "dur": float(maxi(1, int(h.t) - S.tick)) * DT, "wt": float(H.swing_weight), "out": int(H.swing_out_ticks)}
+			debug["horde_swings"] = int(debug.get("horde_swings", 0)) + 1
+	elif now == 5 and h.kind != 0:
+		_hd_end = T + float(maxi(1, int(h.t) - S.tick)) * DT
+	elif now == 7:
+		debug["horde_downs"] = int(debug.get("horde_downs", 0)) + 1
+	elif now == 2 and was == 7:
+		var up: String = String(H.down.get("up", ""))
+		if AnimData.entries.has(up):
+			_hd_seq = {"id": up, "t0": T, "dur": float(AnimData.entries[up].dur) * DT, "wt": 1.0}   # a downed partner gets up at the wave's end (horde_up)
+
+
+## A window of one pose: in over `rise`, held to `hold`, out by `end` (seconds from its start), at weight `w`.
+func _horde_window(id: String, t: float, rise: float, hold: float, end: float, w: float) -> void:
+	if t < 0.0 or t > end:
+		return
+	_hd_snap = true
+	var k: float = smoothstep(0.0, maxf(rise, 0.001), t) * (1.0 - smoothstep(hold, maxf(end, hold + 0.001), t))
+	if k * w > 0.001:
+		_mix_pose(AnimData.pose(id), k * w)
+
+
+## How many ticks a seat flinches: the kind of the pack body that just struck it (the one in its open phase against this mark, the latest), its blow's flinchTicks (a picture's number, data/fight/horde.json).
+func _horde_flinch_ticks(S: SimState, f) -> int:
+	var me: int = S.fighters.find(f)
+	var best: int = 1
+	var bt: int = -1
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var g = S.fighters[k]
+		if g.out or g.hd == null or g.hd.kind == 0 or g.hd.phase != 4 or S.horde.mark[k] != me:
+			continue
+		if int(g.hd.t) > bt:
+			bt = int(g.hd.t)
+			best = int(g.hd.kind)
+	return int(SimHorde.packCfg(best).blow.flinchTicks)
+
+
 ## The free arm of a blow (the one that is not striking) may turn only so far in one solve (data `joints.json` `slew.free_arm_deg`, degrees a 60th of a second; homework 4b: the key poses
 ## of a blow put the free arm at a plane of its own and the blend from the guard to it turned the upper arm 60 to 120 degrees in two ticks, the elbow's plane flipping on the way, which
 ## reads as the arm snapping). The striking arm is the blow's own timing and is never slowed; neither is a two-limb blow's. The drawn arm keeps to the limit, and catches up on the next ticks.
@@ -5106,8 +5248,8 @@ func _inertialise(dt: float, prof: Dictionary) -> void:
 		if absf(q[i].dot(_ip_raw[i])) < _ip_cos:
 			jump = true
 			break
-	if jump and _blow_snap and not RenderAnim.blow_join:
-		jump = false
+	if jump and (_blow_snap or _hd_snap) and not RenderAnim.blow_join:
+		jump = false   # (the horde's tells and swings are authored beats too: smoothed as joins they were dragged back to the pose before)
 	if jump:
 		# continuity: what was drawn last solve (the old pose with the offset it carried) minus the new raw pose
 		for i in range(n):

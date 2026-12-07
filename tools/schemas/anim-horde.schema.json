@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/anim-horde",
+  "title": "anim.horde/1",
+  "description": "data/anim/horde.json: a horde match's pictures (docs/animation/horde-poses.md; AnimFighter._horde_layer; wave horde1, prefix hz). Read from each body's horde part in the run (sim/director/horde.gd): its phase (3 winding up, 4 open after its blow, 5 reeling, 6 felled, 7 down), kind, due and open ticks, a seat's blows taken and worn stage. Render only, outside the sim's data hash, and only with the horde switch on (S.hordeOn). Version field: schema. Policy: closed except keys starting with an underscore. Cross-reference: every pose or sequence named exists (a wave's sequences, poses.json, or the ground wave).",
+  "type": "object",
+  "required": ["schema", "wind", "swing", "wind_weight", "swing_weight", "swing_out_ticks", "wind_out_ticks", "reel", "flinch", "fallen", "down", "worn"],
+  "properties": {
+    "schema": {"const": "anim.horde/1"},
+    "wind": {"$ref": "#/$defs/kinds", "description": "The wind-up tell of each kind of pack body: a sequence, fitted to the ticks the sim gives and held at its last pose until the blow is due."},
+    "swing": {"$ref": "#/$defs/kinds", "description": "The swing of each kind, played over the open ticks that follow the blow."},
+    "wind_weight": {"type": "number", "minimum": 0, "maximum": 1},
+    "swing_weight": {"type": "number", "minimum": 0, "maximum": 1},
+    "swing_out_ticks": {"type": "integer", "minimum": 0, "maximum": 24, "description": "Ticks the swing's hang eases back out over, at the end of its open time."},
+    "wind_out_ticks": {"type": "integer", "minimum": 1, "maximum": 12, "description": "Ticks a wind-up spoiled before it came due eases away over."},
+    "reel": {"$ref": "#/$defs/window", "description": "A pack body struck and still up: a pose window over the sim's hold and reel ticks."},
+    "flinch": {"$ref": "#/$defs/window", "description": "A seat struck by a pack blow: a pose window for the blow's flinchTicks (data/fight/horde.json pack.*.blow.flinchTicks). A picture only."},
+    "fallen": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "required": ["pose", "stagger", "stagger_weight", "in_ticks", "weight"],
+      "properties": {
+        "pose": {"type": "string"},
+        "stagger": {"type": "string"},
+        "stagger_weight": {"type": "number", "minimum": 0, "maximum": 1},
+        "in_ticks": {"type": "integer", "minimum": 1, "maximum": 24},
+        "weight": {"type": "number", "minimum": 0, "maximum": 1}
+      },
+      "description": "A pack body knocked out: a stagger, then the limp pose, for as long as the sim keeps it in the felled phase."
+    },
+    "down": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "required": ["pose", "in_ticks", "weight", "up"],
+      "properties": {
+        "pose": {"type": "string"},
+        "in_ticks": {"type": "integer", "minimum": 1, "maximum": 24},
+        "weight": {"type": "number", "minimum": 0, "maximum": 1},
+        "up": {"type": "string", "description": "The sequence that plays when the downed seat gets up at the wave's end."}
+      },
+      "description": "A seat that is down: the limp pose until the sim brings it back."
+    },
+    "worn": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "required": ["pose", "stage_weight", "ease_ticks"],
+      "properties": {
+        "pose": {"type": "string"},
+        "stage_weight": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": 0, "maximum": 1}, "description": "The weight at each stage: more than half left, half, a quarter, the last legs."},
+        "ease_ticks": {"type": "integer", "minimum": 1, "maximum": 120}
+      },
+      "description": "The body's read in stages, never a bar."
+    }
+  },
+  "patternProperties": {"^_": true},
+  "additionalProperties": false,
+  "$defs": {
+    "kinds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fodder", "bruiser", "speedster"],
+      "properties": {"fodder": {"type": "string"}, "bruiser": {"type": "string"}, "speedster": {"type": "string"}}
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "required": ["pose", "weight", "in_ticks", "out_ticks"],
+      "properties": {
+        "pose": {"type": "string"},
+        "weight": {"type": "number", "minimum": 0, "maximum": 1},
+        "in_ticks": {"type": "integer", "minimum": 1, "maximum": 12},
+        "out_ticks": {"type": "integer", "minimum": 1, "maximum": 12}
+      }
+    }
+  }
+}

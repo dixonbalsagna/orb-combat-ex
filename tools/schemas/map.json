@@ -732,6 +732,10 @@
       "schema": "anim-press-ack.schema.json"
     },
     {
+      "match": "data/anim/horde.json",
+      "schema": "anim-horde.schema.json"
+    },
+    {
       "match": "data/anim/stick_pre.json",
       "schema": "anim-stick-pre.schema.json"
     },

@@ -1,0 +1,22 @@
+{
+  "schema": "anim.horde/1",
+  "_about": "A horde match's pictures (docs/animation/horde-poses.md; the sim's part is sim/director/horde.gd, the data data/fight/horde.json). Read by AnimFighter._horde_layer from each body's horde part: phase (3 winding up, 4 open after its blow, 5 reeling, 6 felled, 7 down), kind, due and open ticks, the seat's blows taken and worn stage. Render only, outside the sim's data hash, and only when the horde switch is on. The wave horde1 (prefix hz) has the poses.",
+  "wind": {"fodder": "hz.wind_fodder", "bruiser": "hz.wind_bruiser", "speedster": "hz.wind_speed"},
+  "swing": {"fodder": "hz.swing_fodder", "bruiser": "hz.swing_bruiser", "speedster": "hz.swing_speed"},
+  "_wind": "the tell, fitted to the ticks between the wind-up's start and its blow's due tick (the pack's windup, 14, 18 and 12 at their shortest; 20 or more from behind), the last pose held until the blow is due. The swing plays over the open ticks that follow, and eases back out over swing_out_ticks",
+  "wind_weight": 1.0,
+  "swing_weight": 1.0,
+  "swing_out_ticks": 10,
+  "wind_out_ticks": 4,
+  "_wind_out_ticks": "a wind-up spoiled before it came due (a blow landed on the body, the player went down) eases away over this many ticks",
+  "reel": {"pose": "react.stagger", "weight": 0.9, "in_ticks": 2, "out_ticks": 4},
+  "_reel": "a pack body struck and still up reels for the sim's hold and reel ticks",
+  "flinch": {"pose": "react.stagger", "weight": 0.7, "in_ticks": 2, "out_ticks": 3},
+  "_flinch": "a seat struck by a pack blow flinches for the blow's flinchTicks (data/fight/horde.json pack.*.blow.flinchTicks: 6, 10, 8): a picture only, nothing in the sim",
+  "fallen": {"pose": "down.ko", "stagger": "react.stagger", "stagger_weight": 0.8, "in_ticks": 3, "weight": 1.0},
+  "_fallen": "a pack body knocked out (sent 1 bh or launched): a stagger, then limp, flat on the back. Never a death: the pose is the knock-out's",
+  "down": {"pose": "down.ko", "in_ticks": 10, "weight": 1.0, "up": "gc.getup_quick"},
+  "_down": "a seat that is down stays limp until the wave's end (horde_up), then gets up",
+  "worn": {"pose": "wound.sag", "stage_weight": [0.0, 0.25, 0.5, 0.7], "ease_ticks": 24},
+  "_worn": "the body's read in stages, never a bar (horde_worn half, quarter; horde_last): the stance sags more with each stage. Stage 3 is the last legs; the brink's own sag (the base stance) adds to it"
+}

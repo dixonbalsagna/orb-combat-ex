@@ -5808,6 +5808,289 @@ func _test_pop() -> void:
 	print("pop: %s" % " | ".join(seen))
 
 
+## The horde's pictures (docs/animation/horde-poses.md; data/anim/horde.json; wave horde1). A horde match is started the way the game starts one (the setup's "horde": five slots, the pack the training fighter),
+## one seat with a pad and no input, the other away. Each picture is staged through the sim's own hooks (the director's fell and down, a seat's hp, a pack body's phase) and read from the finished pose, tick by tick.
+func _hz_start(seed: int) -> SimState:
+	main.start_match(seed, {"p1": false, "p2": true}, {"horde": true})
+	return main.host.S
+
+
+func _hz_kind(S: SimState, kind: int) -> void:
+	# the kind of every pack body that is arriving or in the crowd, so its wind-up is that kind's (the wave's own mix is a keyed draw)
+	for k in range(2, 5):
+		var g = S.fighters[k]
+		if not g.out and g.hd.kind != 0 and (g.hd.phase == 1 or g.hd.phase == 2):
+			g.hd.kind = kind
+			g.hd.worth = 99.0
+
+
+func _hz_marks(S: SimState, i: int) -> Dictionary:
+	var af: AnimFighter = RenderAnim.fighter(S, S.fighters[i])
+	return {"head": af.socket("head"), "pelvis": af.socket("pelvis"), "hr": af.socket("hand_r"), "hl": af.socket("hand_l"), "af": af}
+
+
+## Every tick of a pack body's wind-up and swing, from the finished pose: [phase, marks].
+func _hz_tell(kind: int) -> Array:
+	var S: SimState = _hz_start(7)
+	var rec: Array = []
+	var swung: int = 0
+	while main.host.ticks < 800 and swung < 10:
+		_hz_kind(S, kind)
+		main.frame(1.0 / 60.0)
+		var M = S.fighters[2]
+		if M.hd.phase == 3 or M.hd.phase == 4:
+			var m: Dictionary = _hz_marks(S, 2)
+			rec.append([int(M.hd.phase), m])
+			if M.hd.phase == 4:
+				swung += 1
+	return rec
+
+
+func _test_horde_poses() -> void:
+	AnimData.load_every_wave()
+	var was_on: bool = RenderAnim.horde_poses
+	var was_checks: bool = RenderAnim.debug_checks
+	RenderAnim.horde_poses = true
+	RenderAnim.debug_checks = true
+	var data: Dictionary = AnimData.horde
+	# the poses: every pose of the wave is in a sequence, and stands within the joint limits (the lint reads them all, this names them)
+	var used: Dictionary = {}
+	for sid in AnimData.entries:
+		if String(sid).begins_with("hz."):
+			for ph in AnimData.entries[sid].phases:
+				used[String(ph.pose)] = true
+	var npose: int = 0
+	var over: Array = []
+	for id in AnimData.poses:
+		if String(id).begins_with("hz."):
+			npose += 1
+			var viol: int = AnimJoints.violations(AnimData.pose(String(id)).q, "").size()
+			if viol > 0 or not used.has(String(id)):
+				over.append("%s (%d joints past a limit, used %s)" % [id, viol, str(used.has(String(id)))])
+	_expect(npose == 17 and over.is_empty(), "horde poses: %d poses of wave horde1 (17 expected), each in a sequence and within the joint limits; the others: %s" % [npose, str(over)])
+	for kd in ["wind", "swing"]:
+		for kn in ["fodder", "bruiser", "speedster"]:
+			_expect(AnimData.entries.has(String(data.get(kd, {}).get(kn, ""))), "horde poses: the %s %s has a sequence in the data" % [kn, kd])
+	var sim_wind: Dictionary = {"fodder": 14, "bruiser": 18, "speedster": 12}
+	# the three tells and their swings
+	var fod: Array = _hz_tell(1)
+	var bru: Array = _hz_tell(2)
+	var spd: Array = _hz_tell(3)
+	var lines: Array = []
+	for pack in [[fod, "fodder"], [bru, "bruiser"], [spd, "speedster"]]:
+		var rec: Array = pack[0]
+		var winds: int = 0
+		for r in rec:
+			if int(r[0]) == 3:
+				winds += 1
+		_expect(winds >= int(sim_wind[pack[1]]) and rec.size() > winds + 6, "horde poses: the %s winds up for at least %d ticks (%d) and then swings (%d ticks seen)" % [pack[1], int(sim_wind[pack[1]]), winds, rec.size() - winds])
+	# fodder: both fists overhead (above the head, apart) at the end of the tell, then both dropped low
+	var wl: Dictionary = {}
+	var top: float = 0.0
+	var apart: float = 0.0
+	var low: float = 999.0
+	for r in fod:
+		var m: Dictionary = r[1]
+		if int(r[0]) == 3:
+			wl = m
+			var hy: float = minf(float(m.hr.y), float(m.hl.y)) - float(m.head.y)
+			if hy > top:
+				top = hy
+				apart = absf(float(m.hr.z) - float(m.hl.z))
+		else:
+			low = minf(low, maxf(float(m.hr.y), float(m.hl.y)))
+	_expect(top >= 10.0 and apart >= 14.0 and low <= 45.0, "horde poses: the fodder's both fists go %.1f above the head, %.1f apart (10 and 14 wanted), and the swing drops both to %.1f (45 or lower)" % [top, apart, low])
+	# bruiser: one arm far back behind the body, the other forward, then driven through
+	var back: float = 0.0
+	var fwd_free: float = -99.0
+	var through: float = -99.0
+	for r in bru:
+		var m2: Dictionary = r[1]
+		var rx: float = float(m2.hr.x) - float(m2.pelvis.x)
+		if int(r[0]) == 3:
+			back = minf(back, rx)
+			fwd_free = maxf(fwd_free, float(m2.hl.x) - float(m2.pelvis.x))
+		else:
+			through = maxf(through, rx)
+	_expect(back <= -22.0 and fwd_free >= 4.0 and through >= 14.0, "horde poses: the bruiser's arm goes %.1f behind the pelvis (22 wanted), the other hand %.1f ahead (4), and the swing drives it %.1f ahead (14)" % [-back, fwd_free, through])
+	# speedster: a deep crouch, then a long lunge
+	var sink: float = 999.0
+	var p0: float = float(spd[0][1].pelvis.x)
+	var lunge_x: float = 0.0
+	var reach: float = 0.0
+	for r in spd:
+		var m3: Dictionary = r[1]
+		if int(r[0]) == 3:
+			sink = minf(sink, float(m3.pelvis.y))
+		else:
+			lunge_x = maxf(lunge_x, float(m3.pelvis.x) - p0)
+			reach = maxf(reach, float(m3.hr.x) - float(m3.pelvis.x))
+	_expect(sink <= 18.0 and lunge_x >= 14.0 and reach >= 30.0, "horde poses: the speedster crouches to a pelvis height of %.1f (18 or lower; 32 standing), then lunges %.1f and reaches %.1f ahead of the pelvis (14 and 30)" % [sink, lunge_x, reach])
+	# the reel of a pack body struck and still up, the fall, the downed seat, the flinch, the worn read: staged in one match each
+	var S: SimState = _hz_start(7)
+	var staged: bool = false
+	var t0: int = 0
+	var head0: float = 0.0
+	var reel_dx: float = 0.0
+	var reel_end: float = 0.0
+	while main.host.ticks < 600 and not staged:
+		main.frame(1.0 / 60.0)
+		var M = S.fighters[2]
+		if M.hd.phase == 2 and not M.out and main.host.ticks > 150:
+			M.hd.phase = 5
+			M.hd.t = main.host.ticks + 13
+			staged = true
+			t0 = main.host.ticks
+			head0 = float(_hz_marks(S, 2).head.x)
+	var tk: int = 0
+	while staged and tk < 24:
+		main.frame(1.0 / 60.0)
+		tk += 1
+		var dx: float = float(_hz_marks(S, 2).head.x) - head0
+		if tk <= 6:
+			reel_dx = minf(reel_dx, dx)
+	_expect(reel_dx <= -8.0, "horde poses: a pack body struck and still up reels back %.1f units (8 wanted)" % -reel_dx)
+	# the fall: launched (a heavy) and sent (a medium) pack bodies go limp, flat on the back, and stay while the sim keeps the phase
+	S = _hz_start(7)
+	staged = false
+	while main.host.ticks < 600 and not staged:
+		main.frame(1.0 / 60.0)
+		var M2 = S.fighters[2]
+		if M2.hd.phase == 2 and not M2.out and main.host.ticks > 150:
+			M2.x = SimWrap.wrap(S.fighters[0].x + 60.0)
+			M2.y = S.fighters[0].y
+			DirHorde._fell(S, S.fighters[0], M2, 3)
+			staged = true
+	var flat_at: int = -1
+	var held: int = 0
+	var peak_head: float = 0.0
+	for k in range(40):
+		main.frame(1.0 / 60.0)
+		var mm: Dictionary = _hz_marks(S, 2)
+		if S.fighters[2].hd.phase == 6:
+			held += 1
+			if k >= 12:
+				peak_head = maxf(peak_head, float(mm.head.y))
+	_expect(held >= 30 and peak_head <= 16.0, "horde poses: a launched pack body stays limp (%d ticks in the fallen phase), its head no higher than %.1f from tick 12 on (16 or lower; 68 standing)" % [held, peak_head])
+	S = _hz_start(7)
+	staged = false
+	while main.host.ticks < 600 and not staged:
+		main.frame(1.0 / 60.0)
+		var M3 = S.fighters[2]
+		if M3.hd.phase == 2 and not M3.out and main.host.ticks > 150:
+			M3.x = SimWrap.wrap(S.fighters[0].x + 60.0)
+			M3.y = S.fighters[0].y
+			DirHorde._fell(S, S.fighters[0], M3, 2)
+			staged = true
+	var last_head: float = 999.0
+	var sent_ticks: int = 0
+	for k in range(10):
+		main.frame(1.0 / 60.0)
+		if S.fighters[2].hd.phase == 6:
+			sent_ticks += 1
+			last_head = float(_hz_marks(S, 2).head.y)
+	_expect(sent_ticks >= 4 and last_head <= 40.0, "horde poses: a sent pack body (%d ticks in the fallen phase) is down to a head height of %.1f by its last tick (40 or lower)" % [sent_ticks, last_head])
+	# a downed seat: limp and still down for as long as the phase holds, up again when the wave ends
+	S = _hz_start(7)
+	staged = false
+	while main.host.ticks < 600 and not staged:
+		main.frame(1.0 / 60.0)
+		if S.fighters[2].hd.phase == 2 and main.host.ticks > 150:
+			DirHorde._down(S, S.fighters[0])
+			staged = true
+	var d20: float = 0.0
+	var d45: float = 0.0
+	for k in range(46):
+		main.frame(1.0 / 60.0)
+		if k == 20:
+			d20 = float(_hz_marks(S, 0).head.y)
+		if k == 45:
+			d45 = float(_hz_marks(S, 0).head.y)
+	var down_phase: int = int(S.fighters[0].hd.phase)
+	DirHorde._cleared(S)
+	var stand: float = 0.0
+	for k in range(45):
+		main.frame(1.0 / 60.0)
+		stand = float(_hz_marks(S, 0).head.y)
+	_expect(down_phase == 7 and d20 <= 16.0 and d45 <= 16.0 and stand >= 55.0, "horde poses: a downed seat is limp at tick 20 (head %.1f) and tick 45 (%.1f) while down (16 or lower), and standing again 45 ticks after the wave's end (head %.1f; 55 or higher)" % [d20, d45, stand])
+	# the flinch: a seat struck by a pack blow shows it for that blow's flinchTicks (6, 10, 8 for fodder, bruiser, speedster)
+	var durs: Array = []
+	for kind in [1, 2, 3]:
+		S = _hz_start(7)
+		staged = false
+		var base_x: float = 0.0
+		while main.host.ticks < 600 and not staged:
+			main.frame(1.0 / 60.0)
+			var M4 = S.fighters[2]
+			if M4.hd.phase == 2 and not M4.out and main.host.ticks > 150:
+				base_x = float(_hz_marks(S, 0).head.x)
+				M4.x = SimWrap.wrap(S.fighters[0].x + 60.0)
+				M4.y = S.fighters[0].y
+				M4.hd.kind = kind
+				M4.hd.phase = 3
+				M4.hd.ln = 0
+				M4.hd.at = main.host.ticks + 1
+				staged = true
+		var n_dev: int = 0
+		var fl_n: int = 0
+		for k in range(24):
+			main.frame(1.0 / 60.0)
+			if absf(float(_hz_marks(S, 0).head.x) - base_x) > 3.0:
+				n_dev += 1
+			fl_n = maxi(fl_n, int(_hz_marks(S, 0).af._hd_fl_n))
+		durs.append([n_dev, fl_n])
+	var want: Array = [int(SimHorde.packCfg(1).blow.flinchTicks), int(SimHorde.packCfg(2).blow.flinchTicks), int(SimHorde.packCfg(3).blow.flinchTicks)]
+	var fl_ok: bool = true
+	for i in range(3):
+		fl_ok = fl_ok and int(durs[i][1]) == int(want[i]) and int(durs[i][0]) >= 3
+	_expect(fl_ok, "horde poses: a seat struck by a fodder, a bruiser and a speedster flinches for the data's flinchTicks %s ticks (the layer's own %s) and its head is more than 3 units off for at least 3 (%s)" % [str(want), str([durs[0][1], durs[1][1], durs[2][1]]), str([durs[0][0], durs[1][0], durs[2][0]])])
+	# the worn read: the stance sags more with each stage, never a bar
+	S = _hz_start(7)
+	var sag: Array = []
+	var wts: Array = []
+	var P = S.fighters[0]
+	for stage_hp in [1.0, 0.45, 0.2, 0.0]:
+		P.hp = P.maxhp * stage_hp
+		for k in range(60):
+			main.frame(1.0 / 60.0)
+		var mw: Dictionary = _hz_marks(S, 0)
+		sag.append(snappedf(float(mw.hr.y) + float(mw.hl.y), 0.1) * 0.5)
+		wts.append(snappedf(float(mw.af._hd_worn), 0.01))
+	_expect(float(wts[0]) == 0.0 and float(wts[1]) > 0.1 and float(wts[2]) > float(wts[1]) and float(wts[3]) > float(wts[2]), "horde poses: the worn weight rises with each stage, %s (the hands' mean height %s)" % [str(wts), str(sag)])
+	# the joint limits on screen, over a whole stretch of play, every body every tick
+	S = _hz_start(7)
+	var screen: int = 0
+	var beats: int = 0
+	for k in range(900):
+		main.frame(1.0 / 60.0)
+		for i in range(S.fighters.size()):
+			var af: AnimFighter = RenderAnim.fighter(S, S.fighters[i])
+			screen += AnimJoints.violations(af.q, af._rd.shape_key).size()
+			beats += int(af.debug.get("horde_winds", 0)) if k == 899 else 0
+	_expect(screen == 0 and beats > 0, "horde poses: %d joints past a limit on screen over 900 ticks of a horde match, %d wind-ups played (0 and more than 0 wanted)" % [screen, beats])
+	# off: the switch (and a match with no horde) leaves the layer idle
+	RenderAnim.horde_poses = false
+	S = _hz_start(7)
+	for k in range(400):
+		main.frame(1.0 / 60.0)
+	var idle_n: int = 0
+	for i in range(S.fighters.size()):
+		var d2: Dictionary = RenderAnim.fighter(S, S.fighters[i]).debug
+		idle_n += int(d2.get("horde_winds", 0)) + int(d2.get("horde_swings", 0)) + int(d2.get("horde_downs", 0))
+	RenderAnim.horde_poses = true
+	main.start_match(4, {"p1": true, "p2": true})
+	S = main.host.S
+	for k in range(400):
+		main.frame(1.0 / 60.0)
+	for i in range(S.fighters.size()):
+		var d3: Dictionary = RenderAnim.fighter(S, S.fighters[i]).debug
+		idle_n += int(d3.get("horde_winds", 0)) + int(d3.get("horde_swings", 0)) + int(d3.get("horde_downs", 0))
+	_expect(idle_n == 0 and not S.hordeOn, "horde poses: with --no-horde-poses in a horde match, and in a match with no horde, no horde picture plays (%d played)" % idle_n)
+	RenderAnim.horde_poses = was_on
+	RenderAnim.debug_checks = was_checks
+	print("horde poses: fodder fists %.1f above the head %.1f apart; bruiser arm %.1f back, %.1f through; speedster crouch %.1f, lunge %.1f; flinch ticks %s of %s; worn weights %s" % [top, apart, -back, through, sink, lunge_x, str([durs[0][1], durs[1][1], durs[2][1]]), str(want), str(wts)])
+
+
 ## A blow in reach can still end short where the arm cannot turn that far (docs/animation/contact-makeup.md): the Anti-hero's cross onto a head a little above, 30 units off. The body makes the difference up
 ## (`RenderAnim.contact_makeup`). Staged, so it does not depend on which blows a seed's match happens to throw.
 func _test_contact_makeup() -> void:
@@ -8809,6 +9092,7 @@ func _run() -> void:
 	_test_tick_fast()
 	_test_pulled()
 	_test_contact_makeup()
+	_test_horde_poses()
 	_test_lead_in()
 	_test_follow_through()
 	_test_solve_carry()
