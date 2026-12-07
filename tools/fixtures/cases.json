@@ -296983,6 +296983,76 @@
       }
     },
     {
+      "id": "horde-enabled-not-boolean",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {"/enabled":"yes"}
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "horde-seats-not-two",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {"/seats":3}
+        }
+      ],
+      "expect": {
+        "rule": "const",
+        "pointer": "/seats"
+      }
+    },
+    {
+      "id": "horde-waves-empty",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {"/waves":[]}
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/waves"
+      }
+    },
+    {
+      "id": "horde-fodder-worth-zero",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {"/pack/fodder/worth":0}
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/pack/fodder/worth"
+      }
+    },
+    {
+      "id": "horde-rest-unknown-key",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {"/rest/extra":1}
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/rest/extra"
+      }
+    },
+    {
       "id": "fight-brake-valid",
       "schema": "fight-brake.schema.json",
       "mutate": [
