@@ -51,7 +51,7 @@ Window 6, the finished pose with the switch off and on, tick by tick (a fighter 
 The largest change in one tick is 1.9 units. In the web build all of these read as natural, with no lurch.
 
 - The solve asks for more than is drawn: up to 7.45 (seed 30), of which the finished pose keeps 0.55.
-- **With Reduce flashing on** (the default look) the seed-16 case still differs; the seed-12345 jab and seed 30 do not (the jab does not come up short there; cause not traced). `anim_check` runs the look with it off.
+- **With reduced motion on** the seed-16 case still differs; the seed-12345 jab and seed 30 do not (the jab does not come up short there; reduced motion calms several layers, so the target stands differently: not traced further). The capture tool's reduced mode forces reduced motion as well as Reduce flashing, so a still taken in it shows this. `anim_check` runs the look with motion at full.
 
 The first cut applied the make-up at every blend weight, which moved the body on follow-through frames too, so it was narrowed.
 

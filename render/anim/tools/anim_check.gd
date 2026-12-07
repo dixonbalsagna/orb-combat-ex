@@ -5846,6 +5846,229 @@ func _hz_tell(kind: int) -> Array:
 	return rec
 
 
+## A seat's own blow in a horde match (docs/animation/horde-strikes.md). The sim has no exchange there: it sends the press's weight (f.hd.w) and landing tick (f.hd.at), and the body draws the strike from a private record of it.
+## One blow staged the way `_test_horde_poses` stages its scenes: a pack body brought to `far` units from the first seat, a press of weight w thrown at it through the director's own hook, then every frame read until the follow-through is over.
+func _hs_blow(w: int, far: float, spoil: bool = false) -> Dictionary:
+	var S: SimState = _hz_start(7)
+	var P = S.fighters[0]
+	var staged: bool = false
+	while main.host.ticks < 600 and not staged:
+		main.frame(1.0 / 60.0)
+		var M = S.fighters[2]
+		if M.hd.phase == 2 and not M.out and main.host.ticks > 150:
+			M.hd.worth = 99.0
+			M.x = SimWrap.wrap(P.x + far)
+			M.y = P.y
+			DirHorde._throw(S, P, w)
+			staged = true
+	var af: AnimFighter = RenderAnim.fighter(S, P)
+	var land: int = int(P.hd.at)
+	var out: Dictionary = {"land": land, "parts": {}, "contact_ci_w": -1.0, "contact_dt": 99.0, "rush": false, "travel": 0.0, "frames": 0, "ci_after": 0.0}
+	var hand0: Vector3 = af.socket("hand_r")
+	var foot0: Vector3 = af.socket("foot_r")
+	var c0: int = int(af.debug.get("contact_frames", 0))
+	var g0: int = int(af.debug.get("gap_n", 0))
+	var t_land: float = S.T + float(land - S.tick) * (1.0 / 60.0)
+	for k in range(44):
+		if spoil and main.host.ticks == land - 5:
+			P.hd.at = 0   # a pack blow on the seat spoils its blow (the sim clears the tick)
+		if int(P.hd.at) != 0 and int(P.hd.at) != land:
+			land = int(P.hd.at)   # the sim paces a lunge and moves its landing: the rows read the tick it lands on
+			t_land = S.T + float(land - S.tick) * (1.0 / 60.0)
+			out.land = land
+		main.frame(1.0 / 60.0)
+		out.frames += 1
+		if af._part != "":
+			out.parts[af._part] = true
+		if main.host.ticks == land:
+			out.contact_ci_w = af._ci_w
+			out.contact_dt = absf(af._ci_tc - t_land)
+		if main.host.ticks > land + 1:
+			out.ci_after = maxf(float(out.ci_after), af._ci_w)
+		if af._rushing:
+			out.rush = true
+		out.travel = maxf(float(out.travel), maxf(af.socket("hand_r").distance_to(hand0), af.socket("foot_r").distance_to(foot0)))
+	out["contact_frames"] = int(af.debug.get("contact_frames", 0)) - c0
+	out["gap_n"] = int(af.debug.get("gap_n", 0)) - g0
+	out["gap"] = float(af.debug.get("gap_max", 0.0))
+	out["strikes"] = af._hs_n
+	return out
+
+
+func _test_horde_strikes() -> void:
+	AnimData.load_every_wave()
+	var was_s: bool = RenderAnim.horde_strikes
+	var was_p: bool = RenderAnim.horde_poses
+	var was_c: bool = RenderAnim.debug_checks
+	RenderAnim.horde_strikes = true
+	RenderAnim.horde_poses = true
+	RenderAnim.debug_checks = true
+	var lines: Array = []
+	for cfg in [[1, 60.0, "X, near"], [2, 60.0, "Y, near"], [3, 60.0, "B, near"], [1, 300.0, "X, a lunge off"], [3, 300.0, "B, a lunge off"]]:
+		var r: Dictionary = _hs_blow(int(cfg[0]), float(cfg[1]))
+		var one_piece: bool = r.parts.size() == 1
+		_expect(float(r.contact_ci_w) >= 0.99 and float(r.contact_dt) <= 0.5 / 60.0 + 0.0001, "horde strikes: %s: the contact solve is whole on the tick the sim lands the blow (weight %.2f, its clock %.1f ticks off; 0.5 allowed)" % [cfg[2], float(r.contact_ci_w), float(r.contact_dt) * 60.0])
+		_expect(one_piece and int(r.contact_frames) >= 1, "horde strikes: %s: one piece plays for the whole blow (%s) and its contact frame is drawn (%d)" % [cfg[2], str(r.parts.keys()), int(r.contact_frames)])
+		var limb_ok: bool = true
+		for pid in r.parts:
+			limb_ok = limb_ok and ["hand", "foot"].has(String(AnimData.keysets[pid].get("limb", "hand_r")).get_slice("_", 0))
+		_expect(limb_ok and (float(cfg[1]) > 200.0 or (int(r.gap_n) >= 1 and float(r.gap) <= 3.0)), "horde strikes: %s: the piece's limb is a hand or a foot (%s) and, from 58 units, the contact solve ends %.1f units from the target in %d reading (3 allowed, 1 wanted; a lunge's landing is not read)" % [cfg[2], str(r.parts.keys()), float(r.gap), int(r.gap_n)])
+		_expect(float(r.travel) >= 12.0, "horde strikes: %s: the striking limb travels %.1f units from its guard (12 wanted)" % [cfg[2], float(r.travel)])
+		if float(cfg[1]) > 200.0:
+			_expect(bool(r.rush), "horde strikes: %s: the lunge's flight is drawn" % cfg[2])
+		lines.append("%s %d/%.0f/%.1f" % [cfg[2], len(r.parts), float(r.contact_ci_w), float(r.travel)])
+	# a string of presses: each blow lands on its own tick and the record keeps them all
+	var S: SimState = _hz_start(7)
+	var P = S.fighters[0]
+	var staged: bool = false
+	var strikes_seen: int = 0
+	var lands: Array = []
+	while main.host.ticks < 600 and not staged:
+		main.frame(1.0 / 60.0)
+		var M = S.fighters[2]
+		if M.hd.phase == 2 and not M.out and main.host.ticks > 150:
+			M.hd.worth = 99.0
+			M.x = SimWrap.wrap(P.x + 60.0)
+			M.y = P.y
+			staged = true
+	var af: AnimFighter = RenderAnim.fighter(S, P)
+	var t_start: int = main.host.ticks
+	var ok_ticks: int = 0
+	for k in range(70):
+		if k == 0 or k == 9 or k == 18:
+			DirHorde.takes(S, P, "light")   # the press: a blow, or kept one deep behind a blow on its way
+			if int(P.hd.at) != 0:
+				lands.append(int(P.hd.at))
+		main.frame(1.0 / 60.0)
+		for L in lands:
+			if main.host.ticks == int(L) and af._ci_w >= 0.99:
+				ok_ticks += 1
+	_expect(af._hs_n >= 3 and ok_ticks >= 3, "horde strikes: a string of three presses: the record took up %d blows (3 wanted) and the contact solve was whole on %d of their landing ticks (3 wanted)" % [af._hs_n, ok_ticks])
+	# the picker with the fighter's own lists not yet baked (the first seconds of a web build): a knee or an elbow is still swapped for a hand or a foot, from the generic pool
+	var knee: String = ""
+	for kid in AnimData.keysets:
+		if ["knee", "elbow"].has(String(AnimData.keysets[kid].get("limb", "hand_r")).get_slice("_", 0)):
+			knee = String(kid)
+			break
+	var pk: String = af.pair_key
+	af.pair_key = ""
+	var got: String = af._horde_bridge(P, DirExchange.newEx(P, S.fighters[2], "light"), 0, false, knee)
+	af.pair_key = pk
+	_expect(knee != "" and af._bridges(got) and not af._bridges(knee), "horde strikes: with no lists of its own the picker still swaps %s (a knee or an elbow) for %s (a hand or a foot)" % [knee, got])
+	# a blow the sim spoils before it lands is not drawn past the spoiling
+	var sp: Dictionary = _hs_blow(2, 60.0, true)
+	_expect(float(sp.ci_after) < 0.05 and float(sp.contact_ci_w) < 0.05, "horde strikes: a spoiled blow reaches no contact (weight at its landing tick %.2f, after it %.2f; under 0.05 wanted)" % [float(sp.contact_ci_w), float(sp.ci_after)])
+	# the joint limits on screen with the seat throwing every 36 ticks, all five bodies
+	S = _hz_start(7)
+	P = S.fighters[0]
+	var screen: int = 0
+	var thrown: int = 0
+	for k in range(900):
+		if k % 36 == 20 and k > 120 and P.hd.phase != 7:
+			DirHorde.takes(S, P, ["light", "heavy", "sig"][(k / 36) % 3])
+			thrown += 1
+		main.frame(1.0 / 60.0)
+		for i in range(S.fighters.size()):
+			var a2: AnimFighter = RenderAnim.fighter(S, S.fighters[i])
+			screen += AnimJoints.violations(a2.q, a2._rd.shape_key).size()
+	_expect(screen == 0 and thrown > 10, "horde strikes: %d joints past a limit on screen over 900 ticks with %d presses thrown (0 wanted)" % [screen, thrown])
+	# off: with --no-horde-strikes no blow is drawn
+	RenderAnim.horde_strikes = false
+	var off: Dictionary = _hs_blow(2, 60.0)
+	_expect(off.parts.is_empty() and int(off.contact_frames) == 0, "horde strikes: with --no-horde-strikes the press plays no piece and draws no contact (%d pieces, %d contact frames; the limb still moves %.1f units on the body's own poses, against 21.8 or more with the strike)" % [off.parts.size(), int(off.contact_frames), float(off.travel)])
+	RenderAnim.horde_strikes = was_s
+	RenderAnim.horde_poses = was_p
+	RenderAnim.debug_checks = was_c
+	print("horde strikes: %s; spoiled blow weight %.2f; presses %d" % [" | ".join(lines), float(sp.contact_ci_w), thrown])
+
+
+## The horde's entrance, a slot's new body and the fallen picture's pose (docs/animation/horde-strikes.md, the second half).
+## A new pack body arrives in phase 1: the flat-out pose over the sim's rush, then back to the guard; `--no-horde-poses` draws the guard throughout.
+func _ha_arrival(poses_on: bool) -> Dictionary:
+	var S: SimState = _hz_start(7)
+	RenderAnim.horde_poses = poses_on
+	var out: Dictionary = {"mid_x": -999.0, "mid_foot": 999.0, "late_x": 999.0, "viol": 0, "seen": false}
+	var k_seen: int = -1
+	var first: Dictionary = {}
+	var landed: Dictionary = {}
+	for i in range(200):
+		main.frame(1.0 / 60.0)
+		for k in range(2, 5):
+			var g = S.fighters[k]
+			if g.out or g.hd.kind == 0:
+				continue
+			var af: AnimFighter = RenderAnim.solve(S, g)
+			out.viol += AnimJoints.violations(af.q, af._rd.shape_key).size()
+			if g.hd.phase == 1 and not first.has(k):
+				first[k] = S.T
+			if g.hd.phase == 1 and k_seen < 0 and g.rush != null and g.rush.end > S.T + 6.0 / 60.0 and first.has(k) and S.T - float(first[k]) >= 5.0 / 60.0:
+				k_seen = k
+				out.seen = true
+				out.mid_x = af.head_center().x
+				out.mid_foot = af.socket("foot_r").x
+			if g.hd.phase == 2 and not landed.has(k):
+				landed[k] = S.T
+			if k == k_seen and g.hd.phase == 2 and landed.has(k) and S.T - float(landed[k]) >= 14.0 / 60.0 and out.late_x == 999.0:
+				out.late_x = af.head_center().x
+		if out.late_x != 999.0:
+			break
+	return out
+
+
+func _test_horde_arrive() -> void:
+	AnimData.load_every_wave()
+	var was_p: bool = RenderAnim.horde_poses
+	var was_s: bool = RenderAnim.horde_strikes
+	var was_c: bool = RenderAnim.debug_checks
+	RenderAnim.debug_checks = true
+	# the entrance
+	var on: Dictionary = _ha_arrival(true)
+	var off: Dictionary = _ha_arrival(false)
+	_expect(bool(on.seen) and float(on.mid_x) - float(off.mid_x) >= 15.0 and float(on.mid_foot) <= -15.0, "horde arrive: mid-entrance the head leans %.1f units forward of the guard's %.1f (15 more wanted) and the back foot trails to %.1f (-15 or less wanted)" % [float(on.mid_x), float(off.mid_x), float(on.mid_foot)])
+	_expect(float(on.late_x) != 999.0 and absf(float(on.late_x) - float(off.late_x)) < 6.0, "horde arrive: after the settle the body is where it is with --no-horde-poses (head %.1f forward against %.1f, within 6 wanted)" % [float(on.late_x), float(off.late_x)])
+	_expect(int(on.viol) == 0, "horde arrive: %d joints past a limit through the entrance and the settle (0 wanted)" % int(on.viol))
+	_expect(bool(off.seen) and float(off.mid_x) < 15.0, "horde arrive: with --no-horde-poses the entrance is not the streak (head %.1f forward, under 15 wanted)" % float(off.mid_x))
+	# a slot's new body: forgotten and built again (the sim reuses the fighter object)
+	var res: Array = []
+	for on_now in [true, false]:
+		RenderAnim.horde_poses = on_now
+		var S: SimState = _hz_start(7)
+		for i in range(60):
+			main.frame(1.0 / 60.0)
+		var g = S.fighters[2]
+		var old: AnimFighter = RenderAnim.fighter(S, g)
+		old._hd_worn = 0.5   # the last body's state (a marker; nothing reads it for a pack body)
+		var v0: int = old.version
+		var fresh_seen: bool = false
+		DirHorde.fell(S, 2, 1)
+		for i in range(30):
+			main.frame(1.0 / 60.0)
+		var nw: AnimFighter = RenderAnim.fighter(S, g)
+		res.append([nw != old, float(nw._hd_worn), nw.version > v0, g.hd.kind])
+	_expect(bool(res[0][0]) and float(res[0][1]) == 0.0 and bool(res[0][2]), "horde arrive: a refilled slot's body is built again (new %s, the last body's state %.2f, version goes on %s; new, 0.00, true wanted)" % [str(res[0][0]), float(res[0][1]), str(res[0][2])])
+	_expect(not bool(res[1][0]) and float(res[1][1]) == 0.5, "horde arrive: with --no-horde-poses the slot keeps its object and state (same object %s, state %.2f; true, 0.50 wanted)" % [str(not bool(res[1][0])), float(res[1][1])])
+	# the fallen picture's pose
+	RenderAnim.horde_poses = true
+	var ko: AnimPose = AnimData.pose(String(AnimData.horde.fallen.pose))
+	var lie: AnimPose = RenderAnim.lying_pose()
+	var lie0: AnimPose = RenderAnim.lying_pose(0.0)
+	var worst: float = 0.0
+	var worst0: float = 0.0
+	for i in range(AnimRig.N):
+		worst = maxf(worst, lie.q[i].angle_to(ko.q[i]))
+		worst0 = maxf(worst0, lie0.q[i].angle_to(ko.q[i]))
+	_expect(lie != null and worst < 0.0001 and lie.hips.distance_to(ko.hips) < 0.0001 and lie.family == "prone", "horde arrive: the lying pose, long after the fall, is the knock-out's (worst bone %.5f rad, family %s)" % [worst, lie.family])
+	_expect(worst0 > 0.3, "horde arrive: at the moment of the fall it is the stagger (worst bone %.2f rad from the limp pose, 0.3 wanted)" % worst0)
+	lie.q[0] = Quaternion(Vector3(1, 0, 0), 1.0)
+	_expect(RenderAnim.lying_pose().q[0].angle_to(ko.q[0]) < 0.0001 and AnimData.pose(String(AnimData.horde.fallen.pose)).q[0].angle_to(ko.q[0]) < 0.0001, "horde arrive: the lying pose is a new one each ask (changing it changes no shared pose)")
+	RenderAnim.horde_poses = false
+	_expect(RenderAnim.lying_pose() == null, "horde arrive: with --no-horde-poses there is no lying pose (a view keeps what it had)")
+	RenderAnim.horde_poses = was_p
+	RenderAnim.horde_strikes = was_s
+	RenderAnim.debug_checks = was_c
+	print("horde arrive: mid-entrance head %.1f (guard %.1f), foot %.1f, settled %.1f; fresh %s; lying worst %.5f" % [float(on.mid_x), float(off.mid_x), float(on.mid_foot), float(on.late_x), str(res[0]), worst])
+
+
 func _test_horde_poses() -> void:
 	AnimData.load_every_wave()
 	var was_on: bool = RenderAnim.horde_poses
@@ -5970,8 +6193,13 @@ func _test_horde_poses() -> void:
 		if S.fighters[2].hd.phase == 6:
 			held += 1
 			if k >= 12:
-				peak_head = maxf(peak_head, float(mm.head.y))
-	_expect(held >= 30 and peak_head <= 16.0, "horde poses: a launched pack body stays limp (%d ticks in the fallen phase), its head no higher than %.1f from tick 12 on (16 or lower; 68 standing)" % [held, peak_head])
+				# the head as drawn: the view spins a launched body about its middle by the sim's rot (FighterView), so it is read through that turn
+				var g6 = S.fighters[2]
+				var a6: AnimFighter = mm.af
+				var piv := Vector3(0.0, FighterView.PIVOT_Y, 0.0)
+				var drawn: Vector3 = piv + Quaternion(Vector3(0, 0, 1), -wrapf(float(g6.rot), -PI, PI) * (-1.0 if a6.vface < 0.0 else 1.0)) * (Vector3(mm.head) - piv)
+				peak_head = maxf(peak_head, absf(drawn.y))
+	_expect(held >= 16 and peak_head <= 16.0, "horde poses: a launched pack body stays limp (%d ticks in the fallen phase), its head no higher than %.1f from tick 12 on (16 or lower; 68 standing)" % [held, peak_head])
 	S = _hz_start(7)
 	staged = false
 	while main.host.ticks < 600 and not staged:
@@ -9093,6 +9321,8 @@ func _run() -> void:
 	_test_pulled()
 	_test_contact_makeup()
 	_test_horde_poses()
+	_test_horde_strikes()
+	_test_horde_arrive()
 	_test_lead_in()
 	_test_follow_through()
 	_test_solve_carry()

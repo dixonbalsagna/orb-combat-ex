@@ -2634,7 +2634,7 @@ func update_face(S: SimState, f) -> float:
 		_face_want_t = -1.0
 	elif _face_want_t < 0.0:
 		_face_want_t = S.T
-	elif S.T - _face_want_t >= FACE_HOLD:
+	elif S.T - _face_want_t >= FACE_HOLD or _hs_ex != null:   # (a horde blow lands in a few ticks: its turn does not wait)
 		vface = want
 		_face_want_t = -1.0
 		_turn_t0 = S.T
@@ -2790,9 +2790,11 @@ func _waiting_layer(S: SimState, f) -> void:
 
 func _wanted_face(S: SimState, f) -> float:
 	var opp = _opponent(S, f)
+	if _hs_ex != null:
+		opp = _hs_ex.D   # a seat with a blow on its way in a horde match faces its mark (the sim turns it only as the blow lands)
 	var dx: float = SimWrap.sdx(f.x, opp.x) if opp != null else 0.0
 	var ex = S.dirS.ex
-	var engaged: bool = (ex != null and (ex.A == f or ex.D == f)) or f.state == "locked" or f.beamCharge != null
+	var engaged: bool = (ex != null and (ex.A == f or ex.D == f)) or f.state == "locked" or f.beamCharge != null or _hs_ex != null
 	if not engaged and _ar_t0 > -5.0 and RenderAnim.air_recover and f.state == "free" and absf(dx) > FACE_DEAD:
 		# the air regained: he faces the foe the whole recovery (never the way he is still drifting); a turn waits until the lean has unwound (a mirror of a leaning body is a pop), then it is one clean turn
 		return vface if absf(_lead_d) > 0.15 else signf(dx)
@@ -2953,9 +2955,13 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	riposte = {}
 	AnimZip.layers(self, S, f, T, dt)
 	var ex = S.dirS.ex
+	var hx = _horde_strike(S, f, T)   # a seat's blow in a horde match: no exchange in the sim, so a record of its own (null otherwise)
 	if ex != null and (ex.A == f or ex.D == f):
 		_exchange_layers(S, f, ex, T)
 		_stick_hold_layer(S, f, dt)
+	elif hx != null:
+		_exchange_layers(S, f, hx, T)
+		_sh_w = 0.0
 	else:
 		_sh_w = 0.0
 		if not _rl.is_empty():
@@ -3077,6 +3083,23 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	if not zip.is_empty() or absf(_zip_tilt) > 0.002 or _zip_depth != 0.0 or (f.rush != null and float(f.rush.arc) != 0.0):
 		AnimZip.orient(self, S, f, dt)
 	_free_arm_slew(dt, String(f.state))
+	if _hd_limp > 0.001:
+		# out cold (a felled pack body, a downed seat): every later layer of the ground (the skid and tumble, the planted feet, the lean, the recovery in the air) is written for a body that is still fighting and sat it up as it
+		# slid (seen on a shore: the head back up to 53 units of 68 standing). So the limp pose is laid on again after all of them, and their offset of the root goes with it
+		_mix_pose(AnimData.pose(_hd_limp_pose), _hd_limp)
+		root_off *= 1.0 - _hd_limp
+		# the view spins a launched body about its middle by the sim's rot, which goes on rolling while it slides: a flat pose spun there goes head first into the ground, legs up. In the air that tumble is right; on the ground
+		# it is taken back out of the pose (the same turn the other way about the same point, mirrored with the facing), eased in over a tenth of a second
+		var low: bool = f.slide > 0.0 or f.y - SimFighter.floorFor(S, f, f.x, 0.0) <= 10.0
+		_hd_flat = move_toward(_hd_flat, 1.0 if low else 0.0, dt * 10.0)
+		var phi: float = wrapf(float(f.rot), -PI, PI) * (-1.0 if vface < 0.0 else 1.0) * _hd_flat * _hd_limp
+		if absf(phi) > 0.001:
+			var back := Quaternion(Vector3(0, 0, 1), phi)
+			var arm: Vector3 = Vector3(0.0, FighterView.PIVOT_Y, 0.0) - (AnimRig.rest_local[1] + hips)   # from the pelvis to the view's turning point
+			q[1] = back * q[1]   # turned at the pelvis (the hip offset is read the same by the sockets and the skeleton there), the rest of the turn in the root's offset
+			root_off = back * root_off + arm - back * arm
+	else:
+		_hd_flat = 0.0
 	# 6b. the limb pass: elbows and knees stay hinges in human range, arms stay out of the shoulder's blind spot
 	if RenderAnim.joint_audit:
 		audit["D"] = AnimJoints.violations(q, _rd.shape_key)
@@ -3100,7 +3123,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 ## Nothing is asking for a precise pose this tick.
 func _idle(S: SimState, f) -> bool:
 	var ex = S.dirS.ex
-	return (ex == null or (ex.A != f and ex.D != f)) and _cue.is_empty() and _seq.is_empty() and _shove_watch == 0 and _stun_watch == 0 and _reacts.is_empty() and f.beamCharge == null and S.beams.is_empty() and SimClock.left(S) <= 0.0 and _form.is_empty() and _rd.out_w <= 0.001
+	return _hs_ex == null and (ex == null or (ex.A != f and ex.D != f)) and _cue.is_empty() and _seq.is_empty() and _shove_watch == 0 and _stun_watch == 0 and _reacts.is_empty() and f.beamCharge == null and S.beams.is_empty() and SimClock.left(S) <= 0.0 and _form.is_empty() and _rd.out_w <= 0.001
 
 
 ## A blow counts as heavy from the exchange kind, the strike's own weight (o.big) or its damage.
@@ -3576,6 +3599,16 @@ func _exchange_layers(S: SimState, f, ex, T: float) -> void:
 		live_id = _live_pick(S, f, ex, int(strikes[best][1]), heavy2)
 	if live_id != "":
 		ksid = live_id
+	if ex == _hs_ex:
+		# a seat's blow in a horde match: the piece is chosen once. The lists open a piece by height above the floor (striker_air, both_ground), and over a slope that height changes during the blow, so a pick made every frame switched the piece at the landing tick
+		var hk: int = int(ex.n) * 64 + int(strikes[best][1])
+		if _hs_pick.has(hk):
+			ksid = String(_hs_pick[hk])
+		else:
+			if _hs_pick.size() > 8:
+				_hs_pick.clear()
+			ksid = _horde_bridge(f, ex, int(strikes[best][1]), heavy2, ksid)
+			_hs_pick[hk] = ksid
 	if RenderAnim.force_keyset != "" and AnimData.keysets.has(RenderAnim.force_keyset):
 		ksid = RenderAnim.force_keyset
 	var ks: Dictionary = AnimData.keysets[ksid]
@@ -4769,7 +4802,7 @@ const MAKEUP_FROM: float = 0.75         # the contact weight the make-up starts 
 ## the hips' lunge is already in the pose and the step-in in `_step_x`, so it only asks for what is still missing.
 func _contact_one(S: SimState, f, base_limb: String, second: bool) -> void:
 	var opp = _ci_opp
-	if opp == null or _ci_dmg <= 0.0:
+	if opp == null or _ci_dmg <= 0.0 or (S.hordeOn and opp.out):   # (a pack body dropped at the landing is parked up and away: the blow is drawn as its key sets it, not reached up to it)
 		return
 	var oaf: AnimFighter = RenderAnim.fighter(S, opp)
 	if oaf.version == 0:
@@ -4795,8 +4828,8 @@ func _contact_one(S: SimState, f, base_limb: String, second: bool) -> void:
 		dx = (1.0 if dx >= 0.0 else -1.0) * sqrt(dx * dx + ddz * ddz)
 	var rp: Vector3 = oaf._region_point(_ci_target)
 	var mx: float = (dx + oaf.vface * rp.x) * vface
-	if mx < 4.0:
-		return
+	if mx < 4.0 and not (S.hordeOn and not second and (not press.is_empty() or _ci_landed) and absf(float(_ci_latch_tc[0]) - _ci_tc) <= 0.0001):
+		return   # (a horde blow that has latched its contact point keeps it: the seat stands almost on its mark and the mark's sway put the live point behind it, skipping the solve every other tick)
 	var my: float = (opp.y - f.y) + rp.y
 	if not press.is_empty() or _ci_landed:
 		# a styled blow's held beat keeps the point it landed on: the defender's recoil must not drag the arm after him through the hold
@@ -4938,6 +4971,106 @@ func _contact_one(S: SimState, f, base_limb: String, second: bool) -> void:
 			debug["notes"].append("tick %d %s (%s): target %.0f u ahead, short by %.1f (need %.1f, lunge %.1f, step %.1f), %s %s dmg %.0f" % [S.tick, ex.kind if ex != null else "-", ex.tag if ex != null else "-", mx, gap, need, lunge, step, _ci_target, limb, _ci_dmg])
 
 
+# ------------------------------------------------------------------ the horde's strikes (docs/animation/horde-strikes.md)
+
+var _hs_ex = null                  # a private record of the seat's blow in the shape of an exchange (DirExchange.newEx, never put in the sim): the existing strike drawing reads it as it reads a brawl's
+var _hs_t0: float = 0.0            # the record's own clock starts here
+var _hs_at: int = 0                # the landing tick of the blow last taken up
+var _hs_tc: float = -1.0e9         # when the last blow of the string lands
+var _hs_beat = null                 # the strike beat of the blow on its way, and its rush beat (moved, not added again, when the sim moves the landing)
+var _hs_rush = null
+var _hs_n: int = 0                 # blows taken up, the record's number (it picks the piece and the side)
+var _hs_pick: Dictionary = {}      # the piece chosen for each blow of the record, by the record's number and the blow's place in the string
+
+
+## A seat's blow in a horde match as an exchange the strike drawing can read. The sim sends f.hd.w (1 X, 2 Y, 3 B) and f.hd.at (the tick it lands) when the press is thrown (DirHorde._throw), f.hd.t the tick the
+## lunge's flight begins, and clears f.hd.at when the blow lands or is spoiled (a pack blow on the seat). Nothing is written to the sim. Null for anything that is not a seat with a blow on its way or in its follow-through.
+func _horde_strike(S: SimState, f, T: float):
+	if not RenderAnim.horde_strikes or not S.hordeOn or f.hd == null or f.hd.kind != 0 or f.out or f.hd.phase == 7:
+		_hs_ex = null
+		_hs_at = 0
+		return null
+	var h = f.hd
+	var me: int = S.fighters.find(f)
+	# the sim paces a lunge by distance and moves the blow's landing tick while the seat flies (DirHorde._pace; h.t is 0 in flight, a new press sets it): the same blow, so its beats move and no second one is drawn
+	if int(h.at) != 0 and int(h.at) != _hs_at and int(h.t) == 0 and _hs_ex != null and not _hs_ex.cancel and _hs_beat != null and S.tick < _hs_at + 2:
+		_hs_at = int(h.at)
+		var tm: float = T + float(_hs_at - S.tick) * DT
+		_hs_ex.beats.erase(_hs_beat)
+		_hs_beat.t = tm - _hs_t0
+		var bi: int = _hs_ex.beats.size()
+		while bi > 0 and _hs_ex.beats[bi - 1].t > _hs_beat.t:
+			bi -= 1
+		_hs_ex.beats.insert(bi, _hs_beat)
+		if _hs_rush != null:
+			_hs_rush.args["dur"] = maxf(_hs_beat.t - _hs_rush.t, DT)
+		_hs_tc = tm
+	elif int(h.at) != 0 and int(h.at) != _hs_at:
+		_hs_at = int(h.at)
+		var M = S.fighters[int(S.horde.mark[me])]
+		var w: int = clampi(int(h.w), 1, 3)
+		if _hs_ex == null or _hs_ex.cancel or T > _hs_tc + 0.4:   # (a cancelled record draws nothing more: a press after a spoiled blow takes a new one)
+			_hs_ex = DirExchange.newEx(f, M, "light" if w == 1 else "heavy")
+			_hs_ex.n = _hs_n
+			_hs_t0 = T
+		else:
+			_hs_ex.D = M
+			if w > 1:
+				_hs_ex.kind = "heavy"
+		_hs_n += 1
+		var tc: float = T + float(_hs_at - S.tick) * DT
+		var args: Dictionary = {"a": "A", "d": "D", "dmg": [20.0, 40.0, 60.0][w - 1], "o": {"big": w == 3, "class": "heavy" if w > 1 else "blow"}, "brawl": false, "bk": w, "strength": ["light", "medium", "heavy"][w - 1],
+				"grade": "none", "k": _hs_n, "n": _hs_n, "closing": false, "charge": 0.0, "hand": "r" if (_hs_n % 2) == 1 else "l", "ender": false}
+		DirExchange.schedule(_hs_ex, tc - _hs_t0, "strike", args)
+		_hs_beat = null
+		_hs_rush = null
+		var rargs: Dictionary = {}
+		if int(h.t) != 0 and int(h.t) < _hs_at:
+			var rs: float = T + float(int(h.t) - S.tick) * DT   # the lunge: the seat flies to beside its mark, landing as the blow does
+			rargs = {"dur": tc - rs, "entry": ""}
+			DirExchange.schedule(_hs_ex, maxf(rs - _hs_t0, 0.0), "rush", rargs)
+		for b in _hs_ex.beats:
+			if b.op == "strike" and is_same(b.args, args):
+				_hs_beat = b
+			elif b.op == "rush" and is_same(b.args, rargs):
+				_hs_rush = b
+		_hs_tc = tc
+	elif int(h.at) == 0 and _hs_ex != null and not _hs_ex.cancel and T < _hs_tc - DT * 0.75:
+		_hs_ex.cancel = true   # spoiled before it landed (a pack blow hit the seat): the blows timed after this tick are not drawn
+	if _hs_ex == null:
+		return null
+	if T > _hs_tc + 0.6:
+		_hs_ex = null
+		return null
+	_hs_ex.t = T - _hs_t0
+	return _hs_ex
+
+
+const HORDE_BRIDGE: Array = ["hand", "foot"]   # the limbs that reach a mark at the brawl's contact spacing (58 units): a knee, an elbow or a head falls 5 to 10 units short of it
+
+
+## A seat's blow in a horde match lands at the brawl's contact spacing, so its piece is one whose limb can bridge it (a hand or a foot), from the fighter's own lists. The pick the brawl's rule made stays when it already does.
+func _horde_bridge(f, ex, ordinal: int, heavy: bool, current: String) -> String:
+	if _bridges(current):
+		return current
+	var which: String = "heavy" if heavy else "light"
+	var pool: Array = AnimData.picks[which]   # the generic pool, until the fighter's own lists are baked (the first seconds of a web build)
+	if pair_key != "" and AnimData.pair_ready(pair_key):
+		pool = AnimData.pair_lists[pair_key][which]
+	var cand: Array = []
+	for id in pool:
+		if _bridges(String(id)):
+			cand.append(String(id))
+	if cand.is_empty():
+		return current
+	return String(cand[(_hash(int(ex.n), slot, 11) + 3 * ordinal) % cand.size()])
+
+
+func _bridges(id: String) -> bool:
+	var ks = AnimData.keysets.get(id)
+	return ks != null and HORDE_BRIDGE.has(String(ks.get("limb", "hand_r")).get_slice("_", 0))
+
+
 # ------------------------------------------------------------------ the horde (docs/animation/horde-poses.md; data/anim/horde.json; wave horde1)
 
 const HORDE_KINDS: Array = ["", "fodder", "bruiser", "speedster"]
@@ -4945,18 +5078,23 @@ var _hd_ph: int = -1               # the phase of this body's horde part when la
 var _hd_seq: Dictionary = {}       # the sequence playing: id, t0, dur, wt, out (ticks it eases out over), hold (the last phase holds), fade_t0 (a spoiled wind-up easing away)
 var _hd_t0: float = -1.0           # when the phase's own picture began (the reel's window, the fall's ramp)
 var _hd_end: float = -1.0          # when the reel's window ends
+var _hd_arr_end: float = -1.0      # when the entrance's rush ends (the arrival window)
 var _hd_taken: int = 0             # a seat's blows taken, when last seen
 var _hd_fl_t0: float = -1.0        # a seat's flinch from a pack blow: when it began, how long (ticks)
 var _hd_fl_n: int = 0
 var _hd_worn: float = 0.0          # the worn read's weight, eased toward its stage's
 var _hd_T: float = -1.0            # the time of the last solve
 var _hd_snap: bool = false         # this solve plays one of the horde's authored beats: the join smoothing leaves it alone
+var _hd_limp: float = 0.0          # how limp the body is (the fallen or the downed): its pose is laid on again after every later layer
+var _hd_limp_pose: String = ""
+var _hd_flat: float = 0.0          # how far the view's launch spin is taken back out (1 on the ground, 0 tumbling in the air)
 
 
 ## The horde's pictures on this body, read from its part in the run (f.hd; sim/director/horde.gd) and never written. Nothing happens with the horde switch off (S.hordeOn): the first line.
 func _horde_layer(S: SimState, f, T: float) -> void:
 	var H: Dictionary = AnimData.horde
 	_hd_snap = false
+	_hd_limp = 0.0
 	if not RenderAnim.horde_poses or not S.hordeOn or f.hd == null or H.is_empty():
 		_hd_ph = -1
 		return
@@ -5010,6 +5148,10 @@ func _horde_layer(S: SimState, f, T: float) -> void:
 			var tq: float = minf(T, t0 + dur - 0.001) if bool(_hd_seq.get("hold", false)) else T   # a wind-up holds its loaded pose until the blow comes due
 			_entry_layer(t0, dur, String(_hd_seq.id), tq, dq, w)
 			_hd_snap = true
+	# the entrance: a new pack body streaks in over the sim's rush (phase 1), the flat-out pose eased in and out over the rush's own ticks
+	if h.phase == 1 and h.kind != 0 and _hd_arr_end > _hd_t0 and H.has("arrive"):
+		var ar: Dictionary = H.arrive
+		_horde_window(String(ar.pose), T - _hd_t0, float(ar.in_ticks) * DT, _hd_arr_end - _hd_t0 - float(ar.out_ticks) * DT, _hd_arr_end - _hd_t0, float(ar.weight))
 	# the reel: struck and still up
 	if h.phase == 5 and h.kind != 0 and _hd_end > _hd_t0:
 		var rl: Dictionary = H.reel
@@ -5022,6 +5164,8 @@ func _horde_layer(S: SimState, f, T: float) -> void:
 		if h.phase == 6 and fw < 1.0:
 			_mix_pose(AnimData.pose(String(H.fallen.stagger)), (1.0 - fw) * float(H.fallen.stagger_weight))
 		_mix_pose(AnimData.pose(String(fk.pose)), fw * float(fk.weight))
+		_hd_limp = fw * float(fk.weight)
+		_hd_limp_pose = String(fk.pose)
 
 
 ## A new phase of the body's horde part begins.
@@ -5044,6 +5188,8 @@ func _horde_enter(S: SimState, f, h, H: Dictionary, T: float) -> void:
 		if AnimData.entries.has(sid):
 			_hd_seq = {"id": sid, "t0": T, "dur": float(maxi(1, int(h.t) - S.tick)) * DT, "wt": float(H.swing_weight), "out": int(H.swing_out_ticks)}
 			debug["horde_swings"] = int(debug.get("horde_swings", 0)) + 1
+	elif now == 1 and h.kind != 0:
+		_hd_arr_end = f.rush.end if f.rush != null else T + 16.0 * DT   # the sim's rush ends at its own time (the same clock as T)
 	elif now == 5 and h.kind != 0:
 		_hd_end = T + float(maxi(1, int(h.t) - S.tick)) * DT
 	elif now == 7:

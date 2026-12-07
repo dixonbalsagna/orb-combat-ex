@@ -43,6 +43,7 @@ static var recoil_flips: bool = true          # recoil exits and ricochets (docs
 static var stick_pre: bool = true             # the right stick's strike drawn before the request starts (Controls' hub.strike_pre(slot), published only with switches.quickRead): the host fills `strike_pre`; --no-stick-pre is the before
 static var strike_pre: Dictionary = {}       # slot -> {dir, depth} from the host each frame; {} with the quick read off
 static var beam_shove: bool = true            # the body of a beam's shove (Encounter's cue beam_shove on the one thrown back): thrown back, then digging in, fitted to the slide; --no-beam-shove is the before
+static var horde_strikes: bool = true        # a seat's own X, Y and B in a horde match draw their strike (no exchange: a private record of the blow, from f.hd.w and f.hd.at); docs/animation/horde-strikes.md; --no-horde-strikes is the before
 static var horde_poses: bool = true          # a horde match's pack and players on the body: the wind-up tells, the swing, the reel, the fallen and downed poses, the flinch, the worn stages (docs/animation/horde-poses.md); --no-horde-poses is the before. Nothing changes with the horde switch off
 static var snap_poses: bool = true           # the gravity well's snap on the body (Encounter's lunge cue marked snap, snap_miss, charge_in_place; wave snap1; docs/animation/snap-poses.md); --no-snap-poses is the before
 static var plant_poses: bool = true          # the charge planted in place under grabCharge (Encounter's cue charge_plant): the look 4 ticks after the plant (docs/animation/charge-plant.md); --no-plant-poses is the before
@@ -162,6 +163,8 @@ static func _read_args() -> void:
 			stick_pre = false
 		elif a == "--no-beam-shove":
 			beam_shove = false
+		elif a == "--no-horde-strikes":
+			horde_strikes = false
 		elif a == "--no-horde-poses":
 			horde_poses = false
 		elif a == "--no-snap-poses":
@@ -326,6 +329,43 @@ static func fight_of(S: SimState) -> int:
 	return int(S.get_meta("fight")) if S.has_meta("fight") else 0
 
 
+## The horde: a slot is given a new body (the cue horde_arrive, or horde_join with "fresh"; docs/animation/horde-strikes.md). SimHorde.fresh rewrites the same fighter object, and the per-body state here is keyed by that object, so the
+## body is forgotten and built again on its next ask: none of the last body's springs, ragdoll, cue or blow state, and its own fighter's lists. The version counter goes on (a view skips bone writes when it has the version it last wrote).
+static func horde_fresh(S: SimState, f) -> void:
+	if not horde_poses or not S.hordeOn:
+		return
+	var id: int = f.get_instance_id()
+	var old = _fighters.get(id)
+	if old == null:
+		return
+	_fighters.erase(id)
+	fighter(S, f).version = old.version + 1
+
+
+## The horde's fallen picture: the pose a knocked-out pack body lies in, t seconds after the knock-out (a stagger that goes limp over the data's in_ticks, then flat on the back; the fallen of data/anim/horde.json, the same the body in
+## the felled phase wears). A new pose each ask, not shared; never touches a body; null with the horde poses off, so a view keeps what it had. Apply it to a body with AnimBody.apply(p.q, p.hips, p.curl). The pose lies
+## by itself (its torso is flat, its hips on the floor): a view must not lay it down again. Facing is the view's, as for every pose.
+static func lying_pose(t: float = 1.0e9) -> AnimPose:
+	if not horde_poses or AnimData.horde.is_empty():
+		return null
+	AnimData.load_all()
+	AnimData.ensure_wave("horde1")
+	var fk: Dictionary = AnimData.horde.fallen
+	var a: AnimPose = AnimData.pose(String(fk.stagger))
+	var b: AnimPose = AnimData.pose(String(fk.pose))
+	var p := AnimPose.new()
+	p.id = "hz.lying"
+	p.family = b.family
+	p.q.assign(a.q)
+	p.hips = a.hips
+	p.curl = a.curl
+	var fw: float = smoothstep(0.0, float(fk.in_ticks) / 60.0, t)
+	AnimPose.mix(p.q, b.q, fw)
+	p.hips = a.hips.lerp(b.hips, fw)
+	p.curl = a.curl.lerp(b.curl, fw)
+	return p
+
+
 static func fighter(S: SimState, f) -> AnimFighter:
 	_sync(S)
 	var id: int = f.get_instance_id()
@@ -463,6 +503,8 @@ static func consume(S: SimState, events: Array) -> void:
 					fighter(S, S.fighters[ke]).on_agency("embed", t_em, {"dur": float(_ev(e, "dur", 60.0)) / 60.0})
 			"cue":
 				var who: int = int(e.actor)
+				if horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and (String(e.kind) == "horde_arrive" or (String(e.kind) == "horde_join" and String(e.text) == "fresh")):
+					horde_fresh(S, S.fighters[who])   # a slot's new body: SimHorde.fresh reuses the fighter object, so the last body's springs, ragdoll and cue state go
 				if AnimData.agency.get("cue_kinds", []).has(String(e.kind)):
 					var t_ag: float = S.T - float(S.tick - int(e.tick)) * (1.0 / 60.0)
 					for ia in range(S.fighters.size()):

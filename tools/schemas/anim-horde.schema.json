@@ -15,6 +15,7 @@
     "wind_out_ticks": {"type": "integer", "minimum": 1, "maximum": 12, "description": "Ticks a wind-up spoiled before it came due eases away over."},
     "reel": {"$ref": "#/$defs/window", "description": "A pack body struck and still up: a pose window over the sim's hold and reel ticks."},
     "flinch": {"$ref": "#/$defs/window", "description": "A seat struck by a pack blow: a pose window for the blow's flinchTicks (data/fight/horde.json pack.*.blow.flinchTicks). A picture only."},
+    "arrive": {"$ref": "#/$defs/window", "description": "A new pack body streaking in (phase 1, the sim's entrance rush): a pose window over the rush's own ticks."},
     "fallen": {
       "type": "object",
       "additionalProperties": false,
