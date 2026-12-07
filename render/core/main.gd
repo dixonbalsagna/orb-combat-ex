@@ -489,7 +489,7 @@ func _ai_part() -> Dictionary:
 
 
 func _horde_part() -> Dictionary:
-	return {"horde": true} if _horde else {}
+	return {"horde": _horde}   # always named: with Simulation's switch on, a setup that names no "horde" plays one (SimCore.newMatch), so Versus says false (Netcode's horde-lan-pick)
 
 
 ## The two fighters the start menu's pick names (UI: the menu config's p1_fighter and p2_fighter, roster ids). Part of every match's setup after the menu has run ("slots", read and checked by SimCore:
@@ -1533,6 +1533,7 @@ func lan_match(cfg: Dictionary) -> Dictionary:
 	var su: Dictionary = _match_setup(sd)   # the planet and fighters through the starts' own entry, so a page that routes them routes this one too (the joining PC builds the host's setup whole)
 	su["intro"] = false
 	su["aiLevel"] = _ai_level
+	su["horde"] = UiData.horde_on()   # no network card picks a mode yet: a build with Simulation's switch on plays the horde over the network (two seats), any other build a plain match (Netcode's horde-lan-pick)
 	_planet_next = {}
 	_menu_seed = -1
 	return {"seed": sd, "setup": su}
