@@ -20,6 +20,26 @@ func ok(c: bool, what: String) -> void:
 		print("FAIL  " + what)
 
 
+## Window 8: World's clear opening (planet.json touchClear, docs/world/pending/opening-distance/) moves planet 7's opening, and planet 7's rows stand on the
+## old opening's ground: its buildings near the fight (at the clear opening the building row reads 0 of 0) and the hilly places its levelled floors are dug on (the
+## ceiling's negative control finds 0 of 115 stretches above the table there). So planet 7's rows and their negative controls run with touchClear 0, and planet 12's
+## on the opening as shipped (Simulation's w8-core-pins, as parity's _oldOpening). The made planets are forgotten before and after: planets are memoised by
+## seed, and from gen 2 a planet copies the data when it is made.
+func _oldOpening(row: Callable):
+	var cfg: Dictionary = WorldPlanet.cfg()
+	var had: bool = cfg.has("touchClear")
+	var was = cfg.get("touchClear", 0.0)
+	cfg["touchClear"] = 0.0
+	WorldPlanet.forget()
+	var r = row.call()
+	if had:
+		cfg["touchClear"] = was
+	else:
+		cfg.erase("touchClear")
+	WorldPlanet.forget()
+	return r
+
+
 func _new(world: Dictionary) -> SimState:
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, 77, {"p1": true, "p2": true}, world)
@@ -221,7 +241,7 @@ func _init() -> void:
 	WorldClimate.useGen(3)
 	if OS.get_cmdline_user_args().has("--negative-control-ceil"):
 		SimField.ceilFlatOff = true
-		var rc: Array = _ceilFlat()
+		var rc: Array = _oldOpening(_ceilFlat)
 		SimField.ceilFlatOff = false
 		print("negative: a levelled floor bounded as before: %d of %d stretches read above the table, by up to %.1f" % [int(rc[1]), int(rc[0]), float(rc[2])])
 		ok(int(rc[1]) > 0, "the ceiling row sees a read above the table over a levelled floor")
@@ -230,7 +250,7 @@ func _init() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--negative-control-buildings"):
 		SimField.clearSkip = true
-		var rn: Dictionary = _match(WORLDS[0], false, true)
+		var rn: Dictionary = _oldOpening(func(): return _match(WORLDS[0], false, true))
 		SimField.clearSkip = false
 		print("negative: a dig forgets no building's ground: %d of %d building reads differ" % [rn.bbad, rn.bn])
 		ok(rn.bbad > 0, "the building rows see a ground a dig should have forgotten")
@@ -239,7 +259,7 @@ func _init() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--negative-control"):
 		SimField.blindStore = true
-		var r: Dictionary = _match(WORLDS[0], false, true)
+		var r: Dictionary = _oldOpening(func(): return _match(WORLDS[0], false, true))
 		SimField.blindStore = false
 		print("negative: a kept ground read without the store's delta: %d of %d reads differ" % [r.bad, r.n])
 		ok(r.bad > 0, "the comparison sees the store's delta left out")
@@ -247,25 +267,33 @@ func _init() -> void:
 		quit(1 if fails > 0 else 0)
 		return
 	for w in WORLDS:
-		var a: Dictionary = _match(w, false, true)
-		var b: Dictionary = _match(w, true, false)
-		var first: int = -1
-		for t in range(TICKS):
-			if a.hs[t] != b.hs[t]:
-				first = t
-				break
-		print("planet %d: %d reads through the memos, %d differ from the ground read whole; %d found a kept ground; %d store records, %d swings" % [w.planet, a.n, a.bad, a.kept, a.store, a.swung])
-		ok(a.bad == 0, "planet %d: every memo read is the ground read whole (%d differ)" % [w.planet, a.bad])
-		print("planet %d: %d building grounds held by the memo after the digs, %d differ from the ground read whole" % [w.planet, a.bn, a.bbad])
-		ok(a.bn > 0 and a.bbad == 0, "planet %d: every building ground the memo holds is the ground read whole (%d of %d differ)" % [w.planet, a.bbad, a.bn])
-		ok(a.kept > 0, "planet %d: re-reads found the kept ground (%d)" % [w.planet, a.kept])
-		ok(a.swung > 0, "planet %d: the line swung (%d)" % [w.planet, a.swung])
-		ok(first < 0, "planet %d: the same hash on every tick, kept or not (first differs at %d)" % [w.planet, first])
-		var tm: Array = _time(w)
-		print("  rough, a re-read of a column a dig forgot: kept %.1f us, whole %.1f us" % [tm[0], tm[1]])
-	var cf: Array = _ceilFlat()
+		if int(w.planet) == 7:
+			_oldOpening(func(): _world(w))
+		else:
+			_world(w)
+	var cf: Array = _oldOpening(_ceilFlat)
 	print("levelled floors: %d big craters on hilly ground; the table spoke for %d stretches out to 4 radii; %d read above it, by up to %.1f" % [int(cf[3]), int(cf[0]), int(cf[1]), float(cf[2])])
 	ok(int(cf[3]) >= 3 and int(cf[0]) > 0, "the table still speaks round levelled floors (%d stretches, %d craters)" % [int(cf[0]), int(cf[3])])
 	ok(int(cf[1]) == 0, "over levelled floors the far reads are never above the table (%d stretches read above it, by up to %.1f)" % [int(cf[1]), float(cf[2])])
 	print("FIELDSTATIC: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
+
+
+## One world's rows: the match with the kept ground and without it, the building grounds, the re-reads, the swings, the hash, the rough timing.
+func _world(w: Dictionary) -> void:
+	var a: Dictionary = _match(w, false, true)
+	var b: Dictionary = _match(w, true, false)
+	var first: int = -1
+	for t in range(TICKS):
+		if a.hs[t] != b.hs[t]:
+			first = t
+			break
+	print("planet %d: %d reads through the memos, %d differ from the ground read whole; %d found a kept ground; %d store records, %d swings" % [w.planet, a.n, a.bad, a.kept, a.store, a.swung])
+	ok(a.bad == 0, "planet %d: every memo read is the ground read whole (%d differ)" % [w.planet, a.bad])
+	print("planet %d: %d building grounds held by the memo after the digs, %d differ from the ground read whole" % [w.planet, a.bn, a.bbad])
+	ok(a.bn > 0 and a.bbad == 0, "planet %d: every building ground the memo holds is the ground read whole (%d of %d differ)" % [w.planet, a.bbad, a.bn])
+	ok(a.kept > 0, "planet %d: re-reads found the kept ground (%d)" % [w.planet, a.kept])
+	ok(a.swung > 0, "planet %d: the line swung (%d)" % [w.planet, a.swung])
+	ok(first < 0, "planet %d: the same hash on every tick, kept or not (first differs at %d)" % [w.planet, first])
+	var tm: Array = _time(w)
+	print("  rough, a re-read of a column a dig forgot: kept %.1f us, whole %.1f us" % [tm[0], tm[1]])
