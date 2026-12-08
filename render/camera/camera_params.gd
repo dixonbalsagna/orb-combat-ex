@@ -561,6 +561,7 @@ const MANY_KEEP: float = 0.75         # a body joins the framing set only if the
 const MANY_JOIN: float = 0.9          # a body's weight is 0 at this share of the zoom's limit ...
 const MANY_LEAVE: float = 1.1         # ... and 1 at this share (the weight moves at MANY_RATE a tick: no step)
 const MANY_RATE: float = 0.025        # the weight's change a tick: a join or a leave takes 40 ticks
+const MANY_REACH_RATE: float = 0.1    # ... a horde match's pack body in reach joins at this a tick (10 ticks): at 40 a body diving in was out of the picture for 18 (horde_view_read run 787)
 const MANY_UP_BH: float = 8.0         # a body higher than this many body heights over the principals is a marker, not a reason to zoom out
 const MANY_DEPTH: float = 600.0       # a body deeper than this from the principals' plane is out of the frame for sizing (drawn if on screen)
 const MANY_PULL: float = 0.15         # the group's bounding centre pulls the focus off the principals' midpoint by at most this much of the width

@@ -3339,7 +3339,7 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 			var zc: float = zoom_u(vw, vh, maxf(ahead, nhi - nlo), maxf(dy, maxf(y_hi, gy) - minf(y_lo, gy)), tier, m, false)
 			tgt = smoothstep(CamParams.MANY_JOIN * z_lim, CamParams.MANY_LEAVE * z_lim, zc)
 		var w: float = float(_many_w[k])
-		w = move_toward(w, tgt, CamParams.MANY_RATE)
+		w = move_toward(w, tgt, CamParams.MANY_REACH_RATE if (_horde and tgt > w and _in_reach(S, k)) else CamParams.MANY_RATE)
 		_many_w[k] = w
 		if w > 0.0:
 			var wlo: float = minf(lo, rk)
@@ -3422,7 +3422,7 @@ func _many_pane_tick(S: SimState, i: int) -> void:
 			var zc: float = zoom_u(vw_pane, vh, span_c, maxf(0.0, maxf(y_hi, gy) - minf(y_lo, gy)), tier, _m(), false)
 			var lim_k: float = z_floor_p if ((k == ps and i == 0) or (_horde and _in_reach(S, k))) else z_lim   # the one's partner is held down to the principal's pixel floor, the others to three quarters of the pane's size
 			tgt = smoothstep(CamParams.MANY_JOIN * lim_k, CamParams.MANY_LEAVE * lim_k, zc)
-		var w: float = move_toward(float(pw[k]), tgt, CamParams.MANY_RATE)
+		var w: float = move_toward(float(pw[k]), tgt, CamParams.MANY_REACH_RATE if (_horde and _in_reach(S, k) and tgt > float(pw[k])) else CamParams.MANY_RATE)
 		pw[k] = w
 		if w > 0.0:
 			lo = lerpf(lo, minf(lo, rk), w)
@@ -6540,6 +6540,8 @@ func _soft_catch(i: int, pp: Vector2, aim: Vector2, z: float, oz: float) -> void
 	_soft_on[i] = true
 	var w: float = vw / z
 	var room: float = CamParams.SPEED_EXCURSION * (0.5 * _pane_k(i) if sep > 0.5 else 1.0) * w
+	if _horde and sep <= 0.001:
+		room = minf(room, _seat_room(aim, w))
 	var dev0: Vector2 = Vector2(SimWrap.sdx(pp.x, aim.x), aim.y - pp.y)
 	var v: Vector2 = Vector2(_mv[i])
 	_mavs[i] = Vector2(_mavs[i]).lerp(Vector2(_mav[i]), CamParams.SPEED_SMOOTH)   # (a lag bound's one-tick pull isn't his speed)
@@ -6559,6 +6561,16 @@ func _soft_catch(i: int, pp: Vector2, aim: Vector2, z: float, oz: float) -> void
 	_mv[i] = v
 	_mp[i] = np
 	_outs[i] = Vector3(np.x, np.y, oz)
+
+
+## A horde match in one view: how far the soft catch may carry the picture from its aim with both seats still OPEN_KEEP inside its edges.
+## The catch matches a rush's speed, and a rush that stops dead (its target knocked away) left it coasting 280 units past the pair while
+## they walked apart: a seat out of the picture for 19 ticks (horde_view_read run 715, in the opening's seconds, where no split comes).
+func _seat_room(aim: Vector2, w: float) -> float:
+	var h: float = 0.0
+	for k in range(2):
+		h = maxf(h, absf(SimWrap.sdx(aim.x, float(_F[k].x))))
+	return maxf((0.5 - CamParams.OPEN_KEEP) * w - h, 0.05 * w)
 
 
 ## Once a catch has begun it runs until it has settled: dropping it when he stops dead would give the frame back to the ordinary limit all at once.
