@@ -149,6 +149,18 @@ func _test_water_stance() -> void:
 	_pin_strip_ground_restore(pin)
 
 
+## Window 9b pin (docs/animation/pending/w9b-anim-pins/README.md). World's opening band (data/biomes/planet.json touchClear, touchReach) now opens the default match at a town's edge, and the tests that stage bodies by hand were
+## written on the opening before it. At the town's edge their y = 0 is 146 units INSIDE the ground (it was 307 over the sea), the ground 60 units along from a seat is 100 higher, and a pack body is still flying at up to 2,000 a
+## second when a scene catches it. Seven rows failed on that, and others passed on a buried body. So every test after the seeded matches runs on the opening it was written on (in memory, never the data file); the seeded matches keep
+## the shipped opening. Not WorldPin.oldOpening (touchClear 0): the horde rows are newer than that opening and two of them fail on it.
+const PIN_OPENING := {"touchClear": 4876.0, "touchReach": 6600.0}
+
+func _pin_opening() -> void:
+	for k in PIN_OPENING:
+		WorldPlanet.cfg()[k] = PIN_OPENING[k]
+	WorldPlanet.forget()   # planets are memoised by seed and copy the data when made
+
+
 func _expect(ok: bool, what: String) -> void:
 	checks += 1
 	if not ok:
@@ -6317,7 +6329,7 @@ func _test_horde_poses() -> void:
 		var fl_n: int = 0
 		for k in range(24):
 			main.frame(1.0 / 60.0)
-			if absf(float(_hz_marks(S, 0).head.x) - base_x) > 3.0:
+			if float(_hz_marks(S, 0).head.x) - base_x < -5.0:   # thrown BACK: over these ticks the head drifts about 4 forward on its own, so "moved more than 3" passed with no flinch at all (w9b's negative control)
 				n_dev += 1
 			fl_n = maxi(fl_n, int(_hz_marks(S, 0).af._hd_fl_n))
 		durs.append([n_dev, fl_n])
@@ -6325,7 +6337,7 @@ func _test_horde_poses() -> void:
 	var fl_ok: bool = true
 	for i in range(3):
 		fl_ok = fl_ok and int(durs[i][1]) == int(want[i]) and int(durs[i][0]) >= 3
-	_expect(fl_ok, "horde poses: a seat struck by a fodder, a bruiser and a speedster flinches for the data's flinchTicks %s ticks (the layer's own %s) and its head is more than 3 units off for at least 3 (%s)" % [str(want), str([durs[0][1], durs[1][1], durs[2][1]]), str([durs[0][0], durs[1][0], durs[2][0]])])
+	_expect(fl_ok, "horde poses: a seat struck by a fodder, a bruiser and a speedster flinches for the data's flinchTicks %s ticks (the layer's own %s) and its head is thrown back more than 5 units for at least 3 (%s)" % [str(want), str([durs[0][1], durs[1][1], durs[2][1]]), str([durs[0][0], durs[1][0], durs[2][0]])])
 	# the worn read: the stance sags more with each stage, never a bar
 	S = _hz_start(7)
 	var sag: Array = []
@@ -9311,6 +9323,7 @@ func _run() -> void:
 			print("  blows: %d, announced under 4 ticks ahead (no wind-up possible): %d" % [blows, late])
 			print("seed %d %s: %d ticks, %d part frames, %d contact frames, worst contact error %.5f rad, solve %.1f us each (%d solves), hash %s" % [seed, mode, main.host.ticks, parts, frames, cerr, float(RenderAnim.solve_usec) / maxf(1.0, RenderAnim.solve_count), RenderAnim.solve_count, hashes[mode]])
 		_expect(hashes["off"] == hashes["snappy"] and hashes["off"] == hashes["fluid"] and hashes["off"] == hashes["mix"], "seed %d: the gameplay hash differs with the mannequin (off %s, mix %s, snappy %s, fluid %s)" % [seed, hashes["off"], hashes["mix"], hashes["snappy"], hashes["fluid"]])
+	_pin_opening()   # from here on bodies are staged by hand (see _pin_opening)
 	await _test_wounds()
 	_test_heavy_arm()
 	await _test_ragdoll()
