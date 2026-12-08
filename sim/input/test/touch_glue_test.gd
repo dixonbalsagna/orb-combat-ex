@@ -18,6 +18,10 @@ func ok(c: bool, what: String) -> void:
 
 
 func _init() -> void:
+	# Window 9b (World's opening band) puts the default planet's pair on a slope, past the middle band, where a tap is a taunt. The
+	# attack rows were written for a pair standing level, so this process keeps the opening they were written on (memory only).
+	# hub_test holds the rows for the opening the data ships.
+	WorldPin.oldOpening()
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(2321, 1072)   # 844 x 390 dp at 2.75
 	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS

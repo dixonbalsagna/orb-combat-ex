@@ -19,6 +19,11 @@ func ok(c: bool, what: String) -> void:
 func _init() -> void:
 	SimInputData.load_and_apply()
 	SimInputData.pin_switches_off()   # the data ships the page's switches on; this check is of the behaviour with them off
+	_shipped_opening()   # first, on the opening the data ships
+	# Window 9b (World's opening band) puts the default planet's pair on a slope, past the middle band, where a tap is a taunt. The
+	# sim rows below were written for a pair standing level, 900 apart, so from here the process keeps the opening they were written
+	# on (WorldPin.oldOpening, memory only).
+	WorldPin.oldOpening()
 	_devices()
 	_preset_and_hold()
 	_disconnect()
@@ -187,6 +192,31 @@ func _step(S: SimState, hub: SimInputHub, n: int = 1) -> void:
 		var inputs: Array = [hub.intent(0), hub.intent(1)]
 		if SimCore.step(S, inputs):
 			hub.consumed()
+
+
+## The opening the data ships, wherever it stands the pair: a first X is never silent, and held it closes the gap (never out of
+## range). A tap from the far band is a taunt by rule (bands.taunt), so this does not ask a tap for an exchange.
+func _shipped_opening() -> void:
+	for hold in [2, 60]:
+		var hub := SimInputHub.new()
+		hub.set_humans(true, true)
+		var S: SimState = _match(hub)
+		var f = S.fighters[0]
+		_step(S, hub, 80)
+		hub.key("KeyF", true)
+		var answered: bool = false
+		var struck: bool = false
+		for t in range(120):
+			if t == hold:
+				hub.key("KeyF", false)
+			_step(S, hub)
+			var ex = S.dirS.ex
+			struck = struck or (ex != null and ex.A == f)
+			answered = answered or struck or DirBands.pending(f) or DirBands.taunting(f)
+		if hold == 2:
+			ok(answered, "shipped opening: a first X tap is answered (an approach, an exchange or a far taunt)")
+		else:
+			ok(struck, "shipped opening: X held closes the gap into an exchange")
 
 
 func _sim() -> void:
