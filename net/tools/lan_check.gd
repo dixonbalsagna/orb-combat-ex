@@ -172,7 +172,7 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	var lans: Array = []
 	var players: Array = []
 	var live: Array = [{}, {}]
-	var setup: Dictionary = {"v2": [true, true, true, true], "assists": [[], [], [], []], "intro": false, "fights": 2} if twoFights else {"v2": [true, true], "assists": [[], []], "intro": false}
+	var setup: Dictionary = {"v2": [true, true, true, true], "assists": [[], [], [], []], "intro": false, "fights": 2, "horde": false} if twoFights else {"v2": [true, true], "assists": [[], []], "intro": false}   # two fights name no horde, which has no two-fight form (as NetLan.SETUP2); the 1v1 plays the switch's
 	if not kos.is_empty() or together:
 		setup["cross"] = true
 	if together:
