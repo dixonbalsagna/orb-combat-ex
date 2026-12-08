@@ -110,7 +110,9 @@ func _run() -> void:
 ## The sim alone, as the parity tools run it: [[tick, hash], ...] every EVERY ticks, then the last tick.
 func _pure(seed: int) -> Array:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {}, RenderTileGround.setup_of({}) if RenderTileGround.on else {})   # the setup the host sends: with the globe ground on, its planet keys (as Rendering's determinism tool, _as_host)
+	var su: Dictionary = SimInputHub.new().setup()      # the game starts every match with its input hub's setup (both seats on the stick's act path): in a horde match the seats begin away and no computer turns it on for them, so a plain sim without it hashes differently
+	su.merge(RenderTileGround.setup_of({}) if RenderTileGround.on else {}, true)
+	SimCore.newMatch(S, seed, {}, su)   # the setup the host sends: with the globe ground on, its planet keys (as Rendering's determinism tool, _as_host)
 	var V := SimFxView.new(seed)
 	var out: Array = []
 	var t: int = 0
