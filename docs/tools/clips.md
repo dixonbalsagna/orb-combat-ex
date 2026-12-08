@@ -33,7 +33,7 @@ In the private pages with the black box:
 
 `tools/clips/clips.json` has one recipe a clip. A recipe says:
 
-- **the scene:** one of the capture hook's scenes (`clash`, `collapse`, `signaturedummy`, and the film scenes `chase`, `chargehold`, `towers` and Camera's `beamduel`) or a mockup script;
+- **the scene:** one of the capture hook's scenes (`clash`, `collapse`, `signaturedummy`, and the film scenes `chase`, `chargehold`, `towers`, `plain` and Camera's `beamduel`) or a mockup script;
 - **the seed and the page words,** so the same recipe makes the same clip every time (the game is deterministic). `nohud=1` hides the HUD; `power=1&peak=1` start the match at top power on a build that has it; Camera's `bdshot`, `bdgap`, `bdalt` set the beam duel's camera and distance;
 - **the window:** `from` (the first tick), `frames` and `step` (ticks between pictures; 3 is every 20th of a second), **or an event:** `"event": { "name": "launch", "nth": 1, "before": 60, "after": 90 }`. The kit finds the event from the game's own record of what happened (launch, crater, building_fall, ko, catch, beam_clash_end, tier_up and more), so "the first launch" needs no looking at pictures;
 - **the crop** of the 960 by 540 picture, the frame rate, the width and the size limit.
@@ -50,6 +50,7 @@ Every GIF and WebM has a **strip under the picture** (never over it, nothing cov
 
 ## Good to know
 
+- **To show something a headless tool found,** use the scene `plain` with the tool's seed. The web build and the headless game then play the same match, tick for tick. Do not use `ai` for this: it readies new forms at ticks 300 and 1500 and changes a fighter at 900 and 1200, so from tick 300 on it is a different match. Give `plain` the same fighter pair and match setup as the tool, if the tool sets any. With the capture launcher: `--path "/play/?flashcap=1" --scenario plain --seed 99 --skip 2460 --ticks 12` (in Git Bash, put `MSYS_NO_PATHCONV=1` in front).
 - **Which builds:** the film scenes and the event log are in the capture hook from 2026-11-06; a kept build made before then has the older scenes only (`clash`, `collapse`, `signaturedummy` and the other 15). Asking such a build for a film scene or an event window gives a plain message saying so. `selftest` uses an old scene on purpose, so it runs on any kept build.
 - **The mockups** (`planet-today-vs-plates`, `megastructures-pan`) are made from pictures in the project (World's planet maps, Art's sheet), not from the game, and say so in their recipes. The globes are drawn by the kit from the flat maps, so the shading is simple.
 - **Camera's three beam-clash clips** use the hook's `beamduel` scene. Since 2026-11-30 it fires with the right stick (RB held, the stick at the rival): from the move of beams off B until then it fired the signature button, which no longer throws a beam, and those clips showed the two walking in to brawl. A build made before that date shows no struggle.
