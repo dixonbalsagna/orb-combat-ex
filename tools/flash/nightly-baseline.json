@@ -1,7 +1,7 @@
 {
-  "_about": "The nightly flash reading's RECORDED VALUES (the EP, 2026-11-21; re-recorded 2026-11-26, see `basis`). tools/flash/nightly-ci.mjs --baseline turns the nightly red when a clip reads WORSE than its recorded value on any of the four, when a clip has no recorded value, or when a reading is missing; it is green only when every clip equals or beats its recorded value. This file is read ONLY by the nightly: the outside-tester gate (G21), the release pass and the take-down line of 3 read the absolute line and do not use it. rushcity is still recorded at 3 (primary and area-15%), over our gate of 2.5 and on the line of 3: with buildings drawn its area-15% reads 4, so the nightly is red on both rushcity clips until the effect is fixed (the EP, 2026-11-28). Update a value by hand, with the EP's word, when a clip reads better and stays better; never to follow a clip that reads worse.",
-  "recorded": "2026-12-06",
-  "basis": "Re-recorded 2026-11-28 with the EP's word, from the scheduled nights of 11-27 (run 46012168294, 68d5b9f3) and 11-28 (run 46148863711, 0f08eb9a), which read the same on every figure (collapse-normal: 11-28 only, 11-27 timed out). WHY: they are the first nights with BUILDINGS DRAWN under software rendering (Rendering's building-swiftshader, 3db4a4f8, in 68d5b9f3 and not in 59c3824f); every earlier value of a clip with buildings was of bare ground and sky. The card agrees: its local reading of the same windows on 4db9917b (tools/flash/nightly-windows.json) was 1 / 0 / 1 / 1 for the clash clips and collapse-normal and 1 / 0 / 1 / 0.5 for collapse-reduced (clash-night and signature were not read on the card there). rushcity is NOT re-recorded: it reads area-15% 4, over the line, and a value is never changed to follow a clip that reads worse. RE-RECORDED collapse-normal 2026-12-06 with the EP's word (option 1), to primary 2, red 0, area-15% 2, 2 s memory 1 (collapse-reduced unchanged). WHY: the staged-blast window (ticks 1 to 300) reads 2 because the match moved: at af3c46a8 (golden window 2, 2026-12-01) and again in window 5 (s476, 2026-12-04) the computer's play changed, so the same staged blast now goes off at different positions. It read 2 / 2 / 1 on the scheduled nights on 59ddae54 (2026-12-05) and on 6d2874cd (2026-12-06, run 47656668541; the same game files as d493a7f1, window 6), and on this PC at f674af00, 59ddae54 and the window 6 gate tree. What is counted: a foreground tree trunk passing in the right pane (ticks 205 to 207) and the blast's glow (ticks 247 to 253). Under our gate of 2.5 in both modes. The window 5 push also carried camera changes, and these were not separated from the match change. The window stays at ticks 1 to 300 as the staged-blast tripwire; it does NOT hold the full clip's worst second (the full clip reads over the line on 59ddae54 and d493a7f1, camera-driven, G4: docs/tools/g4-plan.md).",
+  "_about": "The nightly flash reading's RECORDED VALUES (the EP, 2026-11-21; re-recorded 2026-11-26, see `basis`). tools/flash/nightly-ci.mjs --baseline turns the nightly red when a clip reads WORSE than its recorded value on any of the four, when a clip has no recorded value, or when a reading is missing; it is green only when every clip equals or beats its recorded value. This file is read ONLY by the nightly: the outside-tester gate (G21), the release pass and the take-down line of 3 read the absolute line and do not use it. rushcity was re-recorded under our gate of 2.5 on 2026-12-07 (see `basis`). Update a value by hand, with the EP's word, when a clip reads better and stays better; never to follow a clip that reads worse.",
+  "recorded": "2026-12-07",
+  "basis": "Re-recorded 2026-11-28 with the EP's word, from the scheduled nights of 11-27 (run 46012168294, 68d5b9f3) and 11-28 (run 46148863711, 0f08eb9a), which read the same on every figure (collapse-normal: 11-28 only, 11-27 timed out). WHY: they are the first nights with BUILDINGS DRAWN under software rendering (Rendering's building-swiftshader, 3db4a4f8, in 68d5b9f3 and not in 59c3824f); every earlier value of a clip with buildings was of bare ground and sky. The card agrees: its local reading of the same windows on 4db9917b (tools/flash/nightly-windows.json) was 1 / 0 / 1 / 1 for the clash clips and collapse-normal and 1 / 0 / 1 / 0.5 for collapse-reduced (clash-night and signature were not read on the card there). rushcity is NOT re-recorded: it reads area-15% 4, over the line, and a value is never changed to follow a clip that reads worse. RE-RECORDED collapse-normal 2026-12-06 with the EP's word (option 1), to primary 2, red 0, area-15% 2, 2 s memory 1 (collapse-reduced unchanged). WHY: the staged-blast window (ticks 1 to 300) reads 2 because the match moved: at af3c46a8 (golden window 2, 2026-12-01) and again in window 5 (s476, 2026-12-04) the computer's play changed, so the same staged blast now goes off at different positions. It read 2 / 2 / 1 on the scheduled nights on 59ddae54 (2026-12-05) and on 6d2874cd (2026-12-06, run 47656668541; the same game files as d493a7f1, window 6), and on this PC at f674af00, 59ddae54 and the window 6 gate tree. What is counted: a foreground tree trunk passing in the right pane (ticks 205 to 207) and the blast's glow (ticks 247 to 253). Under our gate of 2.5 in both modes. The window 5 push also carried camera changes, and these were not separated from the match change. The window stays at ticks 1 to 300 as the staged-blast tripwire; it does NOT hold the full clip's worst second (the full clip reads over the line on 59ddae54 and d493a7f1, camera-driven, G4: docs/tools/g4-plan.md). RE-RECORDED rushcity-normal and rushcity-reduced 2026-12-07 to primary 2, red 0, area-15% 2, 2 s memory 1, down from 3 / 0 / 3 / 2.5 (normal) and 3 / 0 / 3 / 2 (reduced). WHY: three scheduled nights read at or under it: 2 / 2 / 1 on 59ddae54 (2026-12-05) and 6d2874cd (2026-12-06), and 1 / 1 / 1 on b8d8eeba (2026-12-07, run 47858305334, after golden windows 7 and 8 moved the match). The record is the highest of the three, not the latest.",
   "clips": {
     "clash-normal": {
       "primary": 1,
@@ -52,16 +52,16 @@
       "twoSec": 1
     },
     "rushcity-normal": {
-      "primary": 3,
+      "primary": 2,
       "red": 0,
-      "area15": 3,
-      "twoSec": 2.5
+      "area15": 2,
+      "twoSec": 1
     },
     "rushcity-reduced": {
-      "primary": 3,
+      "primary": 2,
       "red": 0,
-      "area15": 3,
-      "twoSec": 2
+      "area15": 2,
+      "twoSec": 1
     }
   }
 }

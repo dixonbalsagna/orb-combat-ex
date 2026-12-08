@@ -102,7 +102,7 @@ check('the report is a table with a verdict line', /^clip +primary +red +area-15
   const cn = real['collapse-normal'];
   check('the real baseline records collapse-normal at what its staged-blast window reads since the match moved (primary 2, area-15% 2, 2 s memory 1, re-recorded 2026-12-06 with the EP word), so a slip to 2.5 is red (the EP, 2026-11-21: no allowance)', cn.primary === 2 && cn.area15 === 2 && cn.twoSec === 1 && judge([row('collapse-normal', 2.5, 0, 2, 1)], { baseline: real, expected: ['collapse-normal'] }).code === 4);
   check('the real baseline records collapse-reduced at 1 (it read 4 only on a picture with no buildings), so a slip to 1.5 is red', real['collapse-reduced'].primary === 1 && judge([row('collapse-reduced', 1.5, 0, 1, 0.5)], { baseline: real, expected: ['collapse-reduced'] }).code === 4);
-  check('the real baseline keeps rushcity at 3: what it reads with buildings drawn (area-15% 4) is not recorded, so the nightly stays red on it (the EP, 2026-11-28)', ['rushcity-normal', 'rushcity-reduced'].every((id) => real[id].primary === 3 && real[id].area15 === 3 && judge([row(id, 3, 0, 4, 1.5)], { baseline: real, expected: [id] }).code === 4));
+  check('the real baseline records rushcity under our gate of 2.5 (primary 2, area-15% 2, 2 s memory 1, re-recorded 2026-12-07), so a slip to 2.5 is red', ['rushcity-normal', 'rushcity-reduced'].every((id) => real[id].primary === 2 && real[id].area15 === 2 && real[id].twoSec === 1 && judge([row(id, 2.5, 0, 2, 1)], { baseline: real, expected: [id] }).code === 4));
 }
 
 {
