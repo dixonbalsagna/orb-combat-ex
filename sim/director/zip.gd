@@ -848,8 +848,10 @@ static func _tell(S: SimState, f) -> void:
 	var c: Dictionary = cfg()
 	var D = SimRoster.opp(S, f)
 	if S.game.ko != null or S.dirS.ex != null or f.state != "free" or f.stunTicks > 0:
-		if fsOn() and DirBrawl.exOf(S) != null and _g(f, LEFT) == _g(f, LEN):
-			_refundStart(S, f)   # a brawl took him before his strike had a tick of its own
+		if fsOn() and S.game.ko == null and _g(f, LEFT) == _g(f, LEN):
+			# stopped before his strike had a tick of its own: its price back, whatever stopped it (GB-018: a stun on its start tick kept
+			# the 15 ki); only the match's end doesn't refund
+			_refundStart(S, f, "a brawl took him" if DirBrawl.exOf(S) != null else ("a stun stopped him" if f.stunTicks > 0 else ("an exchange took him" if S.dirS.ex != null else "he wasn't free")))
 		_end(S, f, "stopped")
 		return
 	f.vx = 0.0
@@ -1346,10 +1348,10 @@ static func _wayOut(S: SimState, f) -> void:
 ## the link was stopped on its first tell tick with its 15 to 34 ki gone. That's a press the brawl refused, so it's paid back as a
 ## refused press costs nothing. The price as it was paid: the button, the link, and the distance kept at the start (D0, to a
 ## sixteenth of a unit). A strike stopped later in its tell keeps its price, as before.
-static func _refundStart(S: SimState, f) -> void:
+static func _refundStart(S: SimState, f, why: String = "a brawl took him") -> void:
 	var back: float = _price(_g(f, KIND), float(_g(f, D0)) / FX / BH, _g(f, F_LINK))
 	f.ki = minf(100.0, f.ki + back)
-	SimEvents.feed(S, f.name + " ZIP REFUNDED", SimMathx.fixed(back, 1) + " ki back: a brawl took him before his flight strike had a tick of its own")
+	SimEvents.feed(S, f.name + " ZIP REFUNDED", SimMathx.fixed(back, 1) + " ki back: " + why + " before his flight strike had a tick of its own")
 
 
 ## The zip is over, and why: done, stopped, outrun, shot, down. (caught and countered are _caught's.)

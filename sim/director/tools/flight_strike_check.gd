@@ -32,6 +32,7 @@ func _init() -> void:
 	_noKi()
 	_chain()
 	_chainBrawl()
+	_stun()
 	_after()
 	_counter()
 	_thrown()
@@ -385,6 +386,45 @@ func _chainBrawl() -> void:
 	print("      the rival's brawl opens on the link's start tick: price %.2f, ki %.2f -> %.2f, %s; a tick later: price %.2f, ki %.2f -> %.2f, %s" % [float(a[0]), float(a[1]), float(a[2]), String(a[3]), float(b[0]), float(b[1]), float(b[2]), String(b[3])])
 	_expect(String(a[3]) == "stopped" and float(a[0]) > 1.0 and absf((float(a[2]) - float(a[1])) - float(a[0])) < 0.5,"a chain's link stopped by the rival's brawl opening on its start tick gets its %.1f ki back" % float(a[0]))
 	_expect(String(b[3]) == "stopped" and float(b[0]) > 1.0 and float(b[2]) - float(b[1]) < 0.5, "... one stopped a tick later, inside its tell, keeps its price as before (only a tick's regen comes back)")
+
+
+## GB-018 (QA's window 8 read, 2026-12-07): a flight strike stopped by a stun. late 0, QA's case: the press is the controls' (DirExchange.
+## requestAttack, as SimControl calls it in its step), and a stun lands before the tell's first tick, as a hit in the same tick lands after the
+## controls and before the director: the strike never has a tick of its own, so it's stopped with its ki back. late 1: a tick later, inside
+## its tell: stopped, its price kept. Y, as in QA's case. [its price, ki at the stun, ki after the stop, the end].
+func _stunRun(late: int) -> Array:
+	var S := _pair(6.0)
+	var A = S.fighters[0]
+	A.ki = 60.0
+	var k0: float = A.ki
+	cues.clear()
+	if late == 0:
+		var lt := SimIntent.new()
+		lt.stanceMask = 8
+		lt.dodge = true   # LT's press, as _press sends it with the button (the flight strike's take-back reads it)
+		_step(S, lt, null)
+		k0 = A.ki
+		DirExchange.requestAttack(S, A, "heavy")   # Y, the controls' call; the stun below lands before the director's tell
+	else:
+		_step(S, _press("y"), null)
+	if not DirZip.zipping(A):
+		SimCore.dispose(S)
+		return [0.0, -1.0, -1.0, "no strike"]
+	var paid: float = k0 - A.ki
+	A.stunTicks = 48   # (QA's case: 48 ticks of stun)
+	var kStop: float = A.ki
+	var end: String = _run(S, 3)
+	var kAfter: float = A.ki
+	SimCore.dispose(S)
+	return [paid, kStop, kAfter, end]
+
+
+func _stun() -> void:
+	var a: Array = _stunRun(0)
+	var b: Array = _stunRun(1)
+	print("      a Y strike stunned before its tell's first tick: price %.2f, ki %.2f -> %.2f, %s; a tick later: price %.2f, ki %.2f -> %.2f, %s" % [float(a[0]), float(a[1]), float(a[2]), String(a[3]), float(b[0]), float(b[1]), float(b[2]), String(b[3])])
+	_expect(String(a[3]) == "stopped" and float(a[0]) > 1.0 and absf((float(a[2]) - float(a[1])) - float(a[0])) < 0.5, "GB-018: a flight strike stopped by a stun before its tell's first tick (in the press's own tick) gets its %.1f ki back" % float(a[0]))
+	_expect(String(b[3]) == "stopped" and float(b[0]) > 1.0 and float(b[2]) - float(b[1]) < 0.5, "... one stunned a tick later, inside its tell, keeps its price as before")
 
 
 ## A chain of zips on X: a press kept in the last ticks starts each next link.
