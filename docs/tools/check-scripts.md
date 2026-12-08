@@ -1,4 +1,4 @@
-# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-07)
+# The check and test scripts (A-CODE-04; written by `node tools/check-scripts-table.mjs --write`, 2026-12-08)
 
 349 scripts (`*_check.gd`, `*check.gd`, `*_test.gd` outside docs/). **266 run in CI**, 25 more run in the landing gate only, 4 are deliberately not run (reason given), **54 unreviewed** (their owners have not said yet; the number may only go down: `unreviewedMax` in tools/check-scripts.json).
 
