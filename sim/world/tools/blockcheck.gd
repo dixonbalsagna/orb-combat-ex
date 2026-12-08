@@ -24,6 +24,7 @@ func pick(S: SimState, kind: String, minFloors: int = 0):
 func blk(S: SimState, x: float, y: float, m: float = BH) -> bool:
 	return WorldStructures.blockedAt(S, x, y, 0.0, m)
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	print("== blockedAt ==")
 	# the open and the ground
 	var S0 := fresh()

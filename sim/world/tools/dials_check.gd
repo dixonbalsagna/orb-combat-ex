@@ -53,7 +53,7 @@ func _init() -> void:
 	var shipped: bool = WorldDials.enabled()
 	var clearWas: float = float(WorldPlanet.cfg().get("touchClear", 0.0))
 	var d: Dictionary = WorldDials.data()
-	WorldPlanet.cfg()["touchClear"] = 4876.0   # rule 1 is the clear opening's: its rule on, as the shipped data has it with the opening park
+	WorldPlanet.cfg()["touchClear"] = clearWas if clearWas > 0.0 else 1800.0   # rule 1 is the clear opening's: its rule on, at the data's own band
 	WorldClimate.useGen(3)
 	WorldFieldCache.enabledOverride = 0
 	# ---- the table

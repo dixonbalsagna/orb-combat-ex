@@ -3,7 +3,7 @@ extends "res://sim/world/tools/check_base.gd"
 # with it on the pick is at least touchClear from every place's edge (every size), the old pick is kept when it already stands clear, and where nothing in the draws is clear the pick that breaks the band least is taken.
 #   godot --headless --path . --script res://sim/world/tools/touch_clear_check.gd
 var fails: int = 0
-const FLOOR := 4876.0
+var FLOOR: float = 1800.0   # the floor under test: the data's own touchClear when it is on (the opening band is data, planet.json)
 
 
 func ok(cond: bool, what: String) -> void:
@@ -67,6 +67,8 @@ func _draws(P: WorldPlanet.Planet, touch: int) -> Array:
 
 func _init() -> void:
 	var shipped: float = float(WorldPlanet.cfg().get("touchClear", 0.0))
+	if shipped > 0.0:
+		FLOOR = shipped
 	var rows: int = 0
 	var cleared: int = 0
 	var kept: int = 0

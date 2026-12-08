@@ -36,6 +36,7 @@ func fresh(setup: Dictionary) -> SimState:
 
 
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	ok(WorldCampaign.dataErrors().is_empty(), "campaign.json is clean (%s)" % str(WorldCampaign.dataErrors()))
 	ok(not WorldCampaign.enabled(), "campaign.json ships with the campaign off")
 	WorldCampaign.setOn(true)

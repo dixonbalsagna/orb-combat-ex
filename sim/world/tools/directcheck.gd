@@ -50,6 +50,7 @@ func shoot(S: SimState, b, kind: String, y: float, tier: int, power: float = -1.
 			cause = str(e.cause) if "cause" in e else cause
 	return cause
 func _init() -> void:
+	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	print("== shots meet buildings ==")
 	var S0 := fresh()
 	var house = pick(S0, "house", "")
