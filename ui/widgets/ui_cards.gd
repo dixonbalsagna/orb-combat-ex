@@ -10,7 +10,8 @@ static func draw(ci: CanvasItem, hub: UiEventHub, lay: UiLayout, s: float, t: fl
 	var card_h: float = lay.card_h
 	var gap: float = maxf(8.0 * s, 5.0)
 	# Each fighter's column, under the plate. Newest on top. Portrait shows one card per side (the hub caps it at one).
-	for slot in range(hub.models.size()):
+	# There are two columns, the players': a horde match's pack bodies (slot 2 on) have none, so their wound cards are not drawn.
+	for slot in range(mini(hub.models.size(), lay.cards.size())):
 		var col: Rect2 = lay.cards[slot]
 		var mine: Array = hub.cards_of(slot)
 		mine.reverse()

@@ -855,6 +855,7 @@ func _horde_ui_rules() -> void:
 			await process_frame
 	_ok(out.is_empty() and tried >= 60, "horde: the banner, the six cards and the mode list fit at every size and text step (%d tried; %s)" % [tried, str(out.slice(0, 6))])
 	await _horde_away_rules()
+	await _horde_cards_rules()
 	UiData.horde_override = null
 	UiData.horde_waves_override = -1
 	UiData.set_feature("menu_modes", modes_before)
@@ -920,6 +921,40 @@ func _horde_away_rules() -> void:
 	hud.advance(0.02)
 	settle.call()
 	_ok(hud.hub.horde.is_empty() and not hud.hub.horde_away(1) and not hud.hub.horde_away(3) and hud._l_plate[1].sig != null and not hud._chips.is_empty() and int(marks.call()) == 3, "horde away: the next match, with no horde cue, shows everything as an ordinary match does")
+	hud.queue_free()
+	await process_frame
+
+
+## A horde match has five bodies and two card columns (docs/ui/horde-ui.md): the events layer still draws the players' cards and the world card, a pack body has no card column, and a line a pack body speaks still shows. (A script error does not fail a check, so the rows read what was drawn.)
+func _horde_cards_rules() -> void:
+	root.size = Vector2i(1280, 720)
+	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero", "anti_hero", "anti_hero", "anti_hero"], ["ONE", "TWO", "PACK A", "PACK B", "PACK C"])
+	hud.hub.consume({"type": "cue", "kind": "horde_wave", "text": "1", "source": "", "actor": -1})
+	hud.hub.consume({"type": "region_stage", "actor": 0, "region": "arms", "stage": "broken"})
+	hud.hub.consume({"type": "region_stage", "actor": 3, "region": "legs", "stage": "broken"})
+	hud.hub.consume({"type": "bark", "speaker": 3, "text": "Pack line.", "priority": 2})
+	for i in range(60):
+		hud.advance(1.0 / 60.0)
+	hud.hub._world("row", "WORLD ROW")
+	hud.advance(0.3)
+	UiText.tracing = true
+	UiText.trace = []
+	hud._l_events.invalidate()
+	for i in range(3):
+		hud.advance(1.0 / 60.0)
+		await process_frame
+	UiText.tracing = false
+	var words := " ".join(PackedStringArray(UiText.trace))
+	UiText.trace = []
+	var pack_card := false
+	for c in hud.hub.cards:
+		pack_card = pack_card or c.slot == 3
+	_ok(hud.hub.models.size() == 5 and words.contains("WORLD ROW") and words.contains("ARMS"), "horde cards: with five bodies the events layer still draws the player's wound card and the world card (%s)" % words)
+	_ok(pack_card and not words.contains("LEGS") and words.contains("Pack line."), "horde cards: a pack body's wound card has no column and is not drawn; a line it speaks still shows (%s)" % words)
 	hud.queue_free()
 	await process_frame
 

@@ -8,6 +8,7 @@
 - **Setup:** the same page as against the computer (your device and fighter, the computer's level, the boxes). Its second fighter row reads "Player 2 fighter" (a second player may join the run). Start sends the match with `mode: "horde"` and one player; a second player joins as in any one-player match, and the sim's join cue does the rest.
 - **The wave banner**, on each `horde_wave`: **WAVE n OF 8**, and **LAST WAVE** on the last. The total is the data's number of waves.
 - **An away place shows nothing.** A seat nobody plays (or a player who left) and a pack place with no body in it are parked far above the fight, so UI draws none of what belongs to them: no plate, no legend, no prompt row, no YOU mark, no distance pointer (with a seat away there is no rival to point at) and no edge marker for the camera's list of bodies left out. A pack body's marker shows from its arrival, stays while it flies after a launch, and goes when it is dropped or lands. In a match with no horde cue (every other match) nothing changes: all of it is read from `hub.horde`, which is empty until a horde cue arrives.
+- **Five bodies, two columns.** Wound cards and bark lanes belong to the two seats. A pack body has no card column (its wound cards are not drawn), and a line it spoke would show in the second lane. The world card draws as in any match.
 - **The result card** on `horde_over` (the match-over card that exists, with its usual other lines), the headline as its title and one line under it:
 
 | Ending | Headline | Line under it |

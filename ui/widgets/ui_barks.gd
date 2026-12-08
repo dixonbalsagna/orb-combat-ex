@@ -25,13 +25,14 @@ static func draw(ci: CanvasItem, hub: UiEventHub, lay: UiLayout, s: float, t: fl
 		if b.setpiece:
 			_setpiece(ci, hub, b, lay, s)
 			continue
-		var lane_i: int = 0 if (lay.portrait or lay.bark_single) else b.slot
+		var col: int = mini(b.slot, lay.bark.size() - 1)   # a pack body (slot 2 on) has no lane of its own: its line shows in the second one
+		var lane_i: int = 0 if (lay.portrait or lay.bark_single) else col
 		var lane: Rect2 = lay.bark[lane_i]
 		var slot_off: float = 0.0
 		if lay.portrait or lay.bark_single:
 			slot_off = float(idx) * (lane.size.y + 6.0 * s) * -1.0
 			idx += 1
-		_bark(ci, hub, b, Rect2(lane.position.x, lane.position.y + slot_off, lane.size.x, lane.size.y), s, hub.model(b.slot).left_side, b.face and UiFaces.embedded(lay, b.slot), o)
+		_bark(ci, hub, b, Rect2(lane.position.x, lane.position.y + slot_off, lane.size.x, lane.size.y), s, hub.model(col).left_side, b.face and UiFaces.embedded(lay, b.slot), o)
 
 
 ## Text that leans: an italic stand-in (the web build has one font), drawn with a shear about the baseline.
