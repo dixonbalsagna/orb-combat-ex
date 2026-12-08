@@ -9,13 +9,13 @@ Tools, 2026-12-03 (A2 job 3); the fresh read on d493a7f1 of 2026-12-06 is the se
 | G4 | red |
 | Pass line (Legal, RL-318) | primary at most 2.5; the 15%-lower count and the two-second memory at most 3 each; no red |
 | What G4 needs | for a candidate with Reduce flashing **locked** (the friends' package is): the release reading of its **42 reduced clips**, plus the release rule's extra seeds, second captures and sensitive re-captures, plus the pattern read (RL-328). An unlocked build needs both modes |
-| Read | **on d493a7f1 (2026-12-06, all 42): 24 pass, 14 fail, 4 over the gate** (see "Fresh read on d493a7f1" below). The older read, on 913f3587 and 84f2563a: 15 pass, 27 over (67 stretches); its tables further down are history |
+| Read | **on 86d0af0cb (2026-12-08, all 42): 15 pass, 24 fail, 3 over the gate** ([runs/86d0af0c](runs/86d0af0c/README.md), the current table). Before it, d493a7f1: 24 pass, 14 fail, 4 over (the section below). The older read, on 913f3587 and 84f2563a: 15 pass, 27 over (67 stretches); its tables further down are history |
 | Of the 27 | 6 are over only by a primary of 3 (ai-7, clash, plumeice, plumevolc, both blastdummy): one change in a second too many |
 | Normal mode | not needed for a locked candidate (RL-358) |
 
 No fix aimed at these counts has landed since the baseline (e8a6cd2c, on 81c44e52). Clips that moved did so because later golden windows made them different fights.
 
-## Fresh read on d493a7f1 (2026-12-06): the table that supersedes the ones below
+## Fresh read on d493a7f1 (2026-12-06), superseded on 2026-12-08 by runs/86d0af0c
 
 All 42 clips, full length, Reduce flashing on, the nightly's page words, both sizes (960x540 and 1024x768) at four readings a clip, the worst counted; one capture at a time, below normal priority, on this PC's graphics card. **Staged AI clips:** run-pixels reads an AI-seed clip once, at 960x540 full size, when that primary is under 2.5, and adds the rest of the four only from 2.5 (Legal, 2026-10-30; `--all-readings` turns it off). Ten passing clips were read that way, once: ai-RIVAL-15, ai-PROTAGONIST-8, ai-RIVAL-100, ai-39, ai-4, ai-106, ai-PROTAGONIST-100, ai-PROTAGONIST-98, ai-RIVAL-29, ai-RIVAL-88 (primary 1.5 to 2, area-15% up to 2.5). The other 32 have all four readings. d493a7f1 is window 6's main (the game files are the same on main since). Counts are primary / 15% lower / 2 s memory. Ticks are 60 a second.
 

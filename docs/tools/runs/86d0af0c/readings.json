@@ -1,0 +1,1142 @@
+{
+ "commit": "86d0af0cb",
+ "date": "2026-12-08",
+ "comparedWith": {
+  "commit": "d493a7f1",
+  "recordedIn": "6e88d660"
+ },
+ "mode": "reduced",
+ "counts": {
+  "before": {
+   "PASS": 24,
+   "FAIL": 14,
+   "OVER GATE": 4
+  },
+  "after": {
+   "PASS": 15,
+   "FAIL": 24,
+   "OVER GATE": 3
+  }
+ },
+ "clips": [
+  {
+   "id": "clash-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 4,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "overLineAfter": [
+    "627-681 (primary 3, 15% 4)",
+    "792-846 (primary 3.5, 15% 3.5)"
+   ]
+  },
+  {
+   "id": "rushcity-reduced",
+   "scene": "moved",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2,
+    "memory2s": 1,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 4,
+    "area15": 5,
+    "memory2s": 4,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "overLineAfter": [
+    "186-236 (primary 4, 15% 4, 2 s 4)",
+    "420-502 (15% 3.5)",
+    "1288-1351 (primary 4, 15% 5)"
+   ]
+  },
+  {
+   "id": "transform-reduced",
+   "scene": "same",
+   "fightFirstDiffersAtTick": 696,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 5,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 3.5,
+    "memory2s": 3.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "overLineAfter": [
+    "256-307 (primary 3)",
+    "1240-1297 (15% 3.5, primary 3.5, 2 s 3.5)"
+   ]
+  },
+  {
+   "id": "collapse-reduced",
+   "scene": "moved",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 4,
+    "memory2s": 4,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 3.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "overLineAfter": [
+    "333-396 (15% 3.5, primary 3)"
+   ]
+  },
+  {
+   "id": "ring-PROTAGONIST-RIVAL-RIVAL-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 3.5,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 4.5,
+    "area15": 4.5,
+    "memory2s": 4.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "2788-2866 (primary 4.5, 15% 4.5, 2 s 4.5)",
+    "3152-3211 (primary 3)"
+   ]
+  },
+  {
+   "id": "ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 3,
+    "memory2s": 2.5,
+    "red": 0.5,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 2.5,
+    "area15": 3.5,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "2728-2793 (15% 3.5)"
+   ]
+  },
+  {
+   "id": "signaturedummy-RIVAL-REFERENCE-reduced",
+   "scene": "moved",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 4,
+    "memory2s": 3.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 5400
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 4,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 5400
+   },
+   "overLineAfter": [
+    "1322-1378 (15% 3.5)",
+    "3394-3443 (15% 4, primary 3)"
+   ]
+  },
+  {
+   "id": "blastdummy-PROTAGONIST-REFERENCE-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 3,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1800
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 4,
+    "memory2s": 1.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1800
+   },
+   "overLineAfter": [
+    "1207-1249 (primary 3, 15% 4)"
+   ]
+  },
+  {
+   "id": "blastdummy-RIVAL-REFERENCE-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1800
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 3,
+    "memory2s": 3.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1800
+   },
+   "overLineAfter": [
+    "97-192 (primary 3, 2 s 3.5)",
+    "1021-1048 (primary 3)"
+   ]
+  },
+  {
+   "id": "plumeice-reduced",
+   "scene": "same",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "OVER GATE",
+    "primary": 3,
+    "area15": 3,
+    "memory2s": 1.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 2.5,
+    "area15": 3.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "overLineAfter": [
+    "201-258 (15% 3.5)",
+    "633-685 (15% 3.5)"
+   ]
+  },
+  {
+   "id": "ai-4-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 1.5,
+    "area15": 2.5,
+    "memory2s": 1,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 4.5,
+    "area15": 5,
+    "memory2s": 5.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "1757-1921 (primary 4.5, 15% 5, 2 s 5.5)"
+   ]
+  },
+  {
+   "id": "ai-39-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 1.5,
+    "area15": 2,
+    "memory2s": 1.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 5.5,
+    "area15": 5,
+    "memory2s": 5.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "3216-3262 (primary 5.5, 2 s 5.5, 15% 5)"
+   ]
+  },
+  {
+   "id": "ai-104-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 5,
+    "area15": 5,
+    "memory2s": 4,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "723-819 (primary 3, 15% 3.5)",
+    "3180-3425 (15% 5, primary 5, 2 s 4)"
+   ]
+  },
+  {
+   "id": "ai-106-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 4,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "3033-3065 (primary 3, 15% 4)",
+    "3334-3399 (primary 3)"
+   ]
+  },
+  {
+   "id": "ai-PROTAGONIST-REFERENCE-98-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 4,
+    "area15": 4.5,
+    "memory2s": 4.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "1437-1512 (15% 4.5, 2 s 4.5, primary 4)"
+   ]
+  },
+  {
+   "id": "ai-PROTAGONIST-REFERENCE-100-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2,
+    "memory2s": 1.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 5.5,
+    "area15": 6.5,
+    "memory2s": 5.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "1631-1705 (15% 4, 2 s 4, primary 4)",
+    "2568-2613 (primary 5.5, 15% 6.5, 2 s 5.5)",
+    "2755-2798 (primary 3)"
+   ]
+  },
+  {
+   "id": "ai-PROTAGONIST-REFERENCE-8-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 4,
+    "area15": 4,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "497-552 (15% 4, primary 4)"
+   ]
+  },
+  {
+   "id": "ai-PROTAGONIST-REFERENCE-13-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 3.5,
+    "memory2s": 4.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 2.5,
+    "area15": 4,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "2371-2419 (15% 4)"
+   ]
+  },
+  {
+   "id": "ai-RIVAL-REFERENCE-15-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 5,
+    "area15": 5,
+    "memory2s": 5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "2564-2691 (15% 5, primary 5, 2 s 5)"
+   ]
+  },
+  {
+   "id": "ai-RIVAL-REFERENCE-29-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 1.5,
+    "area15": 1.5,
+    "memory2s": 1.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 4,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "1640-1659 (15% 4, primary 3)",
+    "3269-3324 (15% 3.5)"
+   ]
+  },
+  {
+   "id": "ai-RIVAL-REFERENCE-107-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 4,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 2.5,
+    "area15": 3.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "1521-1578 (15% 3.5)"
+   ]
+  },
+  {
+   "id": "ai-RIVAL-REFERENCE-88-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 1.5,
+    "area15": 2.5,
+    "memory2s": 1.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 3.5,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "1032-1091 (primary 3)",
+    "2406-2492 (15% 3.5, primary 3)"
+   ]
+  },
+  {
+   "id": "ai-RIVAL-REFERENCE-100-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2,
+    "memory2s": 1.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 3.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "3361-3403 (2 s 3.5)"
+   ]
+  },
+  {
+   "id": "clash-night-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 2.5,
+    "area15": 3.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 4,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "overLineAfter": [
+    "627-681 (primary 3, 15% 4)",
+    "792-846 (primary 3.5, 15% 3.5)"
+   ]
+  },
+  {
+   "id": "signaturecity-reduced",
+   "scene": "moved",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "OVER GATE",
+    "primary": 3,
+    "area15": 3,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "overLineAfter": [
+    "1364-1394 (primary 3)"
+   ]
+  },
+  {
+   "id": "signaturedummy-PROTAGONIST-REFERENCE-reduced",
+   "scene": "moved",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 4,
+    "memory2s": 3.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 5400
+   },
+   "after": {
+    "verdict": "OVER GATE",
+    "primary": 3,
+    "area15": 3,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 5400
+   },
+   "overLineAfter": [
+    "3403-3442 (primary 3)"
+   ]
+  },
+  {
+   "id": "ai-PROTAGONIST-REFERENCE-4-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 4,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "OVER GATE",
+    "primary": 3,
+    "area15": 3,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": [
+    "742-801 (primary 3)"
+   ]
+  },
+  {
+   "id": "mash-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 1.5,
+    "area15": 1.5,
+    "memory2s": 0.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1800
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 1.5,
+    "area15": 1.5,
+    "memory2s": 1,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1800
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "mashcity-reduced",
+   "scene": "moved",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 1,
+    "area15": 1,
+    "memory2s": 0.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1800
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 1.5,
+    "area15": 1.5,
+    "memory2s": 0.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1800
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "signature-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 1,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 1.5,
+    "area15": 2.5,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "mashdummy-PROTAGONIST-REFERENCE-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2,
+    "memory2s": 1,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "mashdummy-RIVAL-REFERENCE-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 3,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "launchai-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 1,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "clashcity-reduced",
+   "scene": "moved",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "PASS",
+    "primary": 1,
+    "area15": 2,
+    "memory2s": 0.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 1.5,
+    "area15": 1.5,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "plumedesert-reduced",
+   "scene": "same",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "OVER GATE",
+    "primary": 3,
+    "area15": 3,
+    "memory2s": 1.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "plumevolc-reduced",
+   "scene": "same",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "OVER GATE",
+    "primary": 3,
+    "area15": 3,
+    "memory2s": 1.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "ai-7-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 4.5,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": true,
+    "ticks": 3600
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "ai-9-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 4.5,
+    "area15": 4.5,
+    "memory2s": 3.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 1.5,
+    "area15": 1.5,
+    "memory2s": 1,
+    "red": 0,
+    "readOnce": true,
+    "ticks": 3600
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "ai-43-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 4.5,
+    "area15": 4.5,
+    "memory2s": 4,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": true,
+    "ticks": 3600
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "ai-PROTAGONIST-REFERENCE-74-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 5.5,
+    "area15": 5.5,
+    "memory2s": 5.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "ai-PROTAGONIST-REFERENCE-49-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "OVER GATE",
+    "primary": 3,
+    "area15": 2.5,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2.5,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": true,
+    "ticks": 3600
+   },
+   "overLineAfter": []
+  },
+  {
+   "id": "ai-RIVAL-REFERENCE-36-reduced",
+   "scene": "higher",
+   "fightFirstDiffersAtTick": 0,
+   "viewFirstDiffersAtTick": 0,
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 4.5,
+    "memory2s": 3.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 3,
+    "memory2s": 1.5,
+    "red": 0,
+    "readOnce": true,
+    "ticks": 3600
+   },
+   "overLineAfter": []
+  }
+ ]
+}
