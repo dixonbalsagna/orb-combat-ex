@@ -3058,7 +3058,7 @@ static func _giveStep(S: SimState, ex, g) -> void:
 		var k: float = 1.0
 		for _i in range(8):
 			nx = SimWrap.wrap(f.x + ux * step * k)
-			ny = DirWater.held(S, f, maxf(SimFighter.floorFor(S, f, nx, _gz()), f.y + uy * step * k), _gz())
+			ny = DirWater.held(S, f, maxf(SimFighter.floorFor(S, f, nx, _gz()), f.y + uy * step * k), _gz(), nx)
 			d1 = SimDetMath.hypot(SimWrap.sdx(o.x, nx), ny - o.y)
 			if want == 0.0:
 				# Where his stick points: the ground turns the step along itself, and it is no longer than a step.
@@ -3083,7 +3083,7 @@ static func _giveStep(S: SimState, ex, g) -> void:
 			if d1 <= 0.001:
 				continue
 			nx = SimWrap.wrap(o.x + SimWrap.sdx(o.x, nx) / d1 * lim)
-			ny = DirWater.held(S, f, maxf(SimFighter.floorFor(S, f, nx, _gz()), o.y + (ny - o.y) / d1 * lim), _gz())
+			ny = DirWater.held(S, f, maxf(SimFighter.floorFor(S, f, nx, _gz()), o.y + (ny - o.y) / d1 * lim), _gz(), nx)
 		if _walled(S, nx, ny) and not _walled(S, f.x, f.y):
 			# A building's face: he goes up it by the same step (flight goes over anything, and nobody is cornered).
 			nx = f.x
@@ -3146,7 +3146,7 @@ static func _stepIn(S: SimState, ex, f, o, ticks: int) -> void:
 	var went: float = 0.0
 	for _k in range(6):
 		nx = SimWrap.wrap(f.x + gx / gl * step)
-		ny = DirWater.held(S, f, maxf(SimFighter.floorFor(S, f, nx, _gz()), f.y + gy / gl * step), _gz())
+		ny = DirWater.held(S, f, maxf(SimFighter.floorFor(S, f, nx, _gz()), f.y + gy / gl * step), _gz(), nx)
 		went = SimDetMath.hypot(SimWrap.sdx(f.x, nx), ny - f.y)
 		if went <= room:
 			break
@@ -4918,7 +4918,7 @@ static func tellTick(S: SimState, ex) -> void:
 	if step <= 0.0:
 		return
 	var nx: float = SimWrap.wrap(f.x + ux / ul * step)
-	var ny: float = DirWater.held(S, f, maxf(SimFighter.floorFor(S, f, nx, _gz()), f.y + uy / ul * step), _gz())
+	var ny: float = DirWater.held(S, f, maxf(SimFighter.floorFor(S, f, nx, _gz()), f.y + uy / ul * step), _gz(), nx)
 	if _walled(S, nx, ny) and not _walled(S, f.x, f.y):
 		return
 	_s(f, TELL_MV, _g(f, TELL_MV) + int(ceil(SimDetMath.hypot(SimWrap.sdx(f.x, nx), ny - f.y) * 16.0)))

@@ -105,6 +105,10 @@ func _track(S: SimState, n: int, into: Dictionary = {}) -> Dictionary:
 			var fl1: float = WorldWater.floorAt(S, f.x, f.z)
 			var flStep: float = WorldWater.floorAt(S, SimWrap.wrap(float(p[0]) + float(p[9]) * SimConst.DT), f.z)   # where his own step put him: the core clamps him there, before the director's lines
 			var climb: float = maxf(0.0, maxf(fl1, flStep) - float(p[5]))
+			# ... or the bed's climb: a move that ends on a bed higher than where he started is the solid ground carrying him up to it, not the
+			# floor's rate (the mood window's read, 2026-12-06: a clinch's parting puts him on the bed where it moves him, and the brawl's pull
+			# then shifts him 0.3 along it, so he ends 0.1 over the bed after a 10.2 rise onto it).
+			climb = maxf(climb, WorldTerrain.groundY(S, f.x, f.z) - float(p[1]))
 			# His own flight or the pair's drift, by their velocity, plus the floor's climb under him: a drift that ends on a floor that rose
 			# under him is clamped up onto it by that much (s476, the fight row: a locked brawl pair drifting up 23.84 a tick ended on a floor
 			# 2.8 higher, a rise of 25.0, and the test read the whole of it as a 22.13 lift).
@@ -245,6 +249,68 @@ func _runMoves(riseTicks: int, show: bool) -> Dictionary:
 	return out
 
 
+## In the bed: a director line that moves a body under his floor along a rising bed leaves him on it, never inside it. The mood
+## window's read, 2026-12-06: the fight row's seed 6 had a clinch's parting (DirGrapple._apart) leave him 12.0 inside the bed at tick
+## 2913, and the core popped him out the next tick, read as a lift of 7.61. kind 0: the parting (DirGrapple._part), away from the
+## rival up the bed; kind 1: a step in (DirBrawl._stepIn), toward him up the bed. [found, moved, inside].
+func _inBed(kind: int) -> Array:
+	var S: SimState = _match()
+	_floor(true, 10)
+	var x0: float = _column(S, 64.1)
+	var at: float = NAN
+	var up: float = 0.0
+	for k in range(0, 601):
+		var x: float = SimWrap.wrap(x0 + float((k + 1) / 2) * 4.0 * (1.0 if k % 2 == 0 else -1.0))
+		if WorldWater.floorAt(S, x) < WorldTerrain.groundY(S, x) + 20.0:
+			continue
+		for u in [1.0, -1.0]:
+			var rising: bool = true
+			for j in range(1, 31):
+				var xa: float = SimWrap.wrap(x + u * float(j - 1) * 4.0)
+				var xb: float = SimWrap.wrap(x + u * float(j) * 4.0)
+				if WorldTerrain.groundY(S, xb) <= WorldTerrain.groundY(S, xa) or WorldWater.floorAt(S, xb) < WorldTerrain.groundY(S, xb) + 20.0:
+					rising = false
+					break
+			if rising:
+				at = x
+				up = u
+				break
+		if not is_nan(at):
+			break
+	if is_nan(at):
+		_floor(false)
+		SimCore.dispose(S)
+		return [false, 0.0, 0.0]
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for f in S.fighters:
+		f.ai = null
+		f.rush = null
+		f.vx = 0.0
+		f.vy = 0.0
+		f.z = 0.0
+		f.zT = 0.0
+		f.stunTicks = 0
+	A.x = at
+	A.y = WorldTerrain.groundY(S, A.x)   # on the bed, under his floor
+	D.x = SimWrap.wrap(at + (-up if kind == 0 else up) * (40.0 if kind == 0 else 110.0))   # the parting moves A away from D, up the bed; the step in, toward him
+	D.y = WorldTerrain.groundY(S, D.x)
+	var ex = DirExchange.newEx(A, D, "probe")
+	S.dirS.ex = ex
+	A.state = "locked"
+	D.state = "locked"
+	var xA: float = A.x
+	if kind == 0:
+		DirGrapple._part(S, ex, A, D, "probe", 1.0)
+	else:
+		DirBrawl._stepIn(S, ex, A, D, 2)
+	var inside: float = WorldTerrain.groundY(S, A.x, A.z) - A.y
+	var moved: float = absf(SimWrap.sdx(xA, A.x))
+	_floor(false)
+	SimCore.dispose(S)
+	return [true, moved, inside]
+
+
 ## AI matches with both bodies put back on the bed every REPOSE ticks.
 func _fight(matches: int, riseTicks: int) -> Dictionary:
 	var r: Dictionary = {"under": 0, "max": 0.0, "lift": 0.0, "at": "", "over": 0, "own": 0.0, "ownAt": "", "ticks": 0, "brawl": 0, "climb": 0.0, "climbAt": ""}
@@ -379,6 +445,9 @@ func _init() -> void:
 		if a.begins_with("--matches="):
 			matches = int(a.substr(10))
 	ok(_pickRing(), "a ring with every band of depth: planet %d, touch %d" % [planet, touch])
+	for kind in [0, 1]:
+		var ib: Array = _inBed(kind)
+		ok(bool(ib[0]) and float(ib[1]) > 0.0 and float(ib[2]) <= 1.0e-6, "in the bed: %s along a rising bed under his floor moved him %.2f and leaves him %.3f inside the bed (0 or less)%s" % ["a clinch's parting" if kind == 0 else "a step in", float(ib[1]), float(ib[2]), "" if bool(ib[0]) else " (no rising bed found)"])
 	var rate: float = LIMIT
 	var live: Array = _table(10)
 	var ctl: Array = _table(1)

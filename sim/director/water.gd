@@ -59,11 +59,13 @@ static func riseTicks() -> int:
 
 
 ## The height a director line may set f at this tick: y; but with f still below his floor, no higher than he is. The core has already brought him up by the floor's whole rate this tick (Game Design rulings 2026-10-30 row 9; the
-## director runs after the fighters), so a step or a placement adds no more to it. With the floor off, y.
-static func held(S: SimState, f, y: float, z: float = 0.0) -> float:
+## director runs after the fighters), so a step or a placement adds no more to it. Never under the ground where the line puts him (x; NAN:
+## where he stands): a step along a rising bed walks him up it, as his own step does (the mood window's read, 2026-12-06: a clinch's
+## parting left him 12.0 inside the bed and the core popped him out the next tick). With the floor off, y.
+static func held(S: SimState, f, y: float, z: float = 0.0, x: float = NAN) -> float:
 	if not WorldFill.floorOn() or f.y >= WorldWater.floorAt(S, f.x, z):
 		return y
-	return minf(y, f.y)
+	return maxf(minf(y, f.y), WorldTerrain.groundY(S, f.x if is_nan(x) else x, z))
 
 
 ## A rush's end height for f over ticks: py; but with f below his floor, no more above him than the floor's rate over those ticks, so a

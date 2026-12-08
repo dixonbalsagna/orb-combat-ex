@@ -556,7 +556,7 @@ static func _timeLead(S: SimState, ex, lead, back) -> void:
 	var c: Dictionary = cfg()
 	_end(S, lead, back)
 	_lockBoth(S, lead, back)
-	_apart(lead, back, float(c.clinch.partBh))
+	_apart(S, lead, back, float(c.clinch.partBh))
 	DirBrawl._s(back, DirBrawl.MOVE_AT, S.tick + int(c.clinch.get("timeFirstMove", 20)))
 	_cue(S, lead, back, "grapple_end", "time_lead")
 	SimEvents.feed(S, "CLINCH ENDS", "time: " + lead.name + " won the grip, and the first move is his")
@@ -610,7 +610,7 @@ static func _pushOff(S: SimState, ex, f, o) -> void:
 	var c: Dictionary = cfg()
 	_end(S, f, o)
 	_lockBoth(S, f, o)
-	_apart(f, o, float(c.clinch.pushBh))
+	_apart(S, f, o, float(c.clinch.pushBh))
 	DirBrawl._s(o, DirBrawl.MOVE_AT, S.tick + int(c.clinch.pushFirstMove))
 	_cue(S, f, o, "grapple_end", "push_off")
 	SimEvents.feed(S, f.name + " PUSHES OFF", "both apart, and the first move is his")
@@ -621,7 +621,7 @@ static func _pushOff(S: SimState, ex, f, o) -> void:
 static func _part(S: SimState, ex, f, o, why: String, bh: float) -> void:
 	_end(S, f, o)
 	_lockBoth(S, f, o)
-	_apart(f, o, bh)
+	_apart(S, f, o, bh)
 	_cue(S, f, o, "grapple_end", why)
 	SimEvents.feed(S, "CLINCH ENDS", why + ": both part")
 
@@ -632,12 +632,21 @@ static func _lockBoth(S: SimState, f, o) -> void:
 
 
 ## The two are set bh body heights past striking distance along the line, each moving half.
-static func _apart(f, o, bh: float) -> void:
+static func _apart(S: SimState, f, o, bh: float) -> void:
 	var d: float = SimWrap.sdx(f.x, o.x)
 	var side: float = 1.0 if d >= 0.0 else -1.0
 	var more: float = maxf(0.0, float(DirData.contact().offset) + bh * DirInterrupt.BH - absf(d)) * 0.5
-	f.x = SimWrap.wrap(f.x - side * more)
-	o.x = SimWrap.wrap(o.x + side * more)
+	_slide(S, f, SimWrap.wrap(f.x - side * more))
+	_slide(S, o, SimWrap.wrap(o.x + side * more))
+
+
+## A grapple's sideways move to x: onto the ground there if it is higher (his own step would walk him up it), and under the floor of a
+## lake or the sea held at his height but never inside the bed (DirWater.held). The mood window's read, 2026-12-06: a clinch's parting
+## left him 12.0 inside the bed and the core popped him out the next tick.
+static func _slide(S: SimState, f, x: float) -> void:
+	var z: float = DirBrawl._gz()
+	f.y = DirWater.held(S, f, maxf(SimFighter.floorFor(S, f, x, z), f.y), z, x)
+	f.x = x
 
 
 ## Nothing of a catch or a clinch is left on either, and both lines are free.
