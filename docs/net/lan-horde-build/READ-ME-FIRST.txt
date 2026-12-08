@@ -1,0 +1,26 @@
+Orb Combat EX: Pile-On for two, one of you on each PC
+
+What this is: Pile-On, the two of you together against waves of weaker fighters, one of you on each PC. This game opens a network link between the two PCs, over your home network only. It's a private test and it has rough edges.
+
+WHO PLAYS: Only Orb and Orb 2 play and watch, one on each PC, with nobody else in either room. This build has a flashing-effects warning; each of you reads it first. Don't copy, record, share or post this folder, the screens or the main PC's address.
+
+BEFORE YOU START
+1. Copy this whole folder to both PCs (your own USB stick or home share is fine). Both PCs need this same copy.
+2. Both PCs on the same home network: no guest or shared Wi-Fi, no ZeroTier or other member network, no port forwarding, no tunnel. On both PCs, Windows must call that network Private: Settings, Network and internet, your network, then Private.
+
+PLAYING
+3. Start the game on both PCs. Each of you reads the flashing-effects warning on your own PC: don't click through it for the other. Either of you may stop at any moment. Flashing stays reduced in this build, and you can't turn that off.
+4. On the main PC: Play over a network, then Host a match. It shows your code.
+5. On the old PC: Play over a network, then Join a match, and pick that code.
+6. If a Windows Security Alert appears, on either PC: leave only "Private networks" ticked and click "Allow access". Don't click Cancel: that blocks the game.
+7. The run starts on both PCs. The main PC plays the first fighter and the old PC the second.
+
+IF SOMETHING GOES WRONG
+- "Couldn't start: the two PCs have different game files": copy the same folder to both PCs again.
+- The old PC doesn't find the game: check that both PCs call the network Private, and that the main PC shows its code.
+- "Out of step": close both games and tell the EP. A report is saved by itself in the folder "saved" beside the game.
+- If one PC closes or drops, the other carries on alone.
+
+AFTERWARDS
+8. On each PC where the Windows box appeared, double-click "Remove the firewall permission (afterwards)" and click Yes. That takes away what the box added. You can also do it by hand: Windows Security, Firewall and network protection, Allow an app through firewall, Change settings, then remove this game.
+9. Your reports and saved matches are in the folder "saved" beside the game on each PC. Bring that folder from both PCs if the EP asks.

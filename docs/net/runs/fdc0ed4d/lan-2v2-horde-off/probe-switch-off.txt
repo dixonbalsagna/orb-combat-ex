@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+switch: SimHorde.enabled() false
+ok    NetLan: the 1v1 names no horde (the switch decides); both two-fight setups name "horde": false
+ok    NetLan.SETUP: a 1v1 (hordeOn false, 2 bodies, one fight), 300 ticks stepped, tick 300
+ok    NetLan.SETUP2: two fights, no horde (hordeOn false, 2 bodies, 2 fights), 300 ticks stepped, tick 300
+ok    NetLan.SETUP2X: two fights, no horde (hordeOn false, 2 bodies, 2 fights), 300 ticks stepped, tick 300
+before the patch, NetLan.SETUP2 with no "horde": hordeOn false, 2 bodies, 2 fights
+ok    with the switch off: SETUP2 with or without the key is the same two fights
+2V2 HORDE PROBE: 5 check(s), 0 failed
+exit 0

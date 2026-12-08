@@ -1,0 +1,61 @@
+extends SceneTree
+## Probe (scratch only): Netcode's lan-2v2-horde-off. NetLan's setups as the sim builds them, read from the match: the 1v1 (SETUP) and the two
+## two-fight setups (SETUP2, SETUP2X), each stepped 300 ticks; then SETUP2 without its "horde" key (as before the patch), built only.
+## (In a two-fight match S holds one fight at a time: its fighters are that fight's two.) On a tree with the horde switch on the 1v1 is a horde run and both two-fight setups are two fights; with it off all three are as main plays them.
+##   godot --headless --path <tree> --script res://zz_2v2_horde.gd
+
+var fails: int = 0
+var checks: int = 0
+
+
+func ok(c: bool, what: String) -> void:
+	checks += 1
+	if not c:
+		fails += 1
+		print("FAIL  " + what)
+	else:
+		print("ok    " + what)
+
+
+func _build(su: Dictionary, ai: Dictionary) -> SimState:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, NetLan.SEED, ai, su.duplicate(true))
+	return S
+
+
+func _read(S: SimState) -> String:
+	return "hordeOn %s, %d bodies, %s" % [S.hordeOn, S.fighters.size(), ("%d fights" % S.stage.fights.size()) if S.stage != null else "one fight"]
+
+
+func _init() -> void:
+	var sw: bool = SimHorde.enabled()
+	print("switch: SimHorde.enabled() %s" % sw)
+	ok(not NetLan.SETUP.has("horde") and NetLan.SETUP2.get("horde", null) == false and NetLan.SETUP2X.get("horde", null) == false, "NetLan: the 1v1 names no horde (the switch decides); both two-fight setups name \"horde\": false")
+	var rows := [["SETUP", NetLan.SETUP, NetLan.AI], ["SETUP2", NetLan.SETUP2, NetLan.AI2], ["SETUP2X", NetLan.SETUP2X, NetLan.AI2]]
+	for r in rows:
+		var S := _build(r[1], r[2])
+		var two: bool = r[0] != "SETUP"
+		var want: String = ("two fights, no horde" if two else ("a horde run" if sw else "a 1v1"))
+		var good: bool = (S.stage != null and S.stage.fights.size() == 2 and not S.hordeOn and S.fighters.size() == 2) if two else (S.hordeOn == sw and S.stage == null and S.fighters.size() == (5 if sw else 2))
+		var ins: Array = [null, null, null, null] if two else [null, null]
+		for t in range(300):
+			SimCore.step(S, ins)
+			if S.stage != null:
+				for f in S.stage.fights:
+					f.out.fx.clear()
+					f.out.feed.clear()
+			S.out.fx.clear()
+			S.out.feed.clear()
+		ok(good and S.tick >= 300, "NetLan.%s: %s (%s), 300 ticks stepped, tick %d" % [r[0], want, _read(S), S.tick])
+		SimCore.dispose(S)
+	var old: Dictionary = NetLan.SETUP2.duplicate(true)
+	old.erase("horde")
+	var O := _build(old, NetLan.AI2)
+	print("before the patch, NetLan.SETUP2 with no \"horde\": %s" % _read(O))
+	if sw:
+		ok(O.hordeOn and O.stage == null, "before the patch, with the switch on: SETUP2 asked for a horde run and got no two fights (the case the patch closes)")
+	else:
+		ok(not O.hordeOn and O.stage != null, "with the switch off: SETUP2 with or without the key is the same two fights")
+	SimCore.dispose(O)
+	print("2V2 HORDE PROBE: %d check(s), %d failed" % [checks, fails])
+	quit(1 if fails > 0 else 0)

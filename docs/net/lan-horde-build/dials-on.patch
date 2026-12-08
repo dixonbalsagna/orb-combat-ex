@@ -1,0 +1,11 @@
+--- a/data/biomes/dials.json
++++ b/data/biomes/dials.json
+@@ -1,7 +1,7 @@
+ {
+   "schema": "biomes.dials/1",
+   "_about": "The planet dials (Game Design ruling 2026-12-06, docs/design/rulings-2026-12-06.md; docs/world/planet-dials.md; read by sim/world/dials.gd). A setup names a step, a whole number from -2 to +2, for each of three dials: dialCities, dialClimate, dialWater. Step 0 is today's planet exactly, whatever the table says, and a setup that names no step is step 0. enabled false (the shipped value on main): every step reads as 0. The table is indexed by step + 2 (the five steps from -2 to +2: Sparse, Fewer, Normal, More, Crowded; Cold, Cool, Normal, Warm, Hot; Dry, Less, Normal, More, Ocean). cities: a multiplier of the planet's own city and town counts (planet.json cities and towns, or the size's places), rounded, at least 1; the two between-steps are the square roots of the end multipliers so each step changes the count in the same proportion. climate: the equator's warmth, climate.json temp.eq (1.02 is step 0), halfway between the ends for the between-steps. water: the sea level, planet.json seaShift (0.15 is step 0; a larger number is more land), halfway for the between-steps. A step's value is part of the planet's data hash, so a replay and a LAN peer build the same planet and the planet's caches cannot serve one step's planet for another's.",
+-  "enabled": false,
++  "enabled": true,
+   "cities": [0.6, 0.77, 1.0, 1.22, 1.5],
+   "climate": [0.75, 0.885, 1.02, 1.135, 1.25],
+   "water": [0.3, 0.225, 0.15, 0.025, -0.1],
