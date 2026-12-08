@@ -1,0 +1,36 @@
+"""w9p_pin.py <tree>: window 9b's opening pins (the EP's brief, 2026-12-07). World's opening band (planet.json touchClear 2400, touchReach
+3100) moves where the default world's and every planet's fight starts, so the rows of chase_tap_check, beam_trial_check and grab_charge_check
+that stand at fixed places moved with it. Each check runs on the old opening, as parity's rows and window 8's probe pins do:
+WorldPin.oldOpening() (touchClear 0, which also turns the touchReach band off, and the planets made so far forgotten). Check-only, this
+process only."""
+import sys, os
+T = sys.argv[1]
+
+NOTE = ("\t# The old opening (window 9b): World's opening band (planet.json touchClear 2400, touchReach 3100) moves where the fight starts, and %s\n"
+        "\t# so this check runs on the opening it was written on, as parity's rows do (touchClear 0, the planets made so far forgotten). This process only.\n"
+        "\tWorldPin.oldOpening()\n")
+
+
+def edit(rel, pairs):
+    p = os.path.join(T, rel)
+    s = open(p, encoding="utf-8").read()
+    for a, b in pairs:
+        assert s.count(a) == 1, "%s: %d x %r" % (rel, s.count(a), a[:80])
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+
+
+edit("sim/director/tools/chase_tap_check.gd", [
+    ("func _init() -> void:\n\tDirChaseTap.setForce(1)\n",
+     "func _init() -> void:\n" + NOTE % "its\n\t# sends, chases and landings were measured at the fixed places of the old one," + "\tDirChaseTap.setForce(1)\n"),
+])
+edit("sim/director/tools/beam_trial_check.gd", [
+    ("func _init() -> void:\n\tvar triesSet: bool = false\n",
+     "func _init() -> void:\n" + NOTE % "its\n\t# beams, struggles and brawls were measured at the fixed places of the old one," + "\tvar triesSet: bool = false\n"),
+])
+edit("sim/director/tools/grab_charge_check.gd", [
+    ("func _init() -> void:\n\tfor a in OS.get_cmdline_user_args():\n\t\tif a.begins_with(\"--matches=\"):\n",
+     "func _init() -> void:\n" + NOTE % "its\n\t# reaches, charges, grapples and the computer's holds were measured at the fixed places of the old one," +
+     "\tfor a in OS.get_cmdline_user_args():\n\t\tif a.begins_with(\"--matches=\"):\n"),
+])
+print("w9p_pin ok")

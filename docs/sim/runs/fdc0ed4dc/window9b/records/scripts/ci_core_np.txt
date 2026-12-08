@@ -1,0 +1,39 @@
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/load_split.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/load_split.gd -- --negative-control
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/places_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/two_states_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/two_states_check.gd -- --negative-control
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/kick_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/well_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/brink_act_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/replay_xproc_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/replay_xproc_check.gd -- --negative-control
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fork_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fork_check.gd -- --negative-control
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/memo_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/memo_check.gd -- --negative-control
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/power_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/power_check.gd -- --negative-control
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/rec_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/rec_check.gd -- --negative-control
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd -- --negative-control
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd -- --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd -- --negative-control-ceil
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/launch_tier_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/launch_tier_check.gd -- --negative-control
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/flee_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/box_turn_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/box_turn_check.gd -- --negative-control
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/beam_segments_check.gd -- --ci
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd -- --negative-control
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/frame_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/frame_check.gd -- --negative-control
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_end_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_end_check.gd -- --negative-control
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/size_host_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/ballistic_check.gd

@@ -1,0 +1,129 @@
+extends SceneTree
+## Scratch probe (Controls, window 9b): the pair as a match opens, and what each first attack press does.
+## Both slots human and idle but for the one press, so nothing else starts anything.
+##   --script res://opening_press_probe.gd -- [--seeds=40] [--wait=80] [--size=small] [--quick] [--pin] [--list]
+
+const WATCH: int = 600
+const PRESSES: Array = [["X tap", "KeyF", 2], ["X hold", "KeyF", 40], ["Y tap", "KeyG", 2], ["Y hold", "KeyG", 60], ["B tap", "KeyR", 2]]
+
+var seeds: int = 40
+var wait: int = 80
+var size: String = ""
+var quick: bool = false
+var list: bool = false
+var intro: bool = false
+var cpu: bool = false
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seeds="):
+			seeds = int(a.substr(8))
+		elif a.begins_with("--wait="):
+			wait = int(a.substr(7))
+		elif a.begins_with("--size="):
+			size = a.substr(7)
+		elif a == "--quick":
+			quick = true
+		elif a == "--cpu":
+			cpu = true
+		elif a == "--intro":
+			intro = true
+		elif a == "--list":
+			list = true
+		elif a == "--pin":
+			WorldPin.oldOpening()
+	SimInputData.load_and_apply()
+	SimInputData.pin_switches_off()
+	var tally: Dictionary = {}
+	var dists: Array = []
+	var bands: Dictionary = {}
+	for k in range(seeds):
+		var sd: int = k + 1
+		for p in PRESSES:
+			var r: Dictionary = _case(sd, p)
+			var key: String = "%s | %s | %s" % [p[0], r.band, r.what]
+			tally[key] = int(tally.get(key, 0)) + 1
+			if p[0] == "X tap":
+				dists.append(r.bh)
+				bands[r.band] = int(bands.get(r.band, 0)) + 1
+				if list:
+					print("seed %2d  %6.1f bh (dx %6.0f dy %6.0f)  %s" % [sd, r.bh, r.dx, r.dy, r.band])
+			if list:
+				print("   seed %2d %-7s %s" % [sd, p[0], r.what])
+	dists.sort()
+	print("matches %d, quick %s, size '%s', press after %d ticks" % [seeds, quick, size, wait])
+	print("distance at the press, body heights: min %.1f median %.1f max %.1f; bands %s" % [dists[0], dists[dists.size() / 2], dists[-1], str(bands)])
+	var keys: Array = tally.keys()
+	keys.sort()
+	for key in keys:
+		print("  %3d  %s" % [tally[key], key])
+	print("probe done")
+	quit(0)
+
+
+func _case(sd: int, p: Array) -> Dictionary:
+	var hub := SimInputHub.new()
+	hub.set_humans(true, true)
+	var su: Dictionary = hub.setup()
+	if quick:
+		su.merge(WorldDefault.part(sd, false))
+	if size != "":
+		su["planetSize"] = size
+	if intro:
+		su["intro"] = {"play": true}
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, sd, {"p1": false, "p2": cpu}, su)
+	var f = S.fighters[0]
+	var o = S.fighters[1]
+	for i in range(wait):
+		_step(S, hub)
+	var d: float = DirBands.dist(f, o)
+	var out: Dictionary = {"bh": d / DirBands.BH, "dx": absf(SimWrap.sdx(f.x, o.x)), "dy": o.y - f.y, "band": ["close", "mid", "far"][DirBands.band(f, o)]}
+	var got: Array = []
+	var first: Dictionary = {}
+	hub.key(p[1], true)
+	for t in range(WATCH):
+		if t == int(p[2]):
+			hub.key(p[1], false)
+		_step(S, hub)
+		var ex = S.dirS.ex
+		if ex != null and ex.A == f and not first.has("exchange"):
+			first["exchange"] = t
+			got.append("exchange %s t%d" % [ex.kind, _round(t)])
+		if DirBands.pending(f) and not first.has("approach"):
+			first["approach"] = t
+			got.append("approach t%d" % _round(t))
+		if DirBands.taunting(f) and not first.has("taunt"):
+			first["taunt"] = t
+			got.append("taunt t%d" % _round(t))
+		for e in S.out.fx:
+			if e.type == "cue" and int(e.actor) == 0 and (e.kind == "press_refused" or e.kind == "stick_refused") and not first.has("refused"):
+				first["refused"] = t
+				got.append("refused %s t%d" % [e.source, _round(t)])
+			elif e.type == "cue" and int(e.actor) == 0 and String(e.kind) != "" and not first.has(e.kind):
+				first[e.kind] = t
+				if list:
+					got.append("[%s t%d]" % [e.kind, t])
+			elif e.type == "beam" and not first.has("beam"):
+				first["beam"] = t
+				got.append("beam t%d" % _round(t))
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if first.has("exchange"):
+			break
+	hub.key(p[1], false)
+	out["what"] = ", ".join(PackedStringArray(got)) if not got.is_empty() else "NOTHING"
+	return out
+
+
+## Ticks to the nearest ten when tallying, so like outcomes group.
+func _round(t: int) -> int:
+	return t if list else (t / 20) * 20
+
+
+func _step(S: SimState, hub: SimInputHub) -> void:
+	hub.set_humans(S.fighters[0].ai == null, S.fighters[1].ai == null)
+	var inputs: Array = [hub.intent(0), hub.intent(1)]
+	if SimCore.step(S, inputs):
+		hub.consumed()

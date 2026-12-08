@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    planet 7 sea: 0 of 373 ocean columns above the sea after 14 blows (highest 0.00; 0 before any)
+  ok    planet 7 depth: 0 stored sea depths do not end at the sea's level
+  ok    planet 7 wet: 370 ocean columns hold a depth
+  ok    planet 7 land: the trench from the sea wetted 11 land columns that were dry
+  ok    planet 12 sea: 0 of 488 ocean columns above the sea after 6 blows (highest 0.00; 0 before any)
+  ok    planet 12 depth: 0 stored sea depths do not end at the sea's level
+  ok    planet 12 wet: 234 ocean columns hold a depth
+  ok    planet 12 land: the trench from the sea wetted 12 land columns that were dry
+  ok    planet 3 sea: 0 of 291 ocean columns above the sea after 10 blows (highest 0.00; 0 before any)
+  ok    planet 3 depth: 0 stored sea depths do not end at the sea's level
+  ok    planet 3 wet: 289 ocean columns hold a depth
+  ok    planet 3 land: the trench from the sea wetted 10 land columns that were dry
+  ok    planet 13 sea: 0 of 423 ocean columns above the sea after 14 blows (highest 0.00; 0 before any)
+  ok    planet 13 depth: 0 stored sea depths do not end at the sea's level
+  ok    planet 13 wet: 422 ocean columns hold a depth
+  ok    planet 13 land: the trench from the sea wetted 12 land columns that were dry
+  ok    planet 17 sea: 0 of 686 ocean columns above the sea after 14 blows (highest 0.00; 0 before any)
+  ok    planet 17 depth: 0 stored sea depths do not end at the sea's level
+  ok    planet 17 wet: 453 ocean columns hold a depth
+  ok    planet 17 land: the trench from the sea wetted 26 land columns that were dry
+SEALEVEL: 0 check(s) failed
+WARNING: 19 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/sea_level_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/sea_level_check.gd: the verdict line reports no failures

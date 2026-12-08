@@ -1,0 +1,78 @@
+"""gb018_edit.py <tree> [fix|rows|note|all]: GB-018 (QA's window 8 read, qa/known-bugs.md): a Y flight strike paid 15 ki and was stopped on its
+first tick by a stun, with no refund (zip.gd _tell refunded only a brawl taking him). Encounter's call: a flight strike stopped before it has a
+tick of its own gets its price back, whatever stopped it (a brawl, a stun, an exchange, not being free); only the match's end doesn't. rows:
+flight_strike_check, a Y strike stunned on its start tick (its ki back) and a tick later (its price kept). note: ai.json Medium paceMatch's _note,
+the length clause reworded to what the reads show (the EP, 2026-12-07)."""
+import sys, os
+T = sys.argv[1]
+WHAT = sys.argv[2] if len(sys.argv) > 2 else "all"
+
+
+def edit(rel, pairs):
+    p = os.path.join(T, rel)
+    s = open(p, encoding="utf-8").read()
+    for a, b in pairs:
+        assert s.count(a) == 1, "%s: %d x %r" % (rel, s.count(a), a[:80])
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="\n").write(s)
+
+
+if WHAT in ("fix", "all"):
+    edit("sim/director/zip.gd", [
+        ("\t\tif fsOn() and DirBrawl.exOf(S) != null and _g(f, LEFT) == _g(f, LEN):\n"
+         "\t\t\t_refundStart(S, f)   # a brawl took him before his strike had a tick of its own\n",
+         "\t\tif fsOn() and S.game.ko == null and _g(f, LEFT) == _g(f, LEN):\n"
+         "\t\t\t# stopped before his strike had a tick of its own: its price back, whatever stopped it (GB-018: a stun on its start tick kept\n"
+         "\t\t\t# the 15 ki); only the match's end doesn't refund\n"
+         "\t\t\t_refundStart(S, f, \"a brawl took him\" if DirBrawl.exOf(S) != null else (\"a stun stopped him\" if f.stunTicks > 0 else (\"an exchange took him\" if S.dirS.ex != null else \"he wasn't free\")))\n"),
+        ("static func _refundStart(S: SimState, f) -> void:\n",
+         "static func _refundStart(S: SimState, f, why: String = \"a brawl took him\") -> void:\n"),
+        ("\tSimEvents.feed(S, f.name + \" ZIP REFUNDED\", SimMathx.fixed(back, 1) + \" ki back: a brawl took him before his flight strike had a tick of its own\")\n",
+         "\tSimEvents.feed(S, f.name + \" ZIP REFUNDED\", SimMathx.fixed(back, 1) + \" ki back: \" + why + \" before his flight strike had a tick of its own\")\n"),
+    ])
+    print("gb018 fix ok")
+
+if WHAT in ("rows", "all"):
+    edit("sim/director/tools/flight_strike_check.gd", [
+        ("## A chain of zips on X: a press kept in the last ticks starts each next link.\n",
+         "## GB-018 (QA's window 8 read, 2026-12-07): a flight strike stopped by a stun. late 0: the stun lands on its start tick, so it never has a\n"
+         "## tick of its own: stopped, its ki back. late 1: a tick later, inside its tell: stopped, its price kept. Y, as in QA's case.\n"
+         "## [its price, ki at the stun, ki after the stop, the end].\n"
+         "func _stunRun(late: int) -> Array:\n"
+         "\tvar S := _pair(6.0)\n"
+         "\tvar A = S.fighters[0]\n"
+         "\tA.ki = 60.0\n"
+         "\tvar k0: float = A.ki\n"
+         "\tcues.clear()\n"
+         "\t_step(S, _press(\"y\"), null)\n"
+         "\tif _find(STARTS).is_empty():\n"
+         "\t\tSimCore.dispose(S)\n"
+         "\t\treturn [0.0, -1.0, -1.0, \"no strike\"]\n"
+         "\tvar paid: float = k0 - A.ki\n"
+         "\tfor _k in range(late):\n"
+         "\t\t_step(S, _held(), null)\n"
+         "\tA.stunTicks = 48   # (QA's case: 48 ticks of stun)\n"
+         "\tvar kStop: float = A.ki\n"
+         "\tvar end: String = _run(S, 3)\n"
+         "\tvar kAfter: float = A.ki\n"
+         "\tSimCore.dispose(S)\n"
+         "\treturn [paid, kStop, kAfter, end]\n"
+         "\n\n"
+         "func _stun() -> void:\n"
+         "\tvar a: Array = _stunRun(0)\n"
+         "\tvar b: Array = _stunRun(1)\n"
+         "\tprint(\"      a Y strike stunned on its start tick: price %.2f, ki %.2f -> %.2f, %s; a tick later: price %.2f, ki %.2f -> %.2f, %s\" % [float(a[0]), float(a[1]), float(a[2]), String(a[3]), float(b[0]), float(b[1]), float(b[2]), String(b[3])])\n"
+         "\t_expect(String(a[3]) == \"stopped\" and float(a[0]) > 1.0 and absf((float(a[2]) - float(a[1])) - float(a[0])) < 0.5, \"GB-018: a flight strike stopped by a stun on its start tick gets its %.1f ki back\" % float(a[0]))\n"
+         "\t_expect(String(b[3]) == \"stopped\" and float(b[0]) > 1.0 and float(b[2]) - float(b[1]) < 0.5, \"... one stunned a tick later, inside its tell, keeps its price as before\")\n"
+         "\n\n"
+         "## A chain of zips on X: a press kept in the last ticks starts each next link.\n"),
+        ("\t_chainBrawl()\n", "\t_chainBrawl()\n\t_stun()\n"),
+    ])
+    print("gb018 rows ok")
+
+if WHAT in ("note", "all"):
+    edit("data/director/ai.json", [
+        ("brawl blows a minute 319 to 252, and Medium computer-only length median 334 to 365 s on 30 seeds; match_end_check and floorlift_check pass.",
+         "brawl blows a minute 319 to 252. Its effect on Medium's computer-only length is small, and neither read settles its sign: Encounter's, 30 matches a side on window 7's ground, means 340 to 359 s (+19, about +-24); QA's window 8 read, the old pace put back, +21 +- 19 s the other way (docs/qa/readings/w8-read-2026-12-07.md). match_end_check and floorlift_check pass."),
+    ])
+    print("gb018 note ok")

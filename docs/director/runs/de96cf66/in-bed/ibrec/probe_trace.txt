@@ -1,0 +1,225 @@
+probe6.txt:ZZ t2911 after control PROTAGONIST PROTAGONIST y 2051.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2911 after control PROTAGONIST RIVAL y 2040.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2911 after control RIVAL PROTAGONIST y 2051.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2911 after control RIVAL RIVAL y 2040.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2911 before steps     PROTAGONIST y 2051.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2911 before steps     RIVAL y 2040.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2911 after step PROTAGONIST PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2911 after step PROTAGONIST RIVAL y 2040.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2911 after step RIVAL PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2911 after step RIVAL RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2911 after dirUpdate  PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2911 after dirUpdate  RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2911 after water      PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2911 after water      RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2912 after control RIVAL PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2912 after control RIVAL RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2912 after control PROTAGONIST PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2912 after control PROTAGONIST RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2912 before steps     PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2912 before steps     RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2912 after step PROTAGONIST PROTAGONIST y 2066.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2912 after step PROTAGONIST RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2912 after step RIVAL PROTAGONIST y 2066.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2912 after step RIVAL RIVAL y 2055.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2912 after dirUpdate  PROTAGONIST y 2066.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2912 after dirUpdate  RIVAL y 2055.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2912 after water      PROTAGONIST y 2066.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2912 after water      RIVAL y 2055.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2913 after control RIVAL PROTAGONIST y 1961.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2913 after control RIVAL RIVAL y 1950.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2913 after control PROTAGONIST PROTAGONIST y 1961.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2913 after control PROTAGONIST RIVAL y 1950.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2913 before steps     PROTAGONIST y 1961.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2913 before steps     RIVAL y 1950.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZF t2913 y0 1961.7400 x0 48784.0000 z0 0.0000 | x 48784.0000 z 0.0000 | fl(x,z) 2195.6052 fl(x0,z0) 2195.6052 fl(x,z0) 2195.6052 fl(x0,z) 2195.6052 | riseMax 7.5000 | y now 1969.2400 depthOn false
+probe6.txt:ZZ t2913 after step PROTAGONIST PROTAGONIST y 1969.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2913 after step PROTAGONIST RIVAL y 1950.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZZ t2913 after step RIVAL PROTAGONIST y 1969.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe6.txt:ZZ t2913 after step RIVAL RIVAL y 1957.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe6.txt:ZQ t2913 before DirBrawl.tick   PROTAGONIST x 48784.0000 y 1969.2400 ground 1961.7400
+probe6.txt:ZQ t2913 before DirBrawl.tick   RIVAL x 48834.0000 y 1957.6506 ground 1950.1506
+probe6.txt:ZQ t2913 after DirGrapple.tick  PROTAGONIST x 48723.7500 y 1969.2400 ground 1981.3517
+probe6.txt:ZQ t2913 after DirGrapple.tick  RIVAL x 48894.2500 y 1957.6506 ground 1942.9500
+probe6.txt:ZQ t2913 before _floorTick PROTAGONIST PROTAGONIST x 48723.7500 y 1969.2400 ground 1981.3517
+probe6.txt:ZQ t2913 before _floorTick PROTAGONIST RIVAL x 48894.2500 y 1957.6506 ground 1942.9500
+probe6.txt:ZQ t2913 after _floorTick PROTAGONIST PROTAGONIST x 48723.7500 y 1969.2400 ground 1981.3517
+probe6.txt:ZQ t2913 after _floorTick PROTAGONIST RIVAL x 48894.2500 y 1957.6506 ground 1942.9500
+probe6.txt:ZQ t2913 before _floorTick RIVAL PROTAGONIST x 48723.7500 y 1969.2400 ground 1981.3517
+probe6.txt:ZQ t2913 before _floorTick RIVAL RIVAL x 48894.2500 y 1957.6506 ground 1942.9500
+probe6.txt:ZQ t2913 after _floorTick RIVAL PROTAGONIST x 48723.7500 y 1969.2400 ground 1981.3517
+probe6.txt:ZQ t2913 after _floorTick RIVAL RIVAL x 48894.2500 y 1957.6506 ground 1942.9500
+probe6.txt:ZQ t2913 after _tradeTick       PROTAGONIST x 48723.7500 y 1969.2400 ground 1981.3517
+probe6.txt:ZQ t2913 after _tradeTick       RIVAL x 48894.2500 y 1957.6506 ground 1942.9500
+probe6.txt:ZQ t2913 before _move           PROTAGONIST x 48723.7500 y 1969.2400 ground 1981.3517
+probe6.txt:ZQ t2913 before _move           RIVAL x 48894.2500 y 1957.6506 ground 1942.9500
+probe6.txt:ZQ t2913 after _move            PROTAGONIST x 48723.7500 y 1969.2400 ground 1981.3517
+probe6.txt:ZQ t2913 after _move            RIVAL x 48894.2500 y 1957.6506 ground 1942.9500
+probe6.txt:ZQ t2913 after DirBrawl.tick    PROTAGONIST x 48724.0625 y 1969.2400 ground 1981.2333
+probe6.txt:ZQ t2913 after DirBrawl.tick    RIVAL x 48893.9375 y 1957.6506 ground 1942.9774
+probe6.txt:ZQ t2913 before contactTick     PROTAGONIST x 48724.0625 y 1969.2400 ground 1981.2333
+probe6.txt:ZQ t2913 before contactTick     RIVAL x 48893.9375 y 1957.6506 ground 1942.9774
+probe6.txt:ZQ t2913 after contactTick      PROTAGONIST x 48724.0625 y 1969.2400 ground 1981.2333
+probe6.txt:ZQ t2913 after contactTick      RIVAL x 48893.9375 y 1957.6506 ground 1942.9774
+probe6.txt:ZZ t2913 after dirUpdate  PROTAGONIST y 1969.2400 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe6.txt:ZZ t2913 after dirUpdate  RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2913 after water      PROTAGONIST y 1969.2400 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe6.txt:ZZ t2913 after water      RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2914 after control PROTAGONIST PROTAGONIST y 1969.2400 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe6.txt:ZZ t2914 after control PROTAGONIST RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2914 after control RIVAL PROTAGONIST y 1969.2400 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe6.txt:ZZ t2914 after control RIVAL RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2914 before steps     PROTAGONIST y 1969.2400 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe6.txt:ZZ t2914 before steps     RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZV locked branch vy 0.0000 vx 0.0000 keep 0.943232
+probe6.txt:ZF t2914 y0 1969.2400 x0 48724.0625 z0 0.0000 | x 48724.0625 z 0.0000 | fl(x,z) 2185.5173 fl(x0,z0) 2185.5173 fl(x,z0) 2185.5173 fl(x0,z) 2185.5173 | riseMax 7.5000 | y now 1981.2333 depthOn false
+probe6.txt:ZZ t2914 after step PROTAGONIST PROTAGONIST y 1981.2333 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe6.txt:ZZ t2914 after step PROTAGONIST RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2914 after step RIVAL PROTAGONIST y 1981.2333 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe6.txt:ZZ t2914 after step RIVAL RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2914 after dirUpdate  PROTAGONIST y 1981.2333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe6.txt:ZZ t2914 after dirUpdate  RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2914 after water      PROTAGONIST y 1981.2333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe6.txt:ZZ t2914 after water      RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2915 after control RIVAL PROTAGONIST y 1981.2333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe6.txt:ZZ t2915 after control RIVAL RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2915 after control PROTAGONIST PROTAGONIST y 1981.2333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe6.txt:ZZ t2915 after control PROTAGONIST RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2915 before steps     PROTAGONIST y 1981.2333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe6.txt:ZZ t2915 before steps     RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2915 after step PROTAGONIST PROTAGONIST y 1988.7333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe6.txt:ZZ t2915 after step PROTAGONIST RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2915 after step RIVAL PROTAGONIST y 1988.7333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe6.txt:ZZ t2915 after step RIVAL RIVAL y 1972.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2915 after dirUpdate  PROTAGONIST y 1988.7333 x 48783.87 vy 0.0000 state locked floor 2195.5815
+probe6.txt:ZZ t2915 after dirUpdate  RIVAL y 1972.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:ZZ t2915 after water      PROTAGONIST y 1988.7333 x 48783.87 vy 0.0000 state locked floor 2195.5815
+probe6.txt:ZZ t2915 after water      RIVAL y 1972.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe6.txt:FIGHT lift 7.6096 over 1 at: m5 t2914 PROTAGONIST locked at 48752 (moved 28), from 1969.2 to 1981.2 (floor 2185.5 where his tick began, 2189.9 where it ended, ground 1971.5) no rush, exchange brawl BRAWL
+probe3.txt:ZZ t2911 before steps     PROTAGONIST y 2051.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe3.txt:ZZ t2911 before steps     RIVAL y 2040.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe3.txt:ZZ t2911 after step PROTAGONIST PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe3.txt:ZZ t2911 after step PROTAGONIST RIVAL y 2040.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe3.txt:ZZ t2911 after step RIVAL PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe3.txt:ZZ t2911 after step RIVAL RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe3.txt:ZZ t2911 after dirUpdate  PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe3.txt:ZZ t2911 after dirUpdate  RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe3.txt:ZZ t2911 after water      PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe3.txt:ZZ t2911 after water      RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe3.txt:ZZ t2912 before steps     PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe3.txt:ZZ t2912 before steps     RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe3.txt:ZZ t2912 after step PROTAGONIST PROTAGONIST y 2066.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe3.txt:ZZ t2912 after step PROTAGONIST RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe3.txt:ZZ t2912 after step RIVAL PROTAGONIST y 2066.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe3.txt:ZZ t2912 after step RIVAL RIVAL y 2055.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe3.txt:ZZ t2912 after dirUpdate  PROTAGONIST y 2066.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe3.txt:ZZ t2912 after dirUpdate  RIVAL y 2055.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe3.txt:ZZ t2912 after water      PROTAGONIST y 2066.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe3.txt:ZZ t2912 after water      RIVAL y 2055.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe3.txt:ZZ t2913 before steps     PROTAGONIST y 1961.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe3.txt:ZZ t2913 before steps     RIVAL y 1950.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe3.txt:ZF t2913 y0 1961.7400 x0 48784.0000 z0 0.0000 | x 48784.0000 z 0.0000 | fl(x,z) 2195.6052 fl(x0,z0) 2195.6052 fl(x,z0) 2195.6052 fl(x0,z) 2195.6052 | riseMax 7.5000 | y now 1969.2400 depthOn false
+probe3.txt:ZZ t2913 after step PROTAGONIST PROTAGONIST y 1969.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe3.txt:ZZ t2913 after step PROTAGONIST RIVAL y 1950.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe3.txt:ZZ t2913 after step RIVAL PROTAGONIST y 1969.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe3.txt:ZZ t2913 after step RIVAL RIVAL y 1957.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe3.txt:ZZ t2913 after dirUpdate  PROTAGONIST y 1969.2400 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe3.txt:ZZ t2913 after dirUpdate  RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe3.txt:ZZ t2913 after water      PROTAGONIST y 1969.2400 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe3.txt:ZZ t2913 after water      RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe3.txt:ZZ t2914 before steps     PROTAGONIST y 1969.2400 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe3.txt:ZZ t2914 before steps     RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe3.txt:ZF t2914 y0 1969.2400 x0 48724.0625 z0 0.0000 | x 48724.0625 z 0.0000 | fl(x,z) 2185.5173 fl(x0,z0) 2185.5173 fl(x,z0) 2185.5173 fl(x0,z) 2185.5173 | riseMax 7.5000 | y now 1981.2333 depthOn false
+probe3.txt:ZZ t2914 after step PROTAGONIST PROTAGONIST y 1981.2333 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe3.txt:ZZ t2914 after step PROTAGONIST RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe3.txt:ZZ t2914 after step RIVAL PROTAGONIST y 1981.2333 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe3.txt:ZZ t2914 after step RIVAL RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe3.txt:ZZ t2914 after dirUpdate  PROTAGONIST y 1981.2333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe3.txt:ZZ t2914 after dirUpdate  RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe3.txt:ZZ t2914 after water      PROTAGONIST y 1981.2333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe3.txt:ZZ t2914 after water      RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe3.txt:ZZ t2915 before steps     PROTAGONIST y 1981.2333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe3.txt:ZZ t2915 before steps     RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe3.txt:ZZ t2915 after step PROTAGONIST PROTAGONIST y 1988.7333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe3.txt:ZZ t2915 after step PROTAGONIST RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe3.txt:ZZ t2915 after step RIVAL PROTAGONIST y 1988.7333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe3.txt:ZZ t2915 after step RIVAL RIVAL y 1972.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe3.txt:ZZ t2915 after dirUpdate  PROTAGONIST y 1988.7333 x 48783.87 vy 0.0000 state locked floor 2195.5815
+probe3.txt:ZZ t2915 after dirUpdate  RIVAL y 1972.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe3.txt:ZZ t2915 after water      PROTAGONIST y 1988.7333 x 48783.87 vy 0.0000 state locked floor 2195.5815
+probe3.txt:ZZ t2915 after water      RIVAL y 1972.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe3.txt:FIGHT lift 7.6096 over 1 at: m5 t2914 PROTAGONIST locked at 48752 (moved 28), from 1969.2 to 1981.2 (floor 2185.5 where his tick began, 2189.9 where it ended, ground 1971.5) no rush, exchange brawl BRAWL
+probe4.txt:ZZ t2911 after control PROTAGONIST PROTAGONIST y 2051.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2911 after control PROTAGONIST RIVAL y 2040.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2911 after control RIVAL PROTAGONIST y 2051.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2911 after control RIVAL RIVAL y 2040.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2911 before steps     PROTAGONIST y 2051.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2911 before steps     RIVAL y 2040.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2911 after step PROTAGONIST PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2911 after step PROTAGONIST RIVAL y 2040.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2911 after step RIVAL PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2911 after step RIVAL RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2911 after dirUpdate  PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2911 after dirUpdate  RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2911 after water      PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2911 after water      RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2912 after control RIVAL PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2912 after control RIVAL RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2912 after control PROTAGONIST PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2912 after control PROTAGONIST RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2912 before steps     PROTAGONIST y 2059.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2912 before steps     RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2912 after step PROTAGONIST PROTAGONIST y 2066.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2912 after step PROTAGONIST RIVAL y 2047.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2912 after step RIVAL PROTAGONIST y 2066.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2912 after step RIVAL RIVAL y 2055.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2912 after dirUpdate  PROTAGONIST y 2066.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2912 after dirUpdate  RIVAL y 2055.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2912 after water      PROTAGONIST y 2066.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2912 after water      RIVAL y 2055.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2913 after control RIVAL PROTAGONIST y 1961.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2913 after control RIVAL RIVAL y 1950.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2913 after control PROTAGONIST PROTAGONIST y 1961.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2913 after control PROTAGONIST RIVAL y 1950.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2913 before steps     PROTAGONIST y 1961.7400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2913 before steps     RIVAL y 1950.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZF t2913 y0 1961.7400 x0 48784.0000 z0 0.0000 | x 48784.0000 z 0.0000 | fl(x,z) 2195.6052 fl(x0,z0) 2195.6052 fl(x,z0) 2195.6052 fl(x0,z) 2195.6052 | riseMax 7.5000 | y now 1969.2400 depthOn false
+probe4.txt:ZZ t2913 after step PROTAGONIST PROTAGONIST y 1969.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2913 after step PROTAGONIST RIVAL y 1950.1506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2913 after step RIVAL PROTAGONIST y 1969.2400 x 48784.00 vy 0.0000 state locked floor 2195.6052
+probe4.txt:ZZ t2913 after step RIVAL RIVAL y 1957.6506 x 48834.00 vy 0.0000 state locked floor 2205.6042
+probe4.txt:ZZ t2913 after dirUpdate  PROTAGONIST y 1969.2400 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe4.txt:ZZ t2913 after dirUpdate  RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2913 after water      PROTAGONIST y 1969.2400 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe4.txt:ZZ t2913 after water      RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2914 after control PROTAGONIST PROTAGONIST y 1969.2400 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe4.txt:ZZ t2914 after control PROTAGONIST RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2914 after control RIVAL PROTAGONIST y 1969.2400 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe4.txt:ZZ t2914 after control RIVAL RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2914 before steps     PROTAGONIST y 1969.2400 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe4.txt:ZZ t2914 before steps     RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZV locked branch vy 0.0000 vx 0.0000 keep 0.943232
+probe4.txt:ZF t2914 y0 1969.2400 x0 48724.0625 z0 0.0000 | x 48724.0625 z 0.0000 | fl(x,z) 2185.5173 fl(x0,z0) 2185.5173 fl(x,z0) 2185.5173 fl(x0,z) 2185.5173 | riseMax 7.5000 | y now 1981.2333 depthOn false
+probe4.txt:ZZ t2914 after step PROTAGONIST PROTAGONIST y 1981.2333 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe4.txt:ZZ t2914 after step PROTAGONIST RIVAL y 1957.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2914 after step RIVAL PROTAGONIST y 1981.2333 x 48724.06 vy 0.0000 state locked floor 2185.5173
+probe4.txt:ZZ t2914 after step RIVAL RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2914 after dirUpdate  PROTAGONIST y 1981.2333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe4.txt:ZZ t2914 after dirUpdate  RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2914 after water      PROTAGONIST y 1981.2333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe4.txt:ZZ t2914 after water      RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2915 after control RIVAL PROTAGONIST y 1981.2333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe4.txt:ZZ t2915 after control RIVAL RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2915 after control PROTAGONIST PROTAGONIST y 1981.2333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe4.txt:ZZ t2915 after control PROTAGONIST RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2915 before steps     PROTAGONIST y 1981.2333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe4.txt:ZZ t2915 before steps     RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2915 after step PROTAGONIST PROTAGONIST y 1988.7333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe4.txt:ZZ t2915 after step PROTAGONIST RIVAL y 1965.1506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2915 after step RIVAL PROTAGONIST y 1988.7333 x 48751.75 vy 0.0000 state locked floor 2189.9010
+probe4.txt:ZZ t2915 after step RIVAL RIVAL y 1972.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2915 after dirUpdate  PROTAGONIST y 1988.7333 x 48783.87 vy 0.0000 state locked floor 2195.5815
+probe4.txt:ZZ t2915 after dirUpdate  RIVAL y 1972.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:ZZ t2915 after water      PROTAGONIST y 1988.7333 x 48783.87 vy 0.0000 state locked floor 2195.5815
+probe4.txt:ZZ t2915 after water      RIVAL y 1972.6506 x 48893.94 vy 0.0000 state locked floor 2206.5195
+probe4.txt:FIGHT lift 7.6096 over 1 at: m5 t2914 PROTAGONIST locked at 48752 (moved 28), from 1969.2 to 1981.2 (floor 2185.5 where his tick began, 2189.9 where it ended, ground 1971.5) no rush, exchange brawl BRAWL

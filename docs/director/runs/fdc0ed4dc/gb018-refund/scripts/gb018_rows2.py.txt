@@ -1,0 +1,43 @@
+"""gb018_rows2.py <tree> [file]: replace flight_strike_check's _stunRun (from gb018_edit.py rows) so late 0 is QA's case: the press is the controls'
+(DirExchange.requestAttack, called between ticks as SimControl does in its step), and the stun lands before the tell's first tick, as a hit in the
+same tick lands after the controls and before the director. late 1: a pressed step, then the stun (the tell has had its first tick)."""
+import sys, os
+p = os.path.join(sys.argv[1], "sim/director/tools/flight_strike_check.gd")
+s = open(p, encoding="utf-8").read()
+start = s.index("## GB-018 (QA's window 8 read, 2026-12-07): a flight strike stopped by a stun.")
+end = s.index("func _stun() -> void:")
+new = ("## GB-018 (QA's window 8 read, 2026-12-07): a flight strike stopped by a stun. late 0, QA's case: the press is the controls' (DirExchange.\n"
+       "## requestAttack, as SimControl calls it in its step), and a stun lands before the tell's first tick, as a hit in the same tick lands after the\n"
+       "## controls and before the director: the strike never has a tick of its own, so it's stopped with its ki back. late 1: a tick later, inside\n"
+       "## its tell: stopped, its price kept. Y, as in QA's case. [its price, ki at the stun, ki after the stop, the end].\n"
+       "func _stunRun(late: int) -> Array:\n"
+       "\tvar S := _pair(6.0)\n"
+       "\tvar A = S.fighters[0]\n"
+       "\tA.ki = 60.0\n"
+       "\tvar k0: float = A.ki\n"
+       "\tcues.clear()\n"
+       "\tif late == 0:\n"
+       "\t\tvar lt := SimIntent.new()\n"
+       "\t\tlt.stanceMask = 8\n"
+       "\t\tlt.dodge = true   # LT's press, as _press sends it with the button (the flight strike's take-back reads it)\n"
+       "\t\t_step(S, lt, null)\n"
+       "\t\tk0 = A.ki\n"
+       "\t\tDirExchange.requestAttack(S, A, \"heavy\")   # Y, the controls' call; the stun below lands before the director's tell\n"
+       "\telse:\n"
+       "\t\t_step(S, _press(\"y\"), null)\n"
+       "\tif not DirZip.zipping(A):\n"
+       "\t\tSimCore.dispose(S)\n"
+       "\t\treturn [0.0, -1.0, -1.0, \"no strike\"]\n"
+       "\tvar paid: float = k0 - A.ki\n"
+       "\tA.stunTicks = 48   # (QA's case: 48 ticks of stun)\n"
+       "\tvar kStop: float = A.ki\n"
+       "\tvar end: String = _run(S, 3)\n"
+       "\tvar kAfter: float = A.ki\n"
+       "\tSimCore.dispose(S)\n"
+       "\treturn [paid, kStop, kAfter, end]\n"
+       "\n\n")
+s = s[:start] + new + s[end:]
+s = s.replace('"      a Y strike stunned on its start tick: price', '"      a Y strike stunned before its tell\'s first tick: price', 1)
+s = s.replace('"GB-018: a flight strike stopped by a stun on its start tick gets its %.1f ki back"', '"GB-018: a flight strike stopped by a stun before its tell\'s first tick (in the press\'s own tick) gets its %.1f ki back"', 1)
+open(p, "w", encoding="utf-8", newline="\n").write(s)
+print("gb018_rows2 ok")

@@ -1,6 +1,22 @@
 # Animation's parked patches
 
-- `capsule-globe-r.patch` (2026-11-28, sha1 e36c7b07, on HEAD eeb227bd; independent of everything else): `AnimCapsules.read_slot` and `capsule_check.gd` read `pane.mats.globe_r()` (Rendering's getter) instead of `_globe_r`. Two lines, no grant. `capsule_check` 153 checks passed. (`capsule-read` itself is landed.)
+- `spark-y-derive/` (2026-12-03): the render reads the hit spark's height from the sim. Lands with its Simulation grant, on top of `brawl-enders/`. See its README.
+
+- `brawl-enders/` (2026-12-02): `brawl-aim.patch` (the landed blow aimed at the rival; accepted for s473) and `brawl-enders.patch` (a launcher that ends the brawl draws a rising strike; charged heavies built but off; to be judged first). Stacks on `brawl-charged-release/`. See its README.
+
+- `brawl-charged-release/` (2026-12-02): a brawl's charged stick blow shows its chamber while held and its contact on the damage tick (render only), plus an optional add-on for the toward hold. Stacks on `drive-palm-chamber/`. See its README.
+
+- `drive-palm-chamber/` (2026-12-02, charge only): the Protagonist's toward-stick planted charge gets its own pose (palm back at the ribs); the brawl keeps the old chamber. Stacks on `charge-plant/`.
+
+- `charge-plant/` (2026-12-02): the grab-charge's planted charge pose, 4 ticks after the plant. Stacks on `snap-poses/`. See its README.
+
+- `snap-poses/` (2026-12-02): the snap on the body for the gravity well (dart, three misses, held charge). Main patch plus Tools' schema grant land together; Encounter's two-line grant only after the snap lands. See its README.
+
+- `throws-note/` (2026-11-30, independent): `data/anim/throws.json`'s notes say the throws play. Notes only.
+
+- `anim-check-launch` landed as bace61ef: the per-tick-work row stages its own launches.
+
+- `capsule-read` and `capsule-globe-r` landed.
 
 **Parked (2026-10-30), apply in order; each stacks on the one before.** Everything else Animation has parked is on main; the patch files are in git history.
 
@@ -39,3 +55,6 @@ Next window (queued, not started):
 - `step-up/` (2026-11-20, GW1b): the landing crouch's opening frames when a floor lifts a grounded fighter by more than 0.5 body heights in one tick (Game Design's ruling on World's floor-rise): `step-up.patch` (sha1 5c37d7aa, 3 files plus its doc), `step-up-schema.patch` (sha1 71c0cf08, needs the EP's grant), `_test_step_up`, 0 failed on the GW1a stack and on main, side-by-side in `docs/animation/runs/a25e9d9b/step-up/`.
 - `water-tile-check/` (2026-11-20, re-parked with levels 3 and 4): a fighter on the water of the globe ground read against the tile field: `water-tile-check.patch` (sha1 b1b863e2, re-cut 2026-11-21 without the already-tracked doc: `water_tile_check.gd`, `_test_water_stance_globe`). **Passes on GW1b's 44-line list (lakes out)**: sea, dry (157, 1.8) and wade gate; the lake rows (17, up to 683.8 in the air), the shallow-lake places (4, the old dry row's, up to 31.9) and the shore rows (World's fault, up to 795.6) are GW2 pins, gated by `--lakes`/`--strict`, `--shore`, `--gw2`.
 - `gw1b-pins/` (2026-11-21): the water-stance row's pin also holds the hand-made arena (`WorldDefault.setForTest`), because a match with no planet plays planet 7 once World's flip lands: `gw1b-pins.patch` (sha1 aed02606, `anim_check.gd`, lands with or after a-world-01). On World's GW1b stage-1 tree with my parks `anim_check` is 0 failed, 10,557 checks; the one failure before it was this row.
+- `w9b-anim-pins/` (2026-12-07, after window 9b's patch 13, check-only): `anim_check`'s hand-staged tests run on the opening they were written on, and the horde flinch row now catches a missing flinch: `w9b-anim-pins.patch` (sha1 f73d26e4). See its README.
+
+- `zip-lead-cap/` (2026-12-07, on fdc0ed4dc): the zip's pitch is held to the flight lead's tilt, so a rush backing out and down no longer tips a fighter feet first (`lead_scan --strict` 7 frames to 0): `zip-lead-cap.patch` (sha1 5dd79680). See its README.

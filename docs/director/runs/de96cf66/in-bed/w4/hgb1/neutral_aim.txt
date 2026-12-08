@@ -1,0 +1,10 @@
+ok    front.aim is on (main's data): the beam goes where the stick aims
+ok    Remap binds the pad's strike button to R3
+ok    no direction held (the shared keyboard's two halves, the pad's strike button with the left stick at rest): the beam goes at him with the rival on either side, never wide, and the held aim stays none
+ok    negative control: the direction held away from a rival on the left (both keyboard halves, and the pad's strike button with the left stick) still aims right, and the beam goes wide
+ok    negative control: a pad's right stick pushed right (sector 0, with a direction) at a rival on the left is still a real right: it goes wide
+ok    ... and pushed toward him, it goes at him
+ok    front.aim off: nothing is aimed and nothing goes wide
+ok    the computer's stick hold points at its rival: every beam from a hold goes at him, on either side (3 left, 1 right), and its held aim is within the aim assist of him
+NEUTRAL AIM: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).

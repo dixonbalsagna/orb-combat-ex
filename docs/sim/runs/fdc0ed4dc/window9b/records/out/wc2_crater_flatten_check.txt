@@ -1,0 +1,46 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    hilly places are found on the line (12)
+humps in a bowl of radius 1991 at x 20200 (4 lines): switch off 4, on 0; the floor's deviation from the centre's ground less the profile: off 1230.9, on 1.31
+  ok    with the switch off the bowl has humps (4): the bug, and the check can see it
+  ok    with the switch on no hump stands inside 0.9 of the radius (0)
+  ok    the floor is the centre's ground less the bowl's profile, within 3 units (1.31; the line's chord against the arc)
+  ok    the switch is a read, not a record: the store's hash is the same on and off
+  ok    a peer that read the ground before the dig and one that did not read the same 801 columns
+  ok    beyond the fade (1.45 radii and a margin for the line's arc) the ground is what it is with the switch off (0 columns differ)
+x 87200, the floor's lift past the ceiling: delta past a limit at 19 floor points; humps off 15, on 0; the floor off level by 1236.0 off, 1.31 on
+  ok    x 87200: the case is real, the floor stands past the ceiling (19 points)
+  ok    x 87200, the lift past the ceiling: no hump and a level floor (0 humps, off by 1.31)
+  ok    x 87200: the store's hash is the same on and off
+x 90400, the floor's lift past the ceiling: delta past a limit at 7 floor points; humps off 11, on 0; the floor off level by 895.2 off, 1.31 on
+  ok    x 90400: the case is real, the floor stands past the ceiling (7 points)
+  ok    x 90400, the lift past the ceiling: no hump and a level floor (0 humps, off by 1.31)
+  ok    x 90400: the store's hash is the same on and off
+x 20200, the floor's lift under a floor limit of -600: delta past a limit at 123 floor points; humps off 4, on 0; the floor off level by 1230.9 off, 1.31 on
+  ok    x 20200: the case is real, the floor stands under a floor limit of -600 (123 points)
+  ok    x 20200, the lift under a floor limit of -600: no hump and a level floor (0 humps, off by 1.31)
+  ok    x 20200: the store's hash is the same on and off
+  ok    a hilly place where two overlapping bowls stand on ground that differs by 60 or more at their centres is found (x 17000, 140 apart)
+two bowls at x 17000 (r 1991): ground at the centres 312 and 452; steepest step in 8 units: switch off 11.7 (at 19881), on 19.4 (at 21033); store hash off/on true
+  ok    two bowls: the store is the same on and off (the second dig reads the ground without the first's level floor): 2 records each
+  ok    two bowls: no step along the line through both centres beyond the switch-off ground's own slopes (19.4 on, 11.7 off, in 8 units): the floor is blended, not taken from one bowl
+  ok    a trench through a levelled bowl: no step along the line (19.4 on, 18.8 off, in 8 units)
+  ok    a trench through a levelled bowl: the store is the same on and off
+a bowl at the shore (x 49400, r 1991): steepest step in 8 units off 12.0, on 4.5; wet samples off 250, on 246
+  ok    a lake lies in the bowl's reach (250 wet samples with the switch off): the row is not vacuous
+  ok    a bowl at a lake's shore: no step along the line through the shore (4.5 on, 12.0 off, in 8 units)
+  ok    a bowl at a lake's shore: the store is the same on and off
+the picture's reads, 481 points a bowl: lifted points read without the whole read: hillside 480 of 480, with a trench 338 of 480, lifted past the ceiling 480 of 480, rim at a low ceiling 248 of 480
+  ok    bowlsAt is parts()[3] bit for bit at every point of the five bowls (0 differ)
+  ok    marksLessCarried is the whole read's answer to rounding at every point (off by 0.000000000 at most: hillside 0.000000000, trench 0.000000000, lifted past the ceiling 0.000000000, low ceiling 0.000000000)
+  ok    on a hillside bowl the floor's lift is skipped at 7 lifted points in 10 or more (480 of 480)
+  ok    where a groove runs over a lifted floor it takes the whole read (142 of 142)
+  ok    where only the lift takes the floor past the ceiling nothing is cut and the lift is still skipped (45 points, 0 took the whole read)
+  ok    where the marks themselves meet a limit it takes the whole read (232 of 232)
+  ok    with the switch off it never takes the whole read and answers bit for bit (481 of 481)
+  ok    the picture's reads leave the store and the state's hash as they were
+CRATERFLATTEN: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/crater_flatten_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/crater_flatten_check.gd: the verdict line reports no failures

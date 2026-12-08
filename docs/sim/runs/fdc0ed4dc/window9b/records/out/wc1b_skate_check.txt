@@ -1,0 +1,16 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    the switch (data/biomes/skate.json enabled) is off in the data
+  (ice sheet, a fast skid: off: control at tick 143, stopped 144, 2538 units; on: control at tick 104, stopped 131, 2500 units; the lookahead says control at 105 of 144)
+  ok    off: control (the get-up) begins only when the body stops, as before (tick 143 of 144)
+  ok    on: on ice the get-up begins at the reference stop (tick 104, the lookahead's 105; off it began at 143)
+  ok    on: the body still slides the same distance (2500 against 2538 units, 1.5%) and stops no later (tick 131 against 144; the skate has no tumble's last ticks): a skate after control
+  ok    sea ice the same (control at tick 104 against 147, 2540 against 2585 units)
+  ok    on plains, wetland and jungle (they stop at or before the reference stop) the switch changes nothing: the same ticks, distance and state hash
+  ok    at the end the fighter is down with no skate left and the control tick cleared
+  ok    on the hand-made world the switch changes nothing (hash 284af91c)
+  ok    the state hash carries a control tick or a skate only while one is set
+  ok    the reference run (81 ticks) writes nothing to the state: the same hash, random stream, terrain, craters and slides with it and without
+SKATE: 0 check(s) failed
+gate: bash --script res://sim/world/tools/skate_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/skate_check.gd: the verdict line reports no failures

@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok   36 windows of 29 to 84 columns on steep ground, 36 with ground to relax
+  ok   the relaxation moved ground in 34 of the windows (the passes ran)
+  info the original took 292835 microseconds over the windows, the new one 23713
+  ok   the new relax and the original give the same deform, rubble and lowest ground, bit for bit (0 of 36 differ)
+RELAX: 0 check(s) failed
+WARNING: 220 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/relax_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/relax_check.gd: the verdict line reports no failures

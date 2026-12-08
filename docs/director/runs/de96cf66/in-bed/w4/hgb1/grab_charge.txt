@@ -1,0 +1,52 @@
+ok    the switch is off on main (interrupts.json grabCharge.enabled false)
+ok    every dotted path of both set blocks names a value that exists (missed: [] [])
+ok    on, the merge replaces them (clinch 45.0, lockout 180.0, noRegrab 240.0, lunge 2600.0, hold-break bonus gone true); off, the file's ([60.0, 90.0, 120.0, 4000.0])
+ok    G1: in a brawl a player's A in reach (0.3 bh) is the catch's tell
+ok    ... out of reach (1.5 bh) it is a miss at the press: no tell, open 20 ticks (catch.whiffOpen 20), no lockout (-27)
+ok    ... with the switch off the same A starts a tell
+ok    ... in the close band (2 bh) out of reach: a miss at the press, the grab never flies in (with the switch off it flies in)
+ok    ... in the middle band A is still the taunt: no miss, no tell, the same as with the switch off
+ok    G2: a full charge is grab-proof: the catch lands as a miss, the charge lands later at its plain worth (92.1 against 92.1: no counter-hit)
+ok    ... let go in the tell, its blow stops the grab as any landing blow does
+ok    ... before full the grab still ties him up and stops the wind-up
+ok    ... with the switch off the catch ties up a full charge (the rule as it was)
+ok    C3: once full only a heavy stops the fist charge: after a light, two quick lights and a medium it lands; a heavy on it stops it
+ok    moments 1, 3, 4: catch, clinch, throw; a catch on a guard is one ahead, and from there the throws go by the stick (down, up, across)
+ok    G3: with nobody pummelling the clinch ends by 45 ticks (45: time)
+ok    moment 2: blows beat grabs: a light landing in the tell stops it
+ok    moment 5: the reversal: two behind, a sharp pummel on the pulse throws instead (reversal by 1)
+ok    moment 6: the tech: the caught fighter's A just after the landing parts them (tech); the perfect catch isn't built
+ok    moment 7: a stray voids the next pummel (stray true, void 1, steps 0)
+ok    moment 9 and G5: an A inside the lockout after an attempt is refused (lockout)
+ok    moment 8: the computer's throw picks, by each fighter's personality, are the same with the switch on as off
+ok    C3: a stick hold full at the last stage he can pay for shrugs off a medium before tick 28 and lands; with the switch off the medium stops it
+ok    C4: let go within 6 ticks of full it reaches 2.0 bh (late: 1.5); a release 3 ticks after full is on time, 20 after isn't
+ok    R1: a tap at range lunges as before
+ok    ... held past the crouch he charges in place (no lunge: no brawl before he lets go), at 0.5 of his speed, and reaches full (at 44)
+ok    R4: let go full it flies to him in 8 ticks (at most 14) and lands (at 70)
+ok    R4 by damage: a full charge flown in from range lands the full charge's worth (92.1; in reach 92.1), a tap less (55.2), a release on time no less (92.1)
+ok    R5: let go before full it lunges (at 30), with no second crouch (crouch 0), and lands as a tapped heavy (55.2; a medium is 20.2)
+ok    ... with the switch off the held B lunges at once, as today
+ok    2b: from the mid band a charge reaches full (44) before a reacted heavy lands (-1)
+ok    ... from 2 bh it doesn't: the reacted heavy lands first (42)
+ok    R7: a heavy pressed from the mid band winds up as it arrives: it lands 32 ticks after arriving (15 with the switch off: its wind-up ran on the way)
+ok    R3: a dodge tap drops the charge in place for nothing
+ok    (c): let go from range between the first flash and full, it goes as a tapped heavy and the first flash's price comes back (+3.1); let go full, nothing comes back
+ok    2d: a stick flick of 4 ticks lunges at the crouch's end, as before (moves at 8)
+ok    ... one let go at 9, under its 12-tick dwell, holds the crouch (no half speed, no plant, no cue) and lunges on the release (moves at 11)
+ok    ... one held past its dwell plants at 12 (charge_plant stick at 12) and charges in place
+ok    B plants at the crouch's end, 10 (charge_plant b at 9)
+ok    a charge in place paid at the first flash and handed into a brawl (at 34) pays and flashes once (1)
+ok    C5: walked apart past breakBh, the charge goes on (in place, at 0.5 of his speed); let go full at 5.5 bh it closes in and lands (at 70) at the full charge's worth (92.1); with the switch off the brawl's end clears it
+ok    ... let go full past chargeClose's reach (8 bh) it meets nothing
+ok    ... the rival's boost-away doesn't end it; his own does
+ok    C5 and E45: the rival's flight strike from the brawl doesn't end it, and its X (a light) does its damage through the armour: the charge lands (at 73); with the switch off the brawl's end clears it
+ok    ... its Y landing past tick 20 (a medium; at 39) goes through too
+ok    ... its B (a heavy) stops it
+ok    G7: on Easy three heavies held in a row are grabbed in fewer than 15 of 100 tries (10; -1 with the switch off)
+ok    ... at easy grabs are fewer than its other answers (11 against 65), and it never grabs answering two holds running
+ok    ... at medium grabs are fewer than its other answers (3 against 28), and it never grabs answering two holds running
+ok    no grab tell begins from outside the catch's reach (13 tells)
+ok    no fighter starts two grabs inside the lockout (180; the closest two 598 apart)
+GRAB CHARGE: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).

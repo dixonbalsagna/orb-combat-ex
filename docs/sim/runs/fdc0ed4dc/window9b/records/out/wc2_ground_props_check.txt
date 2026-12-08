@@ -1,0 +1,27 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    ground.json loads clean ([])
+  ok    provisionalProps is off in the data
+  ok    off: no berg and no lone tree, the ring's trees change nothing, and the lakes take only the props of columns under their sheet or on its flood strip (357 props, 344 with the lake)
+  ok    berg cells: one berg on each, at its peak (column 1 across the seam; the tie at 102 and 103 goes west), sized by its height (48)
+  ok    drawn bergs: 32 on floes and 1 in open water within one berg cell (35 columns) of the pack, none far out and none within 7 columns of a cell
+  ok    lone trees: 91 over 24 seeds, each on savanna or beach, dry and out of the lake
+  ok    the gap rule holds: every lone tree is clear of the ring's trees and of each other by its own gap; it turned down 213 draws for a ring tree, 8 for a nearer lone tree, 12 for the lake
+  ok    the same twice
+  ok    any split of the ring lays the same props, and a window astride the seam (2300 to 120) lays what the whole ring lays there
+  ok    a turn's kept columns keep their props (5619 well inside the zone over 24 seeds)
+  ok    the other rows lay exactly what they laid with the switch off
+  ok    the hand-made world: propsNear is [] even with the switch on
+  ok    a gen 1 planet: propsNear is [] even with the switch on
+  ok    gen 2 with the switch off: propsNear is []
+  ok    planet 8: 1 berg cell(s) in the ring, 1 berg(s) on them; 1 bergs, 0 lone trees, 0 boulders in all
+  ok    planet 6: 4 lone trees on savanna and beach, each clear of the ring's 57 trees and of each other by its gap, none in a lake; 6 smash targets in all
+  ok    propsNear: the targets within reach by shortest arc, nearest first, the whole ring's; and one across the seam
+  ok    a gen 2 match (planet 6, 600 ticks) is the same match with provisionalProps on (515892045a4ad555)
+  ok    ground.json's smash list equals launch_biome.json's PROP SMASH props (["berg", "boulder", "lava_rock", "lichen_rock", "lone_tree"])
+  ok    smashIn picks the biggest smashable prop of a column, the first of two as big, and none where nothing is smashable (a scrub is never the target)
+GROUNDPROPS: 0 check(s) failed
+WARNING: 10 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/ground_props_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/ground_props_check.gd: the verdict line reports no failures

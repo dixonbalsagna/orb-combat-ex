@@ -1,0 +1,33 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    the stream is off on main (data/fight/beamseg.json enabled false); cap 60, turn 24 and 12 degrees a second
+ok    the stream follows the beam trial: trial on, a match with no setup key has it (true), its own false keeps it off (false); trial off, off (false), its own true on (true); the replay header reads the same (true)
+ok    with the stream off, the trial's beam has no segments and plays as before (HIT, 179.1 of 178.8)
+      the stream: never in it 0.0 (MISS); stands in it 177.1 of 178.8 (HIT, launched true); leaves 25 ticks after the touch 105.5 (PART)
+FAIL  a fighter who never enters the stream takes nothing, and is told DODGED (0.0, MISS)
+ok    one who stands in all of it takes today's hit to within 2% (177.1 of 178.8) and is launched (HIT)
+ok    one who leaves halfway takes between 40% and 75% (59%), and isn't launched (PART)
+FAIL  two streams aimed within 15 degrees of each other always start a struggle and never pass through: 1500 at 0 deg: none, 1500 at 7 deg: none, 1500 at 11 deg: none, 3000 at 0 deg: none, 3000 at 7 deg: none, 3000 at 11 deg: none, 4500 at 0 deg: none, 4500 at 11 deg: none, 3000 at 0 deg (15 late): none
+      turned: stage 3 at most 0.400 deg a tick over 52 ticks of pour (bend 14.4 deg, the chain 406 off its chord, half-width 95); top stage at most 0.200; at rest 0.000
+ok    the aim turns at most 24 degrees a second at stage 3 (0.4000 deg a tick, cap 0.4000)
+ok    and at most 12 at the top stage (0.2000, cap 0.2000)
+ok    with the stick at rest the aim doesn't turn and the stream doesn't bend (0.000000, 0.000000)
+ok    every segment flies straight: the same velocity each tick, moved by exactly it (0 and 0 off)
+ok    the bend shows in the segment positions: front and tail 14.4 deg apart (the pour's turn, 14.4), the chain 406 units off its chord (more than its half-width 95)
+      carve, fired 22.5 degrees down 1,600 before a building 4875 tall: the trial's straight beam moved the ground 1818, took 81825 hp, felled 52, trees 2; the steady stream 2007, 83375, 52, 2 (110 places; thrown at -22.5 deg, -22.5 at its end; touched anyone: false false)
+FAIL  a steady stream carves as the trial's straight beam fired the same way: the ground moved 2007 against 1818, 83375 hp against 81825 (both within 5%), 52 buildings felled against 52
+ok    a held stream's impact keeps its looks every tick, as before the carve (dust on 42 of the hold's 42 ticks after its first segment was spent)
+      carry-on: steered up, the stream turned 30.4 deg and its carry-on spanned 4.80 deg (109 points over 13 lines); held, 0.0 and 0.00 (109 points over 14 lines)
+ok    a turned stream's carry-on is one line, not a fan: it turned 30.4 deg, its carry-on spans 4.80 (at most 6.08, what the aim turns while the carry-on runs), with 109 points against the held stream's 109
+ok    the places a stream has carved and its spent segments carving on are in the gameplay hash (true, true)
+      a tower 4875 tall, 3,000 off at its roof's height, a stage 5 stream thrown 22.5 degrees up: steered down it turned from 22.1 to -8.3 deg and the tower lost 1275 hp (standing: true); held steady (22.5 to 22.5) it lost 0
+ok    a stream bent down through a tower damages it (1275 hp), where the same stream held steady passes over it and leaves it whole (0)
+ok    a computer match with the stream on replays bit for bit through text (seed 71: replays, 1 stream beams; seed 72: replays, 3 stream beams)
+ok    the segment count never exceeds the cap or the hold, in every row and the computer matches (the most 37; over on 0 ticks)
+
+beam_segments_check: 3 failed (19 checks)
+BEAM SEGMENTS: 3 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/core/tools/beam_segments_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/core/tools/beam_segments_check.gd: verdict: BEAM SEGMENTS: 3 check(s) failed

@@ -1,0 +1,10 @@
+#!/bin/sh
+# attr4.sh <tree>...: Animation's anim_check (no arguments, as its park ran it) on piece-alone trees, to find what moves its 7 rows on window 9b's final tree. Below normal.
+. "<scratchpad>/w9b/lib.sh"
+below
+for a in "$@"; do
+  intree $a
+  d="$DD/att4_${a}_anim"; [ -e "$d" ] && { echo "exists $d"; continue; }
+  s=$(date +%s); ORB_RUN_DATA="$d" timeout 4000 bash tools/godot-run.sh --headless --path . --script res://render/anim/tools/anim_check.gd > "$O/att4_${a}_anim.txt" 2>&1 < /dev/null; summ "att4_${a}_anim" $? $s
+done
+echo "attr4 $* done"

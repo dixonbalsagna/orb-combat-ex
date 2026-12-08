@@ -1,0 +1,44 @@
+import sys
+root = sys.argv[1]
+def edit(rel, pairs):
+    p = root + '/' + rel
+    s = open(p, encoding='utf8', newline='').read()
+    for a, b in pairs:
+        assert s.count(a) == 1, (rel, a[:70])
+        s = s.replace(a, b)
+    open(p, 'w', encoding='utf8', newline='').write(s)
+edit('sim/core/state.gd', [(
+"	var dur: float = 0.0     # ... and how long it had left then (0: it has not taken a step)\n",
+"	var dur: float = 0.0     # ... and how long it had left then (0: it has not taken a step)\n"
+"	var ly: float = 0.0      # its own height: where its steps put him with no floor under him, from its first step. On a field world the floor can hold him\n"
+"	                         # above it, and then he comes down no faster than its own step (SimFighter.stepRush; docs/sim/pending/rush-drop-cap). Hashed on a field world only\n")])
+edit('sim/core/fighter.gd', [
+("	var zs0: float = f.z\n	var tx: float = r.tgt.x + r.off if r.tgt != null else r.px\n",
+ "	var zs0: float = f.z\n"
+ "	var ys0: float = f.y   # ... and his height: on a field world the floor may hold him above the rush's own height (Rush.ly), and then he drops no faster than its own step\n"
+ "	var tx: float = r.tgt.x + r.off if r.tgt != null else r.px\n"),
+("			f.y = SimMathx.jmax(ty, floorFor(S, f, tx, f.z, NAN, xs0, zs0))   # on the ground at his depth\n		f.rush = null\n",
+ "			f.y = SimMathx.jmax(ty, floorFor(S, f, tx, f.z, NAN, xs0, zs0))   # on the ground at his depth\n"
+ "		if S.frame != null and r.dur > 0.0 and ys0 > r.ly:   # held up by the floor: no faster down than the rush's own last step, so he may end above its end\n"
+ "			f.y = maxf(f.y, ys0 - SimDetMath.hypot(SimWrap.sdx(xs0, tx), ty - r.ly))\n"
+ "		f.rush = null\n"),
+("		r.y0 = f.y\n		r.dur = rem\n",
+ "		r.y0 = f.y\n		r.dur = rem\n		r.ly = f.y\n"),
+("	if r.loop != 0:\n		# A loop (Rush.loop)",
+ "	var ly0: float = r.ly\n	if r.loop != 0:\n		# A loop (Rush.loop)"),
+("		f.x = lp[0]\n		f.y = lp[1]\n",
+ "		f.x = lp[0]\n		f.y = lp[1]\n		r.ly = f.y\n"),
+("		f.x = at[0]\n		f.y = at[1]\n	else:\n		f.x = SimWrap.wrap(f.x + SimWrap.sdx(f.x, tx) * k)\n		f.y += (ty - f.y) * k\n",
+ "		f.x = at[0]\n		f.y = at[1]\n		r.ly = f.y\n	else:\n		f.x = SimWrap.wrap(f.x + SimWrap.sdx(f.x, tx) * k)\n		f.y += (ty - f.y) * k\n		r.ly += (ty - r.ly) * k\n"),
+("		f.y = maxf(f.y, floorFor(S, f, f.x, f.z if S.depthOn else 0.0, NAN, xs0, zs0 if S.depthOn else 0.0))\n",
+ "		f.y = maxf(f.y, floorFor(S, f, f.x, f.z if S.depthOn else 0.0, NAN, xs0, zs0 if S.depthOn else 0.0))\n"
+ "		if ys0 > ly0:   # the floor held him above the rush's own height: past a ridge's edge he comes down no faster than its own step, not the whole gap in a tick\n"
+ "			f.y = maxf(f.y, ys0 - SimDetMath.hypot(SimWrap.sdx(xs0, f.x), r.ly - ly0))   # (window 9's G3, run 598: 539 units down in a tick)\n"),
+])
+edit('sim/core/hash.gd', [
+("			out.append(r.arc); out.append(r.x0); out.append(r.y0); out.append(r.dur)\n			if r.loop != 0:",
+ "			out.append(r.arc); out.append(r.x0); out.append(r.y0); out.append(r.dur)\n			if S.frame != null:\n				out.append(r.ly)   # the rush's own height: read only on a field world (rush-drop-cap)\n			if r.loop != 0:"),
+("			out.append(r.arc); out.append(r.x0); out.append(r.y0); out.append(r.dur)\n		out.append(_idx(fs, f.launchBy))",
+ "			out.append(r.arc); out.append(r.x0); out.append(r.y0); out.append(r.dur)\n			if S.frame != null:\n				out.append(r.ly)\n		out.append(_idx(fs, f.launchBy))"),
+])
+print('rush-drop-cap edit ok')

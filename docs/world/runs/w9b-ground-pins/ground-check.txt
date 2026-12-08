@@ -1,0 +1,13 @@
+Window tree f27e3e6eb + parks 1-14, old pins:
+   gen 1 hashes (for a re-pin): planet7/2400 ece59c1b9d578f3c, planet3/1200 ac3a20a02ffc972f, planet25/4800 fd3c19564d1ac04b, planet11/2400 9bed9aed90218721, handmade 8f4a4ab5a4401e81, turn n=1 63f6e5997f649eb8
+  FAIL  gen 1 planet matches (seeds 7, 3, 25, 11; rings of 2400, 1200, 4800, 2400) hash as they did before window 2
+  FAIL  the hand-made world and a gen 1 turn hash as before (turn: n=1 63f6e5997f649eb8)
+GROUND: 2 check(s) failed
+
+Same tree, only wounds.json wearPerDamage 260 (control), old pins:
+   gen 1 hashes (for a re-pin): planet7/2400 cd806b9b067bd22d, planet3/1200 91d4d0a02dafd92b, planet25/4800 39c26d56f29139cf, planet11/2400 d5426aed49d89491, handmade 5e60bab5be9341dc, turn n=1 63f6e5997f649eb8
+GROUND: 0 check(s) failed
+
+With w9b-ground-pins.patch:
+   gen 1 hashes (for a re-pin): planet7/2400 ece59c1b9d578f3c, planet3/1200 ac3a20a02ffc972f, planet25/4800 fd3c19564d1ac04b, planet11/2400 9bed9aed90218721, handmade 8f4a4ab5a4401e81, turn n=1 63f6e5997f649eb8
+GROUND: 0 check(s) failed

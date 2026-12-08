@@ -1,0 +1,49 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+pair bake: 219 ms, 809 poses
+seed 12345: 60 checkpoints to tick 3600, final de537743d95b7acb
+  vfx 60 Hz          same as the sim alone
+  vfx 144 Hz         same as the sim alone
+  vfx jitter         same as the sim alone
+  vfx jitter again   same as the sim alone
+  vfx low            same as the sim alone
+seed 4: 60 checkpoints to tick 3600, final 4a679e05eccbd699
+  vfx 60 Hz          same as the sim alone
+  vfx 144 Hz         same as the sim alone
+  vfx jitter         same as the sim alone
+  vfx jitter again   same as the sim alone
+  vfx low            same as the sim alone
+seed 7: 60 checkpoints to tick 3600, final a8260985e3dfc8de
+  vfx 60 Hz          same as the sim alone
+  vfx 144 Hz         same as the sim alone
+  vfx jitter         same as the sim alone
+  vfx jitter again   same as the sim alone
+  vfx low            same as the sim alone
+seed 1: 60 checkpoints to tick 3600, final b5c6a69663e1b190
+  vfx 60 Hz          same as the sim alone
+  vfx 144 Hz         same as the sim alone
+  vfx jitter         same as the sim alone
+  vfx jitter again   same as the sim alone
+  vfx low            same as the sim alone
+seed 12345 vfx split      same as the sim alone
+seed 4 vfx split      same as the sim alone
+seed 7 vfx split      same as the sim alone
+seed 1 vfx split      same as the sim alone
+effects ran: max trail strength 1.00, 455 marks spawned, 70296 ribbon segments drawn in 86406 ticks
+crack sets built: 939 meshes in 2095.0 ms; 23654 debris bits spawned from the sim's own building_fall events
+water effects fired 0 times, transformations started 78 (real events from the sim), 3775 rubble, standing-crack and window effects, 6138 chunks, flames and contact effects, up to 33 levitating rocks drawn at once, 48 craters amplified by tier, 338 pressure rings, 336 shots fired (up to 5 drawn at once), 636 shot hits, trades and ends seen
+NOT REACHED by these real matches (covered by effects_check's staged cases only): water
+flash register in the real matches: 405 full flashes granted, 7778 refused, never more than 3 in any second and a weight of 1.00 in any second (2.5 at most), over each whole run as the register ran
+   by source (granted, refused): { "guard_flash": [180, 0], "transform": [65, 13], "explosion": [150, 42], "body_hit": [0, 5924], "block": [0, 1020], "energy": [0, 265], "biome_star": [0, 78], "head_flash": [0, 378], "shot_hit": [0, 53], "cut_in_panel": [6, 3], "hard_cut": [4, 2] }
+ghosts in the real matches (every source, Rendering's after-images included): most limb-ghosts at once 4 (4 at most), of one limb 2 (2 at most); whole-figure ghosts of one fighter: asked for 8 before the budget, drawn 5 with it (5 at most, m12), Rendering's shown after-images alone 5; ticks over the budget as drawn 0, ticks Rendering's alone are over it 0, ticks over a limb limit 0
+worst tick: {"asked":8,"drawn":5,"echoes":0,"entries":[{"age":4,"alpha":0.1,"dx":157.9,"dy":0.0,"source":"after-image (Rendering)"},{"age":3,"alpha":0.2,"dx":126.3,"dy":0.0,"source":"after-image (Rendering)"},{"age":2,"alpha":0.3,"dx":94.7,"dy":0.0,"source":"after-image (Rendering)"},{"age":1,"alpha":0.4,"dx":63.2,"dy":0.0,"source":"after-image (Rendering)"},{"age":0,"alpha":0.057,"dx":31.6,"dy":0.0,"source":"after-image (Rendering)"}],"fighter":{"x":76766.093658176,"y":3845.55449508735},"quality":2,"reduced":false,"rendering_alive":5,"rendering_shown":5,"seed":4,"slot":0,"tick":1612,"vfx_asked":{"flying_target":3,"heavy":0,"zip":0}}
+
+hash check passed
+ERROR: 133 RID allocations of type 'N13RendererDummy11MeshStorage14DummyMultiMeshE' were leaked at exit.
+ERROR: 38 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+WARNING: 7479 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 18 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+gate: bash --script res://render/vfx/tools/hash_check.gd: no SCRIPT ERROR lines

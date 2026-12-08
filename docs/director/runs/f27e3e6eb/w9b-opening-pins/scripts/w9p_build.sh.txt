@@ -1,0 +1,22 @@
+#!/bin/bash
+# w9p_build.sh <tree>: main f27e3e6eb plus window 9b's parks 1 to 14 (docs/sim/runs/fdc0ed4dc/window9b/README.md order), each applied with
+# git -c core.autocrlf=false apply; then the target golden 0db715f4 put in place, and the tree imported through the launcher (headless, below normal).
+N="N"
+R="R"
+TR="${1:?tree}"; T="$N/$TR"
+if [ -e "$T" ]; then echo "exists: $T"; exit 2; fi
+mkdir -p "$T"
+git -C "$R" -c core.autocrlf=false archive f27e3e6eb | tar -C "$T" -xf - || exit 3
+for p in docs/director/pending/in-bed/in-bed.patch docs/design/pending/mood-window-wear/mood-wear.patch docs/world/pending/opening-band/opening-band.patch \
+  docs/world/pending/opening-band/opening-band-sizes.patch docs/sim/pending/rush-drop-cap/rush-drop-cap.patch docs/sim/pending/rush-drop-cap/g8b-600.patch \
+  docs/sim/pending/rush-drop-cap/grant-tools-ci-600.patch docs/director/pending/gb018-refund/gb018-refund.patch docs/director/pending/gb018-refund/ai-pace-note.patch \
+  docs/net/pending/lan-2v2-horde-off/lan-2v2-horde-off.patch docs/net/pending/lan-2v2-horde-off/checks-2v2-horde-off.patch docs/vfx/pending/hash-check-hub/apply.patch \
+  docs/animation/pending/zip-lead-cap/zip-lead-cap.patch docs/sim/pending/w9b-core-pins/w9b-core-pins.patch; do
+  (cd "$T" && git -c core.autocrlf=false apply "$R/$p") || { echo "FAILED $p"; exit 4; }
+  echo "applied $p"
+done
+cp "$R/docs/sim/runs/fdc0ed4dc/window9b/golden-target.json" "$T/sim/core/test/golden.json"
+sha256sum "$T/sim/core/test/golden.json" | cut -c1-8
+export ORB_RUN_DATA="$N/orb-run-data/w9p-import-$TR"; mkdir -p "$ORB_RUN_DATA"
+timeout 1800 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$T" --import > "$N/g/w9p-import-$TR.txt" 2>&1
+echo "import exit $?"

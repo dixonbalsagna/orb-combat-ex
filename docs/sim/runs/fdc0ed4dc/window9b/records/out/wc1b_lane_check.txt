@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+LANES buildings 118: rows { 1: 50, 2: 46, 3: 22 } | mean depth bh by row: row1 6.0 row2 6.2 row3 6.4 | footprints outside their lane 0, block footprints touching a street 0, x overlaps in a row 0 | tallest 65 bh | population 1800
+LANES Bellgate: 10 avenues, buildings of row 1 or 2 across an avenue: 0
+LANES: 0 check(s) failed
+gate: bash --script res://sim/world/tools/lane_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/lane_check.gd: the verdict line reports no failures

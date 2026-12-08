@@ -1,0 +1,106 @@
+How far apart the pair stands when a match opens: planets 7, 12, 3, 13, 17, touch-downs 1 to 3, sizes medium, small, big. The middle band ends at 12.5 body heights.
+
+== 9b
+medium planet  7 touch 1:  12.2 bh, dx  900, dy  -173, mid
+medium planet  7 touch 2:  12.0 bh, dx  900, dy   -52, mid
+medium planet  7 touch 3:  15.9 bh, dx  900, dy   781, far
+medium planet 12 touch 1:  12.4 bh, dx  900, dy   221, mid
+medium planet 12 touch 2:  12.0 bh, dx  900, dy     2, mid
+medium planet 12 touch 3:  12.4 bh, dx  900, dy  -243, mid
+medium planet  3 touch 1:  14.3 bh, dx  900, dy   577, far
+medium planet  3 touch 2:  20.9 bh, dx  900, dy  1284, far
+medium planet  3 touch 3:  13.7 bh, dx  900, dy   498, far
+medium planet 13 touch 1:  12.0 bh, dx  900, dy   -51, mid
+medium planet 13 touch 2:  12.0 bh, dx  900, dy   -22, mid
+medium planet 13 touch 3:  15.1 bh, dx  900, dy  -691, far
+medium planet 17 touch 1:  15.7 bh, dx  900, dy  -759, far
+medium planet 17 touch 2:  12.9 bh, dx  900, dy   355, far
+medium planet 17 touch 3:  12.1 bh, dx  900, dy   142, mid
+small  planet  7 touch 1:  12.0 bh, dx  900, dy    32, mid
+small  planet  7 touch 2:  12.5 bh, dx  900, dy   264, far
+small  planet  7 touch 3:  12.0 bh, dx  900, dy    27, mid
+small  planet 12 touch 1:  12.1 bh, dx  900, dy   139, mid
+small  planet 12 touch 2:  12.1 bh, dx  900, dy  -106, mid
+small  planet 12 touch 3:  12.6 bh, dx  900, dy   280, far
+small  planet  3 touch 1:  12.0 bh, dx  900, dy   -21, mid
+small  planet  3 touch 2:  12.0 bh, dx  900, dy    32, mid
+small  planet  3 touch 3:  12.3 bh, dx  900, dy   211, mid
+small  planet 13 touch 1:  12.6 bh, dx  900, dy   276, far
+small  planet 13 touch 2:  12.0 bh, dx  900, dy    -8, mid
+small  planet 13 touch 3:  12.0 bh, dx  900, dy    55, mid
+small  planet 17 touch 1:  12.6 bh, dx  900, dy   282, far
+small  planet 17 touch 2:  12.0 bh, dx  900, dy     4, mid
+small  planet 17 touch 3:  12.1 bh, dx  900, dy  -116, mid
+big    planet  7 touch 1:  12.0 bh, dx  900, dy     5, mid
+big    planet  7 touch 2:  12.0 bh, dx  900, dy    40, mid
+big    planet  7 touch 3:  12.1 bh, dx  900, dy   103, mid
+big    planet 12 touch 1:  12.2 bh, dx  900, dy  -171, mid
+big    planet 12 touch 2:  12.0 bh, dx  900, dy    17, mid
+big    planet 12 touch 3:  12.0 bh, dx  900, dy   -31, mid
+big    planet  3 touch 1:  12.0 bh, dx  900, dy   -68, mid
+big    planet  3 touch 2:  12.2 bh, dx  900, dy  -146, mid
+big    planet  3 touch 3:  12.2 bh, dx  900, dy   179, mid
+big    planet 13 touch 1:  12.3 bh, dx  900, dy   207, mid
+big    planet 13 touch 2:  12.0 bh, dx  900, dy    27, mid
+big    planet 13 touch 3:  12.1 bh, dx  900, dy    85, mid
+big    planet 17 touch 1:  12.1 bh, dx  900, dy   123, mid
+big    planet 17 touch 2:  12.0 bh, dx  900, dy   -61, mid
+big    planet 17 touch 3:  12.0 bh, dx  900, dy   -44, mid
+   15  big mid
+    7  medium far
+    8  medium mid
+    4  small far
+   11  small mid
+
+== main f27e3e6eb
+medium planet  7 touch 1:  23.7 bh, dx  900, dy  1531, far
+medium planet  7 touch 2:  12.0 bh, dx  900, dy   -63, mid
+medium planet  7 touch 3:  12.0 bh, dx  900, dy    -8, mid
+medium planet 12 touch 1:  12.0 bh, dx  900, dy   -17, mid
+medium planet 12 touch 2:  12.0 bh, dx  900, dy    69, mid
+medium planet 12 touch 3:  12.0 bh, dx  900, dy   -63, mid
+medium planet  3 touch 1:  16.7 bh, dx  900, dy   868, far
+medium planet  3 touch 2:  13.4 bh, dx  900, dy  -443, far
+medium planet  3 touch 3:  12.0 bh, dx  900, dy    -6, mid
+medium planet 13 touch 1:  12.0 bh, dx  900, dy   -12, mid
+medium planet 13 touch 2:  12.0 bh, dx  900, dy    68, mid
+medium planet 13 touch 3:  12.0 bh, dx  900, dy   -19, mid
+medium planet 17 touch 1:  12.3 bh, dx  900, dy   202, mid
+medium planet 17 touch 2:  12.0 bh, dx  900, dy    14, mid
+medium planet 17 touch 3:  12.6 bh, dx  900, dy  -288, far
+small  planet  7 touch 1:  12.0 bh, dx  900, dy    59, mid
+small  planet  7 touch 2:  12.4 bh, dx  900, dy   226, mid
+small  planet  7 touch 3:  12.0 bh, dx  900, dy   -34, mid
+small  planet 12 touch 1:  12.1 bh, dx  900, dy   139, mid
+small  planet 12 touch 2:  12.1 bh, dx  900, dy   -87, mid
+small  planet 12 touch 3:  12.0 bh, dx  900, dy    48, mid
+small  planet  3 touch 1:  12.0 bh, dx  900, dy    23, mid
+small  planet  3 touch 2:  12.1 bh, dx  900, dy   -97, mid
+small  planet  3 touch 3:  12.0 bh, dx  900, dy   -20, mid
+small  planet 13 touch 1:  13.3 bh, dx  900, dy  -426, far
+small  planet 13 touch 2:  16.7 bh, dx  900, dy  -868, far
+small  planet 13 touch 3:  12.8 bh, dx  900, dy  -345, far
+small  planet 17 touch 1:  12.6 bh, dx  900, dy   282, far
+small  planet 17 touch 2:  12.0 bh, dx  900, dy   -23, mid
+small  planet 17 touch 3:  12.0 bh, dx  900, dy    29, mid
+big    planet  7 touch 1:  12.0 bh, dx  900, dy   -45, mid
+big    planet  7 touch 2:  12.0 bh, dx  900, dy   -33, mid
+big    planet  7 touch 3:  12.0 bh, dx  900, dy     9, mid
+big    planet 12 touch 1:  12.0 bh, dx  900, dy    58, mid
+big    planet 12 touch 2:  14.0 bh, dx  900, dy   547, far
+big    planet 12 touch 3:  12.0 bh, dx  900, dy   -15, mid
+big    planet  3 touch 1:  12.1 bh, dx  900, dy   103, mid
+big    planet  3 touch 2:  12.2 bh, dx  900, dy   180, mid
+big    planet  3 touch 3:  12.5 bh, dx  900, dy  -275, far
+big    planet 13 touch 1:  12.0 bh, dx  900, dy    51, mid
+big    planet 13 touch 2:  12.0 bh, dx  900, dy   -68, mid
+big    planet 13 touch 3:  12.0 bh, dx  900, dy   -72, mid
+big    planet 17 touch 1:  18.7 bh, dx  900, dy -1075, far
+big    planet 17 touch 2:  14.1 bh, dx  900, dy   550, far
+big    planet 17 touch 3:  12.0 bh, dx  900, dy    55, mid
+    4  big far
+   11  big mid
+    4  medium far
+   11  medium mid
+    4  small far
+   11  small mid

@@ -5,6 +5,7 @@ node_modules/
 # Godot caches
 .godot/
 .import/
+*.import
 
 # Orb's private notes (name franchise inspirations; never published)
 .private/

@@ -1,0 +1,763 @@
+w9b-split-sweep: run records (Camera, 2026-12-08). Every Godot run headless through tools/godot-run.sh, a fresh data folder each.
+Trees: 9b = land-w9b 0f61490d1 (git archive, autocrlf off). main+opening = main f27e3e6eb with only data/biomes/planet.json and sizes.json from land-w9b.
+fix = 9b with w9b-split-sweep.patch. The probe is a scratch copy of split_sweep.gd that runs only _intro_resize_all and _opening_default,
+with trace lines (OD: the opening, each tick not in one view and every 30th; IT: each intro tick with a divider or two panes). --oldopen pins WorldPin.oldOpening() first;
+--budget=off runs the travel budget off, as the game ships it (the sweep runs it on).
+
+=== probe, 9b ===
+intro resize double_drop 0         divider ticks 95, two-pane ticks 47, subject off 0, bad values 0
+intro resize latecomer 0           divider ticks 95, two-pane ticks 47, subject off 0, bad values 0
+intro resize latecomer 1           divider ticks 149, two-pane ticks 101, subject off 0, bad values 0
+intro resize long_look 1           divider ticks 215, two-pane ticks 167, subject off 0, bad values 0
+opening default                    one view, edge margin 0.077 of the width, smallest 0.084 of the height, opening-keep ticks 0
+FAIL  intro resize double_drop first 0 gap 48: the frame asked for a divider on 95 intro ticks
+FAIL  intro resize double_drop first 0 gap 48: two panes were up on 47 intro ticks (the mask would draw a line)
+FAIL  intro resize latecomer first 0 gap 154: the frame asked for a divider on 95 intro ticks
+FAIL  intro resize latecomer first 0 gap 154: two panes were up on 47 intro ticks (the mask would draw a line)
+FAIL  intro resize latecomer first 1 gap 100: the frame asked for a divider on 149 intro ticks
+FAIL  intro resize latecomer first 1 gap 100: two panes were up on 101 intro ticks (the mask would draw a line)
+FAIL  intro resize long_look first 1 gap 48: the frame asked for a divider on 215 intro ticks
+FAIL  intro resize long_look first 1 gap 48: two panes were up on 167 intro ticks (the mask would draw a line)
+FAIL  opening default: the layout was not one view
+probe done, 9 fails
+
+=== probe, 9b, budget off ===
+intro resize double_drop 0         divider ticks 95, two-pane ticks 47, subject off 0, bad values 0
+intro resize latecomer 0           divider ticks 95, two-pane ticks 47, subject off 0, bad values 0
+intro resize latecomer 1           divider ticks 149, two-pane ticks 101, subject off 0, bad values 0
+intro resize long_look 1           divider ticks 215, two-pane ticks 167, subject off 0, bad values 0
+opening default                    one view, edge margin 0.077 of the width, smallest 0.084 of the height, opening-keep ticks 0
+FAIL  intro resize double_drop first 0 gap 48: the frame asked for a divider on 95 intro ticks
+FAIL  intro resize double_drop first 0 gap 48: two panes were up on 47 intro ticks (the mask would draw a line)
+FAIL  intro resize latecomer first 0 gap 154: the frame asked for a divider on 95 intro ticks
+FAIL  intro resize latecomer first 0 gap 154: two panes were up on 47 intro ticks (the mask would draw a line)
+FAIL  intro resize latecomer first 1 gap 100: the frame asked for a divider on 149 intro ticks
+FAIL  intro resize latecomer first 1 gap 100: two panes were up on 101 intro ticks (the mask would draw a line)
+FAIL  intro resize long_look first 1 gap 48: the frame asked for a divider on 215 intro ticks
+FAIL  intro resize long_look first 1 gap 48: two panes were up on 167 intro ticks (the mask would draw a line)
+FAIL  opening default: the layout was not one view
+FAIL  opening default: a fighter within 0.077 of the screen edge (bound 0.08)
+probe done, 10 fails
+
+=== probe, 9b, old opening ===
+intro resize double_drop 0         divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize latecomer 0           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize latecomer 1           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize long_look 1           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+opening default                    one view, edge margin 0.053 of the width, smallest 0.077 of the height, opening-keep ticks 9
+probe done, 0 fails
+
+=== probe, main+opening ===
+intro resize double_drop 0         divider ticks 95, two-pane ticks 47, subject off 0, bad values 0
+intro resize latecomer 0           divider ticks 95, two-pane ticks 47, subject off 0, bad values 0
+intro resize latecomer 1           divider ticks 149, two-pane ticks 101, subject off 0, bad values 0
+intro resize long_look 1           divider ticks 215, two-pane ticks 167, subject off 0, bad values 0
+opening default                    one view, edge margin 0.077 of the width, smallest 0.084 of the height, opening-keep ticks 0
+FAIL  intro resize double_drop first 0 gap 48: the frame asked for a divider on 95 intro ticks
+FAIL  intro resize double_drop first 0 gap 48: two panes were up on 47 intro ticks (the mask would draw a line)
+FAIL  intro resize latecomer first 0 gap 154: the frame asked for a divider on 95 intro ticks
+FAIL  intro resize latecomer first 0 gap 154: two panes were up on 47 intro ticks (the mask would draw a line)
+FAIL  intro resize latecomer first 1 gap 100: the frame asked for a divider on 149 intro ticks
+FAIL  intro resize latecomer first 1 gap 100: two panes were up on 101 intro ticks (the mask would draw a line)
+FAIL  intro resize long_look first 1 gap 48: the frame asked for a divider on 215 intro ticks
+FAIL  intro resize long_look first 1 gap 48: two panes were up on 167 intro ticks (the mask would draw a line)
+FAIL  opening default: the layout was not one view
+probe done, 9 fails
+
+=== probe, fix ===
+intro resize double_drop 0         divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize latecomer 0           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize latecomer 1           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize long_look 1           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+opening default                    one view, edge margin 0.338 of the width, smallest 0.069 of the height, opening-keep ticks 0
+probe done, 0 fails
+
+=== probe, fix, budget off ===
+intro resize double_drop 0         divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize latecomer 0           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize latecomer 1           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize long_look 1           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+opening default                    one view, edge margin 0.338 of the width, smallest 0.069 of the height, opening-keep ticks 0
+probe done, 0 fails
+
+=== the first version of the fix (reset's opening rule without the floor clause): the full sweep failed one staged row, so it was narrowed ===
+FAIL  launch split 26718: 5 cuts for the travel budget in a 0.7 s flight (bound 4)
+FAIL  launch split 26718: 5 cuts for the travel budget in a 0.7 s flight (bound 4)
+lag bound launch split 26718       worst 8.993 of the width, off the screen at most 35 ticks, whips 0, safety cuts 0, budget cuts 5, ticks held back 120
+launch split 26718                 splits 1 merges 0 swings 0 slams 0, merged opening split solo split
+
+=== the final fix: camera suite, full split_sweep (the gate's and the nightly's arguments) and Rendering's gates (kp.sh, below-normal) ===
+== suite
+chase_rush_check       exit 0 chase_rush_check: 254 checks passed 
+cross_ko_check         exit 0 cross_ko_check: 21 checks passed 
+cut_register_check     exit 0 cut_register_check: 73 checks passed 
+flight_shots_check     exit 0 flight_shots_check: 723 checks passed 
+launch_shots_check     exit 0 launch_shots_check: 1180 checks passed 
+own_pane_check         exit 0 own_pane_check: 12 checks passed 
+peak_retry_check       exit 0 peak_retry_check: 1 check passed 
+peak_shot_check        exit 0 peak_shot_check: 24 checks passed 
+reduced_pan_cap_check  exit 0 reduced_pan_cap_check: 141 checks passed 
+reset_frame_check      exit 0 reset_frame_check: 8 checks passed 
+split_share_check      exit 0 split_share_check: 26 checks passed 
+split_vision_check     exit 0 split_vision_check: 13 checks passed 
+struggle_far_check     exit 0 struggle_far_check: 11 checks passed 
+struggle_view_check    exit 0 struggle_view_check: 17 checks passed 
+swing_fight_check      exit 0 swing_fight_check: 10 checks passed 
+swing_places_check     exit 0 swing_places_check: 33 checks passed 
+swing_read_check       exit 0 swing_read_check: 14420 checks passed 
+swing_real_check       exit 0 swing_real_check: 48 checks passed 
+swing_shot_check       exit 0 swing_shot_check: 164 checks passed 
+split_sweep            exit 0 split sweep passed 
+== gates
+26 of 26 gates exit 0
+kp-done
+intro resize double_drop 0         divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize latecomer 0           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize latecomer 1           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+intro resize long_look 1           divider ticks 0, two-pane ticks 0, subject off 0, bad values 0
+lag bound launch split 26718       worst 8.993 of the width, off the screen at most 35 ticks, whips 0, safety cuts 0, budget cuts 2, ticks held back 103
+launch split 26718                 splits 1 merges 0 swings 0 slams 0, split solo split
+opening default                    one view, edge margin 0.338 of the width, smallest 0.069 of the height, opening-keep ticks 0
+
+=== trace, 9b: the opening (OD) ===
+OD t=0 mode=split sep=1.000 z=0.8160 dx=809 y0=3051 y1=3797 g0=3016 g1=3797 st=free/free solo=
+OD t=1 mode=split sep=1.000 z=0.8160 dx=715 y0=3092 y1=3808 g0=3029 g1=3808 st=free/free solo=
+OD t=2 mode=split sep=1.000 z=0.8145 dx=618 y0=3134 y1=3829 g0=3051 g1=3829 st=free/free solo=
+OD t=3 mode=split sep=1.000 z=0.8145 dx=540 y0=3168 y1=3845 g0=3066 g1=3845 st=free/free solo=
+OD t=4 mode=split sep=1.000 z=0.8146 dx=479 y0=3193 y1=3844 g0=3103 g1=3831 st=free/free solo=
+OD t=5 mode=split sep=1.000 z=0.8146 dx=438 y0=3209 y1=3843 g0=3149 g1=3791 st=free/free solo=
+OD t=6 mode=split sep=1.000 z=0.8147 dx=405 y0=3221 y1=3842 g0=3201 g1=3717 st=free/free solo=
+OD t=7 mode=split sep=1.000 z=0.8148 dx=374 y0=3247 y1=3840 g0=3247 g1=3657 st=free/free solo=
+OD t=8 mode=split sep=1.000 z=0.8148 dx=345 y0=3280 y1=3838 g0=3280 g1=3610 st=free/free solo=
+OD t=9 mode=split sep=1.000 z=0.8149 dx=318 y0=3311 y1=3835 g0=3311 g1=3582 st=free/free solo=
+OD t=10 mode=split sep=1.000 z=0.8149 dx=292 y0=3331 y1=3832 g0=3331 g1=3573 st=free/free solo=
+OD t=11 mode=split sep=1.000 z=0.8150 dx=267 y0=3345 y1=3829 g0=3345 g1=3565 st=free/free solo=
+OD t=12 mode=split sep=1.000 z=0.8150 dx=244 y0=3358 y1=3825 g0=3358 g1=3558 st=free/free solo=
+OD t=13 mode=split sep=1.000 z=0.8151 dx=222 y0=3373 y1=3821 g0=3373 g1=3551 st=free/free solo=
+OD t=14 mode=split sep=1.000 z=0.8151 dx=201 y0=3387 y1=3817 g0=3387 g1=3546 st=free/free solo=
+OD t=15 mode=split sep=1.000 z=0.8152 dx=180 y0=3400 y1=3813 g0=3400 g1=3543 st=free/free solo=
+OD t=16 mode=split sep=1.000 z=0.8152 dx=160 y0=3414 y1=3809 g0=3414 g1=3540 st=free/free solo=
+OD t=17 mode=split sep=1.000 z=0.8152 dx=141 y0=3429 y1=3804 g0=3429 g1=3538 st=free/free solo=
+OD t=18 mode=split sep=1.000 z=0.8153 dx=123 y0=3444 y1=3799 g0=3444 g1=3535 st=free/free solo=
+OD t=19 mode=split sep=1.000 z=0.8153 dx=105 y0=3458 y1=3795 g0=3458 g1=3533 st=free/free solo=
+OD t=20 mode=split sep=1.000 z=0.8153 dx=87 y0=3468 y1=3790 g0=3468 g1=3531 st=free/free solo=
+OD t=21 mode=split sep=1.000 z=0.8154 dx=70 y0=3477 y1=3785 g0=3477 g1=3527 st=free/free solo=
+OD t=22 mode=split sep=1.000 z=0.8154 dx=53 y0=3486 y1=3779 g0=3486 g1=3523 st=free/free solo=
+OD t=23 mode=split sep=1.000 z=0.8154 dx=37 y0=3495 y1=3774 g0=3495 g1=3519 st=free/free solo=
+OD t=24 mode=split sep=1.000 z=0.8154 dx=20 y0=3502 y1=3769 g0=3501 g1=3515 st=free/free solo=
+OD t=25 mode=split sep=1.000 z=0.8155 dx=4 y0=3509 y1=3764 g0=3506 g1=3509 st=free/free solo=
+OD t=26 mode=split sep=1.000 z=0.8155 dx=-11 y0=3515 y1=3758 g0=3511 g1=3504 st=free/free solo=
+OD t=27 mode=split sep=1.000 z=0.8155 dx=-27 y0=3522 y1=3753 g0=3517 g1=3498 st=free/free solo=
+OD t=28 mode=split sep=1.000 z=0.8155 dx=-42 y0=3528 y1=3747 g0=3520 g1=3492 st=free/free solo=
+OD t=29 mode=split sep=1.000 z=0.8156 dx=-57 y0=3535 y1=3742 g0=3524 g1=3484 st=free/free solo=
+OD t=30 mode=split sep=1.000 z=0.8156 dx=-73 y0=3541 y1=3736 g0=3527 g1=3475 st=free/free solo=
+OD t=31 mode=split sep=1.000 z=0.8156 dx=-88 y0=3547 y1=3731 g0=3531 g1=3467 st=free/free solo=
+OD t=32 mode=split sep=1.000 z=0.8156 dx=-103 y0=3553 y1=3725 g0=3533 g1=3459 st=free/free solo=
+OD t=33 mode=split sep=1.000 z=0.8156 dx=-118 y0=3558 y1=3720 g0=3535 g1=3448 st=free/free solo=
+OD t=34 mode=split sep=1.000 z=0.8157 dx=-132 y0=3563 y1=3714 g0=3537 g1=3439 st=free/free solo=
+OD t=35 mode=split sep=1.000 z=0.8157 dx=-146 y0=3568 y1=3708 g0=3539 g1=3430 st=free/free solo=
+OD t=36 mode=split sep=1.000 z=0.8157 dx=-158 y0=3572 y1=3703 g0=3541 g1=3424 st=free/free solo=
+OD t=37 mode=split sep=1.000 z=0.8157 dx=-169 y0=3575 y1=3697 g0=3543 g1=3419 st=free/free solo=
+OD t=38 mode=split sep=1.000 z=0.8157 dx=-179 y0=3578 y1=3691 g0=3546 g1=3417 st=free/free solo=
+OD t=39 mode=split sep=1.000 z=0.8157 dx=-188 y0=3581 y1=3686 g0=3548 g1=3416 st=free/free solo=
+OD t=40 mode=split sep=1.000 z=0.8157 dx=-196 y0=3582 y1=3680 g0=3553 g1=3416 st=free/free solo=
+OD t=41 mode=split sep=1.000 z=0.8158 dx=-204 y0=3583 y1=3674 g0=3559 g1=3418 st=free/free solo=
+OD t=42 mode=closing sep=0.970 z=0.8158 dx=-211 y0=3584 y1=3668 g0=3564 g1=3420 st=free/free solo=
+OD t=43 mode=closing sep=0.939 z=0.8161 dx=-218 y0=3583 y1=3663 g0=3569 g1=3424 st=free/free solo=
+OD t=44 mode=closing sep=0.909 z=0.8168 dx=-224 y0=3582 y1=3657 g0=3574 g1=3428 st=free/free solo=
+OD t=45 mode=closing sep=0.879 z=0.8180 dx=-229 y0=3581 y1=3651 g0=3579 g1=3434 st=free/free solo=
+OD t=46 mode=closing sep=0.848 z=0.8200 dx=-235 y0=3585 y1=3645 g0=3585 g1=3440 st=free/free solo=
+OD t=47 mode=closing sep=0.818 z=0.8229 dx=-239 y0=3606 y1=3640 g0=3606 g1=3446 st=free/free solo=
+OD t=48 mode=closing sep=0.788 z=0.8270 dx=-244 y0=3631 y1=3635 g0=3631 g1=3453 st=free/free solo=
+OD t=49 mode=closing sep=0.758 z=0.8322 dx=-248 y0=3656 y1=3631 g0=3656 g1=3460 st=free/free solo=
+OD t=50 mode=closing sep=0.727 z=0.8382 dx=-252 y0=3683 y1=3628 g0=3683 g1=3466 st=free/free solo=
+OD t=51 mode=closing sep=0.697 z=0.8446 dx=-256 y0=3718 y1=3626 g0=3718 g1=3471 st=free/free solo=
+OD t=52 mode=closing sep=0.667 z=0.8511 dx=-260 y0=3753 y1=3625 g0=3753 g1=3477 st=free/free solo=
+OD t=53 mode=closing sep=0.636 z=0.8573 dx=-263 y0=3788 y1=3625 g0=3788 g1=3483 st=free/free solo=
+OD t=54 mode=closing sep=0.606 z=0.8629 dx=-267 y0=3811 y1=3625 g0=3811 g1=3489 st=free/free solo=
+OD t=55 mode=closing sep=0.576 z=0.8680 dx=-270 y0=3823 y1=3626 g0=3823 g1=3495 st=free/free solo=
+OD t=56 mode=closing sep=0.545 z=0.8723 dx=-273 y0=3836 y1=3628 g0=3836 g1=3499 st=free/free solo=
+OD t=57 mode=closing sep=0.515 z=0.8755 dx=-276 y0=3849 y1=3630 g0=3849 g1=3503 st=free/free solo=
+OD t=58 mode=closing sep=0.485 z=0.8782 dx=-279 y0=3848 y1=3632 g0=3847 g1=3507 st=free/free solo=
+OD t=59 mode=closing sep=0.455 z=0.8803 dx=-282 y0=3848 y1=3635 g0=3845 g1=3511 st=free/free solo=
+OD t=60 mode=closing sep=0.424 z=0.8819 dx=-284 y0=3846 y1=3638 g0=3843 g1=3516 st=free/free solo=
+OD t=61 mode=closing sep=0.394 z=0.8830 dx=-287 y0=3845 y1=3642 g0=3839 g1=3519 st=free/free solo=
+OD t=62 mode=closing sep=0.364 z=0.8838 dx=-290 y0=3844 y1=3646 g0=3835 g1=3522 st=free/free solo=
+OD t=63 mode=closing sep=0.333 z=0.8843 dx=-292 y0=3843 y1=3650 g0=3831 g1=3525 st=free/free solo=
+OD t=64 mode=closing sep=0.303 z=0.8846 dx=-295 y0=3842 y1=3654 g0=3826 g1=3527 st=free/free solo=
+OD t=65 mode=closing sep=0.273 z=0.8847 dx=-297 y0=3842 y1=3658 g0=3822 g1=3530 st=free/free solo=
+OD t=66 mode=closing sep=0.242 z=0.8847 dx=-300 y0=3842 y1=3663 g0=3818 g1=3532 st=free/free solo=
+OD t=67 mode=closing sep=0.212 z=0.8846 dx=-302 y0=3842 y1=3667 g0=3814 g1=3534 st=free/free solo=
+OD t=68 mode=closing sep=0.182 z=0.8845 dx=-304 y0=3842 y1=3672 g0=3810 g1=3535 st=free/free solo=
+OD t=69 mode=closing sep=0.152 z=0.8844 dx=-307 y0=3844 y1=3677 g0=3807 g1=3537 st=free/free solo=
+OD t=70 mode=closing sep=0.121 z=0.8842 dx=-309 y0=3845 y1=3682 g0=3805 g1=3539 st=free/free solo=
+OD t=71 mode=closing sep=0.091 z=0.8836 dx=-317 y0=3847 y1=3683 g0=3802 g1=3539 st=free/free solo=
+OD t=72 mode=closing sep=0.061 z=0.8826 dx=-326 y0=3850 y1=3683 g0=3800 g1=3539 st=free/free solo=
+OD t=73 mode=closing sep=0.030 z=0.8812 dx=-335 y0=3853 y1=3683 g0=3798 g1=3539 st=free/free solo=
+OD t=90 mode=merged sep=0.000 z=0.8782 dx=-112 y0=3936 y1=3913 g0=3812 g1=3793 st=free/free solo=
+OD t=120 mode=merged sep=0.000 z=1.0468 dx=-58 y0=3877 y1=3877 g0=3798 g1=3792 st=locked/locked solo=
+OD t=150 mode=merged sep=0.000 z=1.1365 dx=-58 y0=3870 y1=3870 g0=3795 g1=3794 st=locked/locked solo=
+
+=== trace, fix: the opening (OD) ===
+OD t=0 mode=merged sep=0.000 z=0.4505 dx=809 y0=3051 y1=3797 g0=3016 g1=3797 st=free/free solo=
+OD t=30 mode=merged sep=0.000 z=0.6521 dx=-73 y0=3541 y1=3736 g0=3527 g1=3475 st=free/free solo=
+OD t=60 mode=merged sep=0.000 z=0.8629 dx=-284 y0=3846 y1=3638 g0=3843 g1=3516 st=free/free solo=
+OD t=90 mode=merged sep=0.000 z=0.8701 dx=-112 y0=3936 y1=3913 g0=3812 g1=3793 st=free/free solo=
+OD t=120 mode=merged sep=0.000 z=1.0454 dx=-58 y0=3877 y1=3877 g0=3798 g1=3792 st=locked/locked solo=
+OD t=150 mode=merged sep=0.000 z=1.1363 dx=-58 y0=3870 y1=3870 g0=3795 g1=3794 st=locked/locked solo=
+
+=== trace, 9b: intro ticks with a divider or two panes (IT) ===
+IT intro resize double_drop first 0 gap 48 t=192 left=107 solo=/-1 mode=opening sep=0.037 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=193 left=106 solo=/-1 mode=opening sep=0.074 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=194 left=105 solo=/-1 mode=opening sep=0.111 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=195 left=104 solo=/-1 mode=opening sep=0.148 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=196 left=103 solo=/-1 mode=opening sep=0.185 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=197 left=102 solo=/-1 mode=opening sep=0.222 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=198 left=101 solo=/-1 mode=opening sep=0.259 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=199 left=100 solo=/-1 mode=opening sep=0.296 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=200 left=99 solo=/-1 mode=opening sep=0.333 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=201 left=98 solo=/-1 mode=opening sep=0.370 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=202 left=97 solo=/-1 mode=opening sep=0.407 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=203 left=96 solo=/-1 mode=opening sep=0.444 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=204 left=95 solo=/-1 mode=opening sep=0.481 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=205 left=94 solo=/-1 mode=opening sep=0.519 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=206 left=93 solo=/-1 mode=opening sep=0.556 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=207 left=92 solo=/-1 mode=opening sep=0.593 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=208 left=91 solo=/-1 mode=opening sep=0.630 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=209 left=90 solo=/-1 mode=opening sep=0.667 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=210 left=89 solo=/-1 mode=opening sep=0.704 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=211 left=88 solo=/-1 mode=opening sep=0.741 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=212 left=87 solo=/-1 mode=opening sep=0.778 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=213 left=86 solo=/-1 mode=opening sep=0.815 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=214 left=85 solo=/-1 mode=opening sep=0.852 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=215 left=84 solo=/-1 mode=opening sep=0.889 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=216 left=83 solo=/-1 mode=opening sep=0.926 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=217 left=82 solo=/-1 mode=opening sep=0.963 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=218 left=81 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=219 left=80 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=220 left=79 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=221 left=78 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=222 left=77 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=223 left=76 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=224 left=75 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=225 left=74 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=226 left=73 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=227 left=72 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=228 left=71 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=229 left=70 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=230 left=69 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=231 left=68 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=232 left=67 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=233 left=66 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=234 left=65 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=235 left=64 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=236 left=63 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=237 left=62 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=238 left=61 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=239 left=60 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=240 left=59 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=241 left=58 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=242 left=57 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=243 left=56 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=244 left=55 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=245 left=54 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=246 left=53 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=247 left=52 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=248 left=51 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=249 left=50 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=250 left=49 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=251 left=48 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=252 left=47 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=253 left=46 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=254 left=45 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=255 left=44 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=256 left=43 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=257 left=42 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=258 left=41 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=259 left=40 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=260 left=39 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=261 left=38 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=262 left=37 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=263 left=36 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=264 left=35 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=265 left=34 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=266 left=33 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=267 left=32 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=268 left=31 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=269 left=30 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=270 left=29 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=271 left=28 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=272 left=27 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=273 left=26 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=274 left=25 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=275 left=24 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=276 left=23 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=277 left=22 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=278 left=21 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=279 left=20 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=280 left=19 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=281 left=18 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=282 left=17 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=283 left=16 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=284 left=15 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=285 left=14 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize double_drop first 0 gap 48 t=286 left=13 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=348 left=107 solo=/-1 mode=opening sep=0.037 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=349 left=106 solo=/-1 mode=opening sep=0.074 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=350 left=105 solo=/-1 mode=opening sep=0.111 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=351 left=104 solo=/-1 mode=opening sep=0.148 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=352 left=103 solo=/-1 mode=opening sep=0.185 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=353 left=102 solo=/-1 mode=opening sep=0.222 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=354 left=101 solo=/-1 mode=opening sep=0.259 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=355 left=100 solo=/-1 mode=opening sep=0.296 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=356 left=99 solo=/-1 mode=opening sep=0.333 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=357 left=98 solo=/-1 mode=opening sep=0.370 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=358 left=97 solo=/-1 mode=opening sep=0.407 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=359 left=96 solo=/-1 mode=opening sep=0.444 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=360 left=95 solo=/-1 mode=opening sep=0.481 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=361 left=94 solo=/-1 mode=opening sep=0.519 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=362 left=93 solo=/-1 mode=opening sep=0.556 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=363 left=92 solo=/-1 mode=opening sep=0.593 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=364 left=91 solo=/-1 mode=opening sep=0.630 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=365 left=90 solo=/-1 mode=opening sep=0.667 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=366 left=89 solo=/-1 mode=opening sep=0.704 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=367 left=88 solo=/-1 mode=opening sep=0.741 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=368 left=87 solo=/-1 mode=opening sep=0.778 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=369 left=86 solo=/-1 mode=opening sep=0.815 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=370 left=85 solo=/-1 mode=opening sep=0.852 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=371 left=84 solo=/-1 mode=opening sep=0.889 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=372 left=83 solo=/-1 mode=opening sep=0.926 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=373 left=82 solo=/-1 mode=opening sep=0.963 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=374 left=81 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=375 left=80 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=376 left=79 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=377 left=78 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=378 left=77 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=379 left=76 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=380 left=75 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=381 left=74 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=382 left=73 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=383 left=72 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=384 left=71 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=385 left=70 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=386 left=69 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=387 left=68 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=388 left=67 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=389 left=66 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=390 left=65 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=391 left=64 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=392 left=63 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=393 left=62 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=394 left=61 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=395 left=60 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=396 left=59 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=397 left=58 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=398 left=57 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=399 left=56 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=400 left=55 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=401 left=54 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=402 left=53 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=403 left=52 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=404 left=51 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=405 left=50 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=406 left=49 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=407 left=48 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=408 left=47 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=409 left=46 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=410 left=45 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=411 left=44 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=412 left=43 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=413 left=42 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=414 left=41 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=415 left=40 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=416 left=39 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=417 left=38 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=418 left=37 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=419 left=36 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=420 left=35 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=421 left=34 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=422 left=33 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=423 left=32 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=424 left=31 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=425 left=30 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=426 left=29 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=427 left=28 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=428 left=27 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=429 left=26 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=430 left=25 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=431 left=24 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=432 left=23 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=433 left=22 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=434 left=21 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=435 left=20 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=436 left=19 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=437 left=18 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=438 left=17 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=439 left=16 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=440 left=15 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=441 left=14 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 0 gap 154 t=442 left=13 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=294 left=161 solo=/-1 mode=opening sep=0.037 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=295 left=160 solo=/-1 mode=opening sep=0.074 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=296 left=159 solo=/-1 mode=opening sep=0.111 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=297 left=158 solo=/-1 mode=opening sep=0.148 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=298 left=157 solo=/-1 mode=opening sep=0.185 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=299 left=156 solo=/-1 mode=opening sep=0.222 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=300 left=155 solo=/-1 mode=opening sep=0.259 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=301 left=154 solo=/-1 mode=opening sep=0.296 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=302 left=153 solo=/-1 mode=opening sep=0.333 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=303 left=152 solo=/-1 mode=opening sep=0.370 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=304 left=151 solo=/-1 mode=opening sep=0.407 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=305 left=150 solo=/-1 mode=opening sep=0.444 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=306 left=149 solo=/-1 mode=opening sep=0.481 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=307 left=148 solo=/-1 mode=opening sep=0.519 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=308 left=147 solo=/-1 mode=opening sep=0.556 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=309 left=146 solo=/-1 mode=opening sep=0.593 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=310 left=145 solo=/-1 mode=opening sep=0.630 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=311 left=144 solo=/-1 mode=opening sep=0.667 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=312 left=143 solo=/-1 mode=opening sep=0.704 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=313 left=142 solo=/-1 mode=opening sep=0.741 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=314 left=141 solo=/-1 mode=opening sep=0.778 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=315 left=140 solo=/-1 mode=opening sep=0.815 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=316 left=139 solo=/-1 mode=opening sep=0.852 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=317 left=138 solo=/-1 mode=opening sep=0.889 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=318 left=137 solo=/-1 mode=opening sep=0.926 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=319 left=136 solo=/-1 mode=opening sep=0.963 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=320 left=135 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=321 left=134 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=322 left=133 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=323 left=132 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=324 left=131 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=325 left=130 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=326 left=129 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=327 left=128 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=328 left=127 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=329 left=126 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=330 left=125 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=331 left=124 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=332 left=123 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=333 left=122 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=334 left=121 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=335 left=120 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=336 left=119 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=337 left=118 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=338 left=117 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=339 left=116 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=340 left=115 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=341 left=114 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=342 left=113 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=343 left=112 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=344 left=111 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=345 left=110 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=346 left=109 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=347 left=108 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=348 left=107 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=349 left=106 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=350 left=105 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=351 left=104 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=352 left=103 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=353 left=102 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=354 left=101 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=355 left=100 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=356 left=99 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=357 left=98 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=358 left=97 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=359 left=96 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=360 left=95 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=361 left=94 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=362 left=93 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=363 left=92 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=364 left=91 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=365 left=90 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=366 left=89 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=367 left=88 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=368 left=87 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=369 left=86 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=370 left=85 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=371 left=84 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=372 left=83 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=373 left=82 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=374 left=81 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=375 left=80 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=376 left=79 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=377 left=78 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=378 left=77 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=379 left=76 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=380 left=75 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=381 left=74 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=382 left=73 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=383 left=72 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=384 left=71 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=385 left=70 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=386 left=69 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=387 left=68 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=388 left=67 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=389 left=66 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=390 left=65 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=391 left=64 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=392 left=63 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=393 left=62 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=394 left=61 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=395 left=60 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=396 left=59 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=397 left=58 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=398 left=57 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=399 left=56 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=400 left=55 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=401 left=54 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=402 left=53 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=403 left=52 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=404 left=51 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=405 left=50 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=406 left=49 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=407 left=48 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=408 left=47 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=409 left=46 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=410 left=45 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=411 left=44 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=412 left=43 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=413 left=42 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=414 left=41 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=415 left=40 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=416 left=39 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=417 left=38 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=418 left=37 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=419 left=36 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=420 left=35 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=421 left=34 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=422 left=33 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=423 left=32 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=424 left=31 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=425 left=30 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=426 left=29 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=427 left=28 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=428 left=27 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=429 left=26 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=430 left=25 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=431 left=24 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=432 left=23 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=433 left=22 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=434 left=21 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=435 left=20 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=436 left=19 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=437 left=18 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=438 left=17 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=439 left=16 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=440 left=15 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=441 left=14 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize latecomer first 1 gap 100 t=442 left=13 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=192 left=227 solo=/-1 mode=opening sep=0.037 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=193 left=226 solo=/-1 mode=opening sep=0.074 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=194 left=225 solo=/-1 mode=opening sep=0.111 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=195 left=224 solo=/-1 mode=opening sep=0.148 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=196 left=223 solo=/-1 mode=opening sep=0.185 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=197 left=222 solo=/-1 mode=opening sep=0.222 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=198 left=221 solo=/-1 mode=opening sep=0.259 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=199 left=220 solo=/-1 mode=opening sep=0.296 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=200 left=219 solo=/-1 mode=opening sep=0.333 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=201 left=218 solo=/-1 mode=opening sep=0.370 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=202 left=217 solo=/-1 mode=opening sep=0.407 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=203 left=216 solo=/-1 mode=opening sep=0.444 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=204 left=215 solo=/-1 mode=opening sep=0.481 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=205 left=214 solo=/-1 mode=opening sep=0.519 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=206 left=213 solo=/-1 mode=opening sep=0.556 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=207 left=212 solo=/-1 mode=opening sep=0.593 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=208 left=211 solo=/-1 mode=opening sep=0.630 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=209 left=210 solo=/-1 mode=opening sep=0.667 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=210 left=209 solo=/-1 mode=opening sep=0.704 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=211 left=208 solo=/-1 mode=opening sep=0.741 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=212 left=207 solo=/-1 mode=opening sep=0.778 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=213 left=206 solo=/-1 mode=opening sep=0.815 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=214 left=205 solo=/-1 mode=opening sep=0.852 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=215 left=204 solo=/-1 mode=opening sep=0.889 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=216 left=203 solo=/-1 mode=opening sep=0.926 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=217 left=202 solo=/-1 mode=opening sep=0.963 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=218 left=201 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=219 left=200 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=220 left=199 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=221 left=198 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=222 left=197 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=223 left=196 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=224 left=195 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=225 left=194 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=226 left=193 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=227 left=192 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=228 left=191 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=229 left=190 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=230 left=189 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=231 left=188 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=232 left=187 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=233 left=186 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=234 left=185 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=235 left=184 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=236 left=183 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=237 left=182 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=238 left=181 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=239 left=180 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=240 left=179 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=241 left=178 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=242 left=177 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=243 left=176 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=244 left=175 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=245 left=174 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=246 left=173 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=247 left=172 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=248 left=171 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=249 left=170 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=250 left=169 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=251 left=168 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=252 left=167 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=253 left=166 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=254 left=165 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=255 left=164 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=256 left=163 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=257 left=162 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=258 left=161 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=259 left=160 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=260 left=159 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=261 left=158 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=262 left=157 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=263 left=156 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=264 left=155 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=265 left=154 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=266 left=153 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=267 left=152 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=268 left=151 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=269 left=150 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=270 left=149 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=271 left=148 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=272 left=147 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=273 left=146 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=274 left=145 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=275 left=144 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=276 left=143 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=277 left=142 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=278 left=141 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=279 left=140 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=280 left=139 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=281 left=138 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=282 left=137 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=283 left=136 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=284 left=135 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=285 left=134 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=286 left=133 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=287 left=132 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=288 left=131 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=289 left=130 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=290 left=129 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=291 left=128 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=292 left=127 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=293 left=126 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=294 left=125 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=295 left=124 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=296 left=123 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=297 left=122 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=298 left=121 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=299 left=120 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=300 left=119 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=301 left=118 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=302 left=117 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=303 left=116 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=304 left=115 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=305 left=114 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=306 left=113 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=307 left=112 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=308 left=111 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=309 left=110 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=310 left=109 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=311 left=108 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=312 left=107 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=313 left=106 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=314 left=105 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=315 left=104 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=316 left=103 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=317 left=102 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=318 left=101 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=319 left=100 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=320 left=99 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=321 left=98 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=322 left=97 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=323 left=96 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=324 left=95 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=325 left=94 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=326 left=93 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=327 left=92 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=328 left=91 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=329 left=90 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=330 left=89 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=331 left=88 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=332 left=87 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=333 left=86 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=334 left=85 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=335 left=84 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=336 left=83 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=337 left=82 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=338 left=81 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=339 left=80 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=340 left=79 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=341 left=78 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=342 left=77 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=343 left=76 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=344 left=75 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=345 left=74 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=346 left=73 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=347 left=72 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=348 left=71 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=349 left=70 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=350 left=69 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=351 left=68 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=352 left=67 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=353 left=66 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=354 left=65 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=355 left=64 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=356 left=63 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=357 left=62 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=358 left=61 solo=/-1 mode=split sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=359 left=60 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=360 left=59 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=361 left=58 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=362 left=57 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=363 left=56 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=364 left=55 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=365 left=54 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=366 left=53 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=367 left=52 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=368 left=51 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=369 left=50 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=370 left=49 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=371 left=48 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=372 left=47 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=373 left=46 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=374 left=45 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=375 left=44 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=376 left=43 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=377 left=42 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=378 left=41 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=379 left=40 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=380 left=39 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=381 left=38 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=382 left=37 solo=intro/0 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=383 left=36 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=384 left=35 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=385 left=34 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=386 left=33 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=387 left=32 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=388 left=31 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=389 left=30 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=390 left=29 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=391 left=28 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=392 left=27 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=393 left=26 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=394 left=25 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=395 left=24 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=396 left=23 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=397 left=22 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=398 left=21 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=399 left=20 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=400 left=19 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=401 left=18 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=402 left=17 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=403 left=16 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=404 left=15 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=405 left=14 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro
+IT intro resize long_look first 1 gap 48 t=406 left=13 solo=intro/1 mode=solo sep=1.000 la=1.00 sz=1280x720 dx=900 y0=3011 y1=3792 g0=3011 g1=3792 st=intro/intro

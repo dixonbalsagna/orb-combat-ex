@@ -1,0 +1,2 @@
+gate: <scratch>/g/gbgold/golden.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/gbgold/parity.txt: no SCRIPT ERROR lines

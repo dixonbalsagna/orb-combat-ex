@@ -1,0 +1,2 @@
+golden: no SCRIPT ERROR lines
+parity: no SCRIPT ERROR lines

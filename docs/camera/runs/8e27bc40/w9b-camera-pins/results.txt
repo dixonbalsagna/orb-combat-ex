@@ -1,0 +1,403 @@
+w9b-camera-pins: run records (Camera, 2026-12-08). Every run headless through tools/godot-run.sh --fresh.
+Trees: 9b = land-w9b 8e27bc400 (git archive, autocrlf off). pinned = 9b with WorldPin.oldOpening() first in each check.
+main+opening = main f27e3e6eb with only data/biomes/planet.json and sizes.json from 8e27bc400. patched = 9b with w9b-camera-pins.patch applied (sha1 2f92616131d49d28c0b0c9f703d018a200f67cb8).
+
+=== struggle_far_check, 9b ===
+FAIL 3000 apart: the fire-back starts a struggle (0 ticks)
+FAIL 3000 apart: one view -1 ticks after the struggle began (eased, at most 45)
+FAIL staging, the park off at 3,000 apart: the knot in one view on 0 of 0 struggle ticks (under half: the far struggle the park is for)
+struggle_far_check: 3,000 apart one view -1 ticks in, 1,500 apart 32; park off at 3,000: knot in one view 0 of 0 ticks, a fighter outside his pane on 0
+struggle_far_check: 3 of 11 checks FAILED
+
+=== struggle_far_check, pinned ===
+struggle_far_check: 3,000 apart one view 33 ticks in, 1,500 apart 32; park off at 3,000: knot in one view 0 of 246 ticks, a fighter outside his pane on 8
+struggle_far_check: 11 checks passed
+
+=== struggle_far_check, main+opening ===
+FAIL 3000 apart: the fire-back starts a struggle (0 ticks)
+FAIL 3000 apart: one view -1 ticks after the struggle began (eased, at most 45)
+FAIL staging, the park off at 3,000 apart: the knot in one view on 0 of 0 struggle ticks (under half: the far struggle the park is for)
+struggle_far_check: 3,000 apart one view -1 ticks in, 1,500 apart 32; park off at 3,000: knot in one view 0 of 0 ticks, a fighter outside his pane on 0
+struggle_far_check: 3 of 11 checks FAILED
+
+=== struggle_far_check, patched ===
+struggle_far_check: 3,000 apart one view 33 ticks in, 1,500 apart 32; park off at 3,000: knot in one view 0 of 246 ticks, a fighter outside his pane on 8
+struggle_far_check: 11 checks passed
+
+=== peak_shot_check, 9b ===
+the top: most width 53000, landing width 8026 at tick 700, ended 810 (land), foe in frame 693 of 700, zoom rate up to 11.83 e-folds/s, the launcher's biggest step 0.030 of the width (735 back), splits 32, cuts 0; at the end's start: down h 0
+FAIL the shot split
+FAIL the zoom ran 11.829686 e-folds a second
+tier 1, send 1400: shot false, most width 0
+tier 2, send 2600: shot true, most width 8000
+tier 3, send 3700: shot true, most width 16000
+tier 4, send 5100: shot true, most width 33818
+FAIL tier 4's width was 33817.540513 against 32000.000000
+a brake: ended 390 (brake), biggest step 0.020
+a catch: ended 155 (catch), biggest zoom rate 11.83
+motion: cuts 2, most width 53000
+peak_shot_check: 3 of 24 checks FAILED
+
+=== peak_shot_check, pinned ===
+the top: most width 52620, landing width 8160 at tick 677, ended 787 (land), foe in frame 658 of 677, zoom rate up to 3.05 e-folds/s, the launcher's biggest step 0.030 of the width (712 back), splits 0, cuts 0; at the end's start: down h 0
+tier 1, send 1400: shot false, most width 0
+tier 2, send 2600: shot true, most width 8000
+tier 3, send 3700: shot true, most width 15998
+tier 4, send 5100: shot true, most width 31442
+a brake: ended 390 (brake), biggest step 0.023
+a catch: ended 155 (catch), biggest zoom rate 3.05
+motion: cuts 2, most width 53000
+peak_shot_check: 24 checks passed
+
+=== peak_shot_check, main+opening ===
+the top: most width 53000, landing width 8026 at tick 700, ended 810 (land), foe in frame 693 of 700, zoom rate up to 11.83 e-folds/s, the launcher's biggest step 0.030 of the width (735 back), splits 32, cuts 0; at the end's start: down h 0
+FAIL the shot split
+FAIL the zoom ran 11.829686 e-folds a second
+tier 1, send 1400: shot false, most width 0
+tier 2, send 2600: shot true, most width 8000
+tier 3, send 3700: shot true, most width 16000
+tier 4, send 5100: shot true, most width 33818
+FAIL tier 4's width was 33817.540513 against 32000.000000
+a brake: ended 390 (brake), biggest step 0.020
+a catch: ended 155 (catch), biggest zoom rate 11.83
+motion: cuts 2, most width 53000
+peak_shot_check: 3 of 24 checks FAILED
+
+=== peak_shot_check, patched ===
+the top: most width 52620, landing width 8160 at tick 677, ended 787 (land), foe in frame 658 of 677, zoom rate up to 3.05 e-folds/s, the launcher's biggest step 0.030 of the width (712 back), splits 0, cuts 0; at the end's start: down h 0
+tier 1, send 1400: shot false, most width 0
+tier 2, send 2600: shot true, most width 8000
+tier 3, send 3700: shot true, most width 15998
+tier 4, send 5100: shot true, most width 31442
+a brake: ended 390 (brake), biggest step 0.023
+a catch: ended 155 (catch), biggest zoom rate 3.05
+motion: cuts 2, most width 53000
+peak_shot_check: 24 checks passed
+
+=== reduced_pan_cap_check, 9b ===
+    on screen: step 0.039 without, 0.026 with; its change 0.006 without, 0.008 with (tick 203 pane 0)
+seed 1, 0 after the send, 1 taps, share 0.7: reduced, launched travel max 0.045 without the cap, 0.032 with (65 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.008 with (tick 203 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.008 with (tick 239 pane 0)
+seed 1, 8 after the send, 1 taps, share 0.7: reduced, launched travel max 0.051 without the cap, 0.032 with (70 pane-ticks held, 0 gave way, 13 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 209 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.053 without, 0.053 with; its change 0.036 without, 0.036 with (tick 197 pane 0)
+seed 1, 20 after the send, 1 taps, share 0.7: reduced, launched travel max 0.053 without the cap, 0.053 with (50 pane-ticks held, 12 gave way, 29 over the cap while easing down); travel change max 0.015 without, 0.015 with (tick 196 pane 1); off his picture [0, 1] without, [0, 1] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.008 with (tick 239 pane 0)
+seed 1, 8 after the send, 1 taps, share 0.0: reduced, launched travel max 0.051 without the cap, 0.032 with (70 pane-ticks held, 0 gave way, 13 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 209 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.039 without, 0.034 with; its change 0.006 without, 0.007 with (tick 101 pane 0)
+seed 2, 0 after the send, 4 taps, share 0.7: reduced, launched travel max 0.045 without the cap, 0.032 with (75 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.007 with (tick 233 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.039 without, 0.026 with; its change 0.006 without, 0.008 with (tick 203 pane 0)
+energy model, base, seed 1, 0 after the send, 1 taps, share 0.7: reduced, launched travel max 0.045 without the cap, 0.032 with (65 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.008 with (tick 203 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.008 with (tick 239 pane 0)
+energy model, base, seed 1, 8 after the send, 1 taps, share 0.7: reduced, launched travel max 0.051 without the cap, 0.032 with (70 pane-ticks held, 0 gave way, 13 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 209 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.053 without, 0.053 with; its change 0.036 without, 0.036 with (tick 197 pane 0)
+energy model, base, seed 1, 20 after the send, 1 taps, share 0.7: reduced, launched travel max 0.053 without the cap, 0.053 with (50 pane-ticks held, 12 gave way, 29 over the cap while easing down); travel change max 0.015 without, 0.015 with (tick 196 pane 1); off his picture [0, 1] without, [0, 1] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.008 with (tick 239 pane 0)
+energy model, base, seed 1, 8 after the send, 1 taps, share 0.0: reduced, launched travel max 0.051 without the cap, 0.032 with (70 pane-ticks held, 0 gave way, 13 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 209 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.039 without, 0.028 with; its change 0.006 without, 0.009 with (tick 176 pane 0)
+energy model, base, seed 2, 0 after the send, 4 taps, share 0.7: reduced, launched travel max 0.045 without the cap, 0.032 with (76 pane-ticks held, 0 gave way, 14 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 177 pane 0); off his picture [0, 3] without, [0, 3] with; cuts 0 without, 0 with
+    on screen: step 0.091 without, 0.091 with; its change 0.054 without, 0.054 with (tick 80 pane 0)
+energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7: reduced, launched travel max 0.116 without the cap, 0.116 with (0 pane-ticks held, 0 gave way, 42 over the cap while easing down); travel change max 0.047 without, 0.047 with (tick 84 pane 0); off his picture [0, 33] without, [0, 33] with; cuts 0 without, 0 with
+    on screen: step 0.083 without, 0.083 with; its change 0.048 without, 0.048 with (tick 86 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: reduced, launched travel max 0.108 without the cap, 0.108 with (0 pane-ticks held, 0 gave way, 43 over the cap while easing down); travel change max 0.043 without, 0.043 with (tick 86 pane 0); off his picture [0, 34] without, [0, 34] with; cuts 0 without, 0 with
+    on screen: step 0.049 without, 0.049 with; its change 0.034 without, 0.034 with (tick 66 pane 0)
+energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7: reduced, launched travel max 0.072 without the cap, 0.072 with (0 pane-ticks held, 0 gave way, 49 over the cap while easing down); travel change max 0.031 without, 0.031 with (tick 62 pane 0); off his picture [0, 42] without, [0, 42] with; cuts 0 without, 0 with
+    on screen: step 0.083 without, 0.083 with; its change 0.048 without, 0.048 with (tick 86 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0: reduced, launched travel max 0.108 without the cap, 0.108 with (0 pane-ticks held, 0 gave way, 43 over the cap while easing down); travel change max 0.043 without, 0.043 with (tick 86 pane 0); off his picture [0, 34] without, [0, 34] with; cuts 0 without, 0 with
+    on screen: step 0.091 without, 0.091 with; its change 0.054 without, 0.054 with (tick 80 pane 0)
+energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7: reduced, launched travel max 0.116 without the cap, 0.116 with (0 pane-ticks held, 0 gave way, 42 over the cap while easing down); travel change max 0.047 without, 0.047 with (tick 84 pane 0); off his picture [0, 33] without, [0, 33] with; cuts 1 without, 1 with
+    on screen: step 0.161 without, 0.181 with; its change 0.116 without, 0.124 with (tick 146 pane 1)
+energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): reduced, launched travel max 0.161 without the cap, 0.181 with (121 pane-ticks held, 11 gave way, 38 over the cap while easing down); travel change max 0.111 without, 0.121 with (tick 146 pane 1); off his picture [1, 2] without, [0, 2] with; cuts 0 without, 0 with
+    off his picture with the cap only (tick:fighter): 145:1
+FAIL energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): a travel change of 0.121 with the cap (tick 146 pane 1) against 0.111 without (allowed 0.112)
+FAIL energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): at its peak the cap moved the picture faster (0.181) than the rig without it (0.161)
+FAIL energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): on screen the cap stepped the picture 0.181 against 0.161 without
+FAIL energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): on screen a jolt of 0.124 with the cap (tick 146 pane 1) against 0.116 without
+    on screen: step 0.085 without, 0.085 with; its change 0.032 without, 0.047 with (tick 71 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7 (arc off): reduced, launched travel max 0.094 without the cap, 0.094 with (11 pane-ticks held, 4 gave way, 11 over the cap while easing down); travel change max 0.032 without, 0.066 with (tick 71 pane 0); off his picture [0, 2] without, [0, 2] with; cuts 0 without, 0 with
+FAIL energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7 (arc off): a travel change of 0.066 with the cap (tick 71 pane 0) against 0.032 without (allowed 0.032)
+FAIL energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7 (arc off): on screen a jolt of 0.047 with the cap (tick 71 pane 0) against 0.032 without
+    on screen: step 0.121 without, 0.116 with; its change 0.110 without, 0.110 with (tick 85 pane 0)
+energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7 (arc off): reduced, launched travel max 0.060 without the cap, 0.078 with (17 pane-ticks held, 3 gave way, 11 over the cap while easing down); travel change max 0.110 without, 0.110 with (tick 85 pane 0); off his picture [0, 1] without, [0, 1] with; cuts 0 without, 0 with
+FAIL energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7 (arc off): at its peak the cap moved the picture faster (0.078) than the rig without it (0.060)
+    on screen: step 0.085 without, 0.085 with; its change 0.032 without, 0.047 with (tick 71 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0 (arc off): reduced, launched travel max 0.094 without the cap, 0.094 with (11 pane-ticks held, 4 gave way, 11 over the cap while easing down); travel change max 0.032 without, 0.066 with (tick 71 pane 0); off his picture [0, 2] without, [0, 2] with; cuts 0 without, 0 with
+FAIL energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0 (arc off): a travel change of 0.066 with the cap (tick 71 pane 0) against 0.032 without (allowed 0.032)
+FAIL energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0 (arc off): on screen a jolt of 0.047 with the cap (tick 71 pane 0) against 0.032 without
+    on screen: step 0.117 without, 0.181 with; its change 0.086 without, 0.102 with (tick 218 pane 1)
+energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): reduced, launched travel max 0.117 without the cap, 0.181 with (116 pane-ticks held, 16 gave way, 57 over the cap while easing down); travel change max 0.083 without, 0.102 with (tick 218 pane 1); off his picture [11, 0] without, [7, 5] with; cuts 0 without, 0 with
+    off his picture with the cap only (tick:fighter): 212:0 213:0 213:1 214:0 214:1 215:0 215:1 216:0 216:1 217:0 217:1 218:0
+FAIL energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): the cap lost a fighter: off [7, 5] with it, [11, 0] without
+FAIL energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): a travel change of 0.102 with the cap (tick 218 pane 1) against 0.083 without (allowed 0.084)
+FAIL energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): at its peak the cap moved the picture faster (0.181) than the rig without it (0.117)
+FAIL energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): on screen the cap stepped the picture 0.181 against 0.117 without
+FAIL energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): on screen a jolt of 0.102 with the cap (tick 218 pane 1) against 0.086 without
+rows 20: 20 moved faster than the cap without it; the cap held 937 pane-ticks back in all
+reduced_pan_cap_check: 141 checks, 14 failed
+
+=== reduced_pan_cap_check, pinned ===
+    on screen: step 0.039 without, 0.026 with; its change 0.006 without, 0.006 with (tick 116 pane 0)
+seed 1, 0 after the send, 1 taps, share 0.7: reduced, launched travel max 0.045 without the cap, 0.032 with (40 pane-ticks held, 0 gave way, 10 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 116 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.006 with (tick 121 pane 0)
+seed 1, 8 after the send, 1 taps, share 0.7: reduced, launched travel max 0.051 without the cap, 0.032 with (42 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.005 with (tick 121 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.047 without, 0.047 with; its change 0.023 without, 0.025 with (tick 76 pane 0)
+seed 1, 20 after the send, 1 taps, share 0.7: reduced, launched travel max 0.056 without the cap, 0.056 with (45 pane-ticks held, 4 gave way, 45 over the cap while easing down); travel change max 0.024 without, 0.024 with (tick 257 pane 0); off his picture [0, 3] without, [0, 3] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.006 with (tick 121 pane 0)
+seed 1, 8 after the send, 1 taps, share 0.0: reduced, launched travel max 0.051 without the cap, 0.032 with (42 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.005 with (tick 121 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.054 without, 0.028 with; its change 0.006 without, 0.006 with (tick 187 pane 0)
+seed 2, 0 after the send, 4 taps, share 0.7: reduced, launched travel max 0.060 without the cap, 0.032 with (107 pane-ticks held, 0 gave way, 13 over the cap while easing down); travel change max 0.007 without, 0.007 with (tick 380 pane 0); off his picture [0, 5] without, [0, 5] with; cuts 0 without, 0 with
+    on screen: step 0.039 without, 0.026 with; its change 0.006 without, 0.006 with (tick 116 pane 0)
+energy model, base, seed 1, 0 after the send, 1 taps, share 0.7: reduced, launched travel max 0.045 without the cap, 0.032 with (40 pane-ticks held, 0 gave way, 10 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 116 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.006 with (tick 121 pane 0)
+energy model, base, seed 1, 8 after the send, 1 taps, share 0.7: reduced, launched travel max 0.051 without the cap, 0.032 with (42 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.005 with (tick 121 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.047 without, 0.047 with; its change 0.023 without, 0.025 with (tick 76 pane 0)
+energy model, base, seed 1, 20 after the send, 1 taps, share 0.7: reduced, launched travel max 0.056 without the cap, 0.056 with (45 pane-ticks held, 4 gave way, 45 over the cap while easing down); travel change max 0.024 without, 0.024 with (tick 257 pane 0); off his picture [0, 3] without, [0, 3] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.006 with (tick 121 pane 0)
+energy model, base, seed 1, 8 after the send, 1 taps, share 0.0: reduced, launched travel max 0.051 without the cap, 0.032 with (42 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.005 with (tick 121 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.054 without, 0.028 with; its change 0.006 without, 0.009 with (tick 292 pane 0)
+energy model, base, seed 2, 0 after the send, 4 taps, share 0.7: reduced, launched travel max 0.060 without the cap, 0.032 with (74 pane-ticks held, 0 gave way, 16 over the cap while easing down); travel change max 0.008 without, 0.009 with (tick 292 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.065 without, 0.065 with; its change 0.035 without, 0.035 with (tick 62 pane 0)
+energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7: reduced, launched travel max 0.090 without the cap, 0.090 with (0 pane-ticks held, 0 gave way, 54 over the cap while easing down); travel change max 0.039 without, 0.039 with (tick 62 pane 0); off his picture [0, 60] without, [0, 60] with; cuts 0 without, 0 with
+    on screen: step 0.062 without, 0.062 with; its change 0.034 without, 0.034 with (tick 66 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: reduced, launched travel max 0.088 without the cap, 0.088 with (0 pane-ticks held, 0 gave way, 54 over the cap while easing down); travel change max 0.033 without, 0.033 with (tick 62 pane 0); off his picture [0, 60] without, [0, 60] with; cuts 0 without, 0 with
+    on screen: step 0.052 without, 0.052 with; its change 0.029 without, 0.029 with (tick 66 pane 0)
+energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7: reduced, launched travel max 0.065 without the cap, 0.065 with (0 pane-ticks held, 0 gave way, 54 over the cap while easing down); travel change max 0.033 without, 0.033 with (tick 62 pane 0); off his picture [0, 60] without, [0, 60] with; cuts 0 without, 0 with
+    on screen: step 0.062 without, 0.062 with; its change 0.034 without, 0.034 with (tick 66 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0: reduced, launched travel max 0.088 without the cap, 0.088 with (0 pane-ticks held, 0 gave way, 54 over the cap while easing down); travel change max 0.033 without, 0.033 with (tick 62 pane 0); off his picture [0, 60] without, [0, 60] with; cuts 0 without, 0 with
+    on screen: step 0.065 without, 0.065 with; its change 0.035 without, 0.035 with (tick 62 pane 0)
+energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7: reduced, launched travel max 0.090 without the cap, 0.090 with (0 pane-ticks held, 0 gave way, 54 over the cap while easing down); travel change max 0.039 without, 0.039 with (tick 62 pane 0); off his picture [0, 60] without, [0, 60] with; cuts 1 without, 1 with
+    on screen: step 0.119 without, 0.119 with; its change 0.128 without, 0.128 with (tick 95 pane 1)
+energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): reduced, launched travel max 0.128 without the cap, 0.128 with (85 pane-ticks held, 30 gave way, 38 over the cap while easing down); travel change max 0.112 without, 0.112 with (tick 96 pane 1); off his picture [1, 3] without, [1, 3] with; cuts 0 without, 0 with
+    on screen: step 0.176 without, 0.177 with; its change 0.085 without, 0.085 with (tick 81 pane 1)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7 (arc off): reduced, launched travel max 0.185 without the cap, 0.186 with (108 pane-ticks held, 16 gave way, 47 over the cap while easing down); travel change max 0.081 without, 0.081 with (tick 74 pane 1); off his picture [0, 2] without, [0, 2] with; cuts 0 without, 0 with
+    on screen: step 0.204 without, 0.204 with; its change 0.208 without, 0.208 with (tick 185 pane 1)
+energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7 (arc off): reduced, launched travel max 0.204 without the cap, 0.204 with (185 pane-ticks held, 13 gave way, 90 over the cap while easing down); travel change max 0.201 without, 0.201 with (tick 185 pane 1); off his picture [0, 5] without, [0, 5] with; cuts 0 without, 0 with
+    on screen: step 0.239 without, 0.240 with; its change 0.105 without, 0.099 with (tick 81 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0 (arc off): reduced, launched travel max 0.248 without the cap, 0.249 with (136 pane-ticks held, 32 gave way, 36 over the cap while easing down); travel change max 0.104 without, 0.099 with (tick 81 pane 0); off his picture [0, 2] without, [0, 2] with; cuts 0 without, 0 with
+    on screen: step 0.119 without, 0.119 with; its change 0.110 without, 0.110 with (tick 95 pane 1)
+energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): reduced, launched travel max 0.128 without the cap, 0.128 with (282 pane-ticks held, 24 gave way, 102 over the cap while easing down); travel change max 0.092 without, 0.093 with (tick 70 pane 0); off his picture [0, 3] without, [0, 3] with; cuts 0 without, 0 with
+rows 20: 20 moved faster than the cap without it; the cap held 1315 pane-ticks back in all
+reduced_pan_cap_check: 141 checks passed
+
+=== reduced_pan_cap_check, main+opening ===
+    on screen: step 0.039 without, 0.026 with; its change 0.006 without, 0.008 with (tick 203 pane 0)
+seed 1, 0 after the send, 1 taps, share 0.7: reduced, launched travel max 0.045 without the cap, 0.032 with (65 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.008 with (tick 203 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.008 with (tick 239 pane 0)
+seed 1, 8 after the send, 1 taps, share 0.7: reduced, launched travel max 0.051 without the cap, 0.032 with (70 pane-ticks held, 0 gave way, 13 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 209 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.053 without, 0.053 with; its change 0.061 without, 0.061 with (tick 196 pane 0)
+seed 1, 20 after the send, 1 taps, share 0.7: reduced, launched travel max 0.053 without the cap, 0.053 with (50 pane-ticks held, 3 gave way, 44 over the cap while easing down); travel change max 0.026 without, 0.026 with (tick 196 pane 0); off his picture [2, 1] without, [0, 1] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.008 with (tick 239 pane 0)
+seed 1, 8 after the send, 1 taps, share 0.0: reduced, launched travel max 0.051 without the cap, 0.032 with (70 pane-ticks held, 0 gave way, 13 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 209 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.039 without, 0.034 with; its change 0.006 without, 0.007 with (tick 101 pane 0)
+seed 2, 0 after the send, 4 taps, share 0.7: reduced, launched travel max 0.045 without the cap, 0.032 with (75 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.007 with (tick 233 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.039 without, 0.026 with; its change 0.006 without, 0.008 with (tick 203 pane 0)
+energy model, base, seed 1, 0 after the send, 1 taps, share 0.7: reduced, launched travel max 0.045 without the cap, 0.032 with (65 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.008 with (tick 203 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.008 with (tick 239 pane 0)
+energy model, base, seed 1, 8 after the send, 1 taps, share 0.7: reduced, launched travel max 0.051 without the cap, 0.032 with (70 pane-ticks held, 0 gave way, 13 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 209 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.053 without, 0.053 with; its change 0.061 without, 0.061 with (tick 196 pane 0)
+energy model, base, seed 1, 20 after the send, 1 taps, share 0.7: reduced, launched travel max 0.053 without the cap, 0.053 with (50 pane-ticks held, 3 gave way, 44 over the cap while easing down); travel change max 0.026 without, 0.026 with (tick 196 pane 0); off his picture [2, 1] without, [0, 1] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.008 with (tick 239 pane 0)
+energy model, base, seed 1, 8 after the send, 1 taps, share 0.0: reduced, launched travel max 0.051 without the cap, 0.032 with (70 pane-ticks held, 0 gave way, 13 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 209 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.039 without, 0.028 with; its change 0.006 without, 0.009 with (tick 176 pane 0)
+energy model, base, seed 2, 0 after the send, 4 taps, share 0.7: reduced, launched travel max 0.045 without the cap, 0.032 with (76 pane-ticks held, 0 gave way, 14 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 177 pane 0); off his picture [0, 3] without, [0, 3] with; cuts 0 without, 0 with
+    on screen: step 0.091 without, 0.091 with; its change 0.054 without, 0.054 with (tick 80 pane 0)
+energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7: reduced, launched travel max 0.116 without the cap, 0.116 with (0 pane-ticks held, 0 gave way, 42 over the cap while easing down); travel change max 0.047 without, 0.047 with (tick 84 pane 0); off his picture [0, 33] without, [0, 33] with; cuts 0 without, 0 with
+    on screen: step 0.083 without, 0.083 with; its change 0.048 without, 0.048 with (tick 86 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: reduced, launched travel max 0.108 without the cap, 0.108 with (0 pane-ticks held, 0 gave way, 43 over the cap while easing down); travel change max 0.043 without, 0.043 with (tick 86 pane 0); off his picture [0, 34] without, [0, 34] with; cuts 0 without, 0 with
+    on screen: step 0.049 without, 0.049 with; its change 0.034 without, 0.034 with (tick 66 pane 0)
+energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7: reduced, launched travel max 0.072 without the cap, 0.072 with (0 pane-ticks held, 0 gave way, 49 over the cap while easing down); travel change max 0.031 without, 0.031 with (tick 62 pane 0); off his picture [0, 42] without, [0, 42] with; cuts 0 without, 0 with
+    on screen: step 0.083 without, 0.083 with; its change 0.048 without, 0.048 with (tick 86 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0: reduced, launched travel max 0.108 without the cap, 0.108 with (0 pane-ticks held, 0 gave way, 43 over the cap while easing down); travel change max 0.043 without, 0.043 with (tick 86 pane 0); off his picture [0, 34] without, [0, 34] with; cuts 0 without, 0 with
+    on screen: step 0.091 without, 0.091 with; its change 0.054 without, 0.054 with (tick 80 pane 0)
+energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7: reduced, launched travel max 0.116 without the cap, 0.116 with (0 pane-ticks held, 0 gave way, 42 over the cap while easing down); travel change max 0.047 without, 0.047 with (tick 84 pane 0); off his picture [0, 33] without, [0, 33] with; cuts 1 without, 1 with
+    on screen: step 0.161 without, 0.181 with; its change 0.116 without, 0.124 with (tick 146 pane 1)
+energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): reduced, launched travel max 0.161 without the cap, 0.181 with (123 pane-ticks held, 10 gave way, 39 over the cap while easing down); travel change max 0.111 without, 0.121 with (tick 146 pane 1); off his picture [6, 1] without, [1, 2] with; cuts 0 without, 0 with
+    off his picture with the cap only (tick:fighter): 145:1
+FAIL energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): the cap lost a fighter: off [1, 2] with it, [6, 1] without
+FAIL energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): a travel change of 0.121 with the cap (tick 146 pane 1) against 0.111 without (allowed 0.112)
+FAIL energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): at its peak the cap moved the picture faster (0.181) than the rig without it (0.161)
+FAIL energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): on screen the cap stepped the picture 0.181 against 0.161 without
+FAIL energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): on screen a jolt of 0.124 with the cap (tick 146 pane 1) against 0.116 without
+    on screen: step 0.085 without, 0.085 with; its change 0.032 without, 0.047 with (tick 71 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7 (arc off): reduced, launched travel max 0.094 without the cap, 0.094 with (11 pane-ticks held, 4 gave way, 11 over the cap while easing down); travel change max 0.032 without, 0.066 with (tick 71 pane 0); off his picture [0, 2] without, [0, 2] with; cuts 0 without, 0 with
+FAIL energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7 (arc off): a travel change of 0.066 with the cap (tick 71 pane 0) against 0.032 without (allowed 0.032)
+FAIL energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7 (arc off): on screen a jolt of 0.047 with the cap (tick 71 pane 0) against 0.032 without
+    on screen: step 0.131 without, 0.125 with; its change 0.116 without, 0.116 with (tick 85 pane 0)
+energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7 (arc off): reduced, launched travel max 0.061 without the cap, 0.089 with (17 pane-ticks held, 1 gave way, 17 over the cap while easing down); travel change max 0.116 without, 0.116 with (tick 85 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+FAIL energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7 (arc off): at its peak the cap moved the picture faster (0.089) than the rig without it (0.061)
+    on screen: step 0.085 without, 0.085 with; its change 0.032 without, 0.047 with (tick 71 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0 (arc off): reduced, launched travel max 0.094 without the cap, 0.094 with (11 pane-ticks held, 4 gave way, 11 over the cap while easing down); travel change max 0.032 without, 0.066 with (tick 71 pane 0); off his picture [0, 2] without, [0, 2] with; cuts 0 without, 0 with
+FAIL energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0 (arc off): a travel change of 0.066 with the cap (tick 71 pane 0) against 0.032 without (allowed 0.032)
+FAIL energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0 (arc off): on screen a jolt of 0.047 with the cap (tick 71 pane 0) against 0.032 without
+    on screen: step 0.117 without, 0.181 with; its change 0.086 without, 0.102 with (tick 218 pane 1)
+energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): reduced, launched travel max 0.117 without the cap, 0.181 with (116 pane-ticks held, 16 gave way, 57 over the cap while easing down); travel change max 0.083 without, 0.102 with (tick 218 pane 1); off his picture [11, 0] without, [7, 5] with; cuts 0 without, 0 with
+    off his picture with the cap only (tick:fighter): 212:0 213:0 213:1 214:0 214:1 215:0 215:1 216:0 216:1 217:0 217:1 218:0
+FAIL energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): the cap lost a fighter: off [7, 5] with it, [11, 0] without
+FAIL energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): a travel change of 0.102 with the cap (tick 218 pane 1) against 0.083 without (allowed 0.084)
+FAIL energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): at its peak the cap moved the picture faster (0.181) than the rig without it (0.117)
+FAIL energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): on screen the cap stepped the picture 0.181 against 0.117 without
+FAIL energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): on screen a jolt of 0.102 with the cap (tick 218 pane 1) against 0.086 without
+rows 20: 20 moved faster than the cap without it; the cap held 939 pane-ticks back in all
+reduced_pan_cap_check: 141 checks, 15 failed
+
+=== reduced_pan_cap_check, patched ===
+    on screen: step 0.039 without, 0.026 with; its change 0.006 without, 0.006 with (tick 116 pane 0)
+seed 1, 0 after the send, 1 taps, share 0.7: reduced, launched travel max 0.045 without the cap, 0.032 with (40 pane-ticks held, 0 gave way, 10 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 116 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.006 with (tick 121 pane 0)
+seed 1, 8 after the send, 1 taps, share 0.7: reduced, launched travel max 0.051 without the cap, 0.032 with (42 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.005 with (tick 121 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.047 without, 0.047 with; its change 0.023 without, 0.025 with (tick 76 pane 0)
+seed 1, 20 after the send, 1 taps, share 0.7: reduced, launched travel max 0.056 without the cap, 0.056 with (45 pane-ticks held, 4 gave way, 45 over the cap while easing down); travel change max 0.024 without, 0.024 with (tick 257 pane 0); off his picture [0, 3] without, [0, 3] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.006 with (tick 121 pane 0)
+seed 1, 8 after the send, 1 taps, share 0.0: reduced, launched travel max 0.051 without the cap, 0.032 with (42 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.005 with (tick 121 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.054 without, 0.028 with; its change 0.006 without, 0.006 with (tick 187 pane 0)
+seed 2, 0 after the send, 4 taps, share 0.7: reduced, launched travel max 0.060 without the cap, 0.032 with (107 pane-ticks held, 0 gave way, 13 over the cap while easing down); travel change max 0.007 without, 0.007 with (tick 380 pane 0); off his picture [0, 5] without, [0, 5] with; cuts 0 without, 0 with
+    on screen: step 0.039 without, 0.026 with; its change 0.006 without, 0.006 with (tick 116 pane 0)
+energy model, base, seed 1, 0 after the send, 1 taps, share 0.7: reduced, launched travel max 0.045 without the cap, 0.032 with (40 pane-ticks held, 0 gave way, 10 over the cap while easing down); travel change max 0.007 without, 0.006 with (tick 116 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.006 with (tick 121 pane 0)
+energy model, base, seed 1, 8 after the send, 1 taps, share 0.7: reduced, launched travel max 0.051 without the cap, 0.032 with (42 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.005 with (tick 121 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.047 without, 0.047 with; its change 0.023 without, 0.025 with (tick 76 pane 0)
+energy model, base, seed 1, 20 after the send, 1 taps, share 0.7: reduced, launched travel max 0.056 without the cap, 0.056 with (45 pane-ticks held, 4 gave way, 45 over the cap while easing down); travel change max 0.024 without, 0.024 with (tick 257 pane 0); off his picture [0, 3] without, [0, 3] with; cuts 0 without, 0 with
+    on screen: step 0.044 without, 0.026 with; its change 0.006 without, 0.006 with (tick 121 pane 0)
+energy model, base, seed 1, 8 after the send, 1 taps, share 0.0: reduced, launched travel max 0.051 without the cap, 0.032 with (42 pane-ticks held, 0 gave way, 11 over the cap while easing down); travel change max 0.007 without, 0.005 with (tick 121 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.054 without, 0.028 with; its change 0.006 without, 0.009 with (tick 292 pane 0)
+energy model, base, seed 2, 0 after the send, 4 taps, share 0.7: reduced, launched travel max 0.060 without the cap, 0.032 with (74 pane-ticks held, 0 gave way, 16 over the cap while easing down); travel change max 0.008 without, 0.009 with (tick 292 pane 0); off his picture [0, 0] without, [0, 0] with; cuts 0 without, 0 with
+    on screen: step 0.065 without, 0.065 with; its change 0.035 without, 0.035 with (tick 62 pane 0)
+energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7: reduced, launched travel max 0.090 without the cap, 0.090 with (0 pane-ticks held, 0 gave way, 54 over the cap while easing down); travel change max 0.039 without, 0.039 with (tick 62 pane 0); off his picture [0, 60] without, [0, 60] with; cuts 0 without, 0 with
+    on screen: step 0.062 without, 0.062 with; its change 0.034 without, 0.034 with (tick 66 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7: reduced, launched travel max 0.088 without the cap, 0.088 with (0 pane-ticks held, 0 gave way, 54 over the cap while easing down); travel change max 0.033 without, 0.033 with (tick 62 pane 0); off his picture [0, 60] without, [0, 60] with; cuts 0 without, 0 with
+    on screen: step 0.052 without, 0.052 with; its change 0.029 without, 0.029 with (tick 66 pane 0)
+energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7: reduced, launched travel max 0.065 without the cap, 0.065 with (0 pane-ticks held, 0 gave way, 54 over the cap while easing down); travel change max 0.033 without, 0.033 with (tick 62 pane 0); off his picture [0, 60] without, [0, 60] with; cuts 0 without, 0 with
+    on screen: step 0.062 without, 0.062 with; its change 0.034 without, 0.034 with (tick 66 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0: reduced, launched travel max 0.088 without the cap, 0.088 with (0 pane-ticks held, 0 gave way, 54 over the cap while easing down); travel change max 0.033 without, 0.033 with (tick 62 pane 0); off his picture [0, 60] without, [0, 60] with; cuts 0 without, 0 with
+    on screen: step 0.065 without, 0.065 with; its change 0.035 without, 0.035 with (tick 62 pane 0)
+energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7: reduced, launched travel max 0.090 without the cap, 0.090 with (0 pane-ticks held, 0 gave way, 54 over the cap while easing down); travel change max 0.039 without, 0.039 with (tick 62 pane 0); off his picture [0, 60] without, [0, 60] with; cuts 1 without, 1 with
+    on screen: step 0.119 without, 0.119 with; its change 0.128 without, 0.128 with (tick 95 pane 1)
+energy model, top power, seed 1, 0 after the send, 1 taps, share 0.7 (arc off): reduced, launched travel max 0.128 without the cap, 0.128 with (85 pane-ticks held, 30 gave way, 38 over the cap while easing down); travel change max 0.112 without, 0.112 with (tick 96 pane 1); off his picture [1, 3] without, [1, 3] with; cuts 0 without, 0 with
+    on screen: step 0.176 without, 0.177 with; its change 0.085 without, 0.085 with (tick 81 pane 1)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.7 (arc off): reduced, launched travel max 0.185 without the cap, 0.186 with (108 pane-ticks held, 16 gave way, 47 over the cap while easing down); travel change max 0.081 without, 0.081 with (tick 74 pane 1); off his picture [0, 2] without, [0, 2] with; cuts 0 without, 0 with
+    on screen: step 0.204 without, 0.204 with; its change 0.208 without, 0.208 with (tick 185 pane 1)
+energy model, top power, seed 1, 20 after the send, 1 taps, share 0.7 (arc off): reduced, launched travel max 0.204 without the cap, 0.204 with (185 pane-ticks held, 13 gave way, 90 over the cap while easing down); travel change max 0.201 without, 0.201 with (tick 185 pane 1); off his picture [0, 5] without, [0, 5] with; cuts 0 without, 0 with
+    on screen: step 0.239 without, 0.240 with; its change 0.105 without, 0.099 with (tick 81 pane 0)
+energy model, top power, seed 1, 8 after the send, 1 taps, share 0.0 (arc off): reduced, launched travel max 0.248 without the cap, 0.249 with (136 pane-ticks held, 32 gave way, 36 over the cap while easing down); travel change max 0.104 without, 0.099 with (tick 81 pane 0); off his picture [0, 2] without, [0, 2] with; cuts 0 without, 0 with
+    on screen: step 0.119 without, 0.119 with; its change 0.110 without, 0.110 with (tick 95 pane 1)
+energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): reduced, launched travel max 0.128 without the cap, 0.128 with (282 pane-ticks held, 24 gave way, 102 over the cap while easing down); travel change max 0.092 without, 0.093 with (tick 70 pane 0); off his picture [0, 3] without, [0, 3] with; cuts 0 without, 0 with
+rows 20: 20 moved faster than the cap without it; the cap held 1315 pane-ticks back in all
+reduced_pan_cap_check: 141 checks passed
+
+=== trace: struggle_far 3,000 apart on 9b's code at the new opening (ground minus the pair's height, 13 points from P1 to P2) ===
+ST gap=3000 t=60 A=(76350,3611) D=(79350,3611) gA=3011 gD=3607 beams=0 warn=-1 clash=false ground-above-A along the path: -600 -400 -76 224 201 477 556 585 438 315 219 63 -5
+ST gap=3000 t=100 A=(76350,3611) D=(79350,3611) gA=3011 gD=3607 beams=1 warn=-1 clash=false ground-above-A along the path: -600 -400 -119 224 201 477 556 585 438 315 219 63 -5
+ST gap=3000 t=180 A=(76350,3611) D=(79350,3611) gA=3011 gD=3574 beams=0 warn=-1 clash=false ground-above-A along the path: -600 -400 -124 190 201 438 509 534 386 267 179 32 -37
+
+=== trace: peak_shot's top row on 9b's code at the new opening (ticks with the screen split or the zoom past 4 e-folds/s) ===
+TR t=0 ph=rise sep=0.970 z=0.669013 w=0 foe=(launched h128 vy5699) L=(h0) dx=954 gL=3011 gF=3799
+TR t=1 ph=rise sep=0.939 z=0.666242 w=3501 foe=(launched h206 vy5682) L=(h0) dx=1008 gL=3011 gF=3816
+TR t=2 ph=rise sep=0.909 z=0.651970 w=3560 foe=(launched h276 vy5666) L=(h0) dx=1062 gL=3011 gF=3840
+TR t=3 ph=rise sep=0.879 z=0.620626 w=3650 foe=(launched h340 vy5649) L=(h0) dx=1115 gL=3011 gF=3871
+TR t=4 ph=rise sep=0.848 z=0.564265 w=3773 foe=(launched h305 vy5632) L=(h0) dx=1167 gL=3011 gF=4000
+TR t=5 ph=rise sep=0.818 z=0.478561 w=3934 foe=(launched h331 vy5616) L=(h0) dx=1219 gL=3011 gF=4067
+TR t=6 ph=rise sep=0.788 z=0.392926 w=4129 foe=(launched h390 vy5599) L=(h0) dx=1270 gL=3011 gF=4101
+TR t=7 ph=rise sep=0.758 z=0.330970 w=4326 foe=(launched h458 vy5582) L=(h0) dx=1321 gL=3011 gF=4126
+TR t=8 ph=rise sep=0.727 z=0.294755 w=4526 foe=(launched h532 vy5566) L=(h0) dx=1371 gL=3011 gF=4144
+TR t=9 ph=rise sep=0.697 z=0.274296 w=4727 foe=(launched h618 vy5549) L=(h0) dx=1421 gL=3011 gF=4151
+TR t=10 ph=rise sep=0.667 z=0.260529 w=4929 foe=(launched h705 vy5532) L=(h0) dx=1470 gL=3011 gF=4157
+TR t=11 ph=rise sep=0.636 z=0.249460 w=5133 foe=(launched h781 vy5516) L=(h0) dx=1519 gL=3011 gF=4173
+TR t=12 ph=rise sep=0.606 z=0.239797 w=5337 foe=(launched h862 vy5499) L=(h0) dx=1567 gL=3011 gF=4183
+TR t=13 ph=rise sep=0.576 z=0.230915 w=5542 foe=(launched h948 vy5482) L=(h0) dx=1615 gL=3011 gF=4188
+TR t=14 ph=rise sep=0.545 z=0.222645 w=5748 foe=(launched h1036 vy5466) L=(h0) dx=1662 gL=3011 gF=4192
+TR t=15 ph=rise sep=0.515 z=0.214934 w=5955 foe=(launched h1122 vy5449) L=(h0) dx=1709 gL=3011 gF=4197
+TR t=16 ph=rise sep=0.485 z=0.207730 w=6161 foe=(launched h1213 vy5432) L=(h0) dx=1756 gL=3011 gF=4196
+TR t=17 ph=rise sep=0.455 z=0.200991 w=6368 foe=(launched h1313 vy5416) L=(h0) dx=1802 gL=3011 gF=4186
+TR t=18 ph=rise sep=0.424 z=0.194676 w=6574 foe=(launched h1421 vy5399) L=(h0) dx=1847 gL=3011 gF=4168
+TR t=19 ph=rise sep=0.394 z=0.188749 w=6781 foe=(launched h1538 vy5382) L=(h0) dx=1892 gL=3011 gF=4141
+TR t=20 ph=rise sep=0.364 z=0.183178 w=6987 foe=(launched h1662 vy5366) L=(h0) dx=1937 gL=3011 gF=4107
+TR t=21 ph=rise sep=0.333 z=0.177933 w=7193 foe=(launched h1790 vy5349) L=(h0) dx=1981 gL=3011 gF=4067
+TR t=22 ph=rise sep=0.303 z=0.172990 w=7398 foe=(launched h1921 vy5332) L=(h0) dx=2025 gL=3011 gF=4026
+TR t=23 ph=rise sep=0.273 z=0.168324 w=7603 foe=(launched h2048 vy5316) L=(h0) dx=2068 gL=3011 gF=3987
+TR t=24 ph=rise sep=0.242 z=0.163913 w=7808 foe=(launched h2166 vy5299) L=(h0) dx=2111 gL=3011 gF=3957
+TR t=25 ph=rise sep=0.212 z=0.159738 w=8012 foe=(launched h2272 vy5282) L=(h0) dx=2154 gL=3011 gF=3939
+TR t=26 ph=rise sep=0.182 z=0.155782 w=8216 foe=(launched h2368 vy5266) L=(h0) dx=2196 gL=3011 gF=3931
+TR t=27 ph=rise sep=0.152 z=0.152028 w=8418 foe=(launched h2459 vy5249) L=(h0) dx=2237 gL=3011 gF=3927
+TR t=28 ph=rise sep=0.121 z=0.148462 w=8621 foe=(launched h2551 vy5232) L=(h0) dx=2278 gL=3011 gF=3923
+TR t=29 ph=rise sep=0.091 z=0.145070 w=8822 foe=(launched h2647 vy5216) L=(h0) dx=2319 gL=3011 gF=3914
+TR t=30 ph=rise sep=0.061 z=0.141841 w=9023 foe=(launched h2745 vy5199) L=(h0) dx=2360 gL=3011 gF=3903
+TR t=31 ph=rise sep=0.030 z=0.138763 w=9223 foe=(launched h2847 vy5182) L=(h0) dx=2400 gL=3011 gF=3886
+TR t=731 ph=back sep=0.083 z=0.159969 w=8001 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=732 ph=back sep=0.167 z=0.168171 w=7610 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=733 ph=back sep=0.250 z=0.176793 w=7239 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=734 ph=back sep=0.333 z=0.185856 w=6886 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=735 ph=back sep=0.417 z=0.195384 w=6550 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=736 ph=back sep=0.500 z=0.205399 w=6231 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=737 ph=back sep=0.583 z=0.215927 w=5927 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=738 ph=back sep=0.620 z=0.226992 w=5638 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=739 ph=back sep=0.657 z=0.238623 w=5363 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=740 ph=back sep=0.694 z=0.250849 w=5101 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=741 ph=back sep=0.731 z=0.263698 w=4853 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=742 ph=back sep=0.769 z=0.277203 w=4616 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=743 ph=back sep=0.806 z=0.291397 w=4391 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=744 ph=back sep=0.843 z=0.306315 w=4177 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=745 ph=back sep=0.880 z=0.321993 w=3973 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=746 ph=back sep=0.917 z=0.336889 w=3798 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=747 ph=back sep=0.954 z=0.350669 w=3650 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=748 ph=back sep=0.991 z=0.363348 w=3524 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=749 ph=back sep=1.000 z=0.374973 w=3416 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=750 ph=back sep=1.000 z=0.385600 w=3323 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=751 ph=back sep=1.000 z=0.395292 w=3244 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=752 ph=back sep=1.000 z=0.404118 w=3175 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=753 ph=back sep=1.000 z=0.412145 w=3116 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=754 ph=back sep=1.000 z=0.419442 w=3064 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=755 ph=back sep=1.000 z=0.426077 w=3019 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=756 ph=back sep=1.000 z=0.432113 w=2980 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=757 ph=back sep=1.000 z=0.437612 w=2946 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=758 ph=back sep=1.000 z=0.442633 w=2916 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=759 ph=back sep=1.000 z=0.447229 w=2890 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=760 ph=back sep=1.000 z=0.451453 w=2867 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=761 ph=back sep=1.000 z=0.455351 w=2847 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=762 ph=back sep=1.000 z=0.458967 w=2830 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=763 ph=back sep=1.000 z=0.462343 w=2814 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=764 ph=back sep=1.000 z=0.465518 w=2801 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=765 ph=back sep=1.000 z=0.468526 w=2789 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=766 ph=back sep=1.000 z=0.471402 w=2778 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=767 ph=back sep=1.000 z=0.474177 w=2769 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=768 ph=back sep=1.000 z=0.476882 w=2761 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=769 ph=back sep=1.000 z=0.479545 w=2754 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=770 ph=back sep=1.000 z=0.482196 w=2747 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=771 ph=back sep=1.000 z=0.484860 w=2742 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=772 ph=back sep=1.000 z=0.487566 w=2737 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=773 ph=back sep=1.000 z=0.490341 w=2733 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=774 ph=back sep=1.000 z=0.493214 w=2729 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=775 ph=back sep=1.000 z=0.496213 w=2725 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=776 ph=back sep=1.000 z=0.499367 w=2722 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=777 ph=back sep=1.000 z=0.502710 w=2720 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=778 ph=back sep=1.000 z=0.506274 w=2717 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=779 ph=back sep=1.000 z=0.510096 w=2715 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=780 ph=back sep=1.000 z=0.514215 w=2714 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=781 ph=back sep=1.000 z=0.518673 w=2712 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=782 ph=back sep=1.000 z=0.523516 w=2711 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=783 ph=back sep=1.000 z=0.528794 w=2709 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=784 ph=back sep=1.000 z=0.534562 w=2708 foe=(down h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=785 ph=back sep=1.000 z=0.540880 w=2707 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=786 ph=back sep=1.000 z=0.547814 w=2706 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=787 ph=back sep=1.000 z=0.555436 w=2706 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=788 ph=back sep=1.000 z=0.563823 w=2705 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=789 ph=back sep=1.000 z=0.573060 w=2704 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=790 ph=back sep=1.000 z=0.583237 w=2704 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=791 ph=back sep=1.000 z=0.594451 w=2703 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=792 ph=back sep=1.000 z=0.606804 w=2703 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=793 ph=back sep=1.000 z=0.620404 w=2703 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=794 ph=back sep=1.000 z=0.635361 w=2702 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=795 ph=back sep=1.000 z=0.651787 w=2702 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=796 ph=back sep=1.000 z=0.660967 w=2702 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=797 ph=back sep=1.000 z=0.662561 w=2702 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=798 ph=back sep=1.000 z=0.663954 w=2701 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=799 ph=back sep=1.000 z=0.665152 w=2701 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=800 ph=back sep=1.000 z=0.666165 w=2701 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=801 ph=back sep=1.000 z=0.667000 w=2701 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=802 ph=back sep=1.000 z=0.667669 w=2701 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=803 ph=back sep=1.000 z=0.668187 w=2701 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=804 ph=back sep=1.000 z=0.668569 w=2701 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=805 ph=back sep=1.000 z=0.668832 w=2701 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=806 ph=back sep=1.000 z=0.668996 w=2701 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=807 ph=back sep=1.000 z=0.669083 w=2700 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=808 ph=back sep=1.000 z=0.669115 w=2700 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=809 ph=back sep=1.000 z=0.669120 w=2700 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060
+TR t=810 ph= sep=1.000 z=0.669120 w=0 foe=(free h0 vy0) L=(h0) dx=6387 gL=3011 gF=2060

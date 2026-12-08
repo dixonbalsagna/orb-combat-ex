@@ -1,0 +1,4 @@
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/chase_tap_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/beam_trial_check.gd -- --ci
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/grab_charge_check.gd -- --ci
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/ground_check.gd

@@ -1,0 +1,72 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Orb Combat EX golden check   Godot 4.7.2-stable (official)   res://sim/core/test/golden.json
+ok    long float literals
+ok    constants
+ok    cosmetic stream seeds
+ok    rng
+ok    wrap
+ok    sin/cos
+ok    pow/exp/log/hypot
+ok    tick-0 state
+ok    wounds (forced hits)
+ok    rally (forced)
+ok    crippling (forced)
+ok    mood and style (forced)
+ok    fight data
+ok    roster data
+ok    roster loader rejects bad data
+ok    the game's wounds and ladder files, and a fighter's differences
+ok    the training dummy in the roster
+ok    a match's slots name two fighters the data has
+ok    one versus many: a match of three to five bodies
+ok    one versus many: what the core counts of a guard
+ok    wired numbers change a match
+ok    keyed draws
+ok    arm setups
+ok    intent pack
+ok    exp past its scaling's reach
+ok    a stun ends the held states
+ok    action state
+ok    pausing set pieces
+ok    act rule and time cap
+ok    the break
+ok    the form impulse
+ok    blocked blows and the arms
+ok    blocked shots and the arms
+ok    the second breath waits for quiet
+ok    a bowed rush
+ok    a drop
+ok    the mood by a blow's form
+ok    the free-flight speed and the locked damping, as reads
+ok    the stick as held, through a stun
+ok    a medium blow, rule by rule
+ok    a blow that names its region
+ok    no tier past the ladder's last
+ok    the view's particles carry their depth
+ok    depth in the core
+ok    a fighter's depth outside a flight, and the contact rule
+ok    the intro phase
+ok    composed intros
+ok    the intro's default facts and the take
+ok    the last stand
+ok    a hidden fighter is found when he charges or is launched
+ok    shots
+ok    shots: buildings, wild deflects, the spray, mines
+ok    agency lines
+ok    a clash's meeting point
+ok    SimMathx.PI and TAU
+ok    a number with decimals reads the same on every platform
+  owner tags seen in the two matches: { "after": 204, "charge": 0, "ring": 4, "spark": 0, "banner": 4 }
+ok    the aura effects carry their fighter's slot, outside the hash (the Look Profile's owner tag)
+ok    the blow cue's run stays out of the hash
+ERROR: BUG: Unreferenced static string to 0: Variant
+   at: unref (core/string/string_name.cpp:118)
+WARNING: A Thread object is being destroyed without its completion having been realized.
+Please call wait_to_finish() on it to ensure correct cleanup.
+   at: ~Thread (core/os/thread.cpp:116)
+ERROR: 7 RID allocations of type '23NavMeshGeometryParser2D' were leaked at exit.
+ERROR: 6 RID allocations of type '23NavMeshGeometryParser3D' were leaked at exit.
+ERROR: Pages in use exist at exit in PagedAllocator: N12VariantPools11BucketLargeE
+   at: ~PagedAllocator (./core/templates/paged_allocator.h:170)
+gate: bash --script res://sim/core/tools/parity.gd: no SCRIPT ERROR lines

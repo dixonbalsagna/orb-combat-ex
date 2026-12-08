@@ -1,0 +1,25 @@
+01:02:35 floorlift exit 1 in 50 s: FLOORLIFT: 1 check(s) failed
+01:04:03 match_end exit 0 in 88 s: MATCH END: 0 check(s) failed
+01:04:04 lane done
+01:05:48 floorlift2 exit 0 in 50 s: FLOORLIFT: 0 check(s) failed
+01:05:48 lane done
+01:06:33 aim_throw exit 0 in 19 s: AIM THROW: 0 check(s) failed
+01:12:56 bark_reads exit 0 in 383 s: 
+01:17:24 beam_trial exit 0 in 268 s: BEAM TRIAL: 0 check(s) failed
+01:17:42 blur_loop exit 0 in 18 s: BLUR LOOP: 0 check(s) failed
+01:18:02 carryon exit 0 in 20 s: CARRY ON: 0 check(s) failed
+01:18:42 chase_tap exit 0 in 40 s: CHASE: 0 check(s) failed
+01:19:02 flee_brink exit 0 in 19 s: FLEE BRINK: 0 check(s) failed
+01:23:32 grab_charge exit 0 in 270 s: GRAB CHARGE: 0 check(s) failed
+01:34:14 hold_answer exit 0 in 642 s: HOLD ANSWER: 0 check(s) failed
+01:36:08 launch_cone exit 0 in 113 s: LAUNCH CONE: 0 check(s) failed
+01:37:05 neutral_aim exit 0 in 56 s: NEUTRAL AIM: 0 check(s) failed
+01:37:26 plane exit 0 in 21 s: PLANE: 0 check(s) failed
+01:38:03 press_decides exit 0 in 37 s: PRESS: 0 check(s) failed
+01:41:32 shot_dodge exit 0 in 209 s: SHOT DODGE: 0 check(s) failed
+01:43:29 sigafter exit 0 in 117 s: SIGAFTER: 0 check(s) failed
+01:44:08 snap_rules exit 0 in 38 s: SNAP RULES: 0 check(s) failed
+01:44:34 stray_beam exit 0 in 26 s: STRAY BEAMS: 0 check(s) failed
+01:46:24 swing_landmark exit 0 in 110 s: SWING LANDMARK: 0 check(s) failed
+01:46:39 wave1_levers exit 0 in 14 s: WAVE1 LEVERS: 0 check(s) failed
+01:46:39 lane done

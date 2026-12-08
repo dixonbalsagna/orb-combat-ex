@@ -1,0 +1,4 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS  6 replays from 2 recording processes, each played in a fresh process: Hard bbe78c2c40e3e3b3, Easy ec572d45c798d8de, Medium 5edcce4f6c86abd2 (600 ticks, 86.8 s)
+gate: bash --script res://sim/core/tools/replay_xproc_check.gd: no SCRIPT ERROR lines

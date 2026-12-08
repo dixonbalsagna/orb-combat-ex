@@ -1,0 +1,17 @@
+#!/bin/bash
+# w4_lane.sh <tree> <name> <script res path> [args...]...: runs listed checks one at a time through the launcher, below normal, fresh data
+# folders, gate.mjs verdicts. Usage: w4_lane.sh <tree> then pairs "name|res://path|args" as further arguments. Output N/g/w4/<tree>/.
+N="N"
+R="R"
+TR="${1:?tree}"; shift
+O="$N/g/w9p/${LANE:?lane}"; mkdir -p "$O"; LOG="$O/log.txt"
+for item in "$@"; do
+  name="${item%%|*}"; rest="${item#*|}"; scr="${rest%%|*}"; args="${rest#*|}"; [ "$args" = "$rest" ] && args=""
+  export ORB_RUN_DATA="$N/orb-run-data/w9p-$LANE-$name"; rm -rf "${ORB_RUN_DATA:?}"; mkdir -p "$ORB_RUN_DATA"
+  t0=$(date +%s)
+  if [ -n "$args" ]; then timeout 3000 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$N/$TR" --script "$scr" -- $args > "$O/$name.txt" 2>&1; else timeout 3000 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$N/$TR" --script "$scr" > "$O/$name.txt" 2>&1; fi
+  rc=$?
+  node "$R/tools/gate.mjs" --log "$O/$name.txt" > "$O/$name.gate" 2>&1 || rc="$rc gate:SCRIPT-ERROR"
+  echo "$(date +%H:%M:%S) $name exit $rc in $(( $(date +%s) - t0 )) s: $(grep -a -E 'check\(s\) failed|^FAIL|golden check|PASS|verdict' "$O/$name.txt" | tail -1 | cut -c1-200)" >> "$LOG"
+done
+echo "$(date +%H:%M:%S) lane done" >> "$LOG"

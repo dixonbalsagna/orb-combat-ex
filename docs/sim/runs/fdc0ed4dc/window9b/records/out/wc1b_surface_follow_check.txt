@@ -1,0 +1,18 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok   planet 7 is a field world
+  ok   planet 7: the platforms give 1356 of the 1356 columns the first ring's chords stamp as a place's ground (145 more)
+  ok   planet 7: a 40 degree swing changes the surface class of 620 of 4800 columns
+  ok   planet 7: a recomputed read gives the same classes (0 differ)
+  ok   surfaceAt reads the same column through the frame
+  ok   planet 12 is a field world
+  ok   planet 12: the platforms give 1666 of the 1667 columns the first ring's chords stamp as a place's ground (842 more)
+  ok   planet 12: a 40 degree swing changes the surface class of 1001 of 4800 columns
+  ok   planet 12: a recomputed read gives the same classes (0 differ)
+  ok   surfaceAt reads the same column through the frame
+  ok   a world with no frame has its table built at match build
+SURFFOLLOW: 0 check(s) failed
+WARNING: 10 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/surface_follow_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/surface_follow_check.gd: the verdict line reports no failures

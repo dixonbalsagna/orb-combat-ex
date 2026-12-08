@@ -1,0 +1,79 @@
+# horde-tail proof on main fdc0ed4dc (scratch rj) + horde-tail.patch (hf1)
+
+## horde_view_read --from=0 --to=1000 on hf1 (three lanes; every RUN line in read-1000.txt)
+runs 1000 {'alone': 502, 'two': 249, 'join': 249}
+parked ticks 0
+seam crossed 1000 largest seam step 0.038
+pack seen 99.93%
+pack out max 17 p99 11 over15 1 over15 by kind {'alone': 0, 'two': 1, 'join': 0}
+seat out max 12 p99 6 over15 0 over15 by kind {'alone': 0, 'two': 0, 'join': 0}
+step max 0.376 p99 0.328 over0.5 0
+  step alone max 0.178
+  step two max 0.200
+  step join max 0.376
+FAIL  run 787 (seed 1787, medium, two, normal): a pack body in reach out of the picture 17 ticks (slot 2 ticks 2857 to 2873, merged sep 0.00, phase 2, free)
+
+## the six rows over the line on window 9 (0fee9b54), traced on main then on hf1
+RUN 270 easy two reduced ticks 3600 wave 3 parked 0 pack 13 (slot 4 ticks 2951 to 2963, merged sep 0.00, phase 5, free) pack_seen 3949/3962 seat 0 () step 0.134 (tick 629 pane 0 merged) jolt 0.132 (ti
+RUN 366 easy two reduced ticks 3600 wave 2 parked 0 pack 5 (slot 3 ticks 2889 to 2893, opening sep 0.49, phase 2, free) pack_seen 4260/4274 seat 4 (slot 1 ticks 2982 to 2985, closing sep 0.03, phase 2
+RUN 715 medium two normal ticks 3600 wave 2 parked 0 pack 6 (slot 2 ticks 75 to 80, merged sep 0.00, phase 2, free) pack_seen 4035/4053 seat 12 (slot 1 ticks 68 to 79, merged sep 0.00, phase 2, free) 
+RUN 787 medium two normal ticks 3600 wave 2 parked 0 pack 17 (slot 2 ticks 2857 to 2873, merged sep 0.00, phase 2, free) pack_seen 4026/4048 seat 0 () step 0.156 (tick 1798 pane 0 merged) jolt 0.156 (
+RUN 887 hard join normal ticks 3600 wave 3 parked 0 pack 12 (slot 4 ticks 2462 to 2473, opening sep 0.20, phase 5, free) pack_seen 4134/4151 seat 1 (slot 0 ticks 2472 to 2472, opening sep 0.17, phase 
+RUN 966 easy two reduced ticks 3600 wave 2 parked 0 pack 15 (slot 3 ticks 2045 to 2059, merged sep 0.00, phase 2, free) pack_seen 4081/4114 seat 3 (slot 0 ticks 2158 to 2160, closing sep 0.18, phase 2
+
+## camera suite on hf1 (every render/camera/tests/*_check.gd, then split_sweep)
+chase_rush_check       exit 0 chase_rush_check: 254 checks passed 
+cross_ko_check         exit 0 cross_ko_check: 21 checks passed 
+cut_register_check     exit 0 cut_register_check: 73 checks passed 
+flight_shots_check     exit 0 flight_shots_check: 726 checks passed 
+launch_shots_check     exit 0 launch_shots_check: 1081 checks passed 
+own_pane_check         exit 0 own_pane_check: 12 checks passed 
+peak_retry_check       exit 0 peak_retry_check: 1 check passed 
+peak_shot_check        exit 0 peak_shot_check: 24 checks passed 
+reduced_pan_cap_check  exit 0 reduced_pan_cap_check: 141 checks passed 
+reset_frame_check      exit 0 reset_frame_check: 8 checks passed 
+split_share_check      exit 0 split_share_check: 26 checks passed 
+split_vision_check     exit 0 split_vision_check: 13 checks passed 
+struggle_far_check     exit 0 struggle_far_check: 11 checks passed 
+struggle_view_check    exit 0 struggle_view_check: 17 checks passed 
+swing_fight_check      exit 0 swing_fight_check: 10 checks passed 
+swing_places_check     exit 0 swing_places_check: 33 checks passed 
+swing_read_check       exit 0 swing_read_check: 14420 checks passed 
+swing_real_check       exit 0 swing_real_check: 48 checks passed 
+swing_shot_check       exit 0 swing_shot_check: 164 checks passed 
+split_sweep            exit 0 split sweep passed 
+
+## Rendering's gates on hf1 (render-gates.sh's list in three lanes, plus horde_draw_check)
+26 of 26 gates exit 0
+seam_sweep exit 0
+ground_check exit 0
+feet_check exit 0
+flight_check exit 0
+determinism exit 0
+feet_check_small exit 0
+flash_check exit 0
+determinism_intro exit 0
+pane_check exit 0
+lane_check exit 0
+drawn_check exit 0
+cue_check exit 0
+patch_check exit 0
+ground_link_check exit 0
+shape_check exit 0
+sky_check exit 0
+feet_check_big exit 0
+hud_words_check exit 0
+depth_check exit 0
+stage_check exit 0
+open_check exit 0
+dev_keys_check exit 0
+after_check exit 0
+flash_reg_check exit 0
+horde_draw_check exit 0
+validate exit 0
+
+## look gate: run-pixels ai-39 --skip 0 --ticks 240 with the scratch page word horde, web exports lgh_m (main) and lgh_f (fix)
+main ai-39-normal: PASS, primary 0.5 general 0 red, area-15% 0.5, 2 s memory 0.5, 0 dips, 169s, worst of 4 readings (960x540 at scale 1)
+main ai-39-reduced: PASS, primary 0.5 general 0 red, area-15% 0.5, 2 s memory 0.5, 0 dips, 169s, worst of 4 readings (960x540 at scale 1)
+fix  ai-39-normal: PASS, primary 0.5 general 0 red, area-15% 0.5, 2 s memory 0.5, 0 dips, 161s, worst of 4 readings (960x540 at scale 1)
+fix  ai-39-reduced: PASS, primary 0.5 general 0 red, area-15% 0.5, 2 s memory 0.5, 0 dips, 161s, worst of 4 readings (960x540 at scale 1)

@@ -1,0 +1,114 @@
+# w9b-feet-fix (Rendering, 2026-12-07): readings
+# Tree: w9b/t = git -c core.autocrlf=false archive land-w9b (406ce591f), scratch, plus feet_probe9.gd (the diagnostic probe, here). tile_field.gd swapped per run:
+#   base = land-w9b's; run 1 = rules 1 and 2 (run1-rules-1-and-2.tile_field.gd.txt here); run 2 = rule 2 alone (the patch). One Godot job at a time, below-normal, fresh data.
+# Scripts here: probe.sh (feet_probe9), acc.sh (feet x3, determinism, then the EP's render gate set), after.sh (water_tile_check, base determinism, look-gate exports),
+# caps.sh (capture-web, scene plainai seed 1, ticks 1-40); hook.diff (the scratch page word bigplanet and scene plainai: look-gate exports only).
+
+## 1. The sample: feet_probe9 on the base, ten seeds (probe.sh d10), and seed 1 with both bodies (probe.sh s1)
+d10 () exit 1 (263 s): FAIL 10 seeds: 2086 standing samples, 13 over 8 units (0.6%, at most 3%), the worst 30.4 (at most 25)
+s1 (--seeds=1) exit 1 (59 s): FAIL 1 seeds: 375 standing samples, 1 over 8 units (0.3%, at most 3%), the worst 30.4 (at most 25)
+  t 24 f 0 st free x 76768.1 z 0.0 col 2399 foot 3495.2 groundY 3495.2 | tile 3445.3 offset_at 0.0 tbowls 0.0 drawn 3445.3 | lift -19.51 (off r -19.51 g 3519.12, col read 2399) gap 30.4 | finest L2 wet false | SimField.col 3495.1/3517.0 heightDelta 0.0 bowlsAt 0.0 water 0.0 base 3495.1 deform 0.0 | storeN 2 rebake q 0 job 333 | 
+FAIL seed 1: 375 standing samples, 1 over 8 units, the worst 30.4
+  t 24 f 0 st free x 76768.1 z 0.0 col 2399 foot 3495.2 groundY 3495.2 | tile 3445.3 offset_at 0.0 tbowls 0.0 drawn 3445.3 | lift -19.51 (off r -19.51 g 3519.12, col read 2399) gap 30.4 | finest L2 wet false | SimField.col 3495.1/3517.0 heightDelta 0.0 bowlsAt 0.0 water 0.0 base 3495.1 deform 0.0 | storeN 2 rebake q 0 job 333 | 
+FAIL seed 2: 709 standing samples, 1 over 8 units, the worst 30.4
+  t 24 f 0 st free x 76768.1 z 0.0 col 2399 foot 3495.2 groundY 3495.2 | tile 3445.3 offset_at 0.0 tbowls 0.0 drawn 3445.3 | lift -19.51 (off r -19.51 g 3519.12, col read 2399) gap 30.4 | finest L2 wet false | SimField.col 3495.1/3517.0 heightDelta 0.0 bowlsAt 0.0 water 0.0 base 3495.1 deform 0.0 | storeN 2 rebake q 0 job 333 | 
+FAIL seed 3: 46 standing samples, 1 over 8 units, the worst 30.4
+  t 24 f 0 st free x 76768.1 z 0.0 col 2399 foot 3495.2 groundY 3495.2 | tile 3445.3 offset_at 0.0 tbowls 0.0 drawn 3445.3 | lift -19.51 (off r -19.51 g 3519.12, col read 2399) gap 30.4 | finest L2 wet false | SimField.col 3495.1/3517.0 heightDelta 0.0 bowlsAt 0.0 water 0.0 base 3495.1 deform 0.0 | storeN 2 rebake q 0 job 333 | 
+  t 161 f 0 st locked x 77062.6 z 0.0 col 2408 foot 3847.7 groundY 3847.7 | tile 3794.1 offset_at 0.0 tbowls 13.8 drawn 3807.9 | lift -50.78 (off r -50.78 g 3847.31, col read 2408) gap 11.0 | finest L2 wet false | SimField.col 3849.4/3841.1 heightDelta 124.6 bowlsAt 13.8 water 0.0 base 3715.5 deform 0.0 | storeN 2 rebake q 0 job
+  t 162 f 0 st locked x 77062.6 z 0.0 col 2408 foot 3847.7 groundY 3847.7 | tile 3794.1 offset_at 0.0 tbowls 13.8 drawn 3807.9 | lift -50.78 (off r -50.78 g 3847.31, col read 2408) gap 11.0 | finest L2 wet false | SimField.col 3849.4/3841.1 heightDelta 124.6 bowlsAt 13.8 water 0.0 base 3715.5 deform 0.0 | storeN 2 rebake q 0 job
+  t 163 f 0 st locked x 77062.6 z 0.0 col 2408 foot 3847.7 groundY 3847.7 | tile 3794.1 offset_at 0.0 tbowls 13.8 drawn 3807.9 | lift -50.78 (off r -50.78 g 3847.31, col read 2408) gap 11.0 | finest L2 wet false | SimField.col 3849.4/3841.1 heightDelta 124.6 bowlsAt 13.8 water 0.0 base 3715.5 deform 0.0 | storeN 2 rebake q 0 job
+FAIL seed 4: 102 standing samples, 4 over 8 units, the worst 30.4
+  t 24 f 0 st free x 76768.1 z 0.0 col 2399 foot 3495.2 groundY 3495.2 | tile 3445.3 offset_at 0.0 tbowls 0.0 drawn 3445.3 | lift -19.51 (off r -19.51 g 3519.12, col read 2399) gap 30.4 | finest L2 wet false | SimField.col 3495.1/3517.0 heightDelta 0.0 bowlsAt 0.0 water 0.0 base 3495.1 deform 0.0 | storeN 2 rebake q 0 job 333 | 
+FAIL seed 5: 105 standing samples, 1 over 8 units, the worst 30.4
+  t 24 f 0 st free x 76768.1 z 0.0 col 2399 foot 3495.2 groundY 3495.2 | tile 3445.3 offset_at 0.0 tbowls 0.0 drawn 3445.3 | lift -19.51 (off r -19.51 g 3519.12, col read 2399) gap 30.4 | finest L2 wet false | SimField.col 3495.1/3517.0 heightDelta 0.0 bowlsAt 0.0 water 0.0 base 3495.1 deform 0.0 | storeN 2 rebake q 0 job 333 | 
+FAIL seed 6: 21 standing samples, 1 over 8 units, the worst 30.4
+  t 24 f 0 st free x 76768.1 z 0.0 col 2399 foot 3495.2 groundY 3495.2 | tile 3445.3 offset_at 0.0 tbowls 0.0 drawn 3445.3 | lift -19.51 (off r -19.51 g 3519.12, col read 2399) gap 30.4 | finest L2 wet false | SimField.col 3495.1/3517.0 heightDelta 0.0 bowlsAt 0.0 water 0.0 base 3495.1 deform 0.0 | storeN 2 rebake q 0 job 333 | 
+FAIL seed 7: 58 standing samples, 1 over 8 units, the worst 30.4
+  t 24 f 0 st free x 76768.1 z 0.0 col 2399 foot 3495.2 groundY 3495.2 | tile 3445.3 offset_at 0.0 tbowls 0.0 drawn 3445.3 | lift -19.51 (off r -19.51 g 3519.12, col read 2399) gap 30.4 | finest L2 wet false | SimField.col 3495.1/3517.0 heightDelta 0.0 bowlsAt 0.0 water 0.0 base 3495.1 deform 0.0 | storeN 2 rebake q 0 job 333 | 
+FAIL seed 8: 155 standing samples, 1 over 8 units, the worst 30.4
+  t 24 f 0 st free x 76768.1 z 0.0 col 2399 foot 3495.2 groundY 3495.2 | tile 3445.3 offset_at 0.0 tbowls 0.0 drawn 3445.3 | lift -19.51 (off r -19.51 g 3519.12, col read 2399) gap 30.4 | finest L2 wet false | SimField.col 3495.1/3517.0 heightDelta 0.0 bowlsAt 0.0 water 0.0 base 3495.1 deform 0.0 | storeN 2 rebake q 0 job 333 | 
+FAIL seed 9: 89 standing samples, 1 over 8 units, the worst 30.4
+  t 24 f 0 st free x 76768.1 z 0.0 col 2399 foot 3495.2 groundY 3495.2 | tile 3445.3 offset_at 0.0 tbowls 0.0 drawn 3445.3 | lift -19.51 (off r -19.51 g 3519.12, col read 2399) gap 30.4 | finest L2 wet false | SimField.col 3495.1/3517.0 heightDelta 0.0 bowlsAt 0.0 water 0.0 base 3495.1 deform 0.0 | storeN 2 rebake q 0 job 333 | 
+FAIL seed 10: 426 standing samples, 1 over 8 units, the worst 30.4
+FAIL 10 seeds: 2086 standing samples, 13 over 8 units (0.6%, at most 3%), the worst 30.4 (at most 25)
+      body 0: x 76768.1 col 2399 (t 0.003) y 3495.2 groundY 3495.2 state free; drawn at his place 3445.3
+      body 1: x 76804.7 col 2400 (t 0.145) y 3774.2 groundY 3519.1 state free; drawn at his place 3499.6
+
+## 2. Run 1 (rules 1 and 2): the EP's render gate set (acc.sh). Its logs were in the folder run 2 then wrote to (a rename failed on a file a watcher held),
+# so the acceptance logs are run 2's; run 1's results as read when they came in:
+feet_check: ok 10 seeds: 2086 standing samples, 0 over 8 units, the worst 1.0 | small: 3725, 0 over, the worst 1.7 | big: 1628, 0 over, the worst 1.3
+determinism exit 0, finals b9bfbd75c710e0c8 (seed 12345), b113a1c138ec1805 (seed 4); determinism --intro exit 0
+seam_sweep, ground, flight, flash, pane, lane, drawn --tiles, ground_link, cue --profile=spaced, patch, shape, sky, flash_reg, depth, open, after, hud_words, stage, dev_keys: exit 0;
+horde_draw_check: 69588 checks, 0 failed; validate.js exit 0
+# after.sh: water_tile_check --verbose with run 1 and with the base; determinism (+ --intro) with the base; the look-gate exports
+water_tile_check (fix) exit 1 (40 s)
+water_tile_check (base) exit 1
+determinism (base) exit 0
+determinism intro (base) exit 0
+hooked
+export base exit 0 (9 files; tmpproject 0)
+export fix exit 0 (9 files; tmpproject 0)
+unhooked
+tree back on the fix
+AFTERDONE
+# water_tile_check: base and run 1 read the same, line for line (diff empty):
+  wade x 1920: ground 19.7, the sim's floor 19.7, drawn ground -37.1, drawn water 0.0, feet 19.7, gap 19.7
+  wade x 10880: ground -36.9, the sim's floor -36.9, drawn ground -36.9, drawn water 0.0, feet -36.9, gap -36.9
+  dry x 21120: ground 472.2, the sim's floor 472.2, drawn ground 461.5, drawn water none, feet 470.8, gap 9.3
+  wade x 40320: ground -19.0, the sim's floor -19.0, drawn ground -18.8, drawn water 0.0, feet -19.0, gap -19.0
+  wade x 40960: ground -51.9, the sim's floor -23.1, drawn ground -48.3, drawn water 0.0, feet -23.1, gap -23.1
+  wade x 115840: ground -30.7, the sim's floor -30.7, drawn ground -30.7, drawn water 0.0, feet -30.7, gap -30.7
+  wade x 116480: ground -66.2, the sim's floor -8.8, drawn ground -66.2, drawn water 0.0, feet -8.8, gap -8.8
+  wade x 118400: ground -33.7, the sim's floor -33.7, drawn ground -33.7, drawn water 0.0, feet -33.7, gap -33.7
+  wade x 122240: ground -68.4, the sim's floor -6.6, drawn ground -68.4, drawn water 0.0, feet -6.6, gap -6.6
+  wade x 123520: ground -61.7, the sim's floor -13.3, drawn ground -61.7, drawn water 0.0, feet -13.3, gap -13.3
+  wade x 136960: ground -31.0, the sim's floor -31.0, drawn ground -31.0, drawn water 0.0, feet -31.0, gap -31.0
+  dry x 137600: ground 41.0, the sim's floor 41.0, drawn ground 41.1, drawn water none, feet 33.4, gap -7.6
+ok   sea: 57 places, the feet are 0.0 from the drawn water at worst (0 over 6)
+FAIL dry: 170 places, the feet are 9.3 from the drawn ground at worst (2 over 6)
+FAIL wade: 13 places where the tiles draw water over what the sim calls dry ground, the feet under the surface by 36.9 at most (wade.below 75; 1 out of range)
+ok      lake: 0 places where the sim holds a lake's level, the feet are 0 beyond 6 of the drawn lake surface; up to 0.0 above it and -0.0 below
+ok      shallow: 0 places where the water floor lifts him over ground the tiles draw dry, the feet are 0 beyond 6 of the drawn ground; up to 0.0 above it and -0.0 below
+ok      shore: 18 places round the ring where the sim's water begins, the first wet column is 90.3 deep at worst (SHORE_TOL 150; 0 at or over)
+# determinism finals, base (the same as run 1's):
+seed 12345: 90 checkpoints to tick 5400, final b9bfbd75c710e0c8
+seed 4: 90 checkpoints to tick 5400, final b113a1c138ec1805
+
+## 3. Run 2 (rule 2 alone, the patch): acc.sh
+feet_check exit 0 (204 s) feet check passed
+feet_check_small exit 0 (191 s) feet check passed
+feet_check_big exit 0 (339 s) feet check passed
+determinism exit 0 (400 s) 
+determinism_intro exit 0 (75 s) 
+ACCEPTANCE DONE
+seam_sweep exit 0 (18 s) 
+feet_check: ok   10 seeds: 2086 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+feet_check_small: ok   10 seeds: 3725 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.7 (at most 25)
+feet_check_big: ok   10 seeds: 1628 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.3 (at most 25)
+seed 12345: 90 checkpoints to tick 5400, final b9bfbd75c710e0c8
+seed 4: 90 checkpoints to tick 5400, final b113a1c138ec1805
+
+## 4. Look gate (caps.sh): web exports of w9b/t with hook.diff: base, run 1 (fix), run 2 (fix2); plainai, match seed 1, ticks 1-40, 1280x720
+base-r exit 0 frames 40
+fix-r exit 0 frames 40
+base-r vs fix-r: 28 of 40 differ, first frame-000008.png
+base-n exit 0 frames 40
+fix-n exit 0 frames 40
+base-n vs fix-n: 28 of 40 differ, first frame-000008.png
+CAPSDONE
+fix2-r exit 0 frames 40
+fix2-n exit 0 frames 40
+--- rule 2 alone
+# differing pixels by frame, base against run 1 (Reduce flashing): from tick 8 (the airborne body's shadow on the slope), tick 24 the standing fighter
+8 3223 px, box 506,163-1133,566
+9 2778 px, box 480,198-1135,566
+10 3315 px, box 466,192-1132,566
+13 3566 px, box 462,257-1071,567
+19 3916 px, box 322,403-1074,641
+25 6370 px, box 213,480-1057,689
+32 241 px, box 165,578-1076,674
+# base against run 2 (the patch): Reduce flashing, then normal
+24 10466 px, box 213,474-1071,719
+24 10485 px, box 213,474-1071,719
+# stills (fighters in them: git-ignored, docs/rendering/img/w9b-feet-fix/): reduced-t24-base-vs-fix.png, normal-t24-base-vs-fix.png, two 4x crops (base above).
+# flash: tools/flash/analyse-frames.js needs more than 61 frames and counts no change in the first 60; the only differing frame is tick 24.

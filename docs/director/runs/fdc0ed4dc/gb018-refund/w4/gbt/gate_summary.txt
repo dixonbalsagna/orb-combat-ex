@@ -1,0 +1,8 @@
+gate: <scratch>/g/w4/gbt/carryon.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/gbt/chase_tap.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/gbt/flight_strike.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/gbt/flight_strike2.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/gbt/flight_strike3.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/gbt/floorlift.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/gbt/match_end.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/gbt/press_decides.txt: no SCRIPT ERROR lines

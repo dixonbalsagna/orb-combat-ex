@@ -1,0 +1,2 @@
+gate: <scratch>/g/w4/hgb0/floorlift.txt: no SCRIPT ERROR lines
+gate: <scratch>/g/w4/hgb0/floorlift2.txt: no SCRIPT ERROR lines

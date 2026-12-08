@@ -1,0 +1,8 @@
+#!/bin/sh
+# pins9b.sh: Simulation's w9b-core-pins on F (the final tree), beam_segments_check and frame_check (and its negative control) as CI runs them. Below normal.
+. "<scratchpad>/w9b/lib.sh"
+below; intree F
+ci pin_beamseg 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/beam_segments_check.gd -- --ci'
+ci pin_frame 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/frame_check.gd'
+ci pin_frame_neg 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/frame_check.gd -- --negative-control'
+echo "pins9b done"

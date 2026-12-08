@@ -1,0 +1,10 @@
+#!/bin/sh
+# attr2.sh: beam_segments_check and frame_check, as CI runs them, on each piece-alone tree (A1 in-bed, A2 wear, A3 the opening band, A4 rush-drop-cap). Below normal, one job at a time.
+. "<scratchpad>/w9b/lib.sh"
+below
+for a in A3 A4 A1 A2; do
+  intree $a
+  ci "att_${a}_beamseg" 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/beam_segments_check.gd'
+  ci "att_${a}_frame" 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/frame_check.gd'
+done
+echo "attr2 done"

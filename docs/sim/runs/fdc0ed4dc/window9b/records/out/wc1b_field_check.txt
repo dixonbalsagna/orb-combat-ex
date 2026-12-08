@@ -1,0 +1,31 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok   field.json loads: []
+  ok   cells 300 is a multiple of the bake stride 4
+  ok   a gen 3 planet is its own object
+  ok   the same places: 54 and 54
+  ok   the places are where gen 2's are
+  ok   the field is memoised by the seed
+  ok   dirOf is unit and locate inverts it (worst 0.000000000, 0 interior nodes landed on another face)
+  ok   60 nodes are gen 2's column value at the node's point (0 differ)
+  ok   a sample at a node is the node's height
+  ok   the bake and the canonical lattice agree at every bake node
+  ok   an edge node read from its two faces differs by 0.0000 units at most
+  ok   the bake is whole: 34656 nodes in 35 steps, 1746 ms here, hash 06334d3ce141b644, 37523 nodes read in all
+  ok   the bake's hash is the same after a scattered read first (06334d3ce141b644)
+  ok   another seed's bake differs
+  ok   a gen 3 match has a gen 3 ground of 2400 columns
+  info the gen 3 ring against gen 2's exact one: RMS 1.9, max 25, 35 of 2400 biome columns differ; match start gen 2 1336 ms, gen 3 3021 ms (planet and ring cold)
+  ok   the field's ring is within 12 units RMS of the exact ring
+  ok   every column of the gen 3 ground is finite
+  ok   a gen 3 slice carries a planet cell for each column
+  ok   a gen 3 planet's tree seed is its own, not the slice's hash
+  ok   78 trees by planet cell, the same 78 when the ring is read backwards
+  ok   control: keyed by column index, the backwards ring lays other trees
+  ok   a gen 3 match played 300 ticks twice has one state (f23c253e9cf08ca5)
+  ok   a gen 3 match stands 2354 buildings and 70 trees
+FIELD: 0 check(s) failed
+WARNING: 22 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/field_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/field_check.gd: the verdict line reports no failures

@@ -1,0 +1,23 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    the hand-made arena is today's world (118 buildings, the city at x 50,000): a set-up that names it, as the default is the planet now
+  ok    a match on planet 7, touch 3: 306 buildings, 1800 people, 9 places held
+  ok    the fighters start astride the touch-down (x 76350 and 77250)
+  ok    biomeAt reads the slice's biomes (and a settlement's ground as village or city)
+  ok    every building has a place and a plan index, unique, inside the world
+  ok    every building stands on dry ground
+  ok    ran 1800 ticks (26 s of match) without an error; casualties 0.0, craters 0, structures lost 0
+  ok    the same planet, touch and seed play to the same hash twice (d6be07ddbf894a58)
+  ok    planet 11, touch 2: 225 buildings, 1802 people; 600 ticks run
+GOLDEN KEYS (planet window 2):
+  planetSlice 7/3: slice hash 4f68f015
+  planetSlice 7/9: slice hash e6b8b466
+  planetSlice 11/2: slice hash 87979fae
+  tick 0 of 7/3: gameplay hash 0612c01635b7b697
+  tick 0 of 11/2: gameplay hash ab26f43294e76564
+  AI match 7/3 seed 1 after 1800 ticks: d6be07ddbf894a58
+PLANETWORLD: 0 check(s) failed
+WARNING: 10 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/planet_world_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/planet_world_check.gd: the verdict line reports no failures

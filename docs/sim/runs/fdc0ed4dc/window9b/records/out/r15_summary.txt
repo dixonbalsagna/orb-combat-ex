@@ -1,0 +1,5 @@
+r15_after_check: exit 0 in 37 s; FAIL 0; real script errors 0; after check passed
+r15_cue_check: exit 0 in 237 s; FAIL 0; real script errors 0; cue check passed
+r15_depth_check: exit 0 in 31 s; FAIL 0; real script errors 0; depth check passed
+r15_flash_check: exit 0 in 200 s; FAIL 0; real script errors 0; flash check passed
+r15_flash_reg_check: exit 0 in 216 s; FAIL 0; real script errors 0; flash register check passed

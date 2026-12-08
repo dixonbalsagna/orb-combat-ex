@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    the band runs from z_front 188 to z_back -2213 units (32 fighter heights deep)
+  ok    the table has 3 streets along the planet
+  intersections within 3,000 units of downtown's centre: 15 (3 streets x avenues), nearest at 34 units; 34 us
+  ok    at least two avenues cross each street near downtown's centre (15 crossings)
+  ok    no building footprint stands in any of those intersections (0 overlaps)
+  ok    clearLane at the centre of each intersection is its own depth (15 of 15)
+  ok    avenueAt finds the avenue at the centre of each crossing (15 of 15)
+  ok    avenueAt's inset keeps a body of the half width inside the avenue (0 strays)
+  ok    17 avenues across the planet hold no block-row footprint (0 overlaps)
+ISECT: 0 check(s) failed
+gate: bash --script res://sim/world/tools/isect_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/isect_check.gd: the verdict line reports no failures

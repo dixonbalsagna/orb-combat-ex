@@ -1,0 +1,26 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    front.aim is on (main's data): the beam goes where the stick aims
+ok    Remap binds the pad's strike button to R3
+      kb0 (slot 0), rival left, no direction: fired true, at him (the window opens), held aims (sector+1, 0 none) [0]
+      kb0 (slot 0), rival right, no direction: fired true, at him (the window opens), held aims (sector+1, 0 none) [0]
+      kb1 (slot 1), rival left, no direction: fired true, at him (the window opens), held aims (sector+1, 0 none) [0]
+      kb1 (slot 1), rival right, no direction: fired true, at him (the window opens), held aims (sector+1, 0 none) [0]
+      pad (slot 0), rival left, no direction: fired true, at him (the window opens), held aims (sector+1, 0 none) [0]
+      pad (slot 0), rival right, no direction: fired true, at him (the window opens), held aims (sector+1, 0 none) [0]
+ok    no direction held (the shared keyboard's two halves, the pad's strike button with the left stick at rest): the beam goes at him with the rival on either side, never wide, and the held aim stays none
+      kb0 (slot 0), rival left, away: fired true, WIDE, held aims (sector+1, 0 none) [1]
+      kb1 (slot 1), rival left, away: fired true, WIDE, held aims (sector+1, 0 none) [1]
+      pad (slot 0), rival left, away: fired true, WIDE, held aims (sector+1, 0 none) [1]
+      padrs (slot 0), rival left, away: fired true, WIDE, held aims (sector+1, 0 none) [1]
+      padrs (slot 0), rival left, toward: fired true, at him (the window opens), held aims (sector+1, 0 none) [17]
+ok    negative control: the direction held away from a rival on the left (both keyboard halves, and the pad's strike button with the left stick) still aims right, and the beam goes wide
+ok    negative control: a pad's right stick pushed right (sector 0, with a direction) at a rival on the left is still a real right: it goes wide
+ok    ... and pushed toward him, it goes at him
+      front.aim off: kb0 (slot 0), rival left, no direction: fired true, at him (the window opens), held aims (sector+1, 0 none) [0]; kb0 (slot 0), rival left, away: fired true, at him (the window opens), held aims (sector+1, 0 none) [0]
+ok    front.aim off: nothing is aimed and nothing goes wide
+      the computer's stick holds, AI matches, seeds 1 to 17 (cap 18): beams from a hold at a rival on its left 4, on its right 1; wide 0; held-aim ticks 150, of them not toward its rival 0
+ok    the computer's stick hold points at its rival: every beam from a hold goes at him, on either side (4 left, 1 right), and its held aim is within the aim assist of him
+NEUTRAL AIM: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

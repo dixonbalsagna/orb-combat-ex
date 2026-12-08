@@ -1,0 +1,19 @@
+#!/bin/sh
+# lane1.sh (window 9b, the final tree F = main fdc0ed4dc + in-bed, wear 250, opening band + sizes, rush-drop-cap, g8b-600 + its CI grant):
+# import; the golden cold, then warm in the same data folder; its moves against main's; the target in place; parity; render determinism as CI runs it;
+# the node checks; then every CI line for sim/core (parity's already run). Below normal.
+. "<scratchpad>/w9b/lib.sh"
+below; intree F
+imp F
+cp sim/core/test/golden.json "$O/golden_main.json"; echo "main's golden: sha256 $(sha256sum < "$O/golden_main.json" | cut -c1-64)"
+gold golden_cold gold_F
+gold golden_warm gold_F
+cmp -s "$O/golden_cold.json" "$O/golden_warm.json" && echo "  cold then warm: ONE file, sha256 $(sha256sum < "$O/golden_cold.json" | cut -c1-64)" || echo "  cold then warm: the files DIFFER"
+python -I "$SP/kick/golden_moves.py" "$O/golden_main.json" "$O/golden_cold.json" > "$O/moves_vs_main.txt" 2>&1
+python -I "$W/stampfx.py" "$O/golden_main.json" "$O/golden_cold.json" > "$O/viewcam_vs_main.txt" 2>&1
+cp "$O/golden_cold.json" sim/core/test/golden.json && touch "$O/TARGET_READY" && echo "target in place"
+ci parity 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/parity.gd'
+ci rdet 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd'
+for c in "validate.js" "lint-determinism-selftest.mjs" "lint-determinism.mjs" "ratchet-two-fighter.mjs" "ratchet-fighter-specific.mjs" "check-scripts-table.mjs --check"; do node tools/$c > "$O/node_${c%% *}.txt" 2>&1; echo "node $c: exit $?; $(tail -1 "$O/node_${c%% *}.txt" | cut -c1-150)"; done
+cil "$W/ci_core_np.txt" core
+echo "lane 1 done"

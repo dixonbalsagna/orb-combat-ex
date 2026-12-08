@@ -1,0 +1,11 @@
+#!/bin/sh
+# ctrl0.sh: W (the final tree, q1..q12) with only planet.json touchClear set to 0, a control: Encounter's three director checks and World's ground_check as CI runs them. Below normal.
+. "<scratchpad>/w9b/lib.sh"
+below; intree W
+i=0
+while read -r line; do
+  [ -z "$line" ] && continue
+  nm=$(printf '%s' "$line" | sed -E 's|.*res://sim/[a-z]+/tools/([a-z_]+)\.gd.*|\1|')
+  ci "ctrl0_$nm" "$line"
+done < "$W/attr3_lines.txt"
+echo "ctrl0 done"

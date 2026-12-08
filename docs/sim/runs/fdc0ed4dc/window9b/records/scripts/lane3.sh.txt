@@ -1,0 +1,18 @@
+#!/bin/sh
+# lane3.sh (window 9b): attribution, main fdc0ed4dc plus each piece alone (A1 in-bed, A2 wear 250, A3 the opening band + sizes, A4 rush-drop-cap): import, the golden,
+# its moves against main's; then W, a third export of the final tree: import, the target in place, World's checks, half 2. Below normal.
+. "<scratchpad>/w9b/lib.sh"
+below
+for a in A1 A2 A3 A4; do
+  intree $a
+  imp $a
+  cp sim/core/test/golden.json "$O/golden_main_$a.json"
+  gold "golden_$a" "gold_$a"
+  python -I "$SP/kick/golden_moves.py" "$O/golden_main_$a.json" "$O/golden_$a.json" > "$O/moves_$a.txt" 2>&1
+  python -I "$W/stampfx.py" "$O/golden_main_$a.json" "$O/golden_$a.json" > "$O/viewcam_$a.txt" 2>&1
+done
+intree W
+imp W
+target
+wcl "$W/wc2.txt" wc2
+echo "lane 3 done"

@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    the flee rules are off on main (vitals.json flee.enabled false); every match here turns them on by its setup
+ok    flee.brink as ruled: turnedBackOpens true, caughtIsDecisive "turnedBack"; escape.floor 0.05
+      [opened, stagger, call-outs, IS OPEN lines]: on the brink and turned [true, 12, 1, 1, 12]; not turned [false, 0, 0, 0, 12]; the rules off [false, 0, 0, 0, 12]; turned, not on the brink [false, 0, 0, 0, 12]
+ok    1: on the brink with his back turned he is opened at once, as the idle push does: the stagger (12 ticks, his own), the brink_open call-out, IS OPEN
+ok    1: his back not turned, or the rules off, or not on the brink, nothing opens
+      QA's LT runner against the computer, two runs of 3,600 ticks: the rules on, 17 caught, 17 with his back turned at the catch, 15 of them run down, 17 decisive ({ "LAUNCH (run down)": 15, "LAUNCH (a held heavy)": 2 }), 0 run down with his back not turned; the rules off, 14 caught, 0 run down
+ok    2: every pursuit caught with his back turned is a decisive win against him (17 of 17; 15 of them run down, the rest earned by their own rule); none run down with his back not turned, or with the rules off
+      the contest's chance from 0.30: fresh 0.30, winded 0.20, turned back 0.05, both 0.05; from 0.03, both 0.03; the rules off: 0.30, 0.03
+ok    3: the finisher's escape odds take F5's penalties and never go under the floor: 0.30, 0.20, 0.05, 0.05, and 0.03 kept
+ok    3: with the rules off the chance is untouched
+FLEE BRINK: 0 check(s) failed
+gate: bash --script res://sim/director/tools/flee_brink_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/director/tools/flee_brink_check.gd: the verdict line reports no failures

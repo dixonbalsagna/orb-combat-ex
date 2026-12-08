@@ -1,0 +1,12 @@
+matches[0] default seed 1                ticks 18000/18000  checkpoints 151/151  view+camera differ 136  state differ 150  light MOVES
+matches[1] swap seed 1                   ticks 18000/18000  checkpoints 151/151  view+camera differ 142  state differ 150  light MOVES
+matches[2] mirror-villain seed 1         ticks 17528/16903  checkpoints 147/141  view+camera differ 126  state differ 140  light MOVES
+matches[3] mirror-hero seed 1            ticks 18000/18000  checkpoints 151/151  view+camera differ 145  state differ 150  light MOVES
+matches[4] default-flip seed 2           ticks 18000/18000  checkpoints 151/151  view+camera differ 148  state differ 150  light MOVES
+matches[5] swap-flip seed 2              ticks 18000/18000  checkpoints 151/151  view+camera differ 148  state differ 150  light MOVES
+matches[6] mirror-villain-flip seed 2    ticks 18000/18000  checkpoints 151/151  view+camera differ 148  state differ 150  light MOVES
+matches[7] mirror-hero-flip seed 2       ticks 18000/18000  checkpoints 151/151  view+camera differ 148  state differ 150  light MOVES
+matches[8] default seed 11               ticks 16117/15889  checkpoints 135/133  view+camera differ 113  state differ 132  light MOVES
+replays[0] seed None                     ticks None/None  checkpoints 0/0  view+camera differ 0  state differ 0  light same
+replays[1] seed None                     ticks None/None  checkpoints 0/0  view+camera differ 0  state differ 0  light same
+planet match                             ticks 3600/3600  checkpoints 31/31  view+camera differ 27  state differ 29  light MOVES

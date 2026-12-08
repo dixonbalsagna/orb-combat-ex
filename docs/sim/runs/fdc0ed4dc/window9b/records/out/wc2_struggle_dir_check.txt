@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  seed 1 detonate bowl r 846 rGlass 1162 dug 28.0 rings 3 craters on the ending tick [[846.3,"beam",true]] (off: [])
+  seed 2 overwhelmed bowl r 617 rGlass 630 dug 14.9 rings 2 craters on the ending tick [[617.1,"beam",true],[678.8,"beam",true],[780.2,"beam",true]] (off: [[678.8,"beam",true]])
+  seed 3 time scorch r 0 rGlass 267 dug 0.4 rings 3 craters on the ending tick [] (off: [])
+  seed 4 time bowl r 734 rGlass 782 dug 21.0 rings 3 craters on the ending tick [[733.5,"beam",true]] (off: [])
+  seed 5 detonate bowl r 927 rGlass 1110 dug 33.6 rings 3 craters on the ending tick [[927.0,"beam",true]] (off: [[678.8,"beam",true]])
+  seed 7 time bowl r 682 rGlass 799 dug 18.2 rings 3 craters on the ending tick [[682.0,"beam",true]] (off: [])
+  seed 8 time bowl r 220 rGlass 264 dug 1.9 rings 3 craters on the ending tick [[220.3,"beam",true]] (off: [])
+STRUGGLEDIR seeds 8: ended off 7, on 7; shapes {"bowl":6,"scorch":1}; endings {"detonate":2,"overwhelmed":1,"time":4}; rings 20; bowls 6; overwhelms 1, beam from the point in 1; beams stopped at a struggle start 0; extra craters on an ending tick 2
+STRUGGLEDIR: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/struggle_dir_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/struggle_dir_check.gd: the verdict line reports no failures

@@ -1,0 +1,8 @@
+chase_tap: >       "priceStep": 2.0,
+19:31:12 chase_tap exit 1 in 48 s: CHASE: 1 check(s) failed
+beam_trial: >     "space": {"enabled": true, "frontSpeed": {"base": 6000, "perStage": 2400}, "hitHalfWidth": {"base": 45, "perStage"
+19:36:25 beam_trial exit 1 in 312 s: BEAM TRIAL: 1 check(s) failed
+grab_charge: >     "enabled": true,
+19:41:23 grab_charge exit 1 in 297 s: GRAB CHARGE: 1 check(s) failed
+interrupts.json put back
+19:41:23 lane done

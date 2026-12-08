@@ -1,0 +1,45 @@
+Window 9b input pins: test results (headless, tools/godot-run.sh --fresh, below normal, at most 3 at once).
+
+== 9b as it is (land-w9b 0f61490d1)
+FAIL  sim: a light request starts a light exchange or an approach
+hub_test: 60 checks, 1 failed
+script error lines in hub_test_A: 0
+FAIL  attack tap: a light exchange, got ''
+FAIL  attack hold: a heavy exchange on the release, got ''
+FAIL  attack swipe up: B's cell starts an exchange (a signature before C2, the heavy after), got ''
+touch_glue_test: 16 checks, 3 failed
+script error lines in touch_glue_test_A: 0
+
+== main f27e3e6eb as it is
+hub_test: 60 checks, 0 failed
+script error lines in hub_test_M: 0
+touch_glue_test: 16 checks, 0 failed
+script error lines in touch_glue_test_M: 0
+
+== main f27e3e6eb code with only 9b's data/biomes/planet.json and sizes.json
+FAIL  sim: a light request starts a light exchange or an approach
+hub_test: 60 checks, 1 failed
+script error lines in hub_test_C: 0
+FAIL  attack tap: a light exchange, got ''
+FAIL  attack hold: a heavy exchange on the release, got ''
+FAIL  attack swipe up: B's cell starts an exchange (a signature before C2, the heavy after), got ''
+touch_glue_test: 16 checks, 3 failed
+script error lines in touch_glue_test_C: 0
+
+== fresh 9b copy with the patch (the old opening pinned)
+hub_test: 62 checks, 0 failed
+script error lines in hub_test_patched: 0
+touch_glue_test: 16 checks, 0 failed
+script error lines in touch_glue_test_patched: 0
+
+== main f27e3e6eb with the patch
+hub_test: 62 checks, 0 failed
+script error lines in hub_test_patched_main: 0
+touch_glue_test: 16 checks, 0 failed
+script error lines in touch_glue_test_patched_main: 0
+
+== negative control: patched 9b, the two new rows press an unbound key
+FAIL  shipped opening: a first X tap is answered (an approach, an exchange or a far taunt)
+FAIL  shipped opening: X held closes the gap into an exchange
+hub_test: 62 checks, 2 failed
+script error lines in hub_neg: 0

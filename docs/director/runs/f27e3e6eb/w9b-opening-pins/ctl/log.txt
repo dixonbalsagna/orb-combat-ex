@@ -1,0 +1,4 @@
+19:21:47 chase_tap exit 1 in 45 s: CHASE: 3 check(s) failed
+19:26:16 beam_trial exit 1 in 269 s: BEAM TRIAL: 4 check(s) failed
+19:30:16 grab_charge exit 1 in 240 s: GRAB CHARGE: 11 check(s) failed
+19:30:16 lane done

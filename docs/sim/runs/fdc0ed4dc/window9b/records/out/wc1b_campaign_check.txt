@@ -1,0 +1,44 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    campaign.json is clean ([])
+  ok    campaign.json ships with the campaign off
+  ok    gen 1: every place of columns 1 to 4 is 322 to 806 columns from the pair (on a Close ring the band ends at the far side)
+  ok    gen 1: the places of a column are at least 161 columns apart
+  ok    gen 1: 16 of 16 columns got every place they ask for (sizes { 2: 8, 3: 8 }); the town in column 4: always
+  ok    gen 1: column 4 offers a settled place whenever it is ok
+  ok    gen 1: 10 column(s) turned the ring: each new ring passes through the pair's point, within the data's bearings, the same length
+  ok    gen 1: a column is the same twice
+    cost: 198 ms a column (turns tried both ways)
+  ok    gen 2: every place of columns 1 to 4 is 322 to 806 columns from the pair (on a Close ring the band ends at the far side)
+  ok    gen 2: the places of a column are at least 161 columns apart
+  ok    gen 2: 16 of 16 columns got every place they ask for (sizes { 2: 8, 3: 8 }); the town in column 4: always
+  ok    gen 2: column 4 offers a settled place whenever it is ok
+  ok    gen 2: 9 column(s) turned the ring: each new ring passes through the pair's point, within the data's bearings, the same length
+  ok    gen 2: a column is the same twice
+    cost: 540 ms a column (turns tried both ways)
+  ok    ten episode seeds offer 10 different sets of places in column 2 on one ring
+  ok    the places an episode has used are not offered again
+  ok    stepped a ring a call, a column takes 9 calls (the longest 14 ms) and is the same answer as at once
+  ok    the climax is one place, the boss's home (1), on the whole ring through the pair and it (its lateral distance 0.00 units), 31.8 s of flight
+  ok    a side story's place is always a named city or town with a Close ring round it: of 32 rings of planet 7, 21 had one in the band, 6 widened to any on the ring, 5 turned the ring, 0 had none (the draw is spent)
+  ok    a side story's place keeps clear of a column's own places
+  ok    the preferred place 36, which the column did not offer, leads its sites (sites[0], preferred), as one of the same 3 places
+  ok    a place the caller prefers is offered even when it is in `used` (the cross-back names it), and the answer is the same twice
+  ok    a preferred place that has fallen is not offered: the column is as it was
+  ok    a preferred place that is not on the ring, or not in the band, changes nothing
+  ok    the ring turns in 47% of 96 columns (both generations, 6 planets, 2 rings, columns 1 to 4): Game Design's target is 40 to 60% (minGain 0.45, bonus 0.30)
+  ok    a stage that has lost nothing has no wear (the biggest place has 45 buildings)
+  ok    a place that lost 18 of 45 buildings is band 2 (ruined)
+  ok    the run's place state keeps the worse band of each place and nothing is healed
+  ok    a fallen place (band 3) is not standing for the ring picker, and the hurt ones are listed
+  ok    wear band 2 lays 16 of the place's 45 buildings fallen (the data's 35%) and weakens the rest, and touches no other place
+  ok    the wear is no casualty and no loss of the stage: the people who are gone leave the stage's count (1652 of 1798)
+  ok    the same wear lays the same stage, and a worn stage is not a fresh one
+  ok    the setup is the switch: with World's own flag off a setup's wear is laid the same (the campaign's one switch is data/fight/campaign.json's, read by its host)
+  ok    the campaign asks for a turn of 40 degrees (the fight's own are at most 10) and gets the one candidate
+  ok    the turn happened on a calm tick: the ring's heading turned 40 degrees about the pair's point (its axis 19.7, as geometry says 19.7), the point did not move, and it is not counted among the fight's four (n 0)
+CAMPAIGN: 0 check(s) failed
+WARNING: 34 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/campaign_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/campaign_check.gd: the verdict line reports no failures

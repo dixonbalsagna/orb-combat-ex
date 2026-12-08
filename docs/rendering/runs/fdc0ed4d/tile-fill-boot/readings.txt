@@ -1,0 +1,214 @@
+# tile-fill and boot-by-path (Rendering, 2026-12-07): readings
+# Trees (scratch, git -c core.autocrlf=false archive of fdc0ed4dc): bl/base (as is); bl/park (fdc0ed4dc + the feet-first rebake (held) + steady-clock feet_check + boot-by-path);
+#   bl/bb (fdc0ed4dc + steady-clock feet_check: the base readings); bl/bp (fdc0ed4dc + boot-by-path + steady-clock feet_check: the parked pair).
+# Every Godot run through tools/godot-run.sh with a fresh data folder, headless, below-normal priority, one job per lane, two lanes at most.
+# Captures through Tools' capture-web, one at a time. Scripts here: probe3.sh, ab.sh (one probe or check with tile_field.gd swapped, base or fix,
+# and the steady slice set; SLOW=1 also sets tile_ground.gd's frame_room false), bootprobe.sh, bootload.sh, lg.sh, cw2.sh, bpweb.sh, gates.sh, gates2.sh;
+# probes: feet_probe3.gd (regenerated from feet_check as the runs had it; the runs' second line also printed the tile's wet flag and level spacing),
+# warm_probe.gd, boot_load_probe.gd; hook.diff (the scratch page word bigplanet and scene plainai, in the look-gate exports only).
+
+## 1. feet_check big, seed 8 (and 5), split, on the work clock: the diagnostic probe (feet_probe3) and ab.sh
+p8-base exit 0 (117 s): FAIL seed 8: 105 standing samples, 28 over 8 units, the worst 11.2 (0 outside every pane, not read)|FAIL 1 seeds: 105 standing samples, 28 over 8 units (26.7%, at most 3%), the worst 11.2 (at most 25)|
+p8-base2 exit 0 (115 s): FAIL seed 8: 105 standing samples, 28 over 8 units, the worst 11.2 (0 outside every pane, not read)|FAIL 1 seeds: 105 standing samples, 28 over 8 units (26.7%, at most 3%), the worst 11.2 (at most 25)|
+p8-fix5000 (fix, slice 5000, probe --seeds=8 --size=big --split) exit 1 (118 s): FAIL 1 seeds: 105 standing samples, 28 over 8 units (26.7%, at most 3%), the worst 11.2 (at most 25)
+p8-base750 (base, slice 750, probe --seeds=8 --size=big --split) exit 1 (110 s): FAIL 1 seeds: 105 standing samples, 28 over 8 units (26.7%, at most 3%), the worst 11.2 (at most 25)
+p8-fix750 (fix, slice 750, probe --seeds=8 --size=big --split) exit 1 (113 s): FAIL 1 seeds: 105 standing samples, 28 over 8 units (26.7%, at most 3%), the worst 11.2 (at most 25)
+p8-base-slow (base, slice 750, frame_room false, probe --seeds=8 --size=big --split) exit 1 (107 s): FAIL 1 seeds: 105 standing samples, 41 over 8 units (39.0%, at most 3%), the worst 29.1 (at most 25)
+p8-fix-slow (fix, slice 750, frame_room false, probe --seeds=8 --size=big --split) exit 1 (107 s): FAIL 1 seeds: 105 standing samples, 30 over 8 units (28.6%, at most 3%), the worst 25.5 (at most 25)
+p5-fix (fix, slice 5000, probe --seeds=5 --size=big --split) exit 1 (89 s): FAIL 1 seeds: 185 standing samples, 8 over 8 units (4.3%, at most 3%), the worst 24.0 (at most 25)
+p5-base (base, slice 5000, probe --seeds=5 --size=big --split) exit 0 (80 s): ok   1 seeds: 185 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+# seed 8, base, steady (p8-base2), the samples over 8 units, in part:
+  t 410 f 1 st launched foot -28.1 tile -19.7 lift 0.0 gap 8.4 | finest L2 | rebake q 2, job L1 rebake | L1:yR1J L2:yR0 L3:n L4:n 
+      x 150357.2 z 0.0 col 4698: groundY -28.1 SimField.col -26.8/-28.7 heightDelta -26.7 bowlsAt 0.0 | off r 0.00 g -28.06 (col read 4698) | offset_at 0.0 tbowls 0.0 | water: sea 0, tile wet true | L2 spacing 128  cam_z? wanted L? 
+  t 411 f 1 st launched foot -27.8 tile -18.8 lift 0.0 gap 9.0 | finest L2 | rebake q 1, job L2 rebake | L1:yR0 L2:yJ L3:n L4:n 
+      x 150352.7 z 0.0 col 4698: groundY -27.8 SimField.col -26.8/-28.7 heightDelta -26.7 bowlsAt 0.0 | off r 0.00 g -27.80 (col read 4698) | offset_at 0.0 tbowls 0.0 | water: sea 0, tile wet true | L2 spacing 128  cam_z? wanted L? 
+  t 412 f 1 st launched foot -27.6 tile -18.0 lift 0.0 gap 9.5 | finest L2 | rebake q 1, job L2 rebake | L1:yR0 L2:yJ L3:n L4:n 
+      x 150348.8 z 0.0 col 4698: groundY -27.6 SimField.col -26.8/-28.7 heightDelta -26.6 bowlsAt 0.0 | off r 0.00 g -27.58 (col read 4698) | offset_at 0.0 tbowls 0.0 | water: sea 0, tile wet true | L2 spacing 128  cam_z? wanted L? 
+  t 413 f 1 st launched foot -27.4 tile -17.4 lift 0.0 gap 10.0 | finest L2 | rebake q 1, job L2 rebake | L1:yR0 L2:yJ L3:n L4:n 
+      x 150345.3 z 0.0 col 4698: groundY -27.4 SimField.col -26.8/-28.7 heightDelta -26.6 bowlsAt 0.0 | off r 0.00 g -27.38 (col read 4698) | offset_at 0.0 tbowls 0.0 | water: sea 0, tile wet true | L2 spacing 128  cam_z? wanted L? 
+  t 414 f 1 st launched foot -27.2 tile -16.8 lift 0.0 gap 10.4 | finest L2 | rebake q 1, job L2 rebake | L1:yR0 L2:yJ L3:n L4:n 
+      x 150342.4 z 0.0 col 4698: groundY -27.2 SimField.col -26.8/-28.7 heightDelta -26.6 bowlsAt 0.0 | off r 0.00 g -27.21 (col read 4698) | offset_at 0.0 tbowls 0.0 | water: sea 0, tile wet true | L2 spacing 128  cam_z? wanted L? 
+  t 415 f 1 st launched foot -27.1 tile -16.3 lift 0.0 gap 10.8 | finest L2 | rebake q 1, job L2 rebake | L1:yR0 L2:yJ L3:n L4:n 
+      x 150339.9 z 0.0 col 4698: groundY -27.1 SimField.col -26.8/-28.7 heightDelta -26.6 bowlsAt 0.0 | off r 0.00 g -27.07 (col read 4698) | offset_at 0.0 tbowls 0.0 | water: sea 0, tile wet true | L2 spacing 128  cam_z? wanted L? 
+  t 416 f 1 st launched foot -27.0 tile -15.9 lift 0.0 gap 11.0 | finest L2 | rebake q 1, job L2 rebake | L1:yR0 L2:yJ L3:n L4:n 
+      x 150337.9 z 0.0 col 4698: groundY -27.0 SimField.col -26.8/-28.7 heightDelta -26.6 bowlsAt 0.0 | off r 0.00 g -26.95 (col read 4698) | offset_at 0.0 tbowls 0.0 | water: sea 0, tile wet true | L2 spacing 128  cam_z? wanted L? 
+  t 418 f 1 st down foot -3.2 tile -15.7 lift 0.0 gap 11.2 | finest L2 | rebake q 0, job L1 rebake | L1:yJ L2:y L3:n L4:n 
+      x 150336.4 z 0.0 col 4698: groundY -3.2 SimField.col -26.8/-28.7 heightDelta -26.6 bowlsAt 0.0 | off r 0.00 g -26.87 (col read 4698) | offset_at 23.7 tbowls 0.0 | water: sea 0, tile wet true | L2 spacing 128  cam_z? wanted L? 
+# seed 8, emulated slow machine, base then fix, in part:
+  t 397 f 1 st launched foot -29.9 tile -4.5 lift 0.0 gap 25.5 | finest L2 | rebake q 7, job L2 rebake | L1:yR3 L2:yR1 L3:n L4:n 
+  t 398 f 1 st launched foot -29.9 tile -4.5 lift 0.0 gap 25.5 | finest L2 | rebake q 7, job L2 rebake | L1:yR3 L2:yR1 L3:n L4:n 
+  t 399 f 1 st launched foot -29.9 tile -4.5 lift 0.0 gap 25.5 | finest L2 | rebake q 7, job L2 rebake | L1:yR3 L2:yR1 L3:n L4:n 
+  t 404 f 1 st launched foot -29.5 tile -2.2 lift 0.0 gap 27.3 | finest L2 | rebake q 7, job L2 rebake | L1:yR3 L2:yR1 L3:n L4:n 
+  t 412 f 1 st launched foot -27.6 tile 7.4 lift 7.4 gap 27.6 | finest L2 | rebake q 7, job L2 rebake | L1:yR3 L2:yR1 L3:n L4:n 
+  t 421 f 1 st down foot -3.2 tile 9.9 lift 9.9 gap 26.9 | finest L2 | rebake q 7, job L2 rebake | L1:yR3 L2:yR1 L3:n L4:n 
+  t 429 f 1 st down foot -3.2 tile 9.9 lift 9.9 gap 26.9 | finest L2 | rebake q 7, job L2 rebake | L1:yR3 L2:yR1 L3:n L4:n 
+  t 437 f 1 st down foot -3.2 tile 9.9 lift 9.9 gap 26.9 | finest L2 | rebake q 6, job L2 rebake | L1:yR2 L2:yR0 L3:n L4:n 
+  t 397 f 1 st launched foot -29.9 tile -4.5 lift 0.0 gap 25.5 | finest L2 | rebake q 8, job L2 rebake | L1:yR0 L2:yJ L3:n L4:n 
+  t 398 f 1 st launched foot -29.9 tile -4.5 lift 0.0 gap 25.5 | finest L2 | rebake q 8, job L2 rebake | L1:yR0 L2:yJ L3:n L4:n 
+  t 410 f 1 st launched foot -28.1 tile -19.7 lift 0.0 gap 8.4 | finest L2 | rebake q 9, job L2 rebake | L1:yR1 L2:yR0J L3:n L4:n 
+  t 413 f 1 st launched foot -27.4 tile -17.4 lift 0.0 gap 10.0 | finest L2 | rebake q 8, job L2 rebake | L1:yR0 L2:yJ L3:n L4:n 
+  t 420 f 1 st down foot -3.2 tile -15.7 lift 0.0 gap 11.2 | finest L2 | rebake q 7, job L1 rebake | L1:yJ L2:y L3:n L4:n 
+  t 426 f 1 st down foot -3.2 tile -15.7 lift 0.0 gap 11.2 | finest L2 | rebake q 6, job L2 rebake | L1:y L2:y L3:n L4:n 
+  t 432 f 1 st down foot -3.2 tile -15.7 lift 0.0 gap 11.2 | finest L2 | rebake q 6, job L2 rebake | L1:y L2:y L3:n L4:n 
+  t 438 f 1 st free foot -3.2 tile -15.7 lift 0.0 gap 11.2 | finest L2 | rebake q 6, job L2 rebake | L1:y L2:y L3:n L4:n 
+# seed 5, fix, steady (p5-fix): the samples over 8 units
+  t 1563 f 1 st launched foot -8.0 tile -8.2 lift 8.0 gap 8.2 | finest L4 | rebake q 22, job L2 rebake | L1:yR3 L2:yR2J L3:yR1 L4:yR0 
+      x 152114.0 z 0.0 col 4753: groundY -8.0 SimField.col -6.1/-9.4 heightDelta -33.5 bowlsAt 0.0 | off r 7.97 g -7.97 | offset_at 0.0 tbowls 0.0
+  t 1564 f 1 st launched foot -9.0 tile -9.3 lift 9.0 gap 9.3 | finest L4 | rebake q 21, job L4 rebake | L1:yR2 L2:yR1 L3:yR0 L4:yJ 
+      x 152123.9 z 0.0 col 4753: groundY -9.0 SimField.col -6.1/-9.4 heightDelta -34.2 bowlsAt 0.0 | off r 9.00 g -9.00 | offset_at 0.0 tbowls 0.0
+  t 1565 f 1 st launched foot -9.0 tile -9.7 lift 9.0 gap 9.7 | finest L4 | rebake q 22, job L4 rebake | L1:yR3 L2:yR2 L3:yR1 L4:yR0J 
+      x 152133.2 z 0.0 col 4754: groundY -9.0 SimField.col -9.4/-6.8 heightDelta -34.7 bowlsAt 0.0 | off r 9.01 g -9.01 | offset_at 0.0 tbowls 0.0
+  t 1566 f 1 st launched foot -8.3 tile -10.1 lift 8.3 gap 10.1 | finest L4 | rebake q 22, job L4 rebake | L1:yR3 L2:yR2 L3:yR1 L4:yR0J 
+      x 152142.0 z 0.0 col 4754: groundY -8.3 SimField.col -9.4/-6.8 heightDelta -35.1 bowlsAt 0.0 | off r 8.28 g -8.28 | offset_at 0.0 tbowls 0.0
+  t 1567 f 1 st launched foot -7.6 tile -9.1 lift 7.6 gap 9.1 | finest L4 | rebake q 22, job L4 rebake | L1:yR5 L2:yR4 L3:yR3 L4:yR1J 
+      x 152150.3 z 0.0 col 4754: groundY -7.6 SimField.col -9.4/-6.8 heightDelta -35.5 bowlsAt 0.0 | off r 7.59 g -7.59 | offset_at 0.0 tbowls 0.0
+  t 1574 f 0 st free foot -24.0 tile 9.3 lift 9.3 gap 24.0 | finest L4 | rebake q 21, job L4 rebake | L1:yR4 L2:yR3 L3:yR1 L4:yJ 
+      x 151256.0 z 0.0 col 4726: groundY -24.5 SimField.col -25.6/-24.1 heightDelta -33.9 bowlsAt 0.0 | off r 9.35 g -24.47 | offset_at 0.0 tbowls 0.0
+  t 1575 f 0 st free foot -19.6 tile 16.5 lift 16.5 gap 19.6 | finest L4 | rebake q 21, job L4 rebake | L1:yR4 L2:yR3 L3:yR1 L4:yJ 
+      x 151314.9 z 0.0 col 4728: groundY -19.6 SimField.col -21.7/-18.2 heightDelta -36.2 bowlsAt 0.0 | off r 16.50 g -19.64 | offset_at 0.0 tbowls 0.0
+  t 1576 f 0 st free foot -11.7 tile -11.6 lift 11.7 gap 11.6 | finest L4 | rebake q 21, job L4 rebake | L1:yR2 L2:yR1 L3:yR0 L4:yJ 
+      x 151373.7 z 0.0 col 4730: groundY -11.7 SimField.col -13.9/-8.6 heightDelta -35.5 bowlsAt 0.0 | off r 11.65 g -11.65 | offset_at 0.0 tbowls 0.0
+
+## 2. The render gate set with the held patch (bl/park; gates.sh), then feet_check x3 on bl/bb (base)
+import exit 0
+seam_sweep exit 0 (29 s)
+ground_check exit 0 (94 s)
+feet_check exit 0 (284 s)
+flight_check exit 0 (271 s)
+feet_check_small exit 0 (318 s)
+flash_check exit 0 (212 s)
+pane_check exit 0 (99 s)
+lane_check exit 0 (46 s)
+drawn_check exit 0 (42 s)
+ground_link_check exit 0 (49 s)
+cue_check exit 0 (252 s)
+patch_check exit 0 (32 s)
+shape_check exit 0 (22 s)
+feet_check_big exit 1 (563 s)
+sky_check exit 0 (24 s)
+flash_reg_check exit 0 (191 s)
+depth_check exit 0 (24 s)
+open_check exit 0 (35 s)
+after_check exit 0 (32 s)
+hud_words_check exit 0 (19 s)
+stage_check exit 0 (32 s)
+dev_keys_check exit 0 (36 s)
+horde_draw_check exit 0 (140 s)
+validate exit 0
+determinism exit 0 (529 s)
+determinism_intro exit 0 (86 s)
+LANE A DONE
+BASE feet_check exit 0 (237 s)
+BASE feet_check_small exit 0 (237 s)
+BASE feet_check_big exit 0 (364 s)
+LANE B DONE
+DONE
+feet_check (with the held patch): ok   10 seeds: 2758 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 2.6 (at most 25)
+feet_check (base): ok   10 seeds: 2758 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 2.6 (at most 25)
+feet_check_small (with the held patch): ok   10 seeds: 245 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+feet_check_small (base): ok   10 seeds: 245 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+feet_check_big (with the held patch): FAIL 10 seeds: 1253 standing samples, 41 over 8 units (3.3%, at most 3%), the worst 24.0 (at most 25)
+feet_check_big (base): ok   10 seeds: 1253 standing samples, 33 over 8 units (2.6%, at most 3%), the worst 15.6 (at most 25)
+# big, seed by seed: with the held patch | base
+ok   seed 1: 212 standing samples, 0 over 8 units, the worst 0.8 (0 outside ever|ok   seed 1: 212 standing samples, 0 over 8 units, the worst 0.8 (0 outside ever
+ok   seed 2: 29 standing samples, 0 over 8 units, the worst 0.0 (0 outside every|ok   seed 2: 29 standing samples, 0 over 8 units, the worst 0.0 (0 outside every
+ok   seed 3: 125 standing samples, 0 over 8 units, the worst 1.0 (0 outside ever|ok   seed 3: 125 standing samples, 0 over 8 units, the worst 1.0 (0 outside ever
+ok   seed 4: 67 standing samples, 2 over 8 units, the worst 11.0 (0 outside ever|ok   seed 4: 67 standing samples, 2 over 8 units, the worst 11.0 (0 outside ever
+FAIL seed 5: 185 standing samples, 8 over 8 units, the worst 24.0 (0 outside eve|ok   seed 5: 185 standing samples, 0 over 8 units, the worst 0.9 (0 outside ever
+ok   seed 6: 291 standing samples, 3 over 8 units, the worst 15.6 (0 outside eve|ok   seed 6: 291 standing samples, 3 over 8 units, the worst 15.6 (0 outside eve
+ok   seed 7: 8 standing samples, 0 over 8 units, the worst 0.0 (0 outside every |ok   seed 7: 8 standing samples, 0 over 8 units, the worst 0.0 (0 outside every 
+FAIL seed 8: 105 standing samples, 28 over 8 units, the worst 11.2 (0 outside ev|FAIL seed 8: 105 standing samples, 28 over 8 units, the worst 11.2 (0 outside ev
+ok   seed 9: 231 standing samples, 0 over 8 units, the worst 1.8 (0 outside ever|ok   seed 9: 231 standing samples, 0 over 8 units, the worst 1.8 (0 outside ever
+ok   seed 10: 0 standing samples, 0 over 8 units, the worst 0.0 (0 outside every|ok   seed 10: 0 standing samples, 0 over 8 units, the worst 0.0 (0 outside every
+
+## 3. The render gate set on the parked pair (bl/bp; gates2.sh)
+import exit 0
+seam_sweep exit 0 (22 s)
+ground_check exit 0 (68 s)
+feet_check exit 0 (216 s)
+flight_check exit 0 (214 s)
+flash_check exit 0 (165 s)
+feet_check_small exit 0 (254 s)
+pane_check exit 0 (71 s)
+lane_check exit 0 (29 s)
+drawn_check exit 0 (29 s)
+ground_link_check exit 0 (36 s)
+cue_check exit 0 (178 s)
+patch_check exit 0 (19 s)
+shape_check exit 0 (16 s)
+feet_check_big exit 0 (383 s)
+sky_check exit 0 (20 s)
+flash_reg_check exit 0 (149 s)
+depth_check exit 0 (23 s)
+open_check exit 0 (27 s)
+after_check exit 0 (27 s)
+hud_words_check exit 0 (12 s)
+stage_check exit 0 (23 s)
+dev_keys_check exit 0 (30 s)
+determinism exit 0 (428 s)
+horde_draw_check exit 0 (127 s)
+validate exit 0
+determinism_intro exit 0 (83 s)
+LANE A DONE
+feet_check_big2 exit 0 (423 s)
+feet_check_big3 exit 0 (403 s)
+LANE B DONE
+DONE
+feet_check: ok   10 seeds: 2758 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 2.6 (at most 25)
+feet_check_small: ok   10 seeds: 245 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+feet_check_big: ok   10 seeds: 1253 standing samples, 33 over 8 units (2.6%, at most 3%), the worst 15.6 (at most 25)
+feet_check_big2: ok   10 seeds: 1253 standing samples, 33 over 8 units (2.6%, at most 3%), the worst 15.6 (at most 25)
+feet_check_big3: ok   10 seeds: 1253 standing samples, 33 over 8 units (2.6%, at most 3%), the worst 15.6 (at most 25)
+seed 12345: 90 checkpoints to tick 5400, final 1a203befc6297267
+seed 4: 90 checkpoints to tick 5400, final 28cd6c063403176c
+
+## 4. boot-by-path: the warm-up's drawn list (warm_probe.gd; the lists are the same name for name on base and patch) and the entry's load (boot_load_probe.gd)
+bb import exit 0
+bb list exit 0
+park import exit 0
+park list exit 0
+BOOTDONE
+      2 tile ground false, look false: 25 drawn
+      2 tile ground false, look true: 26 drawn
+      2 tile ground true, look false: 27 drawn
+      2 tile ground true, look true: 28 drawn
+bb run 1: boot_entry.gd: 12766 ms the longest step: 470 ms; then main.tscn 691 ms; all 13927 ms 
+park run 1: boot_entry.gd: 2811 ms the longest step: 3363 ms; then main.tscn 590 ms; all 14588 ms 
+bb run 2: boot_entry.gd: 12700 ms the longest step: 424 ms; then main.tscn 631 ms; all 13755 ms 
+park run 2: boot_entry.gd: 2734 ms the longest step: 3152 ms; then main.tscn 608 ms; all 13910 ms 
+bb run 3: boot_entry.gd: 11702 ms the longest step: 434 ms; then main.tscn 581 ms; all 12720 ms 
+park run 3: boot_entry.gd: 2645 ms the longest step: 3080 ms; then main.tscn 591 ms; all 13846 ms 
+BLDONE
+# the steps on the patch, run 2 (ms):
+steps (ms): act.gd 0, shots.gd 0, press_read.gd 34, aim.gd 24, exchange.gd 3152, campaign.gd 462, hub.gd 183, audio_bank.gd 189, render_anim.gd 1239, look_profile.gd 2015, vfx_hub.gd 1273, fighter_view.gd 0, sim_host.gd 435, ui_event_hub.gd 0, ui_howto.gd 0, ui_settings.gd 0, ui_feedback.gd 0, ui_hud.tscn 1, split_rig.gd 422, tile_ground.gd 1141, planet_view.gd 0, pane_world.gd 0
+
+## 5. Look gate. Tile fill (lg.sh, cw2.sh): web exports of bl/bb and bl/park with hook.diff, as is (norm) and on the emulated slow machine (slow);
+# the scene plainai, seed 8, page word bigplanet, ticks 381-450, 1280x720. Boot-by-path (bpweb.sh): bl/bp's export against bl/bb's, the mash scene, seed 12345, 240 ticks, 960x540.
+base-slow-r exit 0 frames 70
+fix-slow-r exit 0 frames 70
+base-slow vs fix-slow (reduced): 52 of 70 differ, first frame-000019.png
+base-slow-n exit 0 frames 70
+fix-slow-n exit 0 frames 70
+base-slow-n vs fix-slow-n: 52 of 70 differ, first frame-000019.png
+base-norm-r exit 0 frames 70
+fix-norm-r exit 0 frames 70
+base-norm-r vs fix-norm-r: 35 of 70 differ, first frame-000026.png
+CAPS2
+bp import exit 0
+bp export exit 0
+mash-base-r exit 0 frames 240
+mash-bp-r exit 0 frames 240
+mash-base-r vs mash-bp-r: 0 of 240 differ, first none
+mash-base-n exit 0 frames 240
+mash-bp-n exit 0 frames 240
+mash-base-n vs mash-bp-n: 2 of 240 differ, first frame-000085.png
+BPDONE
+# a second capture of the base's mash clip, normal: it differs from the first in the same 3 pixels (frames 85, 115) and from the patch's in none.
+# flash (tools/flash/analyse-frames.js):
+base-slow-r (reduced)          70   640x360      0.5    0         1      n/a     0/1     0  PASS (no two-second cross-check: the clip is too short)
+fix-slow-r (reduced)           70   640x360      0.5    0       1.5      n/a     0/1     0  PASS (no two-second cross-check: the clip is too short)
+base-slow-n                    70   640x360      0.5    0       1.5      n/a     0/1     0  PASS (no two-second cross-check: the clip is too short)
+fix-slow-n                     70   640x360      0.5    0       1.5      n/a     0/1     0  PASS (no two-second cross-check: the clip is too short)
+base-norm-r (reduced)          70   640x360        1    0         1      n/a     0/2     0  PASS (no two-second cross-check: the clip is too short)
+fix-norm-r (reduced)           70   640x360        1    0         1      n/a     0/2     0  PASS (no two-second cross-check: the clip is too short)
+# stills (fighters in them: git-ignored, docs/rendering/img/tile-fill/): slow-reduced-t410/t425, slow-normal-t425, steady-reduced-t420, side by side (left base, right the held patch) and crops (base above).

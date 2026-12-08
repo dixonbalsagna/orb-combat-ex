@@ -1,0 +1,4 @@
+fatal: not a git repository (or any of the parent directories): .git
+check-scripts: Command failed: git ls-files -z
+fatal: not a git repository (or any of the parent directories): .git
+

@@ -1,0 +1,11 @@
+ok    a straight beam's carry-on: one start and one end, no cut (1, 1)
+ok    its start is where the front stopped (80888, -352 against 80888, -352), source beam
+ok    its pace 0.22 s, its far end 28920 on, as wide as the beam (w 95 against 95), its stage 3
+ok    its far end lies along its line (x1, y1 = x, y + u k)
+ok    its end comes a pace later (13 ticks)
+ok    its life ending mid-carry cuts it: one cut, source life, 10955 of 28920 on, and no end
+ok    a held stream: one start (source stream), no hand-over, one end
+ok    a turned stream hands its carry-on over while it runs: 9 hand-over(s), each from an older line to a newer, with less of the pace left
+ok    and the newest line starts elsewhere than the first
+CARRY ON: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).

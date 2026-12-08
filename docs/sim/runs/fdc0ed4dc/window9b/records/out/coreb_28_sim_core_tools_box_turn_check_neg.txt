@@ -1,0 +1,21 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+turn 15: 488 buildings in the band; its ends' turn off by at most 0.0005 deg; centre 0.000; corners median 51.47, worst 115.84 (the drawn width differs from w by up to 36.0: the first frame's latitude); square, they'd part by median 51.5, worst 115.8
+ok    turn 15: buildings in the band (488)
+FAIL  turn 15: each footprint's corners are the drawn ones within 1% of its longer side (worst 17.62%; in units worst 115.84, median 51.47)
+turn 30: 458 buildings in the band; its ends' turn off by at most 0.0009 deg; centre 0.000; corners median 101.60, worst 226.65 (the drawn width differs from w by up to 105.6: the first frame's latitude); square, they'd part by median 101.6, worst 226.6
+ok    turn 30: buildings in the band (458)
+FAIL  turn 30: each footprint's corners are the drawn ones within 1% of its longer side (worst 34.90%; in units worst 226.65, median 101.60)
+turn 45: 333 buildings in the band; its ends' turn off by at most 0.0013 deg; centre 0.000; corners median 157.53, worst 331.55 (the drawn width differs from w by up to 176.3: the first frame's latitude); square, they'd part by median 157.5, worst 331.5
+ok    turn 45: buildings in the band (333)
+FAIL  turn 45: each footprint's corners are the drawn ones within 1% of its longer side (worst 51.53%; in units worst 331.55, median 157.53)
+turn 90: 323 buildings in the band; its ends' turn off by at most 0.0005 deg; centre 0.000; corners median 341.36, worst 761.57 (the drawn width differs from w by up to 656.5: the first frame's latitude); square, they'd part by median 341.4, worst 761.6
+ok    turn 90: buildings in the band (323)
+FAIL  turn 90: each footprint's corners are the drawn ones within 1% of its longer side (worst 117.16%; in units worst 761.57, median 341.36)
+turn -60: 415 buildings in the band; its ends' turn off by at most 0.0015 deg; centre 0.000; corners median 206.25, worst 462.59 (the drawn width differs from w by up to 427.9: the first frame's latitude); square, they'd part by median 206.2, worst 462.6
+ok    turn -60: buildings in the band (415)
+FAIL  turn -60: each footprint's corners are the drawn ones within 1% of its longer side (worst 68.58%; in units worst 462.59, median 206.25)
+BOX TURN negative control: 5 check(s) failed (it must fail the corner rows)
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash -- --negative-control: no SCRIPT ERROR lines

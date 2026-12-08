@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok   mode planet: a set-up that names none plays planet 7, touch 3, generation 3 ({ "planet": 7, "touch": 3, "planetGen": 3 })
+  ok   the gate looks at a set-up with no planet and lets it through (the hole: the default is added after it)
+  ok   the gate on the set-up with the default applied holds a start whose planet is not made
+  ok   an explicit planet is the gate's own business: the default does not touch it
+  ok   world: arena plays the hand-made arena and the gate lets it through
+  ok   mode arena: nothing is added and the gate lets it through, as today
+DEFAULTGATE: 0 check(s) failed
+gate: bash --script res://sim/world/tools/default_gate_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/default_gate_check.gd: the verdict line reports no failures

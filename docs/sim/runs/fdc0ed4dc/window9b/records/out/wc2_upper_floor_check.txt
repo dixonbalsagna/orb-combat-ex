@@ -1,0 +1,18 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    the energy model is on
+  ok    there is a tall tower and a house (20 floors)
+  ok    at E 5.1 against a mass of 15: the top is gone through (punch), the base holds (dent)
+  ok    switch off: both held, ratio 0.34 and 0.34
+  ok    a held base hit does the same damage on and off (1176 and 1176)
+  ok    the mass to beat is the share from the struck floors up (shares 1.00, 0.80, 0.55, 0.30, 0.10): 0 heights wrong
+  ok    a house is the same on and off (collapse)
+  ok    the crown, a whole tower: a send of 0.90 is held at floor 19 (dent; the floor's bare share 0.75), 1.05 goes through
+  ok    the crown, a damaged tower: a send of 0.90 is held at floor 9 (dent; the floor's bare share 0.75), 1.05 goes through
+  ok    the crown with a mark: the floor is 0.51 of a house's mass: under it held, over it through
+  ok    switch 1: 88 aimed sends, 0 differ from their plan, 0 hits off it
+  ok    switch 0: 88 aimed sends, 0 differ from their plan, 0 hits off it
+  ok    the switch ships off
+UPPERFLOOR: 0 check(s) failed
+gate: bash --script res://sim/world/tools/upper_floor_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/upper_floor_check.gd: the verdict line reports no failures

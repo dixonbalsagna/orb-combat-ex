@@ -1,0 +1,7 @@
+hash-check-hub run record, VFX, 2026-12-07
+Park docs/vfx/pending/hash-check-hub/apply.patch sha1 56278c4805e3619efd62a34352dff7a810a56a81 (render/vfx/tools/hash_check.gd only; 0 CR). Scratch copy of main fdc0ed4dc + the patch; one Godot at a time, low priority, fresh ORB_RUN_DATA, tools/godot-run.sh.
+
+import                                         exit 0, 0 script errors
+hash_check, all four seeds                     passed: 24 of 24 runs "same as the sim alone", 0 differ; effects ran (max trail strength 0.95, 667 marks, 126268 ribbon segments in 86406 ticks)
+negative control (--ticks=900 --negative-control)   FAILS as it should: 24 of 24 runs differ, 0 same
+horde switch on (data/fight/horde.json enabled true; --seeds=12345 --ticks=600): 6 of 6 runs same, 0 differ (every one differed before); the check still exits 1 with "NOT ENOUGH": no wave starts with both seats the computer, so no effect ran

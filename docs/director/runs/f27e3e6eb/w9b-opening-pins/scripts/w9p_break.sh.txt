@@ -1,0 +1,27 @@
+#!/bin/bash
+# w9p_break.sh <tree>: one deliberately broken rule row per pinned check, one at a time on a copy of the pinned tree. Each run starts from the
+# tree's own interrupts.json, changes one value, runs the one check through the launcher (headless, below normal, a fresh data folder), and puts
+# the file back. Output N/g/w9p/break/.
+N="N"
+R="R"
+TR="${1:?tree}"; T="$N/$TR"; O="$N/g/w9p/break"; mkdir -p "$O"; LOG="$O/log.txt"
+J="$T/data/director/interrupts.json"; cp "$J" "$O/interrupts.orig.json"
+one() { local name="$1" scr="$2" args="$3" from="$4" to="$5"
+  cp "$O/interrupts.orig.json" "$J"
+  python -I -c "import sys; p,a,b=sys.argv[1:4]; s=open(p,encoding='utf-8').read(); assert s.count(a)==1, s.count(a); open(p,'w',encoding='utf-8',newline='\n').write(s.replace(a,b))" "$J" "$from" "$to" || { echo "$name: edit failed" >> "$LOG"; return; }
+  echo "$name: $(diff "$O/interrupts.orig.json" "$J" | grep '^>' | cut -c1-120)" >> "$LOG"
+  export ORB_RUN_DATA="$N/orb-run-data/w9p-break-$name"; rm -rf "${ORB_RUN_DATA:?}"; mkdir -p "$ORB_RUN_DATA"
+  local t0=$(date +%s)
+  timeout 3000 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$T" --script "$scr" -- $args > "$O/$name.txt" 2>&1; local rc=$?
+  node "$R/tools/gate.mjs" --log "$O/$name.txt" > "$O/$name.gate" 2>&1 || rc="$rc gate:SCRIPT-ERROR"
+  echo "$(date +%H:%M:%S) $name exit $rc in $(( $(date +%s) - t0 )) s: $(grep -a -E 'check\(s\) failed|^FAIL|PASS|verdict' "$O/$name.txt" | tail -1 | cut -c1-200)" >> "$LOG"
+}
+D=res://sim/director/tools
+one chase_tap "$D/chase_tap_check.gd" "" '"priceStep": 1.5,' '"priceStep": 2.0,'
+one beam_trial "$D/beam_trial_check.gd" "--ci" '"space": {"enabled": false,' '"space": {"enabled": true,'
+one grab_charge "$D/grab_charge_check.gd" "--ci" '"grabCharge": {
+    "enabled": false,' '"grabCharge": {
+    "enabled": true,'
+cp "$O/interrupts.orig.json" "$J"
+cmp -s "$O/interrupts.orig.json" "$J" && echo "interrupts.json put back" >> "$LOG"
+echo "$(date +%H:%M:%S) lane done" >> "$LOG"

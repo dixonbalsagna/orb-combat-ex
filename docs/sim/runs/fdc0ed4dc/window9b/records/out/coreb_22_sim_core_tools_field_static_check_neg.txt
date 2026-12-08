@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+negative: a kept ground read without the store's delta: 1886 of 21150 reads differ
+FIELDSTATIC negative control: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash -- --negative-control: no SCRIPT ERROR lines

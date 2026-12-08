@@ -1,0 +1,91 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    the switch is off on main (interrupts.json grabCharge.enabled false)
+ok    every dotted path of both set blocks names a value that exists (missed: [] [])
+ok    on, the merge replaces them (clinch 45.0, lockout 180.0, noRegrab 240.0, lunge 2600.0, hold-break bonus gone true); off, the file's ([60.0, 90.0, 120.0, 4000.0])
+ok    G1: in a brawl a player's A in reach (0.3 bh) is the catch's tell
+ok    ... out of reach (1.5 bh) it is a miss at the press: no tell, open 20 ticks (catch.whiffOpen 20), no lockout (-27)
+ok    ... with the switch off the same A starts a tell
+FAIL  ... in the close band (2 bh) out of reach: a miss at the press, the grab never flies in (with the switch off it flies in)
+ok    ... in the middle band A is still the taunt: no miss, no tell, the same as with the switch off
+      the full charge alone: full at 46, release at 60, lands at 64 (92.1); tell -1, clinch false, miss at -1 (n 0), stopped false
+      a catch landing on it, held full: full at 46, release at 64, lands at 68 (92.1); tell 46, clinch false, miss at 56 (n -2), stopped false
+      let go in the tell: full at 46, release at 60, lands at 64 (92.1); tell 56, clinch false, miss at -1 (n 0), stopped true
+      a catch before full: full at -1, release at -1, lands at -1 (0.0); tell 24, clinch true, miss at -1 (n 0), stopped false
+      held full, the switch off: full at 46, release at -1, lands at -1 (0.0); tell 46, clinch true, miss at -1 (n 0), stopped false
+ok    G2: a full charge is grab-proof: the catch lands as a miss, the charge lands later at its plain worth (92.1 against 92.1: no counter-hit)
+ok    ... let go in the tell, its blow stops the grab as any landing blow does
+ok    ... before full the grab still ties him up and stops the wind-up
+ok    ... with the switch off the catch ties up a full charge (the rule as it was)
+ok    C3: once full only a heavy stops the fist charge: after a light, two quick lights and a medium it lands; a heavy on it stops it
+      the throws (switch on): down  at -1, up  at -1, across  at -1 (the clinch began at -1)
+FAIL  moments 1, 3, 4: catch, clinch, throw; a catch on a guard is one ahead, and from there the throws go by the stick (down, up, across)
+FAIL  G3: with nobody pummelling the clinch ends by 45 ticks (0: )
+FAIL  moment 2: blows beat grabs: a light landing in the tell stops it
+FAIL  moment 5: the reversal: two behind, a sharp pummel on the pulse throws instead ( by -1)
+FAIL  moment 6: the tech: the caught fighter's A just after the landing parts them (); the perfect catch isn't built
+FAIL  moment 7: a stray voids the next pummel (stray false, void 0, steps 0)
+FAIL  moment 9 and G5: an A inside the lockout after an attempt is refused ()
+ok    moment 8: the computer's throw picks, by each fighter's personality, are the same with the switch on as off
+      the stick's hold, at stage 1 (full true, ki 1.5), a medium at 18: switch on lands 45 (lost false); off lands -1 (lost true)
+ok    C3: a stick hold full at the last stage he can pay for shrugs off a medium before tick 28 and lands; with the switch off the medium stops it
+ok    C4: let go within 6 ticks of full it reaches 2.0 bh (late: 1.5); a release 3 ticks after full is on time, 20 after isn't
+      tap B at 8 bh: lunge 0 (crouch 10), again -1 (crouch -1), in place false, move 1.00 at t20, full -1, flies -1 (n -1), lands 58; the rival's blow lands -1, a brawl at 26
+      hold B at 8 bh to 60: lunge 0 (crouch 10), again -1 (crouch -1), in place true, move 0.50 at t20, full 44, flies 60 (n 11), lands 73; the rival's blow lands -1, a brawl at 70
+      hold B at 8 bh, the switch off: lunge 0 (crouch 10), again -1 (crouch -1), in place false, move 1.00 at t20, full 48, flies -1 (n -1), lands 64; the rival's blow lands -1, a brawl at 20
+      hold B at 8 bh, let go at 30: lunge 0 (crouch 10), again 30 (crouch 0), in place true, move 0.50 at t20, full -1, flies -1 (n -1), lands 78; the rival's blow lands -1, a brawl at 46
+ok    R1: a tap at range lunges as before
+ok    ... held past the crouch he charges in place (no lunge: no brawl before he lets go), at 0.5 of his speed, and reaches full (at 44)
+ok    R4: let go full it flies to him in 11 ticks (at most 14) and lands (at 73)
+      damage from 8 bh: full (let go at 60) 92.1, on time (at 47) 92.1, a tap 55.2; a full charge in reach 92.1
+ok    R4 by damage: a full charge flown in from range lands the full charge's worth (92.1; in reach 92.1), a tap less (55.2), a release on time no less (92.1)
+ok    R5: let go before full it lunges (at 30), with no second crouch (crouch 0), and lands as a tapped heavy (55.2; a medium is 20.2)
+ok    ... with the switch off the held B lunges at once, as today
+      8 bh, a reacted heavy at 14: lunge 0 (crouch 10), again -1 (crouch -1), in place true, move 0.50 at t20, full 44, flies -1 (n -1), lands 64; the rival's blow lands -1, a brawl at 40
+        its feed: PROTAGONIST HEAVY: LUNGE mid band, 12 bh; he winds up for 10 ticks; the exchange starts at the wind-up, in 27 ticks|PROTAGONIST HOLDS AND CHARGES IN PLACE held past the crouch: no lunge; let go to fly in|RIVAL HEAVY: LUNGE mid band, 12 bh; he winds up for 10 ticks; the exchange starts at the wind-up, in 27 ticks|BRAWL RIVAL and PROTAGONIST in reach: every press is a blow|PROTAGONIST'S CHARGE GOES ON in the brawl, from the press|SWING brawl +5 deg to building 6.5 = arrive 17.0 + behind 1.5 + tall -6.0 + moment -6.0; next +16 building 6.5; stay 0; pivot pair|SWING launch nothing in reach; stay 0|LAUNCH: UPPERCUT (earned: a heavy charged to full) UPPERCUT 29  |  PROP SMASH 19  |  DRIVE DOWN 16|BRAWL ENDS launch: 1 and 1 blows in 25 ticks|
+      2 bh, a reacted heavy at 14: lunge 0 (crouch 10), again -1 (crouch -1), in place true, move 0.50 at t20, full 44, flies -1 (n -1), lands -1; the rival's blow lands 63, a brawl at 31
+ok    2b: from the mid band a charge reaches full (44) before a reacted heavy lands (-1)
+FAIL  ... from 2 bh it doesn't: the reacted heavy lands first (63)
+      the rival's heavy from 8 bh: lunge -1 (crouch -1), again -1 (crouch -1), in place false, move 1.00 at t20, full -1, flies -1 (n -1), lands -1; the rival's blow lands -1, a brawl at 26
+      ... the switch off: lunge -1 (crouch -1), again -1 (crouch -1), in place false, move 1.00 at t20, full -1, flies -1 (n -1), lands -1; the rival's blow lands -1, a brawl at 20
+FAIL  R7: a heavy pressed from the mid band winds up as it arrives: it lands -27 ticks after arriving (-21 with the switch off: its wind-up ran on the way)
+ok    R3: a dodge tap drops the charge in place for nothing
+      let go at 38 (between the first flash and full): energy 97.42 -> 100.50 (+3.08, the first flash's price 3.00); let go full at 60: +0.08
+ok    (c): let go from range between the first flash and full, it goes as a tapped heavy and the first flash's price comes back (+3.1); let go full, nothing comes back
+      the stick at 8 bh, a flick of 4: moves at 8, speed share at 9 1.00, plants at -1 (), in place false
+      the stick at 8 bh, let go at 9: moves at 11, speed share at 9 1.00, plants at -1 (), in place false
+      the stick at 8 bh, held to 30: moves at 32, speed share at 9 1.00, plants at 12 (stick), in place true
+ok    2d: a stick flick of 4 ticks lunges at the crouch's end, as before (moves at 8)
+ok    ... one let go at 9, under its 12-tick dwell, holds the crouch (no half speed, no plant, no cue) and lunges on the release (moves at 11)
+ok    ... one held past its dwell plants at 12 (charge_plant stick at 12) and charges in place
+ok    B plants at the crouch's end, 10 (charge_plant b at 9)
+ok    a charge in place paid at the first flash and handed into a brawl (at 40) pays and flashes once (1)
+      walked apart to 5.5 bh at 30, let go at 60: the brawl ends apart, the charge goes on true (in place true, move 0.50), the rival's blow at -1, holds false, lands at -1 (0.0), meets nothing true
+      ... to 8 bh: the brawl ends apart, the charge goes on true (in place true, move 0.50), the rival's blow at -1, holds false, lands at -1 (0.0), meets nothing true
+      ... to 5.5 bh, the switch off: the brawl ends apart, the charge goes on false (in place false, move 1.00), the rival's blow at -1, holds false, lands at -1 (0.0), meets nothing false
+      the rival boosts away at 30: the brawl ends left, the charge goes on true (in place true, move 0.50), the rival's blow at -1, holds false, lands at 75 (92.1), meets nothing false
+      he boosts away himself at 30: the brawl ends left, the charge goes on false (in place false, move 1.00), the rival's blow at -1, holds false, lands at -1 (0.0), meets nothing false
+      the rival's flight strike X at 25, let go at 70: the brawl ends flight, the charge goes on true (in place true, move 0.50), the rival's blow at 35, holds true, lands at 73 (92.1), meets nothing false
+      ... the switch off: the brawl ends flight, the charge goes on false (in place false, move 1.00), the rival's blow at 35, holds false, lands at -1 (0.0), meets nothing false
+      the rival's flight strike Y at 25: the brawl ends flight, the charge goes on true (in place true, move 0.50), the rival's blow at 39, holds true, lands at 73 (92.1), meets nothing false
+      the rival's flight strike B at 25: the brawl ends flight, the charge goes on true (in place true, move 0.50), the rival's blow at 43, holds false, lands at -1 (0.0), meets nothing false
+        X's feed: BRAWL PROTAGONIST and RIVAL in reach: every press is a blow|PROTAGONIST'S CHARGE GOES ON the brawl ended, the charge didn't: same clock, price kept; let go to close in|BRAWL ENDS flight: 1 and 0 blows in 25 ticks|RIVAL FLIGHT STRIKE line, X; 1 bh; 10 ki; a tell of 6 ticks|RIVAL FLIGHT STRIKE ARRIVES line; his blow lands in 1 ticks|PROTAGONIST'S CHARGE GOES ON in the brawl, from the press|PROTAGONIST'S CHARGE HOLDS a flight strike's X does its damage through the armour|PROTAGONIST'S CHARGE GOES ON the brawl ended, the charge didn't: same clock, price kept; let go to close in|PROTAGONIST HEAVY: FLIES IN close band, 2 bh; the exchange starts at the wind-up, in 1 ticks|PROTAGONIST LETS GO the brawl's charge closes in full|BRAWL PROTAGONIST and RIVAL in reach: every press is a blow|SWING launch nothing in reach; stay 0|LAUNCH: PROP SMASH (earned: a heavy charged to full) PROP SMASH 42  |  DRI
+FAIL  C5: walked apart past breakBh, the charge goes on (in place, at 0.5 of his speed); let go full at 5.5 bh it closes in and lands (at -1) at the full charge's worth (0.0); with the switch off the brawl's end clears it
+ok    ... let go full past chargeClose's reach (8 bh) it meets nothing
+ok    ... the rival's boost-away doesn't end it; his own does
+ok    C5 and E45: the rival's flight strike from the brawl doesn't end it, and its X (a light) does its damage through the armour: the charge lands (at 73); with the switch off the brawl's end clears it
+ok    ... its Y landing past tick 20 (a medium; at 39) goes through too
+ok    ... its B (a heavy) stops it
+      easy, three holds in a row, 100 tries: grabbed 8 (switch off -1); its grabs 9, slips 4, guards 36, gives ground 26 (off: -1, -1, -1, -1); a grab answering two holds running in 0 tries (off -1)
+ok    G7: on Easy three heavies held in a row are grabbed in fewer than 15 of 100 tries (8; -1 with the switch off)
+ok    ... at easy grabs are fewer than its other answers (9 against 66), and it never grabs answering two holds running
+      medium, three holds in a row, 20 tries: grabbed 4 (switch off -1); its grabs 4, slips 1, guards 15, gives ground 14 (off: -1, -1, -1, -1); a grab answering two holds running in 0 tries (off -1)
+ok    ... at medium grabs are fewer than its other answers (4 against 30), and it never grabs answering two holds running
+      6 computer matches of up to 3600 ticks, the switch on: 10 grab tells, the widest gap at a tell 0.00 bh, the closest two by one fighter 994 ticks
+ok    no grab tell begins from outside the catch's reach (10 tells)
+ok    no fighter starts two grabs inside the lockout (180; the closest two 994 apart)
+GRAB CHARGE: 11 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash -- --ci: no SCRIPT ERROR lines
+gate: bash -- --ci: verdict: GRAB CHARGE: 11 check(s) failed

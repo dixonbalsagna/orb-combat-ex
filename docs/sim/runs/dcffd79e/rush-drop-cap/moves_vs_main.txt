@@ -1,0 +1,15 @@
+introComposed: MOVES
+matches[0] default seed 1 {"world": "arena"}: unchanged
+matches[1] swap seed 1 (the planet): MOVES (first checkpoint 11 (tick 1320) differs in state)
+matches[2] mirror-villain seed 1 (the planet): MOVES (first checkpoint 105 (tick 12600) differs in state)
+matches[3] mirror-hero seed 1 (the planet): MOVES (first checkpoint 19 (tick 2280) differs in state)
+matches[4] default-flip seed 2 (the planet): MOVES (first checkpoint 88 (tick 10560) differs in state)
+matches[5] swap-flip seed 2 (the planet): MOVES (first checkpoint 66 (tick 7920) differs in state; light moves; final moves)
+matches[6] mirror-villain-flip seed 2 (the planet): MOVES (first checkpoint 11 (tick 1320) differs in state)
+matches[7] mirror-hero-flip seed 2 (the planet): MOVES (first checkpoint 43 (tick 5160) differs in state; light moves)
+matches[8] default seed 11 {"world": "arena"}: unchanged
+replays[0] seed 11: unchanged
+replays[1] seed 12: unchanged
+planet slices: unchanged
+planet tick-0 states: unchanged
+planet match seed 4: MOVES (first checkpoint 6 (tick 720) differs in state)

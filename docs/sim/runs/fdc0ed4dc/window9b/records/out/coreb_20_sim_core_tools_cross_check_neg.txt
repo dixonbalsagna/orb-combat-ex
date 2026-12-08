@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+-- planted: lost
+FAIL  a blow sent across waits on the stage, once (0)
+FAIL  ... and lands on the next tick (0.00)
+FAIL  ... holding his fight and not the striker's
+-- planted: landed twice
+FAIL  a blow sent across waits on the stage, once (2)
+-- planted: a shot lost going over
+FAIL  a shot from outside, clean, no press: the plain rule, lands as from inside (0.000 against 13.000)
+FAIL  a shot from outside, clean, lands as from inside (0.000 against 14.851)
+FAIL  a shot from outside, guarded, lands as from inside (0.000 against 5.039)
+FAIL  ... his guard takes some of it (0.00 against 0.00)
+CROSS negative control: 0 check(s) failed
+gate: bash -- --negative-control: no SCRIPT ERROR lines

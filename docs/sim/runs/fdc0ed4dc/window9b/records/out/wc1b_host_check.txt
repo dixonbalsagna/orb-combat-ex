@@ -1,0 +1,12 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    cold: the planet is pending and the ground has not started
+  ok    stepped to the end: 250 reads in 1177 ms, the longest one 9.9 ms
+  ok    warm: the planet is whole and the ground starts in beginGround, as it always did
+  ok    the same ground, cold and warm
+  ok    finishNow on a cold job: the same ground
+HOST: 0 check(s) failed
+WARNING: 10 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/host_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/host_check.gd: the verdict line reports no failures

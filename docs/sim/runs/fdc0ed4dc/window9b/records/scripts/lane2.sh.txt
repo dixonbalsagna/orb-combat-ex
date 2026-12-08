@@ -1,0 +1,13 @@
+#!/bin/sh
+# lane2.sh (window 9b, a second export of the final tree, R): import; Rendering's 15; the target in place; every CI line for sim/director; World's checks, half 1. Below normal.
+. "<scratchpad>/w9b/lib.sh"
+below; intree R
+imp R
+for spec in after_check "cue_check -- --profile=spaced" depth_check flash_check flash_reg_check flight_check ground_check hud_words_check lane_check open_check pane_check patch_check shape_check sky_check stage_check; do
+  set -- $spec; nm="$1"; shift
+  d="$DD/r15_$nm"; s=$(date +%s); ORB_RUN_DATA="$d" timeout 1200 bash tools/godot-run.sh --path . --script "res://render/tools/$nm.gd" "$@" > "$O/r15_$nm.txt" 2>&1 < /dev/null; summ "r15_$nm" $? $s | tee -a "$O/r15_summary.txt"
+done
+target
+cil "$W/ci_dir.txt" dir
+wcl "$W/wc1.txt" wc1
+echo "lane 2 done"

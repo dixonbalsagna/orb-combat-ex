@@ -1,0 +1,35 @@
+extends SceneTree
+## Scratch probe (Controls, window 9b): how far apart the pair stands when a match opens, over planets, touch-downs and offered sizes.
+##   --script res://opening_sweep_probe.gd -- [--planets=7,12,3,13,17] [--sizes=medium,small,big] [--wait=80]
+func _init() -> void:
+	var planets: Array = [7, 12, 3, 13, 17]
+	var sizes: Array = ["medium", "small", "big"]
+	var wait: int = 80
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--planets="):
+			planets = Array(a.substr(10).split(","))
+		elif a.begins_with("--sizes="):
+			sizes = Array(a.substr(8).split(","))
+		elif a.begins_with("--wait="):
+			wait = int(a.substr(7))
+	SimInputData.load_and_apply()
+	var tally: Dictionary = {}
+	for size in sizes:
+		for p in planets:
+			for t in [1, 2, 3]:
+				var S: SimState = SimCore.createSim()
+				SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": int(p), "touch": t, "planetGen": 3, "planetSize": size})
+				for i in range(wait):
+					SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+				var f = S.fighters[0]
+				var o = S.fighters[1]
+				var band: String = ["close", "mid", "far"][DirBands.band(f, o)]
+				var key: String = "%s %s" % [size, band]
+				tally[key] = int(tally.get(key, 0)) + 1
+				print("%-6s planet %2d touch %d: %5.1f bh, dx %4.0f, dy %5.0f, %s" % [size, int(p), t, DirBands.dist(f, o) / DirBands.BH, absf(SimWrap.sdx(f.x, o.x)), o.y - f.y, band])
+	var keys: Array = tally.keys()
+	keys.sort()
+	for k in keys:
+		print("  %3d  %s" % [tally[k], k])
+	print("sweep done")
+	quit(0)

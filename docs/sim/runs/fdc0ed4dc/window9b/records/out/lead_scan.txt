@@ -1,0 +1,21 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+pair bake: 248 ms, 809 poses
+seed 4 done
+seed 12345 done
+seed 7 done
+seed 99 done
+seed 5 done
+seed 6 done
+seed 8 done
+seed 9 done
+
+== feet first (speed over 500, not a tumble over 3.0 rad/s) ==
+fighter-frames 48000, fast 4568, feet leading in a tumble (allowed) 91, feet leading and not a tumble 0, braking in the air (exempt) 0
+ERROR: 133 RID allocations of type 'N13RendererDummy11MeshStorage14DummyMultiMeshE' were leaked at exit.
+ERROR: 38 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+WARNING: 7470 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 18 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

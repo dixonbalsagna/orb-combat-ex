@@ -1,0 +1,6 @@
+15:59:43 flight_strike exit 1 in 60 s: FLIGHT STRIKE: 1 check(s) failed
+15:59:43 lane done
+16:03:27 flight_strike2 exit 1 in 78 s: FLIGHT STRIKE: 1 check(s) failed
+16:03:27 lane done
+16:06:35 flight_strike3 exit 1 in 68 s: FLIGHT STRIKE: 1 check(s) failed
+16:06:35 lane done

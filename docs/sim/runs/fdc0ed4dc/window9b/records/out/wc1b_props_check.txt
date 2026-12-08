@@ -1,0 +1,18 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    props.json loads clean ([])
+  ok    the four classes of Art's cars (["bike", "sedan", "van", "bus"])
+  ok    each box and mass class is Art's (data/art/vehicles.json)
+  ok    each class's first throw tier is the throwables ruling's: bike, sedan and van 1, bus 2 ([1, 1, 1, 2])
+  ok    all six hold points of every class lie inside its box
+  ok    an unknown class or slot gives []
+  ok    unturned it is the local point moved to the prop's place ([1054.0, 17.6, -20.0])
+  ok    turned about (facing -1) the left hold is where the right one was ([1054.0, 17.6, 0.0])
+  ok    a turn about the middle of the box keeps each point's distance from it
+  ok    a quarter turn (counter-clockwise) puts the bus's front end at the top ([6.89999999999418, 326.5, 0.0])
+  ok    a prop at x = 4 has its rear end across the planet's seam (x 153346.0)
+  ok    holdPoints gives the six by name, the same every call
+  ok    the data has a hash (c7f2e6067c3272ad)
+PROPS: 0 check(s) failed
+gate: bash --script res://sim/world/tools/props_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/props_check.gd: the verdict line reports no failures

@@ -1,0 +1,16 @@
+#!/bin/sh
+# lane4.sh (window 9b, X = the whole list: main fdc0ed4dc + q1..q13, with VFX's hash-check-hub and Animation's zip-lead-cap): import; the target in place;
+# Rendering's 15 and render determinism again (zip-lead-cap is render-only); VFX's hash_check as CI runs it; Animation's anim_check and lead_scan --strict. Below normal.
+. "<scratchpad>/w9b/lib.sh"
+below; intree X
+imp X
+target
+for spec in after_check "cue_check -- --profile=spaced" depth_check flash_check flash_reg_check flight_check ground_check hud_words_check lane_check open_check pane_check patch_check shape_check sky_check stage_check; do
+  set -- $spec; nm="$1"; shift
+  d="$DD/r15c_$nm"; s=$(date +%s); ORB_RUN_DATA="$d" timeout 1200 bash tools/godot-run.sh --path . --script "res://render/tools/$nm.gd" "$@" > "$O/r15c_$nm.txt" 2>&1 < /dev/null; summ "r15c_$nm" $? $s | tee -a "$O/r15c_summary.txt"
+done
+ci rdet_c 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd'
+ci hash_check 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/hash_check.gd'
+d="$DD/anim_check"; s=$(date +%s); ORB_RUN_DATA="$d" timeout 3000 bash tools/godot-run.sh --headless --path . --script res://render/anim/tools/anim_check.gd > "$O/anim_check.txt" 2>&1 < /dev/null; summ anim_check $? $s
+d="$DD/lead_scan"; s=$(date +%s); ORB_RUN_DATA="$d" timeout 3000 bash tools/godot-run.sh --headless --path . --script res://render/anim/tools/lead_scan.gd -- --strict > "$O/lead_scan.txt" 2>&1 < /dev/null; summ lead_scan $? $s
+echo "lane 4 done"

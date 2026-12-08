@@ -1,0 +1,110 @@
+# rush-closing proof on main fdc0ed4dc (scratch rj) and rj + rush-closing.patch (rjf5)
+
+## launch_shots_check's AI fights on the old opening (touchClear 0), 3 fights, 3600 ticks (scratch probe rj_old.gd: extends launch_shots_check)
+main:
+FAIL AI fight 1, energy model: a release's jolt of 0.059
+FAIL AI fight 3, energy model: a release's jolt of 0.078
+rj_old_fights: 2 of 390 failed
+fix:
+rj_old_fights: 0 of 390 failed
+
+## camera suite on the fix (every render/camera/tests/*_check.gd, then split_sweep)
+chase_rush_check       chase_rush_check: 254 checks passed 
+cross_ko_check         cross_ko_check: 21 checks passed 
+cut_register_check     cut_register_check: 73 checks passed 
+flight_shots_check     flight_shots_check: 726 checks passed 
+launch_shots_check     launch_shots_check: 1081 checks passed 
+own_pane_check         own_pane_check: 12 checks passed 
+peak_retry_check       peak_retry_check: 1 check passed 
+peak_shot_check        peak_shot_check: 24 checks passed 
+reduced_pan_cap_check  reduced_pan_cap_check: 141 checks passed 
+reset_frame_check      reset_frame_check: 8 checks passed 
+split_share_check      split_share_check: 26 checks passed 
+split_vision_check     split_vision_check: 13 checks passed 
+struggle_far_check     struggle_far_check: 11 checks passed 
+struggle_view_check    struggle_view_check: 17 checks passed 
+swing_fight_check      swing_fight_check: 10 checks passed 
+swing_places_check     swing_places_check: 33 checks passed 
+swing_read_check       swing_read_check: 14420 checks passed 
+swing_real_check       swing_real_check: 48 checks passed 
+swing_shot_check       swing_shot_check: 164 checks passed 
+split_sweep            split sweep passed 
+
+## Rendering's gates on the fix (docs/ep/gate/render-gates.sh's list)
+seam_sweep exit 0
+ground_check exit 0
+feet_check exit 0
+flight_check exit 0
+feet_check_small exit 0
+flash_check exit 0
+pane_check exit 0
+lane_check exit 0
+drawn_check exit 0
+ground_link_check exit 0
+feet_check_big exit 1
+sky_check exit 0
+flash_reg_check exit 0
+depth_check exit 0
+open_check exit 0
+after_check exit 0
+determinism exit 0
+hud_words_check exit 0
+stage_check exit 0
+dev_keys_check exit 0
+determinism_intro exit 0
+cue_check exit 0
+patch_check exit 0
+shape_check exit 0
+validate exit 0
+DONE
+horde_draw_check (run alone): HORDE DRAW: 117905 check(s), 0 failed
+
+## feet_check --size=big --split, run alone (it failed once in the gate run, under load: seed 8 41 over, worst 29.1)
+main: ok   10 seeds: 1253 standing samples, 35 over 8 units (2.8%, at most 3%), the worst 24.0 (at most 25)
+fix:  ok   10 seeds: 1253 standing samples, 35 over 8 units (2.8%, at most 3%), the worst 24.0 (at most 25)
+
+## where the ease engages (flash_worst --only=ai --slots=PROTAGONIST,RIVAL on rjf5 + a print at each ease's start)
+MSE start pane 0 time 51.050 off 8.9 rel v 8.9 sep 0.083
+MSE start pane 1 time 51.050 off 8.8 rel v 8.8 sep 0.083
+MSE start pane 1 time 52.250 off 1.4 rel v 0.0 sep 0.970
+MSE start pane 0 time 52.267 off 1.1 rel v 0.6 sep 0.939
+ai         normal   seed 4      3600 ticks: 279 asks, 213 granted, worst 6 in 60 ticks (the register's own figure), even
+MSE start pane 0 time 14.300 off 60.8 rel v 5.2 sep 0.083
+MSE start pane 1 time 14.300 off 59.3 rel v 6.8 sep 0.083
+MSE start pane 0 time 15.500 off 7.9 rel v 0.5 sep 0.970
+MSE start pane 1 time 15.500 off 5.8 rel v 0.6 sep 0.970
+ai         normal   seed 39     3600 ticks: 237 asks, 181 granted, worst 6 in 60 ticks (the register's own figure), even
+ai         normal   seed 104    3600 ticks: 333 asks, 248 granted, worst 6 in 60 ticks (the register's own figure), even
+MSE start pane 1 time 13.717 off 19.1 rel v 2.7 sep 0.083
+MSE start pane 0 time 14.917 off 6.5 rel v 0.8 sep 0.970
+MSE start pane 1 time 14.917 off 4.4 rel v 1.7 sep 0.970
+MSE start pane 0 time 33.350 off 7.5 rel v 7.5 sep 0.083
+MSE start pane 1 time 33.350 off 7.4 rel v 7.4 sep 0.083
+MSE start pane 0 time 34.550 off 2.4 rel v 0.4 sep 0.970
+MSE start pane 1 time 34.550 off 3.1 rel v 0.6 sep 0.970
+MSE start pane 1 time 55.500 off 7.5 rel v 0.3 sep 0.970
+MSE start pane 0 time 55.517 off 1.0 rel v 0.7 sep 0.939
+ai         normal   seed 106    3600 ticks: 248 asks, 193 granted, worst 6 in 60 ticks (the register's own figure), even
+MSE start pane 0 time 39.183 off 4.6 rel v 5.1 sep 0.083
+MSE start pane 1 time 39.183 off 6.7 rel v 4.7 sep 0.083
+MSE start pane 0 time 42.933 off 0.9 rel v 0.1 sep 0.970
+MSE start pane 1 time 42.933 off 9.9 rel v 0.1 sep 0.970
+MSE start pane 0 time 48.250 off 4.1 rel v 0.2 sep 0.970
+MSE start pane 1 time 48.250 off 3.2 rel v 0.2 sep 0.970
+ai         normal   seed 7      3600 ticks: 334 asks, 241 granted, worst 6 in 60 ticks (the register's own figure), even
+MSE start pane 0 time 58.483 off 13.7 rel v 13.7 sep 0.083
+MSE start pane 1 time 58.483 off 13.3 rel v 13.3 sep 0.083
+MSE start pane 0 time 59.683 off 5.9 rel v 0.0 sep 0.970
+MSE start pane 1 time 59.683 off 2.9 rel v 0.1 sep 0.970
+ai         normal   seed 9      3600 ticks: 357 asks, 262 granted, worst 6 in 60 ticks (the register's own figure), even
+MSE start pane 0 time 38.733 off 15.8 rel v 13.4 sep 0.083
+MSE start pane 1 time 38.733 off 14.2 rel v 13.7 sep 0.083
+MSE start pane 0 time 39.933 off 0.8 rel v 1.0 sep 0.970
+MSE start pane 1 time 39.933 off 0.8 rel v 0.9 sep 0.970
+ai         normal   seed 43     3600 ticks: 323 asks, 239 granted, worst 6 in 60 ticks (the register's own figure), even
+
+## look gate: run-pixels ai-39 --skip 820 --ticks 140, web exports of rj and rjf5
+main ai-39-normal: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 0.5, 0 dips, 211s, worst of 4 readings (960x540 at scale 1)
+main ai-39-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 0.5, 0 dips, 177s, worst of 4 readings (960x540 at scale 1)
+fix  ai-39-normal: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 0.5, 0 dips, 170s, worst of 4 readings (960x540 at scale 1)
+fix  ai-39-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 0.5, 0 dips, 183s, worst of 4 readings (960x540 at scale 1)

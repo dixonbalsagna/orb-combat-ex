@@ -1,0 +1,82 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+the flee rules (on by each match's setup; main's data: off); shots' ballistic model off; the stance carries into flat out
+  wind 100, flat out 6.0 a second within 4500, rest 12.0 x (0.60 + 0.60 x body), winded x0.80 until 15; opening at 600 a second; energy stops beyond 937.5 units; the guard off after 90 ticks and 12 after
+ok    main's data has the flee rules off (vitals.json flee.enabled false)
+  the LT runner: opening the gap 1099 of 1,100 ticks; spent on 1100; empty at tick 1001 (16.68 s); his speed at the end 3786
+ok    F1: LT and the stick away spends 6 a second on every tick of flat-out flight (1100 ticks spent, 0 off the rate)
+ok    F1: a full meter is empty in about 17 s (16.68 s)
+ok    F1: winded from the tick the wind reaches 0, and still winded while it stays under 15 (0 ticks off)
+ok    B2: the runner's wind running out is told once, on its tick, with the cue "winded" "on" and the feed's IS WINDED (cue ticks [1001], line ticks [1001], empty at 1001)
+ok    B2: his back turning is told once, on its tick, with "turned_back" "on" and the feed's RUNS WITH THE BACK TURNED ([91] at 91)
+ok    F1: winded, LT and the stick away flies 0.8 of his fresh flat out at 900, 3,000 and 9,000 units, level 0 and the top (furthest off 0.8000, level step 0, 900 units: 4726 fresh)
+ok    F1: winded in the middle of a run, the kept top speed slows too (furthest off 0.8000)
+ok    F1: standing still, the winded fighter rests at 14.4 a second and is winded until the wind is back to 15 (tick 63, 1.05 s; 0 off)
+ok    B2: the wind back is told once, on its tick, with "winded" "off" and the feed's HAS THE WIND BACK ([63], back at 63)
+ok    F1, row 13 kept: flat out toward a rival 9,000 units off spends nothing (0 ticks spent; the wind 78.80 from 50)
+ok    F1, row 13 kept: flat out toward a rival within 4,500 spends (chasing tires: 120 of 120 ticks; the wind 38.00)
+ok    F1's change: flat out away from a rival 9,000 units off spends the flat-out rate while it opens the gap (119 of 120 ticks, all at 6 a second); with flatOutWhenOpening off and openPerSec 0, as before, 0
+ok    R2: with flatOutWhenOpening off, the same run away spends the plain opening rate instead (119 of 120 ticks, 119 at 4 a second)
+ok    R3: after a run the wind holds for restDelaySec (1.5 s, 90 ticks) and rests from the next tick (first rise 91 ticks after the last spend)
+  R3: six runs of 45 ticks with 60-tick stops: the wind 73.50 at the end, rose on 0 ticks; with restDelaySec 0: 100.00, rose on 114
+ok    R3: repeated short runs add up: runs of 0.75 s with 1 s stops never rest between them (rose on 0 ticks; the wind 73.50, against 100.00 with no delay)
+ok    R3: with restDelaySec 0 the wind rests the tick after the last spend, as before (first rise 1 tick after; it rose on 114 ticks of the same cycles)
+ok    R3: one run followed by a real stop still recovers in full (down to 88.00, back to 100.00 after 10 s)
+ok    F2: standing, the wind rests at 12 x (0.6 + 0.6 x body): 14.4 a second at a full body, 10.8 at half, 12.24 with the legs battered (off the rate: 0, 0, 0)
+ok    F2: closing in or circling (the stick toward him, or up), the wind rests at the same rate (60 and 60 of 60 ticks)
+ok    R2: opening the gap without flat-out flight (LT, the stick at 0.45) spends 4 a second on every opening tick and never rests (116 ticks opening, spent on 116, 0 off the rate, rose on 0; it rested on the 4 ramp-up ticks before)
+  R2: from a wind of 10, LT and the stick at 0.45: the gap opens on tick 4 with the wind at 10.96 (it rested on the way up), empty on tick 169: 165 ticks of opening (2.75 s; the rate's own 165)
+ok    R2: the wind is spent at 4 a second from the tick the gap opens: 10.96 is empty in 165 ticks (2.75 s; the rate's own 165), winded from that tick
+ok    F2: with restWhenOpening true and openPerSec 0, the same run rests while it opens the gap (116 of 120 ticks); with openPerSec above 0 the spend comes first (rested 0, spent 116)
+ok    R2: with openPerSec 0 the same run spends nothing and doesn't rest while it opens the gap, as before (116 ticks opening, spent 0, rose 0)
+ok    F3: opening the gap beyond 12.5 bh, no energy comes back (84 ticks; it rose on 0)
+ok    F3: opening the gap inside 12.5 bh, energy comes back as it does with the rules off (5.00 a second; 5 ticks; off on 0)
+ok    F3: with the rules off, the same run gets the same regen on every tick (off on 0 of 90)
+  the guard and flat out away: opening from tick 1, the guard lost at tick 91, stopped opening at tick 150, the guard back at tick 163
+ok    F4: the guard holds through 90 ticks of opening the gap and is gone on the 91st (lost 90 ticks after the first)
+ok    F4: and back on the 13th tick after the first tick he isn't opening the gap: 12 ticks of turning after he stops (13)
+ok    B2: the back turning and turning round are told once each, with their feed lines, on the tick before the guard goes and the tick before it comes back (on [90], off [162]; the guard lost at 91, back at 163)
+ok    F4: a run of 60 ticks never drops the guard, and tells nothing (lost at -1; cues [])
+ok    F4: the rules off, the guard holds through the whole run (lost at -1)
+ok    F4: a bolt that reaches a guarding runner after 100 ticks of opening the gap hits ('hit'); the rules off it is guarded ('guard'), and after 50 ticks too ('guard')
+  the real pad: LB pressed as LT and the stick are let go: in the guard 0 ticks after with the rules off, 13 with them on
+ok    F4, the real pad: after 120 ticks of LT and the stick away, LB pressed as both are let go holds from the 13th tick after he stops opening (13; with the rules off, 0)
+  two pads fighting for 60 s: hit points fell on 258 ticks; opening the gap 0 fighter-ticks, spent 0, turned back 0, lowest wind 100.0
+ok    ST: two fighters who stand and fight: the rules on and off give the same match, tick for tick (first difference at tick -1)
+ok    ST: neither opens the gap, spends wind or turns his back, and nothing is told (0, 0, 0; cues 0)
+ok    D: no new draws: a run, a stop and a guard with the rules on leaves S.rng where the same run with them off does
+ok    D: a match with the rules on replays bit for bit through text (opening the gap 910 ticks, turned back 874)
+ok    S: planted by a held beam (the director's holdMove, 108 of 121 ticks), LT and the stick spend no wind (0); the same without the beam spends (121 of 121)
+  W: the real sidestep (LT and up held 15) against a bolt from 2,400, pressed N ticks before it arrives : dodged of 10
+    fresh:  1:10, 2:10, 3:10, 4:10, 5:10, 6:10, 7:10, 8:10, 9:10, 10:10, 11:10, 12:10, 13:10, 14:10, 15:10, 16:0, 17:0, 18:0, 19:0, 20:0, 21:0, 22:0, 23:0, 24:0, 25:0, 26:0, 27:0, 28:0, 29:0, 30:0
+    winded: 1:10, 2:10, 3:10, 4:10, 5:10, 6:10, 7:10, 8:10, 9:10, 10:10, 11:10, 12:10, 13:10, 14:0, 15:0, 16:0, 17:0, 18:0, 19:0, 20:0, 21:0, 22:0, 23:0, 24:0, 25:0, 26:0, 27:0, 28:0, 29:0, 30:0
+ok    W: the real sidestep flown winded (reported): starts dodged 10 of 10, fresh 15, winded 13 (the bolt hits a still target in both; winded through every sidestep)
+ok    M1: a one-tick let-go takes 3 off the count (87), the guard doesn't come back (0 ticks in it), and the count is full again 3 ticks on (3)
+ok    M1: stopped, the guard is back on the 13th tick (13) with the count at 54 after 12 ticks, and 30 ticks clear it (3 after 29, 0 after 30)
+ok    M1: the count holds while he isn't under his own control (down 44 ticks: it moved on 0; 90 before)
+ok    F5: the escape rolls take 0.25 for a turned back, 0.10 winded, stacked with the legs' 0.10 ([0.0, 0.25, 0.1, 0.35, 0.45]); with the rules off, 0.00
+ok    F5: the floor is kept: the full stack from 0.30 stops at 0.05, from 0.62 gives 0.17, 0.03 stays 0.03, the attacker's side stops at 0.95 ([0.05, 0.17, 0.03, 0.95]); with the rules off the legs' path is as it was (0.08 to 0.00)
+ok    F6: flee.brink loads (turnedBackOpens true, caughtIsDecisive turnedBack); opened only on the brink with the back turned [false, false, false, true]; a caught pursuit decisive while the back is turned [false, false, true, true]; nothing with the rules off (false)
+ok    F7 (with fadeInSpell true, as it was): the runner's wear fades before his back turns (89 ticks) and on none of the 210 ticks it's turned (0), out and breath alike; the rules off fade both on 299 of 299
+ok    F7: a fighter whose back never turns fades exactly as with the rules off (arms 292500, legs 382000 after 300 ticks)
+ok    F7 (a): vitals.json flee.wounds.fadeInSpell loads, false: no wear fades in a running spell
+ok    F7 (a): through the running spell (178 ticks) neither the runner's wear (0 ticks faded) nor the chaser's (0) fades, out and breath alike
+ok    F7 (a): the runner and the chaser stop fading on the same tick (2 and 2), as the spell is latched (tick 2)
+ok    F7 (a): once he lets go the spell ends as his count drains (30 ticks after) and both fade again (runner 0, chaser 0)
+ok    F7 (a): the chaser fades on 299 of 299 ticks with the rules off and 299 with fadeInSpell true (F7 as it was)
+ok    F7 (a): a spell on either slot holds both fighters' fade, and none holds it with no spell: [[true, true], [false, false], [true, true], [false, false]]
+ok    F7: a bolt in a turned back wears the core ('core', 3713 units; the other parts 0), and x1.50 with the lever at 1.5
+ok    F7: not yet turned (50 ticks: his guard still holds), the bolt does as with the rules off: 'guard' on 'arms' against 'guard' on 'arms', wear [0, 0, 630, 0] against [0, 0, 630, 0]
+ok    SL: in the running exchange he never opens the gap, so a slip's flight never counts (2 slips, 731 ticks in an exchange, opening on 0)
+  QA's runner (the stick away, no LT), 4 matches against the computer at Easy (13617 live ticks): opening the gap 0 ticks (longest run 0), spent 0, lowest wind 100.0, beyond mid range while opening 0, turned back 0; knocked out in 0. The computer opening 116 ticks, turned back 0
+ok    QA: QA's runner (the stick away, no LT): every tick as ruled (wind off the rule 0, free regen while opening beyond mid range 0, guard while turned back 0)
+  QA's runner with LT held, 4 matches against the computer at Easy (13939 live ticks): opening the gap 8994 ticks (longest run 312), spent 9004, lowest wind 0.0, beyond mid range while opening 8519, turned back 9426; knocked out in 0. The computer opening 180 ticks, turned back 0
+ok    QA: QA's runner with LT held: every tick as ruled (wind off the rule 0, free regen while opening beyond mid range 0, guard while turned back 0)
+ok    QA: QA's runner with LT held loses wind (lowest 0.0), energy regen (8519 ticks) and the guard (9426 ticks turned)
+
+flee_check: passed (60 checks)
+FLEE: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/core/tools/flee_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/core/tools/flee_check.gd: the verdict line reports no failures

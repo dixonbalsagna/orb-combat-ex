@@ -1,0 +1,71 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    a send says a chase is ready (1)
+ok    ... and a knock-back doesn't
+ok    a far tap with no LT and no ki chases: the first of a send is free
+ok    ... it cost nothing (2.6, what comes back by itself)
+      caught after 57 ticks; he's launched
+ok    ... it ends with a blow on him (100000 to 99973)
+ok    ... inside arriveTicks (57)
+ok    ... and sends him on
+ok    pressed as the send starts, in reach: it chases
+ok    its start eases: [2121.12625997638, 3781.1042547029, 3441.48815154263, 3189.75913305356, 4001.64098520434]
+      fastest 5714
+      (on him, he moves at the body's own speed: that's in this figure)
+ok    the rush never jumps (5714)
+ok    ... and the blow lands
+      open: he'd landed true, down true; the blow landed at 64 with him free, 151 taken
+ok    he comes down first: the blow waits, and lands as he gets up (151)
+      guarding: he'd landed true, down true; the blow landed at 64 with him free, 51 taken
+ok    ... an ordinary blow: his guard takes it (51 against 151)
+      X, X, X...: [0.0, 19.9166666666667, 29.9166666666667, 44.9166666666667, -1.0]
+ok    free, 20, 30, 45: the price rises 1.5 times each
+ok    from a full bar he runs out at about the fifth
+ok    X pays 20
+ok    Y during the rush takes the blow, and pays the difference (29.8)
+ok    the newest press is the blow
+ok    X again gives it back
+ok    ... and it's the strike
+ok    no press ends it or queues another
+ok    B during the rush is the drive
+      caught after 55 ticks, he's sent at 791, -767, took 135
+ok    ... and it sends him down (vy -767)
+      a short send down: 12 ticks in the air plain, 41 with the hang, landing 1.2 apart; B's drive 12
+ok    a short send is held up to minAirTicks, and he lands where he would
+ok    B's drive isn't held up
+      at the catch: ["send:TREE LINE"], 425 up, sent at 1459, 80
+      a real catch: caught at 11, sent at 0, 0, then 78 ticks in the air, hang pace 0.00
+ok    after a real catch he's up at least minAirTicks (78)
+      the chaser's speed around the catch: [4691.0, 5030.0, 5532.0, 4235.0, 3112.0, 2161.0, 1383.0, 778.0, 346.0, 86.0, 0.0, 0.0, 0.0]
+ok    the catch doesn't stop him dead: no tick falls more than a third (1296 of 5030)
+ok    no ki for the second: he doesn't go
+ok    ... and the press says why (["chase_no_ki"])
+ok    a press just after the blow starts the next
+ok    ... and it doesn't land at once, in the blow's own hit-stop (13 live ticks)
+ok    no press: he peels off, and nothing carries him
+      moved 200 in 40 ticks after the blow; the body's 342 away
+ok    a knock-back isn't a send: no chase
+ok    a stick strike at him in the air: no chase, and it never sends
+ok    ... and it says so (["stick_refused:toward"])
+ok    a tap on the curve goes
+ok    ... free
+      312 ticks left when pressed; he's down after 340, the chaser 113 from the landing
+ok    ... he's at the landing as he lands (113)
+ok    ... with no catch on the way
+      the blow at his landing: free, 30 taken
+ok    ... and the tap lands as he gets up
+ok    ... and it's over
+ok    pressed while he can't act: it waits
+ok    ... not yet
+ok    ... it goes when he's free, the newest (6 ticks)
+ok    ... and if he's held too long it lapses, and says so
+ok    with the far follow on, he doesn't ride along
+ok    ... keepOn is off
+ok    two runs, one hash (79bc17c2ce9cc304)
+ok    off: a tap is what it was
+ok    off: no slot is sized (614)
+CHASE: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/director/tools/chase_tap_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/director/tools/chase_tap_check.gd: the verdict line reports no failures

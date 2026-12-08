@@ -1,0 +1,2 @@
+01:06:59 floorlift exit 1 in 50 s: FLOORLIFT: 3 check(s) failed
+01:06:59 lane done

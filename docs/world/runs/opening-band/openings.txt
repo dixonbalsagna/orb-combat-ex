@@ -1,0 +1,7 @@
+Band probe at 2400 to 3100 (touchClear to touchReach, sizes.json spawnReach 3100), gen 3, touches 0 to 3
+medium: 40 openings (planets 3 7 11 13 17 19 23 25 37 31), in band 40, short of the floor 0, past the reach 0, no playable ring 0, edges 2418 to 3092
+small:  20 openings (planets 3 7 11 13 17), in band 18, short of the floor 2, past the reach 0, no playable ring 0, edges 1556 to 3016
+big:    20 openings (planets 3 7 11 13 17), in band 20, short of the floor 0, past the reach 0, no playable ring 0, edges 2400 to 3001
+
+Why the first building comes late: the band is measured on the sphere to a place's edge, but the fight runs on a ring. QA's d0 (along the ring from the fighters' midpoint to the nearest building the fight can reach), default planet 7 touch 3:
+band 4876-6600: 9699 u   band 1800-3000: 6688 u   band 2400-3100: 2072 u   band 1800-2500: 6688 u   rule off (0): 21 u

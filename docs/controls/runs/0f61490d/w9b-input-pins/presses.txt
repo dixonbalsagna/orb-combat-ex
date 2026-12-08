@@ -1,0 +1,61 @@
+What a first attack press does. Both fighters human and idle but for the one press. Ticks are rounded down to 20 in the tallies.
+
+== 9b, default match (planet 7 touch 3)
+matches 60, quick true, size '', press after 80 ticks
+distance at the press, body heights: min 15.9 median 15.9 max 15.9; bands { "far": 60 }
+   60  B tap | far | taunt t0
+   60  X hold | far | taunt t0, approach t0, exchange light t20
+   60  X tap | far | taunt t0
+   60  Y hold | far | taunt t0, approach t0, exchange heavy t40
+   60  Y tap | far | taunt t0
+probe done
+
+== main f27e3e6eb, default match
+matches 60, quick true, size '', press after 80 ticks
+distance at the press, body heights: min 12.0 median 12.0 max 12.0; bands { "mid": 60 }
+   60  B tap | mid | approach t0, exchange heavy t20
+   60  X hold | mid | approach t0, exchange light t0
+   60  X tap | mid | approach t0, exchange light t0
+   60  Y hold | mid | approach t0, exchange heavy t20
+   60  Y tap | mid | approach t0, exchange heavy t20
+probe done
+
+== 9b with the old opening pinned
+matches 5, quick false, size '', press after 80 ticks
+distance at the press, body heights: min 12.0 median 12.0 max 12.0; bands { "mid": 5 }
+    5  B tap | mid | approach t0, exchange heavy t20
+    5  X hold | mid | approach t0, exchange light t0
+    5  X tap | mid | approach t0, exchange light t0
+    5  Y hold | mid | approach t0, exchange heavy t20
+    5  Y tap | mid | approach t0, exchange heavy t20
+probe done
+
+== 9b with the intro played
+matches 3, quick false, size '', press after 700 ticks
+distance at the press, body heights: min 15.9 median 15.9 max 15.9; bands { "far": 3 }
+    3  B tap | far | taunt t0
+    3  X hold | far | taunt t0, approach t0, exchange light t20
+    3  X tap | far | taunt t0
+    3  Y hold | far | taunt t0, approach t0, exchange heavy t40
+    3  Y tap | far | taunt t0
+probe done
+
+== exact ticks and cues, press on tick 1
+-- 9b
+seed  1    15.9 bh (dx    900 dy    781)  far
+   seed  1 X tap   taunt t0, [taunt_start t0], [taunt_end_finished t44], [taunt_credit_half t44]
+   seed  1 X hold  taunt t0, [taunt_start t0], approach t7, [taunt_end_takeoff_light t7], [charge_light t7], exchange light t24
+   seed  1 Y tap   taunt t0, [taunt_start t0], [taunt_end_finished t44], [taunt_credit_half t44]
+   seed  1 Y hold  taunt t0, [taunt_start t0], approach t15, [taunt_end_takeoff_heavy t15], [charge_heavy t15], exchange heavy t44
+   seed  1 B tap   taunt t0, [taunt_start t0], [taunt_end_finished t44], [taunt_credit_half t44]
+-- main
+seed  1    12.0 bh (dx    900 dy     -8)  mid
+   seed  1 X tap   approach t0, [lunge_light t0], [press_ack t0], exchange light t16, [brawl_start t16], [blow t16]
+   seed  1 X hold  approach t0, [lunge_light t0], [press_ack t0], exchange light t16, [brawl_start t16], [blow t16]
+   seed  1 Y tap   approach t0, [lunge_heavy t0], [press_ack t0], exchange heavy t20, [brawl_start t20], [blow t20], [windup t20]
+   seed  1 Y hold  approach t0, [lunge_heavy t0], [press_ack t0], exchange heavy t20, [brawl_start t20], [blow t20], [windup t20]
+   seed  1 B tap   approach t0, [lunge_heavy t0], [press_ack t0], exchange heavy t20, [brawl_start t20], [blow t20], [windup t20]
+
+== against the computer, press after 80 ticks (it has usually moved first; the probe does not read blows inside a brawl, so only the distances are used)
+-- 9b: distance at the press, body heights: min 2.6 median 4.1 max 14.3; bands { "mid": 27, "close": 1, "far": 2 }
+-- main: distance at the press, body heights: min 0.8 median 2.6 max 8.7; bands { "mid": 14, "close": 16 }
