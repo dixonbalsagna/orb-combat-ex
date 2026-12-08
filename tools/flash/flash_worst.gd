@@ -40,6 +40,7 @@ var body_on: Array = [false, false]
 var body_starts: Array = [[], []]   # per fighter, the ticks at which the body hit flash began (by the rule Rendering uses)
 var failed: bool = false
 var trace: bool = false
+var _clear_data: float = -1.0   # planet.json touchClear as the data has it (_stage_opening)
 var negative: bool = false
 var VARIANT: int = 0           # --variant=N: a different run of a fixed scene (the pair set down N x 450 units further along the world)
 var budget: bool = false         # --budget: Camera's travel budget on (SplitRig.travel_budget, off by default), as the web hook's `budget=1`
@@ -166,6 +167,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 	var ai_set: Dictionary = {"p1": ai[0], "p2": ai[1]}
 	for i in range(2, slots.size()):
 		ai_set["p%d" % (i + 1)] = sc == "ring"   # the ring's bodies past the pair fight; any other scene's stand
+	_stage_opening(sc)
 	main.start_match(seed, ai_set, null if slots.is_empty() else {"slots": slots})
 	var host: SimHost = main.host
 	host.vfx.force_reduced = reduced
@@ -481,6 +483,19 @@ func _mash(t: int, S: SimState) -> void:
 	_btn(1, "west", _tap(t, 4, 2))
 	_btn(0, "north", t % 37 < 2)
 	_btn(1, "north", t % 41 < 2)
+
+
+## The transform scene keeps the opening it was written on (planet.json touchClear off, as WorldPin.oldOpening does; the web export leaves that class out). With window 9b's opening band the two lock in
+## one brawl from tick 420 and take no further form, so the scene played 2 transforms of its 4. Memory only, before the match is made; every other scene has the data's own opening. The same in
+## tools/flash/flash_worst.gd and render/tools/flash_capture.gd (the drift check).
+func _stage_opening(sc: String) -> void:
+	var cfg: Dictionary = WorldPlanet.cfg()
+	if _clear_data < 0.0:
+		_clear_data = float(cfg.get("touchClear", 0.0))
+	var want: float = 0.0 if sc == "transform" else _clear_data
+	if float(cfg.get("touchClear", 0.0)) != want:
+		cfg["touchClear"] = want
+		WorldPlanet.forget()
 
 
 ## Forms ready at fixed ticks (hash_check does the same), so real `transform` events play, and tiers raised so the power effects are in view.

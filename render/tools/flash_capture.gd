@@ -40,6 +40,7 @@ const AI_SLOTS: Dictionary = {"mash": [false, false], "mashcity": [false, false]
 
 var main: Node
 var scenario: String = ""
+var _clear_data: float = -1.0   # planet.json touchClear as the data has it (_stage_opening)
 var steps: int = 0               # ticks stepped since the page loaded
 var _held: Dictionary = {}       # what this hook has pressed, so a button is only sent when it changes
 var _frames: int = 0
@@ -112,6 +113,7 @@ func begin(sc: String, reduced: bool, seed: int = 0, skip: int = 0, variant: int
 		su = ws
 	if slots.size() >= 2:
 		su["slots"] = slots
+	_stage_opening(sc)
 	main.start_match(seed if seed != 0 else SEED, ai_set, su)   # its own setup: no intro, not filed; empty unless a film word is in the address
 	_pend = {"sc": sc, "reduced": reduced, "skip": skip, "err": err, "ai": ai}
 	_load_since = Time.get_ticks_msec()
@@ -549,6 +551,19 @@ func _apply_variant(S: SimState, variant: int) -> void:
 		f.y = WorldTerrain.groundY(S, f.x) + 10.0
 		f.vx = 0.0
 		f.vy = 0.0
+
+
+## The transform scene keeps the opening it was written on (planet.json touchClear off, as WorldPin.oldOpening does; the web export leaves that class out). With window 9b's opening band the two lock in
+## one brawl from tick 420 and take no further form, so the scene played 2 transforms of its 4. Memory only, before the match is made; every other scene has the data's own opening. The same in
+## tools/flash/flash_worst.gd and render/tools/flash_capture.gd (the drift check).
+func _stage_opening(sc: String) -> void:
+	var cfg: Dictionary = WorldPlanet.cfg()
+	if _clear_data < 0.0:
+		_clear_data = float(cfg.get("touchClear", 0.0))
+	var want: float = 0.0 if sc == "transform" else _clear_data
+	if float(cfg.get("touchClear", 0.0)) != want:
+		cfg["touchClear"] = want
+		WorldPlanet.forget()
 
 
 func _ready_forms(S: SimState, t: int, ticks: Array) -> void:

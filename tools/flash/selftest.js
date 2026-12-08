@@ -287,12 +287,14 @@ const row = (now, source, granted, why, inw) => [now, now, source, granted, why,
       return m ? m[0].split('\n').map((l) => l.replace(/#.*$/, '').trimEnd()).filter((l) => l.trim() && !/events\[/.test(l)) : null;
     };
         // Camera's travel budget switch: the web hook reads the page's `budget=1`, the headless run reads --budget, and both turn on the same rule
+    // the opening is set before the match is made, or it changes nothing
+    check('both stagings set the scene\'s opening before they start its match', [mine, theirs].every((x) => x.indexOf('\t_stage_opening(sc)\n') > 0 && x.indexOf('\t_stage_opening(sc)\n') < x.indexOf('\tmain.start_match(seed')));
     check('both stagings set the Reduce flashing option of UI from the mode of the clip (the option defaults to ON; flash-capture-reduce-flashing.patch)', theirs.includes('main.ui_hud.opts["reduce_flashing"] = reduced') && mine.includes('main.ui_hud.opts["reduce_flashing"] = reduced') && theirs.includes('"reduce_flashing": bool(main.ui_hud.opts["reduce_flashing"])'));
     check('the travel budget switch (budget=1 on the web hook, --budget on flash_worst.gd) sets the same rule', /"budget"/.test(theirs) && /set_travel_budget\(true\)/.test(theirs) && /--budget/.test(mine) && /set_travel_budget\(true\)/.test(mine));
     check('the launch hold switch (hold=1 on the web hook, --hold on flash_worst.gd) sets the same rule', /"hold"/.test(theirs) && /set_launch_hold\(true\)/.test(theirs) && /--hold/.test(mine) && /set_launch_hold\(true\)/.test(mine));
     check('the merge-zoom switch (mergezoom=1 on the web hook, --merge-zoom on flash_worst.gd) sets the same rule', theirs.includes('"mergezoom"') && theirs.includes('set_merge_zoom_limit(true)') && /--merge-zoom/.test(mine) && mine.includes('set_merge_zoom_limit(true)'));
     check('the hook reads its page switches from location.search itself (main.parse_args keeps only URL_ARGS, so budget=1 and hold=1 never reached main.args) and reports what it applied', theirs.includes('_page_flag("budget")') && theirs.includes('_page_flag("hold")') && theirs.includes('location.search') && theirs.includes('__flashcap.switches'));
-    for (const name of ['_clash', '_to_the_city', '_stage_collapse', '_ready_forms', '_mash', '_signature', '_rush', '_mash_dummy', '_ring', '_launch_ai', '_blast_dummy', '_walk_in', '_apply_variant']) {
+    for (const name of ['_clash', '_to_the_city', '_stage_collapse', '_ready_forms', '_mash', '_signature', '_rush', '_mash_dummy', '_ring', '_launch_ai', '_blast_dummy', '_walk_in', '_apply_variant', '_stage_opening']) {
       const a = fn(mine, name), b = fn(theirs, name);
       check(`Rendering's capture hook stages the same collapse ${name} as flash_worst.gd`, !!a && !!b && JSON.stringify(a) === JSON.stringify(b), JSON.stringify([a && a.length, b && b.length]));
     }
