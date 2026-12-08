@@ -675,7 +675,9 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	time = 0.0
 	_prev_state = [A.state, B.state]
 	r_now = _metric(S)
-	split_wanted = r_now < _r_split()
+	# A match's opening (S.T, the fight's clock, still through the intro) starts in one view when the one view holds the pair above the floor: where the start
+	# spots stand is no reason for a split at once (window 9b's opening band can put them on ground 780 apart in height). The ordinary rule decides after.
+	split_wanted = r_now < _r_split() and (S.T >= CamParams.SPLIT_LOOK_FROM or r_now <= maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh_s))
 	sep = 1.0 if split_wanted else 0.0
 	_intro_adopt(S)
 	_snap_cameras(S)
@@ -962,6 +964,9 @@ func _update_trigger(S: SimState) -> void:
 	if fold_active:
 		_set_split(false, "fold")
 		_slam_slot = -1
+		return
+	if intro_active:
+		_set_split(false, "intro")   # the intro's shots and its staredown own the screen: one view, never a split for where the start spots stand
 		return
 	if _horde and A == B:
 		_set_split(false, "alone")   # a horde match with one player: the pair is one body, so one view (a split would show him twice)
