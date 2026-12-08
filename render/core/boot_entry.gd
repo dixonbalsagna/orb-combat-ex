@@ -24,6 +24,7 @@ const STEPS: Array = [
 	"res://sim/input/hub.gd",              # the input layer
 	"res://audio/audio_bank.gd",           # Audio's bank and synth
 	"res://render/anim/render_anim.gd",    # Animation's
+	"res://render/vfx/look/look_profile.gd",   # VFX's look (the warm-up reads its switch by path: Performance's boot split)
 	"res://render/vfx/vfx_hub.gd",         # VFX's
 	"res://render/core/fighter_view.gd",   # the fighters' views
 	"res://render/core/sim_host.gd",       # the host (and Audio's cues)
@@ -33,6 +34,7 @@ const STEPS: Array = [
 	"res://ui/widgets/ui_feedback.gd",
 	"res://ui/hud/ui_hud.tscn",            # ... and the HUD
 	"res://render/camera/split_rig.gd",    # Camera's
+	"res://render/core/tile_ground.gd",    # the tile ground (the same)
 	"res://render/core/planet_view.gd",    # the planet
 	"res://render/core/pane_world.gd",     # the pane
 ]

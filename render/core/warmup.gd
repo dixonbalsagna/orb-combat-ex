@@ -47,6 +47,11 @@ const SHADERS: Array = [
 ## player's start compiles it in the staged boot; this covers the starts that skip the boot (the capture hook, a bench, a scripted or headless run),
 ## where its program linked at the first draw of a look (Performance's L13 counts, 2026-11-29: a 2.3 s frame).
 const LOOK_SHADER: Array = ["res://render/vfx/look/shaders/energy.gdshader", "mesh"]
+## The two switches the list reads, by path, not by class (Performance's boot split, docs/perf/boot-split.md): named as RenderTileGround and
+## VfxLookProfile they made loading this script, and so the boot's entry, compile the tile ground's and VFX's look's whole script graphs before
+## the boot's line could draw (about 9 s of 11 headless). They are loaded by the time the warm-up runs (boot_entry.gd's STEPS, or main's own load).
+const TILE_GROUND: String = "res://render/core/tile_ground.gd"
+const LOOK_PROFILE: String = "res://render/vfx/look/look_profile.gd"
 const WARM_DEPTH: float = -1.0e6
 const WARM_FRAMES: int = 3
 
@@ -73,8 +78,8 @@ func start(world: World3D) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1.0, 1.0)
 	var k: int = 0   # its place in a grid the camera sees whole (_place); a row half a unit apart ran out of the view past the 17th entry
-	var list: Array = SHADERS + ([["res://render/shaders/terrain_tile.gdshader", "multimesh"], ["res://render/shaders/water_tile.gdshader", "multimesh"]] if RenderTileGround.on else [])
-	if VfxLookProfile.on():
+	var list: Array = SHADERS + ([["res://render/shaders/terrain_tile.gdshader", "multimesh"], ["res://render/shaders/water_tile.gdshader", "multimesh"]] if bool(load(TILE_GROUND).get("on")) else [])   # RenderTileGround.on
+	if bool(load(LOOK_PROFILE).call("on")):   # VfxLookProfile.on()
 		list.append(LOOK_SHADER)   # the look's program, only while the look is on
 	for e in list:
 		if not ResourceLoader.exists(str(e[0])):
