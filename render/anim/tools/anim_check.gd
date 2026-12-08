@@ -441,6 +441,60 @@ func _test_flight_lead() -> void:
 	print("flight lead test: head leads %.2f along the velocity (the sim's own angle %.2f), let go after the launch, a knockback fold stood up to %.0f degrees" % [lead_on, lead_off, tilt_ok])
 	f.state = "free"
 
+## The zip's pitch against the flight lead (AnimZip._off_the_feet): a rush that backs out and down is pitched after the lead has stood the body up, and tipped it back onto its feet. With the cap the body
+## stays at the lead's tilt; a head-first dive, a climb and a launched body are drawn exactly as without it.
+func _test_zip_lead_cap() -> void:
+	main.start_match(4, {"p1": true, "p2": true})
+	var S: SimState = main.host.S
+	var f = S.fighters[0]
+	var saved: bool = RenderAnim.zip_lead_cap
+	var fold: AnimPose = AnimData.pose("move.sprint")   # head forward, body level
+	var cap: float = float(AnimData.flight.get("tilt", 35.0))
+	var cases := [["backing down", -12.0, -11.0, "free"], ["diving forward", 12.0, -11.0, "free"], ["climbing forward", 12.0, 11.0, "free"], ["launched", -12.0, -11.0, "launched"]]
+	var read := {}
+	for on in [true, false]:
+		RenderAnim.zip_lead_cap = on
+		for c in cases:
+			var af := AnimFighter.new(0)
+			af.vface = 1.0
+			af.zip = {"travelling": true}
+			f.state = c[3]
+			f.rush = null
+			f.slide = 0.0
+			f.rot = 0.0
+			f.spin = 0.0
+			f.vx = 0.0
+			f.vy = 0.0
+			f.x = 1000.0
+			f.y = _stage_y(S, f.x) + 600.0
+			var worst: float = 0.0
+			var poses: Array = []
+			for k in range(20):
+				S.tick += 1
+				f.x += float(c[1])
+				f.y += float(c[2])
+				af.q = fold.q.duplicate()
+				af.hips = fold.hips
+				af.root_off = Vector3.ZERO
+				af._lead_layer(S, f, 1.0 / 60.0)
+				AnimZip.orient(af, S, f, 1.0 / 60.0)
+				AnimPose.fk(af.q, af.hips, af.gq, af.gp)
+				var kx: Vector3 = af.gp[AnimRig.index["head"]] - af.gp[AnimRig.index["pelvis"]]
+				if k >= 6:
+					worst = maxf(worst, absf(rad_to_deg(atan2(kx.x, kx.y))))
+				poses.append([af.q[0], af.root_off])
+			read["%s %s" % [c[0], on]] = [worst, poses]
+	RenderAnim.zip_lead_cap = saved
+	f.state = "free"
+	var held: float = read["backing down true"][0]
+	var tipped: float = read["backing down false"][0]
+	_expect(held <= cap + 2.0, "zip lead cap: a body backing out and down is tilted %.0f degrees, feet leading (want the lead's %.0f at most)" % [held, cap])
+	_expect(tipped > 50.0, "zip lead cap: without the cap the same rush reads %.0f degrees (want over 50: the fault this row is for is not reproduced)" % tipped)
+	for name in ["diving forward", "climbing forward", "launched"]:
+		_expect(str(read[name + " true"][1]) == str(read[name + " false"][1]), "zip lead cap: %s is drawn differently with the cap on" % name)
+	print("zip lead cap: backing out and down %.0f degrees of tilt (without the cap %.0f); a dive, a climb and a launch the same either way" % [held, tipped])
+
+
 ## The launch pair live (docs/animation/pair-live.md): a roster id plays as its fighter of data/anim/fighters.json (PROTAGONIST the protagonist, RIVAL the antihero, the neutral id rival too);
 ## his waves are baked and his pick lists and entries built; in a real match his blows are his own key sets (pr and ph for the protagonist, w1 and rb for the rival); the energy
 ## cues and shots start the sequence or hold of his role; a far taunt is one of his own gestures and is cut like the shared one.
@@ -9271,6 +9325,7 @@ func _run() -> void:
 	_test_win_ko()
 	_test_agency()
 	_test_flight_lead()
+	_test_zip_lead_cap()
 	_test_pair_live()
 	_test_press_styles()
 	_test_flurry_tiers()

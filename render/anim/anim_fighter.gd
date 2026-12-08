@@ -51,6 +51,7 @@ var zip_path: Array = []               # where the zipping body was over the las
 var _zip: Dictionary = {}              # the zip told to this body (AnimZip.start), cleared when it is over
 var _zh: Dictionary = {}               # held by a zip (carried, lifted): {kind, t0, dur}
 var _zip_tilt: float = 0.0             # the body turned along its path (rad), smoothed
+var _zip_keep: float = 0.0             # the part of that pitch taken back so it does not tip a fast body onto its feet (AnimZip._off_the_feet, world rad)
 var _zip_dy: float = 0.0               # the lifted fighter's cosmetic rise (model units)
 var _zip_phase: String = ""
 var flight_loop: bool = false             # a flight strike's arc over or under is in flight (the cue's path word): only then does a bowed rush take the loop's tilt (zip.json `loop`); every other bowed rush keeps the zip's own

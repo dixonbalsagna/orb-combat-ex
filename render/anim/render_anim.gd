@@ -76,6 +76,7 @@ static func second_pass() -> bool:
 static var medium_wind: bool = true          # Combat's eight rules for a medium on Y's 12-tick wind-up (data/anim/medium_wind.json): a flatter chamber, a half step; false is the before (tools)
 static var press_styles: bool = true         # the three press styles (tech, speed, heavy) move the body through a strike (docs/animation/press-styles.md); ON by default since 2026-10-08 (brawl B1 stamps every blow's beat); --no-press-styles switches it off (the before), Shift+F7 flips it with VFX's looks
 static var flight_lead: bool = true         # a fast launched body flies head first (docs 9.23); --no-flight-lead switches it off (the before)
+static var zip_lead_cap: bool = true        # the zip's pitch does not tip a fast body back onto its feet after the lead stood it up (AnimZip._off_the_feet); --no-zip-lead-cap is the before
 static var agency_poses: bool = true       # the agency slice's events (knockback, embed, the far taunt, the charges) play their poses (docs 9.22); --no-agency-poses switches them off
 static var intro_poses: bool = true        # the opening's fall, landing and staredown (docs 9.19); --no-intro-poses switches them off
 static var ground_poses: bool = true       # World's ground-contact events play their poses and sequences (docs 9.18); --no-ground-poses switches them off
@@ -143,6 +144,8 @@ static func _read_args() -> void:
 			hand_tips = false
 		elif a == "--no-flight-lead":
 			flight_lead = false
+		elif a == "--no-zip-lead-cap":
+			zip_lead_cap = false
 		elif a == "--no-intro-poses":
 			intro_poses = false
 		elif a == "--no-ground-poses":

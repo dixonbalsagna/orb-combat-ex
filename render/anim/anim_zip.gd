@@ -387,11 +387,44 @@ static func orient(af: AnimFighter, S: SimState, f, dt: float) -> void:
 				want *= 1.0 - float(L.get("level", 0.8))
 	af._zip_tilt += (want - af._zip_tilt) * (1.0 - exp(-dt * rate))
 	if absf(af._zip_tilt) < 0.002:
+		af._zip_keep = 0.0
 		return
 	var phi: float = af._zip_tilt
+	if RenderAnim.zip_lead_cap:
+		# the cap takes hold at once (a rush is fast from its first tick) and lets go over a few ticks, so the pitch does not snap back when the rush stops dead
+		var keep: float = 0.0 if bowed else _off_the_feet(af, S, f, phi)
+		if absf(keep) >= absf(af._zip_keep) or keep * af._zip_keep < 0.0:
+			af._zip_keep = keep
+		else:
+			af._zip_keep += (keep - af._zip_keep) * (1.0 - exp(-dt * float(O.get("rate", 18.0))))
+		phi += af.vface * af._zip_keep
 	af.q[0] = Quaternion(Vector3(0, 0, 1), phi) * af.q[0]
 	var py: float = float(AnimData.flight.get("pivot_y", 34.0))
 	af.root_off += Vector3(py * sin(phi), py * (1.0 - cos(phi)), 0.0)
+
+
+## The zip's pitch may not undo the flight lead (docs 9.23, lead_scan). It is laid on after `_lead_layer`, which has already stood a body carried feet first up to `flight.tilt` degrees, and a rush that backs out and down
+## pitched it back over (up to 57 degrees, feet leading). Returns the turn (world radians) that takes the pitch back as far as that tilt, or as far as the pose had already where it was past it; 0 for a body that
+## is not carried feet first, so a head-first dive or climb is untouched. Not in a launch (the lead turns that itself), the air brake (feet lead on purpose) or a recoil exit.
+static func _off_the_feet(af: AnimFighter, S: SimState, f, phi: float) -> float:
+	var F: Dictionary = AnimData.flight
+	if F.is_empty() or not RenderAnim.flight_lead or f.state == "launched" or f.state == "dropped" or not af._rc.is_empty() or af.braking():
+		return 0.0
+	var vm: Vector2 = af._lead_measure(S, f)
+	var sp: float = vm.length()
+	if sp <= 1.0:
+		return 0.0
+	AnimPose.fk_chain(af.q, af.hips, af.gq, af.gp, AnimFighter.SPINE_CHAIN)
+	var ax: Vector3 = af.gp[5] - af.gp[1]
+	var a0: float = wrapf(atan2(-ax.x * af.vface, ax.y) - f.rot, -PI, PI)   # the spine on screen before the pitch (0 upright)
+	var a1: float = a0 + af.vface * phi                                      # and with it
+	var cap: float = deg_to_rad(float(F.get("tilt", 35.0)))
+	var lim: float = maxf(cap, absf(a0)) if a0 * a1 > 0.0 else cap
+	if absf(a1) <= lim:
+		return 0.0
+	var dot1: float = (-sin(a1) * vm.x + cos(a1) * vm.y) / sp
+	var g: float = smoothstep(float(F.speed[0]), float(F.speed[1]), sp) * smoothstep(-0.1, -0.5, dot1)
+	return g * (clampf(a1, -lim, lim) - a1)
 
 
 ## The direction and speed of a bowed rush, from the sim's own step (SimFighter.rushU and rushAt: the render cannot disagree with the bow's shape or its sign): the path's tangent at where he is, units a second.
