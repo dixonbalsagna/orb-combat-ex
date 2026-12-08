@@ -12,6 +12,10 @@ var _cues: Array = []
 
 
 func _init() -> void:
+	# The old opening (window 9b): World's opening band (planet.json touchClear 2400, touchReach 3100) moves where the fight starts, and its
+	# sends, chases and landings were measured at the fixed places of the old one,
+	# so this check runs on the opening it was written on, as parity's rows do (touchClear 0, the planets made so far forgotten). This process only.
+	WorldPin.oldOpening()
 	DirChaseTap.setForce(1)
 	_readyCue()
 	_free()

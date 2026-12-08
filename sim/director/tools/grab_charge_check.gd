@@ -545,6 +545,10 @@ func _scan(seed: int, level: String) -> Array:
 
 
 func _init() -> void:
+	# The old opening (window 9b): World's opening band (planet.json touchClear 2400, touchReach 3100) moves where the fight starts, and its
+	# reaches, charges, grapples and the computer's holds were measured at the fixed places of the old one,
+	# so this check runs on the opening it was written on, as parity's rows do (touchClear 0, the planets made so far forgotten). This process only.
+	WorldPin.oldOpening()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--matches="):
 			matches = int(a.substr(10))
