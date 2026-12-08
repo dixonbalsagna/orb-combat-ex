@@ -32,6 +32,10 @@ func _ok(cond: bool, what: String) -> void:
 
 
 func _initialize() -> void:
+	# The old opening (window 9b): World's opening band (planet.json touchClear 2400, touchReach 3100) moves where the fight starts, and
+	# its 3,000-apart struggle was staged at the old place; at the new one a hill stands between the pair and P1's beam carves it before any fire-back,
+	# so this check runs on the opening it was written on, as parity's rows do (touchClear 0, the planets made so far forgotten). This process only.
+	WorldPin.oldOpening()
 	for a_sz in OS.get_cmdline_user_args():
 		if a_sz.begins_with("--size="):   # the screen the rig frames, WxH (1280x800: the Steam Deck); 1280x720 by default
 			var wh: PackedStringArray = a_sz.substr(7).split("x")

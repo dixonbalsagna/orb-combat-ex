@@ -103,6 +103,10 @@ func _run(S: SimState, rig: SplitRig, ticks: int, until: Callable = Callable()) 
 
 
 func _initialize() -> void:
+	# The old opening (window 9b): World's opening band (planet.json touchClear 2400, touchReach 3100) moves where the fight starts, and
+	# its staged send was measured at the old place; at the new one the idle pair stand on ground 790 apart in height and the screen is split before the send,
+	# so this check runs on the opening it was written on, as parity's rows do (touchClear 0, the planets made so far forgotten). This process only.
+	WorldPin.oldOpening()
 	# the top of the ladder: Game Design's 6,600 at 60 degrees
 	var S: SimState = _match(4.0)
 	var rig: SplitRig = _rig(S)
