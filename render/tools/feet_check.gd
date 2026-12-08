@@ -7,6 +7,9 @@ extends SceneTree
 ##   his feet as drawn: the sim's y plus the lift the shared placement gives him (RenderTileField.lift, the shader's twin).
 ## Passes when no sample is more than WORST units off either way and at most SHARE of them are more than OVER off.
 ## Needs the tile ground on (the globe ground by default, or --tiles). A long gate: about 20 minutes, run it at below-normal priority.
+## The tiles fill on the work clock (RenderTileField.steady_fill, as a capture's: play's slice at an ordinary frame), so what's baked by a
+## frame doesn't hang on this machine's speed or load, and a run reads the same every time. On the wall clock a headless frame is slow,
+## the fill took play's least slice, and the same seed passed on one run and failed on the next.
 ##   godot --headless --path . --script res://render/tools/feet_check.gd [-- --seeds=1,2,... --ticks=1800 --size=small --split]
 ## --size: World's planetSize (a size the data holds plays as named: WorldPlanetSize.heldOverride, a tool's way in). --split: the split screen attached,
 ## as the game has it, each fighter read through the pane nearest him (at big the panes part, and the single view's tiles are not his).
@@ -78,6 +81,7 @@ func _bowls(tg, d: Vector3) -> float:
 func _run() -> void:
 	await process_frame
 	main.started = true
+	RenderTileField.steady_fill = true   # the fill on the work clock: the same every run, whatever the machine (the header)
 	if not RenderTileGround.on:
 		print("feet check FAILED: the tile ground is off (it needs the globe ground on, or --tiles)")
 		quit(1)
