@@ -20,7 +20,8 @@ func ok(c: bool, s: String) -> void:
 ## y 3,000 (start3: planet 7, touch 1); at the clear opening the second fighter stands on a mountainside there, so the far-pair law slows the swing and its pivot
 ## moves to him. restBy's plan is then cut short by the law, by its own rule (66.7 of 90 degrees, at rest at its tick: 106 counted here, as this harness asks
 ## and ticks on the same tick where a step ticks the swing first), and a test building planted 900 out stands on the pivot and hardly moves in depth (40 of 50).
-## So _swing and _poses run with touchClear 0, the stage they were written on (Simulation's w8-core-pins, as parity's _oldOpening). The made planets are
+## Window 9b: the opening band (planet.json touchClear 2400, touchReach 3100) opens at a town's edge, and _aimFollow's flight at a building (seed 11,
+## planet 7, touch 2) swings with its face 42 units in depth where it moved more: the same kind of stage. So _swing, _poses and _aimFollow run with touchClear 0, the stage they were written on (Simulation's w8-core-pins, as parity's _oldOpening). The made planets are
 ## forgotten before and after: planets are memoised by seed, and from gen 2 a planet copies the data when it is made.
 func _oldOpening(row: Callable):
 	var cfg: Dictionary = WorldPlanet.cfg()
@@ -77,7 +78,7 @@ func _init() -> void:
 	_lay()
 	_bothWays()
 	_waterHold()
-	_aimFollow()
+	_oldOpening(_aimFollow)
 	_warm()
 	_layNearCheck()
 	_key()

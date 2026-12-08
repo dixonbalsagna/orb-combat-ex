@@ -415,6 +415,11 @@ func _run_all() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--ci":
 			ci = true
+	# Window 9b (Simulation's w9b-core-pins): every row here stands on the default world's opening with the fighters 600 over the ground (the trial's
+	# places). The opening band (planet.json touchClear 2400, touchReach 3100) opens at a town's edge, where towers stand taller than that: the beams
+	# meet buildings, so a dodge reads as a miss, two fronts never meet, and the carve runs on another site. The check runs on the opening it was
+	# written on (touchClear 0, World's pin for tests; each check is its own process, so nothing is put back).
+	WorldPin.oldOpening()
 	SimInputData.load_and_apply()
 	if not SimBeamSeg.errors().is_empty():
 		print("FAIL  beamseg.json did not load: %s" % "; ".join(SimBeamSeg.errors()))
