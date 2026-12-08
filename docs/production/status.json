@@ -1,6 +1,6 @@
 {
   "_about": "The one file the tracker's status comes from. The Executive Producer's status messages change this file (Production Operations edits it), then `node docs/production/tools/build-tracker.mjs` rebuilds milestones.md and milestone-rows.md. Allowed row statuses: not started, briefed, reported, landed. A landed row needs a commit id in ref; a reported row needs a report or record in ref.",
-  "asOf": "2026-12-07",
+  "asOf": "2026-12-08",
   "audit": "docs/ep/alpha/audit-2026-11-13",
   "current": "A2",
   "defaultStatus": {
@@ -568,7 +568,7 @@
     "A-MODES-02": {
       "status": "briefed",
       "ref": "2b5961254 (first size, off on main)",
-      "note": "A4 work started early. Window 9 landed the horde's first size on main behind one switch, off (2b5961254 to 2c8af7532; CI green on fdc0ed4dc): three weak fighters at a time, with director, camera, UI, sounds, effects, poses and strikes, and Pile-On for two over the network (2c8af7532). Rules b3aec583; Legal RL-378 to RL-380 and RL-382. Orb has a private LAN horde build (fdc0ed4d) and has not judged it. This is the first size, not the whole mode, so the row stays briefed."
+      "note": "A4 work started early. Window 9 landed the horde's first size on main behind one switch, off (2b5961254 to 2c8af7532; CI green on fdc0ed4dc): three weak fighters at a time, with director, camera, UI, sounds, effects, poses and strikes, and Pile-On for two over the network (2c8af7532). Rules b3aec583; Legal RL-378 to RL-380 and RL-382. Orb has a private LAN horde build (fdc0ed4d) and has not judged it. This is the first size, not the whole mode, so the row stays briefed. Window 9b: the camera keeps the pack and both seats in the picture (ec49f7801), cards and barks are for the two players only (8e27bc400), and two against two over the network keeps the horde off (182f08bab)."
     },
     "A-AI-01": {
       "status": "reported",
@@ -593,7 +593,7 @@
       "owner": "world-environment",
       "what": "Selectable planet sizes (Orb counts A1 with small, medium and big): each generates, plays and holds the shipped quality on Orb's PC, and its frame cost is read in a quiet window.",
       "status": "reported",
-      "ref": "ac4ba152 (medium, GW1c); 85b2b9b2 and 3db4a4f8 (small, medium and big offered, 26 Nov); a clear opening on every size (touchClear on) landed in window 8 (4613fe5b1)",
+      "ref": "ac4ba152 (medium, GW1c); 85b2b9b2 and 3db4a4f8 (small, medium and big offered, 26 Nov); a clear opening on every size (touchClear on) landed in window 8 (4613fe5b1); window 9b opens fights 2400 to 3100 from the nearest town (0f112eaa5); window 10 has World's hover opening (Game Design's ruling C, docs/design/rulings-2026-12-08.md)",
       "source": "Orb, 2026-11-13 night (ideas-log ID-22)",
       "note": "Part landed: the three sizes are offered on main; the hold on small and big ended with that window. Not shown as done: a quiet-window frame cost for each size (a big frame bench is recorded, 3fada71d) and Orb's second click."
     },
@@ -623,7 +623,7 @@
       "owner": "rendering-techart",
       "what": "Clipping (Rendering, with Animation): fighters' feet meet the drawn ground, and no fighter sinks into a crater or a building.",
       "status": "reported",
-      "ref": "ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; open: feet_check --size=big --split fails (a fighter drawn sunk about 0.7 s on a big planet), Rendering fixes it now that window 9 is in",
+      "ref": "ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; window 9b: a body's own column keeps its lift (ea1108579), and feet_check --size=big --split passes on that tree (0 of 1628 samples over; docs/rendering/runs/406ce591/w9b-feet-fix). The check now fills tiles on the steady clock (fdc18fbce), so whether a player can still see the earlier sunk stretch on a big planet is Rendering's to say",
       "source": "Orb, 2026-11-13 night (ideas-log ID-22)",
       "note": "Reported (EP status 5, Sat 14 Nov 05:50)."
     },
@@ -810,7 +810,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 9 landed since, to fdc0ed4dc) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
+    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 9b landed since, to a848efd63) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
     "list": [
       {
         "id": "package",
@@ -1249,6 +1249,11 @@
       "7 Dec",
       "Window 9, all switched off on main: the horde's first size, the planet dials' first slice, Pile-On over the network; CI green",
       "2b5961254, 6541773fa, d462a819b, 2c8af7532, aba514809, fdc0ed4dc"
+    ],
+    [
+      "8 Dec",
+      "Window 9b (golden 0db715f4): wear 250, fights open farther from towns, no body left inside the ground, GB-018 refund, camera fixes, feet fix, faster boot step, horde fixes; CI green",
+      "c229f07f0, cdee76972, 0f112eaa5, 25552454b, 8824d60fc, c18e074ce, ea1108579, e20a35e05, ec49f7801, a848efd63"
     ]
   ],
   "history": [

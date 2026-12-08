@@ -78,7 +78,7 @@ Sizes: S about 0.25M tokens, M 1.2M, L 4M, XL 8M. **Now** means it can start tod
 - **Splitting sooner is a number in code** (`render/camera/camera_params.gd:7`), not a data switch. A friend of Orb's once asked for the opposite, a later split (`docs/ep/vision.md:237`), so the build should let Orb try both.
 - **The report server comes before any outside package,** and the store sitting before the rehearsal.
 
-## 2a. Where each job stands (7 December, after window 9, main fdc0ed4dc)
+## 2a. Where each job stands (8 December, after window 9b, main a848efd63)
 
 Kept by Production Operations from the git log and the pages the commits name. Nothing was run. 10 jobs done, 4 in progress, 2 not started. "Done" means the job's own work is in; a candidate record or Orb's step may still be owed.
 
@@ -118,6 +118,8 @@ Kept by Production Operations from the git log and the pages the commits name. N
 **Since, 7 December: window 8 landed** (6d3f3f712 to 77c7f294e; golden 8759ed65; CI was still running when this was written). On main with it: Medium's computer-only pace, the clear opening, the bounce cap and launches by power tier, the B-send chase ruling, the Beam detail setting under the beam trial, the collapse spike fix, Camera at 1280 by 800 and aura trails at fight size. Open: feet_check --size=big --split fails (Rendering, after window 9); the flood-on trial is queued after window 9 and needs Orb's look; Camera's follow-ups (rush-closing jolt, horde out-of-picture tail). No job changed state: 10 done, 4 in progress, 2 not started. Window 9 (horde and planet dials) is next and waits only on VFX's horde-fx re-cut. Window 8 changed the picture and the fights, so the 24 pass / 14 fail / 4 over count on job 3 describes the picture before it.
 
 **Since, 7 December: window 9 landed** (2b5961254 to 2c8af7532, then aba514809 and fdc0ed4dc; CI green). On main, all switched off: the horde's first size, the planet dials' first slice and Pile-On for two over the network. This is A4 work; no package job changed state: 10 done, 4 in progress, 2 not started. Next is window 9b, the mood window, which Simulation is certifying. Also under way: World's flood-on trial, Encounter's GB-018, Camera's rush-closing jolt then the horde tail, Rendering's tile fill then boot-by-path, and Animation's lead_scan.
+
+**Since, 8 December: window 9b landed** (c229f07f0 to a848efd63; golden 0db715f4; CI green). On main with it: wear per damage 250, the new opening distance, the rush-down cap, GB-018's refund, the horde and camera fixes, the feet fix and the faster boot step (12.4 s to 2.7 s, headless, e20a35e05), and the old-opening pins for the checks, the transform scene among them (0f61490d1). No job changed state: 10 done, 4 in progress, 2 not started. Window 10 is open: World's hover opening (Game Design's ruling C), the shallow band and the export guard. Job 3's count (24 pass, 14 fail, 4 over) predates windows 8, 9 and 9b; the EP takes the next reading now that 9b is in.
 
 **Gates.** Legal's count is 30 November with G20 moved 4 December (docs/legal/outside-tester-gates.md): 4 green or settled, 10 waiting only on the candidate's record, 1 waiting on Orb's read, 8 red. No candidate exists. The rows below are brought up to main 4d920283.
 
