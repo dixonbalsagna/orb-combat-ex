@@ -837,8 +837,13 @@ func _bodies_off() -> void:
 		var fc: int = int(floor(fx / SimConst.COL))
 		for dc in [0, -1, 1]:
 			_off_read(posmod(fc + dc, SimConst.NC))
-		for c in _body_at(f, fx, fc):
-			now[c] = true
+	# The neighbours first, then the own columns: a column a body stands in carries his lift, never another's whose neighbour it is
+	# (two bodies a column apart on a steep slope: at the 9b opening's tick 24 the one standing was drawn 30 units over the ground).
+	for own in [false, true]:
+		for f in bodies:
+			var fx: float = SimWrap.wrap(float(f.x))
+			for c in _body_at(f, fx, int(floor(fx / SimConst.COL)), own):
+				now[c] = true
 	for c in _body_cols:
 		if not now.has(c):
 			_off_read(int(c), true)   # he's gone: the column's middle again
@@ -848,8 +853,9 @@ func _bodies_off() -> void:
 ## A body's own column, and the neighbour he's nearest, take the lift read at his own place rather than at the column's middle:
 ## the lift is looked up by column (lift(), globe_place), and in a narrow trench the drawn ground changes by tens of units
 ## across one column. Every frame, for every body, on a field world (the strip's table reads its ground exactly). Whatever else
-## stands in those columns takes his. Returns the columns written.
-func _body_at(f, fx: float, fc: int) -> Array:
+## stands in those columns takes his. own: his own column, else the neighbour (_bodies_off writes every neighbour before every own
+## column). Returns the columns written.
+func _body_at(f, fx: float, fc: int, own: bool) -> Array:
 	if not field_world:
 		return []
 	var t: float = fx / SimConst.COL - float(fc)
@@ -858,7 +864,7 @@ func _body_at(f, fx: float, fc: int) -> Array:
 	var b: float = g - WorldStore.bowlsAt(_S, d.x, d.y, d.z)   # less the bowls only (parts()[3] bit for bit, without measuring a level floor's lift): the tiles carry the rest of the store (_stand_ground)
 	var r: float = maxf(height_at(d), 0.0) - (b if b >= WorldWater.SHORE_WET else maxf(b, 0.0))
 	var out: Array = []
-	for c in [fc, fc + (1 if t >= 0.5 else -1)]:
+	for c in [fc if own else fc + (1 if t >= 0.5 else -1)]:
 		var col: int = posmod(c, SimConst.NC)
 		var idx: int = col % OFF_N
 		if _off_col[idx] != col:
