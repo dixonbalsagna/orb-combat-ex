@@ -6452,7 +6452,11 @@ func _lag_pane_keep(S: SimState) -> void:
 
 
 func _mass_stage(was_cut: bool) -> void:
-	var on: bool = mass and _pk_mix <= 0.0 and not reduced_motion and not intro_active and not was_cut and (sep <= 0.001 or sep >= 0.999) and _slam_slot < 0 and _ov_kind == "" and (e < 0.001 or (solo_kind == "launch" and solo_w >= 0.999 and e >= 0.999)) and not fold_active
+	var on_else: bool = mass and _pk_mix <= 0.0 and not reduced_motion and not intro_active and not was_cut and _slam_slot < 0 and _ov_kind == "" and (e < 0.001 or (solo_kind == "launch" and solo_w >= 0.999 and e >= 0.999)) and not fold_active
+	var morph: bool = sep > 0.001 and sep < 0.999
+	var on: bool = on_else and not morph
+	var easing: Array = _mse.duplicate()
+	_mse = [false, false]
 	for i in range(2):
 		var o: Vector3 = _outs[i]
 		var aim: Vector2 = Vector2(o.x, o.y)
@@ -6467,6 +6471,8 @@ func _mass_stage(was_cut: bool) -> void:
 		_mav[i] = aim_v
 		var want_v: Vector2 = Vector2(SimWrap.sdx(pp.x, aim.x), aim.y - pp.y)
 		var soft: bool = launch_director and not was_cut and ((_pk_mix <= 0.0 and _pk_phase == "") or _pk_phase == "back") and not reduced_motion and not intro_active and _ov_kind == "" and _slam_slot < 0 and not fold_active and (_speed_body(i) or _soft_settling(i, pp, aim, z))
+		if not soft and not on and on_else and morph and not _own_step(i) and _mass_ease_out(i, pp, aim, aim_v, z, o.z, bool(easing[i])):
+			continue   # (the split started to open or close with the picture off its aim: what it is off eases out)
 		if not soft and (not on or _own_step(i)):
 			# (a building send, its stage's relay and hand-over move by their own eased step)
 			_mv[i] = want_v
@@ -6492,6 +6498,40 @@ func _mass_stage(was_cut: bool) -> void:
 		_mv[i] = v
 		_mp[i] = np
 		_outs[i] = Vector3(np.x, np.y, o.z)
+
+
+## A split that starts to open or close turns the mass stage off (the opening and the closing are moves of their own). The mass point may be off
+## its aim then: a pane that was following a rush coasts on through a blow's hit-stop while he stands still. Dropped, the picture landed on
+## its aim in one tick: 0.054 of the width one way and 0.024 back the next (launch_shots_check, the energy model's AI fights 1 and 3, on the
+## old opening: 0.059 and 0.078 against 0.05). Instead what it is off eases out in the aim's frame: the offset keeps the velocity it had
+## relative to the aim when the stage let go, changes it by at most MASS_ACC a tick and brakes in time to land on the aim, while the aim's own
+## motion (the blend's, a rush that goes on after the hit-stop) goes through as it is. Once it is back on its aim the stage lets go.
+## Returns false when there is nothing to ease.
+var _mse: Array = [false, false]                 # a pane's mass offset is easing out (_mass_ease_out)
+var _msv: Array = [Vector2.ZERO, Vector2.ZERO]   # ... and its velocity relative to the aim, units a tick
+func _mass_ease_out(i: int, pp: Vector2, aim: Vector2, aim_v: Vector2, z: float, oz: float, was_easing: bool) -> bool:
+	var off: Vector2 = Vector2(SimWrap.sdx(aim.x, pp.x), pp.y - aim.y)   # the picture from its aim
+	var ov: Vector2 = Vector2(_msv[i]) if was_easing else Vector2(_mv[i]) - aim_v   # its velocity relative to the aim (at the start, the mass's own)
+	if off.length() < 0.5 and ov.length() < 0.5:
+		return false
+	var acc: float = CamParams.MASS_ACC * vw / z
+	var ol: float = off.length()
+	var v_des: Vector2 = Vector2.ZERO if ol < 1.0e-9 else -off / ol * minf(sqrt(2.0 * acc * ol), ol)   # (braking in time to land on the aim, as lag-in-pane's ease does)
+	var dv: Vector2 = v_des - ov
+	if dv.length() > acc:
+		dv = dv.normalized() * acc
+	ov += dv
+	off += ov
+	var dmax: float = CamParams.MASS_DEV * vw / z
+	if off.length() > dmax:
+		off = off.normalized() * dmax   # (never far from the aim, as the stage itself keeps it)
+	var np: Vector2 = Vector2(SimWrap.wrap(aim.x + off.x), aim.y + off.y)
+	_mv[i] = aim_v + ov
+	_msv[i] = ov
+	_mse[i] = true
+	_mp[i] = np
+	_outs[i] = Vector3(np.x, np.y, oz)
+	return true
 
 
 ## The softest catch that never loses him: the camera's velocity heads for his, plus a gentle pull on what it has fallen behind. It changes that velocity by
