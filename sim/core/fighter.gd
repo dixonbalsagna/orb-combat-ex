@@ -289,6 +289,7 @@ static func loopRush(S: SimState, f, tgt, over: bool, top: float, mid: float, ti
 	r.x0 = f.x
 	r.y0 = f.y
 	r.dur = float(n) * SimConst.DT
+	r.ly = f.y
 	r.end = S.T + r.dur + 0.5 * SimConst.DT   # the nth step from now ends it, whichever stage of a tick it's made in
 	r.pz = f.z
 	f.rush = r
@@ -322,6 +323,7 @@ static func stepRush(S: SimState, f, dt: float) -> void:
 		return
 	var xs0: float = f.x   # where the tick found him: the floor's climb to where this step puts him is not eased (floorFor's xo, zo)
 	var zs0: float = f.z
+	var ys0: float = f.y   # ... and his height: on a field world the floor may hold him above the rush's own height (Rush.ly), and then he drops no faster than its own step
 	var tx: float = r.tgt.x + r.off if r.tgt != null else r.px
 	var ty: float = r.tgt.y if r.tgt != null else r.py
 	var rem: float = r.end - S.T
@@ -339,6 +341,8 @@ static func stepRush(S: SimState, f, dt: float) -> void:
 			f.vz = 0.0
 			f.vzX = 0.0
 			f.y = SimMathx.jmax(ty, floorFor(S, f, tx, f.z, NAN, xs0, zs0))   # on the ground at his depth
+		if S.frame != null and r.dur > 0.0 and ys0 > r.ly:   # held up by the floor: no faster down than the rush's own last step, so he may end above its end
+			f.y = maxf(f.y, ys0 - SimDetMath.hypot(SimWrap.sdx(xs0, tx), ty - r.ly))
 		f.rush = null
 		f.vx = 0.0
 		f.vy = 0.0
@@ -349,25 +353,32 @@ static func stepRush(S: SimState, f, dt: float) -> void:
 		r.x0 = f.x
 		r.y0 = f.y
 		r.dur = rem
+		r.ly = f.y
+	var ly0: float = r.ly
 	if r.loop != 0:
 		# A loop (Rush.loop): its n steps each go 1/n of its path, worked out from its start (rushAt), so nothing drifts and
 		# it arrives on its nth step (its end is half a tick past it).
 		var lp: PackedFloat64Array = rushAt(S, f, 1.0 - (rem - 0.5 * dt) / r.dur)
 		f.x = lp[0]
 		f.y = lp[1]
+		r.ly = f.y
 	elif r.arc != 0.0:
 		# A bowed rush (Rush.arc): each step is worked out from the rush's start (rushAt), so nothing drifts, and it
 		# arrives with the straight rush, on the same tick.
 		var at: PackedFloat64Array = rushAt(S, f, 1.0 - (rem - dt) / r.dur)
 		f.x = at[0]
 		f.y = at[1]
+		r.ly = f.y
 	else:
 		f.x = SimWrap.wrap(f.x + SimWrap.sdx(f.x, tx) * k)
 		f.y += (ty - f.y) * k
+		r.ly += (ty - r.ly) * k
 	if S.depthOn:
 		f.z = clampf(f.z + (tz - f.z) * k, SimDepth.zBack, SimDepth.zFront)
 	if S.frame != null:   # a field world: a rush's line rides up over what's between (its ground is rougher than a ring's, and pads stand proud): 107 fighter ticks under the ground against gen 2's 14, up to 150 units. No other world changes
 		f.y = maxf(f.y, floorFor(S, f, f.x, f.z if S.depthOn else 0.0, NAN, xs0, zs0 if S.depthOn else 0.0))
+		if ys0 > ly0:   # the floor held him above the rush's own height: past a ridge's edge he comes down no faster than its own step, not the whole gap in a tick
+			f.y = maxf(f.y, ys0 - SimDetMath.hypot(SimWrap.sdx(xs0, f.x), r.ly - ly0))   # (window 9's G3, run 598: 539 units down in a tick)
 
 
 ## A fighter's depth, only when S.depthOn (docs/architecture/depth-core.md). No stick steers it.

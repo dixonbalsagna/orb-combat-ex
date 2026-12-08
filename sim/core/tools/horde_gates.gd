@@ -34,10 +34,9 @@ extends SceneTree
 const PLAYS: Dictionary = {"horde": true, "v2": [true, true], "assists": [[], []]}   # the host's own setup (SimHub.setup: both slots v2), then the game's default world for the seed (WorldDefault.apply, as SimHost.new_match)
 const LEVELS: Array = ["easy", "medium", "hard"]
 const DEATH := ["kill", "dead", "death", "die", "dies", "died", "slain", "murder"]
-## G8b's line: 650 in window 9 (the EP), once a seat's lunge is paced by its distance (Encounter's horde-lunge-pace). One kind of step above 600 is
-## left: a rush held up by the floor over a ridge drops past its edge in one tick (SimFighter.stepRush; 604 in window 9's G3, run 598).
-## docs/sim/pending/rush-drop-cap/ caps it, and the line goes back to 600 when that lands (the mood window).
-const JUMP: float = 650.0   # units a tick: above any step a body takes (the tap chase, the fastest rush, is 20,000 a second: 333 a tick)
+## G8b's line: 600, since the mood window: rush-drop-cap holds a rush's drop past a ridge's edge to its own step (window 9 held the line at 650
+## for that one case, run 598's 604), and Encounter's horde-lunge-pace paces a seat's lunge.
+const JUMP: float = 600.0   # units a tick: above any step a body takes (the tap chase, the fastest rush, is 20,000 a second: 333 a tick)
 
 var args: Dictionary = {}
 var fails: int = 0

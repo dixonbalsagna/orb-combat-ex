@@ -169,11 +169,15 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 		elif r.tgt != null:
 			out.append("tgt"); out.append(_idx(fs, r.tgt)); out.append(r.off); out.append(r.end)
 			out.append(r.arc); out.append(r.x0); out.append(r.y0); out.append(r.dur)
+			if S.frame != null:
+				out.append(r.ly)   # the rush's own height: read only on a field world (rush-drop-cap)
 			if r.loop != 0:   # a loop round its target (SimFighter.loopRush; none in a match that doesn't ask for one)
 				out.append(float(r.loop)); out.append(r.lr); out.append(r.lm); out.append(r.lu); out.append(r.ls)
 		else:
 			out.append("pt"); out.append(r.px); out.append(r.py); out.append(r.end); out.append(r.pz)
 			out.append(r.arc); out.append(r.x0); out.append(r.y0); out.append(r.dur)
+			if S.frame != null:
+				out.append(r.ly)
 		out.append(_idx(fs, f.launchBy))
 		_obj(out, f.ai, ["t", "atk", "sT", "sOff", "st"])
 		_obj(out, f.lastSeen, ["x", "y"])

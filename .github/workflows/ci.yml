@@ -544,7 +544,7 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd'
       - name: 'Horde, one player left up (the pack plays one-player values at once, with its negative control inside; Encounter, about 3 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_lone_check.gd'
-      - name: "Horde jump row (no seat or pack body in the fight moves more than 650 units in a tick: no rush homes on a body parked away; Camera's find; under 1 min)"
+      - name: "Horde jump row (no seat or pack body in the fight moves more than 600 units in a tick: no rush homes on a body parked away; Camera's find; under 1 min)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row'
       - name: Horde jump row, negative control (rushes left homing on away bodies must make a body jump)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row --negative-control'

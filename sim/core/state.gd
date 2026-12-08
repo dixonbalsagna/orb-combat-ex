@@ -1319,6 +1319,8 @@ class Rush:
 	var x0: float = 0.0      # where the rush began; the core takes these three on every rush's first step (SimFighter.rushAt reads them)
 	var y0: float = 0.0
 	var dur: float = 0.0     # ... and how long it had left then (0: it has not taken a step)
+	var ly: float = 0.0      # its own height: where its steps put him with no floor under him, from its first step. On a field world the floor can hold him
+	                         # above it, and then he comes down no faster than its own step (SimFighter.stepRush; docs/sim/pending/rush-drop-cap). Hashed on a field world only
 	var loop: int = 0        # a loop round its target (SimFighter.loopRush): 1 over, -1 under; 0 for any other rush
 	var lr: float = 0.0      # ... the circle's radius
 	var lm: float = 0.0      # ... its centre's height over the target's feet, where it ends
