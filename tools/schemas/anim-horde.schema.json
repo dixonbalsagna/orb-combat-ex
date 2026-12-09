@@ -43,6 +43,49 @@
       },
       "description": "A seat that is down: the limp pose until the sim brings it back."
     },
+    "target": {
+      "type": "object",
+      "description": "The kept target's body cue in Pile-On (docs/animation/target-body.md; AnimFighter._target_layer). Optional: absent, the body shows nothing for a target.",
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "required": ["gaze_ticks", "pitch_k", "pitch_max", "yaw_max", "nod", "arm", "pitch", "yaw", "ready", "square"],
+      "properties": {
+        "gaze_ticks": {"type": "integer", "minimum": 1, "maximum": 12, "description": "Ticks the head and chest take to turn to a new target (6 in the target spec)."},
+        "pitch_k": {"type": "number", "minimum": 0, "maximum": 1},
+        "pitch_max": {"type": "number", "minimum": 0, "maximum": 1.2},
+        "yaw_max": {"type": "number", "minimum": 0, "maximum": 1.2},
+        "nod": {"type": "number", "minimum": -0.4, "maximum": 0.4, "description": "The chin's dip on a change, radians, up and back over gaze_ticks."},
+        "arm": {"type": "number", "minimum": 0, "maximum": 1, "description": "The share of the gaze both upper arms take (the guard hands rise or fall to the target height); 0 leaves them."},
+        "pitch": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0, "maximum": 1}, "description": "The share of the pitch the head, the neck and the chest take."},
+        "yaw": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0, "maximum": 1}, "description": "The share of the yaw the head, the neck and the chest take."},
+        "ready": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {"^_": true},
+          "required": ["pose", "weight", "ease_ticks", "calm"],
+          "properties": {
+            "pose": {"type": "string"},
+            "weight": {"type": "number", "minimum": 0, "maximum": 1},
+            "ease_ticks": {"type": "integer", "minimum": 1, "maximum": 60},
+            "calm": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0}, "description": "Speeds (units a second): whole below the first, gone at the second."}
+          }
+        },
+        "square": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {"^_": true},
+          "required": ["pose", "weight", "ticks", "in", "out", "gap_ticks"],
+          "properties": {
+            "pose": {"type": "string"},
+            "weight": {"type": "number", "minimum": 0, "maximum": 1},
+            "ticks": {"type": "integer", "minimum": 1, "maximum": 12, "description": "How long the pose lasts: 12 at most (the target spec)."},
+            "in": {"type": "number", "minimum": 0, "maximum": 1},
+            "out": {"type": "number", "minimum": 0, "maximum": 1},
+            "gap_ticks": {"type": "integer", "minimum": 60, "maximum": 600, "description": "At most one per body in this many ticks (60 in the target spec)."}
+          }
+        }
+      }
+    },
     "worn": {
       "type": "object",
       "additionalProperties": false,
