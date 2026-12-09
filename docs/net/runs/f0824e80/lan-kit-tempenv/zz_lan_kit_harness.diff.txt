@@ -1,0 +1,6 @@
+0a1
+> // SCRATCH HARNESS (Netcode, lan-kit-tempenv): net/tools/lan_kit.mjs with the patch, and ONE change: the 'address of this PC' check accepts the stand-in address. Everything else, the export step included, is the kit's.
+52c53
+<   const owner = Object.entries(networkInterfaces()).find(([, list]) => list.some((x) => x.address === a['host-ip']));
+---
+>   const owner = Object.entries({ 'Ethernet (scratch stand-in)': [{ address: a['host-ip'] }] }).find(([, list]) => list.some((x) => x.address === a['host-ip']));   // SCRATCH HARNESS: the stand-in address, so no real address is written anywhere

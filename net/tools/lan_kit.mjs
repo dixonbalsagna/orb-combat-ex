@@ -9,6 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { tempEnv } from '../../tools/lib/export-guard.mjs';   // the export's own temp folder (Tools' export guard): two exports sharing one can exit 0 with a pack that never starts
 
 // The folder's README.txt: Legal's words for a build that packs the network, word for word (docs/legal/page-fixed-lines.md): the desktop privacy
 // line (addendum RL-204), then RL-342's log paragraph and its network paragraph. A build that packs the network never shows the first two
@@ -146,9 +147,9 @@ patch('export_presets.cfg', [
   writeFileSync(p, s.slice(0, line) + 'exclude_filter="net/tools/*, ' + s.slice(line + 'exclude_filter="net/*, '.length));
 }
 
-function run(cmd, args) {
+function run(cmd, args, opts = {}) {
   console.log(`> ${cmd} ${args.join(' ')}`);
-  const r = spawnSync(cmd, args, { stdio: 'inherit', windowsHide: true });
+  const r = spawnSync(cmd, args, { stdio: 'inherit', windowsHide: true, ...opts });
   if (r.status !== 0) stop(`failed: ${cmd} (exit ${r.status})`);
 }
 // The interim's terms hold here too: Reduce flashing locked on, as the desktop builds.
@@ -162,7 +163,7 @@ mkdirSync(out, { recursive: true });
 writeFileSync(join(tree, 'build_info.json'), JSON.stringify(stamp));
 if (a['no-export'] === undefined) {
   run(resolve(a.godot), ['--headless', '--path', tree, '--import']);
-  run(resolve(a.godot), ['--headless', '--path', tree, '--export-release', 'Windows Desktop', join(out, exeName)]);
+  run(resolve(a.godot), ['--headless', '--path', tree, '--export-release', 'Windows Desktop', join(out, exeName)], { env: tempEnv() });
 }
 
 const crlf = (l) => l.join('\r\n') + '\r\n';

@@ -1,0 +1,32 @@
+render/core/sim_host.gd steps through a NetLan already (the game's own lines): not patched
+> C:\Program Files\nodejs\node.exe <scratch>\k10\tools\desktop-package.mjs lock --root <scratch>\k10
+lock_reduce_flashing set true in <scratch>\k10/ui/data/features.json
+> <LOCALAPPDATA>\Programs\Godot\4.7.2\Godot_v4.7.2-stable_win64_console.exe --headless --path <scratch>\k10 --import
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[   0% ] first_scan_filesystem | Started Project initialization (5 steps)
+[   0% ] first_scan_filesystem | Scanning file structure...
+WARNING: Detected another project.godot at res://render/anim/spike. The folder will be ignored.
+   at: _should_skip_directory (editor/file_system/editor_file_system.cpp:3497)
+[  16% ] first_scan_filesystem | Loading global class names...
+[  33% ] first_scan_filesystem | Verifying GDExtensions...
+[  50% ] first_scan_filesystem | Creating autoload scripts...
+[  66% ] first_scan_filesystem | Initializing plugins...
+[  83% ] first_scan_filesystem | Starting file scan...
+[ DONE ] first_scan_filesystem
+
+[   0% ] update_scripts_classes | Started Registering global classes... (936 steps)
+[   0% ] update_scripts_classes | 
+[   0% ] update_scripts_classes | AmbienceSynth
+[   0% ] update_scripts_classes | BabbleSynth
+[   0% ] update_scripts_classes | DroneSynth
+[   0% ] update_scripts_classes | AudioDsp
+[   0% ] update_scripts_classes | AudioDspA
+[   0% ] update_scripts_classes | FlashSynth
+... (1544 'Storing File' lines left out) ...
+[  98% ] savepack | Storing File: res://.godot/uid_cache.bin
+[  98% ] savepack | Storing File: res://project.binary
+[ DONE ] savepack
+
+kit in <scratch>\k10out, build lan-kit-tempenv-test, host 192.168.1.20, rule for 192.168.1.0/24
+exit 0

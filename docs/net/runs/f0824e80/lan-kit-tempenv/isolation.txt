@@ -1,0 +1,26 @@
+APPDATA during the run: <scratch>\kitdata\appdata (tools/godot-run.sh --print-env, a fresh ORB_RUN_DATA)
+LOCALAPPDATA, USERPROFILE, HOME: the real ones (--print-env moves only APPDATA and XDG_DATA_HOME, by design)
+export templates hard-linked into the data folder: 4.7.2.stable
+
+real APPDATA\Godot before and after the run (name, last write):
+app_userdata  2026-11-30 03:05:37
+editor_settings-4.7.tres  2026-12-07 04:50:17
+export_templates  2026-09-28 20:01:50
+feature_profiles  2026-09-28 20:15:01
+projects.cfg  2026-09-29 05:37:57
+recent_dirs  2026-09-29 05:37:52
+script_templates  2026-09-28 20:15:01
+shader_cache  2026-09-29 05:37:04
+text_editor_themes  2026-09-28 20:15:01
+-> unchanged (diff of the before and after listings: empty)
+real LOCALAPPDATA\Godot: 0 items newer than the run
+what the engine wrote: <scratch>\kitdata\appdata\Godot (app_userdata\Orb Combat EX dev, editor_settings-4.7.tres, feature_profiles, script_templates, text_editor_themes)
+
+the export's own temp folder: export-tmp-YlJm8H in the shared temp folder, made at the export's minute (06:39), empty afterwards (Godot removes its temp file)
+
+export guard: node tools/lib/export-guard.mjs <scratch>\k10out\orb-combat-lan.exe --log <the run's output>  ->  export ok (exit 0; the pack is embedded: judged by the log)
+orb-combat-lan.exe: 121531504 bytes
+
+addresses in the folder's .cmd, .ps1 and .txt files: 192.168.1.20 (8), 192.168.1.0 (1): the stand-in only
+node net/tools/lan_kit.mjs --self-test (patched): 6 checks, 0 failed
+--drop afterwards: 35 template files dropped from <scratch>\kitdata
