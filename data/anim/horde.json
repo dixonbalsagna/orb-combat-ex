@@ -20,5 +20,9 @@
   "down": {"pose": "down.ko", "in_ticks": 10, "weight": 1.0, "up": "gc.getup_quick"},
   "_down": "a seat that is down stays limp until the wave's end (horde_up), then gets up",
   "worn": {"pose": "wound.sag", "stage_weight": [0.0, 0.25, 0.5, 0.7], "ease_ticks": 24},
-  "_worn": "the body's read in stages, never a bar (horde_worn half, quarter; horde_last): the stance sags more with each stage. Stage 3 is the last legs; the brink's own sag (the base stance) adds to it"
+  "_worn": "the body's read in stages, never a bar (horde_worn half, quarter; horde_last): the stance sags more with each stage. Stage 3 is the last legs; the brink's own sag (the base stance) adds to it",
+  "target": {"gaze_ticks": 6, "pitch_k": 0.8, "pitch_max": 0.7, "yaw_max": 0.6, "nod": -0.12, "arm": 0.5, "pitch": [0.55, 0.3, 0.2], "yaw": [0.5, 0.3, 0.3],
+    "ready": {"pose": "hz.hold.ready", "weight": 0.75, "ease_ticks": 8, "calm": [80, 260]},
+    "square": {"pose": "hz.hold.square", "weight": 0.8, "ticks": 12, "in": 0.25, "out": 0.6, "gap_ticks": 60}},
+  "_target": "the kept target's body cue in Pile-On (docs/animation/target-body.md; AnimFighter._target_layer; only with data/director/interrupts.json target.enabled). gaze_ticks: the head and chest reach a new target in this many ticks, eased. pitch_k, pitch_max, yaw_max: the look's own scale and caps (radians; yaw only with depth on). nod: the chin's dip on a change (radians, up and back over gaze_ticks). arm: how much of the gaze both upper arms take (the guard hands rise or fall to the target height; 0 leaves them), not while a blow is drawn. pitch and yaw: the share of the gaze the head, neck and chest take. ready: with nobody targeted, the hold and its weight, eased in over ease_ticks, left out where the seat flies faster than calm[1] (gone at that speed, whole under calm[0]). square: a new target's short pose to the seat, ticks long (12 at most), eased in over the first in and out from out, never over a wind-up or a blow, one in gap_ticks per body"
 }

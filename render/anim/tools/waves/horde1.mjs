@@ -60,3 +60,12 @@ export const sequences = {
       orig: 'overshot and stretched out, the arm still reaching, the back foot dragging in: open for a moment' },
   ] },
 };
+
+// The kept target's body cue (docs/animation/target-body.md; AnimFighter._target_layer). Two holds, mixed over the base by weight: the ready stance (a seat with nobody targeted: weight on both feet, both fists up and loose,
+// the head level) and the square-up (a pack body that a seat has just taken for its target: shoulders turned to face the seat, the lead fist up, the chin down). Rulebook rows h06 (a guard is not both fists at the sides) and h01.
+export const holds = {
+  ready: { sketch: { family: 'upright', lean: 2, hips: [0, -5, 0], spine: { lean: 2 }, head: { pitch: 0 }, hand_r: [13, 56, 13], hand_l: [15, 54, -12], foot_r: [-9, 2.5, 8], foot_l: [10, 2.5, -7], ...FIST },
+    orig: 'a boxer-less ready stance: the knees soft, both fists up and loose in front of the chest, the head level and the eyes forward' },
+  square: { sketch: { family: 'upright', lean: 8, hips: [3, -7, 0], spine: { lean: 5, twist: -14 }, head: { pitch: 6, yaw: 6 }, hand_r: [17, 61, 13], hand_l: [20, 55, -12], foot_r: [-11, 2.5, 9], foot_l: [13, 2.5, -7], ...FIST },
+    orig: 'squaring up to a challenger: the shoulders brought round to face them, the lead fist lifted, the chin down and the weight settling onto the front foot' },
+};

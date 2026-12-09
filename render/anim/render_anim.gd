@@ -80,6 +80,7 @@ static var zip_lead_cap: bool = true        # the zip's pitch does not tip a fas
 static var agency_poses: bool = true       # the agency slice's events (knockback, embed, the far taunt, the charges) play their poses (docs 9.22); --no-agency-poses switches them off
 static var intro_poses: bool = true        # the opening's fall, landing and staredown (docs 9.19); --no-intro-poses switches them off
 static var air_arrival: bool = true   # the air arrival for a hovering start; --no-air-arrival (or window.__noair in a study) draws the ground landing
+static var target_body: bool = true    # the kept target's body cue in Pile-On (Encounter's cue horde_target, with its switch on): the head and chest turn to the target, the target squares up, the ready stance with nobody (docs/animation/target-body.md); --no-target-body is the before. Nothing changes with the switch off
 static var ground_poses: bool = true       # World's ground-contact events play their poses and sequences (docs 9.18); --no-ground-poses switches them off
 static var step3_cues: bool = true         # Encounter's step 3 cue events (perfect_block, reversal, dodge_cancel, burst, burst_absorbed) play their pose sequences: ON (they are the only feedback for live mechanics); --no-step3-cues switches them off
 static var wave1_live: bool = false        # --wave1-live: wave 1's key sets are in the pick lists (go-live step 1, docs/combat/pending/golive-step1.md); OFF by default
@@ -151,6 +152,8 @@ static func _read_args() -> void:
 			intro_poses = false
 		elif a == "--no-air-arrival":
 			air_arrival = false
+		elif a == "--no-target-body":
+			target_body = false
 		elif a == "--no-ground-poses":
 			ground_poses = false
 		elif a == "--rd-oop":
@@ -335,6 +338,20 @@ static func fight_of(S: SimState) -> int:
 	return int(S.get_meta("fight")) if S.has_meta("fight") else 0
 
 
+## A seat's target changed (Encounter's cue horde_target: text the cause, source "keys|had|own", keys the new target's, empty for nobody). The seat's own head and chest read the sim's target every frame (AnimFighter._target_layer), so
+## what this adds is the other half: the new target squares up to the seat (docs/animation/target-body.md). Render only; nothing is written to the sim.
+static func horde_target_cue(S: SimState, who: int, e) -> void:
+	var key: String = String(e.source).split("|")[0]
+	var af: AnimFighter = fighter(S, S.fighters[who])
+	af.debug["tg_changes"] = int(af.debug.get("tg_changes", 0)) + 1
+	if key == "":
+		return
+	for k in range(S.fighters.size()):
+		if k != who and String(S.fighters[k].keys) == key:
+			fighter(S, S.fighters[k]).on_square_up(S, who, int(e.tick))
+			return
+
+
 ## The horde: a slot is given a new body (the cue horde_arrive, or horde_join with "fresh"; docs/animation/horde-strikes.md). SimHorde.fresh rewrites the same fighter object, and the per-body state here is keyed by that object, so the
 ## body is forgotten and built again on its next ask: none of the last body's springs, ragdoll, cue or blow state, and its own fighter's lists. The version counter goes on (a view skips bone writes when it has the version it last wrote).
 static func horde_fresh(S: SimState, f) -> void:
@@ -513,6 +530,8 @@ static func consume(S: SimState, events: Array) -> void:
 				var who: int = int(e.actor)
 				if horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and (String(e.kind) == "horde_arrive" or (String(e.kind) == "horde_join" and String(e.text) == "fresh")):
 					horde_fresh(S, S.fighters[who])   # a slot's new body: SimHorde.fresh reuses the fighter object, so the last body's springs, ragdoll and cue state go
+				if target_body and horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_target":
+					horde_target_cue(S, who, e)
 				if AnimData.agency.get("cue_kinds", []).has(String(e.kind)):
 					var t_ag: float = S.T - float(S.tick - int(e.tick)) * (1.0 / 60.0)
 					for ia in range(S.fighters.size()):

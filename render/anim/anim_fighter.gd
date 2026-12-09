@@ -2859,6 +2859,9 @@ func _waiting_layer(S: SimState, f) -> void:
 
 
 func _wanted_face(S: SimState, f) -> float:
+	var tgf: float = _target_face(S, f)
+	if tgf != 2.0:
+		return tgf   # the kept target's say (a seat faces its target, or keeps its face with nobody; a squared-up pack body faces its seat)
 	var opp = _opponent(S, f)
 	if _hs_ex != null:
 		opp = _hs_ex.D   # a seat with a blow on its way in a horde match faces its mark (the sim turns it only as the blow lands)
@@ -2984,6 +2987,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 			hips = hips.lerp(rp.hips, lw)
 			curl = curl.lerp(rp.curl, lw)
 	_agency_layer(S, f, T)
+	_target_layer(S, f, T)
 	_horde_layer(S, f, T)
 	_energy_layer(S, f, T)
 	if not _gest.is_empty():
@@ -5143,6 +5147,166 @@ func _bridges(id: String) -> bool:
 	return ks != null and HORDE_BRIDGE.has(String(ks.get("limb", "hand_r")).get_slice("_", 0))
 
 
+# ------------------------------------------------------------------ the kept target's body cue (docs/animation/target-body.md; data/anim/horde.json "target"; wave horde1 holds hz.hold.ready and hz.hold.square)
+# The target spec's step 2 (docs/ep/proposals/target-feel-spec.md, "The body cue"): in Pile-On with the kept target on (data/director/interrupts.json target.enabled), a seat shows who it will hit by where it looks. Read from the
+# sim every frame (the seat's mark while DirHorde.hasTarget; the cue horde_target only tells the new target to square up), written nowhere. With the switch off none of it runs.
+
+var _tg_i: int = -1                 # the body this seat's head and chest are turned to (its slot), -1 for nobody
+var _tg_cur: Vector2 = Vector2.ZERO # the gaze now, (yaw, pitch) in radians: the turn of the head and chest toward the target
+var _tg_from: Vector2 = Vector2.ZERO
+var _tg_to: Vector2 = Vector2.ZERO
+var _tg_t0: float = -1.0e9          # when the gaze last changed its target
+var _tg_mode: bool = false          # this frame the seat's look is the target's gaze (the head's look reads it)
+var _tg_T: float = -1.0
+var _rdy: float = 0.0               # the ready stance's weight (nobody targeted)
+var _sq_ask: Array = []             # a square-up asked of this body: [seat, tick]; taken up (or refused) at the next solve
+var _sq_t0: float = -1.0e9          # a pack body squaring up to a seat: when it began
+var _sq_cut: float = -1.0           # ... when a wind-up (or a blow) cut it short
+var _sq_seat: int = -1              # ... and to which seat; the body keeps its face on that seat while the seat targets it
+var _sq_tick: int = -1000000        # the tick of its last square-up (at most one in the data's gap_ticks)
+
+
+## The new target squares up to the seat (render_anim's horde_target_cue). Only asks: the body's phase decides in its layer.
+func on_square_up(_S: SimState, seat: int, tick: int) -> void:
+	_sq_ask = [seat, tick]
+
+
+func _target_layer(S: SimState, f, T: float) -> void:
+	var C: Dictionary = AnimData.horde.get("target", {})
+	if C.is_empty() or not RenderAnim.target_body or not RenderAnim.horde_poses or not S.hordeOn or f.hd == null or not DirHorde.targetOn():
+		_tg_mode = false
+		_tg_i = -1
+		_tg_cur = Vector2.ZERO
+		_rdy = 0.0
+		_sq_ask = []
+		_sq_seat = -1
+		_sq_t0 = -1.0e9
+		return
+	AnimData.ensure_wave("horde1")
+	if f.hd.kind == 0:
+		_seat_target(S, f, T, C)
+	else:
+		_square_layer(S, f, T, C)
+
+
+## A seat: its head and chest turn to the target within the data's gaze_ticks (6), eased, from wherever they are (a change at any moment starts a new turn, so none is skipped or held back), and the ready stance when it has nobody.
+func _seat_target(S: SimState, f, T: float, C: Dictionary) -> void:
+	var dtv: float = clampf(T - _tg_T, 0.0, 0.1) if _tg_T >= 0.0 else 0.0
+	_tg_T = T
+	var me: int = S.fighters.find(f)
+	var has: bool = DirHorde.hasTarget(f) and not f.out and f.hd.phase != 7
+	var ti: int = int(S.horde.mark[me]) if has else -1
+	var M = S.fighters[ti] if ti >= 0 else null
+	var want: Vector2 = Vector2.ZERO
+	if M != null:
+		var ax: float = maxf(absf(SimWrap.sdx(f.x, M.x)), 40.0)
+		want.y = clampf(atan2(M.y - f.y, ax), -float(C.pitch_max), float(C.pitch_max)) * float(C.pitch_k)
+		if S.depthOn:
+			want.x = clampf(atan2(M.z - f.z, ax), -float(C.yaw_max), float(C.yaw_max))
+	if ti != _tg_i:
+		_tg_from = _tg_cur
+		_tg_t0 = T
+		_tg_i = ti
+		debug["tg_turns"] = int(debug.get("tg_turns", 0)) + 1
+	_tg_to = want
+	var gt: float = float(C.gaze_ticks) * DT
+	var u: float = smoothstep(0.0, gt, T - _tg_t0)
+	_tg_cur = _tg_from.lerp(_tg_to, u)
+	# the lock-on: a short nod of the head and a lean of the chest into the new target, up and back over the same ticks, so a change reads even when the two targets stand at one height on one side
+	_tg_cur.y += float(C.nod) * sin(PI * clampf((T - _tg_t0) / gt, 0.0, 1.0))
+	var st: String = f.state
+	_tg_mode = st != "launched" and st != "down" and st != "dropped" and f.beamCharge == null
+	# nobody: the ready stance, once the last blow's follow-through is over; it never turns the body (the face is kept: _target_face)
+	var R: Dictionary = C.ready
+	var rw: float = 0.0
+	if M == null and _hs_ex == null and st == "free" and f.beamCharge == null and f.hd.phase != 7:
+		rw = 1.0 - smoothstep(float(R.calm[0]), float(R.calm[1]), Vector2(f.vx, f.vy).length())
+	var rate: float = dtv / maxf(float(R.ease_ticks if rw > _rdy else C.gaze_ticks) * DT, DT)
+	_rdy = move_toward(_rdy, rw, rate)
+	if _rdy > 0.001 and AnimData.pose_exists(String(R.pose)):
+		_mix_pose(AnimData.pose(String(R.pose), vface < 0.0), _rdy * float(R.weight))
+
+
+## A pack body: the square-up to the seat that has just taken it for a target. One short pose; never over a wind-up (phase 3) or a blow, a reel or a fall; one in the data's gap_ticks.
+func _square_layer(S: SimState, f, T: float, C: Dictionary) -> void:
+	var Q: Dictionary = C.square
+	var ph: int = int(f.hd.phase)
+	var me: int = S.fighters.find(f)
+	if not _sq_ask.is_empty():
+		var seat: int = int(_sq_ask[0])
+		var tk: int = int(_sq_ask[1])
+		_sq_ask = []
+		if (ph == 1 or ph == 2) and not f.out and tk - _sq_tick >= int(Q.gap_ticks):
+			_sq_tick = tk
+			_sq_t0 = T - float(S.tick - tk) * DT
+			_sq_cut = -1.0
+			_sq_seat = seat
+			debug["tg_squares"] = int(debug.get("tg_squares", 0)) + 1
+	if _sq_seat >= 0:
+		var sf = S.fighters[_sq_seat]
+		# it keeps its face on the seat while the seat targets it, and on through its own wind-up and blow when that seat is the one it is fighting (its mark); a wind-up on another seat, a reel or a fall let the face go
+		if ph == 0 or ph >= 6 or f.out or not DirHorde.hasTarget(sf) or int(S.horde.mark[_sq_seat]) != me or ((ph == 3 or ph == 4 or ph == 5) and int(S.horde.mark[me]) != _sq_seat) 				or (_sq_t0 < -1.0e8 and int(S.horde.mark[me]) != _sq_seat):
+			_sq_seat = -1   # (a body that fights another seat faces the one that took it for the length of the square-up only, then goes back to its usual face)
+	if _sq_t0 < -1.0e8:
+		return
+	var dur: float = float(Q.ticks) * DT
+	var u: float = (T - _sq_t0) / dur
+	if ph >= 3 or ph == 0 or f.out:
+		if _sq_cut < 0.0:
+			_sq_cut = T
+	var w: float = smoothstep(0.0, float(Q.in), u) * (1.0 - smoothstep(float(Q.out), 1.0, u))
+	if _sq_cut >= 0.0:
+		w *= 1.0 - smoothstep(0.0, 3.0 * DT, T - _sq_cut)
+	if u >= 1.0 or (_sq_cut >= 0.0 and T - _sq_cut >= 3.0 * DT):
+		_sq_t0 = -1.0e9
+		_sq_cut = -1.0
+		return
+	if w > 0.001 and AnimData.pose_exists(String(Q.pose)):
+		_mix_pose(AnimData.pose(String(Q.pose), vface < 0.0), w * float(Q.weight))
+
+
+## The side a body faces for the kept target, or 2.0 when it has no say (the usual rules decide). Never over a blow's own turn (_hs_ex), an exchange, or a run faster than TRAVEL_FACE (a fighter flying hard faces the way it
+## goes, as it does with the switch off: it does not fly backwards to keep its eyes on a target). A seat with a target faces it; a seat with nobody is drawn as the sim has it (f.face: the sim turns a free fighter to its mark, and
+## Encounter moves the mark on a swing at the air or a refused shot, so that turn is drawn); a pack body that has squared up to a seat keeps its face on it (see _square_layer for how long).
+func _target_face(S: SimState, f) -> float:
+	if not RenderAnim.target_body or not RenderAnim.horde_poses or not S.hordeOn or f.hd == null or _hs_ex != null or f.state != "free" or f.beamCharge != null:
+		return 2.0
+	if not DirHorde.targetOn() or absf(f.vx) > TRAVEL_FACE:
+		return 2.0
+	if f.hd.kind != 0:
+		if _sq_seat < 0:
+			return 2.0
+		var dsq: float = SimWrap.sdx(f.x, S.fighters[_sq_seat].x)
+		return signf(dsq) if absf(dsq) > FACE_DEAD else 0.0
+	if f.hd.phase == 7 or f.out:
+		return 2.0
+	var me: int = S.fighters.find(f)
+	if DirHorde.hasTarget(f):
+		var dx: float = SimWrap.sdx(f.x, S.fighters[int(S.horde.mark[me])].x)
+		return signf(dx) if absf(dx) > FACE_DEAD else 0.0
+	return float(f.face)
+
+
+## The seat's head and chest toward the target: the pitch up or down to it, and (with depth on) the yaw toward its depth. Added over the pose like the look it replaces.
+func _target_gaze() -> void:
+	var C: Dictionary = AnimData.horde.get("target", {})
+	var ix: Dictionary = AnimRig.index
+	var amp: float = _rd_amp()
+	var a: float = _tg_cur.y * amp
+	var P: Array = C.pitch
+	q[ix["head"]] = q[ix["head"]] * Quaternion(Vector3(0, 0, 1), a * float(P[0]))
+	q[ix["neck"]] = q[ix["neck"]] * Quaternion(Vector3(0, 0, 1), a * float(P[1]))
+	q[ix["spine_2"]] = q[ix["spine_2"]] * Quaternion(Vector3(0, 0, 1), a * float(P[2]))
+	if _hs_ex == null and float(C.arm) > 0.0:
+		_aim_arms(_tg_cur.y, float(C.arm))   # the guard's hands rise or fall to the target's height: at game size the head is a pixel, the arms are not
+	if absf(_tg_cur.x) > 0.004:
+		var y: float = -_tg_cur.x * (1.0 if vface >= 0.0 else -1.0) * amp   # a turn toward +z (the camera) is a negative rotation about y (AnimBody.set_yaw); a body turned the other way flips it
+		var Y: Array = C.yaw
+		q[ix["head"]] = q[ix["head"]] * Quaternion(Vector3(0, 1, 0), y * float(Y[0]))
+		q[ix["neck"]] = q[ix["neck"]] * Quaternion(Vector3(0, 1, 0), y * float(Y[1]))
+		q[ix["spine_2"]] = q[ix["spine_2"]] * Quaternion(Vector3(0, 1, 0), y * float(Y[2]))
+
+
 # ------------------------------------------------------------------ the horde (docs/animation/horde-poses.md; data/anim/horde.json; wave horde1)
 
 const HORDE_KINDS: Array = ["", "fodder", "bruiser", "speedster"]
@@ -6380,6 +6544,9 @@ func _look_tick(S: SimState, f, dt: float) -> void:
 
 
 func _look_at(S: SimState, f, dt: float) -> void:
+	if _tg_mode:
+		_target_gaze()   # (a seat in Pile-On with the kept target on looks where its target is: _seat_target)
+		return
 	if absf(_look) > 0.004:
 		var a: float = _look * _rd_amp()
 		var ix: Dictionary = AnimRig.index

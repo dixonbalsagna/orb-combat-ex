@@ -6135,6 +6135,276 @@ func _test_horde_arrive() -> void:
 	print("horde arrive: mid-entrance head %.1f (guard %.1f), foot %.1f, settled %.1f; fresh %s; lying worst %.5f" % [float(on.mid_x), float(off.mid_x), float(on.mid_foot), float(on.late_x), str(res[0]), worst])
 
 
+## The kept target's body cue (docs/animation/target-body.md; the target spec's step 2, "The body cue"). A horde match with the kept target on (data/director/interrupts.json target.enabled, set in place for the test and put back) and a
+## scripted run of target changes made through the director's own `_setTarget` (so the cue horde_target is sent as the game sends it): a seat's target moves between pack bodies, one of them lifted 220 units, then to nobody. The same run
+## is played with `RenderAnim.target_body` off as the control: the sim is the same in both (the cue is render only), so every difference between the two runs is this layer's.
+func _tg_run(body_on: bool, sim_on: bool, ticks: int) -> Dictionary:
+	var was_b: bool = RenderAnim.target_body
+	var was_s = DirInterrupt.data().get("target", {}).get("enabled", false)
+	RenderAnim.target_body = body_on
+	DirInterrupt.data()["target"]["enabled"] = sim_on
+	var S: SimState = _hz_start(7)
+	var P = S.fighters[0]
+	var af: AnimFighter = RenderAnim.fighter(S, P)
+	var rec: Array = []
+	var plan: Dictionary = {150: [2], 190: [3], 240: [2], 290: [3], 292: [2], 294: [4], 296: [3], 340: [-1], 420: [3, 2], 450: [4], 451: [3]}
+	var hash0: String = ""
+	var head: int = AnimRig.index["head"]
+	while main.host.ticks < ticks:
+		var tk: int = main.host.ticks
+		if plan.has(tk) and sim_on:
+			for k in plan[tk]:
+				DirHorde._setTarget(S, P, int(k), "point" if int(k) >= 0 else "leash")
+		if tk >= 140:
+			S.fighters[3].y = P.y + 220.0   # one body lifted, so two targets can differ in height
+		main.frame(1.0 / 60.0)
+		var T_now: float = S.T
+		var row: Dictionary = {"tick": main.host.ticks, "gaze": af._tg_cur, "to": af._tg_to, "ti": af._tg_i, "rdy": af._rdy, "vface": af.vface, "sface": float(P.face), "flips": int(af.debug.get("face_flips", 0)), "turns": int(af.debug.get("tg_turns", 0)),
+				"head": af.q[head], "mode": af._tg_mode, "viol": AnimJoints.violations(af.q, af._rd.shape_key).size(), "hand": af.socket("hand_r"), "hd": af.socket("head"), "b": []}
+		for k in range(2, 5):
+			var g = S.fighters[k]
+			var ag: AnimFighter = RenderAnim.fighter(S, g)
+			var hsq: Dictionary = ag._hd_seq
+			row.b.append({"seq": "%s@%.4f" % [str(hsq.get("id", "")), float(hsq.get("t0", 0.0))], "vf": ag.vface, "turned": T_now - ag._turn_t0, "ph": int(g.hd.phase), "sq": ag._sq_t0 > -1.0e8, "sqs": ag._sq_seat, "sqt": ag._sq_tick, "hand": ag.socket("hand_r"), "hd": ag.socket("head"), "out": g.out, "viol": AnimJoints.violations(ag.q, ag._rd.shape_key).size(), "sq_n": int(ag.debug.get("tg_squares", 0))})
+		rec.append(row)
+	hash0 = str(SimHash.stateHash(S).gameplay)
+	RenderAnim.target_body = was_b
+	DirInterrupt.data()["target"]["enabled"] = was_s
+	return {"rec": rec, "hash": hash0}
+
+
+## A dropped kept press (the stand-in's table: the felling blow's follow-through holds a beat, then the ready stance, no extra swing). Staged as `_hs_blow` stages a blow: a pack body 60 units from the seat, a light press
+## thrown at it, then the target let go as the blow lands (what a fall does). The ready stance must wait for the follow-through (the blow's record is alive) and come after it; the seat draws no second blow.
+func _tg_after_blow() -> Dictionary:
+	var was_s = DirInterrupt.data().get("target", {}).get("enabled", false)
+	DirInterrupt.data()["target"]["enabled"] = true
+	var S: SimState = _hz_start(7)
+	var P = S.fighters[0]
+	var af: AnimFighter = RenderAnim.fighter(S, P)
+	var staged: bool = false
+	while main.host.ticks < 600 and not staged:
+		main.frame(1.0 / 60.0)
+		var M = S.fighters[2]
+		if M.hd.phase == 2 and not M.out and main.host.ticks > 150:
+			M.hd.worth = 99.0
+			M.x = SimWrap.wrap(P.x + 60.0)
+			M.y = P.y
+			DirHorde._setTarget(S, P, 2, "point")
+			DirHorde._throw(S, P, 1)
+			staged = true
+	var land: int = int(P.hd.at)
+	var n0: int = af._hs_n
+	var held_early: float = 0.0
+	var ready_late: float = 0.0
+	var alive_ticks: int = 0
+	var let_go: bool = false
+	for k in range(110):
+		if not let_go and main.host.ticks >= land:
+			DirHorde._setTarget(S, P, -1, "fall", true)
+			let_go = true
+		main.frame(1.0 / 60.0)
+		if af._hs_ex != null:
+			alive_ticks += 1
+			if main.host.ticks > land + 8:   # (the weight left over from the seat's nobody before the press eases out over the first ticks)
+				held_early = maxf(held_early, af._rdy)
+		elif let_go:
+			ready_late = maxf(ready_late, af._rdy)
+	var out: Dictionary = {"held": held_early, "late": ready_late, "alive": alive_ticks, "blows": af._hs_n - n0}
+	DirInterrupt.data()["target"]["enabled"] = was_s
+	return out
+
+
+## Nobody targeted, one enemy 10 bh behind, the fighter facing the other way, and a press: a swing at the air (X) or a refused shot (RB with X). The sim turns the fighter to the nearest body on the press (Encounter moves the
+## mark on it), and the drawn face must follow: with nobody the drawing is the sim's own facing, not a kept one. The mark starts on a body 40 bh ahead (so the sim faces ahead and nothing is near on that side).
+func _tg_nobody_turn(shot: bool) -> Dictionary:
+	var was_s = DirInterrupt.data().get("target", {}).get("enabled", false)
+	DirInterrupt.data()["target"]["enabled"] = true
+	var S: SimState = _hz_start(7)
+	var P = S.fighters[0]
+	var af: AnimFighter = RenderAnim.fighter(S, P)
+	while main.host.ticks < 160:
+		main.frame(1.0 / 60.0)
+	DirHorde._setTarget(S, P, -1, "escape")
+	S.horde.mark[0] = 3
+	var bh: float = float(DirBands.BH)
+	var ahead: float = 1.0
+	var before: float = 0.0
+	for k in range(70):
+		S.fighters[3].x = SimWrap.wrap(P.x + ahead * 40.0 * bh)
+		S.fighters[4].x = SimWrap.wrap(P.x + ahead * 45.0 * bh)
+		S.fighters[2].x = SimWrap.wrap(P.x - ahead * 10.0 * bh)
+		for bi in [2, 3, 4]:
+			S.fighters[bi].y = P.y
+		if k == 20:
+			before = af.vface
+			if shot:
+				P.act.mode = 1
+			DirHorde.takes(S, P, "light")
+		main.frame(1.0 / 60.0)
+	var out: Dictionary = {"before": before, "after": af.vface, "want": -ahead, "sim": float(P.face)}
+	DirInterrupt.data()["target"]["enabled"] = was_s
+	return out
+
+
+func _test_target_body() -> void:
+	AnimData.load_every_wave()
+	var was_p: bool = RenderAnim.horde_poses
+	var was_c: bool = RenderAnim.debug_checks
+	RenderAnim.horde_poses = true
+	RenderAnim.debug_checks = true
+	var on: Dictionary = _tg_run(true, true, 520)
+	var ctl: Dictionary = _tg_run(false, true, 520)
+	var off_a: Dictionary = _tg_run(true, false, 520)
+	var off_b: Dictionary = _tg_run(false, false, 520)
+	RenderAnim.horde_poses = was_p
+	RenderAnim.debug_checks = was_c
+	var R: Array = on.rec
+	var C: Array = ctl.rec
+	var C0: Dictionary = AnimData.horde.target
+	var gt: int = int(C0.gaze_ticks)
+	_expect(str(on.hash) == str(ctl.hash), "target body: the sim is the same with the body cue on and off (render only: gameplay hash %s against %s)" % [str(on.hash).left(8), str(ctl.hash).left(8)])
+	# row 1: a change turns the head and chest to the new target within the data's 6 ticks, eased, with no jump; never rate-limited
+	var ix: Dictionary = {}
+	for r in R:
+		ix[int(r.tick)] = r
+	var lines: Array = []
+	var best: Array = [150, "the first change"]   # (the isolated changes, ticks 150, 190 and 240: the rows read the one whose turn is longest, whatever the bodies' heights are)
+	var best_tot: float = -1.0
+	for t_try in [150, 190, 240]:
+		var tt: float = absf(ix[int(t_try) + gt + 1].to.y - ix[int(t_try)].gaze.y)
+		if tt > best_tot:
+			best_tot = tt
+			best = [t_try, "at tick %d" % t_try]
+	for pair in [best]:
+		var t0: int = int(pair[0])   # the change is made before the frame of tick t0; the frame that follows (record t0 + 1) is the first to draw it
+		var a: Vector2 = ix[t0].gaze
+		var done: Dictionary = ix[t0 + gt + 1]
+		var tot: float = absf(done.to.y - a.y)
+		var step: float = 0.0
+		var moving: int = 0
+		var hs: float = 0.0
+		for t in range(t0, t0 + gt + 1):
+			var d: float = absf(ix[t + 1].gaze.y - ix[t].gaze.y)
+			step = maxf(step, d)
+			if d > 0.004:
+				moving += 1
+			hs = maxf(hs, float(ix[t].head.angle_to(ix[t + 1].head)))
+		_expect(tot > 0.25, "target body: the change %s turns the gaze %.2f rad (0.25 wanted)" % [pair[1], tot])
+		_expect(absf(done.gaze.y - done.to.y) <= 0.02 * maxf(tot, 0.1) + 0.003, "target body: the turn %s is done %d ticks after the frame that draws it (%.3f of %.3f rad left)" % [pair[1], gt, absf(done.gaze.y - done.to.y), tot])
+		_expect(moving >= 4 and step <= 0.45 * tot + 0.02, "target body: the turn %s is eased, in %d steps, the biggest %.3f of %.3f rad (no skipped frame)" % [pair[1], moving, step, tot])
+		_expect(hs <= 0.5 * tot + 0.02, "target body: the head bone moves at most %.3f rad a tick over a %.3f rad turn (%s)" % [hs, tot, pair[1]])
+		lines.append("%s %.2f rad in %d steps" % [pair[1], tot, moving])
+	# a change to a body at the same pitch still shows: tick 240 moves the target between two bodies the head sees at the same angle, and the nod (a dip and back) reads it
+	var nod_max: float = 0.0
+	for t in range(240, 240 + gt + 2):
+		nod_max = maxf(nod_max, float(ix[t].head.angle_to(ix[239].head)))
+	_expect(absf(ix[240].gaze.y - ix[240 + gt + 1].to.y) < 0.02 and nod_max >= 0.03, "target body: a change to a body at the same pitch still moves the head %.3f rad (the nod; 0.03 wanted)" % nod_max)
+	# a change inside the last turn starts its own from where the head is: ticks 290, 292, 294, 296 are four changes in seven ticks, every one a new turn (never limited), the last one done 6 ticks after it is drawn
+	var turns: int = int(ix[297].turns) - int(ix[289].turns)
+	_expect(turns == 4, "target body: four changes in seven ticks are four turns, none dropped (%d)" % turns)
+	_expect(absf(ix[296 + gt + 1].gaze.y - ix[296 + gt + 1].to.y) <= 0.02, "target body: the last of them reaches its target %d ticks after it is drawn (%.3f against %.3f)" % [gt, ix[296 + gt + 1].gaze.y, ix[296 + gt + 1].to.y])
+	# two changes in one tick (420: to 3 then to 2) turn once, to the last
+	_expect(int(ix[421].turns) - int(ix[419].turns) == 1 and int(ix[421].ti) == 2, "target body: two changes in one tick make one turn, to the last (%d turn, to slot %d)" % [int(ix[421].turns) - int(ix[419].turns), int(ix[421].ti)])
+	# row 2: the new target squares up, 12 ticks at most, once in 60, never over a wind-up or a blow
+	var starts: Dictionary = {}
+	var longest: int = 0
+	var bad_phase: int = 0
+	var gaps_ok: bool = true
+	var seen_sq: int = 0
+	var cut_phase: int = 0
+	for bi in range(3):
+		var run: int = 0
+		var last_start: int = -100000
+		for r in R:
+			var bb: Dictionary = r.b[bi]
+			if bb.sq:
+				run += 1
+				longest = maxi(longest, run)
+				if run == 1:
+					seen_sq += 1
+					if int(bb.ph) != 1 and int(bb.ph) != 2:
+						bad_phase += 1
+					if int(r.tick) - last_start < 60:
+						gaps_ok = false
+					last_start = int(r.tick)
+			else:
+				run = 0
+	_expect(seen_sq >= 3, "target body: %d squares up in the run (3 or more wanted)" % seen_sq)
+	_expect(longest <= int(C0.square.ticks) + 1, "target body: a square-up lasts at most %d ticks (longest %d, one more allowed for the tick the cue lands on)" % [int(C0.square.ticks), longest])
+	_expect(bad_phase == 0, "target body: no square-up begins on a body winding up, striking, reeling or down (%d did)" % bad_phase)
+	_expect(gaps_ok, "target body: a body squares up at most once in 60 ticks")
+	var worst_wind: float = 0.0
+	var wind_n: int = 0
+	var worst_sq: float = 0.0
+	var seq_bad: int = 0
+	var ph_age: Array = [0, 0, 0]   # ticks since each body's phase last changed (the first ticks of a wind-up still carry the springs of the pose before it)
+	var ph_last: Array = [-1, -1, -1]
+	for i in range(R.size()):
+		for bi in range(3):
+			ph_age[bi] = 0 if int(R[i].b[bi].ph) != int(ph_last[bi]) else int(ph_age[bi]) + 1
+			ph_last[bi] = int(R[i].b[bi].ph)
+			if int(R[i].b[bi].ph) == 3 and R[i].b[bi].seq != C[i].b[bi].seq:
+				seq_bad += 1
+			var bb: Dictionary = R[i].b[bi]
+			var cb: Dictionary = C[i].b[bi]
+			var d: float = maxf(bb.hand.distance_to(cb.hand), bb.hd.distance_to(cb.hd))
+			var same_face: bool = float(bb.vf) == float(cb.vf) and float(bb.turned) > 0.8 and float(cb.turned) > 0.8 and ph_age[bi] >= 8   # (a body turned to face the seat is drawn in the turn and its springs ring on after it: only the ticks both bodies face one way and last turned over 0.8 s ago are compared)
+			if int(bb.ph) >= 3 and int(bb.ph) <= 5 and same_face:
+				wind_n += 1
+				worst_wind = maxf(worst_wind, d)
+			if bb.sq:
+				worst_sq = maxf(worst_sq, d)
+	_expect(seq_bad == 0, "target body: every wind-up is the same sequence from the same start as without the cue (%d ticks of a wind-up differ; its pose %.1f units off the control at the worst over %d settled ticks, reported)" % [seq_bad, worst_wind, wind_n])
+	var over_wind: int = 0
+	for r in R:
+		for bb in r.b:
+			if bb.sq and int(bb.ph) >= 3:
+				over_wind += 1
+	_expect(over_wind <= 3 * seen_sq, "target body: a wind-up that begins in a square-up cuts it within 3 ticks (%d ticks of the pose over a wind-up, %d square-ups)" % [over_wind, seen_sq])
+	_expect(worst_sq >= 4.0, "target body: the square-up moves the body (a hand or the head %.1f units off the control; 4 wanted)" % worst_sq)
+	# row 3: nobody: the ready stance, the face kept, no turn by itself, the head level
+	var nb: Dictionary = ix[380]
+	_expect(int(nb.ti) == -1 and nb.gaze.length() <= 0.01 and float(nb.rdy) >= 0.6, "target body: with nobody targeted the head is level (%.3f) and the ready stance is in (%.2f of its weight; 0.6 wanted)" % [nb.gaze.length(), float(nb.rdy)])
+	var flips: int = int(ix[415].flips) - int(ix[345].flips)
+	var sim_flips: int = 0
+	for t in range(346, 416):
+		if float(ix[t].sface) != float(ix[t - 1].sface):
+			sim_flips += 1
+	_expect(float(ix[415].vface) == float(ix[415].sface) and flips <= sim_flips, "target body: with nobody targeted for 70 ticks the drawn face is the sim's and turns no oftener than it (%d drawn turns, the sim's face turned %d times)" % [flips, sim_flips])
+	var rdy_hand: float = 0.0
+	for t in range(360, 415):
+		rdy_hand = maxf(rdy_hand, ix[t].hand.distance_to(C[t - int(R[0].tick)].hand))
+	_expect(rdy_hand >= 2.0, "target body: the ready stance moves the hand (%.1f units off the control; 2 wanted)" % rdy_hand)
+	# the face: a target on the other side turns the body once
+	var seat_flips: int = int(R[R.size() - 1].flips) - int(R[0].flips)
+	var ctl_flips: int = int(C[C.size() - 1].flips) - int(C[0].flips)
+	var ab: Dictionary = _tg_after_blow()
+	_expect(int(ab.alive) >= 10 and float(ab.held) <= 0.05, "target body: after a target is let go as the blow lands the ready stance waits for the follow-through (%d ticks of it, ready weight %.2f meanwhile; 0.05 allowed)" % [int(ab.alive), float(ab.held)])
+	_expect(float(ab.late) >= 0.6 and int(ab.blows) == 1, "target body: then the ready stance comes in (%.2f of its weight; 0.6 wanted) with no second swing (%d blow drawn; 1 wanted)" % [float(ab.late), int(ab.blows)])
+	for shot in [false, true]:
+		var nt: Dictionary = _tg_nobody_turn(shot)
+		_expect(float(nt.before) != float(nt.want) and float(nt.after) == float(nt.want) and float(nt.sim) == float(nt.want), "target body: with nobody targeted and one enemy 10 bh behind, %s turns the drawn face to it (was %.0f, now %.0f, the sim has %.0f, behind is %.0f)" % ["a refused shot" if shot else "a swing at the air", float(nt.before), float(nt.after), float(nt.sim), float(nt.want)])
+	# the joints
+	var viol: int = 0
+	for r in R:
+		viol += int(r.viol)
+		for bb in r.b:
+			viol += int(bb.viol)
+	_expect(viol == 0, "target body: %d joints past a limit over %d ticks, the seat and three pack bodies (0 wanted)" % [viol, R.size()])
+	for id in ["hz.hold.ready", "hz.hold.square"]:
+		_expect(AnimData.pose_exists(id) and AnimJoints.violations(AnimData.pose(id).q, "").size() == 0, "target body: the hold %s is within the joint limits" % id)
+	# off: with the switch off, nothing is drawn differently
+	var off_worst: float = 0.0
+	for i in range(off_a.rec.size()):
+		var x: Dictionary = off_a.rec[i]
+		var y: Dictionary = off_b.rec[i]
+		off_worst = maxf(off_worst, maxf(x.hand.distance_to(y.hand), x.hd.distance_to(y.hd)))
+		for bi in range(3):
+			off_worst = maxf(off_worst, maxf(x.b[bi].hand.distance_to(y.b[bi].hand), x.b[bi].hd.distance_to(y.b[bi].hd)))
+	_expect(off_worst == 0.0 and str(off_a.hash) == str(off_b.hash), "target body: with the kept-target switch off the seat and the pack are drawn exactly as without the layer (worst %.4f units)" % off_worst)
+	print("target body: %s; squares up %d (longest %d ticks); ready %.2f; flips %d against %d; worst square-up %.1f units" % [" | ".join(lines), seen_sq, longest, float(nb.rdy), seat_flips, ctl_flips, worst_sq])
+
+
 func _test_horde_poses() -> void:
 	AnimData.load_every_wave()
 	var was_on: bool = RenderAnim.horde_poses
@@ -6151,7 +6421,7 @@ func _test_horde_poses() -> void:
 	var npose: int = 0
 	var over: Array = []
 	for id in AnimData.poses:
-		if String(id).begins_with("hz."):
+		if String(id).begins_with("hz.") and not String(id).begins_with("hz.hold."):   # (the two holds of the target body cue are read by their own row)
 			npose += 1
 			var viol: int = AnimJoints.violations(AnimData.pose(String(id)).q, "").size()
 			if viol > 0 or not used.has(String(id)):
@@ -9504,6 +9774,7 @@ func _run() -> void:
 	_test_horde_poses()
 	_test_horde_strikes()
 	_test_horde_arrive()
+	_test_target_body()
 	_test_lead_in()
 	_test_follow_through()
 	_test_solve_carry()
