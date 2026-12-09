@@ -15,7 +15,7 @@ You should know who you will hit by **looking at your fighter**, the way you kno
 **The body cue (Animation, Combat).** Always plays, on every change, and is never rate-limited.
 - Your fighter's head and chest turn to the new target within about 6 ticks: quick and eased, with no flip that skips frames.
 - The new target squares up to you: one short pose of its own, 12 ticks at most. It never interrupts that enemy's wind-up, and one enemy squares up at most once in 60 ticks.
-- With nobody, your fighter drops to a ready stance and keeps facing where it faced. It never turns by itself.
+- With nobody, your fighter drops to a ready stance and keeps facing where it faced. It never turns by itself, except the turn your own press makes: a swing at the air or a refused shot turns it to the nearest enemy, and the picture always shows the facing the game uses (2026-12-09).
 
 **The change knock (Audio).** One sound for every player and every fighter.
 - Low, short and round, like a knuckle on a heavy door. Its weight sits under about 500 Hz. Under 120 ms, with no ring.
@@ -23,7 +23,7 @@ You should know who you will hit by **looking at your fighter**, the way you kno
 - It comes from the new target's side, panned at most about 60%, so it is never in one ear only.
 - Caption: `[new target]`.
 
-**The change tap (Controls).** One pulse on the low motor, under 60 ms, about **a third of a light blow's rumble**. Only the pad of the player whose target changed. Keyboard players have none, which is why the body cue and the knock must each work alone.
+**The change tap (Controls).** One pulse on the low motor only, under 60 ms: **clearly felt, and never stronger than a light blow's rumble**. It never takes a hit's rumble away; where the two fall together, the hit plays. This replaces my first measure, "a third of a light blow", here and in the table below: a light blow is already near the weakest a pad can play, so a third of it can't be felt (2026-12-09). Only the pad of the player whose target changed. Keyboard players have none, which is why the body cue and the knock must each work alone.
 
 ## 3. Each cause
 
