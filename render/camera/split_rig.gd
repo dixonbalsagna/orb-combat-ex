@@ -481,15 +481,52 @@ func _in_reach(S: SimState, k: int) -> bool:
 var _tgf_tick: int = -1
 var _tgf_sid: int = 0   # the match state the cache was made for (a new match starts again at tick 0)
 var _tgf: Array = [[-1, -1], [-1, -1]]   # per seat: [its target, its would-be pick], -1 for none
+var _tgf_pc: Array = [-1, -1]   # per seat: the would-be pick the sim says now, waiting out TARGET_PICK_DWELL before the picture holds it ...
+var _tgf_pn: Array = [0, 0]     # ... and for how many ticks it has been that
+var _tgf_hw: Array = [0.0, 0.0, 0.0, 0.0, 0.0]   # each body's held weight: toward 1 at TARGET_RATE while a seat holds it, toward 0 at MANY_RATE once none does (the keep pulls by it, in and out)
 
 
 func _tgf_refresh(S: SimState) -> void:
 	if S.tick == _tgf_tick and S.get_instance_id() == _tgf_sid:
 		return
+	var same: bool = S.get_instance_id() == _tgf_sid
 	_tgf_tick = S.tick
 	_tgf_sid = S.get_instance_id()
+	if not same:
+		_tgf_hw.fill(0.0)
+		_tgf = [[-1, -1], [-1, -1]]
+		_tgf_pc = [-1, -1]
+		_tgf_pn = [0, 0]
+	elif float(S.dirS.stop) > 0.0:
+		return   # a hit's freeze: the picture never moves to a new body while it lasts (the feel page); the held set and its weights wait
 	for s in range(2):
-		_tgf[s] = [_tgf_body(S, s, true), _tgf_body(S, s, false)]
+		var p: int = _tgf_body(S, s, false)
+		var held_p: int = int(_tgf[s][1])
+		if p < 0 and _tgf_blow(S, s):
+			held_p = -1   # a blow in hand: the target only, at once
+			_tgf_pn[s] = 0
+		elif p == held_p:
+			_tgf_pn[s] = 0
+		elif p == int(_tgf_pc[s]):
+			_tgf_pn[s] = int(_tgf_pn[s]) + 1
+			if int(_tgf_pn[s]) >= CamParams.TARGET_PICK_DWELL:
+				held_p = p
+				_tgf_pn[s] = 0
+		else:
+			_tgf_pc[s] = p
+			_tgf_pn[s] = 1
+		_tgf[s] = [_tgf_body(S, s, true), held_p]
+	for k in range(_tgf_hw.size()):
+		var held: bool = k == int(_tgf[0][0]) or k == int(_tgf[0][1]) or k == int(_tgf[1][0]) or k == int(_tgf[1][1])
+		_tgf_hw[k] = move_toward(float(_tgf_hw[k]), 1.0 if held else 0.0, CamParams.TARGET_RATE if held else CamParams.MANY_RATE)
+
+
+## Whether seat s has a blow in hand (hd.at set: a face press now is a kept press, which never re-picks).
+func _tgf_blow(S: SimState, s: int) -> bool:
+	if s < 0 or s >= SimHorde.seats or s >= S.fighters.size():
+		return false
+	var A = S.fighters[s]
+	return A.hd != null and A.hd.at != 0
 
 
 ## Seat s's target (`kept`) or would-be pick, if it is a body in the fight; -1 otherwise (none, the switch off, the seat away, the body away or down).
@@ -503,8 +540,8 @@ func _tgf_body(S: SimState, s: int, kept: bool) -> int:
 	if kept:
 		if DirHorde.hasTarget(A):
 			k = int(S.horde.mark[s])
-	else:
-		k = DirHorde.wouldPick(S, A)
+	elif not _tgf_blow(S, s):
+		k = DirHorde.wouldPick(S, A)   # (with a blow in hand, hd.at set, a face press is a kept press that never re-picks: the target only)
 	if k < SimHorde.seats or k >= _F.size() or bool(_F_out[k]):
 		return -1
 	var f = _F[k]
@@ -532,30 +569,35 @@ func _target_w(S: SimState, s: int, k: int) -> float:
 
 
 ## w11-target-frame: the one view's last say on its focus. The leans that come after the framing set (the landscape shot, the swing, the
-## anticipation, the lead) keep the two principals inside 0.42 of the width; the bodies the seats hold (_tgf) are kept inside too, by the least move of
-## the focus that has them all inside, or with the span wider than that, centred on it (the two meet where it just fits, so the move has no
-## step). The move is scaled by the target's weight, so it comes in as the weight does. It moves the target the camera eases to, never the
-## camera.
+## anticipation, the lead) keep the two principals inside 0.42 of the width; the bodies the seats hold are kept inside too, each pulling the
+## kept span out past the seats by its own weight (its held weight, _tgf_hw, eased in and out, and never more than its framing weight), by
+## the least move of the focus that has the span inside, or with the span wider than that, centred on it (the two meet where it just fits,
+## so the move has no step). A new far pick at a tenth of its weight pulls a tenth of the way; a released one lets go as its weight falls.
+## It moves the target the camera eases to, never the camera.
 func _target_keep(S: SimState, mx: float, z: float) -> float:
-	var hf: float = 0.42 * vw / maxf(z, 0.001)
-	var d_hi: float = maxf(SimWrap.sdx(mx, _F[0].x), SimWrap.sdx(mx, _F[1].x))
-	var d_lo: float = minf(SimWrap.sdx(mx, _F[0].x), SimWrap.sdx(mx, _F[1].x))
-	var w: float = 0.0
 	_tgf_refresh(S)
-	for s in range(2):
-		for k in _tgf[s]:
-			if k < 0 or k >= _many_w.size() or float(_many_w[k]) <= 0.0:
-				continue
-			var dk: float = SimWrap.sdx(mx, _F[k].x)
-			d_hi = maxf(d_hi, dk)
-			d_lo = minf(d_lo, dk)
-			w = maxf(w, float(_many_w[k]))
-	if w <= 0.0:
+	var hf: float = 0.42 * vw / maxf(z, 0.001)
+	var s_hi: float = maxf(SimWrap.sdx(mx, _F[0].x), SimWrap.sdx(mx, _F[1].x))
+	var s_lo: float = minf(SimWrap.sdx(mx, _F[0].x), SimWrap.sdx(mx, _F[1].x))
+	var d_hi: float = s_hi
+	var d_lo: float = s_lo
+	var any: bool = false
+	for k in range(SimHorde.seats, mini(_F.size(), _tgf_hw.size())):
+		if k >= _many_w.size() or bool(_F_out[k]):
+			continue
+		var w: float = minf(float(_tgf_hw[k]), float(_many_w[k]))
+		if w <= 0.0:
+			continue
+		var dk: float = SimWrap.sdx(mx, _F[k].x)
+		d_hi = maxf(d_hi, s_hi + maxf(0.0, dk - s_hi) * w)
+		d_lo = minf(d_lo, s_lo + minf(0.0, dk - s_lo) * w)
+		any = true
+	if not any:
 		return mx
 	var lo: float = d_hi - hf
 	var hi: float = d_lo + hf
 	var sh: float = clampf(0.0, lo, hi) if lo <= hi else 0.5 * (lo + hi)
-	return SimWrap.wrap(mx + sh * smoothstep(0.0, 1.0, w))
+	return SimWrap.wrap(mx + sh)
 
 
 ## The most any seat holds body k at (the one view frames every seat).

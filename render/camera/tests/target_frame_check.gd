@@ -5,8 +5,9 @@ extends SceneTree
 ## stepped after each tick on that tick's events. Each row runs with the switch (rig.target_frame) on and, as the control, off.
 ##   godot --headless --path . --script res://render/camera/tests/target_frame_check.gd [-- --trace]
 ## Rows:
-##   S9      (also with the stick pushed 20 ticks before the press: then the body is in your picture before the press, as the would-be pick,
-##           and the last 10 ticks to the landing; between, it can sit at the panes' divider while the pane widens at its eased rate)
+##   S9      (also with the stick pushed 30 ticks, half a second, before the press: then the body is in your picture before the press, as the would-be pick,
+##           in your pane's framing set at full weight before the press, and in your picture the last 10 ticks to the landing; before that it can
+##           sit at the panes' divider while the pane widens at its eased rate)
 ##           two players, apart enough that the panes split (your partner 30 bh off). A body set on your partner (its mark) stands 15 bh from you,
 ##           inside the press's reach; a body on you 3 bh behind is your target (past trading distance). You push the stick at the body on your
 ##           partner and press X: the press picks it (`point`) and lunges. On: it is in your picture from at most HOLD_BY ticks after the change
@@ -16,6 +17,12 @@ extends SceneTree
 ##   change  the target changes from a body 6 bh on one side to one 14 bh on the other: no cut, no pane step over STEP of the width a tick
 ##           or jolt over JOLT, and the new target in the picture within HOLD_BY ticks.
 ##   far     a target 24 bh off (past TARGET_FULL_BH): no cut, and the frame leans toward it (the focus nearer it than with the switch off).
+##   blow    (cut 2) mid-lunge at a far target, the stick pushed at another far body: that body's held weight stays 0 while the blow is in hand
+##           (a mid-blow face press is a kept press that never re-picks, so the picture holds the target only).
+##   keep    (cut 2) one view, one player: the target 3 bh one side, the stick held at a body 15 bh the other side for 30 ticks, then let go:
+##           within the step and jolt limits, and the focus never goes out and back while the stick is held.
+##   rock    (cut 2) the stick rocked between two bodies 15 bh off on opposite sides every 8 ticks for 2 s: the focus's travel stays under ROCK.
+##   freeze  (cut 2) the target changes during a hit's freeze (S.dirS.stop): the picture holds the old set until the freeze ends.
 ## Every row: no cut on any tick, and each pane's step a tick within STEP (chase_rush_check's limits for a rush: 0.30, jolt 0.10).
 ## The last line is "target_frame_check: N checks passed" or the count failed.
 
@@ -24,6 +31,7 @@ const VH: float = 720.0
 const BHU: float = 75.0
 const SETTLE: int = 200       # ticks the staged scene runs before the row's action (past SPLIT_LOOK_FROM's 3 s: the opening keeps the pair centred and opens no split)
 const HOLD_BY: int = 40       # the target in the picture within this many ticks of a change (TARGET_RATE's 10, then the zoom and the focus easing out to it)
+const ROCK: float = 0.5       # the rock row: the most the focus may travel in 2 s, in widths (a sway would be several)
 const STEP: float = 0.30
 const JOLT: float = 0.10
 const PLAYS: Dictionary = {"horde": true, "v2": [true, true], "assists": [[], []]}
@@ -163,7 +171,7 @@ func _in(fr: SplitFrame, f, p: int) -> bool:
 ## A run: `ticks` ticks, seat 0's intent from `pad` (tick -> SimIntent or null), the bodies held still unless `live`. Per tick: whether body
 ## `watch` is in seat 0's picture, the cut flag, each pane's step (of the width) and jolt, pane 0's focus x, and the tick's events.
 func _run(S: SimState, rig: SplitRig, ticks: int, pad: Callable, watch: int, live: bool) -> Dictionary:
-	var r: Dictionary = {"seen": [], "cut": 0, "step": 0.0, "jolt": 0.0, "fx": [], "ev": []}
+	var r: Dictionary = {"seen": [], "cut": 0, "step": 0.0, "jolt": 0.0, "fx": [], "ev": [], "pw": []}
 	var prev: SplitFrame = rig.current().duplicate()
 	var last_d: Array = [0.0, 0.0]
 	for t in range(ticks):
@@ -179,6 +187,7 @@ func _run(S: SimState, rig: SplitRig, ticks: int, pad: Callable, watch: int, liv
 		var fr: SplitFrame = rig.current()
 		r.seen.append(_in(fr, S.fighters[watch], 0))
 		r.fx.append(float(fr.cam_x[0]))
+		r.pw.append(float(rig._many_pw[0][watch]) if fr.shows(1) else float(rig._many_w[watch]))
 		r.ev.append(ev)
 		if fr.cut:
 			r.cut += 1
@@ -192,7 +201,7 @@ func _run(S: SimState, rig: SplitRig, ticks: int, pad: Callable, watch: int, liv
 					r.jolt = maxf(r.jolt, absf(d - float(last_d[p])))
 				last_d[p] = d
 		if trace:
-			print("  t%d %s sep %.2f cam %.0f z %.3f seen %s pw0 %s" % [t, fr.mode, fr.sep, fr.cam_x[0], fr.cam_z[0], r.seen[-1], str(rig._many_pw[0])])
+			print("  t%d %s sep %.2f cam %.0f z %.3f seen %s pw0 %s tgf %s pc %s pn %s hw %s" % [t, fr.mode, fr.sep, fr.cam_x[0], fr.cam_z[0], r.seen[-1], str(rig._many_pw[0]), str(rig._tgf), str(rig._tgf_pc), str(rig._tgf_pn), str(rig._tgf_hw)])
 		prev = fr.duplicate()
 	return r
 
@@ -246,12 +255,17 @@ func _s9(lead: int = 0) -> void:
 					land = t
 		var first: int = _first(r.seen, maxi(change, 0), land if land >= 0 else r.seen.size())
 		var before: int = _first(r.seen, 0, maxi(change, 0) + 1)   # first seen from the stick's push (the would-be pick), up to the press
+		var held_at: int = -1   # the first tick your pane (or the one view) holds it at full weight
+		for t in range(r.pw.size()):
+			if float(r.pw[t]) >= 0.999:
+				held_at = t
+				break
 		var held: bool = first >= 0 and _all(r.seen, first, land if land >= 0 else r.seen.size())
 		var out_n: int = 0
 		for t in range(maxi(change, 0), land if land >= 0 else r.seen.size()):
 			if not r.seen[t]:
 				out_n += 1
-		res.append({"seen": r.seen, "before": before, "split": split0, "change": change, "via": via, "land": land, "first": first, "held": held, "out": out_n, "cut": r.cut, "step": r.step, "jolt": r.jolt, "tgt": int(S.horde.mark[0])})
+		res.append({"held_at": held_at, "seen": r.seen, "before": before, "split": split0, "change": change, "via": via, "land": land, "first": first, "held": held, "out": out_n, "cut": r.cut, "step": r.step, "jolt": r.jolt, "tgt": int(S.horde.mark[0])})
 		SimCore.dispose(S)
 	_tOn(false)
 	var a: Dictionary = res[0]
@@ -262,7 +276,7 @@ func _s9(lead: int = 0) -> void:
 		ok(a.first >= 0 and a.first - a.change <= HOLD_BY and a.held, "%s: your target is in your picture %d ticks after the change and every tick to the blow landing (%d ticks out of it in all)" % [tag, a.first - a.change, a.out])
 		ok(b.out > a.out, "%s, the control: off, the target is out of your picture %d ticks between the change and the landing (on %d)" % [tag, b.out, a.out])
 	else:
-		ok(a.before >= 0 and a.before < a.change and a.out < b.out and _all(a.seen, a.land - 10, a.land), "%s: the body the stick points at is in your picture %d ticks after the push, before the press (at %d), and the last 10 ticks to the landing; out %d ticks from the press to the landing, where it sits at the panes' divider while the pane widens at its eased rate (off: %d)" % [tag, a.before, a.change, a.out, b.out])
+		ok(a.held_at >= 0 and a.held_at < a.change and a.out < b.out and _all(a.seen, a.land - 10, a.land), "%s: your pane holds the body the stick points at from tick %d (the pick held after its %d-tick dwell), before the press (at %d), and it is in your picture the last 10 ticks to the landing; out %d ticks from the press to the landing (first drawn there at %d; it sits at the panes' divider while the pane widens at its eased rate), against %d with the switch off" % [tag, a.held_at, CamParams.TARGET_PICK_DWELL, a.change, a.out, a.before, b.out])
 		ok(b.before < 0 or b.before >= b.change, "%s, the control: off, it isn't in your picture before the press (first %d)" % [tag, b.before])
 	ok(a.cut == 0 and a.step <= STEP and a.jolt <= JOLT, "%s: eased: %d cuts, largest step %.3f of the width, jolt %.3f" % [tag, a.cut, a.step, a.jolt])
 
@@ -342,14 +356,181 @@ func _far() -> void:
 	ok(a.lean > b.lean + 50.0, "far: the frame leans toward it: the focus %.0f units its way, against %.0f with the switch off" % [a.lean, b.lean])
 
 
+## One player still and held in place while seat 0's intent comes from `pad` (the stick moves nothing): the bodies still. Per tick: the focus
+## offset from the seat (of the width, signed), steps and jolts as _run's, the rig's held weights, and whether seat 0 has a blow in hand.
+func _held_run(S: SimState, rig: SplitRig, ticks: int, pad: Callable) -> Dictionary:
+	var r: Dictionary = {"off": [], "cut": 0, "step": 0.0, "jolt": 0.0, "hw": [], "blow": [], "travel": 0.0}
+	var A = S.fighters[0]
+	var x0: float = A.x
+	var y0: float = A.y
+	var prev: SplitFrame = rig.current().duplicate()
+	var last_d: float = 0.0
+	for t in range(ticks):
+		_still(S)
+		SimCore.step(S, [pad.call(t), null, null, null, null])
+		A.x = x0
+		A.y = y0
+		A.vx = 0.0
+		A.vy = 0.0
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, VW, VH, ev)
+		var fr: SplitFrame = rig.current()
+		r.off.append(SimWrap.sdx(x0, float(fr.cam_x[0])) / BHU)   # (in body heights: a width share would fall as the zoom widens)
+		r.hw.append(rig._tgf_hw.duplicate())
+		r.blow.append(A.hd.at != 0)
+		if fr.cut:
+			r.cut += 1
+		else:
+			var d: float = absf(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0]))) * float(fr.cam_z[0]) / VW
+			r.step = maxf(r.step, d)
+			r.travel += d
+			if t > 0:
+				r.jolt = maxf(r.jolt, absf(d - last_d))
+			last_d = d
+		prev = fr.duplicate()
+	return r
+
+
+func _blow() -> void:
+	_tOn(true)
+	var S := _stage([[12.0, 0.0, 1], [-14.0, 0.0, 1]], false)
+	S.horde.mark[2] = 0
+	S.horde.mark[3] = 0
+	_aim(S, 0, 2)
+	var rig := _rig(S, true)
+	_run(S, rig, SETTLE, _idle, 2, false)
+	var hw0: float = float(rig._tgf_hw[3])
+	var pad := func(t: int) -> SimIntent:
+		var i := SimIntent.new()
+		i.light = t == 0
+		i.mx = -1.0 if t >= 2 else 0.0   # the press with no stick (the kept target), then the stick pushed back at the other far body
+		return i
+	var r: Dictionary = _run(S, rig, 40, pad, 2, true)
+	var blow_n: int = 0
+	var w_max: float = 0.0
+	SimCore.dispose(S)
+	# (the seat lunges, so _run, which lets it move; the held weights were read from the rig after the run's ticks below)
+	_tOn(true)
+	S = _stage([[12.0, 0.0, 1], [-14.0, 0.0, 1]], false)
+	S.horde.mark[2] = 0
+	S.horde.mark[3] = 0
+	_aim(S, 0, 2)
+	rig = _rig(S, true)
+	_run(S, rig, SETTLE, _idle, 2, false)
+	var A = S.fighters[0]
+	for t in range(40):
+		for k in range(S.fighters.size()):
+			if k >= SimHorde.seats and not S.fighters[k].out:
+				S.fighters[k].hd.phase = 5
+				S.fighters[k].hd.t = S.tick + 100000
+		A.hp = A.maxhp
+		SimCore.step(S, [pad.call(t), null, null, null, null])
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, VW, VH, ev)
+		if A.hd.at != 0:
+			blow_n += 1
+			w_max = maxf(w_max, float(rig._tgf_hw[3]))
+	SimCore.dispose(S)
+	_tOn(false)
+	ok(blow_n >= 5 and w_max == 0.0 and hw0 == 0.0, "blow: mid-lunge at the target 12 bh off, the stick pushed back at a body 14 bh the other way: its held weight stays 0 on all %d ticks the blow is in hand (most %.3f)" % [blow_n, w_max])
+	ok(r.cut == 0 and r.step <= STEP and r.jolt <= JOLT, "blow: eased: %d cuts, step %.3f, jolt %.3f" % [r.cut, r.step, r.jolt])
+
+
+func _keep() -> void:
+	_tOn(true)
+	var S := _stage([[-3.0, 0.0, 1], [15.0, 0.0, 1]], false)
+	S.horde.mark[2] = 0
+	S.horde.mark[3] = 0
+	_aim(S, 0, 2)
+	var rig := _rig(S, true)
+	_run(S, rig, SETTLE, _idle, 2, false)
+	var pad := func(t: int) -> SimIntent:
+		var i := SimIntent.new()
+		i.mx = 1.0 if t < 30 else 0.0
+		return i
+	var r: Dictionary = _held_run(S, rig, 120, pad)
+	SimCore.dispose(S)
+	_tOn(false)
+	var peak: float = -INF
+	var back: float = 0.0
+	for t in range(30):
+		peak = maxf(peak, float(r.off[t]))
+		back = maxf(back, peak - float(r.off[t]))
+	var picked: bool = float(r.hw[29][3]) > 0.5
+	ok(picked and r.cut == 0 and r.step <= STEP and r.jolt <= JOLT, "keep: the stick held 30 ticks at a body 15 bh off (held weight %.2f at 30), then let go: %d cuts, step %.4f, jolt %.4f" % [float(r.hw[29][3]), r.cut, r.step, r.jolt])
+	ok(back <= 0.1, "keep: while the stick is held the focus only goes its way: out to %.2f bh from the seat, never back more than %.3f bh" % [peak, back])
+	print("      keep: the focus at let-go %.2f bh, 30 ticks later %.2f, 90 ticks later %.2f (the held weight then %.2f, %.2f)" % [float(r.off[29]), float(r.off[59]), float(r.off[119]), float(r.hw[59][3]), float(r.hw[119][3])])
+
+
+func _rock() -> void:
+	var res: Array = []
+	for on in [true, false]:
+		_tOn(true)
+		var S := _stage([[-15.0, 0.0, 1], [15.0, 0.0, 1]], false)
+		S.horde.mark[2] = 0
+		S.horde.mark[3] = 0
+		S.horde.mark[0] = 2
+		_aim(S, 0, -1)
+		var rig := _rig(S, on)
+		_run(S, rig, SETTLE, _idle, 2, false)
+		var pad := func(t: int) -> SimIntent:
+			var i := SimIntent.new()
+			i.mx = 1.0 if (t / 8) % 2 == 0 else -1.0
+			return i
+		res.append(_held_run(S, rig, 120, pad))
+		SimCore.dispose(S)
+	_tOn(false)
+	var a: Dictionary = res[0]
+	ok(a.cut == 0 and a.travel <= ROCK and a.step <= STEP and a.jolt <= JOLT, "rock: the stick rocked between bodies 15 bh off either side every 8 ticks for 2 s: the focus travels %.3f widths (off %.3f), step %.4f, jolt %.4f, %d cuts" % [a.travel, res[1].travel, a.step, a.jolt, a.cut])
+
+
+func _freeze() -> void:
+	_tOn(true)
+	var S := _stage([[5.0, 0.0, 1], [-12.0, 0.0, 1]], false)
+	S.horde.mark[2] = 0
+	S.horde.mark[3] = 0
+	_aim(S, 0, 2)
+	var rig := _rig(S, true)
+	_run(S, rig, SETTLE, _idle, 2, false)
+	S.dirS.stop = 0.25
+	_aim(S, 0, 3)   # the target changes as the freeze starts
+	var frozen_n: int = 0
+	var w_frozen: float = 0.0
+	var held_old: bool = true
+	var after: float = 0.0
+	for t in range(60):
+		var was_frozen: bool = float(S.dirS.stop) > 0.0
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, VW, VH, ev)
+		if was_frozen and float(S.dirS.stop) > 0.0:
+			frozen_n += 1
+			w_frozen = maxf(w_frozen, float(rig._tgf_hw[3]))
+			held_old = held_old and int(rig._tgf[0][0]) == 2
+		after = float(rig._tgf_hw[3])
+	SimCore.dispose(S)
+	_tOn(false)
+	ok(frozen_n >= 5 and w_frozen == 0.0 and held_old and after > 0.5, "freeze: the target changes as a hit's freeze starts: for its %d frozen ticks the picture holds the old target (the new one's held weight %.3f), then takes the new one (%.2f after)" % [frozen_n, w_frozen, after])
+
+
 func _init() -> void:
 	trace = OS.get_cmdline_user_args().has("--trace")
 	_s9()
-	_s9(20)
+	_s9(30)
 	_near()
 	_split()
 	_change()
 	_far()
+	_blow()
+	_keep()
+	_rock()
+	_freeze()
 	if fails == 0:
 		print("target_frame_check: %d checks passed" % checks)
 	else:
