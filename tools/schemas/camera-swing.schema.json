@@ -16,6 +16,7 @@
       "additionalProperties": false,
       "properties": {
         "reducedPanCap": { "type": "boolean" },
+        "hordeTargetFrame": { "type": "boolean" },
         "swingView": { "type": "boolean" },
         "peakLaunch": { "type": "boolean" },
         "launchDirector": { "type": "boolean" },
