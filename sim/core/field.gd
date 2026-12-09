@@ -523,7 +523,12 @@ static func nativeDepth(S: SimState, i: int, low: float) -> float:
 	if WorldFill.floodOn() and S.storeN > 0:   # B1: a hole the fight dug is not the sea however deep it is: the sea is the field's ground, and the hole's own water is the flood's (WorldFill.floodDepth, read in recordWater above)
 		pointAt(S, float(i) * SimConst.COL)
 		g -= WorldStore.heightDelta(S, ox, oy, oz)
-	var sea: float = WorldWater.SEA_LEVEL - g if g < WorldWater.SHORE_WET else 0.0
+	var wetLine: float = WorldWater.SHORE_WET   # ground the fight dug under sea level is wet from the first unit, as the water sheet draws it; ground that lay there already keeps the shore line
+	if g < WorldWater.SEA_LEVEL and g >= WorldWater.SHORE_WET and S.storeN > 0:
+		pointAt(S, float(i) * SimConst.COL)
+		if WorldStore.heightDelta(S, ox, oy, oz) < 0.0:
+			wetLine = WorldWater.SEA_LEVEL
+	var sea: float = WorldWater.SEA_LEVEL - g if g < wetLine else 0.0
 	return maxf(sea, w - low if w > 0.0 else 0.0)
 
 
