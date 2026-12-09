@@ -14749,10 +14749,6 @@ func _horde_caption_rules() -> void:
 	UiData.set_feature("minimal_hud", minimal_before)
 
 
-## The target-change knock's class: UI's caption rule is in place before Audio's sound is (the target spec, step 2). Until Audio's data names it, the stale-rule check lets it stand; drop it from this list once horde_cues.json has it.
-const TARGET_CAPTION_WAITS := ["horde.target"]
-
-
 ## The target spec's step 2 (docs/ui/horde-ui.md, "A shot with nobody"): a shot pressed with nobody to shoot at is refused by the sim (`press_refused`, source `horde_none`) and says "No target" in the refusal words' place; the change of target has a caption, "New target", that only Audio's knock brings (the class `horde.target`), and only with Captions on. The sim's own `horde_target` cue draws nothing: nothing over a fighter, no text of its own mid-fight.
 func _horde_target_words_rules() -> void:
 	var refusal_before: bool = UiData.feature("refusal_words")   # put back what the run had: earlier rules leave it on or off
@@ -14850,7 +14846,7 @@ func _sound_captions_rules() -> void:
 	for r in D["rules"]:
 		for k in ["cls", "sound"]:
 			var want: String = str(r.get(k, ""))
-			if want != "" and not TARGET_CAPTION_WAITS.has(want) and not audio_text.contains("\"" + want + "\""):
+			if want != "" and not audio_text.contains("\"" + want + "\""):
 				stale.append("%s %s" % [k, want])
 	_ok(stale.is_empty(), "captions: every rule names a class and a sound Audio still has (%s)" % ", ".join(stale))
 	# Which rule a cue gets.

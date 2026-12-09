@@ -32,7 +32,7 @@ Charging, firing, winding up, bolts, voices and a ready form also say **(off scr
 
 **No line:** light and medium hits (too many to read, and seen), rushes (constant in a fight, and seen), loops (their start is enough or the plate says it, as with IN THE BEAM), menu sounds, ambience, footsteps and surfaces, window and wall breaks, and the struggle's own lock sound (the moment's line says it). The horde's wave, rest, end, a join and the pack's arrivals, wind-ups and falls have no line either: the banner, the result card and the plates show them, or there are too many (`docs/ui/horde-ui.md`).
 
-Which sound gets which word is data: `ui/data/sound_captions.json`, matched on Audio's voice class and sound. A sound Audio adds has no line until it is added there. The change knock's rule (`horde.target`) is the one exception in the other direction: it is in the data before Audio's sound is, and `hud_check` lets it stand until Audio's data names the class (the list `TARGET_CAPTION_WAITS`, dropped then). `hud_check` fails if a rule names a class or sound Audio no longer has, or a grunt caption has no word.
+Which sound gets which word is data: `ui/data/sound_captions.json`, matched on Audio's voice class and sound. A sound Audio adds has no line until it is added there. `hud_check` fails if a rule names a class or sound Audio no longer has, or a grunt caption has no word.
 
 ## When lines are short of room
 
