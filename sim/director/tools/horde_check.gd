@@ -8,6 +8,10 @@ extends SceneTree
 ## T10: the stick's beam is refused with one cue on its tick.
 ## T11: late in a run (the clock moved on), X still lands on its tick.
 ## T12: a seat coming back is never inside the ground.
+## T13 to T15, the kept target (the target spec's step 1; interrupts.json target, off on main): T13 each surprise case S1 to S8 and S13 on a staged
+## scene, the switch on (the fix) against off (the control: today's surprise), and the rule's other rows; T14 seeded runs: 0 target changes from
+## any cause besides pointing, a fall, the leash or escape, every change said (the switch off is the control), and the mash re-read; T15 the
+## switch off writes no target state, and the target's integers sit past every other block.
 
 var fails: int = 0
 var checks: int = 0
@@ -1019,6 +1023,807 @@ func _t12() -> void:
 	SimCore.dispose(S)
 
 
+# ---- T13 to T15: the kept target -----------------------------------------------------------------------------------------------------
+
+## The switch, for this process only (interrupts.json target.enabled).
+func _tOn(on: bool) -> void:
+	DirInterrupt.data().target.enabled = on
+
+
+const BHU: float = 75.0   # a body height (DirBands.BH)
+
+
+## The staged scene: one player (seat 0) free and still, high over the ground, facing `face`; the pack bodies as [dx, dy, kind] in body heights
+## from it (kind 1 fodder, 2 bruiser), each still (reeling, no blow of its own); the other places away with none to come; every lane shut.
+func _stage(bodies: Array, face: float = 1.0) -> SimState:
+	var su: Dictionary = PLAYS.duplicate(true)
+	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 21, {"p1": false, "p2": true}, su)
+	for _t in range(40):
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+	var R = S.horde
+	R.rest = 0
+	R.wave = maxi(R.wave, 1)
+	R.mix = PackedInt32Array([0, 0, 0])
+	R.up = 99
+	var A = S.fighters[0]
+	var x0: float = A.x
+	var top: float = -INF
+	for j in range(-24, 25):
+		top = maxf(top, WorldTerrain.groundY(S, SimWrap.wrap(x0 + float(j) * 100.0)))
+	var y0: float = top + 12.0 * BHU
+	A.x = x0
+	A.y = y0
+	A.face = face
+	for n in range(3):
+		var k: int = SimHorde.seats + n
+		var f = S.fighters[k]
+		if n < bodies.size():
+			var b: Array = bodies[n]
+			var kind: int = int(b[2])
+			SimHorde.fresh(S, k, String(SimHorde.packCfg(kind).fighter), SimWrap.wrap(x0 + float(b[0]) * BHU), y0 + float(b[1]) * BHU)
+			f.out = false
+			SimHorde.clearBody(f.hd)
+			f.hd.kind = kind
+			f.hd.worth = float(SimHorde.packCfg(kind).worth)
+			S.horde.mark[k] = 0
+		elif not f.out:
+			DirHorde._away(S, k, "check")
+	for i in range(R.lane.size()):
+		R.lane[i] = S.tick + 100000
+	_still(S)
+	S.out.fx.clear()
+	S.out.feed.clear()
+	return S
+
+
+## Every body still: the places reeling with no end, the seat free with nothing in hand, full body and energy.
+func _still(S: SimState) -> void:
+	for k in range(S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out:
+			continue
+		f.vx = 0.0
+		f.vy = 0.0
+		f.rush = null
+		f.state = "free"
+		f.stunTicks = 0
+		if k >= SimHorde.seats:
+			f.hd.phase = 5
+			f.hd.t = S.tick + 100000
+			f.hd.at = 0
+		else:
+			f.hd.at = 0
+			f.hd.t = 0
+			f.hd.buf = 0
+			f.ki = 100.0
+			f.hp = f.maxhp
+
+
+## Seat 0's target: body k (its mark, kept), or nobody facing body `faceK` (k < 0).
+func _aim(S: SimState, k: int, faceK: int = -1) -> void:
+	var A = S.fighters[0]
+	if k >= 0:
+		S.horde.mark[0] = k
+		DirHorde._ts(A, DirHorde.T_ON, 1)
+	else:
+		if faceK >= 0:
+			S.horde.mark[0] = faceK
+		DirHorde._ts(A, DirHorde.T_ON, 0)
+
+
+## One tick with seat 0's intent i; this tick's events (the seat kept whole).
+func _press(S: SimState, i: SimIntent) -> Array:
+	S.fighters[0].hp = S.fighters[0].maxhp
+	SimCore.step(S, [i, null, null, null, null])
+	var ev: Array = S.out.fx.duplicate()
+	S.out.fx.clear()
+	S.out.feed.clear()
+	return ev
+
+
+## Seat 0's cues of a kind in events: [text, source] each.
+func _cues(ev: Array, kind: String) -> Array:
+	var out: Array = []
+	for e in ev:
+		if e.type == "cue" and int(e.actor) == 0 and String(e.kind) == kind:
+			out.append([String(e.text), String(e.source)])
+	return out
+
+
+## Where seat 0's press went: the body its blow started at (its mark at the press), "air" for a swing at the air, "" for nothing said.
+func _went(S: SimState, ev: Array) -> String:
+	for c in _cues(ev, "horde_blow"):
+		if c[0] == "start":
+			return "p%d" % int(S.horde.mark[0])
+		if c[0] == "air":
+			return "air"
+	return ""
+
+
+func _x() -> SimIntent:
+	var i := SimIntent.new()
+	i.light = true
+	return i
+
+
+## One press of X on a staged scene, the switch on and off: [where it went on, where off]. `setup` aims the target on the fresh scene.
+func _both(bodies: Array, face: float, setup: Callable, i: SimIntent) -> Array:
+	var r: Array = []
+	for on in [true, false]:
+		_tOn(on)
+		var S := _stage(bodies, face)
+		setup.call(S)
+		r.append(_went(S, _press(S, i)))
+		SimCore.dispose(S)
+	_tOn(false)
+	return r
+
+
+func _t13() -> void:
+	print("-- T13: the kept target, each surprise case against the switch off")
+	# S1, the hop: a tough body kept in front, a weak one a step nearer behind. On: the press stays on the target. Off: the nearest.
+	var r: Array = _both([[0.9, 0.0, 2], [-0.7, 0.0, 1]], 1.0, func(S): _aim(S, 2), _x())
+	ok(r[0] == "p2" and r[1] == "p3", "T13 S1: the hop: a weak body a step nearer behind; X stays on the tough target (on %s; off, the control, %s)" % r)
+	# S1, the second half: no target, no stick, one body 10 bh behind: on, a swing at the air; off, a lunge at it.
+	r = _both([[-10.0, 0.0, 1]], 1.0, func(S): _aim(S, -1, 2), _x())
+	ok(r[0] == "air" and r[1] == "p2", "T13 S1: nobody behind past 8 bh is picked with no target and no stick (on %s; off %s)" % r)
+	# S2, the long jump the wrong way: trading with a body at 1.2 bh on the left, the stick pushed right, a body 12 bh right.
+	var back := _x()
+	back.mx = 1.0
+	r = _both([[-1.2, 0.0, 1], [12.0, 0.0, 1]], -1.0, func(S): _aim(S, 2), back)
+	ok(r[0] == "p2" and r[1] == "p3", "T13 S2: trading (target 1.2 bh), backing off right: the left stick doesn't re-pick (on %s; off %s)" % r)
+	# past the trading distance the cone stands: target 4 bh left, the stick right at a body 12 bh right, on the line.
+	r = _both([[-4.0, 0.0, 1], [12.0, 0.0, 1]], -1.0, func(S): _aim(S, 2), back)
+	ok(r[0] == "p3", "T13 S2: past trading (target 4 bh), the stick picks the body on its line (on %s; off %s)" % r)
+	# ... and only inside the cone: a body right but 53 degrees up is not pointed at.
+	r = _both([[-4.0, 0.0, 1], [6.0, 8.0, 1]], -1.0, func(S): _aim(S, 2), back)
+	ok(r[0] == "p2" and r[1] == "p3", "T13 S2: a body outside the 45-degree cone isn't pointed at: the target is kept (on %s; off, by side, %s)" % r)
+	# S3, up and down count: no target, a body 6 bh up, a nearer one 3 bh to the side; the stick up.
+	var up := _x()
+	up.my = 1.0
+	r = _both([[1.0, 6.0, 1], [3.0, 0.0, 1]], 1.0, func(S): _aim(S, -1, 3), up)
+	ok(r[0] == "p2" and r[1] == "p3", "T13 S3: the stick up picks the body above (on %s; off, up ignored, %s)" % r)
+	# S4, the right stick points: a flick left, the left stick leaning right, bodies 3 bh either side.
+	var rs := SimIntent.new()
+	rs.rsStart = true
+	rs.rsHeld = true
+	rs.rsDir = SimStrikeRead.LEFT
+	rs.mx = 1.0
+	r = _both([[-3.0, 0.0, 1], [3.0, 0.0, 1]], 1.0, func(S): _aim(S, -1, 3), rs)
+	ok(r[0] == "p2" and r[1] == "p3", "T13 S4: a right-stick flick left goes left, the left stick leaning right (on %s; off %s)" % r)
+	# ... and while trading the right stick still picks (the left stick wouldn't).
+	r = _both([[1.0, 0.0, 1], [-3.0, 0.0, 1]], 1.0, func(S): _aim(S, 2), rs)
+	ok(r[0] == "p3", "T13 S4: trading (target 1 bh right), a right-stick flick left picks the body on the left (on %s; off %s)" % r)
+	_t13shot()
+	_t13fall()
+	_t13body()
+	_t13string()
+	_t13flick()
+	_t13far()
+	_t13flags()
+	_t13between()
+	_t13rules()
+
+
+## S5, the shot at the wrong one: the target 4 bh behind, a body 6 bh in front, the stick toward it, RB with X. On: the bolt goes at the one
+## pointed at. Off: at the target (the mark). And with no stick, on: at the target (kept).
+func _t13shot() -> void:
+	var tg: Array = []
+	for c in [[true, 1.0], [false, 1.0], [true, 0.0]]:
+		_tOn(c[0])
+		var S := _stage([[-4.0, 0.0, 1], [6.0, 0.0, 1]], 1.0)
+		_aim(S, 2)
+		var i := SimIntent.new()
+		i.mode = 1
+		i.light = true
+		i.mx = c[1]
+		_press(S, i)
+		var got: int = -1
+		for _t in range(40):
+			for sh in S.shots:
+				if sh.owner == 0 and got < 0:
+					got = sh.tgt
+			if got >= 0:
+				break
+			_press(S, SimIntent.new())
+		tg.append(got)
+		SimCore.dispose(S)
+	_tOn(false)
+	ok(tg[0] == 3 and tg[1] == 2, "T13 S5: a shot is chosen at its own press: the stick toward the body in front (on, at p%d; off, at the punched p%d)" % [tg[0], tg[1]])
+	ok(tg[2] == 2, "T13 S5: with no stick the shot goes at the target, kept (p%d)" % tg[2])
+
+
+## S6, the quiet change: the target falls; a body 5 bh in front, a nearer one 2 bh behind. On: the target becomes the one in front, said once ("fall").
+## Off: the mark moves to the nearest, unsaid. Then nobody in front within 8 bh: on, nobody, said; off, the nearest.
+func _t13fall() -> void:
+	var got: Array = []
+	for c in [[true, 5.0], [false, 5.0], [true, 12.0], [false, 12.0]]:
+		_tOn(c[0])
+		var S := _stage([[1.0, 0.0, 1], [c[1], 0.0, 1], [-2.0, 0.0, 1]], 1.0)
+		_aim(S, 2)
+		DirHorde.fell(S, 2, 1)
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		ev.append_array(_press(S, SimIntent.new()))
+		got.append([int(S.horde.mark[0]) if DirHorde.hasTarget(S.fighters[0]) or not c[0] else -1, _cues(ev, "horde_target")])
+		SimCore.dispose(S)
+	_tOn(false)
+	ok(got[0][0] == 3 and got[0][1].size() == 1 and got[0][1][0][0] == "fall", "T13 S6: the target falls: the body in front within 8 bh, said once (on p%d %s)" % [got[0][0], str(got[0][1])])
+	ok(got[1][0] == 4 and got[1][1].is_empty(), "T13 S6: the control: off, the mark moves to the nearest, behind, unsaid (p%d %s)" % [got[1][0], str(got[1][1])])
+	ok(got[2][0] == -1 and got[2][1].size() == 1 and String(got[2][1][0][1]).split("|")[0] == "", "T13 S6: nobody in front within 8 bh: nobody, said (on %d %s; off p%d)" % [got[2][0], str(got[2][1]), got[3][0]])
+
+
+## S7, the body language: the target faced, 1.5 bh in front, a nearer body behind. Each press goes at the body the fighter faces (on); off, behind it.
+func _t13body() -> void:
+	var side: Array = []
+	for on in [true, false]:
+		_tOn(on)
+		var S := _stage([[1.5, 0.0, 2], [-0.8, 0.0, 2]], 1.0)
+		_aim(S, 2)
+		var A = S.fighters[0]
+		var f0: float = A.face
+		var w: String = _went(S, _press(S, _x()))
+		var M = S.fighters[int(S.horde.mark[0])]
+		side.append(SimWrap.sdx(A.x, M.x) * f0 if w.begins_with("p") else 0.0)
+		SimCore.dispose(S)
+	_tOn(false)
+	ok(side[0] > 0.0 and side[1] < 0.0, "T13 S7: the press goes at the body the fighter faces (on, %.0f in front; off, %.0f: behind)" % side)
+
+
+## S8, the jump after a knock-out: X twice at a fodder target 0.8 bh in front (the second kept); a body 10 bh off. The first blow fells the target:
+## on, the kept press steps to nobody (none within 1.5 bh) and is dropped, said; off, it lunges at the far body. Then with a body 1.2 bh behind:
+## on, the kept press steps to it.
+func _t13string() -> void:
+	var res: Array = []
+	for c in [[true, 10.0], [false, 10.0], [true, -1.2]]:
+		_tOn(c[0])
+		var S := _stage([[0.8, 0.0, 1], [c[1], 0.0, 1]], 1.0)
+		_aim(S, 2)
+		var A = S.fighters[0]
+		var x0: float = A.x
+		var starts: Array = []
+		var kept: int = 0
+		var most: float = 0.0
+		for t in range(60):
+			var i := SimIntent.new()
+			i.light = t == 0 or t == 2
+			var ev: Array = _press(S, i)
+			for cc in _cues(ev, "horde_blow"):
+				if cc[0] == "start":
+					starts.append(int(S.horde.mark[0]))
+				elif cc[0] == "air" and cc[1] == "kept":
+					kept += 1
+			most = maxf(most, absf(SimWrap.sdx(x0, A.x)))
+		res.append([starts, kept, most / BHU])
+		SimCore.dispose(S)
+	_tOn(false)
+	ok(res[0][0] == [2] and res[0][1] == 1 and res[0][2] < 2.0, "T13 S8: the target falls to the first blow; the kept press finds nobody within 1.5 bh: dropped, said, no lunge (on: starts %s, dropped %d, moved %.1f bh)" % res[0])
+	ok(res[1][0].size() == 2 and res[1][0][1] == 3 and res[1][2] > 5.0, "T13 S8: the control: off, the kept press lunges at the far body (starts %s, moved %.1f bh)" % [str(res[1][0]), res[1][2]])
+	ok(res[2][0] == [2, 3] and res[2][1] == 0, "T13 S8: a body 1.2 bh behind: the kept press steps to it (on: starts %s)" % str(res[2][0]))
+
+
+## The kept flick (Game Design, 2026-12-09): a right-stick flick made while a blow is on its way picks its body as it is made. (1) Trading a
+## tough body A 0.8 bh in front, a flick left at B 4 bh behind before the blow lands, A standing: the next blow goes to B, said "point". Off (the
+## control): to the nearest, A. (2) The same with the blow felling A (fodder): still to B. (3) A flick right at A itself, the blow fells A, a body
+## 10 bh beyond A on the flick's line, nobody within 1.5 bh: a kept press as built, dropped, said ("kept"), no move. Off: a lunge at the far body.
+## (4) A kept X keeps the target.
+func _t13flick() -> void:
+	var res: Array = []
+	# [on, A's kind, the second body's dx, flick direction (0: X instead)]
+	for c in [[true, 2, -4.0, SimStrikeRead.LEFT], [false, 2, -4.0, SimStrikeRead.LEFT], [true, 1, -4.0, SimStrikeRead.LEFT], [true, 1, 10.8, SimStrikeRead.RIGHT], [false, 1, 10.8, SimStrikeRead.RIGHT], [true, 2, -4.0, 0]]:
+		_tOn(c[0])
+		var S := _stage([[0.8, 0.0, c[1]], [c[2], 0.0, 1]], 1.0)
+		_aim(S, 2)
+		var A = S.fighters[0]
+		var x0: float = A.x
+		var starts: Array = []
+		var pts: int = 0
+		var kept: int = 0
+		var most: float = 0.0
+		for t in range(60):
+			var i := SimIntent.new()
+			i.light = t == 0 or (t == 2 and c[3] == 0)
+			if t == 2 and c[3] != 0:
+				i.rsStart = true
+				i.rsHeld = true
+				i.rsDir = c[3]
+			var ev: Array = _press(S, i)
+			for cc in _cues(ev, "horde_blow"):
+				if cc[0] == "start":
+					starts.append(int(S.horde.mark[0]))
+				elif cc[0] == "air" and cc[1] == "kept":
+					kept += 1
+			for cc in _cues(ev, "horde_target"):
+				if cc[0] == "point":
+					pts += 1
+			most = maxf(most, absf(SimWrap.sdx(x0, A.x)))
+		res.append([starts, pts, kept, most / BHU])
+		SimCore.dispose(S)
+	_tOn(false)
+	ok(res[0][0] == [2, 3] and res[0][1] == 1, "T13 flick (1): trading A, a flick at B mid-blow, A stands: the next blow goes to B, said (on: starts %s, point %d)" % [str(res[0][0]), res[0][1]])
+	ok(res[1][0] == [2, 2], "T13 flick (1), the control: off, the kept flick goes to the nearest, A (starts %s)" % str(res[1][0]))
+	ok(res[2][0] == [2, 3] and res[2][1] == 1, "T13 flick (2): the same, the blow fells A: the next blow still goes to B, said (starts %s, point %d)" % [str(res[2][0]), res[2][1]])
+	ok(res[3][0] == [2] and res[3][2] == 1 and res[3][3] < 0.5, "T13 flick (3): a flick at A itself, the blow fells A, a body 10 bh beyond on the line: dropped, said, no move (starts %s, dropped %d, moved %.1f bh)" % [str(res[3][0]), res[3][2], res[3][3]])
+	ok(res[4][0].size() == 2 and res[4][0][1] == 3 and res[4][3] > 5.0, "T13 flick (3), the control: off, the kept press lunges at the far body (starts %s, moved %.1f bh)" % [str(res[4][0]), res[4][3]])
+	ok(res[5][0] == [2, 2] and res[5][1] == 0, "T13 flick (4): a kept X keeps the target (starts %s)" % str(res[5][0]))
+
+
+## The enemy on you (Game Design, 2026-12-09): the target past the reach (20 bh in front), a body 1.5 bh behind, X with no stick: it hits that body,
+## which becomes the target, said "press". The control: the body at 2.5 bh: a swing at the air, the target kept.
+func _t13far() -> void:
+	var res: Array = []
+	for nd in [-1.5, -2.5]:
+		_tOn(true)
+		var S := _stage([[20.0, 0.0, 2], [nd, 0.0, 1]], 1.0)
+		var A = S.fighters[0]
+		var far: float = maxf(20.0, DirHorde.lungeReach(S) / BHU + 1.5)
+		S.fighters[2].x = SimWrap.wrap(A.x + far * BHU)
+		_aim(S, 2)
+		var ev: Array = _press(S, _x())
+		res.append([_went(S, ev), _cues(ev, "horde_target"), DirHorde.hasTarget(A), int(S.horde.mark[0]), far])
+		SimCore.dispose(S)
+	_tOn(false)
+	ok(res[0][0] == "p3" and res[0][1].size() == 1 and res[0][1][0][0] == "press", "T13 far: the target %.1f bh off, a body 1.5 bh behind, X: it hits that body, said (%s %s)" % [res[0][4], res[0][0], str(res[0][1])])
+	ok(res[1][0] == "air" and res[1][1].is_empty() and res[1][2] and res[1][3] == 2, "T13 far, the control: the body at 2.5 bh: a swing at the air, the target kept (%s, target p%d)" % [res[1][0], res[1][3]])
+
+
+## The change's two facts for sound and rumble (the EP, from the stand-in's target-feel-spec.md): a horde_target cue's source is keys|had|own.
+## had: the stick up at a body with no target says 0; at another body with a target 4 bh off, 1. own: X fells a fodder target, the fall says 1;
+## a kept press stepping 1.2 bh on says 1, and felling that body too, 1 again; a fall someone else made (the check's), 0.
+func _t13flags() -> void:
+	var had: Array = []
+	for c in [[-1, [1.0, 6.0, 1], [3.0, 0.0, 1]], [2, [-4.0, 0.0, 1], [6.0, 0.0, 1]]]:
+		_tOn(true)
+		var S := _stage([c[1], c[2]], 1.0)
+		if c[0] >= 0:
+			_aim(S, c[0])
+		else:
+			_aim(S, -1, 3)
+		var i := _x()
+		if c[0] >= 0:
+			i.mx = 1.0
+		else:
+			i.my = 1.0
+		var cs: Array = _cues(_press(S, i), "horde_target")
+		had.append(String(cs[0][0]) + " " + String(cs[0][1]) if cs.size() == 1 else str(cs))
+		SimCore.dispose(S)
+	ok(had[0] == "point p3|0|0" and had[1] == "point p4|1|0", "T13 flags: had, from nobody 0 (%s), from another enemy 1 (%s)" % had)
+	var own: Array = []
+	for c in [[false, [[0.8, 0.0, 1], [10.0, 0.0, 1]]], [true, [[0.8, 0.0, 1], [-1.2, 0.0, 1]]], [false, [[0.8, 0.0, 1], [4.0, 0.0, 1]]]]:
+		_tOn(true)
+		var S := _stage(c[1], 1.0)
+		_aim(S, 2)
+		var fs: Array = []
+		if own.size() == 2:
+			DirHorde.fell(S, 2, 1)   # (someone else's)
+			fs.append_array(_cues(S.out.fx, "horde_target"))
+			S.out.fx.clear()
+		else:
+			for t in range(40):
+				var i := SimIntent.new()
+				i.light = t == 0 or (t == 2 and c[0])
+				fs.append_array(_cues(_press(S, i), "horde_target"))
+		var line: String = ""
+		for f in fs:
+			line += String(f[0]) + " " + String(f[1]) + "; "
+		own.append(line)
+		SimCore.dispose(S)
+	_tOn(false)
+	ok(own[0] == "fall |1|1; " and own[1] == "fall p4|1|1; fall |1|1; " and own[2] == "fall p4|1|0; ", "T13 flags: own, the player's own blow fells the target 1 (%s), its kept press steps on 1, then fells that one too (%s), someone else's fall 0 (%s)" % own)
+
+
+## S13, between waves: every body away, the breather running. RB with X: on, refused and said (horde_none), no shot; off, a shot at a body that isn't
+## in the fight.
+func _t13between() -> void:
+	var res: Array = []
+	for on in [true, false]:
+		_tOn(on)
+		var S := _stage([[1.0, 0.0, 1]], 1.0)
+		_aim(S, 2)
+		DirHorde.fell(S, 2, 1)
+		S.horde.up = 0
+		S.horde.rest = 600
+		_press(S, SimIntent.new())
+		var i := SimIntent.new()
+		i.mode = 1
+		i.light = true
+		var ev: Array = _press(S, i)
+		var none: int = 0
+		for c in _cues(ev, "press_refused"):
+			if c[1] == "horde_none":
+				none += 1
+		var shot: int = -2
+		for _t in range(40):
+			for sh in S.shots:
+				if sh.owner == 0 and shot == -2:
+					shot = sh.tgt
+			_press(S, SimIntent.new())
+		var gone: bool = shot >= 0 and S.fighters[shot].out
+		res.append([none, shot, gone])
+		SimCore.dispose(S)
+	_tOn(false)
+	ok(res[0][0] == 1 and res[0][1] == -2, "T13 S13: between waves a shot press is refused, said, and nothing is fired (horde_none %d, shot %d)" % [res[0][0], res[0][1]])
+	ok(res[1][1] >= 0 and res[1][2], "T13 S13: the control: off, the shot flies at p%d, which isn't in the fight (%s)" % [res[1][1], str(res[1][2])])
+
+
+## The rule's other rows (on): the near tie, the near step's "in front first", the leash, escape, a dodge, a pack blow landing.
+func _t13rules() -> void:
+	_tOn(true)
+	var st := _x()
+	st.mx = 1.0
+	# the near tie: target 3 bh right and 0.5 up; a body on the stick's line 0.3 bh nearer it: kept. Then the target 1.5 up, a body on the line: picked.
+	var S := _stage([[3.0, 0.5, 1], [6.0, 0.2, 1]], 1.0)
+	_aim(S, 2)
+	var w1: String = _went(S, _press(S, st))
+	SimCore.dispose(S)
+	S = _stage([[3.0, 1.5, 1], [7.0, 0.0, 1]], 1.0)
+	_aim(S, 2)
+	var ev: Array = _press(S, st)
+	var w2: String = _went(S, ev)
+	var c2: Array = _cues(ev, "horde_target")
+	SimCore.dispose(S)
+	ok(w1 == "p2" and w2 == "p3" and c2.size() == 1 and c2[0][0] == "point", "T13: a near tie keeps the target (0.3 bh nearer the line: %s); nearer by 1.5 bh picks, said (%s %s)" % [w1, w2, str(c2)])
+	# the near step, no target: a body 3 bh behind, one 6 bh in front: the one in front first. With the one in front 10 bh off: the one behind.
+	S = _stage([[-3.0, 0.0, 1], [6.0, 0.0, 1]], 1.0)
+	_aim(S, -1, 3)
+	var n1: String = _went(S, _press(S, _x()))
+	SimCore.dispose(S)
+	S = _stage([[-3.0, 0.0, 1], [10.0, 0.0, 1]], 1.0)
+	_aim(S, -1, 3)
+	var n2: String = _went(S, _press(S, _x()))
+	SimCore.dispose(S)
+	ok(n1 == "p3" and n2 == "p2", "T13: no target: the nearest within 8 bh, the one in front first (%s), else the nearest behind within 8 (%s)" % [n1, n2])
+	# the leash: 31 bh from the target, nobody, said.
+	S = _stage([[3.0, 0.0, 1]], 1.0)
+	_aim(S, 2)
+	S.fighters[0].x = SimWrap.wrap(S.fighters[2].x - 31.0 * BHU)
+	ev = _press(S, SimIntent.new())
+	var lc: Array = _cues(ev, "horde_target")
+	ok(not DirHorde.hasTarget(S.fighters[0]) and lc.size() == 1 and lc[0][0] == "leash", "T13: past the leash (31 bh), nobody, said (%s)" % str(lc))
+	SimCore.dispose(S)
+	# escape lets it go, said; a dodge keeps it.
+	var esc: Array = []
+	for k in ["escape", "dodge"]:
+		S = _stage([[3.0, 0.0, 1]], 1.0)
+		_aim(S, 2)
+		var i := SimIntent.new()
+		i.set(k, true)
+		ev = _press(S, i)
+		esc.append([DirHorde.hasTarget(S.fighters[0]), _cues(ev, "horde_target")])
+		SimCore.dispose(S)
+	ok(not esc[0][0] and esc[0][1].size() == 1 and esc[0][1][0][0] == "escape" and esc[1][0] and esc[1][1].is_empty(), "T13: escape lets the target go, said (%s); a dodge keeps it (%s)" % [str(esc[0][1]), str(esc[1][0])])
+	# a pack blow landing on the player never changes the target.
+	S = _stage([[3.0, 0.0, 2], [-1.0, 0.0, 1]], 1.0)
+	_aim(S, 2)
+	var P = S.fighters[3]
+	P.hd.phase = 3
+	P.hd.ln = -1
+	P.hd.at = S.tick + 1
+	S.horde.mark[3] = 0
+	var hit: int = 0
+	for _t in range(3):
+		for e in _press(S, SimIntent.new()):
+			if e.type == "damage" and int(e.attacker) == 3 and int(e.victim) == 0:
+				hit += 1
+	ok(hit == 1 and DirHorde.hasTarget(S.fighters[0]) and int(S.horde.mark[0]) == 2, "T13: a pack blow lands on the player (%d) and the target stays (p%d)" % [hit, int(S.horde.mark[0])])
+	SimCore.dispose(S)
+	_tOn(false)
+
+
+## T14's pad, in 30-tick turns: a turn leaning the left stick one of eight ways (it flies off that way, pressing X once with the stick held), then
+## a turn with the stick at rest mashing X five times a second (where today's pick hops to whoever is nearest); far from every body it flies
+## back at the nearest instead. Y and RB with X now and then, a right-stick flick, a dodge, and escape now and then. The same every run.
+func _roamer(S: SimState, s: int, t: int) -> SimIntent:
+	var i := SimIntent.new()
+	var a = S.fighters[s]
+	var M = _near(S, s)
+	var ph: int = (t / 30) % 16
+	i.mode = 0   # (the layer is kept from tick to tick: RB is let go but on its own tick below)
+	if M != null and DirBands.dist(a, M) > 12.0 * BHU:
+		i.mx = 1.0 if SimWrap.sdx(a.x, M.x) > 0.0 else -1.0
+		i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
+		i.dash = DirBands.dist(a, M) > 20.0 * BHU
+	elif ph % 2 == 0:
+		i.mx = cos(float(ph / 2) * PI / 4.0)
+		i.my = sin(float(ph / 2) * PI / 4.0)
+		i.light = t % 30 == 20
+	else:
+		i.light = t % 12 == 0
+	i.heavy = t % 47 == 5
+	if t % 89 == 3:
+		i.mode = 1
+		i.light = true
+	if t % 131 == 7:
+		i.rsStart = true
+		i.rsHeld = true
+		i.rsDir = 1 + (t / 131) % 4
+	elif t % 131 == 8:
+		i.rsRelease = true
+		i.rsDir = 1 + (t / 131) % 4
+	i.dodge = t % 97 == 11
+	i.escape = t % 701 == 13
+	return i
+
+
+## One seeded run with the roamer, opening on wave `wave`: every change of a seat's target over the run, by cause. Switch on: each of the tick's
+## horde_target cues is checked against what the tick shows, in order (point: a press with a stick pushed or a right-stick flick; press: a press
+## with no target before it; fall: the target before it is out of the fight, or, from nobody, the kept press's blow body is; leash: past
+## target.leashBh from it; escape: the escape press), and the cues must end on the seat's target as it stands; a change with no cue is silent.
+## Switch off (the control: a seat's mark is its target, nothing said): a change of mark is explained by its body's fall, or by a press with the
+## stick pushed; any other is not.
+func _changes(seed: int, two: bool, ticks: int, on: bool, wave: int) -> Dictionary:
+	return _changesOn(seed, two, ticks, wave) if on else _changesOff(seed, two, ticks, wave)
+
+
+func _changesOn(seed: int, two: bool, ticks: int, wave: int) -> Dictionary:
+	_tOn(true)
+	var r := {"point": 0, "fall": 0, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": ""}
+	var su: Dictionary = PLAYS.duplicate(true)
+	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": not two}, su)
+	S.horde.wave = wave - 1   # (the check's: the run opens on wave `wave`, its tough bodies and quick ones among the fodder)
+	var lsh: float = float(DirInterrupt.data().target.leashBh) * BHU
+	var trade: float = float(DirInterrupt.data().target.tradeBh) * BHU
+	for t in range(ticks):
+		var ins: Array = [_roamer(S, 0, t), _roamer(S, 1, t + 37) if two else null, null, null, null]
+		var was: Array = []
+		for s in range(2):
+			var A = S.fighters[s]
+			was.append([A.out, DirHorde.hasTarget(A), int(S.horde.mark[s]), A.hd.buf, DirHorde._tg(A, DirHorde.T_BLOW), DirHorde._tg(A, DirHorde.T_FLICK)])
+		for s in range(2):
+			S.fighters[s].hp = S.fighters[s].maxhp
+		SimCore.step(S, ins)
+		for s in range(2):
+			var A = S.fighters[s]
+			var w: Array = was[s]
+			if w[0] or A.out or S.horde.over != 0:
+				continue
+			var has: bool = DirHorde.hasTarget(A)
+			var mk: int = int(S.horde.mark[s])
+			for e in S.out.fx:
+				if e.type == "cue" and int(e.actor) == s and String(e.kind) == "horde_blow" and String(e.text) == "air" and String(e.source) == "":
+					var M = _near(S, s)
+					if M != null and DirBands.dist(A, M) <= 2.0 * BHU:
+						r.airNear += 1   # a fresh press swung at the air with a body within 2 bh (reported: the stand-in's change 1 waits on Game Design)
+			var cs: Array = []
+			for e in S.out.fx:
+				if e.type == "cue" and int(e.actor) == s and String(e.kind) == "horde_target":
+					var k: int = -1
+					var ks: String = String(e.source).split("|")[0]   # (source: keys|had|own)
+					for q in range(SimHorde.seats, S.fighters.size()):
+						if ks != "" and String(S.fighters[q].keys) == ks:
+							k = q
+					cs.append([String(e.text), k])
+			var moved: bool = has != w[1] or (has and mk != w[2])
+			if not moved and cs.is_empty():
+				continue
+			var i: SimIntent = ins[s]
+			var pressed: bool = i.light or i.heavy or i.sig or i.rsStart
+			var pointed: bool = pressed and (i.rsStart or Vector2(i.mx, i.my).length() > 0.5)
+			var bad: String = "silent" if cs.is_empty() else ""
+			var curHas: bool = w[1]
+			var cur: int = w[2]
+			for c in cs:
+				var why: String = c[0]
+				var fine: bool = false
+				var tally: String = why
+				if why == "point":
+					fine = pointed or (w[3] != 0 and w[5] > 0 and c[1] == w[5] - 1)   # a press with a stick, or a kept flick's body as its blow starts
+				elif why == "press":
+					fine = pressed and (not curHas or (DirBands.dist(A, S.fighters[cur]) > DirHorde.lungeReach(S) and c[1] >= 0 and DirBands.dist(A, S.fighters[c[1]]) <= trade))
+					tally = "press" if not curHas else "pressFar"   # from nobody (steps 3 and 4), or the enemy on you with the target past reach
+				elif why == "fall":
+					fine = (curHas and _outOf(S, cur)) or (not curHas and w[3] != 0 and w[4] > 0 and _outOf(S, w[4] - 1))
+				elif why == "leash":
+					fine = curHas and DirBands.dist(A, S.fighters[cur]) > lsh
+				elif why == "escape":
+					fine = i.escape and curHas
+				if not fine:
+					bad = why
+					break
+				r[tally if not (why == "fall" and not curHas) else "kept"] += 1
+				curHas = c[1] >= 0
+				if c[1] >= 0:
+					cur = c[1]
+			if bad == "" and (curHas != has or (has and cur != mk)):
+				bad = "end"   # the cues don't account for where the target stands
+			if bad != "":
+				r.unexplained += 1
+				if bad == "silent":
+					r.silent += 1
+				if r.first == "":
+					r.first = "t %d seat %d (%s): %s p%d -> %s p%d, cues %s (pressed %s, stick %.2f %.2f)" % [t, s, bad, str(w[1]), w[2], str(has), mk, str(cs), str(pressed), i.mx, i.my]
+		S.out.fx.clear()
+		S.out.feed.clear()
+	SimCore.dispose(S)
+	_tOn(false)
+	return r
+
+
+func _outOf(S: SimState, k: int) -> bool:
+	return S.fighters[k].out or S.fighters[k].hd.phase == 6
+
+
+func _changesOff(seed: int, two: bool, ticks: int, wave: int) -> Dictionary:
+	var on: bool = false
+	_tOn(on)
+	var r := {"point": 0, "fall": 0, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": ""}
+	var su: Dictionary = PLAYS.duplicate(true)
+	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": not two}, su)
+	S.horde.wave = wave - 1   # (the check's: the run opens on wave `wave`, its tough bodies and quick ones among the fodder)
+	var lsh: float = float(DirInterrupt.data().target.leashBh) * BHU
+	for t in range(ticks):
+		var ins: Array = [_roamer(S, 0, t), _roamer(S, 1, t + 37) if two else null, null, null, null]
+		var was: Array = []
+		for s in range(2):
+			var A = S.fighters[s]
+			was.append([A.out, DirHorde.hasTarget(A) if on else true, int(S.horde.mark[s]), A.hd.buf, DirHorde._tg(A, DirHorde.T_BLOW), A.hd.at])
+		for s in range(2):
+			S.fighters[s].hp = S.fighters[s].maxhp
+		SimCore.step(S, ins)
+		for s in range(2):
+			var A = S.fighters[s]
+			var w: Array = was[s]
+			if w[0] or A.out or S.horde.over != 0:
+				continue
+			var has: bool = DirHorde.hasTarget(A) if on else true
+			var mk: int = int(S.horde.mark[s])
+			if has == w[1] and (not has or mk == w[2]):
+				continue
+			var i: SimIntent = ins[s]
+			var pressed: bool = i.light or i.heavy or i.sig or i.rsStart
+			var pointed: bool = pressed and (i.rsStart or Vector2(i.mx, i.my).length() > 0.5)
+			var cue: bool = false
+			for e in S.out.fx:
+				if e.type == "cue" and int(e.actor) == s and String(e.kind) == "horde_target":
+					cue = true
+			if not cue:
+				r.silent += 1
+			var why: String = ""
+			if not w[1]:
+				why = "press" if pressed else ("kept" if w[3] != 0 and w[4] > 0 and S.fighters[w[4] - 1].out or w[3] != 0 and w[4] > 0 and S.fighters[w[4] - 1].hd.phase == 6 else "")
+			elif S.fighters[w[2]].out or S.fighters[w[2]].hd.phase == 6:
+				why = "fall"
+			elif i.escape and not has:
+				why = "escape"
+			elif not has and DirBands.dist(A, S.fighters[w[2]]) > lsh:
+				why = "leash"
+			elif pointed and has:
+				why = "point"
+			if why == "":
+				r.unexplained += 1
+				if r.first == "":
+					r.first = "t %d seat %d: %s p%d -> %s p%d (pressed %s, stick %.2f %.2f)" % [t, s, str(w[1]), w[2], str(has), mk, str(pressed), i.mx, i.my]
+			else:
+				r[why] += 1
+		S.out.fx.clear()
+		S.out.feed.clear()
+	SimCore.dispose(S)
+	_tOn(false)
+	return r
+
+
+## T14: seeded runs (alone and with two): 0 target changes from any cause besides pointing, a fall, the leash, escape, or a press that takes a
+## target (from nobody by steps 3 and 4, or the enemy on you by Game Design's 2026-12-09 ruling), every change said; 0 fresh swings at the air
+## with a body within 2 bh. The
+## switch off, today's pick at every press, is the control. With -- mash, the mash re-read (reported, as the Pile-On page's mash row is).
+func _t14() -> void:
+	print("-- T14: the kept target over seeded runs")
+	var on: Dictionary = {"unexplained": 0, "silent": 0, "point": 0, "fall": 0, "leash": 0, "escape": 0, "press": 0, "pressFar": 0, "kept": 0, "airNear": 0, "first": ""}
+	var off: Dictionary = on.duplicate()
+	for c in [[5, false, 1], [6, false, 5], [7, true, 5], [8, false, 8]]:
+		var a: Dictionary = _changes(c[0], c[1], 5000, true, c[2])
+		var b: Dictionary = _changes(c[0], c[1], 5000, false, c[2])
+		print("  seed %d%s, wave %d, on %s" % [c[0], " (two)" if c[1] else "", c[2], str(a)])
+		print("  seed %d%s, wave %d, off %s" % [c[0], " (two)" if c[1] else "", c[2], str(b)])
+		for k in on.keys():
+			if k != "first":
+				on[k] += int(a[k])
+				off[k] += int(b[k])
+		if on.first == "":
+			on.first = a.first
+		if off.first == "":
+			off.first = b.first
+	ok(on.unexplained == 0 and on.silent == 0 and on.point + on.fall > 0, "T14: 0 target changes from any other cause than pointing, a fall, the leash, escape, or a press that takes a target, and none unsaid, over 4 runs (pointed %d, fell %d, leash %d, escape %d; a press took one from nobody %d, the enemy on you with the target past reach %d; a kept press after a fall %d) %s" % [on.point, on.fall, on.leash, on.escape, on.press, on.pressFar, on.kept, on.first])
+	ok(on.airNear == 0, "T14: 0 fresh presses swing at the air with a body within 2 bh, the enemy on you coming first (on %d; off, the control's count, %d)" % [on.airNear, off.airNear])
+	ok(off.unexplained > 0, "T14: the control: the switch off (a pick at every press) changes target with nothing to explain it %d times (first: %s)" % [off.unexplained, off.first])
+	if OS.get_cmdline_user_args().has("mash"):
+		_t14mash()   # (reported, not gated: run by hand with -- mash, as it is a long read)
+
+
+## The masher: flies at the nearest body with the stick toward it, and mashes X eight times a second; nothing else.
+func _masher(S: SimState, s: int, t: int) -> SimIntent:
+	var i := SimIntent.new()
+	var a = S.fighters[s]
+	var M = _near(S, s)
+	if M != null and DirBands.dist(a, M) > 2.0 * BHU:
+		i.mx = 1.0 if SimWrap.sdx(a.x, M.x) > 0.0 else -1.0
+		i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
+		i.dash = DirBands.dist(a, M) > 20.0 * BHU
+	i.light = t % 7 == 0
+	return i
+
+
+## The mash re-read (the spec section 8; reported, not gated; only with -- mash): a pad that only mashes X, alone, two seeds, 4 minutes each from wave 1 and from
+## wave 5 (tough and quick bodies among the fodder), the switch off and on: bodies felled, body lost, swings at the air, blows started.
+func _t14mash() -> void:
+	for c in [[false, 1], [true, 1], [false, 5], [true, 5]]:
+		var on: bool = c[0]
+		_tOn(on)
+		var tot := {"felled": 0, "lost": 0.0, "air": 0, "airKept": 0, "airNear": 0, "airFreshNear": 0, "start": 0, "waves": 0}
+		for sd in [5, 6]:
+			var S := _horde(sd, false, PLAYS)
+			S.horde.wave = c[1] - 1
+			var hp0: float = S.fighters[0].hp
+			for t in range(14400):
+				SimCore.step(S, [_masher(S, 0, t), null, null, null, null])
+				for q in _cues(S.out.fx, "horde_blow"):
+					if q[0] == "air":
+						tot.air += 1
+						if q[1] == "kept":
+							tot.airKept += 1   # a kept press dropped (its body fell and none was within 1.5 bh)
+						var M = _near(S, 0)
+						if M != null and DirBands.dist(S.fighters[0], M) <= 2.0 * BHU:
+							tot.airNear += 1   # a swing at the air with a body at arm's length (the target kept past the reach, or the kept press dropped)
+							if q[1] == "":
+								tot.airFreshNear += 1   # ... a fresh press's (Game Design's 2026-12-09 ruling: the enemy on you comes first)
+					elif q[0] == "start":
+						tot.start += 1
+				S.out.fx.clear()
+				S.out.feed.clear()
+				if S.horde.over != 0:
+					break
+			tot.felled += S.horde.felled
+			tot.lost += (hp0 - S.fighters[0].hp) / S.fighters[0].maxhp
+			tot.waves += S.horde.wave
+			SimCore.dispose(S)
+		print("  mash re-read from wave %d, switch %s: felled %d, body lost %.0f%% a run, swings at the air %d (%d of them kept presses dropped; %d with a body at arm's length, %d of those fresh presses), blows %d, waves reached %d (two runs, 4 min each)" % [c[1], "on" if on else "off", tot.felled, 50.0 * tot.lost, tot.air, tot.airKept, tot.airNear, tot.airFreshNear, tot.start, tot.waves])
+	_tOn(false)
+	ok(true, "T14: the mash re-read is reported above (not gated)")
+
+
+## T15: the switch off writes no target state: in a horde run no seat's integers reach the target's block; on, a press sizes exactly it. The
+## target's block sits past every other: a long one-on-one in the build Orb plays never sizes a fighter's integers past its start.
+func _t15() -> void:
+	print("-- T15: the target's integers")
+	var b: int = DirHorde._tb()
+	_tOn(false)
+	var S := _horde(5, true, PLAYS)
+	var most: int = 0
+	for t in range(3000):
+		SimCore.step(S, [_roamer(S, 0, t), _roamer(S, 1, t + 37), null, null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+		for s in range(2):
+			most = maxi(most, S.fighters[s].act.dirI.size())
+	SimCore.dispose(S)
+	ok(most <= b, "T15: switch off, a horde run with two never sizes a seat's integers to the target's block (most %d, the block at %d)" % [most, b])
+	var su: Dictionary = PLAYS.duplicate(true)
+	su.merge({"intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+	var V := SimCore.createSim()
+	SimCore.newMatch(V, 5, {"p1": true, "p2": true}, su)
+	var big: int = 0
+	for _t in range(6000):
+		SimCore.step(V, [null, null])
+		V.out.fx.clear()
+		V.out.feed.clear()
+		for f in V.fighters:
+			big = maxi(big, f.act.dirI.size())
+	SimCore.dispose(V)
+	ok(big <= b, "T15: a one-on-one (the computer both sides, 100 s, the build Orb plays) never reaches the target's block (most %d, the block at %d)" % [big, b])
+	_tOn(true)
+	var T := _stage([[1.0, 0.0, 1]], 1.0)
+	_press(T, _x())
+	ok(T.fighters[0].act.dirI.size() == b + DirHorde.T_N and DirHorde.hasTarget(T.fighters[0]), "T15: on, a press sizes the seat's integers to the target's block (%d)" % T.fighters[0].act.dirI.size())
+	SimCore.dispose(T)
+	_tOn(false)
+
+
 func _init() -> void:
 	_t1()
 	_t2()
@@ -1031,5 +1836,8 @@ func _init() -> void:
 	_t10()
 	_t11()
 	_t12()
+	_t13()
+	_t14()
+	_t15()
 	print("HORDE: %d check(s), %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)

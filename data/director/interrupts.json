@@ -680,6 +680,17 @@
     },
     "_note": "join: after the pairs have been apart afterSec, a send scores the way of the other fight, w for a landing a sixth of the loop nearer (not while a team is two on one). teamRestunTicks: one stun a string across a team, a blow from outside keeps him from being free of the team's blows this long. shotReachBh: a blast press with his focus across fires at the enemy of the other fight within it (SimCross.fireAt). aiDodge: a warned AI's chance to answer a beam from the other fight with a dodge, by its level. 2v2, a blow from outside (Game Design's Hits across fights, docs/design/two-v-two.md): a press with no exchange of his own, when an enemy of the other fight is within reachBh and nearer than his own rival, goes to him and lands only on an opening; he hovers waitSec for one, else whiffs and is open whiffTicks. One an opening. Only in a two-fight match with cross on."
   },
+  "target": {
+    "enabled": false,
+    "stickPast": 0.5,
+    "coneDeg": 45.0,
+    "tradeBh": 2.0,
+    "tieBh": 1.0,
+    "nearBh": 8.0,
+    "stringStepBh": 1.5,
+    "leashBh": 30.0,
+    "_note": "The kept target, Pile-On (the stand-in's spec docs/ep/proposals/target-and-partner-spec.md section 4, step 1; Game Design's rulings-2026-12-07.md, Target and partner; sim/director/horde.gd). A player keeps one target, or nobody, until they change it or it falls. At a press (X, Y or B, a right-stick strike, a shot): (1) a stick pushed past stickPast picks the body nearest its line inside coneDeg either side, within the press's reach (the lunge's for a blow; leashBh for a shot), in any direction; a face button and a shot read the left stick, a right-stick strike the right stick; while trading (the target within tradeBh) the left stick never re-picks; a near tie keeps the target (the new one must be nearer the line by tieBh); (2) otherwise the target, if it is in the fight and in reach; (3) with no target: the nearest body within nearBh, the one in front first; (4) otherwise the nearest in front within reach; (5) nobody: a swing at the air, the fighter turning to the nearest body anywhere (a shot is refused, said). The target changes only by pointing, by a fall (the nearest body in front within nearBh, else nobody), past leashBh (nobody), or on escape (nobody); a dodge keeps it. A kept press (pressed before the last blow was over) goes to the target; once that blow's body has fallen it steps to a body within stringStepBh or is dropped, said. Every change is said: cue horde_target, why (point, press, fall, leash, escape), the new target's keys (empty for nobody). enabled false: as before."
+  },
   "chase": {
     "_note": "The chase of a launch is the zip (sim/director/chase.gd; Game Design's rulings-2026-10-22.md 7c; brawl-second-pass.md section 16). A player presses X or Y with LT held while his own launch flies; the AI chases at a send of its own on its level's chaseShare (ai.json; times skyMul when the send goes up into open sky), no sooner than its reaction time. Either pays the zip's ki (the strike's or the heavy's); without it there is no chase. The chase is a rush at the body re-aimed each live tick at speedMul times his speed, never under minSpeed u/s. Within catchBh of him while he flies the zip's blow lands and sends him on (the launch planner from where he is, at sendForce, the chaser's stick its tilt); when his landing comes first it arrives at his landing, for the first move; at most maxTicks. enabled false: nothing runs.",
     "enabled": false,

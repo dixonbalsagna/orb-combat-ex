@@ -5,6 +5,8 @@ extends RefCounted
 ## The run: the waves, the refills, the falls, the end. No exchange in a horde match: the pack is fought outside it.
 ## No draw from the match's stream: keyed draws only, each with its own key (the count of bodies sent, or the run's tick and the place).
 ## A fighter's mark is read through DirBrawl.rivalOf, never by the counted spelling.
+## The kept target (interrupts.json target, off on main; the target spec's step 1): a seat keeps one target, or nobody, until it points at
+## another, the target falls, it flies past the leash, or it escapes. Its target is its mark while its T_ON integer is 1 (both hashed).
 
 const WEIGHT: Array = ["", "light", "medium", "heavy"]
 
@@ -99,6 +101,8 @@ static func tick(S: SimState, dt: float) -> void:
 			continue
 		if h.kind == 0:
 			_worn(S, f)
+			if f.input != null and f.input.escape and targetOn() and hasTarget(f):
+				_setTarget(S, f, -1, "escape")   # escape lets the target go (a dodge keeps it)
 			if f.act.dodgeTick != h.dg:   # a new dodge tap: clean when no other tap came in the again-time before it
 				h.dgOk = 1 if f.act.dodgeTick - h.dg > int(_c().play.dodgeAgainTicks) else 0
 				h.dg = f.act.dodgeTick
@@ -156,6 +160,8 @@ static func _seats(S: SimState) -> void:
 				P.vy = 0.0
 			P.out = false
 			S.horde.mark[s] = _nearestPack(S, P)
+			if targetOn():
+				_ts(P, T_ON, 0)   # a seat joins with nobody: its mark is whom it faces until a press picks
 			SimFx.cue(S, P, "horde_join", "fresh" if h.taken == 0 and h.downs == 0 else "back", "")
 		elif P.ai != null and not P.out:
 			P.out = true   # let go: away, its phase and body kept; every wind-up at it spoiled
@@ -275,8 +281,10 @@ static func _fell(S: SimState, A, M, w: int) -> void:
 	SimHorde.unaim(S, M)   # felled: never picked again, so no lunge flies on after it (a sent body isn't away until it lands)
 	for q in range(SimHorde.seats):
 		var Q = S.fighters[q]
-		if not Q.out and S.horde.mark[q] == k and Q.hd.at != 0 and Q.hd.t > 0:
+		if not Q.out and S.fighters.find(_blowBody(S, Q)) == k and Q.hd.at != 0 and Q.hd.t > 0:
 			Q.hd.t = 0   # a lunge still winding up at it never flies: its mark moves to the nearest body, anywhere; the blow whiffs at its tick
+	if targetOn():
+		_fallen(S, k, A)   # a seat whose target it was takes the nearest in front within target.nearBh, or nobody, said
 	if A != null and A.hd.kind == 0 and bool(_c().energyOnFall.enabled):   # energy for a knock-out (page section 4; off until Orb answers question 6)
 		A.ki = SimMathx.jmin(100.0, A.ki + float(_c().energyOnFall.fodder if M.hd.kind == 1 else _c().energyOnFall.grunt))
 	if w <= 1 or A == null:
@@ -461,6 +469,10 @@ static func takes(S: SimState, A, kind: String) -> bool:
 		return true   # a pack body never asks for an exchange
 	var big: bool = DirBrawl.isB(A, kind)   # B with no stance held is the heavy
 	if kind != "sig" and A.act.mode == 1:
+		if targetOn() and (A.state == "free" or A.state == "charging") and A.stunTicks <= 0 \
+				and _choose(S, A, float(_tc().leashBh) * DirBands.BH, A.heldMx, A.heldMy, false) < 0 and not _live(S, A):
+			DirExchange.refused(S, A, "horde_none")   # the kept target: a shot is chosen as a blow is, at its own press; with nobody it is refused, said
+			return true
 		if not DirBlast.press(S, A, DirExchange.KIND.find(kind)):   # RB with X or Y: the blast's own press; it starts no exchange
 			DirExchange.refused(S, A, DirExchange.cantWhy(S, A))
 		return true
@@ -473,17 +485,39 @@ static func takes(S: SimState, A, kind: String) -> bool:
 	var w: int = 3 if big else (2 if kind == "heavy" else 1)   # X light; Y (the request "heavy") the brawl's medium; B the heavy
 	if h.at != 0:
 		h.buf = w   # a blow is on its way: this press is kept, one deep (a second replaces it)
+		if targetOn():
+			_ts(A, T_FLICK, _flickPick(S, A) + 1 if DirStick.asking else 0)   # a kept flick picks its body as it is made (Game Design, 2026-12-09); a kept face press, nobody
 		return true
 	_throw(S, A, w)
 	return true
 
 
+## A fresh press: the body it goes at (the kept target's order with the switch on, else the nearest), then the throw.
 static func _throw(S: SimState, A, w: int) -> void:
-	var k: int = _pick(S, A)
+	var k: int = -1
+	if targetOn():
+		var right: bool = DirStick.asking   # a right-stick strike is aimed by the right stick (the spec's ruling for Pile-On's first size)
+		var sx: float = A.heldMx
+		var sy: float = A.heldMy
+		if right:
+			var d: int = int(A.input.rsDir) if A.input != null else 0
+			sx = -1.0 if d == SimStrikeRead.LEFT else (1.0 if d == SimStrikeRead.RIGHT else 0.0)
+			sy = 1.0 if d == SimStrikeRead.UP else (-1.0 if d == SimStrikeRead.DOWN else 0.0)
+		k = _choose(S, A, lungeReach(S), sx, sy, right)
+	else:
+		k = _pick(S, A)
+		if k >= 0:
+			S.horde.mark[S.fighters.find(A)] = k
 	if k < 0:
 		SimFx.cue(S, A, "horde_blow", "air", "")   # nobody inside the lunge's reach: a swing at the air, said
 		return
-	S.horde.mark[S.fighters.find(A)] = k
+	_throwAt(S, A, w, k)
+
+
+## The blow at body k: the step in, or the lunge's wind-up then its flight.
+static func _throwAt(S: SimState, A, w: int, k: int) -> void:
+	if targetOn():
+		_ts(A, T_BLOW, k + 1)   # the blow keeps the body it started with (Controls: a strike keeps its target)
 	var M = S.fighters[k]
 	var d: float = DirBands.dist(A, M)
 	var lead: int = _lead(w)
@@ -501,7 +535,7 @@ static func _throw(S: SimState, A, w: int) -> void:
 static func _fly(S: SimState, A) -> void:
 	var h = A.hd
 	h.t = 0
-	var M = DirBrawl.rivalOf(S, A)
+	var M = _blowBody(S, A)
 	if M.out or M.hd.phase == 6:
 		return
 	var r := SimState.Rush.new()
@@ -565,14 +599,268 @@ static func _pick(S: SimState, A) -> int:
 	return best
 
 
+# ---- the kept target (the target spec's step 1: docs/ep/proposals/target-and-partner-spec.md sections 3, 4 and 9; Game Design's rulings
+# 2026-12-07, Target and partner; interrupts.json target, off on main) ----------------------------------------------------------------------
+# A seat's target is its mark (S.horde.mark, hashed) while T_ON is 1. With T_ON 0 it has nobody, and its mark only says whom it faces. T_BLOW is
+# the body its blow in hand was thrown at, plus 1. Both are the director's per-fighter integers (f.act.dirI, hashed), a block after the shot
+# dodge's, the last of the chain; a seat's are sized only once the switch is on in a horde match, so no other match's hash moves.
+
+const T_ON: int = 0
+const T_BLOW: int = 1
+const T_FLICK: int = 2   # the body a kept right-stick flick picked as it was made, plus 1; 0 for a kept face press, or a flick that picked the target or nobody
+const T_N: int = 3
+
+
+static func targetOn() -> bool:
+	return bool(_tc().get("enabled", false))
+
+
+static func _tc() -> Dictionary:
+	return DirInterrupt.data().get("target", {})
+
+
+static func _tb() -> int:
+	return DirBands._sb() + DirBands.SN_N   # after the shot dodge's nine (DirBands), the chain's last block
+
+
+static func _tg(f, k: int) -> int:
+	var i: int = _tb() + k
+	return f.act.dirI[i] if i < f.act.dirI.size() else 0
+
+
+static func _ts(f, k: int, v: int) -> void:
+	DirPlane._size(f)
+	if f.act.dirI.size() < _tb() + T_N:
+		f.act.dirI.resize(_tb() + T_N)
+	f.act.dirI[_tb() + k] = v
+
+
+## True while the seat has a target (its mark), not nobody.
+static func hasTarget(f) -> bool:
+	return _tg(f, T_ON) == 1
+
+
+static func _gone(M) -> bool:
+	return M.out or M.hd.phase == 6
+
+
+## The seat has a target and it is in the fight.
+static func _live(S: SimState, A) -> bool:
+	return hasTarget(A) and not _gone(S.fighters[S.horde.mark[S.fighters.find(A)]])
+
+
+## The body the seat's blow in hand goes at: the one it was thrown at (the kept target), else the mark.
+static func _blowBody(S: SimState, A):
+	if targetOn() and _tg(A, T_BLOW) > 0:
+		return S.fighters[_tg(A, T_BLOW) - 1]
+	return DirBrawl.rivalOf(S, A)
+
+
+## The seat's target becomes body k, or nobody (k < 0), said once when it changes: cue horde_target, text why, source "keys|had|own": the new
+## target's keys ("" for nobody); had, 1 when the seat had a target before (a change from nobody is the swing's to carry); own, 1 for a fall
+## this player's own blow or shot made (the knock-out carries it). For sound and rumble (the stand-in's target-feel-spec.md); a view field.
+## Nobody leaves the mark where it is (whom the fighter faces); _marks moves it on once that body has gone.
+static func _setTarget(S: SimState, A, k: int, why: String, own: bool = false) -> void:
+	var s: int = S.fighters.find(A)
+	var was: int = S.horde.mark[s] if hasTarget(A) else -1
+	if k >= 0:
+		S.horde.mark[s] = k
+	_ts(A, T_ON, 1 if k >= 0 else 0)
+	if k != was:
+		SimFx.cue(S, A, "horde_target", why, (String(S.fighters[k].keys) if k >= 0 else "") + ("|1" if was >= 0 else "|0") + ("|1" if own else "|0"))
+
+
+## Section 4's order at a press: (1) pointed, (2) kept, (3) near, (4) in front, (5) nobody. (sx, sy) is the stick's line (+y up): the left stick's
+## for a face button or a shot, the right stick's for a right-stick strike (`right`). Returns the body the press goes at, or -1: a swing at the
+## air. A target past the reach is kept, but an enemy within target.tradeBh comes first (Game Design, 2026-12-09); with nobody, the fighter
+## turns to the nearest body anywhere.
+static func _choose(S: SimState, A, reach: float, sx: float, sy: float, right: bool) -> int:
+	var c: Dictionary = _tc()
+	var s: int = S.fighters.find(A)
+	var t: int = S.horde.mark[s] if _live(S, A) else -1
+	var T = S.fighters[t] if t >= 0 else null
+	var dT: float = DirBands.dist(A, T) if T != null else INF
+	var p: int = _pointPick(S, A, reach, sx, sy, right)
+	if p >= 0:
+		_setTarget(S, A, p, "point")
+		return p
+	if T != null:
+		if dT <= reach:
+			return t   # (2) kept
+		var e: int = _near(S, A, float(c.tradeBh) * DirBands.BH, true, t)   # past the reach: an enemy on you comes first, the one in front first, any side
+		if e >= 0:
+			_setTarget(S, A, e, "press")
+			return e
+		return -1   # a swing at the air; the target is kept
+	var n: int = _near(S, A, float(c.nearBh) * DirBands.BH, true, -1)   # (3) near, the one in front first
+	if n < 0:
+		n = _near(S, A, reach, false, -1)   # (4) in front, within reach
+	if n >= 0:
+		_setTarget(S, A, n, "press")   # nobody to a target: the press took one
+		return n
+	var m: int = _nearestPack(S, A)
+	if not _gone(S.fighters[m]):
+		S.horde.mark[s] = m   # (5) nobody: a swing at the air, and the fighter turns to the nearest body anywhere
+	return -1
+
+
+## A right-stick flick made while a blow is on its way: the body step 1 picks with its direction now (Game Design, 2026-12-09), or -1.
+static func _flickPick(S: SimState, A) -> int:
+	var d: int = int(A.input.rsDir) if A.input != null else 0
+	var sx: float = -1.0 if d == SimStrikeRead.LEFT else (1.0 if d == SimStrikeRead.RIGHT else 0.0)
+	var sy: float = 1.0 if d == SimStrikeRead.UP else (-1.0 if d == SimStrikeRead.DOWN else 0.0)
+	return _pointPick(S, A, lungeReach(S), sx, sy, true)
+
+
+## Step 1 alone, with no side effect: the body the stick picks other than the target (pushed past target.stickPast; the left stick not while
+## trading; the near tie), or -1 (nothing pointed at, the cone empty, or the target kept).
+static func _pointPick(S: SimState, A, reach: float, sx: float, sy: float, right: bool) -> int:
+	var c: Dictionary = _tc()
+	var t: int = S.horde.mark[S.fighters.find(A)] if _live(S, A) else -1
+	var T = S.fighters[t] if t >= 0 else null
+	var dT: float = DirBands.dist(A, T) if T != null else INF
+	if SimDetMath.hypot(sx, sy) <= float(c.stickPast) or (not right and dT <= float(c.tradeBh) * DirBands.BH):
+		return -1   # not pushed; or trading, where the left stick never re-picks
+	var p: int = _pointed(S, A, reach, sx, sy)
+	if p < 0 or p == t:
+		return -1
+	if T != null and _inCone(A, T, sx, sy) and _lineD(A, S.fighters[p], sx, sy) + float(c.tieBh) * DirBands.BH > _lineD(A, T, sx, sy):
+		return -1   # a near tie keeps the target: the new one must be nearer the line by tieBh
+	return p
+
+
+## The body nearest the stick's line inside the cone (target.coneDeg either side), within reach, any direction, the nearer on a tie; -1 when
+## the cone is empty.
+static func _pointed(S: SimState, A, reach: float, sx: float, sy: float) -> int:
+	var best: int = -1
+	var bd: float = INF
+	var bdist: float = INF
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var M = S.fighters[k]
+		var d: float = DirBands.dist(A, M)
+		if _gone(M) or d > reach or not _inCone(A, M, sx, sy):
+			continue
+		var ld: float = _lineD(A, M, sx, sy)
+		if ld < bd or (ld == bd and d < bdist):
+			bd = ld
+			bdist = d
+			best = k
+	return best
+
+
+static func _inCone(A, M, sx: float, sy: float) -> bool:
+	var dx: float = SimWrap.sdx(A.x, M.x)
+	var dy: float = M.y - A.y
+	var dl: float = SimDetMath.hypot(dx, dy)
+	var L: float = SimDetMath.hypot(sx, sy)
+	if dl <= 1.0e-9 or L <= 1.0e-9:
+		return false
+	return dx * sx + dy * sy >= SimDetMath.cos(float(_tc().coneDeg) * SimMathx.PI / 180.0) * dl * L
+
+
+## How far M is from the stick's line (INF behind the stick).
+static func _lineD(A, M, sx: float, sy: float) -> float:
+	var dx: float = SimWrap.sdx(A.x, M.x)
+	var dy: float = M.y - A.y
+	var L: float = SimDetMath.hypot(sx, sy)
+	if L <= 1.0e-9 or dx * sx + dy * sy <= 0.0:
+		return INF
+	return absf(dx * sy - dy * sx) / L
+
+
+## The nearest body in the fight within r: with `any`, on either side, the one in front first; else in front only. Never body `skip`.
+static func _near(S: SimState, A, r: float, any: bool, skip: int) -> int:
+	var best: int = -1
+	var bd: float = INF
+	var bf: bool = false
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var M = S.fighters[k]
+		if k == skip or _gone(M):
+			continue
+		var d: float = DirBands.dist(A, M)
+		var front: bool = SimWrap.sdx(A.x, M.x) * A.face >= 0.0
+		if d > r or (not any and not front):
+			continue
+		if (front and not bf) or (front == bf and d < bd):
+			best = k
+			bd = d
+			bf = front
+	return best
+
+
+## Body k has fallen: each seat whose target it was takes the nearest body in front within target.nearBh, or nobody, said ("fall"). Never someone
+## across the field. The seat whose blow felled it, with a press kept, is left to that press (_next: the string's 1.5 bh step).
+static func _fallen(S: SimState, k: int, A) -> void:
+	for q in range(SimHorde.seats):
+		var Q = S.fighters[q]
+		if Q.out or not hasTarget(Q) or S.horde.mark[q] != k or (Q == A and Q.hd.buf != 0):
+			continue
+		_setTarget(S, Q, _near(S, Q, float(_tc().nearBh) * DirBands.BH, false, k), "fall", Q == A)
+
+
+## Once a live tick (_marks): past target.leashBh from its target, a seat has nobody; a target gone without a fall (a test's away) takes the fall's rule.
+static func _hold(S: SimState, P) -> void:
+	if not hasTarget(P):
+		return
+	var k: int = S.horde.mark[S.fighters.find(P)]
+	var M = S.fighters[k]
+	if _gone(M):
+		_setTarget(S, P, _near(S, P, float(_tc().nearBh) * DirBands.BH, false, k), "fall")
+	elif DirBands.dist(P, M) > float(_tc().leashBh) * DirBands.BH:
+		_setTarget(S, P, -1, "leash")
+
+
+## The kept press, once the blow before it is over (landed, whiffed, or spoiled by a pack blow); B is the body that blow was at. With the switch
+## off, a fresh pick, as before. On (Game Design, 2026-12-09): a kept right-stick flick that picked a body other than the target as it was made
+## (T_FLICK) goes to it while it stands and is in reach, whether or not B fell, and it becomes the target, said ("point"). Otherwise, as a kept
+## face press: while the target stands, at it (in reach; else a swing at the air); once B, the target, has fallen, the nearest body within
+## target.stringStepBh, which becomes the target, else the fall's rule and the press dropped, said (horde_blow air, "kept"). It never takes a
+## new body further off (Game Design's Pile-On page section 6: "the string steps to the next body only on a press, within 1.5 bh"). The
+## change is made as the strike starts, never during one (Controls).
+static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
+	if not targetOn():
+		_throw(S, A, w)
+		return
+	var fp: int = _tg(A, T_FLICK) - 1
+	if fp >= 0:
+		_ts(A, T_FLICK, 0)
+		var F = S.fighters[fp]
+		if not _gone(F) and DirBands.dist(A, F) <= lungeReach(S):
+			_setTarget(S, A, fp, "point")
+			_throwAt(S, A, w, fp)
+			return
+	if B != null and _gone(B) and not (_live(S, A) and S.horde.mark[S.fighters.find(A)] != S.fighters.find(B)):   # (the target fell: a live target other than B, a shot's pick mid-blow, takes the press)
+		var b: int = S.fighters.find(B)
+		var n: int = -1
+		var bd: float = float(_tc().stringStepBh) * DirBands.BH
+		for k in range(SimHorde.seats, S.fighters.size()):
+			var M = S.fighters[k]
+			if k != b and not _gone(M) and DirBands.dist(A, M) <= bd:
+				bd = DirBands.dist(A, M)
+				n = k
+		if n >= 0:
+			_setTarget(S, A, n, "fall", own)
+			_throwAt(S, A, w, n)
+			return
+		if hasTarget(A) and S.horde.mark[S.fighters.find(A)] == b:
+			_setTarget(S, A, _near(S, A, float(_tc().nearBh) * DirBands.BH, false, b), "fall", own)   # (left to this press by _fallen)
+		SimFx.cue(S, A, "horde_blow", "air", "kept")   # dropped, said
+		return
+	if _live(S, A) and DirBands.dist(A, S.fighters[S.horde.mark[S.fighters.find(A)]]) <= lungeReach(S):
+		_throwAt(S, A, w, S.horde.mark[S.fighters.find(A)])
+		return
+	SimFx.cue(S, A, "horde_blow", "air", "kept")
+
+
 ## A player's pack blow lands.
 static func _land(S: SimState, A) -> void:
 	var h = A.hd
-	var M = DirBrawl.rivalOf(S, A)   # the mark
+	var M = _blowBody(S, A)   # the mark (with the kept target: the body this blow was thrown at)
 	var w: int = h.w
 	h.at = 0
 	h.t = 0
 	A.rush = null
+	var felled: bool = false   # (this blow felled its body: the kept press's fall is the player's own)
 	var tol: float = maxf(float(DirData.contact().reach), _offset() * 1.5) + SimDetMath.hypot(M.vx, M.vy) * SimConst.DT   # (a seat steps before the pack: its step-in ends where the body was, and the body has moved one tick since)
 	if M.out or M.hd.kind == 0 or M.hd.phase == 6 or DirBands.dist(A, M) > tol:
 		SimFx.cue(S, A, "horde_blow", "whiff", "")
@@ -582,6 +870,7 @@ static func _land(S: SimState, A) -> void:
 		_spoil(S, M)   # any blow spoils its wind-up
 		M.hd.worth -= _worth(w)
 		if M.hd.worth <= 0.0:
+			felled = true
 			_fell(S, A, M, w)
 		else:
 			M.hd.phase = 5
@@ -592,7 +881,7 @@ static func _land(S: SimState, A) -> void:
 	if h.buf != 0:   # the kept press: the string's next
 		var nw: int = h.buf
 		h.buf = 0
-		_throw(S, A, nw)
+		_next(S, A, nw, M, felled)
 
 
 ## Every mark names a body in the fight, or the first slot of the other side. A seat's moves to the nearest body in the fight only when its body
@@ -605,7 +894,14 @@ static func _marks(S: SimState) -> void:
 			continue
 		var M = S.fighters[R.mark[k]]
 		if f.hd.kind == 0:
-			if M.out or M.hd.phase == 6:
+			if targetOn():
+				_hold(S, f)   # the kept target: past the leash, nobody; gone some other way, the fall's rule
+				M = S.fighters[R.mark[k]]
+				if (M.out or M.hd.phase == 6) and not hasTarget(f):
+					var n: int = _near(S, f, INF, false, -1)
+					if n >= 0:
+						R.mark[k] = n   # nobody: whom it faces is the nearest body on the side it faces; with none there it keeps facing where its body went (no turn the player didn't make: that is step 5's, on a swing at the air)
+			elif M.out or M.hd.phase == 6:
 				R.mark[k] = _nearestPack(S, f)
 		elif f.hd.phase != 3 and (M.out or M.hd.phase == 7):
 			R.mark[k] = _markFor(S)
@@ -729,6 +1025,7 @@ static func _strike(S: SimState, f) -> void:
 		SimFx.cue(S, P, "horde_pack", "guarded", String(f.keys))
 		return
 	P.hd.taken += 1
+	var B = _blowBody(S, P) if P.hd.at != 0 else null   # (the body the spoiled blow was at)
 	P.hd.at = 0   # the flinch: the blow the player was throwing is spoiled. No stun, no gate
 	P.hd.t = 0
 	P.rush = null
@@ -738,7 +1035,7 @@ static func _strike(S: SimState, f) -> void:
 	if last and bool(_c().down.onLastBlow):
 		_down(S, P)
 	elif nb != 0:
-		_throw(S, P, nb)   # their next press is untouched: a press kept behind the spoiled blow is thrown now, never lost unsaid
+		_next(S, P, nb, B)   # their next press is untouched: a press kept behind the spoiled blow is thrown now, never lost unsaid
 
 
 ## A seat goes down: not launched, not away; its blow and kept press dropped, every wind-up at it spoiled. With no pad's seat still up, the run ends.
