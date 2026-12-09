@@ -257,7 +257,13 @@ func _motion_form() -> void:
 
 ## Motion setting, a brawl's slow swing: still; past a standing fighter's foot limit it waits for a hit-stop, and never cuts on its own.
 func _motion_brawl() -> void:
+	# Both stand: with window 10's hovering start (planet.json openingHoverDy) this match opens with one of the pair in the air,
+	# and with no input he stays there, where no foot limit applies. Off for this one match, as World's hover_start_check does.
+	var c: Dictionary = WorldPlanet.cfg()
+	var hover: float = float(c.get("openingHoverDy", 0.0))
+	c["openingHoverDy"] = 0.0
 	var S: SimState = _match()
+	c["openingHoverDy"] = hover
 	theta = 0.0
 	sw = {}
 	px = S.fighters[1].x   # the pivot on the other fighter, so one stands off it

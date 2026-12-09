@@ -175,7 +175,8 @@ var _lead: Array = [0.0, 0.0]   # the lead room a chased launch gets: world unit
 var _rush_pin_t: Array = [-1.0e9, -1.0e9]   # the last time each pane was pinned (the tests give the arrival a moment)    # the pane is pinned on a rush's arrival point until the rush ends
 var last_stand_shots: int = 0              # last-stand shots started (counted for the tests)
 var intro_cuts: int = 0                  # the intro's hard cuts (counted for the tests)
-var _in_phase: String = ""               # fall, land, stare or face
+var _in_phase: String = ""               # fall, land, arrive (a stop in the air), stare or face
+var _in_arr_t: float = 0.0               # seconds into an air arrival's settle (the arrive phase)
 var _in_slot: int = -1
 var _in_t: int = 0                       # rig ticks since intro_start
 var _in_crater_r: float = 0.0
@@ -1710,9 +1711,9 @@ func _read_events(S: SimState, events: Array) -> void:
 				_in_clock_t = -1.0
 				_pn = {}
 			"entrance_fall":
-				_intro_fall(S, int(_ef(ev, "actor", -1)), float(_ef(ev, "y", 0.0)), float(_ef(ev, "y1", 0.0)))
+				_intro_fall(S, int(_ef(ev, "actor", -1)), float(_ef(ev, "y", 0.0)), float(_ef(ev, "y1", 0.0)), float(_ef(ev, "dur", 0.0)))
 			"entrance_land":
-				_intro_land(S, int(_ef(ev, "actor", -1)), float(_ef(ev, "r", 0.0)))
+				_intro_land(S, int(_ef(ev, "actor", -1)), float(_ef(ev, "r", 0.0)), String(_ef(ev, "mode", "")) == "air")
 			"staredown_start":
 				_intro_stare(S, int(float(_ef(ev, "dur", 2.5)) * 60.0 + 0.5))
 			"clock_start":
@@ -2637,7 +2638,7 @@ func _intro_adopt(S: SimState) -> void:
 	for i in range(2):
 		var f = _F[i]
 		if f.state == "intro" or f.state == "waiting":
-			var g: float = WorldTerrain.groundY(S, f.x)
+			var g: float = _arrive_y(S, i)   # (a hovering start's lower fighter arrives in the air: down is his hover height, not the ground)
 			if f.y >= g + SimIntro.fallHeight - 1.0:
 				held[i] = true
 			elif f.y > g + 4.0:
@@ -2646,7 +2647,7 @@ func _intro_adopt(S: SimState) -> void:
 	split_wanted = false
 	sep = 0.0
 	if falling >= 0:
-		var fg: float = WorldTerrain.groundY(S, _F[falling].x)
+		var fg: float = _arrive_y(S, falling)
 		_intro_fall(S, falling, fg, fg + SimIntro.fallHeight)
 	elif held[0] != held[1]:
 		var a: int = 1 if held[0] else 0
@@ -2654,12 +2655,15 @@ func _intro_adopt(S: SimState) -> void:
 		for c in S.craters:
 			if absf(SimWrap.sdx(c.x, _F[a].x)) < 8.0:
 				cr = c.r
-		_intro_land(S, a, cr)
+		var air: bool = _arrive_y(S, a) > WorldTerrain.groundY(S, _F[a].x) + 4.0
+		_intro_land(S, a, 0.0 if air else cr, air)
+		if air:
+			_in_arr_t = CamParams.INTRO_ARRIVE_T   # a reset is a cut already: the settled frame at once
 	elif not held[0] and not held[1]:
 		_intro_stare(S, int(S.intro.left))
 
 
-func _intro_fall(S: SimState, a: int, ground_y: float, top_y: float) -> void:
+func _intro_fall(S: SimState, a: int, ground_y: float, top_y: float, dur: float = 0.0) -> void:
 	if a < 0 or a > 1:
 		return
 	intro_active = true
@@ -2686,12 +2690,37 @@ func _intro_fall(S: SimState, a: int, ground_y: float, top_y: float) -> void:
 		return   # refused by the register: no fall shot
 	_shot_pitch = 0.0
 	_intro_cut(S, a)
+	if dur > 0.0 and _arrive_y(S, a) > WorldTerrain.groundY(S, _F[a].x) + 4.0:
+		# An air arrival's fall starts at its fastest and slows to a stop (the sim's closed form (1 - p)^2): the follow's speed lead
+		# starts at that speed, 2 x height / time, not at rest (from rest it caught up over ten ticks, a 114 px lurch and a bob).
+		_vly[a] = -2.0 * _in_fall_h / dur
 
 
-func _intro_land(S: SimState, a: int, crater_r: float) -> void:
+func _intro_land(S: SimState, a: int, crater_r: float, air: bool = false) -> void:
 	if a < 0 or a > 1:
 		return
 	intro_active = true
+	if air:
+		# An arrival in the air (window 10's hovering start): he brakes to a stop with no ground under him, so nothing lands:
+		# no cut to the low angle, no push, no shake. The fall shot stays on him and settles with his brake, over
+		# INTRO_ARRIVE_T, to the arrive framing. In reduced motion the camera already waits still on the spot: he arrives into it.
+		_in_phase = "arrive"
+		_in_slot = a
+		_in_crater_r = 0.0
+		_in_arr_t = 0.0
+		if solo_kind == "intro" and solo_slot == a:
+			return
+		if reduced_motion and _ov_kind == "intro":
+			return
+		# (the fall shot was not his, as after a reset or a refused cut: the shot is taken on him now, a cut as the landing's)
+		var n_air: int = cut_refused
+		_begin_solo("intro", a, 5, 0.0, S, true)
+		if cut_refused > n_air:
+			return
+		_shot_pitch = 0.0
+		_in_arr_t = CamParams.INTRO_ARRIVE_T
+		_intro_cut(S, a)
+		return
 	_in_phase = "land"
 	_in_slot = a
 	_in_crater_r = crater_r
@@ -2711,6 +2740,21 @@ func _intro_land(S: SimState, a: int, crater_r: float) -> void:
 		_hit_hold[a] = 0.1
 		_shk[a] = maxf(_shk[a], CamParams.INTRO_SHAKE)
 		_shk[1 - a] = maxf(_shk[1 - a], CamParams.INTRO_SHAKE * 0.5)
+
+
+## Where fighter i's entrance stops: the ground under him, or for the lower fighter of a hovering start (World, window 10;
+## WorldPlanetWorld.openingHover) his height in the air.
+func _arrive_y(S: SimState, i: int) -> float:
+	var f = _F[i]
+	var hv: Array = WorldPlanetWorld.openingHover(S)
+	if hv.size() == 2 and S.fighters[int(hv[0])] == f:
+		return float(hv[1])
+	return WorldTerrain.groundY(S, f.x)
+
+
+## An air arrival's settle, 0 to 1, eased.
+func _arrive_w() -> float:
+	return smoothstep(0.0, 1.0, clampf(_in_arr_t / CamParams.INTRO_ARRIVE_T, 0.0, 1.0))
 
 
 ## One view at once: the shot's end normally lets the solo pane keep the screen until the panes are one (e_hold), which
@@ -2785,6 +2829,8 @@ func _intro_mult() -> float:
 func _update_intro(S: SimState) -> void:
 	if intro_active:
 		_in_t += 1
+		if _in_phase == "arrive":
+			_in_arr_t += DT
 	if _in_clock_t >= 0.0:
 		_in_clock_t += DT
 		if _in_clock_t > CamParams.INTRO_EASE_OUT:
@@ -3507,6 +3553,8 @@ func _own_zoom_target(S: SimState, i: int) -> float:
 						r = CamParams.INTRO_R_FALL * m
 					"face":
 						r = CamParams.INTRO_FACE_R * m
+					"arrive":
+						r = lerpf(CamParams.INTRO_R_FALL, CamParams.INTRO_ARRIVE_R, _arrive_w()) * m
 					_:
 						var zf: float = CamParams.INTRO_LAND_FIT * vw / (2.0 * maxf(_in_crater_r, 60.0))
 						r = clampf(zf * CamParams.BODY_H / vh_s, CamParams.INTRO_R_LAND_MIN, CamParams.INTRO_R_LAND_MAX) * m
@@ -3619,6 +3667,8 @@ func _anchor(S: SimState, i: int) -> Vector2:
 				solo_pt = Vector2(vw * 0.5, vh * CamParams.INTRO_FALL_ANCHOR_Y)
 			"face":
 				solo_pt = Vector2(vw * (0.42 if _F[i].face >= 0.0 else 0.58), vh * 0.66)
+			"arrive":
+				solo_pt = Vector2(vw * 0.5, vh * lerpf(CamParams.INTRO_FALL_ANCHOR_Y, CamParams.INTRO_ARRIVE_ANCHOR_Y, _arrive_w()))
 			_:
 				solo_pt = Vector2(vw * 0.5, vh * (CamParams.INTRO_LAND_ANCHOR_Y if not reduced_motion else 0.62))
 	if solo_kind == "wreck" and solo_slot == i:
@@ -4172,7 +4222,7 @@ func _update_cameras(S: SimState) -> void:
 			# The camera falls a little slower than he does, so he drops through the frame (INTRO_FALL_DROP units from the
 			# top at the start to the anchor at the touchdown) and the ground comes up: pinned on him, the sky shows no fall.
 			var kf: float = clampf(1.0 - CamParams.INTRO_FALL_DROP / _in_fall_h, 0.0, 1.0)
-			var gf: float = WorldTerrain.groundY(S, f.x)
+			var gf: float = _arrive_y(S, i)   # where he stops: the ground, or a hovering start's height (he settles on the anchor there too)
 			fy_ref = gf + CamParams.CHEST + kf * (f.y - gf)
 			lead_w = kf
 		elif f.state == "launched" and not stiff and CamParams.LOW_AIR_DEAD > 0.0:
@@ -4250,7 +4300,10 @@ func _update_cameras(S: SimState) -> void:
 			# at ai seed 4, tick 1809, with no flight before it) is a position step, not a motion: the focus holds its height for
 			# SETDOWN_HOLD ticks and the pane's picture does not shift by 150 pixels in one tick (a third of the frame's edges
 			# changing at once); he moves down the screen instead, and the filter takes him back after the hold.
-			if f.state != "launched" and absf(vym) * DT > CamParams.SETDOWN_STEP and absf(float(_pvy_last[i])) < 1500.0 and not _cut_now:
+			# (Not an intro's fall: the sim's entrance moves him by a closed form with no speed, and an air arrival's starts at its fastest,
+			# 394 units in its first tick, which read as a set-down and held the camera through the whole fall, then let go in one 68-unit step.)
+			var falling_in: bool = solo_kind == "intro" and _in_phase == "fall" and solo_slot == i
+			if f.state != "launched" and absf(vym) * DT > CamParams.SETDOWN_STEP and absf(float(_pvy_last[i])) < 1500.0 and not _cut_now and not falling_in:
 				_ydefer[i] = CamParams.SETDOWN_HOLD
 			if int(_ydefer[i]) > 0:
 				_ydefer[i] = int(_ydefer[i]) - 1
@@ -5361,6 +5414,13 @@ func _make_frame(S: SimState) -> SplitFrame:
 	f.shake = _shk.duplicate()
 	f.pitch = _pitch_now
 	f.focus_z = PackedFloat64Array([float(_fzo[0]), float(_fzo[1])])
+	if solo_kind == "intro" and _in_phase == "fall" and solo_slot >= 0 and solo_slot <= 1 and not reduced_motion and f.pitch == 0.0:
+		# An intro fall's subject is never over the top edge: an air arrival's fall starts at its fastest, and on the cut's frame
+		# the follow's speed lead drew him 57 px above the screen (split_sweep's intro rows). His chest stays INTRO_FALL_EDGE of the
+		# height under it. The drawn frame only: the rig's own state is untouched, so the tick after, the follow is as it was.
+		var sp: int = solo_slot if f.shows(solo_slot) else 0
+		var top: float = (CamParams.PLANE_Y - CamParams.INTRO_FALL_EDGE) * vh / maxf(f.cam_z[sp], 0.001)
+		f.cam_y[sp] = maxf(f.cam_y[sp], _F[solo_slot].y + CamParams.CHEST - top)
 	f.panel = _panel_frame(S)
 	f.fade = clampf(_cut_fade / (CamParams.REDUCED_CUT_FADE if reduced_motion else CamParams.CUT_FADE), 0.0, 1.0) if _cut_fade > 0.0 else 0.0
 	_slam_done = false

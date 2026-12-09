@@ -532,6 +532,7 @@ const TRANSFORM_R2: float = 0.07
 const INTRO_R_FALL: float = 0.10       # the descent: the faller at this fraction of the screen height, the camera falling with him
 const INTRO_FALL_ANCHOR_Y: float = 0.38  # ... high in the frame, so the ground that comes up is below him
 const INTRO_FALL_DROP: float = 180.0    # the faller starts this far above his anchor and drops to it as he lands (units)
+const INTRO_FALL_EDGE: float = 0.05     # ... and the fall's speed lead keeps his chest at least this fraction of the height under the top edge
 const INTRO_R_LAND_MIN: float = 0.07   # the landing: low and wide, the crater's diameter filling INTRO_LAND_FIT of the width,
 const INTRO_R_LAND_MAX: float = 0.12   # ... his height between these
 const INTRO_LAND_FIT: float = 0.55
@@ -539,6 +540,9 @@ const INTRO_LAND_PITCH: float = -6.0   # the low angle (limited by the ground ru
 const INTRO_LAND_ANCHOR_Y: float = 0.74
 const INTRO_LAND_PUSH: float = 0.06     # the touchdown's impact push, 0.1 s
 const INTRO_SHAKE: float = 10.0         # the touchdown's shake, px before the cap and the player's scale
+const INTRO_ARRIVE_T: float = 0.6       # an arrival in the air (window 10's hovering start: the sim's entrance_land with mode "air"): no touchdown, so no cut,
+const INTRO_ARRIVE_R: float = 0.12      # ... angle, push or shake; the fall shot settles with his brake, easing over this long to his height at this fraction
+const INTRO_ARRIVE_ANCHOR_Y: float = 0.62   # ... of the screen and to this anchor (the solo shots' own)
 # --- the building stage and the launch that is not followed (docs/camera/buildings-in-frame.md sections 3 and 7) ---
 const STAGE_ZOOM_MIN: float = 0.5      # a stage is never wider than this zoom at 720p (the body at 37 px, 5.2% of the height)
 const STAGE_MARGIN: float = 0.15       # of the width, each side of the two links a stage frames
