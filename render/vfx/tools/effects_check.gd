@@ -2521,6 +2521,20 @@ func _intro() -> void:
 		if gone_by < 0 and hq.debris.bits.filter(func(b): return b.kind == VfxDebris.PUFF or b.kind == VfxDebris.CHUNK).is_empty():
 			gone_by = k
 	_check(gone_by >= 0 and gone_by < 100, "every puff and chunk of the landing has cleared within 100 ticks (%d)" % gone_by)
+	# World's hovering start: the lower fighter's arrival stops in the air (entrance_land mode "air", r 0, y the hover height): nothing lies under the feet, so nothing is made. The other fighter's landing is as ever.
+	var airy: float = WorldTerrain.groundY(S, plains) + 781.0
+	var air := func(actor: float): return VfxMock.ev("entrance_land", {"actor": actor, "x": plains, "y": airy, "z": 0.0, "y1": airy + 6000.0, "r": 0.0, "mode": "air"})
+	var ha := VfxHub.new()
+	ha.reset(S, 6)
+	ha.px_per_unit = 0.3
+	_tick(S, ha, [VfxMock.ev("entrance_fall", {"actor": 0.0, "x": plains, "y": airy, "z": 0.0, "y1": airy + 6000.0, "dur": 0.6})])
+	_tick(S, ha, [air.call(0.0)])
+	for k in range(30):
+		_tick(S, ha, [])
+	_check(ha.debris.spawned == 0 and ha.debris.bits.is_empty() and ha.debris.jobs.is_empty() and ha.earth.contact_events == 0 and ha.earth.contact_made == 0 and ha.water.slaps == 0 and ha.crack_sets.is_empty(), "an arrival that stops in the air makes no dust, ring, clods, splash or crack (%d bits, %d contacts)" % [ha.debris.spawned, ha.earth.contact_events])
+	_tick(S, ha, [VfxMock.ev("entrance_fall", {"actor": 1.0, "x": plains, "y": 0.0, "z": 0.0, "y1": 6000.0, "dur": 0.6})])
+	_tick(S, ha, [land.call(1.0)])
+	_check(ha.earth.contact_events == 1 and ha.debris.bits.filter(func(b): return b.kind == VfxDebris.RING).size() == 1, "the other fighter's landing on the ground, after it, throws its dust and ring as ever")
 	# Rulings 2026-10-30 row 13: with the floor on, an entrance landing in deep water digs nothing (the cue arrives at the sheet with r 0): a splash on the sheet, short, and no clods or dust. Dry land and shallows keep the landing.
 	var floor_ent: bool = WorldFill.floorOn()
 	WorldFill.setFloor(true)
@@ -2557,6 +2571,11 @@ func _intro() -> void:
 		hws.reset(S, 6)
 		_tick(S, hws, [wland.call(0.0)])
 		_check(hws.water.slaps == 0 and hws.debris.bits.size() == 0, "a landing with no fall before it (the skipped intro) throws no splash either")
+		var hwa := VfxHub.new()
+		hwa.reset(S, 6)
+		_tick(S, hwa, [wfall])
+		_tick(S, hwa, [VfxMock.ev("entrance_land", {"actor": 0.0, "x": deep_x, "y": sheet_y + 200.0, "z": 0.0, "y1": sheet_y + 6200.0, "r": 0.0, "mode": "air"})])
+		_check(hwa.water.slaps == 0 and hwa.debris.spawned == 0, "an arrival that stops in the air over deep water (r 0) throws no splash")
 		var hwr := VfxHub.new()
 		hwr.reduced_motion = true
 		hwr.reset(S, 6)

@@ -432,7 +432,8 @@ func _consume(S: SimState, events: Array) -> void:
 				_fell[fa] = true
 		elif e.type == "entrance_land":
 			var la: int = int(e.actor)
-			if la >= 0 and la < 2 and _fell[la]:
+			# mode "air" (World's hovering start): the arrival brakes and stops in the air, so there is nothing under the feet: no dust, no ring, no clods, no splash.
+			if la >= 0 and la < 2 and _fell[la] and String(_g(e, "mode", "")) != "air":
 				debris.quality = quality
 				debris.reduced = reduced_motion
 				if sheet_splash_enabled and water_enabled and WorldFill.floorOn() and float(_g(e, "r", 0.0)) < 1.0 and not WorldWater.burialOK(S, float(e.x)):   # he came down onto the sheet and dug nothing (rulings 2026-10-30 row 13): a splash, not clods and dust
