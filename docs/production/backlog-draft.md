@@ -1,6 +1,6 @@
 # Backlog (draft): one table keyed by register id
 
-_Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Production Operations drafts). Built for 2026-12-08 by tools/build-tracker.mjs from the audit's register (270 rows), the tracker's status and the corrective plan of 2026-11-07. Rows marked † are held to the EP's tables (see milestones.md). Status words as in the tracker; "not placed" is a row outside the milestones (the nice-to-have pool, or after Alpha)._
+_Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Production Operations drafts). Built for 2026-12-09 by tools/build-tracker.mjs from the audit's register (270 rows), the tracker's status and the corrective plan of 2026-11-07. Rows marked † are held to the EP's tables (see milestones.md). Status words as in the tracker; "not placed" is a row outside the milestones (the nice-to-have pool, or after Alpha)._
 
 **What is still missing from this draft.** The sources the EP passes: the EP's owed-by-owner list, QA's bug list (the register notes it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09: row A-QA-03) and the list of parked folders (494 uncommitted paths under pending/). Anything in those that has no register row goes in the last table, with a source and an owner; nothing is dropped.
 
@@ -44,7 +44,7 @@ _Draft for the Executive Producer, who owns and commits it (row A-PROCESS-02; Pr
 | A-MODES-15 | A1 | ui-ux | S | minor | landed |  | The Rail menu the owner picked is switched off on main and on only in the played build, so a candidate built… |
 | A-NET-05 | A1 | simulation-engine | S | major | landed |  | A replay carries a hash of its data, its format and its input version but no build id, so a replay from a… |
 | A-PERF-04 | A1 | performance-platform | S | major | not started |  | Nothing about frame rate, loading or memory has been measured on the build Orb last played, and no windowed… |
-| A-PERF-06 | A1 | performance-platform | S | major | not started |  | No loading time is on file for the desktop game with menus, the tile ground and generated planets; the last… |
+| A-PERF-06 | A1 | performance-platform | S | major | reported |  | No loading time is on file for the desktop game with menus, the tile ground and generated planets; the last… |
 | A-PERF-07 | A1 | performance-platform | S | major | landed |  | Memory has never been measured on a desktop build, and growth over time is marked not measured, so the soak's… |
 | A-PERF-08 | A1 | rendering-techart | S | major | briefed |  | The game sets no window: there is no display section in the project file and no fullscreen, resolution,… |
 | A-PROCESS-01 | A1 | production-ops | S | major | landed |  | No written change-control rule for the feature freeze and no ideas log exist, and the EP's playbook points to… |
@@ -323,4 +323,4 @@ From the corrective plan: none. Every item without a closing entry, or with an o
 
 **From QA's bug list** (qa/known-bugs.md; the register's row A-QA-03 says it holds 1 of the 52 problems Orb reported from 2026-11-01 to 2026-11-09, so it is not the whole bug list). Entries: KB-001 to KB-006 (the pinned prototype, open as coded, no release blocked) and GB-001 to GB-009. Not closed: GB-003 camera jolt on a knock-away (with Camera), GB-004 a design call, GB-005 mountain tumbles (with World), GB-007 rocks round a fast fighter (not reproduced), GB-009 the blaster's balance. Fixed but not re-verified in play: GB-002, GB-006. None has a register row; they are listed apart until QA's rows A-QA-03 and A-QA-07 re-read the list against the played build.
 
-**From the parked folders** (docs/*/pending, file counts read 2026-12-08): accessibility 7, animation 48, architecture 45, art 6, audio 81, camera 358, combat 165, controls 57, design 0, director 217, legal 0, marketing 1, narrative 20, net 0, perf 8, qa 14, rendering 160, sim 172, tools 233, ui 39, vfx 75, world 84 (1790 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.
+**From the parked folders** (docs/*/pending, file counts read 2026-12-09): accessibility 7, animation 51, architecture 45, art 6, audio 81, camera 360, combat 165, controls 57, design 0, director 217, legal 0, marketing 1, narrative 20, net 0, perf 8, qa 14, rendering 160, sim 176, tools 233, ui 39, vfx 77, world 88 (1805 files in all). A parked folder is not proof of unlanded work (grep main first); the EP's A-PROCESS-03 sorts them by owner.

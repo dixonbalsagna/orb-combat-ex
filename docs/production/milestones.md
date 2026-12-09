@@ -1,6 +1,6 @@
 # Milestone tracker
 
-_Live page. Last built from status.json for **2026-12-08**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
+_Live page. Last built from status.json for **2026-12-09**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
 
 **Nothing on this page decides anything.** The path to Alpha (docs/ep/alpha/audit-2026-11-13/04-path-to-alpha.md) is the audit's recommendation. Orb accepted the first group of the path's decisions on 2026-11-13 (table below); every other milestone, size and week range stays a recommendation until Orb approves it.
 
@@ -18,7 +18,7 @@ _Live page. Last built from status.json for **2026-12-08**. It is rebuilt every 
 
 | Milestone | What it proves | Rows | Not started | Briefed | Reported | Landed | Tokens (path) | Weeks (path) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A1 | Main is the game Orb plays | 77 | 13 | 5 | 11 | 48 | 55M | 2 to 4 |
+| A1 | Main is the game Orb plays | 77 | 12 | 5 | 12 | 48 | 55M | 2 to 4 |
 | A2 (now) | Safe to hand out; two real Steam Decks have run it | 41 | 5 | 1 | 19 | 16 | 34M | 2 to 4 |
 | A3 | The fight's new rules, and LAN inside the game | 27 | 21 | 0 | 3 | 3 | 53M | 3 to 5 |
 | A4 | Horde, teams, your own planet, the whole fighter | 19 | 16 | 2 | 1 | 0 | 57M | 2 to 3 |
@@ -77,7 +77,7 @@ _Source: docs/ep/proposals/combat-overhaul-directive.md, section 6; qa/known-bug
 
 ### The look lane (the Look Profile: auras and energy you can shape)
 
-_Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everything is unlocked for the alpha. The spec says the work sits in no milestone, and that stopping after L3 means nothing below it is briefed._
+_Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everything is unlocked for the alpha. The spec says the work sits in no milestone, and that stopping after L3 means nothing below it is briefed. EP ruling, 9 December: the lane goes into milestone A4 (ADD-A4-01)._
 
 | Item | What | Owner | State | Evidence, or what it waits on |
 | --- | --- | --- | --- | --- |
@@ -189,7 +189,7 @@ The builds, play files, reports and clips Orb keeps are about 2.9 GB in one git-
 
 **What Orb can play.** The first desktop build of their own game: a Windows program that opens on the left-panel menus, on the round planet, with the pad as Orb plays it and flight at 3500. The start menu lists the modes that exist today, lets each player pick a fighter, and has a Quit row.
 
-**Size (the path's estimate).** 55M (the sprint adds about 12M for the planet, terrain, destruction and clipping scope); 2 to 4 weeks. **Rows:** 77: 13 not started, 5 briefed, 11 reported, 48 landed.
+**Size (the path's estimate).** 55M (the sprint adds about 12M for the planet, terrain, destruction and clipping scope); 2 to 4 weeks. **Rows:** 77: 12 not started, 5 briefed, 12 reported, 48 landed.
 
 **Golden window.** GW1 "Main is the game" (12 rows: A-AI-05, A-AI-10, A-CODE-01, A-COMBAT-05, A-COMBAT-11, A-COMBAT-14, A-CONTROLS-02, A-CONTROLS-04, A-ENERGY-04, A-ENERGY-05, A-MODES-07, A-WORLD-01). GW1a: the golden record is made first on the kept 9 November build's own data as the target; the switch groups land one owner at a time (pad, computer opponent, match-ending rules, round planet, camera, look, sound sets, left-panel menus), each with its own gate run and side-by-side; A-CODE-01 closes when main reproduces the target bit for bit. GW1b, straight after: the riders (backburnered meters set to zero, the two stray-beam fixes, the computer's perfect-block fix, flight 3500), then one re-record. GW1c, after GW1b: the planet scope Orb added (five sizes, terrain step 2, destruction, clipping), its own window. A-NET-05 (the build id in a replay) lands before the window.
 
@@ -227,7 +227,7 @@ _None open that this milestone needs._
 | game-design | 3 | 0 | 0 | 0 | 3 |
 | legal-ip | 1 | 0 | 0 | 0 | 1 |
 | orb | 2 | 0 | 0 | 0 | 2 |
-| performance-platform | 3 | 2 | 0 | 0 | 1 |
+| performance-platform | 3 | 1 | 0 | 1 | 1 |
 | production-ops | 3 | 0 | 0 | 0 | 3 |
 | qa-balance | 9 | 0 | 0 | 6 | 3 |
 | rendering-techart | 3 | 0 | 1 | 0 | 2 |
@@ -319,7 +319,7 @@ _None open that this milestone needs._
 | Row | What it is | Size | Window | Status | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | A-PERF-04 | Nothing about frame rate, loading or memory has been measured on the build Orb last played, and no windowed native… | S |  | not started | wave 2, from Saturday 14 Nov |
-| A-PERF-06 | No loading time is on file for the desktop game with menus, the tile ground and generated planets; the last native… | S |  | not started | wave 2, from Saturday 14 Nov |
+| A-PERF-06 | No loading time is on file for the desktop game with menus, the tile ground and generated planets; the last native… | S |  | reported | 231957c03 — Performance's quiet window on 77c7f294e puts the desktop game's start at 11 to 15 s to the menu (docs/perf/quiet-window-2026-12-07.md, 231957c03). Marked reported on the EP's ruling, 9 December. The faster boot step (e20a35e05, 12.4 s to 2.7 s headless) landed after that reading. |
 | A-PERF-07 | Memory has never been measured on a desktop build, and growth over time is marked not measured, so the soak's 10%… | S |  | landed | 68d5b9f3 — Desktop memory and its growth over two hours are measured and saved on both platforms (Windows 15.5 MiB an hour against 130 before). From git, 28 Nov. |
 
 **production-ops** (3)
@@ -373,7 +373,7 @@ _None open that this milestone needs._
 | A-TOOLS-01 | No one command or CI run makes the Windows and Linux desktop builds of the game as Orb plays it, the solo game… | L |  | reported | CI run 43589936940 (owner-private, green, 53 steps, Linux hash matches); local one-command build db4f85a2, proof d3d5bd66 (local) — CI part met (EP status 3, Sat 14 Nov 03:50). Not closed: the first desktop build is still to be compared by stills on the same replay, Windows then Linux (A1 build step 6). |
 | A-TOOLS-07 | A build carries a commit and a date but no version number, the Windows program's version fields are empty, no changelog… | S |  | briefed | wave 1 brief (docs/ep/sprints/A1-sprint.md) |
 | A-TOOLS-08 | The Godot check job's time swings from about 35 to 62 minutes on unchanged game code against a 75-minute limit, and the… | S |  | landed | 047d4037 — Also f391fec4 (EP status 1). |
-| A-TOOLS-09 | The owner's builds, play files, reports and clips sit in one git-ignored folder of about 2.9 GB on one disk, with no… | S |  | landed | f391fec4 — Landed f391fec4 (plan). Orb's answer on where the second copy lives is still open; last copy made: none yet. |
+| A-TOOLS-09 | The owner's builds, play files, reports and clips sit in one git-ignored folder of about 2.9 GB on one disk, with no… | S |  | landed | f391fec4 — Landed f391fec4 (plan, docs/tools/backup.md). Second copy: Orb named a new folder on their E: drive on 14 November, 00:30 (docs/ep/vision.md, "Backups and the night"), and the EP ran backup-kept.mjs into E:Claude ModzMeridian backups that night: 20,409 files (1,436 MB) copied and verified whole. So the earlier "place still open, no copy made" is out of date. Not on record: any copy since, or whether that folder still holds the builds Orb has played since 14 November (the folder was 2.9 GB on 13 November). The EP asks Tools to say. |
 | A-TOOLS-10 | The playbook's build-verification rule cites a script that is not in the repository and a tool name that matches no… | S |  | landed | 047d4037 — Also f391fec4 (EP status 1). |
 | A-TOOLS-13 | No CI job ever starts a Windows build: every job runs on Linux, and the desktop workflow reads the Windows program's… | S |  | landed | dce749fc — The Windows job (windows-local) landed in dce749fc, fixes 5bf9ff46 and 575bf093; third dispatch green (run 44898139674): the Windows build's bench hash equals Linux's (cc3a8b1d073bf222). Record: docs/tools/runs/d168a518/windows-local-dispatch-1.md. Earlier: 047d4037, f391fec4 (EP, 2026-11-21). |
 | A-TOOLS-15 | Corrective item CD-21 (stop silent passes: 'grandfathered', 'report only' and 'CHECK' lines that print as exceptions in… | S |  | landed | f391fec4 — A-TOOLS-09: the backup plan is landed; where the second copy lives is still Orb's answer. |
@@ -405,7 +405,7 @@ _None open that this milestone needs._
 | ADD-A1-01 | world-environment | Selectable planet sizes (Orb counts A1 with small, medium and big): each generates, plays and holds the shipped quality on Orb's PC, and its frame cost is read in a quiet window. | reported | ac4ba152 (medium, GW1c); 85b2b9b2 and 3db4a4f8 (small, medium and big offered, 26 Nov); a clear opening on every size (touchClear on) landed in window 8 (4613fe5b1); window 9b opens fights 2400 to 3100 from the nearest town (0f112eaa5); window 10 has World's hover opening (Game Design's ruling C, docs/design/rulings-2026-12-08.md) | Orb, 2026-11-13 night (ideas-log ID-22) |
 | ADD-A1-02 | world-environment | Terrain (World, with Camera): terrain step 2 (globe-step2) re-cut so Camera's chase check passes, then the path's terrain rows. | not started | planned in docs/ep/sprints/A1-sprint.md | Orb, 2026-11-13 night (ideas-log ID-22) |
 | ADD-A1-03 | world-environment | Destruction (World, with VFX): craters and trenches drawn where you stand, and buildings breaking at every tier without the rebound Orb saw. | reported | 5263c1a6 (plan); GW1b riders 088264b3 (wall cone) and 78081692 (bounce count) | Orb, 2026-11-13 night (ideas-log ID-22) |
-| ADD-A1-04 | rendering-techart | Clipping (Rendering, with Animation): fighters' feet meet the drawn ground, and no fighter sinks into a crater or a building. | reported | ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; window 9b: a body's own column keeps its lift (ea1108579), and feet_check --size=big --split passes on that tree (0 of 1628 samples over; docs/rendering/runs/406ce591/w9b-feet-fix). The check now fills tiles on the steady clock (fdc18fbce), so whether a player can still see the earlier sunk stretch on a big planet is Rendering's to say | Orb, 2026-11-13 night (ideas-log ID-22) |
+| ADD-A1-04 | rendering-techart | Clipping (Rendering, with Animation): fighters' feet meet the drawn ground, and no fighter sinks into a crater or a building. | reported | ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; window 9b: a body's own column keeps its lift (ea1108579), and feet_check --size=big --split passes on that tree (0 of 1628 samples over; docs/rendering/runs/406ce591/w9b-feet-fix). The check now fills tiles on the steady clock (fdc18fbce), so whether a player can still see the earlier sunk stretch on a big planet is Rendering's to say; 8 December, Rendering: the sunk stretch is not gone. A slow machine shows the foot 26 to 29 units off the drawn ground (41 of 105 samples over 8); a machine that keeps up shows 8 to 11 units, in a wet dent the coarse tiles cannot follow (docs/rendering/runs/fdc0ed4d/tile-fill-boot/readings.txt, section 1). Next: fair rebake ordering (Rendering, window 10, in progress) and the wet dent (waits on World's dry-or-flood question) | Orb, 2026-11-13 night (ideas-log ID-22) |
 | ADD-A1-05 | encounter-systems | Launch rebound bug (Encounter Systems, with World): a fighter that bounces off something in the background must not ricochet on an unrealistic path. Done test: no launch rebound leaves a structure or terrain at an angle or speed the contact cannot explain, read over seeded launches, plus Orb's eye at A1. | reported | 088264b3 (wall cone), 78081692 (bounce count); window 8 landed the bounce cap by power tier (4966002fb), launches scaled by tier (d0dde31a9) and no chase catch on a B send until the body is down (cfb501229) | Orb, 2026-11-14 (ideas-log ID-24) |
 
 ## A2. Safe to hand out; two real Steam Decks have run it — the milestone the project is in
@@ -553,6 +553,12 @@ _6 more rows of this milestone are listed only on the full table (milestone-rows
 - **rendering-techart** (2): A-MODES-03, A-MODES-09
 - **simulation-engine** (2): A-CODE-05, A-COMBAT-12
 - **world-environment** (2): A-WORLD-02 [briefed], A-WORLD-09
+
+**Added since the path, outside the register** (1 items; they have no register row, so they are listed apart and not counted in the 19 rows above). They belong to window GW1c; each shows its own state.
+
+| Item | Owner | What | Status | Evidence | Where it came from |
+| --- | --- | --- | --- | --- | --- |
+| ADD-A4-01 | stand-in leads; VFX, UI | The look lane: aura and energy you shape in the game. A Style screen with the energy toy's aura controls for both fighters, everything unlocked, kept between sessions, and the beam taking the look's colour and pattern. The character creator stays a toy through the alpha. | not started | docs/ep/proposals/alpha-from-orbs-chair.md (section 3); docs/ep/proposals/look-profile-spec.md section 9 (items L1 to L8, L14 in the look lane); the stand-in's style-screen-alpha.md is not yet written | EP ruling, 9 December (the look lane goes into A4); Orb, 27 and 28 November: all unlocked for the alpha |
 
 ## A5. A newcomer on a Deck, alone; the last numbers settle
 

@@ -1,6 +1,6 @@
 {
   "_about": "The one file the tracker's status comes from. The Executive Producer's status messages change this file (Production Operations edits it), then `node docs/production/tools/build-tracker.mjs` rebuilds milestones.md and milestone-rows.md. Allowed row statuses: not started, briefed, reported, landed. A landed row needs a commit id in ref; a reported row needs a report or record in ref.",
-  "asOf": "2026-12-08",
+  "asOf": "2026-12-09",
   "audit": "docs/ep/alpha/audit-2026-11-13",
   "current": "A2",
   "defaultStatus": {
@@ -147,7 +147,7 @@
     "A-TOOLS-09": {
       "status": "landed",
       "ref": "f391fec4",
-      "note": "Landed f391fec4 (plan). Orb's answer on where the second copy lives is still open; last copy made: none yet."
+      "note": "Landed f391fec4 (plan, docs/tools/backup.md). Second copy: Orb named a new folder on their E: drive on 14 November, 00:30 (docs/ep/vision.md, \"Backups and the night\"), and the EP ran backup-kept.mjs into E:Claude ModzMeridian backups that night: 20,409 files (1,436 MB) copied and verified whole. So the earlier \"place still open, no copy made\" is out of date. Not on record: any copy since, or whether that folder still holds the builds Orb has played since 14 November (the folder was 2.9 GB on 13 November). The EP asks Tools to say."
     },
     "A-LEGAL-08": {
       "status": "landed",
@@ -584,6 +584,11 @@
       "status": "reported",
       "ref": "231957c03",
       "note": "Performance read it in the quiet window on 77c7f294e (docs/perf/quiet-window-2026-12-07.md): press to the game's first answer is under 50 ms, drawing not included. The drawn half is in Orb's one-click kit, which is waiting."
+    },
+    "A-PERF-06": {
+      "status": "reported",
+      "ref": "231957c03",
+      "note": "Performance's quiet window on 77c7f294e puts the desktop game's start at 11 to 15 s to the menu (docs/perf/quiet-window-2026-12-07.md, 231957c03). Marked reported on the EP's ruling, 9 December. The faster boot step (e20a35e05, 12.4 s to 2.7 s headless) landed after that reading."
     }
   },
   "added": [
@@ -623,7 +628,7 @@
       "owner": "rendering-techart",
       "what": "Clipping (Rendering, with Animation): fighters' feet meet the drawn ground, and no fighter sinks into a crater or a building.",
       "status": "reported",
-      "ref": "ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; window 9b: a body's own column keeps its lift (ea1108579), and feet_check --size=big --split passes on that tree (0 of 1628 samples over; docs/rendering/runs/406ce591/w9b-feet-fix). The check now fills tiles on the steady clock (fdc18fbce), so whether a player can still see the earlier sunk stretch on a big planet is Rendering's to say",
+      "ref": "ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; window 9b: a body's own column keeps its lift (ea1108579), and feet_check --size=big --split passes on that tree (0 of 1628 samples over; docs/rendering/runs/406ce591/w9b-feet-fix). The check now fills tiles on the steady clock (fdc18fbce), so whether a player can still see the earlier sunk stretch on a big planet is Rendering's to say; 8 December, Rendering: the sunk stretch is not gone. A slow machine shows the foot 26 to 29 units off the drawn ground (41 of 105 samples over 8); a machine that keeps up shows 8 to 11 units, in a wet dent the coarse tiles cannot follow (docs/rendering/runs/fdc0ed4d/tile-fill-boot/readings.txt, section 1). Next: fair rebake ordering (Rendering, window 10, in progress) and the wet dent (waits on World's dry-or-flood question)",
       "source": "Orb, 2026-11-13 night (ideas-log ID-22)",
       "note": "Reported (EP status 5, Sat 14 Nov 05:50)."
     },
@@ -636,6 +641,16 @@
       "ref": "088264b3 (wall cone), 78081692 (bounce count); window 8 landed the bounce cap by power tier (4966002fb), launches scaled by tier (d0dde31a9) and no chase catch on a B send until the body is down (cfb501229)",
       "source": "Orb, 2026-11-14 (ideas-log ID-24)",
       "note": "Part landed (2026-11-22): the riders are in GW1b; the wall hold is still held for Orb's play, so the done test (seeded launches plus Orb's eye) is not met."
+    },
+    {
+      "id": "ADD-A4-01",
+      "milestone": "A4",
+      "owner": "stand-in leads; VFX, UI",
+      "what": "The look lane: aura and energy you shape in the game. A Style screen with the energy toy's aura controls for both fighters, everything unlocked, kept between sessions, and the beam taking the look's colour and pattern. The character creator stays a toy through the alpha.",
+      "status": "not started",
+      "ref": "docs/ep/proposals/alpha-from-orbs-chair.md (section 3); docs/ep/proposals/look-profile-spec.md section 9 (items L1 to L8, L14 in the look lane); the stand-in's style-screen-alpha.md is not yet written",
+      "source": "EP ruling, 9 December (the look lane goes into A4); Orb, 27 and 28 November: all unlocked for the alpha",
+      "note": "One aura look with trails is on main, off, and Orb has not judged it (L3). Everything else waits on Orb keeping it and on the catalogue (L1). The stand-in's paper is a recommendation, not Orb's word."
     }
   ],
   "switchRows": [
@@ -1033,7 +1048,7 @@
       {
         "id": "look",
         "title": "The look lane (the Look Profile: auras and energy you can shape)",
-        "source": "docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everything is unlocked for the alpha. The spec says the work sits in no milestone, and that stopping after L3 means nothing below it is briefed.",
+        "source": "docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everything is unlocked for the alpha. The spec says the work sits in no milestone, and that stopping after L3 means nothing below it is briefed. EP ruling, 9 December: the lane goes into milestone A4 (ADD-A4-01).",
         "rows": [
           [
             "L1",
