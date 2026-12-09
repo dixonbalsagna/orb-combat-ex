@@ -1,0 +1,12 @@
+export-guard-selftest 0
+guard-selftest 0
+guard-selftest-real 0
+desktop-local-build-selftest 0
+run-pixels-selftest 0
+check-workflows 0
+check-workflow-paths 1
+check-workflow-shell 0
+ci-budgets-check 0
+lint-godot-launch 0
+validate 0
+ALLDONE
