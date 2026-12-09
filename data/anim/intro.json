@@ -3,6 +3,14 @@
   "_about": "The opening's tuning (render/anim/anim_fighter.gd, _intro_layer; docs/architecture/intro-phase.md). tense_lead and tense_ramp: the tension pose comes in over tense_ramp seconds, finishing tense_lead seconds before the end of the staredown (so the face cuts at ticks 240 to 288 hold it). beats: for a shape key (P circles, A the crouched wedge, E, C), the staredown's one small beat: the sequence (data/anim/waves/intro1.sequences.json) and when it starts, in seconds after the staredown starts. Render only, outside the sim's data hash.",
   "tense_lead": 1.8,
   "tense_ramp": 0.8,
+  "air": {
+    "_about": "The air arrival (docs/animation/air-arrival.md). min_lift: a fall whose end is more than this many units over the ground is an air arrival. turn and brake: the parts of the fall (0 to 1) over which the body turns feet-under and then braces. give_ticks and settle_ticks: after the stop, the give at the knees and the settle into the air idle.",
+    "min_lift": 40,
+    "turn": [0.28, 0.58],
+    "brake": [0.55, 0.9],
+    "give_ticks": 9,
+    "settle_ticks": 20
+  },
   "beats": {
     "A": {
       "seq": "in.cuff",

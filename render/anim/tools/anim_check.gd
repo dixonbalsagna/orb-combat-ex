@@ -9155,6 +9155,9 @@ func _test_intro() -> void:
 ## staredown, the tension is in before the clock, and the clock hands the body back; the gameplay hash is compared in the main loop.
 func _test_intro_real() -> void:
 	RenderAnim.enabled = true
+	# the ground opening: both fighters land. The default match now starts one of them in the air (World's hovering start), which _test_air_arrival reads.
+	var hover_was: float = float(WorldPlanet.cfg().get("openingHoverDy", 0.0))
+	WorldPlanet.cfg()["openingHoverDy"] = 0.0
 	main.start_match(4, {"p1": false, "p2": false}, {"intro": true})
 	var S: SimState = main.host.S
 	var ix: Dictionary = AnimRig.index
@@ -9189,6 +9192,115 @@ func _test_intro_real() -> void:
 	_expect(S.fighters[0].state == "free" and S.fighters[1].state == "free", "intro real test: the fighters are not free after the clock")
 	_expect(RenderAnim.fighter(S, S.fighters[0])._intro.is_empty(), "intro real test: the clock did not end the opening in the animator")
 	print("intro real test: the animator follows the sim's own opening: %s rad from the fall, set, fall, tension, tension poses" % str(results))
+	WorldPlanet.cfg()["openingHoverDy"] = hover_was   # (the sim asks every tick of the entrance, so the pin holds to here)
+
+
+## The air arrival (docs/animation/air-arrival.md; World's hovering start): on the default match and the highest hover of World's 45 openings the one who starts in the air brakes and stops with no ground landing,
+## settles into the air idle facing the rival with no pop, and the other still lands. A first arrival that waits does it in the air idle. With --no-air-arrival the ground landing plays in mid-air (the old look).
+func _test_air_arrival() -> void:
+	AnimData.load_all()
+	if not AnimData.intro.has("air") or not AnimData.pose_exists("in.hold.air_brake"):
+		_expect(false, "air arrival: the data or poses are not loaded")
+		return
+	var out: Array = []
+	for c in [["default", 7, 3], ["highest", 3, 2]]:
+		var setup: Dictionary = {"planet": int(c[1]), "touch": int(c[2]), "planetGen": 3, "planetSize": "medium", "intro": true}
+		var on: Dictionary = _air_play(4, setup, 340)
+		RenderAnim.air_arrival = false
+		var off: Dictionary = _air_play(4, setup, 340)
+		RenderAnim.air_arrival = true
+		var nm: String = String(c[0])
+		_expect(int(on.slot) >= 0, "air arrival (%s): nobody hovers (World's hovering start is not in this build)" % nm)
+		if int(on.slot) < 0:
+			continue
+		_expect(float(on.brake_err) < 0.3, "air arrival (%s): at the stop the body is %.2f rad from the brake" % [nm, float(on.brake_err)])
+		_expect(float(on.low_hips) > -12.0, "air arrival (%s): the hips drop to %.1f in mid-air (the ground landing's crouch; -12 or higher wanted)" % [nm, float(on.low_hips)])
+		_expect(float(off.low_hips) < -20.0, "air arrival (%s): switched off, the ground landing does not play in mid-air (hips %.1f), so the row above proves nothing" % [nm, float(off.low_hips)])
+		_expect(float(on.idle_err) < 0.2, "air arrival (%s): 40 ticks after the stop the body is %.2f rad from the air idle" % [nm, float(on.idle_err)])
+		_expect(float(on.pop) <= 45.0, "air arrival (%s): a bone turns %.1f degrees in one tick (tick %d; 45 at most)" % [nm, float(on.pop), int(on.pop_tick)])
+		_expect(bool(on.faces), "air arrival (%s): it does not face the rival" % nm)
+		_expect(int(on.viol) == 0, "air arrival (%s): %d joints past a limit (0 wanted)" % [nm, int(on.viol)])
+		_expect(float(on.other_hips) < -20.0, "air arrival (%s): the one on the ground no longer lands (hips %.1f)" % [nm, float(on.other_hips)])
+		out.append("%s: lifted %.0f, hips %.1f (off %.1f), idle %.2f rad, worst turn %.1f deg" % [nm, float(on.lift), float(on.low_hips), float(off.low_hips), float(on.idle_err), float(on.pop)])
+	# a first arrival that waits for the other does so in the air idle (the composer's own openings: the first seed that has one)
+	var waited: Dictionary = {}
+	for seed in range(1, 21):
+		var r: Dictionary = _air_play(seed, {"planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium", "intro": {"play": true}}, 200)
+		if int(r.wait_ticks) > 30:
+			waited = r
+			waited["seed"] = seed
+			break
+	_expect(not waited.is_empty(), "air arrival: no opening in seeds 1 to 20 has the hovering fighter waiting, so the wait is untested")
+	if not waited.is_empty():
+		_expect(float(waited.wait_err) < 0.2, "air arrival: waiting, the body is %.2f rad from the air idle" % float(waited.wait_err))
+		_expect(float(waited.pop) <= 45.0, "air arrival (waiting): a bone turns %.1f degrees in one tick (tick %d; 45 at most)" % [float(waited.pop), int(waited.pop_tick)])
+		out.append("seed %d waits %d ticks at %.2f rad from the idle" % [int(waited.seed), int(waited.wait_ticks), float(waited.wait_err)])
+	print("air arrival: %s" % "; ".join(PackedStringArray(out)))
+
+
+## One opening played for `n` ticks, read on the fighter who ends in the air: the pose at the stop and 40 ticks on, the lowest hips after the stop, the worst one-tick turn, the wait.
+func _air_play(seed: int, setup: Dictionary, n: int) -> Dictionary:
+	main.start_match(seed, {"p1": false, "p2": false}, setup)
+	var S: SimState = main.host.S
+	var r: Dictionary = {"slot": -1, "lift": 0.0, "brake_err": 9.0, "idle_err": 9.0, "wait_err": 0.0, "wait_ticks": 0, "low_hips": 0.0, "other_hips": 0.0, "pop": 0.0, "pop_tick": 0, "faces": false, "viol": 0}
+	var traces: Array = [[], []]
+	for t in range(n):
+		main.frame(DT)
+		for j in range(2):
+			var f = S.fighters[j]
+			var af: AnimFighter = RenderAnim.solve(S, f)
+			var land_t: float = float(af._intro.get("land_t", -1.0)) if not af._intro.is_empty() else -1.0
+			traces[j].append({"q": af.q.duplicate(), "hips": af.hips.y, "tick": S.tick, "state": String(f.state), "land": land_t, "viol": AnimJoints.violations(af.q, af._rd.shape_key).size()})
+	for j in range(2):
+		var f = S.fighters[j]
+		if f.y - WorldWater.floorAt(S, f.x) > 40.0:
+			r.slot = j
+			r.lift = f.y - WorldWater.floorAt(S, f.x)
+	if int(r.slot) < 0:
+		return r
+	var k: int = int(r.slot)
+	var idle: AnimPose = AnimData.pose("stance.air")
+	var brake: AnimPose = AnimData.pose("in.hold.air_brake")
+	var land_tick: int = -1
+	for row in traces[k]:
+		if float(row.land) >= 0.0:
+			land_tick = int(round(float(row.land) * 60.0))
+			break
+	var prev: Array = []
+	for row in traces[k]:
+		var tk: int = int(row.tick)
+		var shown: bool = land_tick >= 0 and tk >= land_tick - 14   # from the turn-over on; higher up the body is far out of the picture
+		if shown and not prev.is_empty():
+			for i in range(AnimRig.N):
+				var a: float = rad_to_deg(row.q[i].angle_to(prev[i]))
+				if a > float(r.pop):
+					r.pop = a
+					r.pop_tick = tk
+		prev = row.q
+		r.viol = int(r.viol) + int(row.viol)
+		if land_tick >= 0 and tk >= land_tick and tk <= land_tick + 40:
+			r.low_hips = minf(float(r.low_hips), float(row.hips))
+		if land_tick >= 0 and tk >= land_tick and tk <= land_tick + 1:
+			r.brake_err = minf(float(r.brake_err), _air_err(row.q, brake))
+		if land_tick >= 0 and tk >= land_tick + 40 and tk <= land_tick + 41:
+			r.idle_err = minf(float(r.idle_err), _air_err(row.q, idle))
+		if String(row.state) == "waiting":
+			r.wait_ticks = int(r.wait_ticks) + 1
+			if land_tick >= 0 and tk >= land_tick + 40:
+				r.wait_err = maxf(float(r.wait_err), _air_err(row.q, idle))
+	for row in traces[1 - k]:
+		r.other_hips = minf(float(r.other_hips), float(row.hips))
+	var f_k = S.fighters[k]
+	r.faces = RenderAnim.fighter(S, f_k).vface == signf(SimWrap.sdx(f_k.x, S.fighters[1 - k].x))
+	return r
+
+
+## How far the legs and the torso are from a pose, in radians (the arms carry the staredown's own beats).
+func _air_err(q: Array, p: AnimPose) -> float:
+	var worst: float = 0.0
+	for bn in ["pelvis", "spine_1", "thigh_l", "thigh_r", "shin_l", "shin_r"]:
+		worst = maxf(worst, q[AnimRig.index[bn]].angle_to(p.q[AnimRig.index[bn]]))
+	return worst
 
 
 ## The last stand's body cue (docs/architecture/last-stand.md): ready starts the steadying beat of his shape and the held resolve, `expired` slumps him, `used`
@@ -9229,6 +9341,7 @@ func _run() -> void:
 	_test_ground()
 	_test_intro()
 	_test_intro_real()
+	_test_air_arrival()
 	_test_last_stand()
 	RenderAnim.debug_checks = true
 	for seed in seeds:

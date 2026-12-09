@@ -255,6 +255,8 @@ const NEAR_LOOK := 900.0               # an idle fighter this close looks at the
 # Inertialisation (A2): when the solved pose jumps (a part starts or ends, a cue or a reaction lands, a mirrored key set
 # follows its other-side twin), the jump is taken as an offset that decays over a short eased time, so nothing pops and the new
 # pose is reached by itself. The offset is dropped on a blow's contact frame, so the contact key stays exact.
+var _ia_snap: bool = false              # this solve is an air arrival's fall or stop: its own curves are the easing (no join smoothing)
+const AIR_LEGS := ["pelvis", "thigh_l", "shin_l", "foot_l", "thigh_r", "shin_r", "foot_r"]
 const INERTIA_JUMP := 0.5              # rad: a bone turning more than this in one solve is a join
 const INERTIA_SNAPPY := 0.1            # s, how long a join takes to settle on a snappy fighter
 const INERTIA_FLUID := 0.18
@@ -2135,6 +2137,9 @@ func _intro_layer(S: SimState, f) -> void:
 	var tk: float = float(S.tick) / 60.0
 	var reduced: bool = RenderAnim.reduced_motion
 	var dq: float = 1.0 / 60.0
+	if RenderAnim.air_arrival and bool(_intro.get("air", false)) and I.has("air") and AnimData.pose_exists("in.hold.air_brake"):
+		_intro_air(S, f, tk, dq)
+		return
 	var set_p: AnimPose = AnimData.pose("in.hold.set")
 	var landed: bool = float(_intro.land_t) >= 0.0 and tk >= float(_intro.land_t)
 	var pose_in: AnimPose = AnimData.pose("in.hold.fall") if not reduced else set_p
@@ -2153,6 +2158,13 @@ func _intro_layer(S: SimState, f) -> void:
 	AnimPose.mix(q, set_p.q, 1.0)
 	hips = set_p.hips
 	curl = set_p.curl
+	_intro_stare(S, f, tk, dq)
+
+
+## The staredown over whatever the body stands (or hovers) in: the tension in the last stretch before the clock and the one small beat of character.
+func _intro_stare(S: SimState, f, tk: float, dq: float) -> void:
+	var I: Dictionary = AnimData.intro
+	var reduced: bool = RenderAnim.reduced_motion
 	var st: float = float(_intro.stare_t)
 	if st < 0.0:
 		return
@@ -2176,8 +2188,63 @@ func _intro_layer(S: SimState, f) -> void:
 			_entry_layer(b0, bd, String(beat.seq), tk, dq)
 
 
-## The opening's events (docs/architecture/intro-phase.md), at their own tick in seconds: the match clock is frozen, so this is the only time there is.
-func on_intro(kind: String, t: float, dur: float, clock_kind: String) -> void:
+## The air arrival (docs/animation/air-arrival.md; World's hovering start): the one who starts in the air falls head first as the other does, turns feet-under and brakes against the air while the sim slows it, stops on
+## `entrance_land` with mode "air", gives at the knees once and settles into the air idle. Everything is keyed on the sim's tick (the match clock is frozen). The staredown plays on the upper body only: the legs keep
+## hovering. The base pose is held at the air idle, so the clock's hand-over to the fight starts from the pose already drawn. Reduced motion: the air idle from the start.
+func _intro_air(S: SimState, f, tk: float, dq: float) -> void:
+	var A: Dictionary = AnimData.intro.air
+	var idle: AnimPose = AnimData.pose("stance.air")
+	var reduced: bool = RenderAnim.reduced_motion
+	var land_t: float = float(_intro.land_t)
+	var landed: bool = land_t >= 0.0 and tk >= land_t
+	_ia_snap = not landed or (tk - land_t) * 60.0 < float(A.give_ticks) + float(A.settle_ticks)   # the curves here are the easing for the fall and the stop; the wait and the staredown ease their joins as on the ground
+	if not landed:
+		if reduced:
+			_set_pose(idle)
+			return
+		var fall_t: float = float(_intro.fall_t)
+		var u: float = clampf((tk - fall_t) / float(_intro.fall_dur), 0.0, 1.0) if fall_t >= 0.0 else 0.0
+		var turn: Array = A.turn
+		var brake: Array = A.brake
+		_set_pose(AnimData.pose("in.hold.fall"))
+		_mix_pose(AnimData.pose("in.hold.air_turn"), smoothstep(float(turn[0]), float(turn[1]), u))
+		_mix_pose(AnimData.pose("in.hold.air_brake"), smoothstep(float(brake[0]), float(brake[1]), u))
+		return
+	var n: float = (tk - land_t) * 60.0
+	var give: float = float(A.give_ticks)
+	var settle: float = float(A.settle_ticks)
+	if reduced:
+		_set_pose(idle)
+	else:
+		_set_pose(AnimData.pose("in.hold.air_brake"))
+		_mix_pose(AnimData.pose("in.hold.air_give"), smoothstep(0.0, give, n))
+		_mix_pose(idle, smoothstep(give, give + settle, n))
+	for i in range(AnimRig.N):
+		_base[i] = idle.q[i]
+	_base_hips = idle.hips
+	_base_curl = idle.curl
+	_bkey = -1
+	# the staredown's tension and beat over the hover: the pelvis and the legs stay as they are
+	var keep: Array[Quaternion] = []
+	for nm in AIR_LEGS:
+		keep.append(q[AnimRig.index[nm]])
+	var keep_hips: Vector3 = hips
+	_intro_stare(S, f, tk, dq)
+	for i in range(AIR_LEGS.size()):
+		q[AnimRig.index[AIR_LEGS[i]]] = keep[i]
+	hips = keep_hips
+	# the float: the same bob the hover has once the clock runs, brought to the clock's own value over the last half second
+	var ph: float = float(slot) * 1.3
+	var bob: float = sin(tk * TAU * 0.7 + ph)
+	if float(_intro.stare_t) >= 0.0:
+		var t_end: float = float(_intro.stare_t) + float(_intro.stare_dur)
+		bob = lerpf(bob, sin(ph), smoothstep(t_end - 0.5, t_end, tk))
+	hips.y += bob * 1.4 * _rd_amp() * smoothstep(give, give + settle, n)
+
+
+## The opening's events (docs/architecture/intro-phase.md), at their own tick in seconds: the match clock is frozen, so this is the only time there is. `lift` is the fall event's end height over the ground under the
+## fighter (0 for a ground arrival); `mode` is the landing's own ("air" for one that stops in the air).
+func on_intro(kind: String, t: float, dur: float, clock_kind: String, lift: float = 0.0, mode: String = "") -> void:
 	if not RenderAnim.intro_poses or AnimData.intro.is_empty():
 		return
 	match kind:
@@ -2187,9 +2254,11 @@ func on_intro(kind: String, t: float, dur: float, clock_kind: String) -> void:
 			if not _intro.is_empty():
 				_intro["fall_t"] = t
 				_intro["fall_dur"] = maxf(dur, 0.1)
+				_intro["air"] = lift > float(AnimData.intro.get("air", {}).get("min_lift", 40.0))
 		"entrance_land":
 			if not _intro.is_empty():
 				_intro["land_t"] = t
+				_intro["air"] = mode == "air"
 		"staredown_start":
 			if not _intro.is_empty():
 				_intro["stare_t"] = t
@@ -2893,7 +2962,9 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 			if sq_id.begins_with("s3.perfect_block") or sq_id.begins_with("s3.reversal"):
 				sq_w *= _rip_fade(S, f, T)   # the block pose gives way to the riposte that leaves from it
 			_entry_layer(float(_seq.t0), float(_seq.dur), sq_id, T, 1.0 / float(_prof.get("solve_hz", 60.0)), sq_w, bool(_seq.get("fit", false)))
-	if f.state == "intro" and RenderAnim.intro_poses and not AnimData.intro.is_empty():
+	_ia_snap = false
+	# (a first arrival that waits for the other is in state "waiting": one in the air keeps its arrival there, and its air idle)
+	if (f.state == "intro" or (f.state == "waiting" and RenderAnim.air_arrival and bool(_intro.get("air", false)))) and RenderAnim.intro_poses and not AnimData.intro.is_empty():
 		if _intro.is_empty():
 			# the first frame, before any event has been drained (the sim sets the state at the start, the events come with the first tick): he is already falling
 			_intro = {"on": true, "fall_t": -1.0, "fall_dur": 0.6, "land_t": -1.0, "stare_t": -1.0, "stare_dur": 2.6}
@@ -2939,7 +3010,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 			_mix_pose(AnimData.pose("skip.water"), smoothstep(0.0, 0.04, sk_t) * (1.0 - smoothstep(0.12, 0.35, sk_t)) * 0.85)
 	# 3. the exchange: approach and strike parts
 	_part = ""
-	_skip_inertia = false
+	_skip_inertia = _ia_snap
 	_blow_snap = false
 	_ci_w = 0.0
 	_ci_wb = 0.0

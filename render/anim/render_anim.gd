@@ -79,6 +79,7 @@ static var flight_lead: bool = true         # a fast launched body flies head fi
 static var zip_lead_cap: bool = true        # the zip's pitch does not tip a fast body back onto its feet after the lead stood it up (AnimZip._off_the_feet); --no-zip-lead-cap is the before
 static var agency_poses: bool = true       # the agency slice's events (knockback, embed, the far taunt, the charges) play their poses (docs 9.22); --no-agency-poses switches them off
 static var intro_poses: bool = true        # the opening's fall, landing and staredown (docs 9.19); --no-intro-poses switches them off
+static var air_arrival: bool = true   # the air arrival for a hovering start; --no-air-arrival (or window.__noair in a study) draws the ground landing
 static var ground_poses: bool = true       # World's ground-contact events play their poses and sequences (docs 9.18); --no-ground-poses switches them off
 static var step3_cues: bool = true         # Encounter's step 3 cue events (perfect_block, reversal, dodge_cancel, burst, burst_absorbed) play their pose sequences: ON (they are the only feedback for live mechanics); --no-step3-cues switches them off
 static var wave1_live: bool = false        # --wave1-live: wave 1's key sets are in the pick lists (go-live step 1, docs/combat/pending/golive-step1.md); OFF by default
@@ -148,6 +149,8 @@ static func _read_args() -> void:
 			zip_lead_cap = false
 		elif a == "--no-intro-poses":
 			intro_poses = false
+		elif a == "--no-air-arrival":
+			air_arrival = false
 		elif a == "--no-ground-poses":
 			ground_poses = false
 		elif a == "--rd-oop":
@@ -479,7 +482,9 @@ static func consume(S: SimState, events: Array) -> void:
 					for f2 in S.fighters:
 						fighter(S, f2).on_intro(String(e.type), te, float(_ev(e, "dur", 0.0)), String(e.kind))
 				elif ga2 >= 0 and ga2 < S.fighters.size():
-					fighter(S, S.fighters[ga2]).on_intro(String(e.type), te, float(_ev(e, "dur", 0.0)), "")
+					# an air arrival (World's hovering start): the fall's end is above the ground, and the landing says mode "air"
+					var lift: float = float(_ev(e, "y", 0.0)) - WorldWater.floorAt(S, S.fighters[ga2].x) if String(e.type) == "entrance_fall" else 0.0
+					fighter(S, S.fighters[ga2]).on_intro(String(e.type), te, float(_ev(e, "dur", 0.0)), "", lift, String(_ev(e, "mode", "")))
 			"transform":
 				var who2: int = int(e.actor)
 				if who2 >= 0 and who2 < S.fighters.size():

@@ -24,6 +24,20 @@
       "minimum": 0,
       "description": "Seconds the tension pose takes to come in."
     },
+    "air": {
+      "type": "object",
+      "description": "The air arrival (a hovering start): when a fall counts as one, and its timings.",
+      "required": ["min_lift", "turn", "brake", "give_ticks", "settle_ticks"],
+      "properties": {
+        "min_lift": { "type": "number", "minimum": 0, "description": "Units the fall's end must be over the ground." },
+        "turn": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "minItems": 2, "maxItems": 2, "description": "From and to, as parts of the fall." },
+        "brake": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "minItems": 2, "maxItems": 2, "description": "From and to, as parts of the fall." },
+        "give_ticks": { "type": "number", "minimum": 6 },
+        "settle_ticks": { "type": "number", "minimum": 6 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
     "beats": {
       "type": "object",
       "description": "Shape key to its one small beat.",
