@@ -63,7 +63,7 @@ All in the build Orb plays unless marked. "Body height" is bh. Encounter's sheet
 
 **At a press** (a face button, a right-stick strike, a shot), in this order:
 
-1. **Pointed.** A stick pushed past half picks the enemy nearest its line inside a cone of 45° either side, within the press's reach, in any direction.
+1. **Pointed.** A stick pushed past half picks the enemy nearest its line inside a cone of 45° either side, within the press's reach, in any direction. A farther enemy beats a nearer one only if it is more on the line by more than a body height (the near-tie number): among enemies within 1 bh of the best line, the nearest to you is taken, so pointing never flies you past the enemy beside you to one barely straighter; your target's own near tie, below, is checked first (Game Design, provisional, 2026-12-09).
    - A face button and a shot read the **left** stick. A right-stick strike reads the **right** stick, by the ruling below.
    - **While you are trading blows** (your target is within 2 bh), **the left stick never re-picks, in any mode.** Game Design's ruling; it replaces my 8 bh guard. Orb's rule is that the left stick moves and defends and the right hand attacks; backing off while pressing would point at whoever is behind; and in Team Battle the stick also shapes the move, so a push meant for a launch would become a new target. While trading you change target with the D-pad, or in Pile-On with a right-stick flick at someone. Past 2 bh, the left stick's cone stands.
    - **A near tie keeps your target.** Someone else must be clearly the one pointed at (first value: nearer the stick's line by a body height's worth). Camera's sheet asked for this so the pick and the picture don't flicker while bodies jostle.
