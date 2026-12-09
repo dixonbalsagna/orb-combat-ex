@@ -4,7 +4,7 @@ extends SceneTree
 ## In any build: the four new sounds render and sit at their levels, every one of the horde's cues has a sound or a reason to be silent
 ## (the contract below), every layer names a sound the bank has, a body's fall is heard once, the rules bend by kind and weight as
 ## written, and with the file's `enabled` false nothing plays. In a build with the horde (its data file in) it also plays a real horde
-## match and checks that every horde cue the sim sends is in the data, that waves, arrivals, falls and the rest are heard, that nothing
+## match and checks that every horde cue the sim sends is in the data (the kept target's change cue among them, with its switch on), that waves, arrivals, falls and the rest are heard, that nothing
 ## else plays, and that the sim is the same with the sound read or not. --out=DIR (the horde only) writes the moments as WAVs, mixed
 ## from the cues that fired at the game's level. The last line is the verdict.
 
@@ -42,10 +42,12 @@ func _run() -> void:
 	_data(horde)
 	_new_sounds()
 	_mapping()
+	_targets()
 	_off()
 	if horde:
 		_real()
 		_passive()
+		_target_real()
 	else:
 		print("skip  the real horde match needs the horde; the rows above stand on their own")
 	print("HORDE SOUND: %d check(s) failed" % failed)
@@ -229,7 +231,198 @@ func _off() -> void:
 	SimCore.dispose(S)
 
 
+# ---- the kept target's change cue (Encounter's w11-kept-target; the stand-in's target-feel-spec.md): its sound is a back-up to the body's own turn
+
+const TARGET_IDS: Array = ["horde.target", "horde.letgo"]
+
+
+## The first `n` samples' energy as the ear weighs it (tone_check's weighting), in dB, and the plain RMS over the first 120 ms, in dB.
+func _loud(id: String, v: int = 0) -> Dictionary:
+	var tc = load("res://audio/tools/tone_check.gd")
+	var buf: PackedFloat32Array = bank.buffer(id, v)
+	var rate: int = bank.rate_of(id)
+	var n: int = 2048
+	var re := PackedFloat32Array()
+	var im := PackedFloat32Array()
+	re.resize(n)
+	im.resize(n)
+	for i in range(mini(n, buf.size())):
+		re[i] = buf[i] * (0.5 - 0.5 * cos(TAU * float(i) / float(n - 1)))
+	tc.fft(re, im)
+	var tot: float = 0.0
+	var raw: float = 0.0
+	var above: float = 0.0
+	for k in range(1, n >> 1):
+		var pw: float = re[k] * re[k] + im[k] * im[k]
+		var fk: float = float(k) * float(rate) / float(n)
+		tot += pw * float(tc.heard(fk))
+		raw += pw
+		if fk >= 180.0:
+			above += pw
+	var ss: float = 0.0
+	var m: int = mini(buf.size(), int(0.12 * rate))
+	for i in range(m):
+		ss += buf[i] * buf[i]
+	var last: int = 0
+	var pk: float = AudioDsp.peak(buf)
+	for i in range(buf.size()):
+		if absf(buf[i]) > pk * 0.01:
+			last = i
+	return {"peak": linear_to_db(maxf(pk, 1e-9)), "rms": 10.0 * log(maxf(ss / float(maxi(m, 1)), 1e-18)) / log(10.0), "heard": 10.0 * log(maxf(tot, 1e-18)) / log(10.0), "above": above / maxf(raw, 1e-18), "audible_ms": 1000.0 * float(last) / float(rate), "secs": float(buf.size()) / float(rate)}
+
+
+func _targets() -> void:
+	print("--- the change of target")
+	var cfg: Dictionary = bank.horde
+	var S := _match()
+	var ac := AudioCues.new(bank)
+	ac.reset(41)
+	var A = S.fighters[0]
+	var K: String = String(S.fighters[1].keys)
+	# what each cause and its two facts make (the stand-in's table, section 3)
+	var rows: Array = [
+		["point", "", 0, "from nobody: nothing of its own"], ["point", K + "|0|0", 0, "pointed at one, from nobody: nothing of its own"],
+		["point", K + "|1|0", 1, "pointed from one enemy to another: the knock"],
+		["press", K + "|0|0", 0, "a press took a target from nobody: nothing of its own"], ["press", K + "|1|0", 1, "a press took the enemy on you (the target far): the knock"],
+		["fall", "|1|1", 0, "your own blow felled it, nobody left: the knock-out carries it"], ["fall", K + "|1|1", 0, "your own blow felled it, the next one taken: the knock-out carries it"],
+		["fall", K + "|1|0", 1, "someone else felled it: the knock"], ["fall", "|1|0", 1, "it left, nobody near: the knock"],
+		["leash", "|1|0", 2, "flown past the leash: a soft let-go"], ["escape", "|1|0", 0, "the escape has its own sound"],
+	]
+	for r in rows:
+		ac.reset(41)
+		S.tick += 100
+		var out: Array = _heard(ac, S, _event(S, 0, "horde_target", r[0], r[1]))
+		var want: int = int(r[2])
+		var good: bool = out.size() == (0 if want == 0 else 1)
+		if want == 1:
+			good = good and out[0].sound == "horde.target" and out[0].caption == "[new target]" and absf(out[0].gain_db + 10.0) < 2.0
+		if want == 2:
+			good = good and out[0].sound == "horde.letgo" and out[0].caption == "" and absf(out[0].gain_db + 15.0) < 2.0
+		ok(good, "%-6s %-12s %s (%s)" % [r[0], r[1], r[3], "silent" if out.is_empty() else "%s at %.1f dB" % [out[0].sound, out[0].gain_db]])
+	ac.reset(41)
+	var kept: Array = _heard(ac, S, _event(S, 0, "horde_blow", "air", "kept"))
+	var fresh: Array = _heard(ac, S, _event(S, 0, "horde_blow", "air", ""))
+	ok(kept.is_empty() and fresh.size() == 1 and fresh[0].caption == "[miss]", "a kept press dropped (a swing at the air from `kept`) makes no sound and no [miss]; a fresh one still does")
+	# the knock comes from the new target's side, the pan held at 60%
+	ac.reset(41)
+	S.tick += 100
+	var side: Array = _heard(ac, S, _event(S, 0, "horde_target", "point", K + "|1|0"))
+	ok(side.size() == 1 and absf(side[0].x - S.fighters[1].x) < 0.01 and float(side[0].far.pan) <= 0.6 and not side[0].far.get("skip_on_screen", true), "the knock is at the new target (x %.0f), its pan held to %.0f%%" % [side[0].x, 100.0 * float(side[0].far.pan)])
+	S.tick += 100
+	var none: Array = _heard(ac, S, _event(S, 0, "horde_target", "fall", "|1|0"))
+	ok(none.size() == 1 and absf(none[0].x - A.x) < 0.01, "with nobody left it is at the player's own place")
+
+	# how loud, how long, how low, against a landed light blow
+	var k: Dictionary = _loud("horde.target")
+	var lt: Dictionary = _loud("impact.light")
+	var gap_pk: float = lt.peak - (k.peak + float(cfg.cues.horde_target["point/had"].layers[0].gain_db))
+	var gap_rms: float = lt.rms - (k.rms + float(cfg.cues.horde_target["point/had"].layers[0].gain_db))
+	print("     against impact.light: peak %.1f dB under, RMS of the first 120 ms %.1f dB under; %.0f%% of the knock's energy is above 180 Hz (a small speaker's floor), the light blow's %.0f%%; the knock is %.0f ms long, audible to %.0f ms" % [gap_pk, gap_rms, 100.0 * k.above, 100.0 * lt.above, k.secs * 1000.0, k.audible_ms])
+	ok(absf(gap_pk - 10.0) <= 1.0, "the knock's peak is about 10 dB under a landed light blow (%.1f dB)" % gap_pk)
+	ok(absf(gap_rms - 10.0) <= 3.0 and k.above >= 0.5, "by its average over the first 120 ms it is also about 10 dB under (%.1f dB), and over half of it sits where a small speaker plays (%.0f%% above 180 Hz)" % [gap_rms, 100.0 * k.above])
+	ok(k.secs <= 0.12 and k.audible_ms <= 110.0, "under 120 ms, with no ring (%.0f ms long, audible to %.0f ms)" % [k.secs * 1000.0, k.audible_ms])
+	var lg: Dictionary = _loud("horde.letgo")
+	var lg_gap: float = lt.peak - (lg.peak + float(cfg.cues.horde_target.leash.layers[0].gain_db))
+	ok(absf(lg_gap - 15.0) <= 1.0 and lg.secs <= 0.2, "the let-go is 15 dB under a light blow (%.1f dB) and short (%.0f ms)" % [lg_gap, lg.secs * 1000.0])
+	for id in TARGET_IDS:
+		ok(bank.has_sound(id) and bank.warm_rank(id) == 4, "%s is a sound of the bank" % id)
+	if out_dir != "":
+		_target_wav()
+
+	# the rations, a player at a time
+	var T: Dictionary = cfg.target_limit
+	var lim := AudioCues.new(bank)
+	lim.reset(41)
+	var log: Array = []
+	var press: Callable = func(tick: int, player: int, text: String, src: String) -> int:
+		S.tick = tick
+		var n: int = _heard(lim, S, _event(S, player, "horde_target", text, src)).size()
+		log.append([tick, player, text, n])
+		return n
+	var got: Array = [press.call(1000, 0, "point", K + "|1|0"), press.call(1010, 0, "point", K + "|1|0"), press.call(1029, 0, "press", K + "|1|0"), press.call(1030, 0, "point", K + "|1|0")]
+	ok(got == [1, 0, 0, 1], "one knock in 30 ticks a player: ticks 0, 10, 29, 30 sound %s" % str(got))
+	var other: int = press.call(1031, 1, "point", K + "|1|0")
+	ok(other == 1, "another player's knock is their own (a different player, 1 tick later, sounds)")
+	var unc: Array = [press.call(1040, 1, "fall", K + "|1|0"), press.call(1046, 0, "fall", K + "|1|0"), press.call(1047, 1, "fall", K + "|1|0")]
+	ok(unc == [0, 0, 1], "a change nobody caused skips the 30-tick gap but not the 15: 9 ticks after a player's knock it is silent, 16 on it sounds; and a player whose second is full hears nothing more %s" % str(unc))
+	var lim2 := AudioCues.new(bank)
+	lim2.reset(41)
+	S.tick = 2000
+	var first: int = _heard(lim2, S, _event(S, 0, "horde_target", "point", K + "|1|0")).size()
+	S.tick = 2016
+	var second: int = _heard(lim2, S, _event(S, 0, "horde_target", "fall", K + "|1|0")).size()
+	S.tick = 2031
+	var third: int = _heard(lim2, S, _event(S, 0, "horde_target", "point", K + "|1|0")).size()
+	S.tick = 2040
+	var fourth: int = _heard(lim2, S, _event(S, 0, "horde_target", "fall", K + "|1|0")).size()
+	S.tick = 2061
+	var fifth: int = _heard(lim2, S, _event(S, 0, "horde_target", "point", K + "|1|0")).size()
+	ok([first, second, third, fourth, fifth] == [1, 1, 0, 0, 1], "a change nobody caused sounds 16 ticks on; the window then holds 2, so neither the next (31) nor another (40) sounds; at 61 one does %s" % str([first, second, third, fourth, fifth]))
+	# a seeded storm of changes, two players: no player hears more than 2 knocks in any second, caused ones are never within 30 ticks, others never within 15
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var st := AudioCues.new(bank)
+	st.reset(41)
+	var heard: Dictionary = {0: [], 1: []}
+	var causes: Array = [["point", "|1|0", false], ["press", "|1|0", false], ["fall", "|1|0", true], ["fall", "|1|1", false], ["leash", "|1|0", false], ["point", "|0|0", false]]
+	var total: int = 0
+	for t in range(0, 6000):
+		if rng.randf() < 0.18:
+			var pl: int = rng.randi() % 2
+			var c: Array = causes[rng.randi() % causes.size()]
+			S.tick = 5000 + t
+			var o: Array = _heard(st, S, _event(S, pl, "horde_target", c[0], K + c[1]))
+			total += 1
+			if not o.is_empty():
+				heard[pl].append([t, c[2]])
+	var worst: int = 0
+	var gaps_ok: bool = true
+	for pl in [0, 1]:
+		var h: Array = heard[pl]
+		for i in range(h.size()):
+			var in_second: int = 0
+			for j in range(i, h.size()):
+				if int(h[j][0]) - int(h[i][0]) < 60:
+					in_second += 1
+			worst = maxi(worst, in_second)
+			if i > 0:
+				var d: int = int(h[i][0]) - int(h[i - 1][0])
+				if d < (int(T.gap_uncaused_ticks) if bool(h[i][1]) else int(T.gap_ticks)):
+					gaps_ok = false
+	ok(worst <= 2 and gaps_ok and heard[0].size() > 20 and heard[1].size() > 20, "a storm of %d changes over 100 seconds, two players: %d and %d knocks; the most in any second %d (2 at the most), and every gap is kept" % [total, heard[0].size(), heard[1].size(), worst])
+	SimCore.dispose(S)
+
+
+## For Orb's later listen: the knock against a landed light blow, one then the other, at the game's level (the limiter's +5 dB), and the let-go.
+func _target_wav() -> void:
+	var cfg: Dictionary = bank.horde
+	var kd: float = float(cfg.cues.horde_target["point/had"].layers[0].gain_db)
+	var ld: float = float(cfg.cues.horde_target.leash.layers[0].gain_db)
+	var line: Array = []
+	for pair in [["impact.light", 0.0], ["horde.target", kd], ["impact.light", 0.0], ["horde.target", kd], ["impact.light", 0.0], ["horde.target", kd], ["horde.letgo", ld], ["impact.light", 0.0]]:
+		line.append(pair)
+	var total: float = float(line.size()) * 0.7 + 0.5
+	var mix := PackedFloat32Array()
+	mix.resize(int(total * RATE))
+	var t: float = 0.2
+	for pair in line:
+		var src: PackedFloat32Array = bank.buffer(String(pair[0]), 0)
+		var step: float = float(bank.rate_of(String(pair[0]))) / float(RATE)
+		var g: float = AudioDsp.db_to_lin(float(pair[1]) + 5.0)
+		var i: int = int(t * RATE)
+		var q: float = 0.0
+		while i < mix.size() and q < float(src.size() - 1):
+			mix[i] += lerpf(src[int(q)], src[int(q) + 1], q - floorf(q)) * g
+			q += step
+			i += 1
+		t += 0.7
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var err: int = AudioDsp.to_wav(mix, RATE).save_to_wav("%s/target-knock-vs-light.wav" % out_dir)
+	print("     wrote target-knock-vs-light.wav: light blow, knock, light, knock, light, knock, let-go, light; error %d" % err)
+
+
 # ---- a real horde match
+
 
 func _pad(t: int) -> SimIntent:
 	var i := SimIntent.new()
@@ -311,6 +504,106 @@ func _real() -> void:
 	ok(int(sounds.get("horde.wave", 0)) >= 1 and int(sounds.get("horde.arrive", 0)) >= 3 and int(sounds.get("horde.fall", 0)) >= 1 and int(sounds.get("horde.wind", 0)) + int(sounds.get("horde.behind", 0)) >= 1, "and each was heard: " + str(sounds))
 	ok(same, "the sim's state is the same with the sound read or not")
 	_wav("horde-play", timeline)
+
+
+## Pile-On with the kept target on (Encounter's w11-kept-target; a build without it has no `target` block and this is skipped): a pad that leans every way
+## and mashes. Every change of target the sim says is in the data, the knocks are rationed, and the switch off sends none of it.
+func _padT(t: int) -> SimIntent:
+	var i := SimIntent.new()
+	var a: float = float((t / 40) % 8) * TAU / 8.0
+	i.mx = cos(a)
+	i.my = sin(a)
+	i.light = t % 9 == 0
+	i.heavy = t % 61 == 0
+	i.dodge = t % 97 == 0
+	return i
+
+
+func _target_real() -> void:
+	print("--- a real horde match, the kept target")
+	var tcfg = DirInterrupt.data().get("target")
+	if tcfg == null:
+		print("skip  this build has no kept target; the rows above stand on their own")
+		return
+	var was: bool = bool(tcfg.get("enabled", false))
+	var result: Dictionary = {}
+	for on in [false, true]:
+		tcfg["enabled"] = on
+		var seen: Dictionary = {}
+		var unknown: PackedStringArray = PackedStringArray()
+		var timeline: Array = []
+		var heard_n: int = 0
+		var same: bool = true
+		var worst: int = 0
+		for sd in [41, 42]:
+			var knocks: Dictionary = {}
+			var two: bool = sd == 42
+			var S := _match({"horde": true, "assists": [[], []]}, true)
+			var Q: SimState = _match({"horde": true, "assists": [[], []]}, true) if sd == 41 else null
+			S.game.seed = sd
+			if two:
+				SimCore.toggleAI(S, 1)
+			var ac := AudioCues.new(bank)
+			ac.reset(sd)
+			for t in range(4200):
+				var ins: Array = [_padT(t), _padT(t + 13) if S.fighters[1].ai == null else null, null, null, null]
+				SimCore.step(S, ins)
+				if Q != null:
+					SimCore.step(Q, ins)
+				for e in S.out.fx:
+					if String(e.type) == "cue" and (String(e.kind) == "horde_target" or (String(e.kind) == "horde_blow" and String(e.source) == "kept")):
+						var key: String = "%s/%s" % [e.kind, e.text]
+						seen[key] = int(seen.get(key, 0)) + 1
+						if ac.horde.rule_for(String(e.kind), String(e.text), String(e.source)).is_empty():
+							unknown.append(key + " " + String(e.source))
+				for c in ac.consume(S, S.out.fx):
+					if String(c.group).begins_with("horde.target."):
+						heard_n += 1
+						if not knocks.has(c.group):
+							knocks[c.group] = []
+						knocks[c.group].append(S.tick)
+						timeline.append([t, c])
+				S.out.fx.clear()
+				S.out.feed.clear()
+				if Q != null:
+					Q.out.fx.clear()
+					Q.out.feed.clear()
+					if t % 600 == 0 and SimHash.stateHash(S).gameplay != SimHash.stateHash(Q).gameplay:
+						same = false
+				if S.horde != null and S.horde.over != 0:
+					break
+			for g in knocks:
+				var h: Array = knocks[g]
+				for i in range(h.size()):
+					var n: int = 0
+					for j in range(i, h.size()):
+						if int(h[j]) - int(h[i]) < 60:
+							n += 1
+					worst = maxi(worst, n)
+			if Q != null:
+				if SimHash.stateHash(S).gameplay != SimHash.stateHash(Q).gameplay:
+					same = false
+				SimCore.dispose(Q)
+			SimCore.dispose(S)
+		result[on] = {"seen": seen, "unknown": unknown, "heard": heard_n, "worst": worst, "same": same, "timeline": timeline}
+	tcfg["enabled"] = was
+	var off: Dictionary = result[false]
+	var on: Dictionary = result[true]
+	var keys: Array = on.seen.keys()
+	keys.sort()
+	print("     the change cues with it on: %s; %d knocks heard (the most in any second %d)" % [", ".join(keys.map(func(k): return "%s x%d" % [k, on.seen[k]])), on.heard, on.worst])
+	ok(off.seen.is_empty() and off.heard == 0, "the switch off: no change cue is sent and no knock is heard")
+	ok(on.unknown.is_empty(), "the switch on: every target cue the sim sent is in the data %s" % ", ".join(on.unknown))
+	var any: int = 0
+	for k in on.seen:
+		if String(k).begins_with("horde_target/"):
+			any += int(on.seen[k])
+	ok(any >= 10 and on.heard >= 1, "the switch on: targets changed (%d times) and the knocks were heard (%d)" % [any, on.heard])
+	ok(on.worst <= 2, "no player hears more than 2 change knocks in any second (the most %d)" % on.worst)
+	ok(on.same and off.same, "the sim's state is the same with the sound read or not, the switch off and on")
+	if out_dir != "" and not on.timeline.is_empty():
+		var first: int = int(on.timeline[0][0])
+		_wav("horde-target-knocks-in-play", on.timeline.filter(func(p): return int(p[0]) <= first + 600))
 
 
 ## A player who stands still and takes it: the body wears down, the last legs, down, and the run ends. Every one is heard.
