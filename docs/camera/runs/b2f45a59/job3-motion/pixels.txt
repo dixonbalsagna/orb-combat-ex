@@ -1,0 +1,15 @@
+# Pixel reading of change 1 (launch hold, page word hold=1) on a plain web export of b2f45a591; tools/flash/run-pixels.mjs, one capture at a time, below normal priority. Stopped after the first clip for Orb's play (2026-12-09).
+transform-reduced: FAIL, primary 4 general 0 red, area-15% 4, 2 s memory 4, 0 dips, 601s, worst of 4 readings (1024x768 at scale 1)
+# Tools' reading of the same clip without the hold on 86d0af0cb: FAIL 3.5/3.5/3.5, stretches 256-307, 1240-1297
+# its stretches with the hold (tools/flash/events.mjs on all four readings; the launch stretch reads 4 where it read 3.5 without the hold, the split stretch 3 as before):
+flash events: transform-reduced (reduced), 960x540, 1500 frames at 60 a second; OVER GATE (primary 3, area threshold 15% lower 3, longer memory 3; the gate is 2.5), read at scale 1
+  general stretch 1: frames 1270-1313, second 21.15-21.87 of the recording, tick about 1270 to 1313; most in one second: 3
+flash events: transform-reduced (reduced), 480x270, 1500 frames at 60 a second; OVER GATE (primary 3, area threshold 15% lower 3, longer memory 3; the gate is 2.5), read at scale 2
+  general stretch 1: frames 258-297, second 4.28-4.93 of the recording, tick about 258 to 297; most in one second: 3
+flash events: transform-reduced@1024x768 (reduced), 1024x768, 1500 frames at 60 a second; FAIL (primary 4, area threshold 15% lower 4, longer memory 2.5; the gate is 2.5), read at scale 1
+  general stretch 1: frames 1242-1314, second 20.68-21.88 of the recording, tick about 1242 to 1314; most in one second: 4
+also over with the area threshold 15% lower (4): general frames 1241-1314, second 20.67-21.88 of the recording, tick about 1241 to 1314; most in one second: 4; overlaps general stretch 2 above
+flash events: transform-reduced@1024x768 (reduced), 512x384, 1500 frames at 60 a second; FAIL (primary 4, area threshold 15% lower 4, longer memory 4; the gate is 2.5), read at scale 2
+  general stretch 1: frames 1242-1314, second 20.68-21.88 of the recording, tick about 1242 to 1314; most in one second: 4
+also over with the area threshold 15% lower (4): general frames 1240-1314, second 20.65-21.88 of the recording, tick about 1240 to 1314; most in one second: 4; overlaps general stretch 1 above
+also over with the longer memory (4): general frames 1242-1314, second 20.68-21.88 of the recording, tick about 1242 to 1314; most in one second: 4; overlaps general stretch 1 above

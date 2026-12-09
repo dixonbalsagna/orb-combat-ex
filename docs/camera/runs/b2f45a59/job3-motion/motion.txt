@@ -1,0 +1,170 @@
+# Camera motion in the 41 locked-mode clips, shipped camera (b2f45a591), Reduce flashing on; render/camera/tests/cam_motion.gd (scratch, copy: cam_motion.gd.txt) through the real scene, an3.py.txt
+# travel = displayed step at the zoom + half the zoom's log change, widths a tick; w/s = the worst 60-tick sum; off = fighter-ticks outside the picture that shows them; shot = the rig's solo shot share
+# windows = Tools' over-line stretches on 86d0af0cb (docs/tools/runs/86d0af0c/readings.json)
+== clash-reduced (FAIL)
+  win 627-681  n  55 mean 0.0207 p90 0.0316 max 0.0837  w/s 1.14  >.01  64% >.02  42%  split  64% modes  2 cuts  0 launched   0% rush  82% panel   0% zoom/tick 0.020 off   0 shot -100
+  win 792-846  n  55 mean 0.0167 p90 0.0355 max 0.0569  w/s 0.92  >.01  51% >.02  27%  split  33% modes  2 cuts  0 launched   0% rush  60% panel   0% zoom/tick 0.047 off   0 shot -100
+  rest       n1390 mean 0.0053 p90 0.0161 max 0.0625  w/s 1.38  >.01  19% >.02   7%  split  25% modes  9 cuts  0 launched   9% rush  10% panel   8% zoom/tick 0.477 off   0 shot -100
+== rushcity-reduced (FAIL)
+  win 186-236  n  51 mean 0.0569 p90 0.0829 max 0.0906  w/s 2.90  >.01 100% >.02 100%  split 100% modes  1 cuts  0 launched   0% rush  84% panel   0% zoom/tick 0.016 off   0 shot -100
+  win 420-502  n  83 mean 0.0461 p90 0.0746 max 0.0981  w/s 3.34  >.01  89% >.02  86%  split 100% modes  1 cuts  0 launched   0% rush  84% panel   0% zoom/tick 0.020 off   0 shot -100
+  win 1288-1351  n  64 mean 0.0357 p90 0.0838 max 0.1433  w/s 2.21  >.01  98% >.02  56%  split  41% modes  1 cuts  0 launched   0% rush  75% panel   0% zoom/tick 0.026 off   0 shot -100
+  rest       n1302 mean 0.0557 p90 0.0644 max 9.5576  w/s 37.11  >.01  68% >.02  55%  split  43% modes 17 cuts  6 launched   0% rush  11% panel   0% zoom/tick 0.603 off  24 shot -100
+== transform-reduced (FAIL)
+  win 256-307  n  52 mean 0.0816 p90 0.1025 max 0.2406  w/s 4.24  >.01 100% >.02 100%  split  77% modes  3 cuts  0 launched   0% rush   0% panel   0% zoom/tick 0.034 off   2 shot -100
+  win 1240-1297  n  58 mean 0.0317 p90 0.0817 max 0.0934  w/s 1.84  >.01  62% >.02  47%  split   0% modes  1 cuts  0 launched  53% rush   0% panel  62% zoom/tick 0.018 off  21 shot launch53,-46
+  rest       n1390 mean 0.0174 p90 0.0418 max 2.5451  w/s 4.52  >.01  43% >.02  24%  split  27% modes 16 cuts  0 launched  18% rush  18% panel   1% zoom/tick 0.443 off 196 shot -77,launch12,transform9
+== collapse-reduced (FAIL)
+  win 333-396  n  64 mean 0.0467 p90 0.0711 max 0.1488  w/s 2.95  >.01  97% >.02  92%  split 100% modes  1 cuts  0 launched   0% rush   0% panel   0% zoom/tick 0.018 off   4 shot -100
+  rest       n1436 mean 0.0200 p90 0.0358 max 4.6463  w/s 15.54  >.01  29% >.02  21%  split  11% modes  7 cuts  2 launched   8% rush  11% panel   7% zoom/tick 0.257 off  13 shot -100
+== ring-PROTAGONIST-RIVAL-RIVAL-reduced (FAIL)
+  win 2788-2866  n  79 mean 0.0173 p90 0.0327 max 0.0536  w/s 1.25  >.01  61% >.02  32%  split  46% modes  2 cuts  0 launched 100% rush   0% panel  52% zoom/tick 0.018 off   9 shot -100
+  win 3152-3211  n  60 mean 0.0298 p90 0.0638 max 0.1255  w/s 1.79  >.01  85% >.02  45%  split 100% modes  1 cuts  0 launched   0% rush 100% panel   0% zoom/tick 0.020 off   0 shot -100
+  rest       n3461 mean 0.0041 p90 0.0115 max 0.1272  w/s 1.57  >.01  12% >.02   5%  split  10% modes  6 cuts  0 launched   9% rush   5% panel   6% zoom/tick 0.471 off   8 shot -100
+== ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced (FAIL)
+  win 2728-2793  n  66 mean 0.0120 p90 0.0200 max 0.0233  w/s 0.78  >.01  58% >.02  12%  split   0% modes  0 cuts  0 launched  88% rush   0% panel   0% zoom/tick 0.018 off   0 shot -100
+  rest       n3534 mean 0.0062 p90 0.0162 max 0.2277  w/s 2.11  >.01  16% >.02   8%  split  13% modes 15 cuts  1 launched  13% rush   5% panel   5% zoom/tick 0.353 off  11 shot -100
+== blastdummy-PROTAGONIST-REFERENCE-reduced (FAIL)
+  win 1207-1249  n  43 mean 0.0083 p90 0.0095 max 0.0113  w/s 0.36  >.01   9% >.02   0%  split   0% modes  0 cuts  0 launched   0% rush 100% panel   0% zoom/tick 0.006 off   0 shot -100
+  rest       n1757 mean 0.0087 p90 0.0164 max 0.2806  w/s 2.51  >.01  27% >.02   8%  split   9% modes  6 cuts  1 launched   7% rush  36% panel   0% zoom/tick 0.029 off  12 shot -100
+== blastdummy-RIVAL-REFERENCE-reduced (FAIL)
+  win 97-192  n  96 mean 0.0166 p90 0.0261 max 0.0299  w/s 0.93  >.01  82% >.02  33%  split  31% modes  1 cuts  0 launched   0% rush  93% panel   0% zoom/tick 0.018 off   0 shot -100
+  win 1021-1048  n  28 mean 0.0194 p90 0.0378 max 0.0508  w/s 0.54  >.01  68% >.02  39%  split 100% modes  1 cuts  0 launched  21% rush   0% panel   0% zoom/tick 0.020 off   0 shot -100
+  rest       n1676 mean 0.0058 p90 0.0131 max 0.2238  w/s 1.62  >.01  16% >.02   5%  split  17% modes 11 cuts  0 launched   2% rush  20% panel   0% zoom/tick 0.302 off  13 shot -100
+== plumeice-reduced (FAIL)
+  win 201-258  n  58 mean 0.0166 p90 0.0270 max 0.0303  w/s 0.96  >.01  69% >.02  41%  split   0% modes  0 cuts  0 launched  22% rush   0% panel   0% zoom/tick 0.052 off   0 shot -100
+  win 633-685  n  53 mean 0.0185 p90 0.0274 max 0.0472  w/s 0.98  >.01  79% >.02  42%  split   0% modes  0 cuts  0 launched  72% rush   0% panel   0% zoom/tick 0.049 off   0 shot -100
+  rest       n1389 mean 0.0198 p90 0.0160 max 6.7974  w/s 20.70  >.01  18% >.02   8%  split  55% modes  5 cuts  0 launched  24% rush   0% panel   0% zoom/tick 0.774 off  10 shot -100
+== plumedesert-reduced (PASS)
+  rest       n1500 mean 0.0172 p90 0.0195 max 5.6344  w/s 17.06  >.01  21% >.02  10%  split  51% modes  5 cuts  0 launched  26% rush   0% panel   0% zoom/tick 0.077 off  10 shot -100
+== plumevolc-reduced (PASS)
+  rest       n1500 mean 0.0172 p90 0.0195 max 5.6344  w/s 17.06  >.01  21% >.02  10%  split  51% modes  5 cuts  0 launched  26% rush   0% panel   0% zoom/tick 0.077 off  10 shot -100
+== signature-reduced (PASS)
+  rest       n1500 mean 0.0054 p90 0.0155 max 0.0790  w/s 2.42  >.01  16% >.02   7%  split  15% modes  3 cuts  0 launched  14% rush   5% panel   8% zoom/tick 0.018 off   4 shot -100
+== signaturecity-reduced (OVER GATE)
+  win 1364-1394  n  31 mean 0.0345 p90 0.0971 max 0.1201  w/s 1.07  >.01  77% >.02  42%  split  42% modes  1 cuts  0 launched 100% rush   0% panel 100% zoom/tick 0.019 off  26 shot -100
+  rest       n1469 mean 0.0240 p90 0.0222 max 8.4838  w/s 25.92  >.01  22% >.02  11%  split  20% modes 10 cuts  1 launched  11% rush   7% panel   8% zoom/tick 0.252 off  86 shot -100
+== mash-reduced (PASS)
+  rest       n1800 mean 0.0034 p90 0.0100 max 0.1821  w/s 1.60  >.01  10% >.02   5%  split   2% modes  2 cuts  0 launched  15% rush   7% panel   0% zoom/tick 0.020 off  13 shot -100
+== mashcity-reduced (PASS)
+  rest       n1800 mean 0.0147 p90 0.0010 max 8.6520  w/s 25.39  >.01   4% >.02   2%  split   6% modes  3 cuts  0 launched   0% rush   0% panel   0% zoom/tick 0.020 off  11 shot -100
+== clashcity-reduced (PASS)
+  rest       n1500 mean 0.0182 p90 0.0039 max 8.6566  w/s 25.41  >.01   5% >.02   2%  split   7% modes  3 cuts  0 launched   0% rush   0% panel   4% zoom/tick 0.018 off  10 shot -100
+== ai-4-reduced (FAIL)
+  win 1757-1921  n 165 mean 0.0449 p90 0.0946 max 0.1068  w/s 4.50  >.01  88% >.02  78%  split   0% modes  1 cuts  0 launched  88% rush   0% panel  18% zoom/tick 0.040 off 135 shot launch88,-11
+  rest       n3435 mean 0.0058 p90 0.0127 max 1.8778  w/s 3.98  >.01  13% >.02   6%  split   6% modes 10 cuts  2 launched   9% rush   5% panel   4% zoom/tick 0.512 off 182 shot -92,launch4,transform3
+== ai-39-reduced (FAIL)
+  win 3216-3262  n  47 mean 0.0492 p90 0.0706 max 0.2957  w/s 2.31  >.01  91% >.02  79%  split   0% modes  0 cuts  1 launched 100% rush   0% panel  68% zoom/tick 0.015 off  35 shot launch100
+  rest       n3553 mean 0.0048 p90 0.0110 max 0.2917  w/s 2.58  >.01  12% >.02   6%  split   4% modes 10 cuts  3 launched   7% rush   4% panel   4% zoom/tick 0.281 off 199 shot -89,launch7,transform3
+== ai-104-reduced (FAIL)
+  win 723-819  n  97 mean 0.0246 p90 0.0573 max 0.1566  w/s 1.75  >.01  76% >.02  37%  split 100% modes  2 cuts  0 launched 100% rush   0% panel   0% zoom/tick 0.008 off   0 shot -100
+  win 3180-3425  n 246 mean 0.0334 p90 0.0764 max 0.1139  w/s 3.98  >.01  87% >.02  69%  split 100% modes  9 cuts  0 launched  24% rush  33% panel   0% zoom/tick 0.019 off   0 shot -100
+  rest       n3257 mean 0.0055 p90 0.0138 max 0.5336  w/s 2.78  >.01  14% >.02   7%  split   4% modes  8 cuts  0 launched  12% rush   5% panel   3% zoom/tick 0.116 off 142 shot -95,transform4
+== ai-106-reduced (FAIL)
+  win 3033-3065  n  33 mean 0.0863 p90 0.1252 max 0.2947  w/s 2.85  >.01  91% >.02  70%  split   0% modes  0 cuts  0 launched 100% rush   0% panel   0% zoom/tick 0.019 off  28 shot launch100
+  win 3334-3399  n  66 mean 0.0168 p90 0.0301 max 0.0608  w/s 1.03  >.01  64% >.02  17%  split   0% modes  0 cuts  0 launched   0% rush   6% panel   0% zoom/tick 0.018 off   0 shot -100
+  rest       n3501 mean 0.0074 p90 0.0194 max 0.8536  w/s 3.76  >.01  17% >.02  10%  split   7% modes 14 cuts  1 launched   6% rush   6% panel   5% zoom/tick 0.316 off 191 shot -90,launch6,transform3
+== ai-7-reduced (PASS)
+  rest       n3600 mean 0.0035 p90 0.0080 max 0.2955  w/s 2.90  >.01   7% >.02   3%  split   3% modes  7 cuts  0 launched   3% rush   2% panel   1% zoom/tick 0.020 off  57 shot -92,transform3,launch3
+== ai-9-reduced (PASS)
+  rest       n3600 mean 0.0032 p90 0.0080 max 0.0791  w/s 1.26  >.01   7% >.02   3%  split   5% modes  8 cuts  0 launched   0% rush   2% panel   0% zoom/tick 0.020 off  18 shot -96,transform3
+== ai-43-reduced (PASS)
+  rest       n3600 mean 0.0063 p90 0.0146 max 0.1619  w/s 4.15  >.01  13% >.02   7%  split  18% modes 20 cuts  0 launched   8% rush   3% panel   2% zoom/tick 0.022 off  38 shot -96,transform3
+== ai-PROTAGONIST-REFERENCE-98-reduced (FAIL)
+  win 1437-1512  n  76 mean 0.0252 p90 0.0805 max 0.1019  w/s 1.83  >.01  50% >.02  30%  split 100% modes  1 cuts  0 launched   0% rush  41% panel   0% zoom/tick 0.020 off   0 shot -100
+  rest       n3524 mean 0.0040 p90 0.0088 max 0.0678  w/s 2.35  >.01   8% >.02   5%  split   7% modes 11 cuts  1 launched  11% rush   2% panel   3% zoom/tick 0.197 off   9 shot -96,transform3
+== ai-PROTAGONIST-REFERENCE-100-reduced (FAIL)
+  win 1631-1705  n  75 mean 0.0333 p90 0.0704 max 0.0930  w/s 2.39  >.01  85% >.02  53%  split  69% modes  2 cuts  0 launched  41% rush   0% panel  16% zoom/tick 0.020 off   0 shot -100
+  win 2568-2613  n  46 mean 0.0446 p90 0.0974 max 0.4441  w/s 2.05  >.01  41% >.02  41%  split   0% modes  1 cuts  0 launched  61% rush   0% panel  63% zoom/tick 0.011 off  28 shot launch60,-39
+  win 2755-2798  n  44 mean 0.0176 p90 0.0343 max 0.0482  w/s 0.77  >.01  64% >.02  27%  split   0% modes  0 cuts  0 launched 100% rush   0% panel   0% zoom/tick 0.001 off  44 shot launch100
+  rest       n3435 mean 0.0120 p90 0.0243 max 4.0449  w/s 8.38  >.01  22% >.02  11%  split  16% modes 26 cuts  1 launched   8% rush  13% panel   3% zoom/tick 0.470 off 353 shot -90,launch6,transform3
+== ai-PROTAGONIST-REFERENCE-74-reduced (PASS)
+  rest       n3600 mean 0.0065 p90 0.0148 max 0.2606  w/s 2.74  >.01  16% >.02   7%  split  12% modes 17 cuts  0 launched   6% rush   3% panel   2% zoom/tick 0.020 off 166 shot -89,launch7,transform3
+== ai-PROTAGONIST-REFERENCE-4-reduced (OVER GATE)
+  win 742-801  n  60 mean 0.0047 p90 0.0098 max 0.0175  w/s 0.28  >.01  10% >.02   0%  split   0% modes  0 cuts  0 launched   0% rush   3% panel   0% zoom/tick 0.009 off   0 shot -100
+  rest       n3540 mean 0.0029 p90 0.0076 max 0.0756  w/s 0.98  >.01   6% >.02   2%  split   3% modes  6 cuts  2 launched   6% rush   2% panel   4% zoom/tick 0.048 off   5 shot -96,transform3
+== ai-PROTAGONIST-REFERENCE-49-reduced (PASS)
+  rest       n3600 mean 0.0046 p90 0.0107 max 0.0954  w/s 1.78  >.01  11% >.02   4%  split   6% modes 13 cuts  1 launched   1% rush   3% panel   3% zoom/tick 0.037 off  75 shot -96,transform3
+== ai-PROTAGONIST-REFERENCE-8-reduced (FAIL)
+  win 497-552  n  56 mean 0.0354 p90 0.0666 max 0.0908  w/s 1.99  >.01  73% >.02  59%  split 100% modes  0 cuts  0 launched   0% rush   0% panel   0% zoom/tick 0.020 off   0 shot -100
+  rest       n3544 mean 0.0052 p90 0.0153 max 0.0722  w/s 1.76  >.01  14% >.02   8%  split  14% modes 15 cuts  1 launched  17% rush   5% panel   4% zoom/tick 0.058 off 153 shot -96,transform3
+== ai-PROTAGONIST-REFERENCE-13-reduced (FAIL)
+  win 2371-2419  n  49 mean 0.0433 p90 0.0889 max 0.1139  w/s 2.12  >.01  71% >.02  61%  split   0% modes  1 cuts  0 launched  65% rush   8% panel   0% zoom/tick 0.016 off  16 shot launch65,-34
+  rest       n3551 mean 0.0045 p90 0.0097 max 0.8742  w/s 2.03  >.01   9% >.02   4%  split   7% modes  6 cuts  3 launched   3% rush   5% panel   3% zoom/tick 0.239 off 116 shot -92,launch3,transform3
+== ai-RIVAL-REFERENCE-15-reduced (FAIL)
+  win 2564-2691  n 128 mean 0.0233 p90 0.0455 max 0.2683  w/s 2.11  >.01  63% >.02  32%  split  57% modes  8 cuts  0 launched   1% rush  32% panel   0% zoom/tick 0.020 off   0 shot -100
+  rest       n3472 mean 0.0028 p90 0.0058 max 0.0533  w/s 1.07  >.01   6% >.02   3%  split   3% modes  5 cuts  0 launched  10% rush   2% panel   2% zoom/tick 1.552 off   9 shot -96,transform3
+== ai-RIVAL-REFERENCE-29-reduced (FAIL)
+  win 1640-1659  n  20 mean 0.0528 p90 0.0816 max 0.0831  w/s 1.06  >.01 100% >.02  80%  split   0% modes  0 cuts  0 launched 100% rush   0% panel 100% zoom/tick 0.011 off   4 shot launch100
+  win 3269-3324  n  56 mean 0.0205 p90 0.0227 max 0.2310  w/s 1.15  >.01  38% >.02  14%  split   0% modes  1 cuts  0 launched  27% rush  25% panel  93% zoom/tick 0.012 off  14 shot -73,launch26
+  rest       n3524 mean 0.0053 p90 0.0126 max 0.2451  w/s 2.43  >.01  12% >.02   7%  split   3% modes  8 cuts  1 launched   9% rush   3% panel   2% zoom/tick 0.293 off 308 shot -85,launch10,transform3
+== ai-RIVAL-REFERENCE-107-reduced (FAIL)
+  win 1521-1578  n  58 mean 0.0144 p90 0.0288 max 0.0323  w/s 0.83  >.01  50% >.02  24%  split 100% modes  2 cuts  0 launched   0% rush   0% panel   0% zoom/tick 0.020 off   0 shot -100
+  rest       n3542 mean 0.0053 p90 0.0156 max 0.0670  w/s 1.74  >.01  17% >.02   5%  split  14% modes 11 cuts  0 launched  19% rush   4% panel   4% zoom/tick 0.092 off   3 shot -96,transform3
+== ai-RIVAL-REFERENCE-88-reduced (FAIL)
+  win 1032-1091  n  60 mean 0.0260 p90 0.0738 max 0.0872  w/s 1.56  >.01  58% >.02  43%  split 100% modes  2 cuts  0 launched   0% rush  42% panel   0% zoom/tick 0.020 off   0 shot -100
+  win 2406-2492  n  87 mean 0.0447 p90 0.0685 max 0.0746  w/s 3.36  >.01 100% >.02  77%  split   0% modes  0 cuts  0 launched 100% rush   0% panel   0% zoom/tick 0.028 off  87 shot launch100
+  rest       n3453 mean 0.0098 p90 0.0146 max 7.6541  w/s 13.66  >.01  14% >.02   8%  split   7% modes 13 cuts  0 launched  11% rush   9% panel   2% zoom/tick 0.508 off 155 shot -92,transform3,launch3
+== ai-RIVAL-REFERENCE-100-reduced (FAIL)
+  win 3361-3403  n  43 mean 0.0575 p90 0.0810 max 0.3004  w/s 2.47  >.01  86% >.02  72%  split   0% modes  1 cuts  0 launched  86% rush   0% panel   0% zoom/tick 0.016 off  26 shot launch86,-13
+  rest       n3557 mean 0.0046 p90 0.0115 max 0.0564  w/s 2.18  >.01  12% >.02   7%  split   3% modes  6 cuts  1 launched   6% rush   2% panel   0% zoom/tick 0.263 off 313 shot -90,launch5,transform3
+== ai-RIVAL-REFERENCE-36-reduced (PASS)
+  rest       n3600 mean 0.0053 p90 0.0138 max 0.1225  w/s 1.63  >.01  14% >.02   4%  split  13% modes 14 cuts  0 launched   8% rush   6% panel   6% zoom/tick 0.076 off   3 shot -96,transform3
+== signaturedummy-PROTAGONIST-REFERENCE-reduced (OVER GATE)
+  win 3403-3442  n  40 mean 0.0457 p90 0.0826 max 0.0983  w/s 1.83  >.01 100% >.02  95%  split 100% modes  2 cuts  0 launched 100% rush  57% panel   0% zoom/tick 0.018 off   0 shot -100
+  rest       n5360 mean 0.0122 p90 0.0197 max 7.8281  w/s 28.30  >.01  19% >.02  10%  split  12% modes 28 cuts  1 launched  10% rush  13% panel   6% zoom/tick 0.032 off 127 shot -100
+== signaturedummy-RIVAL-REFERENCE-reduced (FAIL)
+  win 1322-1378  n  57 mean 0.0055 p90 0.0127 max 0.0231  w/s 0.31  >.01  21% >.02   4%  split   0% modes  0 cuts  0 launched  26% rush   0% panel  26% zoom/tick 0.010 off  57 shot -100
+  win 3394-3443  n  50 mean 0.0488 p90 0.0897 max 0.0983  w/s 2.44  >.01 100% >.02  90%  split 100% modes  2 cuts  0 launched 100% rush  72% panel   0% zoom/tick 0.018 off   8 shot -100
+  rest       n5293 mean 0.0120 p90 0.0199 max 8.6536  w/s 25.58  >.01  20% >.02  10%  split  13% modes 28 cuts  1 launched  12% rush  14% panel   6% zoom/tick 0.029 off  66 shot -100
+== mashdummy-PROTAGONIST-REFERENCE-reduced (PASS)
+  rest       n3600 mean 0.0037 p90 0.0079 max 0.3324  w/s 1.95  >.01   8% >.02   4%  split   4% modes  5 cuts  0 launched   4% rush   6% panel   1% zoom/tick 0.019 off   7 shot -100
+== mashdummy-RIVAL-REFERENCE-reduced (PASS)
+  rest       n3600 mean 0.0068 p90 0.0198 max 0.3152  w/s 2.53  >.01  17% >.02  10%  split  17% modes 21 cuts  0 launched   8% rush   9% panel   1% zoom/tick 0.020 off  13 shot -100
+== launchai-reduced (PASS)
+  rest       n3600 mean 0.0047 p90 0.0110 max 0.3278  w/s 1.88  >.01  12% >.02   4%  split   5% modes  7 cuts  0 launched   6% rush  10% panel   1% zoom/tick 0.020 off  10 shot -100
+
+== widths per second (sum of travel over 60 ticks)
+  pass      blocks   700  p50 0.14 p90 0.78 p99 2.27 max 25.40
+  restfail  blocks  1306  p50 0.18 p90 1.05 p99 3.58 max 37.05
+  over-line windows, worst second in each:
+    ai-PROTAGONIST-REFERENCE-4-reduced                 742-801   w/s 0.28  mean/tick 0.0047
+    signaturedummy-RIVAL-REFERENCE-reduced            1322-1378  w/s 0.31  mean/tick 0.0055
+    blastdummy-PROTAGONIST-REFERENCE-reduced          1207-1249  w/s 0.36  mean/tick 0.0083
+    blastdummy-RIVAL-REFERENCE-reduced                1021-1048  w/s 0.54  mean/tick 0.0194
+    ai-PROTAGONIST-REFERENCE-100-reduced              2755-2798  w/s 0.77  mean/tick 0.0176
+    ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced  2728-2793  w/s 0.78  mean/tick 0.0120
+    ai-RIVAL-REFERENCE-107-reduced                    1521-1578  w/s 0.83  mean/tick 0.0144
+    clash-reduced                                      792-846   w/s 0.92  mean/tick 0.0167
+    blastdummy-RIVAL-REFERENCE-reduced                  97-192   w/s 0.93  mean/tick 0.0166
+    plumeice-reduced                                   201-258   w/s 0.96  mean/tick 0.0166
+    plumeice-reduced                                   633-685   w/s 0.98  mean/tick 0.0185
+    ai-106-reduced                                    3334-3399  w/s 1.03  mean/tick 0.0168
+    ai-RIVAL-REFERENCE-29-reduced                     1640-1659  w/s 1.06  mean/tick 0.0528
+    signaturecity-reduced                             1364-1394  w/s 1.07  mean/tick 0.0345
+    clash-reduced                                      627-681   w/s 1.14  mean/tick 0.0207
+    ai-RIVAL-REFERENCE-29-reduced                     3269-3324  w/s 1.15  mean/tick 0.0205
+    ring-PROTAGONIST-RIVAL-RIVAL-reduced              2788-2866  w/s 1.25  mean/tick 0.0173
+    ai-RIVAL-REFERENCE-88-reduced                     1032-1091  w/s 1.56  mean/tick 0.0260
+    ai-104-reduced                                     723-819   w/s 1.75  mean/tick 0.0246
+    ring-PROTAGONIST-RIVAL-RIVAL-reduced              3152-3211  w/s 1.79  mean/tick 0.0298
+    signaturedummy-PROTAGONIST-REFERENCE-reduced      3403-3442  w/s 1.83  mean/tick 0.0457
+    ai-PROTAGONIST-REFERENCE-98-reduced               1437-1512  w/s 1.83  mean/tick 0.0252
+    transform-reduced                                 1240-1297  w/s 1.84  mean/tick 0.0317
+    ai-PROTAGONIST-REFERENCE-8-reduced                 497-552   w/s 1.99  mean/tick 0.0354
+    ai-PROTAGONIST-REFERENCE-100-reduced              2568-2613  w/s 2.05  mean/tick 0.0446
+    ai-RIVAL-REFERENCE-15-reduced                     2564-2691  w/s 2.11  mean/tick 0.0233
+    ai-PROTAGONIST-REFERENCE-13-reduced               2371-2419  w/s 2.12  mean/tick 0.0433
+    rushcity-reduced                                  1288-1351  w/s 2.21  mean/tick 0.0357
+    ai-39-reduced                                     3216-3262  w/s 2.31  mean/tick 0.0492
+    ai-PROTAGONIST-REFERENCE-100-reduced              1631-1705  w/s 2.39  mean/tick 0.0333
+    signaturedummy-RIVAL-REFERENCE-reduced            3394-3443  w/s 2.44  mean/tick 0.0488
+    ai-RIVAL-REFERENCE-100-reduced                    3361-3403  w/s 2.47  mean/tick 0.0575
+    ai-106-reduced                                    3033-3065  w/s 2.85  mean/tick 0.0863
+    rushcity-reduced                                   186-236   w/s 2.90  mean/tick 0.0569
+    collapse-reduced                                   333-396   w/s 2.95  mean/tick 0.0467
+    rushcity-reduced                                   420-502   w/s 3.34  mean/tick 0.0461
+    ai-RIVAL-REFERENCE-88-reduced                     2406-2492  w/s 3.36  mean/tick 0.0447
+    ai-104-reduced                                    3180-3425  w/s 3.98  mean/tick 0.0334
+    transform-reduced                                  256-307   w/s 4.24  mean/tick 0.0816
+    ai-4-reduced                                      1757-1921  w/s 4.50  mean/tick 0.0449

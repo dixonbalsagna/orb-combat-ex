@@ -1,0 +1,100 @@
+import sys, json, re, collections
+# Camera motion in the locked-mode clips' over-line stretches against the rest. Usage: an3.py readings.json tsv [tsv...]
+# Per tick: trm = the largest displayed travel (widths a tick) of the panes shown. Per second: the sum of trm over 60 ticks.
+rd = json.load(open(sys.argv[1]))
+wins = {}
+verdict = {}
+for c in rd['clips']:
+    wins[c['id']] = [tuple(int(x) for x in re.match(r'(\d+)-(\d+)', w).groups()) for w in (c.get('overLineAfter') or [])]
+    verdict[c['id']] = c['after']['verdict']
+
+def cid(label):
+    p = label.split(':')
+    sc = p[0]
+    if sc == 'ai':
+        seed = p[1]; slots = p[2].split('+')
+        if slots == ['PROTAGONIST', 'RIVAL']:
+            return 'ai-%s-reduced' % seed
+        return 'ai-%s-%s-reduced' % ('-'.join(slots), seed)
+    if len(p) > 2:
+        return '%s-%s-reduced' % (sc, '-'.join(p[2].split('+')))
+    return sc + '-reduced'
+
+rows = collections.defaultdict(list)
+for fn in sys.argv[2:]:
+    with open(fn) as f:
+        hdr = f.readline().rstrip('\n').split('\t')
+        for line in f:
+            v = dict(zip(hdr, line.rstrip('\n').split('\t')))
+            rows[v['clip']].append(v)
+
+def trm(v):
+    t = float(v['tr0'])
+    if v['act1'] == '1':
+        t = max(t, float(v['tr1']))
+    return t
+
+def per_sec(ts):
+    best = 0.0; s = 0.0
+    for i, t in enumerate(ts):
+        s += t
+        if i >= 60: s -= ts[i - 60]
+        best = max(best, s)
+    return best
+
+def stat(vs):
+    ts = [trm(v) for v in vs]
+    if not ts: return None
+    srt = sorted(ts)
+    split = sum(1 for v in vs if float(v['sep']) > 0.01)
+    modes = sum(1 for a, b in zip(vs, vs[1:]) if a['mode'] != b['mode'])
+    cuts = sum(1 for v in vs if v['cut'] == '1')
+    launched = sum(1 for v in vs if 'launch' in v['st0'] or 'launch' in v['st1'])
+    rush = sum(1 for v in vs if v['rush0'] == '1' or v['rush1'] == '1')
+    panel = sum(1 for v in vs if v['panel'] not in ('', '0') and float(v['open']) > 0)
+    off = sum(1 for v in vs if v.get('off', '0') not in ('0', ''))
+    solo = collections.Counter(v.get('solo', '') for v in vs)
+    zr = max((abs(float(b['z0']) / max(float(a['z0']), 1e-6) - 1) for a, b in zip(vs, vs[1:]) if b['cut'] != '1'), default=0)
+    return dict(n=len(ts), mean=sum(ts) / len(ts), p90=srt[int(0.9 * (len(srt) - 1))], mx=srt[-1], ps=per_sec(ts),
+                o01=sum(1 for t in ts if t > 0.01) / len(ts), o02=sum(1 for t in ts if t > 0.02) / len(ts),
+                split=split / len(ts), modes=modes, cuts=cuts, launched=launched / len(ts), rush=rush / len(ts), panel=panel / len(ts), zr=zr, off=off, solo=','.join('%s%d' % (k or '-', 100 * n // len(vs)) for k, n in solo.most_common(3)))
+
+def fmt(s):
+    return 'n%4d mean %.4f p90 %.4f max %.4f  w/s %.2f  >.01 %3.0f%% >.02 %3.0f%%  split %3.0f%% modes %2d cuts %2d launched %3.0f%% rush %3.0f%% panel %3.0f%% zoom/tick %.3f off %3d shot %s' % (
+        s['n'], s['mean'], s['p90'], s['mx'], s['ps'], 100 * s['o01'], 100 * s['o02'], 100 * s['split'], s['modes'], s['cuts'], 100 * s['launched'], 100 * s['rush'], 100 * s['panel'], s['zr'], s['off'], s['solo'])
+
+allsec = {'win': [], 'restfail': [], 'pass': []}
+for label, vs in rows.items():
+    c = cid(label)
+    ws = wins.get(c, [])
+    print('== %s (%s)' % (c, verdict.get(c, '?')))
+    inw = set()
+    for a, b in ws:
+        sel = [v for v in vs if a <= int(v['tick']) <= b]
+        inw.update(int(v['tick']) for v in sel)
+        s = stat(sel)
+        if s:
+            print('  win %d-%d  %s' % (a, b, fmt(s)))
+            allsec['win'].append((c, a, b, s['ps'], s['mean']))
+    rest = [v for v in vs if int(v['tick']) not in inw]
+    s = stat(rest)
+    if s:
+        print('  rest       %s' % fmt(s))
+    # every 1 s block's travel (non-overlapping), for the passing clips and the failing clips' rest
+    ts = [trm(v) for v in vs]
+    for i in range(0, len(ts) - 59, 60):
+        t0 = int(vs[i]['tick'])
+        if any(a <= t0 + 30 <= b for a, b in ws):
+            continue
+        allsec['pass' if verdict.get(c) == 'PASS' else 'restfail'].append(sum(ts[i:i + 60]))
+
+print('\n== widths per second (sum of travel over 60 ticks)')
+for k in ('pass', 'restfail'):
+    xs = sorted(allsec[k])
+    if xs:
+        q = lambda p: xs[int(p * (len(xs) - 1))]
+        print('  %-9s blocks %5d  p50 %.2f p90 %.2f p99 %.2f max %.2f' % (k, len(xs), q(.5), q(.9), q(.99), xs[-1]))
+ws = sorted(allsec['win'], key=lambda r: r[3])
+print('  over-line windows, worst second in each:')
+for c, a, b, ps, mean in ws:
+    print('    %-48s %5d-%-5d w/s %.2f  mean/tick %.4f' % (c, a, b, ps, mean))

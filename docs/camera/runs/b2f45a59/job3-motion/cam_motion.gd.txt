@@ -1,0 +1,127 @@
+extends "res://tools/flash/flash_worst.gd"
+# Scratch (Camera, A2 job 3): the camera's motion per tick in the locked-mode clips, played as flash_worst.gd plays them (its stagings,
+# its _stage_opening, the real scene, the compositor attached), Reduce flashing on. One TSV row a tick:
+#   clip tick mode sep e act0 act1 cut panel open  tr0 tr1 (displayed travel a tick, widths: x and y step at the zoom + half the zoom's log change)
+#   sx0 sx1 (the frame's own scroll, px at 1024)  z0 z1  st0 st1 (fighter states)  rush0 rush1
+#   --clips=sc[:seed[:SLOT+SLOT]],...  --out=PATH  [--budget] [--tmax=F] [--hold] [--ticks=N]
+
+var clips: Array = []
+var out_path: String = "cam_motion.tsv"
+var budget_on: bool = false
+var hold_on: bool = false
+var pancap_on: bool = false
+var calm_on: bool = false
+var split_line: String = ""
+var tmax: float = -1.0
+var ticks_cap: int = 0
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--clips="):
+			clips = Array(a.substr(8).split(","))
+		elif a.begins_with("--out="):
+			out_path = a.substr(6)
+		elif a == "--budget":
+			budget_on = true
+		elif a == "--hold":
+			hold_on = true
+		elif a == "--pancap":
+			pancap_on = true
+		elif a == "--calm":
+			calm_on = true
+		elif a.begins_with("--splitline="):
+			split_line = a.substr(12)
+		elif a.begins_with("--tmax="):
+			tmax = float(a.substr(7))
+		elif a.begins_with("--ticks="):
+			ticks_cap = int(a.substr(8))
+	super._initialize()
+
+
+func _run() -> void:
+	await process_frame
+	var sv := SplitView.new()
+	main.split_view = sv
+	main.add_child(sv)
+	main._sync_split_options()
+	sv.attach(main)
+	if budget_on:
+		sv.set_travel_budget(true)
+	if hold_on:
+		sv.set_launch_hold(true)
+	if tmax > 0.0:
+		main.split_rig.set("travel_max", tmax)
+	if pancap_on:
+		main.split_rig.reduced_pan_cap = true
+	if calm_on:
+		main.split_rig.reduced_layout_calm = true
+	main.host.vfx.auto_quality = false
+	main.host.vfx.destruction_enabled = true
+	var out := FileAccess.open(out_path, FileAccess.WRITE)
+	out.store_line("clip\ttick\tmode\tsep\te\tact0\tact1\tcut\tpanel\topen\ttr0\ttr1\tsx0\tsx1\tz0\tz1\tst0\tst1\trush0\trush1\tsolo\toff")
+	var ticks_of: Dictionary = {}
+	for sd in defs["scenarios"]:
+		ticks_of[str(sd["id"])] = int(sd["ticks"])
+	for c in clips:
+		var parts: PackedStringArray = String(c).split(":")
+		var sc: String = parts[0]
+		var seed: int = int(parts[1]) if parts.size() > 1 else 12345
+		var slots: Array = Array(parts[2].split("+")) if parts.size() > 2 else []
+		var total: int = ticks_cap if ticks_cap > 0 else int(ticks_of.get(sc, 3600))
+		_motion_play(out, String(c), sc, seed, total, slots)
+		print("done %s" % c)
+	out.close()
+	quit(0)
+
+
+func _motion_play(out: FileAccess, label: String, sc: String, seed: int, total: int, slots: Array) -> void:
+	VfxBiome.override_biome = ""
+	var ai: Array = AI_SLOTS[sc]
+	var ai_set: Dictionary = {"p1": ai[0], "p2": ai[1]}
+	for i in range(2, slots.size()):
+		ai_set["p%d" % (i + 1)] = sc == "ring"
+	_stage_opening(sc)
+	main.start_match(seed, ai_set, null if slots.is_empty() else {"slots": slots})
+	var host: SimHost = main.host
+	host.vfx.force_reduced = true
+	main.ui_hud.opts["reduce_flashing"] = true
+	if split_line != "":
+		main.ui_hud.opts["camera_split_line"] = split_line
+	_release_all()
+	_claim_pads(ai)
+	var prev: Array = []
+	var guard: int = 0
+	while host.ticks < total and guard < total * 4:
+		_drive(sc, host.ticks, host.S)
+		var before: int = host.ticks
+		main.frame(DT)
+		guard += 1
+		if host.ticks == before:
+			continue
+		var fr: SplitFrame = main.split_rig.current()
+		var vw: float = maxf(float(main.split_rig.vw), 1.0)
+		var tr: Array = [0.0, 0.0]
+		for p in range(2):
+			if not prev.is_empty() and not fr.cut:
+				var a: Vector3 = prev[p]
+				var dx: float = SimWrap.sdx(a.x, float(fr.cam_x[p]))
+				var dy: float = float(fr.cam_y[p]) - a.y
+				var z: float = float(fr.cam_z[p])
+				tr[p] = sqrt(dx * dx + dy * dy) * z / vw + 0.5 * absf(log(maxf(z, 0.0001) / maxf(a.z, 0.0001)))
+		prev = [Vector3(float(fr.cam_x[0]), float(fr.cam_y[0]), float(fr.cam_z[0])), Vector3(float(fr.cam_x[1]), float(fr.cam_y[1]), float(fr.cam_z[1]))]
+		var S: SimState = host.S
+		var off: int = 0
+		for fi in range(2):
+			var pj: int = fi if fr.shows(fi) else 0
+			var g = S.fighters[fi]
+			var q: Vector2 = fr.screen_pos(pj, g.x, g.y + CamParams.CHEST, float(g.z))
+			if q.x < 0.0 or q.x > float(main.split_rig.vw) or q.y < 0.0 or q.y > float(main.split_rig.vh):
+				off += 1
+		var sx: Array = fr.scroll if fr.scroll is Array and fr.scroll.size() == 2 else [0.0, 0.0]
+		out.store_line("%s\t%d\t%s\t%.4f\t%.4f\t%d\t%d\t%d\t%s\t%.3f\t%.5f\t%.5f\t%.2f\t%.2f\t%.5f\t%.5f\t%s\t%s\t%d\t%d\t%s\t%d" % [
+			label, host.ticks, str(fr.mode), float(fr.sep), float(fr.e), int(fr.shows(0)), int(fr.shows(1)), int(fr.cut),
+			str(fr.panel.get("kind", "")), float(fr.panel.get("open", 0.0)), tr[0], tr[1], float(sx[0]), float(sx[1]),
+			float(fr.cam_z[0]), float(fr.cam_z[1]), str(S.fighters[0].state), str(S.fighters[1].state),
+			int(S.fighters[0].rush != null), int(S.fighters[1].rush != null), str(main.split_rig.solo_kind), off])
+	_release_all()

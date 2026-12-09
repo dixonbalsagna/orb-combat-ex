@@ -1,0 +1,48 @@
+import sys, json, re, collections
+sys.path.insert(0, sys.argv[1])
+rd = json.load(open(sys.argv[2])); SP = sys.argv[1]; vs = sys.argv[3].split(',')
+wins = {c['id']: [tuple(int(x) for x in re.match(r'(\d+)-(\d+)', w).groups()) for w in (c.get('overLineAfter') or [])] for c in rd['clips']}
+exec(open(SP + '/an3.py').read().split('rows = collections')[0].split('rd = json.load')[0])
+def cid(label):
+    p = label.split(':'); sc = p[0]
+    if sc == 'ai':
+        seed = p[1]; slots = p[2].split('+')
+        return 'ai-%s-reduced' % seed if slots == ['PROTAGONIST', 'RIVAL'] else 'ai-%s-%s-reduced' % ('-'.join(slots), seed)
+    if len(p) > 2: return '%s-%s-reduced' % (sc, '-'.join(p[2].split('+')))
+    return sc + '-reduced'
+def load(v):
+    rows = collections.defaultdict(list)
+    for l in 'abc':
+        with open('%s/%s_%s.tsv' % (SP, v, l)) as f:
+            h = f.readline().rstrip('\n').split('\t')
+            for line in f:
+                d = dict(zip(h, line.rstrip('\n').split('\t'))); rows[cid(d['clip'])].append(d)
+    return rows
+def trm(d):
+    t = float(d['tr0'])
+    if d['act1'] == '1': t = max(t, float(d['tr1']))
+    return t
+def ps(ts):
+    b = s = 0.0
+    for i, t in enumerate(ts):
+        s += t
+        if i >= 60: s -= ts[i-60]
+        b = max(b, s)
+    return b
+R = {v: load(v) for v in vs}
+tot = {v: [0, 0, 0] for v in vs}
+print('%-46s %-10s ' % ('clip', 'window') + ' '.join('%-17s' % v for v in vs))
+for c in sorted(wins):
+    for (a, b) in wins[c]:
+        cells = []
+        for v in vs:
+            sel = [d for d in R[v].get(c, []) if a <= int(d['tick']) <= b]
+            if not sel: cells.append('%-17s' % '-'); continue
+            ts = [trm(d) for d in sel]
+            cells.append('%.4f %.2f o%-3d' % (sum(ts)/len(ts), ps(ts), sum(1 for d in sel if d['off'] != '0')))
+        print('%-46s %-10s ' % (c[:46], '%d-%d' % (a, b)) + ' '.join('%-17s' % x for x in cells))
+for v in vs:
+    for c, ds in R[v].items():
+        tot[v][0] += sum(1 for d in ds if d['off'] != '0'); tot[v][1] += sum(1 for d in ds if d['cut'] == '1'); tot[v][2] += sum(1 for x, y in zip(ds, ds[1:]) if x['mode'] != y['mode'])
+print('\nall 41 clips: fighter-off ticks / cut ticks / mode changes')
+for v in vs: print('  %s  %d / %d / %d' % (v, *tot[v]))

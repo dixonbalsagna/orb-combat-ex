@@ -1,0 +1,54 @@
+# The same 41 clips with one switch each (cam_motion.gd args): v0 shipped; v1 --pancap (reducedPanCap); v2 --hold (launch_hold); v3 --budget (travel_budget); v4 --pancap --hold --calm (reducedLayoutCalm)
+# per over-line window: mean travel a tick, worst second, fighter-off ticks
+clip                                           window     v0                v1                v2                v3                v4               
+ai-104-reduced                                 723-819    0.0246 1.75 o0    0.0212 1.51 o0    0.0246 1.75 o0    0.0213 1.43 o33   0.0212 1.51 o0   
+ai-104-reduced                                 3180-3425  0.0334 3.98 o0    0.0334 3.98 o0    0.0334 3.98 o0    0.0238 1.78 o37   0.0311 3.64 o0   
+ai-106-reduced                                 3033-3065  0.0863 2.85 o28   0.0863 2.85 o28   0.0251 0.83 o28   0.0254 0.84 o19   0.0331 1.09 o19  
+ai-106-reduced                                 3334-3399  0.0168 1.03 o0    0.0168 1.03 o0    0.0168 1.03 o0    0.0141 0.85 o0    0.0168 1.03 o0   
+ai-39-reduced                                  3216-3262  0.0492 2.31 o35   0.0492 2.31 o35   0.0492 2.31 o35   0.0271 1.27 o32   0.0492 2.31 o35  
+ai-4-reduced                                   1757-1921  0.0449 4.50 o135  0.0449 4.50 o135  0.0175 1.86 o135  0.0244 1.80 o134  0.0175 1.86 o135 
+ai-PROTAGONIST-REFERENCE-100-reduced           1631-1705  0.0333 2.39 o0    0.0335 2.43 o0    0.0333 2.39 o0    0.0230 1.61 o13   0.0237 1.69 o0   
+ai-PROTAGONIST-REFERENCE-100-reduced           2568-2613  0.0446 2.05 o28   0.0446 2.05 o28   0.0381 1.75 o28   0.0166 0.77 o15   0.0372 1.71 o18  
+ai-PROTAGONIST-REFERENCE-100-reduced           2755-2798  0.0176 0.77 o44   0.0176 0.77 o44   0.0176 0.77 o44   0.0192 0.85 o44   0.0176 0.77 o44  
+ai-PROTAGONIST-REFERENCE-13-reduced            2371-2419  0.0433 2.12 o16   0.0433 2.12 o16   0.0433 2.12 o16   0.0228 1.12 o16   0.0433 2.12 o16  
+ai-PROTAGONIST-REFERENCE-4-reduced             742-801    0.0047 0.28 o0    0.0047 0.28 o0    0.0047 0.28 o0    0.0047 0.28 o0    0.0047 0.28 o0   
+ai-PROTAGONIST-REFERENCE-8-reduced             497-552    0.0354 1.99 o0    0.0354 1.99 o0    0.0354 1.99 o0    0.0218 1.22 o0    0.0354 1.99 o0   
+ai-PROTAGONIST-REFERENCE-98-reduced            1437-1512  0.0252 1.83 o0    0.0252 1.83 o0    0.0252 1.83 o0    0.0133 0.93 o13   0.0252 1.83 o0   
+ai-RIVAL-REFERENCE-100-reduced                 3361-3403  0.0575 2.47 o26   0.0575 2.47 o26   0.0210 0.90 o21   0.0246 1.06 o20   0.0266 1.14 o18  
+ai-RIVAL-REFERENCE-107-reduced                 1521-1578  0.0144 0.83 o0    0.0144 0.83 o0    0.0144 0.83 o0    0.0144 0.83 o0    0.0065 0.38 o0   
+ai-RIVAL-REFERENCE-15-reduced                  2564-2691  0.0233 2.11 o0    0.0236 2.10 o0    0.0233 2.11 o0    0.0174 1.35 o0    0.0236 2.10 o0   
+ai-RIVAL-REFERENCE-29-reduced                  1640-1659  0.0528 1.06 o4    0.0528 1.06 o4    0.0528 1.06 o4    0.0285 0.57 o2    0.0528 1.06 o4   
+ai-RIVAL-REFERENCE-29-reduced                  3269-3324  0.0205 1.15 o14   0.0205 1.15 o14   0.0205 1.15 o14   0.0115 0.65 o3    0.0115 0.64 o0   
+ai-RIVAL-REFERENCE-88-reduced                  1032-1091  0.0260 1.56 o0    0.0260 1.56 o0    0.0260 1.56 o0    0.0180 1.08 o0    0.0260 1.56 o0   
+ai-RIVAL-REFERENCE-88-reduced                  2406-2492  0.0447 3.36 o87   0.0447 3.36 o87   0.0195 1.64 o87   0.0300 1.80 o87   0.0197 1.63 o87  
+blastdummy-PROTAGONIST-REFERENCE-reduced       1207-1249  0.0083 0.36 o0    0.0083 0.36 o0    0.0083 0.36 o0    0.0083 0.36 o0    0.0083 0.36 o0   
+blastdummy-RIVAL-REFERENCE-reduced             97-192     0.0166 0.93 o0    0.0166 0.93 o0    0.0166 0.93 o0    0.0166 0.94 o0    0.0166 0.93 o0   
+blastdummy-RIVAL-REFERENCE-reduced             1021-1048  0.0194 0.54 o0    0.0195 0.55 o0    0.0194 0.54 o0    0.0226 0.63 o0    0.0195 0.55 o0   
+clash-night-reduced                            627-681    -                 -                 -                 -                 -                
+clash-night-reduced                            792-846    -                 -                 -                 -                 -                
+clash-reduced                                  627-681    0.0207 1.14 o0    0.0207 1.14 o0    0.0207 1.14 o0    0.0183 1.00 o0    0.0207 1.14 o0   
+clash-reduced                                  792-846    0.0167 0.92 o0    0.0167 0.92 o0    0.0167 0.92 o0    0.0149 0.82 o0    0.0167 0.92 o0   
+collapse-reduced                               333-396    0.0467 2.95 o4    0.0467 2.95 o4    0.0467 2.95 o4    0.0292 1.80 o64   0.0444 2.81 o4   
+plumeice-reduced                               201-258    0.0166 0.96 o0    0.0166 0.96 o0    0.0165 0.96 o0    0.0243 1.41 o58   0.0166 0.97 o0   
+plumeice-reduced                               633-685    0.0185 0.98 o0    0.0185 0.98 o0    0.0186 0.99 o0    0.0247 1.31 o53   0.0186 0.99 o0   
+ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduc 2728-2793  0.0120 0.78 o0    0.0120 0.78 o0    0.0120 0.78 o0    0.0120 0.78 o0    0.0120 0.78 o0   
+ring-PROTAGONIST-RIVAL-RIVAL-reduced           2788-2866  0.0173 1.25 o9    0.0172 1.25 o4    0.0173 1.25 o9    0.0169 1.22 o9    0.0172 1.25 o4   
+ring-PROTAGONIST-RIVAL-RIVAL-reduced           3152-3211  0.0298 1.79 o0    0.0298 1.79 o0    0.0298 1.79 o0    0.0256 1.54 o0    0.0298 1.79 o0   
+rushcity-reduced                               186-236    0.0569 2.90 o0    0.0569 2.90 o0    0.0569 2.90 o0    0.0294 1.50 o0    0.0569 2.90 o0   
+rushcity-reduced                               420-502    0.0461 3.34 o0    0.0461 3.34 o0    0.0461 3.34 o0    0.0269 1.77 o79   0.0461 3.34 o0   
+rushcity-reduced                               1288-1351  0.0357 2.21 o0    0.0357 2.21 o0    0.0357 2.21 o0    0.0447 2.79 o41   0.0357 2.21 o0   
+signaturecity-reduced                          1364-1394  0.0345 1.07 o26   0.0344 1.07 o26   0.0345 1.07 o26   0.0192 0.59 o31   0.0344 1.07 o26  
+signaturedummy-PROTAGONIST-REFERENCE-reduced   3403-3442  0.0457 1.83 o0    0.0426 1.70 o0    0.0457 1.83 o0    0.0285 1.14 o26   0.0420 1.68 o0   
+signaturedummy-RIVAL-REFERENCE-reduced         1322-1378  0.0055 0.31 o57   0.0054 0.31 o57   0.0055 0.31 o57   0.0154 0.88 o57   0.0054 0.31 o57  
+signaturedummy-RIVAL-REFERENCE-reduced         3394-3443  0.0488 2.44 o8    0.0484 2.42 o8    0.0488 2.44 o8    0.0298 1.49 o36   0.0448 2.24 o0   
+transform-reduced                              256-307    0.0816 4.24 o2    0.0816 4.24 o2    0.0816 4.24 o2    0.0298 1.55 o43   0.0643 3.34 o3   
+transform-reduced                              1240-1297  0.0317 1.84 o21   0.0317 1.84 o21   0.0217 1.26 o21   0.0168 0.97 o20   0.0217 1.26 o21  
+
+all 41 clips: fighter-off ticks / cut ticks / mode changes
+  v0  3693 / 31 / 468
+  v1  3688 / 31 / 468
+  v2  3687 / 34 / 477
+  v3  19703 / 62 / 469
+  v4  3621 / 10 / 438
+
+# v5 (split line 'later' set on the rig) is identical to v0: the game sets the rig's line from UI's option every frame, so it didn't take. The rerun through the option (v5b) was stopped for Orb's play before it finished.
