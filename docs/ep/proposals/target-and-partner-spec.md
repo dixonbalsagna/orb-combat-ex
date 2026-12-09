@@ -8,7 +8,7 @@ Orb's stand-in, 2026-12-07 (Monday evening), for the EP. A proposal: nothing her
 
 Sections 10 and 11 are written for Orb and use no team words. The rest is for the team.
 
-**Added 2026-12-09:** section 12, my provisional answers to Orb's four questions, so steps 5 and 6 can be built behind a switch before Orb has played. Orb's own answers override it.
+**Added 2026-12-09:** section 12, my provisional answers to Orb's four questions, so steps 5 and 6 can be built behind a switch before Orb has played. Orb's own answers override it. **The same day,** Game Design's three provisional rulings (`docs/design/rulings-2026-12-09.md`) are folded into sections 4 and 7: the hold with no target, where the turn points, the leash, and the partner flight. Each place is marked "provisional, 2026-12-09".
 
 ## 1. In short
 
@@ -70,7 +70,10 @@ All in the build Orb plays unless marked. "Body height" is bh. Encounter's sheet
 2. **Kept.** Otherwise your target, if it is still in the fight and in reach.
 3. **Near.** With no target and no stick: the nearest enemy within 8 bh on any side, the one in front first.
 4. **In front.** Otherwise the nearest enemy in front of you within reach. (Game Design's steps 3 and 4. My "nearest within reach" kept a lunge of up to 17.8 bh at someone behind you; an enemy behind you past 8 bh now needs a stick, the D-pad, or the turn from step 5.)
-5. **Nobody.** A swing at the air, as today, and your fighter turns to face the nearest enemy anywhere. No flight.
+5. **Nobody.** A swing at the air, as today, and your fighter turns. No flight on a tap, and a tap sets no target. Where the turn points (Game Design, provisional, 2026-12-09):
+   - with a stick pushed past half, to the enemy nearest its line inside the 45° cone, **out to the leash (30 bh)**. Past 2 bh only: the left stick still never re-picks while you are trading blows;
+   - otherwise to the nearest enemy anywhere, as before.
+   - The far cone serves only a press that found nobody to hit. A press that hits someone in reach (steps 1 to 4) is unchanged, and leaving a target in reach for a far enemy is the D-pad's job. The pick is made at the press, before anyone knows whether it is a tap or a hold, so a tap's meaning never depends on what you do next.
 
 **The right stick: does a flick mean "that one" or "the away move"?** Controls' sheet asks the spec to rule, because a right-stick push is read as toward or away from your target, and "away" is a move of its own.
 - **In Pile-On's first size, the flick means "that one".** A blow there is a light, a medium or a heavy by weight; I found no away move against the weak enemies (Encounter to confirm). So the direction is free to choose with.
@@ -85,7 +88,9 @@ All in the build Orb plays unless marked. "Body height" is bh. Encounter's sheet
 - it goes down or leaves: your target becomes the nearest enemy in front within 8 bh, else nobody, and the change makes its sound. In Pile-On it never becomes someone across the field by itself;
 - **in Team Battle only** (Game Design's earlier ruling, kept): once your own fight is won and the only enemies left are in the other fight, your target eases across to them by itself, with the same sound and rumble. A tap still doesn't fly you; a hold does;
 - you press escape (the right stick's click): nobody. A dodge does **not** drop it. In Pile-On you dodge all the time, and losing your target each time would bring the hop back;
-- you fly more than the leash (30 bh, the number enemies already use) from it: nobody.
+- you open the gap past the leash (30 bh, the number enemies already use) by flying away: nobody. The leash drops a target only while the gap is growing. A target picked past 30 bh, by the D-pad or by the hold's take, is kept while the gap closes or holds (Game Design, provisional, 2026-12-09);
+- you hold an attack with no target (the hold's take, below);
+- the partner heading arms, lapses or arrives (section 7).
 
 **It never changes** because someone else hit you, because someone came nearer, or mid-swing.
 
@@ -97,15 +102,17 @@ All in the build Orb plays unless marked. "Body height" is bh. Encounter's sheet
 - only when your target is past the lunge's reach at the press. Inside reach a held press is unchanged;
 - it starts after a hold of 10 ticks (data). Before that it is the tap's swing at the air;
 - it flies after **your own target only** (pointed or kept), no faster than flat-out flight;
+- **with no target, the hold takes one** (Game Design, provisional, 2026-12-09). The press swings and turns you by step 5. After its 10 ticks the hold takes the enemy you were turned to face as your target, with the change's sound, and flies by these conditions. The turn comes first and the flight 10 ticks later, so the press shows where it will go before it travels. A tap never takes a target: a tap isn't the choice of a far enemy;
 - in reach, the ordinary lunge with its wind-up takes over, so the arrival can still be read and called off;
 - letting go, a dodge or a guard stops it at once, at no cost. You can be hit on the way;
 - if the target falls mid-chase you stop where you are. The chase never moves to someone else.
 
 **The rows that prove it** (Game Design's, across the thousand seeded runs):
 - **0 chase ticks without the attack held.**
-- **0 target changes from any cause besides pointing, the switch, a fall, the leash, escape, or the ease across.** Game Design's row named the first four; the EP added the last two (2026-12-07): escape, and Team Battle's ease across once your fight is won, which section 4 both allow.
+- **0 target changes from any cause besides pointing, the switch, a fall, the leash, escape, the ease across (Team Battle), the hold's take, and the partner heading's arming, lapse and arrival.** Each change makes the change sound. Game Design's row named the first four; the EP added escape and the ease across (2026-12-07); Game Design added the last two (provisional, 2026-12-09).
+- **0 holds that go nowhere:** every attack held 10 ticks or more, with nobody in reach and an enemy in the fight, starts a flight (provisional, 2026-12-09).
 
-**The numbers are data** (first values, accepted by Game Design as data): cone 45°, trading distance 2 bh, near 8 bh, near-tie 1 bh, string step 1.5 bh, leash 30 bh, hold time before flying 10 ticks.
+**The numbers are data** (first values, accepted by Game Design as data): cone 45°, trading distance 2 bh, near 8 bh, near-tie 1 bh, string step 1.5 bh, leash 30 bh, hold time before flying 10 ticks, the partner heading's window 120 ticks (`partner.armTicks`).
 
 ## 5. The switch: D-pad left and right
 
@@ -134,13 +141,21 @@ All in the build Orb plays unless marked. "Body height" is bh. Encounter's sheet
 
 **Finding them (Pile-On).** Most likely the filled pointer at the screen's edge with their distance, **not confirmed**. In Pile-On the camera's pair is the two players (Camera's sheet), and the HUD's pointer code runs over the pair's two slots and points each toward the other (`ui/widgets/ui_split.gd` `pointers`), so as I read it the pointer a far rival has in Versus points at your partner here. Nobody has run it, and no sheet says so for Pile-On. Orb's play answers it (section 10, item 7). If there is none, a partner pointer joins step 6. On one PC the picture splits into a side each when you part and becomes one again as you close, eased.
 
-**Teaming up: D-pad down.** Controls' sheet proposed it, and it is better than my first cut's "hold the D-pad", which kept the left thumb off the move stick for the whole flight.
-- **A tap of D-pad down makes your partner who you are headed for.** Your fighter turns to face them and the picture leans their way. Two light taps of rumble and a sound of its own.
-- **Then it is the same hold as for any far target:** hold an attack and you fly to them flat out, arriving beside them two body heights off. Let go and you stop. Dodge or guard calls it off. A tap inside the lunge's reach is a lunge to their side. **No blow ever lands on your partner.** **Open, Orb's question 3.** Game Design's hold-to-chase ruling names enemies ("your own target only"); flying to a partner on the same hold is not ruled and waits for Orb's answer. If Orb wants it, I'd ask for it with the same six conditions.
-- **On arrival** your target becomes your partner's target, with the usual sound. You have joined their fight.
-- **D-pad left or right ends it,** by choosing an enemy. So does pointing at an enemy as you press.
+**Teaming up: D-pad down.** Controls' sheet proposed it, and it is better than my first cut's "hold the D-pad", which kept the left thumb off the move stick for the whole flight. **Ruled yes by Game Design, provisional, 2026-12-09** (`docs/design/rulings-2026-12-09.md`), to be built behind its own switch, off on main. Orb's question 3 still decides whether it stays.
+- **A tap of D-pad down arms the heading.** Your fighter turns to face your partner and the picture leans their way. Two light taps of rumble and a sound of its own. It stays armed for 120 ticks (`partner.armTicks`).
+- **Hold an attack while it is armed and you fly to them,** flat out, from any distance beyond the arrival spot, which is two body heights to their side. The six conditions of hold to go (section 4) apply, with "your partner" for "your target", except "only past the lunge's reach", which doesn't fit a partner.
+- **Letting go stops you and restarts the 120 ticks,** so you can let go, look, and hold again. A dodge or a guard calls the flight off.
+- **Someone on you comes first.** A press with an enemy within 2 bh, tap or hold, hits that enemy and ends the heading.
+- **A tap while armed, with no enemy within 2 bh, is a swing where you stand.** It is no lunge at your old target and nothing toward your partner. The heading stays armed and its window keeps running.
+- **No blow ever lands on your partner.**
+- **The heading ends:**
+  - on arrival: your target becomes your partner's target, with the usual sound. You have joined their fight;
+  - on the lapse, 120 ticks with no hold: your last target is yours again, with the sound;
+  - when your partner goes down or leaves: you stop where you are, with the sound;
+  - on D-pad left or right, on pointing at an enemy as you press, or on escape.
 - **It is no faster than flying flat out yourself,** it passes through nothing, and you can be hit on the way.
 - **The enemies on you follow you** at their own speed, slower than yours, as they do today. So flying to your partner brings the fights together. That is the team-up.
+- **The rows that prove it** (with the switch on, across the thousand seeded runs): 0 partner-flight ticks without the attack held; 0 headings armed past 120 ticks without a hold; 0 taps whose line runs toward the partner; 0 blows landing on a partner.
 
 **Calling: D-pad up.** Your fighter says a line, and your pointer pulses once at the edge of your partner's screen. No movement. (Game Design's free "I need you" call, 2026-11-01.)
 
@@ -196,7 +211,7 @@ Line counts are Encounter's; the rest are my guesses for the owners to correct.
 | 3 | The picture holds your target (S9); the sim's read-only "who would be picked" field | Camera, Simulation | Medium | Needs step 1's state |
 | 4 | The D-pad: previous and next, the input record's bits, keyboard keys, the hint row and settings words, co-op rows for the two-pad checklist | Controls, Encounter, Simulation, Netcode, Tools, UI; Legal reads the words | Medium | First new input |
 | 5 | Hold to go in Pile-On (S10), by Game Design's six conditions, with the "0 chase ticks without the attack held" row | Encounter (Game Design has ruled and amended its page) | Small | Makes a far target useful |
-| 6 | The partner: D-pad down and up, the rush to a partner (about 40 to 80 lines in Pile-On), the regroup's three camera tests, the line and the pulse. **The flight on the held attack is open, Orb's question 3;** the call (D-pad up) doesn't depend on it | Controls, Encounter, Camera, Audio, UI, Narrative | Medium | After Camera's two fixes land in 9b |
+| 6 | The partner: D-pad down and up, the rush to a partner (about 40 to 80 lines in Pile-On), the regroup's three camera tests, the line and the pulse. **The flight on the held attack is ruled provisionally (Game Design, 2026-12-09) and goes behind its own switch, off on main; Orb's question 3 decides whether it stays.** The call (D-pad up) doesn't depend on it | Controls, Encounter, Camera, Audio, UI, Narrative | Medium | After Camera's two fixes land in 9b |
 | 7 | Team Battle together on the same rule (S11, S12): `outside.gd`, about 50 to 100 lines, behind its switch. The tap-flight after a won fight goes (`outside.gd:73`); the ease across and the single blow from outside on a target in your partner's exchange stay | Encounter, Game Design | Small to medium | Not played over a network yet |
 | 8 | Team Battle in separate fights: the ruling on whose fight the picture follows, then the trade (about 60 to 120 lines) and the eased focus switch | Game Design and Camera first; then Encounter, Simulation, Netcode | Medium to large | Needs a ruling, and a played Pile-On behind it |
 | 9 | Pulling an enemy off your partner (ruled, with its three data keys and QA's swing-rate row); the computer partner and its one order (Game Design's ruling on computer seats still open) | Encounter, QA; Game Design first for the computer partner | Medium, then large | After Orb has played steps 1 to 6 |
@@ -296,4 +311,4 @@ Whether either switch is on in the build Orb plays next is the EP's call, not mi
 1. **Hold to go with no target.** Section 4 says a hold flies after "your own target only", and that with no target a press swings at the air and turns you to face the nearest enemy. So a player with no target and every enemy far away could hold an attack and go nowhere, which breaks "never out of range". I think Orb would expect the hold to take the enemy you have just been turned to face as your target, with the change's sound, and then fly. It is still the player's own act: a hold, ended by letting go.
 2. **Pointing past the lunge.** Pointing picks "within the press's reach". Until the D-pad exists (step 4), nothing can pick an enemy past the lunge, so step 5 built before step 4 would have no far target to fly to except by hole 1. For a held press I'd let the cone reach as far as the leash (30 bh). A tap's cone stays at the lunge.
 
-Both are proposals. Neither is ruled.
+**Both ruled the same day, each changed** (Game Design, provisional, `docs/design/rulings-2026-12-09.md`); sections 4 and 7 carry the ruled text, and where it differs from the lines above, the ruling wins. Hole 1: yes, after the hold's 10 ticks, and the leash now drops a target only while the gap grows. Hole 2: the far cone is not for every held press; it serves only a press that found nobody to hit, by pointing where the turn goes. The partner heading's lapse was ruled yes too, with a tap while armed made a swing where you stand and a release restarting the window.

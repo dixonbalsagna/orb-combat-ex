@@ -1993,6 +1993,9 @@ Still open: the sound question (the ten-minute listen), the deletion promise, Or
 
 (Also asked: a big overhaul of the toy, upgrading every feature and adding more customization, with the stand-in in a specialist role. Recorded as: hair levels stack, each level's change laid on the level before; hair colours and options are unlockables earned through transformation upgrades, with a preview switch that opens everything; one offline file Orb can send to close friends, AI disclosure on its first screen, feedback exported by the friend.)
 
+**Orb (2026-12-04, about 17:46 PST, to the stand-in):**
+> go ahead and collaborate with EP on our next moves, lets get everything working again
+
 **Orb (2026-12-07, to the EP, before the Pile-On test over the home network):**
 > switching focus between targets, so the player always feels like they're attacking the fighter they intend to, at the very least it should not be a surprise or frustrating when the fighter targets an opponent they didn't expect or intend. along those lines, being able to close distance with your co-op partner when you want to team up, or conversely splitting up if you want to take on an opponent somewhere else.
 
