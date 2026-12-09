@@ -5393,6 +5393,23 @@
       ],
       "additionalProperties": false
     },
+    "target": {
+      "type": "object",
+      "description": "The kept target, Pile-On (the target spec's step 1; sim/director/horde.gd): a player keeps one target, or nobody, until they point at another, it falls, they fly past leashBh from it, or they escape. Distances in body heights.",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "stickPast": {"type": "number", "minimum": 0, "maximum": 1},
+        "coneDeg": {"type": "number", "exclusiveMinimum": 0, "maximum": 90},
+        "tradeBh": {"type": "number", "minimum": 0},
+        "tieBh": {"type": "number", "minimum": 0},
+        "nearBh": {"type": "number", "minimum": 0},
+        "stringStepBh": {"type": "number", "minimum": 0},
+        "leashBh": {"type": "number", "exclusiveMinimum": 0}
+      },
+      "patternProperties": {"^_": true},
+      "required": ["enabled", "stickPast", "coneDeg", "tradeBh", "tieBh", "nearBh", "stringStepBh", "leashBh"],
+      "additionalProperties": false
+    },
     "chase": {
       "type": "object",
       "description": "The chase of a launch is the zip (Game Design's 7c).",
