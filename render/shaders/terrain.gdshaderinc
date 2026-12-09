@@ -50,6 +50,12 @@ uniform vec2 depth_step = vec2(1.1, 0.94);
 uniform float strata_h = 60.0;
 uniform vec2 scar_band = vec2(1.5, 0.3);   // the scar's edge rim in pixels, and the burn where its band starts
 uniform vec3 tone_k = vec3(1.06, 1.0, 0.86);
+// The contrast knobs (RenderLook.CALM_*; docs/rendering/contrast-plan.md), set under Reduce flashing only (planet_view.gd _calm_knobs): each 0 (off)
+// or its cap in relative luminance after the world's light. A: the ground's steps around its biome's own mid tone; B: the snow over the lit rock;
+// C: a crater's colours around the ground's mid tone, and no lit lip.
+uniform float calm_step = 0.0;
+uniform float calm_snow = 0.0;
+uniform float calm_crater = 0.0;
 // Biome rendering window 3: the far land's ridges (RenderLook.FAR_LADDER_*; RenderBiomeLook rows ladder_row to + 2).
 uniform bool ladder_on = true;
 uniform int ladder_row = 28;
@@ -157,6 +163,14 @@ void vertex() {
 }
 #endif
 
+// A colour's relative luminance held within half_step of a reference's, its hue kept (the contrast knobs).
+vec3 calm_hold(vec3 calm_c, vec3 calm_ref, float calm_half) {
+	vec3 calm_w = vec3(0.2126, 0.7152, 0.0722);
+	float calm_y = dot(calm_c, calm_w);
+	float calm_t = clamp(calm_y, dot(calm_ref, calm_w) - calm_half, dot(calm_ref, calm_w) + calm_half);
+	return calm_y > 0.0001 ? calm_c * (calm_t / calm_y) : calm_c + vec3(calm_t);
+}
+
 void fragment() {
 	// The ground's facet (Art's biome look, biome rendering window 1). Its light: the ground's normal against the sun
 	// (upper left, a little toward the viewer), lit facing it, shade turned from it, mid on the flat (Art's rule along the
@@ -209,6 +223,12 @@ void fragment() {
 		c = mix(c, c * 0.62, ln);
 	}
 	c *= mix(depth_step.x, depth_step.y, floor(clamp(v_back, 0.0, 0.999) * 3.0) * 0.5);   // the band's value by depth, in three hard steps
+	// The contrast knobs' measure: the world's light on luminance (a cap after it, as a cap before it), and the biome's own mid tone here.
+	float calm_l = max(dot(wl_mul, vec3(0.2126, 0.7152, 0.0722)), 0.05);
+	vec3 calm_mid = mix(mix(biome_tone(v_ba, 1), biome_tone(v_bb, 1), zf), mix(biome_tone(v_ba, 4), biome_tone(v_bb, 4), zf), rs);
+	if (calm_step > 0.0) {
+		c = calm_hold(c, calm_mid, 0.5 * calm_step / calm_l);   // A: the facets, the rock, its strata and the depth steps within the cap of the mid tone
+	}
 	// The far land (window 3, Art's value ladder): past ladder_from of the far blend, its biome's three ridges by depth
 	// behind the fighter plane in hard steps, nearest the darkest, lit, mid and shade by the same light; hazed below by
 	// the ridge's own step. Without the ladder, its own colour shaded as before.
@@ -254,7 +274,7 @@ void fragment() {
 				earth = mix(biome_tone(v_ba, 8), biome_tone(v_bb, 8), zf) * crater_steps.y * (1.0 + crater_steps.z * (mod(floor(cz / crater_steps.w), 3.0) - 1.0));
 			} else if (cd >= crater_rings.y) {
 				earth *= crater_steps.x;
-			} else if (cd < crater_rings.x + dent_min && cl > 0.0) {
+			} else if (cd < crater_rings.x + dent_min && cl > 0.0 && calm_crater <= 0.0) {   // (C: no lit lip)
 				earth = mix(biome_tone(v_ba, 6), biome_tone(v_bb, 6), zf);   // the lip: only on an edge facing the light
 			}
 		} else {
@@ -263,12 +283,25 @@ void fragment() {
 #else
 		vec3 earth = mix(biome_tone(v_ba, 6 + tone), biome_tone(v_bb, 6 + tone), zf);   // a crater's inside: the subsoil (Art), not the surface
 #endif
+		if (calm_crater > 0.0) {
+			earth = calm_hold(earth, calm_mid, 0.5 * calm_crater / calm_l);   // C: the inside, walls and floor within the cap of the ground's mid tone
+		}
 		c = v_new > 0.0 ? mix(earth, c, v_new) : earth;
 	} else if (v_dent > 0.5 * dent_min) {
 		c = mix(c, ejecta.rgb * tk, (v_dent > 2.5 * dent_min ? 0.5 : 0.25) * (1.0 - v_new));   // rubble on the rim, in two hard steps
+		if (calm_crater > 0.0) {
+			c = calm_hold(c, calm_mid, 0.5 * calm_crater / calm_l);   // C: the rubble too
+		}
 	}
 	if (v_h > snow_from) {
 		c = snow.rgb * tk;   // snow on the peaks: a hard edge
+		if (calm_snow > 0.0) {
+			// B: at most calm_snow over the lit rock beside it, after the world's light; its hue kept
+			vec3 calm_rl = mix(biome_tone(v_ba, 3), biome_tone(v_bb, 3), zf) * tone_k.x;
+			float calm_sl = dot(c, vec3(0.2126, 0.7152, 0.0722));
+			float calm_top = dot(calm_rl, vec3(0.2126, 0.7152, 0.0722)) + calm_snow / calm_l;
+			c = calm_sl > calm_top ? c * (calm_top / calm_sl) : c;
+		}
 	}
 	if (v_crack > 0.01) {
 		vec2 q = v_px / 70.0;

@@ -308,6 +308,9 @@ func _ready() -> void:
 	PlanetView.pane_sweep = RenderLook.PANE_SWEEP_ON and not args.has("nopanesweep")   # the building sweep by view (the same look): on; --nopanesweep for the A/B (2026-10-29)
 	SimHost.clash_sparks_at_knot = RenderLook.CLASH_SPARKS_AT_KNOT and not args.has("noclashsparks")   # the clash's sparks where the knot is drawn; --noclashsparks as before
 	PlanetView.cover_on = RenderLook.COVER_ON and not args.has("nocover")   # the biomes' cover: on; --nocover for the A/B (2026-10-23)
+	PlanetView.calm_step_on = RenderLook.CALM_STEP_ON or args.has("calmstep")   # the contrast knobs under Reduce flashing (off; G4, 2026-12-09): A, the ground's steps
+	PlanetView.calm_snow_on = RenderLook.CALM_SNOW_ON or args.has("calmsnow")   # ... B, the snow
+	PlanetView.calm_crater_on = RenderLook.CALM_CRATER_ON or args.has("calmcrater")   # ... C, the craters
 	PlanetView.fill_on = RenderLook.WATER_FILL_ON and not args.has("nofill")   # the water fill's drama: on; --nofill for the A/B
 	PlanetView.ladder_on = RenderLook.FAR_LADDER_ON and not args.has("noladder")   # the far land's ridges: on; --noladder for the A/B
 	GroundField.fine_on = not args.has("nofine")   # gen 2's fine palettes in the band: on; --nofine for the A/B
@@ -1898,8 +1901,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
 ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
 ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
 ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
-const LOCAL_ONLY_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
-const URL_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const URL_ARGS: Array = ["calmstep", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
 
 
 ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of

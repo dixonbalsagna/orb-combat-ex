@@ -440,6 +440,22 @@ const HEAT_CALM: float = 0.0
 ## stays as it is. Normal mode is not changed: there a fresh crater's glow covers it while it cools.
 const CRATER_CALM_S: float = 3.0
 const CHAR_CALM: float = 0.35
+## The contrast knobs (G4; docs/rendering/contrast-plan.md, 2026-12-09): under Reduce flashing only, so each is a change to the default look, and
+## each is off until Orb has seen it. The analyser counts a pixel whose relative luminance moves 0.10 or more within a second; a camera
+## chasing at 1 to 5 widths a second crosses any ground feature within that, so only a step's size in luminance matters, not its edge.
+## Each knob caps a step at its value in relative luminance after the world's light, around the biome's own tone, hue kept (not one
+## reference for every biome: that made the calm-ground trial muddy). On (true) here, or by its page word on a local build.
+## A, CALM_STEP: the ground's lit and shade facets, its rock, strata and depth steps, within half of it either side of the biome's own mid tone
+## (the ground's, or the rock's where the slope makes rock). A step already under it is untouched, so at dusk and at night little changes.
+const CALM_STEP_ON: bool = false
+const CALM_STEP: float = 0.08
+## B, CALM_SNOW: the snow on the peaks at most this over the lit rock beside it, and a white accent on the cover (spruce snow, snow patches)
+## at most this over the cover's lit vegetation; its hue kept.
+const CALM_SNOW_ON: bool = false
+const CALM_SNOW: float = 0.08
+## C, CALM_CRATER: a crater's inside, walls, floor and the rubble on its rim within half of it either side of the ground's mid tone, and no lit lip.
+const CALM_CRATER_ON: bool = false
+const CALM_CRATER: float = 0.08
 const HEAT_HI := "#ffd27a"               # a fresh groove from a strong beam
 ## Ground field widths across the band's depth (render/core/ground_field.gd). Bowls and grooves take their sizes from
 ## the sim (each crater record's r, depth and rim; the scorch constants in WorldCrater); only these are the renderer's.

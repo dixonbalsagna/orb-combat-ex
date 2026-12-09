@@ -17,6 +17,7 @@ uniform int fixed_row = 31;        // RenderBiomeLook.FIXED_ROW: the fixed tones
 uniform vec4 tone_light : source_color = vec4(1.0, 0.965, 0.878, 1.0);   // RenderCoverMeshes.TONE_LIGHT and TONE_DARK (Art's lite() and dark())
 uniform vec4 tone_dark : source_color = vec4(0.047, 0.039, 0.078, 1.0);
 uniform vec4 char_col : source_color = vec4(0.173, 0.149, 0.133, 1.0);   // RenderCoverMeshes.CHAR_COLOUR: a burning crown
+uniform float calm_snow = 0.0;   // B of the contrast knobs (RenderLook.CALM_SNOW, under Reduce flashing only): a white accent at most this over the lit vegetation
 uniform float prop_sink = 0.0;     // RenderProps.FOOT_SINK: how far a prop's foot may sink on a slope, a share of its height
 
 varying vec3 v_col;
@@ -54,6 +55,17 @@ void vertex() {
 	float tone = (COLOR.g - 0.5) * 2.0;
 	vec3 c = texelFetch(biome_pal, ivec2(b, (COLOR.b > 0.5 ? fixed_row : cover_row) + slot), 0).rgb;
 	v_col = tone >= 0.0 ? mix(c, tone_light.rgb, tone) : mix(c, tone_dark.rgb, -tone);
+	if (calm_snow > 0.0 && slot == 10 && COLOR.b <= 0.5) {
+		// B: the accent when it's white (spruce snow, snow patches, not a flower or the lava's glow), at most calm_snow over the lit vegetation
+		// after the world's light; its hue kept.
+		float calm_mx = max(v_col.r, max(v_col.g, v_col.b));
+		if (calm_mx > 0.0 && (calm_mx - min(v_col.r, min(v_col.g, v_col.b))) / calm_mx < 0.25) {
+			vec3 calm_lw = vec3(0.2126, 0.7152, 0.0722);
+			float calm_top = dot(texelFetch(biome_pal, ivec2(b, cover_row), 0).rgb, calm_lw) + calm_snow / max(dot(wl_mul, calm_lw), 0.05);
+			float calm_y = dot(v_col, calm_lw);
+			v_col = calm_y > calm_top ? v_col * (calm_top / calm_y) : v_col;
+		}
+	}
 	vec4 bw = bent_world(MODEL_MATRIX, VERTEX);
 	v_view = bw.xyz - INV_VIEW_MATRIX[3].xyz;
 	v_wz = bw.z;

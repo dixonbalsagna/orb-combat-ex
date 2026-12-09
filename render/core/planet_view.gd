@@ -108,6 +108,9 @@ var water_fill := RenderWaterFill.new()   # the fills' and waves' drama on the w
 var _water_cues: Array = []               # this frame's water cues, [event, T], read at the next update with the ground
 var _wf_sent: int = -1                    # the water_fill version this pane's water material has
 static var fill_on: bool = RenderLook.WATER_FILL_ON   # the water window; main's --nofill turns it off
+static var calm_step_on: bool = RenderLook.CALM_STEP_ON   # the contrast knobs under Reduce flashing (RenderLook.CALM_*; main's calmstep, calmsnow, calmcrater)
+static var calm_snow_on: bool = RenderLook.CALM_SNOW_ON
+static var calm_crater_on: bool = RenderLook.CALM_CRATER_ON
 static var ladder_on: bool = RenderLook.FAR_LADDER_ON   # biome rendering window 3; main's --noladder turns it off
 var _town_nodes: Array = []            # each prop copy's FarTowns (set_far gives them the far land's towns)
 var _bld: MultiMesh                  # every part of every building that is not in row 0: the bodies by building index, then the other parts
@@ -2178,6 +2181,7 @@ func _make_materials() -> void:
 	_water_mat.set_shader_parameter("lake_on", 0.0)
 	_lake_sent = 0.0
 	_wf_sent = -1   # a new material takes the live fills
+	_calm_knobs()   # a new material takes the contrast knobs as the calm stands
 
 
 ## The lane table's streets for the ground shader (render/core/lanes.gd: World's S.lanes once L1 lands, a stand-in
@@ -2303,9 +2307,21 @@ func set_calm(on: bool) -> void:
 	_terrain_mat.set_shader_parameter("heat_gain", RenderLook.HEAT_CALM if on else 1.0)
 	_terrain_mat.set_shader_parameter("char_gain", RenderLook.CHAR_CALM if on else 1.0)
 	_terrain_mat.set_shader_parameter("calm_ease", 1.0 if on else 0.0)   # a new crater's colours spread in (RenderLook.CRATER_CALM_S)
+	_calm_knobs()
 	if _bld_mat != null:
 		for m in [_bld_mat, _front_mat]:
 			m.set_shader_parameter("spread_area", RenderLook.SPREAD_AREA_TICK * (RenderLook.SPREAD_CALM if on else 1.0))   # a stage spreads at half the pace
+
+
+## The contrast knobs (RenderLook.CALM_*), under the calm only: each 0 (off) or its cap. The tile ground copies the ground's.
+func _calm_knobs() -> void:
+	if _terrain_mat == null:
+		return
+	_terrain_mat.set_shader_parameter("calm_step", RenderLook.CALM_STEP if _calm and calm_step_on else 0.0)
+	_terrain_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
+	_terrain_mat.set_shader_parameter("calm_crater", RenderLook.CALM_CRATER if _calm and calm_crater_on else 0.0)
+	if _cover_mat != null:
+		_cover_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
 
 
 ## The depth of this pane's focus plane (Camera's dolly; 0: the fighter plane): the rows' haze is measured from it.
