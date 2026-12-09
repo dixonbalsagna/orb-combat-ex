@@ -707,6 +707,27 @@ static func _choose(S: SimState, A, reach: float, sx: float, sy: float, right: b
 	return -1
 
 
+## Read only, for the view (Camera's w11-target-frame; the target spec's step 3): the body a face press (X, Y or B, the left stick as held now)
+## would go at this tick, by _choose's order with no side effect; -1 for a swing at the air, the switch off, or the seat out. Never called by the
+## sim, so nothing hashed reads it.
+static func wouldPick(S: SimState, A) -> int:
+	if not targetOn() or A == null or A.out:
+		return -1
+	var reach: float = lungeReach(S)
+	var p: int = _pointPick(S, A, reach, A.heldMx, A.heldMy, false)
+	if p >= 0:
+		return p
+	if _live(S, A):
+		var t: int = S.horde.mark[S.fighters.find(A)]
+		if DirBands.dist(A, S.fighters[t]) <= reach:
+			return t
+		return _near(S, A, float(_tc().tradeBh) * DirBands.BH, true, t)
+	var n: int = _near(S, A, float(_tc().nearBh) * DirBands.BH, true, -1)
+	if n < 0:
+		n = _near(S, A, reach, false, -1)
+	return n
+
+
 ## A right-stick flick made while a blow is on its way: the body step 1 picks with its direction now (Game Design, 2026-12-09), or -1.
 static func _flickPick(S: SimState, A) -> int:
 	var d: int = int(A.input.rsDir) if A.input != null else 0
