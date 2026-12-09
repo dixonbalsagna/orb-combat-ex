@@ -38,6 +38,23 @@ func _oldOpening(row: Callable):
 	return r
 
 
+## Window 10: World's hovering start (planet.json openingHoverDy; WorldPlanetWorld.openingHover). Where the ground under the two start spots differs by more than it,
+## the lower fighter starts in the air, also with no entrance. _bothWays is Camera's case of two fighters STANDING on the same ground: with one of them in the air
+## the swing pivots on the other and slows by the airborne limit, and which way the ground meets him decides the ticks (105 against 55 each way on planet 7,
+## touch 1). So it runs with the rule off, on the opening as it is (the band), and nothing else changes. openingHover reads the data live: no planet to forget.
+func _noHover(row: Callable):
+	var cfg: Dictionary = WorldPlanet.cfg()
+	var had: bool = cfg.has("openingHoverDy")
+	var was = cfg.get("openingHoverDy", 0.0)
+	cfg["openingHoverDy"] = 0.0
+	var r = row.call()
+	if had:
+		cfg["openingHoverDy"] = was
+	else:
+		cfg.erase("openingHoverDy")
+	return r
+
+
 func setup3(seed: int = 7) -> Dictionary:
 	return {"planet": seed, "touch": 1, "planetGen": 3, "intro": false}
 
@@ -76,7 +93,7 @@ func _init() -> void:
 	_bases()
 	_ceilAndRush()
 	_lay()
-	_bothWays()
+	_noHover(_bothWays)
 	_waterHold()
 	_oldOpening(_aimFollow)
 	_warm()
