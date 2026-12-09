@@ -1,0 +1,51 @@
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -123,6 +123,7 @@
+ var split_ignores_power: bool = false      # the view splits at the same distance at any power: power widens the shot but doesn't bring the split sooner (docs/camera/split-vision.md). Off: none of it runs
+ static var split_line_default: String = "standard"   # what a new rig starts with (the checks' --split-line=; the game sets split_line from UI's option)
+ var split_line: String = split_line_default   # the player's split line: "later", "standard" or "sooner" (CamParams.SPLIT_LINE_*); anything else is standard
++var reduced_split_later: bool = CamPlaces.piece("reducedSplitLater")   # reduced-split-later: under Reduce flashing a Standard split line acts as Later (data/camera/swing.json pieces; docs/camera/job3-plan.md)
+ var _line_k: float = -1.0                  # the split and merge lines' factor for split_line, eased (-1: not set yet, taken at once)
+ var _split_k: float = 1.0                  # with split_ignores_power, how much the split and merge lines are lowered for the shot's power
+ var feather_mode: int = 0                # the feathered sweep of a layout change: 0 off (the default), 1 only under reduced flashing or reduced motion, 2 always
+@@ -912,8 +913,14 @@
+ 
+ 
+ ## The split line's factor for the player's setting: 1 at standard, so the standard game is unchanged to the bit.
++## Under Reduce flashing with reduced_split_later, Standard acts as Later: one picture holds longer, so a pair flying apart is
++## framed by one camera moving at their middle's speed, not two panes each chasing a fighter at his (A2 job 3, kind F). A player's
++## own Later or Sooner stands as chosen.
+ func _line_target() -> float:
+-	match split_line:
++	var line: String = split_line
++	if reduced_split_later and flash_reduced and line != "later" and line != "sooner":
++		line = "later"
++	match line:
+ 		"later":
+ 			return CamParams.SPLIT_LINE_LATER / CamParams.R_SPLIT
+ 		"sooner":
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -14,7 +14,9 @@
+     "closeBrawl": true,
+     "readable": true,
+     "followThrough": true,
+-    "flightReveal": true
++    "flightReveal": true,
++    "reducedSplitLater": true,
++    "_reducedSplitLater": "A2 job 3: with Reduce flashing on, a Standard split line acts as Later (a fighter down to 0.040 of the height before the split, against 0.055): one picture holds longer, so a pair flying apart is framed by one camera at their middle's speed instead of two panes each chasing one. A player's own Later or Sooner stands. docs/camera/job3-plan.md"
+   },
+   "_pieces": "the camera Orb played on 9 November (A-CAMERA-01), each on at a plain start: the swing with the turning world (docs/camera/swing-view.md), the peak launch shot, the launch director (docs/camera/launch-director.md), the close brawl, the readable size, the follow-through and the flight reveal. Until A-CAMERA-01 they rode on the tile-ground start word. swingView and peakLaunch also need the globe ground drawn (render/core/main.gd): the peak shot's widest view needs the globe, so on the flat ground they stay off whatever this says",
+   "flatMode": "wide",
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -23,7 +23,8 @@
+         "closeBrawl": { "type": "boolean" },
+         "readable": { "type": "boolean" },
+         "followThrough": { "type": "boolean" },
+-        "flightReveal": { "type": "boolean" }
++        "flightReveal": { "type": "boolean" },
++        "reducedSplitLater": { "type": "boolean" }
+       }
+     },
+     "flatMode": { "enum": ["", "wide", "hold"] },

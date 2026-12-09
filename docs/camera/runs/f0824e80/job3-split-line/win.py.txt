@@ -1,0 +1,21 @@
+import sys,csv,glob
+# summarise camera motion over tick windows: per variant, mode mix, cuts, mean |tr| (width/tick), rush, off
+sp=sys.argv[1]; specs=sys.argv[2:]
+rows={}
+for v in ('w0','w5'):
+    for f in glob.glob(f'{sp}/j3p/{v}_*.tsv'):
+        for r in csv.DictReader(open(f),delimiter='\t'):
+            rows.setdefault((v,r['clip']),{})[int(r['tick'])]=r
+for s in specs:
+    clip,a,b=s.split('@'); a=int(a); b=int(b)
+    for v in ('w0','w5'):
+        d=rows.get((v,clip),{}); ts=[d[t] for t in range(a,b+1) if t in d]
+        if not ts: print(v,clip,'no rows'); continue
+        modes={}
+        for r in ts: modes[r['mode']]=modes.get(r['mode'],0)+1
+        f=lambda k: sum(abs(float(r[k] or 0)) for r in ts)/len(ts)
+        mx=max(max(abs(float(r['tr0'] or 0)),abs(float(r['tr1'] or 0))) for r in ts)
+        cuts=sum(1 for r in ts if r['cut'] not in ('','0'))
+        rush=sum(1 for r in ts if r['rush0']=='1' or r['rush1']=='1')
+        off=sum(1 for r in ts if r['off'] not in ('','0'))
+        print(f"{v} {clip} {a}-{b}: modes {modes} tr0 {f('tr0'):.4f} tr1 {f('tr1'):.4f} max {mx:.3f} cuts {cuts} rush {rush} off {off} act {ts[len(ts)//2]['act0']}/{ts[len(ts)//2]['act1']}")

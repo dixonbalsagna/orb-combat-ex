@@ -1,0 +1,9 @@
+base ai-39-reduced rc=0 ai-39-reduced: PASS, primary 2 general 0 red, area-15% 2.5, 2 s memory 2, 0 dips, 354s, read ONCE (staged: 960x540 at scale 1 only, its primary being under 2.5; --all-readings reads the rest) 07:08:39
+later ai-39-reduced rc=0 ai-39-reduced: PASS, primary 2 general 0 red, area-15% 2.5, 2 s memory 2, 0 dips, 353s, read ONCE (staged: 960x540 at scale 1 only, its primary being under 2.5; --all-readings reads the rest) 07:14:32
+base ai-43-reduced rc=1 ai-43-reduced: FAIL, primary 3.5 general 0 red, area-15% 4.5, 2 s memory 2, 0 dips, 1133s, worst of 4 readings (960x540 at scale 2) 07:33:26
+later ai-43-reduced rc=1 ai-43-reduced: FAIL, primary 3.5 general 0 red, area-15% 4.5, 2 s memory 2.5, 0 dips, 1029s, worst of 4 readings (960x540 at scale 2) 07:50:35
+base ai-PROTAGONIST-REFERENCE-8-reduced rc=1 ai-PROTAGONIST-REFERENCE-8-reduced: FAIL, primary 4 general 0 red, area-15% 4, 2 s memory 4, 0 dips, 1302s, worst of 4 readings (1024x768 at scale 1) 08:12:17
+later ai-PROTAGONIST-REFERENCE-8-reduced rc=1 ai-PROTAGONIST-REFERENCE-8-reduced: FAIL, primary 3.5 general 0 red, area-15% 4, 2 s memory 2.5, 0 dips, 1139s, worst of 4 readings (1024x768 at scale 1) 08:31:16
+base ai-RIVAL-REFERENCE-29-reduced rc=1 ai-RIVAL-REFERENCE-29-reduced: FAIL, primary 3.5 general 0 red, area-15% 4, 2 s memory 3.5, 0 dips, 1126s, worst of 4 readings (960x540 at scale 2) 08:50:03
+later ai-RIVAL-REFERENCE-29-reduced rc=1 ai-RIVAL-REFERENCE-29-reduced: FAIL, primary 4 general 0 red, area-15% 4, 2 s memory 3.5, 0 dips, 1288s, worst of 4 readings (1024x768 at scale 2) 09:11:31
+split-done 09:11:31

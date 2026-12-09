@@ -1,0 +1,10 @@
+w0 ai:8:PROTAGONIST+REFERENCE 1600-1680: modes {'merged': 65, 'solo': 16} tr0 0.0142 tr1 0.0124 max 0.082 cuts 0 rush 15 off 6 act 1/0
+w5 ai:8:PROTAGONIST+REFERENCE 1600-1680: modes {'merged': 65, 'solo': 16} tr0 0.0142 tr1 0.0124 max 0.082 cuts 0 rush 15 off 6 act 1/0
+w0 ai:8:PROTAGONIST+REFERENCE 2540-2630: modes {'swing': 17, 'slam': 17, 'solo': 4, 'opening': 1, 'split': 37, 'closing': 15} tr0 0.0289 tr1 0.0087 max 0.081 cuts 0 rush 17 off 0 act 1/1
+w5 ai:8:PROTAGONIST+REFERENCE 2540-2630: modes {'merged': 91} tr0 0.0164 tr1 0.0180 max 0.056 cuts 1 rush 17 off 0 act 1/0
+w0 ai:29:RIVAL+REFERENCE 3520-3599: modes {'merged': 33, 'opening': 11, 'split': 1, 'swing': 27, 'slam': 8} tr0 0.0257 tr1 0.0335 max 0.173 cuts 0 rush 38 off 3 act 1/1
+w5 ai:29:RIVAL+REFERENCE 3520-3599: modes {'merged': 33, 'opening': 11, 'split': 1, 'swing': 27, 'slam': 8} tr0 0.0257 tr1 0.0335 max 0.173 cuts 0 rush 38 off 3 act 1/1
+w0 ai:43:PROTAGONIST+RIVAL 1080-1165: modes {'merged': 49, 'solo': 37} tr0 0.0257 tr1 0.0263 max 0.097 cuts 0 rush 14 off 29 act 1/0
+w5 ai:43:PROTAGONIST+RIVAL 1080-1165: modes {'merged': 49, 'solo': 37} tr0 0.0257 tr1 0.0263 max 0.097 cuts 0 rush 14 off 29 act 1/0
+w0 ai:43:PROTAGONIST+RIVAL 1660-1750: modes {'opening': 17, 'split': 74} tr0 0.0168 tr1 0.0249 max 0.100 cuts 0 rush 0 off 0 act 1/1
+w5 ai:43:PROTAGONIST+RIVAL 1660-1750: modes {'merged': 71, 'opening': 18, 'split': 2} tr0 0.0199 tr1 0.0241 max 0.074 cuts 0 rush 0 off 1 act 1/0

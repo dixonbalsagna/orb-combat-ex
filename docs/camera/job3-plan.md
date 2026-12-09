@@ -92,3 +92,17 @@ Every one below is already built and on main, off, as a switch. Turning one on u
 ## Honest estimate
 
 At best, changes 1 and 2 together reach 28 of the 40 stretches. The one reading so far went the wrong way, and the hold as built fails the look gate. I don't expect the camera alone to bring the set under the line. Change 2 is the camera's best remaining chance on the F and P stretches. The L and Q stretches most likely need the contrast.
+
+## Result of the queue (2026-12-09, on f0824e807)
+
+Neither camera lever parks.
+
+- **Change 2, the later split line** (`runs/f0824e80/job3-split-line/`).
+  - Headless, it cuts split ticks 14,186 → 11,814, but the seconds over 1 width a second only go 184 → 171.
+  - In pixels, on four seeds, two clips don't change, ai-PROTAGONIST-REFERENCE-8 goes 4 → 3.5 and ai-RIVAL-REFERENCE-29 goes 3.5 → 4. ai-43 also gains a new stretch at one size.
+  - The stretches that stay over the line are rush chases in a merged or solo frame, and the split line never acts on them.
+- **Change 1, the launch hold** (`runs/f0824e80/job3-hold/`).
+  - Of its four computer-match clips, three already pass on main. ai-106 gets worse at one size.
+  - Dropped as built.
+
+Window 10 changed the fights: four of the clips named above went from FAIL to PASS on shipped main. The clip table above therefore belongs to 86d0af0cb. The next camera step needs a fresh locked read on f0824e807 first. After that, the lever left to try is easing the shared frame's chase of a rush under Reduce flashing. It would need Orb's word, because it slows the chase.

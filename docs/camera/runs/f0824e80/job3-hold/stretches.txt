@@ -1,0 +1,31 @@
+## base ai-106-reduced analysis-s1.json: FAIL 3.5  changes=general: 49 changes
+   s1 f3557-3582 (59.27-59.68 s) 3.5
+also over with the area threshold 15% lower (3.5): general frames 3557-3581, second 59.27-59.67 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## base ai-106-reduced analysis-s2.json: FAIL 3.5  changes=general: 54 changes
+   s1 f3557-3582 (59.27-59.68 s) 3.5
+also over with the area threshold 15% lower (3.5): general frames 3557-3581, second 59.27-59.67 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## base ai-106-reduced@1024x768 analysis-s1.json: FAIL 3  changes=general: 45 changes
+   s1 f616-669 (10.25-11.13 s) 3
+   s2 f3258-3317 (54.28-55.27 s) 3
+## base ai-106-reduced@1024x768 analysis-s2.json: FAIL 3  changes=general: 46 changes
+   s1 f3558-3591 (59.28-59.83 s) 3
+also over with the area threshold 15% lower (3.5): general frames 3558-3598, second 59.28-59.95 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+also over with the longer memory (3.5): general frames 3501-3562, second 58.33-59.35 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## hold ai-106-reduced analysis-s1.json: FAIL 3.5  changes=general: 49 changes
+   s1 f3557-3582 (59.27-59.68 s) 3.5
+also over with the area threshold 15% lower (3.5): general frames 3557-3581, second 59.27-59.67 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## hold ai-106-reduced analysis-s2.json: FAIL 3.5  changes=general: 54 changes
+   s1 f3557-3582 (59.27-59.68 s) 3.5
+also over with the area threshold 15% lower (3.5): general frames 3557-3581, second 59.27-59.67 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## hold ai-106-reduced@1024x768 analysis-s1.json: FAIL 3.5  changes=general: 46 changes
+   s1 f616-669 (10.25-11.13 s) 3
+   s2 f3258-3317 (54.28-55.27 s) 3
+   s3 f3508-3569 (58.45-59.47 s) 3.5
+also over with the area threshold 15% lower (3.5): general frames 3510-3569, second 58.48-59.47 of the recording; most in one second: 3.5; overlaps general stretch 3 above
+also over with the longer memory (3.5): general frames 3501-3563, second 58.33-59.37 of the recording; most in one second: 3.5; overlaps general stretch 3 above
+## hold ai-106-reduced@1024x768 analysis-s2.json: FAIL 3.5  changes=general: 46 changes
+   s1 f3507-3569 (58.43-59.47 s) 3.5
+also over with the area threshold 15% lower (3.5): general frames 3510-3569, second 58.48-59.47 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+also over with the longer memory (3.5): general frames 3501-3563, second 58.33-59.37 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## base ai-4-reduced analysis-s1.json: PASS 1.5  changes=general: 31 changes
+## hold ai-4-reduced analysis-s1.json: PASS 1.5  changes=general: 31 changes

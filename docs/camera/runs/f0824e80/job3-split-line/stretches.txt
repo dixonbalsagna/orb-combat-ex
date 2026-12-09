@@ -1,0 +1,69 @@
+## base ai-PROTAGONIST-REFERENCE-8-reduced analysis-s1.json: FAIL 3
+   s1 f1615-1674 (26.90-27.88 s) 3
+also over with the area threshold 15% lower (3.5): general frames 1612-1674, second 26.85-27.88 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## base ai-PROTAGONIST-REFERENCE-8-reduced analysis-s2.json: FAIL 3
+   s1 f1615-1674 (26.90-27.88 s) 3
+also over with the area threshold 15% lower (3.5): general frames 1612-1674, second 26.85-27.88 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## base ai-PROTAGONIST-REFERENCE-8-reduced@1024x768 analysis-s1.json: FAIL 4
+   s1 f1628-1675 (27.12-27.90 s) 3
+   s2 f2577-2624 (42.93-43.72 s) 4
+also over with the area threshold 15% lower (4): general frames 1615-1674, second 26.90-27.88 of the recording; most in one second: 4; overlaps general stretch 1 above
+also over with the area threshold 15% lower (4): general frames 2577-2624, second 42.93-43.72 of the recording; most in one second: 4; overlaps general stretch 2 above
+also over with the longer memory (4): general frames 2577-2626, second 42.93-43.75 of the recording; most in one second: 4; overlaps general stretch 2 above
+## base ai-PROTAGONIST-REFERENCE-8-reduced@1024x768 analysis-s2.json: FAIL 4
+   s1 f1628-1675 (27.12-27.90 s) 3
+   s2 f2577-2625 (42.93-43.73 s) 4
+also over with the area threshold 15% lower (4): general frames 1613-1675, second 26.87-27.90 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+also over with the area threshold 15% lower (4): general frames 2577-2624, second 42.93-43.72 of the recording; most in one second: 4; overlaps general stretch 2 above
+also over with the longer memory (4): general frames 2577-2626, second 42.93-43.75 of the recording; most in one second: 4; overlaps general stretch 2 above
+## later ai-PROTAGONIST-REFERENCE-8-reduced analysis-s1.json: FAIL 3
+   s1 f1615-1674 (26.90-27.88 s) 3
+also over with the area threshold 15% lower (3.5): general frames 1612-1674, second 26.85-27.88 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## later ai-PROTAGONIST-REFERENCE-8-reduced analysis-s2.json: FAIL 3
+   s1 f1615-1674 (26.90-27.88 s) 3
+also over with the area threshold 15% lower (3.5): general frames 1612-1674, second 26.85-27.88 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## later ai-PROTAGONIST-REFERENCE-8-reduced@1024x768 analysis-s1.json: FAIL 3
+   s1 f1628-1675 (27.12-27.90 s) 3
+   s2 f2551-2593 (42.50-43.20 s) 3
+also over with the area threshold 15% lower (4): general frames 1615-1674, second 26.90-27.88 of the recording; most in one second: 4; overlaps general stretch 1 above
+## later ai-PROTAGONIST-REFERENCE-8-reduced@1024x768 analysis-s2.json: FAIL 3.5
+   s1 f1628-1675 (27.12-27.90 s) 3
+   s2 f2543-2599 (42.37-43.30 s) 3.5
+also over with the area threshold 15% lower (3.5): general frames 1613-1675, second 26.87-27.90 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+also over with the area threshold 15% lower (3.5): general frames 2543-2599, second 42.37-43.30 of the recording; most in one second: 3.5; overlaps general stretch 2 above
+## base ai-RIVAL-REFERENCE-29-reduced analysis-s1.json: FAIL 3.5
+   s1 f3528-3596 (58.78-59.92 s) 3.5
+also over with the area threshold 15% lower (3.5): general frames 3527-3592, second 58.77-59.85 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## base ai-RIVAL-REFERENCE-29-reduced analysis-s2.json: FAIL 3.5
+   s1 f3526-3598 (58.75-59.95 s) 3.5
+also over with the area threshold 15% lower (4): general frames 3537-3598, second 58.93-59.95 of the recording; most in one second: 4; overlaps general stretch 1 above
+## base ai-RIVAL-REFERENCE-29-reduced@1024x768 analysis-s1.json: 
+   s1 f3550-3593 (59.15-59.87 s) 3
+## base ai-RIVAL-REFERENCE-29-reduced@1024x768 analysis-s2.json: FAIL 3.5
+   s1 f3534-3599 (58.88-59.97 s) 3.5
+also over with the area threshold 15% lower (3.5): general frames 3562-3598, second 59.35-59.95 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+also over with the longer memory (3.5): general frames 3562-3599, second 59.35-59.97 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## later ai-RIVAL-REFERENCE-29-reduced analysis-s1.json: FAIL 3.5
+   s1 f3528-3596 (58.78-59.92 s) 3.5
+also over with the area threshold 15% lower (3.5): general frames 3527-3592, second 58.77-59.85 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## later ai-RIVAL-REFERENCE-29-reduced analysis-s2.json: FAIL 2.5
+## later ai-RIVAL-REFERENCE-29-reduced@1024x768 analysis-s1.json: 
+   s1 f3550-3593 (59.15-59.87 s) 3
+## later ai-RIVAL-REFERENCE-29-reduced@1024x768 analysis-s2.json: FAIL 4
+   s1 f3550-3599 (59.15-59.97 s) 4
+also over with the area threshold 15% lower (3.5): general frames 3538-3598, second 58.95-59.95 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+also over with the longer memory (3.5): general frames 3562-3599, second 59.35-59.97 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+## base ai-43-reduced analysis-s1.json: FAIL 2.5
+## base ai-43-reduced analysis-s2.json: FAIL 3.5
+   s1 f1088-1160 (18.12-19.32 s) 3.5
+also over with the area threshold 15% lower (4.5): general frames 1088-1157, second 18.12-19.27 of the recording; most in one second: 4.5; overlaps general stretch 1 above
+## base ai-43-reduced@1024x768 analysis-s1.json: PASS 2
+## base ai-43-reduced@1024x768 analysis-s2.json: PASS 2
+## later ai-43-reduced analysis-s1.json: FAIL 2.5
+## later ai-43-reduced analysis-s2.json: FAIL 3.5
+   s1 f1088-1160 (18.12-19.32 s) 3.5
+also over with the area threshold 15% lower (4.5): general frames 1088-1157, second 18.12-19.27 of the recording; most in one second: 4.5; overlaps general stretch 1 above
+## later ai-43-reduced@1024x768 analysis-s1.json: 
+   s1 f1709-1747 (28.47-29.10 s) 3
+## later ai-43-reduced@1024x768 analysis-s2.json: 
+   s1 f1666-1748 (27.75-29.12 s) 3

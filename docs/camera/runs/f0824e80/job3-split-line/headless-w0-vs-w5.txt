@@ -1,0 +1,44 @@
+clip                                       w0: worst s, s>1 / s>2, split, off, cuts | w5: worst s, s>1 / s>2, split, off, cuts
+ai:100:PROTAGONIST+REFERENCE                2.32   3/1     245     5   0            |  2.32   3/1     224     5   0           
+ai:100:RIVAL+REFERENCE                      3.46   4/1       0   223   1            |  3.46   4/1       0   223   1           
+ai:104:PROTAGONIST+RIVAL                    1.63   6/0     619     0   0            |  1.63   6/0     619     0   0           
+ai:106:PROTAGONIST+RIVAL                    4.24   9/5     479   255   2            |  4.24   9/5     479   255   2           
+ai:107:RIVAL+REFERENCE                      3.45   3/2     181   189   0            |  3.45   3/2     104   189   0           
+ai:13:PROTAGONIST+REFERENCE                 2.87   5/1     119   155   2            |  2.87   5/1     119   155   2           
+ai:15:RIVAL+REFERENCE                       1.90   1/0       0    47   1            |  1.90   1/0       0    47   1           
+ai:29:RIVAL+REFERENCE                       2.69   4/2     701   158   0            |  2.69   4/2     488   158   0           
+ai:36:RIVAL+REFERENCE                       1.08   1/0     146     0   0            |  0.84   0/0     111     0   0           
+ai:39:PROTAGONIST+RIVAL                     1.73   3/0     132    57   3            |  1.73   1/0       0    53   3           
+ai:43:PROTAGONIST+RIVAL                     2.17   5/0     506    90   1            |  2.17   4/0     260   102   1           
+ai:49:PROTAGONIST+REFERENCE                 1.19   1/0     116     0   4            |  1.16   0/0     104     0   4           
+ai:4:PROTAGONIST+REFERENCE                  3.41   5/3     287   207   2            |  3.41   5/3     233   207   2           
+ai:4:PROTAGONIST+RIVAL                      2.78   3/1     186    43   2            |  2.78   3/1     186    43   2           
+ai:74:PROTAGONIST+REFERENCE                 2.48   5/1     155   241   0            |  2.48   5/0      79   249   0           
+ai:7:PROTAGONIST+RIVAL                      4.83   3/2      82    81   1            |  4.83   3/2      82    81   1           
+ai:88:RIVAL+REFERENCE                       1.50   1/0     689     0   0            |  1.50   1/0     689     0   0           
+ai:8:PROTAGONIST+REFERENCE                  4.58  19/9     834   286   2            |  4.58  18/9     668   265   5           
+ai:98:PROTAGONIST+REFERENCE                 2.93   6/2     345     2   0            |  2.93   6/1     338     2   0           
+ai:9:PROTAGONIST+RIVAL                      1.09   0/0      92     8   2            |  1.09   0/0      92     8   2           
+blastdummy:12345:PROTAGONIST+REFERENCE      1.08   0/0     104     2   0            |  1.08   0/0     104     2   0           
+blastdummy:12345:RIVAL+REFERENCE            1.22   1/0     333     0   0            |  1.21   0/0     268     0   0           
+clash                                       1.57   2/0      41     0   0            |  1.57   2/0      41     0   0           
+clashcity                                   5.50   1/1     104    10   0            |  5.50   1/1     104    10   0           
+collapse                                    6.56   8/4     215    17   2            |  6.56   8/4     319    17   2           
+launchai                                    1.47   3/0     332    21   0            |  1.47   3/0     309    21   0           
+mash                                        0.59   0/0       0     0   0            |  0.61   0/0       0     0   0           
+mashcity                                    5.47   1/1     104    11   0            |  5.47   1/1     104    11   0           
+mashdummy:12345:PROTAGONIST+REFERENCE       1.45   3/0     695     3   0            |  1.51   3/0     632     3   0           
+mashdummy:12345:RIVAL+REFERENCE             2.72   4/1     190    22   0            |  2.32   3/0      70    16   0           
+plumedesert                                 5.57   2/1     758    10   0            |  5.57   2/1     547    28   0           
+plumeice                                    6.05   2/1     758    11   0            |  6.05   2/1     547    29   0           
+plumevolc                                   5.57   2/1     758    10   0            |  5.57   2/1     547    28   0           
+ring:12345:PROTAGONIST+RIVAL+RIVAL          1.83   6/0     457    17   0            |  1.92   5/0     305    21   0           
+ring:12345:PROTAGONIST+RIVAL+RIVAL+RIVAL+R  2.11   7/0     449    11   1            |  2.11   6/0     357    19   1           
+rushcity                                    7.39  16/12    723    28   6            |  7.22  16/12    716    28   6           
+signature                                   0.89   0/0       0     0   0            |  0.89   0/0       0     0   0           
+signaturecity                               5.74   5/1     300   112   1            |  5.74   4/1     239   112   1           
+signaturedummy:12345:PROTAGONIST+REFERENCE  5.90  10/5     784   130   2            |  5.90   9/5     656   125   2           
+signaturedummy:12345:RIVAL+REFERENCE        5.74  14/7     749   127   0            |  5.74  13/7     656   122   0           
+transform                                   4.75  10/4     418   219   0            |  4.75  10/4     418   219   0           
+w0 {'o1': 184, 'o2': 69, 'split': 14186, 'off': 2808, 'cuts': 35}
+w5 {'o1': 171, 'o2': 66, 'split': 11814, 'off': 2853, 'cuts': 38}
