@@ -728,8 +728,8 @@ static func _pointPick(S: SimState, A, reach: float, sx: float, sy: float, right
 	var p: int = cone[1]
 	if p < 0 or p == t:
 		return -1
-	if T != null and _inCone(A, T, sx, sy) and _lineD(A, T, sx, sy) <= float(cone[0]) + float(c.tieBh) * DirBands.BH:
-		return -1   # the target's near tie, first: a target in the cone within tieBh of the best line is kept
+	if T != null and dT <= reach and _inCone(A, T, sx, sy) and _lineD(A, T, sx, sy) <= float(cone[0]) + float(c.tieBh) * DirBands.BH:
+		return -1   # the target's near tie, first: a target in reach, in the cone, within tieBh of the best line is kept
 	return p
 
 
@@ -823,7 +823,8 @@ static func _hold(S: SimState, P) -> void:
 ## The kept press, once the blow before it is over (landed, whiffed, or spoiled by a pack blow); B is the body that blow was at. With the switch
 ## off, a fresh pick, as before. On (Game Design, 2026-12-09): a kept right-stick flick that picked a body other than the target as it was made
 ## (T_FLICK) goes to it while it stands and is in reach, whether or not B fell, and it becomes the target, said ("point"). Otherwise, as a kept
-## face press: while B stands, at the target (in reach; else a swing at the air). Once B has fallen: at a live target this player's own press
+## face press: while B stands, at the target if it is B or one this player's own press chose during the blow (in reach; else a swing at the
+## air; a target the fall's rule handed over meanwhile doesn't take it: edge (c)). Once B has fallen: at a live target this player's own press
 ## chose during the blow (a shot's point, T_MID); otherwise the nearest body within target.stringStepBh, which becomes the target, else the
 ## fall's rule and the press dropped, said (horde_blow air, "kept"). A target the fall's rule handed over (a partner felled B first) never
 ## takes it. It never takes a new body further off (Game Design's Pile-On page section 6: "the string steps to the next body only on a press,
@@ -857,8 +858,9 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 			_setTarget(S, A, _near(S, A, float(_tc().nearBh) * DirBands.BH, false, b), "fall", own)   # (left to this press by _fallen)
 		SimFx.cue(S, A, "horde_blow", "air", "kept")   # dropped, said
 		return
-	if _live(S, A) and DirBands.dist(A, S.fighters[S.horde.mark[S.fighters.find(A)]]) <= lungeReach(S):
-		_throwAt(S, A, w, S.horde.mark[S.fighters.find(A)])
+	var tk: int = S.horde.mark[S.fighters.find(A)]
+	if _live(S, A) and DirBands.dist(A, S.fighters[tk]) <= lungeReach(S) and (B == null or tk == S.fighters.find(B) or _tg(A, T_MID) == 1):   # (a target the fall's rule handed over while B stands doesn't take it: edge (c))
+		_throwAt(S, A, w, tk)
 		return
 	SimFx.cue(S, A, "horde_blow", "air", "kept")
 
