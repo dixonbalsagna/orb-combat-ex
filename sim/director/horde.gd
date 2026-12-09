@@ -518,6 +518,7 @@ static func _throw(S: SimState, A, w: int) -> void:
 static func _throwAt(S: SimState, A, w: int, k: int) -> void:
 	if targetOn():
 		_ts(A, T_BLOW, k + 1)   # the blow keeps the body it started with (Controls: a strike keeps its target)
+		_ts(A, T_MID, 0)
 	var M = S.fighters[k]
 	var d: float = DirBands.dist(A, M)
 	var lead: int = _lead(w)
@@ -602,13 +603,14 @@ static func _pick(S: SimState, A) -> int:
 # ---- the kept target (the target spec's step 1: docs/ep/proposals/target-and-partner-spec.md sections 3, 4 and 9; Game Design's rulings
 # 2026-12-07, Target and partner; interrupts.json target, off on main) ----------------------------------------------------------------------
 # A seat's target is its mark (S.horde.mark, hashed) while T_ON is 1. With T_ON 0 it has nobody, and its mark only says whom it faces. T_BLOW is
-# the body its blow in hand was thrown at, plus 1. Both are the director's per-fighter integers (f.act.dirI, hashed), a block after the shot
+# the body its blow in hand was thrown at, plus 1; T_FLICK and T_MID serve the kept press. All four are the director's per-fighter integers (f.act.dirI, hashed), a block after the shot
 # dodge's, the last of the chain; a seat's are sized only once the switch is on in a horde match, so no other match's hash moves.
 
 const T_ON: int = 0
 const T_BLOW: int = 1
 const T_FLICK: int = 2   # the body a kept right-stick flick picked as it was made, plus 1; 0 for a kept face press, or a flick that picked the target or nobody
-const T_N: int = 3
+const T_MID: int = 3     # 1 while the target is one this player's own press chose during the blow in hand (a shot's point); 0 once the blow is thrown, or a fall, the leash or escape moved it
+const T_N: int = 4
 
 
 static func targetOn() -> bool:
@@ -666,6 +668,7 @@ static func _setTarget(S: SimState, A, k: int, why: String, own: bool = false) -
 	if k >= 0:
 		S.horde.mark[s] = k
 	_ts(A, T_ON, 1 if k >= 0 else 0)
+	_ts(A, T_MID, 1 if (why == "point" or why == "press") and A.hd.at != 0 else 0)   # chosen by the player's own press during a blow, or not
 	if k != was:
 		SimFx.cue(S, A, "horde_target", why, (String(S.fighters[k].keys) if k >= 0 else "") + ("|1" if was >= 0 else "|0") + ("|1" if own else "|0"))
 
@@ -721,31 +724,38 @@ static func _pointPick(S: SimState, A, reach: float, sx: float, sy: float, right
 	var dT: float = DirBands.dist(A, T) if T != null else INF
 	if SimDetMath.hypot(sx, sy) <= float(c.stickPast) or (not right and dT <= float(c.tradeBh) * DirBands.BH):
 		return -1   # not pushed; or trading, where the left stick never re-picks
-	var p: int = _pointed(S, A, reach, sx, sy)
+	var cone: Array = _pointed(S, A, reach, sx, sy)
+	var p: int = cone[1]
 	if p < 0 or p == t:
 		return -1
-	if T != null and _inCone(A, T, sx, sy) and _lineD(A, S.fighters[p], sx, sy) + float(c.tieBh) * DirBands.BH > _lineD(A, T, sx, sy):
-		return -1   # a near tie keeps the target: the new one must be nearer the line by tieBh
+	if T != null and _inCone(A, T, sx, sy) and _lineD(A, T, sx, sy) <= float(cone[0]) + float(c.tieBh) * DirBands.BH:
+		return -1   # the target's near tie, first: a target in the cone within tieBh of the best line is kept
 	return p
 
 
-## The body nearest the stick's line inside the cone (target.coneDeg either side), within reach, any direction, the nearer on a tie; -1 when
-## the cone is empty.
-static func _pointed(S: SimState, A, reach: float, sx: float, sy: float) -> int:
-	var best: int = -1
+## What the stick points at inside the cone (target.coneDeg either side), within reach, any direction. Among the bodies within target.tieBh of
+## the best line (the line distance of the body nearest it), the nearest to the fighter: a farther body beats a nearer one only if it is more on
+## the line by more than tieBh (Game Design, 2026-12-09). Returns [the best line distance, the body]; [INF, -1] when the cone is empty.
+static func _pointed(S: SimState, A, reach: float, sx: float, sy: float) -> Array:
 	var bd: float = INF
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var M = S.fighters[k]
+		if not _gone(M) and DirBands.dist(A, M) <= reach and _inCone(A, M, sx, sy):
+			bd = minf(bd, _lineD(A, M, sx, sy))
+	if bd == INF:
+		return [INF, -1]
+	var band: float = bd + float(_tc().tieBh) * DirBands.BH
+	var best: int = -1
 	var bdist: float = INF
 	for k in range(SimHorde.seats, S.fighters.size()):
 		var M = S.fighters[k]
 		var d: float = DirBands.dist(A, M)
-		if _gone(M) or d > reach or not _inCone(A, M, sx, sy):
+		if _gone(M) or d > reach or not _inCone(A, M, sx, sy) or _lineD(A, M, sx, sy) > band:
 			continue
-		var ld: float = _lineD(A, M, sx, sy)
-		if ld < bd or (ld == bd and d < bdist):
-			bd = ld
+		if d < bdist:
 			bdist = d
 			best = k
-	return best
+	return [bd, best]
 
 
 static func _inCone(A, M, sx: float, sy: float) -> bool:
@@ -813,10 +823,11 @@ static func _hold(S: SimState, P) -> void:
 ## The kept press, once the blow before it is over (landed, whiffed, or spoiled by a pack blow); B is the body that blow was at. With the switch
 ## off, a fresh pick, as before. On (Game Design, 2026-12-09): a kept right-stick flick that picked a body other than the target as it was made
 ## (T_FLICK) goes to it while it stands and is in reach, whether or not B fell, and it becomes the target, said ("point"). Otherwise, as a kept
-## face press: while the target stands, at it (in reach; else a swing at the air); once B, the target, has fallen, the nearest body within
-## target.stringStepBh, which becomes the target, else the fall's rule and the press dropped, said (horde_blow air, "kept"). It never takes a
-## new body further off (Game Design's Pile-On page section 6: "the string steps to the next body only on a press, within 1.5 bh"). The
-## change is made as the strike starts, never during one (Controls).
+## face press: while B stands, at the target (in reach; else a swing at the air). Once B has fallen: at a live target this player's own press
+## chose during the blow (a shot's point, T_MID); otherwise the nearest body within target.stringStepBh, which becomes the target, else the
+## fall's rule and the press dropped, said (horde_blow air, "kept"). A target the fall's rule handed over (a partner felled B first) never
+## takes it. It never takes a new body further off (Game Design's Pile-On page section 6: "the string steps to the next body only on a press,
+## within 1.5 bh"). The change is made as the strike starts, never during one (Controls).
 static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 	if not targetOn():
 		_throw(S, A, w)
@@ -829,7 +840,7 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 			_setTarget(S, A, fp, "point")
 			_throwAt(S, A, w, fp)
 			return
-	if B != null and _gone(B) and not (_live(S, A) and S.horde.mark[S.fighters.find(A)] != S.fighters.find(B)):   # (the target fell: a live target other than B, a shot's pick mid-blow, takes the press)
+	if B != null and _gone(B) and not (_live(S, A) and S.horde.mark[S.fighters.find(A)] != S.fighters.find(B) and _tg(A, T_MID) == 1):   # B fell: the 1.5 bh step, unless the player's own press chose another target during this blow (a shot's point); one the fall's rule handed over doesn't take it (the stand-in's reading of cut 2)
 		var b: int = S.fighters.find(B)
 		var n: int = -1
 		var bd: float = float(_tc().stringStepBh) * DirBands.BH

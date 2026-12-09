@@ -1035,11 +1035,11 @@ const BHU: float = 75.0   # a body height (DirBands.BH)
 
 ## The staged scene: one player (seat 0) free and still, high over the ground, facing `face`; the pack bodies as [dx, dy, kind] in body heights
 ## from it (kind 1 fodder, 2 bruiser), each still (reeling, no blow of its own); the other places away with none to come; every lane shut.
-func _stage(bodies: Array, face: float = 1.0) -> SimState:
+func _stage(bodies: Array, face: float = 1.0, two: bool = false) -> SimState:
 	var su: Dictionary = PLAYS.duplicate(true)
 	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 21, {"p1": false, "p2": true}, su)
+	SimCore.newMatch(S, 21, {"p1": false, "p2": not two}, su)
 	for _t in range(40):
 		SimCore.step(S, [SimIntent.new(), null, null, null, null])
 	var R = S.horde
@@ -1203,6 +1203,9 @@ func _t13() -> void:
 	_t13flick()
 	_t13far()
 	_t13flags()
+	_t13partner()
+	_t13shotMid()
+	_t13band()
 	_t13between()
 	_t13rules()
 
@@ -1414,6 +1417,127 @@ func _t13flags() -> void:
 	ok(own[0] == "fall |1|1; " and own[1] == "fall p4|1|1; fall |1|1; " and own[2] == "fall p4|1|0; ", "T13 flags: own, the player's own blow fells the target 1 (%s), its kept press steps on 1, then fells that one too (%s), someone else's fall 0 (%s)" % own)
 
 
+## Finding 1 (the EP, from the stand-in's reading of cut 2): two players. Seat 0 targets B, a fodder body 3 bh in front, and throws X (a lunge)
+## with X kept; seat 1, beside B, fells it first; the fall's rule hands seat 0 the body 5 bh in front, and nobody is within 1.5 bh of it. On: the
+## kept press is dropped (said "kept"), and seat 0 doesn't move after its blow whiffs. Off (the control): the kept press lunges at that body.
+func _t13partner() -> void:
+	var res: Array = []
+	for on in [true, false]:
+		_tOn(on)
+		var S := _stage([[3.0, 0.0, 1], [5.0, 0.0, 1]], 1.0, true)
+		_aim(S, 2)
+		var A = S.fighters[0]
+		var Q = S.fighters[1]
+		Q.x = SimWrap.wrap(S.fighters[2].x + 0.7 * BHU)
+		Q.y = S.fighters[2].y
+		Q.face = -1.0
+		S.horde.mark[1] = 2
+		if on:
+			DirHorde._ts(Q, DirHorde.T_ON, 1)
+		var xw: float = INF
+		var after: float = 0.0
+		var starts: Array = []
+		var kept: int = 0
+		var fellBy: int = -1
+		for t in range(70):
+			var i0 := SimIntent.new()
+			i0.light = t == 0 or t == 2
+			var i1 := SimIntent.new()
+			i1.light = t == 0
+			for s in range(2):
+				S.fighters[s].hp = S.fighters[s].maxhp
+			SimCore.step(S, [i0, i1, null, null, null])
+			for e in S.out.fx:
+				if e.type == "cue" and int(e.actor) == 0 and String(e.kind) == "horde_blow":
+					if String(e.text) == "start":
+						starts.append(int(S.horde.mark[0]))
+					elif String(e.text) == "whiff":
+						xw = A.x
+					elif String(e.text) == "air" and String(e.source) == "kept":
+						kept += 1
+				if e.type == "damage" and int(e.victim) == 2 and fellBy < 0:
+					fellBy = int(e.attacker)
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if xw != INF:
+				after = maxf(after, absf(SimWrap.sdx(xw, A.x)) / BHU)
+		res.append([starts, kept, after, fellBy, xw != INF])
+		SimCore.dispose(S)
+	_tOn(false)
+	ok(res[0][3] == 1 and res[0][4] and res[0][0] == [2] and res[0][1] == 1 and res[0][2] < 0.05, "T13 partner: seat 1 fells seat 0's target first (by %d); seat 0's blow whiffs and its kept press, with only a body the fall handed it 5 bh off, is dropped, said, no move (starts %s, dropped %d, moved %.2f bh after)" % [res[0][3], str(res[0][0]), res[0][1], res[0][2]])
+	ok(res[1][4] and res[1][0].size() == 2 and res[1][0][1] == 3 and res[1][2] > 0.5, "T13 partner, the control: off, the kept press lunges at that body (starts %s, moved %.1f bh after)" % [str(res[1][0]), res[1][2]])
+
+
+## The other side of finding 1: a target the player's own press chose mid-blow still takes the kept press. Seat 0 targets B, a fodder body 3 bh in
+## front, throws X (a lunge) with X kept, then RB with X and the stick back at C, a tough body 5 bh behind: the shot points the target at C. The
+## blow fells B; the kept press goes to C (the player chose it), not the 1.5 bh step.
+func _t13shotMid() -> void:
+	_tOn(true)
+	var S := _stage([[3.0, 0.0, 1], [-5.0, 0.0, 2]], 1.0)
+	_aim(S, 2)
+	var starts: Array = []
+	var pts: int = 0
+	for t in range(70):
+		var i := SimIntent.new()
+		i.mode = 0
+		i.light = t == 0 or t == 1
+		if t == 2:
+			i.mode = 1
+			i.light = true
+			i.mx = -1.0
+		var ev: Array = _press(S, i)
+		for cc in _cues(ev, "horde_blow"):
+			if cc[0] == "start":
+				starts.append(int(S.horde.mark[0]))
+		for cc in _cues(ev, "horde_target"):
+			if cc[0] == "point":
+				pts += 1
+	SimCore.dispose(S)
+	_tOn(false)
+	ok(starts == [2, 3] and pts == 1, "T13 shot mid-blow: the shot points the target at the body behind; the blow fells its own; the kept press goes to the one chosen (starts %s, point %d)" % [str(starts), pts])
+
+
+## Finding 2 (Game Design, 2026-12-09): inside the cone a farther body beats a nearer one only if it is more on the line by more than tieBh; among
+## the bodies within tieBh of the best line, the nearest to the fighter. The target's near tie comes first. The stick right, no stick pushed past
+## trading. (1) No target; a body 1 bh away 0.4 bh off the line, one 12 bh away 0.2 off: the near one. The control, tieBh 0 (the old pick,
+## nearest the line): the far one, a 12 bh lunge. (2) 3 bh away 1.5 off, against 10 bh away 0.2 off: the far one (pointing still reaches past).
+## (3) The target 5 bh away 0.3 off, a body 1 bh away 0.6 off: the target is kept. The control, no target: the 1 bh body.
+func _t13band() -> void:
+	var tie0: float = float(DirInterrupt.data().target.tieBh)
+	var res: Array = []
+	# [bodies, target (-1 nobody), tieBh]
+	for c in [[[[0.917, 0.4, 1], [11.998, 0.2, 1]], -1, tie0], [[[0.917, 0.4, 1], [11.998, 0.2, 1]], -1, 0.0], [[[2.6, 1.5, 1], [9.998, 0.2, 1]], -1, tie0],
+			[[[4.99, 0.3, 2], [0.8, 0.6, 1]], 2, tie0], [[[4.99, 0.3, 2], [0.8, 0.6, 1]], -1, tie0]]:
+		_tOn(true)
+		DirInterrupt.data().target.tieBh = c[2]
+		var S := _stage(c[0], 1.0)
+		if c[1] >= 0:
+			_aim(S, c[1])
+		else:
+			_aim(S, -1, 2)
+		var A = S.fighters[0]
+		var x0: float = A.x
+		var i := _x()
+		i.mx = 1.0
+		var ev: Array = _press(S, i)
+		var went: String = _went(S, ev)
+		var pts: int = 0
+		for cc in _cues(ev, "horde_target"):
+			if cc[0] == "point":
+				pts += 1
+		var most: float = 0.0
+		for _t in range(40):
+			_press(S, SimIntent.new())
+			most = maxf(most, absf(SimWrap.sdx(x0, A.x)) / BHU)
+		res.append([went, pts, most])
+		SimCore.dispose(S)
+	DirInterrupt.data().target.tieBh = tie0
+	_tOn(false)
+	ok(res[0][0] == "p2" and res[1][0] == "p3" and res[1][2] > 9.0, "T13 band (1): 1 bh away 0.4 off against 12 bh away 0.2 off: the near one (%s); the control, tieBh 0: the far one, a %.1f bh lunge (%s)" % [res[0][0], res[1][2], res[1][0]])
+	ok(res[2][0] == "p3", "T13 band (2): 3 bh away 1.5 off against 10 bh away 0.2 off: the far one (%s)" % res[2][0])
+	ok(res[3][0] == "p2" and res[3][1] == 0 and res[4][0] == "p3", "T13 band (3): the target 5 bh away 0.3 off, a body 1 bh away 0.6 off: the target kept (%s, point %d); the control, no target: the 1 bh body (%s)" % [res[3][0], res[3][1], res[4][0]])
+
+
 ## S13, between waves: every body away, the breather running. RB with X: on, refused and said (horde_none), no shot; off, a shot at a body that isn't
 ## in the fight.
 func _t13between() -> void:
@@ -1548,8 +1672,9 @@ func _roamer(S: SimState, s: int, t: int) -> SimIntent:
 
 
 ## One seeded run with the roamer, opening on wave `wave`: every change of a seat's target over the run, by cause. Switch on: each of the tick's
-## horde_target cues is checked against what the tick shows, in order (point: a press with a stick pushed or a right-stick flick; press: a press
-## with no target before it; fall: the target before it is out of the fight, or, from nobody, the kept press's blow body is; leash: past
+## horde_target cues is checked against what the tick shows, in order (point: a press with a stick pushed or a kept flick's own body; press: a
+## press taking a target from nobody or the enemy on you; fall: the target before it is out of the fight, or the kept press's blow body is (its
+## 1.5 bh step, from nobody or from a target the fall's rule handed over: counted "kept"); leash: past
 ## target.leashBh from it; escape: the escape press), and the cues must end on the seat's target as it stands; a change with no cue is silent.
 ## Switch off (the control: a seat's mark is its target, nothing said): a change of mark is explained by its body's fall, or by a press with the
 ## stick pushed; any other is not.
@@ -1616,7 +1741,10 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int) -> Dictionary:
 					fine = pressed and (not curHas or (DirBands.dist(A, S.fighters[cur]) > DirHorde.lungeReach(S) and c[1] >= 0 and DirBands.dist(A, S.fighters[c[1]]) <= trade))
 					tally = "press" if not curHas else "pressFar"   # from nobody (steps 3 and 4), or the enemy on you with the target past reach
 				elif why == "fall":
-					fine = (curHas and _outOf(S, cur)) or (not curHas and w[3] != 0 and w[4] > 0 and _outOf(S, w[4] - 1))
+					var stepB: bool = w[3] != 0 and w[4] > 0 and _outOf(S, w[4] - 1)   # a kept press whose blow's body fell: its 1.5 bh step (from nobody, or from a target the fall's rule handed over)
+					fine = (curHas and _outOf(S, cur)) or stepB
+					if not (curHas and _outOf(S, cur)):
+						tally = "kept"
 				elif why == "leash":
 					fine = curHas and DirBands.dist(A, S.fighters[cur]) > lsh
 				elif why == "escape":
@@ -1624,7 +1752,7 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int) -> Dictionary:
 				if not fine:
 					bad = why
 					break
-				r[tally if not (why == "fall" and not curHas) else "kept"] += 1
+				r[tally] += 1
 				curHas = c[1] >= 0
 				if c[1] >= 0:
 					cur = c[1]
