@@ -1992,3 +1992,13 @@ Still open: the sound question (the ten-minute listen), the deletion promise, Or
 > I'm really impressed with the character toy so far, I would really like more features explored, deeper campaign mechanics, and I'd really like it to be shareable so I can send the file to a couple of my close friends for their feedback.
 
 (Also asked: a big overhaul of the toy, upgrading every feature and adding more customization, with the stand-in in a specialist role. Recorded as: hair levels stack, each level's change laid on the level before; hair colours and options are unlockables earned through transformation upgrades, with a preview switch that opens everything; one offline file Orb can send to close friends, AI disclosure on its first screen, feedback exported by the friend.)
+
+**Orb (2026-12-07, to the EP, before the Pile-On test over the home network):**
+> switching focus between targets, so the player always feels like they're attacking the fighter they intend to, at the very least it should not be a surprise or frustrating when the fighter targets an opponent they didn't expect or intend. along those lines, being able to close distance with your co-op partner when you want to team up, or conversely splitting up if you want to take on an opponent somewhere else.
+
+(Also asked: work with the stand-in on a mechanically sound, intuitive solution for each. Recorded as: docs/ep/proposals/target-and-partner-spec.md, with Game Design's rulings of 7, 8 and 9 December.)
+
+**Orb (2026-12-09, to the EP):**
+> get working towards the alpha release, make effective use of my stand-in where possible
+
+(Recorded as: the stand-in reviews the target work, gave provisional answers to Orb's target and partner questions (spec section 12), and wrote docs/ep/proposals/alpha-from-orbs-chair.md.)
