@@ -1,0 +1,15 @@
+w11-target-words, UI & UX, 2026-12-09, on main 83b52b84c plus the patch (sha1 aaca1bfd), run in a scratch copy, headless through tools/godot-run.sh, a fresh data folder a run, below normal
+
+hud_check (full):
+hud_check: 8975 checks, 0 failed
+  6 new rows (horde target words): 6 of 6 fail on main's data, 0 fail with the patch
+  SCRIPT ERRORs in the run's stdout and stderr: 0
+
+text_size_check:
+text_size_check: 2702 checks, 0 failed
+
+desktop-package-selftest: ok, 248 checks
+content screen: 0 failing hits, 0 warnings
+pseudo check: pseudo-locale is current (12 files)
+tools/validate.js: 351 files checked, 0 errors, 2 warnings (main's)
+patch: 8 files, 0 CRLF, applies to a fresh 83b52b84c and gives the files byte for byte

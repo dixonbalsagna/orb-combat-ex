@@ -1613,6 +1613,7 @@ Off (`cross_end` false), every KO is the end. Tested in `hud_check` (`_cross_end
 | `stunned` | Stunned | press_ack (built): a press made in a stun |
 | `chase_no_ki`, `chase_late` | No energy, Too late | press_ack (built): a chase press with nothing left, or one that ran out |
 | `horde_sig`, `horde_grab` | Not in this mode | press_refused and stick_refused (Controls' horde-refusals): a signature or the stick's beam, or the grab, in a horde match. One line for both (a placeholder: Legal reads it). The stick's beam sends both cues in one tick: said once |
+| `horde_none` | No target | press_refused (Encounter's kept target, behind its switch): a Pile-On shot with nobody to shoot at; the sim fires nothing. Shown in the same place, the first three times per match (a placeholder: Legal reads it) |
 | `replaced`, `cancel`, a number | (silent) | the player's own newer press; their own cancel; a mask |
 
 `hit`, `soon`, `cooling` need Controls' and Encounter's codes sent as `stick_refused` source (or `press_ack` text) with exactly these spellings; any other reason added later is one `prompt.refuse_<code>` line.

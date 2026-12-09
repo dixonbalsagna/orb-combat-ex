@@ -17,6 +17,7 @@ Encounter's park (refusal-reasons) tells a person why a press could not start. T
 | `charging` | Charging | with RT held, a right-stick push: RT is the power button, so the stick is charging a signature and does not strike (Controls' inert-knock park) |
 | `warding` | Warding | with LB and RB held, a right-stick push: the ward is up and the stick does not strike (the same park) |
 | `not_ready` | Not ready | a transform with no form ready (Encounter's press-answers, sent as `press_refused`; before this word it was dropped and only counted as unread) |
+| `horde_none` | No target | a Pile-On shot pressed with nobody to shoot at (Encounter's kept target, sent as `press_refused`; the target spec's step 2) |
 
 All placeholder wording, plain words, Narrative's to change. `stun_limit` and `answered` are no longer sent (their words and the silent `answered` stay in the data, harmless). `not_yours` and `busy` were silent in Controls' `take_refusals()` list (hud-spec section 85's table); with a word they now speak from both feeds, and the once-per-frame-per-word rule keeps a press told twice from being said twice.
 

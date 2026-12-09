@@ -46,6 +46,7 @@
     { "id": "heavy", "cls": "", "sound": "impact.heavy", "word": "snd_heavy", "priority": 45, "secs": 0.7 },
     { "id": "blocked", "cls": "hit.guard", "word": "snd_blocked", "priority": 35, "secs": 0.7 },
     { "id": "building", "cls": "build.fall", "word": "snd_building", "priority": 33, "secs": 1.0 },
+    { "id": "horde_target", "cls": "horde.target", "word": "snd_horde_target", "priority": 28, "secs": 0.7 },
     { "id": "bolt", "cls": "energy.bolt", "sound": "energy.bolt", "word": "snd_bolt", "priority": 30, "secs": 0.7, "who": true, "side": true, "off_only": true },
     { "id": "miss", "cls": "miss", "word": "snd_miss", "priority": 22, "secs": 0.6 }
   ]

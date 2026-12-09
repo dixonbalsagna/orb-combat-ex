@@ -116,6 +116,7 @@ func _run() -> void:
 	await _boot_load_menu_rules()
 	await _plain_words_rules()
 	await _horde_caption_rules()
+	await _horde_target_words_rules()
 	await _launch_marks_rules()
 	await _tug_rules()
 	await _struggle_record_rules()
@@ -14748,6 +14749,69 @@ func _horde_caption_rules() -> void:
 	UiData.set_feature("minimal_hud", minimal_before)
 
 
+## The target-change knock's class: UI's caption rule is in place before Audio's sound is (the target spec, step 2). Until Audio's data names it, the stale-rule check lets it stand; drop it from this list once horde_cues.json has it.
+const TARGET_CAPTION_WAITS := ["horde.target"]
+
+
+## The target spec's step 2 (docs/ui/horde-ui.md, "A shot with nobody"): a shot pressed with nobody to shoot at is refused by the sim (`press_refused`, source `horde_none`) and says "No target" in the refusal words' place; the change of target has a caption, "New target", that only Audio's knock brings (the class `horde.target`), and only with Captions on. The sim's own `horde_target` cue draws nothing: nothing over a fighter, no text of its own mid-fight.
+func _horde_target_words_rules() -> void:
+	var refusal_before: bool = UiData.feature("refusal_words")   # put back what the run had: earlier rules leave it on or off
+	UiData.set_feature("refusal_words", true)
+	var word: String = UiData.t("prompt.refuse_horde_none")
+	var h1 := _refusal_rules_hub()
+	h1.consume({"type": "cue", "kind": "press_refused", "actor": 0, "source": "horde_none"})
+	var said: String = h1.model(0).teach
+	var left: float = h1.model(0).teach_left
+	_ok(word == "No target" and said == word and left > 0.0 and int(h1.stats.get("refusal_unread_horde_none", 0)) == 0, "horde target words: a shot with nobody to shoot at says No target in the refusal words' place, and is not counted as unread (%s)" % said)
+	var h2 := _refusal_rules_hub()
+	var told := 0
+	for i in range(5):
+		h2.advance(1.0 / 60.0)
+		h2.model(0).teach = ""
+		h2.consume({"type": "cue", "kind": "press_refused", "actor": 0, "source": "horde_none"})
+		if h2.model(0).teach == word:
+			told += 1
+	var h3 := _refusal_rules_hub()
+	h3.consume({"type": "cue", "kind": "press_refused", "actor": 1, "source": "horde_none"})
+	_ok(told == 3 and h3.model(1).teach == "", "horde target words: the first three times, then only the pad's knock (said %d), and the computer is never told" % told)
+	var low: String = word.to_lower()
+	var banned := false
+	for w in ["kill", "dead", "death", "yet", "soon", "later", "die"]:
+		banned = banned or (" " + low + " ").contains(" " + w + " ")
+	_ok(word.length() <= 16 and not banned, "horde target words: the line is no longer than the longest refusal word, and has no death word and no promise")
+	# The caption: a rule on Audio's class, a line only when that sound plays and Captions is on.
+	var rule: Dictionary = UiSoundCaptions.rule_for(_snd_cue("horde.target", "horde.target"))
+	var hit_pr: int = int(UiSoundCaptions.rule_for(_snd_cue("hit.heavy", "impact.heavy")).get("priority", 0))
+	var miss_pr: int = int(UiSoundCaptions.rule_for(_snd_cue("miss", "impact.whiff")).get("priority", 0))
+	_ok(str(rule.get("word", "")) == "snd_horde_target" and UiSoundCaptions.words(rule, "", 0) == "New target" and not bool(rule.get("who", false)) and int(rule.get("priority", 0)) < hit_pr and int(rule.get("priority", 0)) > miss_pr, "horde target words: the knock's class has a rule, New target, quieter than a hit and above a miss, no name")
+	var minimal_before: bool = UiData.feature("minimal_hud")
+	UiData.set_feature("minimal_hud", true)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.anchor_fn = func(i: int) -> Dictionary: return {"pos": Vector2(400 + 480 * i, 360), "h": 120.0, "visible": true}
+	hud.set_option("edge_captions", true)
+	await _snd_step(hud)
+	hud.hub.sounds.clear()
+	hud.hub.consume({"type": "cue", "kind": "horde_target", "actor": 0, "text": "point", "source": "p4|1|0"})
+	var from_sim: PackedStringArray = hud.hub.sounds.texts()
+	hud.sound_captions([_snd_cue("horde.target", "horde.target", 480.0)])
+	var from_knock: PackedStringArray = hud.hub.sounds.texts()
+	hud.hub.sounds.clear()
+	hud.set_option("edge_captions", false)
+	hud.sound_captions([_snd_cue("horde.target", "horde.target", 480.0)])
+	var off: PackedStringArray = hud.hub.sounds.texts()
+	_ok(from_sim.is_empty() and from_knock == PackedStringArray(["New target"]) and off.is_empty(), "horde target words: the sim's target cue draws no line; Audio's knock draws New target with Captions on, and nothing with them off (%s | %s | %s)" % [str(from_sim), str(from_knock), str(off)])
+	var cap: String = UiData.t("caption.snd_horde_target")
+	_ok(cap == "New target" and not cap.to_lower().contains("kill") and not cap.to_lower().contains("death"), "horde target words: the caption is plain words")
+	hud.queue_free()
+	await process_frame
+	UiData.set_feature("minimal_hud", minimal_before)
+	UiData.set_feature("refusal_words", refusal_before)
+
+
 func _sound_captions_rules() -> void:
 	var od: Dictionary = UiData.options()["edge_captions"]
 	_ok(not bool(od["default"]) and str(od["label"]) == "Captions" and bool(od["accessibility"]) and str(UiData.options()["captions"]["label"]) == "Sound tags on lines", "captions: the Settings row is called Captions, off by default; the barks' tags row has its own name")
@@ -14786,7 +14850,7 @@ func _sound_captions_rules() -> void:
 	for r in D["rules"]:
 		for k in ["cls", "sound"]:
 			var want: String = str(r.get(k, ""))
-			if want != "" and not audio_text.contains("\"" + want + "\""):
+			if want != "" and not TARGET_CAPTION_WAITS.has(want) and not audio_text.contains("\"" + want + "\""):
 				stale.append("%s %s" % [k, want])
 	_ok(stale.is_empty(), "captions: every rule names a class and a sound Audio still has (%s)" % ", ".join(stale))
 	# Which rule a cue gets.
