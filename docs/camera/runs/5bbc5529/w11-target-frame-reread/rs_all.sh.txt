@@ -1,0 +1,6 @@
+#!/bin/bash
+SP="${SP}"
+bash "$SP/j3p/rsx.sh"
+if [ "$(grep -c 'export rc=0 errors 0 tmpproject 0' "$SP/j3p/rsx.out")" -lt 2 ]; then echo "STOP: export failed" >> "$SP/j3p/rsc.out"; exit 1; fi
+bash "$SP/j3p/rsc.sh"
+echo rs-all-done >> "$SP/j3p/rsc.out"

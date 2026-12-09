@@ -1,0 +1,19 @@
+#!/bin/bash
+# compare frame off (rr_b) against frame on (rr_a), per shape and mode; list each clip's over-line stretches (events.mjs, every reading)
+SP="${SP}"
+R="C:/Users/<user>/Documents/Claude Proj/Breakers-Like"
+cd "$R" || exit 1
+pick() { for a in 1 2; do d="$SP/lc_$1_$2_$a"; [ -f "$d/summary.json" ] && last="$d"; done; echo "$last"; }
+for sh in i p; do
+  B="$(last=; pick rr_b $sh)"; A="$(last=; pick rr_a $sh)"
+  [ -n "$B" ] && [ -n "$A" ] || { echo "## shape $sh: not both captured"; continue; }
+  echo "## shape $sh: before $(basename "$B"), after $(basename "$A")"
+  for m in normal reduced; do
+    echo "### $m"
+    node tools/flash/compare-frames.mjs --standard "$B/ai-39-$m" --custom "$A/ai-39-$m" 2>&1 | head -2 | cut -c1-260
+    for X in "$B" "$A"; do
+      echo "-- $(basename "$X") $m"
+      node tools/flash/events.mjs "$X/ai-39-$m"/analysis-s*.json --max 40 2>&1 | grep -aE "FAIL|PASS|stretch [0-9]+:|^flash events" | head -24 | cut -c1-200
+    done
+  done
+done

@@ -1,0 +1,159 @@
+# w11-target-frame re-read on main 5bbc5529c (after the ground rebake), 2026-12-09 (Camera)
+# rr_b = 5bbc5529c with the kept target on, frame off; rr_a = the same with hordeTargetFrame on. Scratch page word horde (+ hpt for the pointing shape). Seed 39 Pile-On, 1200 ticks, both modes, one capture at a time, below normal.
+
+## exports
+rr_b export rc=0 errors 0 tmpproject 0 15:04:48
+rr_a export rc=0 errors 0 tmpproject 0 15:11:20
+rrx-done
+
+## captures (fps min = the slowest reading; under 1 is starved and void)
+START rr_b i try1 15:11:53
+END rr_b i try1 rc=1 15:17:48
+ai-39-reduced: FAIL, primary 3 general 0 red, area-15% 3.5, 2 s memory 3, 0 dips, 174s, worst of 2 readings (960x540 at scale 2)
+ai-39-normal              3600        3    0         3        3     0/6     0  OVER GATE: the primary reading counts 3 (over our gate of 2.5)  n/a <-- NOT PASS
+fps min 11.04
+START rr_a i try1 15:17:48
+END rr_a i try1 rc=1 15:23:32
+ai-39-reduced: FAIL, primary 3 general 0 red, area-15% 3.5, 2 s memory 3, 0 dips, 172s, worst of 2 readings (960x540 at scale 2)
+ai-39-normal              3600        3    0         3        3     0/6     0  OVER GATE: the primary reading counts 3 (over our gate of 2.5)  n/a <-- NOT PASS
+fps min 11.68
+START rr_b p try1 15:23:32
+END rr_b p try1 rc=1 15:29:16
+ai-39-normal: FAIL, primary 4 general 0 red, area-15% 4, 2 s memory 3, 0 dips, 178s, worst of 2 readings (960x540 at scale 1)
+ai-39-reduced: FAIL, primary 4 general 0 red, area-15% 4.5, 2 s memory 3, 0 dips, 166s, worst of 2 readings (960x540 at scale 2)
+fps min 11.54
+START rr_a p try1 15:29:16
+END rr_a p try1 rc=1 15:35:01
+ai-39-normal: FAIL, primary 4 general 0 red, area-15% 4, 2 s memory 3, 0 dips, 172s, worst of 2 readings (960x540 at scale 1)
+ai-39-reduced: FAIL, primary 4 general 0 red, area-15% 4.5, 2 s memory 3, 0 dips, 173s, worst of 2 readings (960x540 at scale 2)
+fps min 11.8
+rrc-done
+rr-all-done
+
+## frame off against frame on, and each clip's over-line stretches (events.mjs, both readings)
+## shape i: before lc_rr_b_i_1, after lc_rr_a_i_1
+### normal
+standard: seed 39, pairing default, variant 0
+custom: seed 39, pairing default, variant 0
+-- lc_rr_b_i_1 normal
+flash events: ai-39-normal, 960x540, 1200 frames at 60 a second; OVER GATE (primary 3, area threshold 15% lower 3, longer memory 3; the gate is 2.5), read at scale 1
+  general stretch 1: frames 127-174, second 2.10-2.88 of the recording; most in one second: 3
+flash events: ai-39-normal, 480x270, 1200 frames at 60 a second; OVER GATE (primary 3, area threshold 15% lower 3, longer memory 3; the gate is 2.5), read at scale 2
+  general stretch 1: frames 126-211, second 2.08-3.50 of the recording; most in one second: 3
+-- lc_rr_a_i_1 normal
+flash events: ai-39-normal, 960x540, 1200 frames at 60 a second; OVER GATE (primary 3, area threshold 15% lower 3, longer memory 3; the gate is 2.5), read at scale 1
+  general stretch 1: frames 127-174, second 2.10-2.88 of the recording; most in one second: 3
+flash events: ai-39-normal, 480x270, 1200 frames at 60 a second; OVER GATE (primary 3, area threshold 15% lower 3, longer memory 3; the gate is 2.5), read at scale 2
+  general stretch 1: frames 126-211, second 2.08-3.50 of the recording; most in one second: 3
+### reduced
+standard: seed 39, pairing default, variant 0
+custom: seed 39, pairing default, variant 0
+-- lc_rr_b_i_1 reduced
+flash events: ai-39-reduced (reduced), 960x540, 1200 frames at 60 a second; OVER GATE (primary 3, area threshold 15% lower 3, longer memory 3; the gate is 2.5), read at scale 1
+  general stretch 1: frames 127-174, second 2.10-2.88 of the recording; most in one second: 3
+flash events: ai-39-reduced (reduced), 480x270, 1200 frames at 60 a second; FAIL (primary 3, area threshold 15% lower 3.5, longer memory 3; the gate is 2.5), read at scale 2
+  general stretch 1: frames 126-211, second 2.08-3.50 of the recording; most in one second: 3
+-- lc_rr_a_i_1 reduced
+flash events: ai-39-reduced (reduced), 960x540, 1200 frames at 60 a second; OVER GATE (primary 3, area threshold 15% lower 3, longer memory 3; the gate is 2.5), read at scale 1
+  general stretch 1: frames 127-174, second 2.10-2.88 of the recording; most in one second: 3
+flash events: ai-39-reduced (reduced), 480x270, 1200 frames at 60 a second; FAIL (primary 3, area threshold 15% lower 3.5, longer memory 3; the gate is 2.5), read at scale 2
+  general stretch 1: frames 126-211, second 2.08-3.50 of the recording; most in one second: 3
+## shape p: before lc_rr_b_p_1, after lc_rr_a_p_1
+### normal
+standard: seed 39, pairing default, variant 0
+custom: seed 39, pairing default, variant 0
+-- lc_rr_b_p_1 normal
+flash events: ai-39-normal, 960x540, 1200 frames at 60 a second; FAIL (primary 4, area threshold 15% lower 4, longer memory 3; the gate is 2.5), read at scale 1
+  general stretch 1: frames 276-381, second 4.58-6.33 of the recording; most in one second: 4
+  general stretch 2: frames 681-737, second 11.33-12.27 of the recording; most in one second: 3
+flash events: ai-39-normal, 480x270, 1200 frames at 60 a second; FAIL (primary 4, area threshold 15% lower 4, longer memory 3; the gate is 2.5), read at scale 2
+  general stretch 1: frames 239-381, second 3.97-6.33 of the recording; most in one second: 4
+  general stretch 2: frames 681-737, second 11.33-12.27 of the recording; most in one second: 3
+-- lc_rr_a_p_1 normal
+flash events: ai-39-normal, 960x540, 1200 frames at 60 a second; FAIL (primary 4, area threshold 15% lower 4, longer memory 3; the gate is 2.5), read at scale 1
+  general stretch 1: frames 276-381, second 4.58-6.33 of the recording; most in one second: 4
+  general stretch 2: frames 681-737, second 11.33-12.27 of the recording; most in one second: 3
+flash events: ai-39-normal, 480x270, 1200 frames at 60 a second; FAIL (primary 4, area threshold 15% lower 4, longer memory 3; the gate is 2.5), read at scale 2
+  general stretch 1: frames 239-381, second 3.97-6.33 of the recording; most in one second: 4
+  general stretch 2: frames 681-737, second 11.33-12.27 of the recording; most in one second: 3
+### reduced
+standard: seed 39, pairing default, variant 0
+custom: seed 39, pairing default, variant 0
+-- lc_rr_b_p_1 reduced
+flash events: ai-39-reduced (reduced), 960x540, 1200 frames at 60 a second; FAIL (primary 4, area threshold 15% lower 4, longer memory 3; the gate is 2.5), read at scale 1
+  general stretch 1: frames 276-381, second 4.58-6.33 of the recording; most in one second: 4
+  general stretch 2: frames 681-737, second 11.33-12.27 of the recording; most in one second: 3
+flash events: ai-39-reduced (reduced), 480x270, 1200 frames at 60 a second; FAIL (primary 4, area threshold 15% lower 4.5, longer memory 3; the gate is 2.5), read at scale 2
+  general stretch 1: frames 276-473, second 4.58-7.87 of the recording; most in one second: 4
+  general stretch 2: frames 681-737, second 11.33-12.27 of the recording; most in one second: 3
+-- lc_rr_a_p_1 reduced
+flash events: ai-39-reduced (reduced), 960x540, 1200 frames at 60 a second; FAIL (primary 4, area threshold 15% lower 4, longer memory 3; the gate is 2.5), read at scale 1
+  general stretch 1: frames 276-381, second 4.58-6.33 of the recording; most in one second: 4
+  general stretch 2: frames 681-737, second 11.33-12.27 of the recording; most in one second: 3
+flash events: ai-39-reduced (reduced), 480x270, 1200 frames at 60 a second; FAIL (primary 4, area threshold 15% lower 4.5, longer memory 3; the gate is 2.5), read at scale 2
+  general stretch 1: frames 276-473, second 4.58-7.87 of the recording; most in one second: 4
+  general stretch 2: frames 681-737, second 11.33-12.27 of the recording; most in one second: 3
+i normal: compare-frames: 1200 frames: 1200 identical, 0 within noise, 0 beyond (bound 0.100% of pixels, the floor; worst frame 0.000%)
+i reduced: compare-frames: 1200 frames: 1200 identical, 0 within noise, 0 beyond (bound 0.100% of pixels, the floor; worst frame 0.000%)
+p normal: compare-frames: 1200 frames: 1200 identical, 0 within noise, 0 beyond (bound 0.100% of pixels, the floor; worst frame 0.000%)
+p reduced: compare-frames: 1200 frames: 1200 identical, 0 within noise, 0 beyond (bound 0.100% of pixels, the floor; worst frame 0.000%)
+
+## the staged shape (cut 2's: a body held 15 bh in front from tick 60, the stick at it, X at 100), trees rs_b / rs_a, the same switches
+### exports
+rs_b export rc=0 errors 0 tmpproject 0 15:38:34
+rs_a export rc=0 errors 0 tmpproject 0 15:39:42
+rsx-done
+### captures
+START rs_b s try1 15:40:17
+END rs_b s try1 rc=1 15:46:13
+ai-39-normal: FAIL, primary 3.5 general 0 red, area-15% 3.5, 2 s memory 2.5, 0 dips, 177s, worst of 2 readings (960x540 at scale 1)
+ai-39-reduced: FAIL, primary 3.5 general 0 red, area-15% 3.5, 2 s memory 2.5, 0 dips, 179s, worst of 2 readings (960x540 at scale 1)
+fps min 11.27
+START rs_a s try1 15:46:13
+END rs_a s try1 rc=1 15:52:02
+ai-39-normal: FAIL, primary 3.5 general 0 red, area-15% 3.5, 2 s memory 2.5, 0 dips, 176s, worst of 2 readings (960x540 at scale 1)
+ai-39-reduced: FAIL, primary 3.5 general 0 red, area-15% 3.5, 2 s memory 2.5, 0 dips, 174s, worst of 2 readings (960x540 at scale 1)
+fps min 11.6
+rsc-done
+rs-all-done
+### frame off against frame on, and each clip's stretches
+### normal
+compare-frames: 1200 frames: 776 identical, 248 within noise, 176 beyond (bound 0.100% of pixels, the floor; worst frame 24.628%)
+compare-frames: BEYOND NOISE: frame-000061.png, frame-000062.png, frame-000063.png, frame-000064.png, frame-000065.png, frame-000066.png, frame-000067.png, frame-000068.png, frame-000069.png, frame-00
+-- rs_b
+flash events: ai-39-normal, 960x540, 1200 frames at 60 a second; FAIL (primary 3.5, area threshold 15% lower 3.5, longer memory 2; the gate is 2.5), read at scale 1
+  general stretch 1: frames 488-544, second 8.12-9.05 of the recording; most in one second: 3.5
+  general stretch 2: frames 1006-1065, second 16.75-17.73 of the recording; most in one second: 3
+flash events: ai-39-normal, 480x270, 1200 frames at 60 a second; FAIL (primary 3.5, area threshold 15% lower 3.5, longer memory 2.5; the gate is 2.5), read at scale 2
+  general stretch 1: frames 304-365, second 5.05-6.07 of the recording; most in one second: 3
+  general stretch 2: frames 488-544, second 8.12-9.05 of the recording; most in one second: 3.5
+  general stretch 3: frames 1006-1065, second 16.75-17.73 of the recording; most in one second: 3
+-- rs_a
+flash events: ai-39-normal, 960x540, 1200 frames at 60 a second; FAIL (primary 3.5, area threshold 15% lower 3.5, longer memory 2; the gate is 2.5), read at scale 1
+  general stretch 1: frames 488-544, second 8.12-9.05 of the recording; most in one second: 3.5
+  general stretch 2: frames 1006-1065, second 16.75-17.73 of the recording; most in one second: 3
+flash events: ai-39-normal, 480x270, 1200 frames at 60 a second; FAIL (primary 3.5, area threshold 15% lower 3.5, longer memory 2.5; the gate is 2.5), read at scale 2
+  general stretch 1: frames 304-365, second 5.05-6.07 of the recording; most in one second: 3
+  general stretch 2: frames 488-544, second 8.12-9.05 of the recording; most in one second: 3.5
+  general stretch 3: frames 1006-1065, second 16.75-17.73 of the recording; most in one second: 3
+### reduced
+compare-frames: 1200 frames: 774 identical, 248 within noise, 178 beyond (bound 0.100% of pixels, the floor; worst frame 24.626%)
+compare-frames: BEYOND NOISE: frame-000061.png, frame-000062.png, frame-000063.png, frame-000064.png, frame-000065.png, frame-000066.png, frame-000067.png, frame-000068.png, frame-000069.png, frame-00
+-- rs_b
+flash events: ai-39-reduced (reduced), 960x540, 1200 frames at 60 a second; FAIL (primary 3.5, area threshold 15% lower 3.5, longer memory 2; the gate is 2.5), read at scale 1
+  general stretch 1: frames 488-544, second 8.12-9.05 of the recording; most in one second: 3.5
+  general stretch 2: frames 1006-1065, second 16.75-17.73 of the recording; most in one second: 3
+flash events: ai-39-reduced (reduced), 480x270, 1200 frames at 60 a second; FAIL (primary 3.5, area threshold 15% lower 3.5, longer memory 2.5; the gate is 2.5), read at scale 2
+  general stretch 1: frames 304-386, second 5.05-6.42 of the recording; most in one second: 3
+  general stretch 2: frames 488-544, second 8.12-9.05 of the recording; most in one second: 3.5
+  general stretch 3: frames 808-851, second 13.45-14.17 of the recording; most in one second: 3
+  general stretch 4: frames 1006-1065, second 16.75-17.73 of the recording; most in one second: 3
+-- rs_a
+flash events: ai-39-reduced (reduced), 960x540, 1200 frames at 60 a second; FAIL (primary 3.5, area threshold 15% lower 3.5, longer memory 2; the gate is 2.5), read at scale 1
+  general stretch 1: frames 488-544, second 8.12-9.05 of the recording; most in one second: 3.5
+  general stretch 2: frames 1006-1065, second 16.75-17.73 of the recording; most in one second: 3
+flash events: ai-39-reduced (reduced), 480x270, 1200 frames at 60 a second; FAIL (primary 3.5, area threshold 15% lower 3.5, longer memory 2.5; the gate is 2.5), read at scale 2
+  general stretch 1: frames 304-386, second 5.05-6.42 of the recording; most in one second: 3
+  general stretch 2: frames 488-544, second 8.12-9.05 of the recording; most in one second: 3.5
+  general stretch 3: frames 808-851, second 13.45-14.17 of the recording; most in one second: 3
+  general stretch 4: frames 1006-1065, second 16.75-17.73 of the recording; most in one second: 3
