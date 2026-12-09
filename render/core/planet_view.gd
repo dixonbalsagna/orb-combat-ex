@@ -2181,7 +2181,7 @@ func _make_materials() -> void:
 	_water_mat.set_shader_parameter("lake_on", 0.0)
 	_lake_sent = 0.0
 	_wf_sent = -1   # a new material takes the live fills
-	_calm_knobs()   # a new material takes the contrast knobs as the calm stands
+	_calm_ground()   # a new material takes the calm as it stands (set_calm sets it only when it changes)
 
 
 ## The lane table's streets for the ground shader (render/core/lanes.gd: World's S.lanes once L1 lands, a stand-in
@@ -2304,19 +2304,21 @@ func set_calm(on: bool) -> void:
 	if _terrain_mat == null or on == _calm:
 		return
 	_calm = on
-	_terrain_mat.set_shader_parameter("heat_gain", RenderLook.HEAT_CALM if on else 1.0)
-	_terrain_mat.set_shader_parameter("char_gain", RenderLook.CHAR_CALM if on else 1.0)
-	_terrain_mat.set_shader_parameter("calm_ease", 1.0 if on else 0.0)   # a new crater's colours spread in (RenderLook.CRATER_CALM_S)
-	_calm_knobs()
+	_calm_ground()
 	if _bld_mat != null:
 		for m in [_bld_mat, _front_mat]:
 			m.set_shader_parameter("spread_area", RenderLook.SPREAD_AREA_TICK * (RenderLook.SPREAD_CALM if on else 1.0))   # a stage spreads at half the pace
 
 
-## The contrast knobs (RenderLook.CALM_*), under the calm only: each 0 (off) or its cap. The tile ground copies the ground's.
-func _calm_knobs() -> void:
+## The ground's calm uniforms as the calm stands (set_calm, and a material made again mid-session, which would otherwise keep the
+## shader's defaults until the calm next changes): a groove's glow and char, a new crater's colours spreading in, and the contrast
+## knobs (RenderLook.CALM_*, each 0 (off) or its cap). The tile ground copies the ground's.
+func _calm_ground() -> void:
 	if _terrain_mat == null:
 		return
+	_terrain_mat.set_shader_parameter("heat_gain", RenderLook.HEAT_CALM if _calm else 1.0)
+	_terrain_mat.set_shader_parameter("char_gain", RenderLook.CHAR_CALM if _calm else 1.0)
+	_terrain_mat.set_shader_parameter("calm_ease", 1.0 if _calm else 0.0)   # a new crater's colours spread in (RenderLook.CRATER_CALM_S)
 	_terrain_mat.set_shader_parameter("calm_step", RenderLook.CALM_STEP if _calm and calm_step_on else 0.0)
 	_terrain_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
 	_terrain_mat.set_shader_parameter("calm_crater", RenderLook.CALM_CRATER if _calm and calm_crater_on else 0.0)

@@ -300,6 +300,25 @@ func _run() -> void:
 	_expect(not host.vfx.reduced_flashing and not host.vfx.flashes.reduced, "... and the register is back to its full budget with the option off")
 	_expect(calm_on == [RenderLook.HEAT_CALM, RenderLook.CHAR_CALM] and tm.get_shader_parameter("heat_gain") == 1.0 and tm.get_shader_parameter("char_gain") == 1.0, "under it a groove's glow and char are drawn calm (%s of their strength), and at full strength again with it off" % str(calm_on))
 	_expect(ease_on[0] == 1.0 and ease_on[1] != null and is_equal_approx(float(ease_on[1]), float(ease_on[2])) and tm.get_shader_parameter("calm_ease") == 0.0 and tm.get_shader_parameter("crater_calm_s") == RenderLook.CRATER_CALM_S, "under it a new crater's colours spread in over %.1f s (the ground shader's calm ease is on and its clock is the match's time); with it off they are there at once, as ever" % RenderLook.CRATER_CALM_S)
+	# 6c. A ground material made again mid-session (a new arena length: the pane's build makes its materials again) while Reduce
+	# flashing is on takes the calm at once. set_calm sets the calm only when it changes, so a new material kept the shader's defaults
+	# (glow and char at full strength, a new crater's colours at once) until the option was next turned (calm-rebuild, 2026-12-09).
+	main.ui_hud.set_option("reduce_flashing", true)
+	for k in range(3):
+		main.frame(1.0 / 60.0)
+	var pv6: PlanetView = main.pane.planet
+	var tm_old: ShaderMaterial = pv6._terrain_mat
+	pv6._built_nc = -1   # as a new arena length: the next build makes the ground's materials again
+	main.start_match(4, {"p1": true, "p2": true}, {"intro": "skip"})
+	for k in range(3):
+		main.frame(1.0 / 60.0)
+	var tm_new: ShaderMaterial = main.pane.planet._terrain_mat
+	var re_on: Array = [tm_new.get_shader_parameter("heat_gain"), tm_new.get_shader_parameter("char_gain"), tm_new.get_shader_parameter("calm_ease")] if tm_new != null else []
+	_expect(main.pane.planet == pv6 and tm_new != null and tm_new != tm_old and re_on == [RenderLook.HEAT_CALM, RenderLook.CHAR_CALM, 1.0], "a ground material made again while Reduce flashing is on is calm at once (glow, char, crater ease: %s), not the shader's defaults until the option next changes" % str(re_on))
+	main.ui_hud.set_option("reduce_flashing", false)
+	for k in range(3):
+		main.frame(1.0 / 60.0)
+	_expect(tm_new.get_shader_parameter("heat_gain") == 1.0 and tm_new.get_shader_parameter("char_gain") == 1.0 and tm_new.get_shader_parameter("calm_ease") == 0.0, "... and at full strength again with it off")
 	# 6b. A flash's size off the plane: only in a match with depth on.
 	var area: float = PI * RenderLook.FLASH_HEAD_R * RenderLook.FLASH_HEAD_R
 	var flat: Array = [host.vfx.cam_dist, host.flash_px(area), host.flash_px(area, -1000.0), host.vfx.clear_query.is_valid()]
