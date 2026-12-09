@@ -475,6 +475,94 @@ func _in_reach(S: SimState, k: int) -> bool:
 	return DirBands.dist(_F[m], f) <= CamParams.HORDE_REACH_BH * CamParams.BODY_H
 
 
+## w11-target-frame (the target spec's S9: a press never lunges at someone you can't see). In a horde match with target_frame on, each seat's
+## picture holds two bodies: its kept target (its mark while DirHorde.hasTarget) and the body a face press would go at now
+## (DirHorde.wouldPick: the stick's point, the kept target, or the near or in-front pick with no target). Both are the sim's, read only, once a tick.
+var _tgf_tick: int = -1
+var _tgf_sid: int = 0   # the match state the cache was made for (a new match starts again at tick 0)
+var _tgf: Array = [[-1, -1], [-1, -1]]   # per seat: [its target, its would-be pick], -1 for none
+
+
+func _tgf_refresh(S: SimState) -> void:
+	if S.tick == _tgf_tick and S.get_instance_id() == _tgf_sid:
+		return
+	_tgf_tick = S.tick
+	_tgf_sid = S.get_instance_id()
+	for s in range(2):
+		_tgf[s] = [_tgf_body(S, s, true), _tgf_body(S, s, false)]
+
+
+## Seat s's target (`kept`) or would-be pick, if it is a body in the fight; -1 otherwise (none, the switch off, the seat away, the body away or down).
+func _tgf_body(S: SimState, s: int, kept: bool) -> int:
+	if not (target_frame and _horde) or s < 0 or s >= SimHorde.seats or s >= _F.size() or bool(_F_out[s]):
+		return -1
+	var A = S.fighters[s]
+	if A.out:
+		return -1
+	var k: int = -1
+	if kept:
+		if DirHorde.hasTarget(A):
+			k = int(S.horde.mark[s])
+	else:
+		k = DirHorde.wouldPick(S, A)
+	if k < SimHorde.seats or k >= _F.size() or bool(_F_out[k]):
+		return -1
+	var f = _F[k]
+	if f.out or f.hd == null or f.hd.phase == 6:
+		return -1
+	return k
+
+
+## Whether seat s's picture holds body k (its target or its would-be pick).
+func _tgf_has(S: SimState, s: int, k: int) -> bool:
+	if not target_frame or s < 0 or s >= 2:
+		return false
+	_tgf_refresh(S)
+	return k >= 0 and (int(_tgf[s][0]) == k or int(_tgf[s][1]) == k)
+
+
+## The weight seat s's picture holds body k at: 1 out to TARGET_FULL_BH from the seat (past the press's reach, so any body a tap can lunge at
+## is in the picture), falling smoothly to 0 at TARGET_FAR_BH (the leash): past the full distance the frame leans toward it, never a cut.
+## 0 when the seat doesn't hold k.
+func _target_w(S: SimState, s: int, k: int) -> float:
+	if not _tgf_has(S, s, k):
+		return 0.0
+	var d: float = DirBands.dist(_F[s], _F[k]) / CamParams.BODY_H
+	return 1.0 - smoothstep(CamParams.TARGET_FULL_BH, CamParams.TARGET_FAR_BH, d)
+
+
+## w11-target-frame: the one view's last say on its focus. The leans that come after the framing set (the landscape shot, the swing, the
+## anticipation, the lead) keep the two principals inside 0.42 of the width; the bodies the seats hold (_tgf) are kept inside too, by the least move of
+## the focus that has them all inside, or with the span wider than that, centred on it (the two meet where it just fits, so the move has no
+## step). The move is scaled by the target's weight, so it comes in as the weight does. It moves the target the camera eases to, never the
+## camera.
+func _target_keep(S: SimState, mx: float, z: float) -> float:
+	var hf: float = 0.42 * vw / maxf(z, 0.001)
+	var d_hi: float = maxf(SimWrap.sdx(mx, _F[0].x), SimWrap.sdx(mx, _F[1].x))
+	var d_lo: float = minf(SimWrap.sdx(mx, _F[0].x), SimWrap.sdx(mx, _F[1].x))
+	var w: float = 0.0
+	_tgf_refresh(S)
+	for s in range(2):
+		for k in _tgf[s]:
+			if k < 0 or k >= _many_w.size() or float(_many_w[k]) <= 0.0:
+				continue
+			var dk: float = SimWrap.sdx(mx, _F[k].x)
+			d_hi = maxf(d_hi, dk)
+			d_lo = minf(d_lo, dk)
+			w = maxf(w, float(_many_w[k]))
+	if w <= 0.0:
+		return mx
+	var lo: float = d_hi - hf
+	var hi: float = d_lo + hf
+	var sh: float = clampf(0.0, lo, hi) if lo <= hi else 0.5 * (lo + hi)
+	return SimWrap.wrap(mx + sh * smoothstep(0.0, 1.0, w))
+
+
+## The most any seat holds body k at (the one view frames every seat).
+func _target_any(S: SimState, k: int) -> float:
+	return maxf(_target_w(S, 0, k), _target_w(S, 1, k))
+
+
 # ---------------------------------------------------------------------------------------------------- public
 
 func reset(S: SimState, p_vw: float, p_vh: float) -> void:
@@ -3306,6 +3394,8 @@ func _merged_target(S: SimState) -> Vector3:
 		# the trial's struggle: the shot's push as it asks, but never so far that a fighter leaves the one view (its own edge rule, FRAME_MARGIN, 3% in)
 		var d_sv: float = maxf(absf(SimWrap.sdx(mx, float(A.x))), absf(SimWrap.sdx(mx, float(B.x))))
 		z = clampf(minf(z, 0.97 * CamParams.FRAME_MARGIN * vw / maxf(d_sv, 1.0)), z_min(vw), z)
+	if target_frame and _horde and not fold_active:
+		mx = _target_keep(S, mx, z)
 	return Vector3(SimWrap.wrap(mx), my, z)
 
 
@@ -3377,7 +3467,10 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 		var tgt: float = 0.0
 		var side: int = 1 if rk >= rel_mid else -1
 		var marked: bool = false
-		if gy - maxf(y_hi, float(one.y)) > CamParams.MANY_UP_BH * CamParams.BODY_H:
+		var tw: float = _target_any(S, k) if target_frame else 0.0   # w11-target-frame: a seat's kept target, held as a body in reach is
+		if absf(float(g.z) - fz) <= CamParams.MANY_DEPTH and tw > 0.0:
+			tgt = maxf(tw, 1.0 if (k == ps or (_horde and _in_reach(S, k))) else 0.0)   # (a target above the marker height is framed too: the picture holds who the next press goes at)
+		elif gy - maxf(y_hi, float(one.y)) > CamParams.MANY_UP_BH * CamParams.BODY_H:
 			marked = true
 			side = 0
 		elif absf(float(g.z) - fz) > CamParams.MANY_DEPTH:
@@ -3390,7 +3483,7 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 			var zc: float = zoom_u(vw, vh, maxf(ahead, nhi - nlo), maxf(dy, maxf(y_hi, gy) - minf(y_lo, gy)), tier, m, false)
 			tgt = smoothstep(CamParams.MANY_JOIN * z_lim, CamParams.MANY_LEAVE * z_lim, zc)
 		var w: float = float(_many_w[k])
-		w = move_toward(w, tgt, CamParams.MANY_REACH_RATE if (_horde and tgt > w and _in_reach(S, k)) else CamParams.MANY_RATE)
+		w = move_toward(w, tgt, CamParams.TARGET_RATE if (tw > 0.0 and tgt > w and not _in_reach(S, k)) else (CamParams.MANY_REACH_RATE if (_horde and tgt > w and _in_reach(S, k)) else CamParams.MANY_RATE))
 		_many_w[k] = w
 		if w > 0.0:
 			var wlo: float = minf(lo, rk)
@@ -3445,13 +3538,14 @@ func _many_pane_tick(S: SimState, i: int) -> void:
 	var z_floor_p: float = CamParams.MANY_PIX_PRINCIPAL / CamParams.BODY_H
 	var z_lim: float = maxf(z_floor_p, z_base * CamParams.MANY_KEEP)
 	var cands: Array = []
+	var has_t: bool = false
 	for k in range(2, n):
 		var mine: bool = false
 		if _horde and bool(_F_out[k]):
 			pw[k] = 0.0   # away (a horde match): no weight
 			continue
 		if _horde:
-			mine = int(S.horde.mark[k]) == i   # a horde match: a place goes with the seat it is fighting
+			mine = int(S.horde.mark[k]) == i or _tgf_has(S, i, k)   # a horde match: a place goes with the seat it is fighting (w11-target-frame: and a seat's target with that seat, whoever it fights)
 		elif i == 0:
 			mine = k == ps or absf(SimWrap.sdx(one.x, _F[k].x)) + CamParams.MANY_ASSIGN_BH * CamParams.BODY_H < absf(SimWrap.sdx(_F[1].x, _F[k].x))
 		else:
@@ -3466,14 +3560,18 @@ func _many_pane_tick(S: SimState, i: int) -> void:
 		var rk: float = SimWrap.sdx(f.x, g.x)
 		var gy: float = float(g.y)
 		var tgt: float = 0.0
-		if gy - float(f.y) > CamParams.MANY_UP_BH * CamParams.BODY_H or absf(float(g.z) - float(f.z)) > CamParams.MANY_DEPTH:
+		var tw: float = _target_w(S, i, k) if target_frame else 0.0   # w11-target-frame: this pane's seat's kept target, held by distance whatever the zoom (the zoom stops at the pixel floor and the pull leans)
+		if tw > 0.0 and absf(float(g.z) - float(f.z)) <= CamParams.MANY_DEPTH:
+			tgt = tw
+			has_t = true
+		elif gy - float(f.y) > CamParams.MANY_UP_BH * CamParams.BODY_H or absf(float(g.z) - float(f.z)) > CamParams.MANY_DEPTH:
 			tgt = 0.0
 		else:
 			var span_c: float = maxf(hi, rk) - minf(lo, rk)
 			var zc: float = zoom_u(vw_pane, vh, span_c, maxf(0.0, maxf(y_hi, gy) - minf(y_lo, gy)), tier, _m(), false)
 			var lim_k: float = z_floor_p if ((k == ps and i == 0) or (_horde and _in_reach(S, k))) else z_lim   # the one's partner is held down to the principal's pixel floor, the others to three quarters of the pane's size
 			tgt = smoothstep(CamParams.MANY_JOIN * lim_k, CamParams.MANY_LEAVE * lim_k, zc)
-		var w: float = move_toward(float(pw[k]), tgt, CamParams.MANY_REACH_RATE if (_horde and _in_reach(S, k) and tgt > float(pw[k])) else CamParams.MANY_RATE)
+		var w: float = move_toward(float(pw[k]), tgt, CamParams.TARGET_RATE if (tw > 0.0 and tgt > float(pw[k]) and not (_horde and _in_reach(S, k))) else (CamParams.MANY_REACH_RATE if (_horde and _in_reach(S, k) and tgt > float(pw[k])) else CamParams.MANY_RATE))
 		pw[k] = w
 		if w > 0.0:
 			lo = lerpf(lo, minf(lo, rk), w)
@@ -3485,7 +3583,7 @@ func _many_pane_tick(S: SimState, i: int) -> void:
 	var span: float = hi - lo
 	var zfit: float = zoom_u(vw_pane, vh, span, maxf(0.0, y_hi - y_lo), tier, _m(), false)
 	_many_pzf[i] = clampf(zfit / maxf(z_base, 0.001), minf(CamParams.MANY_KEEP, z_floor_p / maxf(z_base, 0.001)), 1.0)
-	var pull_max: float = CamParams.MANY_PANE_PULL * vw_pane / maxf(z_base * float(_many_pzf[i]), 0.1)
+	var pull_max: float = (CamParams.TARGET_PANE_PULL if has_t else CamParams.MANY_PANE_PULL) * vw_pane / maxf(z_base * float(_many_pzf[i]), 0.1)   # (w11-target-frame: a pane holding its seat's target may lean further toward it)
 	_many_pull[i] = clampf((lo + hi) * 0.5, -pull_max, pull_max)
 
 
@@ -3878,6 +3976,7 @@ var _zr_now: float = 1.2                               # this tick's comfort rat
 var _od_shown: Array = [false, false]
 var _tgt_prev: Array = [Vector3.ZERO, Vector3.ZERO]    # the unlimited target of last tick
 var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has had a subject outside its picture, held back by the budget
+var target_frame: bool = CamPlaces.piece("hordeTargetFrame")   # w11-target-frame: in a horde match with the kept target on, each seat's target is framed in its picture as a body in reach is (the target spec's S9; data/camera/swing.json pieces, off on main)
 var reduced_pan_cap: bool = CamPlaces.piece("reducedPanCap")   # with Reduce flashing on, a launched body's chase pans and zooms no faster than PAN_CAP_REDUCED, eased, never losing a fighter (data/camera/swing.json pieces; docs/camera/pending/reduced-pan-cap)
 var _pc_prev: Array = [Vector3.ZERO, Vector3.ZERO]   # each pane's displayed camera last tick, as the cap left it
 var _pc_tgt: Array = [Vector3.ZERO, Vector3.ZERO]    # ... and what it was aiming for
