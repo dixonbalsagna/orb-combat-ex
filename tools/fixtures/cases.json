@@ -304082,6 +304082,70 @@
       "expect": null
     },
     {
+      "id": "audio-horde-cues-target-limit-required",
+      "schema": "audio-horde-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/horde_cues.json",
+          "del": [
+            "/target_limit"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "audio-horde-cues-target-limit-gap-zero",
+      "schema": "audio-horde-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/horde_cues.json",
+          "set": {
+            "/target_limit/gap_ticks": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/target_limit/gap_ticks"
+      }
+    },
+    {
+      "id": "audio-horde-cues-target-pan-over-one",
+      "schema": "audio-horde-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/horde_cues.json",
+          "set": {
+            "/cues/horde_target/point~1had/far/pan": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/cues/horde_target/point~1had/far/pan"
+      }
+    },
+    {
+      "id": "audio-horde-cues-target-unknown-key",
+      "schema": "audio-horde-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/horde_cues.json",
+          "set": {
+            "/cues/horde_target/point~1had/loudness": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/cues/horde_target/point~1had/loudness"
+      }
+    },
+    {
       "id": "audio-horde-cues-valid",
       "schema": "audio-horde-cues.schema.json",
       "mutate": [

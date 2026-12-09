@@ -2,12 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "meridian/audio-horde-cues",
   "title": "audio horde cues (schema 1)",
-  "description": "audio/data/horde_cues.json: the horde's sounds: each sim cue by its text (and its source) to a rule of layers of sounds, or a named silence, and the four new recipes (audio/audio_horde.gd; docs/audio/horde-sounds.md). Version field: schema. Policy: closed except keys starting with an underscore; a rule's keys are all optional here (audio/tools/horde_sound_check.gd checks that a rule is a sound or a silence, and whole); the recipes' layers are the synths' own and are not shaped here.",
+  "description": "audio/data/horde_cues.json: the horde's sounds: each sim cue by its text (and its source; a target change by its cause and the two facts in its source) to a rule of layers of sounds, or a named silence, and the four new recipes (audio/audio_horde.gd; docs/audio/horde-sounds.md). Version field: schema. Policy: closed except keys starting with an underscore; a rule's keys are all optional here (audio/tools/horde_sound_check.gd checks that a rule is a sound or a silence, and whole); the recipes' layers are the synths' own and are not shaped here.",
   "type": "object",
   "required": [
     "schema",
     "note",
     "enabled",
+    "target_limit",
     "cues",
     "sounds"
   ],
@@ -113,6 +114,48 @@
             "caption": {
               "type": "string",
               "minLength": 1
+            },
+            "far": {
+              "type": "object",
+              "required": [
+                "near",
+                "full",
+                "db",
+                "pan",
+                "skip_on_screen"
+              ],
+              "properties": {
+                "near": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "full": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "db": {
+                  "type": "number",
+                  "maximum": 0
+                },
+                "pan": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1
+                },
+                "skip_on_screen": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false,
+              "patternProperties": {
+                "^_": true
+              }
+            },
+            "limit": {
+              "type": "boolean"
+            },
+            "uncaused": {
+              "type": "boolean"
             }
           },
           "additionalProperties": false,
@@ -132,6 +175,37 @@
           "peak_db",
           "layers"
         ]
+      }
+    },
+    "target_limit": {
+      "type": "object",
+      "required": [
+        "gap_ticks",
+        "gap_uncaused_ticks",
+        "window_ticks",
+        "most_in_window"
+      ],
+      "properties": {
+        "gap_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "gap_uncaused_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "window_ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "most_in_window": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
       }
     }
   },
