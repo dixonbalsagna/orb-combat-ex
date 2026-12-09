@@ -1,0 +1,4 @@
+extends SceneTree
+func _init() -> void:
+	print("TEMPDIR ", OS.get_temp_dir())
+	quit()

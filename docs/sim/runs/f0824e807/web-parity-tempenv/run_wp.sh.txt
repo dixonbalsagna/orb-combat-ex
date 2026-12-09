@@ -1,0 +1,25 @@
+#!/bin/sh
+# run_wp.sh (Simulation, web-parity-tempenv): web_parity.mjs's own run on the scratch repo t (f0824e807 + the patch; it archives t's HEAD).
+# The engine starts from the tool itself, so user:// is moved first through the launcher's --print-env (a NEW data folder; it places the export templates).
+# The browser through Tools' launcher (its time limit, below normal, a session-named profile). A watcher lists the work folder's export-tmp-* while it runs. Below normal.
+set -u
+powershell -NoProfile -Command "(Get-Process -Id $(cat /proc/$$/winpid)).PriorityClass = 'BelowNormal'"
+SP="<scratchpad>"; O="$SP/wpt"
+EXE="$(cygpath -u "$LOCALAPPDATA")/Programs/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe"
+[ -f "$EXE" ] || { echo "no engine at $EXE"; exit 1; }
+cd "$O/t" || exit 1
+case "$(pwd -P)" in */scratchpad/wpt/t) ;; *) echo refusing; exit 1 ;; esac
+D="$O/data1"; [ -e "$D" ] && { echo "data1 exists: stop"; exit 1; }
+WK="$O/work1"; [ -e "$WK" ] && { echo "work1 exists: stop"; exit 1; }
+mkdir -p "$WK"
+export ORB_RUN_DATA="$D"
+eval "$(bash tools/godot-run.sh --print-env)"
+echo "user:// moved: APPDATA=$APPDATA"
+( k=0; while [ $k -lt 4000 ] && [ ! -e "$O/run1.done" ]; do for d in "$WK"/export-tmp-*; do [ -d "$d" ] && echo "$(date +%T) $(basename "$d"): $(ls "$d" 2>/dev/null | tr '\n' ' ')"; done; sleep 1; k=$((k+1)); done ) > "$O/watch1.txt" 2>&1 &
+s=$(date +%s)
+node sim/core/tools/web_parity.mjs --godot "$(cygpath -w "$EXE")" --work "$(cygpath -w "$WK")" --time-limit 3000 --session meridian-simulation-wpt > "$O/web_parity1.txt" 2>&1
+code=$?
+touch "$O/run1.done"
+echo "web parity: exit $code in $(( $(date +%s) - s )) s"
+grep -i -E "\] |differ|pass|fail|golden keys|extras|labels|BROKEN" "$O/web_parity1.txt" | tail -14 | cut -c1-220
+echo "export temp seen: $(sort -u -k2,2 "$O/watch1.txt" | wc -l) distinct; after the run: $(ls -d "$WK"/export-tmp-* 2>/dev/null | wc -l) left"

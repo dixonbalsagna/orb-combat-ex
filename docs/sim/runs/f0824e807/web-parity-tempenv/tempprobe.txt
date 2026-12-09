@@ -1,0 +1,2 @@
+plain:   TEMPDIR <temp>
+tempEnv: TEMPDIR <scratchpad>/wpt/tp/export-tmp-TbtUFU   (tempEnv gave <scratchpad>\wpt\tp\export-tmp-TbtUFU)

@@ -1,0 +1,10 @@
+// tempprobe.mjs <godot exe> <project dir> <repo with tools/lib/export-guard.mjs> <parent>: the engine's own temp folder, plain and under export-guard's tempEnv (as web_parity's export line now passes it).
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+const [exe, proj, repo, parent] = process.argv.slice(2);
+const { tempEnv } = await import(pathToFileURL(join(repo, 'tools/lib/export-guard.mjs')).href);
+const go = (env) => (spawnSync(exe, ['--headless', '--path', proj, '--script', 'res://probe.gd'], { env, encoding: 'utf8', timeout: 60000 }).stdout || '').split('\n').find((l) => l.startsWith('TEMPDIR')) || 'no line';
+const e = tempEnv(process.env, parent);
+console.log('plain:   ' + go(process.env));
+console.log('tempEnv: ' + go(e) + '   (tempEnv gave ' + e.TEMP + ')');

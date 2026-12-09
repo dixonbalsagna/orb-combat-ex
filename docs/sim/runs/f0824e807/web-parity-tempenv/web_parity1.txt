@@ -1,0 +1,13 @@
+[web-parity] git archive HEAD: 2 s
+[web-parity] unpack: 11 s
+[web-parity] import: 26 s
+[web-parity] the probe, native: 312 s
+[web-parity] the web export: 20 s
+[web-parity] browser meridian-simulation-wpt-: time limit 3000 s of work (hard end 07:36:56, with 180 s allowed for a busy machine's start), CPU cap 25% of the machine, below-normal priority, profile <temp>\cap-meridian-simulation-wpt-webparity-29eab3
+[web-parity] web: 30 of 53 keys after 29 s
+[web-parity] web: 40 of 53 keys after 195 s
+[web-parity] web: 50 of 53 keys after 281 s
+[web-parity] web: 53 of 53 keys after 301 s
+[web-parity] web: 53 keys in 301 s (Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36)
+[web-parity] engine: golden.json 4.7.2-stable (official), native 4.7.2-stable (official), web 4.7.2-stable (official)
+web parity passed: 45 golden keys identical to golden.json natively and on the web, 8 extras identical native and web

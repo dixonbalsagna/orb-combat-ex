@@ -44,7 +44,7 @@ The four causes the EP listed, as the code stands:
 
 1. A copy of the project (`git archive HEAD`), whose main scene becomes the probe (`sim/core/tools/web_parity.tscn`).
 2. Import. The probe runs natively (headless) and writes its results.
-3. The web export, with the project's own "Web" preset.
+3. The web export, with the project's own "Web" preset. It runs with a temp folder of its own, and its pack is checked before any browser starts (Tools' export guard, `tools/lib/export-guard.mjs`): two exports sharing `<temp>/tmpproject.binary` write a pack that can't start, and still exit 0.
 4. The export runs in headless Chrome through Tools' launcher (`tools/machine/browser.mjs`: a time limit, below-normal priority, a CPU cap, a session-named profile). The probe publishes each result in `window.__wp`, read over the DevTools protocol.
 5. Native and web are compared with `sim/core/test/golden.json` key by key, and the extras native against web. For a difference it reports the first checkpoint that differs and which hash. It exits 1 on any difference.
 

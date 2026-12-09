@@ -5,7 +5,9 @@
 // 1. A copy of the project: `git archive HEAD` when run in a repository, else the folder (no .godot, build, .git).
 // 2. In the copy, the main scene becomes res://sim/core/tools/web_parity.tscn (the probe: SimGolden.build()'s keys one
 //    a frame, then extras for what ships switched off).
-// 3. Import; the probe natively (headless) writes native.json; the web export (the project's own "Web" preset).
+// 3. Import; the probe natively (headless) writes native.json; the web export (the project's own "Web" preset), with a temp
+//    folder of its own and its pack checked before any browser starts (Tools' export guard, tools/lib/export-guard.mjs: two
+//    exports sharing <temp>/tmpproject.binary write a pack that cannot start, and still exit 0).
 // 4. The export in headless Chrome through Tools' launcher (tools/machine/browser.mjs: a time limit, below-normal
 //    priority, a CPU cap, a session-named profile), the probe's results read over the DevTools protocol: web.json.
 // 5. Native and web against sim/core/test/golden.json key by key (the first checkpoint that differs, and which of its
@@ -18,6 +20,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { exportProblems, refusal, tempEnv } from '../../../tools/lib/export-guard.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
@@ -32,7 +35,7 @@ const log = (m) => console.log(`[web-parity] ${m}`);
 
 function run(cmd, args, opts = {}) {
   const t0 = Date.now();
-  const r = spawnSync(cmd, args, { cwd: opts.cwd || ROOT, encoding: 'utf8', maxBuffer: 1 << 28, timeout: (opts.timeoutS || 1800) * 1000 });
+  const r = spawnSync(cmd, args, { cwd: opts.cwd || ROOT, env: opts.env || process.env, encoding: 'utf8', maxBuffer: 1 << 28, timeout: (opts.timeoutS || 1800) * 1000 });
   const out = (r.stdout || '') + (r.stderr || '');
   if (opts.logTo) writeFileSync(opts.logTo, out);
   const errs = out.split('\n').filter((l) => /SCRIPT ERROR|Parse Error/.test(l));
@@ -195,7 +198,15 @@ try {
   run(GODOT, ['--headless', '--path', '.', '--import'], { what: 'import', logTo: join(WORK, 'import.log') });
   run(GODOT, ['--headless', '--path', '.', SCENE, '--', join(WORK, 'native.json')], { what: 'the probe, native', logTo: join(WORK, 'native.log') });
   mkdirSync(join(ROOT, 'build/web'), { recursive: true });
-  run(GODOT, ['--headless', '--path', '.', '--export-release', 'Web', 'build/web/index.html'], { what: 'the web export', logTo: join(WORK, 'export.log') });
+  const exportEnv = tempEnv(process.env, WORK);   // the export's own TEMP, TMP and TMPDIR, so no other export shares its tmpproject.binary
+  let exportLog = '';
+  try {
+    exportLog = run(GODOT, ['--headless', '--path', '.', '--export-release', 'Web', 'build/web/index.html'], { what: 'the web export', logTo: join(WORK, 'export.log'), env: exportEnv });
+  } finally {
+    rmSync(exportEnv.TEMP, { recursive: true, force: true });
+  }
+  const broken = exportProblems(join(ROOT, 'build/web/index.html'), exportLog);   // an exit 0 is not proof: the log's lines and the pack itself
+  if (broken.length) throw new Error(refusal(broken));
   const web = await webRun(join(ROOT, 'build/web'));
   writeFileSync(join(WORK, 'web.json'), JSON.stringify(web));
   const nat = JSON.parse(readFileSync(join(WORK, 'native.json'), 'utf8'));
