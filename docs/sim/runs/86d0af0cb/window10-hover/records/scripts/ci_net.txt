@@ -1,0 +1,42 @@
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=fights2 --seeds=1 --ticks=300 --profiles=lan,p120,far
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=fights2 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=fights2 --trade-at=0 --seeds=1 --ticks=300 --profiles=lan,p120
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --seeds=1 --ticks=300 --profiles=lan,p80j,p200
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --seeds=1 --ticks=240 --profiles=lan,p80j,p200 --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=field --seeds=1 --ticks=300 --profiles=lan,p120
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120 --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120 --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/delay_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/delay_check.gd -- --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai --seeds=1 --ticks=600 --profiles=lan,p120,far
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --takeover=150 --seeds=1 --ticks=300 --profiles=lan,p120,far
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --takeover=150 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=calm --turn-at=300 --seeds=1 --ticks=600 --profiles=lan,p120,far
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd -- --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --right-stick --seeds=1 --ticks=300 --profiles=lan,p80j,p200
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai=sim --seeds=1 --ticks=600 --profiles=lan,p120,far
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai=sim --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=depth --seeds=1 --ticks=300 --profiles=lan,p120,far
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=depth --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=planet2 --seeds=1 --ticks=300 --profiles=lan,p120,far
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=planet2 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_check.gd -- --ticks=1200
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_check.gd -- --ticks=1200 --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=field --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=kick --seeds=1 --ticks=300 --profiles=lan,p120,far
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=kick --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan --negative-control
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=p120
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control

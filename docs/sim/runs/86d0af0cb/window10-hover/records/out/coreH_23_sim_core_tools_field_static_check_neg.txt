@@ -1,0 +1,7 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+negative: a levelled floor bounded as before: 1 of 114 stretches read above the table, by up to 77.5
+FIELDSTATIC negative control (ceiling): 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash -- --negative-control-ceil: no SCRIPT ERROR lines

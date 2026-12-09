@@ -1,0 +1,33 @@
+w10-air-arrival-fx, 2026-12-08. Tree: main 86d0af0cb + World's w10-hover, w10-hover-sim-grant and w10-hover-tools-grant patches, + apply.patch (sha1 7112f32a). "Before" is the same tree without apply.patch.
+
+Headless probe, the entrance of the default match (planet 7, touch 3) and of the highest hover (planet 3, touch 2)
+  before: the mid-air arrival threw 21 pieces. after: 0. Water slaps 0, crack sets 0 on both.
+  the other fighter's ground landing: 34 pieces before, 37 after (shared debris random stream).
+
+Web clips, 210 frames each, 960x540, before and after, compared by the largest colour channel
+  no-hover opening (planet 7, touch 2): largest difference 0 of 255, reduced and full flashing
+  default match: differs (up to 1.87% of a frame past 4 levels reduced, 5.02% full)
+  highest hover: differs (up to 1.70% reduced, 5.33% full)
+
+Flash read of the 12 clips (analyse-frames), all PASS
+  default-red-before (reduced) 210 480x270 1.5 0 1.5 0.5 0/3 1 PASS
+  default-red-after (reduced) 210 480x270 1.5 0 1.5 0.5 0/3 1 PASS
+  highest-red-before (reduced) 210 480x270 1.5 0 1.5 0.5 0/3 0 PASS
+  highest-red-after (reduced) 210 480x270 1.5 0 1.5 0.5 0/3 0 PASS
+  ground-red-before (reduced) 210 480x270 1.5 0 1.5 0.5 0/3 0 PASS
+  ground-red-after (reduced) 210 480x270 1.5 0 1.5 0.5 0/3 0 PASS
+  default-nor-before 210 480x270 1.5 0 1.5 1 0/3 1 PASS
+  default-nor-after 210 480x270 1.5 0 1.5 0.5 0/3 1 PASS
+  highest-nor-before 210 480x270 1.5 0 1.5 0.5 0/3 0 PASS
+  highest-nor-after 210 480x270 1.5 0 1.5 0.5 0/3 0 PASS
+  ground-nor-before 210 480x270 2.5 0 2.5 1.5 0/5 0 PASS
+  ground-nor-after 210 480x270 2.5 0 2.5 1.5 0/5 0 PASS
+
+Checks on the tree with apply.patch
+  golden exit 0 scripterrors 0 in 304 s | golden written
+  golden sha256 6e00c453, the same as World's park with their patches alone (the committed main golden is 0db715f4)
+  determinism_intro exit 0 scripterrors 0 in 555 s | determinism passed
+  effects_check exit 0 scripterrors 0 in 303 s | effects check passed
+    ok rows 1357, FAIL rows 0
+  hash_check exit 0 scripterrors 0 in 1123 s | hash check passed
+  validate 351 files, 0 errors, 2 warnings; check-scripts table 350 (ratchet 54); lint-determinism 0; two-fighter ratchet 331 against 365

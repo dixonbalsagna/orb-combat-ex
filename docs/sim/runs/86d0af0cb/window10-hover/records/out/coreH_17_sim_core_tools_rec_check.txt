@@ -1,0 +1,17 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+planet 7, everywhere 1: 4968 reads, 0 differ; 4.1 records a point, 59.0 before; 54 of 54 places built, same
+planet 7, everywhere 0: 3840 reads, 0 differ; 2.2 records a point, 11.1 before; 12 of 54 places built, same
+planet 12, everywhere 1: 4968 reads, 0 differ; 4.1 records a point, 58.9 before; 55 of 55 places built, same
+planet 12, everywhere 0: 3864 reads, 0 differ; 1.9 records a point, 11.7 before; 10 of 55 places built, same
+planet 3, everywhere 1: 5016 reads, 0 differ; 3.5 records a point, 60.7 before; 54 of 54 places built, same
+planet 3, everywhere 0: 3816 reads, 0 differ; 1.5 records a point, 9.7 before; 7 of 54 places built, same
+planet 11, everywhere 1: 5040 reads, 0 differ; 4.5 records a point, 62.1 before; 54 of 54 places built, same
+planet 11, everywhere 0: 3888 reads, 0 differ; 1.9 records a point, 12.8 before; 9 of 54 places built, same
+planet 25, everywhere 1: 5016 reads, 0 differ; 3.9 records a point, 60.9 before; 55 of 55 places built, same
+planet 25, everywhere 0: 3816 reads, 0 differ; 1.7 records a point, 9.7 before; 8 of 55 places built, same
+REC: 0 check(s) failed
+WARNING: 34 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/core/tools/rec_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/core/tools/rec_check.gd: the verdict line reports no failures

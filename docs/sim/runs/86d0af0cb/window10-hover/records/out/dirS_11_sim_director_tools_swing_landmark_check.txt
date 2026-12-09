@@ -1,0 +1,24 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    the switch is off on main (swing.json landmark.enabled false)
+      seed 1 at x 85950 facing -1: city#0 +67 deg off, 8055 away (needs 1.72 s); chose UPPERCUT; swing 67.0 deg, at rest true; city#0 +67 deg, needs 1.7 s; UPPERCUT flies 2.1 s; takes city#0; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 2 at x 85950 facing -1: city#0 +67 deg off, 8055 away (needs 1.72 s); chose UPPERCUT; swing 67.0 deg, at rest true; city#0 +67 deg, needs 1.7 s; UPPERCUT flies 2.1 s; takes city#0; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 3 at x 85950 facing -1: city#0 +67 deg off, 8055 away (needs 1.72 s); chose UPPERCUT; swing 67.0 deg, at rest true; city#0 +67 deg, needs 1.7 s; UPPERCUT flies 2.1 s; takes city#0; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 4 at x 84030 facing -1: city#0 +80 deg off, 7507 away (needs 1.93 s); chose UPPERCUT; swing 80.1 deg, at rest true; city#0 +80 deg, needs 1.9 s; UPPERCUT flies 2.0 s; takes city#0; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 5 at x 85950 facing -1: city#0 +67 deg off, 8055 away (needs 1.72 s); chose UPPERCUT; swing 67.0 deg, at rest true; city#0 +67 deg, needs 1.7 s; UPPERCUT flies 2.1 s; takes city#0; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 6 at x 85950 facing -1: city#0 +67 deg off, 8055 away (needs 1.72 s); chose UPPERCUT; swing 67.0 deg, at rest true; city#0 +67 deg, needs 1.7 s; UPPERCUT flies 2.1 s; takes city#0; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 7 at x 85950 facing -1: city#0 +67 deg off, 8055 away (needs 1.72 s); chose UPPERCUT; swing 67.0 deg, at rest true; city#0 +67 deg, needs 1.7 s; UPPERCUT flies 2.1 s; takes city#0; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 8 at x 85950 facing -1: city#0 +67 deg off, 8055 away (needs 1.72 s); chose UPPERCUT; swing 67.0 deg, at rest true; city#0 +67 deg, needs 1.7 s; UPPERCUT flies 2.1 s; takes city#0; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 9 at x 85950 facing -1: city#0 +67 deg off, 8055 away (needs 1.72 s); chose UPPERCUT; swing 67.0 deg, at rest true; city#0 +67 deg, needs 1.7 s; UPPERCUT flies 2.1 s; takes city#0; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+      seed 10 at x 85950 facing -1: city#0 +67 deg off, 8055 away (needs 1.72 s); chose UPPERCUT; swing 67.0 deg, at rest true; city#0 +67 deg, needs 1.7 s; UPPERCUT flies 2.1 s; takes city#0; the city ends 0.0 deg off the line, 0 units from it (radius 6500): in the plane
+ok    with a city behind the fight in view and nothing to aim at, a launch ends with the city in the fight's plane in 10 of 10 seeded tries (at least 8 of 10); chosen: { "UPPERCUT": 10 }
+      reported: with a standing building in the blow's cone too, the city ends in the plane in 10 of 10 tries; chosen { "UPPERCUT": 10 }
+ok    the stick held down keeps the fight here: no landmark swing in 10 tries (0 swung)
+      6 computer matches of up to 7200 ticks, the switch on: 19 swings (the least 25.0 deg); launches with a landmark in view: 8 swung to it, 1 aimed (no swing), 4 didn't fit (no swing); launch kinds { "UPPERCUT": 6, "DRIVE DOWN": 3, "SMASH ACROSS": 3, "PROP SMASH": 1 }
+ok    no swing under 20 degrees (the least 25.0 of 19)
+ok    no launch kind is over half of the launches (6 of 13) (too few here to judge: the batch reads it)
+SWING LANDMARK: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/director/tools/swing_landmark_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/director/tools/swing_landmark_check.gd: the verdict line reports no failures

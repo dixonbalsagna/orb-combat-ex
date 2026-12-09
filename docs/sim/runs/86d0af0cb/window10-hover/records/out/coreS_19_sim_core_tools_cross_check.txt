@@ -1,0 +1,18 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  director's blast rules: on
+  bolt clean, no press: the plain rule: across 13.00, inside 13.00
+  bolt clean: across 14.85, inside 14.85
+  bolt guarded: across 5.04, inside 5.04
+  bolt dodged: across 0.00, inside 0.00
+  a shot from outside at the building: 27.0000 across, 27.0000 inside; his menace 4.000000 and 4.000000; casualties 0.0000 and 0.0000
+  a shot from outside at the ground: 12.4176 across, 12.4176 inside; his menace 0.000000 and 0.000000; casualties 0.0000 and 0.0000
+  a shot from outside at the building: 27.0000 across, 27.0000 inside; his anguish 1.000000 and 1.000000; casualties 0.0000 and 0.0000
+  a shot from outside at the building: 18.0000 across, 18.0000 inside; his witness -32.000000 and -32.000000; casualties 0.0000 and 0.0000
+  deflect: the shot went wild (scatter on); p1 took 0.00
+  beam: 234.6, stopped at 800.0
+  blow: 40 sent, 45.70 landed
+  ai together: within 2,000 for 2400 of 2,400 ticks; sent {  }, landed {  }
+CROSS: 0 check(s) failed
+gate: bash --script res://sim/core/tools/cross_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/core/tools/cross_check.gd: the verdict line reports no failures

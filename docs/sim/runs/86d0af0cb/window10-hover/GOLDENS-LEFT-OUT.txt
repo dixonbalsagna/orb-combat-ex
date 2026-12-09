@@ -1,0 +1,1 @@
+golden-target.json (ad8cf006...) is the committed sim/core/test/golden.json; golden-target-hover-alone.json (6e00c453...) was the hover-alone golden. Both left out of the records for size (EP, window 10 landing).

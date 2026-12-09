@@ -1,0 +1,8 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  rejoin: the second KO's moment over at tick 377, his launch landed at 677, rejoined at 677
+  seed 61: first out at 30843, rejoined 0, ended true at 35978, out ["p1", "p3"]
+  seed 62: first out at 28487, rejoined 1, ended true at 36085, out ["p1", "p2", "p3"]
+CROSSEND: 0 check(s) failed
+gate: bash --script res://sim/core/tools/cross_end_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/core/tools/cross_end_check.gd: the verdict line reports no failures

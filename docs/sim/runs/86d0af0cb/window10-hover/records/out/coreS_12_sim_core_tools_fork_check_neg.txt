@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+-- planet 7: state differs (335e57722ee3fbad, 1e7d47407d8419c7)
+-- planet 12: state differs (9b927a417954fad2, b92ab7354629d228)
+-- planet 3: state differs (ed02d6738fa4a48e, 1b1067b0cf16d578)
+FORK: 0 check(s) failed
+negative control: 3 of 3 planets caught
+gate: bash -- --negative-control: no SCRIPT ERROR lines
+gate: bash -- --negative-control: the verdict line reports no failures

@@ -1,0 +1,6 @@
+#!/bin/sh
+# lane5.sh (window 10): S = the landing tree + w10-core-pins, its target in place: every CI line for sim/core, as CI runs them. Below normal.
+. "<scratchpad>/w10/lib.sh"
+below; intree S
+cil "$W/ci_core.txt" coreS
+echo "lane 5 done"

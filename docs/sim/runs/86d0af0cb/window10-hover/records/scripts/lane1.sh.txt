@@ -1,0 +1,12 @@
+#!/bin/sh
+# lane1.sh (window 10): H = main 86d0af0cb + w10-hover 1598a335 + its sim grant e1710663 + its tools grant 4f08c001.
+# import; the golden cold then warm, its moves; the target in place; parity; render determinism as CI runs it; the node checks; every CI line for sim/core. Below normal.
+. "<scratchpad>/w10/lib.sh"
+below; intree H
+imp H
+certify H
+ci parity_H 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/parity.gd'
+ci rdet_H 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd'
+for c in "validate.js" "lint-determinism-selftest.mjs" "lint-determinism.mjs" "ratchet-two-fighter.mjs" "ratchet-fighter-specific.mjs"; do node tools/$c > "$O/nodeH_${c%% *}.txt" 2>&1; echo "node $c: exit $?; $(tail -1 "$O/nodeH_${c%% *}.txt" | cut -c1-150)"; done
+cil "$W/ci_core.txt" coreH
+echo "lane 1 done"

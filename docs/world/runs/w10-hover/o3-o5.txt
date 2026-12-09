@@ -1,0 +1,58 @@
+O3 == the default match: medium planet 7 touch 3; p1 arrives in the air at height 3835.0, 781 over their ground; intro 300 ticks
+O3   tick   1 entrance_fall p1 mode 'drop' y 3835.0
+O3   tick  37 entrance_land p1 mode 'air' y 3835.0
+O3   tick  85 entrance_fall p2 mode 'drop' y 3835.0
+O3   tick 115 entrance_land p2 mode '' y 3792.0
+O3 intro 26  p1 x  76350.0 y   4298.0  p2 x  77250.0 y   9835.0  74.80 bh   (the hovering fighter moved -97.2 this tick)
+O3 intro 27  p1 x  76350.0 y   4210.0  p2 x  77250.0 y   9835.0  75.95 bh   (the hovering fighter moved -88.0 this tick)
+O3 intro 28  p1 x  76350.0 y   4131.3  p2 x  77250.0 y   9835.0  76.99 bh   (the hovering fighter moved -78.7 this tick)
+O3 intro 29  p1 x  76350.0 y   4061.9  p2 x  77250.0 y   9835.0  77.91 bh   (the hovering fighter moved -69.4 this tick)
+O3 intro 30  p1 x  76350.0 y   4001.7  p2 x  77250.0 y   9835.0  78.70 bh   (the hovering fighter moved -60.2 this tick)
+O3 intro 31  p1 x  76350.0 y   3950.7  p2 x  77250.0 y   9835.0  79.37 bh   (the hovering fighter moved -50.9 this tick)
+O3 intro 32  p1 x  76350.0 y   3909.1  p2 x  77250.0 y   9835.0  79.92 bh   (the hovering fighter moved -41.7 this tick)
+O3 intro 33  p1 x  76350.0 y   3876.7  p2 x  77250.0 y   9835.0  80.35 bh   (the hovering fighter moved -32.4 this tick)
+O3 intro 34  p1 x  76350.0 y   3853.5  p2 x  77250.0 y   9835.0  80.65 bh   (the hovering fighter moved -23.1 this tick)
+O3 intro 35  p1 x  76350.0 y   3839.6  p2 x  77250.0 y   9835.0  80.83 bh   (the hovering fighter moved -13.9 this tick)
+O3 intro 36  p1 x  76350.0 y   3835.0  p2 x  77250.0 y   9835.0  80.89 bh   (the hovering fighter moved -4.6 this tick)
+O3 intro 37  p1 x  76350.0 y   3835.0  p2 x  77250.0 y   9835.0  80.89 bh   (the hovering fighter moved 0.0 this tick)
+O3 intro 38  p1 x  76350.0 y   3835.0  p2 x  77250.0 y   9835.0  80.89 bh   (the hovering fighter moved 0.0 this tick)
+O3 intro 39  p1 x  76350.0 y   3835.0  p2 x  77250.0 y   9835.0  80.89 bh   (the hovering fighter moved 0.0 this tick)
+O3   ...
+O3 intro 297 p1 x  76350.0 y   3835.0  p2 x  77250.0 y   3792.0  12.01 bh
+O3 intro 298 p1 x  76350.0 y   3835.0  p2 x  77250.0 y   3792.0  12.01 bh
+O3 intro 299 p1 x  76350.0 y   3835.0  p2 x  77250.0 y   3792.0  12.01 bh
+O3 intro 300 p1 x  76350.0 y   3835.0  p2 x  77250.0 y   3792.0  12.01 bh
+O3 fight 1   p1 x  76350.0 y   3835.0  p2 x  77250.0 y   3792.0  12.01 bh
+O3 fight 2   p1 x  76350.0 y   3835.0  p2 x  77250.0 y   3792.0  12.01 bh
+O3 fight 3   p1 x  76350.0 y   3835.0  p2 x  77250.0 y   3792.0  12.01 bh
+O3 fight 4   p1 x  76350.0 y   3835.0  p2 x  77250.0 y   3792.0  12.01 bh
+O3 == the highest hover of the 45: medium planet 3 touch 2; p1 arrives in the air at height 6069.0, 1289 over their ground; intro 300 ticks
+O3   tick   1 entrance_fall p1 mode 'drop' y 6069.0
+O3   tick  37 entrance_land p1 mode 'air' y 6069.0
+O3   tick  85 entrance_fall p2 mode 'drop' y 6069.0
+O3   tick 115 entrance_land p2 mode '' y 6023.2
+O3 intro 26  p1 x  76350.0 y   6532.0  p2 x  77250.0 y  12069.0  74.80 bh   (the hovering fighter moved -97.2 this tick)
+O3 intro 27  p1 x  76350.0 y   6444.0  p2 x  77250.0 y  12069.0  75.95 bh   (the hovering fighter moved -88.0 this tick)
+O3 intro 28  p1 x  76350.0 y   6365.3  p2 x  77250.0 y  12069.0  76.99 bh   (the hovering fighter moved -78.7 this tick)
+O3 intro 29  p1 x  76350.0 y   6295.9  p2 x  77250.0 y  12069.0  77.91 bh   (the hovering fighter moved -69.4 this tick)
+O3 intro 30  p1 x  76350.0 y   6235.7  p2 x  77250.0 y  12069.0  78.70 bh   (the hovering fighter moved -60.2 this tick)
+O3 intro 31  p1 x  76350.0 y   6184.8  p2 x  77250.0 y  12069.0  79.37 bh   (the hovering fighter moved -50.9 this tick)
+O3 intro 32  p1 x  76350.0 y   6143.1  p2 x  77250.0 y  12069.0  79.92 bh   (the hovering fighter moved -41.7 this tick)
+O3 intro 33  p1 x  76350.0 y   6110.7  p2 x  77250.0 y  12069.0  80.35 bh   (the hovering fighter moved -32.4 this tick)
+O3 intro 34  p1 x  76350.0 y   6087.5  p2 x  77250.0 y  12069.0  80.65 bh   (the hovering fighter moved -23.1 this tick)
+O3 intro 35  p1 x  76350.0 y   6073.6  p2 x  77250.0 y  12069.0  80.83 bh   (the hovering fighter moved -13.9 this tick)
+O3 intro 36  p1 x  76350.0 y   6069.0  p2 x  77250.0 y  12069.0  80.89 bh   (the hovering fighter moved -4.6 this tick)
+O3 intro 37  p1 x  76350.0 y   6069.0  p2 x  77250.0 y  12069.0  80.89 bh   (the hovering fighter moved 0.0 this tick)
+O3 intro 38  p1 x  76350.0 y   6069.0  p2 x  77250.0 y  12069.0  80.89 bh   (the hovering fighter moved 0.0 this tick)
+O3 intro 39  p1 x  76350.0 y   6069.0  p2 x  77250.0 y  12069.0  80.89 bh   (the hovering fighter moved 0.0 this tick)
+O3   ...
+O3 intro 297 p1 x  76350.0 y   6069.0  p2 x  77250.0 y   6023.2  12.02 bh
+O3 intro 298 p1 x  76350.0 y   6069.0  p2 x  77250.0 y   6023.2  12.02 bh
+O3 intro 299 p1 x  76350.0 y   6069.0  p2 x  77250.0 y   6023.2  12.02 bh
+O3 intro 300 p1 x  76350.0 y   6069.0  p2 x  77250.0 y   6023.2  12.02 bh
+O3 fight 1   p1 x  76350.0 y   6069.0  p2 x  77250.0 y   6023.2  12.02 bh
+O3 fight 2   p1 x  76350.0 y   6069.0  p2 x  77250.0 y   6023.2  12.02 bh
+O3 fight 3   p1 x  76350.0 y   6069.0  p2 x  77250.0 y   6023.2  12.02 bh
+O3 fight 4   p1 x  76350.0 y   6069.0  p2 x  77250.0 y   6023.2  12.02 bh
+O5 45 openings at 1280x720, first fight tick: 0 in a split (sep > 0), 0 fighters outside the picture 
+O5 smallest fighter on screen 81 px tall (big 3/1; Camera's floor MIN_PX 18); tightest margin to an edge 138 px

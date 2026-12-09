@@ -1,0 +1,16 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok   field.json loads with the records on
+  info records off: column RMS 7.33 max 96, 4 exact shore crossings 0 lost, displacement RMS 129 max 224, refined 0 cells, 0 sub-reads, match start 5149 ms
+  info records on:  column RMS 1.94 max 25, 4 exact shore crossings 0 lost, displacement RMS 0 max 0, refined 199 cells, 1194 sub-reads, match start 3716 ms
+  ok   the records do not worsen the column RMS (1.94 against 7.33)
+  ok   the records do not worsen the shoreline (displacement 0 against 129, lost 0 against 0)
+  ok   the ring met 199 creased cells
+  ok   64 edge points of refined cells read from both sides differ by 0.0356 units at most
+  ok   20 sub-nodes of refined cells read back as the exact ground, 0.0000 units at most
+  ok   300 reads give the same ground in either order
+FIELDRECORDS: 0 check(s) failed
+WARNING: 19 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/field_records_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/field_records_check.gd: the verdict line reports no failures

@@ -1,0 +1,46 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    after.json is clean ([])
+  ok    the switch (data/biomes/after.json enabled) is off in the data
+  ok    off: lay() lays nothing, allocates nothing and leaves the state hash as it was
+  ok    on, nothing laid: the same hash
+  ok    on: a match's state is sized at its start (hand-made world), and no job runs
+  ok    on, nothing set: the hash vector ends in two zeros
+  ok    the same fire line laid twice is the same state, and not the state without it
+  ok    glaze: 41 scorched columns of the ice sheet are glazed, none beyond (the plains the groove's flank crosses are plain)
+  ok    glaze: the strip reads "ice" on rock (the plains beside it stay soil) (brake 0.32 where it was 0.36)
+  ok    clearing: 3 trees in the strip are felled and listed as trunks; the trees outside stand
+  ok    clearing: a fighter low in the strip finds no canopy (cover there: <null>)
+  ok    heave: a step of plates, 2 columns each side, marked PLATES (rim 0.0 to 40.8; the rise 1.28 in, 1.27 out, over the wall rule's 0.80)
+  ok    the guard's stand (side +1): a floor level with his feet to column 6, then two columns of plates 150 over it
+  ok    the guard's stand (side -1): a floor level with his feet to column 6, then two columns of plates 150 over it
+  ok    no stand for a fighter flying above the cut, outside the groove or off the row's biome, and the state is untouched
+  ok    fire line: the groove burns at once (83 columns, hazard), the grass beyond has not caught
+  ok    fire line: after 6 spreads the front is 6 columns out (column +6: burning, +9: )
+  ok    fire line: all 107 columns burnt out (ash), none past 12 columns, the window closed
+  ok    fire line: the burn stops at the biome's edge (no column of the next biome burns)
+  ok    ember: the groove glows (hazard; Combat's stripLooks: it reads crust, on rock), 83 columns
+  ok    ember: still glowing at 590 ticks
+  ok    ember: after 600 ticks it reads crust, no hazard, the window closed
+  ok    trees on a path: area fells with the fire cue (today's), burn fells and chars (burn 1), fell fells with no fire, snap fells with a crown debris cue each, none leaves them standing; the far tree stands in all ({ "area": [false, 0.0, 2, 0, true], "burn": [false, 1.0, 2, 0, true], "fell": [false, 0.0, 0, 0, true], "snap": [false, 0.0, 0, 2, true], "none": [true, 0.0, 0, 0, true] })
+  ok    snow dump: 83 columns under the powder curtain
+  ok    snow dump: the groove's depth falls from -68.0 to -40.8 (40% refilled), the curtain is gone
+  ok    flood (wetland): the groove stands at the water table, 6 below the old ground (surface 24.00, table 24.00)
+  ok    flood: the flooded groove reads "water" (Combat's stripLooks)
+  ok    flood (beach): the groove fills to sea level where the floor is below it (surface 0.00)
+  ok    flood (beach): no open water within 30 columns, or a floor above the sea, and nothing floods
+  ok    scree: 83 columns on a slope steeper than 0.25 run rubble (1 windows)
+  ok    scree: 93 columns carry a rubble heap of at least rubbleMin, the run is over
+  ok    scree: contact reads the strip as surface "rubble" (a slide over it tumbles)
+  ok    scree: the run stops where the slope flattens below minSlope (5 columns here), and never past reachCols (5)
+  ok    split: the floe breaks at the path into two plates with a 2-column slot (1 bh), cut below the sea and filled with water
+  ok    split: the floe the defender stands on breaks at his column (662), not at its middle
+  ok    part: the sea parts along the path (65 columns held open, one window)
+  ok    part: at 60 ticks 40 columns of the path stand dry, walled by water
+  ok    part: the sea rushes back (one water_wave cue), the fighter at the surface is pushed 150 along the beam (2 bh is 150), the one in the air is not
+  ok    part: the shore dried and the window closed
+  ok    part: the wave ran up the shore (12 wet columns on the land within 40 columns)
+  ok    a 900-tick match with the switch on and nothing laid is the match with it off: the same hash vector, and two zeros more
+AFTER: 0 check(s) failed
+gate: bash --script res://sim/world/tools/after_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/after_check.gd: the verdict line reports no failures

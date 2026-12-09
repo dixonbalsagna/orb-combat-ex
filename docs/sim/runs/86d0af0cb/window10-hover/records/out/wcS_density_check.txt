@@ -1,0 +1,21 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    density.json loads with no errors
+  ok    a town's gaps are the archetype's times gapMul
+  ok    a town's houses are the archetype's width times widthMul
+  ok    a village builds the back street and never the foreground row
+  ok    the archetype in settlements.json is untouched (apply works on the caller's copy)
+  ok    gen 1: apply() changes nothing (on() is false)
+  ok    a gen 1 planet ring is laid the same with the module on or off (36/632377080)
+  ok    a gen 2 ring stands more structures with it on than off (168 against 88)
+  ok    a gen 2 ring is laid the same twice
+  ok    QA's forty Half rings stand 77.6 structures on average (Game Design: at least 60, aiming for 80)
+  ok    a Whole ring stands at least what a Half ring on the same touch does (284 against 161)
+  ok    WorldDensity.enabled() reads the switch and dataHash() is made once (5c6e43ac6192477b)
+  ok    genFor(setup) is the setup's planetGen, else climate.json's gen, whatever generation a tool has in force (2, 2, 1)
+  ok    WorldPlanet.dataHash(gen) follows the generation given, and 0 the one in force (gen 1 271873588, gen 2 271873588/g2/291)
+DENSITY: 0 check(s) failed
+WARNING: 34 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/density_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/density_check.gd: the verdict line reports no failures

@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    ballistic shots are off on main (shots.json ballistic.enabled false)
+ok    ai.json seekerDodge: windows { "bolt": [7.0, 12.0], "arc": [7.0, 12.0], "charged": [6.0, 14.0] }, hold 15 ticks; dashOut by level [0.3, 0.6, 0.85]
+ok    off (ballistic shots off): the computer never sidesteps (0 steps)
+      bolt from 2400: forced 1, 10 steps (10 inside its windows, [7.0, 12.0] and flying fast [16.0, 22.0]), hit 0, outcomes { "dodge": 10 }; forced 0, 0 steps, hit 10
+      bolt from 1200: forced 1, 10 steps (10 inside its windows, [7.0, 12.0] and flying fast [16.0, 22.0]), hit 0, outcomes { "dodge": 10 }; forced 0, 0 steps, hit 10
+      charged from 2400: forced 1, 10 steps (10 inside its windows, [6.0, 14.0] and flying fast [16.0, 22.0]), hit 0, outcomes { "dodge": 10 }; forced 0, 0 steps, hit 10
+      charged from 1200: forced 1, 10 steps (10 inside its windows, [6.0, 14.0] and flying fast [16.0, 22.0]), hit 0, outcomes { "dodge": 10 }; forced 0, 0 steps, hit 10
+ok    dash-out forced to 1: it steps out of every bolt and charged shot from 2,400 and 1,200, each step starting inside its kind's window, and none hits; forced to 0 it never steps
+      at the data's levels, 40 bolts each from 2,400: it steps out of Easy 8, Medium 26, Hard 32 (dashOut [0.3, 0.6, 0.85])
+ok    at its level's rate: each within 0.2 of its dashOut, more often the higher the level
+      a volley of three bolts: 1 steps, outcomes ["dodge", "dodge", "dodge"]
+ok    a volley of three bolts is one arrival: one sidestep (1)
+SHOT DODGE: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/director/tools/shot_dodge_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/director/tools/shot_dodge_check.gd: the verdict line reports no failures

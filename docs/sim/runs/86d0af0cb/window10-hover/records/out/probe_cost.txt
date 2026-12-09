@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+COST planet 7 touch 3: hover [0, 3835.0015657164]; one openingHover call 82.04 us; records 1282
+COST planet 3 touch 2: hover [0, 6069.01286583793]; one openingHover call 82.95 us; records 1328
+COST planet 7 touch 3 played intro: on 300 ticks 23.2 ms (77.2 us/tick); off 300 ticks 9.7 ms (32.5 us/tick); a fight tick after 987 us
+COST planet 12 touch 2 played intro: on 300 ticks 20.3 ms (67.8 us/tick); off 300 ticks 6.2 ms (20.6 us/tick); a fight tick after 959 us
+COST probe done
+WARNING: 13 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

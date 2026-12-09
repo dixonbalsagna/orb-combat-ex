@@ -1,0 +1,62 @@
+extends SceneTree
+# Scratch probe (Simulation, window 10): what WorldPlanetWorld.openingHover costs, read 3 times a tick per falling fighter by SimIntro's grant.
+# 1. One call, timed over 2000 calls, on the highest hover (planet 7 touch 3 medium) and on a no-hover opening.
+# 2. A played intro start to clock with the rule on, against the same with openingHoverDy 0 (no hover reads), best of 3 each, and a fight tick for scale.
+
+
+func _open(planet: int, touch: int, intro) -> SimState:
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": planet, "touch": touch, "planetGen": 3, "planetSize": "medium", "intro": intro})
+	return S
+
+
+func _calls(planet: int, touch: int) -> void:
+	var S: SimState = _open(planet, touch, "skip")
+	var h: Array = WorldPlanetWorld.openingHover(S)
+	for i in range(20):
+		WorldPlanetWorld.openingHover(S)
+	var t0: int = Time.get_ticks_usec()
+	for i in range(2000):
+		WorldPlanetWorld.openingHover(S)
+	var us: float = float(Time.get_ticks_usec() - t0) / 2000.0
+	print("COST planet %d touch %d: hover %s; one openingHover call %.2f us; records %d" % [planet, touch, str(h), us, S.fieldRecs.size()])
+	SimCore.dispose(S)
+
+
+func _intro(planet: int, touch: int) -> Array:
+	var S: SimState = _open(planet, touch, true)
+	var q := [SimIntent.new(), SimIntent.new()]
+	var n: int = 0
+	var t0: int = Time.get_ticks_usec()
+	while S.intro.left > 0 and n < 3000:
+		SimCore.step(S, q)
+		n += 1
+	var introUs: int = Time.get_ticks_usec() - t0
+	var t1: int = Time.get_ticks_usec()
+	for i in range(120):
+		SimCore.step(S, q)
+	var fightUs: float = float(Time.get_ticks_usec() - t1) / 120.0
+	SimCore.dispose(S)
+	return [n, introUs, fightUs]
+
+
+func _init() -> void:
+	_calls(7, 3)
+	_calls(3, 2)
+	var c: Dictionary = WorldPlanet.cfg()
+	var cap: float = float(c.get("openingHoverDy", 0.0))
+	for q in [[7, 3], [12, 2]]:
+		var best: Dictionary = {"on": 1 << 40, "off": 1 << 40}
+		var ticks: Dictionary = {}
+		var fight: Dictionary = {}
+		for rep in range(3):
+			for mode in ["off", "on"]:
+				c["openingHoverDy"] = cap if mode == "on" else 0.0
+				var r: Array = _intro(q[0], q[1])
+				best[mode] = mini(best[mode], r[1])
+				ticks[mode] = r[0]
+				fight[mode] = r[2]
+		c["openingHoverDy"] = cap
+		print("COST planet %d touch %d played intro: on %d ticks %.1f ms (%.1f us/tick); off %d ticks %.1f ms (%.1f us/tick); a fight tick after %.0f us" % [q[0], q[1], ticks.on, best.on / 1000.0, float(best.on) / float(ticks.on), ticks.off, best.off / 1000.0, float(best.off) / float(ticks.off), fight.on])
+	print("COST probe done")
+	quit()

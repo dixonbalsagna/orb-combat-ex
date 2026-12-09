@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+pair bake: 300 ms, 809 poses
+seed 4 (spaced profile, 5400 ticks): cues with a pose: tell 12, overextend 7, guard_set 1, turn_read 5, catch 5, reset 1, glance 1, brace 1
+    cues left to their owners: exposed 7, swing_place 13, recover 13, pull_up 1, scan 1, whiff_recover 5, bind 7
+seed 4: gameplay hash with poses b22e66044e760864, without b22e66044e760864
+seed 12345 (spaced profile, 5400 ticks): cues with a pose: catch 9, tell 5, turn_read 3, overextend 2, glance 3, brace 3, guard_set 6, reset 1
+    cues left to their owners: swing_place 11, whiff_recover 3, exposed 2, recover 6, parry 1, bind 3, beam_struggle 1, beam_pulse 15, beam_surge 19, beam_end 1
+seed 12345: gameplay hash with poses 4b14b5c3e2575de2, without 4b14b5c3e2575de2
+Cue check  37 checks
+
+cue check passed
+ERROR: 133 RID allocations of type 'N13RendererDummy11MeshStorage14DummyMultiMeshE' were leaked at exit.
+ERROR: 38 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+WARNING: 7483 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 18 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

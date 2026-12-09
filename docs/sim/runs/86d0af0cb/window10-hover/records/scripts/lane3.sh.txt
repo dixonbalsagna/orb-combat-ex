@@ -1,0 +1,15 @@
+#!/bin/sh
+# lane3.sh (window 10): B = main + shallow-band alone (attribution): import, the golden, its moves. Then X = a second export of S: import; the hover cost probe; S's target in place; World's 113 checks as CI runs them. Below normal.
+. "<scratchpad>/w10/lib.sh"
+below; intree B
+imp B
+cp sim/core/test/golden.json "$O/golden_main_B.json"
+gold golden_B gold_B
+python -I "$SP/kick/golden_moves.py" "$O/golden_main_B.json" "$O/golden_B.json" > "$O/moves_B_vs_main.txt" 2>&1
+python -I "$SP/w9b/stampfx.py" "$O/golden_main_B.json" "$O/golden_B.json" > "$O/viewcam_B_vs_main.txt" 2>&1
+intree X
+imp X
+d="$DD/probe_cost"; s=$(date +%s); ORB_RUN_DATA="$d" timeout 900 bash tools/godot-run.sh --headless --path . --script res://hover_cost_probe.gd > "$O/probe_cost.txt" 2>&1 < /dev/null; echo "probe_cost: exit $? in $(( $(date +%s) - s )) s"
+target S
+wcl "$W/wc_all.txt" wcS
+echo "lane 3 done"

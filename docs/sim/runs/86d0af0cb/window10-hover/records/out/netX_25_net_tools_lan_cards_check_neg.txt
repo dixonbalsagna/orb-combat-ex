@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Orb Combat EX LAN cards check   Godot 4.7.2-stable (official)   negative control
+  FAIL  host: Host and I understand build the match and hand the game's ticks to the link; the waiting card shows this PC's code from the stream (true false true; card waiting, words true; [])
+  FAIL  join: the host's game listed by its code, calling it, building the host's world, then the warning page, held there (and the host's card says its friend is here) until the press (false false false false false; [])
+  FAIL  join: the press, getting ready, then the match on both PCs, menus gone, each PC's own fighter tagged YOU, and the two agree (false false false false false; host [])
+  FAIL  failure port: the card with Legal's line ([])
+PASS  negative control: with the states held back the host's code, the list and the failure card were missed (1, 2 and 1 rows failed)
+WARNING: 1671 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 13 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+gate: bash -- --negative-control: no SCRIPT ERROR lines

@@ -1,0 +1,16 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+pair bake: 289 ms, 809 poses
+seed 12345: gameplay hash on 3b5291265315a675, off 3b5291265315a675
+seed 4: gameplay hash on 374b5691a60aaee3, off 374b5691a60aaee3
+flashes started in play (from events): { "hurt": 40 }
+Flash check  224 checks over 16 flashes
+
+flash check passed
+ERROR: 133 RID allocations of type 'N13RendererDummy11MeshStorage14DummyMultiMeshE' were leaked at exit.
+ERROR: 38 RID allocations of type 'N13RendererDummy9DummyMeshE' were leaked at exit.
+ERROR: 6 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' were leaked at exit.
+WARNING: 7473 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 18 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

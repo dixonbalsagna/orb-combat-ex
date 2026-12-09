@@ -1,0 +1,6 @@
+#!/bin/sh
+# lane4.sh (window 10): X = the landing tree (main + hover + shallow-band), its target in place: Netcode's CI lines with no socket (desync, rollback, delay, lan, lan_cards; no enet, addr or discovery), as CI runs them. Below normal.
+. "<scratchpad>/w10/lib.sh"
+below; intree X
+cil "$W/ci_net.txt" netX
+echo "lane 4 done"

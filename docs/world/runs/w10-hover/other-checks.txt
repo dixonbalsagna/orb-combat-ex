@@ -1,0 +1,39 @@
+# Rendering's set, hover tree
+after rc=0 errors=0 | after check passed
+cue rc=0 errors=0 | cue check passed
+depth rc=0 errors=0 | depth check passed
+flash rc=0 errors=0 | flash check passed
+flash_reg rc=0 errors=0 | flash register check passed
+flight rc=0 errors=0 | flight check passed
+ground rc=0 errors=0 | ground check passed
+hud_words rc=0 errors=0 | hud words check passed
+lane rc=0 errors=0 | lane check passed
+open rc=0 errors=0 | open check passed
+pane rc=0 errors=0 | pane check passed
+patch rc=0 errors=0 | patch check passed
+shape rc=0 errors=0 | shape check passed
+sky rc=0 errors=0 | sky check passed
+stage rc=0 errors=0 | stage check passed
+feet rc=0 errors=0 | feet check passed
+feet_small rc=0 errors=0 | feet check passed
+feet_big rc=0 errors=0 | feet check passed
+horde_draw rc=0 errors=0 | HORDE DRAW: 69566 check(s), 0 failed
+cover_water rc=0 errors=0 | cover water check passed
+lake_water rc=0 errors=0 | lake water check passed
+water_tile rc=1 errors=0 | water tile check FAILED
+done
+
+water_tile on plain main fails the same two lines:
+FAIL dry: 170 places, the feet are 9.3 from the drawn ground at worst (2 over 6)
+FAIL wade: 13 places where the tiles draw water over what the sim calls dry ground, the feet under the surface by 36.9 at most (wade.below 75; 1 out of range)
+water tile check FAILED
+
+# Other checks that read the entrance or the opening
+anim rc=0 errors=0 | anim check passed
+effects rc=0 errors=0 | effects check passed
+reads rc=0 errors=0 | reads_check: 16 of 16 passed
+horde_build rc=0 errors=0 | HORDE BUILD: 0 check(s) failed
+hub rc=0 errors=0 | hub_test: 62 checks, 0 failed
+touch_glue rc=0 errors=0 | touch_glue_test: 16 checks, 0 failed
+split_sweep rc=0 errors=0 | split sweep passed
+done

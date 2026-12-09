@@ -1,0 +1,7 @@
+golden, hover alone:             6e00c45319d32c95265146436b750f4355a889b96f741b19c082b57c49d6198c  (check passes with the sim grant's parity lines)
+golden, hover with shallow-band: ad8cf006c21b0573608e8da25e6afe4ebbb32a7994b8c583f243d69323b4554c  (check passes)
+main's golden:                   0db715f4
+
+Without the parity lines the golden check fails two asserts that count two entrance craters on the default match.
+determinism lint: ok
+At openingHoverDy 80 both goldens are the same as above and the golden check passes; world checks, Rendering's set, the town cells and the other checks were run at 40, where the default opening (781 up) is identical.

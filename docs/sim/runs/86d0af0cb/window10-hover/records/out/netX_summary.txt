@@ -1,0 +1,42 @@
+netX_1_net_tools_rollback_check: exit 0 in 202 s; FAIL 0; real script errors 0; PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s)
+netX_2_net_tools_rollback_check_neg: exit 0 in 71 s; FAIL 0; real script errors 0; PASS  negative control: 4 break(s) caught, 0 missed
+netX_3_net_tools_rollback_check: exit 0 in 144 s; FAIL 0; real script errors 0; PASS  2 sessions, 1200 confirmed-tick hash comparisons, 0 failure(s)
+netX_4_net_tools_rollback_check: exit 0 in 115 s; FAIL 0; real script errors 0; PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s)
+netX_5_net_tools_rollback_check_neg: exit 0 in 46 s; FAIL 0; real script errors 0; PASS  negative control: 4 break(s) caught, 0 missed
+netX_6_net_tools_rollback_check: exit 0 in 88 s; FAIL 0; real script errors 0; PASS  2 sessions, 1200 confirmed-tick hash comparisons, 0 failure(s)
+netX_7_net_tools_desync_check: exit 0 in 171 s; FAIL 0; real script errors 0; PASS  18 runs, 18 checkpoints matched, 0 failure(s)
+netX_8_net_tools_desync_check_neg: exit 0 in 73 s; FAIL 0; real script errors 0; PASS  negative control: 10 break(s) caught, 0 missed
+netX_9_net_tools_desync_check: exit 0 in 144 s; FAIL 0; real script errors 0; PASS  AI timers: 0 failure(s)
+netX_10_net_tools_desync_check_neg: exit 0 in 84 s; FAIL 0; real script errors 0; PASS  AI timers negative control: 10 break(s) caught, 0 missed
+netX_11_net_tools_delay_check: exit 0 in 9 s; FAIL 0; real script errors 0; PASS  0 failure(s)
+netX_12_net_tools_delay_check_neg: exit 0 in 10 s; FAIL 0; real script errors 0; PASS  negative control: 2 of 2 broken choosers caught
+netX_13_net_tools_rollback_check: exit 0 in 85 s; FAIL 0; real script errors 0; PASS  3 AI sessions, 0 reached a KO, 1 also matched the AI's own straight run, 3600 confirmed-tick digest and 60 SimHash compariso
+netX_14_net_tools_rollback_check_neg: exit 0 in 150 s; FAIL 0; real script errors 0; PASS  AI negative control: 7 break(s) caught, 0 missed
+netX_15_net_tools_rollback_check: exit 0 in 200 s; FAIL 0; real script errors 0; PASS  6 sessions, 3600 confirmed-tick hash comparisons, 0 failure(s)
+netX_16_net_tools_rollback_check_neg: exit 0 in 280 s; FAIL 0; real script errors 0; PASS  takeover negative control: 4 break(s) caught, 0 missed, 2 not applicable
+netX_17_net_tools_rollback_check: exit 0 in 128 s; FAIL 0; real script errors 0; PASS  3 sessions, 900 confirmed-tick digest and 900 SimHash comparisons, 0 failure(s)
+netX_18_net_tools_rollback_check_neg: exit 0 in 128 s; FAIL 0; real script errors 0; PASS  takeover negative control: 3 break(s) caught, 0 missed, 0 not applicable
+netX_19_net_tools_rollback_check: exit 0 in 81 s; FAIL 0; real script errors 0; PASS  3 sessions, 3600 confirmed-tick hash comparisons, 0 failure(s)
+netX_20_net_tools_rollback_check: exit 0 in 270 s; FAIL 0; real script errors 0; PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
+netX_21_net_tools_rollback_check_neg: exit 0 in 340 s; FAIL 0; real script errors 0; PASS  negative control: 4 break(s) caught, 0 missed
+netX_22_net_tools_desync_check: exit 0 in 392 s; FAIL 0; real script errors 0; PASS  36 runs, 36 checkpoints matched, 0 failure(s)
+netX_23_net_tools_desync_check_neg: exit 0 in 163 s; FAIL 0; real script errors 0; PASS  negative control: 19 break(s) caught, 0 missed
+netX_24_net_tools_lan_cards_check: exit 0 in 21 s; FAIL 0; real script errors 0; LAN CARDS: 0 check(s) failed
+netX_25_net_tools_lan_cards_check_neg: exit 0 in 13 s; FAIL 0; real script errors 0; PASS  negative control: with the states held back the host's code, the list and the failure card were missed (1, 2 and 1 rows fail
+netX_26_net_tools_rollback_check: exit 0 in 110 s; FAIL 0; real script errors 0; PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s)
+netX_27_net_tools_rollback_check: exit 0 in 78 s; FAIL 0; real script errors 0; PASS  3 AI sessions, 0 reached a KO, 1 also matched the AI's own straight run, 3600 confirmed-tick digest and 60 SimHash compariso
+netX_28_net_tools_rollback_check_neg: exit 0 in 141 s; FAIL 0; real script errors 0; PASS  AI negative control: 7 break(s) caught, 0 missed
+netX_29_net_tools_rollback_check: exit 0 in 112 s; FAIL 0; real script errors 0; PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s)
+netX_30_net_tools_rollback_check_neg: exit 0 in 50 s; FAIL 0; real script errors 0; PASS  negative control: 4 break(s) caught, 0 missed
+netX_31_net_tools_rollback_check: exit 0 in 48 s; FAIL 0; real script errors 0; PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s)
+netX_32_net_tools_rollback_check_neg: exit 0 in 24 s; FAIL 0; real script errors 0; PASS  negative control: 4 break(s) caught, 0 missed
+netX_33_net_tools_lan_check: exit 0 in 533 s; FAIL 0; real script errors 0; LAN: 0 check(s) failed
+netX_34_net_tools_lan_check_neg: exit 0 in 230 s; FAIL 0; real script errors 0; LAN: 0 check(s) failed
+netX_35_net_tools_rollback_check_neg: exit 0 in 48 s; FAIL 0; real script errors 0; PASS  negative control: 4 break(s) caught, 0 missed
+netX_36_net_tools_rollback_check: exit 0 in 109 s; FAIL 0; real script errors 0; PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s)
+netX_37_net_tools_rollback_check_neg: exit 0 in 51 s; FAIL 0; real script errors 0; PASS  negative control: 4 break(s) caught, 0 missed
+netX_38_net_tools_desync_check: exit 0 in 557 s; FAIL 0; real script errors 0; PASS  5 runs, 11 checkpoints matched, 0 failure(s)
+netX_39_net_tools_desync_check_neg: exit 0 in 261 s; FAIL 0; real script errors 0; PASS  negative control: 2 break(s) caught, 0 missed
+netX_40_net_tools_desync_check: exit 0 in 570 s; FAIL 0; real script errors 0; PASS  5 runs, 11 checkpoints matched, 0 failure(s)
+netX_41_net_tools_desync_check: exit 0 in 558 s; FAIL 0; real script errors 0; PASS  36 runs, 36 checkpoints matched, 0 failure(s)
+netX_42_net_tools_desync_check_neg: exit 0 in 259 s; FAIL 0; real script errors 0; PASS  negative control: 19 break(s) caught, 0 missed

@@ -1,0 +1,6 @@
+#!/bin/sh
+# pin2.sh (window 10): frame_check unpinned on B (main + shallow-band, no hover): does _bothWays pass without the hovering start? Below normal.
+. "<scratchpad>/w10/lib.sh"
+below; intree B
+ci B_frame 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/frame_check.gd'
+echo "pin2 done"

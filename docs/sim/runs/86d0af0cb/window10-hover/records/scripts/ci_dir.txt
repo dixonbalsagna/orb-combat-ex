@@ -1,0 +1,23 @@
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/sigafter_probe.gd -- --ci
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/carryon_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/blur_loop_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/chase_tap_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/press_decides_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/match_end_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/stray_beam_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/aim_throw_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/launch_cone_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/flee_brink_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/swing_landmark_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/neutral_aim_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/shot_dodge_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/wave1_levers_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/snap_rules_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_lone_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/hold_answer_check.gd
+node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/bark_reads_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/beam_trial_check.gd -- --ci
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/grab_charge_check.gd -- --ci
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/floorlift_check.gd
+node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/plane_check.gd

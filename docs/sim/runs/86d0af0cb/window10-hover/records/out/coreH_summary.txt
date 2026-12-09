@@ -1,0 +1,39 @@
+coreH_1_sim_core_tools_load_split: exit 0 in 12 s; FAIL 0; real script errors 0; ok: the director is a load of its own, SimDir's calls are all in their scripts, and the core and the world call it by name
+coreH_2_sim_core_tools_load_split_neg: exit 0 in 10 s; FAIL 3; real script errors 0; PASS  negative control: 3 of 3 breaks caught
+coreH_3_sim_core_tools_places_check: exit 0 in 43 s; FAIL 0; real script errors 0; PLACES: 0 check(s) failed
+coreH_4_sim_core_tools_two_states_check: exit 0 in 304 s; FAIL 0; real script errors 0; PASS  0 failure(s)
+coreH_5_sim_core_tools_two_states_check_neg: exit 0 in 490 s; FAIL 0; real script errors 0; PASS  negative control: 3 of 3 breaks caught
+coreH_6_sim_core_tools_kick_check: exit 0 in 101 s; FAIL 0; real script errors 0; KICK: 0 check(s) failed
+coreH_7_sim_core_tools_well_check: exit 0 in 216 s; FAIL 0; real script errors 0; WELL: 0 check(s) failed
+coreH_8_sim_core_tools_brink_act_check: exit 0 in 70 s; FAIL 0; real script errors 0; BRINK ACT: 0 check(s) failed
+coreH_9_sim_core_tools_replay_xproc_check: exit 0 in 124 s; FAIL 0; real script errors 0; PASS  6 replays from 2 recording processes, each played in a fresh process: Hard d3ace35aeb969b94, Easy c83d3dcbe74fcaa7, Medium b
+coreH_10_sim_core_tools_replay_xproc_check_neg: exit 0 in 149 s; FAIL 0; real script errors 0; PASS negative control: 4 of 4 breaks caught (138.6 s)
+coreH_11_sim_core_tools_fork_check: exit 0 in 119 s; FAIL 0; real script errors 0; FORK: 0 check(s) failed
+coreH_12_sim_core_tools_fork_check_neg: exit 0 in 119 s; FAIL 0; real script errors 0; negative control: 3 of 3 planets caught
+coreH_13_sim_core_tools_memo_check: exit 0 in 80 s; FAIL 0; real script errors 0; MEMO: 0 check(s) failed
+coreH_14_sim_core_tools_memo_check_neg: exit 0 in 19 s; FAIL 0; real script errors 0; MEMO negative control: 0 check(s) failed
+coreH_15_sim_core_tools_power_check: exit 0 in 296 s; FAIL 0; real script errors 0; POWER: 0 check(s) failed
+coreH_16_sim_core_tools_power_check_neg: exit 0 in 129 s; FAIL 25; real script errors 0; POWER negative control: 0 check(s) failed
+coreH_17_sim_core_tools_rec_check: exit 0 in 80 s; FAIL 0; real script errors 0; REC: 0 check(s) failed
+coreH_18_sim_core_tools_rec_check_neg: exit 0 in 15 s; FAIL 0; real script errors 0; REC negative control: 0 check(s) failed
+coreH_19_sim_core_tools_cross_check: exit 0 in 186 s; FAIL 0; real script errors 0; CROSS: 0 check(s) failed
+coreH_20_sim_core_tools_cross_check_neg: exit 0 in 10 s; FAIL 8; real script errors 0; CROSS negative control: 0 check(s) failed
+coreH_21_sim_core_tools_field_static_check: exit 0 in 263 s; FAIL 0; real script errors 0; FIELDSTATIC: 0 check(s) failed
+coreH_22_sim_core_tools_field_static_check_neg: exit 0 in 69 s; FAIL 0; real script errors 0; FIELDSTATIC negative control: 0 check(s) failed
+coreH_23_sim_core_tools_field_static_check_neg: exit 0 in 27 s; FAIL 0; real script errors 0; FIELDSTATIC negative control (ceiling): 0 check(s) failed
+coreH_24_sim_core_tools_launch_tier_check: exit 0 in 32 s; FAIL 0; real script errors 0; LAUNCH TIER: 0 check(s) failed
+coreH_25_sim_core_tools_launch_tier_check_neg: exit 0 in 23 s; FAIL 0; real script errors 0; LAUNCH TIER: 0 check(s) failed
+coreH_26_sim_core_tools_flee_check: exit 0 in 166 s; FAIL 0; real script errors 0; FLEE: 0 check(s) failed
+coreH_27_sim_core_tools_box_turn_check: exit 0 in 29 s; FAIL 0; real script errors 0; BOX TURN: 0 check(s) failed
+coreH_28_sim_core_tools_box_turn_check_neg: exit 0 in 17 s; FAIL 5; real script errors 0; BOX TURN negative control: 5 check(s) failed (it must fail the corner rows)
+coreH_29_sim_core_tools_beam_segments_check: exit 0 in 58 s; FAIL 0; real script errors 0; BEAM SEGMENTS: 0 check(s) failed
+coreH_30_sim_core_tools_horde_build_check: exit 0 in 32 s; FAIL 0; real script errors 0; HORDE BUILD: 0 check(s) failed
+coreH_31_sim_core_tools_horde_build_check_neg: exit 0 in 16 s; FAIL 0; real script errors 0; HORDE BUILD: 0 check(s) failed
+coreH_32_sim_core_tools_horde_gates: exit 0 in 19 s; FAIL 0; real script errors 0; HORDE JUMP: 0 check(s) failed
+coreH_33_sim_core_tools_horde_gates_neg: exit 0 in 18 s; FAIL 0; real script errors 0; HORDE JUMP: 0 check(s) failed
+coreH_34_sim_core_tools_frame_check: exit 1 in 112 s; FAIL 6; real script errors 0; FAILED
+coreH_35_sim_core_tools_frame_check_neg: exit 0 in 19 s; FAIL 0; real script errors 0; PASS
+coreH_36_sim_core_tools_cross_end_check: exit 0 in 275 s; FAIL 0; real script errors 0; CROSSEND: 0 check(s) failed
+coreH_37_sim_core_tools_cross_end_check_neg: exit 0 in 10 s; FAIL 4; real script errors 0; CROSSEND negative control: 0 check(s) failed
+coreH_38_sim_core_tools_size_host_check: exit 0 in 82 s; FAIL 0; real script errors 0; SIZE HOST: 0 check(s) failed
+coreH_39_sim_core_tools_ballistic_check: exit 0 in 294 s; FAIL 0; real script errors 0; BALLISTIC: 0 check(s) failed

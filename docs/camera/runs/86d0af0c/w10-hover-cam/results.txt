@@ -1,0 +1,180 @@
+# w10-hover-cam: Camera's records for window 10's hovering start (World's w10-opening-middle), 2026-12-08
+# Trees: w10h = main 86d0af0cb + World's three patches (w10-hover 1598a335, sim grant e1710663, tools grant 4f08c001); w10c = w10h + w10-hover-cam.patch; m10 = main.
+# All Godot runs headless through tools/godot-run.sh with a fresh ORB_RUN_DATA each (dropped after), below-normal priority, at most 3 Godot jobs.
+
+== 1. Camera suite + split_sweep + Rendering's gates on w10c (final patch)
+== suite
+chase_rush_check       exit 0 chase_rush_check: 254 checks passed 
+cross_ko_check         exit 0 cross_ko_check: 21 checks passed 
+cut_register_check     exit 0 cut_register_check: 73 checks passed 
+flight_shots_check     exit 0 flight_shots_check: 665 checks passed 
+launch_shots_check     exit 0 launch_shots_check: 1271 checks passed 
+own_pane_check         exit 0 own_pane_check: 12 checks passed 
+peak_retry_check       exit 0 peak_retry_check: 1 check passed 
+peak_shot_check        exit 0 peak_shot_check: 24 checks passed 
+reduced_pan_cap_check  exit 0 reduced_pan_cap_check: 141 checks passed 
+reset_frame_check      exit 0 reset_frame_check: 8 checks passed 
+split_share_check      exit 0 split_share_check: 26 checks passed 
+split_vision_check     exit 0 split_vision_check: 13 checks passed 
+struggle_far_check     exit 0 struggle_far_check: 11 checks passed 
+struggle_view_check    exit 0 struggle_view_check: 17 checks passed 
+swing_fight_check      exit 0 swing_fight_check: 10 checks passed 
+swing_places_check     exit 0 swing_places_check: 33 checks passed 
+swing_read_check       exit 0 swing_read_check: 14420 checks passed 
+swing_real_check       exit 0 swing_real_check: 48 checks passed 
+swing_shot_check       exit 0 swing_shot_check: 164 checks passed 
+split_sweep            exit 0 split sweep passed 
+== gates
+26 of 26 gates exit 0
+kp-done
+-- gates
+seam_sweep exit 0
+ground_check exit 0
+feet_check exit 0
+flight_check exit 0
+determinism exit 0
+feet_check_small exit 0
+determinism_intro exit 0
+flash_check exit 0
+pane_check exit 0
+lane_check exit 0
+cue_check exit 0
+drawn_check exit 0
+patch_check exit 0
+feet_check_big exit 0
+ground_link_check exit 0
+shape_check exit 0
+depth_check exit 0
+sky_check exit 0
+hud_words_check exit 0
+open_check exit 0
+stage_check exit 0
+after_check exit 0
+dev_keys_check exit 0
+flash_reg_check exit 0
+horde_draw_check exit 0
+validate exit 0
+
+== 2. The first proof on w10c, before the swing_shot pin and the top-edge guard
+== suite
+chase_rush_check       exit 0 chase_rush_check: 254 checks passed 
+cross_ko_check         exit 0 cross_ko_check: 21 checks passed 
+cut_register_check     exit 0 cut_register_check: 73 checks passed 
+flight_shots_check     exit 0 flight_shots_check: 665 checks passed 
+launch_shots_check     exit 0 launch_shots_check: 1271 checks passed 
+own_pane_check         exit 0 own_pane_check: 12 checks passed 
+peak_retry_check       exit 0 peak_retry_check: 1 check passed 
+peak_shot_check        exit 0 peak_shot_check: 24 checks passed 
+reduced_pan_cap_check  exit 0 reduced_pan_cap_check: 141 checks passed 
+reset_frame_check      exit 0 reset_frame_check: 8 checks passed 
+split_share_check      exit 0 split_share_check: 26 checks passed 
+split_vision_check     exit 0 split_vision_check: 13 checks passed 
+struggle_far_check     exit 0 struggle_far_check: 11 checks passed 
+struggle_view_check    exit 0 struggle_view_check: 17 checks passed 
+swing_fight_check      exit 0 swing_fight_check: 10 checks passed 
+swing_places_check     exit 0 swing_places_check: 33 checks passed 
+swing_read_check       exit 0 swing_read_check: 14420 checks passed 
+swing_real_check       exit 0 swing_real_check: 48 checks passed 
+swing_shot_check       exit 1 FAIL the hit-stop didn't take the cut FAIL the limit wasn't noticed, 900 units from the pivot, limit 1.3 swing_shot_check: 2 of 164 checks FAILED 
+split_sweep            exit 1 FAIL  intro resize latecomer first 1 gap 100: the shot's subject was off the screen for 1 ticks after a resize FAIL  intro resize long_look first 1 gap 48: the shot's subject was off the screen for 1 ticks after a resize split sweep FAILED (2) 
+== gates
+26 of 26 gates exit 0
+kp-done
+
+== 3. Baseline of the two failing checks
+m10 swing_shot_check exit 0 swing_shot_check: 164 checks passed 
+w10h swing_shot_check exit 1 FAIL the limit wasn't noticed, 900 units from the pivot, limit 1.3 FAIL the hit-stop didn't take the cut swing_shot_check: 2 of 164 checks FAILED 
+w10h split_sweep exit 0 split sweep passed 
+m10 split_sweep exit 0 split sweep passed 
+bl-done
+
+== 4. split_sweep 'intro resize latecomer first 1' traced (rz_probe): first proof's fix tree, then final. Ticks 134-140; pt = the falling subject's chest on screen
+-- before the guard
+t136 ev entrance_fall slot 0.0 mode drop
+t136 sz 1280x720 since 122 kind intro phase fall slot 0 pt 640,-57 fy 9442 vly -21300 defer 0  OFF
+t137 sz 1280x720 since 123 kind intro phase fall slot 0 pt 640,36 fy 9062 vly -22800 defer 0
+t138 sz 1280x720 since 124 kind intro phase fall slot 0 pt 640,90 fy 8695 vly -22000 defer 0
+t139 sz 1280x720 since 125 kind intro phase fall slot 0 pt 640,127 fy 8342 vly -21200 defer 0
+t140 sz 768x432 since 0 kind intro phase fall slot 0 pt 384,164 fy 8002 vly 0 defer 0
+-- final
+t136 ev entrance_fall slot 0.0 mode drop
+t136 sz 1280x720 since 122 kind intro phase fall slot 0 pt 640,36 fy 9442 vly -21300 defer 0
+t137 sz 1280x720 since 123 kind intro phase fall slot 0 pt 640,36 fy 9062 vly -22800 defer 0
+t138 sz 1280x720 since 124 kind intro phase fall slot 0 pt 640,90 fy 8695 vly -22000 defer 0
+t139 sz 1280x720 since 125 kind intro phase fall slot 0 pt 640,127 fy 8342 vly -21200 defer 0
+t140 sz 768x432 since 0 kind intro phase fall slot 0 pt 384,164 fy 8002 vly 0 defer 0
+
+== 5. O5 and size probes on w10c (w10_probe --o5, --size)
+O5 intro true  45 openings (26 hover): intro ticks split 0; fight tick 1: split 0, bodies outside 0, smallest 81 px (big 17/2 p1), tightest margin 136 px (big 3/1 p2)
+O5 intro true  ticks 1-120: split ticks 0, body-ticks outside 0, smallest 52 px (big 17/2 p1 t77), tightest margin 120 px (big 3/2 p1 t29)
+O5 intro false 45 openings (26 hover): intro ticks split 0; fight tick 1: split 0, bodies outside 0, smallest 71 px (medium 7/1 p2), tightest margin 146 px (big 3/1 p2)
+O5 intro false ticks 1-120: split ticks 0, body-ticks outside 0, smallest 71 px (medium 7/1 p2 t1), tightest margin 146 px (big 3/1 p2 t1)
+probe done
+SIZE sweep opening (seed 3, cpu)    tick 0 0.099 (71 px); smallest over 0-180 0.090 at tick 137; t0 merged 0.099, t1 merged 0.099, t2 merged 0.100, t30 merged 0.109, t60 merged 0.111, t90 merged 0.110, t120 merged 0.095, t150 merged 0.095, t180 merged 0.117
+SIZE sweep opening (seed 3, cpu)    ground under: p1 3793 p2 3803, y p1 3840 p2 3840, hover []
+SIZE sweep opening (seed 3, idle)   tick 0 0.099 (71 px); smallest over 0-180 0.099 at tick 0; t0 merged 0.099, t1 merged 0.099, t2 merged 0.099, t30 merged 0.099, t60 merged 0.099, t90 merged 0.099, t120 merged 0.099, t150 merged 0.099, t180 merged 0.099
+SIZE sweep opening (seed 3, idle)   ground under: p1 3054 p2 3792, y p1 3835 p2 3792, hover [0, 3835.0015657164]
+SIZE default match 7/3 medium, no intro tick 0 0.099 (71 px); smallest over 0-180 0.099 at tick 0; t0 merged 0.099, t1 merged 0.099, t2 merged 0.099, t30 merged 0.099, t60 merged 0.099, t90 merged 0.099, t120 merged 0.099, t150 merged 0.099, t180 merged 0.099
+SIZE default match 7/3 medium, no intro ground under: p1 3054 p2 3792, y p1 3835 p2 3792, hover [0, 3835.0015657164]
+SIZE highest hover 3/2 medium, no intro tick 0 0.099 (71 px); smallest over 0-180 0.099 at tick 0; t0 merged 0.099, t1 merged 0.099, t2 merged 0.099, t30 merged 0.099, t60 merged 0.099, t90 merged 0.099, t120 merged 0.099, t150 merged 0.099, t180 merged 0.099
+SIZE highest hover 3/2 medium, no intro ground under: p1 4780 p2 6023, y p1 6069 p2 6023, hover [0, 6069.01286583793]
+probe done
+
+== 6. Air arrival, analysed (w10_probe --arrive, an.py), w10c
+-- 3 [--arrive=7,3,medium]
+p1 falls at 69, arrives at 99; cuts in fall..land+40 [69, 129]; max chest step (47.7, 71) px; max speed change (17.400000000000006, 74) px/tick; max zoom step 3.92% ; from arrival: pitch 0.0, shake max 0.08 px, chest at arrival 274.0, at +40 485.5
+-- 4 [--arrive=3,2,medium]
+p1 falls at 69, arrives at 99; cuts in fall..land+40 [69, 129]; max chest step (47.7, 71) px; max speed change (17.400000000000006, 74) px/tick; max zoom step 3.92% ; from arrival: pitch 0.0, shake max 0.08 px, chest at arrival 274.0, at +40 484.2
+-- 5 [--arrive=7,3,medium --classic]
+p1 falls at 1, arrives at 37; cuts in fall..land+40 [1]; max chest step (26.799999999999997, 3) px; max speed change (10.299999999999997, 4) px/tick; max zoom step 0.67% ; from arrival: pitch 0.0, shake max 0.00 px, chest at arrival 274.0, at +40 446.4
+-- 6 [--arrive=7,3,medium --reduced]
+p1 falls at 69, arrives at 99; cuts in fall..land+40 [69, 129]; max chest step None px; max speed change None px/tick; max zoom step 0.00% ; from arrival: pitch 0.0, shake max 0.00 px, chest at arrival 451.1, at +40 451.1
+-- 7 [--arrive=7,3,medium --resetat=60]
+p1 falls at 69, arrives at 99; cuts in fall..land+40 [69, 129]; max chest step (42.599999999999994, 71) px; max speed change (13.900000000000006, 74) px/tick; max zoom step 3.92% ; from arrival: pitch 0.0, shake max 0.37 px, chest at arrival 274.0, at +40 485.5
+-- 8 [--arrive=7,3,medium --resetat=105]
+p1 falls at 69, arrives at 99; cuts in fall..land+40 [69, 105, 129]; max chest step (47.7, 71) px; max speed change (17.400000000000006, 74) px/tick; max zoom step 3.92% ; from arrival: pitch 0.0, shake max 0.08 px, chest at arrival 274.0, at +40 485.5
+-- 9 [--arrive=7,3,medium --resetat=200]
+p1 falls at 69, arrives at 99; cuts in fall..land+40 [69, 129]; max chest step (47.7, 71) px; max speed change (17.400000000000006, 74) px/tick; max zoom step 3.92% ; from arrival: pitch 0.0, shake max 0.08 px, chest at arrival 274.0, at +40 485.5
+-- 10 [--arrive=7,3,medium --classic --resetat=60]
+p1 falls at 1, arrives at 37; cuts in fall..land+40 [1, 60]; max chest step (26.799999999999997, 3) px; max speed change (10.299999999999997, 4) px/tick; max zoom step 0.67% ; from arrival: pitch 0.0, shake max 0.00 px, chest at arrival 274.0, at +40 446.4
+-- the same on World's tree w10h (before):
+h_2.log: p1 falls at 69, arrives at 99; cuts in fall..land+40 [69, 99, 129]; max chest step (45.10000000000002, 71) px; max speed change (46.10000000000002, 72) px/tick; max zoom step 4.09% ; from arrival: pitch -6.0, shake max 9.37 px, chest at arrival 529.1, at +40 485.5
+h_3.log: p1 falls at 69, arrives at 99; cuts in fall..land+40 [69, 99, 129]; max chest step (51.39999999999998, 71) px; max speed change (52.39999999999998, 72) px/tick; max zoom step 4.09% ; from arrival: pitch -6.0, shake max 9.37 px, chest at arrival 529.1, at +40 484.1
+h_4.log: p1 falls at 69, arrives at 99; cuts in fall..land+40 [69, 99, 129]; max chest step (45.799999999999955, 71) px; max speed change (46.89999999999998, 72) px/tick; max zoom step 4.09% ; from arrival: pitch -6.0, shake max 9.37 px, chest at arrival 529.1, at +40 485.5
+h_5.log: p1 falls at 69, arrives at 99; cuts in fall..land+40 [69, 99, 129]; max chest step (45.10000000000002, 71) px; max speed change (46.10000000000002, 72) px/tick; max zoom step 4.09% ; from arrival: pitch -6.0, shake max 9.37 px, chest at arrival 529.1, at +40 485.5
+-- O5 and size on main m10 (for comparison):
+SIZE sweep opening (seed 3, cpu)    tick 0 0.047 (34 px); smallest over 0-180 0.047 at tick 0; t0 merged 0.047, t1 merged 0.047, t2 merged 0.047, t30 merged 0.067, t60 merged 0.090, t90 merged 0.090, t120 merged 0.108, t150 merged 0.118, t180 merged 0.122
+SIZE sweep opening (seed 3, cpu)    ground under: p1 3794 p2 3794, y p1 3870 p2 3870, hover []
+SIZE sweep opening (seed 3, idle)   tick 0 0.047 (34 px); smallest over 0-180 0.047 at tick 0; t0 merged 0.047, t1 merged 0.047, t2 merged 0.047, t30 opening 0.067, t60 split 0.085, t90 split 0.085, t120 split 0.085, t150 split 0.085, t180 split 0.085
+SIZE sweep opening (seed 3, idle)   ground under: p1 3011 p2 3792, y p1 3011 p2 3792, hover []
+SIZE default match 7/3 medium, no intro tick 0 0.047 (34 px); smallest over 0-180 0.047 at tick 0; t0 merged 0.047, t1 merged 0.047, t2 merged 0.047, t30 opening 0.067, t60 split 0.085, t90 split 0.085, t120 split 0.085, t150 split 0.085, t180 split 0.085
+SIZE default match 7/3 medium, no intro ground under: p1 3011 p2 3792, y p1 3011 p2 3792, hover []
+SIZE highest hover 3/2 medium, no intro tick 0 0.034 (24 px); smallest over 0-180 0.034 at tick 0; t0 merged 0.034, t1 merged 0.034, t2 merged 0.034, t30 opening 0.051, t60 split 0.085, t90 split 0.085, t120 split 0.085, t150 split 0.085, t180 split 0.085
+SIZE highest hover 3/2 medium, no intro ground under: p1 4739 p2 6023, y p1 4739 p2 6023, hover []
+O5 intro true  45 openings (0 hover): intro ticks split 0; fight tick 1: split 0, bodies outside 0, smallest 28 px (medium 3/2 p2), tightest margin 50 px (medium 17/2 p1)
+O5 intro true  ticks 1-120: split ticks 340, body-ticks outside 0, smallest 25 px (medium 3/2 p1 t36), tightest margin 50 px (medium 17/2 p1 t1)
+O5 intro false 45 openings (0 hover): intro ticks split 0; fight tick 1: split 0, bodies outside 0, smallest 24 px (medium 3/2 p1), tightest margin 64 px (medium 3/3 p1)
+O5 intro false ticks 1-120: split ticks 420, body-ticks outside 0, smallest 24 px (medium 3/2 p1 t1), tightest margin 64 px (medium 3/3 p1 t1)
+
+== 7. Look gate: web exports of w10h and w10c, each with a scratch-only capture hook (planet/touch/psize/intro page words), run-pixels seed 5, ticks 0-160, both modes
+-- before (w10h)
+ai-5-normal: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 0.5, 1 dips, 158s, worst of 4 readings (960x540 at scale 1)
+ai-5-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 0.5, 1 dips, 163s, worst of 4 readings (960x540 at scale 1)
+-- after (w10c)
+ai-5-normal: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 0.5, 1 dips, 161s, worst of 4 readings (960x540 at scale 1)
+ai-5-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 0.5, 1 dips, 156s, worst of 4 readings (960x540 at scale 1)
+-- frames differ at every still (sha1 of frame, before / after):
+normal t69 b6ff0c79 dd9520ed
+normal t72 42cd4249 19276c50
+normal t85 e0aaa3a6 89d57dd8
+normal t99 73cf4b4b e376c5c2
+normal t105 f4bbb560 f01380b0
+normal t120 f8303abf 3d2147ca
+reduced t69 0481fe50 8b69b676
+reduced t72 77d5b045 b03d9ced
+reduced t85 d7ef08aa ba43c1a1
+reduced t99 940b1f03 f3ea8f8a
+reduced t105 61a98a9c 60c9a127
+reduced t120 a85e54d8 83b2307f
+
+== 8. The patch: applies with git -c core.autocrlf=false apply on w10h and on main 86d0af0cb (--check); applied to w10h's three files it gives w10c's byte for byte (cmp).

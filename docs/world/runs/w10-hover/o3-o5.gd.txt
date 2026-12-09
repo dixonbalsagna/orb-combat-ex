@@ -1,0 +1,101 @@
+extends SceneTree
+## Scratch (World): O3, positions per tick across the entrance's seam; O5, where Camera's own rig puts the pair at the fight's first tick, on Controls' 45 openings with the intro played.
+
+const VW: float = 1280.0
+const VH: float = 720.0
+
+
+func _open(planet: int, touch: int, size: String, intro) -> SimState:
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": planet, "touch": touch, "planetGen": 3, "planetSize": size, "intro": intro})
+	return S
+
+
+func _idle(S: SimState) -> void:
+	SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+
+
+func _row(S: SimState, t: String) -> String:
+	var a = S.fighters[0]
+	var b = S.fighters[1]
+	return "O3 %-9s p1 x %8.1f y %8.1f  p2 x %8.1f y %8.1f  %5.2f bh" % [t, a.x, a.y, b.x, b.y, DirBands.dist(a, b) / DirBands.BH]
+
+
+func _o3(planet: int, touch: int, size: String, name: String) -> void:
+	var S: SimState = _open(planet, touch, size, true)
+	var h: Array = WorldPlanetWorld.openingHover(S)
+	var k: int = int(h[0])
+	print("O3 == %s: %s planet %d touch %d; p%d arrives in the air at height %.1f, %.0f over their ground; intro %d ticks" % [name, size, planet, touch, k + 1, float(h[1]), float(h[1]) - WorldWater.builtFloorAt(S, S.fighters[k].x), S.intro.left])
+	var t: int = 0
+	var rows: Array = []
+	var landT: int = -1
+	var ys: Array = []
+	while S.intro.left > 0:
+		_idle(S)
+		t += 1
+		for e in S.out.fx:
+			if e.type == "entrance_fall" or e.type == "entrance_land":
+				print("O3   tick %3d %s p%d mode '%s' y %.1f" % [t, e.type, int(e.actor) + 1, String(e.mode), float(e.y)])
+				if e.type == "entrance_land" and int(e.actor) == k:
+					landT = t
+		S.out.fx.clear()
+		rows.append(_row(S, "intro %d" % t))
+		ys.append(S.fighters[k].y)
+	for i in range(maxi(0, landT - 12), mini(rows.size(), landT + 2)):
+		print("%s   (the hovering fighter moved %.1f this tick)" % [rows[i], 0.0 if i == 0 else ys[i] - ys[i - 1]])
+	print("O3   ...")
+	for i in range(maxi(0, rows.size() - 4), rows.size()):
+		print(rows[i])
+	for j in range(1, 5):
+		_idle(S)
+		S.out.fx.clear()
+		print(_row(S, "fight %d" % j))
+	SimCore.dispose(S)
+
+
+func _o5() -> void:
+	var minPx: float = 1.0e9
+	var minAt: String = ""
+	var split: int = 0
+	var out: PackedStringArray = []
+	var n: int = 0
+	var margin: float = 1.0e9
+	for size in ["medium", "small", "big"]:
+		for planet in [7, 12, 3, 13, 17]:
+			for touch in [1, 2, 3]:
+				var S: SimState = _open(planet, touch, size, true)
+				var rig := SplitRig.new()
+				rig.reset(S, VW, VH)
+				while S.intro.left > 0:
+					_idle(S)
+					rig.step(S, VW, VH, S.out.fx.duplicate())
+					S.out.fx.clear()
+				_idle(S)
+				rig.step(S, VW, VH, S.out.fx.duplicate())
+				var f: SplitFrame = rig.current()
+				n += 1
+				var where: String = "%s %d/%d" % [size, planet, touch]
+				split += 1 if f.sep > 0.001 else 0
+				for i in range(2):
+					var pane: int = i if f.sep > 0.001 else 0
+					var g = S.fighters[i]
+					var feet: Vector2 = f.screen_pos(pane, g.x, g.y)
+					var head: Vector2 = f.screen_pos(pane, g.x, g.y + CamParams.BODY_H)
+					var px: float = absf(feet.y - head.y)
+					if px < minPx:
+						minPx = px
+						minAt = where
+					var m: float = minf(minf(feet.x, VW - feet.x), minf(head.y, VH - feet.y))
+					margin = minf(margin, m)
+					if m < 0.0:
+						out.append("%s p%d at %s to %s" % [where, i + 1, str(feet), str(head)])
+				SimCore.dispose(S)
+	print("O5 %d openings at 1280x720, first fight tick: %d in a split (sep > 0), %d fighters outside the picture %s" % [n, split, out.size(), ", ".join(out)])
+	print("O5 smallest fighter on screen %.0f px tall (%s; Camera's floor MIN_PX %.0f); tightest margin to an edge %.0f px" % [minPx, minAt, CamParams.MIN_PX, margin])
+
+
+func _init() -> void:
+	_o3(7, 3, "medium", "the default match")
+	_o3(3, 2, "medium", "the highest hover of the 45")
+	_o5()
+	quit(0)

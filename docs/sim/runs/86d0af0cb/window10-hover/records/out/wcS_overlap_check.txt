@@ -1,0 +1,59 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok    planet 7 small place: 0 overlapping pairs (0 in one row) among 961 buildings
+  ok    planet 7 small across: 0 pairs of different places stand in one another
+  ok    planet 7 small people: 1801 (1801 before); landmarks 71 (71), 0 gone for a standing building, 0 gone otherwise []; buildings 961 (1082 before, 121 fewer)
+  ok    planet 7 medium place: 0 overlapping pairs (0 in one row) among 3372 buildings
+  ok    planet 7 medium across: 0 pairs of different places stand in one another
+  ok    planet 7 medium people: 1800 (1800 before); landmarks 228 (228), 0 gone for a standing building, 0 gone otherwise []; buildings 3372 (3792 before, 420 fewer)
+  ok    planet 7 big place: 0 overlapping pairs (0 in one row) among 7457 buildings
+  ok    planet 7 big across: 0 pairs of different places stand in one another
+  ok    planet 7 big people: 1800 (1800 before); landmarks 493 (493), 0 gone for a standing building, 0 gone otherwise []; buildings 7457 (8235 before, 778 fewer)
+  ok    planet 12 small place: 0 overlapping pairs (0 in one row) among 780 buildings
+  ok    planet 12 small across: 0 pairs of different places stand in one another
+  ok    planet 12 small people: 1801 (1801 before); landmarks 62 (62), 0 gone for a standing building, 0 gone otherwise []; buildings 780 (910 before, 130 fewer)
+  ok    planet 12 medium place: 0 overlapping pairs (0 in one row) among 3222 buildings
+  ok    planet 12 medium across: 0 pairs of different places stand in one another
+  ok    planet 12 medium people: 1802 (1802 before); landmarks 218 (218), 0 gone for a standing building, 0 gone otherwise []; buildings 3222 (3619 before, 397 fewer)
+  ok    planet 12 big place: 0 overlapping pairs (0 in one row) among 7617 buildings
+  ok    planet 12 big across: 0 pairs of different places stand in one another
+  ok    planet 12 big people: 1798 (1798 before); landmarks 505 (505), 0 gone for a standing building, 0 gone otherwise []; buildings 7617 (8417 before, 800 fewer)
+  ok    planet 3 small place: 0 overlapping pairs (0 in one row) among 923 buildings
+  ok    planet 3 small across: 0 pairs of different places stand in one another
+  ok    planet 3 small people: 1800 (1800 before); landmarks 64 (64), 0 gone for a standing building, 0 gone otherwise []; buildings 923 (1058 before, 135 fewer)
+  ok    planet 3 medium place: 0 overlapping pairs (0 in one row) among 3399 buildings
+  ok    planet 3 medium across: 0 pairs of different places stand in one another
+  ok    planet 3 medium people: 1800 (1800 before); landmarks 228 (228), 0 gone for a standing building, 0 gone otherwise []; buildings 3399 (3784 before, 385 fewer)
+  ok    planet 3 big place: 0 overlapping pairs (0 in one row) among 7413 buildings
+  ok    planet 3 big across: 0 pairs of different places stand in one another
+  ok    planet 3 big people: 1799 (1799 before); landmarks 493 (493), 0 gone for a standing building, 0 gone otherwise []; buildings 7413 (8217 before, 804 fewer)
+  ok    planet 13 small place: 0 overlapping pairs (0 in one row) among 1126 buildings
+  ok    planet 13 small across: 0 pairs of different places stand in one another
+  ok    planet 13 small people: 1801 (1801 before); landmarks 81 (81), 0 gone for a standing building, 0 gone otherwise []; buildings 1126 (1284 before, 158 fewer)
+  ok    planet 13 medium place: 0 overlapping pairs (0 in one row) among 3350 buildings
+  ok    planet 13 medium across: 0 pairs of different places stand in one another
+  ok    planet 13 medium people: 1800 (1800 before); landmarks 218 (218), 0 gone for a standing building, 0 gone otherwise []; buildings 3350 (3760 before, 410 fewer)
+  ok    planet 13 big place: 0 overlapping pairs (0 in one row) among 7052 buildings
+  ok    planet 13 big across: 0 pairs of different places stand in one another
+  ok    planet 13 big people: 1798 (1798 before); landmarks 479 (479), 0 gone for a standing building, 0 gone otherwise []; buildings 7052 (7816 before, 764 fewer)
+  ok    planet 17 small place: 0 overlapping pairs (0 in one row) among 643 buildings
+  ok    planet 17 small across: 0 pairs of different places stand in one another
+  ok    planet 17 small people: 1800 (1800 before); landmarks 54 (54), 0 gone for a standing building, 0 gone otherwise []; buildings 643 (735 before, 92 fewer)
+  ok    planet 17 medium place: 0 overlapping pairs (0 in one row) among 3328 buildings
+  ok    planet 17 medium across: 0 pairs of different places stand in one another
+  ok    planet 17 medium people: 1798 (1798 before); landmarks 240 (240), 0 gone for a standing building, 0 gone otherwise []; buildings 3328 (3743 before, 415 fewer)
+  ok    planet 17 big place: 0 overlapping pairs (0 in one row) among 7294 buildings
+  ok    planet 17 big across: 0 pairs of different places stand in one another
+  ok    planet 17 big people: 1800 (1800 before); landmarks 487 (487), 0 gone for a standing building, 0 gone otherwise []; buildings 7294 (8061 before, 767 fewer)
+  ok    planet 7 medium place: 0 overlapping pairs (0 in one row) among 3365 buildings
+  ok    planet 7 medium across: 0 pairs of different places stand in one another
+  ok    planet 7 medium people: 1798 (1798 before); landmarks 235 (235), 0 gone for a standing building, 0 gone otherwise []; buildings 3365 (3798 before, 433 fewer)
+  ok    planet 7 medium place: 0 overlapping pairs (0 in one row) among 3269 buildings
+  ok    planet 7 medium across: 0 pairs of different places stand in one another
+  ok    planet 7 medium people: 1800 (1800 before); landmarks 230 (230), 0 gone for a standing building, 0 gone otherwise []; buildings 3269 (3681 before, 412 fewer)
+  ok    the arena place: 0 overlapping pairs among 118 buildings
+OVERLAP: 0 check(s) failed
+WARNING: 106 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/overlap_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/overlap_check.gd: the verdict line reports no failures

@@ -1,0 +1,7 @@
+#!/bin/sh
+# pin1.sh (window 10): frame_check with the w10-core-pins patch on H (main + hover), its negative control; as CI runs them. Below normal.
+. "<scratchpad>/w10/lib.sh"
+below; intree H
+ci pinH_frame 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/frame_check.gd'
+ci pinH_frame_neg 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/frame_check.gd -- --negative-control'
+echo "pin1 done"

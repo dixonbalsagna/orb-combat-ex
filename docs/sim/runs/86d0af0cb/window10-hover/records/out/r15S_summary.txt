@@ -1,0 +1,15 @@
+r15S_after_check: exit 0 in 40 s; FAIL 0; real script errors 0; after check passed
+r15S_cue_check: exit 0 in 252 s; FAIL 0; real script errors 0; cue check passed
+r15S_depth_check: exit 0 in 26 s; FAIL 0; real script errors 0; depth check passed
+r15S_flash_check: exit 0 in 196 s; FAIL 0; real script errors 0; flash check passed
+r15S_flash_reg_check: exit 0 in 209 s; FAIL 0; real script errors 0; flash register check passed
+r15S_flight_check: exit 0 in 258 s; FAIL 0; real script errors 0; flight check passed
+r15S_ground_check: exit 0 in 84 s; FAIL 0; real script errors 0; ground check passed
+r15S_hud_words_check: exit 0 in 20 s; FAIL 0; real script errors 0; hud words check passed
+r15S_lane_check: exit 0 in 38 s; FAIL 0; real script errors 0; lane check passed
+r15S_open_check: exit 0 in 39 s; FAIL 0; real script errors 0; open check passed
+r15S_pane_check: exit 0 in 95 s; FAIL 0; real script errors 0; pane check passed
+r15S_patch_check: exit 0 in 29 s; FAIL 0; real script errors 0; patch check passed
+r15S_shape_check: exit 0 in 22 s; FAIL 0; real script errors 0; shape check passed
+r15S_sky_check: exit 0 in 35 s; FAIL 0; real script errors 0; sky check passed
+r15S_stage_check: exit 0 in 36 s; FAIL 0; real script errors 0; stage check passed

@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+      seed 1: wave 3 of 81 bodies, seat 0 down at 5632 with 40 left; lone 1, gap 90 -> 113, left 40 -> 33 (want 33), live bodies kept true, first spawn 1.0 (one-player 1.0); cleared in 15.4 s
+      seed 2: wave 3 of 81 bodies, seat 0 down at 5298 with 40 left; lone 1, gap 90 -> 113, left 40 -> 33 (want 33), live bodies kept true, first spawn 1.0 (one-player 1.0); cleared in 17.6 s
+      seed 3: wave 3 of 81 bodies, seat 0 down at 5339 with 40 left; lone 1, gap 90 -> 113, left 40 -> 33 (want 33), live bodies kept true, first spawn 1.0 (one-player 1.0); cleared in 17.8 s
+      seed 4: wave 3 of 81 bodies, seat 0 down at 5376 with 40 left; lone 1, gap 90 -> 113, left 40 -> 33 (want 33), live bodies kept true, first spawn 1.0 (one-player 1.0); cleared in 20.1 s
+      seed 5: wave 3 of 81 bodies, seat 0 down at 5189 with 40 left; lone 1, gap 90 -> 113, left 40 -> 33 (want 33), live bodies kept true, first spawn 1.0 (one-player 1.0); cleared in 18.9 s
+      seed 6: wave 3 of 81 bodies, seat 0 down at 5396 with 40 left; lone 1, gap 90 -> 113, left 40 -> 33 (want 33), live bodies kept true, first spawn 1.0 (one-player 1.0); cleared in 18.3 s
+      seed 7: wave 3 of 81 bodies, seat 0 down at 5229 with 40 left; lone 1, gap 90 -> 113, left 40 -> 33 (want 33), live bodies kept true, first spawn 1.0 (one-player 1.0); cleared in 17.8 s
+      seed 8: wave 3 of 81 bodies, seat 0 down at 5424 with 40 left; lone 1, gap 90 -> 113, left 40 -> 33 (want 33), live bodies kept true, first spawn 1.0 (one-player 1.0); cleared in 17.4 s
+      seed 9: wave 3 of 81 bodies, seat 0 down at 5305 with 40 left; lone 1, gap 90 -> 113, left 40 -> 33 (want 33), live bodies kept true, first spawn 4.0 (one-player 4.0); cleared in 17.0 s
+      seed 10: wave 3 of 81 bodies, seat 0 down at 5365 with 40 left; lone 1, gap 90 -> 113, left 40 -> 33 (want 33), live bodies kept true, first spawn 1.0 (one-player 1.0); cleared in 17.8 s
+      the rule on: the pad left alone cleared 10 of 10; clear times [15.4, 17.6, 17.8, 20.1, 18.9, 18.3, 17.8, 17.4, 17.0, 17.8]
+ok    QA's row: a medium pad left alone at mid-wave clears it in at least 8 of 10 (10 of 10)
+ok    at the down: one player up, the gap back to the one-player 113 (from 90)
+ok    at the down: the wave's remaining count x 1/countMul (40 -> 33)
+ok    at the down: the live bodies keep their toughness
+ok    after the down: a new spawn comes at one-player toughness (1.0)
+ok    the next wave: two-player values back, seat 0 up (gap 90)
+ok    two runs of seed 1 give one hash (46fce2f6c00d020d)
+HORDE LONE: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/director/tools/horde_lone_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/director/tools/horde_lone_check.gd: the verdict line reports no failures

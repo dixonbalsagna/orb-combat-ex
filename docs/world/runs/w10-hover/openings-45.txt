@@ -1,0 +1,24 @@
+# At openingHoverDy 80 (the patch).
+# Controls' press case on their 45 openings, X, Y and B taps
+   45  B tap | mid | approach or exchange
+   45  X tap | mid | approach or exchange
+   45  Y tap | mid | approach or exchange
+PRESS45 wait 0: 135 presses on 45 openings, 0 without an approach or exchange
+   45  B tap | mid | approach or exchange
+   45  X tap | mid | approach or exchange
+   45  Y tap | mid | approach or exchange
+PRESS45 wait 80: 135 presses on 45 openings, 0 without an approach or exchange
+
+# hover_start_check
+  ok   the rule is on in the data (openingHoverDy 80, touchClear 2400)
+  ok   all 45 openings are in the middle band, facing, at most 12.05 body heights (largest 12.03)
+  ok   26 of 45 start with one fighter in the air, the highest 1289 over the ground (medium planet 3 touch 2)
+  ok   with no input neither fighter moves in 600 ticks, on all 45 (0 ticks moved)
+  ok   planet 7 touch 3 medium, played (300 ticks, slot 0 arrives in the air): ends as skipped, no jump
+  ok   planet 3 touch 2 medium, played (300 ticks, slot 0 arrives in the air): ends as skipped, no jump
+  ok   planet 12 touch 2 medium, played (300 ticks, both land): ends as skipped, no jump
+  ok   planet 17 touch 1 medium, played (300 ticks, slot 1 arrives in the air): ends as skipped, no jump
+  ok   with openingHoverDy 0 both land (15.89 body heights apart)
+  ok   with touchClear 0 (the old opening a test pins) nobody hovers
+HOVERSTART: 0 check(s) failed
+   at: cleanup (core/object/object.cpp:2536)

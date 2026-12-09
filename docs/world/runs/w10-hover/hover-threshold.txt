@@ -1,0 +1,5 @@
+# openingHoverDy compared on the 45 (shallow-band tree)
+DY  40: 33 of 45 hover (smallest float 44, median 173), 7 float under one body height; distance at most 12.016 bh (12.012 with both on the ground); 0 openings read 12.1 or more
+DY  75: 26 of 45 hover (smallest float 85, median 221), 0 float under one body height; distance at most 12.034 bh (12.034 with both on the ground); 0 openings read 12.1 or more
+DY  80: 26 of 45 hover (smallest float 85, median 221), 0 float under one body height; distance at most 12.034 bh (12.034 with both on the ground); 0 openings read 12.1 or more
+DY 100: 25 of 45 hover (smallest float 103, median 221), 0 float under one body height; distance at most 12.053 bh (12.053 with both on the ground); 1 openings read 12.1 or more

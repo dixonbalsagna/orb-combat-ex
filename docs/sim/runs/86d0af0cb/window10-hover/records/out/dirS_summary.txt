@@ -1,0 +1,23 @@
+dirS_1_sim_director_tools_sigafter_probe: exit 0 in 128 s; FAIL 0; real script errors 0; SIGAFTER: 0 check(s) failed
+dirS_2_sim_director_tools_carryon_check: exit 0 in 19 s; FAIL 0; real script errors 0; CARRY ON: 0 check(s) failed
+dirS_3_sim_director_tools_blur_loop_check: exit 0 in 17 s; FAIL 0; real script errors 0; BLUR LOOP: 0 check(s) failed
+dirS_4_sim_director_tools_chase_tap_check: exit 0 in 45 s; FAIL 0; real script errors 0; CHASE: 0 check(s) failed
+dirS_5_sim_director_tools_press_decides_check: exit 0 in 34 s; FAIL 0; real script errors 0; PRESS: 0 check(s) failed
+dirS_6_sim_director_tools_match_end_check: exit 0 in 88 s; FAIL 0; real script errors 0; MATCH END: 0 check(s) failed
+dirS_7_sim_director_tools_stray_beam_check: exit 0 in 27 s; FAIL 0; real script errors 0; STRAY BEAMS: 0 check(s) failed
+dirS_8_sim_director_tools_aim_throw_check: exit 0 in 18 s; FAIL 0; real script errors 0; AIM THROW: 0 check(s) failed
+dirS_9_sim_director_tools_launch_cone_check: exit 0 in 129 s; FAIL 0; real script errors 0; LAUNCH CONE: 0 check(s) failed
+dirS_10_sim_director_tools_flee_brink_check: exit 0 in 22 s; FAIL 0; real script errors 0; FLEE BRINK: 0 check(s) failed
+dirS_11_sim_director_tools_swing_landmark_check: exit 0 in 90 s; FAIL 0; real script errors 0; SWING LANDMARK: 0 check(s) failed
+dirS_12_sim_director_tools_neutral_aim_check: exit 0 in 128 s; FAIL 0; real script errors 0; NEUTRAL AIM: 0 check(s) failed
+dirS_13_sim_director_tools_shot_dodge_check: exit 0 in 193 s; FAIL 0; real script errors 0; SHOT DODGE: 0 check(s) failed
+dirS_14_sim_director_tools_wave1_levers_check: exit 0 in 16 s; FAIL 0; real script errors 0; WAVE1 LEVERS: 0 check(s) failed
+dirS_15_sim_director_tools_snap_rules_check: exit 0 in 35 s; FAIL 0; real script errors 0; SNAP RULES: 0 check(s) failed
+dirS_16_sim_director_tools_horde_check: exit 0 in 228 s; FAIL 0; real script errors 0; HORDE: 127 check(s), 0 failed
+dirS_17_sim_director_tools_horde_lone_check: exit 0 in 119 s; FAIL 0; real script errors 0; HORDE LONE: 0 check(s) failed
+dirS_18_sim_director_tools_hold_answer_check: exit 0 in 636 s; FAIL 0; real script errors 0; HOLD ANSWER: 0 check(s) failed
+dirS_19_sim_director_tools_bark_reads_check: exit 0 in 362 s; FAIL 0; real script errors 0; bark_reads_check: passed
+dirS_20_sim_director_tools_beam_trial_check: exit 0 in 285 s; FAIL 0; real script errors 0; BEAM TRIAL: 0 check(s) failed
+dirS_21_sim_director_tools_grab_charge_check: exit 0 in 273 s; FAIL 0; real script errors 0; GRAB CHARGE: 0 check(s) failed
+dirS_22_sim_director_tools_floorlift_check: exit 0 in 61 s; FAIL 0; real script errors 0; FLOORLIFT: 0 check(s) failed
+dirS_23_sim_director_tools_plane_check: exit 0 in 22 s; FAIL 0; real script errors 0; PLANE: 0 check(s) failed

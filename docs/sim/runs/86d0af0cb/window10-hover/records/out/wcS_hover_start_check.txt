@@ -1,0 +1,17 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  ok   the rule is on in the data (openingHoverDy 80, touchClear 2400)
+  ok   all 45 openings are in the middle band, facing, at most 12.05 body heights (largest 12.03)
+  ok   26 of 45 start with one fighter in the air, the highest 1289 over the ground (medium planet 3 touch 2)
+  ok   with no input neither fighter moves in 600 ticks, on all 45 (0 ticks moved)
+  ok   planet 7 touch 3 medium, played (300 ticks, slot 0 arrives in the air): ends as skipped, no jump
+  ok   planet 3 touch 2 medium, played (300 ticks, slot 0 arrives in the air): ends as skipped, no jump
+  ok   planet 12 touch 2 medium, played (300 ticks, both land): ends as skipped, no jump
+  ok   planet 17 touch 1 medium, played (300 ticks, slot 1 arrives in the air): ends as skipped, no jump
+  ok   with openingHoverDy 0 both land (15.89 body heights apart)
+  ok   with touchClear 0 (the old opening a test pins) nobody hovers
+HOVERSTART: 0 check(s) failed
+WARNING: 64 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/hover_start_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/hover_start_check.gd: the verdict line reports no failures
