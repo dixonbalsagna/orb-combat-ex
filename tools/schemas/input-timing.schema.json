@@ -300,6 +300,19 @@
           "maximum": 20,
           "description": "The clinch's grip steps: the grip over this is the clinch pulse's scale (5)."
         },
+        "targetTap": {
+          "type": "object",
+          "description": "The change tap (docs/controls/target-tap.md). Its feel: strong (the low motor, 0.2) and ms (30), never above a light blow's 0.33. Its limits in sim ticks (SimHaptics.target_tap_requests; the same as Audio's target_limit): a player gets at most one in gapTicks (30); a change nobody caused (a fall) skips that gap but never plays within gapUncausedTicks (15) of the last; never more than mostInWindow (2) in any windowTicks (60).",
+          "additionalProperties": false,
+          "properties": {
+            "strong": {"type": "number", "minimum": 0.15, "maximum": 0.33},
+            "ms": {"type": "integer", "minimum": 20, "maximum": 59},
+            "gapTicks": {"type": "integer", "minimum": 1, "maximum": 600},
+            "gapUncausedTicks": {"type": "integer", "minimum": 1, "maximum": 600},
+            "windowTicks": {"type": "integer", "minimum": 1, "maximum": 3600},
+            "mostInWindow": {"type": "integer", "minimum": 1, "maximum": 20}
+          }
+        },
         "sharpBoost": {
           "type": "number",
           "minimum": 0,
@@ -1035,6 +1048,10 @@
         "dodgeHeld": {
           "type": "boolean",
           "description": "LT held, in the intent's second word, bit 26 (docs/controls/dodge-held.md; needs rightStick): the intent says whether the dodge control is physically down this tick, so the flight strike's take-back (a face press within 4 ticks of LT, LT still held) can be read. Off."
+        },
+        "hapticTarget": {
+          "type": "boolean",
+          "description": "A change of target that could surprise the player is one small tap on the low motor of the pad of the player whose target changed (docs/controls/target-tap.md; the target spec's step 2): a point or a press from one enemy to another and a fall someone else made, never a point or a press from nobody, an own fall, a leash or an escape. Needs the director's target switch (data/director/interrupts.json target.enabled), which sends the cue. Independent of the other haptic switches. Off."
         },
         "hapticStages": {
           "type": "boolean",
