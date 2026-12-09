@@ -147,7 +147,7 @@
     "A-TOOLS-09": {
       "status": "landed",
       "ref": "f391fec4",
-      "note": "Landed f391fec4 (plan, docs/tools/backup.md). Second copy: Orb named a new folder on their E: drive on 14 November, 00:30 (docs/ep/vision.md, \"Backups and the night\"), and the EP ran backup-kept.mjs into E:Claude ModzMeridian backups that night: 20,409 files (1,436 MB) copied and verified whole. So the earlier \"place still open, no copy made\" is out of date. Not on record: any copy since, or whether that folder still holds the builds Orb has played since 14 November (the folder was 2.9 GB on 13 November). The EP asks Tools to say."
+      "note": "Landed f391fec4 (plan, docs/tools/backup.md). Second copy: Orb named a new folder on their E: drive on 14 November, 00:30 (docs/ep/vision.md, \"Backups and the night\"), and the EP ran backup-kept.mjs into E:Claude ModzMeridian backups that night: 20,409 files (1,436 MB) copied and verified whole. So the earlier \"place still open, no copy made\" is out of date. Not on record: any copy since, or whether that folder still holds the builds Orb has played since 14 November (the folder was 2.9 GB on 13 November). The EP asks Tools to say. Refreshed 2026-12-09: the EP copied 4,055 new files (343.9 MB) to the E: folder and a verify read all 24,464 files with 0 problems (the copy is whole)."
     },
     "A-LEGAL-08": {
       "status": "landed",
@@ -598,7 +598,7 @@
       "owner": "world-environment",
       "what": "Selectable planet sizes (Orb counts A1 with small, medium and big): each generates, plays and holds the shipped quality on Orb's PC, and its frame cost is read in a quiet window.",
       "status": "reported",
-      "ref": "ac4ba152 (medium, GW1c); 85b2b9b2 and 3db4a4f8 (small, medium and big offered, 26 Nov); a clear opening on every size (touchClear on) landed in window 8 (4613fe5b1); window 9b opens fights 2400 to 3100 from the nearest town (0f112eaa5); window 10 has World's hover opening (Game Design's ruling C, docs/design/rulings-2026-12-08.md)",
+      "ref": "ac4ba152 (medium, GW1c); 85b2b9b2 and 3db4a4f8 (small, medium and big offered, 26 Nov); a clear opening on every size (touchClear on) landed in window 8 (4613fe5b1); window 9b opens fights 2400 to 3100 from the nearest town (0f112eaa5); window 10 (f91f9c826, golden ad8cf006, on main 6a79e695e) starts the lower fighter hovering level with the other, so every opening is in the middle band (Game Design's ruling C, docs/design/rulings-2026-12-08.md), with the air arrival (animation 6ade096e1, no dust or rubble 36d89e4d0, camera 9dd364b76) and World's shallow band (2a6da6ce8)",
       "source": "Orb, 2026-11-13 night (ideas-log ID-22)",
       "note": "Part landed: the three sizes are offered on main; the hold on small and big ended with that window. Not shown as done: a quiet-window frame cost for each size (a big frame bench is recorded, 3fada71d) and Orb's second click."
     },
@@ -628,7 +628,7 @@
       "owner": "rendering-techart",
       "what": "Clipping (Rendering, with Animation): fighters' feet meet the drawn ground, and no fighter sinks into a crater or a building.",
       "status": "reported",
-      "ref": "ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; window 9b: a body's own column keeps its lift (ea1108579), and feet_check --size=big --split passes on that tree (0 of 1628 samples over; docs/rendering/runs/406ce591/w9b-feet-fix). The check now fills tiles on the steady clock (fdc18fbce), so whether a player can still see the earlier sunk stretch on a big planet is Rendering's to say; 8 December, Rendering: the sunk stretch is not gone. A slow machine shows the foot 26 to 29 units off the drawn ground (41 of 105 samples over 8); a machine that keeps up shows 8 to 11 units, in a wet dent the coarse tiles cannot follow (docs/rendering/runs/fdc0ed4d/tile-fill-boot/readings.txt, section 1). Next: fair rebake ordering (Rendering, window 10, in progress) and the wet dent (waits on World's dry-or-flood question)",
+      "ref": "ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; window 9b: a body's own column keeps its lift (ea1108579), and feet_check --size=big --split passes on that tree (0 of 1628 samples over; docs/rendering/runs/406ce591/w9b-feet-fix). The check now fills tiles on the steady clock (fdc18fbce), so whether a player can still see the earlier sunk stretch on a big planet is Rendering's to say; 8 December, Rendering: the sunk stretch is not gone. A slow machine shows the foot 26 to 29 units off the drawn ground (41 of 105 samples over 8); a machine that keeps up shows 8 to 11 units, in a wet dent the coarse tiles cannot follow (docs/rendering/runs/fdc0ed4d/tile-fill-boot/readings.txt, section 1). Window 10 landed on main (6a79e695e) without Rendering's fair rebake ordering or the export guard; no commit for either is on main, so the sunk stretch stays open. Next: fair rebake ordering (Rendering) and the wet dent (waits on World's dry-or-flood question)",
       "source": "Orb, 2026-11-13 night (ideas-log ID-22)",
       "note": "Reported (EP status 5, Sat 14 Nov 05:50)."
     },
@@ -648,7 +648,7 @@
       "owner": "stand-in leads; VFX, UI",
       "what": "The look lane: aura and energy you shape in the game. A Style screen with the energy toy's aura controls for both fighters, everything unlocked, kept between sessions, and the beam taking the look's colour and pattern. The character creator stays a toy through the alpha.",
       "status": "not started",
-      "ref": "docs/ep/proposals/alpha-from-orbs-chair.md (section 3); docs/ep/proposals/look-profile-spec.md section 9 (items L1 to L8, L14 in the look lane); the stand-in's style-screen-alpha.md is not yet written",
+      "ref": "docs/ep/proposals/alpha-from-orbs-chair.md (section 3); docs/ep/proposals/look-profile-spec.md section 9 (items L1 to L8, L14 in the look lane); the stand-in's page is docs/ep/proposals/style-screen-alpha.md (second cut e369c248c, with VFX's read, docs/vfx/style-catalogue-read.md, fc3425ef0), a proposal only",
       "source": "EP ruling, 9 December (the look lane goes into A4); Orb, 27 and 28 November: all unlocked for the alpha",
       "note": "One aura look with trails is on main, off, and Orb has not judged it (L3). Everything else waits on Orb keeping it and on the catalogue (L1). The stand-in's paper is a recommendation, not Orb's word."
     }
@@ -825,7 +825,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 9b landed since, to a848efd63) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
+    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 10 landed since, to 6a79e695e) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
     "list": [
       {
         "id": "package",
@@ -1269,6 +1269,11 @@
       "8 Dec",
       "Window 9b (golden 0db715f4): wear 250, fights open farther from towns, no body left inside the ground, GB-018 refund, camera fixes, feet fix, faster boot step, horde fixes; CI green",
       "c229f07f0, cdee76972, 0f112eaa5, 25552454b, 8824d60fc, c18e074ce, ea1108579, e20a35e05, ec49f7801, a848efd63"
+    ],
+    [
+      "9 Dec",
+      "Window 10 (golden ad8cf006): the lower fighter starts hovering level with the other, the shallow band, an air arrival with no dust and an eased camera; the docs with it: Game Design's 9 December rulings and the friends' build switches, the Style screen proposal and VFX's catalogue read; CI to be read by the EP",
+      "f91f9c826, 2a6da6ce8, 48971c18b, 36d89e4d0, 6ade096e1, 9dd364b76, f3ba27031, 6a79e695e"
     ]
   ],
   "history": [
