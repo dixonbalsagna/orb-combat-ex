@@ -194,6 +194,41 @@ static func floorAt(S: SimState, x: float, z: float = 0.0) -> float:
 	return maxf(g, L - fe)
 
 
+## The ground at strip column i as the world was built: on a field world the field and World's records, as SimField's column read takes them, without the planet store's craters (WorldTerrain.baseAt and so undugAt include those).
+static func builtCol(S: SimState, i: int) -> float:
+	if S.frame == null:
+		return S.base[i]
+	SimField.pointAt(S, float(i) * SimConst.COL)
+	var qx: float = SimField.ox
+	var qy: float = SimField.oy
+	var qz: float = SimField.oz
+	var F: WorldField.Field = WorldField.of(WorldPlanet.make(int(S.frame.seed)))
+	WorldField.sample(F, qx, qy, qz)
+	var h: float = F.oh
+	return h if S.fieldRecs.is_empty() else WorldField.applyRecords(S, qx, qy, qz, h)
+
+
+## floorAt as it was before any crater: the same water rule read from the built ground (the opening's heights, WorldPlanetWorld.openingHover).
+static func builtFloorAt(S: SimState, x: float) -> float:
+	var c: float = SimWrap.wrap(x) / SimConst.COL
+	var fi: float = floor(c)
+	var i: int = int(fi) % SimConst.NC
+	var hi: float = builtCol(S, i)
+	var u: float = hi + (builtCol(S, (i + 1) % SimConst.NC) - hi) * (c - fi)
+	if not WorldFill.floorOn():
+		return u
+	var L: float = floorLevel(S, x)
+	if L == NO_LEVEL or L <= u:
+		return u
+	var fe: float = feet(L - u)
+	if fe >= L - u:
+		return u
+	if fe <= 0.0:
+		var top: float = seaTop(S, x)
+		return top if top != NO_SEA and absf(top - L) < SHEET_SNAP else L
+	return L - fe
+
+
 ## Start of a match: reservoir columns full to sea level, and the shallows connected to them (an unbroken run of ground
 ## below SHORE_WET) full to the same level; nothing else is wet, and only craters make new water.
 static func init(S: SimState) -> void:

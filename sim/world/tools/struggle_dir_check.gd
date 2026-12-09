@@ -80,6 +80,7 @@ func _init() -> void:
 	var extra: int = 0
 	var lines: Array = []
 	var dug_bowls: int = 0
+	var refused: int = 0
 	for k in range(n):
 		var sd: int = seed0 + k
 		sm["enabled"] = false
@@ -116,7 +117,8 @@ func _init() -> void:
 				var mine: int = 0
 				for c in on_a.newCr:
 					mine += 1 if absf(float(c[0]) - float(e.r)) < 0.06 else 0
-				ok(mine >= 1, "seed %d on: a bowl is a record of the cue radius dug in the cue tick (%s vs %.1f)" % [sd, JSON.stringify(on_a.newCr), e.r])
+				ok(mine >= 1 or float(e.r) == 0.0, "seed %d on: a bowl is a record of the cue radius dug in the cue tick, or radius 0 where the ground was too dented to take it (WorldCrater.dig refused) (%s vs %.1f)" % [sd, JSON.stringify(on_a.newCr), e.r])
+				refused += 1 if float(e.r) == 0.0 else 0
 				extra += int(on_a.cratersEnd) - 1
 			else:
 				ok(float(e.r) == 0.0, "seed %d on: no bowl, no radius" % sd)
@@ -128,5 +130,6 @@ func _init() -> void:
 	print("STRUGGLEDIR seeds %d: ended off %d, on %d; shapes %s; endings %s; rings %d; bowls %d; overwhelms %d, beam from the point in %d; beams stopped at a struggle start %d; extra craters on an ending tick %d" % [n, ended_off, ended_on, JSON.stringify(shapes), JSON.stringify(hows), rings_total, dug_bowls, overwhelms, overwhelm_beams, stops, extra])
 	ok(ended_on >= 1, "at least one struggle ended on the seeds tried (a count of 0 proves nothing: raise the seeds)")
 	ok(overwhelm_beams == overwhelms, "every overwhelm's winner has a beam that starts at the point")
+	ok(dug_bowls == 0 or refused < dug_bowls, "some bowl was dug (%d of %d were refused by dented ground)" % [refused, dug_bowls])
 	print("STRUGGLEDIR: %d check(s) failed" % _fails)
 	end_check(1 if _fails > 0 else 0)

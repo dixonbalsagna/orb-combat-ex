@@ -1611,6 +1611,11 @@ func _intro() -> String:
 	return "" if res.ok else "a replay through a skipped intro: %s at tick %d" % [res.reason, res.firstBadTick]
 
 
+## The craters an entrance leaves: one a fighter who lands. A fighter who starts hovering (World, the hovering start) digs none.
+func _landers(S: SimState) -> int:
+	return 2 if WorldPlanetWorld.openingHover(S).is_empty() else 1
+
+
 ## Composed intros (docs/architecture/intro-phase.md): every template, with either fighter first, at its shortest, default
 ## and longest gap, plays its beats on their ticks and ends in the state the setup's skip gives, and so does a skip press
 ## at any point; the first to arrive waits where a template says so; the composer's draws are keyed (the same seed and
@@ -1698,7 +1703,7 @@ func _introComposed() -> String:
 					hasWait = hasWait or b.kind == "wait"
 				if hasWait != (waitFrom >= 0):
 					return label + ": the first to arrive %s" % ("never waited" if hasWait else "waited with no wait beat")
-				if S.intro.left != 0 or S.fighters[0].state != "free" or S.fighters[1].state != "free" or S.craters.size() != 2:
+				if S.intro.left != 0 or S.fighters[0].state != "free" or S.fighters[1].state != "free" or S.craters.size() != _landers(S):
 					return label + ": at the clock the states are %s and %s, with %d craters" % [S.fighters[0].state, S.fighters[1].state, S.craters.size()]
 				if clockState.call(S) != want:
 					return label + ": the state at the clock is not the one the setup's skip gives"
@@ -1876,7 +1881,7 @@ func _introDefault() -> String:
 		for t in range(SimIntro.skipFrom):
 			SimCore.step(K, [quiet, quiet])
 		K.out.fx.clear()
-		if SimCore.step(K, [quiet, press]) or K.intro.left != 0 or K.fighters[0].state != "free" or K.fighters[1].state != "free" or K.craters.size() != 2:
+		if SimCore.step(K, [quiet, press]) or K.intro.left != 0 or K.fighters[0].state != "free" or K.fighters[1].state != "free" or K.craters.size() != _landers(K):
 			return label + ": a press at tick %d did not skip the intro" % SimIntro.skipFrom
 		for t in range(60):
 			SimCore.step(K, [quiet, quiet])

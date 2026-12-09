@@ -262,6 +262,22 @@ static func specOf(circ: Dictionary) -> Dictionary:
 	return {"c": circ.c, "t": WorldRingPick.ringPoint(circ, 0.0), "cols": SimConst.NC}
 
 
+## The hovering start (Game Design, rulings-2026-12-08.md, C). The pair opens SimConst.START_GAP apart along the line, 12 body heights, just inside the middle band; a slope between the two start spots would put them
+## past it. So where the ground under the spots differs by more than planet.json openingHoverDy (units; 0 is off), the fighter on the lower spot starts in the air, level with the higher.
+## Returns [slot, height] for that fighter, or [] for none. Read from the ground as built, before any crater, so it is the same at every tick of the entrance whatever order the two arrive in. It is the entrance's
+## question only: the pair's x does not move until the fight's clock starts, and after that it means nothing. A match of two on a planet, with touchClear on (a test's pinned old opening has no hover).
+static func openingHover(S: SimState) -> Array:
+	var c: Dictionary = WorldPlanet.cfg()
+	var most: float = float(c.get("openingHoverDy", 0.0))
+	if most <= 0.0 or float(c.get("touchClear", 0.0)) <= 0.0 or S.planetRing.is_empty() or S.fighters.size() != 2:
+		return []
+	var a: float = WorldWater.builtFloorAt(S, S.fighters[0].x)
+	var b: float = WorldWater.builtFloorAt(S, S.fighters[1].x)
+	if absf(a - b) <= most:
+		return []
+	return [0, b] if a < b else [1, a]
+
+
 static func gen(S: SimState, setup: Dictionary) -> bool:
 	WorldClimate.useGen(int(setup.get("planetGen", 0)))   # the generation this match's planet is made by: its setup's, else the data's (gen 1 unless Orb has flipped it)
 	WorldDials.use(setup)   # the planet dials this match's planet is made with (data/biomes/dials.json; step 0 and the switch off change nothing)

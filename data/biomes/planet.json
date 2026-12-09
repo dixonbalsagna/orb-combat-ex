@@ -124,6 +124,7 @@
   "touchClear": 2400.0,
   "touchScan": 160,
   "touchReach": 3100.0,
+  "openingHoverDy": 80.0,
   "craterCap": 400,
   "foldDepthMax": 4096,
   "damagedPermille": 50,

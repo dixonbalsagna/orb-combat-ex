@@ -129,6 +129,7 @@
     "touchClear",
     "touchScan",
     "touchReach",
+    "openingHoverDy",
     "craterCap",
     "foldDepthMax",
     "damagedPermille",
@@ -626,6 +627,11 @@
     "touchTries": {
       "type": "integer",
       "description": "redraws"
+    },
+    "openingHoverDy": {
+      "type": "number",
+      "minimum": 0,
+      "description": "units; 0 is off. Where the ground under a match's two start spots differs by more, the lower fighter starts in the air, level with the higher (World; rulings-2026-12-08.md)"
     },
     "touchClear": {
       "type": "number",

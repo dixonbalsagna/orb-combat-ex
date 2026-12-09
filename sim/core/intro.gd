@@ -332,13 +332,16 @@ static func setup(S: SimState, su: Dictionary) -> void:
 			f.state = "intro"
 			f.vx = 0.0
 			f.vy = 0.0
-			f.y = WorldWater.floorAt(S, f.x) + fallHeight
+			f.y = _footAt(S, k) + fallHeight
 		for k in range(2, S.fighters.size()):
 			S.fighters[k].y = WorldWater.floorAt(S, S.fighters[k].x)
 	elif mode is String and mode == "skip":
 		for k in _order(S):
 			_land(S, k)
 		_stand(S)
+	elif not WorldPlanetWorld.openingHover(S).is_empty():   # no entrance, and one of the pair starts in the air: both are placed from the first tick, level
+		for k in range(2):
+			S.fighters[k].y = _footAt(S, k)
 
 
 ## One step of the sim (SimCore.step, before the pause and the hit-stop). True while the intro runs: the tick is a
@@ -372,7 +375,7 @@ static func tick(S: SimState, inputs) -> bool:
 			continue
 		var k: int = slotOf(S, b.role)
 		if b.kind == "fall":
-			var g: float = WorldWater.floorAt(S, S.fighters[k].x)
+			var g: float = _footAt(S, k)
 			SimFx.entranceFall(S, S.fighters[k], g, g + fallHeight, float(tl.land[b.role] - b.t) / float(TPS), b.mode)
 		elif b.kind == "wait":
 			if (it.landed & (1 << k)) != 0:
@@ -400,7 +403,7 @@ static func tick(S: SimState, inputs) -> bool:
 			_land(S, k)
 		elif t >= tl.fall[r]:
 			var p: float = float(t - tl.fall[r] + 1) / float(tl.land[r] - tl.fall[r])
-			f.y = WorldWater.floorAt(S, f.x) + fallHeight * (1.0 - p * p)   # he accelerates down: a closed-form fall, no flight physics
+			f.y = _footAt(S, k) + fallHeight * ((1.0 - p) * (1.0 - p) if _hovers(S, k) else 1.0 - p * p)   # accelerating down, or for an air arrival slowing to a stop: closed forms, no flight physics
 	it.t += 1
 	it.left -= 1
 	if it.left == 0:
@@ -479,6 +482,11 @@ static func leftSlot(S: SimState) -> int:
 static func _land(S: SimState, k: int) -> void:
 	var f = S.fighters[k]
 	var it = S.intro
+	if _hovers(S, k):   # the lower of the pair on a slope (World, the hovering start): they stop in the air, level with the other, and dig nothing
+		f.y = _footAt(S, k)
+		it.landed |= 1 << k
+		SimFx.entranceLand(S, f, f.y + fallHeight, 0.0, "air")
+		return
 	var top: float = WorldWater.floorAt(S, f.x) + fallHeight
 	var r: float = 0.0
 	if craterE > 0.0 and WorldWater.burialOK(S, f.x):   # with the floor on, water 37.5 deep or more holds him above the bed: nothing is dug and the cue's radius is 0 (Game Design's rulings 2026-10-30 row 13)
@@ -498,13 +506,25 @@ static func _land(S: SimState, k: int) -> void:
 	SimFx.entranceLand(S, f, top, r)
 
 
+## Where slot k is at the opening: the ground under them, or for the one who starts hovering (WorldPlanetWorld.openingHover) their height in the air.
+static func _footAt(S: SimState, k: int) -> float:
+	if _hovers(S, k):
+		return float(WorldPlanetWorld.openingHover(S)[1])
+	return WorldWater.floorAt(S, S.fighters[k].x)
+
+
+static func _hovers(S: SimState, k: int) -> bool:
+	var h: Array = WorldPlanetWorld.openingHover(S)
+	return not h.is_empty() and int(h[0]) == k
+
+
 ## The clock starts: both fighters are free, standing where they landed.
 static func _stand(S: SimState) -> void:
 	for f in S.fighters:
 		f.state = "free"
 		f.vx = 0.0
 		f.vy = 0.0
-		f.y = WorldWater.floorAt(S, f.x)
+		f.y = _footAt(S, S.fighters.find(f))
 
 
 ## The pair's slots in the order of the start spots: the left one, then the other. The bodies past the pair (one versus

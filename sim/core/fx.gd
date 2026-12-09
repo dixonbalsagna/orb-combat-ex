@@ -413,9 +413,9 @@ static func entranceFall(S: SimState, f, ground: float, top: float, dur: float, 
 	e.actor = float(S.fighters.find(f)); e.x = f.x; e.y = ground; e.z = f.z; e.y1 = top; e.dur = dur; e.mode = mode
 
 
-static func entranceLand(S: SimState, f, top: float, r: float) -> void:
+static func entranceLand(S: SimState, f, top: float, r: float, mode: String = "") -> void:
 	var e := _ev(S, "entrance_land")
-	e.actor = float(S.fighters.find(f)); e.x = f.x; e.y = f.y; e.z = f.z; e.y1 = top; e.r = r
+	e.actor = float(S.fighters.find(f)); e.x = f.x; e.y = f.y; e.z = f.z; e.y1 = top; e.r = r; e.mode = mode   # mode "air": an arrival that stops in the air (no ground, no dust, r 0)
 
 
 static func staredownStart(S: SimState, dur: float) -> void:

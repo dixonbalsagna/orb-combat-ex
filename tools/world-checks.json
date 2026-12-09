@@ -28,6 +28,7 @@
     "wall_hold_check",
     "world_default_check",
     "touch_clear_check",
+    "hover_start_check",
     "dials_check",
     "struggle_meet_check",
     "relief_cap_check",
