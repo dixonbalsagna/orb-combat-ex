@@ -10,15 +10,17 @@ extends SceneTree
 ## The tiles fill on the work clock (RenderTileField.steady_fill, as a capture's: play's slice at an ordinary frame), so what's baked by a
 ## frame doesn't hang on this machine's speed or load, and a run reads the same every time. On the wall clock a headless frame is slow,
 ## the fill took play's least slice, and the same seed passed on one run and failed on the next.
-##   godot --headless --path . --script res://render/tools/feet_check.gd [-- --seeds=1,2,... --ticks=1800 --size=small --split]
+##   godot --headless --path . --script res://render/tools/feet_check.gd [-- --seeds=1,2,... --ticks=1800 --size=small --split --slow]
 ## --size: World's planetSize (a size the data holds plays as named: WorldPlanetSize.heldOverride, a tool's way in). --split: the split screen attached,
 ## as the game has it, each fighter read through the pane nearest him (at big the panes part, and the single view's tiles are not his).
+## --slow: a slow machine, on the same work clock: the fill gets play's least slice (TILE_FILL_US) and no frame room for its urgent budget.
 
 var main: Node
 var seeds: Array = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 var ticks: int = 1800
 var SIZE: String = ""   # --size: the planet size to play (World's setup key planetSize)
 var SPLIT: bool = false   # --split: the split screen attached, as the game has it (main attaches it unless --nosplit); each fighter read through the pane nearest him
+var SLOW: bool = false   # --slow: a slow machine's fill (the header)
 const OVER: float = 8.0
 const WORST: float = 25.0
 const SHARE: float = 0.03   # a ratchet (the EP, 2026-11-14): 4% while feet stood on grooves the tiles didn't draw, 3% once a body's own column took his own lift, then lower
@@ -34,6 +36,8 @@ func _initialize() -> void:
 			ticks = int(a.substr(8))
 		elif a == "--split":
 			SPLIT = true
+		elif a == "--slow":
+			SLOW = true
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -82,6 +86,9 @@ func _run() -> void:
 	await process_frame
 	main.started = true
 	RenderTileField.steady_fill = true   # the fill on the work clock: the same every run, whatever the machine (the header)
+	if SLOW:
+		RenderTileField.steady_slice = RenderLook.TILE_FILL_US
+		RenderTileField.steady_room = false
 	if not RenderTileGround.on:
 		print("feet check FAILED: the tile ground is off (it needs the globe ground on, or --tiles)")
 		quit(1)
@@ -150,6 +157,13 @@ func _run() -> void:
 				if gap > OVER:
 					over += 1
 		print("%s seed %d: %d standing samples, %d over %.0f units, the worst %.1f%s" % ["ok  " if (w <= WORST and float(over) <= SHARE * float(maxi(n, 1))) else "FAIL", seed, n, over, OVER, w, (" (%d outside every pane, not read)" % off_pane) if SPLIT else ""])
+		# the tiles a new mark reached, baked again (RenderTileField's fair order): how many, their nodes, and the longest any waited, asked to begun
+		var tfs: Dictionary = {}
+		for pw in [main.pane] + (main.panes if SPLIT else []):
+			if pw != null and pw.planet != null and pw.planet.tile_field != null:
+				tfs[pw.planet.tile_field.get_instance_id()] = pw.planet.tile_field
+		for q in tfs.values():
+			print("    tiles baked again %d (%d nodes), the longest wait %d frames (%d past its due)" % [q.rebakes, q.rebake_nodes, q.rebake_wait_most, q.rebake_late_most])
 		n_all += n
 		n_over += over
 		worst = maxf(worst, w)

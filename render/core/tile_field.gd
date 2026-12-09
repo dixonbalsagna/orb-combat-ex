@@ -57,6 +57,9 @@ var _wanted: Dictionary = {}         # tile key -> distance, this frame's
 static var _vclock: int = 0             # a capture's clock (steady_fill): it runs by the work done, so a reel's fill is the same every run
 static var wet_deep: bool = RenderLook.WET_DEEP   # the depth in two bytes (RenderLook.WET_DEEP); --nowetdeep for one
 static var steady_fill: bool = false   # a capture's frames are slow by nature: its fill doesn't lean on the frame time, so a reel shows what play shows
+const LIP_OUT: float = 1.6          # a groove's lip reaches this many half widths from its line (WorldStore._lip's outer edge)
+static var steady_slice: int = RenderLook.TILE_FILL_STEADY_US   # its slice on the work clock; a tool sets play's least (TILE_FILL_US) to stand for a slow machine
+static var steady_room: bool = true   # ... and whether it has the frame room for the urgent budget (a slow machine hasn't)
 var frame_room: bool = true          # the frame is under its target: the fill may take its urgent budget
 var _off_stale_at: int = -1000000
 var _live: Dictionary = {}           # pane -> the tile keys its current selection uses: these aren't evicted
@@ -75,9 +78,22 @@ var _job_wet: bool = false
 var _job_band: bool = false
 var _job_marks: bool = false        # the job's nodes take the store's grooves (a field world, level 1 and finer, a store with marks)
 var _marks_n: int = 0               # the store's records read for rebakes
-var _rebake: Array = []             # tile keys a new mark reaches, filled before any new tile
-var _rebake_set: Dictionary = {}
-var rebakes: int = 0                # for tools: the tiles baked again
+var _rebake: Dictionary = {}        # tile key a new mark reaches -> the frame it was first asked, till it's begun: filled before any new tile, the one due first first (_rebake_pick)
+var _rebake_rect: Dictionary = {}   # ... the nodes the marks reach on it, [a0, b0, a1, b1] (the job's indices, inclusive): only they're read again
+var _rebake_mid: Dictionary = {}    # ... their middle (a planet direction) and half their reach across, in units: for the distance to the bodies
+var _wait: Dictionary = {}          # ... the frames it may wait past its ask, this frame (_rebake_waits)
+var _held: Dictionary = {}          # a job set aside for a rebake that's due: it goes on where it stopped, before any rebake not yet due
+var _job_due: bool = false          # the job is a rebake begun when due: nothing sets it aside
+var _job_rect := PackedInt32Array([0, 0, TEX - 1, TEX - 1])   # the job's nodes: the whole tile, or the part of one a rebake reads again
+var _job_n: int = TEX * TEX
+var _job_was_wet: bool = false      # a rebake's tile was stored with water
+var _cs: Array = []                 # layer -> its ids (PackedByteArray): a rebake of a part keeps the rest as stored
+var _job_dirty := PackedInt32Array()   # a new tile's nodes a mark reached while it was baking (it isn't stored, so it can't be asked yet): asked once it is
+var _job_dirty_at: int = 0          # ... the frame the first of them was asked
+var rebakes: int = 0                # for tools: the tiles baked again,
+var rebake_nodes: int = 0           # ... the nodes they read again,
+var rebake_wait_most: int = 0       # ... the most frames one waited, asked to begun,
+var rebake_late_most: int = 0       # ... and past its due
 var _restale: bool = false          # a tile was stored after this frame's lift reads: read the bodies' columns again
 var _body_cols: Dictionary = {}     # the columns holding a body's own lift (_body_at): read at their middle again once he's gone
 var _has_pads: bool = false
@@ -152,6 +168,7 @@ func begin(S: SimState) -> void:
 	_stamp.fill(0)
 	_hs.resize(POOL)
 	_wets.resize(POOL)
+	_cs.resize(POOL)
 	_wet_tile.resize(POOL)
 	_off.resize(OFF_N * 2)
 	_off_col.resize(OFF_N)
@@ -448,13 +465,23 @@ func fill(budget_us: int) -> void:
 		budget_us = maxi(budget_us, RenderLook.TILE_ASK_US)
 	if field_world:
 		_marks_ask()
+		if not _rebake.is_empty():
+			_rebake_waits()
 	while clock_us() - t0 < budget_us:
-		if _job_key < 0 and not _rebake.is_empty():
-			var rk: int = _rebake.pop_front()
-			_rebake_set.erase(rk)
-			if _layer.has(rk):
-				rebakes += 1
-				_start(rk)
+		if not _rebake.is_empty() and (_job_key < 0 or (not _job_due and _held.is_empty())):
+			var rk: int = _rebake_pick()
+			var due: bool = rk >= 0 and _due_of(rk) <= _frame
+			if _job_key >= 0:
+				if due:
+					_hold()   # a rebake that's due first (the ground under a body at once): the job going is set aside, and goes on where it stopped
+				else:
+					rk = -1
+			elif not due and not _held.is_empty():
+				rk = -1   # the job set aside goes on before any rebake not yet due
+			if rk >= 0:
+				_begin_rebake(rk, due)
+		if _job_key < 0 and not _held.is_empty():
+			_resume()
 		if _job_key < 0:
 			var best: int = -1
 			var bd: float = INF
@@ -494,13 +521,32 @@ func fill(budget_us: int) -> void:
 	_wanted.clear()
 
 
-func _start(k: int) -> void:
+## A job: tile k's nodes, all of them, or a rebake's rect of a stored tile (its other nodes stay as stored).
+func _start(k: int, rect: PackedInt32Array = PackedInt32Array()) -> void:
 	_job_key = k
 	_job_at = 0
-	_job_h.resize(TEX * TEX)
-	_job_t.resize(TEX * TEX)
 	_job_any_wet = false
-	_job_c.resize(TEX * TEX * 4)
+	_job_due = false
+	_job_dirty = PackedInt32Array()
+	var lay: int = int(_layer.get(k, -1))
+	if rect.is_empty() or lay < 0:
+		_job_rect = PackedInt32Array([0, 0, TEX - 1, TEX - 1])
+		_job_h.resize(TEX * TEX)
+		_job_t.resize(TEX * TEX)
+		_job_c.resize(TEX * TEX * 4)
+		_job_was_wet = false
+	else:
+		_job_rect = rect
+		_job_h = (_hs[lay] as PackedFloat32Array).duplicate()
+		var ws: PackedFloat32Array = _wets[lay]
+		if ws.is_empty():
+			_job_t = PackedFloat32Array()
+			_job_t.resize(TEX * TEX)
+		else:
+			_job_t = ws.duplicate()
+		_job_c = (_cs[lay] as PackedByteArray).duplicate()
+		_job_was_wet = _wet_tile[lay] != 0
+	_job_n = (_job_rect[2] - _job_rect[0] + 1) * (_job_rect[3] - _job_rect[1] + 1)
 	_job_marks = field_world and ((k >> 3) & 7) >= 1 and int(_S.storeN) > 0
 	if field_world:
 		_job_recs = _records_reach(k)
@@ -538,18 +584,21 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 	var i: int = (_job_key >> 6) & 511
 	var j: int = (_job_key >> 15) & 511
 	var n: int = level_n(L)
-	var total: int = TEX * TEX
-	while _job_at < total:
-		var a: int = _job_at % TEX
-		var b: int = _job_at / TEX
+	var a0: int = _job_rect[0]
+	var b0: int = _job_rect[1]
+	var rw: int = _job_rect[2] - a0 + 1
+	while _job_at < _job_n:
+		var a: int = a0 + _job_at % rw
+		var b: int = b0 + _job_at / rw
+		var q: int = b * TEX + a
 		var r: Array = node(node_dir(f, n, i, j, a - 1, b - 1)) if not field_world else _field_node(f, n, i, j, a - 1, b - 1)
-		_job_h[_job_at] = r[0]
+		_job_h[q] = r[0]
 		# A lake's or a river's depth, and whether this tile has any water: the sheet draws only the tiles that do.
 		var wet: float = float(r[2]) if r.size() > 2 else 0.0
-		_job_t[_job_at] = wet
+		_job_t[q] = wet
 		if wet > 0.0 or float(r[0]) < 0.0:
 			_job_any_wet = true
-		var o: int = _job_at * 4
+		var o: int = q * 4
 		_job_c[o] = r[1]
 		var wq: int = clampi(int(wet / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
 		_job_c[o + 1] = wq & 255
@@ -639,6 +688,12 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 
 func _store() -> void:
 	var slot: int = int(_layer.get(_job_key, -1))   # a rebake: the tile's own slot
+	if _job_n < TEX * TEX:
+		if slot < 0:
+			_job_key = -1   # a part whose tile was let go while it waited: the tile is baked whole when it's wanted again
+			_job_due = false
+			return
+		_part_into(slot)
 	if slot >= 0 and WorldCraters.globeFlatten():
 		_reseat_due = true   # a level floor may have moved this ground: _crater_slice sets what stands on it again
 	if slot < 0:
@@ -646,6 +701,12 @@ func _store() -> void:
 	if slot < 0:
 		_job_key = -1   # the view moved on while it was filling, and took the last layer
 		return
+	if _job_was_wet and not _job_any_wet:
+		# a part of a wet tile baked again, and dry: the tile keeps its water if a node it kept has any
+		for q in range(TEX * TEX):
+			if _job_t[q] > 0.0 or _job_h[q] < 0.0:
+				_job_any_wet = true
+				break
 	if _keys[slot] >= 0:
 		_layer.erase(_keys[slot])
 	_keys[slot] = _job_key
@@ -657,10 +718,15 @@ func _store() -> void:
 	_wets[slot] = _job_t.duplicate() if _job_any_wet else PackedFloat32Array()
 	_wet_tile[slot] = 1 if _job_any_wet else 0
 	ids.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, _job_c), slot)
+	_cs[slot] = _job_c.duplicate()
 	if ((_job_key >> 3) & 7) > 0 and _job_on_line():
 		stale_off()
 		_restale = true
+	if not _job_dirty.is_empty():
+		_ask_rebake(_job_key, _job_dirty, _job_dirty_at)   # the marks that reached it while it baked: its nodes there are read again
+		_job_dirty = PackedInt32Array()
 	_job_key = -1
+	_job_due = false
 
 
 ## Does the tile have water for the sheet to draw?
@@ -777,55 +843,263 @@ func keep_off(x: float, budget: int) -> void:
 		off_tex.update(_off_img)
 
 
+## A part baked again goes into its tile as the tile is stored now: what was stored since the part began (another rebake's nodes)
+## stays, and only the part's own nodes are new.
+func _part_into(slot: int) -> void:
+	var hh: PackedFloat32Array = (_hs[slot] as PackedFloat32Array).duplicate()
+	var ws: PackedFloat32Array = _wets[slot]
+	var tt := PackedFloat32Array()
+	if ws.is_empty():
+		tt.resize(TEX * TEX)
+	else:
+		tt = ws.duplicate()
+	var cc: PackedByteArray = (_cs[slot] as PackedByteArray).duplicate()
+	for b in range(_job_rect[1], _job_rect[3] + 1):
+		for a in range(_job_rect[0], _job_rect[2] + 1):
+			var q: int = b * TEX + a
+			hh[q] = _job_h[q]
+			tt[q] = _job_t[q]
+			for e in range(4):
+				cc[q * 4 + e] = _job_c[q * 4 + e]
+	_job_h = hh
+	_job_t = tt
+	_job_c = cc
+	_job_was_wet = _wet_tile[slot] != 0
+
+
 ## The store's new records: a groove (scorch, trench) or a crater asks again for every tile it reaches at level 1 and finer,
 ## over its whole footprint (a half width either way of its point or segment; a crater: its reach). A crater too, since the
 ## tiles take the grooves less the craters' sum. A rollback that shortens the store starts the count again.
 func _marks_ask() -> void:
 	var n: int = int(_S.storeN)
+	var whole: bool = false
 	if n < _marks_n:
 		_marks_n = 0
+		whole = true   # a rollback: the tiles the marks reach are read again whole, as they always were
 	while _marks_n < n:
 		var o: int = _marks_n * WorldStore.STRIDE
 		_marks_n += 1
-		var kd: int = int(_S.store[o])
-		var pts: Array = []
-		var reach: float = 0.0
-		if kd == WorldStore.KIND_SCORCH:
-			pts = [Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3])]
-			reach = float(_S.store[o + 4])
-		elif kd == WorldStore.KIND_CRATER:
-			pts = [Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3])]
-			reach = 2.0 * float(_S.store[o + 4])
-		elif kd == WorldStore.KIND_TRENCH:
-			var a := Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3])
-			var b := Vector3(_S.store[o + 4], _S.store[o + 5], _S.store[o + 6])
-			pts = [a, (a + b).normalized(), b]
-			reach = float(_S.store[o + 8])
-		else:
-			continue
-		# its whole footprint, at each level: points every half tile along it (a disc's centre, a trench from end to end) and
-		# across it to its reach, corners included, so no tile it crosses is missed
-		var a0: Vector3 = (pts[0] as Vector3).normalized()
-		var b0: Vector3 = (pts[pts.size() - 1] as Vector3).normalized()
-		var run: float = acos(clampf(a0.dot(b0), -1.0, 1.0)) * R
-		for L in range(1, LEVELS):
-			var step: float = 0.5 * 38400.0 / float(level_n(L))
-			var na: int = int(ceil(run / step))
-			var nr: int = int(ceil(reach / step))
-			for ia in range(na + 1):
-				var c: Vector3 = a0.slerp(b0, float(ia) / float(na)) if na > 0 else a0
-				var t1: Vector3 = c.cross(Vector3.UP if absf(c.y) < 0.9 else Vector3.RIGHT).normalized()
-				var t2: Vector3 = c.cross(t1)
-				for u in range(-nr, nr + 1):
-					for v in range(-nr, nr + 1):
-						var du: float = clampf(float(u) * step, -reach, reach)
-						var dv: float = clampf(float(v) * step, -reach, reach)
-						if du * du + dv * dv > (reach + step) * (reach + step):
-							continue
-						var k: int = key_at((c + (t1 * du + t2 * dv) / R).normalized(), L)
-						if _layer.has(k) and not _rebake_set.has(k):
-							_rebake_set[k] = true
-							_rebake.append(k)
+		_mark_ask(o, whole)
+		var sk: int = int(_S.store[o + WorldStore.O_SUP])
+		if sk >= 0 and sk < n:
+			_mark_ask(sk * WorldStore.STRIDE, whole)   # the record it supersedes isn't read any more: the ground it held comes back
+
+
+## One record's tiles asked again: every tile its reach crosses at level 1 and finer, for the nodes it reaches there (WorldStore._scan's
+## reach by kind: a bowl's REACH_R radii, a heap's radius, a burn's half width, a groove's half width or, with a lip, the lip's outer edge).
+## A tile still baking for the first time keeps them for when it's stored (it can't be asked before).
+func _mark_ask(o: int, whole: bool) -> void:
+	var kd: int = int(_S.store[o])
+	var pts: Array = []
+	var reach: float = 0.0
+	if kd == WorldStore.KIND_SCORCH or kd == WorldStore.KIND_HEAP:
+		pts = [Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3])]
+		reach = float(_S.store[o + 4])
+	elif kd == WorldStore.KIND_CRATER or kd == WorldStore.KIND_MERGE:
+		pts = [Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3])]
+		reach = WorldStore.REACH_R * float(_S.store[o + 4])
+	elif kd == WorldStore.KIND_TRENCH or kd == WorldStore.KIND_SCAR:
+		var a := Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3])
+		var b := Vector3(_S.store[o + 4], _S.store[o + 5], _S.store[o + 6])
+		pts = [a, (a + b).normalized(), b]
+		reach = float(_S.store[o + 8]) * (LIP_OUT if _S.store[o + WorldStore.O_LIP] > 0.0 else 1.0)
+	else:
+		return
+	# its whole footprint, at each level: points a quarter of that level's tile apart along it (a disc's centre, a trench from end
+	# to end) and across it to its reach and a cell and a half more (a tile's rim nodes lie a cell past its edge), corners included,
+	# so no tile it reaches is missed at any planet size
+	var a0: Vector3 = (pts[0] as Vector3).normalized()
+	var b0: Vector3 = (pts[pts.size() - 1] as Vector3).normalized()
+	var run: float = acos(clampf(a0.dot(b0), -1.0, 1.0)) * R
+	var ring: Array = [] if whole else _reach_ring(a0, b0, reach)
+	var held_k: int = -1 if _held.is_empty() else int(_held["k"])
+	var got: Dictionary = {}
+	for L in range(1, LEVELS):
+		var tile: float = edge() / float(level_n(L))
+		var step: float = 0.25 * tile
+		var pick: float = reach + 1.5 * tile / float(CELLS)
+		var na: int = int(ceil(run / step))
+		var nr: int = int(ceil(pick / step))
+		for ia in range(na + 1):
+			var c: Vector3 = a0.slerp(b0, float(ia) / float(na)) if na > 0 else a0
+			var t1: Vector3 = c.cross(Vector3.UP if absf(c.y) < 0.9 else Vector3.RIGHT).normalized()
+			var t2: Vector3 = c.cross(t1)
+			for u in range(-nr, nr + 1):
+				for v in range(-nr, nr + 1):
+					var du: float = clampf(float(u) * step, -pick, pick)
+					var dv: float = clampf(float(v) * step, -pick, pick)
+					if du * du + dv * dv > (pick + step) * (pick + step):
+						continue
+					var k: int = key_at((c + (t1 * du + t2 * dv) / R).normalized(), L)
+					if got.has(k):
+						continue
+					if _layer.has(k):
+						got[k] = true
+						_ask_rebake(k, _whole() if whole else _reach_rect(k, ring))
+					elif k == _job_key or k == held_k:
+						got[k] = true
+						_dirty(k, _whole() if whole else _reach_rect(k, ring))
+
+## The mark's reach on the sphere, for its rect on a tile: eight points round each end of its arc (a disc's: round its middle) at its reach
+## over the cosine of a sixteenth turn, so each octagon holds its disc, and the hull of the two the band along the arc.
+func _reach_ring(a0: Vector3, b0: Vector3, reach: float) -> Array:
+	var ring: Array = []
+	var rr: float = reach / cos(PI / 8.0) / R
+	for c in ([a0] if a0.is_equal_approx(b0) else [a0, b0]):
+		var t1: Vector3 = (c as Vector3).cross(Vector3.UP if absf(c.y) < 0.9 else Vector3.RIGHT).normalized()
+		var t2: Vector3 = (c as Vector3).cross(t1)
+		for q in range(8):
+			var ang: float = float(q) * PI / 4.0
+			ring.append(((c as Vector3) + (t1 * cos(ang) + t2 * sin(ang)) * rr).normalized())
+	return ring
+
+
+## The nodes of tile k in the ring's hull, and one more each way: [a0, b0, a1, b1], the job's indices, inclusive. The tile face's mapping keeps
+## a great circle straight and each axis in order, so the hull's box is its points' box. The whole tile if a point is off the face's side.
+func _reach_rect(k: int, ring: Array) -> PackedInt32Array:
+	var fc: Array = FACES[k & 7]
+	var n: float = float(level_n((k >> 3) & 7))
+	var i: float = float((k >> 6) & 511)
+	var j: float = float((k >> 15) & 511)
+	var la: float = INF
+	var lb: float = INF
+	var ha: float = -INF
+	var hb: float = -INF
+	for p in ring:
+		var w: float = (fc[0] as Vector3).dot(p)
+		if w < 0.25:
+			return _whole()
+		var ga: float = ((atan((fc[1] as Vector3).dot(p) / w) / (PI / 4.0) + 1.0) * 0.5 * n - i) * float(CELLS) + 1.0
+		var gb: float = ((atan((fc[2] as Vector3).dot(p) / w) / (PI / 4.0) + 1.0) * 0.5 * n - j) * float(CELLS) + 1.0
+		la = minf(la, ga)
+		ha = maxf(ha, ga)
+		lb = minf(lb, gb)
+		hb = maxf(hb, gb)
+	return PackedInt32Array([clampi(int(floor(la)) - 1, 0, TEX - 1), clampi(int(floor(lb)) - 1, 0, TEX - 1), clampi(int(ceil(ha)) + 1, 0, TEX - 1), clampi(int(ceil(hb)) + 1, 0, TEX - 1)])
+
+
+func _whole() -> PackedInt32Array:
+	return PackedInt32Array([0, 0, TEX - 1, TEX - 1])
+
+
+## A tile a new mark reaches, asked to be baked again: its rect grows to hold the new one's, and it stays due from its first ask.
+func _ask_rebake(k: int, rc: PackedInt32Array, at: int = -1) -> void:
+	if _rebake.has(k):
+		rc = _union(_rebake_rect[k], rc)
+		if at >= 0:
+			_rebake[k] = mini(int(_rebake[k]), at)
+	else:
+		_rebake[k] = _frame if at < 0 else at
+	_rebake_rect[k] = rc
+	var n: int = level_n((k >> 3) & 7)
+	var d0: Vector3 = node_dir(k & 7, n, (k >> 6) & 511, (k >> 15) & 511, rc[0] - 1, rc[1] - 1)
+	var d1: Vector3 = node_dir(k & 7, n, (k >> 6) & 511, (k >> 15) & 511, rc[2] - 1, rc[3] - 1)
+	_rebake_mid[k] = [(d0 + d1).normalized(), 0.5 * (d1 - d0).length() * R]
+
+
+## A mark's nodes on a tile still baking for the first time (the job going, or the one set aside): asked once it's stored.
+func _dirty(k: int, rc: PackedInt32Array) -> void:
+	if k == _job_key:
+		if _job_dirty.is_empty():
+			_job_dirty_at = _frame
+		_job_dirty = rc if _job_dirty.is_empty() else _union(_job_dirty, rc)
+	else:
+		var hd: PackedInt32Array = _held["dirty"]
+		if hd.is_empty():
+			_held["dat"] = _frame
+		_held["dirty"] = rc if hd.is_empty() else _union(hd, rc)
+
+
+func _union(p: PackedInt32Array, q: PackedInt32Array) -> PackedInt32Array:
+	return PackedInt32Array([mini(p[0], q[0]), mini(p[1], q[1]), maxi(p[2], q[2]), maxi(p[3], q[3])])
+
+
+## Each waiting rebake's leave, this frame: none within TILE_REBAKE_NEAR of a body (his feet are drawn on the old ground till it's baked),
+## up to TILE_REBAKE_WAIT frames at TILE_REBAKE_FAR and past. A rebake is due at its first ask plus its leave.
+func _rebake_waits() -> void:
+	var at: Array = []
+	for f in (SimStage.bodies(_S) if _S.stage != null else _S.fighters):
+		at.append(dir_at(float(f.x), float(f.z) if "z" in f else 0.0, _S.frame))
+	_wait.clear()
+	for k in _rebake:
+		var m: Array = _rebake_mid[k]
+		var d: float = INF
+		for b in at:
+			d = minf(d, ((m[0] as Vector3) - (b as Vector3)).length())
+		d = maxf(0.0, d * R - float(m[1]))
+		_wait[k] = int(round(float(RenderLook.TILE_REBAKE_WAIT) * clampf((d - RenderLook.TILE_REBAKE_NEAR) / (RenderLook.TILE_REBAKE_FAR - RenderLook.TILE_REBAKE_NEAR), 0.0, 1.0)))
+
+
+## The frame a waiting rebake is due: its first ask plus its leave.
+func _due_of(k: int) -> int:
+	return int(_rebake[k]) + int(_wait.get(k, RenderLook.TILE_REBAKE_WAIT))
+
+
+## The rebake due first: of two due together the finer (the one drawn under the feet), then the first asked. A rebake that's due sets aside
+## a job that isn't (fill), and nothing asked after its due frame is due before it: so it's begun at most its leave after its ask, and
+## then only after the rebakes due before it.
+func _rebake_pick() -> int:
+	var best: int = -1
+	var bd: int = 0
+	var bl: int = -1
+	for k in _rebake:
+		var due: int = _due_of(k)
+		var kl: int = (int(k) >> 3) & 7
+		if best < 0 or due < bd or (due == bd and kl > bl):
+			best = k
+			bd = due
+			bl = kl
+	return best
+
+
+func _begin_rebake(k: int, due: bool) -> void:
+	var rc: PackedInt32Array = _rebake_rect[k]
+	if not _held.is_empty() and int(_held["k"]) == k:
+		rc = _union(rc, _held["rect"])   # the same tile's job set aside: its nodes may predate the marks that asked this, so this reads them all
+		_held = {}
+	var asked: int = int(_rebake[k])
+	var late: int = _frame - _due_of(k)
+	_rebake.erase(k)
+	_rebake_rect.erase(k)
+	_rebake_mid.erase(k)
+	_wait.erase(k)
+	if _layer.has(k):
+		rebakes += 1
+		rebake_wait_most = maxi(rebake_wait_most, _frame - asked)
+		rebake_late_most = maxi(rebake_late_most, late)
+		_start(k, rc)
+		rebake_nodes += _job_n
+		_job_due = due
+
+
+## The job going, set aside where it stopped (a rebake that's due comes first), and taken up again.
+func _hold() -> void:
+	_held = {"k": _job_key, "at": _job_at, "rect": _job_rect, "n": _job_n, "h": _job_h, "t": _job_t, "c": _job_c, "wet": _job_any_wet, "was": _job_was_wet,
+		"recs": _job_recs, "jw": _job_wet, "band": _job_band, "marks": _job_marks, "dirty": _job_dirty, "dat": _job_dirty_at}
+	_job_h = PackedFloat32Array()
+	_job_t = PackedFloat32Array()
+	_job_c = PackedByteArray()
+	_job_key = -1
+
+
+func _resume() -> void:
+	_job_key = int(_held["k"])
+	_job_at = int(_held["at"])
+	_job_rect = _held["rect"]
+	_job_n = int(_held["n"])
+	_job_h = _held["h"]
+	_job_t = _held["t"]
+	_job_c = _held["c"]
+	_job_any_wet = bool(_held["wet"])
+	_job_was_wet = bool(_held["was"])
+	_job_recs = bool(_held["recs"])
+	_job_wet = bool(_held["jw"])
+	_job_band = bool(_held["band"])
+	_job_marks = bool(_held["marks"])
+	_job_dirty = _held["dirty"]
+	_job_dirty_at = int(_held["dat"])
+	_job_due = false
+	_held = {}
 
 
 ## The columns under every body, read if they aren't yet (keep_off, and again after a tile is stored).
@@ -942,7 +1216,7 @@ func _crater_slice() -> void:
 	if ground.crater_gen != _crater_seen:
 		_crater_seen = ground.crater_gen
 		_crater_k = 0
-	elif _reseat_due and _crater_k >= _standing.size() and _rebake.is_empty() and _job_key < 0:
+	elif _reseat_due and _crater_k >= _standing.size() and _rebake.is_empty() and _job_key < 0 and _held.is_empty():
 		_reseat_due = false
 		_crater_k = 0
 	var flat: bool = WorldCraters.globeFlatten()
