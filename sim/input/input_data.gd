@@ -294,6 +294,12 @@ static func refusal_cues_on() -> bool:
 	return bool(t(["switches", "hapticRefused"], false))
 
 
+## A change of target that could surprise the player is one small tap on the pad of the player whose target changed (docs/controls/target-tap.md; switches.hapticTarget, off). Independent of the other haptic
+## switches; it has nothing to read until the director's target switch (data/director/interrupts.json target.enabled) is on and sends the cue horde_target.
+static func haptic_target_on() -> bool:
+	return bool(t(["switches", "hapticTarget"], false))
+
+
 ## The hits, closes, launches, landings and building breaks on the pad (Orb's 2026-10-05 rumble picks; docs/controls/impact-haptics.md; switches.hapticImpact, off). Independent of the right-hand switch.
 static func haptic_impact_on() -> bool:
 	return bool(t(["switches", "hapticImpact"], false))
@@ -303,7 +309,7 @@ static func haptic_impact_on() -> bool:
 ## Reads the data as it is, sets the switches in memory and drops the caches; nothing is written.
 static func pin_switches_off() -> void:
 	var sw: Dictionary = timing.get("switches", {})
-	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "bNoBeamKeepRt", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle"]:
+	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "bNoBeamKeepRt", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle", "hapticTarget"]:
 		sw[k] = false
 	timing["switches"] = sw
 	clear_overrides()

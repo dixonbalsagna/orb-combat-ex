@@ -207,6 +207,15 @@ const DEFAULTS: Dictionary = {
 		"handheld": [{"at": 0, "ms": 14}],
 		"gapMs": 400,
 	},
+	# A change of target you might not expect (docs/controls/target-tap.md; switches.hapticTarget; the target spec's step 2): one clearly felt pulse on the low motor, under 60 ms, never stronger than a light blow
+	# (a landed light blow is blow_land at 0.3: low motor 0.327 for 30 ms; this is 0.2 for 30 ms) and nothing on the high motor. The pad of the player whose target changed. `quiet`: it never takes the pad's clock
+	# (plan: a hit, or anything else, plays through it). Its strength and length are `haptics.targetTap.strong` and `.ms` in data (steps), its limits in ticks (SimHaptics.target_tap_requests); no gapMs of its own.
+	"target_tap": {
+		"pad": [{"at": 0, "weak": 0.0, "strong": 0.2, "ms": 30}],
+		"handheld": [{"at": 0, "ms": 15}],
+		"gapMs": 0,
+		"quiet": true,
+	},
 }
 const MIN_GAP_MS: int = 80
 const PAD_MIN_MS: int = 20
@@ -215,6 +224,10 @@ const SCALE_MIN: float = 0.35
 const PAD_MIN_STRENGTH: float = 0.15
 const GRIP_STEPS: int = 5
 const SHARP_BOOST: float = 0.25
+const TARGET_GAP_TICKS: int = 30
+const TARGET_GAP_UNCAUSED_TICKS: int = 15
+const TARGET_WINDOW_TICKS: int = 60
+const TARGET_MOST_IN_WINDOW: int = 2
 const MAX_STEPS: int = 4
 const MAX_AT_MS: int = 1000
 
@@ -380,6 +393,8 @@ static func event_requests(e) -> Array:
 		return full_send_requests(e)
 	if String(e.type) == "cue" and String(e.kind) == "windup":
 		return charge_lost_requests(e)
+	if String(e.type) == "cue" and String(e.kind) == "horde_target":
+		return target_tap_requests(e)
 	if String(e.type) == "cue" and String(e.kind) == "beam_surge" and String(e.text) == "countin":
 		# the trial's count-in teaches the timing: a press on the pulse (k 1 or more) is told with a light tick, one off it with nothing; it moves nothing, so nothing is felt on the other pad
 		if beam_trial_on() and int(e.k) > 0 and int(e.actor) >= 0 and int(e.actor) <= 1:
@@ -435,6 +450,58 @@ static func charge_lost_requests(e) -> Array:
 	return []
 
 
+## A change of target that could surprise the player (Encounter's cue horde_target: text the cause, source "keys|had|own", actor the player whose target changed; the target spec's step 2, docs/controls/target-tap.md;
+## switches.hapticTarget): one `target_tap` on that player's pad, for the causes the spec gives a knock: a point or a press from one enemy to another (had 1), and a fall someone else made (own 0). Quiet for a point or
+## a press from nobody (the swing that follows carries it), your own fall (the knock-out's thud just played), a leash, an escape and anything else. The pack bodies (an actor over 1) have no pad.
+## Rationed in sim ticks, as Audio's knock is (audio/data/horde_cues.json target_limit): at most one in gapTicks (30) for a player; a change nobody caused (a fall) skips that gap but never plays within
+## gapUncausedTicks (15) of the last; never more than mostInWindow (2) in any windowTicks (60). Counted only when it plays. A tap not played still had its body cue; this is only ever the back-up.
+## The only state is each player's last taps, so a tick that runs backwards (a new match) starts them fresh: presentation only, never read by the sim.
+static var _tap_ticks: Array = [[], []]
+
+
+static func reset_target_state() -> void:
+	_tap_ticks = [[], []]
+
+
+static func target_tap_requests(e) -> Array:
+	if not SimInputData.haptic_target_on():
+		return []
+	var slot: int = int(e.actor)
+	if slot < 0 or slot > 1:
+		return []
+	var f: PackedStringArray = String(e.source).split("|")
+	var had: bool = f.size() > 1 and f[1] == "1"
+	var own: bool = f.size() > 2 and f[2] == "1"
+	var uncaused: bool = false
+	match String(e.text):
+		"point", "press":
+			if not had:
+				return []
+		"fall":
+			if own:
+				return []
+			uncaused = true
+		_:
+			return []
+	var now: int = int(e.tick)
+	var played: Array = _tap_ticks[slot]
+	if not played.is_empty() and int(played.back()) > now:
+		played = []   # the tick went backwards: a new match
+	var window: int = SimInputData.ti(["haptics", "targetTap", "windowTicks"], TARGET_WINDOW_TICKS)
+	var keep: Array = []
+	for t in played:
+		if now - int(t) < window:
+			keep.append(int(t))
+	var gap: int = SimInputData.ti(["haptics", "targetTap", "gapUncausedTicks" if uncaused else "gapTicks"], TARGET_GAP_UNCAUSED_TICKS if uncaused else TARGET_GAP_TICKS)
+	var last: int = int(keep.back()) if not keep.is_empty() else -1000000
+	if now - last < gap or keep.size() >= SimInputData.ti(["haptics", "targetTap", "mostInWindow"], TARGET_MOST_IN_WINDOW):
+		_tap_ticks[slot] = keep
+		return []
+	keep.append(now)
+	_tap_ticks[slot] = keep
+	return [{"slot": slot, "kind": "target_tap", "scale": 1.0}]
+
+
 ## The stick's full send on the sender's pad (docs/controls/full-send-haptic.md; switches.hapticLadder, with the right stick): Encounter's cue `stick_full_send` (actor the sender, source the family) is one `full_send`,
 ## the slam at full strength, the grounded bury a little under, a send up or across lighter. Presentation only, read from the cue and nothing else.
 const FULL_SEND_SCALE: Dictionary = {"slamDown": 1.0, "bury": 0.9, "skyward": 0.8, "across": 0.8, "acrossBehind": 0.8}
@@ -488,6 +555,24 @@ static func overrides_slot_gap(kind: String) -> bool:
 	return DEFAULTS.has(kind) and bool(DEFAULTS[kind].get("overrides", false))
 
 
+## True for a kind that never takes the pad's clock (the target tap): what comes next plays as if it had not played, so a faint tap can never shut a hit's thump out (plan).
+static func is_quiet(kind: String) -> bool:
+	return DEFAULTS.has(kind) and bool(DEFAULTS[kind].get("quiet", false))
+
+
+## Per device (its joypad id, or -1 for a phone), the host time of the last pulse a quiet kind played there: plan reads it to tell the pad's clock was set by a tap. Presentation state only, host time, never read by the sim;
+## a clock that runs backwards (a new run of the host) is not a tap's.
+static var _quiet_clock: Dictionary = {}
+
+
+static func reset_quiet_clock() -> void:
+	_quiet_clock = {}
+
+
+static func _clock_key(target: Dictionary) -> String:
+	return "%s:%d" % [str(target.get("kind", "none")), int(target.get("id", -1))]
+
+
 ## The minimum gap between two requests for one slot, in milliseconds.
 static func min_gap_ms() -> int:
 	return SimInputData.ti(["haptics", "minGapMs"], MIN_GAP_MS)
@@ -509,6 +594,10 @@ static func steps(kind: String, device: String, scale: float = 1.0) -> Array:
 	var raw = SimInputData.t(["haptics", kind, device], DEFAULTS[kind][device])
 	if not (raw is Array):
 		raw = DEFAULTS[kind][device]
+	if kind == "target_tap" and device == "pad":
+		# the two numbers Orb can try (docs/controls/target-tap.md): strength and length, on the low motor only
+		var d0: Dictionary = DEFAULTS[kind][device][0]
+		raw = [{"at": 0, "weak": 0.0, "strong": clampf(SimInputData.tf(["haptics", "targetTap", "strong"], float(d0["strong"])), 0.0, 1.0), "ms": SimInputData.ti(["haptics", "targetTap", "ms"], int(d0["ms"]))}]
 	var floor_ms: int = SimInputData.ti(["haptics", "padMinMs"], PAD_MIN_MS) if device == "pad" else SimInputData.ti(["haptics", "handheldMinMs"], HANDHELD_MIN_MS)
 	var f: float = scale_factor(scale)
 	var min_strength: float = clampf(SimInputData.tf(["haptics", "padMinStrength"], PAD_MIN_STRENGTH), 0.0, 1.0)
@@ -566,8 +655,20 @@ static func allow(last_ms: int, now_ms: int, gap_ms: int = -1) -> bool:
 ## A keyboard, a slot nobody holds, an unknown kind, the option off, nothing left in the steps, a request too soon after the last or too
 ## soon after the last of its own kind: {}.
 static func plan(kind: String, target: Dictionary, enabled: bool, last_ms: int, now_ms: int, scale: float = 1.0, last_kind_ms: int = -1000000) -> Dictionary:
-	if not enabled or not DEFAULTS.has(kind) or not allow(last_ms, now_ms, 0 if overrides_slot_gap(kind) else -1) or not allow(last_kind_ms, now_ms, kind_gap_ms(kind)):
+	if not enabled or not DEFAULTS.has(kind):
 		return {}
+	var key: String = _clock_key(target)
+	# A hit always wins: when the last pulse on this pad was a quiet tap, every other kind plays as if the slot had been free (its own gap still holds).
+	var tapped: bool = not is_quiet(kind) and _quiet_clock.has(key) and int(_quiet_clock[key]) == last_ms
+	if not allow(last_ms, now_ms, 0 if (overrides_slot_gap(kind) or tapped) else -1) or not allow(last_kind_ms, now_ms, kind_gap_ms(kind)):
+		return {}
+	var played: Dictionary = _plan_steps(kind, target, scale)
+	if not played.is_empty() and is_quiet(kind):
+		_quiet_clock[key] = now_ms
+	return played
+
+
+static func _plan_steps(kind: String, target: Dictionary, scale: float) -> Dictionary:
 	match str(target.get("kind", "none")):
 		"pad":
 			var ps: Array = steps(kind, "pad", scale)

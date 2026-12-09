@@ -61,7 +61,8 @@
     "hapticImpact": true,
     "hapticStages": true,
     "dodgeHeld": true,
-    "webRumble": true
+    "webRumble": true,
+    "hapticTarget": false
   },
   "strike": {
     "_note": "Pitch 4a (Orb, 2026-10-30): directional-charge strikes on the right stick, their own class. Read only while switches.rightStick is on (docs/controls/right-hand-attacks.md). Every value is a first value; the ladder and the lockouts are Game Design's and the capture tool's to move.",
@@ -112,6 +113,14 @@
     "padMinStrength": 0.15,
     "gripSteps": 5,
     "sharpBoost": 0.25,
+    "targetTap": {
+      "strong": 0.2,
+      "ms": 30,
+      "gapTicks": 30,
+      "gapUncausedTicks": 15,
+      "windowTicks": 60,
+      "mostInWindow": 2
+    },
     "launch_open": {
       "pad": [
         {
