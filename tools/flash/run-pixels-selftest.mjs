@@ -16,6 +16,7 @@ try {
   mkdirSync(d, { recursive: true }); mkdirSync(join(root, 'data', 'fighters'), { recursive: true });
   copyFileSync(join(here, '..', '..', 'data', 'fighters', 'roster.json'), join(root, 'data', 'fighters', 'roster.json'));
   for (const f of readdirSync(here)) if (/\.(mjs|js|json)$/.test(f) && !/selftest/.test(f)) copyFileSync(join(here, f), join(d, f));
+  mkdirSync(join(root, 'tools', 'lib'), { recursive: true }); copyFileSync(join(here, '..', 'lib', 'export-guard.mjs'), join(root, 'tools', 'lib', 'export-guard.mjs'));
   // a capture that writes a clip.json and one frame; it fails when STUB_FAIL names its size
   writeFileSync(join(d, 'capture-web.mjs'), [
     "import { mkdirSync, writeFileSync } from 'node:fs'; import { join } from 'node:path';",

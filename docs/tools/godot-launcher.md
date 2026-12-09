@@ -9,13 +9,50 @@
     bash tools/godot-run.sh --where                                               # this session's data folder
     bash tools/godot-run.sh --fresh --path . --script res://...                   # a new, empty data folder for this run
     bash tools/godot-run.sh --drop                                                # free this session's template links
+    bash tools/godot-run.sh --time-limit 600 --path . --script res://...          # this run's time limit in seconds (0 or none: no limit)
 
+- **A `--script` run cannot hang silently** (the section below). Imports, exports, `--program` runs and runs with no `--script` are unchanged: the engine replaces the shell.
 - It moves `APPDATA`, `LOCALAPPDATA`, `HOME`, `USERPROFILE` and the XDG folders into `<temp>/orb-run-data/<session id>` (`ORB_RUN_DATA` overrides), then the engine replaces the shell: a `timeout` or a stop reaches it.
 - `ORB_GODOT_EXE` (or `GODOT`) names the engine.
 - **Exports work isolated.** The installed export templates are hard-linked into the run's data folder (read there, never written; nothing else of the real folder is touched; see the link limit below), also from a shell whose environment was moved already (`--print-env`, a gate, a hand isolation). They are found through `ORB_TEMPLATES`, then the environment, then the operating system's own answer. Check: `node tools/godot-export-check.mjs` (a tiny Web export through the launcher; also in the web parity workflow).
 - Node tools use `userdataEnv(dir)` from `tools/lib/userdata.mjs` as the environment of what they start.
 - `userdataEnv(dir)` places the templates too, so a node tool's export under it works.
 - From PowerShell: `& "C:\Program Files\Git\bin\bash.exe" tools/godot-run.sh ...`.
+
+## A script run cannot hang silently (2026-12-09)
+
+Found by Rendering: a feet_check whose script did not compile sat idle for 7.7 hours. Godot ran the main scene instead and never exited. A `--script` run now has a watcher and a time limit. The engine is a child of the launcher, and its output passes through line by line (stdout and stderr each on their own descriptor, as before).
+
+| | What stops the run | Exit code |
+| :--- | :--- | :--- |
+| A script that did not compile | a log line that starts with `Parse Error:` (with or without `SCRIPT ERROR: ` before it), `Compile Error:`, `ERROR: Failed to load script`, or `ERROR: ... Compilation failed`. The engine is stopped at once and the launcher prints `godot-run: STOPPED: ...` after the log | **3** |
+| The time limit | `--time-limit <seconds>` (first arguments, with `--fresh`), else `ORB_RUN_TIMEOUT`, else **7200 s**. `0` or `none`: no limit | **124**, as `timeout` gives |
+
+- **Why 7200.** The longest single steps measured are 31 minutes (the p120 half of the net-7 row, CI run 47067731910), 26 minutes (the bark reads, 45069273235) and 13 minutes (GDScript parity). The longest local run of mine was about 25 minutes (the fight and camera log of 42 clips, one process). 7200 s is four times the longest, so a run starved by other sessions' work still fits, and a hang costs two hours at most. A run that needs more says so: `--time-limit 14400`.
+- `ORB_RUN_LOGWATCH=0` turns the log watch off (the time limit stays). No known check needs it.
+- A stop of the launcher (TERM, INT or HUP: a `timeout` around it, a TaskStop) stops the engine too. **A KILL of the launcher alone cannot**: it leaves the engine, which then ends at its own time limit. Stop a launcher's run by its tree (`taskkill /PID <pid> /T`) or with TERM.
+- A fast script can finish before the stop lands: a script whose `preload` does not compile printed its own line and then exited 3. The exit code is what counts.
+- A child the engine leaves holding its output open does not keep the launcher waiting more than about 5 seconds after the engine exits.
+- Cost: reading the log through the filter adds about 2 seconds per 400,000 lines.
+- Not covered: the engines the launcher does not start, listed with the smallest way to route each (the section "Known gaps" below).
+- Check: `node tools/godot-run-guard-selftest.mjs` (stand-in engines, no Godot, in CI). With `ORB_GUARD_REAL_ENGINE=<the Godot console exe>` four more checks run against the real engine in a scratch project.
+
+## Known gaps: engines the launcher does not start (2026-12-09)
+
+The guard above covers a `--script` run only when it goes through `tools/godot-run.sh`. These do not. Each has its own time limit or none, and **none watches the log for a script that did not compile** (`tools/feel/lib.mjs` does: it stops the child at the first error line). Checked by reading the spawn lines on main b2f45a591, not by running them.
+
+| Who starts the engine | Runs a `--script`? | Its own limit today | Smallest way to route it through the launcher |
+| :--- | :--- | :--- | :--- |
+| **CI steps** that run `node tools/gate.mjs -- "$GODOT" ... --script` (about 190 gate lines in `ci.yml`), and `node tools/world-checks.mjs --run` (plain `godot` or `$GODOT`, through gate.mjs) | yes | none of their own: the job's `timeout-minutes` (15 to 60) ends a hang | **No code change:** in the job's environment set `ORB_GODOT_EXE` to the real engine and `GODOT` to the launcher's path (what `docs/ep/gate/run-gate.sh` does with `G`). Every tool that spawns `$GODOT` then gets the guard and the moved data folder. Linux runners only (a node `spawn` of a `.sh` fails on Windows); the file is mode 755. **Not tried in CI:** try it on a branch first, as exit codes 3 and 124 are new to those steps. The alternative with no environment change is a `--time-limit` and a first-error stop in `tools/gate.mjs` itself, which already reads every line and counts the same patterns |
+| **QA's runners**: `qa/godot/godot.js` (records, through `guard()`), `feel.js`, `inframe.js`, `masher.js`, `qa/timing-edge.js` (all through `guard()`), and `pending-tests.js` (`spawnSync`) | yes | `guard()`: `QA_PROC_MS`, 100 minutes, by PID; `pending-tests.js`: 5 minutes; and the scripts' own `--capsec`, `--wall`, `--budget` | In each, one line: `spawn(g.exe, args, { env: runEnv() })` becomes a spawn of `bash`, `[launcher, ...args]`. QA keeps `runEnv()` (the launcher moves the same folders), so only the spawn line changes. One helper does it for all: `launcherCommand(args)` in `qa/lib/userdata.js`, returning the bash path and the argument list. `qa/` is QA's: a grant |
+| `qa/godot/run-chunks.js` | yes | **none** (no `guard()`) | The same one line. This one has no limit at all today, so it gains the most |
+| Tools with a limit but no log watch: `tools/clips/trial-web.mjs` (25 min), `tools/preview/bisect.mjs` (40 min by default), `tools/smoke/mode-smoke.mjs` (`limitS`), `docs/perf/tools/stage-run.mjs` (1500 s), `docs/perf/tools/swing-bench/gdrun.mjs` | yes | as listed | The same helper, as `launcherCommand(args)` in `tools/lib/userdata.mjs` (mine); each tool's spawn line changes. Their kill by PID (`taskkill /PID <pid> /T`) still reaches the engine, because it takes the tree |
+| `tools/feel/lib.mjs` | yes | 15 minutes, **and** a stop at the first `SCRIPT ERROR`, `Parse Error:` or `Failed to load script` line | Nothing to gain: it already does what the guard does. Leave it |
+| Exports, imports and built programs from node: `tools/desktop-local-build.mjs`, `qa/smoke/modes.mjs`, `qa/soak/soak.mjs`, `qa/soak/real-memory.mjs`, `tools/crash/crash-check.mjs`, `tools/restart/restart-program-check.mjs` (its one `--script` call has its own `limitMs`) | no (a program or an import) | each has one (10 minutes, a set number of seconds, or by PID) | Nothing to gain from the guard: it only watches `--script` runs. Their data folders are already moved by `userdataEnv(dir)` |
+| `tools/godot-export-check.mjs` | no (an export) | 10 minutes | Already goes through the launcher |
+| The 24 older scripts in `tools/godot-launch-baseline.json` (docs/perf, docs/research, tools/preview, tools/first-run, tools/setup.ps1 and others) | some | their own, where they have one | Not routed; the ratchet only lets the list get shorter. Route one when it is next touched |
+
+**The one environment change** (first row) is the cheapest: it needs no edit to any tool. **The one helper** (`launcherCommand`) is the smallest code route for the node tools, and it is a few lines: find bash (the way `tools/godot-export-check.mjs` does), return `[bash, [launcher, ...args]]`. Neither is built.
 
 ## The template link limit, and freeing links
 
@@ -42,3 +79,11 @@ NTFS allows 1,023 hard links to a file. Every run data folder links every templa
 **The guard** (two `.editor` lines in `project.godot`; `tools/userdata-guard-check.mjs`): a run from the project, launcher or not, keeps its data, logs included, in `app_userdata/Orb Combat EX dev`. A built program keeps `app_userdata/Orb Combat EX`, as before.
 
 **What neither stops:** a built program started by hand, not through the launcher, uses the player's folder, as a player's does.
+
+## Exports: a temp folder each, and a check
+
+An export writes its settings through `<temp>/tmpproject.binary`. Two exports at once share that file, and the one that cannot open it **still exits 0**: its pack holds an empty `project.binary` and the game never starts (2026-12-07; it cost a two-hour capture).
+
+- `tools/godot-run.sh` gives every export its own `TEMP`, `TMP` and `TMPDIR`. Our other export tools do the same through `tools/lib/export-guard.mjs`. A script of your own that starts the engine directly does not get this: export through the launcher.
+- Check what an export wrote before you use it: `node tools/lib/export-guard.mjs <exported index.html> --log <its log>` (exit 1 and BROKEN EXPORT when it cannot start).
+- `capture-web.mjs`, `run-pixels.mjs` and `tools/machine/capture.mjs` read the pack themselves and refuse a broken one before any browser starts.

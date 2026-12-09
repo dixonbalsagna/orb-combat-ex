@@ -18,12 +18,14 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { requiredClips } from './clips.mjs';
 import { SIZES, STAGED_TRIGGER, parseSize, readClip } from './readings.mjs';
+import { siteProblems, refusal } from '../lib/export-guard.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const V = createRequire(import.meta.url)('./verdict.js');
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
 const DIR = opt('--dir'), PATH = opt('--path', '/index.html?flashcap=1'), OUT = opt('--out'), FLASH = opt('--flash');
+if (DIR) { const broken = siteProblems(DIR, PATH); if (broken.length) { console.error(`[run-pixels] ${refusal(broken)}`); process.exit(2); } }   // once, before any clip
 const JOBS = Number(opt('--jobs', 3));
 // every capture browser runs on the same CPU_CAP percent of the machine's logical processors (tools/machine/browser.mjs: an affinity mask on the same cores for all of them, so the whole set
 // together stays inside it), at below-normal priority, and is ended by its own guard at CLIP_TIMEOUT_S plus 5 minutes (docs/tools/machine-captures.md)

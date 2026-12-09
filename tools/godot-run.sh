@@ -9,8 +9,16 @@
 #   bash tools/godot-run.sh --fresh <anything above>                                  a NEW EMPTY data folder for this run (or ORB_FRESH=1): for gates and shards, below
 #   bash tools/godot-run.sh --drop [folder ...]                                       removes the template files from this session's run data folders (or the folders named), below
 #
+#   bash tools/godot-run.sh --time-limit 600 <a --script run>                          this run's time limit in seconds (0 or none: no limit); or ORB_RUN_TIMEOUT=600 for every run of the shell
+#
 # What it does: every folder the game writes to (APPDATA, LOCALAPPDATA, HOME, USERPROFILE and the XDG folders) is moved inside a scratch folder of this session, then the engine REPLACES this shell
 # (exec: a `timeout` or a stop reaches the engine itself, and its output and exit code are its own).
+# EXCEPT a --script run, which cannot hang silently (2026-12-09: a feet_check sat idle for 7.7 hours after its script failed to compile; Godot then runs the main scene and never exits). The engine is then
+# a child of this script, its output (each stream on its own descriptor) is passed through line by line, and two things stop it:
+#   - a line that shows a script did not compile ("Parse Error:", "Compile Error:", "ERROR: Failed to load script", "... Compilation failed"; at the start of a line, as Godot prints them): the engine is stopped
+#     at once and this script exits 3 after the log's last lines. ORB_RUN_LOGWATCH=0 turns this off.
+#   - the time limit: --time-limit <seconds> (first arguments, with --fresh), else ORB_RUN_TIMEOUT, else 7200 (the longest step measured is 31 minutes). 0 or none: no limit. Exit 124, as `timeout` does.
+# A stop of this script (TERM, INT or HUP: a `timeout` around it, a TaskStop) stops the engine too. Imports, exports, --program and runs with no --script keep the exec path and are not watched.
 #   ORB_RUN_DATA    the scratch data folder (default: <temp>/orb-run-data/<session id>); kept between runs of a session, so a planet baked once is not baked again. Delete it to start clean.
 #   ORB_GODOT_EXE   the engine (default: GODOT when it is not this script, then the usual 4.7.2 console build on this PC, then `godot` on the PATH)
 # A reused data folder keeps the game's caches, and those are keyed by DATA, NOT CODE: a gate or a shard that must see what the code does now takes a fresh folder (--fresh), or a moved golden can pass.
@@ -28,8 +36,15 @@ posix() { if [ "$win" = 1 ]; then cygpath -u "$1"; else printf '%s' "$1"; fi; }
 native() { if [ "$win" = 1 ]; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
 lower() { printf '%s' "$1" | tr 'A-Z\\' 'a-z/'; }
 
-fresh="${ORB_FRESH:-}"
-if [ "${1:-}" = "--fresh" ]; then fresh=1; shift; fi
+fresh="${ORB_FRESH:-}"; limit=""
+while :; do   # the launcher's own options, first, in any order
+  case "${1:-}" in
+    --fresh) fresh=1; shift ;;
+    --time-limit) [ -n "${2:-}" ] || refuse "--time-limit takes seconds (0 or none: no limit)"; limit="$2"; shift 2 ;;
+    --time-limit=*) limit="${1#*=}"; shift ;;
+    *) break ;;
+  esac
+done
 data="${ORB_RUN_DATA:-${TMPDIR:-/tmp}/orb-run-data/${CLAUDE_CODE_SESSION_ID:-shell}}"
 data="$(posix "$data")"
 case "$data" in /*) ;; *) data="$(pwd)/$data" ;; esac
@@ -152,12 +167,13 @@ if [ -z "$exe" ]; then
 fi
 [ "$(lower "$(posix "$exe")")" = "$(lower "$self")" ] && refuse "the engine named is this script"
 
-headless=0 exporting=0 userargs=0
+headless=0 exporting=0 userargs=0 scripted=0
 for a in "$@"; do
   [ "$a" = "--" ] && userargs=1
   [ "$userargs" = 1 ] && continue
   case "$a" in
     --headless) headless=1 ;;
+    --script|--script=*|-s) scripted=1 ;;
     --display-driver|--display-driver=*) refuse "$a: runs are headless only (pictures come from the web build, through tools/machine)" ;;
     --export-release|--export-debug|--export-pack|--export-patch) exporting=1 ;;
   esac
@@ -168,4 +184,75 @@ elif [ -z "$fresh" ] || [ "$fresh" = 0 ]; then put_templates || true; fi   # a k
 
 export APPDATA="$(native "$data/appdata")" LOCALAPPDATA="$(native "$data/localappdata")" HOME="$(native "$data/home")" USERPROFILE="$(native "$data/home")"
 export XDG_DATA_HOME="$(native "$data/xdg")" XDG_CONFIG_HOME="$(native "$data/xdgconfig")" XDG_CACHE_HOME="$(native "$data/xdgcache")"
-if [ "$headless" = 1 ]; then exec "$exe" "$@"; else exec "$exe" --headless "$@"; fi
+# An export writes its settings through <temp>/tmpproject.binary. Two exports at once share that file, and the one that cannot open it still EXITS 0 with a pack that never starts (2026-12-07), so each
+# export gets a temp folder of its own. Check what it wrote before using it: node tools/lib/export-guard.mjs <exported page> [--log <the log>] (the capture launchers check the pack themselves).
+if [ "$exporting" = 1 ]; then
+  t="$data/tmp/export-$$-$RANDOM"; mkdir -p "$t" || refuse "the export's temp folder cannot be made: $t"
+  export TEMP="$(native "$t")" TMP="$(native "$t")" TMPDIR="$t"
+fi
+[ "$headless" = 1 ] || set -- --headless "$@"
+
+# A --script run is guarded (see the top): the engine is a child, its output passes through, and a log line that shows a script did not compile, or the time limit, stops it.
+guarded_run() {
+  local lim="$1" g epid wpid fo fe rc hit i awkprog
+  shift
+  g="$data/.guard-$$-$RANDOM"
+  : > "$g.pid"
+  # one filter per stream, each on its own descriptor; on the first compile-failure line it writes that line down and stops the engine (its pid is in the pid file by then)
+  awkprog='
+    function stop(   p, i) {
+      for (i = 0; i < 100 && (getline p < PF) <= 0; i++) { close(PF); system("sleep 0.1") }
+      close(PF)
+      if (p != "") system("kill -TERM " p " 2>/dev/null")
+    }
+    { print; fflush() }
+    W != "0" && !seen && ($0 ~ /^[ 	]*(SCRIPT ERROR: )?(Parse|Compile) Error:/ || $0 ~ /^[ 	]*ERROR: Failed to load script/ || $0 ~ /^[ 	]*ERROR:.*Compilation failed/) {
+      seen = 1; print $0 > HF; close(HF); stop()
+    }'
+  # the engine writes into two pipes this script owns, so that a child the engine leaves behind cannot keep this script waiting
+  if mkfifo "$g.o" "$g.e" 2>/dev/null; then
+    awk -v PF="$g.pid" -v HF="$g.hit" -v W="${ORB_RUN_LOGWATCH:-1}" "$awkprog" < "$g.o" & fo=$!
+    awk -v PF="$g.pid" -v HF="$g.hit" -v W="${ORB_RUN_LOGWATCH:-1}" "$awkprog" < "$g.e" >&2 & fe=$!
+    "$@" > "$g.o" 2> "$g.e" 0<&0 &
+  else
+    echo "godot-run: no named pipes here: the run keeps its time limit, but its log is not watched" >&2
+    fo=""; fe=""
+    "$@" &
+  fi
+  epid=$!
+  echo "$epid" > "$g.pid"
+  (  # the clock, and the second stop for an engine that ignores the first
+    start=$SECONDS; hs=0
+    while kill -0 "$epid" 2>/dev/null; do
+      sleep 1
+      if [ -e "$g.hit" ]; then hs=$((hs + 1)); [ "$hs" -ge 5 ] && kill -KILL "$epid" 2>/dev/null; fi
+      if [ "$lim" -gt 0 ] && [ $((SECONDS - start)) -ge "$lim" ]; then
+        : > "$g.timeout"; kill -TERM "$epid" 2>/dev/null; sleep 8; kill -KILL "$epid" 2>/dev/null; break
+      fi
+    done
+  ) &
+  wpid=$!
+  trap 'kill -TERM "$epid" 2>/dev/null; kill "$wpid" 2>/dev/null; sleep 1; kill -KILL "$epid" 2>/dev/null; exit 143' TERM INT HUP
+  wait "$epid"; rc=$?
+  kill "$wpid" 2>/dev/null; wait "$wpid" 2>/dev/null
+  if [ -n "$fo" ]; then   # the filters finish the log's last lines (at most 5 s: a child of the engine can hold a pipe open)
+    for i in $(seq 1 50); do { kill -0 "$fo" 2>/dev/null || kill -0 "$fe" 2>/dev/null; } || break; sleep 0.1; done
+    kill "$fo" "$fe" 2>/dev/null; wait "$fo" "$fe" 2>/dev/null
+  fi
+  hit="$(head -n 1 "$g.hit" 2>/dev/null | cut -c1-200)"
+  if [ -n "$hit" ]; then
+    echo "godot-run: STOPPED: the log shows a script that did not compile ($hit); the engine was stopped, as it would otherwise run the main scene and never exit (ORB_RUN_LOGWATCH=0 turns this off)" >&2
+    rc=3
+  elif [ -e "$g.timeout" ]; then
+    echo "godot-run: STOPPED: the time limit of $lim s was reached (--time-limit N or ORB_RUN_TIMEOUT=N changes it, 0 turns it off)" >&2
+    rc=124
+  fi
+  rm -f -- "${g:?}.pid" "${g:?}.hit" "${g:?}.timeout" "${g:?}.o" "${g:?}.e"
+  exit "$rc"
+}
+if [ "$scripted" = 1 ] && [ "$exporting" = 0 ] && [ -z "$program" ]; then
+  lim="${limit:-${ORB_RUN_TIMEOUT:-7200}}"
+  case "$lim" in none|off) lim=0 ;; ''|*[!0-9]*) refuse "the time limit is whole seconds, or 0 or none for no limit: $lim" ;; esac
+  guarded_run "$((10#$lim))" "$exe" "$@"
+fi
+exec "$exe" "$@"

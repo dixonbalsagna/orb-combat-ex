@@ -23,6 +23,7 @@ import { isOn } from './switches.mjs';
 import { shellSnippet, injectShell } from '../lib/audio-shell.mjs';
 import { setWebCustomTemplate } from '../flash/web-preset.mjs';
 import { fetchTemplate } from '../site-template.mjs';
+import { exportProblems, refusal } from '../lib/export-guard.mjs';
 
 /** The final list of the page's switch rows, one line each, with ON, WAITING (and why) or OFF (and why) and the data key: what a build is checked against. */
 export function switchList(b) {
@@ -167,6 +168,7 @@ export async function buildStackPreview(o) {
   log(`exporting Web (${tz ? 'custom' : 'standard'} template, single-threaded)`);
   code = await runGodot(g, ['--headless', '--path', tree, '--export-release', 'Web', join(web, 'index.html')], exportLog, 25 * 60 * 1000);
   if (code !== 0 || !existsSync(join(web, 'index.html'))) throw new Error(`Godot --export-release Web exited ${code}; the end of ${exportLog}:\n${tail(exportLog)}`);
+  { const broken = exportProblems(join(web, 'index.html'), readFileSync(exportLog, 'utf8')); if (broken.length) throw new Error(refusal(broken)); }
   const snip = shellSnippet(repo);   // Audio's snippet goes in EVERY page (2026-11-07), the black box's script only with blackbox
   if (!pl.active.includes('blackbox')) { const ix = join(web, 'index.html'); writeFileSync(ix, injectShell(readFileSync(ix, 'utf8'), snip)); }
   if (pl.active.includes('blackbox')) { const ix = join(web, 'index.html'); writeFileSync(ix, injectPage(readFileSync(ix, 'utf8'), { commit: r.commit, subject: r.subject, stackKey: r.key, parks: parksIn, switches: pl.active, tools: BB_FINGERPRINT, folder: key, shell: snip ? createHash('sha1').update(snip).digest('hex').slice(0, 8) : null }, snip)); log('the black box: the questions and the save are in the page'); }

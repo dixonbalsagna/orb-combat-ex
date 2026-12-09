@@ -70,7 +70,7 @@ check('both bench runs keep the game\'s data folders inside the scratch folder',
   check('the folder listing is sorted, with forward slashes and sizes', folderListing(dir).join('|') === 'b/a.txt 5|z.txt 3', folderListing(dir).join('|'));
   rmSync(dir, { recursive: true, force: true });
 }
-check("the build runs the testers' preflight (words final, channel filled) before the import and the first export, and runs the import and the exports with their own data folders", src.indexOf("the testers\\' words are final and the report channel is filled") > 0 && src.indexOf("the testers\\' words are final and the report channel is filled") < src.indexOf("'--import'") && /'--import'\], \{ below: true, limitMs: 10 \* 60 \* 1000, env: playEnv\(scratch\) \}/.test(src) && /'--export-release', PRESETS\[platform\], bin\], \{ below: true, env: playEnv\(scratch\) \}/.test(src));
+check("the build runs the testers' preflight (words final, channel filled) before the import and the first export, and runs the import and the exports with their own data folders", src.indexOf("the testers\\' words are final and the report channel is filled") > 0 && src.indexOf("the testers\\' words are final and the report channel is filled") < src.indexOf("'--import'") && /'--import'\], \{ below: true, limitMs: 10 \* 60 \* 1000, env: playEnv\(scratch\) \}/.test(src) && /'--export-release', PRESETS\[platform\], bin\], \{ below: true, env: tempEnv\(playEnv\(scratch\), join\(scratch, 'tmp'\)\) \}/.test(src));
 {
   const t = join(tmpdir(), `lb-tpl-${process.pid}`), src = join(t, 'src', '4.7.2.stable'), dst = join(t, 'dst');
   mkdirSync(src, { recursive: true });

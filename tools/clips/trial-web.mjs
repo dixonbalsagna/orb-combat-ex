@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportRevision } from '../flash/head-export.mjs';
 import { linkTemplates, userdataEnv } from '../lib/userdata.mjs';
+import { exportProblems, refusal, tempEnv } from '../lib/export-guard.mjs';
 import { applyRows, choose, loadList, LIST_FILE } from '../trial-switches.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -53,7 +54,7 @@ export function godotExe(given) {
 export function engine(godot, args, userdata, logFile, limitMs = 25 * 60 * 1000) {
   return new Promise((ok) => {
     const fd = openSync(logFile, 'w');
-    const child = spawn(godot, ['--headless', ...args], { stdio: ['ignore', fd, fd], windowsHide: true, env: userdataEnv(userdata) });
+    const child = spawn(godot, ['--headless', ...args], { stdio: ['ignore', fd, fd], windowsHide: true, env: args.includes('--export-release') ? tempEnv(userdataEnv(userdata)) : userdataEnv(userdata) });
     try { setPriority(child.pid, osConstants.priority.PRIORITY_BELOW_NORMAL); } catch { /* already gone */ }
     const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } }, limitMs);
     child.on('error', () => { clearTimeout(timer); closeSync(fd); ok(-1); });
@@ -103,6 +104,7 @@ export async function buildTrial({ out, rev = 'HEAD', parks = [], switches = [],
   log('exporting Web');
   code = await engine(exe, ['--path', tree, '--export-release', 'Web', join(web, 'index.html')], userdata, exportLog);
   if (code !== 0 || !existsSync(join(web, 'index.html'))) throw new Error(`the Web export exited ${code}: see ${exportLog}`);
+  { const broken = exportProblems(join(web, 'index.html'), readFileSync(exportLog, 'utf8')); if (broken.length) throw new Error(refusal(broken)); }
   record.scriptErrors = [...errorsIn(importLog), ...errorsIn(exportLog)];
   if (record.scriptErrors.length) throw new Error(`script errors in the build: ${record.scriptErrors[0]} (see ${exportLog})`);
   writeFileSync(join(dir, 'trial.json'), `${JSON.stringify(record, null, 2)}\n`);

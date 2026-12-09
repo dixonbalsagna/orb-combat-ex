@@ -29,9 +29,13 @@ say "export $SHORT"
 if [ ! -f "$W/web/index.html" ]; then
   rm -rf "$W/x" "$W/web"; mkdir -p "$W/x" "$W/web"
   git archive "$FULL" | tar -x -C "$W/x" || exit 2
-  ( cd "$W/x" && "$G" --headless --path . --import > "$W/import.log" 2>&1; "$G" --headless --path . --export-release "Web" "$W/web/index.html" > "$W/export.log" 2>&1 )
+  # the export gets a temp folder of its own: two exports sharing <temp>/tmpproject.binary write a pack that never starts
+  ET="$W/tmp-export"; mkdir -p "$ET"; command -v cygpath > /dev/null 2>&1 && ET="$(cygpath -m "$ET")"
+  ( cd "$W/x" && "$G" --headless --path . --import > "$W/import.log" 2>&1; TEMP="$ET" TMP="$ET" TMPDIR="$ET" "$G" --headless --path . --export-release "Web" "$W/web/index.html" > "$W/export.log" 2>&1 )
   [ -f "$W/web/index.html" ] || { echo "export failed: see $W/export.log"; exit 3; }
 fi
+LOGARG=(); [ -f "$W/export.log" ] && LOGARG=(--log "$W/export.log")
+node tools/lib/export-guard.mjs "$W/web/index.html" "${LOGARG[@]}" || exit 3   # also on a kept export
 
 CLIP_ARGS=(--dir "$W/web" --path "/index.html?flashcap=1" --jobs 3 --keep-ranges)
 say "the full required set"

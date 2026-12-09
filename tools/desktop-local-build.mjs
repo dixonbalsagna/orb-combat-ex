@@ -48,6 +48,7 @@ import { CHANNEL_FILE } from './desktop-package.mjs';
 import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
 import { RECORD_FILE, changeList, findPrevious, switchSetOf, tableAt, tableLines } from './build-changes.mjs';
 import { userdataEnv } from './lib/userdata.mjs';
+import { exportProblems, refusal, tempEnv } from './lib/export-guard.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OWNER_NOTICE = 'site-interim-owner.json';
@@ -303,8 +304,9 @@ async function main() {
       const n = names(c8, platform, audience, switched), program = PROGRAMS[platform];
       const exp = join(scratch, 'export-' + platform); mkdirSync(exp, { recursive: true });
       const bin = join(exp, program);
-      x = await run(godot, ['--headless', '--path', tree, '--export-release', PRESETS[platform], bin], { below: true, env: playEnv(scratch) });
+      x = await run(godot, ['--headless', '--path', tree, '--export-release', PRESETS[platform], bin], { below: true, env: tempEnv(playEnv(scratch), join(scratch, 'tmp')) });
       step(`export "${PRESETS[platform]}" (release, Compatibility, x86_64, pck embedded)`, x.code === 0 && existsSync(bin), existsSync(bin) ? `${statSync(bin).size} bytes` : `exit ${x.code}: ${x.out.trim().split(/\r?\n/).pop()}`);
+      { const broken = existsSync(bin) ? exportProblems(bin, x.out) : []; if (broken.length) { step('the export is sound', false, broken[0]); throw new Error(refusal(broken)); } }
       let benchLine = '';
       if (canPlay(platform, process.platform)) {
         const b2 = await run(bin, ['--headless', '--fixed-fps', '60', '--', '--seed=4', `--frames=${frames}`, '--bench'], { cwd: exp, below: true, env: playEnv(scratch) });

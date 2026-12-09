@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { templatesDir, userdataEnv } from './lib/userdata.mjs';
+import { exportProblems } from './lib/export-guard.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REQUIRE = process.argv.includes('--require');
@@ -40,7 +41,8 @@ try {
     const r = spawnSync(bash, [fwd(join(HERE, 'godot-run.sh')), '--fresh', '--path', fwd(tiny), '--export-release', 'Web', fwd(join(out, 'index.html'))],
       { encoding: 'utf8', timeout: 600000, env: { ...env, GODOT: '', ORB_GODOT_EXE: fwd(godot), ORB_RUN_DATA: fwd(join(dir, `data-${name}`)) } });
     const size = (f) => { try { return statSync(join(out, f)).size; } catch { return 0; } };
-    return { ok: r.status === 0 && size('index.wasm') > 1e6 && size('index.pck') > 0 && size('index.html') > 0, say: `${r.status} wasm ${size('index.wasm')} pck ${size('index.pck')}\n${String(r.stderr || '').slice(-600)}` };
+    const broken = exportProblems(join(out, 'index.html'), `${r.stdout || ''}\n${r.stderr || ''}`);
+    return { ok: r.status === 0 && size('index.wasm') > 1e6 && size('index.pck') > 0 && size('index.html') > 0 && !broken.length, say: `${r.status} wasm ${size('index.wasm')} pck ${size('index.pck')}\n${broken.join('\n')}\n${String(r.stderr || '').slice(-600)}` };
   };
   const a = run('plain', process.env);
   check('an export through the launcher writes the page, the engine and the pack', a.ok, a.say);
@@ -48,6 +50,11 @@ try {
   delete moved.ORB_TEMPLATES;
   const b = run('moved', moved);
   check('so does one from an environment whose data folders were moved already', b.ok, b.say);
+  // the trap itself: a temp folder where tmpproject.binary cannot be written (what a second export holding it does). The launcher gives the export its own, so it comes out sound.
+  const poisoned = join(dir, 'poisoned-temp');
+  mkdirSync(join(poisoned, 'tmpproject.binary'), { recursive: true });
+  const c = run('poisoned', { ...process.env, TEMP: poisoned, TMP: poisoned, TMPDIR: poisoned });
+  check('an export through the launcher is sound although the shared temp folder cannot take tmpproject.binary', c.ok, c.say);
   check('the installed templates are as they were (names, sizes, times)', listing() === before);
 } finally { rmSync(dir, { recursive: true, force: true }); }
 console.log(failed ? `EXPORT CHECK: ${failed} FAILED` : 'EXPORT CHECK: all ok');

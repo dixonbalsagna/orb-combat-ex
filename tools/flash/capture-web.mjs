@@ -57,6 +57,12 @@ let recordHash = null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (m) => console.log(`[capture-web] ${m}`);
 
+// a broken export never starts the game: say so now, not after the capture has waited its time out
+if (DIR && !has('--mock')) {
+  const { siteProblems, refusal } = await import('../lib/export-guard.mjs');
+  const broken = siteProblems(DIR, opt('--path', '/play/'));
+  if (broken.length) { console.error(`[capture-web] ${refusal(broken)}`); process.exit(2); }
+}
 let server;
 let pageUrl = URL_;
 if (DIR) {

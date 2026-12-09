@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cleanPaths } from '../record-paths.mjs';
 import { isolatedEnv } from '../smoke/mode-smoke.mjs';
 import { scanPaths, machineNames } from '../report-scan.mjs';
+import { exportProblems, refusal } from '../lib/export-guard.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const REASON = 'forced crash test (scratch)';
@@ -110,6 +111,7 @@ async function main() {
     const exe = join(exp, win ? 'orb-combat-ex.exe' : 'orb-combat-ex.x86_64');
     code = await runGodot({ godot }, ['--headless', '--path', tree, '--export-release', preset, exe], join(scratch, 'export.log'), 15 * 60 * 1000);
     if (!existsSync(exe)) throw new Error('export failed');
+    { const broken = exportProblems(exe, readFileSync(join(scratch, 'export.log'), 'utf8')); if (broken.length) throw new Error(refusal(broken)); }
     if (!win) spawnSync('chmod', ['+x', exe]);
     row(`the "${preset}" release export with the probe`, true, `${statSync(exe).size} bytes`);
 

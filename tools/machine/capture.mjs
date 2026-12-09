@@ -42,6 +42,12 @@ if (!exe) usage('no Chrome found: pass --browser-path');
 if (cmd !== 'eval' && !opt('--out')) usage('--out is required');
 if (cmd === 'eval' && !opt('--js')) usage('--js is required');
 
+// a broken export never starts the game: say so before a browser does
+if (DIR) {
+  const { siteProblems, refusal } = await import('../lib/export-guard.mjs');
+  const broken = siteProblems(DIR, opt('--path', '/index.html'));
+  if (broken.length) { console.error(`[capture] ${refusal(broken)}`); process.exit(2); }
+}
 let server;
 let url = URL_;
 if (DIR) {

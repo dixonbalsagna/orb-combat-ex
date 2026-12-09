@@ -16,6 +16,7 @@ import { constants as osConstants, setPriority } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportRevision } from './head-export.mjs';
 import { captureWindow, patchCapture } from './record-hook.mjs';
+import { exportProblems, refusal } from '../lib/export-guard.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
@@ -93,6 +94,8 @@ function main(argv) {
     if (e.code !== 0 || !existsSync(join(site, 'index.html'))) throw new Error(`the web export failed: ${e.out.split('\n').slice(-8).join('\n')}`);
     const bad = e.out.split(/\r?\n/).filter((l) => /Parse Error|SCRIPT ERROR/.test(l));
     if (bad.length) throw new Error(`the export has script errors: ${bad.slice(0, 3).join(' | ')}`);
+    const broken = exportProblems(join(site, 'index.html'), e.out);
+    if (broken.length) throw new Error(refusal(broken));
   }
   console.log(`[match-read] replaying the file headless (the whole match, then to tick ${to})`);
   const c = godot(['--path', tree, '--script', 'res://tools/flash/record_check.gd', '--', `--file=${record.split('\\').join('/')}`, `--at=${to}`]);

@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { applyCrumbs, applyPrivacy, crumbsOn } from './site-crumbs.mjs';
 import { setWebCustomTemplate } from './flash/web-preset.mjs';
 import { templateFor, RECORD_FILE } from './site-template.mjs';
+import { exportProblems, refusal, tempEnv } from './lib/export-guard.mjs';
 
 const HERE = import.meta.dirname;
 const REPO = resolve(HERE, '..');
@@ -79,7 +80,7 @@ export function exportPinned(pin, webDir, o = {}) {
   const run = (args) => {
     const cmd = o.godotNode ? process.execPath : o.godot;
     const a = o.godotNode ? [o.godotNode, ...args] : args;
-    const s = spawnSync(cmd, a, { cwd: tree, stdio: 'inherit' });
+    const s = spawnSync(cmd, a, { cwd: tree, stdio: 'inherit', env: args.includes('--export-release') ? tempEnv() : process.env });
     if (s.status !== 0) throw new Error(`${cmd} ${args.join(' ')} exited ${s.status}`);
   };
   // the interim's export locks Reduce flashing on (docs/ui/reduce-flashing-lock.md, Legal RL-156): one word in the export's features.json, set here so the pinned commit need not carry it
@@ -107,6 +108,7 @@ export function exportPinned(pin, webDir, o = {}) {
   run(['--headless', '--path', tree, '--import']);
   run(['--headless', '--path', tree, '--export-release', 'Web', join(webDir, 'index.html')]);
   if (!existsSync(join(webDir, 'index.html'))) throw new Error('the pinned export produced no index.html');
+  { const broken = exportProblems(join(webDir, 'index.html')); if (broken.length) throw new Error(refusal(broken)); }
   return tree;
 }
 

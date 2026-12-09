@@ -23,6 +23,7 @@ import { exportRevision } from '../flash/head-export.mjs';
 import { scriptErrors } from '../gate.mjs';
 import { patchHost, injectPage, hasHeader } from './blackbox.mjs';
 import { shellSnippet, injectShell } from '../lib/audio-shell.mjs';
+import { exportProblems, refusal, tempEnv } from '../lib/export-guard.mjs';
 import { IDS, SWITCHES, LANDED_PROBES, isOn, KICK_SAMPLES, HITSTOP_SAMPLES, PEAK_SAMPLES, EDITS_FINGERPRINT, flip, parts, locate, present, patchMain, resolve as resolveSwitches, tableWith, loadPending } from './switches.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -49,7 +50,8 @@ export function runGodot(o, args, logFile, limitMs) {
     const fd = openSync(logFile, 'w');
     const cmd = o.godotNode ? process.execPath : o.godot;
     const a = o.godotNode ? [o.godotNode, ...args] : args;
-    const child = spawn(cmd, a, { stdio: ['ignore', fd, fd], windowsHide: true });
+    const env = args.some((x) => String(x).startsWith('--export-')) ? tempEnv() : process.env;   // an export gets a temp folder of its own
+    const child = spawn(cmd, a, { stdio: ['ignore', fd, fd], windowsHide: true, env });
     try { setPriority(child.pid, osConstants.priority.PRIORITY_BELOW_NORMAL); } catch { /* the child may already be gone */ }
     const timer = setTimeout(() => { try { child.kill(); } catch { /* gone */ } }, limitMs);
     child.on('error', () => { clearTimeout(timer); closeSync(fd); ok(-1); });
@@ -230,6 +232,7 @@ export async function buildPreview(o) {
   log('exporting Web (standard template, single-threaded)');
   code = await runGodot(g, ['--headless', '--path', tree, '--export-release', 'Web', join(web, 'index.html')], exportLog, 25 * 60 * 1000);
   if (code !== 0 || !existsSync(join(web, 'index.html'))) throw new Error(`Godot --export-release Web exited ${code}; the end of ${exportLog}:\n${tail(exportLog)}`);
+  { const broken = exportProblems(join(web, 'index.html'), readFileSync(exportLog, 'utf8')); if (broken.length) throw new Error(refusal(broken)); }
   { const ix = join(web, 'index.html'); const snip = shellSnippet(repo); const h0 = readFileSync(ix, 'utf8'); const h1 = pl.active.includes('blackbox') ? injectPage(h0, null, snip) : injectShell(h0, snip); writeFileSync(ix, h1); if (pl.active.includes('blackbox')) log('the black box: the questions and the save are in the page'); log(h1.includes('data-orb-shell') ? 'the audio shell snippet is in the page head (a pad press wakes the engine\'s audio)' : 'WARNING: no audio shell snippet in this page (docs/audio/shell-snippet.js is not in the checkout)'); }
   out.scriptErrors = scriptErrors(`${tail(importLog, 4000)}\n${tail(exportLog, 4000)}`).slice(0, 6);
   if (!o.keepTree) rmSync(tree, { recursive: true, force: true });

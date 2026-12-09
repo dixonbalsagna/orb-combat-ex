@@ -14,6 +14,7 @@ import { cleanPaths } from '../record-paths.mjs';
 import { linkTemplates, userdataEnv } from '../lib/userdata.mjs';
 import { logsUnder } from '../crash/crash-check.mjs';
 import { templatesNeeded } from '../desktop-local-build.mjs';
+import { exportProblems, refusal, tempEnv } from '../lib/export-guard.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const CORE_FROM = 'ui/tools/restart_check_core.gd';
@@ -95,8 +96,9 @@ async function main() {
     if (imp.code !== 0) throw new Error('import failed');
     const exp = join(scratch, 'export'); mkdirSync(exp);
     const exe = join(exp, win ? 'orb-combat-ex.exe' : 'orb-combat-ex.x86_64');
-    await run(godot, ['--headless', '--path', tree, '--export-release', preset, exe], buildEnv, 15 * 60 * 1000, tree);
+    const built = await run(godot, ['--headless', '--path', tree, '--export-release', preset, exe], tempEnv(buildEnv, join(scratch, 'tmp')), 15 * 60 * 1000, tree);
     if (!existsSync(exe)) throw new Error('export failed');
+    { const broken = exportProblems(exe, built.out); if (broken.length) throw new Error(refusal(broken)); }
     if (!win) spawnSync('chmod', ['+x', exe]);
     row(`the "${preset}" release export with the check added`, true, `${statSync(exe).size} bytes`);
 

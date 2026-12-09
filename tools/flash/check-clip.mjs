@@ -2,7 +2,7 @@
 // headless Chrome, analyses them at the standard's reference size against the gate (2.5 flashes in any second, Legal's RL-119), keeps the frames of the worst second and of every dip,
 // and prints the verdict. Zero cost, one Godot process (the export), headless only.
 //
-//   node tools/flash/check-clip.mjs --clip collapse-normal[,collapse-reduced] [--out <folder>] [--head] [--site <built site dir>] [--godot <exe>] [--jobs 2] [--software] [--ticks N]
+//   node tools/flash/check-clip.mjs --clip collapse-normal[,collapse-reduced] [--out <folder>] [--head] [--site <built site dir>] [--godot <exe>] [--jobs 2] [--software] [--ticks N] [--session <title>]
 //   --software: software rendering (no GPU, as on a CI runner); --ticks N: only the first N ticks (a speed measurement; the verdict covers only those)
 //
 // Clip ids: mash, clash, signature, transform, collapse, ai-<seed> (and ai-<A>-<B>-<seed> for another pairing), each with -normal or -reduced (tools/flash/sources.json has the list).
@@ -15,6 +15,7 @@ import { tmpdir, platform } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exportRevision } from './head-export.mjs';
+import { exportProblems, refusal, tempEnv } from '../lib/export-guard.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..', '..');
@@ -22,7 +23,11 @@ const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
 const CLIP = opt('--clip');
 if (!CLIP) { console.error('usage: node tools/flash/check-clip.mjs --clip collapse-normal[,collapse-reduced] [--out <folder>] [--head] [--site <dir>] [--godot <exe>] [--jobs 2] [--budget]'); process.exit(2); }
-const OUT = resolve(opt('--out', join(tmpdir(), 'flash-check-clip')));
+// whose capture this is, asked for before the export so that a run with no name stops in its first second (the launcher puts it in the browser's profile folder)
+const SESSION = opt('--session') || process.env.MERIDIAN_SESSION || (process.env.GITHUB_ACTIONS === 'true' ? 'ci' : '');
+if (!SESSION) { console.error('[check-clip] REFUSED: whose run is this? Set MERIDIAN_SESSION or pass --session <your session title>.'); process.exit(2); }
+process.env.MERIDIAN_SESSION = SESSION;   // the capture processes take it from here
+const OUT = resolve(opt('--out', join(tmpdir(), `flash-check-clip-${SESSION.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`)));   // not one folder for every session: two exports into it would mix
 mkdirSync(OUT, { recursive: true });
 const t0 = Date.now();
 const secs = () => `${Math.round((Date.now() - t0) / 1000)} s`;
@@ -49,8 +54,10 @@ if (!site) {
   console.log(`[check-clip] exporting the web build of ${argv.includes('--head') ? 'HEAD' : 'the working tree'} (${secs()})`);
   for (const args of [['--headless', '--path', project, '--import'], ['--headless', '--path', project, '--export-release', 'Web', join(OUT, 'site', 'index.html')]]) {
     if (args[3] === '--export-release') mkdirSync(join(OUT, 'site'), { recursive: true });
-    const r = spawnSync(exe, args, { encoding: 'utf8', timeout: 900000 });
-    if (r.status !== 0 && args.includes('--export-release')) { console.error(`the web export failed:\n${(r.stdout || '').split('\n').slice(-8).join('\n')}`); process.exit(1); }
+    const exporting = args.includes('--export-release');
+    const r = spawnSync(exe, args, { encoding: 'utf8', timeout: 900000, maxBuffer: 1 << 26, env: exporting ? tempEnv() : process.env });
+    if (r.status !== 0 && exporting) { console.error(`the web export failed:\n${(r.stdout || '').split('\n').slice(-8).join('\n')}`); process.exit(1); }
+    if (exporting) { const broken = exportProblems(join(OUT, 'site', 'index.html'), `${r.stdout || ''}\n${r.stderr || ''}`); if (broken.length) { console.error(`[check-clip] ${refusal(broken)}`); process.exit(1); } }
   }
   site = join(OUT, 'site');
 }
