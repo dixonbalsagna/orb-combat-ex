@@ -8,6 +8,8 @@ Orb's stand-in, 2026-12-07 (Monday evening), for the EP. A proposal: nothing her
 
 Sections 10 and 11 are written for Orb and use no team words. The rest is for the team.
 
+**Added 2026-12-09:** section 12, my provisional answers to Orb's four questions, so steps 5 and 6 can be built behind a switch before Orb has played. Orb's own answers override it.
+
 ## 1. In short
 
 1. **One rule for every mode: you have one target, and it stays yours until you change it.** Today in Pile-On every press picks again, which is where the surprises come from.
@@ -235,3 +237,63 @@ Steps 1 to 3 need no decision from Orb and could be built while the answers come
 2. **Reach your left thumb to the D-pad in the middle of a fight** (it does nothing yet). **Is that a comfortable place for "next target" and "to my partner", or does leaving the stick for a moment bother you?**
 3. **To get back to your partner: would you use "press down, then hold an attack to fly to them, let go to stop"? Or would you rather only steer there yourself, with a clearer pointer?**
 4. **Would a thin outline in your colour on the enemy you're locked on to be welcome, or is that the kind of marker you don't want on fighters?** Without it, the cues are your fighter turning to face them, the picture holding them, the enemy squaring up to you, and the sound.
+
+## 12. Provisional answers, until Orb has played (the stand-in's guesses, 2026-12-09)
+
+**PROVISIONAL. These are my estimates of what Orb would say; Orb hasn't answered. Orb's own answers after the play test override every line here, and nothing in this section is an approval.** The EP asked for them so steps 5 and 6 can be built behind a switch now and need not wait. Each answer says what would change if Orb answers the other way, so the team can see what is safe to build.
+
+The spec's questions 1 to 4 (section 11) are the play page's questions 5 to 8, in the same words. One answer each.
+
+### Question 1 (play page 5): stay on your target, or take whoever is closest?
+
+- **My answer: stay.** How sure: high.
+- **Why:** it is the ask itself. Orb's words were that the player should "always feel like they're attacking the fighter they intend to" and that a change should never be "a surprise or frustrating". The hop to the weak enemy (S1) is a change nobody chose.
+- **If Orb says "closest":** steps 2 and 3 of section 4's order swap, so with no stick the nearest enemy within 8 bh comes before the kept target. Everything else in step 1 stands: the cone, the right stick aiming its own strike, the shot chosen at its own press, the 1.5 bh step, the change's sound. Hold to go would then fly to whoever is in front at the press and stay on them for that one flight.
+- **Build now:** step 1 as written, with "kept before near" as one data switch so the swap costs no code.
+
+### Question 2 (play page 6): is the D-pad a comfortable place?
+
+- **My answer: yes as a second way, never as the only way.** How sure: low to medium. This is about Orb's own hands and only the play test can say.
+- **Why:** I think Orb would accept a thumb leaving the stick in a calm moment (choosing a far enemy, heading for a partner) and would dislike it in the thick of a brawl, since the left stick is how you move and defend. In Pile-On that holds up: a right-stick flick already changes target in a fight, so the D-pad is never needed mid-brawl.
+- **The weak spot:** where the four strikes exist (one against one has no switch to make; Team Battle does), a flick away while trading blows is the away move, so there the D-pad is the only way to change target mid-fight. That is a Team Battle problem (step 7), not a Pile-On one.
+- **If Orb says it bothers them:** the actions stay and the buttons move. "Previous", "next", "partner" and "call" are four named actions in the input record; which button sends them is a line in the layout data. Controls would bring two other places to try.
+- **Build now:** step 4's four actions under their own names, with the D-pad as the first binding. No code should read "D-pad"; it should read the action.
+
+### Question 3 (play page 7): fly to your partner on a held attack, or steer yourself with a clearer pointer?
+
+- **My answer: both. Build the flight, and make the pointer clear whichever way this goes.** How sure: medium.
+- **Why:** Orb asked for "being able to close distance with your co-op partner when you want to team up". Flying there yourself already works today, so I read the ask as wanting more than that. The flight respects Orb's agency rule because it is a hold that ends on release. And the pointer is needed in both cases: you can't team up with someone you can't find.
+- **One thing I'd change so it never surprises Orb: the heading lapses.** As written, D-pad down leaves your partner as your destination until you choose an enemy. Press down, change your mind, and a little later your attacks would go nowhere near the enemy beside you. So:
+  - D-pad down *arms* the heading: your fighter turns to your partner and the picture leans their way.
+  - Hold an attack within 2 seconds and you fly (first value 120 ticks, data).
+  - Otherwise it lapses and your last target is yours again, with the usual change sound.
+  - A tap while it is armed, with an enemy within 2 bh, hits that enemy and ends the heading. A tap is never thrown toward your partner.
+- **The same six conditions as hold to go** (section 4), with "your partner" in place of "your target", plus: you arrive two body heights to their side, and no blow ever lands on them.
+- **If Orb says "I'd rather steer myself":** the flight's switch stays off and its code (about 40 to 80 lines, Encounter's count) is removed later. D-pad down keeps the turn, the lean and one pulse of the partner pointer, as a "where are they?" press. D-pad up, the call, is unchanged. Camera's three regroup tests are still worth running, because two players steering toward each other pump the picture the same way.
+- **Build now:** step 6 behind its own data switch, off on main. The pointer to your partner is not behind the switch.
+
+### Question 4 (play page 8): a thin outline on your target?
+
+- **My answer: no.** How sure: high.
+- **Why:** Orb rejected markers over the fighters on 2026-10-18, and an outline on a body is one, however thin. Orb's rule stands until Orb changes it.
+- **So:** no outline is built, on or off by default, and nothing else is drawn on a fighter to show the target. The cues are section 6's first five. The one extra that is allowed is tinting the target's pointer at the screen's edge when the target is off screen, since that is not over a fighter.
+- **If Orb says it would be welcome:** UI and VFX build it as a setting, and Orb says whether it starts on. Until then it is not on any build order.
+
+### What these answers free up
+
+| Step | Can it be built now? | Behind |
+| :--- | :--- | :--- |
+| 5, hold to go | Yes. Game Design ruled it; none of the four answers changes its code, only who it flies to (question 1) | its own data switch, off on main |
+| 6, the partner flight | Yes, as provisional. Needs Game Design's word first (below) | its own data switch, off on main |
+| 6, the call and the partner pointer | Yes. No answer changes them | no switch needed |
+| 4, the four actions | Yes. Question 2 can only move the buttons | the layout data |
+| The outline | No | not built |
+
+Whether either switch is on in the build Orb plays next is the EP's call, not mine.
+
+### Two holes these answers showed, for Game Design
+
+1. **Hold to go with no target.** Section 4 says a hold flies after "your own target only", and that with no target a press swings at the air and turns you to face the nearest enemy. So a player with no target and every enemy far away could hold an attack and go nowhere, which breaks "never out of range". I think Orb would expect the hold to take the enemy you have just been turned to face as your target, with the change's sound, and then fly. It is still the player's own act: a hold, ended by letting go.
+2. **Pointing past the lunge.** Pointing picks "within the press's reach". Until the D-pad exists (step 4), nothing can pick an enemy past the lunge, so step 5 built before step 4 would have no far target to fly to except by hole 1. For a held press I'd let the cone reach as far as the leash (30 bh). A tap's cone stays at the lunge.
+
+Both are proposals. Neither is ruled.
