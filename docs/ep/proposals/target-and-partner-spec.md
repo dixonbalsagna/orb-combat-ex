@@ -67,7 +67,7 @@ All in the build Orb plays unless marked. "Body height" is bh. Encounter's sheet
    - A face button and a shot read the **left** stick. A right-stick strike reads the **right** stick, by the ruling below.
    - **While you are trading blows** (your target is within 2 bh), **the left stick never re-picks, in any mode.** Game Design's ruling; it replaces my 8 bh guard. Orb's rule is that the left stick moves and defends and the right hand attacks; backing off while pressing would point at whoever is behind; and in Team Battle the stick also shapes the move, so a push meant for a launch would become a new target. While trading you change target with the D-pad, or in Pile-On with a right-stick flick at someone. Past 2 bh, the left stick's cone stands.
    - **A near tie keeps your target.** Someone else must be clearly the one pointed at (first value: nearer the stick's line by a body height's worth). Camera's sheet asked for this so the pick and the picture don't flicker while bodies jostle.
-2. **Kept.** Otherwise your target, if it is still in the fight and in reach.
+2. **Kept.** Otherwise your target, if it is still in the fight and in reach. With your target past the press's reach, an enemy within 2 bh comes first: the nearest on any side, the one in front first, is hit and becomes your target, said `press`; with nobody that near, a tap swings at the air and your target is kept, and step 5's flight to the far target needs nobody within 2 bh, or the D-pad, because a hold on a press that hit someone is an ordinary held press (Game Design, provisional, 2026-12-09).
 3. **Near.** With no target and no stick: the nearest enemy within 8 bh on any side, the one in front first.
 4. **In front.** Otherwise the nearest enemy in front of you within reach. (Game Design's steps 3 and 4. My "nearest within reach" kept a lunge of up to 17.8 bh at someone behind you; an enemy behind you past 8 bh now needs a stick, the D-pad, or the turn from step 5.)
 5. **Nobody.** A swing at the air, as today, and your fighter turns. No flight on a tap, and a tap sets no target. Where the turn points (Game Design, provisional, 2026-12-09):
@@ -84,6 +84,7 @@ All in the build Orb plays unless marked. "Body height" is bh. Encounter's sheet
 
 **Your target changes only when:**
 - you point at someone else as you press (1);
+- your press takes one: from nobody, by steps 3 and 4, or the enemy on you when your target is past reach (step 2). Said `press` (Game Design, provisional, 2026-12-09);
 - you tap the D-pad (section 5);
 - it goes down or leaves: your target becomes the nearest enemy in front within 8 bh, else nobody, and the change makes its sound. In Pile-On it never becomes someone across the field by itself;
 - **in Team Battle only** (Game Design's earlier ruling, kept): once your own fight is won and the only enemies left are in the other fight, your target eases across to them by itself, with the same sound and rumble. A tap still doesn't fly you; a hold does;
@@ -94,7 +95,7 @@ All in the build Orb plays unless marked. "Body height" is bh. Encounter's sheet
 
 **It never changes** because someone else hit you, because someone came nearer, or mid-swing.
 
-**A kept press** (pressed before the last blow landed) goes to your target. If your target has fallen, it steps to a body within 1.5 bh or is dropped with its said cue. It never lunges. This is Game Design's rule already (the Pile-On page's section 6); the code doesn't do it, so step 1 fixes a bug.
+**A kept press** (pressed before the last blow landed) goes to your target. If your target has fallen, it steps to a body within 1.5 bh or is dropped with its said cue. It never takes a new body further off than 1.5 bh by itself. This is Game Design's rule already (the Pile-On page's section 6); the code doesn't do it, so step 1 fixes a bug. A right-stick flick made while a blow is on its way picks its body when the flick is made (step 1's cone, reach and near tie): if that is someone other than your target, the kept blow goes to them when it is thrown, as long as they stand and are in reach, whether or not the last blow's body fell, and they become your target, said `point`; if the flick picked your target or nobody, or its body has gone, it is a kept press like any other, and a kept face-button press never re-picks (Game Design, provisional, 2026-12-09).
 
 **In Team Battle,** a target who is in an exchange with your partner takes a single blow from outside, not an entry into their brawl (Game Design's rule, kept). Pile-On has no exchanges.
 
@@ -109,7 +110,7 @@ All in the build Orb plays unless marked. "Body height" is bh. Encounter's sheet
 
 **The rows that prove it** (Game Design's, across the thousand seeded runs):
 - **0 chase ticks without the attack held.**
-- **0 target changes from any cause besides pointing, the switch, a fall, the leash, escape, the ease across (Team Battle), the hold's take, and the partner heading's arming, lapse and arrival.** Each change makes the change sound. Game Design's row named the first four; the EP added escape and the ease across (2026-12-07); Game Design added the last two (provisional, 2026-12-09).
+- **0 target changes from any cause besides pointing, the switch, a fall, the leash, escape, a press that takes a target (`press`: from nobody by steps 3 and 4, or the enemy on you by step 2), the ease across (Team Battle), the hold's take, and the partner heading's arming, lapse and arrival.** Each change makes the change sound. Game Design's row named the first four; the EP added escape and the ease across (2026-12-07); Game Design added the hold's take, the partner heading and the press's own pick (provisional, 2026-12-09). `horde_check` counts `press` in two parts, from nobody and from a far target, to show how often the second fires.
 - **0 holds that go nowhere:** every attack held 10 ticks or more, with nobody in reach and an enemy in the fight, starts a flight (provisional, 2026-12-09).
 
 **The numbers are data** (first values, accepted by Game Design as data): cone 45°, trading distance 2 bh, near 8 bh, near-tie 1 bh, string step 1.5 bh, leash 30 bh, hold time before flying 10 ticks, the partner heading's window 120 ticks (`partner.armTicks`).
