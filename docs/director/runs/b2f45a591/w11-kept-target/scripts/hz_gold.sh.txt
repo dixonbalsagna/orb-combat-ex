@@ -1,0 +1,21 @@
+#!/bin/bash
+# hz_gold.sh <tree> <out name>: validate, the determinism lint (and self-test), the two-fighter ratchet, parity, then the golden regenerated in the
+# tree and compared byte for byte with main's (sim/core/test/golden.json at HEAD). Through the launcher, below normal, a fresh data folder a run.
+N="N"
+R="R"
+TR="${1:?tree}"; T="$N/$TR"; O="$N/g/${2:?out}"; mkdir -p "$O"; LOG="$O/log.txt"
+say() { echo "$(date +%H:%M:%S) $*" >> "$LOG"; }
+run() { local name="$1"; shift; export ORB_RUN_DATA="$N/orb-run-data/$2-$TR-$name"; rm -rf "${ORB_RUN_DATA:?}"; mkdir -p "$ORB_RUN_DATA"
+  timeout 3000 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$T" --script "$1" > "$O/$name.txt" 2>&1; local rc=$?
+  node "$R/tools/gate.mjs" --log "$O/$name.txt" > "$O/$name.gate" 2>&1 || rc="$rc gate:SCRIPT-ERROR"; echo "$rc"; }
+(cd "$T" && node tools/validate.js > "$O/validate.txt" 2>&1; echo "exit $?" >> "$O/validate.txt"; node tools/lint-determinism.mjs > "$O/lint.txt" 2>&1; echo "exit $?" >> "$O/lint.txt"; node tools/lint-determinism-selftest.mjs > "$O/lint_self.txt" 2>&1; echo "exit $?" >> "$O/lint_self.txt")
+say "validate: $(tail -2 "$O/validate.txt" | tr '\n' ' ' | cut -c1-160)"
+say "lint: $(tail -2 "$O/lint.txt" | tr '\n' ' ' | cut -c1-160); self-test: $(tail -1 "$O/lint_self.txt")"
+node "$R/tools/ratchet-two-fighter.mjs" --root "$T" > "$O/ratchet.txt" 2>&1; say "ratchet exit $?: $(tail -1 "$O/ratchet.txt" | cut -c1-160)"
+rc=$(run parity res://sim/core/tools/parity.gd hzg); say "parity exit $rc: $(grep -a -E 'FAIL|rows|passed|failed' "$O/parity.txt" | tail -1 | cut -c1-160)"
+cp "$T/sim/core/test/golden.json" "$O/golden_before.json"
+rc=$(run golden res://sim/core/tools/golden.gd hzg); cp "$T/sim/core/test/golden.json" "$O/golden_after.json"
+if [ "${3:-}" = "self" ]; then cp "$O/golden_before.json" "$O/golden_main.json"; else git -C "$R" show ${3:-929c43f9}:sim/core/test/golden.json > "$O/golden_main.json"; fi
+say "golden exit $rc: regenerated against main's: $(cmp -s "$O/golden_main.json" "$O/golden_after.json" && echo BYTE-EQUAL || echo DIFFERENT)"
+cp "$O/golden_before.json" "$T/sim/core/test/golden.json"
+say "lane done"

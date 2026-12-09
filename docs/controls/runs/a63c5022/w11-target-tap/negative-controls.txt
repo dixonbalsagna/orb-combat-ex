@@ -1,0 +1,10 @@
+Broken on purpose (the new test, each on a copy of the tree with one line changed):
+
+-- a tap for your own fall:
+target_tap_test: 63 checks, 4 failed
+
+-- a tap for a change from nobody:
+target_tap_test: 63 checks, 6 failed
+
+-- no limit of 2 in 60 ticks:
+target_tap_test: 63 checks, 3 failed

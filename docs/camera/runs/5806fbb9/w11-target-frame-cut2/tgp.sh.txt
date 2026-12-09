@@ -1,0 +1,17 @@
+#!/bin/bash
+# w11-target-frame proof on the tree tf (main 5806fbb96 + Encounter's w11 parks + this park): kp.sh's suite and gates, then the golden and horde_check.
+SP="${SP}"
+R="C:/Users/<user>/Documents/Claude Proj/Breakers-Like"
+G="$R/tools/godot-run.sh"
+export ORB_GODOT_EXE="$HOME/AppData/Local/Programs/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe"
+bash "$SP/kp.sh" tg2
+cd "$SP/tg2" || exit 1
+OUT="$SP/kp_tg2.out"
+cp sim/core/test/golden.json "$SP/j3p/golden.before2.json"
+ORB_RUN_DATA="$(ORB_RUN_DATA="$SP/ord_tgp_g" bash "$G" --fresh --where)" bash "$G" --headless --path . --script res://sim/core/tools/golden.gd > "$SP/j3p/tgp_golden.log" 2>&1; echo "golden exit $?" >> "$OUT"
+ORB_RUN_DATA="$SP/ord_tgp_g" bash "$G" --drop > /dev/null 2>&1
+cmp sim/core/test/golden.json "$R/sim/core/test/golden.json" && echo "golden_cmp same as main" >> "$OUT" || echo "golden_cmp DIFFERS" >> "$OUT"
+cp "$SP/j3p/golden.before2.json" sim/core/test/golden.json
+ORB_RUN_DATA="$(ORB_RUN_DATA="$SP/ord_tgp_h" bash "$G" --fresh --where)" bash "$G" --headless --path . --script res://sim/director/tools/horde_check.gd > "$SP/j3p/tgp_horde.log" 2>&1; echo "horde_check exit $? $(grep -aE 'checks passed|FAILED' "$SP/j3p/tgp_horde.log" | tail -1)" >> "$OUT"
+ORB_RUN_DATA="$SP/ord_tgp_h" bash "$G" --drop > /dev/null 2>&1
+echo tgp-done >> "$OUT"

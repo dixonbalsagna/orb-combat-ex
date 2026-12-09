@@ -1,0 +1,12 @@
+#!/bin/bash
+# w11_build.sh <tree>: main b2f45a591 as is (git -c core.autocrlf=false archive), imported through the launcher (headless, below normal, fresh data).
+N="N"
+R="R"
+TR="${1:?tree}"; T="$N/$TR"
+if [ -e "$T" ]; then echo "exists: $T"; exit 2; fi
+mkdir -p "$T" "$N/g/w11"
+git -C "$R" -c core.autocrlf=false archive b2f45a591 | tar -C "$T" -xf - || exit 3
+sha256sum "$T/sim/core/test/golden.json" | cut -c1-8
+export ORB_RUN_DATA="$N/orb-run-data/w11-import-$TR"; mkdir -p "$ORB_RUN_DATA"
+timeout 1800 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$T" --import > "$N/g/w11/import-$TR.txt" 2>&1
+echo "import exit $?"

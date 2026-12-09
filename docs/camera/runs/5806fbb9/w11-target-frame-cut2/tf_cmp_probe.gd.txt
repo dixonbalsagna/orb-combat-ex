@@ -1,0 +1,35 @@
+extends SceneTree
+## Scratch: the look gate's match (seed 39, seat 0 idle, the kept target on), the rig off and on: where the drawn camera first differs, and the most it differs.
+func _run(on: bool) -> Array:
+	DirInterrupt.data().target.enabled = true
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 39, {"p1": false, "p2": true}, {"horde": true, "intro": false})
+	var rig := SplitRig.new()
+	rig.swing_view = CamPlaces.piece("swingView")
+	rig.target_frame = on
+	rig.reset(S, 960.0, 540.0)
+	var o: Array = []
+	for t in range(400):
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, 960.0, 540.0, ev)
+		var fr: SplitFrame = rig.current()
+		o.append([float(fr.cam_x[0]), float(fr.cam_z[0]), rig._many_w.duplicate()])
+	SimCore.dispose(S)
+	return o
+
+
+func _init() -> void:
+	var a: Array = _run(false)
+	var b: Array = _run(true)
+	var first: int = -1
+	var most: float = 0.0
+	for t in range(a.size()):
+		var d: float = absf(SimWrap.sdx(a[t][0], b[t][0])) * a[t][1] / 960.0
+		if d > 0.001 and first < 0:
+			first = t
+		most = maxf(most, d)
+	print("tf_cmp_probe: first differs at %d, most %.3f of the width; many_w off %s on %s at t50" % [first, most, str(a[50][2]), str(b[50][2])])
+	quit(0)

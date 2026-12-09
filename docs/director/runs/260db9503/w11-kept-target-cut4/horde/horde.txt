@@ -1,0 +1,209 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+-- T1: the state, the slots, the hash
+ok    the data loads with no error []
+ok    the data's switch is off
+ok    switch off: no horde state, two fighters
+ok    the file is in a replay's data hash only with the horde on
+ok    switch on: the run and five slots (5)
+ok    seat 0, a pad: in the fight
+ok    seat 1, nobody on it: away
+ok    every place, and the empty seat, parked 30000 up
+ok    marks and lanes laid
+ok    not ended at the start
+ok    the empty seat stays parked, unstepped, through 900 ticks
+ok    two runs give one hash (15 readings)
+ok    another seed, another hash
+ok    an away body takes no hit
+-- T2: falls, refills, the waves, the end
+ok    200 refills or more (621)
+ok    reading 3: a body made fresh equals a new match's body (position, keys, horde state aside)
+ok    reading 4: never more than 3 places in (3), the list always 5
+ok    reading 20: no hit on an away body (0), no power gained by one (0)
+ok    reading 20: a pack body's power stays at nothing (0 ticks above)
+ok    eight waves, then the run ends cleared (waves 8, over 1 at tick 11072)
+ok    621 bodies sent and felled alone (621, 621)
+ok    the match has ended
+ok    reading 2: two scripted runs, one hash through 621 refills (36 readings)
+ok    two seats: 744 bodies (each wave's count x the data's two.countMul, rounded) (744, over 1)
+ok    nothing falls: the backstop ends the run at 12:00 (over 3 at tick 43199)
+-- T3: the mark, the player's pack blows, no exchange, the side rule
+ok    the build Orb plays: the model, the dash, the kick, the right stick on
+  X only: blows 593, whiffs 0, at the air 0, felled 361, wave 1 cleared at tick 894
+ok    a scripted pad clears wave 1 with X (cleared at tick 894)
+ok    reading 14: no hit on one's own side (seat on seat 0, pack on pack 0)
+ok    reading 19: no exchange (0 ticks), no seat locked (0 ticks)
+  X, Y and B: blows 400, whiffs 0, felled 300, wave 5
+ok    a pad with all three weights clears wave 1 (tick 1360)
+  every button, two pads: refusals { "horde_grab": 1, "horde_sig": 692, "ki": 48, "chase": 56 }; blows 319, at the air 375
+ok    reading 19, every button and two pads: no exchange (0), no seat locked (0), no late refusal (0)
+ok    the beam and the grab are refused, said (horde_sig 692, horde_grab 1)
+ok    reading 14 with two pads: no hit on one's own side (seat on seat 0, pack on pack 0; a fighter's own blast on himself 10, as one-on-one)
+-- T5: going down and getting up; the second seat joining, leaving and coming back
+ok    seat 1 empty: away
+ok    reading 15: the second pad's fighter is in the list on the tick after the join
+ok    ... and reading its pad (it moves under its own stick)
+ok    a leave: away and parked, its body kept, no error
+ok    reading 15: coming back never raises the body (1598, was 1598) and keeps its phase
+ok    reading 15: leaving and coming back never lifts a downed seat
+ok    seat 0 down at its last legs (tick 1607); the run goes on with seat 1 up
+ok    reading 20: no hit lands on a downed player (0)
+ok    the downed player gets up when the wave is cleared, with 400 of the body (400 at tick 5597)
+ok    reading 15: a replay with both seats, a join, a leave and a return reproduces (, first bad tick -1, 3 toggles)
+ok    alone, going down ends the run (over 2)
+ok    T6: a pack body in the fight
+      T6: 40 falls over the town, chosen: { "DRIVE DOWN": 17, "UPPERCUT": 5, "BUILDING SMASH": 3, "PROP SMASH": 10, "TREE LINE": 5 }
+ok    T6: a heavy's fall is planned by the launch planner, never the knock-back (40 of 40 planned, 0 knock-backs)
+ok    T6: a building in the blow's cone is offered (6 of 40 places over the town) and taken (3)
+ok    T6: sent at a building, the body goes through it (3 of 3 struck) and goes away once it has landed (3)
+ok    T6: nobody dies (bystander deaths 0)
+ok    T6: a heavy's fall draws nothing from the match's stream (0 of 40 drew)
+-- T7: no rush homes on a body that has gone
+ok    T7a (the mark dropped): a pack body in the fight
+ok    T7a (the mark dropped): a lunge in flight at the body when it falls
+ok    T7a (the mark dropped): the lunge's flight ends on the fall's tick
+ok    T7a (the mark dropped): the seat never goes after the body (0 u at most from where it was, against 75)
+ok    T7c (the mark sent by a heavy): a pack body in the fight
+ok    T7c (the mark sent by a heavy): a lunge in flight at the body when it falls
+ok    T7c (the mark sent by a heavy): the lunge's flight ends on the fall's tick
+ok    T7c (the mark sent by a heavy): the seat never goes after the body (0 u at most from where it was, against 75)
+ok    T7b: a place arriving at seat 1
+ok    T7b: seat 1 away, and no rush of the arriving place homes on it
+ok    T7b: the place never rises toward the parked seat (-51 u above its start or seat 0 at most)
+ok    T7d: a pack body in the fight
+ok    T7d: a lunge winding up at the body when the partner fells it
+ok    T7d: the lunge never flies, after it or after another body (0 u at most from where it was, against 75)
+ok    T7d: its blow is spent at its tick
+-- T8: a lunge is paced by distance
+ok    T8a (its body streaks off): a pack body in the fight
+ok    T8a (its body streaks off): no step of the flight is longer than the lunge's (64.6, against 66.7)
+ok    T8a (its body streaks off): the flight stops once the body is beyond the lunge's reach, and the blow is spent at once as a whiff, before its own tick (whiffs 1, spent at tick 42, due 44)
+ok    T8b (a still body): a pack body in the fight
+ok    T8b (a still body): no step of the flight is longer than the lunge's (30.7, against 66.7)
+ok    T8b (a still body): the lunge lands, a hit, on the tick it was due (hit, tick 44, due 44)
+-- T9: X's step-in and lunge, evenly to contact
+ok    T9 X from 58: a pack body in the fight
+ok    T9 X from 58: lands, a hit, at contact (58.0, against 58; on tick 2 after the press)
+ok    T9 X from 70: a pack body in the fight
+ok    T9 X from 70: lands, a hit, at contact (58.0, against 58; on tick 2 after the press)
+ok    T9 X from 70: moves on every tick from its flight's first (1) to the blow's (2), evenly (6.0 to 6.0), none longer than the lunge's (66.7)
+ok    T9 X from 70: inside the step-in, it moves from the tick after the press, once that tick's dodge, guard and pack blow are read (first move on tick 1)
+ok    T9 X from 87: a pack body in the fight
+ok    T9 X from 87: lands, a hit, at contact (58.0, against 58; on tick 2 after the press)
+ok    T9 X from 87: moves on every tick from its flight's first (1) to the blow's (2), evenly (14.5 to 14.5), none longer than the lunge's (66.7)
+ok    T9 X from 87: inside the step-in, it moves from the tick after the press, once that tick's dodge, guard and pack blow are read (first move on tick 1)
+ok    T9 X from 90: a pack body in the fight
+ok    T9 X from 90: lands, a hit, at contact (58.0, against 58; on tick 9 after the press)
+ok    T9 X from 90: moves on every tick from its flight's first (7) to the blow's (9), evenly (10.7 to 10.7), none longer than the lunge's (66.7)
+ok    T9 X from 120: a pack body in the fight
+ok    T9 X from 120: lands, a hit, at contact (58.0, against 58; on tick 9 after the press)
+ok    T9 X from 120: moves on every tick from its flight's first (7) to the blow's (9), evenly (20.7 to 20.7), none longer than the lunge's (66.7)
+ok    T9 X from 160: a pack body in the fight
+ok    T9 X from 160: lands, a hit, at contact (58.0, against 58; on tick 9 after the press)
+ok    T9 X from 160: moves on every tick from its flight's first (7) to the blow's (9), evenly (34.0 to 34.0), none longer than the lunge's (66.7)
+ok    T9 X from 250: a pack body in the fight
+ok    T9 X from 250: lands, a hit, at contact (58.0, against 58; on tick 10 after the press)
+ok    T9 X from 250: moves on every tick from its flight's first (7) to the blow's (10), evenly (48.0 to 48.0), none longer than the lunge's (66.7)
+-- T10: the stick's beam is refused once
+ok    T10: the stick's beam is refused with one cue on its tick (stick_refused horde_sig 1, press_refused horde_sig 0)
+-- T11: late in a run, X still lands on its tick
+ok    T11 X from 87, the clock 300.0 s on: a pack body in the fight
+ok    T11 X from 87, the clock 300.0 s on: lands, a hit, at contact (58.0, against 58; on tick 2 after the press)
+ok    T11 X from 87, the clock 300.0 s on: moves on every tick from its flight's first (1) to the blow's (2), evenly (14.5 to 14.5), none longer than the lunge's (66.7)
+ok    T11 X from 87, the clock 300.0 s on: inside the step-in, it moves from the tick after the press, once that tick's dodge, guard and pack blow are read (first move on tick 1)
+ok    T11 X from 120, the clock 300.0 s on: a pack body in the fight
+ok    T11 X from 120, the clock 300.0 s on: lands, a hit, at contact (58.0, against 58; on tick 9 after the press)
+ok    T11 X from 120, the clock 300.0 s on: moves on every tick from its flight's first (7) to the blow's (9), evenly (20.7 to 20.7), none longer than the lunge's (66.7)
+ok    T11 X from 250, the clock 300.0 s on: a pack body in the fight
+ok    T11 X from 250, the clock 300.0 s on: lands, a hit, at contact (58.0, against 58; on tick 10 after the press)
+ok    T11 X from 250, the clock 300.0 s on: moves on every tick from its flight's first (7) to the blow's (10), evenly (48.0 to 48.0), none longer than the lunge's (66.7)
+ok    T11 X from 87, the clock 457.7 s on: a pack body in the fight
+ok    T11 X from 87, the clock 457.7 s on: lands, a hit, at contact (58.0, against 58; on tick 2 after the press)
+ok    T11 X from 87, the clock 457.7 s on: moves on every tick from its flight's first (1) to the blow's (2), evenly (14.5 to 14.5), none longer than the lunge's (66.7)
+ok    T11 X from 87, the clock 457.7 s on: inside the step-in, it moves from the tick after the press, once that tick's dodge, guard and pack blow are read (first move on tick 1)
+ok    T11 X from 120, the clock 457.7 s on: a pack body in the fight
+ok    T11 X from 120, the clock 457.7 s on: lands, a hit, at contact (58.0, against 58; on tick 9 after the press)
+ok    T11 X from 120, the clock 457.7 s on: moves on every tick from its flight's first (7) to the blow's (9), evenly (20.7 to 20.7), none longer than the lunge's (66.7)
+ok    T11 X from 250, the clock 457.7 s on: a pack body in the fight
+ok    T11 X from 250, the clock 457.7 s on: lands, a hit, at contact (58.0, against 58; on tick 10 after the press)
+ok    T11 X from 250, the clock 457.7 s on: moves on every tick from its flight's first (7) to the blow's (10), evenly (48.0 to 48.0), none longer than the lunge's (66.7)
+ok    T11 X from 87, the clock 611.3 s on: a pack body in the fight
+ok    T11 X from 87, the clock 611.3 s on: lands, a hit, at contact (58.0, against 58; on tick 2 after the press)
+ok    T11 X from 87, the clock 611.3 s on: moves on every tick from its flight's first (1) to the blow's (2), evenly (14.5 to 14.5), none longer than the lunge's (66.7)
+ok    T11 X from 87, the clock 611.3 s on: inside the step-in, it moves from the tick after the press, once that tick's dodge, guard and pack blow are read (first move on tick 1)
+ok    T11 X from 120, the clock 611.3 s on: a pack body in the fight
+ok    T11 X from 120, the clock 611.3 s on: lands, a hit, at contact (58.0, against 58; on tick 9 after the press)
+ok    T11 X from 120, the clock 611.3 s on: moves on every tick from its flight's first (7) to the blow's (9), evenly (20.7 to 20.7), none longer than the lunge's (66.7)
+ok    T11 X from 250, the clock 611.3 s on: a pack body in the fight
+ok    T11 X from 250, the clock 611.3 s on: lands, a hit, at contact (58.0, against 58; on tick 10 after the press)
+ok    T11 X from 250, the clock 611.3 s on: moves on every tick from its flight's first (7) to the blow's (10), evenly (48.0 to 48.0), none longer than the lunge's (66.7)
+-- T12: a seat coming back is never inside the ground
+ok    T12: seat 1 away, and a valley 40 bh short of higher ground (at 22250)
+ok    T12: seat 1 is back, beside seat 0 (3000 away)
+ok    T12: and not inside the ground (0.0 inside, seat 0 stands 377 below that ground)
+-- T13: the kept target, each surprise case against the switch off
+ok    T13 S1: the hop: a weak body a step nearer behind; X stays on the tough target (on p2; off, the control, p3)
+ok    T13 S1: nobody behind past 8 bh is picked with no target and no stick (on air; off p2)
+ok    T13 S2: trading (target 1.2 bh), backing off right: the left stick doesn't re-pick (on p2; off p3)
+ok    T13 S2: past trading (target 4 bh), the stick picks the body on its line (on p3; off p3)
+ok    T13 S2: a body outside the 45-degree cone isn't pointed at: the target is kept (on p2; off, by side, p3)
+ok    T13 S3: the stick up picks the body above (on p2; off, up ignored, p3)
+ok    T13 S4: a right-stick flick left goes left, the left stick leaning right (on p2; off p3)
+ok    T13 S4: trading (target 1 bh right), a right-stick flick left picks the body on the left (on p3; off p2)
+ok    T13 S5: a shot is chosen at its own press: the stick toward the body in front (on, at p3; off, at the punched p2)
+ok    T13 S5: with no stick the shot goes at the target, kept (p2)
+ok    T13 S6: the target falls: the body in front within 8 bh, said once (on p3 [["fall", "p4|1|0"]])
+ok    T13 S6: the control: off, the mark moves to the nearest, behind, unsaid (p4 [])
+ok    T13 S6: nobody in front within 8 bh: nobody, said (on -1 [["fall", "|1|0"]]; off p4)
+ok    T13 S7: the press goes at the body the fighter faces (on, 113 in front; off, -60: behind)
+ok    T13 S8: the target falls to the first blow; the kept press finds nobody within 1.5 bh: dropped, said, no lunge (on: starts [2], dropped 1, moved 0.0 bh)
+ok    T13 S8: the control: off, the kept press lunges at the far body (starts [2, 3], moved 9.2 bh)
+ok    T13 S8: a body 1.2 bh behind: the kept press steps to it (on: starts [2, 3])
+ok    T13 flick (1): trading A, a flick at B mid-blow, A stands: the next blow goes to B, said (on: starts [2, 3], point 1)
+ok    T13 flick (1), the control: off, the kept flick goes to the nearest, A (starts [2, 2])
+ok    T13 flick (2): the same, the blow fells A: the next blow still goes to B, said (starts [2, 3], point 1)
+ok    T13 flick (3): a flick at A itself, the blow fells A, a body 10 bh beyond on the line: dropped, said, no move (starts [2], dropped 1, moved 0.0 bh)
+ok    T13 flick (3), the control: off, the kept press lunges at the far body (starts [2, 3], moved 10.0 bh)
+ok    T13 flick (4): a kept X keeps the target (starts [2, 2])
+ok    T13 far: the target 20.0 bh off, a body 1.5 bh behind, X: it hits that body, said (p3 [["press", "p4|1|0"]])
+ok    T13 far, the control: the body at 2.5 bh: a swing at the air, the target kept (air, target p2)
+ok    T13 flags: had, from nobody 0 (point p3|0|0), from another enemy 1 (point p4|1|0)
+ok    T13 flags: own, the player's own blow fells the target 1 (fall |1|1; ), its kept press steps on 1, then fells that one too (fall p4|1|1; fall |1|1; ), someone else's fall 0 (fall p4|1|0; )
+ok    T13 partner: seat 1 fells seat 0's target first (by 1); seat 0's blow whiffs and its kept press, with only a body the fall handed it 5 bh off, is dropped, said, no move (starts [2], dropped 1, moved 0.00 bh after)
+ok    T13 partner, the control: off, the kept press lunges at that body (starts [2, 3], moved 4.2 bh after)
+ok    T13 shot mid-blow: the shot points the target at the body behind; the blow fells its own; the kept press goes to the one chosen (starts [2, 3], point 1)
+ok    T13 band (1): 1 bh away 0.4 off against 12 bh away 0.2 off: the near one (p2); the control, tieBh 0: the far one, a 11.2 bh lunge (p3)
+ok    T13 band (2): 3 bh away 1.5 off against 10 bh away 0.2 off: the far one (p3)
+ok    T13 band (3): the target 5 bh away 0.3 off, a body 1 bh away 0.6 off: the target kept (p2, point 0); the control, no target: the 1 bh body (p3)
+ok    T13 reach (1): the target 20 bh right on the line, a body 5 bh on it, the stick right, X: the 5 bh body, said (p3, point)
+ok    T13 reach (2), the control: the same with no stick: a swing at the air, the target kept (air, [], kept true)
+ok    T13 reach (3): the target 10 bh off, in reach: the near tie keeps it, and the press goes at it (p2)
+ok    T13 sweep: the target past reach, the stick in 8 directions, a body in or out of the cone at 1.5 or 5 bh: all 32 as the rule says (pointed 16, the enemy on you 8, a swing at the air with the target kept 8) []
+ok    T13 edge (c): the shot chose C, the partner fells C, the fall hands D, B stands: the kept press is dropped, said (starts [2], dropped 1)
+ok    T13 edge (c), the control: the shot chose D itself: the kept press goes to D (starts [2, 4])
+ok    T13 S13: between waves a shot press is refused, said, and nothing is fired (horde_none 1, shot -2)
+ok    T13 S13: the control: off, the shot flies at p2, which isn't in the fight (true)
+ok    T13: a near tie keeps the target (0.3 bh nearer the line: p2); nearer by 1.5 bh picks, said (p3 [["point", "p4|1|0"]])
+ok    T13: no target: the nearest within 8 bh, the one in front first (p3), else the nearest behind within 8 (p2)
+ok    T13: past the leash (31 bh), nobody, said ([["leash", "|1|0"]])
+ok    T13: escape lets the target go, said ([["escape", "|1|0"]]); a dodge keeps it (true)
+ok    T13: a pack blow lands on the player (1) and the target stays (p2)
+-- T14: the kept target over seeded runs
+  seed 5, wave 1, on { "point": 42, "fall": 148, "leash": 0, "escape": 5, "press": 60, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "" }
+  seed 5, wave 1, off { "point": 29, "fall": 177, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 19, "silent": 225, "airNear": 0, "pressFar": 0, "first": "t 216 seat 0: true p4 -> true p2 (pressed true, stick 0.00 0.00)" }
+  seed 6, wave 5, on { "point": 33, "fall": 148, "leash": 0, "escape": 4, "press": 54, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "" }
+  seed 6, wave 5, off { "point": 35, "fall": 160, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 19, "silent": 214, "airNear": 0, "pressFar": 0, "first": "t 216 seat 0: true p2 -> true p4 (pressed true, stick 0.00 0.00)" }
+  seed 7 (two), wave 5, on { "point": 54, "fall": 263, "leash": 0, "escape": 10, "press": 89, "kept": 2, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "" }
+  seed 7 (two), wave 5, off { "point": 49, "fall": 318, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 33, "silent": 400, "airNear": 0, "pressFar": 0, "first": "t 162 seat 0: true p2 -> true p4 (pressed false, stick 0.00 0.00)" }
+  seed 8, wave 8, on { "point": 18, "fall": 92, "leash": 0, "escape": 4, "press": 33, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "" }
+  seed 8, wave 8, off { "point": 19, "fall": 99, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 11, "silent": 129, "airNear": 0, "pressFar": 0, "first": "t 105 seat 0: true p2 -> true p3 (pressed false, stick 0.00 0.00)" }
+ok    T14: 0 target changes from any other cause than pointing, a fall, the leash, escape, or a press that takes a target, and none unsaid, over 4 runs (pointed 147, fell 651, leash 0, escape 23; a press took one from nobody 236, the enemy on you with the target past reach 0; a kept press after a fall 2) 
+ok    T14: 0 fresh presses swing at the air with a body within 2 bh, the enemy on you coming first (on 0; off, the control's count, 0)
+ok    T14: the control: the switch off (a pick at every press) changes target with nothing to explain it 82 times (first: t 216 seat 0: true p4 -> true p2 (pressed true, stick 0.00 0.00))
+-- T15: the target's integers
+ok    T15: switch off, a horde run with two never sizes a seat's integers to the target's block (most 674, the block at 704)
+ok    T15: a one-on-one (the computer both sides, 100 s, the build Orb plays) never reaches the target's block (most 680, the block at 704)
+ok    T15: on, a press sizes the seat's integers to the target's block (708)
+HORDE: 179 check(s), 0 failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

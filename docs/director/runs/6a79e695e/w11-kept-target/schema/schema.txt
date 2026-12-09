@@ -1,0 +1,11 @@
+== the park's data and schema
+307 files checked, 0 errors, 0 warnings
+== coneDeg 120
+error  data/director/interrupts.json:686 /target/coneDeg  [maximum] must be <= 90 (got 120)
+307 files checked, 1 error, 0 warnings
+== an unknown key
+error  data/director/interrupts.json:686 /target/spare  [additionalProperties] unknown property "spare"
+307 files checked, 1 error, 0 warnings
+== the data without the grant (main's schema)
+error  data/director/interrupts.json:683 /target  [additionalProperties] unknown property "target"
+307 files checked, 1 error, 0 warnings

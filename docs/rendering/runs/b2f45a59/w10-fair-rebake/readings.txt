@@ -1,0 +1,624 @@
+# w10-fair-rebake readings (Rendering, 2026-12-09). Scratch copies of main b2f45a591; one Godot job at a time, below-normal, fresh data folder, a time limit each.
+# Trees: base = b2f45a591 + the slow switch (switch only: the statics steady_slice/steady_room and feet_check --slow); fix = b2f45a591 + w10-fair-rebake.patch; pr, pr2 = probe trees (variants from scripts/mk*.py).
+
+## 1. Every run line (out/results.txt, from the reach fix on)
+== q-v3 Wed 04:12 on b2f45a591 + fix (reach, supersede, mid-bake, part into)
+v3-dbg-small: pr with tf-dbg.gd
+v3-dbg-small (pr: feet_check -- --size=small --split --seeds=3,7) exit 0 (84 s): ok   2 seeds: 700 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+v3-dbg-def-slow: pr with tf-dbg.gd
+v3-dbg-def-slow (pr: feet_check -- --slow --seeds=2,8) exit 0 (68 s): ok   2 seeds: 864 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+QV3DONE
+== q-v4 Wed 04:17 dbg with the store's parts at the node
+v4-dbg-small: pr with tf-dbg.gd
+v4-dbg-small (pr: feet_check -- --size=small --split --seeds=3) exit 0 (58 s): ok   1 seeds: 509 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+v4-dbg-def-slow: pr with tf-dbg.gd
+v4-dbg-def-slow (pr: feet_check -- --slow --seeds=8) exit 0 (41 s): ok   1 seeds: 155 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.5 (at most 25)
+QV4DONE
+== q-v5 Wed 04:20 dbg asks and stores of the tile
+v5-dbg-small: pr with tf-dbg.gd
+v5-dbg-small (pr: feet_check -- --size=small --split --seeds=3) exit 0 (61 s): ok   1 seeds: 509 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+QV5DONE
+== q-v6 Wed 04:22 fix + tile-sized footprint sampling with the rim cell
+v6-dbg-small: pr with tf-dbg.gd
+v6-dbg-small (pr: feet_check -- --size=small --split --seeds=3,7) exit 0 (74 s): ok   2 seeds: 700 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+v6-dbg-def-slow: pr with tf-dbg.gd
+v6-dbg-def-slow (pr: feet_check -- --slow --seeds=2,8) exit 0 (54 s): ok   2 seeds: 864 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+QV6DONE
+== q-ver3 Wed 04:24 verify on b2f45a591 + fix (reach, supersede, mid-bake, part into, tile-sized sampling)
+ver3-big-slow: pr with tf-ver.gd
+ver3-big-slow (pr: feet_check -- --size=big --split --slow) exit 0 (292 s): ok   10 seeds: 1628 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.3 (at most 25)
+ver3-def-slow: pr with tf-ver.gd
+ver3-def-slow (pr: feet_check -- --slow) exit 0 (155 s): ok   10 seeds: 2086 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+ver3-small-slow: pr with tf-ver.gd
+ver3-small-slow (pr: feet_check -- --size=small --split --slow) exit 0 (163 s): ok   10 seeds: 3725 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.2 (at most 25)
+ver3-small: pr with tf-ver.gd
+ver3-small (pr: feet_check -- --size=small --split) exit 0 (189 s): ok   10 seeds: 3725 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.7 (at most 25)
+ver3-big: pr with tf-ver.gd
+ver3-big (pr: feet_check -- --size=big --split) exit 0 (372 s): ok   10 seeds: 1628 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.3 (at most 25)
+ver3-def: pr with tf-ver.gd
+ver3-def (pr: feet_check ) exit 0 (198 s): ok   10 seeds: 2086 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+QVER3DONE 04:47
+== q-next Wed 04:47
+base hooked
+base export exit 0 (9 s; 9 files; tmpproject lines 0)
+base unhooked
+base flash_capture back as main's
+fix hooked
+fix export exit 0 (8 s; 9 files; tmpproject lines 0)
+fix unhooked
+fix flash_capture back as main's
+cap base-r exit 0 (76 s) frames 100
+cap fix-r exit 0 (79 s) frames 100
+cap base-n exit 0 (80 s) frames 100
+cap fix-n exit 0 (81 s) frames 100
+QCAPDONE 04:53
+lat3-base-big-slow: pr with tf-baseL.gd
+lat3-base-big-slow (pr: feet_check -- --size=big --split --slow) exit 0 (311 s): ok   10 seeds: 1628 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.3 (at most 25)
+lat3-fix-big-slow: pr with tf-fixL.gd
+lat3-fix-big-slow (pr: feet_check -- --size=big --split --slow) exit 0 (367 s): ok   10 seeds: 1628 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.3 (at most 25)
+lat3-base-def-slow: pr with tf-baseL.gd
+lat3-base-def-slow (pr: feet_check -- --slow) exit 0 (190 s): ok   10 seeds: 2086 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+lat3-fix-def-slow: pr with tf-fixL.gd
+lat3-fix-def-slow (pr: feet_check -- --slow) exit 0 (184 s): ok   10 seeds: 2086 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+lat3-base-big-steady: pr with tf-baseL.gd
+lat3-base-big-steady (pr: feet_check -- --size=big --split) exit 0 (449 s): ok   10 seeds: 1628 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.3 (at most 25)
+lat3-fix-big-steady: pr with tf-fixL.gd
+lat3-fix-big-steady (pr: feet_check -- --size=big --split) exit 0 (426 s): ok   10 seeds: 1628 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.3 (at most 25)
+QLAT3DONE 05:26
+== q-wall3 Wed 05:26 load before: 6 Godot processes on the machine
+pr2 import exit 0
+w3-baseT-s1 (pr2: feet_check -- --size=big --split --slow --seeds=1) exit 0 (91 s): ok   1 seeds: 110 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+w3-fixT-s1 (pr2: feet_check -- --size=big --split --slow --seeds=1) exit 0 (95 s): ok   1 seeds: 110 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+w3-baseT-s2 (pr2: feet_check -- --size=big --split --slow --seeds=2) exit 0 (92 s): ok   1 seeds: 96 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+w3-fixT-s2 (pr2: feet_check -- --size=big --split --slow --seeds=2) exit 0 (96 s): ok   1 seeds: 96 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+w3-baseT-s3 (pr2: feet_check -- --size=big --split --slow --seeds=3) exit 0 (93 s): ok   1 seeds: 22 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.0 (at most 25)
+w3-fixT-s3 (pr2: feet_check -- --size=big --split --slow --seeds=3) exit 0 (90 s): ok   1 seeds: 22 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.0 (at most 25)
+w3-baseT-s4 (pr2: feet_check -- --size=big --split --slow --seeds=4) exit 0 (91 s): ok   1 seeds: 153 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.3 (at most 25)
+w3-fixT-s4 (pr2: feet_check -- --size=big --split --slow --seeds=4) exit 0 (87 s): ok   1 seeds: 153 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.3 (at most 25)
+w3-baseT-s5 (pr2: feet_check -- --size=big --split --slow --seeds=5) exit 0 (88 s): ok   1 seeds: 62 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.8 (at most 25)
+w3-fixT-s5 (pr2: feet_check -- --size=big --split --slow --seeds=5) exit 0 (92 s): ok   1 seeds: 62 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.8 (at most 25)
+w3-baseT-s6 (pr2: feet_check -- --size=big --split --slow --seeds=6) exit 0 (92 s): ok   1 seeds: 212 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+w3-fixT-s6 (pr2: feet_check -- --size=big --split --slow --seeds=6) exit 0 (94 s): ok   1 seeds: 212 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+w3-baseT-s7 (pr2: feet_check -- --size=big --split --slow --seeds=7) exit 0 (94 s): ok   1 seeds: 164 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+w3-fixT-s7 (pr2: feet_check -- --size=big --split --slow --seeds=7) exit 0 (99 s): ok   1 seeds: 164 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+w3-baseT-s8 (pr2: feet_check -- --size=big --split --slow --seeds=8) exit 0 (107 s): ok   1 seeds: 379 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+w3-fixT-s8 (pr2: feet_check -- --size=big --split --slow --seeds=8) exit 0 (95 s): ok   1 seeds: 379 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+w3-baseT-s9 (pr2: feet_check -- --size=big --split --slow --seeds=9) exit 0 (86 s): ok   1 seeds: 22 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.0 (at most 25)
+w3-fixT-s9 (pr2: feet_check -- --size=big --split --slow --seeds=9) exit 0 (84 s): ok   1 seeds: 22 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.0 (at most 25)
+w3-baseT-s10 (pr2: feet_check -- --size=big --split --slow --seeds=10) exit 0 (83 s): ok   1 seeds: 408 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.7 (at most 25)
+w3-fixT-s10 (pr2: feet_check -- --size=big --split --slow --seeds=10) exit 0 (83 s): ok   1 seeds: 408 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.7 (at most 25)
+w3d-baseT-s2 (pr2: feet_check -- --slow --seeds=2) exit 0 (44 s): ok   1 seeds: 709 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+w3s-baseT-s2 (pr2: feet_check -- --size=small --split --slow --seeds=2) exit 0 (56 s): ok   1 seeds: 525 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.2 (at most 25)
+w3d-fixT-s2 (pr2: feet_check -- --slow --seeds=2) exit 0 (46 s): ok   1 seeds: 709 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+w3s-fixT-s2 (pr2: feet_check -- --size=small --split --slow --seeds=2) exit 0 (56 s): ok   1 seeds: 525 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.2 (at most 25)
+w3d-baseT-s5 (pr2: feet_check -- --slow --seeds=5) exit 0 (46 s): ok   1 seeds: 105 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.7 (at most 25)
+w3s-baseT-s5 (pr2: feet_check -- --size=small --split --slow --seeds=5) exit 0 (56 s): ok   1 seeds: 200 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+w3d-fixT-s5 (pr2: feet_check -- --slow --seeds=5) exit 0 (45 s): ok   1 seeds: 105 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.7 (at most 25)
+w3s-fixT-s5 (pr2: feet_check -- --size=small --split --slow --seeds=5) exit 0 (58 s): ok   1 seeds: 200 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+w3d-baseT-s8 (pr2: feet_check -- --slow --seeds=8) exit 0 (48 s): ok   1 seeds: 155 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.5 (at most 25)
+w3s-baseT-s8 (pr2: feet_check -- --size=small --split --slow --seeds=8) exit 0 (57 s): ok   1 seeds: 289 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+w3d-fixT-s8 (pr2: feet_check -- --slow --seeds=8) exit 0 (48 s): ok   1 seeds: 155 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.5 (at most 25)
+w3s-fixT-s8 (pr2: feet_check -- --size=small --split --slow --seeds=8) exit 0 (58 s): ok   1 seeds: 289 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+QWALL3DONE 06:07
+(gates held: the cost comes first; q-gate-final.sh runs them)
+(q-wall3 ran before the gates)
+QNEXTDONE 06:07
+== q-cost2 Wed 06:07 load before: 8 Godot processes
+c2-baseT2-s2 (pr2: feet_check -- --size=big --split --slow --seeds=2) exit 0 (89 s): ok   1 seeds: 96 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+c2-fixT2-s2 (pr2: feet_check -- --size=big --split --slow --seeds=2) exit 0 (89 s): ok   1 seeds: 96 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+c2-baseT2-s5 (pr2: feet_check -- --size=big --split --slow --seeds=5) exit 0 (89 s): ok   1 seeds: 62 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.8 (at most 25)
+c2-fixT2-s5 (pr2: feet_check -- --size=big --split --slow --seeds=5) exit 0 (89 s): ok   1 seeds: 62 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.8 (at most 25)
+c2s-baseT2-s5 (pr2: feet_check -- --size=small --split --slow --seeds=5) exit 0 (57 s): ok   1 seeds: 200 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+c2s-fixT2-s5 (pr2: feet_check -- --size=small --split --slow --seeds=5) exit 0 (59 s): ok   1 seeds: 200 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+QCOST2DONE 06:15
+== q-cost3 Wed 06:16 load before: 6 Godot processes
+c3s-baseT3-s5 (pr2: feet_check -- --size=small --split --slow --seeds=5) exit 0 (58 s): ok   1 seeds: 200 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+c3s-fixT3-s5 (pr2: feet_check -- --size=small --split --slow --seeds=5) exit 0 (59 s): ok   1 seeds: 200 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+c3-baseT3-s5 (pr2: feet_check -- --size=big --split --slow --seeds=5) exit 0 (82 s): ok   1 seeds: 62 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.8 (at most 25)
+c3-fixT3-s5 (pr2: feet_check -- --size=big --split --slow --seeds=5) exit 0 (73 s): ok   1 seeds: 62 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.8 (at most 25)
+QCOST3DONE 06:21
+== q-cost4 Wed 06:22 load before: 4 Godot processes
+c4b-baseT3-s2 (pr2: feet_check -- --size=big --split --wallclock --seeds=2) exit 0 (71 s): ok   1 seeds: 96 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+c4b-fixT3-s2 (pr2: feet_check -- --size=big --split --wallclock --seeds=2) exit 0 (72 s): ok   1 seeds: 96 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+c4b-baseT3-s5 (pr2: feet_check -- --size=big --split --wallclock --seeds=5) exit 0 (71 s): ok   1 seeds: 62 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.8 (at most 25)
+c4b-fixT3-s5 (pr2: feet_check -- --size=big --split --wallclock --seeds=5) exit 0 (70 s): ok   1 seeds: 62 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.8 (at most 25)
+c4b-baseT3-s10 (pr2: feet_check -- --size=big --split --wallclock --seeds=10) exit 0 (71 s): ok   1 seeds: 408 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.7 (at most 25)
+c4b-fixT3-s10 (pr2: feet_check -- --size=big --split --wallclock --seeds=10) exit 0 (71 s): ok   1 seeds: 408 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.7 (at most 25)
+c4s-baseT3-s5 (pr2: feet_check -- --size=small --split --wallclock --seeds=5) exit 0 (49 s): ok   1 seeds: 200 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+c4s-fixT3-s5 (pr2: feet_check -- --size=small --split --wallclock --seeds=5) exit 0 (50 s): ok   1 seeds: 200 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+c4s-baseT3-s8 (pr2: feet_check -- --size=small --split --wallclock --seeds=8) exit 0 (50 s): ok   1 seeds: 289 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+c4s-fixT3-s8 (pr2: feet_check -- --size=small --split --wallclock --seeds=8) exit 0 (49 s): ok   1 seeds: 289 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+c4d-baseT3-s2 (pr2: feet_check -- --wallclock --seeds=2) exit 0 (43 s): ok   1 seeds: 709 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+c4d-fixT3-s2 (pr2: feet_check -- --wallclock --seeds=2) exit 0 (43 s): ok   1 seeds: 709 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+QCOST4DONE 06:34
+== q-cost5 Wed 06:35 load before: 6 Godot processes
+c5b-baseT3-s2 (pr2: feet_check -- --size=big --split --wallslow --seeds=2) exit 0 (76 s): ok   1 seeds: 96 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+c5b-fixT3-s2 (pr2: feet_check -- --size=big --split --wallslow --seeds=2) exit 0 (87 s): ok   1 seeds: 96 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+c5b-baseT3-s5 (pr2: feet_check -- --size=big --split --wallslow --seeds=5) exit 0 (79 s): ok   1 seeds: 62 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.8 (at most 25)
+c5b-fixT3-s5 (pr2: feet_check -- --size=big --split --wallslow --seeds=5) exit 0 (77 s): ok   1 seeds: 62 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.8 (at most 25)
+c5b-baseT3-s10 (pr2: feet_check -- --size=big --split --wallslow --seeds=10) exit 0 (88 s): ok   1 seeds: 408 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.7 (at most 25)
+c5b-fixT3-s10 (pr2: feet_check -- --size=big --split --wallslow --seeds=10) exit 0 (84 s): ok   1 seeds: 408 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.7 (at most 25)
+c5s-baseT3-s5 (pr2: feet_check -- --size=small --split --wallslow --seeds=5) exit 0 (58 s): ok   1 seeds: 200 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+c5s-fixT3-s5 (pr2: feet_check -- --size=small --split --wallslow --seeds=5) exit 0 (58 s): ok   1 seeds: 200 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+c5s-baseT3-s8 (pr2: feet_check -- --size=small --split --wallslow --seeds=8) exit 0 (54 s): ok   1 seeds: 289 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+c5s-fixT3-s8 (pr2: feet_check -- --size=small --split --wallslow --seeds=8) exit 0 (51 s): ok   1 seeds: 289 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+c5d-baseT3-s2 (pr2: feet_check -- --wallslow --seeds=2) exit 0 (42 s): ok   1 seeds: 709 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+c5d-fixT3-s2 (pr2: feet_check -- --wallslow --seeds=2) exit 0 (42 s): ok   1 seeds: 709 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 0.9 (at most 25)
+QCOST5DONE 06:48
+== q-gate Wed 06:49 fix tree = b2f45a591 + w10-fair-rebake.patch
+fix import exit 0
+g-seam_sweep (fix: seam_sweep -- --size=1280x720) exit 0 (23 s): 
+g-ground_check (fix: ground_check ) exit 0 (73 s): 
+g-flight_check (fix: flight_check ) exit 0 (205 s): 
+g-flash_check (fix: flash_check ) exit 0 (147 s): 
+g-pane_check (fix: pane_check ) exit 0 (67 s): 
+g-lane_check (fix: lane_check ) exit 0 (29 s): ok    a desktop run hands UI no insets
+g-drawn_check (fix: drawn_check -- --tiles) exit 0 (29 s): ok   lowered: the rule lowers 27 of the 27 lifted points in front (and 1 of the 35 at their own ground; eye 3899 at depth 1976)
+g-ground_link_check (fix: ground_link_check ) exit 0 (35 s): ok   match 3 (seed 3, tick 120): pane 0 linked pane 1 linked
+g-feet_check (fix: feet_check ) exit 0 (191 s): ok   10 seeds: 2086 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+g-feet_check_small (fix: feet_check -- --size=small --split) exit 0 (182 s): ok   10 seeds: 3725 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.7 (at most 25)
+g-feet_check_big (fix: feet_check -- --size=big --split) exit 0 (322 s): ok   10 seeds: 1628 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.3 (at most 25)
+g-feet_check_slow (fix: feet_check -- --slow) exit 0 (145 s): ok   10 seeds: 2086 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+g-feet_check_big_slow (fix: feet_check -- --size=big --split --slow) exit 0 (277 s): ok   10 seeds: 1628 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.3 (at most 25)
+g-feet_check_small_slow (fix: feet_check -- --size=small --split --slow) exit 0 (158 s): ok   10 seeds: 3725 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.2 (at most 25)
+g-determinism (fix: determinism ) exit 0 (530 s): 
+g-determinism_intro (fix: determinism -- --intro --seeds=2 --ticks=900) exit 0 (90 s): 
+g-cue_check (fix: cue_check -- --profile=spaced) exit 0 (194 s): 
+g-patch_check (fix: patch_check ) exit 0 (21 s): ok    the fight small again: the house does not stand again inside the hold (0.75 s), then rises over 0.8 s at the fastest and stands whole
+g-shape_check (fix: shape_check ) exit 0 (17 s): ok    the ground shader has the table's 15 strips, its 17 avenues and the two block lanes ((-187.5, -825.0, -1200.0, -1837.5))
+g-sky_check (fix: sky_check ) exit 0 (22 s): ok    with reduced motion the clouds stand still (no wind in the pattern's place)
+g-flash_reg_check (fix: flash_reg_check ) exit 0 (157 s): ok    UI's rule for a local host, which the filter follows: 127.0.0.1 and localhost are, another address is not
+g-depth_check (fix: depth_check ) exit 0 (20 s): ok    in the middle street (depth -1013) behind a tower both fighters count as hidden, so the pane opens it; in the crossing of the nearest avenue, seen down it, neither does
+g-open_check (fix: open_check ) exit 0 (28 s): ok    on every tick of all of it, no tall building sinks, and no building without a lobby opens one
+g-after_check (fix: after_check ) exit 0 (26 s): ok    a planet-crossing beam (32,058 units): its bright tail uncovers at most 1000 pixels a tick at any zoom (the cap is 1000; it was 34087 in one tick at 0.85 pixels a unit), only ever moves away, and its calm tail is where it always was
+g-hud_words_check (fix: hud_words_check ) exit 0 (17 s): ok    a 450 screen keeps one line and a 360 screen the prompt alone (1, 0)
+g-stage_check (fix: stage_check ) exit 0 (29 s): ok    ... and when the wave is over they are in the first row's mask
+g-dev_keys_check (fix: dev_keys_check ) exit 0 (33 s): 
+g-horde_draw_check (fix: horde_draw_check ) exit 0 (121 s): 
+g-base-determinism (base: determinism ) exit 0 (409 s): 
+g-base-determinism_intro (base: determinism -- --intro --seeds=2 --ticks=900) exit 0 (76 s): 
+g-validate exit 0
+QGATEDONE 07:51
+
+## 2. Part = whole (q-ver3, tf-ver.gd): per seed
+### ver3-big-slow
+ok   seed 1: 110 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 6 (551 nodes), the longest wait 5 frames
+    verify: 6 parts checked (0 skipped: a mark came, or it's asked again), 4153 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 2: 96 standing samples, 0 over 8 units, the worst 0.9 (0 outside every pane, not read)
+    tiles baked again 24 (1615 nodes), the longest wait 12 frames
+    verify: 23 parts checked (1 skipped: a mark came, or it's asked again), 16466 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 3: 22 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+    tiles baked again 4 (402 nodes), the longest wait 1 frames
+    verify: 4 parts checked (0 skipped: a mark came, or it's asked again), 2734 nodes outside: heights off 0 (most 0.0000), ids off 0, water off 0; wet flag off 0
+ok   seed 4: 153 standing samples, 0 over 8 units, the worst 1.3 (0 outside every pane, not read)
+    tiles baked again 10 (515 nodes), the longest wait 1 frames
+    verify: 10 parts checked (0 skipped: a mark came, or it's asked again), 7325 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 5: 62 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 12 (971 nodes), the longest wait 17 frames
+    verify: 12 parts checked (0 skipped: a mark came, or it's asked again), 8437 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 6: 212 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 8 (518 nodes), the longest wait 9 frames
+    verify: 8 parts checked (0 skipped: a mark came, or it's asked again), 5754 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 7: 164 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 7 (695 nodes), the longest wait 11 frames
+    verify: 7 parts checked (0 skipped: a mark came, or it's asked again), 4793 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 8: 379 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 42 (3916 nodes), the longest wait 67 frames
+    verify: 38 parts checked (4 skipped: a mark came, or it's asked again), 26205 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 9: 22 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+    tiles baked again 4 (402 nodes), the longest wait 1 frames
+    verify: 4 parts checked (0 skipped: a mark came, or it's asked again), 2734 nodes outside: heights off 0 (most 0.0000), ids off 0, water off 0; wet flag off 0
+ok   seed 10: 408 standing samples, 0 over 8 units, the worst 0.7 (0 outside every pane, not read)
+    tiles baked again 28 (3342 nodes), the longest wait 53 frames
+    verify: 25 parts checked (3 skipped: a mark came, or it's asked again), 16545 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+### ver3-def-slow
+ok   seed 1: 375 standing samples, 0 over 8 units, the worst 1.0
+    tiles baked again 30 (1215 nodes), the longest wait 9 frames
+    verify: 30 parts checked (0 skipped: a mark came, or it's asked again), 22305 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 2: 709 standing samples, 0 over 8 units, the worst 0.9
+    tiles baked again 33 (1033 nodes), the longest wait 9 frames
+    verify: 22 parts checked (11 skipped: a mark came, or it's asked again), 16436 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 3: 46 standing samples, 0 over 8 units, the worst 0.5
+    tiles baked again 6 (429 nodes), the longest wait 1 frames
+    verify: 6 parts checked (0 skipped: a mark came, or it's asked again), 4275 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 4: 102 standing samples, 0 over 8 units, the worst 0.8
+    tiles baked again 12 (797 nodes), the longest wait 17 frames
+    verify: 12 parts checked (0 skipped: a mark came, or it's asked again), 8611 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 5: 105 standing samples, 0 over 8 units, the worst 0.7
+    tiles baked again 9 (833 nodes), the longest wait 15 frames
+    verify: 9 parts checked (0 skipped: a mark came, or it's asked again), 6223 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 6: 21 standing samples, 0 over 8 units, the worst 0.0
+    tiles baked again 12 (587 nodes), the longest wait 4 frames
+    verify: 12 parts checked (0 skipped: a mark came, or it's asked again), 8821 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 7: 58 standing samples, 0 over 8 units, the worst 1.0
+    tiles baked again 6 (429 nodes), the longest wait 1 frames
+    verify: 6 parts checked (0 skipped: a mark came, or it's asked again), 4275 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 8: 155 standing samples, 0 over 8 units, the worst 0.5
+    tiles baked again 28 (3147 nodes), the longest wait 74 frames
+    verify: 27 parts checked (1 skipped: a mark came, or it's asked again), 18077 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 9: 89 standing samples, 0 over 8 units, the worst 1.0
+    tiles baked again 6 (429 nodes), the longest wait 1 frames
+    verify: 6 parts checked (0 skipped: a mark came, or it's asked again), 4275 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 10: 426 standing samples, 0 over 8 units, the worst 0.8
+    tiles baked again 12 (631 nodes), the longest wait 9 frames
+    verify: 12 parts checked (0 skipped: a mark came, or it's asked again), 8777 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+### ver3-small-slow
+ok   seed 1: 710 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 16 (1725 nodes), the longest wait 12 frames
+    verify: 13 parts checked (2 skipped: a mark came, or it's asked again), 9136 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 2: 525 standing samples, 0 over 8 units, the worst 1.2 (0 outside every pane, not read)
+    tiles baked again 16 (671 nodes), the longest wait 2 frames
+    verify: 16 parts checked (0 skipped: a mark came, or it's asked again), 11873 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 3: 509 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 22 (2586 nodes), the longest wait 58 frames
+    verify: 18 parts checked (3 skipped: a mark came, or it's asked again), 12401 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 4: 738 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 11 (940 nodes), the longest wait 15 frames
+    verify: 11 parts checked (0 skipped: a mark came, or it's asked again), 7684 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 5: 200 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 44 (3331 nodes), the longest wait 98 frames
+    verify: 42 parts checked (2 skipped: a mark came, or it's asked again), 29637 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 6: 60 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 22 (4099 nodes), the longest wait 154 frames
+    verify: 19 parts checked (3 skipped: a mark came, or it's asked again), 11528 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 7: 191 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 20 (2139 nodes), the longest wait 35 frames
+    verify: 16 parts checked (4 skipped: a mark came, or it's asked again), 10978 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 8: 289 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 34 (2669 nodes), the longest wait 42 frames
+    verify: 27 parts checked (7 skipped: a mark came, or it's asked again), 19361 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 9: 25 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 4 (512 nodes), the longest wait 1 frames
+    verify: 4 parts checked (0 skipped: a mark came, or it's asked again), 2624 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 10: 478 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 23 (3050 nodes), the longest wait 67 frames
+    verify: 19 parts checked (4 skipped: a mark came, or it's asked again), 12327 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+### ver3-small
+ok   seed 1: 710 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 25 (6089 nodes), the longest wait 20 frames
+    verify: 22 parts checked (2 skipped: a mark came, or it's asked again), 12779 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 2: 525 standing samples, 0 over 8 units, the worst 1.7 (0 outside every pane, not read)
+    tiles baked again 26 (950 nodes), the longest wait 1 frames
+    verify: 26 parts checked (0 skipped: a mark came, or it's asked again), 19434 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 3: 509 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 46 (14597 nodes), the longest wait 60 frames
+    verify: 34 parts checked (3 skipped: a mark came, or it's asked again), 20571 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 4: 738 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 23 (4576 nodes), the longest wait 31 frames
+    verify: 22 parts checked (0 skipped: a mark came, or it's asked again), 13456 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 5: 200 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 74 (5011 nodes), the longest wait 15 frames
+    verify: 73 parts checked (1 skipped: a mark came, or it's asked again), 52270 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 6: 60 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 30 (4485 nodes), the longest wait 20 frames
+    verify: 21 parts checked (9 skipped: a mark came, or it's asked again), 14001 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 7: 191 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 53 (14435 nodes), the longest wait 59 frames
+    verify: 46 parts checked (3 skipped: a mark came, or it's asked again), 26411 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 8: 289 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 50 (3171 nodes), the longest wait 6 frames
+    verify: 45 parts checked (5 skipped: a mark came, or it's asked again), 32915 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 9: 25 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 4 (512 nodes), the longest wait 1 frames
+    verify: 4 parts checked (0 skipped: a mark came, or it's asked again), 2624 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 10: 478 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 58 (15963 nodes), the longest wait 68 frames
+    verify: 49 parts checked (5 skipped: a mark came, or it's asked again), 26987 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+### ver3-big
+ok   seed 1: 110 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 13 (2018 nodes), the longest wait 12 frames
+    verify: 13 parts checked (0 skipped: a mark came, or it's asked again), 8174 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 2: 96 standing samples, 0 over 8 units, the worst 0.9 (0 outside every pane, not read)
+    tiles baked again 34 (4194 nodes), the longest wait 21 frames
+    verify: 32 parts checked (1 skipped: a mark came, or it's asked again), 21748 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 3: 22 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+    tiles baked again 4 (402 nodes), the longest wait 1 frames
+    verify: 4 parts checked (0 skipped: a mark came, or it's asked again), 2734 nodes outside: heights off 0 (most 0.0000), ids off 0, water off 0; wet flag off 0
+ok   seed 4: 153 standing samples, 0 over 8 units, the worst 1.3 (0 outside every pane, not read)
+    tiles baked again 10 (515 nodes), the longest wait 1 frames
+    verify: 10 parts checked (0 skipped: a mark came, or it's asked again), 7325 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 5: 62 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 12 (971 nodes), the longest wait 4 frames
+    verify: 12 parts checked (0 skipped: a mark came, or it's asked again), 8437 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 6: 212 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 10 (646 nodes), the longest wait 5 frames
+    verify: 10 parts checked (0 skipped: a mark came, or it's asked again), 7194 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 7: 164 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 18 (3303 nodes), the longest wait 22 frames
+    verify: 18 parts checked (0 skipped: a mark came, or it's asked again), 10809 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 8: 379 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 76 (15354 nodes), the longest wait 53 frames
+    verify: 65 parts checked (7 skipped: a mark came, or it's asked again), 41527 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 9: 22 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+    tiles baked again 4 (402 nodes), the longest wait 1 frames
+    verify: 4 parts checked (0 skipped: a mark came, or it's asked again), 2734 nodes outside: heights off 0 (most 0.0000), ids off 0, water off 0; wet flag off 0
+ok   seed 10: 408 standing samples, 0 over 8 units, the worst 0.7 (0 outside every pane, not read)
+    tiles baked again 62 (13999 nodes), the longest wait 57 frames
+    verify: 55 parts checked (5 skipped: a mark came, or it's asked again), 32724 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+### ver3-def
+ok   seed 1: 375 standing samples, 0 over 8 units, the worst 1.0
+    tiles baked again 48 (2522 nodes), the longest wait 7 frames
+    verify: 47 parts checked (1 skipped: a mark came, or it's asked again), 34482 nodes outside: heights off 0 (most 0.0002), ids off 0, water off 0; wet flag off 0
+ok   seed 2: 709 standing samples, 0 over 8 units, the worst 0.9
+    tiles baked again 47 (1243 nodes), the longest wait 1 frames
+    verify: 47 parts checked (0 skipped: a mark came, or it's asked again), 35605 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 3: 46 standing samples, 0 over 8 units, the worst 0.5
+    tiles baked again 6 (429 nodes), the longest wait 1 frames
+    verify: 6 parts checked (0 skipped: a mark came, or it's asked again), 4275 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 4: 102 standing samples, 0 over 8 units, the worst 0.8
+    tiles baked again 12 (797 nodes), the longest wait 2 frames
+    verify: 12 parts checked (0 skipped: a mark came, or it's asked again), 8611 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 5: 105 standing samples, 0 over 8 units, the worst 0.7
+    tiles baked again 9 (833 nodes), the longest wait 2 frames
+    verify: 9 parts checked (0 skipped: a mark came, or it's asked again), 6223 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 6: 21 standing samples, 0 over 8 units, the worst 0.0
+    tiles baked again 15 (723 nodes), the longest wait 5 frames
+    verify: 15 parts checked (0 skipped: a mark came, or it's asked again), 11037 nodes outside: heights off 0 (most 0.0002), ids off 0, water off 0; wet flag off 0
+ok   seed 7: 58 standing samples, 0 over 8 units, the worst 1.0
+    tiles baked again 6 (429 nodes), the longest wait 1 frames
+    verify: 6 parts checked (0 skipped: a mark came, or it's asked again), 4275 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 8: 155 standing samples, 0 over 8 units, the worst 0.5
+    tiles baked again 33 (4456 nodes), the longest wait 13 frames
+    verify: 33 parts checked (0 skipped: a mark came, or it's asked again), 21416 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 9: 89 standing samples, 0 over 8 units, the worst 1.0
+    tiles baked again 6 (429 nodes), the longest wait 1 frames
+    verify: 6 parts checked (0 skipped: a mark came, or it's asked again), 4275 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+ok   seed 10: 426 standing samples, 0 over 8 units, the worst 0.8
+    tiles baked again 12 (631 nodes), the longest wait 1 frames
+    verify: 12 parts checked (0 skipped: a mark came, or it's asked again), 8777 nodes outside: heights off 0 (most 0.0001), ids off 0, water off 0; wet flag off 0
+
+## 3. Show times (q-next lat3, tf-baseL/tf-fixL): pooled
+lat3-base-big-slow: crater 29 shown, mean 49.2, worst 241, 0 waiting at the end; scorch 33 shown, mean 165.2, worst 334, 11 waiting at the end; trench 7 shown, mean 132.7, worst 205, 0 waiting at the end; fill wall: 18010 calls, mean 674.2 us, worst seed p95 2051, p99 2603, max 6337
+lat3-fix-big-slow: crater 29 shown, mean 7.0, worst 70, 0 waiting at the end; scorch 44 shown, mean 35.0, worst 70, 0 waiting at the end; trench 7 shown, mean 1.7, worst 2, 0 waiting at the end; fill wall: 18010 calls, mean 833.1 us, worst seed p95 2235, p99 2897, max 7676
+lat3-base-def-slow: crater 27 shown, mean 32.5, worst 143, 0 waiting at the end; scorch 13 shown, mean 116.3, worst 167, 0 waiting at the end; trench 17 shown, mean 94.9, worst 115, 0 waiting at the end; fill wall: 18010 calls, mean 672.1 us, worst seed p95 2080, p99 5344, max 15947
+lat3-fix-def-slow: crater 27 shown, mean 6.6, worst 75, 0 waiting at the end; scorch 13 shown, mean 13.8, worst 18, 0 waiting at the end; trench 17 shown, mean 2.2, worst 3, 0 waiting at the end; fill wall: 18010 calls, mean 640.2 us, worst seed p95 2066, p99 2987, max 4479
+lat3-base-big-steady: crater 29 shown, mean 10.8, worst 68, 0 waiting at the end; scorch 44 shown, mean 82.8, worst 153, 0 waiting at the end; trench 7 shown, mean 12.9, worst 14, 0 waiting at the end; fill wall: 18010 calls, mean 4089.0 us, worst seed p95 12322, p99 23819, max 36399
+lat3-fix-big-steady: crater 29 shown, mean 3.0, worst 22, 0 waiting at the end; scorch 44 shown, mean 31.4, worst 59, 0 waiting at the end; trench 7 shown, mean 0.0, worst 0, 0 waiting at the end; fill wall: 18010 calls, mean 3797.3 us, worst seed p95 12419, p99 24441, max 37070
+### seed 8, big, slow
+lat3-base-big-slow
+    marks crater: 3 shown, frames to show: mean 81.3, p50 2, p95 241, max 241; 0 still waiting at the end, 0 on no stored tile
+    marks scorch: 10 shown, frames to show: mean 128.1, p50 125, p95 191, max 191; 6 still waiting at the end, 0 on no stored tile
+    marks trench: 2 shown, frames to show: mean 199.0, p50 205, p95 205, max 205; 0 still waiting at the end, 0 on no stored tile
+      slowest: trench at tick 346 (frame 360): 205 frames
+      slowest: trench at tick 358 (frame 372): 193 frames
+      slowest: scorch at tick 1549 (frame 1563): 191 frames
+      slowest: scorch at tick 1521 (frame 1535): 141 frames
+      slowest: scorch at tick 222 (frame 236): 133 frames
+      slowest: scorch at tick 229 (frame 243): 126 frames
+lat3-fix-big-slow
+    marks crater: 3 shown, frames to show: mean 23.7, p50 1, p95 70, max 70; 0 still waiting at the end, 0 on no stored tile
+    marks scorch: 16 shown, frames to show: mean 29.5, p50 30, p95 62, max 62; 0 still waiting at the end, 0 on no stored tile
+    marks trench: 2 shown, frames to show: mean 2.0, p50 2, p95 2, max 2; 0 still waiting at the end, 0 on no stored tile
+      slowest: scorch at tick 229 (frame 241): 62 frames
+      slowest: scorch at tick 230 (frame 242): 61 frames
+      slowest: scorch at tick 230 (frame 242): 61 frames
+      slowest: scorch at tick 1545 (frame 1557): 32 frames
+      slowest: scorch at tick 1549 (frame 1561): 31 frames
+      slowest: scorch at tick 1546 (frame 1558): 31 frames
+
+## 4. Cost: the work clock (q-wall3: tf-baseT/tf-fixT; pooled by wallsum.py)
+w3: 10 seeds; fill wall mean main 1326.3 us, fix 1369.3 us (+3.2%); per frame: walk 139.6/154.5, stores 3.5/3.9 (2780/2882 stores), order 0/1.4, ask 1.52/1.42; nodes read 2181972/2162095
+   s1 1366/1374 (+0.6%), s2 1377/1494 (+8.5%), s3 1210/1227 (+1.4%), s4 1369/1362 (-0.5%), s5 1294/1442 (+11.4%), s6 1366/1408 (+3.1%), s7 1480/1481 (+0.1%), s8 1440/1406 (-2.4%), s9 1212/1189 (-1.9%), s10 1148/1310 (+14.1%)
+w3d: 3 seeds; fill wall mean main 1179.5 us, fix 1169.0 us (-0.9%); per frame: walk 47.4/49.0, stores 1.0/1.4 (352/395 stores), order 0/2.9, ask 1.30/1.39; nodes read 276864/260793
+   s2 1097/1179 (+7.5%), s5 1096/1070 (-2.4%), s8 1345/1258 (-6.5%)
+w3s: 3 seeds; fill wall mean main 2085.7 us, fix 2343.3 us (+12.4%); per frame: walk 52.3/55.2, stores 1.0/1.7 (258/332 stores), order 0/2.6, ask 1.53/1.83; nodes read 203312/195223
+   s2 2465/2412 (-2.1%), s5 1718/2319 (+35.0%), s8 2075/2298 (+10.8%)
+### where small seed 5's gap is (q-cost3: tf-*T3)
+c3s-baseT3-s5
+    the new order's own time: 0 us in all, the most in one frame 0 us
+    node time: rebakes 704905 us for 18032 nodes (39.09 us a node); new tiles 2380558 us for 49872 nodes (47.73 us a node)
+    node loops: 3085463 us in all; reseat walks begun 4, items checked 20918
+    fill wall us: 1801 calls, mean 1801.1, p50 1235, p95 5001, p99 7032, max 11171
+c3s-fixT3-s5
+    the new order's own time: 7966 us in all, the most in one frame 710 us
+    node time: rebakes 155268 us for 3331 nodes (46.61 us a node); new tiles 4039015 us for 61812 nodes (65.34 us a node)
+    node loops: 4194283 us in all; reseat walks begun 4, items checked 20918
+    fill wall us: 1801 calls, mean 2434.8, p50 2010, p95 5706, p99 7388, max 13208
+c3-baseT3-s5
+    the new order's own time: 0 us in all, the most in one frame 0 us
+    node time: rebakes 208614 us for 7840 nodes (26.61 us a node); new tiles 1689411 us for 210412 nodes (8.03 us a node)
+    node loops: 1898025 us in all; reseat walks begun 2, items checked 37875
+    fill wall us: 1801 calls, mean 1222.5, p50 1210, p95 2045, p99 2396, max 5628
+c3-fixT3-s5
+    the new order's own time: 1028 us in all, the most in one frame 164 us
+    node time: rebakes 25027 us for 971 nodes (25.77 us a node); new tiles 1608109 us for 215296 nodes (7.47 us a node)
+    node loops: 1633136 us in all; reseat walks begun 2, items checked 37875
+    fill wall us: 1801 calls, mean 1050.7, p50 1066, p95 1678, p99 2183, max 4767
+### the wall clock, this PC's own budget (q-cost4 --wallclock; costsum.py c4)
+b-s2   fill mean 3820 -> 3773 (-1.2%), p95 5093 -> 5143, max 6712 -> 7330 | outside node loops 230 -> 252 us/frame (walk 153 -> 159, order 4.5, stores 5.5 -> 5.7, asks 1.1 -> 1.1) | nodes 335552 -> 326951
+b-s5   fill mean 3857 -> 3732 (-3.2%), p95 5109 -> 5068, max 7124 -> 7945 | outside node loops 244 -> 252 us/frame (walk 122 -> 121, order 0.5, stores 6.3 -> 6.9, asks 0.9 -> 0.8) | nodes 336336 -> 326331
+b-s10  fill mean 4112 -> 3861 (-6.1%), p95 5017 -> 5008, max 7918 -> 7962 | outside node loops 221 -> 227 us/frame (walk 92 -> 92, order 31.2, stores 5.5 -> 6.5, asks 1.5 -> 2.2) | nodes 351232 -> 333112
+s-s5   fill mean 4606 -> 4525 (-1.8%), p95 5346 -> 5335, max 7295 -> 6448 | outside node loops 85 -> 112 us/frame (walk 73 -> 69, order 4.2, stores 3.8 -> 5.4, asks 1.2 -> 1.4) | nodes 206068 -> 192399
+s-s8   fill mean 4392 -> 4197 (-4.4%), p95 5269 -> 5313, max 6537 -> 6328 | outside node loops 31 -> 58 us/frame (walk 25 -> 31, order 1.6, stores 2.8 -> 3.6, asks 1.5 -> 2.3) | nodes 187376 -> 173299
+d-s2   fill mean 4584 -> 4568 (-0.4%), p95 5204 -> 5224, max 5893 -> 5683 | outside node loops 62 -> 85 us/frame (walk 40 -> 45, order 2.4, stores 2.3 -> 2.7, asks 1.3 -> 1.3) | nodes 189604 -> 183735
+### a slow machine on the wall clock (q-cost5 --wallslow: 750 us real, no frame room; costsum.py c5)
+b-s2   fill mean 1022 -> 1128 (+10.4%), p95 1324 -> 1532, max 8148 -> 8711 | outside node loops 149 -> 240 us/frame (walk 139 -> 213, order 1.9, stores 2.8 -> 5.1, asks 1.3 -> 1.9) | nodes 214536 -> 206874
+b-s5   fill mean 1020 -> 1014 (-0.6%), p95 1377 -> 1348, max 4790 -> 4979 | outside node loops 151 -> 156 us/frame (walk 148 -> 139, order 0.8, stores 2.9 -> 3.1, asks 1.1 -> 1.1) | nodes 212808 -> 208527
+b-s10  fill mean 976 -> 1011 (+3.5%), p95 1358 -> 1387, max 4941 -> 5384 | outside node loops 108 -> 147 us/frame (walk 102 -> 121, order 6.6, stores 3.4 -> 3.9, asks 2.0 -> 2.7) | nodes 214004 -> 207450
+s-s5   fill mean 1069 -> 1220 (+14.1%), p95 1780 -> 2120, max 2867 -> 3657 | outside node loops 69 -> 103 us/frame (walk 83 -> 89, order 4.9, stores 0.8 -> 1.6, asks 1.5 -> 1.8) | nodes 58960 -> 49074
+s-s8   fill mean 1048 -> 1072 (+2.3%), p95 1628 -> 1711, max 2935 -> 2661 | outside node loops 14 -> 36 us/frame (walk 31 -> 31, order 2.0, stores 0.7 -> 1.3, asks 1.9 -> 2.9) | nodes 54920 -> 51051
+d-s2   fill mean 905 -> 921 (+1.7%), p95 1223 -> 1259, max 1648 -> 2459 | outside node loops 28 -> 58 us/frame (walk 39 -> 47, order 2.7, stores 0.9 -> 1.1, asks 1.4 -> 1.4) | nodes 85724 -> 81242
+### reseat walks begun and items checked (c5)
+b-s2: reseat walks begun 2, items checked 38885 | reseat walks begun 3, items checked 46662 | 
+b-s5: reseat walks begun 2, items checked 38068 | reseat walks begun 2, items checked 38068 | 
+b-s10: reseat walks begun 2, items checked 23906 | reseat walks begun 2, items checked 28931 | 
+s-s5: reseat walks begun 4, items checked 19095 | reseat walks begun 4, items checked 19959 | 
+s-s8: reseat walks begun 2, items checked 7676 | reseat walks begun 2, items checked 7676 | 
+d-s2: reseat walks begun 2, items checked 9640 | reseat walks begun 3, items checked 12050 | 
+
+## 5. Gates on the fix tree (q-gate-final.sh): the waits from the fix's feet_check
+### g-feet_check
+ok   seed 1: 375 standing samples, 0 over 8 units, the worst 1.0
+    tiles baked again 48 (2522 nodes), the longest wait 7 frames (2 past its due)
+ok   seed 2: 709 standing samples, 0 over 8 units, the worst 0.9
+    tiles baked again 47 (1243 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 3: 46 standing samples, 0 over 8 units, the worst 0.5
+    tiles baked again 6 (429 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 4: 102 standing samples, 0 over 8 units, the worst 0.8
+    tiles baked again 12 (797 nodes), the longest wait 2 frames (2 past its due)
+ok   seed 5: 105 standing samples, 0 over 8 units, the worst 0.7
+    tiles baked again 9 (833 nodes), the longest wait 2 frames (2 past its due)
+ok   seed 6: 21 standing samples, 0 over 8 units, the worst 0.0
+    tiles baked again 15 (723 nodes), the longest wait 5 frames (1 past its due)
+ok   seed 7: 58 standing samples, 0 over 8 units, the worst 1.0
+    tiles baked again 6 (429 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 8: 155 standing samples, 0 over 8 units, the worst 0.5
+    tiles baked again 33 (4456 nodes), the longest wait 13 frames (12 past its due)
+ok   seed 9: 89 standing samples, 0 over 8 units, the worst 1.0
+    tiles baked again 6 (429 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 10: 426 standing samples, 0 over 8 units, the worst 0.8
+    tiles baked again 12 (631 nodes), the longest wait 1 frames (1 past its due)
+ok   10 seeds: 2086 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+### g-feet_check_small
+ok   seed 1: 710 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 25 (6089 nodes), the longest wait 20 frames (20 past its due)
+ok   seed 2: 525 standing samples, 0 over 8 units, the worst 1.7 (0 outside every pane, not read)
+    tiles baked again 26 (950 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 3: 509 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 46 (14597 nodes), the longest wait 60 frames (60 past its due)
+ok   seed 4: 738 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 23 (4576 nodes), the longest wait 31 frames (30 past its due)
+ok   seed 5: 200 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 74 (5011 nodes), the longest wait 15 frames (14 past its due)
+ok   seed 6: 60 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 30 (4485 nodes), the longest wait 20 frames (15 past its due)
+ok   seed 7: 191 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 53 (14435 nodes), the longest wait 59 frames (52 past its due)
+ok   seed 8: 289 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 50 (3171 nodes), the longest wait 6 frames (1 past its due)
+ok   seed 9: 25 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 4 (512 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 10: 478 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 58 (15963 nodes), the longest wait 68 frames (49 past its due)
+ok   10 seeds: 3725 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.7 (at most 25)
+### g-feet_check_big
+ok   seed 1: 110 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 13 (2018 nodes), the longest wait 12 frames (12 past its due)
+ok   seed 2: 96 standing samples, 0 over 8 units, the worst 0.9 (0 outside every pane, not read)
+    tiles baked again 34 (4194 nodes), the longest wait 21 frames (21 past its due)
+ok   seed 3: 22 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+    tiles baked again 4 (402 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 4: 153 standing samples, 0 over 8 units, the worst 1.3 (0 outside every pane, not read)
+    tiles baked again 10 (515 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 5: 62 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 12 (971 nodes), the longest wait 4 frames (2 past its due)
+ok   seed 6: 212 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 10 (646 nodes), the longest wait 5 frames (1 past its due)
+ok   seed 7: 164 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 18 (3303 nodes), the longest wait 22 frames (22 past its due)
+ok   seed 8: 379 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 76 (15354 nodes), the longest wait 53 frames (46 past its due)
+ok   seed 9: 22 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+    tiles baked again 4 (402 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 10: 408 standing samples, 0 over 8 units, the worst 0.7 (0 outside every pane, not read)
+    tiles baked again 62 (13999 nodes), the longest wait 57 frames (30 past its due)
+ok   10 seeds: 1628 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.3 (at most 25)
+### g-feet_check_slow
+ok   seed 1: 375 standing samples, 0 over 8 units, the worst 1.0
+    tiles baked again 30 (1215 nodes), the longest wait 9 frames (6 past its due)
+ok   seed 2: 709 standing samples, 0 over 8 units, the worst 0.9
+    tiles baked again 33 (1033 nodes), the longest wait 9 frames (9 past its due)
+ok   seed 3: 46 standing samples, 0 over 8 units, the worst 0.5
+    tiles baked again 6 (429 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 4: 102 standing samples, 0 over 8 units, the worst 0.8
+    tiles baked again 12 (797 nodes), the longest wait 17 frames (17 past its due)
+ok   seed 5: 105 standing samples, 0 over 8 units, the worst 0.7
+    tiles baked again 9 (833 nodes), the longest wait 15 frames (15 past its due)
+ok   seed 6: 21 standing samples, 0 over 8 units, the worst 0.0
+    tiles baked again 12 (587 nodes), the longest wait 4 frames (1 past its due)
+ok   seed 7: 58 standing samples, 0 over 8 units, the worst 1.0
+    tiles baked again 6 (429 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 8: 155 standing samples, 0 over 8 units, the worst 0.5
+    tiles baked again 28 (3147 nodes), the longest wait 74 frames (66 past its due)
+ok   seed 9: 89 standing samples, 0 over 8 units, the worst 1.0
+    tiles baked again 6 (429 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 10: 426 standing samples, 0 over 8 units, the worst 0.8
+    tiles baked again 12 (631 nodes), the longest wait 9 frames (9 past its due)
+ok   10 seeds: 2086 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+### g-feet_check_big_slow
+ok   seed 1: 110 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 6 (551 nodes), the longest wait 5 frames (5 past its due)
+ok   seed 2: 96 standing samples, 0 over 8 units, the worst 0.9 (0 outside every pane, not read)
+    tiles baked again 24 (1615 nodes), the longest wait 12 frames (12 past its due)
+ok   seed 3: 22 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+    tiles baked again 4 (402 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 4: 153 standing samples, 0 over 8 units, the worst 1.3 (0 outside every pane, not read)
+    tiles baked again 10 (515 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 5: 62 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 12 (971 nodes), the longest wait 17 frames (17 past its due)
+ok   seed 6: 212 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 8 (518 nodes), the longest wait 9 frames (1 past its due)
+ok   seed 7: 164 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 7 (695 nodes), the longest wait 11 frames (11 past its due)
+ok   seed 8: 379 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 42 (3916 nodes), the longest wait 67 frames (63 past its due)
+ok   seed 9: 22 standing samples, 0 over 8 units, the worst 0.0 (0 outside every pane, not read)
+    tiles baked again 4 (402 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 10: 408 standing samples, 0 over 8 units, the worst 0.7 (0 outside every pane, not read)
+    tiles baked again 28 (3342 nodes), the longest wait 53 frames (42 past its due)
+ok   10 seeds: 1628 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.3 (at most 25)
+### g-feet_check_small_slow
+ok   seed 1: 710 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 16 (1725 nodes), the longest wait 12 frames (12 past its due)
+ok   seed 2: 525 standing samples, 0 over 8 units, the worst 1.2 (0 outside every pane, not read)
+    tiles baked again 16 (671 nodes), the longest wait 2 frames (2 past its due)
+ok   seed 3: 509 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 22 (2586 nodes), the longest wait 58 frames (57 past its due)
+ok   seed 4: 738 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 11 (940 nodes), the longest wait 15 frames (15 past its due)
+ok   seed 5: 200 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 44 (3331 nodes), the longest wait 98 frames (91 past its due)
+ok   seed 6: 60 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 22 (4099 nodes), the longest wait 154 frames (140 past its due)
+ok   seed 7: 191 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 20 (2139 nodes), the longest wait 35 frames (34 past its due)
+ok   seed 8: 289 standing samples, 0 over 8 units, the worst 1.0 (0 outside every pane, not read)
+    tiles baked again 34 (2669 nodes), the longest wait 42 frames (37 past its due)
+ok   seed 9: 25 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 4 (512 nodes), the longest wait 1 frames (1 past its due)
+ok   seed 10: 478 standing samples, 0 over 8 units, the worst 0.8 (0 outside every pane, not read)
+    tiles baked again 23 (3050 nodes), the longest wait 67 frames (40 past its due)
+ok   10 seeds: 3725 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.2 (at most 25)
+### determinism finals: fix, then main
+seed 12345: 90 checkpoints to tick 5400, final b9bfbd75c710e0c8
+seed 4: 90 checkpoints to tick 5400, final b113a1c138ec1805
+determinism passed
+seed 12345: 90 checkpoints to tick 5400, final b9bfbd75c710e0c8
+seed 4: 90 checkpoints to tick 5400, final b113a1c138ec1805
+determinism passed
+determinism passed
+determinism passed
+### horde_draw
+HORDE DRAW: 69558 check(s), 0 failed
+### validate
+351 files checked, 0 errors, 2 warnings
+
+## 6. Look gate: main (base) against the fix, seed 8 big, slow fill, clip frame N = tick 330 + N
+base-r: cap base-r exit 0 (76 s) frames 100
+fix-r: cap fix-r exit 0 (79 s) frames 100
+base-n: cap base-n exit 0 (80 s) frames 100
+fix-n: cap fix-n exit 0 (81 s) frames 100
+frame   1 (tick 331), reduced: 4048 px differ, bbox x 644-1170 y 395-475, the largest step 147; by 64-px column [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3272, 666, 0, 0, 0, 0, 0, 65, 45, 0, 0]
+frame   6 (tick 336), reduced: 4772 px differ, bbox x 644-1182 y 393-480, the largest step 145; by 64-px column [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3668, 1010, 0, 0, 0, 0, 0, 26, 68, 0, 0]
+frame   7 (tick 337), reduced: 38171 px differ, bbox x 644-1279 y 392-719, the largest step 145; by 64-px column [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4087, 2283, 2482, 4281, 6104, 6720, 5864, 3735, 1173, 1442, 0]
+frame   8 (tick 338), reduced: 38269 px differ, bbox x 644-1279 y 392-719, the largest step 147; by 64-px column [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4124, 2366, 2480, 4281, 6131, 6738, 5805, 3731, 1193, 1420, 0]
+frame  20 (tick 350), reduced: 26191 px differ, bbox x 644-1279 y 390-719, the largest step 145; by 64-px column [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4036, 2130, 1672, 2849, 4213, 4553, 3633, 1852, 594, 659, 0]
+frame  30 (tick 360), reduced: 9220 px differ, bbox x 679-1279 y 405-719, the largest step 145; by 64-px column [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 57, 353, 957, 1660, 1877, 1783, 1316, 703, 243, 271, 0]
+frame  34 (tick 364), reduced: 37308 px differ, bbox x 679-1279 y 399-719, the largest step 159; by 64-px column [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 170, 1238, 2535, 4537, 6392, 7755, 6801, 4612, 1747, 1521, 0]
+frame  35 (tick 365), reduced: 105 px differ, bbox x 1169-1211 y 392-414, the largest step 148; by 64-px column [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 105, 0, 0]
+frame  36 (tick 366), reduced: 97 px differ, bbox x 1189-1229 y 387-407, the largest step 150; by 64-px column [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 56, 41, 0]
+frame  40 (tick 370), reduced: 0 px differ, bbox x 1000000000--1 y 1000000000--1, the largest step 0; by 64-px column [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+frame  50 (tick 380), reduced: 12 px differ, bbox x 355-380 y 479-499, the largest step 75; by 64-px column [0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+frame  75 (tick 405), reduced: 861 px differ, bbox x 704-1098 y 540-561, the largest step 72; by 64-px column [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 93, 281, 101, 137, 42, 196, 11, 0, 0, 0]
+frame 100 (tick 430), reduced: 735 px differ, bbox x 871-1269 y 528-551, the largest step 95; by 64-px column [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 165, 282, 124, 15, 76, 61, 0]
+frame   8 (tick 338), normal: 40380 px differ, bbox x 644-1279 y 392-719, the largest step 146
+frame  20 (tick 350), normal: 27972 px differ, bbox x 644-1279 y 390-719, the largest step 145
+frame  34 (tick 364), normal: 39035 px differ, bbox x 676-1279 y 399-719, the largest step 145
+frame  36 (tick 366), normal: 97 px differ, bbox x 1189-1229 y 387-407, the largest step 150
+frame  40 (tick 370), normal: 0 px differ, bbox x 1000000000--1 y 1000000000--1, the largest step 0
+### flash analyser (tools/flash/analyse-frames.js)
+base-r (reduced)              100   640x360      0.5    0       0.5      n/a     0/1     0  PASS (no two-second cross-check: the clip is too short)
+fix-r (reduced)               100   640x360      0.5    0       0.5      n/a     0/1     0  PASS (no two-second cross-check: the clip is too short)
+base-n                        100   640x360      0.5    0       0.5      n/a     0/1     0  PASS (no two-second cross-check: the clip is too short)
+fix-n                         100   640x360      0.5    0       0.5      n/a     0/1     0  PASS (no two-second cross-check: the clip is too short)

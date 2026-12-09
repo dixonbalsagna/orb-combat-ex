@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+seed 12345: 392 s, 32 barks, gap >= 191 ticks, { "first_blow": 1, "launch_given": 5, "guard_caught": 6, "heavy_landed": 4, "missed": 1, "absorb_signature": 4, "heavy_taken": 1, "low_health_swing": 7, "taunt_start": 3 } | off (not a full seed) | blows with hp <= 20%: 781 of 976
+seed 777: 385 s, 27 barks, gap >= 186 ticks, { "first_blow": 1, "heavy_landed": 2, "taunt_start": 3, "flurry_taken": 2, "absorb_signature": 3, "guard_caught": 7, "launch_given": 1, "heavy_taken": 4, "low_health_swing": 4 } | off (not a full seed) | blows with hp <= 20%: 960 of 1117
+seed 31337: 350 s, 29 barks, gap >= 184 ticks, { "first_blow": 1, "guard_caught": 8, "launch_given": 3, "taunt_start": 3, "flurry_taken": 2, "absorb_signature": 1, "heavy_taken": 2, "heavy_landed": 2, "after_chain": 2, "low_health_swing": 4, "stuck": 1 } | off (not a full seed) | blows with hp <= 20%: 848 of 1042
+seed 4242: 491 s, 47 barks, gap >= 181 ticks, { "first_blow": 1, "guard_caught": 16, "heavy_landed": 3, "flurry_taken": 2, "absorb_signature": 2, "launch_given": 3, "heavy_taken": 7, "taunt_start": 8, "low_health_swing": 3, "last_stand_ready": 1, "after_chain": 1 } | off 45 | blows with hp <= 20%: 873 of 1060
+seed 2026: 366 s, 32 barks, gap >= 189 ticks, { "first_blow": 1, "absorb_signature": 3, "heavy_landed": 2, "launch_given": 4, "guard_caught": 9, "heavy_taken": 4, "flurry_taken": 1, "taunt_start": 4, "low_health_swing": 3, "finisher_survived": 1 } | off (not a full seed) | blows with hp <= 20%: 903 of 1070
+seed 3: 357 s, 33 barks, gap >= 224 ticks, { "first_blow": 1, "flurry_taken": 2, "guard_caught": 10, "launch_given": 1, "heavy_landed": 3, "missed": 1, "heavy_taken": 3, "taunt_start": 7, "low_health_swing": 3, "exchange_break": 1, "last_stand_ready": 1 } | off (not a full seed) | blows with hp <= 20%: 901 of 1074
+seed 4: 519 s, 44 barks, gap >= 180 ticks, { "first_blow": 1, "heavy_taken": 9, "guard_caught": 6, "launch_given": 4, "missed": 1, "taunt_start": 6, "flurry_taken": 1, "after_chain": 1, "heavy_landed": 5, "low_health_swing": 7, "absorb_signature": 2, "finisher_landed": 1 } | off (not a full seed) | blows with hp <= 20%: 1026 of 1186
+seed 8: 446 s, 38 barks, gap >= 182 ticks, { "first_blow": 1, "heavy_landed": 4, "heavy_taken": 3, "launch_given": 4, "guard_caught": 12, "flurry_taken": 1, "taunt_start": 3, "missed": 1, "absorb_signature": 2, "low_health_swing": 4, "after_chain": 1, "last_stand_ready": 1, "finisher_landed": 1 } | off (not a full seed) | blows with hp <= 20%: 972 of 1113
+totals over the seeds: { "low_health_swing": 35, "exchange_break": 1, "after_chain": 5 }
+bark_reads_check: passed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

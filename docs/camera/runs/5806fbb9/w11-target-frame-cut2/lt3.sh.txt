@@ -1,0 +1,5 @@
+#!/bin/bash
+SP="${SP}"
+cd "$SP" || exit 1
+ONLY="lt_b4 lt_a4" cmd //c start "" //belownormal //b //wait "C:\Program Files\Git\usr\bin\bash.exe" j3p/ltx.sh
+ONLY="lt_b4 lt_a4" bash j3p/ltc.sh

@@ -1,0 +1,22 @@
+08:57:35 sigafter exit 0 in 129 s: SIGAFTER: 0 check(s) failed
+08:57:56 carryon exit 0 in 20 s: CARRY ON: 0 check(s) failed
+08:58:18 blur_loop exit 0 in 22 s: BLUR LOOP: 0 check(s) failed
+08:59:11 chase_tap exit 0 in 53 s: CHASE: 0 check(s) failed
+08:59:55 press_decides exit 0 in 44 s: PRESS: 0 check(s) failed
+09:01:49 match_end exit 0 in 113 s: MATCH END: 0 check(s) failed
+09:02:21 stray_beam exit 0 in 32 s: STRAY BEAMS: 0 check(s) failed
+09:02:43 aim_throw exit 0 in 22 s: AIM THROW: 0 check(s) failed
+09:05:12 launch_cone exit 0 in 149 s: LAUNCH CONE: 0 check(s) failed
+09:05:36 flee_brink exit 0 in 24 s: FLEE BRINK: 0 check(s) failed
+09:07:16 swing_landmark exit 0 in 100 s: SWING LANDMARK: 0 check(s) failed
+09:09:20 neutral_aim exit 0 in 124 s: NEUTRAL AIM: 0 check(s) failed
+09:12:29 shot_dodge exit 0 in 189 s: SHOT DODGE: 0 check(s) failed
+09:13:07 snap_rules exit 0 in 39 s: SNAP RULES: 0 check(s) failed
+09:15:15 horde_lone exit 0 in 127 s: HORDE LONE: 0 check(s) failed
+09:19:37 beam_trial exit 0 in 262 s: BEAM TRIAL: 0 check(s) failed
+09:23:56 grab_charge exit 0 in 259 s: GRAB CHARGE: 0 check(s) failed
+09:24:43 floorlift exit 0 in 47 s: FLOORLIFT: 0 check(s) failed
+09:25:01 plane exit 0 in 18 s: PLANE: 0 check(s) failed
+09:34:05 hold_answer exit 0 in 544 s: HOLD ANSWER: 0 check(s) failed
+09:39:06 bark_reads exit 0 in 301 s: 
+09:39:06 lane done

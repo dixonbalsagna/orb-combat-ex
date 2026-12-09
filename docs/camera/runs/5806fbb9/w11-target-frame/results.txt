@@ -1,0 +1,78 @@
+# w11-target-frame proof, 2026-12-09 (Camera). Tree: main 5806fbb96 + Encounter's w11-kept-target (+ its schema grant), -cut3, -cut4 + this park's three patches. Data as shipped (both switches off) unless named.
+
+## target_frame_check (render/camera/tests/target_frame_check.gd)
+ok    S9 setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 0) and the blow lands at 23
+ok    S9: your target is in your picture 15 ticks after the change and every tick to the blow landing (15 ticks out of it in all)
+ok    S9, the control: off, the target is out of your picture 18 ticks between the change and the landing (on 15)
+ok    S9: eased: 0 cuts, largest step 0.070 of the width, jolt 0.064
+ok    S9, the stick 20 ticks before the press setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 20) and the blow lands at 42
+ok    S9, the stick 20 ticks before the press: the body the stick points at is in your picture 15 ticks after the push, before the press (at 20), and the last 10 ticks to the landing; out 8 ticks from the press to the landing, where it sits at the panes' divider while the pane widens at its eased rate (off: 17)
+ok    S9, the stick 20 ticks before the press, the control: off, it isn't in your picture before the press (first -1)
+ok    S9, the stick 20 ticks before the press: eased: 0 cuts, largest step 0.070 of the width, jolt 0.064
+ok    near: one player, the target 8 bh off: in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+      near, the control: off, out of the picture 0 ticks of 110
+ok    near: one player, the target 16 bh off (inside the press's reach): in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+ok    near, the control: off, the 16 bh target is out of the picture 110 ticks (the row can fail)
+ok    split: two players 40 bh apart, your target 10 bh off: in your pane every tick after 40 (out 0, cuts 0, step 0.000)
+      split, the control: off, out of your pane 110 ticks
+ok    change: the target goes from 6 bh one side to 14 bh the other: in the picture 23 ticks after and held
+ok    change: eased: 0 cuts, largest step 0.1115 of the width a tick, jolt 0.0625
+      change, the control: off, the new target first in the picture -1 ticks after (-1 never)
+ok    far: a target 24 bh off: no cut (0), step 0.1228, jolt 0.0932
+ok    far: the frame leans toward it: the focus 538 units its way, against 0 with the switch off
+target_frame_check: 16 checks passed
+
+## camera suite, split_sweep, Rendering's 26 gates, golden, horde_check (scratch runner kp.sh + tfp.sh, below normal, at most 3 Godot)
+== suite
+chase_rush_check       exit 0 chase_rush_check: 254 checks passed 
+cross_ko_check         exit 0 cross_ko_check: 21 checks passed 
+cut_register_check     exit 0 cut_register_check: 73 checks passed 
+flight_shots_check     exit 0 flight_shots_check: 665 checks passed 
+launch_shots_check     exit 0 launch_shots_check: 1271 checks passed 
+own_pane_check         exit 0 own_pane_check: 12 checks passed 
+peak_retry_check       exit 0 peak_retry_check: 1 check passed 
+peak_shot_check        exit 0 peak_shot_check: 24 checks passed 
+reduced_pan_cap_check  exit 0 reduced_pan_cap_check: 141 checks passed 
+reset_frame_check      exit 0 reset_frame_check: 8 checks passed 
+split_share_check      exit 0 split_share_check: 26 checks passed 
+split_vision_check     exit 0 split_vision_check: 13 checks passed 
+struggle_far_check     exit 0 struggle_far_check: 11 checks passed 
+struggle_view_check    exit 0 struggle_view_check: 17 checks passed 
+swing_fight_check      exit 0 swing_fight_check: 10 checks passed 
+swing_places_check     exit 0 swing_places_check: 33 checks passed 
+swing_read_check       exit 0 swing_read_check: 14420 checks passed 
+swing_real_check       exit 0 swing_real_check: 48 checks passed 
+swing_shot_check       exit 0 swing_shot_check: 164 checks passed 
+target_frame_check     exit 0 target_frame_check: 16 checks passed 
+split_sweep            exit 0 split sweep passed 
+== gates
+26 of 26 gates exit 0
+kp-done
+golden exit 0
+golden_cmp same as main
+horde_check exit 0 
+tfp-done
+horde_check: HORDE: 179 check(s), 0 failed
+
+## the sim never reads the camera: a Pile-On match (seed 39, seat 0 idle, seat 1 away, the kept target on), the rig stepped after each tick with the switch off then on (tf_det_probe.gd.txt)
+tf_det_probe: 20 hashes, first differs at -1 (tick -1)
+
+## the same match, the camera's travel with the switch off and on (tf_pick_probe.gd.txt): the held pick changes often, but among bodies already in reach, and the frame's motion is all but the same
+tf_pick_probe on=false: 1 changes of the held pick, travel 7.66 widths, 212 ticks over 0.012 a tick
+tf_pick_probe on=true: 113 changes of the held pick, travel 7.70 widths, 216 ticks over 0.012 a tick
+
+## look gate: web exports lt_b (kept target on, frame off) and lt_a (both on), the scratch page word horde (seat 0 played and idle, seat 1 away), seed 39, 1200 ticks, both modes, through run-pixels (one capture at a time)
+END lt_b rc=1 11:14:44
+ai-39-normal: FAIL, primary 3 general 0 red, area-15% 3.5, 2 s memory 3, 0 dips, 176s, worst of 2 readings (960x540 at scale 2)
+ai-39-reduced: FAIL, primary 3 general 0 red, area-15% 3.5, 2 s memory 3, 0 dips, 176s, worst of 2 readings (960x540 at scale 2)
+END lt_a rc=1 11:20:37
+ai-39-normal: FAIL, primary 3 general 0 red, area-15% 3.5, 2 s memory 3, 0 dips, 178s, worst of 2 readings (960x540 at scale 2)
+ai-39-reduced: FAIL, primary 3 general 0 red, area-15% 3.5, 2 s memory 3, 0 dips, 174s, worst of 2 readings (960x540 at scale 2)
+run-to-run noise (lt_b captured twice): compare-frames: 1200 frames: 1200 identical, 0 within noise, 0 beyond (bound 0.100% of pixels, the floor; worst frame 0.000%)
+before against after:
+normal: compare-frames: 1200 frames: 895 identical, 167 within noise, 138 beyond (bound 0.100% of pixels, the floor; worst frame 16.886%)
+normal: compare-frames: BEYOND NOISE: frame-000032.png, frame-000033.png, frame-000034.png, frame-000035.png, frame-000036.png, frame-000037.png, frame-000038.png, frame-000039.png, frame-000040.png, frame-000041.png, frame-000042.png, frame-000043.png, frame-000044.png, frame-000045.png, frame-000046.png, frame-000047.png, frame-000048.png, frame-000049.png, frame-000050.png, frame-000051.png, ...: the flip needs the full flash set run on the custom build
+reduced: compare-frames: 1200 frames: 897 identical, 164 within noise, 139 beyond (bound 0.100% of pixels, the floor; worst frame 16.883%)
+reduced: compare-frames: BEYOND NOISE: frame-000032.png, frame-000033.png, frame-000034.png, frame-000035.png, frame-000036.png, frame-000037.png, frame-000038.png, frame-000039.png, frame-000040.png, frame-000041.png, frame-000042.png, frame-000043.png, frame-000044.png, frame-000045.png, frame-000046.png, frame-000047.png, frame-000048.png, frame-000049.png, frame-000050.png, frame-000051.png, ...: the flip needs the full flash set run on the custom build
+differing frames (normal): 32-230 232-245 248-251 254 257 262 268 277-279 310-315 318-320 626-633 640-645 716-722 927-932 935-953 976-995 1057-1062
+over-line stretches (events.mjs), both modes: before 127-174 (3), 755-808 (3, reduced; normal at its 1024 reading only); after 127-174 (3), 620-674 (3, NEW), 759-808 (3)

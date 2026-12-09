@@ -1,0 +1,118 @@
+# contrast-knobs readings (Rendering, 2026-12-09)
+# Build checks: ck/main = 260db9503 + contrast-knobs.patch; m0 = clean 260db9503. Captures: a web export of 86d0af0cb + the patch (ck/web/b86), Tools' run-pixels, windows of the 42-clip read's stretches, Reduce flashing (-reduced), four readings, one at a time, guarded, below-normal.
+# Readings are primary / area-15% / 2 s memory (the line: 2.5 / 3 / 3). [fps, load before/after]: the starvation marker (RL-131: under 1 frame a second is void).
+
+## Every run line
+== q-pre Wed 08:07
+b86 import exit 0
+b86 export exit 0 (24 s; 9 files; tmpproject lines 0; errors 0)
+main import exit 0
+k-knobs-on (main: feet_check -- --seeds=1 --calmstep --calmsnow --calmcrater) exit 0 (57 s): ok   1 seeds: 243 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+== q-gate Wed 08:09 knob tree = 260db9503 + contrast-knobs.patch, knobs off
+g-seam_sweep (main: seam_sweep -- --size=1280x720) exit 0 (21 s): 
+g-ground_check (main: ground_check ) exit 0 (75 s): 
+g-flight_check (main: flight_check ) exit 0 (233 s): 
+g-flash_check (main: flash_check ) exit 0 (178 s): 
+g-pane_check (main: pane_check ) exit 0 (75 s): 
+g-lane_check (main: lane_check ) exit 0 (31 s): ok    a desktop run hands UI no insets
+g-drawn_check (main: drawn_check -- --tiles) exit 0 (30 s): ok   lowered: the rule lowers 25 of the 25 lifted points in front (and 0 of the 35 at their own ground; eye 4313 at depth 1551)
+g-ground_link_check (main: ground_link_check ) exit 0 (37 s): ok   match 3 (seed 3, tick 120): pane 0 linked pane 1 linked
+g-feet_check (main: feet_check ) exit 0 (217 s): ok   10 seeds: 710 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+g-feet_check_small (main: feet_check -- --size=small --split) exit 0 (198 s): ok   10 seeds: 3725 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.7 (at most 25)
+g-feet_check_big (main: feet_check -- --size=big --split) exit 0 (363 s): ok   10 seeds: 2112 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.7 (at most 25)
+g-determinism (main: determinism ) exit 0 (465 s): 
+g-determinism_intro (main: determinism -- --intro --seeds=2 --ticks=900) exit 0 (85 s): 
+g-cue_check (main: cue_check -- --profile=spaced) exit 0 (222 s): 
+g-patch_check (main: patch_check ) exit 0 (29 s): ok    the fight small again: the house does not stand again inside the hold (0.75 s), then rises over 0.8 s at the fastest and stands whole
+g-shape_check (main: shape_check ) exit 0 (24 s): ok    the ground shader has the table's 15 strips, its 17 avenues and the two block lanes ((-187.5, -825.0, -1200.0, -1837.5))
+g-sky_check (main: sky_check ) exit 0 (30 s): ok    with reduced motion the clouds stand still (no wind in the pattern's place)
+g-flash_reg_check (main: flash_reg_check ) exit 0 (211 s): ok    UI's rule for a local host, which the filter follows: 127.0.0.1 and localhost are, another address is not
+g-depth_check (main: depth_check ) exit 0 (28 s): ok    in the middle street (depth -1013) behind a tower both fighters count as hidden, so the pane opens it; in the crossing of the nearest avenue, seen down it, neither does
+g-open_check (main: open_check ) exit 0 (38 s): ok    on every tick of all of it, no tall building sinks, and no building without a lobby opens one
+g-after_check (main: after_check ) exit 0 (36 s): ok    a planet-crossing beam (32,058 units): its bright tail uncovers at most 1000 pixels a tick at any zoom (the cap is 1000; it was 34087 in one tick at 0.85 pixels a unit), only ever moves away, and its calm tail is where it always was
+g-hud_words_check (main: hud_words_check ) exit 0 (22 s): ok    a 450 screen keeps one line and a 360 screen the prompt alone (1, 0)
+g-stage_check (main: stage_check ) exit 0 (36 s): ok    ... and when the wave is over they are in the first row's mask
+g-dev_keys_check (main: dev_keys_check ) exit 0 (41 s): 
+g-horde_draw_check (main: horde_draw_check ) exit 0 (148 s): 
+g-validate exit 0
+QGATEDONE 08:57
+QPREDONE 08:57
+m0 import exit 0
+m0-determinism (m0: determinism ) exit 0 (583 s): 
+== q-cap Wed 09:41
+ctl-clash-627 (clash-reduced skip 496 ticks 195) exit 1 (158 s) [fps 4.38, load 32/50]: clash-reduced: FAIL, primary 3 general 0 red, area-15% 4, 2 s memory 3, 0 dips, 158s, worst of 4 readings (960x540 at scale 1)
+A-clash-627 (clash-reduced skip 496 ticks 195 words &calmstep=1) exit 0 (166 s) [fps 3.99, load 42/63]: clash-reduced: PASS, primary 1 general 0 red, area-15% 1.5, 2 s memory 1, 0 dips, 166s, worst of 4 readings (1024x768 at scale 1)
+ctl-clash-792 (clash-reduced skip 661 ticks 195) exit 1 (158 s) [fps 4.19, load 40/66]: clash-reduced: FAIL, primary 3.5 general 0 red, area-15% 3.5, 2 s memory 3, 0 dips, 158s, worst of 4 readings (960x540 at scale 2)
+A-clash-792 (clash-reduced skip 661 ticks 195 words &calmstep=1) exit 0 (157 s) [fps 4.24, load 38/42]: clash-reduced: PASS, primary 0.5 general 0 red, area-15% 1, 2 s memory 1.5, 0 dips, 157s, worst of 4 readings (960x540 at scale 1)
+ctl-r15 (ai-RIVAL-REFERENCE-15-reduced skip 2433 ticks 268) exit 1 (228 s) [fps 3.58, load 34/35]: ai-RIVAL-REFERENCE-15-reduced: FAIL, primary 5 general 0 red, area-15% 5, 2 s memory 5, 0 dips, 228s, worst of 4 readings (960x540 at scale 1)
+A-r15 (ai-RIVAL-REFERENCE-15-reduced skip 2433 ticks 268 words &calmstep=1) exit 0 (220 s) [fps 3.59, load 34/35]: ai-RIVAL-REFERENCE-15-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 3, 0 dips, 219s, worst of 4 readings (1024x768 at scale 1)
+ctl-p98 (ai-PROTAGONIST-REFERENCE-98-reduced skip 1306 ticks 216) exit 1 (190 s) [fps 3.58, load 32/38]: ai-PROTAGONIST-REFERENCE-98-reduced: FAIL, primary 4 general 0 red, area-15% 4.5, 2 s memory 4.5, 0 dips, 190s, worst of 4 readings (960x540 at scale 1)
+A-p98 (ai-PROTAGONIST-REFERENCE-98-reduced skip 1306 ticks 216 words &calmstep=1) exit 0 (189 s) [fps 3.57, load 35/34]: ai-PROTAGONIST-REFERENCE-98-reduced: PASS, primary 2 general 0 red, area-15% 3, 2 s memory 2, 0 dips, 189s, worst of 4 readings (960x540 at scale 1)
+ctl-p8 (ai-PROTAGONIST-REFERENCE-8-reduced skip 366 ticks 196) exit 1 (144 s) [fps 4.91, load 38/37]: ai-PROTAGONIST-REFERENCE-8-reduced: FAIL, primary 4 general 0 red, area-15% 4, 2 s memory 3, 0 dips, 144s, worst of 4 readings (960x540 at scale 1)
+A-p8 (ai-PROTAGONIST-REFERENCE-8-reduced skip 366 ticks 196 words &calmstep=1) exit 0 (141 s) [fps 5.04, load 36/28]: ai-PROTAGONIST-REFERENCE-8-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 2, 0 dips, 140s, worst of 4 readings (960x540 at scale 1)
+ctl-p100 (ai-PROTAGONIST-REFERENCE-100-reduced skip 1500 ticks 215) exit 1 (177 s) [fps 3.76, load 25/30]: ai-PROTAGONIST-REFERENCE-100-reduced: FAIL, primary 4 general 0 red, area-15% 4, 2 s memory 4, 0 dips, 177s, worst of 4 readings (960x540 at scale 1)
+A-p100 (ai-PROTAGONIST-REFERENCE-100-reduced skip 1500 ticks 215 words &calmstep=1) exit 1 (176 s) [fps 3.78, load 25/30]: ai-PROTAGONIST-REFERENCE-100-reduced: FAIL, primary 2 general 0 red, area-15% 3.5, 2 s memory 2, 0 dips, 176s, worst of 4 readings (960x540 at scale 1)
+ctl-r29 (ai-RIVAL-REFERENCE-29-reduced skip 1509 ticks 160) exit 1 (156 s) [fps 3.21, load 28/32]: ai-RIVAL-REFERENCE-29-reduced: FAIL, primary 3.5 general 0 red, area-15% 4.5, 2 s memory 3.5, 0 dips, 156s, worst of 4 readings (960x540 at scale 2)
+A-r29 (ai-RIVAL-REFERENCE-29-reduced skip 1509 ticks 160 words &calmstep=1) exit 1 (159 s) [fps 3.14, load 29/32]: ai-RIVAL-REFERENCE-29-reduced: OVER GATE, primary 3 general 0 red, area-15% 3, 2 s memory 2, 0 dips, 159s, worst of 4 readings (1024x768 at scale 1)
+ctl-a104-723 (ai-104-reduced skip 592 ticks 237) exit 1 (157 s) [fps 5.22, load 29/37]: ai-104-reduced: FAIL, primary 3 general 0 red, area-15% 3.5, 2 s memory 3.5, 0 dips, 157s, worst of 4 readings (1024x768 at scale 1)
+A-a104-723 (ai-104-reduced skip 592 ticks 237 words &calmstep=1) exit 0 (164 s) [fps 5.01, load 34/46]: ai-104-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1.5, 0 dips, 164s, worst of 4 readings (960x540 at scale 1)
+ctl-a104-3180 (ai-104-reduced skip 3049 ticks 386) exit 1 (284 s) [fps 4.39, load 40/46]: ai-104-reduced: FAIL, primary 5 general 0 red, area-15% 5, 2 s memory 4, 0 dips, 284s, worst of 4 readings (1024x768 at scale 1)
+A-a104-3180 (ai-104-reduced skip 3049 ticks 386 words &calmstep=1) exit 1 (304 s) [fps 3.97, load 55/69]: ai-104-reduced: FAIL, primary 4.5 general 0 red, area-15% 4.5, 2 s memory 4, 0 dips, 304s, worst of 4 readings (960x540 at scale 1)
+ctl-bdp (blastdummy-PROTAGONIST-REFERENCE-reduced skip 1076 ticks 183) exit 1 (170 s) [fps 3.55, load 44/49]: blastdummy-PROTAGONIST-REFERENCE-reduced: FAIL, primary 3 general 0 red, area-15% 4, 2 s memory 2.5, 0 dips, 169s, worst of 4 readings (960x540 at scale 1)
+A-bdp (blastdummy-PROTAGONIST-REFERENCE-reduced skip 1076 ticks 183 words &calmstep=1) exit 0 (165 s) [fps 3.57, load 38/28]: blastdummy-PROTAGONIST-REFERENCE-reduced: PASS, primary 2 general 0 red, area-15% 3, 2 s memory 1.5, 0 dips, 165s, worst of 4 readings (960x540 at scale 1)
+ctl-ring4 (ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced skip 2597 ticks 206) exit 1 (222 s) [fps 2.68, load 26/45]: ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced: FAIL, primary 2.5 general 0 red, area-15% 3.5, 2 s memory 1.5, 0 dips, 223s, worst of 4 readings (960x540 at scale 2)
+A-ring4 (ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced skip 2597 ticks 206 words &calmstep=1) exit 0 (225 s) [fps 2.63, load 37/48]: ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced: PASS, primary 1 general 0 red, area-15% 1, 2 s memory 1.5, 0 dips, 225s, worst of 4 readings (1024x768 at scale 1)
+ctl-p4 (ai-PROTAGONIST-REFERENCE-4-reduced skip 611 ticks 200) exit 0 (157 s) [fps 4.53, load 49/54]: ai-PROTAGONIST-REFERENCE-4-reduced: PASS, primary 2 general 0 red, area-15% 3, 2 s memory 1.5, 0 dips, 156s, worst of 4 readings (960x540 at scale 1)
+A-p4 (ai-PROTAGONIST-REFERENCE-4-reduced skip 611 ticks 200 words &calmstep=1) exit 0 (163 s) [fps 4.09, load 45/48]: ai-PROTAGONIST-REFERENCE-4-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 1, 0 dips, 162s, worst of 4 readings (1024x768 at scale 1)
+QCAP1DONE 11:10
+ctl-bdr (blastdummy-RIVAL-REFERENCE-reduced skip 0 ticks 202) exit 1 (157 s) [fps 4.77, load 45/51]: blastdummy-RIVAL-REFERENCE-reduced: FAIL, primary 3 general 0 red, area-15% 3, 2 s memory 3.5, 0 dips, 156s, worst of 4 readings (960x540 at scale 2)
+AB-bdr (blastdummy-RIVAL-REFERENCE-reduced skip 0 ticks 202 words &calmstep=1&calmsnow=1) exit 0 (158 s) [fps 5.02, load 46/43]: blastdummy-RIVAL-REFERENCE-reduced: PASS, primary 2.5 general 0 red, area-15% 2.5, 2 s memory 2.5, 0 dips, 158s, worst of 4 readings (960x540 at scale 1)
+ctl-pi201 (plumeice-reduced skip 70 ticks 198) exit 1 (155 s) [fps 4.67, load 47/57]: plumeice-reduced: FAIL, primary 2.5 general 0 red, area-15% 3.5, 2 s memory 1.5, 0 dips, 154s, worst of 4 readings (960x540 at scale 1)
+AB-pi201 (plumeice-reduced skip 70 ticks 198 words &calmstep=1&calmsnow=1) exit 0 (150 s) [fps 4.96, load 43/58]: plumeice-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1, 0 dips, 150s, worst of 4 readings (1024x768 at scale 2)
+ctl-pi633 (plumeice-reduced skip 502 ticks 193) exit 1 (169 s) [fps 4.20, load 37/58]: plumeice-reduced: FAIL, primary 2.5 general 0 red, area-15% 3.5, 2 s memory 2.5, 0 dips, 169s, worst of 4 readings (960x540 at scale 1)
+AB-pi633 (plumeice-reduced skip 502 ticks 193 words &calmstep=1&calmsnow=1) exit 1 (175 s) [fps 3.86, load 40/77]: plumeice-reduced: FAIL, primary 3.5 general 0 red, area-15% 3.5, 2 s memory 3.5, 0 dips, 175s, worst of 4 readings (1024x768 at scale 1)
+AC-pi633 (plumeice-reduced skip 502 ticks 193 words &calmstep=1&calmcrater=1) exit 0 (167 s) [fps 4.23, load 42/44]: plumeice-reduced: PASS, primary 2.5 general 0 red, area-15% 2.5, 2 s memory 2.5, 0 dips, 166s, worst of 4 readings (1024x768 at scale 1)
+ctl-r100 (ai-RIVAL-REFERENCE-100-reduced skip 3230 ticks 183) exit 1 (201 s) [fps 2.69, load 48/31]: ai-RIVAL-REFERENCE-100-reduced: FAIL, primary 2.5 general 0 red, area-15% 2.5, 2 s memory 3.5, 0 dips, 200s, worst of 4 readings (960x540 at scale 1)
+AC-r100 (ai-RIVAL-REFERENCE-100-reduced skip 3230 ticks 183 words &calmstep=1&calmcrater=1) exit 1 (192 s) [fps 2.71, load 35/36]: ai-RIVAL-REFERENCE-100-reduced: FAIL, primary 3.5 general 0 red, area-15% 3.5, 2 s memory 3.5, 0 dips, 192s, worst of 4 readings (960x540 at scale 1)
+QCAP2DONE 11:39
+ctln-clash-627 (clash-normal skip 496 ticks 195) exit 1 (149 s) [fps 4.49, load 27/30]: clash-normal: FAIL, primary 2.5 general 0 red, area-15% 4, 2 s memory 2.5, 0 dips, 149s, worst of 4 readings (960x540 at scale 1)
+ABCn-clash-627 (clash-normal skip 496 ticks 195 words &calmstep=1&calmsnow=1&calmcrater=1) exit 1 (149 s) [fps 4.52, load 29/34]: clash-normal: FAIL, primary 2.5 general 0 red, area-15% 4, 2 s memory 2.5, 0 dips, 149s, worst of 4 readings (960x540 at scale 1)
+QCAP3DONE 11:44
+ABC-pi201 (plumeice-reduced skip 70 ticks 198 words &calmstep=1&calmsnow=1&calmcrater=1) exit 0 (142 s) [fps 5.36, load 31/39]: plumeice-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 1, 0 dips, 141s, worst of 4 readings (1024x768 at scale 2)
+ABC-bdr (blastdummy-RIVAL-REFERENCE-reduced skip 0 ticks 202 words &calmstep=1&calmsnow=1&calmcrater=1) exit 0 (142 s) [fps 5.60, load 25/30]: blastdummy-RIVAL-REFERENCE-reduced: PASS, primary 2.5 general 0 red, area-15% 2.5, 2 s memory 2.5, 0 dips, 142s, worst of 4 readings (960x540 at scale 1)
+ABC-r100 (ai-RIVAL-REFERENCE-100-reduced skip 3230 ticks 183 words &calmstep=1&calmsnow=1&calmcrater=1) exit 1 (198 s) [fps 2.63, load 26/46]: ai-RIVAL-REFERENCE-100-reduced: FAIL, primary 3.5 general 0 red, area-15% 3.5, 2 s memory 3.5, 0 dips, 198s, worst of 4 readings (960x540 at scale 1)
+ABC-clash-627 (clash-reduced skip 496 ticks 195 words &calmstep=1&calmsnow=1&calmcrater=1) exit 0 (154 s) [fps 4.44, load 42/59]: clash-reduced: PASS, primary 2 general 0 red, area-15% 2, 2 s memory 2, 0 dips, 154s, worst of 4 readings (960x540 at scale 1)
+ABC-p98 (ai-PROTAGONIST-REFERENCE-98-reduced skip 1306 ticks 216 words &calmstep=1&calmsnow=1&calmcrater=1) exit 0 (184 s) [fps 3.82, load 44/48]: ai-PROTAGONIST-REFERENCE-98-reduced: PASS, primary 1 general 0 red, area-15% 1.5, 2 s memory 2, 0 dips, 184s, worst of 4 readings (960x540 at scale 2)
+ABC-r15 (ai-RIVAL-REFERENCE-15-reduced skip 2433 ticks 268 words &calmstep=1&calmsnow=1&calmcrater=1) exit 0 (216 s) [fps 3.81, load 40/39]: ai-RIVAL-REFERENCE-15-reduced: PASS, primary 2 general 0 red, area-15% 3, 2 s memory 2.5, 0 dips, 216s, worst of 4 readings (960x540 at scale 1)
+QCAPDONE 12:01
+== q-cap2 Wed 12:01 A alone on the two windows that read worse with a second knob, and a repeated control
+A-pi633 (plumeice-reduced skip 502 ticks 193 words &calmstep=1) exit 0 (167 s) [fps 4.25, load 48/50]: plumeice-reduced: PASS, primary 2.5 general 0 red, area-15% 2.5, 2 s memory 2.5, 0 dips, 166s, worst of 4 readings (1024x768 at scale 1)
+A-r100 (ai-RIVAL-REFERENCE-100-reduced skip 3230 ticks 183 words &calmstep=1) exit 0 (199 s) [fps 2.65, load 43/53]: ai-RIVAL-REFERENCE-100-reduced: PASS, primary 2.5 general 0 red, area-15% 2.5, 2 s memory 2.5, 0 dips, 199s, worst of 4 readings (960x540 at scale 1)
+ctl2-r100 (ai-RIVAL-REFERENCE-100-reduced skip 3230 ticks 183) exit 1 (192 s) [fps 2.75, load 42/37]: ai-RIVAL-REFERENCE-100-reduced: FAIL, primary 2.5 general 0 red, area-15% 2.5, 2 s memory 3.5, 0 dips, 191s, worst of 4 readings (960x540 at scale 1)
+QCAP2BDONE 12:11
+== q-cap3 Wed 12:11 A alone on the two snow windows where A+B passed
+A-bdr (blastdummy-RIVAL-REFERENCE-reduced skip 0 ticks 202 words &calmstep=1) exit 0 (143 s) [fps 5.64, load 28/32]: blastdummy-RIVAL-REFERENCE-reduced: PASS, primary 2.5 general 0 red, area-15% 2.5, 2 s memory 2.5, 0 dips, 142s, worst of 4 readings (960x540 at scale 1)
+A-pi201 (plumeice-reduced skip 70 ticks 198 words &calmstep=1) exit 0 (140 s) [fps 5.40, load 29/31]: plumeice-reduced: PASS, primary 1.5 general 0 red, area-15% 1.5, 2 s memory 0.5, 0 dips, 140s, worst of 4 readings (960x540 at scale 1)
+QCAP3BDONE 12:16
+
+## Determinism finals: the knob tree (knobs off), then clean main 260db9503
+seed 12345: 90 checkpoints to tick 5400, final 3281c6876088adea
+seed 4: 90 checkpoints to tick 5400, final 88b4ebd6b45ece89
+determinism passed
+seed 12345: 90 checkpoints to tick 5400, final 3281c6876088adea
+seed 4: 90 checkpoints to tick 5400, final 88b4ebd6b45ece89
+determinism passed
+determinism passed
+## horde_draw
+HORDE DRAW: 69566 check(s), 0 failed
+## validate
+351 files checked, 0 errors, 2 warnings
+
+## Normal mode, every knob on: clash-normal ticks 497-691, frame for frame
+clash-normal: 195 frames, 0 differ (byte for byte)
+clash-normal@1024x768: 195 frames, 0 differ (byte for byte)
+
+## The crater window's worst second, control against A+C (window tick; real tick = 3230 + it)
+ctl-r100 flashes 2.5 changes at [(129, -1), (137, 1), (142, -1), (155, 1), (172, -1)]
+AC-r100 flashes 3.5 changes at [(132, -1), (137, 1), (145, -1), (156, 1), (170, -1), (177, 1), (182, -1)]
+A-r100 flashes 2.5 changes at [(134, -1), (137, 1), (142, -1), (153, 1), (171, -1)]

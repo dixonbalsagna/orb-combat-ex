@@ -1,0 +1,22 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+-- T14: the kept target over seeded runs
+  seed 5, wave 1, on { "point": 38, "fall": 149, "leash": 0, "escape": 4, "press": 59, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "" }
+  seed 5, wave 1, off { "point": 29, "fall": 177, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 19, "silent": 225, "airNear": 0, "pressFar": 0, "first": "t 216 seat 0: true p4 -> true p2 (pressed true, stick 0.00 0.00)" }
+  seed 6, wave 5, on { "point": 33, "fall": 148, "leash": 0, "escape": 4, "press": 54, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "" }
+  seed 6, wave 5, off { "point": 35, "fall": 160, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 19, "silent": 214, "airNear": 0, "pressFar": 0, "first": "t 216 seat 0: true p2 -> true p4 (pressed true, stick 0.00 0.00)" }
+  seed 7 (two), wave 5, on { "point": 61, "fall": 294, "leash": 0, "escape": 9, "press": 99, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "" }
+  seed 7 (two), wave 5, off { "point": 49, "fall": 318, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 33, "silent": 400, "airNear": 0, "pressFar": 0, "first": "t 162 seat 0: true p2 -> true p4 (pressed false, stick 0.00 0.00)" }
+  seed 8, wave 8, on { "point": 25, "fall": 90, "leash": 0, "escape": 4, "press": 29, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "" }
+  seed 8, wave 8, off { "point": 19, "fall": 99, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 11, "silent": 129, "airNear": 0, "pressFar": 0, "first": "t 105 seat 0: true p2 -> true p3 (pressed false, stick 0.00 0.00)" }
+ok    T14: 0 target changes from any other cause than pointing, a fall, the leash, escape, or a press that takes a target, and none unsaid, over 4 runs (pointed 157, fell 681, leash 0, escape 21; a press took one from nobody 241, the enemy on you with the target past reach 0; a kept press after a fall 0) 
+ok    T14: 0 fresh presses swing at the air with a body within 2 bh, the enemy on you coming first (on 0; off, the control's count, 0)
+ok    T14: the control: the switch off (a pick at every press) changes target with nothing to explain it 82 times (first: t 216 seat 0: true p4 -> true p2 (pressed true, stick 0.00 0.00))
+  mash re-read from wave 1, switch off: felled 1242, body lost 4% a run, swings at the air 1253 (0 of them kept presses dropped; 0 with a body at arm's length, 0 of those fresh presses), blows 2224, waves reached 16 (two runs, 4 min each)
+  mash re-read from wave 1, switch on: felled 1165, body lost 8% a run, swings at the air 1982 (753 of them kept presses dropped; 64 with a body at arm's length, 0 of those fresh presses), blows 2100, waves reached 16 (two runs, 4 min each)
+  mash re-read from wave 5, switch off: felled 726, body lost 4% a run, swings at the air 542 (0 of them kept presses dropped; 0 with a body at arm's length, 0 of those fresh presses), blows 1504, waves reached 16 (two runs, 4 min each)
+  mash re-read from wave 5, switch on: felled 726, body lost 7% a run, swings at the air 930 (397 of them kept presses dropped; 31 with a body at arm's length, 0 of those fresh presses), blows 1521, waves reached 16 (two runs, 4 min each)
+ok    T14: the mash re-read is reported above (not gated)
+HORDE: 4 check(s), 0 failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

@@ -1,0 +1,8 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+FAIL  T13 partner: seat 1 fells seat 0's target first (by 1); seat 0's blow whiffs and its kept press, with only a body the fall handed it 5 bh off, is dropped, said, no move (starts [2, 3], dropped 0, moved 4.23 bh after)
+ok    T13 partner, the control: off, the kept press lunges at that body (starts [2, 3], moved 4.2 bh after)
+ok    T13 shot mid-blow: the shot points the target at the body behind; the blow fells its own; the kept press goes to the one chosen (starts [2, 3], point 1)
+HORDE: 3 check(s), 1 failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

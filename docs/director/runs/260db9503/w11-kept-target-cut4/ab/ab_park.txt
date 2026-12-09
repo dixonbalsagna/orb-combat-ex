@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+target switch: false
+seed 5 two false wave 1 felled 243: 1dbb94ac 10b02035 114a4361 f699f626 546acd45 6ef4f50d e97d23a2 19f697b2 fa23e018 13a8a008 c5dfd276 29494a6c 6121429d 5a169f17 04e3e7b3 e26a371d 4532e1d8 6cb3f02e a2d37308 2e81f9f9 
+seed 7 two true wave 1 felled 247: 34962a49 2d87d9d6 188bffd4 c21c80fb c75bfd9a 59679941 dc696797 a9ada979 758bd811 fbcdd3f5 668ce4d0 e0b4e7d4 2f35e312 fd1b2195 98fc15e0 bb2c19ea 13f6979a 259b77d3 34b4861c c62f4f8e 
+seed 8 two false wave 5 felled 226: d6161168 2910f0fa 0aa35441 a57de167 70085cb7 eca43dd3 329d33f6 95ad1ba3 4531a0dd 2fa31f4e b00222a2 f79e8f74 40e32b74 840c9bb3 a0575645 00c5e4e8 53b7c143 3676cea6 9d398c83 a25d3028 
+seed 9 two true wave 7 felled 235: 9c7cefee 8a86dae1 2afca18f 1e47f3cb 5b9f8434 541b3cf1 7004b7e4 867df238 ab2b3e11 0371fba4 7ac1f30f ecf311e7 f30cbf81 54296d07 a55ab826 23156f60 b6ef9359 15c23259 3e95f81b 3c6590ae 
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

@@ -1,0 +1,77 @@
+Second cut (EP 2026-12-09, the stand-in's review): same base, main a63c5022f + Encounter's w11-kept-target + this park, fresh tree, every run through tools/godot-run.sh --fresh, below normal, at most 3 at once.
+
+== the input tests (sim/input/test, all but b_no_beam_layouts_test: 51 scripts, 2 lanes): all 51 exit 0, 0 script errors, 4588 checks, 0 failed
+agency_input_test: exit 0, script errors 0, agency_input_test: 105 checks, 0 failed 
+aim_test: exit 0, script errors 0, aim_test: 233 checks, 0 failed 
+b_no_beam_test: exit 0, script errors 0, b_no_beam_test: 103 checks, 0 failed 
+beam_aim_test: exit 0, script errors 0, beam_aim_test: 37 checks, 0 failed 
+beam_trial_rumble_test: exit 0, script errors 0, beam_trial_rumble_test: 25 checks, 0 failed 
+brake_grapple_test: exit 0, script errors 0, brake_grapple_test: 66 checks, 0 failed 
+brake_ready_test: exit 0, script errors 0, brake_ready_test: 15 checks, 0 failed 
+charge_lost_test: exit 0, script errors 0, charge_lost_test: 45 checks, 0 failed 
+charge_test: exit 0, script errors 0, charge_test: 97 checks, 0 failed 
+chord_pick_test: exit 0, script errors 0, chord_pick_test: 15 checks, 0 failed 
+dash_handover_test: exit 0, script errors 0, dash_handover_test: 18 checks, 0 failed 
+dodge_held_test: exit 0, script errors 0, dodge_held_test: 47 checks, 0 failed 
+fast_settle_test: exit 0, script errors 0, fast_settle_test: 22 checks, 0 failed 
+flight_strike_b_test: exit 0, script errors 0, flight_strike_b_test: 29 checks, 0 failed 
+full_send_haptic_test: exit 0, script errors 0, full_send_haptic_test: 14 checks, 0 failed 
+grab_charge_rumble_test: exit 0, script errors 0, grab_charge_rumble_test: 32 checks, 0 failed 
+haptics_test: exit 0, script errors 0, haptics_test: 80 checks, 0 failed 
+hold_toggle_test: exit 0, script errors 0, hold_toggle_test: 88 checks, 0 failed 
+horde_refusals_test: exit 0, script errors 0, horde_refusals_test: 42 checks, 0 failed 
+hub_test: exit 0, script errors 0, hub_test: 62 checks, 0 failed 
+impact_haptics_test: exit 0, script errors 0, impact_haptics_test: 58 checks, 0 failed 
+inert_knock_test: exit 0, script errors 0, inert_knock_test: 11 checks, 0 failed 
+join_test: exit 0, script errors 0, join_test: 53 checks, 0 failed 
+layout_test: exit 0, script errors 0, layout_test: 131 checks, 0 failed 
+left_hand_test: exit 0, script errors 0, left_hand_test: 27 checks, 0 failed 
+mode_test: exit 0, script errors 0, mode_test: 55 checks, 0 failed 
+pad_first_press_test: exit 0, script errors 0, pad_first_press_test: 23 checks, 0 failed 
+pad_return_test: exit 0, script errors 0, pad_return_test: 31 checks, 0 failed 
+params_cache_test: exit 0, script errors 0, params_cache_test: 36 checks, 0 failed 
+press_read_test: exit 0, script errors 0, press_read_test: 439 checks, 0 failed 
+push_stick_test: exit 0, script errors 0, push_stick_test: 34 checks, 0 failed 
+quick_read_test: exit 0, script errors 0, quick_read_test: 30 checks, 0 failed 
+refusal_cue_test: exit 0, script errors 0, refusal_cue_test: 52 checks, 0 failed 
+refusals_test: exit 0, script errors 0, refusals_test: 99 checks, 0 failed 
+remap_test: exit 0, script errors 0, remap_test: 147 checks, 0 failed 
+stage_cue_test: exit 0, script errors 0, stage_cue_test: 25 checks, 0 failed 
+stage_haptics_test: exit 0, script errors 0, stage_haptics_test: 30 checks, 0 failed 
+stall_keep_test: exit 0, script errors 0, stall_keep_test: 29 checks, 0 failed 
+stance_test: exit 0, script errors 0, stance_test: 186 checks, 0 failed 
+stick_feel_test: exit 0, script errors 0, stick_feel_test: 142 checks, 0 failed 
+stray_beams_input_test: exit 0, script errors 0, stray_beams_input_test: 21 checks, 0 failed 
+strike_gate_test: exit 0, script errors 0, strike_gate_test: 268 checks, 0 failed 
+strike_hub_test: exit 0, script errors 0, strike_hub_test: 63 checks, 0 failed 
+strike_read_test: exit 0, script errors 0, strike_read_test: 61 checks, 0 failed 
+struggle_test: exit 0, script errors 0, struggle_test: 105 checks, 0 failed 
+t1_latency_test: exit 0, script errors 0, t1_latency_test: 62 checks, 0 failed 
+take_back_claw_test: exit 0, script errors 0, take_back_claw_test: 55 checks, 0 failed 
+target_tap_test: exit 0, script errors 0, target_tap_test: 95 checks, 0 failed 
+touch_full_test: exit 0, script errors 0, touch_full_test: 848 checks, 0 failed 
+touch_glue_test: exit 0, script errors 0, touch_glue_test: 16 checks, 0 failed 
+touch_test: exit 0, script errors 0, touch_test: 181 checks, 0 failed 
+
+== the new test's own output
+
+  the tap's low-motor weight (strength x ms) is 0.61 of a light blow's (0.200 x 30 ms against 0.327 x 30 ms)
+  storm: 1100 changes over 6566 ticks, 311 taps played (155 and 156), the most in any 60 ticks 2
+  seed 5, 3000 ticks: 137 target cues { "press/none": 37, "fall/had": 75, "point/none": 10, "point/had": 12, "escape/had": 3 }; 12 could surprise, 125 quiet; 12 taps; most in 60 ticks 2
+  seed 6 (two), 3000 ticks: 237 target cues { "press/none": 58, "fall/had": 149, "point/none": 14, "point/had": 9, "escape/had": 6, "fall/none": 1 }; 65 could surprise, 172 quiet; 56 taps; most in 60 ticks 2
+target_tap_test: 95 checks, 0 failed
+
+== broken on purpose (the new test, each on a copy of the tree with one line changed):
+
+-- a tap that takes the pad's clock (a hit after it is shut out):
+target_tap_test: 95 checks, 13 failed
+
+-- the tap at 0.45 (stronger than a light blow):
+target_tap_test: 95 checks, 1 failed
+
+-- the clock mark that ignores the pad's clock (any pulse after a tap passes the gap):
+target_tap_test: 95 checks, 1 failed
+
+== data and schema: node tools/validate.js 351 files, 0 errors, 2 warnings (the same two as main); with strong 0.5 or ms 60 in the data: refused (error at /haptics/targetTap/strong, maximum 0.33; ms likewise)
+== node tools/lint-determinism.mjs: ok
+== layouts scan (b_no_beam_layouts_test): not re-run on the second cut (the first cut's 504 runs, 4 of 4, stand); this cut changes the pad's pulse plan and one data step only

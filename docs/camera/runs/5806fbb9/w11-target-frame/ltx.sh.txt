@@ -1,0 +1,15 @@
+#!/bin/bash
+# w11-target-frame look gate: web exports of lt_b (target on, frame off) and lt_a (both on), one at a time.
+SP="${SP}"
+R="C:/Users/<user>/Documents/Claude Proj/Breakers-Like"
+GR="$R/tools/godot-run.sh"
+export ORB_GODOT_EXE="$HOME/AppData/Local/Programs/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe"
+for t in ${ONLY:-lt_b lt_a}; do
+  mkdir -p "$SP/w_$t"
+  D="$(ORB_RUN_DATA="$SP/ord_x_$t" bash "$GR" --fresh --where)"
+  ORB_RUN_DATA="$D" timeout 1200 bash "$GR" --headless --path "$SP/$t" --import > "$SP/j3p/ltx_${t}_imp.log" 2>&1
+  ORB_RUN_DATA="$D" timeout 1800 bash "$GR" --headless --path "$SP/$t" --export-release Web "$SP/w_$t/index.html" > "$SP/j3p/ltx_${t}_exp.log" 2>&1
+  echo "$t export rc=$? errors $(grep -ci 'error' "$SP/j3p/ltx_${t}_exp.log") tmpproject $(grep -c tmpproject "$SP/j3p/ltx_${t}_exp.log") $(date +%H:%M:%S)" >> "$SP/j3p/ltx.out"
+  ORB_RUN_DATA="$SP/ord_x_$t" bash "$GR" --drop > /dev/null 2>&1
+done
+echo ltx-done >> "$SP/j3p/ltx.out"

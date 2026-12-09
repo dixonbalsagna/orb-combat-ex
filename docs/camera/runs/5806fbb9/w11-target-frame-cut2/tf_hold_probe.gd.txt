@@ -1,0 +1,29 @@
+extends SceneTree
+## Scratch: the look gate's match headless on cut 2 (seed 39, seat 0 idle, the kept target on, switch on): what the rig holds and why, per change.
+func _init() -> void:
+	DirInterrupt.data().target.enabled = true
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 39, {"p1": false, "p2": true}, {"horde": true, "intro": false})
+	var rig := SplitRig.new()
+	rig.swing_view = CamPlaces.piece("swingView")
+	rig.target_frame = true
+	rig.reset(S, 960.0, 540.0)
+	var last: String = ""
+	var stop_n: int = 0
+	var at_n: int = 0
+	for t in range(400):
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, 960.0, 540.0, ev)
+		if float(S.dirS.stop) > 0.0:
+			stop_n += 1
+		if S.fighters[0].hd.at != 0:
+			at_n += 1
+		var now: String = "%s pc %s pn %s wp %d hw %s" % [str(rig._tgf), str(rig._tgf_pc), str(rig._tgf_pn), DirHorde.wouldPick(S, S.fighters[0]), str(rig._tgf_hw)]
+		if now != last and t < 120:
+			print("t%d tick %d stop %.3f at %d %s" % [t, S.tick, float(S.dirS.stop), S.fighters[0].hd.at, now])
+		last = now
+	print("tf_hold_probe: stop>0 on %d of 400, hd.at set on %d" % [stop_n, at_n])
+	quit(0)

@@ -1,0 +1,5 @@
+node tools/validate.js: 351 files checked, 0 errors, 2 warnings (the same two as main)
+node tools/validate.js --self-test: 10506 of 10506
+schema broken on purpose (timing.json): gapTicks 0 gives a [minimum] error; an unknown switch and an unknown targetTap key give [additionalProperties] errors
+node tools/lint-determinism.mjs: ok
+node tools/check-scripts-table.mjs --check: 351 in all, 268 in CI (the new test is in the sim/input/test glob), 54 unreviewed, ratchet 54 (before: 350, 267, 54)

@@ -1,0 +1,29 @@
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -102,6 +102,8 @@
+ 	scenario = sc
+ 	VfxBiome.override_biome = ""      # the plume clips force a biome for their own run only (_plume)
+ 	var ai: Array = AI_SLOTS[sc] if AI_SLOTS.has(sc) else FILM_SCENES[sc]
++	if _page_flag("horde"):
++		ai = [false, true]   # CAMERA SCRATCH (w11-target-frame look gate, not parked): seat 0 played (idle), seat 1 away
+ 	var host: SimHost = main.host
+ 	# a pairing other than the roster's first two: the page's `slots` (two fighter ids, tools/flash/capture-web.mjs --slots), as flash_worst.gd's --slots does
+ 	var ai_set: Dictionary = {"p1": ai[0], "p2": ai[1]}
+@@ -114,6 +116,8 @@
+ 		su = ws
+ 	if slots.size() >= 2:
+ 		su["slots"] = slots
++	if _page_flag("horde"):
++		su["horde"] = true   # CAMERA SCRATCH (w11-target-frame look gate, not parked)
+ 	_stage_opening(sc)
+ 	main.start_match(seed if seed != 0 else SEED, ai_set, su)   # its own setup: no intro, not filed; empty unless a film word is in the address
+ 	_pend = {"sc": sc, "reduced": reduced, "skip": skip, "err": err, "ai": ai}
+@@ -416,6 +420,8 @@
+ 		"plumevolc":      # a volcanic impact's plume, with its steady ember chips
+ 			_plume(t, S, "volcanic")
+ 		"ai":           # the real AI match, forms readied at 300 and 1500, a tier raised at 900
++			if _page_flag("horde"):
++				return   # CAMERA SCRATCH: the horde look gate stages nothing
+ 			if "_bb_pb" in main.host and not main.host._bb_pb.is_empty():
+ 				return   # a playback of a saved match (the black box page patch) is that match, with nothing staged into it
+ 			_ready_forms(S, t, FORM_TICKS)

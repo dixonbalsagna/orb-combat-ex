@@ -1,0 +1,67 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+-- T13: the kept target, each surprise case against the switch off
+ok    T13 S1: the hop: a weak body a step nearer behind; X stays on the tough target (on p2; off, the control, p3)
+ok    T13 S1: nobody behind past 8 bh is picked with no target and no stick (on air; off p2)
+ok    T13 S2: trading (target 1.2 bh), backing off right: the left stick doesn't re-pick (on p2; off p3)
+ok    T13 S2: past trading (target 4 bh), the stick picks the body on its line (on p3; off p3)
+ok    T13 S2: a body outside the 45-degree cone isn't pointed at: the target is kept (on p2; off, by side, p3)
+ok    T13 S3: the stick up picks the body above (on p2; off, up ignored, p3)
+ok    T13 S4: a right-stick flick left goes left, the left stick leaning right (on p2; off p3)
+ok    T13 S4: trading (target 1 bh right), a right-stick flick left picks the body on the left (on p3; off p2)
+ok    T13 S5: a shot is chosen at its own press: the stick toward the body in front (on, at p3; off, at the punched p2)
+ok    T13 S5: with no stick the shot goes at the target, kept (p2)
+ok    T13 S6: the target falls: the body in front within 8 bh, said once (on p3 [["fall", "p4|1|0"]])
+ok    T13 S6: the control: off, the mark moves to the nearest, behind, unsaid (p4 [])
+ok    T13 S6: nobody in front within 8 bh: nobody, said (on -1 [["fall", "|1|0"]]; off p4)
+ok    T13 S7: the press goes at the body the fighter faces (on, 113 in front; off, -60: behind)
+ok    T13 S8: the target falls to the first blow; the kept press finds nobody within 1.5 bh: dropped, said, no lunge (on: starts [2], dropped 1, moved 0.0 bh)
+ok    T13 S8: the control: off, the kept press lunges at the far body (starts [2, 3], moved 9.2 bh)
+ok    T13 S8: a body 1.2 bh behind: the kept press steps to it (on: starts [2, 3])
+ok    T13 flick (1): trading A, a flick at B mid-blow, A stands: the next blow goes to B, said (on: starts [2, 3], point 1)
+ok    T13 flick (1), the control: off, the kept flick goes to the nearest, A (starts [2, 2])
+ok    T13 flick (2): the same, the blow fells A: the next blow still goes to B, said (starts [2, 3], point 1)
+ok    T13 flick (3): a flick at A itself, the blow fells A, a body 10 bh beyond on the line: dropped, said, no move (starts [2], dropped 1, moved 0.0 bh)
+ok    T13 flick (3), the control: off, the kept press lunges at the far body (starts [2, 3], moved 10.0 bh)
+ok    T13 flick (4): a kept X keeps the target (starts [2, 2])
+ok    T13 far: the target 20.0 bh off, a body 1.5 bh behind, X: it hits that body, said (p3 [["press", "p4|1|0"]])
+ok    T13 far, the control: the body at 2.5 bh: a swing at the air, the target kept (air, target p2)
+ok    T13 flags: had, from nobody 0 (point p3|0|0), from another enemy 1 (point p4|1|0)
+ok    T13 flags: own, the player's own blow fells the target 1 (fall |1|1; ), its kept press steps on 1, then fells that one too (fall p4|1|1; fall |1|1; ), someone else's fall 0 (fall p4|1|0; )
+ok    T13 partner: seat 1 fells seat 0's target first (by 1); seat 0's blow whiffs and its kept press, with only a body the fall handed it 5 bh off, is dropped, said, no move (starts [2], dropped 1, moved 0.00 bh after)
+ok    T13 partner, the control: off, the kept press lunges at that body (starts [2, 3], moved 4.2 bh after)
+ok    T13 shot mid-blow: the shot points the target at the body behind; the blow fells its own; the kept press goes to the one chosen (starts [2, 3], point 1)
+ok    T13 band (1): 1 bh away 0.4 off against 12 bh away 0.2 off: the near one (p2); the control, tieBh 0: the far one, a 11.2 bh lunge (p3)
+ok    T13 band (2): 3 bh away 1.5 off against 10 bh away 0.2 off: the far one (p3)
+ok    T13 band (3): the target 5 bh away 0.3 off, a body 1 bh away 0.6 off: the target kept (p2, point 0); the control, no target: the 1 bh body (p3)
+ok    T13 reach (a): the target 20 bh off on the line, a body 5 bh on it: the body is pointed at (p3, point)
+ok    T13 reach (b): the target 10 bh off, in reach: the near tie keeps it, and the press goes at it (p2)
+ok    T13 sweep: the target past reach, the stick in 8 directions, a body in or out of the cone at 1.5 or 5 bh: all 32 as the rule says (pointed 16, the enemy on you 8, a swing at the air with the target kept 8) []
+ok    T13 edge (c): the shot chose C, the partner fells C, the fall hands D, B stands: the kept press is dropped, said (starts [2], dropped 1)
+ok    T13 edge (c), the control: the shot chose D itself: the kept press goes to D (starts [2, 4])
+ok    T13 S13: between waves a shot press is refused, said, and nothing is fired (horde_none 1, shot -2)
+ok    T13 S13: the control: off, the shot flies at p2, which isn't in the fight (true)
+ok    T13: a near tie keeps the target (0.3 bh nearer the line: p2); nearer by 1.5 bh picks, said (p3 [["point", "p4|1|0"]])
+ok    T13: no target: the nearest within 8 bh, the one in front first (p3), else the nearest behind within 8 (p2)
+ok    T13: past the leash (31 bh), nobody, said ([["leash", "|1|0"]])
+ok    T13: escape lets the target go, said ([["escape", "|1|0"]]); a dodge keeps it (true)
+ok    T13: a pack blow lands on the player (1) and the target stays (p2)
+-- T14: the kept target over seeded runs
+  seed 5, wave 1, on { "point": 42, "fall": 148, "leash": 0, "escape": 5, "press": 60, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "" }
+  seed 5, wave 1, off { "point": 29, "fall": 177, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 19, "silent": 225, "airNear": 0, "pressFar": 0, "first": "t 216 seat 0: true p4 -> true p2 (pressed true, stick 0.00 0.00)" }
+  seed 6, wave 5, on { "point": 33, "fall": 148, "leash": 0, "escape": 4, "press": 54, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "" }
+  seed 6, wave 5, off { "point": 35, "fall": 160, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 19, "silent": 214, "airNear": 0, "pressFar": 0, "first": "t 216 seat 0: true p2 -> true p4 (pressed true, stick 0.00 0.00)" }
+  seed 7 (two), wave 5, on { "point": 54, "fall": 263, "leash": 0, "escape": 10, "press": 89, "kept": 2, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "" }
+  seed 7 (two), wave 5, off { "point": 49, "fall": 318, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 33, "silent": 400, "airNear": 0, "pressFar": 0, "first": "t 162 seat 0: true p2 -> true p4 (pressed false, stick 0.00 0.00)" }
+  seed 8, wave 8, on { "point": 18, "fall": 92, "leash": 0, "escape": 4, "press": 33, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "" }
+  seed 8, wave 8, off { "point": 19, "fall": 99, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 11, "silent": 129, "airNear": 0, "pressFar": 0, "first": "t 105 seat 0: true p2 -> true p3 (pressed false, stick 0.00 0.00)" }
+ok    T14: 0 target changes from any other cause than pointing, a fall, the leash, escape, or a press that takes a target, and none unsaid, over 4 runs (pointed 147, fell 651, leash 0, escape 23; a press took one from nobody 236, the enemy on you with the target past reach 0; a kept press after a fall 2) 
+ok    T14: 0 fresh presses swing at the air with a body within 2 bh, the enemy on you coming first (on 0; off, the control's count, 0)
+ok    T14: the control: the switch off (a pick at every press) changes target with nothing to explain it 82 times (first: t 216 seat 0: true p4 -> true p2 (pressed true, stick 0.00 0.00))
+-- T15: the target's integers
+ok    T15: switch off, a horde run with two never sizes a seat's integers to the target's block (most 674, the block at 704)
+ok    T15: a one-on-one (the computer both sides, 100 s, the build Orb plays) never reaches the target's block (most 680, the block at 704)
+ok    T15: on, a press sizes the seat's integers to the target's block (708)
+HORDE: 51 check(s), 0 failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

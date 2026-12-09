@@ -1,0 +1,50 @@
+extends SceneTree
+## Scratch: the Pile-On match of the look gate (seed 39, seat 0 idle, the kept target on), the rig with target_frame on: each change of seat 0's
+## held bodies [target, would-be pick], and the frame's step a tick (of the width) around it.
+func _init() -> void:
+	_one(false)
+	_one(true)
+	quit(0)
+
+
+func _one(on: bool) -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 39, {"p1": false, "p2": true}, {"horde": true, "intro": false})
+	var rig := SplitRig.new()
+	rig.swing_view = CamPlaces.piece("swingView")
+	rig.target_frame = on
+	rig.reset(S, 960.0, 540.0)
+	var last: String = ""
+	var px: float = 0.0
+	var n: int = 0
+	var travel: float = 0.0
+	var big: int = 0
+	var win: Array = []
+	for t in range(1200):
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, 960.0, 540.0, ev)
+		var fr: SplitFrame = rig.current()
+		var cx: float = float(fr.cam_x[0])
+		var st: float = absf(SimWrap.sdx(px, cx)) * float(fr.cam_z[0]) / 960.0 if t > 0 else 0.0
+		px = cx
+		travel += st
+		if st > 0.012:
+			big += 1
+		if t >= 600 and t <= 680:
+			win.append(snappedf(st, 0.001))
+		var now: String = str(rig._tgf[0])
+		if now != last:
+			n += 1
+			var d: String = ""
+			for k in rig._tgf[0]:
+				if k >= 0:
+					d += " p%d@%.1fbh" % [k, DirBands.dist(S.fighters[0], S.fighters[k]) / 75.0]
+			pass
+			last = now
+		elif st > 0.012:
+			pass
+	print("tf_pick_probe on=%s: %d changes of the held pick, travel %.2f widths, %d ticks over 0.012 a tick; 600-680: %s" % [on, n, travel, big, str(win)])
+	SimCore.dispose(S)

@@ -1,0 +1,16 @@
+#!/bin/bash
+# w11-target-frame look gate captures: seed 39, Pile-On (scratch page word horde: seat 0 played and idle, seat 1 away), 1200 ticks, both modes,
+# before (lt_b: kept target on, frame off) then after (lt_a: both on). One capture at a time, through Tools' launcher.
+SP="${SP}"
+R="C:/Users/<user>/Documents/Claude Proj/Breakers-Like"
+export MERIDIAN_SESSION=meridian-camera MSYS_NO_PATHCONV=1
+until grep -q ltx-done "$SP/j3p/ltx.out"; do sleep 20; done
+cd "$R" || exit 1
+for t in lt_b lt_a; do
+  echo "START $t $(date +%H:%M:%S)" >> "$SP/j3p/ltc.out"
+  timeout 3600 node tools/flash/run-pixels.mjs --dir "$SP/w_$t" --path "/index.html?flashcap=1&horde=1" --out "$SP/lc_$t" --jobs 1 --keep --clip-timeout 2400 --seeds 39 --skip 0 --ticks 1200 --sizes 960x540 > "$SP/j3p/ltc_$t.log" 2>&1
+  echo "END $t rc=$? $(date +%H:%M:%S)" >> "$SP/j3p/ltc.out"
+  grep -a "ai-39" "$SP/j3p/ltc_$t.log" | grep -aE "PASS|FAIL" | head -4 >> "$SP/j3p/ltc.out"
+  if grep -a -q "no window.__flashcap" "$SP/j3p/ltc_$t.log"; then echo "STOP: no flashcap in $t" >> "$SP/j3p/ltc.out"; exit 1; fi
+done
+echo ltc-done >> "$SP/j3p/ltc.out"

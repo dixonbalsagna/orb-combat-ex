@@ -1,0 +1,57 @@
+# calm-rebuild readings (Rendering, 2026-12-09). Tree cr = ff2a41fab + contrast-knobs.patch, then the new row, then the fix. One Godot job at a time, below-normal, a fresh data folder and a time limit each.
+
+== q-calm Wed 12:23 cr = ff2a41fab + contrast-knobs + the new row
+cr import exit 0
+c-row-before (cr: flash_reg_check ) exit 1 (150 s): ok    UI's rule for a local host, which the filter follows: 127.0.0.1 and localhost are, another address is not
+fix written
+c-row-after (cr: flash_reg_check ) exit 0 (152 s): ok    UI's rule for a local host, which the filter follows: 127.0.0.1 and localhost are, another address is not
+== q-gate Wed 12:28 calm-rebuild tree = ff2a41fab + contrast-knobs + calm-rebuild
+cg-seam_sweep (cr: seam_sweep -- --size=1280x720) exit 0 (19 s): 
+cg-ground_check (cr: ground_check ) exit 0 (67 s): 
+cg-flight_check (cr: flight_check ) exit 0 (203 s): 
+cg-flash_check (cr: flash_check ) exit 0 (155 s): 
+cg-pane_check (cr: pane_check ) exit 0 (69 s): 
+cg-lane_check (cr: lane_check ) exit 0 (29 s): ok    a desktop run hands UI no insets
+cg-drawn_check (cr: drawn_check -- --tiles) exit 0 (29 s): ok   lowered: the rule lowers 25 of the 25 lifted points in front (and 0 of the 35 at their own ground; eye 4313 at depth 1551)
+cg-ground_link_check (cr: ground_link_check ) exit 0 (34 s): ok   match 3 (seed 3, tick 120): pane 0 linked pane 1 linked
+cg-feet_check (cr: feet_check ) exit 0 (191 s): ok   10 seeds: 710 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.0 (at most 25)
+cg-feet_check_small (cr: feet_check -- --size=small --split) exit 0 (187 s): ok   10 seeds: 3725 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.7 (at most 25)
+cg-feet_check_big (cr: feet_check -- --size=big --split) exit 0 (329 s): ok   10 seeds: 2112 standing samples, 0 over 8 units (0.0%, at most 3%), the worst 1.7 (at most 25)
+cg-determinism (cr: determinism ) exit 0 (394 s): 
+cg-determinism_intro (cr: determinism -- --intro --seeds=2 --ticks=900) exit 0 (72 s): 
+cg-cue_check (cr: cue_check -- --profile=spaced) exit 0 (191 s): 
+cg-patch_check (cr: patch_check ) exit 0 (18 s): ok    the fight small again: the house does not stand again inside the hold (0.75 s), then rises over 0.8 s at the fastest and stands whole
+cg-shape_check (cr: shape_check ) exit 0 (16 s): ok    the ground shader has the table's 15 strips, its 17 avenues and the two block lanes ((-187.5, -825.0, -1200.0, -1837.5))
+cg-sky_check (cr: sky_check ) exit 0 (18 s): ok    with reduced motion the clouds stand still (no wind in the pattern's place)
+cg-flash_reg_check (cr: flash_reg_check ) exit 0 (151 s): ok    UI's rule for a local host, which the filter follows: 127.0.0.1 and localhost are, another address is not
+cg-depth_check (cr: depth_check ) exit 0 (19 s): ok    in the middle street (depth -1013) behind a tower both fighters count as hidden, so the pane opens it; in the crossing of the nearest avenue, seen down it, neither does
+cg-open_check (cr: open_check ) exit 0 (26 s): ok    on every tick of all of it, no tall building sinks, and no building without a lobby opens one
+cg-after_check (cr: after_check ) exit 0 (25 s): ok    a planet-crossing beam (32,058 units): its bright tail uncovers at most 1000 pixels a tick at any zoom (the cap is 1000; it was 34087 in one tick at 0.85 pixels a unit), only ever moves away, and its calm tail is where it always was
+cg-hud_words_check (cr: hud_words_check ) exit 0 (17 s): ok    a 450 screen keeps one line and a 360 screen the prompt alone (1, 0)
+cg-stage_check (cr: stage_check ) exit 0 (27 s): ok    ... and when the wave is over they are in the first row's mask
+cg-dev_keys_check (cr: dev_keys_check ) exit 0 (31 s): 
+cg-horde_draw_check (cr: horde_draw_check ) exit 0 (117 s): 
+cg-validate exit 0
+QGATEDONE 13:09
+QCALMDONE 13:09
+
+## flash_reg_check, section 6 rows: before the fix
+ok    under it a groove's glow and char are drawn calm ([0.0, 0.35] of their strength), and at full strength again with it off
+ok    under it a new crater's colours spread in over 3.0 s (the ground shader's calm ease is on and its clock is the match's time); with it off they are there at once, as ever
+FAIL  a ground material made again while Reduce flashing is on is calm at once (glow, char, crater ease: [<null>, <null>, <null>]), not the shader's defaults until the option next changes
+ok    ... and at full strength again with it off
+ok    a new beam asks the register with its own weight and is granted its bright form; under UI's Reduce flashing it does not ask and is drawn calm ([1, true, 0.49780159971599, 0.49780159971599], [0, false, 0.0, 0.55558907113921])
+## ... and after
+ok    under it a groove's glow and char are drawn calm ([0.0, 0.35] of their strength), and at full strength again with it off
+ok    under it a new crater's colours spread in over 3.0 s (the ground shader's calm ease is on and its clock is the match's time); with it off they are there at once, as ever
+ok    a ground material made again while Reduce flashing is on is calm at once (glow, char, crater ease: [0.0, 0.35, 1.0]), not the shader's defaults until the option next changes
+ok    ... and at full strength again with it off
+ok    a new beam asks the register with its own weight and is granted its bright form; under UI's Reduce flashing it does not ask and is drawn calm ([1, true, 0.49780159971599, 0.49780159971599], [0, false, 0.0, 0.55558907113921])
+
+## determinism finals (the fixed tree; clean main 260db9503 read the same: 3281c6876088adea, 88b4ebd6b45ece89)
+seed 12345: 90 checkpoints to tick 5400, final 3281c6876088adea
+seed 4: 90 checkpoints to tick 5400, final 88b4ebd6b45ece89
+determinism passed
+determinism passed
+HORDE DRAW: 69558 check(s), 0 failed
+351 files checked, 0 errors, 2 warnings

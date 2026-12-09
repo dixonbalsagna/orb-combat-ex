@@ -1,0 +1,11 @@
+#!/bin/bash
+# Build w11-target-frame's three patches from tf against main 5806fbb96 (camera, schema) and against Encounter's cut 4 (horde.gd).
+SP="${SP}"
+R="C:/Users/<user>/Documents/Claude Proj/Breakers-Like"
+B="$SP/j3p/pkbase"; mkdir -p "$B"
+O="$SP/j3p/pk"; mkdir -p "$O"
+cam(){ f=$1; mkdir -p "$B/$(dirname $f)"; git -C "$R" -c core.autocrlf=false show 5806fbb96:$f > "$B/$f"; diff -u --label a/$f --label b/$f "$B/$f" "$SP/tf/$f"; }
+newf(){ f=$1; n=$(wc -l < "$SP/tf/$f"); echo "diff --git a/$f b/$f"; echo "new file mode 100644"; echo "--- /dev/null"; echo "+++ b/$f"; echo "@@ -0,0 +1,$n @@"; sed 's/^/+/' "$SP/tf/$f"; }
+{ cam render/camera/split_rig.gd; cam render/camera/camera_params.gd; cam data/camera/swing.json; newf render/camera/tests/target_frame_check.gd; newf render/camera/tests/target_frame_check.gd.uid; } > "$O/w11-target-frame.patch"
+cam tools/schemas/camera-swing.schema.json > "$O/grant-tools-schema.patch"
+cp "$SP/j3p/grant-sim.patch" "$O/grant-sim-horde.patch"

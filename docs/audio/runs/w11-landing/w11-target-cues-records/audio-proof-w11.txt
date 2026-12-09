@@ -1,0 +1,45 @@
+
+audio proof: Windows | editor build | x86_64 | Godot 4.7.2-stable (official) | driver Dummy 44100 Hz | build ?
+0. the audio bus
+  ok    the mix's 7 buses are open (8 buses in all)
+  ok    the master limiter is on the Master bus
+  ok    the engine's mixer runs: driver Dummy at 44100 Hz, output device Default
+1. the master limiter
+  ok    a tone at -18 dB comes out at -13.0 dB (wanted -13.0) and keeps its shape (crest 3.0 dB; a squared wave is 0)
+  ok    a tone at +7 dB comes out at -1.0 dB (wanted -1.0) and keeps its shape (crest 3.0 dB; a squared wave is 0)
+2. the sounds
+     sound                               peak dB   length expected
+  ok    impact.light                          -11.6    0.08s    0.08s
+  ok    impact.heavy                           -5.6    0.68s    0.68s
+  ok    impact.crater                          -4.6    1.57s    1.57s
+  ok    energy.blast                           -5.6    0.57s    0.57s
+  ok    voice.protagonist.effort.heavy         -9.6    0.24s    0.24s
+  ok    build.hit                              -7.6    0.28s    0.28s
+  ok    build.fall                             -6.6    1.74s    1.74s
+  ok    ui.confirm                            -14.6    0.15s    0.15s
+  ok    nine loud sounds at once come out at -1.0 dB, under the ceiling, nothing clipped
+  ok    the wind loop is there and quiet (-29.7 dB)
+3. the newer sets, each switched on for this proof only
+     sound                               peak dB   length expected
+  ok    impact.guard                           -8.6    0.11s    0.11s
+  ok    impact.double                          -3.1    0.81s    0.81s
+  ok    impact.launch                          -4.6    0.40s    0.40s
+  ok    beam.count                             -9.6    0.05s    0.05s
+  ok    beam.far.blast                         -6.6    0.48s    0.48s
+  ok    beam.far.collapse                      -4.6    1.79s    1.79s
+  ok    snap.go                               -10.6    0.09s    0.09s
+  ok    snap.miss                             -12.6    0.18s    0.18s
+  ok    horde.wave                             -8.6    0.44s    0.44s
+  ok    horde.heart                           -10.6    0.28s    0.28s
+  ok    horde.down                             -7.6    0.38s    0.38s
+  ok    horde.up                               -9.6    0.32s    0.32s
+  ok    horde.target                          -10.6    0.03s    0.03s
+  ok    horde.letgo                           -10.6    0.06s    0.06s
+  ok    a distant impact 5,000 units away is heard (-11.9 dB), where the ordinary rule drops anything past 2,600
+  ok    and one that ended in sight with nothing down is not played
+  ok    the music's menu and fight tracks are in the program (music menu 0.00 | menu placeholder fight placeholder layer placeholder)
+  ok    the menu loop comes out of the Music bus (-14.2 dB)
+  ok    and the fight loop (-14.6 dB)
+  ok    and silence when nothing is asked for
+
+audio proof passed

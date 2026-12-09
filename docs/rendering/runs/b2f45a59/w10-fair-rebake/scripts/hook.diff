@@ -1,0 +1,17 @@
+diff --git a/render/tools/flash_capture.gd b/render/tools/flash_capture.gd
+index 6f6125a..a6d9518 100644
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -205,6 +205,12 @@ func _finish_begin() -> void:
+ ## the one energy model on, when the build has it. No word, no key: the setup stays empty and the clip is the one the hook always made.
+ func _film_setup() -> Dictionary:
+ 	var su: Dictionary = {}
++	if _page_flag("bigplanet"):   # (scratch only: Rendering's fair-rebake stills: feet_check --size=big's match)
++		su["planetSize"] = "big"
++		WorldPlanetSize.heldOverride = true
++	if _page_flag("slowfill"):   # (scratch only: feet_check --slow's fill: play's least slice, no frame room)
++		RenderTileField.steady_slice = RenderLook.TILE_FILL_US
++		RenderTileField.steady_room = false
+ 	if _page_flag("peak"):
+ 		su["startTier"] = 4
+ 	elif _page_kv("tier") != "":

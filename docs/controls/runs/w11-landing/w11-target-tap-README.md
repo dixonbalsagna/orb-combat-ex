@@ -1,0 +1,41 @@
+# Parked: the change tap (target spec step 2), behind `switches.hapticTarget`, off
+
+Controls, 2026-12-09, on the EP's brief for the target spec's step 2. **Second cut (same day, the stand-in's review): T1 a hit always wins, T2 the tap is clearly felt (0.2 for 30 ms) with two numbers to try.** **Base: main a63c5022f plus Encounter's `docs/director/pending/w11-kept-target/`** (both patches). Records: `docs/controls/runs/a63c5022/w11-target-tap/`. The page: `docs/controls/target-tap.md`.
+
+A change of target that could surprise you gives one clearly felt pulse on the low motor of **your pad only**, never stronger than a light blow, and never in the way of a hit's thump. The numbers are the stand-in's; nobody has held a pad with it.
+
+## The parts
+
+| Patch | Owner | What | sha1 (of the file) | sha256 |
+| :--- | :--- | :--- | :--- | :--- |
+| `w11-target-tap.patch` | Controls | `sim/input/haptics.gd` (the kind `target_tap`, `target_tap_requests`, read in `event_requests`; `quiet`, `_quiet_clock` and `plan` for the hit rule; `steps` reads the two numbers), `sim/input/input_data.gd` (the switch, and `pin_switches_off`), `data/input/timing.json` (`switches.hapticTarget` false; `haptics.targetTap` strong, ms and the limits), `sim/input/test/target_tap_test.gd` (+ `.uid`, 95 checks), `sim/input/test/haptics_test.gd` (the kind list is 31), `docs/controls/target-tap.md`, `docs/controls/haptics.md` | d165c7392ba5a2e01005b1ce5e20c76bd8efbb21 | 94563f385d23420b2f0685b381ec7c6c3abac029b27af2644d1381c2ee042690 |
+| `grant-tools-schema.patch` | **Tools (a grant)** | `tools/schemas/input-timing.schema.json`: `switches.hapticTarget` and the `haptics.targetTap` block, now with `strong` (0.15 to 0.33, never above a light blow) and `ms` (20 to 59) (the schema is closed, so the data job rejects `timing.json` without it) | 344b8f14c7f0a54e5ce0cfceaa73b90178dd4609 | 57b85771e56ece238c9144c2e713e128e53a1ed146f0eec8c03cb0d329fbaa33 |
+
+Apply both with `git -c core.autocrlf=false apply`, in any order. They don't need Encounter's park to apply (checked on a fresh main), but the tap has nothing to do until it lands and `target.enabled` is on. 0 CRLF in either. No host change: the host already passes every sim event to `event_requests`.
+
+## Acceptance, row by row
+
+| # | Asked | Result |
+| --: | :--- | :--- |
+| 1 | One pulse on the low motor, under 60 ms, **clearly felt, never stronger than a light blow** (second cut; was "about a third"), only the pad of the player whose target changed | **Yes.** Low motor **0.2**, high motor 0, **30 ms**, a phone 15 ms. Against a landed light blow as the pad plays it (`blow_land` at 0.3: 0.327 for 30 ms): the same length, 0.61 of its strength and weight. The test asks for "at most the light blow's strength, length and weight" and "at least 0.2 for 30 ms" (the 0.25 to 0.45 band is gone). Seat 0's change taps pad 0, seat 1's pad 1; a pack body, a keyboard player and the haptics option off get nothing |
+| 1b | **T2:** three steps Orb can try in one sitting | **Yes,** on the page (`docs/controls/target-tap.md`, "Three steps"): two numbers in `data/input/timing.json`, `haptics.targetTap.strong` and `.ms`: **0.15 / 22** (the first cut), **0.2 / 30** (as built now), **0.3 / 30**. The schema keeps `strong` in 0.15 to 0.33 and `ms` in 20 to 59; the test plays each step from data and checks it is one low pulse and not above a light blow |
+| 1c | **T1:** a hit always wins: a tap at tick t and `blow_land` at t+2 on the same pad: the blow plays | **Yes.** A tap used to set the pad's 80 ms clock in the host. `target_tap` is now `quiet`: `plan` notes the millisecond a tap played on a pad (`_quiet_clock`, per joypad id) and any other kind asked for while the pad's clock is still that tap's plays through (its own gap still holds). Rows: `blow_land`, `hit_taken`, `close_surge`, `launch_felt`, `landing_thud` 33 ms after a tap and on the same millisecond all play; the cue path (a press-tap at tick 100, a light blow at 102) plays both kinds; a partner's knock-out tap then your blow plays; after the blow plays a second pulse inside 80 ms is dropped as ever; a tap after a blow is dropped; a tap on pad 5 does not open pad 4; a pad's clock set by another kind is not a tap's (no change for any other pair). No host change |
+| 2 | The knock for: point between enemies, press onto the enemy on you, a fall someone else made. Quiet for: point or press from nobody, your own fall, escape, a dropped kept press. Leash: none | **Yes,** each row on both pads. Read from the cue's text and source `keys\|had\|own`: `point` or `press` with `had` 1; `fall` with `own` 0 (also to nobody). Quiet: `had` 0, `own` 1, `escape`, `leash`, an unknown cause, and `horde_blow air kept` (not a target change) |
+| 3 | Audio's limits: 1 per player per 30 ticks, an uncaused change never under 15, no more than 2 in any 60 | **Yes,** the same four numbers (`haptics.targetTap`, data), counted only when a tap plays: 0/10/29/30; a drop doesn't move the gap; a fall at 9 and 16; two in a window; two players; a new match (a tick that runs backwards) starts fresh. A storm of 1,100 changes over 6,566 ticks: 311 taps, the most in any 60 ticks 2 |
+| 4 | Nothing in the hash; switch off, nothing changes | **Yes.** Presentation only (no sim read or write). In two real horde matches (alone, two players; 3,000 ticks, a pad that leans, mashes, flicks, dodges, escapes) the sim's hash is the same whether or not the taps are asked for. `hapticTarget` off: no tap from the same stream. The director's `target.enabled` off: no `horde_target` cue and no tap. The shipped data has `hapticTarget` false |
+| 5 | Rumble checks pass, plus rows for 1 to 3 | **Yes.** All 51 scripts of `sim/input/test` pass on the final tree (4,588 checks, 0 failed, no SCRIPT ERROR), including `haptics_test` (80), `impact_haptics_test`, `stage_haptics_test`, `horde_refusals_test`, `refusal_cue_test` and the new test. Broken on purpose, six ways (a tap on an own fall, a tap from nobody, no 2-in-60 limit; and, second cut: a tap that takes the clock fails 13 rows, a tap at 0.45 fails the strength row, a clock mark that ignores the pad's clock fails the 80 ms row): each fails its rows |
+| 6 | 0 CRLF; content screen 0 | 0 CRLF in both patches and the files; content screen 0 failing hits |
+
+**Also checked:** `tools/validate.js` 351 files, 0 errors; its self-test 10,506 of 10,506; the schema broken on purpose (`gapTicks` 0, an unknown switch, an unknown key) is refused; the determinism lint is ok; the check-scripts table's ratchet stays at 54 (the new test is in the CI glob: 268 in CI). `b_no_beam_layouts_test` (504 runs): 4 checks, 0 failed on the first cut; **not re-run on the second**: it touches only the pad's pulse plan and one data step, nothing the layouts scan reads. The schema broken on purpose (`strong` 0.5, `ms` 60) is refused.
+
+## What I changed beyond the brief, and why
+
+- **`haptics_test.gd`**: its row "the thirty kinds" lists every kind and a second row wants each phone pulse to differ; the new kind made it 31 and its first 12 ms phone pulse matched `ladder_1`, so the pulse is 11 ms. Both are in the patch.
+- **The rationing is in the tap's own read, in ticks, not the host's millisecond gap**, because the host's gap is wall-clock and the brief's limits are sim ticks. The kind has no gap of its own (only the slot-wide 80 ms).
+
+## For the EP
+
+- **A Tools row** flips `hapticTarget` on with the director's `target.enabled` (it has nothing to read without the cue). It is off in the data, as every park's switch is.
+- **Not proven:** how it feels. 0.2 for 30 ms is the stand-in's first value; the three steps on the page let Orb's hand decide. A tap that lands within 80 ms *after* another pulse on the same pad is still dropped (a hit that played first wins that way): the hit is then felt alone.
+- **Grant changed:** the Tools schema patch now also carries `strong` and `ms` in `haptics.targetTap` (a new patch file, the old one is replaced).
+- **Audio keeps its own count** of knocks by the same rule, so a change can have a knock without a tap and the other way round (each rations separately). The feel page asks for the same limits; it doesn't ask for them to be one count.

@@ -1,0 +1,32 @@
+extends SceneTree
+## Scratch: a Pile-On match (seed 39, seat 0 idle, seat 1 away, the kept target on) with a SplitRig stepped after each tick, target_frame on and off: the sim's gameplay hash every 60 ticks.
+func _run(on: bool) -> Array:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 39, {"p1": false, "p2": true}, {"horde": true, "intro": false})
+	var rig := SplitRig.new()
+	rig.swing_view = CamPlaces.piece("swingView")
+	rig.target_frame = on
+	rig.reset(S, 960.0, 540.0)
+	var hs: Array = []
+	for t in range(1200):
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, 960.0, 540.0, ev)
+		if t % 60 == 59:
+			hs.append(SimHash.stateHash(S).gameplay)
+	SimCore.dispose(S)
+	return hs
+
+
+func _init() -> void:
+	var a: Array = _run(false)
+	var b: Array = _run(true)
+	var first: int = -1
+	for i in range(a.size()):
+		if a[i] != b[i]:
+			first = i
+			break
+	print("tf_det_probe: %d hashes, first differs at %d (tick %d)" % [a.size(), first, (first + 1) * 60 if first >= 0 else -1])
+	quit(0)

@@ -1,0 +1,41 @@
+v = sub(v, "\t_job_n = (_job_rect[2] - _job_rect[0] + 1) * (_job_rect[3] - _job_rect[1] + 1)\n",
+ "\t_job_n = (_job_rect[2] - _job_rect[0] + 1) * (_job_rect[3] - _job_rect[1] + 1)\n\t_vstore_n = int(_S.storeN) if _S != null else -1   # probe\n")
+v = sub(v, "\tif _job_was_wet and not _job_any_wet:\n",
+ "\tvar _vpart: bool = _job_n < TEX * TEX   # probe\n"
+ "\tif _vpart:\n\t\tif int(_S.storeN) != _vstore_n or _rebake.has(_job_key):\n\t\t\tv_skip += 1\n\t\telse:\n\t\t\t_verify_part()\n"
+ "\tif _job_was_wet and not _job_any_wet:\n")
+v = sub(v, "\tif _keys[slot] >= 0:\n\t\t_layer.erase(_keys[slot])\n",
+ "\tif _vpart:   # probe: the wet flag against every node\n\t\tvar tw: bool = false\n\t\tfor q in range(TEX * TEX):\n\t\t\tif _job_t[q] > 0.0 or _job_h[q] < 0.0:\n\t\t\t\ttw = true\n\t\t\t\tbreak\n\t\tif tw != _job_any_wet:\n\t\t\tv_bad_flag += 1\n"
+ "\tif _keys[slot] >= 0:\n\t\t_layer.erase(_keys[slot])\n")
+v = sub(v, "\n\nfunc _whole() -> PackedInt32Array:\n",
+ '''
+
+## probe: the nodes outside the rect, read again, against what the part kept
+func _verify_part() -> void:
+	var f: int = _job_key & 7
+	var L: int = (_job_key >> 3) & 7
+	var i: int = (_job_key >> 6) & 511
+	var j: int = (_job_key >> 15) & 511
+	var n: int = level_n(L)
+	v_parts += 1
+	for b in range(TEX):
+		for a in range(TEX):
+			if a >= _job_rect[0] and a <= _job_rect[2] and b >= _job_rect[1] and b <= _job_rect[3]:
+				continue
+			var q: int = b * TEX + a
+			var r: Array = node(node_dir(f, n, i, j, a - 1, b - 1)) if not field_world else _field_node(f, n, i, j, a - 1, b - 1)
+			v_nodes_out += 1
+			var dh: float = absf(float(r[0]) - _job_h[q])
+			v_dh = maxf(v_dh, dh)
+			if dh > 0.001:
+				v_bad_h += 1
+			if int(r[1]) != int(_job_c[q * 4]):
+				v_bad_id += 1
+			var wet: float = float(r[2]) if r.size() > 2 else 0.0
+			if absf(wet - _job_t[q]) > 0.001:
+				v_bad_wet += 1
+
+
+func _whole() -> PackedInt32Array:
+''')
+wr(W + "/var/tf-ver.gd", v)

@@ -1,0 +1,93 @@
+# w11-target-frame cut 2 proof, 2026-12-09 (Camera). Tree: main 5806fbb96 + Encounter's w11 parks + cut 1 + cut 2. Data as shipped (both switches off) unless named.
+
+## target_frame_check (22 rows)
+ok    S9 setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 0) and the blow lands at 23
+ok    S9: your target is in your picture 15 ticks after the change and every tick to the blow landing (15 ticks out of it in all)
+ok    S9, the control: off, the target is out of your picture 18 ticks between the change and the landing (on 15)
+ok    S9: eased: 0 cuts, largest step 0.070 of the width, jolt 0.064
+ok    S9, the stick 30 ticks before the press setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 30) and the blow lands at 51
+ok    S9, the stick 30 ticks before the press: your pane holds the body the stick points at from tick 18 (the pick held after its 10-tick dwell), before the press (at 30), and it is in your picture the last 10 ticks to the landing; out 8 ticks from the press to the landing (first drawn there at -1; it sits at the panes' divider while the pane widens at its eased rate), against 16 with the switch off
+ok    S9, the stick 30 ticks before the press, the control: off, it isn't in your picture before the press (first -1)
+ok    S9, the stick 30 ticks before the press: eased: 0 cuts, largest step 0.070 of the width, jolt 0.064
+ok    near: one player, the target 8 bh off: in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+      near, the control: off, out of the picture 0 ticks of 110
+ok    near: one player, the target 16 bh off (inside the press's reach): in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+ok    near, the control: off, the 16 bh target is out of the picture 110 ticks (the row can fail)
+ok    split: two players 40 bh apart, your target 10 bh off: in your pane every tick after 40 (out 0, cuts 0, step 0.000)
+      split, the control: off, out of your pane 110 ticks
+ok    change: the target goes from 6 bh one side to 14 bh the other: in the picture 23 ticks after and held
+ok    change: eased: 0 cuts, largest step 0.0625 of the width a tick, jolt 0.0279
+      change, the control: off, the new target first in the picture -1 ticks after (-1 never)
+ok    far: a target 24 bh off: no cut (0), step 0.0690, jolt 0.0380
+ok    far: the frame leans toward it: the focus 199 units its way, against 0 with the switch off
+ok    blow: mid-lunge at the target 12 bh off, the stick pushed back at a body 14 bh the other way: its held weight stays 0 on all 20 ticks the blow is in hand (most 0.000)
+ok    blow: eased: 0 cuts, step 0.049, jolt 0.007
+ok    keep: the stick held 30 ticks at a body 15 bh off (held weight 1.00 at 30), then let go: 0 cuts, step 0.0626, jolt 0.0393
+ok    keep: while the stick is held the focus only goes its way: out to 3.69 bh from the seat, never back more than 0.038 bh
+      keep: the focus at let-go 3.69 bh, 30 ticks later -0.34, 90 ticks later -3.97 (the held weight then 0.47, 0.00)
+ok    rock: the stick rocked between bodies 15 bh off either side every 8 ticks for 2 s: the focus travels 0.013 widths (off 0.000), step 0.0052, jolt 0.0025, 0 cuts
+ok    freeze: the target changes as a hit's freeze starts: for its 14 frozen ticks the picture holds the old target (the new one's held weight 0.000), then takes the new one (1.00 after)
+target_frame_check: 22 checks passed
+
+## suite, split_sweep, gates, golden, horde_check (kp.sh + tgp.sh, below normal, at most 3 Godot)
+== suite
+chase_rush_check       exit 0 chase_rush_check: 254 checks passed 
+cross_ko_check         exit 0 cross_ko_check: 21 checks passed 
+cut_register_check     exit 0 cut_register_check: 73 checks passed 
+flight_shots_check     exit 0 flight_shots_check: 665 checks passed 
+launch_shots_check     exit 0 launch_shots_check: 1271 checks passed 
+own_pane_check         exit 0 own_pane_check: 12 checks passed 
+peak_retry_check       exit 0 peak_retry_check: 1 check passed 
+peak_shot_check        exit 0 peak_shot_check: 24 checks passed 
+reduced_pan_cap_check  exit 0 reduced_pan_cap_check: 141 checks passed 
+reset_frame_check      exit 0 reset_frame_check: 8 checks passed 
+split_share_check      exit 0 split_share_check: 26 checks passed 
+split_vision_check     exit 0 split_vision_check: 13 checks passed 
+struggle_far_check     exit 0 struggle_far_check: 11 checks passed 
+struggle_view_check    exit 0 struggle_view_check: 17 checks passed 
+swing_fight_check      exit 0 swing_fight_check: 10 checks passed 
+swing_places_check     exit 0 swing_places_check: 33 checks passed 
+swing_read_check       exit 0 swing_read_check: 14420 checks passed 
+swing_real_check       exit 0 swing_real_check: 48 checks passed 
+swing_shot_check       exit 0 swing_shot_check: 164 checks passed 
+target_frame_check     exit 0 target_frame_check: 22 checks passed 
+split_sweep            exit 0 split sweep passed 
+== gates
+26 of 26 gates exit 0
+kp-done
+golden exit 0
+golden_cmp same as main
+horde_check exit 0 
+tgp-done
+horde_check: HORDE: 179 check(s), 0 failed
+
+## the web look gate on cut 2 (lt_a2..4 = cut 2, frame on; lt_b.. = frame off; the kept target on in both; seed 39 Pile-On, 1200 ticks, both modes)
+### idle seat (scratch page word horde)
+normal:
+compare-frames: 1200 frames: 1200 identical, 0 within noise, 0 beyond (bound 0.100% of pixels, the floor; worst frame 0.000%)
+  lt_b: FAIL (primary 3 stretches: 126-174 126-211 
+  lt_a2: FAIL (primary 3 stretches: 126-174 126-211 
+reduced:
+compare-frames: 1200 frames: 1200 identical, 0 within noise, 0 beyond (bound 0.100% of pixels, the floor; worst frame 0.000%)
+  lt_b: FAIL (primary 3 stretches: 126-211 127-174 755-808 
+  lt_a2: FAIL (primary 3 stretches: 126-211 127-174 755-808 
+### seat 0 points at the farthest body within 17 bh for 30 ticks, then presses, every 150 ticks
+normal:
+compare-frames: 1200 frames: 1200 identical, 0 within noise, 0 beyond (bound 0.100% of pixels, the floor; worst frame 0.000%)
+  lt_b3: FAIL (primary 4 stretches: 239-381 276-381 681-737 
+  lt_a3: FAIL (primary 4 stretches: 239-381 276-381 681-737 
+reduced:
+compare-frames: 1200 frames: 1200 identical, 0 within noise, 0 beyond (bound 0.100% of pixels, the floor; worst frame 0.000%)
+  lt_b3: FAIL (primary 4 stretches: 276-381 276-473 681-737 
+  lt_a3: FAIL (primary 4 stretches: 276-381 276-473 681-737 
+### the S9 shape staged: a body held 15 bh in front from tick 60, the stick at it, X at 100
+normal:
+compare-frames: 1200 frames: 779 identical, 244 within noise, 177 beyond (bound 0.100% of pixels, the floor; worst frame 24.630%)
+compare-frames: BEYOND NOISE: frame-000061.png, frame-000062.png, frame-000063.png, frame-000064.png, frame-000065.png, frame-000066.png, frame-000067.png, frame-000068.png, frame-000069.png, frame-000070.png, frame-000071.png, frame-000072.png, frame-000073.png, frame-000074.png, frame-000075.png, frame-000076.png, frame-000077.png, frame-000078.png, frame-000079.png, frame-000080.png, ...: the flip needs the full flash set run on the custom build
+  lt_b4: FAIL (primary 3.5 stretches: 1006-1065 304-365 488-544 
+  lt_a4: FAIL (primary 3.5 stretches: 1006-1065 304-365 488-544 
+reduced:
+compare-frames: 1200 frames: 774 identical, 247 within noise, 179 beyond (bound 0.100% of pixels, the floor; worst frame 24.636%)
+compare-frames: BEYOND NOISE: frame-000061.png, frame-000062.png, frame-000063.png, frame-000064.png, frame-000065.png, frame-000066.png, frame-000067.png, frame-000068.png, frame-000069.png, frame-000070.png, frame-000071.png, frame-000072.png, frame-000073.png, frame-000074.png, frame-000075.png, frame-000076.png, frame-000077.png, frame-000078.png, frame-000079.png, frame-000080.png, ...: the flip needs the full flash set run on the custom build
+  lt_b4: FAIL (primary 3.5 stretches: 1006-1065 304-365 488-544 808-851 
+  lt_a4: FAIL (primary 3.5 stretches: 1006-1065 304-365 488-544 808-851 

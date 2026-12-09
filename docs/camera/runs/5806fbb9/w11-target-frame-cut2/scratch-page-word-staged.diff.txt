@@ -1,0 +1,66 @@
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -102,6 +102,8 @@
+ 	scenario = sc
+ 	VfxBiome.override_biome = ""      # the plume clips force a biome for their own run only (_plume)
+ 	var ai: Array = AI_SLOTS[sc] if AI_SLOTS.has(sc) else FILM_SCENES[sc]
++	if _page_flag("horde"):
++		ai = [false, true]   # CAMERA SCRATCH (w11-target-frame look gate, not parked): seat 0 played (idle), seat 1 away
+ 	var host: SimHost = main.host
+ 	# a pairing other than the roster's first two: the page's `slots` (two fighter ids, tools/flash/capture-web.mjs --slots), as flash_worst.gd's --slots does
+ 	var ai_set: Dictionary = {"p1": ai[0], "p2": ai[1]}
+@@ -114,6 +116,8 @@
+ 		su = ws
+ 	if slots.size() >= 2:
+ 		su["slots"] = slots
++	if _page_flag("horde"):
++		su["horde"] = true   # CAMERA SCRATCH (w11-target-frame look gate, not parked)
+ 	_stage_opening(sc)
+ 	main.start_match(seed if seed != 0 else SEED, ai_set, su)   # its own setup: no intro, not filed; empty unless a film word is in the address
+ 	_pend = {"sc": sc, "reduced": reduced, "skip": skip, "err": err, "ai": ai}
+@@ -416,6 +420,9 @@
+ 		"plumevolc":      # a volcanic impact's plume, with its steady ember chips
+ 			_plume(t, S, "volcanic")
+ 		"ai":           # the real AI match, forms readied at 300 and 1500, a tier raised at 900
++			if _page_flag("horde"):
++				main.host.film_in = [_tf_point(S, t), null]   # CAMERA SCRATCH (w11-target-frame cut 2 look gate): seat 0 points, then presses
++				return
+ 			if "_bb_pb" in main.host and not main.host._bb_pb.is_empty():
+ 				return   # a playback of a saved match (the black box page patch) is that match, with nothing staged into it
+ 			_ready_forms(S, t, FORM_TICKS)
+@@ -765,3 +772,35 @@
+ 	fr.shake = PackedFloat64Array([0.0, 0.0])
+ 	fr.many_off = []
+ 	fr.cut = t < 1.0
++
++
++## CAMERA SCRATCH (w11-target-frame cut 2 look gate, not parked): the S9 shape staged. From tick 60 to 140, one pack body (the first in the
++## fight) is held still 15 bh in front of seat 0 at its height, reeling (no blow of its own); seat 0 holds the left stick at it from tick 60,
++## presses X at tick 100 and lets the stick go two ticks later. Idle otherwise.
++var _tf_aim: int = -1
++func _tf_point(S: SimState, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var A = S.fighters[0]
++	if t == 60:
++		_tf_aim = -1
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var M = S.fighters[k]
++			if not M.out and M.hd != null and M.hd.phase != 6:
++				_tf_aim = k
++				break
++	if _tf_aim < 0 or t < 60 or t > 140:
++		return i
++	var M = S.fighters[_tf_aim]
++	if t < 100:
++		var side: float = 1.0 if A.face >= 0.0 else -1.0
++		M.x = SimWrap.wrap(A.x + side * 15.0 * 75.0)
++		M.y = A.y
++		M.vx = 0.0
++		M.vy = 0.0
++		M.hd.phase = 5
++		M.hd.t = S.tick + 100000
++	if t <= 101:
++		var dx: float = SimWrap.sdx(A.x, M.x)
++		i.mx = signf(dx)
++	i.light = t == 100
++	return i

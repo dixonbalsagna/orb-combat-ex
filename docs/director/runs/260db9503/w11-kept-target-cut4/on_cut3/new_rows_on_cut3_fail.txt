@@ -1,0 +1,10 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+FAIL  T13 reach (a): the target 20 bh off on the line, a body 5 bh on it: the body is pointed at (air, [])
+ok    T13 reach (b): the target 10 bh off, in reach: the near tie keeps it, and the press goes at it (p2)
+FAIL  T13 sweep: the target past reach, the stick in 8 directions, a body in or out of the cone at 1.5 or 5 bh: all 32 as the rule says (pointed 14, the enemy on you 8, a swing at the air with the target kept 8) ["stick 0 deg, body in at 1.5 bh: press, wanted point", "stick 0 deg, body in at 5.0 bh: air, wanted point"]
+FAIL  T13 edge (c): the shot chose C, the partner fells C, the fall hands D, B stands: the kept press is dropped, said (starts [2, 4], dropped 0)
+ok    T13 edge (c), the control: the shot chose D itself: the kept press goes to D (starts [2, 4])
+HORDE: 5 check(s), 3 failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

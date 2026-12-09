@@ -1,0 +1,29 @@
+#!/bin/bash
+# Proof on one tree: the camera suite (every render/camera/tests/*_check.gd, then split_sweep; one Godot at a time, fresh data each),
+# then Rendering's gates (docs/ep/gate/render-gates.sh's list, in three lanes, not four) and horde_draw_check. Usage: kp.sh <tree>
+# Start it through `cmd //c start "" //belownormal //b //wait` so every child inherits below-normal.
+SP="${SP}"
+R="C:/Users/<user>/Documents/Claude Proj/Breakers-Like"
+G="$R/tools/godot-run.sh"
+export ORB_GODOT_EXE="$HOME/AppData/Local/Programs/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe"
+T=$1; OUT="$SP/kp_$T.out"; : > "$OUT"
+cd "$SP/$T" || exit 1
+one(){ d=$1; log=$2; shift 2   # fresh data folder d, log name, then the Godot args
+  ORB_RUN_DATA="$(ORB_RUN_DATA="$SP/$d" bash "$G" --fresh --where)" bash "$G" --headless --path . "$@" > "$SP/$log" 2>&1; local rc=$?
+  ORB_RUN_DATA="$SP/$d" bash "$G" --drop > /dev/null 2>&1; return $rc; }
+echo "== suite" >> "$OUT"
+for c in $(ls render/camera/tests/ | grep -E "_check.gd$" | sed 's/.gd$//') split_sweep; do
+  one "ord_kp_${T}_s" "kp_${T}_$c.log" --script "res://render/camera/tests/$c.gd"
+  printf '%-22s exit %s %s\n' "$c" "$?" "$(grep -a '^FAIL\|passed\|failed\|FAILED\|SCRIPT ERROR\|split sweep' "$SP/kp_${T}_$c.log" | sort -u | tail -3 | tr '\n' ' ' | cut -c1-300)" >> "$OUT"
+done
+echo "== gates" >> "$OUT"
+O="$SP/kp_${T}_gates"; mkdir -p "$O"; : > "$O/results.txt"
+run(){ n=$1; shift; one "ord_kp_${T}_g$LANE" "kp_${T}_gates/$n$TAG.log" --script "res://render/tools/$n.gd" "$@"; echo "$n$TAG exit $?" >> "$O/results.txt"; }
+( LANE=1; run seam_sweep -- --size=1280x720; run ground_check; run flight_check; run flash_check; run pane_check; run lane_check; run drawn_check -- --tiles; run ground_link_check; run sky_check; run flash_reg_check ) &
+( LANE=2; run feet_check; TAG=_small run feet_check -- --size=small --split; TAG=_big run feet_check -- --size=big --split; run depth_check; run open_check; run after_check ) &
+( LANE=3; run determinism; TAG=_intro run determinism -- --intro --seeds=2 --ticks=900; run cue_check -- --profile=spaced; run patch_check; run shape_check; run hud_words_check; run stage_check; run dev_keys_check; run horde_draw_check ) &
+wait
+node tools/validate.js > "$O/validate.log" 2>&1; echo "validate exit $?" >> "$O/results.txt"
+echo "$(grep -c 'exit 0' "$O/results.txt") of $(grep -c 'exit' "$O/results.txt") gates exit 0" >> "$OUT"
+grep -v "exit 0" "$O/results.txt" >> "$OUT"
+echo kp-done >> "$OUT"

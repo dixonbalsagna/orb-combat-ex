@@ -1,0 +1,96 @@
+extends SceneTree
+## Scratch (w11-target-frame cut 2, P3): Pile-On with the kept target on, seat 0 played by a scripted pad, seat 1 away; the rig stepped after each
+## tick with the switch off and on (the same match: the rig never writes the sim). Per run: the focus's travel (widths), the ticks the on view's
+## zoom is under 0.75 of off's on the same tick, its least ratio, and how many ticks either view is split.
+##   pads: "gate" (horde_check's _pad: the stick swings every 90 ticks, light every 17, heavy every 61, dodge every 97);
+##         "hunt" (the stick toward the nearest body in the fight, X every 20 ticks; every 150 ticks the stick at the farthest for 40 ticks).
+func _pad(S: SimState, kind: String, t: int) -> SimIntent:
+	var i := SimIntent.new()
+	if kind == "gate":
+		i.mx = 1.0 if (t / 90) % 2 == 0 else -1.0
+		i.light = t % 17 == 0
+		i.heavy = t % 61 == 0
+		i.dodge = t % 97 == 0
+		return i
+	var A = S.fighters[0]
+	var best = null
+	var bd: float = INF
+	var far = null
+	var fd: float = -1.0
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var M = S.fighters[k]
+		if M.out or M.hd.phase == 6:
+			continue
+		var d: float = DirBands.dist(A, M)
+		if d < bd:
+			bd = d
+			best = M
+		if d > fd and d < 1500.0:
+			fd = d
+			far = M
+	var aim = far if (t % 150 < 40 and far != null) else best
+	if aim != null:
+		var dx: float = SimWrap.sdx(A.x, aim.x)
+		i.mx = clampf(dx / 300.0, -1.0, 1.0)
+		i.my = clampf((aim.y - A.y) / 300.0, -1.0, 1.0)
+	i.light = t % 20 == 0
+	return i
+
+
+func _run(seed: int, kind: String, on: bool) -> Array:
+	DirInterrupt.data().target.enabled = true
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, {"horde": true, "intro": false})
+	var rig := SplitRig.new()
+	rig.swing_view = CamPlaces.piece("swingView")
+	rig.target_frame = on
+	rig.reset(S, 1280.0, 720.0)
+	var out: Array = []
+	for t in range(3600):
+		S.fighters[0].hp = S.fighters[0].maxhp
+		SimCore.step(S, [_pad(S, kind, t), null, null, null, null])
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, 1280.0, 720.0, ev)
+		var fr: SplitFrame = rig.current()
+		var far_held: int = 0
+		if on:
+			for k in range(SimHorde.seats, mini(S.fighters.size(), rig._tgf_hw.size())):
+				if float(rig._tgf_hw[k]) > 0.0 and not S.fighters[k].out and DirBands.dist(S.fighters[0], S.fighters[k]) > 8.0 * 75.0:
+					far_held = 1
+		out.append([float(fr.cam_x[0]), float(fr.cam_z[0]), fr.shows(1), SimHash.stateHash(S).gameplay if t % 600 == 599 else 0, far_held, (1 if DirHorde.hasTarget(S.fighters[0]) else 0)])
+	SimCore.dispose(S)
+	return out
+
+
+func _init() -> void:
+	for kind in ["gate", "hunt"]:
+		for seed in [39, 41]:
+			var a: Array = _run(seed, kind, false)
+			var b: Array = _run(seed, kind, true)
+			var ta: float = 0.0
+			var tb: float = 0.0
+			var wide: int = 0
+			var least: float = 1.0
+			var split_a: int = 0
+			var split_b: int = 0
+			var same: bool = true
+			var far_n: int = 0
+			var tgt_n: int = 0
+			for t in range(1, a.size()):
+				ta += absf(SimWrap.sdx(a[t - 1][0], a[t][0])) * a[t][1] / 1280.0
+				tb += absf(SimWrap.sdx(b[t - 1][0], b[t][0])) * b[t][1] / 1280.0
+				var r: float = b[t][1] / maxf(a[t][1], 0.0001)
+				least = minf(least, r)
+				if r < 0.75:
+					wide += 1
+				if a[t][2]:
+					split_a += 1
+				if b[t][2]:
+					split_b += 1
+				same = same and a[t][3] == b[t][3]
+				far_n += int(b[t][4])
+				tgt_n += int(b[t][5])
+			print("tf_play_probe %s seed %d: travel off %.2f on %.2f widths (%+.0f%%); zoom under 0.75 of off's on %d of %d ticks (%.1f%%), least %.2f; split ticks off %d on %d; sim the same %s; a held body past 8 bh on %d ticks; a target on %d ticks" % [kind, seed, ta, tb, 100.0 * (tb - ta) / maxf(ta, 0.001), wide, a.size() - 1, 100.0 * wide / float(a.size() - 1), least, split_a, split_b, same, far_n, tgt_n])
+	quit(0)
