@@ -6,7 +6,7 @@
 
 ## What's new, in one breath
 
-You said: no surprise targets. In Pile-On you now **keep one target until you change it**. Your fighter faces them, the picture holds them, and when your target changes without you choosing it you hear a low knock and feel a small tap in the controller. Nothing is drawn on anybody.
+You said: no surprise targets. In Pile-On you now **keep one target until you change it**. Your fighter faces them, the picture holds them, and when your target changes from one enemy to another you hear a low knock and feel a small tap in the controller. The one exception is your own knock-out, which has its own sound and rumble. Nothing is drawn on anybody.
 
 You need a controller for the tap, and the sound on for the knock. One thing to try needs a second player.
 
@@ -49,7 +49,7 @@ Say what you pressed and what you saw, and roughly when in the run. If the same 
 
 - **Switches this page assumes are on:** the kept target (`target.enabled`), the tap (`hapticTarget`), and Camera's target frame (`hordeTargetFrame`; the EP's word of 2026-12-10: on in this build, now that the fix for a target high above the player has landed as 5380dc4e1). Animation's body turn and Audio's knock follow the kept target.
 - **Number 7 matches the row on main** (UI 0c86bc557, Controls 93ec8dcec, the hookup 0bc4a1735): "Target tap", one row for each player, Off / Soft / Medium / Strong, starting on Medium. Soft is 0.15 for 22 ms, Medium 0.2 for 30 ms, Strong 0.3 for 30 ms (`data/input/timing.json`, `haptics.targetTap`). I read the words in `ui/data/options.json` and `ui/data/settings.json`; I haven't seen the screen.
-- **The row's help line and number 3 differ.** The help says the tap comes "when your target changes to another enemy you did not pick". Controls' table also taps when you point from one enemy to another, which is a change you did pick, and number 3 on this page tells Orb to expect that tap. One of the two needs to change before Orb reads both; I'd change the help line (UI's call).
+- **The row's help line is being reworded** (the EP, 2026-12-10; UI's park w12-tap-help, Legal reading it): "Your controller may give a short tap when your target changes to another enemy. Off turns it off." The old line said "an enemy you did not pick", but the tap also comes when you point from one enemy to another, as number 3 has Orb feel. The page's opening paragraph now says the same as the new help line.
 - **The knock stays at one level** (the EP's answer). Question 4 asks only whether it is noticed and whether it gets in a hit's way.
 - **Button names, checked against main's move guide** (`ui/data/howto.json`, `ui/data/hints.json`): "Light" is the guide's own word. The right stick's flick is "Strike" in the guide, so number 2 now names it. Nothing else on the page names a button.
 - **Shots are left out on purpose** (the EP's answer: they stay out). The refused shot's sound is in Audio's co-op set, which is off in the build, so a refused shot would be silent.
