@@ -1,0 +1,65 @@
+# Planet summaries for a campaign map (World, 2026-12-10)
+
+For the stand-in's campaign-map prototype (EP brief w13-planet-summary). One JSON file a planet, read from the real generator. **The game reads none of this**, and nothing in the game changed.
+
+| File | Planet |
+| :--- | :--- |
+| `planet-7-medium.json` | Seed 7: the default match's planet and the canon proposal, **Everhold** |
+| `planet-12-medium.json`, `planet-3-medium.json` | Two other medium planets |
+| `planet-13-small.json` | A small planet |
+| `planet-17-big.json` | A big planet |
+
+Make them again (the same code and data give the same bytes; two fresh runs matched):
+
+    bash tools/godot-run.sh --fresh --path . --script res://sim/world/tools/campaign_map_export.gd
+
+`--planets=<seed>:<size>,...` picks others, and `--out=<folder>` writes elsewhere. A checkout whose script cache is older than the code needs an `--import` first.
+
+## Units and positions
+
+- A **column** is 32 units. A body height is 75 units. A **ring** is the circle a fight and a campaign route run along.
+- `lat` and `lon` are degrees. North is positive; longitude runs -180 to 180.
+- A **ring position** is measured from that ring's touch-down, going one way round: `from` and `col` in columns, `at` as a share of the lap (0 to 1). The ring wraps, so 1 is 0 again. The fight starts at the touch-down.
+- Heights are in units. Below 0 is under the sea.
+
+## Fields
+
+**`planet`**: `seed`; `generation` (3, what the game plays); `size` (`small`, `medium`, `big`); `ringColumns` and `ringLengthUnits` (a lap); `radiusUnits`; `canonName` (only Everhold has one); `dataHash` (the generator's data: if it changes, the files are stale).
+
+**`places`**: every city and town on the whole planet, not only those on a ring. `id` (the planet's own), `kind` (`city` or `town`), `lat`, `lon`, `radius` (units), `ground` (the land it stands on), `name` and `landmark` (null unless canon names it).
+
+**`rings`**: the three rings a match can open on. **The first (`touchDown` 3) is the default match's**, checked against the match's own ground.
+- `spans`: the ground in order round the ring: `from`, `cols`, `ground`, `water`, `meanHeight`, `minHeight`, `maxHeight`. They add up to the lap.
+- `bands`: the same, simplified for drawing: a stretch shorter than a hundredth of the lap is given to its longer neighbour. Cities and towns are never dropped.
+- `ground` is one of: `ocean`, `sea_ice`, `lake`, `beach`, `plains`, `savanna`, `forest`, `jungle`, `taiga`, `tundra`, `wetland`, `desert`, `highland`, `mountains`, `volcanic`, `ice_sheet`, `town`, `city`.
+- `places`: the places the ring passes: `id`, `kind`, `col`, `at`, `halfCols` (half its width along the ring), `offsetUnits` (how far its centre lies to one side; positive is left), `name`, `landmark`.
+- `line`: 120 points of `[lat, lon]`, evenly spaced from the touch-down, to draw the ring on the planet.
+- `heights480`: 480 heights, evenly spaced from the touch-down, for a skyline.
+- `landShare`: the share of the lap on dry land.
+
+**`surface`**: the whole planet as a coarse map, 144 across by 72 down. Row 0 is the north; column 0 starts at longitude -180.
+- `biomeRows`: one character a cell, looked up in `legend`.
+- `heightRows`: `~` is sea; otherwise the character's place in `0123456789abcdefghij` times `heightStepUnits` (400) is the height.
+- `landShare` and `biomeShare` are by area.
+
+**`mountainRanges`**: connected stretches of mountain cells on that map, largest first: centre `lat` and `lon`, `cellCount`, `top` (the highest cell), `cells` (index = row x 144 + column), `name` (null, or canon's).
+**`regions`**: the largest ocean, plains, forest and desert, with the same fields.
+**`peaks`**: up to 32 peaks, tallest first: `lat`, `lon`, `height`.
+
+**`canonProposal`** (Everhold only): the names of the old proposal table, for reference. See below.
+
+## What the generator does not hold
+
+- No names. A planet is only its seed and the data.
+- No roads, borders, factions or routes between places.
+- Rivers are switched off in the data, so there are none.
+- It holds the whole planet (every place, any ring through any point, latitude and climate), so more rings can be asked for.
+
+## Names
+
+The canon proposal (`docs/world/canon-planet.md`) was drawn on the planet as it was before generation 2. **None of its 42 places is where a place stands now** (seed 7 now has 54). Its written rule is therefore applied to today's planet, for seed 7 at medium only:
+
+- Bellgate (the city nearest all the others), with the Bell Tower; Kilnstead (the town nearest it); Farwatch (the town farthest from it); Netmend (a town on the coast).
+- Longwater (the largest sea), Furrowlea (the largest plains), Deepholt (the largest forest), Sunwaste (the largest desert), Anvilfell (the largest mountain range).
+
+Every other place has no name. `canonProposal` lists the old city, town and landmark names; a prototype may borrow them as placeholders, but they are not canon for any place. Legal has seen every name in these files (RL-149 for the name banks, RL-163 to RL-168 for the nine kept names and Everhold). The proposal's other region and outpost names are left out because Legal has not seen them.
