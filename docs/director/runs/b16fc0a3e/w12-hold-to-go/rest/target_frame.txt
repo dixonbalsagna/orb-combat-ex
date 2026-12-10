@@ -1,0 +1,31 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    S9 setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 0) and the blow lands at 23
+ok    S9: your target is in your picture 15 ticks after the change and every tick to the blow landing (15 ticks out of it in all)
+ok    S9, the control: off, the target is out of your picture 18 ticks between the change and the landing (on 15)
+ok    S9: eased: 0 cuts, largest step 0.070 of the width, jolt 0.064
+ok    S9, the stick 30 ticks before the press setup: the panes are split (on true, off true); the press points at the body on your partner 15 bh off (cue point at 30) and the blow lands at 51
+ok    S9, the stick 30 ticks before the press: your pane holds the body the stick points at from tick 18 (the pick held after its 10-tick dwell), before the press (at 30), and it is in your picture the last 10 ticks to the landing; out 8 ticks from the press to the landing (first drawn there at -1; it sits at the panes' divider while the pane widens at its eased rate), against 16 with the switch off
+ok    S9, the stick 30 ticks before the press, the control: off, it isn't in your picture before the press (first -1)
+ok    S9, the stick 30 ticks before the press: eased: 0 cuts, largest step 0.070 of the width, jolt 0.064
+ok    near: one player, the target 8 bh off: in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+      near, the control: off, out of the picture 0 ticks of 110
+ok    near: one player, the target 16 bh off (inside the press's reach): in the picture every tick after 40 (out 0, cuts 0, step 0.000)
+ok    near, the control: off, the 16 bh target is out of the picture 110 ticks (the row can fail)
+ok    split: two players 40 bh apart, your target 10 bh off: in your pane every tick after 40 (out 0, cuts 0, step 0.000)
+      split, the control: off, out of your pane 110 ticks
+ok    change: the target goes from 6 bh one side to 14 bh the other: in the picture 23 ticks after and held
+ok    change: eased: 0 cuts, largest step 0.0625 of the width a tick, jolt 0.0279
+      change, the control: off, the new target first in the picture -1 ticks after (-1 never)
+ok    far: a target 24 bh off: no cut (0), step 0.0690, jolt 0.0380
+ok    far: the frame leans toward it: the focus 199 units its way, against 0 with the switch off
+ok    blow: mid-lunge at the target 12 bh off, the stick pushed back at a body 14 bh the other way: its held weight stays 0 on all 20 ticks the blow is in hand (most 0.000)
+ok    blow: eased: 0 cuts, step 0.049, jolt 0.007
+ok    keep: the stick held 30 ticks at a body 15 bh off (held weight 1.00 at 30), then let go: 0 cuts, step 0.0626, jolt 0.0393
+ok    keep: while the stick is held the focus only goes its way: out to 3.69 bh from the seat, never back more than 0.038 bh
+      keep: the focus at let-go 3.69 bh, 30 ticks later -0.34, 90 ticks later -3.97 (the held weight then 0.47, 0.00)
+ok    rock: the stick rocked between bodies 15 bh off either side every 8 ticks for 2 s: the focus travels 0.013 widths (off 0.000), step 0.0052, jolt 0.0025, 0 cuts
+ok    freeze: the target changes as a hit's freeze starts: for its 14 frozen ticks the picture holds the old target (the new one's held weight 0.000), then takes the new one (1.00 after)
+target_frame_check: 22 checks passed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

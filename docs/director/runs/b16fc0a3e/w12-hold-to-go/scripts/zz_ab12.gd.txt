@@ -1,0 +1,53 @@
+extends SceneTree
+## Scratch A/B probe (not for the repo): Pile-On runs with the kept target as the data has it (off), and with "-- target" on (the hold as the
+## data has it: off), alone and with two, a scripted pad with both sticks, every press held a while, shots and escapes; the gameplay hash every
+## 300 ticks. Run on main and on main + the park: the lines must match.
+
+const PLAYS: Dictionary = {"power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}
+
+
+func _pad(t: int) -> SimIntent:
+	var i := SimIntent.new()
+	i.mode = 1 if t % 89 == 3 else 0
+	var ph: int = (t / 30) % 16
+	i.mx = cos(float(ph / 2) * PI / 4.0) if ph % 2 == 0 else (1.0 if (t / 200) % 2 == 0 else -1.0)
+	i.my = sin(float(ph / 2) * PI / 4.0) if ph % 2 == 0 else 0.0
+	i.light = t % 9 == 0 or t % 89 == 3
+	i.lightHeld = i.light or (t % 160) < 40
+	i.heavy = t % 47 == 5
+	i.sig = t % 113 == 9
+	if t % 131 == 7:
+		i.rsStart = true
+		i.rsHeld = true
+		i.rsDir = 1 + (t / 131) % 4
+	elif t % 131 == 8:
+		i.rsRelease = true
+		i.rsDir = 1 + (t / 131) % 4
+	i.dodge = t % 97 == 11
+	i.guard = t % 157 < 6
+	i.guardPress = t % 157 == 0
+	i.escape = t % 701 == 13
+	return i
+
+
+func _init() -> void:
+	if OS.get_cmdline_user_args().has("target"):
+		DirInterrupt.data().target.enabled = true
+	print("hold switch: %s" % str(DirInterrupt.data().get("target", {}).get("hold", {}).get("enabled", "absent")))
+	print("target switch: %s" % str(DirInterrupt.data().get("target", {}).get("enabled", "absent")))
+	for c in [[5, false, 0], [7, true, 0], [8, false, 4], [9, true, 6]]:
+		var su: Dictionary = PLAYS.duplicate(true)
+		su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, c[0], {"p1": false, "p2": not c[1]}, su)
+		S.horde.wave = c[2]
+		var line: String = ""
+		for t in range(6000):
+			SimCore.step(S, [_pad(t), _pad(t + 37) if c[1] else null, null, null, null])
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if t % 300 == 299:
+				line += SimHash.stateHash(S).gameplay.substr(0, 8) + " "
+		print("seed %d two %s wave %d felled %d: %s" % [c[0], str(c[1]), c[2] + 1, S.horde.felled, line])
+		SimCore.dispose(S)
+	quit(0)

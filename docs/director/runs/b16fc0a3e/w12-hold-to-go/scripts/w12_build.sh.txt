@@ -1,0 +1,16 @@
+#!/bin/bash
+# w12_build.sh <tree> <base sha> [patch...]: main at <base sha> (git -c core.autocrlf=false archive), each patch applied in order with
+# git -c core.autocrlf=false apply, then imported through the launcher (headless, below normal, a fresh data folder). IMPORT=0 skips the import.
+N="N"
+R="R"
+TR="${1:?tree}"; B="${2:?base}"; shift 2; T="$N/$TR"
+if [ -e "$T" ]; then echo "exists: $T"; exit 2; fi
+mkdir -p "$T" "$N/g/w12"
+git -C "$R" -c core.autocrlf=false archive "$B" | tar -C "$T" -xf - || exit 3
+for p in "$@"; do (cd "$T" && git -c core.autocrlf=false apply "$p") || { echo "FAILED $p"; exit 4; }; echo "applied $p"; done
+sha256sum "$T/sim/core/test/golden.json" | cut -c1-8
+if [ "${IMPORT:-1}" = "1" ]; then
+  export ORB_RUN_DATA="$N/orb-run-data/w12-import-$TR"; mkdir -p "$ORB_RUN_DATA"
+  timeout 1800 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$T" --import > "$N/g/w12/import-$TR.txt" 2>&1
+  echo "import exit $?"
+fi

@@ -1,0 +1,7 @@
+warning  audio/data/coop_cues.json  [no-schema] no schema for this folder (see tools/schemas/map.json); not validated
+warning  audio/data/moment_cues.json  [no-schema] no schema for this folder (see tools/schemas/map.json); not validated
+error  data/director/interrupts.json:692 /target/hold/easeTicks  [minimum] must be >= 0 (got -1)
+error  data/director/interrupts.json:692 /target/hold/onHit  [enum] must be one of "ends", "fliesOn" (got "sometimes")
+error  data/director/interrupts.json:692 /target/hold/speed  [additionalProperties] unknown property "speed"
+error  data/director/interrupts.json:692 /target/hold/speedMul  [maximum] must be <= 1 (got 1.5)
+351 files checked, 4 errors, 2 warnings
