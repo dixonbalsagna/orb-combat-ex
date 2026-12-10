@@ -5404,10 +5404,24 @@
         "tieBh": {"type": "number", "minimum": 0},
         "nearBh": {"type": "number", "minimum": 0},
         "stringStepBh": {"type": "number", "minimum": 0},
-        "leashBh": {"type": "number", "exclusiveMinimum": 0}
+        "leashBh": {"type": "number", "exclusiveMinimum": 0},
+        "hold": {
+          "type": "object",
+          "description": "Hold to go (the target spec's step 5): a face press that found nobody to hit, held `ticks` live ticks, flies after the player's own target, easing in over easeTicks to speedMul of their flat-out flight; onHit: what a hit landing on them mid-hold does (ends, or fliesOn). Needs the kept target on.",
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "ticks": {"type": "integer", "minimum": 1},
+            "speedMul": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+            "easeTicks": {"type": "integer", "minimum": 0},
+            "onHit": {"enum": ["ends", "fliesOn"]}
+          },
+          "patternProperties": {"^_": true},
+          "required": ["enabled", "ticks", "speedMul", "easeTicks", "onHit"],
+          "additionalProperties": false
+        }
       },
       "patternProperties": {"^_": true},
-      "required": ["enabled", "stickPast", "coneDeg", "tradeBh", "tieBh", "nearBh", "stringStepBh", "leashBh"],
+      "required": ["enabled", "stickPast", "coneDeg", "tradeBh", "tieBh", "nearBh", "stringStepBh", "leashBh", "hold"],
       "additionalProperties": false
     },
     "chase": {
