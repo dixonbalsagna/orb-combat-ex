@@ -1,4 +1,4 @@
-# Catch-up for Thursday 10 December (4 minutes to read)
+# Catch-up for Thursday 10 December (5 minutes to read)
 
 *Draft by Orb's stand-in, written late on Wednesday 9 December. The EP adds what lands overnight. Every "I'd answer" below is my guess at you, not a decision: your own answer replaces it. The last section is for the EP and comes off before Orb reads it.*
 
@@ -11,14 +11,14 @@
 ## What changed since Wednesday 17:30
 
 - **The co-op test moved to Thursday afternoon.** Your call; nothing else moved with it.
-- **In the game itself: nothing you'd see or feel** (as of 21:40 on Wednesday). *(The EP adds overnight landings here, one line each, in plain words.)*
-- **Started overnight, none of it in today's build:**
-  - Hold an attack to fly to a target that's out of reach; let go and you stop. A tap still never flies you anywhere.
-  - D-pad left and right to change target without attacking.
-  - A row in Settings for the controller tap you feel when your target changes: off, or one of three strengths.
-  - The build for your first play with "keep your target" switched on.
-  - Short clips that draw the buttons being pressed along the bottom, so you can judge a move by what the hands did.
-- **The play page for the "keep your target" build is ready.** Seven things to try, six questions, about 20 minutes. You get it with that build.
+- **Today's co-op build is untouched.** Everything below landed overnight in the game's main line and is in none of what you play today.
+- **"Keep your target" now turns on with one switch** for a test build: the kept target, the controller tap, the camera holding your target, and the tap's row in Settings all come on together.
+- **A "Target tap" setting for each player: Off, Soft, Medium, Strong.** It starts on Medium, and it only shows when "keep your target" is on. A hit always feels stronger than the tap, at every setting. Legal cleared the words.
+- **Its help line reads:** "Your controller may give a short tap when your target changes to another enemy." It says "may" because the tap doesn't come after your own knock-out.
+- **A camera fault was found and fixed.** With the camera holding your target, a target high above you pushed your own fighter off the bottom of the screen, and a sudden move could push them off the side. Now the camera keeps your fighter on screen first and glides toward the target. It's on in the test build.
+- **Holding an attack to fly to your target is built and switched off.** One hold gives one flight and one blow, and being hit ends it. It checks for an enemy right on you only at the start, it never flies you off to nowhere, and keeping the button down doesn't start a second flight. It has a low whoosh when it starts and a knock when it takes a target; stopping is silent. It still needs a check of how it looks before it's switched on anywhere.
+- **Still to come, not in today's build:** D-pad left and right to change target without attacking.
+- **The play page for the "keep your target" build is final for today.** Seven things to try, six questions, about 20 minutes. You get it with that build.
 
 ## The order for today
 
