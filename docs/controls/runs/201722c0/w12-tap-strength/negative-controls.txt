@@ -1,0 +1,10 @@
+Broken on purpose (the new tests, each on a copy of the tree with one change):
+
+-- w12-tap-strength:
+   Strong at 0.4 in data (over a light blow):
+target_tap_test: 141 checks, 2 failed
+   target_tap_strong not quiet (a hit after it is shut out):
+target_tap_test: 141 checks, 2 failed
+   the Off setting does not stop the tap:
+target_tap_test: 141 checks, 3 failed
+   and the schema refuses levels.strong.strong 0.4: error  data/input/timing.json /haptics/targetTap/levels/strong/strong [maximum] must be <= 0.33 (got 0.4)
