@@ -1,0 +1,8 @@
+# The lanes (scratch tree: main 332fa3d25 + w12-trial-kept-target.patch; each run through tools/godot-run.sh --fresh, below normal, at most 3 Godot runs at once; no socket)
+# 23:10:06 to 23:26:00. Exit codes: every run 0.
+--headless --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan
+--headless --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan --negative-control
+--headless --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=p120
+--headless --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+--headless --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control
+# and first, alone: --headless --import, then --headless --script res://net/tools/zz_trial_kt.gd (the probe)

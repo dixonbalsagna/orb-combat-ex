@@ -1,0 +1,47 @@
+extends SceneTree
+## Scratch probe (not in the park): w12-trial-kept-target.
+## 1. NetTrial.apply(true) handles every row of main's list, kept_target included.
+## 2. The trial setup's straight run (seed 2, 600 ticks, delay 2, the trial's bots) is the same tick for tick with the kept target
+##    (data/director/interrupts.json target.enabled) off and on: every confirmed tick's digest and output, every SimHash.
+## 3. The guard: with the horde switch on in this process (these matches would play Pile-On), apply() names kept_target.
+
+var fails: int = 0
+
+
+func _ok(c: bool, what: String) -> void:
+	print(("PASS  " if c else "FAIL  ") + what)
+	if not c:
+		fails += 1
+
+
+func _init() -> void:
+	var why: String = NetTrial.apply(true)
+	_ok(why == "", "apply(true) handles every row of tools/trial-switches.json (%s)" % (why if why != "" else "no unknown row"))
+	print(NetTrial.line())
+	NetBot.trial = true
+	var tc: Dictionary = DirInterrupt.data().get("target", {})
+	_ok(tc.has("enabled") and tc.enabled == false, "main's data has the kept target off")
+	var a: Dictionary = NetStraight.run(2, NetTrial.SETUP, 600, 2, 60)
+	print(NetTrial.summary(NetStraight.trialCount))
+	DirInterrupt.data().target.enabled = true
+	_ok(DirHorde.targetOn(), "the kept target is on in this process")
+	NetStraight.trialCount = {}
+	var b: Dictionary = NetStraight.run(2, NetTrial.SETUP, 600, 2, 60)
+	DirInterrupt.data().target.enabled = false
+	var first: int = -1
+	for i in range(mini(a.digests.size(), b.digests.size())):
+		if a.digests[i] != b.digests[i]:
+			first = i + 1
+			break
+	_ok(a.digests.size() == 600 and b.digests.size() == 600 and first < 0, "every confirmed tick's digest and output is the same with the kept target on (first difference: %s)" % ("none" if first < 0 else str(first)))
+	_ok(a.hashes == b.hashes and a.final == b.final, "every SimHash is the same with the kept target on (%d checkpoints, final %s)" % [a.hashes.size(), str(a.final)])
+	SimHorde._ensure()
+	var was: bool = SimHorde.on_
+	SimHorde.on_ = true
+	var why2: String = NetTrial.apply(true)
+	SimHorde.on_ = was
+	print("  with the horde switch on: " + why2)
+	_ok(why2.contains("kept_target (Pile-On only"), "with the horde switch on, apply() fails kept_target")
+	NetTrial.apply(false)
+	print("probe: %d failed" % fails)
+	quit(0 if fails == 0 else 1)

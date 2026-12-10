@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PASS  apply(true) handles every row of tools/trial-switches.json (no unknown row)
+trial: beam in space true, grab and charges true, landmark swing true, ballistic shots true, flee and stream by the setup {"beamSeg":true,"flee":true,"intro":false,"well":true}; right stick true (data/input/timing.json); Pile-On only, not in these one-on-one matches: kept_target
+PASS  main's data has the kept target off
+trial events in the straight runs: 1 streams (1 beams in space), 2 grabs (1 clinches, 1 throws), 2 ballistic shots
+PASS  the kept target is on in this process
+PASS  every confirmed tick's digest and output is the same with the kept target on (first difference: none)
+PASS  every SimHash is the same with the kept target on (10 checkpoints, final 55275309d593ea65)
+  with the horde switch on: the trial setup doesn't know trial switch(es) kept_target (Pile-On only, and these matches now play Pile-On): add each to net/tools/trial.gd
+PASS  with the horde switch on, apply() fails kept_target
+probe: 0 failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
