@@ -1611,7 +1611,7 @@ Mark column: **keep**, **rewrite** (Narrative drafts), or **cut**. A flag in the
 | 1031 | Brace style | `options:options.brace_style.label` | |
 | 1032 | Flick: guard and flick the stick, or press the brace button. Button only: only the brace button braces, so no flick speed is needed. The button is L3 on Arena (R3 if swapped); change it in Remap controls. | `options:options.brace_style.help` | |
 | 1033 | Target tap | `options:options.target_tap.label` | |
-| 1034 | A short tap on your controller when your target changes to another enemy you did not pick, for example when someone else knocks yours down. Off turns it off. | `options:options.target_tap.help` | |
+| 1034 | Your controller may give a short tap when your target changes to another enemy. Off turns it off. | `options:options.target_tap.help` | |
 
 ## Batch 116: Settings: rows and their help (141 to 150 of 202 on this surface)
 

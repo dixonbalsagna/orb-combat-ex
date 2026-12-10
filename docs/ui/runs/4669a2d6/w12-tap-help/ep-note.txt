@@ -1,0 +1,1 @@
+EP note: UI reported the full hud_check on w12-tap-help-alt.patch after parking: "hud_check: 8984 checks, 0 failed" (exit 0, 0 SCRIPT ERROR). That supersedes the README line saying it was not run. Only the alt patch landed (Legal RL-385).

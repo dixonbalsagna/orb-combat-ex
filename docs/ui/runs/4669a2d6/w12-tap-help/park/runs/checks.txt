@@ -1,0 +1,14 @@
+Scratch HEAD copy, import first, every Godot run through tools/godot-run.sh with its own ORB_RUN_DATA.
+
+w12-tap-help.patch (the EP's suggested line):
+hud_check: 8984 checks, 0 failed
+text_size_check: 2702 checks, 0 failed
+pseudo-locale is current (12 files); validate: 351 files, 0 errors, 2 warnings (main's); desktop package self-test ok: 248 checks
+content screen (exit 0): content screen: 14824 text files of 16084 scanned, 0 failing hit(s), 0 warning(s)
+
+w12-tap-help-alt.patch (the 'may' line):
+the 9 Target tap rows alone: hud_check: 9 checks, 0 failed
+text_size_check: 2702 checks, 0 failed
+pseudo current; validate 0 errors; content screen exit 0. The full hud_check was not run on this one.
+
+git apply --check on a fresh archive of HEAD a3fd23131: both ok (apply one, not both).
