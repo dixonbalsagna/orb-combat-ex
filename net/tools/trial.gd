@@ -4,7 +4,8 @@ extends RefCounted
 ## trial switch in tools/trial-switches.json on. A switch with a setup key goes in SETUP, so it is on for that match and in
 ## its match key; the others have no setup key, so apply() turns them on in this process with their owners' tool forces,
 ## as a trial build's flipped data would. A sim switch this file doesn't know fails the check: a new trial switch must not
-## pass the net checks untried. tally() counts what a check needs to see happen (streams, grabs, ballistic shots).
+## pass the net checks untried. A Pile-On only switch (PILE_ON_ONLY) passes only while these matches are one-on-one.
+## tally() counts what a check needs to see happen (streams, grabs, ballistic shots).
 
 const LIST: String = "res://tools/trial-switches.json"
 const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "intro": false}   # flee_rules, beam_segments and the well by their setup keys; no intro, so the ticks go to the fight
@@ -14,6 +15,12 @@ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music
                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
                          # pieces.reducedPanCap and reducedLayoutCalm): the picture's pan and layout only, read by render/camera/split_rig.gd and nothing in sim/ or net/
+const PILE_ON_ONLY: Array = ["kept_target"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                         # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+                         # one-on-one match, and these are one-on-one: SETUP names no "horde" and data/fight/horde.json is off. Its other keys are no match's: the pad's tap
+                         # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
+                         # pieces.hordeTargetFrame) and the Settings rows (ui/data/features.json target_tap_live). If these matches play Pile-On, apply() fails it: it must
+                         # then be turned on and tried
 const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
 
 
@@ -42,6 +49,9 @@ static func apply(on: bool) -> String:
 				if PER_MATCH.has(id):
 					if SETUP.get(PER_MATCH[id]) != true:
 						unknown.append(id + " (its setup key isn't in SETUP)")
+				elif PILE_ON_ONLY.has(id):
+					if SETUP.get("horde", SimHorde.enabled()) == true:   # as SimCore.newMatch reads it
+						unknown.append(id + " (Pile-On only, and these matches now play Pile-On)")
 				elif not NOT_SIM.has(id):
 					unknown.append(id)
 	if not unknown.is_empty():
@@ -51,8 +61,8 @@ static func apply(on: bool) -> String:
 
 ## What is on, for the check's log.
 static func line() -> String:
-	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, flee and stream by the setup %s; right stick %s (data/input/timing.json)" % [
-		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), JSON.stringify(SETUP), SimInputData.right_stick_on()]
+	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); Pile-On only, not in these one-on-one matches: %s" % [
+		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), JSON.stringify(SETUP), SimInputData.right_stick_on(), ", ".join(PILE_ON_ONLY)]
 
 
 ## Count one stepped tick's trial events into c (call before the tick's feed and fx are cleared): streams and trial beams

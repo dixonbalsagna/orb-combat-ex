@@ -12,6 +12,7 @@
   - `DirSwing.setLmForce(1)` (landmark_swing);
   - `SimShots.ballisticOverride = 1` (ballistic_shots).
 - **Not in a match:** look_profiles, split_line_choice and dev_keys (an aura look, a Settings row and the developer keys).
+- **Pile-On only:** kept_target (2026-12-09). The sim reads the kept target only in a Pile-On match, and these matches are one-on-one: the setup names no `horde`, and the horde switch is off on main. So it changes nothing in them; the trial's straight run is the same tick for tick with it on. If these matches ever play Pile-On, the check fails until the kept target is turned on and tried there.
 - **A new sim switch fails the check** until `trial.gd` handles it, so a trial switch can't skip the net checks unnoticed.
 - **The input data** (`data/input/timing.json`) loads on first use. The right stick and the rest of main's input switches are on in these matches, as in the game.
 - **No intro**, so the ticks go to the fight. The world is main's default (the field world, planet 7).
