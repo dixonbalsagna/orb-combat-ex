@@ -15,7 +15,7 @@ const CONTRACT: Array = [
 	["horde_wave", [""]], ["horde_arrive", ["fodder", "bruiser", "speedster"]], ["horde_wind", [""]], ["horde_pack", ["hit", "guarded", "miss", "dodged", "blocked"]],
 	["horde_blow", ["start", "air", "whiff", "off"]], ["horde_fall", ["dropped", "sent", "launched"]], ["horde_worn", ["half", "quarter"]], ["horde_last", [""]],
 	["horde_down", [""]], ["horde_up", [""]], ["horde_join", ["fresh", "back"]], ["horde_leave", [""]], ["horde_rest", [""]], ["horde_lone", [""]],
-	["horde_over", ["cleared", "down", "time"]],
+	["horde_over", ["cleared", "down", "time"]], ["horde_hold", ["go", "stop"]],
 ]
 var failed: int = 0
 var bank: AudioBank
@@ -43,11 +43,13 @@ func _run() -> void:
 	_new_sounds()
 	_mapping()
 	_targets()
+	_holds()
 	_off()
 	if horde:
 		_real()
 		_passive()
 		_target_real()
+		_hold_real()
 	else:
 		print("skip  the real horde match needs the horde; the rows above stand on their own")
 	print("HORDE SOUND: %d check(s) failed" % failed)
@@ -231,6 +233,47 @@ func _off() -> void:
 	SimCore.dispose(S)
 
 
+# ---- hold to go (Encounter's w12-hold-to-go; target.hold): the take is a change of target (the knock above), the flight's start and stop are horde_hold cues
+
+## The causes a flight can stop for, from the record (docs/director/runs/b16fc0a3e/w12-hold-to-go/park/README.md) and the starts' two sources.
+const HOLD_STOPS: Array = ["letgo", "dodge", "guard", "arrived", "hit", "fell", "target", "blow", "press", "notfree", "taken", "down", "left", "onyou", "nobody"]
+const HOLD_GOS: Array = ["target", "take"]
+
+
+func _holds() -> void:
+	print("--- hold to go")
+	var cfg: Dictionary = bank.horde
+	var S := _match()
+	var ac := AudioCues.new(bank)
+	ac.reset(41)
+	var loud: PackedStringArray = PackedStringArray()
+	for cause in HOLD_STOPS:
+		if not _heard(ac, S, _event(S, 0, "horde_hold", "stop", cause)).is_empty():
+			loud.append(cause)
+	ok(loud.is_empty(), "no flight's stop makes a sound of its own (%d causes): each already has the sound of what ended it %s" % [HOLD_STOPS.size(), ", ".join(loud)])
+	var gos: Array = []
+	for cause in HOLD_GOS:
+		ac.reset(41)
+		var g: Array = _heard(ac, S, _event(S, 0, "horde_hold", "go", cause))
+		gos.append(g)
+	var shape: bool = true
+	for g in gos:
+		shape = shape and g.size() == 1 and g[0].sound == "rush.whoosh" and g[0].cls == "horde.hold" and g[0].caption == "" and absf(g[0].x - S.fighters[0].x) < 0.01
+	ok(shape, "a flight's start (kept target or taken) is one low whoosh at the flier, with no caption")
+	var lt: Dictionary = _loud("impact.light")
+	var w: Dictionary = _loud("rush.whoosh")
+	var layer: Dictionary = cfg.cues.horde_hold.go.layers[0]
+	var under: float = lt.peak - (w.peak + float(layer.gain_db))
+	print("     the start's whoosh: peak %.1f dB under a landed light blow, %.0f ms long" % [under, w.secs * 1000.0])
+	ok(under >= 6.0 and int(cfg.cues.horde_hold.go.priority) < 52 and int(cfg.cues.horde_hold.go.priority) < int(cfg.cues.horde_target["point/had"].priority), "it is well under a landed blow (%.1f dB) and ranks below the knock and the hits" % under)
+	ac.reset(41)
+	var both: Array = []
+	both.append_array(_heard(ac, S, _event(S, 0, "horde_target", "hold", String(S.fighters[1].keys) + "|0|0")))
+	both.append_array(_heard(ac, S, _event(S, 0, "horde_hold", "go", "take")))
+	ok(both.size() == 2 and both[0].sound == "horde.target" and both[1].sound == "rush.whoosh", "a take is the knock, then the whoosh on the same tick; a start at the kept target is the whoosh alone")
+	SimCore.dispose(S)
+
+
 # ---- the kept target's change cue (Encounter's w11-kept-target; the stand-in's target-feel-spec.md): its sound is a back-up to the body's own turn
 
 const TARGET_IDS: Array = ["horde.target", "horde.letgo"]
@@ -286,6 +329,7 @@ func _targets() -> void:
 		["press", K + "|0|0", 0, "a press took a target from nobody: nothing of its own"], ["press", K + "|1|0", 1, "a press took the enemy on you (the target far): the knock"],
 		["fall", "|1|1", 0, "your own blow felled it, nobody left: the knock-out carries it"], ["fall", K + "|1|1", 0, "your own blow felled it, the next one taken: the knock-out carries it"],
 		["fall", K + "|1|0", 1, "someone else felled it: the knock"], ["fall", "|1|0", 1, "it left, nobody near: the knock"],
+		["hold", K + "|0|0", 1, "a held press took whom it turned you to face (hold to go): the knock"],
 		["leash", "|1|0", 2, "flown past the leash: a soft let-go"], ["escape", "|1|0", 0, "the escape has its own sound"],
 	]
 	for r in rows:
@@ -519,6 +563,14 @@ func _padT(t: int) -> SimIntent:
 	return i
 
 
+## _padT with the face buttons held: a light press held for 25 ticks in each 70, a heavy held for 25 in each 211 (hold to go reads a held press).
+func _padH(t: int) -> SimIntent:
+	var i: SimIntent = _padT(t)
+	i.lightHeld = i.light or (t % 70) < 25
+	i.heavyHeld = i.heavy or (t % 211) < 25
+	return i
+
+
 func _target_real() -> void:
 	print("--- a real horde match, the kept target")
 	var tcfg = DirInterrupt.data().get("target")
@@ -526,17 +578,25 @@ func _target_real() -> void:
 		print("skip  this build has no kept target; the rows above stand on their own")
 		return
 	var was: bool = bool(tcfg.get("enabled", false))
+	var hold_was: bool = bool(tcfg.get("hold", {}).get("enabled", false))
 	var result: Dictionary = {}
-	for on in [false, true]:
-		tcfg["enabled"] = on
+	for mode in ["off", "target", "hold"]:
+		if mode == "hold" and not tcfg.has("hold"):
+			continue
+		tcfg["enabled"] = mode != "off"
+		if tcfg.has("hold"):
+			tcfg.hold["enabled"] = mode == "hold"
 		var seen: Dictionary = {}
 		var unknown: PackedStringArray = PackedStringArray()
 		var timeline: Array = []
 		var heard_n: int = 0
+		var whoosh: int = 0
 		var same: bool = true
 		var worst: int = 0
+		var wworst: int = 0
 		for sd in [41, 42]:
 			var knocks: Dictionary = {}
+			var whooshes: Array = []
 			var two: bool = sd == 42
 			var S := _match({"horde": true, "assists": [[], []]}, true)
 			var Q: SimState = _match({"horde": true, "assists": [[], []]}, true) if sd == 41 else null
@@ -546,17 +606,20 @@ func _target_real() -> void:
 			var ac := AudioCues.new(bank)
 			ac.reset(sd)
 			for t in range(4200):
-				var ins: Array = [_padT(t), _padT(t + 13) if S.fighters[1].ai == null else null, null, null, null]
+				var ins: Array = [_padH(t), _padH(t + 13) if S.fighters[1].ai == null else null, null, null, null]
 				SimCore.step(S, ins)
 				if Q != null:
 					SimCore.step(Q, ins)
 				for e in S.out.fx:
-					if String(e.type) == "cue" and (String(e.kind) == "horde_target" or (String(e.kind) == "horde_blow" and String(e.source) == "kept")):
+					if String(e.type) == "cue" and (String(e.kind) == "horde_target" or String(e.kind) == "horde_hold" or (String(e.kind) == "horde_blow" and String(e.source) == "kept")):
 						var key: String = "%s/%s" % [e.kind, e.text]
 						seen[key] = int(seen.get(key, 0)) + 1
 						if ac.horde.rule_for(String(e.kind), String(e.text), String(e.source)).is_empty():
 							unknown.append(key + " " + String(e.source))
 				for c in ac.consume(S, S.out.fx):
+					if String(c.cls) == "horde.hold":
+						whoosh += 1
+						whooshes.append(S.tick)
 					if String(c.group).begins_with("horde.target."):
 						heard_n += 1
 						if not knocks.has(c.group):
@@ -580,15 +643,23 @@ func _target_real() -> void:
 						if int(h[j]) - int(h[i]) < 60:
 							n += 1
 					worst = maxi(worst, n)
+			for i in range(whooshes.size()):
+				var n2: int = 0
+				for j in range(i, whooshes.size()):
+					if int(whooshes[j]) - int(whooshes[i]) < 60:
+						n2 += 1
+				wworst = maxi(wworst, n2)
 			if Q != null:
 				if SimHash.stateHash(S).gameplay != SimHash.stateHash(Q).gameplay:
 					same = false
 				SimCore.dispose(Q)
 			SimCore.dispose(S)
-		result[on] = {"seen": seen, "unknown": unknown, "heard": heard_n, "worst": worst, "same": same, "timeline": timeline}
+		result[mode] = {"seen": seen, "unknown": unknown, "heard": heard_n, "worst": worst, "same": same, "timeline": timeline, "whoosh": whoosh, "wworst": wworst}
 	tcfg["enabled"] = was
-	var off: Dictionary = result[false]
-	var on: Dictionary = result[true]
+	if tcfg.has("hold"):
+		tcfg.hold["enabled"] = hold_was
+	var off: Dictionary = result["off"]
+	var on: Dictionary = result["target"]
 	var keys: Array = on.seen.keys()
 	keys.sort()
 	print("     the change cues with it on: %s; %d knocks heard (the most in any second %d)" % [", ".join(keys.map(func(k): return "%s x%d" % [k, on.seen[k]])), on.heard, on.worst])
@@ -601,10 +672,264 @@ func _target_real() -> void:
 	ok(any >= 10 and on.heard >= 1, "the switch on: targets changed (%d times) and the knocks were heard (%d)" % [any, on.heard])
 	ok(on.worst <= 2, "no player hears more than 2 change knocks in any second (the most %d)" % on.worst)
 	ok(on.same and off.same, "the sim's state is the same with the sound read or not, the switch off and on")
+	ok(off.whoosh == 0 and on.whoosh == 0 and not on.seen.keys().any(func(k): return String(k).begins_with("horde_hold/") or String(k) == "horde_target/hold"), "hold to go off (with the kept target off or on): no hold cue is sent and no whoosh or hold knock is heard")
+	if result.has("hold"):
+		var hd: Dictionary = result["hold"]
+		var hk: Array = hd.seen.keys()
+		hk.sort()
+		print("     the change and hold cues with hold to go on: %s; %d whooshes heard (the most in any second %d), %d knocks (the most %d)" % [", ".join(hk.map(func(k): return "%s x%d" % [k, hd.seen[k]])), hd.whoosh, hd.wworst, hd.heard, hd.worst])
+		var goes: int = 0
+		var takes: int = 0
+		for k in hd.seen:
+			if String(k) == "horde_hold/go":
+				goes = int(hd.seen[k])
+			if String(k) == "horde_target/hold":
+				takes = int(hd.seen[k])
+		print("     the masher's presses are short (a mash restarts the hold, so it never flies): %d starts, %d takes" % [goes, takes])
+		ok(hd.unknown.is_empty(), "the switch on: every hold and target cue the sim sent is in the data %s" % ", ".join(hd.unknown))
+		ok(hd.whoosh == goes, "a whoosh sounds for each start and never more than one (%d heard for %d starts)" % [hd.whoosh, goes])
+		ok(hd.wworst <= 2, "no player hears more than 2 flight whooshes in any second (the most %d)" % hd.wworst)
+		ok(hd.worst <= 2, "the change knocks stay at 2 a second with the hold on (the most %d)" % hd.worst)
+		ok(hd.same, "the sim's state is the same with the sound read or not, hold to go on")
+	else:
+		print("skip  this build has no hold to go; the rows above stand on their own")
 	if out_dir != "" and not on.timeline.is_empty():
 		var first: int = int(on.timeline[0][0])
 		_wav("horde-target-knocks-in-play", on.timeline.filter(func(p): return int(p[0]) <= first + 600))
 
+
+## The hold in the real sim, staged as Encounter's T16 does (sim/director/tools/horde_check.gd; two pack bodies 22 and 26 bh off, all still): a face
+## press held 16 ticks. With nobody as the target the hold takes the body it turned to face (the knock, and the whoosh on the same tick); with a
+## target kept it flies at once (the whoosh alone); its stop and the arrival make no sound of their own; with the switch off, nothing; a tap, nothing.
+const BHU: float = 75.0
+const STAGE: Dictionary = {"power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "horde": true, "assists": [[], []]}
+
+
+func _stage(bodies: Array) -> SimState:
+	var S := _match(STAGE, true)
+	for _t in range(40):
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+	var R = S.horde
+	R.rest = 0
+	R.wave = maxi(R.wave, 1)
+	R.mix = PackedInt32Array([0, 0, 0])
+	R.up = 99
+	var A = S.fighters[0]
+	var x0: float = A.x
+	var top: float = -INF
+	for j in range(-24, 25):
+		top = maxf(top, WorldTerrain.groundY(S, SimWrap.wrap(x0 + float(j) * 100.0)))
+	var y0: float = top + 12.0 * BHU
+	A.y = y0
+	A.face = 1.0
+	for n in range(3):
+		var k: int = SimHorde.seats + n
+		var f = S.fighters[k]
+		if n < bodies.size():
+			var b: Array = bodies[n]
+			var kind: int = int(b[2])
+			SimHorde.fresh(S, k, String(SimHorde.packCfg(kind).fighter), SimWrap.wrap(x0 + float(b[0]) * BHU), y0 + float(b[1]) * BHU)
+			f.out = false
+			SimHorde.clearBody(f.hd)
+			f.hd.kind = kind
+			f.hd.worth = float(SimHorde.packCfg(kind).worth)
+			S.horde.mark[k] = 0
+		elif not f.out:
+			DirHorde._away(S, k, "check")
+	for i in range(R.lane.size()):
+		R.lane[i] = S.tick + 100000
+	for k in range(S.fighters.size()):
+		var g = S.fighters[k]
+		if g.out:
+			continue
+		g.vx = 0.0
+		g.vy = 0.0
+		g.rush = null
+		g.state = "free"
+		g.stunTicks = 0
+		if k >= SimHorde.seats:
+			g.hd.phase = 5
+			g.hd.t = S.tick + 100000
+			g.hd.at = 0
+		else:
+			g.hd.at = 0
+			g.hd.t = 0
+			g.hd.buf = 0
+			g.ki = 100.0
+			g.hp = g.maxhp
+	S.out.fx.clear()
+	S.out.feed.clear()
+	return S
+
+
+## Hold a face press for `held` ticks (then let go), `ticks` in all; what the sim said and what was heard, tick by tick.
+func _hold_run(S: SimState, ac: AudioCues, held: int, ticks: int) -> Array:
+	var rec: Array = []
+	for t in range(ticks):
+		var i := SimIntent.new()
+		if t < held:
+			i.light = t == 0
+			i.lightHeld = true
+		SimCore.step(S, [i, null, null, null, null])
+		var said: Array = []
+		for e in S.out.fx:
+			if String(e.type) == "cue" and (String(e.kind) == "horde_hold" or String(e.kind) == "horde_target"):
+				said.append("%s/%s/%s" % [e.kind, e.text, e.source])
+		var heard: Array = []
+		for c in ac.consume(S, S.out.fx):
+			if String(c.cls) == "horde.hold" or String(c.group).begins_with("horde.target."):
+				heard.append(String(c.sound))
+		rec.append({"said": said, "heard": heard})
+		S.out.fx.clear()
+		S.out.feed.clear()
+	return rec
+
+
+func _hold_real() -> void:
+	print("--- hold to go in the real sim")
+	var tcfg = DirInterrupt.data().get("target")
+	if tcfg == null or not tcfg.has("hold"):
+		print("skip  this build has no hold to go; the rows above stand on their own")
+		return
+	var was: bool = bool(tcfg.get("enabled", false))
+	var hold_was: bool = bool(tcfg.hold.get("enabled", false))
+	var bodies: Array = [[-22.0, 0.0, 1], [26.0, 0.0, 1]]
+	var rows: Dictionary = {}
+	for c in ["take", "kept", "off", "tap"]:
+		tcfg["enabled"] = true
+		tcfg.hold["enabled"] = c != "off"
+		var S := _stage(bodies)
+		var ac := AudioCues.new(bank)
+		ac.reset(41)
+		var A = S.fighters[0]
+		if c == "kept":
+			S.horde.mark[0] = 2
+			DirHorde._ts(A, DirHorde.T_ON, 1)
+		else:
+			S.horde.mark[0] = 3
+			DirHorde._ts(A, DirHorde.T_ON, 0)
+		rows[c] = _hold_run(S, ac, 4 if c == "tap" else 16, 80)
+		SimCore.dispose(S)
+	tcfg["enabled"] = was
+	tcfg.hold["enabled"] = hold_was
+	var go_t: Dictionary = {}
+	for c in rows:
+		for t in range(rows[c].size()):
+			for w in rows[c][t].said:
+				if String(w).begins_with("horde_hold/go/"):
+					go_t[c] = t
+	var take_ok: bool = go_t.has("take") and rows.take[go_t.take].heard == ["horde.target", "rush.whoosh"] and rows.take[go_t.take].said.size() == 2
+	ok(take_ok, "take: nobody as the target, X held 16 ticks: on the tick the hold takes the body (tick %s) the real cues are %s and the sound is the knock, then the whoosh" % [str(go_t.get("take", -1)), str(rows.take[go_t.take].said if go_t.has("take") else [])])
+	var kept_ok: bool = go_t.has("kept") and rows.kept[go_t.kept].heard == ["rush.whoosh"] and rows.kept[go_t.kept].said == ["horde_hold/go/target"]
+	ok(kept_ok, "kept: a target in hand, X held 16 ticks: the flight starts on tick %s with the whoosh alone, no knock (%s)" % [str(go_t.get("kept", -1)), str(rows.kept[go_t.kept].said if go_t.has("kept") else [])])
+	var extra: int = 0
+	for c in ["take", "kept"]:
+		for t in range(rows[c].size()):
+			if t != go_t.get(c, -1):
+				extra += rows[c][t].heard.size()
+	var stops: int = 0
+	for c in ["take", "kept"]:
+		for r in rows[c]:
+			for w in r.said:
+				if String(w).begins_with("horde_hold/stop/"):
+					stops += 1
+	if out_dir != "":
+		_hold_wav()
+	ok(extra == 0 and stops >= 1, "nothing else of the hold is heard in the 80 ticks (%d stop cue(s) sent, none sounds; the swing's own whiff is not the hold's)" % stops)
+	var nothing: int = 0
+	for c in ["off", "tap"]:
+		for r in rows[c]:
+			nothing += r.heard.size()
+	ok(nothing == 0, "the hold off, or a tap (held 4 ticks): no hold cue and no sound of the hold (%d)" % nothing)
+	# real matches (six seeds, 4,200 ticks) of a player who holds a face press each 200 ticks: how often does the hold sound?
+	tcfg["enabled"] = true
+	tcfg.hold["enabled"] = true
+	var starts: int = 0
+	var takes: int = 0
+	var stop_why: Array = []
+	var heard_w: int = 0
+	var heard_k: int = 0
+	var worst_w: int = 0
+	var gap_min: int = 100000
+	for sd in [41, 42, 43, 44, 45, 46]:
+		var S := _match(STAGE, true)
+		S.game.seed = sd
+		var ac := AudioCues.new(bank)
+		ac.reset(sd)
+		var ws: Array = []
+		var last_go: int = -1000
+		for t in range(4200):
+			var i := SimIntent.new()
+			var c: int = t % 200
+			if c >= 20 and c < 70:
+				i.lightHeld = true
+				i.light = c == 20
+			SimCore.step(S, [i, null, null, null, null])
+			for e in S.out.fx:
+				if String(e.type) == "cue" and String(e.kind) == "horde_hold" and String(e.text) == "go":
+					starts += 1
+					gap_min = mini(gap_min, t - last_go)
+					last_go = t
+				elif String(e.type) == "cue" and String(e.kind) == "horde_hold":
+					if not stop_why.has(String(e.source)):
+						stop_why.append(String(e.source))
+				elif String(e.type) == "cue" and String(e.kind) == "horde_target" and String(e.text) == "hold":
+					takes += 1
+			for q in ac.consume(S, S.out.fx):
+				if String(q.cls) == "horde.hold":
+					heard_w += 1
+					ws.append(t)
+				elif String(q.group).begins_with("horde.target.") and S.tick > 0:
+					heard_k += 1
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if S.horde != null and S.horde.over != 0:
+				break
+		for a in range(ws.size()):
+			var n3: int = 0
+			for b in range(a, ws.size()):
+				if int(ws[b]) - int(ws[a]) < 60:
+					n3 += 1
+			worst_w = maxi(worst_w, n3)
+		SimCore.dispose(S)
+	tcfg["enabled"] = was
+	tcfg.hold["enabled"] = hold_was
+	stop_why.sort()
+	print("     six seeded matches of a player who holds a press every 200 ticks: %d flight starts (%d takes), %d whooshes and %d knocks heard, the most whooshes in any second %d, the closest two starts %d ticks; stop_why sent for: %s" % [starts, takes, heard_w, heard_k, worst_w, gap_min, ", ".join(stop_why)])
+	ok(starts >= 1 and heard_w == starts and worst_w <= 2, "in them every flight start is heard once (%d for %d) and no second holds more than 2 whooshes (%d)" % [heard_w, starts, worst_w])
+
+
+## For Orb's later listen: a landed light blow, then a take (the knock and the whoosh together), a light blow, a start at a kept target (the whoosh alone), and again.
+func _hold_wav() -> void:
+	var cfg: Dictionary = bank.horde
+	var kd: float = float(cfg.cues.horde_target.hold.layers[0].gain_db)
+	var wl: Dictionary = cfg.cues.horde_hold.go.layers[0]
+	var line: Array = [["light"], ["take"], ["light"], ["kept"], ["light"], ["take"], ["kept"], ["light"]]
+	var mix := PackedFloat32Array()
+	mix.resize(int((float(line.size()) * 1.1 + 0.8) * RATE))
+	var t: float = 0.2
+	for row in line:
+		var parts: Array = []
+		if row[0] == "light":
+			parts.append(["impact.light", 0.0, 1.0])
+		else:
+			if row[0] == "take":
+				parts.append(["horde.target", kd, 1.0])
+			parts.append([String(wl.sound), float(wl.gain_db), float(wl.pitch)])
+		for part in parts:
+			var src: PackedFloat32Array = bank.buffer(String(part[0]), 0)
+			var step: float = float(bank.rate_of(String(part[0]))) * float(part[2]) / float(RATE)
+			var g: float = AudioDsp.db_to_lin(float(part[1]) + 5.0)
+			var i: int = int(t * RATE)
+			var q: float = 0.0
+			while i < mix.size() and q < float(src.size() - 1):
+				mix[i] += lerpf(src[int(q)], src[int(q) + 1], q - floorf(q)) * g
+				q += step
+				i += 1
+		t += 1.1
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var err: int = AudioDsp.to_wav(mix, RATE).save_to_wav("%s/hold-take-and-flight-vs-light.wav" % out_dir)
+	print("     wrote hold-take-and-flight-vs-light.wav: light blow, take (knock + whoosh), light, kept start (whoosh), light, take, kept, light; error %d" % err)
 
 ## A player who stands still and takes it: the body wears down, the last legs, down, and the run ends. Every one is heard.
 func _passive() -> void:

@@ -66,8 +66,13 @@
       "press/had": {"layers": [{"sound": "horde.target", "gain_db": -10.0, "pitch": 1.0}], "priority": 56, "cls": "horde.target", "cap": 1, "caption": "[new target]", "limit": true, "far": {"near": 100000.0, "full": 100001.0, "db": 0.0, "pan": 0.6, "skip_on_screen": false}},
       "fall/own": {"silent": "the player's own blow felled it: the knock-out's own sound carries it (about twice a second in a run)"},
       "fall/other": {"layers": [{"sound": "horde.target", "gain_db": -10.0, "pitch": 1.0}], "priority": 56, "cls": "horde.target", "cap": 1, "caption": "[new target]", "limit": true, "uncaused": true, "far": {"near": 100000.0, "full": 100001.0, "db": 0.0, "pan": 0.6, "skip_on_screen": false}},
+      "hold": {"layers": [{"sound": "horde.target", "gain_db": -10.0, "pitch": 1.0}], "priority": 56, "cls": "horde.target", "cap": 1, "caption": "[new target]", "limit": true, "far": {"near": 100000.0, "full": 100001.0, "db": 0.0, "pan": 0.6, "skip_on_screen": false}},
       "leash": {"layers": [{"sound": "horde.letgo", "gain_db": -15.0, "pitch": 1.0}], "priority": 50, "cls": "horde.letgo", "cap": 1, "limit": true},
       "escape": {"silent": "the escape has its own sound"}
+    },
+    "horde_hold": {
+      "go": {"layers": [{"sound": "rush.whoosh", "gain_db": -11.0, "pitch": 0.78}], "priority": 46, "cls": "horde.hold", "cap": 1},
+      "stop": {"silent": "a flight ends on a let-go, a dodge, a guard, a hit, a fall or a blow, each with a sound of its own (or none to add); the arrival hands over to the held button's lunge"}
     },
     "horde_over": {
       "cleared": {"layers": [{"sound": "horde.wave", "gain_db": -6.0, "pitch": 1.25}, {"sound": "horde.up", "gain_db": -8.0, "pitch": 1.2}], "priority": 85, "cls": "horde.over", "cap": 1, "ambient": true},
