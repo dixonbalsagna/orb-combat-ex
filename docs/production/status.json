@@ -628,7 +628,7 @@
       "owner": "rendering-techart",
       "what": "Clipping (Rendering, with Animation): fighters' feet meet the drawn ground, and no fighter sinks into a crater or a building.",
       "status": "reported",
-      "ref": "ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; window 9b: a body's own column keeps its lift (ea1108579), and feet_check --size=big --split passes on that tree (0 of 1628 samples over; docs/rendering/runs/406ce591/w9b-feet-fix). The check now fills tiles on the steady clock (fdc18fbce), so whether a player can still see the earlier sunk stretch on a big planet is Rendering's to say; 8 December, Rendering: the sunk stretch is not gone. A slow machine shows the foot 26 to 29 units off the drawn ground (41 of 105 samples over 8); a machine that keeps up shows 8 to 11 units, in a wet dent the coarse tiles cannot follow (docs/rendering/runs/fdc0ed4d/tile-fill-boot/readings.txt, section 1). Window 10 (6a79e695e) did not carry Rendering's fair rebake; it landed in window 11 (4f1e119bb, main 8c330dffc): ground rebakes part by part in fair order, so a mark near the fight shows in a frame or two (replaces the held feet-first patch). Whether the sunk stretch is gone on a slow machine is Rendering's to read and not yet reported, so the row stays reported. Still open: the wet dent (waits on World's dry-or-flood question) and the wet dent (waits on World's dry-or-flood question)",
+      "ref": "ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; window 9b: a body's own column keeps its lift (ea1108579), and feet_check --size=big --split passes on that tree (0 of 1628 samples over; docs/rendering/runs/406ce591/w9b-feet-fix). The check now fills tiles on the steady clock (fdc18fbce), so whether a player can still see the earlier sunk stretch on a big planet is Rendering's to say; 8 December, Rendering: the sunk stretch is not gone. A slow machine shows the foot 26 to 29 units off the drawn ground (41 of 105 samples over 8); a machine that keeps up shows 8 to 11 units, in a wet dent the coarse tiles cannot follow (docs/rendering/runs/fdc0ed4d/tile-fill-boot/readings.txt, section 1). Window 10 (6a79e695e) did not carry Rendering's fair rebake; it landed in window 11 (4f1e119bb, main 8c330dffc): ground rebakes part by part in fair order, so a mark near the fight shows in a frame or two (replaces the held feet-first patch). Whether the sunk stretch is gone on a slow machine is Rendering's to read and not yet reported, so the row stays reported. The EP gate now runs feet_check on the slow fill at all three sizes, each with its own time limit (54056c176); no result is recorded yet. Still open: the wet dent (waits on World's dry-or-flood question) and the wet dent (waits on World's dry-or-flood question)",
       "source": "Orb, 2026-11-13 night (ideas-log ID-22)",
       "note": "Reported (EP status 5, Sat 14 Nov 05:50)."
     },
@@ -651,6 +651,56 @@
       "ref": "docs/ep/proposals/alpha-from-orbs-chair.md (section 3); docs/ep/proposals/look-profile-spec.md section 9 (items L1 to L8, L14 in the look lane); the stand-in's page is docs/ep/proposals/style-screen-alpha.md (second cut e369c248c, with VFX's read, docs/vfx/style-catalogue-read.md, fc3425ef0), a proposal only",
       "source": "EP ruling, 9 December (the look lane goes into A4); Orb, 27 and 28 November: all unlocked for the alpha",
       "note": "One aura look with trails is on main, off, and Orb has not judged it (L3). Everything else waits on Orb keeping it and on the catalogue (L1). The stand-in's paper is a recommendation, not Orb's word."
+    },
+    {
+      "id": "ADD-A2-01",
+      "milestone": "A2",
+      "owner": "encounter-systems",
+      "what": "Target spec step 5, the hold to go: holding the press 10 ticks flies the body to the target (with no target, the hold takes the enemy you were turned to face).",
+      "status": "briefed",
+      "ref": "EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md",
+      "source": "EP, 9 December ~20:40",
+      "note": "In progress. Placement in A2 is the tracker's choice, for the EP to confirm. Built behind a switch that is off, like steps 1 to 3."
+    },
+    {
+      "id": "ADD-A2-02",
+      "milestone": "A2",
+      "owner": "controls",
+      "what": "Target spec step 4: the four target actions under their own names (the D-pad the first binding), and the tap strength setting.",
+      "status": "briefed",
+      "ref": "EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md",
+      "source": "EP, 9 December ~20:40",
+      "note": "In progress. Placement in A2 is for the EP to confirm."
+    },
+    {
+      "id": "ADD-A2-03",
+      "milestone": "A2",
+      "owner": "ui",
+      "what": "The tap strength row on the settings screen, for Controls' tap strength setting.",
+      "status": "briefed",
+      "ref": "EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md",
+      "source": "EP, 9 December ~20:40",
+      "note": "In progress. Follows Controls' setting (ADD-A2-02)."
+    },
+    {
+      "id": "ADD-A2-04",
+      "milestone": "A2",
+      "owner": "tools",
+      "what": "The remaining 20 locked-mode clips of job 3's second read, and the switch-on build set (the build for Orb's first play with the kept target on).",
+      "status": "briefed",
+      "ref": "EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md",
+      "source": "EP, 9 December ~20:40",
+      "note": "In progress. The 20 clips are the ones 8a36c8644 lists as not read. The stand-in's play page draft is f016a4c0a."
+    },
+    {
+      "id": "ADD-A2-05",
+      "milestone": "A2",
+      "owner": "camera",
+      "what": "The inputs-drawn pair: clips Orb judges draw the button and tap, mash or hold at the bottom (clips show inputs).",
+      "status": "briefed",
+      "ref": "EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md",
+      "source": "EP, 9 December ~20:40",
+      "note": "In progress. The brief's wording is the EP's; no page names it yet."
     }
   ],
   "switchRows": [
@@ -825,7 +875,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 11 landed since, to 8c330dffc) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
+    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 11 landed since, to 8a36c8644) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
     "list": [
       {
         "id": "package",
@@ -851,7 +901,7 @@
             "The tester-safety readings (gates G4, G5, G21)",
             "Tools; Camera, VFX, Rendering; Legal",
             "in progress",
-            "No passing reading; the longest job. Pass line restated (RL-318). The reduced-mode baseline reads 4 pass, 18 fail of 22 clips (e8a6cd2c). One whole match on the Linux program, drawn by software at 1280 by 800, reads 4 / 5.5 / 4.5 in locked Reduce mode, over the limits; it is not a G21 record (db3f3c5b, 3c783a0f); its worst stretch is traced (f35baaa5, 130cc30d). A pattern read is added to G4 and per-pixel counting kept; the smooth-motion set-aside is not adopted (2b52e5a4, 06e6f371). A saved match can now be read in the web build (3c7752c6). Tone, night-floor, near-sink, cap-every and crater-bowl trials adopted nothing (b3fb9f54, 6922dd4b, f6b78443, 9ae87f2f, 1c9ff07f). 2 December: a by-hand job records the exported Linux program's own computer match on a hidden display in locked Reduce mode (a358d76d, b059dfb1; first record f2eff4fb, 0e3db33d). It keeps a record only, no frame or clip; it is not a flash reading and not G21's record. Window 4 is on main (golden 913f3587), so the picture a reading sees has changed. Tools' first cut of a G4 plan reads 14 of 22 clips on 704a169f, with 27 of 28 over-limit stretches driven by the camera (b22dfc09). Not a passing reading. Legal, 3 December (RL-358, d634db1a): a candidate with Reduce flashing locked on is read for G4 in that mode alone, 42 locked-mode clips rather than 84; any other candidate is read in both modes, outright, on the same limits. After s473, all 42 locked-mode clips are read: 15 pass, 27 are over (3c814812); still red. The release check's one-mode record for a locked build is on main (63e088a9). Window 5 (s476) changed the picture and the fights, so the 15 pass / 27 over count describes the picture before it. Who and park: Tools; Camera, VFX, Rendering, Legal; no park. 6 December: a fresh read of the 42 locked-mode clips on d493a7f1 (window 6): 24 pass, 14 fail, 4 over (6e88d660); still red. Tools bisected the collapse step to the window 5 landing, a match change and not a camera fault (df3e87a3, c73c0cc1).",
+            "No passing reading; the longest job. Pass line restated (RL-318). The reduced-mode baseline reads 4 pass, 18 fail of 22 clips (e8a6cd2c). One whole match on the Linux program, drawn by software at 1280 by 800, reads 4 / 5.5 / 4.5 in locked Reduce mode, over the limits; it is not a G21 record (db3f3c5b, 3c783a0f); its worst stretch is traced (f35baaa5, 130cc30d). A pattern read is added to G4 and per-pixel counting kept; the smooth-motion set-aside is not adopted (2b52e5a4, 06e6f371). A saved match can now be read in the web build (3c7752c6). Tone, night-floor, near-sink, cap-every and crater-bowl trials adopted nothing (b3fb9f54, 6922dd4b, f6b78443, 9ae87f2f, 1c9ff07f). 2 December: a by-hand job records the exported Linux program's own computer match on a hidden display in locked Reduce mode (a358d76d, b059dfb1; first record f2eff4fb, 0e3db33d). It keeps a record only, no frame or clip; it is not a flash reading and not G21's record. Window 4 is on main (golden 913f3587), so the picture a reading sees has changed. Tools' first cut of a G4 plan reads 14 of 22 clips on 704a169f, with 27 of 28 over-limit stretches driven by the camera (b22dfc09). Not a passing reading. Legal, 3 December (RL-358, d634db1a): a candidate with Reduce flashing locked on is read for G4 in that mode alone, 42 locked-mode clips rather than 84; any other candidate is read in both modes, outright, on the same limits. After s473, all 42 locked-mode clips are read: 15 pass, 27 are over (3c814812); still red. The release check's one-mode record for a locked build is on main (63e088a9). Window 5 (s476) changed the picture and the fights, so the 15 pass / 27 over count describes the picture before it. Who and park: Tools; Camera, VFX, Rendering, Legal; no park. 6 December: a fresh read of the 42 locked-mode clips on d493a7f1 (window 6): 24 pass, 14 fail, 4 over (6e88d660); still red. Tools bisected the collapse step to the window 5 landing, a match change and not a camera fault (df3e87a3, c73c0cc1). 9 December: Tools' read on 86d0af0cb (b2f45a591) and a second read on 5bbc5529c (8a36c8644): 22 of 42 locked-mode clips read, 8 pass, 13 fail, 1 over; 6 newly pass, none newly fail; the other 20 were not read (stopped for Orb's LAN test), so it is not a sample and G4 cannot be called on it; not like for like, since the golden moved with window 10. Camera's queue read finds no lever that passes (5806fbb96) and its target frame re-read adds no stretch (4ddaafce8). Still red.",
             true
           ],
           [
@@ -1279,6 +1329,11 @@
       "9 Dec, later",
       "Window 11 (to 8c330dffc): Tools' export guard, run-time limit and launcher gaps; web parity and the LAN kit export with their own temp folder; Rendering's fair rebake, three contrast knobs (off) and the calm rebuild; the kept target in Pile-On, target spec steps 1 to 3, all switched off (Encounter, Audio, Controls, Animation, Camera); UI's 'No target' and 'New target' words with Legal RL-383; Camera's job 3 queue read; Game Design's 9 December rulings",
       "c0be911de, f0824e807, 83b52b84c, 0cd1f1f2d, 4f1e119bb, b4b2b314d, 56691cac8, b7cb0d99f, f811c9be6, 398241c99, 6fb7d0891, 96fe98cff, 19e1382b0, 1b6c44744, e4e33fd86, 260db9503, 5806fbb96, 8c330dffc"
+    ],
+    [
+      "9 Dec, evening",
+      "The CI fix (Camera's target frame check now runs in CI), the EP gate's slow-fill feet check at three sizes, Camera's target frame re-read (no extra stretch), UI's target caption check, Tools' second read of the locked-mode clips (22 of 42: 8 pass, 13 fail, 1 over), the stand-in's play page draft",
+      "5bbc5529c, 54056c176, 4ddaafce8, 1471174b9, 8a36c8644, f016a4c0a"
     ]
   ],
   "history": [
