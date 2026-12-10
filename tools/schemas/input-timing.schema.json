@@ -307,6 +307,15 @@
           "properties": {
             "strong": {"type": "number", "minimum": 0.15, "maximum": 0.33},
             "ms": {"type": "integer", "minimum": 20, "maximum": 59},
+            "levels": {
+              "type": "object",
+              "description": "The player's Target tap setting (options keys target_tap and target_tap_p2): Soft and Strong, the same two numbers as above for the other two strengths (Medium is strong and ms above). Never above a light blow's 0.33.",
+              "additionalProperties": false,
+              "properties": {
+                "soft": {"type": "object", "additionalProperties": false, "properties": {"strong": {"type": "number", "minimum": 0.15, "maximum": 0.33}, "ms": {"type": "integer", "minimum": 20, "maximum": 59}}},
+                "strong": {"type": "object", "additionalProperties": false, "properties": {"strong": {"type": "number", "minimum": 0.15, "maximum": 0.33}, "ms": {"type": "integer", "minimum": 20, "maximum": 59}}}
+              }
+            },
             "gapTicks": {"type": "integer", "minimum": 1, "maximum": 600},
             "gapUncausedTicks": {"type": "integer", "minimum": 1, "maximum": 600},
             "windowTicks": {"type": "integer", "minimum": 1, "maximum": 3600},
