@@ -113,3 +113,14 @@ The pictures that matter most are knob A on a lit desert or mountain slope in da
 4. **D, the skyline,** only if A to C leave the pale-ridge stretches over.
 
 If Orb rejects A's flatter daylight hills, a gentler A (the cap at 0.10, or only on rock) reaches fewer stretches. Then the camera has to carry more of G4.
+
+## After the fair rebake landed (Tools' revert read, 2026-12-10)
+
+- **The finding.** Tools reverted the landed commits on 8a36c8644 one at a time (`docs/tools/runs/8a36c864/ground-test/`). The fair rebake (4f1e119bb) moves the transform clip from 3.5 to 4 in locked Reduce mode, and its first stretch runs longer: 256-343, against 256-307. The calm rebuild changes nothing. The clip fails with and without the rebake.
+- **Tools' reading, not yet tested.** Marks near the fight now show within a frame or two. So the ground's brightness change lands inside the counted stretch, where before it often came after the stretch.
+- **The rebake stays.** Feet on the ground matter more (EP).
+- **Open, after Orb's test: does knob A cover it?** That depends on which marks change the ground in 256-343.
+  - In `terrain.gdshaderinc`, A's cap runs before the marks are painted (line 230, against craters from 263, rubble from 316 and scorch from 331). So A caps the plain ground and its depth steps, and nothing painted over them.
+  - A crater's inside and its rim rubble are capped only by C, and C worsened the night windows.
+  - Scorch is already held by the calm char gain. The tile ground's rubble heaps have no knob.
+  - To settle it: one capture of the transform window with A on, then a look at which mark kinds land in that stretch. This runs only once Orb is done.
