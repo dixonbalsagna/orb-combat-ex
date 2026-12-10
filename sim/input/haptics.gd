@@ -216,7 +216,23 @@ const DEFAULTS: Dictionary = {
 		"gapMs": 0,
 		"quiet": true,
 	},
+	# The player's setting "Target tap" (docs/controls/target-tap.md; options keys target_tap and target_tap_p2): Soft and Strong are the same pulse at the other two strengths, Medium is target_tap above. Soft is 0.15 for 22 ms (the least a pad
+	# shows), Strong 0.3 for 30 ms (about a light blow's own strength, the most the data allows). The numbers are `haptics.targetTap.levels.soft` and `.strong` in data (steps).
+	"target_tap_soft": {
+		"pad": [{"at": 0, "weak": 0.0, "strong": 0.15, "ms": 22}],
+		"handheld": [{"at": 0, "ms": 11}],
+		"gapMs": 0,
+		"quiet": true,
+	},
+	"target_tap_strong": {
+		"pad": [{"at": 0, "weak": 0.0, "strong": 0.3, "ms": 30}],
+		"handheld": [{"at": 0, "ms": 19}],
+		"gapMs": 0,
+		"quiet": true,
+	},
 }
+## The player's Target tap setting to the kind that plays it ("off" plays nothing).
+const TAP_KINDS: Dictionary = {"soft": "target_tap_soft", "medium": "target_tap", "strong": "target_tap_strong"}
 const MIN_GAP_MS: int = 80
 const PAD_MIN_MS: int = 20
 const HANDHELD_MIN_MS: int = 10
@@ -463,12 +479,30 @@ static func reset_target_state() -> void:
 	_tap_ticks = [[], []]
 
 
+## Each player's Target tap setting (UI's options target_tap and target_tap_p2: off, soft, medium, strong; medium until told). The host's option change reaches it through SimInputHub.set_tap_level. A setting, not match state:
+## reset_target_state leaves it alone. Presentation only, never read by the sim.
+static var _tap_level: Array = ["medium", "medium"]
+
+
+static func set_tap_level(slot: int, level: String) -> void:
+	var lv: String = level if level == "off" or TAP_KINDS.has(level) else "medium"
+	for s in range(2):
+		if slot < 0 or s == slot:
+			_tap_level[s] = lv
+
+
+static func tap_level(slot: int) -> String:
+	return str(_tap_level[slot]) if slot >= 0 and slot <= 1 else "medium"
+
+
 static func target_tap_requests(e) -> Array:
 	if not SimInputData.haptic_target_on():
 		return []
 	var slot: int = int(e.actor)
 	if slot < 0 or slot > 1:
 		return []
+	if str(_tap_level[slot]) == "off":
+		return []   # the player's setting: nothing is sent, nothing is counted
 	var f: PackedStringArray = String(e.source).split("|")
 	var had: bool = f.size() > 1 and f[1] == "1"
 	var own: bool = f.size() > 2 and f[2] == "1"
@@ -499,7 +533,7 @@ static func target_tap_requests(e) -> Array:
 		return []
 	keep.append(now)
 	_tap_ticks[slot] = keep
-	return [{"slot": slot, "kind": "target_tap", "scale": 1.0}]
+	return [{"slot": slot, "kind": String(TAP_KINDS.get(str(_tap_level[slot]), "target_tap")), "scale": 1.0}]
 
 
 ## The stick's full send on the sender's pad (docs/controls/full-send-haptic.md; switches.hapticLadder, with the right stick): Encounter's cue `stick_full_send` (actor the sender, source the family) is one `full_send`,
@@ -594,10 +628,11 @@ static func steps(kind: String, device: String, scale: float = 1.0) -> Array:
 	var raw = SimInputData.t(["haptics", kind, device], DEFAULTS[kind][device])
 	if not (raw is Array):
 		raw = DEFAULTS[kind][device]
-	if kind == "target_tap" and device == "pad":
-		# the two numbers Orb can try (docs/controls/target-tap.md): strength and length, on the low motor only
+	if TAP_KINDS.values().has(kind) and device == "pad":
+		# the two numbers the player's setting picks (docs/controls/target-tap.md): strength and length, on the low motor only. Medium is haptics.targetTap.strong and .ms; Soft and Strong are .levels.soft and .levels.strong
 		var d0: Dictionary = DEFAULTS[kind][device][0]
-		raw = [{"at": 0, "weak": 0.0, "strong": clampf(SimInputData.tf(["haptics", "targetTap", "strong"], float(d0["strong"])), 0.0, 1.0), "ms": SimInputData.ti(["haptics", "targetTap", "ms"], int(d0["ms"]))}]
+		var base: Array = ["haptics", "targetTap"] if kind == "target_tap" else ["haptics", "targetTap", "levels", "soft" if kind == "target_tap_soft" else "strong"]
+		raw = [{"at": 0, "weak": 0.0, "strong": clampf(SimInputData.tf(base + ["strong"], float(d0["strong"])), 0.0, 1.0), "ms": SimInputData.ti(base + ["ms"], int(d0["ms"]))}]
 	var floor_ms: int = SimInputData.ti(["haptics", "padMinMs"], PAD_MIN_MS) if device == "pad" else SimInputData.ti(["haptics", "handheldMinMs"], HANDHELD_MIN_MS)
 	var f: float = scale_factor(scale)
 	var min_strength: float = clampf(SimInputData.tf(["haptics", "padMinStrength"], PAD_MIN_STRENGTH), 0.0, 1.0)

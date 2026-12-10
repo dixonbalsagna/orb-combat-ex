@@ -3,7 +3,7 @@ extends SceneTree
 ## motor of the pad of the player whose target changed. Rows: its shape (one low pulse, under 60 ms, clearly felt and never stronger than a light blow's strength and weight, the right pad only; two numbers as data); each cause the spec names (the knock for a point or a press
 ## from one enemy to another and a fall someone else made; quiet for a point or a press from nobody, your own fall, a leash, an escape and a dropped kept press); Audio's limits in ticks; a hit always wins (a tap never shuts a blow's or a hit's thump out of the pad, and never takes its clock); the switch off; and a real horde match
 ## with the director's target switch on (it needs Encounter's w11-kept-target and skips, said, without it): every tap is one eligible cue, the quiet causes play nothing, the limits hold, and the sim's hash is the same
-## whether or not the taps are asked for. From the repo root:
+## whether or not the taps are asked for; and the player's Target tap setting (off, light, medium, strong: the kind each asks for, the numbers in data, off sends and counts nothing, the hub's setter). From the repo root:
 ##   godot --headless --path . --script res://sim/input/test/target_tap_test.gd
 ## Exit 0 if every check passes.
 
@@ -27,6 +27,7 @@ func _init() -> void:
 	_causes()
 	_limits()
 	_hit_wins()
+	_levels()
 	_switch_off()
 	_real_match()
 	print("target_tap_test: %d checks, %d failed" % [checks, fails])
@@ -34,6 +35,7 @@ func _init() -> void:
 
 
 func _switches(on: bool) -> void:
+	SimHaptics.set_tap_level(-1, "medium")
 	SimInputData.clear_overrides()
 	var sw: Dictionary = SimInputData.timing.get("switches", {})
 	sw["hapticTarget"] = on
@@ -258,6 +260,79 @@ func _hit_wins() -> void:
 	SimHaptics.reset_quiet_clock()
 
 
+## The player's setting (options target_tap, target_tap_p2; SimInputHub.set_tap_level): off, soft, medium (the default), strong.
+func _levels() -> void:
+	SimHaptics.set_tap_level(-1, "medium")
+	SimHaptics.reset_target_state()
+	var d: Array = SimHaptics.event_requests(_cue(0, "point", 1, 0, 100))
+	ok(d.size() == 1 and d[0]["kind"] == "target_tap" and SimHaptics.tap_level(0) == "medium" and SimHaptics.tap_level(1) == "medium", "level: Medium is the default and plays target_tap")
+	var want: Dictionary = {"soft": "target_tap_soft", "medium": "target_tap", "strong": "target_tap_strong"}
+	var tick: int = 1000
+	for lv in ["soft", "medium", "strong"]:
+		for slot in [0, 1]:
+			SimHaptics.set_tap_level(-1, "medium")
+			SimHaptics.set_tap_level(slot, lv)
+			SimHaptics.reset_target_state()
+			tick += 1000
+			var g: Array = SimHaptics.event_requests(_cue(slot, "point", 1, 0, tick))
+			var other: Array = SimHaptics.event_requests(_cue(1 - slot, "point", 1, 0, tick))
+			ok(g.size() == 1 and g[0]["kind"] == want[lv] and int(g[0]["slot"]) == slot, "level: %s on seat %d plays %s" % [lv, slot, want[lv]])
+			ok(other.size() == 1 and other[0]["kind"] == "target_tap", "level: and the other seat, still Medium, plays target_tap (a per-player setting)")
+	# Off: nothing is sent and nothing is counted (the same change a moment later plays when it is back on).
+	SimHaptics.set_tap_level(-1, "medium")
+	SimHaptics.set_tap_level(0, "off")
+	SimHaptics.reset_target_state()
+	ok(SimHaptics.event_requests(_cue(0, "point", 1, 0, 50000)).is_empty() and SimHaptics.event_requests(_cue(0, "fall", 1, 0, 50040)).is_empty(), "level: Off sends nothing for any cause")
+	ok(SimHaptics.event_requests(_cue(1, "point", 1, 0, 50000)).size() == 1, "level: Off on seat 0 does not silence seat 1")
+	SimHaptics.set_tap_level(0, "medium")
+	ok(SimHaptics.event_requests(_cue(0, "point", 1, 0, 50041)).size() == 1, "level: Off counted nothing: back on, the next change plays at once")
+	# The setting is not match state.
+	SimHaptics.set_tap_level(1, "strong")
+	SimHaptics.reset_target_state()
+	ok(SimHaptics.tap_level(1) == "strong", "level: a new match (reset_target_state) keeps the player's setting")
+	SimHaptics.set_tap_level(1, "loud")
+	ok(SimHaptics.tap_level(1) == "medium", "level: a word it does not know is Medium")
+	# The hub's setter is the one the host calls.
+	var hub := SimInputHub.new()
+	hub.set_tap_level("soft", 1)
+	ok(hub.tap_level_of(1) == "soft" and hub.tap_level_of(0) == "medium", "level: the hub's set_tap_level sets that seat's setting (the host's option change): %s %s" % [hub.tap_level_of(0), hub.tap_level_of(1)])
+	hub.set_tap_level("off")
+	ok(hub.tap_level_of(0) == "off" and hub.tap_level_of(1) == "off", "level: with no seat, both")
+	SimHaptics.set_tap_level(-1, "medium")
+	# The three strengths: one low pulse each, in data, never above a light blow, each stronger than the one before.
+	var light: Array = SimHaptics.steps("blow_land", "pad", float(SimHaptics.BLOW_STRENGTH["light"]))
+	var w_light: float = float(light[0]["strong"]) * float(light[0]["ms"])
+	var prev: float = 0.0
+	for lv in ["soft", "medium", "strong"]:
+		var st: Array = SimHaptics.steps(want[lv], "pad")
+		ok(st.size() == 1 and float(st[0]["weak"]) == 0.0 and float(st[0]["strong"]) > 0.0 and int(st[0]["ms"]) < 60, "level: %s is one low-motor pulse under 60 ms: %s" % [lv, str(st)])
+		ok(float(st[0]["strong"]) <= float(light[0]["strong"]) and float(st[0]["strong"]) * float(st[0]["ms"]) <= w_light, "level: %s is not stronger or heavier than a light blow" % lv)
+		ok(float(st[0]["strong"]) * float(st[0]["ms"]) > prev, "level: %s is felt more than the one before it (weight %.2f)" % [lv, float(st[0]["strong"]) * float(st[0]["ms"])])
+		prev = float(st[0]["strong"]) * float(st[0]["ms"])
+	var ls: Array = SimHaptics.steps("target_tap_soft", "pad")
+	var ms_: Array = SimHaptics.steps("target_tap", "pad")
+	var ss: Array = SimHaptics.steps("target_tap_strong", "pad")
+	ok(is_equal_approx(float(ls[0]["strong"]), 0.15) and int(ls[0]["ms"]) == 22 and is_equal_approx(float(ms_[0]["strong"]), 0.2) and int(ms_[0]["ms"]) == 30 and is_equal_approx(float(ss[0]["strong"]), 0.3) and int(ss[0]["ms"]) == 30, "level: Soft 0.15 for 22 ms, Medium 0.2 for 30 ms (as landed), Strong 0.3 for 30 ms")
+	# The numbers are data.
+	SimInputData.timing["haptics"]["targetTap"]["levels"]["strong"]["strong"] = 0.25
+	SimInputData.timing["haptics"]["targetTap"]["levels"]["soft"]["ms"] = 40
+	SimInputData.invalidate()
+	ok(is_equal_approx(float(SimHaptics.steps("target_tap_strong", "pad")[0]["strong"]), 0.25) and int(SimHaptics.steps("target_tap_soft", "pad")[0]["ms"]) == 40 and is_equal_approx(float(SimHaptics.steps("target_tap", "pad")[0]["strong"]), 0.2), "level: Soft and Strong are data (levels.strong.strong, levels.soft.ms) and move Medium not at all")
+	SimInputData.timing["haptics"]["targetTap"]["levels"]["strong"]["strong"] = 0.3
+	SimInputData.timing["haptics"]["targetTap"]["levels"]["soft"]["ms"] = 22
+	SimInputData.invalidate()
+	# A hit wins over every strength, and each plays on its own pad and not on a keyboard.
+	var pad: Dictionary = {"kind": "pad", "id": 4}
+	for lv in ["soft", "medium", "strong"]:
+		SimHaptics.reset_quiet_clock()
+		var tp: Dictionary = SimHaptics.plan(want[lv], pad, true, -1000000, 1000)
+		ok(not tp.is_empty() and tp["via"] == "pad" and not SimHaptics.plan("blow_land", pad, true, 1000, 1033, 0.3).is_empty(), "level: %s plays, and a blow 33 ms after it still plays" % lv)
+		ok(not SimHaptics.plan("blow_land", pad, true, 1000, 1000, 0.3).is_empty() and not SimHaptics.plan("hit_taken", pad, true, 1000, 1000, 0.3).is_empty(), "level: %s: a hit on the same millisecond as the tap (the same tick) plays, the blow and the one hit" % lv)
+		ok(SimHaptics.plan(want[lv], {"kind": "kb", "id": -1}, true, -1000000, 1000).is_empty() and SimHaptics.plan(want[lv], pad, false, -1000000, 1000).is_empty(), "level: %s is nothing on a keyboard or with the haptics option off" % lv)
+	SimHaptics.reset_quiet_clock()
+	SimHaptics.set_tap_level(-1, "medium")
+
+
 func _switch_off() -> void:
 	_switches(false)
 	var any: int = 0
@@ -350,7 +425,7 @@ func _run(seed: int, two: bool, ticks: int, director_on: bool, ask: bool) -> Dic
 			var got: Array = []
 			for e in S.out.fx:
 				for q in SimHaptics.event_requests(e):
-					if String(q["kind"]) != "target_tap":
+					if not String(q["kind"]).begins_with("target_tap"):
 						continue   # (the blows, closes and landings of the same tick are the impact rumble's, not this tap's)
 					got.append(q)
 					r.played += 1
@@ -362,7 +437,7 @@ func _run(seed: int, two: bool, ticks: int, director_on: bool, ask: bool) -> Dic
 					var f2: PackedStringArray = String(e.source).split("|")
 					if int(e.actor) == int(q["slot"]) and ((String(e.text) in ["point", "press"] and f2[1] == "1") or (String(e.text) == "fall" and f2[2] == "0")):
 						found = true
-				if not found or String(q["kind"]) != "target_tap":
+				if not found or not String(q["kind"]).begins_with("target_tap"):
 					r.bad += 1
 			if got.size() > 0 and mine.is_empty():
 				r.stray += 1
@@ -403,6 +478,11 @@ func _real_match() -> void:
 		ok(a.worst <= 2 and a.gap, "real: seed %d: no more than 2 taps in 60 ticks (%d), none closer than 15" % [c[0], a.worst])
 		var b: Dictionary = _run(c[0], c[1], 3000, true, false)
 		ok(a.hash == b.hash and a.hash != "", "real: seed %d: the sim's hash is the same whether or not the taps are asked for" % c[0])
+		for lv in ["soft", "strong", "off"]:
+			SimHaptics.set_tap_level(-1, lv)
+			var h: Dictionary = _run(c[0], c[1], 3000, true, true)
+			ok(h.hash == a.hash and (lv != "off" or h.played == 0), "real: seed %d: the sim's hash is the same at %s (a setting is never in the match; off plays %d taps)" % [c[0], lv, h.played])
+		SimHaptics.set_tap_level(-1, "medium")
 		var off: Dictionary = _run(c[0], c[1], 3000, false, true)
 		ok(off.cues == 0 and off.played == 0, "real: seed %d: the director's switch off sends no target cue and nothing taps (%d cues, %d taps)" % [c[0], off.cues, off.played])
 	ok(cues > 0 and played > 0, "real: the runs said %d changes and tapped %d times" % [cues, played])

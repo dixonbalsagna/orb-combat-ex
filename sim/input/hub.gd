@@ -812,6 +812,16 @@ func set_mode_style(style: String, slot: int = -1) -> void:
 			mode_styles[s] = style
 
 
+## The player's "Target tap" (UI's options target_tap and target_tap_p2, the host applies them as it does the other per-player ones): "off", "soft", "medium" or "strong"; anything else is medium.
+## Presentation only: the rumble's own state (SimHaptics.set_tap_level), nothing the sim reads and nothing in the hash.
+func set_tap_level(level: String, slot: int = -1) -> void:
+	SimHaptics.set_tap_level(slot, level)
+
+
+func tap_level_of(slot: int) -> String:
+	return SimHaptics.tap_level(slot)
+
+
 ## Change a pad layout in the middle of a match. With no slot (-1) it is the default and every slot follows it; with a slot
 ## it is that player's own. The cached pad layouts of the slots affected are dropped (their holds let go) and each pad
 ## takes the new preset on its next input. Slot claims are kept.

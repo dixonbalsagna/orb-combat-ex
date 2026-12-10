@@ -116,6 +116,10 @@
     "targetTap": {
       "strong": 0.2,
       "ms": 30,
+      "levels": {
+        "soft": {"strong": 0.15, "ms": 22},
+        "strong": {"strong": 0.3, "ms": 30}
+      },
       "gapTicks": 30,
       "gapUncausedTicks": 15,
       "windowTicks": 60,
