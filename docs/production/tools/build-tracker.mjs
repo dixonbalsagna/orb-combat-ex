@@ -148,7 +148,7 @@ function milestoneSection(m) {
 function addedSection(ms) {
   const a = (status.added || []).filter(x => x.milestone === ms);
   if (!a.length) return '';
-  return `\n\n**Added since the path, outside the register** (${a.length} items; they have no register row, so they are listed apart and not counted in the ${rows[ms].length} rows above). They belong to window GW1c; each shows its own state.\n\n` +
+  return `\n\n**Added since the path, outside the register** (${a.length} items; they have no register row, so they are listed apart and not counted in the ${rows[ms].length} rows above). ${ms === 'A1' ? 'They belong to window GW1c; each' : ms === 'A2' ? 'They are A2 briefs from 9 December; each' : 'Each'} shows its own state.\n\n` +
     table(['Item', 'Owner', 'What', 'Status', 'Evidence', 'Where it came from'], a.map(x => [x.id, x.owner, x.what, x.status, x.ref, x.source]));
 }
 

@@ -1,6 +1,6 @@
 {
   "_about": "The one file the tracker's status comes from. The Executive Producer's status messages change this file (Production Operations edits it), then `node docs/production/tools/build-tracker.mjs` rebuilds milestones.md and milestone-rows.md. Allowed row statuses: not started, briefed, reported, landed. A landed row needs a commit id in ref; a reported row needs a report or record in ref.",
-  "asOf": "2026-12-09",
+  "asOf": "2026-12-10",
   "audit": "docs/ep/alpha/audit-2026-11-13",
   "current": "A2",
   "defaultStatus": {
@@ -657,10 +657,10 @@
       "milestone": "A2",
       "owner": "encounter-systems",
       "what": "Target spec step 5, the hold to go: holding the press 10 ticks flies the body to the target (with no target, the hold takes the enemy you were turned to face).",
-      "status": "briefed",
-      "ref": "EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md",
+      "status": "landed",
+      "ref": "020c684d0",
       "source": "EP, 9 December ~20:40",
-      "note": "In progress. Placement in A2 is the tracker's choice, for the EP to confirm. Built behind a switch that is off, like steps 1 to 3."
+      "note": "Landed switched off (EP, 10 December): a held press flies to your own target, one flight and one blow, and a hit ends it. With it: Game Design's rulings (2b03de3a5, 8763da056), two rows (ff533d29c) and the hold cue (d085f899a). Open: the hold-to-go look gate, after Orb's co-op test."
     },
     {
       "id": "ADD-A2-02",
@@ -668,39 +668,39 @@
       "owner": "controls",
       "what": "Target spec step 4: the four target actions under their own names (the D-pad the first binding), and the tap strength setting.",
       "status": "briefed",
-      "ref": "EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md",
+      "ref": "93ec8dcec (part: the tap strength setting)",
       "source": "EP, 9 December ~20:40",
-      "note": "In progress. Placement in A2 is for the EP to confirm."
+      "note": "Part landed: the tap strength setting (93ec8dcec), the host passing each player's setting to the pad (0bc4a1735) and its schema levels (dbe92e267). Not landed: the four target actions on the D-pad (Controls job B), which waits on Orb's co-op test."
     },
     {
       "id": "ADD-A2-03",
       "milestone": "A2",
       "owner": "ui",
       "what": "The tap strength row on the settings screen, for Controls' tap strength setting.",
-      "status": "briefed",
-      "ref": "EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md",
+      "status": "landed",
+      "ref": "0c86bc557",
       "source": "EP, 9 December ~20:40",
-      "note": "In progress. Follows Controls' setting (ADD-A2-02)."
+      "note": "Landed (EP, 10 December): a Target tap row per player (Off, Soft, Medium, Strong), hidden until the kept target's tap is on (Legal RL-384, 201722c04). The help line followed (f4fa342e4, RL-385, 9843f0691)."
     },
     {
       "id": "ADD-A2-04",
       "milestone": "A2",
       "owner": "tools",
       "what": "The remaining 20 locked-mode clips of job 3's second read, and the switch-on build set (the build for Orb's first play with the kept target on).",
-      "status": "briefed",
-      "ref": "EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md",
+      "status": "landed",
+      "ref": "175bbf1f2",
       "source": "EP, 9 December ~20:40",
-      "note": "In progress. The 20 clips are the ones 8a36c8644 lists as not read. The stand-in's play page draft is f016a4c0a."
+      "note": "Landed (EP, 10 December): all 42 locked-mode clips read on 8a36c8644 (19 pass, 20 fail, 3 over; G4 still red). The switch-on set: one trial switch for the kept target with its tap and frame (b16fc0a3e), the tap rows with it (332fa3d25), and Netcode's trial setup taking kept_target as Pile-On only (034b781b2). Netcode's Pile-On trial row is still open."
     },
     {
       "id": "ADD-A2-05",
       "milestone": "A2",
       "owner": "camera",
       "what": "The inputs-drawn pair: clips Orb judges draw the button and tap, mash or hold at the bottom (clips show inputs).",
-      "status": "briefed",
-      "ref": "EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md",
+      "status": "landed",
+      "ref": "5380dc4e1",
       "source": "EP, 9 December ~20:40",
-      "note": "In progress. The brief's wording is the EP's; no page names it yet."
+      "note": "Landed (EP, 10 December): the look pair found a high target pushing the player off the bottom (fc6748b88); the fix puts the player first (5380dc4e1) and the frame is on in the trial build."
     }
   ],
   "switchRows": [
@@ -875,7 +875,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 11 landed since, to 8a36c8644) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
+    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 11 landed since, to f4fa342e4) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
     "list": [
       {
         "id": "package",
@@ -901,7 +901,7 @@
             "The tester-safety readings (gates G4, G5, G21)",
             "Tools; Camera, VFX, Rendering; Legal",
             "in progress",
-            "No passing reading; the longest job. Pass line restated (RL-318). The reduced-mode baseline reads 4 pass, 18 fail of 22 clips (e8a6cd2c). One whole match on the Linux program, drawn by software at 1280 by 800, reads 4 / 5.5 / 4.5 in locked Reduce mode, over the limits; it is not a G21 record (db3f3c5b, 3c783a0f); its worst stretch is traced (f35baaa5, 130cc30d). A pattern read is added to G4 and per-pixel counting kept; the smooth-motion set-aside is not adopted (2b52e5a4, 06e6f371). A saved match can now be read in the web build (3c7752c6). Tone, night-floor, near-sink, cap-every and crater-bowl trials adopted nothing (b3fb9f54, 6922dd4b, f6b78443, 9ae87f2f, 1c9ff07f). 2 December: a by-hand job records the exported Linux program's own computer match on a hidden display in locked Reduce mode (a358d76d, b059dfb1; first record f2eff4fb, 0e3db33d). It keeps a record only, no frame or clip; it is not a flash reading and not G21's record. Window 4 is on main (golden 913f3587), so the picture a reading sees has changed. Tools' first cut of a G4 plan reads 14 of 22 clips on 704a169f, with 27 of 28 over-limit stretches driven by the camera (b22dfc09). Not a passing reading. Legal, 3 December (RL-358, d634db1a): a candidate with Reduce flashing locked on is read for G4 in that mode alone, 42 locked-mode clips rather than 84; any other candidate is read in both modes, outright, on the same limits. After s473, all 42 locked-mode clips are read: 15 pass, 27 are over (3c814812); still red. The release check's one-mode record for a locked build is on main (63e088a9). Window 5 (s476) changed the picture and the fights, so the 15 pass / 27 over count describes the picture before it. Who and park: Tools; Camera, VFX, Rendering, Legal; no park. 6 December: a fresh read of the 42 locked-mode clips on d493a7f1 (window 6): 24 pass, 14 fail, 4 over (6e88d660); still red. Tools bisected the collapse step to the window 5 landing, a match change and not a camera fault (df3e87a3, c73c0cc1). 9 December: Tools' read on 86d0af0cb (b2f45a591) and a second read on 5bbc5529c (8a36c8644): 22 of 42 locked-mode clips read, 8 pass, 13 fail, 1 over; 6 newly pass, none newly fail; the other 20 were not read (stopped for Orb's LAN test), so it is not a sample and G4 cannot be called on it; not like for like, since the golden moved with window 10. Camera's queue read finds no lever that passes (5806fbb96) and its target frame re-read adds no stretch (4ddaafce8). Still red.",
+            "No passing reading; the longest job. Pass line restated (RL-318). The reduced-mode baseline reads 4 pass, 18 fail of 22 clips (e8a6cd2c). One whole match on the Linux program, drawn by software at 1280 by 800, reads 4 / 5.5 / 4.5 in locked Reduce mode, over the limits; it is not a G21 record (db3f3c5b, 3c783a0f); its worst stretch is traced (f35baaa5, 130cc30d). A pattern read is added to G4 and per-pixel counting kept; the smooth-motion set-aside is not adopted (2b52e5a4, 06e6f371). A saved match can now be read in the web build (3c7752c6). Tone, night-floor, near-sink, cap-every and crater-bowl trials adopted nothing (b3fb9f54, 6922dd4b, f6b78443, 9ae87f2f, 1c9ff07f). 2 December: a by-hand job records the exported Linux program's own computer match on a hidden display in locked Reduce mode (a358d76d, b059dfb1; first record f2eff4fb, 0e3db33d). It keeps a record only, no frame or clip; it is not a flash reading and not G21's record. Window 4 is on main (golden 913f3587), so the picture a reading sees has changed. Tools' first cut of a G4 plan reads 14 of 22 clips on 704a169f, with 27 of 28 over-limit stretches driven by the camera (b22dfc09). Not a passing reading. Legal, 3 December (RL-358, d634db1a): a candidate with Reduce flashing locked on is read for G4 in that mode alone, 42 locked-mode clips rather than 84; any other candidate is read in both modes, outright, on the same limits. After s473, all 42 locked-mode clips are read: 15 pass, 27 are over (3c814812); still red. The release check's one-mode record for a locked build is on main (63e088a9). Window 5 (s476) changed the picture and the fights, so the 15 pass / 27 over count describes the picture before it. Who and park: Tools; Camera, VFX, Rendering, Legal; no park. 6 December: a fresh read of the 42 locked-mode clips on d493a7f1 (window 6): 24 pass, 14 fail, 4 over (6e88d660); still red. Tools bisected the collapse step to the window 5 landing, a match change and not a camera fault (df3e87a3, c73c0cc1). 9 December: Tools' read on 86d0af0cb (b2f45a591) and a second read on 5bbc5529c (8a36c8644): 22 of 42 locked-mode clips read, 8 pass, 13 fail, 1 over; 6 newly pass, none newly fail; the other 20 were not read (stopped for Orb's LAN test), so it is not a sample and G4 cannot be called on it; not like for like, since the golden moved with window 10. Camera's queue read finds no lever that passes (5806fbb96) and its target frame re-read adds no stretch (4ddaafce8). Still red. 10 December: all 42 locked-mode clips read on 8a36c8644: 19 pass, 20 fail, 3 over (175bbf1f2); window 10's higher start makes 39 of them new fights. The fair rebake, not the calm rebuild, moved the transform clip's reading, 3.5 to 4, failing either way (84c7f256f; Rendering's note bf179f558). Still red. Waiting on Orb's co-op test: Rendering's A-on transform capture and knob A.",
             true
           ],
           [
@@ -1334,6 +1334,11 @@
       "9 Dec, evening",
       "The CI fix (Camera's target frame check now runs in CI), the EP gate's slow-fill feet check at three sizes, Camera's target frame re-read (no extra stretch), UI's target caption check, Tools' second read of the locked-mode clips (22 of 42: 8 pass, 13 fail, 1 over), the stand-in's play page draft",
       "5bbc5529c, 54056c176, 4ddaafce8, 1471174b9, 8a36c8644, f016a4c0a"
+    ],
+    [
+      "9 Dec night to 10 Dec",
+      "Tonight's five briefs: the Target tap row and strength setting, the kept_target trial switch and setup, hold to go (off) with its rulings, rows and cue, Camera's frame fix (frame on in the trial build); the full 42-clip read (19 pass, 20 fail, 3 over); Rendering's contrast note; the tap help line (Legal RL-385)",
+      "0c86bc557, 93ec8dcec, b16fc0a3e, 034b781b2, 020c684d0, ff533d29c, d085f899a, 5380dc4e1, 175bbf1f2, 84c7f256f, bf179f558, f4fa342e4"
     ]
   ],
   "history": [

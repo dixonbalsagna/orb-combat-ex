@@ -1,6 +1,6 @@
 # Milestone tracker
 
-_Live page. Last built from status.json for **2026-12-09**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
+_Live page. Last built from status.json for **2026-12-10**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
 
 **Nothing on this page decides anything.** The path to Alpha (docs/ep/alpha/audit-2026-11-13/04-path-to-alpha.md) is the audit's recommendation. Orb accepted the first group of the path's decisions on 2026-11-13 (table below); every other milestone, size and week range stays a recommendation until Orb approves it.
 
@@ -29,7 +29,7 @@ _Live page. Last built from status.json for **2026-12-09**. It is rebuilt every 
 
 ## The path to the alpha now: three lanes
 
-As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 11 landed since, to 8a36c8644) and the pages its commits name. "Switched off" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. "Not seen" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).
+As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 11 landed since, to f4fa342e4) and the pages its commits name. "Switched off" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. "Not seen" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).
 
 ### The package lane (A2: a safe package in two friends' hands)
 
@@ -126,6 +126,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | 9 Dec | Window 10 (golden ad8cf006): the lower fighter starts hovering level with the other, the shallow band, an air arrival with no dust and an eased camera; the docs with it: Game Design's 9 December rulings and the friends' build switches, the Style screen proposal and VFX's catalogue read; CI to be read by the EP | f91f9c826, 2a6da6ce8, 48971c18b, 36d89e4d0, 6ade096e1, 9dd364b76, f3ba27031, 6a79e695e |
 | 9 Dec, later | Window 11 (to 8c330dffc): Tools' export guard, run-time limit and launcher gaps; web parity and the LAN kit export with their own temp folder; Rendering's fair rebake, three contrast knobs (off) and the calm rebuild; the kept target in Pile-On, target spec steps 1 to 3, all switched off (Encounter, Audio, Controls, Animation, Camera); UI's 'No target' and 'New target' words with Legal RL-383; Camera's job 3 queue read; Game Design's 9 December rulings | c0be911de, f0824e807, 83b52b84c, 0cd1f1f2d, 4f1e119bb, b4b2b314d, 56691cac8, b7cb0d99f, f811c9be6, 398241c99, 6fb7d0891, 96fe98cff, 19e1382b0, 1b6c44744, e4e33fd86, 260db9503, 5806fbb96, 8c330dffc |
 | 9 Dec, evening | The CI fix (Camera's target frame check now runs in CI), the EP gate's slow-fill feet check at three sizes, Camera's target frame re-read (no extra stretch), UI's target caption check, Tools' second read of the locked-mode clips (22 of 42: 8 pass, 13 fail, 1 over), the stand-in's play page draft | 5bbc5529c, 54056c176, 4ddaafce8, 1471174b9, 8a36c8644, f016a4c0a |
+| 9 Dec night to 10 Dec | Tonight's five briefs: the Target tap row and strength setting, the kept_target trial switch and setup, hold to go (off) with its rulings, rows and cue, Camera's frame fix (frame on in the trial build); the full 42-clip read (19 pass, 20 fail, 3 over); Rendering's contrast note; the tap help line (Legal RL-385) | 0c86bc557, 93ec8dcec, b16fc0a3e, 034b781b2, 020c684d0, ff533d29c, d085f899a, 5380dc4e1, 175bbf1f2, 84c7f256f, bf179f558, f4fa342e4 |
 
 ## What could move the date
 
@@ -462,15 +463,15 @@ _None open that this milestone needs._
 
 _6 more rows of this milestone are listed only on the full table (milestone-rows.md); they carry no question for Orb._
 
-**Added since the path, outside the register** (5 items; they have no register row, so they are listed apart and not counted in the 41 rows above). They belong to window GW1c; each shows its own state.
+**Added since the path, outside the register** (5 items; they have no register row, so they are listed apart and not counted in the 41 rows above). They are A2 briefs from 9 December; each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
-| ADD-A2-01 | encounter-systems | Target spec step 5, the hold to go: holding the press 10 ticks flies the body to the target (with no target, the hold takes the enemy you were turned to face). | briefed | EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md | EP, 9 December ~20:40 |
-| ADD-A2-02 | controls | Target spec step 4: the four target actions under their own names (the D-pad the first binding), and the tap strength setting. | briefed | EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md | EP, 9 December ~20:40 |
-| ADD-A2-03 | ui | The tap strength row on the settings screen, for Controls' tap strength setting. | briefed | EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md | EP, 9 December ~20:40 |
-| ADD-A2-04 | tools | The remaining 20 locked-mode clips of job 3's second read, and the switch-on build set (the build for Orb's first play with the kept target on). | briefed | EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md | EP, 9 December ~20:40 |
-| ADD-A2-05 | camera | The inputs-drawn pair: clips Orb judges draw the button and tap, mash or hold at the bottom (clips show inputs). | briefed | EP brief, 9 December evening (no commit yet); docs/ep/proposals/target-and-partner-spec.md | EP, 9 December ~20:40 |
+| ADD-A2-01 | encounter-systems | Target spec step 5, the hold to go: holding the press 10 ticks flies the body to the target (with no target, the hold takes the enemy you were turned to face). | landed | 020c684d0 | EP, 9 December ~20:40 |
+| ADD-A2-02 | controls | Target spec step 4: the four target actions under their own names (the D-pad the first binding), and the tap strength setting. | briefed | 93ec8dcec (part: the tap strength setting) | EP, 9 December ~20:40 |
+| ADD-A2-03 | ui | The tap strength row on the settings screen, for Controls' tap strength setting. | landed | 0c86bc557 | EP, 9 December ~20:40 |
+| ADD-A2-04 | tools | The remaining 20 locked-mode clips of job 3's second read, and the switch-on build set (the build for Orb's first play with the kept target on). | landed | 175bbf1f2 | EP, 9 December ~20:40 |
+| ADD-A2-05 | camera | The inputs-drawn pair: clips Orb judges draw the button and tap, mash or hold at the bottom (clips show inputs). | landed | 5380dc4e1 | EP, 9 December ~20:40 |
 
 ## A3. The fight's new rules, and LAN inside the game
 
@@ -567,7 +568,7 @@ _6 more rows of this milestone are listed only on the full table (milestone-rows
 - **simulation-engine** (2): A-CODE-05, A-COMBAT-12
 - **world-environment** (2): A-WORLD-02 [briefed], A-WORLD-09
 
-**Added since the path, outside the register** (1 items; they have no register row, so they are listed apart and not counted in the 19 rows above). They belong to window GW1c; each shows its own state.
+**Added since the path, outside the register** (1 items; they have no register row, so they are listed apart and not counted in the 19 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
