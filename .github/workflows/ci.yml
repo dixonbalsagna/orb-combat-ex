@@ -394,7 +394,7 @@ jobs:
   godot-parity-c:
     name: Godot headless checks 1 of 3, c (fork, memos, chase, camera)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; measured about 13 on run 45053322332 (fork 1.0 and 0.9, memo 1.2, chase 0.9, the 13 camera checks 8.8)
+    timeout-minutes: 45   # budget 30 min; measured about 13 on run 45053322332 (fork 1.0 and 0.9, memo 1.2, chase 0.9, the 13 camera checks 8.8); 26.5 on run 48449406980 (8a36c8644: the 20 camera checks 22.0), so it is close to its budget
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

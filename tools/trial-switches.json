@@ -122,6 +122,19 @@
       "path": ["switches", "fastSettle"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "kept_target",
+      "what": "you keep your target (Pile-On): your fighter keeps facing one enemy until you change it, the picture holds that enemy in view, and when your target changes without you choosing it you hear a low knock and feel a small tap in the controller; nothing is drawn on anybody. One switch for the three parts that go together: the director's kept target, the controller tap and the camera's target frame (the tap and the frame do nothing without the kept target, and the frame's gate read is Camera's)",
+      "owner": "Game Design's target spec; Encounter (the kept target), Controls (the tap, docs/controls/target-tap.md), Camera (the target frame, docs/camera/pending/w11-target-frame)",
+      "file": "data/director/interrupts.json",
+      "path": ["target", "enabled"],
+      "from": false,
+      "to": true,
+      "more": [
+        { "file": "data/input/timing.json", "path": ["switches", "hapticTarget"], "from": false, "to": true },
+        { "file": "data/camera/swing.json", "path": ["pieces", "hordeTargetFrame"], "from": false, "to": true }
+      ]
     }
   ]
 }
