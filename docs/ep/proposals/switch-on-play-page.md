@@ -1,6 +1,6 @@
 # Play this: you keep your target (about 20 minutes)
 
-*Draft by Orb's stand-in, 2026-12-09, for the first build that has the kept target switched on. The EP fills in the build's place and date. The last section is for the EP and comes off before Orb reads it.*
+*Draft by Orb's stand-in, 2026-12-09 (second cut, evening, with the EP's five answers), for the first build that has the kept target switched on. The EP fills in the build's place and date. The last section is for the EP and comes off before Orb reads it.*
 
 **Where it is:** (the EP fills this in.)
 
@@ -15,12 +15,12 @@ You need a controller for the tap, and the sound on for the knock. One thing to 
 Play Pile-On for a few waves and try these, in any order. "Press" means Light; the others work the same way.
 
 1. **Stay on one enemy.** Get between two enemies and keep pressing, with the stick let go. Every blow should go to the same one until they're down. Your fighter keeps facing them.
-2. **Pull back mid-brawl.** While you're trading blows with someone, pull the stick away from them and keep pressing. You should stay on them. The left stick can't change your target while you're trading blows. To change mid-brawl, flick the right stick at someone else.
+2. **Pull back mid-brawl.** While you're trading blows with someone, pull the stick away from them and keep pressing. You should stay on them. The left stick can't change your target while you're trading blows. To change mid-brawl, flick the right stick at someone else (the move guide calls that flick a Strike).
 3. **Point, then press.** Step a little way out of the brawl. Push the left stick at another enemy further off and hold it a moment before you press. The picture should move to show them first. Then press: you go at them, they turn to square up to you, and you hear the knock and feel the tap.
 4. **The enemy on you.** Fly a long way from your target and let a different enemy reach you. Press with the stick let go. You should hit the one on you, with a knock and a tap, because your target changed.
 5. **A partner's knock-out** (two players). Both of you go at the same enemy. When your partner knocks them out, you should hear the knock and feel the tap, and your fighter turns to the next enemy. If you'd already pressed again, you shouldn't be flown off at someone far away.
 6. **Nobody left near you.** Knock out everyone close. Your fighter should drop into a ready stance, fists up, facing the way it faced. It turns only when you press: a swing at the air turns it to the nearest enemy.
-7. **The tap at three strengths.** (The EP fills in how you switch.) **A** is very faint, **B** is the one we built for, **C** is about as strong as a light hit. Do numbers 3 and 4 again on each.
+7. **The tap at three strengths.** In Settings there is a row, **Target tap: Off / Light / Medium / Strong**. Light is very faint, Medium is the one we built for, and Strong is about as strong as a light hit. Do numbers 3 and 4 again on each. Off is there for anyone who wants no tap at all.
 
 ## On purpose, not faults
 
@@ -36,7 +36,7 @@ A word or a line each is plenty.
 
 1. **Did a blow ever go to someone you didn't mean?** If yes: what were you pressing, and where was the stick?
 2. **Before you press, can you tell who you'll hit?** Try it with two enemies on the same side of you.
-3. **The tap: which of A, B and C would you keep?** Is it always smaller than a hit?
+3. **The tap: which of Light, Medium and Strong would you keep?** Is it always smaller than a hit?
 4. **The knock: did you notice it?** Did it ever get in the way of a hit's sound?
 5. **The picture: when you point at a far enemy, do you see them before you press?** Did the picture ever move when you didn't want it to, or sit too far out so the fighters looked small?
 6. **Number 6 and the settling after a knock-out: right, or does it feel like the game ate a press?**
@@ -47,11 +47,12 @@ Say what you pressed and what you saw, and roughly when in the run. If the same 
 
 ## For the EP (take this section off before Orb reads it)
 
-- **Switches this page assumes are on:** the kept target (`target.enabled`), the tap (`hapticTarget`), and Camera's target frame (`hordeTargetFrame`). Animation's body turn and Audio's knock follow the kept target. Camera's switch needs its own gate read closed first; if it stays off in this build, drop number 3's "the picture should move" sentence and question 5.
-- **The three strengths.** Controls' three steps are two numbers in a data file, which Orb can't change in a packed build. The page needs three builds, a key or a settings row; the wording in number 7 waits on that.
-- **The knock has one level.** Audio built one knock, about 10 dB under a light hit. If you want it at three levels too, that is a brief for Audio; the page as written asks only whether it is noticed and whether it gets in a hit's way.
-- **Button names.** I wrote "Light" and "flick the right stick". Check them against the build's move guide.
-- **Shots are left out on purpose.** The refused shot's sound is in Audio's co-op set, which is off in the build, so a refused shot would be silent.
+- **Switches this page assumes are on:** the kept target (`target.enabled`), the tap (`hapticTarget`), and Camera's target frame (`hordeTargetFrame`; the EP's answer of 2026-12-09: on in this build, its re-read on 5bbc5529c adds no stretch). Animation's body turn and Audio's knock follow the kept target.
+- **Number 7 is provisional.** It is worded for the settings row the EP is briefing to Controls and UI ("Target tap: Off / Light / Medium / Strong"). The row isn't on main yet. If it lands with other words or another place, number 7 and question 3 change to match; if it doesn't land in time, number 7 and question 3's first half come off and the tap is judged at Medium only.
+- **One word to weigh in that row: "Light".** On this page and in the move guide, Light is also the attack button ("Press means Light"). "Target tap: Light" beside "press Light" can be misread. "Soft / Medium / Strong" would avoid it. It is UI's and Legal's call, not mine.
+- **The knock stays at one level** (the EP's answer). Question 4 asks only whether it is noticed and whether it gets in a hit's way.
+- **Button names, checked against main's move guide** (`ui/data/howto.json`, `ui/data/hints.json`): "Light" is the guide's own word. The right stick's flick is "Strike" in the guide, so number 2 now names it. Nothing else on the page names a button.
+- **Shots are left out on purpose** (the EP's answer: they stay out). The refused shot's sound is in Audio's co-op set, which is off in the build, so a refused shot would be silent.
 - **Camera's short wait.** Cut 2 added a 10-tick wait before a pointed enemy pulls the picture. Number 3 says "hold it a moment" for that reason, and question 5 is how we find out whether the wait costs the look-before-you-press.
 - **The feel page's own question** (settle or swing after a knock-out) is question 6 here, with "settle" built.
 - **Number 5 needs a second player** on the same PC or over the network. Alone, Orb skips it.
