@@ -38,7 +38,7 @@ A word or a line each is plenty.
 2. **Before you press, can you tell who you'll hit?** Try it with two enemies on the same side of you.
 3. **The tap: which of Light, Medium and Strong would you keep?** Is it always smaller than a hit?
 4. **The knock: did you notice it?** Did it ever get in the way of a hit's sound?
-5. **The picture: when you point at a far enemy, do you see them before you press?** Did the picture ever move when you didn't want it to, or sit too far out so the fighters looked small?
+5. **The picture: when you point at a far enemy, do you see them before you press?** Did the picture ever move when you didn't want it to, push your own fighter to the edge, or sit too far out so the fighters looked small?
 6. **Number 6 and the settling after a knock-out: right, or does it feel like the game ate a press?**
 
 ## If something looks wrong
