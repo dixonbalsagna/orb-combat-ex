@@ -44,6 +44,7 @@
     "lake_first_build_check"
   ],
   "leaveOut": {
+    "campaign_map_export": "exporter: writes the per-seed planet summaries in docs/world/campaign-map-data/ for the campaign map prototype (read-only, run by hand), no verdict",
     "globe_audit": "soak: 40 AI matches on gen 3 planets, steps over 1 body height in the store ground (the goal 0 to 6 a match); minutes long, run by hand at below-normal priority",
     "pin": "helper: WorldPin.shipped() sets main's pre-GW1a data in memory for the checks that test the old path, no verdict",
     "check_base": "helper: the script every check extends, so a script error ends the run instead of leaving it idle for ever, no verdict",
