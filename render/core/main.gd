@@ -1893,7 +1893,7 @@ const WINDOWED_SIZE := Vector2i(1280, 720)
 ## UI's options for Controls' two charge settings: slot 0's, and with _p2 slot 1's.
 const CHARGE_OPTIONS: Array = ["latch_charge", "latch_charge_p2", "charges_off", "charges_off_p2"]
 ## UI's options for Controls' right-hand attacks (SimInputHub): each is slot 0's, and with _p2 slot 1's. They are listed in Settings only while timing.json switches.rightStick is on.
-const RIGHT_HAND_OPTIONS := {"hand_layout": "set_hand_layout", "dpad_mirror": "set_mirror", "strike_style": "set_strike_style", "brace_style": "set_brace_style"}
+const RIGHT_HAND_OPTIONS := {"hand_layout": "set_hand_layout", "dpad_mirror": "set_mirror", "strike_style": "set_strike_style", "brace_style": "set_brace_style", "target_tap": "set_tap_level"}
 ## The hold-or-toggle options and the action each is for (Controls' SimInputHub.set_hold_style; docs/controls/hold-toggles.md); each has a _p2.
 const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge", "charge_style": "power", "transform_style": "transform"}
 ## The options a web page's URL may set (parse_args): off unless the URL names them. Those in LOCAL_ONLY_ARGS start
