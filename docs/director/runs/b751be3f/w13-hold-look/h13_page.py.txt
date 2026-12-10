@@ -1,0 +1,26 @@
+# ENCOUNTER SCRATCH (w13-hold-look): the `holdgo` page word in a scratch tree's render/tools/flash_capture.gd (not parked; Rendering's file).
+# holdgo=1: a Pile-On match, seat 0 played by zz_h13stage.gd's intents, seat 1 as Camera's look pairs had it; each tick's stage row and the
+# drawn camera x pushed to window.__h13 for the record. Usage: python h13_page.py <tree>
+import sys
+p = sys.argv[1] + '/render/tools/flash_capture.gd'
+s = open(p, encoding='utf-8', newline='').read()
+assert '\r' not in s
+a = '\tvar ai: Array = AI_SLOTS[sc] if AI_SLOTS.has(sc) else FILM_SCENES[sc]\n'
+assert s.count(a) == 1
+s = s.replace(a, a + '\tif _page_flag("holdgo"):\n\t\tai = [false, true]   # ENCOUNTER SCRATCH (w13-hold-look): seat 0 played by the staged intents\n')
+b = '\tvar su: Dictionary = _film_setup()\n'
+assert s.count(b) == 1
+s = s.replace(b, b + '\tif _page_flag("holdgo"):\n\t\tsu["horde"] = true   # ENCOUNTER SCRATCH (w13-hold-look)\n')
+c = '\t\t"ai":           # the real AI match, forms readied at 300 and 1500, a tier raised at 900\n'
+assert s.count(c) == 1
+s = s.replace(c, c + '\t\t\tif _page_flag("holdgo"):   # ENCOUNTER SCRATCH (w13-hold-look): the staged hold-to-go scene\n'
+              '\t\t\t\tif _h13 == null:\n\t\t\t\t\t_h13 = load("res://zz_h13stage.gd").new()\n'
+              '\t\t\t\tmain.host.film_in = [_h13.intent(S, t), null]\n'
+              '\t\t\t\tif _h13.m >= 0:\n'
+              '\t\t\t\t\tJavaScriptBridge.eval("(window.__h13 = window.__h13 || []).push(%s);" % JSON.stringify(_h13.row(S, t) + [snappedf(main.view_cam_x, 0.1)]), true)\n'
+              '\t\t\t\treturn\n')
+d = '\n\n## The inputs and the staging for tick t of a scenario.\nfunc drive('
+assert s.count(d) == 1
+s = s.replace(d, '\n\nvar _h13 = null   # ENCOUNTER SCRATCH (w13-hold-look)\n' + d)
+open(p, 'w', encoding='utf-8', newline='\n').write(s)
+print('ok')

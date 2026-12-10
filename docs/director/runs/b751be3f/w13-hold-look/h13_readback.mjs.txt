@@ -1,0 +1,9 @@
+// ENCOUNTER SCRATCH (w13-hold-look): the kept_target trial row read back out of each built pack (Tools' readBack), as desktop-local-build does.
+import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+const [REPO, TREE, ...PCKS] = process.argv.slice(2);
+const { readBack, choose, readList } = await import(pathToFileURL(join(REPO, 'tools', 'trial-switches.mjs')).href);
+const list = readList(TREE);
+const chosen = choose(list.rows, 'kept_target');
+for (const p of PCKS) { const b = readBack(readFileSync(p), list.rows, chosen); console.log(p.split(/[\/]/).slice(-2).join('/'), b.ok ? 'OK' : 'PROBLEMS', (b.problems || []).join('; ').slice(0, 300)); }

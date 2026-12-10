@@ -1,0 +1,9 @@
+collapse-reduced: FAIL, primary 2.5 general 0 red, area-15% 3.5, 2 s memory 2.5, 0 dips, 545s, worst of 4 readings (1024x768 at scale 1)
+
+clip                     ticks  general  red  area-15%  2 s mem  margin  dips  verdict  register web/headless max 
+collapse-normal           1500        3    0       3.5      2.5     0/6     0  FAIL: with the area threshold 15% lower it counts 3.5 (over 3)  n/a <-- NOT PASS
+collapse-reduced          1500      2.5    0       3.5      2.5     0/5     0  FAIL: with the area threshold 15% lower it counts 3.5 (over 3)  n/a <-- NOT PASS
+
+pixel run: 2 of 2 clips are not PASS by the combined rule (Legal's RL-119 and RL-120: PASS is 2.5 or below on the primary reading and no sensitivity run over 3; frames kept in N\h13pair\collapse_w13b\clips for them)
+
+[check-clip] done in 1088 s. Frames of the worst second and of every dip are in N\h13pair\collapse_w13b\clips/<clip>/ (kept-ranges.json lists the ticks; frame-NNNNNN.png is tick NNNNNN).

@@ -1,0 +1,45 @@
+diff --git a/R/render/tools/flash_capture.gd b/h13b/render/tools/flash_capture.gd
+index 6f6125a..179273c 100644
+--- a/R/render/tools/flash_capture.gd	
++++ b/h13b/render/tools/flash_capture.gd
+@@ -102,12 +102,16 @@ func begin(sc: String, reduced: bool, seed: int = 0, skip: int = 0, variant: int
+ 	scenario = sc
+ 	VfxBiome.override_biome = ""      # the plume clips force a biome for their own run only (_plume)
+ 	var ai: Array = AI_SLOTS[sc] if AI_SLOTS.has(sc) else FILM_SCENES[sc]
++	if _page_flag("holdgo"):
++		ai = [false, true]   # ENCOUNTER SCRATCH (w13-hold-look): seat 0 played by the staged intents
+ 	var host: SimHost = main.host
+ 	# a pairing other than the roster's first two: the page's `slots` (two fighter ids, tools/flash/capture-web.mjs --slots), as flash_worst.gd's --slots does
+ 	var ai_set: Dictionary = {"p1": ai[0], "p2": ai[1]}
+ 	for i in range(2, slots.size()):
+ 		ai_set["p%d" % (i + 1)] = sc == "ring"   # the ring's bodies past the pair fight; any other scene's stand
+ 	var su: Dictionary = _film_setup()
++	if _page_flag("holdgo"):
++		su["horde"] = true   # ENCOUNTER SCRATCH (w13-hold-look)
+ 	if sc == "beamduel":   # the duel starts from the page's own world words (planet, tiles), the film words on top
+ 		var ws: Dictionary = main._match_setup(seed if seed != 0 else SEED)
+ 		ws.merge(su, true)
+@@ -354,6 +358,9 @@ func _walk(S: SimState, near: float) -> void:
+ 	_stick(1, -signf(dx) if far else 0.0)
+ 
+ 
++var _h13 = null   # ENCOUNTER SCRATCH (w13-hold-look)
++
++
+ ## The inputs and the staging for tick t of a scenario.
+ func drive(sc: String, t: int, S: SimState) -> void:
+ 	match sc:
+@@ -416,6 +423,13 @@ func drive(sc: String, t: int, S: SimState) -> void:
+ 		"plumevolc":      # a volcanic impact's plume, with its steady ember chips
+ 			_plume(t, S, "volcanic")
+ 		"ai":           # the real AI match, forms readied at 300 and 1500, a tier raised at 900
++			if _page_flag("holdgo"):   # ENCOUNTER SCRATCH (w13-hold-look): the staged hold-to-go scene
++				if _h13 == null:
++					_h13 = load("res://zz_h13stage.gd").new()
++				main.host.film_in = [_h13.intent(S, t), null]
++				if _h13.m >= 0:
++					JavaScriptBridge.eval("(window.__h13 = window.__h13 || []).push(%s);" % JSON.stringify(_h13.row(S, t) + [snappedf(main.view_cam_x, 0.1)]), true)
++				return
+ 			if "_bb_pb" in main.host and not main.host._bb_pb.is_empty():
+ 				return   # a playback of a saved match (the black box page patch) is that match, with nothing staged into it
+ 			_ready_forms(S, t, FORM_TICKS)

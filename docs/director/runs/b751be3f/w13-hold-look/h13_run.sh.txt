@@ -1,0 +1,23 @@
+#!/bin/bash
+# ENCOUNTER SCRATCH (w13-hold-look): one recording at a time (one browser): before (w13b) then after (w13a), reduced (the default look) then
+# normal; each half through Tools' encode.py (picture + the button strip under it). Then the after build's collapse clip in both modes
+# (check-clip, one job). Camera's run7.sh (w12-target-frame-keep) is the model.
+N="N"
+R="R"
+P="$N/h13pair"; mkdir -p "$P"
+export MERIDIAN_SESSION=meridian-encounter MSYS_NO_PATHCONV=1
+cd "$R" || exit 1
+for m in reduced normal; do for t in w13b w13a; do
+  o="$P/raw_${t}_$m"; [ -e "$o" ] && { echo "EXISTS $o" >> "$P/run.out"; exit 1; }
+  echo "START $t $m $(date +%H:%M:%S)" >> "$P/run.out"
+  timeout 1500 nice -n 10 node "$N/sw/h13_rec.mjs" "$R/tools/clips/make.mjs" "$N/$t" "$o" "$m" > "$P/rec_${t}_$m.log" 2>&1
+  echo "END $t $m rc=$? $(date +%H:%M:%S) $(tail -1 "$P/rec_${t}_$m.log")" >> "$P/run.out"
+  python tools/clips/encode.py --in "$o" --out "$P/enc_${t}_$m" --format png --width 960 --fps 30 --strip "$o/strip.json" >> "$P/run.out" 2>&1
+done; done
+echo "rec-done $(date +%H:%M:%S)" >> "$P/run.out"
+if [ "${COLLAPSE:-1}" = "1" ]; then
+  echo "COLLAPSE START $(date +%H:%M:%S)" >> "$P/run.out"
+  timeout 2400 nice -n 10 node tools/flash/check-clip.mjs --clip collapse-normal,collapse-reduced --site "$N/w13a" --jobs 1 --out "$P/collapse_w13a" > "$P/collapse_w13a.log" 2>&1
+  echo "COLLAPSE END rc=$? $(date +%H:%M:%S)" >> "$P/run.out"
+fi
+echo run-done >> "$P/run.out"

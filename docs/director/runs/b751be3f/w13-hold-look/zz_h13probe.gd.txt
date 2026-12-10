@@ -1,0 +1,106 @@
+extends SceneTree
+## ENCOUNTER SCRATCH (w13-hold-look): the staged scene (zz_h13stage.gd) headless, hold off then on, with the kept target on and the camera's
+## rig (target frame on, as the kept_target trial has it): per tick the stage's row, the hold cues, the feed's hold lines and the one view's
+## camera (x, y, z, cut). Then a summary: where the halves first differ, the flight, the blow, the hit, and the camera's steps.
+const Stage = preload("res://zz_h13stage.gd")
+
+
+func _run(seed: int, hold: bool, upto: int) -> Array:
+	DirInterrupt.data().target.enabled = true
+	DirInterrupt.data().target.hold.enabled = hold
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, {"horde": true, "intro": false})
+	var st = Stage.new()
+	var rig := SplitRig.new()
+	rig.swing_view = CamPlaces.piece("swingView")
+	rig.target_frame = true
+	rig.reset(S, 960.0, 540.0)
+	var out: Array = []
+	for t in range(upto):
+		var i = st.intent(S, t)
+		SimCore.step(S, [i, null, null, null, null])
+		var ev: Array = S.out.fx.duplicate()
+		var hc: Array = []
+		var tg: Array = []
+		for e in ev:
+			if e.type == "cue" and int(e.actor) == 0 and String(e.kind) == "horde_hold":
+				hc.append(String(e.text) + "/" + String(e.source))
+			elif e.type == "cue" and int(e.actor) == 0 and String(e.kind) == "horde_target":
+				tg.append(String(e.text))
+			elif e.type == "cue" and int(e.actor) == 0 and String(e.kind) == "horde_blow":
+				tg.append("blow:" + String(e.text))
+		var fd: Array = []
+		for l in S.out.feed:
+			if String(l.tag).contains("HOLD") or String(l.sub).contains("takes over"):
+				fd.append(String(l.tag) + ": " + String(l.sub))
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, 960.0, 540.0, ev)
+		var fr: SplitFrame = rig.current()
+		var r: Array = st.row(S, t) if st.m >= 0 else [t]
+		out.append({"t": t, "row": r, "hc": hc, "tg": tg, "fd": fd, "cx": fr.cam_x[0], "cy": fr.cam_y[0], "cz": fr.cam_z[0], "cut": fr.cut, "mode": str(fr.mode)})
+	SimCore.dispose(S)
+	DirInterrupt.data().target.hold.enabled = false
+	return out
+
+
+func _init() -> void:
+	var seed: int = 39
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--seed="):
+			seed = int(a.substr(7))
+	var upto: int = 470
+	var off: Array = _run(seed, false, upto)
+	var on: Array = _run(seed, true, upto)
+	var first: int = -1
+	for t in range(upto):
+		if first < 0 and str(off[t].row) != str(on[t].row):
+			first = t
+	print("H13 seed %d: the halves' sim rows first differ at tick %d" % [seed, first])
+	for pair in [["off", off], ["on", on]]:
+		var rec: Array = pair[1]
+		var cuts: Array = []
+		var maxv: float = 0.0
+		var maxa: float = 0.0
+		var at_a: int = -1
+		for t in range(240, upto):
+			if rec[t].cut:
+				cuts.append(t)
+			var v: float = absf(SimWrap.sdx(rec[t - 1].cx, rec[t].cx))
+			var v0: float = absf(SimWrap.sdx(rec[t - 2].cx, rec[t - 1].cx))
+			if t != 250 and t != 251 and t != 290 and t != 291 and t != 380 and t != 381:
+				maxv = maxf(maxv, v)
+				if absf(v - v0) > maxa:
+					maxa = absf(v - v0)
+					at_a = t
+		print("H13 %s: camera cuts after 240: %s; largest x step a tick %.1f; largest change of step %.1f at tick %d (the staging's own ticks 250, 290, 380 left out)" % [pair[0], str(cuts), maxv, maxa, at_a])
+		for t in range(240, upto):
+			var x: Dictionary = rec[t]
+			if t % 2 == 0 or not x.hc.is_empty() or not x.fd.is_empty() or not x.tg.is_empty():
+				print("H13 %s %d %s cam %.1f %.1f %.1f %s %s hc=%s tg=%s fd=%s" % [pair[0], t, str(x.row), x.cx, x.cy, x.cz, "CUT" if x.cut else "", x.mode, str(x.hc), str(x.tg), str(x.fd)])
+	for pair in [["off", off], ["on", on]]:
+		var rec: Array = pair[1]
+		for win in [[240, 470, "all after 240, the staging's ticks left out"], [300, 350, "A: the press, the count, the flight, the arrival, the blow"], [390, 440, "B: the press, the count, the flight, the hit, held on"]]:
+			var st: float = 0.0
+			var jo: float = 0.0
+			var cuts: int = 0
+			var at_s: int = -1
+			var at_j: int = -1
+			var last: float = -1.0
+			for t in range(int(win[0]), int(win[1])):
+				if rec[t].cut:
+					cuts += 1
+				var d: float = absf(SimWrap.sdx(float(rec[t - 1].cx), float(rec[t].cx))) * float(rec[t].cz) / 960.0
+				var dy: float = absf(float(rec[t].cy) - float(rec[t - 1].cy)) * float(rec[t].cz) / 960.0
+				d = maxf(d, dy)
+				var staged: bool = t in [250, 251, 290, 291, 380, 381]
+				if not staged:
+					if d > st:
+						st = d
+						at_s = t
+					if last >= 0.0 and absf(d - last) > jo:
+						jo = absf(d - last)
+						at_j = t
+				last = d
+			print("H13 EASE %s %d-%d (%s): cuts %d, largest step %.4f of the width a tick (tick %d), largest jolt %.4f (tick %d); Camera's limits for a rush: step 0.30, jolt 0.10" % [pair[0], int(win[0]), int(win[1]) - 1, win[2], cuts, st, at_s, jo, at_j])
+	quit(0)

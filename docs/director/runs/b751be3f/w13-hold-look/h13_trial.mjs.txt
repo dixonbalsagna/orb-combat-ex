@@ -1,0 +1,10 @@
+// ENCOUNTER SCRATCH (w13-hold-look): the kept_target trial row applied to a scratch tree with Tools' own applyRows, as
+// tools/desktop-local-build.mjs --trial kept_target does. Usage: node h13_trial.mjs <repo> <tree>
+import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+const [REPO, TREE] = process.argv.slice(2);
+const { applyRows, choose, readList } = await import(pathToFileURL(join(REPO, 'tools', 'trial-switches.mjs')).href);
+const list = readList(TREE);
+const chosen = choose(list.rows, 'kept_target');
+const lines = applyRows(TREE, chosen);
+console.log(JSON.stringify({ chosen: chosen.map((r) => r.id), lines }));

@@ -1,0 +1,9 @@
+== the kept_target trial row read back out of each built pack (Tools' readBack)
+w13b/index.pck OK 
+w13a/index.pck OK 
+== target.hold as packed
+w13b: "hold": {"enabled": false
+w13a: "hold": {"enabled": true
+== the two trees differ only in (diff -r, the import cache left out)
+Files N/h13b/data/director/interrupts.json and N/h13a/data/director/interrupts.json differ
+(zz_h13probe.gd, the headless probe, also differed here: its camera summary was added to h13b after both exports had been made from identical copies; h13a's was then brought level. The page never runs it.)

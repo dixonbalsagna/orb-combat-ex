@@ -1,0 +1,106 @@
+extends RefCounted
+## ENCOUNTER SCRATCH (w13-hold-look, not parked): the staged Pile-On scene for hold to go's look pair. Seat 0 played by these intents, the
+## rest as the match has them. Used by render/tools/flash_capture.gd's `holdgo` page word (scratch only) and by the headless probe.
+##  A (a flight that lands its blow): 250 the last live pack body M is set 1.5 bh in front of seat 0 and the rest of the pack 40 bh behind,
+##    all reeling; 256 X tapped: M is hit and becomes the target; 290 M is set 25 bh in front (the target kept, inside the leash); 300 X pressed
+##    and held to 350: with the hold on it swings at the air, counts 10 ticks, flies, and the arrival's lunge lands its blow on M.
+##  B (a flight ended by a hit): 380 M set 25 bh in front again; 390 X pressed and held to 440; at 408 a pack body H is set 1 bh behind seat 0
+##    and strikes it (DirHorde._strike, as horde_check's T16 hit row): the flight ends, said hit, and does not restart while X is held.
+## The pinned bodies are held still (reeling, no blow of their own) until seat 0 comes within 4 bh of M; no blow fells a staged body.
+
+const BHU: float = 75.0
+var m: int = -1
+var h: int = -1
+var side: float = 1.0
+var mx0: float = 0.0
+var pin_m: bool = false
+var my0: float = 0.0
+var px: Dictionary = {}   # each pinned pack body's spot, taken once
+
+
+func _reel(S, F, x: float, y: float) -> void:
+	F.x = SimWrap.wrap(x)
+	F.y = y
+	F.vx = 0.0
+	F.vy = 0.0
+	F.hp = F.maxhp
+	F.hd.worth = 99.0   # no blow fells a staged body: the target stays
+	F.hd.phase = 5
+	F.hd.t = S.tick + 100000
+
+
+func _pack_behind(S, A, t: int) -> void:
+	var j: int = 0
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var O = S.fighters[k]
+		if k == m or (k == h and t >= 408) or O.out or O.hd == null or O.hd.phase == 6:
+			continue
+		if not px.has(k):
+			px[k] = [SimWrap.wrap(A.x - side * (40.0 + 1.5 * j) * BHU), A.y]
+		_reel(S, O, px[k][0], px[k][1])
+		j += 1
+
+
+func intent(S, t: int):
+	var i := SimIntent.new()
+	var A = S.fighters[0]
+	A.hp = A.maxhp
+	if t == 250:
+		m = -1
+		h = -1
+		px.clear()
+		side = 1.0 if A.face >= 0.0 else -1.0
+		for k in range(S.fighters.size() - 1, SimHorde.seats - 1, -1):
+			var M = S.fighters[k]
+			if not M.out and M.hd != null and M.hd.phase != 6:
+				if m < 0:
+					m = k
+				elif h < 0:
+					h = k
+		if m >= 0:
+			_reel(S, S.fighters[m], A.x + side * 1.5 * BHU, A.y)
+	if m < 0 or t < 250:
+		return i
+	var M = S.fighters[m]
+	if t == 290 or t == 380:
+		pin_m = true
+		_reel(S, M, A.x + side * 25.0 * BHU, A.y)
+		mx0 = M.x
+		my0 = M.y
+	if t >= 250 and t < 290:
+		_pack_behind(S, A, t)
+	elif t >= 290:
+		_pack_behind(S, A, t)
+		if pin_m:
+			if DirBands.dist(A, M) < 4.0 * BHU:
+				pin_m = false
+			else:
+				_reel(S, M, mx0, my0)
+		elif not M.out:
+			M.hp = M.maxhp
+			M.hd.worth = 99.0
+			M.hd.phase = 5
+			M.hd.t = S.tick + 100000
+	if t == 408 and h >= 0:
+		var H = S.fighters[h]
+		H.x = SimWrap.wrap(A.x - side * 1.0 * BHU)
+		H.y = A.y
+		H.vx = 0.0
+		H.vy = 0.0
+		H.hd.phase = 0
+		DirHorde._strike(S, H)
+		H.hd.phase = 5
+		H.hd.t = S.tick + 100000
+	i.light = t == 256 or t == 300 or t == 390
+	i.lightHeld = t == 256 or (t >= 300 and t < 350) or (t >= 390 and t < 440)
+	return i
+
+
+## One line of state for the record: tick, seat 0's x and y, M's x and y, the target mark and whether it is held, the hold's press and go,
+## seat 0's blow (at, w), M's and seat 0's hits taken.
+func row(S, t: int) -> Array:
+	var A = S.fighters[0]
+	var M = S.fighters[m] if m >= 0 else null
+	return [t, snappedf(A.x, 0.1), snappedf(A.y, 0.1), snappedf(M.x, 0.1) if M != null else 0.0, snappedf(M.y, 0.1) if M != null else 0.0,
+			int(S.horde.mark[0]), DirHorde.hasTarget(A), DirHorde._tg(A, DirHorde.T_HOLD) if DirHorde.holdOn() else 0,
+			DirHorde._tg(A, DirHorde.T_GO) if DirHorde.holdOn() else 0, int(A.hd.at), int(A.hd.w), int(M.hd.taken) if M != null else 0, int(A.hd.taken)]

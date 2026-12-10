@@ -1,0 +1,13 @@
+// ENCOUNTER SCRATCH (w13-hold-look): the flash read of a recorded half (a GIF of its raw pictures, one every second tick, timed by the GIF's own
+// frame times) through Tools' own analyser (tools/flash/analyse-gif.mjs) and verdict columns (tools/flash/verdict.js), as the clip kit's
+// flashVerdict does. Usage: node h13_flash.mjs <repo> <gif>...
+import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { createRequire } from 'node:module';
+const [REPO, ...GIFS] = process.argv.slice(2);
+const { analyseGif } = await import(pathToFileURL(join(REPO, 'tools', 'flash', 'analyse-gif.mjs')).href);
+const V = createRequire(pathToFileURL(join(REPO, 'tools', 'clips', 'make.mjs')).href)('../flash/verdict.js');
+for (const g of GIFS) {
+  const a = analyseGif(g);
+  console.log(g.split(/[\\/]/).pop() + ': ' + V.columns(a.result));
+}

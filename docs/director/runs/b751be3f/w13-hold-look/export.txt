@@ -1,0 +1,29 @@
+export h13b -> w13b exit 0 in 17 s; tmpproject lines 0
+export guard: no problems
+total 51332
+drwxr-xr-x 1 <user>        0 Dec 10 08:44 .
+drwxr-xr-x 1 <user>        0 Dec 10 08:44 ..
+-rw-r--r-- 1 <user>    11944 Dec 10 08:44 index.apple-touch-icon.png
+-rw-r--r-- 1 <user>     2973 Dec 10 08:44 index.audio.position.worklet.js
+-rw-r--r-- 1 <user>     7298 Dec 10 08:44 index.audio.worklet.js
+-rw-r--r-- 1 <user>     8919 Dec 10 08:44 index.html
+-rw-r--r-- 1 <user>     5700 Dec 10 08:44 index.icon.png
+-rw-r--r-- 1 <user>   279815 Dec 10 08:44 index.js
+-rw-r--r-- 1 <user> 12605152 Dec 10 08:44 index.pck
+-rw-r--r-- 1 <user>    21443 Dec 10 08:44 index.png
+-rw-r--r-- 1 <user> 39514754 Dec 10 08:44 index.wasm
+export h13a -> w13a exit 0 in 22 s; tmpproject lines 0
+export guard: no problems
+total 51332
+drwxr-xr-x 1 <user>        0 Dec 10 08:44 .
+drwxr-xr-x 1 <user>        0 Dec 10 08:44 ..
+-rw-r--r-- 1 <user>    11944 Dec 10 08:44 index.apple-touch-icon.png
+-rw-r--r-- 1 <user>     2973 Dec 10 08:44 index.audio.position.worklet.js
+-rw-r--r-- 1 <user>     7298 Dec 10 08:44 index.audio.worklet.js
+-rw-r--r-- 1 <user>     8919 Dec 10 08:44 index.html
+-rw-r--r-- 1 <user>     5700 Dec 10 08:44 index.icon.png
+-rw-r--r-- 1 <user>   279815 Dec 10 08:44 index.js
+-rw-r--r-- 1 <user> 12605152 Dec 10 08:44 index.pck
+-rw-r--r-- 1 <user>    21443 Dec 10 08:44 index.png
+-rw-r--r-- 1 <user> 39514754 Dec 10 08:44 index.wasm
+08:44:40

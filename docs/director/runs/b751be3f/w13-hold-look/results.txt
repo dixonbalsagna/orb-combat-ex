@@ -1,0 +1,93 @@
+w13-hold-look results (Encounter, 2026-12-10, main b751be3f0; scratch builds w13b = hold off, w13a = hold on; both with the kept_target trial row)
+
+== builds
+== the kept_target trial row read back out of each built pack (Tools' readBack)
+w13b/index.pck OK 
+w13a/index.pck OK 
+== target.hold as packed
+w13b: "hold": {"enabled": false
+w13a: "hold": {"enabled": true
+== the two trees differ only in (diff -r, the import cache left out)
+Files N/h13b/data/director/interrupts.json and N/h13a/data/director/interrupts.json differ
+(zz_h13probe.gd, the headless probe, also differed here: its camera summary was added to h13b after both exports had been made from identical copies; h13a's was then brought level. The page never runs it.)
+
+== exports
+export h13b -> w13b exit 0 in 17 s; tmpproject lines 0
+export guard: no problems
+export h13a -> w13a exit 0 in 22 s; tmpproject lines 0
+export guard: no problems
+
+== the headless probe (zz_h13probe.gd, seed 39, the same scene; the rig with the target frame on)
+H13 seed 39: the halves' sim rows first differ at tick 300
+H13 EASE off 240-469 (all after 240, the staging's ticks left out): cuts 0, largest step 0.0526 of the width a tick (tick 289), largest jolt 0.0939 (tick 252); Camera's limits for a rush: step 0.30, jolt 0.10
+H13 EASE off 300-349 (A: the press, the count, the flight, the arrival, the blow): cuts 0, largest step 0.0228 of the width a tick (tick 302), largest jolt 0.0061 (tick 303); Camera's limits for a rush: step 0.30, jolt 0.10
+H13 EASE off 390-439 (B: the press, the count, the flight, the hit, held on): cuts 0, largest step 0.0020 of the width a tick (tick 414), largest jolt 0.0020 (tick 418); Camera's limits for a rush: step 0.30, jolt 0.10
+H13 EASE on 240-469 (all after 240, the staging's ticks left out): cuts 0, largest step 0.0526 of the width a tick (tick 289), largest jolt 0.0939 (tick 252); Camera's limits for a rush: step 0.30, jolt 0.10
+H13 EASE on 300-349 (A: the press, the count, the flight, the arrival, the blow): cuts 0, largest step 0.0480 of the width a tick (tick 335), largest jolt 0.0121 (tick 331); Camera's limits for a rush: step 0.30, jolt 0.10
+H13 EASE on 390-439 (B: the press, the count, the flight, the hit, held on): cuts 0, largest step 0.0454 of the width a tick (tick 408), largest jolt 0.0221 (tick 410); Camera's limits for a rush: step 0.30, jolt 0.10
+H13 off 256 [256, 76350.0, 3053.8, 76237.5, 3053.8, 4, true, 0, 0, 266, 1, 0, 6] hc=[] tg=["press", "blow:start"] fd=[]
+H13 off 300 [300, 76295.5, 3053.8, 74420.5, 3092.8, 4, true, 0, 0, 0, 1, 0, 6] hc=[] tg=["blow:air"] fd=[]
+H13 off 390 [390, 76295.5, 3053.8, 74420.5, 3092.8, 4, true, 0, 0, 0, 1, 0, 6] hc=[] tg=["blow:air"] fd=[]
+H13 on 256 [256, 76350.0, 3053.8, 76237.5, 3053.8, 4, true, 0, 0, 266, 1, 0, 6] hc=[] tg=["press", "blow:start"] fd=[]
+H13 on 300 [300, 76295.5, 3053.8, 74420.5, 3092.8, 4, true, 302, 0, 0, 1, 0, 6] hc=[] tg=["blow:air"] fd=[]
+H13 on 310 [310, 76285.8, 3054.0, 74420.5, 3092.8, 4, true, 302, 1, 0, 1, 0, 6] hc=["go/target"] tg=[] fd=["PROTAGONIST HOLDS TO GO: target: after REFERENCE (p5), his target, 25.0 bh off, past the lunge\'s 17.8, held 10 ticks; easing to 1.00 of his flat out over 6 ticks; letting go, a dodge, a guard or a hit stops it"]
+H13 on 321 [321, 75741.0, 3065.3, 74420.5, 3092.8, 4, true, 302, 2, 348, 1, 0, 6] hc=["stop/arrived"] tg=["blow:start"] fd=["PROTAGONIST HOLD ENDS: arrived: REFERENCE (p5) in reach (17.6 bh): the lunge of the held button takes over, wind-up and all; one hold, one blow, 11 ticks after it could fly"]
+H13 on 390 [390, 74478.5, 3092.8, 72603.5, 3092.8, 4, true, 392, 0, 0, 1, 0, 6] hc=[] tg=["blow:air"] fd=[]
+H13 on 400 [400, 74468.8, 3092.8, 72603.5, 3092.8, 4, true, 392, 1, 0, 1, 0, 6] hc=["go/target"] tg=[] fd=["PROTAGONIST HOLDS TO GO: target: after REFERENCE (p5), his target, 25.0 bh off, past the lunge\'s 17.8, held 10 ticks; easing to 1.00 of his flat out over 6 ticks; letting go, a dodge, a guard or a hit stops it"]
+H13 on 408 [408, 74158.1, 3345.8, 72603.5, 3092.8, 4, true, 392, 2, 0, 1, 0, 7] hc=["stop/hit"] tg=[] fd=["PROTAGONIST HOLD ENDS: hit: a hit landed on him: it doesn\'t fly again until he lets go and presses again, 8 ticks after it could fly"]
+
+== the web pages' own events (the clip kit's log: tick, type, kind), ticks 250 on
+reduced w13b [[257, 'cue', 'horde_target'], [257, 'cue', 'horde_blow'], [301, 'cue', 'horde_blow'], [391, 'cue', 'horde_blow'], [408, 'cue', 'horde_pack']]
+reduced w13a [[257, 'cue', 'horde_target'], [257, 'cue', 'horde_blow'], [301, 'cue', 'horde_blow'], [311, 'cue', 'horde_hold'], [322, 'cue', 'horde_hold'], [322, 'cue', 'horde_blow'], [391, 'cue', 'horde_blow'], [401, 'cue', 'horde_hold'], [408, 'cue', 'horde_pack'], [409, 'cue', 'horde_hold']]
+normal w13b [[257, 'cue', 'horde_target'], [257, 'cue', 'horde_blow'], [301, 'cue', 'horde_blow'], [391, 'cue', 'horde_blow'], [408, 'cue', 'horde_pack']]
+normal w13a [[257, 'cue', 'horde_target'], [257, 'cue', 'horde_blow'], [301, 'cue', 'horde_blow'], [311, 'cue', 'horde_hold'], [322, 'cue', 'horde_hold'], [322, 'cue', 'horde_blow'], [391, 'cue', 'horde_blow'], [401, 'cue', 'horde_hold'], [408, 'cue', 'horde_pack'], [409, 'cue', 'horde_hold']]
+
+== the web after half's stage rows at the blow and the hit (tick, player x y, M x y, mark, has target, T_HOLD, T_GO, blow at, blow w, -, player hits taken, drawn camera x)
+[344, 74731, 3056.1, 74420.5, 3053.8, 4, True, 302, 2, 348, 1, 0, 6, 74535.9]
+[345, 74667.9, 3055.5, 74420.5, 3092.8, 4, True, 302, 2, 348, 1, 0, 6, 74503.8]
+[346, 74604.8, 3068, 74420.5, 3092.8, 4, True, 302, 2, 348, 1, 0, 6, 74472.5]
+[347, 74541.6, 3080.4, 74420.5, 3092.8, 4, True, 302, 2, 348, 1, 0, 6, 74441.5]
+[348, 74478.5, 3092.8, 74420.5, 3092.8, 4, True, 302, 2, 0, 1, 0, 6, 74411]
+[349, 74478.5, 3092.8, 74420.5, 3092.8, 4, True, 302, 2, 0, 1, 0, 6, 74390.2]
+[350, 74478.5, 3092.8, 74420.5, 3092.8, 4, True, 302, 2, 0, 1, 0, 6, 74379]
+[351, 74478.5, 3092.8, 74420.5, 3092.8, 4, True, 0, 0, 0, 1, 0, 6, 74377.2]
+[352, 74478.5, 3092.8, 74420.5, 3092.8, 4, True, 0, 0, 0, 1, 0, 6, 74384.8]
+[406, 74274.2, 3244.8, 72603.5, 3092.8, 4, True, 392, 1, 0, 1, 0, 6, 74367.2]
+[407, 74216.1, 3288.6, 72603.5, 3092.8, 4, True, 392, 1, 0, 1, 0, 6, 74307]
+[408, 74158.1, 3345.8, 72603.5, 3092.8, 4, True, 392, 1, 0, 1, 0, 7, 74236.2]
+[409, 74158.1, 3345.8, 72603.5, 3092.8, 4, True, 392, 2, 0, 1, 0, 7, 74167.7]
+[410, 74158.1, 3345.8, 72603.5, 3092.8, 4, True, 392, 2, 0, 1, 0, 7, 74110.6]
+[411, 74158.1, 3345.8, 72603.5, 3092.8, 4, True, 392, 2, 0, 1, 0, 7, 74064.9]
+[412, 74158.1, 3345.8, 72603.5, 3092.8, 4, True, 392, 2, 0, 1, 0, 7, 74030.8]
+
+== the recordings
+START w13b reduced 08:45:28
+END w13b reduced rc=0 08:46:29 {"frames":111,"strip":true,"padRows":920,"events":21,"rows":210}
+START w13a reduced 08:46:31
+END w13a reduced rc=0 08:47:32 {"frames":111,"strip":true,"padRows":920,"events":26,"rows":210}
+START w13b normal 08:47:34
+END w13b normal rc=0 08:48:34 {"frames":111,"strip":true,"padRows":920,"events":21,"rows":210}
+START w13a normal 08:48:36
+END w13a normal rc=0 08:49:36 {"frames":111,"strip":true,"padRows":920,"events":26,"rows":210}
+rec-done 08:49:38
+
+== the pair (h13_sbs.py: pixels that differ, any channel > 8, on the raw captures)
+reduced: 111 pictures, ticks 240-460 every 2; halves differ (>0.1% of pixels) at 75 of them, first 312, last 460; most 94.5% at tick 418; identical (0 pixels) at 36
+reduced per tick: 240:0.0 242:0.0 244:0.0 246:0.0 248:0.0 250:0.0 252:0.0 254:0.0 256:0.0 258:0.0 260:0.0 262:0.0 264:0.0 266:0.0 268:0.0 270:0.0 272:0.0 274:0.0 276:0.0 278:0.0 280:0.0 282:0.0 284:0.0 286:0.0 288:0.0 290:0.0 292:0.0 294:0.0 296:0.0 298:0.0 300:0.0 302:0.0 304:0.0 306:0.0 308:0.0 310:0.0 312:3.9 314:18.2 316:31.0 318:37.6 320:42.6 322:43.6 324:45.9 326:46.8 328:46.6 330:47.0 332:49.2 334:50.7 336:51.8 338:53.1 340:54.9 342:55.8 344:56.9 346:58.5 348:61.1 350:62.3 352:60.8 354:58.6 356:57.0 358:56.3 360:56.0 362:56.0 364:56.1 366:56.6 368:56.9 370:56.7 372:56.6 374:56.5 376:56.4 378:56.4 380:56.3 382:55.9 384:56.3 386:56.7 388:57.1 390:58.1 392:60.0 394:61.8 396:63.2 398:65.0 400:65.9 402:66.5 404:68.6 406:74.8 408:84.2 410:92.3 412:94.5 414:94.5 416:94.4 418:94.5 420:94.1 422:93.9 424:94.0 426:94.2 428:94.3 430:94.4 432:94.4 434:94.4 436:94.3 438:94.3 440:94.2 442:94.2 444:94.2 446:94.0 448:93.9 450:93.7 452:93.6 454:93.5 456:93.4 458:93.2 460:93.4
+normal: 111 pictures, ticks 240-460 every 2; halves differ (>0.1% of pixels) at 75 of them, first 312, last 460; most 94.5% at tick 418; identical (0 pixels) at 36
+normal per tick: 240:0.0 242:0.0 244:0.0 246:0.0 248:0.0 250:0.0 252:0.0 254:0.0 256:0.0 258:0.0 260:0.0 262:0.0 264:0.0 266:0.0 268:0.0 270:0.0 272:0.0 274:0.0 276:0.0 278:0.0 280:0.0 282:0.0 284:0.0 286:0.0 288:0.0 290:0.0 292:0.0 294:0.0 296:0.0 298:0.0 300:0.0 302:0.0 304:0.0 306:0.0 308:0.0 310:0.0 312:3.9 314:18.2 316:31.0 318:37.6 320:42.6 322:43.6 324:45.9 326:46.8 328:46.6 330:47.0 332:49.2 334:50.7 336:51.8 338:53.1 340:54.9 342:55.8 344:56.9 346:58.5 348:61.2 350:62.3 352:60.8 354:58.6 356:57.0 358:56.3 360:56.1 362:56.0 364:56.1 366:56.6 368:56.9 370:56.7 372:56.6 374:56.5 376:56.4 378:56.4 380:56.3 382:55.9 384:56.3 386:56.7 388:57.1 390:58.1 392:60.0 394:61.8 396:63.2 398:65.0 400:65.9 402:66.5 404:68.6 406:74.8 408:84.2 410:92.3 412:94.5 414:94.5 416:94.4 418:94.5 420:94.1 422:93.9 424:94.0 426:94.2 428:94.3 430:94.4 432:94.3 434:94.4 436:94.3 438:94.3 440:94.2 442:94.2 444:94.2 446:94.0 448:93.9 450:93.7 452:93.6 454:93.5 456:93.4 458:93.2 460:93.4
+
+== reduced against normal, each half
+w13b: 60 of 111 pictures differ by more than 0.1%, at most 0.54% (tick 250); w13a: 83 of 111, at most 0.54% (tick 250)
+
+== the staged clip's halves through Tools' flash analyser (a looping GIF of the raw pictures, one every second tick; not a gate clip)
+reduced-after-alone.gif:      1.5    0       1.5      1.5     0/3     0  PASS
+normal-after-alone.gif:      1.5    0       1.5      1.5     0/3     0  PASS
+reduced-before-alone.gif:      2.5    0         3      3.5     1/5     0  FAIL: with a 120-frame memory it counts 3.5 (over 3)
+normal-before-alone.gif:      2.5    0         3      3.5     1/5     0  FAIL: with a 120-frame memory it counts 3.5 (over 3)
+largest frame-to-frame changes (share of pixels with luma change > 25/255): w13b 252:41.1% 292:14.9% 290:14.6% 272:10.9%; w13a 252:41.1% 410:18.2% 408:16.1% 292:14.9% 290:14.6%; loop seam w13b 9.0%, w13a 77.9%
+split (normal mode): the part the halves share, ticks 240-310 (pixel-identical in both; the staging's own jumps): 2.5 general, PASS; the rule's part, ticks 312-460: before 0.5, after 1.0, both PASS
+COLLAPSE START 08:49:38
+COLLAPSE END rc=1 09:07:37
+COLLAPSE-B START 09:07:46
+COLLAPSE-B END rc=1 09:25:55

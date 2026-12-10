@@ -1,0 +1,21 @@
+#!/bin/bash
+# ENCOUNTER SCRATCH (w13-hold-look): h13_export.sh <tree> <out dir>: one web export of a scratch tree through the launcher (headless, below
+# normal, a fresh data folder, its own TEMP so no other session's export shares tmpproject.binary), then Tools' export guard on the result.
+N="N"
+R="R"
+TR="${1:?tree}"; OD="${2:?out}"
+[ -e "$N/$OD" ] && { echo "exists: $N/$OD"; exit 2; }
+mkdir -p "$N/$OD" "$N/g/h13" "$N/h13tmp/$OD"
+export ORB_RUN_DATA="$N/orb-run-data/h13-export-$OD"; mkdir -p "$ORB_RUN_DATA"
+export TEMP="$N/h13tmp/$OD" TMP="$N/h13tmp/$OD" TMPDIR="$N/h13tmp/$OD"
+t0=$(date +%s)
+timeout 1800 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$N/$TR" --export-release Web "$N/$OD/index.html" > "$N/g/h13/export-$OD.txt" 2>&1
+rc=$?
+echo "export $TR -> $OD exit $rc in $(( $(date +%s) - t0 )) s; tmpproject lines $(grep -c tmpproject "$N/g/h13/export-$OD.txt")"
+node --input-type=module -e "
+import { exportProblems } from 'file:///R/tools/lib/export-guard.mjs';
+import { readFileSync } from 'node:fs';
+const p = exportProblems(process.argv[1], readFileSync(process.argv[2], 'utf8'));
+console.log('export guard:', p.length ? p.join(' | ') : 'no problems');
+" "$N/$OD/index.html" "$N/g/h13/export-$OD.txt"
+ls -la "$N/$OD" | head -20

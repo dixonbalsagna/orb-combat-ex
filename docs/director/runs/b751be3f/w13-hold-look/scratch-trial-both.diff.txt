@@ -1,0 +1,52 @@
+diff --git a/R/data/director/interrupts.json b/h13b/data/director/interrupts.json
+index d00e547..92ee47b 100644
+--- a/R/data/director/interrupts.json	
++++ b/h13b/data/director/interrupts.json
+@@ -681,7 +681,7 @@
+     "_note": "join: after the pairs have been apart afterSec, a send scores the way of the other fight, w for a landing a sixth of the loop nearer (not while a team is two on one). teamRestunTicks: one stun a string across a team, a blow from outside keeps him from being free of the team's blows this long. shotReachBh: a blast press with his focus across fires at the enemy of the other fight within it (SimCross.fireAt). aiDodge: a warned AI's chance to answer a beam from the other fight with a dodge, by its level. 2v2, a blow from outside (Game Design's Hits across fights, docs/design/two-v-two.md): a press with no exchange of his own, when an enemy of the other fight is within reachBh and nearer than his own rival, goes to him and lands only on an opening; he hovers waitSec for one, else whiffs and is open whiffTicks. One an opening. Only in a two-fight match with cross on."
+   },
+   "target": {
+-    "enabled": false,
++    "enabled": true,
+     "stickPast": 0.5,
+     "coneDeg": 45.0,
+     "tradeBh": 2.0,
+diff --git a/R/data/input/timing.json b/h13b/data/input/timing.json
+index f4057e6..2ff67c9 100644
+--- a/R/data/input/timing.json	
++++ b/h13b/data/input/timing.json
+@@ -62,7 +62,7 @@
+     "hapticStages": true,
+     "dodgeHeld": true,
+     "webRumble": true,
+-    "hapticTarget": false
++    "hapticTarget": true
+   },
+   "strike": {
+     "_note": "Pitch 4a (Orb, 2026-10-30): directional-charge strikes on the right stick, their own class. Read only while switches.rightStick is on (docs/controls/right-hand-attacks.md). Every value is a first value; the ladder and the lockouts are Game Design's and the capture tool's to move.",
+diff --git a/R/data/camera/swing.json b/h13b/data/camera/swing.json
+index 086032a..c5ae705 100644
+--- a/R/data/camera/swing.json	
++++ b/h13b/data/camera/swing.json
+@@ -5,7 +5,7 @@
+   "_splitShare": "against a CPU, the player's pane takes this share of the split, 0.5 to 1; 0 is even. Orb's first play asked for about 0.7 (docs/camera/split-unequal.md); both of Orb's 9 November builds played 0.7, and it is main's since A-CAMERA-01",
+   "pieces": {
+     "reducedPanCap": false,
+-    "hordeTargetFrame": false,
++    "hordeTargetFrame": true,
+     "_hordeTargetFrame": "off on main; w11-target-frame (the target spec's S9): in a horde match with the kept target on (data/director/interrupts.json target.enabled), each seat's target is held in its picture as a body in reach is, out to CamParams.TARGET_FULL_BH, leaning toward it past that, every change eased (docs/camera/pending/w11-target-frame)",
+     "_reducedPanCap": "off on main; a trial switch: with Reduce flashing on, a launched body's chase pans and zooms no faster than CamParams.PAN_CAP_REDUCED, eased, never losing a fighter (docs/camera/pending/reduced-pan-cap)",
+     "swingView": true,
+diff --git a/R/ui/data/features.json b/h13b/ui/data/features.json
+index 63f41c9..ce4950c 100644
+--- a/R/ui/data/features.json	
++++ b/h13b/ui/data/features.json
+@@ -47,7 +47,7 @@
+     "alert_vfx": false,
+     "alert_audio": false,
+     "alert_rumble": false,
+-    "target_tap_live": false,
++    "target_tap_live": true,
+     "menus_rail": true,
+     "menu_modes": true,
+     "testers_package": false,
