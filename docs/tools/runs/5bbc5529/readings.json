@@ -1,0 +1,616 @@
+{
+ "commit": "5bbc5529c",
+ "date": "2026-12-09",
+ "comparedWith": {
+  "commit": "86d0af0cb",
+  "recordedIn": "b2f45a591"
+ },
+ "mode": "reduced",
+ "clipsRead": 22,
+ "clipsNotRead": [
+  "ai-RIVAL-REFERENCE-15-reduced",
+  "ai-RIVAL-REFERENCE-29-reduced",
+  "ai-RIVAL-REFERENCE-107-reduced",
+  "ai-RIVAL-REFERENCE-88-reduced",
+  "ai-RIVAL-REFERENCE-100-reduced",
+  "signaturedummy-PROTAGONIST-REFERENCE-reduced",
+  "ai-PROTAGONIST-REFERENCE-4-reduced",
+  "mash-reduced",
+  "mashcity-reduced",
+  "signature-reduced",
+  "mashdummy-PROTAGONIST-REFERENCE-reduced",
+  "mashdummy-RIVAL-REFERENCE-reduced",
+  "launchai-reduced",
+  "clashcity-reduced",
+  "plumedesert-reduced",
+  "plumevolc-reduced",
+  "ai-43-reduced",
+  "ai-PROTAGONIST-REFERENCE-74-reduced",
+  "ai-PROTAGONIST-REFERENCE-49-reduced",
+  "ai-RIVAL-REFERENCE-36-reduced"
+ ],
+ "counts": {
+  "before": {
+   "PASS": 2,
+   "FAIL": 19,
+   "OVER GATE": 1
+  },
+  "after": {
+   "PASS": 8,
+   "FAIL": 13,
+   "OVER GATE": 1
+  }
+ },
+ "clips": [
+  {
+   "id": "clash-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 4,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500,
+    "seconds": 535
+   },
+   "overLineNow": []
+  },
+  {
+   "id": "rushcity-reduced",
+   "scene": "moved",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 4,
+    "area15": 5,
+    "memory2s": 4,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 4,
+    "area15": 5,
+    "memory2s": 4,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500,
+    "seconds": 565
+   },
+   "overLineNow": [
+    "187-236 (primary 4, 15% 4, 2 s 4)",
+    "1288-1351 (primary 4, 15% 5)"
+   ]
+  },
+  {
+   "id": "transform-reduced",
+   "scene": "same",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 3.5,
+    "memory2s": 3.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 4,
+    "area15": 4,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500,
+    "seconds": 528
+   },
+   "overLineNow": [
+    "256-343 (primary 4, 15% 4)",
+    "1240-1297 (15% 3.5)"
+   ]
+  },
+  {
+   "id": "collapse-reduced",
+   "scene": "moved",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 3.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 2.5,
+    "area15": 3.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500,
+    "seconds": 597
+   },
+   "overLineNow": [
+    "333-378 (15% 3.5)"
+   ]
+  },
+  {
+   "id": "ring-PROTAGONIST-RIVAL-RIVAL-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 4.5,
+    "area15": 4.5,
+    "memory2s": 4.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 3.5,
+    "memory2s": 3.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600,
+    "seconds": 1047
+   },
+   "overLineNow": [
+    "2788-2948 (2 s 3.5, primary 3.5, 15% 3.5)",
+    "2981-3039 (15% 3.5, primary 3.5)",
+    "3148-3212 (2 s 3.5, 15% 3.5, primary 3.5)"
+   ]
+  },
+  {
+   "id": "ring-PROTAGONIST-RIVAL-RIVAL-RIVAL-RIVAL-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 2.5,
+    "area15": 3.5,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 2.5,
+    "area15": 3.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600,
+    "seconds": 1135
+   },
+   "overLineNow": [
+    "2728-2791 (15% 3.5)"
+   ]
+  },
+  {
+   "id": "signaturedummy-RIVAL-REFERENCE-reduced",
+   "scene": "moved",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 4,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 5400
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 4,
+    "area15": 4,
+    "memory2s": 4,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 5400,
+    "seconds": 1599
+   },
+   "overLineNow": [
+    "1322-1384 (15% 4)",
+    "3394-3453 (15% 4, primary 4, 2 s 4)",
+    "4475-4553 (15% 3.5, primary 3)"
+   ]
+  },
+  {
+   "id": "blastdummy-PROTAGONIST-REFERENCE-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 4,
+    "memory2s": 1.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1800
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 5,
+    "area15": 5,
+    "memory2s": 5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1800,
+    "seconds": 646
+   },
+   "overLineNow": [
+    "807-875 (15% 5, primary 5, 2 s 5)"
+   ]
+  },
+  {
+   "id": "blastdummy-RIVAL-REFERENCE-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 3,
+    "memory2s": 3.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1800
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 4,
+    "memory2s": 3.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1800,
+    "seconds": 580
+   },
+   "overLineNow": [
+    "599-677 (2 s 3.5, primary 3, 15% 4)"
+   ]
+  },
+  {
+   "id": "plumeice-reduced",
+   "scene": "same",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 2.5,
+    "area15": 3.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 2.5,
+    "area15": 3.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500,
+    "seconds": 560
+   },
+   "overLineNow": [
+    "633-685 (15% 3.5)"
+   ]
+  },
+  {
+   "id": "ai-4-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 4.5,
+    "area15": 5,
+    "memory2s": 5.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600,
+    "seconds": 985
+   },
+   "overLineNow": []
+  },
+  {
+   "id": "ai-39-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 5.5,
+    "area15": 5,
+    "memory2s": 5.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2.5,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": true,
+    "ticks": 3600,
+    "seconds": 357
+   },
+   "overLineNow": []
+  },
+  {
+   "id": "ai-104-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 5,
+    "area15": 5,
+    "memory2s": 4,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600,
+    "seconds": 1043
+   },
+   "overLineNow": []
+  },
+  {
+   "id": "ai-106-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3,
+    "area15": 4,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 4.5,
+    "area15": 4.5,
+    "memory2s": 4,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600,
+    "seconds": 980
+   },
+   "overLineNow": [
+    "616-668 (primary 3)",
+    "2155-2222 (primary 3)",
+    "3258-3317 (primary 3)",
+    "3501-3585 (primary 4.5, 15% 4.5, 2 s 4)"
+   ]
+  },
+  {
+   "id": "ai-PROTAGONIST-REFERENCE-98-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 4,
+    "area15": 4.5,
+    "memory2s": 4.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 3.5,
+    "memory2s": 3.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600,
+    "seconds": 1033
+   },
+   "overLineNow": [
+    "1241-1282 (primary 3)",
+    "1449-1524 (15% 3.5, primary 3.5, 2 s 3.5)"
+   ]
+  },
+  {
+   "id": "ai-PROTAGONIST-REFERENCE-100-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 5.5,
+    "area15": 6.5,
+    "memory2s": 5.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 1.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600,
+    "seconds": 942
+   },
+   "overLineNow": []
+  },
+  {
+   "id": "ai-PROTAGONIST-REFERENCE-8-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 4,
+    "area15": 4,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 5,
+    "area15": 5,
+    "memory2s": 4,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600,
+    "seconds": 1087
+   },
+   "overLineNow": [
+    "1612-1675 (15% 3.5, primary 3)",
+    "2443-2469 (primary 3)",
+    "2530-2635 (primary 5, 15% 5, 2 s 4)"
+   ]
+  },
+  {
+   "id": "ai-PROTAGONIST-REFERENCE-13-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 2.5,
+    "area15": 4,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "FAIL",
+    "primary": 4.5,
+    "area15": 4.5,
+    "memory2s": 4.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 3600,
+    "seconds": 952
+   },
+   "overLineNow": [
+    "1740-1795 (primary 3, 15% 4)",
+    "2117-2185 (15% 4.5, primary 4.5, 2 s 4.5)",
+    "2323-2390 (primary 3)"
+   ]
+  },
+  {
+   "id": "clash-night-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "FAIL",
+    "primary": 3.5,
+    "area15": 4,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2.5,
+    "area15": 2.5,
+    "memory2s": 2.5,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500,
+    "seconds": 491
+   },
+   "overLineNow": []
+  },
+  {
+   "id": "signaturecity-reduced",
+   "scene": "moved",
+   "before": {
+    "verdict": "OVER GATE",
+    "primary": 3,
+    "area15": 3,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500
+   },
+   "after": {
+    "verdict": "OVER GATE",
+    "primary": 3,
+    "area15": 3,
+    "memory2s": 3,
+    "red": 0,
+    "readOnce": false,
+    "ticks": 1500,
+    "seconds": 532
+   },
+   "overLineNow": [
+    "1364-1392 (primary 3)"
+   ]
+  },
+  {
+   "id": "ai-7-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": true,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 2,
+    "area15": 2.5,
+    "memory2s": 2,
+    "red": 0,
+    "readOnce": true,
+    "ticks": 3600,
+    "seconds": 344
+   },
+   "overLineNow": []
+  },
+  {
+   "id": "ai-9-reduced",
+   "scene": "higher",
+   "before": {
+    "verdict": "PASS",
+    "primary": 1.5,
+    "area15": 1.5,
+    "memory2s": 1,
+    "red": 0,
+    "readOnce": true,
+    "ticks": 3600
+   },
+   "after": {
+    "verdict": "PASS",
+    "primary": 1,
+    "area15": 1.5,
+    "memory2s": 1,
+    "red": 0,
+    "readOnce": true,
+    "ticks": 3600,
+    "seconds": 331
+   },
+   "overLineNow": []
+  }
+ ]
+}
