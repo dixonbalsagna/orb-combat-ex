@@ -1,0 +1,103 @@
+extends SceneTree
+## CAMERA SCRATCH: the look pair's staged S9 scene headless (seed 39, horde, seat 0 played, the kept target on), rig off and on.
+## Per tick: the staged body's place in seat 0's picture (screen x / width), its held weight, the rig's held set, zoom, the would-be pick.
+const VW := 960.0
+const VH := 540.0
+var _aim := -1
+var D := 15.0
+const T0 := 200
+
+func _pt(S: SimState, t0: int) -> SimIntent:
+	var t: int = t0 - T0
+	var i := SimIntent.new()
+	var A = S.fighters[0]
+	if t == 60:
+		_aim = -1
+		for k in range(S.fighters.size() - 1, SimHorde.seats - 1, -1):
+			var M = S.fighters[k]
+			if not M.out and M.hd != null and M.hd.phase != 6:
+				_aim = k
+				break
+	if _aim < 0 or t < 60 or t > 140:
+		return i
+	var M = S.fighters[_aim]
+	if t < 100:
+		var side: float = 1.0 if A.face >= 0.0 else -1.0
+		M.x = SimWrap.wrap(A.x + side * D * 75.0)
+		M.y = A.y
+		M.vx = 0.0
+		M.vy = 0.0
+		M.hd.phase = 5
+		M.hd.t = S.tick + 100000
+		var j := 0
+		for k in range(SimHorde.seats, S.fighters.size()):
+			var O = S.fighters[k]
+			if k == _aim or O.out or O.hd == null or O.hd.phase == 6:
+				continue
+			O.x = SimWrap.wrap(A.x - side * (35.0 + 1.5 * j) * 75.0)
+			O.y = A.y
+			O.vx = 0.0
+			O.vy = 0.0
+			O.hd.phase = 5
+			O.hd.t = S.tick + 100000
+			j += 1
+	if t <= 101:
+		i.mx = signf(SimWrap.sdx(A.x, M.x))
+	i.light = t == 100
+	return i
+
+var _out: Array = []
+var _wp99 := -1
+var _mk := -1
+const VERB := false
+func _run(on: bool) -> void:
+	_out = []
+	DirInterrupt.data().target.enabled = true
+	_aim = -1
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 39, {"p1": false, "p2": true}, {"horde": true, "intro": false})
+	var rig := SplitRig.new()
+	rig.swing_view = CamPlaces.piece("swingView")
+	rig.target_frame = on
+	rig.reset(S, VW, VH)
+	for t in range(160 + T0):
+		var ins: Array = [_pt(S, t), null]
+		while ins.size() < S.fighters.size():
+			ins.append(null)
+		SimCore.step(S, ins)
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, VW, VH, ev)
+		var fr: SplitFrame = rig.current()
+		var u: int = t - T0
+		if _aim >= 0 and u >= 60 and u <= 140:
+			var M2 = S.fighters[_aim]
+			var p2: Vector2 = fr.screen_pos(0, M2.x, M2.y + CamParams.CHEST, float(M2.z))
+			var inn: bool = p2.x >= 0.0 and p2.x <= VW and p2.y >= 0.0 and p2.y <= VH
+			if not inn and (u <= 100 or int(S.horde.mark[0]) == _aim):
+				_out.append(u)
+			if u == 99:
+				_wp99 = DirHorde.wouldPick(S, S.fighters[0])
+				var A9 = S.fighters[0]
+				for k in range(0):
+					var F = S.fighters[k]
+					print("   t99 body %d out %s phase %s dx %.1f bh dy %.1f bh face %.0f team %s" % [k, str(F.out), str(F.hd.phase) if F.hd != null else "-", SimWrap.sdx(A9.x, F.x) / 75.0, (F.y - A9.y) / 75.0, float(F.face), str(F.team) if "team" in F else "?"])
+			if u == 104:
+				_mk = int(S.horde.mark[0])
+		if _aim >= 0 and u >= 60 and u <= 140 and u % 10 == 0 and VERB:
+			var M = S.fighters[_aim]
+			var A = S.fighters[0]
+			var sp: Vector2 = fr.screen_pos(0, M.x, M.y + CamParams.CHEST, float(M.z))
+			var sa: Vector2 = fr.screen_pos(0, A.x, A.y + CamParams.CHEST, float(A.z))
+			var wp: int = DirHorde.wouldPick(S, A)
+			print("%s t%d aim %d mode %s z %.3f body x %.2f y %.2f | seat x %.2f | gap %.1f bh | mark %d wouldPick %d heldMx %.2f | tgf %s hw %s" % ["ON " if on else "OFF", t, _aim, fr.mode, fr.cam_z[0], sp.x / VW, sp.y / VH, sa.x / VW, absf(SimWrap.sdx(A.x, M.x)) / 75.0, int(S.horde.mark[0]), wp, float(A.heldMx) if "heldMx" in A else 0.0, str(rig._tgf), str(rig._tgf_hw)])
+	print("D %.0f %s: staged body %d; would-be pick at 99 %d; mark after press %d; out of the picture %d ticks of 81 (%s)" % [D, "ON " if on else "OFF", _aim, _wp99, _mk, _out.size(), str(_out)])
+	SimCore.dispose(S)
+
+func _init() -> void:
+	for d in [14.0, 16.0, 17.0]:
+		D = d
+		_run(false)
+		_run(true)
+	quit(0)

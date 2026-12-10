@@ -1,0 +1,14 @@
+#!/bin/bash
+# one recording at a time: before (pr_b) then after (pr_a), reduced (the default look) then normal; then each half through encode.py (picture + strip under it)
+SP="${SP}"
+R="C:/Users/<user>/Documents/Claude Proj/Breakers-Like"
+export MERIDIAN_SESSION=meridian-camera MSYS_NO_PATHCONV=1
+cd "$R" || exit 1
+for m in reduced normal; do for t in pr_b pr_a; do
+  o="$SP/pairk/raw2_${t}_$m"; [ -e "$o" ] && { echo "EXISTS $o" >> "$SP/pairk/run2.out"; exit 1; }
+  echo "START $t $m $(date +%H:%M:%S)" >> "$SP/pairk/run2.out"
+  timeout 1500 node "$SP/pairk/rec.mjs" "$R/tools/clips/make.mjs" "$SP/w_$t" "$o" "$m" > "$SP/pairk/rec2_${t}_$m.log" 2>&1
+  echo "END $t $m rc=$? $(date +%H:%M:%S) $(tail -1 "$SP/pairk/rec2_${t}_$m.log")" >> "$SP/pairk/run2.out"
+  python tools/clips/encode.py --in "$o" --out "$SP/pairk/enc2_${t}_$m" --format png --width 960 --fps 30 --strip "$o/strip.json" >> "$SP/pairk/run2.out" 2>&1
+done; done
+echo run-done >> "$SP/pairk/run2.out"
