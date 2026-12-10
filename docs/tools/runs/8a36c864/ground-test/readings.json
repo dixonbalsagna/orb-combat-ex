@@ -1,0 +1,73 @@
+{
+ "clip": "transform-reduced",
+ "mode": "reduced",
+ "date": "2026-12-10",
+ "base": "8a36c8644",
+ "reference": {
+  "commit": "86d0af0cb",
+  "primary": 3.5,
+  "area15": 3.5,
+  "memory2s": 3.5,
+  "overLine": [
+   "256-307 (primary 3)",
+   "1240-1297 (15% 3.5, primary 3.5, 2 s 3.5)"
+  ],
+  "recordedIn": "docs/tools/runs/86d0af0c"
+ },
+ "runs": [
+  {
+   "variant": "norebake",
+   "what": "the fair rebake reverted",
+   "revertedCommit": "4f1e119bb",
+   "builtFrom": "e1d27cef4",
+   "webPckBytes": 12562464,
+   "verdict": "FAIL",
+   "primary": 3.5,
+   "area15": 3.5,
+   "memory2s": 3.5,
+   "red": 0,
+   "ticks": 1500,
+   "seconds": 580,
+   "overLine": [
+    "256-307 (primary 3)",
+    "1240-1297 (15% 3.5, primary 3.5, 2 s 3.5)"
+   ]
+  },
+  {
+   "variant": "nocalm",
+   "what": "the calm rebuild reverted",
+   "revertedCommit": "56691cac8",
+   "builtFrom": "850f6aa16",
+   "webPckBytes": 12570464,
+   "verdict": "FAIL",
+   "primary": 4,
+   "area15": 4,
+   "memory2s": 3,
+   "red": 0,
+   "ticks": 1500,
+   "seconds": 579,
+   "overLine": [
+    "256-343 (primary 4, 15% 4)",
+    "1240-1297 (15% 3.5)"
+   ]
+  },
+  {
+   "variant": "control",
+   "what": "nothing reverted (control)",
+   "revertedCommit": null,
+   "builtFrom": "8a36c8644",
+   "webPckBytes": 12571248,
+   "verdict": "FAIL",
+   "primary": 4,
+   "area15": 4,
+   "memory2s": 3,
+   "red": 0,
+   "ticks": 1500,
+   "seconds": 576,
+   "overLine": [
+    "256-343 (primary 4, 15% 4)",
+    "1240-1297 (15% 3.5)"
+   ]
+  }
+ ]
+}
