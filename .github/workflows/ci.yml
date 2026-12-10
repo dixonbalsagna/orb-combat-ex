@@ -331,7 +331,7 @@ jobs:
   # The Godot headless checks, in three jobs (A-TOOLS-08, 2026-11-14). They were one job that ran 43 to 63 minutes under a limit of 75 (runs 43553420852, 43554356718, 43569719695). Each job now has a written
   # budget, two thirds of its limit, and a new check goes into the job its kind belongs to: 1 the parity, the replays, the states and the memos; 2 the field, the cross-fight and the power checks; 3 the rollback
   # and the render checks. A step that matches no group of the split goes to job 3. Measured per step before the split (minutes): job 1 about 16 to 20, job 2 about 14 to 18, job 3 about 20 to 25.
-  # godot-parity is three jobs since 2026-11-22 (godot-parity, godot-parity-b, godot-parity-c): it took 42.6 of 45 minutes on GW1b (run 45053322332; 6.7 for the GDScript parity alone on the last green run, 13.2 now) and any slower runner would cancel it.
+  # godot-parity is four jobs since 2026-12-10 (godot-parity, godot-parity-b, godot-parity-c and godot-parity-d, the camera checks; it was three since 2026-11-22): it took 42.6 of 45 minutes on GW1b (run 45053322332; 6.7 for the GDScript parity alone on the last green run, 13.2 now) and any slower runner would cancel it.
   godot-parity:
     name: Godot headless checks 1 of 3 (GDScript parity, places)
     runs-on: ubuntu-24.04
@@ -392,9 +392,9 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/blur_loop_check.gd'
 
   godot-parity-c:
-    name: Godot headless checks 1 of 3, c (fork, memos, chase, camera)
+    name: Godot headless checks 1 of 3, c (fork, memos, chase)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; measured about 13 on run 45053322332 (fork 1.0 and 0.9, memo 1.2, chase 0.9, the 13 camera checks 8.8); 26.5 on run 48449406980 (8a36c8644: the 20 camera checks 22.0), so it is close to its budget
+    timeout-minutes: 45   # budget 30 min; the camera checks moved to godot-parity-d on 2026-12-10: this job ran 26.5 min on run 48449406980 (8a36c8644) and the 19 camera steps were 18.6 of it; what is left is about 8 (fork 2.6, memo 1.2, chase 3.4, set-up 0.6)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -417,6 +417,20 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/chase_tap_check.gd'
       - name: Chase rush check (a rush at a body in the air keeps the split open and the pane follows him, no flapping, the picture's step and jolt inside their limits)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/chase_rush_check.gd'
+
+  # The camera checks, split from godot-parity-c on 2026-12-10 (the job ran 26.5 of its 30 minutes on run 48449406980, so the next camera check would have gone over its budget). A new camera check goes here.
+  godot-parity-d:
+    name: Godot headless checks 1 of 3, d (camera)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; about 19.2 from the step times of run 48449406980 (the 19 camera steps 18.6, set-up 0.6): the first run after the split re-measures it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # A fresh clone has no class cache: the import pass registers the class_name scripts.
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
       # Camera's checks (A-CAMERA-01; Camera's answer via the EP, 2026-11-14): about 215 s in all on a PC. split_sweep (633 s) runs nightly instead (.github/workflows/camera-nightly.yml).
       - name: Camera cross ko check (a KO across the seam)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/cross_ko_check.gd'
@@ -1091,7 +1105,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-sim, godot-sim-b, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, net, net-b, net-2, net-3, net-4, net-5, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-sim, godot-sim-b, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, net, net-b, net-2, net-3, net-4, net-5, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
