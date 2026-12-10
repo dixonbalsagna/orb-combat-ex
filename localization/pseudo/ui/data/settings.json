@@ -27,6 +27,8 @@
         "struggle_push_p2",
         "brace_style",
         "brace_style_p2",
+        "target_tap",
+        "target_tap_p2",
         "touch_preset",
         "left_handed",
         "control_hints",
@@ -368,6 +370,18 @@
     "brace_style_p2": {
       "flick": "[Fĺíçķ]",
       "press": "[Büüţţöñ ööñĺý]"
+    },
+    "target_tap": {
+      "off": "[Öff]",
+      "soft": "[Šöfţ]",
+      "medium": "[Méďíüm]",
+      "strong": "[Šţŕöñĝ]"
+    },
+    "target_tap_p2": {
+      "off": "[Öff]",
+      "soft": "[Šöfţ]",
+      "medium": "[Méďíüm]",
+      "strong": "[Šţŕöñĝ]"
     },
     "touch_preset": {
       "touch-simple": "[Šímpĺé]",

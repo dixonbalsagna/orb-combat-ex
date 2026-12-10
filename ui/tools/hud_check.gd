@@ -117,6 +117,7 @@ func _run() -> void:
 	await _plain_words_rules()
 	await _horde_caption_rules()
 	await _horde_target_words_rules()
+	await _target_tap_row_rules()
 	await _launch_marks_rules()
 	await _tug_rules()
 	await _struggle_record_rules()
@@ -14750,6 +14751,102 @@ func _horde_caption_rules() -> void:
 
 
 ## The target spec's step 2 (docs/ui/horde-ui.md, "A shot with nobody"): a shot pressed with nobody to shoot at is refused by the sim (`press_refused`, source `horde_none`) and says "No target" in the refusal words' place; the change of target has a caption, "New target", that only Audio's knock brings (the class `horde.target`), and only with Captions on. The sim's own `horde_target` cue draws nothing: nothing over a fighter, no text of its own mid-fight.
+## The Target tap rows (docs/ui/target-tap-row.md): Off, Soft, Medium or Strong, in Controls after Brace style, one for each player, listed only while Controls' switch is on (target_tap_live), the same rule as the
+## beam rumble rows, and player two's only while two people play, like the D-pad mirror's. A row changes the stored option and says so with option_changed; it writes nothing to the sim. The key is Controls' to name:
+## TAP_KEY is the one place a rename starts here. Everything is read with .get, so the rows fail one by one, not by a crash, on a build without the row.
+const TAP_KEY := "target_tap"
+func _target_tap_row_rules() -> void:
+	UiData.set_feature("target_tap_live", null)
+	var shipped_off: bool = not UiData.feature("target_tap_live")   # the data's own state
+	var prefs_before: String = UiPrefs.path
+	UiPrefs.path = "user://ui_prefs_test_tap.json"
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	var od: Dictionary = UiData.options()
+	var o: Dictionary = od.get(TAP_KEY, {})
+	var o2: Dictionary = od.get(TAP_KEY + "_p2", {})
+	UiData.set_feature("target_tap_live", false)
+	var off_one: PackedStringArray = _rh_keys(false)
+	var off_two: PackedStringArray = _rh_keys(true)
+	UiData.set_feature("target_tap_live", true)
+	var on_one: PackedStringArray = _rh_keys(false)
+	var on_two: PackedStringArray = _rh_keys(true)
+	var row: Dictionary = {}
+	var sec_of := ""
+	var sec_now := ""
+	var order: PackedStringArray = []
+	UiSettings.two_humans = true
+	UiData.set_feature("right_hand", true)   # Brace style's rows are listed only while the right-hand attacks are on
+	for r in UiSettings.rows():
+		if str(r["kind"]) == UiSettings.HEADING:
+			sec_now = str(r.get("section", ""))
+		else:
+			order.append(str(r["key"]))
+			if str(r["key"]) == TAP_KEY:
+				row = r
+				sec_of = sec_now
+	UiSettings.two_humans = false
+	UiData.set_feature("right_hand", null)
+	var at: int = order.find(TAP_KEY)
+	_ok(not o.is_empty() and o.get("choices", []) == ["off", "soft", "medium", "strong"] and str(o.get("default", "")) == "medium" and not o2.is_empty() and o2.get("choices", []) == o.get("choices", []) and str(o2.get("default", "")) == "medium" and str(o2.get("label", "")) == "Target tap, player 2", "target tap rows: each player has an option with Off, Soft, Medium and Strong in that order, Medium to begin with, player two's labelled for player two")
+	_ok(not o.is_empty() and not o2.is_empty() and not off_one.has(TAP_KEY) and not off_one.has(TAP_KEY + "_p2") and not off_two.has(TAP_KEY) and not off_two.has(TAP_KEY + "_p2") and shipped_off, "target tap rows: the options exist but neither row is listed while Controls' switch is off (the shipped state)")
+	_ok(on_one.has(TAP_KEY) and not on_one.has(TAP_KEY + "_p2") and on_two.has(TAP_KEY) and on_two.has(TAP_KEY + "_p2"), "target tap rows: once it is on, player one's is listed always and player two's only while two people play")
+	var words: Array = []
+	for c in o.get("choices", []):
+		words.append(UiSettings.choice_word(TAP_KEY, c))
+	var words2: Array = []
+	for c in o2.get("choices", []):
+		words2.append(UiSettings.choice_word(TAP_KEY + "_p2", c))
+	_ok(sec_of == "controls" and str(row.get("kind", "")) == UiSettings.CHOICE and bool(row.get("enabled", false)) and str(row.get("label", "")) == "Target tap" and words == ["Off", "Soft", "Medium", "Strong"] and words2 == words, "target tap rows: choice rows in Controls called Target tap, the words Off, Soft, Medium and Strong for both (%s)" % str(words))
+	_ok(at > 0 and order[at - 1] == "brace_style_p2" and order[at + 1] == TAP_KEY + "_p2", "target tap rows: they sit after Brace style, player two's under player one's (%s)" % str(order.slice(maxi(at - 1, 0), at + 2)))
+	var banned := false
+	for ho in [o, o2]:
+		var help: String = str((ho as Dictionary).get("help", "")).to_lower().replace(".", " ").replace(",", " ")
+		banned = banned or help.strip_edges() == "" or str((ho as Dictionary).get("help", "")).length() > 160 or not bool((ho as Dictionary).get("accessibility", false))
+		for w in ["kill", "dead", "death", "die", "yet", "soon", "later", "haptic", "motor", "light"]:
+			banned = banned or (" " + help + " ").contains(" " + w + " ")
+	_ok(not banned, "target tap rows: the help is plain words (no jargon, no death word, no promise, not the attack's name), short, and in the accessibility list")
+	# The row steps round the four values.
+	var seen: Array = []
+	var cur = UiSettings.value_of(row, {}) if not row.is_empty() else null
+	seen.append(cur)
+	for i in range(4):
+		cur = UiSettings.stepped(row, {TAP_KEY: cur}, 1) if not row.is_empty() else null
+		seen.append(cur)
+	var back = UiSettings.stepped(row, {TAP_KEY: "off"}, -1) if not row.is_empty() else null
+	_ok(seen == ["medium", "strong", "off", "soft", "medium"] and back == "strong", "target tap rows: a step goes medium, strong, off, soft, medium and back from off to strong (%s)" % str(seen))
+	# A pick changes the stored value, for each player on their own, and is told to the host once per change.
+	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	root.add_child(hud)
+	await process_frame
+	var heard: Array = []
+	hud.option_changed.connect(func(k: String, v) -> void:
+		if k.begins_with(TAP_KEY):
+			heard.append([k, v]))
+	var models_before: int = hud.hub.models.size()
+	hud.settings_set(TAP_KEY, "strong")
+	var strong_ok: bool = str(hud.opts.get(TAP_KEY, "")) == "strong" and str(hud.opts.get(TAP_KEY + "_p2", "")) == "medium"
+	hud.settings_set(TAP_KEY, "strong")
+	hud.settings_set(TAP_KEY + "_p2", "off")
+	hud.settings_set(TAP_KEY, "nonsense")
+	_ok(strong_ok and heard == [[TAP_KEY, "strong"], [TAP_KEY + "_p2", "off"], [TAP_KEY, "medium"]] and str(hud.opts.get(TAP_KEY + "_p2", "")) == "off" and hud.hub.models.size() == models_before, "target tap rows: a pick changes only that player's stored value and is told to the host once per change; a value that is not a choice becomes Medium (heard %s)" % str(heard))
+	hud.settings_set(TAP_KEY, "soft")
+	hud.settings_set(TAP_KEY + "_p2", "strong")
+	hud.queue_free()
+	await process_frame
+	var hud2: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	root.add_child(hud2)
+	await process_frame
+	hud2.load_saved_options()
+	_ok(str(hud2.opts.get(TAP_KEY, "")) == "soft" and str(hud2.opts.get(TAP_KEY + "_p2", "")) == "strong", "target tap rows: after a save and a reload each player's value reads back the same (%s, %s)" % [str(hud2.opts.get(TAP_KEY, "")), str(hud2.opts.get(TAP_KEY + "_p2", ""))])
+	hud2.queue_free()
+	await process_frame
+	UiData.set_feature("target_tap_live", null)
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = prefs_before
+
+
 func _horde_target_words_rules() -> void:
 	var refusal_before: bool = UiData.feature("refusal_words")   # put back what the run had: earlier rules leave it on or off
 	UiData.set_feature("refusal_words", true)

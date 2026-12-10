@@ -666,6 +666,32 @@
         "press"
       ]
     },
+    "target_tap": {
+      "default": "medium",
+      "group": "controls",
+      "label": "[Ţááŕĝééţ ţáp]",
+      "help": "[ÅÅ šĥööŕţ ţááp ööñ ýýööüüŕ çööñţŕööĺĺééŕ ŵĥééñ ýýööüüŕ ţááŕĝééţ çĥááñĝééš ţöö ááñööţĥééŕ ééñéémýý ýýööüü ďííď ñööţ pííçķ, fööŕ ééxáámpĺéé ŵĥééñ šöömééööñéé ééĺšéé ķñööçķš ýýööüüŕš ďööŵñ. ÖÖff ţüüŕñš ííţ ööff. ~~~~~~~~~]",
+      "accessibility": true,
+      "choices": [
+        "off",
+        "soft",
+        "medium",
+        "strong"
+      ]
+    },
+    "target_tap_p2": {
+      "default": "medium",
+      "group": "controls",
+      "label": "[Ţááŕĝééţ ţááp, pĺááýýééŕ 2]",
+      "help": "[Ţĥéé šááméé fööŕ pĺááýýééŕ ţŵöö ŵĥééñ ţŵöö pééööpĺéé pĺááýý. Pĺááýýééŕ ööñéé'š ííš ţĥéé ööñéé ááböövéé. ]",
+      "accessibility": true,
+      "choices": [
+        "off",
+        "soft",
+        "medium",
+        "strong"
+      ]
+    },
     "brace_style_p2": {
       "default": "flick",
       "group": "controls",
