@@ -1,0 +1,15 @@
+#!/bin/bash
+# target-frame look pair on 8a36c8644: web exports of pr_b (kept target on, frame off) and pr_a (both on), staged S9 scene, one at a time.
+SP="${SP}"
+R="C:/Users/<user>/Documents/Claude Proj/Breakers-Like"
+GR="$R/tools/godot-run.sh"
+export ORB_GODOT_EXE="$HOME/AppData/Local/Programs/Godot/4.7.2/Godot_v4.7.2-stable_win64_console.exe"
+for t in ${ONLY:-pr_b pr_a}; do
+  mkdir -p "$SP/w5_$t"
+  D="$(ORB_RUN_DATA="$SP/ord_x5_$t" bash "$GR" --fresh --where)"
+  ORB_RUN_DATA="$D" timeout 1200 bash "$GR" --headless --path "$SP/$t" --import > "$SP/j3p/prx5_${t}_imp.log" 2>&1
+  ORB_RUN_DATA="$D" timeout 1800 bash "$GR" --headless --path "$SP/$t" --export-release Web "$SP/w5_$t/index.html" > "$SP/j3p/prx5_${t}_exp.log" 2>&1
+  echo "$t export rc=$? errors $(grep -ci 'error' "$SP/j3p/prx5_${t}_exp.log") tmpproject $(grep -c tmpproject "$SP/j3p/prx5_${t}_exp.log") $(date +%H:%M:%S)" >> "$SP/j3p/prx5.out"
+  ORB_RUN_DATA="$SP/ord_x5_$t" bash "$GR" --drop > /dev/null 2>&1
+done
+echo prx-done >> "$SP/j3p/prx5.out"

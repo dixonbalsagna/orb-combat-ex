@@ -1,0 +1,11 @@
+import sys
+from PIL import Image
+d, out, ticks = sys.argv[1], sys.argv[2], [int(t) for t in sys.argv[3].split(',')]
+ims = [Image.open(f"{d}/t-{t:06d}.jpg") for t in ticks]
+w, h = ims[0].size; s = 0.5
+tw, th = int(w*s), int(h*s)
+cols = 4; rows = (len(ims)+cols-1)//cols
+g = Image.new('RGB', (tw*cols, th*rows))
+for i, im in enumerate(ims):
+    g.paste(im.resize((tw, th)), ((i%cols)*tw, (i//cols)*th))
+g.save(out)

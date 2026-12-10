@@ -483,6 +483,12 @@ var _tgf_sid: int = 0   # the match state the cache was made for (a new match st
 var _tgf: Array = [[-1, -1], [-1, -1]]   # per seat: [its target, its would-be pick], -1 for none
 var _tgf_pc: Array = [-1, -1]   # per seat: the would-be pick the sim says now, waiting out TARGET_PICK_DWELL before the picture holds it ...
 var _tgf_pn: Array = [0, 0]     # ... and for how many ticks it has been that
+var _tgf_vpull: float = 0.0   # w12-target-frame-keep: how far the frame's own held bodies move the one view's framing height this tick, in world units (set by _many_set)
+var _tgf_pf: float = 0.0      # w12-target-frame-keep: how much the players-first keep acts this tick, 0 to 1: _tgf_vpf at once, let go over TARGET_KEEP_RELEASE
+var _tgf_hsh: float = 0.0     # w12-target-frame-keep: how far _target_keep moved the one view's focus, in world units (the last tick's: it runs after the height keep)
+var _tgf_sh: float = 0.0      # w12-target-frame-keep: the same move, signed (this tick's) ...
+var _tgf_sh_p: float = 0.0    # ... the last tick's ...
+var _tgf_dsh_p: float = 0.0   # ... and the last tick's change of it: a jump in the move is eased to, never led (the merged ease)
 var _tgf_hw: Array = [0.0, 0.0, 0.0, 0.0, 0.0]   # each body's held weight: toward 1 at TARGET_RATE while a seat holds it, toward 0 at MANY_RATE once none does (the keep pulls by it, in and out)
 
 
@@ -593,11 +599,82 @@ func _target_keep(S: SimState, mx: float, z: float) -> float:
 		d_lo = minf(d_lo, s_lo + minf(0.0, dk - s_lo) * w)
 		any = true
 	if not any:
+		_tgf_hsh = 0.0
+		_tgf_sh = 0.0
 		return mx
 	var lo: float = d_hi - hf
 	var hi: float = d_lo + hf
 	var sh: float = clampf(0.0, lo, hi) if lo <= hi else 0.5 * (lo + hi)
+	# w12-target-frame-keep: the seats come first. Where the seats and the pull can't all be inside 0.42 of the width, the frame leans
+	# toward the target only as far as it can with every seat still inside (where they all fit, this changes nothing; at the point they
+	# stop fitting both ways give the same shift, so nothing steps).
+	# The seats are kept inside at the tighter of this zoom and the zoom shown, as the height keep draws them, by how far the frame leans
+	# (its zoom-out lags behind a lean toward a body well off: kept at this zoom alone, the player was off the picture's edge for seven ticks).
+	var pf_h: float = maxf(_tgf_pf, clampf(absf(sh) * z / maxf(CamParams.MASS_DEV * vw, 1e-6), 0.0, 1.0))
+	var z_sh: float = maxf(z, _cur.cam_z[0] if (_cur != null and _cur.cam_z.size() > 0) else z)
+	var hf_s: float = 0.42 * vw / maxf(exp(lerpf(log(maxf(z, 0.001)), log(z_sh), pf_h)), 0.001)
+	var lo_s: float = s_hi - hf_s
+	var hi_s: float = s_lo + hf_s
+	if lo_s <= hi_s:
+		sh = clampf(sh, lo_s, hi_s)
+	_tgf_hsh = absf(sh)
+	_tgf_sh = sh
 	return SimWrap.wrap(mx + sh)
+
+
+## w12-target-frame-keep: how much the players-first keep acts, 0 to 1, at zoom z: the frame's own move of the one view, the larger of its pull
+## on the framing height (_tgf_vpull) and its lean of the focus (_tgf_hsh, the last tick's), drawn at z, over the picture momentum's room
+## (MASS_DEV of the width). Either moves the aim, so the zoom-out lags and the momentum runs past it (the w11 look pair's fault came from a lean
+## toward a held body behind, with no pull on the height). A held body the framing would hold anyway (in reach, the partner, already inside)
+## moves nothing, so the keep leaves the picture as main has it; a target well off brings it in whole within a few ticks of the hold, and it
+## follows the move as that eases in (no step); _tgf_pf lets it go over TARGET_KEEP_RELEASE.
+func _tgf_vpf(z: float) -> float:
+	return clampf(maxf(_tgf_vpull, _tgf_hsh) * z / maxf(CamParams.MASS_DEV * vw, 1e-6), 0.0, 1.0)
+
+
+## w12-target-frame-keep: the momentum's room as a fraction of the height: what the picture's momentum (_mass_stage) may run past its aim.
+func _tgf_vroom() -> float:
+	return CamParams.MASS_DEV * vw / maxf(vh, 1.0)
+
+
+## w12-target-frame-keep, the pitched view: the camera height that keeps each principal's chest inside VKEEP_TOP..VKEEP_BOT of the height
+## (less the momentum's room, _tgf_vroom), drawn at the tighter of the target zoom and the zoom shown. The
+## least move from cy, taken by the frame's own pull (_tgf_vpf); where the principals can't both be inside, cy as it was. No pull: cy.
+func _tgf_pitch_keep(S: SimState, cwx: float, cy: float, z: float, zmid: float, pair: Array) -> float:
+	var pf: float = _tgf_pf
+	if pf <= 0.0:
+		return cy
+	var z_sh: float = maxf(_mz, _cur.cam_z[0] if (_cur != null and _cur.cam_z.size() > 0) else _mz)
+	var zp: float = exp(lerpf(log(maxf(z, 0.001)), log(maxf(z, z_sh)), pf))
+	var v_in: float = _tgf_vroom() * pf
+	var bot: float = (CamParams.VKEEP_BOT - v_in) * vh
+	var top: float = (CamParams.VKEEP_TOP + v_in) * vh
+	# the camera heights that put each chest on each edge (a few Newton steps each; screen y falls as the camera rises)
+	var c_lo: float = -INF   # the camera may go no lower than this (a chest at the top edge)
+	var c_hi: float = INF    # nor higher than this (a chest at the bottom edge)
+	for f in pair:
+		var cy_at_bot: float = _tgf_pitch_solve(cwx, cy, zp, zmid, f, bot)
+		var cy_at_top: float = _tgf_pitch_solve(cwx, cy, zp, zmid, f, top)
+		c_hi = minf(c_hi, cy_at_bot)
+		c_lo = maxf(c_lo, cy_at_top)
+	if c_lo > c_hi:
+		return cy
+	return lerpf(cy, clampf(cy, c_lo, c_hi), pf)   # (by the pull: none, the pitched view as main has it)
+
+
+## The camera height at which fighter f's chest is drawn at screen height y_px (pitched; from cy, a few Newton steps).
+func _tgf_pitch_solve(cwx: float, cy: float, zp: float, zmid: float, f, y_px: float) -> float:
+	var c: float = cy
+	var fy: float = float(f.y) + CamParams.CHEST
+	var fz: float = float(f.z) - _fzm
+	for it in range(4):
+		var s0: float = SplitFrame.project(cwx, c, zp, _pitch_now, vw, vh, float(f.x), fy, fz).y
+		var s1: float = SplitFrame.project(cwx, c + 25.0, zp, _pitch_now, vw, vh, float(f.x), fy, fz).y
+		var slope: float = (s1 - s0) / 25.0
+		if absf(slope) < 1e-9:
+			break
+		c += (y_px - s0) / slope
+	return c
 
 
 ## The most any seat holds body k at (the one view frames every seat).
@@ -608,6 +685,11 @@ func _target_any(S: SimState, k: int) -> float:
 # ---------------------------------------------------------------------------------------------------- public
 
 func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+	_tgf_pf = 0.0   # (w12-target-frame-keep: a new match starts with the keep at rest)
+	_tgf_hsh = 0.0
+	_tgf_sh = 0.0
+	_tgf_sh_p = 0.0
+	_tgf_dsh_p = 0.0
 	_F = _roster(S)
 	_F_pair = [_F[0], _F[1]] if _horde else []
 	_line_k = _line_target()   # a new match takes the split line at once
@@ -3296,6 +3378,7 @@ func _merged_target(S: SimState) -> Vector3:
 	if time >= _dbl_contact - DT and time < _dbl_until:
 		ahead = maxf(ahead, CamParams.DOUBLE_SLIDE_SPAN)   # the pull-back starts at the contact, to hold both slides (6 bh each way)
 	var many_z: float = 0.0
+	_tgf_vpull = 0.0
 	_many_marks = []
 	if (many_framing or _horde) and _F.size() > 2:
 		var ms: Dictionary = _many_set(S, mx, ahead, dy_pair, y_mid)
@@ -3407,6 +3490,10 @@ func _merged_target(S: SimState) -> Vector3:
 		var hi_l: float = minf(da_l, db_l) + half_k
 		if lo_l <= hi_l:
 			mx = SimWrap.wrap(mx + clampf(_mlead, lo_l, hi_l))
+	if target_frame and _horde and not fold_active:
+		_tgf_pf = maxf(_tgf_vpf(z), _tgf_pf - DT / CamParams.TARGET_KEEP_RELEASE)   # w12-target-frame-keep: in at once, out over a second
+	else:
+		_tgf_pf = 0.0
 	if _pitch_now == 0.0 and vkeep:
 		# The pair's midpoint sits at 0.7 of the height, and the zoom may be held closer than the fit (the readable size, a push): then a
 		# pair far apart in height put the lower one at 0.93, a hair from the edge that opens the split at once (0.96), and a 39-unit
@@ -3414,8 +3501,24 @@ func _merged_target(S: SimState) -> Vector3:
 		# VKEEP_TOP to VKEEP_BOT of the height, centred if they can't be; the target moves only as they do, and the camera eases to it.
 		var ch_lo: float = minf(A.y, B.y) + CamParams.CHEST
 		var ch_hi: float = maxf(A.y, B.y) + CamParams.CHEST
-		var my_max: float = ch_lo + (CamParams.VKEEP_BOT - CamParams.PLANE_Y) * vh / maxf(z, 0.001)
-		var my_min: float = ch_hi - (CamParams.PLANE_Y - CamParams.VKEEP_TOP) * vh / maxf(z, 0.001)
+		# w12-target-frame-keep: the players come first. A held target pulls the height (through _many_set) and widens the zoom target, but the
+		# one view zooms out at its eased rate, so kept at the target zoom a target far above (or below) put the player's chest past the band at the
+		# zoom shown (0.94 of the height; the w11 look pair). While a held target pulls the height, the band is measured at the tighter of the
+		# target zoom and the zoom shown, by the frame's own pull (_tgf_vpf, 0 to 1, eased with it), so it never steps. Off, or no pull: as before.
+		# The picture's momentum (_mass_stage, after this keep) may run past its aim by MASS_DEV of the width, and a held target moves the aim (it
+		# carried the chest to 0.89 of the height, and to 0.91 while a target's weight eased in), so while a held target pulls the height the band
+		# keeps up to that much further in (by _tgf_vpf: the frame's own move of the aim, up or across, over the momentum's room; the camera eases to
+		# the new aim, so the picture never steps). Holding nobody, or only bodies the framing holds anyway, the band is as before: no change.
+		var z_v: float = z
+		var v_in: float = 0.0
+		if target_frame and _horde and not fold_active:
+			var pf_v: float = _tgf_pf
+			if pf_v > 0.0:
+				var z_sh: float = maxf(_mz, _cur.cam_z[0] if (_cur != null and _cur.cam_z.size() > 0) else _mz)
+				z_v = exp(lerpf(log(maxf(z, 0.001)), log(maxf(z, z_sh)), pf_v))
+				v_in = _tgf_vroom() * pf_v
+		var my_max: float = ch_lo + (CamParams.VKEEP_BOT - v_in - CamParams.PLANE_Y) * vh / maxf(z_v, 0.001)
+		var my_min: float = ch_hi - (CamParams.PLANE_Y - CamParams.VKEEP_TOP - v_in) * vh / maxf(z_v, 0.001)
 		var my_k: float = clampf(my, my_min, my_max) if my_min <= my_max else (my_min + my_max) * 0.5
 		my = clampf(my_k, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
 	if _pitch_now != 0.0:
@@ -3431,6 +3534,11 @@ func _merged_target(S: SimState) -> Vector3:
 			if absf(slope) < 1e-9:
 				break
 			cy += (vh * CamParams.PLANE_Y - s0) / slope
+		# w12-target-frame-keep: pitched, the pair's middle sits at 0.7, and a held target pulls that middle (a target 10 bh above pitched the
+		# view up 4 degrees and put the player's chest at 1.3 of the height, off the picture). While one pulls the players come first here too:
+		# each chest, drawn at the tighter zoom as above, is kept inside the band with the same room, by the frame's own pull (_tgf_vpf).
+		if target_frame and _horde and not fold_active:
+			cy = _tgf_pitch_keep(S, cwx, cy, z, zmid, [A, B])
 		my = clampf(cy, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
 	if sv_hold:
 		# the trial's struggle: the shot's push as it asks, but never so far that a fighter leaves the one view (its own edge rule, FRAME_MARGIN, 3% in)
@@ -3438,6 +3546,9 @@ func _merged_target(S: SimState) -> Vector3:
 		z = clampf(minf(z, 0.97 * CamParams.FRAME_MARGIN * vw / maxf(d_sv, 1.0)), z_min(vw), z)
 	if target_frame and _horde and not fold_active:
 		mx = _target_keep(S, mx, z)
+	else:
+		_tgf_hsh = 0.0
+		_tgf_sh = 0.0
 	return Vector3(SimWrap.wrap(mx), my, z)
 
 
@@ -3477,6 +3588,8 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 	hi = maxf(hi, r1)
 	y_lo = minf(y_lo, float(_F[1].y))
 	y_hi = maxf(y_hi, float(_F[1].y))
+	var y_lo0: float = y_lo   # w12-target-frame-keep: the set's height without the bodies only the frame holds in it (for _tgf_vpull)
+	var y_hi0: float = y_hi
 	var tier: float = 1.0
 	for f in _F:
 		tier = maxf(tier, float(f.tier))
@@ -3510,8 +3623,10 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 		var side: int = 1 if rk >= rel_mid else -1
 		var marked: bool = false
 		var tw: float = _target_any(S, k) if target_frame else 0.0   # w11-target-frame: a seat's kept target, held as a body in reach is
+		var t_own: bool = false   # (w12: in the set only because the frame holds it)
 		if absf(float(g.z) - fz) <= CamParams.MANY_DEPTH and tw > 0.0:
-			tgt = maxf(tw, 1.0 if (k == ps or (_horde and _in_reach(S, k))) else 0.0)   # (a target above the marker height is framed too: the picture holds who the next press goes at)
+			t_own = not (k == ps or (_horde and _in_reach(S, k)))
+			tgt = maxf(tw, 0.0 if t_own else 1.0)   # (a target above the marker height is framed too: the picture holds who the next press goes at)
 		elif gy - maxf(y_hi, float(one.y)) > CamParams.MANY_UP_BH * CamParams.BODY_H:
 			marked = true
 			side = 0
@@ -3536,6 +3651,9 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 			var wyh: float = maxf(y_hi, gy)
 			y_lo = lerpf(y_lo, wyl, w)
 			y_hi = lerpf(y_hi, wyh, w)
+			if not t_own:
+				y_lo0 = lerpf(y_lo0, minf(y_lo0, gy), w)
+				y_hi0 = lerpf(y_hi0, maxf(y_hi0, gy), w)
 			members.append([k, w])
 		if marked or w < 0.5:
 			_many_marks.append([k, side])
@@ -3544,6 +3662,8 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 	var pull: float = clampf(centre - rel_mid, -pull_max, pull_max)
 	var fx: float = SimWrap.wrap(mx + pull)
 	_many_dbg = [snappedf(rel_mid, 1.0), snappedf(centre, 1.0), snappedf(pull, 1.0), _bc_on, snappedf(lo, 1.0), snappedf(hi, 1.0)]
+	if target_frame and not _bc_on:
+		_tgf_vpull = absf((y_lo + y_hi) - (y_lo0 + y_hi0)) * 0.5
 	var rel_f: float = SimWrap.sdx(one.x, fx)
 	var half: float = maxf(absf(rel_f), absf(r1 - rel_f))
 	for mw in members:
@@ -3637,6 +3757,8 @@ func _snap_merged(S: SimState) -> void:
 	_pmx = t.x
 	_pmy = t.y
 	_pdy_m = 0.0
+	_tgf_sh_p = _tgf_sh
+	_tgf_dsh_p = 0.0
 
 
 func _own_zoom_target(S: SimState, i: int) -> float:
@@ -4606,6 +4728,9 @@ func _update_cameras(S: SimState) -> void:
 		var vmy: float = (mt.y - _pmy) / DT
 		if absf(vmx * DT) > 1500.0:
 			vmx = 0.0   # the midpoint's target flipped across the antipode: not a motion
+		var dsh: float = _tgf_sh - _tgf_sh_p
+		if absf(dsh - _tgf_dsh_p) * _mz / vw > CamParams.M_YJOLT:
+			vmx -= dsh / DT   # w12-target-frame-keep: the frame's lean jumped in a tick (a held body moved at once): eased to, not led into a step
 		if time >= CamParams.SPLIT_LOOK_FROM and absf(vmy * DT - _pdy_m) * _mz / vw > CamParams.M_YJOLT:   # (not the opening: its framing arriving is main's)
 			vmy = 0.0   # the height target jumped in a tick (the sim moved a body at once: a grapple's lock moves him 300 units): eased to, not led into a step
 		var mx_old: float = _mx
@@ -4645,6 +4770,8 @@ func _update_cameras(S: SimState) -> void:
 				_mx = SimWrap.wrap(_mx + (clampf(0.0, lo_k, hi_k) if lo_k <= hi_k else 0.5 * (dk_lo + dk_hi)))
 				opening_keeps += 1
 	_pdy_m = mt.y - _pmy
+	_tgf_dsh_p = _tgf_sh - _tgf_sh_p
+	_tgf_sh_p = _tgf_sh
 	_pmx = mt.x
 	_pmy = mt.y
 	if m_held:

@@ -1,0 +1,30 @@
+# CAMERA SCRATCH: side by side of the two encoded halves (picture + Tools' button strip under it), a label band ABOVE the pictures (nothing drawn over them).
+# Per tick: the share of picture pixels that differ (any channel > 8). Writes a GIF per mode, stills at the given ticks, and diff.txt.
+import sys, os, glob
+from PIL import Image, ImageDraw, ImageChops
+sp, out, ticks = sys.argv[1], sys.argv[2], [int(x) for x in sys.argv[3].split(',')]
+os.makedirs(out, exist_ok=True)
+lines = []
+for m in ('reduced', 'normal'):
+    B = sorted(glob.glob(f'{sp}/pairk/enc7_pr_b_{m}/*.png')); A = sorted(glob.glob(f'{sp}/pairk/enc7_pr_a_{m}/*.png'))
+    rb = sorted(glob.glob(f'{sp}/pairk/raw7_pr_b_{m}/t-*.jpg')); ra = sorted(glob.glob(f'{sp}/pairk/raw7_pr_a_{m}/t-*.jpg'))
+    assert len(B) == len(A) == len(rb) == len(ra), (m, len(B), len(A), len(rb), len(ra))
+    tk = [int(os.path.basename(p)[2:8]) for p in rb]
+    frames = []; diffs = []
+    for i in range(len(B)):
+        d = ImageChops.difference(Image.open(rb[i]).convert('RGB'), Image.open(ra[i]).convert('RGB')).convert('L').point(lambda v: 255 if v > 8 else 0)
+        share = sum(d.histogram()[255:]) / (d.width * d.height); diffs.append(share)
+        b = Image.open(B[i]).convert('RGB'); a = Image.open(A[i]).convert('RGB')
+        w, h = b.size; band = 28
+        c = Image.new('RGB', (w * 2 + 8, h + band), (20, 20, 20)); c.paste(b, (0, band)); c.paste(a, (w + 8, band))
+        g = ImageDraw.Draw(c)
+        g.text((8, 8), f'BEFORE: target frame off   ({m}, tick {tk[i]})', fill=(255, 255, 255)); g.text((w + 16, 8), f'AFTER: target frame on, w12 keep   ({m}, tick {tk[i]})', fill=(255, 255, 255))
+        frames.append(c)
+        if tk[i] in ticks: c.save(f'{out}/{m}-tick{tk[i]:03d}.png')
+    small = [f.resize((f.width // 2, f.height // 2)) for f in frames]
+    small[0].save(f'{out}/{m}-pair.gif', save_all=True, append_images=small[1:], duration=33, loop=0)
+    eng = [tk[i] for i in range(len(tk)) if diffs[i] > 0.001]
+    lines.append(f'{m}: {len(tk)} pictures, ticks {tk[0]}-{tk[-1]} every {tk[1]-tk[0]}; halves differ (>0.1% of pixels) at {len(eng)} of them, first {eng[0] if eng else None}, last {eng[-1] if eng else None}; most {max(diffs)*100:.1f}% at tick {tk[diffs.index(max(diffs))]}')
+    lines.append(f'{m} per tick: ' + ' '.join(f'{t}:{d*100:.1f}' for t, d in zip(tk, diffs)))
+open(f'{out}/diff.txt', 'w', newline='\n').write('\n'.join(lines) + '\n')
+print('\n'.join(l for l in lines if 'per tick' not in l))

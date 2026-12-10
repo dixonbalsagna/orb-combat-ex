@@ -23,6 +23,21 @@ extends SceneTree
 ##           within the step and jolt limits, and the focus never goes out and back while the stick is held.
 ##   rock    (cut 2) the stick rocked between two bodies 15 bh off on opposite sides every 8 ticks for 2 s: the focus's travel stays under ROCK.
 ##   freeze  (cut 2) the target changes during a hit's freeze (S.dirS.stop): the picture holds the old set until the freeze ends.
+##   high    (w12-target-frame-keep) one view, one player, a target taken 14 bh off and 10 bh above the seat (and, mirrored, 10 bh below): the
+##           player comes first. The seat's chest stays inside VKEEP_TOP..VKEEP_BOT of the height at the zoom drawn on every tick, the frame
+##           leans toward the target (the camera's height nearer it than with the switch off), no cut, steps within STEP.
+##   quiet   (w12-target-frame-keep) a Pile-On match (seeds 39 and 21, seat 0 idle, the kept target off, so the frame never holds a body), the
+##           rig on and off side by side for 1500 ticks: every drawn camera value is the same on as off (the frame changes nothing while it
+##           holds nobody).
+##   pair    (w12-target-frame-keep) the w11 look pair's scene: a Pile-On match (seed 39, seat 0 played), and after the opening the last pack
+##           body held 14 bh in front of seat 0 and 10 bh above, the rest of the pack 35 bh behind, the stick pushed at it 40 ticks and X
+##           pressed: the player's chest stays inside VKEEP_TOP..VKEEP_BOT on every tick of the one view, the frame leaning toward the target
+##           (in the picture more ticks than with the switch off). The fault this row was made for: a lean toward a held body behind, with no
+##           pull on the height, put the chest at 0.89 to 0.94. And the player stays inside 0.08..0.92 of the width on every tick, the staging's
+##           own move included (it places held bodies 35 bh off at once: the lean was led into a 0.76-of-the-width step and, kept at the
+##           target zoom while the shown zoom lagged, the player was off the picture's edge for seven ticks).
+##   quiet, held (w12-target-frame-keep) the same match with the kept target on: the frame holds a body in reach (in the picture anyway) within
+##           a second; until it first holds a body of its own (out of reach, not the partner), the picture on is the picture off.
 ## Every row: no cut on any tick, and each pane's step a tick within STEP (chase_rush_check's limits for a rush: 0.30, jolt 0.10).
 ## The last line is "target_frame_check: N checks passed" or the count failed.
 
@@ -519,6 +534,217 @@ func _freeze() -> void:
 	ok(frozen_n >= 5 and w_frozen == 0.0 and held_old and after > 0.5, "freeze: the target changes as a hit's freeze starts: for its %d frozen ticks the picture holds the old target (the new one's held weight %.3f), then takes the new one (%.2f after)" % [frozen_n, w_frozen, after])
 
 
+## The high row: one player, the target taken at (14 bh, up bh) once the scene has settled. Per tick: the seat's chest on screen (fraction of the
+## height), the target seen, and the camera's height; the lean is the mean camera height over the last 30 ticks, toward the target (+).
+func _high_run(up: float, on: bool) -> Dictionary:
+	_tOn(true)
+	var S := _stage([[40.0, 0.0, 1]], false)   # (settles 40 bh off, out of the framing; placed when the row starts, so the ease-in is measured)
+	S.horde.mark[2] = 0
+	S.horde.mark[0] = 2
+	_aim(S, 0, -1)
+	var rig := _rig(S, on)
+	_run(S, rig, SETTLE, _idle, 2, false)
+	S.fighters[2].x = SimWrap.wrap(S.fighters[0].x + 14.0 * BHU)
+	S.fighters[2].y = S.fighters[0].y + up * BHU
+	_aim(S, 0, 2)
+	var o: Dictionary = {"lo": 1.0, "hi": 0.0, "seen": 0, "cut": 0, "step": 0.0, "lean": 0.0}
+	var prev: SplitFrame = rig.current().duplicate()
+	var A = S.fighters[0]
+	for t in range(150):
+		_still(S)
+		A.hp = A.maxhp
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, VW, VH, ev)
+		var fr: SplitFrame = rig.current()
+		var cy: float = fr.screen_pos(0, A.x, A.y + CamParams.CHEST, float(A.z)).y / VH
+		o.lo = minf(o.lo, cy)
+		o.hi = maxf(o.hi, cy)
+		if _in(fr, S.fighters[2], 0):
+			o.seen += 1
+		if fr.cut:
+			o.cut += 1
+		else:
+			o.step = maxf(o.step, maxf(absf(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0]))), absf(float(fr.cam_y[0]) - float(prev.cam_y[0]))) * float(fr.cam_z[0]) / VW)
+		if t >= 120:
+			o.lean += (float(fr.cam_y[0]) - A.y) * signf(up) / 30.0
+		if trace:
+			print("  high %+.0f %s t%d %s pitch %.2f chest %.3f cam y %.0f z %.3f seen %s hw %s" % [up, "on" if on else "off", t, fr.mode, rig._pitch_now, cy, fr.cam_y[0], fr.cam_z[0], _in(fr, S.fighters[2], 0), str(rig._tgf_hw)])
+		prev = fr.duplicate()
+	SimCore.dispose(S)
+	_tOn(false)
+	return o
+
+
+func _high() -> void:
+	for up in [10.0, -10.0]:
+		var a: Dictionary = _high_run(up, true)
+		var b: Dictionary = _high_run(up, false)
+		var where: String = "above" if up > 0.0 else "below"
+		ok(a.lo >= CamParams.VKEEP_TOP and a.hi <= CamParams.VKEEP_BOT, "high: one player, the target 14 bh off and 10 bh %s: the player's chest stays inside the band on every tick (%.3f to %.3f of the height; the band %.2f to %.2f)" % [where, a.lo, a.hi, CamParams.VKEEP_TOP, CamParams.VKEEP_BOT])
+		ok(a.lean > b.lean + 1.0, "high, %s: the frame leans toward the target: the camera %.0f units its way of the seat over the last 30 ticks, against %.0f off (in the picture %d of 150 ticks, off %d)" % [where, a.lean, b.lean, a.seen, b.seen])
+		ok(a.cut == 0 and a.step <= STEP, "high, %s: eased: %d cuts, largest step %.4f of the width" % [where, a.cut, a.step])
+		print("      high, %s, the control: off, the chest %.3f to %.3f" % [where, b.lo, b.hi])
+
+
+## The quiet row: two copies of one match (the kept target off), one rig on and one off, stepped in lockstep; stops if the on rig ever holds a
+## body (a held weight over 0). The ticks compared, the first tick any drawn value differs (-1 if none), and the off picture's lowest chest.
+func _quiet_run(seed: int, held: bool = false) -> Dictionary:
+	_tOn(held)
+	var Ss: Array = []
+	var rigs: Array = []
+	for on in [true, false]:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, seed, {"p1": false, "p2": true}, {"horde": true, "intro": false})
+		Ss.append(S)
+		rigs.append(_rig(S, on))
+	var o: Dictionary = {"ticks": 0, "diff": -1, "chest": 0.0, "first": -1}
+	for t in range(1500):
+		var frs: Array = []
+		for i in range(2):
+			var S: SimState = Ss[i]
+			SimCore.step(S, [SimIntent.new(), null, null, null, null])
+			var ev: Array = S.out.fx.duplicate()
+			S.out.fx.clear()
+			S.out.feed.clear()
+			rigs[i].step(S, VW, VH, ev)
+			frs.append(rigs[i].current())
+		var own: bool = false
+		var r0: SplitRig = rigs[0]
+		for k in range(r0._tgf_hw.size()):
+			if float(r0._tgf_hw[k]) > 0.0:
+				if o.first < 0:
+					o.first = t
+				if k >= SimHorde.seats and k < Ss[0].fighters.size() and not (k == r0._many_partner or r0._in_reach(Ss[0], k)):
+					own = true
+		if own:
+			break
+		o.ticks += 1
+		var a: SplitFrame = frs[0]
+		var b: SplitFrame = frs[1]
+		var same: bool = a.mode == b.mode and a.cut == b.cut and a.sep == b.sep
+		for p in range(2):
+			same = same and a.cam_x[p] == b.cam_x[p] and a.cam_y[p] == b.cam_y[p] and a.cam_z[p] == b.cam_z[p]
+		if not same and o.diff < 0:
+			o.diff = t
+		var A = Ss[1].fighters[0]
+		if b.mode == "merged":
+			o.chest = maxf(o.chest, b.screen_pos(0, A.x, A.y + CamParams.CHEST, float(A.z)).y / VH)
+	for S in Ss:
+		SimCore.dispose(S)
+	_tOn(false)
+	return o
+
+
+func _quiet() -> void:
+	for seed in [39, 21]:
+		var q: Dictionary = _quiet_run(seed)
+		ok(q.diff < 0 and q.ticks == 1500, "quiet, seed %d: the kept target off, the frame holds nobody (%d ticks of 1500): the picture on is the picture off (first difference %d; the off picture's chest down to %.3f of the height)" % [seed, q.ticks, q.diff, q.chest])
+		var h: Dictionary = _quiet_run(seed, true)
+		ok(h.diff < 0 and h.first >= 0 and h.ticks - h.first >= 100, "quiet, held, seed %d: the kept target on, the frame holds a body in reach from tick %d; until it first holds one of its own (tick %d) the picture on is the picture off (first difference %d; the off picture's chest down to %.3f)" % [seed, h.first, h.ticks, h.diff, h.chest])
+
+
+## The pair row's scene (the w11 look pair's staged scene, with the side taken once: the w12 pair's v3): seat 0's intent at tick t0.
+var _pr_aim: int = -1
+var _pr_side: float = 1.0   # the side the staged body is held on, taken once (taken each tick, the seat turned to it and it swapped sides every tick)
+func _pair_pad(S: SimState, t0: int) -> SimIntent:
+	var t: int = t0 - SETTLE
+	var i := SimIntent.new()
+	var A = S.fighters[0]
+	if t == 60:
+		_pr_aim = -1
+		_pr_side = 1.0 if A.face >= 0.0 else -1.0
+		for k in range(S.fighters.size() - 1, SimHorde.seats - 1, -1):
+			var M = S.fighters[k]
+			if not M.out and M.hd != null and M.hd.phase != 6:
+				_pr_aim = k
+				break
+	if _pr_aim < 0 or t < 60 or t > 140:
+		return i
+	var M = S.fighters[_pr_aim]
+	if t < 100:
+		var side: float = _pr_side
+		M.x = SimWrap.wrap(A.x + side * 14.0 * BHU)
+		M.y = A.y + 10.0 * BHU
+		M.vx = 0.0
+		M.vy = 0.0
+		M.hd.phase = 5
+		M.hd.t = S.tick + 100000
+		var j := 0
+		for k in range(SimHorde.seats, S.fighters.size()):
+			var O = S.fighters[k]
+			if k == _pr_aim or O.out or O.hd == null or O.hd.phase == 6:
+				continue
+			O.x = SimWrap.wrap(A.x - side * (35.0 + 1.5 * j) * BHU)
+			O.y = A.y
+			O.vx = 0.0
+			O.vy = 0.0
+			O.hd.phase = 5
+			O.hd.t = S.tick + 100000
+			j += 1
+	if t <= 101:
+		i.mx = signf(SimWrap.sdx(A.x, M.x))
+	i.light = t == 100
+	return i
+
+
+func _pair_run(on: bool) -> Dictionary:
+	_tOn(true)
+	_pr_aim = -1
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 39, {"p1": false, "p2": true}, {"horde": true, "intro": false})
+	var rig := _rig(S, on)
+	var o: Dictionary = {"lo": 1.0, "hi": 0.0, "xlo": 1.0, "xhi": 0.0, "seen": 0, "cut": 0, "step": 0.0, "at": -1, "step0": 0.0}
+	var prev: SplitFrame = rig.current().duplicate()
+	for t in range(SETTLE + 160):
+		var ins: Array = [_pair_pad(S, t), null]
+		while ins.size() < S.fighters.size():
+			ins.append(null)
+		SimCore.step(S, ins)
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, VW, VH, ev)
+		var fr: SplitFrame = rig.current()
+		var u: int = t - SETTLE
+		if u >= 60 and u <= 140 and _pr_aim >= 0 and fr.mode == "merged":
+			var A = S.fighters[0]
+			var cy: float = fr.screen_pos(0, A.x, A.y + CamParams.CHEST, float(A.z)).y / VH
+			var cx: float = fr.screen_pos(0, A.x, A.y + CamParams.CHEST, float(A.z)).x / VW
+			o.lo = minf(o.lo, cy)
+			o.hi = maxf(o.hi, cy)
+			o.xlo = minf(o.xlo, cx)
+			o.xhi = maxf(o.xhi, cx)
+			if _in(fr, S.fighters[_pr_aim], 0):
+				o.seen += 1
+			if fr.cut:
+				o.cut += 1
+			else:
+				var st: float = maxf(absf(SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0]))), absf(float(fr.cam_y[0]) - float(prev.cam_y[0]))) * float(fr.cam_z[0]) / VW
+				if u == 60:
+					o.step0 = st   # tick 60 is the staging's own move: every pack body placed at once, held ones too
+				elif st > o.step:
+					o.step = st
+					o.at = u
+			if trace:
+				print("  pair %s u%d chest %.3f z %.3f pf %.2f x %.0f y %.0f cut %s" % ["on" if on else "off", u, cy, fr.cam_z[0], rig._tgf_pf if "_tgf_pf" in rig else -1.0, fr.cam_x[0], fr.cam_y[0], str(fr.cut)])
+		prev = fr.duplicate()
+	SimCore.dispose(S)
+	_tOn(false)
+	return o
+
+
+func _pair() -> void:
+	var a: Dictionary = _pair_run(true)
+	var b: Dictionary = _pair_run(false)
+	ok(a.lo >= CamParams.VKEEP_TOP and a.hi <= CamParams.VKEEP_BOT, "pair: the look pair's scene: the player's chest stays inside the band on every tick (%.3f to %.3f of the height; off %.3f to %.3f)" % [a.lo, a.hi, b.lo, b.hi])
+	ok(a.seen > b.seen, "pair: the frame holds the target: in the picture %d ticks of 81, against %d off" % [a.seen, b.seen])
+	ok(a.cut == 0 and a.step <= STEP and a.step0 <= STEP, "pair: eased: %d cuts, largest step %.4f of the width after the staging's move (at %d; off %.4f at %d), and %.4f on it (off %.4f)" % [a.cut, a.step, a.at, b.step, b.at, a.step0, b.step0])
+	ok(a.xlo >= 0.08 and a.xhi <= 0.92, "pair: the player stays inside the picture's width on every tick, the staging's move of held bodies included (%.3f to %.3f of the width; off %.3f to %.3f)" % [a.xlo, a.xhi, b.xlo, b.xhi])
+
+
 func _init() -> void:
 	trace = OS.get_cmdline_user_args().has("--trace")
 	_s9()
@@ -531,6 +757,9 @@ func _init() -> void:
 	_keep()
 	_rock()
 	_freeze()
+	_high()
+	_pair()
+	_quiet()
 	if fails == 0:
 		print("target_frame_check: %d checks passed" % checks)
 	else:

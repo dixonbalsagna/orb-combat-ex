@@ -1,0 +1,8 @@
+#!/bin/bash
+# w12 final cut: re-export both pair builds (1 Godot at a time), then the proof (serial suite, gates in 3 lanes) alongside the pair's recordings (one browser), then the frame-off identity probe on tk and tk0.
+bash "${SP}/j3p/prx5.sh"
+bash "${SP}/j3p/tkp.sh" &
+bash "${SP}/pairk/run7.sh"
+wait
+cd "${SP}/j3p" && { bash gr.sh tk offp2_tk res://tk_off_probe.gd & bash gr.sh tk0 offp2_tk0 res://tk_off_probe.gd & wait; }
+echo xr7-done >> "${SP}/j3p/prx5.out"

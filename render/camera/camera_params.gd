@@ -576,6 +576,7 @@ const HORDE_REACH_BH: float = 8.0     # a horde match: a pack body in the fight 
 const TARGET_FULL_BH: float = 18.0    # w11-target-frame (the target spec's S9): a seat's kept target is framed at full weight out to this many body heights (past the press's 17.8 bh reach) ...
 const TARGET_FAR_BH: float = 30.0     # ... its weight falling smoothly to 0 at this (the leash, where the sim drops the target): past the full distance the frame leans toward it, never a cut
 const TARGET_RATE: float = 0.1        # ... and its weight moves at most this a tick (10 ticks from 0 to 1, MANY_REACH_RATE's): a change of target eases in, the zoom and the focus easing after it
+const TARGET_KEEP_RELEASE: float = 1.0   # w12-target-frame-keep: the players-first keep comes in with the frame's move at once and lets go over this long (let go in a few ticks, the picture's momentum carried the chest to 0.91 of the height)
 const TARGET_PANE_PULL: float = 0.3   # ... a pane holding its seat's target lets the focus lean toward the set's centre by up to this much of the pane's width (MANY_PANE_PULL otherwise)
 const TARGET_PICK_DWELL: int = 10    # ... the body a press would pick is held only once the sim has said it for this many ticks (a stick rocked between two bodies sways nothing; a blow in hand drops it at once)
 const LH_SKY_ALT: float = 1500.0      # the rule does not engage for a body this high above the ground (units): the picture under a high flight is sky, which a chase does not change

@@ -1,0 +1,148 @@
+extends SceneTree
+## CAMERA SCRATCH: the look pair's staged S9 scene headless (seed 39, horde, seat 0 played, the kept target on), rig off and on.
+## Per tick: the staged body's place in seat 0's picture (screen x / width), its held weight, the rig's held set, zoom, the would-be pick.
+const VW := 960.0
+const VH := 540.0
+var _aim := -1
+var _side := 1.0
+var D := 15.0
+var UP := 10.0
+const T0 := 200
+
+func _pt(S: SimState, t0: int) -> SimIntent:
+	var t: int = t0 - T0
+	var i := SimIntent.new()
+	var A = S.fighters[0]
+	if t == 60:
+		_aim = -1
+		for k in range(S.fighters.size() - 1, SimHorde.seats - 1, -1):
+			var M = S.fighters[k]
+			if not M.out and M.hd != null and M.hd.phase != 6:
+				_aim = k
+				break
+		_side = 1.0 if A.face >= 0.0 else -1.0
+	if _aim < 0 or t < 60 or t > 140:
+		return i
+	var M = S.fighters[_aim]
+	if t < 100:
+		var side: float = _side
+		M.x = SimWrap.wrap(A.x + side * D * 75.0)
+		M.y = A.y + UP * 75.0
+		M.vx = 0.0
+		M.vy = 0.0
+		M.hd.phase = 5
+		M.hd.t = S.tick + 100000
+		var j := 0
+		for k in range(SimHorde.seats, S.fighters.size()):
+			var O = S.fighters[k]
+			if k == _aim or O.out or O.hd == null or O.hd.phase == 6:
+				continue
+			O.x = SimWrap.wrap(A.x - side * (35.0 + 1.5 * j) * 75.0)
+			O.y = A.y
+			O.vx = 0.0
+			O.vy = 0.0
+			O.hd.phase = 5
+			O.hd.t = S.tick + 100000
+			j += 1
+	if t <= 101:
+		i.mx = signf(SimWrap.sdx(A.x, M.x))
+	i.light = t == 100
+	return i
+
+var _out: Array = []
+var _cy: Array = []
+var _tin := 0
+var _wp99 := -1
+var _mk := -1
+const VERB := false
+func _run(on: bool) -> void:
+	_out = []
+	_cy = []
+	_tin = 0
+	DirInterrupt.data().target.enabled = true
+	_aim = -1
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 39, {"p1": false, "p2": true}, {"horde": true, "intro": false})
+	var rig := SplitRig.new()
+	rig.swing_view = CamPlaces.piece("swingView")
+	rig.target_frame = on
+	rig.reset(S, VW, VH)
+	for t in range(160 + T0):
+		var ins: Array = [_pt(S, t), null]
+		while ins.size() < S.fighters.size():
+			ins.append(null)
+		SimCore.step(S, ins)
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, VW, VH, ev)
+		var fr: SplitFrame = rig.current()
+		var u: int = t - T0
+		if u >= 56 and u <= 140:
+			if u <= 90:
+				var A0 = S.fighters[0]
+				var q: Vector2 = fr.screen_pos(0, A0.x, A0.y + CamParams.CHEST, float(A0.z))
+				var qm: Vector2 = Vector2(-9, -9)
+				if _aim >= 0:
+					var Mq = S.fighters[_aim]
+					qm = fr.screen_pos(0, Mq.x, Mq.y + CamParams.CHEST, float(Mq.z))
+				print("J %s u%d mode %s pitch %.2f cam %.0f %.0f z %.3f fz %.0f sep %.2f fade %.2f | me %.3f %.3f | tgt %.2f %.2f | pf %.2f hsh %.0f vpull %.0f" % ["ON " if on else "OFF", u, fr.mode, fr.pitch, fr.cam_x[0], fr.cam_y[0], fr.cam_z[0], fr.focus_z[0], fr.sep, fr.fade, q.x / VW, q.y / VH, qm.x / VW, qm.y / VH, float(rig.get("_tgf_pf") if rig.get("_tgf_pf") != null else -1.0), float(rig.get("_tgf_hsh") if rig.get("_tgf_hsh") != null else -1.0), float(rig.get("_tgf_vpull") if rig.get("_tgf_vpull") != null else -1.0)])
+				var hs := ""
+				for k in range(rig._tgf_hw.size()):
+					if float(rig._tgf_hw[k]) > 0.0 and k < rig._F.size():
+						var Fk = rig._F[k]
+						hs += " [%d id%d hw %.2f mw %.2f x %.2f]" % [k, S.fighters.find(Fk), float(rig._tgf_hw[k]), float(rig._many_w[k]) if k < rig._many_w.size() else -1.0, fr.screen_pos(0, Fk.x, Fk.y + CamParams.CHEST, float(Fk.z)).x / VW]
+				var F1 = rig._F[1]
+				print("   H %s u%d aim %d F1 id%d x %.2f held%s tgf %s" % ["ON " if on else "OFF", u, _aim, S.fighters.find(F1), fr.screen_pos(0, F1.x, F1.y + CamParams.CHEST, float(F1.z)).x / VW, hs, str(rig._tgf)])
+		if _aim >= 0 and u >= 60 and u <= 140:
+			var M2 = S.fighters[_aim]
+			var p2: Vector2 = fr.screen_pos(0, M2.x, M2.y + CamParams.CHEST, float(M2.z))
+			var inn: bool = p2.x >= 0.0 and p2.x <= VW and p2.y >= 0.0 and p2.y <= VH
+			var pa2: Vector2 = fr.screen_pos(0, S.fighters[0].x, S.fighters[0].y + CamParams.CHEST, float(S.fighters[0].z))
+			_cy.append(pa2.y / VH)
+			if pa2.y / VH > 0.84 or u % 10 == 0:
+				var ir: bool = rig._in_reach(S, _aim)
+				print("   %s u%d chest %.3f mode %s pitch %.2f z %.3f vpull %.0f pf %.2f hw %s reach %s partner %d mark %d" % ["ON " if on else "OFF", u, pa2.y / VH, fr.mode, rig._pitch_now, fr.cam_z[0], rig._tgf_vpull if "_tgf_vpull" in rig else -1.0, rig._tgf_vpf(fr.cam_z[0]) if on else 0.0, str(rig._tgf_hw), str(ir), rig._many_partner, int(S.horde.mark[0])])
+			if false:
+				print("    u%d solo %s/%d w %.2f pk %.2f rev %.2f ft %s mass %s anch0 %s off0 %s owns0 %s" % [u, rig.solo_kind, rig.solo_slot, rig.solo_w, rig._pk_mix, rig.reveal_w, str(rig.ft_offset), str(rig._mass_y) if "_mass_y" in rig else "-", str(rig._anchors[0]), str(rig._anch_off[0]), str(rig._owns[0])])
+			if false:
+				var cur: SplitFrame = rig.current()
+				print("    u%d chest %.3f | tgt my %.0f eased my %.0f shown y %.0f | eased z %.3f shown z %.3f | seat y %.0f vy %.0f | sep %.2f mode %s | wmax %.2f" % [u, pa2.y / VH, rig._pmy, rig._my, cur.cam_y[0], rig._mz, cur.cam_z[0], S.fighters[0].y, S.fighters[0].vy, cur.sep, cur.mode, rig._tgf_wmax(S)])
+			if inn:
+				_tin += 1
+			if not inn and (u <= 100 or int(S.horde.mark[0]) == _aim):
+				_out.append(u)
+			if u == 99:
+				_wp99 = DirHorde.wouldPick(S, S.fighters[0])
+				var A9 = S.fighters[0]
+				for k in range(0):
+					var F = S.fighters[k]
+					print("   t99 body %d out %s phase %s dx %.1f bh dy %.1f bh face %.0f team %s" % [k, str(F.out), str(F.hd.phase) if F.hd != null else "-", SimWrap.sdx(A9.x, F.x) / 75.0, (F.y - A9.y) / 75.0, float(F.face), str(F.team) if "team" in F else "?"])
+			if u == 104:
+				_mk = int(S.horde.mark[0])
+		if _aim >= 0 and u >= 96 and u <= 140 and u % 3 == 0 and VERB:
+			var M3 = S.fighters[_aim]
+			var A3 = S.fighters[0]
+			var pa: Vector2 = fr.screen_pos(0, A3.x, A3.y + CamParams.CHEST, float(A3.z))
+			var pm: Vector2 = fr.screen_pos(0, M3.x, M3.y + CamParams.CHEST, float(M3.z))
+			var ch3: float = A3.y + CamParams.CHEST
+			print("      tgt my %.0f eased my %.0f shown y %.0f | tgt z %.3f eased z %.3f shown z %.3f | chest %.0f: at tgt %.2f at shown %.2f" % [rig._pmy, rig._my, fr.cam_y[0], rig._pmz if "_pmz" in rig else -1.0, rig._mz, fr.cam_z[0], ch3, CamParams.PLANE_Y + (rig._pmy - ch3) * rig._mz / VH, pa.y / VH])
+			print("   u%d %s pitch %.3f F0 %d F1 %d (F1 dy %.1f bh) seat chest y %.2f target x %.2f y %.2f z %.3f hw %s" % [u, fr.mode, rig._pitch_now, rig._F.find(A3), rig._F.find(rig._F[1]), (rig._F[1].y - A3.y) / 75.0, pa.y / VH, pm.x / VW, pm.y / VH, fr.cam_z[0], str(rig._tgf_hw)])
+		if false:
+			var M = S.fighters[_aim]
+			var A = S.fighters[0]
+			var sp: Vector2 = fr.screen_pos(0, M.x, M.y + CamParams.CHEST, float(M.z))
+			var sa: Vector2 = fr.screen_pos(0, A.x, A.y + CamParams.CHEST, float(A.z))
+			var wp: int = DirHorde.wouldPick(S, A)
+			print("%s t%d aim %d mode %s z %.3f body x %.2f y %.2f | seat x %.2f | gap %.1f bh | mark %d wouldPick %d heldMx %.2f | tgf %s hw %s" % ["ON " if on else "OFF", t, _aim, fr.mode, fr.cam_z[0], sp.x / VW, sp.y / VH, sa.x / VW, absf(SimWrap.sdx(A.x, M.x)) / 75.0, int(S.horde.mark[0]), wp, float(A.heldMx) if "heldMx" in A else 0.0, str(rig._tgf), str(rig._tgf_hw)])
+	print("UP %+.0f D %.0f %s: seat chest y %.2f..%.2f; target in %d ticks;" % [UP, D, "ON " if on else "OFF", _cy.min(), _cy.max(), _tin])
+	print("   D %.0f %s: staged body %d; would-be pick at 99 %d; mark after press %d; out of the picture %d ticks of 81 (%s)" % [D, "ON " if on else "OFF", _aim, _wp99, _mk, _out.size(), str(_out)])
+	SimCore.dispose(S)
+
+func _init() -> void:
+	for up in [10.0]:
+		UP = up
+		D = 14.0
+		_run(false)
+		_run(true)
+	quit(0)

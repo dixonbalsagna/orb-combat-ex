@@ -1,0 +1,116 @@
+extends SceneTree
+## CAMERA SCRATCH (w12-target-frame-keep, the EP's question): can the frame's lean jump in a tick in real play? Pile-On matches, seat 0
+## played by a scripted pad (the stick at a random pack body for 30 to 90 ticks, then away or still; light, heavy, dodge and sprint at
+## random), seat 1 AI, the kept target on, the frame on. Each tick: the lean's change of step (what the rig's new lead rule tests). Where it is over
+## M_YJOLT of the width, the tick is listed with what moved: a body out or back (_F_out), a body moved over 300 units in a tick, the seam.
+const VW := 960.0
+const VH := 540.0
+const TICKS := 4000
+
+func _rig(S: SimState) -> SplitRig:
+	var rig := SplitRig.new()
+	rig.swing_view = CamPlaces.piece("swingView")
+	rig.peak_launch = CamPlaces.piece("peakLaunch")
+	rig.launch_director = CamPlaces.piece("launchDirector")
+	rig.close_brawl = CamPlaces.piece("closeBrawl")
+	rig.readable = CamPlaces.piece("readable")
+	rig.split_share = float(CamPlaces.data().get("splitShare", 0.0))
+	rig.follow_through = CamPlaces.piece("followThrough")
+	rig.flight_reveal = CamPlaces.piece("flightReveal")
+	rig.flat_mode = CamPlaces.flat_mode()
+	rig.target_frame = true
+	rig.reset(S, VW, VH)
+	return rig
+
+func _run(seed: int) -> void:
+	DirInterrupt.data().target.enabled = true
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, {"horde": true, "intro": false})
+	var rig := _rig(S)
+	var pd := 0.0
+	var px: Array = []
+	var pout: Array = []
+	var trips := 0
+	var held_ticks := 0
+	var lean_ticks := 0
+	var maxsh := 0.0
+	var causes := {"out": 0, "moved": 0, "other": 0}
+	var shown := 0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed * 7919 + 13
+	var aim := -1
+	var until := 0
+	var still := false
+	for t in range(TICKS):
+		var ins: Array = []
+		for k in range(S.fighters.size()):
+			ins.append(null)
+		if t >= until:
+			until = t + rng.randi_range(30, 90)
+			still = rng.randf() < 0.25
+			aim = rng.randi_range(SimHorde.seats, S.fighters.size() - 1) if rng.randf() < 0.8 else -2
+		var pad := SimIntent.new()
+		var A = S.fighters[0]
+		if not still:
+			if aim >= 0 and aim < S.fighters.size():
+				var M = S.fighters[aim]
+				pad.mx = signf(SimWrap.sdx(A.x, M.x))
+				pad.my = clampf((M.y - A.y) / 300.0, -1.0, 1.0)
+			elif aim == -2:
+				pad.mx = -float(A.face) if float(A.face) != 0.0 else 1.0
+		var r: float = rng.randf()
+		pad.light = r < 0.04
+		pad.heavy = r >= 0.04 and r < 0.055
+		pad.dodge = r >= 0.055 and r < 0.062
+		pad.sprint = aim == -2 and not still
+		ins[0] = pad
+		SimCore.step(S, ins)
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, VW, VH, ev)
+		var d: float = float(rig._tgf_dsh_p)
+		var j: float = absf(d - pd) * float(rig._mz) / VW
+		var any_h := false
+		for k in range(rig._tgf_hw.size()):
+			if float(rig._tgf_hw[k]) > 0.0:
+				any_h = true
+		if any_h:
+			held_ticks += 1
+		if absf(float(rig._tgf_sh)) > 0.0:
+			lean_ticks += 1
+		maxsh = maxf(maxsh, absf(float(rig._tgf_sh)) * float(rig._mz) / VW)
+		var outs: Array = []
+		for k in range(rig._F_out.size()):
+			outs.append(bool(rig._F_out[k]))
+		var moved := ""
+		if px.size() == S.fighters.size():
+			for k in range(S.fighters.size()):
+				var dx: float = absf(SimWrap.sdx(float(px[k]), float(S.fighters[k].x)))
+				if dx > 300.0:
+					moved += " body%d %.0f" % [k, dx]
+		var outch: bool = pout.size() == outs.size() and pout != outs
+		if j > CamParams.M_YJOLT and t > 2:
+			trips += 1
+			var c: String = "out" if outch else ("moved" if moved != "" else "other")
+			causes[c] += 1
+			if shown < 25:
+				shown += 1
+				print("  seed %d t%d jolt %.3f lean %.0f step %.0f (was %.0f) mode %s sep %.2f out %s%s%s hw %s" % [seed, t, j, float(rig._tgf_sh), d, pd, rig.current().mode, rig.current().sep, str(outs), " OUT/BACK" if outch else "", moved, str(rig._tgf_hw)])
+		pd = d
+		px = []
+		for k in range(S.fighters.size()):
+			px.append(float(S.fighters[k].x))
+		pout = outs
+	print("LEAN seed %d: %d ticks; a body held %d, the frame leaning %d (largest lean %.3f of the width); the lead rule fired %d times (out/back %d, a body moved >300 in a tick %d, other %d)" % [seed, S.tick, held_ticks, lean_ticks, maxsh, trips, causes.out, causes.moved, causes.other])
+	SimCore.dispose(S)
+
+func _init() -> void:
+	var seeds: Array = []
+	for a in OS.get_cmdline_user_args():
+		seeds.append(int(a))
+	if seeds.is_empty():
+		seeds = [39, 21]
+	for s in seeds:
+		_run(s)
+	quit(0)

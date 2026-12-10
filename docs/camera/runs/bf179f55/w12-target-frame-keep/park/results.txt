@@ -1,0 +1,130 @@
+w12-target-frame-keep: records (Camera, 2026-12-10). Trees: tk = main 201722c04 + this park (no camera, flash_capture or golden change on main through bf179f558);
+tk0 = main's rig + this park's check; tkold = cut 4's rig (the cut that passed everything before its look pair) + this park's check and params.
+
+patch: w12-target-frame-keep.patch sha1 e668dd4f7c8e6a43c466d68641a7a983757acccf
+  applies with git -c core.autocrlf=false apply to HEAD's render/camera (LF copies); the three files then match the proven tree byte for byte; 0 CR.
+
+== target_frame_check on tk (36 checks)
+ok    high: one player, the target 14 bh off and 10 bh above: the player's chest stays inside the band on every tick (0.711 to 0.838 of the height; the band 0.08 to 0.88)
+ok    high, above: the frame leans toward the target: the camera 152 units its way of the seat over the last 30 ticks, against 39 off (in the picture 119 of 150 ticks, off 0)
+ok    high, above: eased: 0 cuts, largest step 0.0483 of the width
+      high, above, the control: off, the chest 0.700 to 0.703
+ok    high: one player, the target 14 bh off and 10 bh below: the player's chest stays inside the band on every tick (0.112 to 0.695 of the height; the band 0.08 to 0.88)
+ok    high, below: the frame leans toward the target: the camera 336 units its way of the seat over the last 30 ticks, against -39 off (in the picture 0 of 150 ticks, off 0)
+ok    high, below: eased: 0 cuts, largest step 0.0507 of the width
+      high, below, the control: off, the chest 0.700 to 0.703
+ok    pair: the look pair's scene: the player's chest stays inside the band on every tick (0.720 to 0.818 of the height; off 0.529 to 0.925)
+ok    pair: the frame holds the target: in the picture 39 ticks of 81, against 10 off
+ok    pair: eased: 0 cuts, largest step 0.1171 of the width after the staging's move (at 61; off 0.1008 at 61), and 0.1602 on it (off 0.1433)
+ok    pair: the player stays inside the picture's width on every tick, the staging's move of held bodies included (0.240 to 0.688 of the width; off 0.297 to 0.642)
+ok    quiet, seed 39: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.902 of the height)
+ok    quiet, held, seed 39: the kept target on, the frame holds a body in reach from tick 40; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.902)
+ok    quiet, seed 21: the kept target off, the frame holds nobody (1500 ticks of 1500): the picture on is the picture off (first difference -1; the off picture's chest down to 0.921 of the height)
+ok    quiet, held, seed 21: the kept target on, the frame holds a body in reach from tick 38; until it first holds one of its own (tick 1500) the picture on is the picture off (first difference -1; the off picture's chest down to 0.921)
+target_frame_check: 36 checks passed
+
+== target_frame_check on tk0 (main's rig)
+FAIL  high: one player, the target 14 bh off and 10 bh above: the player's chest stays inside the band on every tick (0.711 to 1.303 of the height; the band 0.08 to 0.88)
+FAIL  pair: the look pair's scene: the player's chest stays inside the band on every tick (0.716 to 1.173 of the height; off 0.529 to 0.925)
+FAIL  pair: eased: 0 cuts, largest step 0.0699 of the width after the staging's move (at 61; off 0.1008 at 61), and 0.6767 on it (off 0.1433)
+FAIL  pair: the player stays inside the picture's width on every tick, the staging's move of held bodies included (-0.178 to 0.681 of the width; off 0.297 to 0.642)
+target_frame_check: 4 of 36 checks FAILED
+
+== target_frame_check on tkold (cut 4)
+FAIL  pair: eased: 0 cuts, largest step 0.0655 of the width after the staging's move (at 66; off 0.1008 at 61), and 0.6767 on it (off 0.1433)
+FAIL  pair: the player stays inside the picture's width on every tick, the staging's move of held bodies included (-0.178 to 0.690 of the width; off 0.297 to 0.642)
+target_frame_check: 2 of 36 checks FAILED
+
+== the proof on tk (kp.sh: the camera suite one at a time, Rendering's 26 gates in three lanes, below-normal priority)
+== suite
+chase_rush_check       exit 0 chase_rush_check: 254 checks passed 
+cross_ko_check         exit 0 cross_ko_check: 21 checks passed 
+cut_register_check     exit 0 cut_register_check: 73 checks passed 
+flight_shots_check     exit 0 flight_shots_check: 665 checks passed 
+launch_shots_check     exit 0 launch_shots_check: 1271 checks passed 
+own_pane_check         exit 0 own_pane_check: 12 checks passed 
+peak_retry_check       exit 0 peak_retry_check: 1 check passed 
+peak_shot_check        exit 0 peak_shot_check: 24 checks passed 
+reduced_pan_cap_check  exit 0 reduced_pan_cap_check: 141 checks passed 
+reset_frame_check      exit 0 reset_frame_check: 8 checks passed 
+split_share_check      exit 0 split_share_check: 26 checks passed 
+split_vision_check     exit 0 split_vision_check: 13 checks passed 
+struggle_far_check     exit 0 struggle_far_check: 11 checks passed 
+struggle_view_check    exit 0 struggle_view_check: 17 checks passed 
+swing_fight_check      exit 0 swing_fight_check: 10 checks passed 
+swing_places_check     exit 0 swing_places_check: 33 checks passed 
+swing_read_check       exit 0 swing_read_check: 14420 checks passed 
+swing_real_check       exit 0 swing_real_check: 48 checks passed 
+swing_shot_check       exit 0 swing_shot_check: 164 checks passed 
+target_frame_check     exit 0 target_frame_check: 36 checks passed 
+split_sweep            exit 0 split sweep passed 
+== gates
+26 of 26 gates exit 0
+kp-done
+golden exit 0
+golden_cmp same as main
+horde_check exit 0 
+tkp-done
+HORDE: 179 check(s), 0 failed
+
+== frame off, the rig as before (tk_off_probe: seeds 39 and 21, kept target on and off, frame off; a hash of every drawn camera value)
+  tk : off-probe seed 39 target true: c5ea212512953207e670a2e4fc404410008ac79b1e30c167127997bc2f0b1913
+  tk : off-probe seed 39 target false: c5ea212512953207e670a2e4fc404410008ac79b1e30c167127997bc2f0b1913
+  tk : off-probe seed 21 target true: fdeb7b8332ef0225d9ad121bc1a70131276e47d5f939485ff99354b0910e9d48
+  tk : off-probe seed 21 target false: fdeb7b8332ef0225d9ad121bc1a70131276e47d5f939485ff99354b0910e9d48
+  tk0: off-probe seed 39 target true: c5ea212512953207e670a2e4fc404410008ac79b1e30c167127997bc2f0b1913
+  tk0: off-probe seed 39 target false: c5ea212512953207e670a2e4fc404410008ac79b1e30c167127997bc2f0b1913
+  tk0: off-probe seed 21 target true: fdeb7b8332ef0225d9ad121bc1a70131276e47d5f939485ff99354b0910e9d48
+  tk0: off-probe seed 21 target false: fdeb7b8332ef0225d9ad121bc1a70131276e47d5f939485ff99354b0910e9d48
+
+== the staging's move, per tick (tf_jump_probe, the pair's v3 scene headless; u = tick - 200; me = the player's chest on screen, x and y of the width/height)
+-- cut 4 (the fault):
+J ON  u59 mode merged pitch 0.00 cam 76294 3175 z 0.605 fz 0 sep 0.00 fade 0.00 | me 0.535 0.793 | tgt -0.01 -0.02 | pf 0.00 hsh 0 vpull 0
+J ON  u60 mode merged pitch 0.00 cam 77528 3172 z 0.593 fz 0 sep 0.00 fade 0.00 | me -0.228 0.788 | tgt -0.88 -0.04 | pf 0.00 hsh 1022 vpull 0
+J ON  u61 mode merged pitch 0.00 cam 77692 3173 z 0.569 fz 0 sep 0.00 fade 0.00 | me -0.297 0.785 | tgt -0.92 -0.01 | pf 1.00 hsh 1017 vpull 0
+J ON  u62 mode merged pitch 0.00 cam 77637 3175 z 0.558 fz 0 sep 0.00 fade 0.00 | me -0.251 0.786 | tgt -0.86 0.01 | pf 1.00 hsh 953 vpull 0
+J ON  u63 mode merged pitch 0.00 cam 77568 3177 z 0.547 fz 0 sep 0.00 fade 0.00 | me -0.198 0.786 | tgt -0.79 0.03 | pf 1.00 hsh 880 vpull 0
+J ON  u64 mode merged pitch 0.00 cam 77489 3179 z 0.536 fz 0 sep 0.00 fade 0.00 | me -0.142 0.787 | tgt -0.73 0.04 | pf 1.00 hsh 806 vpull 0
+J ON  u65 mode merged pitch 0.00 cam 77398 3182 z 0.526 fz 0 sep 0.00 fade 0.00 | me -0.081 0.787 | tgt -0.65 0.06 | pf 1.00 hsh 733 vpull 0
+J ON  u66 mode merged pitch 0.00 cam 77296 3184 z 0.515 fz 0 sep 0.00 fade 0.00 | me -0.017 0.788 | tgt -0.58 0.07 | pf 1.00 hsh 659 vpull 0
+-- this park:
+J ON  u59 mode merged pitch 0.00 cam 76294 3175 z 0.605 fz 0 sep 0.00 fade 0.00 | me 0.535 0.793 | tgt -0.01 -0.02 | pf 0.00 hsh 0 vpull 0
+J ON  u60 mode merged pitch 0.00 cam 76533 3170 z 0.593 fz 0 sep 0.00 fade 0.00 | me 0.386 0.786 | tgt -0.26 -0.04 | pf 0.00 hsh 429 vpull 0
+J ON  u61 mode merged pitch 0.00 cam 76726 3168 z 0.581 fz 0 sep 0.00 fade 0.00 | me 0.271 0.782 | tgt -0.36 -0.03 | pf 1.00 hsh 437 vpull 0
+J ON  u62 mode merged pitch 0.00 cam 76764 3170 z 0.569 fz 0 sep 0.00 fade 0.00 | me 0.252 0.783 | tgt -0.37 -0.01 | pf 1.00 hsh 446 vpull 0
+J ON  u63 mode merged pitch 0.00 cam 76791 3173 z 0.558 fz 0 sep 0.00 fade 0.00 | me 0.239 0.784 | tgt -0.37 0.01 | pf 1.00 hsh 455 vpull 0
+J ON  u64 mode merged pitch 0.00 cam 76808 3175 z 0.547 fz 0 sep 0.00 fade 0.00 | me 0.233 0.785 | tgt -0.36 0.02 | pf 1.00 hsh 464 vpull 0
+J ON  u65 mode merged pitch 0.00 cam 76814 3178 z 0.536 fz 0 sep 0.00 fade 0.00 | me 0.233 0.786 | tgt -0.35 0.04 | pf 1.00 hsh 474 vpull 0
+J ON  u66 mode merged pitch 0.00 cam 76809 3181 z 0.526 fz 0 sep 0.00 fade 0.00 | me 0.239 0.786 | tgt -0.33 0.06 | pf 1.00 hsh 483 vpull 0
+-- frame off:
+J OFF u59 mode merged pitch 0.00 cam 76294 3175 z 0.605 fz 0 sep 0.00 fade 0.00 | me 0.535 0.793 | tgt -0.01 -0.02 | pf 0.00 hsh 0 vpull 0
+J OFF u60 mode merged pitch 0.00 cam 76506 3170 z 0.593 fz 0 sep 0.00 fade 0.00 | me 0.403 0.786 | tgt -0.24 -0.04 | pf 0.00 hsh 0 vpull 0
+J OFF u61 mode merged pitch 0.00 cam 76672 3173 z 0.581 fz 0 sep 0.00 fade 0.00 | me 0.304 0.787 | tgt -0.33 -0.02 | pf 0.00 hsh 0 vpull 0
+J OFF u62 mode merged pitch 0.00 cam 76677 3191 z 0.569 fz 0 sep 0.00 fade 0.00 | me 0.303 0.805 | tgt -0.32 0.01 | pf 0.00 hsh 0 vpull 0
+
+== can the lean jump in real play? (lean_survey: Pile-On, seat 0 a scripted pad, seat 1 AI, kept target on, frame on, 4000 ticks a seed)
+LEAN seed 39: 4000 ticks; a body held 3385, the frame leaning 0 (largest lean 0.000 of the width); the lead rule fired 0 times (out/back 0, a body moved >300 in a tick 0, other 0)
+LEAN seed 11: 4000 ticks; a body held 3383, the frame leaning 0 (largest lean 0.000 of the width); the lead rule fired 0 times (out/back 0, a body moved >300 in a tick 0, other 0)
+LEAN seed 21: 4000 ticks; a body held 3383, the frame leaning 0 (largest lean 0.000 of the width); the lead rule fired 0 times (out/back 0, a body moved >300 in a tick 0, other 0)
+LEAN seed 7: 4000 ticks; a body held 3389, the frame leaning 0 (largest lean 0.000 of the width); the lead rule fired 0 times (out/back 0, a body moved >300 in a tick 0, other 0)
+
+== the look pair (v3 scene, web builds, both flash modes; halves: frame off | frame on, the same kept-target build otherwise)
+-- this park:
+reduced: 61 pictures, ticks 240-360 every 2; halves differ (>0.1% of pixels) at 50 of them, first 262, last 360; most 58.6% at tick 272
+reduced per tick: 240:0.0 242:0.0 244:0.0 246:0.0 248:0.0 250:0.0 252:0.0 254:0.0 256:0.0 258:0.0 260:0.0 262:14.1 264:39.6 266:49.1 268:54.3 270:58.1 272:58.6 274:47.4 276:21.7 278:27.9 280:28.9 282:20.3 284:13.0 286:11.1 288:27.5 290:41.3 292:48.9 294:48.1 296:43.6 298:37.1 300:21.0 302:12.0 304:13.5 306:13.7 308:12.7 310:11.4 312:9.4 314:7.3 316:6.0 318:5.7 320:4.0 322:3.7 324:3.5 326:3.5 328:3.7 330:3.5 332:3.2 334:3.0 336:2.8 338:3.5 340:3.1 342:2.6 344:3.0 346:2.9 348:2.9 350:2.9 352:2.4 354:2.2 356:2.4 358:3.2 360:3.7
+normal: 61 pictures, ticks 240-360 every 2; halves differ (>0.1% of pixels) at 50 of them, first 262, last 360; most 58.6% at tick 272
+normal per tick: 240:0.0 242:0.0 244:0.0 246:0.0 248:0.0 250:0.0 252:0.0 254:0.0 256:0.0 258:0.0 260:0.0 262:14.1 264:39.6 266:49.1 268:54.3 270:58.1 272:58.6 274:47.4 276:21.7 278:27.9 280:28.9 282:20.3 284:13.0 286:11.1 288:27.5 290:41.3 292:48.9 294:48.1 296:43.6 298:37.2 300:21.0 302:12.0 304:13.5 306:13.7 308:12.7 310:11.4 312:9.4 314:7.3 316:6.1 318:5.7 320:4.0 322:3.7 324:3.5 326:3.5 328:3.7 330:3.5 332:3.2 334:2.9 336:2.8 338:3.5 340:3.1 342:2.6 344:3.0 346:2.9 348:2.9 350:2.9 352:2.4 354:2.2 356:2.4 358:3.2 360:3.7
+-- cut 4 (for the record: the jump at 262 is the fault this park fixes):
+reduced: 61 pictures, ticks 240-360 every 2; halves differ (>0.1% of pixels) at 50 of them, first 262, last 360; most 85.8% at tick 268
+
+== builds: pr_b export and pr_a export, then the recordings
+pr_b export rc=0 errors 0 tmpproject 0 04:35:19
+pr_a export rc=0 errors 0 tmpproject 0 04:36:07
+START pr_b reduced 04:36:42
+END pr_b reduced rc=0 04:37:42 {"frames":61,"strip":true,"padRows":720,"events":21}
+START pr_a reduced 04:37:43
+END pr_a reduced rc=0 04:38:43 {"frames":61,"strip":true,"padRows":720,"events":21}
+START pr_b normal 04:38:44
+END pr_b normal rc=0 04:39:45 {"frames":61,"strip":true,"padRows":720,"events":21}
+START pr_a normal 04:39:46
+END pr_a normal rc=0 04:40:47 {"frames":61,"strip":true,"padRows":720,"events":21}

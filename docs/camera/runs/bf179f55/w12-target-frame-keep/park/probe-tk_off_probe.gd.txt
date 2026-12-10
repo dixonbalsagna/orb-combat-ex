@@ -1,0 +1,28 @@
+extends SceneTree
+## CAMERA SCRATCH (w12-target-frame-keep): the rig with the frame OFF, a Pile-On match (seed 39 and 21, seat 0 idle, the kept target on, then off),
+## 1500 ticks: every drawn camera value (both panes: x, y, z, sep, mode, cut) printed as one hash per run, to compare across trees.
+func _run(seed: int, tgt: bool) -> String:
+	DirInterrupt.data().target.enabled = tgt
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, {"horde": true, "intro": false})
+	var rig := SplitRig.new()
+	rig.swing_view = CamPlaces.piece("swingView")
+	rig.target_frame = false
+	rig.reset(S, 1280.0, 720.0)
+	var acc: PackedStringArray = []
+	for t in range(1500):
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		rig.step(S, 1280.0, 720.0, ev)
+		var fr: SplitFrame = rig.current()
+		acc.append("%.6f %.6f %.6f %.6f %.6f %.6f %.6f %s %s" % [fr.cam_x[0], fr.cam_y[0], fr.cam_z[0], fr.cam_x[1], fr.cam_y[1], fr.cam_z[1], fr.sep, fr.mode, str(fr.cut)])
+	SimCore.dispose(S)
+	return "\n".join(acc).sha256_text()
+
+func _init() -> void:
+	for seed in [39, 21]:
+		for tgt in [true, false]:
+			print("off-probe seed %d target %s: %s" % [seed, str(tgt), _run(seed, tgt)])
+	quit(0)
