@@ -1,0 +1,193 @@
+{
+ "schema": "campaign-toy.sample-arc/2",
+ "note": "A made-up campaign state for the map sketches: which places were flown to, what is worn, where the two players are and whose home is where. Not from the game. Made by tools/make-map-sketches.mjs.",
+ "planetFile": "planet-7-medium",
+ "seed": 7,
+ "arc": "sample-arc-1",
+ "lastFightOfEpisode2": "Bellgate",
+ "villainHome": "Spoolford",
+ "episodes": [
+  {
+   "n": 1,
+   "ring": 1,
+   "fightsWon": 5,
+   "ends": "Fallowhold",
+   "columns": [
+    {
+     "role": "Cold open",
+     "sites": [
+      {
+       "name": "Grainfield",
+       "place": 32,
+       "kind": "town",
+       "fight": "Defence",
+       "columnsAway": 760
+      },
+      {
+       "name": "Hazelgate",
+       "place": 4,
+       "kind": "city",
+       "fight": "Horde",
+       "columnsAway": -550
+      },
+      {
+       "name": "Alderfield",
+       "place": 23,
+       "kind": "town",
+       "fight": "Pursuit",
+       "columnsAway": 348
+      }
+     ],
+     "taken": 0
+    },
+    {
+     "role": "Rise",
+     "sites": [
+      {
+       "name": "The ice sheet",
+       "place": -1,
+       "kind": "open",
+       "fight": "Duel",
+       "columnsAway": 643
+      },
+      {
+       "name": "Cloverwick",
+       "place": 39,
+       "kind": "town",
+       "fight": "Horde",
+       "columnsAway": -597
+      },
+      {
+       "name": "Alderfield",
+       "place": 23,
+       "kind": "town",
+       "fight": "Duel",
+       "columnsAway": -412
+      }
+     ],
+     "taken": 1
+    },
+    {
+     "role": "Twist",
+     "sites": [
+      {
+       "name": "Deep forest",
+       "place": -1,
+       "kind": "open",
+       "fight": "Two on one",
+       "columnsAway": 385
+      },
+      {
+       "name": "Hazelgate",
+       "place": 4,
+       "kind": "city",
+       "fight": "Duel",
+       "columnsAway": -713
+      }
+     ],
+     "taken": 1
+    },
+    {
+     "role": "Escalation",
+     "sites": [
+      {
+       "name": "Deep forest",
+       "place": -1,
+       "kind": "open",
+       "fight": "Pursuit",
+       "columnsAway": 788
+      },
+      {
+       "name": "Open water",
+       "place": -1,
+       "kind": "open",
+       "fight": "Defence",
+       "columnsAway": -686
+      }
+     ],
+     "taken": 1
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "ring": 0,
+   "fightsWon": 2,
+   "ends": "Bellgate",
+   "columns": [
+    {
+     "role": "Cold open",
+     "sites": [
+      {
+       "name": "Windstead",
+       "place": 24,
+       "kind": "town",
+       "fight": "Pursuit",
+       "columnsAway": 592
+      },
+      {
+       "name": "Hazelgate",
+       "place": 4,
+       "kind": "city",
+       "fight": "Defence",
+       "columnsAway": -371
+      }
+     ],
+     "taken": 1
+    },
+    {
+     "role": "Rise",
+     "sites": [
+      {
+       "name": "Open savanna",
+       "place": -1,
+       "kind": "open",
+       "fight": "Horde",
+       "columnsAway": 582
+      },
+      {
+       "name": "Open water",
+       "place": -1,
+       "kind": "open",
+       "fight": "Duel",
+       "columnsAway": -673
+      }
+     ],
+     "taken": 0
+    },
+    {
+     "role": "Twist",
+     "sites": [
+      {
+       "name": "Windstead",
+       "place": 24,
+       "kind": "town",
+       "fight": "Two on one",
+       "columnsAway": 381
+      },
+      {
+       "name": "The shore",
+       "place": -1,
+       "kind": "open",
+       "fight": "Three-way",
+       "columnsAway": -667
+      },
+      {
+       "name": "Mosshold",
+       "place": 2,
+       "kind": "city",
+       "fight": "Duel",
+       "columnsAway": 780
+      }
+     ],
+     "taken": -1
+    }
+   ]
+  }
+ ],
+ "wear": {
+  "4: Hazelgate": 2,
+  "6: Fallowhold": 2,
+  "39: Cloverwick": 3
+ }
+}
