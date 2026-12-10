@@ -12,6 +12,10 @@ extends SceneTree
 ## scene, the switch on (the fix) against off (the control: today's surprise), and the rule's other rows; T14 seeded runs: 0 target changes from
 ## any cause besides pointing, a fall, the leash or escape, every change said (the switch off is the control), and the mash re-read; T15 the
 ## switch off writes no target state, and the target's integers sit past every other block.
+## T16, hold to go (the target spec's step 5; interrupts.json target.hold, off on main): Game Design's six conditions on staged scenes, each
+## against a control (the hold off, a tap, a short hold, or letting go blind), the no-target take, the far cone and the leash; seeded runs with
+## holds: 0 chase ticks without the attack held, flights only at the flier's own target and never faster than flat out, 0 holds that go nowhere,
+## 0 unexplained target changes; and the hold's integers sized only with it on.
 
 var fails: int = 0
 var checks: int = 0
@@ -1030,6 +1034,10 @@ func _tOn(on: bool) -> void:
 	DirInterrupt.data().target.enabled = on
 
 
+func _hOn(on: bool) -> void:
+	DirInterrupt.data().target.hold.enabled = on
+
+
 const BHU: float = 75.0   # a body height (DirBands.BH)
 
 
@@ -1772,6 +1780,44 @@ func _roamer(S: SimState, s: int, t: int) -> SimIntent:
 	return i
 
 
+## The holder (T16): the roamer's play for 60 ticks in 240; then flying away from the nearest body (the dash) until no body is within the
+## lunge's reach, or tick 180 of the cycle; then X pressed and held 6 to 42 ticks (by the cycle), the stick at rest, toward the nearest body or
+## away, now and then with a dodge or a guard in the hold; then nothing to the cycle's end. Its press tick is kept per seat (_hp, reset per run).
+var _hp: Array = [-1, -1]
+
+
+func _holder(S: SimState, s: int, t: int) -> SimIntent:
+	var c: int = t % 240
+	var n: int = t / 240
+	if c < 60:
+		_hp[s] = -1
+		return _roamer(S, s, t)
+	var i := SimIntent.new()
+	i.mode = 0
+	var a = S.fighters[s]
+	var M = _near(S, s)
+	var dir: float = 1.0 if M == null or SimWrap.sdx(a.x, M.x) > 0.0 else -1.0
+	if _hp[s] < 0:
+		if c < 180 and M != null and DirBands.dist(a, M) <= DirHorde.lungeReach(S) * 1.02:
+			i.mx = -dir
+			i.dash = true
+			return i
+		_hp[s] = t
+	var k: int = t - _hp[s]
+	var h: int = 6 + (n % 7) * 6
+	if k < h:
+		i.lightHeld = true
+		i.light = k == 0
+		var st: int = n % 3
+		i.mx = 0.0 if st == 0 else (dir if st == 1 else -dir)
+		if n % 5 == 4 and k == 15:
+			i.dodge = true
+		if n % 5 == 2 and k == 18:
+			i.guard = true
+			i.guardPress = true
+	return i
+
+
 ## One seeded run with the roamer, opening on wave `wave`: every change of a seat's target over the run, by cause. Switch on: each of the tick's
 ## horde_target cues is checked against what the tick shows, in order (point: a press with a stick pushed or a kept flick's own body; press: a
 ## press taking a target from nobody or the enemy on you; fall: the target before it is out of the fight, or the kept press's blow body is (its
@@ -1784,9 +1830,14 @@ func _changes(seed: int, two: bool, ticks: int, on: bool, wave: int) -> Dictiona
 	return _changesOn(seed, two, ticks, wave) if on else _changesOff(seed, two, ticks, wave)
 
 
-func _changesOn(seed: int, two: bool, ticks: int, wave: int) -> Dictionary:
+func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false, blind: bool = false) -> Dictionary:
 	_tOn(true)
-	var r := {"point": 0, "fall": 0, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": ""}
+	_hOn(hold)
+	DirHorde.holdBlind = blind
+	_hp = [-1, -1]
+	var r := {"point": 0, "fall": 0, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "",
+			"hold": 0, "onYou": 0, "chaseTicks": 0, "chaseNoHold": 0, "notOwn": 0, "wrongWay": 0, "tooFast": 0, "flights": 0, "startNear": 0, "holdsDue": 0, "nowhere": 0,
+			"holdHits": 0, "lockTicks": 0, "arrivals": 0, "secondBlows": 0, "stops": {}, "firstHold": ""}
 	var su: Dictionary = PLAYS.duplicate(true)
 	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
 	var S := SimCore.createSim()
@@ -1795,12 +1846,18 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int) -> Dictionary:
 	var lsh: float = float(DirInterrupt.data().target.leashBh) * BHU
 	var trade: float = float(DirInterrupt.data().target.tradeBh) * BHU
 	var step: float = float(DirInterrupt.data().target.stringStepBh) * BHU
+	var hticks: int = int(DirInterrupt.data().target.hold.ticks)
+	var hs: Array = []   # hold to go, per seat (_holdTally): pressT, the latest fresh swing at the air still held (the take's and the due press's explanation)
+	for _s in range(2):
+		hs.append({"pressT": -1, "airT": -1, "spoilt": false, "tgtAt": -1, "lock": false, "spent": false})
 	for t in range(ticks):
-		var ins: Array = [_roamer(S, 0, t), _roamer(S, 1, t + 37) if two else null, null, null, null]
+		var ins: Array = [_holder(S, 0, t) if hold else _roamer(S, 0, t), (_holder(S, 1, t + 37) if hold else _roamer(S, 1, t + 37)) if two else null, null, null, null]
 		var was: Array = []
 		for s in range(2):
 			var A = S.fighters[s]
-			was.append([A.out, DirHorde.hasTarget(A), int(S.horde.mark[s]), A.hd.buf, DirHorde._tg(A, DirHorde.T_BLOW), DirHorde._tg(A, DirHorde.T_FLICK)])
+			var Mk = S.fighters[S.horde.mark[s]]
+			was.append([A.out, DirHorde.hasTarget(A), int(S.horde.mark[s]), A.hd.buf, DirHorde._tg(A, DirHorde.T_BLOW), DirHorde._tg(A, DirHorde.T_FLICK),
+					A.x, A.y, DirHorde._tg(A, DirHorde.T_GO), DirBands.dist(A, Mk), Mk.x, Mk.y, A.hd.taken, DirHorde._tg(A, DirHorde.T_HOLD)])
 		for s in range(2):
 			S.fighters[s].hp = S.fighters[s].maxhp
 		SimCore.step(S, ins)
@@ -1816,6 +1873,8 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int) -> Dictionary:
 					var M = _near(S, s)
 					if M != null and DirBands.dist(A, M) <= 2.0 * BHU:
 						r.airNear += 1   # a fresh press swung at the air with a body within 2 bh (reported: the stand-in's change 1 waits on Game Design)
+			if hold:
+				_holdTally(S, s, t, ins[s], w, has, mk, hticks, r, hs[s])
 			var cs: Array = []
 			for e in S.out.fx:
 				if e.type == "cue" and int(e.actor) == s and String(e.kind) == "horde_target":
@@ -1843,6 +1902,9 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int) -> Dictionary:
 				elif why == "press":
 					fine = pressed and (not curHas or (DirBands.dist(A, S.fighters[cur]) > DirHorde.lungeReach(S) and c[1] >= 0 and DirBands.dist(A, S.fighters[c[1]]) <= trade))
 					tally = "press" if not curHas else "pressFar"   # from nobody (steps 3 and 4), or the enemy on you with the target past reach
+					if not fine and hold and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and c[1] >= 0 and DirBands.dist(A, S.fighters[c[1]]) <= trade + 1.0e-6:
+						fine = true   # the hold's due tick with an enemy on him: the hold's one blow takes them
+						tally = "onYou"
 				elif why == "fall":
 					var stepB: bool = w[3] != 0 and w[4] > 0 and _outOf(S, w[4] - 1)   # a kept press whose blow's body fell: its 1.5 bh step (from nobody, or from a target the fall's rule handed over)
 					fine = (curHas and _outOf(S, cur)) or stepB
@@ -1850,7 +1912,9 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int) -> Dictionary:
 						tally = "kept"   # the step alone explains it: the new target within stringStepBh, or nobody
 						fine = stepB and (c[1] < 0 or DirBands.dist(A, S.fighters[c[1]]) <= step + 1.0e-6)
 				elif why == "leash":
-					fine = curHas and DirBands.dist(A, S.fighters[cur]) > lsh
+					fine = curHas and DirBands.dist(A, S.fighters[cur]) > lsh and (not hold or cur != w[2] or DirBands.dist(A, S.fighters[cur]) > float(w[9]) - 1.0)   # (with the hold on, only while the gap grows)
+				elif why == "hold":
+					fine = hold and not curHas and c[1] >= 0 and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and (c[1] == w[2] or _outOf(S, w[2]))   # the hold's take: whom the fighter faced, after its ticks held
 				elif why == "escape":
 					fine = i.escape and curHas
 				if not fine:
@@ -1872,7 +1936,95 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int) -> Dictionary:
 		S.out.feed.clear()
 	SimCore.dispose(S)
 	_tOn(false)
+	_hOn(false)
+	DirHorde.holdBlind = false
 	return r
+
+
+## Hold to go over a seeded run, one seat's tick (T16): the flights started (none with a body within tradeBh); the chase ticks, each with the
+## attack held, after the flier's own target, toward it and never faster than flat out (from a flight's second tick: its first follows the
+## player's own flight of that tick); no chase tick after a hit landed in a hold until the button is let go or pressed again; no blow after an
+## arrival's while the button stays held with no new press; each fresh swing at the air (the latest press) still held hold.ticks later, with
+## nothing that ends a hold (a release, a dodge, a guard, escape, a hit, the fighter not free, a blow of their own, a change of target) and a
+## body in the fight, flying or striking by then. st: the seat's state.
+func _holdTally(S: SimState, s: int, t: int, i: SimIntent, w: Array, has: bool, mk: int, hticks: int, r: Dictionary, st: Dictionary) -> void:
+	var A = S.fighters[s]
+	var held: bool = i.lightHeld or i.heavyHeld or i.sigHeld
+	var pressed: bool = i.light or i.heavy or i.sig or i.rsStart
+	var go: bool = DirHorde._tg(A, DirHorde.T_GO) == 1
+	var hitNow: bool = A.hd.taken > int(w[12])
+	var air: bool = false
+	var starts: int = 0
+	var arrived: bool = false
+	for e in S.out.fx:
+		if e.type != "cue" or int(e.actor) != s:
+			continue
+		if String(e.kind) == "horde_blow" and String(e.text) == "air" and String(e.source) == "":
+			air = true
+		elif String(e.kind) == "horde_blow" and String(e.text) == "start":
+			starts += 1
+		elif String(e.kind) == "horde_hold" and String(e.text) == "stop":
+			r.stops[String(e.source)] = int(r.stops.get(String(e.source), 0)) + 1
+			arrived = arrived or String(e.source) == "arrived"
+	if not held:
+		st.pressT = -1
+	elif air:
+		st.pressT = t
+	if go:
+		r.chaseTicks += 1
+		if not held:
+			r.chaseNoHold += 1
+		var ht: int = DirHorde._tg(A, DirHorde.T_HT) - 1
+		if not has or mk != ht:
+			r.notOwn += 1
+		if int(w[8]) == 1:
+			var dx: float = SimWrap.sdx(float(w[6]), A.x)
+			var dy: float = A.y - float(w[7])
+			if SimDetMath.hypot(dx, dy) > SimShots.flatOut(S, A) * float(DirInterrupt.data().target.hold.speedMul) * S.dt + 1.0e-6:
+				r.tooFast += 1
+			if int(w[2]) == ht and dx * SimWrap.sdx(float(w[6]), float(w[10])) + dy * (float(w[11]) - float(w[7])) < 0.0:
+				r.wrongWay += 1
+		else:
+			r.flights += 1
+			for k in range(SimHorde.seats, S.fighters.size()):
+				if not _outOf(S, k) and DirBands.dist(A, S.fighters[k]) <= float(DirInterrupt.data().target.tradeBh) * BHU:
+					r.startNear += 1   # a flight started with an enemy on him
+					break
+	if hitNow and held and int(w[13]) != 0:
+		st.lock = true
+		r.holdHits += 1
+	elif not held or pressed:
+		st.lock = false
+	if st.lock and go:
+		r.lockTicks += 1
+	if arrived and held:
+		st.spent = true
+		r.arrivals += 1
+	elif st.spent:
+		if not held or pressed:
+			st.spent = false
+		elif starts > 0:
+			r.secondBlows += 1
+	if air and held:
+		st.airT = t
+		st.spoilt = false
+		st.tgtAt = mk if has else -1
+		return
+	if int(st.airT) < 0:
+		return
+	if t == int(st.airT) + hticks:
+		if not st.spoilt and not hitNow and held and not (i.dodge or i.guard or i.guardPress or i.escape) and A.state == "free" and A.stunTicks <= 0 and _near(S, s) != null:
+			r.holdsDue += 1
+			if not (go or A.hd.at != 0):
+				r.nowhere += 1
+				if r.firstHold == "":
+					r.firstHold = "t %d seat %d: held since t %d, no flight (target %s p%d)" % [t, s, int(st.airT), str(has), mk]
+		st.airT = -1
+		return
+	if not held or pressed or hitNow or i.dodge or i.guard or i.guardPress or i.escape or A.state != "free" or A.stunTicks > 0 or A.hd.at != 0 or (mk if has else -1) != int(st.tgtAt):
+		st.spoilt = true
+	if not held:
+		st.airT = -1
 
 
 func _outOf(S: SimState, k: int) -> bool:
@@ -2056,6 +2208,647 @@ func _t15() -> void:
 	_tOn(false)
 
 
+## One staged tick with seat 0's intent i: how far seat 0 moved, whether it flies (T_GO), its target, its blow, this tick's cues and HOLD feed.
+func _hstep(S: SimState, i: SimIntent) -> Dictionary:
+	var A = S.fighters[0]
+	A.hp = A.maxhp
+	var x0: float = A.x
+	var y0: float = A.y
+	SimCore.step(S, [i, null, null, null, null])
+	var feed: Array = []
+	for l in S.out.feed:
+		if String(l.tag).ends_with("HOLDS TO GO") or String(l.tag).ends_with("HOLD ENDS"):
+			feed.append(String(l.tag) + ": " + String(l.sub))
+	var r := {"d": SimDetMath.hypot(SimWrap.sdx(x0, A.x), A.y - y0), "dx": SimWrap.sdx(x0, A.x), "go": DirHorde._tg(A, DirHorde.T_GO), "hold": DirHorde._tg(A, DirHorde.T_HOLD), "cap": _cap(S),
+			"has": DirHorde.hasTarget(A), "mark": int(S.horde.mark[0]), "at": A.hd.at, "w": A.hd.w, "cues": _cues(S.out.fx, "horde_target"), "blow": _cues(S.out.fx, "horde_blow"),
+			"hc": _cues(S.out.fx, "horde_hold"), "feed": feed}
+	S.out.fx.clear()
+	S.out.feed.clear()
+	return r
+
+
+## X pressed (with the stick at mx) and held n ticks in all, then `rest` ticks of nothing; `last` replaces the first let-go tick's pad when given.
+## `mid` is called before tick `at` (a test's own move). One record a tick (_hstep).
+func _hrun(S: SimState, n: int, rest: int, mx: float = 0.0, last: SimIntent = null, at: int = -1, mid: Callable = Callable()) -> Array:
+	var out: Array = []
+	for t in range(n + rest):
+		if t == at and mid.is_valid():
+			mid.call(S)
+		var i := SimIntent.new()
+		if t < n:
+			i.light = t == 0
+			i.lightHeld = true
+			i.mx = mx
+		elif t == n and last != null:
+			i = last
+		out.append(_hstep(S, i))
+	return out
+
+
+## The flight's step a tick at flat out (hold.speedMul of it).
+func _cap(S: SimState) -> float:
+	return SimShots.flatOut(S, S.fighters[0]) * float(DirInterrupt.data().target.hold.speedMul) * SimConst.DT
+
+
+## The first tick from `from` on that a record says it flies (go 1), or -1.
+func _firstGo(rec: Array, from: int = 0) -> int:
+	for t in range(from, rec.size()):
+		if int(rec[t].go) == 1:
+			return t
+	return -1
+
+
+## The ticks of a run whose record moved (more than a thousandth of a unit).
+func _moved(rec: Array, a: int, b: int) -> int:
+	var n: int = 0
+	for t in range(a, mini(b, rec.size())):
+		if float(rec[t].d) > 1.0e-3:
+			n += 1
+	return n
+
+
+func _t16() -> void:
+	print("-- T16: hold to go")
+	var hticks: int = int(DirInterrupt.data().target.hold.ticks)
+	_t16wait(hticks)
+	_t16stop(hticks)
+	_t16own()
+	_t16take(hticks)
+	_t16cone()
+	_t16reach(hticks)
+	_t16fall()
+	_t16pressed()
+	_t16leash()
+	_t16ease(hticks)
+	_t16hit(hticks)
+	_t16onyou(hticks)
+	_t16once()
+	_t16partner(hticks)
+	_t16mash()
+	_t16runs()
+	_t16state()
+
+
+## The six conditions' first three: the kept target 25 bh off, X held. It swings at the air on its tick, stands for hold.ticks (the tap's
+## swing), flies on the next at flat out, straight at its target, and the lunge with its wind-up takes over in reach. Each flight told in the
+## feed. The control: the hold off, it never flies.
+func _t16wait(hticks: int) -> void:
+	var res: Array = []
+	for on in [true, false]:
+		_tOn(true)
+		_hOn(on)
+		var S := _stage([[25.0, 0.0, 2]], 1.0)
+		_aim(S, 2)
+		var cap: float = _cap(S)
+		res.append([_hrun(S, 34, 0), cap, DirHorde.lungeReach(S)])
+		SimCore.dispose(S)
+	_hOn(false)
+	_tOn(false)
+	var rec: Array = res[0][0]
+	var cap: float = res[0][1]
+	var g: int = _firstGo(rec)
+	ok(rec[0].blow.size() == 1 and rec[0].blow[0][0] == "air" and _moved(rec, 0, hticks) == 0 and g == hticks,
+			"T16 wait: the target 25 bh off, X held: a swing at the air on its tick, still for %d ticks, flying from the next (moved %d of the first %d; flies from tick %d)" % [hticks, _moved(rec, 0, hticks), hticks, g])
+	var speedOk: bool = g >= 0
+	var toward: bool = g >= 0
+	var last: int = g
+	var lo: float = INF
+	var hi: float = 0.0
+	for t in range(maxi(g, 0), rec.size()):
+		if int(rec[t].go) != 1:
+			break
+		last = t
+		lo = minf(lo, float(rec[t].d))
+		hi = maxf(hi, float(rec[t].d))
+		var want: float = float(rec[t].cap) * minf(1.0, float(t - g + 1) / float(maxi(1, int(DirInterrupt.data().target.hold.easeTicks))))   # easing in, then the tick's flat out (it grows with the fighter's power)
+		speedOk = speedOk and float(rec[t].d) <= want + 1.0e-6 and float(rec[t].d) >= 0.999 * want
+		toward = toward and float(rec[t].dx) > 0.0
+	ok(speedOk and toward, "T16 wait: the flight eases in over hold.easeTicks (%d) to the tick's flat out (%.3f units at the start, hold.speedMul %.2f), straight at the target (ticks %d to %d; steps %.3f to %.3f)" % [int(DirInterrupt.data().target.hold.easeTicks), cap, float(DirInterrupt.data().target.hold.speedMul), g, last, lo, hi])
+	var lunge: int = -1
+	for t in range(rec.size()):
+		if int(rec[t].at) != 0 and lunge < 0:
+			lunge = t
+	var told: bool = lunge >= 0 and rec[lunge].blow.size() >= 1 and rec[lunge].blow[0][0] == "start" and rec[lunge].feed.size() == 1 and String(rec[lunge].feed[0]).contains("takes over") \
+			and rec[g].feed.size() == 1 and String(rec[g].feed[0]).contains("HOLDS TO GO") and String(rec[g].feed[0]).contains("his target") \
+			and rec[g].hc == [["go", "target"]] and rec[lunge].hc == [["stop", "arrived"]]
+	ok(lunge == last + 1 and int(rec[lunge].go) != 1 and told, "T16 wait: in reach the lunge takes over on that tick, wind-up and all, and the feed tells the flight's start and its end (%s | %s)" % [str(rec[g].feed) if g >= 0 else "", str(rec[lunge].feed) if lunge >= 0 else ""])
+	var off: Array = res[1][0]
+	ok(_moved(off, 0, off.size()) == 0 and _firstGo(off) < 0, "T16 wait, the control: the hold off, X held 34 ticks never flies (moved %d ticks)" % _moved(off, 0, off.size()))
+
+
+## Letting go, a dodge, a guard: each ends the flight on its own tick, with no step that tick. The control: letting go with the release blind
+## (tests only) flies on.
+func _t16stop(hticks: int) -> void:
+	var cases: Array = [["let go", null, false, "letgo"], ["a dodge", "dodge", false, "dodge"], ["a guard", "guard", false, "guard"], ["let go", null, true, ""]]
+	var out: Array = []
+	for c in cases:
+		_tOn(true)
+		_hOn(true)
+		DirHorde.holdBlind = c[2]
+		var S := _stage([[28.0, 0.0, 2]], 1.0)
+		_aim(S, 2)
+		var lastI := SimIntent.new()
+		if c[1] == "dodge":
+			lastI.lightHeld = true
+			lastI.dodge = true
+		elif c[1] == "guard":
+			lastI.lightHeld = true
+			lastI.guard = true
+			lastI.guardPress = true
+		var rec: Array = _hrun(S, hticks + 3, 5, 0.0, lastI)
+		out.append([rec, _cap(S)])
+		SimCore.dispose(S)
+	DirHorde.holdBlind = false
+	_hOn(false)
+	_tOn(false)
+	var n: int = hticks + 3
+	for j in range(3):
+		var rec: Array = out[j][0]
+		var cap: float = out[j][1]
+		var noGo: bool = true
+		for t in range(n, rec.size()):
+			noGo = noGo and int(rec[t].go) != 1
+		var still: bool = float(rec[n].d) <= 1.0e-6 and _moved(rec, n + 1, rec.size()) == 0 if j == 0 else float(rec[n].d) < 0.5 * cap   # (a dodge moves him by itself)
+		ok(int(rec[n - 1].go) == 1 and noGo and still and rec[n].feed.size() == 1 and String(rec[n].feed[0]).contains(cases[j][0]) and rec[n].hc == [["stop", cases[j][3]]],
+				"T16 stop: %s ends the flight on its own tick, with no step of it that tick (moved %.4f) nor after; said %s, told (%s)" % [cases[j][0], float(rec[n].d), str(rec[n].hc), str(rec[n].feed)])
+	var blind: Array = out[3][0]
+	ok(int(blind[n].go) == 1 and float(blind[n].d) > 0.5 * float(out[3][1]), "T16 stop, the control: with the release blind (tests only) it flies on after letting go (flies %d, moved %.2f)" % [int(blind[n].go), float(blind[n].d)])
+
+
+## It flies after the player's own target only: the target 25 bh right, a body 20 bh behind, nearer; every step goes right, the target nearer
+## and the other farther each tick. The control: the hold off, nothing moves.
+func _t16own() -> void:
+	var res: Array = []
+	for on in [true, false]:
+		_tOn(true)
+		_hOn(on)
+		var S := _stage([[25.0, 0.0, 2], [-20.0, 0.0, 1]], 1.0)
+		_aim(S, 2)
+		var A = S.fighters[0]
+		var d2: Array = []
+		var d3: Array = []
+		var rec: Array = []
+		for t in range(18):
+			var i := SimIntent.new()
+			i.light = t == 0
+			i.lightHeld = true
+			rec.append(_hstep(S, i))
+			d2.append(DirBands.dist(A, S.fighters[2]))
+			d3.append(DirBands.dist(A, S.fighters[3]))
+		res.append([rec, d2, d3])
+		SimCore.dispose(S)
+	_hOn(false)
+	_tOn(false)
+	var rec: Array = res[0][0]
+	var g: int = _firstGo(rec)
+	var fine: bool = g >= 0
+	for t in range(maxi(g, 1), rec.size()):
+		if int(rec[t].go) == 1:
+			fine = fine and float(rec[t].dx) > 0.0 and res[0][1][t] < res[0][1][t - 1] and res[0][2][t] > res[0][2][t - 1] and int(rec[t].mark) == 2
+	ok(fine, "T16 own: the target 25 bh right, a nearer body 20 bh behind: the flight goes after the target only (flies from tick %d)" % g)
+	ok(_moved(res[1][0], 0, 18) == 0, "T16 own, the control: the hold off, nothing flies")
+
+
+## With no target, the press swings and turns the fighter to the nearest body (22 bh behind, the other 26 bh in front); after hold.ticks held the
+## hold takes that body as the target, said (horde_target "hold", keys|0|0), and flies at it. The controls: a tap, a hold one tick short, and the
+## hold off never take a target.
+func _t16take(hticks: int) -> void:
+	var bodies: Array = [[-22.0, 0.0, 1], [26.0, 0.0, 1]]
+	_tOn(true)
+	_hOn(true)
+	var S := _stage(bodies, 1.0)
+	_aim(S, -1, 3)
+	var keys: String = String(S.fighters[2].keys)
+	var rec: Array = _hrun(S, 16, 0)
+	SimCore.dispose(S)
+	var before: bool = true
+	for t in range(hticks):
+		before = before and not rec[t].has and rec[t].cues.is_empty()
+	var at: Dictionary = rec[hticks]
+	ok(int(rec[0].mark) == 2 and before and at.has and int(at.mark) == 2 and at.cues.size() == 1 and at.cues[0][0] == "hold" and at.cues[0][1] == keys + "|0|0" and int(at.go) == 1 and float(at.dx) < 0.0 \
+			and at.feed.size() == 1 and String(at.feed[0]).contains("taken as his target") and at.hc == [["go", "take"]],
+			"T16 take: nobody, X held: the press turns him to the nearest (p%d), no target for %d ticks, then that body is taken, said %s, and flown at (%s)" % [int(rec[0].mark), hticks, str(at.cues), str(at.feed)])
+	var ctl: Array = []
+	for c in [[1, true], [hticks, true], [16, false]]:
+		_hOn(c[1])
+		var T := _stage(bodies, 1.0)
+		_aim(T, -1, 3)
+		var r2: Array = _hrun(T, c[0], 20 - c[0])
+		var took: bool = false
+		for x in r2:
+			took = took or x.has or not x.cues.is_empty()
+		ctl.append(took)
+		SimCore.dispose(T)
+	_hOn(false)
+	_tOn(false)
+	ok(not ctl[0] and not ctl[1] and not ctl[2], "T16 take, the controls: a tap, a hold of %d ticks let go, and the hold off never take a target (took %s)" % [hticks, str(ctl)])
+
+
+## The far cone (Game Design, 2026-12-09): with nobody and the stick pushed at a body 26 bh in front (past the lunge, inside the leash), the
+## press turns him to it, not to the nearer one behind, and the hold takes it and flies right. Past the leash (34 bh) the cone is empty: the
+## nearest. The control: the hold off, the turn goes to the nearest, as before.
+func _t16cone() -> void:
+	var r: Array = []
+	for c in [[26.0, true], [26.0, false], [34.0, true]]:
+		_tOn(true)
+		_hOn(c[1])
+		var S := _stage([[-22.0, 0.0, 1], [float(c[0]), 0.0, 1]], 1.0)
+		_aim(S, -1, 2)
+		var rec: Array = _hrun(S, 14, 0, 1.0)
+		var g: int = _firstGo(rec)
+		r.append([int(rec[0].mark), g, (float(rec[g].dx) if g >= 0 else 0.0), rec[13].has, int(rec[13].mark)])
+		SimCore.dispose(S)
+	_hOn(false)
+	_tOn(false)
+	ok(r[0][0] == 3 and r[0][1] >= 0 and r[0][2] > 0.0 and r[0][3] and r[0][4] == 3, "T16 cone: nobody, the stick right at a body 26 bh in front: the turn goes to it, the hold takes it and flies right (turned to p%d, flies from %d)" % [r[0][0], r[0][1]])
+	ok(r[1][0] == 2 and r[2][0] == 2, "T16 cone, the controls: the hold off, the turn goes to the nearest (p%d); a body past the leash (34 bh) isn't in the cone (p%d)" % [r[1][0], r[2][0]])
+
+
+## In reach at the take: nobody, the only body 12 bh behind (in the lunge's reach, but behind and past 8 bh, so the press found nobody): after
+## hold.ticks the hold takes it and the lunge takes over at once, with no flight.
+func _t16reach(hticks: int) -> void:
+	_tOn(true)
+	_hOn(true)
+	var S := _stage([[-12.0, 0.0, 1]], 1.0)
+	_aim(S, -1, 2)
+	var rec: Array = _hrun(S, hticks + 4, 0)
+	SimCore.dispose(S)
+	_hOn(false)
+	_tOn(false)
+	var at: Dictionary = rec[hticks]
+	ok(rec[0].blow.size() == 1 and rec[0].blow[0][0] == "air" and _firstGo(rec) < 0 and at.has and int(at.at) != 0 and at.blow.size() == 1 and at.blow[0][0] == "start" and at.cues.size() == 1 and at.cues[0][0] == "hold",
+			"T16 reach: a body 12 bh behind: the press swings at the air; after %d ticks the hold takes it and the lunge starts at once, no flight (%s %s)" % [hticks, str(at.cues), str(at.blow)])
+
+
+## The target falls mid-flight (the check's stand-in for a blow): he stops where he is, still holding, and the fall's rule's new target (a body
+## 6 bh in front) is never flown at nor lunged at.
+func _t16fall() -> void:
+	_tOn(true)
+	_hOn(true)
+	var S := _stage([[25.0, 0.0, 2], [6.0, 0.0, 1]], 1.0)
+	_aim(S, 2)
+	var hticks: int = int(DirInterrupt.data().target.hold.ticks)
+	var rec: Array = _hrun(S, hticks + 14, 0, 0.0, null, hticks + 3, func(T): DirHorde.fell(T, 2, 1))
+	SimCore.dispose(S)
+	_hOn(false)
+	_tOn(false)
+	var f: int = hticks + 3
+	var still: bool = _moved(rec, f, rec.size()) == 0
+	var never: bool = true
+	for t in range(f, rec.size()):
+		never = never and int(rec[t].go) != 1 and int(rec[t].at) == 0
+	ok(int(rec[f - 1].go) == 1 and still and never and rec[f].feed.size() == 1 and String(rec[f].feed[0]).contains("he stops where he is") and rec[f].hc == [["stop", "fell"]],
+			"T16 fall: the target falls mid-flight: he stops where he is, still holding, and never flies or lunges at the new target (p%d, has %s) (%s)" % [int(rec[f].mark), str(rec[f].has), str(rec[f].feed)])
+
+
+## A press that hits someone is an ordinary held press: the target 25 bh off and a body 1.5 bh behind (step 2, the enemy on you); the target 5
+## bh off (in reach). Neither ever counts a hold or flies.
+func _t16pressed() -> void:
+	var r: Array = []
+	for b in [[[25.0, 0.0, 2], [-1.5, 0.0, 1]], [[5.0, 0.0, 2]]]:
+		_tOn(true)
+		_hOn(true)
+		var S := _stage(b, 1.0)
+		_aim(S, 2)
+		var rec: Array = _hrun(S, 30, 0)
+		var held: bool = false
+		for x in rec:
+			held = held or int(x.hold) != 0 or int(x.go) != 0
+		r.append([rec[0].blow, held])
+		SimCore.dispose(S)
+	_tOn(true)
+	_hOn(true)
+	var R := _stage([[25.0, 0.0, 2]], 1.0)
+	_aim(R, 2)
+	var rs: Array = []
+	for t in range(30):
+		var i := SimIntent.new()
+		i.rsStart = t == 0
+		i.rsHeld = true
+		i.rsDir = SimStrikeRead.RIGHT
+		var x: Dictionary = _hstep(R, i)
+		rs.append(int(x.hold) != 0 or int(x.go) != 0)
+	SimCore.dispose(R)
+	_hOn(false)
+	_tOn(false)
+	ok(not r[0][1] and r[0][0].size() >= 1 and r[0][0][0][0] == "start" and not r[1][1], "T16 pressed: a press that hits (the enemy on you; the target in reach), held 30 ticks, never counts a hold or flies (%s %s)" % [str(r[0][1]), str(r[1][1])])
+	ok(not rs.has(true), "T16 pressed: a right-stick strike held 30 ticks never counts a hold (its hold is its charge)")
+
+
+## The leash, with the hold on (Game Design, 2026-12-09): a target 35 bh off is kept while the gap holds, and dropped once the player opens it
+## by a body height; nobody taken past the leash by the hold is kept while the flight closes the gap. The control: the hold off, the same target
+## is dropped on the next tick, as before.
+func _t16leash() -> void:
+	var res: Array = []
+	for on in [true, false]:
+		_tOn(true)
+		_hOn(on)
+		var S := _stage([[35.0, 0.0, 2]], 1.0)
+		_aim(S, 2)
+		var keep: Array = []
+		for t in range(6):
+			keep.append(_hstep(S, SimIntent.new()).has)
+		S.fighters[0].x = SimWrap.wrap(S.fighters[0].x - BHU)
+		var x: Dictionary = _hstep(S, SimIntent.new())
+		res.append([keep, x.has, x.cues])
+		SimCore.dispose(S)
+	_hOn(true)
+	var T := _stage([[34.0, 0.0, 1]], 1.0)
+	_aim(T, -1, 2)
+	var rec: Array = _hrun(T, 24, 0)
+	SimCore.dispose(T)
+	_hOn(false)
+	_tOn(false)
+	var hticks: int = int(DirInterrupt.data().target.hold.ticks)
+	var kept: bool = true
+	for t in range(hticks, rec.size()):
+		kept = kept and rec[t].has
+	ok(not res[0][0].has(false) and not res[0][1] and res[0][2].size() == 1 and res[0][2][0][0] == "leash", "T16 leash: a target 35 bh off is kept while the gap holds (6 ticks), and dropped once he opens it, said %s" % str(res[0][2]))
+	ok(kept and _firstGo(rec) == hticks, "T16 leash: the hold takes a body 34 bh off, past the leash, and keeps it while the flight closes the gap")
+	ok(not res[1][0][0], "T16 leash, the control: the hold off, the target 35 bh off is dropped on the next tick, as before")
+
+
+## The flight starts gently (the stand-in, 2026-12-09): X held and let go at hold.ticks + 1 and + 2 ticks has moved the player less than half a
+## body height, the flight easing in over hold.easeTicks. The control: easeTicks 1 (no ease), let go at + 2, moves more.
+func _t16ease(hticks: int) -> void:
+	var res: Array = []
+	var e0: int = int(DirInterrupt.data().target.hold.easeTicks)
+	for c in [[hticks + 1, e0], [hticks + 2, e0], [hticks + 2, 1]]:
+		_tOn(true)
+		_hOn(true)
+		DirInterrupt.data().target.hold.easeTicks = c[1]
+		var S := _stage([[25.0, 0.0, 2]], 1.0)
+		_aim(S, 2)
+		var A = S.fighters[0]
+		var x0: float = A.x
+		var y0: float = A.y
+		_hrun(S, c[0], 3)
+		res.append(SimDetMath.hypot(SimWrap.sdx(x0, A.x), A.y - y0))
+		SimCore.dispose(S)
+	DirInterrupt.data().target.hold.easeTicks = e0
+	_hOn(false)
+	_tOn(false)
+	ok(res[0] < 0.5 * BHU and res[1] < 0.5 * BHU, "T16 ease: X let go at %d and %d ticks has moved %.1f and %.1f units, under half a body height (%.1f), easing in over %d ticks" % [hticks + 1, hticks + 2, res[0], res[1], 0.5 * BHU, e0])
+	ok(res[2] >= 0.5 * BHU, "T16 ease, the control: easeTicks 1 (no ease), let go at %d ticks, has moved %.1f units" % [hticks + 2, res[2]])
+
+
+## A hit mid-flight (Game Design, 2026-12-09; hold.onHit "ends"): flying at a target 20 bh off, a body beside him lands its blow (the check's
+## stand-in, DirHorde._strike), the button still held: no flight after it, said (stop, hit). Then he lets go a tick and presses X with the
+## hitter 1.5 bh away: the hitter is hit, the cause press, and being hit never changed the target before that. The control: onHit "fliesOn"
+## flies on after the hit.
+func _t16hit(hticks: int) -> void:
+	var res: Array = []
+	for mode in ["ends", "fliesOn"]:
+		_tOn(true)
+		_hOn(true)
+		DirInterrupt.data().target.hold.onHit = mode
+		var S := _stage([[20.0, 0.0, 2], [-12.0, 0.0, 1]], 1.0)
+		_aim(S, 2)
+		var A = S.fighters[0]
+		var H = S.fighters[3]
+		var hk: String = String(H.keys)
+		var rec: Array = _hrun(S, hticks + 2, 0)
+		H.x = SimWrap.wrap(A.x - 1.0 * BHU)
+		H.y = A.y
+		var taken0: int = A.hd.taken
+		DirHorde._strike(S, H)
+		var landed: bool = A.hd.taken == taken0 + 1
+		H.hd.phase = 5
+		H.hd.t = S.tick + 100000
+		var after: Array = []
+		for t in range(8):
+			var i := SimIntent.new()
+			i.lightHeld = true
+			after.append(_hstep(S, i))
+		var kept: bool = DirHorde.hasTarget(A) and int(S.horde.mark[0]) == 2
+		_hstep(S, SimIntent.new())
+		H.x = SimWrap.wrap(A.x - 1.5 * BHU)
+		H.y = A.y
+		var pr: Dictionary = _hstep(S, _x())
+		res.append([rec, after, pr, hk, landed, kept])
+		SimCore.dispose(S)
+	DirInterrupt.data().target.hold.onHit = "ends"
+	_hOn(false)
+	_tOn(false)
+	var r0: Array = res[0]
+	var flew: bool = false
+	for x in r0[1]:
+		flew = flew or int(x.go) == 1
+	var pressOk: bool = r0[2].cues == [["press", r0[3] + "|1|0"]] and r0[2].blow.size() >= 1 and r0[2].blow[0] == ["start", r0[3]]
+	ok(int(r0[0][hticks + 1].go) == 1 and r0[4] and r0[1][0].hc == [["stop", "hit"]] and not flew and r0[5] and pressOk,
+			"T16 hit: a hit lands mid-flight, the button held: said %s, no flight after it while held, the target kept; let go and X with the hitter 1.5 bh away: %s %s" % [str(r0[1][0].hc), str(r0[2].cues), str(r0[2].blow)])
+	var on: bool = false
+	for x in res[1][1]:
+		on = on or int(x.go) == 1
+	ok(res[1][4] and on, "T16 hit, the control: hold.onHit fliesOn flies on after the same hit")
+
+
+## The flight starts only with nobody within tradeBh (the stand-in, 2026-12-09): X held at a target 25 bh off, a body brought to 1.5 bh behind
+## during the count (by the check, at tick 5): at hold.ticks there is no flight, and the hold's one blow goes to that body, which becomes the
+## target (said press). The control: the body left 20 bh behind, it flies.
+func _t16onyou(hticks: int) -> void:
+	var res: Array = []
+	for near in [true, false]:
+		_tOn(true)
+		_hOn(true)
+		var S := _stage([[25.0, 0.0, 2], [-20.0, 0.0, 1]], 1.0)
+		_aim(S, 2)
+		var k3: String = String(S.fighters[3].keys)
+		var mid: Callable = func(T): T.fighters[3].x = SimWrap.wrap(T.fighters[0].x - 1.5 * BHU)
+		var rec: Array = _hrun(S, hticks + 6, 0, 0.0, null, 5 if near else -1, mid)
+		res.append([rec, k3])
+		SimCore.dispose(S)
+	_hOn(false)
+	_tOn(false)
+	var rec: Array = res[0][0]
+	var at: Dictionary = rec[hticks]
+	ok(_firstGo(rec) < 0 and at.cues == [["press", res[0][1] + "|1|0"]] and at.blow.size() >= 1 and at.blow[0] == ["start", res[0][1]] and at.feed.size() == 1 and String(at.feed[0]).contains("HOLD ENDS: onyou"),
+			"T16 on you: a body comes to 1.5 bh during the count: no flight; the hold's one blow takes it, said %s %s" % [str(at.cues), str(at.blow)])
+	ok(_firstGo(res[1][0]) == hticks, "T16 on you, the control: the body 20 bh behind, it flies at tick %d" % _firstGo(res[1][0]))
+
+
+## One hold, one blow (the stand-in, 2026-12-09): X held 70 ticks at a target 25 bh off: one blow starts, the arrival's lunge, and after it
+## lands holding on throws nothing more. A Simple layout's one button (light, the medium from 12 ticks held, the heavy from 28, each with its
+## hold edge): the arrival throws the weight held then (the medium: the Simple layouts' Heavy), and the edge at 28 throws nothing. The control:
+## a fresh press of Y after the arrival, X still held, does throw (a new choice).
+func _t16once() -> void:
+	var res: Array = []
+	for mode in ["x", "simple", "y"]:
+		_tOn(true)
+		_hOn(true)
+		var S := _stage([[25.0, 0.0, 2]], 1.0)
+		_aim(S, 2)
+		var starts: int = 0
+		var w: int = 0
+		var landed: bool = false
+		for t in range(70):
+			var i := SimIntent.new()
+			i.light = t == 0
+			if mode == "simple":
+				i.lightHeld = t < 12
+				i.heavyHeld = t >= 12 and t < 28
+				i.sigHeld = t >= 28
+				i.upgrade = 1 if t == 12 else (2 if t == 28 else 0)
+			else:
+				i.lightHeld = true
+				if mode == "y" and t == 50:
+					i.heavy = true
+					i.heavyHeld = true
+			var x: Dictionary = _hstep(S, i)
+			for b in x.blow:
+				if b[0] == "start":
+					starts += 1
+					if w == 0:
+						w = int(x.w)
+			landed = landed or (starts > 0 and int(x.at) == 0)
+		res.append([starts, w, landed])
+		SimCore.dispose(S)
+	_hOn(false)
+	_tOn(false)
+	ok(res[0][0] == 1 and res[0][2], "T16 once: X held 70 ticks: one blow, the arrival's, and nothing more after it lands (%d started)" % res[0][0])
+	ok(res[1][0] == 1 and res[1][1] == 2, "T16 once: a Simple layout's held button: the arrival throws the weight then held (weight %d: the medium, the Simple layouts' Heavy), and its later hold edge throws nothing (%d started)" % [res[1][1], res[1][0]])
+	ok(res[2][0] == 2, "T16 once, the control: a fresh Y after the arrival, X still held, is a new choice and throws (%d started)" % res[2][0])
+
+
+## A target that falls to the partner mid-flight (the stand-in, 2026-12-09) gives the knock and tap of any fall the player didn't cause: the
+## change said fall with own 0, as a fall the check makes, and the flight stops, said fell.
+func _t16partner(hticks: int) -> void:
+	var res: Array = []
+	for by in ["partner", "check"]:
+		_tOn(true)
+		_hOn(true)
+		var S := _stage([[25.0, 0.0, 2], [8.0, 0.0, 1]], 1.0, by == "partner")
+		_aim(S, 2)
+		var fellBy: Callable = (func(T): DirHorde._fell(T, T.fighters[1], T.fighters[2], 1)) if by == "partner" else (func(T): DirHorde.fell(T, 2, 1))
+		var rec: Array = _hrun(S, hticks + 6, 0, 0.0, null, hticks + 2, fellBy)
+		res.append(rec[hticks + 2])
+		SimCore.dispose(S)
+	_hOn(false)
+	_tOn(false)
+	var a: Dictionary = res[0]
+	var b: Dictionary = res[1]
+	ok(a.cues.size() == 1 and a.cues[0][0] == "fall" and String(a.cues[0][1]).ends_with("|0") and a.cues == b.cues and a.hc == [["stop", "fell"]] and b.hc == a.hc,
+			"T16 partner: the target falls to the partner mid-flight: said %s, as a fall the check makes (%s); the flight stops, said %s" % [str(a.cues), str(b.cues), str(a.hc)])
+
+
+## QA's mashers (qa/godot/players.gd's masher: a press of a button every gap ticks on the tick's own count; with tap=N, held N ticks), in
+## Pile-On alone from wave 5, flying at the nearest body beyond 2 bh as T14's masher does, 2,000 ticks each: X every 8 (QA's default, a one-tick
+## press), X every 8 held 7, Y every 6 held 5, B every 9 held 8, X and Y in turn every 5, each held 9 (a button always down). Flights started:
+## 0, reported as a number. The control: T16's holder (holds of 6 to 42 ticks once nobody is in reach) on the same run flies.
+func _qmasher(S: SimState, s: int, t: int, gap: int, tap: int, btns: String) -> SimIntent:
+	var i := SimIntent.new()
+	i.mode = 0
+	var a = S.fighters[s]
+	var M = _near(S, s)
+	if M != null and DirBands.dist(a, M) > 2.0 * BHU:
+		i.mx = 1.0 if SimWrap.sdx(a.x, M.x) > 0.0 else -1.0
+		i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
+		i.dash = DirBands.dist(a, M) > 20.0 * BHU
+	var j: int = t / gap
+	for q in range(j, maxi(-1, j - 4), -1):
+		var since: int = t - q * gap
+		var b: String = btns[q % btns.length()]
+		var edge: bool = since == 0
+		var down: bool = since < tap
+		if b == "X":
+			i.light = i.light or edge
+			i.lightHeld = i.lightHeld or down
+		elif b == "Y":
+			i.heavy = i.heavy or edge
+			i.heavyHeld = i.heavyHeld or down
+		else:
+			i.sig = i.sig or edge
+			i.sigHeld = i.sigHeld or down
+	return i
+
+
+func _t16mash() -> void:
+	var out: Array = []
+	for c in [[8, 0, "X"], [8, 7, "X"], [6, 5, "Y"], [9, 8, "B"], [5, 9, "XY"], [0, 0, "holder"]]:
+		_tOn(true)
+		_hOn(true)
+		var su: Dictionary = PLAYS.duplicate(true)
+		su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 5, {"p1": false, "p2": true}, su)
+		S.horde.wave = 4
+		var n: int = 0
+		var presses: int = 0
+		var was: int = 0
+		_hp = [-1, -1]
+		for t in range(2000):
+			var i: SimIntent = _holder(S, 0, t) if c[2] == "holder" else _qmasher(S, 0, t, c[0], c[1], c[2])
+			if i.light or i.heavy or i.sig:
+				presses += 1
+			S.fighters[0].hp = S.fighters[0].maxhp
+			SimCore.step(S, [i, null, null, null, null])
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if S.horde.over != 0:
+				break
+			var g: int = DirHorde._tg(S.fighters[0], DirHorde.T_GO)
+			if g == 1 and was != 1:
+				n += 1
+			was = g
+		out.append([n, presses, "the holder" if c[2] == "holder" else "%s every %d held %d" % [c[2], c[0], c[1]]])
+		SimCore.dispose(S)
+	_hOn(false)
+	_tOn(false)
+	var total: int = 0
+	var lines: Array = []
+	for j in range(5):
+		total += int(out[j][0])
+		lines.append("%s: %d flights in %d presses" % [out[j][2], out[j][0], out[j][1]])
+	print("  mashers: " + "; ".join(lines) + "; the control, " + "%s: %d flights in %d presses" % [out[5][2], out[5][0], out[5][1]])
+	ok(total == 0, "T16 mash: QA's mashers in Pile-On start %d flights (expected 0): %s" % [total, "; ".join(lines)])
+	ok(int(out[5][0]) > 0, "T16 mash, the control: the holder on the same run starts %d flights" % int(out[5][0]))
+
+
+## Seeded runs with the holder (two, alone and with two, 4,000 ticks each, from wave 5): 0 chase ticks without the attack held; every chase
+## tick after the flier's own target, toward it, never faster than flat out; 0 holds that go nowhere; 0 unexplained target changes, the hold's
+## take and the growing leash among the causes. The control: the release blind (tests only), the first row counts.
+func _t16runs() -> void:
+	var on: Dictionary = {"stops": {}}
+	for c in [[5, false, 5], [7, true, 5]]:
+		var a: Dictionary = _changesOn(c[0], c[1], 4000, c[2], true)
+		print("  seed %d%s, wave %d, hold on %s" % [c[0], " (two)" if c[1] else "", c[2], str(a)])
+		for k in a.keys():
+			if k == "first" or k == "firstHold":
+				if String(on.get(k, "")) == "":
+					on[k] = a[k]
+			elif k == "stops":
+				for q in a.stops.keys():
+					on.stops[q] = int(on.stops.get(q, 0)) + int(a.stops[q])
+			else:
+				on[k] = int(on.get(k, 0)) + int(a[k])
+	var b: Dictionary = _changesOn(5, false, 1500, 5, true, true)
+	print("  seed 5, wave 5, hold on, the release blind %s" % str(b))
+	ok(on.chaseNoHold == 0 and on.chaseTicks > 0 and b.chaseNoHold > 0, "T16 runs: 0 chase ticks without the attack held, over %d chase ticks in %d flights (the control, the release blind: %d)" % [on.chaseTicks, on.flights, b.chaseNoHold])
+	ok(on.notOwn == 0 and on.wrongWay == 0 and on.tooFast == 0, "T16 runs: every chase tick goes after the flier's own target, toward it, never faster than flat out (not its own %d, away %d, too fast %d)" % [on.notOwn, on.wrongWay, on.tooFast])
+	ok(on.nowhere == 0 and on.holdsDue > 0, "T16 runs: 0 holds that go nowhere: each of %d presses that found nobody, held %d ticks with nothing ending it and a body in the fight, flies or lunges %s" % [on.holdsDue, int(DirInterrupt.data().target.hold.ticks), on.firstHold])
+	ok(on.unexplained == 0 and on.silent == 0, "T16 runs: 0 target changes unexplained or unsaid with the hold on (the hold's take %d, an enemy on him at the hold's tick %d, pointed %d, fell %d, the leash %d, escape %d, a press %d) %s" % [on.hold, on.onYou, on.point, on.fall, on.leash, on.escape, on.press + on.pressFar, on.first])
+	ok(on.startNear == 0, "T16 runs: every flight starts with nobody within tradeBh (%d flights; started with an enemy on him: %d)" % [on.flights, on.startNear])
+	ok(on.lockTicks == 0, "T16 runs: 0 flight ticks after a hit landed in a hold until the button is let go or pressed again (%d hits landed in a hold; flight ticks after: %d)" % [on.holdHits, on.lockTicks])
+	ok(on.secondBlows == 0 and on.arrivals > 0, "T16 runs: one hold, one blow: 0 blows after an arrival's while the button stays held with no new press (%d arrivals; second blows %d). Stops by cause: %s" % [on.arrivals, on.secondBlows, str(on.stops)])
+
+
+## The hold's integers: with it off, a press sizes the seat's block to the kept target's (T_N), so a kept-target match's hash is as it was; on,
+## to T_HN.
+func _t16state() -> void:
+	var b: int = DirHorde._tb()
+	var n: Array = []
+	for on in [false, true]:
+		_tOn(true)
+		_hOn(on)
+		var T := _stage([[1.0, 0.0, 1]], 1.0)
+		_press(T, _x())
+		n.append(T.fighters[0].act.dirI.size() - b)
+		SimCore.dispose(T)
+	_hOn(false)
+	_tOn(false)
+	ok(n[0] == DirHorde.T_N and n[1] == DirHorde.T_HN, "T16 state: a press sizes the seat's block to %d with the hold off (the kept target's) and %d with it on" % [n[0], n[1]])
+
+
 func _init() -> void:
 	_t1()
 	_t2()
@@ -2071,5 +2864,6 @@ func _init() -> void:
 	_t13()
 	_t14()
 	_t15()
+	_t16()
 	print("HORDE: %d check(s), %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)

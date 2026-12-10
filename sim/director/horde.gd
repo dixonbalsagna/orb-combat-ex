@@ -7,6 +7,8 @@ extends RefCounted
 ## A fighter's mark is read through DirBrawl.rivalOf, never by the counted spelling.
 ## The kept target (interrupts.json target, off on main; the target spec's step 1): a seat keeps one target, or nobody, until it points at
 ## another, the target falls, it flies past the leash, or it escapes. Its target is its mark while its T_ON integer is 1 (both hashed).
+## Hold to go (target.hold, off on main; the target spec's step 5): a face press that found nobody to hit, held, flies after the player's own
+## target, or first takes whom the press turned them to face (_holdStep).
 
 const WEIGHT: Array = ["", "light", "medium", "heavy"]
 
@@ -106,6 +108,8 @@ static func tick(S: SimState, dt: float) -> void:
 			if f.act.dodgeTick != h.dg:   # a new dodge tap: clean when no other tap came in the again-time before it
 				h.dgOk = 1 if f.act.dodgeTick - h.dg > int(_c().play.dodgeAgainTicks) else 0
 				h.dg = f.act.dodgeTick
+			if holdOn():
+				_holdStep(S, f, dt)   # hold to go (the target spec's step 5): the held press's count, its take, its flight
 			if h.at != 0 and (h.t > 0 or f.rush != null) and (f.input.dodge or f.input.guardPress):
 				h.at = 0   # the player's own lunge, called off by a dodge or a guard press: at once, at no cost
 				h.buf = 0
@@ -162,6 +166,8 @@ static func _seats(S: SimState) -> void:
 			S.horde.mark[s] = _nearestPack(S, P)
 			if targetOn():
 				_ts(P, T_ON, 0)   # a seat joins with nobody: its mark is whom it faces until a press picks
+			if holdOn() and _tg(P, T_HOLD) != 0:
+				_holdEnd(S, P, "left", "he left", false)   # (a hold left behind when the seat went: never flown on its return)
 			SimFx.cue(S, P, "horde_join", "fresh" if h.taken == 0 and h.downs == 0 else "back", "")
 		elif P.ai != null and not P.out:
 			P.out = true   # let go: away, its phase and body kept; every wind-up at it spoiled
@@ -467,6 +473,10 @@ static func takes(S: SimState, A, kind: String) -> bool:
 	var h = A.hd
 	if h.kind != 0:
 		return true   # a pack body never asks for an exchange
+	if holdOn() and _tg(A, T_HOLD) != 0:
+		if A.input != null and A.input.upgrade > 0 and not (A.input.light or A.input.heavy or A.input.sig):
+			return true   # hold to go: the Simple layouts' hold edge inside a hold is that hold (its weight rises), never a press of its own
+		_holdEnd(S, A, "press", "a new press: a new choice", _tg(A, T_GO) == 1)   # any other press ends the hold, so a mash restarts it from each press and never flies
 	var big: bool = DirBrawl.isB(A, kind)   # B with no stance held is the heavy
 	if kind != "sig" and A.act.mode == 1:
 		if targetOn() and (A.state == "free" or A.state == "charging") and A.stunTicks <= 0 \
@@ -504,6 +514,11 @@ static func _throw(S: SimState, A, w: int) -> void:
 			sx = -1.0 if d == SimStrikeRead.LEFT else (1.0 if d == SimStrikeRead.RIGHT else 0.0)
 			sy = 1.0 if d == SimStrikeRead.UP else (-1.0 if d == SimStrikeRead.DOWN else 0.0)
 		k = _choose(S, A, lungeReach(S), sx, sy, right)
+		if k < 0 and not right and holdOn():
+			_ts(A, T_HOLD, S.tick + 1)   # a face press that found nobody to hit: held on, it may fly (_holdStep); a right-stick strike's hold is its charge
+			_ts(A, T_HT, S.horde.mark[S.fighters.find(A)] + 1 if hasTarget(A) else 0)
+			_ts(A, T_GO, 0)
+			_ts(A, T_HB, _breath(A))
 	else:
 		k = _pick(S, A)
 		if k >= 0:
@@ -611,6 +626,14 @@ const T_BLOW: int = 1
 const T_FLICK: int = 2   # the body a kept right-stick flick picked as it was made, plus 1; 0 for a kept face press, or a flick that picked the target or nobody
 const T_MID: int = 3     # 1 while the target is one this player's own press chose during the blow in hand (a shot's point); 0 once the blow is thrown, or a fall, the leash or escape moved it
 const T_N: int = 4
+const T_HOLD: int = 4    # hold to go (the target spec's step 5; target.hold, off on main): the tick of the face press that found nobody to hit, plus 1, while it is held; 0 none
+const T_HT: int = 5      # ... the body the hold goes after, plus 1: the target at the press; 0 for nobody, until the hold takes whom the fighter faces
+const T_GO: int = 6      # ... 0 while it counts, 1 while it flies, 2 spent (its flight and its blow are over, the button still held: nothing more until it is let go)
+const T_GAP: int = 7     # the gap to the target at the last live tick, whole units plus 1 (0 unknown): with the hold on, the leash drops a target only while it grows
+const T_HB: int = 8      # the hold's hit mark: the fighter's last hit time (breathT) at the press, in 600ths of a second; a hit since changes it
+const T_HN: int = 9      # the block's size with the hold on; with it off, T_N, so a kept-target match's hash is as it was
+
+static var holdBlind: bool = false   # tests only: letting go doesn't end the flight (horde_check T16's negative control)
 
 
 static func targetOn() -> bool:
@@ -619,6 +642,15 @@ static func targetOn() -> bool:
 
 static func _tc() -> Dictionary:
 	return DirInterrupt.data().get("target", {})
+
+
+## Hold to go's own switch (target.hold.enabled), under the kept target's.
+static func holdOn() -> bool:
+	return targetOn() and bool(_hc().get("enabled", false))
+
+
+static func _hc() -> Dictionary:
+	return _tc().get("hold", {})
 
 
 static func _tb() -> int:
@@ -632,8 +664,9 @@ static func _tg(f, k: int) -> int:
 
 static func _ts(f, k: int, v: int) -> void:
 	DirPlane._size(f)
-	if f.act.dirI.size() < _tb() + T_N:
-		f.act.dirI.resize(_tb() + T_N)
+	var n: int = T_HN if holdOn() else T_N
+	if f.act.dirI.size() < _tb() + n:
+		f.act.dirI.resize(_tb() + n)
 	f.act.dirI[_tb() + k] = v
 
 
@@ -669,6 +702,8 @@ static func _setTarget(S: SimState, A, k: int, why: String, own: bool = false) -
 		S.horde.mark[s] = k
 	_ts(A, T_ON, 1 if k >= 0 else 0)
 	_ts(A, T_MID, 1 if (why == "point" or why == "press") and A.hd.at != 0 else 0)   # chosen by the player's own press during a blow, or not
+	if k != was and holdOn():
+		_ts(A, T_GAP, 0)   # a new target's gap is unknown until the next live tick
 	if k != was:
 		SimFx.cue(S, A, "horde_target", why, (String(S.fighters[k].keys) if k >= 0 else "") + ("|1" if was >= 0 else "|0") + ("|1" if own else "|0"))
 
@@ -676,7 +711,7 @@ static func _setTarget(S: SimState, A, k: int, why: String, own: bool = false) -
 ## Section 4's order at a press: (1) pointed, (2) kept, (3) near, (4) in front, (5) nobody. (sx, sy) is the stick's line (+y up): the left stick's
 ## for a face button or a shot, the right stick's for a right-stick strike (`right`). Returns the body the press goes at, or -1: a swing at the
 ## air. A target past the reach is kept, but an enemy within target.tradeBh comes first (Game Design, 2026-12-09); with nobody, the fighter
-## turns to the nearest body anywhere.
+## turns to the nearest body anywhere, or, with hold to go on and the stick pushed, to the body it points at out to the leash.
 static func _choose(S: SimState, A, reach: float, sx: float, sy: float, right: bool) -> int:
 	var c: Dictionary = _tc()
 	var s: int = S.fighters.find(A)
@@ -702,8 +737,12 @@ static func _choose(S: SimState, A, reach: float, sx: float, sy: float, right: b
 		_setTarget(S, A, n, "press")   # nobody to a target: the press took one
 		return n
 	var m: int = _nearestPack(S, A)
+	if holdOn() and SimDetMath.hypot(sx, sy) > float(c.stickPast):
+		var q: int = _pointed(S, A, float(c.leashBh) * DirBands.BH, sx, sy)[1]   # hold to go's far cone (Game Design, 2026-12-09): only a press that found nobody to hit; the hold then takes it
+		if q >= 0:
+			m = q
 	if not _gone(S.fighters[m]):
-		S.horde.mark[s] = m   # (5) nobody: a swing at the air, and the fighter turns to the nearest body anywhere
+		S.horde.mark[s] = m   # (5) nobody: a swing at the air, and the fighter turns to the nearest body anywhere (or the one pointed at, above)
 	return -1
 
 
@@ -830,6 +869,8 @@ static func _fallen(S: SimState, k: int, A) -> void:
 
 
 ## Once a live tick (_marks): past target.leashBh from its target, a seat has nobody; a target gone without a fall (a test's away) takes the fall's rule.
+## With hold to go on, the leash drops a target only while the gap grows (Game Design, 2026-12-09): one taken past it is kept while the gap
+## closes or holds.
 static func _hold(S: SimState, P) -> void:
 	if not hasTarget(P):
 		return
@@ -837,8 +878,173 @@ static func _hold(S: SimState, P) -> void:
 	var M = S.fighters[k]
 	if _gone(M):
 		_setTarget(S, P, _near(S, P, float(_tc().nearBh) * DirBands.BH, false, k), "fall")
-	elif DirBands.dist(P, M) > float(_tc().leashBh) * DirBands.BH:
+		return
+	var d: float = DirBands.dist(P, M)
+	var grew: bool = true
+	if holdOn():
+		var g: int = int(d) + 1
+		grew = _tg(P, T_GAP) > 0 and g > _tg(P, T_GAP)
+		_ts(P, T_GAP, g)
+	if d > float(_tc().leashBh) * DirBands.BH and grew:
 		_setTarget(S, P, -1, "leash")
+
+
+## Hold to go (the target spec's step 5; Game Design's rulings of 2026-12-07 and 2026-12-09; target.hold, off on main), once a live tick for a
+## seat whose face press found nobody to hit (T_HOLD). Held hold.ticks from that press, it flies after the target the player had at the press;
+## with nobody then, it first takes as the target the body the press turned the fighter to face, said (horde_target, "hold"). It starts only
+## with nobody within target.tradeBh: an enemy on him takes the hold's blow instead. It eases in over hold.easeTicks to hold.speedMul of the
+## fighter's flat-out flight (never more), one step a tick, made here in the director: the core steps fighters before the director, so a step
+## made for the next tick would still move him on the tick he lets go. Between steps he is parked by a still rush, so no flight of his own adds
+## to it. In reach the lunge of the held button, wind-up and all, takes over: one hold, one flight, one blow. Letting go, a dodge or a guard ends
+## it at no cost, on its tick; so does a hit landing on him (hold.onHit "ends": Game Design, 2026-12-09), a change of target (a fall: he stops
+## where he is, and it never moves to someone else), anything else taking him, a blow of his own, or a new press (a new choice: a mash never
+## flies). Ended with the button still held, it is spent until let go. Each flight's start and stop is said with its cause (cue horde_hold,
+## text go or stop, source the cause) and told in the debug feed.
+static func _holdStep(S: SimState, A, dt: float) -> void:
+	var p: int = _tg(A, T_HOLD) - 1
+	if p < 0:
+		return
+	var i = A.input
+	var held: bool = i != null and (i.lightHeld or i.heavyHeld or i.sigHeld)
+	if _tg(A, T_GO) == 2:
+		if not held:
+			_holdClear(A)   # spent: over once the button is let go
+		return
+	var c: Dictionary = _hc()
+	var go: bool = _tg(A, T_GO) == 1
+	var k: int = _tg(A, T_HT) - 1
+	var now: int = S.horde.mark[S.fighters.find(A)] if hasTarget(A) else -1
+	var hit: bool = _breath(A) != _tg(A, T_HB)   # a blow or a shot landed on him since the press
+	if not go and now < 0 and k >= 0 and not _gone(S.fighters[k]) and not (i != null and i.escape):
+		k = -1   # the leash let the target go while the hold counts: it carries on as a hold with nobody (it takes whom he faces), never one that goes nowhere
+		_ts(A, T_HT, 0)
+	var cause: String = ""
+	var why: String = ""
+	if not (held or holdBlind):
+		cause = "letgo"
+		why = "let go"
+	elif i.dodge:
+		cause = "dodge"
+		why = "a dodge"
+	elif i.guard or i.guardPress:
+		cause = "guard"
+		why = "a guard"
+	elif hit and String(c.onHit) == "ends":
+		cause = "hit"
+		why = "a hit landed on him: it doesn't fly again until he lets go and presses again"
+	elif A.state != "free" or A.stunTicks > 0:
+		cause = "notfree"
+		why = "he isn't free (" + String(A.state) + ")"
+	elif A.hd.at != 0:
+		cause = "blow"
+		why = "a blow of his own started"
+	elif now != k:
+		cause = "fell" if k >= 0 and _gone(S.fighters[k]) else "target"
+		why = (_who(S, k) + " fell: he stops where he is, and the flight never moves to someone else") if cause == "fell" else "his target changed"
+	elif go and A.rush == null and not hit:
+		cause = "taken"
+		why = "something else took him"
+	if cause != "":
+		_holdEnd(S, A, cause, why, go)
+		return
+	if S.tick - p < int(c.ticks):
+		return   # counting: until then it is the tap's swing at the air
+	var reach: float = lungeReach(S)
+	var w: int = 3 if i.sigHeld else (2 if i.heavyHeld else 1)   # the held button's weight now (a Simple layout's one button goes light, medium, heavy as it is held)
+	if not go:
+		var e: int = _near(S, A, float(_tc().tradeBh) * DirBands.BH, true, -1)
+		if e >= 0:   # an enemy on him takes the hold's blow: the flight starts only with nobody within tradeBh
+			if e != now:
+				_setTarget(S, A, e, "press")
+			_holdEnd(S, A, "onyou", _who(S, e) + " is on him (" + SimMathx.fixed(DirBands.dist(A, S.fighters[e]) / DirBands.BH, 1) + " bh): the hold's one blow goes to them, no flight", false)
+			_throwAt(S, A, w, e)
+			return
+	var took: bool = false
+	if k < 0:
+		var m: int = S.horde.mark[S.fighters.find(A)]   # whom the press turned him to face (or, that body gone, whom he faces now)
+		if m < SimHorde.seats or _gone(S.fighters[m]):
+			m = _nearestPack(S, A)   # ... gone with nobody on his facing side: the nearest body anywhere, as the press's own turn would take
+		if _gone(S.fighters[m]):
+			_holdEnd(S, A, "nobody", "nobody in the fight to take", false)
+			return
+		_setTarget(S, A, m, "hold")
+		k = m
+		_ts(A, T_HT, k + 1)
+		took = true
+	var M = S.fighters[k]
+	var d: float = DirBands.dist(A, M)
+	if not go and d > reach:
+		go = true
+		_ts(A, T_GO, 1)
+		SimFx.cue(S, A, "horde_hold", "go", "take" if took else "target")
+		SimEvents.feed(S, A.name + " HOLDS TO GO", ("take" if took else "target") + ": after " + _who(S, k) + (", whom he turned to face, taken as his target" if took else ", his target") \
+				+ ", " + SimMathx.fixed(d / DirBands.BH, 1) + " bh off, past the lunge's " + SimMathx.fixed(reach / DirBands.BH, 1) + ", held " + str(S.tick - p) \
+				+ " ticks; easing to " + SimMathx.fixed(float(c.speedMul), 2) + " of his flat out over " + str(int(c.easeTicks)) + " ticks; letting go, a dodge, a guard or a hit stops it")
+	if go and d > reach:
+		_holdFly(S, A, M, dt, S.tick - p - int(c.ticks) + 1)
+		d = DirBands.dist(A, M)
+	if d <= reach:
+		_holdEnd(S, A, "arrived", _who(S, k) + " in reach (" + SimMathx.fixed(d / DirBands.BH, 1) + " bh): the lunge of the held button takes over, wind-up and all; one hold, one blow", go)
+		_throwAt(S, A, w, k)
+
+
+## The fighter's last hit time (breathT: set by a blow or a shot that lands or is blocked) in 600ths of a second, for the hold's hit mark.
+static func _breath(A) -> int:
+	return int(round(A.breathT * 600.0))
+
+
+## The flight's n-th step (from 1): straight at M, easing in over hold.easeTicks to hold.speedMul of flat out, held by the ground and the
+## ceiling; then parked.
+static func _holdFly(S: SimState, A, M, dt: float, n: int) -> void:
+	var dx: float = SimWrap.sdx(A.x, M.x)
+	var dy: float = M.y - A.y
+	var L: float = SimDetMath.hypot(dx, dy)
+	if L > 0.0:
+		var ease: int = int(_hc().easeTicks)
+		var e: float = 1.0 if ease <= 1 else minf(1.0, float(n) / float(ease))
+		var u: float = minf(SimShots.flatOut(S, A) * float(_hc().speedMul) * e * dt, L) / L
+		var x: float = SimWrap.wrap(A.x + dx * u)
+		A.x = x
+		A.y = SimMathx.jclamp(A.y + dy * u, SimFighter.floorFor(S, A, x, A.z if S.depthOn else 0.0), SimConst.CEILING)
+		A.face = SimDamage.jor(SimMathx.jsign(dx), A.face)
+	A.vx = 0.0
+	A.vy = 0.0
+	var r := SimState.Rush.new()   # the park: a still rush where he is, so the next tick's own flight doesn't add to the hold's
+	r.px = A.x
+	r.py = A.y
+	r.pz = A.z
+	r.end = S.T + 3.0 * SimConst.DT
+	A.rush = r
+
+
+## The hold is over, at no cost: the park let go; a flight's stop said with its cause (cue horde_hold, "stop"); a flight's end, the arrival and
+## an enemy on him told in the debug feed. With the button still held (and not a new press, or the seat gone), it is spent until let go.
+static func _holdEnd(S: SimState, A, cause: String, why: String, flew: bool) -> void:
+	if _tg(A, T_GO) == 1:
+		if A.rush != null and A.rush.tgt == null:
+			A.rush = null
+		A.vx = 0.0
+		A.vy = 0.0
+	if flew:
+		SimFx.cue(S, A, "horde_hold", "stop", cause)
+	if flew or cause == "arrived" or cause == "onyou":
+		SimEvents.feed(S, A.name + " HOLD ENDS", cause + ": " + why + ", " + str(maxi(0, S.tick - (_tg(A, T_HOLD) - 1) - int(_hc().ticks))) + " ticks after it could fly")
+	var i = A.input
+	if i != null and (i.lightHeld or i.heavyHeld or i.sigHeld) and not (cause in ["letgo", "press", "down", "left"]):
+		_ts(A, T_GO, 2)
+		return
+	_holdClear(A)
+
+
+static func _holdClear(A) -> void:
+	_ts(A, T_HOLD, 0)
+	_ts(A, T_HT, 0)
+	_ts(A, T_GO, 0)
+	_ts(A, T_HB, 0)
+
+
+static func _who(S: SimState, k: int) -> String:
+	return String(S.fighters[k].name) + " (" + String(S.fighters[k].keys) + ")"
 
 
 ## The kept press, once the blow before it is over (landed, whiffed, or spoiled by a pack blow); B is the body that blow was at. With the switch
@@ -1075,6 +1281,8 @@ static func _strike(S: SimState, f) -> void:
 ## A seat goes down: not launched, not away; its blow and kept press dropped, every wind-up at it spoiled. With no pad's seat still up, the run ends.
 static func _down(S: SimState, P) -> void:
 	var h = P.hd
+	if holdOn() and _tg(P, T_HOLD) != 0:
+		_holdEnd(S, P, "down", "he went down", _tg(P, T_GO) == 1)
 	h.phase = 7
 	h.downs += 1
 	h.at = 0
