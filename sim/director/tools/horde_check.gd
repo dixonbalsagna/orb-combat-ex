@@ -2284,6 +2284,8 @@ func _t16() -> void:
 	_t16onyou(hticks)
 	_t16once()
 	_t16partner(hticks)
+	_t16pass()
+	_t16faced(hticks)
 	_t16mash()
 	_t16runs()
 	_t16state()
@@ -2729,6 +2731,76 @@ func _t16partner(hticks: int) -> void:
 	var b: Dictionary = res[1]
 	ok(a.cues.size() == 1 and a.cues[0][0] == "fall" and String(a.cues[0][1]).ends_with("|0") and a.cues == b.cues and a.hc == [["stop", "fell"]] and b.hc == a.hc,
 			"T16 partner: the target falls to the partner mid-flight: said %s, as a fall the check makes (%s); the flight stops, said %s" % [str(a.cues), str(b.cues), str(a.hc)])
+
+
+## An enemy on him is checked only as the flight starts (Game Design, 2026-12-09, decision 5): a flight at a target 29 bh off passes 1.5 bh from
+## a body that doesn't swing (6 bh along, 1.5 bh up), and flies on, still after its target, to the lunge at it. The control: let go beside that
+## body and press X there: it is hit, said press.
+func _t16pass() -> void:
+	var res: Array = []
+	var trade: float = float(DirInterrupt.data().target.tradeBh) * BHU
+	for ctl in [false, true]:
+		_tOn(true)
+		_hOn(true)
+		var S := _stage([[29.0, 0.0, 2], [6.0, 1.5, 1]], 1.0)
+		_aim(S, 2)
+		var A = S.fighters[0]
+		var B = S.fighters[3]
+		var near: int = 0
+		var stayed: bool = true
+		var arrived: bool = false
+		var pr: Dictionary = {}
+		for t in range(60):
+			var i := SimIntent.new()
+			i.light = t == 0
+			i.lightHeld = true
+			var x: Dictionary = _hstep(S, i)
+			if int(x.go) == 1 and DirBands.dist(A, B) <= trade:
+				near += 1
+				stayed = stayed and x.has and int(x.mark) == 2
+				if ctl:
+					_hstep(S, SimIntent.new())
+					pr = _hstep(S, _x())
+					break
+			if x.hc == [["stop", "arrived"]]:
+				arrived = x.blow.size() >= 1 and x.blow[0] == ["start", String(S.fighters[2].keys)]
+				break
+		res.append([near, stayed, arrived, pr, String(B.keys)])
+		SimCore.dispose(S)
+	_hOn(false)
+	_tOn(false)
+	ok(res[0][0] > 0 and res[0][1] and res[0][2], "T16 pass: a flight passes within tradeBh of a body that doesn't swing (%d ticks), and flies on after its target to the lunge at it" % res[0][0])
+	var pr: Dictionary = res[1][3]
+	ok(not pr.is_empty() and pr.cues == [["press", res[1][4] + "|1|0"]] and pr.blow.size() >= 1 and pr.blow[0] == ["start", res[1][4]],
+			"T16 pass, the control: let go beside that body and press X there: it is hit, said %s %s" % [str(pr.get("cues", [])), str(pr.get("blow", []))])
+
+
+## The faced body falls during the count, and the only other body is behind (Game Design, 2026-12-09, decision 6): nobody, the nearest 20 bh in
+## front (faced by the press's turn), another 24 bh behind; the faced one falls at tick 5 (the check's stand-in for a blow). After hold.ticks the
+## hold takes the one behind, said hold, and flies at it; let go at tick 12, he has moved under half a body height. The comparison: with no fall
+## the hold takes the faced one in front.
+func _t16faced(hticks: int) -> void:
+	var res: Array = []
+	for fall in [true, false]:
+		_tOn(true)
+		_hOn(true)
+		var S := _stage([[20.0, 0.0, 1], [-24.0, 0.0, 1]], 1.0)
+		_aim(S, -1, 2)
+		var A = S.fighters[0]
+		var x0: float = A.x
+		var y0: float = A.y
+		var k3: String = String(S.fighters[3].keys)
+		var rec: Array = _hrun(S, 12, 4, 0.0, null, 5 if fall else -1, func(T): DirHorde.fell(T, 2, 1))
+		res.append([rec, k3, SimDetMath.hypot(SimWrap.sdx(x0, A.x), A.y - y0)])
+		SimCore.dispose(S)
+	_hOn(false)
+	_tOn(false)
+	var rec: Array = res[0][0]
+	var at: Dictionary = rec[hticks]
+	ok(int(rec[0].mark) == 2 and at.has and int(at.mark) == 3 and at.cues == [["hold", res[0][1] + "|0|0"]] and int(at.go) == 1 and float(at.dx) < 0.0 and float(res[0][2]) < 0.5 * BHU,
+			"T16 faced: the faced body falls during the count, the only other one behind: the hold takes it, said %s, and flies at it; let go at tick 12, moved %.1f units (under %.1f)" % [str(at.cues), float(res[0][2]), 0.5 * BHU])
+	var c: Dictionary = res[1][0][hticks]
+	ok(c.has and int(c.mark) == 2 and float(c.dx) > 0.0, "T16 faced, the comparison: with no fall the hold takes the faced one in front (p%d)" % int(c.mark))
 
 
 ## QA's mashers (qa/godot/players.gd's masher: a press of a button every gap ticks on the tick's own count; with tap=N, held N ticks), in
