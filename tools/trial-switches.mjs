@@ -107,6 +107,37 @@ export function fits(root, rows) {
   return { problems, notes };
 }
 
+export const NET_TRIAL = 'net/tools/trial.gd';
+/** Why Netcode's trial setup would refuse these rows (it fails the Godot network checks on a row it does not know): read from the text of net/tools/trial.gd, the way its apply() decides. A row is known when
+ *  it has a match arm of its own, is in PER_MATCH with its setup key true in SETUP, or is listed in NOT_SIM or PILE_ON_ONLY. When the lists cannot be read, that is a problem too, never a pass. Pure. */
+export function netProblems(rows, text) {
+  if (text === null || text === undefined) return [`${NET_TRIAL} is not in the tree, so no row can be checked against it`];
+  const code = String(text).split(/\r?\n/).map((l) => l.replace(/#.*$/, ''));
+  const all = code.join('\n');
+  const block = (name, open, close) => { const m = new RegExp(`const ${name}\\b[^=\\n]*=\\s*\\${open}([^\\${close}]*)\\${close}`).exec(all); return m ? m[1] : null; };
+  const lists = { NOT_SIM: block('NOT_SIM', '[', ']'), PILE_ON_ONLY: block('PILE_ON_ONLY', '[', ']'), PER_MATCH: block('PER_MATCH', '{', '}'), SETUP: block('SETUP', '{', '}') };
+  const missing = Object.keys(lists).filter((k) => lists[k] === null);
+  const start = code.findIndex((l) => /^\s*match id:\s*$/.test(l));
+  if (start < 0) missing.push('the "match id:" block');
+  if (missing.length) return [`${NET_TRIAL}: could not read ${missing.join(', ')}: Netcode changed its shape, so update netProblems in tools/trial-switches.mjs`];
+  const quoted = (s) => [...s.matchAll(/"([A-Za-z0-9_]+)"/g)].map((m) => m[1]);
+  const arms = [];
+  for (const l of code.slice(start + 1)) {
+    if (/^\s*_:\s*$/.test(l)) break;
+    if (/^\s*"[A-Za-z0-9_]+"(\s*,\s*"[A-Za-z0-9_]+")*\s*:\s*$/.test(l)) arms.push(...quoted(l));
+  }
+  const perMatch = new Map([...lists.PER_MATCH.matchAll(/"([A-Za-z0-9_]+)"\s*:\s*"([A-Za-z0-9_]+)"/g)].map((m) => [m[1], m[2]]));
+  const setupOn = new Set([...lists.SETUP.matchAll(/"([A-Za-z0-9_]+)"\s*:\s*true\b/g)].map((m) => m[1]));
+  const listed = new Set([...arms, ...quoted(lists.NOT_SIM), ...quoted(lists.PILE_ON_ONLY)]);
+  const out = [];
+  for (const r of rows) {
+    if (arms.includes(r.id)) continue;
+    if (perMatch.has(r.id)) { if (!setupOn.has(perMatch.get(r.id))) out.push(`${r.id}: ${NET_TRIAL} has it in PER_MATCH, but SETUP does not turn "${perMatch.get(r.id)}" on`); continue; }
+    if (!listed.has(r.id)) out.push(`${r.id}: ${NET_TRIAL} does not know it, so the network checks would fail: Netcode adds it (a match arm or PER_MATCH if the sim reads it, PILE_ON_ONLY, or NOT_SIM) in the same push as the row`);
+  }
+  return out;
+}
+
 export function readList(root = REPO) { return loadList(readFileSync(join(root, LIST_FILE), 'utf8')); }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -120,8 +151,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   if (!a.includes('--check')) { console.error('usage: node tools/trial-switches.mjs --list | --check'); process.exit(2); }
   const f = problems.length ? { problems: [], notes: [] } : fits(REPO, rows);
   for (const n of f.notes) console.log('note: ' + n);
-  for (const p of [...problems, ...f.problems]) console.error('trial switches: ' + p);
-  const bad = problems.length + f.problems.length;
-  console.log(bad ? `trial switches FAILED: ${bad} problem(s)` : `trial switches ok: ${rows.length} row(s) fit this tree`);
+  const netFile = join(REPO, NET_TRIAL);
+  const net = problems.length ? [] : netProblems(rows, existsSync(netFile) ? readFileSync(netFile, 'utf8') : null);
+  for (const p of [...problems, ...f.problems, ...net]) console.error('trial switches: ' + p);
+  const bad = problems.length + f.problems.length + net.length;
+  console.log(bad ? `trial switches FAILED: ${bad} problem(s)` : `trial switches ok: ${rows.length} row(s) fit this tree and Netcode's trial setup knows each`);
   process.exit(bad ? 1 : 0);
 }

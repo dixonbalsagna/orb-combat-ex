@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyRows, choose, embeddedPack, fits, loadList, readBack, readList, FIXED } from './trial-switches.mjs';
+import { applyRows, choose, embeddedPack, fits, loadList, readBack, readList, FIXED, netProblems, NET_TRIAL } from './trial-switches.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let ran = 0, failed = 0;
@@ -53,5 +53,31 @@ const on = program(pack('res://data/x.json', '{"on": true}')), off = program(pac
 check('the embedded pack is found by its size, and bytes without one are refused', embeddedPack(on).toString('latin1', 0, 4) === 'GDPC' && throws(() => embeddedPack(Buffer.alloc(200)), /no embedded pack/));
 check('read-back: asked on and holding on passes; asked on but off, and off but on, are named', readBack(on, [row()], [row()]).ok && !readBack(off, [row()], [row()]).ok && !readBack(on, [row()], []).ok && readBack(off, [row()], []).ok, JSON.stringify(readBack(on, [row()], [row()])));
 check('read-back: a row whose file the program does not hold proves nothing and fails', !readBack(on, [row({ file: 'data/other.json' })], [row({ file: 'data/other.json' })]).ok);
+// Netcode's trial setup must know every row (net/tools/trial.gd), read as its apply() decides
+{
+  const gd = [
+    'const SETUP: Dictionary = {"flee": true, "intro": false}   # a comment naming "ghost_row"',
+    'const PER_MATCH: Dictionary = {"flee_rules": "flee", "late_row": "intro"}',
+    'const NOT_SIM: Array = ["look", "music",   # "commented_out"',
+    '\t"globe"]',
+    'const PILE_ON_ONLY: Array = ["kept"]',
+    'static func apply(on):',
+    '\t\tmatch id:',
+    '\t\t\t"beam", "grab":',
+    '\t\t\t\tDir.set("not_an_arm")',
+    '\t\t\t"shots":',
+    '\t\t\t\tpass',
+    '\t\t\t_:',
+    '\t\t\t\tpass',
+  ].join('\n');
+  const ids = (...a) => a.map((id) => ({ id }));
+  const P = (...a) => netProblems(ids(...a), gd);
+  check('a row with a match arm, in PER_MATCH with its setup key on, in NOT_SIM (over two lines) or in PILE_ON_ONLY is known', P('beam', 'grab', 'shots', 'flee_rules', 'look', 'music', 'globe', 'kept').length === 0, P('beam', 'grab', 'shots', 'flee_rules', 'look', 'music', 'globe', 'kept').join('; '));
+  check('a row nobody listed is named, and a name only in a comment or inside an arm\'s body does not count', ['new_row', 'ghost_row', 'commented_out', 'not_an_arm'].every((id) => P(id).length === 1 && P(id)[0].startsWith(id + ':') && /does not know it/.test(P(id)[0])));
+  check('a PER_MATCH row whose setup key is not on is named', /SETUP does not turn "intro" on/.test(P('late_row').join()));
+  check('lists that cannot be read, or no file, are a problem and never a pass', /could not read NOT_SIM/.test(netProblems(ids('look'), gd.replace('const NOT_SIM', 'const OTHER')).join()) && /match id/.test(netProblems(ids('look'), gd.replace('match id:', 'match x:')).join()) && /not in the tree/.test(netProblems(ids('look'), null).join()));
+  const realGd = readFileSync(join(HERE, '..', NET_TRIAL), 'utf8');
+  check('the tree\'s own net/tools/trial.gd can be read: a made-up row is the only one it does not know', netProblems(ids('beam_trial', 'flee_rules', 'kept_target', 'look_profiles', 'no_such_row'), realGd).map((p) => p.split(':')[0]).join() === 'no_such_row', netProblems(ids('beam_trial', 'flee_rules', 'kept_target', 'look_profiles', 'no_such_row'), realGd).join('; '));
+}
 console.log(failed ? `trial switches self-test FAILED: ${failed} of ${ran}` : `trial switches self-test ok: ${ran} checks`);
 process.exit(failed ? 1 : 0);
