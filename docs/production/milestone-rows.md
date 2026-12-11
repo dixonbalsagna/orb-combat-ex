@@ -4,7 +4,7 @@ _Built from status.json for 2026-12-11 by tools/build-tracker.mjs, with every ro
 
 ## The path to the alpha now: three lanes
 
-As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 11 landed since, to 0ca12f322) and the pages its commits name. "Switched off" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. "Not seen" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).
+As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 11 landed since, to 6507ba615) and the pages its commits name. "Switched off" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. "Not seen" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).
 
 ### The package lane (A2: a safe package in two friends' hands)
 
@@ -102,6 +102,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | 9 Dec, evening | The CI fix (Camera's target frame check now runs in CI), the EP gate's slow-fill feet check at three sizes, Camera's target frame re-read (no extra stretch), UI's target caption check, Tools' second read of the locked-mode clips (22 of 42: 8 pass, 13 fail, 1 over), the stand-in's play page draft | 5bbc5529c, 54056c176, 4ddaafce8, 1471174b9, 8a36c8644, f016a4c0a |
 | 9 Dec night to 10 Dec | Tonight's five briefs: the Target tap row and strength setting, the kept_target trial switch and setup, hold to go (off) with its rulings, rows and cue, Camera's frame fix (frame on in the trial build); the full 42-clip read (19 pass, 20 fail, 3 over); Rendering's contrast note; the tap help line (Legal RL-385) | 0c86bc557, 93ec8dcec, b16fc0a3e, 034b781b2, 020c684d0, ff533d29c, d085f899a, 5380dc4e1, 175bbf1f2, 84c7f256f, bf179f558, f4fa342e4 |
 | 10 to 11 Dec | The network host fix Orb's co-op test failed on, and Orb's new network build (4007188e); Pile-On bodies' flee and well state and tougher weak enemies; the planet map (off); the Pile-On camera diagnosis and Performance's chase timings; the campaign toy with its names, arc lengths, Legal RL-385 to 391 and Game Design's tuning sheet and rulings | 4007188e1, 6e4c8a93f, a0dbaa3d1, ae0b38aa7, 9ab7c1548, 560c69cc2, f482b5110, fdbc83d90, 0ca12f322, f7cfdb970, 12fb38ace, 4ea48d995, 3fad50274 |
+| 11 Dec | The calm Pile-On camera (one player), tougher and fewer enemies, no ring turns from weak enemies, the felling thud, reel poses, the grunt's shrug, the effects speed fix, the planet map's accessibility fixes and Auto, the one-step network build, the network Pile-On check, a faster landmark warm-up; roof sends and fall-flight in, switched off; Game Design's 11 December rulings; QA's Pile-On read. Orb's new build is cf860eea | ce732cecd, 2b5cea6c2, 127b4da39, 27e16eb70, 51729ab49, 01005e31a, f7f7f1871, f3d26a07f, 863fe91c8, 1d6c88cf3, df3b236a9, 20e41ead5, e10bcf70c, bf5b72756, 63e7e4eab, 625fe3b6e, 949df3d55, 7eb402b27, cf860eea8, 6507ba615 |
 
 ## A1. Main is the game Orb plays — 77 rows
 
@@ -380,7 +381,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | A-UI-07 | S | major |  |  | landed | 9742bb85 | The feedback panel cannot be worked with a pad: a pad's only actions there are B or Start to close, so tags, Copy and Save need a mouse or a touch and the note needs a… |
 | A-UI-10 | S | major |  |  | reported | 9742bb85, e3f6abbe (UI: settings survive a restart; restart_check) | Settings and remapped controls surviving a restart has never been tested across a real restart on Windows or Linux: the only tests rebuild the screen inside one process,… |
 
-**Added since the path, outside the register** (14 items; they have no register row, so they are listed apart and not counted in the 41 rows above). They are A2 briefs from 9 to 11 December; each shows its own state.
+**Added since the path, outside the register** (20 items; they have no register row, so they are listed apart and not counted in the 41 rows above). They are A2 briefs from 9 to 11 December; each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
@@ -389,15 +390,21 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | ADD-A2-03 | ui | The tap strength row on the settings screen, for Controls' tap strength setting. | landed | 0c86bc557 | EP, 9 December ~20:40 |
 | ADD-A2-04 | tools | The remaining 20 locked-mode clips of job 3's second read, and the switch-on build set (the build for Orb's first play with the kept target on). | landed | 175bbf1f2 | EP, 9 December ~20:40 |
 | ADD-A2-05 | camera | The inputs-drawn pair: clips Orb judges draw the button and tap, mash or hold at the bottom (clips show inputs). | landed | 5380dc4e1 | EP, 9 December ~20:40 |
-| ADD-A2-06 | camera | Pile-On calm camera: frame you and one focus enemy, with the view no longer churning. | briefed | fdbc83d90 (part: the diagnosis and plan, docs/camera/pile-on-camera.md) | EP sprint brief, 10 to 11 December |
-| ADD-A2-07 | encounter-systems | Pile-On waves: fewer bodies in each wave, shaped into a building run (Game Design's change 2, docs/design/pile-on-tuning.md). | briefed | 3fad50274 (the tuning sheet) | EP sprint brief, 10 to 11 December |
+| ADD-A2-06 | camera | Pile-On calm camera: frame you and one focus enemy, with the view no longer churning. | landed | 2b5cea6c2 | EP sprint brief, 10 to 11 December |
+| ADD-A2-07 | encounter-systems | Pile-On waves: fewer bodies in each wave, shaped into a building run (Game Design's change 2, docs/design/pile-on-tuning.md). | landed | 127b4da39 | EP sprint brief, 10 to 11 December |
 | ADD-A2-08 | ui | The planet map: a small globe with your flight, the swinging ring, a second player and cities, with an Off, Small, Medium, Large setting. | landed | f482b5110 | EP sprint brief, 10 to 11 December |
-| ADD-A2-09 | performance-platform | Shell-scan: stop the effects walking every building every 10 ticks in Pile-On. | reported | 0ca12f322 (timing records) | EP sprint brief, 10 to 11 December |
-| ADD-A2-10 | netcode | The Pile-On trial row for the network trial setup. | briefed | no commit yet | EP sprint brief, 10 to 11 December |
-| ADD-A2-11 | tools | A --lan mode for the build command, so Orb's network build is made in one step. | briefed | no commit yet | EP sprint brief, 10 to 11 December |
+| ADD-A2-09 | performance-platform | Shell-scan: stop the effects walking every building every 10 ticks in Pile-On. | landed | 863fe91c8 | EP sprint brief, 10 to 11 December |
+| ADD-A2-10 | netcode | The Pile-On trial row for the network trial setup. | landed | 20e41ead5 | EP sprint brief, 10 to 11 December |
+| ADD-A2-11 | tools | A --lan mode for the build command, so Orb's network build is made in one step. | landed | df3b236a9 | EP sprint brief, 10 to 11 December |
 | ADD-A2-12 | stand-in | Campaign toy: a clickable globe with generated episode cards and stories of 1 to 4 episodes. | landed | 12fb38ace | EP sprint brief, 10 to 11 December |
 | ADD-A2-13 | narrative | Seeded place names for generated planets, with their schema and the Clock Tower caption. | landed | 4ea48d995 | EP sprint brief, 10 to 11 December |
 | ADD-A2-14 | narrative; game-design | Campaign arc lengths of one to four episodes: what each needs and how rewards grow. | landed | 0bef25fd7 | EP sprint brief, 10 to 11 December |
+| ADD-A2-15 | world-environment | Roof sends: a felled Pile-On body is sent down through house roofs, with the landing set by the sender's tier and a start by a settlement. | briefed | bf5b72756 (part, switched off) | EP brief, 11 December |
+| ADD-A2-16 | simulation | Fall-flight: a felled Pile-On body flies on in one of two flight slots per seat while its place refills. | briefed | 63e7e4eab (part, switched off) | EP brief, 11 December |
+| ADD-A2-17 | encounter-systems | GB-019: heavies empty the field, since a launched enemy keeps its place until it lands. | briefed | 949df3d55 (the ruling) | EP brief, 11 December |
+| ADD-A2-18 | encounter-systems; animation | GB-020: light mashing wins in Pile-On. | landed | f3d26a07f | EP brief, 11 December |
+| ADD-A2-19 | qa | GB-021: body lost alone is 46%, one point over the band, and the kept target costs about 8 points. | reported | 7eb402b27 | EP brief, 11 December |
+| ADD-A2-20 | game-design | GB-022: a speedster falls to two mediums. | landed | 949df3d55 | EP brief, 11 December |
 
 ## A3. The fight's new rules, and LAN inside the game — 27 rows
 
@@ -519,7 +526,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A-COMBAT-06 | L | major | GW3 | A-ENERGY-01 | not started |  | Transformations are the shared three-tier ladder for both fighters: the Protagonist's own forms are switched off, the rival has none, and the only per-tier look is an… |
-| A-MODES-02 | XL | blocker | GW3 |  | briefed | 2b5961254 (first size, off on main) — A4 work started early. Window 9 landed the horde's first size on main behind one switch, off (2b5961254 to 2c8af7532; CI green on fdc0ed4dc): three weak fighters at a time, with director, camera, UI, sounds, effects, poses and strikes, and Pile-On for two over the network (2c8af7532). Rules b3aec583; Legal RL-378 to RL-380 and RL-382. Orb has a private LAN horde build (fdc0ed4d) and has not judged it. This is the first size, not the whole mode, so the row stays briefed. Window 9b: the camera keeps the pack and both seats in the picture (ec49f7801), cards and barks are for the two players only (8e27bc400), and two against two over the network keeps the horde off (182f08bab). 10 December: every Pile-On body now gets its flee and well state (6e4c8a93f, checked in CI, a0dbaa3d1) and the weakest enemy is a little tougher (ae0b38aa7, 9ab7c1548, 560c69cc2). The sprint's other Pile-On work is ADD-A2-06 to 11. | The co-op horde mode does not exist: there is no horde design page, the henchmen page says it is paper only, and the sim's many-body match holds at most five bodies with… |
+| A-MODES-02 | XL | blocker | GW3 |  | briefed | 2b5961254 (first size, off on main) — A4 work started early. Window 9 landed the horde's first size on main behind one switch, off (2b5961254 to 2c8af7532; CI green on fdc0ed4dc): three weak fighters at a time, with director, camera, UI, sounds, effects, poses and strikes, and Pile-On for two over the network (2c8af7532). Rules b3aec583; Legal RL-378 to RL-380 and RL-382. Orb has a private LAN horde build (fdc0ed4d) and has not judged it. This is the first size, not the whole mode, so the row stays briefed. Window 9b: the camera keeps the pack and both seats in the picture (ec49f7801), cards and barks are for the two players only (8e27bc400), and two against two over the network keeps the horde off (182f08bab). 10 December: every Pile-On body now gets its flee and well state (6e4c8a93f, checked in CI, a0dbaa3d1) and the weakest enemy is a little tougher (ae0b38aa7, 9ab7c1548, 560c69cc2). The sprint's other Pile-On work is ADD-A2-06 to 11 and 15 to 20. 11 December: tougher, fewer enemies (127b4da39), weak enemies no longer turn the ring (27e16eb70, 51729ab49), a felling thud (01005e31a) and reel poses (f7f7f1871); QA's read of that cut found no regression and three Medium targets missed (7eb402b27). | The co-op horde mode does not exist: there is no horde design page, the henchmen page says it is paper only, and the sim's many-body match holds at most five bodies with… |
 
 **netcode-online** (1)
 

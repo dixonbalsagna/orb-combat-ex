@@ -568,7 +568,7 @@
     "A-MODES-02": {
       "status": "briefed",
       "ref": "2b5961254 (first size, off on main)",
-      "note": "A4 work started early. Window 9 landed the horde's first size on main behind one switch, off (2b5961254 to 2c8af7532; CI green on fdc0ed4dc): three weak fighters at a time, with director, camera, UI, sounds, effects, poses and strikes, and Pile-On for two over the network (2c8af7532). Rules b3aec583; Legal RL-378 to RL-380 and RL-382. Orb has a private LAN horde build (fdc0ed4d) and has not judged it. This is the first size, not the whole mode, so the row stays briefed. Window 9b: the camera keeps the pack and both seats in the picture (ec49f7801), cards and barks are for the two players only (8e27bc400), and two against two over the network keeps the horde off (182f08bab). 10 December: every Pile-On body now gets its flee and well state (6e4c8a93f, checked in CI, a0dbaa3d1) and the weakest enemy is a little tougher (ae0b38aa7, 9ab7c1548, 560c69cc2). The sprint's other Pile-On work is ADD-A2-06 to 11."
+      "note": "A4 work started early. Window 9 landed the horde's first size on main behind one switch, off (2b5961254 to 2c8af7532; CI green on fdc0ed4dc): three weak fighters at a time, with director, camera, UI, sounds, effects, poses and strikes, and Pile-On for two over the network (2c8af7532). Rules b3aec583; Legal RL-378 to RL-380 and RL-382. Orb has a private LAN horde build (fdc0ed4d) and has not judged it. This is the first size, not the whole mode, so the row stays briefed. Window 9b: the camera keeps the pack and both seats in the picture (ec49f7801), cards and barks are for the two players only (8e27bc400), and two against two over the network keeps the horde off (182f08bab). 10 December: every Pile-On body now gets its flee and well state (6e4c8a93f, checked in CI, a0dbaa3d1) and the weakest enemy is a little tougher (ae0b38aa7, 9ab7c1548, 560c69cc2). The sprint's other Pile-On work is ADD-A2-06 to 11 and 15 to 20. 11 December: tougher, fewer enemies (127b4da39), weak enemies no longer turn the ring (27e16eb70, 51729ab49), a felling thud (01005e31a) and reel poses (f7f7f1871); QA's read of that cut found no regression and three Medium targets missed (7eb402b27)."
     },
     "A-AI-01": {
       "status": "reported",
@@ -707,20 +707,20 @@
       "milestone": "A2",
       "owner": "camera",
       "what": "Pile-On calm camera: frame you and one focus enemy, with the view no longer churning.",
-      "status": "briefed",
-      "ref": "fdbc83d90 (part: the diagnosis and plan, docs/camera/pile-on-camera.md)",
+      "status": "landed",
+      "ref": "2b5cea6c2",
       "source": "EP sprint brief, 10 to 11 December",
-      "note": "The diagnosis is in: the framing set changes 260 times a minute and the view reverses 241 times a minute sideways and 147 in zoom. The stand-in asks for six changes to fix 1 (390189d7d). The fix itself is not on main."
+      "note": "Landed for one player (EP, 11 December): the calm picture frames you and the enemy your blows go to (ce732cecd), and holds with the kept target off and after a knock-out (2b5cea6c2). The stand-in's other fix waits for Orb's play."
     },
     {
       "id": "ADD-A2-07",
       "milestone": "A2",
       "owner": "encounter-systems",
       "what": "Pile-On waves: fewer bodies in each wave, shaped into a building run (Game Design's change 2, docs/design/pile-on-tuning.md).",
-      "status": "briefed",
-      "ref": "3fad50274 (the tuning sheet)",
+      "status": "landed",
+      "ref": "127b4da39",
       "source": "EP sprint brief, 10 to 11 December",
-      "note": "Not on main. Change 1, the tougher fodder, landed (ae0b38aa7)."
+      "note": "Landed (EP, 11 December): the second cut, tougher and fewer enemies (fodder 3, bruiser 6; 334 bodies in shaped waves; about 8 minutes alone, 6 with two). The first cut at toughness 1.5 was shelved (d2d9304bf)."
     },
     {
       "id": "ADD-A2-08",
@@ -730,37 +730,37 @@
       "status": "landed",
       "ref": "f482b5110",
       "source": "EP sprint brief, 10 to 11 December",
-      "note": "Landed switched off on main (EP, 11 December). Words cleared: Legal RL-391 (b38d29d7e)."
+      "note": "Landed switched off on main. Since: accessibility fixes (b1da24fd3, all twelve rows pass, 5ef9a22ac), Auto as the default size (1d6c88cf3, Legal RL-395 and 396), Where you flew on the match-over card (e88c4caf8, off) and its trial rows (7795cf63c)."
     },
     {
       "id": "ADD-A2-09",
       "milestone": "A2",
       "owner": "performance-platform",
       "what": "Shell-scan: stop the effects walking every building every 10 ticks in Pile-On.",
-      "status": "reported",
-      "ref": "0ca12f322 (timing records)",
+      "status": "landed",
+      "ref": "863fe91c8",
       "source": "EP sprint brief, 10 to 11 December",
-      "note": "4.5 to 4.8 ms at the 95th percentile now, 0.9 to 1.1 with the fix. The fix is parked, not on main, and its valid timings wait for a quiet machine."
+      "note": "Landed (EP, 11 December): the effects scan only the buildings near the fight; 4.6 to 1.0 ms at the 95th percentile."
     },
     {
       "id": "ADD-A2-10",
       "milestone": "A2",
       "owner": "netcode",
       "what": "The Pile-On trial row for the network trial setup.",
-      "status": "briefed",
-      "ref": "no commit yet",
+      "status": "landed",
+      "ref": "20e41ead5",
       "source": "EP sprint brief, 10 to 11 December",
-      "note": "On the EP's sprint list; nothing on main. The host fix the co-op test failed on landed (4007188e1)."
+      "note": "Landed (EP, 11 December): the network check plays Pile-On for two the way Orb's build does, with every trial on."
     },
     {
       "id": "ADD-A2-11",
       "milestone": "A2",
       "owner": "tools",
       "what": "A --lan mode for the build command, so Orb's network build is made in one step.",
-      "status": "briefed",
-      "ref": "no commit yet",
+      "status": "landed",
+      "ref": "df3b236a9",
       "source": "EP sprint brief, 10 to 11 December",
-      "note": "On the EP's sprint list; nothing on main."
+      "note": "Landed (EP, 11 December): the build command's --lan mode makes Orb's private network Pile-On folder."
     },
     {
       "id": "ADD-A2-12",
@@ -770,7 +770,7 @@
       "status": "landed",
       "ref": "12fb38ace",
       "source": "EP sprint brief, 10 to 11 December",
-      "note": "Steps 2 and 3 landed (f7cfdb970, b554fc974, 12fb38ace). A toy outside the game; Legal RL-389 conditions (d333e5fdc)."
+      "note": "Steps 2 and 3 landed (f7cfdb970, b554fc974, 12fb38ace). A toy outside the game; Legal RL-389 conditions (d333e5fdc). Since: real skylines from World's fine planet maps (1fb80fcc7, ea03326f4, db533e3c0)."
     },
     {
       "id": "ADD-A2-13",
@@ -791,6 +791,66 @@
       "ref": "0bef25fd7",
       "source": "EP sprint brief, 10 to 11 December",
       "note": "Pages and provisional rulings only (09a367bcc, 281840191, a923e9565, 515234ad3); Orb's answers override. Nothing in the game."
+    },
+    {
+      "id": "ADD-A2-15",
+      "milestone": "A2",
+      "owner": "world-environment",
+      "what": "Roof sends: a felled Pile-On body is sent down through house roofs, with the landing set by the sender's tier and a start by a settlement.",
+      "status": "briefed",
+      "ref": "bf5b72756 (part, switched off)",
+      "source": "EP brief, 11 December",
+      "note": "In progress, switches off on main: World's roof send and pack landing (bf5b72756, dc4f3e3e2, b95d18192), Simulation's start spot (489b5fa8e), Audio's crash (625fe3b6e); Game Design's rulings (2c04d2a1d, 5d78adba0). A look gate comes before Orb's build."
+    },
+    {
+      "id": "ADD-A2-16",
+      "milestone": "A2",
+      "owner": "simulation",
+      "what": "Fall-flight: a felled Pile-On body flies on in one of two flight slots per seat while its place refills.",
+      "status": "briefed",
+      "ref": "63e7e4eab (part, switched off)",
+      "source": "EP brief, 11 December",
+      "note": "In progress, off on main; checked in CI (52fc6c252). The switch waits for Encounter's wiring."
+    },
+    {
+      "id": "ADD-A2-17",
+      "milestone": "A2",
+      "owner": "encounter-systems",
+      "what": "GB-019: heavies empty the field, since a launched enemy keeps its place until it lands.",
+      "status": "briefed",
+      "ref": "949df3d55 (the ruling)",
+      "source": "EP brief, 11 December",
+      "note": "Ruled: refill at the fall. Waits on Encounter wiring fall-flight (ADD-A2-16)."
+    },
+    {
+      "id": "ADD-A2-18",
+      "milestone": "A2",
+      "owner": "encounter-systems; animation",
+      "what": "GB-020: light mashing wins in Pile-On.",
+      "status": "landed",
+      "ref": "f3d26a07f",
+      "source": "EP brief, 11 December",
+      "note": "Landed: a grunt winding up shrugs a light (f3d26a07f), with its pose (da332d46a) and a named silence (9bff21ecc). QA has not re-read it; a fallback is held off."
+    },
+    {
+      "id": "ADD-A2-19",
+      "milestone": "A2",
+      "owner": "qa",
+      "what": "GB-021: body lost alone is 46%, one point over the band, and the kept target costs about 8 points.",
+      "status": "reported",
+      "ref": "7eb402b27",
+      "source": "EP brief, 11 December",
+      "note": "Ruled as a pad artefact (949df3d55): QA reads again with the mixed pad following its target, after GB-019 and GB-020. Only if that passes 45% does the lane gap change."
+    },
+    {
+      "id": "ADD-A2-20",
+      "milestone": "A2",
+      "owner": "game-design",
+      "what": "GB-022: a speedster falls to two mediums.",
+      "status": "landed",
+      "ref": "949df3d55",
+      "source": "EP brief, 11 December",
+      "note": "Closed by ruling: the target changed, not the number (the speedster is the fast, fragile one). Found in QA's read (7eb402b27)."
     }
   ],
   "switchRows": [
@@ -965,7 +1025,7 @@
     "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
   ],
   "lanes": {
-    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 11 landed since, to 0ca12f322) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
+    "note": "As of Friday 4 December, from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 11 landed since, to 6507ba615) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",
     "list": [
       {
         "id": "package",
@@ -1434,6 +1494,11 @@
       "10 to 11 Dec",
       "The network host fix Orb's co-op test failed on, and Orb's new network build (4007188e); Pile-On bodies' flee and well state and tougher weak enemies; the planet map (off); the Pile-On camera diagnosis and Performance's chase timings; the campaign toy with its names, arc lengths, Legal RL-385 to 391 and Game Design's tuning sheet and rulings",
       "4007188e1, 6e4c8a93f, a0dbaa3d1, ae0b38aa7, 9ab7c1548, 560c69cc2, f482b5110, fdbc83d90, 0ca12f322, f7cfdb970, 12fb38ace, 4ea48d995, 3fad50274"
+    ],
+    [
+      "11 Dec",
+      "The calm Pile-On camera (one player), tougher and fewer enemies, no ring turns from weak enemies, the felling thud, reel poses, the grunt's shrug, the effects speed fix, the planet map's accessibility fixes and Auto, the one-step network build, the network Pile-On check, a faster landmark warm-up; roof sends and fall-flight in, switched off; Game Design's 11 December rulings; QA's Pile-On read. Orb's new build is cf860eea",
+      "ce732cecd, 2b5cea6c2, 127b4da39, 27e16eb70, 51729ab49, 01005e31a, f7f7f1871, f3d26a07f, 863fe91c8, 1d6c88cf3, df3b236a9, 20e41ead5, e10bcf70c, bf5b72756, 63e7e4eab, 625fe3b6e, 949df3d55, 7eb402b27, cf860eea8, 6507ba615"
     ]
   ],
   "history": [
