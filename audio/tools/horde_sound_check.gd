@@ -45,6 +45,7 @@ func _run() -> void:
 	_targets()
 	_holds()
 	_finish()
+	_roof()
 	_off()
 	if horde:
 		_real()
@@ -353,6 +354,302 @@ func _finish() -> void:
 		ok(fell.rms >= light.rms + 3.0 and fell.cen <= light.cen * 0.85 and fell.ms >= light.ms * 1.3, "%-9s the felling light is clearly the finish: %+.1f dB over the plain light, lower (%.0f Hz under %.0f) and longer (%.0f ms over %.0f)" % [kind, fell.rms - light.rms, fell.cen, light.cen, fell.ms, light.ms])
 		ok(fell.peak <= launch.peak - 1.0 and fell.rms <= launch.rms - 2.0, "%-9s and under a heavy's launch of it: peak %.1f dB under, first 250 ms %.1f dB under" % [kind, launch.peak - fell.peak, launch.rms - fell.rms])
 	SimCore.dispose(S)
+
+
+# ---- the roof send (World's, data/biomes/roof.json): a felled body down through a house. Its crash and the holed house's settling stand in for
+# that house's plain hit and crack; a house brought down keeps the buildings' collapse. Staged as sim/world/tools/roof_send_check.gd stages it.
+
+const ROOF_IDS: Array = ["horde.roof.crash", "horde.roof.settle"]
+const ROOF_PLAY: Dictionary = {"planet": 7, "touch": 2, "planetGen": 3, "power": true, "intro": false}
+
+
+func _roof_match() -> SimState:
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, ROOF_PLAY)
+	return S
+
+
+func _roof_put(S: SimState, spot: Array) -> void:
+	var D = S.fighters[1]
+	var A = S.fighters[0]
+	var face: float = 1.0 if SimWrap.sdx(spot[0], S.buildings[spot[2]].x) >= 0.0 else -1.0
+	D.x = spot[0]
+	D.y = spot[1]
+	D.z = 0.0
+	D.vx = 0.0
+	D.vy = 0.0
+	A.x = SimWrap.wrap(D.x - face * 150.0)
+	A.y = D.y
+	A.face = face
+
+
+func _roof_plan(S: SimState, bi: int):
+	var A = S.fighters[0]
+	return WorldBrunt.aimDown(S, A, S.fighters[1], S.buildings[bi], SimPower.sendForce(S, A, 1800.0, "koFallback"), SimForms.launchMul(S, A))
+
+
+## The first spot of the opening world with a planned roof send: [x, y, building index].
+func _roof_spot(S: SimState) -> Array:
+	for h in S.buildings:
+		if not WorldBrunt.roofTarget(h) or absf(h.z) > 800.0:
+			continue
+		for dx in [-1900.0, -1500.0, 1500.0, 1900.0]:
+			for up in [200.0, 450.0, 750.0]:
+				var spot: Array = [SimWrap.wrap(h.x + dx), WorldStructures.baseY(S, h) + WorldStructures.curH(h) + up, h.idx]
+				_roof_put(S, spot)
+				if _roof_plan(S, h.idx) != null:
+					return spot
+	return []
+
+
+## Two sends into the same house, the mapper reading every tick (read false: the sim stepped with nothing reading it). Each send: the cues
+## (wind left out) as [tick, cue], the cues of the roof's own tick, and the tick of the roof (-1: never hit).
+func _roof_sends(ac: AudioCues, spot: Array, read: bool = true) -> Dictionary:
+	var S := _roof_match()
+	ac.reset(41)
+	var bi: int = int(spot[2])
+	var sends: Array = []
+	var base: int = 0
+	for n in range(2):
+		_roof_put(S, spot)
+		var plan = _roof_plan(S, bi)
+		if plan == null:
+			break
+		var rec: Dictionary = {"all": [], "roof": [], "at": -1, "stood": false}
+		S.out.fx.clear()
+		DirLaunch.doLaunch(S, S.fighters[0], S.fighters[1], plan, SimPower.sendForce(S, S.fighters[0], 1800.0, "koFallback"), false)
+		for t in range(240):
+			var entry: bool = false
+			for e in S.out.fx:
+				if String(e.type) == "building_hit" and int(e.b) == bi:
+					entry = true
+			if read:
+				for c in ac.consume(S, S.out.fx):
+					if c.sound != "amb.wind":
+						rec.all.append([base + t, c])
+						if entry:
+							rec.roof.append(c)
+			if entry:
+				rec.at = base + t
+				rec.stood = S.buildings[bi].alive
+			S.out.fx.clear()
+			SimCore.step(S, [null, null])
+		sends.append(rec)
+		base += 240
+	var h: String = str(SimHash.stateHash(S).values())
+	SimCore.dispose(S)
+	return {"sends": sends, "hash": h}
+
+
+func _names(cs: Array) -> Array:
+	var out: Array = []
+	for c in cs:
+		out.append(c.sound)
+	return out
+
+
+func _of(cs: Array, prefix: String) -> Array:
+	var out: Array = []
+	for c in cs:
+		if String(c.sound).begins_with(prefix):
+			out.append(c)
+	return out
+
+
+## Peak and the loudest 250 ms of what those cues add up to, all started on one tick, over 3.5 s.
+func _loudest(cs: Array) -> Dictionary:
+	var rate: int = 32000
+	var mix := PackedFloat32Array()
+	mix.resize(int(rate * 3.5))
+	for c in cs:
+		var src: PackedFloat32Array = bank.buffer(c.sound, 0)
+		var step: float = float(bank.rate_of(c.sound)) * c.pitch / float(rate)
+		var g: float = AudioDsp.db_to_lin(c.gain_db)
+		var i: int = 0
+		var q: float = 0.0
+		while i < mix.size() and q < float(src.size() - 1):
+			mix[i] += lerpf(src[int(q)], src[int(q) + 1], q - floorf(q)) * g
+			q += step
+			i += 1
+	var win: int = rate / 4
+	var best: float = 0.0
+	var ss: float = 0.0
+	for i in range(mix.size()):
+		ss += mix[i] * mix[i]
+		if i >= win:
+			ss -= mix[i - win] * mix[i - win]
+		best = maxf(best, ss / float(win))
+	return {"peak": linear_to_db(maxf(AudioDsp.peak(mix), 1e-9)), "rms": 10.0 * log(maxf(best, 1e-18)) / log(10.0)}
+
+
+## The ear's centroid and the share over 2 kHz of a sound from `from` seconds in (tone_check reads only the first 64 ms, and the settling
+## starts after the crash).
+func _tone_from(id: String, from: float) -> Dictionary:
+	var tc = load("res://audio/tools/tone_check.gd")
+	var buf: PackedFloat32Array = bank.buffer(id, 0)
+	var rate: int = bank.rate_of(id)
+	var n: int = 16384
+	var at: int = int(from * rate)
+	var re := PackedFloat32Array()
+	var im := PackedFloat32Array()
+	re.resize(n)
+	im.resize(n)
+	for i in range(mini(n, buf.size() - at)):
+		re[i] = buf[at + i]
+	tc.fft(re, im)
+	var tot: float = 0.0
+	var wsum: float = 0.0
+	var over: float = 0.0
+	for k in range(1, n >> 1):
+		var f: float = float(k) * float(rate) / float(n)
+		var pw: float = (re[k] * re[k] + im[k] * im[k]) * float(tc.heard(f))
+		tot += pw
+		wsum += pw * f
+		if f >= 2000.0:
+			over += pw
+	return {"cen": wsum / maxf(tot, 1e-18), "over": over / maxf(tot, 1e-18)}
+
+
+## A rule or a recipe as the cue it makes, with no random spread, for the level rows.
+func _flat(ac: AudioCues, sound: String, db: float, pitch: float):
+	var c = ac.Cue.new()
+	c.sound = sound
+	c.gain_db = db
+	c.pitch = pitch
+	return c
+
+
+func _roof() -> void:
+	print("--- the roof send")
+	var was: bool = WorldBrunt.roofOn()
+	var R: Dictionary = bank.horde.cues.horde_roof
+	var good: bool = true
+	for id in ROOF_IDS:
+		if not bank.has_sound(id):
+			good = false
+			continue
+		var peak: float = -99.0
+		var secs: float = 0.0
+		for v in range(bank.variants(id)):
+			var buf: PackedFloat32Array = bank.buffer(id, v)
+			peak = maxf(peak, linear_to_db(maxf(AudioDsp.peak(buf), 1e-6)))
+			secs = float(buf.size()) / float(bank.rate_of(id))
+		var want: float = float(bank._recipe(id).get("peak_db", 0.0))
+		ok(absf(peak - want) < 0.3 and secs > 0.3 and secs <= 1.5, "%-17s renders: %.2f s, peak %.1f dB" % [id, secs, peak])
+	ok(good, "both roof sounds are in the bank")
+	var hit: Dictionary = bank.scene.buildings.hit
+	var crack: Dictionary = bank.scene.buildings.crack
+	ok(String(R.crash.cls) == String(hit.cls) and int(R.crash.cap) == int(hit.cap) and int(R.crash.priority) == int(hit.priority) and String(R.settle.cls) == String(crack.cls) and int(R.settle.cap) == int(crack.cap) and int(R.settle.priority) <= int(crack.priority),
+		"they take the places of the voices they replace: the crash in the building hit's class, cap %d and rank %d, the settling in the crack's class and cap, rank %d at or under it" % [int(R.crash.cap), int(R.crash.priority), int(R.settle.priority)])
+
+	# off, as on main
+	WorldBrunt.setRoof(false)
+	var extra: Array = bank.extra_ids()
+	ok(not extra.has(ROOF_IDS[0]) and not extra.has(ROOF_IDS[1]), "World's switch off: the warm-up renders neither")
+	var ac := AudioCues.new(bank)
+	var S := _roof_match()
+	WorldBrunt.setRoof(true)
+	var spot: Array = _roof_spot(S)
+	WorldBrunt.setRoof(false)
+	_roof_put(S, spot)
+	S.fighters[1].splashed.append(WorldBrunt.MARK_ROOF)
+	var e := SimState.FxEvent.new()
+	e.type = "building_hit"
+	e.actor = 1.0
+	e.b = float(spot[2])
+	e.x = S.buildings[spot[2]].x
+	e.outcome = "punch"
+	var out: Array = []
+	ac.reset(41)
+	ac.scene.consume(S, [e], out)
+	ok(_names(_of(out, "horde.")).is_empty() and _names(_of(out, "build.")) == ["build.hit"], "World's switch off: even a marked body's hit on a house is the plain building hit")
+
+	# on
+	WorldBrunt.setRoof(true)
+	extra = bank.extra_ids()
+	ok(extra.has(ROOF_IDS[0]) and extra.has(ROOF_IDS[1]), "World's switch on: the warm-up renders both")
+	out = []
+	ac.reset(41)
+	ac.scene.consume(S, [e], out)
+	ok(_names(_of(out, "horde.")) == ["horde.roof.crash", "horde.roof.settle"] or _names(_of(out, "horde.")) == ["horde.roof.crash"], "switch on, the same hit: the roof crash, not the building hit (%s)" % str(_names(out)))
+	S.fighters[1].splashed = PackedInt32Array()
+	out = []
+	ac.reset(41)
+	S.tick += 100
+	ac.scene.consume(S, [e], out)
+	ok(_names(_of(out, "horde.")).is_empty() and _names(_of(out, "build.")) == ["build.hit"], "switch on, a body with no roof mark (any other launch): the plain building hit")
+	SimCore.dispose(S)
+
+	var run: Dictionary = _roof_sends(ac, spot)
+	var quiet: Dictionary = _roof_sends(ac, spot, false)
+	ok(run.sends.size() == 2 and int(run.sends[0].at) >= 0 and int(run.sends[1].at) >= 0 and bool(run.sends[0].stood) and not bool(run.sends[1].stood),
+		"two staged sends into one house: the first leaves it standing, the second brings it down")
+	ok(String(run.hash) == String(quiet.hash), "the sim ends in the same state with the sound read or not")
+	if run.sends.size() < 2:
+		WorldBrunt.setRoof(was)
+		return
+	var first: Array = run.sends[0].roof
+	var second: Array = run.sends[1].roof
+	var allSecond: Array = []
+	for p in run.sends[1].all:
+		allSecond.append(p[1])
+	ok(_names(_of(first, "horde.roof.")) == ["horde.roof.crash", "horde.roof.settle"] and _of(first, "build.hit").is_empty() and _of(first, "build.crack").is_empty(),
+		"the first send is the crash and the settling, in place of that house's hit and crack: %s" % str(_names(first)))
+	ok(_names(_of(second, "horde.roof.")) == ["horde.roof.crash"] and _of(second, "build.hit").is_empty() and not _of(allSecond, "build.fall").is_empty(),
+		"the second is the crash and the buildings' own collapse, no settling: %s" % str(_names(second)))
+
+	# the same two sends as main sounds them (these rules taken out)
+	var before := AudioCues.new(AudioBank.new())
+	before.horde.cfg.cues.erase("horde_roof")
+	var old: Dictionary = _roof_sends(before, spot)
+	ok(_names(_of(old.sends[0].roof, "build.")) == ["build.hit", "build.crack"] and _of(old.sends[0].roof, "horde.roof.").is_empty() and old.sends[0].roof.size() == first.size() and old.sends[1].roof.size() >= second.size(),
+		"as many voices as before (%d and %d on the roof's tick, %d and %d before)" % [first.size(), second.size(), old.sends[0].roof.size(), old.sends[1].roof.size()])
+
+	# levels: never louder than a heavy's launch plus the building fall
+	var fall: Dictionary = bank.scene.buildings.fall
+	var crashC = _flat(ac, "horde.roof.crash", float(R.crash.layers[0].gain_db), 1.0)
+	var settleC = _flat(ac, "horde.roof.settle", float(R.settle.layers[0].gain_db), 1.0)
+	var fallC = _flat(ac, "build.fall", float(fall.gain_db), 1.0)
+	var hitC = _flat(ac, "build.hit", float(hit.gain_db), 1.0)
+	var crackC = _flat(ac, "build.crack", float(crack.gain_db), 1.0)
+	var L: Dictionary = bank.horde.cues.horde_fall.launched
+	var launchC = _flat(ac, String(L.layers[0].sound), float(L.layers[0].gain_db), float(L.layers[0].pitch))
+	var heavy: Dictionary = AudioBank.load_json("res://audio/data/brawl_cues.json").hit.heavy
+	var heavyC = _flat(ac, String(heavy.sound), float(heavy.gain_db), 1.0)
+	var rows: Dictionary = {
+		"the old hit and crack": _loudest([hitC, crackC]), "the crash alone": _loudest([crashC]), "first send: crash + settle": _loudest([crashC, settleC]),
+		"second send: crash + fall": _loudest([crashC, fallC]), "the launch layer alone": _loudest([launchC]), "heavy launch": _loudest([heavyC, launchC]), "heavy launch + building fall": _loudest([heavyC, launchC, fallC]),
+		"the settling alone": _loudest([settleC])}
+	for k in rows:
+		print("     %-30s peak %6.1f dB, loudest 250 ms %6.1f dB" % [k, rows[k].peak, rows[k].rms])
+	var cap: Dictionary = rows["heavy launch + building fall"]
+	for k in ["first send: crash + settle", "second send: crash + fall"]:
+		ok(rows[k].peak <= cap.peak and rows[k].rms <= cap.rms, "%s is no louder than a heavy's launch plus the building fall: peak %.1f dB under, loudest 250 ms %.1f dB under" % [k, cap.peak - rows[k].peak, cap.rms - rows[k].rms])
+	ok(rows["the crash alone"].peak <= rows["the launch layer alone"].peak and rows["the crash alone"].rms <= rows["the launch layer alone"].rms, "the crash alone is under even the pack's own layer of the launch that sent him")
+	ok(rows["the settling alone"].rms <= rows["the crash alone"].rms - 6.0, "the settling sits well under the crash: %.1f dB" % [rows["the crash alone"].rms - rows["the settling alone"].rms])
+	var newC: Dictionary = _sum([crashC])
+	var oldC: Dictionary = _sum([hitC, crackC])
+	print("     heard centroid: the crash %.0f Hz, the old hit and crack %.0f Hz" % [newC.cen, oldC.cen])
+	ok(newC.cen <= oldC.cen and rows["the crash alone"].rms >= rows["the old hit and crack"].rms - 1.0, "the crash is no brighter and no thinner than what it replaces")
+
+	var st: Dictionary = _tone_from("horde.roof.settle", 0.3)
+	ok(st.cen <= 600.0 and st.over <= 0.05, "the settling is low too: heard centroid %.0f Hz, %.1f%% over 2 kHz" % [st.cen, st.over * 100.0])
+
+	# listening pairs: each send as main sounds it and as it sounds here, from the heavy that sends him to the end of the fall, as a pack
+	# body at a low tier would make it: the staged body's own voice and the neighbours its landing breaks (a pack landing breaks none, data/
+	# biomes/packland.json) are left out, and the heavy's hit and launch layer, which a staged launch has no press for, are put in.
+	for n in range(2):
+		for pair in [["before", old], ["after", run]]:
+			var rec: Dictionary = pair[1].sends[n]
+			var line: Array = [[n * 240, heavyC], [n * 240, launchC]]
+			for c in rec.all:
+				var id: String = c[1].sound
+				if id.begins_with("voice.") or (id.begins_with("build.") and int(c[0]) > int(rec.at) + 5):
+					continue
+				line.append(c)
+			line.append([n * 240 + 230, ac.Cue.new()])
+			_wav("roof-%s-send-%s" % ["first" if n == 0 else "second", pair[0]], line)
+	WorldBrunt.setRoof(was)
 
 
 # ---- the kept target's change cue (Encounter's w11-kept-target; the stand-in's target-feel-spec.md): its sound is a back-up to the body's own turn

@@ -261,6 +261,8 @@ func extra_ids() -> Array:
 			out.append("amb." + String(k))
 	if bool(horde.get("enabled", false)) and FileAccess.file_exists(HORDE_DATA_PATH):      # only in a build with the horde
 		for k in horde.get("sounds", {}):
+			if String(k).begins_with("horde.roof.") and not WorldBrunt.roofOn():      # only with World's roof send on
+				continue
 			out.append(String(k))
 	return out
 

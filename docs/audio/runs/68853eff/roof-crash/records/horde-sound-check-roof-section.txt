@@ -1,0 +1,32 @@
+--- the roof send
+ok    horde.roof.crash  renders: 0.48 s, peak -4.0 dB
+ok    horde.roof.settle renders: 1.18 s, peak -8.0 dB
+ok    both roof sounds are in the bank
+ok    they take the places of the voices they replace: the crash in the building hit's class, cap 2 and rank 57, the settling in the crack's class and cap, rank 44 at or under it
+ok    World's switch off: the warm-up renders neither
+ok    World's switch off: even a marked body's hit on a house is the plain building hit
+ok    World's switch on: the warm-up renders both
+ok    switch on, the same hit: the roof crash, not the building hit (["horde.roof.crash", "amb.wind", "amb.wind"])
+ok    switch on, a body with no roof mark (any other launch): the plain building hit
+ok    two staged sends into one house: the first leaves it standing, the second brings it down
+ok    the sim ends in the same state with the sound read or not
+ok    the first send is the crash and the settling, in place of that house's hit and crack: ["impact.light", "horde.roof.crash", "horde.roof.settle"]
+ok    the second is the crash and the buildings' own collapse, no settling: ["impact.light", "voice.anti_hero.pain.head", "horde.roof.crash", "build.fall"]
+ok    as many voices as before (3 and 4 on the roof's tick, 3 and 4 before)
+     the old hit and crack          peak   -4.7 dB, loudest 250 ms  -22.0 dB
+     the crash alone                peak   -7.5 dB, loudest 250 ms  -21.5 dB
+     first send: crash + settle     peak   -7.5 dB, loudest 250 ms  -21.5 dB
+     second send: crash + fall      peak   -3.7 dB, loudest 250 ms  -15.6 dB
+     the launch layer alone         peak   -7.0 dB, loudest 250 ms  -16.4 dB
+     heavy launch                   peak    0.6 dB, loudest 250 ms  -11.9 dB
+     heavy launch + building fall   peak    0.6 dB, loudest 250 ms  -10.9 dB
+     the settling alone             peak  -17.0 dB, loudest 250 ms  -27.9 dB
+ok    first send: crash + settle is no louder than a heavy's launch plus the building fall: peak 8.1 dB under, loudest 250 ms 10.7 dB under
+ok    second send: crash + fall is no louder than a heavy's launch plus the building fall: peak 4.3 dB under, loudest 250 ms 4.7 dB under
+ok    the crash alone is under even the pack's own layer of the launch that sent him
+ok    the settling sits well under the crash: 6.4 dB
+     heard centroid: the crash 694 Hz, the old hit and crack 756 Hz
+ok    the crash is no brighter and no thinner than what it replaces
+ok    the settling is low too: heard centroid 417 Hz, 0.4% over 2 kHz
+--- switched off
+HORDE SOUND: 0 check(s) failed

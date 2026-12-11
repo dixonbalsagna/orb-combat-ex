@@ -11,6 +11,9 @@ extends RefCounted
 ## floors_fall (a stack coming down) and building_fall (a collapse; a blast's ripple carries its own delay). An area blast
 ## can send a score of these in one tick, so each kind makes at most one cue a tick (the one nearest the fighters), louder
 ## for more of them, with a short wait before the next.
+##
+## A roof send (a felled pack body down through a house; AudioHorde.roof_entry) has its own crash and settling in place of that
+## house's hit and crack.
 
 const PATH := "res://audio/data/scene_cues.json"
 const GROUP := "wind"
@@ -137,17 +140,22 @@ func _buildings(S: SimState, events: Array, out: Array) -> void:
 				keep.append(d)
 		_due = keep
 	var seen: Dictionary = {}               # kind -> {n, x, y, h, db, delay, far}
+	var roofed: Dictionary = {}             # building index -> holed: the houses a roof send entered this tick (their stage events come first in the list)
+	for e in events:
+		if String(e.type) == "building_hit" and cues.horde.roof_entry(S, e):
+			roofed[int(e.b)] = cues.horde.roof_crash(S, e, out)
 	for e in events:
 		match String(e.type):
 			"building_hit":
-				_note(S, seen, "hit", float(e.x), float(e.y), float(e.h), _outcome_db(String(e.outcome)), 0.0, 1.0)
+				if roofed.is_empty() or not roofed.has(int(e.b)):
+					_note(S, seen, "hit", float(e.x), float(e.y), float(e.h), _outcome_db(String(e.outcome)), 0.0, 1.0)
 			"floor_hit":
 				_note(S, seen, "hit", float(e.x), float(e.y), 0.0, _outcome_db(String(e.outcome)), 0.0, 1.0)
 			"building_stage":
 				var to: int = int(e.to)
 				if to == 1:
 					_note(S, seen, "glass", float(e.x), float(e.y) + float(e.h) * 0.5, float(e.h), 0.0, 0.0, 1.0)
-				elif to == 2 or to == 3:
+				elif (to == 2 or to == 3) and (roofed.is_empty() or not roofed.get(int(e.b), false)):
 					_note(S, seen, "crack", float(e.x), float(e.y) + float(e.h) * 0.5, float(e.h), 0.0, 0.0, 1.0)
 			"floors_fall":
 				_note(S, seen, "floors", float(e.x), WorldTerrain.groundY(S, float(e.x)), 0.0, 0.0, 0.0, 1.0)

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "note": "The sounds of the horde, first size (docs/audio/horde-sounds.md; audio/audio_horde.gd; the cues are Encounter's, in sim/director/horde.gd). Heard only in a horde match: with the horde switch off the sim sends none of these and nothing here is read into a match. `cues` maps each sim cue by its text (and its source, where the text does not say: 'behind' on a wind-up) to a rule: `layers` (existing sounds first, each at its own level and pitch; the four `sounds` below are new recipes), or `silent` with the reason. `kind` says where a pack body's kind is read (text, source, or the body itself) and `kind_pitch` and `kind_db` shape the rule by it; `weight_pitch` shapes a swing by the blow's weight (1 light, 2 medium, 3 heavy); `ambient` plays it in the middle of the screen. A rule's `cls` is the voice class UI's captions match on: `caption` names the line proposed for it. All our own synthesis, low and chunky (Orb, 2026-10-16). The cheap, frequent sounds (a pack body arriving, winding up, falling) are quiet and capped so a crowd never piles up.",
+  "note": "The sounds of the horde, first size (docs/audio/horde-sounds.md; audio/audio_horde.gd; the cues are Encounter's, in sim/director/horde.gd). Heard only in a horde match: with the horde switch off the sim sends none of these and nothing here is read into a match. `cues` maps each sim cue by its text (and its source, where the text does not say: 'behind' on a wind-up) to a rule: `layers` (existing sounds first, each at its own level and pitch; the four `sounds` below are new recipes), or `silent` with the reason. `kind` says where a pack body's kind is read (text, source, or the body itself) and `kind_pitch` and `kind_db` shape the rule by it; `weight_pitch` shapes a swing by the blow's weight (1 light, 2 medium, 3 heavy); `ambient` plays it in the middle of the screen. A rule's `cls` is the voice class UI's captions match on: `caption` names the line proposed for it. All our own synthesis, low and chunky (Orb, 2026-10-16). The cheap, frequent sounds (a pack body arriving, winding up, falling) are quiet and capped so a crowd never piles up. `horde_roof` is not a sim cue: it is a felled body going down through a house (World's roof send, behind data/biomes/roof.json; off, nothing here plays), `crash` at the roof in place of the plain building hit and `settle` after it when the house is only holed, in place of its crack; a house brought down is the buildings' own collapse (scene_cues.json).",
   "enabled": true,
   "target_limit": {"gap_ticks": 30, "gap_uncaused_ticks": 15, "window_ticks": 60, "most_in_window": 2},
   "_target_limit": "The change knock (cue horde_target), by player (the cue's actor), in sim ticks: at most one in gap_ticks; a change the player did not cause (a fall someone else made, or the target leaving: rules marked `uncaused`) skips that gap but never sounds within gap_uncaused_ticks of the last; and never more than most_in_window in any window_ticks (the stand-in's target-feel-spec.md section 4: no player hears more than 2 in a second). A change that is not heard still has its body cue; the sound is only ever the back-up.",
@@ -33,6 +33,10 @@
       "dropped": {"layers": [{"sound": "horde.fell", "gain_db": -3.0, "pitch": 1.0}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.9, "speedster": 1.12}, "kind_db": {"fodder": 0.0, "bruiser": 2.5, "speedster": 0.5}, "priority": 48, "cls": "horde.fall", "cap": 3},
       "sent": {"layers": [{"sound": "impact.medium", "gain_db": -6.0, "pitch": 0.8}, {"sound": "rush.whoosh", "gain_db": -9.0, "pitch": 0.8}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.8, "speedster": 1.15}, "kind_db": {"fodder": 0.0, "bruiser": 4.0, "speedster": 1.0}, "priority": 48, "cls": "horde.fall", "cap": 3},
       "launched": {"layers": [{"sound": "impact.heavy", "gain_db": -4.0, "pitch": 0.75}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.85, "speedster": 1.1}, "kind_db": {"fodder": 0.0, "bruiser": 2.0, "speedster": 0.0}, "priority": 52, "cls": "horde.fall", "cap": 3}
+    },
+    "horde_roof": {
+      "crash": {"layers": [{"sound": "horde.roof.crash", "gain_db": -3.5, "pitch": 1.0}], "priority": 57, "cls": "build.hit", "cap": 2, "caption": "[building hit]"},
+      "settle": {"layers": [{"sound": "horde.roof.settle", "gain_db": -9.0, "pitch": 1.0}], "priority": 44, "cls": "build.crack", "cap": 2, "caption": "[wall breaks]"}
     },
     "horde_worn": {
       "half": {"layers": [{"sound": "horde.heart", "gain_db": -10.0, "pitch": 1.0}], "priority": 70, "cls": "horde.worn", "cap": 1, "caption": "[wearing down]"},
@@ -88,6 +92,23 @@
       {"type": "noise", "filter": "lp", "f": 1000, "f_to": 200, "tau": 0.08, "q": 0.7, "attack": 0.002, "t60": 0.2, "gain": 0.3, "at": 0.008},
       {"type": "rumble", "lp": 150, "attack": 0.01, "t60": 0.3, "gain": 0.4, "wobble": 0, "wobble_hz": 7},
       {"type": "grains", "rate0": 70, "tau": 0.1, "len": 0.22, "f": [150, 420], "t60": 0.012, "gain": 0.18, "at": 0.06}
+    ]},
+    "horde.roof.crash": {"rate": 32000, "variants": 3, "drive": 0.35, "peak_db": -4, "jitter": {"f": 0.08, "t60": 0.12, "gain": 0.14}, "layers": [
+      {"type": "tone", "f": 112, "f_to": 46, "tau": 0.05, "attack": 0.0015, "t60": 0.36, "gain": 1.0, "drive": 0.7, "h2": 0.3},
+      {"type": "noise", "filter": "bp", "f": 430, "f_to": 220, "tau": 0.03, "q": 1.1, "attack": 0.0006, "t60": 0.09, "gain": 0.55},
+      {"type": "tone", "f": 196, "f_to": 158, "tau": 0.04, "attack": 0.0008, "t60": 0.11, "gain": 0.65, "at": 0.014, "h2": 0.35},
+      {"type": "tone", "f": 148, "f_to": 120, "tau": 0.04, "attack": 0.0008, "t60": 0.13, "gain": 0.65, "at": 0.075, "h2": 0.35},
+      {"type": "noise", "filter": "bp", "f": 340, "f_to": 200, "tau": 0.03, "q": 1.2, "attack": 0.0006, "t60": 0.08, "gain": 0.4, "at": 0.075},
+      {"type": "tone", "f": 232, "f_to": 190, "tau": 0.03, "attack": 0.0008, "t60": 0.08, "gain": 0.4, "at": 0.135, "h2": 0.4},
+      {"type": "grains", "rate0": 170, "tau": 0.12, "len": 0.42, "f": [210, 600], "t60": 0.028, "gain": 0.4, "at": 0.025, "click": 0.03},
+      {"type": "noise", "filter": "lp", "f": 600, "f_to": 170, "tau": 0.09, "q": 0.7, "attack": 0.002, "t60": 0.3, "gain": 0.55, "at": 0.01}
+    ]},
+    "horde.roof.settle": {"rate": 24000, "variants": 2, "drive": 0.2, "peak_db": -8, "jitter": {"f": 0.08, "t60": 0.12, "gain": 0.14}, "layers": [
+      {"type": "tone", "f": 104, "f_to": 74, "tau": 0.3, "attack": 0.1, "t60": 0.55, "gain": 0.6, "at": 0.3, "drive": 0.9, "h2": 0.5, "h3": 0.35},
+      {"type": "grains", "rate0": 26, "tau": 0.5, "len": 0.8, "f": [240, 700], "t60": 0.04, "gain": 0.55, "at": 0.34, "click": 0.08},
+      {"type": "tone", "f": 158, "f_to": 116, "tau": 0.2, "attack": 0.05, "t60": 0.24, "gain": 0.4, "at": 0.62, "drive": 0.6, "h2": 0.45, "h3": 0.25},
+      {"type": "tone", "f": 98, "f_to": 56, "tau": 0.05, "attack": 0.002, "t60": 0.22, "gain": 0.85, "at": 0.86, "h2": 0.35},
+      {"type": "noise", "filter": "lp", "f": 460, "f_to": 200, "tau": 0.25, "q": 0.7, "attack": 0.1, "t60": 0.5, "gain": 0.3, "at": 0.34}
     ]},
     "horde.wave": {"rate": 32000, "variants": 1, "drive": 0.4, "peak_db": -7, "layers": [
       {"type": "tone", "f": 73, "f_to": 73, "tau": 0.2, "attack": 0.012, "t60": 0.7, "gain": 1.0, "drive": 1.2, "h2": 0.5, "h3": 0.25},

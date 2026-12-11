@@ -53,6 +53,28 @@ Measured as the blows play (`horde_sound_check`, "the felling blow"):
 
 So the finish is about 7 dB over the lights before it and stays about 8 dB under a launch (a bruiser: 10 dB over, 6 dB under; a speedster: 7 over, 8 under). The levels are one number each in `horde_fall` "dropped". Nobody has listened to it.
 
+## The roof send (a felled body down through a house)
+
+World's roof send (`data/biomes/roof.json`, off on main; Game Design, rulings 2026-12-11 §1 and §1c). The sounds are behind the same switch: off, a house sounds as it always did and nothing new is rendered. They are read off the building events: a `building_hit` on a house by a body carrying the roof send's mark.
+
+| What happens | Sound | In place of | Voices |
+| :--- | :--- | :--- | :--- |
+| The body goes through the roof | `horde.roof.crash`: a low thump, three timber knocks, a splintering and a clatter of tiles (0.5 s, three takes) | that house's `build.hit` | the building hit's class, cap 2, rank 57 |
+| The house stands, holed (tiers 1 and 2, the first send) | `horde.roof.settle`: from 0.3 s after, two groans of the frame, a few tiles dropping, one beam landing (1.2 s, two takes) | that house's `build.crack` | the crack's class, cap 2, rank 44 |
+| The house comes down (the second send, or tier 3 up) | the crash, then the buildings' own `build.fall` | the crash is in place of `build.hit`; the collapse is unchanged | as before |
+
+Measured on a staged send (`horde_sound_check`, "the roof send"):
+
+| | Peak | Loudest 250 ms |
+| :--- | ---: | ---: |
+| Today's hit and crack on a house | -4.7 dB | -22.0 dB |
+| **The crash** | **-7.5 dB** | **-21.5 dB** |
+| The settling | -17.0 dB | -27.9 dB |
+| **Second send: crash and collapse** | **-3.7 dB** | **-15.6 dB** |
+| A heavy's launch and a building's fall (the ceiling) | +0.6 dB | -10.9 dB |
+
+The crash is heavier than what it replaces with less of a spike, and its heard centroid is lower (694 Hz against 756). The levels are one number each in `horde_roof`. The two captions are the ones a building hit and a cracked wall already had. Nobody has listened to it.
+
 ## Captions (to agree with UI through the EP)
 
 The sounds that carry meaning and are not already shown get a line; Accessibility watches H2 and H6. Captions are matched on a sound's voice class, so the lines are rows in `ui/data/sound_captions.json` and words in `terms.json`. A ready draft is in the park (`grant-ui-horde-captions.patch`), data only, for UI to read and run `hud_check` on.

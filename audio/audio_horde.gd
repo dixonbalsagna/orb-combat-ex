@@ -75,6 +75,33 @@ func on_cue(S: SimState, e, out: Array) -> void:
 	_emit(S, rule, f.x, f.y, db, pitch, out)
 
 
+# ---- the roof send (docs/design/rulings-2026-12-11.md section 1; World's, behind data/biomes/roof.json): a felled body down through a house.
+# Not a sim cue: AudioScene reads the building events and asks here, so these stand in for its plain hit and the holed house's crack.
+
+## Is this building_hit a roof send's entry? False with World's switch off (nothing of the event is read then), with these sounds off, and for
+## any other hit: the body must carry the roof send's mark and the building must be a house.
+func roof_entry(S: SimState, e) -> bool:
+	if not enabled() or not cfg.cues.has("horde_roof") or not WorldBrunt.roofOn():
+		return false
+	if e.get("actor") == null or e.get("b") == null:      # a staged event of a check, naming no body
+		return false
+	var a: int = int(e.actor)
+	var b: int = int(e.b)
+	return a >= 0 and a < S.fighters.size() and b >= 0 and b < S.buildings.size() and WorldBrunt.isHouse(S.buildings[b]) and S.fighters[a].splashed.has(WorldBrunt.MARK_ROOF)
+
+
+## The crash at the roof, and the settling of a house the send only holed. Returns true for a holed house, which still stands: its crack is the
+## settling. A house brought down is left to the buildings' own collapse.
+func roof_crash(S: SimState, e, out: Array) -> bool:
+	var b = S.buildings[int(e.b)]
+	var R: Dictionary = cfg.cues.horde_roof
+	_emit(S, R.crash, float(e.x), float(e.y), 0.0, 1.0, out)
+	var holed: bool = b.alive and WorldBrunt.holed(b)
+	if holed:
+		_emit(S, R.settle, float(e.x), float(e.y), 0.0, 1.0, out)
+	return holed
+
+
 ## A rule's layers as cues at a place.
 func _emit(S: SimState, rule: Dictionary, x: float, y: float, db: float, pitch: float, out: Array, group: String = "") -> void:
 	for L in rule.layers:

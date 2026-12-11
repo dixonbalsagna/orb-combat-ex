@@ -1,0 +1,72 @@
+All audio checks, switch off (data as on main), on 68853effa + patch:
+babble exit 0 fails 0 script_errors 0
+beam_sound exit 0 fails 0 script_errors 0
+beat exit 0 fails 0 script_errors 0
+brawl exit 0 fails 0 script_errors 0
+carry exit 0 fails 0 script_errors 0
+chunk exit 0 fails 0 script_errors 0
+coop exit 0 fails 0 script_errors 0
+horde_sound exit 0 fails 0 script_errors 0
+moments exit 0 fails 0 script_errors 0
+scene exit 0 fails 0 script_errors 0
+score exit 0 fails 0 script_errors 0
+sets exit 0 fails 0 script_errors 0
+snap exit 0 fails 0 script_errors 0
+status exit 0 fails 0 script_errors 0
+tone exit 0 fails 0 script_errors 0
+tug exit 0 fails 0 script_errors 0
+warm exit 0 fails 0 script_errors 0
+warm_async exit 0 fails 0 script_errors 0
+web_policy exit 0 fails 0 script_errors 0
+world exit 0 fails 0 script_errors 0
+host exit 0 fails 0 script_errors 0
+done
+
+All audio checks, roof.json and packland.json on:
+babble exit 0 fails 0 script_errors 0
+beam_sound exit 0 fails 0 script_errors 0
+beat exit 0 fails 0 script_errors 0
+brawl exit 0 fails 0 script_errors 0
+carry exit 0 fails 0 script_errors 0
+chunk exit 0 fails 0 script_errors 0
+coop exit 0 fails 0 script_errors 0
+horde_sound exit 0 fails 0 script_errors 0
+moments exit 0 fails 0 script_errors 0
+scene exit 0 fails 0 script_errors 0
+score exit 0 fails 0 script_errors 0
+sets exit 0 fails 0 script_errors 0
+snap exit 0 fails 0 script_errors 0
+status exit 0 fails 0 script_errors 0
+tone exit 0 fails 0 script_errors 0
+tug exit 0 fails 0 script_errors 0
+warm exit 0 fails 0 script_errors 0
+warm_async exit 0 fails 0 script_errors 0
+web_policy exit 0 fails 0 script_errors 0
+world exit 0 fails 0 script_errors 0
+host exit 0 fails 0 script_errors 0
+done
+
+Fresh copy of 95b47df2e, main then patched:
+import 0
+main host_check 0
+main scene_check 0
+main horde_sound_check 0
+main proof 0
+applied
+patched host_check 0 0
+patched scene_check 0 0
+patched horde_sound_check 0 0
+patched warm_check 0 0
+patched warm_async_check 0 0
+patched tone_check 0 0
+patched proof 0
+host identical
+audio proof: Windows | editor build | x86_64 | Godot 4.7.2-stable (official) | driver Dummy 44100 Hz | build ?
+3. the newer sets, each switched on for this proof only
+  ok    horde.roof.crash                       -5.6    0.46s    0.46s
+  ok    horde.roof.settle                      -9.6    0.68s    0.68s
+audio proof passed
+
+[exited with code 0]
+
+On 68853effa + patch: validate.js 354 files 0 errors (2 warnings that were there: no schema for coop_cues and moment_cues); validate.js --self-test 10547/10547; determinism lint ok; both ratchets ok; check-scripts-table ok; pseudo-locale current; content screen 0 failing hits.
