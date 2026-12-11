@@ -2015,3 +2015,8 @@ Still open: the sound question (the ten-minute listen), the deletion promise, Or
 > I like the idea of the globe for the campaign map, lets find a way to work in the episode cards in some way, instead of a broad slice of the landscape it could be a generic image of the scenery where the fighters will begin the match, or an image of a significant character making some pose, or any number of other images. lets workshop this a little more, make sure the cards can be procedurally generated so many different types of information could potentially be conveyed graphically.
 
 (Recorded as: direction B, the globe, with procedurally built episode cards; prototype/campaign-toy/ and docs/ep/proposals/menus-campaign-episode-cards.md.)
+
+**Orb (2026-12-10, about 23:10 PST, to the stand-in), on campaign arcs:**
+> lets keep workshopping this, I really like this direction, I'd like wiggle room, like players might start off with single episode arcs, then progressively unlock the ability to choose to play through a longer multi-episode arc, which might reward players with significantly better bonuses than the same number of single episode arcs. maybe a four episode arc could be the maximum? I'd like to workshop this sort of thing against the distribution of awards of different rarities
+
+(Recorded as: docs/ep/proposals/menus-campaign-arc-lengths.md, arcs of 1 to 4 episodes unlocked in steps, with Game Design and Narrative asked.)
