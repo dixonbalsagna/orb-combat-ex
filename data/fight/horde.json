@@ -36,6 +36,8 @@
     "worth": {"light": 1, "medium": 2.5, "heavy": 6},
     "sendBh": {"medium": 1, "heavy": 3},
     "shot": {"light": 1, "heavy": 2.5},
+    "flurry": {"enabled": true, "windowTicks": 12, "worth": 0.5, "fodder": false},
+    "_flurry": "GB-020's flurry (Game Design's rulings 2026-12-11 section 7): a light, or a shot counting as one, on a bruiser or a speedster within windowTicks of the same seat's last light on that body counts worth of itself; the first light of a flurry counts whole. Fodder unchanged unless fodder (the next lever); the other seat's lights never count. Said on the blow's cue (horde_blow half)",
     "_blow": "worth: a player's X, Y and B against toughness (the brawl's own worths). sendBh: how far a fell sends the body (a light drops it where it stands; a heavy launches it). shot: a blast counts as a blow of its weight, a bolt 1, a charged shot 2.5"
   },
   "hold": {"light": 3, "medium": 5, "heavy": 7, "wholeFight": false},
