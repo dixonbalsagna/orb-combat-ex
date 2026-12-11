@@ -296369,6 +296369,70 @@
       }
     },
     {
+      "id": "packland-enabled-not-bool",
+      "schema": "biomes-packland.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/packland.json",
+          "set": {
+            "/enabled": "on"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "packland-bowl-tier-zero",
+      "schema": "biomes-packland.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/packland.json",
+          "set": {
+            "/bowlTier": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/bowlTier"
+      }
+    },
+    {
+      "id": "packland-full-tier-past",
+      "schema": "biomes-packland.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/packland.json",
+          "set": {
+            "/fullTier": 9
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/fullTier"
+      }
+    },
+    {
+      "id": "roof-hole-keep-zero",
+      "schema": "biomes-roof.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/roof.json",
+          "set": {
+            "/holeKeep": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/holeKeep"
+      }
+    },
+    {
       "id": "roof-enabled-not-bool",
       "schema": "biomes-roof.schema.json",
       "mutate": [

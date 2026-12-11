@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/biomes-packland",
+  "title": "biomes.packland/1",
+  "description": "data/biomes/packland.json: what a felled pack body's landing does to buildings, by the sender's tier (docs/design/rulings-2026-12-11.md section 1c; WorldBrunt). Version field: schema. Policy: every key required, objects closed except keys starting with an underscore. pack_land_check proves the behaviour.",
+  "type": "object",
+  "required": [
+    "schema",
+    "_about",
+    "enabled",
+    "bowlTier",
+    "fullTier"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "biomes.packland/1" },
+    "_about": { "type": "string" },
+    "enabled": { "type": "boolean", "description": "The rule on or off; off, every landing is as it was and the goldens with it." },
+    "bowlTier": { "type": "integer", "minimum": 1, "maximum": 5, "description": "Below this tier a pack landing breaks no building; from it, only what its bowl reaches." },
+    "fullTier": { "type": "integer", "minimum": 1, "maximum": 5, "description": "From this tier a pack landing damages its whole area, as any landing." }
+  }
+}

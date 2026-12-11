@@ -42,7 +42,8 @@
     "far_streets_check",
     "box_turn_world_check",
     "lake_first_build_check",
-    "roof_send_check"
+    "roof_send_check",
+    "pack_land_check"
   ],
   "leaveOut": {
     "campaign_map_export": "exporter: writes the per-seed planet summaries in docs/world/campaign-map-data/ for the campaign map prototype (read-only, run by hand), no verdict",

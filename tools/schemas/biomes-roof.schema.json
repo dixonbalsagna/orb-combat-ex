@@ -17,7 +17,9 @@
     "pastBh",
     "stopSeconds",
     "startHouses",
-    "startUpBh"
+    "startUpBh",
+    "holeKeep",
+    "holeTier"
   ],
   "additionalProperties": false,
   "properties": {
@@ -33,6 +35,8 @@
     "pastBh": { "type": "number", "minimum": 0, "description": "How far past the far wall the body may meet the street." },
     "stopSeconds": { "type": "number", "minimum": 0, "description": "The hit-stop on the roof." },
     "startHouses": { "type": "number", "minimum": 1, "description": "The houses with a send that make a place good enough for the start." },
-    "startUpBh": { "type": "number", "minimum": 1, "description": "The height over the ground the start is judged from." }
+    "startUpBh": { "type": "number", "minimum": 1, "description": "The height over the ground the start is judged from." },
+    "holeKeep": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "The share of its hit points a house holed by a roof send is left at." },
+    "holeTier": { "type": "integer", "minimum": 1, "maximum": 5, "description": "A sender below this tier holes a house with its first roof send; from it, one body brings it down." }
   }
 }
