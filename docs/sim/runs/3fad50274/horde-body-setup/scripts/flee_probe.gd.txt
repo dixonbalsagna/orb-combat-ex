@@ -1,0 +1,65 @@
+extends SceneTree
+## Scratch probe (horde-body-setup): Orb's trial switches in a Pile-On, the run as it plays (no scripted falls), seeds 11 and 12, 3600 ticks:
+## the flee's cues (winded, turned_back) and feed lines by seat or place, and the place ticks winded. What the fix changes for a player to see.
+
+func _pad(t: int) -> SimIntent:
+	var i := SimIntent.new()
+	i.mx = 1.0 if (t / 90) % 2 == 0 else -1.0
+	i.light = t % 17 == 0
+	i.heavy = t % 61 == 0
+	i.dodge = t % 97 == 0
+	return i
+
+
+func _init() -> void:
+	print("trial: %s" % NetTrial.apply(true))
+	DirInterrupt.data().target.enabled = true
+	for seed in [11, 12]:
+		var su: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}
+		su.merge(NetTrial.SETUP, true)
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
+		var c := {"seatCue": 0, "placeCue": 0, "seatFeed": 0, "placeFeed": 0, "placeWindedTicks": 0, "placeTicks": 0, "minPlaceWind": 1.0e9, "refills": 0}
+		var outs: Array = []
+		var end: int = -1
+		for t in range(3600):
+			outs.clear()
+			for f in S.fighters:
+				outs.append(f.out)
+			SimCore.step(S, [_pad(t), null, null, null, null])
+			for e in S.out.fx:
+				if e.type == "cue" and (e.kind == "winded" or e.kind == "turned_back"):
+					var k: int = int(e.actor)
+					if k >= 2:
+						c.placeCue += 1
+					else:
+						c.seatCue += 1
+			for l in S.out.feed:
+				if l.tag.contains(" IS WINDED") or l.tag.contains("WIND BACK") or l.tag.contains("TURN"):
+					var place: bool = false
+					for k in range(2, 5):
+						if l.tag.begins_with(S.fighters[k].name + " "):
+							place = true
+					if place:
+						c.placeFeed += 1
+					else:
+						c.seatFeed += 1
+			S.out.fx.clear()
+			S.out.feed.clear()
+			for k in range(2, 5):
+				var f = S.fighters[k]
+				if f.out:
+					continue
+				if outs[k]:
+					c.refills += 1
+				c.placeTicks += 1
+				if f.fle != null:
+					c.minPlaceWind = minf(c.minPlaceWind, f.fle.wind)
+					if f.fle.winded:
+						c.placeWindedTicks += 1
+			if SimCore.ended(S):
+				end = t
+				break
+		print("seed %d (ended %d, wave %d): %s" % [seed, end, S.horde.wave, JSON.stringify(c)])
+	NetTrial.apply(false)
+	quit(0)

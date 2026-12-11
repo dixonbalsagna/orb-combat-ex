@@ -1,0 +1,13 @@
+# probe_N: the flee probe on the negative-control tree (3fad50274 + the check only). Trimmed: the probe's own lines, then the counts of each SCRIPT ERROR line. Full log 209344 lines.
+## the probe's lines
+trial: 
+seed 11 (ended -1, wave 2): {"minPlaceWind":1000000000.0,"placeCue":0,"placeFeed":0,"placeTicks":8351,"placeWindedTicks":0,"refills":118,"seatCue":0,"seatFeed":0}
+seed 12 (ended -1, wave 2): {"minPlaceWind":1000000000.0,"placeCue":0,"placeFeed":0,"placeTicks":8549,"placeWindedTicks":0,"refills":117,"seatCue":0,"seatFeed":0}
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+## SCRIPT ERROR lines by text
+   7158 SCRIPT ERROR: Invalid access to property or key 'ext' on a base object of type 'Nil'.
+  16897 SCRIPT ERROR: Invalid access to property or key 'winded' on a base object of type 'Nil'.
+## where
+      1    at: cleanup (core/object/object.cpp:2536)
+  16897    at: tick (res://sim/core/flee.gd:243)
+   7158    at: tick (res://sim/core/well.gd:154)

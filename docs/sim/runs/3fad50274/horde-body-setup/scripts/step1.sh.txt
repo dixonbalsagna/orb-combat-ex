@@ -1,0 +1,10 @@
+#!/bin/sh
+# step 1: import both trees (two jobs), then the check on each through gate.mjs as CI would run it
+. "<scratchpad>/hb/lib.sh"
+( intree F; imp F ) &
+( intree N; imp N ) &
+wait
+( intree F; ci hbc_F 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_body_check.gd' ) &
+( intree N; ci hbc_N 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_body_check.gd' ) &
+wait
+echo STEP1 DONE

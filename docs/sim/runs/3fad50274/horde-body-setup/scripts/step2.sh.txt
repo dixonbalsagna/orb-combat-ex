@@ -1,0 +1,27 @@
+#!/bin/sh
+# step 2: the final check both ways (CI line), the horde's CI lines on the fixed tree, Encounter's horde_check, the golden against main's
+. "<scratchpad>/hb/lib.sh"
+HB='node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_body_check.gd'
+( intree F
+  ci hbc_F2 "$HB"
+  ci ls_F 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/load_split.gd'
+  ci ls_F_neg 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/load_split.gd -- --negative-control'
+  ci hbuild_F 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd'
+  ci hbuild_F_neg 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd -- --negative-control'
+  ci jump_F 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row'
+  ci jump_F_neg 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row --negative-control'
+  ci lone_F 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_lone_check.gd'
+  echo LANE A DONE ) > "$O/laneA.log" 2>&1 &
+( intree F
+  cp sim/core/test/golden.json "$O/golden_main.json"
+  ci hcheck_F 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd'
+  gold golden_F_cold gold_F
+  cmp -s "$O/golden_main.json" "$O/golden_F_cold.json" && echo "golden: the fixed tree's cold run is main's file byte for byte, sha256 $(sha256sum < "$O/golden_main.json" | cut -c1-64)" || echo "golden: the fixed tree's file DIFFERS from main's"
+  cp "$O/golden_main.json" sim/core/test/golden.json
+  echo LANE B DONE ) > "$O/laneB.log" 2>&1 &
+( below; intree N
+  ci hbc_N2 "$HB"
+  echo LANE C DONE ) > "$O/laneC.log" 2>&1 &
+wait
+cat "$O/laneA.log" "$O/laneB.log" "$O/laneC.log"
+echo STEP2 DONE

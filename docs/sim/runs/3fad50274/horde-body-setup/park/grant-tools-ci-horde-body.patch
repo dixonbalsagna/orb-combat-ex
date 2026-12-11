@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 1d93db8e..7a2aecee 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -560,6 +560,8 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd'
+       - name: Horde build, negative control (a blast that counts nothing must fell nothing)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd -- --negative-control'
++      - name: "Horde bodies set up (every switch a body holds state for, on: each refill and a seat made fresh equal a new match's body; Orb's trial switches in a Pile-On, every body holds its well and flee state, no SCRIPT ERROR; Simulation, horde-body-setup; under 1 min)"
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_body_check.gd'
+       - name: 'Horde (behind its switch: the switch off leaves a match as it was; five slots, away bodies inert, falls and refills, the waves, the guards that keep every exchange from starting, joining and leaving; Encounter, about 4 min)'
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd'
+       - name: 'Horde, one player left up (the pack plays one-player values at once, with its negative control inside; Encounter, about 3 min)'

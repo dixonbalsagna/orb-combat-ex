@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+res://sim/core/act.gd                2151.1 ms   sim scripts loaded  85 of 166, the director's  0 of 54
+res://sim/core/shots.gd                 0.0 ms   sim scripts loaded  85 of 166, the director's  0 of 54
+res://sim/input/press_read.gd          24.5 ms   sim scripts loaded  86 of 166, the director's  0 of 54
+res://sim/input/aim.gd                 19.5 ms   sim scripts loaded  87 of 166, the director's  0 of 54
+res://sim/director/exchange.gd       2538.3 ms   sim scripts loaded 143 of 166, the director's 52 of 54
+res://sim/core/campaign.gd            378.3 ms   sim scripts loaded 152 of 166, the director's 53 of 54
+res://sim/input/hub.gd                195.0 ms   sim scripts loaded 158 of 166, the director's 53 of 54
+total 5306.7 ms
+SimDir's calls: 32, all found
+SimDir's forwards the core and the world call: 30 (approaching, arcStep, arrive, bandsWho, beamTrialOn, blastBy, blastHit, blastRules, brawlPayMul, brokenProps, calmAtReady, doLaunch, endEx, endingOn, endingWearMul, exOf, flightHook, formBreak, holdMove, outsideLanded, pressInStun, propBroke, refillHeld, shotScale, transformSource, wallKickAt, wallKickMul, waterRiseTicks, waterUnder, zipping), all defined
+ok: the director is a load of its own, SimDir's calls are all in their scripts, and the core and the world call it by name
+gate: bash --script res://sim/core/tools/load_split.gd: no SCRIPT ERROR lines

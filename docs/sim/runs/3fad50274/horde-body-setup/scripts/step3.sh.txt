@@ -1,0 +1,9 @@
+#!/bin/sh
+# step 3: the flee probe (scratch only, copied into each tree's sim/core/tools as hb_flee_probe.gd), fixed and not
+. "<scratchpad>/hb/lib.sh"
+for tr in F N; do cp "$W/flee_probe.gd" "$W/$tr/sim/core/tools/hb_flee_probe.gd"; done
+( intree F; ci probe_F 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/hb_flee_probe.gd' ) &
+( intree N; ci probe_N '"$GODOT" --headless --path . --script res://sim/core/tools/hb_flee_probe.gd' ) &
+wait
+grep "^seed\|^trial" "$O/probe_F.txt"; echo ---; grep "^seed\|^trial" "$O/probe_N.txt"
+echo STEP3 DONE

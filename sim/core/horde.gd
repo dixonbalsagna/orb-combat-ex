@@ -168,8 +168,9 @@ static func fresh(S: SimState, k: int, id: String, x: float, y: float) -> void:
 	_bodySetups(S, f, v2, assist)
 
 
-## One body's share of a new match's set-ups (SimCore._mFighters' stance, then SimAct, SimBrake, SimKick, SimForms, SimFlight, SimMood's style),
-## touching no other body. A set-up added to newMatch later needs its line here: horde_check's reading 3 fails without it.
+## One body's share of a new match's set-ups (SimCore._mFighters' stance, then SimAct, SimBrake, SimFlee, SimWell, SimKick, SimForms, SimFlight,
+## SimMood's style), touching no other body. A set-up added to newMatch later needs its line here: sim/core/tools/horde_body_check.gd turns on
+## every switch state.gd holds a body's state for and fails without it (horde_check's reading 3 runs with the data's switches, off on main).
 static func _bodySetups(S: SimState, f, v2: bool, assist: int) -> void:
 	f.stance = 0.0
 	var a := SimState.ActState.new()
@@ -179,6 +180,10 @@ static func _bodySetups(S: SimState, f, v2: bool, assist: int) -> void:
 	f.brk = SimState.BrakeState.new() if S.brakeOn else null
 	if f.brk != null:
 		f.brk.n = f.launchN
+	f.fle = SimState.FleeState.new() if S.fleeOn else null   # (SimFlee.setup's: a fresh body's wind is full)
+	if f.fle != null:
+		f.fle.wind = SimFlee.windMax
+	f.wel = SimState.WellState.new() if S.wellOn else null   # (SimWell.setup's)
 	f.kik = SimState.KickState.new() if S.kickOn else null
 	f.form = SimState.FormState.new() if S.formsOn else null
 	f.fd = SimForms.def(f.id) if S.formsOn else null

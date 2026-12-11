@@ -1,0 +1,103 @@
+# hbc_N2: the negative-control tree (3fad50274 + the check only). Trimmed: every line that is not a SCRIPT ERROR's own block, then the counts of each SCRIPT ERROR line, then the first 40 lines raw. Full log 200673 lines.
+## lines outside the error blocks
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+-- row 1: the switches a body holds state for (sim/core/state.gd's Fighter)
+  fields: {"brk":"brake","fd":"forms","fle":"flee","flt":"flight","form":"forms","hd":"horde","kik":"kick","wel":"well"}
+ok    the list reads state.gd: the well's and the flee's among 8 fields
+ok    each switch's setup key turns it on for the match: all 8
+ok    a new match's place has every listed state with them on, fd aside (data): yes
+-- row 2: every switch on; a body made fresh against a new match's
+  held by a new match's place: kik, hd, wel, brk, fle, form, flt
+  refill 1: wel: <null> vs <RefCounted#-9223371391787595801>, fle: <null> vs <RefCounted#-9223371391871481871>
+  refill 2: wel: <null> vs <RefCounted#-9223371391787595801>, fle: <null> vs <RefCounted#-9223371391871481871>
+  refill 3: wel: <null> vs <RefCounted#-9223371391787595801>, fle: <null> vs <RefCounted#-9223371391871481871>
+  refill 4: wel: <null> vs <RefCounted#-9223371391787595801>, fle: <null> vs <RefCounted#-9223371391871481871>
+  refill 5: wel: <null> vs <RefCounted#-9223371391787595801>, fle: <null> vs <RefCounted#-9223371391871481871>
+  refill 6: wel: <null> vs <RefCounted#-9223371391787595801>, fle: <null> vs <RefCounted#-9223371391871481871>
+  refill 7: wel: <null> vs <RefCounted#-9223371391787595801>, fle: <null> vs <RefCounted#-9223371391871481871>
+  refill 8: wel: <null> vs <RefCounted#-9223371391787595801>, fle: <null> vs <RefCounted#-9223371391871481871>
+  refill 9: wel: <null> vs <RefCounted#-9223371391787595801>, fle: <null> vs <RefCounted#-9223371391871481871>
+  refill 10: wel: <null> vs <RefCounted#-9223371391787595801>, fle: <null> vs <RefCounted#-9223371391871481871>
+  refill 11: wel: <null> vs <RefCounted#-9223371391787595801>, fle: <null> vs <RefCounted#-9223371391871481871>
+  refill 12: wel: <null> vs <RefCounted#-9223371391787595801>, fle: <null> vs <RefCounted#-9223371391871481871>
+ok    40 refills or more (130)
+FAIL  every refill made fresh equals a new match's place (12 compared)
+  seat: wel: <null> vs <RefCounted#-9223371273457884918>, fle: <null> vs <RefCounted#-9223371273541771018>
+FAIL  seat 1's first body, a pad joining at tick 40, equals a new match's seat (joined true, 2 fields differ)
+  tick 20: 2:wel, 2:fle
+  tick 21: 2:wel, 2:fle
+  tick 22: 2:wel, 2:fle
+  tick 23: 2:wel, 2:fle
+  tick 24: 2:wel, 2:fle
+  tick 25: 2:wel, 2:fle
+FAIL  every tick, every body has each state a new match's place has (2380 ticks short)
+-- row 3: Orb's trial switches (net/tools/trial.gd) and the kept target, in a Pile-On
+ok    the trial switches on: every row
+  trial: beam in space true, grab and charges true, landmark swing true, ballistic shots true, flee and stream by the setup {"beamSeg":true,"flee":true,"intro":false,"well":true}; right stick true (data/input/timing.json); Pile-On only, not in these one-on-one matches: kept_target
+  held by a new match's place: kik, hd, wel, brk, fle
+ok    a trial match's place holds the well's and the flee's state
+  tick 20: 2:wel, 2:fle
+  tick 21: 2:wel, 2:fle
+  tick 22: 2:wel, 2:fle
+  tick 23: 2:wel, 2:fle
+  tick 24: 2:wel, 2:fle
+  tick 25: 2:wel, 2:fle
+ok    40 refills or more (159)
+FAIL  every tick, every body has each state a new match's place has (3580 ticks short)
+FAIL  every refill's wind starts full (0 of 159)
+horde body: 12 checks run
+HORDE BODY: 5 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+gate: bash --script res://sim/core/tools/horde_body_check.gd: verdict: HORDE BODY: 5 check(s) failed
+## SCRIPT ERROR lines by text
+      5   SCRIPT ERROR: Invalid access to property or key 'ext' on a base object of type 'Nil'.
+      5   SCRIPT ERROR: Invalid access to property or key 'winded' on a base object of type 'Nil'.
+   5958 SCRIPT ERROR: Invalid access to property or key 'ext' on a base object of type 'Nil'.
+  12821 SCRIPT ERROR: Invalid access to property or key 'winded' on a base object of type 'Nil'.
+      1 gate: bash --script res://sim/core/tools/horde_body_check.gd: 18779 SCRIPT ERROR line(s) in the output (allowed 0); the first:
+## where
+      1    at: cleanup (core/object/object.cpp:2536)
+  12821    at: tick (res://sim/core/flee.gd:243)
+   5958    at: tick (res://sim/core/well.gd:154)
+## first 40 lines raw
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+-- row 1: the switches a body holds state for (sim/core/state.gd's Fighter)
+  fields: {"brk":"brake","fd":"forms","fle":"flee","flt":"flight","form":"forms","hd":"horde","kik":"kick","wel":"well"}
+ok    the list reads state.gd: the well's and the flee's among 8 fields
+ok    each switch's setup key turns it on for the match: all 8
+ok    a new match's place has every listed state with them on, fd aside (data): yes
+-- row 2: every switch on; a body made fresh against a new match's
+  held by a new match's place: kik, hd, wel, brk, fle, form, flt
+SCRIPT ERROR: Invalid access to property or key 'ext' on a base object of type 'Nil'.
+   at: tick (res://sim/core/well.gd:154)
+   GDScript backtrace (most recent call first):
+       [0] tick (res://sim/core/well.gd:154)
+       [1] _fightTick (res://sim/core/sim.gd:451)
+       [2] _step (res://sim/core/sim.gd:376)
+       [3] step (res://sim/core/sim.gd:350)
+       [4] _run (res://sim/core/tools/horde_body_check.gd:125)
+       [5] _row2 (res://sim/core/tools/horde_body_check.gd:189)
+       [6] _init (res://sim/core/tools/horde_body_check.gd:229)
+SCRIPT ERROR: Invalid access to property or key 'winded' on a base object of type 'Nil'.
+   at: tick (res://sim/core/flee.gd:243)
+   GDScript backtrace (most recent call first):
+       [0] tick (res://sim/core/flee.gd:243)
+       [1] stepFighter (res://sim/core/fighter.gd:723)
+       [2] _fightTick (res://sim/core/sim.gd:455)
+       [3] _step (res://sim/core/sim.gd:376)
+       [4] step (res://sim/core/sim.gd:350)
+       [5] _run (res://sim/core/tools/horde_body_check.gd:125)
+       [6] _row2 (res://sim/core/tools/horde_body_check.gd:189)
+       [7] _init (res://sim/core/tools/horde_body_check.gd:229)
+SCRIPT ERROR: Invalid access to property or key 'ext' on a base object of type 'Nil'.
+   at: tick (res://sim/core/well.gd:154)
+   GDScript backtrace (most recent call first):
+       [0] tick (res://sim/core/well.gd:154)
+       [1] _fightTick (res://sim/core/sim.gd:451)
+       [2] _step (res://sim/core/sim.gd:376)
+       [3] step (res://sim/core/sim.gd:350)
+       [4] _run (res://sim/core/tools/horde_body_check.gd:125)
+       [5] _row2 (res://sim/core/tools/horde_body_check.gd:189)
+       [6] _init (res://sim/core/tools/horde_body_check.gd:229)
