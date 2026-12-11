@@ -1,0 +1,309 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index efa9eee..48271e3 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -5338,6 +5338,8 @@ var _hd_rl0: float = -1.0          # when the reel being drawn began (the tick o
+ var _hd_rt: int = -1               # that reel's end tick in the sim (f.hd.t): a blow on a body already reeling moves it, and starts the next reel
+ var _hd_blows: int = 0             # reels this body has begun: they alternate the two reel poses
+ var _sh_t0: float = -1.0           # a grunt's shrug of a light: when the blow landed (-1 none)
++var _hf_tick: int = -100           # the sim tick of the last flurry half said of this body (cue horde_blow "half")
++var _nd_t0: float = -1.0           # a half's small nudge: when it began (-1 none)
+ var _hd_arr_end: float = -1.0      # when the entrance's rush ends (the arrival window)
+ var _hd_taken: int = 0             # a seat's blows taken, when last seen
+ var _hd_fl_t0: float = -1.0        # a seat's flinch from a pack blow: when it began, how long (ticks)
+@@ -5420,15 +5422,32 @@ func _horde_layer(S: SimState, f, T: float) -> void:
+ 		var rl: Dictionary = H.reel
+ 		if int(h.t) != _hd_rt:
+ 			_hd_rt = int(h.t)
+-			_hd_rl0 = T
+-			_hd_end = T + float(maxi(1, int(h.t) - S.tick)) * DT
+-			_hd_blows += 1
+-			debug["horde_reels"] = int(debug.get("horde_reels", 0)) + 1
++			if rl.has("half") and S.tick - _hf_tick <= 1:
++				# a flurry's half: a small nudge, and only where the body is not already reeling from a whole blow; it does not count in the turns of the two reels
++				if T >= _hd_end:
++					_nd_t0 = T
++					debug["horde_halves"] = int(debug.get("horde_halves", 0)) + 1
++			else:
++				_hd_rl0 = T
++				_hd_end = T + float(maxi(1, int(h.t) - S.tick)) * DT
++				_hd_blows += 1
++				debug["horde_reels"] = int(debug.get("horde_reels", 0)) + 1
+ 		var rn: float = _hd_end - _hd_rl0
+ 		var rid: String = String(rl.pose) if _hd_blows % 2 == 1 else String(rl.get("again", rl.pose))
+ 		_horde_window(rid, T - _hd_rl0 + float(rl.in_ticks) * DT, float(rl.in_ticks) * DT, rn - float(rl.out_ticks) * DT, rn, float(rl.weight) * (float(rl.get("calm", calm)) if RenderAnim.reduced_motion else 1.0))
+ 	else:
+ 		_hd_rt = -1
++	if _nd_t0 >= 0.0:
++		var hf: Dictionary = H.reel.get("half", {})
++		var hn: float = float(hf.get("ticks", 0)) * DT
++		var ht: float = T - _nd_t0
++		if hf.is_empty() or ht >= hn or h.phase >= 6 or h.kind == 0:
++			_nd_t0 = -1.0
++		else:
++			var rise: float = float(H.reel.in_ticks) * DT
++			var hk: float = smoothstep(0.0, rise, ht + rise) * (1.0 - smoothstep(0.4 * hn, hn, ht))
++			_mix_pose(AnimData.pose(String(H.reel.pose)), float(hf.weight) * hk * (float(H.reel.get("calm", calm)) if RenderAnim.reduced_motion else 1.0))
++			_hd_snap = true
+ 	# the fallen (a pack body knocked out: sent or launched, never killed) and the downed seat: limp, and it stays while the sim keeps the phase
+ 	if h.phase == 6 or h.phase == 7:
+ 		var fk: Dictionary = H.fallen if h.phase == 6 else H.down
+@@ -5475,6 +5494,11 @@ func _horde_enter(S: SimState, f, h, H: Dictionary, T: float) -> void:
+ 			_hd_seq = {"id": up, "t0": T, "dur": float(AnimData.entries[up].dur) * DT, "wt": 1.0}   # a downed partner gets up at the wave's end (horde_up)
+ 
+ 
++## The sim says a flurry's half landed on this pack body (cue horde_blow "half"): the blow counted half toward its toughness.
++func on_half(tick: int) -> void:
++	_hf_tick = tick
++
++
+ ## The sim says this pack body shrugged a blow (cue horde_shrug).
+ func on_shrug(T: float) -> void:
+ 	_sh_t0 = T
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index 1026186..ce51974 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -471,6 +471,11 @@ static func consume(S: SimState, events: Array) -> void:
+ 		for e in events:
+ 			if e.type == "cue" and String(e.kind) == "horde_shrug":
+ 				shrugged[Vector2i(int(e.actor), int(e.tick))] = true
++			elif e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
++				for hk in range(S.fighters.size()):   # (the cue's actor is the seat; its source is the body's key, which belongs to the slot)
++					if hk >= 2 and String(S.fighters[hk].keys) == String(e.source):
++						fighter(S, S.fighters[hk]).on_half(int(e.tick))
++						break
+ 	for e in events:
+ 		match e.type:
+ 			"tick":
+@@ -692,7 +697,8 @@ static func consume(S: SimState, events: Array) -> void:
+ 						hang = clampf(fighter(S, S.fighters[a])._pin_until - S.T, 0.0, 0.2)
+ 					if shrugged.has(Vector2i(v, int(e.tick))):
+ 						continue
+-					vfa.on_hit(S.T, String(e.region), front, float(e.amount) / 70.0, String(e.kind), dm, float(e.amount) / 60.0, S.tick, hang, int(_ev(e, "duel", 0)), int(roundf(float(_ev(e, "stop", -1.0)))))
++					var hit_k: float = float(AnimData.horde.get("reel", {}).get("half", {}).get("hit", 1.0)) if horde_poses and S.hordeOn and vfa._hf_tick == int(e.tick) else 1.0   # a flurry's half is a lighter hit
++					vfa.on_hit(S.T, String(e.region), front, float(e.amount) / 70.0 * hit_k, String(e.kind), dm, float(e.amount) / 60.0 * hit_k, S.tick, hang, int(_ev(e, "duel", 0)), int(roundf(float(_ev(e, "stop", -1.0)))))
+ 					if String(e.kind) == "guard" and a >= 0 and a < S.fighters.size():
+ 						fighter(S, S.fighters[a]).on_blocked(S.T)
+ 	consume_usec += Time.get_ticks_usec() - c0
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index bc67ad5..805804c 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6039,6 +6039,136 @@ func _test_horde_carry() -> void:
+ 	RenderAnim.horde_poses = was_p
+ 
+ 
++## A flurry's half (docs/animation/flurry-half.md; GB-020's speed half): a light that counts half reels a body a little, and never as a whole light does. A bruiser held in front of the seat, lights `gap` ticks apart; `seq` says which are halves
++## ("w" whole, "h" half). The sim does not send the half yet, so the animator is told as the cue tells it: on_half for the tick the blow lands.
++func _fh_run(seq: String, gap: int, calm: bool = false) -> Dictionary:
++	RenderAnim.reduced_motion = calm
++	var S: SimState = _hz_start(7)
++	var P = S.fighters[0]
++	var ready: bool = false
++	while main.host.ticks < 600 and not ready:
++		main.frame(1.0 / 60.0)
++		var G = S.fighters[2]
++		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
++			G.hd.kind = 2
++			G.hd.worth = 99.0
++			ready = true
++	var M = S.fighters[2]
++	for i in range(50):   # held still in front of the seat until its arrival is over and it has turned to face it
++		M.x = SimWrap.wrap(P.x + 70.0 * P.face)
++		M.y = P.y
++		S.horde.mark[2] = 0
++		M.hd.phase = 2
++		M.vx = 0.0
++		M.vy = 0.0
++		M.rush = null
++		M.face = -P.face
++		for q in range(2, 5):
++			S.fighters[q].hd.ready = S.tick + 600
++		main.frame(1.0 / 60.0)
++	var af: AnimFighter = RenderAnim.fighter(S, M)
++	var out: Dictionary = {"hits": [], "blows": 0}
++	var thrown: int = 0
++	var worth: float = 99.0
++	var prev: Dictionary = {}
++	var pend: bool = false
++	for t in range(gap * seq.length() + 8):
++		if t % gap == 0 and thrown < seq.length():
++			M.x = SimWrap.wrap(P.x + 70.0 * P.face)
++			M.y = P.y
++			S.horde.mark[0] = 2
++			M.vx = 0.0
++			M.vy = 0.0
++			M.rush = null
++			DirHorde._throwAt(S, P, 1, 2)
++			pend = seq[thrown] == "h"
++			thrown += 1
++		for q in range(2, 5):
++			S.fighters[q].hd.ready = S.tick + 600
++		if int(P.hd.at) != 0:
++			M.x = SimWrap.wrap(P.x + 70.0 * P.face)
++			M.y = P.y
++			if pend:
++				af.on_half(int(P.hd.at))   # the cue the sim sends on the landing tick (the lunge may move it, so it is said again each tick until the blow lands)
++		main.frame(1.0 / 60.0)
++		var m: Dictionary = _hz_marks(S, 2)
++		var sd: float = 1.0 if af.vface >= 0.0 else -1.0
++		var now: Dictionary = {"head": Vector2((m.head.x - m.pelvis.x) * sd, m.head.y), "hand": (m.hr.y + m.hl.y) * 0.5}
++		if float(M.hd.worth) < worth:
++			pend = false
++			worth = float(M.hd.worth)
++			out.hits.append({"at": t, "before": prev, "seen": []})
++		for h in out.hits:
++			if t - int(h.at) <= 13:
++				h.seen.append(now)
++		prev = now
++	out.blows = int(af._hd_blows)
++	out.reels = int(af.debug.get("horde_reels", 0))
++	out.halves = int(af.debug.get("horde_halves", 0))
++	return out
++
++
++func _fh_move(h: Dictionary) -> float:
++	# how far the head goes from where it settles (13 ticks on), whichever way the body faces
++	var worst: float = 0.0
++	for i in range(1, 6):
++		worst = maxf(worst, (Vector2(h.seen[i].head) - Vector2(h.seen[12].head)).length())
++	return worst
++
++
++func _test_flurry_half() -> void:
++	var was_m: bool = RenderAnim.reduced_motion
++	var was_p: bool = RenderAnim.horde_poses
++	RenderAnim.horde_poses = true
++	var whole: Dictionary = _fh_run("w", 24)
++	var half: Dictionary = _fh_run("h", 24)
++	var mw: float = _fh_move(whole.hits[0]) if whole.hits.size() == 1 else -1.0
++	var mh: float = _fh_move(half.hits[0]) if half.hits.size() == 1 else -1.0
++	_expect(mw >= 10.0 and mh >= 1.5 and mh <= 0.4 * mw, "flurry half: a half moves the head %.1f units where a whole light moves it %.1f (at most 0.4 of it, at least 1.5)" % [mh, mw])
++	# a half takes no turn of the two reels: whole, half, whole is back, then folded (hands high, then low)
++	var seq: Dictionary = _fh_run("whw", 24)
++	var four: Dictionary = _fh_run("wwhw", 24)
++	if seq.hits.size() == 3 and four.hits.size() == 4:
++		var hand_a: float = seq.hits[0].seen[3].hand
++		var hand_c: float = seq.hits[2].seen[3].hand
++		var hand_d: float = four.hits[3].seen[3].hand
++		var hand_b: float = four.hits[1].seen[3].hand
++		_expect(int(seq.reels) == 2 and int(seq.halves) == 1 and hand_a - hand_c >= 14.0, "flurry half: a half takes no turn of the two reels (whole, half, whole: %d reels, %d half; the first reel's hands at %.0f, the third light's at %.0f)" % [int(seq.reels), int(seq.halves), hand_a, hand_c])
++		_expect(int(four.reels) == 3 and hand_d - hand_b >= 14.0 and absf(four.hits[0].seen[3].hand - hand_d) <= 8.0, "flurry half: whole, whole, half, whole: the last light is the third whole one, so it throws back again like the first (%d reels; hands: first %.0f, second %.0f, last %.0f)" % [int(four.reels), four.hits[0].seen[3].hand, hand_b, hand_d])
++	else:
++		_expect(false, "flurry half: the staged lights landed (%d and %d of 3 and 4)" % [seq.hits.size(), four.hits.size()])
++	# a half on a winding grunt still shrugs, and the half adds nothing to it
++	for kd in [2, 3]:
++		var sh1: Array = _gs_run(kd, "shrug")
++		var sh2: Array = _gs_run(kd, "shrug_half")
++		var worst_d: float = 0.0
++		for i in range(mini(sh1.size(), sh2.size())):
++			worst_d = maxf(worst_d, (sh1[i].head - sh2[i].head).length())
++		_expect(sh1.size() >= 34 and sh2.size() >= 34 and worst_d < 0.001 and int(sh2[7].shrugs) == 1 and int(sh2[7].reacts) == int(sh1[7].reacts), "flurry half: a half on a winding %s still shrugs, and looks as a whole light's shrug does (worst %.4f units apart)" % ["bruiser" if kd == 2 else "speedster", worst_d])
++	# a half inside a whole reel adds nothing of its own
++	var inside: Dictionary = _fh_run("wh", 8)
++	_expect(inside.hits.size() == 2 and int(inside.reels) == 1 and int(inside.halves) == 0, "flurry half: a half that lands while a whole reel is up shows nothing of its own (%d reel, %d nudge)" % [int(inside.reels), int(inside.halves)])
++	RenderAnim.reduced_motion = true
++	var rh: Dictionary = _fh_run("h", 24, true)
++	_expect(rh.hits.size() == 1 and _fh_move(rh.hits[0]) >= 1.0, "flurry half: still seen under Reduce motion (%.1f units)" % (_fh_move(rh.hits[0]) if rh.hits.size() == 1 else -1.0))
++	RenderAnim.reduced_motion = false
++	# the cue finds its body by the key and tells it
++	var S: SimState = _hz_start(7)
++	var ce := SimState.FxEvent.new()
++	ce.type = "cue"
++	ce.tick = S.tick
++	ce.actor = 0.0
++	ce.kind = "horde_blow"
++	ce.text = "half"
++	ce.source = String(S.fighters[3].keys)
++	RenderAnim.consume(S, [ce])
++	var a3: AnimFighter = RenderAnim.fighter(S, S.fighters[3])
++	var a2: AnimFighter = RenderAnim.fighter(S, S.fighters[2])
++	_expect(a3._hf_tick == S.tick and a2._hf_tick != S.tick, "flurry half: the cue's key finds the body it is said of (slot 3 told %s, slot 2 not %s)" % [str(a3._hf_tick == S.tick), str(a2._hf_tick != S.tick)])
++	RenderAnim.reduced_motion = was_m
++	RenderAnim.horde_poses = was_p
++
++
+ func _hz_start(seed: int) -> SimState:
+ 	main.start_match(seed, {"p1": false, "p2": true}, {"horde": true})
+ 	return main.host.S
+@@ -6443,7 +6573,9 @@ func _gs_run(kind: int, send: String) -> Array:
+ 			var ev: Array = [de]
+ 			if send == "shot":
+ 				de.kind = "blast"
+-			if send == "shrug" or send == "shot":
++			if send == "shrug_half":
++				af.on_half(S.tick)   # the cue of a flurry's half, said with the shrug's on the same tick
++			if send == "shrug" or send == "shot" or send == "shrug_half":
+ 				var ce := SimState.FxEvent.new()
+ 				ce.type = "cue"
+ 				ce.tick = S.tick
+@@ -10150,6 +10282,7 @@ func _run() -> void:
+ 	_test_horde_arrive()
+ 	_test_target_body()
+ 	_test_pack_reel()
++	_test_flurry_half()
+ 	_test_grunt_shrug()
+ 	_test_lead_in()
+ 	_test_follow_through()
+diff --git a/data/anim/horde.json b/data/anim/horde.json
+index d49deb6..c21c204 100644
+--- a/data/anim/horde.json
++++ b/data/anim/horde.json
+@@ -9,8 +9,8 @@
+   "swing_out_ticks": 10,
+   "wind_out_ticks": 4,
+   "_wind_out_ticks": "a wind-up spoiled before it came due (a blow landed on the body, the player went down) eases away over this many ticks",
+-  "reel": {"pose": "hz.hold.reel_back", "again": "hz.hold.reel_fold", "weight": 1.0, "calm": 0.85, "in_ticks": 1, "out_ticks": 4},
+-  "_reel": "a pack body struck and still up reels for the sim's hold and reel ticks. Every blow that does not fell begins a reel of its own: pose (thrown back), then again (doubled over), in turn, so three lights read one, two, down. It snaps on the blow's tick (in_ticks) and eases out over out_ticks. calm: its share under Reduce motion (more than the seat flinch's 0.6: it is how the player reads the blows landing)",
++  "reel": {"pose": "hz.hold.reel_back", "again": "hz.hold.reel_fold", "weight": 1.0, "calm": 0.85, "in_ticks": 1, "out_ticks": 4, "half": {"weight": 0.3, "ticks": 5, "hit": 0.5}},
++  "_reel": "a pack body struck and still up reels for the sim's hold and reel ticks. Every blow that does not fell begins a reel of its own: pose (thrown back), then again (doubled over), in turn, so three lights read one, two, down. It snaps on the blow's tick (in_ticks) and eases out over out_ticks. half: a flurry's light that counts half (cue horde_blow, text half; GB-020): in place of a reel, a nudge of the first pose at weight over ticks ticks, none while a whole reel is up, and the generic hit reaction at hit of its size; the two reels' turns skip it. calm: its share under Reduce motion (more than the seat flinch's 0.6: it is how the player reads the blows landing)",
+   "shrug": {"ticks": 14, "in_ticks": 2, "out_ticks": 6, "spine": 0.5, "chest": 0.45, "neck": 0.2, "head": 0.4, "press": 8.0, "sink": 7.0, "knees": 0.55, "kinds": {"fodder": 1.0, "bruiser": 1.0, "speedster": 0.65}},
+   "_shrug": "a winding bruiser or speedster soaks up a light or a bolt (Game Design, rulings-2026-12-11 section 2; cue horde_shrug): over ticks, the chest curls into the blow, the chin tucks, the knees give and the hips press toward it (radians and units, added to the wind-up so the cocked arm stays), up in in_ticks and gone over the last out_ticks. kinds: its share by the body's kind (the speedster is already crouched). No flinch plays for that blow, and nothing glows",
+   "flinch": {"pose": "react.stagger", "weight": 0.7, "in_ticks": 2, "out_ticks": 3},
+diff --git a/docs/animation/horde-poses.md b/docs/animation/horde-poses.md
+index f699210..b7c6fb2 100644
+--- a/docs/animation/horde-poses.md
++++ b/docs/animation/horde-poses.md
+@@ -11,6 +11,7 @@ For the EP's brief on Simulation's horde first size (`docs/sim/pending/horde-fir
+ | **The reel** | struck and still up (5) | Two reels in turn, thrown back then doubled over, one for every blow that does not fell ([pack-reel.md](pack-reel.md)) |
+ | **The fallen** | knocked out: sent 1 bh or launched (6) | Knocked off its feet and over onto its back, then `down.ko` (flat, limp) at 20 ticks, for as long as the sim keeps the body in the phase ([pack-reel.md](pack-reel.md)). Never a death |
+ | **The downed seat** | a seat is down (7) | `down.ko` over 10 ticks, held until the sim brings it back, then `gc.getup_quick` (cue `horde_up`) |
++| **The half** | a flurry's light on a grunt counts half (`horde_blow`, text `half`) | A small nudge in place of the reel ([flurry-half.md](flurry-half.md)) |
+ | **The shrug** | a light or a bolt on a winding bruiser or speedster (cue `horde_shrug`) | The body gives under the blow and carries on winding up, with no flinch ([grunt-shrug.md](grunt-shrug.md)) |
+ | **The flinch** | a pack blow lands on a seat (`hd.taken` rises) | `react.stagger` for the blow's own `flinchTicks` (6 fodder, 10 bruiser, 8 speedster; `data/fight/horde.json`), picture only |
+ | **The worn read** | `hd.worn` of a seat: 0 more than half left, 1 half, 2 a quarter, 3 the last legs (`horde_worn`, `horde_last`) | `wound.sag` at weight 0, 0.25, 0.5, 0.7, eased over 24 ticks. Stances, never a bar |
+diff --git a/docs/animation/flurry-half.md b/docs/animation/flurry-half.md
+new file mode 100644
+index 0000000..f22d753
+--- /dev/null
++++ b/docs/animation/flurry-half.md
+@@ -0,0 +1,28 @@
++# A flurry's half: the grunt hardly moves (Animation, 2026-12-11)
++
++Game Design's rulings of 2026-12-11 section 7: a light (or a bolt) that lands on a bruiser or a speedster within 12 ticks of the same seat's last light on it counts half. Encounter's cue is `horde_blow` with text `half` (actor the seat, source the body's key), on the blow's own tick. The player has to read that the flurry did less, with no glow or marker.
++
++## What it shows
++
++- **A nudge in place of a reel:** a few units of the first reel's throw-back, at 0.3 weight for 5 ticks, then back to guard. A whole light throws the head 20 or so units; a half moves it a few.
++- **The two reels' turns skip it:** whole, half, whole is thrown back, then doubled over. A half is not counted.
++- **While a whole reel is still up,** a half shows nothing of its own: the body is already displaced.
++- **The hit's generic reaction** takes half its size (`reel.half.hit`).
++- **With the shrug:** a half on a winding grunt shrugs exactly as a whole light does. The sim says `horde_shrug` too, and the half adds nothing to it.
++- Under Reduce motion the nudge takes the reel's 0.85. No glow, outline or marker.
++- Data: `data/anim/horde.json` `reel.half` (`weight`, `ticks`, `hit`); schema grant in the same park. Render only; with the cue absent nothing changes.
++
++## Checks (`anim_check`, "flurry half")
++
++The cue is handed to the animator on the blow's landing tick, as the sim will send it.
++
++- A half moves the head at most 0.4 of what a whole light does, and at least 1.5 units; also under Reduce motion.
++- Whole, half, whole: two reels, one nudge, the third light the second pose; whole, whole, half, whole: the last throws back again.
++- A half inside a live whole reel shows no nudge.
++- A half on a winding bruiser or speedster looks as the shrug alone.
++- The cue's key finds the body it is said of.
++
++## Not covered
++
++- The generic hit reaction of a half on a body that is not reeling is only halved, not removed.
++- Audio and VFX have their own halves of the picture.

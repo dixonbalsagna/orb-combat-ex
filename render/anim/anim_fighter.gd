@@ -5338,6 +5338,8 @@ var _hd_rl0: float = -1.0          # when the reel being drawn began (the tick o
 var _hd_rt: int = -1               # that reel's end tick in the sim (f.hd.t): a blow on a body already reeling moves it, and starts the next reel
 var _hd_blows: int = 0             # reels this body has begun: they alternate the two reel poses
 var _sh_t0: float = -1.0           # a grunt's shrug of a light: when the blow landed (-1 none)
+var _hf_tick: int = -100           # the sim tick of the last flurry half said of this body (cue horde_blow "half")
+var _nd_t0: float = -1.0           # a half's small nudge: when it began (-1 none)
 var _hd_arr_end: float = -1.0      # when the entrance's rush ends (the arrival window)
 var _hd_taken: int = 0             # a seat's blows taken, when last seen
 var _hd_fl_t0: float = -1.0        # a seat's flinch from a pack blow: when it began, how long (ticks)
@@ -5420,15 +5422,32 @@ func _horde_layer(S: SimState, f, T: float) -> void:
 		var rl: Dictionary = H.reel
 		if int(h.t) != _hd_rt:
 			_hd_rt = int(h.t)
-			_hd_rl0 = T
-			_hd_end = T + float(maxi(1, int(h.t) - S.tick)) * DT
-			_hd_blows += 1
-			debug["horde_reels"] = int(debug.get("horde_reels", 0)) + 1
+			if rl.has("half") and S.tick - _hf_tick <= 1:
+				# a flurry's half: a small nudge, and only where the body is not already reeling from a whole blow; it does not count in the turns of the two reels
+				if T >= _hd_end:
+					_nd_t0 = T
+					debug["horde_halves"] = int(debug.get("horde_halves", 0)) + 1
+			else:
+				_hd_rl0 = T
+				_hd_end = T + float(maxi(1, int(h.t) - S.tick)) * DT
+				_hd_blows += 1
+				debug["horde_reels"] = int(debug.get("horde_reels", 0)) + 1
 		var rn: float = _hd_end - _hd_rl0
 		var rid: String = String(rl.pose) if _hd_blows % 2 == 1 else String(rl.get("again", rl.pose))
 		_horde_window(rid, T - _hd_rl0 + float(rl.in_ticks) * DT, float(rl.in_ticks) * DT, rn - float(rl.out_ticks) * DT, rn, float(rl.weight) * (float(rl.get("calm", calm)) if RenderAnim.reduced_motion else 1.0))
 	else:
 		_hd_rt = -1
+	if _nd_t0 >= 0.0:
+		var hf: Dictionary = H.reel.get("half", {})
+		var hn: float = float(hf.get("ticks", 0)) * DT
+		var ht: float = T - _nd_t0
+		if hf.is_empty() or ht >= hn or h.phase >= 6 or h.kind == 0:
+			_nd_t0 = -1.0
+		else:
+			var rise: float = float(H.reel.in_ticks) * DT
+			var hk: float = smoothstep(0.0, rise, ht + rise) * (1.0 - smoothstep(0.4 * hn, hn, ht))
+			_mix_pose(AnimData.pose(String(H.reel.pose)), float(hf.weight) * hk * (float(H.reel.get("calm", calm)) if RenderAnim.reduced_motion else 1.0))
+			_hd_snap = true
 	# the fallen (a pack body knocked out: sent or launched, never killed) and the downed seat: limp, and it stays while the sim keeps the phase
 	if h.phase == 6 or h.phase == 7:
 		var fk: Dictionary = H.fallen if h.phase == 6 else H.down
@@ -5473,6 +5492,11 @@ func _horde_enter(S: SimState, f, h, H: Dictionary, T: float) -> void:
 		var up: String = String(H.down.get("up", ""))
 		if AnimData.entries.has(up):
 			_hd_seq = {"id": up, "t0": T, "dur": float(AnimData.entries[up].dur) * DT, "wt": 1.0}   # a downed partner gets up at the wave's end (horde_up)
+
+
+## The sim says a flurry's half landed on this pack body (cue horde_blow "half"): the blow counted half toward its toughness.
+func on_half(tick: int) -> void:
+	_hf_tick = tick
 
 
 ## The sim says this pack body shrugged a blow (cue horde_shrug).

@@ -471,6 +471,11 @@ static func consume(S: SimState, events: Array) -> void:
 		for e in events:
 			if e.type == "cue" and String(e.kind) == "horde_shrug":
 				shrugged[Vector2i(int(e.actor), int(e.tick))] = true
+			elif e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
+				for hk in range(S.fighters.size()):   # (the cue's actor is the seat; its source is the body's key, which belongs to the slot)
+					if hk >= 2 and String(S.fighters[hk].keys) == String(e.source):
+						fighter(S, S.fighters[hk]).on_half(int(e.tick))
+						break
 	for e in events:
 		match e.type:
 			"tick":
@@ -692,7 +697,8 @@ static func consume(S: SimState, events: Array) -> void:
 						hang = clampf(fighter(S, S.fighters[a])._pin_until - S.T, 0.0, 0.2)
 					if shrugged.has(Vector2i(v, int(e.tick))):
 						continue
-					vfa.on_hit(S.T, String(e.region), front, float(e.amount) / 70.0, String(e.kind), dm, float(e.amount) / 60.0, S.tick, hang, int(_ev(e, "duel", 0)), int(roundf(float(_ev(e, "stop", -1.0)))))
+					var hit_k: float = float(AnimData.horde.get("reel", {}).get("half", {}).get("hit", 1.0)) if horde_poses and S.hordeOn and vfa._hf_tick == int(e.tick) else 1.0   # a flurry's half is a lighter hit
+					vfa.on_hit(S.T, String(e.region), front, float(e.amount) / 70.0 * hit_k, String(e.kind), dm, float(e.amount) / 60.0 * hit_k, S.tick, hang, int(_ev(e, "duel", 0)), int(roundf(float(_ev(e, "stop", -1.0)))))
 					if String(e.kind) == "guard" and a >= 0 and a < S.fighters.size():
 						fighter(S, S.fighters[a]).on_blocked(S.T)
 	consume_usec += Time.get_ticks_usec() - c0
