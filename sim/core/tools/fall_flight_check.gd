@@ -55,6 +55,7 @@ func ok(c: bool, what: String) -> void:
 func _init() -> void:
 	neg = OS.get_cmdline_user_args().has("--negative-control")
 	full = OS.get_cmdline_user_args().has("--full")
+	DirHorde.noCarryForTests = true   # Encounter's wiring (GB-019: DirHorde._fell carries a sent body) off: this check drives SimHorde.carry itself
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--probe="):
 			var v: PackedStringArray = a.substr(8).split(",")
@@ -513,6 +514,7 @@ func _row4() -> void:
 	var freedOk: bool = false
 	var most: int = 0
 	var reused: int = -1
+	var was: Array = [true, true]   # seat 0's two flight slots, both flying after the three falls
 	for i in range(3000):
 		SimCore.step(S, null)
 		S.out.fx.clear()
@@ -520,11 +522,11 @@ func _row4() -> void:
 		var busy: int = 0
 		for j in range(pe, pe + SimHorde.perSeat):
 			var f = S.fighters[j]
-			if f.out and f.hd.t > 0:
-				f.hd.t = 0   # Encounter's wiring, stood in for: a landed flight slot refills nothing
+			if f.out and bool(was[j - pe]):
 				if freed < 0:
 					freed = j
-					freedOk = f.hd.phase == 0 and f.y >= SimHorde.parkBh * SimHorde.BH_UNITS and f.rush == null
+					freedOk = f.hd.phase == 0 and f.hd.t == 0 and f.y >= SimHorde.parkBh * SimHorde.BH_UNITS and f.rush == null   # landed: parked by Encounter's wiring (DirHorde._away), with nothing to refill
+			was[j - pe] = not f.out
 			if not f.out:
 				busy += 1
 		most = maxi(most, busy)
@@ -538,7 +540,7 @@ func _row4() -> void:
 		if reused >= 0:
 			break
 	ok(most <= SimHorde.perSeat, "seat 0 never has more than %d bodies in flight slots (%d at most)" % [SimHorde.perSeat, most])
-	ok(freed >= 0 and freedOk, "a flier lands and its flight slot is away again, parked (slot %d)" % freed)
+	ok(freed >= 0 and freedOk, "a flier lands and its flight slot is away again, parked, with nothing to refill (slot %d)" % freed)
 	ok(reused == freed or (reused >= pe and reused < pe + SimHorde.perSeat), "the next heavy fall is carried into a free slot of seat 0 (%d)" % reused)
 
 
