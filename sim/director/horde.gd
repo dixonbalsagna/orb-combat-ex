@@ -178,7 +178,7 @@ static func _seats(S: SimState) -> void:
 			h.at = 0
 			h.buf = 0
 			h.t = 0
-			for k in range(SimHorde.seats, S.fighters.size()):
+			for k in range(SimHorde.seats, SimHorde.placeEnd()):
 				var f = S.fighters[k]
 				if not f.out and S.horde.mark[k] == s and f.hd.phase == 3:
 					_spoil(S, f)
@@ -199,7 +199,7 @@ static func _run(S: SimState) -> void:
 		if R.rest == 0:
 			_wave(S)
 		return
-	for k in range(SimHorde.seats, S.fighters.size()):
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
 		var f = S.fighters[k]
 		if f.out and f.hd.t > 0 and S.tick >= f.hd.t and _left(R) > 0:
 			_refill(S, k)
@@ -265,7 +265,7 @@ static func _markFor(S: SimState) -> int:
 		if P.out or P.hd.phase == 7:
 			continue
 		var n: int = 0
-		for k in range(SimHorde.seats, S.fighters.size()):
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):
 			if not S.fighters[k].out and S.horde.mark[k] == s:
 				n += 1
 		if n < bn or (n == bn and P.hd.due < bd):
@@ -280,6 +280,7 @@ static func fell(S: SimState, k: int, w: int = 1) -> void:
 	_fell(S, null, S.fighters[k], w)
 
 
+static var noCarryForTests: bool = false   # tests only: a sent body stays in its place (Simulation's fall_flight_check drives SimHorde.carry itself)
 ## A pack body's toughness is spent: counted once. A light drops it where it stands (away at once); a medium sends it 1 bh; a heavy launches it
 ## for real, through buildings, by the launch that exists (_send). A sent body goes away when it lands, and is never picked or counted again.
 static func _fell(S: SimState, A, M, w: int) -> void:
@@ -315,6 +316,8 @@ static func _fell(S: SimState, A, M, w: int) -> void:
 		M.rush = null
 		_send(S, A, M)
 		SimFx.cue(S, M, "horde_fall", "launched", SimHorde.KINDS[M.hd.kind])
+	if w >= 2 and A != null and not noCarryForTests and SimHorde.carry(S, k, S.fighters.find(A)) >= 0:
+		S.fighters[k].hd.t = S.tick + int(_c().respawn.ticks)   # GB-019: the sent body flies on in its seat's flight slot (horde.json flight); its place refills now
 	if R.up <= 0:
 		_cleared(S)
 
@@ -355,7 +358,7 @@ static func _away(S: SimState, k: int, how: String) -> void:
 	SimFx.cue(S, f, "horde_fall", how, SimHorde.KINDS[f.hd.kind])
 	f.out = true
 	f.hd.phase = 0
-	f.hd.t = S.tick + int(_c().respawn.ticks)
+	f.hd.t = 0 if SimHorde.isFlight(k) else S.tick + int(_c().respawn.ticks)   # a flight slot that has landed is free again: no refill (GB-019)
 	SimHorde.park(f)
 	SimHorde.unaim(S, f)   # parked 30,000 up: a rush still homing on it would fly its mover there (Camera's find, 2026-12-06)
 
@@ -631,7 +634,7 @@ static func _pick(S: SimState, A) -> int:
 	var best: int = -1
 	var bd: float = INF
 	var r: float = lungeReach(S)
-	for k in range(SimHorde.seats, S.fighters.size()):
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
 		var M = S.fighters[k]
 		if M.out or M.hd.phase == 6:
 			continue   # an away place, or a body already sent flying
@@ -926,7 +929,7 @@ static func _pointPick(S: SimState, A, reach: float, sx: float, sy: float, right
 ## the line by more than tieBh (Game Design, 2026-12-09). Returns [the best line distance, the body]; [INF, -1] when the cone is empty.
 static func _pointed(S: SimState, A, reach: float, sx: float, sy: float) -> Array:
 	var bd: float = INF
-	for k in range(SimHorde.seats, S.fighters.size()):
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
 		var M = S.fighters[k]
 		if not _gone(M) and DirBands.dist(A, M) <= reach and _inCone(A, M, sx, sy):
 			bd = minf(bd, _lineD(A, M, sx, sy))
@@ -935,7 +938,7 @@ static func _pointed(S: SimState, A, reach: float, sx: float, sy: float) -> Arra
 	var band: float = bd + float(_tc().tieBh) * DirBands.BH
 	var best: int = -1
 	var bdist: float = INF
-	for k in range(SimHorde.seats, S.fighters.size()):
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
 		var M = S.fighters[k]
 		var d: float = DirBands.dist(A, M)
 		if _gone(M) or d > reach or not _inCone(A, M, sx, sy) or _lineD(A, M, sx, sy) > band:
@@ -971,7 +974,7 @@ static func _near(S: SimState, A, r: float, any: bool, skip: int) -> int:
 	var best: int = -1
 	var bd: float = INF
 	var bf: bool = false
-	for k in range(SimHorde.seats, S.fighters.size()):
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
 		var M = S.fighters[k]
 		if k == skip or _gone(M):
 			continue
@@ -1200,7 +1203,7 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 		var b: int = S.fighters.find(B)
 		var n: int = -1
 		var bd: float = float(_tc().stringStepBh) * DirBands.BH
-		for k in range(SimHorde.seats, S.fighters.size()):
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):
 			var M = S.fighters[k]
 			if k != b and not _gone(M) and DirBands.dist(A, M) <= bd:
 				bd = DirBands.dist(A, M)
@@ -1299,7 +1302,7 @@ static func _nearestSeat(S: SimState, f, keep: int) -> int:
 static func _nearestPack(S: SimState, f) -> int:
 	var best: int = SimHorde.seats
 	var bd: float = INF
-	for k in range(SimHorde.seats, S.fighters.size()):
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
 		var M = S.fighters[k]
 		if M.out or M.hd.phase == 6:
 			continue
@@ -1422,7 +1425,7 @@ static func _down(S: SimState, P) -> void:
 	h.t = 0
 	P.rush = null
 	var p: int = S.fighters.find(P)
-	for k in range(SimHorde.seats, S.fighters.size()):
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
 		var f = S.fighters[k]
 		if not f.out and S.horde.mark[k] == p and f.hd.phase == 3:
 			_spoil(S, f)

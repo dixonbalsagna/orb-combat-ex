@@ -1,0 +1,123 @@
+
+## T20: GB-019, the refill at the fall (Game Design's rulings 2026-12-11 section 2; Simulation's flight slots, sim/core/horde.gd carry and
+## docs/sim/fall-flight-api.md; horde.json flight, off on main, the setup's "hordeFlight" here). A medium or heavy fall carries the body into its
+## seat's flight slot and its place refills respawn.ticks later while it flies on; the flier lands and its slot parks with nothing to refill; with
+## both of a seat's slots busy the next keeps its place, as today; a light fall carries nothing; a flier counts toward no seat's pack; off,
+## nothing of it. Seeded: with heavies, more places are in the fight with it on.
+func _t20() -> void:
+	print("-- T20: the refill at the fall (GB-019)")
+	var FL: Dictionary = {"hordeFlight": true}
+	var pe: int = SimHorde.placeEnd()
+	var rt: int = int(SimHorde.data().respawn.ticks)
+	# a heavy fall, on: carried into seat 0's first flight slot, said; the place refills respawn.ticks later while the flier flies; it lands and parks
+	var S := _stage([[1.5, 0.0, 1]], 1.0, false, FL)
+	S.horde.mix = PackedInt32Array([6, 0, 0])
+	var k: int = SimHorde.seats
+	var M = S.fighters[k]
+	var t0: int = S.tick
+	DirHorde._fell(S, S.fighters[0], M, 3)
+	var carried: bool = S.fighters[pe] == M and M.hd.phase == 6 and not M.out
+	var said: bool = false
+	for e in S.out.fx:
+		if e.type == "cue" and String(e.kind) == "horde_carry" and int(e.actor) == pe and String(e.text) == str(k):
+			said = true
+	var placeT: int = S.fighters[k].hd.t
+	var back: int = -1
+	var landed: int = -1
+	var slotT: int = -99
+	var stayOut: bool = true
+	for t in range(900):
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		if back < 0 and not S.fighters[k].out:
+			back = S.tick - t0
+		if landed < 0 and S.fighters[pe].out:
+			landed = S.tick - t0
+			slotT = S.fighters[pe].hd.t
+		elif landed >= 0 and not S.fighters[pe].out:
+			stayOut = false
+		if landed >= 0 and S.tick - t0 > landed + 30:
+			break
+	SimCore.dispose(S)
+	ok(carried and said and placeT == t0 + rt and S != null, "T20 heavy: the felled body is in seat 0's flight slot %d, still sent and flying (%s), horde_carry said (%s); its place refills at the fall plus %d (%d)" % [pe, str(carried), str(said), rt, placeT - t0])
+	ok(back >= 0 and back <= rt + 1 and landed > back, "T20 heavy: the place is back in the fight %d ticks after the fall while the flier still flies (it lands at %d)" % [back, landed])
+	ok(landed > 0 and slotT == 0 and stayOut, "T20 heavy: the flier lands and its slot parks with nothing to refill (hd.t %d; stayed out %s)" % [slotT, str(stayOut)])
+	# a medium carries too; a light carries nothing
+	var mw: Array = []
+	for w in [2, 1]:
+		var S2 := _stage([[1.5, 0.0, 1]], 1.0, false, FL)
+		S2.horde.mix = PackedInt32Array([6, 0, 0])
+		var M2 = S2.fighters[SimHorde.seats]
+		DirHorde._fell(S2, S2.fighters[0], M2, w)
+		mw.append([S2.fighters[pe] == M2, S2.fighters[pe].out, M2.out])
+		SimCore.dispose(S2)
+	ok(mw[0][0] and not mw[0][1] and mw[1][1] and not mw[1][0] and mw[1][2], "T20 medium and light: a medium's 1 bh send is carried (%s); a light's drop carries nothing, the slot stays free, the body away at once (%s, %s)" % [str(mw[0][0]), str(mw[1][1]), str(mw[1][2])])
+	# three heavies from seat 0 at once: two flight slots, the third keeps its place; seat 1's slots stay free
+	var S3 := _stage([[1.5, 0.0, 1], [-1.5, 0.0, 1], [2.5, 0.0, 1]], 1.0, false, FL)
+	S3.horde.mix = PackedInt32Array([6, 0, 0])
+	var bodies: Array = [S3.fighters[SimHorde.seats], S3.fighters[SimHorde.seats + 1], S3.fighters[SimHorde.seats + 2]]
+	for B in bodies:
+		DirHorde._fell(S3, S3.fighters[0], B, 3)
+	var at: Array = bodies.map(func(B): return S3.fighters.find(B))
+	var third = bodies[2]
+	var thirdIn: bool = S3.fighters[SimHorde.seats + 2] == third and third.hd.phase == 6 and not third.out
+	var seat1Free: bool = S3.fighters[pe + 2].out and S3.fighters[pe + 3].out
+	SimCore.dispose(S3)
+	ok(at == [pe, pe + 1, SimHorde.seats + 2] and thirdIn and seat1Free, "T20 two a seat: three heavies at once take seat 0's two flight slots and the third flies on in its place (%s); seat 1's slots stay free (%s)" % [str(at), str(seat1Free)])
+	# a flier counts toward no seat's pack: two players, one body marking seat 0 felled and carried, no other body: the next arrival goes to seat 0
+	# (the smaller due breaks the tie of none against none); the control, flight off, leaves the sent body in its place, counted for seat 0
+	var mk: Array = []
+	for fl in [true, false]:
+		var S4 := _stage([[1.5, 0.0, 1]], 1.0, true, FL if fl else {})
+		S4.fighters[1].out = false
+		S4.fighters[0].hd.due = 0
+		S4.fighters[1].hd.due = 100
+		var M4 = S4.fighters[SimHorde.seats]
+		S4.horde.mark[SimHorde.seats] = 0
+		DirHorde._fell(S4, S4.fighters[0], M4, 3)
+		mk.append(DirHorde._markFor(S4))
+		SimCore.dispose(S4)
+	ok(mk == [0, 1], "T20 counting: a flier counts toward no seat's pack (the next arrival's seat %d with it on; %d with it off, the sent body still in its place)" % [mk[0], mk[1]])
+	# off: no flight slot, the sent body keeps its place
+	var S5 := _stage([[1.5, 0.0, 1]], 1.0)
+	var M5 = S5.fighters[SimHorde.seats]
+	DirHorde._fell(S5, S5.fighters[0], M5, 3)
+	var offOk: bool = S5.fighters.size() == pe and S5.fighters[SimHorde.seats] == M5 and M5.hd.phase == 6 and not M5.out
+	SimCore.dispose(S5)
+	ok(offOk, "T20 off: a horde match has its five slots and a heavy's felled body flies on in its place, as before")
+	# seeded: an X X B pad from wave 3, on against off: places in the fight (arrived, not sent) per tick, and the fliers a seat
+	var res: Array = []
+	for fl in [true, false]:
+		var su: Dictionary = PLAYS.duplicate(true)
+		su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+		if fl:
+			su.merge(FL, true)
+		var S6 := SimCore.createSim()
+		SimCore.newMatch(S6, 41, {"p1": false, "p2": true}, su)
+		S6.horde.wave = 2
+		var inFight: int = 0
+		var ticks: int = 0
+		var most: int = 0
+		var carries: int = 0
+		for t in range(3600):
+			S6.fighters[0].hp = S6.fighters[0].maxhp
+			SimCore.step(S6, [_qmasher(S6, 0, t, 12, 1, "XXB"), null, null, null, null])
+			for e in S6.out.fx:
+				if e.type == "cue" and String(e.kind) == "horde_carry":
+					carries += 1
+			S6.out.fx.clear()
+			S6.out.feed.clear()
+			if S6.horde.rest > 0 or S6.horde.over != 0:
+				continue
+			ticks += 1
+			var fly: int = 0
+			for j in range(SimHorde.seats, S6.fighters.size()):
+				var f = S6.fighters[j]
+				if j < pe and not f.out and f.hd.phase >= 2 and f.hd.phase <= 5:
+					inFight += 1
+				elif j >= pe and not f.out:
+					fly += 1
+			most = maxi(most, fly)
+		res.append([float(inFight) / maxf(1.0, float(ticks)), most, carries])
+		SimCore.dispose(S6)
+	ok(res[0][0] > res[1][0] and res[0][1] <= 2 and res[0][2] > 0 and res[1][2] == 0,
+			"T20 seeded: with heavies, places in the fight %.2f a tick on against %.2f off; %d carried, at most %d flying at once (seat 0's two)" % [res[0][0], res[1][0], res[0][2], res[0][1]])

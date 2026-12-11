@@ -1,0 +1,65 @@
+GB-019: the gates. Tree (scratch) gf0 = main 841f5be26 + roof-send-horde (three patches) + Tools' horde-roof-required + gb019-flight.patch + grant-simulation-fall-flight-check.patch. Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+== validate, lint, ratchet, parity, the golden regenerated against main's
+08:59:14 validate: 354 files checked, 0 errors, 2 warnings exit 0 
+08:59:14 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+08:59:14 ratchet exit 0: two-fighter ratchet ok: 334 against a baseline of 365 (31 below it: run --write to take it back)
+09:16:43 parity exit 0: golden check passed
+09:21:31 golden exit 0: regenerated against main's: BYTE-EQUAL
+09:21:31 lane done
+
+== horde
+09:09:12 horde_check exit 0 in 599 s: 
+09:15:28 horde_gates exit 0 in 376 s: HORDE GATES: 0 check(s) failed
+09:15:49 horde_jump exit 0 in 21 s: HORDE JUMP: 0 check(s) failed
+09:16:09 horde_jump_neg exit 0 in 20 s: HORDE JUMP: 0 check(s) failed
+09:16:47 horde_build_check exit 0 in 38 s: HORDE BUILD: 0 check(s) failed
+09:17:19 horde_body_check exit 0 in 32 s: HORDE BODY: 0 check(s) failed
+09:17:19 lane done
+
+== Simulation's fall_flight_check: unpatched against this park (zz_ffc_nogrant.gd = main's file), then with the grant (first cut of the grant: row 4's landing failed; the grant's row 4 change fixes it), its negative control; and the rest
+09:08:54 fall_flight_check exit 1 in 581 s: FALL FLIGHT: 1 check(s) failed
+09:11:16 fall_flight_neg exit 0 in 142 s: FALL FLIGHT: 0 check(s) failed
+09:15:57 fall_flight_nogrant exit 1 in 281 s: FALL FLIGHT: 8 check(s) failed
+09:18:09 horde_lone_check exit 0 in 132 s: HORDE LONE: 0 check(s) failed
+09:20:56 horde_sound_check exit 0 in 167 s: HORDE SOUND: 0 check(s) failed
+09:21:14 horde_refusals_test exit 0 in 18 s: 
+09:22:31 target_tap_test exit 0 in 77 s: 
+09:22:31 lane done
+-- the check unpatched against this park: its failing rows
+FAIL  seed 31: 75 ticks, 1 heavy falls in place, the same hash and events every tick (first hash, at dirS.craterT, fighters[2].x, horde.mark, fallOn difference at tick 75)
+FAIL  main: 0 of 3 heavies carried at the fall fly, dig and land as in their place, every tick (plans {  }; 0 craters); the whole match byte for byte to the landing in 0
+FAIL  main: the carried flights dug craters (0), the same as in place
+FAIL  main: a medium's 1 bh send carried at the fall moves and lands as in its place
+FAIL  trial: 0 of 1 heavies carried at the fall fly, dig and land as in their place, every tick (plans {  }; 0 craters); the whole match byte for byte to the landing in 0
+FAIL  roof: 0 of 1 heavies carried at the fall fly, dig and land as in their place, every tick (plans {  }; 0 craters); the whole match byte for byte to the landing in 0
+FAIL  three heavies from seat 0 at once: the first two take seat 0's flight slots, the third keeps its place ([-1, -1, -1])
+FAIL  a flier lands and its flight slot is away again, parked (slot -1)
+-- with the final grant
+09:31:42 fall_flight_check exit 0 in 503 s: FALL FLIGHT: 0 check(s) failed
+09:31:42 lane done
+09:25:37 fall_flight_neg exit 0 in 138 s: FALL FLIGHT: 0 check(s) failed
+09:25:37 lane done
+
+== horde_check: T20 and the total
+-- T20: the refill at the fall (GB-019)
+ok    T20 heavy: the felled body is in seat 0's flight slot 5, still sent and flying (true), horde_carry said (true); its place refills at the fall plus 2 (2)
+ok    T20 heavy: the place is back in the fight 2 ticks after the fall while the flier still flies (it lands at 125)
+ok    T20 heavy: the flier lands and its slot parks with nothing to refill (hd.t 0; stayed out true)
+ok    T20 medium and light: a medium's 1 bh send is carried (true); a light's drop carries nothing, the slot stays free, the body away at once (true, true)
+ok    T20 two a seat: three heavies at once take seat 0's two flight slots and the third flies on in its place ([5, 6, 4]); seat 1's slots stay free (true)
+ok    T20 counting: a flier counts toward no seat's pack (the next arrival's seat 0 with it on; 1 with it off, the sent body still in its place)
+ok    T20 off: a horde match has its five slots and a heavy's felled body flies on in its place, as before
+ok    T20 seeded: with heavies, places in the fight 1.31 a tick on against 1.07 off; 21 carried, at most 2 flying at once (seat 0's two)
+HORDE: 258 check(s), 0 failed
+
+== on main 56cf49b98 (the roof park landed; Simulation's same-tick row 6) + gb019-flight.patch + the grant: tree gf2
+09:54:06 fall_flight_check exit 0 in 513 s: FALL FLIGHT: 0 check(s) failed
+09:54:06 lane done
+09:47:47 fall_flight_neg exit 0 in 134 s: FALL FLIGHT: 0 check(s) failed
+09:56:39 horde_t20 exit 0 in 532 s: 
+09:56:39 lane done
+-- row 6: a flight slot freed by a landing takes a new fall on the same tick
+ok    one flight slot a seat: a heavy from seat 0 is carried into slot 5
+ok    the flier lands (tick 238) with a pack body in the fight to fell
+HORDE: 258 check(s), 0 failed

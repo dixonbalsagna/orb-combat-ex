@@ -1,0 +1,273 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index df8309a..0a6e8a5 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -178,7 +178,7 @@ static func _seats(S: SimState) -> void:
+ 			h.at = 0
+ 			h.buf = 0
+ 			h.t = 0
+-			for k in range(SimHorde.seats, S.fighters.size()):
++			for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 				var f = S.fighters[k]
+ 				if not f.out and S.horde.mark[k] == s and f.hd.phase == 3:
+ 					_spoil(S, f)
+@@ -199,7 +199,7 @@ static func _run(S: SimState) -> void:
+ 		if R.rest == 0:
+ 			_wave(S)
+ 		return
+-	for k in range(SimHorde.seats, S.fighters.size()):
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var f = S.fighters[k]
+ 		if f.out and f.hd.t > 0 and S.tick >= f.hd.t and _left(R) > 0:
+ 			_refill(S, k)
+@@ -265,7 +265,7 @@ static func _markFor(S: SimState) -> int:
+ 		if P.out or P.hd.phase == 7:
+ 			continue
+ 		var n: int = 0
+-		for k in range(SimHorde.seats, S.fighters.size()):
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 			if not S.fighters[k].out and S.horde.mark[k] == s:
+ 				n += 1
+ 		if n < bn or (n == bn and P.hd.due < bd):
+@@ -280,6 +280,7 @@ static func fell(S: SimState, k: int, w: int = 1) -> void:
+ 	_fell(S, null, S.fighters[k], w)
+ 
+ 
++static var noCarryForTests: bool = false   # tests only: a sent body stays in its place (Simulation's fall_flight_check drives SimHorde.carry itself)
+ ## A pack body's toughness is spent: counted once. A light drops it where it stands (away at once); a medium sends it 1 bh; a heavy launches it
+ ## for real, through buildings, by the launch that exists (_send). A sent body goes away when it lands, and is never picked or counted again.
+ static func _fell(S: SimState, A, M, w: int) -> void:
+@@ -315,6 +316,8 @@ static func _fell(S: SimState, A, M, w: int) -> void:
+ 		M.rush = null
+ 		_send(S, A, M)
+ 		SimFx.cue(S, M, "horde_fall", "launched", SimHorde.KINDS[M.hd.kind])
++	if w >= 2 and A != null and not noCarryForTests and SimHorde.carry(S, k, S.fighters.find(A)) >= 0:
++		S.fighters[k].hd.t = S.tick + int(_c().respawn.ticks)   # GB-019: the sent body flies on in its seat's flight slot (horde.json flight); its place refills now
+ 	if R.up <= 0:
+ 		_cleared(S)
+ 
+@@ -355,7 +358,7 @@ static func _away(S: SimState, k: int, how: String) -> void:
+ 	SimFx.cue(S, f, "horde_fall", how, SimHorde.KINDS[f.hd.kind])
+ 	f.out = true
+ 	f.hd.phase = 0
+-	f.hd.t = S.tick + int(_c().respawn.ticks)
++	f.hd.t = 0 if SimHorde.isFlight(k) else S.tick + int(_c().respawn.ticks)   # a flight slot that has landed is free again: no refill (GB-019)
+ 	SimHorde.park(f)
+ 	SimHorde.unaim(S, f)   # parked 30,000 up: a rush still homing on it would fly its mover there (Camera's find, 2026-12-06)
+ 
+@@ -631,7 +634,7 @@ static func _pick(S: SimState, A) -> int:
+ 	var best: int = -1
+ 	var bd: float = INF
+ 	var r: float = lungeReach(S)
+-	for k in range(SimHorde.seats, S.fighters.size()):
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var M = S.fighters[k]
+ 		if M.out or M.hd.phase == 6:
+ 			continue   # an away place, or a body already sent flying
+@@ -926,7 +929,7 @@ static func _pointPick(S: SimState, A, reach: float, sx: float, sy: float, right
+ ## the line by more than tieBh (Game Design, 2026-12-09). Returns [the best line distance, the body]; [INF, -1] when the cone is empty.
+ static func _pointed(S: SimState, A, reach: float, sx: float, sy: float) -> Array:
+ 	var bd: float = INF
+-	for k in range(SimHorde.seats, S.fighters.size()):
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var M = S.fighters[k]
+ 		if not _gone(M) and DirBands.dist(A, M) <= reach and _inCone(A, M, sx, sy):
+ 			bd = minf(bd, _lineD(A, M, sx, sy))
+@@ -935,7 +938,7 @@ static func _pointed(S: SimState, A, reach: float, sx: float, sy: float) -> Arra
+ 	var band: float = bd + float(_tc().tieBh) * DirBands.BH
+ 	var best: int = -1
+ 	var bdist: float = INF
+-	for k in range(SimHorde.seats, S.fighters.size()):
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var M = S.fighters[k]
+ 		var d: float = DirBands.dist(A, M)
+ 		if _gone(M) or d > reach or not _inCone(A, M, sx, sy) or _lineD(A, M, sx, sy) > band:
+@@ -971,7 +974,7 @@ static func _near(S: SimState, A, r: float, any: bool, skip: int) -> int:
+ 	var best: int = -1
+ 	var bd: float = INF
+ 	var bf: bool = false
+-	for k in range(SimHorde.seats, S.fighters.size()):
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var M = S.fighters[k]
+ 		if k == skip or _gone(M):
+ 			continue
+@@ -1200,7 +1203,7 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
+ 		var b: int = S.fighters.find(B)
+ 		var n: int = -1
+ 		var bd: float = float(_tc().stringStepBh) * DirBands.BH
+-		for k in range(SimHorde.seats, S.fighters.size()):
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 			var M = S.fighters[k]
+ 			if k != b and not _gone(M) and DirBands.dist(A, M) <= bd:
+ 				bd = DirBands.dist(A, M)
+@@ -1299,7 +1302,7 @@ static func _nearestSeat(S: SimState, f, keep: int) -> int:
+ static func _nearestPack(S: SimState, f) -> int:
+ 	var best: int = SimHorde.seats
+ 	var bd: float = INF
+-	for k in range(SimHorde.seats, S.fighters.size()):
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var M = S.fighters[k]
+ 		if M.out or M.hd.phase == 6:
+ 			continue
+@@ -1422,7 +1425,7 @@ static func _down(S: SimState, P) -> void:
+ 	h.t = 0
+ 	P.rush = null
+ 	var p: int = S.fighters.find(P)
+-	for k in range(SimHorde.seats, S.fighters.size()):
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var f = S.fighters[k]
+ 		if not f.out and S.horde.mark[k] == p and f.hd.phase == 3:
+ 			_spoil(S, f)
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index e3b3c2e..19de586 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -1047,9 +1047,10 @@ const BHU: float = 75.0   # a body height (DirBands.BH)
+ ## The staged scene: one player (seat 0) free and still, high over the ground, facing `face`; the pack bodies as [dx, dy, kind] in body heights
+ ## from it (kind 1 fodder, 2 bruiser), each still (reeling, no blow of its own); the other places away with none to come; every lane shut.
+ ## A staged fodder falls to one blow whatever pack.fodder.worth says (the rows here stage falls and kept presses after them).
+-func _stage(bodies: Array, face: float = 1.0, two: bool = false) -> SimState:
++func _stage(bodies: Array, face: float = 1.0, two: bool = false, extra: Dictionary = {}) -> SimState:
+ 	var su: Dictionary = PLAYS.duplicate(true)
+ 	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
++	su.merge(extra, true)
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, 21, {"p1": false, "p2": not two}, su)
+ 	for _t in range(40):
+@@ -3339,6 +3340,129 @@ func _shrugRun(seed: int, ticks: int) -> Array:
+ 	return [lights, spoiled, shrugs]
+ 
+ 
++## T20: GB-019, the refill at the fall (Game Design's rulings 2026-12-11 section 2; Simulation's flight slots, sim/core/horde.gd carry and
++## docs/sim/fall-flight-api.md; horde.json flight, off on main, the setup's "hordeFlight" here). A medium or heavy fall carries the body into its
++## seat's flight slot and its place refills respawn.ticks later while it flies on; the flier lands and its slot parks with nothing to refill; with
++## both of a seat's slots busy the next keeps its place, as today; a light fall carries nothing; a flier counts toward no seat's pack; off,
++## nothing of it. Seeded: with heavies, more places are in the fight with it on.
++func _t20() -> void:
++	print("-- T20: the refill at the fall (GB-019)")
++	var FL: Dictionary = {"hordeFlight": true}
++	var pe: int = SimHorde.placeEnd()
++	var rt: int = int(SimHorde.data().respawn.ticks)
++	# a heavy fall, on: carried into seat 0's first flight slot, said; the place refills respawn.ticks later while the flier flies; it lands and parks
++	var S := _stage([[1.5, 0.0, 1]], 1.0, false, FL)
++	S.horde.mix = PackedInt32Array([6, 0, 0])
++	var k: int = SimHorde.seats
++	var M = S.fighters[k]
++	var t0: int = S.tick
++	DirHorde._fell(S, S.fighters[0], M, 3)
++	var carried: bool = S.fighters[pe] == M and M.hd.phase == 6 and not M.out
++	var said: bool = false
++	for e in S.out.fx:
++		if e.type == "cue" and String(e.kind) == "horde_carry" and int(e.actor) == pe and String(e.text) == str(k):
++			said = true
++	var placeT: int = S.fighters[k].hd.t
++	var back: int = -1
++	var landed: int = -1
++	var slotT: int = -99
++	var stayOut: bool = true
++	for t in range(900):
++		SimCore.step(S, [SimIntent.new(), null, null, null, null])
++		if back < 0 and not S.fighters[k].out:
++			back = S.tick - t0
++		if landed < 0 and S.fighters[pe].out:
++			landed = S.tick - t0
++			slotT = S.fighters[pe].hd.t
++		elif landed >= 0 and not S.fighters[pe].out:
++			stayOut = false
++		if landed >= 0 and S.tick - t0 > landed + 30:
++			break
++	SimCore.dispose(S)
++	ok(carried and said and placeT == t0 + rt and S != null, "T20 heavy: the felled body is in seat 0's flight slot %d, still sent and flying (%s), horde_carry said (%s); its place refills at the fall plus %d (%d)" % [pe, str(carried), str(said), rt, placeT - t0])
++	ok(back >= 0 and back <= rt + 1 and landed > back, "T20 heavy: the place is back in the fight %d ticks after the fall while the flier still flies (it lands at %d)" % [back, landed])
++	ok(landed > 0 and slotT == 0 and stayOut, "T20 heavy: the flier lands and its slot parks with nothing to refill (hd.t %d; stayed out %s)" % [slotT, str(stayOut)])
++	# a medium carries too; a light carries nothing
++	var mw: Array = []
++	for w in [2, 1]:
++		var S2 := _stage([[1.5, 0.0, 1]], 1.0, false, FL)
++		S2.horde.mix = PackedInt32Array([6, 0, 0])
++		var M2 = S2.fighters[SimHorde.seats]
++		DirHorde._fell(S2, S2.fighters[0], M2, w)
++		mw.append([S2.fighters[pe] == M2, S2.fighters[pe].out, M2.out])
++		SimCore.dispose(S2)
++	ok(mw[0][0] and not mw[0][1] and mw[1][1] and not mw[1][0] and mw[1][2], "T20 medium and light: a medium's 1 bh send is carried (%s); a light's drop carries nothing, the slot stays free, the body away at once (%s, %s)" % [str(mw[0][0]), str(mw[1][1]), str(mw[1][2])])
++	# three heavies from seat 0 at once: two flight slots, the third keeps its place; seat 1's slots stay free
++	var S3 := _stage([[1.5, 0.0, 1], [-1.5, 0.0, 1], [2.5, 0.0, 1]], 1.0, false, FL)
++	S3.horde.mix = PackedInt32Array([6, 0, 0])
++	var bodies: Array = [S3.fighters[SimHorde.seats], S3.fighters[SimHorde.seats + 1], S3.fighters[SimHorde.seats + 2]]
++	for B in bodies:
++		DirHorde._fell(S3, S3.fighters[0], B, 3)
++	var at: Array = bodies.map(func(B): return S3.fighters.find(B))
++	var third = bodies[2]
++	var thirdIn: bool = S3.fighters[SimHorde.seats + 2] == third and third.hd.phase == 6 and not third.out
++	var seat1Free: bool = S3.fighters[pe + 2].out and S3.fighters[pe + 3].out
++	SimCore.dispose(S3)
++	ok(at == [pe, pe + 1, SimHorde.seats + 2] and thirdIn and seat1Free, "T20 two a seat: three heavies at once take seat 0's two flight slots and the third flies on in its place (%s); seat 1's slots stay free (%s)" % [str(at), str(seat1Free)])
++	# a flier counts toward no seat's pack: two players, one body marking seat 0 felled and carried, no other body: the next arrival goes to seat 0
++	# (the smaller due breaks the tie of none against none); the control, flight off, leaves the sent body in its place, counted for seat 0
++	var mk: Array = []
++	for fl in [true, false]:
++		var S4 := _stage([[1.5, 0.0, 1]], 1.0, true, FL if fl else {})
++		S4.fighters[1].out = false
++		S4.fighters[0].hd.due = 0
++		S4.fighters[1].hd.due = 100
++		var M4 = S4.fighters[SimHorde.seats]
++		S4.horde.mark[SimHorde.seats] = 0
++		DirHorde._fell(S4, S4.fighters[0], M4, 3)
++		mk.append(DirHorde._markFor(S4))
++		SimCore.dispose(S4)
++	ok(mk == [0, 1], "T20 counting: a flier counts toward no seat's pack (the next arrival's seat %d with it on; %d with it off, the sent body still in its place)" % [mk[0], mk[1]])
++	# off: no flight slot, the sent body keeps its place
++	var S5 := _stage([[1.5, 0.0, 1]], 1.0)
++	var M5 = S5.fighters[SimHorde.seats]
++	DirHorde._fell(S5, S5.fighters[0], M5, 3)
++	var offOk: bool = S5.fighters.size() == pe and S5.fighters[SimHorde.seats] == M5 and M5.hd.phase == 6 and not M5.out
++	SimCore.dispose(S5)
++	ok(offOk, "T20 off: a horde match has its five slots and a heavy's felled body flies on in its place, as before")
++	# seeded: an X X B pad from wave 3, on against off: places in the fight (arrived, not sent) per tick, and the fliers a seat
++	var res: Array = []
++	for fl in [true, false]:
++		var su: Dictionary = PLAYS.duplicate(true)
++		su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
++		if fl:
++			su.merge(FL, true)
++		var S6 := SimCore.createSim()
++		SimCore.newMatch(S6, 41, {"p1": false, "p2": true}, su)
++		S6.horde.wave = 2
++		var inFight: int = 0
++		var ticks: int = 0
++		var most: int = 0
++		var carries: int = 0
++		for t in range(3600):
++			S6.fighters[0].hp = S6.fighters[0].maxhp
++			SimCore.step(S6, [_qmasher(S6, 0, t, 12, 1, "XXB"), null, null, null, null])
++			for e in S6.out.fx:
++				if e.type == "cue" and String(e.kind) == "horde_carry":
++					carries += 1
++			S6.out.fx.clear()
++			S6.out.feed.clear()
++			if S6.horde.rest > 0 or S6.horde.over != 0:
++				continue
++			ticks += 1
++			var fly: int = 0
++			for j in range(SimHorde.seats, S6.fighters.size()):
++				var f = S6.fighters[j]
++				if j < pe and not f.out and f.hd.phase >= 2 and f.hd.phase <= 5:
++					inFight += 1
++				elif j >= pe and not f.out:
++					fly += 1
++			most = maxi(most, fly)
++		res.append([float(inFight) / maxf(1.0, float(ticks)), most, carries])
++		SimCore.dispose(S6)
++	ok(res[0][0] > res[1][0] and res[0][1] <= 2 and res[0][2] > 0 and res[1][2] == 0,
++			"T20 seeded: with heavies, places in the fight %.2f a tick on against %.2f off; %d carried, at most %d flying at once (seat 0's two)" % [res[0][0], res[1][0], res[0][2], res[0][1]])
++
+ ## The hold's integers: with it off, a press sizes the seat's block to the kept target's (T_N), so a kept-target match's hash is as it was; on,
+ ## to T_HN.
+ func _t16state() -> void:
+@@ -3375,5 +3499,6 @@ func _init() -> void:
+ 	_t17()
+ 	_t18()
+ 	_t19()
++	_t20()
+ 	print("HORDE: %d check(s), %d failed" % [checks, fails])
+ 	quit(1 if fails > 0 else 0)

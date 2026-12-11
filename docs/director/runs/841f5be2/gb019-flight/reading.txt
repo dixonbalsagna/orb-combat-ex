@@ -1,0 +1,21 @@
+GB-019: the read (not QA's re-read). QA's pileon_read.gd (a copy, read only, with --flight setting the setup's hordeFlight), on a scratch tree of main 841f5be26 + the roof park + this park, with Orb's build data (every row of tools/trial-switches.json, the dials and the horde on, applied as QA's run.sh does; the same 22-line switch list as the GB-020 read). Medium; 6 seeds alone, 4 with two; flight off against on.
+
+mixed alone flight off: 6 runs, cleared 6, downs 0; time median 8:00 (7:42 to 8:07); body lost median 33% (30 to 41); two in the fight 58% of a wave (worst wave 34%); none in reach 12%; twelve fodder 11.9 s; pack blows hit 953 guarded 667 dodged 193 blocked 13; wind-ups 2823
+mixed alone flight ON : 6 runs, cleared 6, downs 0; time median 7:47 (7:38 to 7:55); body lost median 45% (43 to 49); two in the fight 94% of a wave (worst wave 82%); none in reach 1%; twelve fodder 13.1 s; pack blows hit 1299 guarded 875 dodged 259 blocked 28; wind-ups 3266
+mixed two  flight off: 4 runs, cleared 4, downs 0; time median 8:03 (7:32 to 8:39); body lost median 11% (9 to 12); two in the fight 32% of a wave (worst wave 12%); none in reach 29%; twelve fodder 7.5 s; pack blows hit 372 guarded 281 dodged 83 blocked 6; wind-ups 1643
+mixed two  flight ON : 4 runs, cleared 4, downs 0; time median 6:27 (6:17 to 6:31); body lost median 28% (25 to 31); two in the fight 91% of a wave (worst wave 81%); none in reach 1%; twelve fodder 7.6 s; pack blows hit 1017 guarded 628 dodged 187 blocked 12; wind-ups 3051
+mash  alone flight off: 6 runs, cleared 6, downs 0; time median 5:17 (5:14 to 5:25); body lost median 42% (40 to 44); two in the fight 95% of a wave (worst wave 92%); none in reach 1%; twelve fodder 7.4 s; pack blows hit 1413 guarded 0 dodged 0 blocked 0; wind-ups 2025
+mash  alone flight ON : 6 runs, cleared 6, downs 0; time median 5:17 (5:14 to 5:25); body lost median 42% (40 to 44); two in the fight 95% of a wave (worst wave 92%); none in reach 1%; twelve fodder 7.4 s; pack blows hit 1413 guarded 0 dodged 0 blocked 0; wind-ups 2025
+
+qgf-mixed.txt: seed 1001 7:59 lost 32%; seed 1002 7:56 lost 30%; seed 1003 7:42 lost 41%; seed 1004 8:02 lost 32%; seed 1005 8:04 lost 34%; seed 1006 8:07 lost 40%
+qgf-mixed-fl.txt: seed 1001 7:48 lost 46%; seed 1002 7:48 lost 47%; seed 1003 7:38 lost 45%; seed 1004 7:55 lost 49%; seed 1005 7:39 lost 43%; seed 1006 7:47 lost 45%
+qgf-mixed-two.txt: seed 1001 8:25 lost 11/8%; seed 1002 7:41 lost 12/12%; seed 1003 8:39 lost 10/7%; seed 1004 7:32 lost 12/13%
+qgf-mixed-two-fl.txt: seed 1001 6:17 lost 26/25%; seed 1002 6:27 lost 30/29%; seed 1003 6:31 lost 32/29%; seed 1004 6:26 lost 25/27%
+
+== lanes
+09:35:40 qgf-mash exit 0 in 191 s, 6 runs, script errors 0
+09:36:18 qgf-mixed-two exit 0 in 229 s, 4 runs, script errors 0
+09:37:11 qgf-mixed exit 0 in 282 s, 6 runs, script errors 0
+09:39:21 qgf-mash-fl exit 0 in 221 s, 6 runs, script errors 0
+09:40:12 qgf-mixed-two-fl exit 0 in 234 s, 4 runs, script errors 0
+09:43:02 qgf-mixed-fl exit 0 in 351 s, 6 runs, script errors 0

@@ -1,0 +1,10 @@
+#!/bin/bash
+# ENCOUNTER SCRATCH (GB-020): gb_qa.sh <tree> <pad> <seeds> [--two]: QA's pileon_read (a copy, read only) at Medium, below normal, a fresh data folder. Output N/g/gf/qa/<tree>-<pad>[-two].txt
+N="N"
+R="R"
+TR="${1:?tree}"; PAD="${2:?pad}"; SEEDS="${3:?seeds}"; TWO="${4:-}"
+O="$N/g/gf/qa"; mkdir -p "$O"; FL="${5:-}"; tag="$TR-$PAD${TWO:+-two}${FL:+-fl}"
+export ORB_RUN_DATA="$N/orb-run-data/gfqa-$tag"; mkdir -p "$ORB_RUN_DATA"
+t0=$(date +%s)
+timeout 3000 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$N/$TR" --script res://qa/godot/pileon_read.gd -- --level=medium --pad="$PAD" --seeds="$SEEDS" $TWO $FL > "$O/$tag.txt" 2>&1
+echo "$(date +%H:%M:%S) $tag exit $? in $(( $(date +%s) - t0 )) s, $(grep -ac '^PILE ' "$O/$tag.txt") runs, script errors $(grep -ac 'SCRIPT ERROR' "$O/$tag.txt")" >> "$O/log.txt"
