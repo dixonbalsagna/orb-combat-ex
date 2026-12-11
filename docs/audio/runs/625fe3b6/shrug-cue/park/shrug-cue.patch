@@ -1,0 +1,8 @@
+diff --git a/audio/data/horde_cues.json b/audio/data/horde_cues.json
+index f66bffc..a7c34e8 100644
+--- a/audio/data/horde_cues.json
++++ b/audio/data/horde_cues.json
+@@ -80,2 +80,3 @@
+     },
++    "horde_shrug": {"*": {"silent": "a winding-up grunt shrugs a light off: the light is already heard; a thud of its own waits for Orb to play it"}},
+     "horde_over": {

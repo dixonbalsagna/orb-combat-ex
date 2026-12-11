@@ -78,6 +78,7 @@
       "go": {"layers": [{"sound": "rush.whoosh", "gain_db": -11.0, "pitch": 0.78}], "priority": 46, "cls": "horde.hold", "cap": 1},
       "stop": {"silent": "a flight ends on a let-go, a dodge, a guard, a hit, a fall or a blow, each with a sound of its own (or none to add); the arrival hands over to the held button's lunge"}
     },
+    "horde_shrug": {"*": {"silent": "a winding-up grunt shrugs a light off: the light is already heard; a thud of its own waits for Orb to play it"}},
     "horde_over": {
       "cleared": {"layers": [{"sound": "horde.wave", "gain_db": -6.0, "pitch": 1.25}, {"sound": "horde.up", "gain_db": -8.0, "pitch": 1.2}], "priority": 85, "cls": "horde.over", "cap": 1, "ambient": true},
       "down": {"layers": [{"sound": "horde.down", "gain_db": -2.0, "pitch": 0.8}, {"sound": "arena.shift", "gain_db": -6.0, "pitch": 0.6}], "priority": 85, "cls": "horde.over", "cap": 1, "ambient": true},
