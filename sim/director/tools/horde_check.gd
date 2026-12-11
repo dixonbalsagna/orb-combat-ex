@@ -2953,7 +2953,49 @@ func _t17() -> void:
 	DirSwing.fleePackForTests = false
 	ok(res[0][1] and res[0][2] >= 0 and res[0][3] and res[0][0] == 0, "T17 flee: a speedster 45 bh off, flat out away from seat 0, at the flee rule's tick (%d): no flee swing asked (%d asks; flat out %s, the ring on %s)" % [res[0][2], res[0][0], str(res[0][1]), str(res[0][3])])
 	ok(res[1][1] and res[1][0] >= 1, "T17 flee, the negative control: the rule as it was (DirSwing.fleePackForTests) asks it for the same body (%d asks)" % res[1][0])
+	_t17nudge()
 
+
+## The nudge (the EP's horde-nudge): with no human flying flat out, a pack body is never the nudge's flier (DirSwing._flyer). A speedster 45 bh
+## off, flat out away from seat 0, the player still: no flier; the negative control (DirSwing.nudgePackForTests, the rule as it was) reads the
+## speedster. The player's own nudge is untouched: seat 0 flying flat out as well is the flier, with the rule and with the control.
+func _t17nudge() -> void:
+	var res: Array = []
+	for old in [false, true]:
+		DirSwing.nudgePackForTests = old
+		var S := _stage([[45.0, 0.0, 3]], 1.0)
+		var A = S.fighters[0]
+		var M = S.fighters[SimHorde.seats]
+		var rb: float = float(DirSwing.cfg().nudge.rivalBeyond)
+		M.x = SimWrap.wrap(A.x + 45.0 * BHU)
+		M.y = A.y
+		M.state = "free"
+		var i := SimIntent.new()
+		i.dash = true
+		i.mx = 1.0
+		M.input = i
+		M.vx = SimFighter.flightSpeed(S, M, true)
+		var mFlat: bool = DirSwing._flat(S, M) and absf(SimWrap.sdx(M.x, DirBrawl.rivalOf(S, M).x)) > rb
+		var still: int = S.fighters.find(DirSwing._flyer(S))   # the flier with the player still: -1 none
+		var R0 = DirBrawl.rivalOf(S, A)   # the player flies flat out too, its rival set past rivalBeyond for the check
+		if absf(SimWrap.sdx(A.x, R0.x)) <= rb:
+			R0.x = SimWrap.wrap(A.x - 60.0 * BHU)
+		A.state = "free"
+		var j := SimIntent.new()
+		j.dash = true
+		j.mx = 1.0
+		A.input = j
+		A.vx = SimFighter.flightSpeed(S, A, true)
+		var aFlat: bool = DirSwing._flat(S, A) and absf(SimWrap.sdx(A.x, R0.x)) > rb
+		var flying: int = S.fighters.find(DirSwing._flyer(S))
+		res.append([mFlat, still, flying, aFlat, S.fighters.find(M)])
+		SimCore.dispose(S)
+	DirSwing.nudgePackForTests = false
+	var a: Array = res[0]
+	var b: Array = res[1]
+	ok(a[0] and a[1] == -1, "T17 nudge: a speedster 45 bh off, flat out, the player still: the nudge reads no flier (the speedster flat out %s; flier %d)" % [str(a[0]), a[1]])
+	ok(b[0] and b[1] == b[4], "T17 nudge, the negative control: the rule as it was (DirSwing.nudgePackForTests) reads the speedster (flier %d, the speedster %d)" % [b[1], b[4]])
+	ok(a[3] and b[3] and a[2] == 0 and b[2] == 0, "T17 nudge: the player's own nudge is untouched: flying flat out, the player is the flier with the rule and with the control (%d, %d)" % [a[2], b[2]])
 
 ## The hold's integers: with it off, a press sizes the seat's block to the kept target's (T_N), so a kept-target match's hash is as it was; on,
 ## to T_HN.

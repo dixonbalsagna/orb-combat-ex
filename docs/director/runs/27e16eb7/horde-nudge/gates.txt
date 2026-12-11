@@ -1,0 +1,35 @@
+horde-nudge: the gates. Tree (scratch): hn0 = main 27e16eb70 + horde-nudge.patch. Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+== validate, lint, ratchet, parity, the golden regenerated against main's
+02:37:47 validate: 352 files checked, 0 errors, 2 warnings exit 0 
+02:37:47 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+02:37:48 ratchet exit 0: two-fighter ratchet ok: 331 against a baseline of 365 (34 below it: run --write to take it back)
+02:51:09 parity exit 0: golden check passed
+02:55:27 golden exit 0: regenerated against main's: BYTE-EQUAL
+02:55:28 lane done
+
+== horde_check (T17 with the nudge rows)
+02:44:17 horde_check exit 0 in 391 s: 
+02:44:17 lane done
+-- T17: the ring in Pile-On
+ok    T17 flee: a speedster 45 bh off, flat out away from seat 0, at the flee rule's tick (60): no flee swing asked (0 asks; flat out true, the ring on true)
+ok    T17 flee, the negative control: the rule as it was (DirSwing.fleePackForTests) asks it for the same body (1 asks)
+ok    T17 nudge: a speedster 45 bh off, flat out, the player still: the nudge reads no flier (the speedster flat out true; flier -1)
+ok    T17 nudge, the negative control: the rule as it was (DirSwing.nudgePackForTests) reads the speedster (flier 2, the speedster 2)
+ok    T17 nudge: the player's own nudge is untouched: flying flat out, the player is the flier with the rule and with the control (0, 0)
+HORDE: 229 check(s), 0 failed
+
+== the swing checks and the horde gates
+02:39:00 swing_check exit 0 in 74 s: SWING: 0 check(s) failed
+02:40:56 swing_legal_check exit 0 in 116 s: SWING LEGAL: 0 check(s) failed
+02:42:13 swing_landmark_check exit 0 in 77 s: SWING LANDMARK: 0 check(s) failed
+02:47:09 horde_gates exit 0 in 296 s: HORDE GATES: 0 check(s) failed
+02:47:10 lane done
+
+== T17 alone (the first run, a scratch section runner)
+ok    T17 flee: a speedster 45 bh off, flat out away from seat 0, at the flee rule's tick (60): no flee swing asked (0 asks; flat out true, the ring on true)
+ok    T17 flee, the negative control: the rule as it was (DirSwing.fleePackForTests) asks it for the same body (1 asks)
+ok    T17 nudge: a speedster 45 bh off, flat out, the player still: the nudge reads no flier (the speedster flat out true; flier -1)
+ok    T17 nudge, the negative control: the rule as it was (DirSwing.nudgePackForTests) reads the speedster (flier 2, the speedster 2)
+ok    T17 nudge: the player's own nudge is untouched: flying flat out, the player is the flier with the rule and with the control (0, 0)
+HORDE: 5 check(s), 0 failed

@@ -56,6 +56,7 @@ static var _was = null         # the frame, while a plan reads the line a swing 
 static var _posed := PackedInt32Array()   # the buildings that plan posed, to put back
 static var everyPlace: bool = false       # tools: the planet's places, built or not, to test a turn against any of them
 static var fleePackForTests: bool = false # tests only (horde_check T17's negative control): a pack body asks the flee swing, as before horde-flee-swing
+static var nudgePackForTests: bool = false # tests only (horde_check T17's negative control): a pack body may be the nudge's flier, as before horde-nudge
 static var _builtKey: String = ""         # _builtPlaces' memo, by the world: a pure read of it, so it holds nothing the state does
 static var _builtMemo := PackedByteArray()
 static var _stKey := PackedFloat64Array()  # _standing's memo (Performance's second round, docs/perf/impact-stutter.md): each building's distance and
@@ -1115,10 +1116,12 @@ static func _flyingByChoice(S: SimState):
 	return null
 
 
-## Which fighter the nudge reads: a human flying flat out, or an AI if no human is.
+## Which fighter the nudge reads: a human flying flat out, or an AI if no human is (in Pile-On, never a pack body).
 static func _flyer(S: SimState):
 	var who = null
 	for f in S.fighters:
+		if S.hordeOn and f.hd != null and f.hd.kind != 0 and not nudgePackForTests:
+			continue   # a pack body is never the flier: a chaser flying flat out doesn't turn your ring (Game Design, pile-on-tuning.md section 3 rule 1; the EP's horde-nudge)
 		if _flat(S, f) and absf(SimWrap.sdx(f.x, DirBrawl.rivalOf(S, f).x)) > float(cfg().nudge.rivalBeyond):
 			if f.ai == null:
 				return f
