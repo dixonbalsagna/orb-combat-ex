@@ -746,6 +746,9 @@ function xref(docs, root = repoRoot) {
     if (isObj(inputActions) && Array.isArray(inputActions.actions)) for (const x of inputActions.actions) if (isObj(x) && typeof x.id === 'string') actions.add(x.id);
     const families = new Set([...(isObj(glyphs) && Array.isArray(glyphs.families) ? glyphs.families : []), 'touch']);
     const stances = new Set(isObj(terms) && Array.isArray(terms.stance_ids) ? terms.stance_ids : []);
+    // "feature" shows a line only while that flag is on; UiData.feature() reads an unknown name as off, so a misspelt one would hide the line for good
+    const featureFile = get(FEATURES);
+    const flags = isObj(featureFile) && isObj(featureFile.features) ? new Set(Object.keys(featureFile.features)) : null;
     dupes(HOWTO, howto.pages.map((p, i) => ({ id: p && p.id, pointer: `/pages/${i}/id` })), '', 'howto-page', 'page id');
     howto.pages.forEach((p, pi) => {
       if (!isObj(p)) return;
@@ -763,6 +766,7 @@ function xref(docs, root = repoRoot) {
           if (stances.size && typeof it.stance === 'string' && !stances.has(it.stance)) err(HOWTO, `${at}/stance`, 'howto-stance', `stance "${it.stance}" is not in terms.json stance_ids (${[...stances].join(', ')})`);
           if (typeof it.heading === 'string' && (it.text !== undefined || it.icon !== undefined || it.action !== undefined || it.actions !== undefined)) err(HOWTO, at, 'howto-item', 'a heading item carries no other content');
           if (typeof it.action === 'string' && Array.isArray(it.actions)) err(HOWTO, at, 'howto-item', 'an item has action or actions, not both');
+          if (flags && typeof it.feature === 'string' && !flags.has(it.feature)) err(HOWTO, `${at}/feature`, 'howto-feature', `feature "${it.feature}" is not a flag in ${FEATURES}`);
         });
       }
     });

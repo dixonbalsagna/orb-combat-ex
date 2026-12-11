@@ -1465,6 +1465,22 @@
       }
     },
     {
+      "id": "howto-unknown-feature",
+      "schema": "ui-howto.schema.json",
+      "mutate": [
+        {
+          "file": "ui/data/howto.json",
+          "set": {
+            "/pages/1/items/0/feature": "planet_mapp"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "xref:howto-feature",
+        "pointer": "/pages/1/items/0/feature"
+      }
+    },
+    {
       "id": "howto-duplicate-page",
       "schema": "ui-howto.schema.json",
       "mutate": [

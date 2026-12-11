@@ -67,6 +67,14 @@ function main(argv) {
     withXref: paths.length === 0 || flags.has('--xref'),
     read: (rel) => fs.readFileSync(path.join(core.repoRoot, rel), 'utf8'),
   });
+  // the whole-tree run also says when a schema lacks its invalid cases (the self-test's rule, here so that it shows when the schema lands)
+  const casesFile = path.join(core.repoRoot, 'tools', 'fixtures', 'cases.json');
+  if (paths.length === 0 && fs.existsSync(casesFile)) {
+    const { MIN_INVALID, thinSchemas } = require('./lib/coverage');
+    for (const t of thinSchemas(core.loadMap().rules.map((r) => r.schema), JSON.parse(fs.readFileSync(casesFile, 'utf8')).cases)) {
+      findings.push({ level: 'error', file: `tools/schemas/${t.name}`, rule: 'schema-cases', message: `has ${t.has} invalid case${t.has === 1 ? '' : 's'} in tools/fixtures/cases.json; a schema needs at least ${MIN_INVALID} (and one document that fits it)` });
+    }
+  }
   for (const f of findings) console.log(format(f));
   const errors = findings.filter((f) => f.level === 'error').length;
   const warnings = findings.length - errors;

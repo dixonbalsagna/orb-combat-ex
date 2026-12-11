@@ -14,6 +14,7 @@ const { validate, checkSchema } = require('./schema');
 const { xref } = require('./xref');
 
 const fixtures = path.join(core.repoRoot, 'tools', 'fixtures');
+const { thinSchemas } = require('./coverage');
 // Folders whose data does not exist yet: the self-test uses tools/fixtures/virtual in their place and ignores real files.
 // Schemas for generated files that carry no version field (the wave manifest is written by render/anim/tools/wave_gen.mjs).
 const NO_VERSION = new Set(['anim-wave-manifest.schema.json', 'anim-wave-entrymap.schema.json', 'anim-wave-seqmap.schema.json', 'combat-depth.schema.json']);
@@ -206,7 +207,7 @@ function run() {
   const baseKeys = new Set(analyze(base, []).map(keyOf));
   const perSchema = new Map();
   for (const c of cases) {
-    perSchema.set(c.schema, (perSchema.get(c.schema) || 0) + 1);
+    perSchema.set(c.schema, (perSchema.get(c.schema) || 0) + (c.expect === null ? 0 : 1));
     guard('data', c.id, () => {
       const mutations = c.mutate || [{ file: c.text.file, replace: c.text.replace }];
       const got = analyze(base, mutations).filter((f) => !baseKeys.has(keyOf(f)));
@@ -222,10 +223,15 @@ function run() {
   }
 
   // 5. coverage ------------------------------------------------------------------
+  record('coverage', 'the count of invalid cases: three pass, two do not, and an accepted case is not one', (() => {
+    const c = (schema, expect = {}) => ({ schema, expect });
+    const thin = thinSchemas(['a', 'b', 'c'], [c('a'), c('a'), c('a'), c('b'), c('b'), c('b', null)]);
+    return thin.map((t) => `${t.name}:${t.has}`).join() === 'b:2,c:0';
+  })());
   for (const name of [...mapped].sort()) {
     const docsFor = [...base.keys()].filter((rel) => core.schemaNameFor(rel) === name);
     record('coverage', `${name}: at least one valid document`, docsFor.length >= 1, 'no live or virtual document maps to it');
-    record('coverage', `${name}: at least three invalid cases`, (perSchema.get(name) || 0) >= 3, `has ${perSchema.get(name) || 0}`);
+    record('coverage', `${name}: at least three invalid cases`, thinSchemas([name], cases).length === 0, `has ${perSchema.get(name) || 0}`);
   }
   const known = new Set(mapped);
   for (const name of perSchema.keys()) record('coverage', `cases.json names a real schema: ${name}`, known.has(name));
