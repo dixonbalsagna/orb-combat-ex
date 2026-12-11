@@ -296369,6 +296369,54 @@
       }
     },
     {
+      "id": "roof-enabled-not-bool",
+      "schema": "biomes-roof.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/roof.json",
+          "set": {
+            "/enabled": "on"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "roof-reach-zero",
+      "schema": "biomes-roof.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/roof.json",
+          "set": {
+            "/reachBh": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/reachBh"
+      }
+    },
+    {
+      "id": "roof-angle-past-level",
+      "schema": "biomes-roof.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/roof.json",
+          "set": {
+            "/maxDeg": 95
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/maxDeg"
+      }
+    },
+    {
       "id": "campaign-side-ring-too-short",
       "schema": "biomes-campaign.schema.json",
       "mutate": [

@@ -552,6 +552,10 @@
       "schema": "biomes-campaign.schema.json"
     },
     {
+      "match": "data/biomes/roof.json",
+      "schema": "biomes-roof.schema.json"
+    },
+    {
       "match": "data/biomes/wrecks.json",
       "schema": "biomes-wrecks.schema.json"
     },
