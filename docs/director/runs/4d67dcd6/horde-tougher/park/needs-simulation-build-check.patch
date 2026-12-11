@@ -1,0 +1,21 @@
+diff --git a/sim/core/tools/horde_build_check.gd b/sim/core/tools/horde_build_check.gd
+index 4c17d53..6a73272 100644
+--- a/sim/core/tools/horde_build_check.gd
++++ b/sim/core/tools/horde_build_check.gd
+@@ -77,6 +77,7 @@ func _blastRow() -> void:
+ 	var A = S.fighters[0]
+ 	var f0: int = S.horde.felled
+ 	var k: int = S.fighters.find(M)
++	M.hd.worth = 1.0   # a fodder at the first size's toughness (page section 1): the row reads what a bolt counts, not pack.fodder.worth (Encounter's tuning, docs/design/pile-on-tuning.md target 1)
+ 	_shot(S, A, M, "bolt")   # a bolt's landing
+ 	DirHorde.shots(S)
+ 	S.out.fx.clear()
+@@ -96,7 +97,7 @@ func _blastRow() -> void:
+ 		ok(false, "a body came into the fight")
+ 		return
+ 	G.hd.kind = 2
+-	G.hd.worth = float(SimHorde.packCfg(2).worth)
++	G.hd.worth = 4.0   # a grunt at the first size's toughness (page section 1): the row reads what a charged shot counts, not pack.<kind>.worth
+ 	var w0: float = G.hd.worth
+ 	_shot(S, A, G, "charged")
+ 	DirHorde.shots(S)

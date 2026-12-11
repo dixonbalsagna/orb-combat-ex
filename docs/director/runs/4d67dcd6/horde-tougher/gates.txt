@@ -1,0 +1,60 @@
+horde-tougher: the gates. Trees (scratch, git -c core.autocrlf=false archive of 4d67dcd63; none of the three files changes to 12fb38ace): ht0 = main; ht1 = main + fodder 1.5 (+ horde_check's fixed rows, second pass); ht2 = main + horde_check's fixed rows; ht3 = main + fodder 3, grunts 8 + horde_check's fixed rows. Each run through tools/godot-run.sh, headless, below normal, its own data folder; gate.mjs verdicts.
+
+== ht1 (fodder 1.5, main's horde_check): validate, lint, ratchet, parity, the golden regenerated against main's
+22:44:53 validate: 351 files checked, 0 errors, 2 warnings exit 0 
+22:44:53 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+22:44:53 ratchet exit 0: two-fighter ratchet ok: 331 against a baseline of 365 (34 below it: run --write to take it back)
+22:58:50 parity exit 0: golden check passed
+23:02:30 golden exit 0: regenerated against main's: BYTE-EQUAL
+23:02:30 lane done
+
+== ht1 (fodder 1.5, main's horde_check and horde_build_check): the Pile-On checks
+22:51:58 horde_check exit 1 in 426 s: FAIL  T16 runs: 0 chase ticks without the attack held, over 91 chase ticks in 20 flights (the control, the release blind: 0)
+22:54:17 horde_lone_check exit 0 in 139 s: HORDE LONE: 0 check(s) failed
+22:54:32 wave1_levers_check exit 0 in 15 s: WAVE1 LEVERS: 0 check(s) failed
+22:54:32 lane done
+22:51:48 horde_gates exit 0 in 416 s: HORDE GATES: 0 check(s) failed
+22:52:15 horde_build_check exit 1 in 27 s: HORDE BUILD: 1 check(s) failed
+22:52:29 horde_refusals_test exit 0 in 14 s: 
+22:53:41 target_tap_test exit 0 in 72 s: 
+22:55:16 target_frame_check exit 0 in 95 s: 
+22:55:16 lane done
+failing rows:
+b1/horde_check.txt:FAIL  reading 15: leaving and coming back never lifts a downed seat
+b1/horde_check.txt:FAIL  T13 S8: the target falls to the first blow; the kept press finds nobody within 1.5 bh: dropped, said, no lunge (on: starts [2, 2], dropped 0, moved 0.0 bh)
+b1/horde_check.txt:FAIL  T13 S8: the control: off, the kept press lunges at the far body (starts [2, 2], moved 0.0 bh)
+b1/horde_check.txt:FAIL  T13 S8: a body 1.2 bh behind: the kept press steps to it (on: starts [2, 2])
+b1/horde_check.txt:FAIL  T13 flick (3): a flick at A itself, the blow fells A, a body 10 bh beyond on the line: dropped, said, no move (starts [2, 2], dropped 0, moved 0.0 bh)
+b1/horde_check.txt:FAIL  T13 flick (3), the control: off, the kept press lunges at the far body (starts [2, 2], moved 0.0 bh)
+b1/horde_check.txt:FAIL  T13 flags: own, the player's own blow fells the target 1 (), its kept press steps on 1, then fells that one too (fall |1|1; ), someone else's fall 0 (fall p4|1|0; )
+b1/horde_check.txt:FAIL  T13 partner: seat 1 fells seat 0's target first (by 1); seat 0's blow whiffs and its kept press, with only a body the fall handed it 5 bh off, is dropped, said, no move (starts [2], dropped 1, moved 0.00 bh after)
+b1/horde_check.txt:FAIL  T13 partner, the control: off, the kept press lunges at that body (starts [2, 3], moved 0.0 bh after)
+b1/horde_check.txt:FAIL  T16 runs: 0 chase ticks without the attack held, over 91 chase ticks in 20 flights (the control, the release blind: 0)
+c1/horde_build_check.txt:FAIL  page section 1: a bolt that lands on a fodder fells it (felled 0 -> 0)
+
+== ht0 (main): the two that failed on ht1
+23:09:33 horde_check exit 0 in 405 s: 
+23:10:03 horde_build_check exit 0 in 30 s: HORDE BUILD: 0 check(s) failed
+23:10:03 lane done
+HORDE: 224 check(s), 0 failed
+
+== horde_check with its rows fixed (this park), in three trees
+f1: HORDE: 224 check(s), 0 failed
+f2: HORDE: 224 check(s), 0 failed
+f3: HORDE: 224 check(s), 0 failed
+(f1 = ht1 fodder 1.5; f2 = ht2 main's data; f3 = ht3 fodder 3, grunts 8)
+ht3, main's horde_build_check:
+FAIL  page section 1: a bolt that lands on a fodder fells it (felled 0 -> 0)
+FAIL  a second charged shot fells it, sent 1 bh (phase 5)
+HORDE BUILD: 2 check(s) failed
+
+== horde_build_check with Simulation's two lines (needs-simulation-build-check.patch), and its negative control
+h1: HORDE BUILD: 0 check(s) failed | negative control: ok    NEGATIVE CONTROL: a blast that counts nothing fells nothing
+h2: HORDE BUILD: 0 check(s) failed | negative control: ok    NEGATIVE CONTROL: a blast that counts nothing fells nothing
+h3: HORDE BUILD: 0 check(s) failed | negative control: ok    NEGATIVE CONTROL: a blast that counts nothing fells nothing
+(h1 = ht1 fodder 1.5; h2 = ht2 main's data; h3 = ht3 fodder 3, grunts 8)
+
+== the downed-seat row's failure, diagnosed (a scratch copy of horde_check running T5 alone, with prints)
+DBG down at 1597 wave 1 rest 0 felled 53 up 3
+DBG lifted at 1697 (phase 2) wave 1 rest 600 felled 56 up 0 out false
+FAIL  reading 15: leaving and coming back never lifts a downed seat (DBG phase 2 hp 400.0 downAt 1597 t 1997 wave 1 rest 299 over 0 out false ups )

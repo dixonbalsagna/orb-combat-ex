@@ -1,0 +1,17 @@
+extends SceneTree
+## ENCOUNTER SCRATCH (horde-tougher): how many buildings the probe's match has, and how far the nearest is from the start, by touch-down.
+func _init() -> void:
+	for t in [2, 3]:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 1, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "touch": t, "planetGen": 3, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]})
+		var a = S.fighters[0]
+		var best: float = INF
+		var n10: int = 0
+		for b in S.buildings:
+			var d: float = absf(SimWrap.sdx(a.x, float(b.x)))
+			best = minf(best, d)
+			if d < 10000.0:
+				n10 += 1
+		print("HTB touch %d: %d buildings; nearest %.0f units (%.1f bh) from seat 0; %d within 10000 units" % [t, S.buildings.size(), best, best / DirBands.BH, n10])
+		SimCore.dispose(S)
+	quit(0)

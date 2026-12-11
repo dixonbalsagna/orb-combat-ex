@@ -1,0 +1,19 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 169e774..d3b7540 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -7,11 +7,11 @@
+   "places": 3,
+   "_places": "two seats and three places: five bodies, SimRoster.MAX_BODIES, with nothing lifted",
+   "pack": {
+-    "fodder":    {"fighter": "REFERENCE", "worth": 1, "speedMul": 0.8,
++    "fodder":    {"fighter": "REFERENCE", "worth": 3, "speedMul": 0.8,
+                   "blow": {"reachBh": 1.5, "windup": 14, "damage": 2, "flinchTicks": 6}, "guarded": {"reboundTicks": 4}},
+-    "bruiser":   {"fighter": "REFERENCE", "worth": 4, "speedMul": 0.7,
++    "bruiser":   {"fighter": "REFERENCE", "worth": 8, "speedMul": 0.7,
+                   "blow": {"reachBh": 1.5, "windup": 18, "damage": 4, "flinchTicks": 10}, "guarded": {"reboundTicks": 4}},
+-    "speedster": {"fighter": "REFERENCE", "worth": 4, "speedMul": 1.0,
++    "speedster": {"fighter": "REFERENCE", "worth": 8, "speedMul": 1.0,
+                   "blow": {"reachBh": 4.0, "windup": 12, "damage": 2, "flinchTicks": 8}, "guarded": {"reboundTicks": 4}},
+     "twoPlayers": {"toughMul": 1.5, "gapMul": 0.8}
+   },

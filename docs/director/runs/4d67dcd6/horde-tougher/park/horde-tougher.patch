@@ -1,0 +1,56 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index d89d614..3d77b6e 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -430,12 +430,12 @@ func _t5() -> void:
+ 			hitDown += 1
+ 		if downAt < 0 and a.hd.phase == 7:
+ 			downAt = t
+-		if downAt >= 0 and t == downAt + 300:
++		if downAt >= 0 and t == downAt + 20:
+ 			rec.toggle(0)   # the downed player leaves ...
+-		if downAt >= 0 and t == downAt + 400:
+-			rec.toggle(0)   # ... and comes back: still down
++		if downAt >= 0 and t == downAt + 40:
++			rec.toggle(0)   # ... and comes back: still down (soon after, so no wave end comes between: a wave end lifts a downed seat by itself, down.backAtWaveEnd)
+ 			_recStep(rec, t + 1)
+-			ok(a.hd.phase == 7, "reading 15: leaving and coming back never lifts a downed seat")
++			ok(a.hd.phase == 7 and S.horde.rest == 0, "reading 15: leaving and coming back never lifts a downed seat (no wave end between: rest %d)" % S.horde.rest)
+ 			break
+ 	ok(downAt > 0 and S.horde.over == 0, "seat 0 down at its last legs (tick %d); the run goes on with seat 1 up" % downAt)
+ 	ok(hitDown == 0, "reading 20: no hit lands on a downed player (%d)" % hitDown)
+@@ -1043,6 +1043,7 @@ const BHU: float = 75.0   # a body height (DirBands.BH)
+ 
+ ## The staged scene: one player (seat 0) free and still, high over the ground, facing `face`; the pack bodies as [dx, dy, kind] in body heights
+ ## from it (kind 1 fodder, 2 bruiser), each still (reeling, no blow of its own); the other places away with none to come; every lane shut.
++## A staged fodder falls to one blow whatever pack.fodder.worth says (the rows here stage falls and kept presses after them).
+ func _stage(bodies: Array, face: float = 1.0, two: bool = false) -> SimState:
+ 	var su: Dictionary = PLAYS.duplicate(true)
+ 	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+@@ -1074,7 +1075,7 @@ func _stage(bodies: Array, face: float = 1.0, two: bool = false) -> SimState:
+ 			f.out = false
+ 			SimHorde.clearBody(f.hd)
+ 			f.hd.kind = kind
+-			f.hd.worth = float(SimHorde.packCfg(kind).worth)
++			f.hd.worth = 1.0 if kind == 1 else float(SimHorde.packCfg(kind).worth)   # a staged fodder falls to one blow, as at toughness 1: these rows stage falls (the data's toughness is read by the seeded runs)
+ 			S.horde.mark[k] = 0
+ 		elif not f.out:
+ 			DirHorde._away(S, k, "check")
+@@ -2878,7 +2879,7 @@ func _t16mash() -> void:
+ 
+ ## Seeded runs with the holder (two, alone and with two, 4,000 ticks each, from wave 5): 0 chase ticks without the attack held; every chase
+ ## tick after the flier's own target, toward it, never faster than flat out; 0 holds that go nowhere; 0 unexplained target changes, the hold's
+-## take and the growing leash among the causes. The control: the release blind (tests only), the first row counts.
++## take and the growing leash among the causes. The control: the release blind (tests only, seed 5 alone, 4,000 ticks), the first row counts.
+ func _t16runs() -> void:
+ 	var on: Dictionary = {"stops": {}}
+ 	for c in [[5, false, 5], [7, true, 5]]:
+@@ -2893,7 +2894,7 @@ func _t16runs() -> void:
+ 					on.stops[q] = int(on.stops.get(q, 0)) + int(a.stops[q])
+ 			else:
+ 				on[k] = int(on.get(k, 0)) + int(a[k])
+-	var b: Dictionary = _changesOn(5, false, 1500, 5, true, true)
++	var b: Dictionary = _changesOn(5, false, 4000, 5, true, true)
+ 	print("  seed 5, wave 5, hold on, the release blind %s" % str(b))
+ 	ok(on.chaseNoHold == 0 and on.chaseTicks > 0 and b.chaseNoHold > 0, "T16 runs: 0 chase ticks without the attack held, over %d chase ticks in %d flights (the control, the release blind: %d)" % [on.chaseTicks, on.flights, b.chaseNoHold])
+ 	ok(on.notOwn == 0 and on.wrongWay == 0 and on.tooFast == 0, "T16 runs: every chase tick goes after the flier's own target, toward it, never faster than flat out (not its own %d, away %d, too fast %d)" % [on.notOwn, on.wrongWay, on.tooFast])

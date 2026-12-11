@@ -1,0 +1,9 @@
+#!/bin/bash
+# ENCOUNTER SCRATCH (horde-tougher): ht_lane.sh <tree> <name> <probe args...>: one probe run through the launcher, below normal, a fresh data folder.
+N="N"
+R="R"
+TR="${1:?tree}"; NM="${2:?name}"; shift 2
+export ORB_RUN_DATA="$N/orb-run-data/ht-$NM"; mkdir -p "$ORB_RUN_DATA"
+t0=$(date +%s)
+timeout 3000 nice -n 10 bash "$R/tools/godot-run.sh" --headless --path "$N/$TR" --script res://zz_htprobe.gd -- "$@" > "$N/g/ht/$NM.txt" 2>&1
+echo "$(date +%H:%M:%S) $NM exit $? in $(( $(date +%s) - t0 )) s; script errors $(grep -a -c 'SCRIPT ERROR' "$N/g/ht/$NM.txt")" >> "$N/g/ht/lanes.log"
