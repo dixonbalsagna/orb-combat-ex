@@ -2005,3 +2005,13 @@ Still open: the sound question (the ten-minute listen), the deletion promise, Or
 > get working towards the alpha release, make effective use of my stand-in where possible
 
 (Recorded as: the stand-in reviews the target work, gave provisional answers to Orb's target and partner questions (spec section 12), and wrote docs/ep/proposals/alpha-from-orbs-chair.md.)
+
+**Orb (2026-12-10, to the EP, after single-player Pile-On; the network join failed on a bug, fixed in 4007188e1):**
+> I'd like some form of that in the game permanently, with a toggle and some size settings, at the very least for testing purposes in dev builds but it looked so cool I'd like players to have it as a reference during a match.
+
+(About proto v2's globe minimap with its red trail. Also, in Orb's words: the Pile-On camera "was absolutely untenable", rapidly changing "tracking priority across all the fighters", which "could easily cause motion sickness"; "serious overhauls made to the camera system to accommodate multi-fighting"; "a thin, wide strip-shaped cut-in PiP at the edge of the screen when a knockback happens, or a voice line occurs", low priority; weak enemies "could be a little tougher". Orb named the flight model **the swinging ring**: the loop round the planet through your fighter and your enemy, which tilts as the enemy moves off it. Recorded as: docs/ep/proposals/pile-on-feel.md (the stand-in), docs/design/pile-on-tuning.md, and the Camera, UI and Encounter briefs of that night.)
+
+**Orb (2026-12-10, about 22:50 PST, to the stand-in), on the campaign map:**
+> I like the idea of the globe for the campaign map, lets find a way to work in the episode cards in some way, instead of a broad slice of the landscape it could be a generic image of the scenery where the fighters will begin the match, or an image of a significant character making some pose, or any number of other images. lets workshop this a little more, make sure the cards can be procedurally generated so many different types of information could potentially be conveyed graphically.
+
+(Recorded as: direction B, the globe, with procedurally built episode cards; prototype/campaign-toy/ and docs/ep/proposals/menus-campaign-episode-cards.md.)
