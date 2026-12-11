@@ -15,6 +15,20 @@ Make them again (the same code and data give the same bytes; two fresh runs matc
 
 `--planets=<seed>:<size>,...` picks others, and `--out=<folder>` writes elsewhere. A checkout whose script cache is older than the code needs an `--import` first.
 
+## The ring after a turn (`--turns`, off by default)
+
+`--turns=<routes>` also writes `turns-<seed>-<size>.json`. The planet files are byte for byte the same with it or without it. The sample, `turns-7-medium.json`, was made with:
+
+    bash tools/godot-run.sh --fresh --path . --script res://sim/world/tools/campaign_map_export.gd -- --planets=7:medium --turns=30,-45@600
+
+- Routes are split by commas. A turn is `<degrees>@<column>`: fly that many columns along the ring from where it starts (negative goes the other way), then turn there. No `@` means turn at the start. `30@600+-15@500` is two turns, one after the other. `all@600` is 15, 30, 45 and 60 degrees both ways.
+- **A positive turn bends to the right** (clockwise) on a north-up map. This is the game's own sign. A web map that turns its rings with the usual right-handed `lat`/`lon` vectors bends left for a positive angle, so flip the sign there.
+- A route starts on the default opening ring (`fromTouchDown` 3). The turned ring is the same length, a whole circle.
+- Each entry of `rings` has the opening rings' `spans`, `bands`, `places`, `line`, `heights480` and `landShare`, plus `route` and `turns` (`deg`, `atCol`). **Positions are measured from the last turn's point**, not from the touch-down.
+- Each turned ring is also built as a match, and its ground must be the same column for column, or nothing is written.
+- **Size:** about 21 KB a ring (the two-ring sample is 42 KB; a planet file is about 100 KB), and a few seconds a ring to make.
+- The campaign planner runs its first four columns on half-length rings. Those are different circles, and this does not write them.
+
 ## Units and positions
 
 - A **column** is 32 units. A body height is 75 units. A **ring** is the circle a fight and a campaign route run along.
@@ -32,7 +46,7 @@ Make them again (the same code and data give the same bytes; two fresh runs matc
 - `spans`: the ground in order round the ring: `from`, `cols`, `ground`, `water`, `meanHeight`, `minHeight`, `maxHeight`. They add up to the lap.
 - `bands`: the same, simplified for drawing: a stretch shorter than a hundredth of the lap is given to its longer neighbour. Cities and towns are never dropped.
 - `ground` is one of: `ocean`, `sea_ice`, `lake`, `beach`, `plains`, `savanna`, `forest`, `jungle`, `taiga`, `tundra`, `wetland`, `desert`, `highland`, `mountains`, `volcanic`, `ice_sheet`, `town`, `city`.
-- `places`: the places the ring passes: `id`, `kind`, `col`, `at`, `halfCols` (half its width along the ring), `offsetUnits` (how far its centre lies to one side; positive is left), `name`, `landmark`.
+- `places`: the places the ring passes: `id`, `kind`, `col`, `at`, `halfCols` (half its width along the ring), `offsetUnits` (how far its centre lies to one side; positive is to the right of the way the columns run, on a north-up map), `name`, `landmark`.
 - `line`: 120 points of `[lat, lon]`, evenly spaced from the touch-down, to draw the ring on the planet.
 - `heights480`: 480 heights, evenly spaced from the touch-down, for a skyline.
 - `landShare`: the share of the lap on dry land.

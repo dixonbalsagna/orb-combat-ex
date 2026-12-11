@@ -1,6 +1,7 @@
 extends "res://sim/world/tools/check_base.gd"
 # A read-only summary of generated planets, as JSON, for a stylized campaign map drawn outside the game (World; EP brief w13-planet-summary). Not a check; the game never reads the output.
-#   bash tools/godot-run.sh --path . --script res://sim/world/tools/campaign_map_export.gd [-- --out=res://docs/world/campaign-map-data --planets=7:medium,12:medium]
+#   bash tools/godot-run.sh --path . --script res://sim/world/tools/campaign_map_export.gd [-- --out=res://docs/world/campaign-map-data --planets=7:medium,12:medium --turns=30,-45@600]
+# --turns (off by default) also writes turns-<seed>-<size>.json: the default opening ring after a route's turn or turns, made with the campaign planner's own functions. The planet files are the same with or without it.
 # Everything comes from the real generator (a match is built for the default touch-down; the other touch-downs' rings are read with the same functions). Names come from the canon proposal (Everhold: planet 7,
 # medium). The canon table was laid on the older geography, so no place of it is where it was; its written rule (which role each of the nine kept names plays) is applied to the planet as generated now, and
 # nothing else is named. The planet's own data holds no names. The same code and data give the same bytes. Field meanings: docs/world/campaign-map-data/README.md.
@@ -12,6 +13,7 @@ const MAP_H := 72
 
 var _builtCols := PackedByteArray()   # the last ring's columns and heights, for the check against the match
 var _builtBase := PackedFloat32Array()
+var _routes: Array = []   # --turns: [{name, steps: [[deg, column along the ring]]}]
 
 
 func _init() -> void:
@@ -22,6 +24,12 @@ func _init() -> void:
 			out = a.substr(6)
 		if a.begins_with("--planets="):
 			planets = Array(a.substr(10).split(","))
+		if a.begins_with("--turns="):
+			_routes = _parseRoutes(a.substr(8))
+			if _routes.is_empty():
+				print("campaign_map_export: --turns not understood: ", a.substr(8))
+				end_check(1)
+				return
 	var bad: int = 0
 	for spec in planets:
 		var p: PackedStringArray = String(spec).split(":")
@@ -36,8 +44,77 @@ func _init() -> void:
 		f.store_string(_json(d, "") + "\n")
 		f.close()
 		print("  wrote %s: %d places, %d on the main ring, %d spans, %d ranges (%d ms)" % [path, d.places.size(), d.rings[0].places.size(), d.rings[0].spans.size(), d.mountainRanges.size(), Time.get_ticks_msec() - t0])
+		if not _routes.is_empty():
+			t0 = Time.get_ticks_msec()
+			var tj: Dictionary = _turns(int(p[0]), p[1], d)
+			if tj.is_empty():
+				bad += 1
+				print("  FAIL turns ", spec)
+				continue
+			path = "%s/turns-%s-%s.json" % [out, p[0], p[1]]
+			f = FileAccess.open(path, FileAccess.WRITE)
+			f.store_string(_json(tj, "") + "\n")
+			f.close()
+			print("  wrote %s: %d turned ring(s) (%d ms)" % [path, tj.rings.size(), Time.get_ticks_msec() - t0])
 	print("campaign_map_export: ", "ok" if bad == 0 else "%d failed" % bad)
 	end_check(1 if bad > 0 else 0)
+
+
+## --turns: routes split by commas; a route is turns joined by "+"; a turn is <degrees>[@<column>] (the column along the ring as it then is, from where it starts; none means 0).
+## "all" or "all@<column>" is each of the campaign's bearings (data/biomes/campaign.json), both ways. Empty when any part is not that.
+static func _parseRoutes(text: String) -> Array:
+	var out: Array = []
+	for route in text.split(","):
+		if route == "all" or route.begins_with("all@"):
+			var at: String = route.substr(4) if route.length() > 3 else "0"
+			if not at.is_valid_int():
+				return []
+			for dg in WorldCampaign.data().turn.bearings:
+				for sg in [1, -1]:
+					out.append({"name": "%d@%d" % [int(dg) * sg, int(at)], "steps": [[float(int(dg) * sg), int(at)]]})
+			continue
+		var steps: Array = []
+		for part in route.split("+"):
+			var p: PackedStringArray = part.split("@")
+			if p.size() > 2 or not p[0].is_valid_float() or (p.size() == 2 and not p[1].is_valid_int()):
+				return []
+			steps.append([p[0].to_float(), int(p[1]) if p.size() == 2 else 0])
+		out.append({"name": route, "steps": steps})
+	return out
+
+
+## The default opening ring after each route: at each turn the ring is rebased to the point reached and turned there (the campaign planner's own two functions), and the result is read as the opening rings are.
+## Each turned ring is also built as a match, and the ground read here is checked against that match's.
+func _turns(seed: int, size: String, planet: Dictionary) -> Dictionary:
+	var P: WorldPlanet.Planet = WorldPlanet.make(seed)
+	var NC: int = SimConst.NC
+	var first: WorldPlanet.Slice = WorldPlanet.sliceFor(seed, TOUCHES[0], PackedByteArray(), false, 1)
+	var names: Dictionary = {}
+	for e in planet.places:
+		names[e.id] = {"name": e.name, "landmark": e.landmark}
+	var rings: Array = []
+	for route in _routes:
+		var spec: Dictionary = {"c": first.circ.get("c", first.circ.n), "t": first.circ.u, "cols": NC}
+		var turns: Array = []
+		for step in route.steps:
+			var base: Dictionary = WorldCampaign.rebased(P, spec, NC / 2 + int(step[1]))
+			spec = WorldCampaign.turnedSpec(P, base, NC / 2, float(step[0]))
+			turns.append({"deg": float(step[0]), "atCol": int(step[1])})
+		var arena: Dictionary = WorldRingPick.arenaOf(spec)
+		var S: SimState = SimCore.createSim()
+		SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": seed, "touch": TOUCHES[0], "arena": arena, "planetGen": 3, "planetSize": size, "intro": "skip"})
+		var sl: WorldPlanet.Slice = WorldPlanet.sliceRing(seed, WorldRingPick.ringOfArena(arena))
+		var r: Dictionary = _ring(P, sl, TOUCHES[0], names)
+		var same: bool = not S.planetRing.is_empty() and _builtCols == WorldBiomes.planetCols and _builtBase == S.base
+		SimCore.dispose(S)
+		if not same:
+			print("  FAIL route ", route.name, " differs from a match's own ground")
+			return {}
+		r.erase("touchDown")
+		r["route"] = route.name
+		r["turns"] = turns
+		rings.append(r)
+	return {"schema": "world.campaign_map_turns/1", "planet": {"seed": seed, "generation": 3, "size": size, "dataHash": planet.planet.dataHash, "ringColumns": NC}, "fromTouchDown": TOUCHES[0], "rings": rings}
 
 
 ## JSON with sorted keys: a value that fits a line, or a list of plain values, is one line; anything else one entry a line.
