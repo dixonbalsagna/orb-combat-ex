@@ -4,7 +4,7 @@
   "title": "Horde effects (version 1)",
   "description": "data/vfx/horde.json: the effects of three of the horde's cues: a pack body's entrance streak, a worn seat's motes, and a fall's dust and low streaks (docs/vfx/horde-fx.md). Drawing only. Version field: version. Policy: closed except keys starting with an underscore.",
   "type": "object",
-  "required": ["version", "arrive", "worn", "fall"],
+  "required": ["version", "arrive", "worn", "fall", "half"],
   "additionalProperties": false,
   "patternProperties": {"^_": true},
   "properties": {
@@ -39,6 +39,18 @@
         "alpha": {"type": "number", "minimum": 0, "maximum": 0.8},
         "spread_bh": {"type": "number", "minimum": 0.3, "maximum": 0.8},
         "reduced_k": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "half": {
+      "type": "object",
+      "required": ["spark_share", "spark_min", "speed_k", "bolt_k"],
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "properties": {
+        "spark_share": {"type": "number", "minimum": 0.1, "maximum": 1},
+        "spark_min": {"type": "number", "minimum": 1, "maximum": 9},
+        "speed_k": {"type": "number", "minimum": 0.3, "maximum": 1},
+        "bolt_k": {"type": "number", "minimum": 0.3, "maximum": 1}
       }
     },
     "fall": {

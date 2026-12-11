@@ -3538,6 +3538,38 @@
       }
     },
     {
+      "id": "fight-horde-flurry-worth-above-one",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {
+            "/blow/flurry/worth": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/blow/flurry/worth"
+      }
+    },
+    {
+      "id": "fight-horde-flurry-unknown-key",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {
+            "/blow/flurry/grunts": true
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/blow/flurry/grunts"
+      }
+    },
+    {
       "id": "fight-horde-roof-bonus-not-number",
       "schema": "fight-horde.schema.json",
       "mutate": [
@@ -10028,6 +10060,38 @@
       "expect": {
         "rule": "additionalProperties",
         "pointer": "/arrive/glow"
+      }
+    },
+    {
+      "id": "vfx-horde-half-required",
+      "schema": "vfx-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/horde.json",
+          "del": [
+            "/half"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "vfx-horde-half-speed-below-min",
+      "schema": "vfx-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/horde.json",
+          "set": {
+            "/half/speed_k": 0.1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/half/speed_k"
       }
     },
     {
