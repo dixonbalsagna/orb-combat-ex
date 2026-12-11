@@ -107,6 +107,26 @@ const Z_BUILDING_FRONT: float = -140.0   # a building with no depth from the sim
 ## A building between a pane's camera and a fighter is opened by one of two methods (docs/rendering/README.md,
 ## "Occlusion"): a round hole around him (HOLE_*), or the building cut down to a low stub (STUB_*).
 const IMPLODE_S: float = 0.5
+## The roof break (Game Design's roof send, World's data/biomes/roof.json; docs/rendering/pending/roof-break/). A house a felled body is
+## sent down into breaks where he went in: a ragged hole of ROOF_HOLE_R units (at most ROOF_HOLE_W of the house's width) round his
+## entry, in its roof's top, reaching ROOF_HOLE_DEEP times that down through the lid and the floors under it, opening over ROOF_HOLE_TICKS
+## ticks (twice that with reduced flashing, as a stage's spread), its edge broken in blocks of ROOF_HOLE_JAG units and a rim ROOF_HOLE_RIM
+## of the radius wide, broken to ROOF_HOLE_RIM_COL (the house's own debris colour, World's) by ROOF_HOLE_RIM_K, so it reads on a dark roof;
+## inside it is the house's dark inside colour (never a lit room). A house
+## it brings down comes down with him: its top falls as he does (from where he went in, at his speed down and ROOF_FALL_G), closing
+## the gap over him in ROOF_CLOSE_S, so he passes over what is left of it; it is gone once under the lowest ground beneath it, or after ROOF_FALL_MAX_S. Nothing
+## here runs while the roof send is off.
+const ROOF_HOLE_R: float = 55.0
+const ROOF_HOLE_W: float = 0.3
+const ROOF_HOLE_DEEP: float = 3.0
+const ROOF_HOLE_TICKS: float = 3.0
+const ROOF_HOLE_JAG: float = 17.0
+const ROOF_HOLE_RIM: float = 0.3
+const ROOF_HOLE_RIM_K: float = 0.85
+const ROOF_HOLE_RIM_COL: String = "#8a6a4a"
+const ROOF_FALL_G: float = 1000.0
+const ROOF_CLOSE_S: float = 0.05
+const ROOF_FALL_MAX_S: float = 0.8
 const HOLE_PX: float = 70.0              # the hole around a fighter: its least radius on screen,
 const HOLE_BODY: float = 1.6             # ... or this many of his drawn heights if that is more (Camera's rule)
 const HOLE_GAP: float = 30.0             # it cuts up to this far in front of him (and of the building he is aimed at)

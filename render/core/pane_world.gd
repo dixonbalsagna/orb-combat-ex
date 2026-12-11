@@ -282,7 +282,7 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 		v.depth = host.fighter_z(i, a)
 		v.sag = mats.sag(vx, v.depth)
 		if _tiles != null:
-			v.sag -= _tiles.field.lift(wx, pose.y, v.depth)   # the body offset: he stands on what's drawn
+			v.sag -= _tiles.field.lift(wx, pose.y, v.depth) * _roof_lift(S, i, pose.y)   # the body offset: he stands on what's drawn
 		v.markers = markers and not host.intro_running()   # no head badge before the clock: UI's HUD is hidden too
 		# The intro: a fighter is out of sight until his fall starts (the sim holds him high above his spot until
 		# then), and so is his shadow on the ground he will land on.
@@ -484,6 +484,8 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 		seen.append(vis)
 		var f = S.fighters[i]
 		aim.append(int(f.aimB) if int(f.aimB) >= 0 and int(f.aimB) < S.buildings.size() else -1)
+		if aim[i] < 0 and WorldBrunt.roofOn():
+			aim[i] = _roof_aim(S, i)   # the house a roof send put him into: kept whole, as an aimed building is
 		if vis:
 			xa = minf(xa, c.x)
 			xb = maxf(xb, c.x)
@@ -1169,6 +1171,38 @@ func _horde_fallen(host: SimHost, a: float, cam_x: float, vp: Vector2) -> void:
 		if not _lying_seen(fv, near):
 			fv.visible = false
 			_fallen_at[j] = []
+
+
+## The house a body sent down into a roof went into (PlanetView.roof_in), for as long as that launch lasts, or -1: the occlusion keeps it whole as it
+## keeps a launch's aimed building (World's flight drops the aim at the roof), so a house he is inside is not cut down round him; he is in it.
+func _roof_aim(S: SimState, i: int) -> int:
+	var f = S.fighters[i]
+	if not f.splashed.has(WorldBrunt.MARK_ROOF):
+		return -1
+	var src: PlanetView = planet if planet.source == null else planet.source
+	var at: Array = src.roof_in.get(i, [])
+	if at.size() < 3 or float(at[1]) != float(f.launchN) or int(at[2]) < 0 or int(at[2]) >= S.buildings.size():
+		return -1
+	return int(at[2])
+
+
+## The share of the tile lift a body sent down into a roof takes (World's roof send; PlanetView.roof_in): none on his way in, so he meets
+## the roof as drawn (the lift is measured from the strip's ground, which on a hillside can be near a house's roof), and all of it at the
+## ground: it comes in over his fall from where he went in. 1 for any other body, and for one whose entry this pane never saw (a seek).
+func _roof_lift(S: SimState, i: int, y: float) -> float:
+	if not WorldBrunt.roofOn():
+		return 1.0
+	var f = S.fighters[i]
+	if String(f.state) != "launched" or not f.splashed.has(WorldBrunt.MARK_ROOF):
+		return 1.0
+	if not f.splashed.has(WorldBrunt.MARK_HOUSE):
+		return 0.0
+	var src: PlanetView = planet if planet.source == null else planet.source
+	var at: Array = src.roof_in.get(i, [])
+	if at.is_empty() or float(at[1]) != float(f.launchN):
+		return 1.0
+	var g: float = WorldTerrain.groundY(S, float(f.x))
+	return clampf((float(at[0]) - y) / maxf(float(at[0]) - g, 1.0), 0.0, 1.0)
 
 
 ## Whether any of a lying body is on this pane's screen: its middle or either end, inside near (the screen, padded).

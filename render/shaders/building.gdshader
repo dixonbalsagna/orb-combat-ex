@@ -162,6 +162,9 @@ uniform float open_core_tone = 0.8;  // ... its stone against the columns'
 uniform float open_door = 105.0;     // RenderLook.OPEN_DOOR: a lift door's height
 uniform float open_core_ghost = 0.85; // RenderLook.OPEN_CORE_GHOST: the share of the core's pixels gone inside the patch (it is the widest thing in a lobby)
 uniform float cut_plate = 9.0;       // RenderLook.CUT_PLATE: the edge of a floor's plate over and under a cleared floor
+uniform float roof_open = 3.0;       // RenderLook.ROOF_HOLE_TICKS (twice that with reduced flashing): the ticks a roof send's hole takes to open
+uniform vec4 roof_hole = vec4(17.0, 0.3, 0.85, 3.0);   // RenderLook.ROOF_HOLE_JAG, _RIM, _RIM_K and _DEEP: its edge's blocks, its rim's width as a share of the radius, how far the rim takes the broken colour, how far down it reaches (times the radius)
+uniform vec4 roof_hole_col : source_color = vec4(0.54, 0.42, 0.29, 1.0);   // RenderLook.ROOF_HOLE_RIM_COL: the broken edge (the house's own debris colour)
 uniform float spread_now = 0.0;      // the sim's tick (PlanetView._send_spread): a new stage and a new mark spread from where the building was hit
 uniform float spread_area = 8000.0;  // RenderLook.SPREAD_AREA_TICK: the pixels a tick the wave takes, on a screen of 1024 by 768
 uniform float spread_lag = 0.35;     // RenderLook.SPREAD_LAG and SPREAD_BLOCK: the wave's edge is ragged in blocks, a block as much as this late
@@ -488,7 +491,8 @@ void fragment() {
 	float core_state = v_frame.y - 4.0 * fxf;
 	bool f_wave = mod(floor(fxf * 0.5), 2.0) > 0.5;
 	bool f_wave2 = mod(floor(fxf * 0.25), 2.0) > 0.5;
-	bool f_blow = fxf > 7.5;
+	bool f_blow = mod(floor(fxf * 0.125), 2.0) > 0.5;
+	bool f_roof = fxf > 15.5;   // 16: a roof send's hole (row 6; planet_view _roof_hole)
 	int iid = int(bid);
 	float toward_z = v_shell.y + (v_shell.y < 0.0 ? v_shell.w : -v_shell.w);   // the shell's face toward the fighter plane
 	float px_area = spread_area * VIEWPORT_SIZE.x * VIEWPORT_SIZE.y / 786432.0 / PI;
@@ -516,6 +520,25 @@ void fragment() {
 		}
 		lag += spread_lag * win_hash(vec3(bid, blk.x + 40.0 * fract(v_winb.z), blk.y));
 	}
+	// The roof break (World's roof send): a house a body was sent down into is broken where he went in, a ragged hole round his entry (row 6:
+	// x from the shell's middle, y over the base, the radius, the tick it opened) that opens over roof_open ticks, with a broken rim of its own debris colour.
+	// The roof inside it is gone; what it showed (the lid under it, a wall he went in by) is the house's dark inside, so the hole is dark
+	// and never bares a lit room. Measured in the bent world, as the spread's point is.
+	float roof_rim = 0.0;
+	bool roof_dark = false;
+	if (f_roof) {
+		vec4 rh = win_at(iid, 6);
+		float rr = rh.z * clamp((spread_now - rh.w) / max(roof_open, 1.0), 0.0, 1.0);
+		vec3 rd = eye + v_view - bent_world(mat4(1.0), vec3(v_shell.x + rh.x, v_winb.x + rh.y, v_shell.y)).xyz;
+		float jag = 0.7 + 0.5 * win_hash(vec3(bid, floor(rd.x / roof_hole.x) + 13.0 * floor(rd.z / roof_hole.x), floor(rd.y / roof_hole.x)));
+		float ru = length(vec3(rd.x, rd.y < 0.0 ? rd.y / roof_hole.w : rd.y, rd.z)) / max(rr * jag, 0.001);   // down through the lid and the floors under it
+		float rx = length(rd.xz) / max(rr * jag, 0.001);   // across only: the lid under the roof's hole, at whatever depth under it
+		if (ru < 1.0 && roof) {
+			discard;
+		}
+		roof_dark = ru < 1.0 || (!roof && !wall && rx < 1.0);
+		roof_rim = 1.0 - smoothstep(1.0, 1.0 + roof_hole.y, min(ru, roof ? ru : rx));
+	}
 	if (f_wave) {
 		vec4 sp = win_at(iid, 5);
 		float sn = floor(sp.a * 0.25 + 0.01);
@@ -542,8 +565,8 @@ void fragment() {
 		if (v_wy > v_dmg.y - dmg_rag * hgt * win_hash(vec3(v_winb.z + (FRONT_FACING ? 0.0 : 0.25), seg, 5.0))) {
 			discard;
 		}
-	} else if (st > 1.5) {
-		// A part gone: one top corner (which one is the building's own) is sheared off in four steps. u is how far
+	} else if (st > 1.5 && !f_roof) {
+		// A part gone (a roof send's hole stands for it where he went in): one top corner (which one is the building's own) is sheared off in four steps. u is how far
 		// this pixel is from that edge of the building.
 		float wbox = roof ? v_dmg.z / roof_over : v_dmg.z;
 		float bw = clamp(dmg_bite.x * wbox, 14.0, 110.0) + 0.5 * (v_dmg.z - wbox);
@@ -937,6 +960,11 @@ void fragment() {
 				discard;   // no wall here
 			}
 		}
+	}
+	if (roof_dark) {
+		col = inside_c();   // a roof send's hole: what the roof covered is the house's dark inside
+	} else if (roof_rim > 0.0) {
+		col = mix(col, roof_hole_col.rgb, roof_hole.z * roof_rim);   // ... and its broken edge
 	}
 	col = mix(col * wl_mul + wl_add, col, lit_w);   // the world's light, but not on a lit pane
 	if (v_look.z > 0.001) {

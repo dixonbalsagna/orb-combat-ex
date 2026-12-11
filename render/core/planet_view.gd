@@ -173,6 +173,9 @@ var _drops: Dictionary = {}          # building -> [the height it is coming down
 var _blowing: Dictionary = {}        # building -> [the floors a blow-out has just put out (a bit a floor), x from its shell's middle, y over its base, the tick, sharing]: their panes go out as a wave
 var _hit_last: Dictionary = {}       # building -> [x from its shell's middle, y over its base, the tick]: where it was last hit (a blow-out comes some ticks after the hit)
 var _hit_at: Dictionary = {}         # building -> [world x or NAN, world y or NAN, rank, side]: where this frame's events hit it (consume; refresh empties it)
+var _roof_ev: Array = []             # the roof send (World's roof.json on): this frame's building_hit events, [b, actor, y, entry x or NAN, uy, spd, keep, T], for _roof_resolve
+var _roof_at: Dictionary = {}        # building -> [entry x, entry y, the tick]: where a roof send went into this house (its hole; shared by panes)
+var roof_in: Dictionary = {}         # fighter slot -> [entry y, his launch's number, the house]: a roof send's body went in there (PaneWorld's lift and occlusion; shared by panes)
 var _hit_side: Dictionary = {}       # building -> {floor: the side a held blow came from, -1 its left, 1 its right}
 var _share_n: int = 1                # the buildings sharing a wave's area: always one (each building's wave has the whole area a tick; the rows still carry the number)
 var _blasts: Array = []              # this frame's craters, [x, y]: a blast's wave starts at its height (consume; refresh empties it)
@@ -380,6 +383,8 @@ func _bs_share(S: SimState) -> bool:
 		_foot = source._foot
 		_top = source._top
 		_falls = source._falls
+		_roof_at = source._roof_at
+		roof_in = source.roof_in
 		_cut = source._cut
 		_cut0 = source._cut0
 		_win = source._win
@@ -677,7 +682,15 @@ func _send_spread(S: SimState, src: PlanetView) -> void:
 ## the crowd, and implodes start their buildings' sink at the ripple's delay.
 func consume(events: Array, T: float = 0.0) -> void:
 	flight.consume(events)
+	var roof: bool = WorldBrunt.roofOn()
 	for e in events:
+		if roof:
+			if e.type == "building_hit":
+				_roof_ev.append([int(e.b), int(e.actor), float(e.y), NAN, float(e.uy), float(e.spd), float(e.keep), T])
+			elif e.type == "debris" and not _roof_ev.is_empty():
+				var r: Array = _roof_ev[-1]
+				if is_nan(float(r[3])) and float(r[7]) == T and int(e.n) == 6 and absf(float(e.y) - float(r[2]) - 20.0) < 0.01:
+					r[3] = float(e.x)   # World's roof hit throws 6 bits from where he went in, 20 over it (WorldBrunt.roofHit)
 		if pane_sweep:
 			_touch(e)
 		if fill_on and (e.type == "water_fill" or e.type == "water_wave"):
@@ -742,6 +755,61 @@ func _note_hit(e) -> void:
 		for k in range(int(e.floor), int(e.floor) + WorldBrunt.HIT_FLOORS):
 			sides[k] = side
 		_hit_side[bi] = sides
+
+
+## The roof sends among the ticks' building_hit events since the last refresh (World's roof.json on): a house hit by a body whose launch was
+## aimed down into a roof (WorldBrunt.MARK_ROOF in his splashed). It breaks where he went in (_roof_hole; its stage spreads from there), and
+## a house it brought down comes down with him (_falls, with his fall's start: from where he went in, at his speed down after the house took
+## its share, World's houseKeep). His entry is the 6 bits World throws from it; a seek or a late join, which saw no event, takes the roof's middle.
+func _roof_resolve(S: SimState) -> void:
+	for r in _roof_ev:
+		var bi: int = int(r[0])
+		var k: int = int(r[1])
+		if bi < 0 or bi >= S.buildings.size() or k < 0 or k >= S.fighters.size():
+			continue
+		var b = S.buildings[bi]
+		var f = S.fighters[k]
+		if not WorldBrunt.isHouse(b) or not f.splashed.has(WorldBrunt.MARK_ROOF):
+			continue
+		var ex: float = float(r[3]) if not is_nan(float(r[3])) else b.x
+		_roof_at[bi] = [ex, float(r[2]), float(S.tick)]
+		roof_in[k] = [float(r[2]), float(f.launchN), bi]
+		_touched[bi] = true
+		if _hit_at.has(bi):
+			_hit_at[bi][0] = ex
+		if not b.alive and not _falls.has(bi):
+			_falls[bi] = [float(r[7]), -1.0, maxf(0.0, -float(r[5]) * float(r[4]) * float(r[6])), float(r[2])]
+	_roof_ev.clear()
+
+
+## A roof send's hole in house bi for building.gdshader (row 6, flag 16): x from its shell's middle, y over its base, the radius, the tick it
+## opened. It is in the roof's top over where he went in (World's arcs mostly come in by the top of the near wall, at the house's middle
+## depth, which the camera does not see), kept inside the house's width. Empty while the roof send is off, and on any house it has not holed
+## or is not bringing down.
+func _roof_hole(S: SimState, bi: int, b, h: float, stage: int) -> Array:
+	if not WorldBrunt.roofOn() or not WorldBrunt.isHouse(b):
+		return []
+	var falling: bool = _falls.has(bi) and (_falls[bi] as Array).size() > 2
+	if not falling and not (b.alive and WorldBrunt.holed(b)):
+		return []
+	var base: float = WorldStructures.baseY(S, b)
+	var at: Array = _roof_at.get(bi, [b.x, base + h, -1.0e9])
+	var ps: Array = _parts[bi]
+	var r: float = minf(RenderLook.ROOF_HOLE_R, RenderLook.ROOF_HOLE_W * b.w)
+	var inner: float = maxf(0.5 * b.w - 0.6 * r, 0.0)
+	var dx: float = clampf(SimWrap.sdx(b.x, float(at[0])), -inner, inner) - float(ps[RenderShapes.shell(ps)][RenderShapes.X])
+	return [dx, _drawn_top(bi, b, h, stage), r, float(at[2])]
+
+
+## The top of house bi's parts as drawn at standing height H (RenderShapes.span): its roof stands over the sim's height, which is the walls'.
+func _drawn_top(bi: int, b, H: float, stage: int) -> float:
+	var top: float = 0.0
+	var ps: Array = _parts[bi]
+	for j in range(ps.size()):
+		var sp: Array = RenderShapes.span(ps[j], j == 0, H, b.h, stage, false)
+		if not sp.is_empty():
+			top = maxf(top, float(sp[1]))
+	return top
 
 
 ## Where this frame's events hit building bi, for the shader: across from its shell's middle (inside its width) and up
@@ -831,6 +899,8 @@ func _spread_ticks() -> float:
 
 ## Every spread and every growing mark is over: each building as it stands, at once (the sim's tick went back).
 func _settle(S: SimState) -> void:
+	_roof_at.clear()   # the holes as the sim stands after the seek: a holed house's at its roof's middle (_roof_hole)
+	roof_in.clear()
 	var all: Dictionary = {}
 	for bi in _busy:
 		all[bi] = true
@@ -981,6 +1051,8 @@ func near_chunks() -> int:
 ## Props: buildings, roofs, trees and civilians whose state changed, or whose ground did (they stand on the ground as
 ## drawn at their own depth, so a bowl in depth does not leave them floating).
 func refresh(S: SimState, force: bool) -> void:
+	if not _roof_ev.is_empty():
+		_roof_resolve(S)
 	var dirty: PackedByteArray = ground.dirty
 	var dchg: bool = force or ground.any_dirty
 	_grow.clear()
@@ -1776,7 +1848,24 @@ func _set_building(S: SimState, bi: int, b, h: float) -> int:
 	var foot: Vector2 = _foot[bi]
 	var standing: bool = b.alive
 	var sink: float = 0.0
-	if _falls.has(bi):
+	if _falls.has(bi) and (_falls[bi] as Array).size() > 2:
+		# A roof send brought it down (_roof_resolve): its top falls as he does, from where he went in, and the gap over him closes in
+		# ROOF_CLOSE_S, so he passes over what is left of it. Gone when its top is down to the lowest ground under it (on a hillside its
+		# footing reaches below its base), so nothing of it is left standing to go in one frame.
+		var f: Array = _falls[bi]
+		var t: float = S.T - float(f[0])
+		var hs: float = float(f[1])
+		var top0: float = _drawn_top(bi, b, hs, stage) if hs >= 0.0 else 0.0   # its roof's top as drawn, over the sim's height
+		var gap: float = maxf(0.0, top0 - (float(f[3]) - WorldStructures.baseY(S, b))) * minf(1.0, t / RenderLook.ROOF_CLOSE_S)
+		var top_h: float = top0 - (float(f[2]) * t + 0.5 * RenderLook.ROOF_FALL_G * t * t) - gap
+		var low: float = minf(0.0, foot.x - WorldStructures.baseY(S, b))
+		if hs < 0.0 or top_h <= low or t >= RenderLook.ROOF_FALL_MAX_S:
+			_falls.erase(bi)
+		else:
+			standing = true
+			h = hs
+			sink = clampf(top0 - top_h, 0.0, top0 - low)
+	elif _falls.has(bi):
 		var f: Array = _falls[bi]
 		var u: float = (S.T - float(f[0])) / RenderLook.IMPLODE_S
 		if u >= 1.0 or float(f[1]) < 0.0:
@@ -1934,6 +2023,10 @@ func _write_windows(S: SimState, bi: int, b, sink: float = 0.0, spans = null) ->
 		flags += 8.0
 		more[6] = Color(float(going & 0xFFFFFF), float((going >> 24) & 0xFFFFFF), float((going >> 48) & 0x3FFF), 0.0)
 		more[7] = Color(float(bw[1]), float(bw[2]), float(bw[3]), float(bw[4]))
+	var hole: Array = _roof_hole(S, bi, b, float(dr[0]), int(dr[1]))
+	if not hole.is_empty():
+		flags += 16.0
+		more[1] = Color(float(hole[0]), float(hole[1]), float(hole[2]), float(hole[3]))   # a house has no marks (_marks_of): row 6 is free
 	if _spread.has(bi):
 		var sp: Array = _spread[bi]
 		flags += 2.0
@@ -2308,6 +2401,7 @@ func set_calm(on: bool) -> void:
 	if _bld_mat != null:
 		for m in [_bld_mat, _front_mat]:
 			m.set_shader_parameter("spread_area", RenderLook.SPREAD_AREA_TICK * (RenderLook.SPREAD_CALM if on else 1.0))   # a stage spreads at half the pace
+			m.set_shader_parameter("roof_open", RenderLook.ROOF_HOLE_TICKS / (RenderLook.SPREAD_CALM if on else 1.0))   # ... and a roof's hole opens at half the pace
 
 
 ## The ground's calm uniforms as the calm stands (set_calm, and a material made again mid-session, which would otherwise keep the
@@ -2967,6 +3061,9 @@ func row0_faces(S: SimState, cam_x: float, reach: float, deep: bool = false) -> 
 func _building_mat() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = BUILDING_SHADER
+	m.set_shader_parameter("roof_open", RenderLook.ROOF_HOLE_TICKS / (RenderLook.SPREAD_CALM if _calm else 1.0))
+	m.set_shader_parameter("roof_hole", Vector4(RenderLook.ROOF_HOLE_JAG, RenderLook.ROOF_HOLE_RIM, RenderLook.ROOF_HOLE_RIM_K, RenderLook.ROOF_HOLE_DEEP))
+	m.set_shader_parameter("roof_hole_col", RenderLook.col(RenderLook.ROOF_HOLE_RIM_COL))
 	m.set_shader_parameter("inside", RenderLook.col(RenderLook.BUILDING_INSIDE))
 	m.set_shader_parameter("inside_tile", RenderLook.col(RenderLook.BUILDING_INSIDE_TILE))
 	m.set_shader_parameter("room_lit", RenderLook.col(RenderLook.ROOM_LIT))
@@ -3172,6 +3269,9 @@ func _make_props(S: SimState) -> void:
 	_blasts.clear()
 	_hit_at.clear()
 	_hit_side.clear()
+	_roof_ev.clear()
+	_roof_at.clear()
+	roof_in.clear()
 	_last_tick = -1
 	_fold = []
 	for bi in range(nb):

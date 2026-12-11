@@ -582,7 +582,8 @@ func tick(vw: float, vh: float) -> void:
 	# VFX draws some of the reference consumer's effects itself; those events are kept from the consumer so nothing
 	# is drawn twice: a fall's debris while its collapses are on, and debris, fire and dust while its earth effects
 	# are on (VfxHub.reference_events).
-	fxv.consume(S, _clash_sparks(S, vfx.reference_events(_without_fall_debris(S, S.out.fx) if vfx.enabled and vfx.destruction_enabled else S.out.fx)))
+	var fx: Array = _roof_depth(S, S.out.fx) if WorldBrunt.roofOn() else S.out.fx   # a roof send's debris and dust at the house's own depth
+	fxv.consume(S, _clash_sparks(S, vfx.reference_events(_without_fall_debris(S, fx) if vfx.enabled and vfx.destruction_enabled else fx)))
 	impact.scorch_sparks = not (vfx.enabled and vfx.embers_enabled)
 	impact.water_marks = not (vfx.enabled and vfx.water_enabled)
 	impact.ejecta_marks = not (vfx.enabled and vfx.earth_enabled)
@@ -591,7 +592,7 @@ func tick(vw: float, vh: float) -> void:
 	if S.stage != null:
 		pending_cues.append_array(audio_cues.consume_others(S, other_events()))   # 2v2: the brink's call from the other fights (Audio, parked behind coop_cues.json)
 	drained.emit(S.out.fx, lines)
-	vfx.consume(S, S.out.fx)
+	vfx.consume(S, fx)
 	if draw_others and S.stage != null and vfx.has_method("consume_others"):
 		# 2v2: VFX draws the other fights' effects from their own events, pushed from here (its hub.consume_others)
 		vfx.set("host_pushes", true)
@@ -651,6 +652,37 @@ func _clash_sparks(S: SimState, events: Array) -> Array:
 			out.append(m)
 		else:
 			out.append(e)
+	return out
+
+
+## The roof send (World's roof.json on): a tick's events with the debris and dust of a house a body was sent down into this tick (a building_hit
+## on a house by a launch aimed into a roof, WorldBrunt.MARK_ROOF) made at the house's own depth, for the consumers that draw them at an event's
+## depth (VFX's earth; the reference consumer in a match with depth on): the 6 bits World throws from his entry and the bits it throws from the
+## house itself (at its x) in its middle, its dust along its front. Copies, as the clash's sparks are: the sim's own events are never touched,
+## and a tick with no roof hit is the same list.
+static func _roof_depth(S: SimState, fx: Array) -> Array:
+	var hits: Array = []
+	for e in fx:
+		if e.type == "building_hit" and int(e.b) >= 0 and int(e.b) < S.buildings.size() and int(e.actor) >= 0 and int(e.actor) < S.fighters.size():
+			var b = S.buildings[int(e.b)]
+			if WorldBrunt.isHouse(b) and S.fighters[int(e.actor)].splashed.has(WorldBrunt.MARK_ROOF):
+				hits.append([b, float(e.y)])
+	if hits.is_empty():
+		return fx
+	var out: Array = []
+	for e in fx:
+		var m = e
+		if e.type == "debris" or e.type == "dust":
+			for h in hits:
+				var b = h[0]
+				if absf(SimWrap.sdx(b.x, float(e.x))) < 0.005 or (e.type == "debris" and int(e.n) == 6 and absf(float(e.y) - float(h[1]) - 20.0) < 0.01):
+					m = SimState.FxEvent.new()
+					for pr in e.get_property_list():
+						if int(pr["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+							m.set(pr["name"], e.get(pr["name"]))
+					m.z = b.z + (0.8 * SimBox.halfZ(b) if e.type == "dust" else 0.0)
+					break
+		out.append(m)
 	return out
 
 
