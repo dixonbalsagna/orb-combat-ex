@@ -196,7 +196,7 @@ landmarks = []
 for i in cities:
     biome = BIOME_NAME[pb[i][0]] if pb[i][0] > 0 else 'plains'
     if i == hub:
-        nm = 'Bell Tower'
+        nm = 'Clock Tower'
         used.add(nm)
     else:
         nm = make('7:landmark:%d' % i, 'landmark', biome)

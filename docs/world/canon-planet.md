@@ -8,12 +8,12 @@ Owner: World and Environment, with Narrative's place-name grammar (`docs/narrati
 
 - **The old fixed planet's names are kept where the geography matches** (Orb's earlier question 3 in the place-name note): **Bellgate** is the hub city (the one nearest all the others), **Kilnstead** the town nearest it, **Farwatch** the town farthest from it, **Netmend** the town on the coast; **Longwater** the great sea, **Furrowlea** the first plains, **Deepholt** the great forest, **Sunwaste** the desert, **Anvilfell** the high range. Nine of the old ten names live again (all but Windlea), each still on the kind of ground it was named for.
 - **Everything else comes from Narrative's grammar** (a stem for what the land is like plus a suffix for what the place is; a city half from the trades), picked from a hash of the place's own seed, so the same planet always gives the same names and nothing is stored but the table. The rules are theirs (one word of at most 12 letters, unique, no doubled letter at the join, never a school, hospital or place of worship); the blocklist is Legal's 10 starting entries and the 11 real towns of RL-149; I checked every name against it.
-- **Landmarks:** one for each city, two words (a stem and a noun: tower, spire, bridge, falls, stair, light, rock; never a building people go to for help or prayer: c08). Bellgate keeps its **Bell Tower**.
+- **Landmarks:** one for each city, two words (a stem and a noun: tower, spire, bridge, falls, stair, light, rock; never a building people go to for help or prayer: c08). Bellgate keeps its **Clock Tower**.
 - **Three outposts** (Orb: "I like the idea of a remote research station"; section 4): **Glasswatch** on the south shelf, **Rimewatch** high on the ice sheet, **Thawwatch** on a floe at the north pole.
 
 | City | Land | Landmark |
 | :--- | :--- | :--- |
-| **Bellgate** (the hub) | desert edge | Bell Tower |
+| **Bellgate** (the hub) | desert edge | Clock Tower |
 | Mosshold | forest | Wren Light |
 | Hazelgate | forest | Elm Tower |
 | Larkford | plains | Loom Falls |
@@ -38,7 +38,7 @@ The planet's `story` section (`data/biomes/planet.json`, empty today) holds stor
 
 | | **A canon planet for the story** | **A random planet for each run** |
 | :--- | :--- | :--- |
-| **What the player gets** | The same world every campaign: Bellgate is always the hub, the Bell Tower always stands in it, a fallen city is a loss the player remembers, and the protagonists know the map | A different map every run: new neighbours, new geography, new names |
+| **What the player gets** | The same world every campaign: Bellgate is always the hub, the Clock Tower always stands in it, a fallen city is a loss the player remembers, and the protagonists know the map | A different map every run: new neighbours, new geography, new names |
 | **For the story** | Narrative can write about places (a rival who grew up in Farwatch, a fall of Bellgate) and the story beats can name them. Consistent and recognisable is Orb's word | Beats are generic ("{place} has fallen"); a story about a place cannot exist before the planet does |
 | **Replay value** | From which slices a stage touches down at (the picker is random), from the run's choices and the branching fights, not from the map | Higher from the map itself, lower from the story |
 | **Risks** | Familiarity: after a few campaigns the map is known. Mitigation: five fights and a boss over a planet with 42 places and arenas of different sizes (small circles); the damage a campaign leaves is itself new each time | Cities and landmarks are not a character; a seed could produce a poor planet (the minimum guards the slices, not the planet) |

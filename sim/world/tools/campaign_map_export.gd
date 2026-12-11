@@ -225,7 +225,7 @@ func _nameByRole(P: WorldPlanet.Planet, places: Array) -> void:
 	if hub < 0:
 		return
 	places[hub].name = "Bellgate"
-	places[hub].landmark = "Bell Tower"
+	places[hub].landmark = "Clock Tower"
 	var near: int = -1
 	var far: int = -1
 	var dn: float = 2.0

@@ -59,7 +59,7 @@ Make them again (the same code and data give the same bytes; two fresh runs matc
 
 The canon proposal (`docs/world/canon-planet.md`) was drawn on the planet as it was before generation 2. **None of its 42 places is where a place stands now** (seed 7 now has 54). Its written rule is therefore applied to today's planet, for seed 7 at medium only:
 
-- Bellgate (the city nearest all the others), with the Bell Tower; Kilnstead (the town nearest it); Farwatch (the town farthest from it); Netmend (a town on the coast).
+- Bellgate (the city nearest all the others), with the Clock Tower; Kilnstead (the town nearest it); Farwatch (the town farthest from it); Netmend (a town on the coast).
 - Longwater (the largest sea), Furrowlea (the largest plains), Deepholt (the largest forest), Sunwaste (the largest desert), Anvilfell (the largest mountain range).
 
 Every other place has no name. `canonProposal` lists the old city, town and landmark names; a prototype may borrow them as placeholders, but they are not canon for any place. Legal has seen every name in these files (RL-149 for the name banks, RL-163 to RL-168 for the nine kept names and Everhold). The proposal's other region and outpost names are left out because Legal has not seen them.

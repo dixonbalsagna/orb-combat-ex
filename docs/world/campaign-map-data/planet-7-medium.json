@@ -10,7 +10,7 @@
    {"in":"Lamprise","name":"Mill Rock"},
    {"in":"Quayford","name":"Brass Spire"},
    {"in":"Fallowhold","name":"Barley Bridge"},
-   {"in":"Bellgate","name":"Bell Tower"},
+   {"in":"Bellgate","name":"Clock Tower"},
    {"in":"Barleyhaven","name":"Spool Stair"},
    {"in":"Spoolhaven","name":"Fallow Bridge"}
   ],
@@ -124,7 +124,7 @@
   {"ground":"savanna","id":0,"kind":"city","landmark":null,"lat":22.03,"lon":-129.95,"name":null,"radius":6500.0},
   {"ground":"plains","id":1,"kind":"city","landmark":null,"lat":29.2,"lon":91.23,"name":null,"radius":6500.0},
   {"ground":"plains","id":2,"kind":"city","landmark":null,"lat":-34.18,"lon":-157.36,"name":null,"radius":6500.0},
-  {"ground":"forest","id":3,"kind":"city","landmark":"Bell Tower","lat":-29.49,"lon":44.99,"name":"Bellgate","radius":6500.0},
+  {"ground":"forest","id":3,"kind":"city","landmark":"Clock Tower","lat":-29.49,"lon":44.99,"name":"Bellgate","radius":6500.0},
   {"ground":"plains","id":4,"kind":"city","landmark":null,"lat":41.65,"lon":-82.65,"name":null,"radius":6500.0},
   {"ground":"plains","id":5,"kind":"city","landmark":null,"lat":-27.26,"lon":-32.95,"name":null,"radius":6500.0},
   {"ground":"forest","id":6,"kind":"city","landmark":null,"lat":35.72,"lon":-16.19,"name":null,"radius":6500.0},

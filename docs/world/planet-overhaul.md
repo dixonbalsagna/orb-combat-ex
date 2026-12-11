@@ -11,7 +11,7 @@ Sources: `docs/world/canon-planet.md`, `docs/world/gen3-field.md`, `docs/world/r
 - **Plates** (B, `plates-b.md`): ranges on plate edges, island arcs and trenches, rifts, hotspot chains, coasts that bend. **Shipped off** (`land.json` `b.enabled` false).
 - **Erosion and rivers** (C, `rivers.md`): flow routed over the planet, rivers cut into the ring. **Shipped off** (`rivers.json` `enabled` false).
 - **Gen 3, the field** (`gen3-field.md`): the sim's ground is a lattice of nodes on a cube-sphere, 128 units apart (a 512-unit bake read whole at load, the 128 nodes read on demand), joined by triangles, with crater and scar records laid on top. It is gen 2's ground, sampled; it does not add anything new to look at.
-- **Places and landmarks:** cities, towns and outposts placed by rules over the same ground (`sites`, `outposts.md`, `canon-planet.md`'s Everhold); a landmark is a building with a `landmark` index (the Bell Tower; the hill chapel, which Legal bars as a target).
+- **Places and landmarks:** cities, towns and outposts placed by rules over the same ground (`sites`, `outposts.md`, `canon-planet.md`'s Everhold); a landmark is a building with a `landmark` index (the Clock Tower; the hill chapel, which Legal bars as a target).
 
 **What a player sees from a fight.** Three things Orb has said, and what I think is behind each:
 
