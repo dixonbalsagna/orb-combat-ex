@@ -121,3 +121,7 @@ I take the eleven as first values. Line 5 should count reversals after a turn to
 - **Two lines the camera can't meet alone:**
   - A wind-up at you that begins outside the picture happens 0 to 3 times a minute, because the picture no longer holds every enemy in reach. The stand-in's "enemies only wind up where you can see them" is the sim-side answer.
   - Line 3 (your fighter moving a quarter of the width in a second) reads worse with a still zone by design: your fighter moves inside the box instead of the world moving round them.
+
+## Carry-frame, 2026-12-11
+
+Simulation's flight slots (`docs/sim/fall-flight-api.md`, behind `data/fight/horde.json` `flight.enabled`, off): a felled body flies on in slot 5 to 8 while its place refills. The camera reads cue `horde_carry` and swaps its own state for the two slots the way the sim swaps them, first thing in its tick: each body's framing weights and wind-up flag, and every slot number it holds (a focus, a partner, a held target, a shot's body). The flier is then framed as a launched pack body in its place is, and a carried focus is let go as a knock-out is (a body in flight is not in the fight), with the still half second. The rig's per-slot state grows to the match's nine slots. Its framing loops walk every body, flight slots too: they frame bodies, not places, and a flier left out would drop from the picture. The test pads' place loops stop at `SimHorde.placeEnd()`. `pile_calm_check`'s carry rows compare a carried flight with the same flight in place, picture for picture.

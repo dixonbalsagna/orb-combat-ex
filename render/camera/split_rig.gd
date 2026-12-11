@@ -215,6 +215,7 @@ var _pc_t: float = 0.0                     # time in this state
 var _pc_zoom: float = 1.0                  # the one view's size by pace (CamParams.PACE_ZOOM), eased
 var turn_cut: bool = true                  # the ring's turn: a hard cut to a wide on its tick and back (CamParams.TURN_*)
 var turn_cuts: int = 0
+var carries: int = 0   # carry-frame: horde_carry cues the rig has read (tools)
 var _turn_t: float = -1.0                  # time into the turn's wide, or -1
 var _wp_t: Array = [-1, -1]               # a catch-up whip's tick per pane (-1 none), and where its focus started
 var _wp_x0: Array = [0.0, 0.0]
@@ -430,6 +431,7 @@ var _started: bool = false
 ## many-body framing is on: the pack is framed with the seats as one versus many frames its guards (docs/camera/one-v-many.md).
 func _roster(S: SimState) -> Array:
 	_horde = S.hordeOn
+	_slots_fit(S.fighters.size())
 	_F_out.fill(false)
 	if not _horde:
 		return S.fighters
@@ -448,6 +450,74 @@ func _roster(S: SimState) -> Array:
 			if k < _F_out.size():
 				_F_out[k] = true
 	return r
+
+
+## carry-frame: the rig's per-slot state is as long as the match's slots: nine in a Pile-On with Simulation's flight slots on
+## (docs/sim/fall-flight-api.md), five otherwise. A slot added starts away, at no weight.
+func _slots_fit(n: int) -> void:
+	while _F_out.size() < n:
+		_F_out.append(false)
+		_many_w.append(0.0)
+		_many_pw[0].append(0.0)
+		_many_pw[1].append(0.0)
+		_poc_wind.append(false)
+		_tgf_hw.append(0.0)
+
+
+## The rig's slot numbers that name a body (a pack slot can be any of them in a horde match). A carry swaps them as the sim swaps its own.
+const _CF_INTS: Array = ["_slam_slot", "e_slot", "solo_slot", "chase_slot", "_launch_victim", "_lg_slot", "_lg_tgt", "_wd_slot", "_wd_tgt", "_in_slot", "story_a", "story_d", "_rally_body", "_pk_slot", "_ov_slot", "_rv_slot", "_ft_slot", "_sh_slot", "_many_partner", "_ho_eslot", "_ho_solo"]
+const _CF_PAIRS: Array = ["_cl_pc_slot", "_poc_focus", "_poc_cand", "_tgf_pc"]
+
+
+## carry-frame: cue horde_carry (SimHorde.carry): the body in place `text` flies on in flight slot `actor`, the same body mid-flight, and the place
+## holds the flight slot's away body. The sim has swapped the two slots before the rig's tick, so the rig swaps its own state for them the same
+## way, first thing: each body's weights and wind-up flag go with it, and every slot number the rig holds for one names the other (a focus, a
+## partner, a held target, a shot's body). The picture is then the one it would be with the body flying on in its place: the flier is framed
+## as a launched pack body is, and a carried focus is let go as a knock-out is (_poc_focus_tick: a body in flight is not in the fight), with
+## the knock-out's still half second. The place that refills is a new body and eases in from no weight. Nothing happens without the cue.
+func _carry_read(S: SimState, events: Array) -> void:
+	for j in _cf.keys():
+		var k: int = int(_cf[j])
+		if int(j) >= _F_out.size() or bool(_F_out[int(j)]) or k >= _F_out.size() or not bool(_F_out[k]):
+			_cf.erase(j)   # (the flier landed and its slot is free, or the place took a new body)
+	if not _horde:
+		return
+	for ev in events:
+		if String(_ef(ev, "type", "")) != "cue" or String(_ef(ev, "kind", "")) != "horde_carry":
+			continue
+		var j: int = int(_ef(ev, "actor", -1))
+		var k: int = int(String(_ef(ev, "text", "-1")))
+		if k < SimHorde.seats or j < SimHorde.seats or j == k or j >= _F_out.size() or k >= _F_out.size():
+			continue
+		for arr in [_many_w, _many_pw[0], _many_pw[1], _poc_wind, _tgf_hw]:
+			var t = arr[k]
+			arr[k] = arr[j]
+			arr[j] = t
+		for name in _CF_INTS:
+			set(name, _cf_other(int(get(name)), k, j))
+		for name in _CF_PAIRS:
+			var a: Array = get(name)
+			for i in range(a.size()):
+				a[i] = _cf_other(int(a[i]), k, j)
+		for p in _tgf:
+			for i in range(p.size()):
+				p[i] = _cf_other(int(p[i]), k, j)
+		if _pn.has("slot"):
+			_pn["slot"] = _cf_other(int(_pn["slot"]), k, j)
+		_cf[j] = k
+		carries += 1
+
+
+static func _cf_other(v: int, a: int, b: int) -> int:
+	return b if v == a else (a if v == b else v)
+
+
+## carry-frame: the flight slot whose body left place k while k waits away, or -1.
+func _cf_flier(k: int) -> int:
+	for j in _cf.keys():
+		if int(_cf[j]) == k and int(j) < _F_out.size() and not bool(_F_out[int(j)]):
+			return int(j)
+	return -1
 
 
 ## A rush's target as the rig reads it. In a horde match only a rush at the pair counts (the door, the pin and the arrival are the pair's
@@ -691,6 +761,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_poc_cand = [-1, -1]
 	_poc_cand_n = [0, 0]
 	_poc_wind.fill(false)
+	_cf.clear()   # (carry-frame: no body carried yet)
 	_tgf_pf = 0.0   # (w12-target-frame-keep: a new match starts with the keep at rest)
 	_tgf_hsh = 0.0
 	_tgf_sh = 0.0
@@ -911,6 +982,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 ## unfold, relocate are read; the rest ignored).
 func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
 	_F = _roster(S)
+	_carry_read(S, events)
 	var seated: bool = _horde and _F_pair.size() == 2 and (_F[0] != _F_pair[0] or _F[1] != _F_pair[1])   # a horde match: a seat joined or left, and the pair is other bodies now
 	_F_pair = [_F[0], _F[1]] if _horde else []
 	if p_vw < 2.0 or p_vh < 2.0:
@@ -1709,6 +1781,13 @@ func read_size(S: SimState, i: int) -> float:
 func _pair_mid(S: SimState) -> float:
 	var x0: float = float(_F.front().x)
 	var off: float = 0.0
+	if _horde and S.fallOn:
+		# carry-frame: the places only (a free flight slot is no body), a carried body counted in the place it left while that place waits
+		var n: int = mini(_F.size(), SimHorde.placeEnd())
+		for k in range(n):
+			var j: int = _cf_flier(k) if k >= SimHorde.seats and bool(_F_out[k]) else -1
+			off += SimWrap.sdx(x0, (_F[j] if j >= 0 else _F[k]).x)
+		return SimWrap.wrap(x0 + off / float(n))
 	for f in _F:
 		off += SimWrap.sdx(x0, f.x)
 	return SimWrap.wrap(x0 + off / float(_F.size()))
@@ -3989,7 +4068,7 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
 func _many_pane_tick(S: SimState, i: int) -> void:
 	_many_pzf[i] = 1.0
 	_many_pull[i] = 0.0
-	var n: int = mini(_F.size(), 5)
+	var n: int = mini(_F.size(), _many_w.size())
 	if not (many_framing or _horde) or n <= 2:
 		return
 	var pw: Array = _many_pw[i]
@@ -4461,6 +4540,7 @@ var _poc_cand: Array = [-1, -1]       # ... the enemy that would take over, and 
 var _poc_cand_n: Array = [0, 0]
 var _poc_push_t: float = -100.0  # ... the last blow push it let through
 var _poc_wind: Array = [false, false, false, false, false]   # ... a pack body that began a wind-up at a seat outside the picture: framed until it ends
+var _cf: Dictionary = {}   # carry-frame: flight slot -> the place its body left (Simulation's cue horde_carry), while the body flies and the place waits
 var target_frame: bool = CamPlaces.piece("hordeTargetFrame")   # w11-target-frame: in a horde match with the kept target on, each seat's target is framed in its picture as a body in reach is (the target spec's S9; data/camera/swing.json pieces, off on main)
 var reduced_pan_cap: bool = CamPlaces.piece("reducedPanCap")   # with Reduce flashing on, a launched body's chase pans and zooms no faster than PAN_CAP_REDUCED, eased, never losing a fighter (data/camera/swing.json pieces; docs/camera/pending/reduced-pan-cap)
 var _pc_prev: Array = [Vector3.ZERO, Vector3.ZERO]   # each pane's displayed camera last tick, as the cap left it
@@ -5739,7 +5819,7 @@ func _clear_demand(S: SimState, f: SplitFrame, i: int, region: Rect2) -> Diction
 	var n_base: int = subj.size()
 	if (many_framing or _horde) and _F.size() > 2 and solo_slot < 0:
 		# the bodies in the framing set are acted on too (one versus many): the shared view's set, or the pane's assigned bodies
-		for mk in range(2, mini(_F.size(), 5)):
+		for mk in range(2, mini(_F.size(), _many_w.size())):
 			var wk: float = float(_many_w[mk]) if f.sep < 0.5 else float(_many_pw[i][mk])
 			if wk >= 0.5:
 				subj.append(mk)
@@ -6028,7 +6108,7 @@ func _make_frame(S: SimState) -> SplitFrame:
 	if (many_framing or _horde) and _F.size() > 2 and sep >= 0.5:
 		# in a split view a body is off the frame when neither pane shows him (the merged set's list is for the one view)
 		var marks: Array = []
-		for mk in range(2, mini(_F.size(), 5)):
+		for mk in range(2, mini(_F.size(), _many_w.size())):
 			var mg = _F[mk]
 			var seen: bool = false
 			for pi in range(2):

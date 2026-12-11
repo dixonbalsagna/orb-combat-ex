@@ -436,7 +436,7 @@ func _blow() -> void:
 	_run(S, rig, SETTLE, _idle, 2, false)
 	var A = S.fighters[0]
 	for t in range(40):
-		for k in range(S.fighters.size()):
+		for k in range(SimHorde.placeEnd()):
 			if k >= SimHorde.seats and not S.fighters[k].out:
 				S.fighters[k].hd.phase = 5
 				S.fighters[k].hd.t = S.tick + 100000
@@ -656,7 +656,7 @@ func _pair_pad(S: SimState, t0: int) -> SimIntent:
 	if t == 60:
 		_pr_aim = -1
 		_pr_side = 1.0 if A.face >= 0.0 else -1.0
-		for k in range(S.fighters.size() - 1, SimHorde.seats - 1, -1):
+		for k in range(SimHorde.placeEnd() - 1, SimHorde.seats - 1, -1):
 			var M = S.fighters[k]
 			if not M.out and M.hd != null and M.hd.phase != 6:
 				_pr_aim = k
@@ -673,7 +673,7 @@ func _pair_pad(S: SimState, t0: int) -> SimIntent:
 		M.hd.phase = 5
 		M.hd.t = S.tick + 100000
 		var j := 0
-		for k in range(SimHorde.seats, S.fighters.size()):
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):
 			var O = S.fighters[k]
 			if k == _pr_aim or O.out or O.hd == null or O.hd.phase == 6:
 				continue

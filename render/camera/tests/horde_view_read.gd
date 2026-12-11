@@ -72,7 +72,7 @@ static func _near(S: SimState, s: int):
 	var a = S.fighters[s]
 	var best = null
 	var bd: float = INF
-	for k in range(SimHorde.seats, S.fighters.size()):
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
 		var f = S.fighters[k]
 		if f.out or f.hd.phase < 1 or f.hd.phase > 5:
 			continue
@@ -129,7 +129,7 @@ static func _intent(S: SimState, p: Pad, t: int) -> SimIntent:
 			i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
 			i.dash = absf(dx) > 1500.0
 	var target = null
-	for k in range(SimHorde.seats, S.fighters.size()):
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
 		var f = S.fighters[k]
 		if f.out or f.hd.phase != 3 or S.horde.mark[k] != p.seat:
 			continue

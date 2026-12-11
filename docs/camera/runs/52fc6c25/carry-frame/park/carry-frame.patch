@@ -1,0 +1,530 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index e7d368e..525e0d4 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -215,6 +215,7 @@ var _pc_t: float = 0.0                     # time in this state
+ var _pc_zoom: float = 1.0                  # the one view's size by pace (CamParams.PACE_ZOOM), eased
+ var turn_cut: bool = true                  # the ring's turn: a hard cut to a wide on its tick and back (CamParams.TURN_*)
+ var turn_cuts: int = 0
++var carries: int = 0   # carry-frame: horde_carry cues the rig has read (tools)
+ var _turn_t: float = -1.0                  # time into the turn's wide, or -1
+ var _wp_t: Array = [-1, -1]               # a catch-up whip's tick per pane (-1 none), and where its focus started
+ var _wp_x0: Array = [0.0, 0.0]
+@@ -430,6 +431,7 @@ var _started: bool = false
+ ## many-body framing is on: the pack is framed with the seats as one versus many frames its guards (docs/camera/one-v-many.md).
+ func _roster(S: SimState) -> Array:
+ 	_horde = S.hordeOn
++	_slots_fit(S.fighters.size())
+ 	_F_out.fill(false)
+ 	if not _horde:
+ 		return S.fighters
+@@ -450,6 +452,74 @@ func _roster(S: SimState) -> Array:
+ 	return r
+ 
+ 
++## carry-frame: the rig's per-slot state is as long as the match's slots: nine in a Pile-On with Simulation's flight slots on
++## (docs/sim/fall-flight-api.md), five otherwise. A slot added starts away, at no weight.
++func _slots_fit(n: int) -> void:
++	while _F_out.size() < n:
++		_F_out.append(false)
++		_many_w.append(0.0)
++		_many_pw[0].append(0.0)
++		_many_pw[1].append(0.0)
++		_poc_wind.append(false)
++		_tgf_hw.append(0.0)
++
++
++## The rig's slot numbers that name a body (a pack slot can be any of them in a horde match). A carry swaps them as the sim swaps its own.
++const _CF_INTS: Array = ["_slam_slot", "e_slot", "solo_slot", "chase_slot", "_launch_victim", "_lg_slot", "_lg_tgt", "_wd_slot", "_wd_tgt", "_in_slot", "story_a", "story_d", "_rally_body", "_pk_slot", "_ov_slot", "_rv_slot", "_ft_slot", "_sh_slot", "_many_partner", "_ho_eslot", "_ho_solo"]
++const _CF_PAIRS: Array = ["_cl_pc_slot", "_poc_focus", "_poc_cand", "_tgf_pc"]
++
++
++## carry-frame: cue horde_carry (SimHorde.carry): the body in place `text` flies on in flight slot `actor`, the same body mid-flight, and the place
++## holds the flight slot's away body. The sim has swapped the two slots before the rig's tick, so the rig swaps its own state for them the same
++## way, first thing: each body's weights and wind-up flag go with it, and every slot number the rig holds for one names the other (a focus, a
++## partner, a held target, a shot's body). The picture is then the one it would be with the body flying on in its place: the flier is framed
++## as a launched pack body is, and a carried focus is let go as a knock-out is (_poc_focus_tick: a body in flight is not in the fight), with
++## the knock-out's still half second. The place that refills is a new body and eases in from no weight. Nothing happens without the cue.
++func _carry_read(S: SimState, events: Array) -> void:
++	for j in _cf.keys():
++		var k: int = int(_cf[j])
++		if int(j) >= _F_out.size() or bool(_F_out[int(j)]) or k >= _F_out.size() or not bool(_F_out[k]):
++			_cf.erase(j)   # (the flier landed and its slot is free, or the place took a new body)
++	if not _horde:
++		return
++	for ev in events:
++		if String(_ef(ev, "type", "")) != "cue" or String(_ef(ev, "kind", "")) != "horde_carry":
++			continue
++		var j: int = int(_ef(ev, "actor", -1))
++		var k: int = int(String(_ef(ev, "text", "-1")))
++		if k < SimHorde.seats or j < SimHorde.seats or j == k or j >= _F_out.size() or k >= _F_out.size():
++			continue
++		for arr in [_many_w, _many_pw[0], _many_pw[1], _poc_wind, _tgf_hw]:
++			var t = arr[k]
++			arr[k] = arr[j]
++			arr[j] = t
++		for name in _CF_INTS:
++			set(name, _cf_other(int(get(name)), k, j))
++		for name in _CF_PAIRS:
++			var a: Array = get(name)
++			for i in range(a.size()):
++				a[i] = _cf_other(int(a[i]), k, j)
++		for p in _tgf:
++			for i in range(p.size()):
++				p[i] = _cf_other(int(p[i]), k, j)
++		if _pn.has("slot"):
++			_pn["slot"] = _cf_other(int(_pn["slot"]), k, j)
++		_cf[j] = k
++		carries += 1
++
++
++static func _cf_other(v: int, a: int, b: int) -> int:
++	return b if v == a else (a if v == b else v)
++
++
++## carry-frame: the flight slot whose body left place k while k waits away, or -1.
++func _cf_flier(k: int) -> int:
++	for j in _cf.keys():
++		if int(_cf[j]) == k and int(j) < _F_out.size() and not bool(_F_out[int(j)]):
++			return int(j)
++	return -1
++
++
+ ## A rush's target as the rig reads it. In a horde match only a rush at the pair counts (the door, the pin and the arrival are the pair's
+ ## shots); a rush at a pack body is followed as any move is, and one at a body gone away (a place that falls mid-rush is parked far above
+ ## the fight) would take them up there with it.
+@@ -691,6 +761,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	_poc_cand = [-1, -1]
+ 	_poc_cand_n = [0, 0]
+ 	_poc_wind.fill(false)
++	_cf.clear()   # (carry-frame: no body carried yet)
+ 	_tgf_pf = 0.0   # (w12-target-frame-keep: a new match starts with the keep at rest)
+ 	_tgf_hsh = 0.0
+ 	_tgf_sh = 0.0
+@@ -911,6 +982,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ ## unfold, relocate are read; the rest ignored).
+ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
+ 	_F = _roster(S)
++	_carry_read(S, events)
+ 	var seated: bool = _horde and _F_pair.size() == 2 and (_F[0] != _F_pair[0] or _F[1] != _F_pair[1])   # a horde match: a seat joined or left, and the pair is other bodies now
+ 	_F_pair = [_F[0], _F[1]] if _horde else []
+ 	if p_vw < 2.0 or p_vh < 2.0:
+@@ -1709,6 +1781,13 @@ func read_size(S: SimState, i: int) -> float:
+ func _pair_mid(S: SimState) -> float:
+ 	var x0: float = float(_F.front().x)
+ 	var off: float = 0.0
++	if _horde and S.fallOn:
++		# carry-frame: the places only (a free flight slot is no body), a carried body counted in the place it left while that place waits
++		var n: int = mini(_F.size(), SimHorde.placeEnd())
++		for k in range(n):
++			var j: int = _cf_flier(k) if k >= SimHorde.seats and bool(_F_out[k]) else -1
++			off += SimWrap.sdx(x0, (_F[j] if j >= 0 else _F[k]).x)
++		return SimWrap.wrap(x0 + off / float(n))
+ 	for f in _F:
+ 		off += SimWrap.sdx(x0, f.x)
+ 	return SimWrap.wrap(x0 + off / float(_F.size()))
+@@ -3989,7 +4068,7 @@ func _many_set(S: SimState, mx: float, ahead: float, dy: float, y_mid: float) ->
+ func _many_pane_tick(S: SimState, i: int) -> void:
+ 	_many_pzf[i] = 1.0
+ 	_many_pull[i] = 0.0
+-	var n: int = mini(_F.size(), 5)
++	var n: int = mini(_F.size(), _many_w.size())
+ 	if not (many_framing or _horde) or n <= 2:
+ 		return
+ 	var pw: Array = _many_pw[i]
+@@ -4461,6 +4540,7 @@ var _poc_cand: Array = [-1, -1]       # ... the enemy that would take over, and
+ var _poc_cand_n: Array = [0, 0]
+ var _poc_push_t: float = -100.0  # ... the last blow push it let through
+ var _poc_wind: Array = [false, false, false, false, false]   # ... a pack body that began a wind-up at a seat outside the picture: framed until it ends
++var _cf: Dictionary = {}   # carry-frame: flight slot -> the place its body left (Simulation's cue horde_carry), while the body flies and the place waits
+ var target_frame: bool = CamPlaces.piece("hordeTargetFrame")   # w11-target-frame: in a horde match with the kept target on, each seat's target is framed in its picture as a body in reach is (the target spec's S9; data/camera/swing.json pieces, off on main)
+ var reduced_pan_cap: bool = CamPlaces.piece("reducedPanCap")   # with Reduce flashing on, a launched body's chase pans and zooms no faster than PAN_CAP_REDUCED, eased, never losing a fighter (data/camera/swing.json pieces; docs/camera/pending/reduced-pan-cap)
+ var _pc_prev: Array = [Vector3.ZERO, Vector3.ZERO]   # each pane's displayed camera last tick, as the cap left it
+@@ -5739,7 +5819,7 @@ func _clear_demand(S: SimState, f: SplitFrame, i: int, region: Rect2) -> Diction
+ 	var n_base: int = subj.size()
+ 	if (many_framing or _horde) and _F.size() > 2 and solo_slot < 0:
+ 		# the bodies in the framing set are acted on too (one versus many): the shared view's set, or the pane's assigned bodies
+-		for mk in range(2, mini(_F.size(), 5)):
++		for mk in range(2, mini(_F.size(), _many_w.size())):
+ 			var wk: float = float(_many_w[mk]) if f.sep < 0.5 else float(_many_pw[i][mk])
+ 			if wk >= 0.5:
+ 				subj.append(mk)
+@@ -6028,7 +6108,7 @@ func _make_frame(S: SimState) -> SplitFrame:
+ 	if (many_framing or _horde) and _F.size() > 2 and sep >= 0.5:
+ 		# in a split view a body is off the frame when neither pane shows him (the merged set's list is for the one view)
+ 		var marks: Array = []
+-		for mk in range(2, mini(_F.size(), 5)):
++		for mk in range(2, mini(_F.size(), _many_w.size())):
+ 			var mg = _F[mk]
+ 			var seen: bool = false
+ 			for pi in range(2):
+diff --git a/render/camera/tests/pile_calm_check.gd b/render/camera/tests/pile_calm_check.gd
+index 6639838..213a4f7 100644
+--- a/render/camera/tests/pile_calm_check.gd
++++ b/render/camera/tests/pile_calm_check.gd
+@@ -16,6 +16,16 @@ extends SceneTree
+ ##   comfort   the picture is still (no pan, no zoom) more of the time than with the switch off (gate and stand, seed 1000)
+ ##   calmer    the sideways drift turns two thirds as often or less than with the switch off (gate, seed 1000)
+ ##   target    with the kept target on, the target is in the picture at least 95% of the time it is within 30 body heights
++##   idle      carry-frame (docs/sim/fall-flight-api.md): with Simulation's flight slots made and nothing carried, the picture is the same as
++##             with none, every tick (gate 1000, 1200 ticks)
++##   carry     carry-frame: a felled body carried to a flight slot (SimHorde.carry, Encounter's call stood in for after the step) gives the
++##             picture the same body flying on in its place gives, every tick from the start to 300 ticks past the carry, while the two
++##             matches are the same with the slots swapped back (both hold their refills, as fall_flight_check's row 3), and the matches
++##             stay the same through the landing (after it they may part: a body stepped before the flier reads its crater a tick apart,
++##             fall_flight_check's note); the switch on and off, and two players. A carried focus is let go as a knock-out is, the same tick in both
++## --flight: every row again with the flight slots on and Encounter's carry stood in for in the fights (each felled place carried to its
++##   seat's flight slot, the place refilling after respawn.ticks, a landed flight slot refilling nothing); a row says how many were carried.
++## --carry: the carry rows alone. --negative-control: the carry row with the rig's handover undone at each carry must find pictures that differ.
+ ## The last line is "pile_calm_check: N checks passed" or the count failed.
+ 
+ const VW: float = 1280.0
+@@ -26,6 +36,9 @@ const TICKS: int = 2400
+ 
+ var fails: int = 0
+ var checks: int = 0
++var flight: bool = false   # --flight: the flight slots on, Encounter's carry stood in for (_carry_stand)
++var neg: bool = false      # --negative-control
++var carried: int = 0       # the stand-in's carries over a --flight run
+ 
+ 
+ func ok(c: bool, what: String) -> void:
+@@ -54,7 +67,7 @@ static func _near(S: SimState, s: int):
+ 	var a = S.fighters[s]
+ 	var best = null
+ 	var bd: float = INF
+-	for k in range(SimHorde.seats, S.fighters.size()):
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var f = S.fighters[k]
+ 		if f.out or f.hd.phase < 1 or f.hd.phase > 5:
+ 			continue
+@@ -111,7 +124,7 @@ static func _intent(S: SimState, p: Pad, t: int) -> SimIntent:
+ 			i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
+ 			i.dash = absf(dx) > 1500.0
+ 	var target = null
+-	for k in range(SimHorde.seats, S.fighters.size()):
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var f = S.fighters[k]
+ 		if f.out or f.hd.phase != 3 or S.horde.mark[k] != p.seat:
+ 			continue
+@@ -165,7 +178,7 @@ static func _stand(S: SimState, s: int, t: int) -> SimIntent:
+ 	if a.out or a.hd == null or a.hd.phase == 7:
+ 		return i
+ 	var M = _near(S, s)
+-	for k in range(SimHorde.seats, S.fighters.size()):
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var f = S.fighters[k]
+ 		if not f.out and f.hd != null and f.hd.phase == 3 and int(S.horde.mark[k]) == s and int(f.hd.at) - S.tick <= 10:
+ 			i.guard = true
+@@ -206,17 +219,22 @@ static func _max10(ts: Array) -> int:
+ 
+ ## One run: "gate", "stand" or "two" players, the kept target on or off, the switch on or off. Returns the readings, and every drawn
+ ## camera value of every tick (for the inert rows).
+-func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool = false) -> Dictionary:
++func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool = false, carry: bool = true) -> Dictionary:
+ 	DirInterrupt.data().target.enabled = tgt
+ 	var su: Dictionary = PLAYS.duplicate(true)
+ 	su["aiLevel"] = LEVELS[(seed - 1000) % 3]
+ 	su = WorldDefault.apply(su, seed, true)
+ 	if duel:
+ 		su["horde"] = false
++	if flight and not duel:
++		su["hordeFlight"] = true
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, seed, {"p1": duel, "p2": not (who == "two") and not duel}, su)
+ 	S.out.fx.clear()
+ 	S.out.feed.clear()
++	var was6: Array = []
++	was6.resize(S.fighters.size())
++	was6.fill(false)
+ 	var pads: Array = []
+ 	for s in range(2):
+ 		var p := Pad.new()
+@@ -244,6 +262,8 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool
+ 			if who == "two":
+ 				ins[1] = _intent(S, pads[1], t)
+ 		SimCore.step(S, ins)
++		if S.fallOn and carry:
++			carried += _carry_stand(S, was6, true)
+ 		var ev: Array = S.out.fx.duplicate()
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+@@ -291,6 +311,8 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool
+ 				else:
+ 					r.moved.append(t)
+ 			foc_was = fk
++		while wind_was.size() < rig._poc_wind.size():
++			wind_was.append(false)   # (carry-frame: nine slots with the flight slots on)
+ 		for k in range(rig._poc_wind.size()):
+ 			if bool(rig._poc_wind[k]) and not bool(wind_was[k]):
+ 				r.wind += 1
+@@ -335,6 +357,173 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool
+ 	return r
+ 
+ 
++## Encounter's wiring stood in for (docs/sim/fall-flight-api.md, steps 1 and 2), after the step: a place whose body was sent this tick (its phase
++## turned 6) is carried to a flight slot of the seat it fights (SimHorde.carry), and with refill the place refills after respawn.ticks; a free
++## flight slot refills nothing. Returns the carries made. was6 is each slot's phase-6 flag last tick.
++static func _carry_stand(S: SimState, was6: Array, refill: bool) -> int:
++	var n := 0
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		var M = S.fighters[k]
++		var now6: bool = not M.out and M.hd != null and M.hd.phase == 6
++		if now6 and not bool(was6[k]):
++			var s: int = int(S.horde.mark[k])
++			var j: int = SimHorde.carry(S, k, s if s >= 0 and s < SimHorde.seats else 0)
++			if j >= 0:
++				n += 1
++				if refill:
++					S.fighters[k].hd.t = S.tick + int(SimHorde.data().respawn.ticks)
++	for k in range(S.fighters.size()):
++		var f = S.fighters[k]
++		was6[k] = not f.out and f.hd != null and f.hd.phase == 6
++		if SimHorde.isFlight(k) and f.out:
++			f.hd.t = 0   # (a landed flier's slot refills nothing)
++	return n
++
++
++## Both matches hold their refills (fall_flight_check's _holdRefills): the pack round the one flight stays the same in both.
++static func _hold(S: SimState) -> void:
++	for k in range(SimHorde.seats, S.fighters.size()):
++		if S.fighters[k].out:
++			S.fighters[k].hd.t = 0
++
++
++static func _frame_line(fr: SplitFrame) -> String:
++	return "%.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %s %s" % [fr.cam_x[0], fr.cam_y[0], fr.cam_z[0], fr.cam_x[1], fr.cam_y[1], fr.cam_z[1], fr.sep, fr.pitch, fr.mode, str(fr.cut)]
++
++
++## The carry row's pair: the same match twice with the flight slots made, X leaving every felled body in its place and Y carrying the n-th
++## fall's body to a flight slot (the others stay in place), each with its own rig. Every tick, Y with the two slots swapped back must hash as
++## X; while it does, the two pictures must be the same. Runs to 300 ticks past the carry, or until the matches part, or 2400 ticks.
++func _pair(seed: int, who: String, calm: bool, nth: int) -> Dictionary:
++	DirInterrupt.data().target.enabled = false
++	var su: Dictionary = PLAYS.duplicate(true)
++	su["aiLevel"] = LEVELS[(seed - 1000) % 3]
++	su = WorldDefault.apply(su, seed, true)
++	su["hordeFlight"] = true
++	var X := SimCore.createSim()
++	var Y := SimCore.createSim()
++	for S in [X, Y]:
++		SimCore.newMatch(S, seed, {"p1": false, "p2": not (who == "two")}, su)
++		S.out.fx.clear()
++		S.out.feed.clear()
++	var pads: Array = []
++	for s in range(2):
++		var p := Pad.new()
++		p.seat = s
++		p.seed = seed * 31 + s
++		pads.append(p)
++	var padsY: Array = []
++	for s in range(2):
++		var p := Pad.new()
++		p.seat = s
++		p.seed = seed * 31 + s
++		padsY.append(p)
++	var rx: SplitRig = _rig(X, calm)
++	var ry: SplitRig = _rig(Y, calm)
++	var r := {"ok": true, "why": "", "k": -1, "j": -1, "t0": -1, "same": 0, "after": 0, "parted": -1, "focus": false, "landed": false, "land_t": -1}
++	var falls := 0
++	var was6: Array = []
++	was6.resize(X.fighters.size())
++	was6.fill(false)
++	for t in range(2400):
++		var ix: Array = [_intent(X, pads[0], t), _intent(X, pads[1], t) if who == "two" else null]
++		var iy: Array = [_intent(Y, padsY[0], t), _intent(Y, padsY[1], t) if who == "two" else null]
++		SimCore.step(X, ix)
++		SimCore.step(Y, iy)
++		if r.k < 0:
++			for k in range(SimHorde.seats, SimHorde.placeEnd()):
++				var M = Y.fighters[k]
++				var now6: bool = not M.out and M.hd.phase == 6
++				if now6 and not bool(was6[k]):
++					falls += 1
++					if falls == nth:
++						var s: int = int(Y.horde.mark[k])
++						var j: int = SimHorde.carry(Y, k, s if s >= 0 and s < SimHorde.seats else 0)
++						if j < 0:
++							r.ok = false
++							r.why = "the carry was refused"
++							return r
++						r.k = k
++						r.j = j
++						r.t0 = t
++						r.focus = int(ry._poc_focus[0]) == k or int(ry._poc_focus[1]) == k
++						break
++				was6[k] = now6
++		if r.k >= 0:
++			_hold(X)
++			_hold(Y)
++		var ex: Array = X.out.fx.duplicate()
++		var ey: Array = Y.out.fx.duplicate()
++		for S in [X, Y]:
++			S.out.fx.clear()
++			S.out.feed.clear()
++		if neg and r.k >= 0 and r.t0 == t:
++			var cue := {"type": "cue", "kind": "horde_carry", "actor": float(r.j), "text": str(r.k)}
++			ry._carry_read(Y, [cue])   # (the negative control: the rig's own handover at the cue cancels this one)
++		rx.step(X, VW, VH, ex)
++		ry.step(Y, VW, VH, ey)
++		if r.k >= 0:
++			SimHorde._swap(Y, r.k, r.j)
++		var same: bool = SimHash.stateHash(X).gameplay == SimHash.stateHash(Y).gameplay
++		if r.k >= 0:
++			if not r.landed and Y.fighters[r.k].out:
++				r.landed = true   # (swapped back: the flier, landed and parked)
++				r.land_t = t
++			SimHorde._swap(Y, r.k, r.j)
++		if not same:
++			if r.k < 0:
++				r.ok = false
++				r.why = "the matches parted before the carry (tick %d)" % t
++				return r
++			r.parted = t
++			break
++		if _frame_line(rx.current()) != _frame_line(ry.current()):
++			r.ok = false
++			if r.why == "":
++				r.why = "the pictures differ at tick %d (%d after the carry): %s | %s" % [t, t - int(r.t0), _frame_line(rx.current()), _frame_line(ry.current())]
++		if r.k >= 0 and t == r.t0:
++			var fx_: int = int(rx._poc_focus[0])
++			var fy_: int = int(ry._poc_focus[0])
++			if not (fx_ == fy_ or (fx_ == r.k and fy_ == r.j)):
++				r.ok = false
++				r.why = "the focus at the carry: %d in place, %d carried" % [fx_, fy_]
++		r.same += 1
++		if r.k >= 0:
++			r.after += 1
++			if t - int(r.t0) >= 300:
++				break
++		if X.horde.over != 0:
++			break
++	if r.k < 0:
++		r.ok = false
++		r.why = "no %d-th fall in 2400 ticks" % nth
++	return r
++
++
++func _carry_rows() -> void:
++	var tag := "carry"
++	var diff := 0
++	var n := 0
++	var foc := 0
++	var cases: Array = [[1000, "gate", true, 1], [1000, "gate", true, 2], [1001, "gate", true, 1], [1002, "gate", true, 1], [1000, "gate", false, 1], [1001, "gate", false, 2], [1000, "two", true, 1], [1000, "two", false, 1]]
++	for c in cases:
++		var r: Dictionary = _pair(int(c[0]), String(c[1]), bool(c[2]), int(c[3]))
++		var what := "%s %d %s, switch %s, fall %d: carried %d -> %d at tick %d, %d ticks the same after it%s%s%s" % [tag, c[0], c[1], "on" if c[2] else "off", c[3], r.k, r.j, r.t0, r.after, (" (landed at tick %d)" % r.land_t) if r.landed else "", (", the matches part at tick %d, after the landing (Simulation's slot order at a landing)" % r.parted) if r.parted >= 0 else "", ", it was the focus" if r.focus else ""]
++		n += 1
++		if r.focus:
++			foc += 1
++		if neg:
++			if not r.ok and r.why.begins_with("the pictures differ") or r.why.begins_with("the focus"):
++				diff += 1
++			print("      " + what + ((": " + r.why) if r.why != "" else ""))
++			continue
++		ok(r.ok and r.k >= 0 and bool(r.landed) and (int(r.parted) < 0 or int(r.parted) > int(r.land_t)), what + ((": " + r.why) if r.why != "" else ""))
++	if neg:
++		ok(diff > 0, "negative control: with the handover undone, %d of %d carries change the picture (any is a pass)" % [diff, n])
++	else:
++		ok(foc > 0, "carry: %d of %d carried bodies were a seat's focus at their carry" % [foc, n])
++
++
+ func _rows(tag: String, r: Dictionary) -> void:
+ 	var mins: float = maxf(float(r.n) / 3600.0, 1e-6)
+ 	var close2 := 0
+@@ -350,6 +539,13 @@ func _rows(tag: String, r: Dictionary) -> void:
+ 
+ 
+ func _init() -> void:
++	flight = OS.get_cmdline_user_args().has("--flight")
++	neg = OS.get_cmdline_user_args().has("--negative-control")
++	if neg or OS.get_cmdline_user_args().has("--carry"):
++		_carry_rows()
++		print("pile_calm_check: %s %s" % ["negative control" if neg else "carry rows", "passed" if fails == 0 else "FAILED"])
++		quit(1 if fails > 0 else 0)
++		return
+ 	# inert: a 1v1 and a two-player Pile-On, the switch on against off
+ 	var d_on: Dictionary = _run(1000, "", false, true, 1200, true)
+ 	var d_off: Dictionary = _run(1000, "", false, false, 1200, true)
+@@ -377,6 +573,16 @@ func _init() -> void:
+ 	ok(sc.still * so.n > so.still * sc.n, "stand 1000: comfort: the picture still %.1f%% of the time, against %.1f%% with the switch off" % [100.0 * sc.still / maxf(sc.n, 1), 100.0 * so.still / maxf(so.n, 1)])
+ 	var rt: Dictionary = _run(1000, "gate", true, true, TICKS)
+ 	ok(float(rt.tin) >= 0.95 * float(rt.tn), "target: with the kept target on, the target in the picture %.1f%% of %d ticks within 30 bh" % [100.0 * rt.tin / maxf(rt.tn, 1), rt.tn])
++	if flight:
++		ok(carried > 0, "flight: Encounter's carry stood in for carried %d felled bodies over the runs" % carried)
++	else:
++		var was: bool = flight
++		var i_off: Dictionary = _run(1000, "gate", false, true, 1200)
++		flight = true
++		var i_on: Dictionary = _run(1000, "gate", false, true, 1200, false, false)
++		flight = was
++		ok(i_on.frames == i_off.frames, "idle: with the flight slots made and nothing carried, the picture is the same as with none (1200 ticks)")
++		_carry_rows()
+ 	if fails == 0:
+ 		print("pile_calm_check: %d checks passed" % checks)
+ 	else:
+diff --git a/render/camera/tests/horde_view_read.gd b/render/camera/tests/horde_view_read.gd
+index d0248ea..70379bd 100644
+--- a/render/camera/tests/horde_view_read.gd
++++ b/render/camera/tests/horde_view_read.gd
+@@ -72,7 +72,7 @@ static func _near(S: SimState, s: int):
+ 	var a = S.fighters[s]
+ 	var best = null
+ 	var bd: float = INF
+-	for k in range(SimHorde.seats, S.fighters.size()):
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var f = S.fighters[k]
+ 		if f.out or f.hd.phase < 1 or f.hd.phase > 5:
+ 			continue
+@@ -129,7 +129,7 @@ static func _intent(S: SimState, p: Pad, t: int) -> SimIntent:
+ 			i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
+ 			i.dash = absf(dx) > 1500.0
+ 	var target = null
+-	for k in range(SimHorde.seats, S.fighters.size()):
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var f = S.fighters[k]
+ 		if f.out or f.hd.phase != 3 or S.horde.mark[k] != p.seat:
+ 			continue
+diff --git a/render/camera/tests/target_frame_check.gd b/render/camera/tests/target_frame_check.gd
+index 5bdfea0..5868f23 100644
+--- a/render/camera/tests/target_frame_check.gd
++++ b/render/camera/tests/target_frame_check.gd
+@@ -436,7 +436,7 @@ func _blow() -> void:
+ 	_run(S, rig, SETTLE, _idle, 2, false)
+ 	var A = S.fighters[0]
+ 	for t in range(40):
+-		for k in range(S.fighters.size()):
++		for k in range(SimHorde.placeEnd()):
+ 			if k >= SimHorde.seats and not S.fighters[k].out:
+ 				S.fighters[k].hd.phase = 5
+ 				S.fighters[k].hd.t = S.tick + 100000
+@@ -656,7 +656,7 @@ func _pair_pad(S: SimState, t0: int) -> SimIntent:
+ 	if t == 60:
+ 		_pr_aim = -1
+ 		_pr_side = 1.0 if A.face >= 0.0 else -1.0
+-		for k in range(S.fighters.size() - 1, SimHorde.seats - 1, -1):
++		for k in range(SimHorde.placeEnd() - 1, SimHorde.seats - 1, -1):
+ 			var M = S.fighters[k]
+ 			if not M.out and M.hd != null and M.hd.phase != 6:
+ 				_pr_aim = k
+@@ -673,7 +673,7 @@ func _pair_pad(S: SimState, t0: int) -> SimIntent:
+ 		M.hd.phase = 5
+ 		M.hd.t = S.tick + 100000
+ 		var j := 0
+-		for k in range(SimHorde.seats, S.fighters.size()):
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 			var O = S.fighters[k]
+ 			if k == _pr_aim or O.out or O.hd == null or O.hd.phase == 6:
+ 				continue
+diff --git a/docs/camera/pile-on-camera.md b/docs/camera/pile-on-camera.md
+index d41d1a1..e3e3955 100644
+--- a/docs/camera/pile-on-camera.md
++++ b/docs/camera/pile-on-camera.md
+@@ -121,3 +121,7 @@ I take the eleven as first values. Line 5 should count reversals after a turn to
+ - **Two lines the camera can't meet alone:**
+   - A wind-up at you that begins outside the picture happens 0 to 3 times a minute, because the picture no longer holds every enemy in reach. The stand-in's "enemies only wind up where you can see them" is the sim-side answer.
+   - Line 3 (your fighter moving a quarter of the width in a second) reads worse with a still zone by design: your fighter moves inside the box instead of the world moving round them.
++
++## Carry-frame, 2026-12-11
++
++Simulation's flight slots (`docs/sim/fall-flight-api.md`, behind `data/fight/horde.json` `flight.enabled`, off): a felled body flies on in slot 5 to 8 while its place refills. The camera reads cue `horde_carry` and swaps its own state for the two slots the way the sim swaps them, first thing in its tick: each body's framing weights and wind-up flag, and every slot number it holds (a focus, a partner, a held target, a shot's body). The flier is then framed as a launched pack body in its place is, and a carried focus is let go as a knock-out is (a body in flight is not in the fight), with the still half second. The rig's per-slot state grows to the match's nine slots. Its framing loops walk every body, flight slots too: they frame bodies, not places, and a flier left out would drop from the picture. The test pads' place loops stop at `SimHorde.placeEnd()`. `pile_calm_check`'s carry rows compare a carried flight with the same flight in place, picture for picture.
