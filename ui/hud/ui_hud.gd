@@ -323,6 +323,9 @@ var _l_overcard: UiLayer          # the match-over card's flight map (features.j
 var _over_land: Array = []
 var _l_overmap: UiLayer
 var _over: Dictionary = {}        # its plan and what the two globes show, {} while it is not up
+var _over_spot := -2              # which of its places it stands at (-1: none is clear, -2: not yet chosen), and when it last changed (the menus' clock)
+var _over_moved := -99.0
+const OVER_HOLD := 1.0            # it moves, goes or comes back at most once a second
 var _l_tug: UiLayer           # the beam struggle's track, meeting point and beat (UiTug), only while one is on
 var _tug_plan: Dictionary = {}
 var _l_many: UiLayer          # the many-body markers (UiMany): one layer for all of them
@@ -1230,10 +1233,14 @@ func _update_over_map() -> void:
 	_over = {}
 	if _over_map_wanted():
 		var floor_y: float = minf(layout.bark[0].position.y, layout.bark[1].position.y) - 8.0 * layout.s
-		var plan: Dictionary = UiPlanetMap.over_plan(layout.vp, pause_menu_plan(), floor_y)
+		var spots: Array = UiPlanetMap.over_spots(layout.vp, pause_menu_plan(), floor_y)
 		var scene: Dictionary = UiPlanetMap.over_scene(_pm_state, _pm_sim.get("places", []))
-		if not plan.is_empty() and not scene.is_empty():
-			_over = {"plan": plan, "scene": scene}
+		if not spots.is_empty() and not scene.is_empty():
+			var at: int = _over_place(spots)
+			if at >= 0:
+				_over = {"plan": spots[at], "scene": scene}
+	else:
+		_over_spot = -2
 	if _over.is_empty():
 		for land in _over_land:
 			land.visible = false
@@ -1268,6 +1275,22 @@ func _paint_overmap(ci: CanvasItem) -> void:
 	for i in range(2):
 		var box: Rect2 = p["boxes"][i]
 		UiPlanetMap.draw(ci, Rect2(box.position + off, box.size), _pm_state, _over["scene"]["feed"], _over["scene"]["views"][i], layout.s)
+
+
+## Where the card stands: off every body, the way the legend keeps off them (legend_clear). A change is a clean cut, never a fade or a slide across the picture.
+func _over_place(spots: Array) -> int:
+	var bodies: Array = []
+	if anchor_fn.is_valid():
+		for i in range(hub.models.size()):
+			bodies.append(UiHints.body_box(anchor_fn.call(i), layout.vp))
+	var best: int = UiPlanetMap.over_pick(spots, bodies, _over_spot)
+	if _over_spot == -2:
+		_over_spot = best
+		_over_moved = _ut
+	elif best != _over_spot and _ut - _over_moved >= OVER_HOLD:
+		_over_spot = best
+		_over_moved = _ut
+	return _over_spot if _over_spot < spots.size() else -1
 
 
 ## Whether a fighter is behind the globe (or was within the last second): it is then not drawn, a clean cut, never a fade, as the control legend does (legend_clear).

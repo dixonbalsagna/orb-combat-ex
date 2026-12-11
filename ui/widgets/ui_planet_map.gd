@@ -248,11 +248,12 @@ static func ring_points(feed_now: Dictionary) -> PackedVector3Array:
 
 const OVER_LEAST := 96.0   # a globe smaller than this says nothing: the card keeps its facts and has no map
 
-## Where it goes on the Rail's match-over card `p` (UiPause.plan): a card on the right, under the match's facts, holding two globes side by side (the side the flight ended on, and the far side), so the whole
-## of it shows with nothing turning. `floor_y` is the lowest it may reach (the speech lanes' top). {card, boxes: [Rect2, Rect2], title, fs, offset}, or {} where it does not fit.
-static func over_plan(vp: Vector2, p: Dictionary, floor_y: float) -> Dictionary:
+## Where it may go on the Rail's match-over card `p` (UiPause.plan), best first: a card holding two globes side by side (the side the flight ended on, and the far side), so the whole of it shows with nothing
+## turning. First at the right under the match's facts; then the other places it can stand aside to when a body is under it (lower, then beside the rail); then the same four, smaller. `floor_y` is the lowest it
+## may reach (the speech lanes' top). Each is {card, boxes: [Rect2, Rect2], title, fs, cs, offset}; none where it does not fit.
+static func over_spots(vp: Vector2, p: Dictionary, floor_y: float) -> Array:
 	if not p.has("rail") or bool(p.get("confirm", false)):
-		return {}
+		return []
 	var cs: float = float(p["cs"])
 	var pad: float = float(p["pad"])
 	var gap: float = float(p["gap"])
@@ -262,19 +263,44 @@ static func over_plan(vp: Vector2, p: Dictionary, floor_y: float) -> Dictionary:
 	var fs: int = int(p["fs_kicker"])
 	var head: float = UiText.height(fs) * 1.5
 	var between: float = maxf(16.0 * cs, 10.0)
-	var d: float = floorf(minf(minf(floor_y - top - head - pad * 2.0, (vp.x * 0.42 - pad * 2.0 - between) * 0.5), vp.y * 0.30))
-	if d < OVER_LEAST:
-		return {}
+	var most: float = floorf(minf(minf(floor_y - top - head - pad * 2.0, (vp.x * 0.42 - pad * 2.0 - between) * 0.5), vp.y * 0.30))
+	if most < OVER_LEAST:
+		return []
 	var margin: float = maxf(vp.x * 0.03, 16.0)
-	var w: float = d * 2.0 + between + pad * 2.0
 	var title: String = UiData.t("prompt.over_map")
-	w = maxf(w, UiText.width(title.to_upper(), fs) + pad * 2.0)
-	var card := Rect2(vp.x - margin - w, top, w, head + d + pad * 2.0)
-	if card.position.x < rail.end.x + gap:
-		return {}
-	var x: float = card.position.x + (w - d * 2.0 - between) * 0.5
-	var boxes: Array = [Rect2(x, top + pad + head, d, d), Rect2(x + d + between, top + pad + head, d, d)]
-	return {"card": card, "boxes": boxes, "title": title, "fs": fs, "cs": cs, "offset": (1.0 - float(p["slide"])) * (vp.x - rail.size.x)}
+	var offset: float = (1.0 - float(p["slide"])) * (vp.x - rail.size.x)
+	var out: Array = []
+	for d in [most, floorf(most * 0.7)]:
+		if d < OVER_LEAST:
+			continue
+		var w: float = maxf(d * 2.0 + between + pad * 2.0, UiText.width(title.to_upper(), fs) + pad * 2.0)
+		var h: float = head + d + pad * 2.0
+		for x0 in [vp.x - margin - w, rail.end.x + gap * 2.0]:
+			for y0 in [top, floor_y - h]:
+				var card := Rect2(x0, y0, w, h)
+				if card.position.x < rail.end.x + gap or card.end.x > vp.x - margin + 0.5 or card.position.y < 0.0 or card.end.y > floor_y + 0.5 or (bool(p["has_card"]) and card.intersects(facts)):
+					continue
+				var x: float = card.position.x + (w - d * 2.0 - between) * 0.5
+				var boxes: Array = [Rect2(x, card.position.y + pad + head, d, d), Rect2(x + d + between, card.position.y + pad + head, d, d)]
+				out.append({"card": card, "boxes": boxes, "title": title, "fs": fs, "cs": cs, "offset": offset})
+	return out
+
+
+## The best place, or {} where it does not fit at all.
+static func over_plan(vp: Vector2, p: Dictionary, floor_y: float) -> Dictionary:
+	var spots: Array = over_spots(vp, p, floor_y)
+	return spots[0] if not spots.is_empty() else {}
+
+
+## The place to stand, given the bodies on the screen: `now` if nothing is under it, else the first with nothing under it, else -1 (not drawn).
+static func over_pick(spots: Array, bodies: Array, now: int) -> int:
+	var order: Array = [now] if (now >= 0 and now < spots.size()) else []
+	order.append_array(range(spots.size()))
+	for i in order:
+		var card: Rect2 = spots[i]["card"]
+		if not bodies.any(func(b): return (b as Rect2).size.x > 0.0 and card.intersects(b)):
+			return i
+	return -1
 
 
 ## What the two globes show: the same map's memory, a mark where each flight ended, and the two ways to face the planet. {} with no flight kept.

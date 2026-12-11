@@ -143,7 +143,17 @@ static func rows_page(page: String, cfg: Dictionary, mid_match: bool, not_now: b
 	return out
 
 
+## The one-screen menu's third row is the computer's level with one player and player two's device with two. Where there is room (and no touch) BOTH are drawn, the one that does not apply dimmed and not a
+## control, so pressing Left or Right on Players changes nothing underneath it (Orb, 2026-11-09). The rows the keys and the pad walk (`rows`) are as they were.
+static func ghost_of(cfg: Dictionary) -> String:
+	return "p2" if int(cfg.get("players", 1)) == 1 else "ai"
+
+
 static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) -> Dictionary:
+	if str(st.get("page", "")) == "" and not touch and not st.has("ghost"):
+		var without: Dictionary = plan(vp, s, dp, touch, st.merged({"ghost": false}))
+		var both: Dictionary = plan(vp, s, dp, touch, st.merged({"ghost": true}))
+		return both if (bool(both["fits"]) and both.has("rail") == without.has("rail")) else without   # never a different form of the menu for it
 	if UiRail.usable(vp, touch):
 		var pg: String = str(st.get("page", ""))
 		if pg == PAGE_MODES or pg == PAGE_QUIT:
@@ -157,6 +167,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 	var mid: bool = bool(st.get("mid_match", false))
 	var not_now: bool = bool(st.get("not_now", false))
 	var list: Array = rows(cfg, mid, not_now)
+	var ghost: String = ghost_of(cfg) if bool(st.get("ghost", false)) else ""
 	var quit: bool = list.has("quit")
 	var cks: Array = checks()
 	var cs: float = maxf(s, 0.3)
@@ -195,8 +206,8 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 			var colw: float = (inner_w - gap * 2.0) * 0.5
 			# A narrow card (a phone upright): if a radio row's two options cannot sit side by side in half the card, the boxes go under the radios and the radios have the full width.
 			var need_w: float = 0.0
-			for id0 in ["players", "p1", "p2", "ai"]:
-				if not list.has(id0):
+			for id0 in ["players", "p1", "ai", "p2"]:
+				if not (list.has(id0) or id0 == ghost):
 					continue
 				var ow: float = 0.0
 				for o0 in _options(id0):
@@ -208,8 +219,8 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 			# Left column: the radio rows, one line each: the label, then its options side by side; a row that does not fit inline puts its options under the label.
 			var left_h: float = 0.0
 			var radio_rows: Array = []
-			for id in ["players", "p1", "p2", "ai"]:
-				if not list.has(id):
+			for id in ["players", "p1", "ai", "p2"]:
+				if not (list.has(id) or id == ghost):
 					continue
 				var opts: Array = _options(id)
 				var lab: String = word("players") if id == "players" else word(id)
@@ -234,6 +245,9 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 			if note_text != "":
 				var note_lines: PackedStringArray = UiText.wrap(note_text, fs_s, colw)
 				note_h = float(note_lines.size()) * UiText.height(fs_s) * 1.2 + gap * 0.5
+			if ghost != "":
+				for key in ["one_note", "both_kb", "no_pad"]:   # room for the tallest of the help lines, so the card does not shift as the choices change
+					note_h = maxf(note_h, float(UiText.wrap(word(key), fs_s, colw).size()) * UiText.height(fs_s) * 1.2 + gap * 0.5)
 			var left_h_note: float = left_h + note_h
 			left_h = left_h_note
 			# Right column: the checkboxes, in one or two sub-columns by what fits.
@@ -291,7 +305,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 		for i in range(opts.size()):
 			var w: float = float(opt_ws[i])
 			var r := Rect2(ox, oy, minf(w - 2.0, x0 + colw2 - ox), tm if bool(rr["inline"]) else tm * 1.5)
-			items.append({"row": id, "kind": "radio", "value": str(opts[i][0]), "label": str(opts[i][1]), "rect": r})
+			items.append({"row": id, "kind": "ghost" if id == ghost else "radio", "value": str(opts[i][0]), "label": str(opts[i][1]), "rect": r})
 			ox += w
 		yl += h + gap
 	var note_pos := Vector2(x0, yl)
@@ -428,7 +442,7 @@ static func draw_quit_card(ci: CanvasItem, p: Dictionary) -> void:
 ## What a point is on: {row, kind, value} of the control, or {}.
 static func hit(p: Dictionary, pos: Vector2) -> Dictionary:
 	for it in p["items"]:
-		if (it["rect"] as Rect2).has_point(pos):
+		if str(it["kind"]) != "ghost" and (it["rect"] as Rect2).has_point(pos):
 			return {"row": it["row"], "kind": it["kind"], "value": it["value"]}
 	return {}
 
@@ -506,7 +520,12 @@ static func draw(ci: CanvasItem, p: Dictionary) -> void:
 		var kind: String = it["kind"]
 		var row: String = it["row"]
 		var cy: float = r.get_center().y
-		if kind == "radio":
+		if kind == "ghost":
+			var gr: float = minf(tm * 0.2, 12.0 * cs + 4.0)
+			var gc := Vector2(r.position.x + gr + 4.0, cy)
+			ci.draw_arc(gc, gr, 0.0, TAU, 24, Color(ink, 0.3), 2.0, true)
+			UiText.draw(ci, str(it["label"]), Vector2(gc.x + gr + 8.0 * cs, cy - UiText.height(fs) * 0.5 + UiText.ascent(fs)), fs, Color(dim, 0.45), -1)
+		elif kind == "radio":
 			var on: bool = str(chosen.get(row, "")) == str(it["value"])
 			var rad: float = minf(tm * 0.2, 12.0 * cs + 4.0)
 			var c := Vector2(r.position.x + rad + 4.0, cy)
@@ -607,6 +626,12 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 		if str(id0) in ["start", "not_now", "back"]:
 			break
 		rail_ids.append(str(id0))
+	var ghost: String = ghost_of(cfg) if (page == "" and bool(st.get("ghost", false))) else ""
+	var rail_drawn: Array = rail_ids.duplicate()   # the rows drawn: the controls (`rail_ids`) and the dimmed one among them
+	if ghost == "p2" and rail_drawn.has("ai"):
+		rail_drawn.insert(rail_drawn.find("ai") + 1, ghost)
+	elif ghost == "ai" and rail_drawn.has("p2"):
+		rail_drawn.insert(rail_drawn.find("p2"), ghost)
 	var rh: float = float(m["rh"])
 	var rh_sub: float = maxf(44.0 * cs, tm)
 	var opt_pad: float = maxf(10.0 * cs, 8.0)
@@ -618,7 +643,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	while fs_r >= lo:
 		rows_fit = true
 		var fs_o: int = maxi(int(round(float(fs_val) * float(fs_r) / float(fs_row))), 11)
-		for id1 in rail_ids:
+		for id1 in rail_drawn:
 			var need: float = UiText.width(_label(id1, cfg), fs_r) + maxf(rh * 0.7, 24.0)
 			if _is_radio(id1):
 				for o in _options(id1):
@@ -640,11 +665,12 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var row_ys: Array = []
 	var radio_rows: Array = []
 	var yy: float = y
-	for id2 in rail_ids:
+	for id2 in rail_drawn:
 		var h: float = rh if (_is_radio(id2) or _is_cycle(id2)) else rh_sub
 		var r := Rect2(rx, yy, row_w, h)
 		row_boxes[id2] = r
-		row_ys.append(yy)
+		if id2 != ghost:
+			row_ys.append(yy)   # the lit bar's places: one for each row in `rows`, in order
 		if _is_radio(id2):
 			var opts: Array = _options(id2)
 			var ex: float = r.end.x - maxf(h * 0.25, 10.0)
@@ -654,7 +680,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 				rects.push_front(Rect2(ex - w, r.position.y, w, h))
 				ex -= w + gap
 			for i in range(opts.size()):
-				items.append({"row": id2, "kind": "radio", "value": str(opts[i][0]), "label": str(opts[i][1]), "rect": rects[i]})
+				items.append({"row": id2, "kind": "ghost" if id2 == ghost else "radio", "value": str(opts[i][0]), "label": str(opts[i][1]), "rect": rects[i]})
 			radio_rows.append({"id": id2, "label": word(id2), "inline": true, "opt_ws": [], "h": h})
 		elif _is_cycle(id2):
 			var chev: float = maxf(h * 0.5, 24.0)
@@ -806,7 +832,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var prev: int = int(st.get("prev", -1))
 	var bar_vis: bool = focus < rail_ids.size()
 	return {"rail": true, "page": page, "card": screen, "rail_rect": rail, "title": title, "title_lines": title_lines, "title_pos": title_pos, "kicker": UiData.t("prompt.rail_kicker") if tight < 2 else "", "kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "lh_title": lh_title, "tight": tight,
-		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": rail_ids, "radio_rows": radio_rows, "fs": fs_r, "fs_o": fs_o2, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n_used, "fs_b": fs_b,
+		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": rail_ids, "rail_drawn": rail_drawn, "radio_rows": radio_rows, "fs": fs_r, "fs_o": fs_o2, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n_used, "fs_b": fs_b,
 		"fits": fits, "tm": tm, "pad": cp, "gap": gap, "cs": cs, "focus": focus, "touch": false, "cfg": cfg, "stack": false, "total_h": vp.y, "area_h": vp.y, "x0": x0, "tog": Vector2(tog_w, tog_h),
 		"notice_card": notice_card, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "notice_lines": notice_lines, "notice_pos": notice_card.position, "lh": lh_n, "mid": mid, "sum_card": sum_card, "kv": kv, "kv_lh": kv_lh, "note_text": note_text, "note_lines": note_lines, "note_pos": Vector2(), "note_w": inner, "lh_s": lh_s,
 		"sub_lines": sub_lines, "sub_pos": sub_pos, "version": version, "version_pos": ver["pos"], "hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,
@@ -887,11 +913,12 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 	if bool(p["bar_vis"]) and not rail_ids.is_empty():
 		var r0: Rect2 = boxes[rail_ids[0]]
 		UiRail.draw_bar(ci, Rect2(Vector2(r0.position.x + off, by), r0.size), cs)
-	for id in rail_ids:
+	for id in p.get("rail_drawn", rail_ids):
 		var r: Rect2 = boxes[id]
 		var rs := Rect2(r.position + shift, r.size)
-		var lit: bool = bool(p["bar_vis"]) and absf(r.position.y - by) < r.size.y * 0.5
-		UiRail.draw_row_text(ci, rs, _label(id, cfg), "", lit, fs, int(p["fs_val"]))
+		var ghost_row: bool = (p["items"] as Array).any(func(g): return str(g["row"]) == id and str(g["kind"]) == "ghost")
+		var lit: bool = not ghost_row and bool(p["bar_vis"]) and absf(r.position.y - by) < r.size.y * 0.5
+		UiRail.draw_row_text(ci, rs, _label(id, cfg), "", lit, fs, int(p["fs_val"]), not ghost_row)
 		if _is_cycle(id):
 			var fkey: String = str(cfg.get("p1_fighter" if id == "f1" else "p2_fighter", ""))
 			var cycle_text: String = UiModes.size_label(str(cfg.get("planet_size", ""))) if id == "psize" else UiData.display_name(fkey)
@@ -912,10 +939,13 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 		elif _is_radio(id):
 			var chosen: String = str(int(cfg.get("players", 1))) if id == "players" else (level_of(cfg.get("ai_level", DEFAULT_LEVEL)) if id == "ai" else str(cfg.get(id, "kb")))
 			for it in p["items"]:
-				if str(it["row"]) != id or str(it["kind"]) != "radio":
+				if str(it["row"]) != id or not (str(it["kind"]) in ["radio", "ghost"]):
 					continue
 				var orc: Rect2 = it["rect"]
 				var o_r := Rect2(orc.position + shift, orc.size)
+				if ghost_row:
+					UiText.draw(ci, str(it["label"]), Vector2(o_r.get_center().x, o_r.get_center().y + float(fs_o) * 0.35), fs_o, Color(dim, 0.4), 0)
+					continue
 				var on: bool = str(it["value"]) == chosen
 				if on:
 					var inset: float = maxf(o_r.size.y * 0.16, 4.0)

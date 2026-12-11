@@ -68,6 +68,7 @@ const HOWTO_KEYS := {"stance5_0": "prompt.keys_howto_stance", "rh_beam": "prompt
 ## The geometry of page `page_i` for a viewport: {card, title, close, back, next, dots, items[], cs, fits, tm, ...}. `device` is the
 ## glyph family ("kbd", "xbox", ...), `slot` the player's slot (P1 or P2 keys), `touch` true for the touch controls page.
 static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, device: String = "kbd", slot: int = 0, preset: String = "", style: String = "neutral", extra: Dictionary = {}) -> Dictionary:
+	extra = extra.merged({"tall": vp.y > vp.x})
 	var data: Dictionary = UiData.howto()
 	var pages: Array = pages_for(bool(extra.get("first_run", false)))
 	var n: int = pages.size()
@@ -193,6 +194,10 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 				continue   # the D-pad's strike line while the D-pad strikes, the stick's line while the stick does
 		if icon_name.begins_with("three_") and not UiStance.three():
 			continue   # a line that is true only under the three strengths (features.json)
+		if it.has("hud") and (str(it["hud"]) == "minimal") != bool(UiData.feature("minimal_hud")):
+			continue   # a line about what the screen shows: one form for the minimal HUD, one for the fuller one (features.json minimal_hud)
+		if it.has("feature") and (touch or bool(extra.get("tall", false)) or not bool(UiData.feature(str(it["feature"])))):
+			continue   # a line about something that is there only while its flag is on (the planet map: a wide screen without touch)
 		if icon_name == "launch_info" and not UiStance.launch_marks():
 			continue   # the launch line (features.json launch_marks)
 		if icon_name.begins_with("first_run_") and not bool(extra.get("first_run", false)):
@@ -739,6 +744,11 @@ static func _icon(ci: CanvasItem, name: String, c: Vector2, sz: float, cs: float
 			ci.draw_line(c + Vector2(-r * 1.2, 0), c + Vector2(r * 1.2, 0), dim, w * 1.4)
 			ci.draw_circle(c + Vector2(-r * 0.55, 0), sz * 0.12, Color(UiLook.col(UiLook.STAGE_FRESH)))
 			UiIcons.fill_poly(ci, PackedVector2Array([c + Vector2(r * 0.6, -sz * 0.14), c + Vector2(r * 0.6 + sz * 0.14, 0), c + Vector2(r * 0.6, sz * 0.14), c + Vector2(r * 0.6 - sz * 0.14, 0)]), ink)
+		"globe":
+			# The planet map: a globe with a red line across it.
+			ci.draw_arc(c, r, 0.0, TAU, 28, ink, w, true)
+			ci.draw_arc(c + Vector2(0.0, -r * 1.1), r * 1.45, PI * 0.31, PI * 0.69, 14, UiPlanetMap.TRAIL, w * 1.5, true)
+			ci.draw_circle(c + Vector2(r * 0.28, r * 0.31), sz * 0.1, ink)
 		"touch_move":
 			ci.draw_arc(c, r, 0.0, TAU, 24, dim, w, true)
 			ci.draw_circle(c + Vector2(r * 0.25, -r * 0.2), sz * 0.14, ink)

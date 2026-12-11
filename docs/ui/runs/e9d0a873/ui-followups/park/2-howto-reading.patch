@@ -1,0 +1,189 @@
+--- a/ui/widgets/ui_howto.gd
++++ b/ui/widgets/ui_howto.gd
+@@ -68,6 +68,7 @@
+ ## The geometry of page `page_i` for a viewport: {card, title, close, back, next, dots, items[], cs, fits, tm, ...}. `device` is the
+ ## glyph family ("kbd", "xbox", ...), `slot` the player's slot (P1 or P2 keys), `touch` true for the touch controls page.
+ static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, device: String = "kbd", slot: int = 0, preset: String = "", style: String = "neutral", extra: Dictionary = {}) -> Dictionary:
++	extra = extra.merged({"tall": vp.y > vp.x})
+ 	var data: Dictionary = UiData.howto()
+ 	var pages: Array = pages_for(bool(extra.get("first_run", false)))
+ 	var n: int = pages.size()
+@@ -193,6 +194,10 @@
+ 				continue   # the D-pad's strike line while the D-pad strikes, the stick's line while the stick does
+ 		if icon_name.begins_with("three_") and not UiStance.three():
+ 			continue   # a line that is true only under the three strengths (features.json)
++		if it.has("hud") and (str(it["hud"]) == "minimal") != bool(UiData.feature("minimal_hud")):
++			continue   # a line about what the screen shows: one form for the minimal HUD, one for the fuller one (features.json minimal_hud)
++		if it.has("feature") and (touch or bool(extra.get("tall", false)) or not bool(UiData.feature(str(it["feature"])))):
++			continue   # a line about something that is there only while its flag is on (the planet map: a wide screen without touch)
+ 		if icon_name == "launch_info" and not UiStance.launch_marks():
+ 			continue   # the launch line (features.json launch_marks)
+ 		if icon_name.begins_with("first_run_") and not bool(extra.get("first_run", false)):
+@@ -739,6 +744,11 @@
+ 			ci.draw_line(c + Vector2(-r * 1.2, 0), c + Vector2(r * 1.2, 0), dim, w * 1.4)
+ 			ci.draw_circle(c + Vector2(-r * 0.55, 0), sz * 0.12, Color(UiLook.col(UiLook.STAGE_FRESH)))
+ 			UiIcons.fill_poly(ci, PackedVector2Array([c + Vector2(r * 0.6, -sz * 0.14), c + Vector2(r * 0.6 + sz * 0.14, 0), c + Vector2(r * 0.6, sz * 0.14), c + Vector2(r * 0.6 - sz * 0.14, 0)]), ink)
++		"globe":
++			# The planet map: a globe with a red line across it.
++			ci.draw_arc(c, r, 0.0, TAU, 28, ink, w, true)
++			ci.draw_arc(c + Vector2(0.0, -r * 1.1), r * 1.45, PI * 0.31, PI * 0.69, 14, UiPlanetMap.TRAIL, w * 1.5, true)
++			ci.draw_circle(c + Vector2(r * 0.28, r * 0.31), sz * 0.1, ink)
+ 		"touch_move":
+ 			ci.draw_arc(c, r, 0.0, TAU, 24, dim, w, true)
+ 			ci.draw_circle(c + Vector2(r * 0.25, -r * 0.2), sz * 0.14, ink)
+--- a/ui/data/howto.json
++++ b/ui/data/howto.json
+@@ -70,13 +70,18 @@
+       "id": "reads",
+       "title": "Reading the fight",
+       "items": [
+-        { "icon": "crown", "col": 0, "text": "A ring flashes when part of a body is hurt more, and a card says which." },
++        { "icon": "crown", "hud": "full", "col": 0, "text": "A ring flashes when part of a body is hurt more, and a card says which." },
++        { "icon": "card", "hud": "minimal", "col": 0, "text": "When part of a body is hurt more, a card at the side says which." },
+         { "icon": "brink", "col": 0, "text": "Nearly beaten: a mark by the name says so, and a finishing move can end it." },
+         { "icon": "reads", "col": 0, "text": "Watch your rival: his stance and his finishing move." },
+         { "icon": "launch_info", "col": 0, "text": "Get an opening, then press launch. It recharges; until then it only hits hard." },
+-        { "icon": "struggle", "col": 1, "text": "Finishing-move rings: hold or slip. Guard a launch, dodge a close-up attack, press to answer a beam." },
+-        { "icon": "damage", "col": 1, "text": "The box at the top counts the damage to the world." },
+-        { "icon": "strip", "col": 1, "text": "The strip is the whole planet. It wraps." },
++        { "icon": "struggle", "hud": "full", "col": 1, "text": "Finishing-move rings: hold or slip. Guard a launch, dodge a close-up attack, press to answer a beam." },
++        { "icon": "finisher", "hud": "minimal", "col": 1, "text": "Against a finishing move: guard a launch, dodge a close-up attack, press to answer a beam." },
++        { "icon": "damage", "hud": "full", "col": 1, "text": "The box at the top counts the damage to the world." },
++        { "icon": "damage", "hud": "minimal", "col": 1, "text": "Pause to see the damage done to the world." },
++        { "icon": "strip", "hud": "full", "col": 1, "text": "The strip is the whole planet. It wraps." },
++        { "icon": "wrap", "hud": "minimal", "col": 1, "text": "The planet is round: fly one way far enough and you are back." },
++        { "icon": "globe", "feature": "planet_map", "col": 1, "text": "The globe at the top left shows where you have flown." },
+         { "note": "reopen", "col": 1, "text": "" },
+         { "icon": "first_run_about", "col": 1, "text": "About this game and its licenses: Pause, then About." }
+       ]
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -149,6 +149,7 @@
+ 	await _right_hand_rules()
+ 	await _planet_map_rules()
+ 	await _planet_map_over_rules()
++	_howto_reads_rules()
+ 	await _acc_rules()
+ 	await _legend_clear_rules()
+ 	await _answer_alert_rules()
+@@ -682,6 +683,52 @@
+ 	UiData.set_feature("minimal_hud", was_min)
+ 
+ 
++# --- How to play, Reading the fight: it describes the screen the player has (features.json minimal_hud, planet_map) ----------------
++
++func _howto_reads_rules() -> void:
++	var was_min: bool = UiData.feature("minimal_hud")
++	var reads: int = UiHowto.page_index("reads")
++	var text_of := func() -> String:
++		var out: PackedStringArray = []
++		var p: Dictionary = UiHowto.plan(Vector2(1280, 720), 0.67, 1.0, false, reads, "kbd", 0)
++		for rec in p["items"]:
++			if rec.has("lines"):
++				out.append(" ".join(PackedStringArray(rec["lines"])))
++		return " | ".join(out)
++	UiData.set_feature("minimal_hud", true)
++	var mini: String = text_of.call()
++	var gone: Array = ["ring flashes", "Finishing-move rings", "box at the top", "The strip is"]
++	var there: Array = ["a card at the side says which", "Nearly beaten", "Watch your rival", "Against a finishing move", "Pause to see the damage", "The planet is round"]
++	_ok(gone.all(func(g): return not mini.contains(g)) and there.all(func(t): return mini.contains(t)), "how to play: with the minimal screen the page names nothing that is not drawn")
++	UiData.set_feature("minimal_hud", false)
++	var full: String = text_of.call()
++	_ok(gone.all(func(g): return full.contains(g)) and not full.contains("Pause to see the damage"), "how to play: the fuller screen keeps its own lines")
++	UiData.set_feature("minimal_hud", true)
++	var no_globe: bool = not text_of.call().contains("globe at the top left")
++	UiData.set_feature("planet_map", true)
++	var with_globe: String = text_of.call()
++	UiData.set_feature("planet_map", null)
++	UiData.set_feature("planet_map", true)
++	var tall: Dictionary = UiHowto.plan(Vector2(828, 1792), 0.6, 2.0, false, reads, "kbd", 0)
++	var on_touch: Dictionary = UiHowto.plan(Vector2(1280, 720), 0.67, 1.0, true, reads, "pad", 0)
++	var neither: bool = (tall["items"] + on_touch["items"]).all(func(rec): return not (rec.has("lines") and " ".join(PackedStringArray(rec["lines"])).contains("globe at the top left")))
++	UiData.set_feature("planet_map", null)
++	_ok(no_globe and with_globe.contains("globe at the top left") and neither, "how to play: the globe's line is there only with the planet map, and not upright or on touch")
++	var fits := true
++	for on in [false, true]:
++		UiData.set_feature("planet_map", on)
++		for cs in [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1280, 800), 1.0], [Vector2(1024, 576), 1.0], [Vector2(2400, 1080), 2.6], [Vector2(2532, 1170), 3.0], [Vector2(1560, 720), 2.0], [Vector2(3840, 2160), 1.0], [Vector2(1170, 2532), 3.0], [Vector2(828, 1792), 2.0], [Vector2(390, 844), 1.0], [Vector2(360, 640), 1.0]]:
++			var lay := UiLayout.new()
++			lay.dp = cs[1]
++			lay.compute(cs[0], false)
++			for dev in ["kbd", "pad"]:
++				for first in [false, true]:
++					fits = fits and bool(UiHowto.plan(cs[0], lay.s, cs[1], false, reads, dev, 0, "", "neutral", {"first_run": first})["fits"])
++	UiData.set_feature("planet_map", null)
++	UiData.set_feature("minimal_hud", was_min)
++	_ok(fits, "how to play: the page fits at every size, with the globe's line and without")
++
++
+ ## The bridge on a real match: the map is fed from the sim's line and its bake, the land is the planet's own, and nothing in the sim is moved by it.
+ func _planet_map_sim_rules() -> void:
+ 	var host_a := SimHost.new()
+--- a/localization/pseudo/ui/data/howto.json
++++ b/localization/pseudo/ui/data/howto.json
+@@ -246,10 +246,17 @@
+       "items": [
+         {
+           "icon": "crown",
++          "hud": "full",
+           "col": 0,
+           "text": "[ÅÅ ŕííñĝ fĺáášĥééš ŵĥééñ pááŕţ ööf áá bööďýý ííš ĥüüŕţ mööŕéé, ááñď áá çááŕď šááýýš ŵĥííçĥ. ~~~~~]"
+         },
+         {
++          "icon": "card",
++          "hud": "minimal",
++          "col": 0,
++          "text": "[Ŵĥééñ pááŕţ ööf áá bööďýý ííš ĥüüŕţ mööŕéé, áá çááŕď ááţ ţĥéé šííďéé šááýýš ŵĥííçĥ. ~~~~]"
++        },
++        {
+           "icon": "brink",
+           "col": 0,
+           "text": "[Ñééááŕĺýý bééááţééñ: áá mááŕķ býý ţĥéé ñááméé šááýýš šöö, ááñď áá fííñííšĥííñĝ möövéé çááñ ééñď ííţ. ~~]"
+@@ -266,20 +273,47 @@
+         },
+         {
+           "icon": "struggle",
++          "hud": "full",
+           "col": 1,
+           "text": "[Fííñííšĥííñĝ-möövéé ŕííñĝš: ĥööĺď ööŕ šĺííp. Ĝüüááŕď áá ĺááüüñçĥ, ďööďĝéé áá çĺööšéé-üüp ááţţááçķ, pŕééšš ţöö ááñšŵééŕ áá bééáám. ~~~~~~~~]"
+         },
+         {
++          "icon": "finisher",
++          "hud": "minimal",
++          "col": 1,
++          "text": "[ÅÅĝááííñšţ áá fííñííšĥííñĝ möövéé: ĝüüááŕď áá ĺááüüñçĥ, ďööďĝéé áá çĺööšéé-üüp ááţţááçķ, pŕééšš ţöö ááñšŵééŕ áá bééáám. ~~~~]"
++        },
++        {
+           "icon": "damage",
++          "hud": "full",
+           "col": 1,
+           "text": "[Ţĥéé bööx ááţ ţĥéé ţööp çööüüñţš ţĥéé ďáámááĝéé ţöö ţĥéé ŵööŕĺď. ~~~]"
+         },
+         {
++          "icon": "damage",
++          "hud": "minimal",
++          "col": 1,
++          "text": "[Pááüüšéé ţöö šéééé ţĥéé ďáámááĝéé ďööñéé ţöö ţĥéé ŵööŕĺď.]"
++        },
++        {
+           "icon": "strip",
++          "hud": "full",
+           "col": 1,
+           "text": "[Ţĥéé šţŕííp ííš ţĥéé ŵĥööĺéé pĺááñééţ. ÎÎţ ŵŕáápš. ~~~]"
+         },
+         {
++          "icon": "wrap",
++          "hud": "minimal",
++          "col": 1,
++          "text": "[Ţĥéé pĺááñééţ ííš ŕööüüñď: fĺýý ööñéé ŵááýý fááŕ ééñööüüĝĥ ááñď ýýööüü ááŕéé bááçķ.]"
++        },
++        {
++          "icon": "globe",
++          "feature": "planet_map",
++          "col": 1,
++          "text": "[Ţĥéé ĝĺööbéé ááţ ţĥéé ţööp ĺééfţ šĥööŵš ŵĥééŕéé ýýööüü ĥáávéé fĺööŵñ. ~~]"
++        },
++        {
+           "note": "reopen",
+           "col": 1,
+           "text": ""

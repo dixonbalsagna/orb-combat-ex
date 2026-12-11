@@ -149,6 +149,8 @@ func _run() -> void:
 	await _right_hand_rules()
 	await _planet_map_rules()
 	await _planet_map_over_rules()
+	_howto_reads_rules()
+	await _fallback_dpad_rules()
 	await _acc_rules()
 	await _legend_clear_rules()
 	await _answer_alert_rules()
@@ -620,6 +622,36 @@ func _planet_map_over_rules() -> void:
 	var sliding: float = float(hud._over["plan"]["offset"]) if not hud._over.is_empty() else 0.0
 	await run.call(20, 0.0)
 	_ok(on_pause and up.call() and sliding > 10.0 and float(hud._over["plan"]["offset"]) < 0.5, "flight map: it comes with the match-over card (not a pause), sliding in with its right side (%.0f px at first) and then standing still" % sliding)
+	var home: Rect2 = hud._over["plan"]["card"]
+	var body := [Vector2(-999.0, -999.0)]
+	hud.anchor_fn = func(slot): return {"pos": body[0] if slot == 0 else Vector2(500.0, 100.0), "h": 80.0, "visible": true}
+	await run.call(2, 0.0)
+	var stayed: bool = (hud._over["plan"]["card"] as Rect2) == home
+	await run.call(70, 0.0)
+	body[0] = home.get_center()
+	await run.call(2, 0.0)
+	var aside: Rect2 = hud._over["plan"]["card"] if not hud._over.is_empty() else home
+	var clear_of: bool = aside != home and not aside.intersects(UiHints.body_box(hud.anchor_fn.call(0), Vector2(1280, 720))) and aside.position.x >= 384.0 and aside.end.x <= 1280.0 and hud._over_land[0].visible
+	body[0] = Vector2(-999.0, -999.0)
+	await run.call(70, 0.0)
+	var remains: bool = not hud._over.is_empty() and (hud._over["plan"]["card"] as Rect2) == aside
+	_ok(stayed and clear_of and remains, "flight map: with a body under it the card stands aside in one cut, and stays there")
+	await run.call(70, 0.0)
+	body[0] = aside.get_center()
+	await run.call(1, 0.0)
+	var first_move: Rect2 = hud._over["plan"]["card"] if not hud._over.is_empty() else Rect2()
+	body[0] = first_move.get_center()
+	await run.call(10, 0.0)
+	var held: bool = not hud._over.is_empty() and (hud._over["plan"]["card"] as Rect2) == first_move
+	await run.call(70, 0.0)
+	var then_moved: bool = not hud._over.is_empty() and (hud._over["plan"]["card"] as Rect2) != first_move
+	_ok(first_move != aside and held and then_moved, "flight map: it moves at most once a second")
+	hud.anchor_fn = func(_slot): return {"pos": Vector2(800.0, 400.0), "h": 900.0, "visible": true}
+	await run.call(80, 0.0)
+	var covered_all: bool = down.call()
+	hud.anchor_fn = func(_slot): return {"pos": Vector2(-999.0, -999.0), "h": 80.0, "visible": true}
+	await run.call(80, 0.0)
+	_ok(covered_all and up.call(), "flight map: with no clear place it is not drawn, and it comes back when there is one")
 	var redraws: int = hud._l_overmap.redraws
 	await run.call(20, 0.0)
 	_ok(hud._l_overmap.redraws == redraws, "flight map: once in, it is not redrawn")
@@ -650,6 +682,121 @@ func _planet_map_over_rules() -> void:
 	UiData.set_feature("planet_map_over", null)
 	UiData.set_feature("menus_rail", was_rail)
 	UiData.set_feature("minimal_hud", was_min)
+
+
+# --- The one-screen start menu's d-pad (the fallback where the list of modes does not fit): nothing swaps underneath (Orb, 2026-11-09) ----
+
+func _fallback_dpad_rules() -> void:
+	var was_rail: bool = UiData.feature("menus_rail")
+	var was_modes: bool = UiData.feature("menu_modes")
+	var was_path: String = UiPrefs.path
+	UiPrefs.path = "user://ui_prefs_test_fallback.json"
+	var both_at: PackedStringArray = []
+	var not_at: PackedStringArray = []
+	var steady := true
+	var untouched := true
+	var form_kept := true
+	var sizes: Array = [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1152, 648), Vector2(1024, 600), Vector2(1024, 576), Vector2(960, 540), Vector2(800, 600)]
+	for rail_on in [true, false]:
+		UiData.set_feature("menus_rail", rail_on)
+		for sz in sizes:
+			var lay := UiLayout.new()
+			lay.compute(sz)
+			var plans: Array = []
+			for players in [1, 2]:
+				var cfg := {"players": players, "p1": "pad", "p2": "kb", "ai_level": "medium", "intros": true, "reduce_flashing": true, "shake": true, "edge_captions": false, "captions": true, "guide": true}
+				var st := {"focus": 0, "cfg": cfg, "mid_match": false, "safe": lay.safe, "page": ""}
+				var p: Dictionary = UiMenu.plan(sz, lay.s, 1.0, false, st)
+				var plain: Dictionary = UiMenu.plan(sz, lay.s, 1.0, false, st.merged({"ghost": false}))
+				form_kept = form_kept and p.has("rail") == plain.has("rail") and (not bool(plain["fits"]) or bool(p["fits"])) and p["rows"] == plain["rows"]
+				plans.append(p)
+			var has_both: bool = plans.all(func(p): return (p["row_boxes"] as Dictionary).has("ai") and (p["row_boxes"] as Dictionary).has("p2"))
+			(both_at if has_both else not_at).append("%dx%d%s" % [sz.x, sz.y, " rail" if plans[0].has("rail") else ""])
+			if has_both:
+				for id in ["players", "p1", "ai", "p2"]:
+					steady = steady and (plans[0]["row_boxes"][id] as Rect2).is_equal_approx(plans[1]["row_boxes"][id])
+				for k in range(2):
+					var off: String = "p2" if k == 0 else "ai"
+					var r: Rect2 = plans[k]["row_boxes"][off]
+					untouched = untouched and not (plans[k]["rows"] as Array).has(off) and (plans[k]["items"] as Array).all(func(it): return str(it["row"]) != off or (str(it["kind"]) == "ghost" and UiMenu.hit(plans[k], (it["rect"] as Rect2).get_center()).is_empty()))
+	_ok(both_at.size() >= 10, "start menu d-pad: the one-screen menu draws the computer's row and player two's row together at %d of %d screens (not at: %s)" % [both_at.size(), sizes.size() * 2, ", ".join(not_at)])
+	_ok(steady, "start menu d-pad: with one player or two, every row above and including them stays where it is")
+	_ok(untouched and form_kept, "start menu d-pad: the one that does not apply is not a control, and no screen changes its form or its rows for it")
+	var lay_t := UiLayout.new()
+	lay_t.compute(Vector2(1280, 720))
+	var tp: Dictionary = UiMenu.plan(Vector2(1280, 720), lay_t.s, 1.0, true, {"focus": 0, "cfg": {"players": 1}, "mid_match": false, "safe": lay_t.safe, "page": ""})
+	_ok(not (tp["row_boxes"] as Dictionary).has("p2"), "start menu d-pad: a touch screen keeps one row")
+	# In the HUD: Right on Players, then Down: the lit row is the next one down and nothing moved.
+	UiData.set_feature("menus_rail", true)
+	UiData.set_feature("menu_modes", false)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.show_start_menu(false)
+	hud.advance(1.0 / 60.0)
+	await process_frame
+	var before: Dictionary = (hud.menu_plan()["row_boxes"] as Dictionary).duplicate()
+	hud.menu_action("right")
+	var after: Dictionary = (hud.menu_plan()["row_boxes"] as Dictionary).duplicate()
+	var same := true
+	for id in before:
+		same = same and after.has(id) and (before[id] as Rect2).is_equal_approx(after[id])
+	hud.menu_action("down")
+	hud.menu_action("down")
+	_ok(int(hud.menu_config()["players"]) == 2 and same and hud._menu_rows()[hud._menu_focus] == "p2", "start menu d-pad: Right on Players moves nothing, and two Downs reach player two's row")
+	hud.queue_free()
+	await process_frame
+	UiPrefs.path = was_path
+	UiData.set_feature("menus_rail", was_rail)
+	UiData.set_feature("menu_modes", was_modes)
+
+
+# --- How to play, Reading the fight: it describes the screen the player has (features.json minimal_hud, planet_map) ----------------
+
+func _howto_reads_rules() -> void:
+	var was_min: bool = UiData.feature("minimal_hud")
+	var reads: int = UiHowto.page_index("reads")
+	var text_of := func() -> String:
+		var out: PackedStringArray = []
+		var p: Dictionary = UiHowto.plan(Vector2(1280, 720), 0.67, 1.0, false, reads, "kbd", 0)
+		for rec in p["items"]:
+			if rec.has("lines"):
+				out.append(" ".join(PackedStringArray(rec["lines"])))
+		return " | ".join(out)
+	UiData.set_feature("minimal_hud", true)
+	var mini: String = text_of.call()
+	var gone: Array = ["ring flashes", "Finishing-move rings", "box at the top", "The strip is"]
+	var there: Array = ["a card at the side says which", "Nearly beaten", "Watch your rival", "Against a finishing move", "Pause to see the damage", "The planet is round"]
+	_ok(gone.all(func(g): return not mini.contains(g)) and there.all(func(t): return mini.contains(t)), "how to play: with the minimal screen the page names nothing that is not drawn")
+	UiData.set_feature("minimal_hud", false)
+	var full: String = text_of.call()
+	_ok(gone.all(func(g): return full.contains(g)) and not full.contains("Pause to see the damage"), "how to play: the fuller screen keeps its own lines")
+	UiData.set_feature("minimal_hud", true)
+	var no_globe: bool = not text_of.call().contains("globe at the top left")
+	UiData.set_feature("planet_map", true)
+	var with_globe: String = text_of.call()
+	UiData.set_feature("planet_map", null)
+	UiData.set_feature("planet_map", true)
+	var tall: Dictionary = UiHowto.plan(Vector2(828, 1792), 0.6, 2.0, false, reads, "kbd", 0)
+	var on_touch: Dictionary = UiHowto.plan(Vector2(1280, 720), 0.67, 1.0, true, reads, "pad", 0)
+	var neither: bool = (tall["items"] + on_touch["items"]).all(func(rec): return not (rec.has("lines") and " ".join(PackedStringArray(rec["lines"])).contains("globe at the top left")))
+	UiData.set_feature("planet_map", null)
+	_ok(no_globe and with_globe.contains("globe at the top left") and neither, "how to play: the globe's line is there only with the planet map, and not upright or on touch")
+	var fits := true
+	for on in [false, true]:
+		UiData.set_feature("planet_map", on)
+		for cs in [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1280, 800), 1.0], [Vector2(1024, 576), 1.0], [Vector2(2400, 1080), 2.6], [Vector2(2532, 1170), 3.0], [Vector2(1560, 720), 2.0], [Vector2(3840, 2160), 1.0], [Vector2(1170, 2532), 3.0], [Vector2(828, 1792), 2.0], [Vector2(390, 844), 1.0], [Vector2(360, 640), 1.0]]:
+			var lay := UiLayout.new()
+			lay.dp = cs[1]
+			lay.compute(cs[0], false)
+			for dev in ["kbd", "pad"]:
+				for first in [false, true]:
+					fits = fits and bool(UiHowto.plan(cs[0], lay.s, cs[1], false, reads, dev, 0, "", "neutral", {"first_run": first})["fits"])
+	UiData.set_feature("planet_map", null)
+	UiData.set_feature("minimal_hud", was_min)
+	_ok(fits, "how to play: the page fits at every size, with the globe's line and without")
 
 
 ## The bridge on a real match: the map is fed from the sim's line and its bake, the land is the planet's own, and nothing in the sim is moved by it.
@@ -13191,6 +13338,8 @@ func _menus_rail_rules() -> void:
 					var m_hits := true
 					for it2 in pm["items"]:
 						var h: Dictionary = UiMenu.hit(pm, (it2["rect"] as Rect2).get_center())
+						if str(it2["kind"]) == "ghost":
+							h = {"row": it2["row"]} if h.is_empty() else {}   # the dimmed row is no control: a press on it hits nothing
 						if str(h.get("row", "")) != str(it2["row"]) or (it2["rect"] as Rect2).size.y < float(pm["tm"]) - 0.01 or not Rect2(Vector2.ZERO, sz).encloses(it2["rect"]):
 							m_hits = false
 					var notice_ok := true

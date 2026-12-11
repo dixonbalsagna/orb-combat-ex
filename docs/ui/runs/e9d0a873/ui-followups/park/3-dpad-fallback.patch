@@ -1,0 +1,284 @@
+--- a/ui/widgets/ui_menu.gd
++++ b/ui/widgets/ui_menu.gd
+@@ -143,7 +143,17 @@
+ 	return out
+ 
+ 
++## The one-screen menu's third row is the computer's level with one player and player two's device with two. Where there is room (and no touch) BOTH are drawn, the one that does not apply dimmed and not a
++## control, so pressing Left or Right on Players changes nothing underneath it (Orb, 2026-11-09). The rows the keys and the pad walk (`rows`) are as they were.
++static func ghost_of(cfg: Dictionary) -> String:
++	return "p2" if int(cfg.get("players", 1)) == 1 else "ai"
++
++
+ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) -> Dictionary:
++	if str(st.get("page", "")) == "" and not touch and not st.has("ghost"):
++		var without: Dictionary = plan(vp, s, dp, touch, st.merged({"ghost": false}))
++		var both: Dictionary = plan(vp, s, dp, touch, st.merged({"ghost": true}))
++		return both if (bool(both["fits"]) and both.has("rail") == without.has("rail")) else without   # never a different form of the menu for it
+ 	if UiRail.usable(vp, touch):
+ 		var pg: String = str(st.get("page", ""))
+ 		if pg == PAGE_MODES or pg == PAGE_QUIT:
+@@ -157,6 +167,7 @@
+ 	var mid: bool = bool(st.get("mid_match", false))
+ 	var not_now: bool = bool(st.get("not_now", false))
+ 	var list: Array = rows(cfg, mid, not_now)
++	var ghost: String = ghost_of(cfg) if bool(st.get("ghost", false)) else ""
+ 	var quit: bool = list.has("quit")
+ 	var cks: Array = checks()
+ 	var cs: float = maxf(s, 0.3)
+@@ -195,8 +206,8 @@
+ 			var colw: float = (inner_w - gap * 2.0) * 0.5
+ 			# A narrow card (a phone upright): if a radio row's two options cannot sit side by side in half the card, the boxes go under the radios and the radios have the full width.
+ 			var need_w: float = 0.0
+-			for id0 in ["players", "p1", "p2", "ai"]:
+-				if not list.has(id0):
++			for id0 in ["players", "p1", "ai", "p2"]:
++				if not (list.has(id0) or id0 == ghost):
+ 					continue
+ 				var ow: float = 0.0
+ 				for o0 in _options(id0):
+@@ -208,8 +219,8 @@
+ 			# Left column: the radio rows, one line each: the label, then its options side by side; a row that does not fit inline puts its options under the label.
+ 			var left_h: float = 0.0
+ 			var radio_rows: Array = []
+-			for id in ["players", "p1", "p2", "ai"]:
+-				if not list.has(id):
++			for id in ["players", "p1", "ai", "p2"]:
++				if not (list.has(id) or id == ghost):
+ 					continue
+ 				var opts: Array = _options(id)
+ 				var lab: String = word("players") if id == "players" else word(id)
+@@ -234,6 +245,9 @@
+ 			if note_text != "":
+ 				var note_lines: PackedStringArray = UiText.wrap(note_text, fs_s, colw)
+ 				note_h = float(note_lines.size()) * UiText.height(fs_s) * 1.2 + gap * 0.5
++			if ghost != "":
++				for key in ["one_note", "both_kb", "no_pad"]:   # room for the tallest of the help lines, so the card does not shift as the choices change
++					note_h = maxf(note_h, float(UiText.wrap(word(key), fs_s, colw).size()) * UiText.height(fs_s) * 1.2 + gap * 0.5)
+ 			var left_h_note: float = left_h + note_h
+ 			left_h = left_h_note
+ 			# Right column: the checkboxes, in one or two sub-columns by what fits.
+@@ -291,7 +305,7 @@
+ 		for i in range(opts.size()):
+ 			var w: float = float(opt_ws[i])
+ 			var r := Rect2(ox, oy, minf(w - 2.0, x0 + colw2 - ox), tm if bool(rr["inline"]) else tm * 1.5)
+-			items.append({"row": id, "kind": "radio", "value": str(opts[i][0]), "label": str(opts[i][1]), "rect": r})
++			items.append({"row": id, "kind": "ghost" if id == ghost else "radio", "value": str(opts[i][0]), "label": str(opts[i][1]), "rect": r})
+ 			ox += w
+ 		yl += h + gap
+ 	var note_pos := Vector2(x0, yl)
+@@ -428,7 +442,7 @@
+ ## What a point is on: {row, kind, value} of the control, or {}.
+ static func hit(p: Dictionary, pos: Vector2) -> Dictionary:
+ 	for it in p["items"]:
+-		if (it["rect"] as Rect2).has_point(pos):
++		if str(it["kind"]) != "ghost" and (it["rect"] as Rect2).has_point(pos):
+ 			return {"row": it["row"], "kind": it["kind"], "value": it["value"]}
+ 	return {}
+ 
+@@ -506,7 +520,12 @@
+ 		var kind: String = it["kind"]
+ 		var row: String = it["row"]
+ 		var cy: float = r.get_center().y
+-		if kind == "radio":
++		if kind == "ghost":
++			var gr: float = minf(tm * 0.2, 12.0 * cs + 4.0)
++			var gc := Vector2(r.position.x + gr + 4.0, cy)
++			ci.draw_arc(gc, gr, 0.0, TAU, 24, Color(ink, 0.3), 2.0, true)
++			UiText.draw(ci, str(it["label"]), Vector2(gc.x + gr + 8.0 * cs, cy - UiText.height(fs) * 0.5 + UiText.ascent(fs)), fs, Color(dim, 0.45), -1)
++		elif kind == "radio":
+ 			var on: bool = str(chosen.get(row, "")) == str(it["value"])
+ 			var rad: float = minf(tm * 0.2, 12.0 * cs + 4.0)
+ 			var c := Vector2(r.position.x + rad + 4.0, cy)
+@@ -607,6 +626,12 @@
+ 		if str(id0) in ["start", "not_now", "back"]:
+ 			break
+ 		rail_ids.append(str(id0))
++	var ghost: String = ghost_of(cfg) if (page == "" and bool(st.get("ghost", false))) else ""
++	var rail_drawn: Array = rail_ids.duplicate()   # the rows drawn: the controls (`rail_ids`) and the dimmed one among them
++	if ghost == "p2" and rail_drawn.has("ai"):
++		rail_drawn.insert(rail_drawn.find("ai") + 1, ghost)
++	elif ghost == "ai" and rail_drawn.has("p2"):
++		rail_drawn.insert(rail_drawn.find("p2"), ghost)
+ 	var rh: float = float(m["rh"])
+ 	var rh_sub: float = maxf(44.0 * cs, tm)
+ 	var opt_pad: float = maxf(10.0 * cs, 8.0)
+@@ -618,7 +643,7 @@
+ 	while fs_r >= lo:
+ 		rows_fit = true
+ 		var fs_o: int = maxi(int(round(float(fs_val) * float(fs_r) / float(fs_row))), 11)
+-		for id1 in rail_ids:
++		for id1 in rail_drawn:
+ 			var need: float = UiText.width(_label(id1, cfg), fs_r) + maxf(rh * 0.7, 24.0)
+ 			if _is_radio(id1):
+ 				for o in _options(id1):
+@@ -640,11 +665,12 @@
+ 	var row_ys: Array = []
+ 	var radio_rows: Array = []
+ 	var yy: float = y
+-	for id2 in rail_ids:
++	for id2 in rail_drawn:
+ 		var h: float = rh if (_is_radio(id2) or _is_cycle(id2)) else rh_sub
+ 		var r := Rect2(rx, yy, row_w, h)
+ 		row_boxes[id2] = r
+-		row_ys.append(yy)
++		if id2 != ghost:
++			row_ys.append(yy)   # the lit bar's places: one for each row in `rows`, in order
+ 		if _is_radio(id2):
+ 			var opts: Array = _options(id2)
+ 			var ex: float = r.end.x - maxf(h * 0.25, 10.0)
+@@ -654,7 +680,7 @@
+ 				rects.push_front(Rect2(ex - w, r.position.y, w, h))
+ 				ex -= w + gap
+ 			for i in range(opts.size()):
+-				items.append({"row": id2, "kind": "radio", "value": str(opts[i][0]), "label": str(opts[i][1]), "rect": rects[i]})
++				items.append({"row": id2, "kind": "ghost" if id2 == ghost else "radio", "value": str(opts[i][0]), "label": str(opts[i][1]), "rect": rects[i]})
+ 			radio_rows.append({"id": id2, "label": word(id2), "inline": true, "opt_ws": [], "h": h})
+ 		elif _is_cycle(id2):
+ 			var chev: float = maxf(h * 0.5, 24.0)
+@@ -806,7 +832,7 @@
+ 	var prev: int = int(st.get("prev", -1))
+ 	var bar_vis: bool = focus < rail_ids.size()
+ 	return {"rail": true, "page": page, "card": screen, "rail_rect": rail, "title": title, "title_lines": title_lines, "title_pos": title_pos, "kicker": UiData.t("prompt.rail_kicker") if tight < 2 else "", "kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "lh_title": lh_title, "tight": tight,
+-		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": rail_ids, "radio_rows": radio_rows, "fs": fs_r, "fs_o": fs_o2, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n_used, "fs_b": fs_b,
++		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": rail_ids, "rail_drawn": rail_drawn, "radio_rows": radio_rows, "fs": fs_r, "fs_o": fs_o2, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n_used, "fs_b": fs_b,
+ 		"fits": fits, "tm": tm, "pad": cp, "gap": gap, "cs": cs, "focus": focus, "touch": false, "cfg": cfg, "stack": false, "total_h": vp.y, "area_h": vp.y, "x0": x0, "tog": Vector2(tog_w, tog_h),
+ 		"notice_card": notice_card, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "notice_lines": notice_lines, "notice_pos": notice_card.position, "lh": lh_n, "mid": mid, "sum_card": sum_card, "kv": kv, "kv_lh": kv_lh, "note_text": note_text, "note_lines": note_lines, "note_pos": Vector2(), "note_w": inner, "lh_s": lh_s,
+ 		"sub_lines": sub_lines, "sub_pos": sub_pos, "version": version, "version_pos": ver["pos"], "hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,
+@@ -887,11 +913,12 @@
+ 	if bool(p["bar_vis"]) and not rail_ids.is_empty():
+ 		var r0: Rect2 = boxes[rail_ids[0]]
+ 		UiRail.draw_bar(ci, Rect2(Vector2(r0.position.x + off, by), r0.size), cs)
+-	for id in rail_ids:
++	for id in p.get("rail_drawn", rail_ids):
+ 		var r: Rect2 = boxes[id]
+ 		var rs := Rect2(r.position + shift, r.size)
+-		var lit: bool = bool(p["bar_vis"]) and absf(r.position.y - by) < r.size.y * 0.5
+-		UiRail.draw_row_text(ci, rs, _label(id, cfg), "", lit, fs, int(p["fs_val"]))
++		var ghost_row: bool = (p["items"] as Array).any(func(g): return str(g["row"]) == id and str(g["kind"]) == "ghost")
++		var lit: bool = not ghost_row and bool(p["bar_vis"]) and absf(r.position.y - by) < r.size.y * 0.5
++		UiRail.draw_row_text(ci, rs, _label(id, cfg), "", lit, fs, int(p["fs_val"]), not ghost_row)
+ 		if _is_cycle(id):
+ 			var fkey: String = str(cfg.get("p1_fighter" if id == "f1" else "p2_fighter", ""))
+ 			var cycle_text: String = UiModes.size_label(str(cfg.get("planet_size", ""))) if id == "psize" else UiData.display_name(fkey)
+@@ -912,10 +939,13 @@
+ 		elif _is_radio(id):
+ 			var chosen: String = str(int(cfg.get("players", 1))) if id == "players" else (level_of(cfg.get("ai_level", DEFAULT_LEVEL)) if id == "ai" else str(cfg.get(id, "kb")))
+ 			for it in p["items"]:
+-				if str(it["row"]) != id or str(it["kind"]) != "radio":
++				if str(it["row"]) != id or not (str(it["kind"]) in ["radio", "ghost"]):
+ 					continue
+ 				var orc: Rect2 = it["rect"]
+ 				var o_r := Rect2(orc.position + shift, orc.size)
++				if ghost_row:
++					UiText.draw(ci, str(it["label"]), Vector2(o_r.get_center().x, o_r.get_center().y + float(fs_o) * 0.35), fs_o, Color(dim, 0.4), 0)
++					continue
+ 				var on: bool = str(it["value"]) == chosen
+ 				if on:
+ 					var inset: float = maxf(o_r.size.y * 0.16, 4.0)
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -150,6 +150,7 @@
+ 	await _planet_map_rules()
+ 	await _planet_map_over_rules()
+ 	_howto_reads_rules()
++	await _fallback_dpad_rules()
+ 	await _acc_rules()
+ 	await _legend_clear_rules()
+ 	await _answer_alert_rules()
+@@ -683,6 +684,75 @@
+ 	UiData.set_feature("minimal_hud", was_min)
+ 
+ 
++# --- The one-screen start menu's d-pad (the fallback where the list of modes does not fit): nothing swaps underneath (Orb, 2026-11-09) ----
++
++func _fallback_dpad_rules() -> void:
++	var was_rail: bool = UiData.feature("menus_rail")
++	var was_modes: bool = UiData.feature("menu_modes")
++	var was_path: String = UiPrefs.path
++	UiPrefs.path = "user://ui_prefs_test_fallback.json"
++	var both_at: PackedStringArray = []
++	var not_at: PackedStringArray = []
++	var steady := true
++	var untouched := true
++	var form_kept := true
++	var sizes: Array = [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1152, 648), Vector2(1024, 600), Vector2(1024, 576), Vector2(960, 540), Vector2(800, 600)]
++	for rail_on in [true, false]:
++		UiData.set_feature("menus_rail", rail_on)
++		for sz in sizes:
++			var lay := UiLayout.new()
++			lay.compute(sz)
++			var plans: Array = []
++			for players in [1, 2]:
++				var cfg := {"players": players, "p1": "pad", "p2": "kb", "ai_level": "medium", "intros": true, "reduce_flashing": true, "shake": true, "edge_captions": false, "captions": true, "guide": true}
++				var st := {"focus": 0, "cfg": cfg, "mid_match": false, "safe": lay.safe, "page": ""}
++				var p: Dictionary = UiMenu.plan(sz, lay.s, 1.0, false, st)
++				var plain: Dictionary = UiMenu.plan(sz, lay.s, 1.0, false, st.merged({"ghost": false}))
++				form_kept = form_kept and p.has("rail") == plain.has("rail") and (not bool(plain["fits"]) or bool(p["fits"])) and p["rows"] == plain["rows"]
++				plans.append(p)
++			var has_both: bool = plans.all(func(p): return (p["row_boxes"] as Dictionary).has("ai") and (p["row_boxes"] as Dictionary).has("p2"))
++			(both_at if has_both else not_at).append("%dx%d%s" % [sz.x, sz.y, " rail" if plans[0].has("rail") else ""])
++			if has_both:
++				for id in ["players", "p1", "ai", "p2"]:
++					steady = steady and (plans[0]["row_boxes"][id] as Rect2).is_equal_approx(plans[1]["row_boxes"][id])
++				for k in range(2):
++					var off: String = "p2" if k == 0 else "ai"
++					var r: Rect2 = plans[k]["row_boxes"][off]
++					untouched = untouched and not (plans[k]["rows"] as Array).has(off) and (plans[k]["items"] as Array).all(func(it): return str(it["row"]) != off or (str(it["kind"]) == "ghost" and UiMenu.hit(plans[k], (it["rect"] as Rect2).get_center()).is_empty()))
++	_ok(both_at.size() >= 10, "start menu d-pad: the one-screen menu draws the computer's row and player two's row together at %d of %d screens (not at: %s)" % [both_at.size(), sizes.size() * 2, ", ".join(not_at)])
++	_ok(steady, "start menu d-pad: with one player or two, every row above and including them stays where it is")
++	_ok(untouched and form_kept, "start menu d-pad: the one that does not apply is not a control, and no screen changes its form or its rows for it")
++	var lay_t := UiLayout.new()
++	lay_t.compute(Vector2(1280, 720))
++	var tp: Dictionary = UiMenu.plan(Vector2(1280, 720), lay_t.s, 1.0, true, {"focus": 0, "cfg": {"players": 1}, "mid_match": false, "safe": lay_t.safe, "page": ""})
++	_ok(not (tp["row_boxes"] as Dictionary).has("p2"), "start menu d-pad: a touch screen keeps one row")
++	# In the HUD: Right on Players, then Down: the lit row is the next one down and nothing moved.
++	UiData.set_feature("menus_rail", true)
++	UiData.set_feature("menu_modes", false)
++	var hud := UiHud.new()
++	hud.size = Vector2(1280, 720)
++	root.add_child(hud)
++	await process_frame
++	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++	hud.show_start_menu(false)
++	hud.advance(1.0 / 60.0)
++	await process_frame
++	var before: Dictionary = (hud.menu_plan()["row_boxes"] as Dictionary).duplicate()
++	hud.menu_action("right")
++	var after: Dictionary = (hud.menu_plan()["row_boxes"] as Dictionary).duplicate()
++	var same := true
++	for id in before:
++		same = same and after.has(id) and (before[id] as Rect2).is_equal_approx(after[id])
++	hud.menu_action("down")
++	hud.menu_action("down")
++	_ok(int(hud.menu_config()["players"]) == 2 and same and hud._menu_rows()[hud._menu_focus] == "p2", "start menu d-pad: Right on Players moves nothing, and two Downs reach player two's row")
++	hud.queue_free()
++	await process_frame
++	UiPrefs.path = was_path
++	UiData.set_feature("menus_rail", was_rail)
++	UiData.set_feature("menu_modes", was_modes)
++
++
+ # --- How to play, Reading the fight: it describes the screen the player has (features.json minimal_hud, planet_map) ----------------
+ 
+ func _howto_reads_rules() -> void:
+@@ -13268,6 +13338,8 @@
+ 					var m_hits := true
+ 					for it2 in pm["items"]:
+ 						var h: Dictionary = UiMenu.hit(pm, (it2["rect"] as Rect2).get_center())
++						if str(it2["kind"]) == "ghost":
++							h = {"row": it2["row"]} if h.is_empty() else {}   # the dimmed row is no control: a press on it hits nothing
+ 						if str(h.get("row", "")) != str(it2["row"]) or (it2["rect"] as Rect2).size.y < float(pm["tm"]) - 0.01 or not Rect2(Vector2.ZERO, sz).encloses(it2["rect"]):
+ 							m_hits = false
+ 					var notice_ok := true
+--- a/docs/ui/menus-a1.md
++++ b/docs/ui/menus-a1.md
+@@ -12,6 +12,8 @@
+ 
+ On every page of the start menu Up and Down **wrap at both ends** (Up from the top is the last row, Down from the last is the first); the single card before the pages wraps too, and the pad-only shortcut that jumped Up to Start is gone, since Down now wraps the same way. Left and Right change only the lit row's own value: the setup has no Players row any more (the mode is chosen on the list), so nothing below the cursor swaps. The one exception is a fighter step onto the fighter the other player holds, which swaps the two (section 3). `hud_check` walks every row of the setup in all four directions and compares the rows and the values before and after; a recorded pad session on the list and the setup is in `docs/ui/runs/<sha>/a1-start-flow/`.
+ 
++**The one-screen menu** (2026-12-11), used where the two pages do not fit, still had the Players row, and Left or Right on it swapped the row two below between the computer's level and player two's device. It now draws both rows, the one that does not apply dimmed and not a control, so nothing swaps. The rows the keys and the pad walk are unchanged. A touch screen keeps the single row.
++
+ ## 3. Fighters (A-MODES-06)
+ 
+ The picks are read from `data/fighters/roster.json` (the practice dummy, role "reference", is left out); no fighter is named in code and the names shown are `ui/data/fighter_names.json`. Left and Right (or A) step the lit row through the roster. **Mirror picks are off** (`mirror_pick: false` in modes.json) because two of the same fighter cannot be told apart on screen yet (a second colour is decision 17, A4): the setup says so in plain words ("Two of the same fighter can't be told apart yet, so each player needs a different one."), and a step onto the other player's fighter gives that player the one just left, so a roster of two can still be picked from. What is missing for the mirror: Art's second colour for the same fighter. The menu config Start sends gains `mode`, `p1_fighter`, `p2_fighter` (roster ids). The sim already takes `slots` in the match setup; the host does not send it yet (grant in the park).

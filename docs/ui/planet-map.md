@@ -62,7 +62,7 @@ A card on the right, **Where you flew**, with two globes side by side: the side 
 - The match's facts move up to just under the right-hand plate to make room. The middle of the screen and the speech lanes stay clear.
 - Each globe is up to 30% of the screen's height (213 px at 1280x720). On a short or narrow screen, a touch screen, or the older card layout, there is no map and the card is as it was.
 - It slides in with the rest of the card and then stands still. With Reduce motion it cuts.
-- It can hide a fighter standing in the right half of the picture behind the card.
+- **It stands off the fighters.** With a body under it, it moves to another place (lower, or beside the rail, then the same places smaller) in one cut, and stays there. It changes at most once a second. With no clear place it is not drawn. The match's facts card does not move for a body.
 
 ## 6. Not built
 
