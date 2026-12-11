@@ -1,0 +1,42 @@
+# ENCOUNTER SCRATCH (roof row allowance; from the re-cut summary): the probe's roof counts and the no-offer reasons summed per arm. Usage: python rc_sum.py <dir> name...
+import sys, re, json
+D = sys.argv[1]
+REASONS = ["no house ahead", "outside the cone", "no arc plan", "ration closed"]
+for nm in sys.argv[2:]:
+    L = open(f'{D}/{nm}.txt', encoding='utf-8', errors='replace').read().splitlines()
+    rows = [l for l in L if l.startswith('HT RUN')]
+    whys = [l for l in L if l.startswith('HT WHY')]
+    tot = [0] * 8; runs = []; houses = []
+    for l in rows:
+        m = re.search(r'roof: heavy falls (\d+), a house in reach (\d+), roof smash offered (\d+), chosen (\d+) \(in reach (\d+)\); first 30 s (\d+) chosen (\d+); ration breaks (\d+); houses at each wave (\[[^\]]*\])', l)
+        v = [int(m.group(i)) for i in range(1, 9)]
+        tot = [a + b for a, b in zip(tot, v)]
+        houses.append(m.group(9))
+        runs.append(re.search(r'over \d+ at ([0-9:]+)', l).group(1))
+    W = {}; WE = {}
+    for l in whys:
+        a, b = l.split(': ', 1)[1].split(' | first 30 s ')
+        for k, v in json.loads(a).items(): W[k] = W.get(k, 0) + v
+        for k, v in json.loads(b).items(): WE[k] = WE.get(k, 0) + v
+    def band(w):
+        reach = sum(v for k, v in w.items() if not k.startswith('no house in reach'))
+        sent = sum(v for k, v in w.items() if k.endswith('/sent'))
+        noOffer = {r: w.get(r, 0) for r in REASONS}
+        offeredNot = w.get('offered', 0)
+        planned = sent + offeredNot
+        tried = planned + w.get('no arc plan', 0)
+        return reach, sent, noOffer, offeredNot, planned, tried
+    pc = lambda a, b: f'{100*a/b:.0f}%' if b else '-'
+    hf = tot[0]
+    reach, sent, no, offN, planned, tried = band(W)
+    eR, eS, eNo, eOff, ePl, eTr = band(WE)
+    print(f'{nm}: {len(rows)} runs ({" ".join(runs)}); heavy falls {hf}; with a house in roof reach {reach} ({pc(reach, hf)}); ROOF SMASH {sent}: the band {pc(sent, reach)} of falls with a house in reach (first 30 s {pc(eS, eR)}, {eS} of {eR})')
+    print(f'    with a house in reach and no roof send: ' + ', '.join(f'{r} {no[r]} ({pc(no[r], reach)})' for r in REASONS) + f', offered and another send chosen {offN} ({pc(offN, reach)}); aimed roofs with a plan {pc(planned, tried)} ({planned} of {tried})')
+    print(f'    houses standing near the start spot at each wave: {" | ".join(houses)}')
+    rows = [json.loads(l.split(': ', 1)[1]) for l in L if l.startswith('HT ROWS')]
+    ref = {}; let = {}; wide = 0; past = 0
+    for r in rows:
+        for k, v in r['refused'].items(): ref[k] = ref.get(k, 0) + v
+        for k, v in r['letIn'].items(): let[k] = let.get(k, 0) + v
+        wide += r['wide']; past += r['past']
+    print(f'    houses the cone turned away, by row: {dict(sorted(ref.items()))}; let in by the row allowance: {dict(sorted(let.items()))}; roof sends bent past 20 degrees {wide} of {sent}; past 600 or 45 degrees {past} (hard row: 0)')

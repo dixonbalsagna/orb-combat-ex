@@ -909,6 +909,17 @@ static func _persOf(A) -> String:
 ## read of a closed ration, tests and reads only) it reads the same and offers nothing.
 static var roofWhy: String = ""
 static var roofDry: bool = false
+static var roofConeLogOn: bool = false   # tests and reads only: each house a roof send's cone turned away or let in by the row's allowance, and the offered one
+static var roofConeLog: Array = []       # [its row, its centre's depth off the blow's line, off (to its footprint), along, let in by the allowance]
+static var roofLast: Array = []          # the offered house's [row, centre depth, off, along], with roofConeLogOn
+
+
+## The nearest row's allowance (Game Design's rulings 2026-12-11 section 6; launch.json roofRow): a roof send may take a house whose centre is
+## within roofRow.depthMax of the blow's line in depth (row 1 stands about 440 to 490 off, row 2 about 1,450) and bent at most roofRow.coneDeg
+## in plan, measured as the cone is. Every other send, and every house past it, keeps knockBack.wall.wallCone.
+static func _roofRow(at: PackedFloat64Array) -> bool:
+	var r: Dictionary = data().get("roofRow", {})
+	return bool(r.get("enabled", false)) and at[3] <= float(r.depthMax) and _inConeDeg(float(r.coneDeg), at)
 static func _roofOffer(S: SimState, A, D, c: Array, force: float, tierF: float, f: float, fwdOnly: bool, aimCone: float, coneSlope: float, coneFr, bonus: float) -> void:
 	var keep: Array = []
 	var i: int = 0
@@ -919,17 +930,25 @@ static func _roofOffer(S: SimState, A, D, c: Array, force: float, tierF: float, 
 		if fwdOnly and SimWrap.sdx(D.x, b.x) * f < 0.0:
 			continue
 		stage = maxi(stage, 2)
-		if aimCone > 0.0 and not _inConeDeg(aimCone, _coneAt(S, D, bi, f, coneSlope, coneFr)):
-			continue
+		var at: PackedFloat64Array = _coneAt(S, D, bi, f, coneSlope, coneFr) if aimCone > 0.0 else PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+		if aimCone > 0.0 and not _inConeDeg(aimCone, at):
+			var row: bool = _roofRow(at)   # Game Design's rulings 2026-12-11 section 6: the nearest row's allowance, a roof send only
+			if roofConeLogOn:
+				roofConeLog.append([float(b.row), at[3], at[1], at[0], row])
+			if not row:
+				continue
 		stage = 3
 		var lived: float = WorldCollateral.livedMass(S, b)
-		keep.append([lived if A.care > 0.0 else (-lived if A.care < 0.0 else 0.0), i, bi])
+		keep.append([lived if A.care > 0.0 else (-lived if A.care < 0.0 else 0.0), i, bi, at])
 		i += 1
 	keep.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
 	for e in keep:
 		var plan = WorldBrunt.aimDown(S, A, D, S.buildings[int(e[2])], force, tierF)
 		if plan != null:
 			roofWhy = "offered"
+			if roofConeLogOn:
+				var ea: PackedFloat64Array = e[3]
+				roofLast = [float(S.buildings[int(e[2])].row), ea[3], ea[1], ea[0]]
 			if roofDry:
 				return
 			plan.s = bruntScore(S, A, plan) + bonus
@@ -1368,7 +1387,7 @@ static func _inConeDeg(deg: float, at: PackedFloat64Array) -> bool:
 
 
 ## Building bi against the blow's line, as _wallAt, with the building placed in the frame fr (SimSwing's pose of it, read, not written):
-## [along, off, true distance]. With no frame (the swing off) or no planet directions, the building as it stands.
+## [along, off, true distance, its centre's depth off the line]. With no frame (the swing off) or no planet directions, the building as it stands.
 static func _coneAt(S: SimState, tgt, bi: int, s: float, slope: float, fr) -> PackedFloat64Array:
 	var b = S.buildings[bi]
 	var bx: float = float(b.x)
@@ -1394,7 +1413,7 @@ static func _coneAt(S: SimState, tgt, bi: int, s: float, slope: float, fr) -> Pa
 		along = SimWrap.sdx(tgt.x, SimWrap.wrap(bx + (SimBox.lo if s > 0.0 else SimBox.hi))) * s
 	var zl: float = float(tgt.z) + slope * along
 	var off: float = maxf(0.0, absf(bz - zl) - (float(b.d) * 0.5 if sq else hz))
-	return PackedFloat64Array([along, off, SimDetMath.hypot(along, off)])
+	return PackedFloat64Array([along, off, SimDetMath.hypot(along, off), absf(bz - zl)])
 
 
 ## A knock-back that aims at a wall (game-design.md section 15): a standing building on the side he goes, inside the knock's own

@@ -9,7 +9,7 @@
     "drive",
     "uppercut",
     "craterSlam",
-    "knockBack",
+    "knockBack", "roofRow",
     "earned",
     "blur",
     "setup"
@@ -402,6 +402,18 @@
           "description": "One flight an arc a side for all of them."
         }
       }
+    },
+    "roofRow": {
+      "type": "object",
+      "description": "the nearest row's allowance for a roof send (Game Design's rulings 2026-12-11 section 6): a house whose centre is within depthMax of the blow's line in depth may be bent up to coneDeg in plan; every other send keeps knockBack.wall.wallCone (sim/director/launch.gd _roofRow)",
+      "required": ["enabled", "depthMax", "coneDeg"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "depthMax": { "type": "number", "minimum": 0, "maximum": 3000 },
+        "coneDeg": { "type": "number", "minimum": 0, "maximum": 90 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
     },
     "knockBack": {
       "type": "object",

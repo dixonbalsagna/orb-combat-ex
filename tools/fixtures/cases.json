@@ -3506,6 +3506,38 @@
       "expect": null
     },
     {
+      "id": "director-launch-roofrow-unknown-key",
+      "schema": "director-launch.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/launch.json",
+          "set": {
+            "/roofRow/rows": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/roofRow/rows"
+      }
+    },
+    {
+      "id": "director-launch-roofrow-cone-above-ninety",
+      "schema": "director-launch.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/launch.json",
+          "set": {
+            "/roofRow/coneDeg": 120
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/roofRow/coneDeg"
+      }
+    },
+    {
       "id": "fight-horde-roof-bonus-not-number",
       "schema": "fight-horde.schema.json",
       "mutate": [

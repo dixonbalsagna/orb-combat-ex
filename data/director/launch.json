@@ -79,6 +79,8 @@
     "oneFlight": true,
     "_note": "The launch cuts (docs/design/buildings.md section 8; docs/director/pending/launch-cuts). One switch for one QA read of the city rows, off then on with the same seeds. On: at most aimMax buildings aimed (the best by World's cheap score, at least one a side when each side has one); with oneFlight, one flight an arc a side for all of them (World's aimShared). The cheap-score bound was dropped (Game Design, 2026-11-07)."
   },
+  "roofRow": {"enabled": true, "depthMax": 600.0, "coneDeg": 45.0},
+  "_roofRow": "the nearest row's allowance for a roof send (Game Design's rulings 2026-12-11 section 6; only a felled pack body's ROOF SMASH, behind World's roof switch): a house whose centre is within depthMax of the blow's line in depth (row 1 stands about 440 to 490 off, row 2 about 1,450) may be bent up to coneDeg in plan, where every other send and row keeps knockBack.wall.wallCone. The look gate decides: if it reads as a fling, enabled goes false and the cone is wallCone again",
   "knockBack": {
     "score": 25.0,
     "distBh": [3.5, 5.0, 6.5, 8.0],

@@ -1,0 +1,29 @@
+roof-row: the gates. Tree (scratch) ra0 = main 56cf49b98 + gb019-flight (both patches) + roof-row.patch + grant-tools-roof-row.patch. Through tools/godot-run.sh, headless, below normal, a data folder a run; gate.mjs verdicts.
+
+10:09:29 validate: 354 files checked, 0 errors, 2 warnings exit 0 
+10:09:29 lint: determinism lint ok: no engine trig, PI/TAU, random numbers or clock in sim/core, sim/director, sim/world, sim/input (3 file(s) allowed: sim/director/swing_read; self-test: exit 0
+10:09:29 ratchet exit 0: two-fighter ratchet ok: 334 against a baseline of 365 (31 below it: run --write to take it back)
+10:25:47 parity exit 0: golden check passed
+10:30:12 golden exit 0: regenerated against main's: BYTE-EQUAL
+10:30:12 lane done
+validate --self-test: self-test: 10552 of 10552 checks passed
+
+10:19:17 horde_check exit 0 in 589 s: 
+10:25:21 horde_gates exit 0 in 364 s: HORDE GATES: 0 check(s) failed
+10:25:21 lane done
+10:13:15 roof_send_check exit 0 in 227 s: ROOFSEND: 0 check(s) failed
+10:13:49 brunt_check exit 0 in 34 s: BRUNT: 0 check(s) failed
+10:14:45 pack_land_check exit 0 in 56 s: PACKLAND: 0 check(s) failed
+10:16:54 launch_cone_check exit 0 in 129 s: LAUNCH CONE: 0 check(s) failed
+10:17:29 launch_cuts_check exit 0 in 35 s: LAUNCH CUTS: 0 check(s) failed
+10:18:08 horde_build_check exit 0 in 39 s: HORDE BUILD: 0 check(s) failed
+10:18:08 lane done
+
+== horde_check: T21 and the total
+-- T21: the roof send's row allowance
+ok    T21 staged: a felled fodder by the start town is sent into a row-1 house 437 off the blow's line in depth, bent 0.68 (tan; 20 degrees is 0.36, 45.0 is 1.00): the allowance lets it in ([1.0, 8.0, -12])
+ok    T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose DRIVE DOWN; roofWhy outside the cone; house [])
+ok    T21 bounds: every house the allowance let in was within 600.0 in depth and 45.0 degrees (1 of 1); 1 past a bound turned away
+ok    T21 hard row: with pack landing on, 16 roof sends, 0 more than 600.0 off in depth or bent more than 45.0 degrees (0); 9 of them bent past 20 degrees by the allowance; the cone's refusals by row { "row 2": 225, "row 1": 20 }
+ok    T21 hard row, the allowance off: 15 roof sends, none bent more than 20 degrees (0); the cone's refusals by row { "row 2": 248, "row 1": 61 }
+HORDE: 263 check(s), 0 failed

@@ -334,10 +334,11 @@ static func _send(S: SimState, A, M) -> void:
 	var mul: float = float(_rc().forceMul) if roof else 1.0
 	DirLaunch.roofDry = roof and not ready
 	DirLaunch.roofWhy = ""
+	DirLaunch.roofLast = []
 	var r: Dictionary = DirLaunch.chooseLaunch(S, A, M, force, false, "", 0, true, false, false, S.horde.felled, roof, float(_rc().get("bonus", 0.0)) if roof else 0.0, mul)
 	DirLaunch.roofDry = false
 	if roofWhyForTests and seat:
-		roofWhyLog.append([S.horde.t, S.fighters.find(A), S.fighters.find(M), ("ration closed" if DirLaunch.roofWhy == "offered" else DirLaunch.roofWhy) if not ready else DirLaunch.roofWhy, String(r.best.name)])
+		roofWhyLog.append([S.horde.t, S.fighters.find(A), S.fighters.find(M), ("ration closed" if DirLaunch.roofWhy == "offered" else DirLaunch.roofWhy) if not ready else DirLaunch.roofWhy, String(r.best.name), DirLaunch.roofLast.duplicate() if String(r.best.name) == "ROOF SMASH" else []])
 	var all: PackedStringArray = []
 	for k in r.all:
 		all.append(k.name + ("#" + str(k.brunt.b) if k.has("brunt") else "") + " " + SimMathx.jstr(SimMathx.jround(k.s)))
@@ -704,7 +705,7 @@ static func roofOn() -> bool:
 
 
 static var roofWhyForTests: bool = false   # tests and reads only: a closed ration's fall still reads why it would have had no offer (DirLaunch.roofDry), and every seat's felling send is logged
-static var roofWhyLog: Array = []          # [the run's tick, seat, body, the first reason it had no offer or "offered", the send chosen], with roofWhyForTests
+static var roofWhyLog: Array = []          # [the run's tick, seat, body, the first reason it had no offer or "offered", the send chosen, a roof send's house (DirLaunch.roofLast)], with roofWhyForTests
 
 
 static func _rc() -> Dictionary:

@@ -3463,6 +3463,137 @@ func _t20() -> void:
 	ok(res[0][0] > res[1][0] and res[0][1] <= 2 and res[0][2] > 0 and res[1][2] == 0,
 			"T20 seeded: with heavies, places in the fight %.2f a tick on against %.2f off; %d carried, at most %d flying at once (seat 0's two)" % [res[0][0], res[1][0], res[0][2], res[0][1]])
 
+## T21: the nearest row's allowance for a roof send (Game Design's rulings 2026-12-11 section 6; launch.json roofRow; behind World's roof
+## switch). A house that fails the 20 degree cone may still be a roof send's when its centre is within roofRow.depthMax of the blow's line in depth
+## and it is bent at most roofRow.coneDeg in plan; past either it stays out. Staged: a fall only the allowance lets into a row-1 house, against the
+## allowance off. Seeded with World's pack landing on: QA's hard rows (a roof send more than depthMax off or bent more than coneDeg: 0; with the
+## allowance off, none bent more than 20 degrees), and the rows of the houses the cone turns away.
+func _t21() -> void:
+	print("-- T21: the roof send's row allowance")
+	var L: Dictionary = DirLaunch.data()
+	var rr: Dictionary = L.roofRow
+	var keepOn: bool = bool(rr.enabled)
+	var d: Dictionary = SimHorde.data()
+	var keepBonus: float = float(d.roof.bonus)
+	var t20: float = 0.36397023   # tan 20 degrees
+	var tMax: float = SimDetMath.sin(float(rr.coneDeg) * SimMathx.PI / 180.0) / SimDetMath.cos(float(rr.coneDeg) * SimMathx.PI / 180.0)
+	WorldBrunt.setRoof(true)
+	d.roof.bonus = 1000.0
+	DirLaunch.roofConeLogOn = true
+	DirLaunch.roofConeLog = []
+	# staged: a felled fodder by the start town, swept over places and heights until the house offered is one only the allowance lets in
+	var got: Dictionary = {}
+	var bounds: Array = [0, 0, 0]   # let in, let in and inside the bounds, turned away past a bound
+	for face in [1.0, -1.0]:
+		for up in [5.0, 8.0, 12.0]:
+			for j in range(-12, 13):
+				if not got.is_empty():
+					break
+				var S := _stage([[1.5, 0.0, 1]], face)
+				var A = S.fighters[0]
+				var M = S.fighters[SimHorde.seats]
+				var p: Dictionary = WorldBrunt.roofStart(S, A.x)
+				A.x = SimWrap.wrap(float(p.x) + float(j) * 2.0 * BHU)
+				A.y = WorldTerrain.groundY(S, A.x) + up * BHU
+				A.face = face
+				M.x = SimWrap.wrap(A.x + face * 1.5 * BHU)
+				M.y = A.y
+				S.out.fx.clear()
+				DirLaunch.roofLast = []
+				var scene: Array = [face, up, j]
+				DirHorde._fell(S, A, M, 3)
+				var last: Array = DirLaunch.roofLast.duplicate()
+				var chosen: String = ""
+				for e in S.out.fx:
+					if String(e.type) == "launch_plan" and int(e.target) == SimHorde.seats:
+						chosen = String(e.chosen)
+				if chosen == "ROOF SMASH" and last.size() == 4 and float(last[2]) > t20 * float(last[3]):
+					got = {"scene": scene, "last": last}
+				SimCore.dispose(S)
+	for e in DirLaunch.roofConeLog:
+		var inB: bool = float(e[1]) <= float(rr.depthMax) and float(e[2]) <= tMax * float(e[3]) + 1e-6
+		if bool(e[4]):
+			bounds[0] += 1
+			bounds[1] += 1 if inB else 0
+		elif not inB:
+			bounds[2] += 1
+	# the same scene with the allowance off
+	var offLast: Array = []
+	var offChosen: String = ""
+	var offWhy: String = ""
+	if not got.is_empty():
+		rr.enabled = false
+		var sc: Array = got.scene
+		var S2 := _stage([[1.5, 0.0, 1]], float(sc[0]))
+		var A2 = S2.fighters[0]
+		var M2 = S2.fighters[SimHorde.seats]
+		var p2: Dictionary = WorldBrunt.roofStart(S2, A2.x)
+		A2.x = SimWrap.wrap(float(p2.x) + float(sc[2]) * 2.0 * BHU)
+		A2.y = WorldTerrain.groundY(S2, A2.x) + float(sc[1]) * BHU
+		A2.face = float(sc[0])
+		M2.x = SimWrap.wrap(A2.x + float(sc[0]) * 1.5 * BHU)
+		M2.y = A2.y
+		S2.out.fx.clear()
+		DirLaunch.roofLast = []
+		DirHorde._fell(S2, A2, M2, 3)
+		offLast = DirLaunch.roofLast.duplicate()
+		offWhy = DirLaunch.roofWhy
+		for e in S2.out.fx:
+			if String(e.type) == "launch_plan" and int(e.target) == SimHorde.seats:
+				offChosen = String(e.chosen)
+		SimCore.dispose(S2)
+		rr.enabled = keepOn
+	d.roof.bonus = keepBonus
+	var gl: Array = got.get("last", [0.0, 0.0, 0.0, 1.0])
+	ok(not got.is_empty() and float(gl[0]) == 1.0 and float(gl[1]) <= float(rr.depthMax), "T21 staged: a felled fodder by the start town is sent into a row-%d house %.0f off the blow's line in depth, bent %.2f (tan; 20 degrees is %.2f, %s is %.2f): the allowance lets it in (%s)" % [int(gl[0]), float(gl[1]), float(gl[2]) / maxf(1.0, float(gl[3])), t20, str(rr.coneDeg), tMax, str(got.get("scene", []))])
+	ok(not got.is_empty() and (offChosen != "ROOF SMASH" or (offLast.size() == 4 and float(offLast[2]) <= t20 * float(offLast[3]) + 1e-6)), "T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose %s; roofWhy %s; house %s)" % [offChosen, offWhy, str(offLast)])
+	ok(bounds[0] > 0 and bounds[1] == bounds[0] and bounds[2] > 0, "T21 bounds: every house the allowance let in was within %s in depth and %s degrees (%d of %d); %d past a bound turned away" % [str(rr.depthMax), str(rr.coneDeg), bounds[1], bounds[0], bounds[2]])
+	# seeded, World's pack landing on: every roof send within the bounds; the cone's refusals by row; the allowance off: none past 20 degrees
+	var runs: Array = []
+	for on in [true, false]:
+		rr.enabled = on
+		WorldBrunt.setPackLand(true)
+		DirHorde.roofWhyForTests = true
+		DirHorde.roofWhyLog = []
+		DirLaunch.roofConeLog = []
+		var su: Dictionary = PLAYS.duplicate(true)
+		su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+		var S3 := SimCore.createSim()
+		SimCore.newMatch(S3, 33, {"p1": false, "p2": true}, su)
+		for t in range(5400):
+			S3.fighters[0].hp = S3.fighters[0].maxhp
+			SimCore.step(S3, [_qmasher(S3, 0, t, 12, 1, "XXB"), null, null, null, null])
+			S3.out.fx.clear()
+			S3.out.feed.clear()
+		SimCore.dispose(S3)
+		var sends: int = 0
+		var past: int = 0
+		var wide: int = 0
+		for e in DirHorde.roofWhyLog:
+			if String(e[4]) == "ROOF SMASH" and (e[5] as Array).size() == 4:
+				var h: Array = e[5]
+				sends += 1
+				var bend: float = float(h[2]) / maxf(1.0, float(h[3]))
+				if float(h[1]) > float(rr.depthMax) or float(h[2]) > tMax * float(h[3]) + 1e-6:
+					past += 1
+				if float(h[2]) > t20 * float(h[3]) + 1e-6:
+					wide += 1
+		var rows: Dictionary = {}
+		for e in DirLaunch.roofConeLog:
+			if not bool(e[4]):
+				var k: String = "row %d" % int(e[0])
+				rows[k] = int(rows.get(k, 0)) + 1
+		runs.append([sends, past, wide, rows])
+	rr.enabled = keepOn
+	WorldBrunt.setPackLand(false)
+	WorldBrunt.setRoof(false)
+	DirHorde.roofWhyForTests = false
+	DirHorde.roofWhyLog = []
+	DirLaunch.roofConeLogOn = false
+	DirLaunch.roofConeLog = []
+	ok(runs[0][0] > 0 and runs[0][1] == 0, "T21 hard row: with pack landing on, %d roof sends, %d more than %s off in depth or bent more than %s degrees (0); %d of them bent past 20 degrees by the allowance; the cone's refusals by row %s" % [runs[0][0], runs[0][1], str(rr.depthMax), str(rr.coneDeg), runs[0][2], str(runs[0][3])])
+	ok(runs[1][2] == 0, "T21 hard row, the allowance off: %d roof sends, none bent more than 20 degrees (%d); the cone's refusals by row %s" % [runs[1][0], runs[1][2], str(runs[1][3])])
+
 ## The hold's integers: with it off, a press sizes the seat's block to the kept target's (T_N), so a kept-target match's hash is as it was; on,
 ## to T_HN.
 func _t16state() -> void:
@@ -3500,5 +3631,6 @@ func _init() -> void:
 	_t18()
 	_t19()
 	_t20()
+	_t21()
 	print("HORDE: %d check(s), %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
