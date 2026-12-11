@@ -58,6 +58,17 @@ const BRUNT_STRINGS: Dictionary = {   # the switches that are words: their value
 }
 const MARK_TOWER: int = -1                 # in Fighter.splashed (a list of building ids): a -1 for each tower this flight went through ...
 const MARK_HOUSE: int = -2                 # ... and a -2 for each house
+const MARK_ROOF: int = -3                  # ... and one -3 on a launch aimed down into a roof (the roof send)
+# ---- the roof send: data/biomes/roof.json (docs/design/rulings-2026-12-11.md section 1) ----
+const ROOF_PATH: String = "res://data/biomes/roof.json"
+const ROOF_SCHEMA: String = "biomes.roof/1"
+const ROOF_KEYS: Dictionary = {"reachBh": 30.0, "dropBh": 1.0, "minDeg": 10.0, "maxDeg": 70.0, "aimAt": [0.5, 0.25, 0.75], "wallTop": 0.3333, "pastBh": 1.0, "stopSeconds": 0.0, "startHouses": 10.0, "startUpBh": 8.0}
+const ROOF_SQUARE: float = 0.28            # after the roof he meets the street within this tangent of its normal (the slam allows about 0.36)
+const ROOF_CONE_DEG: float = 20.0          # only roofStart reads it (the planner applies its own cone to each send): a place is good when its houses lie inside it from the fight's plane
+static var _rf: Dictionary = {}
+static var _rfLoaded: bool = false
+static var _rfHash: String = ""
+static var _rfOn: bool = false
 static var _c: Dictionary = {}
 static var _cLoaded: bool = false
 static var _cErrors: Array = []
@@ -100,10 +111,55 @@ static func dataErrors() -> Array:
 
 
 ## The data's hash, folded into the replay's data hash (a file's change must change a replay's identity).
+## The roof send's file is part of it only while the switch is on: off, the hash is what it was.
 static func dataHash() -> String:
 	if not _cLoaded:
 		_cLoad()
-	return _cHash
+	return _cHash + "+" + _rfHash if roofOn() else _cHash
+
+
+static func roofCfg() -> Dictionary:
+	if not _rfLoaded:
+		_rfLoad()
+	return _rf
+
+
+## Is the roof send on? data/biomes/roof.json "enabled" (or setRoof for a tool or check; the file is not touched).
+static func roofOn() -> bool:
+	if not _rfLoaded:
+		_rfLoad()
+	return _rfOn
+
+
+static func setRoof(on: bool) -> void:
+	if not _rfLoaded:
+		_rfLoad()
+	_rfOn = on
+
+
+static func _rfLoad() -> void:
+	_rfLoaded = true
+	_rf = ROOF_KEYS.duplicate(true)
+	_rfOn = false
+	var fa := FileAccess.open(ROOF_PATH, FileAccess.READ)
+	if fa == null:
+		return
+	var j = JSON.parse_string(fa.get_as_text())
+	if not (j is Dictionary) or j.get("schema", "") != ROOF_SCHEMA:
+		push_error("roof.json: not a %s object" % ROOF_SCHEMA)
+		return
+	for k in ROOF_KEYS:
+		var dv = ROOF_KEYS[k]
+		var v = j.get(k, dv)
+		if (dv is Array and v is Array and v.size() > 0) or (dv is float and (v is float or v is int)):
+			_rf[k] = v
+		else:
+			push_error("roof.json: %s" % k)
+	_rfOn = j.get("enabled", false) == true
+	var h := SimHash.Hasher.new()
+	h.text("biomes.roof")
+	FighterData._canon(h, j)
+	_rfHash = h.hex()
 
 
 static func _cLoad() -> void:
@@ -882,6 +938,287 @@ static func _flightToAllRead(S: SimState, x0: float, y0: float, vx0: float, vy0:
 	return res
 
 
+# ===================================================================== the roof send: a felled body down into a house (the planner's interface)
+
+## A house a roof send may take, by what it is (not by where the body is): standing, under FLOORS_MIN floors, in rows 1 or 2 on a settled world (D1: never the scenery rows), never a landmark marked not to be aimed at (RL-214).
+static func roofTarget(b) -> bool:
+	if not b.alive or not isHouse(b) or WorldSettle.noTarget(b.landmark):
+		return false
+	return not WorldSettle.enabled() or b.row == 1.0 or b.row == 2.0
+
+
+## The houses a roof send of the body D may be aimed at, nearest first (by the x distance to the near wall, then the index): roofTarget, within reach in x, its roof at least dropBh below him. Empty with the switch off.
+## For a felled pack body only: nothing in a fight's launch asks. The planner applies its cone to each (as it does for BUILDING SMASH), orders them by its own care, and asks aimDown.
+static func roofCandidates(S: SimState, D) -> Array:
+	if not roofOn():
+		return []
+	SimField.far()
+	var r: Array = _roofCandidatesRead(S, D)
+	SimField.near()
+	return r
+
+
+static func _roofCandidatesRead(S: SimState, D) -> Array:
+	if S.frame != null and S.swing.active:
+		SimSwing.posesNear(S, D.x)
+	var c: Dictionary = roofCfg()
+	var reach: float = float(c.reachBh) * BH
+	var out: Array = []
+	for bi in WorldStructures.near(S, D.x, reach + 800.0):
+		var b = S.buildings[bi]
+		if not roofTarget(b):
+			continue
+		if S.frame != null and (b.z - D.z > BR_Z_FRONT or D.z - b.z > BR_Z_BACK):
+			continue
+		var dx: float = SimWrap.sdx(D.x, b.x)
+		var d: float = maxf(0.0, absf(dx) - widthX(b) * 0.5)
+		if d > reach or WorldStructures.baseY(S, b) + WorldStructures.curH(b) > D.y - float(c.dropBh) * BH:
+			continue
+		out.append([d, bi])
+	out.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
+	return out.map(func(e): return e[1])
+
+
+## One step of a segment (s0, y0) to (s1, y1) against a house's box, s the distance along the send's way: near and far its walls, top its roof, low the bottom of the part of the near wall that counts, base its foot.
+## Returns {} (no contact yet), {"miss": true} (he is past it, or meets the wall too low), or {"fr": the share of the step, "y": the height, "s": the place, "wall": entered by the near wall}.
+static func roofEntry(s0: float, y0: float, s1: float, y1: float, near: float, far: float, top: float, low: float, base: float) -> Dictionary:
+	if s0 < near and s1 >= near:
+		var fr: float = (near - s0) / (s1 - s0)
+		var yc: float = y0 + (y1 - y0) * fr
+		if yc <= top:
+			if yc < low or yc < base - 10.0:
+				return {"miss": true}
+			return {"fr": fr, "y": yc, "s": near, "wall": true}
+	if y0 > top and y1 <= top:
+		var fy: float = (y0 - top) / (y0 - y1)
+		var sc: float = s0 + (s1 - s0) * fy
+		if sc > far:
+			return {"miss": true}
+		if sc >= near:
+			return {"fr": fy, "y": top, "s": sc, "wall": false}
+	if s0 > far:
+		return {"miss": true}
+	return {}
+
+
+## The launch direction's uy (ux is 1) whose velocity is deg below level: launchVX carries the traversal factor, so tan(deg) = a / launchTravel(1, a), solved for a.
+static func _downUy(deg: float) -> float:
+	var rad: float = deg * SimMathx.PI / 180.0
+	var t: float = SimDetMath.sin(rad) / SimDetMath.cos(rad)
+	var T: float = SimPower.trav
+	return (-(1.0 - t) + sqrt((1.0 - t) * (1.0 - t) + 4.0 * T * t)) * 0.5
+
+
+## How far along its way a send at deg below level has gone when it has fallen drop units (no ground, no buildings): the same integration as the flight.
+static func _runAt(S: SimState, deg: float, force: float, tierF: float, sign_: float, drop: float) -> float:
+	var uy: float = _downUy(deg)
+	var fa: float = SimPower.fit(S, force, sign_, uy)
+	var vx: float = absf(WorldSlide.launchVX(sign_, -uy, fa * tierF))
+	var vy: float = -uy * fa * tierF
+	var dt: float = SimConst.DT
+	var kAir: float = SimDetMath.pow(0.55, dt)
+	var s: float = 0.0
+	var y: float = 0.0
+	for n in range(FLIGHT_STEPS):
+		var os: float = s
+		var oy: float = y
+		vy -= 1000.0 * dt
+		vx *= kAir
+		s += vx * dt
+		y += vy * dt
+		if y <= -drop:
+			return os + (s - os) * ((oy + drop) / (oy - y))
+	return s
+
+
+## The planned flight of a send down into house b, or {"ok": false}: it must enter the roof or the top of the near wall before the ground or water, at AIM_MIN_SP or more, within reach, and pass through no other standing
+## building on the way (the picture must not show him go through one he does not break). vx0 and vy0 are the launch's.
+static func _flightRoof(S: SimState, D, b, vx0: float, vy0: float, trav: float) -> Dictionary:
+	var c: Dictionary = roofCfg()
+	var dt: float = SimConst.DT
+	var kAir: float = SimDetMath.pow(0.55, dt)
+	var dir: float = -1.0 if vx0 < 0.0 else 1.0
+	var near: float = SimWrap.sdx(D.x, nearEdge(b, dir, b.z)) * dir
+	var far: float = SimWrap.sdx(D.x, farEdgeAt(b, dir, b.z)) * dir
+	var base: float = WorldStructures.baseY(S, b)
+	var top: float = base + WorldStructures.curH(b)
+	var low: float = top - (top - base) * float(c.wallTop)
+	if far <= 0.0 or D.y < WorldWater.surfaceAt(S, D.x):
+		return {"ok": false}
+	var body: Array = WorldLanes.body()
+	var aimD: float = maxf(near, 1.0)
+	var others: Array = WorldStructures.along(S, D.x, SimWrap.wrap(D.x + dir * (maxf(far, 0.0) + 200.0)), body[0] + 64.0)
+	var s: float = 0.0
+	var y: float = D.y
+	var vx: float = absf(vx0)
+	var vy: float = vy0
+	var t: float = 0.0
+	for n in range(FLIGHT_STEPS):
+		var os: float = s
+		var oy: float = y
+		var ox: float = SimWrap.wrap(D.x + dir * os)
+		var zn: float = zAt(D.x, D.z, b.z, aimD, ox)
+		t += dt
+		vy -= 1000.0 * dt
+		vx *= kAir
+		s += vx * dt
+		y += vy * dt
+		var x: float = SimWrap.wrap(D.x + dir * s)
+		var e: Dictionary = roofEntry(os, oy, s, y, near, far, top, low, base)
+		var upTo: float = float(e.get("fr", 1.0))
+		for oi in others:
+			var o = S.buildings[oi]
+			if oi == b.idx or not o.alive:
+				continue
+			var oBase: float = WorldStructures.baseY(S, o)
+			var oTop: float = oBase + WorldStructures.curH(o)
+			var my: float = oy + (y - oy) * upTo * 0.5
+			var ms: float = os + (s - os) * upTo * 0.5
+			if my > oTop or my < oBase or absf(zn - o.z) > SimBox.halfZ(o) + body[2]:
+				continue
+			if absf(SimWrap.sdx(o.x, SimWrap.wrap(D.x + dir * ms))) < SimBox.halfX(o):
+				return {"ok": false}
+		if e.has("miss"):
+			return {"ok": false}
+		if e.has("fr"):
+			var spN: float = SimDetMath.hypot(vx / trav, vy)
+			if spN < AIM_MIN_SP or float(e.s) > float(c.reachBh) * BH:
+				return {"ok": false}
+			return {"ok": true, "t": t - dt * (1.0 - float(e.fr)), "x": SimWrap.wrap(D.x + dir * float(e.s)), "y": float(e.y), "vx": vx * dir, "vy": vy, "spN": spN, "dir": dir, "aimD": aimD, "wall": e.wall, "s": float(e.s)}
+		if y < WorldWater.surfaceAt(S, x) or y <= WorldTerrain.groundY(S, x):
+			return {"ok": false}
+	return {"ok": false}
+
+
+## The launch that sends D (felled by A, with the given force and tier factor) down into house b, or null. Up to one arc for each point of the roof in aimAt, solved for the angle between minDeg and maxDeg
+## below level that passes through it; the first whose flight enters counts. The plan is as aim's (ux, uy below 0, fm, "brunt") with "name" "ROOF SMASH" and "roof": true. The planner applies its cone first.
+static func aimDown(S: SimState, A, D, b, force: float, tierF: float):
+	if not roofOn() or not roofTarget(b):
+		return null
+	SimField.far()
+	var r = _aimDownRead(S, A, D, b, force, tierF)
+	SimField.near()
+	return r
+
+
+static func _aimDownRead(S: SimState, A, D, b, force: float, tierF: float):
+	var c: Dictionary = roofCfg()
+	var sign_: float = 1.0 if SimWrap.sdx(D.x, b.x) >= 0.0 else -1.0
+	var near: float = SimWrap.sdx(D.x, nearEdge(b, sign_, b.z)) * sign_
+	var wide: float = widthX(b)
+	var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+	var drop: float = D.y - top
+	if drop < float(c.dropBh) * BH:
+		return null
+	var minD: float = float(c.minDeg)
+	var maxD: float = float(c.maxDeg)
+	# Most houses are out of the angles' reach: say so before any flight. The shallowest send is below the counted wall before the house, or the steepest passes over it.
+	var base: float = WorldStructures.baseY(S, b)
+	if _runAt(S, minD, force, tierF, sign_, D.y - (top - (top - base) * float(c.wallTop))) < near or _runAt(S, maxD, force, tierF, sign_, drop) > near + wide:
+		return null
+	var tried: Array = []
+	for share in c.aimAt:
+		var want: float = near + wide * float(share)
+		var lo: float = minD
+		var hi: float = maxD
+		for it in range(8):   # steeper lands shorter
+			var mid: float = (lo + hi) * 0.5
+			if _runAt(S, mid, force, tierF, sign_, drop) > want:
+				lo = mid
+			else:
+				hi = mid
+		var deg: float = (lo + hi) * 0.5
+		if tried.any(func(d): return absf(d - deg) < 0.5):
+			continue   # the angle is at a limit: the same arc again
+		tried.append(deg)
+		var uy: float = _downUy(deg)
+		var trav: float = WorldSlide.launchTravel(sign_, -uy)
+		var fa: float = SimPower.fit(S, force, sign_, -uy)
+		var fr: Dictionary = _flightRoof(S, D, b, WorldSlide.launchVX(sign_, -uy, fa * tierF), -uy * fa * tierF, trav)
+		if not fr.ok:
+			continue
+		var oc: Dictionary = outcomeOf(S, b, fr.y, fr.spN, tierAt(S, b, tierOf(A, D)), 0, false)
+		var chain: Array = [{"b": b.idx, "spN": fr.spN, "y": fr.y, "dmg": b.hp, "ratio": oc.ratio, "outcome": "collapse", "keep": float(cfg().houseKeep), "t": fr.t, "lodge": false}]
+		return {"ux": sign_, "uy": -uy, "fm": 1.0, "name": "ROOF SMASH", "roof": true, "deg": deg,
+			"brunt": {"b": b.idx, "hit": fr, "chain": chain, "mass": chainMass(S, chain), "z1": b.z, "aimD": fr.aimD}}
+	return null
+
+
+## Where a Pile-On may start with roofs in reach: {"ok", "x", "houses", "sends", "place", "small"}. The whole ring is searched (Game Design, rulings 2026-12-11 section 1b). houses: the houses in roof reach of a body
+## startUpBh over the ground at x, on the fight's plane (roofCandidates' count). sends: how many of them a send from there takes, both ways (inside the cone, with an angle between minDeg and maxDeg that comes down on
+## the house, at the first fighter's send speed). The pick: a spot with startHouses or more in reach before one with fewer, then the most sends, then the nearest to wantX. (startHouses above any count on a planet
+## makes it "the most houses in reach", sends breaking ties.) small: the planet had no spot with startHouses. place: the planet's place id of the nearest house with a send. A pure read of the world as built; Encounter's
+## setup calls it and moves the seats.
+static func roofStart(S: SimState, wantX: float) -> Dictionary:
+	SimField.far()   # a look far round the planet: the planner's read, as roofCandidates'
+	var r: Dictionary = _roofStartRead(S, wantX)
+	SimField.near()
+	return r
+
+
+static func _roofStartRead(S: SimState, wantX: float) -> Dictionary:
+	var c: Dictionary = roofCfg()
+	var reach: float = float(c.reachBh) * BH
+	var slope: float = SimDetMath.sin(ROOF_CONE_DEG * SimMathx.PI / 180.0) / SimDetMath.cos(ROOF_CONE_DEG * SimMathx.PI / 180.0)
+	var force: float = SimPower.sendForce(S, S.fighters[0], 1800.0, "koFallback")
+	var tierF: float = SimForms.launchMul(S, S.fighters[0])
+	var want: int = int(c.startHouses)
+	var seen: Dictionary = {}
+	var pick: Dictionary = {"ok": false, "x": wantX, "houses": 0, "sends": 0, "place": -1, "small": true}
+	var key1: int = 0
+	var far: float = 0.0
+	var homes: Array = []      # the houses near the fight's plane, and each one's roof height, width and distance off the plane: read once (a house's ground is the costly part)
+	var info: Dictionary = {}  # building index -> [roof y, width, off]
+	for bi in range(S.buildings.size()):
+		var b = S.buildings[bi]
+		if not roofTarget(b) or b.z > BR_Z_FRONT or -b.z > BR_Z_BACK:
+			continue
+		homes.append(b)
+		info[bi] = [WorldStructures.baseY(S, b) + WorldStructures.curH(b), widthX(b), maxf(0.0, absf(b.z) - SimBox.halfZ(b))]
+	for h in homes:
+		for off in [-1650.0, -900.0, 0.0, 900.0, 1650.0]:   # spots round every house near the fight's plane, one to 4 bh of ring
+			var x: float = SimWrap.wrap(h.x + off)
+			var cell: int = int(x / 300.0)
+			if seen.has(cell):
+				continue
+			seen[cell] = true
+			var up: float = WorldTerrain.groundY(S, x) + float(c.startUpBh) * BH
+			var n: int = 0
+			var open: Array = []   # [along, building, drop]: in reach and inside the cone
+			for bi in WorldStructures.near(S, x, reach + 800.0):
+				var v = info.get(bi)
+				if v == null:
+					continue
+				var b = S.buildings[bi]
+				var along: float = maxf(0.0, absf(SimWrap.sdx(x, b.x)) - v[1] * 0.5)
+				if along > reach or up - v[0] < float(c.dropBh) * BH:
+					continue
+				n += 1
+				if v[2] <= slope * along:
+					open.append([along, b, up - v[0], v[1]])
+			var k1: int = mini(n, want)
+			var d: float = absf(SimWrap.sdx(wantX, x))
+			if k1 < key1 or (k1 == key1 and (open.size() < int(pick.sends) or (open.size() == int(pick.sends) and d >= far and pick.ok))):
+				continue   # it cannot beat the pick: no flights asked
+			var sends: int = 0
+			var place: int = -1
+			var best: float = 1.0e18
+			for e in open:
+				var sign_: float = 1.0 if SimWrap.sdx(x, e[1].x) >= 0.0 else -1.0
+				if _runAt(S, float(c.minDeg), force, tierF, sign_, e[2]) < e[0] or _runAt(S, float(c.maxDeg), force, tierF, sign_, e[2]) > e[0] + e[3]:
+					continue
+				sends += 1
+				if e[0] < best:
+					best = e[0]
+					place = e[1].place
+			if n == 0 or (pick.ok and k1 == key1 and (sends < int(pick.sends) or (sends == int(pick.sends) and d >= far))):
+				continue
+			key1 = k1
+			far = d
+			pick = {"ok": true, "x": x, "houses": n, "sends": sends, "place": place, "small": n < want}
+	return pick
+
+
 # ===================================================================== the runtime
 
 ## Give a launched fighter his aim from the plan (doLaunch): the building, the depth waypoints and the chain token.
@@ -912,6 +1249,8 @@ static func arm(S: SimState, f, att, plan: Dictionary) -> void:
 	if not plan.has("brunt"):
 		return
 	var br: Dictionary = plan.brunt
+	if plan.get("roof", false):
+		f.splashed.append(MARK_ROOF)
 	f.aimB = br.b
 	f.aimZ1 = br.z1
 	f.aimD = maxf(br.aimD, 1.0)
@@ -960,6 +1299,8 @@ static func checkHit(S: SimState, f, ox: float, oy: float) -> bool:
 		f.aimB = -1
 		return false
 	var dir: float = -1.0 if f.vx < 0.0 else 1.0
+	if f.splashed.has(MARK_ROOF) and isHouse(b):
+		return _checkRoof(S, f, b, ox, oy, dir)
 	var edge: float = nearEdge(b, dir, faceZ(b))
 	var fr: float = crossFrac(ox, f.x, edge, dir)
 	if fr < 0.0:
@@ -995,10 +1336,75 @@ static func _checkHitSwept(S: SimState, f, ox: float, oy: float) -> bool:
 	var dir: float = -1.0 if f.vx < 0.0 else 1.0
 	if f.aimB != hr.b:
 		f.aimB = hr.b   # an unaimed flight met it: the hit and its chain read the aim fields
+	if f.splashed.has(MARK_ROOF) and isHouse(b):
+		roofHit(S, f, b, hr.y, hr.x, dir)
+		return true
 	if S.ricOn and SimRicochet.offFace(S, f, b, hr.y, hr.x, dir):
 		return true   # Simulation's ricochet: he glanced off the face, and struck nothing
 	hit(S, f, b, hr.y, hr.x, dir)
 	return true
+
+
+## A roof send's contact in a flat match: the plan's own test (roofEntry) on this tick's move.
+static func _checkRoof(S: SimState, f, b, ox: float, oy: float, dir: float) -> bool:
+	var s1: float = SimWrap.sdx(ox, f.x) * dir
+	var near: float = SimWrap.sdx(ox, nearEdge(b, dir, b.z)) * dir
+	var far: float = SimWrap.sdx(ox, farEdgeAt(b, dir, b.z)) * dir
+	var base: float = WorldStructures.baseY(S, b)
+	var top: float = base + WorldStructures.curH(b)
+	var e: Dictionary = roofEntry(0.0, oy, s1, f.y, near, far, top, top - (top - base) * float(roofCfg().wallTop), base)
+	if e.has("miss"):
+		f.aimB = -1
+		return false
+	if not e.has("fr"):
+		return false
+	roofHit(S, f, b, float(e.y), SimWrap.wrap(ox + dir * float(e.s)), dir)
+	return true
+
+
+## A felled body goes down through a house to the street (Game Design, rulings 2026-12-11): the house breaks by the house rules (its memory, splash and event as any brunt's), he goes through at any tier as half a link,
+## with no chain, lodge, wall or ricochet, and keeps falling: his speed along the street is trimmed so that he meets it inside or just past the footprint, close enough to square with the ground there to dig a crater
+## (the contact rule slams within about 20 degrees of the ground's own normal; a steep hillside can still skid him).
+static func roofHit(S: SimState, f, b, y: float, x: float, dir: float) -> void:
+	if WorldSettle.noTarget(b.landmark):
+		return
+	var by = f.launchBy if f.launchBy != null else SimRoster.opp(S, f)
+	var trav: float = f.launchT
+	var spN: float = SimDetMath.hypot(f.vx / trav, f.vy)
+	var tierB: float = tierAt(S, b, tierOf(by, f))
+	var oc: Dictionary = outcomeOf(S, b, y, spN, tierB, 0, false).duplicate()
+	var keep: float = float(cfg().houseKeep)
+	oc.merge({"floors": false, "dmg": maxf(float(oc.dmg), b.hp), "outcome": "collapse", "pass": true, "keep": keep}, true)   # a house takes him through at every tier
+	if int(cfg().repeatMarks) > 0:
+		b.marks += 1
+	f.flightHits += 1
+	var evt: float = f.chainEvt
+	var far: float = farEdgeAt(b, dir, b.z)
+	WorldStructures.damageBuilding(S, b, oc.dmg, by, "burst", x, evt)
+	f.splashed.append(MARK_HOUSE)
+	f.x = x
+	f.y = y
+	SimFx.buildingHitB2(S, f, b, y, f.flightHits, by, oc, "collapse", spN)
+	_splash(S, f, b, oc.dmg, by, evt, x, far, dir, false)
+	SimDamage.hurt(S, f, spN * FIGHTER_DMG, by)
+	SimFx.debris(S, x, y + 20.0, 6, "#77808f", 500.0)
+	var stop: float = float(roofCfg().stopSeconds)
+	if stop > 0.0:
+		SimClock.hold(S, stop, f, by)
+	f.vx *= keep
+	f.vy = minf(f.vy * keep, 0.0)
+	var h: float = maxf(y - WorldTerrain.groundY(S, x), 0.0)
+	var down: float = -f.vy
+	var t: float = maxf((-down + sqrt(down * down + 2000.0 * h)) / 1000.0, SimConst.DT)
+	var vl: float = down + 1000.0 * t   # his falling speed at the street
+	var ahead: float = (maxf(0.0, SimWrap.sdx(x, far) * dir) + float(roofCfg().pastBh) * BH) / t   # the most of his speed each way that keeps him in the footprint (and pastBh beyond)
+	var back: float = maxf(0.0, SimWrap.sdx(nearEdge(b, dir, b.z), x) * dir) / t
+	var slope: float = WorldContact._gslope(S, SimWrap.wrap(x + clampf(f.vx * dir, -back, ahead) * dir * t), f.z)
+	var k: float = ROOF_SQUARE   # the tangent over the normal he lands within, inside the slam's own
+	var lo: float = (slope - k) * vl / (1.0 + k * slope) * trav
+	var hi: float = (slope + k) * vl / maxf(1.0 - k * slope, 0.1) * trav
+	f.vx = clampf(clampf(f.vx, lo, hi) * dir, -back, ahead) * dir
+	endFlight(S, f)
 
 
 ## The tier a launch meets buildings at: the launcher's tier x the launch's power, rounded, at least 1 (Encounter's

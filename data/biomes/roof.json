@@ -1,0 +1,15 @@
+{
+  "schema": "biomes.roof/1",
+  "_about": "A felled pack body sent down into a house roof (docs/design/rulings-2026-12-11.md section 1; WorldBrunt). enabled: off, nothing here runs and every golden is as it was; nothing here is ever offered to a fight's launch. reachBh: the most the hit may be from the body in x. dropBh: the roof is at least this far below the body. minDeg and maxDeg: the launch's angle below level. aimAt: the points of the roof the three arcs are solved for, as shares of its width from the near wall. wallTop: an arc also counts when it enters this top share of the near wall. pastBh: how far past the far wall he may meet the street. stopSeconds: the hit-stop on the roof (0: the fight does not freeze). startHouses: the houses in roof reach Pile-On's start wants; a spot with that many beats one with fewer, and among them the one with the most houses a send can take wins, then the nearest (a number above any count: simply the most houses in reach). startUpBh: the height over the ground the start is judged from.",
+  "enabled": false,
+  "reachBh": 30,
+  "dropBh": 1,
+  "minDeg": 10,
+  "maxDeg": 70,
+  "aimAt": [0.5, 0.25, 0.75],
+  "wallTop": 0.3333,
+  "pastBh": 1,
+  "stopSeconds": 0,
+  "startHouses": 10,
+  "startUpBh": 8
+}

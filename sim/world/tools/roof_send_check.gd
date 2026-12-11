@@ -1,0 +1,215 @@
+extends "res://sim/world/tools/check_base.gd"
+# The roof send (docs/design/rulings-2026-12-11.md section 1; WorldBrunt, data/biomes/roof.json): a body sent down into a house, through it to the street. Ends on "ROOFSEND: N check(s) failed".
+#   godot --headless --path . --script res://sim/world/tools/roof_send_check.gd [-- --negative-control]
+# The negative control flies each planned send with the roof mark taken off (an ordinary brunt): the street rows must fail.
+
+const PLAY: Dictionary = {"planet": 7, "touch": 2, "planetGen": 3, "power": true, "intro": false}
+const BH: float = 75.0
+
+var bad: int = 0
+var control: bool = false
+
+
+func ok(c: bool, what: String) -> void:
+	print("  ", "ok  " if c else "FAIL", " ", what)
+	if not c:
+		bad += 1
+
+
+func _match() -> SimState:
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, PLAY)
+	return S
+
+
+## Where the checks put the body: beside houses of the opening world, at a few distances and heights.
+func _spots(S: SimState, most: int) -> Array:
+	var out: Array = []
+	var last: float = -1.0e9
+	for h in S.buildings:
+		if not WorldBrunt.roofTarget(h) or absf(h.z) > 800.0 or absf(h.x - last) < 400.0:
+			continue
+		last = h.x
+		for dx in [-1900.0, -1500.0, 1500.0, 1900.0]:
+			for up in [200.0, 450.0, 750.0]:
+				out.append([SimWrap.wrap(h.x + dx), WorldStructures.baseY(S, h) + WorldStructures.curH(h) + up, h.idx])
+		if out.size() >= most:
+			break
+	return out
+
+
+func _put(S: SimState, spot: Array) -> void:
+	var D = S.fighters[1]
+	var A = S.fighters[0]
+	var face: float = 1.0 if SimWrap.sdx(spot[0], S.buildings[spot[2]].x) >= 0.0 else -1.0
+	D.x = spot[0]
+	D.y = spot[1]
+	D.z = 0.0
+	D.vx = 0.0
+	D.vy = 0.0
+	A.x = SimWrap.wrap(D.x - face * 150.0)
+	A.y = D.y
+	A.face = face
+
+
+func _init() -> void:
+	control = OS.get_cmdline_user_args().has("--negative-control")
+	var S: SimState = _match()
+
+	print("switch")
+	ok(not WorldBrunt.roofOn(), "off in the data")
+	var offHash: String = WorldBrunt.dataHash()
+	var spots: Array = _spots(S, 240)
+	_put(S, spots[0])
+	ok(WorldBrunt.roofCandidates(S, S.fighters[1]).is_empty() and WorldBrunt.aimDown(S, S.fighters[0], S.fighters[1], S.buildings[spots[0][2]], 1800.0, 1.0) == null, "off: no candidate and no plan")
+	WorldBrunt.setRoof(true)
+	ok(WorldBrunt.dataHash() != offHash and WorldBrunt.dataHash().begins_with(offHash), "on: the data's hash carries roof.json (off: as before)")
+
+	print("candidates and plans (%d spots)" % spots.size())
+	var rules: bool = true
+	var aimed: int = 0
+	var plans: Array = []
+	var wallIn: int = 0
+	var degLo: float = 999.0
+	var degHi: float = -999.0
+	var inReach: bool = true
+	var byRow: Dictionary = {}
+	for spot in spots:
+		_put(S, spot)
+		var D = S.fighters[1]
+		var A = S.fighters[0]
+		var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
+		var tierF: float = SimForms.launchMul(S, A)
+		var cands: Array = WorldBrunt.roofCandidates(S, D)
+		for bi in cands:
+			var b = S.buildings[bi]
+			var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+			if not (b.alive and WorldBrunt.isHouse(b) and (b.row == 1.0 or b.row == 2.0) and not WorldSettle.noTarget(b.landmark) and top <= D.y - BH + 0.001 and absf(SimWrap.sdx(D.x, b.x)) - WorldBrunt.widthX(b) * 0.5 <= 30.0 * BH + 0.001):
+				rules = false
+			var cone: PackedFloat64Array = DirLaunch._coneAt(S, D, bi, A.face, DirLaunch._lineSlope(A, D), DirSwing.actualFrame(S))
+			if (1.0 if SimWrap.sdx(D.x, b.x) >= 0.0 else -1.0) != A.face or not DirLaunch._inConeDeg(20.0, cone):
+				continue
+			aimed += 1
+			var row: int = int(b.row)
+			if not byRow.has(row):
+				byRow[row] = [0, 0]
+			byRow[row][0] += 1
+			var plan = WorldBrunt.aimDown(S, A, D, b, force, tierF)
+			if plan == null:
+				continue
+			byRow[row][1] += 1
+			var deg: float = float(plan.deg)
+			degLo = minf(degLo, deg)
+			degHi = maxf(degHi, deg)
+			if absf(SimWrap.sdx(D.x, plan.brunt.hit.x)) > 30.0 * BH + 0.001:
+				inReach = false
+			if plan.brunt.hit.wall:
+				wallIn += 1
+			if plans.size() < 400:
+				plans.append([spot, bi])
+	ok(rules, "every candidate is a standing house, a roof a bh or more below, rows 1 or 2, no barred landmark, within 30 bh")
+	ok(aimed > 40 and plans.size() > 20, "houses aimed (inside the cone and ahead): %d, with a plan: %d (%.0f%%); by the wall's top: %d" % [aimed, plans.size(), 100.0 * plans.size() / maxf(aimed, 1.0), wallIn])
+	for row in byRow:
+		print("      row %d: %d aimed, %d planned" % [row, byRow[row][0], byRow[row][1]])
+	ok(degLo >= 9.999 and degHi <= 70.001, "angles below level from %.1f to %.1f degrees (the ruled 10 to 70)" % [degLo, degHi])
+	ok(inReach, "no hit more than 30 bh away in x")
+
+	print("flown (the plan against the match)")
+	var hitIt: int = 0
+	var other: int = 0
+	var down: int = 0
+	var crater: int = 0
+	var inside: int = 0
+	var flown: int = 0
+	var worstPast: float = -1.0e9
+	var step: int = maxi(1, plans.size() / 40)
+	var hashes: Array = []
+	for rep in range(2):
+		for k in range(0, plans.size(), step):
+			var spot: Array = plans[k][0]
+			var Sf: SimState = _match()
+			_put(Sf, spot)
+			var D = Sf.fighters[1]
+			var A = Sf.fighters[0]
+			var b = Sf.buildings[plans[k][1]]
+			var force: float = SimPower.sendForce(Sf, A, 1800.0, "koFallback")
+			var plan = WorldBrunt.aimDown(Sf, A, D, b, force, SimForms.launchMul(Sf, A))
+			if plan == null:
+				continue
+			DirLaunch.doLaunch(Sf, A, D, plan, force, false)
+			if control:
+				D.splashed = PackedInt32Array()
+			var struck: bool = false
+			var cratered: bool = false
+			var others: int = 0
+			var landX: float = -1.0
+			for t in range(480):
+				Sf.out.fx.clear()   # the host drains the events: read each tick's own
+				SimCore.step(Sf, [null, null])
+				for e in Sf.out.fx:
+					if String(e.type) == "building_hit" and int(e.actor) == 1:
+						if int(e.b) == b.idx:
+							struck = true
+						else:
+							others += 1
+					elif String(e.type) in ["crater", "crater_refused"] and struck and String(e.cause) == "impact" and not cratered:
+						cratered = true
+						landX = e.x
+				if struck and landX < 0.0 and D.y <= WorldTerrain.groundY(Sf, D.x) + 5.0:
+					landX = D.x
+				if D.state != "launched" and t > 5:
+					break
+			if rep == 0:
+				flown += 1
+				hitIt += 1 if struck and not b.alive else 0
+				other += others
+				if landX >= 0.0:
+					down += 1
+					var dir: float = float(plan.ux)
+					var past: float = SimWrap.sdx(WorldBrunt.farEdgeAt(b, dir, b.z), landX) * dir
+					worstPast = maxf(worstPast, past)
+					if past <= BH + 25.0:
+						inside += 1
+				crater += 1 if cratered else 0
+				hashes.append(SimHash.stateHash(Sf).values())
+			else:
+				var h: Array = SimHash.stateHash(Sf).values()
+				if hashes.is_empty() or str(hashes.pop_front()) != str(h):
+					ok(false, "the same send twice gives the same state")
+					hashes.clear()
+			SimCore.dispose(Sf)
+	ok(flown >= 20 and hitIt == flown, "the planned house is struck and falls: %d of %d" % [hitIt, flown])
+	ok(other == 0, "no other building struck on the way: %d" % other)
+	ok(down == flown and inside == flown, "he meets the street inside or a bh past the house: %d of %d down, %d inside (worst %.0f units past the far wall)" % [down, flown, inside, worstPast])
+	ok(crater >= int(ceil(0.9 * flown)), "a crater at the street: %d of %d" % [crater, flown])
+
+	print("the start")
+	var Sa: SimState = _match()
+	var before: Array = SimHash.stateHash(Sa).values()
+	var st: Dictionary = WorldBrunt.roofStart(Sa, Sa.fighters[0].x)
+	ok(bool(st.ok) and int(st.houses) >= 10 and int(st.sends) >= 1 and not st.small, "a start with %d houses in roof reach, %d with a send (place %d), %.0f units from the seat" % [st.houses, st.sends, st.place, absf(SimWrap.sdx(Sa.fighters[0].x, st.x))])
+	ok(str(SimHash.stateHash(Sa).values()) == str(before), "asking changes nothing")
+	_put(Sa, [st.x, WorldTerrain.groundY(Sa, st.x) + float(WorldBrunt.roofCfg().startUpBh) * BH, 0])
+	Sa.fighters[1].x = st.x
+	var there: int = WorldBrunt.roofCandidates(Sa, Sa.fighters[1]).size()
+	ok(there == int(st.houses), "roofCandidates counts the same houses there: %d" % there)
+	var near: int = 0
+	for face in [-1.0, 1.0]:
+		Sa.fighters[0].face = face
+		Sa.fighters[0].x = SimWrap.wrap(st.x - face * 150.0)
+		for bi in WorldBrunt.roofCandidates(Sa, Sa.fighters[1]):
+			if WorldBrunt.aimDown(Sa, Sa.fighters[0], Sa.fighters[1], Sa.buildings[bi], SimPower.sendForce(Sa, Sa.fighters[0], 1800.0, "koFallback"), 1.0) != null:
+				near += 1
+	ok(near > 0, "from that start, %d houses have a plan" % near)
+
+	print("the start on each planet of the game's pool (landing 3)")
+	for planet in [7, 12, 3, 13, 17]:
+		var Sp: SimState = SimCore.createSim()
+		SimCore.newMatch(Sp, 7, {"p1": false, "p2": false}, {"planet": planet, "touch": 3, "planetGen": 3, "power": true, "intro": false})
+		var t0: int = Time.get_ticks_usec()
+		var sp: Dictionary = WorldBrunt.roofStart(Sp, Sp.fighters[0].x)
+		var ms: float = (Time.get_ticks_usec() - t0) / 1000.0
+		ok(bool(sp.ok) and int(sp.houses) >= 10 and int(sp.sends) >= 1, "planet %d: %d houses in roof reach, %d with a send, %.0f units away (%.0f ms)" % [planet, sp.houses, sp.sends, absf(SimWrap.sdx(Sp.fighters[0].x, sp.x)), ms])
+		SimCore.dispose(Sp)
+	print("ROOFSEND: %d check(s) failed" % bad)
+	end_check(1 if bad > 0 else 0)

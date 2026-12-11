@@ -1,0 +1,132 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 7bc82d8..513edb0 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -296368,6 +296368,54 @@
+         "pointer": "/flight/speed"
+       }
+     },
++    {
++      "id": "roof-enabled-not-bool",
++      "schema": "biomes-roof.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/roof.json",
++          "set": {
++            "/enabled": "on"
++          }
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/enabled"
++      }
++    },
++    {
++      "id": "roof-reach-zero",
++      "schema": "biomes-roof.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/roof.json",
++          "set": {
++            "/reachBh": 0
++          }
++        }
++      ],
++      "expect": {
++        "rule": "exclusiveMinimum",
++        "pointer": "/reachBh"
++      }
++    },
++    {
++      "id": "roof-angle-past-level",
++      "schema": "biomes-roof.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/roof.json",
++          "set": {
++            "/maxDeg": 95
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/maxDeg"
++      }
++    },
+     {
+       "id": "campaign-side-ring-too-short",
+       "schema": "biomes-campaign.schema.json",
+diff --git a/tools/schemas/biomes-roof.schema.json b/tools/schemas/biomes-roof.schema.json
+new file mode 100644
+index 0000000..9a36d52
+--- /dev/null
++++ b/tools/schemas/biomes-roof.schema.json
+@@ -0,0 +1,38 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/biomes-roof",
++  "title": "biomes.roof/1",
++  "description": "data/biomes/roof.json: a felled pack body sent down into a house roof (docs/design/rulings-2026-12-11.md section 1; WorldBrunt). Version field: schema. Policy: every key required, objects closed except keys starting with an underscore. roof_send_check proves the behaviour.",
++  "type": "object",
++  "required": [
++    "schema",
++    "_about",
++    "enabled",
++    "reachBh",
++    "dropBh",
++    "minDeg",
++    "maxDeg",
++    "aimAt",
++    "wallTop",
++    "pastBh",
++    "stopSeconds",
++    "startHouses",
++    "startUpBh"
++  ],
++  "additionalProperties": false,
++  "properties": {
++    "schema": { "const": "biomes.roof/1" },
++    "_about": { "type": "string" },
++    "enabled": { "type": "boolean", "description": "The roof send on or off; off, nothing in it runs and the goldens are as they were." },
++    "reachBh": { "type": "number", "exclusiveMinimum": 0, "description": "The most the hit may be from the body in x, in body heights." },
++    "dropBh": { "type": "number", "minimum": 0, "description": "The roof is at least this far below the body." },
++    "minDeg": { "type": "number", "minimum": 0, "maximum": 89, "description": "The shallowest launch angle below level." },
++    "maxDeg": { "type": "number", "minimum": 0, "maximum": 89, "description": "The steepest launch angle below level." },
++    "aimAt": { "type": "array", "minItems": 1, "maxItems": 6, "items": { "type": "number", "minimum": 0, "maximum": 1 }, "description": "The points of the roof the arcs are solved for, as shares of its width from the near wall." },
++    "wallTop": { "type": "number", "minimum": 0, "maximum": 1, "description": "The top share of the near wall an arc may enter by." },
++    "pastBh": { "type": "number", "minimum": 0, "description": "How far past the far wall the body may meet the street." },
++    "stopSeconds": { "type": "number", "minimum": 0, "description": "The hit-stop on the roof." },
++    "startHouses": { "type": "number", "minimum": 1, "description": "The houses with a send that make a place good enough for the start." },
++    "startUpBh": { "type": "number", "minimum": 1, "description": "The height over the ground the start is judged from." }
++  }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 22ec61d..16d61a7 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -551,6 +551,10 @@
+       "match": "data/biomes/campaign.json",
+       "schema": "biomes-campaign.schema.json"
+     },
++    {
++      "match": "data/biomes/roof.json",
++      "schema": "biomes-roof.schema.json"
++    },
+     {
+       "match": "data/biomes/wrecks.json",
+       "schema": "biomes-wrecks.schema.json"
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 90aa577..41db6da 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -41,7 +41,8 @@
+     "floor_walk_probe",
+     "far_streets_check",
+     "box_turn_world_check",
+-    "lake_first_build_check"
++    "lake_first_build_check",
++    "roof_send_check"
+   ],
+   "leaveOut": {
+     "campaign_map_export": "exporter: writes the per-seed planet summaries in docs/world/campaign-map-data/ for the campaign map prototype (read-only, run by hand), no verdict",

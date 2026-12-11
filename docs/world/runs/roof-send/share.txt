@@ -1,0 +1,21 @@
+Roof plans on real Pile-On falls (zz_roof_share.gd.txt: Encounter's horde-tougher pad, the game's own setup on planet 7, seeds 1001 to 1006, 3 waves or 150 s).
+early: falls in the first 30 s with a roof plan. all: over the whole run. roofs: of the houses aimed, those with a plan.
+
+== AT 10 DEGREES (the re-cut, a4c22a7a5 plus the park), by where the seats start (units along the ring from the game's own start)
+  the pick, -4269: early 7 of 59; all 10 of 232; roofs 25 of 64
+  -4000: early 4 of 57; all 5 of 213; roofs 9 of 36
+  -4150: early 9 of 53; all 11 of 222; roofs 25 of 64
+  -4450: early 16 of 73; all 18 of 227; roofs 42 of 73
+  -4595: early 23 of 77; all 26 of 237; roofs 42 of 96
+  -4800: early 15 of 65; all 19 of 227; roofs 31 of 58
+  the strict reading's spot (most houses in reach), 61882: early 0 of 71; all 0 of 245; roofs 0 of 1
+
+== AT 20 DEGREES (the first cut, 27e16eb70 plus the park, started at -4595)
+ROOF TOTAL {"all ... ahead of the blow":35,"all ... ahead, inside 20 deg":31,"all PLAN as ruled":13,"all a house in reach below":55,"all falls":245,"all plan if cone 45":17,"all plan if either side":21,"all plan if either side, cone 45, min 10":39,"all plan if min 10 deg":25,"all plan if no min angle":29,"all roofs aimed":96,"all roofs with a plan":17,"early ... ahead of the blow":33,"early ... ahead, inside 20 deg":31,"early PLAN as ruled":13,"early a house in reach below":50,"early falls":79,"early plan if cone 45":17,"early plan if either side":21,"early plan if either side, cone 45, min 10":38,"early plan if min 10 deg":25,"early plan if no min angle":29,"early roofs aimed":96,"early roofs with a plan":17}
+
+== three readings of 'houses in roof reach' for the start, whole ring (zz_pick.gd.txt; minDeg 10)
+planet 7: 3372 buildings, 214 houses near the fight's plane, 273 spots | reach best 24 (61882 away; sends there 1, in reach there 24) 116 ms | reach+cone-able best 11 (61882 away; sends there 1, in reach there 24) 91 ms | with a send best 4 (4269 away; sends there 4, in reach there 12) 105 ms |
+planet 12: 3222 buildings, 173 houses near the fight's plane, 220 spots | reach best 25 (58911 away; sends there 3, in reach there 25) 111 ms | reach+cone-able best 12 (57740 away; sends there 4, in reach there 22) 82 ms | with a send best 6 (28396 away; sends there 6, in reach there 20) 94 ms |
+planet 3: 3399 buildings, 173 houses near the fight's plane, 224 spots | reach best 25 (8224 away; sends there 0, in reach there 25) 103 ms | reach+cone-able best 12 (14148 away; sends there 0, in reach there 23) 73 ms | with a send best 4 (14572 away; sends there 4, in reach there 21) 87 ms |
+planet 13: 3350 buildings, 183 houses near the fight's plane, 234 spots | reach best 22 (38865 away; sends there 0, in reach there 22) 132 ms | reach+cone-able best 11 (35091 away; sends there 2, in reach there 20) 83 ms | with a send best 4 (55152 away; sends there 4, in reach there 16) 98 ms |
+planet 17: 3328 buildings, 103 houses near the fight's plane, 130 spots | reach best 23 (5380 away; sends there 2, in reach there 23) 58 ms | reach+cone-able best 10 (5380 away; sends there 2, in reach there 23) 33 ms | with a send best 5 (5936 away; sends there 5, in reach there 22) 40 ms |

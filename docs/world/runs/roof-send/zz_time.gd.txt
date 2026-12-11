@@ -1,0 +1,35 @@
+extends "res://sim/world/tools/roof_send_check.gd"
+# scratch: what roofCandidates and aimDown cost
+func _init() -> void:
+	var S: SimState = _match()
+	WorldBrunt.setRoof(true)
+	var spots: Array = _spots(S, 240)
+	var tc: Array = []
+	var ta: Array = []
+	var per: Array = []
+	for spot in spots:
+		_put(S, spot)
+		var D = S.fighters[1]
+		var A = S.fighters[0]
+		var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
+		var u: int = Time.get_ticks_usec()
+		var cands: Array = WorldBrunt.roofCandidates(S, D)
+		tc.append(Time.get_ticks_usec() - u)
+		var tot: int = 0
+		var n: int = 0
+		for bi in cands:
+			var b = S.buildings[bi]
+			if (1.0 if SimWrap.sdx(D.x, b.x) >= 0.0 else -1.0) != A.face or not DirLaunch._inConeDeg(20.0, DirLaunch._coneAt(S, D, bi, A.face, DirLaunch._lineSlope(A, D), DirSwing.actualFrame(S))):
+				continue
+			u = Time.get_ticks_usec()
+			WorldBrunt.aimDown(S, A, D, b, force, 1.0)
+			var d: int = Time.get_ticks_usec() - u
+			ta.append(d)
+			tot += d
+			n += 1
+		per.append(tot)
+	tc.sort()
+	ta.sort()
+	per.sort()
+	print("TIME candidates median %.2f ms, 95th %.2f; aimDown a house median %.2f ms, 95th %.2f; all a fall's aimed houses 95th %.2f ms" % [tc[tc.size() / 2] / 1000.0, tc[int(tc.size() * 0.95)] / 1000.0, ta[ta.size() / 2] / 1000.0, ta[int(ta.size() * 0.95)] / 1000.0, per[int(per.size() * 0.95)] / 1000.0])
+	end_check(0)

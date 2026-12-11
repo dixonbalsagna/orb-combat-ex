@@ -1,0 +1,68 @@
+extends "res://sim/world/tools/check_base.gd"
+# scratch: the best start spot on each pool planet under three readings of "houses in roof reach", and what a whole-ring search costs
+const BH: float = 75.0
+
+func _count(S: SimState, x: float, mode: int) -> Array:
+	var c: Dictionary = WorldBrunt.roofCfg()
+	var reach: float = float(c.reachBh) * BH
+	var tan20: float = 0.36397
+	var up: float = WorldTerrain.groundY(S, x) + float(c.startUpBh) * BH
+	var force: float = SimPower.sendForce(S, S.fighters[0], 1800.0, "koFallback")
+	var n: int = 0
+	var towns: Dictionary = {}
+	for bi in WorldStructures.near(S, x, reach + 800.0):
+		var b = S.buildings[bi]
+		if not WorldBrunt.roofTarget(b) or b.z > WorldBrunt.BR_Z_FRONT or -b.z > WorldBrunt.BR_Z_BACK:
+			continue
+		var along: float = maxf(0.0, absf(SimWrap.sdx(x, b.x)) - WorldBrunt.widthX(b) * 0.5)
+		var drop: float = up - WorldStructures.baseY(S, b) - WorldStructures.curH(b)
+		if along > reach or drop < float(c.dropBh) * BH:
+			continue
+		if mode >= 1 and maxf(0.0, absf(b.z) - SimBox.halfZ(b)) > tan20 * reach:
+			continue
+		if mode >= 2:
+			var sign_: float = 1.0 if SimWrap.sdx(x, b.x) >= 0.0 else -1.0
+			if maxf(0.0, absf(b.z) - SimBox.halfZ(b)) > tan20 * along or WorldBrunt._runAt(S, float(c.minDeg), force, 1.0, sign_, drop) < along or WorldBrunt._runAt(S, float(c.maxDeg), force, 1.0, sign_, drop) > along + WorldBrunt.widthX(b):
+				continue
+		n += 1
+		towns[b.place] = int(towns.get(b.place, 0)) + 1
+	return [n, towns]
+
+func _init() -> void:
+	WorldBrunt.setRoof(true)
+	WorldBrunt.roofCfg().minDeg = 10.0
+	for planet in [7, 12, 3, 13, 17]:
+		var S: SimState = SimCore.createSim()
+		var su: Dictionary = {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "planet": planet, "touch": 3, "planetGen": 3}
+		SimCore.newMatch(S, 1001, {"p1": false, "p2": true}, su)
+		var houses: int = 0
+		var spots: Array = []
+		var seen: Dictionary = {}
+		for h in S.buildings:
+			if not WorldBrunt.roofTarget(h) or h.z > WorldBrunt.BR_Z_FRONT or -h.z > WorldBrunt.BR_Z_BACK:
+				continue
+			houses += 1
+			for off in [-1650.0, -900.0, 0.0, 900.0, 1650.0]:
+				var x: float = SimWrap.wrap(h.x + off)
+				var key: int = int(x / 300.0)
+				if not seen.has(key):
+					seen[key] = true
+					spots.append(x)
+		var line: String = "planet %d: %d buildings, %d houses near the fight's plane, %d spots |" % [planet, S.buildings.size(), houses, spots.size()]
+		for mode in [0, 1, 2]:
+			var best: int = 0
+			var bx: float = 0.0
+			var bd: float = INF
+			var t0: int = Time.get_ticks_usec()
+			for x in spots:
+				var n: int = _count(S, x, mode)[0]
+				var d: float = absf(SimWrap.sdx(S.fighters[0].x, x))
+				if n > best or (n == best and d < bd):
+					best = n
+					bx = x
+					bd = d
+			var ms: float = (Time.get_ticks_usec() - t0) / 1000.0
+			line += " %s best %d (%.0f away; sends there %d, in reach there %d) %.0f ms |" % [["reach", "reach+cone-able", "with a send"][mode], best, bd, _count(S, bx, 2)[0], _count(S, bx, 0)[0], ms]
+		print(line)
+		SimCore.dispose(S)
+	end_check(0)

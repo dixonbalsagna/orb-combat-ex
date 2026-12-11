@@ -1,0 +1,37 @@
+roof_send_check, the re-cut (a4c22a7a5 plus the park)
+switch
+  ok   off in the data
+  ok   off: no candidate and no plan
+  ok   on: the data's hash carries roof.json (off: as before)
+candidates and plans (240 spots)
+  ok   every candidate is a standing house, a roof a bh or more below, rows 1 or 2, no barred landmark, within 30 bh
+  ok   houses aimed (inside the cone and ahead): 926, with a plan: 232 (25%); by the wall's top: 59
+      row 1: 926 aimed, 232 planned
+  ok   angles below level from 10.1 to 42.2 degrees (the ruled 10 to 70)
+  ok   no hit more than 30 bh away in x
+flown (the plan against the match)
+  ok   the planned house is struck and falls: 47 of 47
+  ok   no other building struck on the way: 0
+  ok   he meets the street inside or a bh past the house: 47 of 47 down, 47 inside (worst 62 units past the far wall)
+  ok   a crater at the street: 44 of 47
+the start
+  ok   a start with 10 houses in roof reach, 3 with a send (place 29), 1419 units from the seat
+  ok   asking changes nothing
+  ok   roofCandidates counts the same houses there: 10
+  ok   from that start, 10 houses have a plan
+the start on each planet of the game's pool (landing 3)
+  ok   planet 7: 12 houses in roof reach, 4 with a send, 4269 units away (59 ms)
+  ok   planet 12: 18 houses in roof reach, 6 with a send, 28701 units away (42 ms)
+  ok   planet 3: 21 houses in roof reach, 4 with a send, 14572 units away (41 ms)
+  ok   planet 13: 16 houses in roof reach, 4 with a send, 55152 units away (34 ms)
+  ok   planet 17: 22 houses in roof reach, 5 with a send, 5936 units away (21 ms)
+ROOFSEND: 0 check(s) failed
+
+negative control
+  FAIL the planned house is struck and falls: 10 of 47
+  FAIL no other building struck on the way: 14
+  FAIL he meets the street inside or a bh past the house: 10 of 47 down, 1 inside (worst 526 units past the far wall)
+  FAIL a crater at the street: 7 of 47
+ROOFSEND: 4 check(s) failed
+
+GDScript parity (sim/core/tools/parity.gd), switch off: golden check passed.
