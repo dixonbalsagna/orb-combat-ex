@@ -475,8 +475,6 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/swing_read_check.gd'
       - name: Camera swing fight check (the swing in a fight (skips cleanly until the swing row lands))
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/swing_fight_check.gd'
-      - name: Camera pile-on calm check (a one-player Pile-On with the switch on is framed, still and steady inside the pass lines; a 1v1 and two players unchanged)
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_calm_check.gd'
 
   godot-sim:
     name: Godot headless checks 2 of 3 (power, press, records, cross-fight, field)
@@ -763,6 +761,9 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       - name: VFX hash check (the scene running with its effects does not change the sim's gameplay hash)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/hash_check.gd'
+      # Camera's check, moved here from godot-parity-d on 2026-12-11: its carry rows add 4 to 6 minutes and that job has run 27 of its 30; this one has run 19 to 25 of its 40.
+      - name: Camera pile-on calm check (a one-player Pile-On with the switch on is framed, still and steady inside the pass lines; a 1v1 and two players unchanged)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_calm_check.gd'
 
   # The network checks (docs/net/rollback.md sections 7 to 11), in a job of their own: together they take about 7 minutes (the two-process ENet proof about 1 minute each way), so they run beside the other jobs instead of lengthening godot-parity.
   # enet_check starts two more Godot processes (a host and a joiner) on 127.0.0.1, UDP ports 47100 and 47102, with no outside service. It is run here and never on Orb's PC (a socket there could raise a Windows Firewall prompt).
