@@ -10,7 +10,7 @@
 
 ### What I think went wrong
 
-Today the picture tries to hold every enemy that is winding up, open or reeling near you. With three enemies cycling through those states several times a second, who counts changes several times a second, and the picture follows. If the build Orb played had the kept target switched off, as the co-op build does, the target jumps too, and the swinging ring tilts toward whoever the target is, so the world turns as well.
+Today the picture tries to hold every enemy that is winding up, open or reeling near you. With three enemies cycling through those states several times a second, who counts changes several times a second, and the picture follows. The build Orb played had the kept target and its camera framing switched off, so the target jumped as well, and the swinging ring tilts toward whoever the target is, so the world turned with it.
 
 ### The rule
 
