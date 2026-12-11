@@ -1,0 +1,46 @@
+# Try this: the campaign toy (10 minutes)
+
+**For Orb, from the stand-in, 10 December 2026.** Made with AI assistance. A toy for trying the menus and the campaign map before the game takes them. It has no fighting in it: a fight is a card with two buttons, "I won" and "I lost".
+
+## Open it
+
+Double-click `prototype/campaign-toy/index.html`. It opens in your browser, needs no internet, and keeps nothing when you close it.
+
+**With a controller:** the stick or D-pad moves, A selects, B goes back, Start pauses.
+**With the keyboard:** the arrow keys move, Enter selects, Esc goes back, P pauses.
+A mouse works on everything too.
+
+## What is real and what is not
+
+- **Real:** the five planets are from the game's own generator, with every city and town where the game puts it.
+- **A sample:** the story on the planet, the fights and every result.
+- **Not final:** place names. Only Bellgate, Kilnstead, Farwatch, Netmend and five region names on Everhold are settled.
+- **Stand-ins:** the posed figure on a card is a plain shape, not a fighter's design.
+
+## Five things to try
+
+1. **Carry on.** On the first screen press A, then A again. You should be on the campaign screen with Episode 2 lit, two presses in.
+2. **Look at the globe and the cards.** The globe shows where each episode went, what is damaged, and where the next fights are. The three cards on the right are the three episodes. Move the lit row up and down and watch both.
+3. **Try your question both ways.** At the top is a dashed bar marked TOY. Under "Next fight":
+   - **you fly to it:** press A on Episode 2 and you are flying. Hold left or right to fly along the ring to a fight. The map only showed you where they were.
+   - **pick on the map:** press A on Episode 2 and the fights become rows on the left. Choose one, and watch the card's picture change to the place you lit.
+   
+   Win a few fights each way. Notice when the ring turns: the path to the last fight leaves the ring.
+4. **Bring in a friend.** Press 2 on the keyboard, or any button on a second controller. A small card opens in the corner for player two (J and L to choose, I to fly in). Your own screen never stops.
+5. **Open the card workshop.** Go back to the first screen, then Toy settings, then Card workshop. Twelve cards are dealt from the planet's own places, each saying what it was built from. Press A to deal another twelve.
+
+The other two maps from the sketches are still in the toy, to compare: in the TOY bar, Map A is the band and Map C is cards over a flat map. Toy settings also changes the planet.
+
+## What I'd like to know afterwards
+
+1. **Flying to the next fight, or picking it on the map: which felt right?** Or both, in different moments?
+2. **The cards beside the globe: do they earn their place,** or do they crowd it?
+3. **Which card picture did you like most:** the scenery, the character, what changed, or the route?
+4. **What should a card say that none of these does?**
+5. **Was there a moment you didn't know where you were or how to go back?**
+
+## Known rough edges
+
+- When two players fly apart, the toy shows a small pointer to the other player, not a split screen.
+- Nothing is saved, so closing the page starts it over.
+- It has been run in a real browser with the keyboard. A controller has not been tried on it yet.

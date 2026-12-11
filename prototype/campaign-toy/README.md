@@ -2,41 +2,72 @@
 
 A prototype of the game's menus and campaign screen, kept outside the game like the character toy, so the screens can be tried and tested before the alpha build takes them. Made with AI assistance (Claude). Asked for by Orb on 10 December 2026.
 
-**Step 1 (today): sketches only.** There is no toy to open yet. The folder holds three sketches of the campaign's planet map and the script that draws them.
+**Open `index.html` by double-click.** Nothing to install, nothing from the internet, and it keeps nothing when it is closed. What to try is in `docs/ep/proposals/menus-campaign-try-this.md`.
 
-## What is here
+## What the toy holds
 
-| Path | What |
+| Screen | What it is for |
 | :--- | :--- |
-| `sketches/map-a-band.svg` | Direction A: the ring you are flying, unrolled and seen side-on |
-| `sketches/map-b-globe.svg` | Direction B: the whole planet as a ball of dots, with each episode's trail |
-| `sketches/map-c-cards.svg` | Direction C: three episode cards over a small flat map |
-| `sketches/map-b-globe-planet-12-medium.svg` | Direction B on a second planet, to show a new seed gives a new map |
-| `sketches/sample-arc.json` | The made-up campaign shown on the sketches |
-| `tools/make-map-sketches.mjs` | Draws all of the above |
+| The first card | Says what the toy is, before anything else is shown |
+| Home | Continue (lit when a story is in progress), Campaign, Quick fight, Toy settings |
+| Whose story, New story | One story for each fighter; a new story picks one of five planets |
+| **The campaign screen** | The episodes as rows on the left; the map on the right. Orb's pick is the globe with an episode card for each episode |
+| Flying | A stand-in for the game: you fly along the ring to your next fight |
+| Choose a fight | The other way of choosing: the fights are rows, and you pick one on the map |
+| The fight | A card with "I won" and "I lost". The toy has no fighting |
+| Episode over | What changed, who is next, and the way on |
+| Pause | The game's pause list, with the map beside it |
+| Player two's card | A small card in their corner; player one's screen never stops |
+| Set up the fight, Match over | A quick fight, start to finish |
+| Toy settings, Card workshop | The toy's own switches, and twelve generated cards to argue about |
 
-Open a sketch in any browser. What each one is for, and which I would pick, is in `docs/ep/proposals/menus-campaign-map-directions.md`. The screen map, the one-page primer and the test plan are beside it (`menus-campaign-*.md`).
-
-## Drawing them again
-
-    node prototype/campaign-toy/tools/make-map-sketches.mjs
-    node prototype/campaign-toy/tools/make-map-sketches.mjs planet-12-medium
-
-No install, no browser, nothing from the internet. The script reads one of World's planet files in `docs/world/campaign-map-data/` and writes into `sketches/`. The same planet and seed always give the same pictures. A second planet's files carry its name at the end; only its globe is kept in the repo.
+The dashed bar marked TOY at the top of the campaign screen switches three things without leaving it: the map (A the band, B the globe with cards, C cards over a flat map), how the next fight is chosen (you fly to it, or you pick it on the map), and what the episode cards picture.
 
 ## What is real and what is a sample
 
-- **Real, from the generator:** the land, every city and town and its position, the peaks, the three rings a match can open on with their ground and skylines, and the places each ring passes.
-- **A sample, made up by the script from a seed:** which places were flown to, who won, which places are worn, where the two players are, and whose home is where. In the game these come from the campaign's saved state.
-- **Names:** the generator holds none. Planet 7 keeps nine names that World and Legal have agreed. Every other name on a sketch is a placeholder borrowed from the old proposal list in planet 7's file, and each sketch says so along its foot. A placeholder is not that place's name.
+- **Real, from the game's generator:** the five planets (World's `docs/world/campaign-map-data/`), every city and town and its position, the peaks, and where each opening ring runs. The ground and skyline along any ring are read from the planet's own map.
+- **Real rules, in small:** a choice of next fight lies 322 to 806 columns along the ring, each way; the ring turns between about half the fights; the last fight is at a home city, and the ring turns to reach it.
+- **A sample:** the story, who is whose rival, every fight's result, and what gets damaged.
+- **Provisional, from Game Design's rulings of 10 December, and marked so in the toy:** one story for each fighter; player two joins as a guest who saves nothing; leaving an episode brings you back at the start of the fight you left; an episode starts where the last one ended.
+- **Names are not final.** They are Narrative's samples (`docs/narrative/place-name-samples.md`). Only planet 7's nine canon names are settled, and Legal has not screened the rest. The toy says so on every map.
+- **No character art.** The posed figure on a card is a plain shape standing in for a fighter.
 
-## Rules the sketches keep
+## The episode cards
 
-- A meaning is a shape and a word, never a colour alone.
-- A place is standing, damaged or fallen. Nothing counts people.
-- Nothing is drawn on a fighter: these are menu screens.
-- No fades or dissolves are implied. The toy will slide and turn, eased.
+Every card picture is built when it is drawn, from a short list of facts: the ground, the time of day, the weather, a town and its state, the kind of fight, lives, a partner, a fighter and a pose, or a route. Nothing is painted. The idea and the questions it raises are in `docs/ep/proposals/menus-campaign-episode-cards.md`.
+
+## Files
+
+| Path | What |
+| :--- | :--- |
+| `index.html` | The whole toy: the planets, the engine and the page, in one file |
+| `check.mjs` | Checks the toy with no browser. `--shots <folder>` also writes a picture of each screen |
+| `tools/embed-planets.mjs` | Puts World's planets and Narrative's names into `index.html` |
+| `tools/make-map-sketches.mjs`, `sketches/` | Step 1's three map sketches (their names are older placeholders) |
+
+    node prototype/campaign-toy/tools/embed-planets.mjs
+    node prototype/campaign-toy/check.mjs
+
+Run the first after World's planet files or Narrative's names change, and the second after any change to the toy. The check plays a whole arc on every planet both ways of choosing, does the blind test's tasks, and fails on broken text or anything smaller than 14 px.
+
+## Keys
+
+| | Controller | Keyboard |
+| :--- | :--- | :--- |
+| Move, change a value | Stick or D-pad | Arrow keys, or W A S D |
+| Select, back, pause | A, B, Start | Enter, Esc, P |
+| Fly | Stick left and right | Left and right, or A and D |
+| Turn the globe | LB, RB | Q, E |
+| Toy: map, next fight, card picture | X, Y, Back | M, N, V |
+| Player two joins | Any button on a second controller | 2, then J L to choose, I to fly in, K to leave |
+
+## Rules the toy keeps
+
+- One lit row, the screen's name at the top left, and the buttons for the device last used at the foot (the Rail).
+- A meaning is a shape and a word, never a colour alone. A place is standing, damaged or fallen, and nothing counts people.
+- Nothing fades or dissolves. Screens slide in, the lit bar slides, and the globe turns, all eased. Reduce motion makes them change at once.
+- Nothing is smaller than 14 px at 1280 by 720.
 
 ## Not for a public page
 
-The sketches and the toy are not on the game's site, are not linked from it, and are not sent to anyone until Orb and Legal say so.
+The toy is not on the game's site, is not linked from it, and is not sent to anyone until Orb and Legal say so.
