@@ -16,6 +16,9 @@ extends SceneTree
 ## --setup=trial plays with every trial switch on, as Orb's trial build has them (net/tools/trial.gd reads tools/trial-switches.json:
 ## the beam in space and its stream, grab and charges, ballistic shots, flee, the landmark swing). It counts the streams, grabs and
 ## ballistic shots in the straight runs and fails if a kind never happened.
+## --setup=pileon plays a Pile-On for two as Orb's build plays it over the network (NetTrial.pileOnSetup: the LAN folder's setup, the trial's
+## keys and "horde": true), with every trial switch on, the kept target too; it counts the kept-target changes and ballistic shots in the
+## straight runs and fails if either never happened (a Pile-On has no grab and no beam stream).
 ## --right-stick turns switches.rightStick on in this process: the bots throw strikes, so the word is on the wire, in every hash, in the straight
 ## run's replay and in its playback.
 ## --delay=auto runs each profile at the delay its handshake agrees (NetLoopback.agree: both peers ping over links of
@@ -100,7 +103,8 @@ var sparse: int = 0         # 0: verify mode; K: the game's saving, one save at 
 var devices: Array = [NetDelay.device(1.0), NetDelay.device(1.0)]
 var refs: Dictionary = {}   # [seed, delay, takeAt] -> the straight run
 var aiMode: bool = false    # --ai: the fighter AI drives every slot, to a KO
-var trialOn: bool = false   # --setup=trial
+var trialOn: bool = false   # --setup=trial or pileon
+var pileOn: bool = false    # --setup=pileon
 var trialCount: Dictionary = {}   # its events in the straight runs (NetTrial.tally)
 var aiSim: bool = false     # --ai=sim: P2 is the sim's own AI (inside the tick, re-run by rollbacks); P1 the driver's
 var aiFlags: Dictionary = {"p1": false, "p2": false}
@@ -221,9 +225,10 @@ func _init() -> void:
 		takeSlot = 0 if aiSim else 1   # with --ai=sim, P2 is the AI already
 	if by == "":
 		by = "owner" if aiMode else "both"
-	var setup: Dictionary = SETUPS[setupName]
-	if setupName == "trial":   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
-		var why: String = NetTrial.apply(true)
+	pileOn = setupName == "pileon"
+	var setup: Dictionary = NetTrial.pileOnSetup() if pileOn else SETUPS[setupName]
+	if setupName == "trial" or pileOn:   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
+		var why: String = NetTrial.apply(true, pileOn)
 		if why != "":
 			print("FAIL  " + why)
 			quit(1)
@@ -250,7 +255,7 @@ func _init() -> void:
 		return
 	print("Orb Combat EX rollback check   Godot %s   setup %s   %d ticks   delay %s   hash every %d   %s" % [Engine.get_version_info().string, setupName, ticks, str(delay) if delay >= 0 else "auto (handshake)", hashEvery, "verify mode" if sparse == 0 else "sparse saving, every %d" % sparse])
 	if trialOn:
-		print(NetTrial.line())
+		print(NetTrial.line(pileOn))
 	if aiMode:
 		print("fighter AI on every slot (%s), cap %d ticks, tail %d" % ["P1 NetAiDriver, P2 the sim's own AI" if aiSim else "NetAiDriver", ticks, tail])
 	if takeAt >= 0:
@@ -302,15 +307,15 @@ func _init() -> void:
 	quit(0 if failures == 0 else 1)
 
 
-## --setup=trial: the straight runs' trial events, and a failure if a kind never happened (it tested nothing of it).
+## --setup=trial or pileon: the straight runs' trial events, and a failure if a kind never happened (it tested nothing of it).
 func _trialVerdict() -> int:
 	if not trialOn:
 		return 0
-	print(NetTrial.summary(trialCount))
-	var miss: Array = NetTrial.missing(trialCount)
+	print(NetTrial.summary(trialCount, pileOn))
+	var miss: Array = NetTrial.missing(trialCount, pileOn)
 	if miss.is_empty():
 		return 0
-	print("FAIL  --setup=trial tested no %s: none happened in the straight runs" % ", ".join(miss))
+	print("FAIL  --setup=%s tested no %s: none happened in the straight runs" % ["pileon" if pileOn else "trial", ", ".join(miss)])
 	return 1
 
 

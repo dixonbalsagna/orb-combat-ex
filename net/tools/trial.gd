@@ -4,8 +4,9 @@ extends RefCounted
 ## trial switch in tools/trial-switches.json on. A switch with a setup key goes in SETUP, so it is on for that match and in
 ## its match key; the others have no setup key, so apply() turns them on in this process with their owners' tool forces,
 ## as a trial build's flipped data would. A sim switch this file doesn't know fails the check: a new trial switch must not
-## pass the net checks untried. A Pile-On only switch (PILE_ON_ONLY) passes only while these matches are one-on-one.
-## tally() counts what a check needs to see happen (streams, grabs, ballistic shots).
+## pass the net checks untried. A Pile-On only switch (PILE_ON_ONLY) passes only while these matches are one-on-one; the
+## Pile-On trial (pileOnSetup(), apply(on, true): lan_check's Pile-On rows and rollback_check --setup=pileon) turns it on too.
+## tally() counts what a check needs to see happen (streams, grabs, ballistic shots; in a Pile-On, kept-target changes).
 
 const LIST: String = "res://tools/trial-switches.json"
 const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "intro": false}   # flee_rules, beam_segments and the well by their setup keys; no intro, so the ticks go to the fight
@@ -24,11 +25,24 @@ const PILE_ON_ONLY: Array = ["kept_target"]   # sim switches that act only in a 
                          # pieces.hordeTargetFrame) and the Settings rows (ui/data/features.json target_tap_live). If these matches play Pile-On, apply() fails it: it must
                          # then be turned on and tried
 const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
+const NEEDS_PILE_ON: Array = ["targets", "ballistic"]   # ... in a Pile-On: kept-target changes and ballistic shots. A Pile-On has no exchange, so no grab
+                         # (DirGrapple.press refuses it, "horde_grab") and no beam stream; the bots' 1,500 ticks of seeds 2 and 3 had none of either
+
+static var _keptWas = null   # the data's kept target before apply(true, true) turned it on; null while it isn't on by apply
+
+
+## The Pile-On trial's match, as Orb's build plays Pile-On over the network: the LAN folder's setup (NetLan.SETUP), the trial's
+## setup keys, and "horde": true (main.gd lan_match names it from the menu's mode).
+static func pileOnSetup() -> Dictionary:
+	var su: Dictionary = NetLan.SETUP.duplicate(true)
+	su.merge(SETUP, true)
+	su["horde"] = true
+	return su
 
 
 ## Turn the trial switches on (true) or back to the data's (false) in this process. "" when every row of the list is
-## handled, else why not.
-static func apply(on: bool) -> String:
+## handled, else why not. With pileOn, for the Pile-On trial's matches, the Pile-On only switches too.
+static func apply(on: bool, pileOn: bool = false) -> String:
 	var txt: String = FileAccess.get_file_as_string(LIST)
 	var doc = JSON.parse_string(txt) if txt != "" else null
 	if not (doc is Dictionary) or not (doc.get("rows") is Array):
@@ -47,13 +61,18 @@ static func apply(on: bool) -> String:
 			"ballistic_shots":
 				SimShots.ballistic()   # the data first, so a later load can't put the switch back
 				SimShots.ballisticOverride = v
+			"kept_target":
+				if pileOn:
+					keptTarget(on)
+				elif SETUP.get("horde", SimHorde.enabled()) == true:   # as SimCore.newMatch reads it
+					unknown.append(id + " (Pile-On only, and these matches now play Pile-On)")
 			_:
 				if PER_MATCH.has(id):
 					if SETUP.get(PER_MATCH[id]) != true:
 						unknown.append(id + " (its setup key isn't in SETUP)")
 				elif PILE_ON_ONLY.has(id):
-					if SETUP.get("horde", SimHorde.enabled()) == true:   # as SimCore.newMatch reads it
-						unknown.append(id + " (Pile-On only, and these matches now play Pile-On)")
+					if pileOn or SETUP.get("horde", SimHorde.enabled()) == true:
+						unknown.append(id + " (Pile-On only: apply() doesn't turn it on)")
 				elif not NOT_SIM.has(id):
 					unknown.append(id)
 	if not unknown.is_empty():
@@ -61,17 +80,33 @@ static func apply(on: bool) -> String:
 	return ""
 
 
+## The kept target (data/director/interrupts.json target.enabled) on in this process, or back to the data's. Its only reader in
+## the sim is DirHorde.targetOn(); there's no tool force for it, so the data's dictionary is set, as Encounter's horde_check
+## and Controls' target_tap_test do. Its other keys (the pad's tap, the camera's frame, the Settings rows) are no match's.
+static func keptTarget(on: bool) -> void:
+	var tc: Dictionary = DirInterrupt.data().get("target", {})
+	if on:
+		if _keptWas == null:
+			_keptWas = bool(tc.get("enabled", false))
+		tc["enabled"] = true
+	elif _keptWas != null:
+		tc["enabled"] = _keptWas
+		_keptWas = null
+
+
 ## What is on, for the check's log.
-static func line() -> String:
-	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); Pile-On only, not in these one-on-one matches: %s" % [
-		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), JSON.stringify(SETUP), SimInputData.right_stick_on(), ", ".join(PILE_ON_ONLY)]
+static func line(pileOn: bool = false) -> String:
+	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [
+		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), JSON.stringify(SETUP), SimInputData.right_stick_on(),
+		("Pile-On: horde %s, kept target %s" % [str(pileOnSetup().get("horde")), DirHorde.targetOn()]) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
 
 
 ## Count one stepped tick's trial events into c (call before the tick's feed and fx are cleared): streams and trial beams
-## by beam (each once), grabs (a reach, a clinch, a throw) from the feed, ballistic shots from the fx.
+## by beam (each once), grabs (a reach, a clinch, a throw) from the feed, ballistic shots and kept-target changes (the
+## horde_target cue, by its reason) from the fx.
 static func tally(S: SimState, c: Dictionary) -> void:
 	if not c.has("_seen"):
-		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0})
+		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0, "targets": 0, "why": {}})
 	for b in S.beams:
 		var id: int = b.get_instance_id()
 		if c._seen.has(id):
@@ -84,6 +119,9 @@ static func tally(S: SimState, c: Dictionary) -> void:
 	for e in S.out.fx:
 		if e.type == "shot_fire" and SimShots.ballistic() and SimShots.bal.has(e.kind):
 			c.ballistic += 1
+		elif e.type == "cue" and e.kind == "horde_target":
+			c.targets += 1
+			c.why[e.text] = int(c.why.get(e.text, 0)) + 1
 	for l in S.out.feed:
 		if l.tag.contains(" REACHES FOR "):
 			c.grabs += 1
@@ -93,11 +131,12 @@ static func tally(S: SimState, c: Dictionary) -> void:
 			c.throws += 1
 
 
-static func summary(c: Dictionary) -> String:
-	return "trial events in the straight runs: %d streams (%d beams in space), %d grabs (%d clinches, %d throws), %d ballistic shots" % [
-		int(c.get("streams", 0)), int(c.get("trialBeams", 0)), int(c.get("grabs", 0)), int(c.get("clinches", 0)), int(c.get("throws", 0)), int(c.get("ballistic", 0))]
+static func summary(c: Dictionary, pileOn: bool = false) -> String:
+	return "trial events in the straight runs: %d streams (%d beams in space), %d grabs (%d clinches, %d throws), %d ballistic shots%s" % [
+		int(c.get("streams", 0)), int(c.get("trialBeams", 0)), int(c.get("grabs", 0)), int(c.get("clinches", 0)), int(c.get("throws", 0)), int(c.get("ballistic", 0)),
+		(", %d kept-target changes %s" % [int(c.get("targets", 0)), JSON.stringify(c.get("why", {}), "", true)]) if pileOn else ""]
 
 
-## The kinds of NEEDS the runs never had.
-static func missing(c: Dictionary) -> Array:
-	return NEEDS.filter(func(k): return int(c.get(k, 0)) == 0)
+## The kinds of NEEDS (in a Pile-On, NEEDS_PILE_ON) the runs never had.
+static func missing(c: Dictionary, pileOn: bool = false) -> Array:
+	return (NEEDS_PILE_ON if pileOn else NEEDS).filter(func(k): return int(c.get(k, 0)) == 0)

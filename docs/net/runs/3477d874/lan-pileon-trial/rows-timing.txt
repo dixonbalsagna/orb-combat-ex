@@ -1,0 +1,14 @@
+The Pile-On rows alone (a scratch copy of lan_check that runs only them, with timers), on db533e3c0 + trial-ui-rows + lan-pileon-trial, one Godot run of mine (other sessions' gates running). Wall ms per run.
+  [time] the two PCs' first builds 7188 ms
+  [time] lan run 167078 ms (frames 1320)
+  [time] the two PCs' first builds 1166 ms
+  [time] p120 run 175675 ms (frames 1320)
+LAN: 0 check(s) failed
+
+== inside NetLan.tick (scratch timers in a copy of net/lan.gd, net/session.gd and net/host.gd; ms summed over both PCs)
+  [time] the two PCs' first builds 7378 ms
+  [time] lan run 168231 ms (frames 1320)
+  [time] inside NetLan.tick, ms: {"adopt":4,"drop":12,"gate":3,"h_advance":159533,"h_hs":0,"h_recv0":760,"h_send":170,"lanframe":6,"netframe":160483,"notice":4,"report":53,"s_before":6,"s_perturb":8,"s_step":159230,"tick_total":160765}
+  [time] the two PCs' first builds 1254 ms
+  [time] p120 run 172333 ms (frames 1320)
+  [time] inside NetLan.tick, ms: {"adopt":4,"drop":13,"gate":3,"h_advance":169484,"h_hs":0,"h_recv0":791,"h_send":199,"h_sync":203,"lanframe":6,"netframe":170699,"notice":4,"report":58,"s_before":11,"s_chk":198,"s_perturb":13,"s_save":1199,"s_step":167113,"tick_total":170997}

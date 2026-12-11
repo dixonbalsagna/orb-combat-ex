@@ -1,0 +1,66 @@
+extends SceneTree
+## Probe (scratch only): what a network tick costs in a Pile-On with Orb's trial switches, against the LAN 1v1 on the same planet.
+## For each setup: build, play 600 ticks with the bots, then time over 300 more ticks: SimCore.step, NetSnapshot.take, NetSnapshot.restore,
+## NetDesync.digest, SimHash.stateHash; and NetSnapshot.measure's size. Medians and 95th percentiles in ms.
+##   godot --headless --path <tree> --script res://zz_po_cost.gd
+
+func _pct(a: Array, p: float) -> float:
+	var b: Array = a.duplicate()
+	b.sort()
+	return float(b[mini(b.size() - 1, int(floor(p * float(b.size()))))]) / 1000.0
+
+
+func _one(name: String, setup: Dictionary) -> void:
+	var S := SimCore.createSim()
+	var t0: int = Time.get_ticks_msec()
+	SimCore.newMatch(S, 2, NetLan.AI, setup)
+	var build: int = Time.get_ticks_msec() - t0
+	var bots: Array = [NetBot.new(2, 0), NetBot.new(2, 1)]
+	for t in range(600):
+		SimCore.step(S, [NetSession.intentOf(bots[0].next(), bots[0].word), NetSession.intentOf(bots[1].next(), bots[1].word)])
+		S.out.feed.clear()
+		S.out.fx.clear()
+	var tm: Dictionary = {"step": [], "take": [], "restore": [], "digest": [], "hash": []}
+	for t in range(300):
+		var u: int = Time.get_ticks_usec()
+		var snap := NetSnapshot.take(S)
+		tm.take.append(Time.get_ticks_usec() - u)
+		u = Time.get_ticks_usec()
+		SimCore.step(S, [NetSession.intentOf(bots[0].next(), bots[0].word), NetSession.intentOf(bots[1].next(), bots[1].word)])
+		tm.step.append(Time.get_ticks_usec() - u)
+		S.out.feed.clear()
+		S.out.fx.clear()
+		if t % 10 == 0:
+			u = Time.get_ticks_usec()
+			NetSnapshot.restore(S, snap)
+			tm.restore.append(Time.get_ticks_usec() - u)
+			SimCore.step(S, [NetSession.intentOf(bots[0].next(), bots[0].word), NetSession.intentOf(bots[1].next(), bots[1].word)])   # the tick again (other inputs: the timing only)
+			S.out.feed.clear()
+			S.out.fx.clear()
+		if t % 30 == 0:
+			u = Time.get_ticks_usec()
+			NetDesync.digest(S)
+			tm.digest.append(Time.get_ticks_usec() - u)
+			u = Time.get_ticks_usec()
+			SimHash.stateHash(S)
+			tm.hash.append(Time.get_ticks_usec() - u)
+	var line: String = "%-24s build %5d ms, bodies %2d, horde %s:" % [name, build, S.fighters.size(), S.hordeOn]
+	for k in ["step", "take", "restore", "digest", "hash"]:
+		line += "  %s %.2f / %.2f" % [k, _pct(tm[k], 0.5), _pct(tm[k], 0.95)]
+	print(line)
+	var m: Dictionary = NetSnapshot.measure(S)
+	print("    snapshot measure: %s" % JSON.stringify(m).left(300))
+	SimCore.dispose(S)
+
+
+func _init() -> void:
+	print("median / 95th percentile, ms")
+	_one("LAN 1v1 (main)", NetLan.SETUP)
+	NetTrial.apply(true, true)
+	NetBot.trial = true
+	_one("LAN 1v1, trials on", NetTrial.pileOnSetup().merged({"horde": false}, true))
+	_one("Pile-On, trials on", NetTrial.pileOnSetup())
+	NetTrial.apply(false, true)
+	NetBot.trial = false
+	_one("Pile-On, trials off", NetLan.SETUP.merged({"horde": true}, true))
+	quit(0)

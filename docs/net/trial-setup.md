@@ -1,6 +1,6 @@
 # The net checks' trial setup (Netcode, 2026-11-29)
 
-`rollback_check --setup=trial`, `desync_check --setup=trial` and `enet_check --setup=trial` play matches with every trial switch on, as Orb's trial build has them (`tools/trial-switches.json`). Before this, the net checks played main's matches only, so they never ran the trial's systems.
+`rollback_check --setup=trial`, `desync_check --setup=trial` and `enet_check --setup=trial` play matches with every trial switch on, as Orb's trial build has them (`tools/trial-switches.json`). Before this, the net checks played main's matches only, so they never ran the trial's systems. `lan_check`'s Pile-On rows and `rollback_check --setup=pileon` play a Pile-On for two with them (below).
 
 ## What is on, and how
 
@@ -12,10 +12,37 @@
   - `DirSwing.setLmForce(1)` (landmark_swing);
   - `SimShots.ballisticOverride = 1` (ballistic_shots).
 - **Not in a match:** look_profiles, split_line_choice and dev_keys (an aura look, a Settings row and the developer keys); planet_map and planet_map_over (UI's globe and the match-over card's Where you flew, 2026-12-11: fed from the sim read only, read by `ui/` alone).
-- **Pile-On only:** kept_target (2026-12-09). The sim reads the kept target only in a Pile-On match, and these matches are one-on-one: the setup names no `horde`, and the horde switch is off on main. So it changes nothing in them; the trial's straight run is the same tick for tick with it on. If these matches ever play Pile-On, the check fails until the kept target is turned on and tried there.
+- **Pile-On only:** kept_target (2026-12-09). The sim reads the kept target only in a Pile-On match, and these matches are one-on-one: the setup names no `horde`, and the horde switch is off on main. So it changes nothing in them; the trial's straight run is the same tick for tick with it on. If these matches ever play Pile-On, the check fails until the kept target is turned on and tried there. The Pile-On trial (below) turns it on.
 - **A new sim switch fails the check** until `trial.gd` handles it, so a trial switch can't skip the net checks unnoticed.
 - **The input data** (`data/input/timing.json`) loads on first use. The right stick and the rest of main's input switches are on in these matches, as in the game.
 - **No intro**, so the ticks go to the fight. The world is main's default (the field world, planet 7).
+
+## Pile-On for two (2026-12-11)
+
+Orb plays Pile-On over the network with every trial switch on. Two checks play that match:
+- `lan_check`'s Pile-On rows (Network checks 4), over the in-memory link with NetLan as the game runs it;
+- `rollback_check --setup=pileon`, against a straight run tick for tick.
+
+**What is on, and how**
+- **The match.** `NetTrial.pileOnSetup()`: the LAN folder's setup (`NetLan.SETUP`), the trial's setup keys and `"horde": true`. In Orb's build, `main.gd`'s `lan_match` names the horde from the menu's mode, and the per-match switches are on in the data rather than in the setup. The sim reads a setup key first and the data's switch when the key is missing, so the match is the same.
+- **The switches.** `NetTrial.apply(true, true)` turns every row on, the kept target too, and `apply(false, true)` puts them back. The kept target has no tool force: it is set in the data's dictionary in this process, as Encounter's `horde_check` and Controls' `target_tap_test` do.
+- **The players.** Both seats are people (`NetLan.AI`), played by the network checks' bots with their trial presses (`NetBot.trial`).
+- **What it needs to see.** A Pile-On has no exchange, so it has no grab (`DirGrapple.press` refuses it) and no beam stream. The Pile-On trial needs kept-target changes (the `horde_target` cue, counted by its reason) and ballistic shots instead (`NEEDS_PILE_ON`).
+
+**lan_check's rows**
+- **The match.** The host offers the Pile-On at seed 2 and the joiner adopts it. They play 1,320 frames with no scripted hit-stops.
+- **What passes, on lan and p120:**
+  - both PCs play the Pile-On, at least 1,200 ticks;
+  - the digests match at every checkpoint, and so does the full `SimHash` at every checkpoint both PCs hold;
+  - on lan, kept-target changes and ballistic shots happened.
+- **The negative control.** The kept target is turned off on the second PC alone: its ticks run with the switch off, like a PC whose build differs. Then the ballistic shots are turned off the same way. Each time, the PCs must be found out of step within 360 frames (they go out of step at the first or second checkpoint).
+
+**rollback_check --setup=pileon** plays seed 2 for 1,200 ticks on lan and p120, and compares every confirmed tick with the straight run.
+
+**Not covered yet**
+- `enet_check` has no Pile-On setup (it runs in CI only).
+- `desync_check` has no Pile-On injection. The digest already reads `S.horde.mark` and every fighter's director integers, where the kept target lives.
+- There are no rematch rows: a Pile-On ends only when the horde is over.
 
 ## Two processes over ENet (CI only)
 

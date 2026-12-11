@@ -1,0 +1,13 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+median / 95th percentile, ms
+LAN 1v1 (main)           build  5073 ms, bodies  2, horde false:  step 0.72 / 2.27  take 0.33 / 0.49  restore 0.35 / 0.49  digest 2.29 / 2.99  hash 31.41 / 36.14
+    snapshot measure: {"arrays":37,"bytes":504379,"dicts":3,"objects":33,"packed":3407,"packedBytes":488164,"scalars":2181}
+LAN 1v1, trials on       build   498 ms, bodies  2, horde false:  step 1.01 / 2.11  take 0.35 / 0.50  restore 0.37 / 0.54  digest 2.43 / 3.36  hash 28.88 / 31.95
+    snapshot measure: {"arrays":37,"bytes":491734,"dicts":3,"objects":41,"packed":3407,"packedBytes":474632,"scalars":2309}
+Pile-On, trials on       build   503 ms, bodies  5, horde true:  step 1.36 / 2.06  take 0.63 / 0.91  restore 0.65 / 0.92  digest 2.67 / 2.87  hash 33.76 / 36.71
+    snapshot measure: {"arrays":64,"bytes":513938,"dicts":3,"objects":73,"packed":3416,"packedBytes":474868,"scalars":5223}
+Pile-On, trials off      build   506 ms, bodies  5, horde true:  step 1.16 / 1.81  take 0.60 / 0.84  restore 0.64 / 0.89  digest 2.85 / 3.94  hash 35.05 / 38.43
+    snapshot measure: {"arrays":64,"bytes":513636,"dicts":3,"objects":62,"packed":3416,"packedBytes":475516,"scalars":5079}
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

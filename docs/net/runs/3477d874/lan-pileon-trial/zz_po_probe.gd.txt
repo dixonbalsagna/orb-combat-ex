@@ -1,0 +1,87 @@
+extends SceneTree
+## Probe (scratch only): a Pile-On for two with every trial switch on (NetTrial.apply + the kept target poked on), NetLan.SETUP + the trial's
+## setup keys + "horde": true, the network checks' bots on both seats (NetBot.trial on). What happens: trial events, horde_target cues by reason,
+## waves, felled, step time. Two straight runs must give the same digests.
+##   godot --headless --path <tree> --script res://zz_po_probe.gd -- [--ticks=1500] [--seed=2] [--plain]
+
+func _setup() -> Dictionary:
+	var su: Dictionary = NetLan.SETUP.duplicate(true)
+	su.merge(NetTrial.SETUP, true)
+	su["horde"] = true
+	return su
+
+
+func _run(seed: int, ticks: int, tally: Dictionary, plain: bool) -> Array:
+	var S := SimCore.createSim()
+	var t0: int = Time.get_ticks_msec()
+	SimCore.newMatch(S, seed, NetLan.AI, _setup())
+	tally["buildMs"] = Time.get_ticks_msec() - t0
+	tally["hordeOn"] = S.hordeOn
+	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
+	var digests: Array = []
+	var why: Dictionary = {}
+	var c: Dictionary = {}
+	var maxWave: int = 0
+	for t in range(ticks):
+		var ins: Array = []
+		for k in range(2):
+			if plain:
+				var i := SimIntent.new()
+				i.mx = 1.0 if k == 0 else -1.0
+				i.light = t % 23 == 11 + k
+				i.lightHeld = i.light
+				ins.append(i)
+			else:
+				ins.append(NetSession.intentOf(bots[k].next(), bots[k].word))
+		var u0: int = Time.get_ticks_usec()
+		SimCore.step(S, ins)
+		tally["us"] = int(tally.get("us", 0)) + Time.get_ticks_usec() - u0
+		NetTrial.tally(S, c)
+		for e in S.out.fx:
+			if str(e.type) == "cue" and str(e.kind) == "horde_target":
+				why[str(e.text)] = int(why.get(str(e.text), 0)) + 1
+		S.out.feed.clear()
+		S.out.fx.clear()
+		if S.hordeOn:
+			maxWave = maxi(maxWave, S.horde.wave)
+		if t % 60 == 59:
+			digests.append(NetDesync.digest(S))
+		if SimCore.ended(S):
+			break
+	tally["trial"] = NetTrial.summary(c)
+	tally["targets"] = why
+	if S.hordeOn:
+		tally["wave"] = maxWave
+		tally["felled"] = S.horde.felled
+		tally["over"] = S.horde.over
+		tally["downs"] = [S.fighters[0].hd.downs, S.fighters[1].hd.downs]
+	tally["ticks"] = S.tick
+	SimCore.dispose(S)
+	return digests
+
+
+func _init() -> void:
+	var ticks: int = 1500
+	var seed: int = 2
+	var plain: bool = false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ticks="):
+			ticks = int(a.substr(8))
+		elif a.begins_with("--seed="):
+			seed = int(a.substr(7))
+		elif a == "--plain":
+			plain = true
+	var why: String = NetTrial.apply(true)
+	print("apply: '%s'" % why)
+	DirInterrupt.data().target.enabled = true
+	NetBot.trial = true
+	print("kept target on %s, horde switch (data) %s, right stick %s" % [DirHorde.targetOn(), SimHorde.enabled(), SimInputData.right_stick_on()])
+	print(NetTrial.line())
+	var t1: Dictionary = {}
+	var d1: Array = _run(seed, ticks, t1, plain)
+	var t2: Dictionary = {}
+	var d2: Array = _run(seed, ticks, t2, plain)
+	print("run 1: %s" % str(t1))
+	print("same digests twice: %s (%d)" % [str(d1 == d2), d1.size()])
+	print("step %.2f ms a tick" % (float(t1.us) / 1000.0 / maxf(1.0, float(t1.ticks))))
+	quit(0)

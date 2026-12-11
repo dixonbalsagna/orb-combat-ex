@@ -1,0 +1,27 @@
+lan-pileon-trial: the runs (Netcode, 2026-12-11). Scratch archives, each through tools/godot-run.sh --fresh, below normal, at most 3 Godot runs of mine at once
+(other sessions' gates were running too, so wall times are a loaded PC's). Every run exited 0 with 0 SCRIPT ERROR lines unless said.
+
+Trees:
+  A  main 0ca12f322 + the first cut (before trial-ui-rows existed; the same Pile-On code, the control at 1,320 frames)
+  A0 A with Simulation's horde-body fix (6e4c8a93f) taken back out of sim/core/horde.gd (git apply -R of that commit's horde.gd diff)
+  B  main db533e3c0 + trial-ui-rows + lan-pileon-trial (the control at 1,320 frames; every other line as final)
+  C  main 3477d8748 + lan-pileon-trial (final, sha1 327f7628787c)
+
+Records:
+  probe-s2.txt, probe-s3.txt, probe-plain.txt   A   zz_po_probe.gd: a straight Pile-On, trials on, bots seed 2 and 3, and the light-pressers; same digests twice
+  lan_check.txt                                 B   lan_check --ticks=1200 (CI's line): 0 failed; 1,053 s wall
+  lan_check-negative.txt                        C   lan_check --ticks=1200 --negative-control (CI's line): 0 failed; 393 s wall
+  rollback_check-pileon.txt                     B   --setup=pileon --seeds=2 --ticks=1200 --hash-every=30 --profiles=lan,p120: PASS
+  rollback_check-pileon-negative.txt            B   the same at --ticks=600 --profiles=p120,far --negative-control: PASS, 4 of 4
+  rollback_check-trial900.txt                   C   CI net 2's trial row: PASS, 120 comparisons; 3 streams, 2 grabs, 3 ballistic (as on 332fa3d25)
+  desync_check-trial-lan.txt                    C   CI net 7's trial row: PASS, seed 26, 11 checkpoints (as on 332fa3d25)
+  pileon-rows-without-the-horde-fix.trimmed.txt A0  the Pile-On rows alone: their checks pass, 29,212 SCRIPT ERROR lines (gate.mjs fails it)
+  rows-timing.txt                               B   the Pile-On rows alone, timed; then with timers inside NetLan.tick: SimCore.step is about 95%
+  cost-probe.txt                                B   zz_po_cost.gd: step, snapshot take and restore, digest, SimHash, one state (Pile-On costs little)
+  two-states-probe.txt                          B   zz_po_alt.gd: step with two states stepped in turn, trials on and off
+  each-switch-probe.txt                         B   zz_po_each.gd: the same, one trial switch at a time: landmark_swing alone is slow
+
+Also run, same results as recorded here: on A, lan_check (0 failed), its control at 1,320 frames (0 failed), rollback_check --setup=pileon (PASS) and its
+control (4 of 4), rollback_check --setup=trial 900 and desync_check --setup=trial lan (the same events and seed 26 as on 332fa3d25). On B, the control at
+1,320 frames was stopped (by its PID) when the control was cut to 360 frames; C's run replaces it.
+Not run: enet_check (CI only, never on Orb's PC), discovery_check, addr_check.

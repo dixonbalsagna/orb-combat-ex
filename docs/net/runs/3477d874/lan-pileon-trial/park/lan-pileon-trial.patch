@@ -1,0 +1,446 @@
+diff --git a/docs/net/lan-v1.md b/docs/net/lan-v1.md
+index 594516a..0f52916 100644
+--- a/docs/net/lan-v1.md
++++ b/docs/net/lan-v1.md
+@@ -55,6 +55,7 @@ None of it changes what the sim does or the packets: only when a PC waits, what
+ | Every status as a state for UI's cards and edge line (UI's `net_state`, `docs/ui/lan-cards.md` section 8): host_waiting, host_ready, join_calling, join_warning (the joining PC holds its hello until its player has read the warning, `accept_warning()`), join_ready, starting, silent (nothing for 3 s), back, gone, paused_by_friend, out_of_step (with whether the report saved), failed (version, files, world, slow, port, no_answer). The LAN log has each one's name, never a code or the match. The kit's title stays as it is | `NetLan.netState`, `onNetState` |
+ | UI's cards on the link (section 8a of `docs/ui/lan-cards.md`). `NetLanLink` is the one object the HUD is given; the game makes it only in a build that packs the network and switches it on (`features.json` `lan_play`), never on the web, and names no net class itself, so a public build's row says Coming. Host builds the match from the menu's choices; Join lists, calls, builds the host's match from its offer (`join_building`, the planet loading over frames), then the warning. The game's ticks go through the link from the frame its match is built, so none runs before the friend's. A rematch is built the same way. After `cancel()` or `leave()` the stream says off, never starting. This PC's home-network address is found here, never from a virtual, VPN or ZeroTier adapter, and kept in memory only. The LAN log goes in the saved folder, which the one-press report zip carries, so a failure before a match is in the zip. No match starts on a PC whose Reduce flashing isn't locked on (Legal RL-362; UI holds it on from Play over a network, and `mayPlayFn` is the link's backstop: the handshake sends no hello and agrees to nothing). `lan_cards_check` drives UI's real HUD from two links' states | `NetLanLink`, `NetLan.pump`, `buildingFn`, `mayPlayFn` |
+ | Held at the cards (Orb's LAN test of fdc0ed4d, 2026-12-10). UI's start menu and pause menu hold the sim, so a host on its waiting card ran no tick, and its link opened only on a tick: nothing listened on the port, and every join failed no_answer. A host now opens its link from the menus' frame as soon as its match is built, without running a tick; a port that won't open is "port" on its card. Before its match's first tick, a held PC keeps the link and the hello going and says nothing about a pause, and a pause heard then doesn't count, so two PCs held at their cards both start, and so do two held at their match-over cards for Play again. `lan_cards_check`'s held rows hold each stand-in game as main.gd does; their controls put back each half of the old behaviour | `NetLan._listen`, `NetLan.idle`, `NetLan.begun` |
++| Pile-On for two with Orb's trial switches (2026-12-11), as Orb's build plays it over the network. The host offers the LAN setup with the trial's keys and the horde on, and the joiner adopts it. Two people's seats are played by the checks' bots, with every trial switch on, the kept target too. On lan and p120, both PCs play at least 1,200 ticks and agree at every checkpoint. Kept-target changes and ballistic shots happen. With the kept target, or the ballistic shots, off on one PC alone, the PCs are found out of step. `rollback_check --setup=pileon` plays the same match against a straight run | `lan_check`'s Pile-On rows, `NetTrial.pileOnSetup`, `NetTrial.apply(on, true)` |
+ | The two PCs stop agreeing: each saves a report by itself, marked "desync" with the tick, and the title says "A report was saved." only if it was (the folder README's network paragraph says a report is saved by itself, Legal RL-342) | `NetLan._onOutOfStep` |
+ | Two PCs that built different worlds (a cache that differs by what was played before) refuse each other at the start: the title says "Couldn't start: the two PCs built different worlds. Close both games and try again.", and the LAN log says which part (the ground, the towns or the match) with both PCs' worlds | `NetWorld`, `NetHandshake.DIFFERENT_WORLDS` |
+ | Every game packet is checked before anything in it is used: its fields of the right kinds, at most 128 inputs from a tick no more than 240 past this PC's frame, takeovers of a real slot at a tick not already final, at most 16 checkpoints. One that fails is dropped whole and counted | `NetHost.valid`, `rejected` |
+diff --git a/docs/net/trial-setup.md b/docs/net/trial-setup.md
+index a8353b2..49b07a4 100644
+--- a/docs/net/trial-setup.md
++++ b/docs/net/trial-setup.md
+@@ -1,6 +1,6 @@
+ # The net checks' trial setup (Netcode, 2026-11-29)
+ 
+-`rollback_check --setup=trial`, `desync_check --setup=trial` and `enet_check --setup=trial` play matches with every trial switch on, as Orb's trial build has them (`tools/trial-switches.json`). Before this, the net checks played main's matches only, so they never ran the trial's systems.
++`rollback_check --setup=trial`, `desync_check --setup=trial` and `enet_check --setup=trial` play matches with every trial switch on, as Orb's trial build has them (`tools/trial-switches.json`). Before this, the net checks played main's matches only, so they never ran the trial's systems. `lan_check`'s Pile-On rows and `rollback_check --setup=pileon` play a Pile-On for two with them (below).
+ 
+ ## What is on, and how
+ 
+@@ -12,11 +12,38 @@
+   - `DirSwing.setLmForce(1)` (landmark_swing);
+   - `SimShots.ballisticOverride = 1` (ballistic_shots).
+ - **Not in a match:** look_profiles, split_line_choice and dev_keys (an aura look, a Settings row and the developer keys); planet_map and planet_map_over (UI's globe and the match-over card's Where you flew, 2026-12-11: fed from the sim read only, read by `ui/` alone).
+-- **Pile-On only:** kept_target (2026-12-09). The sim reads the kept target only in a Pile-On match, and these matches are one-on-one: the setup names no `horde`, and the horde switch is off on main. So it changes nothing in them; the trial's straight run is the same tick for tick with it on. If these matches ever play Pile-On, the check fails until the kept target is turned on and tried there.
++- **Pile-On only:** kept_target (2026-12-09). The sim reads the kept target only in a Pile-On match, and these matches are one-on-one: the setup names no `horde`, and the horde switch is off on main. So it changes nothing in them; the trial's straight run is the same tick for tick with it on. If these matches ever play Pile-On, the check fails until the kept target is turned on and tried there. The Pile-On trial (below) turns it on.
+ - **A new sim switch fails the check** until `trial.gd` handles it, so a trial switch can't skip the net checks unnoticed.
+ - **The input data** (`data/input/timing.json`) loads on first use. The right stick and the rest of main's input switches are on in these matches, as in the game.
+ - **No intro**, so the ticks go to the fight. The world is main's default (the field world, planet 7).
+ 
++## Pile-On for two (2026-12-11)
++
++Orb plays Pile-On over the network with every trial switch on. Two checks play that match:
++- `lan_check`'s Pile-On rows (Network checks 4), over the in-memory link with NetLan as the game runs it;
++- `rollback_check --setup=pileon`, against a straight run tick for tick.
++
++**What is on, and how**
++- **The match.** `NetTrial.pileOnSetup()`: the LAN folder's setup (`NetLan.SETUP`), the trial's setup keys and `"horde": true`. In Orb's build, `main.gd`'s `lan_match` names the horde from the menu's mode, and the per-match switches are on in the data rather than in the setup. The sim reads a setup key first and the data's switch when the key is missing, so the match is the same.
++- **The switches.** `NetTrial.apply(true, true)` turns every row on, the kept target too, and `apply(false, true)` puts them back. The kept target has no tool force: it is set in the data's dictionary in this process, as Encounter's `horde_check` and Controls' `target_tap_test` do.
++- **The players.** Both seats are people (`NetLan.AI`), played by the network checks' bots with their trial presses (`NetBot.trial`).
++- **What it needs to see.** A Pile-On has no exchange, so it has no grab (`DirGrapple.press` refuses it) and no beam stream. The Pile-On trial needs kept-target changes (the `horde_target` cue, counted by its reason) and ballistic shots instead (`NEEDS_PILE_ON`).
++
++**lan_check's rows**
++- **The match.** The host offers the Pile-On at seed 2 and the joiner adopts it. They play 1,320 frames with no scripted hit-stops.
++- **What passes, on lan and p120:**
++  - both PCs play the Pile-On, at least 1,200 ticks;
++  - the digests match at every checkpoint, and so does the full `SimHash` at every checkpoint both PCs hold;
++  - on lan, kept-target changes and ballistic shots happened.
++- **The negative control.** The kept target is turned off on the second PC alone: its ticks run with the switch off, like a PC whose build differs. Then the ballistic shots are turned off the same way. Each time, the PCs must be found out of step within 360 frames (they go out of step at the first or second checkpoint).
++
++**rollback_check --setup=pileon** plays seed 2 for 1,200 ticks on lan and p120, and compares every confirmed tick with the straight run.
++
++**Not covered yet**
++- `enet_check` has no Pile-On setup (it runs in CI only).
++- `desync_check` has no Pile-On injection. The digest already reads `S.horde.mark` and every fighter's director integers, where the kept target lives.
++- There are no rematch rows: a Pile-On ends only when the horde is over.
++
+ ## Two processes over ENet (CI only)
+ 
+ `enet_check --setup=trial` plays the trial in two Godot processes over a real ENet link (`enet_peer`, a host and a joiner on 127.0.0.1), each with the trial's switches applied, and compares both with the straight run in the check's own process: every confirmed tick's digest and output, and `SimHash` every 60 ticks. Its negative control flips one RNG bit in the joiner and must be caught. It counts the trial's events in the straight runs and fails if a kind never happened. Seed 2 has a stream, grabs and ballistic shots by tick 600 at every input delay from 2 to 8, so the CI rows play seed 2 for 900 ticks on lan and p200. Like every `enet_check` row, it runs in CI only: never on Orb's PC (it opens a port).
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+index 2775ea2..9032f43 100644
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -76,10 +76,20 @@ extends SceneTree
+ ## the match shows friend_left on the other, which can't start a rematch alone; a PC that leaves mid-match hands its side to the
+ ## computer at once. --negative-control: with hellos of another round not told apart (NetHandshake.roundBlind), the rematch whose
+ ## "again" was lost fails.
++## Pile-On for two with Orb's trial switches (NetTrial.pileOnSetup, apply(true, true)), as Orb's build plays it over the network: the host
++## offers the LAN folder's setup with the trial's keys and "horde": true and the joiner adopts it; both seats are people, played by the
++## network checks' bots (NetBot, its trial presses on), with every trial switch on, the kept target too. On lan and p120: both PCs play the
++## Pile-On, at least 1,200 ticks, the digests match at every checkpoint and so does the full SimHash at every checkpoint both PCs hold; on
++## lan, kept-target changes and ballistic shots happened. --negative-control: with the kept target off on the second PC alone (its ticks run
++## with the data's switch off, as a PC whose build differs), and then the ballistic shots the same way, the row must find the PCs out of step
++## (in PILE_ON_CONTROL_FRAMES).
+ ## Verdict line: LAN: N check(s) failed
+ 
+ var fails: int = 0
+ var ticks: int = 1200
++const PILE_ON_SEED: int = 2       # the Pile-On rows' match and bots: in a straight 1,500 ticks, kept-target changes for every reason (a press, a point, a fall, the leash, an escape) and 79 ballistic shots
++const PILE_ON_FRAMES: int = 1320  # 1,200 ticks of play and the hello's frames before them
++const PILE_ON_CONTROL_FRAMES: int = 360   # the control's: its breaks put the PCs out of step by the first or second checkpoint (60 or 120)
+ 
+ 
+ ## The second PC's transport playing a broken or hostile peer (CD-10): a huge delay in its hello, one packet handing a slot that doesn't exist to
+@@ -165,6 +175,9 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
+ 	var warnSeen: Array = []   # at warnUntil: [the first PC's session started, the second's, the first PC's state, the second's]
+ 	var goneAt: int = int(opts.get("goneAt", -1))   # the second PC is gone from this frame: no tick, nothing sent
+ 	var hostile: Hostile = null
++	var bots: Array = []   # with opts.bots (a seed): the network checks' bots (NetBot) play instead of the light-pressers, one a PC, as in the rollback checks
++	var tallyC = opts.get("tally", null)   # a Dictionary: the first PC's trial events, each new tick's (NetTrial.tally)
++	var differ: Dictionary = opts.get("differ", {})   # {pc, off, on}: that PC's ticks run with a switch off (off() before, on() after), as a PC whose build differs
+ 	var prof: Dictionary = NetLoopback.PROFILES[pname]
+ 	var ab := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 21)
+ 	var ba := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 23)
+@@ -264,6 +277,9 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
+ 		p.slot = k
+ 		p.mute = tradeAt >= 0 and k == 1
+ 		players.append(p)
++	if opts.has("bots"):
++		for k in range(2):
++			bots.append(NetBot.new(int(opts.bots), k))
+ 	var fx: Array = [0, 0]
+ 	var ownAt: Array = [{}, {}]     # tick -> the events of this PC's own fight that tick, as its game drained them
+ 	var otherAt: Array = [{}, {}]   # tick -> the events in the other fight's record after the frame that ran it
+@@ -334,11 +350,15 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
+ 				continue
+ 			if k == 0 and pauseAt >= 0 and frame >= pauseAt + 60 and frame < pauseAt + pauseFor:
+ 				pause.titles[lans[0]._state] = int(pause.titles.get(lans[0]._state, 0)) + 1
++			if not differ.is_empty() and int(differ.pc) == k:
++				differ.off.call()
+ 			for rr in range(reps):
+-				if lans[k].tick(players[k].intent()):
++				if lans[k].tick(players[k].intent() if bots.is_empty() else NetSession.intentOf(bots[k].next(), bots[k].word)):
+ 					if players[k].waiting:
+ 						players[k].waiting = false
+ 						players[k].sent += 1
++			if not differ.is_empty() and int(differ.pc) == k:
++				differ.on.call()
+ 			if k == 0 and lans[0].net != null:
+ 				waitRun[0] = waitRun[0] + 1 if lans[0].net.waits > w0 else 0
+ 				waitRun[1] = maxi(waitRun[1], waitRun[0])
+@@ -361,6 +381,8 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
+ 			if twoFights and sess != null and sess.frame > before and before >= 0:
+ 				ownAt[k][sess.frame - 1] = S.out.fx.size()
+ 				otherAt[k][sess.frame - 1] = S.stage.fights[1 - S.stage.cur].out.fx.size()
++			if tallyC is Dictionary and k == 0 and sess != null and sess.frame > before and before >= 0:
++				NetTrial.tally(S, tallyC)
+ 			S.out.feed.clear()
+ 			S.out.fx.clear()
+ 	DirOutside.setForce(-1)
+@@ -994,6 +1016,7 @@ func _init() -> void:
+ 		print("control, the Reduce flashing gate ignored, the joiner's off to frame 200: at frame 199 sessions %s and %s" % [rfb.rf[0] if rfb.rf.size() > 1 else "?", rfb.rf[1] if rfb.rf.size() > 1 else "?"])
+ 		ok(rfb.rf.size() > 1 and bool(rfb.rf[1]), "with the gate ignored, a PC with Reduce flashing off must start its match")
+ 		_close(rfb)
++		_pileOnControl()
+ 		print("LAN: %d check(s) failed" % fails)
+ 		quit(0 if fails == 0 else 1)
+ 		return
+@@ -1223,6 +1246,7 @@ func _init() -> void:
+ 	_rfRows()
+ 	_discoveryRows()
+ 	_rematchRows()
++	_pileOnRows()
+ 	print("LAN: %d check(s) failed" % fails)
+ 	quit(0 if fails == 0 else 1)
+ 
+@@ -1412,3 +1436,95 @@ func _savedPlay(r: Dictionary, dir: String, mutate: Callable = Callable()) -> Di
+ 		if fn != "":
+ 			DirAccess.remove_absolute(dir.path_join(fn))
+ 	return out
++
++
++## A Pile-On for two with Orb's trial switches on (the caller turns them on): the host offers NetTrial.pileOnSetup() at PILE_ON_SEED, the
++## joiner adopts it, the bots play both seats, `frames` frames. No scripted hit-stops (pure): the match as it plays. A report it saves goes
++## in the run's own data folder.
++func _pileOnRun(pname: String, more: Dictionary = {}, frames: int = PILE_ON_FRAMES) -> Dictionary:
++	var keepT: int = ticks
++	ticks = frames
++	var o: Dictionary = {"offer": {"seed": PILE_ON_SEED, "setup": NetTrial.pileOnSetup()}, "bots": PILE_ON_SEED, "pure": true, "tally": {},
++		"saveDir": OS.get_user_data_dir().path_join("lan_check_pileon")}
++	o.merge(more, true)
++	var r := _run(pname, true, true, 0, false, true, true, -1, true, [], true, false, -1, 0, o)
++	ticks = keepT
++	r["tally"] = o.tally
++	return r
++
++
++## The full SimHash at the checkpoints both PCs hold: [the same, not].
++static func _fullHashes(sa: NetSession, sb: NetSession) -> Array:
++	var same: int = 0
++	var diff: int = 0
++	if sa == null or sb == null:
++		return [0, 0]
++	sa.hashesDone()
++	sb.hashesDone()
++	var hb: Dictionary = {}
++	for c in sb.hashFinal:
++		hb[int(c[0])] = String(c[1])
++	for c in sa.hashFinal:
++		if hb.has(int(c[0])):
++			if hb[int(c[0])] == String(c[1]):
++				same += 1
++			else:
++				diff += 1
++	return [same, diff]
++
++
++## Pile-On for two with Orb's trial switches, on lan and p120 (the header says what passes).
++func _pileOnRows() -> void:
++	var why: String = NetTrial.apply(true, true)
++	ok(why == "", "Pile-On trial: every trial switch turns on (%s)" % why)
++	NetBot.trial = true
++	print("  Pile-On " + NetTrial.line(true))
++	for pname in ["lan", "p120"]:
++		var r := _pileOnRun(pname)
++		var a: NetLan = r.lans[0]
++		var b: NetLan = r.lans[1]
++		var sa: NetSession = a.net.session
++		var sb: NetSession = b.net.session
++		var Sa: SimState = a.gameHost.S
++		var Sb: SimState = b.gameHost.S
++		var hz: Array = _fullHashes(sa, sb)
++		var fa: int = sa.frame if sa != null else -1
++		var fb: int = sb.frame if sb != null else -1
++		ok(sa != null and sb != null and b.net.hs.adopted and b.net.hs.matchKey == a.net.hs.matchKey and Sa.hordeOn and Sb.hordeOn and Sa.fighters[0].ai == null and Sa.fighters[1].ai == null and Sb.fighters[1].ai == null,
++			"%s, Pile-On trial: the joiner built the host's Pile-On (its match key), both seats people (horde %s and %s)" % [pname, Sa.hordeOn, Sb.hordeOn])
++		ok(mini(fa, fb) >= 1200, "%s, Pile-On trial: both PCs played at least 1,200 ticks (%d and %d)" % [pname, fa, fb])
++		ok(sa != null and sb != null and sa.desync.is_empty() and sb.desync.is_empty() and sa.checksMatched >= 15 and hz[0] >= 15 and hz[1] == 0,
++			"%s, Pile-On trial: the PCs agree (digests matched at %d checkpoints; the full SimHash the same at %d, not at %d)" % [pname, sa.checksMatched if sa != null else -1, hz[0], hz[1]])
++		if pname == "lan":   # p120's predictions hold some presses back past a frozen tick, so its events are read, not required
++			var miss: Array = NetTrial.missing(r.tally, true)
++			ok(miss.is_empty(), "lan, Pile-On trial: kept-target changes and ballistic shots happened (none of %s)" % ", ".join(miss))
++		print("  %-5s Pile-On trial: ticks %d and %d, wave %d, felled %d, digests matched %d, full SimHash %d the same and %d not, rollbacks %d and %d; %s" % [pname, fa, fb,
++			Sa.horde.wave if Sa.hordeOn else -1, Sa.horde.felled if Sa.hordeOn else -1, sa.checksMatched if sa != null else -1, hz[0], hz[1], sa.rollbacks if sa != null else -1, sb.rollbacks if sb != null else -1,
++			NetTrial.summary(r.tally, true).trim_prefix("trial events in the straight runs: ")])
++		_close(r)
++	NetBot.trial = false
++	NetTrial.apply(false, true)
++
++
++## The Pile-On rows' negative control: a trial switch off on the second PC alone must put the PCs out of step, the kept target (read only
++## in a Pile-On), then the ballistic shots (a trial row of every match). No report saved (the out-of-step save has its own rows).
++func _pileOnControl() -> void:
++	NetTrial.apply(true, true)
++	NetBot.trial = true
++	NetLan.desyncSaves = false
++	var rows: Array = [
++		["the kept target", func() -> void: DirInterrupt.data().target.enabled = false, func() -> void: DirInterrupt.data().target.enabled = true],
++		["the ballistic shots", func() -> void: SimShots.ballisticOverride = 0, func() -> void: SimShots.ballisticOverride = 1]]
++	for row in rows:
++		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2]}}, PILE_ON_CONTROL_FRAMES)
++		var sa: NetSession = r.lans[0].net.session
++		var sb: NetSession = r.lans[1].net.session
++		var hz: Array = _fullHashes(sa, sb)
++		var at: Array = [int(sa.desync.get("tick", -1)) if sa != null else -1, int(sb.desync.get("tick", -1)) if sb != null else -1]
++		print("control, Pile-On trial with %s off on the second PC alone: out of step found at ticks %d and %d (-1: not found); full SimHash %d the same, %d not; the first PC's %s" % [row[0], at[0], at[1], hz[0], hz[1],
++			NetTrial.summary(r.tally, true).trim_prefix("trial events in the straight runs: ")])
++		ok(sa != null and sb != null and (at[0] >= 0 or at[1] >= 0 or hz[1] > 0), "with %s off on one PC, the Pile-On trial row must find the PCs out of step" % row[0])
++		_close(r)
++	NetLan.desyncSaves = true
++	NetBot.trial = false
++	NetTrial.apply(false, true)
+diff --git a/net/tools/rollback_check.gd b/net/tools/rollback_check.gd
+index 6aceca6..303bbfa 100644
+--- a/net/tools/rollback_check.gd
++++ b/net/tools/rollback_check.gd
+@@ -16,6 +16,9 @@ extends SceneTree
+ ## --setup=trial plays with every trial switch on, as Orb's trial build has them (net/tools/trial.gd reads tools/trial-switches.json:
+ ## the beam in space and its stream, grab and charges, ballistic shots, flee, the landmark swing). It counts the streams, grabs and
+ ## ballistic shots in the straight runs and fails if a kind never happened.
++## --setup=pileon plays a Pile-On for two as Orb's build plays it over the network (NetTrial.pileOnSetup: the LAN folder's setup, the trial's
++## keys and "horde": true), with every trial switch on, the kept target too; it counts the kept-target changes and ballistic shots in the
++## straight runs and fails if either never happened (a Pile-On has no grab and no beam stream).
+ ## --right-stick turns switches.rightStick on in this process: the bots throw strikes, so the word is on the wire, in every hash, in the straight
+ ## run's replay and in its playback.
+ ## --delay=auto runs each profile at the delay its handshake agrees (NetLoopback.agree: both peers ping over links of
+@@ -100,7 +103,8 @@ var sparse: int = 0         # 0: verify mode; K: the game's saving, one save at
+ var devices: Array = [NetDelay.device(1.0), NetDelay.device(1.0)]
+ var refs: Dictionary = {}   # [seed, delay, takeAt] -> the straight run
+ var aiMode: bool = false    # --ai: the fighter AI drives every slot, to a KO
+-var trialOn: bool = false   # --setup=trial
++var trialOn: bool = false   # --setup=trial or pileon
++var pileOn: bool = false    # --setup=pileon
+ var trialCount: Dictionary = {}   # its events in the straight runs (NetTrial.tally)
+ var aiSim: bool = false     # --ai=sim: P2 is the sim's own AI (inside the tick, re-run by rollbacks); P1 the driver's
+ var aiFlags: Dictionary = {"p1": false, "p2": false}
+@@ -221,9 +225,10 @@ func _init() -> void:
+ 		takeSlot = 0 if aiSim else 1   # with --ai=sim, P2 is the AI already
+ 	if by == "":
+ 		by = "owner" if aiMode else "both"
+-	var setup: Dictionary = SETUPS[setupName]
+-	if setupName == "trial":   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
+-		var why: String = NetTrial.apply(true)
++	pileOn = setupName == "pileon"
++	var setup: Dictionary = NetTrial.pileOnSetup() if pileOn else SETUPS[setupName]
++	if setupName == "trial" or pileOn:   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
++		var why: String = NetTrial.apply(true, pileOn)
+ 		if why != "":
+ 			print("FAIL  " + why)
+ 			quit(1)
+@@ -250,7 +255,7 @@ func _init() -> void:
+ 		return
+ 	print("Orb Combat EX rollback check   Godot %s   setup %s   %d ticks   delay %s   hash every %d   %s" % [Engine.get_version_info().string, setupName, ticks, str(delay) if delay >= 0 else "auto (handshake)", hashEvery, "verify mode" if sparse == 0 else "sparse saving, every %d" % sparse])
+ 	if trialOn:
+-		print(NetTrial.line())
++		print(NetTrial.line(pileOn))
+ 	if aiMode:
+ 		print("fighter AI on every slot (%s), cap %d ticks, tail %d" % ["P1 NetAiDriver, P2 the sim's own AI" if aiSim else "NetAiDriver", ticks, tail])
+ 	if takeAt >= 0:
+@@ -302,15 +307,15 @@ func _init() -> void:
+ 	quit(0 if failures == 0 else 1)
+ 
+ 
+-## --setup=trial: the straight runs' trial events, and a failure if a kind never happened (it tested nothing of it).
++## --setup=trial or pileon: the straight runs' trial events, and a failure if a kind never happened (it tested nothing of it).
+ func _trialVerdict() -> int:
+ 	if not trialOn:
+ 		return 0
+-	print(NetTrial.summary(trialCount))
+-	var miss: Array = NetTrial.missing(trialCount)
++	print(NetTrial.summary(trialCount, pileOn))
++	var miss: Array = NetTrial.missing(trialCount, pileOn)
+ 	if miss.is_empty():
+ 		return 0
+-	print("FAIL  --setup=trial tested no %s: none happened in the straight runs" % ", ".join(miss))
++	print("FAIL  --setup=%s tested no %s: none happened in the straight runs" % ["pileon" if pileOn else "trial", ", ".join(miss)])
+ 	return 1
+ 
+ 
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 771ac27..07eca3e 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -4,8 +4,9 @@ extends RefCounted
+ ## trial switch in tools/trial-switches.json on. A switch with a setup key goes in SETUP, so it is on for that match and in
+ ## its match key; the others have no setup key, so apply() turns them on in this process with their owners' tool forces,
+ ## as a trial build's flipped data would. A sim switch this file doesn't know fails the check: a new trial switch must not
+-## pass the net checks untried. A Pile-On only switch (PILE_ON_ONLY) passes only while these matches are one-on-one.
+-## tally() counts what a check needs to see happen (streams, grabs, ballistic shots).
++## pass the net checks untried. A Pile-On only switch (PILE_ON_ONLY) passes only while these matches are one-on-one; the
++## Pile-On trial (pileOnSetup(), apply(on, true): lan_check's Pile-On rows and rollback_check --setup=pileon) turns it on too.
++## tally() counts what a check needs to see happen (streams, grabs, ballistic shots; in a Pile-On, kept-target changes).
+ 
+ const LIST: String = "res://tools/trial-switches.json"
+ const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "intro": false}   # flee_rules, beam_segments and the well by their setup keys; no intro, so the ticks go to the fight
+@@ -24,11 +25,24 @@ const PILE_ON_ONLY: Array = ["kept_target"]   # sim switches that act only in a
+                          # pieces.hordeTargetFrame) and the Settings rows (ui/data/features.json target_tap_live). If these matches play Pile-On, apply() fails it: it must
+                          # then be turned on and tried
+ const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
++const NEEDS_PILE_ON: Array = ["targets", "ballistic"]   # ... in a Pile-On: kept-target changes and ballistic shots. A Pile-On has no exchange, so no grab
++                         # (DirGrapple.press refuses it, "horde_grab") and no beam stream; the bots' 1,500 ticks of seeds 2 and 3 had none of either
++
++static var _keptWas = null   # the data's kept target before apply(true, true) turned it on; null while it isn't on by apply
++
++
++## The Pile-On trial's match, as Orb's build plays Pile-On over the network: the LAN folder's setup (NetLan.SETUP), the trial's
++## setup keys, and "horde": true (main.gd lan_match names it from the menu's mode).
++static func pileOnSetup() -> Dictionary:
++	var su: Dictionary = NetLan.SETUP.duplicate(true)
++	su.merge(SETUP, true)
++	su["horde"] = true
++	return su
+ 
+ 
+ ## Turn the trial switches on (true) or back to the data's (false) in this process. "" when every row of the list is
+-## handled, else why not.
+-static func apply(on: bool) -> String:
++## handled, else why not. With pileOn, for the Pile-On trial's matches, the Pile-On only switches too.
++static func apply(on: bool, pileOn: bool = false) -> String:
+ 	var txt: String = FileAccess.get_file_as_string(LIST)
+ 	var doc = JSON.parse_string(txt) if txt != "" else null
+ 	if not (doc is Dictionary) or not (doc.get("rows") is Array):
+@@ -47,13 +61,18 @@ static func apply(on: bool) -> String:
+ 			"ballistic_shots":
+ 				SimShots.ballistic()   # the data first, so a later load can't put the switch back
+ 				SimShots.ballisticOverride = v
++			"kept_target":
++				if pileOn:
++					keptTarget(on)
++				elif SETUP.get("horde", SimHorde.enabled()) == true:   # as SimCore.newMatch reads it
++					unknown.append(id + " (Pile-On only, and these matches now play Pile-On)")
+ 			_:
+ 				if PER_MATCH.has(id):
+ 					if SETUP.get(PER_MATCH[id]) != true:
+ 						unknown.append(id + " (its setup key isn't in SETUP)")
+ 				elif PILE_ON_ONLY.has(id):
+-					if SETUP.get("horde", SimHorde.enabled()) == true:   # as SimCore.newMatch reads it
+-						unknown.append(id + " (Pile-On only, and these matches now play Pile-On)")
++					if pileOn or SETUP.get("horde", SimHorde.enabled()) == true:
++						unknown.append(id + " (Pile-On only: apply() doesn't turn it on)")
+ 				elif not NOT_SIM.has(id):
+ 					unknown.append(id)
+ 	if not unknown.is_empty():
+@@ -61,17 +80,33 @@ static func apply(on: bool) -> String:
+ 	return ""
+ 
+ 
++## The kept target (data/director/interrupts.json target.enabled) on in this process, or back to the data's. Its only reader in
++## the sim is DirHorde.targetOn(); there's no tool force for it, so the data's dictionary is set, as Encounter's horde_check
++## and Controls' target_tap_test do. Its other keys (the pad's tap, the camera's frame, the Settings rows) are no match's.
++static func keptTarget(on: bool) -> void:
++	var tc: Dictionary = DirInterrupt.data().get("target", {})
++	if on:
++		if _keptWas == null:
++			_keptWas = bool(tc.get("enabled", false))
++		tc["enabled"] = true
++	elif _keptWas != null:
++		tc["enabled"] = _keptWas
++		_keptWas = null
++
++
+ ## What is on, for the check's log.
+-static func line() -> String:
+-	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); Pile-On only, not in these one-on-one matches: %s" % [
+-		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), JSON.stringify(SETUP), SimInputData.right_stick_on(), ", ".join(PILE_ON_ONLY)]
++static func line(pileOn: bool = false) -> String:
++	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [
++		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), JSON.stringify(SETUP), SimInputData.right_stick_on(),
++		("Pile-On: horde %s, kept target %s" % [str(pileOnSetup().get("horde")), DirHorde.targetOn()]) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
+ 
+ 
+ ## Count one stepped tick's trial events into c (call before the tick's feed and fx are cleared): streams and trial beams
+-## by beam (each once), grabs (a reach, a clinch, a throw) from the feed, ballistic shots from the fx.
++## by beam (each once), grabs (a reach, a clinch, a throw) from the feed, ballistic shots and kept-target changes (the
++## horde_target cue, by its reason) from the fx.
+ static func tally(S: SimState, c: Dictionary) -> void:
+ 	if not c.has("_seen"):
+-		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0})
++		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0, "targets": 0, "why": {}})
+ 	for b in S.beams:
+ 		var id: int = b.get_instance_id()
+ 		if c._seen.has(id):
+@@ -84,6 +119,9 @@ static func tally(S: SimState, c: Dictionary) -> void:
+ 	for e in S.out.fx:
+ 		if e.type == "shot_fire" and SimShots.ballistic() and SimShots.bal.has(e.kind):
+ 			c.ballistic += 1
++		elif e.type == "cue" and e.kind == "horde_target":
++			c.targets += 1
++			c.why[e.text] = int(c.why.get(e.text, 0)) + 1
+ 	for l in S.out.feed:
+ 		if l.tag.contains(" REACHES FOR "):
+ 			c.grabs += 1
+@@ -93,11 +131,12 @@ static func tally(S: SimState, c: Dictionary) -> void:
+ 			c.throws += 1
+ 
+ 
+-static func summary(c: Dictionary) -> String:
+-	return "trial events in the straight runs: %d streams (%d beams in space), %d grabs (%d clinches, %d throws), %d ballistic shots" % [
+-		int(c.get("streams", 0)), int(c.get("trialBeams", 0)), int(c.get("grabs", 0)), int(c.get("clinches", 0)), int(c.get("throws", 0)), int(c.get("ballistic", 0))]
++static func summary(c: Dictionary, pileOn: bool = false) -> String:
++	return "trial events in the straight runs: %d streams (%d beams in space), %d grabs (%d clinches, %d throws), %d ballistic shots%s" % [
++		int(c.get("streams", 0)), int(c.get("trialBeams", 0)), int(c.get("grabs", 0)), int(c.get("clinches", 0)), int(c.get("throws", 0)), int(c.get("ballistic", 0)),
++		(", %d kept-target changes %s" % [int(c.get("targets", 0)), JSON.stringify(c.get("why", {}), "", true)]) if pileOn else ""]
+ 
+ 
+-## The kinds of NEEDS the runs never had.
+-static func missing(c: Dictionary) -> Array:
+-	return NEEDS.filter(func(k): return int(c.get(k, 0)) == 0)
++## The kinds of NEEDS (in a Pile-On, NEEDS_PILE_ON) the runs never had.
++static func missing(c: Dictionary, pileOn: bool = false) -> Array:
++	return (NEEDS_PILE_ON if pileOn else NEEDS).filter(func(k): return int(c.get(k, 0)) == 0)

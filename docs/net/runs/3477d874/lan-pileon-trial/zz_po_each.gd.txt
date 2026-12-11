@@ -1,0 +1,40 @@
+extends SceneTree
+## Probe (scratch only): which trial switch makes SimCore.step slow when two match states are stepped in turn (as the net checks' peers
+## are)? The LAN 1v1 setup, one switch on at a time (a tool force, or the setup key), two states in turn, 200 ticks each after 50.
+
+func _pct(a: Array, p: float) -> float:
+	var b: Array = a.duplicate()
+	b.sort()
+	return float(b[mini(b.size() - 1, int(floor(p * float(b.size()))))]) / 1000.0
+
+
+func _case(name: String, setup: Dictionary) -> void:
+	var Ss: Array = [SimCore.createSim(), SimCore.createSim()]
+	for S in Ss:
+		SimCore.newMatch(S, 2, NetLan.AI, setup)
+	var bots: Array = [[NetBot.new(2, 0), NetBot.new(2, 1)], [NetBot.new(2, 0), NetBot.new(2, 1)]]
+	var tm: Array = []
+	for t in range(250):
+		for j in range(2):
+			var u: int = Time.get_ticks_usec()
+			SimCore.step(Ss[j], [NetSession.intentOf(bots[j][0].next(), bots[j][0].word), NetSession.intentOf(bots[j][1].next(), bots[j][1].word)])
+			if t >= 50:
+				tm.append(Time.get_ticks_usec() - u)
+			Ss[j].out.feed.clear()
+			Ss[j].out.fx.clear()
+	print("%-22s two states in turn: step %.2f / %.2f ms" % [name, _pct(tm, 0.5), _pct(tm, 0.95)])
+	for S in Ss:
+		SimCore.dispose(S)
+
+
+func _init() -> void:
+	var base: Dictionary = NetLan.SETUP.duplicate(true)
+	_case("none", base)
+	DirBeamSpace.setForce(1); _case("beam_trial", base); DirBeamSpace.setForce(-1)
+	DirInterrupt.setGrabChargeForce(1); _case("grab_charge", base); DirInterrupt.setGrabChargeForce(-1)
+	DirSwing.setLmForce(1); _case("landmark_swing", base); DirSwing.setLmForce(-1)
+	SimShots.ballistic(); SimShots.ballisticOverride = 1; _case("ballistic_shots", base); SimShots.ballisticOverride = -1
+	_case("flee (setup)", base.merged({"flee": true}, true))
+	_case("beamSeg (setup)", base.merged({"beamSeg": true}, true))
+	_case("well (setup)", base.merged({"well": true}, true))
+	quit(0)

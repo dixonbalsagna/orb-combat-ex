@@ -1,0 +1,15 @@
+Trimmed record (the full log is 22,936,416 bytes): the Pile-On rows alone (a scratch copy of lan_check that runs only them), on main 0ca12f322 + lan-pileon-trial with Simulation's horde-body fix (6e4c8a93f) taken back out of sim/core/horde.gd. Exit 0.
+
+== the check's own lines
+  Pile-On trial: beam in space true, grab and charges true, landmark swing true, ballistic shots true, flee and stream by the setup {"beamSeg":true,"flee":true,"intro":false,"well":true}; right stick true (data/input/timing.json); Pile-On: horde true, kept target true
+  lan   Pile-On trial: ticks 1302 and 1303, wave 1, felled 25, digests matched 21, full SimHash 21 the same and 0 not, rollbacks 0 and 0; 0 streams (0 beams in space), 0 grabs (0 clinches, 0 throws), 61 ballistic shots, 48 kept-target changes {"escape":1,"fall":22,"leash":2,"point":7,"press":16}
+  p120  Pile-On trial: ticks 1286 and 1286, wave 1, felled 25, digests matched 21, full SimHash 21 the same and 0 not, rollbacks 408 and 461; 0 streams (0 beams in space), 0 grabs (0 clinches, 0 throws), 61 ballistic shots, 45 kept-target changes {"escape":1,"fall":27,"leash":2,"point":2,"press":13}
+LAN: 0 check(s) failed
+
+== SCRIPT ERROR lines: 29212, by family (count, line):
+  21515 SCRIPT ERROR: Invalid access to property or key 'winded' on a base object of type 'Nil'.
+  21515    at: tick (res://sim/core/flee.gd:243)
+   7382 SCRIPT ERROR: Invalid access to property or key 'ext' on a base object of type 'Nil'.
+   7382    at: tick (res://sim/core/well.gd:154)
+    315 SCRIPT ERROR: Cannot call method 'get' on a null value.
+    315    at: _fields (res://net/desync.gd:235)

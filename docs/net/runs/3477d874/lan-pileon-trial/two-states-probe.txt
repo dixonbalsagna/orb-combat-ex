@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Pile-On, trials on, one state      step 1.46 / 2.15 ms
+Pile-On, trials on, two states in turn step 57.82 / 71.21 ms
+LAN 1v1, trials on, two states in turn step 59.36 / 73.83 ms
+Pile-On, trials off, two states in turn step 1.88 / 3.23 ms
+LAN 1v1 (main), two states in turn step 1.05 / 3.31 ms
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

@@ -1,0 +1,44 @@
+extends SceneTree
+## Probe (scratch only): SimCore.step's cost with two match states in one process stepped in turn (as lan_check's two PCs are), against one
+## state alone. Pile-On with Orb's trial switches, and the LAN 1v1 on the same planet. Medians and 95th percentiles in ms.
+
+func _pct(a: Array, p: float) -> float:
+	var b: Array = a.duplicate()
+	b.sort()
+	return float(b[mini(b.size() - 1, int(floor(p * float(b.size()))))]) / 1000.0
+
+
+func _case(name: String, setup: Dictionary, two: bool) -> void:
+	var Ss: Array = [SimCore.createSim()]
+	if two:
+		Ss.append(SimCore.createSim())
+	for S in Ss:
+		SimCore.newMatch(S, 2, NetLan.AI, setup)
+	var bots: Array = []
+	for S in Ss:
+		bots.append([NetBot.new(2, 0), NetBot.new(2, 1)])
+	var tm: Array = []
+	for t in range(400):
+		for j in range(Ss.size()):
+			var u: int = Time.get_ticks_usec()
+			SimCore.step(Ss[j], [NetSession.intentOf(bots[j][0].next(), bots[j][0].word), NetSession.intentOf(bots[j][1].next(), bots[j][1].word)])
+			if t >= 100:
+				tm.append(Time.get_ticks_usec() - u)
+			Ss[j].out.feed.clear()
+			Ss[j].out.fx.clear()
+	print("%-34s step %.2f / %.2f ms" % [name + (", two states in turn" if two else ", one state"), _pct(tm, 0.5), _pct(tm, 0.95)])
+	for S in Ss:
+		SimCore.dispose(S)
+
+
+func _init() -> void:
+	NetTrial.apply(true, true)
+	NetBot.trial = true
+	_case("Pile-On, trials on", NetTrial.pileOnSetup(), false)
+	_case("Pile-On, trials on", NetTrial.pileOnSetup(), true)
+	_case("LAN 1v1, trials on", NetTrial.pileOnSetup().merged({"horde": false}, true), true)
+	NetTrial.apply(false, true)
+	NetBot.trial = false
+	_case("Pile-On, trials off", NetLan.SETUP.merged({"horde": true}, true), true)
+	_case("LAN 1v1 (main)", NetLan.SETUP, true)
+	quit(0)
